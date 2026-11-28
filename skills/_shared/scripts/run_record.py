@@ -426,13 +426,13 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      estate-rank.py's tasks[] row; note (p34-6) only for a titled note, its exact name: no `/`, not a
                      slug itself, and title_key(note) the task; pass a g- id and digest 12 lowercase hex, both shared by
                      the pass's lines; project the task's home; grade and agentGrade each one of Ready | One call |
-                     Grill | Orient, the ranker's grade after the raise and the agent's own; shape parallel | serial |
+                     Grill | Orient | Drop (ADR 0077), the ranker's grade after the raise and the agent's own; shape parallel | serial |
                      session; size S | M | L; decisions and low integers >= 0, the count of his decisions (owner yours,
                      ADR 0054: a decision ruled for him is never counted, so lines before ADR 0054 are not comparable)
                      and those of low confidence, low <= decisions; held a boolean, the task held by a dependency; gates
                      a list of distinct gate kinds, spend | credential | irreversible, possibly empty; raised a
-                     non-empty list of distinct raise whys, rewrite (p39-21) | decisions | confidence; rank an integer
-                     >= 1, absent for Orient; linked the scan row's rollout slug at grade time, never a reserved name;
+                     non-empty list of distinct raise whys, rewrite (p39-21) | decisions | confidence | doubt (a Drop
+                     the ranker doubted into a One call, p50-3); rank an integer >= 1, absent for Orient and Drop; linked the scan row's rollout slug at grade time, never a reserved name;
                      model and effort (p46-6, ADR 0079 decision 5) non-empty strings, the model id and effort the
                      pass's graders ran on, as the lead passed them to `log`, each absent when not given). No rollout;
                      lands in grades.jsonl.
@@ -1491,11 +1491,11 @@ def _check_time_lost(f):
 # estate-rank.py's GRADES, SHAPES, SIZE_MINUTES keys and GATE_KINDS, copied (this module stays at python 3.8 and loads
 # no sibling); tests/contracts/readiness-grade.test.mjs c9 pins the two copies together.
 
-GRADE_NAMES = ("Ready", "One call", "Grill", "Orient")
+GRADE_NAMES = ("Ready", "One call", "Grill", "Orient", "Drop")
 GRADE_SHAPES = ("parallel", "serial", "session")
 GRADE_SIZES = ("S", "M", "L")
 GRADE_GATES = ("spend", "credential", "irreversible")
-RAISE_WHYS = ("rewrite", "decisions", "confidence")   # estate-rank.py's raised[] whys
+RAISE_WHYS = ("rewrite", "decisions", "confidence", "doubt")   # estate-rank.py's raised[] whys
 GRADE_PASS_RE = re.compile(r"g-[A-Za-z0-9._-]+\Z")
 GRADE_DIGEST_RE = re.compile(r"[0-9a-f]{12}\Z")
 

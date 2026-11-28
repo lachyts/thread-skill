@@ -18,7 +18,8 @@ yields the Unpark offers. It spawns nothing and asks nothing. python >= 3.9 with
 
 Defaults: rank takes today and the vault from the scan JSON's `today` and `vault`; snooze, unpark and kill take the
 local date and ~/repos/obsidian. `rank` writes nothing: it reads the scan, the grades files, for each parked project
-its note's snooze keys, for each graded task gated `credential` alone its note, and, once per run and only when one
+its note's snooze keys, for each graded task gated `credential` alone its note, for each Drop its note (the doubt's rule
+(d), below), and, once per run and only when one
 such note's Login reading reaches step 7, rollouts.toml's `[defaults] test_logins` (GI.declared_logins:
 resolve(repo=None), in process, no git). `snooze` writes two frontmatter keys on one project note, or with --clear
 removes them; `unpark` and `kill` are the Unpark offer's other two writes (readiness-grade.md § The Unpark offer), each
@@ -63,7 +64,10 @@ Validation. Invalid (listed with every error, never ranked): a grade outside GRA
 `_` as spaces) or a shape outside SHAPES; `decisions` that is not a list; a One call or Grill with no decision; a
 decision that is not an object, or has no non-empty `question` or `recommendation`, or whose `options` is missing, not
 a list, or not OPTIONS_MIN to OPTIONS_MAX distinct non-empty strings, or does not hold the recommendation (compared
-stripped and case-insensitively). A decision's optional `fork` (the open fork it answers, worded as its orient end
+stripped and case-insensitively). A Drop (ADR 0077 d4) is invalid with any decision, or without its `drop` object
+{reason (one of DROP_REASONS), of (a non-empty slug or link, for a duplicate), confidence, why (non-empty)}; its shape
+is still required. A missing or unknown drop confidence reads low, warned; a `drop` on any other grade is warned and
+ignored. The normalised object {reason, of (null for stale), confidence, why} is kept on the row as `drop`. A decision's optional `fork` (the open fork it answers, worded as its orient end
 line words it) is passed through when it is a non-empty string, and left out otherwise.
 
 The Owner (ADR 0054; readiness-grade.md § Each decision). Each decision's `owner`, stripped and case-folded, is one of
@@ -90,6 +94,16 @@ the count of his decisions implies a grade (0 Ready, 1 One call, 2+ Grill) and t
 agent's grade (`why: "decisions"`); then any `low` decision of his raises it one step (`why: "confidence"`); Orient
 stays Orient. A ruled decision never raises.
 
+The doubt (ADR 0077 d4; readiness-grade.md § The grade, **Drop's evidence.**): Drop stands outside the raise, after the
+rewrite rule (a Drop taken out twice is Orient). Once every grade is validated, doubt() turns a Drop into a One call
+asking DROP_QUESTION, raised {from: Drop, to: One call, why: "doubt"}, its decisions [drop_decision()], its agentGrade
+still Drop and its `drop` kept, when any rule holds: Keep it recommended, with its cause in the question, when (b) it
+is a duplicate whose `of` (slug_key) is no open scan task, is itself, or is another Drop before the doubt, (c) a scan
+task's dependsOn names it, or (d) its note (the scan row's `note`, read as recorded_login() reads one) records a
+`Drop this task?` answer (drop_answer()) other than Drop it, "you kept it on <date>", or cannot be read, fail closed;
+else Drop it recommended when (a) its confidence is not high. A note with no such bullet passes (d): it was never asked.
+So a confident Drop never holds a task, and a Drop he kept is graded Drop again only on new evidence.
+
 Figures: agentMinutes = SIZE_MINUTES[size]; decisionMinutes = DECISION_MINUTES[grade] per decision of his (0 for Ready
 and Orient); review {pr: 1 for a parallel task, signOff: 1 with any gate, except a task gated `credential` alone whose
 note's every credential hit is a `credential:` gate line naming only declared test Logins (recorded_login(); ADR 0034's
@@ -100,26 +114,28 @@ and the grade's `deadline.date`, with its source; dueSoon = deadline <= today + 
 
 Holds (readiness-grade.md § Dependencies): each `dependsOn` entry is cut to its basename (no `.md`) and matched to an
 open scan task or an unreadTasks[] row by slug, case-insensitively; no match is satisfied (an unread note holds: nobody
-can tell whether it landed). A matched d holds a graded task t that is not
-Orient unless d is in flight, or d is graded Ready, is not held itself and is not in a parked project other than t's
+can tell whether it landed). A matched d holds a graded task t that is neither
+Orient nor Drop unless d is in flight, or d is graded Ready, is not held itself and is not in a parked project other than t's
 home. The why (HOLD_WHYS): `cycle` when d reaches t through the dependency edges (d == t included), else d's skip
 reason (`hold`, `unhomed`, `unreadable`), `invalid`, `ungraded`, d's grade, `parked`, or `held`. Holds never change a
 rank.
 
 The ranking key (readiness-grade.md § The ranking): parked homes last; dueSoon first, the earliest deadline first;
 crowned homes first; leverage, highest first; ES.STANDING_RANK of the home; home name, home note, slug. `rank` counts
-from 1 over the graded tasks other than Orient; Orient tasks follow with rank null, by home then slug.
+from 1 over the graded tasks other than Orient and Drop; Orient tasks follow with rank null, by home then slug, then
+the Drops the same way, keeping their figures (no run, round, orient or unpark count reads them).
 
 Output, one JSON object (schema 1; --compact for one line):
   schema, today, scan {today, vault, deadlineHit, vaultErrors (a count)},
-  counts {gradeable, graded, ranked, orient, held, ungraded, invalid, skipped, runs, decisions, decisionMinutes, unpark,
-          offers, warnings},
+  counts {gradeable, graded, ranked, orient, drop, held, ungraded, invalid, skipped, runs, decisions, decisionMinutes,
+          unpark, offers, warnings},
   tasks[]     {slug, note, title, home, projects[], standing, grade, agentGrade, raised[] {from, to, why}, shape, repo,
                root, size, agentMinutes, decisions[] {question, recommendation, options[] (the recommendation first),
                confidence, why, fork?, goal?, stakes[]?} (his only), decidedForYou[] {question, recommendation,
                options[], confidence, why, goal?, stakes[]?, owner (priorities | technical)}, decisionMinutes, review {pr, signOff, eyeCheck, minutes}, attentionMinutes,
                leverage, deadline {date, source: due|grader, why} | null, dueSoon, gates[], eyeCheck, why, dependsOn[],
-               blockedBy[] {slug, why}, rank, run}: ranked in rank order, then Orient;
+               blockedBy[] {slug, why}, rank, run, drop? {reason, of, confidence, why} (a Drop's, and a doubted one's)}:
+               ranked in rank order, then Orient, then Drop;
   runs[]      {id (<home>/<shape>/<root or ->), project, note, shape, root, rolloutRoot, why (repo unknown | no repo
                declared | null), parked, ready[], waiting[], blocked[] (slugs in rank order), agentMinutes,
                decisionMinutes, review {pr, signOff, eyeCheck, minutes}, attentionMinutes, leverage, blockers[],
@@ -136,6 +152,8 @@ Output, one JSON object (schema 1; --compact for one line):
                kill; only when offered), snoozeWrite {snoozed_until, snoozed_ready}}: each parked project with a home
                task graded Ready and not held, by name. It is snoozed while today < snoozed_until and the Ready count is
                at most snoozed_ready (a missing snoozed_ready: date only);
+  drop[]      {slug, note, home, reason, of (null for stale), why}: the confident Drops, by slug, which
+               `estate-dispatch.py drop --rank` writes;
   skipped[]   {slug, why, reason?, note?} (reason and note on an `unreadable` one: the scan's why and the note's
                vault path), ungraded[] {slug, home, why: "no grade"}, invalid[] {slug, home, errors[]}, by slug;
   warnings[]  one line each, in the order found.
@@ -189,7 +207,7 @@ TEST_LOGIN_PLANNER_RE = re.compile(r"^- Planner: word each test-Login gate[^\n]*
 
 # The tunable constants: readiness-grade.md § The ranking's table pins each one
 # (tests/contracts/readiness-grade.test.mjs).
-GRADES = ("Ready", "One call", "Grill", "Orient")
+GRADES = ("Ready", "One call", "Grill", "Orient", "Drop")
 SHAPES = ("parallel", "serial", "session")
 SIZE_MINUTES = {"S": 30, "M": 120, "L": 180}  # L re-read from the Grade log's timed L episodes (p50-5)
 DECISION_MINUTES = {"One call": 1, "Grill": 2}
@@ -213,6 +231,22 @@ UNPARK_OPTIONS = ("unpark", "snooze", "kill")
 KILL_KEYS = ("crowned",)  # mark-project-done.js drops a crowned: stamp with the done write
 ROUNDS = (("one-call", "One call"), ("grill", "Grill"))
 GRADE_RANK = {g: i for i, g in enumerate(GRADES)}
+# The Drop grade (ADR 0077 d4; readiness-grade.md § The grade, **Drop's evidence.**): its `drop` object's reasons, and the
+# One call a doubt asks in its place, the recommendation first.
+DROP_REASONS = ("duplicate", "stale")
+DROP_OPTIONS = ("Drop it", "Keep it")
+DROP_QUESTION = "Drop this task?"
+# The recorded answer to it, as estate-dispatch.py `record` writes it: DECISIONS_HEADING up to its date, and
+# DECISION_BULLET's tail (that script's two shapes, copied: this one cannot load it). tests/estate-dispatch.test.mjs D26
+# and D27 write through `record` and read back through drop_answer(), which pins the copies together.
+DROP_HEADING = re.compile(r"^## Decisions \(asked ahead (.+)\)\s*$")
+DROP_TRAIL = re.compile(r" \(asked at /thread:[^;()]*; recommended: .*\)\s*$")
+DROP_FENCE = re.compile(r"^\s*(```|~~~)")
+DROP_STAKES = {
+    "Drop it": "Moves it to the archive, reversibly (set its status back to open to undo); nothing you read lists it",
+    "Keep it": "Keeps it open and graded as it stands; a later pass drops it only on new evidence",
+}
+DROP_GOAL = "Keeps your task lists to work you still want, without losing a task you would keep (ADR 0077)."
 
 
 def fail(code, reason):
@@ -297,6 +331,48 @@ def taken_mark(t):
     v = t.get(TAKEN_OUT_NEXT)
     s = str(v).strip().lower() if v is not None else ""
     return s or None
+
+
+def drop_answer(text):
+    """(answer, date) of a note's latest recorded `Drop this task?` answer, or None when it was never asked. It reads the
+    last bullet, in document order, starting `- Drop this task?` under any heading DROP_HEADING matches (`## Decisions
+    (asked ahead <date>)`), outside fences and below the frontmatter: `record` appends, so the last bullet is the latest.
+    The answer is the bullet with DROP_TRAIL (` (asked at /thread:<by>; recommended: <rec>)`) cut, after its last ` → `;
+    the date is its heading's."""
+    lines = (text or "").splitlines()
+    body = 0
+    if lines and lines[0].strip() == "---":
+        body = next((i + 1 for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines))
+    fence, date, hit = False, None, None
+    for ln in lines[body:]:
+        if DROP_FENCE.match(ln):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        if ln.startswith("## "):
+            m = DROP_HEADING.match(ln)
+            date = m.group(1).strip() if m else None
+        elif date is not None and ln.startswith("- " + DROP_QUESTION):
+            bullet = DROP_TRAIL.sub("", ln.rstrip())
+            if " → " in bullet:
+                hit = (bullet.rsplit(" → ", 1)[1].strip(), date)
+    return hit
+
+
+def drop_decision(drop, cause=None, recommend=DROP_OPTIONS[0]):
+    """The One call a doubted Drop asks (ADR 0077 d4), in the shape the ranker's split gives a decision of his: question
+    `Drop this task? <It duplicates [[of]] | It looks stale>: <why>[ (<cause>)]`, DROP_OPTIONS with `recommend` first,
+    confidence medium (so no confidence raise), its why, goal, and one stakes line per option."""
+    drop = drop or {}
+    what = "It duplicates [[%s]]" % drop.get("of") if drop.get("reason") == "duplicate" else "It looks stale"
+    question = "%s %s: %s%s" % (DROP_QUESTION, what, drop.get("why") or "no reason given",
+                                " (%s)" % cause if cause else "")
+    options = [recommend] + [o for o in DROP_OPTIONS if o != recommend]
+    why = "graded Drop (%s, %s confidence)%s" % (drop.get("reason") or "no reason", drop.get("confidence") or "low",
+                                                  ": " + cause if cause else "")
+    return {"question": question, "recommendation": recommend, "options": options, "confidence": "medium",
+            "why": why, "goal": DROP_GOAL, "stakes": [DROP_STAKES[o] for o in options]}
 
 
 def parse_date(raw, flag):
@@ -572,6 +648,9 @@ class Ranker:
         raw = e.get("decisions")
         raw = [] if raw is None else raw
         decisions = []
+        drop = self.drop_of(slug, grade, e.get("drop"), errs, warns)
+        if grade == "Drop" and isinstance(raw, list) and raw:
+            errs.append("a Drop carries no decisions: a doubt about dropping it is the ranker's to ask")
         if not isinstance(raw, list):
             errs.append("decisions is not a list")
         else:
@@ -658,9 +737,39 @@ class Ranker:
             up = GRADES[GRADE_RANK[final] + 1]
             raised.append({"from": final, "to": up, "why": "confidence"})
             final = up
-        return {"agentGrade": grade, "grade": final, "raised": raised, "shape": shape, "repo": repo, "size": size,
-                "decisions": decisions, "decidedForYou": decided, "graderDeadline": deadline,
-                "gates": [k for k in GATE_KINDS if k in kinds], "eyeCheck": eye, "why": text(e.get("why"))}, [], warns
+        out = {"agentGrade": grade, "grade": final, "raised": raised, "shape": shape, "repo": repo, "size": size,
+               "decisions": decisions, "decidedForYou": decided, "graderDeadline": deadline,
+               "gates": [k for k in GATE_KINDS if k in kinds], "eyeCheck": eye, "why": text(e.get("why"))}
+        if drop is not None:
+            out["drop"] = drop
+        return out, [], warns
+
+    def drop_of(self, slug, grade, raw, errs, warns):
+        """A Drop's `drop` object, normalised to {reason, of (null for stale), confidence, why}; None on any other grade
+        (one there is warned and ignored). Its errors make the grade invalid; a missing or unknown confidence reads low,
+        warned."""
+        if grade != "Drop":
+            if raw is not None:
+                warns.append("%s: drop is read only on a Drop grade; ignored" % slug)
+            return None
+        if not isinstance(raw, dict):
+            errs.append("a Drop needs its drop object {reason, of, confidence, why}")
+            return None
+        reason = raw.get("reason").strip().lower() if isinstance(raw.get("reason"), str) else None
+        if reason not in DROP_REASONS:
+            errs.append("drop: reason %s is not one of %s" % (shown(raw.get("reason")), ", ".join(DROP_REASONS)))
+        of = text(raw.get("of"))
+        if reason == "duplicate" and of is None:
+            errs.append("drop: a duplicate needs `of`, the open task it duplicates")
+        why = text(raw.get("why"))
+        if why is None:
+            errs.append("drop: no why")
+        conf = raw.get("confidence")
+        level = conf.strip().lower() if isinstance(conf, str) else None
+        if level not in CONFIDENCE:
+            warns.append("%s: drop confidence %s is not high, medium or low; read as low" % (slug, shown(conf)))
+            level = "low"
+        return {"reason": reason, "of": of if reason == "duplicate" else None, "confidence": level, "why": why}
 
     def backstop(self, slug, decisions, kinds, warns):
         """ADR 0054 d2's sign-off backstop: a ruled decision on a task gated `credential` or `irreversible` whose text
@@ -739,6 +848,61 @@ class Ranker:
         hits = self.GI.sweep(body, logins)["credential"]
         return bool(hits) and all(h.get("login", {}).get("names") for h in hits)
 
+    # ---- the doubt (ADR 0077 d4) --------------------------------------------------------------------------------
+
+    def doubt(self, graded):
+        """Each Drop (after the raise, so a task taken out twice is Orient already) turns into a One call asking `Drop
+        this task?` when any rule holds, its row raised {from: Drop, to: One call, why: doubt} and its decisions
+        [drop_decision()]. Keep it is recommended, with its cause, when (b) it is a duplicate whose `of` (slug_key) is no
+        open scan task, is itself, or is another Drop before the doubt; (c) a scan task's dependsOn names it; or (d) its
+        note, read as recorded_login reads one, records a `Drop this task?` answer (drop_answer) other than Drop it, or
+        cannot be read (fail closed). Otherwise Drop it is recommended when (a) its confidence is not high. A note with no
+        such bullet passes (d): it was never asked."""
+        drops = {s for s, g in graded.items() if g["grade"] == "Drop"}
+        needed = {}
+        for s in sorted(self.edges):
+            for d in self.edges[s]:
+                if d != s:
+                    needed.setdefault(d, s)
+        for slug in sorted(drops):
+            g = graded[slug]
+            drop, cause = g["drop"], None
+            if drop["reason"] == "duplicate":
+                d = self.lower.get(slug_key(drop["of"]))
+                if d is None or d not in self.tasks:
+                    cause = "[[%s]] is no open task" % drop["of"]
+                elif d == slug:
+                    cause = "it names itself"
+                elif d in drops:
+                    cause = "[[%s]] is graded Drop too" % d
+            if cause is None and slug in needed:
+                cause = "[[%s]] depends on it" % needed[slug]
+            if cause is None:
+                cause = self.kept_cause(slug)
+            if cause is not None:
+                rec = DROP_OPTIONS[1]
+            elif drop["confidence"] != "high":
+                rec = DROP_OPTIONS[0]
+            else:
+                continue
+            g["raised"] = g["raised"] + [{"from": "Drop", "to": "One call", "why": "doubt"}]
+            g["grade"] = "One call"
+            g["decisions"] = [drop_decision(drop, cause, rec)]
+
+    def kept_cause(self, slug):
+        """Doubt rule (d)'s cause, or None: the task's note records a `Drop this task?` answer other than Drop it, or
+        cannot be read. A note never asked passes."""
+        rel = self.tasks[slug].get("note")
+        if not isinstance(rel, str) or not rel or os.path.isabs(rel) or ".." in rel.split("/"):
+            return "its note could not be read"
+        note = self.vault().note(os.path.join(*rel.split("/")))
+        if note.error == "unreadable":
+            return "its note could not be read"
+        got = drop_answer(note.text)
+        if got is not None and got[0] != DROP_OPTIONS[0]:
+            return "you kept it on %s" % got[1]
+        return None
+
     # ---- figures ---------------------------------------------------------------------------------------------------
 
     def figures(self, slug, g):
@@ -769,7 +933,7 @@ class Ranker:
             "dueSoon": soon, "gates": g["gates"], "eyeCheck": g["eyeCheck"], "why": g["why"],
             "dependsOn": list(t.get("dependsOn") or []), "blockedBy": [], "rank": None, "run": None,
             "_leverage": agent / max(ATTENTION_FLOOR, attention), "_deadline": deadline[0] if deadline else None,
-            "_homeNote": home.get("note") or "",
+            "_homeNote": home.get("note") or "", **({"drop": g["drop"]} if "drop" in g else {}),
         }
 
     # ---- holds ---------------------------------------------------------------------------------------------------
@@ -953,7 +1117,7 @@ class Ranker:
     def run(self):
         self.index()
         chosen = self.entries()
-        rows, self.invalid, invalid = {}, set(), []
+        graded, self.invalid, invalid = {}, set(), []
         for slug in sorted(chosen):
             _, e, _ = chosen[slug]
             g, errs, warns = self.validate(slug, e)
@@ -962,13 +1126,15 @@ class Ranker:
                 invalid.append({"slug": slug, "home": self.home[slug]["name"], "errors": errs})
                 continue
             self.warnings.extend(warns)
-            rows[slug] = self.figures(slug, g)
+            graded[slug] = g
+        self.doubt(graded)
+        rows = {slug: self.figures(slug, graded[slug]) for slug in sorted(graded)}
         ungraded = [{"slug": s, "home": self.home[s]["name"], "why": "no grade"}
                     for s in sorted(self.home) if s not in rows and s not in self.invalid]
 
         memo, visiting = {}, set()
         for slug in sorted(rows):
-            if rows[slug]["grade"] != "Orient":
+            if rows[slug]["grade"] not in ("Orient", "Drop"):  # a Drop never holds nor is held (its doubt rule (c))
                 rows[slug]["blockedBy"] = self.holds(slug, rows, memo, visiting)
 
         soon_cut = datetime.date.min
@@ -977,11 +1143,13 @@ class Ranker:
             return (r["standing"] == "parked", not r["dueSoon"], r["_deadline"] if r["dueSoon"] else soon_cut,
                     r["standing"] != "crowned", -r["_leverage"], self.standing_rank[r["standing"]], r["home"],
                     r["_homeNote"], r["slug"])
-        ranked = sorted((r for r in rows.values() if r["grade"] != "Orient"), key=key)
+        ranked = sorted((r for r in rows.values() if r["grade"] not in ("Orient", "Drop")), key=key)
         for i, r in enumerate(ranked, 1):
             r["rank"] = i
         orient_rows = sorted((r for r in rows.values() if r["grade"] == "Orient"),
                              key=lambda r: (r["home"], r["_homeNote"], r["slug"]))
+        drop_rows = sorted((r for r in rows.values() if r["grade"] == "Drop"),
+                           key=lambda r: (r["home"], r["_homeNote"], r["slug"]))
 
         runs = self.runs(ranked)
         decisions, total = [], 0
@@ -1000,9 +1168,11 @@ class Ranker:
         unpark = self.unpark(ranked)
 
         tasks = []
-        for r in ranked + orient_rows:
+        for r in ranked + orient_rows + drop_rows:
             r["leverage"] = round(r["_leverage"], 2)
             tasks.append({k: v for k, v in r.items() if not k.startswith("_")})
+        drop = [{"slug": r["slug"], "note": r["note"], "home": r["home"], "reason": r["drop"]["reason"],
+                 "of": r["drop"]["of"], "why": r["drop"]["why"]} for r in sorted(drop_rows, key=lambda r: r["slug"])]
         skipped = []
         for s in sorted(self.skip):
             r = {"slug": s, "why": self.skip[s]}
@@ -1018,11 +1188,11 @@ class Ranker:
             "scan": {"today": scan.get("today"), "vault": scan.get("vault"), "deadlineHit": scan.get("deadlineHit"),
                      "vaultErrors": len(scan.get("vaultErrors") or [])},
             "counts": {"gradeable": len(self.home), "graded": len(tasks), "ranked": len(ranked),
-                       "orient": len(orient_rows), "held": sum(1 for t in tasks if t["blockedBy"]),
+                       "orient": len(orient_rows), "drop": len(drop_rows), "held": sum(1 for t in tasks if t["blockedBy"]),
                        "ungraded": len(ungraded), "invalid": len(invalid), "skipped": len(skipped), "runs": len(runs),
                        "decisions": len(decisions), "decisionMinutes": total, "unpark": len(unpark),
                        "offers": sum(1 for u in unpark if u["offer"]), "warnings": len(self.warnings)},
-            "tasks": tasks, "runs": runs, "decisions": decisions, "orient": orient, "unpark": unpark,
+            "tasks": tasks, "runs": runs, "decisions": decisions, "orient": orient, "unpark": unpark, "drop": drop,
             "skipped": skipped, "ungraded": ungraded, "invalid": invalid, "warnings": list(self.warnings),
         }
 

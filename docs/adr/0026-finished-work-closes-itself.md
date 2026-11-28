@@ -7,6 +7,8 @@ or Steer only answer, never for a scoped target, and gather's backstop is part o
 *(Amended by ADR 0036, 2026-10-14: there is no answer to wait for. A default orient run or `--steer`
 fixes the unambiguous drift, the audit's Drift line being the notice; `--look` fixes none, and a
 scoped target still never does.)*
+*(Amended by ADR 0077, 2026-11-29: there is no mark-done question. A worked task short of the guard is left open and
+reported in close's step 8 (its `task left open:` row), never asked about.)*
 
 ## Context
 

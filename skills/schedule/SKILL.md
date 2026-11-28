@@ -417,8 +417,8 @@ rollout note (ADR 0047 § Build rulings).
    `--ask-gates`, and adds only `--decided` and `--dep`.
 
 **The round.** Pass each `asks[i]` to AskUserQuestion's `questions` verbatim, one question per call, each with its
-recommendation first, in its order: the One calls, then each Grill's decisions (`[[slug]] (k/n) …`), then the gate
-sign-offs (**A gate the grade names**, below), then the ungraded tasks.
+recommendation first, in its order: the One calls, then each `Drop this task?` (below), then each Grill's decisions
+(`[[slug]] (k/n) …`), then the gate sign-offs (**A gate the grade names**, below), then the ungraded tasks.
 Only his decisions and the sign-offs his grades name are asked (Owner *yours*): the rest were ruled by the grade, and
 each question carries the Framing from the grade (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 6); a sign-off
 carries no recommendation. `index[]` maps each question to its task (`slug`, `kind`, and its `decision`, or for a
@@ -427,9 +427,12 @@ carries no recommendation. `index[]` maps each question to its task (`slug`, `ki
 A Ready, Orient or kept task gets no question but, for a Ready one, a gate sign-off, and a task already
 out through an Orient dependency (directly or through others) is never asked, whatever its grade: it leaves whatever
 Lachy answers, so `preflight` puts it in `out[]` as `dependency` before it builds the round. An `unreadable` task, and
-every task out through one, is never asked either: no schedule can stamp a note that does not parse. A pickup's questions are
+every task out through one, is never asked either: no schedule can stamp a note that does not parse. A Drop the
+grade gave or doubted is asked `Drop this task?` (its index entry carries `drop: true`), never left out unseen,
+since he named the task (ADR 0077 § Build rulings). A pickup's questions are
 put only when it is in step 1.2's `needed[]` (a named task depends on it, so its decisions and sign-offs are his); an
-extra's are skipped, so it leaves undecided, with its Dependent closure (only another extra can depend on it).
+extra's are skipped, so it leaves undecided, with its Dependent closure (only another extra can depend on it); an
+extra's `Drop this task?` is skipped the same way, so it leaves `drop`, unanswered.
 A gate sign-off is one of a pickup's questions: an extra's is skipped too, so it leaves unsigned the same way, with
 nothing written for it. Lachy's "stop" ends the round, and the rest stay undecided or unsigned.
 
@@ -439,6 +442,10 @@ nothing written for it. Lachy's "stop" ends the round, and the rest stay undecid
 - A One call is decided once it is answered and its `record` exits 0; a Grill only once every one of its decisions
   is answered and recorded.
 - An answer that defers or drops the work is recorded, and the task stays undecided.
+- On a `drop: true` entry, once `record` exits 0, his `Drop it` runs
+  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py drop --task <slug> --why <decision.why> --by schedule`.
+  The task is decided either way: the final call leaves it `dropped` on Drop it, and queues it on Keep it. A `drop`
+  refusal goes on step 8's `answered, not written:` line.
 - A One call or Grill whose `record` refuses stays undecided; step 8 names its answer as unrecorded.
 - An ungraded task's answer is never recorded: it governs this run alone. A `## Decisions` bullet would outlive the
   run, since descope reads that section as recorded decisions and every later grader and planner reads the note in
@@ -490,6 +497,9 @@ lists it under `swept`).
 - A task out as `waits` (§ 3's hold: a dependency outside the candidates that nobody is building) leaves the same way,
   and so does each dependant out through it; step 7's cross-project waits write both on this note (with an empty
   queue there is none: **An empty queue.** below says where they go).
+- A task out as `drop` (a Drop he has not answered: the round stopped first, or it was a pickup extra's) leaves the
+  same way, unstamped and not archived: the next schedule asks it again. One out as `dropped` (his Drop it, which
+  `drop --task` wrote) leaves the same way, and the nightly sweep archives it.
 - A carried `queued` task in `out[]` leaves through step 6's `defer`, run from the prior's root before the carry.
 - Its `warnings[]` (a kept task that depends on a task left out) go to step 8.
 
@@ -993,7 +1003,7 @@ Baseline: <n> red on clean <default> at <sha7>: <ids>    # step 2.6's line; or n
 Waits on: none | - [[<task>]] waits on [[<x>]] (<Project>, not scheduled)   # this note's lines from step 7's waits-on.py, one per line, or its WARN
 Speed fix hold: [[<R>]] (p<N>) holds <K> | none       # step 7's speed-hold apply; then each `moved [[<R>]] → [[<R'>]]`, `refused mark [[<x>]]: <why>` and `skip` line, and step 1's `lifted` or Put back's `restored` lines
 Settings: parallel_ceiling <n> (<source>), max_review_rounds <n> (<source>), max_iterations <n> (<source>), max_plan_rounds <n> (<source>); standing approval <t> USD a gate and a month (<source>), or off (built-in 0); test credentials <NAME> (<prefix>|project <ref>), … in <file> (file:repo), or none (built-in); test Logins <name>, … (<source>), or none (built-in); metered keys <NAME> (<service>), … in <file> (file:repo), or none (built-in)
-Pre-flight: <n> graded (<r> Ready, <c> One call, <g> Grill, <o> Orient), <u> ungraded, <k> decided in the round, <m> left out; Grade log: <log's line>
+Pre-flight: <n> graded (<r> Ready, <c> One call, <g> Grill, <o> Orient, <d> Drop), <u> ungraded, <k> decided in the round, <m> left out; Grade log: <log's line>
                                                          # under orient-all: Pre-flight: grades and answers from the estate pass, <m> left out
 Pickups: <j> joined (<n> needed by your tasks), <m> left alone, <c> counted, not read   # step 1.2; none when it did not run
 Clone: default | project <slug> (ADR 0064)                # the clone verb's line, and each WARN it gave
@@ -1058,6 +1068,8 @@ Pickup sweep (step 1.2):
 Left out by the Pre-flight (none is stamped; each waits on what its line names):
   - [[task-o]] — graded Orient: /thread:orient [[<home>]]
   - [[task-c]] — One call, waiting on your answer: the next schedule asks it again
+  - [[task-x]] — graded Drop (it duplicates [[task-y]]: <why>), waiting on your answer: the next schedule asks it again
+  - [[task-z]] — dropped at your answer (it looks stale: <why>): the nightly sweep archives it; set its status back to open to undo
   - [[task-k]] — One call, answered but not recorded (no recorded answer to: Which way?): the next schedule asks it again
   - [[task-i]] — its grade names an irreversible sign-off its note never words, and none is signed: the next schedule puts it again
   - [[task-u]] — ungraded (no grade), left out at your answer: the next schedule asks again
@@ -1070,7 +1082,7 @@ queued as it stands: [[task-v]] (ungraded: status outside Active), at your answe
 warning: [[task-s]] keeps its place (a carried task that has started) but depends on [[task-o]], which this rollout leaves out
 ```
 
-A `waits` line's `<Project>` is its `out[]` row's `project`, or `no project` when the row has none (a dependency with no project, as waits-on.py writes it), and the text after the `;` is the row's `reason`. An `unsigned` line (p56-2) is its row's `reason`, then `: the next schedule puts it again`; when he typed an answer that signed nothing, his words follow the reason as `(you said: "<his words>")`; for a pickup he did not name (step 1.2's extra), whose sign-off was never put, the line ends `: a pickup you did not name, so its sign-off was not put` instead.
+A `waits` line's `<Project>` is its `out[]` row's `project`, or `no project` when the row has none (a dependency with no project, as waits-on.py writes it), and the text after the `;` is the row's `reason`. An `unsigned` line (p56-2) is its row's `reason`, then `: the next schedule puts it again`; when he typed an answer that signed nothing, his words follow the reason as `(you said: "<his words>")`; for a pickup he did not name (step 1.2's extra), whose sign-off was never put, the line ends `: a pickup you did not name, so its sign-off was not put` instead. A `drop` line for such a pickup, whose `Drop this task?` was never put, ends `: a pickup you did not name, so it was not asked` in the same way.
 
 Under orient-all, the block lists the fork's leavers the same way, and the fork returns them with each one's why (orient-all § 8 lists each by that why, as this block does).
 

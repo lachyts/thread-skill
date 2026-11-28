@@ -1,9 +1,9 @@
-# 0073 — Agents file undated tasks without asking; orient-all drops stale ones
+# 0077 — Agents file undated tasks without asking; orient-all drops stale ones
 
 Date: 2026-11-09
 Status: accepted (grilled with Lachy, 2026-11-09, from a custard doof stick close). Amends ADR 0011 d1 ("vault tasks
 stay gated") and ADR 0017's "a loose end reaches the task menu"; extends the Readiness grade (ADR 0041, ADR 0054).
-Not yet built: the specs and scripts it names still carry the old gate.
+Built 2026-11-29 (p50-3): § Build rulings records how.
 
 ## Context
 
@@ -41,3 +41,29 @@ task), but it had no way to drop one: a stale or duplicate task was graded and t
   confidence rule), `estate-rank.py` and `estate-dispatch.py` (rank and write a Drop as an archive move), and the
   estate rule in `~/.agents/knowledge/task-home.md`.
 - Risk accepted: an occasional real task is dropped unseen; it stays findable in the archive.
+
+## Build rulings
+
+Ruled at the build (p50-3, 2026-11-29), on the task note's 2026-11-24 reshuffle and the approved plan:
+
+1. **Mark-done options are no longer asked** (Owner *gate*, the 2026-11-24 reshuffle: a process step, never his). This
+   amends d1's "the mark-done question (ADR 0026) is unchanged" and ADR 0026 d4: close leaves a worked task short of the
+   guard open and reports it (its `task left open:` row), as it already did under a Leg.
+2. **The doubt rules.** `estate-rank.py` turns a Drop into a One call asking `Drop this task?` (`Drop it` or `Keep it`)
+   when (a) its confidence is not high (Drop it recommended), (b) a duplicate's `of` is no open task, is itself, or is
+   graded Drop too, (c) another open task depends on it, or (d) its note records an answer to that question other than
+   `Drop it`, or cannot be read (each Keep it recommended). Rule (d) fires only on a recorded answer other than `Drop
+   it`: a note never asked passes, so a first confident Drop is written.
+3. **The drop write.** `estate-dispatch.py drop` sets `status: dropped` and `completed:`, and adds one `## Notes` line
+   naming why and how to undo it; the nightly sweep archives the note. Reversal: set its status back to open and move
+   it out of Archive/. Refused for a note he kept (a recorded answer other than Drop it), one in flight, one not Active,
+   and one that is not a task.
+4. **At orient-all**, a confident Drop is written unseen at § 2 step 8, and recorded in the Grade log only. A doubt is
+   asked in the round: Drop it runs `drop --task`, and `plan` reads his answer and leaves the task out (`dropped[]`);
+   Keep it decides it like any One call.
+5. **At schedule's Pre-flight every Drop is asked**, never written or left out unseen: he named the task, which is
+   doubt enough. Drop it runs `drop --task --by schedule`.
+6. **Any task may be dropped**, a big or parked project's included. A Drop never counts on the pick list.
+7. **Filing.** Before an agent files a follow-up it reads the project's open tasks for the same work (an
+   `already tracked:` row, no file), and its project is decided, never asked: the session's own project, else the
+   closest, named on close's `tasks filed:` line; with none, the umbrella (task-writer § 4c).

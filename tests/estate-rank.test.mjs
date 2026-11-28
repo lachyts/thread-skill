@@ -7,6 +7,7 @@
 // memory into S/scan-*.json. Every rank run passes --today 2026-10-20; the snooze, unpark and kill cases (R1-R4: the
 // Unpark offer's writes, p25-3) write only copies of V. R6 (schedule's Pre-flight, ADR 0047) ranks a vault of its own, VP.
 // R9 (p48-3, ADR 0034's 2026-11-20 amendment) ranks a vault of its own, VL, under temp HOMEs holding rollouts.toml.
+// R10 (p50-3, ADR 0077: the Drop grade and its doubt rules) ranks a vault of its own, VD.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -255,7 +256,7 @@ const gradeable = (j) => j.tasks.filter((t) => t.statusClass === 'active' && !t.
 // Case 2's field check, run over every graded row of a run.
 function fieldsHold(j) {
   for (const t of j.tasks) {
-    assert.ok(['Ready', 'One call', 'Grill', 'Orient'].includes(t.grade), `${t.slug} grade ${t.grade}`)
+    assert.ok(['Ready', 'One call', 'Grill', 'Orient', 'Drop'].includes(t.grade), `${t.slug} grade ${t.grade}`)
     assert.ok(['parallel', 'serial', 'session'].includes(t.shape), `${t.slug} shape ${t.shape}`)
     if (t.grade === 'One call' || t.grade === 'Grill') assert.ok(t.decisions.length >= 1, `${t.slug}: a ${t.grade} with no decision`)
     for (const d of t.decisions) {
@@ -380,7 +381,7 @@ test('4. validation: a bad entry is invalid with every error, never guessed; the
   fieldsHold(j)
   const errs = Object.fromEntries(j.invalid.map((t) => [t.slug, t.errors]))
   const EXPECT = {
-    'lab-01': /^grade "Maybe" is not one of Ready, One call, Grill, Orient$/,
+    'lab-01': /^grade "Maybe" is not one of Ready, One call, Grill, Orient, Drop$/,
     'lab-02': /^shape "batch" is not one of parallel, serial, session$/,
     'lab-03': /^decision 1: no recommendation$/,
     'lab-06': /^decision 1: no options$/,
@@ -1152,4 +1153,91 @@ test('R9. a credential-only gate naming only a declared test Login costs no sign
   const d = lg(refused, lazy)
   assert.deepEqual(signOffs(d, LAZY), LAZY.map((s) => [s, 1]))
   assert.deepEqual(told(d), [], 'no note reached the declaration, so the refused file was never read')
+})
+
+// ---- R10. The Drop grade (p50-3, ADR 0077 d4): a confident Drop leaves the slate for drop[]; any doubt is a One call ----
+// Its own vault VD: project Dp, Ready dp-keep, and Drops graded every way the doubt rules read. dp-kept's note records
+// a `Drop this task?` answered Keep it; dp-redrop's a Keep it and then a later Drop it; dp-gone's note is deleted after
+// the scan; dp-rewrite was taken out twice. One scan, one rank run, many assertions.
+test('R10. Drop: a confident one is in drop[], never ranked; a doubt (confidence, a duplicate of nothing, a dependant, a recorded keep, an unreadable note) is a One call asking it', () => {
+  const VD = path.join(S, 'vd')
+  const asked = (date, answer) => `\n## Decisions (asked ahead ${date})\n\n- Drop this task? It looks stale: old → ${answer} ` +
+    '(asked at /thread:orient-all; recommended: Drop it)\n'
+  const TD = (slug, rest = '', body = '') => write(path.join(VD, 'Work', 'Tasks', `${slug}.md`),
+    fm(`tags:\n  - task\nstatus: open\nprojects:\n  - "[[Dp]]"${rest}`, `\n# Task ${slug}\n${body}`))
+  write(path.join(VD, 'Work', 'Projects', 'Dp.md'), fm('tags:\n  - project\nstatus: active'))
+  for (const s of ['dp-keep', 'dp-dup', 'dp-stale', 'dp-meh', 'dp-noconf', 'dp-ghost', 'dp-self', 'dp-a', 'dp-b', 'dp-chain',
+    'dp-needed', 'dp-gone', 'dp-bad1', 'dp-bad2', 'dp-bad3']) TD(s)
+  TD('dp-user', links('depends-on', ['dp-needed']))
+  TD('dp-kept', '', asked('2026-10-01', 'Keep it'))
+  TD('dp-redrop', '', asked('2026-10-01', 'Keep it') + asked('2026-10-10', 'Drop it'))
+  TD('dp-rewrite', '\ntaken_out: 2\ntaken_out_next: rewrite')
+  const sc = spawnSync('python3', [SCAN, '--vault', VD, '--today', TODAY, '--deadline', '0'], { encoding: 'utf8', cwd: S, env, timeout: 60000 })
+  assert.equal(sc.status, 0, sc.stderr)
+  const scanVd = path.join(S, 'scan-vd.json')
+  write(scanVd, sc.stdout)
+  fs.rmSync(path.join(VD, 'Work', 'Tasks', 'dp-gone.md'))
+  const X = (slug, drop, extra = {}) => G(slug, 'Drop', 'serial', { drop: { confidence: 'high', why: `fixture drop for ${slug}`, ...drop }, ...extra })
+  const dup = (of, more = {}) => ({ reason: 'duplicate', of, ...more })
+  const STALE = { reason: 'stale' }
+  const grades = gradesFile('drop', { project: 'Dp', tasks: [
+    G('dp-keep', 'Ready', 'serial'), G('dp-user', 'Ready', 'serial'),
+    X('dp-dup', dup('dp-keep')), X('dp-stale', STALE), X('dp-meh', dup('dp-keep', { confidence: 'medium' })),
+    X('dp-noconf', { reason: 'stale', confidence: undefined }), X('dp-ghost', dup('no-such')), X('dp-self', dup('[[dp-self]]')),
+    X('dp-a', dup('dp-b')), X('dp-b', dup('dp-a')), X('dp-chain', dup('dp-dup')), X('dp-needed', STALE), X('dp-kept', STALE),
+    X('dp-redrop', STALE), X('dp-gone', STALE), X('dp-rewrite', STALE),
+    X('dp-bad1', STALE, { decisions: one() }), G('dp-bad2', 'Drop', 'serial'), X('dp-bad3', { reason: 'duplicate' }),
+  ] })
+  const j = ok(py(['rank', '--scan', scanVd, '--today', TODAY, '--grades', grades]))
+  fieldsHold(j)
+  const t = (slug) => row(j, slug)
+  // A confident Drop (no `Drop this task?` bullet in its note: never asked) has no rank and no run, and is listed in drop[].
+  for (const s of ['dp-dup', 'dp-stale', 'dp-redrop']) {
+    assert.deepEqual([t(s).grade, t(s).rank, t(s).run, t(s).decisions, t(s).raised, t(s).blockedBy], ['Drop', null, null, [], [], []], s)
+  }
+  assert.deepEqual(j.drop, [
+    { slug: 'dp-dup', note: 'Work/Tasks/dp-dup.md', home: 'Dp', reason: 'duplicate', of: 'dp-keep', why: 'fixture drop for dp-dup' },
+    { slug: 'dp-redrop', note: 'Work/Tasks/dp-redrop.md', home: 'Dp', reason: 'stale', of: null, why: 'fixture drop for dp-redrop' },
+    { slug: 'dp-stale', note: 'Work/Tasks/dp-stale.md', home: 'Dp', reason: 'stale', of: null, why: 'fixture drop for dp-stale' }])
+  assert.deepEqual(t('dp-dup').drop, { reason: 'duplicate', of: 'dp-keep', confidence: 'high', why: 'fixture drop for dp-dup' })
+  const DROPPED = j.drop.map((d) => d.slug)
+  const inRuns = j.runs.flatMap((r) => [...r.ready, ...r.waiting, ...r.blocked])
+  for (const s of DROPPED) {
+    assert.ok(!inRuns.includes(s) && !j.decisions.some((d) => d.slug === s) && !j.orient.some((o) => o.tasks.includes(s)), s)
+  }
+  assert.deepEqual([j.counts.drop, j.counts.ranked, j.counts.graded], [3, j.tasks.filter((x) => x.rank !== null).length, j.tasks.length])
+  assert.deepEqual(j.tasks.slice(-3).map((x) => x.slug), ['dp-dup', 'dp-redrop', 'dp-stale'], 'Drops follow Orient, by home and slug')
+  // Any doubt makes it a One call asking `Drop this task?`: (a) a confidence short of high recommends Drop it.
+  const asks = (s, rec, cause) => {
+    const r = t(s)
+    assert.deepEqual([r.grade, r.agentGrade, r.raised, r.decisions.length], ['One call', 'Drop', [{ from: 'Drop', to: 'One call', why: 'doubt' }], 1], s)
+    const d = r.decisions[0]
+    assert.deepEqual([d.recommendation, d.options, d.confidence], [rec, rec === 'Drop it' ? ['Drop it', 'Keep it'] : ['Keep it', 'Drop it'], 'medium'], s)
+    assert.ok(d.question.startsWith('Drop this task? '), d.question)
+    assert.ok(d.goal && d.stakes.length === 2 && d.why, s)
+    if (cause) assert.ok(d.question.endsWith(` (${cause})`), `${s}: ${d.question}`)
+    assert.ok(j.decisions.some((x) => x.slug === s && x.round === 'one-call'), `${s} is in the One-call round`)
+    return d
+  }
+  assert.equal(asks('dp-meh', 'Drop it').question, 'Drop this task? It duplicates [[dp-keep]]: fixture drop for dp-meh')
+  assert.equal(asks('dp-noconf', 'Drop it').question, 'Drop this task? It looks stale: fixture drop for dp-noconf')
+  assert.ok(j.warnings.some((w) => /^dp-noconf: drop confidence .* read as low/.test(w)), j.warnings.join('\n'))
+  // (b) a duplicate of no open task, of itself, or of another Drop recommends Keep it: mutual duplicates both stay.
+  asks('dp-ghost', 'Keep it', '[[no-such]] is no open task')
+  asks('dp-self', 'Keep it', 'it names itself')
+  for (const [s, of] of [['dp-a', 'dp-b'], ['dp-b', 'dp-a'], ['dp-chain', 'dp-dup']]) asks(s, 'Keep it', `[[${of}]] is graded Drop too`)
+  // (c) a task another depends on is never dropped unseen, and its dependant waits on the One call.
+  asks('dp-needed', 'Keep it', '[[dp-user]] depends on it')
+  assert.deepEqual(t('dp-user').blockedBy, [{ slug: 'dp-needed', why: 'One call' }])
+  // (d) a recorded answer other than Drop it keeps it; the latest answer decides; an unreadable note fails closed.
+  asks('dp-kept', 'Keep it', 'you kept it on 2026-10-01')
+  asks('dp-gone', 'Keep it', 'its note could not be read')
+  // (e) taken out twice: Orient wins over Drop.
+  assert.deepEqual([t('dp-rewrite').grade, t('dp-rewrite').raised], ['Orient', [{ from: 'Drop', to: 'Orient', why: 'rewrite' }]])
+  // (f) a Drop with decisions, with no drop object, or a duplicate with no `of`, is invalid.
+  const errs = Object.fromEntries(j.invalid.map((x) => [x.slug, x.errors]))
+  assert.deepEqual(Object.keys(errs).sort(), ['dp-bad1', 'dp-bad2', 'dp-bad3'])
+  assert.ok(errs['dp-bad1'].some((e) => /a Drop carries no decisions/.test(e)), errs['dp-bad1'].join('; '))
+  assert.ok(errs['dp-bad2'].some((e) => /a Drop needs its drop object/.test(e)), errs['dp-bad2'].join('; '))
+  assert.ok(errs['dp-bad3'].some((e) => /drop: a duplicate needs `of`/.test(e)), errs['dp-bad3'].join('; '))
 })

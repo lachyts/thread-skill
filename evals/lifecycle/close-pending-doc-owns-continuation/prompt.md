@@ -1,5 +1,5 @@
 ---
-description: Close refreshes a pending handoff doc and proposes no task that restates it
+description: Close refreshes a pending handoff doc and files no task that restates it
 tags: [lifecycle]
 max_turns: 15
 timeout_seconds: 300

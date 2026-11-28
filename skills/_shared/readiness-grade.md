@@ -87,6 +87,19 @@ One grade per task, as CONTEXT.md **Readiness grade** words it:
 - **Orient**: the decisions shape the project, so it needs a full-context session of its own. A decision of his he
   could answer only with the project's design in view (its ADRs, CONTEXT.md, its thread) makes the task Orient, never
   a One call.
+- **Drop**: the task duplicates another open task, or is confidently stale. It moves to the archive, reversibly, and is
+  recorded in the Grade log only (ADR 0077 d4).
+
+**Drop's evidence.** A Drop carries a `drop` object, `{reason, of, confidence, why}` (§ Output), and no decisions.
+`reason` is `duplicate` (it repeats another open task, named by slug in `of`) or `stale` (its work is done elsewhere,
+overtaken or no longer wanted, as the evidence shows); `confidence` is `high`, `medium` or `low`; `why` is the
+evidence. Any task may be dropped, his own and a big or parked project's included (ADR 0077 § Build rulings). Grade it
+Drop with its confidence and never write the question yourself: the ranker asks `Drop this task?` (`Drop it` or
+`Keep it`) as a One call, raised `doubt`, whenever one of its four doubt rules holds: (a) the confidence is not
+`high`; (b) a duplicate's `of` is no open task, is the task itself, or is graded Drop too; (c) another open task
+depends on it; (d) its note records an answer to that question other than `Drop it`, or cannot be read. Rule (d)
+reads the recorded answer, so a task he kept is graded Drop again only on new evidence, named in `why`. At schedule's
+Pre-flight every Drop is asked, never dropped unseen, since he named the task (schedule § 1.5).
 
 What counts as a fork is defined elsewhere, and used as it stands: a fork in the sense of
 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/grill-fit.md` steps 1 and 2. Each fork is one of three kinds (ADR 0054), and each
@@ -176,6 +189,9 @@ from both take-outs' evidence (orient reshuffle R2's **A task taken out twice**)
 2. **Confidence.** If any decision of his has confidence `low` (or missing), the grade rises one step. Orient stays
    Orient.
 
+Drop stands outside the raise. Its one step is the doubt (`why: "doubt"`, § The grade's **Drop's evidence.**), which
+makes it a One call, and the rewrite rule still wins: a Drop taken out twice is Orient.
+
 So a Ready task with one `low` decision of his becomes One call, then Grill. A One call or a Grill with no decision of
 his (owner `yours`) is invalid, never lowered: a task whose every decision is ruled is graded Ready. The output keeps the agent's grade (`agentGrade`), the result
 (`grade`) and each step (`raised[]`), which the Grade log keeps (CONTEXT.md **Grade log**: `estate-dispatch.py log`
@@ -210,7 +226,7 @@ One object per project, holding every gradeable task of the project once:
   "tasks": [
     {
       "slug": "<task slug>",
-      "grade": "Ready | One call | Grill | Orient",
+      "grade": "Ready | One call | Grill | Orient | Drop",
       "shape": "parallel | serial | session",
       "repo": "<a declared repos: entry; parallel tasks only>",
       "size": "S | M | L",
@@ -227,6 +243,8 @@ One object per project, holding every gradeable task of the project once:
           "fork": "<optional: the open fork it answers, as its orient end line words it>"
         }
       ],
+      "drop": {"reason": "duplicate | stale", "of": "<the open task it duplicates; duplicate only>",
+               "confidence": "high | medium | low", "why": "<the evidence>"},
       "deadline": {"date": "YYYY-MM-DD", "why": "<the event>"},
       "gates": ["spend | credential | irreversible"],
       "eyeCheck": false,
@@ -238,7 +256,8 @@ One object per project, holding every gradeable task of the project once:
 
 Leave `repo` off a task that is not parallel, `deadline` off when there is none, `fork` off a decision that
 answers no open fork, and `goal` and `stakes` off a ruled decision (owner `technical` or `priorities`); `decisions` is
-`[]` for a Ready task with nothing to rule. Grades are read case-insensitively, with `-` and `_` as spaces (`one-call` is One call), and always written
+`[]` for a Ready task with nothing to rule. Leave `drop` off every grade but Drop. A Drop carries `decisions: []` and
+still its `shape` and `size`, since a doubted Drop is ranked as a One call. Grades are read case-insensitively, with `-` and `_` as spaces (`one-call` is One call), and always written
 back in the canonical spelling.
 
 ## Dependencies
@@ -263,6 +282,9 @@ Each holding dependency is listed in the task's `blockedBy[] {slug, why}`, and t
 - `held`: it is Ready but held itself, so holds are transitive;
 - `cycle`: it depends on the task, directly or through others (a task that depends on itself included).
 
+A Drop never holds a task, and is never held: a Drop another task depends on is asked instead (§ The grade's **Drop's
+evidence.**, rule (c)).
+
 A hold never moves a rank. It changes three things: a held member of a run is listed as `blocked`, outside the run's
 sums, and a run with no member that can start or wait on a decision has no rank; a held task never counts toward an
 Unpark offer; and a held One call or Grill stays in `decisions[]` with its `blockedBy`, since a hold by a One call or
@@ -281,7 +303,7 @@ It validates the grades (an invalid task is listed with every error, never guess
 unknown warns and takes its default), applies the raise, flags the holds and prints one JSON object (schema 1, in the
 script's docstring). It writes nothing.
 
-**The key.** The graded tasks other than Orient are ranked from 1, compared in order:
+**The key.** The graded tasks other than Orient and Drop are ranked from 1, compared in order:
 
 1. **Parked homes last**: a task whose home's standing is `parked` comes after every other, whatever its deadline.
 2. **Due soon first**: a deadline within `DUE_SOON_DAYS` of today, overdue included, ranks first, the earliest
@@ -297,6 +319,10 @@ offered on orient-all's pick list (`estate-dispatch.py plan`'s `pick[]`, ADR 006
 project is never listed there: its Orient tasks stay in `tasks[]` and wait on its Unpark offer, as its One calls and Grills do (**decisions[]** below), so the pass
 starts no session on a shelved project. A parked project with no Ready work gets no offer and stays shelved; once
 unparked, by an offer or by hand, the next pass lists its Orient tasks.
+
+Drop tasks have no rank and are in no run, round or pick count: they follow the Orient tasks in `tasks[]`, and the
+confident ones are listed in `drop[]`, which `estate-dispatch.py drop --rank` writes (orient-all § 2). A doubted Drop
+is a One call like any other.
 
 **Leverage** is agent work per minute of Lachy's attention: `SIZE_MINUTES[size]` over the larger of
 `ATTENTION_FLOOR` and the attention minutes. Attention is deciding plus reviewing: `DECISION_MINUTES[grade]` per
@@ -322,7 +348,7 @@ class needs `--repo` and its keys' presence (ADR 0063 residual (viii)). A sessio
   another project's run on a shared one after the better-ranked run's, so its fork picks its own clone (p39-10).
 - A serial run has no root: it is one candidate chain per project, which schedule's serial path keeps as one chain
   when its members share a first `projects:` link (ADR 0074 d1).
-- Session-lane and Orient tasks are in no run.
+- Session-lane, Orient and Drop tasks are in no run.
 
 Each run lists its members in rank order as `ready`, `waiting` (One call and Grill) and `blocked` (held). It sums the
 agent minutes, decision minutes and Review load of its ready and waiting members, carries its home project's (else
@@ -347,7 +373,7 @@ stay the grader's scale while this table holds what each size measures.
 
 | Constant | Value | What it sets |
 | --- | --- | --- |
-| `GRADES` | `["Ready", "One call", "Grill", "Orient"]` | the grades, in raise order |
+| `GRADES` | `["Ready", "One call", "Grill", "Orient", "Drop"]` | the grades: the raise's order, then Drop |
 | `SHAPES` | `["parallel", "serial", "session"]` | the shapes |
 | `SIZE_MINUTES` | `{"S": 30, "M": 120, "L": 180}` | agent minutes per size |
 | `DECISION_MINUTES` | `{"One call": 1, "Grill": 2}` | Lachy's minutes per decision |

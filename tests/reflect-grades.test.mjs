@@ -98,7 +98,7 @@ test('no grades.jsonl: an empty block and the flag, never an error; a torn line 
   assert.equal(out.grades.log.exists, false)
   assert.deepEqual(out.grades.episodes, [])
   assert.equal(out.grades.window.readyHandsOff.rate, null)
-  assert.deepEqual(Object.keys(out.grades.window.byGrade), ['Ready', 'One call', 'Grill', 'Orient'])
+  assert.deepEqual(Object.keys(out.grades.window.byGrade), ['Ready', 'One call', 'Grill', 'Orient', 'Drop'])
   emitAll(h, [grade(h, 'a', W(3, '00:00'))])
   fs.appendFileSync(path.join(h.ev, 'grades.jsonl'), '{"v":1,"ts":"2026-09-03T01:00:00.000Z","kind":"grade","task":"b"')
   note(h, 'a')
@@ -158,16 +158,19 @@ test('regraded after a dispatch with no act is regraded, in the rate; never disp
   emitAll(h, [
     grade(h, 'e', W(3, '00:00')), ...run('r4', 'e', W(3, '01:00'), W(3, '02:00')), grade(h, 'e', W(6, '00:00')),
     grade(h, 'f', W(3, '00:00')), grade(h, 'f', W(6, '00:00')),
+    grade(h, 'g', W(3, '00:00'), { grade: 'Drop', agentGrade: 'Drop' }),
   ].sort((x, y) => Date.parse(x[0]) - Date.parse(y[0])))
   note(h, 'e')
   note(h, 'f')
+  note(h, 'g', { status: 'dropped', completed: '2026-09-04' })  // ADR 0077: `estate-dispatch.py drop` wrote it, never dispatched
   const out = grades(h)
   // episodes[] lists the rated ones alone: undispatched and pending are counts (every pass regrades every open task).
   assert.deepEqual(eps(out, 'e').map((e) => [e.outcome, e.rollouts]), [['regraded', ['r4']]])
   assert.deepEqual(eps(out, 'f'), [])
   const ready = out.grades.window.byGrade.Ready
   assert.deepEqual([ready.regraded, ready.undispatched, ready.handsOff, ready.rate], [1, 1, 0, 0])
-  assert.deepEqual(out.grades.pending, { total: 2, byGrade: { Ready: 2, 'One call': 0, Grill: 0, Orient: 0 } })
+  assert.deepEqual([out.grades.window.byGrade.Drop.undispatched, out.grades.window.byGrade.Drop.rate], [1, null])
+  assert.deepEqual(out.grades.pending, { total: 2, byGrade: { Ready: 2, 'One call': 0, Grill: 0, Orient: 0, Drop: 0 } })
 })
 
 test('dropped: with an act it is bounced, without one dropped, both in the rate', (t) => {
@@ -267,7 +270,7 @@ test('a close after until is still open: an instant after it, or a date-only com
   note(h, 'di', { status: 'done', rollout: 'b', merged: '2026-09-10T00:30+10:00' }) // 30 minutes after until
   note(h, 'du', { status: 'dropped', rollout: 'b', completed: '2026-09-10' }) // until's own date: closed, the next window's
   const out = grades(h)
-  assert.deepEqual(out.grades.pending, { total: 3, byGrade: { Ready: 3, 'One call': 0, Grill: 0, Orient: 0 } })
+  assert.deepEqual(out.grades.pending, { total: 3, byGrade: { Ready: 3, 'One call': 0, Grill: 0, Orient: 0, Drop: 0 } })
   assert.deepEqual(out.grades.episodes, [], 'none closed in the window')
   const all = out.grades.all.byGrade.Ready
   assert.deepEqual([all.episodes, all.handsOff, all.dropped], [1, 0, 1], 'only the close on until\'s own date counts, in all')

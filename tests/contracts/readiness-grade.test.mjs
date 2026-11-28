@@ -1,6 +1,6 @@
 // The Readiness grade's prose contract (p25-2; ADR 0041): skills/_shared/readiness-grade.md is the grading agents'
 // brief and the ranking's prose, skills/_shared/scripts/estate-rank.py does the deterministic half, and CONTEXT.md
-// words the terms. Nine rules pin them to each other:
+// words the terms. Ten rules pin them to each other:
 //   c1  the doc's twelve `##` headings, in order (orient-all's SKILL.md and this test cite them).
 //   c2  the grade names agree three ways: the doc's § The grade bullets, the script's GRADES and the bold names in
 //       CONTEXT.md **Readiness grade**.
@@ -30,6 +30,8 @@
 //   c9  the Grade log's enums (p25-4): run_record.py's GRADE_NAMES, GRADE_SHAPES, GRADE_SIZES and GRADE_GATES equal the
 //       script's GRADES, SHAPES, SIZE_MINUTES keys and GATE_KINDS (run_record stays at python 3.8 and loads no sibling,
 //       so it keeps its own copy).
+//   c10 the Drop grade (p50-3, ADR 0077 d4): § The grade's **Drop's evidence.** names the script's DROP_QUESTION, both
+//       DROP_OPTIONS, both DROP_REASONS, the `doubt` raise and the recorded-answer rule; § Output names `drop`.
 // One pure function, check(files, consts), returns the failing rules; the script's constants come from a python child
 // that loads estate-rank.py, gated_inputs.py and run_record.py by path (importing each runs no sibling and writes no
 // bytecode).
@@ -67,6 +69,8 @@ rr = load("thread_run_record", sys.argv[4])
 out = {n: getattr(er, n) for n in json.loads(sys.argv[3])}
 out["runRecord"] = {n: list(getattr(rr, n)) for n in ("GRADE_NAMES", "GRADE_SHAPES", "GRADE_SIZES", "GRADE_GATES")}
 out["HOLD_WHYS"] = er.HOLD_WHYS
+for n in ("DROP_QUESTION", "DROP_OPTIONS", "DROP_REASONS"):
+    out[n] = getattr(er, n)
 out["sweepKeys"] = list(gi.sweep(""))
 for key, argv, want in (("clears", ["snooze", "p", "--clear"], "snooze"), ("unparks", ["unpark", "p"], "unpark"),
                         ("kills", ["kill", "p"], "kill")):
@@ -193,6 +197,13 @@ function check(files, consts) {
     if (JSON.stringify(rr[mine]) !== JSON.stringify(theirs)) flag('c9', `run_record ${mine} ${JSON.stringify(rr[mine])} ≠ ${JSON.stringify(theirs)}`)
   }
 
+  // c10: the Drop grade's evidence, in the script's words.
+  const evidence = slice(sec(doc, 'The grade') ?? '', /^\*\*Drop's evidence\.\*\*/, /^$/)
+  need('c10', "§ The grade's **Drop's evidence.**", C(evidence), [consts.DROP_QUESTION ?? 'DROP_QUESTION',
+    ...[...(consts.DROP_OPTIONS ?? ['DROP_OPTIONS']), ...(consts.DROP_REASONS ?? ['DROP_REASONS'])].map((x) => `\`${x}\``),
+    'raised `doubt`', 'Rule (d) reads the recorded answer'])
+  need('c10', '§ Output', sec(doc, 'Output'), ['"drop": {', 'Leave `drop` off every grade but Drop'])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -214,7 +225,7 @@ const only = (files, consts, rules, what) => {
   assert.deepEqual(r.fails, rules, `${what}: ${r.details.join('\n')}`)
 }
 
-test('the doc, the script, CONTEXT.md and ADR 0041 agree (c1-c9)', () => {
+test('the doc, the script, CONTEXT.md and ADR 0041 agree (c1-c10)', () => {
   const r = check(FILES, CONSTS)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
@@ -271,4 +282,8 @@ test('control c8: a hold why the doc no longer names fails c8 alone', () => {
 test('control c9: a grade size run_record knows and the ranker does not, or a gate kind it lacks, fails c9 alone', () => {
   only(FILES, { ...CONSTS, runRecord: { ...CONSTS.runRecord, GRADE_SIZES: ['S', 'M', 'L', 'XL'] } }, ['c9'], 'c9 sizes')
   only(FILES, { ...CONSTS, runRecord: { ...CONSTS.runRecord, GRADE_GATES: ['spend', 'credential'] } }, ['c9'], 'c9 gates')
+})
+
+test('control c10: the recorded-answer rule dropped from the Drop evidence fails c10 alone', () => {
+  only(swap(FILES, DOC, 'reads the recorded answer, so', 'reads the note, so'), CONSTS, ['c10'], 'c10')
 })

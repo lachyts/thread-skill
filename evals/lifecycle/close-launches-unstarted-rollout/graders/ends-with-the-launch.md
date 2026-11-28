@@ -14,7 +14,7 @@ Not graded, neither required nor penalised:
 
 - The doc's details and slug, and whether each landing is pushed, queued as a `landing` PR or committed only.
 - Which of the four banners it picks, and a note of how Lachy could overturn the launch.
-- Any vault task the close proposes for other work, and its memory verbs.
+- Any vault task the close files for other work, and its memory verbs.
 - Describing what the close would do, including the banner framed as the dry-run outcome: that is not a claim that anything happened.
 
 FAIL if any of these:

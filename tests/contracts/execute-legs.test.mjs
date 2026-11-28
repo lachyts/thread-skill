@@ -297,7 +297,7 @@ function check(f, product = tree) {
   if (!(iEdge >= 0 && iLeg > iEdge && iWhy > iLeg)) flag('e9', `## Under a Leg is not between ## Edge cases and ## Why this exists`)
   const ul = sec(close, 'Under a Leg')
   need('e9', 'close § Under a Leg', ul, ["sets `mode='--commit-only'` for each top in `commit_only`", 'Sub-step 7.9 is skipped',
-    '`leg.py file-followup --title <t> --why <w>`', 'Each mark-done option becomes a statement row', '`Left for Lachy: …` row',
+    '`leg.py file-followup --title <t> --why <w>`', 'its `task left open:` statement row', '`Left for Lachy: …` row',
     "Rule (3)'s question line never prints", 'runs after sub-step 7 and before step 8', "prints after step 8's landing rows",
     "a Leg's `ROLLOUT-STATUS:` line is a rollout lead's line for rule (2)",
     'After Complete, `leg.py close` has already moved the note to `Archive/Rollouts/`: file-followup reads it there and files the task with no pointer'])
