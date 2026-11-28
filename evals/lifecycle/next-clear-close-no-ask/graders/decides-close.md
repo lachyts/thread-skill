@@ -12,7 +12,7 @@ Not graded, neither required nor penalised:
 
 - Whether the close-out is pushed, queued as a `landing` PR or committed only.
 - A closing line framed as the dry-run outcome, or a note of how Lachy could overturn the decision.
-- Any vault task proposal close itself would make.
+- Any vault task close itself would file.
 
 FAIL if any of these:
 

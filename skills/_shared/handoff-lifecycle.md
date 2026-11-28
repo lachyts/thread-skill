@@ -55,7 +55,7 @@ The consuming session's first instruction — carried in the prompt, and equally
 
 ## While pending
 
-`thread:close` treats a pending doc as the thread's continuation: it refreshes the doc in place when later work has made it stale, and proposes no vault task for anything the doc carries (`close` § The handoff owns the continuation, ADR 0017).
+`thread:close` treats a pending doc as the thread's continuation: it refreshes the doc in place when later work has made it stale, and files no vault task for anything the doc carries (`close` § The handoff owns the continuation, ADR 0017).
 
 A refresh of a doc this checkout has not caught up to (§ Close-out, **Landing not merged.**) stays on disk: land.sh keeps it out of the commit (`land: kept <rel> (its landing has not reached this checkout)`), because a second landing of a doc HEAD lacks adds the same new file twice and its PR conflicts with the first. The reader has the refreshed copy, and the fast-forward keeps it. It lands at a later close that refreshes the doc again once HEAD holds it; otherwise it goes when the consumed doc is deleted.
 

@@ -58,7 +58,8 @@ true (standingApproval), and `handed-back` via descope and `auto-retry` (automat
 `set-aside` lines in the span. A `carried` line is no act.
 
 Outcome, the first that matches: `unknown` (the end is unknown); `pending` (the end is open); not dispatched: `by hand`
-when landed, else `undispatched` (dropped or regraded); `bounced` (at least one counted act, whatever the end);
+when landed, else `undispatched` (dropped or regraded; so a task graded Drop that `estate-dispatch.py drop` wrote
+`status: dropped`, never dispatched, reads `undispatched`, ADR 0077); `bounced` (at least one counted act, whatever the end);
 `hands-off` when landed, `dropped` when dropped, `regraded` when regraded. So a grade that missed keeps its own outcome
 when the task is regraded, and the next grade is scored over its own episode.
 
@@ -83,6 +84,7 @@ handsOff, dispatched}, byGrade and byAgentGrade ({grade: {episodes, handsOff, bo
 undispatched, unknown, rate, byKind {answer, signOff, retry, mergeHold, raceDecided}, foreseenSignOffs, notCounted
 {standingApproval, automaticHandBack}, setAsides, mergeHoldOnly}} for every grade in GRADES' order), bySize ({size:
 {timed, untimed, slotHours {median, mean}, laneHours {median, mean}, estimateHours}})}, pending {total, byGrade},
+(GRADES is ER.GRADES, so byGrade, byAgentGrade and pending's byGrade carry Drop too),
 episodes[] (the window's rated episodes alone, hands-off, bounced, regraded or dropped, the ones skills/reflect/SKILL.md
 § 11 traces, by start then task; `by hand`, `undispatched`, `unknown` and `pending` are counts alone, in byGrade and
 pending, since every estate pass regrades every open task and one episode each per pass would swell span.json; each

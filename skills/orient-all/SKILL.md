@@ -29,6 +29,8 @@ itself when a router or `sed` reads it instead of the Skill tool rendering it) r
 - **Writes**, only through scripts:
   - `estate-dispatch.py record`, each answer into its task note;
   - `estate-dispatch.py log`, the grades into the Grade log (never on a dry run);
+  - `estate-dispatch.py drop`, the Drop grade's reversible archive move: each confident Drop at § 2 step 8, and each
+    task he answers Drop it in § 4 (never on a dry run; ADR 0077 d4);
   - `waits-on.py write`, the `## Waits on` section of every live rollout note, before § 2's scan (never on a dry run;
     ADR 0078 d7);
   - `estate-dispatch.py rank-stamp`, the pass's estate rank on each rollout note it dispatched and on every live one,
@@ -122,6 +124,12 @@ asks: its budget is `--budget`, else 30. The budget is his (Owner *yours*: his t
    digit, or another graded task's key) is skipped, named on stderr and counted in the outcome line
    (`; <k> skipped (no key): …`), and the rest are logged. A skip or a non-zero exit is a § 8 caveat, and the pass goes
    on.
+8. Unless this is a dry run, `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py drop --rank "$S/rank.json" --by orient-all`:
+   each confident Drop (the rank's `drop[]`, ADR 0077 d4: a duplicate of another open task, or confidently stale) moves
+   to the archive, reversibly (`status: dropped` and one `## Notes` line saying how to undo it; the nightly sweep
+   archives the note), recorded in the Grade log only, by step 7's line. Nothing he reads lists a dropped task. A Drop
+   the ranker doubted is a One call, asked in § 4. A non-zero exit (a task refused, one stderr line each: it went in
+   flight since the scan, say) is a § 8 caveat naming only a count, and the pass goes on.
 
 ### 3. The Ranked slate
 
@@ -170,7 +178,12 @@ Act on each answer as it lands:
   `--fork` exactly when the decision carries one. `decision.question` is the bare question: the index text opens
   with `[[<slug>]] `, which `record` cuts too, so the note never links to itself. A refusal (the task went in flight
   since the scan, say) is reported in § 8 with the answer, unrecorded, and the task is not decided: § 6 never passes
-  it in `--decided`.
+  it in `--decided`. A `Drop this task?` question (its index entry carries `drop: true`: a Drop the ranker doubted,
+  ADR 0077) is recorded the same way, and once `record` exits 0 his `Drop it` runs
+  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py drop --task <slug> --why <decision.why> --by orient-all`.
+  That slug is never passed in `--decided`: `plan` reads the recorded answer and leaves the task out
+  (`plan.dropped[]`). His `Keep it` decides it like any One call. A `drop` refusal (the task went in flight since the
+  scan, say) is reported in § 8 with the answer; the task stays open, and `plan` still leaves it out.
 - **Sign-off**: `Sign off` writes to a rollout this pass does not run, so it runs from that rollout's own engine
   root, never this session's (ADR 0043; `${CLAUDE_PLUGIN_ROOT}/skills/_shared/engine-snapshot.md` § Another rollout's
   commands): first
@@ -204,7 +217,8 @@ rounds. A Grill task is decided only when every one of its decisions is answered
 
 1. Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py plan --rank "$S/rank.json" --scan "$S/scan.json" --decided <each decided slug> --unparked <each note unparked> --signed <each slug signed> --status <rollout>=<N> > "$S/plan.json"`,
    one `--status` per status agent's action number (an unread one left out), as § 7 passes them: the pick list counts
-   a big project's live-rollout item it holds. A big project's run waits `own session` (ADR 0061): nothing of it is
+   a big project's live-rollout item it holds. `--decided` never names a slug § 4 dropped at his `Drop it`: `plan`
+   drops it anyway, from its note's recorded answer (`plan.dropped[]`). A big project's run waits `own session` (ADR 0061): nothing of it is
    scheduled here, and `plan.pick[]` carries it to § 7.
 2. Give each `plan.schedule[]` entry one forked subagent, whose prompt is `/thread:schedule <entry.args>`, then the
    line `Under orient-all § 6: name the note with slug <entry.projectSlug>; root <entry.root>; Pre-flight: rank $S/rank.json, scan $S/scan.json, decided <each decided slug among entry.members, or none>.`
@@ -414,11 +428,13 @@ leaving them to it; a small project's only that it was ticked for its Orient tas
 One message of statements, no question:
 
 - the grades logged: § 2 step 7's `logged`, `exists` or `completed` line, its skipped tasks as a caveat;
-- the decisions recorded, and those left for the next pass: each undecided One call and Grill (`later[]`,
+- the decisions recorded, each `Drop it` among them, with `plan.dropped[]` named once, as "dropped at your answer",
+  never as waiting or held; and those left for the next pass: each undecided One call and Grill (`later[]`,
   `skipped[]`, a Grill stopped part-way, `plan.undecided[]`) as "waiting on your answer, so it reaches the next
   round";
 - each fork's Pre-flight leavers, listed by the `why` the fork returns, as schedule step 8's left-out block lists
-  them: `undecided` as "waiting on your answer, so it reaches the next round"; `orient` with its pointer,
+  them: `undecided` as "waiting on your answer, so it reaches the next round"; `drop` as "graded Drop, waiting on
+  your answer: the next pass asks it or drops it"; `dropped` as "dropped at your answer"; `orient` with its pointer,
   `/thread:orient [[<home>]]`; `dependency` as "depends on [[<via>]], which is left out"; `waits` as "waits on
   [[<via>]] (<project>; <reason>): nobody is building it; schedule or land it, and the next pass takes this one", its
   `<project>` the row's `project`, or `no project` when it has none; `unrecorded` as "answered, but its note records
@@ -462,7 +478,7 @@ One message of statements, no question:
   next pass; a `dependency dropped` or `dependency not found` one goes only once its `depends-on:` link changes; an
   `unreadable` one clears once that note is fixed);
 - the session-lane work, listed and never started;
-- the caveats.
+- the caveats, among them § 2 step 8's `drop --rank` refusals as one count, `<k> drop(s) refused`.
 
 A later Prompt that opens `[Reported back by Chorus from …`, or `[Relayed back by Chorus from …` (a relayed item's
 Close: `relay_session` has no opt-out), gets one statement line, `<title> reported: <outcome>`, with no tool call and
@@ -485,7 +501,10 @@ with its cwd and prompt, and for each item but a Leg item the rest of the `creat
 make with no candidate (its `title`, `tldr` and `report_back: false`),
 and `left[]`, then the pick list (`plan.pick[]` and `plan.pickAsk`, printed, never asked).
 
-It asks nothing, the pick list included, and writes only under `$S`. It never runs `record`, `estate-dispatch.py log`, `estate-dispatch.py rank-stamp`, `decided-for-you --write`, `waits-on.py write`, `approve-gates`, `stamp-start`,
+It also prints one count line, `would drop: <N> (see $S/rank.json drop[])`, for the confident Drops § 2 step 8 would
+write.
+
+It asks nothing, the pick list included, and writes only under `$S`. It never runs `record`, `estate-dispatch.py log`, `estate-dispatch.py rank-stamp`, `decided-for-you --write`, `estate-dispatch.py drop`, `waits-on.py write`, `approve-gates`, `stamp-start`,
 `estate-rank.py snooze`, `unpark` or `kill`, a schedule fork, the sign-in pass (§ 6 step 2), `list_sessions`, `read_session`, `relay_session` or
 `create_thread`.
 

@@ -10,7 +10,9 @@
 // Pre-flight (schedule § 1.5, ADR 0047), over a vault of their own, VF; D22 is the question gate's (ADR 0054) over VF
 // with a second grades file: his decisions asked in the Framing, the rest written as Decided for you. D25 is the
 // Pre-flight's gate ahead (p56-2): `preflight --ask-gates` reads a gated task's note through
-// skills/_shared/scripts/gated_inputs.py's sweep, over a vault of its own.
+// skills/_shared/scripts/gated_inputs.py's sweep, over a vault of its own. D26-D28 are the Drop grade's (p50-3, ADR 0077):
+// the `drop` verb, preflight's drop and dropped routes, and rounds, plan and log over Drops, over a vault of their own,
+// VDR, each write on its own fresh copy.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -1030,7 +1032,7 @@ test('D13. usage: a bad verb, flag (log\'s included), input, budget, status or w
   const rank2 = keep('rank-2.json', JSON.stringify({ ...ranked(), schema: 2 }))
   const plan2 = keep('plan-2.json', JSON.stringify({ ...ok(PLAN()), schema: 2 }))
   refusal(py(['frob']))
-  refusal(py([]), /a verb is required: slices \| rounds \| plan \| sessions \| record \| decided-for-you \| log \| preflight \| rank-stamp$/)
+  refusal(py([]), /a verb is required: slices \| rounds \| plan \| sessions \| record \| decided-for-you \| log \| preflight \| rank-stamp \| drop$/)
   refusal(py(['log', '--rank', RANK_FILE]), /--scan/)
   refusal(py(['log', '--rank', RANK_FILE, '--scan', SCAN_FILE, '--budget', '5']), /--budget/)
   refusal(py(['rounds', '--rank', RANK_FILE, '--scan', SCAN_FILE, '--budget', '5', '--bogus']))
@@ -1470,8 +1472,8 @@ test('D18. preflight: Ready and kept tasks queue, One calls and Grills wait on t
   assert.deepEqual(j.tasks.map((t) => [t.slug, t.in, t.why]), [['r', true, 'ready'], ['c', false, 'undecided'], ['g', false, 'undecided'],
     ['o', false, 'orient'], ['d1', false, 'dependency'], ['d2', false, 'dependency'], ['q', true, 'ready'], ['s', true, 'kept'],
     ['u', false, 'ungraded'], ['co', false, 'dependency'], ['uo', false, 'dependency']])
-  assert.deepEqual(j.counts, { candidates: 11, graded: 8, ready: 4, oneCall: 2, grill: 1, orient: 1, ungraded: 2, kept: 1, decided: 0,
-    in: 3, out: 8 })
+  assert.deepEqual(j.counts, { candidates: 11, graded: 8, ready: 4, oneCall: 2, grill: 1, orient: 1, drop: 0, ungraded: 2, kept: 1,
+    decided: 0, in: 3, out: 8 })
   // co (a One call) and uo (ungraded) depend on o, so they leave whatever Lachy answers: out through o, never asked.
   assert.deepEqual(j.out.filter((x) => ['co', 'uo'].includes(x.slug)), [
     { slug: 'co', grade: 'One call', why: 'dependency', via: 'o', note: 'Work/Tasks/co.md' },
@@ -1831,6 +1833,8 @@ TB('small-held', 'open', 'Small', links('depends-on', ['big-call']))
 TB('small-dep', 'open', 'Small', links('depends-on', ['big-ready']))
 TB('small-session', 'open', 'Small')
 TB('small-orient', 'open', 'SmallOr', '\ncaptured: 2026-10-01')
+// A confident Drop in Big, due today and the oldest captured (ADR 0077): it counts nothing on the pick list.
+TB('big-stale', 'open', 'Big', `\ndue: ${TODAY}\ncaptured: 2020-01-01`)
 const BIG_RO = 'big-rollout-2026-10-19'
 const SO_RO = 'bigso-rollout-2026-10-19'
 const IB_RO = 'items-rollout-2026-10-19'
@@ -1857,7 +1861,8 @@ const VB_GRADES = path.join(S, 'vb-run', 'grades-01.json')
 write(VB_GRADES, JSON.stringify([
   { project: 'Big', tasks: [R('big-ready', 'serial'), G('big-call', 'One call', 'serial', { decisions: one('Big way?') }),
     G('big-grill', 'Grill', 'serial', { decisions: [D('Big schema?', 'flat', ['flat', 'nested']), D('Big cache?', 'none', ['none', 'lru'])] }),
-    G('big-orient', 'Orient', 'serial')] },
+    G('big-orient', 'Orient', 'serial'),
+    G('big-stale', 'Drop', 'serial', { drop: { reason: 'stale', confidence: 'high', why: 'fixture: overtaken' } })] },
   { project: 'BigDue', tasks: [R('bigdue-a', 'serial'), R('big-session', 'session')] },
   { project: 'BigPark', tasks: [R('bigpark-a', 'serial')] },
   { project: 'Small', tasks: [R('small-a', 'serial'), G('small-call', 'One call', 'serial', { decisions: one('Small way?') }),
@@ -1905,7 +1910,9 @@ test('D23. big projects: nothing of theirs asked, scheduled or started; one pick
   const rk = JSON.parse(vbRankRun.stdout)
   assert.deepEqual(rk.tasks.find((t) => t.slug === 'small-held').blockedBy, [{ slug: 'big-call', why: 'One call' }])
   assert.deepEqual(rk.tasks.find((t) => t.slug === 'small-ask').blockedBy, [], 'a Ready big dependency holds nothing in the rank')
-  const BIG = ['big-ready', 'big-call', 'big-grill', 'big-orient', 'bigdue-a', 'big-session', 'bigpark-a']
+  const BIG = ['big-ready', 'big-call', 'big-grill', 'big-orient', 'bigdue-a', 'big-session', 'bigpark-a', 'big-stale']
+  // The pins below (pk.Big's dueSoon, deadline and oldest; ownSession) hold only while waiting_on leaves a Drop out.
+  assert.deepEqual([rk.tasks.find((t) => t.slug === 'big-stale')?.grade, rk.tasks.find((t) => t.slug === 'big-stale')?.dueSoon], ['Drop', true])
   const vbRounds = (budget) => py(['rounds', '--rank', VB_RANK, '--scan', VB_SCAN, '--budget', String(budget)])
   const vbPlan = (more = [], rankFile = VB_RANK, scanFile = VB_SCAN) => py(['plan', '--rank', rankFile, '--scan', scanFile, ...more])
 
@@ -2524,4 +2531,204 @@ test('D25. preflight --ask-gates: a gate the grade names and the sweep misses is
   // (j) Read-only: the flagged calls wrote nothing in the vault, and loading gated_inputs.py left no bytecode.
   assert.deepEqual(snap(VG), VG_BEFORE)
   assert.ok(!fs.existsSync(path.join(root, 'skills', '_shared', 'scripts', '__pycache__')), 'no __pycache__ under skills/_shared/scripts')
+})
+
+// ---- The Drop fixture (D26-D28; p50-3, ADR 0077 d4) ----------------------------------------------------------------
+// Its own vault VDR, scanned and ranked for real: project Pd, Ready dp-keep, confident Drops dp-dup (a duplicate of
+// dp-keep, graded with `of: [[dp-keep]]`, which the ranker cleans to the slug; its note never asked) and dp-stale
+// (session-shaped); dp-meh, a duplicate graded medium, and dp-kept, whose
+// note records `Drop this task? … → Keep it`, both doubted into One calls; dp-needed, which Ready dp-user depends on,
+// doubted too. dp-done is done, wf-rollout a rollout note, and Sub/dp-sub a task note below Work/Tasks. Each case that
+// writes runs on its own fresh copy, so no record crosses another.
+const VDR = path.join(S, 'vdr')
+const VDR_TASKS = path.join(VDR, 'Work', 'Tasks')
+const KEPT = '\n## Decisions (asked ahead 2026-10-01)\n\n- Drop this task? It looks stale: old → Keep it (asked at /thread:orient-all; ' +
+  'recommended: Drop it)\n'
+const TDR = (slug, rest = '', body = '', dir = VDR_TASKS) => write(path.join(dir, `${slug}.md`),
+  fm(`tags:\n  - task\nstatus: open\nprojects:\n  - "[[Pd]]"${rest}`, `\n# Task ${slug}\n${body}`))
+write(path.join(VDR, 'Work', 'Projects', 'Pd.md'), fm('tags:\n  - project\nstatus: active'))
+for (const s of ['dp-keep', 'dp-dup', 'dp-stale', 'dp-meh', 'dp-needed']) TDR(s)
+TDR('dp-kept', '', KEPT)
+TDR('dp-user', links('depends-on', ['dp-needed']))
+TDR('dp-done', '', '', VDR_TASKS)
+fs.writeFileSync(path.join(VDR_TASKS, 'dp-done.md'), fs.readFileSync(path.join(VDR_TASKS, 'dp-done.md'), 'utf8').replace('status: open', 'status: done'))
+TDR('dp-sub', '', '', path.join(VDR_TASKS, 'Sub'))
+write(path.join(VDR_TASKS, 'wf-rollout.md'), fm('tags:\n  - rollout\nstatus: open\nprotocol_version: 5\nprojects:\n  - "[[Pd]]"'))
+const vdrScanRun = spawnSync('python3', [SCAN, '--vault', VDR, '--today', TODAY, '--deadline', '0'], { encoding: 'utf8', cwd: S, env, timeout: 60000 })
+const VDR_SCAN = path.join(S, 'vdr-run', 'scan.json')
+if (vdrScanRun.status === 0) write(VDR_SCAN, vdrScanRun.stdout)
+const XD = (slug, drop, shape = 'serial') => G(slug, 'Drop', shape, { drop: { confidence: 'high', why: `fixture drop for ${slug}`, ...drop } })
+const VDR_GRADES = path.join(S, 'vdr-run', 'grades-01.json')
+write(VDR_GRADES, JSON.stringify({ project: 'Pd', tasks: [R('dp-keep', 'serial'), R('dp-user', 'serial'),
+  XD('dp-dup', { reason: 'duplicate', of: '[[dp-keep]]' }), XD('dp-stale', { reason: 'stale' }, 'session'),
+  XD('dp-meh', { reason: 'duplicate', of: 'dp-keep', confidence: 'medium' }), XD('dp-kept', { reason: 'stale' }),
+  XD('dp-needed', { reason: 'stale' })] }, null, 2) + '\n')
+const VDR_RANK = path.join(S, 'vdr-run', 'rank.json')
+const vdrRankRun = vdrScanRun.status === 0 ? spawnSync('python3', [RANK, 'rank', '--scan', VDR_SCAN, '--today', TODAY, '--grades', VDR_GRADES],
+  { encoding: 'utf8', cwd: S, env, timeout: 60000 }) : null
+if (vdrRankRun?.status === 0) write(VDR_RANK, vdrRankRun.stdout)
+const vdrRanked = () => {
+  assert.equal(vdrScanRun.status, 0, vdrScanRun.stderr)
+  assert.equal(vdrRankRun?.status, 0, vdrRankRun?.stderr)
+  return JSON.parse(vdrRankRun.stdout)
+}
+const VDR_BEFORE = snap(VDR)
+const vdrCopy = (name) => { const d = path.join(S, 'vdr-copies', name); fs.cpSync(VDR, d, { recursive: true }); return d }
+const vdrNote = (dir, slug) => path.join(dir, 'Work', 'Tasks', `${slug}.md`)
+const dropRun = (more) => py(['drop', '--today', TODAY, ...more])
+const UNDO = '(reversible: set status back to open and move it out of Archive/)'
+// What `drop` makes of a note: status dropped and completed, then one Notes line; every other byte kept.
+const droppedText = (before, line) => `${before.replace('status: open', 'status: "dropped"').replace('\n---\n', `\ncompleted: "${TODAY}"\n---\n`)}\n## Notes\n\n${line}\n`
+// estate-rank.py's drop_answer() on a note, from a python child (the shared-shape pin with `record`).
+const dropAnswer = (file) => {
+  const r = spawnSync('python3', ['-B', '-c', 'import importlib.util, json, sys\ns = importlib.util.spec_from_file_location("er", sys.argv[1])\n' +
+    'm = importlib.util.module_from_spec(s); s.loader.exec_module(m)\nprint(json.dumps(m.drop_answer(open(sys.argv[2]).read())))', RANK, file],
+  { encoding: 'utf8', env })
+  assert.equal(r.status, 0, r.stderr)
+  return JSON.parse(r.stdout)
+}
+
+// ---- D26. drop: the Drop grade's archive move --------------------------------------------------------------------
+test('D26. drop: --rank writes each confident Drop (status, completed, one Notes line), reruns are no-change, a dry run writes nothing; refusals leave the file alone', () => {
+  const rk = vdrRanked()
+  assert.deepEqual(rk.drop.map((d) => d.slug), ['dp-dup', 'dp-stale'])
+  const V1 = vdrCopy('d26')
+  const before = Object.fromEntries(['dp-dup', 'dp-stale'].map((s) => [s, fs.readFileSync(vdrNote(V1, s), 'utf8')]))
+  const w = dropRun(['--rank', VDR_RANK, '--vault', V1, '--by', 'orient-all'])
+  assert.deepEqual([w.status, w.stderr, w.stdout], [0, '', 'dropped Work/Tasks/dp-dup.md (duplicates [[dp-keep]])\n' +
+    'dropped Work/Tasks/dp-stale.md (stale)\n'])
+  // dp-dup's note never recorded `Drop this task?`: no answer, so nothing keeps it.
+  assert.equal(fs.readFileSync(vdrNote(V1, 'dp-dup'), 'utf8'), droppedText(before['dp-dup'],
+    `- ${TODAY} dropped by /thread:orient-all: duplicates [[dp-keep]]: fixture drop for dp-dup ${UNDO}`))
+  assert.equal(fs.readFileSync(vdrNote(V1, 'dp-stale'), 'utf8'), droppedText(before['dp-stale'],
+    `- ${TODAY} dropped by /thread:orient-all: stale: fixture drop for dp-stale ${UNDO}`))
+  const again = dropRun(['--rank', VDR_RANK, '--vault', V1])
+  assert.deepEqual([again.status, again.stdout], [0, 'Work/Tasks/dp-dup.md: already dropped [no-change]\nWork/Tasks/dp-stale.md: already dropped [no-change]\n'])
+  // Undone (status back to open), its own drop line keeps it: refused until his Drop it is recorded that day.
+  const restored = fs.readFileSync(vdrNote(V1, 'dp-dup'), 'utf8').replace('status: "dropped"', 'status: open')
+  fs.writeFileSync(vdrNote(V1, 'dp-dup'), restored)
+  refusal(dropRun(['--task', 'dp-dup', '--why', 'w', '--vault', V1]), new RegExp(`you restored it after its drop on ${TODAY}`))
+  const redo = py(['record', '--task', 'dp-dup', '--question', 'Drop this task? Again', '--answer', 'Drop it', '--recommended', 'Keep it',
+    '--today', TODAY, '--vault', V1])
+  assert.equal(redo.status, 0, redo.stderr)
+  const restoredAsked = fs.readFileSync(vdrNote(V1, 'dp-dup'), 'utf8')
+  refusal(py(['drop', '--today', '2026-10-21', '--task', 'dp-dup', '--why', 'w', '--vault', V1]), /you restored it/)
+  assert.equal(fs.readFileSync(vdrNote(V1, 'dp-dup'), 'utf8'), restoredAsked)
+  assert.equal(dropRun(['--task', 'dp-dup', '--why', 'w', '--vault', V1]).status, 0, 'his Drop it, recorded today, drops it again')
+  // A dry run writes nothing.
+  const V2 = vdrCopy('d26-dry')
+  const held = snap(V2)
+  const dry = dropRun(['--rank', VDR_RANK, '--vault', V2, '--dry-run'])
+  assert.deepEqual([dry.status, dry.stdout], [0, 'would drop Work/Tasks/dp-dup.md (duplicates [[dp-keep]])\nwould drop Work/Tasks/dp-stale.md (stale)\n'])
+  assert.deepEqual(snap(V2), held)
+  // A rank whose drop[] names a rollout note, a done task and a note below Work/Tasks: one refusal each, exit 1, and the
+  // confident Drops still written.
+  const V3 = vdrCopy('d26-refuse')
+  const odd = keep('vdr-rank-odd.json', JSON.stringify({ ...rk, drop: [...rk.drop,
+    { slug: 'wf-rollout', note: 'Work/Tasks/wf-rollout.md', home: 'Pd', reason: 'stale', of: null, why: 'x' },
+    { slug: 'dp-done', note: 'Work/Tasks/dp-done.md', home: 'Pd', reason: 'stale', of: null, why: 'x' },
+    { slug: 'dp-sub', note: 'Work/Tasks/Sub/dp-sub.md', home: 'Pd', reason: 'stale', of: null, why: 'x' }] }))
+  const oddHeld = ['wf-rollout', 'dp-done', 'Sub/dp-sub'].map((s) => fs.readFileSync(vdrNote(V3, s), 'utf8'))
+  const r = dropRun(['--rank', odd, '--vault', V3])
+  assert.equal(r.status, 1, r.stderr)
+  const lines = r.stderr.split('\n').filter(Boolean)
+  assert.deepEqual(lines.map((l) => l.split(':')[1].trim()), ['drop refused wf-rollout', 'drop refused dp-done', 'drop refused dp-sub'])
+  assert.match(lines[0], /is not a task note/)
+  assert.match(lines[1], /not Active/)
+  assert.match(lines[2], /not directly under/)
+  assert.equal(r.stdout.split('\n').filter(Boolean).length, 2, 'the confident Drops are still written')
+  assert.deepEqual(['wf-rollout', 'dp-done', 'Sub/dp-sub'].map((s) => fs.readFileSync(vdrNote(V3, s), 'utf8')), oddHeld)
+  // --task: a note whose recorded answer is Keep it is refused, exit 2, byte-identical.
+  const V4 = vdrCopy('d26-task')
+  const kept = fs.readFileSync(vdrNote(V4, 'dp-kept'), 'utf8')
+  refusal(dropRun(['--task', 'dp-kept', '--why', 'w', '--vault', V4]), /you kept it \(Keep it on 2026-10-01\)/)
+  assert.equal(fs.readFileSync(vdrNote(V4, 'dp-kept'), 'utf8'), kept)
+  // His Drop it, recorded, then written at his answer; drop_answer reads record's bullet back as Drop it.
+  const q = rk.tasks.find((t) => t.slug === 'dp-meh').decisions[0].question
+  const rec = py(['record', '--task', 'dp-meh', '--question', `[[dp-meh]] ${q}`, '--answer', 'Drop it', '--recommended', 'Drop it',
+    '--today', TODAY, '--vault', V4, '--by', 'schedule'])
+  assert.equal(rec.status, 0, rec.stderr)
+  assert.deepEqual(dropAnswer(vdrNote(V4, 'dp-meh')), ['Drop it', TODAY])
+  const meh = dropRun(['--task', 'dp-meh', '--why', 'w', '--by', 'schedule', '--vault', V4])
+  assert.deepEqual([meh.status, meh.stdout], [0, 'dropped Work/Tasks/dp-meh.md (at your answer)\n'])
+  assert.ok(fs.readFileSync(vdrNote(V4, 'dp-meh'), 'utf8').endsWith(`\n## Notes\n\n- ${TODAY} dropped by /thread:schedule at your answer: w ${UNDO}\n`))
+  // A carried task still queued (open, its `rollout:` a live rollout) is in flight, so refused, unless --superseding names
+  // that rollout, as `record` excepts it (schedule § 1.5 on a supersede).
+  TDR('dp-carried', '\nrollout: "[[wf-rollout]]"', '', path.join(V4, 'Work', 'Tasks'))
+  refusal(dropRun(['--task', 'dp-carried', '--why', 'w', '--vault', V4]), /is in flight/)
+  const car = dropRun(['--task', 'dp-carried', '--why', 'w', '--by', 'schedule', '--superseding', 'wf-rollout', '--vault', V4])
+  assert.deepEqual([car.status, car.stdout], [0, 'dropped Work/Tasks/dp-carried.md (at your answer)\n'])
+  refusal(dropRun(['--task', 'dp-meh', '--rank', VDR_RANK, '--vault', V4]), /not both/)
+  refusal(dropRun(['--task', 'dp-meh', '--vault', V4]), /--why/)
+  assert.deepEqual(snap(VDR), VDR_BEFORE, 'only copies were written')
+})
+
+// ---- D27. preflight: every Drop is asked; his answer queues it or leaves it dropped ---------------------------------
+test('D27. preflight: a Drop or a doubt is out `drop` and asked, never left out unseen; decided, Keep it queues and Drop it leaves it `dropped`; unrecorded, it is out', () => {
+  const rk = vdrRanked()
+  const TASKS_D = ['--tasks', 'dp-keep,dp-dup,dp-meh,dp-needed,dp-user']
+  const a = ok(preflight(TASKS_D, VDR_RANK, VDR_SCAN))
+  assert.deepEqual(a.queue, ['dp-keep'])
+  assert.deepEqual(outOf(a), [['dp-dup', 'drop', null], ['dp-meh', 'drop', null], ['dp-needed', 'drop', null],
+    ['dp-user', 'dependency', 'dp-needed']])
+  assert.equal(a.counts.drop, 1)
+  assert.deepEqual(a.index.map((x) => [x.slug, x.kind, x.drop, x.recommended]), [['dp-dup', 'one-call', true, 'Drop it'],
+    ['dp-meh', 'one-call', true, 'Drop it'], ['dp-needed', 'one-call', true, 'Keep it']])
+  for (const call of a.asks) assert.ok(call[0].question.endsWith(` ${INVITE}`), call[0].question)
+  assert.match(a.asks[0][0].question, /^\[\[dp-dup\]\] Drop this task\? It duplicates \[\[dp-keep\]\]: fixture drop for dp-dup /)
+  // Recorded: Keep it queues dp-meh as decided; Drop it leaves dp-dup out, `dropped`, never asked again.
+  const qOf = (slug) => a.index.find((x) => x.slug === slug).decision.question
+  const answered = recordedIn('d27', VDR, VDR_SCAN, [['dp-meh', qOf('dp-meh'), 'Keep it'], ['dp-dup', qOf('dp-dup'), 'Drop it']])
+  const b = ok(preflight([...TASKS_D, '--decided', 'dp-meh,dp-dup'], VDR_RANK, answered))
+  assert.deepEqual(b.tasks.filter((t) => ['dp-meh', 'dp-dup'].includes(t.slug)).map((t) => [t.slug, t.in, t.why]),
+    [['dp-dup', false, 'dropped'], ['dp-meh', true, 'decided']])
+  assert.ok(!b.index.some((x) => ['dp-meh', 'dp-dup'].includes(x.slug)))
+  // Named --decided with nothing recorded: out `unrecorded`, never queued on a guess.
+  const c = ok(preflight([...TASKS_D, '--decided', 'dp-dup,dp-meh'], VDR_RANK, VDR_SCAN))
+  assert.deepEqual(c.out.filter((o) => ['dp-dup', 'dp-meh'].includes(o.slug)).map((o) => [o.slug, o.why, o.reason]), [
+    ['dp-dup', 'unrecorded', 'no recorded answer to: Drop this task?'],
+    ['dp-meh', 'unrecorded', `no recorded answer to: ${rk.tasks.find((t) => t.slug === 'dp-meh').decisions[0].question}`]])
+  assert.deepEqual(snap(VDR), VDR_BEFORE)
+})
+
+// ---- D28. rounds, plan and log over Drops ---------------------------------------------------------------------------
+test('D28. rounds asks each doubt with drop: true and no confident Drop; plan schedules a kept doubt and drops one answered Drop it this pass, holding its dependant; log keeps Drop lines', () => {
+  const rk = vdrRanked()
+  const r = ok(py(['rounds', '--rank', VDR_RANK, '--scan', VDR_SCAN, '--budget', '60']))
+  assert.deepEqual(r.index.map((x) => [x.slug, x.drop]), [['dp-kept', true], ['dp-meh', true], ['dp-needed', true]])
+  assert.deepEqual(r.oneCalls.map((x) => [x.slug, x.drop]), [['dp-kept', true], ['dp-meh', true], ['dp-needed', true]])
+  for (const s of ['dp-dup', 'dp-stale']) assert.ok(!JSON.stringify([r.index, r.oneCalls, r.grill, r.top]).includes(`"${s}"`), s)
+  const pl = (more = [], scan = VDR_SCAN) => ok(py(['plan', '--rank', VDR_RANK, '--scan', scan, ...more]))
+  // Keep it: decided like any One call, so it is scheduled.
+  assert.ok(pl(['--decided', 'dp-meh']).schedule.some((e) => e.members.includes('dp-meh')))
+  // Drop it, recorded: dropped, whatever --decided says; its dependant is held `dependency dropped`.
+  const VP = vdrCopy('d28')
+  const q = rk.tasks.find((t) => t.slug === 'dp-needed').decisions[0].question
+  const w = py(['record', '--task', 'dp-needed', '--question', q, '--answer', 'Drop it', '--recommended', 'Keep it', '--today', TODAY, '--vault', VP])
+  assert.equal(w.status, 0, w.stderr)
+  const scanVP = keep('vdr-scan-d28.json', JSON.stringify({ ...JSON.parse(fs.readFileSync(VDR_SCAN, 'utf8')), vault: VP }))
+  for (const more of [[], ['--decided', 'dp-needed']]) {
+    const p = pl(more, scanVP)
+    assert.deepEqual(p.dropped, [{ slug: 'dp-needed', run: 'Pd/serial/-' }], more.join(' '))
+    for (const k of ['undecided', 'held']) assert.ok(!p[k].some((x) => x.slug === 'dp-needed'), `${k} ${more.join(' ')}`)
+    assert.ok(!p.schedule.some((e) => e.members.includes('dp-needed')))
+    assert.deepEqual(p.held.find((x) => x.slug === 'dp-user')?.blockedBy, [{ slug: 'dp-needed', why: 'dependency dropped' }])
+  }
+  // A Drop it a past pass recorded (dated before the rank's today) is not this pass's answer: nothing is dropped.
+  const VO = vdrCopy('d28-old')
+  const wo = py(['record', '--task', 'dp-needed', '--question', q, '--answer', 'Drop it', '--recommended', 'Keep it', '--today', '2026-10-01',
+    '--vault', VO])
+  assert.equal(wo.status, 0, wo.stderr)
+  const old = pl([], keep('vdr-scan-d28-old.json', JSON.stringify({ ...JSON.parse(fs.readFileSync(VDR_SCAN, 'utf8')), vault: VO })))
+  assert.deepEqual([old.dropped, old.undecided.some((x) => x.slug === 'dp-needed')], [[], true])
+  // Control: never answered, it is undecided and nothing is dropped.
+  const plain = pl()
+  assert.deepEqual([plain.dropped, plain.undecided.some((x) => x.slug === 'dp-needed')], [[], true])
+  assert.ok(!plain.sessionLane.some((x) => x.slug === 'dp-stale'), 'a session-shaped Drop is in no lane')
+  // log: a confident Drop's line has no rank; a doubt's carries raised ["doubt"]; each passes run_record's check.
+  const lg = py(['log', '--rank', VDR_RANK, '--scan', VDR_SCAN, '--dry-run'], { THREAD_EVENTS_DIR: path.join(S, 'vdr-events') })
+  assert.equal(lg.status, 0, lg.stderr)
+  const line = (task) => JSON.parse(lg.stdout.split('\n').find((l) => l.startsWith(`would log grade ${task}: `)).replace(/^[^{]*/, ''))
+  assert.deepEqual([line('dp-dup').grade, 'rank' in line('dp-dup'), line('dp-meh').grade, line('dp-meh').raised], ['Drop', false, 'One call', ['doubt']])
+  assert.deepEqual(snap(VDR), VDR_BEFORE)
 })

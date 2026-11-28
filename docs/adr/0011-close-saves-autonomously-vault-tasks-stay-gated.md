@@ -14,6 +14,8 @@ commits and the session's own branch (push, PR, review, merge); another session'
 only reported.)*
 *(Amended by ADR 0082, 2026-11-12: the vault-task gate is on creating a task. Starting a task already filed, one a
 wait names and nothing builds, is no new task: close and `next` start it without asking.)*
+*(Amended by ADR 0077, 2026-11-29: undated follow-ups need no approval: close files each real follow-up undated
+(task-writer § 4c), and a worked task short of the guard is left open and reported, never asked about.)*
 
 ## Context
 

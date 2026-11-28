@@ -9,7 +9,9 @@ the grading agents' inputs, and `log` keeps the pass's grades in the Grade log. 
 split (ADR 0047): which candidates queue, which leave with their Dependent closure, and the decision round for one
 rollout's tasks. `decided-for-you` writes the calls a grade ruled for Lachy, never asked (ADR 0054), into the tasks a
 schedule run queues. `rank-stamp` stamps the pass's estate rank on each rollout note it dispatches and re-stamps the
-live ones (ADR 0067 d9; CONTEXT.md **Estate rank**). Two callers: skills/orient-all/SKILL.md (§ 6's sign-in pass runs
+live ones (ADR 0067 d9; CONTEXT.md **Estate rank**). `drop` writes the Drop grade's reversible archive move (ADR 0077
+d4): orient-all § 2 step 8 runs `drop --rank`, and orient-all § 4 and schedule § 1.5 run `drop --task` on his Drop it.
+Two callers: skills/orient-all/SKILL.md (§ 6's sign-in pass runs
 `preflight`, read-only, per serial entry; § 7 runs `rank-stamp` before its first `sessions`), and
 skills/schedule/SKILL.md § 1.5 (and its serial
 path's S3.5), which runs `slices`, `log`, `preflight --ask-gates`, `record` (`record --by schedule`) and
@@ -39,20 +41,24 @@ need none). Called as:
         --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided SLUG]... [--dep A=B]... [--ask-gates]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py rank-stamp --rank FILE --plan FILE
         [--wrote NOTE]... [--at ISO] [--vault PATH] [--dry-run]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py drop (--rank FILE | --task SLUG|PATH --why W)
+        [--by orient-all|schedule] [--superseding PRIOR] [--today YYYY-MM-DD] [--vault PATH] [--dry-run]
 
 Defaults: rounds, plan and sessions take the vault from the scan's (or the plan's) `vault`; record takes
 ~/repos/obsidian and the local date, decided-for-you ~/repos/obsidian and the rank's `today`, rank-stamp the plan's
-`vault`. Only `slices` (its own files under --dir), `record` (one task note), `decided-for-you --write` (the task notes
-it names), `log` (grades.jsonl, through run_record) and `rank-stamp` (the rollout notes it stamps; never with
---dry-run) write; rounds, plan, sessions, preflight and decided-for-you without --write write nothing and are
+`vault`, drop --vault, else the rank's `scan.vault`, else ~/repos/obsidian, and the local date. Only `slices` (its own
+files under --dir), `record` (one task note), `decided-for-you --write` (the task notes it names), `log` (grades.jsonl,
+through run_record), `rank-stamp` (the rollout notes it stamps; never with --dry-run) and `drop` (the task notes it
+drops; never with --dry-run) write; rounds, plan, sessions, preflight and decided-for-you without --write write nothing and are
 byte-deterministic for the same inputs. No subprocess, no network, no bytecode (sys.dont_write_bytecode is set before
 any sibling loads). Exit 0 when done; 1 when `log` cannot write a line (run_record's warning above it; orient-all § 8
-and schedule step 8 report it as a caveat), or `rank-stamp` stops at a note it cannot write (orient-all § 7 re-runs it
-once; § 8 reports a second as a caveat); 2 on a usage error or a refusal (one `estate-dispatch:` stderr line,
+and schedule step 8 report it as a caveat), `rank-stamp` stops at a note it cannot write (orient-all § 7 re-runs it
+once; § 8 reports a second as a caveat), or `drop --rank` refuses a task (orient-all § 8's caveat); 2 on a usage error
+or a refusal (one `estate-dispatch:` stderr line,
 nothing written): an unknown verb or flag, a scan, rank or plan that is not JSON or whose `schema` is not 1, a
 negative budget, a bad --status or --wrote, an --open naming no pick entry, an existing slice file, rank-stamp's bad
 --at or an --at earlier than a live stamp, every record
-refusal, an empty decided-for-you --tasks, a grade line whose field
+refusal, every `drop --task` refusal, an empty decided-for-you --tasks, a grade line whose field
 run_record refuses (a task whose name has no key is skipped, never refused), and preflight's own refusals (an empty
 --tasks; a --kept, --decided or --dep slug outside --tasks; a --dep not given as A=B); 3 when the vault, PyYAML or a
 sibling script is missing.
@@ -150,7 +156,8 @@ rounds --rank R --scan S --budget N [--top K=15] [--vault V]: the decision round
   grill[] {slug, home, minutes, decisions[], blockedBy}, later[] {kind, slug|project, minutes}, skipped[] {kind, slug,
   blockedBy, ownSession? {project, slug}}, asks[][] (AskUserQuestion's `questions`, one array per call), index[]
   {question, kind (sign-off | one-call | unpark), slug|project, note, labels[], texts[] (each label's full text),
-  recommended (texts[0] for a One call, else null), fork?, bounced?}, minutes {signOffs, oneCalls, unpark, grill, used,
+  recommended (texts[0] for a One call, else null), fork?, bounced?, drop? (true on a One call the ranker doubted out
+  of Drop: its `Drop this task?`, ADR 0077; its oneCalls[] entry carries the same)}, minutes {signOffs, oneCalls, unpark, grill, used,
   budget}, ownSession[] {project, note, by, repo, ready (graded Ready, unheld), oneCalls, grills, decisions (his, over
   its One calls and Grills), orient, signOffs (pending on its live rollouts), unpark (an offered Unpark row held back)}
   (one per big project with any of them, in scan order: what waits on its own session), warnings[] (one line per
@@ -163,7 +170,11 @@ plan --rank R --scan S [--decided SLUG]... [--unparked NOTE]... [--signed SLUG].
   (each status agent's action number, SLUG a scan rollout, N 1 to 13, else exit 2), read only for the pick list's
   held items.
   Decided: a task graded Ready, or named by --decided; with --assume-answered, also every oneCalls[] and grill[] slug
-  in F (the dry run's reading: every in-budget decision answered). A member is scheduled when it is decided and every
+  in F (the dry run's reading: every in-budget decision answered). A doubt answered Drop it is dropped, whatever
+  --decided says (ADR 0077): each rank row whose raised[] holds why `doubt` has its note (the vault joined to its
+  `note`) read through ER.drop_answer, and a recorded Drop it dated the rank's `today` (this pass's answer; an older one
+  is a past pass's, which a doubt he never reached this pass does not repeat) takes it out of decided; it is never a
+  member, undecided or held, and is listed once in dropped[]. A note that cannot be read leaves the row as it is. A member is scheduled when it is decided and every
   hold on it clears: a One call or Grill hold when the dependency is decided and clear, a `held` hold when the
   dependency is clear, a `parked` hold when the dependency's home is in --unparked (by name or note) and it is clear;
   no other hold ever clears (memo and cycle guard), nor any hold whose dependency is homed big.
@@ -171,9 +182,10 @@ plan --rank R --scan S [--decided SLUG]... [--unparked NOTE]... [--signed SLUG].
   scheduled only with every dependency it needs scheduled too. A rank dependsOn[] link is matched as the ranker
   matches it (ER.slug_key) to an open scan task, else read through RR._dep_status and RR._fold_unit over the vault's
   task notes (a lazy copy of RR._scan's index): one landed, or open and in flight (a live rollout lands it), is
-  satisfied; an open one not in flight (a merged tombstone's unit too) is needed; one that left the scan without
-  landing (status dropped, an `archived` tag, the Archive folder) holds the member as `dependency dropped`, and a link
-  to no task note as `dependency not found`, since nothing ever lands them.
+  satisfied; an open one not in flight (a merged tombstone's unit too) is needed, unless this pass dropped it (above),
+  which holds the member as `dependency dropped`; one that left the scan without landing (status dropped, an `archived`
+  tag, the Archive folder) holds the member as `dependency dropped` too, and a link to no task note as `dependency not
+  found`, since nothing ever lands them. A rank hold on a dropped task is written in held[] as `dependency dropped`.
   A big project's run waits first of all, why {kind: own session}: its members are every slug of the run in rank
   order, none of them held or undecided here, and it never takes a root, so the pre-hold below holds a small member
   that needs one of its tasks (worded `dependency not scheduled`). --decided, --unparked or --signed naming a big task
@@ -248,7 +260,7 @@ plan --rank R --scan S [--decided SLUG]... [--unparked NOTE]... [--signed SLUG].
   {slug, why: `dependency not scheduled`} for each needed dependency no entry holds, `dependency dropped` or
   `dependency not found` for each that never lands, or, when none of those is left, {slug, why: `dependency scheduled
   late`} for each it was held on)}, undecided[] {slug, run, grade}, sessionLane[] {slug, home, grade} (small homes
-  only), pick[] {name, note, own, by, parked, crowned, dueSoon, deadline, ready, decisions, orient, signOffs, heldItems,
+  only, Drop and dropped rows left out), dropped[] {slug, run} (by slug), pick[] {name, note, own, by, parked, crowned, dueSoon, deadline, ready, decisions, orient, signOffs, heldItems,
   weight, oldest, rollouts[] (its live rollouts' slugs; [] for a small project), signOffRepairs[], link}, pickAsk[],
   pickIndex}.
 
@@ -291,7 +303,8 @@ sessions --plan P [--wrote PATH]... [--status SLUG=N]... [--open NAME|NOTE|LABEL
 log --rank R --scan S [--model ID] [--effort E] [--dry-run]: the pass's grades into the Grade log (p25-4; CONTEXT.md
   **Grade log**), at orient-all § 2 step 7 (never on a dry run) and at schedule § 1.5 on every run that grades (all but
   an orient-all fork, whose estate pass logged them). One run_record `grade` line per rank tasks[] entry, Orient
-  included, in rank order: task its key (grade_key below), project its home, grade, agentGrade, shape and size;
+  included, in rank order, and Drop rows too (grade Drop, no rank; a doubted row raised ["doubt"]): task its key
+  (grade_key below), project its home, grade, agentGrade, shape and size;
   decisions the count of its decisions[], his decisions only (owner yours, ADR 0054: a decision ruled for him, in
   decidedForYou[], is never counted, so lines before ADR 0054 are not comparable), and low those whose confidence is
   low; held true when its blockedBy[] is non-empty; gates its gates[]; raised the `why` of each raised[] step, when
@@ -389,6 +402,12 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
     rule (orient § 2 Open forks, read as record reads it: the latest `orient end:` line in `## Notes` names the fork,
     and a ` orient ruling: <fork> → ` line in `## Notes` comes after that end line; a ruling before a later end line
     that names the fork again rules nothing), or UNRECORDED_NOTE when the note cannot be read;
+  - graded Drop, or doubted out of Drop (its raised[] holds why `doubt`; ADR 0077): not named --decided, out as
+    `drop`, asked in the round (below), never left out unseen, since he named the task; `drop` is not among LEAVES, since
+    it rests on his answer. Named --decided, in as `decided` only when its note records the answer, read after the first
+    closure step: a doubt row's rank decision through unrecorded() first, then ER.drop_answer: Keep it stays in;
+    Drop it leaves as `dropped`; none, or any other answer, leaves as `unrecorded`, UNRECORDED_ANSWER naming
+    `Drop this task?` (UNRECORDED_NOTE when the note cannot be read);
   - Orient: out (`orient`, with its `home`), decided or not;
   - waiting (schedule § 3, ADR 0078 d7): a candidate not kept, not Orient and readable, one of whose dependencies (its
     scan `dependsOn`, then its `bodyDependsOn`, the body's *Depends on* lines and `## Depends on` paragraph) is no
@@ -425,7 +444,9 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
   to a fixpoint, when a dependency is out (an `unsigned` one included): `dependency`, via the first such dependency.
   The round: one question per AskUserQuestion call, each candidate still out undecided or ungraded after the closure,
   so never an unreadable task nor one already out through an Orient or unreadable dependency, which leaves whatever the
-  answer: the One calls in rank order (`[[slug]] <question>`), then each Grill's decisions in rank order (`[[slug]] (k/n) <question>`), each text
+  answer: the One calls in rank order (`[[slug]] <question>`), then each `drop` candidate in --tasks order, kind
+  one-call with `drop: true` (a doubt row's rank decision, a Drop row's ER.drop_decision(drop, None, "Drop it")), then
+  each Grill's decisions in rank order (`[[slug]] (k/n) <question>`), each text
   followed by its `goal` when it has one and NOTE_INVITE (framing(), as rounds), then the ungraded in --tasks order
   (`[[slug]] could not be graded (<reason>): leave it out of this rollout, or queue it as it stands? <NOTE_INVITE>`,
   UNGRADED_OPTIONS, `Leave it out` recommended, its description and UNGRADED_WHY saying why over his autonomy). With
@@ -438,16 +459,37 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
   gives each header. An ungraded answer is never recorded (schedule § 1.5), and a gate answer goes through no
   `record`: schedule § 1.5 writes a signed gate's `## Approved gates` bullet, which the final call then reads as
   signing its kind.
-  Output: {schema, today, counts {candidates, graded, ready, oneCall, grill, orient, ungraded, kept, decided, in, out}
+  Output: {schema, today, counts {candidates, graded, ready, oneCall, grill, orient, drop, ungraded, kept, decided, in,
+  out}
   (graded, the grades and ungraded over the candidates not kept), tasks[] {slug, grade, decided, in, why, via?,
   reason?, gates?, swept?}, queue[] (the slugs in, in --tasks order), out[] {slug, grade, why, via?, reason?, gates?,
   home?, project?, note?}, asks[][] (one question each), index[] {question, kind (one-call | grill | gate | ungraded),
   slug, note, decision {question, options[], recommendation, why?, fork?} (an ungraded one's synthesised from
   UNGRADED_QUESTION; a `gate` row has none), gate? (a `gate` row's kind), labels[], texts[], recommended (texts[0];
-  null for a `gate` row), k?, n?, fork?}, warnings[]}. gates (the kinds still open) is on an `unsigned` row alone, and
+  null for a `gate` row), k?, n?, fork?, drop? (true on a `Drop this task?` question)}, warnings[]}. gates (the kinds still open) is on an `unsigned` row alone, and
   swept (the named kinds not open: hit outside the section, or signed by a bullet of their own) on a tasks[] row whose
-  list is not empty; both only with --ask-gates. It still writes nothing, and counts' keys are unchanged (its `in` and
-  `out` move with the tasks the flag leaves out).
+  list is not empty; both only with --ask-gates, which never reads a `drop` or `dropped` row's gates. It still writes
+  nothing, and --ask-gates leaves counts' keys unchanged (its `in` and `out` move with the tasks the flag leaves out);
+  counts' `drop` counts the candidates graded Drop (a doubted one counts as the One call it is).
+
+drop (--rank R | --task SLUG|PATH --why W) [--by B] [--superseding PRIOR] [--today D] [--vault V] [--dry-run]: the Drop
+  grade's archive move (ADR 0077 d4), through drop_core, which mirrors record's core. --rank writes each rank drop[] row
+  (the confident Drops; orient-all § 2 step 8); --task one task he answered Drop it on (orient-all § 4, schedule § 1.5),
+  W his answer's decision why. Refused, the file byte-identical: no such task note directly in Work/Tasks, a note that
+  cannot be read, a note that is not a `task`, a status outside Active, a task in flight (ES.in_flight over
+  ES.link_live of its `rollout:`), unless --superseding names the prior and ES.still_to_start holds (record's exception:
+  schedule § 1.5's carried task still queued), a task he kept: ER.drop_answer reads a recorded `Drop this task?` answer
+  other than Drop it (a note never asked passes), and a task he restored: ER.dropped_on reads an earlier drop's `## Notes`
+  line on the Active note, unless his latest recorded answer is a Drop it dated --today (so an undo sticks until he
+  answers Drop it again). The write: `status: <ER.DROPPED>` (refused unless it is one of NA.DEAD_STATUSES, the Landed
+  set) and `completed: "<today>"` through NA.Note.edited, re-parsed (the frontmatter must be the old one plus those two
+  keys), then one `## Notes` line, DROP_LINE (`- <today> dropped by /thread:<B>: <duplicates [[of]] | stale>: <why>
+  (reversible: ...)`) or with --task DROP_LINE_ANSWER (`... at your answer: <W> ...`), extending the section in place
+  or opening it at the note's end; one in-place write, printing `dropped <note> (<what>)`. The nightly sweep archives
+  the note; to undo, set its status back to open and move it out of Archive/. An already-dropped note prints `<note>:
+  already dropped [no-change]`; --dry-run prints `would drop <note> (<what>)` and writes nothing. --rank goes on past a
+  refusal, one `estate-dispatch: drop refused <slug>: <why>` stderr line each, and exits 1 when any was refused; --task
+  exits 2 on its refusal. --by B is orient-all (the default) or schedule.
 """
 import argparse
 import datetime
@@ -605,6 +647,15 @@ DEP_UNSCHEDULED = "dependency not scheduled"
 DEP_LATE = "dependency scheduled late"
 DEP_DROPPED = "dependency dropped"
 DEP_MISSING = "dependency not found"
+# The Drop grade's archive move (ADR 0077 d4; `drop`): the task note's one `## Notes` line, and how to undo it.
+DROP_LINE = "- {today} dropped by /thread:{by}: {what}: {why} (reversible: {undo})"
+DROP_LINE_ANSWER = "- {today} dropped by /thread:{by} at your answer: {why} (reversible: {undo})"
+DROP_UNDO = "set status back to open and move it out of Archive/"
+
+
+def doubted(row):
+    """True for a rank row the ranker doubted out of Drop into a One call (its raised[] holds why `doubt`)."""
+    return any(isinstance(r, dict) and r.get("why") == "doubt" for r in (row or {}).get("raised") or [])
 
 
 def fail(code, reason):
@@ -862,8 +913,9 @@ def own_item(r, n):
 def waiting_on(M, rank, scan, vault):
     """{note: w}, one per scan project row: what of its open work the pass sees. w is {ready (graded Ready, no
     blockedBy), oneCalls, grills, decisions (his, over its One calls and Grills), orient, signOffs (pending on its live
-    rollouts, pending_slugs), tasks[] (its rank rows), rollouts[] (its scan rollout rows)}. A task is homed by its rank
-    `home`, the first scan row of that name (the ranker's mapping); a rollout by rollout_home."""
+    rollouts, pending_slugs), tasks[] (its rank rows, Drop rows left out: a Drop counts nothing, ADR 0077),
+    rollouts[] (its scan rollout rows)}. A task is homed by its rank `home`, the first scan row of that name (the
+    ranker's mapping); a rollout by rollout_home."""
     first, out = {}, {}
     for p in scan["projects"]:
         if isinstance(p, dict) and isinstance(p.get("note"), str):
@@ -875,6 +927,8 @@ def waiting_on(M, rank, scan, vault):
         if p is None:
             continue
         w, grade = out[p["note"]], t.get("grade")
+        if grade == "Drop":  # never on the pick list: no dueSoon, deadline or oldest from it (a doubt is a One call)
+            continue
         w["tasks"].append(t)
         if grade == "Ready" and not t.get("blockedBy"):
             w["ready"] += 1
@@ -1261,6 +1315,8 @@ class Rounds:
                 one_calls.append({"slug": item["slug"], "home": item.get("home"), "minutes": m,
                                   "decision": (item.get("decisions") or [None])[0],
                                   "blockedBy": item.get("blockedBy") or []})
+                if doubted(self.rows.get(item["slug"])):  # the ranker's `Drop this task?` (ADR 0077)
+                    one_calls[-1]["drop"] = True
             elif kind == "grill":
                 grill.append({"slug": item["slug"], "home": item.get("home"), "minutes": m,
                               "decisions": item.get("decisions") or [], "blockedBy": item.get("blockedBy") or []})
@@ -1363,6 +1419,8 @@ class Rounds:
                  "texts": fulls, "recommended": fulls[0] if fulls else None}
         if d.get("fork"):
             entry["fork"] = d["fork"]
+        if oc.get("drop"):
+            entry["drop"] = True
         index.append(entry)
 
     def unpark_q(self, u, questions, index):
@@ -1425,6 +1483,9 @@ class Plan:
         self.M, self.rank, self.scan, self.vroot = M, rank, scan, vroot
         self.rows = {t["slug"]: t for t in rank["tasks"] if isinstance(t, dict) and isinstance(t.get("slug"), str)}
         self.decided = {s for s, t in self.rows.items() if t.get("grade") == "Ready"} | set(decided)
+        # A doubt answered Drop it (ADR 0077): its note records the answer, so it is dropped whatever --decided says.
+        self.dropped = self.dropped_of()
+        self.decided -= self.dropped
         self.unparked = set(unparked)
         self.signed = set(signed)
         self.status = status
@@ -1438,6 +1499,24 @@ class Plan:
         if self._index is None:
             self._index = TaskIndex(self.M.RR, Path(self.vroot) / self.M.NA.TASKS_DIR)
         return self._index
+
+    def dropped_of(self):
+        """The rank rows the ranker doubted out of Drop (doubted()) whose note's latest recorded `Drop this task?` answer
+        (ER.drop_answer) is Drop it, dated the rank's `today`: this pass's answer, never a past pass's on a doubt he did
+        not reach this time. Only those notes are read; one that cannot be read is not dropped (the fork's preflight
+        fails closed on it)."""
+        out, today = set(), self.rank.get("today")
+        for slug, t in self.rows.items():
+            if not doubted(t) or not isinstance(t.get("note"), str):
+                continue
+            try:
+                with open(os.path.join(self.vroot, *t["note"].split("/")), encoding="utf-8") as f:
+                    got = self.M.ER.drop_answer(f.read())
+            except (OSError, ValueError):
+                continue
+            if got == (self.M.ER.DROP_OPTIONS[0], today):
+                out.add(slug)
+        return out
 
     def vault(self):
         """The vault's NA.Vault, built once: the owners read and rollout_home resolve through it."""
@@ -1465,7 +1544,7 @@ class Plan:
             elif t.get("inFlight"):
                 continue
             else:
-                dep = (t["slug"], DEP_UNSCHEDULED)
+                dep = (t["slug"], DEP_DROPPED if t["slug"] in self.dropped else DEP_UNSCHEDULED)
             if all(d != dep[0] for d, _ in out):
                 out.append(dep)
         self._deps[slug] = out
@@ -1537,7 +1616,8 @@ class Plan:
         of members the dependencies took; a waiting row that lost every member carries `_lost` for run() to word."""
         held, undecided, runs = {}, {}, []
         for order, run in enumerate(r for r in self.rank["runs"] if isinstance(r, dict)):
-            slugs = sorted(set((run.get("ready") or []) + (run.get("waiting") or []) + (run.get("blocked") or [])),
+            slugs = sorted(set((run.get("ready") or []) + (run.get("waiting") or []) + (run.get("blocked") or []))
+                           - self.dropped,  # a doubt answered Drop it is never a member, undecided or held
                            key=lambda s: (self.rows.get(s, {}).get("rank") is None,
                                           self.rows.get(s, {}).get("rank") or 0, s))
             parked = bool(run.get("parked"))
@@ -1703,14 +1783,16 @@ class Plan:
             "schedule": schedule, "waiting": waiting, "rollouts": rollouts,
             "reinstate": [r["slug"] for r in rollouts if r["reinstate"]], "orient": orient,
             "held": [{"slug": s, "run": run_of.get(s), "grade": t.get("grade"),
-                      "blockedBy": [h for h in t.get("blockedBy") or [] if not self.clear_one(h)]
+                      "blockedBy": [{"slug": h.get("slug"), "why": DEP_DROPPED} if h.get("slug") in self.dropped else h
+                                    for h in t.get("blockedBy") or [] if not self.clear_one(h)]
                       + (dep_holds(s) if s in gone else [])} for s, t in sorted(held.items())],
             "undecided": [{"slug": s, "run": run_of.get(s), "grade": t.get("grade")}
                           for s, t in sorted(undecided.items())],
             "sessionLane": [{"slug": t["slug"], "home": t.get("home"), "grade": t.get("grade")}
                             for t in sorted(self.rows.values(), key=lambda t: t["slug"])
-                            if t.get("shape") == "session" and t.get("grade") != "Orient"
-                            and not own_of(self.scan, t.get("home"))["own"]],
+                            if t.get("shape") == "session" and t.get("grade") not in ("Orient", "Drop")
+                            and t["slug"] not in self.dropped and not own_of(self.scan, t.get("home"))["own"]],
+            self.M.ER.DROPPED: [{"slug": s, "run": run_of.get(s)} for s in sorted(self.dropped)],
             "pick": pick,
         }
         out.update(self.pick_ask(pick))
@@ -2359,6 +2441,116 @@ def cmd_record(args):
     sys.stdout.write(line + "\n")
 
 
+# ---- drop (ADR 0077 d4) ------------------------------------------------------------------------------------------
+
+def drop_core(M, vault, task, today, by, what=None, why=None, answer=None, dry_run=False, superseding=None):
+    """(status, line): the Drop grade's archive move on one task note (the module docstring's drop paragraph), status
+    `dropped`, `no-change` or `would`. `answer` (his answer's why, `--task`) words the Notes line as dropped at his answer;
+    else `what` (duplicates [[of]] | stale) and `why` (the grade's) do. Raises Refusal on every refusal, the file
+    byte-identical. Mirrors record_core, its `superseding` exception to In flight included."""
+    NA, ES = M.NA, M.ES
+    try:
+        rel = vault.resolve_task(task)
+    except NA.Refused as e:
+        raise Refusal(2, str(e))
+    shown = rel.replace(os.sep, "/")
+    note = NA.Note.load(os.path.join(vault.root, rel))
+    if note.fm is None:
+        raise Refusal(2, "%s: %s" % (shown, note.error))
+    if "task" not in NA.tags_of(note):
+        raise Refusal(2, "%s is not a task note" % shown)
+    dropped = M.ER.DROPPED
+    if dropped not in NA.DEAD_STATUSES:  # the grade's word must be a Landed status of the vault grammar to be written
+        raise Refusal(2, "%s: %s is not a Landed status (next-action.py DEAD_STATUSES), so nothing is dropped"
+                      % (shown, dropped))
+    st = NA.status_of(note)
+    if st == dropped:
+        return "no-change", "%s: already dropped [no-change]" % shown
+    if st not in NA.OPEN_STATUSES:
+        raise Refusal(2, "%s is at status %s, not Active; only Active work is dropped" % (shown, st or "none"))
+    link = ES.first_link(NA, note.get("rollout"))
+    if ES.in_flight(st, ES.link_live(NA, vault, link)) and not ES.still_to_start(st, link, superseding):
+        raise Refusal(2, "%s is in flight (vault-grammar.md § In flight); its run owns the note, so it is not dropped"
+                      % shown)
+    got = M.ER.drop_answer(note.text)
+    if got is not None and got[0] != M.ER.DROP_OPTIONS[0]:
+        raise Refusal(2, "%s: you kept it (%s on %s), so it is not dropped" % (shown, got[0], got[1]))
+    gone = M.ER.dropped_on(note.text)
+    if gone is not None and got != (M.ER.DROP_OPTIONS[0], today.isoformat()):
+        raise Refusal(2, "%s: you restored it after its drop on %s, so it is not dropped again until you answer %s"
+                      % (shown, gone, M.ER.DROP_OPTIONS[0]))
+    if answer is not None:
+        line = DROP_LINE_ANSWER.format(today=today.isoformat(), by=by, why=fold(answer), undo=DROP_UNDO)
+    else:
+        line = DROP_LINE.format(today=today.isoformat(), by=by, what=what, why=fold(why) or "no reason given",
+                                undo=DROP_UNDO)
+    label = "at your answer" if answer is not None else what
+    if dry_run:
+        return "would", "would drop %s (%s)" % (shown, label)
+    try:
+        first = note.edited("status", dropped)
+        both = NA.Note(note.path, first).edited("completed", today.isoformat())
+    except NA.Refused as e:
+        raise Refusal(2, str(e))
+    want = dict(note.fm)
+    want.update({"status": dropped, "completed": today.isoformat()})
+    done = NA.Note(note.path, both)
+    if done.fm != want:
+        raise Refusal(2, "%s: the drop would change other frontmatter; left alone" % shown)
+    lines = list(done.lines)
+    span = section_span(lines, done.span[1] + 1, NOTES_HEADING)
+    if span is not None:
+        lines = insert_last(lines, span, line)
+    else:
+        text = "".join(lines)
+        text += "" if not text or text.endswith("\n") else "\n"
+        text += "" if not text or text.endswith("\n\n") else "\n"
+        lines = NA.split_lines(text + NOTES_HEADING + "\n\n" + line + "\n")
+    try:
+        note.save("".join(lines))
+    except OSError as e:
+        raise Refusal(2, "cannot write %s: %s" % (shown, e))
+    return dropped, "dropped %s (%s)" % (shown, label)
+
+
+def cmd_drop(args):
+    if (args.rank is None) == (args.task is None):
+        fail(2, "give --rank FILE or --task SLUG|PATH, not both")
+    if args.task is not None and (args.why is None or fold(args.why) == ""):
+        fail(2, "--task needs --why, his answer's why")
+    if args.rank is not None and args.why is not None:
+        fail(2, "--why goes only with --task")
+    rank = read_rank(args.rank) if args.rank is not None else None
+    M = Mods()
+    v = args.vault or ((rank or {}).get("scan") or {}).get("vault") or VAULT_DEFAULT
+    vroot = os.path.expanduser(v) if isinstance(v, str) else os.path.expanduser(VAULT_DEFAULT)
+    if not os.path.isdir(vroot):
+        fail(3, "no vault at %s" % vroot)
+    vault = M.NA.Vault(vroot)
+    if args.task is not None:
+        try:
+            _, line = drop_core(M, vault, args.task, args.today, args.by, answer=args.why, dry_run=args.dry_run,
+                                superseding=args.superseding)
+        except Refusal as e:
+            fail(e.code, str(e))
+        sys.stdout.write(line + "\n")
+        return 0
+    refused = 0
+    for d in rank.get("drop") if isinstance(rank.get("drop"), list) else []:
+        if not isinstance(d, dict) or not isinstance(d.get("slug"), str):
+            continue
+        what = "duplicates [[%s]]" % d.get("of") if d.get("reason") == "duplicate" else "stale"
+        try:
+            _, line = drop_core(M, vault, d.get("note") or d["slug"], args.today, args.by, what=what, why=d.get("why"),
+                                dry_run=args.dry_run, superseding=args.superseding)
+        except Refusal as e:
+            refused += 1
+            sys.stderr.write("estate-dispatch: drop refused %s: %s\n" % (d["slug"], e))
+            continue
+        sys.stdout.write(line + "\n")
+    return 1 if refused else 0
+
+
 # ---- decided-for-you ---------------------------------------------------------------------------------------------
 
 def cmd_decided(args):
@@ -2658,6 +2850,23 @@ class Preflight:
         row = self.scanned.get(k) or self.rows.get(k) or self.unread.get(k) or {}
         return row.get("note") if isinstance(row.get("note"), str) else None
 
+    def droppy(self, k):
+        """True for a candidate graded Drop, or one the ranker doubted out of Drop (ADR 0077): at the Pre-flight every
+        one is asked, never dropped or left out unseen, since he named the task."""
+        row = self.rows.get(k) or {}
+        return row.get("grade") == "Drop" or doubted(row)
+
+    def drop_answer_of(self, k):
+        """The note's recorded `Drop this task?` answer (ER.drop_answer's answer), None when never asked, or False when
+        the note cannot be read (read as unrecorded() reads it)."""
+        rel, root = self.note_of(k), self.scan.get("vault")
+        try:
+            with open(os.path.join(os.path.expanduser(root), rel), encoding="utf-8") as f:
+                got = self.ER.drop_answer(f.read())
+        except (OSError, TypeError, ValueError):
+            return False
+        return got[0] if got else None
+
     def unrecorded(self, k):
         """Why a One call or Grill named --decided holds no record of its answers, else None (p51-4). Each of the rank's
         decisions needs its `## Decisions` bullet (record's DECISION_BULLET, under any date's DECISIONS_HEADING), and
@@ -2775,8 +2984,9 @@ class Preflight:
                     e["project"] = project
             elif grade == "Ready":
                 e.update({"in": True, "why": "ready"})
-            elif grade in ("One call", "Grill"):  # a decided one's note is read after the first closure step, below
-                e.update({"in": k in self.decided, "why": "decided" if k in self.decided else "undecided"})
+            elif grade in ("One call", "Grill", "Drop"):  # a decided one's note is read after the first closure step
+                why = "decided" if k in self.decided else "drop" if self.droppy(k) else "undecided"
+                e.update({"in": k in self.decided, "why": why})
             else:
                 reason = self.reason(k)
                 e.update({"in": k in self.decided, "why": "queued as it stands" if k in self.decided else "ungraded",
@@ -2792,11 +3002,20 @@ class Preflight:
         # A One call or Grill named decided whose note records no answer leaves as `unrecorded` (p51-4): its planner
         # would stop on his question mid-run. Read only once the first step has run, so a task that leaves whatever
         # he answers keeps its `dependency` why, and its note is never read.
+        # A decided Drop, or a doubt, is then read for its recorded `Drop this task?` answer (ADR 0077): Keep it stays in,
+        # Drop it leaves as `dropped`, and anything else (none, a typed answer) leaves as `unrecorded`.
         for k in self.order:
             if entry[k]["why"] == "decided":
                 gap = self.unrecorded(k)
                 if gap:
                     entry[k].update({"in": False, "why": "unrecorded", "reason": gap})
+                elif self.droppy(k):
+                    got = self.drop_answer_of(k)
+                    if got == self.ER.DROP_OPTIONS[0]:
+                        entry[k].update({"in": False, "why": self.ER.DROPPED})
+                    elif got != self.ER.DROP_OPTIONS[1]:
+                        entry[k].update({"in": False, "why": "unrecorded", "reason": UNRECORDED_NOTE if got is False
+                                         else UNRECORDED_ANSWER.format(question=self.ER.DROP_QUESTION)})
         # With --ask-gates (p56-2): a credential or irreversible kind the grade names that the note never words is
         # open. Read only for a candidate still in, or undecided, once the steps above have run, so a task that leaves
         # whatever he answers, or whose answer went unrecorded, is never read or asked. One in leaves as `unsigned`; an
@@ -2836,6 +3055,11 @@ class Preflight:
         ranked = sorted(asked, key=lambda k: pos[k])
         for k in (x for x in ranked if entry[x]["grade"] == "One call"):
             self.one_call(k, questions, index)
+        for k in (x for x in self.order if not entry[x]["in"] and entry[x]["why"] == "drop"):  # ADR 0077: asked
+            row = self.rows[k]
+            raw = (row.get("decisions") or [{}])[0] if doubted(row) else \
+                self.ER.drop_decision(row.get("drop"), None, self.ER.DROP_OPTIONS[0])
+            self.one_call(k, questions, index, raw, {"drop": True})
         for k in (x for x in ranked if entry[x]["grade"] == "Grill"):
             self.grill(k, questions, index)
         for k in sorted(gate_open, key=lambda x: pos[x]):
@@ -2859,7 +3083,7 @@ class Preflight:
         graded = [k for k in self.order if k not in self.kept and entry[k]["grade"]]
         n = lambda g: sum(1 for k in graded if entry[k]["grade"] == g)  # noqa: E731
         counts = {"candidates": len(self.order), "graded": len(graded), "ready": n("Ready"), "oneCall": n("One call"),
-                  "grill": n("Grill"), "orient": n("Orient"),
+                  "grill": n("Grill"), "orient": n("Orient"), "drop": n("Drop"),
                   "ungraded": sum(1 for k in self.order if k not in self.kept and not entry[k]["grade"]),
                   "kept": len(self.kept), "decided": sum(1 for k in self.order if entry[k]["decided"]),
                   "in": len(queue), "out": len(left)}
@@ -2877,12 +3101,12 @@ class Preflight:
             e["fork"] = decision["fork"]
         index.append(e)
 
-    def one_call(self, k, questions, index):
-        raw = (self.rows[k].get("decisions") or [{}])[0]
+    def one_call(self, k, questions, index, raw=None, extra=None):
+        raw = raw if raw is not None else (self.rows[k].get("decisions") or [{}])[0]
         d = decision_of(raw)
         suffix, descs = framing(raw)
         self.ask(k, "one-call", "[[%s]] %s%s" % (self.shown[k], d["question"] or "", suffix), d["options"], descs, d,
-                 questions, index)
+                 questions, index, extra)
 
     def grill(self, k, questions, index):
         raws = [d for d in self.rows[k].get("decisions") or [] if isinstance(d, dict)]
@@ -2987,6 +3211,15 @@ def parse(argv):
     rs.add_argument("--at")
     rs.add_argument("--vault")
     rs.add_argument("--dry-run", action="store_true")
+    dr = sub.add_parser("drop", allow_abbrev=False)
+    dr.add_argument("--rank")
+    dr.add_argument("--task")
+    dr.add_argument("--why")
+    dr.add_argument("--by", choices=RECORD_BY, default=RECORD_BY[0])
+    dr.add_argument("--superseding")
+    dr.add_argument("--today")
+    dr.add_argument("--vault")
+    dr.add_argument("--dry-run", action="store_true")
     pf = sub.add_parser("preflight", allow_abbrev=False)
     pf.add_argument("--rank", required=True)
     pf.add_argument("--scan", required=True)
@@ -2998,7 +3231,7 @@ def parse(argv):
     args = p.parse_args(argv)
     if not args.verb:
         fail(2, "a verb is required: slices | rounds | plan | sessions | record | decided-for-you | log | preflight | "
-                "rank-stamp")
+                "rank-stamp | drop")
     if args.verb == "rounds":
         for flag in ("budget", "top"):
             v = getattr(args, flag)
@@ -3006,7 +3239,7 @@ def parse(argv):
                 fail(2, "--%s must be a whole number of %s, 0 or more: %r"
                      % (flag, "minutes" if flag == "budget" else "rows", v))
             setattr(args, flag, int(v.strip()))
-    if args.verb == "record":
+    if args.verb in ("record", "drop"):
         args.today = parse_date(args.today, "--today") if args.today else datetime.date.today()
     if args.verb == "decided-for-you" and args.today is not None:
         args.today = parse_date(args.today, "--today")
@@ -3014,7 +3247,8 @@ def parse(argv):
 
 
 VERBS = {"slices": cmd_slices, "rounds": cmd_rounds, "plan": cmd_plan, "sessions": cmd_sessions, "record": cmd_record,
-         "decided-for-you": cmd_decided, "log": cmd_log, "preflight": cmd_preflight, "rank-stamp": cmd_rank_stamp}
+         "decided-for-you": cmd_decided, "log": cmd_log, "preflight": cmd_preflight, "rank-stamp": cmd_rank_stamp,
+         "drop": cmd_drop}
 
 
 def main(argv):

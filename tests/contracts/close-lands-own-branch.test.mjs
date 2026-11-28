@@ -379,7 +379,7 @@ test('placement, guardrails, edges and the Auto-execute line', () => {
   ])
   const desc = lineOf(t, 'description:')
   assertHas(desc, 'the description', ["lands the session''s own branch: `/fresh-review` inline, fixes, merge queued only after a clean round (§ Land the own branch)",
-    'it proposes new vault tasks but files review follow-ups itself'])
+    'it files follow-up tasks undated without asking (ADR 0077)'])
   assert.ok(!desc.includes('vault tasks are the only proposal'), 'the description says vault tasks are the only proposal')
   assertHas(lineOf(t, '- **Auto-execute, no asking**'), 'the Auto-execute line', [
     "lands the session's own branch: `/fresh-review` inline, fixes, merge queued only after a clean round", 'step 7.1',

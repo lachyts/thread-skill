@@ -1491,8 +1491,14 @@ test('grade (p25-4) lands in grades.jsonl only, as v 1 with rollout null and its
   emitOk(home, ['--task', 't2', '--kind', 'grade', '--json',
     JSON.stringify({ ...bare, grade: 'Orient', agentGrade: 'Orient', shape: 'serial', size: 'L', gates: [], decisions: 0, low: 0, held: true })],
   { env: EV(home) })
+  // ADR 0077 (p50-3): a confident Drop has no rank; a doubted one is a One call raised `doubt`.
+  emitOk(home, ['--task', 't3', '--kind', 'grade', '--json',
+    JSON.stringify({ ...bare, grade: 'Drop', agentGrade: 'Drop', gates: [], decisions: 0, low: 0 })], { env: EV(home) })
+  emitOk(home, ['--task', 't4', '--kind', 'grade', '--json',
+    JSON.stringify({ ...bare, agentGrade: 'Drop', gates: [], low: 0, raised: ['doubt'], rank: 2 })], { env: EV(home) })
   assert.deepEqual(listing(ev(home)), ['grades.jsonl'])
-  const [a, b] = lines(path.join(ev(home), 'grades.jsonl'))
+  const [a, b, c, d] = lines(path.join(ev(home), 'grades.jsonl'))
+  assert.deepEqual([c.grade, 'rank' in c, d.grade, d.agentGrade, d.raised], ['Drop', false, 'One call', 'Drop', ['doubt']])
   assert.deepEqual([a.v, a.rollout, a.task, a.kind, a.pass, a.digest, a.grade, a.agentGrade, a.raised, a.gates, a.rank, a.linked],
     [1, null, 'thread-skill-p25-4', 'grade', GRADE.pass, GRADE.digest, 'One call', 'Ready', ['confidence'], ['spend'], 3, GRADE.linked])
   assert.deepEqual([b.task, b.grade, b.gates, b.held, 'raised' in b, 'rank' in b, 'linked' in b], ['t2', 'Orient', [], true, false, false, false])

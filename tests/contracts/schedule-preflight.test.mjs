@@ -1,7 +1,7 @@
 // Schedule runs a Pre-flight (ADR 0047, p29-5): skills/schedule/SKILL.md § 1.5 grades every task still to start and
 // settles the decisions it hides with Lachy in one round, before anything writes a rollout note, and runs no plan gate.
 // Its script half is tests/estate-dispatch.test.mjs (D17-D21), tests/estate-rank.test.mjs (R6),
-// tests/estate-scan.test.mjs (18) and tests/engine-snapshot.test.sh (G4); this file pins the prose. Fourteen rules:
+// tests/estate-scan.test.mjs (18) and tests/engine-snapshot.test.sh (G4); this file pins the prose. Fifteen rules:
 //   p1  § 1.5 sits between steps 1 and 2 and names its commands: estate-scan.py with --deadline 0, `slices --tasks
 //       <graded set>` with `--superseding <prior>`, estate-rank.py rank, readiness-grade.md § The grading agents,
 //       `estate-dispatch.py preflight` and `record ... --by schedule`.
@@ -51,6 +51,10 @@
 //       the grade** stamps a signed task, lets a bullet sign its own kind alone and never dismisses a `swept` hit; S3.5
 //       and orient §§ 6 and 7 name the sign-offs and the `unsigned` leavers; ADR 0034's dated line and
 //       readiness-grade.md's `gates` say so.
+//   p15 every Drop is asked at the Pre-flight (p50-3, ADR 0077 § Build rulings): **The round.** asks `Drop this task?`
+//       and never leaves one out unseen; **Record each answer at once** runs `drop --task <slug> --why <decision.why>
+//       --by schedule` on a Drop it; **The final call.** names `drop` and `dropped`; step 8's count line has `<d> Drop`;
+//       and ADR 0077 § Build rulings says a Drop at schedule is asked.
 // One pure function, check(files), returns the failing rules; every control mutates one place and fails exactly its
 // rule. Reads files only.
 import { test } from 'node:test'
@@ -66,7 +70,8 @@ const GRAMMAR = 'skills/_shared/vault-grammar.md'
 const ADR = 'docs/adr/0047-schedule-runs-a-pre-flight.md'
 const ADR34 = 'docs/adr/0034-a-gate-never-holds-an-unattended-rollout.md'
 const ORIENT = 'skills/orient/SKILL.md'
-const FILES = Object.fromEntries([SCHEDULE, ORIENT_ALL, CONTEXT, RUN_RECORD, GRADE, GRAMMAR, ADR, ADR34, ORIENT].map((f) => [f, readIf(f)]))
+const ADR77 = 'docs/adr/0077-agents-file-undated-tasks-and-orient-all-drops-stale-ones.md'
+const FILES = Object.fromEntries([SCHEDULE, ORIENT_ALL, CONTEXT, RUN_RECORD, GRADE, GRAMMAR, ADR, ADR34, ORIENT, ADR77].map((f) => [f, readIf(f)]))
 
 // The flags each prior-root command has had since the first Engine snapshot (ADR 0047 § Build rulings).
 const PRIOR_VERBS = [
@@ -170,7 +175,9 @@ function check(files) {
     ["§ 1.5's final `out[]` (with § 3's re-runs) or step 5's cycle leavers hold a carried `queued` task"])
   const left = C(slice(sec(sch, /^### 8\. /), /^\*\*Pre-flight's left-out tasks\.\*\*/, /^\*\*Checklist — /) ?? '')
   need('p4', "step 8's **Pre-flight's left-out tasks.**", left, ['/thread:orient [[<home>]]', 'depends on [[x]]',
-    'waiting on your answer', 'deferred out of it at step 6', 'unreadable ('])
+    'waiting on your answer', 'deferred out of it at step 6', 'unreadable (',
+    '[[task-x]] — graded Drop (it duplicates [[task-y]]: <why>), waiting on your answer: the next schedule asks it again',
+    '[[task-z]] — dropped at your answer (it looks stale: <why>): the nightly sweep archives it; set its status back to open to undo'])
 
   // p5: under orient-all.
   need('p5', '§ 1.5 **The orient-all form.**', form, ['no grading agent', 'no round', 'no `log`',
@@ -185,7 +192,8 @@ function check(files) {
   need('p5', 'orient-all § 6', C(sec(oa, /^### 6\. /)), ['Pre-flight: rank $S/rank.json, scan $S/scan.json',
     'among entry.members'])
   need('p5', 'orient-all § 8', C(sec(oa, /^### 8\. /)), ['waiting on your answer', 'listed by the `why` the fork returns',
-    '`/thread:orient [[<home>]]`', 'depends on [[<via>]]', '`unreadable` as "could not be read', '`unrecorded` as "answered, but'])
+    '`/thread:orient [[<home>]]`', 'depends on [[<via>]]', '`unreadable` as "could not be read', '`unrecorded` as "answered, but',
+    '`drop` as "graded Drop, waiting on', '`dropped` as "dropped at your answer"'])
   for (const [name, text] of [['§ 1.5', pfRaw], ['S3.5', s35]]) never('p5', name, text, ['--regenerate'])
 
   // p6: no plan gate.
@@ -284,6 +292,16 @@ function check(files) {
   need('p14', 'ADR 0034', C(files[ADR34]), ['by p56-2', "asked ahead in schedule's Pre-flight round", 'pass no `--ask-gates` and put no question',
     'Decision round (orient-all § 4) does not put this gate either', 'first seen mid-run'])
   need('p14', 'readiness-grade.md', C(files[GRADE]), ['is listed even when the note never words the act'])
+
+  // p15: every Drop is asked at the Pre-flight (ADR 0077).
+  need('p15', '§ 1.5 **The round.**', round, ['is asked `Drop this task?` (its index entry carries `drop: true`), never left out unseen',
+    "an extra's `Drop this task?` is skipped the same way"])
+  need('p15', '§ 1.5 **Record each answer at once**', record, ['On a `drop: true` entry, once `record` exits 0',
+    'estate-dispatch.py drop --task <slug> --why <decision.why> --by schedule', 'The task is decided either way'])
+  need('p15', '§ 1.5 **The final call.**', final, ['A task out as `drop`', 'One out as `dropped`'])
+  need('p15', 'step 8', s8, ['<o> Orient, <d> Drop)', 'so it was not asked'])
+  need('p15', 'ADR 0077 § Build rulings', C(sec(files[ADR77], /^## Build rulings$/)), ["At schedule's Pre-flight every Drop is asked",
+    'drop --task --by schedule'])
 
   return { fails: [...fails].sort(), details }
 }
@@ -424,4 +442,15 @@ test('control p12: a new flag on the prior\'s carry, eleven commands, or the def
     ['p12'], 'new flag')
   only(swap(FILES, SCHEDULE, 'the twelve commands that name it', 'the eleven commands that name it'), ['p12'], 'eleven')
   only(swap(FILES, SCHEDULE, 'before the carry, `python3', 'after the carry, `python3', S6), ['p12'], 'after the carry')
+})
+
+test('control p15: a Drop left out unseen at the round, or the count line without Drop, fails p15 alone', () => {
+  only(swap(FILES, SCHEDULE, '(its index entry carries `drop: true`), never left out unseen', '(its index entry carries `drop: true`), or left out', PF),
+    ['p15'], 'round')
+  only(swap(FILES, SCHEDULE, '<o> Orient, <d> Drop)', '<o> Orient)', /^### 8\. /), ['p15'], 'count line')
+})
+
+test('control p4 and p5: a drop line gone from step 8, or a dropped why gone from orient-all § 8, fails its rule alone', () => {
+  only(swap(FILES, SCHEDULE, '  - [[task-z]] — dropped at your answer', '  - [[task-z]] — dropped', /^### 8\. /), ['p4'], 'drop line')
+  only(swap(FILES, ORIENT_ALL, '`dropped` as "dropped at your answer"', '`dropped` named'), ['p5'], 'orient-all why')
 })

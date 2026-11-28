@@ -3,7 +3,7 @@
 // you), and ADR 0054 § Sites lists every ask unit in skills/ with its Owner and disposition. Seven rules:
 //   q1  asking.md: at most 90 lines, `## 1.` to `## 6.`, the four Owners with their actions, Decided for you, the five
 //       Framing points and the Note's words, the recommendation's "hands work back" and "spends less for lower
-//       quality", the grill rule, ADR 0008, 0011 and 0042 (the rollout clone a *technical* call, never in the *yours*
+//       quality", the grill rule, ADR 0008, 0077 and 0042 (the rollout clone a *technical* call, never in the *yours*
 //       row), the steering exception, a gated input never a gate, its sources, and no runnable plugin-root command.
 //   q2  the cite: every prose unit of skills/**/*.md naming AskUserQuestion holds `_shared/asking.md`, unless it says
 //       "never call(s) the question tool" (exactly three units); a non-markdown file under skills/ or hooks/ naming
@@ -119,7 +119,7 @@ function q1(F) {
     ['technical', 'Research it, decide it and list it'], ['gate', 'Never ask: design it out, or decide and say so in one line']]) {
     if (!row(owner).includes(action)) out.push(`§ 1's *${owner}* row lacks "${action}"`)
   }
-  need('§ 1', C(s1), ['ADR 0008', 'ADR 0011', 'ADR 0042', 'Chorus ADR 0110 d3', 'A gated input (ADR 0008) is never a *gate*',
+  need('§ 1', C(s1), ['ADR 0008', 'ADR 0077', 'ADR 0042', 'Chorus ADR 0110 d3', 'A gated input (ADR 0008) is never a *gate*',
     'Chorus ADR 0108 d4', 'An open `fork for Lachy` stays *yours*',
     'The rollout clone (schedule § 0) is a *technical* call that ADR 0042 keeps a question'])
   // One Owner for the rollout clone in all three places: schedule § 0 and its § Sites row say *technical* (q5 holds those).
@@ -399,7 +399,7 @@ test('the gate, its cites, its readers, ADR 0054 § Sites and the Framing agree 
 test('control q1: asking.md over 90 lines, without its "spends less for lower quality" reason, or with the rollout clone back in the *yours* row, fails q1 alone', () => {
   only(swap(FILES, ASKING, '## 1. Label the Owner', `${'filler\n'.repeat(40)}\n## 1. Label the Owner`), CONSTS, ['q1'], 'long')
   only(swap(FILES, ASKING, 'spends less for lower quality', 'spends less'), CONSTS, ['q1'], 'reason')
-  only(swap(FILES, ASKING, "ADR 0011's vault tasks)", "ADR 0011's vault tasks, ADR 0042's rollout clone)"), CONSTS, ['q1'], 'clone yours')
+  only(swap(FILES, ASKING, "ADR 0077's dated vault tasks)", "ADR 0077's dated vault tasks, ADR 0042's rollout clone)"), CONSTS, ['q1'], 'clone yours')
 })
 
 test('control q2: an uncited ask fails q2; the exemption is exact and case-blind; a fourth exempt unit fails', () => {

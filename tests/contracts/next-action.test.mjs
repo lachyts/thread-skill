@@ -136,7 +136,7 @@ test('stash, defer and close cite task-writer § 4b and its script', () => {
     assert.doesNotMatch(write, /next-action\.py now/, `${file} must not run the Now refresh`)
   }
   const close = readIf(CLOSE)
-  const sub6 = lineOf(close, /^ {3}6\. Approved vault tasks/)
+  const sub6 = lineOf(close, /^ {3}6\. Filed vault tasks/)
   assertHas(sub6, `${CLOSE} step 7.6`, [
     'skills/_shared/task-writer.md', /§ 4b, close's form/, /estate ADR 0008/, /`next-action\.py set-down`/,
     /the set-down write for the task step 5 matched/, /with no match, nothing/,

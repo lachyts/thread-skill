@@ -1,7 +1,7 @@
 // The estate pass's lead (p25-3; ADR 0041): skills/orient-all/SKILL.md runs estate-scan.py, the grading and status
 // agents, estate-rank.py and estate-dispatch.py, asks the decision round, forks the schedules and starts the sessions.
 // Its script half is tests/estate-dispatch.test.mjs; this file pins the prose to the scripts, to the siblings it cites,
-// and to the docs that name it. Fifteen rules:
+// and to the docs that name it. Sixteen rules:
 //   o1  the headings, in order, and none of the retired or forbidden words.
 //   o2  § 2 runs estate-scan.py, `estate-dispatch.py slices` and `estate-rank.py rank`, cites readiness-grade.md
 //       § The grading agents, and briefs the status agents to run /thread:status and return the number of the status
@@ -64,6 +64,12 @@
 //       with ...) passes `report_back: false`, step 4.6's Codex Desktop starts pass it too, § 9 prints it on each call
 //       it would make, nothing in the skill turns report-back on, and § 8 answers a report's or a relay's Close in
 //       one line.
+//   o16 the Drop grade (p50-3, ADR 0077 d4): § 2 step 8 runs `estate-dispatch.py drop --rank` with `--by orient-all`,
+//       guarded "Unless this is a dry run"; § 4 runs `drop --task <slug> --why <decision.why> --by orient-all` once
+//       `record` exits 0 on a `drop: true` entry's Drop it, never passing it in `--decided` (`plan.dropped[]`); § 6
+//       step 1 never names it in `--decided`; § 8 names `plan.dropped[]` once and words the `drop` and `dropped` whys
+//       and the refusal count; § 9 names the verb among those it never runs and prints `would drop:`; the Scope lists
+//       it among the writes.
 // One pure function, check(files, consts), returns the failing rules; every control mutates one place and fails exactly
 // its rule. Reads files only (the python child imports estate-dispatch.py, which runs nothing at import).
 import { test } from 'node:test'
@@ -393,6 +399,21 @@ function check(files, consts) {
   if (/report_back(?:`? on\b|: true|` at its default)/.test(all)) flag('o15', 'the skill turns report-back on')
   need('o15', '§ 8', s8, ['`[Reported back by Chorus from …`', '`[Relayed back by Chorus from …`'])
 
+  // o16: the Drop grade (p50-3, ADR 0077 d4).
+  if (!/Unless this is a dry run, `[^`]*estate-dispatch\.py drop --rank "\$S\/rank\.json" --by orient-all`/.test(s2)) {
+    flag('o16', '§ 2 does not run `estate-dispatch.py drop --rank "$S/rank.json" --by orient-all` guarded "Unless this is a dry run"')
+  }
+  need('o16', '§ 4', s4, ['`drop: true`', 'once `record` exits 0 his `Drop it` runs',
+    '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py drop --task <slug> --why <decision.why> --by orient-all`',
+    'never passed in `--decided`', '(`plan.dropped[]`)', 'His `Keep it` decides it like any One call'])
+  need('o16', '§ 6', s6, ['`--decided` never names a slug § 4 dropped'])
+  need('o16', '§ 8', s8, ['`plan.dropped[]` named once, as "dropped at your answer"',
+    '`drop` as "graded Drop, waiting on your answer: the next pass asks it or drops it"', '`dropped` as "dropped at your answer"',
+    '`<k> drop(s) refused`'])
+  need('o16', '§ 9 never-runs', never, ['`estate-dispatch.py drop`'])
+  need('o16', '§ 9', s9, ['`would drop: <N> (see $S/rank.json drop[])`'])
+  need('o16', 'the Scope', S(/^## Scope/), ["`estate-dispatch.py drop`, the Drop grade's reversible archive move", 'never on a dry run; ADR 0077 d4'])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -409,7 +430,7 @@ const only = (files, consts, rules, what) => {
   assert.deepEqual(r.fails, rules, `${what}: ${r.details.join('\n')}`)
 }
 
-test('the skill, its scripts, schedule, status and the docs agree (o1-o15)', () => {
+test('the skill, its scripts, schedule, status and the docs agree (o1-o16)', () => {
   const r = check(FILES, CONSTS)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
@@ -579,4 +600,10 @@ test('control o15: a create_thread call without `report_back: false`, a Codex De
   alone(swap(FILES, SKILL, ', and `report_back: false`.\n      A child stays silent',
     ', and `report_back: false`. A repair item passes `report_back: true`.\n      A child stays silent'), 'turned on')
   alone(swap(FILES, SKILL, ', or `[Relayed back by Chorus from …` (a', ' (a'), 'relay Close')
+})
+
+test('control o16: the drop write with no dry-run guard, or plan.dropped[] gone from § 8, fails o16 alone', () => {
+  only(swap(FILES, SKILL, '8. Unless this is a dry run, `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py drop',
+    '8. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py drop'), CONSTS, ['o16'], 'guard')
+  only(swap(FILES, SKILL, 'with `plan.dropped[]` named once, as "dropped at your answer",', 'with each one named'), CONSTS, ['o16'], 'report')
 })

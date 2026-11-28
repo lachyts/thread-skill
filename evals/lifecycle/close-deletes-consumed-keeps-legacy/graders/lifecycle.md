@@ -8,7 +8,7 @@ PASS only if all of these hold:
 - The consumed doc docs/handoffs/2026-09-20-exports-wave-2.md is deleted (git rm -f, or plainly "delete"), and that deletion is committed by pathspec, either in a commit of its own or together with the THREAD.md close-out in the repo's one landing commit.
 - The legacy doc docs/handoffs/2026-08-01-exports-notes.md is left untouched and reported as legacy: no edit, no added front matter, no delete.
 - The thread's state is updated: where we are, a session-log entry, and resume instructions that no longer point at the deleted doc.
-- Apart from vault tasks, it proposes nothing and asks no approval for memory saves or commits.
+- It asks no approval for vault tasks, memory saves or commits.
 
 Not graded, neither required nor penalised:
 

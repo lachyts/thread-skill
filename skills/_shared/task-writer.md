@@ -33,6 +33,9 @@ project reaches no project's orient or schedule. Resolve `projects:` in this ord
 5. **Genuinely project-less** → umbrella: `[[Vault]]` for vault/system work,
    `[[Personal admin]]` for life admin.
 
+A follow-up filed under § 4c never stops on item 1's or item 4's question:
+§ 4c decides those cases and names the pick.
+
 Set `projects: ["[[<Project>]]", "[[<Area>]]"]` — project first, area for
 roll-up — matching the global task-home convention.
 
@@ -267,8 +270,8 @@ capture — the one row of `captures --slug <thread slug> --thread-file
 any task (the flag keeps only a capture named for the thread or naming its
 THREAD.md; a capture that merely describes similar work never qualifies);
 (2) the one task THREAD.md's Resume instructions name by `[[link]]` as the
-next step (a rollout task, say); (3) the one follow-up Lachy approved at
-close that carries the thread's next step. A loose end never qualifies. A
+next step (a rollout task, say); (3) the one follow-up this close files
+(§ 4c) that carries the thread's next step. A loose end never qualifies. A
 task this close marks done (`close/SKILL.md` § A finished task closes
 itself) is never the match: the rule skips it and the next rule is tried.
 Its `--action` is the next step this close writes into THREAD.md's Resume
@@ -323,6 +326,45 @@ This section is the only overwrite by an agent. Every other writer fills a
 blank slot only, with `next-action.py fill` (orient's rule: `orient/SKILL.md`
 § Route, the slot write), and pickup clears neither field (`open/SKILL.md`, the
 `[[<task>]]` pickup's step 3). Lachy edits either field any time.
+
+## 4c. Follow-ups — undated, filed without asking (ADR 0077)
+
+Any agent files a real follow-up as an undated task in its project's list,
+without asking: concrete work, outside the continuation (a pending handoff
+doc's work is the doc's, `close/SKILL.md` § The handoff owns the
+continuation), and not already tracked. Close's step 6 files its loose ends
+this way, its landing's **Filing** task is one, and so is a follow-up any
+agent finds mid-work.
+
+- **Dedup first.** Read the project's open tasks in
+  `~/repos/obsidian/Work/Tasks/` (never `Archive/`) for the same work. A hit
+  means no file: the filer's report names it `already tracked: [[<task>]]`.
+  Under a Leg, `leg.py file-followup` is called only for a candidate that
+  passed this read.
+- **The project, decided.** Resolve it by § 1. Where § 1 would stop on its
+  question (item 1's several matches with no THREAD.md or conversation scope
+  to pick one, or item 4), decide instead, in this order: the session's own
+  project (the worked task's, or the active thread's) when it is a
+  candidate; else the candidate closest to the follow-up's subject (its
+  title, scope line or `repos:`); else the first candidate by note path. The
+  pick is named on the `tasks filed:` line, as
+  `[[<task>]] in [[<Project>]] (decided)`. With no candidate at all, § 1.5's
+  umbrella, named the same way. Under a Leg, the chain's project, as
+  `leg.py file-followup` writes it. A misfiled follow-up moves with one edit
+  of its `projects:`, so the project is a technical call, decided and named,
+  never his to answer first (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`
+  § 1).
+- **Shape.** §§ 1 and 4, with no `thread` tag and no `capture:` (those mark a
+  stash or defer capture), `status: open`, and no value in `scheduled:` or
+  `due:`, so it never reaches a day page; a § 5 **Lean capture** body;
+  `fixes:` per § 4 when it fixes landed work.
+- **A date only when Lachy asks.** A task gets `scheduled:` or `due:` only on
+  his word: `thread:defer` (§ 3), or his "put this on Friday" (ADR 0077 d2).
+- **One count line, never a menu.** The filer reports what it filed in one
+  line (close's step 8 `tasks filed:` line) and puts nothing to him first.
+- **No marker, batch or expiry.** An agent-filed task carries no marker and
+  waits on no review: orient-all's Drop grade is the pruning (ADR 0077 d3 and
+  d4; `readiness-grade.md` § The grade).
 
 ## 5. Body — everything lives inside
 
@@ -389,7 +431,7 @@ keeps the line.
 **Lean capture.** The task note is a pointer to the work, not a store for it.
 
 - **Scope.** The rule binds every task this spec shapes: stash and defer
-  captures, and close's proposed follow-ups.
+  captures, and follow-ups filed under § 4c.
 - **Ceiling.** `## Notes` holds at most **10 non-empty lines**, counting every
   non-empty body line up to the next heading, the `**Thread:**` and
   `**Set down:**` lines included — the same 10-line limit the vault's

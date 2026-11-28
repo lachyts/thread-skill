@@ -81,7 +81,7 @@ function check(f) {
   if (!all(lineOf(f.stash, /^\s+- § 4 frontmatter/), [KEY, 'fixes landed work', 'task-writer § 4'])) fails.push('stash')
   if (!all(lineOf(f.defer, /^2\. \*\*Write the capture task\*\*/), [KEY, 'fixes landed work', 'task-writer § 4'])) fails.push('defer')
   if (!all(lineOf(f.close, /^\| Concrete follow-up actions/), [`a follow-up that fixes landed work carries ${KEY}`, 'task-writer § 4'])) fails.push('close-row')
-  if (!all(lineOf(f.close, /^\s+6\. Approved vault tasks/), [KEY, 'fixes landed work', '`task-writer.md` § 4'])) fails.push('close-7.6')
+  if (!all(lineOf(f.close, /^\s+6\. Filed vault tasks/), [KEY, 'fixes landed work', '`task-writer.md` § 4'])) fails.push('close-7.6')
   const r5 = section(f.reshuffle, /^## R5\./)
   const r52 = slice(r5, /^2\. \*\*Tasks\*\*/, /^3\. /)
   if (!all(bullet(r52, /^\s+- \*\*A task that fixes landed work\*\*/),
