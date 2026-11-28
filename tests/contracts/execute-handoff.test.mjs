@@ -206,7 +206,7 @@ function check(F) {
   // h8: close and task-writer § 4b.
   const cl = F[CLOSE] ?? ''
   need('h8', 'close § The handoff owns the continuation', sec(cl, /^## The handoff owns the continuation/), [
-    "`launch` → a Rollout launch's doc", 'never refreshed, never the Resume pointer, never a reason to suppress a task proposal or the set-down, left for its lead',
+    "`launch` → a Rollout launch's doc", 'never refreshed, never the Resume pointer, never a reason to hold back a filed task or the set-down, left for its lead',
     "once step 2's **Stale launch.** reads its rollout closed, or started with the doc 24 h old, step 7.2 deletes it as stale",
     'never deleted by step 7.2 (a stale `launch` doc excepted'])
   const stale = slice(cl, /^ {3}- \*\*Stale launch\.\*\*/, /^ {3}- \*\*/) ?? ''

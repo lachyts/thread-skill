@@ -236,6 +236,10 @@ GRADE_RANK = {g: i for i, g in enumerate(GRADES)}
 DROP_REASONS = ("duplicate", "stale")
 DROP_OPTIONS = ("Drop it", "Keep it")
 DROP_QUESTION = "Drop this task?"
+# A task dropped at Lachy's answer, by this word: estate-dispatch.py's preflight why and plan's dropped[] list, and the
+# status its `drop` verb writes, which that verb refuses unless the word is one of the vault grammar's Landed statuses
+# (next-action.py's DEAD_STATUSES, loaded there): that script holds no status literal (vault-grammar.test.mjs).
+DROPPED = "dropped"
 # The recorded answer to it, as estate-dispatch.py `record` writes it: DECISIONS_HEADING up to its date, and
 # DECISION_BULLET's tail (that script's two shapes, copied: this one cannot load it). tests/estate-dispatch.test.mjs D26
 # and D27 write through `record` and read back through drop_answer(), which pins the copies together.

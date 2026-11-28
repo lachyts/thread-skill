@@ -477,15 +477,15 @@ drop (--rank R | --task SLUG|PATH --why W) [--by B] [--today D] [--vault V] [--d
   answer's decision why. Refused, the file byte-identical: no such task note directly in Work/Tasks, a note that cannot
   be read, a note that is not a `task`, a status outside Active, a task in flight (ES.in_flight over ES.link_live of its
   `rollout:`), and a task he kept: ER.drop_answer reads a recorded `Drop this task?` answer other than Drop it (a note
-  never asked passes). The write: `status: "dropped"` and `completed: "<today>"` through NA.Note.edited, re-parsed (the
-  frontmatter must be the old one plus those two keys), then one `## Notes` line, DROP_LINE (`- <today> dropped by
-  /thread:<B>: <duplicates [[of]] | stale>: <why> (reversible: ...)`) or with --task DROP_LINE_ANSWER (`... at your
-  answer: <W> ...`), extending the section in place or opening it at the note's end; one in-place write, printing
-  `dropped <note> (<what>)`. The nightly sweep archives the note; to undo, set its status back to open and move it out
-  of Archive/. An already-dropped note prints `<note>: already dropped [no-change]`; --dry-run prints `would drop <note>
-  (<what>)` and writes nothing. --rank goes on past a refusal, one `estate-dispatch: drop refused <slug>: <why>` stderr
-  line each, and exits 1 when any was refused; --task exits 2 on its refusal. --by B is orient-all (the default) or
-  schedule.
+  never asked passes). The write: `status: <ER.DROPPED>` (refused unless it is one of NA.DEAD_STATUSES, the Landed
+  set) and `completed: "<today>"` through NA.Note.edited, re-parsed (the frontmatter must be the old one plus those two
+  keys), then one `## Notes` line, DROP_LINE (`- <today> dropped by /thread:<B>: <duplicates [[of]] | stale>: <why>
+  (reversible: ...)`) or with --task DROP_LINE_ANSWER (`... at your answer: <W> ...`), extending the section in place
+  or opening it at the note's end; one in-place write, printing `dropped <note> (<what>)`. The nightly sweep archives
+  the note; to undo, set its status back to open and move it out of Archive/. An already-dropped note prints `<note>:
+  already dropped [no-change]`; --dry-run prints `would drop <note> (<what>)` and writes nothing. --rank goes on past a
+  refusal, one `estate-dispatch: drop refused <slug>: <why>` stderr line each, and exits 1 when any was refused; --task
+  exits 2 on its refusal. --by B is orient-all (the default) or schedule.
 """
 import argparse
 import datetime
@@ -1787,7 +1787,7 @@ class Plan:
                             for t in sorted(self.rows.values(), key=lambda t: t["slug"])
                             if t.get("shape") == "session" and t.get("grade") not in ("Orient", "Drop")
                             and t["slug"] not in self.dropped and not own_of(self.scan, t.get("home"))["own"]],
-            "dropped": [{"slug": s, "run": run_of.get(s)} for s in sorted(self.dropped)],
+            self.M.ER.DROPPED: [{"slug": s, "run": run_of.get(s)} for s in sorted(self.dropped)],
             "pick": pick,
         }
         out.update(self.pick_ask(pick))
@@ -2454,8 +2454,12 @@ def drop_core(M, vault, task, today, by, what=None, why=None, answer=None, dry_r
         raise Refusal(2, "%s: %s" % (shown, note.error))
     if "task" not in NA.tags_of(note):
         raise Refusal(2, "%s is not a task note" % shown)
+    dropped = M.ER.DROPPED
+    if dropped not in NA.DEAD_STATUSES:  # the grade's word must be a Landed status of the vault grammar to be written
+        raise Refusal(2, "%s: %s is not a Landed status (next-action.py DEAD_STATUSES), so nothing is dropped"
+                      % (shown, dropped))
     st = NA.status_of(note)
-    if st == "dropped":
+    if st == dropped:
         return "no-change", "%s: already dropped [no-change]" % shown
     if st not in NA.OPEN_STATUSES:
         raise Refusal(2, "%s is at status %s, not Active; only Active work is dropped" % (shown, st or "none"))
@@ -2474,12 +2478,12 @@ def drop_core(M, vault, task, today, by, what=None, why=None, answer=None, dry_r
     if dry_run:
         return "would", "would drop %s (%s)" % (shown, label)
     try:
-        first = note.edited("status", "dropped")
+        first = note.edited("status", dropped)
         both = NA.Note(note.path, first).edited("completed", today.isoformat())
     except NA.Refused as e:
         raise Refusal(2, str(e))
     want = dict(note.fm)
-    want.update({"status": "dropped", "completed": today.isoformat()})
+    want.update({"status": dropped, "completed": today.isoformat()})
     done = NA.Note(note.path, both)
     if done.fm != want:
         raise Refusal(2, "%s: the drop would change other frontmatter; left alone" % shown)
@@ -2496,7 +2500,7 @@ def drop_core(M, vault, task, today, by, what=None, why=None, answer=None, dry_r
         note.save("".join(lines))
     except OSError as e:
         raise Refusal(2, "cannot write %s: %s" % (shown, e))
-    return "dropped", "dropped %s (%s)" % (shown, label)
+    return dropped, "dropped %s (%s)" % (shown, label)
 
 
 def cmd_drop(args):
@@ -2997,7 +3001,7 @@ class Preflight:
                 elif self.droppy(k):
                     got = self.drop_answer_of(k)
                     if got == self.ER.DROP_OPTIONS[0]:
-                        entry[k].update({"in": False, "why": "dropped"})
+                        entry[k].update({"in": False, "why": self.ER.DROPPED})
                     elif got != self.ER.DROP_OPTIONS[1]:
                         entry[k].update({"in": False, "why": "unrecorded", "reason": UNRECORDED_NOTE if got is False
                                          else UNRECORDED_ANSWER.format(question=self.ER.DROP_QUESTION)})
