@@ -97,9 +97,12 @@ evidence. Any task may be dropped, his own and a big or parked project's include
 Drop with its confidence and never write the question yourself: the ranker asks `Drop this task?` (`Drop it` or
 `Keep it`) as a One call, raised `doubt`, whenever one of its four doubt rules holds: (a) the confidence is not
 `high`; (b) a duplicate's `of` is no open task, is the task itself, or is graded Drop too; (c) another open task
-depends on it; (d) its note records an answer to that question other than `Drop it`, or cannot be read. Rule (d)
-reads the recorded answer, so a task he kept is graded Drop again only on new evidence, named in `why`. At schedule's
-Pre-flight every Drop is asked, never dropped unseen, since he named the task (schedule § 1.5).
+depends on it, by its `depends-on:` or `blocked-by:` or by its body's *Depends on* lines (which schedule's Pre-flight
+reads as dependencies too); (d) its note records an answer to that question other than `Drop it`, carries the `## Notes`
+line of an earlier drop (he restored it), or cannot be read. Rule (d) reads the recorded answer, so a task he kept is
+graded Drop again only on new evidence, named in `why`, and the drop line, so a task he restored is never dropped
+unseen again. At schedule's Pre-flight every Drop is asked, never dropped unseen, since he named the task (schedule
+§ 1.5).
 
 What counts as a fork is defined elsewhere, and used as it stands: a fork in the sense of
 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/grill-fit.md` steps 1 and 2. Each fork is one of three kinds (ADR 0054), and each

@@ -42,7 +42,7 @@ need none). Called as:
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py rank-stamp --rank FILE --plan FILE
         [--wrote NOTE]... [--at ISO] [--vault PATH] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py drop (--rank FILE | --task SLUG|PATH --why W)
-        [--by orient-all|schedule] [--today YYYY-MM-DD] [--vault PATH] [--dry-run]
+        [--by orient-all|schedule] [--superseding PRIOR] [--today YYYY-MM-DD] [--vault PATH] [--dry-run]
 
 Defaults: rounds, plan and sessions take the vault from the scan's (or the plan's) `vault`; record takes
 ~/repos/obsidian and the local date, decided-for-you ~/repos/obsidian and the rank's `today`, rank-stamp the plan's
@@ -172,8 +172,9 @@ plan --rank R --scan S [--decided SLUG]... [--unparked NOTE]... [--signed SLUG].
   Decided: a task graded Ready, or named by --decided; with --assume-answered, also every oneCalls[] and grill[] slug
   in F (the dry run's reading: every in-budget decision answered). A doubt answered Drop it is dropped, whatever
   --decided says (ADR 0077): each rank row whose raised[] holds why `doubt` has its note (the vault joined to its
-  `note`) read through ER.drop_answer, and a recorded Drop it takes it out of decided; it is never a member, undecided or
-  held, and is listed once in dropped[]. A note that cannot be read leaves the row as it is. A member is scheduled when it is decided and every
+  `note`) read through ER.drop_answer, and a recorded Drop it dated the rank's `today` (this pass's answer; an older one
+  is a past pass's, which a doubt he never reached this pass does not repeat) takes it out of decided; it is never a
+  member, undecided or held, and is listed once in dropped[]. A note that cannot be read leaves the row as it is. A member is scheduled when it is decided and every
   hold on it clears: a One call or Grill hold when the dependency is decided and clear, a `held` hold when the
   dependency is clear, a `parked` hold when the dependency's home is in --unparked (by name or note) and it is clear;
   no other hold ever clears (memo and cycle guard), nor any hold whose dependency is homed big.
@@ -471,13 +472,16 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
   nothing, and --ask-gates leaves counts' keys unchanged (its `in` and `out` move with the tasks the flag leaves out);
   counts' `drop` counts the candidates graded Drop (a doubted one counts as the One call it is).
 
-drop (--rank R | --task SLUG|PATH --why W) [--by B] [--today D] [--vault V] [--dry-run]: the Drop grade's archive move
-  (ADR 0077 d4), through drop_core, which mirrors record's core. --rank writes each rank drop[] row (the confident
-  Drops; orient-all § 2 step 8); --task one task he answered Drop it on (orient-all § 4, schedule § 1.5), W his
-  answer's decision why. Refused, the file byte-identical: no such task note directly in Work/Tasks, a note that cannot
-  be read, a note that is not a `task`, a status outside Active, a task in flight (ES.in_flight over ES.link_live of its
-  `rollout:`), and a task he kept: ER.drop_answer reads a recorded `Drop this task?` answer other than Drop it (a note
-  never asked passes). The write: `status: <ER.DROPPED>` (refused unless it is one of NA.DEAD_STATUSES, the Landed
+drop (--rank R | --task SLUG|PATH --why W) [--by B] [--superseding PRIOR] [--today D] [--vault V] [--dry-run]: the Drop
+  grade's archive move (ADR 0077 d4), through drop_core, which mirrors record's core. --rank writes each rank drop[] row
+  (the confident Drops; orient-all § 2 step 8); --task one task he answered Drop it on (orient-all § 4, schedule § 1.5),
+  W his answer's decision why. Refused, the file byte-identical: no such task note directly in Work/Tasks, a note that
+  cannot be read, a note that is not a `task`, a status outside Active, a task in flight (ES.in_flight over
+  ES.link_live of its `rollout:`), unless --superseding names the prior and ES.still_to_start holds (record's exception:
+  schedule § 1.5's carried task still queued), a task he kept: ER.drop_answer reads a recorded `Drop this task?` answer
+  other than Drop it (a note never asked passes), and a task he restored: ER.dropped_on reads an earlier drop's `## Notes`
+  line on the Active note, unless his latest recorded answer is a Drop it dated --today (so an undo sticks until he
+  answers Drop it again). The write: `status: <ER.DROPPED>` (refused unless it is one of NA.DEAD_STATUSES, the Landed
   set) and `completed: "<today>"` through NA.Note.edited, re-parsed (the frontmatter must be the old one plus those two
   keys), then one `## Notes` line, DROP_LINE (`- <today> dropped by /thread:<B>: <duplicates [[of]] | stale>: <why>
   (reversible: ...)`) or with --task DROP_LINE_ANSWER (`... at your answer: <W> ...`), extending the section in place
@@ -1497,10 +1501,11 @@ class Plan:
         return self._index
 
     def dropped_of(self):
-        """The rank rows the ranker doubted out of Drop (doubted()) whose note's recorded `Drop this task?` answer
-        (ER.drop_answer) is Drop it. Only those notes are read; one that cannot be read is not dropped (the fork's
-        preflight fails closed on it)."""
-        out = set()
+        """The rank rows the ranker doubted out of Drop (doubted()) whose note's latest recorded `Drop this task?` answer
+        (ER.drop_answer) is Drop it, dated the rank's `today`: this pass's answer, never a past pass's on a doubt he did
+        not reach this time. Only those notes are read; one that cannot be read is not dropped (the fork's preflight
+        fails closed on it)."""
+        out, today = set(), self.rank.get("today")
         for slug, t in self.rows.items():
             if not doubted(t) or not isinstance(t.get("note"), str):
                 continue
@@ -1509,7 +1514,7 @@ class Plan:
                     got = self.M.ER.drop_answer(f.read())
             except (OSError, ValueError):
                 continue
-            if got is not None and got[0] == self.M.ER.DROP_OPTIONS[0]:
+            if got == (self.M.ER.DROP_OPTIONS[0], today):
                 out.add(slug)
         return out
 
@@ -2438,11 +2443,11 @@ def cmd_record(args):
 
 # ---- drop (ADR 0077 d4) ------------------------------------------------------------------------------------------
 
-def drop_core(M, vault, task, today, by, what=None, why=None, answer=None, dry_run=False):
+def drop_core(M, vault, task, today, by, what=None, why=None, answer=None, dry_run=False, superseding=None):
     """(status, line): the Drop grade's archive move on one task note (the module docstring's drop paragraph), status
     `dropped`, `no-change` or `would`. `answer` (his answer's why, `--task`) words the Notes line as dropped at his answer;
     else `what` (duplicates [[of]] | stale) and `why` (the grade's) do. Raises Refusal on every refusal, the file
-    byte-identical. Mirrors record_core."""
+    byte-identical. Mirrors record_core, its `superseding` exception to In flight included."""
     NA, ES = M.NA, M.ES
     try:
         rel = vault.resolve_task(task)
@@ -2463,12 +2468,17 @@ def drop_core(M, vault, task, today, by, what=None, why=None, answer=None, dry_r
         return "no-change", "%s: already dropped [no-change]" % shown
     if st not in NA.OPEN_STATUSES:
         raise Refusal(2, "%s is at status %s, not Active; only Active work is dropped" % (shown, st or "none"))
-    if ES.in_flight(st, ES.link_live(NA, vault, ES.first_link(NA, note.get("rollout")))):
+    link = ES.first_link(NA, note.get("rollout"))
+    if ES.in_flight(st, ES.link_live(NA, vault, link)) and not ES.still_to_start(st, link, superseding):
         raise Refusal(2, "%s is in flight (vault-grammar.md § In flight); its run owns the note, so it is not dropped"
                       % shown)
     got = M.ER.drop_answer(note.text)
     if got is not None and got[0] != M.ER.DROP_OPTIONS[0]:
         raise Refusal(2, "%s: you kept it (%s on %s), so it is not dropped" % (shown, got[0], got[1]))
+    gone = M.ER.dropped_on(note.text)
+    if gone is not None and got != (M.ER.DROP_OPTIONS[0], today.isoformat()):
+        raise Refusal(2, "%s: you restored it after its drop on %s, so it is not dropped again until you answer %s"
+                      % (shown, gone, M.ER.DROP_OPTIONS[0]))
     if answer is not None:
         line = DROP_LINE_ANSWER.format(today=today.isoformat(), by=by, why=fold(answer), undo=DROP_UNDO)
     else:
@@ -2519,7 +2529,8 @@ def cmd_drop(args):
     vault = M.NA.Vault(vroot)
     if args.task is not None:
         try:
-            _, line = drop_core(M, vault, args.task, args.today, args.by, answer=args.why, dry_run=args.dry_run)
+            _, line = drop_core(M, vault, args.task, args.today, args.by, answer=args.why, dry_run=args.dry_run,
+                                superseding=args.superseding)
         except Refusal as e:
             fail(e.code, str(e))
         sys.stdout.write(line + "\n")
@@ -2531,7 +2542,7 @@ def cmd_drop(args):
         what = "duplicates [[%s]]" % d.get("of") if d.get("reason") == "duplicate" else "stale"
         try:
             _, line = drop_core(M, vault, d.get("note") or d["slug"], args.today, args.by, what=what, why=d.get("why"),
-                                dry_run=args.dry_run)
+                                dry_run=args.dry_run, superseding=args.superseding)
         except Refusal as e:
             refused += 1
             sys.stderr.write("estate-dispatch: drop refused %s: %s\n" % (d["slug"], e))
@@ -3205,6 +3216,7 @@ def parse(argv):
     dr.add_argument("--task")
     dr.add_argument("--why")
     dr.add_argument("--by", choices=RECORD_BY, default=RECORD_BY[0])
+    dr.add_argument("--superseding")
     dr.add_argument("--today")
     dr.add_argument("--vault")
     dr.add_argument("--dry-run", action="store_true")

@@ -138,7 +138,8 @@ Output, one JSON object (schema 1; --compact for one line):
                take-out, `you` after a third; as written, null when absent: estate-rank.py reads it), dependsOn[]
                (`depends-on:` and `blocked-by:`), bodyDependsOn[] (the links of the body's *Depends on*
                lines and of the first paragraph under a `## Depends on` heading, BODY_DEPENDS and DEPENDS_HEADING:
-               schedule § 1.5's Pre-flight reads them, the ranker never), rollout, rolloutLive, inFlight}, by slug;
+               schedule § 1.5's Pre-flight reads them, the ranker only for its Drop doubt rule (c), never for a
+               hold), rollout, rolloutLive, inFlight}, by slug;
   unhomed[]   {slug, why, links[] {link, why, raw}}: an open task with no live project; why is its first link's, or
                `no projects`. A link's why: missing, project archived, not a project, ambiguous, area note, project
                unreadable, project done, or other; raw is next-action's resolve_project reason (or RT.dead_why's);

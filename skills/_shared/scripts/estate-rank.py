@@ -67,7 +67,8 @@ a list, or not OPTIONS_MIN to OPTIONS_MAX distinct non-empty strings, or does no
 stripped and case-insensitively). A Drop (ADR 0077 d4) is invalid with any decision, or without its `drop` object
 {reason (one of DROP_REASONS), of (a non-empty slug or link, for a duplicate), confidence, why (non-empty)}; its shape
 is still required. A missing or unknown drop confidence reads low, warned; a `drop` on any other grade is warned and
-ignored. The normalised object {reason, of (null for stale), confidence, why} is kept on the row as `drop`. A decision's optional `fork` (the open fork it answers, worded as its orient end
+ignored. The normalised object {reason, of (null for stale; a wikilink's `[[ ]]` cut, and once the doubt matches it to
+an open task, that task's slug), confidence, why} is kept on the row as `drop`. A decision's optional `fork` (the open fork it answers, worded as its orient end
 line words it) is passed through when it is a non-empty string, and left out otherwise.
 
 The Owner (ADR 0054; readiness-grade.md § Each decision). Each decision's `owner`, stripped and case-folded, is one of
@@ -99,10 +100,13 @@ rewrite rule (a Drop taken out twice is Orient). Once every grade is validated, 
 asking DROP_QUESTION, raised {from: Drop, to: One call, why: "doubt"}, its decisions [drop_decision()], its agentGrade
 still Drop and its `drop` kept, when any rule holds: Keep it recommended, with its cause in the question, when (b) it
 is a duplicate whose `of` (slug_key) is no open scan task, is itself, or is another Drop before the doubt, (c) a scan
-task's dependsOn names it, or (d) its note (the scan row's `note`, read as recorded_login() reads one) records a
-`Drop this task?` answer (drop_answer()) other than Drop it, "you kept it on <date>", or cannot be read, fail closed;
-else Drop it recommended when (a) its confidence is not high. A note with no such bullet passes (d): it was never asked.
-So a confident Drop never holds a task, and a Drop he kept is graded Drop again only on new evidence.
+task's dependsOn or bodyDependsOn (the body's *Depends on* lines, which schedule's Pre-flight reads as dependencies;
+matched as the holds match, by slug_key) names it, or (d) its note (the scan row's `note`, read as recorded_login()
+reads one) records a `Drop this task?` answer (drop_answer()) other than Drop it, "you kept it on <date>", or carries a
+`/thread:` drop line in its `## Notes` (dropped_on(): an Active note he restored), "you restored it after its drop on
+<date>", or cannot be read, fail closed; else Drop it recommended when (a) its confidence is not high. A note with no
+such bullet or line passes (d): it was never asked nor dropped. So a confident Drop never holds a task, and a Drop he
+kept or restored is never dropped unseen again.
 
 Figures: agentMinutes = SIZE_MINUTES[size]; decisionMinutes = DECISION_MINUTES[grade] per decision of his (0 for Ready
 and Orient); review {pr: 1 for a parallel task, signOff: 1 with any gate, except a task gated `credential` alone whose
@@ -246,6 +250,10 @@ DROPPED = "dropped"
 DROP_HEADING = re.compile(r"^## Decisions \(asked ahead (.+)\)\s*$")
 DROP_TRAIL = re.compile(r" \(asked at /thread:[^;()]*; recommended: .*\)\s*$")
 DROP_FENCE = re.compile(r"^\s*(```|~~~)")
+# The `## Notes` line estate-dispatch.py `drop` writes (its DROP_LINE and DROP_LINE_ANSWER, up to the reason; copied, as
+# above). D26 writes through `drop` and reads back through dropped_on(), by way of `drop`'s refusal of a restored note.
+DROP_NOTES = "## Notes"
+DROP_MARK = re.compile(r"^- (\d{4}-\d{2}-\d{2}) dropped by /thread:[\w-]+(?: at your answer)?: ")
 DROP_STAKES = {
     "Drop it": "Moves it to the archive, reversibly (set its status back to open to undo); nothing you read lists it",
     "Keep it": "Keeps it open and graded as it stands; a later pass drops it only on new evidence",
@@ -343,17 +351,8 @@ def drop_answer(text):
     (asked ahead <date>)`), outside fences and below the frontmatter: `record` appends, so the last bullet is the latest.
     The answer is the bullet with DROP_TRAIL (` (asked at /thread:<by>; recommended: <rec>)`) cut, after its last ` → `;
     the date is its heading's."""
-    lines = (text or "").splitlines()
-    body = 0
-    if lines and lines[0].strip() == "---":
-        body = next((i + 1 for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines))
-    fence, date, hit = False, None, None
-    for ln in lines[body:]:
-        if DROP_FENCE.match(ln):
-            fence = not fence
-            continue
-        if fence:
-            continue
+    date, hit = None, None
+    for ln in body_lines(text):
         if ln.startswith("## "):
             m = DROP_HEADING.match(ln)
             date = m.group(1).strip() if m else None
@@ -362,6 +361,37 @@ def drop_answer(text):
             if " → " in bullet:
                 hit = (bullet.rsplit(" → ", 1)[1].strip(), date)
     return hit
+
+
+def dropped_on(text):
+    """The date of a note's latest `/thread:` drop line (DROP_MARK, the line estate-dispatch.py `drop` writes) in its
+    `## Notes` section, outside fences and below the frontmatter, or None when it carries none. On an Active note it
+    means he restored a task a pass dropped (set its status back to open, ADR 0077 d4's undo): doubt rule (d) and `drop`
+    read it as kept, so the undo sticks."""
+    notes, hit = False, None
+    for ln in body_lines(text):
+        if ln.startswith("## "):
+            notes = ln.rstrip() == DROP_NOTES
+        elif notes:
+            m = DROP_MARK.match(ln)
+            if m:
+                hit = m.group(1)
+    return hit
+
+
+def body_lines(text):
+    """A note's lines below its frontmatter, fenced lines and the fences themselves left out (drop_answer, dropped_on)."""
+    lines = (text or "").splitlines()
+    body = 0
+    if lines and lines[0].strip() == "---":
+        body = next((i + 1 for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines))
+    fence = False
+    for ln in lines[body:]:
+        if DROP_FENCE.match(ln):
+            fence = not fence
+            continue
+        if not fence:
+            yield ln
 
 
 def drop_decision(drop, cause=None, recommend=DROP_OPTIONS[0]):
@@ -749,9 +779,9 @@ class Ranker:
         return out, [], warns
 
     def drop_of(self, slug, grade, raw, errs, warns):
-        """A Drop's `drop` object, normalised to {reason, of (null for stale), confidence, why}; None on any other grade
-        (one there is warned and ignored). Its errors make the grade invalid; a missing or unknown confidence reads low,
-        warned."""
+        """A Drop's `drop` object, normalised to {reason, of (null for stale; a wikilink's `[[ ]]` cut, since every
+        reader wraps it in its own), confidence, why}; None on any other grade (one there is warned and ignored). Its
+        errors make the grade invalid; a missing or unknown confidence reads low, warned."""
         if grade != "Drop":
             if raw is not None:
                 warns.append("%s: drop is read only on a Drop grade; ignored" % slug)
@@ -763,6 +793,8 @@ class Ranker:
         if reason not in DROP_REASONS:
             errs.append("drop: reason %s is not one of %s" % (shown(raw.get("reason")), ", ".join(DROP_REASONS)))
         of = text(raw.get("of"))
+        if of is not None and of.startswith("[[") and of.endswith("]]"):
+            of = text(of[2:-2])
         if reason == "duplicate" and of is None:
             errs.append("drop: a duplicate needs `of`, the open task it duplicates")
         why = text(raw.get("why"))
@@ -858,14 +890,15 @@ class Ranker:
         """Each Drop (after the raise, so a task taken out twice is Orient already) turns into a One call asking `Drop
         this task?` when any rule holds, its row raised {from: Drop, to: One call, why: doubt} and its decisions
         [drop_decision()]. Keep it is recommended, with its cause, when (b) it is a duplicate whose `of` (slug_key) is no
-        open scan task, is itself, or is another Drop before the doubt; (c) a scan task's dependsOn names it; or (d) its
-        note, read as recorded_login reads one, records a `Drop this task?` answer (drop_answer) other than Drop it, or
-        cannot be read (fail closed). Otherwise Drop it is recommended when (a) its confidence is not high. A note with no
-        such bullet passes (d): it was never asked."""
+        open scan task, is itself, or is another Drop before the doubt; (c) a scan task's dependsOn or bodyDependsOn (the
+        body's *Depends on* lines, which schedule's Pre-flight reads as dependencies) names it; or (d) kept_cause() holds.
+        Otherwise Drop it is recommended when (a) its confidence is not high. A duplicate's `of` that matches an open task
+        is rewritten to that task's slug, so every reader's `[[of]]` is a well-formed link."""
         drops = {s for s, g in graded.items() if g["grade"] == "Drop"}
         needed = {}
         for s in sorted(self.edges):
-            for d in self.edges[s]:
+            body = (self.lower.get(slug_key(x)) for x in self.tasks[s].get("bodyDependsOn") or [] if isinstance(x, str))
+            for d in list(self.edges[s]) + [d for d in body if d is not None]:
                 if d != s:
                     needed.setdefault(d, s)
         for slug in sorted(drops):
@@ -875,10 +908,12 @@ class Ranker:
                 d = self.lower.get(slug_key(drop["of"]))
                 if d is None or d not in self.tasks:
                     cause = "[[%s]] is no open task" % drop["of"]
-                elif d == slug:
-                    cause = "it names itself"
-                elif d in drops:
-                    cause = "[[%s]] is graded Drop too" % d
+                else:
+                    drop["of"] = d
+                    if d == slug:
+                        cause = "it names itself"
+                    elif d in drops:
+                        cause = "[[%s]] is graded Drop too" % d
             if cause is None and slug in needed:
                 cause = "[[%s]] depends on it" % needed[slug]
             if cause is None:
@@ -894,8 +929,9 @@ class Ranker:
             g["decisions"] = [drop_decision(drop, cause, rec)]
 
     def kept_cause(self, slug):
-        """Doubt rule (d)'s cause, or None: the task's note records a `Drop this task?` answer other than Drop it, or
-        cannot be read. A note never asked passes."""
+        """Doubt rule (d)'s cause, or None: the task's note, read as recorded_login reads one, records a `Drop this task?`
+        answer (drop_answer) other than Drop it; or carries a `/thread:` drop line (dropped_on), which on a graded, so
+        Active, note means he restored it; or cannot be read (fail closed). A note never asked nor dropped passes."""
         rel = self.tasks[slug].get("note")
         if not isinstance(rel, str) or not rel or os.path.isabs(rel) or ".." in rel.split("/"):
             return "its note could not be read"
@@ -905,6 +941,9 @@ class Ranker:
         got = drop_answer(note.text)
         if got is not None and got[0] != DROP_OPTIONS[0]:
             return "you kept it on %s" % got[1]
+        gone = dropped_on(note.text)
+        if gone is not None:
+            return "you restored it after its drop on %s" % gone
         return None
 
     # ---- figures ---------------------------------------------------------------------------------------------------

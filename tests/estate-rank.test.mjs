@@ -1157,9 +1157,10 @@ test('R9. a credential-only gate naming only a declared test Login costs no sign
 
 // ---- R10. The Drop grade (p50-3, ADR 0077 d4): a confident Drop leaves the slate for drop[]; any doubt is a One call ----
 // Its own vault VD: project Dp, Ready dp-keep, and Drops graded every way the doubt rules read. dp-kept's note records
-// a `Drop this task?` answered Keep it; dp-redrop's a Keep it and then a later Drop it; dp-gone's note is deleted after
-// the scan; dp-rewrite was taken out twice. One scan, one rank run, many assertions.
-test('R10. Drop: a confident one is in drop[], never ranked; a doubt (confidence, a duplicate of nothing, a dependant, a recorded keep, an unreadable note) is a One call asking it', () => {
+// a `Drop this task?` answered Keep it; dp-redrop's a Keep it and then a later Drop it; dp-restored's carries a past
+// drop's `## Notes` line at status open; dp-buser's body says `Depends on [[dp-bneeded]]`; dp-gone's note is deleted
+// after the scan; dp-rewrite was taken out twice. One scan, one rank run, many assertions.
+test('R10. Drop: a confident one is in drop[], never ranked; a doubt (confidence, a duplicate of nothing, a dependant, a recorded keep or a restore, an unreadable note) is a One call asking it', () => {
   const VD = path.join(S, 'vd')
   const asked = (date, answer) => `\n## Decisions (asked ahead ${date})\n\n- Drop this task? It looks stale: old → ${answer} ` +
     '(asked at /thread:orient-all; recommended: Drop it)\n'
@@ -1167,8 +1168,11 @@ test('R10. Drop: a confident one is in drop[], never ranked; a doubt (confidence
     fm(`tags:\n  - task\nstatus: open\nprojects:\n  - "[[Dp]]"${rest}`, `\n# Task ${slug}\n${body}`))
   write(path.join(VD, 'Work', 'Projects', 'Dp.md'), fm('tags:\n  - project\nstatus: active'))
   for (const s of ['dp-keep', 'dp-dup', 'dp-stale', 'dp-meh', 'dp-noconf', 'dp-ghost', 'dp-self', 'dp-a', 'dp-b', 'dp-chain',
-    'dp-needed', 'dp-gone', 'dp-bad1', 'dp-bad2', 'dp-bad3']) TD(s)
+    'dp-needed', 'dp-bneeded', 'dp-gone', 'dp-bad1', 'dp-bad2', 'dp-bad3']) TD(s)
   TD('dp-user', links('depends-on', ['dp-needed']))
+  TD('dp-buser', '', '\nDepends on [[dp-bneeded]]\n')
+  TD('dp-restored', '', '\n## Notes\n\n- 2026-10-05 dropped by /thread:orient-all: stale: old (reversible: set status back to open and ' +
+    'move it out of Archive/)\n')
   TD('dp-kept', '', asked('2026-10-01', 'Keep it'))
   TD('dp-redrop', '', asked('2026-10-01', 'Keep it') + asked('2026-10-10', 'Drop it'))
   TD('dp-rewrite', '\ntaken_out: 2\ntaken_out_next: rewrite')
@@ -1181,17 +1185,18 @@ test('R10. Drop: a confident one is in drop[], never ranked; a doubt (confidence
   const dup = (of, more = {}) => ({ reason: 'duplicate', of, ...more })
   const STALE = { reason: 'stale' }
   const grades = gradesFile('drop', { project: 'Dp', tasks: [
-    G('dp-keep', 'Ready', 'serial'), G('dp-user', 'Ready', 'serial'),
-    X('dp-dup', dup('dp-keep')), X('dp-stale', STALE), X('dp-meh', dup('dp-keep', { confidence: 'medium' })),
+    G('dp-keep', 'Ready', 'serial'), G('dp-user', 'Ready', 'serial'), G('dp-buser', 'Ready', 'serial'),
+    X('dp-dup', dup('[[dp-keep]]')), X('dp-stale', STALE), X('dp-meh', dup('dp-keep', { confidence: 'medium' })),
     X('dp-noconf', { reason: 'stale', confidence: undefined }), X('dp-ghost', dup('no-such')), X('dp-self', dup('[[dp-self]]')),
     X('dp-a', dup('dp-b')), X('dp-b', dup('dp-a')), X('dp-chain', dup('dp-dup')), X('dp-needed', STALE), X('dp-kept', STALE),
-    X('dp-redrop', STALE), X('dp-gone', STALE), X('dp-rewrite', STALE),
+    X('dp-bneeded', STALE), X('dp-restored', STALE), X('dp-redrop', STALE), X('dp-gone', STALE), X('dp-rewrite', STALE),
     X('dp-bad1', STALE, { decisions: one() }), G('dp-bad2', 'Drop', 'serial'), X('dp-bad3', { reason: 'duplicate' }),
   ] })
   const j = ok(py(['rank', '--scan', scanVd, '--today', TODAY, '--grades', grades]))
   fieldsHold(j)
   const t = (slug) => row(j, slug)
-  // A confident Drop (no `Drop this task?` bullet in its note: never asked) has no rank and no run, and is listed in drop[].
+  // A confident Drop (no `Drop this task?` bullet in its note: never asked) has no rank and no run, and is listed in drop[],
+  // a duplicate's `of` given as a link (dp-dup's `[[dp-keep]]`) cleaned to the matched slug.
   for (const s of ['dp-dup', 'dp-stale', 'dp-redrop']) {
     assert.deepEqual([t(s).grade, t(s).rank, t(s).run, t(s).decisions, t(s).raised, t(s).blockedBy], ['Drop', null, null, [], [], []], s)
   }
@@ -1224,13 +1229,17 @@ test('R10. Drop: a confident one is in drop[], never ranked; a doubt (confidence
   assert.ok(j.warnings.some((w) => /^dp-noconf: drop confidence .* read as low/.test(w)), j.warnings.join('\n'))
   // (b) a duplicate of no open task, of itself, or of another Drop recommends Keep it: mutual duplicates both stay.
   asks('dp-ghost', 'Keep it', '[[no-such]] is no open task')
-  asks('dp-self', 'Keep it', 'it names itself')
+  assert.equal(asks('dp-self', 'Keep it', 'it names itself').question, 'Drop this task? It duplicates [[dp-self]]: fixture drop for dp-self (it names itself)')
   for (const [s, of] of [['dp-a', 'dp-b'], ['dp-b', 'dp-a'], ['dp-chain', 'dp-dup']]) asks(s, 'Keep it', `[[${of}]] is graded Drop too`)
   // (c) a task another depends on is never dropped unseen, and its dependant waits on the One call.
   asks('dp-needed', 'Keep it', '[[dp-user]] depends on it')
   assert.deepEqual(t('dp-user').blockedBy, [{ slug: 'dp-needed', why: 'One call' }])
-  // (d) a recorded answer other than Drop it keeps it; the latest answer decides; an unreadable note fails closed.
+  // A body-only dependant counts too: schedule's Pre-flight reads a *Depends on* line as a dependency.
+  asks('dp-bneeded', 'Keep it', '[[dp-buser]] depends on it')
+  // (d) a recorded answer other than Drop it keeps it, and so does a past drop he undid; the latest answer decides; an
+  // unreadable note fails closed.
   asks('dp-kept', 'Keep it', 'you kept it on 2026-10-01')
+  asks('dp-restored', 'Keep it', 'you restored it after its drop on 2026-10-05')
   asks('dp-gone', 'Keep it', 'its note could not be read')
   // (e) taken out twice: Orient wins over Drop.
   assert.deepEqual([t('dp-rewrite').grade, t('dp-rewrite').raised], ['Orient', [{ from: 'Drop', to: 'Orient', why: 'rewrite' }]])

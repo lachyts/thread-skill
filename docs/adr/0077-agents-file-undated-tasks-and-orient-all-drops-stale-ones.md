@@ -51,13 +51,16 @@ Ruled at the build (p50-3, 2026-11-29), on the task note's 2026-11-24 reshuffle 
    guard open and reports it (its `task left open:` row), as it already did under a Leg.
 2. **The doubt rules.** `estate-rank.py` turns a Drop into a One call asking `Drop this task?` (`Drop it` or `Keep it`)
    when (a) its confidence is not high (Drop it recommended), (b) a duplicate's `of` is no open task, is itself, or is
-   graded Drop too, (c) another open task depends on it, or (d) its note records an answer to that question other than
-   `Drop it`, or cannot be read (each Keep it recommended). Rule (d) fires only on a recorded answer other than `Drop
-   it`: a note never asked passes, so a first confident Drop is written.
+   graded Drop too, (c) another open task depends on it, by frontmatter or by its body's *Depends on* lines (as
+   schedule's Pre-flight reads them), or (d) its note records an answer to that question other than `Drop it`, carries
+   an earlier drop's `## Notes` line (he restored it), or cannot be read (each Keep it recommended). Rule (d) fires only
+   on a recorded answer other than `Drop it` or a drop line: a note never asked nor dropped passes, so a first confident
+   Drop is written, and an undo sticks.
 3. **The drop write.** `estate-dispatch.py drop` sets `status: dropped` and `completed:`, and adds one `## Notes` line
    naming why and how to undo it; the nightly sweep archives the note. Reversal: set its status back to open and move
-   it out of Archive/. Refused for a note he kept (a recorded answer other than Drop it), one in flight, one not Active,
-   and one that is not a task.
+   it out of Archive/. Refused for a note he kept (a recorded answer other than Drop it), one he restored (a drop line,
+   unless his `Drop it` is recorded that day), one in flight (a carried task still queued at a supersede excepted, as
+   `record` excepts it), one not Active, and one that is not a task.
 4. **At orient-all**, a confident Drop is written unseen at § 2 step 8, and recorded in the Grade log only. A doubt is
    asked in the round: Drop it runs `drop --task`, and `plan` reads his answer and leaves the task out (`dropped[]`);
    Keep it decides it like any One call.

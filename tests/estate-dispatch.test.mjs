@@ -2535,7 +2535,8 @@ test('D25. preflight --ask-gates: a gate the grade names and the sweep misses is
 
 // ---- The Drop fixture (D26-D28; p50-3, ADR 0077 d4) ----------------------------------------------------------------
 // Its own vault VDR, scanned and ranked for real: project Pd, Ready dp-keep, confident Drops dp-dup (a duplicate of
-// dp-keep, its note never asked) and dp-stale (session-shaped); dp-meh, a duplicate graded medium, and dp-kept, whose
+// dp-keep, graded with `of: [[dp-keep]]`, which the ranker cleans to the slug; its note never asked) and dp-stale
+// (session-shaped); dp-meh, a duplicate graded medium, and dp-kept, whose
 // note records `Drop this task? … → Keep it`, both doubted into One calls; dp-needed, which Ready dp-user depends on,
 // doubted too. dp-done is done, wf-rollout a rollout note, and Sub/dp-sub a task note below Work/Tasks. Each case that
 // writes runs on its own fresh copy, so no record crosses another.
@@ -2559,7 +2560,7 @@ if (vdrScanRun.status === 0) write(VDR_SCAN, vdrScanRun.stdout)
 const XD = (slug, drop, shape = 'serial') => G(slug, 'Drop', shape, { drop: { confidence: 'high', why: `fixture drop for ${slug}`, ...drop } })
 const VDR_GRADES = path.join(S, 'vdr-run', 'grades-01.json')
 write(VDR_GRADES, JSON.stringify({ project: 'Pd', tasks: [R('dp-keep', 'serial'), R('dp-user', 'serial'),
-  XD('dp-dup', { reason: 'duplicate', of: 'dp-keep' }), XD('dp-stale', { reason: 'stale' }, 'session'),
+  XD('dp-dup', { reason: 'duplicate', of: '[[dp-keep]]' }), XD('dp-stale', { reason: 'stale' }, 'session'),
   XD('dp-meh', { reason: 'duplicate', of: 'dp-keep', confidence: 'medium' }), XD('dp-kept', { reason: 'stale' }),
   XD('dp-needed', { reason: 'stale' })] }, null, 2) + '\n')
 const VDR_RANK = path.join(S, 'vdr-run', 'rank.json')
@@ -2603,6 +2604,17 @@ test('D26. drop: --rank writes each confident Drop (status, completed, one Notes
     `- ${TODAY} dropped by /thread:orient-all: stale: fixture drop for dp-stale ${UNDO}`))
   const again = dropRun(['--rank', VDR_RANK, '--vault', V1])
   assert.deepEqual([again.status, again.stdout], [0, 'Work/Tasks/dp-dup.md: already dropped [no-change]\nWork/Tasks/dp-stale.md: already dropped [no-change]\n'])
+  // Undone (status back to open), its own drop line keeps it: refused until his Drop it is recorded that day.
+  const restored = fs.readFileSync(vdrNote(V1, 'dp-dup'), 'utf8').replace('status: "dropped"', 'status: open')
+  fs.writeFileSync(vdrNote(V1, 'dp-dup'), restored)
+  refusal(dropRun(['--task', 'dp-dup', '--why', 'w', '--vault', V1]), new RegExp(`you restored it after its drop on ${TODAY}`))
+  const redo = py(['record', '--task', 'dp-dup', '--question', 'Drop this task? Again', '--answer', 'Drop it', '--recommended', 'Keep it',
+    '--today', TODAY, '--vault', V1])
+  assert.equal(redo.status, 0, redo.stderr)
+  const restoredAsked = fs.readFileSync(vdrNote(V1, 'dp-dup'), 'utf8')
+  refusal(py(['drop', '--today', '2026-10-21', '--task', 'dp-dup', '--why', 'w', '--vault', V1]), /you restored it/)
+  assert.equal(fs.readFileSync(vdrNote(V1, 'dp-dup'), 'utf8'), restoredAsked)
+  assert.equal(dropRun(['--task', 'dp-dup', '--why', 'w', '--vault', V1]).status, 0, 'his Drop it, recorded today, drops it again')
   // A dry run writes nothing.
   const V2 = vdrCopy('d26-dry')
   const held = snap(V2)
@@ -2640,6 +2652,12 @@ test('D26. drop: --rank writes each confident Drop (status, completed, one Notes
   const meh = dropRun(['--task', 'dp-meh', '--why', 'w', '--by', 'schedule', '--vault', V4])
   assert.deepEqual([meh.status, meh.stdout], [0, 'dropped Work/Tasks/dp-meh.md (at your answer)\n'])
   assert.ok(fs.readFileSync(vdrNote(V4, 'dp-meh'), 'utf8').endsWith(`\n## Notes\n\n- ${TODAY} dropped by /thread:schedule at your answer: w ${UNDO}\n`))
+  // A carried task still queued (open, its `rollout:` a live rollout) is in flight, so refused, unless --superseding names
+  // that rollout, as `record` excepts it (schedule § 1.5 on a supersede).
+  TDR('dp-carried', '\nrollout: "[[wf-rollout]]"', '', path.join(V4, 'Work', 'Tasks'))
+  refusal(dropRun(['--task', 'dp-carried', '--why', 'w', '--vault', V4]), /is in flight/)
+  const car = dropRun(['--task', 'dp-carried', '--why', 'w', '--by', 'schedule', '--superseding', 'wf-rollout', '--vault', V4])
+  assert.deepEqual([car.status, car.stdout], [0, 'dropped Work/Tasks/dp-carried.md (at your answer)\n'])
   refusal(dropRun(['--task', 'dp-meh', '--rank', VDR_RANK, '--vault', V4]), /not both/)
   refusal(dropRun(['--task', 'dp-meh', '--vault', V4]), /--why/)
   assert.deepEqual(snap(VDR), VDR_BEFORE, 'only copies were written')
@@ -2674,7 +2692,7 @@ test('D27. preflight: a Drop or a doubt is out `drop` and asked, never left out 
 })
 
 // ---- D28. rounds, plan and log over Drops ---------------------------------------------------------------------------
-test('D28. rounds asks each doubt with drop: true and no confident Drop; plan schedules a kept doubt and drops one answered Drop it, holding its dependant; log keeps Drop lines', () => {
+test('D28. rounds asks each doubt with drop: true and no confident Drop; plan schedules a kept doubt and drops one answered Drop it this pass, holding its dependant; log keeps Drop lines', () => {
   const rk = vdrRanked()
   const r = ok(py(['rounds', '--rank', VDR_RANK, '--scan', VDR_SCAN, '--budget', '60']))
   assert.deepEqual(r.index.map((x) => [x.slug, x.drop]), [['dp-kept', true], ['dp-meh', true], ['dp-needed', true]])
@@ -2696,6 +2714,13 @@ test('D28. rounds asks each doubt with drop: true and no confident Drop; plan sc
     assert.ok(!p.schedule.some((e) => e.members.includes('dp-needed')))
     assert.deepEqual(p.held.find((x) => x.slug === 'dp-user')?.blockedBy, [{ slug: 'dp-needed', why: 'dependency dropped' }])
   }
+  // A Drop it a past pass recorded (dated before the rank's today) is not this pass's answer: nothing is dropped.
+  const VO = vdrCopy('d28-old')
+  const wo = py(['record', '--task', 'dp-needed', '--question', q, '--answer', 'Drop it', '--recommended', 'Keep it', '--today', '2026-10-01',
+    '--vault', VO])
+  assert.equal(wo.status, 0, wo.stderr)
+  const old = pl([], keep('vdr-scan-d28-old.json', JSON.stringify({ ...JSON.parse(fs.readFileSync(VDR_SCAN, 'utf8')), vault: VO })))
+  assert.deepEqual([old.dropped, old.undecided.some((x) => x.slug === 'dp-needed')], [[], true])
   // Control: never answered, it is undecided and nothing is dropped.
   const plain = pl()
   assert.deepEqual([plain.dropped, plain.undecided.some((x) => x.slug === 'dp-needed')], [[], true])
