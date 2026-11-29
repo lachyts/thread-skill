@@ -282,6 +282,12 @@ run_driver_msg "$(waiting16 w16a "$AUDIT16")" "$T" S16
 [ -z "$OUT" ] && [ "$(waits16 w16a)" = "[\"$AUDIT16\"]" ] && ok "16a: the lead's own wait: one lead-wait, stdout empty" || fail "16a: out=[$OUT] waits=$(waits16 w16a)"
 run_driver_msg "$(waiting16 w16a "$AUDIT16")" "$T" S16
 [ "$(waits16 w16a)" = "[\"$AUDIT16\"]" ] && ok "16a: the same wait at the next turn writes none" || fail "16a: repeat: $(waits16 w16a)"
+# 16a2: a reason whose 200th character is a space is cut then stripped, so it equals its stored line at the next turn
+LONG16="$(printf 'w%.0s' $(seq 1 199)) tail"
+seed16 w16a2 S16
+run_driver_msg "$(waiting16 w16a2 "$LONG16")" "$T" S16
+run_driver_msg "$(waiting16 w16a2 "$LONG16")" "$T" S16
+[ "$(waits16 w16a2)" = "[\"${LONG16:0:199}\"]" ] && ok "16a2: a reason cut at a space is one lead-wait across turns" || fail "16a2: $(waits16 w16a2)"
 # 16b: an engine reason, or none, writes nothing with no open wait; with one open it closes it once
 for r in "trickle: 2/2 tasks running on this Mac" -; do
   seed16 w16b S16

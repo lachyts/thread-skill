@@ -275,7 +275,7 @@ def record_wait(m, session_id):
                 elif d.get("kind") in rr.LEAD_WAIT_ENDS:
                     open_reason = ""
             r = REASON_RE.match(m.string, m.end())
-            reason = r.group(1).strip()[:200] if r else ""
+            reason = r.group(1)[:200].strip() if r else ""
             state = rc._record_state(stem)
             free = state is not None and state["lane"] is None and not state["holds"]
             if reason and not rr.engine_wait(reason) and free:
