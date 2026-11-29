@@ -182,7 +182,8 @@ Each task's `queueState` is one of the six in the count (`merged`, `running`, `i
 + `pr:` note without it awaits Integration. A carried fix (`review` with a valued `merged:`: landed, awaiting proof,
 ADR 0078 d1) reads `merged`: its PR merged, so it never awaits Integration. A set-aside task's `setAsideAt` is `integration` (its latest
 `## Blocker diagnosis` run starts `integration:`), `gate` (gate-pending) or `run`. `waitingOn` lists a queued
-task's unmet dependencies; `blockerSummary` is the latest run of the feedback section matching the note's
+task's unmet dependencies, else its Speed fix hold's catch-up wait (`catch-up wait: …`, p54-19: its phase's release
+landed, and the rollout's Engine snapshot lacks it and one of the phase's engine fixes); `blockerSummary` is the latest run of the feedback section matching the note's
 status.
 
 **Rungs (ADR 0029).** `ladder` is `{source, rungs, error}`: the operator's ladder as the status read found it,
@@ -1044,7 +1045,8 @@ look (`ERROR: moving: <why> (a lost look, never a stall)`: the note, the Run rec
 - `stalled`, its cause `silent` (no life sign within the bound), `mac-restart` (a boot came after the last life sign),
   `usage-limit` (a usage-limit stop is open: a room stop past its 6 h bound included) or `halt` (an open halt holds
   more than it threatens: work appeared beside a halt that is not on execute § 7's *Whole-rollout halts kept*).
-- `waiting`, its cause the meant wait: `sign-off`, `paused`, `catch-up` (an Engine catch-up drained or moving, p54-14),
+- `waiting`, its cause the meant wait: `sign-off`, `paused`, `catch-up` (an Engine catch-up drained or moving, p54-14,
+  or a Speed fix hold's catch-up wait, p54-19),
   `hand-over` (a Lead hand-over drained and unfinished, opened by a fresh lead, or listed and unopened, p55-5),
   `room-stop`, `not-started`, `merge-hold`,
   `regenerating`, `surface-wait` (P41-3), `leg-wait` (a serial note's waiting Leg, below), `cool-down`, `heat`, `quota`
@@ -1083,7 +1085,8 @@ is **120** minutes from the last life sign instead (the Approved-queue route's o
   - `leg-wait` (at `--stall-after`, from its Leg lease's last write rather than the Run record, or at the lease's lapse:
     only the Leg's own session ends its wait, so a dead session's wait is a stall);
   - `catch-up` (at `--stall-after`: an Engine catch-up drained or moving; the lead's own turn makes the move, so a dead
-    lead's catch-up is a stall);
+    lead's catch-up is a stall), and a Speed fix hold's catch-up wait (`catch-up wait: …`, execute § 4.5 step 1.6: the
+    lead's heartbeat runs the catch-up that ends it);
   - `hand-over` (at `--stall-after`: a Lead hand-over drained and not yet finished, or finished and opened by a fresh
     lead; a lead's own next turn is what ends it, so a dead lead's is a stall). A listed hand-over no fresh lead has
     opened is no lead's turn (the Stage owes it a fresh lead, and Chorus owes an ended lead no resume): `waiting
@@ -1134,6 +1137,7 @@ reads beside it:
 | `origin lane: waiting on <owner/name> behind [[<rollout>]]` (another project's Integration on the origin, ADR 0064) | `moving`, judged by silence: its task awaits Integration, lane work |
 | `approved queue waits: <onMerge.why>` | `waiting approved-queue` |
 | `surface wait: <surfaceWait.why>` (§ 4.5's Surface re-check refused, `[[<x>]] writes <token>`, or went unanswered, `surface re-check unanswered after <n> s`; `next` launches nothing until a check passes) | `waiting surface-wait`, judged by silence |
+| `catch-up wait: [[<release>]] (<phase>) landed; held for the Engine catch-up until <until>` (a Speed fix hold's held task waiting for the rollout's Engine catch-up) | `waiting catch-up`, judged by silence |
 | `gated: awaiting merge approval for [[slug]] (PR #N)`, `review required: approve PR #N (<url>)` (*Merge hold*'s `<hold reason>`) | `waiting merge-hold`, judged by silence |
 | `room stop: stopping calls at a step boundary`, `room stop: nothing mid-step, awaiting the Stage resume` | `waiting room-stop` |
 | `lane held: the shared checkout changed`, `lane held: RACE undecided: [[slug]]`, `lane held: <cause> on [[<slug>]]` (other work moves, the lead's own RACE re-verify or its landing tail included) | `moving`, judged by silence |

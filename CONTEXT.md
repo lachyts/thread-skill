@@ -1405,9 +1405,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   audit's cause. It names that evidence, and a task without it is never one.
   Speed fixes go first: their phase holds every other task of the project's
   queue until its releasing task lands (its last, unless the phase names an
-  earlier one), and the hold releases by itself. Once one in the engine's own
-  repo is live at the **Green tip**, each running rollout takes it by an
-  **Engine catch-up** (ADR 0084 d4, d5, proposed; the hold built by p54-13
+  earlier one), and the hold releases by itself (for a fix in the engine's
+  own code, once the rollout's Engine catch-up holds the release, p54-19).
+  Once one in the engine's own repo is live at the **Green tip**, each
+  running rollout takes it by an **Engine catch-up** (ADR 0084 d4, d5, proposed; the hold built by p54-13
   (`speed_fix:`, `reconcile-rollout.py speed-hold`); the Engine catch-up by
   p54-14). _Avoid_: perf task, optimisation, priority fix.
 - **Engine catch-up** — a running rollout moving itself onto a fresh **Engine

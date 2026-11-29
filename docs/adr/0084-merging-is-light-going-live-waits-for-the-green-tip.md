@@ -138,9 +138,12 @@ self-Reinstate: cut, adopt, `record-entry --by catch-up`, `clear-pause`); a seri
 Each move restamps `verifier:` from the project's CLAUDE.md, and each catch-up is a Run record `catch-up` line. Accepted
 gap: Chorus reads the pause stamps directly, so during a catch-up its own pause, a battery pause or a quiet's drain can
 read "already asked" and be lost when the catch-up clears its stamps; follow-up
-`chorus-the-stage-reads-an-engine-catch-up`. The Speed fix hold lets go at the release's merge, before the Green tip
-holds it, so held tasks may start on the old snapshot first; follow-up
-`thread-skill-an-engine-speed-fix-hold-lets-go-at-the-catch-up`.
+`chorus-the-stage-reads-an-engine-catch-up`. The Speed fix hold's let-go at the catch-up built by p54-19: once its
+release lands, `next` holds the hold's recorded tasks as a catch-up wait (`catch-up wait: …`) while the rollout's
+Engine snapshot lacks the release and one of the phase's engine fixes, so they start on the snapshot the catch-up moves
+to, or at once when the release changed no engine code. The wait is bounded at 160 minutes from the release's merge
+(past it the tasks start on the old snapshot), writes nothing and never halts (`reconcile-rollout.py`'s Speed fix hold
+docstring holds the rule).
 Phase 54 builds the rest.
 
 ## Context

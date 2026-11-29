@@ -72,6 +72,11 @@ T="$TMP/t2e.jsonl"
 assistant_line 'ROLLOUT-STATUS: demo merged=1/3 running=0 state=waiting reason="surface wait: [[c]] writes repo:/x"' > "$T"
 run_driver "$T" s2e
 echo "$OUT" | grep -q '"decision": "block"' && fail "surface wait: expected no block, got: $OUT" || ok "waiting on a surface wait allows stop"
+# p54-19: a Speed fix hold's catch-up wait (execute §4.5 step 1.6) is a waiting turn.
+T="$TMP/t2g.jsonl"
+assistant_line 'ROLLOUT-STATUS: demo merged=1/3 running=0 state=waiting reason="catch-up wait: [[r]] (p9) landed; held for the Engine catch-up until 2026-11-18T12:30+00:00"' > "$T"
+run_driver "$T" s2g
+echo "$OUT" | grep -q '"decision": "block"' && fail "catch-up wait: expected no block, got: $OUT" || ok "waiting on a catch-up wait allows stop"
 T="$TMP/t2f.jsonl"
 assistant_line 'ROLLOUT-STATUS: demo merged=1/3 running=0 state=waiting reason="begin wait: surface held: [[b]] holds vault:Work/Projects/A"' > "$T"
 run_driver "$T" s2f

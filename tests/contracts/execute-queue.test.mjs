@@ -1005,6 +1005,25 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
       fails.push('surface-wait')
     }
   }
+  // catch-up-wait (p54-19): a Speed fix hold's catch-up wait (`next`'s `catch-up wait:` hold) is a `waiting` turn: step
+  // 1.6 names its reason and its heartbeat path, § 5's Heartbeat paragraph covers it, clause (7) reads its reason as no
+  // hold, § 6's `waiting` bullet, reason forms and reason line carry it, and § 8 and the driver's docstring and block
+  // reason allow it.
+  {
+    const reasonCW = collapse(s6raw.split('\n').find((l) => l.startsWith('`reason` appears only on')) ?? '')
+    if (!hb7.includes("nor a `catch-up wait:` reason (the Green tip may now hold the release: the entry's `catch-up` drains it and its `next` moves it)") ||
+      !hbPara.includes("A Speed fix hold's catch-up wait's `waiting` turn (§4.5 step 1.6, `catch-up wait: …`) is covered the same way") ||
+      !tr6.includes('`reason="catch-up wait: [[<release>]] (<phase>) landed; held for the Engine catch-up until <until>"`') ||
+      !tr6.includes('clause (7) reads the reason as no hold') ||
+      !waitingB.includes('or `next` holds a task for the Engine catch-up (a catch-up wait, §4.5 step 1.6)') ||
+      !waitingB.includes("a catch-up wait's (`catch-up wait: …`)") ||
+      !reasonCW.includes('and on a catch-up wait (§4.5 step 1.6)') ||
+      !hookP.includes("a catch-up wait's too") ||
+      !drvDoc.includes('or a catch-up wait stands (`catch-up wait: …`') ||
+      !drvBlock.includes('or a catch-up wait stands (`catch-up wait: …`')) {
+      fails.push('catch-up-wait')
+    }
+  }
   // mac-verdict (p54-15, ADR 0084 Decided for you 1): the verify route records the Mac verdict pending, pushes, then arms
   // (the arm after the push) and launches merge-task --mac beside the verify; case (iii) is named; the join routes T's 1
   // (held until the verify's rc) and 3 (the pair stopped) by the verdict, only a result for the verdict's head, and
@@ -1052,7 +1071,7 @@ const RULES = ['protocol-5', 'launch', 'slots', 'auto-revise', 'halt-guard', 'lo
   'heartbeat', 'heartbeat-register', 'no-wave-mechanics', 'driver', 'resume-running', 'lineage', 'race-hold', 'budget',
   'ladder', 'verify-timeout', 'approved-plan', 'descope', 'settings', 'lane-order', 'auto-retry', 'recorded-answer',
   'verify-slots', 'clone-root', 'trickle', 'skip-path', 'last-starts', 'hold', 'heat', 'race-revert', 'main-red', 'surface-wait',
-  'settings-repair', 'mac-verdict', 'call-args']
+  'settings-repair', 'mac-verdict', 'call-args', 'catch-up-wait']
 const CONTROLLED = new Set()
 
 function edit(text, from, to) {
@@ -1800,6 +1819,23 @@ test("control: the driver, § 8 or § 6 without the surface wait fails surface-w
   only(sk(', and on a surface wait (§4.5 *Surface re-check*), and on a last-starts', ', and on a last-starts'), 'surface-wait', '§ 6 reason line')
 })
 
+test("control: step 1.6, § 5, clause (7), § 6, § 8 or the driver without the catch-up wait fails catch-up-wait (p54-19)", () => {
+  const drv = (from, to) => { assert.ok(real.driver.includes(from), from); return { driver: real.driver.replace(from, to) } }
+  only(sk(", nor a `catch-up wait:` reason (the Green tip may now hold the release: the entry's `catch-up` drains it and its `next` moves it)", ''),
+    'catch-up-wait', 'clause (7) reads it as a hold')
+  only(sk(" A Speed fix hold's catch-up wait's `waiting` turn (§4.5 step 1.6, `catch-up wait: …`) is covered the same way.", ''),
+    'catch-up-wait', 'the heartbeat not registered for it')
+  only(sk('`reason="catch-up wait: [[<release>]] (<phase>) landed; held for the Engine catch-up until <until>"`', '`reason="catch-up wait"`'),
+    'catch-up-wait', 'step 1.6 without its reason')
+  only(sk('clause (7) reads the reason as no hold', 'clause (7) waits'), 'catch-up-wait', 'step 1.6 without its heartbeat path')
+  only(sk(', or `next` holds a task for the Engine catch-up (a catch-up wait, §4.5 step 1.6)', ''), 'catch-up-wait', '§ 6 waiting')
+  only(sk(" a catch-up wait's (`catch-up wait: …`),", ''), 'catch-up-wait', '§ 6 waiting reason')
+  only(sk(', and on a catch-up wait (§4.5 step 1.6)', ''), 'catch-up-wait', '§ 6 reason line')
+  only(sk(", a catch-up wait's too", ''), 'catch-up-wait', '§ 8')
+  only(drv('or a catch-up wait stands\n              (`catch-up wait: …`:', 'or (`catch-up wait: …`:'), 'catch-up-wait', 'docstring')
+  only(drv(' or a catch-up wait stands (`catch-up wait: …`, the same wait)', ''), 'catch-up-wait', 'block reason')
+})
+
 // settings-repair (ADR 0080)
 const SR_LINE = () => real.skill.split('\n').find((x) => x.startsWith('   2. **') && x.includes('**Settings repair'))
 test('control: a Settings repair before the Automatic descope fails settings-repair', () => {
@@ -1897,7 +1933,7 @@ test('control: each CALL_ARGS sentence restored to its old text, or removed, fai
 })
 
 test('the rules are all named (46) and each has a control', () => {
-  assert.equal(RULES.length, 46)
+  assert.equal(RULES.length, 47)
   assert.deepEqual(RULES.filter((r) => !CONTROLLED.has(r)), [])
 })
 

@@ -20,6 +20,10 @@
 #            reader (prose and a fence ignored, two lines or an unsafe command kept); CU11 his pause wins: over an open
 #            catch-up, a stale one (both stamps gone, or only pause_requested: paused_for dangling), and a move made
 #            (adopt's moved, its turn lost: --abort still removes the stamps, so moving and status read his pause)
+#   CU13     a Speed fix hold's catch-up wait (p54-19): next holds a landed hold's recorded row (no halt, catch-up-drain,
+#            --dry-run, status's waitingOn, moving's waiting catch-up) until the catch-up's move, end to end; none for a
+#            tests-only fix, a hand-written depends-on, another repo's phase, a red-master fix, past the 160 min bound
+#            or once S holds the release (merge_commit: or pr:); a lost git read keeps it with one WARN
 # Hermetic: HOME, the global git config, the vault, the events dir and the locks are temp; the engine origin is a local
 # bare repo at $T/srv/fx/engine.git (its key fx/engine) seeded from this tree's files (tracked and new, never ignored),
 # so nothing reaches the network. bash 3.2-compatible (macOS).
@@ -402,6 +406,111 @@ rr "$N" moving --rollout "$TASKS/cu11m.md" --tasks-dir "$TASKS" --now 2026-11-18
 ok "$rc|$(j 'd["verdict"]')|$(j 'd["cause"]')" "0|waiting|paused" "CU11d: … his hard pause: moving reads paused, not catch-up"
 rr "$N" status --rollout "$TASKS/cu11m.md" --tasks-dir "$TASKS" --now 2026-11-18T10:25:00Z
 ok "$rc|$(j 'd["paused"]')|$(j 'd["pausedFor"]')" "0|2026-11-18T10:20+00:00|null" "CU11d: … and the status JSON: paused, pausedFor null"
+
+# ════ CU13: a Speed fix hold's catch-up wait (p54-19) ═══════════════════════════════════════════════════════════
+echo "== CU13"
+# next reads the Primary's origin/master with no fetch: fetched here, so a red reads for the right reason
+git -C "$P" fetch -q origin
+git -C "$P" merge-base --is-ancestor "$C1" refs/remotes/origin/master; a1=$?
+git -C "$P" merge-base --is-ancestor "$C4" refs/remotes/origin/master; a4=$?
+ok "$a1|$a4" "0|0" "CU13 setup: the Primary's origin/master holds C1 (#101) and C4 (#104)"
+green "$V1"   # the Green tip has not reached the release
+CWR="catch-up wait: [[fx-p9-2-r]] (p9) landed; held for the Engine catch-up until 2026-11-18T12:30+00:00"
+# cuw <ro> <snap> <sha>: a stamped rollout whose ## Speed fix holds records a hold on [[fx-p9-2-r]] over <ro>-t2; t1
+# done, t2 open with the hold's entry; units of <ro>: the marked engine fix fx-p9-1-a ($FIXPR, default #101: C1) and
+# the unmarked docs-only release fx-p9-2-r ($RELPR, default #104: C4; $RELMC its merge_commit:), merged 09:40 and 09:50
+cuw() { local n="$1"
+  BODY=$'## Speed fix holds\n\n- 2026-11-18T09:00+00:00 hold [[fx-p9-2-r]] (p9, schedule): [['"$n"$'-t2]]\n' pro "$@"
+  row "$n-t1" "$n" done; row "$n-t2" "$n" open 'depends-on:' '  - "[[fx-p9-2-r]]"'
+  units; UROLL=$n unit fx-p9-1-a "${FIXPR:-$PRU/101}" marked "merged: 2026-11-18T09:40+00:00"
+  UROLL=$n unit fx-p9-2-r "${RELPR:-$PRU/104}" - "merged: 2026-11-18T09:50+00:00" ${RELMC:+"merge_commit: $RELMC"}; }
+# nx <ro> [root] [now] [flag]: next on [[<ro>]] from <root> (default S) at <now> (default 10:00); held <slug>: its reasons
+nx() { rr "${2:-$S}" next --rollout "$TASKS/$1.md" --tasks-dir "$TASKS" --now "${3:-2026-11-18T10:00:00Z}" ${4:+"$4"}; }
+held() { j '[h["reason"] for h in d["hold"] if h["slug"] == "'"$1"'"]'; }
+# CU13a: S at V1 lacks the phase's engine fix (C1) and the release (C4)
+cuw cuwa "$S" "$V1"; nx cuwa
+ok "$rc|$(j 'd["start"]')|$(held cuwa-t2)|$(j 'd["halt"]')" "0|[]|[\"$CWR\"]|null" \
+   "CU13a: next holds the landed hold's recorded row for the Engine catch-up, and never halts (not stuck)"
+has "$(rec cuwa)" '"reason":"catch-up-drain"' "CU13a: … its idle Slots read catch-up-drain"
+nx cuwa "$S" 2026-11-18T10:00:00Z --dry-run
+ok "$rc|$(j 'd["start"]')|$(held cuwa-t2)|$(j 'd["halt"]')" "0|[]|[\"$CWR\"]|null" "CU13a: … --dry-run reads the same"
+rr "$S" status --rollout "$TASKS/cuwa.md" --tasks-dir "$TASKS" --now 2026-11-18T10:00:00Z
+ok "$rc|$(j '[t["waitingOn"] for t in d["tasks"] if t["slug"] == "cuwa-t2"][0]')" "0|[\"$CWR\"]" "CU13a: … status: its waitingOn"
+rr "$S" record-entry --rollout "$TASKS/cuwa.md" --by heartbeat --now 2026-11-18T10:01:00Z
+rr "$S" moving --rollout "$TASKS/cuwa.md" --tasks-dir "$TASKS" --now 2026-11-18T10:05:00Z
+ok "$rc|$(j 'd["verdict"]')|$(j 'd["cause"]')|$(j 'd["reason"]')" "0|waiting|catch-up|$CWR" \
+   "CU13a: … moving: waiting catch-up, judged by silence"
+# CU13b: the phase's only marked fix is tests-only (C2): none missing
+FIXPR=$PRU/102 cuw cuwb "$S" "$V1"; nx cuwb
+ok "$rc|$(j 'd["start"]')|$(held cuwb-t2)" '0|["cuwb-t2"]|[]' "CU13b: a tests-only fix: no wait, next starts the row"
+setfm cuwb-t2 status done
+# CU13c: end to end, nothing in flight: the tick's catch-up drains once the Green tip holds the release, clause (7)'s
+# Cold resume next halts catch-up, the lead moves, and the next next starts the row
+cuw cuwc "$S" "$V1"; nx cuwc
+ok "$(held cuwc-t2)" "[\"$CWR\"]" "CU13c: next holds the row"
+cu "$S" cuwc
+ok "$rc|$(j 'd["due"]')|$(fmv cuwc pause_requested)" "0|false|<none>" "CU13c: … catch-up, the Green tip at S: no drain"
+has "$(j 'd["why"]')" "at the Green tip" "CU13c: … saying why"
+green "$V1" "$G"; nx cuwc "$S" 2026-11-18T10:05:00Z
+ok "$(j 'd["start"]')|$(held cuwc-t2)" "[]|[\"$CWR\"]" "CU13c: the Green tip at G, S still at V1: still held"
+cu "$S" cuwc --now 2026-11-18T10:10:00Z
+ok "$rc|$(j 'd["kind"]')|$(j 'd["release"]')|$(j 'd["fixes"]')|$(fmv cuwc pause_requested)|$(fmv cuwc paused_for)|$(fmv cuwc paused)" \
+   '0|drain|[{"release": "fx-p9-2-r", "phase": "p9"}]|["fx-p9-1-a"]|true|catch-up|<none>' \
+   "CU13c: … catch-up drains [[fx-p9-2-r]] (p9) for [[fx-p9-1-a]], pausing nothing yet"
+nx cuwc "$S" 2026-11-18T10:15:00Z
+ok "$rc|$(j 'd["halt"]')|$(fmv cuwc paused)|$(held cuwc-t2)" '0|catch-up|2026-11-18T10:15+00:00|["catch-up: moving"]' \
+   "CU13c: … the next next, nothing running: paused: stamped, halt catch-up"
+es "$P" cut --tasks-dir "$TASKS"
+ok "$rc|$(j 'd["sha"]')|$(j 'd["snapshot"]')" "0|$G|$N" "CU13c: … the cut is at G"
+es "$N" adopt --rollout "$TASKS/cuwc.md" --now 2026-11-18T10:20:00Z
+ok "$rc|$(fmv cuwc engine_sha)" "0|$G" "CU13c: … adopt moves it to G"
+rr "$N" record-entry --rollout "$TASKS/cuwc.md" --by catch-up --session s1 --now 2026-11-18T10:21:00Z
+rr "$N" clear-pause --rollout "$TASKS/cuwc.md" --tasks-dir "$TASKS"
+nx cuwc "$N" 2026-11-18T10:22:00Z
+ok "$rc|$(j 'd["start"]')|$(held cuwc-t2)" '0|["cuwc-t2"]|[]' "CU13c: … next from the new snapshot starts the row"
+setfm cuwc-t2 status done
+# CU13d: the bound, 160 min from the release's merge (09:50)
+cuw cuwd "$S" "$V1"; nx cuwd "$S" 2026-11-18T12:29:00Z
+ok "$(j 'd["start"]')|$(held cuwd-t2)" "[]|[\"$CWR\"]" "CU13d: at 12:29, inside the bound: held"
+nx cuwd "$S" 2026-11-18T12:31:00Z
+ok "$rc|$(j 'd["start"]')" '0|["cuwd-t2"]' "CU13d: past the bound: next starts the row on the old snapshot"
+setfm cuwd-t2 status done
+# CU13e: a hand-written depends-on on the release, in no hold line, is an ordinary dependency
+cuw cuwe "$S" "$V1"; row cuwe-t3 cuwe open 'depends-on:' '  - "[[fx-p9-2-r]]"'; nx cuwe
+ok "$rc|$(j 'd["start"]')|$(held cuwe-t2)" "0|[\"cuwe-t3\"]|[\"$CWR\"]" \
+   "CU13e: a hand-written depends-on on the release starts at once, beside the recorded row's wait"
+setfm cuwe-t3 status done
+# CU13f: the phase on another repo
+FIXPR=https://github.com/other/proj/pull/101 RELPR=https://github.com/other/proj/pull/104 cuw cuwf "$S" "$V1"; nx cuwf
+ok "$rc|$(j 'd["start"]')" '0|["cuwf-t2"]' "CU13f: the phase's fix and release on another repo: no wait"
+setfm cuwf-t2 status done
+# CU13g: an engine_sha the Primary lacks (the guard passes: run from S itself): the wait is kept, with one WARN
+cuw cuwg "$S" 0123456789abcdef0123456789abcdef01234567; nx cuwg
+ok "$rc|$(j 'd["start"]')|$(held cuwg-t2)|$(printf '%s\n' "$err" | grep -c '^WARN: speed-hold: \[\[fx-p9-2-r\]\]: ')" \
+   "0|[]|[\"$CWR\"]|1" "CU13g: a lost git read keeps the wait, with one WARN"
+# CU13h: a recorded row that is now a red-master fix
+cuw cuwh "$S" "$V1"; setfm cuwh-t2 master_red '"o/r"'; nx cuwh
+ok "$rc|$(j 'd["start"]')" '0|["cuwh-t2"]' "CU13h: a recorded row now a red-master fix: no wait"
+setfm cuwh-t2 status done
+# CU13i: the release in S. At S (V1) its merge_commit: (C4) is no ancestor: held. At a snapshot cut at C5 the phase's
+# second marked engine fix fx-p9-1c-b (#106, C6) is still lacking, so step 6 decides
+RELMC=$C4 cuw cuwi "$S" "$V1"; nx cuwi
+ok "$(j 'd["start"]')|$(held cuwi-t2)" "[]|[\"$CWR\"]" "CU13i: a merge_commit: S does not hold: held"
+es "$P" cut --at "$C5" --tasks-dir "$TASKS"; SC5=$(j 'd["snapshot"]')
+ok "$rc|$(j 'd["sha"]')" "0|$C5" "CU13i: a snapshot cut at C5"
+cw5() { local mc="$2"; [ "$mc" = - ] && mc=
+  RELMC=$mc cuw "$1" "$SC5" "$C5"; UROLL=$1 unit fx-p9-1c-b "$PRU/106" marked "merged: 2026-11-18T09:45+00:00"
+  nx "$1" "$SC5"; }
+cw5 cuwj "$C6"
+ok "$rc|$(j 'd["start"]')|$(held cuwj-t2)" "0|[]|[\"$CWR\"]" "CU13i: at C5, a merge_commit: S lacks (C6): held"
+cw5 cuwk "$C4"
+ok "$rc|$(j 'd["start"]')" '0|["cuwk-t2"]' "CU13i: … the release's merge_commit: (C4) an ancestor of S: starts"
+setfm cuwk-t2 status done
+cw5 cuwl -
+ok "$rc|$(j 'd["start"]')" '0|["cuwl-t2"]' "CU13i: … no merge_commit:, its pr: #104's subject in S's history: starts"
+setfm cuwl-t2 status done
+units; unit fx-p9-1-a "$PRU/101" marked; unit fx-p9-2-r "$PRU/104" -   # CU11's units and Green tip, for CU9b
+green "$V1" "$G"
 
 # ════ CU9b (last: it moves the Green tip) ═══════════════════════════════════════════════════════════════════════
 echo "== CU9b"
