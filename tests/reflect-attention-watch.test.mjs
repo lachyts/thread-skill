@@ -92,12 +92,15 @@ test('L5: W1 lists an unmerged work item three Sessions touched while no rollout
   rolloutNote(h, 'roll-a')
   rolloutNote(h, 'roll-b')
   const b = block(h)
-  const w1 = b.attention.circling.W1
-  assert.deepEqual(w1.map((x) => x.slug), [...listed].sort())
-  assert.ok(w1.every((x) => x.sessions === 3 && x.questions === 1), JSON.stringify(w1))
+  const { W1: w1, dispatch } = b.attention.circling
+  // no record line names it by until and its note carries no rollout:: never queued, so a dispatch row (p56-4)
+  const neverQueued = ['w-arch-done', 'w-merged-after', 'w-slot-after']
+  assert.deepEqual(w1.map((x) => x.slug), listed.filter((s) => !neverQueued.includes(s)).sort())
+  assert.deepEqual(dispatch.map((x) => x.slug), neverQueued)
+  assert.ok([...w1, ...dispatch].every((x) => x.sessions === 3 && x.questions === 1), JSON.stringify(w1))
   const held = Object.fromEntries(w1.map((x) => [x.slug, x.heldBy && [x.heldBy.rollout, x.heldBy.reasonClass, x.heldBy.stage]]))
-  assert.deepEqual(held, { 'w-arch-done': null, 'w-arch-open': null, 'w-aside-int': ['roll-a', 'integration-conflict', 'integrate'],
-    'w-aside-plan': ['roll-a', 'plan-rejected', 'plan'], 'w-carried': ['roll-a', 'gate', 'gate'], 'w-merged-after': null, 'w-slot-after': null })
+  assert.deepEqual(held, { 'w-arch-open': null, 'w-aside-int': ['roll-a', 'integration-conflict', 'integrate'],
+    'w-aside-plan': ['roll-a', 'plan-rejected', 'plan'], 'w-carried': ['roll-a', 'gate', 'gate'] })
   const cannot = b.attention.cannotShow.join('\n')
   assert.match(cannot, /no note is named exactly so: \[\[big-item\]\]/)
   assert.match(cannot, /its note is no task \(a rollout, phase or project note\): \[\[r-note\]\]/)
@@ -135,13 +138,71 @@ test('L5: a reading\'s own Sessions never count as touches; a grep, rung, a side
   emitAll(h, 'rl-w2', [[T(22, '00:00'), 'slot-taken', 'z', { settings: { parallel_ceiling: 2 }, start: 'start' }]])
   const b = block(h)
   const c = b.attention.circling
-  assert.deepEqual(c.W1.map((x) => [x.slug, x.sessions]), ['y-grep', 'y-plain', 'y-prompt', 'y-rung', 'y-side'].map((s) => [s, 3]))
+  assert.deepEqual(c.dispatch.map((x) => [x.slug, x.sessions]), ['y-grep', 'y-plain', 'y-prompt', 'y-rung', 'y-side'].map((s) => [s, 3]))
+  assert.deepEqual(c.W1, [])
   assert.deepEqual(c.readings, [...Object.keys(readers), 'x-late'].map((s) => third[s].slice(0, 8)).sort())
   assert.deepEqual(c.W2.map((x) => [x.slug, x.sessions]), [['rl-w2', 1]], 'W2 leaves the reading out too')
   const re = py(h, ATTENTION, '[bool(m.READING_RE.search(x)) for x in a]', [...Object.values(readers), ...Object.values(controls).filter(Boolean),
     'python3 skills/reflect/scripts/reflect.py raised --watch x --reflection r', 'python3 "$P/skills/reflect/scripts/reflect.py" span --out x',
     'python3 skills/reflect/scripts/reflect.py moot --task t --trade k --from 3 --why w', 'python3 /c/scripts/companion/reflect.py span'])
   assert.deepEqual(re, [true, true, true, true, false, false, false, true, false, false])
+})
+
+const PENDING = (gate) => `## Gated inputs (awaiting sign-off)\n\n- ${gate}\n`
+
+test('L5: the 22 Nov reading\'s eleven W1 items, replayed: his sittings left out, unsigned gates one needs-you row each, the never-queued dispatch rows on the line, one circling row', (t) => {
+  const h = setup(t)
+  const publish = 'irreversible: publish animately.co live to test the sitemap write'
+  const gated = { 'site-change-speed-copy-mixes-two-screens': 'seo-rollout-2026-11-16-3',
+    'website-re-design-followup-retire-montserrat-from-animately-co-once': 'website-re-design-rollout-2026-11-16-2',
+    'website-re-design-followup-webflow-schema-review-round-2': 'website-re-design-rollout-2026-11-17' }
+  for (const [slug, ro] of Object.entries(gated)) taskNote(h, slug, { status: 'in_progress', fm: [`rollout: "[[${ro}]]"`], body: PENDING(publish) })
+  const sittings = ['narcissus-avp-p19-6-local-fit-bigbang-check', 'narcissus-avp-p20-13-setup-path-bigbang-check']
+  for (const slug of sittings) taskNote(h, slug, { fm: ['phase: 19', 'scope: hands-on'] })
+  const neverQueued = ['chorus-p99-9-spike-year-long-tokens-on-the-dummy-login', 'compression-engine-p1-4-triage-open-prs-and-docs-branch',
+    'thread-skill-p39-13-fresh-review-landing-loop-review-follow-ups']
+  for (const slug of neverQueued) taskNote(h, slug)
+  taskNote(h, 'animately-icons8-attribution-mobile-gutter-fix-review-follow-ups', { status: 'done', fm: ['rollout: "[[website-re-design-rollout-2026-11-16]]"', 'completed: 2026-10-23'] })
+  taskNote(h, 'thread-skill-p39-14-a-rollout-task-overruns-then-is-taken-out', { status: 'done', fm: ['phase: 39', 'merged: 2026-10-24T00:53+11:00'] })
+  const giflab = 'giflab-p16-1-rater-panel-spike'
+  taskNote(h, giflab, { status: 'blocked', fm: ['phase: 16', 'rollout: "[[giflab-rollout-2026-11-10]]"'] })
+  emitAll(h, 'giflab-rollout-2026-11-10', [[T(21, '00:00'), 'slot-taken', giflab, { settings: { parallel_ceiling: 2 }, start: 'start' }],
+    [T(21, '05:00'), 'set-aside', giflab, { stage: 'implement', reasonClass: 'max-iterations' }]])
+  const all = [...Object.keys(gated), ...sittings, ...neverQueued, giflab, 'animately-icons8-attribution-mobile-gutter-fix-review-follow-ups',
+    'thread-skill-p39-14-a-rollout-task-overruns-then-is-taken-out']
+  assert.equal(all.length, 11)
+  for (const n of [1, 2, 3]) touch(h, S(n), all)
+  const b = block(h)
+  const c = b.attention.circling
+  assert.deepEqual(c.W1.map((x) => [x.slug, x.heldBy.reasonClass]), [[giflab, 'max-iterations']], 'one circling row')
+  assert.deepEqual(c.needsYou.map((x) => [x.slug, x.sessions, x.kind, x.gates]), Object.keys(gated).sort().map((s) => [s, 3, 'irreversible', [publish]]))
+  assert.deepEqual(c.dispatch.map((x) => [x.slug, x.sessions]), neverQueued.map((s) => [s, 3]))
+  const cannot = b.attention.cannotShow.join('\n')
+  assert.ok(cannot.includes(`its note is scope: hands-on (his own sitting: no agent merges it): ${sittings.map((s) => `[[${s}]]`).join(', ')}`), cannot)
+  // the line carries dispatch for the Backlog orient's sweep; needsYou stays span's, and no Watch reads dispatch
+  ok(h, ['attention', '--span', handSpan(h, RID(1), { attention: b.attention }).out])
+  const line = rlines(h).find((l) => l.kind === 'attention')
+  assert.deepEqual([Object.keys(line.circling).sort(), line.circling.dispatch], [['W1', 'W2', 'dispatch'], neverQueued.map((slug) => ({ slug, sessions: 3, questions: 0 }))])
+  assert.deepEqual(rlines(h).filter((l) => l.kind === 'watch').map((l) => [l.circling, l.rollouts]), [['W1', [giflab]]])
+})
+
+test('L5: a gate left out at schedule holds as needs-you; a signed gate holds nothing; a pr: alone stays W1; a touch outside [until - 14 days, until] adds nothing', (t) => {
+  const h = setup(t)
+  const cred = 'credential: the live Stripe secret key'
+  taskNote(h, 'g-left', { body: `## Left out at schedule\n\n- 2026-10-20 g-left: unsigned gate: ${cred}; /thread:schedule --tasks g-left asks you to approve it, and chains it once approved\n` })
+  const pub = 'irreversible: publish the site live'
+  taskNote(h, 'g-signed', { fm: ['rollout: "[[roll-s]]"'], body: `${PENDING(pub)}\n## Approved gates\n\n- ${pub} (approved 2026-10-21)\n` })
+  for (const s of ['w-edge', 'w-out']) taskNote(h, s)
+  taskNote(h, 'w-pr', { fm: ['pr: 512'] }) // a hand session's build whose PR is open: started, so never a dispatch row
+  for (const n of [1, 2]) touch(h, S(n), ['g-left', 'g-signed', 'w-edge', 'w-out', 'w-pr'])
+  touch(h, S(3), ['g-left', 'g-signed', 'w-edge', 'w-pr'], T(11, '13:00')) // until - 14 days to the millisecond: in
+  touch(h, S(4), ['w-out'], T(11, '12:59')) // a minute before the window
+  touch(h, S(5), ['w-out'], T(25, '13:01')) // a minute after until
+  const c = block(h).attention.circling
+  assert.deepEqual(c.needsYou.map((x) => [x.slug, x.kind, x.gates]), [['g-left', 'credential', [cred]]])
+  assert.deepEqual(c.W1.map((x) => [x.slug, x.sessions, x.heldBy]), [['g-signed', 3, null], ['w-pr', 3, null]], 'signed: no hold, and its rollout: queues it; a pr: alone is W1\'s')
+  assert.deepEqual(c.dispatch.map((x) => [x.slug, x.sessions]), [['w-edge', 3]])
+  assert.ok(![...c.W1, ...c.needsYou, ...c.dispatch].some((x) => x.slug === 'w-out'), 'two Sessions in the window: never listed')
 })
 
 // ---- L6: W2, a rollout open 48 hours with nothing merged ------------------------------------------------------------------
@@ -327,7 +388,7 @@ test('L7: a non-slug item is dropped with a flag, never refused; the line carrie
   const out = ok(h, ['attention', '--span', r1.out]).stdout
   assert.match(out, /^flag: dropped Rollouts from W2: not a rollout slug$/m)
   const line = rlines(h).find((l) => l.kind === 'attention')
-  assert.deepEqual([line.circling.W2.map((x) => x.slug), Object.keys(line.circling).sort()], [['x'], ['W1', 'W2']])
+  assert.deepEqual([line.circling.W2.map((x) => x.slug), Object.keys(line.circling).sort()], [['x'], ['W1', 'W2', 'dispatch']])
   assert.deepEqual(rlines(h).filter((l) => l.kind === 'watch').map((l) => l.rollouts), [['x']])
   const r2 = handSpan(h, RID(2), { attention: attBlock({ W2: ['Rollouts'] }) })
   ok(h, ['attention', '--span', r2.out])

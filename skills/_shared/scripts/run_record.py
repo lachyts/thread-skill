@@ -528,8 +528,10 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      rounds, codeRounds, findings, regression and engineStops (integers >= 0), docsOnly {trails,
                      rounds}, longest (at most 5 {label of at most 120 characters, rounds, docsOnly true, false or
                      null}); waits at most 16 {rollout (a slug), ask (a UTC Z stamp), scheduled and started (a stamp or
-                     null), hours, scheduleHours (or null), open}; circling W1 and W2 only (never span's readings), at
-                     most 32 items each {slug (a slug, not reserved), sessions, questions, hours?}; model and effort
+                     null), hours, scheduleHours (or null), open}; circling W1, W2 and dispatch only (never span's
+                     needsYou or readings), at most 32 items each of W1 and W2 and 16 of dispatch (p56-4:
+                     attention.py's never-queued items, which backlog-orient.py's sweep reads off the latest line),
+                     each {slug (a slug, not reserved), sessions, questions, hours?}; model and effort
                      (p46-6, ADR 0079 decision 5) non-empty strings, the model id and effort the owner labels were made
                      on, as passed to `attention`, each absent when not given. The caps keep a full line under 16 KiB
                      with 64-character slugs; attention.py trims the circling lists, then the waits, when a line would
@@ -1351,7 +1353,8 @@ def _objects(v):
 
 # ---- the attention ledger's line (skills/reflect/scripts/attention.py, reflect.py `attention`; p30-7, ADR 0056) ---------
 # The Owners a reading labels each question with (skills/_shared/asking.md § 1; unknown is the reading's remainder), and
-# the two circling rules (W1 a work item, W2 a rollout). attention.py imports them.
+# the two circling rules (W1 a work item, W2 a rollout; the line's circling.dispatch is no rule and opens no Watch).
+# attention.py imports them.
 
 ATTENTION_OWNERS = ("yours", "priorities", "technical", "gate", "unknown")
 CIRCLING_RULES = ("W1", "W2")
@@ -1362,6 +1365,7 @@ ATT_BY_REPO = 12           # repos named in questions.byRepo, `other` beside the
 ATT_LONGEST = 5            # questions.longest and trails.longest
 ATT_WAITS = 16
 ATT_CIRCLING = 32          # each of circling.W1 and circling.W2
+ATT_DISPATCH = 16          # circling.dispatch (p56-4): with W1's and W2's 32, a full line stays under MAX_LINE
 ATT_HEADER = 60            # a longest question's header
 ATT_LABEL = 120            # a trail's label
 
@@ -1440,11 +1444,13 @@ def _att_waits(v):
 
 
 def _att_circling(v):
-    if not isinstance(v, dict) or not set(v) <= set(CIRCLING_RULES):
-        return "an object keyed by %s only" % " and ".join(CIRCLING_RULES)
+    keys = CIRCLING_RULES + ("dispatch",)
+    if not isinstance(v, dict) or not set(v) <= set(keys):
+        return "an object keyed by %s only" % ", ".join(keys)
     for rule, items in v.items():
-        if not isinstance(items, list) or len(items) > ATT_CIRCLING:
-            return "an object of at most %d items per rule" % ATT_CIRCLING
+        cap = ATT_DISPATCH if rule == "dispatch" else ATT_CIRCLING
+        if not isinstance(items, list) or len(items) > cap:
+            return "an object of at most %d items per rule and %d of dispatch" % (ATT_CIRCLING, ATT_DISPATCH)
         for x in items:
             if not isinstance(x, dict) or not {"slug", "sessions", "questions"} <= set(x) or \
                     set(x) - {"slug", "sessions", "questions", "hours"}:

@@ -393,7 +393,10 @@ or note, and the hours it held work; its `counts`, the totals); `trails`, the /f
 its landing merge, its branch, or a run of rounds in one checkout (rounds, code rounds, findings, and whether the PR
 changed docs alone); `waits`, each rollout's wait to start, from his ask (the earliest `captured:` of its
 queue's tasks, a carried or joined row's aside) and from its scheduling; `circling`, `W1` (a work item three or more Sessions touched with nothing merged
-while no rollout held it, each with its `heldBy`), `W2` (a rollout open 48 hours with nothing merged) and `readings` (the
+while no rollout held it, each with its `heldBy`; a `scope: hands-on` sitting of his is left out), `needsYou` (such an item an
+unsigned gate holds, each with its gates: a needs-you row, never circling), `dispatch` (such an item never queued, its
+note carrying no `rollout:` or `pr:`: never circling; the `attention` line carries it, and the Backlog orient's sweep
+marks its row for the orient to batch), `W2` (a rollout open 48 hours with nothing merged) and `readings` (the
 reading Sessions it left out: a Session that runs the reading's own scripts is never a touch); `watches`, each circling
 rule's Watch as step 13b would write it (`fresh`, and `held`, the items a closed cycle named); and `trend`.
 
@@ -913,7 +916,8 @@ held), the Monthly audit's row when one ran (its hours found against the record'
 reverted or held with its reason, the decision task (or none), with each held trade and gap it lists, found decided or
 skipped behind a revert, the attention ledger (the questions put to Lachy, *yours* beside `unlabelled`, a lower bound
 while that is above 0, the recommended-pick rate and the hours questions held work; the trails, their rounds and the
-docs-only PRs; the waits to start; each circling item and any Watch it opened), the arms (each role's two arms with
+docs-only PRs; the waits to start; each circling item and any Watch it opened; each `needsYou` row with its gate
+kind; each `dispatch` row), the arms (each role's two arms with
 their counts, its left-out tasks, its verdict and held reason, a widening held behind a breached Guardrail with the
 Guardrail it names, each ceiling step 14 landed, reverted or held with its reason, each ceiling the decision task
 lists, the plans' before and after, the Fable calls by kind and the fell-back line), the carried read's three lists (above), the close line's counts and `quiet`, the `cannotShow` list and every other flag. Then `rm -rf /tmp/thread-reflect-week-<YYYY-MM-DD>`.
@@ -1100,6 +1104,11 @@ keeps the task open.
 - A touch means the note was named in a prompt or a tool call, not that work was done on it.
 - A work item needs `phase:`, `pr:` or `rollout:`: a task with none (chorus-the-companion-recovers-a-stalled-rollout)
   is never W1's.
+- A `scope: hands-on` item (his own sitting) is never W1's, nor a needs-you or dispatch row.
+- The hands-on, gate (needsYou) and never-queued (dispatch) tests read the note's `scope:`, its gate sections and its
+  `rollout:` and `pr:` as they stand now, never as they stood at until: a replay of an older reading sees gates signed
+  since then, so the 22 November reading's three Webflow items, whose notes now carry `## Approved gates`, read as W1
+  again.
 - A work item a rollout holds at until is never W1's that week; it counts again once set aside, so an item circling
   inside one live run shows only through W2 and the Time-lost ledger.
 - A note tagged `rollout` that is not a rollout note (a name that is no slug, neither `protocol_version:` nor `## Queue`,
