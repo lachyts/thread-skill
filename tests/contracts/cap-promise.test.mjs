@@ -172,7 +172,7 @@ function checkCap(f, E) {
     '**gate-pending, never plan-blocked**', "the row's blockerDiagnosis carries `bounced by the plan judge (ADR 0038)`",
     'Reconcile writes that paragraph under **`## Gate bounce (awaiting sign-off)`**', 'while it stands `approve-gates --standing` signs nothing on the note',
     'A gate that prices but whose sub-bullets name spend its Cap does not hold is an ordinary `changes`, which climbs',
-    'A gate that prints `"usd": null` is bounced whatever its cap count, one naming no amount included: it goes back to its planner once to restate it with an amount, and only one still unpriced asks Lachy; a split of two or more caps that prices passes as written (p56-7, ADR 0034\'s 2026-11-29 amendment).',
+    'A gate that prints `"usd": null` is bounced whatever its cap count, one naming no amount included: it goes back to its planner once to restate it with an amount, and only one still unpriced goes to Lachy for sign-off; a split of two or more caps that prices passes as written (p56-7, ADR 0034\'s 2026-11-29 amendment).',
     'With the standing approval off there is no check.',
     '`exposure -` prints the standing reading (p37-4), so a gate whose cap reads prints its cap-only amount, with an empty why, and is never bounced on wording alone.',
     'is priced as before, at sign-off (cap-only pricing included).') ||
@@ -261,8 +261,9 @@ test("control: PLAN_JUDGE_PRICED's old gateBounce descriptions fail judge-usd-nu
   const withDesc = (description) => ({ ...P, properties: { ...P.properties, gateBounce: { ...P.properties.gateBounce, description } } })
   onlyEngine({ PLAN_JUDGE_PRICED: withDesc("ONLY on a changes verdict whose every bullet is about spend gates' format: each such gate exactly as the prompt lists it, never one without exactly one cap; empty otherwise") }, ['judge-usd-null'], 'p23-1 description')
   const p56 = P.properties.gateBounce.description
-  assert.ok(p56.includes('A gate that printed null is listed whatever its cap count (none, one or more)'), 'control setup: the p56-7 description')
-  onlyEngine({ PLAN_JUDGE_PRICED: withDesc(p56.replace('A gate that printed null is listed whatever its cap count (none, one or more)', 'and never one without exactly one cap')) }, ['judge-usd-null'], 'p48-4 description (the cap backstop)')
+  const NEW = '. A gate that printed null is listed whatever its cap count (none, one or more)'
+  assert.ok(p56.includes(NEW), 'control setup: the p56-7 description')
+  onlyEngine({ PLAN_JUDGE_PRICED: withDesc(p56.replace(NEW, ' and never one without exactly one cap')) }, ['judge-usd-null'], 'p48-4 description (the cap backstop)')
 })
 
 test('control: a planner that keeps the split on the gate line fails planner', () => {
