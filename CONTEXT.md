@@ -1223,13 +1223,18 @@ through time, from attention to merged PRs. Terms only — no implementation.
   merge, declared as the rollout's `verifier:`: the tests a change reaches from
   its **Verify base**, plus a small set that always runs, and the full suite
   whenever a change cannot be placed, less the **Slow tier** where a project
-  declares one and its `verifier:` leaves it out (Thread Skill's does, so both
-  **Checkpoints** run light, p54-8). The full suite then runs as the
-  **Completion verifier** and on the default branch's own runs, so a break only
-  the slow tests catch, in code the change did not reach, is found there and
-  filed, not at its merge (estate ADR 0009 d6, ADR 0073). Not **Touched
-  tests**, which an agent runs between Checkpoints. _Avoid_: quick suite,
-  smoke tests, partial verify.
+  declares one and its checks leave it out (Thread Skill's do: GitHub's check
+  since p54-1, and its `verifier:`, so both **Checkpoints**, since p54-8). The
+  full suite then runs as the **Completion verifier** and on the default
+  branch's own runs, so a break only the slow tests catch, in code the change
+  did not reach, is found there and filed, not at its merge (estate ADR 0009
+  d6, ADR 0073). Under a Slow tier, a break only a Slow tier suite catches in
+  code the change did reach is found there too, unless the change edits that
+  suite itself (ADR 0073 d1 as amended by ADR 0084 d3). There the Slow tier
+  departs from estate ADR 0009 d6's first sentence, which runs "the slow tier
+  tests whose covered source the diff touches" at Integration (ADR 0084 d3).
+  Not **Touched tests**, which an agent runs between Checkpoints. _Avoid_:
+  quick suite, smoke tests, partial verify.
 - **Slow tier** — the suites the checks before a merge leave out because each
   runs long, whatever the change reaches: GitHub's check, and the Mac's verify
   (both **Checkpoints**) now that the **Green tip** decides what goes live.
@@ -1330,10 +1335,12 @@ through time, from attention to merged PRs. Terms only — no implementation.
   In a repo that publishes a **Green tip** it moves to the Green tip and never
   past it (ADR 0084 d1, built by p54-6: `green-tip.py`'s reading, which
   follows only a commit verified by its publish run, recorded or asked of gh);
-  a missing, moved or untested ref moves nothing (`no move:`, a green-held
-  spell after a day), never origin's tip. A checkout waiting at a Green tip
-  behind origin is no spell: it is kept in a separate waits file, and the
-  status line names it only once it has waited 2 hours.
+  a missing or moved ref moves nothing, and an untested ref is not followed:
+  it steps back to the newest verified commit before it, or with none moves
+  nothing (`no move:`, a green-held spell after a day), never origin's tip. A
+  checkout waiting at a Green tip behind origin is no spell: it is kept in a
+  separate waits file, and the status line names it only once it has waited 2
+  hours.
   Fast-forward only: a checkout with an uncommitted edit origin would
   overwrite is left as it is (an edit origin never touches rides along;
   `refused` only once the hold is clear), and a diverged `~/.agents` too. A
@@ -1407,8 +1414,12 @@ through time, from attention to merged PRs. Terms only — no implementation.
   queue until its releasing task lands (its last, unless the phase names an
   earlier one), and the hold releases by itself (for a fix in the engine's
   own code, once the rollout's Engine catch-up holds the release, p54-19).
-  Once one in the engine's own repo is live at the **Green tip**, each
-  running rollout takes it by an **Engine catch-up** (ADR 0084 d4, d5, proposed; the hold built by p54-13
+  Speed fixes never hold each other: a marked task and every task of a Speed
+  fix phase in play are never held, so two Speed fix phases cannot deadlock
+  (p54-13). Once one that changes engine code (a path under `skills/` or
+  `hooks/`, their tests and fixtures excluded) is live at the **Green tip**,
+  each running rollout takes it by an
+  **Engine catch-up** (ADR 0084 d4, d5, proposed; the hold built by p54-13
   (`speed_fix:`, `reconcile-rollout.py speed-hold`); the Engine catch-up by
   p54-14). _Avoid_: perf task, optimisation, priority fix.
 - **Engine catch-up** — a running rollout moving itself onto a fresh **Engine

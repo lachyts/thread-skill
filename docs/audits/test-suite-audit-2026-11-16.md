@@ -234,8 +234,18 @@ Master's full-suite shards keep running on macOS either way.
 
 Phase 54, "Merging is light, going live waits for the Green tip" (ADR 0084, grilled with Lachy on 2026-11-16 from
 this audit). Each task names the measured cause it answers: a row or section of this audit, or the lane and Run
-record numbers the ADR's decision rests on. Tasks 1 to 8 are the core, and task 8 is the phase's releasing task: the
-rest of Thread's queue is held until it lands (ADR 0084 d4). Tasks 16 and 17 run at normal priority.
+record numbers the ADR's decision rests on. That evidence is what makes Phase 54 a Speed fix phase (ADR 0084 d4).
+Tasks 1 to 4 and 9 to 12 answer this audit's ranked changes (rows 1 to 5, A and B), and a suite audit's ranked change
+is one of a Speed fix's three kinds of evidence. Tasks 5 to 8 answer the lane's cost on the Run record (a merge held
+the Integration lane a median 65 minutes, p90 132: about 21 for the Mac's verify, then about 43 for GitHub's check;
+ADR 0084's Context), which the Time-lost ledger measured at 96.1 h of Integration lane for 2026-11-02 to 11-09 (this
+audit's Why). Tasks 13 and 14 answer the Run record facts their notes name. The releasing task need not be a Speed
+fix itself: a phase is a Speed fix phase while any of its tasks is one, and its release is its last task or the one
+it names, marked or not (p54-13). This phase predates the `speed_fix:` key (built by p54-13), so its tasks name their
+evidence in their notes' prose and none carries the key, and its hold and its catch-up were made by hand (ADR 0084
+Decided for you 10). Tasks 1 to 8 are the core, and task 8 is the phase's releasing task: the hold covers the rest of
+Thread's queue outside this phase, and no task of the phase is held. Tasks 9 to 15 (`priority: high`) and 16 and 17
+(`priority: normal`) order by their `depends-on:` (the order paragraph below) and priority alone.
 
 1. **The Slow tier is declared, and GitHub's check leaves it out** (rows B, 4; § 1). `SLOW` lines in
    `tests/fast-tier.map`, checked by `tests/lib/fast-tier.py check` against measured seconds (CI's medians, checked in:
@@ -257,29 +267,37 @@ rest of Thread's queue is held until it lands (ADR 0084 d4). Tasks 16 and 17 run
    untracked path no map line places is skipped, never FULL.
    **Verify:** `select --paths skills/orient/SKILL.md` selects none of the Slow tier; `select --paths` on an ADR
    selects under 50; `tests/fast-tier.test.sh` passes.
-5. **Master's full-suite run publishes the Green tip** (ADR 0084 d1). A last job in `full-suite.yml` fast-forwards a
-   ref outside `refs/heads/` once every shard passed; a run whose commit the ref already holds moves nothing and still
-   passes. The job alone has `contents: write`. Master's runs coalesce when they queue (one running, the newest
-   waiting): a run uses about 65 macOS runner-minutes against 5 macOS jobs at once. A ruleset cannot guard it on this user-owned repo (GitHub
-   refused the Actions app as a bypass actor, 2026-11-16), so the readers accept it only as an ancestor of master's tip
-   and task 7 cross-checks it.
+5. **Master's full-suite run publishes the Green tip** (ADR 0084 d1; master's full suite already ran after every
+   merge, 61 of its last 64 runs passed in a median 21 minutes, while a merge held the lane a median 65). A last job in
+   `full-suite.yml` fast-forwards a ref outside `refs/heads/` once every shard passed; a run whose commit the ref
+   already holds moves nothing and still passes. The job alone has `contents: write`. Master's runs coalesce when they
+   queue (one running, the newest waiting): a run uses about 65 macOS runner-minutes against 5 macOS jobs at once. A
+   ruleset cannot guard it on this user-owned repo (GitHub refused the Actions app as a bypass actor, 2026-11-16), so
+   its readers guard it (task 6): each takes it only as an ancestor of master's tip and follows only a commit its
+   `publish the Green tip` run verified, stepping back from an unverified one, master's own tip included; task 7's
+   lead check files a task for a ref whose commit has no passing run.
    **Verify:** `tests/ci-workflows.test.mjs` pins the job and its `needs:`; after a green master run the ref is that
    commit, and a run that finishes out of order never moves it back.
-6. **Live code follows the Green tip** (ADR 0084 d1, d2). The snapshot cut, the Primary refresh (its fast-forward,
-   repair and self-update), merge-task's in-place refresh and land.sh S4 stop at the Green tip. The Rollout clone
+6. **Live code follows the Green tip** (ADR 0084 d1, d2; merging and going live were one moment, so each merge paid
+   the lane's 65 minutes). The snapshot cut, the Primary refresh (its fast-forward, repair and self-update),
+   merge-task's in-place refresh and land.sh S4 stop at the Green tip. The Rollout clone
    stays on origin's tip, as do `refresh_local_base` on a rollout rooted in place and `leg.py land`, which Thread Skill
-   has none of; the task says what each does for a repo that publishes a Green tip. A repo that publishes none keeps
-   origin's tip; one that does never falls back to it (the ref is fetched by name, and a missing one moves nothing). A
-   cut at a named commit, by hand.
+   has none of; the task says what each does for a repo that publishes a Green tip. A reader tells a repo that
+   publishes one by a fact a failed fetch cannot fake (origin's `full-suite.yml` holds the publishing job, or the
+   reader has fetched the ref before and recorded it). A repo that publishes none keeps origin's tip; one that does
+   never falls back to it (the ref is fetched by name, a missing one moves nothing, and an unverified one is not
+   followed: the reader steps back to the newest verified commit before it, or moves nothing; p54-6). A cut at a named
+   commit, by hand.
    **Verify:** fixtures where origin's tip is ahead of the Green tip: `tests/engine-snapshot.test.sh`,
    `tests/primary-refresh.test.sh` and `tests/live-checkout.test.sh` gain cases where each stops at it.
-7. **A red master files its fix** (ADR 0084 Decided for you 3). The failed jobs re-run once; red again files a fix
-   task first in the queue, ahead of a Speed fix hold, with a Run record line. The same reader cross-checks the Green
-   tip's ref against a passing run.
+7. **A red master files its fix** (ADR 0084 Decided for you 3; nothing read master's full-suite runs, and less is now
+   checked before a merge). The failed jobs re-run once (only the newest run's: a re-run joins the workflow's
+   concurrency group); red again files a fix task first in the queue, ahead of a Speed fix hold, with a Run record
+   line. The same reader cross-checks the Green tip's ref against a passing run.
    **Verify:** fixtures of a red, a red that passes its re-run and a green master run produce a fix task naming the
    merges since the last green, a re-run-pass line (never a Flake line) and nothing.
-8. **The Mac's check before a merge goes light** (ADR 0084 Decided for you 1). The rollout's verify takes task 1's
-   flag, only once tasks 6 and 7 are live.
+8. **The Mac's check before a merge goes light** (ADR 0084 Decided for you 1; the Mac's Integration verify was a
+   median 21.4 of the lane's 65 minutes). The rollout's verify takes task 1's flag, only once tasks 6 and 7 are live.
    **Verify:** an Integration verify's `suite-ended` line shows no Slow tier suite; the completion verifier still
    runs them all.
 9. **`tests/leg.test.sh` splits in four** (row 3). L1-L16, L17, L18, L19-L21, with shared helpers in a sourced
@@ -294,13 +312,17 @@ rest of Thread's queue is held until it lands (ADR 0084 d4). Tasks 16 and 17 run
 12. **The ubuntu check runs as shards behind a job that keeps its name** (row 1).
     **Verify:** `node --test tests/ci-workflows.test.mjs` passes; a PR shows the one required context reported by
     the aggregator.
-13. **Schedule holds the queue for a Speed fix phase** (ADR 0084 d4). A hold whose releasing task is set aside shows
-    on the needs-you list.
+13. **Schedule holds the queue for a Speed fix phase** (ADR 0084 d4; the hold was made by hand twice in two days:
+    Capacity on 2026-11-15, this phase on 2026-11-16). Speed fixes never hold each other, and a hold whose releasing
+    task is set aside with its retries spent releases itself, with a Run record line: the queue never waits on him for
+    it.
     **Verify:** a join of a Speed fix phase stamps the hold on every other queued task, and its releasing task's
     merge leaves none held.
-14. **Engine catch-up** (ADR 0084 d5). A running rollout drains, moves onto a snapshot at the Green tip and carries
-    on, once an engine Speed fix phase's releasing task is live there; any other engine Speed fix is taken when
-    nothing of the rollout is running.
+14. **Engine catch-up** (ADR 0084 d5; `thread-skill-rollout-2026-11-12` had run on one Engine snapshot since
+    2026-11-12 while 28 merges landed). A running rollout drains, moves onto a snapshot at the Green tip and carries
+    on, once the releasing task of a phase with an engine Speed fix (one that changes a path under `skills/` or
+    `hooks/`, their tests and fixtures excluded) is live there; any other engine Speed fix is taken when nothing of the
+    rollout is running. The drain is bounded.
     **Verify:** a fixture rollout with such a task live past its snapshot starts nothing new, then re-snapshots and
     resumes with no hand in it; an ordinary merge, another project's Speed fix and a phase's second Speed fix cause no
     drain.
@@ -313,7 +335,8 @@ rest of Thread's queue is held until it lands (ADR 0084 d4). Tasks 16 and 17 run
     **Verify:** no `sleep` precedes an assertion about a background process in the named files.
 
 **Order and what must not run together.** 3 and 4 follow 1 (`tests/run.sh`, the map). 6 and 7 follow 5. 8 follows 1,
-6 and 7. 9 follows 4; 10 follows 3; 12 follows 2, 10 and 11 and runs Solo (it changes how the
+6 and 7, and also 2, 3 and 4 (its `depends-on:` was widened on 2026-11-16: it is the task the hold releases on, so
+every core task lands before it). 9 follows 4; 10 follows 3; 12 follows 2, 10 and 11 and runs Solo (it changes how the
 required check is reported). 14 follows 6 and 13; 15 follows 8; 16 follows 9. Tasks that edit one file with no order
 between them (1 and 2, 2 and 5, 6 and 11) are left to Integration. Tasks that edit `tests/fast-tier.map`,
 `tests/run.sh` or `.github/**` fall back to the whole selection in their own PR: on GitHub that leaves the Slow tier
