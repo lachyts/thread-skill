@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SCORE = path.join(root, 'skills', 'reflect', 'scripts', 'score.py')
 const ESCAPES = path.join(root, 'skills', 'reflect', 'scripts', 'escapes.py') // score.py loads it
+const LEDGER = path.join(root, 'skills', 'reflect', 'scripts', 'ledger.py') // score.py's stuck lane loads it (p57-3)
 const RUN_RECORD = path.join(root, 'skills', '_shared', 'scripts', 'run_record.py')
 
 // ---- helpers ----------------------------------------------------------------------------------------------
@@ -416,7 +417,6 @@ test('budget-bound on the count: a capacity_max raise one past the value it ran 
   assert.equal(p.caution, NO_GREEN_MAC)
   assert.ok(p.caution.length < 200, 'the decision task keeps 200 characters')
   assert.deepEqual([p.serves, p.trade], [['throughput'], null])
-  assert.match(p.evidence, /^Budget-bound: capacity_max held Slots free 3 h .*\(ran at 6\)$/)
   assert.equal(p.evidence, "Budget-bound: capacity_max held Slots free 3 h (the budget's other parts 2 h) in 4.0 running h; lane 0% busy (ran at 6)")
   signsHold(out)
   // rollouts.toml already at 7: withheld on the sign, as every rule is
@@ -917,10 +917,13 @@ const stuckRun = (lead = true) => byTs([
 const STUCK_WHY = 'lane held 82% of running time with the 8 h it stood past the 2 h lane-only cap under a live lead counted (67% without); '
   + '[[a]]\'s Integration stood 6 h of it over 2 holdings, set aside as merge-task'
 
-test('a stuck lane under a live lead reads lane-bound (p57-3)', (t) => {
-  const home = tmpHome(t)
-  emitAll(home, 'demo', stuckRun())
-  const out = scored(home, ['--until', at('17:00'), '--settings', writeSettings(home, { parallel_ceiling: 4 })])
+test('a stuck lane under a live lead reads lane-bound; with no lead line the same stretch still does not count (p57-3)', (t) => {
+  const run = (lead) => {
+    const home = tmpHome(t)
+    emitAll(home, 'demo', stuckRun(lead))
+    return scored(home, ['--until', at('17:00'), '--settings', writeSettings(home, { parallel_ceiling: 4 })])
+  }
+  const out = run(true)
   assert.equal(out.binding.constraint, 'lane-bound')
   assert.equal(out.binding.why, STUCK_WHY)
   assert.deepEqual([out.runningTime.hours, out.runningTime.excludedHours['lane-only-over-cap'], out.lane.busyShare, out.throughput], [9, 8, 0.6667, 0],
@@ -929,18 +932,14 @@ test('a stuck lane under a live lead reads lane-bound (p57-3)', (t) => {
   assert.deepEqual(out.lane.stuck, { task: 'a', hours: 6, holdings: 2, check: 'set aside as merge-task' })
   assert.ok(has(out.flags, /no key moves this/))
   assert.deepEqual(out.proposals, [])
+  // the control: the same record with no lead line reads as before p57-3
+  const bare = run(false)
+  assert.equal(bare.binding.constraint, 'none-clear')
+  assert.deepEqual([bare.runningTime.hours, bare.runningTime.excludedHours['lane-only-over-cap']], [9, 8])
+  assert.deepEqual([bare.lane.stuckHours, bare.lane.stuckShare, bare.lane.stuck], [0, null, null])
 })
 
-test('the same stretch with no lead line still does not count as running', (t) => {
-  const home = tmpHome(t)
-  emitAll(home, 'demo', stuckRun(false))
-  const out = scored(home, ['--until', at('17:00'), '--settings', writeSettings(home, { parallel_ceiling: 4 })])
-  assert.equal(out.binding.constraint, 'none-clear')
-  assert.deepEqual([out.runningTime.hours, out.runningTime.excludedHours['lane-only-over-cap']], [9, 8])
-  assert.deepEqual([out.lane.stuckHours, out.lane.stuckShare, out.lane.stuck], [0, null, null])
-})
-
-// The base of the tables below: Slot a 00:00-01:00, then a holds the lane alone from 01:00 (to 13:00 when freed).
+// The base of the two tests below: Slot a 00:00-01:00, then a holds the lane alone from 01:00 (to 13:00 when freed).
 // Running 3 h (the Slot and 2 h of the holding), the lane busy 2 h of it, 10 h past the cap.
 const stuckBase = (release, extra = []) => byTs([...slotOnly('a', at('00:00'), at('01:00')), ...holding('a', at('01:00'), at('13:00'), release), ...extra])
 const liveBase = (extra = []) => stuckBase('set-aside', [setAside('a', at('13:00')), ...beats('01:20', '12:40'), ...extra])
@@ -1010,24 +1009,34 @@ test('the raise\'s lane hold reads the lane share with the stuck time, and its r
   signsHold(bare)
 })
 
-test('a stuck lane\'s why names the check its Integration waited on: eight forms', (t) => {
-  const freed = (release, extra = []) => stuckBase(release, [...beats('01:20', '12:40'), ...extra])
+// _stuck_check() reads what pair() kept (the holdings and their `open` key, the set-asides, the ci-headroom jobs) and
+// nothing else, so its forms are read there, in one python process: a lane holds [[a]] from 01:00, to 13:00 when freed.
+// The first test of this section and the window test's (b) pin the why that carries the check, end to end.
+test('a stuck lane\'s check names what its Integration waited on: eight forms', (t) => {
+  const held = (release, extra = []) => byTs([...holding('a', at('01:00'), at('13:00'), release), ...extra])
   const rows = [
-    [liveBase(), 'set aside as merge-task'],
-    [freed('set-aside'), 'set aside, no cause recorded'],
-    [freed('merge', [ciJob('a', at('12:59'), 'alpine', 5400), ciJob('a', at('12:59'), 'lint', 60)]), 'the check alpine (90 min)'],
-    [freed('merge', [ciJob('a', at('12:59'), 'lint', 60), ciJob('a', at('12:59'), 'alpine', null)]), 'the check alpine (never started or never finished)'],
-    [freed('merge'), 'merged, no check recorded'],
-    ...['reject', 'halt', 'origin'].map((release) => [freed(release), `no check recorded (released by ${release})`]),
-    [freed(null, [marker(at('13:00'))]), 'still held at the last line read'],
-    [freed(null, holding('b', at('13:00'))), 'no check recorded (its holding ended with no recorded release)'],
+    [held('set-aside', [setAside('a', at('13:00'))]), 'set aside as merge-task'],
+    [held('set-aside'), 'set aside, no cause recorded'],
+    [held('merge', [ciJob('a', at('12:59'), 'alpine', 5400), ciJob('a', at('12:59'), 'lint', 60)]), 'the check alpine (90 min)'],
+    [held('merge', [ciJob('a', at('12:59'), 'lint', 60), ciJob('a', at('12:59'), 'alpine', null)]), 'the check alpine (never started or never finished)'],
+    [held('merge'), 'merged, no check recorded'],
+    ...['reject', 'halt', 'origin'].map((release) => [held(release), `no check recorded (released by ${release})`]),
+    [held(null), 'still held at the last line read'],
+    [held(null, holding('b', at('13:00'))), 'no check recorded (its holding ended with no recorded release)'],
   ]
-  for (const [events, check] of rows) {
-    const out = stuckScore(t, events)
-    assert.deepEqual([out.runningTime.hours, out.lane.stuckHours, out.lane.stuckShare, out.binding.constraint], [3, 10, 0.9231, 'lane-bound'], check)
-    assert.equal(out.lane.stuck.check, check)
-    assert.ok(out.binding.why.endsWith(`[[a]]'s Integration stood 10 h of it over 1 holding, ${check}`), out.binding.why)
-  }
+  const records = rows.map(([events]) => events.map(([ts, kind, task, f], n) => [ms(ts), n, { ts: Z(ts), kind, task, ...f }]))
+  const body = ['import importlib.util, json, sys', 'spec = importlib.util.spec_from_file_location("s", sys.argv[1])',
+    's = importlib.util.module_from_spec(spec); spec.loader.exec_module(s)',
+    'out = []',
+    'for lines in json.loads(sys.argv[2]):',
+    '    sc = s.Score(None)',
+    '    sc.pair([tuple(x) for x in lines], int(sys.argv[3]))',
+    '    out.append(sc._stuck_check(sc.holdings[0]))',
+    'print(json.dumps(out))'].join('\n')
+  const home = tmpHome(t)
+  const r = spawnSync('python3', ['-B', '-c', body, SCORE, JSON.stringify(records), String(ms(at('13:00')))], { encoding: 'utf8', cwd: home, env: baseEnv(home) })
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(JSON.parse(r.stdout), rows.map(([, check]) => check))
 })
 
 // The stuck lane reads the ledger kinds through ledger.py, loaded by path only when a stretch ran past the cap. A copy
@@ -2067,8 +2076,8 @@ test('a --note given as the --rollout path is read; an unreadable --note is exit
   assert.match(bad.stderr, /^score: cannot read --note /)
 })
 
-test('score.py and the escapes.py it loads parse as python 3.8, and score.py writes nothing into the events dir', (t) => {
-  for (const script of [SCORE, ESCAPES]) {
+test('score.py and the escapes.py and ledger.py it loads parse as python 3.8, and score.py writes nothing into the events dir', (t) => {
+  for (const script of [SCORE, ESCAPES, LEDGER]) {
     const r = spawnSync('python3', ['-B', '-c', 'import ast, sys\nast.parse(open(sys.argv[1]).read(), sys.argv[1], feature_version=(3, 8))', script], { encoding: 'utf8' })
     assert.equal(r.status, 0, `${path.basename(script)}: ${r.stderr}`)
   }

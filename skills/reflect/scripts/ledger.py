@@ -3,7 +3,12 @@
 
 python >= 3.9, stdlib only (zoneinfo, for the Melbourne month). skills/reflect/scripts/reflect.py loads it by path, as it
 loads grades.py: span's `ledger` block, the `ledger` verb, decide, close and Span.moved_by's set-aside mover. It loads
-score.py and run_record.py by path, reads only and writes nothing but --out. The CLI is for tests and by-hand reads:
+score.py and run_record.py by path, reads only and writes nothing but --out. score.py (python >= 3.8, the floor
+close-score.py runs at) loads it by path too, for its stuck lane's not_live() (p57-3), so on 3.8: the whole file parses
+as 3.8 (tests/reflect-score.test.mjs pins that), and the module top and not_live()'s path (stop_spans, pair_suites,
+silences, live_times, waits and what they call) use nothing newer than 3.8. score.py guards only the load, so a 3.9-only
+call on that path would crash a score. zoneinfo stays lazy, inside zone(), and off that path. The CLI is for tests and
+by-hand reads:
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/ledger.py --since TS --until TS [--tasks-dir D] [--out F]
 
