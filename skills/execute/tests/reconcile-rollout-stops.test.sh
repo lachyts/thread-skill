@@ -446,15 +446,17 @@ ok "$(ent16 e16f --by stage --session S16f-new --now 2026-11-07T07:00:00Z)" "e16
 # (h) the same session id under two project dirs: no one transcript, no inference
 base16 e16h S16h; tr16 x S16h 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z; tr16 y S16h 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
 ok "$(ent16 e16h --by heartbeat --session S16h --now 2026-11-07T07:00:00Z)" "e16h: lead-entry by=heartbeat" "E16h: a session matched twice: a plain entry"
-# (i) a session id _session_ok refuses is never put in a glob: the files the unchecked globs would match are not read
-mkdir -p "$CFG/projects/z"
+# (i) a session id _session_ok refuses is never put in a glob: the files the unchecked globs would match are not read.
+# Its own config dir with one project dir, so each unchecked glob would match exactly one file and infer the stop
+CFG16="$CFG"; CFG="$TMP/cfg-i"
 for sid in '../x' 'a*b'; do
   base16 "e16i-$([ "$sid" = 'a*b' ] && echo star || echo dots)" "$sid"
 done
-tr16 . x 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z      # projects/x.jsonl: what projects/*/../x.jsonl would match
+tr16 . x 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z      # projects/x.jsonl: what projects/z/../x.jsonl is
 tr16 z aZZb 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z   # what projects/*/a*b.jsonl would match
 ok "$(ent16 e16i-dots --by heartbeat --session '../x' --now 2026-11-07T07:00:00Z)" "e16i-dots: lead-entry by=heartbeat" "E16i: session ../x: no glob, a plain entry"
 ok "$(ent16 e16i-star --by heartbeat --session 'a*b' --now 2026-11-07T07:00:00Z)" "e16i-star: lead-entry by=heartbeat" "E16i: session a*b: no glob, a plain entry"
+CFG="$CFG16"
 # (g) an entry within 30 minutes of the last one never looks for the transcript (in process: the lookup raises)
 base16 e16g S16g >/dev/null
 G16=$(python3 - "$SCRIPT" "$V/e16g.md" <<'PY'
