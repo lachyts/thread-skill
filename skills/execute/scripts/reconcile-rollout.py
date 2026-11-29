@@ -205,6 +205,12 @@ Subcommands:
               one's out-of-reach entries, before any dependency is read; --dry-run writes nothing and reads those rows
               without those entries instead. It never stamps or moves a hold. `speedHoldReleased` ([{release, phase,
               cause, task, label, removed}]) follows `surfaceWait`: the holds this call let go (on --dry-run, would).
+              Then the catch-up wait (p54-19; Speed fix hold, below, its one copy): a queued row whose dependencies
+              are met and that a hold whose release landed recorded is held `catch-up wait: [[<R>]] (<phase>) landed;
+              held for the Engine catch-up until <until>` (a dependency's or its own PR hold's reason first) while
+              the rollout's Engine snapshot lacks one of the phase's engine fixes and R, at most 160 minutes from R's
+              merge; a failed git read keeps it with one `WARN: speed-hold:` line. It writes nothing, --dry-run reads
+              it the same way, and it never halts: while it holds a row `halt` stays null.
 
   mark-started     Stamp `started: <time>` on task notes as they start (the first start wins) and remove
               `integrating:`. The Workflow sandbox has no clock, so wall-clock enters here. It also consumes
@@ -1414,7 +1420,10 @@ Subcommands:
                   tick, is judged by silence at stall-after, else waiting `merge-hold`; (a′) a `surfaceWait` whose `held`
                   is non-empty with `halt` null (P41-3: the lead's heartbeat re-runs the Surface re-check at each tick,
                   so a dead lead's surface wait is a stall) is judged by silence at stall-after, else waiting
-                  `surface-wait`, `surface wait: <surfaceWait.why>`; (b) the waits judged by their
+                  `surface-wait`, `surface wait: <surfaceWait.why>`; (a″) a `hold` reason starting `catch-up wait:`
+                  (a Speed fix hold's catch-up wait, p54-19: the lead's heartbeat runs the catch-up that ends it) with
+                  `halt` null is judged by silence at stall-after, else waiting `catch-up` with that reason; (b) the
+                  waits judged by their
                   own condition, in execute step 1.6's order: `cool-down` (`until` the earliest), `heat`, `quota`
                   (p36-7), `away-cap`, `trickle` (`next`'s hold prefixes, or capHeld), `last-start` (`until` the Morning), `approved-queue`
                   (onMerge `waits`), `pr-hold` (a held `waits: merge` holdUntil entry), and `paused` only when `next`
@@ -1423,7 +1432,7 @@ Subcommands:
                   with H's reason, else `next`'s verdict worded as execute § 7 words it.
               Which waits silence judges (SILENCE_JUDGED, bound to status's list by a contract test; moving_verdict
               returns each through by_silence, which refuses a cause the list leaves out): `merge-hold`,
-              `regenerating`, `surface-wait`, `leg-wait` (the Leg lease's silence, 1a), `catch-up` (3 and 12a) and
+              `regenerating`, `surface-wait`, `leg-wait` (the Leg lease's silence, 1a), `catch-up` (3, 12a and 12a″) and
               `hand-over` (3 and 12a, p55-5), and
               every reading with work; `room-stop` by its 6 h bound; the waits of 12(b) by their
               own condition; never `paused`, `sign-off`, `not-started` or `you`. A wait the verdict fails to name
@@ -1856,8 +1865,8 @@ such row reads the count's line, else the parts its Weight did not fit: `memory`
 toward the Morning) -> hold-last-start (after hold-away-cap, with which it can co-occur Away); the rollout's own
 hold_until standing -> hold-pr; the first held queued row's reason: `hold until` (a task's own hold_until) -> hold-pr,
 `depends on` -> dependency,
-solo or behind solo -> solo; any task's own hold_until standing (a stalled row's, or a row's set aside at its run or a
-gate) -> hold-pr; no queued row and a RACE in raceHold -> hold-race; no queued row and a set-aside
+solo or behind solo -> solo, `catch-up wait:` (a Speed fix hold's catch-up wait, p54-19) -> catch-up-drain; any
+task's own hold_until standing (a stalled row's, or a row's set aside at its run or a gate) -> hold-pr; no queued row and a RACE in raceHold -> hold-race; no queued row and a set-aside
 row -> awaiting-hand-back (a known mislabel when every one is a blocked row step 1.2 relaunches as a seeded
 revise: its slot-taken start=revise splits the span seconds later; also while step 1.2's automatic retry waits out
 a quota or infra cool-down, p16-4, since `next` never reads the retry verdict: the task's auto-retry event ends
@@ -2161,8 +2170,8 @@ hold), else of its last member (the highest M, the task number's leading digits,
 while R is unlanded, linked, not letting go and never released. The hold is `depends-on: - "[[R]]"` on each task in its
 reach (the one rule, the block comment above SPEED_FIX_KEY: no mark, no member of a Speed fix phase in play, no release
 and nothing upstream of either is ever held, so two Speed fix phases hold no task of each other's), released by itself
-once R lands, and recorded on the rollout note's `## Speed fix holds` (`- <stamp> hold [[R]] (p<N>, schedule|join):
-[[a]], …` or `: none`; `- <stamp> released [[R]] (p<N>): <why>`), append-only, so a released hold is never re-made for
+once R lands, except a catch-up wait (below), and recorded on the rollout note's `## Speed fix holds` (`- <stamp>
+hold [[R]] (p<N>, schedule|join): [[a]], …` or `: none`; `- <stamp> released [[R]] (p<N>): <why>`), append-only, so a released hold is never re-made for
 the same R. The hold follows its phase's release at every apply and join (a move: the new hold's
 line and entries, then the old one's `superseded by [[R']]` line and drops; join reads it whenever a Speed fix is in
 play, _SpeedCtx.in_play, so a joined release makes its phase's hold), never at `next`; a standing hold whose phase has
@@ -2177,6 +2186,44 @@ the one wait on Lachy the hold keeps, until he or the Standing approval signs it
 leftover entries are dropped by join, apply and `next` (_speed_hold_converge), before `next` computes its starts. The
 section's lines change only by migration (engine-snapshot.md § Cross-version state), and join and apply write a line or
 an entry only on a rollout whose engine has the SPEED_HOLD_ENGINE line.
+The catch-up wait (p54-19, ADR 0084 d4 and d5; _speed_catch_up_waits, read by `next`, its --dry-run and so `moving`,
+and `status`; this is its one copy): R's merge lands before the Green tip holds it (master's full suite), so in the
+engine's own project a held task would start on the rollout's old Engine snapshot before the Engine catch-up drains.
+So a queued row waits when every step holds, cheapest first, no git before step 4: (1) the note has a valued
+`engine_snapshot:` and an `engine_sha:` S of 40 or 64 hex (es.lacking's predicate; an unstamped note runs on the
+Primary, with nothing to catch up); (2) a recorded hold h on R has ended (`landed`) with no `released` line, and the
+row is queued, has no unmet dependency (_unsatisfied) and is in h's `held`; only then is a _SpeedCtx built, and the row
+must still carry R's entry (has_entry) under h's phase (phase_of_hold; none, no wait) and pass `reach(pkey, R, row,
+queued=True, hand=False)` (still linked, unmarked, no red-master fix, no member of a Speed fix phase in play, neither
+a root nor upstream of one), so a hand-written `depends-on:` on R with no recorded hold never waits; (3) the bound: t0
+is R's unit's (_fold_unit) `merged:` (_parse_ts), and there is no wait with no t0 or once now >= t0 +
+CATCH_UP_DRAIN_MINUTES (the drain's own bound, the Slot p90), past which the row starts on the old snapshot and the
+catch-up is taken later, as d5 accepts (a drain open past it still holds every row by its own `pause_requested`);
+(4) the engine, read lazily and once per call in the git Primary of the running root (es.git_primary(PLUGIN_ROOT)):
+no engine-snapshot.py or one without engine_fix, no Primary (a version-cache install) or no repo key (_repo_key of
+its origin) is no wait, since no catch-up could end it; (5) a marked unit of R's phase (each `marked` member through
+_fold_unit) whose commit (_catch_up_commit) is among `git log S..<ref>`, the ref the first of
+`refs/remotes/origin/HEAD`, `refs/remotes/origin/master` and `refs/remotes/origin/main` that resolves (read locally, no fetch: `catch-up` fetches
+at each loop entry, landing and tick), is an engine fix (es.engine_fix, memoised per unit): the drain rule's own test,
+so with none missing there is no wait (at once when the release changed no engine code; another repo's units never
+match, Decided for you 6); (6) R is not in S: a valued hex `merge_commit:` on the engine's repo is resolved in the
+Primary (one it lacks is not in S) and read by `merge-base --is-ancestor <commit> S` (0 in S, 1 not), one that is no
+commit id or another repo's is not in S; else the `pr:` number N is grepped in S's history (`git log -F --grep="(#N)"
+--grep="Merge pull request #N " S`, no commit date trusted) and matched by _catch_up_commit's exact subject rule; an
+unmappable R is never in S, so its wait follows step 5 until a take moves S past the fixes, or the bound. Fail closed,
+bounded: S unknown to the Primary (`git cat-file -e`), no default ref, a failed log, an is-ancestor rc other than 0 or
+1 or an engine_fix why starting `git diff-tree` keeps the wait with one stderr line `WARN: speed-hold: [[R]]: <why>:
+its held tasks wait for the Engine catch-up until <until>`, as _SpeedCtx.spent's lost look keeps a hold (`next`
+prints it, `status` reads silently). The reason is `catch-up wait: [[<R>]] (<phase>) landed; held for the Engine
+catch-up until <_stamp(t0 + CATCH_UP_DRAIN_MINUTES)>` (CATCH_UP_WAIT_PREFIX), after a dependency's and the row's own PR
+hold's, and the first ended hold in release order gives it. It writes nothing (no section line, no Run record kind, no
+SPEED_HOLD_ENGINE change) and never halts: while it holds a row `next`'s halt stays null, `moving` reads waiting
+`catch-up` by silence (the lead's heartbeat runs the catch-up that ends it), the idle Slots read catch-up-drain and
+`status` puts the reason in the row's `waitingOn`. The trade-off, as with the heat, quota, Trickle, last-start and
+surface holds: while it holds a row it hides the lane-only git-env halt, the `race` and `lane` halts, `held`, `stuck`
+and `awaiting-sign-off` for up to 160 minutes, so a Lane hold owed Lachy's ack can wait behind it, bounded. It ends at
+the catch-up's move (`catch-up`'s drain, then `next`'s `halt: catch-up` and the lead's move), when the snapshot already
+holds R or every engine fix, or at the bound. A rollout on an engine from before p54-19 never waits.
 
 Durable triggers (p45-7, ADR 0078 d5; the grammar is skills/_shared/vault-grammar.md § When): a "when X, then Y" step
 written on a rollout or task note as a `when:` entry, so it survives any session. _when reads every form; _trigger_eval
@@ -6074,6 +6121,9 @@ def _lease_drop(stem):
 # one launches nothing, so it holds only its calls in flight, `live`, and an Integration already begun).
 SURFACE_WAIT_PREFIX = "surface wait:"                        # next's hold reason for a row held by a surface wait
 SURFACE_WAIT_MAX_BYTES = 64 * 1024
+# A Speed fix hold's catch-up wait (p54-19; the module docstring's Speed fix hold): next's hold reason for a held task
+# whose phase's release landed while the rollout's Engine snapshot still lacks one of the phase's engine fixes.
+CATCH_UP_WAIT_PREFIX = "catch-up wait:"
 
 
 def _surface_wait_path(stem) -> Path:
@@ -7956,10 +8006,16 @@ def cmd_next(args) -> int:
     # release lets go and the clean-up drops leftover and out-of-reach entries (off --dry-run, written; on --dry-run,
     # in memory only), so no hold ever holds a release when the starts are computed. It never stamps or moves a hold.
     speed_released = []
+    # The catch-up wait (p54-19; Speed fix hold, the module docstring): a queued row a landed hold recorded waits for
+    # the rollout's Engine catch-up, read here on the rows the let-go left, written nowhere: {slug lowercased: reason}.
+    catch_up_waits = {}
     if rollout_note.has_heading(SPEED_HOLD_SECTION):
         speed_released, changed = _speed_hold_next(rollout_path, rollout_note, rows, index, tasks_dir, now, args)
         if changed:
             rows, index = _rows(rollout_path, rollout_note, tasks_dir)
+        catch_up_waits, cu_warns = _speed_catch_up_waits(rollout_path, rollout_note, rows, index, tasks_dir, now)
+        for line in cu_warns:
+            print(line, file=sys.stderr)
     # The start stamp (START_KEY): reported as read at this call; the lead's call (not --dry-run) removes it, since a
     # lead now runs the rollout. Every refusal above returned first, so a refused call leaves it for the Stage.
     start_unattended = _start_unattended(rollout_note)
@@ -8394,6 +8450,8 @@ def cmd_next(args) -> int:
                 holds.append((r, "; ".join(unsat)))
             elif r["slug"].lower() in task_held:
                 holds.append((r, task_held[r["slug"].lower()]))  # no candidate: a held Solo task holds nothing
+            elif r["slug"].lower() in catch_up_waits:
+                holds.append((r, catch_up_waits[r["slug"].lower()]))  # p54-19: no candidate, as a dependency's
             else:
                 candidates.append(r)
         solo_started = next((r for r in sorted(started, key=_rank) if r["solo"]), None)
@@ -8724,6 +8782,13 @@ def cmd_next(args) -> int:
     # Nor does a row a surface wait holds (P41-3): it could start once the rollout's own Surface re-check passes. Not
     # under a pause: a soft pause drains past the held rows (`awaiting` reads none) and a pause wins the verdict.
     surface_held = bool(sw_held) and not (paused or pause_requested)
+    # Nor does a row a Speed fix hold's catch-up wait holds (p54-19): it starts once the rollout's Engine catch-up holds
+    # its release, or at the wait's bound. The trade-off, as with the heat, quota, Trickle, last-start and surface
+    # holds: while it holds a row it hides the lane-only git-env, `race`, `lane`, `held`, `stuck` and
+    # `awaiting-sign-off` halts below, for at most CATCH_UP_DRAIN_MINUTES from the release's merge (a Lane hold owed
+    # Lachy's ack waits behind it, bounded; laneHold still names it). The whole, main-red, hand-over and regenerate
+    # halts sit above this list and are never hidden.
+    catch_up_held = any(why.startswith(CATCH_UP_WAIT_PREFIX) for _, why in holds)
     if whole:
         halt = "git-env"
     elif main_red:
@@ -8738,7 +8803,8 @@ def cmd_next(args) -> int:
         # lane hold (a lane git-env trip or an undecided RACE, ADR 0046) halts first, as every git-env trip did before.
         halt = "regenerate"
     elif not start and not restart and not live and not lane_moving \
-            and not cap_held and not last_start_held and not heat_held and not quota_held and not surface_held:
+            and not cap_held and not last_start_held and not heat_held and not quota_held and not surface_held \
+            and not catch_up_held:
         if lane_git_env:
             halt = "git-env"
         elif any(e["hold"] == "race" and not e["revert"] for e in lane_hold):
@@ -10102,6 +10168,18 @@ def cmd_status(args) -> int:
             return ""
         return stamp
 
+    # The Speed fix hold's catch-up wait (p54-19), read once per call as `next` reads it, its WARNs dropped (status
+    # reads silently): a queued row with no unmet dependency waits on it in `waitingOn`.
+    catch_up_waits = (_speed_catch_up_waits(rollout_path, rollout_note, rows, index, tasks_dir, now)[0]
+                      if rollout_note.has_heading(SPEED_HOLD_SECTION) else {})
+
+    def waiting_on(r):
+        if r["state"] != "queued":
+            return []
+        unsat = _unsatisfied(r, index)
+        cw = catch_up_waits.get(r["slug"].lower())
+        return unsat if unsat or cw is None else [cw]
+
     def task_row(r):
         row = {
             "slug": r["slug"],
@@ -10114,7 +10192,7 @@ def cmd_status(args) -> int:
             "started": r["started"],
             "merged": r["merged"],
             "integrating": r["integrating"],
-            "waitingOn": _unsatisfied(r, index) if r["state"] == "queued" else [],
+            "waitingOn": waiting_on(r),
             "lastStart": None,
             # p53-3: a queued row's Weight, {mem_gb, cores, source, history}; null on every other row.
             "weight": weight_of(r) if r["state"] == "queued" else None,
@@ -12878,7 +12956,8 @@ def _idle_reason(whole, paused, pause_requested, holds, queued, start, race_hold
     `surface_held`: a row a surface wait holds (`surface wait:`, P41-3), after the pause's drain and ahead of the heat:
     `next` launches nothing while it stands. `catching_up`: the pause is an Engine catch-up's (`paused_for: catch-up`,
     p54-14): catch-up-drain, ahead of pause-drain. `handing_over`: it is a Lead hand-over's (`paused_for: hand-over`,
-    p55-5): hand-over-drain, ahead of both."""
+    p55-5): hand-over-drain, ahead of both. A first held queued row on a Speed fix hold's catch-up wait (`catch-up
+    wait:`, p54-19) reads catch-up-drain too: it waits on the same Engine catch-up."""
     if whole:
         return "hold-git-env"
     if main_red:
@@ -12913,6 +12992,8 @@ def _idle_reason(whole, paused, pause_requested, holds, queued, start, race_hold
             return "dependency"
         if why.startswith("solo") or why.startswith("behind solo"):
             return "solo"
+        if why.startswith(CATCH_UP_WAIT_PREFIX):
+            return "catch-up-drain"   # a Speed fix hold's catch-up wait (p54-19): waiting on the Engine catch-up
     if task_pr_held:
         return "hold-pr"   # a stalled or set-aside task's own hold: it, not the queue's tail, keeps the Slot idle
     if not waiting:
@@ -17157,6 +17238,157 @@ def _speed_hold_next(rollout_path, rollout_note, rows, index, tasks_dir, now, ar
     for line in w.failed:
         print(f"WARN: speed-hold: cannot write {line}: the next call drops it", file=sys.stderr)
     return released, w.written > 0
+
+
+def _speed_catch_up_waits(rollout_path, rollout_note, rows, index, tasks_dir, now):
+    """The Speed fix hold's catch-up wait (p54-19; the module docstring's Speed fix hold holds the rule, steps 1-6):
+    ({slug lowercased: its `catch-up wait:` reason}, [WARN lines]) for the queued rows of `rows` that wait for the
+    rollout's Engine catch-up. Read-only: `next` (its --dry-run, and so `moving`, too) and `status` repeat it on each
+    call. The cheap steps run first (the stamp, an ended hold with a recorded queued row whose dependencies are met, the
+    reach, the bound); only then is a _SpeedCtx built and git read, lazily and once per call, in the git Primary of the
+    running root, with no fetch. A failed git read keeps the wait (bounded) with one WARN per hold."""
+    waits, warns = {}, []
+    sha = _scalar(rollout_note.get("engine_sha")).lower()
+    if not _valued(rollout_note.get("engine_snapshot")) or not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", sha):
+        return waits, warns
+    holds = _speed_holds(rollout_note, index)
+    queued = {r["slug"].lower(): r for r in rows if r["state"] == "queued" and not _unsatisfied(r, index)}
+    ended = [h for _rl, h in sorted(holds.items())
+             if h["ended"] == "landed" and h["released"] is None and any(s in queued for s in h["held"])]
+    if not ended:
+        return waits, warns
+    ctx = _SpeedCtx(rollout_path, rollout_note, rows, index, tasks_dir, now)
+    eng, fix_memo = {}, {}
+
+    def engine():
+        """The call's engine reads, once: {es, primary, key, lacking, fail}; None when no catch-up could end a wait (no
+        engine-snapshot.py or one without engine_fix, no git Primary, no repo key). `fail` is a failed read's why (S
+        unknown to the Primary, no default ref, a failed log), which keeps every wait."""
+        if "v" in eng:
+            return eng["v"]
+        es = _engine_snapshot_mod()
+        v = None
+        if es is not None and hasattr(es, "engine_fix") and hasattr(es, "git_primary"):
+            primary = es.git_primary(PLUGIN_ROOT)[0]
+            key = _repo_key(es.git_out(primary, "remote", "get-url", "origin")) if primary is not None else None
+            if key is not None:
+                v = {"es": es, "primary": primary, "key": key, "lacking": [], "fail": None}
+                ref = None
+                if es.git(primary, "cat-file", "-e", f"{sha}^{{commit}}").returncode != 0:
+                    v["fail"] = f"its Engine snapshot's sha {sha[:12]} is unknown to the Primary {primary}"
+                else:
+                    ref = next((r for r in ("refs/remotes/origin/HEAD", "refs/remotes/origin/master",
+                                            "refs/remotes/origin/main")
+                                if es.git(primary, "rev-parse", "--verify", "--quiet", f"{r}^{{commit}}").returncode
+                                == 0), None)
+                    if ref is None:
+                        v["fail"] = f"no origin default ref in the Primary {primary}"
+                if ref is not None:
+                    log = es.git(primary, "log", "--format=%H%x00%P%x00%s", f"{sha}..{ref}")
+                    if log.returncode != 0:
+                        v["fail"] = f"git log {sha[:12]}..{ref} failed ({es.first_line(log.stderr)})"
+                    else:
+                        v["lacking"] = _speed_log_commits(log.stdout)
+        eng["v"] = v
+        return v
+
+    for h in ended:
+        pkey = ctx.phase_of_hold(h)
+        if pkey is None:
+            continue
+        r = h["release"]
+        held = [s for s in sorted(h["held"]) if s in queued and s not in waits and ctx.has_entry(s, r)
+                and ctx.reach(pkey, r, s, queued=True, hand=False) is None]
+        if not held:
+            continue
+        ru = ctx.unit(r)
+        ue = index.get(ru.lower())
+        t0 = _parse_ts(ue[1].get("merged")) if ue is not None else None
+        if t0 is None:
+            continue
+        until = t0 + timedelta(minutes=CATCH_UP_DRAIN_MINUTES)
+        if now >= until:
+            continue
+        v = engine()
+        if v is None:
+            break
+        es, primary, key = v["es"], v["primary"], v["key"]
+        fail = v["fail"]
+        if fail is None:
+            # Step 5: a marked unit of R's phase whose commit S..ref holds and that changes engine code (the drain
+            # rule's own test); none missing is no wait.
+            missing = False
+            for u in sorted({_fold_unit(s, index)[0] for _o, s in ctx.units["phases"][pkey]["marked"]}, key=str.lower):
+                if u.lower() not in fix_memo:
+                    c, _skip = _catch_up_commit(u, index, tasks_dir, v["lacking"], key)
+                    fix_memo[u.lower()] = es.engine_fix(primary, c) if c else (False, "")
+                ok, why = fix_memo[u.lower()]
+                if not ok and why.startswith("git diff-tree"):
+                    fail = why
+                    break
+                if ok:
+                    missing = True
+                    break
+            if fail is None and not missing:
+                continue
+        if fail is None:
+            # Step 6: R in S ends the wait.
+            got = _speed_release_in(es, primary, key, ru, ue[1], sha, index, tasks_dir)
+            if got is True:
+                continue
+            if got is not False:
+                fail = got
+        if fail is not None:
+            warns.append(f"WARN: speed-hold: [[{ctx.name(r)}]]: {fail}: its held tasks wait for the Engine catch-up "
+                         f"until {_stamp(until)}")
+        reason = (f"{CATCH_UP_WAIT_PREFIX} [[{ctx.name(r)}]] ({h['phase']}) landed; held for the Engine catch-up until "
+                  f"{_stamp(until)}")
+        for s in held:
+            waits[s] = reason
+    return waits, warns
+
+
+def _speed_log_commits(text):
+    """`git log --format=%H%x00%P%x00%s`'s lines as engine-snapshot.py lacking's commits: [{sha, parents, subject}]."""
+    out = []
+    for line in text.split("\n"):
+        parts = line.split("\x00")
+        if len(parts) == 3 and parts[0]:
+            out.append({"sha": parts[0], "parents": parts[1].split(), "subject": parts[2]})
+    return out
+
+
+def _speed_release_in(es, primary, key, unit, note, sha, index, tasks_dir):
+    """The catch-up wait's step 6 (the module docstring's Speed fix hold): True when the release `unit` (its note
+    `note`) is in the Engine snapshot S (`sha`), False when it is not, else a failed git read's why (the wait kept). A
+    valued hex `merge_commit:` on the engine's repo is read by `merge-base --is-ancestor` (a commit the Primary lacks is
+    not in S, which the Primary holds); another repo's, or one that is no commit id, is not in S. Otherwise the `pr:`
+    number N is grepped in S's history (`(#N)` or `Merge pull request #N `, no date trusted) and matched by
+    _catch_up_commit's exact subject rule. An unmappable release is never in S."""
+    mc = _scalar(note.get("merge_commit")).lower()
+    if _valued(mc):
+        repo, _why = _note_repo(note, tasks_dir)
+        if (repo is not None and repo != key) or not re.fullmatch(r"[0-9a-f]{7,64}", mc):
+            return False
+        full = es.git_out(primary, "rev-parse", "--verify", "--quiet", f"{mc}^{{commit}}")
+        if not full:
+            return False
+        anc = es.git(primary, "merge-base", "--is-ancestor", full, sha)
+        if anc.returncode in (0, 1):
+            return anc.returncode == 0
+        return (f"git merge-base --is-ancestor {full[:12]} {sha[:12]} failed "
+                f"({es.first_line(anc.stderr) or anc.returncode})")
+    repo, _why = _note_repo(note, tasks_dir)
+    pr = _pr(note)
+    m = PR_URL_RE.match(pr) if pr else None
+    n = m.group(2) if m else (PR_NUM_RE.match(pr).group(1) if pr and PR_NUM_RE.match(pr) else None)
+    if n is None or repo is None or repo != key:
+        return False
+    log = es.git(primary, "log", "-F", f"--grep=(#{n})", f"--grep=Merge pull request #{n} ",
+                 "--format=%H%x00%P%x00%s", sha)
+    if log.returncode != 0:
+        return f"git log --grep #{n} {sha[:12]} failed ({es.first_line(log.stderr)})"
+    return _catch_up_commit(unit, index, tasks_dir, _speed_log_commits(log.stdout), key)[0] is not None
 
 
 def _speed_hold_status(rollout_path, rollout_note, rows, index, tasks_dir, now):
@@ -22267,7 +22499,8 @@ def cmd_catch_up(args) -> int:
     release that is not a member) is no drain for P. Otherwise any lacking engine fix (a drained phase's second fix, or
     a fix of a phase whose R has not landed) is a take, only when no row is in_progress, integrating or awaiting
     Integration. Anything else is none: an ordinary merge, another repo's Speed fix (ADR 0084 Decided for you 6).
-    Serial: any lacking engine fix is a take, only with no Leg open.
+    Serial: any lacking engine fix is a take, only with no Leg open. The Speed fix hold's catch-up wait (p54-19, the
+    module docstring's Speed fix hold) holds a landed hold's tasks until this move: `next` reads the same test.
 
     It writes nothing, with a why, when the note is done, superseded, archived or unstamped; a live open parallel
     catch-up stands (_catching_up: `paused_for: catch-up` with `pause_requested` or `paused:`; `next` drains it, the
@@ -22863,6 +23096,12 @@ def moving_verdict(rollout_path, tasks_dir, now=None, stall_after=STALL_AFTER_MI
     sw_ = nx.get("surfaceWait")
     if sw_ and sw_.get("held") and nx.get("halt") is None:
         return by_silence(stall_after, "surface-wait", f"{SURFACE_WAIT_PREFIX} {sw_.get('why')}")
+    # 12a''. A Speed fix hold's catch-up wait holding a row (p54-19): the lead's heartbeat runs the catch-up that ends
+    # it, so a dead lead's wait is a stall, judged by silence under the `catch-up` cause.
+    cw_ = next((x.get("reason") for x in nx.get("hold") or []
+                if str(x.get("reason") or "").startswith(CATCH_UP_WAIT_PREFIX)), None)
+    if cw_ and nx.get("halt") is None:
+        return by_silence(stall_after, CATCH_UP, cw_)
     # 12b. Waits judged by their own condition, in step 1.6's order.
     if work["coolDown"]:
         first = min(work["coolDown"], key=lambda c: _parse_ts(c["until"]))

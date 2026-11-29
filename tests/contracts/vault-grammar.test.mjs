@@ -319,7 +319,8 @@ function speedFixChecks({ text, writer, resh }, s) {
     SPEED_FIX_EVIDENCE.forEach((line, i) => { if (!body.includes(line)) out.push(`${name} evidence ${i + 1}`) })
   }
   for (const want of ['**The reach.**', '**Out of reach**', '**Write orders.**', '**Writers**', '**Readers**',
-    '`speed-hold release`', '`speed-hold lift`', '`defer`', '`carry`', '`SPEED_HOLD_ENGINE`', 'never at `next`']) {
+    '`speed-hold release`', '`speed-hold lift`', '`defer`', '`carry`', '`SPEED_HOLD_ENGINE`', 'never at `next`',
+    '**The catch-up wait.**']) {
     if (!sec.includes(want)) out.push(`names ${want}`)
   }
   return out
@@ -688,6 +689,8 @@ test('control: a drifted key, a reworded evidence line or a dropped writer fails
   assert.deepEqual(speedFixChecks({ ...base, text: mutate(doc, 'a Time-lost ledger line by its `id` (', 'a ledger line (') }, s),
     ['vault-grammar evidence 3'])
   assert.deepEqual(speedFixChecks({ ...base, text: mutate(doc, '`speed-hold lift`', '`lift`') }, s), ['names `speed-hold lift`'])
+  assert.deepEqual(speedFixChecks({ ...base, text: mutate(doc, '**The catch-up wait.**', '**The wait.**') }, s),
+    ['names **The catch-up wait.**'])
   assert.deepEqual(speedFixChecks({ ...base, text: mutate(doc, '## Speed fix hold\n', '## Speed holds\n') }, s), ['states the hold'])
 })
 

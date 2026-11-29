@@ -30,9 +30,12 @@ falling back to a transcript scan for history, and:
               0067 d8), or a surface wait stands (`surface wait: …`: the
               parallel lead's own Surface re-check refused or went unanswered,
               so `next` launches nothing until a check passes, execute §4.5,
-              ADR 0060 as P41-3 amends it), or a Lead hand-over's arm waits on
-              a call still in flight (`lead hand-over: <n> still in flight`,
-              execute §4.5 step 5, p55-5); its notification or the heartbeat
+              ADR 0060 as P41-3 amends it), or a catch-up wait stands
+              (`catch-up wait: …`: a Speed fix hold's held task waits for the
+              rollout's Engine catch-up, execute §4.5 step 1.6, p54-19), or a
+              Lead hand-over's arm waits on a call still in flight (`lead
+              hand-over: <n> still in flight`, execute §4.5 step 5, p55-5);
+              its notification or the heartbeat
               cron is the wake signal)
   halted   -> allow + clear driver state (a §7 stop condition; human's turn;
               a Lead hand-over finished off the Stage, `lead hand-over: start a
@@ -308,7 +311,8 @@ def main():
             " or a Heat hold stands (`heat: …`, the "
             "same wait) or a quota hold does (`quota: …`, the same wait)"
             " or a surface wait stands (`surface wait: …`, the same wait: `next` launches nothing until the "
-            "Surface re-check passes), state=halted with "
+            "Surface re-check passes) or a catch-up wait stands (`catch-up wait: …`, the same wait), "
+            "state=halted with "
             "reason=\"…\" if a §7 stop "
             "condition fired, or state=done after the completion ceremony. Do not end the turn while "
             "state=running."

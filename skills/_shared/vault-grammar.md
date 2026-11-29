@@ -538,7 +538,16 @@ reshuffle's R5.2 use the same words):
   joins first (p54-7, CONTEXT.md **Red-master fix**), and `completion_red_of:` the completion verifier's fix task; a
   key beside them (`master_red_since:` alone) exempts nothing.
 - **The entry.** A held task's `depends-on:` gains `- "[[R]]"` (an inline list becomes a block list, its items kept;
-  the key inserted after `status:` when absent), released by itself once R lands, as any dependency is.
+  the key inserted after `status:` when absent), released by itself once R lands, as any dependency is, except a
+  catch-up wait (below).
+- **The catch-up wait.** In the engine's own project R's merge lands before the Green tip holds it, so `next` keeps a
+  hold whose R landed waiting a little longer, written nowhere: a queued task the hold recorded, still carrying R's
+  entry, in the reach and with no other unmet dependency, is held `catch-up wait: [[R]] (p<N>) landed; held for the
+  Engine catch-up until <until>` while the rollout is stamped and its Engine snapshot lacks both one of the phase's
+  engine fixes and R, at most 160 minutes from R's `merged:`. So it starts at the Engine catch-up's move (or at once
+  when the release changed no engine code); a hand-written `depends-on:` on R, a red-master fix, a hold released by
+  hand and another repo's phase never wait. It never halts. `reconcile-rollout.py`'s Speed fix hold docstring holds
+  the rule.
 - **The record.** The rollout note's `## Speed fix holds` section, append-only, two line forms:
   `- <stamp> hold [[R]] (p<N>, schedule|join): [[a]], [[b]]` (or `: none`, so a later join is still held; a later line
   names only the tasks it adds), and `- <stamp> released [[R]] (p<N>): <why>`, its why one of `by hand`, `[[X]] set
@@ -569,9 +578,10 @@ reshuffle's R5.2 use the same words):
   whether or not a hold is read, and a task already on the queue is never named again), `next` (the let-go and the
   clean-up, never a stamp), `defer` (a deferred task's recorded entries, in the save that clears `rollout:`) and
   `carry` (the section's lines, a union).
-- **Readers**: `reconcile-rollout.py status` (`speedHolds`, rendered by status § 4), the carry preview's `speed_hold`
-  lines (schedule step 1), repair § 5 step 1 (a hold entry is no dependency) and every dependency reader, through
-  the entries themselves.
+- **Readers**: `reconcile-rollout.py status` (`speedHolds`, rendered by status § 4, and a queued row's `waitingOn`
+  for a catch-up wait), `next` (its `catch-up wait:` hold) and `moving` (its `waiting catch-up`), the carry preview's
+  `speed_hold` lines (schedule step 1), repair § 5 step 1 (a hold entry is no dependency) and every dependency reader,
+  through the entries themselves.
 - **Cross-version.** The entries are read by every protocol-5 engine; the section's lines by engines carrying the
   `SPEED_HOLD_ENGINE` line. join and apply write either only when the rollout's engine has it
   (engine-snapshot.md § Cross-version state); the line forms change only by migration.
