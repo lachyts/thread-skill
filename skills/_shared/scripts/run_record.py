@@ -683,11 +683,16 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   auto-retry event for a cool-down; a `handed-back` (and, for an answered block, the `answer-recorded` before it)
   or a `gate-signed` for a human's hand-back or sign-off. A record from before p21-2 carries neither, so its human
   hand-back has none.
-- call-journal: for each runId, use its latest line with a terminal status (completed, failed, killed,
-  stopped, cancelled); with none, use its latest line and treat the call as in flight. The writer folds
-  under an exclusive flock on the file and skips a fold when that runId already has a terminal line, or
-  when the fold equals that runId's latest line (ts and host aside). So a mid-run Reflection records partial
-  numbers, a close Reflection's terminal fold always lands, and re-folding is safe. An unknown status counts
+- call-journal: per segment (p57-4). A Workflow resume keeps its runId and rewrites its journal with a new
+  startTime, so a call may hold one line per segment, keyed by (runId, startTime); a line with no int
+  startTime is its runId's one segment. For each segment, use its latest line with a terminal status
+  (completed, failed, killed, stopped, cancelled); with none, use its latest line and treat that segment as
+  in flight. The writer folds under an exclusive flock on the file and skips a fold when that segment
+  already has a terminal line, or when the fold equals that segment's latest line (ts and host aside); a
+  fold with no int startTime is skipped when its runId has any terminal line. So a mid-run Reflection
+  records partial numbers, a close Reflection's terminal fold always lands, and re-folding is safe. A
+  record from before p57-4 holds one line per runId; the fold writes a resumed segment's line only while
+  the rollout's engine reads one per segment (reconcile-rollout.py's CALL_SEGMENT_ENGINE). An unknown status counts
   as non-terminal: appended and later superseded, never dropped. Write call-journal only through this
   module, so every writer takes part in the lock.
 - role-call (p46-2, ADR 0079 decision 8): one line per role per journal segment, keyed by (runId, startTime, role). A
@@ -2459,11 +2464,20 @@ FOLD_KINDS = ("call-journal", "role-call")
 _ROLE_CALL_KEY = ("runId", "startTime", "role")
 
 
+def _segment(d):
+    """A call-journal line's segment key (p57-4): its int startTime, else None (the runId's one segment)."""
+    st = d.get("startTime")
+    return st if isinstance(st, int) and not isinstance(st, bool) else None
+
+
 def _fold_skips(path, new):
-    """True when the fold line `new` adds nothing. A call-journal line: its runId has a terminal line, or it equals the
-    latest. A role-call line: a role-call with its (runId, startTime, role) is already there."""
+    """True when the fold line `new` adds nothing. A call-journal line with an int startTime (p57-4, one segment of a
+    call: a resume keeps its runId and rewrites its journal with a new startTime): its (runId, startTime) has a terminal
+    line, or it equals that segment's latest line. One with no int startTime: its runId has any terminal line, or it
+    equals the runId's latest line. A role-call line: a role-call with its (runId, startTime, role) is already there."""
     latest = None
     kind = new.get("kind")
+    seg = _segment(new) if kind == "call-journal" else None
     try:
         with open(path, "rb") as f:
             for raw in f:
@@ -2477,6 +2491,8 @@ def _fold_skips(path, new):
                         return True
                     continue
                 if not isinstance(d, dict) or d.get("kind") != "call-journal" or d.get("runId") != new["runId"]:
+                    continue
+                if seg is not None and _segment(d) != seg:
                     continue
                 if d.get("status") in TERMINAL_STATUSES:
                     return True

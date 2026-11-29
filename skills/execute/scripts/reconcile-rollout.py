@@ -525,16 +525,26 @@ Subcommands:
 
   fold-journals  For execute's completion ceremony and every Reflection (p15-3, ADR 0032): `--rollout <note path |
               [[slug]] | slug> [--tasks-dir DIR] [--dry-run]`. Resolves the slug with run_record.normalise_slug and
-              opens the note only for the role-call gate below, so a superseded, dropped or archived rollout folds
-              the same way. Reads the rollout's
+              opens the note only for the role-call and resumed-segment gates below, so a superseded, dropped or
+              archived rollout folds the same way. Reads the rollout's
               Run record: each `run-bound` runId (the last line for a runId wins its journalDir and call) is
               folded from `<journalDir>/<runId>.json` into one `call-journal` line through run_record.emit
               (the module's flock and dedupe; nothing else writes the record): status verbatim; mode = the
               bound call, else the journal's args.mode, else task; tokens / durationMs / agents / startTime
               from totalTokens / durationMs / agentCount / startTime, each kept only when an int >= 0 (else
               dropped with a WARN). A runId already folded with a terminal status is reported `already
-              folded` before its journal is opened (journals are cleaned up after ~30 days); a fold equal to
-              the runId's latest line is `unchanged`. A missing journal, an unsafe runId (a path separator
+              folded` before its journal is opened (journals are cleaned up after ~30 days), unless a resume
+              bound after its latest terminal call-journal line rewrote its journal (p57-4: a resume keeps its
+              runId and rewrites the journal with a new startTime): then the rewritten journal, read silently and
+              shared with the role-call pass (b), whose int startTime matches no terminal call-journal line of
+              that runId folds one more call-journal line for that segment, printed `folded <runId> [[<task>]]
+              <mode> status=<s> ... (resumed segment <startTime>)` in place of `already folded`. That line is
+              written only into the record of a rollout whose engine reads one line per segment
+              (_engine_reads_call_segments: the CALL_SEGMENT_ENGINE line, by the role-call gate's clauses);
+              held back, the call reads `already folded` and the run prints one `no resumed segment for <n>
+              calls: <why>` line, and a later fold writes it once the gate reads True, while the journal is on
+              disk. A fold equal to the runId's latest line (a resumed segment's: that segment's) is
+              `unchanged`. A missing journal, an unsafe runId (a path separator
               or `..`), a relative journalDir, an unreadable or non-object journal, a journal naming another
               runId, no status, or an unparsable record line is one stderr `WARN:` line, and the fold goes
               on. Role calls (p46-2, ADR 0079 decision 8): each terminal journal segment (a terminal status, an int
@@ -554,7 +564,8 @@ Subcommands:
               fold, and then writes only the resumed segment, once the gate reads True (engine-snapshot.md §
               Cross-version state); the run prints one `no role-call for <n> segments: <why>` line. Each segment
               written prints `role-call <runId> [[<task>]] <n> roles (segment
-              <startTime>)` (`would write role-call …` on --dry-run) before the summary line. Ends with
+              <startTime>)` (`would write role-call …` on --dry-run) before the summary line, and the held
+              lines (`no role-call`, then `no resumed segment`) come last before it. Ends with
               `fold-journals: <slug>: N folded, M already folded, K unchanged, W warnings`.
               Exit 0 (warnings included; no record file prints `no run record at <path>`), 1 the events
               directory cannot be resolved or the record cannot be read, 2 usage, a bad slug or the reserved
@@ -10430,6 +10441,14 @@ ROLE_CALL_MODELS_MAX = 8
 ROLE_CALL_ENGINE = 1
 ROLE_CALL_MARK_RE = re.compile(r"^ROLE_CALL_ENGINE = 1$", re.M)
 ROLE_CALL_LACKS = "reads a role-call line as live (it predates p46-2)"
+# The marker _engine_reads_call_segments greps for in an engine's own copy of this file (p57-4): an engine whose
+# reconcile-rollout.py has this exact line reads call-journal lines per (runId, startTime) segment (run_record.py's
+# reader rule, score.py's _journal in the same tree), so fold-journals writes a resumed segment's call-journal line only
+# into the record of a rollout whose engine has it; an older one would read the resumed segment for both Slots
+# (engine-snapshot.md § Cross-version state). Never rename it, change its value or reference it in code.
+CALL_SEGMENT_ENGINE = 1
+CALL_SEGMENT_MARK_RE = re.compile(r"^CALL_SEGMENT_ENGINE = 1$", re.M)
+CALL_SEGMENT_LACKS = "reads one call-journal per runId (it predates p57-4)"
 # The marker _engine_reads_speed_hold greps for in an engine's own copy of this file (p54-13, ADR 0084 d4): an engine
 # whose reconcile-rollout.py has this exact line lets a Speed fix hold go (`next`'s let-go and clean-up, `defer`'s drop,
 # carry's copy of `## Speed fix holds`), so join and `speed-hold apply` write a hold line or a hold's `depends-on:` entry
@@ -10580,12 +10599,13 @@ def _record_lines(path):
     return out, bad
 
 
-def _fold_role_gate(rollout_arg, slug, tasks_dir_arg):
-    """(bool, why): fold-journals may write role-call lines into this rollout's record: _engine_reads_role_call on its
-    note, so a newer root never writes a line the rollout's own older engine would read as live. The note: --rollout's
-    path when it names a file (its tasks dir --tasks-dir, else the folder above the Archive/ it is filed under, else
-    its own folder), else `<slug>.md` in --tasks-dir (the vault's by default) or under its Archive/. No note found is
-    True, as for prove: no engine runs a rollout with no note. A note that cannot be read is False (fails closed)."""
+def _fold_gate(rollout_arg, slug, tasks_dir_arg, reads):
+    """(bool, why): fold-journals may write a kind of line into this rollout's record: `reads` (_engine_reads_role_call
+    for role-call lines, _engine_reads_call_segments for a resumed segment's call-journal line, p57-4) on its note, so a
+    newer root never writes a line the rollout's own older engine would misread. The note: --rollout's path when it
+    names a file (its tasks dir --tasks-dir, else the folder above the Archive/ it is filed under, else its own folder),
+    else `<slug>.md` in --tasks-dir (the vault's by default) or under its Archive/. No note found is True, as for prove:
+    no engine runs a rollout with no note. A note that cannot be read is False (fails closed)."""
     tasks_dir = Path(os.path.expanduser(tasks_dir_arg)) if tasks_dir_arg else None
     raw = rollout_arg.strip()
     path = None
@@ -10605,7 +10625,7 @@ def _fold_role_gate(rollout_arg, slug, tasks_dir_arg):
         note = Note(path)
     except (OSError, ValueError) as e:
         return False, f"rollout note {path} unreadable ({e})"
-    return _engine_reads_role_call(path, note, tasks_dir)
+    return reads(path, note, tasks_dir)
 
 
 def cmd_fold_journals(args) -> int:
@@ -10614,8 +10634,14 @@ def cmd_fold_journals(args) -> int:
     from the same journal; (b) for a runId already terminal whose latest run-bound line (a resume) sits after its last
     role-call line, or after its terminal call-journal when it has none, from the journal the resume rewrote, read
     silently. A (runId, startTime) already in the record writes nothing. Role-call lines are written only when the
-    rollout's engine reads the kind (_fold_role_gate, read once, at the first segment there is to write); else each
-    such segment is counted and one `no role-call` line names why."""
+    rollout's engine reads the kind (_fold_gate with _engine_reads_role_call, read once, at the first segment there is
+    to write); else each such segment is counted and one `no role-call` line names why. p57-4: for a runId already
+    terminal whose latest run-bound sits after its latest terminal call-journal line, the same rewritten journal (read
+    once, silently, shared with (b)) whose int startTime matches no terminal call-journal line of the runId writes that
+    resumed segment's call-journal line (`unchanged` when it equals the segment's latest line), printed `folded ...
+    (resumed segment <startTime>)` in place of `already folded`; only while the rollout's engine reads one line per
+    segment (_fold_gate with _engine_reads_call_segments, read once, at the first such line), else it is counted and
+    one `no resumed segment` line names why. No journal is read for a runId with no later run-bound."""
     rr = _run_record()
     try:
         slug = rr.normalise_slug(args.rollout, "rollout")
@@ -10657,15 +10683,20 @@ def cmd_fold_journals(args) -> int:
                 earlier.setdefault(rid, {})
                 earlier[rid][d["role"]] = earlier[rid].get(d["role"], 0) + f
     terminal, latest = set(), {}
+    seg_latest, terminal_starts = {}, {}  # p57-4: (runId, startTime) -> its latest line; runId -> its terminal starts
     for i, d in enumerate(lines):
         if d.get("kind") == "call-journal" and isinstance(d.get("runId"), str):
             latest[d["runId"]] = d
+            st = d.get("startTime")
+            seg_latest[(d["runId"], st if isinstance(st, int) and not isinstance(st, bool) else None)] = d
             if d.get("status") in rr.TERMINAL_STATUSES:
                 terminal.add(d["runId"])
                 terminal_at[d["runId"]] = i
+                terminal_starts.setdefault(d["runId"], set()).add(st)
 
-    folded = already = unchanged = warnings = held = 0
-    gate = []  # [(bool, why)]: _fold_role_gate, read once, at the first segment there is to write
+    folded = already = unchanged = warnings = held = seg_held = 0
+    gate = []  # [(bool, why)]: _fold_gate for role-call, read once, at the first segment there is to write
+    seg_gate = []  # [(bool, why)]: _fold_gate for a resumed segment's call-journal (p57-4), read once likewise
 
     def warn(msg):
         nonlocal warnings
@@ -10711,6 +10742,60 @@ def cmd_fold_journals(args) -> int:
         jmode = _journal_args(journal).get("mode")
         return b.get("call") or (jmode if isinstance(jmode, str) and jmode else "task")
 
+    def journal_fields(run_id, who, b, journal):
+        """(mode, the call-journal fields) of a journal, as today's fold writes them; a bad int is WARNed and dropped."""
+        mode = call_of(b, journal)
+        fields = {"runId": run_id, "status": journal.get("status"), "mode": mode}
+        for key, field in JOURNAL_INTS:
+            if key not in journal:
+                continue
+            v = journal[key]
+            if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+                fields[field] = v
+            else:
+                warn(f"{who}: {key} {v!r} is not an integer >= 0; dropped from the fold")
+        return mode, fields
+
+    def same_as(prev, task, fields):
+        """The writer's own test (_same_fold): the kind fields and task, ts and host aside."""
+        return prev is not None and prev.get("task") == task and \
+            {k: v for k, v in prev.items() if k not in rr.COMMON} == fields
+
+    def describe(who, mode, fields):
+        nums = " ".join(f"{k}={fields[k]}" for k in ("tokens", "durationMs", "agents") if k in fields)
+        return f"{who} {mode} status={fields['status']}" + (f" {nums}" if nums else "")
+
+    def fold_segment(run_id, b, journal):
+        """p57-4: a terminal runId's resumed segment, from the journal its resume rewrote: True when it printed its own
+        line (folded, would fold or unchanged), False for `already folded` (no int startTime or no status, a segment
+        already terminal, the gate holding it back, or a write the record refused)."""
+        nonlocal folded, unchanged, seg_held
+        task, who = b.get("task"), f"{run_id} [[{b.get('task')}]]"
+        start, status = journal.get("startTime"), journal.get("status")
+        if not isinstance(start, int) or isinstance(start, bool) or not isinstance(status, str) or not status \
+                or start in terminal_starts.get(run_id, ()):
+            return False
+        mode, fields = journal_fields(run_id, who, b, journal)
+        if same_as(seg_latest.get((run_id, start)), task, fields):
+            print(f"unchanged {run_id}")
+            unchanged += 1
+            return True
+        if not seg_gate:
+            seg_gate.append(_fold_gate(args.rollout, slug, args.tasks_dir, _engine_reads_call_segments))
+        if not seg_gate[0][0]:
+            seg_held += 1
+            return False
+        desc = f"{describe(who, mode, fields)} (resumed segment {start})"
+        if args.dry_run:
+            print(f"would fold {desc}")
+        elif rr.emit(slug, "call-journal", task, fields):
+            print(f"folded {desc}")
+        else:
+            warn(f"{who}: the run record refused or could not write the fold (see run_record above)")
+            return False
+        folded += 1
+        return True
+
     def write_roles(run_id, b, journal):
         """One journal segment's role-call lines (_role_calls), through run_record.emit; nothing for a segment
         _role_segment cannot read, or one the record holds already, and nothing but a count while the rollout's engine
@@ -10724,7 +10809,7 @@ def cmd_fold_journals(args) -> int:
         if not calls:
             return
         if not gate:
-            gate.append(_fold_role_gate(args.rollout, slug, args.tasks_dir))
+            gate.append(_fold_gate(args.rollout, slug, args.tasks_dir, _engine_reads_role_call))
         if not gate[0][0]:
             held += 1
             return
@@ -10745,13 +10830,16 @@ def cmd_fold_journals(args) -> int:
         task = b.get("task")
         who = f"{run_id} [[{task}]]"
         if run_id in terminal:
-            print(f"already folded {who}")
-            already += 1
-            # (b) a resume after the call's last fold: its rewritten journal's segment, read silently.
-            if bound_at[run_id] > role_at.get(run_id, terminal_at[run_id]):
-                journal, _jpath = read_journal(run_id, b, quiet)
-                if journal is not None:
-                    write_roles(run_id, b, journal)
+            # a resume after the call's last fold: its rewritten journal, read once and silently, gives the resumed
+            # segment's call-journal line (p57-4) and (b) its role-call lines
+            resumed = bound_at[run_id] > terminal_at[run_id]
+            roles = bound_at[run_id] > role_at.get(run_id, terminal_at[run_id])
+            journal = read_journal(run_id, b, quiet)[0] if resumed or roles else None
+            if not (resumed and journal is not None and fold_segment(run_id, b, journal)):
+                print(f"already folded {who}")
+                already += 1
+            if roles and journal is not None:
+                write_roles(run_id, b, journal)
             continue
         journal, jpath = read_journal(run_id, b, warn)
         if journal is None:
@@ -10761,25 +10849,12 @@ def cmd_fold_journals(args) -> int:
             warn(f"{who}: the journal {jpath} has no status; skipped")
             continue
 
-        mode = call_of(b, journal)
-        fields = {"runId": run_id, "status": status, "mode": mode}
-        for key, field in JOURNAL_INTS:
-            if key not in journal:
-                continue
-            v = journal[key]
-            if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
-                fields[field] = v
-            else:
-                warn(f"{who}: {key} {v!r} is not an integer >= 0; dropped from the fold")
-
-        prev = latest.get(run_id)  # the writer's own test (_same_fold): the kind fields and task, ts and host aside
-        if prev is not None and prev.get("task") == task and \
-                {k: v for k, v in prev.items() if k not in rr.COMMON} == fields:
+        mode, fields = journal_fields(run_id, who, b, journal)
+        if same_as(latest.get(run_id), task, fields):
             print(f"unchanged {run_id}")
             unchanged += 1
             continue
-        nums = " ".join(f"{k}={fields[k]}" for k in ("tokens", "durationMs", "agents") if k in fields)
-        desc = f"{who} {mode} status={status}" + (f" {nums}" if nums else "")
+        desc = describe(who, mode, fields)
         if args.dry_run:
             print(f"would fold {desc}")
             folded += 1
@@ -10795,6 +10870,9 @@ def cmd_fold_journals(args) -> int:
 
     if held:
         print(f"no role-call for {held} segment{'s' if held != 1 else ''}: {gate[0][1]} "
+              "(engine-snapshot.md § Cross-version state)")
+    if seg_held:
+        print(f"no resumed segment for {seg_held} call{'s' if seg_held != 1 else ''}: {seg_gate[0][1]} "
               "(engine-snapshot.md § Cross-version state)")
     verb = "would fold" if args.dry_run else "folded"
     print(f"fold-journals: {slug}: {folded} {verb}, {already} already folded, {unchanged} unchanged, "
@@ -20959,9 +21037,19 @@ def _engine_reads_role_call(rollout_path, rollout_note, tasks_dir):
     the ROLE_CALL_ENGINE line), by _engine_reads_carried's four clauses: no note -> True; finished -> True (no lead of
     it reads its record again, and a Reflection reads it from its own root); unstamped -> the marker in the root an
     unstamped note runs on; stamped -> the marker in its snapshot's copy (a missing one fails closed). fold-journals'
-    gate (_fold_role_gate)."""
+    gate (_fold_gate)."""
     return _engine_reads(rollout_path, rollout_note, tasks_dir, ROLE_CALL_MARK_RE, ROLE_CALL_LACKS,
                          lambda path: _unstamped_verdict(path, ROLE_CALL_MARK_RE, ROLE_CALL_LACKS))
+
+
+def _engine_reads_call_segments(rollout_path, rollout_note, tasks_dir):
+    """(bool, why): the engine that runs this rollout reads call-journal lines per (runId, startTime) segment (its copy
+    has the CALL_SEGMENT_ENGINE line, p57-4), by _engine_reads_carried's four clauses: no note -> True; finished -> True
+    (no lead of it reads its record again, and a Reflection reads it from its own root); unstamped -> the marker in the
+    root an unstamped note runs on; stamped -> the marker in its snapshot's copy (a missing one fails closed).
+    fold-journals' resumed-segment gate (_fold_gate)."""
+    return _engine_reads(rollout_path, rollout_note, tasks_dir, CALL_SEGMENT_MARK_RE, CALL_SEGMENT_LACKS,
+                         lambda path: _unstamped_verdict(path, CALL_SEGMENT_MARK_RE, CALL_SEGMENT_LACKS))
 
 
 def _engine_reads_take_out(rollout_path, rollout_note, tasks_dir):

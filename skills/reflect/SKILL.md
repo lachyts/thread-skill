@@ -152,7 +152,9 @@ close-score.py writes at the chain's Complete (`skills/execute/legs.md` § Compl
 python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py fold-journals --rollout <rollout note path>
 ```
 
-Show its summary line and every `WARN:` line. A non-zero exit is surfaced and the Reflection **goes on**: the score
+Show its summary line and every `WARN:` line, and a `no resumed segment for …` line when the fold prints one (that
+call's resumed Slot is scored as before p57-4 until its rollout's engine reads one line per segment). A non-zero exit
+is surfaced and the Reflection **goes on**: the score
 flags what the missing journals cost (tokens unknown, a Slot ended at its slot-freed).
 
 ### 3. The settings and the repo identity

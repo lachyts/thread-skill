@@ -325,3 +325,12 @@ ignores unknown keys reads `waiting[]`, `next`, `room` and `running` as before) 
 are the Chorus Stage's, cross-version contracts that only widen. An older reader reads the stamps as a pause: it holds
 nothing of the rollout and never lists it, the hand-over's needs-you line is then its one start path, and the move
 rule (engine-snapshot.py's header) reads `paused_for: hand-over` as the engine's own pause, never a move.
+
+The Run record's p57-4 forms. A resumed call's segment (a Workflow resume keeps its runId and rewrites its journal with
+a new startTime) is one more `call-journal` line, keyed by (runId, startTime): an engine from before p57-4 reads one line
+per runId, the latest terminal, so given a second terminal line it would read the resumed segment for both Slots (the
+first Slot active for its whole span, any lead-absent gap after its first call gone unflagged, and its `tokens()` short
+of the first segment's), and `fold-journals`, which runs from any root, writes that line only when the rollout's engine
+reads one line per segment (`_engine_reads_call_segments`: the `CALL_SEGMENT_ENGINE` line, by the role-call gate's
+clauses), else it reads the call `already folded` and prints one `no resumed segment for <n> calls: <why>` line, and
+a later fold writes it once the gate reads True while the journal is still on disk.

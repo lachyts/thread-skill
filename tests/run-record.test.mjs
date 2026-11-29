@@ -1947,6 +1947,31 @@ print(json.dumps({k: [v["status"], v["tokens"]] for k, v in latest.items()}))`, 
   assert.deepEqual(JSON.parse(r.stdout), { w1: ['completed', 900], w2: ['killed', 7], w3: ['completed', 2] })
 })
 
+// p57-4: a resume keeps its runId and rewrites its journal with a new startTime, so the skip is per (runId, startTime).
+test('call-journal folds per segment (p57-4): a resumed segment lands after the first one\'s terminal line; a terminal segment, or a line with no startTime after any terminal line, adds nothing', (t) => {
+  const home = tmpHome(t)
+  const f = path.join(ev(home), 'r.jsonl')
+  const fold = (o) => emitOk(home, ['--rollout', 'r', '--kind', 'call-journal', '--json', JSON.stringify(o)], { env: EV(home) })
+  const count = () => lines(f).length
+  fold({ runId: 'w1', status: 'completed', tokens: 500, startTime: 1000 })
+  fold({ runId: 'w1', status: 'running', tokens: 600, startTime: 2000 })
+  assert.equal(count(), 2, '(i) a non-terminal line for a new segment after another segment\'s terminal line is written')
+  fold({ runId: 'w1', status: 'completed', tokens: 900, startTime: 2000 })
+  assert.equal(count(), 3, '(ii) the resumed segment\'s terminal line lands')
+  fold({ runId: 'w1', status: 'completed', tokens: 999, startTime: 2000 })
+  fold({ runId: 'w1', status: 'completed', tokens: 1, startTime: 1000 })
+  assert.equal(count(), 3, '(iii) a fold for a segment already terminal adds nothing')
+  fold({ runId: 'w1', status: 'completed', tokens: 7 })
+  assert.equal(count(), 3, '(iv) a line with no startTime keeps the runId rule: any terminal line skips it')
+  fold({ runId: 'w2', status: 'running', tokens: 1 })
+  fold({ runId: 'w2', status: 'running', tokens: 1, startTime: 5000 })
+  fold({ runId: 'w2', status: 'completed', tokens: 2 })
+  fold({ runId: 'w2', status: 'completed', tokens: 3, startTime: 6000 })
+  assert.equal(count(), 7, '(v) a no-startTime terminal line holds back no int segment')
+  fold({ runId: 'w2', status: 'running', tokens: 9 })
+  assert.equal(count(), 7, '(vi) and a later no-startTime fold is skipped by any terminal line of the runId')
+})
+
 // p46-2 (ADR 0079 decision 8): one role-call line per role per journal segment, keyed by (runId, startTime, role).
 const ROLE_CALL = {
   runId: 'wf_a', startTime: 1794522596016, call: 'task', role: 'master-review', model: 'fable', effort: 'high',
