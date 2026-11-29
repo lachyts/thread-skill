@@ -358,6 +358,18 @@ python3 "$SCRIPT" clear-pause --rollout "$TMP/pz-rollout.md" >/dev/null \
 # clear-pause also clears a pending request (hard-pause-before-honour edge)
 python3 "$SCRIPT" clear-pause --rollout "$TMP/pz-pending.md" >/dev/null || { echo "FAIL - clear-pause pending exit"; fail=1; }
 refute "reinstate: pending request cleared"  "pause_requested"        "$TMP/pz-pending.md"
+# his soft pause typed by hand beside an engine's own paused: (p54-20): an Engine catch-up's move window and a Lead
+# hand-over's wait both stamp paused: and remove the drain's pause_requested in one save, so a pause_requested beside
+# them is his; the lead's own clear-pause removes the engine's stamps and keeps it
+for pf in catch-up hand-over; do
+  printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\npaused: 2026-07-18T10:00+10:00\npaused_for: %s\npause_requested: true\n---\n\n## Notes\n' \
+    "$pf" > "$TMP/pz-his-$pf.md"
+  python3 "$SCRIPT" clear-pause --rollout "$TMP/pz-his-$pf.md" > "$TMP/pz-his.out" || { echo "FAIL - clear-pause $pf exit"; fail=1; }
+  refute "reinstate ($pf): the engine's paused: cleared"   "paused:"                "$TMP/pz-his-$pf.md"
+  refute "reinstate ($pf): its paused_for cleared"         "paused_for"             "$TMP/pz-his-$pf.md"
+  check  "reinstate ($pf): his pause_requested kept"       "pause_requested: true"  "$TMP/pz-his-$pf.md"
+  check  "reinstate ($pf): … and said so"                  "pause_requested kept"   "$TMP/pz-his.out"
+done
 
 # the retired verbs are gone with no alias (ADR 0030: no stored cursor; resolve and resume-filter lost their
 # last skill reader with the queue)

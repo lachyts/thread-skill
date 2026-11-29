@@ -19471,6 +19471,11 @@ def cmd_clear_pause(args) -> int:
     both here covers the hard-pause-before-honour edge (stamp hand-written while a soft request was
     still pending) so a freshly reinstated rollout doesn't immediately re-pause.
 
+    One exception (p54-20): beside an engine's own `paused:` (an Engine catch-up's move window, _catching_up, or a Lead
+    hand-over's wait, _handing_over) a `pause_requested` is his soft pause typed by hand without execute § Pausing's
+    `--abort`, since every engine writer of that `paused:` removes the drain's request in the same save. It is kept
+    (`paused:` and `paused_for` still go), so the Reinstate's `next` drains it into his pause.
+
     Under `paused_for: sign-off` (ADR 0034) it first checks the queue with the pause ignored: while that would still be
     awaiting sign-off (_awaits_sign_off), it writes nothing, prints `STILL-AWAITING: [[<slug>]]: <gate>` per pending
     gate and exits 3, so a reinstate with a gate unsigned never re-runs the sign-off form.
@@ -19516,8 +19521,14 @@ def cmd_clear_pause(args) -> int:
     if op is not None:
         note.append_line(CATCH_UP_SECTION, f"- {_stamp(_now(args))} not moved at {op['green12']}: cleared at a "
                                            "Reinstate")
+    # His soft pause typed by hand into an engine's own pause (p54-20): every engine writer of a catch-up's or a
+    # hand-over's `paused:` removes the drain's `pause_requested` in the same save, so one beside that `paused:` is his,
+    # and it survives the lead's own Reinstate (its `next` drains it into his pause).
+    his_request = _valued(stamp) and _truthy_flag(note.get("pause_requested")) and \
+        (_catching_up(note) or handing_over)
     note.remove("paused")
-    note.remove("pause_requested")
+    if not his_request:
+        note.remove("pause_requested")
     note.remove(PAUSED_FOR_KEY)
     if ho is not None:
         note.append_line(PAUSE_LOG_SECTION, f"- {_stamp(_now(args))} hand-over: taken by session "
@@ -19533,7 +19544,8 @@ def cmd_clear_pause(args) -> int:
                    ts=at.isoformat() if at else None)
         _event(path.stem, "resumed", None, None, args)
     if note.dirty:
-        print("pause cleared (paused/pause_requested/paused_for removed)" +
+        print(("pause cleared (paused/paused_for removed; his pause_requested kept)" if his_request
+               else "pause cleared (paused/pause_requested/paused_for removed)") +
               (" (dry-run)" if args.dry_run else " [written]"))
     else:
         print("no pause stamp [no-change]")
