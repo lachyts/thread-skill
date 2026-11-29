@@ -1972,6 +1972,24 @@ test('call-journal folds per segment (p57-4): a resumed segment lands after the 
   assert.equal(count(), 7, '(vi) and a later no-startTime fold is skipped by any terminal line of the runId')
 })
 
+// p57-4 (gap 7): a hard pause held until named tasks land carries them as `awaits`.
+test('paused takes awaits (p57-4): 1 to 8 distinct task slugs on mode hard; refused empty, nine, reserved, malformed or on any other mode', (t) => {
+  const home = tmpHome(t)
+  const f = path.join(ev(home), 'r.jsonl')
+  const nine = Array.from({ length: 9 }, (_x, i) => `t${i}`)
+  for (const awaits of [['other-fix'], nine.slice(0, 8)]) emitOk(home, ['--rollout', 'r', '--kind', 'paused', '--json', JSON.stringify({ mode: 'hard', awaits })], { env: EV(home) })
+  assert.deepEqual(lines(f).map((l) => l.awaits.length), [1, 8])
+  const refusedCases = [[{ mode: 'hard', awaits: [] }, 'an empty list'], [{ mode: 'hard', awaits: nine }, 'nine'], [{ mode: 'hard', awaits: ['reviews'] }, 'a reserved slug'],
+    [{ mode: 'hard', awaits: ['Not A Slug'] }, 'a malformed slug'], [{ mode: 'hard', awaits: ['a', 'a'] }, 'a repeat'],
+    ...['soft', 'sign-off', 'catch-up', 'hand-over'].map((mode) => [{ mode, awaits: ['other-fix'] }, `on mode ${mode}`])]
+  for (const [fields, name] of refusedCases) {
+    const r = cli(home, ['emit', '--rollout', 'r', '--kind', 'paused', '--json', JSON.stringify(fields)], { env: EV(home) })
+    assert.equal(r.status, 2, `${name}: ${r.stderr}`)
+    assert.match(r.stderr, /^run_record: refused: paused: /, name)
+  }
+  assert.equal(lines(f).length, 2, 'nothing refused was written')
+})
+
 // p46-2 (ADR 0079 decision 8): one role-call line per role per journal segment, keyed by (runId, startTime, role).
 const ROLE_CALL = {
   runId: 'wf_a', startTime: 1794522596016, call: 'task', role: 'master-review', model: 'fable', effort: 'high',

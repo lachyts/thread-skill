@@ -615,7 +615,11 @@ Subcommands:
   record-pause  `--rollout <note>` (p15-2): right after a hard pause's hand stamp. Requires `paused:` (else exit
               1). Skips everything (`[no-change]`) while the record shows a pause open; otherwise records `paused
               mode=hard` (at the stamp), `slot-freed outcome=stopped` for each linked in_progress note and, for
-              each lane holder, a merge-hold close and `lane-freed release=halt`. Nothing in the vault changes.
+              each lane holder, a merge-hold close and `lane-freed release=halt`. The paused line carries `awaits`
+              (p57-4, _pause_awaits) when a `## Pause log` entry stamped from 15 minutes before `paused:` to 60
+              after states a wait on another task by a wait phrase before its link (`hold until [[x]] lands`; the
+              rule unfinished-rollout.py's `awaited` reads, the rollout's own queue left out): those tasks' units,
+              at most 8. Nothing in the vault changes.
 
   record-entry  `--rollout <note> --by lachy|stage|watchdog|heartbeat|repair|catch-up
               [--cause usage-limit|dead-lead|watchdog]
@@ -1803,7 +1807,8 @@ integrate call's reconciled `integrated` row and the merge; a hand-back restamps
                     stands and no stop is open, and the Mac's last wake is later than the last lead-entry and the
                     latest recorded wake.
   clear-pause       when it removes `paused:`: paused mode=hard at the stamp when the record has no open pause
-                    (a hard pause whose record-pause never ran; mode=hand-over under a Lead hand-over), then resumed. Removing only
+                    (a hard pause whose record-pause never ran, with record-pause's `awaits`, p57-4; mode=hand-over
+                    under a Lead hand-over, with none), then resumed. Removing only
                     pause_requested records nothing; a refusal (STILL-AWAITING) records nothing.
   await-sign-off    paused mode=sign-off when it stamps, unless the record shows a pause open.
   completion-verify (--run) completion-verify {result, rc, sha, attempt, log, followup?}: one per recorded run, a
@@ -4120,6 +4125,103 @@ def _fold_unit(slug: str, index):
         seen.add(target.lower())
         unit, entry, folded = target, index.get(target.lower()), True
     return unit, entry, folded
+
+
+# ---- the waits a Pause log entry states (ADR 0082; moved here from unfinished-rollout.py, p57-4: one copy) -----------
+
+# A wait a log entry states (unfinished-rollout.py's awaited table, and record-pause's `awaits`): a wikilink a wait phrase
+# introduces, the phrases close step 2 reads in THREAD.md ("until [[x]] lands", "once [[x]] lands", "waits on [[x]]",
+# "waiting for [[x]]"), a run of links joined by `,`, `&`, `and` or `or` included. The engine's own lines name the
+# rollout's own tasks with no such phrase (a sign-off's `awaiting sign-off: [[a]] (gate-pending), [[b]] (depends on
+# [[a]])`, a hard pause's in-flight calls; a room stop holds no link), so a task that leaves the queue is never read from
+# them as a wait.
+WAIT_PHRASE_RE = re.compile(r"\b(?:until|once|(?:wait|waits|waiting)\s+(?:on|for))\s+(?=\[\[)", re.I)
+# A link with the held wait's mark right after it (close step 4's one held form, `waits on [[x]] (held: <why>)`).
+WAIT_LINK_RE = re.compile(r"\[\[([^\]]+?)\]\](?:\s*\(held:\s*([^)]+?)\s*\))?")
+WAIT_JOIN_RE = re.compile(r"\s*(?:,|&|\band\b|\bor\b)\s*(?=\[\[)", re.I)
+# repair § 5's clean defer, on the rollout's `## Notes`: `- <date> repair: [[<slug>]] deferred: <reason>`, matched on the
+# link's target (an alias or a heading after it allowed), as RACE_DECIDED_RE matches its line.
+DEFERRED_RE = re.compile(r"repair:\s*\[\[([^\]|#^\\]+)[^\]]*\]\]\s*deferred\b", re.I)
+# A log section's list item (a `-`, `*`, `+` or numbered line); anything else continues the item above it.
+LOG_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
+# The `## Pause log` entries a hard pause's `awaits` reads (p57-4): those whose first stamp falls from 15 minutes before
+# its `paused:` stamp to 60 minutes after (Chorus's PAUSE_WINDOW numbers), so an entry of another pause is never read.
+PAUSE_ENTRY_WINDOW = (15, 60)
+AWAITS_MAX = 8   # run_record.py's paused `awaits`: 1 to 8 task slugs
+
+
+def _log_entries(text: str):
+    """A log section's entries: each list item with its continuation lines, joined by one space."""
+    out = []
+    for line in text.split("\n"):
+        if LOG_ITEM_RE.match(line) or not out:
+            out.append(line.strip())
+        elif line.strip():
+            out[-1] = f"{out[-1]} {line.strip()}".strip()
+    return [e for e in out if e]
+
+
+def _entry_waits(entry: str):
+    """(slug, held) for each wait one log entry states (WAIT_PHRASE_RE), in order; held is the `<why>` of a
+    `(held: <why>)` right after the link, else None."""
+    out = []
+    for m in WAIT_PHRASE_RE.finditer(entry):
+        link = WAIT_LINK_RE.match(entry, m.end())
+        while link is not None:
+            slug = _wikilink_slug(link.group(1))
+            if slug:
+                out.append((slug, link.group(2)))
+            join = WAIT_JOIN_RE.match(entry, link.end())
+            link = WAIT_LINK_RE.match(entry, join.end()) if join is not None else None
+    return out
+
+
+def _deferred_out(note) -> set:
+    """The lowercased slugs the rollout's `## Notes` records as deferred out of it (repair § 5): his decline."""
+    return {(_wikilink_slug(m.group(1)) or "").lower() for m in DEFERRED_RE.finditer(note.section_text("## Notes"))}
+
+
+def _foreign_waits(waits, stem, linked, note, index):
+    """The (slug, held) of `waits` that are no part of the rollout's own queue: never the rollout itself (`stem`), one
+    of its `linked` tasks ((path, Note) from _scan), a name a fold tombstone resolves to one of them (a tombstone carries
+    no `rollout:`, schedule step 4.5, so a name is checked again once folded, _fold_unit over `index`), or a task its
+    `## Notes` records as `repair: [[<slug>]] deferred` (his decline, which a later read must not undo). In order."""
+    skip = {stem.lower()} | {p.stem.lower() for p, _n in linked} | _deferred_out(note)
+    return [(s, why) for s, why in waits if s.lower() not in skip and _fold_unit(s, index)[0].lower() not in skip]
+
+
+def _pause_awaits(rollout_path, note, tasks_dir, stamp):
+    """A hard pause's `awaits` (p57-4): the tasks the rollout's `## Pause log` says it is held until land. Nothing when
+    `stamp` (its `paused:`) does not parse; else the entries whose first ISO stamp falls in PAUSE_ENTRY_WINDOW around it
+    (an entry with no aware stamp is never read), their waits (_entry_waits) in log order, the rollout's own queue left
+    out (_foreign_waits), each followed through a fold tombstone to its unit (_fold_unit), through
+    run_record.normalise_slug (a refused one dropped), named once, at most AWAITS_MAX."""
+    at = _parse_ts(stamp)
+    if at is None:
+        return []
+    mid = at.timestamp() / 60
+    lo, hi = mid - PAUSE_ENTRY_WINDOW[0], mid + PAUSE_ENTRY_WINDOW[1]
+    waits = []
+    for entry in _log_entries(note.section_text(PAUSE_LOG_SECTION)):
+        m = ISO_STAMP_RE.search(entry)
+        t = _iso_minutes(m.group(0)) if m else None
+        if t is not None and lo <= t <= hi:
+            waits += _entry_waits(entry)
+    if not waits:
+        return []
+    try:
+        linked, index = _scan(rollout_path, tasks_dir)
+    except (OSError, ValueError):
+        return []
+    rr, out = _run_record(), []
+    for slug, _why in _foreign_waits(waits, rollout_path.stem, linked, note, index):
+        try:
+            unit = rr.normalise_slug(_fold_unit(slug, index)[0], "task")
+        except rr.Refused:
+            continue
+        if unit not in out and unit not in rr.RESERVED:
+            out.append(unit)
+    return out[:AWAITS_MAX]
 
 
 def _dep_status(slug: str, index):
@@ -13813,8 +13915,13 @@ def cmd_record_pause(args) -> int:
         print(f"{ro}: pause already recorded [no-change]")
         return 0
     at = _parse_ts(stamp)
-    _event(ro, "paused", None, {"mode": "hard"}, args, ts=at.isoformat() if at else None)
-    freed = _record_hard_stop(ro, rollout_path, Path(os.path.expanduser(args.tasks_dir)), args, state)
+    tasks_dir = Path(os.path.expanduser(args.tasks_dir))
+    fields = {"mode": "hard"}
+    awaits = _pause_awaits(rollout_path, rollout_note, tasks_dir, stamp)  # p57-4: the tasks his pause waits on
+    if awaits:
+        fields["awaits"] = awaits
+    _event(ro, "paused", None, fields, args, ts=at.isoformat() if at else None)
+    freed = _record_hard_stop(ro, rollout_path, tasks_dir, args, state)
     print(f"{ro}: hard pause recorded ({', '.join(freed) or 'nothing in flight'})"
           + (" (dry-run)" if args.dry_run else ""))
     return 0
@@ -19626,8 +19733,11 @@ def cmd_clear_pause(args) -> int:
         state = _record_state(path.stem)
         if state is None or not state["paused"]:
             at = _parse_ts(stamp)
-            _event(path.stem, "paused", None, {"mode": HAND_OVER if handing_over else "hard"}, args,
-                   ts=at.isoformat() if at else None)
+            fields = {"mode": HAND_OVER if handing_over else "hard"}
+            awaits = [] if handing_over else _pause_awaits(path, note, Path(os.path.expanduser(args.tasks_dir)), stamp)
+            if awaits:
+                fields["awaits"] = awaits  # p57-4: as record-pause would have written it
+            _event(path.stem, "paused", None, fields, args, ts=at.isoformat() if at else None)
         _event(path.stem, "resumed", None, None, args)
     if note.dirty:
         print(("pause cleared (paused/paused_for removed; his pause_requested kept)" if his_request

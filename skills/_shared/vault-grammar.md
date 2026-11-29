@@ -98,7 +98,8 @@ no stamp; `started:` and `started_unattended:` are other keys.
   `hand-over --manual`), `lifted (<why>)` (`next`), `not handed over (<why>)` (`hand-over --abort`) and `taken by
   session <id | none>` (`clear-pause`). The open hand-over runs from the last `draining` line until one of the last
   three. No line holds a wikilink: `_schedule_positions` ranks the first wikilink on any list line (a `## Pause log`
-  above `## Queue` would reorder the queue), and `unfinished-rollout.py`'s wait-phrase reader reads links there.
+  above `## Queue` would reorder the queue), and the wait-phrase reader (`reconcile-rollout.py`'s `_entry_waits`, read
+  by `unfinished-rollout.py awaited` and by `record-pause` for a hard pause's `awaits`, p57-4) reads links there.
 
 ## Hold until
 

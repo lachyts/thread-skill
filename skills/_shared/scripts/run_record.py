@@ -200,7 +200,10 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
   paused             mode (soft | hard | sign-off: reconcile-rollout.py await-sign-off, the queue left only gates for
                      Lachy and closed, ADR 0034 | catch-up: `next` drained an Engine catch-up, p54-14, the engine's own
                      pause, never his | hand-over: `next` drained a Lead hand-over, or stamped its `paused:` at the
-                     drain's bound, p55-5, ADR 0085, the engine's own pause, never his)
+                     drain's bound, p55-5, ADR 0085, the engine's own pause, never his); awaits? (p57-4, on mode
+                     hard only: 1 to 8 distinct task slugs, none reserved, the tasks his pause is held until land,
+                     read from the rollout's `## Pause log` entry by its wait phrases, `hold until [[x]] lands`;
+                     the ledger prices such a pause as other/dependency, never his own pause)
   resumed            (no fields)
   hold-started       hold (merge | git-env | race)
   hold-ended         hold (merge | git-env | race)
@@ -1172,15 +1175,15 @@ def _short(n):
     return check
 
 
-def _slugs(lo, hi):
+def _slugs(lo, hi, noun="rollout"):
     def check(v):
         if not isinstance(v, list) or not lo <= len(v) <= hi:
-            return "a list of %d to %d rollout slugs" % (lo, hi)
+            return "a list of %d to %d %s slugs" % (lo, hi, noun)
         for x in v:
             if not isinstance(x, str) or not SLUG_RE.fullmatch(x) or x in RESERVED:
-                return "a list of rollout slugs ([a-z0-9][a-z0-9._-]*, none reserved)"
+                return "a list of %s slugs ([a-z0-9][a-z0-9._-]*, none reserved)" % noun
         if len(set(v)) != len(v):
-            return "a list of distinct rollout slugs"
+            return "a list of distinct %s slugs" % noun
         return None
     return check
 
@@ -1940,7 +1943,8 @@ KINDS = {
     "lane-freed": (True, {"release": _enum("merge", "set-aside", "reject", "halt", "origin")},
                    {"path": _str, "triggers": _strlist, "conflict": _bool, "origin": _str}),
     "merged": (True, {}, {"pr": _pr, "readOnly": _bool, **CALL_END}),
-    "paused": (False, {"mode": _enum("soft", "hard", "sign-off", "catch-up", "hand-over")}, {}),
+    "paused": (False, {"mode": _enum("soft", "hard", "sign-off", "catch-up", "hand-over")},
+               {"awaits": _slugs(1, 8, "task")}),
     "resumed": (False, {}, {}),
     "hold-started": (False, {"hold": _enum(*HOLDS)}, {}),
     "hold-ended": (False, {"hold": _enum(*HOLDS)}, {}),
@@ -2302,6 +2306,8 @@ def _check_fields(kind, fields):
         raise Refused("inert-proof-failed: readers is empty only beside an error (a failed proof names its reader)")
     elif kind == "stopped":
         _check_stopped(fields)
+    elif kind == "paused" and "awaits" in fields and fields["mode"] != "hard":
+        raise Refused("paused: awaits is only on mode hard (his pause held until a named task lands, p57-4)")
     elif kind == "suite-ended":
         if "timeout" in fields and fields["outcome"] != "timeout":
             raise Refused("suite-ended: timeout is only on outcome timeout")

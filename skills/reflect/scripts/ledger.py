@@ -42,7 +42,10 @@ The model. The ledger prices the hours each cause class cost, ranked by cause, n
   (score.py's open-interval flags, and one per open stop).
 - Pauses. Lachy's own pause (`paused` mode soft or hard .. `resumed`) is subtracted from every class and reported in
   `other` as `pause`. A sign-off pause is not his pause: run_record's catalogue and ADR 0034 make it the queue closed with
-  only gates left, so it is priced as stalls/gate.
+  only gates left, so it is priced as stalls/gate. A hard pause whose `paused` line carries `awaits` (p57-4: held until
+  the named tasks land, as its Pause log entry says) is subtracted from every class exactly as his pause is, and
+  reported in `other` as `dependency`, never `pause` and never a `pause` lead. Window: each pause's part inside the
+  live span alone.
 - The absent lead (p57-1). A sign of the lead's life is any record line but NOT_LIVE_KINDS and an inferred `stopped`
   line, a line stamped at its call's end counting at its `reconciledAt` when that is later: run_record's stop model, as
   reconcile-rollout.py's _stop_state reads it (its NOT_LIVE_KINDS is the one copy; tests/reflect-ledger.test.mjs pins
@@ -669,11 +672,14 @@ def measure(slug, lines, since, until, is_live):
     # does a Lead hand-over's (p55-5).
     catchup = win([(p["start"], p["end"]) for p in sc.pauses if p["mode"] == "catch-up"])
     handover = win([(p["start"], p["end"]) for p in sc.pauses if p["mode"] == "hand-over"])
-    his = subtract(subtract(own, catchup), handover)
+    # p57-4: a hard pause held until named tasks land (its `awaits`) is a dependency wait; it stays in `own` too
+    awaiting = win([(p["start"], p["end"]) for p in sc.pauses if p["mode"] == "hard" and p.get("awaits")])
+    his = subtract(subtract(subtract(own, catchup), handover), awaiting)
     m.add("other", "pause", his)
     m.lead("pause", his)
     m.add("other", "catch-up", catchup)
     m.add("other", "hand-over", handover)
+    m.add("other", "dependency", awaiting)
 
     def clean(iv):
         return subtract(win(iv), own)

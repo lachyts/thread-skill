@@ -680,6 +680,46 @@ setfm pz pause_requested true
 rrs clear-pause --rollout "$V/pz.md" >/dev/null
 ok "$(since pz "$M")" "" "removing only pause_requested records nothing"
 
+echo "== 14b. (p57-4) a hard pause held until another task lands records it as the pause's awaits"
+# plog <rollout> <entry lines...>: a `## Pause log` section, one entry per argument
+plog() { local r=$1; shift; section "$r" "$(printf '## Pause log\n\n'; printf -- '- %s\n' "$@")"; }
+AUDIT_ENTRY="2026-10-05T13:00+00:00 hard pause at Lachy's word (\"wait until the merge-script fix lands\"): hold until [[other-fix]] lands, so the reinstate cuts a fresh engine snapshot carrying it. In flight: none"
+awaits() { since "$1" 0 'd.get("awaits")' | cut -d' ' -f1; }   # the first line's awaits: the paused line's
+pausecase() {  # pausecase <rollout> <paused stamp> <entry...>: a rollout with that Pause log, record-pause run on it
+  local r=$1 at=$2; shift 2
+  mkro "$r" "parallel_ceiling: 2" "paused: $at"; plog "$r" "$@"
+  rrs record-pause --rollout "$V/$r.md" --tasks-dir "$V" >/dev/null
+}
+pausecase aw1 2026-10-05T13:00+00:00 "$AUDIT_ENTRY"
+ok "$(awaits aw1)" '["other-fix"]' "the audit's entry: awaits [other-fix]"
+pausecase aw2 2026-10-05T13:00+00:00 "2026-10-05T13:00+00:00 hard pause: see [[other-fix]] and [[thread-skill-p9-1]]"
+ok "$(awaits aw2)" null "an entry that only links: no awaits"
+mkro aw3 "parallel_ceiling: 2" "paused: 2026-10-05T13:00+00:00"
+mkt own-task aw3 open; mkt tomb - merged 'merged_into: "[[own-task]]"'
+section aw3 "- 2026-10-05 repair: [[dfr]] deferred: his call"
+plog aw3 "2026-10-05T13:00+00:00 hold until [[own-task]] lands, once [[tomb]] lands and waiting for [[dfr]]"
+rrs record-pause --rollout "$V/aw3.md" --tasks-dir "$V" >/dev/null
+ok "$(awaits aw3)" null "its own task, a tombstone folded into it and a deferred task: no awaits"
+pausecase aw4 2026-10-05T13:00+00:00 "2026-10-05T13:05+00:00 hold until [[a-fix]], [[b-fix]] and [[c-fix]] land"
+ok "$(awaits aw4)" '["a-fix","b-fix","c-fix"]' "a run of links: each, in order"
+pausecase aw5 2026-10-05T13:00+00:00 "2026-10-05T11:00+00:00 hold until [[other-fix]] lands"
+ok "$(awaits aw5)" null "an entry stamped two hours before paused: is another pause's"
+pausecase aw6 true "2026-10-05T13:00+00:00 hold until [[other-fix]] lands"
+ok "$(awaits aw6)" null "paused: true reads no entry"
+mkro aw7 "parallel_ceiling: 2" "paused: 2026-10-05T13:00+00:00"; plog aw7 "$AUDIT_ENTRY"
+rrs clear-pause --rollout "$V/aw7.md" --tasks-dir "$V" >/dev/null
+ok "$(since aw7 0 '[d["kind"], d.get("mode"), d.get("awaits")]')" '["paused","hard",["other-fix"]] ["resumed",null,null]' \
+  "clear-pause's catch-up line for a hard pause whose record-pause never ran carries it"
+mkro aw8 "parallel_ceiling: 2" "pause_requested: true"; mkt aw8-t aw8 done
+plog aw8 "2026-10-05T09:20+00:00 hold until [[other-fix]] lands"
+rrs next --rollout "$V/aw8.md" --tasks-dir "$V" --running "" --now "$NOW" >/dev/null
+ok "$(since aw8 0 '[d["kind"], d.get("mode"), d.get("awaits")]' | cut -d' ' -f1)" '["paused","soft",null]' "a soft pause drained by next: no awaits"
+mkro aw9 "parallel_ceiling: 2"; mkt g9 aw9 gate-pending "owner: lead"
+printf '\n## Gated inputs (awaiting sign-off)\n\n- spend: one run — cap 5 USD\n' >> "$V/g9.md"
+plog aw9 "2026-10-05T10:00+00:00 hold until [[other-fix]] lands"
+rrs await-sign-off --rollout "$V/aw9.md" --tasks-dir "$V" --now "$NOW" >/dev/null 2>&1
+ok "$(since aw9 0 '[d["kind"], d.get("mode"), d.get("awaits")]' | tr ' ' '\n' | grep -c '"paused","sign-off",null')" 1 "a sign-off pause: no awaits"
+
 echo "== 20. a carry frees the stalled Slot in the old record and carries it to the new"
 mkro cr "parallel_ceiling: 2" "pause_requested: true"
 mkt w cr in_progress

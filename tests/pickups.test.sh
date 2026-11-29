@@ -13,7 +13,8 @@
 #           line's kind, a note schedule step 1 never takes held (archived, not a task, a decisions task); a fold
 #           tombstone named once by its unit; its exit 2s; read-only; a task deferred out of the rollout (his decline)
 #           and the engine's own sign-off line never read as a wait (A6); a dependency on the rollout's own folded
-#           unit is its own queue (A7); a Pause log's held wait read back, a later plain wait lifting it (A8)
+#           unit is its own queue (A7); a Pause log's held wait read back, a later plain wait lifting it (A8); and
+#           record-pause's `awaits` agreeing with it (A9, p57-4: one wait-phrase rule)
 # Temp vaults, temp git repos with literal origin URLs (only `git remote get-url` reads them), a stub HOME and the Run
 # record in temp. No vault, no network. bash 3.2-compatible (macOS).
 set -uo pipefail
@@ -492,6 +493,20 @@ aw --task w-held --rollout ro-h
 ok "$(printf '%s\n' "$out" | head -1)" "held w-held (not yet)" "A8: … held when --task names it first"
 aw --task w-held
 ok "$out" "unstarted w-held (Demo)" "A8: … and only a --rollout's Pause log holds it"
+
+# A9 (p57-4): the agreement pin. record-pause reads the same wait-phrase rule (reconcile-rollout.py's _entry_waits, its
+# one copy) for a hard pause's `awaits`: on the audit's entry and a link-only one, the slugs it records are the ones
+# `awaited --rollout` prints.
+BODY=$'## Pause log\n\n- 2026-11-07T15:29+11:00 hard pause at Lachy\'s word ("wait until the merge-script fix lands"): hold until [[a9-fix]] lands, so the reinstate cuts a fresh engine snapshot carrying it. In flight: none\n- 2026-11-07T15:40+11:00 see [[a9-other]] for the context' \
+  mkro ro-a9 'paused: 2026-11-07T15:29+11:00'
+mkt a9-fix -; mkt a9-other -
+aw --rollout ro-a9
+awaited_slugs=$(printf '%s\n' "$out" | awk '{print $2}' | paste -sd, -)
+HOME="$H" python3 "$root/skills/execute/scripts/reconcile-rollout.py" record-pause --rollout "$T/ro-a9.md" --tasks-dir "$T" >/dev/null
+recorded=$(python3 -c 'import json, sys; print(",".join(next(d for d in map(json.loads, open(sys.argv[1])) if d["kind"] == "paused").get("awaits") or []))' \
+  "$THREAD_EVENTS_DIR/ro-a9.jsonl")
+ok "$awaited_slugs" "a9-fix" "A9: awaited reads the audit's entry's wait, never the link-only entry's"
+ok "$recorded" "$awaited_slugs" "A9: record-pause records the same slugs as the pause's awaits"
 
 [ "$fail" = 0 ] && echo "pickups: ALL PASS" || echo "pickups: SOME FAILED"
 exit "$fail"

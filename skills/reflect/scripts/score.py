@@ -1170,6 +1170,8 @@ class Score:
             elif kind == "paused":
                 if pause is None:
                     pause = {"mode": d.get("mode"), "start": t, "end": None}
+                    if isinstance(d.get("awaits"), list) and d["awaits"]:
+                        pause["awaits"] = d["awaits"]  # p57-4: a hard pause held until these tasks land
                     self.pauses.append(pause)
             elif kind == "resumed":
                 if pause is not None:
