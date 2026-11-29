@@ -262,7 +262,8 @@ test('C1 (p57-4): a completion suite\'s slot wait is load/slot-wait and its run 
   plant(h, cases)
   const b = ledgerCli(h, LSINCE, LUNTIL)
   priced(b, cases)
-  assert.deepEqual([b.row.other['completion-verify'], b.row.events['suite-unfinished']], [0.333, 1], JSON.stringify(b.row))
+  // the run's hours are checked per rollout above (priced); the row adds the one unfinished suite's count
+  assert.equal(b.row.events['suite-unfinished'], 1, JSON.stringify(b.row))
   // CLAUDE.md's review rule 2: the same suite wholly before since adds nothing to any sum or count
   const w = setup(t)
   plant(w, [['c-before', completion('04', 'green')], ['c-before-open', completion('03', null)]])

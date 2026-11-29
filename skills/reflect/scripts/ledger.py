@@ -633,7 +633,8 @@ def own_waits(lines, hi):
         end = hi
         for t2, _n2, d2 in lines[i + 1:]:
             kind = d2.get("kind")
-            other = kind == "lead-wait" and (d2.get("reason") or "").strip() != reason
+            r2 = d2.get("reason")
+            other = kind == "lead-wait" and (r2.strip() if isinstance(r2, str) else "") != reason
             if kind in RR.LEAD_WAIT_ENDS or other:
                 end = t2
                 break

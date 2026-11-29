@@ -10795,7 +10795,8 @@ def cmd_fold_journals(args) -> int:
         if d.get("kind") == "call-journal" and isinstance(d.get("runId"), str):
             latest[d["runId"]] = d
             st = d.get("startTime")
-            seg_latest[(d["runId"], st if isinstance(st, int) and not isinstance(st, bool) else None)] = d
+            st = st if isinstance(st, int) and not isinstance(st, bool) else None
+            seg_latest[(d["runId"], st)] = d
             if d.get("status") in rr.TERMINAL_STATUSES:
                 terminal.add(d["runId"])
                 terminal_at[d["runId"]] = i
