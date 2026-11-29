@@ -358,18 +358,35 @@ python3 "$SCRIPT" clear-pause --rollout "$TMP/pz-rollout.md" >/dev/null \
 # clear-pause also clears a pending request (hard-pause-before-honour edge)
 python3 "$SCRIPT" clear-pause --rollout "$TMP/pz-pending.md" >/dev/null || { echo "FAIL - clear-pause pending exit"; fail=1; }
 refute "reinstate: pending request cleared"  "pause_requested"        "$TMP/pz-pending.md"
-# his soft pause typed by hand beside an engine's own paused: (p54-20): an Engine catch-up's move window and a Lead
-# hand-over's wait both stamp paused: and remove the drain's pause_requested in one save, so a pause_requested beside
-# them is his; the lead's own clear-pause removes the engine's stamps and keeps it
-for pf in catch-up hand-over; do
+# paused:, paused_for and pause_requested beside an engine's own pause (p54-20), by the Run record's open paused line:
+# an Engine catch-up's move window (next records mode=catch-up) and a Lead hand-over's wait (no open line: his side)
+# stamp paused: and remove the drain's pause_requested in one save, so one beside them is his soft pause and clear-pause
+# keeps it; his hard pause stamped by hand over a catch-up's drain, record-pause run first (mode=hard), leaves the same
+# note, but there the request is the drain's and goes (the hard-pause-before-honour edge across the exception)
+while read -r pf rec want; do
+  ro="pz-his-$pf-$rec"
   printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\npaused: 2026-07-18T10:00+10:00\npaused_for: %s\npause_requested: true\n---\n\n## Notes\n' \
-    "$pf" > "$TMP/pz-his-$pf.md"
-  python3 "$SCRIPT" clear-pause --rollout "$TMP/pz-his-$pf.md" > "$TMP/pz-his.out" || { echo "FAIL - clear-pause $pf exit"; fail=1; }
-  refute "reinstate ($pf): the engine's paused: cleared"   "paused:"                "$TMP/pz-his-$pf.md"
-  refute "reinstate ($pf): its paused_for cleared"         "paused_for"             "$TMP/pz-his-$pf.md"
-  check  "reinstate ($pf): his pause_requested kept"       "pause_requested: true"  "$TMP/pz-his-$pf.md"
-  check  "reinstate ($pf): … and said so"                  "pause_requested kept"   "$TMP/pz-his.out"
-done
+    "$pf" > "$TMP/$ro.md"
+  case "$rec" in
+    hard) python3 "$SCRIPT" record-pause --rollout "$TMP/$ro.md" --tasks-dir "$TMP" >/dev/null ;;
+    none) ;;
+    *) python3 "$HERE/../../_shared/scripts/run_record.py" emit --rollout "$ro" --kind paused --json "{\"mode\": \"$rec\"}" ;;
+  esac || { echo "FAIL - $ro: record line not written"; fail=1; }
+  python3 "$SCRIPT" clear-pause --rollout "$TMP/$ro.md" > "$TMP/pz-his.out" || { echo "FAIL - clear-pause $ro exit"; fail=1; }
+  refute "reinstate ($ro): the paused: cleared"   "paused:"     "$TMP/$ro.md"
+  refute "reinstate ($ro): its paused_for cleared" "paused_for"  "$TMP/$ro.md"
+  if [ "$want" = kept ]; then
+    check  "reinstate ($ro): his pause_requested kept"      "pause_requested: true"  "$TMP/$ro.md"
+    check  "reinstate ($ro): … and said so"                 "pause_requested kept"   "$TMP/pz-his.out"
+  else
+    refute "reinstate ($ro): the drain's pause_requested removed" "pause_requested"  "$TMP/$ro.md"
+    check  "reinstate ($ro): … and said so" "paused/pause_requested/paused_for removed" "$TMP/pz-his.out"
+  fi
+done <<'ROWS'
+catch-up catch-up kept
+hand-over none kept
+catch-up hard removed
+ROWS
 
 # the retired verbs are gone with no alias (ADR 0030: no stored cursor; resolve and resume-filter lost their
 # last skill reader with the queue)
