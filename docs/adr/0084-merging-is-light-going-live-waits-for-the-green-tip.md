@@ -144,6 +144,8 @@ Engine snapshot lacks the release and one of the phase's engine fixes, so they s
 to, or at once when the release changed no engine code. The wait is bounded at 160 minutes from the release's merge
 (past it the tasks start on the old snapshot), writes nothing and never halts (`reconcile-rollout.py`'s Speed fix hold
 docstring holds the rule).
+The body below was settled against the third review round of PR #413 (15 findings) by p54-21, docs only: each addition
+names the task that built it.
 Phase 54 builds the rest.
 
 ## Context
@@ -179,6 +181,12 @@ queue, and never while the default branch is red.
 **d2. Everything waits, his own sessions included.** Asked whether only rollouts should wait, he picked "Everything
 waits": one rule, nothing runs from a commit the full suite has not passed.
 
+The Primary checkout is never ahead of origin by design (a close-out commits in a scratch worktree, and a guard refuses
+a commit on its default branch: ADR 0078 d3, p45-1 and p45-2), so stopping at the Green tip never leaves it diverged,
+and the repair of a diverged one (ADR 0078 d4) resets to the Green tip, never past it. A version-cache install has no
+git Primary, so nothing there follows a Green tip (no snapshot is cut, no checkout is moved): it is out of scope
+(p54-6).
+
 - Rejected: only rollouts wait (his sessions' skills and hooks would run code the slow tests had not checked).
 
 **d3. The checks before a merge are light.** Two rulings, both his:
@@ -193,6 +201,13 @@ waits": one rule, nothing runs from a commit the full suite has not passed.
   a fix is filed. It never reaches a running engine. A task's own tree is still cut from the default branch's tip, so
   later tasks build on the break until its fix lands, which is why that fix goes first.
 
+Both rulings are light for every PR, not only a rollout's. A PR that merges outside the Integration lane (a session's
+own PR, a landing PR that carries code) has no Mac verify, so its merge waited on neither macOS (the job ran on,
+unrequired, from 2026-11-16 until p54-2, #422) nor, from p54-1 (#416), the Slow tier. Until the Green tip was live
+(p54-5 #417, p54-6 #425) such a merge was live within minutes with neither required of it; since then d1 covers it, so
+"It never reaches a running engine" holds from p54-6. The Mac's verify kept the Slow tier for a rollout's merges until
+p54-8 (Decided for you 1).
+
 **d4. Speed fixes go first, and the rest of Thread's queue waits for them.** A **Speed fix** is a task filed against a
 measured cause of rollout time lost (a Time-lost ledger line, a suite audit's ranked change, a stall audit's cause).
 He picked "Stop the rest by default", and said what the stop is for:
@@ -202,8 +217,20 @@ He picked "Stop the rest by default", and said what the stop is for:
 > quickly as possible."
 
 A Speed fix phase holds every other task of the project's queue until its releasing task lands: its last task, unless
-the phase names an earlier one. The hold is made at schedule, releases by itself, and never asks him. A red default
-branch's fix is never held by it, and a hold whose releasing task is set aside shows on his needs-you list.
+the phase names an earlier one. The hold is made at schedule, releases by itself, and asks nothing of him itself; the
+one wait on him it keeps is a gate (below). A red default branch's fix is never held by it.
+
+As built by p54-13 (`skills/_shared/vault-grammar.md` § Speed fix hold is the one copy of the reach and the let-go),
+Speed fixes never hold each other: a task that carries the mark, a phase's releasing task (a Speed fix itself or not),
+anything either depends on, and every task of a Speed fix phase in play are never held, by their own phase's hold or
+another's. So two Speed fix phases order among themselves by priority and row and cannot deadlock, and a phase's own
+tasks order by their `depends-on:` and priority alone. A hold whose release cannot land lets go: when its releasing
+task, or a task that one depends on, is set aside with its automatic retries spent, or leaves the queue, the hold
+releases itself with a Run record line. In that case the queue does not wait on him: the set-aside task is asked of
+him as any other is, and the hold is not. The gate is the exception to "asks nothing of him": a gate-pending
+releasing task, or a gate-pending task it depends on, never lets the hold go (a gate has no automatic retries, and the
+Standing approval may still sign it), so the held queue waits until he or the Standing approval signs the gate, or he
+defers the task, which leaves the queue and lets the hold go.
 
 - Rejected: first in line with no stop (the fix shares the lane and lands later); a stop only when a week's reading
   shows rollouts slow (he wants it whenever a measured fix exists).
@@ -215,9 +242,10 @@ branch's fix is never held by it, and a hold whose releasing task is set aside s
 > pause on something and/or stop the rollout and then restart it again with this new code, then I want to have a
 > system like that … even if there's a bit of extra admin in stopping and starting them."
 
-Once a Speed fix in the engine's own code is live at the Green tip, each running rollout makes an **Engine catch-up**: it starts nothing new,
-lets what is running finish, moves onto a fresh Engine snapshot at the Green tip, and carries on. ADR 0043's "nothing
-moves a rollout's snapshot mid-run" now has this one exception.
+Once a Speed fix that changes engine code (a path under `skills/` or `hooks/`, not any change in the engine's repo) is
+live at the Green tip, each running rollout makes an **Engine catch-up**: it starts nothing new, lets what is running
+finish, moves onto a fresh Engine snapshot at the Green tip, and carries on. ADR 0043's "nothing moves a rollout's
+snapshot mid-run" now has this one exception.
 
 ## Decided for you
 
@@ -231,16 +259,27 @@ Calls made in his place, each overturnable:
    full suite on the default branch the safety, so the Mac's check need not repeat it, but only from the day d1 is
    built.
 2. **The Slow tier is declared and derived, never a hand list.** A suite joins it on its measured seconds (today the
-   ten whose macOS median on CI is 180 s or more; `tests/shard-weights.tsv` holds one local number per suite, so the
-   cutoff and its source are the building task's to fix). The map check fails for a script whose only tests are
-   slow. A suite the change itself edits still runs before the merge. A suite red on the default branch twice in four
-   weeks, for breaks the checks before a merge left out, returns to the Fast tier (the red's own record names the
-   suite; an Escape does not). Why: the set must not grow silently, and a diff that points at a suite should run it.
-3. **A red default branch files its fix; it does not revert.** The failed jobs re-run once (a pass then is recorded and
-   files nothing; it is no **Flake**, which is a named test in a rollout's own verifier run), then a fix task is filed
-   and goes first, ahead of a Speed fix phase's hold too, through the writer the completion verifier's fix task uses. Merges continue. Why: nothing live is broken while the
-   Green tip holds, and a revert is new machinery. If a week's reading shows the Green tip trailing for hours, the
-   Reflection proposes revert-first.
+   ten whose macOS median on CI is 180 s or more). The cutoff is the macOS runner's CI median, checked in as
+   `tests/ci-seconds.tsv`: macOS because it is the slowest runner, so the medians spread most at the cutoff, and the
+   default branch's full suite keeps printing them; `tests/shard-weights.tsv`'s local seconds cannot reproduce the
+   set. A suite joins at 180 s and leaves only under 150 s, so one near the line does not swap in and out as medians
+   drift, each swap being an edit to the map (check (j), p54-1). The map check fails for a script whose only tests are
+   slow (check (d), p54-1). A suite the change itself edits still runs before the merge. A suite red on the default
+   branch twice in four weeks, for breaks the checks before a merge left out, returns to the Fast tier (the red's own
+   record names the suite; an Escape does not): p54-18's rule, over p54-7's record of breaks. A return is not made by
+   itself and not by hand: the weekly Reflection files a dated task that drops the suite's `SLOW` entry, and a
+   `RETURNED <test> <date> <reason>` line in the map is the one declared exception to the seconds: it keeps check (j)
+   from asking a returned suite at 180 s or more back, and (j) fails a suite that is both SLOW and RETURNED. The
+   180 s rule holds for every other suite (p54-18). Why: the set must not grow silently, and a diff that points at a
+   suite should run it.
+3. **A red default branch files its fix; it does not revert.** The failed jobs re-run once, and only when the red run
+   is the newest run: with a newer run listed, going or waiting, the red is decided on its one read and that newer run
+   is the re-test, since a re-run would fight it in the workflow's concurrency group (Decided for you 4; p54-7). A pass
+   on the re-run is recorded and files nothing (it is no **Flake**, which is a named test in a rollout's own verifier
+   run); a red confirmed files a fix task that goes first, ahead of a Speed fix phase's hold too, through the writer
+   the completion verifier's fix task uses. Merges continue. Why: nothing live is broken while the Green tip holds,
+   and a revert is new machinery. If a week's reading shows the Green tip trailing for hours, the Reflection proposes
+   revert-first.
 4. **The default branch's full-suite runs coalesce when they queue.** One run goes on and only the newest commit
    waits; a run in flight is never cancelled. Why: one run uses about 65 macOS runner-minutes and GitHub gives 5 macOS
    jobs at once, so about 4.6 runs an hour, fewer than a 10-minute lane can merge. A verdict per commit would let the
@@ -248,11 +287,16 @@ Calls made in his place, each overturnable:
    task names them all. A re-run joins the same group, where it would cancel the newest commit's waiting run or be
    cancelled by it, so only the newest commit's run is re-run (Decided for you 3's one re-run).
 5. **An Engine catch-up drains; it never cuts a task mid-step.** Why: one engine version writes a rollout's records
-   between moves (ADR 0043). A serial chain catches up at its next Leg.
-6. **Only a Speed fix in the engine's own repo causes a catch-up, and a phase drains a rollout once.** The drain is
-   for the phase's releasing task; any other engine Speed fix is taken when nothing of the rollout is running, or at
-   its next Reinstate. Why: a catch-up on every merge, or on each of a phase's tasks, would keep rollouts draining
-   ("within reason", his words), and another project's Speed fix changes no engine.
+   between moves (ADR 0043). A serial chain catches up at its next Leg. The drain is bounded: it waits on what is
+   running for 160 minutes (the Slot p90 on the Run record), never on a stalled task for the length of its stall; past
+   the bound the rollout starts tasks again on its old snapshot and takes the catch-up at its next moment with nothing
+   running (p54-14; `CATCH_UP_DRAIN_MINUTES = 160`).
+6. **Only a Speed fix that changes engine code causes a catch-up, and a phase drains a rollout once.** Engine code is
+   a path under `skills/` or `hooks/` (their tests and fixtures excluded), so a Speed fix in the engine's own repo that
+   edits only tests, CI or docs causes none, nor does an ordinary merge (p54-14). The drain is for the phase's
+   releasing task; any other engine Speed fix is taken when nothing of the rollout is running, or at its next
+   Reinstate. Why: a catch-up on every merge, or on each of a phase's tasks, would keep rollouts draining ("within
+   reason", his words), and another project's Speed fix changes no engine.
 7. **An engine Speed fix reaches every running rollout on the Mac, whatever its project; the hold of d4 covers only
    the fix's own project's queue.** Why: the engine is shared, the queues are not.
 8. **A commit can be made live by hand, on his word only** (a snapshot cut at a named commit). Why: the one case the
@@ -261,11 +305,18 @@ Calls made in his place, each overturnable:
    may want to check is one click away and never a notification (ADR 0075; Chorus builds the line).
 10. **Phase 54's own hold and its catch-up are made by hand**, since it builds the machinery that will make them.
 11. **The Green tip is a ref the default branch's own run moves, guarded by its readers.** It lives outside
-    `refs/heads/`, a reader fetches it by name and takes it only when it is an ancestor of the default branch's tip, a missing or
-    unfetched ref in a repo that publishes one moves nothing (never the branch's tip), and the lead checks that its
-    commit carries a passing run. Why: the job that refreshes his sessions has no GitHub CLI, so the tip must be
-    readable by a plain fetch; and a ruleset cannot guard it, since GitHub refuses the Actions app as a bypass actor
-    on a user-owned repo (tried 2026-11-16).
+    `refs/heads/`, a reader fetches it by name and takes it only when it is an ancestor of the default branch's tip,
+    and a missing or unfetched ref in a repo that publishes one moves nothing (never the branch's tip). A reader tells
+    a repo that publishes one by a fact a failed fetch cannot fake: origin's default tip holds the publishing job in
+    its `full-suite.yml`, or the reader has fetched the ref before and recorded it; every other repo keeps origin's
+    tip. A ref moved to an untested commit, the default branch's own tip included, is not followed: every reader, not
+    only the lead, takes only a commit verified by its `publish the Green tip` run (recorded, or asked of gh), steps
+    back to the newest verified commit before an unverified one, and with none moves nothing (p54-6, `green-tip.py`
+    steps 1, 4 and 5). The lead still checks that the ref's commit carries a passing run, and files a task when it
+    does not (p54-7). Why: the tip must be readable by a plain fetch, since a reader cannot count on the GitHub CLI.
+    This call assumed the job that refreshes his sessions had none; as built (p54-6) the Primary refresh asks gh too,
+    best effort in its launchd pass, and otherwise takes only a commit already recorded as verified; and a ruleset
+    cannot guard it, since GitHub refuses the Actions app as a bypass actor on a user-owned repo (tried 2026-11-16).
 12. **The audit's other changes stand as technical work**: the remaining ubuntu check runs as shards behind a job
     that keeps the required name, a bytecode cache for the test run, `tests/leg.test.sh` split in four, a narrower
     reach, node's files longest-first.
@@ -285,9 +336,11 @@ Calls made in his place, each overturnable:
 - CI headroom loses its macOS series from 2026-11-16: it reads the required checks.
 - Live code trails the default branch by one full-suite run, two in a burst. A fix he is waiting on reaches his
   sessions about 20 to 45 minutes after it merges.
-- Until d1 is built, a PR that does not merge through the Integration lane (a session's own PR, a landing PR that
-  carries code) merges on ubuntu alone and is live within minutes: macOS checks it only after the merge, on the
-  default branch's run. The Mac's verify covers a rollout's merges meanwhile.
+- Until d1 was built (p54-5, p54-6), a PR that does not merge through the Integration lane (a session's own PR, a
+  landing PR that carries code) merged on ubuntu alone and, from p54-1, without the Slow tier, and was live within
+  minutes: macOS and the Slow tier checked it only after the merge, on the default branch's run. The Mac's verify
+  covered a rollout's merges meanwhile. Since then it still merges on the light check and goes live only from the
+  Green tip.
 - The default branch will go red more often than 3 runs in 64, since less is checked before a merge. Its cost is a
   filed fix and a Green tip that waits, never a broken rollout. How often, and how far the tip trails, are the
   numbers that tune the Slow tier.
