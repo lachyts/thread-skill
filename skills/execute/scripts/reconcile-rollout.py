@@ -19471,6 +19471,19 @@ def cmd_clear_pause(args) -> int:
     both here covers the hard-pause-before-honour edge (stamp hand-written while a soft request was
     still pending) so a freshly reinstated rollout doesn't immediately re-pause.
 
+    One exception (p54-20): under an Engine catch-up (_catching_up) or a Lead hand-over (_handing_over) with a `paused:`
+    stamp, a `pause_requested` is kept (`paused:` and `paused_for` still go), so the Reinstate's `next` drains it into
+    his pause, unless the Run record's open `paused` line (_open_pause_mode, read before the save) is `hard`. Every
+    engine writer of that `paused:` removes the drain's request in the same save, so beside the engine's own `paused:`
+    (the move window, or a hand-over's wait: its open line `catch-up` or `hand-over`) the request is his soft pause typed
+    by hand without execute § Pausing's `--abort`. The `hard` case is the mirror: his hard pause stamped by hand over the
+    drain without that `--abort` (hard-pause step 1's `paused:`, then `record-pause`'s `paused mode=hard`) leaves the
+    same note, but there the request is the engine's drain's, and it goes as above (the hard-pause-before-honour edge).
+    With no open line, or a record that cannot be read, it is kept: the failure lands on his side, so a pause is never
+    lost. A stated residual: his soft pause and then his hard pause, both typed in the move window (or the wait), still
+    re-pause on Reinstate, since the record still reads the engine's mode there (`record-pause` was a no-change), so
+    neither rule can tell those two apart.
+
     Under `paused_for: sign-off` (ADR 0034) it first checks the queue with the pause ignored: while that would still be
     awaiting sign-off (_awaits_sign_off), it writes nothing, prints `STILL-AWAITING: [[<slug>]]: <gate>` per pending
     gate and exits 3, so a reinstate with a gate unsigned never re-runs the sign-off form.
@@ -19516,8 +19529,14 @@ def cmd_clear_pause(args) -> int:
     if op is not None:
         note.append_line(CATCH_UP_SECTION, f"- {_stamp(_now(args))} not moved at {op['green12']}: cleared at a "
                                            "Reinstate")
+    # His soft pause typed by hand into an engine's own pause (p54-20; the docstring's exception): a `pause_requested`
+    # beside a catch-up's or a hand-over's `paused:` survives the lead's own Reinstate, unless the Run record's open
+    # `paused` line is his hard pause's (then the request is the drain's). Read before the save and the events below.
+    his_request = _valued(stamp) and _truthy_flag(note.get("pause_requested")) and \
+        (_catching_up(note) or handing_over) and _open_pause_mode(_record_read(path.stem)) != "hard"
     note.remove("paused")
-    note.remove("pause_requested")
+    if not his_request:
+        note.remove("pause_requested")
     note.remove(PAUSED_FOR_KEY)
     if ho is not None:
         note.append_line(PAUSE_LOG_SECTION, f"- {_stamp(_now(args))} hand-over: taken by session "
@@ -19533,7 +19552,8 @@ def cmd_clear_pause(args) -> int:
                    ts=at.isoformat() if at else None)
         _event(path.stem, "resumed", None, None, args)
     if note.dirty:
-        print("pause cleared (paused/pause_requested/paused_for removed)" +
+        print(("pause cleared (paused/paused_for removed; his pause_requested kept)" if his_request
+               else "pause cleared (paused/pause_requested/paused_for removed)") +
               (" (dry-run)" if args.dry_run else " [written]"))
     else:
         print("no pause stamp [no-change]")
@@ -24829,7 +24849,8 @@ def _parser():
     tf.add_argument("--now", type=_iso_arg, default=None, help=now_help + " (the fired: stamp)")
     tf.set_defaults(func=cmd_triggers_fire)
 
-    cp = sub.add_parser("clear-pause", help="reinstate a paused rollout: remove paused/pause_requested/paused_for "
+    cp = sub.add_parser("clear-pause", help="reinstate a paused rollout: remove paused/pause_requested/paused_for, "
+                                            "except his pause_requested beside an engine's paused: "
                                             "(/thread:execute resume); exit 3 STILL-AWAITING under a sign-off pause "
                                             "whose gates are unsigned (ADR 0034)")
     cp.add_argument("--rollout", required=True, help="path to the rollout note")
