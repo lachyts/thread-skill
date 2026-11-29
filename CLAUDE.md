@@ -59,6 +59,8 @@ check, is another thing).
      window; a wait to start is a row per rollout that started in the window or is open at until; circling reads
      its own [until - `TOUCH_DAYS`, until];
    - the Monthly audit (ledger.py) reads its month;
+   - the Time-lost ledger (ledger.py) bounds a stop span and an absent lead's silence from the whole record, lines
+     after until included, and prices only their part inside [since, until];
    - the master-runs reading (reflect.py's masterRuns) places each line by its `at`, never its ts; a green line's
      trailMinutes is computed at its write and reaches back to its streak's first push, before since;
    - the Slow tier return (reflect.py's slowTier) places each break by its `at` in [until - 28 days, until], wider than

@@ -153,7 +153,8 @@ export const FIXTURE = {
     [T('06', '05:00'), 'merged', 'b1', { pr: 7 }],
   ],
   // a git-env hold (task null, 2 h) with nothing running; a merge hold (1 h) inside a lane holding (3:00..6:00) that a
-  // soft pause (4:30..5:00) also overlaps: the lane is 3 - 1 - 0.5 = 1.5 h and the pause is `other`
+  // soft pause (4:30..5:00) also overlaps: the lane is 3 - 1 - 0.5 = 1.5 h and the pause is `other`. A heartbeat at 5:30
+  // keeps the lead live in the lane (p57-1: an hour with no line there would be an absent lead)
   'l-holds': [
     [T('06', '00:00'), 'slot-taken', 'c1', S('start')],
     [T('06', '01:00'), 'slot-freed', 'c1', { outcome: 'ready' }],
@@ -164,17 +165,22 @@ export const FIXTURE = {
     [T('06', '04:00'), 'hold-ended', 'c1', { hold: 'merge' }],
     [T('06', '04:30'), 'paused', null, { mode: 'soft' }],
     [T('06', '05:00'), 'resumed', null, {}],
+    [T('06', '05:30'), 'lead-entry', null, { by: 'heartbeat' }],
     [T('06', '06:00'), 'lane-freed', 'c1', { release: 'merge', path: 'lead', triggers: [], conflict: false }],
     [T('06', '06:00'), 'merged', 'c1', { pr: 8 }],
   ],
   // a plan-rejected set-aside (its Slot's 1 h); a hold-trickle stretch then a hold-heat one with nothing running (1 h
-  // each); a suite stopped by the heat and one that timed out (0.5 h each, load); a 2 h sign-off pause (stalls/gate)
+  // each); a suite stopped by the heat and one that timed out (0.5 h each, load); a 2 h sign-off pause (stalls/gate).
+  // A heartbeat in each hold's stretch keeps the lead live under it (p57-1: an hour with no line under a Mac-wide hold
+  // would be an absent lead)
   'l-caps': [
     [T('06', '00:00'), 'slot-taken', 'd1', S('start')],
     [T('06', '01:00'), 'set-aside', 'd1', { stage: 'plan', reasonClass: 'plan-rejected', setAsideAt: 'run' }],
     [T('06', '01:00'), 'slot-freed', 'd1', { outcome: 'set-aside' }],
     [T('06', '01:00'), 'idle-slots', null, idle('hold-trickle')],
+    [T('06', '01:30'), 'lead-entry', null, { by: 'heartbeat' }],
     [T('06', '02:00'), 'idle-slots', null, idle('hold-heat')],
+    [T('06', '02:30'), 'lead-entry', null, { by: 'heartbeat' }],
     [T('06', '03:00'), 'slot-taken', 'd2', S('start')],
     [T('06', '03:00'), 'suite-started', 'd2', { ...suite(4, 'task', 'agent'), sha: SHA, dirty: false }],
     [T('06', '03:30'), 'suite-ended', 'd2', { ...suite(4, 'task', 'agent'), outcome: 'heat', seconds: 1800, step: 'verifier' }],

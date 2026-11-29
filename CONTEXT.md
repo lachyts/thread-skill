@@ -2083,7 +2083,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   week; a class that tops it twice running opens a **Watch** on that class,
   and a load-topped ledger holds a Parallel ceiling raise (ADR 0051). Waits
   on Lachy (a gate, a question, a hand-back) are priced as stalls; only his
-  own pause is unranked. Its lines are `time-lost` lines in
+  own pause is unranked. A lead that stopped while it held the lane or a
+  Mac-wide hold is a stall too (`lead-absent`), never lane or Trickle time.
+  Its lines are `time-lost` lines in
   `reflections.jsonl`, written by `reflect.py ledger`. Ranks causes, never
   rollouts. _Avoid_: time budget, cost report.
 - **Monthly audit** — the pass once a month that reads past the Run record
