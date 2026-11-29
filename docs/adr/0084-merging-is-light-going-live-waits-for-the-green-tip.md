@@ -9,11 +9,20 @@ until Phase 54's task 2). p54-2 built the rest of d3's PR side: test.yml's PR jo
 `tests/ci-workflows.test.mjs` W1 and W3 (no pull_request job on a macOS runner), and the Reflection's CI headroom reads
 the macOS job as retired from 2026-11-16 (`reflect.py`'s `CI_RETIRED`): said once, in the week whose window holds the
 date, and never a breach from that week on. d3's Slow tier for GitHub's check built by p54-1: `SLOW` lines in `tests/fast-tier.map`,
-held by check (j) to `tests/ci-seconds.tsv`'s macOS CI medians (2026-11-08 to 15), joining at 180 s and leaving only
-under 150 s, so today's ten are the set; check (d) fails a script whose only tests are SLOW; `tests/run.sh --fast`
+held by check (j) to `tests/ci-seconds.tsv`'s macOS CI medians (2026-11-08 to 15), joining at 180 s unless a `RETURNED`
+line returned it and leaving only under 150 s, so today's ten are the set; check (d) fails a script whose only tests are SLOW; `tests/run.sh --fast`
 under `THREAD_SKIP_SLOW=1`, which `test.yml` sets, drops every SLOW suite the diff does not edit itself, its full-suite
-fallbacks included, and names them in one line. Decided for you 2's return rule waits for p54-7's red-master record,
-in its own follow-up task (p54-18). Decided for you 11's publisher and Decided for you 4 by p54-5: full-suite.yml's
+fallbacks included, and names them in one line. Decided for you 2's return rule built by p54-18: the weekly
+Reflection's `slowTier` (`reflect.py`'s docstring holds the rules) reads p54-7's breaks in the four weeks to its until,
+each placed by its `at`, and counts a break against a SLOW suite only when the suite was SLOW at the break's head, no
+merge since the last green edited it, and the streak's merges selected it, read with the checkout's own
+`tests/lib/fast-tier.py select` as it is now (so a return is evidence each PR's `== slow tier: left out` line
+confirms); its reds are streaks (distinct `since`), never runs. Two in four weeks, while the suite is still SLOW, and
+`reflect.py slow-return` files a dated task (`thread-skill-slow-return-<words>-<date>`) that drops its SLOW entry; a
+dropped or landed task keeps the reading quiet on that suite until a new break. Check (j)'s exemption is decided as a
+map line: `RETURNED <test> <YYYY-MM-DD> <reason>` in `tests/fast-tier.map` keeps (j) from asking a SLOW line of a
+returned suite at 180 s or more, and (j) fails a suite both SLOW and RETURNED; the 180 s rule holds for every other
+suite. Decided for you 11's publisher and Decided for you 4 by p54-5: full-suite.yml's
 `green-tip` job, named `publish the Green tip`, fast-forwards `refs/thread/green` to a run's commit once every shard
 passed, and the runs coalesce in one concurrency group. A red of that job alone is read by Decided for you 13. Decided
 for you 3 by p54-7: `reconcile-rollout.py master-runs`, run by the lead at each loop entry, after each landing merge and

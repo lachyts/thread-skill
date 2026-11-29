@@ -19,7 +19,9 @@
 # from check (f) on one of the two kinds the selector's docstring defines; each line's trailing comment says which kind
 # applies and what it lists. `SLOW <test>...` declares the Slow tier (ADR 0084 d3): exact collected test paths, which
 # place and select nothing; THREAD_SKIP_SLOW=1 (GitHub's check, and the Mac's verify through CLAUDE.md's Verifier:)
-# leaves them out of --fast unless the diff edits them.
+# leaves them out of --fast unless the diff edits them. `RETURNED <test> <YYYY-MM-DD> <reason>` records a suite returned
+# to the Fast tier (ADR 0084 Decided for you 2): one exact collected test path, the date it returned and why; it places
+# and selects nothing, and check (j) asks no SLOW line of it.
 # `READERS <name>...` declares FOREIGN names whose readers are declared on each file's line, so such a file selects only
 # its lines' entries, and check (k) keeps the lines true.
 
@@ -93,7 +95,8 @@ OWN-LISTINGS tests/lead-integrate.test.sh  # (i) C35's fixture verifier string `
 OWN-LISTINGS tests/fast-tier.test.sh  # (ii) C1 and R1-R12 read the real tree through the selector's index; C1 is every run's map check; R1-R10 change only on a FULL change or a change to a file this test names (rule 1/3 selects it); R11-R12 compare a selection with the runner closure of its lines' entries and the index's own namers, asserting counts only of lines' entries, so a new namer moves both sides and only a FULL change moves what they assert; C4 lists only its temp skills tree; its C2 fixture strings also trip (f)
 
 # ---- SLOW: the Slow tier (ADR 0084 d3; check (j) derives it from tests/ci-seconds.tsv's macOS CI medians) ----
-# A suite measured at 180 s or more joins; a SLOW suite leaves only under 150 s. Today's thirteen, 183 s to 643.5 s.
+# A suite measured at 180 s or more joins unless a RETURNED line returned it (ADR 0084 Decided for you 2); a SLOW suite
+# leaves only under 150 s. Today's thirteen, 183 s to 643.5 s.
 SLOW tests/leg.test.sh tests/lead-integrate.test.sh tests/unfinished-rollout.test.sh tests/git-env-canary.test.sh
 SLOW tests/primary-refresh.test.sh skills/execute/tests/reconcile-rollout-completion.test.sh
 SLOW skills/execute/tests/reconcile-rollout-auto-retry.test.sh tests/merge-task-integrated.test.sh

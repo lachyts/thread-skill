@@ -640,6 +640,14 @@ sighting. Per repo, name `redRuns` (how often master went red), its `breaks` wit
 long the Green tip trailed a red). A trail of hours is Decided for you 3's cue to propose revert-first, as a rule item
 for Lachy, never a knob. A null `masterRuns` is unread (its flag says why), never quiet.
 
+**Slow tier returns.** Read `span.json`'s `slowTier` (p54-18, ADR 0084 Decided for you 2) as reported, never traced: it
+reads the same master-run lines four weeks wide by design, not this week's friction. Name each suite's `reds` (the
+streaks whose break its PR checks left out: SLOW at the break's head, edited by no merge of the streak, and selected by
+their diff), its `returns`, plus `unread` and each `slowTier: ` flag. `selected` is read with the checkout's selector as
+it is now (`selectorAt`), never as each PR ran it, so a return is evidence to confirm on the PRs' `== slow tier: left
+out` lines, never proof. A null `slowTier` is unread (its flag says why), never quiet. Never edit the map here: step 13
+files the return.
+
 **The attention ledger** (`span.json`'s `attention`). Label each question's Owner by
 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 1 (with `~/.agents/knowledge/how-lachy-decides.md` when it is there)
 into `/tmp/thread-reflect-week-<YYYY-MM-DD>/owners.json`, `{"<id>": "<owner>"}`, the owner one of `yours`, `priorities`,
@@ -713,6 +721,18 @@ It files Thread Skill's suite audit when the block breaches on Thread Skill's ow
 past the **Suite budget**, or a required CI job's past 80 % of its time limit: **CI headroom**), and only then. One is
 open at a time: an open audit prints `cites <slug>` and files nothing. A breach on another repo is reported in step 17,
 never filed here.
+
+Then, once, the Slow tier returns (ADR 0084 Decided for you 2), whatever span's `slowTier` block holds:
+
+```
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py slow-return --span /tmp/thread-reflect-week-<YYYY-MM-DD>/span.json
+```
+
+It files one dated task per suite `slowTier` returns on Thread Skill's own repo (`filed <slug>`), cites an open one
+(`cites <slug>`), and stays `quiet <suite>` when a closed Reflection's task for it was dropped or landed and no break has
+come since; a return on another repo prints its line and is reported in step 17. Exit 2 (no `slowTier`, a null one, a
+return no break names a rollout for, a taken or shared slug) writes nothing: report it in step 17, and never file it by
+hand with `bug`.
 
 ### 13a. The Time-lost ledger
 
@@ -886,7 +906,8 @@ Note overlaps (`noteOverlaps`: the warnings, notes and runs, or `none`, ADR 0067
 unread when the block is null), the gate misses (`gateMisses`: the count and each item's rollout, task and kinds, with
 the rule step 11 traced it to, or none), the Watches written (and any `extended` line), the bugs filed or found, the
 suite block's breaches (each repo's, with the suite audit filed, cited or not due) and its retired line when one is,
-the Time-lost
+the Slow tier returns (each suite's `reds`, each return filed, cited, quiet or not filed with why, and unread when
+`slowTier` is null), the Time-lost
 ledger (its top class and hours, each class against last week, the trend, any Watch it opened, any ceiling raise it
 held), the Monthly audit's row when one ran (its hours found against the record's, the sources it could not read) and each gap it named, each knob landed,
 reverted or held with its reason, the decision task (or none), with each held trade and gap it lists, found decided or

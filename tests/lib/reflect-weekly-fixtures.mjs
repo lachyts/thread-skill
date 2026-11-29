@@ -10,7 +10,8 @@
 // Archive/Rollouts/), TZ pinned to Melbourne, an env built from scratch that every spawn passes, and temp git repos
 // whose origin is https://github.com/o/r.git (land.sh reads it locally, no network). Record lines go through
 // run_record.emit in one python process per fixture. The writers' cases build span.json by hand (span's output
-// shape), so they never wait on score.py; span's own cases and the Verify week run the real span.
+// shape), so they never wait on score.py; span's own cases and the Verify week run the real span, each with its own
+// temp repo as the checkout slowTier reads (--checkout), never the clone that runs the suite.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -115,11 +116,12 @@ export const SINCE = '2026-09-03T00:00+10:00'
 export const UNTIL = '2026-09-10T00:00+10:00'
 export const W = (d, hm) => `2026-09-0${d}T${hm}:00Z` // a UTC stamp inside the window for d in 3..9
 
-export function span(h, extra = [], { since = SINCE, until = UNTIL } = {}) {
+export function span(h, extra = [], { since = SINCE, until = UNTIL, checkout = h.repo } = {}) {
   const out = path.join(h.out, 'span.json')
   const args = ['span', '--tasks-dir', h.tasks, '--config', path.join(h.home, 'rollouts.toml'), '--out', out, ...extra]
   if (since) args.push('--since', since)
   if (until) args.push('--until', until)
+  if (checkout) args.push('--checkout', checkout)
   const r = ok(h, args)
   assert.match(r.stderr, /^reflect: span r-\d{8}T\d{6}Z-[0-9a-f]{6} /, 'one summary line')
   const s = JSON.parse(fs.readFileSync(out, 'utf8'))
@@ -128,6 +130,21 @@ export function span(h, extra = [], { since = SINCE, until = UNTIL } = {}) {
   return s
 }
 export const entryOf = (s, slug) => s.rollouts.find((r) => r.rollout === slug)
+
+// ---- master's full-suite runs (p54-7): master-runs.jsonl, written by the execute skill's master-runs verb alone ----
+
+export const mastersFile = (h) => path.join(h.ev, 'master-runs.jsonl')
+// One master-run line: [ts, rollout, fields]; a line is placed by its `at`, never its ts
+export const master = ([ts, r, f]) => [ts, 'master-run', null, { repo: 'o/r', sha: 'a'.repeat(40), ...f }, r]
+// The Slow tier's return (p54-18) runs the checkout's own selector: h.repo gets a copy of the real one and the files.
+export function selectorRepo(h, files = {}) {
+  fs.mkdirSync(path.join(h.repo, 'tests', 'lib'), { recursive: true })
+  fs.copyFileSync(path.join(root, 'tests', 'lib', 'fast-tier.py'), path.join(h.repo, 'tests', 'lib', 'fast-tier.py'))
+  for (const [p, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(h.repo, p)), { recursive: true })
+    fs.writeFileSync(path.join(h.repo, p), text)
+  }
+}
 
 // A span.json written by hand in span's shape (the writers read reflection, since, until and rollouts only, plus
 // knobs for `knobs`).

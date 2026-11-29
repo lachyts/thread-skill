@@ -517,6 +517,30 @@ ctl "(d) a script whose only test is SLOW" "skills/x/scripts/zza.py: its only te
   "ml 'SLOW tests/zza.test.sh'; ts 200 tests/zza.test.sh"
 pass "(d) … while a second, non-SLOW test that names it clears it" \
   "put . tests/zzb.test.sh 'python3 skills/x/scripts/zza.py'; ml 'SLOW tests/zza.test.sh'; ts 200 tests/zza.test.sh"
+# RETURNED (p54-18, ADR 0084 Decided for you 2): a suite the weekly Reflection returned to the Fast tier needs no SLOW
+# line at 180 s or more, its line the record of when and why. RT is that line for zzs.
+RT="ml 'RETURNED tests/zzs.test.sh 2026-12-01 red on master twice'"
+pass "(j) a RETURNED suite measured at 200 s needs no SLOW line" "$SL; $RT; ts 200 tests/zzs.test.sh"
+pass "(j) … and one measured at 120 s keeps its line" "$SL; $RT; ts 120 tests/zzs.test.sh"
+ctl "(j) a suite both SLOW and RETURNED" "tests/zzs.test.sh is both SLOW and RETURNED: drop one (check j)" \
+  "$SL; ml 'SLOW tests/zzs.test.sh'; $RT; ts 200 tests/zzs.test.sh"
+ctl "(j) a RETURNED entry naming a missing file" "the RETURNED entry tests/zzgone.test.sh is not a collected test (check j)" \
+  "ml 'RETURNED tests/zzgone.test.sh 2026-12-01 gone'"
+ctl "(a) a RETURNED line with no date" "red is no YYYY-MM-DD date (check a)" "$SL; ml 'RETURNED tests/zzs.test.sh red on master twice'"
+ctl "(a) a RETURNED date that does not parse" "2026-13-01 is no YYYY-MM-DD date (check a)" \
+  "$SL; ml 'RETURNED tests/zzs.test.sh 2026-13-01 red twice'"
+ctl "(a) a RETURNED line with no reason" \
+  "RETURNED names <test> <YYYY-MM-DD> <reason>: the suite, the date it returned and why (check a)" \
+  "$SL; ml 'RETURNED tests/zzs.test.sh 2026-12-01'"
+ctl "(a) a RETURNED glob" "RETURNED tests/*.test.sh: a RETURNED entry is one exact collected test path (check a)" \
+  "ml 'RETURNED tests/*.test.sh 2026-12-01 red twice'"
+ctl "(a) a RETURNED @ entry" "RETURNED @merge-task-self-tests: a RETURNED entry is one exact collected test path (check a)" \
+  "ml 'RETURNED @merge-task-self-tests 2026-12-01 red twice'"
+ctl "(a) a second RETURNED line for one suite" "RETURNED tests/zzs.test.sh has a second line (the first is line 3) (check a)" \
+  "$SL; $RT; ml 'RETURNED tests/zzs.test.sh 2026-12-08 again'"
+# A guard more than a red step: parse_map's early return for a missing map must carry every element Repo unpacks, or
+# check dies on a traceback instead of naming the problem.
+ctl "(a) a missing map is a problem, never a crash" "fast-tier map: tests/fast-tier.map is missing" "rm tests/fast-tier.map"
 # DN: a new script whose only suite runs it through a second new script. Unstaged, the second is no carrier yet.
 DN='put . skills/x/scripts/zznew.py "N = 1"; put . skills/x/scripts/zzrun.sh "python3 skills/x/scripts/zznew.py"
   put . tests/zzrun.test.sh "bash skills/x/scripts/zzrun.sh"'

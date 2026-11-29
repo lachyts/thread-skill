@@ -533,7 +533,9 @@ strings, broad walkers, rule (1)'s namers) is measured in `thread-skill-followup
 not edit itself, a full-suite fallback included. The Mac's verify leaves them out too: `CLAUDE.md`'s `Verifier:` is
 `THREAD_SKIP_SLOW=1 make test-fast` (ADR 0084's Decided for you 1), while `make test`, the completion verifier, and
 master's shards still run them. Check (j) holds the SLOW lines to `tests/ci-seconds.tsv`, each suite's macOS CI
-median: a suite joins at 180 s and leaves only under 150 s.
+median: a suite joins at 180 s and leaves only under 150 s, unless a `RETURNED` line returned it to the Fast tier:
+a SLOW suite red on master twice in four weeks for breaks the PR checks left out (ADR 0084 Decided for you 2), which
+the weekly Reflection files.
 
 `tests/run.sh` runs everything hermetically (temp `HOME` and global git config, a temp verify-slot
 pool, no bytecode, and a final check that the run wrote nothing into the tree). It runs at most a third

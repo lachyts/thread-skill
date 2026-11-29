@@ -20,8 +20,10 @@ what is missing:
   (check i).
 - A new test that names `SKILL.md`, or sources a tests/lib helper that does, joins the tests/fast-tier.map line of each
   SKILL.md it reads, or `FOREIGN-ONLY SKILL.md` when it reads none (check k).
-- A suite whose tests/ci-seconds.tsv macOS CI median reaches 180 s joins the Slow tier with a `SLOW` line, and a SLOW
-  suite measured under 150 s leaves it (check j); a script whose only tests are SLOW needs a non-SLOW test (check d).
+- A suite whose tests/ci-seconds.tsv macOS CI median reaches 180 s joins the Slow tier with a `SLOW` line, unless a
+  `RETURNED <test> <date> <reason>` line returned it to the Fast tier (ADR 0084 Decided for you 2; the weekly
+  Reflection files that task), and a SLOW suite measured under 150 s leaves it (check j); a script whose only tests
+  are SLOW needs a non-SLOW test (check d).
   The `Verifier:` above sets `THREAD_SKIP_SLOW=1`, as GitHub's PR check does, so the Mac's verify (Integration and an
   agent's Checkpoint) leaves them out too unless the diff edits one; `make test`, the `Completion verifier:`, master's
   full suite and `make test-fast` without the flag still run them (ADR 0084 d3 and its Decided for you 1).
@@ -59,6 +61,9 @@ check, is another thing).
    - the Monthly audit (ledger.py) reads its month;
    - the master-runs reading (reflect.py's masterRuns) places each line by its `at`, never its ts; a green line's
      trailMinutes is computed at its write and reaches back to its streak's first push, before since;
+   - the Slow tier return (reflect.py's slowTier) places each break by its `at` in [until - 28 days, until], wider than
+     the week by design; it reads as attributes the map at the break's head, the diff since its last green, the
+     checkout's selector as it is now and the checkout's current map, and counts a suite's streaks, never its rows;
    - the arms reading (arms.py) places each row by its own unit: a call by its segment's startTime, a review by its
      ts, a task's first verdict by its earliest round-1 line up to until, a landed task by its first merge, an Escape
      by the sweep's evidence date (credited, for the lead, to the task's landing rollout), a plan task by its first

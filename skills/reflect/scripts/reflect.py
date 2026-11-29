@@ -6,7 +6,7 @@ decision task call it; the model does the reading between `span` and the writers
 scripts/companion/reflect.py (span / watch / raised / close) gives the shape: borrowed, never imported.
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py span [--since TS] [--until TS] [--fold] \\
-        [--tasks-dir D] [--config P] [--now ISO] --out F
+        [--tasks-dir D] [--config P] [--now ISO] [--checkout DIR] --out F
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py watch --span F --rollout S [--rollout S2 ...] \\
         --rule R --shape H --count N [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py raised --watch ID --reflection ID \\
@@ -14,6 +14,7 @@ scripts/companion/reflect.py (span / watch / raised / close) gives the shape: bo
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py bug --span F --rule R --shape H --slug <words> \\
         --title T --why W --rollout S [--rollout S2 ...] [--fixes <landed task>] [--tasks-dir D] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py suite-audit --span F [--tasks-dir D] [--dry-run]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py slow-return --span F [--tasks-dir D] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py ledger --span F [--audit F [--model ID] \\
         [--effort E]] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py attention --span F [--owners F] [--rest-unknown] \\
@@ -29,10 +30,11 @@ scripts/companion/reflect.py (span / watch / raised / close) gives the shape: bo
 
 Writes. reflect.py is the only writer of reflections.jsonl (run_record.py's REFLECTIONS file, through run_record.emit:
 the kinds watch, watch-raised, proposal, reflection, time-lost, attention and arms; run_record's docstring holds their
-schema, the Watch rule, the Agreement rule, the arms Agreement rule and the cadence rule) and of three kinds of vault
+schema, the Watch rule, the Agreement rule, the arms Agreement rule and the cadence rule) and of four kinds of vault
 task: a bug task
 (Work/Tasks/thread-skill-bug-<words>.md), the suite audit (Work/Tasks/thread-skill-suite-audit-<date>.md, through bug's
-path) and the decision task (Work/Tasks/thread-skill-decisions-<date>[-N].md), to which `moot` adds a line at decide time. It
+path), the Slow tier return (Work/Tasks/thread-skill-slow-return-<words>-<date>.md, through bug's path, p54-18) and the
+decision task (Work/Tasks/thread-skill-decisions-<date>[-N].md), to which `moot` adds a line at decide time. It
 never writes rollouts.toml or tunings.jsonl (tune.py is the Reflection's one writer of them: step 14 runs `tune.py
 --revert` and `--auto` for the knobs, then `--ceiling-revert` and `--ceilings` for the Fable ceilings, whose home is
 rollouts.toml since p46-10, and § Deciding runs `--ceiling-yes`), nor ladder.toml (no script writes it: its `[share]`
@@ -304,6 +306,46 @@ parallel with no note). For each:
   repos []; an unreadable one is the flag `masterRuns: master-runs.jsonl cannot be read (...)` and a null block, read
   as unread, never as none; a torn line is a flag and is skipped. Reported, never traced (SKILL.md): it reads no
   rollout's record, and no rollout's score or ledger reads the file.
+- slowTier (p54-18, ADR 0084 Decided for you 2): the Slow tier's return, read from master-runs.jsonl as masterRuns reads
+  it (the master-run lines deduped on master_key, the first line kept; a torn line is masterRuns' flag alone), and wider
+  than the week by design (CLAUDE.md's review rule names it): its rows are the breaks (a `red` line with a non-empty
+  newSuites and a non-null since, the writer's own definition), each held by its `at` in [until - SLOW_RETURN_DAYS (28)
+  days, until], never by its ts, and only the window's breaks are grouped. A candidate is a newSuites name shaped like a
+  SLOW entry (SLOW_CANDIDATE_RE: no whitespace, ending .test.sh or .test.mjs), so a pseudo-suite (`publish the Green
+  tip`, a cut job, a step) costs no read. With no candidate it runs no git and no selector, and the block is empty. Else
+  the checkout (--checkout, default the engine's own tree, dirname of the skills directory: a snapshot is a linked
+  worktree of the Primary, so it shares the fetched objects and carries the selector) must be a work tree's toplevel
+  (`git rev-parse --show-toplevel HEAD`, realpaths compared, as engine-snapshot's git_primary asks) with a GitHub origin
+  (rollout-settings.py's _origin_slug); its HEAD is selectorAt, and a break of another repo (lowercased) is dropped. Per
+  break, in `at` order: (a) its diff, `git diff -z --no-renames --name-only <since> <sha> --` (a since or sha that is no
+  hex commit is not read); a failure is unread (+1, `slowTier: run <id>'s commits are not in <checkout> (fetch it): its
+  break unread`, no rows); (b) the map at its head, `git show <sha>:tests/fast-tier.map`, cached per sha, its SLOW
+  entries the words after a `SLOW` head before any `#` (fast-tier.py's parse_map reading; no map means nothing was SLOW
+  then); (c) per candidate suite S: slowThen (S SLOW at the head), edited (S in the diff) and selected, null unless
+  slowThen and not edited, else read from ONE run of the checkout's own selector per (since, sha), `<checkout>/
+  tests/lib/fast-tier.py select --paths <the diff>` (an empty diff passed as is, which reads FULL): a FULL first line
+  selects every suite, a FAST list selects its entries, and a non-zero exit, a timeout or any other first line is unread
+  (+1, `slowTier: run <id>'s selection cannot be read (<why>): its break unread`, no rows), never "not selected". So S
+  counts exactly when it was SLOW then, no merge since the last green edited it (fast-tier.py slow's KEPT never ran it
+  on a PR check), and the streak's merges selected it, the "left out" of tests/run.sh's fast_select: chosen, then
+  dropped by THREAD_SKIP_SLOW's filter. A break whose merges never reached S is a reach escape (ADR 0073 d1's accepted
+  risk), which returning S would not have caught, so it is not counted. select is per path, so the union of the streak's
+  diffs selects S exactly when some merge's own did, given one map. The selection is read with the checkout's selector
+  and map as they are now, never as they stood at the break (selectorAt; cannotShow names the limit: a reach gained
+  since counts a break its check never selected, one lost since drops one it did, and a path deleted since reads FULL);
+  so is slowNow, S's place on a SLOW line of the checkout's working tests/fast-tier.map. reds is the distinct `since`
+  values among a suite's counting rows, windowed first: a streak, never a run, so p54-7's refile of a still-red suite
+  (the same since) is the same break, and one bad streak never meets "twice". A cut newSuites list (newSuitesTotal) is
+  flagged (`slowTier: run <id>'s newSuites were cut (<k> of <T>): read from the line alone`) and the rest still counts.
+  {since, until, repo, checkout, selectorAt, breaks[{suite, at, runId, attempt, sha, since, prs, prsTotal, followup,
+  rollout (the line's provenance), slowThen, edited, selected, selection (FULL | FAST | null), counts}], suites[{suite,
+  reds, slowNow, returns (reds >= SLOW_RETURN_REDS (2) and slowNow)}] (one per suite with a slowThen row), returns[]
+  (the returning suites, sorted), unread}. An unreadable master-runs.jsonl (`slowTier: master-runs.jsonl cannot be read
+  (...): no break read`) or checkout (`slowTier: no checkout to read (<why>)`) is a null block, read as unread, never as
+  quiet. cannotShow names the union rule (a streak in which one PR edited S and another, whose check left it out, broke
+  it is not counted) whenever breaks holds a row, and the selector's limit whenever a selection was read. Reported,
+  never traced; slow-return files from it, and the reading never edits the map. With --checkout on another repo, span
+  runs that repo's own tests/lib/fast-tier.py, only for its SLOW-then, unedited candidate breaks.
 - suite (ADR 0073 d5): the Suite budget and CI headroom, each on the week's median, over the window's rows alone (a row
   by its ts in [since, until], and only those: CLAUDE.md's review rule). local: each suite-ended line of every record
   (the ledger's kept lines) whose outcome has a verdict (green, red or timeout: a timeout's seconds are its deadline, a
@@ -364,6 +406,7 @@ ledger (above), attention (above), nights{nights[], totals, flags, suggest} (abo
 overlaps[{note, runs[{rollout, task}], warnings, first, last}], notes[], rollouts[], none, previous{since, until,
 warnings} | null} | null, masterRuns{repos[{repo, redRuns, breaks, filed, healed, publisherReds, unconfirmed,
 rerunPasses, blips, greens, trailMinutes{median, max} | null, trailFloors, unproven, first, last}]} | null (above),
+slowTier{since, until, repo, checkout, selectorAt, breaks[], suites[], returns[], unread} | null (above),
 suite{budget, local[], ci[], breaches[], retired[], audit} (above), gateMisses{count, items[{rollout, task, at,
 kinds}]} (gate_misses(): one item per in-window ask friction item whose sweepMiss is non-empty, the count the
 Reflection reads; p51-3), arms (arms.py's block, above, or null), ceilings{now, land[], revert[], held[]} (above),
@@ -387,7 +430,8 @@ each task's at, its latest in-window peak's ts, in [window.since, window.until])
 until]), `attention.questions` (each item's at: attention.py's Question ledger windows by the call's stamp),
 `nights.nights` (each morning), `noteOverlaps.overlaps` (an overlap is one row, as a freshReview entry is: its
 first and last both in [since, until], the one outside printed), `masterRuns.repos` (a repo's group is one row, the
-same way, its first and last the lines' `at`), `suite.local` and `suite.ci` (a group is one row, the same way),
+same way, its first and last the lines' `at`), `slowTier.breaks` (each row's at in [until - 28 days, until], its
+declared wider window, printed with that lower bound), `suite.local` and `suite.ci` (a group is one row, the same way),
 `suite.retired` (each item's date by date_in()), `gateMisses.items` (each item's at), and the arms' rows, each by its
 own unit (arms.py's docstring): `arms.tasks` (landedAt), `arms.calls` (startTime), `arms.reviews`, `arms.planTasks`
 and `arms.rejections` (at), and `arms.escapes` (at, with inWindow true, as a friction escape is). span calls score.py
@@ -401,7 +445,8 @@ alone pin their windows (reflect-score's (l) and (e2), reflect-weekly's freshRev
 for the ledger, whose header clips every interval to [since, until]); a score's escapes block reads its evidence up to
 now by design (score.py's header); grades' window and all are sums; noteOverlaps' warnings, notes and rollouts are its
 overlaps' sum and sets, and its previous reads the last Reflection's window by design; masterRuns' counts are sums over
-its held lines, and a green's trailMinutes reaches back to its streak's first push by design; attention's trails, waits and
+its held lines, and a green's trailMinutes reaches back to its streak's first push by design; slowTier's suites and
+returns are sums over its breaks, checked above; attention's trails, waits and
 circling and the ledger's Monthly audit declare wider units in their own docstrings, and so does each arms attribute
 (a landed task's Hands-off and tokens, a task's arm and exclusion, the plans' sides and toDate: arms.py's
 docstring), whose per-arm sums and plans are sums over the rows checked above (each role's revertGuard reads its
@@ -456,6 +501,35 @@ its bug_key is suite.audit.key and one is open at a time: an open task with that
 filed: false), never filed twice; a new one is thread-skill-suite-audit-<Melbourne date of until>, its why the
 breaching lines. Its rollouts are the breaching groups' that the span read (none: exit 2, report the breach). A span
 with no suite block (one from before ADR 0073 d5) is exit 2.
+
+slow-return (p54-18, ADR 0084 Decided for you 2). Once, at SKILL step 13, after suite-audit. The weekly reading never
+edits code: this files the task that returns a SLOW suite, one per suite span's slowTier returns, through bug's path
+(its dedupe, its proposal line and its task shape) with the fixed SLOW_RETURN_RULE and the shape `<suite> returns to the
+Fast tier`, so each suite's bug_key is watch_id(SLOW_RETURN_RULE, shape). In order: a span with no slowTier key (one
+from before p54-18) is exit 2, and a null one (unread) is exit 2 too, nothing filed; no returns prints `no Slow suite
+returns on <repo, else the checkout>: nothing filed`; a repo other than THREAD_SKILL_REPO prints `slowTier read <repo>,
+not lachyts/thread-skill: <n> return(s) reported in step 17, nothing filed` (both exit 0, nothing written); a suite's
+rollouts are the sorted, distinct, valid slugs (run_record's, not RESERVED) among its counting rows' provenance
+`rollout`, not span's read rollouts (a four-week reading's lead may not have run this week), and a suite with none is
+exit 2 (`<suite> returns (reds <n>), but no break it counts names a rollout: report the return, file nothing`). Then
+quiet until a new break: a suite whose newest proposal line (altitude bug, its key) from an earlier Reflection belongs
+to a closed Reflection (its `reflection` line's until is the horizon H), whose vaultTask is Landed or gone, and whose
+every counting break has at <= H prints `quiet <suite>: [[<slug>]] (<status>) answered its breaks to <H>: nothing filed
+until a new break` and files nothing: Lachy's no (a dropped task) keeps the suite SLOW, and a landed return leaves
+`returns` once the map's RETURNED line makes it not SLOW. A counting break after H is a new break. Then the pre-check,
+before any write: refuse_closed once, and for every remaining suite file_bug's own outcome in its order (a proposal line
+for this Reflection and key is a repeat, nothing to write; an open root note with the key is a cite, or "mine", a line
+only; else the new slug thread-skill-slow-return-<words>-<Melbourne date of until>, words the suite's whole basename
+less .test.sh or .test.mjs, lowercased, each run of other characters `-`, which vault.taken() must not hold and no
+earlier suite of this run may plan), and each proposal line through run_record's check. Any taken slug, shared slug or
+refusal is exit 2, one `slow-return: <suite>: <why>` line each, then `nothing written`. Then each suite in path order
+goes through file_bug (`filed <slug>`, `cites <slug>`, or a repeat's first outcome). Only a write that fails mid-run
+(exit 1) can leave part done, and a repeat run finishes it: file_bug prints a filed suite's first outcome, and a note
+whose proposal line failed is found as "mine" and gets its line. Its why names the rule, each counting streak's runs
+(at, since, PRs, "the first k of T" when prsTotal cut them, and whether the selection was FULL or reached the suite),
+the check before the act (confirm the suite on each listed PR's `== slow tier: left out` line, since the reading read
+the selection with today's selector), the act (drop the SLOW entry, add `RETURNED <suite> <date> <reason>`) and that
+dropping the task keeps the suite SLOW and the reading quiet until a new break.
 
 ledger (p29-11, ADR 0051). Once, at SKILL step 13a, before step 14's tune.py calls. It refuses a closed Reflection and a
 span with no ledger block (one from before p29-11). Every line is checked first (run_record.check), then only the missing
@@ -623,7 +697,8 @@ exists, a watch call that leaves out a recorded rollout or names the ledger's ru
 closed Reflection, a close before ledger, attention, knobs or decide ran, knobs or decide before ledger, decide before
 attention, a ledger whose audit is due and not given, or given and refused, an attention whose owners file is refused or
 missing, a watch naming a circling rule, a run_record refusal, a moot on a done, absent or untagged task, of an unlisted
-trade or with no --why); 3 no tz data, or no tomllib for `rung` over a present ladder file.
+trade or with no --why, a slow-return whose span has no slowTier or a null one, whose return names no rollout, or whose
+slug is taken or shared); 3 no tz data, or no tomllib for `rung` over a present ladder file.
 """
 from __future__ import annotations
 
@@ -719,6 +794,20 @@ THREAD_SKILL_REPO = "lachyts/thread-skill"   # the repo whose breach files Threa
 SUITE_RULE = "a suite's week's median within its Suite budget, a CI job's within 80 % of its limit (ADR 0073 d5)"
 SUITE_SHAPE = "Thread Skill's suite or CI ran past its budget on the week's median"
 SUITE_AUDIT_TITLE = "Thread Skill: the suite audit (the Suite budget or CI headroom breached)"
+# The Slow tier's return (p54-18, ADR 0084 Decided for you 2; the module docstring's slowTier and slow-return): a SLOW
+# suite red on master in SLOW_RETURN_REDS streaks within SLOW_RETURN_DAYS of until, for breaks its PRs' checks left
+# out, returns to the Fast tier. A candidate is a newSuites name shaped like a SLOW entry (a pseudo-suite never is);
+# SELECTOR is the checkout's own Fast-tier selector, run to read what a streak's merges selected.
+SLOW_RETURN_DAYS = 28
+SLOW_RETURN_REDS = 2
+SLOW_CANDIDATE_RE = re.compile(r"\S+\.test\.(?:sh|mjs)\Z")
+SELECTOR = os.path.join("tests", "lib", "fast-tier.py")
+SLOW_MAP = "tests/fast-tier.map"   # git show <sha>:SLOW_MAP, and the checkout's working copy
+SHA_RE = re.compile(r"[0-9a-f]{7,64}\Z")   # a commit a master-run line names, never an option
+SLOW_RETURN_RULE = ("a Slow suite red on master twice in 4 weeks, for breaks the PR checks left out, returns (ADR 0084 "
+                    "Decided for you 2)")
+SLOW_RETURN_SHAPE = "%s returns to the Fast tier"
+SLOW_RETURN_TITLE = "Thread Skill: %s returns to the Fast tier (a Slow suite red on master twice)"
 TRADE_LEAD = ("Trades for Lachy (ADR 0037 d1: a knob that trades one headline against the other, or a caution, is his "
               "call; a yes runs the by-hand Reflection, a no is recorded when this task is done):")
 # The decision task's Fable ceilings (p46-4, ADR 0079 d9; p46-10): a traded or cautioned ceiling is Lachy's yes or no;
@@ -1319,6 +1408,145 @@ def master_runs(ev, since, until):
     return {"repos": block}, flags
 
 
+# ---- the Slow tier's return (p54-18, ADR 0084 Decided for you 2) ------------------------------------------------
+
+SLOW_UNION_CANNOT = ("slowTier: a streak in which one PR edited a SLOW suite and another, whose check left it out, "
+                     "broke it is not counted (the union of the streak's merges)")
+SLOW_SELECTOR_CANNOT = ("slowTier: whether a streak's merges selected a suite is read with the checkout's "
+                        "tests/lib/fast-tier.py and map at selectorAt, never as they stood at the break: a reach "
+                        "gained since counts a break its check never selected, one lost since drops a break it did")
+
+
+def slow_entries(text):
+    """The SLOW entries of a tests/fast-tier.map text: the words after a `SLOW` head, before any `#`, as fast-tier.py's
+    parse_map reads a line. RETURNED needs no read here: a suite both SLOW and RETURNED fails check (j)."""
+    out = set()
+    for line in (text or "").split("\n"):
+        words = line.partition("#")[0].split()
+        if words and words[0] == "SLOW":
+            out.update(words[1:])
+    return out
+
+
+def read_selection(selector, paths, genv):
+    """(kind, entries, why) of one `fast-tier.py select --paths <paths>` run of the checkout's own selector:
+    ("FULL", None, None) when it prints FULL (every suite selected), ("FAST", {entries}, None) for a FAST list, else
+    (None, None, why): a non-zero exit, a timeout or any other first line, never read as "not selected"."""
+    rc, out, err = run([sys.executable, selector, "select", "--paths"] + list(paths), GIT_TIMEOUT, genv)
+    head = out.split("\n")
+    if rc == 0 and head[0].startswith("FULL\t"):
+        return "FULL", None, None
+    if rc == 0 and head[0].startswith("FAST\t"):
+        return "FAST", {x for x in head[1:] if x}, None
+    return None, None, first_line(err or out)
+
+
+def slow_tier(ev, until, checkout, genv):
+    """(block, flags, cannot): the Slow tier's return reading over master-runs.jsonl (the docstring's slowTier rule),
+    four weeks wide by design. The block is None when the file or the checkout cannot be read."""
+    since = until - SLOW_RETURN_DAYS * DAY_MS
+    block = {"since": fmt(since), "until": fmt(until), "repo": None, "checkout": checkout, "selectorAt": None,
+             "breaks": [], "suites": [], "returns": [], "unread": 0}
+    flags, cannot = [], []
+    path = os.path.join(ev, RR.MASTER_RUNS + ".jsonl")
+    try:
+        lines, _skipped = SCORE.read_lines(path, kinds=("master-run",))   # a torn line is masterRuns' flag alone
+    except FileNotFoundError:
+        return block, flags, cannot
+    except OSError as e:
+        return None, ["slowTier: %s.jsonl cannot be read (%s): no break read" % (RR.MASTER_RUNS, e)], cannot
+    seen, cands = set(), []
+    for _t, n, d in lines:
+        key = RR.master_key(d)
+        if key in seen:
+            continue   # run_record's rule: the first line per key
+        seen.add(key)
+        news = d.get("newSuites")
+        if d.get("outcome") != "red" or not isinstance(news, list) or not news or not isinstance(d.get("since"), str) \
+                or not d["since"] or not isinstance(d.get("repo"), str) or not isinstance(d.get("sha"), str):
+            continue   # a break is a red line with newSuites and a since: the writer's own definition
+        at = _ts({"ts": d.get("at")})
+        if at is None or not since <= at <= until:
+            continue   # placed by its `at`, never its ts, in the four weeks to until
+        names = [x for x in news if isinstance(x, str) and SLOW_CANDIDATE_RE.match(x)]
+        if names:
+            cands.append((at, n, d, names))
+    if not cands:
+        return block, flags, cannot   # no candidate: no git read, no selector run
+    rc, out, err = run(["git", "-C", checkout, "rev-parse", "--show-toplevel", "HEAD"], GIT_TIMEOUT, genv)
+    got = [x for x in out.split("\n") if x]
+    if rc != 0 or len(got) != 2:
+        return None, ["slowTier: no checkout to read (%s)" % first_line(err or out)], cannot
+    top, head = got
+    if os.path.realpath(top) != os.path.realpath(checkout):
+        why = "%s is not a work tree's toplevel: %s is" % (checkout, top)
+        return None, ["slowTier: no checkout to read (%s)" % why], cannot
+    try:
+        repo = RS._origin_slug(checkout)
+    except RS.SettingsError as e:
+        return None, ["slowTier: no checkout to read (%s)" % e], cannot
+    if not repo:
+        return None, ["slowTier: no checkout to read (%s has no GitHub origin)" % checkout], cannot
+    block.update(repo=repo, selectorAt=head)
+    selector = os.path.join(checkout, SELECTOR)
+    maps, sels, rows, unread = {}, {}, [], 0
+    for at, _n, d, names in sorted(cands, key=lambda c: (c[0], c[1])):
+        if d["repo"].lower() != repo.lower():
+            continue   # another repo's break: this checkout cannot read it
+        rid, since_sha, sha = d.get("runId"), d["since"], d["sha"]
+        total = d.get("newSuitesTotal")
+        if isinstance(total, int) and not isinstance(total, bool) and total > len(d["newSuites"]):
+            flags.append("slowTier: run %s's newSuites were cut (%d of %d): read from the line alone"
+                         % (rid, len(d["newSuites"]), total))
+        diff = None
+        if SHA_RE.match(since_sha) and SHA_RE.match(sha):
+            rc, out, _err = run(["git", "-C", checkout, "diff", "-z", "--no-renames", "--name-only", since_sha, sha,
+                                 "--"], GIT_TIMEOUT, genv)
+            if rc == 0:
+                diff = [x for x in out.split("\0") if x]
+        if diff is None:
+            unread += 1
+            flags.append("slowTier: run %s's commits are not in %s (fetch it): its break unread" % (rid, checkout))
+            continue
+        if sha not in maps:
+            rc, out, _err = run(["git", "-C", checkout, "show", "%s:%s" % (sha, SLOW_MAP)], GIT_TIMEOUT, genv)
+            maps[sha] = slow_entries(out) if rc == 0 else set()   # no map at the head: nothing was SLOW then
+        changed = set(diff)
+        per = [(x, x in maps[sha], x in changed) for x in names]
+        kind = entries = None
+        if any(then and not edited for _x, then, edited in per):
+            if (since_sha, sha) not in sels:   # one selector run per (since, sha)
+                sels[(since_sha, sha)] = read_selection(selector, diff, genv)
+            kind, entries, why = sels[(since_sha, sha)]
+            if kind is None:
+                unread += 1
+                flags.append("slowTier: run %s's selection cannot be read (%s): its break unread" % (rid, why))
+                continue
+        for x, then, edited in per:
+            selected = (kind == "FULL" or x in entries) if then and not edited else None
+            rows.append({"suite": x, "at": fmt(at), "runId": rid, "attempt": d.get("attempt"), "sha": sha,
+                         "since": since_sha, "prs": d.get("prs"), "prsTotal": d.get("prsTotal"),
+                         "followup": d.get("followup"), "rollout": d.get("rollout"), "slowThen": then, "edited": edited,
+                         "selected": selected, "selection": kind if selected is not None else None,
+                         "counts": bool(then and not edited and selected)})
+    try:
+        with open(os.path.join(checkout, SLOW_MAP), encoding="utf-8") as f:
+            now = slow_entries(f.read())
+    except OSError:
+        now = set()
+    suites = []
+    for x in sorted({r["suite"] for r in rows if r["slowThen"]}):
+        reds = len({r["since"] for r in rows if r["suite"] == x and r["counts"]})   # streaks, never runs
+        suites.append({"suite": x, "reds": reds, "slowNow": x in now,
+                       "returns": reds >= SLOW_RETURN_REDS and x in now})
+    block.update(breaks=rows, suites=suites, returns=[g["suite"] for g in suites if g["returns"]], unread=unread)
+    if rows:
+        cannot.append(SLOW_UNION_CANNOT)
+    if any(v[0] is not None for v in sels.values()):
+        cannot.append(SLOW_SELECTOR_CANNOT)
+    return block, flags, cannot
+
+
 # ---- span ------------------------------------------------------------------------------------------------------
 
 class Span:
@@ -1336,6 +1564,9 @@ class Span:
         self.folded = set()     # the records --fold folded: the ledger re-reads them, journals and all
         self._whole = None      # whole(), read once: the arms, the ledger and the attention ledger share it
         self.ceiling_now = None  # arms()'s resolved Fable ceilings (p46-10), read again by ceilings()
+        # slowTier's checkout (p54-18): --checkout, else the engine's own tree (a snapshot is a linked worktree of the
+        # Primary, so it shares the fetched objects and carries the selector)
+        self.checkout = os.path.abspath(expand(a.checkout)) if getattr(a, "checkout", None) else os.path.dirname(SKILLS)
 
     def flag(self, text):
         if text not in self.flags:
@@ -2640,6 +2871,11 @@ class Span:
         masters, master_flags = master_runs(ev, since, until)
         for f in master_flags:
             self.flag(f)
+        slow, slow_flags, slow_cannot = slow_tier(ev, until, self.checkout, self.genv)
+        for f in slow_flags:
+            self.flag(f)
+        for c in slow_cannot:
+            self.cannot_show(c)
         for c in OVERLAP_CANNOT:
             self.cannot_show(c)
         doc = {"reflection": rid, "since": fmt(since), "until": fmt(until), "previous": previous,
@@ -2647,7 +2883,7 @@ class Span:
                "watches": sorted((w for w in ws.values() if w["open"] or w["declinedBefore"]), key=lambda w: w["id"]),
                "knobs": knobs, "bugsOpen": bugs, "decisionTask": decision, "grades": grades, "ledger": led,
                "attention": attention, "nights": nights, "noteOverlaps": overlaps, "masterRuns": masters,
-               "suite": suite,
+               "slowTier": slow, "suite": suite,
                "gateMisses": gate_misses(entries), "arms": arms, "ceilings": ceilings, "cannotShow": self.cannot,
                "flags": self.flags}
         for f in window_flags(doc, scores):  # the window check: doc["flags"] is self.flags, so each lands in span.json
@@ -2757,6 +2993,10 @@ def window_flags(doc, scores):
     report("nights.nights", [(_row_in(n.get("morning"), S, U), n.get("morning")) for n in nights], ss, us)
     report("noteOverlaps.overlaps", spans(items(part(doc, "noteOverlaps", "overlaps"))), ss, us)
     report("masterRuns.repos", spans(items(part(doc, "masterRuns", "repos"))), ss, us)
+    # p54-18: the Slow tier's breaks, each by its `at`, over the four weeks to until its docstring declares
+    lo28 = U - SLOW_RETURN_DAYS * DAY_MS
+    breaks = items(part(doc, "slowTier", "breaks"))
+    report("slowTier.breaks", [(_row_in(x.get("at"), lo28, U), x.get("at")) for x in breaks], fmt(lo28), us)
     report("suite.local", spans(items(part(doc, "suite", "local"))), ss, us)
     report("suite.ci", spans(items(part(doc, "suite", "ci"))), ss, us)
     retired = items(part(doc, "suite", "retired"))
@@ -2976,6 +3216,154 @@ def cmd_suite_audit(a):
                            SUITE_AUDIT_TITLE, why, None, "cites")
     if filed:
         done(a, "filed %s" % slug)
+    return 0
+
+
+def slow_words(suite):
+    """A returning suite's slug words: its whole basename less .test.sh or .test.mjs, lowercased, each run of characters
+    outside [a-z0-9] one `-`."""
+    base = os.path.basename(suite)
+    for suffix in (".test.sh", ".test.mjs"):
+        if base.endswith(suffix):
+            base = base[:-len(suffix)]
+            break
+    return re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-") or "suite"
+
+
+def slow_why(suite, counting, block):
+    """The returning suite's task text: the rule, each counting streak's runs (at, PRs, the selection), the check
+    before the act, the act and what a no does."""
+    streaks = {}
+    for r in sorted(counting, key=lambda r: str(r.get("at"))):
+        streaks.setdefault(r.get("since"), []).append(r)
+    parts = []
+    for since_sha, rs in streaks.items():
+        runs = []
+        for r in rs:
+            prs = [x for x in r.get("prs") or [] if isinstance(x, int) and not isinstance(x, bool)]
+            text = ", ".join("#%d" % x for x in prs) or "none listed"
+            total = r.get("prsTotal")
+            if isinstance(total, int) and not isinstance(total, bool) and total > len(prs):
+                text += " (the first %d of %d)" % (len(prs), total)
+            how = "the selection was FULL" if r.get("selection") == "FULL" else "the selection reached it"
+            runs.append("run %s at %s, PRs %s, %s" % (r.get("runId"), r.get("at"), text, how))
+        parts.append("since %s: %s" % (str(since_sha)[:12], "; ".join(runs)))
+    return ("%s is a SLOW suite (tests/fast-tier.map) that broke master in %d streaks in the four weeks to %s, each "
+            "a break its PRs' checks left out: SLOW at the break's head, edited by no merge of the streak, and selected "
+            "by their diff, so GitHub's check under THREAD_SKIP_SLOW=1 dropped it (rule: %s). The streaks, %s. Before "
+            "dropping the SLOW entry, open each listed PR's fast tier check and confirm the suite on its "
+            "`== slow tier: left out` line; the reading read the selection with today's selector (the checkout at "
+            "%s), never the one each PR ran. The act: drop %s from its SLOW line in tests/fast-tier.map and add "
+            "`RETURNED %s <the date it lands> <reason>`, so check (j) asks no SLOW line of it however long it runs. "
+            "Dropping this task keeps the suite SLOW, and the weekly reading stays quiet on it until a new break."
+            % (suite, len(streaks), block.get("until"), SLOW_RETURN_RULE, "; ".join(parts), block.get("selectorAt"),
+               suite, suite))
+
+
+def cmd_slow_return(a):
+    """slow-return (the module docstring's): one dated task per suite span's slowTier returns, through bug's path;
+    every refusal is checked before the first write."""
+    span = read_span(a.span)
+    if "slowTier" not in span:
+        raise Stop("--span %s has no slowTier block (a span from before p54-18): a new span is a new Reflection" % a.span, 2)
+    st = span["slowTier"]
+    if not isinstance(st, dict):
+        raise Stop("span's slowTier is null: the Slow tier's breaks were not read (its slowTier: flag says why); report "
+                   "it in step 17, file nothing", 2)
+    repo = st.get("repo") if isinstance(st.get("repo"), str) else None
+    returns = sorted({x for x in st.get("returns") or [] if isinstance(x, str)})
+    if not returns:
+        done(a, "no Slow suite returns on %s: nothing filed" % (repo or st.get("checkout") or "the checkout"))
+        return 0
+    if (repo or "").lower() != THREAD_SKILL_REPO:
+        done(a, "slowTier read %s, not %s: %d return(s) reported in step 17, nothing filed"
+             % (repo or "no repo", THREAD_SKILL_REPO, len(returns)))
+        return 0
+    rid = span["reflection"]
+    rows = [r for r in st.get("breaks") or [] if isinstance(r, dict)]
+    reds = {g.get("suite"): g.get("reds") for g in st.get("suites") or [] if isinstance(g, dict)}
+    plan, missing = [], []
+    for suite in returns:
+        counting = [r for r in rows if r.get("suite") == suite and r.get("counts") is True]
+        rollouts = sorted({r["rollout"] for r in counting if isinstance(r.get("rollout"), str)
+                           and RR.SLUG_RE.fullmatch(r["rollout"]) and r["rollout"] not in RR.RESERVED})[:RR.MAX_ROLLOUTS]
+        if not rollouts:
+            missing.append("%s returns (reds %s), but no break it counts names a rollout: report the return, file nothing"
+                           % (suite, reds.get(suite)))
+        plan.append((suite, rollouts, counting))
+    if missing:
+        for m in missing:
+            say("slow-return: %s" % m)
+        raise Stop("nothing written", 2)
+    lines = read_reflections()
+    closes = {d.get("id"): d for d in lines if d.get("kind") == "reflection"}
+    vault = Vault(a.tasks_dir)
+    left = []
+    for suite, rollouts, counting in plan:
+        shape = SLOW_RETURN_SHAPE % suite
+        key = RR.watch_id(SLOW_RETURN_RULE, shape)
+        # quiet until a new break: the newest earlier Reflection's line for this key, that Reflection closed, its task
+        # Landed or gone, and every counting break at or before its close's until
+        earlier = [d for d in lines if d.get("kind") == "proposal" and d.get("altitude") == "bug" and d.get("id") == key
+                   and d.get("reflection") != rid]
+        if earlier:
+            prior = earlier[-1]
+            close = closes.get(prior.get("reflection"))
+            horizon = _ts({"ts": close.get("until")}) if close else None
+            slug = prior.get("vaultTask") if isinstance(prior.get("vaultTask"), str) else None
+            if horizon is not None and slug:
+                note = vault.find(slug)
+                status = "gone" if note is None else status_of(note)
+                ats = [_ts({"ts": r.get("at")}) for r in counting]
+                if (note is None or status in LANDED) and all(t is not None and t <= horizon for t in ats):
+                    print("quiet %s: [[%s]] (%s) answered its breaks to %s: nothing filed until a new break"
+                          % (suite, slug, status, fmt(horizon)))
+                    continue
+        left.append((suite, rollouts, counting, shape, key))
+    if not left:
+        return 0
+    # The pre-check: file_bug's outcome for every suite, in its own order, before the first write
+    refuse_closed(lines, rid)
+    zone()
+    day = mdate(to_ms(span.get("until"), "the span's until"))
+    notes, planned, problems, todo = None, {}, [], []
+    for suite, rollouts, counting, shape, key in left:
+        new_slug = "thread-skill-slow-return-%s-%s" % (slow_words(suite), day)
+        todo.append((suite, rollouts, counting, shape, new_slug))
+        if any(d.get("kind") == "proposal" and d.get("altitude") == "bug" and d.get("id") == key
+               and d.get("reflection") == rid for d in lines):
+            continue   # a repeat: file_bug prints its first outcome
+        if notes is None:
+            notes = vault.open_root_notes()
+        found = next((p for p, rec in notes if rec.scalar("bug_key") == key), None)
+        if found is not None:
+            n = read_note(found)
+            slug, filed = found.stem, ("Found by Reflection %s" % rid) in (n.section_text(NOTES_SECTION) if n else "")
+        else:
+            slug, filed = new_slug, True
+            held = vault.taken(new_slug)
+            if held is not None:
+                problems.append((suite, "path exists: %s (%s)" % (new_slug, status_of(held))))
+            elif new_slug in planned:
+                problems.append((suite, "%s is also %s's slug: the two share a basename" % (new_slug, planned[new_slug])))
+            planned.setdefault(new_slug, suite)
+        fields = {"id": key, "altitude": "bug", "reflection": rid, "rollouts": rollouts, "rule": SLOW_RETURN_RULE,
+                  "shape": shape, "vaultTask": slug, "filed": filed}
+        if filed:
+            fields["auto"] = True
+        try:
+            RR.check(None, "proposal", None, fields)
+        except RR.Refused as e:
+            problems.append((suite, "the run record refused its proposal line: %s" % e))
+    if problems:
+        for suite, why in problems:
+            say("slow-return: %s: %s" % (suite, why))
+        raise Stop("nothing written", 2)
+    for suite, rollouts, counting, shape, new_slug in todo:
+        slug, filed = file_bug(a, span, rollouts, SLOW_RETURN_RULE, shape, new_slug, SLOW_RETURN_TITLE % suite,
+                               slow_why(suite, counting, st), None, "cites")
+        if filed:
+            done(a, "filed %s" % slug)
     return 0
 
 
@@ -3876,6 +4264,7 @@ def main(argv):
     s.add_argument("--tasks-dir")
     s.add_argument("--config")
     s.add_argument("--now", help="tests only: an aware ISO-8601 instant read as now (the clamp and the default until)")
+    s.add_argument("--checkout", help="slowTier's checkout (p54-18): default the engine's own tree")
     s.add_argument("--out", required=True)
     w = sub.add_parser("watch")
     w.add_argument("--span", required=True)
@@ -3906,6 +4295,10 @@ def main(argv):
     sa.add_argument("--span", required=True)
     sa.add_argument("--tasks-dir")
     sa.add_argument("--dry-run", action="store_true")
+    sr = sub.add_parser("slow-return")
+    sr.add_argument("--span", required=True)
+    sr.add_argument("--tasks-dir")
+    sr.add_argument("--dry-run", action="store_true")
     k = sub.add_parser("knobs")
     k.add_argument("--span", required=True)
     k.add_argument("--dry-run", action="store_true")
@@ -3945,7 +4338,7 @@ def main(argv):
     sub.add_parser("rung")
     a = p.parse_args(argv)
     verbs = {"span": lambda x: Span(x).run(), "watch": cmd_watch, "raised": cmd_raised, "bug": cmd_bug,
-             "suite-audit": cmd_suite_audit,
+             "suite-audit": cmd_suite_audit, "slow-return": cmd_slow_return,
              "ledger": cmd_ledger, "attention": cmd_attention, "knobs": cmd_knobs, "decide": cmd_decide,
              "close": cmd_close, "moot": cmd_moot, "rung": cmd_rung}
     if a.verb not in verbs:
