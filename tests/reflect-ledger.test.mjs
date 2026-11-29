@@ -185,8 +185,16 @@ test('A4-A6: a not-running stretch under a Mac-wide hold with no line for 6 h is
 // reading keeps its own, and the two must hold the same kinds.
 test('ledger.py\'s NOT_LIVE_KINDS is reconcile-rollout.py\'s, the stop model\'s one copy', (t) => {
   const h = setup(t)
-  const kinds = (script) => py(h, script, 'sorted(m.NOT_LIVE_KINDS)')
-  assert.deepEqual(kinds(LEDGER), kinds(RECONCILE))
+  const body = ['import importlib.util, json, sys', 'def kinds(script):', '    spec = importlib.util.spec_from_file_location("m", script)',
+    '    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)', '    return sorted(m.NOT_LIVE_KINDS)',
+    'print(json.dumps([kinds(script) for script in sys.argv[1:]]))'].join('\n')
+  // its own spawn (the py helper's pattern), both scripts in one python: reconcile-rollout.py is an engine script, so the
+  // env names its temp THREAD_EVENTS_DIR here (tests/contracts/run-record-hermetic.test.mjs)
+  const r = spawnSync('python3', ['-B', '-c', body, LEDGER, RECONCILE], { encoding: 'utf8', cwd: h.home,
+    env: { PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', THREAD_EVENTS_DIR: h.ev } })
+  assert.equal(r.status, 0, r.stderr)
+  const [ledger, reconcile] = JSON.parse(r.stdout)
+  assert.deepEqual(ledger, reconcile)
 })
 
 // CLAUDE.md's review rule 2: a silence's bounds come from the whole record, and only its part inside the window is priced.
