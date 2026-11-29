@@ -7467,7 +7467,9 @@ def _past_runs(project, rollout_path: Path, rollout_note, index, now) -> dict:
                 if d.get("resumedFrom") is not None:
                     resumed.add(run_id)
             elif d.get("kind") == "call-journal" and d.get("status") in rr.TERMINAL_STATUSES:
-                final[run_id] = d  # the latest terminal line per runId (run_record.py's reader rule)
+                # the runId's latest terminal line. One line is the whole call here: a resumed runId, the only kind
+                # with a line per segment (p57-4), is skipped two lines below
+                final[run_id] = d
         for run_id, d in final.items():
             if run_id in seen or run_id not in bound or run_id in resumed:
                 continue

@@ -271,7 +271,7 @@ test('C1 (p57-4): a completion suite\'s slot wait is load/slot-wait and its run 
   assert.deepEqual([bw.row.hours, bw.row.other, bw.row.events], [H0, {}, {}], JSON.stringify(bw.row))
 })
 
-// ---- Q1-Q4 (p57-4, gap 4): the lead's own wait a lead-wait records is stalls/question ---------------------------------
+// ---- Q1-Q3 (p57-4, gap 4): the lead's own wait a lead-wait records is stalls/question ---------------------------------
 
 const AUDIT = 'awaiting lint-debt fix on main'
 const wait = (ts, reason) => [ts, 'lead-wait', null, reason === undefined ? {} : { reason }]
