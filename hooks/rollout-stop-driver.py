@@ -36,7 +36,8 @@ falling back to a transcript scan for history, and:
               Lead hand-over's arm waits on a call still in flight (`lead
               hand-over: <n> still in flight`, execute §4.5 step 5, p55-5);
               its notification or the heartbeat
-              cron is the wake signal)
+              cron is the wake signal; with nothing running, the lead's own
+              wait, a reason none of the engine's, is recorded, p57-4, below)
   halted   -> allow + clear driver state (a §7 stop condition; human's turn;
               a Lead hand-over finished off the Stage, `lead hand-over: start a
               fresh lead with …`, whose `paused:` stands, so no halt is recorded)
@@ -72,6 +73,32 @@ Cross-version: the line is a new kind only, which every older reader ignores; a
 lead on an older Engine snapshot never writes the lead-entry that closes it,
 hence the same-reason dedupe (readers end it at the next slot-taken, lane-taken
 or run-bound).
+
+The own wait's Run-record line (p57-4; run_record.py's `lead-wait` entry). On
+`state=waiting` with `running=0`, and only when the match came from the
+payload's `last_assistant_message`, the hook records the lead's own wait
+(record_wait), in order:
+  1. Skips: a slug that is no file name, no note, a serial, superseded, done
+     or dropped note (_ledger_skip), an unreadable or empty record, a pause
+     that stands (_pause_stands), an open non-sleep stop (_stop_state's open).
+  2. Whose turn end: when the record's latest lead-entry names a session and
+     the payload's session_id differs, nothing (a record with no lead-entry,
+     or whose latest names none, keeps the rule without this check).
+  3. The open wait is the record's last lead-wait line unless a
+     run_record.LEAD_WAIT_ENDS line follows it.
+  4. An own wait: the line carries a non-empty reason="…" (cut to 200), it is
+     no engine wait (run_record.engine_wait: WAIT_REASONS by prefix, or a
+     `<word> cool-down:`), and the record shows no lane holder and no open
+     hold (_record_state; unreadable reads as held). It writes
+     `lead-wait {reason}` unless the open wait carries the same reason.
+  5. Any other line (no reason, an engine reason, a held lane or an open hold)
+     writes the closing `lead-wait {}` only when the open wait carries a reason.
+Recording never changes the hook's stdout or exit; `waiting` with running
+above 0, `running`, `halted` and `done` write no lead-wait. Cross-version: the
+hook runs from the Primary checkout into any snapshot's record; an older engine
+reads the new kind as a sign of the lead's life and its score.py as a record's
+last line, both true at a turn end, so it is not gated (engine-snapshot.md §
+Cross-version state).
 
 Blocking is bounded by a progress-aware cap: consecutive blocks without
 `merged` advancing release the stop and surface the stall to the user instead
@@ -170,7 +197,8 @@ def last_rollout_status(transcript_path):
 
 
 def _load_reconcile():
-    """reconcile-rollout.py, loaded on first use (only a halted line needs it); importing it has no side effects."""
+    """reconcile-rollout.py, loaded on first use (only a halted line, or a waiting one with nothing running, needs it);
+    importing it has no side effects."""
     import importlib.util
     sys.dont_write_bytecode = True
     spec = importlib.util.spec_from_file_location("thread_reconcile_rollout", RECONCILE_PY)
@@ -209,6 +237,52 @@ def record_halt(m):
             if reason:
                 fields["reason"] = reason
             rc._event(stem, "stopped", None, fields)
+    except Exception:  # noqa: BLE001 — recording never changes the hook's decision
+        pass
+    finally:
+        sys.stderr = saved
+
+
+def record_wait(m, session_id):
+    """The lead's own wait as a `lead-wait` line in the rollout's Run record (the module docstring's five rules).
+    Best-effort and silent, as record_halt is: stdout is never written, stderr is silenced, and nothing raises."""
+    saved = sys.stderr
+    try:
+        with open(os.devnull, "w") as quiet:
+            sys.stderr = quiet
+            slug = m["slug"]
+            if not SLUG_FILE_RE.match(slug):
+                return
+            rc = _load_reconcile()
+            path = rc.DEFAULT_TASKS_DIR / f"{slug}.md"
+            if not path.is_file():
+                return
+            note = rc.Note(path)
+            if rc._ledger_skip(note):
+                return
+            stem = path.stem
+            lines = rc._record_read(stem)
+            if not lines or rc._pause_stands(note, lines)[0]:
+                return
+            st = rc._stop_state(lines)
+            if st["open"] or (st["session"] and session_id != st["session"]):
+                return
+            rr = rc._run_record()
+            open_reason = ""
+            for d in lines:
+                if d.get("kind") == "lead-wait":
+                    open_reason = d["reason"].strip() if isinstance(d.get("reason"), str) else ""
+                elif d.get("kind") in rr.LEAD_WAIT_ENDS:
+                    open_reason = ""
+            r = REASON_RE.match(m.string, m.end())
+            reason = r.group(1).strip()[:200] if r else ""
+            state = rc._record_state(stem)
+            free = state is not None and state["lane"] is None and not state["holds"]
+            if reason and not rr.engine_wait(reason) and free:
+                if open_reason != reason:
+                    rc._event(stem, "lead-wait", None, {"reason": reason})
+            elif open_reason:
+                rc._event(stem, "lead-wait", None, {})
     except Exception:  # noqa: BLE001 — recording never changes the hook's decision
         pass
     finally:
@@ -257,6 +331,8 @@ def main():
     slug, merged, total, running, state = m["slug"], int(m["k"]), int(m["n"]), int(m["r"]), m["state"]
 
     if state == "waiting":
+        if running == 0 and isinstance(last_msg, str) and m.string is last_msg:
+            record_wait(m, session_id)
         return
 
     if state in ("halted", "done"):

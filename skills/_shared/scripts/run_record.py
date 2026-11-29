@@ -465,6 +465,15 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      p29-10:
                      reconcile-rollout.py record-entry, one per loop entry and per heartbeat tick. ledger.py reads a
                      lead-entry only by its ts (stop_spans), so neither value feeds a sum.
+  lead-wait          reason? (at most 200 characters: the lead's own `waiting` reason; absent, the closing form). No
+                     task. p57-4: written by one writer, the Stop hook (hooks/rollout-stop-driver.py), at a `waiting
+                     running=0` turn end of the lead's own session (the latest lead-entry's) with the lane free and
+                     no hold open, and only when the line's reason is none of the engine's own (engine_wait:
+                     WAIT_REASONS by prefix, or WAIT_COOL_RE); the closing form only when an open own wait stands
+                     and the turn ends on no reason, an engine one, a held lane or an open hold. Reading rule: a line
+                     whose reason is not engine_wait opens an own wait at its ts; it ends at the first later lead-wait
+                     of another reason or none, LEAD_WAIT_ENDS line or stop span start, else at the reading's end.
+                     ledger.py prices its part of the not-running remainder as stalls/question.
   lead-error         site (args-refusal | pre-check | merge-step | command: execute § 4.5 *Lead error*'s four sites),
                      n (an int >= 1: this Lead error's count in its lead session, per task, or per rollout for one with
                      no task), bound (an int >= 1: reconcile-rollout.py's LEAD_ERROR_BOUND); over? (true only: n reached
@@ -782,8 +791,8 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
 - The night record (p28-2): a night is assembled by its `morning`. Its record is the union of the away-night,
   last-start-held and ran-past-morning lines sharing that `morning` across every <rollout>.jsonl: the marker is
   per (rollout, M), the others per (task, M), each written once (the writer checks the record first).
-- The time-lost ledger's kinds (p29-10, ADR 0051): stopped, lead-entry, suite-started, suite-ended and base-moved,
-  every one written by a script, never by a model. score.py and reflect.py's other readers skip these kinds
+- The time-lost ledger's kinds (p29-10, ADR 0051): stopped, lead-entry, suite-started, suite-ended, base-moved and
+  lead-wait (p57-4), every one written by a script, never by a model. score.py and reflect.py's other readers skip these kinds
   (LEDGER_KINDS); reflect.py's Time-lost ledger (ledger.py) reads them; a score reads them in one place only: its stuck
   lane (score.py's Binding, p57-3), through ledger.py, and only over a lane-only stretch past the cap. Their caps (64
   calls, 50 failing names of 200 characters, 20 movers, 20 nonInert paths, a 200-character reason) keep each line well
@@ -815,7 +824,8 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   lead-entry or recorded wake, through the window test) into that union without writing them, and `next` or
   record-entry stays the writer.
 - Stop writers: step-boundary.py `begin` (a room stop: usage-limit, live); the Stop-hook driver
-  hooks/rollout-stop-driver.py (a § 7 halt, live; never a serial rollout's Leg and never while a pause stands);
+  hooks/rollout-stop-driver.py (a § 7 halt, live; never a serial rollout's Leg and never while a pause stands; it also
+  writes `lead-wait`, the lead's own wait, never a stop);
   reconcile-rollout.py `record-entry` (every inferred stop and every lead-entry, at each loop entry and heartbeat
   tick); reconcile-rollout.py `next` (a sleep no entry follows: a mac-sleep closes itself, so `next` writes no
   lead-entry).
@@ -1598,6 +1608,27 @@ ENTRY_BYS = ("lachy", "stage", "watchdog", "heartbeat", "repair", "catch-up")
 ENTRY_STOPS = ("usage-limit", "dead-lead", "mac-restart", "halt", "watchdog", "pause", "catch-up", "hand-over",
                "login-refused")
 CALL_KINDS = ("task", "revise", "integrate", "resume")      # run-bound's `call`
+# p57-4: lead-wait (hooks/rollout-stop-driver.py), the lead's own wait at a `waiting` turn end with nothing running: the
+# catalogue entry holds its reading rule. These three are its one copy, read by the hook and by ledger.py alike.
+# The lines that end an open own wait: a later lead-wait of another reason or none (the closing form), or one of these.
+LEAD_WAIT_ENDS = ("slot-taken", "lane-taken", "lane-freed", "merged", "run-bound", "hold-started", "hold-ended",
+                  "stopped", "paused", "resumed", "answer-recorded", "gate-signed", "handed-back", "race-decided")
+# The engine's own `waiting` reasons, by prefix (execute SKILL § 6's `waiting` bullet, the sentence after it, and step
+# 1.6's `lane held:` forms; tests/reflect-ledger.test.mjs pins both directions): a reason none of them opens is the
+# lead's own wait. A retry cool-down's is WAIT_COOL_RE's `<word> cool-down:` (quota or infra).
+WAIT_REASONS = ("gated:", "review required:", "room stop", "held until", "approved queue waits:", "trickle:",
+                "away cap:", "last start:", "heat:", "quota:", "surface wait:", "origin lane:", "catch-up wait:",
+                "completion verify", "lead hand-over:", "lane held:")
+WAIT_COOL_RE = re.compile(r"\w+ cool-down:")
+
+
+def engine_wait(reason):
+    """Whether a `waiting` line's reason is the engine's own wait (WAIT_REASONS by prefix, or WAIT_COOL_RE), never the
+    lead's own: leading space ignored, an empty or non-string reason no engine wait."""
+    if not isinstance(reason, str):
+        return False
+    text = reason.strip()
+    return bool(text) and (text.startswith(WAIT_REASONS) or WAIT_COOL_RE.match(text) is not None)
 # role-call's `role` (p46-2): the engine's dispatch roles, from each label's prefix; first-reviewer (p52-2, ADR 0081 d2)
 # is a doubled master review's first reviewer, which sits outside the draw.
 ROLE_CALL_ROLES = ("planner", "plan-judge", "builder", "investigator", "first-reviewer", "master-review", "integrator",
@@ -2066,6 +2097,7 @@ KINDS = {
     "stopped": (False, {"cause": _enum(*STOP_CAUSES), "inferred": _bool, "calls": _calls},
                 {"at": _stampz, "boot": _stampz, "wake": _stampz, "reason": _short(REASON_MAX)}),
     "lead-entry": (False, {"by": _enum(*ENTRY_BYS)}, {"session": _str, "stop": _enum(*ENTRY_STOPS)}),
+    "lead-wait": (False, {}, {"reason": _short(REASON_MAX)}),   # p57-4: the Stop hook's own-wait line
     # p55-3 (ADR 0085 d8): reconcile-rollout.py `lead-error` and its reconcile; the cross-field rule in _check_fields.
     "lead-error": (False, {"site": _enum(*LEAD_ERROR_SITES), "n": _int(1), "bound": _int(1)},
                    {"over": _true, "session": _str, "call": _enum(*LEAD_ERROR_CALLS),
@@ -2583,6 +2615,8 @@ def _prepare(rollout, kind, task, fields, ts):
         raise Refused("tuning has no task (it lands in %s.jsonl)" % TUNINGS)
     if kind == "master-run" and task is not None:
         raise Refused("master-run has no task (it lands in %s.jsonl)" % MASTER_RUNS)
+    if kind == "lead-wait" and task is not None:
+        raise Refused("lead-wait has no task (the lead's own wait holds the rollout)")
     if task is not None:
         task = normalise_slug(task, "task")
     elif task_required:

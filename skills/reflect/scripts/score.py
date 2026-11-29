@@ -89,8 +89,8 @@ time held, Throughput null (Binding, below).
   read here: `next` writes a ran-past-morning line after the Morning it reads, so none is a task's last record line (an
   untimed call's last activity) or the record's last line; the nights (below) read them in a pass of their own. Nor
   are the time-lost ledger's (stopped, lead-entry,
-  suite-started, suite-ended, base-moved: p29-10, LEDGER_KINDS), dropped as each record is read, the scored one and
-  every other one read for load, so a score is byte-equal with or without them and a late one never extends a record's
+  suite-started, suite-ended, base-moved: p29-10; lead-wait: p57-4; LEDGER_KINDS), dropped as each record is read, the
+  scored one and every other one read for load, so a score is byte-equal with or without them and a late one never extends a record's
   live span, with one exception, the stuck lane (Binding, below), which reads them through ledger.py and only over a
   lane-only stretch past the cap. reflect.py's Time-lost ledger (ledger.py, p29-11) reads them.
 
@@ -481,7 +481,7 @@ NIGHT_READ_KINDS = NIGHT_KINDS + ("slot-taken",)
 # extends a record's live span, with one exception, the stuck lane (the header's Binding), which reads them through
 # ledger.py and only over a lane-only stretch past the cap. reflect.py's Time-lost ledger (ledger.py, p29-11) reads
 # them.
-LEDGER_KINDS = ("stopped", "lead-entry", "suite-started", "suite-ended", "base-moved")
+LEDGER_KINDS = ("stopped", "lead-entry", "suite-started", "suite-ended", "base-moved", "lead-wait")
 ACT_NAMES = ("answer", "signOff", "retry", "mergeHold", "raceDecided")
 MERGE_HOLD_DETAIL = "a --gated or exit-7 hold: the record carries no reason"
 # The two headlines (ADR 0037 d1) and each proposal rule's declared effect: (serves, risks). A heuristic (the header).

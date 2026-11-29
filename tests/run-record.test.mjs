@@ -1996,6 +1996,28 @@ test('paused takes awaits (p57-4): 1 to 8 distinct task slugs on mode hard; refu
   assert.equal(lines(f).length, 2, 'nothing refused was written')
 })
 
+// p57-4 (gap 4): the Stop hook's lead-wait line, and the one copy of the rule that says which waits are the lead's own.
+test('lead-wait (p57-4) lands in <rollout>.jsonl with no reason or one of up to 200 characters, never a task; engine_wait reads WAIT_REASONS by prefix and the cool-downs', (t) => {
+  const home = tmpHome(t)
+  for (const f of [{}, { reason: 'r'.repeat(200) }]) emitOk(home, ['--rollout', 'r', '--kind', 'lead-wait', '--json', JSON.stringify(f)], { env: EV(home) })
+  assert.deepEqual(lines(path.join(ev(home), 'r.jsonl')).map((l) => [l.kind, l.task, (l.reason ?? '').length]), [['lead-wait', null, 0], ['lead-wait', null, 200]])
+  for (const [name, args] of [['a 201-character reason', ['--rollout', 'r', '--kind', 'lead-wait', '--json', JSON.stringify({ reason: 'r'.repeat(201) })]],
+    ['a task', ['--rollout', 'r', '--task', 't', '--kind', 'lead-wait', '--json', '{}']]]) {
+    assert.equal(cli(home, ['emit', ...args], { env: EV(home) }).status, 2, name)
+  }
+  assert.equal(lines(path.join(ev(home), 'r.jsonl')).length, 2, 'nothing refused was written')
+  const r = api(home, `
+reasons = [p + " x" for p in m.WAIT_REASONS] + ["quota cool-down: x", "infra cool-down: y", "  trickle: 1/2", "awaiting lint-debt fix on main",
+           "merge-task in flight for PR #5", "", None, "cool-down: x"]
+print(json.dumps({"ends": ["lane-freed" in m.LEAD_WAIT_ENDS, "merged" in m.LEAD_WAIT_ENDS, "lead-entry" in m.LEAD_WAIT_ENDS],
+                  "engine": [m.engine_wait(x) for x in reasons], "n": len(m.WAIT_REASONS)}))`)
+  assert.equal(r.status, 0, r.stderr)
+  const got = JSON.parse(r.stdout)
+  assert.deepEqual(got.ends, [true, true, false], 'a lane release and a merge end an own wait; a heartbeat entry does not')
+  assert.deepEqual(got.engine, [...Array(got.n).fill(true), true, true, true, false, false, false, false, false],
+    'each prefix and both cool-downs are the engine\'s; the audit\'s reason and a merge in flight are not')
+})
+
 // p46-2 (ADR 0079 decision 8): one role-call line per role per journal segment, keyed by (runId, startTime, role).
 const ROLE_CALL = {
   runId: 'wf_a', startTime: 1794522596016, call: 'task', role: 'master-review', model: 'fable', effort: 'high',

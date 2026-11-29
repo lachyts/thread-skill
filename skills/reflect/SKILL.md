@@ -1085,6 +1085,17 @@ keeps the task open.
 - The baseline (the 2026-10-21 audit) gives coarse ranges and a handful of named stalls, not a week-by-week row.
 - A `paused:` stamp left by mistake reads as Lachy's own pause, unranked: the record cannot tell the two apart, and
   the Monthly audit finds it in the pause logs.
+- A hard pause held until another task lands reads `other/dependency` (p57-4) only when its `## Pause log` entry puts
+  a wait phrase before the link (`hold until [[x]] lands`); a PR the entry names is not recorded, and the wait merges
+  with the queue's own dependency waits.
+- A lead's own wait reads `stalls/question` (p57-4, the Stop hook's `lead-wait`) only when its `waiting running=0` line
+  carries a reason none of the engine's, with the lane free and no hold open: a lead that asks with no `reason=` is
+  unrecorded and still reads unexplained, and a free-form reason that is no question reads as one, flagged with it.
+- A refused Login (p57-4) is inferred only from the lead's own transcript, found as exactly one file under the config
+  dir, once its last entry is 30 minutes old; only statuses 401, 402 and 403 are read.
+- A resumed call's segment its gate holds back (an older Engine snapshot) is lost if its journal is cleaned up before
+  the rollout moves or finishes, and a re-score of a finished rollout whose resumed segment folded later differs from
+  its close line.
 - A halt over several set-asides is classed by the first one moved, and flagged.
 - A halt whose reason matches no prefix the ledger knows (an older Engine snapshot's wording, an engine or settings
   halt) reads as `halt`: still a stall, but unsplit.

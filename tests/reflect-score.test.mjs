@@ -1569,7 +1569,8 @@ test('a role-call line never moves a task\'s last activity or the record\'s last
   assert.deepEqual(flags(out), flags(bare), 'every flag reads as with no role-call')
 })
 
-// p29-10 (ADR 0051): the time-lost ledger's kinds (stopped, lead-entry, suite-started, suite-ended, base-moved) are not
+// p29-10 (ADR 0051): the time-lost ledger's kinds (stopped, lead-entry, suite-started, suite-ended, base-moved; p57-4's
+// lead-wait) are not
 // scored yet (p29-11 scores them). Interleaved anywhere, a task's suites inside an untimed call's Slot and a halt after
 // the record's last line included, they leave every score, flag and window byte-equal; and a concurrent record whose
 // only late lines are ledger lines (a heartbeat's entries, a halt) never reads as live past its last real line. The one
@@ -1599,6 +1600,9 @@ test('the ledger kinds (p29-10) are skipped: a record scores byte-equal with or 
     [at('09:30'), 'stopped', null, { cause: 'dead-lead', inferred: true, at: at('09:00'), calls: [{ task: 'g', runId: 'wf_g', call: 'task' }] }],
     [at('09:30'), 'lead-entry', null, { by: 'stage', session: 'B', stop: 'dead-lead' }],
     [at('13:00'), 'stopped', null, { cause: 'halt', inferred: false, calls: [], reason: 'stuck' }],
+    // p57-4: the Stop hook's own-wait lines, one inside g's untimed call and one after the record's last line
+    [at('07:50'), 'lead-wait', null, { reason: 'awaiting lint-debt fix on main' }],
+    [at('13:30'), 'lead-wait', null, {}],
   ]
   const bare = ledgerScore(t, [...slotBound(), ...untimed])
   const out = ledgerScore(t, [...slotBound(), ...untimed, ...ledger])

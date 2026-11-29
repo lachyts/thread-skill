@@ -257,5 +257,85 @@ OUT_OK="$(python3 -c 'import json,sys; print(json.dumps({"last_assistant_message
   | THREAD_EVENTS_DIR="$VAULT/hu.md/events" python3 "$DRIVER" 2>"$TMP/hu.err")"; rc=$?
 [ "$rc" = 0 ] && [ -z "$OUT_OK" ] && [ ! -s "$TMP/hu.err" ] && ok "halt record: an unwritable record changes no output" || fail "halt record: rc=$rc out=[$OUT_OK] err=[$(cat "$TMP/hu.err")]"
 
+# --- 16. p57-4: a waiting turn end with nothing running records the lead's own wait, never the engine's ---
+# seed16 <stem> [session]: a rollout whose latest lead-entry names the session (none: no session); waits16 <stem>: the
+# reason of each lead-wait line ("" for the closing form); waiting16 <stem> <reason or -> [running]: the status line
+seed16() {
+  mkro "$1"
+  if [ -n "${2:-}" ]; then python3 "$RRPY" emit --rollout "$1" --kind lead-entry --json "{\"by\":\"stage\",\"session\":\"$2\"}" --ts 2026-11-02T05:00:00Z
+  else python3 "$RRPY" emit --rollout "$1" --kind lead-entry --json '{"by":"stage"}' --ts 2026-11-02T05:00:00Z; fi
+}
+waits16() { python3 -c 'import json,sys
+try: L = [json.loads(x) for x in open(sys.argv[1]) if x.strip()]
+except FileNotFoundError: L = []
+print(json.dumps([d.get("reason", "") for d in L if d.get("kind") == "lead-wait"]))' "$THREAD_EVENTS_DIR/$1.jsonl"; }
+waiting16() {
+  local r=""; [ "$2" = - ] || r=" reason=\"$2\""
+  printf 'ROLLOUT-STATUS: %s merged=1/3 running=%s state=waiting%s' "$1" "${3:-0}" "$r"
+}
+em16() { python3 "$RRPY" emit --rollout "$1" --kind "$2" ${4:+--task "$4"} --json "$3"; }
+AUDIT16="awaiting lint-debt fix on main"
+T="$TMP/t16.jsonl"; : > "$T"
+# 16a: the audit's line, the lane free: one lead-wait with its reason; the same line at the next turn writes none
+seed16 w16a S16
+run_driver_msg "$(waiting16 w16a "$AUDIT16")" "$T" S16
+[ -z "$OUT" ] && [ "$(waits16 w16a)" = "[\"$AUDIT16\"]" ] && ok "16a: the lead's own wait: one lead-wait, stdout empty" || fail "16a: out=[$OUT] waits=$(waits16 w16a)"
+run_driver_msg "$(waiting16 w16a "$AUDIT16")" "$T" S16
+[ "$(waits16 w16a)" = "[\"$AUDIT16\"]" ] && ok "16a: the same wait at the next turn writes none" || fail "16a: repeat: $(waits16 w16a)"
+# 16b: an engine reason, or none, writes nothing with no open wait; with one open it closes it once
+for r in "trickle: 2/2 tasks running on this Mac" -; do
+  seed16 w16b S16
+  run_driver_msg "$(waiting16 w16b "$r")" "$T" S16
+  [ "$(waits16 w16b)" = "[]" ] && ok "16b: [$r] with no open wait writes nothing" || fail "16b: [$r] no open wait: $(waits16 w16b)"
+  run_driver_msg "$(waiting16 w16b "$AUDIT16")" "$T" S16
+  run_driver_msg "$(waiting16 w16b "$r")" "$T" S16
+  run_driver_msg "$(waiting16 w16b "$r")" "$T" S16
+  [ "$(waits16 w16b)" = "[\"$AUDIT16\", \"\"]" ] && ok "16b: [$r] closes the open wait once" || fail "16b: [$r] close: $(waits16 w16b)"
+  rm -f "$THREAD_EVENTS_DIR/w16b.jsonl"
+done
+# 16c: another own reason writes a new line; the same reason after a slot-taken, or after an answer-recorded, writes again
+seed16 w16c S16
+run_driver_msg "$(waiting16 w16c "$AUDIT16")" "$T" S16
+run_driver_msg "$(waiting16 w16c "awaiting next on a heavily loaded Mac")" "$T" S16
+em16 w16c slot-taken '{"settings":{"parallel_ceiling":2}}' a; em16 w16c slot-freed '{"outcome":"ready"}' a
+run_driver_msg "$(waiting16 w16c "awaiting next on a heavily loaded Mac")" "$T" S16
+em16 w16c answer-recorded '{"answerKind":"needs-you","form":"hand-back"}' a
+run_driver_msg "$(waiting16 w16c "awaiting next on a heavily loaded Mac")" "$T" S16
+[ "$(waits16 w16c)" = "[\"$AUDIT16\", \"awaiting next on a heavily loaded Mac\", \"awaiting next on a heavily loaded Mac\", \"awaiting next on a heavily loaded Mac\"]" ] \
+  && ok "16c: a new reason is a new line, and a slot-taken or an answer-recorded ends the wait" || fail "16c: $(waits16 w16c)"
+# 16d (the measured shape): a free-form reason while the lane is held, or a hold is open, writes none
+seed16 w16d S16; em16 w16d lane-taken '{}' a
+run_driver_msg "$(waiting16 w16d "merge-task in flight for PR #5")" "$T" S16
+seed16 w16d2 S16; em16 w16d2 hold-started '{"hold":"race"}' a
+run_driver_msg "$(waiting16 w16d2 "merge-task in flight for PR #5")" "$T" S16
+[ "$(waits16 w16d)$(waits16 w16d2)" = "[][]" ] && ok "16d: under a held lane or an open race hold: no lead-wait" || fail "16d: $(waits16 w16d) $(waits16 w16d2)"
+# 16e: whose turn end: another session's line opens nothing and closes nothing; a record whose entry names none writes
+seed16 w16e S16
+run_driver_msg "$(waiting16 w16e "$AUDIT16")" "$T" S16-other
+[ "$(waits16 w16e)" = "[]" ] && ok "16e: another session's own wait writes none" || fail "16e: other session: $(waits16 w16e)"
+run_driver_msg "$(waiting16 w16e "$AUDIT16")" "$T" S16
+run_driver_msg "$(waiting16 w16e "trickle: 2/2 tasks running on this Mac")" "$T" S16-other
+[ "$(waits16 w16e)" = "[\"$AUDIT16\"]" ] && ok "16e: another session's engine line closes nothing" || fail "16e: close: $(waits16 w16e)"
+seed16 w16e2
+run_driver_msg "$(waiting16 w16e2 "$AUDIT16")" "$T" S16-any
+[ "$(waits16 w16e2)" = "[\"$AUDIT16\"]" ] && ok "16e: a latest entry naming no session keeps the rule" || fail "16e: no session: $(waits16 w16e2)"
+# 16f: running above 0, a transcript-fallback match, a serial note, a standing pause, an open usage-limit stop, an empty
+# record and a missing note: no lead-wait
+seed16 w16f S16
+run_driver_msg "$(waiting16 w16f "$AUDIT16" 1)" "$T" S16
+assistant_line "$(waiting16 w16f "$AUDIT16")" > "$TMP/t16f.jsonl"; run_driver "$TMP/t16f.jsonl" S16
+mkro w16s "shape: serial"; em16 w16s lead-entry '{"by":"stage","session":"S16"}'
+run_driver_msg "$(waiting16 w16s "$AUDIT16")" "$T" S16
+seed16 w16p S16; em16 w16p paused '{"mode":"hard"}'
+run_driver_msg "$(waiting16 w16p "$AUDIT16")" "$T" S16
+seed16 w16u S16; em16 w16u stopped '{"cause":"usage-limit","inferred":false,"calls":[]}'
+run_driver_msg "$(waiting16 w16u "$AUDIT16")" "$T" S16
+mkro w16x
+run_driver_msg "$(waiting16 w16x "$AUDIT16")" "$T" S16
+run_driver_msg "$(waiting16 w16none "$AUDIT16")" "$T" S16
+[ "$(waits16 w16f)$(waits16 w16s)$(waits16 w16p)$(waits16 w16u)$(waits16 w16x)" = "[][][][][]" ] && [ ! -e "$THREAD_EVENTS_DIR/w16none.jsonl" ] \
+  && ok "16f: running=1, the fallback, a serial note, a pause, an open stop, an empty record, no note: none" \
+  || fail "16f: $(waits16 w16f)$(waits16 w16s)$(waits16 w16p)$(waits16 w16u)$(waits16 w16x)"
+
 rm -rf "$TMP"
 if [ "$FAILURES" -eq 0 ]; then echo; echo "ALL PASS"; else echo; echo "$FAILURES FAILURE(S)"; exit 1; fi

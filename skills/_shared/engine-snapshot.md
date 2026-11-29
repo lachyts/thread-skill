@@ -334,6 +334,9 @@ of the first segment's), and `fold-journals`, which runs from any root, writes t
 reads one line per segment (`_engine_reads_call_segments`: the `CALL_SEGMENT_ENGINE` line, by the role-call gate's
 clauses), else it reads the call `already folded` and prints one `no resumed segment for <n> calls: <why>` line, and
 a later fold writes it once the gate reads True while the journal is still on disk.
-A `stopped` line of cause `login-refused` and a `paused` line's `awaits` are written only by a rollout's own engine
+A `lead-wait` line (the lead's own wait) is written by the Stop hook, which runs from the Primary checkout, into any
+snapshot's record: an older engine reads it as a sign of the lead's life (its `record-entry`'s live lines) and its
+`score.py` as a record's last line, both true at a turn end, so it is not gated. A `stopped` line of cause
+`login-refused` and a `paused` line's `awaits` are written only by a rollout's own engine
 (its `record-entry`, its `record-pause` and `clear-pause`), so a rollout on an older snapshot writes neither; an older
 reader skips the unknown cause's span as a stop of no class it prices and the optional field as any it does not know.
