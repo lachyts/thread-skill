@@ -1057,8 +1057,10 @@ class Score:
         self.steps, self.markers, self.merges, self.readies = [], [], [], []
         self.merge_lines = []  # (t, task, pr, readOnly) of every merged line, for the Escapes' landed set
         self.set_asides, self.stalls, self.bound, self.slot_taken = [], [], [], []
-        self.journals, self.last_line, self.task_lines = {}, {}, {}
-        self.segments = {}  # p57-4: runId -> {its int startTime, else None: that segment's line (the journals rule)}
+        self.last_line, self.task_lines = {}, {}
+        # p57-4: runId -> {run_record's _segment key: that segment's line}, a terminal line never replaced by a later
+        # non-terminal one
+        self.segments = {}
         self.acts, self.hand_back_starts = [], []
         self.verdict_lines, self.read_only = [], set()  # p21-3: review-verdict (n, t, task, d); read-only merges
         # p53-5: each idle-slots marker with its p53-4 `bound` (t, reason, bound or None); each slot-taken's cap (t,
@@ -1071,12 +1073,7 @@ class Score:
             if kind == "call-journal" and isinstance(d.get("runId"), str):
                 # read whatever its ts: fold-journals stamps the fold time (completion, or the Reflection's start), not
                 # the call's; the call's own startTime and durationMs are clamped to --until in slot_ends
-                prev = self.journals.get(d["runId"])
-                if prev is None or prev.get("status") not in RR.TERMINAL_STATUSES or \
-                        d.get("status") in RR.TERMINAL_STATUSES:
-                    self.journals[d["runId"]] = d
-                st = d.get("startTime")
-                seg = st if isinstance(st, int) and not isinstance(st, bool) else None
+                seg = RR._segment(d)
                 per = self.segments.setdefault(d["runId"], {})
                 prev = per.get(seg)
                 if prev is None or prev.get("status") not in RR.TERMINAL_STATUSES or \

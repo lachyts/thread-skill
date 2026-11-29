@@ -10794,8 +10794,7 @@ def cmd_fold_journals(args) -> int:
     for i, d in enumerate(lines):
         if d.get("kind") == "call-journal" and isinstance(d.get("runId"), str):
             latest[d["runId"]] = d
-            st = d.get("startTime")
-            st = st if isinstance(st, int) and not isinstance(st, bool) else None
+            st = rr._segment(d)
             seg_latest[(d["runId"], st)] = d
             if d.get("status") in rr.TERMINAL_STATUSES:
                 terminal.add(d["runId"])
@@ -10879,9 +10878,8 @@ def cmd_fold_journals(args) -> int:
         already terminal, the gate holding it back, or a write the record refused)."""
         nonlocal folded, unchanged, seg_held
         task, who = b.get("task"), f"{run_id} [[{b.get('task')}]]"
-        start, status = journal.get("startTime"), journal.get("status")
-        if not isinstance(start, int) or isinstance(start, bool) or not isinstance(status, str) or not status \
-                or start in terminal_starts.get(run_id, ()):
+        start, status = rr._segment(journal), journal.get("status")
+        if start is None or not isinstance(status, str) or not status or start in terminal_starts.get(run_id, ()):
             return False
         mode, fields = journal_fields(run_id, who, b, journal)
         if same_as(seg_latest.get((run_id, start)), task, fields):
