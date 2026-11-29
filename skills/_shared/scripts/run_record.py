@@ -1224,7 +1224,7 @@ TIME_LOST_CAUSES = {
     "plan-rejected": ("plan-rejected",),
 }
 TIME_LOST_OTHER = ("pause", "pause-drain", "dependency", "solo", "queue-tail", "hold-last-start", "hold-pr", "revise",
-                   "hold-surface", "catch-up", "catch-up-drain", "hand-over", "hand-over-drain")
+                   "hold-surface", "catch-up", "catch-up-drain", "hand-over", "hand-over-drain", "completion-verify")
 TIME_LOST_SOURCES = ("record", "audit", "baseline")
 AUDIT_SOURCES = ("transcripts", "suite-logs", "pause-logs", "mac-history")
 MAX_TL_ROLLOUTS = 8        # contributors kept per class on a time-lost line

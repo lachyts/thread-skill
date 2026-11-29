@@ -1179,7 +1179,8 @@ const TL = {
 
 test('time-lost (p29-11) lands in reflections.jsonl as v 1, rollout and task null, for each source; a watch takes ledgerClass', (t) => {
   const home = tmpHome(t)
-  for (const f of [TL.baseline, TL.record, TL.audit, { ...TL.record, id: 'tl-record-x', top: null }]) {
+  // p57-4: a completion suite's run in the remainder is other/completion-verify
+  for (const f of [TL.baseline, TL.record, TL.audit, { ...TL.record, id: 'tl-record-x', top: null, other: { 'completion-verify': 1 } }]) {
     emitOk(home, ['--kind', 'time-lost', '--json', JSON.stringify(f)], { env: EV(home) })
   }
   const [wid] = ids(home)

@@ -132,7 +132,7 @@ export const FIXTURE = {
   // a lane holding (1:00..5:00) with a watchdog stop inside it (0.5 h), two Integration suites for one task (the second,
   // 2:00..3:00, rework) and a RACE suite (4:00..4:30, rework): the lane is 4 - 0.5 - 1 - 0.5 = 2 h; the first suite
   // waited 15 min for a verify slot (load); a base-moved refusal touching only Inert paths is an event; a completion
-  // suite is priced nowhere
+  // suite's wait and heat run are load (p57-4)
   'l-lane': [
     [T('06', '00:00'), 'slot-taken', 'b1', S('start')],
     [T('06', '01:00'), 'slot-freed', 'b1', { outcome: 'ready' }],
@@ -146,7 +146,7 @@ export const FIXTURE = {
     [T('06', '03:30'), 'lead-entry', null, { by: 'watchdog', stop: 'watchdog' }],
     [T('06', '04:00'), 'suite-started', 'b1', { ...suite(3, 'race'), sha: SHA, dirty: false }],
     [T('06', '04:30'), 'suite-ended', 'b1', { ...suite(3, 'race'), outcome: 'green', seconds: 1800, rc: 0 }],
-    // a completion suite belongs to no class: its hour's wait and its heat stop are priced nowhere
+    // a completion suite is priced as any suite (p57-4): its hour's wait is load/slot-wait and its heat stop load/heat
     [T('06', '04:40'), 'suite-started', null, { ...suite(6, 'completion'), sha: SHA, dirty: false, waited: 3600 }],
     [T('06', '04:50'), 'suite-ended', null, { ...suite(6, 'completion'), outcome: 'heat', seconds: 600, step: 'verifier' }],
     [T('06', '05:00'), 'lane-freed', 'b1', { release: 'merge', path: 'lead', triggers: [], conflict: false }],

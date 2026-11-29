@@ -34,12 +34,12 @@ test('L1: the ledger sums fixture records across rollouts by class and cause, ra
   fixture(h)
   const b = ledgerCli(h, LSINCE, LUNTIL)
   const row = b.row
-  assert.deepEqual(row.hours, { stalls: 30.25, 'quota-bound': 1, load: 2.25, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 }, JSON.stringify(row.byCause))
+  assert.deepEqual(row.hours, { stalls: 30.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 }, JSON.stringify(row.byCause))
   assert.deepEqual(row.byCause, {
     stalls: { 'cool-down': 0.25, 'dead-lead': 2, gate: 4, halt: 3, 'hand-back': 1, 'hold-git-env': 5, 'hold-merge': 1, 'hold-race': 1,
       'hold-trickle': 1, 'lead-absent': 1.5, 'mac-sleep': 1, question: 8, unexplained: 1, watchdog: 0.5 },
     'quota-bound': { 'cool-down': 0.5, 'usage-limit': 0.5 },
-    load: { heat: 0.5, 'hold-heat': 1, 'slot-wait': 0.25, timeout: 0.5 },
+    load: { heat: 0.667, 'hold-heat': 1, 'slot-wait': 1.25, timeout: 0.5 },
     'lane-bound': { lane: 3.5 },
     rework: { integration: 1, race: 0.5 },
     'plan-rejected': { 'plan-rejected': 1 },
@@ -51,7 +51,7 @@ test('L1: the ledger sums fixture records across rollouts by class and cause, ra
     ['l-ledger-only', 2], ['l-lane', 0.5]], 'ranked by hours, then slug, at most 8')
   assert.deepEqual(row.rollouts['lane-bound'], [['l-lane', 2], ['l-holds', 1.5]], 'the stop and the rework leave the lane; the pause does too')
   assert.deepEqual(row.rollouts['quota-bound'], [['l-remainder', 0.5], ['l-stops', 0.5]])
-  assert.deepEqual(row.rollouts.load, [['l-caps', 2], ['l-lane', 0.25]])
+  assert.deepEqual(row.rollouts.load, [['l-caps', 2], ['l-lane', 1.417]], 'l-lane\'s completion suite: its hour\'s wait and its heat run are load (p57-4)')
   assert.deepEqual(row.events, { 'base-moved': 1, 'base-moved-inert': 1, 'quota-stall': 1, stopped: 10 })
   const flags = b.flags.join('\n')
   assert.match(flags, /\[\[l-remainder\]\]: the wait at 2026-10-06T01:00:00\.000Z: \[\[f1\]\] moved on with no recorded mover/)
@@ -221,6 +221,37 @@ test('A window (p57-1): a silence before since adds nothing; one across since or
   assert.deepEqual(absent('w-until-6h'), [['2026-10-11T23:30:00.000Z', LUNTIL]], 'to until, never past it')
 })
 
+// ---- C1 (p57-4, gap 6): the lead's completion verify after the last merge is priced, never stalls/unexplained ------------
+
+// x's Slot 00:00-01:00, the lane 01:00-01:30 and its merge, a heartbeat at 03:00 ending the record; with `outcome`, the
+// completion suite waited 10 min for a verify slot (01:50-02:00) and ran 20 min (02:00-02:20); null, it never ended.
+const completion = (d, outcome) => {
+  const su = suite(1, 'completion')
+  const end = outcome === 'green' ? { rc: 0 } : { step: 'verifier' }
+  return byTs(slot('x', T(d, '00:00'), T(d, '01:00')), holding(T(d, '01:00'), T(d, '01:30')), [beat(T(d, '03:00'))],
+    outcome === undefined ? [] : [[T(d, '02:00'), 'suite-started', null, { ...su, sha: SHA, dirty: false, waited: 600 }]],
+    outcome ? [[T(d, '02:20'), 'suite-ended', null, { ...su, outcome, seconds: 1200, ...end }]] : [])
+}
+
+test('C1 (p57-4): a completion suite\'s slot wait is load/slot-wait and its run other/completion-verify, never stalls/unexplained; a heat run is load/heat; an unfinished one counts and prices 0; one before since adds nothing', (t) => {
+  const h = setup(t)
+  const cases = [
+    ['c-control', completion('06'), { 'stalls/unexplained': 1.5, 'load/slot-wait': 0, 'other/completion-verify': 0, ...NONE }, []],
+    ['c-green', completion('06', 'green'), { 'stalls/unexplained': 1, 'load/slot-wait': 0.167, 'other/completion-verify': 0.333, ...NONE }, []],
+    ['c-heat', completion('07', 'heat'), { 'stalls/unexplained': 1, 'load/slot-wait': 0.167, 'load/heat': 0.333, 'other/completion-verify': 0, ...NONE }, []],
+    ['c-open', completion('08', null), { 'stalls/unexplained': 1.333, 'load/slot-wait': 0.167, 'other/completion-verify': 0, ...NONE }, []],
+  ]
+  plant(h, cases)
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  assert.deepEqual([b.row.other['completion-verify'], b.row.events['suite-unfinished']], [0.333, 1], JSON.stringify(b.row))
+  // CLAUDE.md's review rule 2: the same suite wholly before since adds nothing to any sum or count
+  const w = setup(t)
+  plant(w, [['c-before', completion('04', 'green')], ['c-before-open', completion('03', null)]])
+  const bw = ledgerCli(w, LSINCE, LUNTIL)
+  assert.deepEqual([bw.row.hours, bw.row.other, bw.row.events], [H0, {}, {}], JSON.stringify(bw.row))
+})
+
 test('L1 controls: a sign-off pause re-moded hard moves its 2 h to other; a quota cool-down re-classed infra moves to stalls', (t) => {
   const h = setup(t)
   fixture(h, { 'l-caps': FIXTURE['l-caps'].map((e) => (e[1] === 'paused' ? [e[0], 'paused', null, { mode: 'hard' }] : e)) })
@@ -240,7 +271,7 @@ test('L1 (p54-14): the soft pause re-moded catch-up moves its 0.5 h to other.cat
   const b = ledgerCli(h, LSINCE, LUNTIL)
   assert.deepEqual(b.row.other, { 'catch-up': 0.5, revise: 0.5 }, 'an Engine catch-up is the engine\'s own pause, never his')
   assert.deepEqual(b.row.rollouts['lane-bound'], [['l-lane', 2], ['l-holds', 1.5]], 'still subtracted from the lane, as his pause is')
-  assert.deepEqual(b.row.hours, { stalls: 30.25, 'quota-bound': 1, load: 2.25, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 })
+  assert.deepEqual(b.row.hours, { stalls: 30.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 })
   const h2 = setup(t)
   emitAll(h2, 'l-early', [[T('04', '00:00'), 'paused', null, { mode: 'catch-up' }], [T('04', '02:00'), 'resumed', null, {}]])
   done(h2, 'l-early')
@@ -257,7 +288,7 @@ test('L1 (p55-5): the soft pause re-moded hand-over moves its 0.5 h to other.han
   assert.deepEqual([b.row.other['hand-over'], b.row.other['hand-over-drain'], b.row.other.pause ?? 0], [0.5, 1, 0],
     'a Lead hand-over and its drain are the engine\'s own, never his pause and never a stall')
   assert.deepEqual(b.row.rollouts['lane-bound'], [['l-lane', 2], ['l-holds', 1.5]], 'still subtracted from the lane, as his pause is')
-  assert.deepEqual(b.row.hours, { stalls: 29.25, 'quota-bound': 1, load: 2.25, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 },
+  assert.deepEqual(b.row.hours, { stalls: 29.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 },
     'every class unchanged but the hour the drain marker took out of stalls')
   const h2 = setup(t)
   emitAll(h2, 'l-early', [[T('04', '00:00'), 'paused', null, { mode: 'hand-over' }], [T('04', '02:00'), 'resumed', null, {}]])

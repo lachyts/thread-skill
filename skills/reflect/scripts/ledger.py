@@ -130,7 +130,8 @@ keyed by the record's own values where one fits:
   set-aside: the Slot hours of a plan thrown away. needs-human is no class of its own: a question throws no work away,
   and it holds rollout hours only when nothing else can run, which is exactly when its halt or wait is stalls/question.
 - other (unranked, never a Watch): pause, pause-drain, dependency, solo, queue-tail, hold-last-start (less the absent
-  lead's silences), hold-pr, revise, hold-surface (a surface wait, P41-3), catch-up and catch-up-drain (an Engine
+  lead's silences), hold-pr, revise, completion-verify (a completion suite's run, below), hold-surface (a surface wait,
+  P41-3), catch-up and catch-up-drain (an Engine
   catch-up's pause and its drain's idle Slots, p54-14: the engine's own move, never his pause; the catch-up pause is
   subtracted wherever his is, as one `own`, and only its add is split out of `pause`), hand-over and hand-over-drain (a
   Lead hand-over's pause, from its `paused` line of mode hand-over to the `resumed` its fresh lead's Reinstate writes,
@@ -138,8 +139,13 @@ keyed by the record's own values where one fits:
   one `own`, its add split out of `pause`, both held to the window as every pause is).
 
 A suite runs from its suite-started to its suite-ended (or its seconds before a suite-ended with no start); one with no
-end is priced 0 and counted (`suite-unfinished`). Completion suites belong to no class. Which records are read: every
-record whose live span reaches the window, a stopped rollout with no line in the window included, a serial chain's aside.
+end is priced 0 and counted (`suite-unfinished`). A completion suite (p57-4) is priced as any suite is: its verify-slot
+wait is load/slot-wait and a heat or timeout run load/<outcome>; and in the not-running remainder, before any label (after
+the lead-absent and never-finished gaps), its run there is other/completion-verify (a heat or timeout run only leaves the
+remainder, load already) and its wait there leaves the remainder (load already), so the lead's own last verify after the
+last merge is never stalls/unexplained. Window: a suite's run and wait are priced only where they meet the live span. Which
+records are read: every record whose live span reaches the window, a stopped rollout with no line in the window included,
+a serial chain's aside.
 
 Ranking, top and streak. The ranking is by milliseconds, ties broken by TIME_LOST_CLASSES' order (a tie at the top is
 flagged); the top is the first class with hours above zero, else null; the streak is the run of consecutive `record`
@@ -732,8 +738,6 @@ def measure(slug, lines, since, until, is_live):
             m.add("rework", "race", iv)
             rework += iv
     for su in suites:
-        if su["by"] == "completion":
-            continue  # a completion suite belongs to no class
         m.add("load", "slot-wait", clean(wait_span(su)))
         if su["outcome"] in ("heat", "timeout"):
             m.add("load", su["outcome"], clean(run_span(su)))
@@ -769,6 +773,15 @@ def measure(slug, lines, since, until, is_live):
             if kind == "lead-absent":
                 m.lead(kind, iv)
             rest = subtract(rest, iv)
+    # p57-4: a completion suite's run left in the remainder is other/completion-verify (a heat or timeout run is load
+    # already) and its verify-slot wait there is load already: both leave the remainder before any label
+    for su in suites:
+        if su["by"] != "completion":
+            continue
+        run = intersect(rest, run_span(su))
+        if su["outcome"] not in ("heat", "timeout"):
+            m.add("other", "completion-verify", run)
+        rest = subtract(rest, run + intersect(rest, wait_span(su)))
     markers = sorted(sc.markers, key=lambda x: x[0])
 
     def label(reason, a, b):
