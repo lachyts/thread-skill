@@ -1797,6 +1797,18 @@ test('the ledger kinds are refused, exit 2 and nothing written, when malformed',
   }
 })
 
+// p57-1: the stop model's sign of the lead's life has one copy, reconcile-rollout.py's NOT_LIVE_KINDS; ledger.py's
+// absent-lead reading keeps its own, and the two must agree (a text pin: no running test reads both).
+test('ledger.py\'s NOT_LIVE_KINDS is reconcile-rollout.py\'s, the stop model\'s one copy', () => {
+  const tuple = (text) => text.match(/^NOT_LIVE_KINDS = (?:SCORE\.)?NIGHT_KINDS \+ (\([^)]*\))$/m)?.[1]
+  const reconcile = fs.readFileSync(path.join(root, 'skills', 'execute', 'scripts', 'reconcile-rollout.py'), 'utf8')
+  const ledger = fs.readFileSync(path.join(root, 'skills', 'reflect', 'scripts', 'ledger.py'), 'utf8')
+  assert.ok(tuple(reconcile), 'reconcile-rollout.py\'s NOT_LIVE_KINDS')
+  assert.equal(tuple(ledger), tuple(reconcile))
+  const added = ledger.replace(/^(NOT_LIVE_KINDS = .*)\)$/m, '$1, "review-verdict")')
+  assert.notEqual(tuple(added), tuple(reconcile), 'the control: a kind added on one side fails the pin')
+})
+
 // p54-14 (ADR 0084 d5): the Engine catch-up's values, each accepted at its kind, and a malformed one refused (a by the
 // enums never held stays refused: the ledger kinds' test above keeps `by: cron`).
 test('the Engine catch-up (p54-14): its kind, the paused mode, the idle reason, the entry by and stop, and time-lost other', (t) => {

@@ -16,10 +16,10 @@ span passes the same rules as its `live(slug)` and `serial(slug)` callbacks, so 
 The model. The ledger prices the hours each cause class cost, ranked by cause, never by rollout.
 
 - Unit. A class is measured in hours of the resource its cause holds up, per rollout, then summed across rollouts: a stop,
-  a sign-off pause and a not-running wait hold the whole rollout, a hold and the lane hold the lane, a plan thrown away
-  holds a Slot and a suite a verify slot. So one Mac-wide stop across four rollouts counts four times (ADR 0048 measures
-  rollout time too), and the classes overlap across resources. Within one class a rollout's overlapping intervals count
-  once.
+  a sign-off pause and a not-running wait hold the whole rollout, a hold and the lane hold the lane (and so does an absent
+  lead holding the lane, priced in full as a hold is), a plan thrown away holds a Slot and a suite a verify slot. So one
+  Mac-wide stop across four rollouts counts four times (ADR 0048 measures rollout time too), and the classes overlap
+  across resources. Within one class a rollout's overlapping intervals count once.
 - The record as score.py reads it. Per rollout, Score.pair, slot_ends and running run on the record minus LEDGER_KINDS,
   exactly as score.py does, so running time (run_iv), the Slots' active intervals and the lead-absent and never-finished
   gaps are the score's own; its union, intersect, subtract and total are reused, never copied. The LEDGER_KINDS lines are
@@ -38,8 +38,30 @@ The model. The ledger prices the hours each cause class cost, ranked by cause, n
 - Pauses. Lachy's own pause (`paused` mode soft or hard .. `resumed`) is subtracted from every class and reported in
   `other` as `pause`. A sign-off pause is not his pause: run_record's catalogue and ADR 0034 make it the queue closed with
   only gates left, so it is priced as stalls/gate.
+- The absent lead (p57-1). A sign of the lead's life is any record line but NOT_LIVE_KINDS and an inferred `stopped`
+  line, a line stamped at its call's end counting at its `reconciledAt` when that is later: run_record's stop model, as
+  reconcile-rollout.py's _stop_state reads it (its NOT_LIVE_KINDS is the one copy; tests/run-record.test.mjs pins that
+  this one agrees). A gap runs between two consecutive signs of life in the whole record, or from the last one to the
+  live span's end when that is later. The cover comes out of every gap: the recorded stop spans (stop_spans(), every
+  cause), each CI job a ci-headroom line names ([ts - seconds, ts], seconds an int above 0) and each run of the lead's own
+  suites (LEAD_SUITES: integration, race and completion). A silence (silences()) is a piece of a gap left after the cover
+  that is itself longer than ABSENT_BOUND (40 minutes, two heartbeat ticks). So a recorded stop is no absence: it keeps
+  its own cause, and the pieces beside it count only when each is longer than the bound. What the CI cover cannot see: a
+  CI wait that ends without a merge (a red run, a ci-timeout) writes no ci-headroom line and is covered only by the
+  lead's other lines, and the cover's start, ts - seconds, is an estimate (a line written late covers up to its seconds
+  of a real silence). A silence is priced stalls/lead-absent, each piece also a `lead-absent` lead, in two places only:
+  the lane (below), and a not-running stretch an ABSENT_MARKERS marker labels. The brief's "an idle-slots marker" is read
+  as those five Mac-wide holds (score.py's MAC_HOLDS: hold-trickle, hold-away-cap, hold-heat, hold-quota,
+  hold-last-start), since execute's away.md says a lead never halts under one; under any other marker a lead may halt,
+  and its wait keeps its own cause. Window: a silence's bounds come from the whole record, lines before since and after
+  until included, as a stop span's do, and only its part inside [since, until] (the live span) is priced. So a by-hand
+  re-read of a closed window can price a tail the reading at that until did not: then the gap ran to until and counted
+  only when over the bound, and a later line makes the same gap longer. A weekly row is persisted and never re-summed,
+  so at most ABSENT_BOUND per silence at a window's end stays in its lane or marker class. A record from before p29-10
+  has no heartbeat lines, so any 40 minutes with no line in a holding reads as an absent lead.
 - Precedence for rollout hours, first match: stops (a mac-sleep owns its overlap with another stop); the sign-off pause;
-  the holds (git-env, then merge, then race); the not-running remainder's labels.
+  the holds (git-env, then merge, then race); the lane and the not-running remainder's labels, each less the absent
+  lead's silences where it prices them (the lane, and a stretch a Mac-wide hold marker labels).
 
 The classes are ADR 0051's six (run_record.py's TIME_LOST_CLASSES and per-class TIME_LOST_CAUSES, the schema's one copy),
 keyed by the record's own values where one fits:
@@ -56,7 +78,8 @@ keyed by the record's own values where one fits:
     the lane), less stops and pauses;
   - the not-running remainder: the live span less running time, the lane holdings, stops, pauses and holds, labelled,
     first match, by score.py's lead-absent and never-finished gaps, then by the idle-slots markers on score.py's rule (the
-    first marker in a stretch labels it from its start; a change of reason splits it): hold-trickle and hold-away-cap
+    first marker in a stretch labels it from its start; a change of reason splits it), a stretch a Mac-wide hold marker
+    (ABSENT_MARKERS) labels less the absent lead's silences, which are stalls/lead-absent: hold-trickle and hold-away-cap
     (and a hold-merge, hold-git-env or hold-race marker no hold pairs) are stalls; awaiting-hand-back is classed by the
     wait's mover; hold-heat is load; hold-quota (p36-7, the quota hold) is quota-bound; the rest are `other`; no marker at all is stalls/unexplained: a live rollout with
     nothing running and no recorded cause, the audit's first lead, and where a lead's own unrecorded question shows.
@@ -76,28 +99,29 @@ keyed by the record's own values where one fits:
   unreported-context (ADR 0080: both settings blocks, infra retries) stalls/cool-down,
   anything else hand-back. A wait over set-asides of different reasonClasses is classed by the first one moved, flagged.
 - quota-bound: usage-limit stop spans (cause usage-limit), the quota cool-downs above (cool-down) and not-running
-  stretches labelled hold-quota (p36-7: the quota hold, a lead whose Login is inside its line); quota-stall lines are
-  counted as events. An allowance block (p46-3, reasonClass allowance) writes no quota-stall: it is priced quota-bound
-  by its auto-retry's `retryClass: quota` once moved, or by its reasonClass while it waits. Here the call-level stalls go: ADR 0051's three missed stops out of nine.
-- load: not-running stretches labelled hold-heat; each suite's verify-slot `waited` (slot-wait: the wait before its
-  suite-started, or before a noslot or heat suite-ended that never started); and the run of a suite that ended heat or
-  timeout (heat, timeout).
+  stretches labelled hold-quota (p36-7: the quota hold, a lead whose Login is inside its line), less the absent lead's
+  silences; quota-stall lines are counted as events. An allowance block (p46-3, reasonClass allowance) writes no
+  quota-stall: it is priced quota-bound by its auto-retry's `retryClass: quota` once moved, or by its reasonClass while
+  it waits. Here the call-level stalls go: ADR 0051's three missed stops out of nine.
+- load: not-running stretches labelled hold-heat, less the absent lead's silences; each suite's verify-slot `waited`
+  (slot-wait: the wait before its suite-started, or before a noslot or heat suite-ended that never started); and the run
+  of a suite that ended heat or timeout (heat, timeout).
 - lane-bound: the lane holdings and the origin waits between them (score.py's origin_waits, ADR 0064: a task's lead
   yielded its lane to another rollout's Integration on the same origin, then took it again: the rollout's Integration
   waited on the origin's one lane, never a stall), less every stall span of the rollout (stops, the sign-off pause,
-  holds), pauses and the rework suites.
+  holds), pauses and the rework suites, and less the absent lead's silences, which are stalls/lead-absent.
 - rework: every race suite's run, and every integration suite after the task's first in its record (its first is never
   rework, even when it ran before since); base-moved lines are counted as events, with their inertOnly.
 - plan-rejected: for each plan-rejected set-aside, the time from the task's latest slot-taken at or before it to the
   set-aside: the Slot hours of a plan thrown away. needs-human is no class of its own: a question throws no work away,
   and it holds rollout hours only when nothing else can run, which is exactly when its halt or wait is stalls/question.
-- other (unranked, never a Watch): pause, pause-drain, dependency, solo, queue-tail, hold-last-start, hold-pr, revise,
-  hold-surface (a surface wait, P41-3), catch-up and catch-up-drain (an Engine catch-up's pause and its drain's idle
-  Slots, p54-14: the engine's own move, never his pause; the catch-up pause is subtracted wherever his is, as one `own`,
-  and only its add is split out of `pause`), hand-over and hand-over-drain (a Lead hand-over's pause, from its `paused`
-  line of mode hand-over to the `resumed` its fresh lead's Reinstate writes, and its drain's idle Slots, p55-5: the
-  engine's own, never his pause and never a stall; subtracted wherever his is, as one `own`, its add split out of
-  `pause`, both held to the window as every pause is).
+- other (unranked, never a Watch): pause, pause-drain, dependency, solo, queue-tail, hold-last-start (less the absent
+  lead's silences), hold-pr, revise, hold-surface (a surface wait, P41-3), catch-up and catch-up-drain (an Engine
+  catch-up's pause and its drain's idle Slots, p54-14: the engine's own move, never his pause; the catch-up pause is
+  subtracted wherever his is, as one `own`, and only its add is split out of `pause`), hand-over and hand-over-drain (a
+  Lead hand-over's pause, from its `paused` line of mode hand-over to the `resumed` its fresh lead's Reinstate writes,
+  and its drain's idle Slots, p55-5: the engine's own, never his pause and never a stall; subtracted wherever his is, as
+  one `own`, its add split out of `pause`, both held to the window as every pause is).
 
 A suite runs from its suite-started to its suite-ended (or its seconds before a suite-ended with no start); one with no
 end is priced 0 and counted (`suite-unfinished`). Completion suites belong to no class. Which records are read: every
@@ -197,6 +221,17 @@ HALT_WAITS = (("nothing can start:", None), ("RACE undecided:", "hold-race"), ("
               ("awaiting sign-off:", "gate"))
 # The idle-slots reasons a not-running stretch takes as a stall (a hold marker no hold-started pairs included).
 STALL_MARKERS = ("hold-trickle", "hold-away-cap", "hold-merge", "hold-git-env", "hold-race")
+# p57-1, the absent lead. A line that is no sign of the lead's life (reconcile-rollout.py's NOT_LIVE_KINDS, the one copy:
+# tests/run-record.test.mjs pins that this one agrees); an inferred stopped line is none either (live_times).
+NOT_LIVE_KINDS = SCORE.NIGHT_KINDS + ("suite-ended", "call-journal", "role-call")
+# A piece of a gap with no sign of life, outside every recorded stop and wait, longer than this is an absent lead's
+# silence: two heartbeat ticks, score.py's own bound on a Mac-wide hold marker.
+ABSENT_BOUND = SCORE.HOLD_MARKER_SPAN
+# The idle-slots reasons under which a silence is priced stalls/lead-absent: the Mac-wide holds (score.py's MAC_HOLDS),
+# under which a lead never halts (execute away.md), so a silence there is a lead gone, never the hold's wait.
+ABSENT_MARKERS = tuple(SCORE.MAC_HOLDS)
+# The suites the lead itself runs and waits on, writing nothing until they end (a task's own suite is its agent's).
+LEAD_SUITES = ("integration", "race", "completion")
 # A still-waiting wait's set-aside reasonClass -> (class, cause); anything else is stalls/hand-back.
 STILL_WAITING = {"gate": ("stalls", "gate"), "needs-human": ("stalls", "question"), "quota": ("quota-bound", "cool-down"),
                  "allowance": ("quota-bound", "cool-down"), "transient": ("stalls", "cool-down"), "call-failed": ("stalls", "cool-down"),
@@ -481,6 +516,53 @@ def run_span(su):
     return [(su["end"] - int(round(secs * 1000)), su["end"])]
 
 
+# ---- the absent lead (p57-1) ------------------------------------------------------------------------------------------
+
+def live_times(lines):
+    """The sorted ms of every sign of the lead's life in a record (reconcile-rollout.py's _stop_state rule): each line but
+    NOT_LIVE_KINDS and an inferred stopped line, a line stamped at its call's end counting at its reconciledAt when that
+    is later (an unreadable one reads as the ts)."""
+    out = []
+    for t, _n, d in lines:
+        kind = d.get("kind")
+        if kind in NOT_LIVE_KINDS or (kind == "stopped" and d.get("inferred") is True):
+            continue
+        out.append(SCORE._release(t, d))
+    return sorted(out)
+
+
+def waits(lines):
+    """The lead's recorded waits that write no line while they run, unioned: each ci-headroom line's CI job, [ts - seconds,
+    ts] for an int seconds above 0, and each of the lead's own suites' run (LEAD_SUITES, run_span)."""
+    iv = []
+    for t, _n, d in lines:
+        s = d.get("seconds")
+        if d.get("kind") == "ci-headroom" and isinstance(s, int) and not isinstance(s, bool) and s > 0:
+            iv.append((t - s * 1000, t))
+    for su in pair_suites(lines):
+        if su["by"] in LEAD_SUITES:
+            iv += run_span(su)
+    return union(iv)
+
+
+def silences(lines, hi, stops):
+    """The absent lead's silences over the whole record (the module docstring's rule), unioned: each gap between two
+    consecutive signs of life, or from the last to hi when hi is later, less the cover (the recorded stop spans `stops`,
+    every cause, and waits()), keeping each piece longer than ABSENT_BOUND. [] when the record holds no sign of life."""
+    times = live_times(lines)
+    if not times:
+        return []
+    gaps = list(zip(times, times[1:]))
+    if hi > times[-1]:
+        gaps.append((times[-1], hi))
+    cover = union(waits(lines) + [(s["start"], s["end"]) for s in stops])
+    out = []
+    for a, b in gaps:
+        if b - a > ABSENT_BOUND:
+            out += [(x, y) for x, y in subtract([(a, b)], cover) if y - x > ABSENT_BOUND]
+    return union(out)
+
+
 # ---- one rollout ---------------------------------------------------------------------------------------------------
 
 class Measure:
@@ -626,11 +708,17 @@ def measure(slug, lines, since, until, is_live):
             m.add("load", su["outcome"], clean(run_span(su)))
         if su["start"] is not None and su["end"] is None and since <= su["start"] <= until:
             m.count("suite-unfinished")
-    # the lane, less every stall span, pauses and rework
+    # p57-1: the absent lead's silences, over the whole record, priced below only where they meet the window
+    absent = silences(lines, hi, stops)
+    # the lane, less every stall span, pauses and rework; an absent lead's silence in it is stalls/lead-absent
     # ADR 0064: an origin yield's gap is lane time too (the rollout waited on the origin's one lane), so it is priced here
     # and subtracted from the remainder with the holdings, never read as stalls or unexplained
     holdings = union([(h["start"], h["end"]) for h in sc.holdings] + [(a, b) for a, b, _t in sc.origin_waits])
-    m.add("lane-bound", "lane", subtract(clean(holdings), taken + union(rework)))
+    lane = subtract(clean(holdings), taken + union(rework))
+    gone = intersect(lane, absent)
+    m.add("stalls", "lead-absent", gone)
+    m.lead("lead-absent", gone)
+    m.add("lane-bound", "lane", subtract(lane, gone))
     # plan-rejected: the Slot hours of a plan thrown away
     takes = [(t, d.get("task")) for t, _n, d in base if d.get("kind") == "slot-taken"]
     for t, task, rc in sc.set_asides:
@@ -653,6 +741,17 @@ def measure(slug, lines, since, until, is_live):
     markers = sorted(sc.markers, key=lambda x: x[0])
 
     def label(reason, a, b):
+        if reason not in ABSENT_MARKERS:
+            mark(reason, a, b)
+            return
+        # p57-1: under a Mac-wide hold a lead never halts, so its silence there is an absent lead, never the hold's wait
+        gone = intersect([(a, b)], absent)
+        m.add("stalls", "lead-absent", gone)
+        m.lead("lead-absent", gone)
+        for x, y in subtract([(a, b)], gone):
+            mark(reason, x, y)
+
+    def mark(reason, a, b):
         if reason in STALL_MARKERS:
             m.add("stalls", reason, [(a, b)])
         elif reason == "hold-heat":
@@ -699,7 +798,8 @@ def measure(slug, lines, since, until, is_live):
     if not any(d.get("kind") == "slot-taken" for _t, _n, d in base):
         m.flag("no slot-taken: its live span starts at its first engine line (a %s at %s)" % (engine[1], fmt(start)))
     if not any(d.get("kind") in ("stopped", "lead-entry", "suite-started", "suite-ended") for _t, _n, d in lines):
-        m.flag("no stop, entry or suite lines (a record from before p29-10): its halts read unexplained")
+        m.flag("no stop, entry or suite lines (a record from before p29-10): its halts read unexplained, and 40 minutes "
+               "with no line in a holding reads lead-absent")
     return m
 
 

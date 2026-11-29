@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process'
 import { section } from './lib/contract-text.mjs'
 import { root, LEDGER, RUN_RECORD, setup, reflect, ok, refused, rlines, tl, emitAll, py, rolloutNote, done, ledgerCli,
   S, T, idle, H0, CLASSES, FIXTURE, LSINCE, LUNTIL, SERIAL_LEFT_OUT, fixture, span, stallDay,
-  closeLine } from './lib/reflect-ledger-fixtures.mjs'
+  closeLine, suite, SHA } from './lib/reflect-ledger-fixtures.mjs'
 
 const EXECUTE_SKILL = path.join(root, 'skills', 'execute', 'SKILL.md')
 
@@ -94,6 +94,106 @@ test('G1: an origin yield\'s gap is priced lane-bound/lane, so stalls/unexplaine
   done(c, 'g-plain')
   const bc = ledgerCli(c, LSINCE, LUNTIL)
   assert.equal(bc.row.byCause['lane-bound']?.lane, 0.5, 'control: two separate tasks hold the lane 30 minutes between them')
+})
+
+// ---- A1-A6 (p57-1): an absent lead's silence in the lane or under a Mac-wide hold is stalls/lead-absent ---------------
+
+// One rollout's priced hours by `class/cause` (the block's intervals) and the hours of its lead-absent leads.
+function per(b, slug) {
+  const hours = {}
+  for (const i of b.intervals.filter((x) => x.rollout === slug)) hours[`${i.class}/${i.cause}`] = (hours[`${i.class}/${i.cause}`] ?? 0) + i.hours
+  return { hours, absent: b.leads.filter((l) => l.rollout === slug && l.kind === 'lead-absent').map((l) => l.hours) }
+}
+// Each case's priced hours: every key of `want` (a 0 is an absence), and its lead-absent leads' hours.
+function priced(b, cases) {
+  for (const [slug, , want, absent] of cases) {
+    const got = per(b, slug)
+    for (const [k, v] of Object.entries(want)) assert.equal(got.hours[k] ?? 0, v, `${slug} ${k}: ${JSON.stringify(got.hours)}`)
+    assert.deepEqual(got.absent, absent, `${slug}: its lead-absent leads`)
+  }
+}
+// Every case's lines as one emitAll, a case's slug its rollout, then each case's note (done, or live with `live`).
+function plant(h, cases, live = []) {
+  emitAll(h, null, cases.flatMap(([slug, events]) => events.map((e) => [...e.slice(0, 4), slug])))
+  for (const [slug] of cases) {
+    if (live.includes(slug)) rolloutNote(h, slug)
+    else done(h, slug)
+  }
+}
+const D = (hm) => T('06', hm)
+const beat = (ts) => [ts, 'lead-entry', null, { by: 'heartbeat' }]
+const slot = (task, from, to) => [[from, 'slot-taken', task, S('start')], [to, 'slot-freed', task, { outcome: 'ready' }]]
+const holding = (from, to) => [[from, 'lane-taken', 'x', {}], [to, 'lane-freed', 'x', { release: 'merge', path: 'lead', triggers: [], conflict: false }],
+  [to, 'merged', 'x', { pr: 1 }]]
+const byTs = (...parts) => parts.flat().sort((x, y) => Date.parse(x[0]) - Date.parse(y[0]))
+const sleep = (at, wake, written) => [[written, 'stopped', null, { cause: 'mac-sleep', inferred: true, calls: [], at, wake }], beat(written)]
+const ci = (seconds) => [D('03:00'), 'ci-headroom', 'x', { repo: 'o/r', pr: 1, job: 'test', seconds, conclusion: 'success', timeoutMinutes: null, limitSource: 'unread' }]
+const lead = (by) => [[D('01:00'), 'suite-started', 'x', { ...suite(1, by, by === 'task' ? 'agent' : 'lead'), sha: SHA, dirty: false }],
+  [D('02:30'), 'suite-ended', 'x', { ...suite(1, by, by === 'task' ? 'agent' : 'lead'), outcome: 'green', seconds: 5400, rc: 0 }]]
+const NONE = { 'stalls/lead-absent': 0 }
+
+test('A1-A3, A6: a lane held 6 h with no line is 6 h of stalls/lead-absent; a heartbeat, a recorded stop, a CI run or the lead\'s own suite covers its part, and only a piece over 40 minutes is an absence', (t) => {
+  const h = setup(t)
+  const lane6 = byTs(slot('x', D('00:00'), D('01:00')), holding(D('01:00'), D('07:00')))
+  const lane2 = byTs(slot('x', D('00:00'), D('01:00')), holding(D('01:00'), D('03:00')))
+  const cases = [
+    ['a1-silent', lane6, { 'stalls/lead-absent': 6, 'lane-bound/lane': 0 }, [6]],
+    ['a1-ticking', byTs(lane6, ['01:40', '02:20', '03:00', '03:40', '04:20', '05:00', '05:40', '06:20'].map((hm) => beat(D(hm)))),
+      { 'lane-bound/lane': 6, ...NONE }, []],
+    ['a2-stop', byTs(lane6, [[D('05:00'), 'stopped', null, { cause: 'dead-lead', inferred: true, calls: [], at: D('02:00') }],
+      [D('05:00'), 'lead-entry', null, { by: 'watchdog', stop: 'dead-lead' }]]), { 'stalls/dead-lead': 3, 'stalls/lead-absent': 3, 'lane-bound/lane': 0 }, [1, 2]],
+    ['a3-ci-90', byTs(lane2, [ci(5400)]), { 'lane-bound/lane': 2, ...NONE }, []],
+    ['a3-ci-30', byTs(lane2, [ci(1800)]), { 'stalls/lead-absent': 1.5, 'lane-bound/lane': 0.5 }, [1.5]],
+    ['a3-ci-null', byTs(lane2, [ci(null)]), { 'stalls/lead-absent': 2, 'lane-bound/lane': 0 }, [2]],
+    ['a3-suite-lead', byTs(lane2, lead('integration')), { 'lane-bound/lane': 2, 'rework/integration': 0, ...NONE }, []],
+    ['a3-suite-agent', byTs(lane2, lead('task')), { 'stalls/lead-absent': 2, 'lane-bound/lane': 0 }, [2]],
+    // a sleep inside the gap keeps its own cause, and the 15 minutes either side of it are no absence
+    ['a6-lane-sleep', byTs(slot('x', D('00:00'), D('01:00')), holding(D('01:00'), D('04:00')), sleep(D('01:15'), D('03:45'), D('04:00'))),
+      { 'stalls/mac-sleep': 2.5, 'lane-bound/lane': 0.5, ...NONE }, []],
+  ]
+  plant(h, cases)
+  priced(ledgerCli(h, LSINCE, LUNTIL), cases)
+})
+
+test('A4-A6: a not-running stretch under a Mac-wide hold with no line for 6 h is stalls/lead-absent, never the hold\'s class; a ticking marker, any other marker or a sleep keeps its cause', (t) => {
+  const h = setup(t)
+  const under = (...lines) => byTs(slot('x', D('00:00'), D('01:00')), lines, slot('y', D('07:00'), D('08:00')))
+  const holds = [['hold-trickle', 'stalls/hold-trickle'], ['hold-away-cap', 'stalls/hold-away-cap'], ['hold-heat', 'load/hold-heat'],
+    ['hold-quota', 'quota-bound/hold-quota'], ['hold-last-start', 'other/hold-last-start']]
+  const cases = [
+    ...holds.map(([reason, own]) => [`a4-${reason}`, under([D('01:00'), 'idle-slots', null, idle(reason)]), { 'stalls/lead-absent': 6, [own]: 0 }, [6]]),
+    ['a4-ticking', under(...['01:00', '01:40', '02:20', '03:00', '03:40', '04:20', '05:00', '05:40', '06:20'].map((hm) => [D(hm), 'idle-slots', null, idle('hold-trickle')])),
+      { 'stalls/hold-trickle': 6, ...NONE }, []],
+    ['a4-dependency', under([D('01:00'), 'idle-slots', null, idle('dependency')]), { 'other/dependency': 6, ...NONE }, []],
+    ['a6-marker-sleep', byTs(slot('x', D('00:00'), D('01:00')), [[D('01:00'), 'idle-slots', null, idle('hold-trickle')]],
+      sleep(D('01:15'), D('03:45'), D('04:00')), slot('y', D('04:00'), D('05:00'))), { 'stalls/mac-sleep': 2.5, 'stalls/hold-trickle': 0.25, ...NONE }, []],
+  ]
+  plant(h, cases)
+  priced(ledgerCli(h, LSINCE, LUNTIL), cases)
+})
+
+// CLAUDE.md's review rule 2: a silence's bounds come from the whole record, and only its part inside the window is priced.
+test('A window (p57-1): a silence before since adds nothing; one across since or until is priced inside the window only; a live tail runs to until', (t) => {
+  const h = setup(t)
+  const day = (d, hm) => T(d, hm)
+  const late = (to) => byTs(slot('x', day('11', '22:30'), day('11', '23:30')), holding(day('11', '23:30'), to))
+  const cases = [
+    ['w-before', byTs(slot('x', day('04', '00:00'), day('04', '01:00')), holding(day('04', '01:00'), day('04', '07:00')), slot('z', day('06', '00:00'), day('06', '01:00'))),
+      { 'lane-bound/lane': 0, ...NONE }, []],
+    ['w-since', byTs(slot('x', day('04', '21:00'), day('04', '22:00')), holding(day('04', '22:00'), day('05', '01:00'))),
+      { 'stalls/lead-absent': 1, 'lane-bound/lane': 0 }, [1]],
+    ['w-tail', byTs(slot('x', day('11', '20:00'), day('11', '21:00')), [[day('11', '21:00'), 'lane-taken', 'x', {}]]), { 'stalls/lead-absent': 3, 'lane-bound/lane': 0 }, [3]],
+    ['w-tail-30', byTs(slot('x', day('11', '22:30'), day('11', '23:30')), [[day('11', '23:30'), 'lane-taken', 'x', {}]]), { 'lane-bound/lane': 0.5, ...NONE }, []],
+    ['w-until-6h', late('2026-10-12T05:30:00Z'), { 'stalls/lead-absent': 0.5, 'lane-bound/lane': 0 }, [0.5]],
+    ['w-until-35', late('2026-10-12T00:05:00Z'), { 'lane-bound/lane': 0.5, ...NONE }, []],
+  ]
+  plant(h, cases, ['w-tail', 'w-tail-30'])
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  const absent = (slug) => b.intervals.filter((i) => i.rollout === slug && i.cause === 'lead-absent').map((i) => [i.from, i.to])
+  assert.deepEqual(absent('w-since'), [[LSINCE, '2026-10-05T01:00:00.000Z']], 'from since, never before it')
+  assert.deepEqual(absent('w-tail'), [['2026-10-11T21:00:00.000Z', LUNTIL]], 'a live tail runs to until')
+  assert.deepEqual(absent('w-until-6h'), [['2026-10-11T23:30:00.000Z', LUNTIL]], 'to until, never past it')
 })
 
 test('L1 controls: a sign-off pause re-moded hard moves its 2 h to other; a quota cool-down re-classed infra moves to stalls', (t) => {
