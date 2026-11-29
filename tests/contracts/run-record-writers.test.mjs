@@ -105,6 +105,18 @@ test('master-run is emitted by reconcile-rollout.py alone, inside _master_locked
   assert.deepEqual(md.filter(({ text }) => /run_record\.py["']?\s+emit\b[^\n]*master-run/.test(text)).map(({ file }) => file), [])
 })
 
+// p57-4: the Mac's sleep log has one writer, machine_times' _sleep_log_add (record-entry off --dry-run, and `next`).
+test('machine-sleep is emitted by reconcile-rollout.py alone, inside _sleep_log_add, never by prose', () => {
+  const by = scripts().filter(({ text }) => emits(text, 'machine-sleep')).map(({ file }) => file)
+  assert.deepEqual(by, ['skills/execute/scripts/reconcile-rollout.py'])
+  const rr = read('skills/execute/scripts/reconcile-rollout.py')
+  const add = defBody(rr, '_sleep_log_add')
+  assert.ok(emits(add, 'machine-sleep'), 'the emit sits inside _sleep_log_add')
+  assert.ok(!emits(rr.replace(add, ''), 'machine-sleep'), 'and nowhere else in the file')
+  const md = [...textFiles('skills'), ...textFiles('docs'), ...textFiles('hooks')].filter(({ file }) => file.endsWith('.md'))
+  assert.deepEqual(md.filter(({ text }) => /run_record\.py["']?\s+emit\b[^\n]*machine-sleep/.test(text)).map(({ file }) => file), [])
+})
+
 // p46-4 (ADR 0079 d9): the arms line is the Reflection's own, written once by reflect.py close before its reflection line.
 export const armsWriters = (rx) => {
   const close = defBody(rx, 'cmd_close')

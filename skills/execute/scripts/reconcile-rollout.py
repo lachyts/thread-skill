@@ -638,7 +638,9 @@ Subcommands:
               read only once that entry is 30 minutes old, on any --by), a session change but on --by heartbeat, --by
               watchdog; every boot or sleep before it written first). --session defaults to CLAUDE_CODE_SESSION_ID.
               The Mac's evidence is machine_times: kern.boottime, kern.waketime, and `pmset -g log` at most once per
-              wake (THREAD_MACHINE_TIMES replaces every read). A pause invocation runs none (it is no loop entry). A
+              wake, merged with the Mac's sleep log (p57-4: `<events dir>/machine.jsonl`, which off --dry-run this
+              verb and `next` keep, one machine-sleep line per closed pmset span it lacks, so a sleep outlives
+              pmset's week) (THREAD_MACHINE_TIMES replaces every read). A pause invocation runs none (it is no loop entry). A
               serial, superseded, done or dropped note prints `[skip] <stem>: <why>: no entry recorded` and writes
               nothing, no lease either. Prints one line naming what it wrote (`(dry-run)`: nothing written, no
               lease); a lease it cannot write prints one `lease: warning: …` line on stderr. The lead's arm (p46-2,
@@ -1807,7 +1809,8 @@ integrate call's reconciled `integrated` row and the merge; a hand-back restamps
                     apply). Before idle-slots (p29-10, _record_sleeps): a sleep no entry follows, stopped {cause:
                     mac-sleep, inferred: true, at, wake, calls}, only while the record has a lead-entry, no pause
                     stands and no stop is open, and the Mac's last wake is later than the last lead-entry and the
-                    latest recorded wake.
+                    latest recorded wake; that read keeps the Mac's sleep log too (p57-4, machine.jsonl's
+                    machine-sleep lines, as record-entry's does).
   clear-pause       when it removes `paused:`: paused mode=hard at the stamp when the record has no open pause
                     (a hard pause whose record-pause never ran, with record-pause's `awaits`, p57-4; mode=hand-over
                     under a Lead hand-over, with none), then resumed. Removing only
@@ -11325,13 +11328,73 @@ def _machine_override(raw, since):
     return out
 
 
-def machine_times(since, now=None):
+def _sleep_log():
+    """The Mac's sleep log (run_record.py's machine-sleep, p57-4) as one span per wake, the earliest `at` winning:
+    {wake: at}, aware UTC. A missing file reads as empty; one that cannot be read raises (the caller's to catch)."""
+    rr = _run_record()
+    path = os.path.join(rr.events_dir(), rr.MACHINE + ".jsonl")
+    out = {}
+    try:
+        lines, _bad = _record_lines(path)
+    except FileNotFoundError:
+        return out
+    for d in lines:
+        if d.get("kind") != "machine-sleep":
+            continue
+        at, wake = _away_stamp(d.get("at"))[0], _away_stamp(d.get("wake"))[0]
+        if at is None or wake is None or at > wake:
+            continue
+        at, wake = at.astimezone(timezone.utc), wake.astimezone(timezone.utc)
+        if wake not in out or at < out[wake]:
+            out[wake] = at
+    return out
+
+
+def _sleep_log_add(spans):
+    """Write one machine-sleep line per closed span of pmset's whole log whose wake the sleep log does not hold yet
+    (p57-4). Never raises: a log that cannot be read or written changes nothing."""
+    try:
+        held = _sleep_log()
+        rr = _run_record()
+        for s, w in spans:
+            if w not in held:
+                rr.emit(None, "machine-sleep", None, {"at": _zms(s), "wake": _zms(w)})
+                held[w] = s
+    except Exception:  # noqa: BLE001 — the log is a backstop, never a verb's failure
+        pass
+
+
+def _sleep_log_merge(cur, since):
+    """pmset's spans this read (`cur`) with the sleep log's (p57-4): each logged span whose wake is after `since`; one
+    within SAME_WAKE of a `cur` span's wake is that sleep (its wake `cur`'s, its at the earlier); any other is added;
+    sorted by start. A log that cannot be read leaves `cur` as it is."""
+    try:
+        logged = _sleep_log()
+    except Exception:  # noqa: BLE001
+        return cur
+    out = [list(x) for x in cur]
+    for w, a in sorted(logged.items()):
+        if since is not None and not w > since:
+            continue
+        same = next((x for x in out if abs(x[1] - w) <= SAME_WAKE), None)
+        if same is not None:
+            same[0] = min(same[0], a)
+        else:
+            out.append([a, w])
+    return sorted((s, w) for s, w in out)
+
+
+def machine_times(since, now=None, log=False):
     """The Mac's own evidence of a stop no process lived to log: {boot, wake, sleeps: [(S, W)]}, aware UTC (run_record's
     stop model; ADR 0051). boot is kern.boottime; wake kern.waketime, the cheap gate: with none, or one not after
     `since`, sleeps is [] and pmset is never read. Otherwise `pmset -g log` (PMSET_TIMEOUT) through sleep_spans, since
     kern.sleeptime is only the last sleep (a Power Nap cycle's, often); when pmset fails or finds no span, one span
-    (kern.sleeptime, wake) when it is earlier. Evidence after `now` is dropped. THREAD_MACHINE_TIMES replaces every
-    read."""
+    (kern.sleeptime, wake) when it is earlier. p57-4, the Mac's sleep log (run_record.py's machine-sleep, which
+    outlives pmset's week): with `log` (record-entry off --dry-run, and `next`'s _record_sleeps) and text from pmset,
+    each closed span of its whole log the sleep log lacks is written (_sleep_log_add); and the sleeps returned are
+    pmset's merged with the log's (_sleep_log_merge: one span per wake, after `since`). Each step that reads or writes
+    the log is wrapped, so a log that cannot be read or written changes nothing. Evidence after `now` is dropped.
+    THREAD_MACHINE_TIMES replaces every read, the sleep log's included."""
     raw = os.environ.get(MACHINE_TIMES_ENV)
     if raw is not None:
         out = _machine_override(raw, since)
@@ -11345,9 +11408,12 @@ def machine_times(since, now=None):
                 text = p.stdout if p.returncode == 0 else ""
             except (OSError, subprocess.SubprocessError, ValueError):
                 text = ""
-            out["sleeps"] = sleep_spans(text, since, wake)
-            if not out["sleeps"] and slept is not None and slept < wake:
-                out["sleeps"] = [(slept, wake)]
+            cur = sleep_spans(text, since, wake)
+            if not cur and slept is not None and slept < wake:
+                cur = [(slept, wake)]
+            if log and text:
+                _sleep_log_add(sleep_spans(text, None, None))
+            out["sleeps"] = _sleep_log_merge(cur, since)
     if now is not None:
         if out["boot"] is not None and out["boot"] > now:
             out["boot"] = None
@@ -11699,7 +11765,7 @@ def cmd_record_entry(args) -> int:
     st = _stop_state(lines)
     live = st["live"]
     last_live = live[-1] if live else None
-    mt = machine_times(st["entry"] or (live[0] if live else now), now)
+    mt = machine_times(st["entry"] or (live[0] if live else now), now, log=not args.dry_run)  # p57-4: the sleep log
     boot, sleeps = _evidence(st, mt, now)
     gap = None   # {stop, start, fields (a new stopped line) or None}
     pause, pause_start = _pause_stands(note, lines)
@@ -11814,7 +11880,7 @@ def _record_sleeps(rollout, note, now, args):
         if st["entry"] is None or st["open"] or _pause_stands(note, lines)[0]:
             return
         since = max(t for t in (st["entry"], st["wake"]) if t is not None)
-        mt = machine_times(since, now)
+        mt = machine_times(since, now, log=True)   # p57-4: `next` keeps the Mac's sleep log too (off --dry-run)
         if mt["wake"] is None or mt["wake"] <= since:
             return
         for s, w in _evidence(st, mt, now)[1]:

@@ -447,7 +447,8 @@ harness offers no subagent. It reads what the Run record cannot hold, in the aud
 - the suite logs at `<Project root>/.claude/integration/*.log` and each task note's `## Integration log` lines;
 - the pause logs of each rollout note (`## Pause log`, `## Needs-you log`, `## Git-env log`, `## Race log`), where a
   stale `paused:` stamp shows;
-- the Mac's own history:
+- the Mac's own history: the Mac's sleep log, `<events dir>/machine.jsonl` (p57-4: its `machine-sleep` lines, kept by
+  record-entry and `next` past pmset's week), and
 
 ```
 pmset -g log
@@ -1093,6 +1094,9 @@ keeps the task open.
   unrecorded and still reads unexplained, and a free-form reason that is no question reads as one, flagged with it.
 - A refused Login (p57-4) is inferred only from the lead's own transcript, found as exactly one file under the config
   dir, once its last entry is 30 minutes old; only statuses 401, 402 and 403 are read.
+- The Mac's sleep log (p57-4, `machine.jsonl`) holds only the sleeps a lead's entry or `next` read within pmset's week:
+  a sleep inside another stop or a pause is never a stop line of its own, an inferred sleep is written at the lead's
+  next entry, and older Engine snapshots do not know `machine` is reserved.
 - A resumed call's segment its gate holds back (an older Engine snapshot) is lost if its journal is cleaned up before
   the rollout moves or finishes, and a re-score of a finished rollout whose resumed segment folded later differs from
   its close line.

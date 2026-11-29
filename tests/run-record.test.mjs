@@ -1357,7 +1357,7 @@ print(json.dumps(out))`, { env: EV(home), args: [JSON.stringify([
   assert.ok(!fs.existsSync(ev(path.join(home, 'other'))), 'check never creates the events dir')
 })
 
-test('the tuning keys are rollout-settings.py\'s TUNING_KEYS, and RESERVED holds all six record files', (t) => {
+test('the tuning keys are rollout-settings.py\'s TUNING_KEYS, and RESERVED holds all seven record files', (t) => {
   const home = tmpHome(t)
   const rs = path.join(root, 'skills', '_shared', 'scripts', 'rollout-settings.py')
   const r = api(home, `
@@ -1368,7 +1368,7 @@ print(json.dumps([list(m.TUNING_KEYS), list(rs.TUNING_KEYS), list(rs.KEYS), list
   assert.deepEqual(mine, theirs)
   assert.deepEqual(mine, [...four, 'capacity_max', 'weight_mem_gb', 'weight_cores', 'overtime_runs'],
     'p53-5: the four a note stamps, then capacity_max and the Weights; p39-14: then overtime_runs')
-  assert.deepEqual(reserved, ['reviews', 'tunings', 'reflections', 'grades', 'overlaps', 'master-runs'])
+  assert.deepEqual(reserved, ['reviews', 'tunings', 'reflections', 'grades', 'overlaps', 'master-runs', 'machine'])
   assert.equal(gradeLog, 'grades')
 })
 
@@ -2016,6 +2016,28 @@ print(json.dumps({"ends": ["lane-freed" in m.LEAD_WAIT_ENDS, "merged" in m.LEAD_
   assert.deepEqual(got.ends, [true, true, false], 'a lane release and a merge end an own wait; a heartbeat entry does not')
   assert.deepEqual(got.engine, [...Array(got.n).fill(true), true, true, true, false, false, false, false, false],
     'each prefix and both cool-downs are the engine\'s; the audit\'s reason and a merge in flight are not')
+})
+
+// p57-4 (gap 8): the Mac's sleep log, one file per Mac, outlives pmset's week.
+test('machine-sleep (p57-4) lands in machine.jsonl alone, with no rollout or task and at no later than wake; machine is reserved', (t) => {
+  const home = tmpHome(t)
+  const SLEPT = { at: '2026-11-02T01:00:00.000Z', wake: '2026-11-02T02:00:00.000Z' }
+  emitOk(home, ['--kind', 'machine-sleep', '--json', JSON.stringify(SLEPT)], { env: EV(home) })
+  emitOk(home, ['--kind', 'machine-sleep', '--json', JSON.stringify({ at: SLEPT.wake, wake: SLEPT.wake })], { env: EV(home) })
+  assert.deepEqual(listing(ev(home)), ['machine.jsonl'])
+  assert.deepEqual(lines(path.join(ev(home), 'machine.jsonl')).map((l) => [l.kind, l.rollout, l.task, l.at, l.wake]),
+    [['machine-sleep', null, null, SLEPT.at, SLEPT.wake], ['machine-sleep', null, null, SLEPT.wake, SLEPT.wake]])
+  for (const [name, args] of [['a rollout', ['--rollout', 'r', '--kind', 'machine-sleep', '--json', JSON.stringify(SLEPT)]],
+    ['a task', ['--task', 't', '--kind', 'machine-sleep', '--json', JSON.stringify(SLEPT)]],
+    ['at after wake', ['--kind', 'machine-sleep', '--json', JSON.stringify({ at: SLEPT.wake, wake: SLEPT.at })]],
+    ['no wake', ['--kind', 'machine-sleep', '--json', JSON.stringify({ at: SLEPT.at })]],
+    ['machine as a rollout', ['--rollout', 'machine', '--kind', 'resumed']],
+    ['machine as a carried from', ['--rollout', 'r', '--task', 't', '--kind', 'carried', '--json', '{"from":"[[machine]]"}']]]) {
+    const r = cli(home, ['emit', ...args], { env: EV(home) })
+    assert.equal(r.status, 2, `${name}: ${r.stderr}`)
+  }
+  assert.deepEqual(listing(ev(home)), ['machine.jsonl'], 'nothing refused was written')
+  assert.equal(lines(path.join(ev(home), 'machine.jsonl')).length, 2)
 })
 
 // p46-2 (ADR 0079 decision 8): one role-call line per role per journal segment, keyed by (runId, startTime, role).

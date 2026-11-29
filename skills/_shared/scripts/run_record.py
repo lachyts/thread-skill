@@ -47,8 +47,9 @@ the same place.
 
 Files: <rollout>.jsonl, one per rollout; review-round always goes to reviews.jsonl, tuning and ceiling to tunings.jsonl, the
 weekly reading's kinds (watch, watch-raised, proposal, reflection, time-lost, attention, arms) to reflections.jsonl, the
-Grade log's kind (grade) to grades.jsonl, the Note overlap's kind (note-overlap) to overlaps.jsonl, and the master-run
-kind to master-runs.jsonl. All six names are RESERVED: refused as a rollout slug and as a carried `from`.
+Grade log's kind (grade) to grades.jsonl, the Note overlap's kind (note-overlap) to overlaps.jsonl, the master-run
+kind to master-runs.jsonl, and the Mac's sleep log's kind (machine-sleep, p57-4) to machine.jsonl. All seven names are
+RESERVED: refused as a rollout slug and as a carried `from`.
 
 master-runs.jsonl holds one `master-run` line per decided run of a repo's default-branch `full suite` workflow and per
 unproven Green tip commit (p54-7, ADR 0084 Decided for you 3, 11 and 13; CONTEXT.md **Red-master fix**).
@@ -474,6 +475,14 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      whose reason is not engine_wait opens an own wait at its ts; it ends at the first later lead-wait
                      of another reason or none, LEAD_WAIT_ENDS line or stop span start, else at the reading's end.
                      ledger.py prices its part of the not-running remainder as stalls/question.
+  machine-sleep      at, wake (UTC Z stamps, at no later than wake: one closed sleep of the Mac, its Sleep and its full
+                     Wake, as `pmset -g log` shows it). No rollout, no task; lands in machine.jsonl. p57-4: pmset keeps
+                     about a week, so this log outlives it. Two writers, both reconcile-rollout.py machine_times with
+                     log=True: record-entry off --dry-run and `next`'s sleep line (_record_sleeps); one line per
+                     closed span whose wake the log does not hold yet, a span still open at pmset's end never. Reading
+                     rule: one span per wake, the earliest at; machine_times merges the log with pmset's own spans
+                     (a logged span within SAME_WAKE of a pmset wake is that sleep). Two leads reading at once may write
+                     one span twice; the reader takes one per wake.
   lead-error         site (args-refusal | pre-check | merge-step | command: execute § 4.5 *Lead error*'s four sites),
                      n (an int >= 1: this Lead error's count in its lead session, per task, or per rollout for one with
                      no task), bound (an int >= 1: reconcile-rollout.py's LEAD_ERROR_BOUND); over? (true only: n reached
@@ -828,7 +837,8 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   writes `lead-wait`, the lead's own wait, never a stop);
   reconcile-rollout.py `record-entry` (every inferred stop and every lead-entry, at each loop entry and heartbeat
   tick); reconcile-rollout.py `next` (a sleep no entry follows: a mac-sleep closes itself, so `next` writes no
-  lead-entry).
+  lead-entry). The same two (record-entry off --dry-run, and `next`) write `machine-sleep`, the Mac's sleep log
+  (p57-4), never a stop.
 - Suites pair by `suite`. A suite-started with no suite-ended never finished (killed with its wrapper, the lead or the
   Mac); a suite-ended with no suite-started is a noslot or a heat (the suite never got a slot, so it never started).
   A heat stop ends its run's suite `heat`, and the restart once the Mac cools is a suite of its own; so does a
@@ -912,8 +922,9 @@ REFLECTIONS = "reflections"
 GRADE_LOG = "grades"
 NOTE_OVERLAPS = "overlaps"
 MASTER_RUNS = "master-runs"
+MACHINE = "machine"   # p57-4: the Mac's sleep log (machine-sleep), one per Mac
 # record files that are no rollout's: refused as a rollout slug or a carried `from`
-RESERVED = (REVIEWS, TUNINGS, REFLECTIONS, GRADE_LOG, NOTE_OVERLAPS, MASTER_RUNS)
+RESERVED = (REVIEWS, TUNINGS, REFLECTIONS, GRADE_LOG, NOTE_OVERLAPS, MASTER_RUNS, MACHINE)
 SLUG_RE = re.compile(r"[a-z0-9][a-z0-9._-]*")
 # title_key's one separator: every run of characters outside a slug's letters, digits, dots and underscores (p34-6)
 TITLE_SEP_RE = re.compile(r"[^a-z0-9._]+")
@@ -2098,6 +2109,8 @@ KINDS = {
                 {"at": _stampz, "boot": _stampz, "wake": _stampz, "reason": _short(REASON_MAX)}),
     "lead-entry": (False, {"by": _enum(*ENTRY_BYS)}, {"session": _str, "stop": _enum(*ENTRY_STOPS)}),
     "lead-wait": (False, {}, {"reason": _short(REASON_MAX)}),   # p57-4: the Stop hook's own-wait line
+    # p57-4: the Mac's sleep log, machine.jsonl (reconcile-rollout.py machine_times, from record-entry and next)
+    "machine-sleep": (False, {"at": _stampz, "wake": _stampz}, {}),
     # p55-3 (ADR 0085 d8): reconcile-rollout.py `lead-error` and its reconcile; the cross-field rule in _check_fields.
     "lead-error": (False, {"site": _enum(*LEAD_ERROR_SITES), "n": _int(1), "bound": _int(1)},
                    {"over": _true, "session": _str, "call": _enum(*LEAD_ERROR_CALLS),
@@ -2345,6 +2358,8 @@ def _check_fields(kind, fields):
         raise Refused("inert-proof-failed: readers is empty only beside an error (a failed proof names its reader)")
     elif kind == "stopped":
         _check_stopped(fields)
+    elif kind == "machine-sleep" and _z_time(fields["at"]) > _z_time(fields["wake"]):
+        raise Refused("machine-sleep: at %s is after wake %s" % (fields["at"], fields["wake"]))
     elif kind == "paused" and "awaits" in fields and fields["mode"] != "hard":
         raise Refused("paused: awaits is only on mode hard (his pause held until a named task lands, p57-4)")
     elif kind == "suite-ended":
@@ -2605,6 +2620,9 @@ def _prepare(rollout, kind, task, fields, ts):
     elif kind == "ceiling":
         if rollout is not None or task is not None:
             raise Refused("ceiling has no rollout or task (it lands in %s.jsonl)" % TUNINGS)
+    elif kind == "machine-sleep":
+        if rollout is not None or task is not None:
+            raise Refused("machine-sleep has no rollout or task (it lands in %s.jsonl)" % MACHINE)
     else:
         if rollout is None:
             raise Refused("%s: a rollout is required" % kind)
@@ -2643,7 +2661,7 @@ def _prepare(rollout, kind, task, fields, ts):
     out = []
     for r in targets:
         name = REFLECTIONS if kind in REFLECTION_KINDS else GRADE_LOG if kind == "grade" else TUNINGS if kind == "ceiling" \
-            else REVIEWS if r is None \
+            else MACHINE if kind == "machine-sleep" else REVIEWS if r is None \
             else TUNINGS if kind == "tuning" else NOTE_OVERLAPS if kind == "note-overlap" \
             else MASTER_RUNS if kind == "master-run" else r
         out.append((name, _line(stamp, host, r, task, kind, fields)))
