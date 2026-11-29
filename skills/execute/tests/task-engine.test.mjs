@@ -758,13 +758,14 @@ test('p47-13: a fixture plan with an unbounded acceptance is plan-blocked with t
 // ---- ADR 0038: a Cap is a promise. The plan judge prices spend gates while args.gatePricer is set ---------------
 // A judge `changes` whose every bullet is about spend gates the pricer could not price (`"usd": null`) names them in
 // gateBounce; a priced gate whose sub-bullets break its Cap is an ordinary `changes` (C14). The engine validates the
-// claim it can see (gateBounceOf: the plan's parsed spend gates, exactly one cap amount each), sends the plan back ONCE
-// with no climb, and on a second bounce, or on the last plan round, takes the approve path: unapproved gates reach
-// Lachy as gate-pending (with the `bounced by the plan judge (ADR 0038)` paragraph, which reconcile keeps from the
-// standing approval, C15), never plan-blocked. Cases run on the bottom rung (opus-high) wherever a climb is observed.
-// G never prices: the pricer reads `cap 30 AUD per run` as "no cap clause" (a non-USD cap, and a rate with no stated
-// most at its widest; `cap 30 AUD` alone prices at its ceiling rate since p48-4), which ADR 0038 decision 2 bounces
-// once, then sends to sign-off.
+// claim it can see (gateBounceOf: each named gate is one of the plan's parsed spend gates, whatever its cap count since
+// p56-7), sends the plan back ONCE with no climb, and on a second bounce, or on the last plan round, takes the approve
+// path: unapproved gates reach Lachy as gate-pending (with the `bounced by the plan judge (ADR 0038)` paragraph, which
+// reconcile keeps from the standing approval, C15), never plan-blocked. Cases run on the bottom rung (opus-high)
+// wherever a climb is observed. G never prices: the pricer reads `cap 30 AUD per run` as "no cap clause" (a non-USD
+// cap, and a rate with no stated most at its widest; `cap 30 AUD` alone prices at its ceiling rate since p48-4), which
+// ADR 0038 decision 2 bounces once, then sends to sign-off. A gate naming no amount (`spend: x — no cap`) prints null
+// too, and takes the same bounce (p56-7, ADR 0034's 2026-11-29 amendment: C4, C7b, C7c).
 const PRICER = '/home/x/.claude/plugins/cache/thread/thread/4.1.0/skills/_shared/scripts/gated_inputs.py'
 const G = 'spend: eval re-runs — cap 30 AUD per run'
 const planWith = (gates, marker = 'PLAN') => `Planned on: abc\n${marker}\n### Files to modify\n- x\n### Gated inputs\n${gates.map((g) => '- ' + g + '\n  - six runs at about four US dollars').join('\n')}\n### Risks / unknowns\n- none`
@@ -817,13 +818,17 @@ test('ADR 0038 C3: a second gates-only bounce takes the approve path — gate-pe
   assert.ok(r.logs.includes('plan-judge:proj-cap-g r2: gate format only (bounced once already) — the gates go to sign-off (ADR 0038)'), r.logs.join('\n'))
 })
 
+const NO_CAP = 'spend: x — no cap'
+
 test('ADR 0038 C4: a bounce on the last plan round (max_plan_rounds 1) is gate-pending, never plan-blocked', async () => {
-  const r = await run(pricedArgs(bottomGated({ maxPlanRounds: 1 })), { plan: PLAN_G, planJudge: () => 'changes', bounce: () => [G] })
-  assert.deepEqual(r.unknown, [])
-  assert.deepEqual(r.labels, ['plan:proj-cap-g', 'plan-judge:proj-cap-g r1'])
-  const row = r.result.tasks[0]
-  assert.deepEqual([row.status, row.gatedInputs, row.planRoundsUsed, row.climbs], ['gate-pending', [G], 1, []])
-  assert.ok(row.blockerDiagnosis.includes(BOUNCED) && row.blockerDiagnosis.includes('on the last plan round'), row.blockerDiagnosis)
+  for (const gate of [G, NO_CAP]) {
+    const r = await run(pricedArgs(bottomGated({ maxPlanRounds: 1 })), { plan: planWith([gate]), planJudge: () => 'changes', bounce: () => [gate] })
+    assert.deepEqual(r.unknown, [])
+    assert.deepEqual(r.labels, ['plan:proj-cap-g', 'plan-judge:proj-cap-g r1'], gate)
+    const row = r.result.tasks[0]
+    assert.deepEqual([row.status, row.gatedInputs, row.planRoundsUsed, row.climbs], ['gate-pending', [gate], 1, []], gate)
+    assert.ok(row.blockerDiagnosis.includes(BOUNCED) && row.blockerDiagnosis.includes('on the last plan round'), row.blockerDiagnosis)
+  }
 })
 
 test('ADR 0038 C5: a bounce naming a gate already signed still costs one revise round, then the approve implements', async () => {
@@ -865,15 +870,34 @@ test('ADR 0038 C7: a gateBounce naming a gate the plan lacks is an ordinary `cha
   assert.deepEqual(r.result.tasks[0].climbs, CLIMB)
 })
 
-test('ADR 0038 C7b: a capless or a two-cap spend gate is never a bounce (the cap backstop) — it climbs', async () => {
-  for (const gate of ['spend: some API', 'spend: x — cap 5 USD and cap 3 USD', 'spend: y — cap TBD']) {
-    const r = await run(pricedArgs(bottomGated()), {
-      plan: planWith([gate]), planJudge: (l) => (l.endsWith(' r1') ? 'changes' : 'approve'), bounce: (l) => (l.endsWith(' r1') ? [gate] : undefined),
-    })
+test('ADR 0038 C7b: a null-priced spend gate bounces whatever its cap count: sent back once with no climb, then gate-pending, never plan-blocked', async () => {
+  // p56-7: none of these prices (`exposure -` prints "usd": null): no cap clause at all, an amount the pricer cannot
+  // read, and a two-cap split it cannot sum. The first is the task's Verify.
+  for (const gate of [NO_CAP, 'spend: some API', 'spend: y — cap TBD', 'spend: x — cap 10 USD; cap 5 USD per run']) {
+    const r = await run(pricedArgs(bottomGated()), { plan: planWith([gate]), planJudge: () => 'changes', bounce: () => [gate] })
+    assert.equal(r.error, undefined, gate)
     assert.deepEqual(r.unknown, [])
-    assert.deepEqual(r.result.tasks[0].climbs, CLIMB, gate)
-    assert.ok(r.logs.every((l) => !l.includes('no climb (ADR 0038)')), gate)
+    assert.deepEqual(r.labels, PLAN_LABELS, gate)
+    const row = r.result.tasks[0]
+    assert.deepEqual([row.status, row.gatedInputs, row.planRoundsUsed, row.climbs], ['gate-pending', [gate], 2, []], gate)
+    assert.equal(ranOf(r, 'plan-revise:proj-cap-g r2').effort, 'high', gate)
+    assert.ok(row.blockerDiagnosis.includes(BOUNCED) && row.blockerDiagnosis.includes('after one bounce'), row.blockerDiagnosis)
+    assert.ok(r.logs.includes('plan-judge:proj-cap-g r1: gate format only — sent back once, no climb (ADR 0038)'), r.logs.join('\n'))
+    assert.ok(r.logs.includes('plan-judge:proj-cap-g r2: gate format only (bounced once already) — the gates go to sign-off (ADR 0038)'), r.logs.join('\n'))
   }
+})
+
+test('ADR 0038 C7c: a gate naming no amount, bounced once and restated with one, is approved gate-pending with no bounce paragraph', async () => {
+  const RESTATED = 'spend: x — cap 5 USD'
+  const r = await run(pricedArgs(bottomGated()), {
+    plan: planWith([NO_CAP]), revisedPlan: planWith([RESTATED]), planJudge: (l) => (l.endsWith(' r1') ? 'changes' : 'approve'),
+    bounce: (l) => (l.endsWith(' r1') ? [NO_CAP] : undefined),
+  })
+  assert.deepEqual(r.unknown, [])
+  assert.deepEqual(r.labels, PLAN_LABELS)
+  const row = r.result.tasks[0]
+  assert.deepEqual([row.status, row.gatedInputs, row.planRoundsUsed, row.climbs], ['gate-pending', [RESTATED], 2, []])
+  assert.ok(!row.blockerDiagnosis.includes(BOUNCED), 'no bounce paragraph, so the standing approval may price and sign it')
 })
 
 test('ADR 0038 C8: a later mixed `changes` after a bounce climbs once', async () => {

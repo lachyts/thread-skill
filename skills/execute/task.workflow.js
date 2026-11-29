@@ -80,10 +80,14 @@ export const meta = {
 //                                    //   prompt lists each parsed top-level spend gate with a ready
 //                                    //   `exposure -` command (gatePricingBlock) and its schema gains gateBounce
 //                                    //   (PLAN_JUDGE_PRICED); a gates-only `changes` then never climbs and
-//                                    //   bounces at most once per call (planLoop). Absent or '' ⇒ no fragment and
-//                                    //   PLAN_JUDGE's schema (byte-identical). A value that is not an absolute
-//                                    //   path ending /gated_inputs.py (or holds a quote, backslash or control
-//                                    //   character) is logged once and read as absent, never an error.
+//                                    //   bounces at most once per call (planLoop), whatever each null-priced
+//                                    //   gate's cap count, one naming no amount included (p56-7: a deliberate
+//                                    //   resume-cache break for calls that pass it, the priced plan judge's prompt
+//                                    //   and schema bytes; a resume re-passes its run's own scriptPath, ADR 0043).
+//                                    //   Absent or '' ⇒ no fragment and PLAN_JUDGE's schema (byte-identical).
+//                                    //   A value that is not an absolute path ending /gated_inputs.py (or
+//                                    //   holds a quote, backslash or control character) is logged once and
+//                                    //   read as absent, never an error.
 //   touched     : string,            // optional (p31-1, estate ADR 0009 d1); the rollout's `touched:` key, a path
 //                                    //   pattern naming one changed module's test files with `{module}` (e.g.
 //                                    //   "tests/test_{module}.py"). The full suite (the verifier) runs at two
@@ -450,7 +454,7 @@ const PLAN_JUDGE_PRICED = {
   ...PLAN_JUDGE,
   properties: {
     ...PLAN_JUDGE.properties,
-    gateBounce: { type: 'array', items: { type: 'string' }, description: 'ONLY on a changes verdict whose every bullet is about spend gates whose `exposure -` printed "usd": null: each such gate exactly as the prompt lists it. Never a gate that priced (an amount in "usd"; its sub-bullets breaking its Cap is an ordinary changes) and never one without exactly one cap; empty otherwise' },
+    gateBounce: { type: 'array', items: { type: 'string' }, description: 'ONLY on a changes verdict whose every bullet is about spend gates whose `exposure -` printed "usd": null: each such gate exactly as the prompt lists it. Never a gate that priced (an amount in "usd"; its sub-bullets breaking its Cap is an ordinary changes). A gate that printed null is listed whatever its cap count (none, one or more); empty otherwise' },
   },
 }
 
@@ -998,12 +1002,15 @@ function gateDiagnosis(gates) {
 // engine parsed, each with a ready `exposure -` command (gatePricingBlock), and its schema gains gateBounce
 // (PLAN_JUDGE_PRICED). The judge runs the pricer because this sandbox has only agent() and log(): no process.
 // A `changes` whose every bullet is about spend gates the pricer could not price (`"usd": null`) names them in
-// gateBounce; a gate that prices but whose sub-bullets break its Cap is an ordinary, climbing `changes`. gateBounceOf
-// validates the claim against the parse and the cap backstop, and planLoop sends such a plan back once with no climb,
-// then takes the approve path, so the gates reach Lachy as gate-pending (with bounceNote), never plan-blocked. The
-// engine cannot see the pricer's output, so it trusts the judge's usd-null claim; reconcile persists bounceNote under
-// `## Gate bounce (awaiting sign-off)`, and while that section stands `approve-gates --standing` signs nothing on the
-// note (each gate an ASK), so a gate the judge flagged never reaches the standing approval's signature.
+// gateBounce, whatever each gate's cap count (p56-7: a gate naming no amount goes back to its planner once to restate
+// it with one; the reworded fragment and schema are a deliberate resume-cache break for calls that pass a gatePricer,
+// a resume re-passing its run's own scriptPath, ADR 0043); a gate that prices but whose sub-bullets break its Cap is
+// an ordinary, climbing `changes`. gateBounceOf validates the claim against the parse, and planLoop sends such a plan
+// back once with no climb, then takes the approve path, so the gates reach Lachy as gate-pending (with bounceNote),
+// never plan-blocked. The engine cannot see the pricer's output, so it trusts the judge's usd-null claim; reconcile
+// persists bounceNote under `## Gate bounce (awaiting sign-off)`, and while that section stands
+// `approve-gates --standing` signs nothing on the note (each gate an ASK), so a gate the judge flagged never reaches
+// the standing approval's signature.
 
 // The parsed gates whose kind (the text before the first `:`, trimmed, lowercased) is `spend`.
 function spendGates(declared) {
@@ -1031,15 +1038,6 @@ function touchedOf(a) {
   const t = a && a.touched
   if (typeof t !== 'string' || t.length < 1 || t.length > 200 || !t.includes('{module}')) return ''
   return TOUCHED_PATTERN.test(t) ? t : ''
-}
-
-// A gate's `cap`/`capped` clauses followed by an amount (any currency): the backstop that keeps a spend gate without
-// exactly one cap on ADR 0008's automatic, climbing `changes`, never a bounce. Keyed on the gate's own line, never on
-// the pricer's why: a non-USD cap it cannot read even at its widest (`cap 30 AUD per run`) reports "no cap clause" too,
-// while `cap 30 AUD` prices at its ceiling rate (p48-4).
-const CAP_AMOUNT_RE = /\bcap(?:ped)?\b\s*(?:(?:at|of)\b\s*)?:?\s*(?:US\$|AU\$|NZ\$|CA\$|A\$|C\$|\$|€|£|¥|(?:USD|AUD|NZD|CAD|EUR|GBP|JPY)\b\s?)?\d/gi
-function capAmounts(gate) {
-  return (String(gate || '').match(CAP_AMOUNT_RE) || []).length
 }
 
 // The plan judge's pricing fragment, rendered into planJudgePrompt right after its Gated inputs bullet: '' without a
@@ -1071,23 +1069,28 @@ null: when such gates are your ONLY reason for "changes", list each in gateBounc
 the engine sends the plan back once without a climb, and a gate still unpriced after that goes to Lachy
 for sign-off, never to the standing approval. Never list a gate whose "usd" is an amount: a gate that
 prices but whose sub-bullets name spend its Cap does not hold is an ordinary "changes" (its planner
-raises the Cap or trims the split), never a bounce. Never list a gate whose own line has no \`cap\`
-amount, or more than one: a spend gate without exactly one cap is the automatic "changes" above (ADR
-0008), never a bounce. A cap in another currency counts as one cap amount, and the pricer prices it at
-its ceiling rate (\`cap 30 AUD\` prints an amount); one it still cannot read, such as
-\`cap 30 AUD per run\`, which it reports as "no cap clause", may be listed. Leave gateBounce empty
+raises the Cap or trims the split), never a bounce. List a gate whose "usd" is null whatever its own
+line holds: no amount at all (\`spend: some API\`, \`cap TBD\`), one cap the pricer cannot read, or a
+split it cannot sum. With pricing on, the automatic "changes" above for a spend gate without a cap is
+this bounce, so its planner restates the gate once with an amount and only a gate still unpriced asks
+Lachy. Never return "changes" over a gate whose "usd" is an amount for its format alone: a split of two
+or more caps prices at their sum (\`cap 10 USD; cap 5 USD\` prints 15), the amount the standing approval
+signs, so sending it back only adds a round. The pricer prices a cap in another currency at its ceiling
+rate (\`cap 30 AUD\` prints an amount); one it still cannot read, such as \`cap 30 AUD per run\`, which
+it reports as "no cap clause", may be listed. Leave gateBounce empty
 otherwise.`
 }
 
 // The validated gates-only bounce of a plan judge's verdict, or null (an ordinary `changes`): null without a usable
-// pricer, on any verdict but `changes`, when gateBounce (non-strings and blanks dropped) is empty, when it names a
-// gate that is not among the plan's parsed spend gates (normalizeGate), or one whose own line holds no cap amount
-// or more than one (ADR 0008: that is the automatic, climbing `changes`). Whether the pricer printed `"usd": null`
-// for each is the judge's claim (the fragment allows nothing else): the engine cannot run it, so a priced gate the
-// judge wrongly lists still bounces here, and reconcile's `## Gate bounce (awaiting sign-off)` keeps it from the
-// standing approval. Returns the plan's own lines for the named gates, deduped, in the judge's order. It reads only
-// args, the cached verdict and the cached plan's parse, never task.approvedGates, so a signed-gate resume replays it
-// identically.
+// pricer, on any verdict but `changes`, when gateBounce (non-strings and blanks dropped) is empty, or when it names a
+// gate that is not among the plan's parsed spend gates (normalizeGate). A null-priced gate bounces whatever its cap
+// count: none (a gate naming no amount), one the pricer cannot read, or a split it cannot sum (p56-7, ADR 0034's
+// 2026-11-29 amendment; before it a cap-count backstop kept a gate without exactly one cap on ADR 0008's climbing
+// `changes`). Whether the pricer printed `"usd": null` for each is still the judge's claim (the fragment allows
+// nothing else): the engine cannot run it, so a priced gate the judge wrongly lists still bounces here, an over-ask,
+// never a signature: reconcile's `## Gate bounce (awaiting sign-off)` keeps it from the standing approval. Returns the
+// plan's own lines for the named gates, deduped, in the judge's order. It reads only args, the cached verdict and the
+// cached plan's parse, never task.approvedGates, so a signed-gate resume replays it identically.
 function gateBounceOf(a, verdict, declared) {
   if (!pricerOf(a) || !verdict || verdict.verdict !== 'changes') return null
   const named = (Array.isArray(verdict.gateBounce) ? verdict.gateBounce : []).filter((g) => typeof g === 'string' && g.trim())
@@ -1096,7 +1099,7 @@ function gateBounceOf(a, verdict, declared) {
   const lines = []
   for (const g of named) {
     const line = own.get(normalizeGate(g))
-    if (line === undefined || capAmounts(line) !== 1) return null
+    if (line === undefined) return null
     if (!lines.includes(line)) lines.push(line)
   }
   return lines
@@ -3139,12 +3142,15 @@ async function planLoop(task, st, a) {
       }
     }
     // A gates-only `changes` (ADR 0038): the judge named only spend gates the pricer could not price (`"usd": null`),
-    // validated against this plan's parse and the cap backstop; a priced gate whose sub-bullets break its Cap is an
-    // ordinary `changes` below. The engine cannot tell a gate the pricer can never price from one the planner could
-    // fix, so it sends the plan back once; a second bounce, or one on the last round, takes the approve path, and the
-    // gates reach Lachy as gate-pending with bounceNote, which reconcile persists under `## Gate bounce (awaiting
-    // sign-off)`: while it stands, `approve-gates --standing` signs nothing on the note and asks, so a gate the judge
-    // flagged never reaches the standing approval's signature, even one the judge wrongly called unpriceable.
+    // validated against this plan's parse, whatever their cap count (p56-7: no cap backstop since ADR 0034's
+    // 2026-11-29 amendment, so a gate naming no amount is bounced once too, a deliberate resume-cache break for calls
+    // that pass a gatePricer, a resume re-passing its run's own scriptPath, ADR 0043); a priced gate whose sub-bullets
+    // break its Cap is an ordinary `changes` below. The engine cannot tell a gate the pricer can never price from one
+    // the planner could fix, so it sends the plan back once; a second bounce, or one on the last round, takes the
+    // approve path, and the gates reach Lachy as gate-pending with bounceNote, which reconcile persists under
+    // `## Gate bounce (awaiting sign-off)`: while it stands, `approve-gates --standing` signs nothing on the note and
+    // asks, so a gate the judge flagged never reaches the standing approval's signature, even one the judge wrongly
+    // called unpriceable.
     const bounce = gateBounceOf(a, verdict, parseGatedInputs(plan.plan))
     if (bounce && (gateBounced || round === task.maxPlanRounds)) {
       log(`plan-judge:${task.slug} r${round}: gate format only (${gateBounced ? 'bounced once already' : 'the last plan round'}) — the gates go to sign-off (ADR 0038)`)

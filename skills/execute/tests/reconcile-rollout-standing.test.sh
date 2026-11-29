@@ -58,6 +58,10 @@
 #          a production word and a bounce ask with their whys; no metered keys (no table, another repo's, a serial
 #          note) keep today's ASK byte-identical; a schema-8 file holding the key is exit 1; with both classes
 #          declared a test credential keeps the class path. No value from the file is ever printed or written.
+#   S14    a spend gate that names no amount goes back once (p56-7, ADR 0034's 2026-11-29 amendment): the Verify's
+#          `spend: x — no cap`, bounced on both plan rounds, is gate-pending with no climb, never plan-blocked; reconcile
+#          writes the bounce section; the standing approval asks with the pricer's null reading and signs nothing;
+#          Lachy's sign-off flips it to in_progress.
 #   G1-G4  gate-pricer (ADR 0038): the gated_inputs.py path while the standing approval is on, "" with its why while it
 #          is off (built-in 0, or a task stamp of 0), and exit 1 with an ERROR line and no stdout on a bad stamp or a
 #          refused rollouts.toml. It writes nothing.
@@ -266,8 +270,8 @@ ok "$(section ro '## Needs-you log' | wc -l | tr -d ' ')|$(section ro '## Needs-
 ROOTDIR="$(cd "$HERE/../../.." && pwd)"
 S8_JS=$(cat <<'JS'
 import { runTask, VERIFY_SLOT } from './tests/lib/engine.mjs'
-const [slug, bounce] = process.argv.slice(1)
-const G24 = 'spend: eval re-runs — cap 24 USD'
+const [slug, bounce, gateArg] = process.argv.slice(1)
+const G24 = gateArg || 'spend: eval re-runs — cap 24 USD'
 const plan = `Planned on: abc\n### Files to modify\n- x\n### Gated inputs\n- ${G24}\n  - 10 invocations at --max-cost-usd 4 (40 USD)\n### Risks / unknowns\n- none`
 const feedback = ['the sub-bullet spends 40 USD (10 invocations at --max-cost-usd 4) against a Cap of 24 USD: raise the Cap or trim the runs']
 const args = { rolloutSlug: 'ro', repoPath: '/repo', verifier: 'make test', date: '2026-10-14',
@@ -284,7 +288,7 @@ if (out.error) throw out.error
 process.stdout.write(JSON.stringify(out.result))
 JS
 )
-s8row() { (cd "$ROOTDIR" && node --input-type=module -e "$S8_JS" "$1" "$2"); }  # s8row <slug> <yes|no> — the result JSON
+s8row() { (cd "$ROOTDIR" && node --input-type=module -e "$S8_JS" "$1" "$2" "${3:-}"); }  # s8row <slug> <yes|no> [gate] — the result JSON (gate defaults to G24)
 rec() { HOME="$HE" python3 "$SCRIPT" reconcile --result "$1" --tasks-dir "$D" --now "$NOW" >/dev/null 2>&1; }
 G24='spend: eval re-runs — cap 24 USD'
 BOUNCE_H='## Gate bounce (awaiting sign-off)'
@@ -1211,6 +1215,23 @@ HH="$HBOTH" sa a
 ok "$rc" 0 "S13g: both classes declared, p8-1's gates sign: exit 0"
 ok "$(section a '## Approved gates')" "- $G1 $ANN1
 - $G2 $ANN2" "S13g: … each with the test-credential annotation"
+
+# ── S14: a spend gate that names no amount goes back once, then to sign-off (p56-7, ADR 0034's 2026-11-29 amendment) ──
+# The task's Verify through S8's engine driver: the judge bounces `spend: x — no cap` (its `exposure -` prints null) on
+# both rounds. Before p56-7 the cap backstop made that a climbing `changes`, plan-blocked; now it is gate-pending.
+NOCAP='spend: x — no cap'
+scen s14
+mkro; mkt a in_progress
+s8row a yes "$NOCAP" > "$TMP/s14.json"
+ok "$(q "$(cat "$TMP/s14.json")" '[d["tasks"][0]["status"], d["tasks"][0]["gatedInputs"], d["tasks"][0]["climbs"]]')" "[\"gate-pending\",[\"$NOCAP\"],[]]" "S14: bounced on both rounds, the engine row is gate-pending with no climb"
+rec "$TMP/s14.json"
+ok "$(fm a status)|$(section a '## Gated inputs (awaiting sign-off)')|$(section a "$BOUNCE_H" | head -1 | cut -c1-37)" "status: gate-pending|- $NOCAP|bounced by the plan judge (ADR 0038):" "S14: reconciled gate-pending, the gate pending, the bounce section written"
+sa a
+ok "$rc" 3 "S14: --standing on the bounced note exits 3"
+has "$out" "ASK: a: $NOCAP: the plan judge bounced this plan (ADR 0038; its feedback is under $BOUNCE_H), so the standing approval signs none of its gates; the pricer reads: no cap clause" "S14: … an ASK naming the bounce and the pricer's null reading"
+hasnt "$out" "gate approved under the standing approval" "S14: … and signs nothing"
+out=$(python3 "$SCRIPT" approve-gates --tasks a --tasks-dir "$D" --date "$DATE" --now "$NOW" 2>&1); rc=$?
+ok "$rc|$(fm a status)|$(section a "$BOUNCE_H")" "0|status: in_progress|" "S14: Lachy's sign-off flips it to in_progress and removes the bounce section"
 
 # ── G1-G4: gate-pricer, the plan judge's pricer path for one call (ADR 0038) ─────────────────────────
 GI="$(cd "$HERE/../../_shared/scripts" && pwd -P)/gated_inputs.py"

@@ -1179,13 +1179,18 @@ test('p48-4 round 3: rule 6 asks on an unknown letters-`$` marker beside a numbe
   controls.forEach(([gate, usd], i) => assert.equal(got[4 * cases.length + i].usd, usd, gate))
 })
 
-test("p48-4 the plan judge's other-currency sentence is coupled to the pricer: its priced example prints an amount, its other null", () => {
+test("p48-4, p56-7 the plan judge's cap-count and other-currency sentences are coupled to the pricer: each example prints what the fragment says", () => {
   const T = loadEngine(['gatePricingBlock'])
-  const frag = T.gatePricingBlock({ gatePricer: '/x/gated_inputs.py' }, 'Planned on: abc\n### Gated inputs\n- spend: x — cap 1 USD\n### Risks / unknowns\n- none')
-  const m = frag.replace(/\s+/g, ' ').match(/A cap in another currency counts as one cap amount, and the pricer prices it at its ceiling rate \(`([^`]+)` prints an amount\); one it still cannot read, such as `([^`]+)`, which it reports as "no cap clause", may be listed\./)
-  assert.ok(m, frag)
-  assert.deepEqual(cli(`spend: x — ${m[1]}\n`).out, { usd: '35.10', why: '' })
-  assert.deepEqual(cli(`spend: x — ${m[2]}\n`).out, { usd: null, why: 'no cap clause' })
+  const frag = T.gatePricingBlock({ gatePricer: '/x/gated_inputs.py' }, 'Planned on: abc\n### Gated inputs\n- spend: x — cap 1 USD\n### Risks / unknowns\n- none').replace(/\s+/g, ' ')
+  const none = frag.match(/List a gate whose "usd" is null whatever its own line holds: no amount at all \(`([^`]+)`, `([^`]+)`\)/)
+  const split = frag.match(/a split of two or more caps prices at their sum \(`([^`]+)` prints (\d+)\)/)
+  const cur = frag.match(/The pricer prices a cap in another currency at its ceiling rate \(`([^`]+)` prints an amount\); one it still cannot read, such as `([^`]+)`, which it reports as "no cap clause", may be listed\./)
+  assert.ok(none && split && cur, frag)
+  assert.deepEqual(cli(`${none[1]}\n`).out, { usd: null, why: 'no cap clause' }, none[1])
+  assert.deepEqual(cli(`spend: x — ${none[2]}\n`).out, { usd: null, why: 'no cap clause' }, none[2])
+  assert.deepEqual(cli(`spend: x — ${split[1]}\n`).out, { usd: split[2], why: '' }, split[1])
+  assert.deepEqual(cli(`spend: x — ${cur[1]}\n`).out, { usd: '35.10', why: '' })
+  assert.deepEqual(cli(`spend: x — ${cur[2]}\n`).out, { usd: null, why: 'no cap clause' })
 })
 
 // ---- the test-Login reading (p37-4) ---------------------------------------------------------------------------------
