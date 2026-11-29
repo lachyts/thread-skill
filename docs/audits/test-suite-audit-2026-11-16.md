@@ -320,8 +320,9 @@ Thread's queue outside this phase, and no task of the phase is held. Tasks 9 to 
     merge leaves none held.
 14. **Engine catch-up** (ADR 0084 d5; `thread-skill-rollout-2026-11-12` had run on one Engine snapshot since
     2026-11-12 while 28 merges landed). A running rollout drains, moves onto a snapshot at the Green tip and carries
-    on, once the releasing task of a phase with an engine Speed fix (one that changes `skills/` or `hooks/`) is live
-    there; any other engine Speed fix is taken when nothing of the rollout is running. The drain is bounded.
+    on, once the releasing task of a phase with an engine Speed fix (one that changes a path under `skills/` or
+    `hooks/`, their tests and fixtures excluded) is live there; any other engine Speed fix is taken when nothing of the
+    rollout is running. The drain is bounded.
     **Verify:** a fixture rollout with such a task live past its snapshot starts nothing new, then re-snapshots and
     resumes with no hand in it; an ordinary merge, another project's Speed fix and a phase's second Speed fix cause no
     drain.

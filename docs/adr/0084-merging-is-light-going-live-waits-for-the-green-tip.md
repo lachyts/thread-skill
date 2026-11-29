@@ -242,10 +242,10 @@ defers the task, which leaves the queue and lets the hold go.
 > pause on something and/or stop the rollout and then restart it again with this new code, then I want to have a
 > system like that … even if there's a bit of extra admin in stopping and starting them."
 
-Once a Speed fix that changes engine code (a path under `skills/` or `hooks/`, not any change in the engine's repo) is
-live at the Green tip, each running rollout makes an **Engine catch-up**: it starts nothing new, lets what is running
-finish, moves onto a fresh Engine snapshot at the Green tip, and carries on. ADR 0043's "nothing moves a rollout's
-snapshot mid-run" now has this one exception.
+Once a Speed fix that changes engine code (a path under `skills/` or `hooks/`, their tests and fixtures excluded, not
+any change in the engine's repo; p54-14) is live at the Green tip, each running rollout makes an **Engine catch-up**: it
+starts nothing new, lets what is running finish, moves onto a fresh Engine snapshot at the Green tip, and carries on.
+ADR 0043's "nothing moves a rollout's snapshot mid-run" now has this one exception.
 
 ## Decided for you
 
@@ -315,8 +315,8 @@ Calls made in his place, each overturnable:
     steps 1, 4 and 5). The lead still checks that the ref's commit carries a passing run, and files a task when it
     does not (p54-7). Why: the tip must be readable by a plain fetch, since a reader cannot count on the GitHub CLI.
     This call assumed the job that refreshes his sessions had none; as built (p54-6) the Primary refresh asks gh too,
-    best effort in its launchd pass, and otherwise takes only a commit already recorded as verified; and a ruleset
-    cannot guard it, since GitHub refuses the Actions app as a bypass actor on a user-owned repo (tried 2026-11-16).
+    best effort in its launchd pass, and otherwise takes only a commit already recorded as verified. A ruleset cannot
+    guard the ref either: GitHub refuses the Actions app as a bypass actor on a user-owned repo, tried 2026-11-16.
 12. **The audit's other changes stand as technical work**: the remaining ubuntu check runs as shards behind a job
     that keeps the required name, a bytecode cache for the test run, `tests/leg.test.sh` split in four, a narrower
     reach, node's files longest-first.

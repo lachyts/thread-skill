@@ -42,7 +42,8 @@ catch, in code the diff did not reach, is found by the completion verifier or ma
 merge, and files a fix task (ADR 0055) instead of blocking. *(Amended by ADR 0084 d3, p54-1 and p54-8: the accepted
 risk is wider under a Slow tier. A break only a Slow tier suite catches is found after its merge even in code the
 diff did reach, unless the diff edits that suite itself, by master's own run (where it holds the Green tip back and
-files a red-master fix) or by the completion verifier.)*
+files a red-master fix) or by the completion verifier. This departs from estate ADR 0009 d6, which runs the slow tier
+tests whose covered source the diff touches; a suite the diff edits is still run.)*
 
 - Rejected: the full suite at every merge, made faster (each merge still waits 12 to 20 minutes at best, and
   the suite keeps growing); staging the fast tier behind the speed-up (the merge cost lands now).
