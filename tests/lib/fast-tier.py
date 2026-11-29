@@ -83,7 +83,11 @@ so a change to one selects only its lines' entries (rule 3), never every test th
 the lines true; a FOREIGN-ONLY line of a READERS name only exempts its tests from check (k). `OWN-LISTINGS <test>...
 # (i)|(ii) <what it lists>` excuses tests from check (f). `SLOW <test>...` declares the Slow tier (ADR 0084 d3): each
 entry one exact collected test path, no glob and no `@`. A SLOW line places nothing and selects nothing: select never
-reads it, only `slow` and check (j) do.
+reads it, only `slow` and check (j) do. `RETURNED <test> <YYYY-MM-DD> <reason words...>` records a suite returned to the
+Fast tier (ADR 0084 Decided for you 2, p54-18: the weekly Reflection files that return for a SLOW suite red on master
+twice in four weeks, for breaks the PR checks left out): one exact collected test path, the date it returned and why.
+It places nothing and selects nothing either; only check (j) reads it, so the suite needs no SLOW line however long it
+runs.
 
 Rules, for each changed path p, in sorted order; the first FULL is the result:
   (1) p is a collected test (present or deleted). It selects itself when it exists (a runner of a deleted test now
@@ -123,12 +127,14 @@ Rules, for each changed path p, in sorted order; the first FULL is the result:
       and has no runners. --ignore-full applies (5) too.
 
 check:
-  (a) The map parses: known keywords only (FOREIGN, FOREIGN-ONLY, READERS, OWN-LISTINGS, SLOW, FULL, NONE, ALSO,
-      HUB), FULL and NONE stand alone, each SLOW line names at least one entry and each is one exact path (no glob, no
-      `@`), HUB and ALSO list at least one entry, `@merge-task-self-tests` is the only `@` entry and sits on plain
-      lines only, each OWN-LISTINGS line names at least one test and carries a trailing `# (i) ...` or `# (ii) ...`
-      comment, each FOREIGN-ONLY line names a FOREIGN name and at least one test and carries a trailing `# ...`
-      comment, and each READERS line names at least one name and each is a FOREIGN name.
+  (a) The map parses: known keywords only (FOREIGN, FOREIGN-ONLY, READERS, OWN-LISTINGS, SLOW, RETURNED, FULL, NONE,
+      ALSO, HUB), FULL and NONE stand alone, each SLOW line names at least one entry and each is one exact path (no
+      glob, no `@`), each RETURNED line names one exact path (no glob, no `@`), a YYYY-MM-DD date that parses and at
+      least one reason word, and no suite has two RETURNED lines, HUB and ALSO list at least one entry,
+      `@merge-task-self-tests` is the only `@` entry and sits on plain lines only, each OWN-LISTINGS line names at
+      least one test and carries a trailing `# (i) ...` or `# (ii) ...` comment, each FOREIGN-ONLY line names a
+      FOREIGN name and at least one test and carries a trailing `# ...` comment, and each READERS line names at least
+      one name and each is a FOREIGN name.
   (b) Every exact pattern exists on disk, and every glob matches at least one tracked file.
   (c) Every entry resolves to collected tests, and an exact test entry (an OWN-LISTINGS or FOREIGN-ONLY one too) is
       collected.
@@ -187,9 +193,12 @@ check:
       SLOW entry that is not a collected test on disk; SLOW lines and no CI_SECONDS; a row that does not parse, or a
       second row for one suite; a row whose suite is not a collected test (stale: drop it); a SLOW suite with no row,
       or whose row is under SLOW_LEAVE (150 s: drop its SLOW line); and a row at or over SLOW_JOIN (180 s) whose suite
-      is not SLOW (add it). A suite joins at SLOW_JOIN and leaves only under SLOW_LEAVE, one sixth lower, so a suite
-      whose median drifts near the cutoff does not swap in and out: between the two either state passes, and every
-      swap is an edit to this map, which is FULL. With no SLOW line and no CI_SECONDS, (j) is silent.
+      is not SLOW (add it), unless a RETURNED line returned it (ADR 0084 Decided for you 2: that line is the exemption,
+      with its date and reason, and the 180 s rule holds for every other suite). A suite joins at SLOW_JOIN and leaves
+      only under SLOW_LEAVE, one sixth lower, so a suite whose median drifts near the cutoff does not swap in and out:
+      between the two either state passes, and every swap is an edit to this map, which is FULL. A RETURNED suite that
+      is also on a SLOW line is a problem (drop one), and so is a RETURNED entry that is not a collected test. With no
+      SLOW line, no RETURNED line and no CI_SECONDS, (j) is silent.
   (k) Each READERS name N's readers are declared (p54-4), since rule (3) selects only them. A test on a FOREIGN-ONLY
       N line or on the `** ALSO` walkers line is exempt. A line of an N file is a plain line whose pattern matches a
       tracked file named N.
@@ -206,6 +215,7 @@ check:
            a tests/lib carrier that does: one that no longer does is stale (drop it).
 """
 import ast
+import datetime
 import fnmatch
 import os
 import re
@@ -224,7 +234,7 @@ SOURCES = ("skills/*/scripts/*", "hooks/*", "skills/*/*.workflow.js", "skills/*/
 CARRIER_SUFFIXES = (".py", ".sh", ".js", ".mjs", ".json")
 FIXTURES = "tests/fixtures"
 CI_SECONDS = "tests/ci-seconds.tsv"
-SLOW_JOIN = 180    # check (j): a suite measured at or over this is SLOW
+SLOW_JOIN = 180    # check (j): a suite measured at or over this is SLOW, unless a RETURNED line returned it
 SLOW_LEAVE = 150   # … and a SLOW suite leaves only under this
 LIB = "tests/lib/"
 WALKERS = "**"
@@ -406,7 +416,7 @@ class Repo:
             for t in got:
                 self.ran_by.setdefault(t, set()).add(p)
         (self.map_lines, self.foreign, self.own, self.foreign_only, self.slow, self.readers,
-         self.parse_problems) = parse_map(self)
+         self.parse_problems, self.returned) = parse_map(self)
         self.foreign_only_tests = {}   # FOREIGN name -> its FOREIGN-ONLY tests
         for _no, name, t in self.foreign_only:
             self.foreign_only_tests.setdefault(name, set()).add(t)
@@ -526,13 +536,15 @@ class Repo:
 
 def parse_map(repo):
     """(lines, FOREIGN names, OWN-LISTINGS (line, test) pairs, FOREIGN-ONLY (line, name, test) triples, SLOW (line, test)
-    pairs, READERS names, problems) of tests/fast-tier.map, entries resolved."""
+    pairs, READERS names, problems, RETURNED (line, test, date, reason) tuples) of tests/fast-tier.map, entries
+    resolved."""
     lines, foreign, own, foreign_only, slow, readers, problems = [], set(), [], [], [], set(), []
+    returned = []
     try:
         with open(os.path.join(ROOT, MAP), encoding="utf-8") as f:
             raw = f.read().split("\n")
     except OSError:
-        return lines, foreign, own, foreign_only, slow, readers, [f"{MAP} is missing"]
+        return lines, foreign, own, foreign_only, slow, readers, [f"{MAP} is missing"], returned
     fo_names = []   # (line, name) of each FOREIGN-ONLY line, checked once every FOREIGN line is read
     rd_names = []   # (line, name) of each READERS name, checked the same way
     for no, text in enumerate(raw, 1):
@@ -579,6 +591,28 @@ def parse_map(repo):
                     problems.append(f"{where}: SLOW {t}: a SLOW entry is one exact collected test path (check a)")
                 else:
                     slow.append((no, t))
+            continue
+        if head == "RETURNED":
+            if len(rest) < 3:
+                problems.append(f"{where}: RETURNED names <test> <YYYY-MM-DD> <reason>: the suite, the date it returned "
+                                f"and why (check a)")
+                continue
+            t, day, reason = rest[0], rest[1], " ".join(rest[2:])
+            if t.startswith("@") or GLOB_CHARS.search(t):
+                problems.append(f"{where}: RETURNED {t}: a RETURNED entry is one exact collected test path (check a)")
+                continue
+            try:
+                ok_day = bool(re.match(r"\d{4}-\d\d-\d\d\Z", day)) and bool(datetime.date.fromisoformat(day))
+            except ValueError:
+                ok_day = False
+            if not ok_day:
+                problems.append(f"{where}: {day} is no YYYY-MM-DD date (check a)")
+                continue
+            prev = next((n for n, x, _d, _r in returned if x == t), None)
+            if prev is not None:
+                problems.append(f"{where}: RETURNED {t} has a second line (the first is line {prev}) (check a)")
+                continue
+            returned.append((no, t, day, reason))
             continue
         if KEYWORD.match(head):
             problems.append(f"{where}: unknown keyword {head} (check a)")
@@ -627,7 +661,7 @@ def parse_map(repo):
     for no, name in rd_names:
         if name not in foreign:
             problems.append(f"{MAP}:{no}: READERS {name}: {name} is not a FOREIGN name (check a)")
-    return lines, foreign, own, foreign_only, slow, readers, problems
+    return lines, foreign, own, foreign_only, slow, readers, problems, returned
 
 
 # ---- check (f): directory listings ------------------------------------------------------------------------------
@@ -916,12 +950,18 @@ def check_readers(repo, walkers):
 
 
 def check_slow(repo):
-    """Check (j)'s problems: the SLOW lines against CI_SECONDS."""
+    """Check (j)'s problems: the SLOW lines against CI_SECONDS, and the RETURNED lines' exemption."""
     problems, first = [], {}   # first: SLOW test -> its first line
     for no, t in repo.slow:
         first.setdefault(t, no)
         if t not in repo.tests:
             problems.append(f"{MAP}:{no}: the SLOW entry {t} is not a collected test (check j)")
+    returned = {t for _no, t, _day, _why in repo.returned}
+    for no, t, _day, _why in repo.returned:
+        if t not in repo.tests:
+            problems.append(f"{MAP}:{no}: the RETURNED entry {t} is not a collected test (check j)")
+        elif t in first:
+            problems.append(f"{MAP}:{no}: {t} is both SLOW and RETURNED: drop one (check j)")
     try:
         with open(os.path.join(ROOT, CI_SECONDS), encoding="utf-8") as f:
             raw = f.read().split("\n")
@@ -950,7 +990,7 @@ def check_slow(repo):
         rows[t] = (no, secs)
         if t not in repo.tests:
             problems.append(f"{where}: {t} is not a collected test; drop its row (check j)")
-        elif secs >= SLOW_JOIN and t not in first:
+        elif secs >= SLOW_JOIN and t not in first and t not in returned:
             problems.append(f"{where}: {t} is measured at {secs:g} s, at or over {SLOW_JOIN} s: add it to a SLOW line "
                             f"(check j)")
     for t, no in sorted(first.items()):

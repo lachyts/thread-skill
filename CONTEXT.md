@@ -1237,10 +1237,12 @@ through time, from attention to merged PRs. Terms only — no implementation.
   the **Green tip**, and at the **Completion verifier**. The set is declared,
   derived from each suite's measured seconds; a suite the change itself edits
   still runs before the merge, and a suite red on the default branch twice in
-  four weeks returns to the **Fast tier** (ADR 0084 d3, proposed; built for
-  GitHub's check by p54-1, for the Mac's verify by p54-8: a project's declared
-  `verifier:` can leave the Slow tier out, Thread Skill's does, and a running
-  rollout takes it when its `verifier:` is restamped).
+  four weeks returns to the **Fast tier** (built by p54-18: the weekly
+  Reflection files the return, and a `RETURNED` line in the map, with its date
+  and reason, keeps check (j) from asking it back) (ADR 0084 d3, proposed;
+  built for GitHub's check by p54-1, for the Mac's verify by p54-8: a
+  project's declared `verifier:` can leave the Slow tier out, Thread Skill's
+  does, and a running rollout takes it when its `verifier:` is restamped).
   _Avoid_: nightly tests, excluded tests.
 - **Suite budget** — how long a project's suite may take, read on the week's
   median, never one run: an Integration verify within 5 minutes and a full

@@ -1,6 +1,8 @@
 // skills/reflect/scripts/reflect.py's weekly reading, part 2 of 4 (p49-3): watch, raised and the Watch reader,
-// declines, the suite readings (the Suite budget and CI headroom on the week's median), bug, knobs, and knobs end to
-// end (a real span's land[], held[] and revert[], through tune.py --auto). tests/lib/reflect-weekly-fixtures.mjs
+// declines, the suite readings (the Suite budget and CI headroom on the week's median), the Slow tier's return (p54-18:
+// span's slowTier over master-runs.jsonl, run against a temp checkout with a copy of the real selector, and the
+// slow-return writer), bug, knobs, and knobs end to end (a real span's land[], held[] and revert[], through tune.py
+// --auto). tests/lib/reflect-weekly-fixtures.mjs
 // holds the fixtures the parts share, and says how each case stays hermetic and what each part pins.
 // Reach (tests/fast-tier.map): each part names every script the unsplit file named, so each runs on the changes it
 // did: arms.py attention.py gated_inputs.py grades.py land.sh lead-integrate.py ledger.py leg.py reflect.py
@@ -9,9 +11,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
-import { setup, reflect, ok, reflectionsFile, tuningsFile, parse, rlines, bytes, sha, listing, emitAll, ids,
+import { REFLECT, setup, git, reflect, ok, reflectionsFile, tuningsFile, parse, rlines, bytes, sha, listing, emitAll, ids,
   rolloutNote, taskNote, life, byTs, UNTIL, W, span, fakeSpan, RID, RULE, SHAPE, watchArgs, bugArgs, KSINCE, KUNTIL,
-  saturated, tune } from './lib/reflect-weekly-fixtures.mjs'
+  saturated, tune, pyOut, setStatus, mastersFile, master, selectorRepo } from './lib/reflect-weekly-fixtures.mjs'
 
 // ---- watch, raised and the Watch reader -----------------------------------------------------------------------------
 
@@ -292,6 +294,234 @@ test('span: CI headroom says once that make test (macos-latest) left the require
   const b = span(h, NOW, { since: N(17, '00:00'), until: N(24, '00:00') })
   assert.deepEqual(b.suite.ci.map((g) => [g.repo, g.job, g.runs, g.breach, g.retired]), [['lachyts/thread-skill', MAC, 1, false, '2026-11-16']])
   assert.deepEqual([b.suite.breaches, b.suite.retired, b.suite.audit.due], [[], [], false])
+})
+
+// ---- the Slow tier's return (p54-18, ADR 0084 Decided for you 2): slowTier over master-runs.jsonl, then slow-return --
+
+// The checkout slowTier reads: h.repo, a copy of the real selector, and a map that makes s and k SLOW (c only in a
+// comment), a.txt reach s, d.txt reach f alone and e.txt FULL.
+const SLOW_MAP = ['SLOW tests/s.test.sh tests/k.test.sh', '# SLOW tests/c.test.sh', 'a.txt tests/s.test.sh', 'd.txt tests/f.test.sh',
+  'e.txt FULL', ''].join('\n')
+const SLOW_FILES = { 'tests/fast-tier.map': SLOW_MAP, 'tests/s.test.sh': 'echo s\n', 'tests/k.test.sh': 'echo k\n',
+  'tests/c.test.sh': 'echo c\n', 'tests/f.test.sh': 'echo f\n', 'a.txt': 'a\n', 'd.txt': 'd\n', 'e.txt': 'e\n' }
+const putFiles = (h, files) => {
+  for (const [p, text] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(h.repo, p)), { recursive: true })
+    fs.writeFileSync(path.join(h.repo, p), text)
+  }
+}
+// One commit of h.repo's files, then its sha.
+function commit(h, files, msg) {
+  putFiles(h, files)
+  git(h, ['add', '-A'])
+  git(h, ['commit', '-qm', msg])
+  return git(h, ['rev-parse', 'HEAD'])
+}
+// G holds the map; each later commit is one break's head: R1 and R3 edit a.txt, R2 tests/k.test.sh, R4 e.txt, R5 d.txt.
+function slowRepo(h) {
+  selectorRepo(h, SLOW_FILES)
+  const G = commit(h, {}, 'G')
+  const R1 = commit(h, { 'a.txt': 'a1\n' }, 'R1')
+  const R2 = commit(h, { 'tests/k.test.sh': 'echo k2\n' }, 'R2')
+  const R3 = commit(h, { 'a.txt': 'a3\n' }, 'R3')
+  const R4 = commit(h, { 'e.txt': 'e4\n' }, 'R4')
+  const R5 = commit(h, { 'd.txt': 'd5\n' }, 'R5')
+  return { G, R1, R2, R3, R4, R5 }
+}
+// One break: a red master-run line naming `suite` new since `since`, its head `sha`, placed by `at` (its ts in the week).
+const brk = (suite, at, since, sha, { runId, r = 'ra', repo = 'o/r', extra = {} } = {}) => master([W(8, '00:00'), r, { repo, sha,
+  outcome: 'red', at, runId, attempt: 1, suites: [suite], newSuites: [suite], since, retest: 'rerun', redKind: 'suites', merges: 1,
+  prs: [runId], ...extra }])
+const SLOW_S = 'tests/s.test.sh'
+const SLOW_R = 'skills/execute/tests/reconcile-rollout-auto-retry.test.sh'
+
+test('span: slowTier counts a SLOW suite\'s breaks the PR checks left out (SLOW then, not edited, selected), one per streak, over four weeks by `at`; a break outside them, or whose merges never reached the suite, adds nothing', (t) => {
+  const h = setup(t)
+  const { G, R1, R2, R3, R4, R5 } = slowRepo(h)
+  const S = SLOW_S
+  const b1 = brk(S, W(4, '01:00'), G, R1, { runId: 1 })                         // a.txt reaches s: FAST
+  const b2 = brk(S, '2026-08-20T14:00:00.000Z', R3, R4, { runId: 2, r: 'rb' })   // 20 days before until; e.txt is FULL
+  const b3 = brk(S, '2026-08-11T14:00:00.000Z', R2, R3, { runId: 3 })            // 29 days before until: outside
+  const others = [
+    brk(S, W(5, '01:00'), R4, R5, { runId: 4 }),                                 // d.txt reaches f alone: a reach escape
+    brk('tests/k.test.sh', W(6, '01:00'), R1, R2, { runId: 5 }),                 // the streak edits k itself
+    brk('tests/c.test.sh', W(6, '02:00'), G, R1, { runId: 6 }),                  // SLOW only in a comment
+    brk(S, W(6, '03:00'), null, R1, { runId: 7 }),                               // no since: no break
+    brk(S, W(6, '04:00'), G, R1, { runId: 8, repo: 'o/other' }),                 // another repo's
+  ]
+  emitAll(h, null, [b1, b2, b3, ...others])
+  let s = span(h)
+  const st = s.slowTier
+  assert.deepEqual([st.since, st.until, st.repo, st.checkout, st.selectorAt, st.unread],
+    ['2026-08-12T14:00:00.000Z', '2026-09-09T14:00:00.000Z', 'o/r', h.repo, R5, 0])
+  assert.deepEqual(st.breaks.map((b) => [b.suite, b.runId, b.slowThen, b.edited, b.selected, b.selection, b.counts]), [
+    [S, 2, true, false, true, 'FULL', true],
+    [S, 1, true, false, true, 'FAST', true],
+    [S, 4, true, false, false, 'FAST', false],   // without the selection's bound s would read 3
+    ['tests/k.test.sh', 5, true, true, null, null, false],
+    ['tests/c.test.sh', 6, false, false, null, null, false],
+  ], JSON.stringify(st.breaks))
+  assert.deepEqual(st.breaks[1], { suite: S, at: new Date(W(4, '01:00')).toISOString(), runId: 1, attempt: 1, sha: R1, since: G,
+    prs: [1], prsTotal: null, followup: null, rollout: 'ra', slowThen: true, edited: false, selected: true, selection: 'FAST', counts: true })
+  assert.deepEqual(st.suites, [{ suite: 'tests/k.test.sh', reds: 0, slowNow: true, returns: false }, { suite: S, reds: 2, slowNow: true, returns: true }])
+  assert.deepEqual(st.returns, [S])
+  assert.ok(s.cannotShow.some((c) => c.startsWith('slowTier: a streak in which one PR edited a SLOW suite and another')), JSON.stringify(s.cannotShow))
+  assert.ok(s.cannotShow.some((c) => c.startsWith('slowTier: whether a streak\'s merges selected a suite is read with the checkout\'s')))
+  assert.ok(!s.flags.some((f) => f.startsWith('slowTier')), JSON.stringify(s.flags))
+  const rewrite = (lines) => { fs.rmSync(mastersFile(h)); emitAll(h, null, lines) }
+  // without b2, the out-of-window b3 is all that would tip s: one streak
+  rewrite([b1, b3, ...others])
+  s = span(h)
+  assert.deepEqual([s.slowTier.suites.find((g) => g.suite === S), s.slowTier.returns], [{ suite: S, reds: 1, slowNow: true, returns: false }, []])
+  // b1 refiled (p54-7 refiles a suite whose fix merged while master stayed red): the same since, the same streak
+  rewrite([b1, brk(S, W(7, '01:00'), G, R2, { runId: 9 })])
+  s = span(h)
+  assert.deepEqual(s.slowTier.breaks.map((b) => [b.runId, b.edited, b.selected, b.counts]), [[1, false, true, true], [9, false, true, true]])
+  assert.deepEqual([s.slowTier.suites, s.slowTier.returns], [[{ suite: S, reds: 1, slowNow: true, returns: false }], []])
+  // two streaks again, but s left SLOW in the checkout's working map: reported, never returned
+  rewrite([b1, b2])
+  fs.writeFileSync(path.join(h.repo, 'tests', 'fast-tier.map'), SLOW_MAP.replace('SLOW tests/s.test.sh ', 'SLOW '))
+  s = span(h)
+  assert.deepEqual([s.slowTier.suites, s.slowTier.returns], [[{ suite: S, reds: 2, slowNow: false, returns: false }], []])
+})
+
+test('span: slowTier\'s faults: missing commits or no selector are unread, a checkout that is no work tree or an unreadable file a null block, a cut list a flag; window_flags holds a break to its four weeks', (t) => {
+  const h = setup(t)
+  putFiles(h, SLOW_FILES)   // the map, and no selector yet
+  const G = commit(h, {}, 'G')
+  const R1 = commit(h, { 'a.txt': 'a1\n' }, 'R1')
+  const S = SLOW_S
+  emitAll(h, null, [brk(S, W(4, '01:00'), 'c'.repeat(40), 'b'.repeat(40), { runId: 1 }), brk(S, W(4, '02:00'), G, R1, { runId: 2 })])
+  let s = span(h)
+  assert.deepEqual([s.slowTier.unread, s.slowTier.breaks, s.slowTier.returns], [2, [], []])
+  assert.ok(s.flags.includes(`slowTier: run 1's commits are not in ${h.repo} (fetch it): its break unread`), JSON.stringify(s.flags))
+  assert.ok(s.flags.some((f) => f.startsWith('slowTier: run 2\'s selection cannot be read (')), JSON.stringify(s.flags))
+  // the selector in place (untracked, as a worktree holds it): a cut newSuites list is flagged, and its break still counts
+  selectorRepo(h)
+  fs.rmSync(mastersFile(h))
+  emitAll(h, null, [brk(S, W(4, '02:00'), G, R1, { runId: 2, extra: { newSuitesTotal: 3 } })])
+  s = span(h)
+  assert.deepEqual(s.slowTier.breaks.map((b) => [b.runId, b.counts]), [[2, true]])
+  assert.ok(s.flags.includes('slowTier: run 2\'s newSuites were cut (1 of 3): read from the line alone'), JSON.stringify(s.flags))
+  s = span(h, [], { checkout: h.out })
+  assert.equal(s.slowTier, null, 'unread, never quiet')
+  assert.ok(s.flags.some((f) => f.startsWith('slowTier: no checkout to read (')), JSON.stringify(s.flags))
+  // a pseudo-suite is no candidate: no git read at all, so the same checkout raises nothing
+  fs.rmSync(mastersFile(h))
+  emitAll(h, null, [brk('publish the Green tip', W(4, '01:00'), G, R1, { runId: 3, extra: { redKind: 'publisher' } })])
+  s = span(h, [], { checkout: h.out })
+  assert.deepEqual([s.slowTier.repo, s.slowTier.breaks, s.slowTier.unread], [null, [], 0])
+  assert.ok(!s.flags.some((f) => f.startsWith('slowTier')), JSON.stringify(s.flags))
+  fs.rmSync(mastersFile(h))
+  fs.mkdirSync(mastersFile(h))
+  s = span(h)
+  assert.equal(s.slowTier, null)
+  assert.ok(s.flags.some((f) => f.startsWith('slowTier: master-runs.jsonl cannot be read (')), JSON.stringify(s.flags))
+  // the window check reads slowTier's declared four weeks, never the span's week
+  const U0 = '2026-09-09T14:00:00.000Z'
+  const doc = (at) => ({ since: '2026-09-02T14:00:00.000Z', until: U0, rollouts: [], slowTier: { breaks: [{ suite: S, at }] }, cannotShow: [], flags: [] })
+  const [far, near] = pyOut(h, 'print(json.dumps([m.window_flags(d, {}) for d in a]))', [REFLECT, [doc('2026-08-11T14:00:00.000Z'), doc('2026-08-13T14:00:00.000Z')]])
+  assert.deepEqual(far, [`window: slowTier.breaks holds 1 row(s) outside [2026-08-12T14:00:00.000Z, ${U0}], the first at 2026-08-11T14:00:00.000Z: a reader read past its window`])
+  assert.deepEqual(near, [])
+})
+
+// slow-return's spans, by hand: fakeSpan's shape plus a slowTier block (the span cases above pin how span reads it)
+const slowRow = (suite, at, since, { runId, r = 'ra', counts = true, selection = 'FAST' } = {}) => ({ suite, at, runId, attempt: 1,
+  sha: 'b'.repeat(40), since, prs: [runId], prsTotal: null, followup: null, rollout: r, slowThen: true, edited: false,
+  selected: counts, selection, counts })
+function slowSpan(h, rid, { returns = [], breaks = [], repo = 'lachyts/thread-skill', until = '2026-09-10T14:00:00.000Z', block } = {}) {
+  const p = fakeSpan(h, rid, [], { until })
+  const doc = JSON.parse(fs.readFileSync(p, 'utf8'))
+  if (block === undefined) {
+    doc.slowTier = { since: '2026-08-13T14:00:00.000Z', until, repo, checkout: '/x/thread-skill', selectorAt: 'f'.repeat(40), breaks,
+      suites: returns.map((suite) => ({ suite, reds: 2, slowNow: true, returns: true })), returns, unread: 0 }
+  } else if (block !== 'absent') doc.slowTier = block
+  fs.writeFileSync(p, JSON.stringify(doc))
+  return p
+}
+const slowArgs = (h, sp) => ['slow-return', '--span', sp, '--tasks-dir', h.tasks]
+
+test('slow-return files one dated task per returning suite through bug\'s path; a repeat prints its first outcome; the next Reflection cites the open task', (t) => {
+  const h = setup(t)
+  const [rule, shape] = pyOut(h, 'print(json.dumps([m.SLOW_RETURN_RULE, m.SLOW_RETURN_SHAPE]))', [REFLECT, null])
+  const [kS, kR] = ids(h, [['w', rule, shape.replace('%s', SLOW_S)], ['w', rule, shape.replace('%s', SLOW_R)]])
+  const breaks = [slowRow(SLOW_S, W(4, '01:00'), 'a'.repeat(40), { runId: 1 }),
+    slowRow(SLOW_S, W(5, '01:00'), 'c'.repeat(40), { runId: 2, r: 'rb', selection: 'FULL' }),
+    slowRow(SLOW_S, W(6, '01:00'), 'd'.repeat(40), { runId: 3, r: 'rz', counts: false }),   // counts nothing: no rollout of its
+    slowRow(SLOW_R, W(4, '02:00'), 'a'.repeat(40), { runId: 4 }), slowRow(SLOW_R, W(5, '02:00'), 'c'.repeat(40), { runId: 5 })]
+  const sp1 = slowSpan(h, RID(1), { returns: [SLOW_S, SLOW_R], breaks })
+  const sR = 'thread-skill-slow-return-reconcile-rollout-auto-retry-2026-09-11'
+  const sS = 'thread-skill-slow-return-s-2026-09-11'
+  const want = `filed ${sR}\nfiled ${sS}\n`
+  assert.equal(ok(h, slowArgs(h, sp1)).stdout, want)
+  const text = fs.readFileSync(path.join(h.tasks, `${sS}.md`), 'utf8')
+  assert.ok(text.includes(`\nbug_key: ${kS}\n`), text)
+  assert.ok(fs.readFileSync(path.join(h.tasks, `${sR}.md`), 'utf8').includes(`\nbug_key: ${kR}\n`))
+  for (const words of ['`RETURNED tests/s.test.sh <the date it lands> <reason>`', 'drop tests/s.test.sh from its SLOW line',
+    '`== slow tier: left out`', 'the selection was FULL', 'run 1 at '])
+    assert.ok(text.includes(words), words)
+  const props = () => rlines(h).filter((l) => l.kind === 'proposal').map((l) => [l.reflection, l.id, l.vaultTask, l.filed, l.rollouts])
+  assert.deepEqual(props(), [[RID(1), kR, sR, true, ['ra']], [RID(1), kS, sS, true, ['ra', 'rb']]])
+  assert.equal(ok(h, slowArgs(h, sp1)).stdout, want, 'a repeat prints the first outcome')
+  assert.equal(props().length, 2, 'and writes no second line')
+  const sp2 = slowSpan(h, RID(2), { returns: [SLOW_S, SLOW_R], breaks, until: '2026-09-17T14:00:00.000Z' })
+  assert.equal(ok(h, slowArgs(h, sp2)).stdout, `cites ${sR}\ncites ${sS}\n`)
+  assert.deepEqual(listing(h.tasks).filter((f) => f.startsWith('thread-skill-slow-return-')), [`${sR}.md`, `${sS}.md`], 'none filed twice')
+})
+
+test('slow-return: a return whose task was dropped, or landed and archived, stays quiet until a new break, then files a new dated task', (t) => {
+  const h = setup(t)
+  const breaks = [slowRow(SLOW_S, W(4, '01:00'), 'a'.repeat(40), { runId: 1 }), slowRow(SLOW_S, W(5, '01:00'), 'c'.repeat(40), { runId: 2 })]
+  const slug = 'thread-skill-slow-return-s-2026-09-11'
+  assert.equal(ok(h, slowArgs(h, slowSpan(h, RID(1), { returns: [SLOW_S], breaks }))).stdout, `filed ${slug}\n`)
+  const U1 = '2026-09-10T14:00:00.000Z'   // R1's close line (written by hand, as close would)
+  fs.appendFileSync(reflectionsFile(h), `${JSON.stringify({ v: 1, ts: U1, kind: 'reflection', id: RID(1), since: '2026-09-03T14:00:00.000Z', until: U1 })}\n`)
+  const note = path.join(h.tasks, `${slug}.md`)
+  setStatus(note, 'dropped')
+  const quiet = `quiet ${SLOW_S}: [[${slug}]] (dropped) answered its breaks to ${U1}: nothing filed until a new break\n`
+  const sp2 = slowSpan(h, RID(2), { returns: [SLOW_S], breaks, until: '2026-09-17T14:00:00.000Z' })
+  const lines = rlines(h).length
+  assert.equal(ok(h, slowArgs(h, sp2)).stdout, quiet)
+  assert.equal(rlines(h).length, lines, 'no proposal line')
+  assert.deepEqual(listing(h.tasks).filter((f) => f.includes('slow-return')), [`${slug}.md`], 'no note')
+  const archived = path.join(h.tasks, 'Archive', '2026', `${slug}.md`)
+  fs.renameSync(note, archived)
+  setStatus(archived, 'done')
+  assert.equal(ok(h, slowArgs(h, sp2)).stdout, quiet.replace('(dropped)', '(done)'), 'landed and archived: still quiet')
+  // a break after R1's until is a new break: a new dated task
+  const sp3 = slowSpan(h, RID(3), { returns: [SLOW_S], until: '2026-09-17T14:00:00.000Z',
+    breaks: [...breaks, slowRow(SLOW_S, '2026-09-14T14:00:00.000Z', 'e'.repeat(40), { runId: 3 })] })
+  const slug3 = 'thread-skill-slow-return-s-2026-09-18'
+  assert.equal(ok(h, slowArgs(h, sp3)).stdout, `filed ${slug3}\n`)
+  assert.deepEqual(rlines(h).filter((l) => l.kind === 'proposal').map((l) => [l.reflection, l.vaultTask, l.filed]),
+    [[RID(1), slug, true], [RID(3), slug3, true]])
+})
+
+test('slow-return: no returns, another repo\'s returns, a missing or null slowTier, a return no break names a rollout for, a taken or shared slug: nothing written', (t) => {
+  const h = setup(t)
+  const run = (sp) => reflect(h, slowArgs(h, sp))
+  const pair = (suite, n) => [slowRow(suite, W(4, '01:00'), 'a'.repeat(40), { runId: n }), slowRow(suite, W(5, '01:00'), 'c'.repeat(40), { runId: n + 1 })]
+  const breaks = [...pair(SLOW_S, 1), ...pair(SLOW_R, 3)]
+  assert.equal(ok(h, slowArgs(h, slowSpan(h, RID(1)))).stdout, 'no Slow suite returns on lachyts/thread-skill: nothing filed\n')
+  assert.equal(ok(h, slowArgs(h, slowSpan(h, RID(1), { returns: [SLOW_S], breaks, repo: 'o/r' }))).stdout,
+    'slowTier read o/r, not lachyts/thread-skill: 1 return(s) reported in step 17, nothing filed\n')
+  for (const block of ['absent', null]) assert.equal(run(slowSpan(h, RID(1), { block })).status, 2, String(block))
+  const none = run(slowSpan(h, RID(1), { returns: [SLOW_S], breaks: breaks.map((b) => ({ ...b, rollout: null })) }))
+  assert.equal(none.status, 2)
+  assert.match(none.stderr, /slow-return: tests\/s\.test\.sh returns \(reds 2\), but no break it counts names a rollout: report the return, file nothing/)
+  // a hand-made archived note holds s's slug: refused before anything is written, the other suite's task included
+  fs.writeFileSync(path.join(h.tasks, 'Archive', '2026', 'thread-skill-slow-return-s-2026-09-11.md'), '---\ntags: [task]\nstatus: done\n---\n')
+  const taken = run(slowSpan(h, RID(1), { returns: [SLOW_S, SLOW_R], breaks }))
+  assert.equal(taken.status, 2)
+  assert.match(taken.stderr, /slow-return: tests\/s\.test\.sh: path exists: thread-skill-slow-return-s-2026-09-11 \(done\)\n/)
+  assert.match(taken.stderr, /nothing written\n$/)
+  // two suites of one basename plan one slug
+  const X = ['tests/x.test.sh', 'skills/execute/tests/x.test.sh']
+  const shared = run(slowSpan(h, RID(1), { returns: X, breaks: [...pair(X[0], 10), ...pair(X[1], 20)] }))
+  assert.equal(shared.status, 2)
+  assert.match(shared.stderr, /slow-return: tests\/x\.test\.sh: thread-skill-slow-return-x-2026-09-11 is also skills\/execute\/tests\/x\.test\.sh's slug/)
+  assert.equal(bytes(reflectionsFile(h)), null, 'no line written')
+  assert.deepEqual(listing(h.tasks).filter((f) => f.includes('slow-return')), ['Archive/2026/thread-skill-slow-return-s-2026-09-11.md'], 'no note filed')
 })
 
 // ---- bug ---------------------------------------------------------------------------------------------------------------

@@ -16,7 +16,7 @@ import path from 'node:path'
 import { spawnSync, execFileSync } from 'node:child_process'
 import { root, REFLECT, REAL_GIT, setup, git, reflect, ok, reflectionsFile, tuningsFile, rlines, sha, listing, emitAll,
   rolloutNote, taskNote, life, byTs, SINCE, UNTIL, W, span, entryOf, RID, pyOut, KSINCE, KUNTIL,
-  saturated } from './lib/reflect-weekly-fixtures.mjs'
+  saturated, mastersFile, master } from './lib/reflect-weekly-fixtures.mjs'
 
 // The settings file span hands score.py is rollout-settings.py's CLI JSON, resolve()'s object as the CLI prints it. A
 // retired [notify] (ADR 0075 d2) is named in `retired`, never read, so its topic reaches no settings file.
@@ -141,10 +141,6 @@ test('span: noteOverlaps.previous counts the last reflection line\'s window, so 
 
 // ---- master's full-suite runs (p54-7): master-runs.jsonl, written by the execute skill's master-runs verb alone ----
 
-const mastersFile = (h) => path.join(h.ev, 'master-runs.jsonl')
-// One master-run line: [ts, rollout, fields]; a line is placed by its `at`, never its ts
-const master = ([ts, r, f]) => [ts, 'master-run', null, { repo: 'o/r', sha: 'a'.repeat(40), ...f }, r]
-
 test('span: masterRuns counts each repo\'s reds, breaks (filed and healed apart) and the trail, by `at`, and reads no rollout', (t) => {
   const h = setup(t)
   emitAll(h, null, [
@@ -172,6 +168,10 @@ test('span: masterRuns counts each repo\'s reds, breaks (filed and healed apart)
   ])
   assert.deepEqual(s.rollouts, [], 'a record of only master-run lines reads no rollout')
   assert.ok(!s.flags.some((f) => f.startsWith('masterRuns')), JSON.stringify(s.flags))
+  // p54-18: no break names a suite shaped like a SLOW entry (A, B, the publisher), so slowTier reads no checkout
+  assert.deepEqual(s.slowTier, { since: '2026-08-12T14:00:00.000Z', until: '2026-09-09T14:00:00.000Z', repo: null, checkout: h.repo,
+    selectorAt: null, breaks: [], suites: [], returns: [], unread: 0 })
+  assert.ok(!s.flags.some((f) => f.startsWith('slowTier')), JSON.stringify(s.flags))
 })
 
 test('span: masterRuns holds only lines whose `at` is in the window: a line written inside it about an older run adds nothing', (t) => {
