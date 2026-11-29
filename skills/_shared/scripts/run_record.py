@@ -775,8 +775,10 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   per (rollout, M), the others per (task, M), each written once (the writer checks the record first).
 - The time-lost ledger's kinds (p29-10, ADR 0051): stopped, lead-entry, suite-started, suite-ended and base-moved,
   every one written by a script, never by a model. score.py and reflect.py's other readers skip these kinds
-  (LEDGER_KINDS); reflect.py's Time-lost ledger (ledger.py) reads them; a score never does. Their caps (64 calls, 50 failing names of 200 characters, 20 movers, 20 nonInert paths, a
-  200-character reason) keep each line well under 16 KiB.
+  (LEDGER_KINDS); reflect.py's Time-lost ledger (ledger.py) reads them; a score reads them in one place only: its stuck
+  lane (score.py's Binding, p57-3), through ledger.py, and only over a lane-only stretch past the cap. Their caps (64
+  calls, 50 failing names of 200 characters, 20 movers, 20 nonInert paths, a 200-character reason) keep each line well
+  under 16 KiB.
 - The stop model. A stop is the run halting for a cause other than Lachy's pause. It is its own kind, never `paused`:
   every reader reads paused .. resumed as his pause, so a stop written as one would change what existing lines mean
   (ADR 0043). A stop starts at its `at`, else its ts. A mac-sleep ends at its `wake`. Any other stop ends at the first

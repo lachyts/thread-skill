@@ -3,7 +3,12 @@
 
 python >= 3.9, stdlib only (zoneinfo, for the Melbourne month). skills/reflect/scripts/reflect.py loads it by path, as it
 loads grades.py: span's `ledger` block, the `ledger` verb, decide, close and Span.moved_by's set-aside mover. It loads
-score.py and run_record.py by path, reads only and writes nothing but --out. The CLI is for tests and by-hand reads:
+score.py and run_record.py by path, reads only and writes nothing but --out. score.py (python >= 3.8, the floor
+close-score.py runs at) loads it by path too, for its stuck lane's not_live() (p57-3), so on 3.8: the whole file parses
+as 3.8 (tests/reflect-score.test.mjs pins that), and the module top and not_live()'s path (stop_spans, pair_suites,
+silences, live_times, waits and what they call) use nothing newer than 3.8. score.py guards only the load, so a 3.9-only
+call on that path would crash a score. zoneinfo stays lazy, inside zone(), and off that path. The CLI is for tests and
+by-hand reads:
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/ledger.py --since TS --until TS [--tasks-dir D] [--out F]
 
@@ -61,8 +66,13 @@ The model. The ledger prices the hours each cause class cost, ranked by cause, n
   until included, as a stop span's do, and only its part inside [since, until] (the live span) is priced. So a by-hand
   re-read of a closed window can price a tail the reading at that until did not: then the gap ran to until and counted
   only when over the bound, and a later line makes the same gap longer. A weekly row is persisted and never re-summed,
-  so at most ABSENT_BOUND per silence at a window's end stays in its lane or marker class. A record from before p29-10
-  has no heartbeat lines, so any 40 minutes with no line in a holding reads as an absent lead.
+  so at most ABSENT_BOUND per silence at a window's end stays in its lane or marker class. not_live(lines, hi) returns
+  the silences and every recorded stop span, unioned, over the lines its caller passes and to the hi it passes: the
+  caller chooses the lines, so the Window above is measure()'s alone. score.py's stuck lane (p57-3; its header's Binding
+  paragraph is that rule's one copy) passes only the lines stamped at or before its --until, with hi = --until: lines
+  before --since bound a silence and a stop there as here, no line after --until does, so an inferred stop written
+  after --until is not read by it and a re-score at one --until reads the same whatever was written later. A record
+  from before p29-10 has no heartbeat lines, so any 40 minutes with no line in a holding reads as an absent lead.
 - Precedence for rollout hours, first match: stops (a mac-sleep owns its overlap with another stop); the sign-off pause;
   the holds (git-env, then merge, then race); the lane and the not-running remainder's labels, each less the absent
   lead's silences where it prices them (the lane, and a stretch a Mac-wide hold marker labels).
@@ -577,6 +587,14 @@ def silences(lines, hi, stops, suites):
         if b - a > ABSENT_BOUND:
             out += [(x, y) for x, y in subtract([(a, b)], cover) if y - x > ABSENT_BOUND]
     return union(out)
+
+
+def not_live(lines, hi):
+    """The time a record shows no live lead, unioned: the absent lead's silences and every recorded stop span, over the
+    lines its caller passes and to the hi it passes (the module docstring's "The absent lead"). score.py's stuck lane
+    reads it (p57-3)."""
+    stops = stop_spans(lines, hi)
+    return union(silences(lines, hi, stops, pair_suites(lines)) + [(s["start"], s["end"]) for s in stops])
 
 
 # ---- one rollout ---------------------------------------------------------------------------------------------------
