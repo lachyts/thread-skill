@@ -417,6 +417,7 @@ test('budget-bound on the count: a capacity_max raise one past the value it ran 
   assert.ok(p.caution.length < 200, 'the decision task keeps 200 characters')
   assert.deepEqual([p.serves, p.trade], [['throughput'], null])
   assert.match(p.evidence, /^Budget-bound: capacity_max held Slots free 3 h .*\(ran at 6\)$/)
+  assert.equal(p.evidence, "Budget-bound: capacity_max held Slots free 3 h (the budget's other parts 2 h) in 4.0 running h; lane 0% busy (ran at 6)")
   signsHold(out)
   // rollouts.toml already at 7: withheld on the sign, as every rule is
   const home2 = tmpHome(t)
@@ -880,6 +881,170 @@ test('slot-bound with the lane 60-80% busy: the raise is withheld with the lane\
   assert.deepEqual([w.key, w.from, w.to, w.ranAt, w.rule, w.direction], ['parallel_ceiling', 2, 3, 2, 'slot-bound-raise', 1])
   assert.equal(w.reason, 'lane 70% busy, at or above 60%: a raise would queue on the Integration lane')
   signsHold(out)
+})
+
+// ---- 2b. a stuck lane (p57-3) --------------------------------------------------------------------------------
+
+// A lane-only stretch counts as running for LANE_ONLY_CAP (2 h) of each holding; the rest is excluded as
+// lane-only-over-cap. The stuck lane reads that excluded time back where the record shows a live lead (outside
+// ledger.py's absent-lead silences and every recorded stop), for the Binding rule and the raise's lane hold alone.
+const clock = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`
+const minute = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3))
+// The lead's heartbeat: a lead-entry every 20 minutes, from..to included.
+const beats = (from, to) => Array.from({ length: (minute(to) - minute(from)) / 20 + 1 }, (_, i) => [at(clock(minute(from) + 20 * i)), 'lead-entry', null, { by: 'heartbeat' }])
+// A Slot with no Integration of its own: from..to, ready at its end.
+const slotOnly = (slug, from, to, c = 4) => life(slug, { from, to, c, merged: false })
+// A lane holding from..to, freed with `release` (none: still held), and its merged line on a merge.
+const holding = (slug, from, to, release) => [[from, 'lane-taken', slug, {}],
+  ...(release ? [[to, 'lane-freed', slug, { release, path: 'lead', triggers: [], conflict: false }]] : []),
+  ...(release === 'merge' ? [[to, 'merged', slug, { pr: 7 }]] : [])]
+const setAside = (slug, ts) => [ts, 'set-aside', slug, { stage: 'integrate', reasonClass: 'merge-task' }]
+const ciJob = (slug, ts, job, seconds) => [ts, 'ci-headroom', slug, { repo: 'o/r', pr: 7, job, seconds, conclusion: seconds === null ? null : 'success', timeoutMinutes: 60, limitSource: 'workflow' }]
+const marker = (ts, c = 4) => [ts, 'idle-slots', null, { reason: 'dependency', free: c, settings: S(c) }]
+// A dead lead found late: an inferred stop written at `written` for `since`, and the watchdog's entry beside it.
+const deadLead = (since, written) => [[written, 'stopped', null, { cause: 'dead-lead', inferred: true, calls: [], at: since }],
+  [written, 'lead-entry', null, { by: 'watchdog', stop: 'dead-lead' }]]
+
+// Ceiling 4. Slots a and b 00:00-03:00, then the lane alone: a 03:00-07:00, b 07:00-11:00, a 11:00-17:00, each set
+// aside at its end. Running: 3 h of Slots + 2 h of each holding = 9 h; 8 h past the cap.
+const stuckRun = (lead = true) => byTs([
+  ...slotOnly('a', at('00:00'), at('03:00')), ...slotOnly('b', at('00:00'), at('03:00')),
+  ...holding('a', at('03:00'), at('07:00'), 'set-aside'), setAside('a', at('07:00')),
+  ...holding('b', at('07:00'), at('11:00'), 'set-aside'), setAside('b', at('11:00')),
+  ...holding('a', at('11:00'), at('17:00'), 'set-aside'), setAside('a', at('17:00')),
+  ...(lead ? beats('03:20', '16:40') : []),
+])
+const STUCK_WHY = 'lane held 82% of running time with the 8 h it stood past the 2 h lane-only cap under a live lead counted (67% without); '
+  + '[[a]]\'s Integration stood 6 h of it over 2 holdings, set aside as merge-task'
+
+test('a stuck lane under a live lead reads lane-bound (p57-3)', (t) => {
+  const home = tmpHome(t)
+  emitAll(home, 'demo', stuckRun())
+  const out = scored(home, ['--until', at('17:00'), '--settings', writeSettings(home, { parallel_ceiling: 4 })])
+  assert.equal(out.binding.constraint, 'lane-bound')
+  assert.equal(out.binding.why, STUCK_WHY)
+  assert.deepEqual([out.runningTime.hours, out.runningTime.excludedHours['lane-only-over-cap'], out.lane.busyShare, out.throughput], [9, 8, 0.6667, 0],
+    'running time, the cap\'s cut, the busy share and Throughput are as with no stuck lane')
+  assert.deepEqual([out.lane.stuckHours, out.lane.stuckShare], [8, 0.8235])
+  assert.deepEqual(out.lane.stuck, { task: 'a', hours: 6, holdings: 2, check: 'set aside as merge-task' })
+  assert.ok(has(out.flags, /no key moves this/))
+  assert.deepEqual(out.proposals, [])
+})
+
+test('the same stretch with no lead line still does not count as running', (t) => {
+  const home = tmpHome(t)
+  emitAll(home, 'demo', stuckRun(false))
+  const out = scored(home, ['--until', at('17:00'), '--settings', writeSettings(home, { parallel_ceiling: 4 })])
+  assert.equal(out.binding.constraint, 'none-clear')
+  assert.deepEqual([out.runningTime.hours, out.runningTime.excludedHours['lane-only-over-cap']], [9, 8])
+  assert.deepEqual([out.lane.stuckHours, out.lane.stuckShare, out.lane.stuck], [0, null, null])
+})
+
+// The base of the tables below: Slot a 00:00-01:00, then a holds the lane alone from 01:00 (to 13:00 when freed).
+// Running 3 h (the Slot and 2 h of the holding), the lane busy 2 h of it, 10 h past the cap.
+const stuckBase = (release, extra = []) => byTs([...slotOnly('a', at('00:00'), at('01:00')), ...holding('a', at('01:00'), at('13:00'), release), ...extra])
+const liveBase = (extra = []) => stuckBase('set-aside', [setAside('a', at('13:00')), ...beats('01:20', '12:40'), ...extra])
+const stuckScore = (t, events, args = ['--until', at('13:00')]) => {
+  const home = tmpHome(t)
+  emitAll(home, 'demo', events)
+  return scored(home, [...args, '--settings', writeSettings(home, { parallel_ceiling: 4 })])
+}
+
+test('a stuck lane counts only the part a live lead stood through: a silence and a recorded stop are out, a CI job is in', (t) => {
+  const rows = [
+    ['the lead dies at 04:00', stuckBase('set-aside', [setAside('a', at('13:00')), ...beats('01:20', '04:00')]), 1, 0.75, 'none-clear', 'set aside as merge-task'],
+    ['a dead lead recorded 05:00-09:00', stuckBase('set-aside', [setAside('a', at('13:00')), ...beats('01:20', '05:00'), ...beats('09:20', '12:40'), ...deadLead(at('05:00'), at('09:00'))]),
+      6, 0.8889, 'lane-bound', 'set aside as merge-task'],
+    ['no heartbeat, a 12 h CI job', stuckBase('merge', [ciJob('a', at('13:00'), 'alpine', 43200)]), 10, 0.9231, 'lane-bound', 'the check alpine (720 min)'],
+  ]
+  for (const [name, events, stuck, share, constraint, check] of rows) {
+    const out = stuckScore(t, events)
+    assert.deepEqual([out.runningTime.hours, out.lane.busyShare, out.lane.stuckHours, out.lane.stuckShare, out.binding.constraint, out.lane.stuck.check],
+      [3, 0.6667, stuck, share, constraint, check], name)
+  }
+})
+
+// CLAUDE.md's review rule: the stuck lane holds only time inside [since, until], and no line after --until bounds it.
+test('a stuck lane holds only time in the window: none before --since, none after --until, and no line after --until is read', (t) => {
+  // (a) the whole stretch is before --since
+  const before = stuckScore(t, liveBase(slotOnly('b', D(6, '00:00'), D(6, '01:00'))), ['--since', D(6, '00:00'), '--until', D(6, '01:00')])
+  assert.deepEqual([before.runningTime.hours, before.lane.stuckHours, before.lane.stuckShare], [1, 0, null], 'a stretch before --since adds nothing')
+  // (b) --since inside the stretch, after the capped 2 h: no running time, and the lane held all of what stood
+  const inside = stuckScore(t, liveBase(), ['--since', at('09:00'), '--until', at('13:00')])
+  assert.deepEqual([inside.runningTime.hours, inside.lane.busyShare, inside.lane.stuckHours, inside.lane.stuckShare, inside.throughput], [0, null, 4, 1, null])
+  assert.equal(inside.binding.constraint, 'lane-bound')
+  assert.equal(inside.binding.why, 'lane held 100% of running time with the 4 h it stood past the 2 h lane-only cap under a live lead counted (no running time without); '
+    + '[[a]]\'s Integration stood 4 h of it over 1 holding, set aside as merge-task')
+  assert.ok(has(inside.flags, /^zero running time: Throughput is null$/) && has(inside.flags, /no key moves this/), JSON.stringify(inside.flags))
+  assert.deepEqual([inside.proposals, inside.withheld], [[], []])
+  // (c) a dead lead from 07:40, written at 09:00: read at --until 09:00, never at --until 08:00
+  const late = stuckBase(null, [...beats('01:20', '07:40'), marker(at('08:00')), ...deadLead(at('07:40'), at('09:00'))])
+  const cut = stuckScore(t, late, ['--until', at('08:00')])
+  assert.deepEqual([cut.runningTime.excludedHours['lane-only-over-cap'], cut.lane.stuckHours, cut.lane.stuckShare, cut.lane.stuck.check],
+    [5, 5, 0.875, 'still held at the last line read'], 'the stop written after --until is not read')
+  assert.equal(stuckScore(t, late, ['--until', at('09:00')]).lane.stuckHours, 4.667, 'the control: read, the stop takes 07:40-08:00 out')
+})
+
+// Ceiling 1: Slot a 00:00-06:00 (full 75% of 8 running h), then the lane alone 06:00-18:00. The lane is 25% busy by
+// running time and 67% with the 10 h it stood: the raise's lane hold reads the second, and says so.
+test('the raise\'s lane hold reads the lane share with the stuck time, and its reason and evidence say so', (t) => {
+  const run = (lead) => {
+    const home = tmpHome(t)
+    emitAll(home, 'demo', byTs([...slotOnly('a', at('00:00'), at('06:00'), 1), ...holding('a', at('06:00'), at('18:00'), 'set-aside'), setAside('a', at('18:00')),
+      ...(lead ? beats('06:20', '17:40') : [])]))
+    return scored(home, ['--until', at('18:00'), '--settings', writeSettings(home, { parallel_ceiling: 1 })])
+  }
+  const out = run(true)
+  assert.deepEqual([out.binding.constraint, out.lane.busyShare, out.lane.stuckHours, out.lane.stuckShare], ['slot-bound', 0.25, 10, 0.6667])
+  assert.deepEqual(out.proposals, [])
+  assert.equal(out.withheld.length, 1)
+  const [w] = out.withheld
+  assert.deepEqual([w.key, w.from, w.to, w.ranAt, w.rule], ['parallel_ceiling', 1, 2, 1, 'slot-bound-raise'])
+  assert.equal(w.reason, 'lane 25% busy, 67% with the 10 h it stood past the 2 h lane-only cap under a live lead counted, at or above 60%: a raise would queue on the Integration lane')
+  assert.equal(w.evidence, 'Slot-bound: Slots full 75% of 8.0 running h at ceiling 1; lane 25% busy, 67% with the 10 h it stood past the 2 h lane-only cap under a live lead counted (ran at 1)')
+  signsHold(out)
+  const bare = run(false)
+  assert.deepEqual(bare.withheld, [])
+  assert.equal(bare.proposals.length, 1)
+  assert.equal(bare.proposals[0].evidence, 'Slot-bound: Slots full 75% of 8.0 running h at ceiling 1; lane 25% busy (ran at 1)')
+  signsHold(bare)
+})
+
+test('a stuck lane\'s why names the check its Integration waited on: eight forms', (t) => {
+  const freed = (release, extra = []) => stuckBase(release, [...beats('01:20', '12:40'), ...extra])
+  const rows = [
+    [liveBase(), 'set aside as merge-task'],
+    [freed('set-aside'), 'set aside, no cause recorded'],
+    [freed('merge', [ciJob('a', at('12:59'), 'alpine', 5400), ciJob('a', at('12:59'), 'lint', 60)]), 'the check alpine (90 min)'],
+    [freed('merge', [ciJob('a', at('12:59'), 'lint', 60), ciJob('a', at('12:59'), 'alpine', null)]), 'the check alpine (never started or never finished)'],
+    [freed('merge'), 'merged, no check recorded'],
+    ...['reject', 'halt', 'origin'].map((release) => [freed(release), `no check recorded (released by ${release})`]),
+    [freed(null, [marker(at('13:00'))]), 'still held at the last line read'],
+    [freed(null, holding('b', at('13:00'))), 'no check recorded (its holding ended with no recorded release)'],
+  ]
+  for (const [events, check] of rows) {
+    const out = stuckScore(t, events)
+    assert.deepEqual([out.runningTime.hours, out.lane.stuckHours, out.lane.stuckShare, out.binding.constraint], [3, 10, 0.9231, 'lane-bound'], check)
+    assert.equal(out.lane.stuck.check, check)
+    assert.ok(out.binding.why.endsWith(`[[a]]'s Integration stood 10 h of it over 1 holding, ${check}`), out.binding.why)
+  }
+})
+
+// The stuck lane reads the ledger kinds through ledger.py, loaded by path only when a stretch ran past the cap. A copy
+// of score.py with no ledger.py beside it scores as with no stuck lane, flagged, never a crash.
+test('ledger.py absent: the stuck lane is flagged and counts nothing', (t) => {
+  const home = tmpHome(t)
+  emitAll(home, 'demo', stuckRun())
+  const plugin = path.join(home, 'plugin', 'skills')
+  for (const [from, to] of [[SCORE, path.join(plugin, 'reflect', 'scripts', 'score.py')], [RUN_RECORD, path.join(plugin, '_shared', 'scripts', 'run_record.py')]]) {
+    fs.mkdirSync(path.dirname(to), { recursive: true })
+    fs.copyFileSync(from, to)
+  }
+  const r = spawnSync('python3', ['-B', path.join(plugin, 'reflect', 'scripts', 'score.py'), '--rollout', 'demo', '--until', at('17:00')], { encoding: 'utf8', cwd: home, env: baseEnv(home) })
+  assert.equal(r.status, 0, r.stderr)
+  const out = JSON.parse(r.stdout)
+  assert.ok(has(out.flags, /^stuck lane: ledger\.py did not load \(FileNotFoundError: .*\): no lane-only stretch past the cap is counted$/), JSON.stringify(out.flags))
+  assert.deepEqual([out.lane.stuckHours, out.lane.stuckShare, out.lane.stuck, out.binding.constraint, out.runningTime.hours], [0, null, null, 'none-clear', 9])
 })
 
 // ---- 3. direction and cause -------------------------------------------------------------------------------------
@@ -1398,7 +1563,8 @@ test('a role-call line never moves a task\'s last activity or the record\'s last
 // p29-10 (ADR 0051): the time-lost ledger's kinds (stopped, lead-entry, suite-started, suite-ended, base-moved) are not
 // scored yet (p29-11 scores them). Interleaved anywhere, a task's suites inside an untimed call's Slot and a halt after
 // the record's last line included, they leave every score, flag and window byte-equal; and a concurrent record whose
-// only late lines are ledger lines (a heartbeat's entries, a halt) never reads as live past its last real line.
+// only late lines are ledger lines (a heartbeat's entries, a halt) never reads as live past its last real line. The one
+// exception is the stuck lane (p57-3, section 2b): a lane-only stretch past the cap, which this fixture does not have.
 const ledgerScore = (t, events, others = []) => {
   const home = tmpHome(t)
   emitAll(home, 'demo', byTs(events))

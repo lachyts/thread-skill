@@ -222,11 +222,14 @@ headlines first (ADR 0037 d1), then the Guardrails:
   whether it is breached. Integration re-review rejections are not counted: rounds per landed task is
   master-review rounds only.
 - **Slots and lane**: the ceiling it ran at (and any mid-window change), the share of running time the Slots were
-  full, utilisation, idle Slot time by reason; the lane's busy share, Integrations and the ready-to-lane waits.
+  full, utilisation, idle Slot time by reason; the lane's busy share, Integrations and the ready-to-lane waits; and,
+  when a lane-only stretch ran past the cap under a live lead (p57-3), the stuck hours (`lane.stuckHours`) and the
+  lane's share with them counted (`lane.stuckShare`).
 - **Load**: the overlapping rollouts on this machine, their span and the Slots each held open (`slotsOpen`). A
   rollout counts through this run while a Slot it took has no slot-freed, even when its long calls wrote nothing
   meanwhile; say so when its `load:` flag reads it live past its last line (a lost slot-freed overcounts it).
-- **The binding constraint** and its why. A lane-bound run proposes no key: say "no key moves this". Nor does a
+- **The binding constraint** and its why. A lane-bound run proposes no key: say "no key moves this"; when its why
+  names a stuck lane, say the Integration that stood and the check it waited on (`lane.stuck`). Nor does a
   trickle-bound one (p28-6: the Mac-wide cap, the Trickle or the Away cap, kept Slots free for at least half the
   time, its no-Slot-open spans counted in, and held as much Slot time as any other idle reason): say "the Trickle
   moves it, not a rollout key", and read Throughput as under the cap, not at the ceiling. Nor does a last-start-bound

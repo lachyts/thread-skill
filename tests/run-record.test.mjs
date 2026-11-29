@@ -1313,7 +1313,8 @@ test('the Time-lost ledger\'s classes and causes are the schema\'s one copy; the
   const flat = doc.replace(/\s+/g, ' ')
   assert.ok(flat.includes('counts readings, not rollouts'), 'the Watch rule names the reading unit')
   assert.ok(flat.includes('A Monthly audit\'s gaps (a `time-lost` audit line\'s) never count against `quiet`'), 'the cadence rule names the gaps')
-  assert.ok(flat.includes('reflect.py\'s Time-lost ledger (ledger.py) reads them; a score never does'))
+  assert.ok(flat.includes('reflect.py\'s Time-lost ledger (ledger.py) reads them; a score reads them in one place only: its stuck lane (score.py\'s Binding, p57-3), through ledger.py, and only over a lane-only stretch past the cap'))
+  assert.ok(!flat.includes('a score never does'))
   assert.ok(!flat.includes('p29-11 scores them'))
 })
 

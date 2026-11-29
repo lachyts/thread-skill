@@ -36,8 +36,10 @@ line: this reading takes nothing from it. With no line the score is empty and fl
 
 Running time is the time in [since, until] when the run is active and not paused. Active: a Slot is open (to
 its effective end, below), or the lane is held with no merge, race or git-env hold open and no Slot open, for
-at most LANE_ONLY_CAP of each such stretch of one holding (a pause splits a stretch). Paused spans (paused .. resumed) are excluded; the drain before a
-soft pause's stamp counts as running. A hold with no Slot open is a wait on Lachy: excluded, listed by kind. A
+at most LANE_ONLY_CAP of each such stretch of one holding (a pause splits a stretch; the part past the cap is excluded
+as lane-only-over-cap, and read only by the stuck lane, under Binding below). Paused spans (paused .. resumed) are
+excluded; the drain before a soft pause's stamp counts as running. A hold with no Slot open is a wait on Lachy:
+excluded, listed by kind. A
 Mac-wide hold (MAC_HOLDS: the Trickle, the Away cap, the Heat hold, the last starts, the quota hold; execute away.md)
 with no Slot open is a meant wait, never Lachy's: excluded under its own kind (hold-trickle, hold-away-cap, hold-heat,
 hold-last-start: p28-7; hold-quota: p36-7), after every kind above (so a pause
@@ -84,8 +86,9 @@ time held, Throughput null (Binding, below).
   untimed call's last activity) or the record's last line; the nights (below) read them in a pass of their own. Nor
   are the time-lost ledger's (stopped, lead-entry,
   suite-started, suite-ended, base-moved: p29-10, LEDGER_KINDS), dropped as each record is read, the scored one and
-  every other one read for load: a score is byte-equal with or without them. reflect.py's Time-lost ledger (ledger.py,
-  p29-11) reads them; a score never does.
+  every other one read for load, so a score is byte-equal with or without them and a late one never extends a record's
+  live span, with one exception, the stuck lane (Binding, below), which reads them through ledger.py and only over a
+  lane-only stretch past the cap. reflect.py's Time-lost ledger (ledger.py, p29-11) reads them.
 
 Headlines (ADR 0037 d1: two, and Lachy settles any trade between them; there is no tie-breaker):
 - Hands-off rate: the share of the window's landed tasks (distinct tasks with a `merged` line in [since, until])
@@ -119,7 +122,8 @@ in use at or above the ceiling in force. Idle Slot time is labelled by its idle-
 marker labels its idle span from the start, a change of reason splits it, and a stop or full Slots ends the span and
 its reason), else "unexplained". Lane: busy share, Integrations (lane holdings started in
 the window that continue no origin yield: one Integration across its yields, ADR 0064) and each ready -> lane-taken
-wait; conflicts and the integrator path are read once per Integration, from its last holding. Guardrails: Throughput first (ADR 0037 d1: no longer a headline,
+wait; conflicts and the integrator path are read once per Integration, from its last holding; stuckHours, stuckShare
+and stuck are the stuck lane's (Binding, below). Guardrails: Throughput first (ADR 0037 d1: no longer a headline,
 bounded so an overnight run still finishes by morning): breached when running time exceeds `[guardrails]
 hours_per_task` (built-in 1.5, a heuristic) times the tasks whose Slot or lane holding overlaps [since, until] (at
 least 1: running time counts lane-only stretches, so a task that only integrates in the window, a supersede's carried
@@ -168,7 +172,8 @@ review_churn_pct x Σfindings, never from the rounded value (11 of 20 is at a 55
   flagged. A round first recorded in the window but reviewed before it counts in no window; this repo's are flagged.
 
 Binding, the first that holds: quota-bound (quota stalls >= QUOTA_STALLS); lane-bound (lane busy >=
-LANE_BOUND_BUSY of running time, or the waits climbing: the last third's mean over WAIT_CLIMB_RATIO times the
+LANE_BOUND_BUSY of running time, read with the stuck time counted when a lane stood past the cap under a live lead
+(The stuck lane, below), or the waits climbing: the last third's mean over WAIT_CLIMB_RATIO times the
 first third's and at least WAIT_CLIMB_MIN minutes); slot-bound (Slots full >= SLOT_BOUND_FULL); trickle-bound (the
 Mac-wide cap, the Trickle or the Away cap, kept Slots free >= TRICKLE_BOUND of the time, a share read as slot-bound's:
 the time a hold-trickle or hold-away-cap label is in force with a Slot free, plus every such excluded span with no
@@ -188,8 +193,53 @@ Throughput flagged as read under the last starts; a call holding rows on both th
 hold-away-cap, so it reads trickle-bound, which is checked first); dependency-bound (idle >=
 DEPENDENCY_IDLE of Slot capacity, dependency plus solo the largest reason); else none-clear.
 
+The stuck lane (p57-3; stuck_lane(), part of Binding, and this paragraph the one copy of its rule). LANE_ONLY_CAP cuts
+a lane-only stretch past 2 h out of running time and out of the lane's busy time together: the cap exists for a lane
+an absent lead holds overnight. A lane held past the cap under a live lead is the run's constraint, and the cut hid it
+from the rule above. The stuck time S is the part of the window's `lane-only-over-cap` excluded spans where the record
+shows a live lead: outside the absent lead's silences and every recorded stop span (ledger.py's not_live(); its
+docstring's "The absent lead" is the one copy of that model). So a CI job a ci-headroom line names and the lead's own
+suite (its verify-slot wait included) count as a live lead with no heartbeat beside them, and a recorded stop does
+not, heartbeats either side of it or not. With S > 0, lane.stuckShare = (lane busy time + S) / (running time + S), to
+4 places; lane-bound and the raise's lane hold (Proposals, below) read it in place of the busy share. S enters no
+other share: running time, Throughput and its allowance, the Slots' shares and lane.busyShare stay as the cap leaves
+them.
+- Window. S holds only time in [since, until] (the excluded spans are the window's). A silence's and a stop's bounds
+  come from the lines stamped at or before --until, lines before --since included and none after, where ledger.py's
+  own reading takes lines after until too. An inferred stop written after --until is not read, so its stretch reads
+  live or silent by the lines up to --until alone, and a re-score at one --until reads the same whatever was written
+  later. A holding still open ends at the last non-ledger line read, as every holding does, so its stuck time stops
+  there: a heartbeat alone never extends it.
+- Output. lane.stuckHours (S; 0.0 with none), stuckShare (null with none) and stuck (null with none): {task, hours,
+  holdings, check} for the task whose Integration stood longest (ties: the one whose first such holding started
+  first), `holdings` its holdings with stuck time.
+- The why. With S > 0 a lane-bound why reads `lane held N% of running time with the X h it stood past the 2 h
+  lane-only cap under a live lead counted (M% without); [[task]]'s Integration stood Y h of it over K holding(s),
+  <check>`, then the waits clause as ever; N from stuckShare, M from busyShare, and `(no running time without)` when
+  the window holds no running time (the share is then 1.0 and the constraint lane-bound, Throughput null and flagged
+  as ever). With S = 0 the why is as it was.
+- The check: what that task's last holding with stuck time waited on, the first form that fits. A set-aside or
+  ci-headroom line is the holding's when it is its task's and stamped after the holding's start (a ci-headroom line:
+  at or after) and before that task's next lane-taken.
+    still held at the last line read                    the holding is still open
+    set aside as <reasonClass>                          released set-aside, its first set-aside line's reasonClass
+    set aside, no cause recorded                        released set-aside, with no such line or no reasonClass
+    the check <job> (never started or never finished)   released merge, a ci-headroom line with null seconds (the
+                                                        first in the file), named ahead of any timed job
+    the check <job> (<N> min)                           released merge, the ci-headroom job with the most seconds
+                                                        (ties: the first in the file), N = round(seconds / 60)
+    merged, no check recorded                           released merge, with no ci-headroom line
+    no check recorded (released by <release>)           released reject, halt or origin
+    no check recorded (its holding ended with no recorded release)   anything else
+- This is the only place a score reads the ledger kinds. ledger.py is loaded only when a lane-only-over-cap span is in
+  the window; one that will not load is flagged `stuck lane: ledger.py did not load (...): no lane-only stretch past
+  the cap is counted`, and S is 0.
+
 Proposals, one rule each: slot-bound -> parallel_ceiling +1, withheld ("lane N% busy, at or above 60%") when the
-lane is LANE_FREE_FOR_RAISE busy or more (so a Slot-bound run always shows its raise); quota-bound ->
+lane is LANE_FREE_FOR_RAISE busy or more (so a Slot-bound run always shows its raise). The lane hold reads the lane
+share with the stuck time counted (The stuck lane, above): then the reason is "lane M% busy, N% with the X h it stood
+past the 2 h lane-only cap under a live lead counted, at or above 60%", the bound read against N, and the evidence of
+both raises the lane can withhold (slot-bound-raise, budget-count-raise) ends in the same lane clause; quota-bound ->
 parallel_ceiling -1; budget-bound with `short` count -> capacity_max +1 (budget-count-raise, p53-5), withheld by a busy
 lane as a ceiling raise is, and always carrying the caution NO_GREEN_MAC (a count hold never tests the Weight against
 the budget, ADR 0083 DfL 13: Lachy decides), so the weekly reading never lands it; >= ROUND_SET_ASIDES set-asides of
@@ -365,6 +415,7 @@ RUN_RECORD_PY = os.path.join(SKILLS, "_shared", "scripts", "run_record.py")
 RECONCILE_PY = os.path.join(SKILLS, "execute", "scripts", "reconcile-rollout.py")
 ROLLOUT_SETTINGS_PY = os.path.join(SKILLS, "_shared", "scripts", "rollout-settings.py")
 ESCAPES_PY = os.path.join(HERE, "escapes.py")
+LEDGER_PY = os.path.join(HERE, "ledger.py")
 
 HOUR = 3600 * 1000
 MINUTE = 60 * 1000
@@ -420,9 +471,11 @@ NIGHT_KINDS = ("away-night", "last-start-held", "ran-past-morning")
 # The kinds night_record reads (NIGHT_KINDS and slot-taken's `cap`, the day's Trickle): Score.nights keeps only these
 # of each other record, filtered as it is read, so the second read of the events dir holds no more than it needs.
 NIGHT_READ_KINDS = NIGHT_KINDS + ("slot-taken",)
-# The time-lost ledger's kinds (p29-10, ADR 0051; run_record.py): stops, entries, suites and why main moved. Never scored:
-# every line of these kinds is dropped as it is read, so a score is byte-equal with or without them, and a late one never
-# extends a record's live span; reflect.py's Time-lost ledger (ledger.py, p29-11) reads them, a score never does.
+# The time-lost ledger's kinds (p29-10, ADR 0051; run_record.py): stops, entries, suites and why main moved. Every line
+# of these kinds is dropped as each record is read, so a score is byte-equal with or without them and a late one never
+# extends a record's live span, with one exception, the stuck lane (the header's Binding), which reads them through
+# ledger.py and only over a lane-only stretch past the cap. reflect.py's Time-lost ledger (ledger.py, p29-11) reads
+# them.
 LEDGER_KINDS = ("stopped", "lead-entry", "suite-started", "suite-ended", "base-moved")
 ACT_NAMES = ("answer", "signOff", "retry", "mergeHold", "raceDecided")
 MERGE_HOLD_DETAIL = "a --gated or exit-7 hold: the record carries no reason"
@@ -1005,6 +1058,7 @@ class Score:
         # p53-5: each idle-slots marker with its p53-4 `bound` (t, reason, bound or None); each slot-taken's cap (t,
         # task, cap); each slot-freed's raw peak (t, task, peak). self.markers stays (t, reason) for every other reader.
         self.marker_bounds, self.caps, self.peaks = [], [], []
+        self.ci_jobs = []  # p57-3: (t, task, job, seconds) of every ci-headroom line, for the stuck lane's check
         last_t = None
         for t, n, d in lines:
             kind, task = d.get("kind"), d.get("task")
@@ -1126,10 +1180,15 @@ class Score:
                 self.stalls.append(t)
             elif kind == "run-bound" and task and isinstance(d.get("runId"), str):
                 self.bound.append((t, task, d["runId"], d.get("call")))
+            elif kind == "ci-headroom" and task:
+                secs = d.get("seconds")
+                self.ci_jobs.append((t, task, d.get("job"),
+                                     secs if isinstance(secs, int) and not isinstance(secs, bool) else None))
         self.last_t = last_t
         end = min(until, last_t) if last_t is not None else until
         if lane is not None:
             lane["end"] = end
+            lane["open"] = True  # p57-3: still held, told apart from a lane-freed that carried no release
             self.flag("lane: [[%s]] still holds it at the last line read (%s): its holding ends there"
                       % (lane["task"], fmt(end)))
         for h in open_holds.values():
@@ -1273,7 +1332,7 @@ class Score:
             for a, b in subtract([(h["start"], h["end"])], hold_iv + slot_iv + pause_iv):
                 lane_only.append((a, min(b, a + LANE_ONLY_CAP)))
                 if b > a + LANE_ONLY_CAP:
-                    over_cap.append((a + LANE_ONLY_CAP, b))
+                    over_cap.append((a + LANE_ONLY_CAP, b, h))
         active = union(slot_iv + lane_only)
         self.run_iv = subtract(intersect(active, win), pause_iv)
         self.slot_iv, self.lane_iv = slot_iv, lane_iv
@@ -1287,9 +1346,10 @@ class Score:
                            + (" ([[%s]])" % h["task"] if h["task"] else ""), (h["start"], h["end"])))
         labels.extend(g for g in self.gaps if g[0] == "lead-absent")
         labels.extend(g for g in self.gaps if g[0] == "never-finished")
-        for iv in over_cap:
+        self.over_cap = over_cap  # p57-3: each piece with its holding, for the stuck lane
+        for a, b, _h in over_cap:
             labels.append(("lane-only-over-cap", "the lane held with no Slot or hold open past %d h"
-                           % (LANE_ONLY_CAP // HOUR), iv))
+                           % (LANE_ONLY_CAP // HOUR), (a, b)))
         rest = subtract(win, self.run_iv)
         labels.extend(self._mac_hold_labels(rest, until))
         excluded = []
@@ -1632,7 +1692,7 @@ class Score:
 
     def lane_score(self, since, until):
         rt = self.run_ms
-        busy = total(intersect(self.lane_iv, self.run_iv))
+        busy = self.lane_busy_ms = total(intersect(self.lane_iv, self.run_iv))
         # One Integration per holding that continues no origin yield (ADR 0064); its conflict and path are its last
         # holding's, the one its re-takes end on.
         started = [h for h in self.holdings if not h.get("cont") and since <= h["start"] <= until]
@@ -1667,6 +1727,82 @@ class Score:
             "conflicts": sum(1 for h in freed if h["conflict"]),
             "integratorPath": sum(1 for h in freed if h["path"] == "integrator"),
         }
+
+    def stuck_lane(self, record, until):
+        """The stuck lane (p57-3; the header's Binding paragraph is the one copy of its rule): lane_metrics' stuckHours,
+        stuckShare and stuck. `record` is the whole record, the LEDGER_KINDS lines included, as read_lines gave it. The
+        stuck time S is the part of the window's `lane-only-over-cap` excluded spans (running()'s, so every label ahead
+        of it has taken its part and S holds only time in [since, until]) outside ledger.py's not_live(): the absent
+        lead's silences and every recorded stop, read over the lines stamped at or before --until, with hi = --until.
+        ledger.py is loaded only when such a span exists; one that will not load is flagged and S is 0."""
+        lm = self.lane_metrics
+        lm.update(stuckHours=0.0, stuckShare=None, stuck=None)
+        cut = [(a, b) for kind, a, b in self._excluded_ms if kind == "lane-only-over-cap"]
+        if not cut:
+            return
+        try:
+            led = _load("thread_ledger", LEDGER_PY)
+        except Exception as e:
+            self.flag("stuck lane: ledger.py did not load (%s: %s): no lane-only stretch past the cap is counted"
+                      % (type(e).__name__, e))
+            return
+        not_live = led.not_live([x for x in record if x[0] <= until], until)
+        by_task, stuck = {}, 0
+        for a, b, h in self.over_cap:  # in holding order, so a task's holdings arrive oldest first
+            ms = total(subtract(intersect([(a, b)], cut), not_live))
+            if ms <= 0:
+                continue
+            stuck += ms
+            e = by_task.setdefault(h["task"], {"ms": 0, "holdings": []})
+            e["ms"] += ms
+            if not any(x is h for x in e["holdings"]):
+                e["holdings"].append(h)
+        if not stuck:
+            return
+        lm["stuckHours"] = hours(stuck)
+        lm["stuckShare"] = round((self.lane_busy_ms + stuck) / (self.run_ms + stuck), 4)
+        # the task that stood longest, ties to the one whose first stuck holding started first
+        task, e = min(by_task.items(), key=lambda kv: (-kv[1]["ms"], kv[1]["holdings"][0]["start"]))
+        lm["stuck"] = {"task": task, "hours": hours(e["ms"]), "holdings": len(e["holdings"]),
+                       "check": self._stuck_check(e["holdings"][-1])}
+
+    def _stuck_check(self, h):
+        """What a stuck holding waited on, from the record (the header's Binding: the eight forms, in its order). Its
+        set-aside and ci-headroom lines are the task's own between the holding's start and the task's next holding."""
+        if h.get("open"):
+            return "still held at the last line read"
+        task, start, release = h["task"], h["start"], h["release"]
+        nxt = min((x["start"] for x in self.holdings if x["task"] == task and x["start"] > start), default=None)
+        if release == "set-aside":
+            cause = next((c for t, k, c in self.set_asides if k == task and t > start and (nxt is None or t < nxt)),
+                         None)
+            return "set aside as %s" % cause if isinstance(cause, str) and cause else "set aside, no cause recorded"
+        if release == "merge":
+            jobs = [(job, secs) for t, k, job, secs in self.ci_jobs
+                    if k == task and t >= start and (nxt is None or t < nxt)]
+            if any(secs is None for _job, secs in jobs):  # named ahead of any timed job
+                return "the check %s (never started or never finished)" % next(j for j, secs in jobs if secs is None)
+            if jobs:
+                job, secs = max(jobs, key=lambda j: j[1])  # the first of the longest, in file order
+                return "the check %s (%d min)" % (job, round(secs / 60))
+            return "merged, no check recorded"
+        if release in ("reject", "halt", "origin"):
+            return "no check recorded (released by %s)" % release
+        return "no check recorded (its holding ended with no recorded release)"
+
+    def _stuck_words(self):
+        """The stuck time in words, the one copy binding()'s why and _lane_clause() share."""
+        return "with the %g h it stood past the %d h lane-only cap under a live lead counted" % (
+            self.lane_metrics["stuckHours"], LANE_ONLY_CAP // HOUR)
+
+    def _lane_clause(self):
+        """`lane M% busy`, and with a stuck lane `, N% with the X h it stood ... counted`: the one builder of the lane
+        clause in propose()'s withheld reason and both evidence strings."""
+        lm = self.lane_metrics
+        out = "lane %d%% busy" % round((lm["busyShare"] or 0) * 100)
+        if lm["stuckShare"] is not None:
+            out += ", %d%% %s" % (round(lm["stuckShare"] * 100), self._stuck_words())
+        return out
 
     # ---- the Hands-off rate (ADR 0037 d1; the header's rules) -----------------------------------------------------
 
@@ -1791,12 +1927,13 @@ class Score:
         except ValueError as e:
             raise Unreadable("cannot resolve the events directory: %s" % e)
         path = os.path.join(base, slug + ".jsonl")
-        lines, skipped = [], 0
+        lines, skipped, record = [], 0, []
         if os.path.exists(path):
             try:
                 lines, skipped = read_lines(path)
             except OSError as e:
                 raise Unreadable("cannot read the run record %s: %s" % (path, e))
+            record = lines  # the whole record, for the stuck lane alone (p57-3)
             lines = [x for x in lines if x[2].get("kind") not in LEDGER_KINDS]
         if skipped:
             self.flag("%d record line(s) did not parse: skipped" % skipped)
@@ -1820,6 +1957,7 @@ class Score:
         self.slots_score(since, until)
         self.budget_score(since, until)
         self.lane_score(since, until)
+        self.stuck_lane(record, until)
         # each key's ran-at value, once: the ceiling in force for most of the running time, each round cap's most
         # common value on the window's slot-taken lines, capacity_max's most common cap.max (p53-5), and each Weight
         # part's estimate now (weights_score: cap.weight carries no source); tune.py --revert and reflect.py read `ranAt`
@@ -2195,10 +2333,19 @@ class Score:
     def binding(self, stalls):
         sm, lm = self.slot_metrics, self.lane_metrics
         busy = lm["busyShare"] or 0
+        # p57-3: with a stuck lane the rule reads the lane share with the stuck time counted (the header's Binding)
+        share = lm["stuckShare"] if lm["stuckShare"] is not None else busy
         if stalls >= QUOTA_STALLS:
             return {"constraint": "quota-bound", "why": "%d quota stall(s) in the window" % stalls}
-        if busy >= LANE_BOUND_BUSY or lm["waitsClimbing"]:
-            why = "lane held %d%% of running time" % round(busy * 100)
+        if share >= LANE_BOUND_BUSY or lm["waitsClimbing"]:
+            why = "lane held %d%% of running time" % round(share * 100)
+            if lm["stuckShare"] is not None:
+                st = lm["stuck"]
+                why += " %s (%s); [[%s]]'s Integration stood %g h of it over %d holding%s, %s" % (
+                    self._stuck_words(),
+                    "%d%% without" % round(lm["busyShare"] * 100) if lm["busyShare"] is not None
+                    else "no running time without",
+                    st["task"], st["hours"], st["holdings"], "" if st["holdings"] == 1 else "s", st["check"])
             if lm["waitsClimbing"]:
                 why += "; ready-to-lane waits climbing (%s → %s min)" % (lm["waitFirstThirdMean"],
                                                                          lm["waitLastThirdMean"])
@@ -2377,19 +2524,21 @@ class Score:
         if self.repo is None:
             return [], []
         rules = []  # (key, direction, rule, evidence, hold, caution)
-        lane_busy = self.lane_metrics["busyShare"] or 0
+        lm = self.lane_metrics
+        # p57-3: the lane hold reads the lane share with the stuck time counted, as binding() does
+        lane_busy = lm["stuckShare"] if lm["stuckShare"] is not None else (lm["busyShare"] or 0)
         sm = self.slot_metrics
         rh = headline["runningHours"]
         # a busy lane would take the extra Slot's work one task at a time: a raise of the count is withheld, never
         # dropped
         busy_lane = None
         if lane_busy >= LANE_FREE_FOR_RAISE:
-            busy_lane = "lane %d%% busy, at or above %d%%: a raise would queue on the Integration lane" % (
-                round(lane_busy * 100), round(LANE_FREE_FOR_RAISE * 100))
+            busy_lane = "%s, at or above %d%%: a raise would queue on the Integration lane" % (
+                self._lane_clause(), round(LANE_FREE_FOR_RAISE * 100))
         if constraint == "slot-bound":
             rules.append(("parallel_ceiling", 1, "slot-bound-raise",
-                          "Slot-bound: Slots full %d%% of %s running h at ceiling %s; lane %d%% busy"
-                          % (round(sm["fullShare"] * 100), rh, sm["ceiling"], round(lane_busy * 100)), busy_lane, None))
+                          "Slot-bound: Slots full %d%% of %s running h at ceiling %s; %s"
+                          % (round(sm["fullShare"] * 100), rh, sm["ceiling"], self._lane_clause()), busy_lane, None))
         if constraint == "quota-bound":
             rules.append(("parallel_ceiling", -1, "quota-bound-lower",
                           "Quota-bound: %d quota stall(s) in %s running h at ceiling %s"
@@ -2399,9 +2548,9 @@ class Score:
             # the Mac green there (the count is tested before the Weight), so the raise always carries a caution
             rules.append(("capacity_max", 1, "budget-count-raise",
                           "Budget-bound: capacity_max held Slots free %g h (the budget's other parts %g h) in %s running "
-                          "h; lane %d%% busy" % (self.budget["heldHours"]["count"],
-                                                  round(sum(v for k, v in self.budget["heldHours"].items()
-                                                            if k != "count"), 3), rh, round(lane_busy * 100)),
+                          "h; %s" % (self.budget["heldHours"]["count"],
+                                     round(sum(v for k, v in self.budget["heldHours"].items() if k != "count"), 3),
+                                     rh, self._lane_clause()),
                           busy_lane, NO_GREEN_MAC))
         for cls, key, rule in (("review-rounds", "max_review_rounds", "review-rounds-raise"),
                                ("plan-rejected", "max_plan_rounds", "plan-rejected-raise")):
