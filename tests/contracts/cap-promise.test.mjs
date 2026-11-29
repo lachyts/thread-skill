@@ -6,7 +6,8 @@
 // inputs line, the plan judge's checklist bullet (sub-bullets allowed), its pricing fragment while args.gatePricer is
 // set (each parsed spend gate with a ready `exposure -` command on stdin, the approved-gate exemption, gateBounce, the
 // usd-null rule that bounces only a gate the pricer could not price, with PLAN_JUDGE_PRICED's gateBounce description
-// saying the same, and the capless rule that keeps a gate without exactly one cap on ADR 0008's automatic `changes`),
+// saying the same, and the cap-count rule (p56-7) that lists a null-priced gate whatever its cap count, one naming no
+// amount included, and never sends back a priced split for its format),
 // the fragment's absence without a pricer or a spend gate, and the mid-run agents' GATED_INPUTS_CHECK and IMPL_RESULT.
 // The engine's bounce mark and reconcile-rollout.py's, which writes the bounce under `## Gate bounce (awaiting
 // sign-off)`. In prose: schedule § 7's Planner line and reshuffle R5.2's copy of it; execute § 3.7's *The Cap's
@@ -16,7 +17,8 @@
 // Same shape as execute-standing-approval.test.mjs: every rule lives in one function, checkCap(files, E), returning
 // named failures, so the real text and the controls run through identical logic; each control mutates one place and
 // must fail with exactly its rule. The required control that drops the judge check swaps in a planJudgePrompt with
-// gatePricingBlock removed: it fails judge-check, judge-capless and judge-absent's positive half, and nothing else.
+// gatePricingBlock removed: it fails judge-check, judge-usd-null, judge-cap-count and judge-absent's positive half,
+// and nothing else.
 // Behaviour is pinned elsewhere: tests/gated-inputs.test.mjs (`exposure -`), skills/execute/tests/task-engine.test.mjs
 // (the bounce), prompt-invariants (the parse and the byte pins) and reconcile-rollout-standing.test.sh (gate-pricer, and
 // S8: a bounced note the standing approval never signs).
@@ -112,16 +114,21 @@ function checkCap(f, E) {
   const bounceDesc = collapse(String(((E.PLAN_JUDGE_PRICED || {}).properties || {}).gateBounce?.description || ''))
   if (!has(jPriced, 'gateBounce is ONLY for gates whose "usd" printed null:',
     'Never list a gate whose "usd" is an amount: a gate that prices but whose sub-bullets name spend its Cap does not hold is an ordinary "changes" (its planner raises the Cap or trims the split), never a bounce.') ||
-    !has(bounceDesc, 'every bullet is about spend gates whose `exposure -` printed "usd": null', 'Never a gate that priced (an amount in "usd"; its sub-bullets breaking its Cap is an ordinary changes)')) {
+    !has(bounceDesc, 'every bullet is about spend gates whose `exposure -` printed "usd": null', 'Never a gate that priced (an amount in "usd"; its sub-bullets breaking its Cap is an ordinary changes)',
+      'A gate that printed null is listed whatever its cap count (none, one or more)') || bounceDesc.includes('exactly one cap')) {
     fails.push('judge-usd-null')
   }
 
-  // judge-capless: the fragment keeps a spend gate without exactly one cap on ADR 0008's automatic `changes`. A cap in
-  // another currency is one cap amount, priced at its ceiling rate since p48-4 (tests/gated-inputs.test.mjs pins both
-  // of the sentence's examples against the pricer).
-  if (!has(jPriced, 'Never list a gate whose own line has no `cap` amount, or more than one: a spend gate without exactly one cap is the automatic "changes" above (ADR 0008), never a bounce.',
-    'A cap in another currency counts as one cap amount, and the pricer prices it at its ceiling rate (`cap 30 AUD` prints an amount); one it still cannot read, such as `cap 30 AUD per run`, which it reports as "no cap clause", may be listed.')) {
-    fails.push('judge-capless')
+  // judge-cap-count (p56-7, ADR 0034's 2026-11-29 amendment): the fragment lists a null-priced gate whatever its cap
+  // count, one naming no amount included (it goes back to its planner once, and only one still unpriced asks Lachy),
+  // never sends back a priced split for its format, and keeps the other-currency sentence (tests/gated-inputs.test.mjs
+  // prices every example these sentences name).
+  if (!has(jPriced, 'List a gate whose "usd" is null whatever its own line holds: no amount at all (`spend: some API`, `cap TBD`), one cap the pricer cannot read, or a split it cannot sum.',
+    'With pricing on, the automatic "changes" above for a spend gate without a cap is this bounce, so its planner restates the gate once with an amount and only a gate still unpriced asks Lachy.',
+    'Never return "changes" over a gate whose "usd" is an amount for its format alone: a split of two or more caps prices at their sum (`cap 10 USD; cap 5 USD` prints 15), the amount the standing approval signs, so sending it back only adds a round.',
+    'The pricer prices a cap in another currency at its ceiling rate (`cap 30 AUD` prints an amount); one it still cannot read, such as `cap 30 AUD per run`, which it reports as "no cap clause", may be listed.') ||
+    jPriced.includes('without exactly one cap') || jPriced.includes('counts as one cap amount')) {
+    fails.push('judge-cap-count')
   }
 
   // judge-absent: the fragment renders with a pricer and a spend gate (positive half), and never without a pricer or
@@ -155,8 +162,8 @@ function checkCap(f, E) {
   // execute-37: *The Cap's format*: the judge prices through `exposure -`; approved gates exempt; only an unpriceable
   // gate bounces: a gates-only `changes` never climbs and bounces once, then gate-pending, never plan-blocked, with the
   // bounce line, which reconcile writes under `## Gate bounce (awaiting sign-off)`, where the standing approval signs
-  // nothing; a priced gate whose sub-bullets break its Cap, and a capless or two-cap gate, stay a climbing `changes`;
-  // no check while the standing approval is off. Since p37-4 `exposure -` prints the standing reading, so a gate whose
+  // nothing; a priced gate whose sub-bullets break its Cap stays a climbing `changes`, while a null-priced gate bounces
+  // whatever its cap count and a priced split passes (p56-7); no check while the standing approval is off. Since p37-4 `exposure -` prints the standing reading, so a gate whose
   // cap reads prints its cap-only amount and is never bounced on wording alone, and a mid-run gate is priced so too.
   const cap37 = labelled(f.execute, S37, "The Cap's format (ADR 0038).")
   if (!has(cap37, 'A spend gate is **one line**, `spend: <what> — cap N USD`', "While § 4's `gatePricer` is set (the task's standing approval is on)",
@@ -165,10 +172,11 @@ function checkCap(f, E) {
     '**gate-pending, never plan-blocked**', "the row's blockerDiagnosis carries `bounced by the plan judge (ADR 0038)`",
     'Reconcile writes that paragraph under **`## Gate bounce (awaiting sign-off)`**', 'while it stands `approve-gates --standing` signs nothing on the note',
     'A gate that prices but whose sub-bullets name spend its Cap does not hold is an ordinary `changes`, which climbs',
-    "A spend gate with no cap, or more than one, stays ADR 0008's automatic `changes`, which climbs.", 'With the standing approval off there is no check.',
+    'A gate that prints `"usd": null` is bounced whatever its cap count, one naming no amount included: it goes back to its planner once to restate it with an amount, and only one still unpriced asks Lachy; a split of two or more caps that prices passes as written (p56-7, ADR 0034\'s 2026-11-29 amendment).',
+    'With the standing approval off there is no check.',
     '`exposure -` prints the standing reading (p37-4), so a gate whose cap reads prints its cap-only amount, with an empty why, and is never bounced on wording alone.',
     'is priced as before, at sign-off (cap-only pricing included).') ||
-    cap37.includes('the fail-closed pricer asks')) {
+    cap37.includes('the fail-closed pricer asks') || cap37.includes('A spend gate with no cap, or more than one')) {
     fails.push('execute-37')
   }
 
@@ -216,7 +224,7 @@ test('the engine prompts, execute, schedule, reshuffle, reconcile-rollout.py and
 
 // ---- controls: each mutates one place and must fail with exactly its rule ----------------------------------------
 
-const RULES = ['planner', 'reviser', 'judge-list', 'judge-check', 'judge-usd-null', 'judge-capless', 'judge-absent', 'mid-run',
+const RULES = ['planner', 'reviser', 'judge-list', 'judge-check', 'judge-usd-null', 'judge-cap-count', 'judge-absent', 'mid-run',
   'schedule-planner', 'reshuffle-planner', 'execute-37', 'execute-args', 'execute-report', 'bounce-mark', 'reconcile-verb', 'context']
 const CONTROLLED = new Set()
 
@@ -234,10 +242,10 @@ const onlyEngine = (over, rules, label) => {
   assert.deepEqual(checkCap(real, { ...ENGINE, ...over }), rules, label)
 }
 
-test('control: the judge check dropped (gatePricingBlock removed from planJudgePrompt) fails judge-check, judge-usd-null, judge-capless and judge-absent only', () => {
+test('control: the judge check dropped (gatePricingBlock removed from planJudgePrompt) fails judge-check, judge-usd-null, judge-cap-count and judge-absent only', () => {
   const dropped = (t, p, a) => ENGINE.planJudgePrompt(t, p, a).replace(ENGINE.gatePricingBlock(a, p), '')
   assert.notEqual(dropped(TASK, PLAN_SPEND, AP), ENGINE.planJudgePrompt(TASK, PLAN_SPEND, AP), 'the control removes the fragment')
-  onlyEngine({ planJudgePrompt: dropped }, ['judge-check', 'judge-usd-null', 'judge-capless', 'judge-absent'], 'no pricing fragment')
+  onlyEngine({ planJudgePrompt: dropped }, ['judge-check', 'judge-usd-null', 'judge-cap-count', 'judge-absent'], 'no pricing fragment')
 })
 
 test('control: a fragment that bounces a priced gate (the usd-null rule removed) fails judge-usd-null', () => {
@@ -248,10 +256,13 @@ test('control: a fragment that bounces a priced gate (the usd-null rule removed)
   onlyEngine({ planJudgePrompt: loose }, ['judge-usd-null'], 'priced gates bounce')
 })
 
-test("control: PLAN_JUDGE_PRICED's old gateBounce description fails judge-usd-null", () => {
+test("control: PLAN_JUDGE_PRICED's old gateBounce descriptions fail judge-usd-null", () => {
   const P = ENGINE.PLAN_JUDGE_PRICED
-  const old = { ...P, properties: { ...P.properties, gateBounce: { ...P.properties.gateBounce, description: "ONLY on a changes verdict whose every bullet is about spend gates' format: each such gate exactly as the prompt lists it, never one without exactly one cap; empty otherwise" } } }
-  onlyEngine({ PLAN_JUDGE_PRICED: old }, ['judge-usd-null'], 'old description')
+  const withDesc = (description) => ({ ...P, properties: { ...P.properties, gateBounce: { ...P.properties.gateBounce, description } } })
+  onlyEngine({ PLAN_JUDGE_PRICED: withDesc("ONLY on a changes verdict whose every bullet is about spend gates' format: each such gate exactly as the prompt lists it, never one without exactly one cap; empty otherwise") }, ['judge-usd-null'], 'p23-1 description')
+  const p56 = P.properties.gateBounce.description
+  assert.ok(p56.includes('A gate that printed null is listed whatever its cap count (none, one or more)'), 'control setup: the p56-7 description')
+  onlyEngine({ PLAN_JUDGE_PRICED: withDesc(p56.replace('A gate that printed null is listed whatever its cap count (none, one or more)', 'and never one without exactly one cap')) }, ['judge-usd-null'], 'p48-4 description (the cap backstop)')
 })
 
 test('control: a planner that keeps the split on the gate line fails planner', () => {
@@ -266,8 +277,12 @@ test('control: a checklist that forbids sub-bullets fails judge-list', () => {
   onlyEngine({ planJudgePrompt: (...x) => edit(ENGINE.planJudgePrompt(...x), /Nested sub-bullets under a gate[\s\S]*?never a gate\./, 'Commentary does not belong there.') }, ['judge-list'], 'no allowance')
 })
 
-test('control: a fragment without the capless rule fails judge-capless', () => {
-  onlyEngine({ planJudgePrompt: (...x) => ENGINE.planJudgePrompt(...x).replace(/Never list a gate whose own line[\s\S]*?never a bounce\./, '') }, ['judge-capless'], 'capless bounced')
+test('control: a fragment with the cap backstop back, or without the cap-count sentences, fails judge-cap-count', () => {
+  const NEW = /List a gate whose "usd" is null whatever[\s\S]*?may be listed\./
+  const OLD = 'Never list a gate whose own line has no `cap`\namount, or more than one: a spend gate without exactly one cap is the automatic "changes" above (ADR\n0008), never a bounce. A cap in another currency counts as one cap amount, and the pricer prices it at\nits ceiling rate (`cap 30 AUD` prints an amount); one it still cannot read, such as\n`cap 30 AUD per run`, which it reports as "no cap clause", may be listed.'
+  assert.ok(NEW.test(ENGINE.planJudgePrompt(TASK, PLAN_SPEND, AP)), 'control setup: the cap-count sentences render')
+  onlyEngine({ planJudgePrompt: (...x) => ENGINE.planJudgePrompt(...x).replace(NEW, OLD) }, ['judge-cap-count'], 'cap backstop back')
+  onlyEngine({ planJudgePrompt: (...x) => ENGINE.planJudgePrompt(...x).replace(NEW, '') }, ['judge-cap-count'], 'no cap-count sentences')
 })
 
 test('control: a fragment that names the gate as a shell argument fails judge-check', () => {
@@ -301,6 +316,11 @@ test("control: *The Cap's format* that bounces a priced gate, or signs a bounced
     "A `changes` over spend gates' format alone", 'execute-37', 'any gate bounces')
   onlyFile('execute', /Reconcile writes that paragraph under[\s\S]*?Lachy's sign-off removes the section\. /, 'At sign-off the fail-closed pricer asks with its why. ',
     'execute-37', 'the pricer signs it')
+})
+
+test("control: *The Cap's format* with the cap backstop back fails execute-37", () => {
+  onlyFile('execute', /A gate that prints `"usd": null` is bounced whatever its cap count[\s\S]*?2026-11-29 amendment\)\./,
+    "A spend gate with no cap, or more than one, stays ADR 0008's automatic `changes`, which climbs.", 'execute-37', 'old sentence back')
 })
 
 test("control: *The Cap's format* without p37-4's standing-reading sentence fails execute-37", () => {

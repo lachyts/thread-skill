@@ -102,7 +102,9 @@ alone (the cap times its count, plus every other USD amount it names); one
 whose cap cannot be read either is read at its widest (every amount its line
 names: a range at its top, a rate times its stated most count, a split
 summed, another currency at its ceiling rate), so only a gate with no amount
-and cap it can read at its widest, or one over the line, reaches you.
+and cap it can read at its widest, or one over the line, reaches you; at its
+plan gate one with no amount it can read first goes back to its planner once to
+restate it with an amount.
 `skills/_shared/scripts/gated_inputs.py` holds the exposure reading it applies
 and schedule's gated-input sweep.
 

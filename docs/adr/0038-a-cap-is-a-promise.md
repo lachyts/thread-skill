@@ -20,6 +20,10 @@ gate whose cap reads.)*
 now price at their widest, so decision 2's "a gate the pricer can never price (a non-USD cap, a per-Login cap with no
 known count)" narrows to a gate that names no amount the widest reading can read or none a cap word governs, a rate
 with no stated most, or a per-Login cap with no known count; `exposure -` prints the widest amount.)*
+*(Amended 2026-11-29 by p56-7, ADR 0034's amendment of that date: decision 2's bounce covers every spend gate whose
+`exposure -` printed `"usd": null`, whatever its cap count, one naming no amount included, and § Consequences' "and so
+is a spend gate with no cap, or more than one (ADR 0008)" holds only while the standing approval is off; a split that
+prices is not sent back for its format.)*
 *(Superseded in part by ADR 0075, 2026-11-07: d3 is superseded. No rollout ever pushes, so an undelivered needs-you
 push has nothing to fall back from; the `[notify]` table is retired, tolerated with one warning and never refused.)*
 

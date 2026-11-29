@@ -47,6 +47,10 @@ until an `## Approved gates` bullet signs it (`serial-chains.py`'s Unsigned gate
 ahead (S2.5, S4), and its answer is written at once. Spend is never held, by flag or by a pending bullet: it is never
 asked ahead (Chorus ADR 0108 d4), the Leg's `approve-gates --standing` reads it at its claim, and p56-6 and p56-7 own
 the spend side. The wait notifies nobody (ADR 0075): it is one needs-you line.)*
+*(Amended 2026-11-29 by p56-7, § Amendment (2026-11-29, p56-7) below: the 2026-11-13 ruling's second half. While the
+standing approval is on, the plan judge bounces a spend gate whose `exposure -` prints `"usd": null` whatever its cap
+count, one naming no amount included: it goes back to its planner once, and only one still unpriced reaches him, as
+gate-pending, never plan-blocked. A split that prices is not sent back for its format.)*
 
 ## Context
 
@@ -453,10 +457,12 @@ clauses`), `plus US$5`, a range, a non-USD cap (`no cap clause`), a counted rate
   the pricer still cannot read (`cap 30 AUD per run`, "no cap clause") may be listed, both examples pinned against
   the pricer in tests/gated-inputs.test.mjs. ADR 0038's bounce rule is unchanged, so a two-cap gate is still sent
   back for its format at plan time by ADR 0008's automatic `changes` (the follow-up below names it), and a bounced
-  note still signs nothing.
+  note still signs nothing. (Since the 2026-11-29 amendment, p56-7, below, the fragment lists a null-priced gate
+  whatever its cap count and a priced split is not sent back.)
 - **The open half.** The ruling's second sentence, a gate that names no amount goes back to its planner once and only
   then asks, is not built here: the engine's bounce still climbs a gates-only `changes` over a capless gate. It is
-  filed as `[[thread-skill-a-spend-gate-naming-no-amount-goes-back-once]]`.
+  filed as `[[thread-skill-a-spend-gate-naming-no-amount-goes-back-once]]`. (Built by p56-7: the 2026-11-29
+  amendment below.)
 - **The line-up with chorus-p96-23.** Chorus's sign-off suite (`[[chorus-p96-23-upkeep-repairs-a-rollouts-infra-halt]]`:
   Upkeep signs every sign-off whose effect can be undone) reads the halts the standing approval leaves. The widest
   reading shrinks the spend ones to a gate with no amount or cap word it can read, a rate with no stated most, or one
@@ -538,3 +544,68 @@ Accepted residuals:
 - (iii) The Planner prefix has a third literal copy: schedule § 7 holds the line, reflect.py's
   `RECORDED_CREDENTIAL_RE` and estate-rank.py's `TEST_LOGIN_PLANNER_RE` key on its prefix. R9 copies the line
   verbatim and two contract tests find it by the same prefix, so a reworded line is caught.
+
+## Amendment (2026-11-29, p56-7: a spend gate that names no amount goes back once)
+
+The 2026-11-13 amendment built the first half of the ruling of the 2026-11-12 orient grill. This builds its second
+sentence: "A gate that names no amount at all goes back to its planner once to restate it with one; only a gate that
+still names none asks him." It rests on Lachy's standing word that no variation of a spend under US$200 stops a
+rollout (Chorus ADR 0108 d4).
+
+What stood: ADR 0038 decision 2's gates-only bounce was held back by a cap-count backstop in the engine.
+task.workflow.js `gateBounceOf` returned null (an ordinary `changes`) for any named gate whose own line held no cap
+amount, or more than one (`capAmounts`), and the plan judge's fragment told it never to list such a gate. So a spend
+gate naming no amount (`spend: some API`, `spend: x — no cap`, `spend: y — cap TBD`), or a split the pricer cannot
+sum, took ADR 0008's automatic `changes`, which climbed a rung each round until the task was plan-blocked, never
+gate-pending.
+
+- **Bounce whatever the cap count.** `gateBounceOf` keeps one check: each gate the judge names is one of the plan's
+  parsed spend gates (`normalizeGate`). The backstop and its helpers (`CAP_AMOUNT_RE`, `capAmounts`) are gone. A
+  gates-only `changes` over null-priced gates, whether they hold no cap, one the pricer cannot read or several it
+  cannot sum, goes back to its planner once with no climb; after that bounce, or on the last plan round, its gates go
+  to sign-off as gate-pending with the bounce paragraph, never plan-blocked. A planner that restates the gate with an
+  amount gets an ordinary approve, and the standing approval prices and signs it.
+- **A priced split passes.** Since p48-4 the widest reading sums a split (`spend: x — cap 10 USD; cap 5 USD` prints
+  15), so sending it back for one Cap would cost a round over a gate the standing approval signs anyway, against the
+  standing word above (decided for him at /thread:schedule, 2026-11-24). The fragment tells the judge never to return
+  `changes` over a gate whose "usd" is an amount for its format alone. The planner and reviser are still taught one Cap
+  per gate (teach the strict form, accept what prices); a split whose sub-bullets break its sum is still an ordinary,
+  climbing `changes`.
+- **The fragment's wording** (gatePricingBlock and PLAN_JUDGE_PRICED's gateBounce description): list a gate whose
+  "usd" is null whatever its own line holds, with its examples; with pricing on, the checklist's automatic `changes`
+  for a gate without a cap is this bounce; a priced gate is never sent back for its format; and the other-currency
+  sentence loses "counts as one cap amount", which only made sense under the backstop. tests/gated-inputs.test.mjs
+  prices every example the fragment names, and tests/contracts/cap-promise.test.mjs pins the sentences
+  (`judge-cap-count`).
+
+Scope: all of this holds only while `args.gatePricer` is set, that is while the task's standing approval is on. With
+it off there is no fragment and no gateBounce in the schema, and a capless gate is ADR 0008's climbing `changes` as
+before; the pricer-less prompt and schema bytes are identical (prompt-invariants' hash pins are unmoved). The plan
+judge's checklist bullet ("a spend gate without a cap … is an automatic "changes"") renders in both and is unchanged.
+
+Trust: the engine cannot run the pricer, so whether a listed gate printed null stays the judge's claim. The backstop
+was the engine's only independent check, and it covered only lines with no or several cap amounts. A judge that
+wrongly lists a priced gate now bounces it whatever its cap count: an over-ask, never a signature, since the bounce
+section keeps the note from the standing approval (task-engine C15, reconcile-rollout-standing S8).
+
+Engine snapshots (skills/_shared/engine-snapshot.md): no Run record line, note line, section form or row key changes.
+`BOUNCE_MARK`, `## Gate bounce (awaiting sign-off)` and the row's keys are as before, and an older snapshot's
+reconcile reads a bounced note carrying a capless gate as it reads any other (its gate text is opaque to it), so no
+migration. The priced plan judge's prompt and schema bytes change, a deliberate resume-cache break for calls that pass
+a `gatePricer`: a call launched before this change resumes on its own `scriptPath` (ADR 0043) and replays the old
+fragment. No version marker tracks prompt bytes (p48-4 bumped none either). A sign-off pause never moves a rollout,
+so a signed-gate resume replays on the snapshot that bounced it (task-engine C11).
+
+Pinned: task-engine C7b (four null-priced gates, none, one unreadable and a two-cap split, each bounced once and
+then gate-pending with no climb), C4 (a capless bounce on the last round), C7c (a gate naming no amount, restated
+with one, approved with no bounce paragraph); reconcile-rollout-standing S14 (the Verify, `spend: x — no cap`, end to
+end: gate-pending, the bounce section, the standing approval's ASK with the pricer's "no cap clause", his sign-off).
+
+Accepted residuals:
+
+- (i) A judge that flags a capless gate but leaves gateBounce empty, or mixes it with other feedback, still gets an
+  ordinary `changes`, which climbs (task-engine C2, C8).
+- (ii) The priced-split rule lives in prompt wording only: a judge that still sends a priced split back for its format
+  costs a round and a climb, never a stop.
+- (iii) The implementer of a signed capless gate works under an approved gate with no amount, as it already does for
+  a capless gate found mid-run and signed by hand.
