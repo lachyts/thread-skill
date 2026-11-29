@@ -150,7 +150,7 @@ test('L5: a reading\'s own Sessions never count as touches; a grep, rung, a side
 
 const PENDING = (gate) => `## Gated inputs (awaiting sign-off)\n\n- ${gate}\n`
 
-test('L5: the 22 Nov reading\'s eleven W1 items, replayed: his sittings left out, unsigned gates one needs-you row each, the never-queued dispatch rows, one circling row', (t) => {
+test('L5: the 22 Nov reading\'s eleven W1 items, replayed: his sittings left out, unsigned gates one needs-you row each, the never-queued dispatch rows on the line, one circling row', (t) => {
   const h = setup(t)
   const publish = 'irreversible: publish animately.co live to test the sitemap write'
   const gated = { 'site-change-speed-copy-mixes-two-screens': 'seo-rollout-2026-11-16-3',
@@ -179,22 +179,28 @@ test('L5: the 22 Nov reading\'s eleven W1 items, replayed: his sittings left out
   assert.deepEqual(c.dispatch.map((x) => [x.slug, x.sessions]), neverQueued.map((s) => [s, 3]))
   const cannot = b.attention.cannotShow.join('\n')
   assert.ok(cannot.includes(`its note is scope: hands-on (his own sitting: no agent merges it): ${sittings.map((s) => `[[${s}]]`).join(', ')}`), cannot)
+  // the line carries dispatch for the Backlog orient's sweep; needsYou stays span's, and no Watch reads dispatch
+  ok(h, ['attention', '--span', handSpan(h, RID(1), { attention: b.attention }).out])
+  const line = rlines(h).find((l) => l.kind === 'attention')
+  assert.deepEqual([Object.keys(line.circling).sort(), line.circling.dispatch], [['W1', 'W2', 'dispatch'], neverQueued.map((slug) => ({ slug, sessions: 3, questions: 0 }))])
+  assert.deepEqual(rlines(h).filter((l) => l.kind === 'watch').map((l) => [l.circling, l.rollouts]), [['W1', [giflab]]])
 })
 
-test('L5: a gate left out at schedule holds as needs-you; a signed gate holds nothing; a touch outside [until - 14 days, until] adds nothing', (t) => {
+test('L5: a gate left out at schedule holds as needs-you; a signed gate holds nothing; a pr: alone stays W1; a touch outside [until - 14 days, until] adds nothing', (t) => {
   const h = setup(t)
   const cred = 'credential: the live Stripe secret key'
   taskNote(h, 'g-left', { body: `## Left out at schedule\n\n- 2026-10-20 g-left: unsigned gate: ${cred}; /thread:schedule --tasks g-left asks you to approve it, and chains it once approved\n` })
   const pub = 'irreversible: publish the site live'
   taskNote(h, 'g-signed', { fm: ['rollout: "[[roll-s]]"'], body: `${PENDING(pub)}\n## Approved gates\n\n- ${pub} (approved 2026-10-21)\n` })
   for (const s of ['w-edge', 'w-out']) taskNote(h, s)
-  for (const n of [1, 2]) touch(h, S(n), ['g-left', 'g-signed', 'w-edge', 'w-out'])
-  touch(h, S(3), ['g-left', 'g-signed', 'w-edge'], T(11, '13:00')) // until - 14 days to the millisecond: in
+  taskNote(h, 'w-pr', { fm: ['pr: 512'] }) // a hand session's build whose PR is open: started, so never a dispatch row
+  for (const n of [1, 2]) touch(h, S(n), ['g-left', 'g-signed', 'w-edge', 'w-out', 'w-pr'])
+  touch(h, S(3), ['g-left', 'g-signed', 'w-edge', 'w-pr'], T(11, '13:00')) // until - 14 days to the millisecond: in
   touch(h, S(4), ['w-out'], T(11, '12:59')) // a minute before the window
   touch(h, S(5), ['w-out'], T(25, '13:01')) // a minute after until
   const c = block(h).attention.circling
   assert.deepEqual(c.needsYou.map((x) => [x.slug, x.kind, x.gates]), [['g-left', 'credential', [cred]]])
-  assert.deepEqual(c.W1.map((x) => [x.slug, x.sessions]), [['g-signed', 3]], 'signed: no hold, and its rollout: queues it')
+  assert.deepEqual(c.W1.map((x) => [x.slug, x.sessions, x.heldBy]), [['g-signed', 3, null], ['w-pr', 3, null]], 'signed: no hold, and its rollout: queues it; a pr: alone is W1\'s')
   assert.deepEqual(c.dispatch.map((x) => [x.slug, x.sessions]), [['w-edge', 3]])
   assert.ok(![...c.W1, ...c.needsYou, ...c.dispatch].some((x) => x.slug === 'w-out'), 'two Sessions in the window: never listed')
 })
@@ -382,7 +388,7 @@ test('L7: a non-slug item is dropped with a flag, never refused; the line carrie
   const out = ok(h, ['attention', '--span', r1.out]).stdout
   assert.match(out, /^flag: dropped Rollouts from W2: not a rollout slug$/m)
   const line = rlines(h).find((l) => l.kind === 'attention')
-  assert.deepEqual([line.circling.W2.map((x) => x.slug), Object.keys(line.circling).sort()], [['x'], ['W1', 'W2']])
+  assert.deepEqual([line.circling.W2.map((x) => x.slug), Object.keys(line.circling).sort()], [['x'], ['W1', 'W2', 'dispatch']])
   assert.deepEqual(rlines(h).filter((l) => l.kind === 'watch').map((l) => l.rollouts), [['x']])
   const r2 = handSpan(h, RID(2), { attention: attBlock({ W2: ['Rollouts'] }) })
   ok(h, ['attention', '--span', r2.out])

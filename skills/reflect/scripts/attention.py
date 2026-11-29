@@ -156,7 +156,9 @@ text, so a renumbered ADR changes no id):
      the test needs-you and serial-chains.py plan apply): one needsYou row, kind the first gate's hold kind, gates every
      gate that holds it, never W1's.
   3. Never queued: no line of any rollout's record (a record outside RR.RESERVED) names it at or before until, and its
-     note carries no `rollout:`: a dispatch row, the list for the Backlog orient to batch, never W1's.
+     note carries no `rollout:` and no `pr:` (a `pr:` alone is a hand session's build whose PR is open: started, so
+     W1's): a dispatch row, never W1's. The `attention` line carries it as circling.dispatch, and backlog-orient.py's
+     sweep marks the Backlog row the latest line names, for the Backlog orient to batch (skills/orient/backlog.md B3).
   4. Else W1's.
 - W2: every non-reserved record with a line at or before until (its note through find; one with none is skipped and
   named), and each note-only candidate from the index's paths: tagged `rollout` and not `reference`, a status outside
@@ -166,8 +168,8 @@ text, so a renumbered ADR changes no id):
   began at or before until, is open at until by rollout_end(), has run OPEN_HOURS or more, and has no `merged` line at
   or before until (a serial chain: no Leg-log `done` either).
 - Each item carries slug, note, sessions (its touching Sessions, readings left out), sessionIds, questions (asked in
-  those Sessions in [since, until]), on W1 heldBy, on needsYou kind and gates, and on W2 hours and started. needsYou and
-  dispatch are span's alone, as readings is: the line and the Watches carry W1 and W2 only.
+  those Sessions in [since, until]), on W1 heldBy, on needsYou kind and gates, and on W2 hours and started. needsYou is
+  span's alone, as readings is: the line carries W1, W2 and dispatch, and the Watches W1 and W2 only.
 circling_items(block) is the one source of the line's lists and the Watch lines: an item whose slug fails SLUG_RE or is
 RESERVED is dropped there, with its rule, so run_record never refuses the write. fresh_items(lines, rule, items) walks
 the rule's `watch` and `watch-raised` lines by the Watch rule's cycles and returns the items no closed cycle named: a
@@ -181,9 +183,10 @@ rule, shape, fresh, held}}, trend (up to TREND earlier readings' `attention` lin
 through run_record's check, so a line from before a key's retirement, its trails carrying stops and simplifyRounds,
 still reads), flags, cannotShow}. ledger_line(block, owners, rest_unknown, rid, since, until, ran): the `attention` line
 (run_record's schema): reflection, since, until, questions (question_counts with owners), trails (the counts), waits
-(at most WAITS_MAX), circling {W1, W2} (at most CIRCLE_MAX each), and ran's model and effort, the model and effort the
-owner labels were made on (p46-6, ADR 0079 decision 5; reflect.py's ran_on(), absent when not given); a line over
-run_record's MAX_LINE is trimmed, the circling lists and the waits first, flagged.
+(at most WAITS_MAX), circling {W1, W2, dispatch} (at most CIRCLE_MAX each of W1 and W2, and DISPATCH_MAX of
+dispatch, each {slug, sessions, questions}, its slugs held to is_slug as circling_items holds W1's), and ran's model
+and effort, the model and effort the owner labels were made on (p46-6, ADR 0079 decision 5; reflect.py's ran_on(),
+absent when not given); a line over run_record's MAX_LINE is trimmed, the circling lists and the waits first, flagged.
 
 tally (read-only). The questions of span.json's attention block whose session starts with a --session prefix (at least
 8 characters, matching exactly one Session), with --owners F joined: {sessions {id: counts}, total: counts}, each
@@ -243,6 +246,7 @@ BY_REPO = 12
 LONGEST = 5
 WAITS_MAX = 16
 CIRCLE_MAX = 32
+DISPATCH_MAX = RR.ATT_DISPATCH  # circling.dispatch on the line: fewer than W1's, so a full line stays under 16 KiB
 READINGS_MAX = 16
 WATCH_MAX = RR.MAX_ROLLOUTS
 TREND = 8
@@ -1298,7 +1302,7 @@ def circling(tx, items, whole, cands, notes, since, until, mdate, close_line, ou
         hold = unsigned_gates(p)
         if hold:
             needs.append(dict(entry, kind=hold[0]["kind"], gates=[r["gate"] for r in hold]))
-        elif task not in queued and not rec.scalar("rollout"):
+        elif task not in queued and not rec.scalar("rollout") and not rec.scalar("pr"):
             dispatch.append(entry)
         else:
             w1.append(dict(entry, heldBy=held_by))
@@ -1336,7 +1340,8 @@ def circling(tx, items, whole, cands, notes, since, until, mdate, close_line, ou
 
 def circling_items(block):
     """({W1: items, W2: items}, [(rule, slug)] dropped): the circling lists the line and the Watches carry, any item whose
-    slug is no rollout slug (SLUG_RE, RESERVED) dropped. readings is never read here."""
+    slug is no rollout slug (SLUG_RE, RESERVED) dropped. needsYou, dispatch and readings are never read here: no Watch
+    reads dispatch, and ledger_line takes it itself."""
     circ = (block or {}).get("circling") if isinstance((block or {}).get("circling"), dict) else {}
     lists, dropped = {}, []
     for rule in ("W1", "W2"):
@@ -1454,12 +1459,16 @@ def ledger_line(block, owners, rest_unknown, rid, since, until, ran=None):
         w = _weight(rule)
         ordered = sorted(lists[rule], key=lambda x: (-(x.get(w) or 0), x["slug"]))
         circ[rule] = [_line_item(rule, x) for x in ordered[:CIRCLE_MAX]]
+    c = block.get("circling") if isinstance(block.get("circling"), dict) else {}
+    rows = [x for x in c.get("dispatch") or [] if isinstance(x, dict) and is_slug(x.get("slug"))]
+    rows.sort(key=lambda x: (-(x.get("sessions") or 0), x["slug"]))
+    circ["dispatch"] = [_line_item("dispatch", x) for x in rows[:DISPATCH_MAX]]
     fields = {"reflection": rid, "since": since, "until": until, "questions": q, "trails": block["trails"]["counts"],
               "waits": [dict(w) for w in (block.get("waits") or [])[:WAITS_MAX]], "circling": circ}
     fields.update(ran or {})  # model and effort (p46-6), in before the trim so it measures them
     flags = []
     while RR.line_bytes("attention", fields) > RR.MAX_LINE:
-        biggest = max(("W1", "W2"), key=lambda r: len(fields["circling"][r]))
+        biggest = max(("W1", "W2", "dispatch"), key=lambda r: len(fields["circling"][r]))
         if len(fields["circling"][biggest]) > 1:
             fields["circling"][biggest] = fields["circling"][biggest][:len(fields["circling"][biggest]) // 2]
             flags.append("the line was over the Run record's limit: circling %s cut to %d" % (biggest, len(fields["circling"][biggest])))

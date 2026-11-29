@@ -53,8 +53,8 @@ not merged. A script reads every number; the reading's one judgement is each que
     three keys, so it is no work item.
     *(Amended 2026-11-29 by p56-4: W1 says what each item is, and adds no hand-over rule. A `scope: hands-on` item, his
     own sitting, is left out; one an unsigned gate holds is one needs-you row; one no rollout's record names and whose
-    note carries no `rollout:` is a dispatch row for the Backlog orient; only the rest circle. The 22 November reading's
-    eleven items leave one.)*
+    note carries neither `rollout:` nor `pr:` is a dispatch row, carried on the `attention` line, which the Backlog
+    orient's sweep marks on its row and batches; only the rest circle. The 22 November reading's eleven items leave one.)*
   - **W2**: a rollout open 48 hours with nothing merged. Its candidates are every record with a note, and each real
     rollout note with no record (a slug name, `protocol_version:` or a `## Queue`) whose status is outside the Time-lost
     ledger's closed set; the Rollouts hub, tagged `reference`, never is.

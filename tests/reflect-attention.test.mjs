@@ -127,7 +127,7 @@ test('L2: zero questions need no --owners; a maximal line passes run_record.chec
   const r = ok(h, ['attention', '--span', sp.out])
   assert.match(r.stdout, /0 questions \(0 yours, 0 unlabelled\)/)
   // every cap at once: 12 repos and other, 5 longest at 60-character headers, 5 trails at 120-character labels, 16 waits
-  // and 32 + 32 circling items on 64-character slugs
+  // and 32 + 32 circling items and 16 dispatch items on 64-character slugs
   const slug = (c, i) => `${c}${String(i).padStart(2, '0')}`.padEnd(64, 'x')
   const stamp = '2026-10-25T13:00:00.000Z'
   const owners = { yours: 1, priorities: 1, technical: 1, gate: 1, unknown: 296 }
@@ -143,7 +143,8 @@ test('L2: zero questions need no --owners; a maximal line passes run_record.chec
       longest: Array.from({ length: 5 }, () => ({ label: 'l'.repeat(120), rounds: 12, docsOnly: null })) },
     waits: Array.from({ length: 16 }, (_, i) => ({ rollout: slug('w', i), ask: stamp, scheduled: stamp, started: stamp, hours: 123.456, scheduleHours: 23.456, open: false })),
     circling: { W1: Array.from({ length: 32 }, (_, i) => ({ slug: slug('a', i), sessions: 12, questions: 34 })),
-      W2: Array.from({ length: 32 }, (_, i) => ({ slug: slug('b', i), sessions: 12, questions: 34, hours: 123.456 })) } }
+      W2: Array.from({ length: 32 }, (_, i) => ({ slug: slug('b', i), sessions: 12, questions: 34, hours: 123.456 })),
+      dispatch: Array.from({ length: 16 }, (_, i) => ({ slug: slug('c', i), sessions: 12, questions: 34 })) } }
   const [size, checked] = py(h, RUN_RECORD, '[m.line_bytes("attention", a), m.check(None, "attention", None, a)]', f)
   assert.ok(size > 14000 && size <= 16384, `the maximal line is ${size} bytes`)
   assert.equal(checked, null)

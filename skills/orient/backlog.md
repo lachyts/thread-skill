@@ -44,8 +44,10 @@ R5.4. Never git or gh of its own.
 2. Each row carries its kind (open, an **orient park**, `parked-by: backlog-orient`, or a **held park**: any other
    park), whether it is area-only or homed, whether it is in flight (vault-grammar § In flight), its frozen kind
    (thread, decisions, not a task, `unparseable:<why>`, or `needs you`: a task taken out three times, which his
-   needs-you list holds), whether it is `unclear` (`rewrite`: a task taken out twice, ADR 0070 d6), and whether the
-   trigger's `urgent[]` or `tasks` name it.
+   needs-you list holds), whether it is `unclear` (`rewrite`: a task taken out twice, ADR 0070 d6), whether the
+   trigger's `urgent[]` or `tasks` name it, and `dispatch`: set when the latest weekly reading names it a dispatch
+   candidate (ADR 0056 d5: three or more Sessions touched it, nothing merged, and no rollout ever queued it; the
+   sweep's top-level `dispatch` names that reading).
 3. `projects[]` holds only the `project`-tagged notes under the area folder outside the excludes, and `excluded[]` the
    notes the excludes drop. A record note (tagged `backlog-orient`), a status log or a reference note is never in
    `projects[]`. orient § 2's slots, drift, placement, threads and related projects run over `projects[]` only.
@@ -70,9 +72,9 @@ R1 and R2 under `--backlog`. The item set is `sweep`'s rows, never a walk of the
   `looks no longer true: <why>`, for him to act on.
 - **The dispositions:**
   - **batch** — the members of one schedule call (B5);
-  - **park** — a lone task that is not urgent, not `priority: high` and not `work_depth: deep`, whose batch is not
-    worth a rollout now, listed with its why (Owner *priorities*, Animately ADR 0016). Parked never for being unclear
-    and never for size alone; an urgent task is never parked;
+  - **park** — a lone task that is not urgent, not `priority: high`, not `work_depth: deep` and not a dispatch row,
+    whose batch is not worth a rollout now, listed with its why (Owner *priorities*, Animately ADR 0016). Parked never
+    for being unclear and never for size alone; an urgent task is never parked;
   - **reopen** — only an orient park folded into a batch this run schedules;
   - **obsolete** — `status: dropped` only once the task stops being true, `--fixed-by` other work or `--gone`, never
     for size. It is a task's disposition, distinct from the phase **retire** below;
@@ -82,6 +84,10 @@ R1 and R2 under `--backlog`. The item set is `sweep`'s rows, never a walk of the
   - **unbundle** — a brain dump into new loose tasks with no `phase:`, named by `add-task.md`.
 - **Not under `--backlog`:** no **Drop**, no move between phases, no new phase note, no rename and no pull-in rename
   (the Pulse keys a task by its path). Phase **retire** applies unchanged, by reshuffle R5.4.
+- **A dispatch row is batched**, alone when no other member fits it, and never parked: Sessions kept reading it and none
+  queued it, so a park would leave it where they left it. An orient park so marked is reopened into its batch. The
+  record's Decided for you section names each one with the reading that marked it. The mark lifts no frozen kind and
+  no held park, and an unclear dispatch row goes to B9's grill like any other.
 - Unclear items and open forks go to B9's grill, after the start; they hold back only their own tasks. A row whose
   `unclear` reads `rewrite` is unclear whatever its body says, and B9 rewrites it as reshuffle R2's **A task taken out
   twice** does.

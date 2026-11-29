@@ -10,7 +10,8 @@ Verbs:
   sweep --area <note> [--json]
       The area's Backlog, read at one instant: `read_at` (Melbourne time, microseconds, taken before the first read),
       one row per member, `projects[]` (each with its `repos:` and its `` Local: `<path>` `` lines, `local`, the two
-      places B5 roots a parallel fork from), `excluded[]` and the declared trigger's read. Writes nothing.
+      places B5 roots a parallel fork from), `excluded[]`, the declared trigger's read and `dispatch`, the weekly
+      reading its rows' dispatch marks come from. Writes nothing.
   park --area <note> --task <t> --reason <r> [--today D]
       `status: parked`, a `parked-by: backlog-orient <D>` line just below `status:`, and the Notes line
       `- <D> parked by the Backlog orient: <r>`. A task the orient already parked is `[no-change]`. Also refused, by
@@ -81,7 +82,13 @@ member project it names is the area note itself); `inFlight` (estate-scan.py's i
 then sweep again), `needs you` (a task taken out three or more times, `taken_out_next: you`: his needs-you list holds
 it, p39-21) or null; `unclear`: `rewrite` for a task taken out twice (`taken_out_next: rewrite`, ADR 0070 d6: B9
 rewrites it from both take-outs' evidence, whatever its body says) or null; `urgent` and `stamped` (the trigger's
-`urgent[]` and `tasks` name it). `projects[]` holds
+`urgent[]` and `tasks` name it); `dispatch`: {sessions, questions} when the latest weekly reading names it a dispatch
+candidate, else null. That reading is the last `attention` line in run_record.py's reflections.jsonl (events_dir(), its
+REFLECTIONS file; loaded by path, never copied), read in file order: a re-run appends one and a closed Reflection takes
+none, so the last is the latest reading's. Its circling.dispatch holds the work items three or more Sessions touched,
+unmerged, that no rollout's record ever named and whose note carries no `rollout:` or `pr:` (attention.py's circling
+rule 3, ADR 0056 d5), matched to a row by its slug. The top-level `dispatch` is that line's {reflection, until}, both
+null with no line; a file that cannot be read adds `error`, and marks no row. `projects[]` holds
 the `project`-tagged notes under the area folder, outside Archive/ and the excludes; `excluded[]` every note under the
 folder whose stem starts with an excluded name.
 
@@ -110,6 +117,7 @@ sys.dont_write_bytecode = True
 HERE = os.path.dirname(os.path.abspath(__file__))
 NEXT_ACTION_PY = os.path.join(HERE, "next-action.py")
 ESTATE_SCAN_PY = os.path.join(HERE, "estate-scan.py")
+RUN_RECORD_PY = os.path.join(HERE, "run_record.py")
 VAULT_DEFAULT = "~/repos/obsidian"
 TASKS_DIR = os.path.join("Work", "Tasks")
 PROJECTS_DIR = os.path.join("Work", "Projects")
@@ -170,12 +178,13 @@ def _load(name, path):
     return mod
 
 
-NA = ES = None
+NA = ES = RR = None
 
 
 def load_siblings():
-    global NA, ES
-    for name, path in (("thread_next_action", NEXT_ACTION_PY), ("thread_estate_scan", ESTATE_SCAN_PY)):
+    global NA, ES, RR
+    for name, path in (("thread_next_action", NEXT_ACTION_PY), ("thread_estate_scan", ESTATE_SCAN_PY),
+                       ("thread_run_record", RUN_RECORD_PY)):
         try:
             mod = _load(name, path)
         except SystemExit:
@@ -184,8 +193,10 @@ def load_siblings():
             fail(3, "cannot load %s: %s" % (path, e))
         if name == "thread_next_action":
             NA = mod
-        else:
+        elif name == "thread_estate_scan":
             ES = mod
+        else:
+            RR = mod
     if NA.yaml is None:
         fail(3, "PyYAML is required: python3 -m pip install pyyaml")
 
@@ -799,6 +810,35 @@ def cmd_rehome(vault, args):
 
 # ---- sweep -----------------------------------------------------------------------------------------------------
 
+def dispatch_read():
+    """({slug: {sessions, questions}}, {reflection, until[, error]}): the latest weekly reading's dispatch candidates (the
+    header's `dispatch`)."""
+    head = {"reflection": None, "until": None}
+    try:
+        with open(os.path.join(RR.events_dir(), RR.REFLECTIONS + ".jsonl"), "rb") as fh:
+            raw = fh.read().split(b"\n")
+    except FileNotFoundError:
+        return {}, head
+    except (OSError, ValueError) as e:  # ValueError: an events directory run_record cannot resolve
+        return {}, dict(head, error=str(e))
+    last = None
+    for line in raw:
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(d, dict) and d.get("kind") == "attention":
+            last = d
+    if last is None:
+        return {}, head
+    circ = last.get("circling") if isinstance(last.get("circling"), dict) else {}
+    named = {}
+    for x in circ.get("dispatch") or []:
+        if isinstance(x, dict) and isinstance(x.get("slug"), str):
+            named.setdefault(x["slug"], {"sessions": x.get("sessions"), "questions": x.get("questions")})
+    return named, {"reflection": last.get("reflection"), "until": last.get("until")}
+
+
 def cmd_sweep(vault, args):
     read_at = now_mel()
     area = Area(vault, args.area)
@@ -809,6 +849,7 @@ def cmd_sweep(vault, args):
         trig = {"declared": True, "path": area.trigger_path(None), "error": str(e)}
     urgent = {u.get("task") for u in trig.get("urgent") or []}
     stamped = set(trig.get("tasks") or [])
+    named, dispatch = dispatch_read()
     rows = []
     for rel, m in members.items():
         f = m.fields
@@ -819,7 +860,8 @@ def cmd_sweep(vault, args):
                      "unclear": "rewrite" if m.taken_out_next == TAKEN_OUT_REWRITE else None,
                      "urgent": posix(rel) in urgent,
                      "stamped": posix(rel) in stamped, "priority": unquote(f.get("priority", "")) or None,
-                     "workDepth": unquote(f.get("work_depth", "")) or None, "phase": unquote(f.get("phase", "")) or None})
+                     "workDepth": unquote(f.get("work_depth", "")) or None, "phase": unquote(f.get("phase", "")) or None,
+                     "dispatch": named.get(m.slug)})
     projects, excluded = [], []
     for rel, stem, lines, local in area.notes:
         if area.excluded(stem):
@@ -832,7 +874,7 @@ def cmd_sweep(vault, args):
                          "repos": fm_list(lines, "repos"), "local": local})
     out = {"schema": 1, "area": {"note": posix(area.rel), "name": area.stem, "folder": posix(area.folder)},
            "read_at": read_at.isoformat(timespec="microseconds"), "excludes": area.excludes, "rows": rows,
-           "projects": projects, "excluded": excluded, "trigger": trig}
+           "projects": projects, "excluded": excluded, "trigger": trig, "dispatch": dispatch}
     if args.json:
         return out
     lines = ["read_at %s" % out["read_at"]]
@@ -840,10 +882,12 @@ def cmd_sweep(vault, args):
         lines.append("\t".join(["row", r["task"], r["status"] or "-", r["park"] or "-",
                                 "area-only" if r["areaOnly"] else "homed", "in-flight" if r["inFlight"] else "-",
                                 r["frozen"] or "-", "urgent" if r["urgent"] else "-",
-                                "stamped" if r["stamped"] else "-", "unclear:" + r["unclear"] if r["unclear"] else "-"]))
+                                "stamped" if r["stamped"] else "-", "unclear:" + r["unclear"] if r["unclear"] else "-",
+                                "dispatch" if r["dispatch"] else "-"]))
     lines += ["project\t%s\t%s" % (p["name"], p["note"]) for p in projects]
     lines += ["excluded\t%s\t%s" % (p["name"], p["note"]) for p in excluded]
     lines.append(trig.get("line") or "trigger %s" % json.dumps(trig, ensure_ascii=False))
+    lines.append("dispatch %s" % json.dumps(dispatch, ensure_ascii=False))
     return lines
 
 

@@ -4,6 +4,7 @@
 //   (a)  sweep: exactly the Backlog the Pulse's line rules give, every row's fields, projects[] and excluded[], no write;
 //   (a2) sweep's set equals an oracle written here from those rules (fm_lines, fm_list, link_names, the status line);
 //   (a3) a task taken out twice reads `unclear: rewrite`, three times `frozen: needs you` (p39-21);
+//   (a4) a row the latest weekly reading's `attention` line names in circling.dispatch reads `dispatch` (p56-4);
 //   (b)  park: only `status:`, the inserted `parked-by:` and one Notes line change; every shared refusal, and B3's
 //        urgent, `priority: high` and `work_depth: deep`, is exit 2, one stderr line and a byte-identical vault; a
 //        BOM+CRLF note keeps both;
@@ -36,6 +37,8 @@ base.PYTHONUSERBASE ??= spawnSync('python3', ['-c', 'import site; print(site.get
 
 const S = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'backlog-orient-')))
 after(() => fs.rmSync(S, { recursive: true, force: true }))
+base.THREAD_EVENTS_DIR = path.join(S, 'events') // the Run record sweep reads its dispatch marks from: none, unless a case sets its own
+delete base.XDG_STATE_HOME
 
 const write = (p, text) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, text) }
 const fm = (lines, body = '\n# Note\n') => `---\n${lines}\n---\n${body}`
@@ -249,6 +252,23 @@ test('(a3) sweep lists a task taken out twice as unclear (rewrite), and one take
   const rows = Object.fromEntries(sweep(c).rows.map((r) => [r.task, r]))
   assert.deepEqual(['x-twice', 'x-thrice', 'x-rewritten', 't-inline'].map((t) => [rows[t].unclear, rows[t].frozen]),
     [['rewrite', null], [null, 'needs you'], [null, null], [null, null]])
+})
+
+// ---- (a4) the weekly reading's dispatch candidates (p56-4, ADR 0056 d5) -----------------------------------------------
+test('(a4) sweep marks a row the latest attention line names in circling.dispatch; an earlier line marks nothing', () => {
+  const c = copyVault('a4')
+  const ev = path.join(c.dir, 'events')
+  const att = (reflection, until, dispatch) => JSON.stringify({ v: 1, kind: 'attention', reflection, until, circling: { W1: [], W2: [], dispatch } })
+  write(path.join(ev, 'reflections.jsonl'), [att('r-1', '2026-11-15T13:00:00.000Z', [{ slug: 't-area', sessions: 3, questions: 0 }]), '{"torn',
+    att('r-2', '2026-11-22T13:00:00.000Z', [{ slug: 't-inline', sessions: 4, questions: 1 }, { slug: 'c-chorus', sessions: 3, questions: 0 }]),
+    JSON.stringify({ v: 1, kind: 'watch', reflection: 'r-2' }), ''].join('\n'))
+  const r = run(c, ['sweep', '--area', AREA, '--json'], { env: { THREAD_EVENTS_DIR: ev } })
+  assert.equal(r.status, 0, r.stderr)
+  const out = JSON.parse(r.stdout)
+  assert.deepEqual(out.dispatch, { reflection: 'r-2', until: '2026-11-22T13:00:00.000Z' })
+  assert.deepEqual(out.rows.filter((x) => x.dispatch).map((x) => [x.task, x.dispatch]), [['t-inline', { sessions: 4, questions: 1 }]])
+  const none = sweep(c)
+  assert.deepEqual([none.dispatch, none.rows.filter((x) => x.dispatch)], [{ reflection: null, until: null }, []], 'no record: no row is marked')
 })
 
 // ---- (b) park ---------------------------------------------------------------------------------------------------------

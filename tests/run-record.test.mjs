@@ -1239,7 +1239,8 @@ const ATT = { reflection: RID, since: '2026-10-20T13:00:00.000Z', until: '2026-1
   trails: { count: 2, rounds: 7, codeRounds: 6, findings: 20, regression: 5, engineStops: 0,
     docsOnly: { trails: 1, rounds: 2 }, longest: [{ label: '#211', rounds: 5, docsOnly: false }] },
   waits: [{ rollout: 'r', ask: '2026-10-20T13:00:00.000Z', scheduled: '2026-10-20T13:00:00.000Z', started: null, hours: 120, scheduleHours: 120, open: true }],
-  circling: { W1: [{ slug: 'a-task', sessions: 3, questions: 2 }], W2: [{ slug: 'r', sessions: 1, questions: 0, hours: 60 }] } }
+  circling: { W1: [{ slug: 'a-task', sessions: 3, questions: 2 }], W2: [{ slug: 'r', sessions: 1, questions: 0, hours: 60 }],
+    dispatch: [{ slug: 'b-task', sessions: 4, questions: 0 }] } }
 
 test('attention (p30-7) lands in reflections.jsonl as v 1, rollout and task null; a watch takes circling', (t) => {
   const home = tmpHome(t)
@@ -1251,7 +1252,7 @@ test('attention (p30-7) lands in reflections.jsonl as v 1, rollout and task null
   for (const rule of ['W1', 'W2']) emitOk(home, ['--kind', 'watch', '--json', JSON.stringify({ ...k.watch, circling: rule })], { env: EV(home) })
   assert.deepEqual(listing(ev(home)), ['reflections.jsonl'])
   const all = lines(path.join(ev(home), 'reflections.jsonl'))
-  assert.deepEqual(all.map((l) => [l.v, l.rollout, l.task, l.kind, l.kind === 'watch' ? l.circling : Object.keys(l.circling ?? {})]), [[1, null, null, 'attention', ['W1', 'W2']], [1, null, null, 'attention', []],
+  assert.deepEqual(all.map((l) => [l.v, l.rollout, l.task, l.kind, l.kind === 'watch' ? l.circling : Object.keys(l.circling ?? {})]), [[1, null, null, 'attention', ['W1', 'W2', 'dispatch']], [1, null, null, 'attention', []],
     [1, null, null, 'watch', 'W1'], [1, null, null, 'watch', 'W2']])
 })
 
@@ -1285,6 +1286,7 @@ test('attention and a circling watch are refused, exit 2 and nothing written, wh
     ['a circling slug that is no slug', 'attention', { ...ATT, circling: { W2: [{ slug: 'Rollouts', sessions: 1, questions: 0, hours: 50 }] } }],
     ['a reserved circling slug', 'attention', { ...ATT, circling: { W1: [{ slug: 'tunings', sessions: 3, questions: 0 }] } }],
     ['readings on the line', 'attention', { ...ATT, circling: { ...ATT.circling, readings: ['abcdef12'] } }],
+    ['seventeen dispatch items', 'attention', { ...ATT, circling: { dispatch: Array.from({ length: 17 }, (_x, i) => ({ slug: `d${i}`, sessions: 3, questions: 0 })) } }],
     ['since after until', 'attention', { ...ATT, since: '2026-10-26T00:00:00.000Z' }],
     ['an attention line with a rollout', 'attention', ATT, ['--rollout', 'r']],
     ['a watch circling W3', 'watch', { ...k.watch, circling: 'W3' }],
