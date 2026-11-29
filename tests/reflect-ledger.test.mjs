@@ -8,6 +8,7 @@
 // hermetic.
 // Reach (tests/fast-tier.map): each part names every script the unsplit file named, so each runs on the changes it
 // did: contract-text.mjs land.sh ledger.py reflect-due.py reflect.py run_record.py score.py tune.py.
+// This part also names reconcile-rollout.py (its NOT_LIVE_KINDS, which ledger.py's must match), so it is on that hub's line.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -19,6 +20,7 @@ import { root, LEDGER, RUN_RECORD, setup, reflect, ok, refused, rlines, tl, emit
   closeLine, suite, SHA } from './lib/reflect-ledger-fixtures.mjs'
 
 const EXECUTE_SKILL = path.join(root, 'skills', 'execute', 'SKILL.md')
+const RECONCILE = path.join(root, 'skills', 'execute', 'scripts', 'reconcile-rollout.py')
 
 // ---- L1: the ledger sums fixture records across rollouts by class and ranks them ------------------------------------
 
@@ -128,11 +130,15 @@ const holding = (from, to) => [[from, 'lane-taken', 'x', {}], [to, 'lane-freed',
 const byTs = (...parts) => parts.flat().sort((x, y) => Date.parse(x[0]) - Date.parse(y[0]))
 const sleep = (at, wake, written) => [[written, 'stopped', null, { cause: 'mac-sleep', inferred: true, calls: [], at, wake }], beat(written)]
 const ci = (seconds) => [D('03:00'), 'ci-headroom', 'x', { repo: 'o/r', pr: 1, job: 'test', seconds, conclusion: 'success', timeoutMinutes: null, limitSource: 'unread' }]
-const lead = (by) => [[D('01:00'), 'suite-started', 'x', { ...suite(1, by, by === 'task' ? 'agent' : 'lead'), sha: SHA, dirty: false }],
-  [D('02:30'), 'suite-ended', 'x', { ...suite(1, by, by === 'task' ? 'agent' : 'lead'), outcome: 'green', seconds: 5400, rc: 0 }]]
+// A suite `by` from `from` to `to` (a task's is its agent's, the rest the lead's), `more` its suite-started's extra fields.
+const lead = (by, from = D('01:00'), to = D('02:30'), more = {}) => {
+  const su = suite(1, by, by === 'task' ? 'agent' : 'lead')
+  return [[from, 'suite-started', 'x', { ...su, sha: SHA, dirty: false, ...more }],
+    [to, 'suite-ended', 'x', { ...su, outcome: 'green', seconds: (Date.parse(to) - Date.parse(from)) / 1000, rc: 0 }]]
+}
 const NONE = { 'stalls/lead-absent': 0 }
 
-test('A1-A3, A6: a lane held 6 h with no line is 6 h of stalls/lead-absent; a heartbeat, a recorded stop, a CI run or the lead\'s own suite covers its part, and only a piece over 40 minutes is an absence', (t) => {
+test('A1-A3, A6: a lane held 6 h with no line is 6 h of stalls/lead-absent; a heartbeat, a recorded stop, a CI run or the lead\'s own suite and its slot wait covers its part, and only a piece over 40 minutes is an absence', (t) => {
   const h = setup(t)
   const lane6 = byTs(slot('x', D('00:00'), D('01:00')), holding(D('01:00'), D('07:00')))
   const lane2 = byTs(slot('x', D('00:00'), D('01:00')), holding(D('01:00'), D('03:00')))
@@ -147,6 +153,9 @@ test('A1-A3, A6: a lane held 6 h with no line is 6 h of stalls/lead-absent; a he
     ['a3-ci-null', byTs(lane2, [ci(null)]), { 'stalls/lead-absent': 2, 'lane-bound/lane': 0 }, [2]],
     ['a3-suite-lead', byTs(lane2, lead('integration')), { 'lane-bound/lane': 2, 'rework/integration': 0, ...NONE }, []],
     ['a3-suite-agent', byTs(lane2, lead('task')), { 'stalls/lead-absent': 2, 'lane-bound/lane': 0 }, [2]],
+    // the hour the lead's suite waited on a verify slot is the Mac's load, never also a lead that is gone
+    ['a3-suite-waited', byTs(lane2, lead('integration', D('02:00'), D('02:30'), { waited: 3600 })),
+      { 'lane-bound/lane': 2, 'load/slot-wait': 1, ...NONE }, []],
     // a sleep inside the gap keeps its own cause, and the 15 minutes either side of it are no absence
     ['a6-lane-sleep', byTs(slot('x', D('00:00'), D('01:00')), holding(D('01:00'), D('04:00')), sleep(D('01:15'), D('03:45'), D('04:00'))),
       { 'stalls/mac-sleep': 2.5, 'lane-bound/lane': 0.5, ...NONE }, []],
@@ -170,6 +179,14 @@ test('A4-A6: a not-running stretch under a Mac-wide hold with no line for 6 h is
   ]
   plant(h, cases)
   priced(ledgerCli(h, LSINCE, LUNTIL), cases)
+})
+
+// The stop model's sign of the lead's life has one copy, reconcile-rollout.py's NOT_LIVE_KINDS; ledger.py's absent-lead
+// reading keeps its own, and the two must hold the same kinds.
+test('ledger.py\'s NOT_LIVE_KINDS is reconcile-rollout.py\'s, the stop model\'s one copy', (t) => {
+  const h = setup(t)
+  const kinds = (script) => py(h, script, 'sorted(m.NOT_LIVE_KINDS)')
+  assert.deepEqual(kinds(LEDGER), kinds(RECONCILE))
 })
 
 // CLAUDE.md's review rule 2: a silence's bounds come from the whole record, and only its part inside the window is priced.

@@ -40,16 +40,20 @@ The model. The ledger prices the hours each cause class cost, ranked by cause, n
   only gates left, so it is priced as stalls/gate.
 - The absent lead (p57-1). A sign of the lead's life is any record line but NOT_LIVE_KINDS and an inferred `stopped`
   line, a line stamped at its call's end counting at its `reconciledAt` when that is later: run_record's stop model, as
-  reconcile-rollout.py's _stop_state reads it (its NOT_LIVE_KINDS is the one copy; tests/run-record.test.mjs pins that
-  this one agrees). A gap runs between two consecutive signs of life in the whole record, or from the last one to the
-  live span's end when that is later. The cover comes out of every gap: the recorded stop spans (stop_spans(), every
-  cause), each CI job a ci-headroom line names ([ts - seconds, ts], seconds an int above 0) and each run of the lead's own
-  suites (LEAD_SUITES: integration, race and completion). A silence (silences()) is a piece of a gap left after the cover
-  that is itself longer than ABSENT_BOUND (40 minutes, two heartbeat ticks). So a recorded stop is no absence: it keeps
-  its own cause, and the pieces beside it count only when each is longer than the bound. What the CI cover cannot see: a
-  CI wait that ends without a merge (a red run, a ci-timeout) writes no ci-headroom line and is covered only by the
-  lead's other lines, and the cover's start, ts - seconds, is an estimate (a line written late covers up to its seconds
-  of a real silence). A silence is priced stalls/lead-absent, each piece also a `lead-absent` lead, in two places only:
+  reconcile-rollout.py's _stop_state reads it (its NOT_LIVE_KINDS is the one copy; tests/reflect-ledger.test.mjs pins
+  that this one agrees). A gap runs between two consecutive signs of life in the whole record, or from the last one to
+  the live span's end when that is later. The cover comes out of every gap: the recorded stop spans (stop_spans(), every
+  cause), each CI job a ci-headroom line names ([ts - seconds, ts], seconds an int above 0) and, for each of the lead's
+  own suites (LEAD_SUITES: integration, race and completion), its run and the verify-slot wait before it (wait_span(),
+  the span load/slot-wait prices: verify-slot.py writes suite-started only once it holds a slot, so a lead waiting on
+  one writes nothing). A silence (silences()) is a piece of a gap left after the cover that is itself longer than
+  ABSENT_BOUND (40 minutes, two heartbeat ticks). So a recorded stop is no absence: it keeps its own cause, and the
+  pieces beside it count only when each is longer than the bound. What the CI cover cannot see: a CI wait that ends
+  without a merge (a red run, a ci-timeout) writes no ci-headroom line and is covered only by the lead's other lines,
+  and the cover's start, ts - seconds, is an estimate (a line written late covers up to its seconds of a real silence).
+  What the suite cover cannot see: a suite can outlive its lead (which is why a suite-ended is no sign of life), so a
+  lead that died right after launching its own verify has that suite's run and slot wait taken out of its silence. A
+  silence is priced stalls/lead-absent, each piece also a `lead-absent` lead, in two places only:
   the lane (below), and a not-running stretch an ABSENT_MARKERS marker labels. The brief's "an idle-slots marker" is read
   as those five Mac-wide holds (score.py's MAC_HOLDS: hold-trickle, hold-away-cap, hold-heat, hold-quota,
   hold-last-start), since execute's away.md says a lead never halts under one; under any other marker a lead may halt,
@@ -222,7 +226,7 @@ HALT_WAITS = (("nothing can start:", None), ("RACE undecided:", "hold-race"), ("
 # The idle-slots reasons a not-running stretch takes as a stall (a hold marker no hold-started pairs included).
 STALL_MARKERS = ("hold-trickle", "hold-away-cap", "hold-merge", "hold-git-env", "hold-race")
 # p57-1, the absent lead. A line that is no sign of the lead's life (reconcile-rollout.py's NOT_LIVE_KINDS, the one copy:
-# tests/run-record.test.mjs pins that this one agrees); an inferred stopped line is none either (live_times).
+# tests/reflect-ledger.test.mjs pins that this one agrees); an inferred stopped line is none either (live_times).
 NOT_LIVE_KINDS = SCORE.NIGHT_KINDS + ("suite-ended", "call-journal", "role-call")
 # A piece of a gap with no sign of life, outside every recorded stop and wait, longer than this is an absent lead's
 # silence: two heartbeat ticks, score.py's own bound on a Mac-wide hold marker.
@@ -516,6 +520,16 @@ def run_span(su):
     return [(su["end"] - int(round(secs * 1000)), su["end"])]
 
 
+def wait_span(su):
+    """A suite's verify-slot wait as [(a, b)]: its `waited` seconds before its suite-started, or before a suite-ended that
+    never started (a noslot or a heat); [] with no wait above 0."""
+    w = su["waited"]
+    at = su["start"] if su["start"] is not None else su["end"]
+    if not _num(w) or w <= 0 or at is None:
+        return []
+    return [(at - int(round(w * 1000)), at)]
+
+
 # ---- the absent lead (p57-1) ------------------------------------------------------------------------------------------
 
 def live_times(lines):
@@ -531,31 +545,33 @@ def live_times(lines):
     return sorted(out)
 
 
-def waits(lines):
+def waits(lines, suites):
     """The lead's recorded waits that write no line while they run, unioned: each ci-headroom line's CI job, [ts - seconds,
-    ts] for an int seconds above 0, and each of the lead's own suites' run (LEAD_SUITES, run_span)."""
+    ts] for an int seconds above 0, and, for each of the lead's own suites (LEAD_SUITES) in `suites` (pair_suites(lines)),
+    its run (run_span) and the verify-slot wait before it (wait_span)."""
     iv = []
     for t, _n, d in lines:
         s = d.get("seconds")
         if d.get("kind") == "ci-headroom" and isinstance(s, int) and not isinstance(s, bool) and s > 0:
             iv.append((t - s * 1000, t))
-    for su in pair_suites(lines):
+    for su in suites:
         if su["by"] in LEAD_SUITES:
-            iv += run_span(su)
+            iv += run_span(su) + wait_span(su)
     return union(iv)
 
 
-def silences(lines, hi, stops):
+def silences(lines, hi, stops, suites):
     """The absent lead's silences over the whole record (the module docstring's rule), unioned: each gap between two
     consecutive signs of life, or from the last to hi when hi is later, less the cover (the recorded stop spans `stops`,
-    every cause, and waits()), keeping each piece longer than ABSENT_BOUND. [] when the record holds no sign of life."""
+    every cause, and waits() over `suites`, pair_suites(lines)), keeping each piece longer than ABSENT_BOUND. [] when the
+    record holds no sign of life."""
     times = live_times(lines)
     if not times:
         return []
     gaps = list(zip(times, times[1:]))
     if hi > times[-1]:
         gaps.append((times[-1], hi))
-    cover = union(waits(lines) + [(s["start"], s["end"]) for s in stops])
+    cover = union(waits(lines, suites) + [(s["start"], s["end"]) for s in stops])
     out = []
     for a, b in gaps:
         if b - a > ABSENT_BOUND:
@@ -700,16 +716,13 @@ def measure(slug, lines, since, until, is_live):
     for su in suites:
         if su["by"] == "completion":
             continue  # a completion suite belongs to no class
-        w = su["waited"]
-        at = su["start"] if su["start"] is not None else su["end"]
-        if _num(w) and w > 0 and at is not None:
-            m.add("load", "slot-wait", clean([(at - int(round(w * 1000)), at)]))
+        m.add("load", "slot-wait", clean(wait_span(su)))
         if su["outcome"] in ("heat", "timeout"):
             m.add("load", su["outcome"], clean(run_span(su)))
         if su["start"] is not None and su["end"] is None and since <= su["start"] <= until:
             m.count("suite-unfinished")
     # p57-1: the absent lead's silences, over the whole record, priced below only where they meet the window
-    absent = silences(lines, hi, stops)
+    absent = silences(lines, hi, stops, suites)
     # the lane, less every stall span, pauses and rework; an absent lead's silence in it is stalls/lead-absent
     # ADR 0064: an origin yield's gap is lane time too (the rollout waited on the origin's one lane), so it is priced here
     # and subtracted from the remainder with the holdings, never read as stalls or unexplained
