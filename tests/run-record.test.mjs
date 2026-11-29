@@ -1713,10 +1713,14 @@ test('the ledger kinds (p29-10) land in <rollout>.jsonl as v 1 with their fields
   emit('t', 'suite-ended', { suite: SUITE, by: 'race', runner: 'lead', outcome: 'timeout', seconds: 1800, rc: 124, timeout: 1800, step: 'verifier', failing: [] })
   emit('t', 'base-moved', MOVED)
   emit('t', 'base-moved', { ...MOVED, inertOnly: null, error: 'git fetch origin master failed: exit 128', movers: [], moversTotal: 0 })
+  // p57-4: a refused Login, inferred from the lead's transcript, and the entry that resumes from it
+  emit(null, 'stopped', { cause: 'login-refused', inferred: true, at: '2026-11-07T05:57:12.000Z', calls: CALLS, reason: 'a payment is past due' })
+  emit(null, 'lead-entry', { by: 'heartbeat', stop: 'login-refused' })
   const all = lines(path.join(ev(home), 'r.jsonl'))
   assert.deepEqual(all.map((l) => [l.v, l.kind, l.task]), [[1, 'stopped', null], [1, 'stopped', null], [1, 'stopped', null], [1, 'stopped', null],
     [1, 'lead-entry', null], [1, 'lead-entry', null], [1, 'suite-started', 't'], [1, 'suite-ended', 't'], [1, 'suite-started', null],
-    [1, 'suite-ended', 't'], [1, 'suite-ended', 't'], [1, 'base-moved', 't'], [1, 'base-moved', 't']])
+    [1, 'suite-ended', 't'], [1, 'suite-ended', 't'], [1, 'base-moved', 't'], [1, 'base-moved', 't'], [1, 'stopped', null], [1, 'lead-entry', null]])
+  assert.deepEqual([all[13].cause, all[13].reason, all[14].stop], ['login-refused', 'a payment is past due', 'login-refused'])
   assert.deepEqual([all[0].calls, all[0].inferred, all[0].reason], [CALLS, false, "Login at its week's line"])
   assert.deepEqual([all[1].at, all[1].wake, all[2].boot, all[3].calls.length], [SLEEP.at, SLEEP.wake, '2026-10-26T12:00:00.123Z', 64])
   assert.deepEqual([all[4].by, all[4].session, all[4].stop, 'stop' in all[5]], ['stage', 'sess-1', 'usage-limit', false])
@@ -1756,6 +1760,8 @@ test('the ledger kinds are refused, exit 2 and nothing written, when malformed',
     ['stopped', 'a call with a bad call', { ...STOP, calls: [{ task: 'a', call: 'merge' }] }],
     ['stopped', 'a call with an unknown key', { ...STOP, calls: [{ task: 'a', slot: 1 }] }],
     ['stopped', 'boot on a dead-lead', { cause: 'dead-lead', inferred: true, at: '2026-10-26T10:00:00Z', boot: '2026-10-26T11:00:00Z', calls: [] }],
+    ['stopped', 'boot on a login-refused', { cause: 'login-refused', inferred: true, at: '2026-10-26T10:00:00Z', boot: '2026-10-26T11:00:00Z', calls: [] }],
+    ['stopped', 'wake on a login-refused', { cause: 'login-refused', inferred: true, at: '2026-10-26T10:00:00Z', wake: '2026-10-26T11:00:00Z', calls: [] }],
     ['stopped', 'wake missing on a mac-sleep', drop(SLEEP, 'wake')],
     ['stopped', 'wake on a halt', { cause: 'halt', inferred: false, wake: '2026-10-26T11:00:00Z', calls: [] }],
     ['stopped', 'at after wake', { ...SLEEP, at: '2026-10-26T21:00:00Z' }],

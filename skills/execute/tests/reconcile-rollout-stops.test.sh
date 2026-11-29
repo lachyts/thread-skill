@@ -16,6 +16,7 @@
 #   E14 another session's entry, then the live lead's heartbeat: one dead-lead, never a
 #   second   E14b a heartbeat in a session other than the last entry's infers no dead-lead   E15 (p28-4) record-entry
 #   renews the lead's lease; --dry-run, a skip and the guard write none, and a lease it cannot write only warns
+#   E16 (p57-4) a refused Login's run of 401, 402 or 403 lines in the lead's transcript: a login-refused stop
 #   P1 sleep_spans on a pmset-shaped log, and machine_times' kern.sleeptime fallback.
 # This suite reads the record, so it keeps its own THREAD_EVENTS_DIR and ignores THREAD_TEST_EVENTS_DIR.
 set -uo pipefail
@@ -378,6 +379,104 @@ ok "$(wc -l < "$TMP/e15.err" | tr -d ' ')" 1 "E15: … with exactly one stderr l
 has "$(cat "$TMP/e15.err")" "lease: warning: cannot write ~/.config/thread/leases/e15c.json: " "E15: … the lease's warning"
 ok "$out" "e15c: lead-entry by=stage" "E15: … and the entry is still written"
 ok "$(seq e15c)" '["lead-entry:-"]' "E15: … in the record"
+
+echo "== E16. (p57-4) a refused Login: a run of refusals in the lead's transcript is a login-refused stop"
+CFG="$TMP/cfg"   # each case's CLAUDE_CONFIG_DIR: its transcripts under projects/<dir>/<session>.jsonl
+REFUSAL="Claude Code can't use your Claude subscription, usually because a payment is past due · Pay or renew"
+tr16() {  # tr16 <dir> <session> <status> <ts>...: API error lines in that session's transcript, one per ts
+  python3 - "$CFG/projects/$1/$2.jsonl" "$3" "$REFUSAL" "${@:4}" <<'PY'
+import json, os, sys
+path, status, text, stamps = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4:]
+os.makedirs(os.path.dirname(path), exist_ok=True)
+with open(path, "a") as f:
+    f.write(json.dumps({"type": "user", "timestamp": stamps[0], "message": {"content": "isApiErrorMessage quoted"}}) + "\n")
+    for ts in stamps:
+        f.write(json.dumps({"type": "assistant", "isApiErrorMessage": True, "apiErrorStatus": status, "isSidechain": False,
+                            "error": "oauth_org_not_allowed", "timestamp": ts,
+                            "message": {"role": "assistant", "content": [{"type": "text", "text": text}]}}) + "\n")
+PY
+}
+base16() {  # base16 <ro> <session>: lead <session> enters at 05:40Z and takes a's Slot at 05:45Z
+  mkro "$1"
+  em "$1" lead-entry - "{\"by\":\"stage\",\"session\":\"$2\"}" 2026-11-07T05:40:00Z
+  em "$1" slot-taken a "{\"settings\":$S}" 2026-11-07T05:45:00Z
+  em "$1" run-bound a '{"runId":"wf_a1","journalDir":"/j","call":"task"}' 2026-11-07T05:45:05Z
+}
+ent16() { CLAUDE_CONFIG_DIR="$CFG" ent "$@"; }
+stop16() { q "$1" '[[d["cause"], d["inferred"], d["at"], d.get("reason", "")[:40], d["calls"]] for d in L if d["kind"] == "stopped"]'; }
+# (a) the 2026-11-07 shape: the lead's every tick refused from 05:57Z to 22:23Z, then an entry at 22:33Z
+for by in stage heartbeat; do
+  base16 "e16a-$by" "S16a-$by"
+  tr16 x "S16a-$by" 403 2026-11-07T05:57:12.000Z 2026-11-07T06:17:12.000Z 2026-11-07T14:00:00.000Z 2026-11-07T22:23:00.000Z
+  out=$(ent16 "e16a-$by" --by "$by" --session "S16a-$by" --now 2026-11-07T22:33:00Z)
+  ok "$out" "e16a-$by: stopped login-refused (inferred, at 2026-11-07T05:57:12.000Z); lead-entry by=$by stop=login-refused" \
+    "E16a: --by $by: a login-refused stop at the first refusal, then its resume"
+  ok "$(stop16 "e16a-$by")" "[[\"login-refused\",true,\"2026-11-07T05:57:12.000Z\",\"Claude Code can't use your Claude subscr\",[{\"task\":\"a\",\"runId\":\"wf_a1\",\"call\":\"task\"}]]]" \
+    "E16a: --by $by: inferred, its text as reason, the call in flight at it"
+done
+# (b) the boundary: one refusal, or two 14 min 59 s apart, is no stop; 15 min 00 s and 20 min 00.08 s are
+for c in "one 2026-11-07T06:00:00.000Z" "short 2026-11-07T06:00:00.000Z 2026-11-07T06:14:59.000Z" \
+         "exact 2026-11-07T06:00:00.000Z 2026-11-07T06:15:00.000Z" "long 2026-11-07T06:00:00.000Z 2026-11-07T06:20:00.080Z"; do
+  set -- $c; name=$1; shift
+  base16 "e16b-$name" "S16b-$name"; tr16 x "S16b-$name" 403 "$@"
+  ent16 "e16b-$name" --by heartbeat --session "S16b-$name" --now 2026-11-07T07:00:00Z >/dev/null
+done
+ok "$(seq e16b-one)/$(seq e16b-short)" '["lead-entry:-","slot-taken:-","run-bound:-","lead-entry:-"]/["lead-entry:-","slot-taken:-","run-bound:-","lead-entry:-"]' \
+  "E16b: one refusal, or a run under 15 minutes: a plain entry"
+tail2() { seq "$1" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)[-2:]))'; }
+ok "$(tail2 e16b-exact)/$(tail2 e16b-long)" '["stopped:login-refused:inf", "lead-entry:login-refused"]/["stopped:login-refused:inf", "lead-entry:login-refused"]' \
+  "E16b: a run of exactly 15 minutes, or 20 min 00.08 s: inferred"
+# (c) a 429 or a 529 is a limit or an outage, never a refusal
+for st in 429 529; do
+  base16 "e16c-$st" "S16c-$st"; tr16 x "S16c-$st" "$st" 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
+  ok "$(ent16 "e16c-$st" --by heartbeat --session "S16c-$st" --now 2026-11-07T07:00:00Z)" "e16c-$st: lead-entry by=heartbeat" "E16c: status $st: a plain entry"
+done
+# (d) refusals before the last lead-entry are another entry's
+base16 e16d S16d; tr16 x S16d 403 2026-11-07T05:00:00.000Z 2026-11-07T05:30:00.000Z
+ok "$(ent16 e16d --by heartbeat --session S16d --now 2026-11-07T07:00:00Z)" "e16d: lead-entry by=heartbeat" "E16d: refusals before the last lead-entry: a plain entry"
+# (e) a live line inside the run: the stop starts at the first refusal after it
+base16 e16e S16e; em e16e slot-freed a '{"outcome":"ready"}' 2026-11-07T06:30:00Z
+tr16 x S16e 403 2026-11-07T06:00:00.000Z 2026-11-07T06:20:00.000Z 2026-11-07T06:40:00.000Z 2026-11-07T07:00:00.000Z
+ent16 e16e --by heartbeat --session S16e --now 2026-11-07T07:30:00Z >/dev/null
+ok "$(q e16e '[d["at"] for d in L if d["kind"] == "stopped"]')" '["2026-11-07T06:40:00.000Z"]' "E16e: at is the first refusal after the live line"
+# (f) a new session entering while the old session's transcript holds the run: login-refused, never dead-lead
+base16 e16f S16f; tr16 x S16f 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
+ok "$(ent16 e16f --by stage --session S16f-new --now 2026-11-07T07:00:00Z)" "e16f: stopped login-refused (inferred, at 2026-11-07T06:00:00.000Z); lead-entry by=stage stop=login-refused" \
+  "E16f: the old session's refusals, a new session's entry: login-refused, not dead-lead"
+# (h) the same session id under two project dirs: no one transcript, no inference
+base16 e16h S16h; tr16 x S16h 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z; tr16 y S16h 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
+ok "$(ent16 e16h --by heartbeat --session S16h --now 2026-11-07T07:00:00Z)" "e16h: lead-entry by=heartbeat" "E16h: a session matched twice: a plain entry"
+# (i) a session id _session_ok refuses is never put in a glob: the files the unchecked globs would match are not read
+mkdir -p "$CFG/projects/z"
+for sid in '../x' 'a*b'; do
+  base16 "e16i-$([ "$sid" = 'a*b' ] && echo star || echo dots)" "$sid"
+done
+tr16 . x 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z      # projects/x.jsonl: what projects/*/../x.jsonl would match
+tr16 z aZZb 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z   # what projects/*/a*b.jsonl would match
+ok "$(ent16 e16i-dots --by heartbeat --session '../x' --now 2026-11-07T07:00:00Z)" "e16i-dots: lead-entry by=heartbeat" "E16i: session ../x: no glob, a plain entry"
+ok "$(ent16 e16i-star --by heartbeat --session 'a*b' --now 2026-11-07T07:00:00Z)" "e16i-star: lead-entry by=heartbeat" "E16i: session a*b: no glob, a plain entry"
+# (g) an entry within 30 minutes of the last one never looks for the transcript (in process: the lookup raises)
+base16 e16g S16g >/dev/null
+G16=$(python3 - "$SCRIPT" "$V/e16g.md" <<'PY'
+import contextlib, importlib.util, io, sys, types
+from datetime import datetime, timezone
+spec = importlib.util.spec_from_file_location("rr", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+def boom(_sid):
+    raise RuntimeError("opened")
+m._session_transcript = boom
+out = []
+for now in (datetime(2026, 11, 7, 6, 9, 59, tzinfo=timezone.utc), datetime(2026, 11, 7, 6, 10, tzinfo=timezone.utc)):
+    args = types.SimpleNamespace(rollout=sys.argv[2], by="heartbeat", cause=None, session="S16g", now=now, dry_run=True)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            m.cmd_record_entry(args)
+        out.append("not read")
+    except RuntimeError as e:
+        out.append(str(e))
+print(",".join(out))
+PY
+)
+ok "$G16" "not read,opened" "E16g: 29 min 59 s after the last entry the transcript is never looked for; at 30 min it is"
 
 echo "== P1. sleep_spans reads a pmset log shaped like this Mac's; machine_times falls back to kern.sleeptime"
 cat > "$TMP/pmset.txt" <<'LOG'

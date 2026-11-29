@@ -181,6 +181,24 @@ test('A4-A6: a not-running stretch under a Mac-wide hold with no line for 6 h is
   priced(ledgerCli(h, LSINCE, LUNTIL), cases)
 })
 
+// p57-4 (gap 2): a refused Login's inferred stop covers the lead's silence: x holds the lane 01:00-03:00; its Login is
+// refused from 01:10, and the entry at 02:50 infers the stop there. Control: the same entry with no stop line.
+test('R1 (p57-4): a login-refused stop is stalls/login-refused and covers the silence, so nothing is stalls/lead-absent; one before since adds nothing', (t) => {
+  const h = setup(t)
+  const refused = (d, stop = true) => byTs(slot('x', T(d, '00:00'), T(d, '01:00')), holding(T(d, '01:00'), T(d, '03:00')),
+    stop ? [[T(d, '02:50'), 'stopped', null, { cause: 'login-refused', inferred: true, calls: [], at: T(d, '01:10'), reason: 'a payment is past due' }]] : [],
+    [[T(d, '02:50'), 'lead-entry', null, { by: 'heartbeat', ...(stop ? { stop: 'login-refused' } : {}) }]])
+  const cases = [
+    ['r-refused', refused('06'), { 'stalls/login-refused': 1.667, 'lane-bound/lane': 0.334, ...NONE }, []],
+    ['r-control', refused('06', false), { 'stalls/login-refused': 0, 'stalls/lead-absent': 1.833, 'lane-bound/lane': 0.167 }, [1.833]],
+  ]
+  plant(h, cases)
+  priced(ledgerCli(h, LSINCE, LUNTIL), cases)
+  const w = setup(t)
+  plant(w, [['r-before', refused('04')]])
+  assert.deepEqual(ledgerCli(w, LSINCE, LUNTIL).row.hours, H0, 'a login-refused stop before since adds nothing')
+})
+
 // The stop model's sign of the lead's life has one copy, reconcile-rollout.py's NOT_LIVE_KINDS; ledger.py's absent-lead
 // reading keeps its own, and the two must hold the same kinds.
 test('ledger.py\'s NOT_LIVE_KINDS is reconcile-rollout.py\'s, the stop model\'s one copy', (t) => {

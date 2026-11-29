@@ -1857,7 +1857,7 @@ through time, from attention to merged PRs. Terms only — no implementation.
   Hard: stop now; worktrees keep the work. _Avoid_: suspend, halt, abort.
 - **Stop** — the run halting for a cause other than Lachy's **Pause**: a
   usage limit, a dead lead, a Mac restart or sleep, a § 7 halt, a Watchdog
-  recovery. The Run record keeps each as its own kind, never a pause: logged
+  recovery, a Login its billing refused (p57-4). The Run record keeps each as its own kind, never a pause: logged
   live when a process saw it begin, else inferred by the resume that finds
   it, with the calls in flight at its start (ADR 0051). _Avoid_: pause, halt
   (alone).

@@ -173,6 +173,10 @@ export THREAD_EVENTS_DIR="${THREAD_TEST_EVENTS_DIR:-$scratch/events}"; unset XDG
 # The session transcripts the weekly reading's attention ledger reads (attention.py, p30-7) stay in temp too: an empty
 # dir, so no suite reads this Mac's own sessions; each suite that reads transcripts sets its own.
 mkdir -p "$scratch/transcripts"; export THREAD_TRANSCRIPTS_DIR="$scratch/transcripts"
+# The Claude config dir a lead's session exports is unset too (p57-4), so every ${CLAUDE_CONFIG_DIR:-$HOME/.claude} read
+# (record-entry's refused-Login transcript read, the journal dir, self-rollout-check.sh's registry) lands in the scratch
+# HOME's empty .claude, as on CI, where it is never set; each suite that reads one sets its own.
+unset CLAUDE_CONFIG_DIR
 # The machine's verify slots (verify-slot.py, p23-4) stay in temp too: each suite that reaches a pool exports its
 # own (tests/contracts/verify-slot-hermetic.test.mjs), so this is the backstop.
 export THREAD_VERIFY_SLOTS_DIR="$scratch/verify-slots"

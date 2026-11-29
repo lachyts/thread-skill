@@ -91,6 +91,17 @@ test('every node test that spawns an engine script passes THREAD_EVENTS_DIR in i
   assert.deepEqual(bad, [], 'pass THREAD_EVENTS_DIR: <an mkdtemp dir> in the spawn env')
 })
 
+// p57-4: record-entry reads the lead's transcript under ${CLAUDE_CONFIG_DIR:-$HOME/.claude} for a refused Login, and a
+// lead's own session exports the variable, so run.sh unsets it: the backstop for every suite under make test.
+const CONFIG_DIR_PIN = /^unset CLAUDE_CONFIG_DIR$/m
+test('tests/run.sh unsets CLAUDE_CONFIG_DIR, one top-level line (p57-4)', () => {
+  assert.match(read('tests/run.sh'), CONFIG_DIR_PIN)
+  assert.equal(read('tests/run.sh').match(new RegExp(CONFIG_DIR_PIN.source, 'gm')).length, 1)
+  // control: a run.sh text with the line gone, or only indented inside a block, fails the pin
+  assert.doesNotMatch(read('tests/run.sh').replace(CONFIG_DIR_PIN, ''), CONFIG_DIR_PIN)
+  assert.doesNotMatch('if x; then\n  unset CLAUDE_CONFIG_DIR\nfi\n', CONFIG_DIR_PIN)
+})
+
 // ---- controls ------------------------------------------------------------------------------------------------
 
 test('control: the shell matchers', () => {

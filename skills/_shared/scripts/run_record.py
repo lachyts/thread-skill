@@ -448,18 +448,19 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      model and effort (p46-6, ADR 0079 decision 5) non-empty strings, the model id and effort the
                      Reflection's session ran on, as passed to `close`, each absent when not given). No rollout, no
                      task; lands in reflections.jsonl.
-  stopped            cause (usage-limit | dead-lead | mac-restart | mac-sleep | halt | watchdog), inferred (a bool:
+  stopped            cause (usage-limit | dead-lead | mac-restart | mac-sleep | halt | watchdog | login-refused: the
+                     lead's Login refused by its billing, p57-4), inferred (a bool:
                      false for a stop a live process logged as it began, true for one a later entry found), calls (at
                      most 64 {task, runId?, call?}, call task | revise | integrate | resume: the calls the record shows
                      in flight at the stop's start); at? (a UTC Z stamp: the stop's start, required when inferred), boot?
                      (a UTC Z stamp: the boot a mac-restart found, only there), wake? (a UTC Z stamp: a mac-sleep's wake,
                      required there and only there, never before at), reason? (at most 200 characters: a halt's reason,
-                     a room stop's line). p29-10, ADR 0051: the run stopped for a cause other than Lachy's pause (the
+                     a room stop's line, a Login refusal's text). p29-10, ADR 0051: the run stopped for a cause other than Lachy's pause (the
                      stop model, below), never a `paused` line.
   lead-entry         by (lachy | stage | watchdog | heartbeat | repair | catch-up: what opened the lead's entry,
                      catch-up the lead's own self-Reinstate at an Engine catch-up, p54-14); session? (its
                      CLAUDE_CODE_SESSION_ID), stop? (usage-limit | dead-lead | mac-restart | halt | watchdog | pause |
-                     catch-up | hand-over: the stop this entry resumes from, absent when the lead was alive; catch-up an
+                     catch-up | hand-over | login-refused: the stop this entry resumes from, absent when the lead was alive; catch-up an
                      Engine catch-up's pause; hand-over a Lead hand-over's pause, p55-5, the fresh lead's Reinstate).
                      p29-10:
                      reconcile-rollout.py record-entry, one per loop entry and per heartbeat tick. ledger.py reads a
@@ -800,7 +801,12 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   is one at its reconciledAt, the lead's write). An inferred line's ts is its write time, never backdated; `at`
   carries the past. A stop no evidence shows (the same session
   resumed hours later with no stated cause and no Mac event) is not inferred: the heartbeat's lead-entries bound it,
-  and ADR 0051's monthly audit covers it.
+  and ADR 0051's monthly audit covers it. A Login refusal is evidence (p57-4): two or more refusals (an API error line
+  of status 401, 402 or 403) in the lead's transcript (the last lead-entry's session and the entering one) since the
+  last lead-entry, after the latest live line before the last of them, spanning 15 minutes or more, are a
+  `login-refused` stop that starts at the run's first refusal, with its text as `reason`. record-entry reads it after
+  `--cause` and the boot and before the session change, on any `--by` (a heartbeat tick's included: the ticks
+  themselves were the refused calls), and only when the last lead-entry is 30 minutes old or more.
 - Stop readers: reconcile-rollout.py stop_spans() reads every stop by this model (p29-13), and an Integration log
   line's `active=` is its `duration=` less the union of the stops inside its window whose calls stop with them (all but
   a halt, which carries its calls on), so no reader prices a usage-limit stall as Integration lane work. The line is
@@ -1224,7 +1230,7 @@ TAKE_OUT_WHY_MAX = 200
 TIME_LOST_CAUSES = {
     "stalls": ("dead-lead", "mac-restart", "mac-sleep", "watchdog", "halt", "gate", "question", "hand-back", "cool-down",
                "hold-git-env", "hold-merge", "hold-race", "hold-trickle", "hold-away-cap", "lead-absent",
-               "never-finished", "unexplained", "take-out"),
+               "never-finished", "unexplained", "take-out", "login-refused"),
     "quota-bound": ("usage-limit", "cool-down", "hold-quota"),
     "load": ("hold-heat", "slot-wait", "heat", "timeout"),
     "lane-bound": ("lane",),
@@ -1587,9 +1593,10 @@ INERT_OPTIONAL = {"base": _str, "main": _str, "head": _str, "globs": _capped(MAX
 # stopped and lead-entry (reconcile-rollout.py record-entry and next, step-boundary.py begin, the Stop-hook driver),
 # suite-started and suite-ended (verify-slot.py run, lead-integrate.py verify), base-moved (lead-integrate.py base-moved).
 
-STOP_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "mac-sleep", "halt", "watchdog")
+STOP_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "mac-sleep", "halt", "watchdog", "login-refused")
 ENTRY_BYS = ("lachy", "stage", "watchdog", "heartbeat", "repair", "catch-up")
-ENTRY_STOPS = ("usage-limit", "dead-lead", "mac-restart", "halt", "watchdog", "pause", "catch-up", "hand-over")
+ENTRY_STOPS = ("usage-limit", "dead-lead", "mac-restart", "halt", "watchdog", "pause", "catch-up", "hand-over",
+               "login-refused")
 CALL_KINDS = ("task", "revise", "integrate", "resume")      # run-bound's `call`
 # role-call's `role` (p46-2): the engine's dispatch roles, from each label's prefix; first-reviewer (p52-2, ADR 0081 d2)
 # is a doubled master review's first reviewer, which sits outside the draw.
