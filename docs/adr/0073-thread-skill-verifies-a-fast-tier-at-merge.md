@@ -7,7 +7,8 @@ last two tasks (PRs #324 and #326) were set aside at merge by a macOS CI timeout
 *(Amended by ADR 0084 d3, 2026-11-16: "macOS stays in the merge gate" (Decided for you) no longer holds. The macOS
 context left the ruleset that day, so a PR waits on ubuntu alone; macOS runs in the default branch's full suite. d3's
 "on both OSes" reads as ubuntu for the PR checks, and its "keeping the two required-check names" as keeping the one,
-`make test (ubuntu-latest)`: p54-2 dropped macOS from test.yml's matrix.)*
+`make test (ubuntu-latest)`: p54-2 dropped macOS from test.yml's matrix. ADR 0084 d3's Slow tier also widens d1's
+accepted risk: see d1's amendment.)*
 
 ## Context
 
@@ -38,7 +39,11 @@ for Lachy over a timeout.
 "Fast tier at merge". A rollout's `verifier:` becomes Thread Skill's declared **Fast tier** and its
 `completion_verifier:` the full suite. The accepted risk is estate ADR 0009 d6's: a break only the slow tests
 catch, in code the diff did not reach, is found by the completion verifier or master's own run, not at its
-merge, and files a fix task (ADR 0055) instead of blocking.
+merge, and files a fix task (ADR 0055) instead of blocking. *(Amended by ADR 0084 d3, p54-1 and p54-8: the accepted
+risk is wider under a Slow tier. A break only a Slow tier suite catches is found after its merge even in code the
+diff did reach, unless the diff edits that suite itself, by master's own run (where it holds the Green tip back and
+files a red-master fix) or by the completion verifier. This departs from estate ADR 0009 d6, which runs the slow tier
+tests whose covered source the diff touches; a suite the diff edits is still run.)*
 
 - Rejected: the full suite at every merge, made faster (each merge still waits 12 to 20 minutes at best, and
   the suite keeps growing); staging the fast tier behind the speed-up (the merge cost lands now).
