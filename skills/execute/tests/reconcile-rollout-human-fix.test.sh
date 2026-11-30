@@ -9,8 +9,9 @@
 #      block (ADR 0080) due for merge-settings.py free and its deadline, anchor, left, restored, spent change and spent
 #      clear; the null cases). Some rows are read in reconcile-rollout-auto-retry.test.sh, on the A4 scenario that
 #      builds the same block: H1, H3 (RACE and UNVERIFIED), H5 after a descope, H6, H7 at Integration, H8, H10's
-#      merge-task text and declined merge, H11 and the autoRevise null case; no H10 for a budget spent at its first
-#      sighting is A18 spent's
+#      merge-task text and declined merge, H11 and the autoRevise null case; H4 for an own run's question is read on
+#      A3, H12's first read (its act and detail) on A6's invalid stamps and the cooling null case on A10; no H10 for a
+#      budget spent at its first sighting is A18 spent's
 #   K  --max-review-rounds is an overlay humanFix ignores; the keys today's callers read are unchanged
 #   L  the label forms, and `ask 2` after a spent answer
 #   N  answerRecorded: the live forms, the dead keys, each re-entry stamp, ties and unparseable stamps
@@ -43,7 +44,6 @@ NOW=2026-10-03T09:00:00Z
 S_NOW="2026-10-03T09:00+00:00"
 PR=https://github.com/o/r/pull/5
 REVISE='revise: rejected at Integration re-review — revise on the branch, then re-integrate'
-TRANSIENT='transient infrastructure failure — the agent process died mid-run on a terminal API/connection error'
 A40=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; B40=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb; C40=cccccccccccccccccccccccccccccccccccccccc
 
 fail=0
@@ -247,11 +247,6 @@ mkt "$A" open; planblock "$A" "$FA"; setfm "$A" rollout '"[[proj-rollout-missing
 I=$(inp "$A")
 ok "$(hf "$I")" "[\"fix its rollout: or defer\",false,null]" "H2: no rollout note"
 
-scen h4-own
-mkro; mkt "$B" open
-mkt "$A" open; planblock "$A" "$FA" 2026-10-03T08:00:00Z "{\"needsHuman\":\"$Q\"}"
-I=$(inp "$A")
-ok "$(hf "$I")|$(fix "$I" detail)" "[\"answer the question\",true,null]|$Q" "H4: an own run's question, handBack true"
 scen h4-revise
 mkro; mkt "$B" open
 plain_rejection; setfm "$A" pr '"#5"'; needs "$A" "$Q"
@@ -423,8 +418,6 @@ scen h12
 mkro; mkt "$B" open
 mkt "$A" open "auto_retries: -1"; planblock "$A" "$FA"
 I=$(inp "$A")
-ok "$(hf "$I")" '["fix the round budget",false,null]' "H12: an invalid budget stamp"
-ok "$(fix "$I" detail)" "$(j "$I" 'd["autoRetryError"]')" "H12: its detail is autoRetryError"
 ERR=$(j "$I" 'd["autoRetryError"]'); CLS=$(j "$I" 'd["autoRetryClass"]')
 has "$ERR" "auto_retries on [[$A]] must be an integer >= 0" "H12: (autoRetryError names the stamp)"
 ra "$A" --kind decision --ask "fix the budget?" --answer "leave it" --fingerprint "$SHA_A" --form left
@@ -471,11 +464,6 @@ mkt "$A" open; planblock "$A" "$FA"
 ok "$(j "$(inp "$A")" '[d["autoRetry"], d["humanFix"]]')" '[true,null]' "null: autoRetry true"
 setfm "$A" status in_progress
 ok "$(j "$(inp "$A")" '[d["autoRetry"], d["humanFix"], d["answerRecorded"]]')" '[false,null,null]' "null: running"
-scen null-cooling
-mkro; mkt "$B" open
-mkt "$A" open; planblock "$A" "$TRANSIENT"
-I=$(INOW=2026-10-03T08:00:00Z inp "$A")
-ok "$(j "$I" '[d["autoRetryAfter"] is not None, d["humanFix"]]')" '[true,null]' "null: cooling"
 scen null-answered
 mkro; mkt "$B" open
 mkt "$A" open "$FC"; planblock "$A" "$FA"

@@ -5,13 +5,16 @@
 # one writing verb, reconcile-rollout.py auto-retry, which re-runs the verdict before it writes: the rollout's
 # `## Notes` line, the task note (hand-back's own transition, the markers, the raise) and the Run record events.
 #   A1  a first and second plan-block retried, a third a take-out (no Overtime)   A2 an identical fingerprint is taken out
-#   A3  a `## Needs you` question never retries   A4 every excluded kind, and each one's humanFix on the same read
+#   A3  a `## Needs you` question never retries, and its humanFix (reconcile-rollout-human-fix.test.sh's H4 for an own
+#       run's question)   A4 every excluded kind, and each one's humanFix on the same read
 #       (reconcile-rollout-human-fix.test.sh's H1, H3, H5 after a descope, H6, H7 at Integration, H8, H10's merge-task
 #       text and declined merge, H11 and the autoRevise null case)   A5 merge-task's fixable exit-1 texts
 #   A5b the fixable texts read in the reason's own cause (from its last `ERROR:` line), as the record's reasonClass
-#   A6  the budget: task, rollout, rollouts.toml and built-in; invalid stamps; a refused file; the assertions
+#   A6  the budget: task, rollout, rollouts.toml and built-in; invalid stamps (and their humanFix, human-fix's H12 first
+#       read); a refused file; the assertions
 #   A7  the records (the brief untouched, repair's raise regex, a re-run, a partial write)   A8 the raise
-#   A9  an Integration set-aside   A10 infra blocks and their cool-down   A11 quota blocks and theirs   A12 the budget lifetime
+#   A9  an Integration set-aside   A10 infra blocks and their cool-down (human-fix's cooling null case)
+#   A11 quota blocks and theirs   A12 the budget lifetime
 #   A13 the queue   A14 the Run record   A15 the pins (merge-task.sh, lead-integrate.py, execute SKILL.md, the cool-downs)
 #   A16 an answered block (ADR 0035: `inputs`' answerRecorded) is never retried
 #   A17 a repeat stall at Integration (ADR 0033 d4 as amended): the same held stop twice running is Lachy's, the exempt
@@ -233,8 +236,9 @@ for st in plan-blocked blocked review-blocked; do
   extra=$ASK; [ "$st" = review-blocked ] && extra=$ASK_RB
   rec "$(row "$A" "$st" "the feedback" "$extra")"
   I=$(inp "$A")
-  ok "$(j "$I" '[d["status"], d["autoRetry"], d["autoRetryWhy"], d["autoRetriesUsed"]]')" \
-    "[\"$st\",false,\"needs a human: the note's ## Needs you question\",0]" "A3 $st: needsHuman → false, budget untouched"
+  ok "$(j "$I" '[d["status"], d["autoRetry"], d["autoRetryWhy"], d["autoRetriesUsed"], d["humanFix"]["act"], d["humanFix"]["handBack"], d["humanFix"]["raise"], d["humanFix"]["detail"]]')" \
+    "[\"$st\",false,\"needs a human: the note's ## Needs you question\",0,\"answer the question\",true,null,\"Which API key?\"]" \
+    "A3 $st: needsHuman → false, budget untouched; humanFix H4, handBack true, the question its detail"
   before=$(snap); ar "$A"
   ok "$rc|$(snap)" "1|$before" "A3 $st: the verb exits 1, nothing written"
 done
@@ -539,7 +543,8 @@ for stamp in '-1' '1.5' 'true' '"2"' ''; do
   mkro; mkt "$A" open "auto_retries: $stamp"; mkt "$B" open
   planblock "$A" "$FA"
   I=$(inp "$A")
-  ok "$(j "$I" '[d["autoRetry"], d["autoRetryError"] is not None]')" '[false,true]' "A6: auto_retries: [$stamp] → autoRetryError"
+  ok "$(j "$I" '[d["autoRetry"], d["autoRetryError"] is not None, d["humanFix"]["act"], d["humanFix"]["handBack"], d["humanFix"]["raise"], d["humanFix"]["detail"] == d["autoRetryError"]]')" \
+    '[false,true,"fix the round budget",false,null,true]' "A6: auto_retries: [$stamp] → autoRetryError; humanFix H12, its detail autoRetryError"
   has "$(j "$I" 'd["autoRetryError"]')" "auto_retries on [[$A]] must be an integer >= 0" "A6: [$stamp]: the error names the field and the note"
   before=$(snap); ar "$A"
   ok "$rc|$(snap)" "1|$before" "A6: [$stamp]: the verb exits 1, nothing written"
@@ -713,9 +718,9 @@ scen a10-transient
 mkro; mkt "$A" open; mkt "$B" open
 planblock "$A" "$TRANSIENT"
 I=$(INOW=2026-10-03T08:00:00Z inp "$A")
-ok "$(j "$I" '[d["autoRetry"], d["autoRetryClass"], d["autoRetryAfter"], d["autoRetryWhy"]]')" \
-  '[false,"infra","2026-10-03T08:15+00:00","infra cool-down: retries at 2026-10-03T08:15+00:00"]' \
-  "A10: a TRANSIENT plan-block → infra, cooling 15 minutes from its run stamp (INFRA_COOLDOWN_MIN[0])"
+ok "$(j "$I" '[d["autoRetry"], d["autoRetryClass"], d["autoRetryAfter"], d["autoRetryWhy"], d["humanFix"]]')" \
+  '[false,"infra","2026-10-03T08:15+00:00","infra cool-down: retries at 2026-10-03T08:15+00:00",null]' \
+  "A10: a TRANSIENT plan-block → infra, cooling 15 minutes from its run stamp (INFRA_COOLDOWN_MIN[0]); humanFix null"
 before=$(snap)
 ANOW=2026-10-03T08:14:00Z ar "$A"
 ok "$rc|$(snap)" "1|$before" "A10: the verb refuses while it cools (nothing written)"

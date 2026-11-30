@@ -19,10 +19,11 @@
 #        session (`closing Leg N`) until its hand-over; handed --listed logs `hand-over: listed` and stamps an unstamped
 #        note; its form rule, a missing Chain copy's unlisted line; restarted --listed on a stopped, closing or handed
 #        chain, refused beside an open Leg, idempotent, retired by a began; a handed after a logged hand-over writes
-#        nothing and prints the logged form's line; a manual hand-over keeps a stamped chain off the list until repair
-#        lists it; every new status line matches the Stop hook's STATUS_RE; --dry-run of handed --listed and
-#        restarted --listed writes nothing, listed and unlisted null (L21p); restarted --listed over a pending restart:
-#        another session's is exit 3, its own session's is its update, no --replace (L21q)
+#        nothing and prints the logged form's line (L21k); a manual hand-over prints the manual line, awaits its
+#        successor and keeps a stamped chain off the list until repair lists it (L21n); every new status line matches
+#        the Stop hook's STATUS_RE; --dry-run of handed --listed and restarted --listed writes nothing, listed and
+#        unlisted null (L21p); restarted --listed over a pending restart: another session's is exit 3, its own
+#        session's is its update, no --replace (L21q)
 # Temp vaults (git repos), temp repos with literal origins and update-ref'd origin refs, so land.sh --route never
 # needs the network; a fake gh and ssh log any call. HOME, LANDING_REGISTER and THREAD_LEG_LOCK_DIR are temp;
 # --now and --session are pinned. bash 3.2-compatible (macOS).
@@ -786,34 +787,27 @@ leg begin --cwd "$F"; finish t1
 snap; SESS=r1 leg restarted --leg 2 --listed
 ok "$rc" 1 "L21h: restarted --listed beside an open Leg is exit 1"; has "$err" "an open Leg stands (Leg 1)" "L21h: … naming it"
 same "L21h: an open Leg"
-# (k)-(m) a handed after a logged hand-over writes nothing and prints the logged form's line
+# (k) a handed after a logged hand-over writes nothing and prints the logged form's line: handed has one guard and one
+# form expression for every logged form, so k's --started stands for --manual and --listed too (L21n reads the manual
+# line, L21a's second handed --listed the listed one)
 scen l21k; two21
 leg begin --cwd "$F"; finish t1; leg close --outcome handoff; leg handed --started sess-1
 snap; leg handed --listed
-ok "$rc|$(q 'd["stamped"]')|$(fm "$RO" start)" "0|False|<none>" "L21k: handed --listed after --started stamps nothing"
+ok "$rc|$(q 'd["stamped"]')|$(q 'd["handover"]')|$(fm "$RO" start)" "0|False|started sess-1|<none>" \
+   "L21k: handed --listed after --started stamps nothing, and the logged form wins over the passed one"
 ok "$(q 'd["status_line"]')" "ROLLOUT-STATUS: $RO merged=1/2 running=0 state=done reason=\"handed off to Leg 2\"" "L21k: … and prints the started line"
 same "L21k: handed --listed after --started"
-scen l21l; two21
-leg begin --cwd "$F"; finish t1; leg close --outcome handoff; leg handed --manual "no host tool"
-snap; leg handed --listed
-ok "$rc|$(q 'd["stamped"]')" "0|False" "L21l: handed --listed after --manual"
-ok "$(q 'd["status_line"]')" "ROLLOUT-STATUS: $RO merged=1/2 running=0 state=halted reason=\"manual handoff: Leg 2 in cc-demo from $F\"" \
-   "L21l: … prints the manual line"
-same "L21l: handed --listed after --manual"
-scen l21m; two21; stamp21
-leg begin --cwd "$F"; finish t1; leg close --outcome handoff; leg handed --listed
-snap; leg handed --manual x
-ok "$rc|$(q 'd["status_line"]')|$(q 'd["handover"]')" "0|ROLLOUT-STATUS: $RO merged=1/2 running=0 state=done reason=\"listed Leg 2 on the Waiting list\"|listed" \
-   "L21m: handed --manual after --listed prints the listed line"
-same "L21m: handed --manual after --listed"
 # (n) a manual hand-over keeps a stamped chain off the list until repair lists it
 scen l21n; two21; stamp21
 leg begin --cwd "$F"; finish t1; leg close --outcome handoff; leg handed --manual "no host tool"
+ok "$(q 'd["status_line"]')" "ROLLOUT-STATUS: $RO merged=1/2 running=0 state=halted reason=\"manual handoff: Leg 2 in cc-demo from $F\"" \
+   "L21n: handed --manual prints the manual line"
 keep21
 leg status
-ok "$(q 'd["listed"]')|$(q 'd["unlisted"]')|$(q 'd["restart"]["blockedBy"]')" "False|a manual hand-over stands (Leg 1: no host tool)|None" \
-   "L21n: a stamped chain after a manual hand-over is not listed, and nothing blocks its restart"
-has "$(q 'd["needsYou"]')" "manual hand-over: start Leg 2 in" "L21n: … its paste-ready prompt a needs-you item"
+ok "$(q 'd["chain"]')|$(q 'd["listed"]')|$(q 'd["unlisted"]')|$(q 'd["restart"]["blockedBy"]')" \
+   "awaiting-successor|False|a manual hand-over stands (Leg 1: no host tool)|None" \
+   "L21n: a stamped chain after a manual hand-over awaits its successor, is not listed, and nothing blocks its restart"
+has "$(q 'd["needsYou"]')" "manual hand-over: start Leg 2 in cc-demo from $F" "L21n: … its paste-ready prompt a needs-you item"
 SESS=r1 leg restarted --leg 2 --listed
 leg status
 ok "$(q 'd["listed"]')|$(q 'd["restarted"]["how"]')" "True|listed" "L21n: restarted --listed lists it"
