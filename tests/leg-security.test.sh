@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # skills/execute/scripts/leg.py: a serial rollout's Legs, part 4 of 4: the Security check, mcp and listing (L19-L21; L1-L16 are tests/leg.test.sh).
 #   L19  the Security check on a serial chain (execute § 3 `security_checks`; legs.md § The task loop's **Security
-#        check.**): begin's preflight, before the lock and after the halt check, on every begin (L19a); `security` in
-#        place, a primary scanned in a detached scratch tree: its refusals, its record and section, the ask by pushed
-#        (false, true from the remote-tracking ref or leg.py's own ls-remote, null), his untracked and tracked edits
-#        untouched, an unscannable gitleaks, the budget and its floor, a dead run's tree swept, a HEAD moved mid-scan
-#        (L19b); Chain copies: the Leg's documented rewrite, a revert refused over a copy's secret, a rewrite below the
-#        review's head, a config red's --scan-ask summary, a stray in the primary, an unscanned copy's halt, and the
-#        cannot-rewrite halt with his remedy before clear-halt (L19c); done reads the latest scan, a copy's at its HEAD
-#        (L19d); set-aside's gate, its usage and the in-place secret's halt (L19e); the re-entry through repair's
+#        check.**): begin's preflight, before the lock and after the halt check, on every begin (L19a); `security` over
+#        a stray in the primary, scanned in a detached scratch tree: its refusals, its record and section, the ask by
+#        pushed (false, true from the remote-tracking ref or leg.py's own ls-remote, null), his untracked and tracked
+#        edits untouched, an unscannable gitleaks, the budget and its floor, a dead run's tree swept, a HEAD moved
+#        mid-scan (L19b); Chain copies: the Leg's documented rewrite, a revert refused over a copy's secret, a rewrite
+#        below the review's head, a config red's --scan-ask summary, a stray in the primary, an unscanned copy's halt,
+#        and the cannot-rewrite halt with his remedy before clear-halt (L19c); done reads the latest scan, a copy's at
+#        its HEAD (L19d); set-aside's gate, its usage and a primary secret's halt (L19e); the re-entry through repair's
 #        record-answer run from /bin/bash, with its controls (L19f); an unscannable checkout halts with the claim kept
 #        (L19g); in process: shell_safe, security_ask, run_scan's cut and settle_pushed (L19h). A stub gitleaks
 #        (THREAD_GITLEAKS), local bare origins and a closed OSV port: no network, and no token sits in this file.
@@ -126,15 +126,17 @@ export THREAD_GITLEAKS="$GLS" THREAD_OSV_URL=http://127.0.0.1:9 GIT_ALLOW_PROTOC
 SECRET=$(python3 -c 'import hashlib; h = hashlib.sha512(b"thread-security-fixture").digest(); A = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"; print("gh" + "p_" + "".join(A[b % 62] for b in h[:36]))')
 ok "${#SECRET}" 40 "L19: the fake secret is built at run time (ghp_ and 36 characters)"
 SECFM='security_checks: true'
-# sscen <name> [k rows]: an in-place chain on $R (origin the local bare $S/o.git, master pushed), $SECFM, rows a1..ak
+# sscen <name> [k rows]: a chain on $R (origin the local bare $S/o.git, master pushed) in its Chain copy $C (no chain
+# works in place, ADR 0075 d4: a primary is scanned only for a stray Task: commit there), $SECFM, rows a1..ak; not begun
 sscen() {
   local k i=1 names=""
-  scen "$1"; R="$S/r"; git init --bare -q "$S/o.git"; mkrepo "$R" "$S/o.git"; git -C "$R" push -q origin master
+  cscen "$1"; R="$S/r"; C="$S/chains/r-$RO"; git init --bare -q "$S/o.git"; mkrepo "$R" "$S/o.git"
+  git -C "$R" push -q origin master
   k=${2:-3}; while [ "$i" -le "$k" ]; do names="$names a$i"; i=$((i+1)); done
   EXTRA_FM="$SECFM"$'\n' mkro '' $(rows cc-r "$R" "\`repo:$R\`" $names); for s in $names; do mkt "$s"; done
-  git -C "$V" add -A; git -C "$V" commit -qm vault; export CWD="$R"; : > "$STUB_LOG"; : > "$TMP/net.log"
+  CWD="$R" leg copies; git -C "$V" add -A; git -C "$V" commit -qm vault; export CWD="$C"; : > "$STUB_LOG"; : > "$TMP/net.log"
 }
-# csscen <name> [k rows]: the same in Chain copies: crepo's $R, its copy $C, the launch folder sub/l; Leg 1 begun there
+# csscen <name> [k rows]: crepo's $R, its copy $C, the launch folder sub/l; Leg 1 begun there
 csscen() {
   local k i=1 names=""
   cscen "$1"; R="$S/r"; C="$S/chains/r-$RO"; git init --bare -q "$S/o.git"; crepo "$R" https://github.com/o/r19.git
@@ -155,35 +157,35 @@ basesha() { local b; b=$(fm "$1" "${2:-leg_base}"); b=${b#*@}; echo "${b%%\"*}";
 
 # ---- L19a: begin runs the preflight ----
 sscen l19a
-leg begin --cwd "$R"
+leg begin --cwd "$C"
 ok "$rc|$(q 'd["securityCheck"]["script"]')" "0|$SCPY" "L19a1: security_checks: true: begin prints securityCheck, the tree's security-check.py"
-leg close --outcome stopped --reason x --cwd "$R"
-subst "$T/$RO.md" "security_checks: true" "security_checks: false"; SESS=s2 leg begin --cwd "$R"
+leg close --outcome stopped --reason x --cwd "$C"
+subst "$T/$RO.md" "security_checks: true" "security_checks: false"; SESS=s2 leg begin --cwd "$C"
 ok "$rc|$(q '"securityCheck" in d')" "0|False" "L19a2: false: no securityCheck"
-SESS=s2 leg close --outcome stopped --reason x --cwd "$R"
-subst "$T/$RO.md" $'\nsecurity_checks: false' ''; SESS=s3 leg begin --cwd "$R"
+SESS=s2 leg close --outcome stopped --reason x --cwd "$C"
+subst "$T/$RO.md" $'\nsecurity_checks: false' ''; SESS=s3 leg begin --cwd "$C"
 ok "$rc|$(q '"securityCheck" in d')|$(grep -c '^security_checks' "$T/$RO.md")" "0|False|0" "L19a2: … and the key absent: none"
-SESS=s3 leg close --outcome stopped --reason x --cwd "$R"
-subst "$T/$RO.md" $'\nshape: serial\n' $'\nshape: serial\nsecurity_checks: yes\n'; snap; SESS=s4 leg begin --cwd "$R"
+SESS=s3 leg close --outcome stopped --reason x --cwd "$C"
+subst "$T/$RO.md" $'\nshape: serial\n' $'\nshape: serial\nsecurity_checks: yes\n'; snap; SESS=s4 leg begin --cwd "$C"
 ok "$rc|$(q 'd["status_line"]')" "1|ROLLOUT-STATUS: $RO merged=0/3 running=0 state=halted reason=\"security_checks refused on [[$RO]]\"" \
    "L19a3: yes: begin refuses, exit 1, on the security_checks status line"
 has "$err" "security_checks: must be true or false, got 'yes': fix or remove the key, or install gitleaks" "L19a3: … naming the value and the remedy"
 same "L19a3: a refused key"
 subst "$T/$RO.md" "security_checks: yes" "security_checks: true"
-SESS=s4 LEGENV=STUB_VERSION=8.18.0 leg begin --cwd "$R"
+SESS=s4 LEGENV=STUB_VERSION=8.18.0 leg begin --cwd "$C"
 ok "$rc" 1 "L19a4: gitleaks older than 8.19.0: begin refuses"; has "$err" "older than 8.19.0" "L19a4: … relaying preflight's line"
-SESS=s4 leg begin --cwd "$R"; SESS=s4 leg claim --task a1; SESS=s4 leg close --outcome halt --reason "held" --cwd "$R"
-subst "$T/$RO.md" "security_checks: true" "security_checks: yes"; SESS=s5 leg begin --cwd "$R"
+SESS=s4 leg begin --cwd "$C"; SESS=s4 leg claim --task a1; SESS=s4 leg close --outcome halt --reason "held" --cwd "$C"
+subst "$T/$RO.md" "security_checks: true" "security_checks: yes"; SESS=s5 leg begin --cwd "$C"
 ok "$rc" 3 "L19a5: a standing halt and a bad key: the halt reads first (exit 3)"
 SESS=s5 leg clear-halt --reason "go on"; subst "$T/$RO.md" "security_checks: yes" "security_checks: true"
-SESS=s5 leg begin --cwd "$R"; ok "$rc" 0 "L19a6: the next Leg begins"
-subst "$T/$RO.md" "security_checks: true" "security_checks: yes"; snap; SESS=s5 leg begin --cwd "$R"
+SESS=s5 leg begin --cwd "$C"; ok "$rc" 0 "L19a6: the next Leg begins"
+subst "$T/$RO.md" "security_checks: true" "security_checks: yes"; snap; SESS=s5 leg begin --cwd "$C"
 ok "$rc|$(q 'd["error"]')" "1|security_checks: must be true or false, got 'yes': fix or remove the key, or install gitleaks, then /thread:execute [[$RO]] again; nothing written" \
    "L19a6: a silent resume with the key turned bad refuses too"
 same "L19a6: the refused resume"
-SESS=s5 leg begin --cwd "$R" --dry-run; ok "$rc" 1 "L19a7: --dry-run with a bad key refuses"
+SESS=s5 leg begin --cwd "$C" --dry-run; ok "$rc" 1 "L19a7: --dry-run with a bad key refuses"
 subst "$T/$RO.md" "security_checks: yes" "security_checks: true"
-python3 - "$LEG" "$T/$RO.md" "$T" "$V" "$R" > "$TMP/l19a8" 2>&1 <<'PY'
+python3 - "$LEG" "$T/$RO.md" "$T" "$V" "$C" > "$TMP/l19a8" 2>&1 <<'PY'
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("leg", sys.argv[1]); leg = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(leg)
@@ -210,9 +212,9 @@ preflight,lock" "L19a8: in process: the preflight runs before the lock, and a ke
 nonet L19a
 unset CWD
 
-# ---- L19b: security, in place (a primary, scanned in a detached scratch tree) ----
+# ---- L19b: security over a stray Task: commit in the primary $R (scanned in a detached scratch tree) ----
 sscen l19b
-leg begin --cwd "$R"; leg claim --task a1; base=$(git -C "$R" rev-parse HEAD)
+leg begin --cwd "$C"; leg claim --task a1; base=$(git -C "$R" rev-parse HEAD)
 subst "$T/$RO.md" "security_checks: true" "security_checks: false"; leg security --task a1
 ok "$rc" 1 "L19b1: security with the key off is exit 1"; has "$err" "security_checks is not true on [[$RO]]: nothing to scan" "L19b1: … saying so"
 subst "$T/$RO.md" "security_checks: false" "security_checks: true"   # a value other than true or false: L19d7
@@ -222,15 +224,15 @@ ok "$rc|$(q 'd["tops"]')|$(q 'd["clean"]')|$(fm a1 leg_scan)" "0|[]|True|<none>"
 tcommit "$R" a1 c.txt "a1 work"; head=$(git -C "$R" rev-parse HEAD); : > "$STUB_LOG"
 leg security --task a1
 ok "$rc|$(tq primary)|$(tq base)|$(tq head)|$(tq verdict)|$(q 'd["ask"]')" "0|True|$base|$head|clean|None" \
-   "L19b3: a clean own commit: one primary top, from its leg_base, at HEAD"
+   "L19b3: a clean stray commit: one primary top, from its leg_primary_base, at HEAD"
 ok "$(fm a1 leg_scan)|$(grep -c '^## Security check' "$T/a1.md")" "[\"$R@$head clean\"]|0" "L19b3: … leg_scan records it, and no section"
 has "$(cat "$STUB_LOG")" "--no-merges $base..$head" "L19b3: … gitleaks read the task's own range"
-ok "$(scratch "$R")" "1|0|0" "L19b3: … in a scratch tree that is gone (one worktree, no leg-security-* or thread-security-*)"
+ok "$(scratch "$R")" "2|0|0" "L19b3: … in a scratch tree that is gone (the copy's worktree only, no leg-security-* or thread-security-*)"
 ok "$(logn 'Leg 1 security')" 0 "L19b3: … and security writes no Leg log line"
 leak "$R" a1; sec=$(git -C "$R" rev-parse HEAD)
 leg security --task a1
 ok "$rc|$(tq verdict)|$(tq rewrite)|$(q 'd["tops"][0]["secrets"][0]["pushed"]')" "0|secret|None|False" \
-   "L19b4: an own unpushed secret: secret, no rewrite (a primary), pushed false (origin reachable, not holding it)"
+   "L19b4: a stray unpushed secret: secret, no rewrite (a primary), pushed false (origin reachable, not holding it)"
 ask=$(q 'd["ask"]')
 ok "$ask" "A secret (github-pat) in cfg.py, commit ${sec:0:7}, line 1, is in $R's history, which a Leg never rewrites: rotate it, and while origin does not hold it you may rewrite it out of that history yourself before the halt is cleared?" \
    "L19b4: … the ask, the false wording"
@@ -246,7 +248,7 @@ has "$(q 'd["ask"]')" "is in $R's history, which a Leg never rewrites, and origi
 hasnt "$(q 'd["ask"]')" "rewrite it out" "L19b5: … and no rewrite is offered"
 nonet L19b
 unset CWD
-sscen l19b5b; leg begin --cwd "$R"; leg claim --task a1; leak "$R" a1; o0=$(git -C "$R" rev-parse refs/remotes/origin/master)
+sscen l19b5b; leg begin --cwd "$C"; leg claim --task a1; leak "$R" a1; o0=$(git -C "$R" rev-parse refs/remotes/origin/master)
 git clone -q "$S/o.git" "$S/c2"; git -C "$S/c2" fetch -q "$R" master; git -C "$S/c2" push -q origin FETCH_HEAD:refs/heads/master
 leg security --task a1
 ok "$(git -C "$R" rev-parse refs/remotes/origin/master)|$(q 'd["tops"][0]["secrets"][0]["pushed"]')" "$o0|True" \
@@ -259,7 +261,7 @@ has "$(q 'd["ask"]')" "whether origin holds it is unknown (git ls-remote origin 
    "L19b5c: … the unknown wording"
 nonet L19b5b
 unset CWD
-sscen l19b6; leg begin --cwd "$R"; leg claim --task a1; tcommit "$R" a1 c.txt "a1 work"
+sscen l19b6; leg begin --cwd "$C"; leg claim --task a1; tcommit "$R" a1 c.txt "a1 work"
 echo mine > "$R/scratch.txt"; echo edit >> "$R/b.txt"; cp "$R/scratch.txt" "$TMP/s.before"; cp "$R/b.txt" "$TMP/b.before"
 leg security --task a1
 ok "$rc|$(tq verdict)|$(q 'sorted(d["tops"][0]["uncommitted"])')" "0|clean|['b.txt', 'scratch.txt']" \
@@ -275,13 +277,13 @@ t1=$(date +%s); trap - INT
 ok "$rc|$(tq verdict)|$([ $((t1 - t0)) -lt 30 ] && echo fast)" "0|unscanned|fast" "L19b8: a 3 s budget over a sleeping gitleaks, SIGINT ignored by its caller: back within 30 s, unscanned"
 has "$(tq error)" "timed out: the Security check's 3 s budget ran out in $R" "L19b8: … timed out"
 spid=$(head -n 1 "$TMP/pids"); kill -0 "$spid" 2>/dev/null; ok "$?" 1 "L19b8: … the stub ($spid) is dead"
-ok "$(scratch "$R")" "1|0|0" "L19b8: … and no scratch tree or scanner dir is left"
+ok "$(scratch "$R")" "2|0|0" "L19b8: … and no scratch tree or scanner dir is left"
 LEGENV="THREAD_LEG_SECURITY_BUDGET=5 THREAD_LEG_SECURITY_FLOOR=10 STUB_COUNT=$TMP/count" leg security --task a1
 ok "$(tq verdict)|$(tq error)|$(cat "$TMP/count" 2>/dev/null || echo 0)" "unscanned|not scanned: the Security check's 5 s budget ran out|0" \
    "L19b9: less than the floor left: not scanned, gitleaks never ran"
 git -C "$R" worktree add -q --detach "$TMPDIR/leg-security-999999-x" HEAD; git -C "$R" worktree lock "$TMPDIR/leg-security-999999-x"
 leg security --task a1
-ok "$(tq verdict)|$(scratch "$R")|$(test -e "$TMPDIR/leg-security-999999-x" && echo y || echo n)" "clean|1|0|0|n" \
+ok "$(tq verdict)|$(scratch "$R")|$(test -e "$TMPDIR/leg-security-999999-x" && echo y || echo n)" "clean|2|0|0|n" \
    "L19b10: a dead run's locked leg-security-* worktree is swept"
 cp "$T/a1.md" "$TMP/a1.snap"; snap
 python3 - "$LEG" "$T/$RO.md" "$T" "$V" "$R" > "$TMP/l19b11" 2>&1 <<'PY'
@@ -414,43 +416,35 @@ nosecret L19c8; nonet L19c8
 unset CWD
 
 # ---- L19d: done reads the latest scan ----
-sscen l19d 5; leg begin --cwd "$R"
-leg claim --task a1; tcommit "$R" a1 c.txt "a1 work"; d=$(review "$R" HEAD); : > "$STUB_LOG"; snap; cp "$T/a1.md" "$TMP/a1.snap"
-leg done --task a1 --verify pass --review "$d" --cwd "$R"
+sscen l19d; leg begin --cwd "$C"
+leg claim --task a1; tcommit "$C" a1 c.txt "a1 work"; d=$(review "$C" HEAD); : > "$STUB_LOG"; snap; cp "$T/a1.md" "$TMP/a1.snap"
+leg done --task a1 --verify pass --review "$d" --cwd "$C"
 ok "$rc|$(wc -c < "$STUB_LOG" | tr -d ' ')" "1|0" "L19d1: key on, a reviewed code commit, no scan: done refuses and runs none"
-has "$err" "[[a1]]: the Security check (security_checks) has no clean scan covering $R (a Chain copy's must be at its HEAD; latest: none): run \`leg.py security --task a1\`" \
+has "$err" "[[a1]]: the Security check (security_checks) has no clean scan covering $C (a Chain copy's must be at its HEAD; latest: none): run \`leg.py security --task a1\`" \
    "L19d1: … naming security"
 cmp -s "$T/a1.md" "$TMP/a1.snap"; ok "$?" 0 "L19d1: … the task note byte-identical"
 same "L19d1"
-leg security --task a1; leg done --task a1 --verify pass --review "$d" --cwd "$R"; ok "$rc" 0 "L19d2: after a clean scan, done"
-leg claim --task a2; tcommit "$R" a2 c2.txt "a2 work"; d=$(review "$R" HEAD); leg security --task a2
-pcommit "$R" docs/reviews/r.md doc "📝 docs(review): fresh-review findings"
-leg done --task a2 --verify pass --review "$d" --cwd "$R"; ok "$rc" 1 "L19d3: in place, the review doc's commit above the scan: done refuses"
-has "$err" "latest: clean at " "L19d3: … naming the latest scan"
-leg security --task a2; leg done --task a2 --verify pass --review "$d" --cwd "$R"; ok "$rc" 0 "L19d3: … scanned again: done"
-leg claim --task a3; tcommit "$R" a3 c3.txt "a3 work"; d=$(review "$R" HEAD); leg security --task a3
-pcommit "$R" a.txt "his edit" "peer: his a.txt"
-leg done --task a3 --verify pass --review "$d" --cwd "$R"; ok "$rc" 0 "L19d4: in place, his untrailered commit above the scan keeps it covering"
-leg claim --task a4; echo v > "$V/v.md"; git -C "$V" add -A; git -C "$V" commit -qm "vault edit" -m "Task: [[a4]]"
-leg done --task a4 --verify pass --cwd "$R"; ok "$rc" 0 "L19d6: a vault-only task needs no scan with the key on"
+leg security --task a1; leg done --task a1 --verify pass --review "$d" --cwd "$C"; ok "$rc" 0 "L19d2: after a clean scan, done"
+leg claim --task a2; echo v > "$V/v.md"; git -C "$V" add -A; git -C "$V" commit -qm "vault edit" -m "Task: [[a2]]"
+leg done --task a2 --verify pass --cwd "$C"; ok "$rc" 0 "L19d6: a vault-only task needs no scan with the key on"
 subst "$T/$RO.md" "security_checks: true" "security_checks: false"; : > "$STUB_LOG"
-leg claim --task a5; tcommit "$R" a5 c5.txt "a5 work"; d=$(review "$R" HEAD)
-leg done --task a5 --verify pass --review "$d" --cwd "$R"
+leg claim --task a3; tcommit "$C" a3 c3.txt "a3 work"; d=$(review "$C" HEAD)
+leg done --task a3 --verify pass --review "$d" --cwd "$C"
 ok "$rc|$(wc -c < "$STUB_LOG" | tr -d ' ')" "0|0" "L19d5: the key off: done as today, no scan"
 nonet L19d
 unset CWD
-sscen l19d7; leg begin --cwd "$R"
-leg claim --task a1; tcommit "$R" a1 c.txt "a1 work"; d=$(review "$R" HEAD)
+sscen l19d7; leg begin --cwd "$C"
+leg claim --task a1; tcommit "$C" a1 c.txt "a1 work"; d=$(review "$C" HEAD)
 leg security --task a1; ok "$(tq verdict)" clean "L19d7: a clean scan covers a1's commit, the key true"
 subst "$T/$RO.md" "security_checks: true" "security_checks: yes"; cp "$T/a1.md" "$TMP/a1.snap"; snap
-leg done --task a1 --verify pass --review "$d" --cwd "$R"
+leg done --task a1 --verify pass --review "$d" --cwd "$C"
 ok "$rc" 1 "L19d7: the key turned yes: done refuses, its clean covering scan notwithstanding"
 has "$err" "security_checks: must be true or false, got 'yes': fix the note" "L19d7: … with security's line"
 cmp -s "$T/a1.md" "$TMP/a1.snap"; ok "$?" 0 "L19d7: … the task note byte-identical"
 same "L19d7"
 leg security --task a1; ok "$rc" 1 "L19d7: … and security refuses the value"
 has "$err" "security_checks: must be true or false, got 'yes': fix the note" "L19d7: … with the same line"
-leg set-aside --task a1 --revert --reason x; ok "$rc|$(git -C "$R" log -1 --format=%s)" "1|✨ feat: a1 c.txt" "L19d7: … and set-aside --revert refuses it, nothing reverted"
+leg set-aside --task a1 --revert --reason x; ok "$rc|$(git -C "$C" log -1 --format=%s)" "1|✨ feat: a1 c.txt" "L19d7: … and set-aside --revert refuses it, nothing reverted"
 has "$err" "security_checks: must be true or false, got 'yes': fix the note" "L19d7: … with the same line"
 unset CWD
 csscen l19d8
@@ -472,8 +466,8 @@ leg done --task a3 --verify pass --cwd "$C/sub/l"; ok "$rc" 0 "L19d10: … done"
 nonet L19d8
 unset CWD
 
-# ---- L19e: set-aside ----
-sscen l19e 4; leg begin --cwd "$R"
+# ---- L19e: set-aside (its commits a stray in the primary $R) ----
+sscen l19e 4; leg begin --cwd "$C"
 leg set-aside --task a3 --reason "preflight: mcp did not answer"; ok "$rc" 0 "L19e4: a queued row's plain set-aside, key on"
 subst "$T/$RO.md" "security_checks: true" "security_checks: yes"
 leg set-aside --task a4 --reason "preflight: mcp did not answer"; ok "$rc" 0 "L19e4: … and with yes"
@@ -500,15 +494,15 @@ leg set-aside --task a1 --scan-ask; ok "$rc|$out" "2|" "L19e6: --scan-ask withou
 leg set-aside --task a1 --revert --scan-ask --reason x; ok "$rc|$out" "2|" "L19e6: … with --reason too"
 leg set-aside --task a1 --revert; ok "$rc|$out" "2|" "L19e6: … and neither"
 leak "$R" a1; leg security --task a1; ask=$(q 'd["ask"]')
-leg set-aside --task a1 --revert --scan-ask; ok "$rc" 0 "L19e7: an in-place secret: --revert --scan-ask"
+leg set-aside --task a1 --revert --scan-ask; ok "$rc" 0 "L19e7: a stray secret in the primary: --revert --scan-ask"
 has "$(git -C "$R" log -1 --format=%B)" "Set-aside: security check: A secret (github-pat)" "L19e7: … the revert's Set-aside: line"
 ok "$(summary a1)" "Set aside by Leg 1 of [[$RO]]: security check: $ask" "L19e7: … setAside.summary byte-equal"
-leg close --outcome halt --reason "security check: [[a1]] holds a secret" --cwd "$R"
+leg close --outcome halt --reason "security check: [[a1]] holds a secret" --cwd "$C"
 ok "$(q 'd["status_line"]')" "ROLLOUT-STATUS: $RO merged=0/4 running=0 state=halted reason=\"halt: security check: [[a1]] holds a secret\"" "L19e7: … the halt"
-SESS=s2 leg begin --cwd "$R"; ok "$rc" 3 "L19e7: … and begin stands on it"
+SESS=s2 leg begin --cwd "$C"; ok "$rc" 3 "L19e7: … and begin stands on it"
 nosecret L19e; nonet L19e
 unset CWD
-sscen l19e5; leg begin --cwd "$R"; leg claim --task a1; tcommit "$R" a1 c.txt "a1 work"; leg security --task a1
+sscen l19e5; leg begin --cwd "$C"; leg claim --task a1; tcommit "$R" a1 c.txt "a1 work"; leg security --task a1
 leg set-aside --task a1 --revert --reason "the review did not converge"; ok "$rc" 0 "L19e5: set aside --revert after a clean scan"
 python3 "$RR" hand-back --tasks a1 --tasks-dir "$T" > "$TMP/hb" 2>&1; ok "$(fm a1 status)|$(fm a1 owner)" "in_progress|<none>" "L19e5: … handed back"
 h0=$(git -C "$R" rev-parse HEAD); leg set-aside --task a1 --reason "plain, while handed back"
@@ -520,12 +514,12 @@ ok "$rc" 1 "L19e8: a copy: a commit after the clean scan: --revert refused"
 has "$err" "run \`leg.py security --task a1\` first" "L19e8: … run security first"
 unset CWD
 
-# ---- L19f: the re-entry through repair's documented forms (in place, a config touch) ----
+# ---- L19f: the re-entry through repair's documented forms (a config touch in the copy) ----
 # reentry <name> <answer, @KEY@ for the config token>: a1's config touch is set aside --revert --scan-ask; repair § 7
 # (b)'s record-answer, its --ask the summary and its --answer his words inside the documented double quotes, runs from
 # /bin/bash; hand-back; the fresh claim; the documented restore (git revert --no-commit, commit by path); security.
 reentry() {
-  sscen "$1"; leg begin --cwd "$R"; leg claim --task a1; tcommit "$R" a1 .gitleaksignore "x" "✨ feat: a1 ignore"
+  sscen "$1"; leg begin --cwd "$C"; leg claim --task a1; tcommit "$C" a1 .gitleaksignore "x" "✨ feat: a1 ignore"
   leg security --task a1; ok "$(tq verdict)" red "$1: a config touch reads red"
   leg set-aside --task a1 --revert --scan-ask; ok "$rc" 0 "$1: --revert --scan-ask"
   rv=$(q 'd["reverted"][0]["sha"]'); leg status
@@ -539,9 +533,9 @@ reentry() {
   /bin/bash "$S/answer.sh" > "$S/answer.out" 2> "$S/answer.err"; arc=$?
   python3 "$RR" hand-back --tasks a1 --tasks-dir "$T" --answer 2026-10-20T10:05+00:00 --now 2026-10-20T10:06+00:00 > "$S/hb.out" 2>&1
   LNOW=2026-10-20T10:07+00:00 leg claim --task a1
-  ok "$rc|$(fm a1 leg_scan)|$(grep -c '^## Security check' "$T/a1.md")|$(fm a1 leg_base)" "0|<none>|0|[\"$R@$(git -C "$R" rev-parse HEAD)\"]" \
+  ok "$rc|$(fm a1 leg_scan)|$(grep -c '^## Security check' "$T/a1.md")|$(fm a1 leg_base)" "0|<none>|0|[\"$C@$(git -C "$C" rev-parse HEAD)\"]" \
      "$1: the fresh claim drops leg_scan and the section, and restamps leg_base after the revert"
-  git -C "$R" revert --no-commit "$rv"; git -C "$R" commit -qm "✨ feat: a1 ignore, restored" -m "Task: [[a1]]" -- .gitleaksignore
+  git -C "$C" revert --no-commit "$rv"; git -C "$C" commit -qm "✨ feat: a1 ignore, restored" -m "Task: [[a1]]" -- .gitleaksignore
   LNOW=2026-10-20T10:08+00:00 leg security --task a1
 }
 reentry l19f 'keep it (security-accept @KEY@)'
@@ -549,7 +543,7 @@ ok "$arc|$(printf '%s' "$key" | grep -c '^config:[0-9a-f]\{12\}$')" "0|1" "L19f:
 has "$(cat "$T/a1.md")" "→ keep it (security-accept $key)" "L19f: … recording his answer with the token"
 ok "$(tq verdict)|$(q 'd["tops"][0]["scan"]["accepted"][0]["token"]')" "clean|$key" "L19f: the re-entry's scan reads clean: accepted $key"
 has "$(q 'd["tops"][0]["scan"]["brief"]')" "accepted $key" "L19f: … its brief says so"
-d=$(review "$R" HEAD); LNOW=2026-10-20T10:09+00:00 leg done --task a1 --verify pass --review "$d" --cwd "$R"; ok "$rc" 0 "L19f: … done"
+d=$(review "$C" HEAD); LNOW=2026-10-20T10:09+00:00 leg done --task a1 --verify pass --review "$d" --cwd "$C"; ok "$rc" 0 "L19f: … done"
 unset CWD
 reentry l19f2 'keep it (answer `security-accept @KEY@`)'
 has "$(cat "$S/answer.err")" "command not found" "L19f: control: the backticked form runs the token as a command"
@@ -561,16 +555,16 @@ ok "$(tq verdict)" red "L19f: control: an answer with no token stays red"
 nonet L19f
 unset CWD
 
-# ---- L19g: a scan the Leg cannot run halts with the claim kept (in place) ----
-sscen l19g; leg begin --cwd "$R"; leg claim --task a1; lb=$(fm a1 leg_base); tcommit "$R" a1 c.txt "a1 work"
+# ---- L19g: a scan the Leg cannot run halts with the claim kept ----
+sscen l19g; leg begin --cwd "$C"; leg claim --task a1; lb=$(fm a1 leg_base); tcommit "$C" a1 c.txt "a1 work"
 LEGENV=STUB_GIT_EXIT=3 leg security --task a1; ok "$(tq verdict)" unscanned "L19g: unscanned"
-leg close --outcome halt --reason "security check: [[a1]] could not be scanned" --cwd "$R"
+leg close --outcome halt --reason "security check: [[a1]] could not be scanned" --cwd "$C"
 ok "$rc|$(fm a1 status)|$(fm a1 owner)|$(fm a2 status)" "0|in_progress|leg-1|open" "L19g: … close --outcome halt keeps a1, a2 stays open"
-SESS=s2 leg clear-halt --reason "gitleaks fixed"; SESS=s2 leg begin --cwd "$R"
+SESS=s2 leg clear-halt --reason "gitleaks fixed"; SESS=s2 leg begin --cwd "$C"
 ok "$rc|$(q 'd["inherited"]')" "0|['a1']" "L19g: … the next Leg inherits a1"
 SESS=s2 leg claim --task a1 --inherit; ok "$(fm a1 leg_base)" "$lb" "L19g: … leg_base unchanged"
 SESS=s2 leg security --task a1; ok "$(tq verdict)" clean "L19g: … the fixed stub scans the same window clean"
-d=$(review "$R" HEAD); SESS=s2 leg done --task a1 --verify pass --review "$d" --cwd "$R"; ok "$rc" 0 "L19g: … done"
+d=$(review "$C" HEAD); SESS=s2 leg done --task a1 --verify pass --review "$d" --cwd "$C"; ok "$rc" 0 "L19g: … done"
 ok "$(grep -E 'claimed \[\[a2\]\]|done \[\[a1\]\]' "$T/$RO.md" | head -n 1 | grep -c 'done \[\[a1\]\]')" 1 "L19g: no claimed [[a2]] before done [[a1]]"
 nonet L19g
 unset CWD

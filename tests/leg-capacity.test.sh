@@ -53,19 +53,19 @@ mkdir -p "$TMPDIR"
 NOW=2026-10-20T10:00:00+00:00
 
 S=""; V=""; T=""; F=""; RO=""
-# scen <name>: a fresh vault $V (tasks at $T), a launch folder $F (a git repo), its own HOME, lock dirs and the stem $RO.
+# scen <name>: a fresh vault $V (tasks at $T), a launch folder $F (a plain folder, so its chain is vault-only: no Chain
+# copy), its own HOME, lock dirs and the stem $RO.
 scen() {
   S="$TMP/$1"; V="$S/vault"; T="$V/Work/Tasks"; F="$S/launch"; RO="demo-rollout-2026-10-20"
-  mkdir -p "$T" "$F" "$S/home/.config/thread"; git init -q "$V"; git init -q "$F"
-  git -C "$F" commit -q --allow-empty -m init
+  mkdir -p "$T" "$F" "$S/home/.config/thread"; git init -q "$V"
   export HOME="$S/home" THREAD_LEG_LOCK_DIR="$S/locks" THREAD_NOTE_LOCK_DIR="$S/note-locks"
   echo "== $1"
 }
-# mkro <slug>...: the serial note, one `ext:x` row per slug in $F.
+# mkro <slug>...: the serial note (a vault-only chain's `chain_copies: []`, ADR 0075 d4), one `ext:x` row per slug in $F.
 mkro() {
   local i=1 s
   { printf -- '---\ntags:\n  - task\n  - rollout\nstatus: open\npriority: high\nprojects:\n  - "[[Demo]]"\n'
-    printf -- 'captured: 2026-10-20\nprotocol_version: 5\nshape: serial\nsurfaces:\n  - "ext:x"\n---\n\n'
+    printf -- 'captured: 2026-10-20\nprotocol_version: 5\nshape: serial\nchain_copies: []\nsurfaces:\n  - "ext:x"\n---\n\n'
     printf -- '## Notes\n\nSerial-rollout plan.\n\n## Queue\n\n| # | Task | Launch | Surfaces |\n|---|---|---|---|\n'
     for s in "$@"; do printf '| %s | [[%s\\|%s]] | `cc-demo` from `%s` | `ext:x` |\n' "$i" "$s" "$s" "$F"; i=$((i+1)); done
     printf -- '\n## Post-rollout\n\nRollout-specific items go here:\n\n'
@@ -504,7 +504,7 @@ ok "$(pq '[d["trickle"]["elsewhere"], d["slotLimit"], d["start"]]')" "[{\"$RO\":
 scen l16b
 mkro t1 t2; mkpar 0 0; cap 1
 leg begin --cwd "$F"
-printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nshape: serial\nsurfaces:\n  - "ext:y"\n---\n\n## Queue\n\n| # | Task | Launch | Surfaces |\n|---|---|---|---|\n| 1 | [[o1\\|o1]] | `cc-demo` from `%s` | `ext:y` |\n' "$F" > "$T/other.md"
+printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nshape: serial\nchain_copies: []\nsurfaces:\n  - "ext:y"\n---\n\n## Queue\n\n| # | Task | Launch | Surfaces |\n|---|---|---|---|\n| 1 | [[o1\\|o1]] | `cc-demo` from `%s` | `ext:y` |\n' "$F" > "$T/other.md"
 printf -- '---\ntags: [task]\nstatus: open\nrollout: "[[other]]"\n---\n' > "$T/o1.md"
 printf '{"rollout": "other", "written_at": "%s", "by": "leg"}' "$NOW" > "$HOME/.config/thread/leases/other.json"
 wrecs "$RO@2026-10-20T09:00:00+00:00" "other@2026-10-20T09:30:00+00:00"
@@ -578,7 +578,7 @@ LEASEW() { python3 -c 'import json, sys
 print(json.dumps(json.load(open(sys.argv[1])).get("weight"), separators=(",", ":"), sort_keys=True))' "$HOME/.config/thread/leases/$RO.json"; }
 # other <kind> [status owner]: a second chain [[other]] with one row o1 of that kind and a fresh Leg lease
 other() {
-  printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nshape: serial\nsurfaces:\n  - "ext:y"\n---\n\n## Queue\n\n| # | Task | Launch | Surfaces |\n|---|---|---|---|\n| 1 | [[o1\\|o1]] | `cc-demo` from `%s` | `ext:y` |\n' "$F" > "$T/other.md"
+  printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nshape: serial\nchain_copies: []\nsurfaces:\n  - "ext:y"\n---\n\n## Queue\n\n| # | Task | Launch | Surfaces |\n|---|---|---|---|\n| 1 | [[o1\\|o1]] | `cc-demo` from `%s` | `ext:y` |\n' "$F" > "$T/other.md"
   printf -- '---\ntags: [task]\nscope: %s\nstatus: %s\n%srollout: "[[other]]"\n---\n' "$1" "${2:-open}" "${3:+owner: $3
 }" > "$T/o1.md"
   printf '{"rollout": "other", "written_at": "%s", "by": "leg"%s}' "$NOW" "${4:+, $4}" > "$HOME/.config/thread/leases/other.json"

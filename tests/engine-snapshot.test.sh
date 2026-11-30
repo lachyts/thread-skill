@@ -121,7 +121,7 @@ mkdir -p "$T/launch"
 sro() { local n="$1" s="${SURF:-ext:x}"; shift
   { printf -- '---\ntags: [task, rollout]\nstatus: open\nprojects:\n  - "[[Demo]]"\nprotocol_version: 5\n'
     local l; for l in "$@"; do printf '%s\n' "$l"; done
-    printf -- 'shape: serial\nsurfaces:\n  - "%s"\n---\n\n## Notes\n\nA chain.\n\n## Queue\n\n' "$s"
+    printf -- 'shape: serial\nchain_copies: []\nsurfaces:\n  - "%s"\n---\n\n## Notes\n\nA chain.\n\n## Queue\n\n' "$s"
     printf -- '| # | Task | Launch | Surfaces |\n|---|---|---|---|\n| 1 | [[%s-t1\\|%s-t1]] | `cc-demo` from `%s` | `%s` |\n' "$n" "$n" "$T/launch" "$s"
     printf -- '\n## Post-rollout\n\nRollout-specific items go here:\n\n\n%s' "${BODY:-}"; } > "$TASKS/$n.md"
   printf -- '---\ntags: [task]\nstatus: open\nprojects:\n  - "[[Demo]]"\nrollout: "[[%s]]"\n---\n\n## Notes\n\nDo it.\n' "$n" > "$TASKS/$n-t1.md"; }
