@@ -21,6 +21,15 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { root } from './lib/contract-text.mjs'
 
+// The scripts dirs' __pycache__ as this file found them, before any run: each one's mtime, null when it is absent.
+// Python writes a .pyc by renaming it into place, which moves its dir's mtime, so the read-only checks hold this
+// file's runs to leaving them as they were. A stray that an earlier run outside the suite left (an agent's bare
+// `python3` in the checkout) is no write of this file's and must not fail it (p58-4); run.sh's tree check holds
+// every write of the whole run.
+const PYCACHE = ['_shared', 'execute'].map((d) => path.join(root, 'skills', d, 'scripts', '__pycache__'))
+const pycache = () => PYCACHE.map((d) => { try { return fs.statSync(d).mtimeMs } catch { return null } })
+const PYCACHE_BEFORE = pycache()
+
 const DISPATCH = path.join(root, 'skills', '_shared', 'scripts', 'estate-dispatch.py')
 const RANK = path.join(root, 'skills', '_shared', 'scripts', 'estate-rank.py')
 const SCAN = path.join(root, 'skills', '_shared', 'scripts', 'estate-scan.py')
@@ -1087,8 +1096,7 @@ test('D14. read-only and determinism: rounds, plan and sessions write nothing in
   fs.rmSync(d, { recursive: true, force: true })
   assert.equal(py(['slices', '--scan', SCAN_FILE, '--dir', d]).stdout, s1.stdout)
   assert.deepEqual(snap(V), BEFORE, 'the vault is untouched')
-  assert.ok(!fs.existsSync(path.join(root, 'skills', '_shared', 'scripts', '__pycache__')), 'no __pycache__ under skills/')
-  assert.ok(!fs.existsSync(path.join(root, 'skills', 'execute', 'scripts', '__pycache__')), 'no __pycache__ under skills/execute')
+  assert.deepEqual(pycache(), PYCACHE_BEFORE, 'no bytecode written beside the scripts')
 })
 
 // ---- D15. Acceptance: sessions start on the allow-list ----------------------------------------------------------------
@@ -2530,7 +2538,7 @@ test('D25. preflight --ask-gates: a gate the grade names and the sweep misses is
 
   // (j) Read-only: the flagged calls wrote nothing in the vault, and loading gated_inputs.py left no bytecode.
   assert.deepEqual(snap(VG), VG_BEFORE)
-  assert.ok(!fs.existsSync(path.join(root, 'skills', '_shared', 'scripts', '__pycache__')), 'no __pycache__ under skills/_shared/scripts')
+  assert.deepEqual(pycache(), PYCACHE_BEFORE, 'no bytecode written beside the scripts')
 })
 
 // ---- The Drop fixture (D26-D28; p50-3, ADR 0077 d4) ----------------------------------------------------------------
