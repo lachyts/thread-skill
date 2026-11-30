@@ -317,15 +317,19 @@ for b in slow2 cap; do
   call; ok "$rc" 9 "bm-$b: check-all → 9 (the lane)"
 done
 # bm-lk: a concurrent fetch's ref lock: one retry after 1 s passes a lock that is gone by then; a lock that stays trips.
+# Its checks run on a 120 s budget (STATE_TIMEOUT=120 under LOCK_TIMEOUT=300), never the default 12 s: the retry
+# needs 2 s of the budget left after the ls-remote and the first fetch, and a loaded host can spend the 12 s on those
+# two calls, skipping the retry, so a state check that should pass trips (the 2026-11-13 Flake). The rule under test
+# is the retry on a ref lock; the budget's own cases are bm-slow2 and bm-cap.
 scen bm-lk
 mkt A in_progress
 LK="$R/.git/refs/remotes/origin/master.lock"
 arm A; chk A; push2; mkdir -p "$(dirname "$LK")"; : > "$LK"
 upwrap lk "[ \"\$n\" = 2 ] && rm -f '$LK'"
-chk A; ok "$rc|$(trips A)|$(misses A)|$(cat "$S/lk.n")" "0|0|1|3" "bm-lk: a ref lock gone before the retry → the fetch's one retry passes (three upload-packs), a miss"
+THREAD_GIT_ENV_STATE_TIMEOUT=120 THREAD_GIT_ENV_LOCK_TIMEOUT=300 chk A; ok "$rc|$(trips A)|$(misses A)|$(cat "$S/lk.n")" "0|0|1|3" "bm-lk: a ref lock gone before the retry → the fetch's one retry passes (three upload-packs), a miss"
 g -C "$R" config --unset remote.origin.uploadpack
 arm A; chk A; push2; : > "$LK"
-chk A; rm -f "$LK"
+THREAD_GIT_ENV_STATE_TIMEOUT=120 THREAD_GIT_ENV_LOCK_TIMEOUT=300 chk A; rm -f "$LK"
 ok "$rc|$(trips A)" "0|1" "bm-lk: a ref lock that stays → a trip"
 has "$(grep 'git-env trip \[\[A\]\]' "$RO")" "cannot lock ref" "bm-lk: … naming cannot lock ref"
 # nv-miss (ADR 0053): a passing miss on a window whose tombstone carries an acked trip gives no verdict either.
