@@ -502,8 +502,14 @@ ok "$(q 'd["status_line"]')" "ROLLOUT-STATUS: $RO merged=0/4 running=0 state=hal
 SESS=s2 leg begin --cwd "$C"; ok "$rc" 3 "L19e7: … and begin stands on it"
 nosecret L19e; nonet L19e
 unset CWD
+# a stray's scan (scan_covers' primary rule): the task's review doc above it uncovers it, a peer's untrailered commit never
 sscen l19e5; leg begin --cwd "$C"; leg claim --task a1; tcommit "$R" a1 c.txt "a1 work"; leg security --task a1
-leg set-aside --task a1 --revert --reason "the review did not converge"; ok "$rc" 0 "L19e5: set aside --revert after a clean scan"
+pcommit "$R" docs/reviews/a1.md r "📝 docs(review): fresh-review findings"; leg set-aside --task a1 --revert --reason x
+ok "$rc" 1 "L19e5: an untrailered commit touching only docs/reviews/ above the clean scan: --revert refused"
+has "$err" "run \`leg.py security --task a1\` first" "L19e5: … run security first"
+leg security --task a1; pcommit "$R" peer.txt p "peer: his commit"
+leg set-aside --task a1 --revert --reason "the review did not converge"
+ok "$rc" 0 "L19e5: set aside --revert after a clean scan: a peer's untrailered commit above it keeps the scan covering"
 python3 "$RR" hand-back --tasks a1 --tasks-dir "$T" > "$TMP/hb" 2>&1; ok "$(fm a1 status)|$(fm a1 owner)" "in_progress|<none>" "L19e5: … handed back"
 h0=$(git -C "$R" rev-parse HEAD); leg set-aside --task a1 --reason "plain, while handed back"
 ok "$rc|$(git -C "$R" rev-parse HEAD)" "0|$h0" "L19e5: a handed-back row (no owner, its old window): a plain set-aside, no revert"

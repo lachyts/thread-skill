@@ -688,6 +688,7 @@ ok "$rc|$(q 'd["retired"]')|$(q '"inPlace" in d')" "0|[]|False" "L8p: a done not
 same "L8p: land --retire"
 leg land; ok "$rc" 1 "L8p: … a plain land is exit 1"; has "$err" "is complete" "L8p: … it is complete"
 hasnt "$err" "ran in place" "L8p: … never the in-place line"
+leg file-followup --title x --why y; ok "$rc" 0 "L8p: … and file-followup files its task, as before"
 
 # ════ L9: an exported GIT_DIR does not redirect leg.py ══════════════════════════════════════════════════════════════
 cscen l9
@@ -1192,7 +1193,9 @@ snap; leg copies
 ok "$rc" 1 "L16a: a malformed chain_copies: is refused (exit 1)"; has "$err" "chain_copies: " "L16a: … naming the key"
 same "L16a: a malformed chain_copies:"
 ok "$(test -e "$C" && echo y || echo n)" n "L16a: … and nothing is made"
-CWD="$R" leg begin --cwd "$R"; ok "$rc" 1 "L16a: … and begin refuses it (exit 1, before its launch check's exit 4)"
+CWD="$R" THREAD_LEG_RECHECK_TIMEOUT=0.001 THREAD_LEG_RECHECK_RETRY=0.001 leg begin --cwd "$R"
+ok "$rc" 1 "L16a: … and begin refuses it (exit 1) ahead of its surface re-check, here never answering (a begin wait's exit 3)"
+has "$(q 'd["status_line"]')" 'state=halted reason="chain_copies: ' "L16a: … the key in its status line"
 # refusals: one repository twice (a primary and its linked worktree), this plugin's own checkout, the chain branch checked
 # out in another worktree (the copy deleted, the branch then checked out in the primary); each the note unwritten
 cscen l16a3
@@ -1367,7 +1370,7 @@ unset CWD
 
 # ════ L16i: Complete files the land follow-on: merge the chain branch into the primary's default branch ════════════
 # icomplete <name> [checkout branch] [origin URL] — a one-task copy chain in $R, worked in the copy, $HOOK_CMD run, then
-# Complete (leg land never reads land.sh's route, so any origin lands)
+# landed, $LAND_CMD run, then Complete (leg land never reads land.sh's route, so any origin lands)
 icomplete() {
   cscen "$1"; R="$S/r"; crepo "$R" "${3:-https://github.com/o/$1.git}"; C="$S/chains/r-$RO"; export CWD="$C"
   mkro '' "t1~cc-r~$R~\`repo:$R//a.txt\`"; mkt t1
@@ -1377,6 +1380,7 @@ icomplete() {
   snap; leg close --outcome complete --cwd "$C" --reflection "$REFL"; ok "$rc" 1 "$1: complete refuses t1 unlanded"
   has "$err" "[[t1]] is not on master in $R: run leg.py land first" "$1: … naming the land"; same "$1: a refused complete"
   leg land; ok "$rc|$(q 'd["lands"][0]["state"]')" "0|landed" "$1: land"
+  [ -z "${LAND_CMD:-}" ] || eval "$LAND_CMD"
   leg close --outcome complete --cwd "$C" --reflection "$REFL"; ok "$rc" 0 "$1: complete"
   A="$T/Archive/Rollouts/$RO.md"; FU="$T/demo-followup-land-chain-2026-10-20.md"
 }
@@ -1406,6 +1410,13 @@ has "$(cat "$A")" "- Chain commits: $C (chain/$RO of $R): all on master, 1 not o
 icomplete l16i4 '' "$TMP/l16i4-origin.git"
 ok "$(test -f "$FU" && echo y || echo n)" n "L16i: a primary with no GitHub origin, all on master: nothing filed"
 has "$(cat "$A")" "- Chain commits: $C (chain/$RO of $R): all on master; not landed: no GitHub origin, nothing filed" "L16i: … and its Chain commits line"
+# origin/master given the landed commits after the land: nothing is left to file, landable or held on w (P36-17)
+for row in "l16i5||all on master and origin/master" "l16i6|w|all on master; not landed: on w, not master, nothing filed"; do
+  IFS='|' read -r name br tail <<< "$row"
+  LAND_CMD='git -C "$R" update-ref refs/remotes/origin/master master' icomplete "$name" "$br"
+  ok "$(test -f "$FU" && echo y || echo n)" n "L16i: origin/master already holds the chain's commits (${br:-landable}): nothing filed"
+  has "$(cat "$A")" "- Chain commits: $C (chain/$RO of $R): $tail" "L16i: … its Chain commits line: $tail"
+done
 # control: chain/$RO merged into master by hand, then a stuck route (the primary detached): a stuck route cannot say what
 # origin has, so every chain commit is still filed
 cscen l16i3
