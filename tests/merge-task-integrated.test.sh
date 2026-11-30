@@ -184,12 +184,11 @@ gc remote set-url origin "$MT_SRV"
 ok "$rc" 8 "8g. an unreachable origin exits 8"; has "$out" "cannot read origin" "8g. says it cannot read origin"
 ok "$(ctr 5)" "$(b 1)" "8g. the counter is untouched"
 
-# 9. the head does not contain the base
-for st in behind diverged; do
-  fresh; pair; mkpr 5 "$I"; echo "$st" > "$MT_STATE/compare"
-  run 5 "$I" "$B"
-  ok "$rc" 1 "9. compare $st exits 1"; has "$out" "does not contain the integrated base" "9. compare $st: not an integrated pair"
-done
+# 9. the head does not contain the base (behind and diverged fall into merge-task.sh's one `*)` arm: diverged stands
+#    for both)
+fresh; pair; mkpr 5 "$I"; echo diverged > "$MT_STATE/compare"
+run 5 "$I" "$B"
+ok "$rc" 1 "9. compare diverged exits 1"; has "$out" "does not contain the integrated base" "9. compare diverged: not an integrated pair"
 fresh; pair; mkpr 5 "$I"; echo "gh: Not Found (HTTP 404)" > "$MT_STATE/err.compare"
 run 5 "$I" "$B"; ok "$rc" 1 "9. compare 404 exits 1"
 fresh; pair; mkpr 5 "$I"; echo "gh: HTTP 502: Bad Gateway" > "$MT_STATE/err.compare"; seed 5 "$(b 1)"
@@ -367,12 +366,7 @@ echo "Set up job" > "$MT_STATE/steps"
 run 5 "$I" "$B"
 ok "$rc" 0 "16k. a URL description never hides the link: re-run, then merges"; has "$(glog)" "run rerun 7 --failed" "16k. re-ran run 7"
 
-# 17. already merged, verified: no merge call, the anchor ref deleted
-fresh; pair; M=$(mk "$B" squash); git --git-dir "$MT_SRV" update-ref refs/heads/master "$M"
-mkpr 5 "$I" CLEAN MERGED; echo "$M" > "$MT_STATE/pr/5/mergeCommit"; anchor 5
-run 5 "$I" "$B"
-ok "$rc" 0 "17. already merged and verified exits 0"; ok "$(sent)" "ok" "17. ok"
-ok "$(nmerge)" 0 "17. no merge call"; ok "$(has_anchor 5)" no "17. the anchor ref is deleted"
+# 17. already merged, verified: no merge call, the anchor ref deleted (read on 18's re-run)
 
 # 18. the fetch fails after the merge: 6, never "fast-forwarded"; the re-run takes the already-merged path
 fresh; pair; mkpr 5 "$I"
@@ -381,8 +375,10 @@ run 5 "$I" "$B"
 ok "$rc" 6 "18. a failed fetch after the merge exits 6"; ok "$(sent)" "failed:6" "18. failed:6"
 lacks "$out" "fast-forwarded" "18. never says fast-forwarded"
 gc remote set-url origin "$MT_SRV"
+anchor 5
 run 5 "$I" "$B"
 ok "$rc" 0 "18. the re-run exits 0"; ok "$(sent)" "ok" "18. re-run: ok"
+ok "$(nmerge)" 0 "18. re-run: no merge call"; ok "$(has_anchor 5)" no "18. re-run: the anchor ref is deleted"
 ok "$(gc rev-parse HEAD)" "$(srvtip)" "18. the checkout is at the merge"
 
 # 19. static guard: no bypass, no update-branch, no single-field read, no unanchored PR-number parse

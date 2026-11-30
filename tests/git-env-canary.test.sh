@@ -447,7 +447,7 @@ chk A; ok "$rc" 0 "d5: a forged tracking ref plus a local fast-forward onto it �
 
 # ── r: the close-out rule (land.sh's closeout_shaped, stricter than S9) ─────────────────────────────────────
 scen r
-for s in A1 A2 A3 A4 A5 A6 A7 A8 A10; do mkt "$s" in_progress; done
+for s in A1 A2 A3 A4 A5 A7 A8 A10; do mkt "$s" in_progress; done
 arm A1; cpath THREAD.md; chk A1; ok "$rc" 0 "r1: a commit touching only THREAD.md → 0"
 arm A2; g -C "$R" rm -q docs/handoffs/x.md; g -C "$R" commit -q -m "close-out: drop a consumed handoff"; cpath sub/docs/handoffs/y.md
 chk A2; ok "$rc" 0 "r2: deleting docs/handoffs/x.md, then adding sub/docs/handoffs/y.md → 0"
@@ -460,19 +460,18 @@ chk A4; ok "$rc" 0 "r4: S11's shape (a local close-out rebased onto a moved orig
 g -C "$R" push -q origin master
 arm A5; echo t2 >> "$R/THREAD.md"; mkdir -p "$R/src"; echo x > "$R/src/x.py"; g -C "$R" add -A; g -C "$R" commit -q -m mixed
 chk A5; ok "$rc|$(trips A5)" "0|1" "r5: THREAD.md plus src/x.py → a trip"
-scen r7
-mkt A in_progress
+# After r5's trip the lane is held, but a task window still arms and its check is 0 (sc-lane pins that), so each
+# window below is read by its own `trips <slug>`; each push first leaves only that window's commits off origin.
+g -C "$R" push -q origin master
 g -C "$R" checkout -q -b side; cpath THREAD.md; g -C "$R" checkout -q master
-arm A; cpath docs/handoffs/w.md; g -C "$R" merge -q --no-ff -m merge side
-chk A; ok "$rc|$(trips A)" "0|1" "r7: a local merge commit (close-out paths only) → a trip (stricter than S9)"
-scen r8
-mkt A in_progress
-arm A; g -C "$R" reset -q --hard HEAD~1
-chk A; ok "$rc|$(trips A)" "0|1" "r8: local master reset behind origin → a trip"
-scen r10
-mkt A in_progress
-arm A; g -C "$R" commit -q --allow-empty -m empty
-chk A; ok "$rc|$(trips A)" "0|1" "r10: commit --allow-empty → a trip (stricter than S9)"
+arm A7; cpath docs/handoffs/w.md; g -C "$R" merge -q --no-ff -m merge side
+chk A7; ok "$rc|$(trips A7)" "0|1" "r7: a local merge commit (close-out paths only) → a trip (stricter than S9)"
+g -C "$R" push -q origin master
+arm A8; g -C "$R" reset -q --hard HEAD~1
+chk A8; ok "$rc|$(trips A8)" "0|1" "r8: local master reset behind origin → a trip"
+ff
+arm A10; g -C "$R" commit -q --allow-empty -m empty
+chk A10; ok "$rc|$(trips A10)" "0|1" "r10: commit --allow-empty → a trip (stricter than S9)"
 scen r11
 mkt A in_progress
 mkdir -p "$R/docs/reviews/sub"; echo r > "$R/docs/reviews/r.md"; echo n > "$R/docs/reviews/sub/n.md"

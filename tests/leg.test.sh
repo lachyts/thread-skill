@@ -858,7 +858,7 @@ ok "$(logn 'Leg 2 began: leg-2 session s2')" 1 "L13k: … its began line reads L
 leg status; ok "$(q 'd["chain"]')|$(q 'd["restarted"]')" "live|None" "L13k: … live, and no restart stands"
 snap; SESS=r3 leg restarted --leg 2 --started Z
 ok "$rc|$(q 'd["recorded"]')|$(q 'd["began"]')" "0|False|True" "L13k: a later --started for a begun Leg records nothing"; same "L13k: began"
-# (e) a handoff: no hand-over line, then started; and a manual one
+# (e) a handoff: no hand-over line, then started (a manual one is tests/leg-security.test.sh's L21n)
 scen l13e
 mkro '' $(rows cc-demo "$F" '`ext:x`' t1 t2 t3 t4 t5 t6 t7); for t in t1 t2 t3 t4 t5 t6 t7; do mkt "$t"; done
 leg begin --cwd "$F"; for t in t1 t2 t3 t4 t5; do finish "$t"; done; leg close --outcome handoff
@@ -872,12 +872,6 @@ leg handed --started task_x
 leg status
 ok "$(q 'd["chain"]')|$(q 'd["restart"]["blockedBy"]')|$(q 'd["legs"][0]["handover"]')" "awaiting-successor|handover started task_x|started task_x" \
    "L13e: started: the restart is blocked by the started Session"
-scen l13e2
-mkro '' $(rows cc-demo "$F" '`ext:x`' t1 t2); mkt t1; mkt t2
-leg begin --cwd "$F"; finish t1; leg close --outcome handoff; leg handed --manual "no host tool"
-leg status
-ok "$(q 'd["chain"]')|$(q 'd["restart"]["blockedBy"]')" "awaiting-successor|None" "L13e: a manual hand-over blocks nothing"
-has "$(q 'd["needsYou"]')" "manual hand-over: start Leg 2 in cc-demo from $F" "L13e: … it is a needs-you item"
 # (f) stuck: a gate and a block, their dependants and fingerprints
 scen l13f
 G1='spend: OpenAI API for the audit — cap 5 USD'

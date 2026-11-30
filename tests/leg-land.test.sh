@@ -4,9 +4,9 @@
 #        change's first-parent WARN (L17k), check_cause's land-merge outside (L17l) and a row with no Verify line (L17n);
 #        a conflict stands and Complete waits, then a hand resolution lands (L17b); a peer's edit or an untracked file
 #        refuses the ff, never a stash (L17c); --retire removes the copy and deletes its branch with -d, kept on any
-#        refusal with a follow-on (L17d); both p36-3 interims retired (L17e: a fresh begin brings in a dependency
-#        another chain landed, the mid-Leg claim's refusal and the land before it being L17q's; L17f); actual claims
-#        (L17g); the repo lock
+#        refusal with a follow-on (L17d); both p36-3 interims retired (L17f; L17e's fresh begin that brings in a
+#        dependency another chain landed is L17f1's, the mid-Leg claim's refusal and the land before it L17q's);
+#        actual claims (L17g); the repo lock
 #        (L17h); the stands that run no git, the refusals and the in-place peer (L17i); --red (L17j); the verified tip
 #        (L17m); Complete's Land first before the completion verify, and a land that waits closes stopped (L17o); a
 #        claim stand still brings in what other chains landed, so the claim it unblocks passes (L17q); the ff in P
@@ -258,19 +258,8 @@ ok "$rc|$(q '[(e["removed"], e["branchDeleted"], e["carried"]) for e in d["retir
    "0|[(True, True, ['media/d.mp4'])]|d|clip2" "L17t: … then carries it and removes the copy; the carried files stay in the primary"
 unset CWD
 
-# ---- L17e: interim (1) retired: a dependency another chain landed is claimed ----
-# a fresh Leg after A's land: begin's fast-forward brings a1 in (mid-Leg, the claim refuses until a land brings it in:
-# L17q, and tests/leg.test.sh's L16k)
-lscen l17e2
-mkro '' "a1~cc-r~$R~\`repo:$R//a1.txt\`"; mkt a1
-RO=$RO2; mkro '' "b1~cc-r~$R~\`repo:$R//b1.txt\`"; mkt b1 'depends-on:' '  - "[[a1]]"'
-RO=$RO1; mkcopies; CWD="$C1" leg begin --cwd "$C1"; CWD="$C1" work "$C1" a1 a1.txt "a1 work"; CWD="$C1" leg land
-RO=$RO2; CWD="$C2" leg begin --cwd "$C2"
-ok "$rc|$(q 'd["copies"][0]["fastForwarded"]')|$(q 'd["landFirst"]')" "0|True|False" "L17e: after A's land, B's fresh begin fast-forwards"
-CWD="$C2" leg claim --task b1; ok "$rc" 0 "L17e: … and claim b1 passes"
-unset CWD
-
 # ---- L17f: interim (2) retired: the chain that takes its file turn second begins with the first's landed work ----
+# (interim (1), L17e, too: L17f1's fresh begin fast-forwards in a1, which another chain landed, and claim b1 passes)
 # fscen <name> [two] — A ($RO1) began first, a1 done on f.txt and its Leg closed stopped, not landed (with `two`, a
 # second row a2 on g.txt still open); B ($RO2) writes f.txt too
 fscen() {
@@ -287,7 +276,8 @@ ok "$rc" 3 "L17f1: B is held while A's done a1 is unlanded on f.txt"
 has "$err" "surface held: [[$RO1]] holds repo:$R//f.txt" "L17f1: … naming it"; same "L17f1: a held begin"
 RO=$RO1; CWD="$C1" leg land; ok "$rc|$(lands)" "0|landed|None|None" "L17f1: A's closed Leg lands a1"
 RO=$RO2; CWD="$C2" leg begin --cwd "$C2"
-ok "$rc|$(q 'd["landFirst"]')|$(cat "$C2/f.txt")" "0|False|a's f" "L17f1: then B begins, with A's f.txt in its copy"
+ok "$rc|$(q 'd["copies"][0]["fastForwarded"]')|$(q 'd["landFirst"]')|$(cat "$C2/f.txt")" "0|True|False|a's f" \
+   "L17f1: then B's fresh begin fast-forwards, with A's f.txt in its copy"
 CWD="$C2" leg claim --task b1; ok "$rc" 0 "L17f1: … and claims b1"
 fscen l17f2; git -C "$R" checkout -qb w; wh=$(git -C "$R" rev-parse HEAD)
 CWD="$C1" leg land
