@@ -47,7 +47,7 @@
 //   no key); APPROVED_SUFFIX_RE against GATE_ANNOT_RE (pattern, flags and an uppercase strip); schedule § 7's test-Login
 //   Planner line coupled to the reader; the CLI's lazy read of `[defaults] test_logins` (declared, none, a refused file
 //   with its one stderr line and exit 1, laziness for a note with no Login gate or one stopped at steps 1-6, stderr in
-//   note order) and its no-bytecode load (a copy of three scripts, with a control that drops the flag);
+//   note order) and its no-bytecode load (a copy of three scripts, with a control that drops the flags);
 // - p56-3 (an unsigned gate holds its serial row): the `## Left out at schedule` gate line's build-and-read round trip
 //   (two gates, a trailing sign-in clause, a dependant's remedy naming its row), neither form holding a gate word,
 //   § 3.5 phrase or plain ask of its own; hold_kind and approved_date; and unsigned_hold's rows: a pending gate signed
@@ -1429,6 +1429,8 @@ test('p39-3 the CLI writes no bytecode: a copy of the three scripts run with no 
   const text = fs.readFileSync(MODULE, 'utf8')
   assert.equal(text.split(FLAG).length, 2, 'the loader sets the flag on exactly one line')
   fs.writeFileSync(path.join(D, 'gated_inputs.py'), text.replace(FLAG, 'pass'))
+  // rollout-settings.py guards its own load of ladder.py (p58-2), so the control drops that file's flags too
+  fs.writeFileSync(path.join(D, 'rollout-settings.py'), fs.readFileSync(path.join(src, 'rollout-settings.py'), 'utf8').replaceAll(FLAG, 'pass'))
   const caches = (dir) => fs.readdirSync(dir, { recursive: true }).filter((p) => p.split(path.sep).includes('__pycache__'))
   // plain `python3 -I` (no -B, no pycache prefix): -I ignores PYTHONDONTWRITEBYTECODE, so the harness cannot mask it
   const r = sweepCli(H, [TEST_LOGIN], { script: path.join(C, 'gated_inputs.py'), flags: ['-I'] })

@@ -48,6 +48,7 @@ THURSDAY = 3  # date.weekday(): the Reflection Routine's day (ADR 0051)
 
 
 def _load(name, path):
+    sys.dont_write_bytecode = True   # no __pycache__ beside run_record.py, whatever the caller's env (p58-2)
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
