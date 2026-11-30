@@ -203,8 +203,13 @@ es "$T/outer/plug" cut
 ok "$rc|$out" "3|" "S6: <primary>-snapshots would sit in an outer work tree that tracks it → exit 3"
 ok "$([ -e "$T/outer/plug-snapshots" ] && echo made || echo none)" none "S6: … nothing created"
 echo 'plug-snapshots/' > "$T/outer/.gitignore"
-es "$T/outer/plug" cut
+# p39-22: a stub default-branch.sh records the budget the cut hands it, under an exported 999
+printf '#!/usr/bin/env bash\necho "${DEFAULT_BRANCH_TIMEOUT:-unset}" > "%s"\necho master\n' "$T/db.budget" \
+  > "$T/outer/plug/skills/execute/scripts/default-branch.sh"
+DEFAULT_BRANCH_TIMEOUT=999 es "$T/outer/plug" cut
 ok "$rc" 0 "S6 control: the outer tree ignores it → 0"
+ok "$(cat "$T/db.budget" 2>/dev/null)" 30 \
+  "S6 control: … default-branch.sh is handed its 30 s bound, whatever the caller exported (inside the cut's 60 s KILL)"
 
 # ════ S7: a squatter at <home>/<sha12> ══════════════════════════════════════════════════════════════════════════
 echo "== S7"

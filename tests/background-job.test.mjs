@@ -357,7 +357,7 @@ test('BJ9. the TERM+KILL group stops left in the tree are kill_group and the one
     'verify-slot.py:kill_group'])
   for (const rel of ['skills/_shared/scripts/primary-refresh.py', 'skills/execute/scripts/lead-integrate.py',
     'skills/_shared/scripts/declared-check.py', 'skills/_shared/scripts/estate-scan.py', 'skills/reflect/scripts/close-score.py',
-    'skills/_shared/scripts/land-carrier.py']) {
+    'skills/_shared/scripts/land-carrier.py', 'hooks/primary-commit-guard.py']) {
     assert.ok(fs.readFileSync(path.join(root, rel), 'utf8').includes('background_job.py'), `${rel} names background_job.py`)
   }
 })

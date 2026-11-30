@@ -16,7 +16,10 @@
 # when repoPath is a directory-source marketplace, so the registry names the primary checkout exactly then.
 #
 # Every member is fetched with --prune (`origin/<b>` and `origin/close/*`, remote-tracking refs only; any
-# failure is exit 2), then:
+# failure is exit 2), each fetch under live-checkout.sh's lc_bounded (p39-22): its own process group, stdin from
+# /dev/null, cut at PUSHED_BASE_FETCH_TIMEOUT seconds a member (60 when unset or empty; a non-integer or 0 reads as 1),
+# a cut read as `fetch failed in <c>: timed out after <t>s`, and a TERM, INT or HUP to this script's group kills the
+# fetch's group too. Then:
 #   Block — a member whose local <b> is ahead of origin/<b> blocks (exit 3) when some of that content is not
 #     on origin/<b>, with its `log --oneline` and a remedy built from close's repo-state.sh line when that
 #     member's HEAD is <b> (queued / stranded / split, merge-task's three patterns), else a generic one; both
@@ -59,7 +62,7 @@ for v in $(git rev-parse --local-env-vars 2>/dev/null); do case $v in GIT_CONFIG
 export LC_ALL=C
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
-. "$here/live-checkout.sh" 2>/dev/null   # lc_ahead_content, the content test the Primary refresh's repair reads too
+. "$here/live-checkout.sh" 2>/dev/null   # lc_bounded (the fetch); lc_ahead_content, which the Primary refresh reads too
 [ "$(type -t lc_loaded 2>/dev/null)" = function ] || { echo "pushed-base: cannot load $here/live-checkout.sh" >&2; exit 2; }
 REPO_STATE="$here/../../close/scripts/repo-state.sh"
 SELF_CHECK="$here/../../execute/scripts/self-rollout-check.sh"
@@ -129,11 +132,16 @@ if [ -f "$SELF_CHECK" ] && bash "$SELF_CHECK" --in-place "$top" >/dev/null 2>&1;
 # ---- fetch every member: origin/<b> and origin/close/* (remote-tracking refs only) ---------------------
 # --prune with explicit refspecs touches only those destinations: a close/… branch deleted on origin (its
 # landing PR merged or closed) drops its tracking ref, so repo-state never reads its commits as queued.
+# Each fetch is bounded (p39-22, the header): PUSHED_BASE_FETCH_TIMEOUT seconds a member, read as lc_bounded reads it.
+ft=${PUSHED_BASE_FETCH_TIMEOUT:-60}
+case $ft in ''|*[!0-9]*) ft=1 ;; *) ft=$((10#$ft)); [ "$ft" -ge 1 ] || ft=1 ;; esac
 for c in "${members[@]}"; do
-  if ! e=$(git -C "$c" fetch -q --prune origin "+refs/heads/$b:refs/remotes/origin/$b" "+refs/heads/close/*:refs/remotes/origin/close/*" 2>&1); then
-    echo "pushed-base: fetch failed in $c: $(printf '%s\n' "$e" | head -n 1)" >&2
-    exit 2
-  fi
+  e=$(lc_bounded "$ft" git -C "$c" fetch -q --prune origin "+refs/heads/$b:refs/remotes/origin/$b" "+refs/heads/close/*:refs/remotes/origin/close/*" 2>&1); frc=$?
+  [ "$frc" -eq 0 ] && continue
+  if [ "$frc" -eq 142 ]; then why="timed out after ${ft}s"
+  else why=$(printf '%s\n' "$e" | head -n 1); [ -n "$why" ] || why="exit $frc"; fi
+  echo "pushed-base: fetch failed in $c: $why" >&2
+  exit 2
 done
 
 # ---- path helpers: the Warn half and the clone-rooted scoping resolve cited paths the same way ------------
