@@ -575,6 +575,7 @@ class SettingsError(Exception):
 
 
 def _ladder():
+    sys.dont_write_bytecode = True   # no __pycache__ beside ladder.py, whatever the caller's env (p58-2)
     spec = importlib.util.spec_from_file_location("thread_ladder", os.path.join(HERE, "ladder.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

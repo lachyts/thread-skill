@@ -2513,6 +2513,11 @@ try:
 except ImportError:   # Windows: completion-verify --run refuses there; every other verb runs (run_record.py's guard)
     fcntl = None
 
+# Every sibling this file loads by path (gated_inputs.py, rollout-settings.py, ladder.py, run_record.py, capacity.py and
+# the rest) is loaded with no __pycache__ beside it, whoever runs it and whatever its env (p58-2): a stray one in a
+# checkout fails every suite's no-bytecode check on the real tree.
+sys.dont_write_bytecode = True
+
 DEFAULT_TASKS_DIR = Path(os.path.expanduser("~/repos/obsidian/Work/Tasks"))
 
 # Which workflow statuses carry a PR to record.
