@@ -114,8 +114,9 @@ keyed by the record's own values where one fits:
   to the reading's end. A take-out ends it as stalls/take-out, unflagged: the engine took the task out, nobody was asked. A
   revise ends it as other/revise (the known seeded-revise mislabel). Otherwise its task's latest
   set-aside at or before the wait's start (or, p57-2, opened_set_aside(), the set-aside written with the task's latest
-  slot-freed at or before it: the task's next line, a lane-freed passed over, up to the wait's end, so a set-aside a
-  millisecond later than the slot-freed that opens the wait is its own, never an earlier one), and that set-aside's
+  slot-freed at or before it: the task's next line, the ready, merge-hold close (hold-ended) and lane-freed the same
+  row writes passed over (ROW_LINES), up to the wait's end, so a set-aside a millisecond later than the slot-freed that
+  opens the wait is its own, never an earlier one), and that set-aside's
   first mover (first_mover(), Span.moved_by's one copy, so the friction's movedBy is byte-equal), decide the cause:
   auto-retry is a cool-down, quota-bound/cool-down when its retryClass is quota or that set-aside's reasonClass is quota
   (the quota-stall beside it), else stalls/cool-down (infra and transient; an agent retry has none); gate-signed is
@@ -280,6 +281,10 @@ MOVERS = ("auto-retry", "handed-back", "answer-recorded", "gate-signed", "race-d
           "slot-taken", "lane-taken", "merged")
 UNRECORDED_MOVERS = ("slot-taken", "lane-taken", "merged")
 SLOT_STARTS = ("start", "restart", "revise", "hand-back", "resume")  # run_record's slot-taken `start`
+# p57-2: the lines reconcile-rollout.py's _reconcile_events writes between a task's slot-freed and its set-aside in one
+# row (slot-freed, ready, merged, the merge hold's hold-ended from _close_holds, lane-freed, set-aside): none moves a
+# set-aside, so opened_set_aside() passes over them. `merged` is a mover and ends the scan.
+ROW_LINES = ("ready", "hold-ended", "lane-freed")
 
 WATCH_RULE = "ADR 0051: a class that tops the Time-lost ledger two readings running"
 CLASS_WORDS = {"stalls": "stalls", "quota-bound": "usage limits", "load": "machine load",
@@ -413,15 +418,15 @@ def mover_cause(moved, line, reason_class):
 
 
 def opened_set_aside(base, j, task, b):
-    """Index of the set-aside written with the task's slot-freed at base[j] (p57-2): its task's next line, a lane-freed
-    the same row writes passed over, when it is a set-aside at or before b (the wait's end), else None. The reconcile
-    writes the two in one row, each at its own clock when the call's end is unread, so the set-aside can be a
-    millisecond later than the slot-freed that opens the wait."""
+    """Index of the set-aside written with the task's slot-freed at base[j] (p57-2): its task's next line, the ready,
+    merge-hold close (hold-ended) and lane-freed the same row writes passed over (ROW_LINES), when it is a set-aside at
+    or before b (the wait's end), else None. The reconcile writes them in one row, each at its own clock when the call's
+    end is unread, so the set-aside can be a millisecond later than the slot-freed that opens the wait."""
     for k in range(j + 1, len(base)):
         t, _n, d = base[k]
         if t > b:
             return None
-        if d.get("task") != task or d.get("kind") == "lane-freed":
+        if d.get("task") != task or d.get("kind") in ROW_LINES:
             continue
         return k if d.get("kind") == "set-aside" else None
     return None
@@ -444,7 +449,8 @@ def classify_wait(base, a, b, hi):
             return "stalls", "take-out", None   # p39-14: the engine took the task out, the wait's own end
     if first is not None and first[1].get("start") == "revise":
         return "other", "revise", None
-    standing = {}  # task -> (t, reasonClass) of its latest set-aside at or before a that nothing moved by a
+    standing = {}  # task -> (t, reasonClass) of its latest set-aside at or before a, or the one its slot-freed opens
+    #                (p57-2, stamped after a), that nothing moved by a
     latest = {}    # task -> index of its latest set-aside at or before a, or the one its slot-freed opens (p57-2)
     freed = {}     # task -> index of its latest slot-freed at or before a
     for i, (t, _n, d) in enumerate(base):

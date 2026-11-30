@@ -339,7 +339,8 @@ test('L9: a take-out ends a wait as stalls/take-out, unflagged; a taken-out depe
 
 // p57-2: a wait a task's slot-freed opens reads the set-aside written with it, even when its line is a millisecond
 // late (chorus-rollout-2026-10-26's p88-1: a needs-human set-aside 1 ms after its slot-freed, answered 4.3 h later,
-// was priced by the task's earlier plan-rejected set-aside's auto-retry, a cool-down).
+// was priced by the task's earlier plan-rejected set-aside's auto-retry, a cool-down). The second row puts the row's
+// `ready` between them (chorus-rollout-2026-11-02's shape): a line the same row writes is passed over.
 test('L10: a wait reads the set-aside its slot-freed opens, a millisecond late, never an earlier one', (t) => {
   const h = setup(t)
   const ms = (hm) => Date.parse(T('06', hm))
@@ -354,7 +355,11 @@ test('L10: a wait reads the set-aside its slot-freed opens, a millisecond late, 
     [ms('04:01'), 7, { kind: 'handed-back', task: 'x', via: 'answer' }],
     [ms('04:02'), 8, { kind: 'slot-taken', task: 'x', start: 'hand-back' }],
   ]
+  const ready = [...base.slice(0, 4), [a + 1, 5, { kind: 'ready', task: 'x' }], ...base.slice(4)]
   const read = (rows) => py(h, LEDGER, 'm.classify_wait([tuple(r) for r in a["base"]], a["a"], a["b"], a["hi"])',
     { base: rows, a, b: ms('04:02'), hi: ms('05:00') })
-  assert.deepEqual(read(base), ['stalls', 'question', null], 'the needs-human set-aside its slot-freed opens decides')
+  for (const [name, rows] of [['set-aside next', base], ['a ready between', ready]]) {
+    assert.deepEqual(read(rows), ['stalls', 'question', null],
+      `${name}: the needs-human set-aside its slot-freed opens decides`)
+  }
 })
