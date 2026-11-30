@@ -33,12 +33,15 @@ jobs:
         shard: [1, 2, 3]
     runs-on: ubuntu-latest
     # The rule: about twice the slowest shard of a FULL diff (the worst case: the whole fast tier minus the Slow tier),
-    # rounded up to a multiple of 5. p54-12's own PR (FULL, 2026-11-17) measured the jobs at 15.7, 5.0 and 10.0
-    # minutes: 2 x 15.7 = 31.4, so 35. Shard 1 is the long pole because it holds tests/reflect-weekly.test.mjs, about
-    # 10.3 minutes of CI alone against its 256 s weight in tests/shard-weights.tsv. A shard whose week's median runs past
-    # 80 % of the limit (28 minutes) is a finding (CONTEXT.md's CI headroom, ADR 0073 d5); a shard cut at it is re-run
-    # once, then set aside as infra (ADR 0073 d4).
-    timeout-minutes: 35
+    # rounded up to a multiple of 5. Re-read by p58-12 over the week's FULL PR runs (2026-11-24 to 2026-11-30 UTC, 10
+    # runs, every shard green, job minutes from the Actions API): each run's slowest shard took 8.7 to 13.7 minutes,
+    # median 12.0, and the slowest was run 45976090216's shard 2: 2 x 13.7 = 27.4, so 30. No shard is the long pole
+    # since p49-3 split the slow node suites (tests/test-jobs.test.sh holds each node file within 1.5x a fair slot):
+    # the slowest shard was shard 2 in 5 of the 10 runs, shard 1 in 3 and shard 3 in 2. (p54-12's own PR, on
+    # 2026-11-17, measured 15.7, 5.0 and 10.0 minutes and took 35, when shard 1 held tests/reflect-weekly.test.mjs
+    # whole.) A shard whose week's median runs past 80 % of the limit (24 minutes) is a finding (CONTEXT.md's CI
+    # headroom, ADR 0073 d5); a shard cut at it is re-run once, then set aside as infra (ADR 0073 d4).
+    timeout-minutes: 30
     steps:
       # Full history, so the PR's base sha and `git merge-base` resolve: at depth 1 the selector reads FULL.
       - uses: actions/checkout@v5
