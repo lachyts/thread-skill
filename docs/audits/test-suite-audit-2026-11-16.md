@@ -104,6 +104,17 @@ Agent 3 read the ten slowest suites. Redundancy is real but not the main cost:
 - **Plausible: about 175 s removed and 148 s pushed down to in-process tables.**
 - **Legacy readers: about 174 s, if the code is retired too.** leg's in-place mode (ADR 0075 d4 keeps it for
   pre-0075 notes) and unfinished-rollout's protocol-3 migration and K6. Whether to retire them is a product call.
+  *(2026-12-01, p58-9: leg's in-place mode is retired. Lachy ruled "Retire it"; leg.py now refuses a note with no
+  `chain_copies:` (ADR 0075's amendment). Its scenes did not go with it: tests/leg.test.sh's repo scenes, and
+  tests/leg-security.test.sh's `sscen`, test behaviour that holds in either mode, so they were re-based onto Chain
+  copies, and only the in-place branch's own scenes with a copy twin were cut (L1v and its controls, l19d3, l19d4,
+  l17g5). Measured alone, back to back on one Mac, base 7600386 then the branch: tests/leg.test.sh 114 → 127 s (the new
+  L8p section included), tests/leg-land.test.sh 107 → 112 s, tests/leg-rank.test.sh 75 → 85 s,
+  tests/leg-security.test.sh 85 → 102 s, tests/leg-capacity.test.sh 40 → 42 s, tests/unfinished-rollout.test.sh 101 →
+  109 s, tests/engine-snapshot.test.sh 46 → 47 s, tests/engine-catch-up.test.sh 37 → 38 s. Suites whose change is one
+  line moved 1 to 8 s, so a few seconds of each move is the Mac's load. This item saves no seconds: its share of the
+  174 s was the reader's own scenes, and the readers of another keyless note (land's in-place peer check, the rank's
+  peer read, unfinished-rollout's checkout halves) stay until their follow-up.)*
 
 **What it buys on the clock:** only cuts inside leg move today's macOS wall (about 2.5 min for leg's 14 sections). The
 rest shaves the shell-seconds ÷ 4 bound by about 1 min. After the shards land, each cut pays in its own shard.

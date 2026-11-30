@@ -20,13 +20,14 @@
 //                (or his word) takes over, else ask; (e)'s open-Leg clause needs (d)'s evidence and the take-over
 //                prompt;
 //   r-restart    § 7 (e) step 1: every `restart.blockedBy` value in order with its evidence (a closing Leg's session
-//                gone, P44-4; a missing Chain copy remade by `leg.py copies`, then the restart goes on; a malformed
-//                `chain_copies:` stops; a held chain listed on the Chorus Stage and stopped off it, ADR 0076 d2, d6; a
-//                failed re-check stops; a surface re-check status left unanswered restarts, P41-3, since begin retries
-//                and writes nothing), (d)'s evidence whenever `restart.takeOver` (the restart clause included: a
-//                standing restart outranks an open Leg), the "checks only" sentence, and the steps re-read → on the
-//                Stage `restarted --listed` (P44-4), else `restarted --pending` → `create_thread` → `--started`, or
-//                the manual handoff → `--manual`; never `leg.py begin`;
+//                gone, P44-4; a missing Chain copy remade by `leg.py copies`, then the restart goes on; a never-begun
+//                note's missing `chain_copies:` stamped by `leg.py copies`, one whose Legs ran in place dropped by
+//                Lachy, a malformed one stops, ADR 0075 d4; a held chain listed on the Chorus Stage and stopped off it,
+//                ADR 0076 d2, d6; a failed re-check stops; a surface re-check status left unanswered restarts, P41-3,
+//                since begin retries and writes nothing), (d)'s evidence whenever `restart.takeOver` (the restart
+//                clause included: a standing restart outranks an open Leg), the "checks only" sentence, and the steps
+//                re-read → on the Stage `restarted --listed` (P44-4), else `restarted --pending` → `create_thread` →
+//                `--started`, or the manual handoff → `--manual`; never `leg.py begin`;
 //   r-restarting § 7 (e) step 2's outcomes: a standing restart stops, `recorded: false` by `began` (a begun Leg
 //                stops; a standing identical line parts by form: the `--pending` form's goes on to step 3, the
 //                `--listed` form's reads its listed and stops, never reaching step 3), no session id stops;
@@ -215,6 +216,13 @@ function check(f) {
   const cm = bullets.find((x) => x.startsWith('`chain copy missing: <C>')) ?? ''
   if (!cm.includes('`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/leg.py copies --rollout <rollout-note>`') ||
     !cm.includes('re-read `leg.py status` and go on to the restart')) flag('r-restart', `the chain copy missing clause: ${cm}`)
+  // ADR 0075 d4: a never-begun note's missing key is agent-fixable (leg.py copies stamps it); a begun one's (its Legs ran
+  // in place) is Lachy's: drop the note.
+  const cc = bullets.find((x) => x.startsWith('`chain_copies: <why>: fix the note`')) ?? ''
+  for (const p of ['`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/leg.py copies --rollout <rollout-note>`', '`ran in place`',
+    'drop the note']) {
+    if (!cc.includes(p)) flag('r-restart', `the chain_copies clause lacks ${p}`)
+  }
   const ho = bullets.find((x) => x.startsWith('`handover started <X>`')) ?? ''
   const rs = bullets.find((x) => x.startsWith('`restart Leg N (<how>)`')) ?? ''
   const nul = bullets.find((x) => x.startsWith('null →')) ?? ''
@@ -435,10 +443,17 @@ test('control: (e) without the chain copy missing clause fails r-restart', () =>
 test('control: a chain copy missing clause that only reports fails r-restart', () => {
   only('repair', 'Exit 0 → re-read\n     `leg.py status` and go on to the restart', 'Exit 0 → report it, and stop', ['r-restart'], 'copies then stop')
 })
-test('control: (e) without the malformed chain_copies clause fails r-restart', () => {
+test('control: (e) without the chain_copies clause fails r-restart', () => {
   const l = lineOf('repair', '   - `chain_copies: <why>: fix the note` → ')
-  const next = real.repair.split('\n')[real.repair.split('\n').indexOf(l) + 1]
-  only('repair', `${l}\n${next}\n`, '', ['r-restart'], 'chain_copies')
+  const lines = real.repair.split('\n')
+  const i = lines.indexOf(l)
+  let j = i + 1
+  while (lines[j].startsWith('     ')) j++
+  only('repair', `${lines.slice(i, j).join('\n')}\n`, '', ['r-restart'], 'chain_copies')
+})
+test('control: a chain_copies clause that only reports a never-begun note fails r-restart', () => {
+  only('repair', '     Then run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/leg.py copies --rollout <rollout-note>`, which\n',
+    '     Then report it, which\n', ['r-restart'], 'copies')
 })
 test('control: (e) without the "checks only" sentence fails r-restart', () => {
   only('repair', '   `leg.py restarted` checks only the halt, the numbering (Leg N not begun, N = last_n + 1) and a standing restart.\n', '',

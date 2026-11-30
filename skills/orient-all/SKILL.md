@@ -406,8 +406,8 @@ execute for it, since its own lead, or its `left[]` item, carries it. Exit 1 (`f
       `create_thread` passes `report_back: false`, as step 5 does: the Leg's own handovers keep theirs on, reporting up
       the chain to the Leg, never here.
 5. **Off the Stage**: one fenced block per item, in `items[]` order: `cd <cwd>` (for a Leg, its `launch`: `<alias>
-   from <folder>` in place; for a chain in Chain copies, the copy's paste line, never the alias itself, whose `cd`
-   opens the primary), then the prompt, labelled `paste-ready prompt (no session started)`. Off the Stage a Leg item
+   from <folder>` for a row with no Chain copy; for a chain in Chain copies, the copy's paste line, never the alias
+   itself, whose `cd` opens the primary), then the prompt, labelled `paste-ready prompt (no session started)`. Off the Stage a Leg item
    is never stamped (ADR 0076 d4): its block is labelled
    `paste-ready prompt (not listed: off the Stage, this is how Leg 1 starts)`, its one start path.
 6. A `manual: true` item (a `cx-*` row 1, `skills/execute/legs.md` § Hand over, or no Project root) is a labelled

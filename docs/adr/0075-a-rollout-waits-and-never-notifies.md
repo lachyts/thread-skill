@@ -25,6 +25,14 @@ Surface re-check writes and deletes: a refusal or an unanswered check ends the t
 while it stands; a refusal while a serial chain on an engine snapshot from before P41-3 reaches the root still halts
 (exit 5), and such a chain's own readers read parallel rollouts by the old rule. d5's begin-marker case is gone: no
 begin marker exists for `moving` to read.)*
+*(Amended 2026-12-01, p58-9: d4's reader is retired. Lachy ruled "Retire it" at the /thread:schedule of 2026-11-24,
+once a check found no live note without `chain_copies:` (the 11 without it are all archived). leg.py now refuses a note
+with no `chain_copies:` with a clear line and never runs it some other way: one no Leg has begun is refused by begin
+with a line naming `leg.py copies`, which stamps it (repair runs it from status's blocker); one whose Legs ran in
+place is refused by every verb a Leg runs but close's halt, stopped and stuck, and is dropped and its unfinished tasks
+scheduled again. A done or archived one reads as before. leg.py's module docstring holds the verb table. The readers
+of another note with no key (land's in-place peer check, the rank's peer read, unfinished-rollout.py's checkout
+halves) stay until their own follow-up.)*
 
 ## Context
 
@@ -99,7 +107,8 @@ in the rollout note and the report for a sitting he chooses, and leads nowhere.
 **d4. No serial chain works in place.** Every serial note gets `chain_copies:` when it is scheduled: schedule's
 Serial path S5 runs `leg.py copies` for every chain, unconditionally. The in-place branch that ADR 0067 d2 left for a
 note without `chain_copies:` survives only as the reader for a note written before this, and a one-time sweep converts
-the unfinished ones. A bare `repo:<toplevel>` cell in a copied chain stands against an in-place peer only, never
+the unfinished ones. *(2026-12-01, p58-9: that reader is retired: leg.py refuses a note without `chain_copies:`, the
+amendment under Status.)* A bare `repo:<toplevel>` cell in a copied chain stands against an in-place peer only, never
 against another copied chain's begin; copied chains still meet file to file at claim (the Rank wait) and at land, as
 in ADR 0067.
 

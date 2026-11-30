@@ -540,8 +540,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   finishes only its own checkout's commits and its review cannot leave the
   Session's cwd. Each repo it writes is worked in its own **Chain copy**
   (ADR 0067 d2: `chain_copies:` on the note, which schedule stamps on every
-  note it writes, ADR 0075 d4; only a note written before that, without it,
-  works in place), whose commits `leg.py land` puts on the primary checkout's
+  note it writes, ADR 0075 d4; a note without it is refused, never run in
+  place), whose commits `leg.py land` puts on the primary checkout's
   default branch task by task, after each `done` and at each close (ADR 0067
   d3).
   execute runs its Legs
@@ -683,7 +683,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   It links the primary's gitignored `.mcp.json` and
   `.claude/settings.local.json`, and each Leg-facing folder (begin's launch
   check, the hand-over, repair's restart) maps into it. A note with no
-  `chain_copies:` (one written before copies) works each checkout in place.
+  `chain_copies:` never begins (ADR 0075 d4): `leg.py copies` stamps one no
+  Leg has begun, and one whose Legs ran in place is dropped and rescheduled.
   `leg.py land` merges the primary's default branch into
   `chain/<rollout-slug>` after each `done` and at each close (never a
   rebase), then fast-forwards the primary to it, never stashing, under a

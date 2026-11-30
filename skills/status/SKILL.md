@@ -965,7 +965,8 @@ dependants. Exit 1 means the note is gone or not serial: report its `error`. Ren
   do; its Leg's turn ends `waiting` and its own background wait wakes it.
 - **Rank** (ADR 0067 d9), from `rank`: `estate rank <stamp.n> (<stamp.at>)`, or `unstamped` (a WARN line when
   `rank.warn` is set), then, in a chain with `chain_copies:`, its place `pos` among the copied chains and `lifts`, each
-  `standing` line as `<kind> on [[<task>]] since <at>`, and each `contention.held` row with its `why`. No block in place.
+  `standing` line as `<kind> on [[<task>]] since <at>`, and each `contention.held` row with its `why`. No block for a
+  note with no `chain_copies:`.
 - **Hold** (ADR 0060), from `hold`. Scope `stuck`: `Holds only <held>` with the `rows` that hold them (each `[[slug]]`
   with its `state`), then `Released <released>` when it is not empty: other chains and parallel runs may use those
   places now. On resume the chain reclaims them, and waits its turn for any that another rollout took meanwhile. Scope
