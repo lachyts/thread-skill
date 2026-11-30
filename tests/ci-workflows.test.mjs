@@ -52,7 +52,7 @@ const REQUIRED = ['make test (ubuntu-latest)']
 // it in test.yml holds the rule and the measured minutes). FULL_OSES: full-suite.yml's shard matrix (W4, limits()),
 // which keeps macOS.
 const PR_SHARDS = 3
-const PR_SHARD_LIMIT = 35
+const PR_SHARD_LIMIT = 30
 const FULL_OSES = ['ubuntu-latest', 'macos-latest']
 const SELF_TESTS = '@merge-task-self-tests'
 
