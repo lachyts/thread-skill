@@ -13,12 +13,12 @@
 #
 # A shard's timeout-minutes is per OS, about twice that OS's slowest shard (docs/audits/2026-11-09-test-suite.md § 4
 # holds the rule: twice the median over the runs of each run's slowest shard, rounded up to a multiple of 5), so a hang
-# reports red in minutes, not an hour. Re-read by p58-12 over master's runs from 2026-11-24 to 2026-11-30 UTC (job
-# minutes from the Actions API, runs with all four shards green): macOS, 33 runs, slowest shard 13.7 to 23.6 minutes
-# (run 46244872033's shard 4), median 17.4: 2 x 17.4 = 34.8, so 35; ubuntu, 34 runs, 9.7 to 14.8 (run 46418650078's
-# shard 3), median 12.7: 2 x 12.7 = 25.4, so 30. Both limits stand as p43-6 set them. Nothing but GitHub reads it: no
-# required check runs in this file, so merge-task never waits on it. A shard cut at its limit shows every suite that
-# ended (run.sh's `<label>: ok|FAILED (<N>s)` lines); a suite with no line was still running.
+# reports red in minutes, not an hour. Re-read by p58-12 over master's runs created 2026-11-24 00:00 to 2026-11-30
+# 13:50 UTC (job minutes from the Actions API, runs with all four shards green): macOS, 34 runs, slowest shard 13.7 to
+# 23.6 minutes (run 46244872033's shard 4), median 17.4: 2 x 17.4 = 34.8, so 35; ubuntu, 35 runs, 9.7 to 14.9 (run
+# 46425760963's shard 3), median 12.7: 2 x 12.7 = 25.4, so 30. Both limits stand as p43-6 set them. Nothing but GitHub
+# reads it: no required check runs in this file, so merge-task never waits on it. A shard cut at its limit shows every
+# suite that ended (run.sh's `<label>: ok|FAILED (<N>s)` lines); a suite with no line was still running.
 #
 # The last job, `green-tip` (`publish the Green tip`), fast-forwards refs/thread/green, the Green tip (ADR 0084 d1 and
 # Decided for you 11), to the run's commit once every shard has passed. GREEN_REF is the canonical name every reader
