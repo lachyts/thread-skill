@@ -35,13 +35,15 @@ The Primary. engine-snapshot.py's git_primary(), loaded from this hook's own tre
 checkout when this hook runs from a snapshot, none on a version-cache install (nothing is refused). Only that one
 checkout is guarded, whichever repo the session sits in.
 
-The default branch. Origin's: refs/remotes/origin/HEAD, read locally, else default-branch.sh (one ls-remote, at most
-5 s, never a guessed name): the 5 s is the script's own bound, handed to it here whatever the caller exported, and this
-hook's KILL of the script's group sits 3 s behind it, at 8 s. The order matters: a KILL that lands first takes the
-bound's timer with the script and leaves the ls-remote running with no bound (live-checkout.sh's header, lc_bounded),
-which can only happen when the script takes more than 3 s to start while origin also never answers: one ssh is then left
-with no bound for that commit attempt. If that is ever seen, the fix is a TERM-first stop here (a TERM reaches
-lc_bounded's handler), not a wider margin. No answer means nothing is refused.
+The default branch. Origin's: refs/remotes/origin/HEAD, read locally, else default-branch.sh (one ls-remote, never a
+guessed name), stopped at 5 s, TERM first (ask_origin; background_job.py's kill_group, loaded from this hook's own
+tree before the script starts): the script's group gets a TERM, up to 1 s to empty, and only then a KILL of whatever
+is left, all inside hooks.json's 10 s. The TERM is what ends the ls-remote. It runs in a group of its own under the
+script's lc_bounded, where no signal to the script's group reaches it, and lc_bounded's handler kills that group on a
+TERM whenever one lands, however slowly the script started. A KILL first would take lc_bounded and its timer with the
+script and leave the ls-remote running with no bound (live-checkout.sh's header, lc_bounded). The script is also
+handed 5 s as its own bound, whatever the caller exported, so the ls-remote is cut even when this hook is itself
+stopped before its TERM. No answer means nothing is refused.
 
 Which branch. HEAD's branch at the time of the call, except that the command's own earlier `git checkout` or
 `git switch` in the Primary moves it first (git checkout -b x && git commit is the remedy, and git checkout master &&
@@ -67,18 +69,17 @@ HEAD detached (one the guard let start can only be one it could not read).
 import json
 import os
 import re
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 ENGINE = os.path.join(HERE, "..", "skills", "_shared", "scripts", "engine-snapshot.py")
+BJ_PATH = os.path.join(HERE, "..", "skills", "_shared", "scripts", "background_job.py")   # kill_group
 ROOT = os.path.realpath(os.path.join(HERE, ".."))
 
 GIT_TIMEOUT = 3
-REMOTE_TIMEOUT = 5
-# The KILL of default-branch.sh's group lands after the script's own alarm (REMOTE_TIMEOUT, handed to it), never before:
-# its start-up (bash, sourcing live-checkout.sh, perl) measured about 0.2 s, and 8 s plus this hook's own start still
-# sits inside hooks.json's 10 s.
-REMOTE_KILL = REMOTE_TIMEOUT + 3
+REMOTE_TIMEOUT = 5   # default-branch.sh's TERM (ask_origin), and the bound on its ls-remote the script is handed
+REMOTE_GRACE = 1     # what its group gets to empty after that TERM, before the KILL
 LEADERS = ("if", "then", "elif", "else", "while", "until", "do", "!", "{", "time")
 WRAPPERS = ("command", "builtin", "exec", "nohup", "env")
 ASSIGN_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\+?=")
@@ -401,13 +402,38 @@ def plan(events, cwd):
 
 # ---- the judgement ------------------------------------------------------------------------------------------------
 
-def load_engine():
+def load(name, path):
     import importlib.util
     sys.dont_write_bytecode = True
-    spec = importlib.util.spec_from_file_location("thread_engine_snapshot", ENGINE)
+    spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
+
+
+def load_engine():
+    return load("thread_engine_snapshot", ENGINE)
+
+
+def ask_origin(argv, env):
+    """default-branch.sh run in its own process group: (rc, stdout), or (124, "") when it was stopped at
+    REMOTE_TIMEOUT. The stop is TERM first (the docstring's The default branch), where engine-snapshot.py's run_group
+    KILLs at once: background_job.py's kill_group, a TERM to the group, up to REMOTE_GRACE seconds for it to empty,
+    then a KILL of whatever is left. kill_group is loaded first, so a script this hook could not stop that way never
+    starts: a load that fails raises, and the command is let through."""
+    bj = load("thread_background_job", BJ_PATH)
+    p = subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                         text=True, start_new_session=True)
+    try:
+        out, _ = p.communicate(timeout=REMOTE_TIMEOUT)
+        return p.returncode, out
+    except subprocess.TimeoutExpired:
+        bj.kill_group(p, REMOTE_GRACE, reap=1)
+        try:
+            p.stdout.close()
+        except OSError:
+            pass
+        return 124, ""
 
 
 def default_branch(eng, primary):
@@ -415,7 +441,7 @@ def default_branch(eng, primary):
     if head:
         return head.replace("refs/remotes/origin/", "", 1)
     env = dict(eng.remote_env(primary), DEFAULT_BRANCH_TIMEOUT=str(REMOTE_TIMEOUT))
-    rc, out, _ = eng.run_group(["bash", os.path.join(ROOT, eng.DEFAULT_BRANCH_REL), primary], env, REMOTE_KILL)
+    rc, out = ask_origin(["bash", os.path.join(ROOT, eng.DEFAULT_BRANCH_REL), primary], env)
     return out.strip() if rc == 0 else ""
 
 

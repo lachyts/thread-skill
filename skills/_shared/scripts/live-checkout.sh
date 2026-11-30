@@ -53,7 +53,7 @@
 #                              in the child too. A KILL cannot be caught. One that takes lc_bounded itself (a KILL to the
 #                              caller's process group) takes the alarm too, and the call, in its own group, then runs on
 #                              with no bound at all. So a caller's own caller that stops it KILL first must keep that
-#                              kill behind <secs> (default-branch.sh's header names the two that do); one that TERMs
+#                              kill behind <secs> (default-branch.sh's header names the one that does); one that TERMs
 #                              first is covered by the handler. A signal in the instant between the fork and the child's
 #                              setpgrp misses the group. Its perl is inline, so sourcing still sets only _lc_dir.
 #                              land.sh's `bounded`, merge-task.sh's and self-rollout-check.sh's fetch runner,

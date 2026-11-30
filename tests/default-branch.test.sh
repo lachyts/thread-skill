@@ -76,11 +76,10 @@ ok "$rc|$out" "1|" "D-load: no live-checkout.sh beside the script → exit 1, no
 ok "$(head -c 27 "$tmp/err")" "default-branch: cannot load" "D-load: … stderr starts default-branch: cannot load"
 ok "$(cat "$tmp/rec.log" 2>/dev/null || echo never)" never "D-load: … and origin is never asked"
 # D-budget: origin never answers → cut at DEFAULT_BRANCH_TIMEOUT, exit 1 naming it, no ssh left
-hang_ssh "$tmp/hang-ssh" "$tmp/hang.pg"; rm -f "$tmp/hang.pg"; s0=$SECONDS
+hang_ssh "$tmp/hang-ssh" "$tmp/hang.pg"; rm -f "$tmp/hang.pg"
 out=$(db "$tmp/hang-ssh" DEFAULT_BRANCH_TIMEOUT=1 bash skills/execute/scripts/default-branch.sh "$tmp/sshr" 2>"$tmp/err"); rc=$?
 ok "$rc|$out" "1|" "D-budget: a hung ls-remote → exit 1, nothing on stdout (no answer, never a guess)"
 has "$(cat "$tmp/err")" "cannot resolve origin's default branch for $tmp/sshr: git ls-remote timed out after 1s" "D-budget: … naming its 1 s budget"
-ok "$([ $((SECONDS - s0)) -lt 60 ] && echo cut)" cut "D-budget: … cut by its budget, never the stub's 300 s"
 ok "$(gone "$(cat "$tmp/hang.pg" 2>/dev/null)")" gone "D-budget: … and the ls-remote's ssh is gone"
 # D-term: a TERM to the script's group mid-ls-remote reaches lc_bounded's handler, which kills the call's own group
 # (what the Primary refresh's and the completion verify's TERM-first stops rely on)

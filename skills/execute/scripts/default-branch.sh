@@ -18,9 +18,10 @@
 #
 # The caller rule. A caller that KILLs this script's group leaves the ls-remote with no bound at all: lc_bounded's
 # alarm is a process of that group and dies with it, and the call sits in its own (live-checkout.sh's header,
-# lc_bounded). So a KILL-first caller sets DEFAULT_BRANCH_TIMEOUT itself, below its own kill: engine-snapshot.py's
-# `_fetch_default` (30 s under 60 s) and hooks/primary-commit-guard.py (5 s under 8 s). A TERM-first caller needs
-# nothing: the TERM reaches lc_bounded's handler, which kills the call's group.
+# lc_bounded). So a KILL-first caller sets DEFAULT_BRANCH_TIMEOUT itself, below its own kill. There is one:
+# engine-snapshot.py's `_fetch_default` (30 s under 60 s). A TERM-first caller needs nothing: the TERM reaches
+# lc_bounded's handler, which kills the call's group. hooks/primary-commit-guard.py is one (a TERM at 5 s, a KILL 1 s
+# later of whatever is left), and still hands the script 5 s, for a hook stopped before its TERM.
 [ $# -eq 1 ] && [ -n "$1" ] || { echo "default-branch: usage: default-branch.sh <repoPath>" >&2; exit 2; }
 R=$1
 # A caller's GIT_DIR & co. (a git hook exports them) would override -C and answer for another repo (p12-3).
