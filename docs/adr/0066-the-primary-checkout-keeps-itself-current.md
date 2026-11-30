@@ -111,10 +111,57 @@ p39-4 gave merge-task's fetch the signal rule, and left two live fetches without
    no bound at all. They now run it under `lc_bounded` (`fetch_bounded`, SELF_ROLLOUT_FETCH_TIMEOUT, 60 s, the same
    budget as merge-task's per try). A timeout is a note (`not refreshed: fetch timed out after <t>s`) or the in-place
    line `not moved: fetch timed out after <t>s`, exit 0, never a halt: the next entry point or merge tries again.
-4. **Still unbounded, by design or for later.** `--ensure`'s first `git clone`, by design (a first clone can rightly
-   take long). For later, filed as p39-22 (`thread-skill-p39-22-bound-the-last-live-fetches`): `pushed-base.sh`'s
-   fetch, and `lc_default`'s ls-remote when a repo has no local origin/HEAD.
+4. **Still unbounded, by design.** `--ensure`'s first `git clone` (a first clone can rightly take long). The two this
+   item once left for later, `pushed-base.sh`'s fetch and `lc_default`'s ls-remote when a repo has no local
+   origin/HEAD, were bounded by p39-22 (`thread-skill-p39-22-bound-the-last-live-fetches`; its amendment below).
+
+## Amendment (2026-12-01, p39-22)
+
+p39-16 left two network calls outside lc_bounded (its item 4). p39-22 brings them in. What changed:
+
+1. **default-branch.sh's ls-remote is bounded.** The script sources live-checkout.sh and runs its one
+   `git ls-remote --symref origin HEAD` under `lc_bounded`, cut at `DEFAULT_BRANCH_TIMEOUT` seconds (default 30, land.sh's
+   LAND_TIMEOUT default for the same call; a non-integer or 0 reads as 1). A cut is no answer: exit 1 with
+   `cannot resolve origin's default branch for <R>: git ls-remote timed out after <t>s`. Exit codes 0, 1 and 2 and
+   stdout are unchanged. The load fails closed: a live-checkout.sh that is missing, or whose source stopped partway, is
+   exit 1 with `default-branch: cannot load <path>: origin not asked for <R>`, and origin is never asked (never an
+   unbounded ask, never a guessed name). So `lc_default`'s fallback is bounded wherever it runs (self-rollout-check.sh's
+   `--ensure`, `--refresh` and `--refresh-in-place`, and the `default` run mode primary-refresh.py runs), and so is every
+   other caller of the script. land.sh asks origin for its default itself, under its own `bounded`, and merge-task.sh
+   does not call `lc_default`.
+2. **pushed-base.sh's fetch is bounded.** Each member's fetch runs under `lc_bounded` at `PUSHED_BASE_FETCH_TIMEOUT`
+   seconds (default 60, the per-try budget of merge-task's and self-rollout-check.sh's fetch). A cut is the fetch
+   failure it already reported, `pushed-base: fetch failed in <c>: timed out after <t>s`, exit 2; any other failure
+   keeps git's first line, or `exit <rc>` when git printed nothing.
+3. **The caller rule.** A KILL cannot be caught, and one to default-branch.sh's group takes lc_bounded's alarm with the
+   script: the ls-remote, in its own group, then runs on with no bound at all (the p39-4 amendment's item 2 says the
+   same of any KILL; live-checkout.sh's header holds the one copy of the rule). Before, the ls-remote sat in the
+   script's own group, so a caller's KILL ended it. So a caller that KILLs the script's group first sets the budget in
+   code, below its own kill. One caller does: engine-snapshot.py's `_fetch_default` hands it 30 s under its 60 s kill,
+   whatever DEFAULT_BRANCH_TIMEOUT the caller exported. A TERM-first caller needs nothing: primary-refresh.py's stop
+   (`_stop`, at 60 s) and reconcile-rollout.py's completion verify (`li._kill_group`, at 120 s) send a TERM, which
+   reaches lc_bounded's handler, and it kills the call's group. lead-integrate.py's `subprocess.run(..., timeout=120)`
+   kills only the script, never its group, so the alarm lives and cuts the call at its budget. pushed-base.sh has no
+   KILL-first caller: only execution-fit.md's `# thread:pushed-base-check` snippet runs it.
+4. **The guard stops the script TERM first.** hooks/primary-commit-guard.py ran the script through engine-snapshot.py's
+   `run_group`, a KILL of the group at 5 s, which ended the ls-remote while it sat in that group. It now runs it itself
+   (`ask_origin`) and stops it with background_job.py's `kill_group`, loaded from the hook's own tree before the script
+   starts: a TERM to the group at 5 s, up to 1 s for the group to empty, then a KILL of whatever is left, inside
+   hooks.json's 10 s. The TERM reaches lc_bounded's handler whenever it lands, so how fast the script started does not
+   matter. Keeping the KILL and moving it behind a budget (5 s, then the KILL at 8 s) was not enough: a script that
+   takes longer than the 3 s between them to arm its alarm leaves one ssh with no bound, and on a loaded Mac two
+   fixture git calls can spend 10 s (#505). The hook still hands the script 5 s as its own bound, whatever the caller
+   exported: a hook that is itself stopped before its TERM leaves the script running in its own session, and that
+   bound still cuts the ls-remote.
+5. **The `on_signal` check.** `skills/_shared/scripts/declared-check.py` and `skills/reflect/scripts/close-score.py`
+   kill the child's group and then `os._exit(128 + signum)`, the exit p39-16 replaced in lc_bounded: bash stops on a
+   Ctrl-C only when its child died of the INT. Neither is run by a shell script or a Python subprocess today, only by an
+   agent's own command from a SKILL.md line, so no bash caller runs its next step; closed with no change. A script that
+   ever runs either needs the p39-16 fix first: reset the signal to SIG_DFL and `os.kill(os.getpid(), signum)` before
+   the `_exit`.
+6. **Still unbounded.** `--ensure`'s first `git clone`, by design. For later: merge-task.sh's `remote_head` runs
+   `git ls-remote --exit-code origin refs/heads/<b>` with no bound, named here for the lead to file.
 
 ## Files
 
-`skills/_shared/scripts/primary-refresh.py`; `skills/_shared/scripts/live-checkout.sh`; `tests/primary-refresh.test.sh`; `tests/live-checkout.test.sh`; the installed bundle in `~/.local/state/thread/bin/` (primary-refresh.py's `bundle` table); CONTEXT.md **Primary checkout**, **Primary refresh** and **Running rollout**; README § The convergence engine. p39-4: `skills/execute/scripts/merge-task.sh` (`refresh_local_base`, its `--self-test-base`), `skills/execute/scripts/leg.py` (`ff_primary`, `overlap_paths`), `skills/_shared/scripts/land.sh` (O9); `tests/merge-task-integrated.test.sh`, `tests/leg-land.test.sh` (L17c, L17s), `tests/land.test.sh` (case 58b). p39-6: `skills/_shared/scripts/background_job.py` (a bundle file); `tests/background-job.test.mjs` (BJ10, its frozen interface). p39-16: `skills/_shared/scripts/land.sh` (`bounded`, `own_rounds`), `skills/_shared/scripts/live-checkout.sh` (`lc_bounded`'s re-raise), `skills/execute/scripts/self-rollout-check.sh` (`fetch_bounded`); `tests/land.test.sh` (case 22c), `tests/self-rollout-check.test.sh`, `tests/live-checkout.test.sh` (LC10's INT row), `tests/lib/proc-group.sh`.
+`skills/_shared/scripts/primary-refresh.py`; `skills/_shared/scripts/live-checkout.sh`; `tests/primary-refresh.test.sh`; `tests/live-checkout.test.sh`; the installed bundle in `~/.local/state/thread/bin/` (primary-refresh.py's `bundle` table); CONTEXT.md **Primary checkout**, **Primary refresh** and **Running rollout**; README § The convergence engine. p39-4: `skills/execute/scripts/merge-task.sh` (`refresh_local_base`, its `--self-test-base`), `skills/execute/scripts/leg.py` (`ff_primary`, `overlap_paths`), `skills/_shared/scripts/land.sh` (O9); `tests/merge-task-integrated.test.sh`, `tests/leg-land.test.sh` (L17c, L17s), `tests/land.test.sh` (case 58b). p39-6: `skills/_shared/scripts/background_job.py` (a bundle file); `tests/background-job.test.mjs` (BJ10, its frozen interface). p39-16: `skills/_shared/scripts/land.sh` (`bounded`, `own_rounds`), `skills/_shared/scripts/live-checkout.sh` (`lc_bounded`'s re-raise), `skills/execute/scripts/self-rollout-check.sh` (`fetch_bounded`); `tests/land.test.sh` (case 22c), `tests/self-rollout-check.test.sh`, `tests/live-checkout.test.sh` (LC10's INT row), `tests/lib/proc-group.sh`. p39-22: `skills/execute/scripts/default-branch.sh` (its bounded ls-remote), `skills/_shared/scripts/pushed-base.sh` (its bounded fetch), `hooks/primary-commit-guard.py` (`ask_origin`'s TERM-first stop, the budget it hands the script), `skills/_shared/scripts/background_job.py` (its header: the hook as a `kill_group` loader), `skills/_shared/scripts/engine-snapshot.py` (`_fetch_default`'s `DEFAULT_BRANCH_BUDGET`), `skills/execute/scripts/reconcile-rollout.py` (the `origin()` comment), `skills/_shared/scripts/live-checkout.sh` (its header: the KILL rule); `tests/default-branch.test.sh`, `tests/pushed-base.test.sh` (cr9), `tests/live-checkout.test.sh` (LC3's hung origin), `tests/primary-commit-guard.test.sh` (section 6), `tests/engine-snapshot.test.sh` (S6 control), `tests/background-job.test.mjs` (BJ9's loaders).

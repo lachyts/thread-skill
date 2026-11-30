@@ -94,6 +94,11 @@ rc 0" "LC3 $n: … so origin is asked, and answers trunk"
   has "$(cat "$LOG_SSH")" "-o BatchMode=yes" "LC3 $n: … over ssh with -o BatchMode=yes"
   g init -q "$tmp/w/none"; git -C "$tmp/w/none" remote add origin git@github.com:o/nowhere.git
   ok "$(mode default "$tmp/w/none" 2>/dev/null; echo "rc $?")" "rc 1" "LC3 $n: an unreachable server and no local refs: exit 1, nothing printed"
+  # p39-22: origin asked and never answering (a hung ssh first on PATH) is cut by default-branch.sh's own budget
+  mkdir -p "$tmp/hangbin"; hang_ssh "$tmp/hangbin/ssh" "$tmp/lc3.pg"; rm -f "$tmp/lc3.pg"
+  ok "$(PATH="$tmp/hangbin:$PATH" DEFAULT_BRANCH_TIMEOUT=1 mode default "$tmp/w/tr" 2>/dev/null; echo "rc $?")" "rc 1" \
+    "LC3 $n: origin hung: lc_default's ls-remote is cut at its budget, exit 1, nothing printed"
+  ok "$(gone "$(cat "$tmp/lc3.pg" 2>/dev/null)")" gone "LC3 $n: … and the ls-remote's ssh is gone"
   git -C "$c" remote set-head origin master
   ok "$(src lc_default "$tmp/w/none" "$c")" master "LC3 $n: lc_default takes the first repo with a local origin/HEAD"
 

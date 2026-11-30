@@ -12,9 +12,10 @@
 
 Stdlib only, python >= 3.8, POSIX (fcntl). Every git call runs with git's repo-local env vars removed (`git rev-parse
 --local-env-vars`; the GIT_CONFIG_* channels kept, as they cannot move the repo), GIT_TERMINAL_PROMPT=0 and, for the
-two calls that reach origin (default-branch.sh's ls-remote and the fetch), `ssh -o BatchMode=yes` unless the operator
-set an ssh command (GIT_SSH_COMMAND, GIT_SSH or core.sshCommand: land.sh's rule). This header is the one copy of the
-rules below; the doc (skills/_shared/engine-snapshot.md) says when each verb runs.
+two calls that reach origin (default-branch.sh's ls-remote, cut by the script's own bound, 30 s here, and the fetch),
+`ssh -o BatchMode=yes` unless the operator set an ssh command (GIT_SSH_COMMAND, GIT_SSH or core.sshCommand: land.sh's
+rule). This header is the one copy of the rules below; the doc (skills/_shared/engine-snapshot.md) says when each verb
+runs.
 
 The stamp grammar. `engine-snapshot.py adopt` writes two frontmatter lines just below `protocol_version:`, and nothing
 else ever writes them (never by hand):
@@ -218,6 +219,7 @@ LOCK_REASON = "thread Engine snapshot (ADR 0043)"
 GRACE_HOURS = 24.0
 LOCK_TIMEOUT = 60.0
 FETCH_TIMEOUT = 300
+DEFAULT_BRANCH_BUDGET = 30   # default-branch.sh's own bound on its ls-remote, set by _fetch_default under its 60 s KILL
 HEAD_BYTES = 16384
 SIGN_OFF_WHY = "sign-off pause (ADR 0034): the engine's own pause, never a move"
 NO_PRIMARY_WHY = ("unstamped, and no git Primary (a version-cache install): nothing to cut, so it runs from the "
@@ -997,8 +999,11 @@ def _green_run(env):
 def _fetch_default(primary, env):
     """(default, None) after default-branch.sh and one fetch of origin's default branch into its remote-tracking ref
     (retried once), else (None, why): the cut's fetch (cmd_cut) and the Engine catch-up's (lacking), one copy. A failure
-    is never a stale-ref fallback."""
-    rc, out, err = run_group(["bash", os.path.join(ROOT, DEFAULT_BRANCH_REL), primary], env, 60)
+    is never a stale-ref fallback. The ls-remote is cut by the script's own 30 s bound (DEFAULT_BRANCH_BUDGET), set here
+    whatever the caller exported, so run_group's KILL at 60 s never lands first (a KILL would take the bound's timer;
+    live-checkout.sh's header)."""
+    rc, out, err = run_group(["bash", os.path.join(ROOT, DEFAULT_BRANCH_REL), primary],
+                             dict(env, DEFAULT_BRANCH_TIMEOUT=str(DEFAULT_BRANCH_BUDGET)), 60)
     default = out.strip()
     if rc != 0 or not default:
         return None, "cannot resolve origin's default branch for %s (%s)" % (primary, first_line(err) or "exit %d" % rc)
