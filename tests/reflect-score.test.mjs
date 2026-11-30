@@ -375,15 +375,18 @@ test('trickle-bound controls: a marker labels 40 min at most; dependency markers
 
 const CAP = (max = 6) => ({ away: false, n: 4, file: 'fresh', by: 'capacity', budget: { mem_gb: 12, cores: 8 }, weight: { mem_gb: 3, cores: 2 }, max })
 const W = (mem, cores, source = 'built-in') => ({ mem_gb: { value: mem, source }, cores: { value: cores, source } })
-const NO_GREEN_MAC = 'no green-Mac evidence: a count hold never tests the Weight against the budget (ADR 0083 DfL 13): Lachy decides'
-// bounds: the bound of each marker at 00:00, 02:00, 02:20, 02:40 and 03:00 (null: none)
-function budgetHeld(bounds, { max = 6 } = {}) {
+// budget-count-raise's caution while the record shows no room (p57-5): the count's held time C, F of it fitting, X full, U not recorded
+const NO_GREEN_MAC = (f, c, x, u) => `no green-Mac evidence: the held row's Weight fit the budget for ${f} h of the count's ${c} h (budget full ${x} h, not recorded ${u} h; ADR 0083 DfL 13): Lachy decides`
+// bounds: the bound of each marker at 00:00, 02:00, 02:20, 02:40 and 03:00 (null: none); fits (p57-5): each one's
+// `fits`, undefined for none. The count's held time per marker: 2 h, then 20 min each (no Slot open), then 2 h.
+function budgetHeld(bounds, { max = 6, fits = [] } = {}) {
   const at5 = ['00:00', '02:00', '02:20', '02:40', '03:00']
   const free = [3, 4, 4, 4, 3]
   return byTs([
     ...life('a', { from: at('00:00'), to: at('02:00'), c: 4, cap: CAP(max) }),
     ...life('b', { from: at('03:00'), to: at('05:00'), c: 4, cap: CAP(max) }),
-    ...at5.map((hm, i) => [at(hm), 'idle-slots', null, { reason: 'hold-trickle', free: free[i], settings: S(4), ...(bounds[i] ? { bound: bounds[i] } : {}) }]),
+    ...at5.map((hm, i) => [at(hm), 'idle-slots', null, { reason: 'hold-trickle', free: free[i], settings: S(4), ...(bounds[i] ? { bound: bounds[i] } : {}),
+      ...(fits[i] !== undefined ? { fits: fits[i] } : {}) }]),
   ])
 }
 
@@ -394,7 +397,7 @@ test('budget-bound: a budget-held week reads budget-bound with the short part na
   assert.equal(out.binding.constraint, 'budget-bound')
   assert.equal(out.binding.short, 'memory')
   assert.equal(out.binding.why, 'the budget kept Slots free 100% of the time (running time plus 1 h with no Slot open; held: the count 0 h, memory 5 h, cores 0 h, memory and cores 0 h)')
-  assert.deepEqual(out.budget, { admitted: 2, heldHours: { count: 0, memory: 5, cores: 0, 'memory and cores': 0 }, unboundHeldHours: 0, short: 'memory' })
+  assert.deepEqual(out.budget, { admitted: 2, heldHours: { count: 0, memory: 5, cores: 0, 'memory and cores': 0 }, countHeldHours: { fits: 0, full: 0, unknown: 0 }, unboundHeldHours: 0, short: 'memory' })
   assert.ok(has(out.flags, /^budget-bound: memory and cores are the budget's \(Chorus's capacity\.json\): no rollout key moves them$/), JSON.stringify(out.flags))
   assert.ok(has(out.flags, /^throughput: read under the budget \(budget-bound\): .* not at the ceiling 4$/))
   assert.ok(!has(out.flags, /^trickle-bound/), 'never also trickle-bound')
@@ -403,21 +406,22 @@ test('budget-bound: a budget-held week reads budget-bound with the short part na
   assert.equal(out.ranAt.capacity_max, 6, 'cap.max on the window\'s slot-taken lines')
 })
 
-test('budget-bound on the count: a capacity_max raise one past the value it ran at, always with a caution; withheld once rollouts.toml is there', (t) => {
+test('budget-bound on the count: a capacity_max raise one past the value it ran at, cautioned on a record from before p57-5; withheld once rollouts.toml is there', (t) => {
   const home = tmpHome(t)
   emitAll(home, 'demo', budgetHeld(['count', 'count', 'count', 'count', 'memory']))
   const out = scored(home, ['--until', at('05:00'), '--settings', writeSettings(home, { parallel_ceiling: 4 }, { capacity_max: 6 })])
   assert.equal(out.binding.constraint, 'budget-bound')
   assert.deepEqual(out.budget.heldHours, { count: 3, memory: 2, cores: 0, 'memory and cores': 0 })
+  assert.deepEqual(out.budget.countHeldHours, { fits: 0, full: 0, unknown: 3 }, 'no `fits`: not recorded')
   assert.equal(out.binding.short, 'count')
-  assert.ok(has(out.flags, /^budget-bound: capacity_max, the hard count, held it; the record shows no green Mac at a count hold \(the count is tested before the Weight\): a raise is Lachy's$/), JSON.stringify(out.flags))
+  assert.ok(has(out.flags, /^budget-bound: capacity_max, the hard count, held it; the record shows no green Mac there \(the held row's Weight fit the budget for 0 h of the count's 3 h\): a raise is Lachy's$/), JSON.stringify(out.flags))
   assert.equal(out.proposals.length, 1, JSON.stringify(out.withheld))
   const [p] = out.proposals
   assert.deepEqual([p.key, p.from, p.to, p.ranAt, p.rule, p.direction, p.ranAtCause, p.agreeing], ['capacity_max', 6, 7, 6, 'budget-count-raise', 1, null, 0])
-  assert.equal(p.caution, NO_GREEN_MAC)
+  assert.equal(p.caution, NO_GREEN_MAC(0, 3, 0, 3))
   assert.ok(p.caution.length < 200, 'the decision task keeps 200 characters')
   assert.deepEqual([p.serves, p.trade], [['throughput'], null])
-  assert.equal(p.evidence, "Budget-bound: capacity_max held Slots free 3 h (the budget's other parts 2 h) in 4.0 running h; lane 0% busy (ran at 6)")
+  assert.equal(p.evidence, "Budget-bound: capacity_max held Slots free 3 h, the Weight fitting the budget for 0 h of it (the budget's other parts 2 h) in 4.0 running h; lane 0% busy (ran at 6)")
   signsHold(out)
   // rollouts.toml already at 7: withheld on the sign, as every rule is
   const home2 = tmpHome(t)
@@ -429,13 +433,56 @@ test('budget-bound on the count: a capacity_max raise one past the value it ran 
   signsHold(out2)
 })
 
+// p57-5: a count marker's `fits` splits the count's held time, and the record shows room (no caution) when the held row's
+// Weight fit for strictly more than half of it, not-recorded time counted against.
+test('budget-count-raise drops its caution where the record shows room: the held row\'s Weight fit at every count hold (p57-5)', (t) => {
+  const home = tmpHome(t)
+  emitAll(home, 'demo', budgetHeld(['count', 'count', 'count', 'count', 'memory'], { fits: [true, true, true, true] }))
+  const out = scored(home, ['--until', at('05:00'), '--settings', writeSettings(home, { parallel_ceiling: 4 }, { capacity_max: 6 })])
+  assert.deepEqual(out.budget.countHeldHours, { fits: 3, full: 0, unknown: 0 })
+  assert.equal(out.binding.why, 'the budget kept Slots free 100% of the time (running time plus 1 h with no Slot open; held: the count 3 h, memory 2 h, cores 0 h, memory and cores 0 h)', 'binding.why byte-equal')
+  assert.ok(has(out.flags, /^budget-bound: capacity_max, the hard count, held it; the record shows room \(the held row's Weight fit the budget for 3 h of the count's 3 h\): a raise needs no caution$/), JSON.stringify(out.flags))
+  assert.equal(out.proposals.length, 1, JSON.stringify(out.withheld))
+  const [p] = out.proposals
+  assert.deepEqual([p.key, p.from, p.to, p.rule, p.caution], ['capacity_max', 6, 7, 'budget-count-raise', null])
+  assert.equal(p.evidence, "Budget-bound: capacity_max held Slots free 3 h, the Weight fitting the budget for 3 h of it (the budget's other parts 2 h) in 4.0 running h; lane 0% busy (ran at 6)")
+  assert.equal(out.thresholds.countFitsShare, 0.5)
+  signsHold(out)
+})
+
+test('budget-count-raise keeps its caution unless the Weight fit for more than half the count\'s held time (p57-5)', (t) => {
+  const C = 'count', M = 'memory', _ = undefined
+  // [label, bounds, fits, countHeldHours, lifts, rewrite]; rewrite: each count marker's `fits` replaced on disk (the
+  // emit refuses a non-bool, a hand-edited or foreign line need not)
+  const ROWS = [
+    ['the budget full at every count hold', [C, C, C, C, M], [false, false, false, false], { fits: 0, full: 3, unknown: 0 }, false],
+    ['fit for exactly half', [C, M, M, M, C], [true, _, _, _, false], { fits: 2, full: 2, unknown: 0 }, false],
+    ['fit for just over half', [C, C, M, M, C], [true, true, _, _, false], { fits: 2.333, full: 2, unknown: 0 }, true],
+    ['fits on a memory marker, and a non-bool fits on the count\'s', [C, C, C, C, M], [true, true, true, true, true], { fits: 0, full: 0, unknown: 3 }, false, 'yes'],
+  ]
+  for (const [label, bounds, fits, want, lifts, rewrite] of ROWS) {
+    const home = tmpHome(t)
+    emitAll(home, 'demo', budgetHeld(bounds, { fits }))
+    if (rewrite !== undefined) {
+      const f = path.join(evDir(home), 'demo.jsonl')
+      fs.writeFileSync(f, fs.readFileSync(f, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+        .map((d) => (d.kind === 'idle-slots' && d.bound === 'count' ? { ...d, fits: rewrite } : d)).map((d) => JSON.stringify(d) + '\n').join(''))
+    }
+    const out = scored(home, ['--until', at('05:00'), '--settings', writeSettings(home, { parallel_ceiling: 4 }, { capacity_max: 6 })])
+    assert.deepEqual(out.budget.countHeldHours, want, label)
+    assert.equal(out.binding.short, 'count', label)
+    assert.equal(out.proposals.length, 1, `${label}: ${JSON.stringify(out.withheld)}`)
+    assert.equal(out.proposals[0].caution, lifts ? null : NO_GREEN_MAC(want.fits, out.budget.heldHours.count, want.full, want.unknown), label)
+  }
+})
+
 test('budget-bound control: C or the Trickle holding longer than the budget keeps trickle-bound, its why byte-equal', (t) => {
   const home = tmpHome(t)
   emitAll(home, 'demo', budgetHeld([null, null, null, null, 'memory']))
   const out = scored(home, ['--until', at('05:00'), '--settings', writeSettings(home, { parallel_ceiling: 4 })])
   assert.equal(out.binding.constraint, 'trickle-bound')
   assert.equal(out.binding.why, 'the Mac-wide cap kept Slots free 100% of the time (running time plus 1 h with no Slot open; Slot time it held: the Trickle 16 h, the Away cap 0 h)')
-  assert.deepEqual(out.budget, { admitted: 2, heldHours: { count: 0, memory: 2, cores: 0, 'memory and cores': 0 }, unboundHeldHours: 3, short: 'memory' })
+  assert.deepEqual(out.budget, { admitted: 2, heldHours: { count: 0, memory: 2, cores: 0, 'memory and cores': 0 }, countHeldHours: { fits: 0, full: 0, unknown: 0 }, unboundHeldHours: 3, short: 'memory' })
   assert.ok(!has(out.flags, /^budget-bound/))
   // a pre-p53-4 record (budget with no max, no bound) reads as C held it, and capacity_max ran at nothing
   const home2 = tmpHome(t)
@@ -473,21 +520,24 @@ test('budget-count-raise reads capacity_max machine-wide: another repo\'s Tuning
 
 // CLAUDE.md, Review rule: one row planted outside each new reading's window adds nothing.
 test('the budget holds only its window: ticks ending past the marker span before --since add nothing; cap.max before it never sets ranAt', (t) => {
-  const early = (hm, bound) => [D(4, hm), 'idle-slots', null, { reason: 'hold-trickle', free: 4, settings: S(4), bound }]
+  const early = (hm, bound, fits) => [D(4, hm), 'idle-slots', null, { reason: 'hold-trickle', free: 4, settings: S(4), bound, ...(fits === undefined ? {} : { fits }) }]
   const ev = () => byTs([...budgetHeld([null, null, null, null, null]),
     early('20:00', 'memory'), early('20:20', 'memory'), early('20:40', 'memory'), // its last span ends 21:20, hours before --since
+    early('22:00', 'count', true), early('22:20', 'count', true), // p57-5: the count fitting, its last span ending 23:00
     ...['x', 'y', 'z'].flatMap((s, i) => life(s, { from: D(4, `1${i}:00`), to: D(4, `1${i}:30`), c: 4, cap: CAP(9) }))])
   const home = tmpHome(t)
   emitAll(home, 'demo', ev())
   const out = scored(home, ['--since', at('00:00'), '--until', at('05:00'), '--settings', writeSettings(home, { parallel_ceiling: 4 }, { capacity_max: 6 })])
-  assert.deepEqual(out.budget, { admitted: 2, heldHours: { count: 0, memory: 0, cores: 0, 'memory and cores': 0 }, unboundHeldHours: 5, short: null })
+  assert.deepEqual(out.budget, { admitted: 2, heldHours: { count: 0, memory: 0, cores: 0, 'memory and cores': 0 }, countHeldHours: { fits: 0, full: 0, unknown: 0 }, unboundHeldHours: 5, short: null })
   assert.equal(out.binding.constraint, 'trickle-bound', 'never budget-bound')
+  assert.ok(!out.proposals.some((p) => p.rule === 'budget-count-raise'), 'nothing lifts')
   assert.equal(out.ranAt.capacity_max, 6, 'three slot-taken lines at cap.max 9 before --since are no evidence')
   // the control: the same record read from the day before counts both
   const home2 = tmpHome(t)
   emitAll(home2, 'demo', ev())
   const out2 = scored(home2, ['--since', D(4, '00:00'), '--until', at('05:00'), '--settings', writeSettings(home2, { parallel_ceiling: 4 }, { capacity_max: 6 })])
   assert.ok(out2.budget.heldHours.memory > 0, JSON.stringify(out2.budget))
+  assert.ok(out2.budget.countHeldHours.fits > 0 && out2.budget.countHeldHours.fits === out2.budget.heldHours.count, JSON.stringify(out2.budget))
   assert.equal(out2.ranAt.capacity_max, 9)
 })
 

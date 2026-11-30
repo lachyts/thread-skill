@@ -19,8 +19,9 @@ the Weight they hold; hold lines name memory or cores short; and with no usable 
 before. "A full suite counts its own Weight" is read as a record-only `runningWeight` on suite-started and suite-ended
 (an integration or race suite adds its task's latest slot-taken Weight, a completion suite the built-in), admission
 unchanged. DfL 13's evidence: slot-taken's `cap` adds `max` (capacity_max) on a Slot the budget admitted, and
-idle-slots a `bound` (`count`, `memory`, `cores` or `memory and cores`); `n` stays C, and since p53-2 and p53-3 wrote
-`budget` on every slot-taken while C admitted, `max`, never `budget`, marks budget admission. Technical calls made for
+idle-slots a `bound` (`count`, `memory`, `cores` or `memory and cores`) and, on a count hold, `fits` (p57-5); `n`
+stays C, and since p53-2 and p53-3 wrote `budget` on every slot-taken while C admitted, `max`, never `budget`, marks
+budget admission. Technical calls made for
 Lachy, each his to overturn: a head waiter that would fit only once a serial chain ends is passed over (it can starve
 while chains keep cycling; one heavier than the whole budget is reachable once no other chain lives); a Leg claim whose
 need beyond what its chain holds is 0 in both parts is never held by the weight; Legs keep p44-2's turns in the
@@ -34,10 +35,24 @@ the weekly Reflection's score reads the budget (`budget`: the Mac-wide cap's hel
 part held longest named `short`, and the Slots the budget admitted) and binds budget-bound when the budget's bounds held
 at least as long as C or the Trickle did; it reads each kind's measured Weight beside the repo's estimate (`weights`).
 A Tuning may raise `capacity_max` (into `[defaults]`) and move a repo's Weight estimate (into its repo table), raising the
-file's `schema` line in the same edit. A capacity_max raise (budget-count-raise) always carries a caution: DfL 13's
-green Mac cannot be read from the record, since `next` tests the count before the Weight, so a `bound: count` marker is
-no evidence that the budget had room; Lachy decides it as a held trade on the weekly decision task, and the filed
-follow-up `thread-skill-followup-a-count-hold-records-whether-the-weight-fit` would let the caution lift. A Weight
+file's `schema` line in the same edit. A capacity_max raise (budget-count-raise) carried a caution until p57-5: DfL
+13's green Mac could not be read from the record, since `next` tests the count before the Weight. p57-5 built the
+reading: at a count hold `next` tests the held row's Weight too, as a pure read, and stamps the marker's `fits` (it fit
+the budget, by the budget and never by one task always fits); score.py splits the count's held time by it
+(`budget.countHeldHours`: fits, full, not recorded, a line from before p57-5 being not recorded), and the raise drops
+its caution when the record shows room, the Weight fitting for most of the count's held time; else it keeps the
+caution, the split in its text, and Lachy decides it as a held trade on the weekly decision task. An uncautioned raise
+lands through the weekly reading, and since capacity_max is one value for the Mac while agreement is per repo, it
+lands once per Reflection across repos (span's land list and tune.py's check (4) alike). Technical calls made for
+Lachy by p57-5, each his to overturn: (1) the record shows room when the Weight fit for strictly more than half of the
+count's held time, not-recorded time counted against; (2) agreement counts only Reflections whose record showed room:
+an earlier `budget-count-raise` line held on the caution or on a partial window does not count toward the three, so
+the first landing rests on three records that show the count binding on a green Mac (DfL 13's words), never on weeks
+from before p57-5; (3) his no to the cautioned trade at a (knob id, from) is a no to that trade: once three records
+show room, the uncautioned proposal lands at the same `from` unasked (ADR 0037 d1: only a trade or a caution is his
+call); (4) when two repos agree in one Reflection, the first in land order lands and the other waits; (5) a
+capacity_max auto line is reverted only on a breach in the landing repo's later rollouts, and another repo's breach at
+the raised value reverts nothing until `thread-skill-followup-a-capacity-max-revert-reads-every-repo` is built. A Weight
 Tuning steps one whole unit (a GB, a core) toward its measure rounded up, never below 1, its ranAt the file's value now
 (slot-taken's `cap.weight` carries no source), so a landing is never a jump and a fractional estimate is left to a hand
 edit. The load hold that guards a Parallel ceiling raise (ADR 0051) also holds a capacity_max raise and a Weight lower,

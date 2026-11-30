@@ -303,6 +303,16 @@ test('decide: only the two Lachy-decides holds are listed: a caution with its te
   assert.deepEqual(listing(hr.tasks), before)
   ok(hr, ['knobs', '--span', sp])
   ok(hr, ['close', '--span', sp, '--tasks-dir', path.join(hr.home, 'no-such-dir')]) // close checks no skipped trade, so reads no vault
+  // p57-5: capacity_max is one value for the Mac, so another repo's revert of it this Reflection makes this repo's
+  // cautioned trade wait too
+  const hm = setup(t)
+  const [ckid] = ids(hm, [['k', 'o/r', 'capacity_max', 'budget-count-raise', 1]])
+  fs.writeFileSync(tuningsFile(hm), `${JSON.stringify({ v: 2, ts: '2026-09-08T01:00:00.000Z', host: 'h', rollout: 'z', task: null, kind: 'tuning', id: 't-rev', repo: 'o/other',
+    window: { since: '2026-09-07T00:00:00.000Z', until: '2026-09-08T00:00:00.000Z' }, scores: {}, auto: true, reflection: RID(1), reverts: 't-old',
+    applied: [{ key: 'capacity_max', from: 7, to: 6, ranAt: 7, rule: 'revert:budget-count-raise', evidence: 'e', agreeing: 0 }] })}\n`)
+  const cap = tradeProp(ckid, { key: 'capacity_max', rule: 'budget-count-raise', from: 6, to: 7, ranAt: 6, trade: null, caution: 'no green-Mac evidence: Lachy decides' })
+  assert.equal(ok(hm, ['decide', '--span', tradeSpan(hm, RID(1), ckid, { prop: cap, reason: heldReason(hm, cap) }), '--tasks-dir', hm.tasks, '--now', NOW]).stdout,
+    `trade ${ckid} at 6: a revert of capacity_max comes first this Reflection\nno rule proposal or held trade: no decision task\n`)
 })
 
 test('decide: a trade beside a rule item gives the rule item, the confirm block, then the trade block; close\'s decisionTask is the rule line\'s', (t) => {

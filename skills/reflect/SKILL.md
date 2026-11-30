@@ -241,9 +241,13 @@ headlines first (ADR 0037 d1), then the Guardrails:
   carrying a `bound`) is read from `budget`: say which part was short (`short`: the count, memory, cores, or memory and
   cores, with each part's held hours in `heldHours`; `unboundHeldHours` is the time C or the Trickle held, no part of
   the budget) and read Throughput as under the budget. Memory and cores are Chorus's budget (capacity.json), not a
-  rollout key: say "no rollout key moves this". A count-bound one proposes a capacity_max raise, always with a caution,
-  Lachy's call: the record cannot show the Mac green at a count hold, since `next` tests the count before the Weight
-  (ADR 0083 DfL 13).
+  rollout key: say "no rollout key moves this". A count-bound one proposes a capacity_max raise (ADR 0083 DfL 13).
+  `budget.countHeldHours` splits the count's held hours by whether the held row's Weight fit the budget (p57-5:
+  `fits`, `full`, and `unknown` for a marker that records none, as every one from before p57-5): when it fit for
+  more than half of them the record shows room behind the count and the raise carries no caution; otherwise it carries
+  the caution `no green-Mac evidence: ...: Lachy decides`, the split in its text, Lachy's call. An uncautioned raise
+  lands at step 14 only once three Reflections' records show room (an earlier week held on the caution or a partial
+  window never counts toward the three).
 - **The nights** (`nights`, p28-7; `skills/execute/away.md` § The night record), for each Morning this rollout
   marked: the night (its rollouts, `marked`), the starts the last starts held (`held`, split `heldBy` fallback / history) and the
   tasks still running at the Morning (`ranPast`, split `ranPastBy`: a `fallback` overrun, fewer than 3 past runs and
@@ -805,8 +809,11 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py knobs --span /tm
 ```
 
 `--revert` runs once per `knobs.revert[]` item (its `scores`, `tuning` and `root`), `--auto` once per distinct
-`scores` file among `knobs.land[]` (with its items' `root`): one call lands every eligible proposal in that file as one
-line, and a repo's land items all come from its newest rollout's file. `knobs` runs once, after them. Report every exit
+`scores` file among `knobs.land[]` (with its items' `root`), in `knobs.land[]` order: one call lands every eligible
+proposal in that file as one line, and a repo's land items all come from its newest rollout's file. capacity_max is
+one value for the Mac, so `knobs.land[]` lists it for one repo only (p57-5: the first in land order; another repo's is
+held `capacity_max is machine-wide: ...`), and a second repo's `--auto` call that reaches it prints `held capacity_max:
+Reflection <id> already moved capacity_max (<tuning>)`. `knobs` runs once, after them. Report every exit
 verbatim: an `applied` line, a `held <key>: <reason>` line (`agreement 1 of 3`, say; a key this Reflection's revert
 moved is held `Reflection <id> already moved <key>`), a refusal (exit 2) or a write failure or refused reader check
 (exit 1, nothing written: a live rollout's engine cannot read the `schema` line the landing raises). Never `--pick`,
@@ -1056,7 +1063,9 @@ keeps the task open.
   a decision task dropped unanswered decides nothing, so its trades are offered again while they are held; a task
   marked done with a trade unanswered reads as his no; and a hand edit that removes a `- trade` line forgets the no. A
   no holds for that (knob id, `from`) whatever later rollouts show, unlike a declined Watch, which returns when two
-  later rollouts show it afresh: the trade is offered again only once its value moves to a new `from`.
+  later rollouts show it afresh: the trade is offered again only once its value moves to a new `from`. His no is to
+  the trade as held: a capacity_max raise he declined while it carried its caution lands at step 14 at the same from
+  once three Reflections' records show room (p57-5), since a proposal with no caution is not his call.
 - A held trade on a partial window is held `partial window`, so it reaches the decision task only in a later week
   that reads the rollout whole; one on a rollout with no repo, note or settings is never a knob candidate, so it is
   never offered.

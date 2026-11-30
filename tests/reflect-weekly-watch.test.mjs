@@ -639,6 +639,14 @@ test('knobs: one line per knob_key, held with its reason; two proposers make ONE
   const h3 = setup(t)
   ok(h3, ['knobs', '--span', fakeSpan(h3, RID(1), ['a', 'b'], { entries, knobs: { revert: [], land: [{ id: kid, rollout: 'b', from: 4, to: 5, ranAt: 4 }], held: [] } })])
   assert.equal(rlines(h3)[0].held, 'eligible: tune.py --auto was not run')
+  // p57-5: a land candidate on capacity_max that another repo's auto line of this Reflection moved (--auto run out of
+  // land order) reads tune.py's check (4) words
+  const h4 = setup(t)
+  const [ckid] = ids(h4, [['k', 'o/r', 'capacity_max', 'budget-count-raise', 1]])
+  fs.writeFileSync(tuningsFile(h4), `${tl('t-other', { repo: 'o/other', rollout: 'z' }, { key: 'capacity_max', from: 6, to: 7, ranAt: 6, rule: 'budget-count-raise' })}\n`)
+  const capProp = prop({ key: 'capacity_max', rule: 'budget-count-raise', from: 6, to: 7, ranAt: 6, knob_key: ckid })
+  ok(h4, ['knobs', '--span', fakeSpan(h4, RID(1), ['b'], { entries: { b: { proposals: [capProp] } }, knobs: { revert: [], land: [{ id: ckid, rollout: 'b', from: 6, to: 7, ranAt: 6 }], held: [] } })])
+  assert.equal(rlines(h4)[0].held, `Reflection ${RID(1)} already moved capacity_max (t-other)`)
   assert.ok(kidLower)
 })
 
@@ -658,10 +666,22 @@ test('knobs: a check() refusal writes nothing (exit 2)', (t) => {
 // ---- knobs end to end: a real span's land[], held[] and revert[] ------------------------------------------------------------
 
 // A closed earlier Reflection whose knob line names one other rollout (the Agreement rule counts each).
-function agreeingReflection(h, rid, kid, rollout, ts) {
+function agreeingReflection(h, rid, kid, rollout, ts, { key = 'parallel_ceiling', rule = 'slot-bound-raise', repo = 'o/r', held = 'agreement 1 of 3' } = {}) {
   const L = (o) => JSON.stringify({ v: 1, ts, host: 'h', rollout: null, task: null, ...o })
-  fs.appendFileSync(reflectionsFile(h), `${L({ kind: 'proposal', id: kid, altitude: 'knob', reflection: rid, rollouts: [rollout], repo: 'o/r', key: 'parallel_ceiling',
-    rule: 'slot-bound-raise', direction: 1, landed: false, held: 'agreement 1 of 3' })}\n${L({ kind: 'reflection', id: rid })}\n`)
+  fs.appendFileSync(reflectionsFile(h), `${L({ kind: 'proposal', id: kid, altitude: 'knob', reflection: rid, rollouts: [rollout], repo, key,
+    rule, direction: 1, landed: false, held })}\n${L({ kind: 'reflection', id: rid })}\n`)
+}
+
+// p57-5: three tasks at ceiling 4 under cap.max 6, the fourth Slot held by the hard count with the held row's Weight
+// fitting the budget (`fits: true`): budget-bound on the count, so score.py proposes capacity_max 6 -> 7 with no caution.
+function countHeld(prefix, day) {
+  const V = (hm) => `2026-10-${day}T${hm}:00Z`
+  const cap = { away: false, n: 4, file: 'fresh', by: 'capacity', budget: { mem_gb: 12, cores: 8 }, weight: { mem_gb: 3, cores: 2 }, max: 6 }
+  const settings = { parallel_ceiling: 4, max_review_rounds: 4, max_iterations: 3, max_plan_rounds: 3 }
+  const out = []
+  for (let i = 0; i < 3; i++) out.push(...life(`${prefix}${i + 1}`, V('00:00'), V(`01:${i}0`), { c: 4, lane: [V(`01:${i}0`), V(`01:${i}5`)] }))
+  for (const hm of ['00:00', '00:20', '00:40']) out.push([V(hm), 'idle-slots', null, { reason: 'hold-trickle', free: 1, settings, bound: 'count', fits: true }])
+  return byTs(out.map((e) => (e[1] === 'slot-taken' ? [e[0], e[1], e[2], { ...e[3], cap }] : e)))
 }
 
 test('knobs end to end: two agreeing earlier Reflections make the newest rollout\'s raise a land item, an older one held; tune.py --auto lands it, knobs records it, close counts it', (t) => {
@@ -736,4 +756,49 @@ test('knobs end to end: an auto line a later finished run breaches at its to is 
   assert.deepEqual(mine.filter((l) => l.reverts).map((l) => [l.reverts, l.key, l.direction, l.landed]), [['t-auto', 'parallel_ceiling', -1, true]])
   ok(h, ['close', '--span', out])
   assert.equal(rlines(h).at(-1).counts.reverted, 1)
+})
+
+test('knobs end to end: capacity_max is machine-wide: two repos agreeing on its uncautioned raise land it once, the first in land order; only room weeks agree (p57-5)', (t) => {
+  const h = setup(t)
+  const config = path.join(h.home, 'rollouts.toml')
+  fs.writeFileSync(config, 'schema = 4\n\n[defaults]\ncapacity_max = 6\n')
+  const other = path.join(h.home, 'other')
+  fs.mkdirSync(other)
+  git(h, ['init', '-q', '-b', 'main'], other)
+  git(h, ['remote', 'add', 'origin', 'https://github.com/o/other.git'], other)
+  const [kidR, kidO] = ids(h, [['k', 'o/r', 'capacity_max', 'budget-count-raise', 1], ['k', 'o/other', 'capacity_max', 'budget-count-raise', 1]])
+  const cap = (repo, held) => ({ key: 'capacity_max', rule: 'budget-count-raise', repo, held })
+  // o/r: one earlier week held on the caution (reading (b): it never counts), two that showed room; o/other: two
+  agreeingReflection(h, RID(1), kidR, 'old-1', '2026-10-01T00:00:00.000Z', cap('o/r', 'a caution: Lachy decides'))
+  agreeingReflection(h, RID(2), kidR, 'old-2', '2026-10-02T00:00:00.000Z', cap('o/r', 'agreement 1 of 3'))
+  agreeingReflection(h, RID(3), kidR, 'old-3', '2026-10-03T00:00:00.000Z', cap('o/r', 'agreement 2 of 3'))
+  agreeingReflection(h, RID(4), kidO, 'old-4', '2026-10-04T00:00:00.000Z', cap('o/other', 'agreement 1 of 3'))
+  agreeingReflection(h, RID(5), kidO, 'old-5', '2026-10-05T00:00:00.000Z', cap('o/other', 'agreement 2 of 3'))
+  emitAll(h, 'cap-r', countHeld('r', 10))
+  emitAll(h, 'cap-other', countHeld('o', 12))
+  rolloutNote(h, 'cap-r')
+  rolloutNote(h, 'cap-other', { root: other })
+  const s = span(h, [], { since: KSINCE, until: KUNTIL }) // span's --config is <home>/rollouts.toml
+  const MACHINE = 'capacity_max is machine-wide: [[cap-other]] (o/other) lands it this Reflection'
+  assert.deepEqual(s.knobs.land.map((k) => [k.id, k.rollout, k.key, k.from, k.to, k.agreed]), [[kidO, 'cap-other', 'capacity_max', 6, 7, 3]], JSON.stringify(s.knobs))
+  assert.deepEqual(s.knobs.held.map((k) => [k.id, k.rollout, k.reason, k.agreed]), [[kidR, 'cap-r', MACHINE, 3]], 'o/r agrees at 3, never 4: its cautioned week is passed over')
+  const out = path.join(h.out, 'span.json')
+  ok(h, ['ledger', '--span', out]) // p29-11: check (6) reads the ledger's line
+  ok(h, ['attention', '--span', out]) // p30-7: step 13b, before decide and close
+  const [land] = s.knobs.land
+  const r = tune(h, ['--scores', land.scores, '--auto', '--repo', land.root, '--reflection', s.reflection, '--config', config])
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /^applied capacity_max 6 → 7 for o\/other: /m)
+  const [tl, ...more] = fs.readFileSync(tuningsFile(h), 'utf8').trim().split('\n').map(parse)
+  assert.deepEqual([more.length, tl.repo, tl.applied.map((a) => [a.key, a.agreed])], [0, 'o/other', [['capacity_max', 3]]])
+  const [heldR] = s.knobs.held
+  const r2 = tune(h, ['--scores', heldR.scores, '--auto', '--repo', heldR.root, '--reflection', s.reflection, '--config', config])
+  assert.equal(r2.status, 0, r2.stderr)
+  assert.match(r2.stdout, new RegExp(`^held capacity_max: Reflection ${s.reflection} already moved capacity_max \\(${tl.id}\\)$`, 'm'))
+  assert.equal(fs.readFileSync(tuningsFile(h), 'utf8').trim().split('\n').length, 1, 'one capacity_max line this Reflection')
+  ok(h, ['knobs', '--span', out])
+  const k = rlines(h).filter((l) => l.kind === 'proposal' && l.reflection === s.reflection)
+  assert.deepEqual(k.map((l) => [l.id, l.landed, l.held ?? null]).sort(), [[kidO, true, null], [kidR, false, MACHINE]].sort())
+  ok(h, ['close', '--span', out])
+  assert.deepEqual([rlines(h).at(-1).counts.knobs, rlines(h).at(-1).counts.landed], [2, 1])
 })

@@ -1061,8 +1061,10 @@ test('KT4 (b) control: an edit that changes test_logins is refused, nothing writ
 // rollout note, so each prints its own effect line.
 const CAP_EFFECT = 'takes effect at every rollout\'s next `next` call on this Mac, whatever its repo (machine-wide, read live while a fresh Capacity reading is in force); no rollout note stamps it'
 const W_EFFECT = (repo) => `takes effect at ${repo}'s next \`next\` call or start, running rollouts included, for a kind with fewer than 3 measured tasks (read live); no rollout note stamps it`
-const NO_GREEN_MAC = 'no green-Mac evidence: a count hold never tests the Weight against the budget (ADR 0083 DfL 13): Lachy decides'
+const NO_GREEN_MAC = 'no green-Mac evidence: the held row\'s Weight fit the budget for 0 h of the count\'s 3 h (budget full 0 h, not recorded 3 h; ADR 0083 DfL 13): Lachy decides'
 const CAPMAX = () => P('p1', 'capacity_max', 6, 7, { rule: 'budget-count-raise', direction: 1, caution: NO_GREEN_MAC })
+// p57-5: the same raise where the record showed room behind the count (score.py's _count_room): no caution
+const CAPMAX_ROOM = () => P('p1', 'capacity_max', 6, 7, { rule: 'budget-count-raise', direction: 1, caution: null })
 
 test('KT5 (a) a Tuning raises capacity_max and the file\'s schema line together', (t) => {
   const home = tmpHome(t)
@@ -1137,13 +1139,62 @@ const W_AGREE = TWO_AGREE.map((l) => {
   return d.kind === 'proposal' ? JSON.stringify({ ...d, id: WKID, key: 'weight_mem_gb', rule: 'weight-measured-lower', direction: -1, from: 3, to: 2, ranAt: 3 }) : l
 })
 
-test('KT5 (f) --auto holds a cautioned capacity_max raise; lands an agreed Weight lower, and holds it on a load-topped ledger', (t) => {
+test('KT5 (f) --auto holds a cautioned capacity_max raise, counts only room weeks toward an uncautioned one and lands it once per Reflection; lands an agreed Weight lower, and holds it on a load-topped ledger', (t) => {
   {
     const home = tmpHome(t)
     const repo = gitRepo(home)
     writeToml(home, CONFIG)
     writeReflections(home, [...TWO_AGREE, TL_NOW])
     held(home, autoArgs(writeScores(home, { proposals: [CAPMAX()], guardrails: OK_GUARDS }), repo), /^held capacity_max: a caution: Lachy decides$/m, CONFIG)
+  }
+  // p57-5, reading (b): an earlier budget-count-raise line held on the caution or on a partial window is passed over, its
+  // rollouts never joining seen; every other rule counts as before
+  const CKID = (repo = 'o/r') => knobKey(repo, 'capacity_max', 'budget-count-raise', 1)
+  const capLine = (ts, r, rollouts, held, repo = 'o/r') => knobLine(ts, r, rollouts, { id: CKID(repo), repo, key: 'capacity_max', rule: 'budget-count-raise', from: 6, to: 7, ranAt: 6, held })
+  const C1 = 'a caution: Lachy decides'
+  const day = (d, h) => `2026-10-0${d}T0${h}:00:00.000Z`
+  const R3 = 'r-20261004T000000Z-333333'
+  const three = (held, rollouts = [['a'], ['b'], ['c']], line = capLine) => [R0, R1, R3].slice(0, held.length)
+    .flatMap((r, i) => [line(day(i + 1, 1), r, rollouts[i], held[i]), closeLine(day(i + 1, 2), r)])
+  {
+    const ROWS = [
+      ['two held on the caution', three([C1, C1]), 'budget-count-raise', 1],
+      ['one cautioned, one partial window, one agreeing', three([C1, 'partial window', 'agreement 1 of 3']), 'budget-count-raise', 2],
+      ['two not held on the caution', three(['agreement 1 of 3', 'agreement 2 of 3']), 'budget-count-raise', 3],
+      ['a cautioned line naming x, then an uncautioned one naming x', three([C1, 'agreement 1 of 3'], [['x'], ['x']]), 'budget-count-raise', 2],
+      ['control: two cautioned lines of slot-bound-raise', three([C1, C1], undefined, (ts, r, ro, held) => knobLine(ts, r, ro, { held })), 'slot-bound-raise', 3],
+    ]
+    const body = ['import importlib.util, json, sys', 'spec = importlib.util.spec_from_file_location("tune", sys.argv[1])',
+      'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)', 'a = json.load(sys.stdin)',
+      'sc = {"repo": "o/r", "rollout": "demo-rollout"}',
+      'print(json.dumps([m.agreement(sc, p, a["rid"], [], [json.loads(l) for l in rows]) for p, rows in a["rows"]]))'].join('\n')
+    const props = { 'budget-count-raise': { key: 'capacity_max', rule: 'budget-count-raise', direction: 1 }, 'slot-bound-raise': { key: 'parallel_ceiling', rule: 'slot-bound-raise', direction: 1 } }
+    const home = tmpHome(t)
+    const r = spawnSync('python3', ['-B', '-c', body, TUNE], { encoding: 'utf8', env: env(home), input: JSON.stringify({ rid: RNOW, rows: ROWS.map(([, rows, rule]) => [props[rule], rows]) }) })
+    assert.equal(r.status, 0, r.stderr)
+    assert.deepEqual(JSON.parse(r.stdout), ROWS.map((x) => x[3]), JSON.stringify(ROWS.map((x) => x[0])))
+  }
+  {
+    // the CLI: two cautioned earlier lines leave an uncautioned raise at 1 of 3; two room weeks land it, once: a second
+    // repo agreeing in the same Reflection is held by check (4), capacity_max being one value for the Mac
+    const home = tmpHome(t)
+    const repo = gitRepo(home)
+    writeToml(home, CONFIG)
+    writeReflections(home, [...three([C1, C1]), TL_NOW])
+    held(home, autoArgs(writeScores(home, { proposals: [CAPMAX_ROOM()], guardrails: OK_GUARDS }), repo), /^held capacity_max: agreement 1 of 3$/m, CONFIG)
+    writeReflections(home, [...three(['agreement 1 of 3', 'agreement 2 of 3']),
+      ...three(['agreement 1 of 3', 'agreement 2 of 3'], [['p'], ['q']], (ts, r, ro, h) => capLine(ts, r, ro, h, 'o/other')), TL_NOW])
+    const r = tune(home, autoArgs(writeScores(home, { proposals: [CAPMAX_ROOM()], guardrails: OK_GUARDS }), repo))
+    assert.equal(r.status, 0, r.stderr)
+    const [l, ...rest] = lines(tuningsPath(home))
+    assert.equal(rest.length, 0)
+    assert.deepEqual(l.applied.map((a) => [a.key, a.from, a.to, a.rule, a.agreed]), [['capacity_max', 6, 7, 'budget-count-raise', 3]])
+    assert.match(fs.readFileSync(tomlPath(home), 'utf8'), /^schema = 4\n[\s\S]*\[defaults\]\n[^[]*capacity_max = 7\n/)
+    const other = gitRepo(home, 'https://github.com/o/other.git', 'other')
+    const r2 = tune(home, autoArgs(writeScores(home, { repo: 'o/other', rollout: 'other-rollout', proposals: [CAPMAX_ROOM()], guardrails: OK_GUARDS }), other))
+    assert.equal(r2.status, 0, r2.stderr)
+    assert.match(r2.stdout, new RegExp(`^held capacity_max: Reflection ${RNOW} already moved capacity_max \\(${l.id}\\)$`, 'm'))
+    assert.equal(lines(tuningsPath(home)).length, 1, 'at most one capacity_max line per Reflection')
   }
   {
     const home = tmpHome(t)

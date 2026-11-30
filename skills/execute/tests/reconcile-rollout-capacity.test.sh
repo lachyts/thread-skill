@@ -507,6 +507,11 @@ wt() { local s="$1" ro="$2" k="$3" st="${4:-open}"; shift 3; [ $# -gt 0 ] && shi
 idle() { python3 -c 'import json,sys
 d = [json.loads(l) for l in open(sys.argv[1]) if json.loads(l).get("kind") == "idle-slots"][-1]
 print(json.dumps({k: d.get(k) for k in ("reason", "bound")}, separators=(",", ":"), sort_keys=True))' "$THREAD_EVENTS_DIR/$1.jsonl"; }
+# fits <rollout>: the last idle-slots marker's `fits` (p57-5), `absent` when it carries none, `none` with no marker.
+fits() { python3 -c 'import json,os,sys
+p = sys.argv[1]
+d = [json.loads(l) for l in open(p) if json.loads(l).get("kind") == "idle-slots"] if os.path.exists(p) else []
+print("none" if not d else json.dumps(d[-1]["fits"]) if "fits" in d[-1] else "absent")' "$THREAD_EVENTS_DIR/$1.jsonl"; }
 W='d["trickle"]["capacity"]["weight"]'
 
 # C17a: eight light tasks start where three heavy ones fill the budget
@@ -596,7 +601,7 @@ H4="trickle: 3 tasks on this Mac hold 12/12 GB and 6/16 cores: memory short for 
 ok "$(q "$J" "$holds")" "{\"h4\":\"$H4\"}" "C17c: the fourth heavy task waits on memory"
 ok "$(q "$J" "$W"'["why"]')|$(q "$J" "$W"'["short"]')" "\"$H4\"|\"memory\"" "C17c: … weight.why is its hold line, short memory"
 ok "$(claims '[w.get("weight") for w in d["waiting"]]')" '[{"cores":2.0,"mem_gb":4.0}]' "C17c: … the waiting record carries h4's Weight"
-ok "$(idle ro)" '{"bound":"memory","reason":"hold-trickle"}' "C17c: … bound memory"
+ok "$(idle ro)|$(fits ro)" '{"bound":"memory","reason":"hold-trickle"}|absent' "C17c: … bound memory, and no fits (p57-5: a count bound's only)"
 wscen c17c-cores
 wro ro; for i in 1 2 3 4; do wt "c$i" ro cpu; done
 J=$(nx ro)
@@ -611,7 +616,14 @@ wscen c17c-count
 wtoml 3; wro ro; for i in 1 2 3 4; do wt "l$i" ro light; done
 J=$(nx ro)
 ok "$(q "$J" "$holds")|$(q "$J" "$W"'["why"]')" '{"l4":"trickle: 3/3 tasks running on this Mac"}|null' "C17c: capacity_max 3 binds before the weight: the count's line, no weight why"
-ok "$(idle ro)" '{"bound":"count","reason":"hold-trickle"}' "C17c: … bound count"
+ok "$(idle ro)|$(fits ro)" '{"bound":"count","reason":"hold-trickle"}|true' "C17c: … bound count, fits true (p57-5: l4's 1.5 GB fit the 7.5 GB left)"
+wscen c17c-count-full
+wtoml 3; wro ro; for i in 1 2 3 4; do wt "h$i" ro heavy; done
+nx ro --dry-run >/dev/null
+ok "$(fits ro)" none "C17c: --dry-run at the count writes no idle-slots marker"
+J=$(nx ro)
+ok "$(q "$J" "$holds")|$(idle ro)|$(fits ro)" '{"h4":"trickle: 3/3 tasks running on this Mac"}|{"bound":"count","reason":"hold-trickle"}|false' \
+  "C17c: the count holds h4 where the budget is full too (12/12 GB): bound count, fits false (p57-5)"
 wscen c17c-nopack
 wro ro; wt h1 ro heavy; wt h2 ro heavy; wt x1 ro huge; wt l1 ro light
 J=$(nx ro --dry-run)
@@ -746,7 +758,7 @@ ok "$([ "$A" = "$B" ] && echo same || echo differ)" same "C17i: next with an ill
 cap 4 "$MIN_AGO" '"budget": {"mem_gb": 12, "cores": 0}'; nx ro >/dev/null
 ok "$(claims 'sorted(set(k for c in d["claims"] for k in c))')|$(claims 'sorted(set(k for w in d["waiting"] for k in w))')" \
   '["at","rollout","slug","tasksDir"]|["at","rollout","served","since","tasksDir","want"]' "C17i: … its claims and waiting record carry today's keys only"
-ok "$(idle ro)" '{"bound":null,"reason":"hold-trickle"}' "C17i: … and idle-slots no bound"
+ok "$(idle ro)|$(fits ro)" '{"bound":null,"reason":"hold-trickle"}|absent' "C17i: … and idle-slots no bound and no fits"
 
 # C17j: status reads the budget as next does
 wscen c17j-status

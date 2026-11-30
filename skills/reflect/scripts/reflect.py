@@ -212,7 +212,9 @@ parallel with no note). For each:
   rollout of its repo that passes tune.py's revert_check), land[] (the proposals of a repo's newest non-partial read
   rollout that pass tune.py's auto_check, over the same reflections.jsonl read, the ledger's record line appended (so a
   load-topped ledger holds a ceiling raise here as tune.py --auto will), and the same agreement as tune.py, and whose key
-  no revert[] item names) and held[] (the rest, each with its reason). The repo's newest rollout lands alone even when two
+  no revert[] item names, any repo's for a machine-wide key; p57-5: a machine-wide key, capacity_max, is in it once, for
+  the first repo in land order, a later repo's held `<key> is machine-wide: [[<rollout>]] (<repo>) lands it this
+  Reflection`) and held[] (the rest, each with its reason). The repo's newest rollout lands alone even when two
   projects' rollouts share the repo (ADR 0064), on purpose: rollouts.toml's knobs are one table per origin, shared by
   both projects, so landing from two rollouts' proposals in one Reflection could move one key both ways; knob_lines
   records every proposer, and tune.py's auto_check counts the older rollout's proposal toward agreement at the next.
@@ -577,7 +579,9 @@ the newest proposer's; rollouts names every proposer. landed needs a non-voided 
 reflection, the same repo (case ignored), its rollout among the line's rollouts, no reverts, and an applied entry with
 the same key and rule and sign(to - from) == direction; then auto: true and tuning: <its id>. A span with a ledger block
 and no `time-lost` record line from this Reflection is exit 2, `run ledger`, nothing written. An unlanded line carries
-held: span's reason, or "eligible: tune.py --auto was not run". Each revert this Reflection wrote gets its own landed
+held: span's reason, or "eligible: tune.py --auto was not run", or, for a land item of a machine-wide key another
+repo's auto line of this Reflection moved (--auto run out of land order, p57-5), tune.py's `Reflection <rid> already
+moved <key> (<id>)`. Each revert this Reflection wrote gets its own landed
 line, id knob_key(repo, key, "revert:<rule>", -direction), with reverts and tuning. Every line passes run_record.check()
 before any is written (a refusal is exit 2, nothing written); then each (Reflection, id) not yet in reflections.jsonl is
 written.
@@ -2424,12 +2428,19 @@ class Span:
 
     def knobs(self, entries, scores, rid, tunings, reflections):
         """The weekly reading's knobs, {revert, land, held}: each standing auto line a read rollout of its repo finds
-        breaching (tune.py's revert_check), then each read rollout's proposals through tune.py's auto_check, one land per
-        repo from its newest rollout. Agreement and the knob table are per repo (knob_key), though capacity_max is one
-        machine-wide value (p53-5): a capacity_max proposal (budget-count-raise) always carries score.py's caution, so
-        auto_check's check (1) holds it, here and in tune.py --auto alike, and it never reaches `land`. Two repos' raises
-        are two held trades, and a yes to one leaves the other's `from` stale, answered as moot. Should that caution lift,
-        the land list must dedupe the machine-wide key across repos first."""
+        breaching (tune.py's revert_check), then each read rollout's proposals through tune.py's auto_check, one land
+        per repo from its newest rollout. Agreement and the knob table are per repo (knob_key), though capacity_max is
+        one machine-wide value (p53-5), so a machine-wide key (score.py's MACHINE_KEYS) is read across repos twice
+        (p57-5): a revert of it by any repo this Reflection holds every repo's proposal of it (_key_moved, as tune.py's
+        check (4) reads any repo's move), and it lands once per Reflection: the first repo in land order (sorted repo
+        names, the order step 14 runs --auto in) claims it, and a later repo's passing proposal is held `<key> is
+        machine-wide: [[<rollout>]] (<repo>) lands it this Reflection`. A capacity_max proposal (budget-count-raise)
+        carries score.py's caution unless the record shows room behind the count (p57-5), and a cautioned one is held by
+        auto_check's check (1), here and in tune.py --auto alike, as a held trade: two repos' cautioned raises are two
+        held trades, and a yes to one leaves the other's `from` stale, answered as moot. Its agreement is tune.py's, so
+        only Reflections whose record showed room count toward it (agreement(), ROOM_RULES). A capacity_max auto line is
+        reverted only on a breach in the landing repo's later rollouts (the revert loop reads by_repo[line repo];
+        follow-up thread-skill-followup-a-capacity-max-revert-reads-every-repo)."""
         out = {"revert": [], "land": [], "held": []}
         by_repo = {}  # the knob-capable read rollouts (a note, a root, an origin, settings and a score), per repo
         for e in entries:
@@ -2438,6 +2449,7 @@ class Span:
                 by_repo.setdefault(e["repo"].lower(), []).append(e)
         # reverts first: each standing auto line against a read, non-partial rollout of its repo
         reverting = set()
+        claimed = {}  # p57-5: a machine-wide key -> the land item that claimed it this Reflection (land order)
         for line in tunings:
             if line["_voided"] or line.get("auto") is not True or isinstance(line.get("reverts"), str):
                 continue
@@ -2470,17 +2482,26 @@ class Span:
                             "scores": e["score"], "key": p["key"], "rule": p.get("rule"), "direction": p["direction"],
                             "from": p.get("from"), "to": p.get("to"), "ranAt": p.get("ranAt")}
                     if e["partial"]:
-                        item["reason"] = "partial window"
+                        item["reason"] = TUNE.HELD_PARTIAL
                         out["held"].append(item)
                         continue
                     ok, reason, agreed = TUNE.auto_check(sc, p, rid, tunings, reflections)
                     item["agreed"] = agreed
-                    if ok and (repo, p["key"]) in reverting:
+                    if ok and _key_moved(reverting, repo, p["key"]):
                         ok, reason = False, "a revert of %s comes first this Reflection" % p["key"]
                     # Kept per repo on purpose with two projects' rollouts on it (ADR 0064): one knob table per origin,
                     # so one rollout's proposals land per Reflection; the older one's count toward agreement next time.
                     if ok and e is not newest:
                         ok, reason = False, "not the repo's newest rollout ([[%s]] is)" % newest["rollout"]
+                    # p57-5: a machine-wide key lands once per Reflection, the first repo in land order claiming it
+                    # (step 14 runs --auto in that order, and tune.py's check (4) holds the next repo's alike)
+                    if ok and p["key"] in SCORE.MACHINE_KEYS:
+                        if p["key"] in claimed:
+                            first = claimed[p["key"]]
+                            ok, reason = False, "%s is machine-wide: [[%s]] (%s) lands it this Reflection" % (
+                                p["key"], first["rollout"], first["repo"])
+                        else:
+                            claimed[p["key"]] = item
                     if ok:
                         out["land"].append(item)
                     else:
@@ -3367,6 +3388,13 @@ def cmd_slow_return(a):
     return 0
 
 
+def _key_moved(moved, repo, key):
+    """Whether `moved`, a set of (repo lowercased, key) pairs, moves `key` for `repo`: its own pair, or any repo's for a
+    machine-wide key (score.py's MACHINE_KEYS, p57-5: capacity_max is one value for the Mac). Span.knobs' revert hold
+    and held_trades' revert skip read it."""
+    return (repo.lower(), key) in moved or (key in SCORE.MACHINE_KEYS and any(k == key for _r, k in moved))
+
+
 def landed_line(tunings, rid, repo, key, rule, direction, proposers):
     for d in tunings:
         if d["_voided"] or d.get("auto") is not True or d.get("reflection") != rid or isinstance(d.get("reverts"), str):
@@ -3413,7 +3441,15 @@ def knob_lines(span, tunings):
         else:
             fields["landed"] = False
             if kid in land:
-                fields["held"] = "eligible: tune.py --auto was not run"
+                # p57-5: another repo's auto line of this Reflection moved the machine-wide key (--auto run out of land
+                # order), so tune.py's check (4) held this one: its words, never "not run"
+                other = next((d for d in tunings if p0["key"] in SCORE.MACHINE_KEYS and not d["_voided"]
+                              and d.get("auto") is True and d.get("reflection") == rid
+                              and str(d.get("repo") or "").lower() != e0["repo"].lower()
+                              and any(isinstance(x, dict) and x.get("key") == p0["key"]
+                                      for x in d.get("applied") or [])), None)
+                fields["held"] = ("Reflection %s already moved %s (%s)" % (rid, p0["key"], other.get("id")) if other
+                                  else "eligible: tune.py --auto was not run")
             else:
                 mine = held.get(kid) or {}
                 why = (mine.get(newest[0]["rollout"]) or next(iter(mine.values()), {})).get("reason")
@@ -3740,10 +3776,10 @@ def held_trades(span, tunings):
     """(trades, skipped): the knobs knob_lines() holds as Lachy's call (ADR 0037 d1: its held reason is tune.py
     auto_check's trade or caution), one per knob id, then the Fable ceilings span's arms block lists (arms_items(), p46-4).
     A trade on a repo and key a revert line of this Reflection moved is skipped as (kid, from, key): the revert comes
-    first, and that from is stale. Each knob trade carries the newest proposer's (Span.newest_key, knob_lines' pick)
-    evidence and caution, folded. A ceiling never enters skipped: a ceiling's revert (tune.py --ceiling-revert, p46-10)
-    is its own line, and a trade or a caution is never ready, so no landing or revert of this Reflection moves it
-    first."""
+    first, and that from is stale (a machine-wide key's revert by any repo, _key_moved, p57-5). Each knob trade carries
+    the newest proposer's (Span.newest_key, knob_lines' pick) evidence and caution, folded. A ceiling never enters
+    skipped: a ceiling's revert (tune.py --ceiling-revert, p46-10) is its own line, and a trade or a caution is never
+    ready, so no landing or revert of this Reflection moves it first."""
     lines = knob_lines(span, tunings)
     reverted = {(f["repo"].lower(), f["key"]) for f in lines if f.get("reverts")}
     newest = {}
@@ -3762,7 +3798,7 @@ def held_trades(span, tunings):
             say("knob %s %s: held as Lachy's call with from %r, no integer: not listed"
                 % (f["id"], f["key"], f.get("from")))
             continue
-        if (f["repo"].lower(), f["key"]) in reverted:
+        if _key_moved(reverted, f["repo"], f["key"]):
             skipped.append((f["id"], f["from"], f["key"]))
             continue
         e, p = newest.get(f["id"], ({}, {}))

@@ -1798,7 +1798,7 @@ integrate call's reconciled `integrated` row and the merge; a hand-back restamps
                     mode=hand-over when that stamps `paused:` and slot-freed outcome=stopped per in_progress task and
                     lane-freed release=halt, and hand-over {outcome: not-handed, why} when it lifts a drain);
                     idle-slots {reason, free,
-                    settings} when free = ceiling - (slotsInUse + starts) > 0 and halt is not complete,
+                    settings, bound?, fits?} when free = ceiling - (slotsInUse + starts) > 0 and halt is not complete,
                     done or empty (free stays the ceiling's, never the Trickle's, the Away cap's or the Heat
                     hold's); then the night record (p28-2, _night_record): away-night {morning} once per
                     (rollout, M) while the last starts apply, last-start-held {morning, scope, history,
@@ -1882,10 +1882,12 @@ hold-heat; any
 `quota:` hold (the quota hold, p36-7: the lead's Login is inside its line while Capacity is in force) -> hold-quota; any
 `trickle:` hold (only ever a queued row: a stalled row waits on the ceiling alone) -> hold-trickle, and any `away cap:`
 hold (the same, Away) -> hold-away-cap (p53-4: while the budget admits, either carries `bound`, `count` when the first
-such row reads the count's line, else the parts its Weight did not fit: `memory`, `cores` or `memory and cores`); any `last start:` hold (p28-2: a queued row or a head Solo the last starts hold
-toward the Morning) -> hold-last-start (after hold-away-cap, with which it can co-occur Away); the rollout's own
-hold_until standing -> hold-pr; the first held queued row's reason: `hold until` (a task's own hold_until) -> hold-pr,
-`depends on` -> dependency,
+such row reads the count's line, else the parts its Weight did not fit: `memory`, `cores` or `memory and cores`; a
+`count` one also carries `fits`, p57-5, whether the row the start loop stopped on at the count would have fit the
+budget by its Weight, never by one task always fits); any `last start:` hold (p28-2: a queued row or a head Solo the
+last starts hold toward the Morning) -> hold-last-start (after hold-away-cap, with which it can co-occur Away); the
+rollout's own hold_until standing -> hold-pr; the first held queued row's reason: `hold until` (a task's own
+hold_until) -> hold-pr, `depends on` -> dependency,
 solo or behind solo -> solo, `catch-up wait:` (a Speed fix hold's catch-up wait, p54-19) -> catch-up-drain; any
 task's own hold_until standing (a stalled row's, or a row's set aside at its run or a gate) -> hold-pr; no queued row and a RACE in raceHold -> hold-race; no queued row and a set-aside
 row -> awaiting-hand-back (a known mislabel when every one is a blocked row step 1.2 relaunches as a seeded
@@ -2122,9 +2124,11 @@ in launch order is admitted whatever its Weight while nothing is counted in its 
 share kept nothing for another (or gave it the empty grant). The seeded revises step 1.2 launches take the room first,
 in launch order, and each start fits on top of them (none once a revise took one task always fits). A row the weight
 holds stops the start loop as the count does and reads _budget_why's line under the same prefixes;
-`trickle.capacity.weight` reports the reading, the waiting record and the claims carry `weight`, idle-slots a `bound`,
-and the suite lines a record-only `runningWeight` (mac_running's room, _suite_weight). With no budget nothing new is
-read, written or reported.
+`trickle.capacity.weight` reports the reading, the waiting record and the claims carry `weight`, idle-slots a `bound`
+(and, at a count stop, `fits`: p57-5 tests the stopped row's Weight too, a pure read that admits nothing, so the
+Reflection can tell the count binding with room in the budget from a budget that was full as well), and the suite
+lines a record-only `runningWeight` (mac_running's room, _suite_weight). With no budget nothing new is read, written or
+reported.
 
 The last starts and the night record (Chorus ADR 0104 d4 and its Consequences; the spec is skills/execute/away.md § The
 last starts and § The night record): `next` reads M, the Morning (_morning_toward), only while a fresh file reads Away
@@ -8079,8 +8083,9 @@ def cmd_next(args) -> int:
     task always fits the first item in launch order on an empty Mac when nothing is kept for another (a revise that
     takes it leaves no start room), the claims and the waiting record carry `weight` (the record the first held
     item's in step 1.2's launch order), wakes go to the names granted (never the one reserved), idle-slots adds
-    `bound`, and `trickle.capacity` is a copy carrying `weight` {budget, count, running, elsewhere, mine, floors, kept,
-    reserve, alwaysFits, short, why}, `running` and `mine` counting the revises rev_go admits."""
+    `bound` (and on `count`, `fits`: whether the row the loop stopped on at the count fit the budget, p57-5), and
+    `trickle.capacity` is a copy carrying `weight` {budget, count, running, elsewhere, mine, floors, kept, reserve,
+    alwaysFits, short, why}, `running` and `mine` counting the revises rev_go admits."""
     rollout_path = Path(os.path.expanduser(args.rollout))
     quota_login = getattr(args, "quota_login", None)
     if quota_login is not None and not args.dry_run:
@@ -8521,8 +8526,10 @@ def cmd_next(args) -> int:
     if main_red or whole:
         revises = []  # step 1.1 halts on either before step 1.2 launches a revise
     started, solo_head = [], None
-    # The start loop's stop (p53-4): (the row it broke on for want of a Slot, "count" or "weight"), else None; and the
-    # one-task-always-fits state: whether it may admit the first item in launch order (`always_ok`) and whether it did.
+    # The start loop's stop (p53-4): (the row it broke on for want of a Slot, "count" or "weight", and p57-5's fit:
+    # on a count stop while the budget admits whether that row's Weight fit the budget, else None), or None when it
+    # broke on no row; and the one-task-always-fits state: whether it may admit the first item in launch order
+    # (`always_ok`) and whether it did.
     # The seeded revises go first in launch order (step 1.2 before step 1.3's starts), so while the budget admits
     # `rev_go_w` is the prefix of them admitted before any start, `rev_w` their Weight, `rev_bind` what held the first
     # revise outside it ("count" or "weight"), and `rev_always` whether the first one took one task always fits.
@@ -8641,6 +8648,12 @@ def cmd_next(args) -> int:
                 return True, False
             return (True, True) if always_ok and not start and not revises else (False, False)
 
+        def count_fit(r, count_ok):
+            """At a stop (p57-5): on a count stop while the budget admits, whether r's Weight fit the budget, by the
+            budget and never by one task always fits; None on a weight stop or with no budget. A pure read: the
+            admission's own `fits_w` call above is skipped when the count holds."""
+            return fits_w(r) == (True, False) if budget is not None and not count_ok else None
+
         if solo_started:
             holds += [(r, f"behind solo [[{solo_started['slug']}]]") for r in candidates]
         else:
@@ -8663,7 +8676,7 @@ def cmd_next(args) -> int:
                             always_used = always_used or by_always
                     elif not started and not start:
                         slot_held.append(best)  # nothing of this rollout runs: only the Mac-wide cap holds it
-                        brk = (best, "count" if not count_ok else "weight")
+                        brk = (best, "count" if not count_ok else "weight", count_fit(best, count_ok))
                     else:
                         holds.append((best, f"solo: waits for {len(started) + len(start)} started task(s) "
                                             f"to merge or be set aside"))
@@ -8675,7 +8688,7 @@ def cmd_next(args) -> int:
                     # A freed slot goes to a row above the head Solo task, or to that task, never to a row below
                     # it: those wait behind it, as status's Queued row says, and only the rest wait on a Slot. A row
                     # the weight holds stops the loop the same way (p53-4): no packing a lighter row around it.
-                    brk = (best, "count" if not count_ok else "weight")
+                    brk = (best, "count" if not count_ok else "weight", count_fit(best, count_ok))
                     for r in remaining:
                         if solo_head is not None and r["rank"] > solo_head["rank"]:
                             holds.append((r, f"behind solo [[{solo_head['slug']}]]"))
@@ -8965,6 +8978,9 @@ def cmd_next(args) -> int:
                              if why.startswith((TRICKLE_PREFIX, AWAY_CAP_PREFIX)))
             if " tasks running on this Mac" in first_cap:
                 idle["bound"] = "count"
+                # p57-5: whether the row the start loop stopped on at the count would have fit the budget's Weight.
+                if brk is not None and brk[1] == "count" and isinstance(brk[2], bool):
+                    idle["fits"] = brk[2]
             else:
                 bound = next((s for s in ("memory and cores", "memory", "cores") if f": {s} short for " in first_cap),
                              None)
