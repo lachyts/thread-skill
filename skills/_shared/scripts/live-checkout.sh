@@ -3,8 +3,9 @@
 # what a half-applied operation is, the ssh rule, origin's default branch, the one-branch fetch, the dirty-overlap check
 # and the guarded fast-forward. land.sh (S1, S4, O1, O4, O9; its `bounded` wraps lc_bounded), self-rollout-check.sh
 # (--ensure, --refresh, --refresh-in-place: lc_fetch under lc_bounded since p39-16) and merge-task.sh's
-# refresh_local_base (lc_op, lc_ssh_rule, lc_fetch under lc_bounded, lc_ff; ADR 0066's 2026-11-06 amendment, p39-4)
-# source it; primary-refresh.py runs it, `bash live-checkout.sh <mode> …`, and
+# refresh_local_base (lc_op, lc_ssh_rule, lc_fetch under lc_bounded, lc_ff; ADR 0066's 2026-11-06 amendment, p39-4),
+# skills/execute/scripts/default-branch.sh (lc_bounded for its ls-remote, p39-22) and pushed-base.sh (lc_bounded for its
+# fetch, p39-22; lc_ahead_content) source it; primary-refresh.py runs it, `bash live-checkout.sh <mode> …`, and
 # parses what it prints; leg.py's ff_primary runs its overlap mode before its own fast-forward to a local branch.
 #
 # The target (ADR 0084 d1, p54-6): a live checkout of a repo that publishes a Green tip moves to it and never past it
@@ -35,7 +36,8 @@
 #   lc_ssh_rule <repo>         land.sh's rule: export GIT_TERMINAL_PROMPT=0, and GIT_SSH_COMMAND='ssh -o BatchMode=yes'
 #                              unless GIT_SSH_COMMAND, GIT_SSH or <repo>'s own core.sshCommand is set.
 #   lc_default <repo>…         the first local refs/remotes/origin/HEAD symref among the repos, else origin's answer
-#                              (skills/execute/scripts/default-branch.sh <first repo>: one ls-remote).
+#                              (skills/execute/scripts/default-branch.sh <first repo>: one ls-remote, bounded there,
+#                              DEFAULT_BRANCH_TIMEOUT, default 30 s; a cut reads rc 1, as no answer does).
 #   lc_default_local <repo>    no network: the symref, else refs/remotes/origin/master, else main, each read with
 #                              `rev-parse -q --verify <ref>^{commit}`; rc 1 when none resolves.
 #   lc_bounded <secs> <argv…>  <argv> run directly (no shell) in a fresh process group with stdin from /dev/null, and
@@ -48,10 +50,14 @@
 #                              never sees that signal), and the caller stops as well: bash stops on a Ctrl-C's INT only
 #                              when its child died of it, and goes on past one that exited 130 (p39-16). A signal
 #                              inherited as ignored (nohup's HUP, a `cmd &` job's INT) gets no handler and stays ignored
-#                              in the child too. A KILL cannot be caught, and a signal in the instant between the fork
-#                              and the child's setpgrp misses the group. Its perl is inline, so sourcing still sets only
-#                              _lc_dir. land.sh's `bounded`, and merge-task.sh's and self-rollout-check.sh's fetch
-#                              runner.
+#                              in the child too. A KILL cannot be caught. One that takes lc_bounded itself (a KILL to the
+#                              caller's process group) takes the alarm too, and the call, in its own group, then runs on
+#                              with no bound at all. So a caller's own caller that stops it KILL first must keep that
+#                              kill behind <secs> (default-branch.sh's header names the two that do); one that TERMs
+#                              first is covered by the handler. A signal in the instant between the fork and the child's
+#                              setpgrp misses the group. Its perl is inline, so sourcing still sets only _lc_dir.
+#                              land.sh's `bounded`, merge-task.sh's and self-rollout-check.sh's fetch runner,
+#                              default-branch.sh's ls-remote and pushed-base.sh's fetch (p39-22).
 #   lc_fetch <repo> <d> [<runner>]
 #                              `[<runner>] git -C <repo> fetch --quiet --no-tags --no-write-fetch-head origin
 #                              +refs/heads/<d>:refs/remotes/origin/<d>`, git's rc: one branch, never a tag, so an

@@ -15,12 +15,13 @@ export GIT_CONFIG_GLOBAL="$T/gitconfig" GIT_CONFIG_NOSYSTEM=1
 unset $(git rev-parse --local-env-vars)
 mkdir -p "$HOME"
 . "$root/tests/lib/assert.sh"
+. "$root/tests/lib/proc-group.sh"
 git config --global user.name t; git config --global user.email t@example.invalid
 
 install() {  # install <plugin root> — the hook and what it loads, at their own paths
   mkdir -p "$1/hooks" "$1/skills/_shared/scripts" "$1/skills/execute/scripts"
   cp "$root/hooks/primary-commit-guard.py" "$1/hooks/"
-  cp "$root/skills/_shared/scripts/engine-snapshot.py" "$1/skills/_shared/scripts/"
+  cp "$root/skills/_shared/scripts/engine-snapshot.py" "$root/skills/_shared/scripts/live-checkout.sh" "$1/skills/_shared/scripts/"
   cp "$root/skills/execute/scripts/default-branch.sh" "$1/skills/execute/scripts/"
 }
 
@@ -219,8 +220,23 @@ allow "$P" 'git commit -m x' "… and not this one" "$OTHER/hooks/primary-commit
 # ── 6. the default branch: origin's, read locally first ───────────────────────────────────────────────────────────
 git -C "$P" remote set-head origin -d
 deny "$P" 'git commit -m x' "no origin/HEAD: the remote is asked"
+# The script's budget is the hook's own (p39-22): 5 s, handed to default-branch.sh whatever the caller exported.
+DB="$P/skills/execute/scripts/default-branch.sh"; mv "$DB" "$T/db.real"
+printf '#!/usr/bin/env bash\necho "${DEFAULT_BRANCH_TIMEOUT:-unset}" > "%s"\necho master\n' "$T/db.budget" > "$DB"
+DEFAULT_BRANCH_TIMEOUT=999 run "$P" 'git commit -m x'
+ok "$v|$(cat "$T/db.budget" 2>/dev/null)" "deny|5" "no origin/HEAD: default-branch.sh is handed the hook's 5 s budget, whatever the caller exported"
+mv "$T/db.real" "$DB"
 git -C "$P" remote set-url origin "$T/nowhere.git"
 allow "$P" 'git commit -m x' "no origin/HEAD and no remote: nothing can name the default, let through"
+# The hook's KILL sits behind the script's own bound (p39-22): origin never answers, so default-branch.sh's alarm cuts
+# the ls-remote at 5 s, before the hook's KILL at 8 s; a KILL that landed first would take that alarm with the script
+# and leave the ls-remote running with no bound (live-checkout.sh's header, lc_bounded). hang_ssh, gone (its 30 s
+# liveness bound): tests/lib/proc-group.sh.
+git -C "$P" remote set-url origin git@github.com:o/x.git
+hang_ssh "$T/hang-ssh" "$T/ssh.pg"
+GIT_SSH_COMMAND="$T/hang-ssh" GIT_SSH_VARIANT=ssh run "$P" 'git commit -m x'
+ok "$rc|$v|$out|$err" "0|allow||" "allow: origin never answers inside the budget: let through"
+ok "$(gone "$(cat "$T/ssh.pg" 2>/dev/null)")" gone "… and the hung ls-remote is gone: the script's own bound cut it before the hook's KILL, which would have taken the bound's timer and left it running with no bound"
 git -C "$P" remote set-url origin "$O"
 git -C "$P" remote set-head origin master
 git -C "$P" checkout -q feature; git -C "$P" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/feature

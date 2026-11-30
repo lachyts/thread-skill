@@ -14,6 +14,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . tests/lib/assert.sh
+. tests/lib/proc-group.sh
 unset $(git rev-parse --local-env-vars)   # git's own list of repo-local vars (GIT_DIR, GIT_CONFIG_PARAMETERS, …)
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 root=$(pwd -P)
@@ -505,6 +506,23 @@ has "$err" "local master in $CR is 1 commit(s) ahead" "control: … naming the c
 crfresh; commit "$IP" "peer thread" THREAD.md
 crrun "$CR" "$IP"
 has "$err" "touching only THREAD.md: not a blocker" "control: a THREAD.md-only peer keeps its own note"
+# cr9 (p39-22): the fetch runs under lc_bounded. A hung one is cut at PUSHED_BASE_FETCH_TIMEOUT, exit 2 naming the
+# budget, no ssh left; a TERM to the script's group mid-fetch kills the fetch's own group too. The script directly
+# (bash only): the snippet's shells add nothing to the fetch. hang_ssh, gone: tests/lib/proc-group.sh.
+hang_ssh "$tmp/bin/hang-ssh" "$tmp/hang.pg"; rm -f "$tmp/hang.pg"; s0=$SECONDS
+GIT_SSH_COMMAND="$tmp/bin/hang-ssh" GIT_SSH_VARIANT=ssh PUSHED_BASE_FETCH_TIMEOUT=1 pb "$CR" master
+ok "$rc|${out:-<empty>}" "2|<empty>" "cr9. a hung fetch → 2"
+has "$err" "pushed-base: fetch failed in $CR: timed out after 1s" "cr9. … naming its 1 s budget"
+ok "$([ $((SECONDS - s0)) -lt 60 ] && echo cut)" cut "cr9. … cut by its budget, never the stub's 300 s"
+ok "$(gone "$(cat "$tmp/hang.pg" 2>/dev/null)")" gone "cr9. … and the fetch's ssh is gone"
+rm -f "$tmp/hang.pg"
+(cd "$tmp" && exec env HOME="$home" CLAUDE_CONFIG_DIR="$cfg" GIT_SSH_COMMAND="$tmp/bin/hang-ssh" GIT_SSH_VARIANT=ssh \
+  perl -e 'setpgrp(0,0); exec @ARGV' bash "$script" "$CR" master >/dev/null 2>&1) &
+bg=$!; i=0; while [ ! -s "$tmp/hang.pg" ] && kill -0 "$bg" 2>/dev/null && [ "$i" -lt 600 ]; do sleep 0.1; i=$((i+1)); done
+pg=$(cat "$tmp/hang.pg" 2>/dev/null)
+kill -TERM -- "-$bg" 2>/dev/null; wait "$bg"; rc=$?
+ok "$rc" 143 "cr9. a TERM to the script's group mid-fetch → 143"
+ok "$(gone "$pg")" gone "cr9. … and the fetch's ssh is gone"
 
 # ======== warn: cited paths ==============================================================================
 # 21. an uncommitted cited ADR, by name and by glob; staged-only too

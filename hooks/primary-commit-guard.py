@@ -36,7 +36,12 @@ checkout when this hook runs from a snapshot, none on a version-cache install (n
 checkout is guarded, whichever repo the session sits in.
 
 The default branch. Origin's: refs/remotes/origin/HEAD, read locally, else default-branch.sh (one ls-remote, at most
-5 s, never a guessed name). No answer means nothing is refused.
+5 s, never a guessed name): the 5 s is the script's own bound, handed to it here whatever the caller exported, and this
+hook's KILL of the script's group sits 3 s behind it, at 8 s. The order matters: a KILL that lands first takes the
+bound's timer with the script and leaves the ls-remote running with no bound (live-checkout.sh's header, lc_bounded),
+which can only happen when the script takes more than 3 s to start while origin also never answers: one ssh is then left
+with no bound for that commit attempt. If that is ever seen, the fix is a TERM-first stop here (a TERM reaches
+lc_bounded's handler), not a wider margin. No answer means nothing is refused.
 
 Which branch. HEAD's branch at the time of the call, except that the command's own earlier `git checkout` or
 `git switch` in the Primary moves it first (git checkout -b x && git commit is the remedy, and git checkout master &&
@@ -70,6 +75,10 @@ ROOT = os.path.realpath(os.path.join(HERE, ".."))
 
 GIT_TIMEOUT = 3
 REMOTE_TIMEOUT = 5
+# The KILL of default-branch.sh's group lands after the script's own alarm (REMOTE_TIMEOUT, handed to it), never before:
+# its start-up (bash, sourcing live-checkout.sh, perl) measured about 0.2 s, and 8 s plus this hook's own start still
+# sits inside hooks.json's 10 s.
+REMOTE_KILL = REMOTE_TIMEOUT + 3
 LEADERS = ("if", "then", "elif", "else", "while", "until", "do", "!", "{", "time")
 WRAPPERS = ("command", "builtin", "exec", "nohup", "env")
 ASSIGN_RE = re.compile(r"([A-Za-z_][A-Za-z0-9_]*)\+?=")
@@ -405,8 +414,8 @@ def default_branch(eng, primary):
     head = eng.git_out(primary, "symbolic-ref", "-q", "refs/remotes/origin/HEAD", timeout=GIT_TIMEOUT)
     if head:
         return head.replace("refs/remotes/origin/", "", 1)
-    rc, out, _ = eng.run_group(["bash", os.path.join(ROOT, eng.DEFAULT_BRANCH_REL), primary], eng.remote_env(primary),
-                               REMOTE_TIMEOUT)
+    env = dict(eng.remote_env(primary), DEFAULT_BRANCH_TIMEOUT=str(REMOTE_TIMEOUT))
+    rc, out, _ = eng.run_group(["bash", os.path.join(ROOT, eng.DEFAULT_BRANCH_REL), primary], env, REMOTE_KILL)
     return out.strip() if rc == 0 else ""
 
 

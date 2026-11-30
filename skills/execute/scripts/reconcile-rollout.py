@@ -20751,8 +20751,12 @@ def _completion_run(args, path, ro, root, tasks_dir, serial=False) -> int:
     def origin(argv):
         """One origin read, bounded by ORIGIN_TIMEOUT so a hung remote halts instead of holding the attempt for the
         harness's whole cap: (rc, stdout, why)."""
-        # Its own process group, so a hung `ls-remote` under default-branch.sh is ended with it, and TERM first, so
-        # a fetch gets to drop its ref lockfiles (li._kill_group: TERM, a grace, then KILL).
+        # Its own process group, stopped TERM first (li._kill_group: TERM, a grace, then KILL). default-branch.sh's
+        # `ls-remote` is not in that group but in lc_bounded's own, so a hung one is cut by the script's own budget
+        # (DEFAULT_BRANCH_TIMEOUT, 30 s, inside ORIGIN_TIMEOUT), and on a stop it ends only because the TERM reaches
+        # lc_bounded's handler, which kills that group (a KILL-first stop would orphan it with no bound: the KILL takes
+        # lc_bounded's alarm with the script; live-checkout.sh's header). TERM first also lets a fetch drop its ref
+        # lockfiles.
         p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=li.ENV,
                              start_new_session=True)
         st.reading = p
