@@ -77,9 +77,10 @@ d4's Speed fix from the audit's row 1 finished by p54-12, the PR check's jobs th
 which needs the three `fast tier (shard K/3)` jobs (`bash tests/run.sh --fast --shard K/3`, fail-fast off) under
 `if: ${{ always() }}` and fails unless every shard succeeded. p54-12's own PR (FULL) measured the shards at 15.7, 5.0
 and 10.0 minutes and the roll-up at 3 seconds, so the check took 15.8 minutes; each shard's limit is 35 minutes, about
-twice the slowest rounded up to a multiple of 5. Shard 1 is the long pole: it holds `tests/reflect-weekly.test.mjs`,
-about 10.3 minutes of CI alone. Pinned by `tests/ci-workflows.test.mjs` W1-W3 and W8 (W8 runs the roll-up's script and
-reads the file with lead-integrate.py's own line reader).
+twice the slowest rounded up to a multiple of 5. Shard 1 was the long pole: it held `tests/reflect-weekly.test.mjs`,
+about 10.3 minutes of CI alone, until p49-3 split that file in four and weighed node files by their CI seconds (a FULL
+diff's three shards then finished within 5 minutes of each other, p58-11). Pinned by `tests/ci-workflows.test.mjs`
+W1-W3 and W8 (W8 runs the roll-up's script and reads the file with lead-integrate.py's own line reader).
 Decided for you 1's light Mac verify built by p54-8, the task the queue's hold releases on: `CLAUDE.md`'s `Verifier:`
 is `THREAD_SKIP_SLOW=1 make test-fast`, so the rollout's `verifier:` schedule stamps from it leaves the Slow tier out at
 Integration and at an agent's Checkpoint (one line, so the two go light together), as GitHub's check does, and keeps a
