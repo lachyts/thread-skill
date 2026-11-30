@@ -353,7 +353,7 @@ except m.Refused as e:
   assert.match(JSON.parse(nan.stdout), /^slot-freed: peak must be /)
 })
 
-test('p53-4: slot-taken\'s cap carries max, idle-slots a bound, suite lines a runningWeight; each refused out of its shape', (t) => {
+test('p53-4: slot-taken\'s cap carries max, idle-slots a bound (p57-5: and a count bound fits), suite lines a runningWeight; each refused out of its shape', (t) => {
   const home = tmpHome(t)
   const cap = { away: false, n: 4, file: 'fresh', by: 'capacity', budget: { mem_gb: 12, cores: 16 }, weight: { mem_gb: 16, cores: 2 }, max: 8 }
   const STARTED = { suite: 's-0123456789abcdef', by: 'integration', runner: 'lead', sha: 'a'.repeat(40), dirty: false, running: 2, runningWeight: { mem_gb: 12, cores: 5 } }
@@ -361,17 +361,21 @@ test('p53-4: slot-taken\'s cap carries max, idle-slots a bound, suite lines a ru
   const GOOD = [['ta', 'slot-taken', { settings: SETTINGS, start: 'start', cap }],
     [null, 'idle-slots', { reason: 'hold-trickle', free: 2, settings: SETTINGS, bound: 'memory and cores' }],
     [null, 'idle-slots', { reason: 'hold-away-cap', free: 1, settings: SETTINGS, bound: 'count' }],
+    [null, 'idle-slots', { reason: 'hold-away-cap', free: 1, settings: SETTINGS, bound: 'count', fits: true }],
+    [null, 'idle-slots', { reason: 'hold-trickle', free: 1, settings: SETTINGS, bound: 'count', fits: false }],
     ['ta', 'suite-started', STARTED], ['ta', 'suite-ended', ENDED]]
   for (const [task, kind, fields] of GOOD) {
     emitOk(home, ['--rollout', 'r', ...(task ? ['--task', task] : []), '--kind', kind, '--json', JSON.stringify(fields)], { env: EV(home) })
   }
   const got = lines(path.join(ev(home), 'r.jsonl'))
-  assert.deepEqual(got.map((l) => l.cap ?? l.bound ?? l.runningWeight),
-    [cap, 'memory and cores', 'count', STARTED.runningWeight, ENDED.runningWeight], 'each line reads back as written')
+  assert.deepEqual(got.map((l) => l.cap ?? (l.bound && [l.bound, l.fits]) ?? l.runningWeight),
+    [cap, ['memory and cores', undefined], ['count', undefined], ['count', true], ['count', false], STARTED.runningWeight,
+      ENDED.runningWeight], 'each line reads back as written')
   const BAD = [
     ['max 0', 'ta', 'slot-taken', 'cap', { settings: SETTINGS, cap: { ...cap, max: 0 } }],
     ['max a string', 'ta', 'slot-taken', 'cap', { settings: SETTINGS, cap: { ...cap, max: '8' } }],
     ['bound weight', null, 'idle-slots', 'bound', { reason: 'hold-trickle', free: 2, settings: SETTINGS, bound: 'weight' }],
+    ['fits a string', null, 'idle-slots', 'fits', { reason: 'hold-trickle', free: 2, settings: SETTINGS, bound: 'count', fits: 'yes' }],
     ['runningWeight without cores', 'ta', 'suite-started', 'runningWeight', { ...STARTED, runningWeight: { mem_gb: 3 } }],
     ['runningWeight negative', 'ta', 'suite-ended', 'runningWeight', { ...ENDED, runningWeight: { mem_gb: -1, cores: 0 } }],
   ]

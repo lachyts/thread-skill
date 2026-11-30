@@ -219,7 +219,9 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      wait holds every launch until the rollout's own Surface re-check passes, P41-3, execute § 4.5);
                      bound? (count | memory | cores | memory and cores: while the budget admits, p53-4, on
                      hold-trickle and hold-away-cap only, which bound held the row: the hard count, else the parts
-                     its Weight did not fit);
+                     its Weight did not fit); fits? (true | false, p57-5: on a bound: count marker only, whether
+                     the held row's Weight fit the budget, by the budget and never by one task always fits; a line
+                     from before p57-5 carries none);
                      free (int >= 0); settings (as slot-taken)
   away-night         morning (a UTC Z stamp, to the second: M, the Morning the last starts looked toward while Away
                      ran to it). p28-2, the night record (execute away.md § The night record): reconcile-rollout.py
@@ -774,12 +776,16 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   writes fresh items alone: two later readings that find some).
 - The Agreement rule (p21-7, ADR 0037 d5: a knob lands once three Reflections agree). For K = knob_key(repo, key,
   rule, direction) of the current proposal P, from rollout X in Reflection R: the key's last move is the latest
-  non-voided tuning line for the repo (case ignored) with an applied entry on `key`, any rule or direction (a pick, an
-  auto landing or a revert); the earlier lines are the knob `proposal` lines with id K in reflections.jsonl, in file
-  order, each after the last move, from a Reflection other than R that has its `reflection` line (and not the
-  Reflection whose auto line made the last move: its lines were that move's evidence). Walking them with an empty set
-  seen, a line agrees when it names a rollout not yet seen, and its rollouts then join seen. The agreement is the
-  agreeing lines plus one when X is not seen; a knob lands at 3. tune.py's auto_check computes it.
+  non-voided tuning line for the repo (case ignored; any repo for a machine-wide key, score.py's same_repo():
+  capacity_max) with an applied entry on `key`, any rule or direction (a pick, an auto landing or a revert); the
+  earlier lines are the knob `proposal` lines with id K in reflections.jsonl, in file order, each after the last move,
+  from a Reflection other than R that has its `reflection` line (and not the Reflection whose auto line made the last
+  move: its lines were that move's evidence). For a rule whose own caution the record can lift (score.py's ROOM_RULES,
+  p57-5: budget-count-raise), an earlier line held "a caution: Lachy decides" or "partial window" is passed over and
+  its rollouts do not join seen: that week's record did not show the room the rule needs, or the line does not say.
+  Walking them with an empty set seen, a line agrees when it names a rollout not yet seen, and its rollouts then join
+  seen. The agreement is the agreeing lines plus one when X is not seen; a knob lands at 3. tune.py's auto_check
+  computes it.
 - The arms Agreement rule (p46-4, ADR 0079 d9 and ADR 0037 d5: a role's Fable ceiling moves once three Reflections
   agree). For a drawn role R (ARMS_ROLES) whose reading has a signal S (one of ARMS_SIGNALS) at the Fable ceiling F (its
   `from`), the agreement is 1, for this Reflection, plus the walk over the earlier `arms` lines of closed Reflections (a
@@ -2004,7 +2010,7 @@ KINDS = {
                                            "hold-merge", "hold-git-env", "hold-race", "hold-pr", "hold-heat", "hold-trickle",
                                            "hold-away-cap", "hold-last-start", "hold-quota"),
                            "free": _int(0), "settings": SETTINGS},
-                   {"bound": _enum(*IDLE_BOUNDS)}),
+                   {"bound": _enum(*IDLE_BOUNDS), "fits": _bool}),
     # The night record (p28-2, Chorus ADR 0104's Consequences): reconcile-rollout.py `next` is its one writer.
     "away-night": (False, {"morning": _stampz}, {}),
     "last-start-held": (True, {"morning": _stampz, "scope": _str, "history": _int(0)}, {"usualMinutes": _int(1)}),

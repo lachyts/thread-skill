@@ -190,13 +190,14 @@ unchanged), read as budget-bound instead (p53-5) when `budget`'s held time (belo
 the Trickle held with no `bound`: why `the budget kept Slots free N% of the time (running time plus X h with no Slot
 open; held: the count C h, memory M h, cores K h, memory and cores B h)`, `short` the part held longest, Throughput
 flagged as read under the budget, and flagged either that memory and cores are the budget's (Chorus's capacity.json),
-moved by no rollout key, or, when `short` is count, that capacity_max held it and the record shows no green Mac there:
-a `bound: count` marker records the count binding before the Weight was tested (reconcile-rollout.py tests the count
-first), so it is no evidence that the budget had room, and a raise is Lachy's; last-start-bound (p28-7: the same rule over hold-last-start at LAST_START_BOUND, the last starts holding
-starts toward the Morning: flagged that no rollout key moves it, the night record's `nights` reading their fallback, and
-Throughput flagged as read under the last starts; a call holding rows on both the Away cap and the last starts records
-hold-away-cap, so it reads trickle-bound, which is checked first); dependency-bound (idle >=
-DEPENDENCY_IDLE of Slot capacity, dependency plus solo the largest reason); else none-clear.
+moved by no rollout key, or, when `short` is count, that capacity_max held it and whether the record shows room there
+(p57-5): `next` tests the count first, and a `bound: count` marker carries `fits`, whether the held row's Weight fit the
+budget all the same, so the record shows room when it fit for most of the count's held time (_count_room, The budget
+below) and else shows no green Mac and a raise is Lachy's; last-start-bound (p28-7: the same rule over hold-last-start
+at LAST_START_BOUND, the last starts holding starts toward the Morning: flagged that no rollout key moves it, the night
+record's `nights` reading their fallback, and Throughput flagged as read under the last starts; a call holding rows on
+both the Away cap and the last starts records hold-away-cap, so it reads trickle-bound, which is checked first);
+dependency-bound (idle >= DEPENDENCY_IDLE of Slot capacity, dependency plus solo the largest reason); else none-clear.
 
 The stuck lane (p57-3; stuck_lane(), part of Binding, and this paragraph the one copy of its rule). LANE_ONLY_CAP cuts
 a lane-only stretch past 2 h out of running time and out of the lane's busy time together: the cap exists for a lane
@@ -246,8 +247,10 @@ share with the stuck time counted (The stuck lane, above): then the reason is "l
 past the 2 h lane-only cap under a live lead counted, at or above 60%", the bound read against N, and the evidence of
 both raises the lane can withhold (slot-bound-raise, budget-count-raise) ends in the same lane clause; quota-bound ->
 parallel_ceiling -1; budget-bound with `short` count -> capacity_max +1 (budget-count-raise, p53-5), withheld by a busy
-lane as a ceiling raise is, and always carrying the caution NO_GREEN_MAC (a count hold never tests the Weight against
-the budget, ADR 0083 DfL 13: Lachy decides), so the weekly reading never lands it; >= ROUND_SET_ASIDES set-asides of
+lane as a ceiling raise is, its evidence naming the hours the Weight fit, and carrying the caution NO_GREEN_MAC (ADR
+0083 DfL 13: Lachy decides) unless the record shows room behind the count (p57-5, _count_room): with no caution the
+weekly reading can land it once three Reflections agree (tune.py counts only the ones whose record showed room,
+ROOM_RULES); a pre-p57-5 record shows none, so its raise keeps the caution; >= ROUND_SET_ASIDES set-asides of
 reasonClass review-rounds -> max_review_rounds +1; of plan-rejected -> max_plan_rounds +1 (a needs-human set-aside, a
 stop on a question, counts toward neither: another round cannot answer it); and, whatever bound the run, each Weight
 part whose measure (The Weights, below) exists beside an estimate -> weight_<part> one whole unit toward target =
@@ -357,6 +360,11 @@ memory, cores, memory and cores}, unboundHeldHours (no bound: C or the Trickle h
 numerator; short, the bound held longest (ties: count, memory and cores, memory, cores), else null; admitted, the
 window's slot-taken lines with an int cap.max. Its window: time in [since, until] (a marker's span clipped to it) and
 slot-taken by ts in [since, until]. A line from before p53-4 (budget with no max, no bound) reads as C held it.
+countHeldHours{fits, full, unknown} (p57-5) splits heldHours.count the same exact way by the count marker's `fits`: the
+held row's Weight fit the budget, the budget was full too, or the line records none (a line from before p57-5, or a
+`fits` that is no bool; a `fits` on another bound is not read). The record shows room behind the count (_count_room,
+the rule's one copy) when fits is strictly more than COUNT_FITS_SHARE of the count's held time, not-recorded time
+counted against.
 
 The Weights (p53-5, ADR 0083 DfL 8 and 9; weights_score, the one copy of its rules): each task's measured peak beside
 the repo's estimate. A slot-freed `peak` counts when reconcile-rollout.py's _peak_room accepts it, each line windowed
@@ -386,7 +394,8 @@ setAsideRate, conflictRate, quotaStalls, reviewChurn{value | "unknown", bound "<
 roundsPerLandedTask}}, load, nights (The nights, above), binding{constraint, why, short (budget-bound only)},
 headline (the ten numbers tune.py records, its name kept for tune.py: throughput, runningHours, merges, tokensPerMerge,
 setAsideRate, conflictRate, quotaStalls, handsOffRate, quality (escapes.quality), reviewChurn (reviewChurn.value)),
-budget{admitted, heldHours{count, memory, cores, memory and cores}, unboundHeldHours, short} (The budget, above),
+budget{admitted, heldHours{count, memory, cores, memory and cores}, countHeldHours{fits, full, unknown},
+unboundHeldHours, short} (The budget, above),
 weights{estimate{mem_gb, cores: {value, source}} | null, tasks[{task, kind, mem_gb, cores, at}], measured{mem_gb, cores,
 tasks} | null, kinds[{kind, tasks, measured, started}], noNote} (The Weights, above), ranAt{parallel_ceiling,
 max_review_rounds, max_iterations, max_plan_rounds, capacity_max, weight_mem_gb, weight_cores} (each key's ran-at
@@ -436,6 +445,7 @@ DEPENDENCY_IDLE = 0.5            # idle Slot time this share of capacity -> depe
 QUOTA_STALLS = 1                 # this many quota stalls -> quota-bound
 TRICKLE_BOUND = 0.5              # the Mac-wide cap kept Slots free this share of the time -> trickle-bound
 LAST_START_BOUND = 0.5           # the last starts kept Slots free this share of the time -> last-start-bound
+COUNT_FITS_SHARE = 0.5           # p57-5: the Weight fit for more than this share of the count's held time -> room
 NIGHT_FALLBACK_OVERRUNS = 2      # this many fallback overruns in the window -> suggest raising LAST_START_FALLBACK
 NIGHT_ABOVE_TRICKLE = 2          # this many nights with more tasks past the Morning than the Trickle -> suggest it
 # reconcile-rollout.py's LAST_START_FALLBACK, LAST_START_MIN_RUNS and DEFAULT_TRICKLE (tests/contracts/
@@ -464,10 +474,14 @@ BUDGET_BOUNDS = ("count", "memory", "cores", "memory and cores")
 SHORT_ORDER = ("count", "memory and cores", "memory", "cores")
 # A Weight measures once this many tasks have a peak (reconcile-rollout.py's LAST_START_MIN_RUNS, DfL 9's threshold).
 WEIGHT_MIN_TASKS = 3
-# budget-count-raise's standing caution (ADR 0083 DfL 13): a count hold is read before the Weight is tested, so the record
-# shows no green Mac behind it, and the raise is Lachy's.
-NO_GREEN_MAC = ("no green-Mac evidence: a count hold never tests the Weight against the budget (ADR 0083 DfL 13): "
-                "Lachy decides")
+# budget-count-raise's caution while the record shows no room behind the count (ADR 0083 DfL 13, p57-5: _count_room()):
+# the held row's Weight fit the budget for F h of the count's C h (the budget full X h, not recorded U h), so the record
+# shows no green Mac there, and the raise is Lachy's. Formatted with (F, C, X, U); under the decision task's 200.
+NO_GREEN_MAC = ("no green-Mac evidence: the held row's Weight fit the budget for %g h of the count's %g h (budget full "
+                "%g h, not recorded %g h; ADR 0083 DfL 13): Lachy decides")
+# p57-5: the rules whose own caution the record can lift; tune.py's agreement() passes over their earlier lines held on
+# that caution or on a partial window, so only Reflections whose record showed room count toward the three.
+ROOM_RULES = ("budget-count-raise",)
 # The human acts' kinds (run_record.py's "Human acts"): never a task's call activity (pair keeps them out of last_line).
 ACT_KINDS = ("answer-recorded", "gate-signed", "handed-back", "race-decided")
 # The night record's kinds (p28-2, run_record.py; reconcile-rollout.py's NIGHT_KINDS): `next`'s reading of a Morning,
@@ -560,8 +574,15 @@ def _base(reason):
 
 
 def _bound_of(reason):
-    """A refined reason's bound (`hold-trickle/memory` -> `memory`), else None."""
-    return reason.split("/", 1)[1] if isinstance(reason, str) and "/" in reason else None
+    """A refined reason's bound (`hold-trickle/memory` -> `memory`, `hold-trickle/count/fits` -> `count`), else None."""
+    return reason.split("/")[1] if isinstance(reason, str) and "/" in reason else None
+
+
+def _fit_of(reason):
+    """A refined count reason's fit (p57-5: `hold-trickle/count/fits` -> `fits`, `/count/full` -> `full`), else None
+    (not recorded)."""
+    parts = reason.split("/") if isinstance(reason, str) else []
+    return parts[2] if len(parts) > 2 else None
 
 
 def _int_if_whole(v):
@@ -1175,8 +1196,10 @@ class Score:
                     pause["end"], pause = t, None
             elif kind == "idle-slots":
                 self.markers.append((t, d.get("reason")))
-                self.marker_bounds.append((t, d.get("reason"), d.get("bound") if d.get("bound") in BUDGET_BOUNDS
-                                           else None))
+                bound = d.get("bound") if d.get("bound") in BUDGET_BOUNDS else None
+                # p57-5: a count marker's `fits`, kept only as a bool on `bound: count` (else not recorded)
+                fits = d.get("fits") if bound == "count" and isinstance(d.get("fits"), bool) else None
+                self.marker_bounds.append((t, d.get("reason"), bound, fits))
             elif kind == "merged" and task:
                 ends_integration(task)
                 self.merges.append((t, task))
@@ -1558,16 +1581,31 @@ class Score:
         start order; unboundHeldHours is the same with no bound (C or the Trickle held it; heldHours["count"] is
         capacity_max's, the hard count). Their sum is trickle-bound's numerator exactly (_mac_bound). short is the bound
         held longest (ties in SHORT_ORDER), null when none held. admitted counts the window's slot-taken lines whose cap
-        carries an int `max` (p53-4: the budget admitted the Slot)."""
-        refined = [(t, "%s/%s" % (r, b) if r in CAP_HOLDS and b else r) for t, r, b in self.marker_bounds]
+        carries an int `max` (p53-4: the budget admitted the Slot).
+
+        p57-5: a count marker's reason carries its `fits` too (`hold-trickle/count/fits` when the held row's Weight fit
+        the budget, `/count/full` when it did not, plain `/count` when the line records none, as every line from before
+        p57-5), so countHeldHours{fits, full, unknown} splits heldHours["count"] the same exact way, in ms before the
+        rounding. _count_room() reads it."""
+        def refine(r, b, f):
+            if r not in CAP_HOLDS or not b:
+                return r
+            return "%s/%s" % (r, b) if f is None else "%s/%s/%s" % (r, b, "fits" if f else "full")
+        refined = [(t, refine(r, b, f)) for t, r, b, f in self.marker_bounds]
         segs = self.idle_segments(since, until, refined)
         held, unbound = {b: 0 for b in BUDGET_BOUNDS}, 0
+        fit = {"fits": 0, "full": 0, "unknown": 0}
+
+        def add(kind, piece):
+            held[_bound_of(kind)] += piece
+            if _bound_of(kind) == "count":
+                fit[_fit_of(kind) or "unknown"] += piece
+
         for _a, _b, running, _n, c, reason in segs:
             if c is None or _base(reason) not in CAP_HOLDS:
                 continue
-            b = _bound_of(reason)
-            if b:
-                held[b] += running
+            if _bound_of(reason):
+                add(reason, running)
             else:
                 unbound += running
         left = union((a, b) for kind, a, b in self._excluded_ms if kind in CAP_HOLDS)
@@ -1578,17 +1616,25 @@ class Score:
             piece = total(intersect(left, [iv]))
             left = subtract(left, [iv])
             if _bound_of(kind):
-                held[_bound_of(kind)] += piece
+                add(kind, piece)
             else:
                 unbound += piece
         unbound += total(left)  # none, the refinement being exact; kept so the parts always sum to the numerator
-        self.budget_ms, self.budget_unbound_ms = held, unbound
+        self.budget_ms, self.budget_unbound_ms, self.count_fit_ms = held, unbound, fit
         short = None
         if any(held.values()):
             short = max(SHORT_ORDER, key=lambda b: (held[b], -SHORT_ORDER.index(b)))
         admitted = sum(1 for t, _task, cap in self.caps if since <= t <= until and _int_ge(cap.get("max"), 1))
         self.budget = {"admitted": admitted, "heldHours": {b: hours(held[b]) for b in BUDGET_BOUNDS},
+                       "countHeldHours": {k: hours(v) for k, v in fit.items()},
                        "unboundHeldHours": hours(unbound), "short": short}
+
+    def _count_room(self):
+        """Whether the record shows room behind the count (p57-5, ADR 0083 DfL 13's green Mac; the one copy of the
+        rule): the held row's Weight fit the budget for strictly more than COUNT_FITS_SHARE of the count's held time,
+        the time no line recorded counted against, so a record from before p57-5 never shows it."""
+        count_ms = self.budget_ms["count"]
+        return count_ms > 0 and self.count_fit_ms["fits"] > COUNT_FITS_SHARE * count_ms
 
     # ---- the Weights (p53-5, ADR 0083 d4, DfL 8 and 9) ---------------------------------------------------------------
 
@@ -2056,7 +2102,7 @@ class Score:
             "waitClimbMinMinutes": WAIT_CLIMB_MIN, "dependencyIdle": DEPENDENCY_IDLE,
             "quotaStalls": QUOTA_STALLS, "roundSetAsides": ROUND_SET_ASIDES,
             "trickleBound": TRICKLE_BOUND, "lastStartBound": LAST_START_BOUND,
-            "holdMarkerSpanMinutes": HOLD_MARKER_SPAN // MINUTE,
+            "holdMarkerSpanMinutes": HOLD_MARKER_SPAN // MINUTE, "countFitsShare": COUNT_FITS_SHARE,
         }
         return out
 
@@ -2440,11 +2486,16 @@ class Score:
 
     def _budget_bound(self, share, no_slot):
         """budget-bound (the header's Binding, p53-5): the trickle-bound share, its held time mostly the budget's
-        (idle-slots carried a `bound`), with the part held longest named as `short`."""
+        (idle-slots carried a `bound`), with the part held longest named as `short`; on the count, its flag says whether
+        the record shows room there (p57-5, _count_room). `why` is the same either way."""
         b, short = self.budget["heldHours"], self.budget["short"]
         if short == "count":
-            self.flag("budget-bound: capacity_max, the hard count, held it; the record shows no green Mac at a count hold "
-                      "(the count is tested before the Weight): a raise is Lachy's")
+            # p57-5: the count's held time split by whether the held row's Weight fit (_count_room)
+            room = self._count_room()
+            self.flag("budget-bound: capacity_max, the hard count, held it; the record shows %s (the held row's "
+                      "Weight fit the budget for %g h of the count's %g h): %s"
+                      % ("room" if room else "no green Mac there", self.budget["countHeldHours"]["fits"], b["count"],
+                         "a raise needs no caution" if room else "a raise is Lachy's"))
         else:
             self.flag("budget-bound: memory and cores are the budget's (Chorus's capacity.json): no rollout key moves "
                       "them")
@@ -2567,14 +2618,19 @@ class Score:
                           "Quota-bound: %d quota stall(s) in %s running h at ceiling %s"
                           % (headline["quotaStalls"], rh, sm["ceiling"]), None, None))
         if constraint == "budget-bound" and self.budget["short"] == "count":
-            # p53-5, ADR 0083 DfL 13: the hard count held Slots the budget would have admitted; the record cannot show
-            # the Mac green there (the count is tested before the Weight), so the raise always carries a caution
+            # p53-5, ADR 0083 DfL 13: the hard count held Slots; p57-5: the raise carries no caution where the record
+            # shows room (the held row's Weight fit the budget for most of the count's held time, _count_room), else
+            # NO_GREEN_MAC with the split
+            fh, count_h = self.budget["countHeldHours"], self.budget["heldHours"]["count"]
             rules.append(("capacity_max", 1, "budget-count-raise",
-                          "Budget-bound: capacity_max held Slots free %g h (the budget's other parts %g h) in %s running "
-                          "h; %s" % (self.budget["heldHours"]["count"],
-                                     round(sum(v for k, v in self.budget["heldHours"].items() if k != "count"), 3),
-                                     rh, self._lane_clause()),
-                          busy_lane, NO_GREEN_MAC))
+                          "Budget-bound: capacity_max held Slots free %g h, the Weight fitting the budget for %g h of "
+                          "it (the budget's other parts %g h) in %s running h; %s"
+                          % (count_h, fh["fits"],
+                             round(sum(v for k, v in self.budget["heldHours"].items() if k != "count"), 3),
+                             rh, self._lane_clause()),
+                          busy_lane,
+                          None if self._count_room() else NO_GREEN_MAC % (fh["fits"], count_h, fh["full"],
+                                                                           fh["unknown"])))
         for cls, key, rule in (("review-rounds", "max_review_rounds", "review-rounds-raise"),
                                ("plan-rejected", "max_plan_rounds", "plan-rejected-raise")):
             n = sum(1 for x in set_asides if x[2] == cls)

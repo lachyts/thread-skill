@@ -52,10 +52,12 @@ and the first that fails is the reason: (1) no trade and no caution (Lachy's cal
 breached and the window not partial; (3) ranAt == from (a landing steps one past the value the run ran at, never a jump;
 a Weight's ranAt is its estimate now, score.py's, so this check always passes for it, and score.py's one-unit step toward
 the measure keeps "never a jump"); (3a) the floor: a from, to or ranAt below 1 is held with the floor's reason (below,
-FLOOR); (4) no auto line of this Reflection has already moved the key (a revert included); (5) the agreement is at least AGREE (3): run_record.py's
+FLOOR); (4) no auto line of this Reflection has already moved the key (a revert included; any repo's line for a
+machine-wide key, _moves()); (5) the agreement is at least AGREE (3): run_record.py's
 Agreement rule, closed earlier Reflections' knob lines since the key's last move, each counted when it names a rollout
 not yet seen, plus this proposal when its rollout is new; lines from the Reflection whose auto line made the last move
-are that move's evidence and never count again; (6) last, the load hold (p29-11, ADR 0051; p53-5, ADR 0083): a Tuning
+are that move's evidence and never count again, and for a ROOM_RULES rule (p57-5) a line held on its caution or on a
+partial window is passed over (agreement()); (6) last, the load hold (p29-11, ADR 0051; p53-5, ADR 0083): a Tuning
 of a LOAD_KEYS key that admits more work (score.py's admits()) waits while this Reflection's Time-lost ledger is
 load-topped: a `parallel_ceiling` raise, `machine load tops the Time-lost ledger (<h> h of <total> h): a Parallel ceiling
 raise waits (ADR 0051)`; a capacity_max raise or a Weight lower, `machine load tops the Time-lost ledger (<h> h of <total>
@@ -64,10 +66,14 @@ Reflection <id>: run reflect.py ledger first`. ADR 0051's "when the ledger puts 
 "a load-topped ledger": load is the top of reflections.jsonl's `time-lost` line with `source: record` for this Reflection
 (load_hold(); an audit line is never read: its hours never move the hold). Lowers other than a Weight's, round-cap
 raises, a Weight raise (it admits less work) and every revert are never held by load. A capacity_max raise
-(budget-count-raise) always carries score.py's caution, so (1) holds it first: it reaches Lachy as a held trade, and
-the load hold covers it only should that caution lift. Each entry records `agreeing` (the proposal's own, score.py's count)
-and `agreed` (the agreement). A held proposal prints `held <key>: <reason>` (`agreement <n> of 3`, say); with nothing
-eligible it exits 0 and writes nothing. The write is --pick's, below, with the same checks.
+(budget-count-raise) carries score.py's caution unless the record shows room behind the count (p57-5, score.py's
+_count_room), so (1) holds a cautioned one first and it reaches Lachy as a held trade; an uncautioned one meets the
+rest: its agreement counts only earlier Reflections whose line was not held on the caution or a partial window, so
+three records must show room; check (4) holds a second repo's raise in the same Reflection (capacity_max is one value
+for the Mac); the load hold covers it; and its revert reads the landing repo's runs only (revert_check). Each entry
+records `agreeing` (the proposal's own, score.py's count) and `agreed` (the agreement). A held proposal prints `held
+<key>: <reason>` (`agreement <n> of 3`, say); with nothing eligible it exits 0 and writes nothing. The write is
+--pick's, below, with the same checks.
 
 --revert <tuning id> --repo <dir> --reflection <id> undoes an auto landing a later run finds breaching. revert_check()
 passes only when the id is a non-voided auto line of this repo that is no revert and whose entry is not reverted yet;
@@ -289,6 +295,10 @@ STEP = RR.CEILING_STEP  # a Fable ceiling's one move (p46-10): run_record.py's, 
 CLOSES = RR.CLOSES  # completion | supersede: the close that wrote a line (run_record.py's Close rule)
 AGREE = 3  # ADR 0037 d5: a knob lands once three Reflections agree (run_record.py's Agreement rule)
 LOAD_HELD = "machine load tops the Time-lost ledger"  # check (6)'s reason (reflect.py's span lists these as its holds)
+# p57-5: check (1)'s caution reason, and the reason reflect.py's Span.knobs holds a partial rollout's proposal on; a
+# knob line held on either says its week's record did not show the room a ROOM_RULES rule needs (agreement() skips it).
+HELD_CAUTION = "a caution: Lachy decides"
+HELD_PARTIAL = "partial window"
 # The Fable ceilings (p46-10): each drawn role's key in rollouts.toml's [defaults], what a landing prints, and where
 # --ceiling-yes reads the decision task by default.
 CEILING_KEY = {role: key for key, role in RS.CEILING_ROLES.items()}
@@ -421,14 +431,19 @@ def _ms(stamp):
 def _moves(tunings, repo, key):
     """The non-voided tuning lines for `repo` (case ignored; any repo for a machine-wide key, score.py's same_repo(),
     p53-5: capacity_max is one value for every rollout on the Mac) with an applied entry on `key`: picks, auto landings
-    and reverts alike (a close line's applied is [], so it never moves a key)."""
+    and reverts alike (a close line's applied is [], so it never moves a key). auto_check's check (4) reads it too, so
+    once one repo's capacity_max raise lands in a Reflection, another repo's waits (p57-5: one per Reflection)."""
     return [d for d in tunings if not d["_voided"] and SCORE.same_repo(key, d["repo"], repo) and
             any(isinstance(e, dict) and e.get("key") == key for e in d.get("applied") or [])]
 
 
 def agreement(scores, proposal, reflection, tunings, reflections):
     """The weekly agreement on a knob (run_record.py's Agreement rule), an int: the agreeing earlier knob lines plus
-    one when this proposal's rollout is new."""
+    one when this proposal's rollout is new. For a rule whose own caution the record can lift (score.py's ROOM_RULES,
+    p57-5: budget-count-raise), an earlier line held on that caution (HELD_CAUTION) or on a partial window
+    (HELD_PARTIAL) is passed over before `seen` is touched: its week's record did not show the room the rule needs, or
+    the line does not say, so three Reflections whose record showed room are needed. Every other rule counts as
+    before."""
     repo, key = scores["repo"], proposal["key"]
     kid = RR.knob_key(repo, key, proposal["rule"], proposal["direction"])
     moves = _moves(tunings, repo, key)
@@ -445,6 +460,8 @@ def agreement(scores, proposal, reflection, tunings, reflections):
             continue
         t = _ms(d.get("ts"))
         if t is None or (last_t is not None and t <= last_t):
+            continue
+        if proposal["rule"] in SCORE.ROOM_RULES and d.get("held") in (HELD_CAUTION, HELD_PARTIAL):
             continue
         rollouts = [x for x in d.get("rollouts") or [] if isinstance(x, str)]
         if any(x not in seen for x in rollouts):
@@ -494,7 +511,7 @@ def auto_check(scores, proposal, reflection, tunings, reflections):
         return False, "a trade (gains %s, costs %s): Lachy decides" % (
             ", ".join(t.get("gains") or []), ", ".join(t.get("costs") or [])), None
     if proposal.get("caution"):
-        return False, "a caution: Lachy decides", None
+        return False, HELD_CAUTION, None
     breached = sorted(k for k, v in (scores.get("guardrails") or {}).items() if isinstance(v, dict) and v.get("breached"))
     if breached:
         return False, "a Guardrail is breached (%s)" % ", ".join(breached), None
