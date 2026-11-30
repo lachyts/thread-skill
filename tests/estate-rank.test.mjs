@@ -16,6 +16,15 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { root } from './lib/contract-text.mjs'
 
+// The scripts dirs' __pycache__ as this file found them, before any run: each one's mtime, null when it is absent.
+// Python writes a .pyc by renaming it into place, which moves its dir's mtime, so the read-only checks hold this
+// file's runs to leaving them as they were. A stray that an earlier run outside the suite left (an agent's bare
+// `python3` in the checkout) is no write of this file's and must not fail it (p58-4); run.sh's tree check holds
+// every write of the whole run.
+const PYCACHE = ['_shared'].map((d) => path.join(root, 'skills', d, 'scripts', '__pycache__'))
+const pycache = () => PYCACHE.map((d) => { try { return fs.statSync(d).mtimeMs } catch { return null } })
+const PYCACHE_BEFORE = pycache()
+
 const RANK = path.join(root, 'skills', '_shared', 'scripts', 'estate-rank.py')
 const SCAN = path.join(root, 'skills', '_shared', 'scripts', 'estate-scan.py')
 const TODAY = '2026-10-20'
@@ -752,7 +761,7 @@ test('15. determinism and read-only: reruns are byte-equal, the vault is untouch
   assert.equal(rank(MAIN_FILES).stdout, main().stdout)
   assert.ok(!('PYTHONDONTWRITEBYTECODE' in env), 'the runs leave bytecode to the script')
   assert.deepEqual(snap(V), BEFORE, 'rank writes nothing in the vault')
-  assert.ok(!fs.existsSync(path.join(root, 'skills', '_shared', 'scripts', '__pycache__')), 'no __pycache__ under skills/')
+  assert.deepEqual(pycache(), PYCACHE_BEFORE, 'no bytecode written beside the scripts')
 })
 
 // ---- 16. Dependencies -------------------------------------------------------------------------------------------------------

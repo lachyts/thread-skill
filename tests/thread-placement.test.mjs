@@ -19,6 +19,15 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { root } from './lib/contract-text.mjs'
 
+// The scripts dirs' __pycache__ as this file found them, before any run: each one's mtime, null when it is absent.
+// Python writes a .pyc by renaming it into place, which moves its dir's mtime, so the read-only checks hold this
+// file's runs to leaving them as they were. A stray that an earlier run outside the suite left (an agent's bare
+// `python3` in the checkout) is no write of this file's and must not fail it (p58-4); run.sh's tree check holds
+// every write of the whole run.
+const PYCACHE = ['_shared'].map((d) => path.join(root, 'skills', d, 'scripts', '__pycache__'))
+const pycache = () => PYCACHE.map((d) => { try { return fs.statSync(d).mtimeMs } catch { return null } })
+const PYCACHE_BEFORE = pycache()
+
 const SCRIPT = path.join(root, 'skills', '_shared', 'scripts', 'thread-placement.py')
 const OPEN = path.join(root, 'skills', 'open', 'SKILL.md')
 
@@ -788,5 +797,5 @@ test('21. read-only: nothing under HOME or the vault changes, and no bytecode is
     assert.equal(r.status, 0, `${args.join(' ')}: ${r.stderr}`)
   }
   assert.deepEqual([snap(HOME), snap(VAULT)], before)
-  assert.ok(!fs.existsSync(path.join(root, 'skills', '_shared', 'scripts', '__pycache__')), 'no __pycache__ beside the script')
+  assert.deepEqual(pycache(), PYCACHE_BEFORE, 'no bytecode written beside the script')
 })
