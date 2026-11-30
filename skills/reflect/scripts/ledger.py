@@ -113,12 +113,15 @@ keyed by the record's own values where one fits:
   hand-back or resume, or (p39-14, ADR 0070 d5) a `take-out` line whose cause is not `dependant`, whichever comes first up
   to the reading's end. A take-out ends it as stalls/take-out, unflagged: the engine took the task out, nobody was asked. A
   revise ends it as other/revise (the known seeded-revise mislabel). Otherwise its task's latest
-  set-aside at or before the wait's start, and that set-aside's first mover (first_mover(), Span.moved_by's one copy, so
-  the friction's movedBy is byte-equal), decide the cause: auto-retry is a cool-down, quota-bound/cool-down when its
-  retryClass is quota or that set-aside's reasonClass is quota (the quota-stall beside it), else stalls/cool-down (infra
-  and transient; an agent retry has none); gate-signed is stalls/gate; answer-recorded, or handed-back via answer, is
-  stalls/question; a take-out (its own task's, a dependant's included) is stalls/take-out; handed-back via retry or
-  descope, race-decided, carried, or an unrecorded mover (a slot-taken, lane-taken or merged first, flagged) is
+  set-aside at or before the wait's start (or, p57-2, opened_set_aside(), the set-aside written with the task's latest
+  slot-freed at or before it: the task's next line, a lane-freed passed over, up to the wait's end, so a set-aside a
+  millisecond later than the slot-freed that opens the wait is its own, never an earlier one), and that set-aside's
+  first mover (first_mover(), Span.moved_by's one copy, so the friction's movedBy is byte-equal), decide the cause:
+  auto-retry is a cool-down, quota-bound/cool-down when its retryClass is quota or that set-aside's reasonClass is quota
+  (the quota-stall beside it), else stalls/cool-down (infra and transient; an agent retry has none); gate-signed is
+  stalls/gate; answer-recorded, or handed-back via answer, is stalls/question; a take-out (its own task's, a dependant's
+  included) is stalls/take-out; handed-back via retry or descope, race-decided, carried, or an unrecorded mover (a
+  slot-taken, lane-taken or merged first, flagged) is
   stalls/hand-back. A taken-out set-aside has its mover, so it never reads `still waiting`. With no mover yet (still waiting at the span's end), the
   rollout's latest unmoved set-aside's reasonClass decides, flagged `still waiting`: gate is gate, needs-human question,
   quota and allowance (an allowance block, p46-3: a quota retry) quota-bound/cool-down, transient, call-failed, ci-timeout (ADR 0073 d4), no-runner (ADR 0069) or
@@ -409,9 +412,25 @@ def mover_cause(moved, line, reason_class):
     return "stalls", "hand-back"
 
 
+def opened_set_aside(base, j, task, b):
+    """Index of the set-aside written with the task's slot-freed at base[j] (p57-2): its task's next line, a lane-freed
+    the same row writes passed over, when it is a set-aside at or before b (the wait's end), else None. The reconcile
+    writes the two in one row, each at its own clock when the call's end is unread, so the set-aside can be a
+    millisecond later than the slot-freed that opens the wait."""
+    for k in range(j + 1, len(base)):
+        t, _n, d = base[k]
+        if t > b:
+            return None
+        if d.get("task") != task or d.get("kind") == "lane-freed":
+            continue
+        return k if d.get("kind") == "set-aside" else None
+    return None
+
+
 def classify_wait(base, a, b, hi):
     """(class, cause, flag or None) of a wait on set-aside tasks from a to b (ms), read from the record's base lines up to
-    hi: the wait's mover, or with none yet its latest unmoved set-aside (the module docstring's rule)."""
+    hi: the wait's mover, or with none yet its latest unmoved set-aside (the module docstring's rule). A task's
+    set-aside is its latest at or before a, or the one its latest slot-freed at or before a opens (opened_set_aside())."""
     first = None
     for t, _n, d in base:
         if t <= a:
@@ -426,12 +445,21 @@ def classify_wait(base, a, b, hi):
     if first is not None and first[1].get("start") == "revise":
         return "other", "revise", None
     standing = {}  # task -> (t, reasonClass) of its latest set-aside at or before a that nothing moved by a
-    latest = {}    # task -> index of its latest set-aside at or before a
+    latest = {}    # task -> index of its latest set-aside at or before a, or the one its slot-freed opens (p57-2)
+    freed = {}     # task -> index of its latest slot-freed at or before a
     for i, (t, _n, d) in enumerate(base):
         if t > a:
             break
-        if d.get("kind") == "set-aside" and isinstance(d.get("task"), str):
+        if not isinstance(d.get("task"), str):
+            continue
+        if d.get("kind") == "set-aside":
             latest[d["task"]] = i
+        elif d.get("kind") == "slot-freed":
+            freed[d["task"]] = i
+    for task, j in freed.items():
+        k = opened_set_aside(base, j, task, b)
+        if k is not None and k > latest.get(task, -1):
+            latest[task] = k
     for task, i in latest.items():
         _m, _mv, mt, _d = first_mover(base, i, task, hi)
         if mt is None or mt > a:

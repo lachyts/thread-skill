@@ -1,7 +1,8 @@
 // skills/reflect/scripts/ledger.py and reflect.py's Time-lost ledger (p29-11, ADR 0051), part 2 of 2 (p49-3): L1 in
 // span (a live serial chain left out), a load-topped ledger holding a Parallel ceiling raise in span and in tune.py
 // --auto (L5), the Monthly audit on the month's first reading, before its ledger (L6), its gaps in the decision
-// task, never against `quiet` (L7), the order of ledger, decide and close (L8), and a take-out ending a wait (L9).
+// task, never against `quiet` (L7), the order of ledger, decide and close (L8), a take-out ending a wait (L9), and a wait
+// reading the set-aside its slot-freed opens, a millisecond late (L10).
 // tests/lib/reflect-ledger-fixtures.mjs holds the fixtures both parts use, and says how each case stays hermetic.
 // Reach (tests/fast-tier.map): each part names every script the unsplit file named, so each runs on the changes it
 // did: contract-text.mjs land.sh ledger.py reflect-due.py reflect.py run_record.py score.py tune.py.
@@ -334,4 +335,26 @@ test('L9: a take-out ends a wait as stalls/take-out, unflagged; a taken-out depe
   const depOnly = base.slice(0, 3)
   const [, , flag] = read(`m.classify_wait(${B}, a["a"], a["b"], a["hi"])`, depOnly)
   assert.ok(!/still waiting: \[\[y\]\]/.test(flag ?? ''), `a taken-out dependant never reads still waiting: ${flag}`)
+})
+
+// p57-2: a wait a task's slot-freed opens reads the set-aside written with it, even when its line is a millisecond
+// late (chorus-rollout-2026-10-26's p88-1: a needs-human set-aside 1 ms after its slot-freed, answered 4.3 h later,
+// was priced by the task's earlier plan-rejected set-aside's auto-retry, a cool-down).
+test('L10: a wait reads the set-aside its slot-freed opens, a millisecond late, never an earlier one', (t) => {
+  const h = setup(t)
+  const ms = (hm) => Date.parse(T('06', hm))
+  const a = ms('02:00')
+  const base = [
+    [ms('01:00'), 1, { kind: 'set-aside', task: 'x', reasonClass: 'plan-rejected' }],
+    [ms('01:01'), 2, { kind: 'auto-retry', task: 'x', retryClass: 'agent' }],
+    [ms('01:02'), 3, { kind: 'slot-taken', task: 'x', start: 'hand-back' }],
+    [a, 4, { kind: 'slot-freed', task: 'x', outcome: 'set-aside' }],
+    [a + 1, 5, { kind: 'set-aside', task: 'x', reasonClass: 'needs-human' }],
+    [ms('04:00'), 6, { kind: 'answer-recorded', task: 'x' }],
+    [ms('04:01'), 7, { kind: 'handed-back', task: 'x', via: 'answer' }],
+    [ms('04:02'), 8, { kind: 'slot-taken', task: 'x', start: 'hand-back' }],
+  ]
+  const read = (rows) => py(h, LEDGER, 'm.classify_wait([tuple(r) for r in a["base"]], a["a"], a["b"], a["hi"])',
+    { base: rows, a, b: ms('04:02'), hi: ms('05:00') })
+  assert.deepEqual(read(base), ['stalls', 'question', null], 'the needs-human set-aside its slot-freed opens decides')
 })
