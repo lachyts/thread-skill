@@ -14,6 +14,15 @@ import { root, ATTENTION, setup, ok, refused, rlines, writeJson, listing, emitAl
   span, transcript, Q, askE, resultE, promptE, bashE, answered, taskNote, rolloutNote,
   questionsFixture } from './lib/reflect-attention-fixtures.mjs'
 
+// Every __pycache__ dir under skills/ as this file found it, before any run: its mtime by path (null once it is gone).
+// Python writes a .pyc by renaming it into place, which moves its dir's mtime, and a new dir is a new key, so L8 holds
+// this file's runs to leaving them as they were. A stray that an earlier run outside the suite left (an agent's bare
+// `python3` in the checkout) is no write of this file's and must not fail it (p58-5, as p58-4 did for estate-scan 9 and
+// its siblings); run.sh's tree check holds every write of the whole run.
+const pycache = () => Object.fromEntries(listing(path.join(root, 'skills')).filter((p) => path.basename(p) === '__pycache__')
+  .map((p) => { try { return [p, fs.statSync(path.join(root, 'skills', p)).mtimeMs] } catch { return [p, null] } }))
+const PYCACHE_BEFORE = pycache()
+
 // ---- L4: waits to start -------------------------------------------------------------------------------------------------
 
 test('L4: a rollout\'s wait runs from the earliest captured: of its queue\'s tasks (carried and joined rows skipped), else its own; open while unstarted', (t) => {
@@ -437,6 +446,5 @@ test('L8: with no transcripts the block is empty and flagged; span\'s stderr ope
   const strip = (s) => JSON.stringify(s).replaceAll(s.reflection.slice(2), 'X')
   assert.equal(strip(x.s), strip(y.s))
   assert.ok(x.s.attention.questions.items.length > 0)
-  const caches = listing(path.join(root, 'skills')).filter((p) => p.split(path.sep).includes('__pycache__'))
-  assert.deepEqual(caches, [])
+  assert.deepEqual(pycache(), PYCACHE_BEFORE, 'no bytecode written beside the scripts')
 })
