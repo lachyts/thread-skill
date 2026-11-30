@@ -34,12 +34,12 @@ test('L1: the ledger sums fixture records across rollouts by class and cause, ra
   fixture(h)
   const b = ledgerCli(h, LSINCE, LUNTIL)
   const row = b.row
-  assert.deepEqual(row.hours, { stalls: 30.25, 'quota-bound': 1, load: 2.25, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 }, JSON.stringify(row.byCause))
+  assert.deepEqual(row.hours, { stalls: 30.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 }, JSON.stringify(row.byCause))
   assert.deepEqual(row.byCause, {
     stalls: { 'cool-down': 0.25, 'dead-lead': 2, gate: 4, halt: 3, 'hand-back': 1, 'hold-git-env': 5, 'hold-merge': 1, 'hold-race': 1,
       'hold-trickle': 1, 'lead-absent': 1.5, 'mac-sleep': 1, question: 8, unexplained: 1, watchdog: 0.5 },
     'quota-bound': { 'cool-down': 0.5, 'usage-limit': 0.5 },
-    load: { heat: 0.5, 'hold-heat': 1, 'slot-wait': 0.25, timeout: 0.5 },
+    load: { heat: 0.667, 'hold-heat': 1, 'slot-wait': 1.25, timeout: 0.5 },
     'lane-bound': { lane: 3.5 },
     rework: { integration: 1, race: 0.5 },
     'plan-rejected': { 'plan-rejected': 1 },
@@ -51,7 +51,7 @@ test('L1: the ledger sums fixture records across rollouts by class and cause, ra
     ['l-ledger-only', 2], ['l-lane', 0.5]], 'ranked by hours, then slug, at most 8')
   assert.deepEqual(row.rollouts['lane-bound'], [['l-lane', 2], ['l-holds', 1.5]], 'the stop and the rework leave the lane; the pause does too')
   assert.deepEqual(row.rollouts['quota-bound'], [['l-remainder', 0.5], ['l-stops', 0.5]])
-  assert.deepEqual(row.rollouts.load, [['l-caps', 2], ['l-lane', 0.25]])
+  assert.deepEqual(row.rollouts.load, [['l-caps', 2], ['l-lane', 1.417]], 'l-lane\'s completion suite: its hour\'s wait and its heat run are load (p57-4)')
   assert.deepEqual(row.events, { 'base-moved': 1, 'base-moved-inert': 1, 'quota-stall': 1, stopped: 10 })
   const flags = b.flags.join('\n')
   assert.match(flags, /\[\[l-remainder\]\]: the wait at 2026-10-06T01:00:00\.000Z: \[\[f1\]\] moved on with no recorded mover/)
@@ -181,6 +181,24 @@ test('A4-A6: a not-running stretch under a Mac-wide hold with no line for 6 h is
   priced(ledgerCli(h, LSINCE, LUNTIL), cases)
 })
 
+// p57-4 (gap 2): a refused Login's inferred stop covers the lead's silence: x holds the lane 01:00-03:00; its Login is
+// refused from 01:10, and the entry at 02:50 infers the stop there. Control: the same entry with no stop line.
+test('R1 (p57-4): a login-refused stop is stalls/login-refused and covers the silence, so nothing is stalls/lead-absent; one before since adds nothing', (t) => {
+  const h = setup(t)
+  const refused = (d, stop = true) => byTs(slot('x', T(d, '00:00'), T(d, '01:00')), holding(T(d, '01:00'), T(d, '03:00')),
+    stop ? [[T(d, '02:50'), 'stopped', null, { cause: 'login-refused', inferred: true, calls: [], at: T(d, '01:10'), reason: 'a payment is past due' }]] : [],
+    [[T(d, '02:50'), 'lead-entry', null, { by: 'heartbeat', ...(stop ? { stop: 'login-refused' } : {}) }]])
+  const cases = [
+    ['r-refused', refused('06'), { 'stalls/login-refused': 1.667, 'lane-bound/lane': 0.334, ...NONE }, []],
+    ['r-control', refused('06', false), { 'stalls/login-refused': 0, 'stalls/lead-absent': 1.833, 'lane-bound/lane': 0.167 }, [1.833]],
+  ]
+  plant(h, cases)
+  priced(ledgerCli(h, LSINCE, LUNTIL), cases)
+  const w = setup(t)
+  plant(w, [['r-before', refused('04')]])
+  assert.deepEqual(ledgerCli(w, LSINCE, LUNTIL).row.hours, H0, 'a login-refused stop before since adds nothing')
+})
+
 // The stop model's sign of the lead's life has one copy, reconcile-rollout.py's NOT_LIVE_KINDS; ledger.py's absent-lead
 // reading keeps its own, and the two must hold the same kinds.
 test('ledger.py\'s NOT_LIVE_KINDS is reconcile-rollout.py\'s, the stop model\'s one copy', (t) => {
@@ -221,6 +239,172 @@ test('A window (p57-1): a silence before since adds nothing; one across since or
   assert.deepEqual(absent('w-until-6h'), [['2026-10-11T23:30:00.000Z', LUNTIL]], 'to until, never past it')
 })
 
+// ---- C1 (p57-4, gap 6): the lead's completion verify after the last merge is priced, never stalls/unexplained ------------
+
+// x's Slot 00:00-01:00, the lane 01:00-01:30 and its merge, a heartbeat at 03:00 ending the record; with `outcome`, the
+// completion suite waited 10 min for a verify slot (01:50-02:00) and ran 20 min (02:00-02:20); null, it never ended.
+const completion = (d, outcome) => {
+  const su = suite(1, 'completion')
+  const end = outcome === 'green' ? { rc: 0 } : { step: 'verifier' }
+  return byTs(slot('x', T(d, '00:00'), T(d, '01:00')), holding(T(d, '01:00'), T(d, '01:30')), [beat(T(d, '03:00'))],
+    outcome === undefined ? [] : [[T(d, '02:00'), 'suite-started', null, { ...su, sha: SHA, dirty: false, waited: 600 }]],
+    outcome ? [[T(d, '02:20'), 'suite-ended', null, { ...su, outcome, seconds: 1200, ...end }]] : [])
+}
+
+test('C1 (p57-4): a completion suite\'s slot wait is load/slot-wait and its run other/completion-verify, never stalls/unexplained; a heat run is load/heat; an unfinished one counts and prices 0; one before since adds nothing', (t) => {
+  const h = setup(t)
+  const cases = [
+    ['c-control', completion('06'), { 'stalls/unexplained': 1.5, 'load/slot-wait': 0, 'other/completion-verify': 0, ...NONE }, []],
+    ['c-green', completion('06', 'green'), { 'stalls/unexplained': 1, 'load/slot-wait': 0.167, 'other/completion-verify': 0.333, ...NONE }, []],
+    ['c-heat', completion('07', 'heat'), { 'stalls/unexplained': 1, 'load/slot-wait': 0.167, 'load/heat': 0.333, 'other/completion-verify': 0, ...NONE }, []],
+    ['c-open', completion('08', null), { 'stalls/unexplained': 1.333, 'load/slot-wait': 0.167, 'other/completion-verify': 0, ...NONE }, []],
+  ]
+  plant(h, cases)
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  // the run's hours are checked per rollout above (priced); the row adds the one unfinished suite's count
+  assert.equal(b.row.events['suite-unfinished'], 1, JSON.stringify(b.row))
+  // CLAUDE.md's review rule 2: the same suite wholly before since adds nothing to any sum or count
+  const w = setup(t)
+  plant(w, [['c-before', completion('04', 'green')], ['c-before-open', completion('03', null)]])
+  const bw = ledgerCli(w, LSINCE, LUNTIL)
+  assert.deepEqual([bw.row.hours, bw.row.other, bw.row.events], [H0, {}, {}], JSON.stringify(bw.row))
+})
+
+// ---- Q1-Q3 (p57-4, gap 4): the lead's own wait a lead-wait records is stalls/question ---------------------------------
+
+const AUDIT = 'awaiting lint-debt fix on main'
+const wait = (ts, reason) => [ts, 'lead-wait', null, reason === undefined ? {} : { reason }]
+// x set aside (transient) at 01:00 under an awaiting-hand-back marker; its auto-retry re-takes the Slot at 03:00
+const coolDown = (...more) => byTs([[D('00:00'), 'slot-taken', 'x', S('start')],
+  [D('01:00'), 'set-aside', 'x', { stage: 'implement', reasonClass: 'transient', setAsideAt: 'run' }],
+  [D('01:00'), 'slot-freed', 'x', { outcome: 'set-aside' }], [D('01:00'), 'idle-slots', null, idle('awaiting-hand-back')],
+  [D('03:00'), 'auto-retry', 'x', { stage: 'implement', setAsideAt: 'run', retryClass: 'infra', used: 1, budget: 2 }],
+  [D('03:00'), 'slot-taken', 'x', S('hand-back')], [D('04:00'), 'slot-freed', 'x', { outcome: 'ready' }]], ...more.map((e) => [e]))
+// x's Slot 00:00-01:00, nothing running until y's Slot at 03:00, `more` in between
+const idleTail = (...more) => byTs(slot('x', D('00:00'), D('01:00')), slot('y', D('03:00'), D('04:00')), ...more.map((e) => [e]))
+
+test('Q1 (p57-4): an own wait is stalls/question, flagged, where its control is its mover\'s; it ends at its closing form, another reason, a hold, an answer or a stop; an engine reason changes nothing', (t) => {
+  const h = setup(t)
+  const cases = [
+    ['q-audit', coolDown(wait(D('01:05'), AUDIT)), { 'stalls/question': 1.917, 'stalls/cool-down': 0.083 }, []],
+    ['q-control', coolDown(), { 'stalls/question': 0, 'stalls/cool-down': 2 }, []],
+    ['q-hold-pr', idleTail(wait(D('01:00'), AUDIT), wait(D('02:00'), 'held until o/r#5 merges'), [D('02:00'), 'idle-slots', null, idle('hold-pr')]),
+      { 'stalls/question': 1, 'other/hold-pr': 1, 'stalls/unexplained': 0 }, []],
+    ['q-closed', idleTail(wait(D('01:00'), AUDIT), wait(D('02:00')), [D('02:00'), 'idle-slots', null, idle('dependency')]),
+      { 'stalls/question': 1, 'other/dependency': 1, 'stalls/unexplained': 0 }, []],
+    ['q-answer', coolDown(wait(D('01:00'), AUDIT), [D('02:00'), 'answer-recorded', 'q', { answerKind: 'needs-you', form: 'hand-back' }],
+      [D('02:00'), 'idle-slots', null, idle('awaiting-hand-back')]), { 'stalls/question': 1, 'stalls/cool-down': 1 }, []],
+    ['q-hold', idleTail(wait(D('01:00'), AUDIT), [D('02:00'), 'hold-started', null, { hold: 'git-env' }], [D('02:30'), 'hold-ended', null, { hold: 'git-env' }]),
+      { 'stalls/question': 1, 'stalls/hold-git-env': 0.5, 'stalls/unexplained': 0.5 }, []],
+    ['q-stop', idleTail(wait(D('01:00'), AUDIT), [D('03:00'), 'stopped', null, { cause: 'dead-lead', inferred: true, calls: [], at: D('01:00') }],
+      [D('03:00'), 'lead-entry', null, { by: 'stage', stop: 'dead-lead' }]), { 'stalls/question': 0, 'stalls/dead-lead': 2 }, []],
+    ['q-trickle', idleTail(wait(D('01:00'), 'trickle: 4/4 tasks running on this Mac')), { 'stalls/question': 0, 'stalls/unexplained': 2 }, []],
+    ['q-lane-held', idleTail(wait(D('01:00'), 'lane held: RACE undecided: [[x]]')), { 'stalls/question': 0, 'stalls/unexplained': 2 }, []],
+  ]
+  plant(h, cases)
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  assert.ok(b.flags.includes(`[[q-audit]]: the lead's own wait at 2026-10-06T01:05:00.000Z (${AUDIT}): stalls/question`), b.flags.join('\n'))
+  assert.ok(!b.flags.some((f) => /q-(trickle|lane-held|stop)\]\]: the lead's own wait/.test(f)), 'an engine reason, or a wait a stop owns, is never flagged')
+})
+
+test('Q2 (p57-4): a free-form wait under a held lane prices nothing and ends at the lane\'s release; before the last merge the completion tail keeps gap 6\'s price; after it, the suite still does and the rest is question', (t) => {
+  const h = setup(t)
+  // the reviewer's (a): the line under the lane, then the lane freed and merged, then a cool-down wait on y
+  const lane = (...more) => byTs(slot('x', D('00:00'), D('01:00')), holding(D('01:00'), D('01:30')),
+    [[D('01:30'), 'slot-taken', 'y', S('start')], [D('02:00'), 'set-aside', 'y', { stage: 'implement', reasonClass: 'transient', setAsideAt: 'run' }],
+      [D('02:00'), 'slot-freed', 'y', { outcome: 'set-aside' }], [D('02:00'), 'idle-slots', null, idle('awaiting-hand-back')],
+      [D('03:00'), 'auto-retry', 'y', { stage: 'implement', setAsideAt: 'run', retryClass: 'infra', used: 1, budget: 2 }],
+      [D('03:00'), 'slot-taken', 'y', S('hand-back')], [D('04:00'), 'slot-freed', 'y', { outcome: 'ready' }]], ...more.map((e) => [e]))
+  const cases = [
+    ['q-lane', lane(wait(D('01:10'), 'merge-task in flight for PR #5')), {}, []],
+    ['q-lane-control', lane(), {}, []],
+    // the reviewer's (b): the same line before the last merge, then the completion suite (C1's c-green)
+    ['q-merge', byTs(completion('06', 'green'), [wait(D('01:10'), 'merge-task in flight for PR #5')]),
+      { 'stalls/question': 0, 'stalls/unexplained': 1, 'load/slot-wait': 0.167, 'other/completion-verify': 0.333 }, []],
+    // an own wait from 01:50, the suite's slot wait's start: its wait and run keep their price, the rest of the tail is question
+    ['q-after', byTs(completion('06', 'green'), [wait(D('01:50'), AUDIT)]),
+      { 'stalls/question': 0.667, 'stalls/unexplained': 0.333, 'load/slot-wait': 0.167, 'other/completion-verify': 0.333 }, []],
+  ]
+  plant(h, cases)
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  assert.deepEqual(per(b, 'q-lane').hours, per(b, 'q-lane-control').hours, 'every hour equals the control without the line')
+  assert.ok(!b.flags.some((f) => f.includes('merge-task in flight')), 'no flag names the reason')
+})
+
+test('Q3 (p57-4): an own wait ended before since adds nothing; one that starts before since prices only its part inside', (t) => {
+  const h = setup(t)
+  const cases = [
+    ['q-ended', byTs(slot('x', T('04', '20:00'), T('04', '21:00')), [wait(T('04', '21:00'), AUDIT)], slot('y', T('04', '22:00'), T('04', '23:00')),
+      slot('z', T('05', '01:00'), T('05', '02:00'))), { 'stalls/question': 0, 'stalls/unexplained': 1 }, []],
+    ['q-across', byTs(slot('x', T('04', '22:00'), T('04', '23:00')), [wait(T('04', '23:00'), AUDIT)], slot('y', T('05', '01:00'), T('05', '02:00'))),
+      { 'stalls/question': 1, 'stalls/unexplained': 0 }, []],
+  ]
+  plant(h, cases)
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  assert.deepEqual(b.intervals.filter((i) => i.rollout === 'q-across' && i.cause === 'question').map((i) => [i.from, i.to]), [[LSINCE, '2026-10-05T01:00:00.000Z']])
+})
+
+// WAIT_REASONS (run_record.py's one copy) against the prose that names the engine's waiting reasons, both directions:
+// forward, each prefix is a reason execute's SKILL prints; reverse, every reason form § 6's `waiting` bullet names, the
+// clauses of the sentence after it and step 1.6's `lane held:` forms are among them.
+const WAIT_SENTENCE = [
+  ['`reason` appears only on `halted`, on a hold and on a retry cool-down (§4.5 step 1.5)', ['gated:', 'review required:', 'cool-down']],
+  ['a room stop (§ Room stop)', ['room stop']],
+  ["a PR hold's wait (§4.5 step 1.5)", ['held until']],
+  ["an approved queue's wait or supersede (§4.5 step 1.5, the **Approved queue** route)", ['approved queue waits:']],
+  ['a Trickle or Away-cap wait (§4.5 step 1.6)', ['trickle:', 'away cap:']],
+  ['a Heat hold (§4.5 step 1.6)', ['heat:']],
+  ['a quota hold (§4.5 step 1.6)', ['quota:']],
+  ['a surface wait (§4.5 *Surface re-check*)', ['surface wait:']],
+  ['a last-starts wait (§4.5 step 1.6)', ['last start:']],
+  ['a catch-up wait (§4.5 step 1.6)', ['catch-up wait:']],
+  ["the completion verify's wait (§4.5 step 5)", ['completion verify']],
+]
+// The reason forms the reverse pins read: § 6's `waiting` bullet's backticked spans from its hold sentence (the three no
+// reason left out, a leading reason=" stripped) and step 1.6's `lane held:` forms.
+function waitForms(md) {
+  const s6 = section(md, /^### 6\. /) ?? ''
+  const bullet = (s6.split('\n').find((l) => l.startsWith('- `waiting` — ')) ?? '')
+  const tail = bullet.slice(bullet.indexOf("A hold's `waiting` carries its `reason=`"))
+  const spans = [...tail.matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((x) => !['waiting', 'reason=', 'hand-over'].includes(x))
+    .map((x) => x.replace(/^reason="/, '').replace(/"$/, ''))
+  return { s6, tail, spans, held: [...md.matchAll(/reason="(lane held:[^"]*)"/g)].map((m) => m[1]) }
+}
+function waitPins(md, reasons, engine) {
+  const bad = []
+  const { s6, tail, spans, held } = waitForms(md)
+  for (const p of reasons) if (!md.includes(`reason="${p}`) && !tail.includes(`\`${p}`)) bad.push(`forward: ${p}`)
+  for (const x of spans) if (!engine(x)) bad.push(`bullet: ${x}`)
+  const sentence = (s6.split('\n').find((l) => l.startsWith('`reason` appears only on ')) ?? '').split('. ')[0].replace(/\.$/, '')
+  const clauses = sentence.split(/, and on /)
+  if (JSON.stringify(clauses) !== JSON.stringify(WAIT_SENTENCE.map(([c]) => c))) bad.push(`sentence: ${JSON.stringify(clauses)}`)
+  for (const [, ps] of WAIT_SENTENCE) for (const p of ps) if (p !== 'cool-down' && !reasons.includes(p)) bad.push(`table: ${p}`)
+  if (!held.length) bad.push('lane held: no form')
+  for (const x of held) if (!engine(x)) bad.push(`lane held: ${x}`)
+  return bad
+}
+
+test('WAIT_REASONS: each prefix is a reason execute\'s SKILL prints, and every waiting reason form its § 6 and step 1.6 name is the engine\'s; a renamed or a new reason fails the pin', (t) => {
+  const h = setup(t)
+  const md = fs.readFileSync(EXECUTE_SKILL, 'utf8')
+  const { spans, held } = waitForms(md)
+  const { reasons, checked } = py(h, RUN_RECORD, '{"reasons": list(m.WAIT_REASONS), "checked": {x: m.engine_wait(x) for x in a}}',
+    [...spans, ...held, 'new wait: …'])
+  const engine = (x) => checked[x] === true
+  assert.deepEqual(waitPins(md, reasons, engine), [])
+  // the controls: a renamed reason fails forward; a new backticked reason in the bullet, or a new clause, fails reverse
+  assert.deepEqual(waitPins(md.replaceAll('`approved queue waits: …`', '`approved queue wait: …`').replaceAll('reason="approved queue waits:', 'reason="approved queue wait:'),
+    reasons, (x) => x !== 'approved queue wait: …' && engine(x)).filter((b) => b.startsWith('forward')), ['forward: approved queue waits:'])
+  assert.ok(waitPins(md.replace("an Away-cap wait's (`away cap: …`)", "an Away-cap wait's (`away cap: …`), a new wait's (`new wait: …`)"), reasons, engine)
+    .includes('bullet: new wait: …'), 'a new reason form in the bullet')
+  assert.ok(waitPins(md.replace("and on the completion verify's wait (§4.5 step 5).", "and on the completion verify's wait (§4.5 step 5), and on a new wait (§4.5 step 9)."), reasons, engine)
+    .some((b) => b.startsWith('sentence: ')), 'a new clause in the sentence')
+})
+
 test('L1 controls: a sign-off pause re-moded hard moves its 2 h to other; a quota cool-down re-classed infra moves to stalls', (t) => {
   const h = setup(t)
   fixture(h, { 'l-caps': FIXTURE['l-caps'].map((e) => (e[1] === 'paused' ? [e[0], 'paused', null, { mode: 'hard' }] : e)) })
@@ -240,7 +424,7 @@ test('L1 (p54-14): the soft pause re-moded catch-up moves its 0.5 h to other.cat
   const b = ledgerCli(h, LSINCE, LUNTIL)
   assert.deepEqual(b.row.other, { 'catch-up': 0.5, revise: 0.5 }, 'an Engine catch-up is the engine\'s own pause, never his')
   assert.deepEqual(b.row.rollouts['lane-bound'], [['l-lane', 2], ['l-holds', 1.5]], 'still subtracted from the lane, as his pause is')
-  assert.deepEqual(b.row.hours, { stalls: 30.25, 'quota-bound': 1, load: 2.25, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 })
+  assert.deepEqual(b.row.hours, { stalls: 30.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 })
   const h2 = setup(t)
   emitAll(h2, 'l-early', [[T('04', '00:00'), 'paused', null, { mode: 'catch-up' }], [T('04', '02:00'), 'resumed', null, {}]])
   done(h2, 'l-early')
@@ -257,12 +441,26 @@ test('L1 (p55-5): the soft pause re-moded hand-over moves its 0.5 h to other.han
   assert.deepEqual([b.row.other['hand-over'], b.row.other['hand-over-drain'], b.row.other.pause ?? 0], [0.5, 1, 0],
     'a Lead hand-over and its drain are the engine\'s own, never his pause and never a stall')
   assert.deepEqual(b.row.rollouts['lane-bound'], [['l-lane', 2], ['l-holds', 1.5]], 'still subtracted from the lane, as his pause is')
-  assert.deepEqual(b.row.hours, { stalls: 29.25, 'quota-bound': 1, load: 2.25, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 },
+  assert.deepEqual(b.row.hours, { stalls: 29.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 },
     'every class unchanged but the hour the drain marker took out of stalls')
   const h2 = setup(t)
   emitAll(h2, 'l-early', [[T('04', '00:00'), 'paused', null, { mode: 'hand-over' }], [T('04', '02:00'), 'resumed', null, {}]])
   done(h2, 'l-early')
   assert.equal(ledgerCli(h2, LSINCE, LUNTIL).row.other['hand-over'] ?? 0, 0, 'a hand-over pause before since adds nothing')
+})
+
+test('L1 (p57-4): the soft pause re-moded hard with awaits moves its 0.5 h from other.pause to other.dependency, every class unchanged and no pause lead; one before since adds nothing', (t) => {
+  const h = setup(t)
+  fixture(h, { 'l-holds': FIXTURE['l-holds'].map((e) => (e[1] === 'paused' ? [e[0], 'paused', null, { mode: 'hard', awaits: ['other-fix'] }] : e)) })
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  assert.deepEqual([b.row.other.dependency, b.row.other.pause ?? 0], [0.5, 0], 'a pause held until another task lands is a dependency wait, never his own pause')
+  assert.deepEqual(b.row.rollouts['lane-bound'], [['l-lane', 2], ['l-holds', 1.5]], 'still subtracted from the lane, as his pause is')
+  assert.deepEqual(b.row.hours, { stalls: 30.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 })
+  assert.ok(!b.leads.some((l) => l.rollout === 'l-holds' && l.kind === 'pause'), 'no pause lead for the audit')
+  const h2 = setup(t)
+  emitAll(h2, 'l-early', [[T('04', '00:00'), 'paused', null, { mode: 'hard', awaits: ['other-fix'] }], [T('04', '02:00'), 'resumed', null, {}]])
+  done(h2, 'l-early')
+  assert.equal(ledgerCli(h2, LSINCE, LUNTIL).row.other.dependency ?? 0, 0, 'an awaiting pause before since adds nothing')
 })
 
 test('L1 controls (p36-7): the hold-heat stretch re-marked hold-quota (the quota hold) moves its 1 h from load to quota-bound', (t) => {

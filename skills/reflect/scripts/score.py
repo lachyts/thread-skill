@@ -29,8 +29,9 @@ clone's commit messages, `docs/reviews/` and `git blame`, or its in-place checko
 Times. --since and --until take Z or an offset (run_record's `_stamp` rule; a naive stamp is refused) and
 everything printed is UTC `Z`. --since defaults to the record's first slot-taken, else its first line;
 --until to now (the Reflection's moment). Lines after --until are not read, except `call-journal` lines: fold-journals
-stamps them with the fold time (completion, or the Reflection's start), so each is read whatever its ts, and its call's
-startTime + durationMs is clamped to --until (a call still running at --until is read as running then). A `role-call`
+stamps them with the fold time (completion, or the Reflection's start), so each is read whatever its ts and placed by
+its segment's own startTime, and its call's startTime + durationMs is clamped to --until (a call still running at
+--until is read as running then). A `role-call`
 line (p46-2, fold-journals, after the fact like call-journal) is never read as a task's activity or the record's last
 line: this reading takes nothing from it. With no line the score is empty and flagged "no record".
 
@@ -55,7 +56,10 @@ alone held with no Slot ever open (p28-7) read last-start-bound: its held spans 
 time held, Throughput null (Binding, below).
 - A Slot's active intervals. Its calls are every run-bound (not an integrate call) for its task inside it (a
   restart after a dead lead re-takes the open Slot, keeping its first start, and binds a new call); a call's
-  journal is its latest terminal call-journal line, else its latest line. The Slot is active from its start to
+  journal is one segment's (p57-4: a resume keeps its runId and rewrites its journal with a new startTime, each a
+  call-journal segment): the int-startTime segment with the greatest startTime at or before its run-bound's ts, else
+  the runId's earliest int segment, else its no-startTime line; of that segment its latest terminal line, else its
+  latest line. A record from before p57-4 holds one line per runId, so every run-bound of it reads that line. The Slot is active from its start to
   the first call's start, then over each call: from its startTime (else its run-bound) to its end, or its last
   activity when not terminal, plus GRACE. An earlier call stops at the next call's start; the gap between them is
   excluded and flagged ("lead absent" after a terminal call, "never finished" after one that is not). Missing
@@ -85,8 +89,8 @@ time held, Throughput null (Binding, below).
   read here: `next` writes a ran-past-morning line after the Morning it reads, so none is a task's last record line (an
   untimed call's last activity) or the record's last line; the nights (below) read them in a pass of their own. Nor
   are the time-lost ledger's (stopped, lead-entry,
-  suite-started, suite-ended, base-moved: p29-10, LEDGER_KINDS), dropped as each record is read, the scored one and
-  every other one read for load, so a score is byte-equal with or without them and a late one never extends a record's
+  suite-started, suite-ended, base-moved: p29-10; lead-wait: p57-4; LEDGER_KINDS), dropped as each record is read, the
+  scored one and every other one read for load, so a score is byte-equal with or without them and a late one never extends a record's
   live span, with one exception, the stuck lane (Binding, below), which reads them through ledger.py and only over a
   lane-only stretch past the cap. reflect.py's Time-lost ledger (ledger.py, p29-11) reads them.
 
@@ -130,8 +134,9 @@ least 1: running time counts lane-only stretches, so a task that only integrates
 task or the far side of a --since split, earns its allowance too), compared in ms and strictly greater, so a run
 exactly at its allowance is inside it; never with zero running time;
 a breach on a partial window is flagged ("the run's tail has not landed"). Then tokens per merge (the tokens of
-every call journal, its latest terminal line else its latest, so a call still running counts what it has spent,
-whose call started in the window by its startTime, else its run-bound; integrate calls included; over merges),
+every call journal segment, p57-4's (runId, startTime), its latest terminal line else its latest, so a call still
+running counts what it has spent, whose segment started in the window by its startTime, else its runId's first
+run-bound; integrate calls included; over merges),
 set-aside rate (set-asides / (Slots closed + Integrations)), conflict rate (conflicting lane-freed /
 Integrations, with the integrator-path share beside it) and quota stalls, against their [guardrails] bounds:
 a % rise for tokens, point rises for the two rates (both measured from the baseline) and an absolute count for
@@ -476,7 +481,7 @@ NIGHT_READ_KINDS = NIGHT_KINDS + ("slot-taken",)
 # extends a record's live span, with one exception, the stuck lane (the header's Binding), which reads them through
 # ledger.py and only over a lane-only stretch past the cap. reflect.py's Time-lost ledger (ledger.py, p29-11) reads
 # them.
-LEDGER_KINDS = ("stopped", "lead-entry", "suite-started", "suite-ended", "base-moved")
+LEDGER_KINDS = ("stopped", "lead-entry", "suite-started", "suite-ended", "base-moved", "lead-wait")
 ACT_NAMES = ("answer", "signOff", "retry", "mergeHold", "raceDecided")
 MERGE_HOLD_DETAIL = "a --gated or exit-7 hold: the record carries no reason"
 # The two headlines (ADR 0037 d1) and each proposal rule's declared effect: (serves, risks). A heuristic (the header).
@@ -1052,7 +1057,10 @@ class Score:
         self.steps, self.markers, self.merges, self.readies = [], [], [], []
         self.merge_lines = []  # (t, task, pr, readOnly) of every merged line, for the Escapes' landed set
         self.set_asides, self.stalls, self.bound, self.slot_taken = [], [], [], []
-        self.journals, self.last_line, self.task_lines = {}, {}, {}
+        self.last_line, self.task_lines = {}, {}
+        # p57-4: runId -> {run_record's _segment key: that segment's line}, a terminal line never replaced by a later
+        # non-terminal one
+        self.segments = {}
         self.acts, self.hand_back_starts = [], []
         self.verdict_lines, self.read_only = [], set()  # p21-3: review-verdict (n, t, task, d); read-only merges
         # p53-5: each idle-slots marker with its p53-4 `bound` (t, reason, bound or None); each slot-taken's cap (t,
@@ -1065,10 +1073,12 @@ class Score:
             if kind == "call-journal" and isinstance(d.get("runId"), str):
                 # read whatever its ts: fold-journals stamps the fold time (completion, or the Reflection's start), not
                 # the call's; the call's own startTime and durationMs are clamped to --until in slot_ends
-                prev = self.journals.get(d["runId"])
+                seg = RR._segment(d)
+                per = self.segments.setdefault(d["runId"], {})
+                prev = per.get(seg)
                 if prev is None or prev.get("status") not in RR.TERMINAL_STATUSES or \
                         d.get("status") in RR.TERMINAL_STATUSES:
-                    self.journals[d["runId"]] = d
+                    per[seg] = d
                 continue
             if kind == "role-call":
                 # p46-2: fold-journals writes these after the fact, as it writes call-journal lines: never a task's
@@ -1157,6 +1167,8 @@ class Score:
             elif kind == "paused":
                 if pause is None:
                     pause = {"mode": d.get("mode"), "start": t, "end": None}
+                    if isinstance(d.get("awaits"), list) and d["awaits"]:
+                        pause["awaits"] = d["awaits"]  # p57-4: a hard pause held until these tasks land
                     self.pauses.append(pause)
             elif kind == "resumed":
                 if pause is not None:
@@ -1222,14 +1234,25 @@ class Score:
                 iv.append((starts[i], max(starts[i], end)))
             s["iv"] = union(iv) or [(s["start"], s["start"])]
 
+    def _journal(self, call):
+        """A run-bound call's journal line (p57-4: a resume keeps its runId and rewrites its journal with a new
+        startTime, one call-journal segment each): the int-startTime segment with the greatest startTime at or before
+        the run-bound's ts, else the runId's earliest int segment, else its no-startTime line; None with none."""
+        per = self.segments.get(call[2]) or {}
+        timed = sorted(k for k in per if k is not None)
+        if timed:
+            before = [k for k in timed if k <= call[0]]
+            return per[before[-1] if before else timed[0]]
+        return per.get(None)
+
     def _call_start(self, call, lo, hi):
-        st = (self.journals.get(call[2]) or {}).get("startTime")
+        st = (self._journal(call) or {}).get("startTime")
         t = st if isinstance(st, int) and not isinstance(st, bool) else call[0]
         return min(max(t, lo), hi)
 
     def _timing(self, call):
         """(journal, terminal, end) for a call, end = startTime + durationMs (None when either is missing)."""
-        j = self.journals.get(call[2]) if call else None
+        j = self._journal(call) if call else None
         st, dur = (j or {}).get("startTime"), (j or {}).get("durationMs")
         timed = isinstance(st, int) and isinstance(dur, int) and not isinstance(st, bool) and not isinstance(dur, bool)
         return j, j is not None and j.get("status") in RR.TERMINAL_STATUSES, (st + dur) if timed else None
@@ -2112,21 +2135,21 @@ class Score:
         return block
 
     def tokens(self, since, until):
-        """Every call's tokens (its journal's latest terminal line, else its latest: a call still running counts what
-        it has spent) when the call started in the window: its startTime, else its run-bound line's ts."""
+        """Every call segment's tokens (p57-4: each (runId, startTime) segment's latest terminal line, else its latest: a
+        segment still running counts what it has spent) when the segment started in the window: its startTime, else its
+        runId's first run-bound line's ts."""
         got, any_tokens = 0, False
         bound_at = {}
         for t, _task, run_id, _call in self.bound:
             bound_at.setdefault(run_id, t)
-        for run_id, j in self.journals.items():
-            st = j.get("startTime")
-            if not isinstance(st, int) or isinstance(st, bool):
-                st = bound_at.get(run_id)
-            if st is None or not since <= st <= until:
-                continue
-            if isinstance(j.get("tokens"), int):
-                got += j["tokens"]
-                any_tokens = True
+        for run_id, per in self.segments.items():
+            for seg, j in per.items():
+                st = seg if seg is not None else bound_at.get(run_id)
+                if st is None or not since <= st <= until:
+                    continue
+                if isinstance(j.get("tokens"), int):
+                    got += j["tokens"]
+                    any_tokens = True
         return got if any_tokens else None
 
     # ---- Review churn (p21-3, ADR 0037 d1) -------------------------------------------------------------------

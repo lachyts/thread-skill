@@ -47,8 +47,9 @@ the same place.
 
 Files: <rollout>.jsonl, one per rollout; review-round always goes to reviews.jsonl, tuning and ceiling to tunings.jsonl, the
 weekly reading's kinds (watch, watch-raised, proposal, reflection, time-lost, attention, arms) to reflections.jsonl, the
-Grade log's kind (grade) to grades.jsonl, the Note overlap's kind (note-overlap) to overlaps.jsonl, and the master-run
-kind to master-runs.jsonl. All six names are RESERVED: refused as a rollout slug and as a carried `from`.
+Grade log's kind (grade) to grades.jsonl, the Note overlap's kind (note-overlap) to overlaps.jsonl, the master-run
+kind to master-runs.jsonl, and the Mac's sleep log's kind (machine-sleep, p57-4) to machine.jsonl. All seven names are
+RESERVED: refused as a rollout slug and as a carried `from`.
 
 master-runs.jsonl holds one `master-run` line per decided run of a repo's default-branch `full suite` workflow and per
 unproven Green tip commit (p54-7, ADR 0084 Decided for you 3, 11 and 13; CONTEXT.md **Red-master fix**).
@@ -200,7 +201,10 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
   paused             mode (soft | hard | sign-off: reconcile-rollout.py await-sign-off, the queue left only gates for
                      Lachy and closed, ADR 0034 | catch-up: `next` drained an Engine catch-up, p54-14, the engine's own
                      pause, never his | hand-over: `next` drained a Lead hand-over, or stamped its `paused:` at the
-                     drain's bound, p55-5, ADR 0085, the engine's own pause, never his)
+                     drain's bound, p55-5, ADR 0085, the engine's own pause, never his); awaits? (p57-4, on mode
+                     hard only: 1 to 8 distinct task slugs, none reserved, the tasks his pause is held until land,
+                     read from the rollout's `## Pause log` entry by its wait phrases, `hold until [[x]] lands`;
+                     the ledger prices such a pause as other/dependency, never his own pause)
   resumed            (no fields)
   hold-started       hold (merge | git-env | race)
   hold-ended         hold (merge | git-env | race)
@@ -445,22 +449,40 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      model and effort (p46-6, ADR 0079 decision 5) non-empty strings, the model id and effort the
                      Reflection's session ran on, as passed to `close`, each absent when not given). No rollout, no
                      task; lands in reflections.jsonl.
-  stopped            cause (usage-limit | dead-lead | mac-restart | mac-sleep | halt | watchdog), inferred (a bool:
+  stopped            cause (usage-limit | dead-lead | mac-restart | mac-sleep | halt | watchdog | login-refused: the
+                     lead's Login refused by its billing, p57-4), inferred (a bool:
                      false for a stop a live process logged as it began, true for one a later entry found), calls (at
                      most 64 {task, runId?, call?}, call task | revise | integrate | resume: the calls the record shows
                      in flight at the stop's start); at? (a UTC Z stamp: the stop's start, required when inferred), boot?
                      (a UTC Z stamp: the boot a mac-restart found, only there), wake? (a UTC Z stamp: a mac-sleep's wake,
                      required there and only there, never before at), reason? (at most 200 characters: a halt's reason,
-                     a room stop's line). p29-10, ADR 0051: the run stopped for a cause other than Lachy's pause (the
+                     a room stop's line, a Login refusal's text). p29-10, ADR 0051: the run stopped for a cause other than Lachy's pause (the
                      stop model, below), never a `paused` line.
   lead-entry         by (lachy | stage | watchdog | heartbeat | repair | catch-up: what opened the lead's entry,
                      catch-up the lead's own self-Reinstate at an Engine catch-up, p54-14); session? (its
                      CLAUDE_CODE_SESSION_ID), stop? (usage-limit | dead-lead | mac-restart | halt | watchdog | pause |
-                     catch-up | hand-over: the stop this entry resumes from, absent when the lead was alive; catch-up an
+                     catch-up | hand-over | login-refused: the stop this entry resumes from, absent when the lead was alive; catch-up an
                      Engine catch-up's pause; hand-over a Lead hand-over's pause, p55-5, the fresh lead's Reinstate).
                      p29-10:
                      reconcile-rollout.py record-entry, one per loop entry and per heartbeat tick. ledger.py reads a
                      lead-entry only by its ts (stop_spans), so neither value feeds a sum.
+  lead-wait          reason? (at most 200 characters: the lead's own `waiting` reason; absent, the closing form). No
+                     task. p57-4: written by one writer, the Stop hook (hooks/rollout-stop-driver.py), at a `waiting
+                     running=0` turn end of the lead's own session (the latest lead-entry's) with the lane free and
+                     no hold open, and only when the line's reason is none of the engine's own (engine_wait:
+                     WAIT_REASONS by prefix, or WAIT_COOL_RE); the closing form only when an open own wait stands
+                     and the turn ends on no reason, an engine one, a held lane or an open hold. Reading rule: a line
+                     whose reason is not engine_wait opens an own wait at its ts; it ends at the first later lead-wait
+                     of another reason or none, LEAD_WAIT_ENDS line or stop span start, else at the reading's end.
+                     ledger.py prices its part of the not-running remainder as stalls/question.
+  machine-sleep      at, wake (UTC Z stamps, at no later than wake: one closed sleep of the Mac, its Sleep and its full
+                     Wake, as `pmset -g log` shows it). No rollout, no task; lands in machine.jsonl. p57-4: pmset keeps
+                     about a week, so this log outlives it. Two writers, both reconcile-rollout.py machine_times with
+                     log=True: record-entry off --dry-run and `next`'s sleep line (_record_sleeps); one line per
+                     closed span whose wake the log does not hold yet, a span still open at pmset's end never. Reading
+                     rule: one span per wake, the earliest at; machine_times merges the log with pmset's own spans
+                     (a logged span within SAME_WAKE of a pmset wake is that sleep). Two leads reading at once may write
+                     one span twice; the reader takes one per wake.
   lead-error         site (args-refusal | pre-check | merge-step | command: execute § 4.5 *Lead error*'s four sites),
                      n (an int >= 1: this Lead error's count in its lead session, per task, or per rollout for one with
                      no task), bound (an int >= 1: reconcile-rollout.py's LEAD_ERROR_BOUND); over? (true only: n reached
@@ -683,11 +705,16 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   auto-retry event for a cool-down; a `handed-back` (and, for an answered block, the `answer-recorded` before it)
   or a `gate-signed` for a human's hand-back or sign-off. A record from before p21-2 carries neither, so its human
   hand-back has none.
-- call-journal: for each runId, use its latest line with a terminal status (completed, failed, killed,
-  stopped, cancelled); with none, use its latest line and treat the call as in flight. The writer folds
-  under an exclusive flock on the file and skips a fold when that runId already has a terminal line, or
-  when the fold equals that runId's latest line (ts and host aside). So a mid-run Reflection records partial
-  numbers, a close Reflection's terminal fold always lands, and re-folding is safe. An unknown status counts
+- call-journal: per segment (p57-4). A Workflow resume keeps its runId and rewrites its journal with a new
+  startTime, so a call may hold one line per segment, keyed by (runId, startTime); a line with no int
+  startTime is its runId's one segment. For each segment, use its latest line with a terminal status
+  (completed, failed, killed, stopped, cancelled); with none, use its latest line and treat that segment as
+  in flight. The writer folds under an exclusive flock on the file and skips a fold when that segment
+  already has a terminal line, or when the fold equals that segment's latest line (ts and host aside); a
+  fold with no int startTime is skipped when its runId has any terminal line. So a mid-run Reflection
+  records partial numbers, a close Reflection's terminal fold always lands, and re-folding is safe. A
+  record from before p57-4 holds one line per runId; the fold writes a resumed segment's line only while
+  the rollout's engine reads one per segment (reconcile-rollout.py's CALL_SEGMENT_ENGINE). An unknown status counts
   as non-terminal: appended and later superseded, never dropped. Write call-journal only through this
   module, so every writer takes part in the lock.
 - role-call (p46-2, ADR 0079 decision 8): one line per role per journal segment, keyed by (runId, startTime, role). A
@@ -773,8 +800,8 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
 - The night record (p28-2): a night is assembled by its `morning`. Its record is the union of the away-night,
   last-start-held and ran-past-morning lines sharing that `morning` across every <rollout>.jsonl: the marker is
   per (rollout, M), the others per (task, M), each written once (the writer checks the record first).
-- The time-lost ledger's kinds (p29-10, ADR 0051): stopped, lead-entry, suite-started, suite-ended and base-moved,
-  every one written by a script, never by a model. score.py and reflect.py's other readers skip these kinds
+- The time-lost ledger's kinds (p29-10, ADR 0051): stopped, lead-entry, suite-started, suite-ended, base-moved and
+  lead-wait (p57-4), every one written by a script, never by a model. score.py and reflect.py's other readers skip these kinds
   (LEDGER_KINDS); reflect.py's Time-lost ledger (ledger.py) reads them; a score reads them in one place only: its stuck
   lane (score.py's Binding, p57-3), through ledger.py, and only over a lane-only stretch past the cap. Their caps (64
   calls, 50 failing names of 200 characters, 20 movers, 20 nonInert paths, a 200-character reason) keep each line well
@@ -792,7 +819,12 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   is one at its reconciledAt, the lead's write). An inferred line's ts is its write time, never backdated; `at`
   carries the past. A stop no evidence shows (the same session
   resumed hours later with no stated cause and no Mac event) is not inferred: the heartbeat's lead-entries bound it,
-  and ADR 0051's monthly audit covers it.
+  and ADR 0051's monthly audit covers it. A Login refusal is evidence (p57-4): two or more refusals (an API error line
+  of status 401, 402 or 403) in the lead's transcript (the last lead-entry's session and the entering one) since the
+  last lead-entry, after the latest live line before the last of them, spanning 15 minutes or more, are a
+  `login-refused` stop that starts at the run's first refusal, with its text as `reason`. record-entry reads it after
+  `--cause` and the boot and before the session change, on any `--by` (a heartbeat tick's included: the ticks
+  themselves were the refused calls), and only when the last lead-entry is 30 minutes old or more.
 - Stop readers: reconcile-rollout.py stop_spans() reads every stop by this model (p29-13), and an Integration log
   line's `active=` is its `duration=` less the union of the stops inside its window whose calls stop with them (all but
   a halt, which carries its calls on), so no reader prices a usage-limit stall as Integration lane work. The line is
@@ -801,10 +833,12 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   lead-entry or recorded wake, through the window test) into that union without writing them, and `next` or
   record-entry stays the writer.
 - Stop writers: step-boundary.py `begin` (a room stop: usage-limit, live); the Stop-hook driver
-  hooks/rollout-stop-driver.py (a § 7 halt, live; never a serial rollout's Leg and never while a pause stands);
+  hooks/rollout-stop-driver.py (a § 7 halt, live; never a serial rollout's Leg and never while a pause stands; it also
+  writes `lead-wait`, the lead's own wait, never a stop);
   reconcile-rollout.py `record-entry` (every inferred stop and every lead-entry, at each loop entry and heartbeat
   tick); reconcile-rollout.py `next` (a sleep no entry follows: a mac-sleep closes itself, so `next` writes no
-  lead-entry).
+  lead-entry). The same two (record-entry off --dry-run, and `next`) write `machine-sleep`, the Mac's sleep log
+  (p57-4), never a stop.
 - Suites pair by `suite`. A suite-started with no suite-ended never finished (killed with its wrapper, the lead or the
   Mac); a suite-ended with no suite-started is a noslot or a heat (the suite never got a slot, so it never started).
   A heat stop ends its run's suite `heat`, and the restart once the Mac cools is a suite of its own; so does a
@@ -888,8 +922,9 @@ REFLECTIONS = "reflections"
 GRADE_LOG = "grades"
 NOTE_OVERLAPS = "overlaps"
 MASTER_RUNS = "master-runs"
+MACHINE = "machine"   # p57-4: the Mac's sleep log (machine-sleep), one per Mac
 # record files that are no rollout's: refused as a rollout slug or a carried `from`
-RESERVED = (REVIEWS, TUNINGS, REFLECTIONS, GRADE_LOG, NOTE_OVERLAPS, MASTER_RUNS)
+RESERVED = (REVIEWS, TUNINGS, REFLECTIONS, GRADE_LOG, NOTE_OVERLAPS, MASTER_RUNS, MACHINE)
 SLUG_RE = re.compile(r"[a-z0-9][a-z0-9._-]*")
 # title_key's one separator: every run of characters outside a slug's letters, digits, dots and underscores (p34-6)
 TITLE_SEP_RE = re.compile(r"[^a-z0-9._]+")
@@ -1167,15 +1202,15 @@ def _short(n):
     return check
 
 
-def _slugs(lo, hi):
+def _slugs(lo, hi, noun="rollout"):
     def check(v):
         if not isinstance(v, list) or not lo <= len(v) <= hi:
-            return "a list of %d to %d rollout slugs" % (lo, hi)
+            return "a list of %d to %d %s slugs" % (lo, hi, noun)
         for x in v:
             if not isinstance(x, str) or not SLUG_RE.fullmatch(x) or x in RESERVED:
-                return "a list of rollout slugs ([a-z0-9][a-z0-9._-]*, none reserved)"
+                return "a list of %s slugs ([a-z0-9][a-z0-9._-]*, none reserved)" % noun
         if len(set(v)) != len(v):
-            return "a list of distinct rollout slugs"
+            return "a list of distinct %s slugs" % noun
         return None
     return check
 
@@ -1216,7 +1251,7 @@ TAKE_OUT_WHY_MAX = 200
 TIME_LOST_CAUSES = {
     "stalls": ("dead-lead", "mac-restart", "mac-sleep", "watchdog", "halt", "gate", "question", "hand-back", "cool-down",
                "hold-git-env", "hold-merge", "hold-race", "hold-trickle", "hold-away-cap", "lead-absent",
-               "never-finished", "unexplained", "take-out"),
+               "never-finished", "unexplained", "take-out", "login-refused"),
     "quota-bound": ("usage-limit", "cool-down", "hold-quota"),
     "load": ("hold-heat", "slot-wait", "heat", "timeout"),
     "lane-bound": ("lane",),
@@ -1224,7 +1259,7 @@ TIME_LOST_CAUSES = {
     "plan-rejected": ("plan-rejected",),
 }
 TIME_LOST_OTHER = ("pause", "pause-drain", "dependency", "solo", "queue-tail", "hold-last-start", "hold-pr", "revise",
-                   "hold-surface", "catch-up", "catch-up-drain", "hand-over", "hand-over-drain")
+                   "hold-surface", "catch-up", "catch-up-drain", "hand-over", "hand-over-drain", "completion-verify")
 TIME_LOST_SOURCES = ("record", "audit", "baseline")
 AUDIT_SOURCES = ("transcripts", "suite-logs", "pause-logs", "mac-history")
 MAX_TL_ROLLOUTS = 8        # contributors kept per class on a time-lost line
@@ -1579,10 +1614,32 @@ INERT_OPTIONAL = {"base": _str, "main": _str, "head": _str, "globs": _capped(MAX
 # stopped and lead-entry (reconcile-rollout.py record-entry and next, step-boundary.py begin, the Stop-hook driver),
 # suite-started and suite-ended (verify-slot.py run, lead-integrate.py verify), base-moved (lead-integrate.py base-moved).
 
-STOP_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "mac-sleep", "halt", "watchdog")
+STOP_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "mac-sleep", "halt", "watchdog", "login-refused")
 ENTRY_BYS = ("lachy", "stage", "watchdog", "heartbeat", "repair", "catch-up")
-ENTRY_STOPS = ("usage-limit", "dead-lead", "mac-restart", "halt", "watchdog", "pause", "catch-up", "hand-over")
+ENTRY_STOPS = ("usage-limit", "dead-lead", "mac-restart", "halt", "watchdog", "pause", "catch-up", "hand-over",
+               "login-refused")
 CALL_KINDS = ("task", "revise", "integrate", "resume")      # run-bound's `call`
+# p57-4: lead-wait (hooks/rollout-stop-driver.py), the lead's own wait at a `waiting` turn end with nothing running: the
+# catalogue entry holds its reading rule. These three are its one copy, read by the hook and by ledger.py alike.
+# The lines that end an open own wait: a later lead-wait of another reason or none (the closing form), or one of these.
+LEAD_WAIT_ENDS = ("slot-taken", "lane-taken", "lane-freed", "merged", "run-bound", "hold-started", "hold-ended",
+                  "stopped", "paused", "resumed", "answer-recorded", "gate-signed", "handed-back", "race-decided")
+# The engine's own `waiting` reasons, by prefix (execute SKILL § 6's `waiting` bullet, the sentence after it, and step
+# 1.6's `lane held:` forms; tests/reflect-ledger.test.mjs pins both directions): a reason none of them opens is the
+# lead's own wait. A retry cool-down's is WAIT_COOL_RE's `<word> cool-down:` (quota or infra).
+WAIT_REASONS = ("gated:", "review required:", "room stop", "held until", "approved queue waits:", "trickle:",
+                "away cap:", "last start:", "heat:", "quota:", "surface wait:", "origin lane:", "catch-up wait:",
+                "completion verify", "lead hand-over:", "lane held:")
+WAIT_COOL_RE = re.compile(r"\w+ cool-down:")
+
+
+def engine_wait(reason):
+    """Whether a `waiting` line's reason is the engine's own wait (WAIT_REASONS by prefix, or WAIT_COOL_RE), never the
+    lead's own: leading space ignored, an empty or non-string reason no engine wait."""
+    if not isinstance(reason, str):
+        return False
+    text = reason.strip()
+    return bool(text) and (text.startswith(WAIT_REASONS) or WAIT_COOL_RE.match(text) is not None)
 # role-call's `role` (p46-2): the engine's dispatch roles, from each label's prefix; first-reviewer (p52-2, ADR 0081 d2)
 # is a doubled master review's first reviewer, which sits outside the draw.
 ROLE_CALL_ROLES = ("planner", "plan-judge", "builder", "investigator", "first-reviewer", "master-review", "integrator",
@@ -1935,7 +1992,8 @@ KINDS = {
     "lane-freed": (True, {"release": _enum("merge", "set-aside", "reject", "halt", "origin")},
                    {"path": _str, "triggers": _strlist, "conflict": _bool, "origin": _str}),
     "merged": (True, {}, {"pr": _pr, "readOnly": _bool, **CALL_END}),
-    "paused": (False, {"mode": _enum("soft", "hard", "sign-off", "catch-up", "hand-over")}, {}),
+    "paused": (False, {"mode": _enum("soft", "hard", "sign-off", "catch-up", "hand-over")},
+               {"awaits": _slugs(1, 8, "task")}),
     "resumed": (False, {}, {}),
     "hold-started": (False, {"hold": _enum(*HOLDS)}, {}),
     "hold-ended": (False, {"hold": _enum(*HOLDS)}, {}),
@@ -2050,6 +2108,9 @@ KINDS = {
     "stopped": (False, {"cause": _enum(*STOP_CAUSES), "inferred": _bool, "calls": _calls},
                 {"at": _stampz, "boot": _stampz, "wake": _stampz, "reason": _short(REASON_MAX)}),
     "lead-entry": (False, {"by": _enum(*ENTRY_BYS)}, {"session": _str, "stop": _enum(*ENTRY_STOPS)}),
+    "lead-wait": (False, {}, {"reason": _short(REASON_MAX)}),   # p57-4: the Stop hook's own-wait line
+    # p57-4: the Mac's sleep log, machine.jsonl (reconcile-rollout.py machine_times, from record-entry and next)
+    "machine-sleep": (False, {"at": _stampz, "wake": _stampz}, {}),
     # p55-3 (ADR 0085 d8): reconcile-rollout.py `lead-error` and its reconcile; the cross-field rule in _check_fields.
     "lead-error": (False, {"site": _enum(*LEAD_ERROR_SITES), "n": _int(1), "bound": _int(1)},
                    {"over": _true, "session": _str, "call": _enum(*LEAD_ERROR_CALLS),
@@ -2297,6 +2358,10 @@ def _check_fields(kind, fields):
         raise Refused("inert-proof-failed: readers is empty only beside an error (a failed proof names its reader)")
     elif kind == "stopped":
         _check_stopped(fields)
+    elif kind == "machine-sleep" and _z_time(fields["at"]) > _z_time(fields["wake"]):
+        raise Refused("machine-sleep: at %s is after wake %s" % (fields["at"], fields["wake"]))
+    elif kind == "paused" and "awaits" in fields and fields["mode"] != "hard":
+        raise Refused("paused: awaits is only on mode hard (his pause held until a named task lands, p57-4)")
     elif kind == "suite-ended":
         if "timeout" in fields and fields["outcome"] != "timeout":
             raise Refused("suite-ended: timeout is only on outcome timeout")
@@ -2459,11 +2524,20 @@ FOLD_KINDS = ("call-journal", "role-call")
 _ROLE_CALL_KEY = ("runId", "startTime", "role")
 
 
+def _segment(d):
+    """A call-journal line's segment key (p57-4): its int startTime, else None (the runId's one segment)."""
+    st = d.get("startTime")
+    return st if isinstance(st, int) and not isinstance(st, bool) else None
+
+
 def _fold_skips(path, new):
-    """True when the fold line `new` adds nothing. A call-journal line: its runId has a terminal line, or it equals the
-    latest. A role-call line: a role-call with its (runId, startTime, role) is already there."""
+    """True when the fold line `new` adds nothing. A call-journal line with an int startTime (p57-4, one segment of a
+    call: a resume keeps its runId and rewrites its journal with a new startTime): its (runId, startTime) has a terminal
+    line, or it equals that segment's latest line. One with no int startTime: its runId has any terminal line, or it
+    equals the runId's latest line. A role-call line: a role-call with its (runId, startTime, role) is already there."""
     latest = None
     kind = new.get("kind")
+    seg = _segment(new) if kind == "call-journal" else None
     try:
         with open(path, "rb") as f:
             for raw in f:
@@ -2477,6 +2551,8 @@ def _fold_skips(path, new):
                         return True
                     continue
                 if not isinstance(d, dict) or d.get("kind") != "call-journal" or d.get("runId") != new["runId"]:
+                    continue
+                if seg is not None and _segment(d) != seg:
                     continue
                 if d.get("status") in TERMINAL_STATUSES:
                     return True
@@ -2544,6 +2620,9 @@ def _prepare(rollout, kind, task, fields, ts):
     elif kind == "ceiling":
         if rollout is not None or task is not None:
             raise Refused("ceiling has no rollout or task (it lands in %s.jsonl)" % TUNINGS)
+    elif kind == "machine-sleep":
+        if rollout is not None or task is not None:
+            raise Refused("machine-sleep has no rollout or task (it lands in %s.jsonl)" % MACHINE)
     else:
         if rollout is None:
             raise Refused("%s: a rollout is required" % kind)
@@ -2554,6 +2633,8 @@ def _prepare(rollout, kind, task, fields, ts):
         raise Refused("tuning has no task (it lands in %s.jsonl)" % TUNINGS)
     if kind == "master-run" and task is not None:
         raise Refused("master-run has no task (it lands in %s.jsonl)" % MASTER_RUNS)
+    if kind == "lead-wait" and task is not None:
+        raise Refused("lead-wait has no task (the lead's own wait holds the rollout)")
     if task is not None:
         task = normalise_slug(task, "task")
     elif task_required:
@@ -2580,7 +2661,7 @@ def _prepare(rollout, kind, task, fields, ts):
     out = []
     for r in targets:
         name = REFLECTIONS if kind in REFLECTION_KINDS else GRADE_LOG if kind == "grade" else TUNINGS if kind == "ceiling" \
-            else REVIEWS if r is None \
+            else MACHINE if kind == "machine-sleep" else REVIEWS if r is None \
             else TUNINGS if kind == "tuning" else NOTE_OVERLAPS if kind == "note-overlap" \
             else MASTER_RUNS if kind == "master-run" else r
         out.append((name, _line(stamp, host, r, task, kind, fields)))

@@ -1,5 +1,5 @@
 // No event is written by a model (ADR 0032; p29-10, ADR 0051). The time-lost ledger's kinds (stopped, lead-entry,
-// suite-started, suite-ended, base-moved) are each emitted by a script under skills/**/scripts or hooks/, never by
+// suite-started, suite-ended, base-moved; p57-4's lead-wait, the Stop hook's) are each emitted by a script under skills/**/scripts or hooks/, never by
 // prose: no skill or doc tells an agent to run `run_record.py emit`. And recording never delays a result a caller waits
 // on: lead-integrate.py verify writes its suite-ended only after the rc and outcome files, and verify-slot.py run only
 // after its slot is released, a heat-stopped run's (_heat_run_ended) too. Session-run work names the model that ran
@@ -8,7 +8,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { read, textFiles } from '../lib/contract-text.mjs'
 
-export const LEDGER_KINDS = ['stopped', 'lead-entry', 'suite-started', 'suite-ended', 'base-moved']
+export const LEDGER_KINDS = ['stopped', 'lead-entry', 'suite-started', 'suite-ended', 'base-moved', 'lead-wait']
 
 // The scripts: every .py and .sh under skills/*/scripts and hooks/.
 const scripts = () => [...textFiles('skills'), ...textFiles('hooks')]
@@ -103,6 +103,18 @@ test('master-run is emitted by reconcile-rollout.py alone, inside _master_locked
   assert.ok(!emits(rr.replace(locked, ''), 'master-run'), 'and nowhere else in the file')
   const md = [...textFiles('skills'), ...textFiles('docs'), ...textFiles('hooks')].filter(({ file }) => file.endsWith('.md'))
   assert.deepEqual(md.filter(({ text }) => /run_record\.py["']?\s+emit\b[^\n]*master-run/.test(text)).map(({ file }) => file), [])
+})
+
+// p57-4: the Mac's sleep log has one writer, machine_times' _sleep_log_add (record-entry off --dry-run, and `next`).
+test('machine-sleep is emitted by reconcile-rollout.py alone, inside _sleep_log_add, never by prose', () => {
+  const by = scripts().filter(({ text }) => emits(text, 'machine-sleep')).map(({ file }) => file)
+  assert.deepEqual(by, ['skills/execute/scripts/reconcile-rollout.py'])
+  const rr = read('skills/execute/scripts/reconcile-rollout.py')
+  const add = defBody(rr, '_sleep_log_add')
+  assert.ok(emits(add, 'machine-sleep'), 'the emit sits inside _sleep_log_add')
+  assert.ok(!emits(rr.replace(add, ''), 'machine-sleep'), 'and nowhere else in the file')
+  const md = [...textFiles('skills'), ...textFiles('docs'), ...textFiles('hooks')].filter(({ file }) => file.endsWith('.md'))
+  assert.deepEqual(md.filter(({ text }) => /run_record\.py["']?\s+emit\b[^\n]*machine-sleep/.test(text)).map(({ file }) => file), [])
 })
 
 // p46-4 (ADR 0079 d9): the arms line is the Reflection's own, written once by reflect.py close before its reflection line.

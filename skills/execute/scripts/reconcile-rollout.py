@@ -525,16 +525,26 @@ Subcommands:
 
   fold-journals  For execute's completion ceremony and every Reflection (p15-3, ADR 0032): `--rollout <note path |
               [[slug]] | slug> [--tasks-dir DIR] [--dry-run]`. Resolves the slug with run_record.normalise_slug and
-              opens the note only for the role-call gate below, so a superseded, dropped or archived rollout folds
-              the same way. Reads the rollout's
+              opens the note only for the role-call and resumed-segment gates below, so a superseded, dropped or
+              archived rollout folds the same way. Reads the rollout's
               Run record: each `run-bound` runId (the last line for a runId wins its journalDir and call) is
               folded from `<journalDir>/<runId>.json` into one `call-journal` line through run_record.emit
               (the module's flock and dedupe; nothing else writes the record): status verbatim; mode = the
               bound call, else the journal's args.mode, else task; tokens / durationMs / agents / startTime
               from totalTokens / durationMs / agentCount / startTime, each kept only when an int >= 0 (else
               dropped with a WARN). A runId already folded with a terminal status is reported `already
-              folded` before its journal is opened (journals are cleaned up after ~30 days); a fold equal to
-              the runId's latest line is `unchanged`. A missing journal, an unsafe runId (a path separator
+              folded` before its journal is opened (journals are cleaned up after ~30 days), unless a resume
+              bound after its latest terminal call-journal line rewrote its journal (p57-4: a resume keeps its
+              runId and rewrites the journal with a new startTime): then the rewritten journal, read silently and
+              shared with the role-call pass (b), whose int startTime matches no terminal call-journal line of
+              that runId folds one more call-journal line for that segment, printed `folded <runId> [[<task>]]
+              <mode> status=<s> ... (resumed segment <startTime>)` in place of `already folded`. That line is
+              written only into the record of a rollout whose engine reads one line per segment
+              (_engine_reads_call_segments: the CALL_SEGMENT_ENGINE line, by the role-call gate's clauses);
+              held back, the call reads `already folded` and the run prints one `no resumed segment for <n>
+              calls: <why>` line, and a later fold writes it once the gate reads True, while the journal is on
+              disk. A fold equal to the runId's latest line (a resumed segment's: that segment's) is
+              `unchanged`. A missing journal, an unsafe runId (a path separator
               or `..`), a relative journalDir, an unreadable or non-object journal, a journal naming another
               runId, no status, or an unparsable record line is one stderr `WARN:` line, and the fold goes
               on. Role calls (p46-2, ADR 0079 decision 8): each terminal journal segment (a terminal status, an int
@@ -554,7 +564,8 @@ Subcommands:
               fold, and then writes only the resumed segment, once the gate reads True (engine-snapshot.md §
               Cross-version state); the run prints one `no role-call for <n> segments: <why>` line. Each segment
               written prints `role-call <runId> [[<task>]] <n> roles (segment
-              <startTime>)` (`would write role-call …` on --dry-run) before the summary line. Ends with
+              <startTime>)` (`would write role-call …` on --dry-run) before the summary line, and the held
+              lines (`no role-call`, then `no resumed segment`) come last before it. Ends with
               `fold-journals: <slug>: N folded, M already folded, K unchanged, W warnings`.
               Exit 0 (warnings included; no record file prints `no run record at <path>`), 1 the events
               directory cannot be resolved or the record cannot be read, 2 usage, a bad slug or the reserved
@@ -604,7 +615,11 @@ Subcommands:
   record-pause  `--rollout <note>` (p15-2): right after a hard pause's hand stamp. Requires `paused:` (else exit
               1). Skips everything (`[no-change]`) while the record shows a pause open; otherwise records `paused
               mode=hard` (at the stamp), `slot-freed outcome=stopped` for each linked in_progress note and, for
-              each lane holder, a merge-hold close and `lane-freed release=halt`. Nothing in the vault changes.
+              each lane holder, a merge-hold close and `lane-freed release=halt`. The paused line carries `awaits`
+              (p57-4, _pause_awaits) when a `## Pause log` entry stamped from 15 minutes before `paused:` to 60
+              after states a wait on another task by a wait phrase before its link (`hold until [[x]] lands`; the
+              rule unfinished-rollout.py's `awaited` reads, the rollout's own queue left out): those tasks' units,
+              at most 8. Nothing in the vault changes.
 
   record-entry  `--rollout <note> --by lachy|stage|watchdog|heartbeat|repair|catch-up
               [--cause usage-limit|dead-lead|watchdog]
@@ -618,10 +633,14 @@ Subcommands:
               catch-up` when it is an Engine catch-up's, by the note's `paused_for` or the open `paused` line's mode;
               `--by catch-up` is the lead's own self-Reinstate at one, p54-14; `stop: hand-over` when it is a Lead
               hand-over's the same way, p55-5: the fresh lead's Reinstate), the open
-              stop, --cause, a boot after the latest live line, a session change but on --by heartbeat, --by
+              stop, --cause, a boot after the latest live line, a refused Login (p57-4: a run of 2 or more 401, 402
+              or 403 API error lines spanning 15 minutes or more in the lead's transcript since the last lead-entry,
+              read only once that entry is 30 minutes old, on any --by), a session change but on --by heartbeat, --by
               watchdog; every boot or sleep before it written first). --session defaults to CLAUDE_CODE_SESSION_ID.
               The Mac's evidence is machine_times: kern.boottime, kern.waketime, and `pmset -g log` at most once per
-              wake (THREAD_MACHINE_TIMES replaces every read). A pause invocation runs none (it is no loop entry). A
+              wake, merged with the Mac's sleep log (p57-4: `<events dir>/machine.jsonl`, which off --dry-run this
+              verb and `next` keep, one machine-sleep line per closed pmset span it lacks, so a sleep outlives
+              pmset's week) (THREAD_MACHINE_TIMES replaces every read). A pause invocation runs none (it is no loop entry). A
               serial, superseded, done or dropped note prints `[skip] <stem>: <why>: no entry recorded` and writes
               nothing, no lease either. Prints one line naming what it wrote (`(dry-run)`: nothing written, no
               lease); a lease it cannot write prints one `lease: warning: …` line on stderr. The lead's arm (p46-2,
@@ -1790,9 +1809,11 @@ integrate call's reconciled `integrated` row and the merge; a hand-back restamps
                     apply). Before idle-slots (p29-10, _record_sleeps): a sleep no entry follows, stopped {cause:
                     mac-sleep, inferred: true, at, wake, calls}, only while the record has a lead-entry, no pause
                     stands and no stop is open, and the Mac's last wake is later than the last lead-entry and the
-                    latest recorded wake.
+                    latest recorded wake; that read keeps the Mac's sleep log too (p57-4, machine.jsonl's
+                    machine-sleep lines, as record-entry's does).
   clear-pause       when it removes `paused:`: paused mode=hard at the stamp when the record has no open pause
-                    (a hard pause whose record-pause never ran; mode=hand-over under a Lead hand-over), then resumed. Removing only
+                    (a hard pause whose record-pause never ran, with record-pause's `awaits`, p57-4; mode=hand-over
+                    under a Lead hand-over, with none), then resumed. Removing only
                     pause_requested records nothing; a refusal (STILL-AWAITING) records nothing.
   await-sign-off    paused mode=sign-off when it stamps, unless the record shows a pause open.
   completion-verify (--run) completion-verify {result, rc, sha, attempt, log, followup?}: one per recorded run, a
@@ -4109,6 +4130,103 @@ def _fold_unit(slug: str, index):
         seen.add(target.lower())
         unit, entry, folded = target, index.get(target.lower()), True
     return unit, entry, folded
+
+
+# ---- the waits a Pause log entry states (ADR 0082; moved here from unfinished-rollout.py, p57-4: one copy) -----------
+
+# A wait a log entry states (unfinished-rollout.py's awaited table, and record-pause's `awaits`): a wikilink a wait phrase
+# introduces, the phrases close step 2 reads in THREAD.md ("until [[x]] lands", "once [[x]] lands", "waits on [[x]]",
+# "waiting for [[x]]"), a run of links joined by `,`, `&`, `and` or `or` included. The engine's own lines name the
+# rollout's own tasks with no such phrase (a sign-off's `awaiting sign-off: [[a]] (gate-pending), [[b]] (depends on
+# [[a]])`, a hard pause's in-flight calls; a room stop holds no link), so a task that leaves the queue is never read from
+# them as a wait.
+WAIT_PHRASE_RE = re.compile(r"\b(?:until|once|(?:wait|waits|waiting)\s+(?:on|for))\s+(?=\[\[)", re.I)
+# A link with the held wait's mark right after it (close step 4's one held form, `waits on [[x]] (held: <why>)`).
+WAIT_LINK_RE = re.compile(r"\[\[([^\]]+?)\]\](?:\s*\(held:\s*([^)]+?)\s*\))?")
+WAIT_JOIN_RE = re.compile(r"\s*(?:,|&|\band\b|\bor\b)\s*(?=\[\[)", re.I)
+# repair § 5's clean defer, on the rollout's `## Notes`: `- <date> repair: [[<slug>]] deferred: <reason>`, matched on the
+# link's target (an alias or a heading after it allowed), as RACE_DECIDED_RE matches its line.
+DEFERRED_RE = re.compile(r"repair:\s*\[\[([^\]|#^\\]+)[^\]]*\]\]\s*deferred\b", re.I)
+# A log section's list item (a `-`, `*`, `+` or numbered line); anything else continues the item above it.
+LOG_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
+# The `## Pause log` entries a hard pause's `awaits` reads (p57-4): those whose first stamp falls from 15 minutes before
+# its `paused:` stamp to 60 minutes after (Chorus's PAUSE_WINDOW numbers), so an entry of another pause is never read.
+PAUSE_ENTRY_WINDOW = (15, 60)
+AWAITS_MAX = 8   # run_record.py's paused `awaits`: 1 to 8 task slugs
+
+
+def _log_entries(text: str):
+    """A log section's entries: each list item with its continuation lines, joined by one space."""
+    out = []
+    for line in text.split("\n"):
+        if LOG_ITEM_RE.match(line) or not out:
+            out.append(line.strip())
+        elif line.strip():
+            out[-1] = f"{out[-1]} {line.strip()}".strip()
+    return [e for e in out if e]
+
+
+def _entry_waits(entry: str):
+    """(slug, held) for each wait one log entry states (WAIT_PHRASE_RE), in order; held is the `<why>` of a
+    `(held: <why>)` right after the link, else None."""
+    out = []
+    for m in WAIT_PHRASE_RE.finditer(entry):
+        link = WAIT_LINK_RE.match(entry, m.end())
+        while link is not None:
+            slug = _wikilink_slug(link.group(1))
+            if slug:
+                out.append((slug, link.group(2)))
+            join = WAIT_JOIN_RE.match(entry, link.end())
+            link = WAIT_LINK_RE.match(entry, join.end()) if join is not None else None
+    return out
+
+
+def _deferred_out(note) -> set:
+    """The lowercased slugs the rollout's `## Notes` records as deferred out of it (repair § 5): his decline."""
+    return {(_wikilink_slug(m.group(1)) or "").lower() for m in DEFERRED_RE.finditer(note.section_text("## Notes"))}
+
+
+def _foreign_waits(waits, stem, linked, note, index):
+    """The (slug, held) of `waits` that are no part of the rollout's own queue: never the rollout itself (`stem`), one
+    of its `linked` tasks ((path, Note) from _scan), a name a fold tombstone resolves to one of them (a tombstone carries
+    no `rollout:`, schedule step 4.5, so a name is checked again once folded, _fold_unit over `index`), or a task its
+    `## Notes` records as `repair: [[<slug>]] deferred` (his decline, which a later read must not undo). In order."""
+    skip = {stem.lower()} | {p.stem.lower() for p, _n in linked} | _deferred_out(note)
+    return [(s, why) for s, why in waits if s.lower() not in skip and _fold_unit(s, index)[0].lower() not in skip]
+
+
+def _pause_awaits(rollout_path, note, tasks_dir, stamp):
+    """A hard pause's `awaits` (p57-4): the tasks the rollout's `## Pause log` says it is held until land. Nothing when
+    `stamp` (its `paused:`) does not parse; else the entries whose first ISO stamp falls in PAUSE_ENTRY_WINDOW around it
+    (an entry with no aware stamp is never read), their waits (_entry_waits) in log order, the rollout's own queue left
+    out (_foreign_waits), each followed through a fold tombstone to its unit (_fold_unit), through
+    run_record.normalise_slug (a refused one dropped), named once, at most AWAITS_MAX."""
+    at = _parse_ts(stamp)
+    if at is None:
+        return []
+    mid = at.timestamp() / 60
+    lo, hi = mid - PAUSE_ENTRY_WINDOW[0], mid + PAUSE_ENTRY_WINDOW[1]
+    waits = []
+    for entry in _log_entries(note.section_text(PAUSE_LOG_SECTION)):
+        m = ISO_STAMP_RE.search(entry)
+        t = _iso_minutes(m.group(0)) if m else None
+        if t is not None and lo <= t <= hi:
+            waits += _entry_waits(entry)
+    if not waits:
+        return []
+    try:
+        linked, index = _scan(rollout_path, tasks_dir)
+    except (OSError, ValueError):
+        return []
+    rr, out = _run_record(), []
+    for slug, _why in _foreign_waits(waits, rollout_path.stem, linked, note, index):
+        try:
+            unit = rr.normalise_slug(_fold_unit(slug, index)[0], "task")
+        except rr.Refused:
+            continue
+        if unit not in out and unit not in rr.RESERVED:
+            out.append(unit)
+    return out[:AWAITS_MAX]
 
 
 def _dep_status(slug: str, index):
@@ -7349,7 +7467,9 @@ def _past_runs(project, rollout_path: Path, rollout_note, index, now) -> dict:
                 if d.get("resumedFrom") is not None:
                     resumed.add(run_id)
             elif d.get("kind") == "call-journal" and d.get("status") in rr.TERMINAL_STATUSES:
-                final[run_id] = d  # the latest terminal line per runId (run_record.py's reader rule)
+                # the runId's latest terminal line. One line is the whole call here: a resumed runId, the only kind
+                # with a line per segment (p57-4), is skipped two lines below
+                final[run_id] = d
         for run_id, d in final.items():
             if run_id in seen or run_id not in bound or run_id in resumed:
                 continue
@@ -10430,6 +10550,14 @@ ROLE_CALL_MODELS_MAX = 8
 ROLE_CALL_ENGINE = 1
 ROLE_CALL_MARK_RE = re.compile(r"^ROLE_CALL_ENGINE = 1$", re.M)
 ROLE_CALL_LACKS = "reads a role-call line as live (it predates p46-2)"
+# The marker _engine_reads_call_segments greps for in an engine's own copy of this file (p57-4): an engine whose
+# reconcile-rollout.py has this exact line reads call-journal lines per (runId, startTime) segment (run_record.py's
+# reader rule, score.py's _journal in the same tree), so fold-journals writes a resumed segment's call-journal line only
+# into the record of a rollout whose engine has it; an older one would read the resumed segment for both Slots
+# (engine-snapshot.md § Cross-version state). Never rename it, change its value or reference it in code.
+CALL_SEGMENT_ENGINE = 1
+CALL_SEGMENT_MARK_RE = re.compile(r"^CALL_SEGMENT_ENGINE = 1$", re.M)
+CALL_SEGMENT_LACKS = "reads one call-journal per runId (it predates p57-4)"
 # The marker _engine_reads_speed_hold greps for in an engine's own copy of this file (p54-13, ADR 0084 d4): an engine
 # whose reconcile-rollout.py has this exact line lets a Speed fix hold go (`next`'s let-go and clean-up, `defer`'s drop,
 # carry's copy of `## Speed fix holds`), so join and `speed-hold apply` write a hold line or a hold's `depends-on:` entry
@@ -10580,12 +10708,13 @@ def _record_lines(path):
     return out, bad
 
 
-def _fold_role_gate(rollout_arg, slug, tasks_dir_arg):
-    """(bool, why): fold-journals may write role-call lines into this rollout's record: _engine_reads_role_call on its
-    note, so a newer root never writes a line the rollout's own older engine would read as live. The note: --rollout's
-    path when it names a file (its tasks dir --tasks-dir, else the folder above the Archive/ it is filed under, else
-    its own folder), else `<slug>.md` in --tasks-dir (the vault's by default) or under its Archive/. No note found is
-    True, as for prove: no engine runs a rollout with no note. A note that cannot be read is False (fails closed)."""
+def _fold_gate(rollout_arg, slug, tasks_dir_arg, reads):
+    """(bool, why): fold-journals may write a kind of line into this rollout's record: `reads` (_engine_reads_role_call
+    for role-call lines, _engine_reads_call_segments for a resumed segment's call-journal line, p57-4) on its note, so a
+    newer root never writes a line the rollout's own older engine would misread. The note: --rollout's path when it
+    names a file (its tasks dir --tasks-dir, else the folder above the Archive/ it is filed under, else its own folder),
+    else `<slug>.md` in --tasks-dir (the vault's by default) or under its Archive/. No note found is True, as for prove:
+    no engine runs a rollout with no note. A note that cannot be read is False (fails closed)."""
     tasks_dir = Path(os.path.expanduser(tasks_dir_arg)) if tasks_dir_arg else None
     raw = rollout_arg.strip()
     path = None
@@ -10605,7 +10734,7 @@ def _fold_role_gate(rollout_arg, slug, tasks_dir_arg):
         note = Note(path)
     except (OSError, ValueError) as e:
         return False, f"rollout note {path} unreadable ({e})"
-    return _engine_reads_role_call(path, note, tasks_dir)
+    return reads(path, note, tasks_dir)
 
 
 def cmd_fold_journals(args) -> int:
@@ -10614,8 +10743,14 @@ def cmd_fold_journals(args) -> int:
     from the same journal; (b) for a runId already terminal whose latest run-bound line (a resume) sits after its last
     role-call line, or after its terminal call-journal when it has none, from the journal the resume rewrote, read
     silently. A (runId, startTime) already in the record writes nothing. Role-call lines are written only when the
-    rollout's engine reads the kind (_fold_role_gate, read once, at the first segment there is to write); else each
-    such segment is counted and one `no role-call` line names why."""
+    rollout's engine reads the kind (_fold_gate with _engine_reads_role_call, read once, at the first segment there is
+    to write); else each such segment is counted and one `no role-call` line names why. p57-4: for a runId already
+    terminal whose latest run-bound sits after its latest terminal call-journal line, the same rewritten journal (read
+    once, silently, shared with (b)) whose int startTime matches no terminal call-journal line of the runId writes that
+    resumed segment's call-journal line (`unchanged` when it equals the segment's latest line), printed `folded ...
+    (resumed segment <startTime>)` in place of `already folded`; only while the rollout's engine reads one line per
+    segment (_fold_gate with _engine_reads_call_segments, read once, at the first such line), else it is counted and
+    one `no resumed segment` line names why. No journal is read for a runId with no later run-bound."""
     rr = _run_record()
     try:
         slug = rr.normalise_slug(args.rollout, "rollout")
@@ -10657,15 +10792,20 @@ def cmd_fold_journals(args) -> int:
                 earlier.setdefault(rid, {})
                 earlier[rid][d["role"]] = earlier[rid].get(d["role"], 0) + f
     terminal, latest = set(), {}
+    seg_latest, terminal_starts = {}, {}  # p57-4: (runId, startTime) -> its latest line; runId -> its terminal starts
     for i, d in enumerate(lines):
         if d.get("kind") == "call-journal" and isinstance(d.get("runId"), str):
             latest[d["runId"]] = d
+            st = rr._segment(d)
+            seg_latest[(d["runId"], st)] = d
             if d.get("status") in rr.TERMINAL_STATUSES:
                 terminal.add(d["runId"])
                 terminal_at[d["runId"]] = i
+                terminal_starts.setdefault(d["runId"], set()).add(st)
 
-    folded = already = unchanged = warnings = held = 0
-    gate = []  # [(bool, why)]: _fold_role_gate, read once, at the first segment there is to write
+    folded = already = unchanged = warnings = held = seg_held = 0
+    gate = []  # [(bool, why)]: _fold_gate for role-call, read once, at the first segment there is to write
+    seg_gate = []  # [(bool, why)]: _fold_gate for a resumed segment's call-journal (p57-4), read once likewise
 
     def warn(msg):
         nonlocal warnings
@@ -10711,6 +10851,59 @@ def cmd_fold_journals(args) -> int:
         jmode = _journal_args(journal).get("mode")
         return b.get("call") or (jmode if isinstance(jmode, str) and jmode else "task")
 
+    def journal_fields(run_id, who, b, journal):
+        """(mode, the call-journal fields) of a journal, as today's fold writes them; a bad int is WARNed and dropped."""
+        mode = call_of(b, journal)
+        fields = {"runId": run_id, "status": journal.get("status"), "mode": mode}
+        for key, field in JOURNAL_INTS:
+            if key not in journal:
+                continue
+            v = journal[key]
+            if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
+                fields[field] = v
+            else:
+                warn(f"{who}: {key} {v!r} is not an integer >= 0; dropped from the fold")
+        return mode, fields
+
+    def same_as(prev, task, fields):
+        """The writer's own test (_same_fold): the kind fields and task, ts and host aside."""
+        return prev is not None and prev.get("task") == task and \
+            {k: v for k, v in prev.items() if k not in rr.COMMON} == fields
+
+    def describe(who, mode, fields):
+        nums = " ".join(f"{k}={fields[k]}" for k in ("tokens", "durationMs", "agents") if k in fields)
+        return f"{who} {mode} status={fields['status']}" + (f" {nums}" if nums else "")
+
+    def fold_segment(run_id, b, journal):
+        """p57-4: a terminal runId's resumed segment, from the journal its resume rewrote: True when it printed its own
+        line (folded, would fold or unchanged), False for `already folded` (no int startTime or no status, a segment
+        already terminal, the gate holding it back, or a write the record refused)."""
+        nonlocal folded, unchanged, seg_held
+        task, who = b.get("task"), f"{run_id} [[{b.get('task')}]]"
+        start, status = rr._segment(journal), journal.get("status")
+        if start is None or not isinstance(status, str) or not status or start in terminal_starts.get(run_id, ()):
+            return False
+        mode, fields = journal_fields(run_id, who, b, journal)
+        if same_as(seg_latest.get((run_id, start)), task, fields):
+            print(f"unchanged {run_id}")
+            unchanged += 1
+            return True
+        if not seg_gate:
+            seg_gate.append(_fold_gate(args.rollout, slug, args.tasks_dir, _engine_reads_call_segments))
+        if not seg_gate[0][0]:
+            seg_held += 1
+            return False
+        desc = f"{describe(who, mode, fields)} (resumed segment {start})"
+        if args.dry_run:
+            print(f"would fold {desc}")
+        elif rr.emit(slug, "call-journal", task, fields):
+            print(f"folded {desc}")
+        else:
+            warn(f"{who}: the run record refused or could not write the fold (see run_record above)")
+            return False
+        folded += 1
+        return True
+
     def write_roles(run_id, b, journal):
         """One journal segment's role-call lines (_role_calls), through run_record.emit; nothing for a segment
         _role_segment cannot read, or one the record holds already, and nothing but a count while the rollout's engine
@@ -10724,7 +10917,7 @@ def cmd_fold_journals(args) -> int:
         if not calls:
             return
         if not gate:
-            gate.append(_fold_role_gate(args.rollout, slug, args.tasks_dir))
+            gate.append(_fold_gate(args.rollout, slug, args.tasks_dir, _engine_reads_role_call))
         if not gate[0][0]:
             held += 1
             return
@@ -10745,13 +10938,16 @@ def cmd_fold_journals(args) -> int:
         task = b.get("task")
         who = f"{run_id} [[{task}]]"
         if run_id in terminal:
-            print(f"already folded {who}")
-            already += 1
-            # (b) a resume after the call's last fold: its rewritten journal's segment, read silently.
-            if bound_at[run_id] > role_at.get(run_id, terminal_at[run_id]):
-                journal, _jpath = read_journal(run_id, b, quiet)
-                if journal is not None:
-                    write_roles(run_id, b, journal)
+            # a resume after the call's last fold: its rewritten journal, read once and silently, gives the resumed
+            # segment's call-journal line (p57-4) and (b) its role-call lines
+            resumed = bound_at[run_id] > terminal_at[run_id]
+            roles = bound_at[run_id] > role_at.get(run_id, terminal_at[run_id])
+            journal = read_journal(run_id, b, quiet)[0] if resumed or roles else None
+            if not (resumed and journal is not None and fold_segment(run_id, b, journal)):
+                print(f"already folded {who}")
+                already += 1
+            if roles and journal is not None:
+                write_roles(run_id, b, journal)
             continue
         journal, jpath = read_journal(run_id, b, warn)
         if journal is None:
@@ -10761,25 +10957,12 @@ def cmd_fold_journals(args) -> int:
             warn(f"{who}: the journal {jpath} has no status; skipped")
             continue
 
-        mode = call_of(b, journal)
-        fields = {"runId": run_id, "status": status, "mode": mode}
-        for key, field in JOURNAL_INTS:
-            if key not in journal:
-                continue
-            v = journal[key]
-            if isinstance(v, int) and not isinstance(v, bool) and v >= 0:
-                fields[field] = v
-            else:
-                warn(f"{who}: {key} {v!r} is not an integer >= 0; dropped from the fold")
-
-        prev = latest.get(run_id)  # the writer's own test (_same_fold): the kind fields and task, ts and host aside
-        if prev is not None and prev.get("task") == task and \
-                {k: v for k, v in prev.items() if k not in rr.COMMON} == fields:
+        mode, fields = journal_fields(run_id, who, b, journal)
+        if same_as(latest.get(run_id), task, fields):
             print(f"unchanged {run_id}")
             unchanged += 1
             continue
-        nums = " ".join(f"{k}={fields[k]}" for k in ("tokens", "durationMs", "agents") if k in fields)
-        desc = f"{who} {mode} status={status}" + (f" {nums}" if nums else "")
+        desc = describe(who, mode, fields)
         if args.dry_run:
             print(f"would fold {desc}")
             folded += 1
@@ -10795,6 +10978,9 @@ def cmd_fold_journals(args) -> int:
 
     if held:
         print(f"no role-call for {held} segment{'s' if held != 1 else ''}: {gate[0][1]} "
+              "(engine-snapshot.md § Cross-version state)")
+    if seg_held:
+        print(f"no resumed segment for {seg_held} call{'s' if seg_held != 1 else ''}: {seg_gate[0][1]} "
               "(engine-snapshot.md § Cross-version state)")
     verb = "would fold" if args.dry_run else "folded"
     print(f"fold-journals: {slug}: {folded} {verb}, {already} already folded, {unchanged} unchanged, "
@@ -10915,7 +11101,15 @@ def _record_state(rollout):
 
 ENTRY_BYS = ("lachy", "stage", "watchdog", "heartbeat", "repair", "catch-up")   # record-entry --by
 ENTRY_CAUSES = ("usage-limit", "dead-lead", "watchdog")                 # record-entry --cause
-OPEN_STOP_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "halt", "watchdog")  # a stop an entry resumes from
+OPEN_STOP_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "halt", "watchdog",   # a stop an entry resumes from
+                    "login-refused")
+# p57-4: a refused Login (run_record.py's stop model). An API error line of these statuses in the lead's transcript is a
+# refusal; 429 and 5xx are a limit or an outage, never read. record-entry reads the transcript only when the last
+# lead-entry is REFUSED_GATE old or more (more than one heartbeat tick, so a normal tick reads none), and infers the stop
+# only from a run of 2 or more refusals spanning REFUSED_MIN or more (a single blip infers nothing).
+REFUSED_STATUSES = (401, 402, 403)
+REFUSED_GATE = timedelta(minutes=30)
+REFUSED_MIN = timedelta(minutes=15)
 CALL_KINDS = ("task", "revise", "integrate", "resume")                  # run-bound's `call`
 # A line that is no sign of the lead's life: the night record (written at a later `next`), a suite-ended (an orphaned
 # suite can outlive its lead), a call-journal and a role-call (folded at completion or by a Reflection, at fold time)
@@ -11135,13 +11329,73 @@ def _machine_override(raw, since):
     return out
 
 
-def machine_times(since, now=None):
+def _sleep_log():
+    """The Mac's sleep log (run_record.py's machine-sleep, p57-4) as one span per wake, the earliest `at` winning:
+    {wake: at}, aware UTC. A missing file reads as empty; one that cannot be read raises (the caller's to catch)."""
+    rr = _run_record()
+    path = os.path.join(rr.events_dir(), rr.MACHINE + ".jsonl")
+    out = {}
+    try:
+        lines, _bad = _record_lines(path)
+    except FileNotFoundError:
+        return out
+    for d in lines:
+        if d.get("kind") != "machine-sleep":
+            continue
+        at, wake = _away_stamp(d.get("at"))[0], _away_stamp(d.get("wake"))[0]
+        if at is None or wake is None or at > wake:
+            continue
+        at, wake = at.astimezone(timezone.utc), wake.astimezone(timezone.utc)
+        if wake not in out or at < out[wake]:
+            out[wake] = at
+    return out
+
+
+def _sleep_log_add(spans):
+    """Write one machine-sleep line per closed span of pmset's whole log whose wake the sleep log does not hold yet
+    (p57-4). Never raises: a log that cannot be read or written changes nothing."""
+    try:
+        held = _sleep_log()
+        rr = _run_record()
+        for s, w in spans:
+            if w not in held:
+                rr.emit(None, "machine-sleep", None, {"at": _zms(s), "wake": _zms(w)})
+                held[w] = s
+    except Exception:  # noqa: BLE001 — the log is a backstop, never a verb's failure
+        pass
+
+
+def _sleep_log_merge(cur, since):
+    """pmset's spans this read (`cur`) with the sleep log's (p57-4): each logged span whose wake is after `since`; one
+    within SAME_WAKE of a `cur` span's wake is that sleep (its wake `cur`'s, its at the earlier); any other is added;
+    sorted by start. A log that cannot be read leaves `cur` as it is."""
+    try:
+        logged = _sleep_log()
+    except Exception:  # noqa: BLE001
+        return cur
+    out = [list(x) for x in cur]
+    for w, a in sorted(logged.items()):
+        if since is not None and not w > since:
+            continue
+        same = next((x for x in out if abs(x[1] - w) <= SAME_WAKE), None)
+        if same is not None:
+            same[0] = min(same[0], a)
+        else:
+            out.append([a, w])
+    return sorted((s, w) for s, w in out)
+
+
+def machine_times(since, now=None, log=False):
     """The Mac's own evidence of a stop no process lived to log: {boot, wake, sleeps: [(S, W)]}, aware UTC (run_record's
     stop model; ADR 0051). boot is kern.boottime; wake kern.waketime, the cheap gate: with none, or one not after
     `since`, sleeps is [] and pmset is never read. Otherwise `pmset -g log` (PMSET_TIMEOUT) through sleep_spans, since
     kern.sleeptime is only the last sleep (a Power Nap cycle's, often); when pmset fails or finds no span, one span
-    (kern.sleeptime, wake) when it is earlier. Evidence after `now` is dropped. THREAD_MACHINE_TIMES replaces every
-    read."""
+    (kern.sleeptime, wake) when it is earlier. p57-4, the Mac's sleep log (run_record.py's machine-sleep, which
+    outlives pmset's week): with `log` (record-entry off --dry-run, and `next`'s _record_sleeps) and text from pmset,
+    each closed span of its whole log the sleep log lacks is written (_sleep_log_add); and the sleeps returned are
+    pmset's merged with the log's (_sleep_log_merge: one span per wake, after `since`). Each step that reads or writes
+    the log is wrapped, so a log that cannot be read or written changes nothing. Evidence after `now` is dropped.
+    THREAD_MACHINE_TIMES replaces every read, the sleep log's included."""
     raw = os.environ.get(MACHINE_TIMES_ENV)
     if raw is not None:
         out = _machine_override(raw, since)
@@ -11155,9 +11409,12 @@ def machine_times(since, now=None):
                 text = p.stdout if p.returncode == 0 else ""
             except (OSError, subprocess.SubprocessError, ValueError):
                 text = ""
-            out["sleeps"] = sleep_spans(text, since, wake)
-            if not out["sleeps"] and slept is not None and slept < wake:
-                out["sleeps"] = [(slept, wake)]
+            cur = sleep_spans(text, since, wake)
+            if not cur and slept is not None and slept < wake:
+                cur = [(slept, wake)]
+            if log and text:
+                _sleep_log_add(sleep_spans(text, None, None))
+            out["sleeps"] = _sleep_log_merge(cur, since)
     if now is not None:
         if out["boot"] is not None and out["boot"] > now:
             out["boot"] = None
@@ -11394,11 +11651,79 @@ def _stop_fields(cause, at, lines, **more):
     return fields
 
 
+def _transcript_refusals(path):
+    """The Login refusals a session transcript holds, in file order: [(ts, text)], ts an aware datetime, or None when
+    the file cannot be read. A refusal is a line that parses to an object with `type` "assistant", `isApiErrorMessage`
+    true, no `isSidechain: true`, an `apiErrorStatus` in REFUSED_STATUSES and a timestamp with an offset or Z; its text
+    the message's text, folded to one line and cut to run_record's 200. A byte prefilter picks the candidate lines
+    (_transcript_marks' pattern), so a quoted line or a torn last line is none."""
+    out = []
+    try:
+        with open(path, "rb") as f:
+            for raw in f:
+                if b"isApiErrorMessage" not in raw:
+                    continue
+                try:
+                    d = json.loads(raw)
+                except (ValueError, RecursionError):
+                    continue
+                status = d.get("apiErrorStatus") if isinstance(d, dict) else None
+                if not (isinstance(d, dict) and d.get("type") == "assistant" and d.get("isApiErrorMessage") is True
+                        and d.get("isSidechain") is not True and not isinstance(status, bool)
+                        and status in REFUSED_STATUSES):
+                    continue
+                ts = _away_stamp(d.get("timestamp"))[0]
+                if ts is None:
+                    continue
+                msg = d.get("message") if isinstance(d.get("message"), dict) else {}
+                content = msg.get("content")
+                if isinstance(content, str):
+                    parts = [content]
+                elif isinstance(content, list):
+                    parts = [c["text"] for c in content if isinstance(c, dict) and isinstance(c.get("text"), str)]
+                else:
+                    parts = []
+                text = " ".join(" ".join(parts).split())[:200] or " ".join(str(d.get("error") or "").split())[:200]
+                out.append((ts, text or "the Login was refused"))
+    except OSError:
+        return None
+    return out
+
+
+def _login_refusals(st, session, now):
+    """(at, text) of a refused Login this entry resumes from (run_record.py's stop model, p57-4), else None. Only when
+    the record has a lead-entry and `now` is REFUSED_GATE or more after it, so a normal heartbeat tick opens no
+    transcript. It reads the transcripts of the last lead-entry's session and of the entering `session`, each only when
+    _session_ok holds (a record's session is a free string, never put in a glob unchecked) and _session_transcript
+    finds exactly one file; keeps the refusals after the last lead-entry and at or before now; takes L', the latest
+    live line before the last refusal (else the last lead-entry), and the run as the refusals after L'. A run of 2 or
+    more spanning REFUSED_MIN or more gives its first refusal and that one's text."""
+    entry = st["entry"]
+    if entry is None or now - entry < REFUSED_GATE:
+        return None
+    found = []
+    for sid in dict.fromkeys(x for x in (st["session"], session) if x):
+        if not _session_ok(sid):
+            continue
+        path = _session_transcript(sid)[0]
+        found += (_transcript_refusals(path) if path is not None else None) or []
+    found = sorted((t, text) for t, text in found if entry < t <= now)
+    if not found:
+        return None
+    floor = _live_before(st["live"], found[-1][0]) or entry
+    run = [r for r in found if r[0] > floor]
+    if len(run) < 2 or run[-1][0] - run[0][0] < REFUSED_MIN:
+        return None
+    return run[0]
+
+
 def cmd_record_entry(args) -> int:
     """The lead's entry into its loop (execute § 4.5 *Run record*): every stop the record does not hold yet, then one
     lead-entry (run_record.py's stop model). Step 1, the gap stop G this entry resumes from, first match: a pause that
     stands (no line; the entry says stop: pause); the open stop; --cause (inferred at L, the latest live line); a boot
-    that passes the window test after L (mac-restart at L); a session other than the last lead-entry's, both known,
+    that passes the window test after L (mac-restart at L); a refused Login (p57-4, _login_refusals: a run of refusals
+    in the lead's transcript since the last lead-entry, on any --by; login-refused at the run's first refusal, with its
+    text as reason); a session other than the last lead-entry's, both known,
     unless --by heartbeat (dead-lead at L: a tick runs in the live lead's own cron, so the session it differs from is
     another session's entry, never a dead lead's); --by watchdog (watchdog at L). Step 2: every boot or sleep that
     passes the window test, that G did not take and that starts before G's start (or with no G) is written first, in
@@ -11441,7 +11766,7 @@ def cmd_record_entry(args) -> int:
     st = _stop_state(lines)
     live = st["live"]
     last_live = live[-1] if live else None
-    mt = machine_times(st["entry"] or (live[0] if live else now), now)
+    mt = machine_times(st["entry"] or (live[0] if live else now), now, log=not args.dry_run)  # p57-4: the sleep log
     boot, sleeps = _evidence(st, mt, now)
     gap = None   # {stop, start, fields (a new stopped line) or None}
     pause, pause_start = _pause_stands(note, lines)
@@ -11456,17 +11781,25 @@ def cmd_record_entry(args) -> int:
         o = st["open"][-1]
         gap = {"stop": o["cause"], "start": _away_stamp(o.get("at"))[0] or _rec_ts(o), "fields": None}
     elif last_live is not None:
+        restart = boot is not None and boot > last_live
+        refused = None if args.cause or restart else _login_refusals(st, session, now)
         if args.cause:
             gap = {"stop": args.cause, "fields": _stop_fields(args.cause, last_live, lines)}
-        elif boot is not None and boot > last_live:
+        elif restart:
             gap = {"stop": "mac-restart", "fields": _stop_fields("mac-restart", last_live, lines, boot=boot)}
             boot = None   # G took it
+        elif refused is not None:
+            # p57-4: a refused Login, on any --by (a heartbeat's included: the ticks themselves were the refused calls),
+            # from the run's first refusal
+            fields = _stop_fields("login-refused", refused[0], lines)
+            fields["reason"] = refused[1]
+            gap = {"stop": "login-refused", "start": refused[0], "fields": fields}
         elif session and st["session"] and session != st["session"] and args.by != "heartbeat":
             # A tick runs in the live lead's own cron: a session change it sees is another session's entry, no death.
             gap = {"stop": "dead-lead", "fields": _stop_fields("dead-lead", last_live, lines)}
         elif args.by == "watchdog":
             gap = {"stop": "watchdog", "fields": _stop_fields("watchdog", last_live, lines)}
-        if gap is not None and gap["fields"] is not None:
+        if gap is not None and gap["fields"] is not None and "start" not in gap:
             gap["start"] = last_live
     earlier = []
     inside = lambda t: gap is not None and (gap["start"] is None or t >= gap["start"])  # noqa: E731
@@ -11548,7 +11881,7 @@ def _record_sleeps(rollout, note, now, args):
         if st["entry"] is None or st["open"] or _pause_stands(note, lines)[0]:
             return
         since = max(t for t in (st["entry"], st["wake"]) if t is not None)
-        mt = machine_times(since, now)
+        mt = machine_times(since, now, log=True)   # p57-4: `next` keeps the Mac's sleep log too (off --dry-run)
         if mt["wake"] is None or mt["wake"] <= since:
             return
         for s, w in _evidence(st, mt, now)[1]:
@@ -11565,7 +11898,7 @@ def _record_sleeps(rollout, note, now, args):
 
 # The stop causes during which the calls in flight do not run (run_record.py's stop model: a usage limit, a dead lead,
 # a Mac restart and a Watchdog recovery kill them, a sleep suspends them). A halt carries them on, so it is no stall.
-STALL_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "mac-sleep", "watchdog")
+STALL_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "mac-sleep", "watchdog", "login-refused")
 STOP_ENDS = ("lead-entry", "paused")                            # a stop ends at the next of these, or a non-sleep stop
 STOP_FALLBACK_ENDS = ("slot-taken", "lane-taken", "run-bound")  # ... with none of those, at the next of these
 # A gap in the integrate call's journal shorter than this is the call's own launch or an agent hand-over (the stamp
@@ -13735,8 +14068,13 @@ def cmd_record_pause(args) -> int:
         print(f"{ro}: pause already recorded [no-change]")
         return 0
     at = _parse_ts(stamp)
-    _event(ro, "paused", None, {"mode": "hard"}, args, ts=at.isoformat() if at else None)
-    freed = _record_hard_stop(ro, rollout_path, Path(os.path.expanduser(args.tasks_dir)), args, state)
+    tasks_dir = Path(os.path.expanduser(args.tasks_dir))
+    fields = {"mode": "hard"}
+    awaits = _pause_awaits(rollout_path, rollout_note, tasks_dir, stamp)  # p57-4: the tasks his pause waits on
+    if awaits:
+        fields["awaits"] = awaits
+    _event(ro, "paused", None, fields, args, ts=at.isoformat() if at else None)
+    freed = _record_hard_stop(ro, rollout_path, tasks_dir, args, state)
     print(f"{ro}: hard pause recorded ({', '.join(freed) or 'nothing in flight'})"
           + (" (dry-run)" if args.dry_run else ""))
     return 0
@@ -19548,8 +19886,11 @@ def cmd_clear_pause(args) -> int:
         state = _record_state(path.stem)
         if state is None or not state["paused"]:
             at = _parse_ts(stamp)
-            _event(path.stem, "paused", None, {"mode": HAND_OVER if handing_over else "hard"}, args,
-                   ts=at.isoformat() if at else None)
+            fields = {"mode": HAND_OVER if handing_over else "hard"}
+            awaits = [] if handing_over else _pause_awaits(path, note, Path(os.path.expanduser(args.tasks_dir)), stamp)
+            if awaits:
+                fields["awaits"] = awaits  # p57-4: as record-pause would have written it
+            _event(path.stem, "paused", None, fields, args, ts=at.isoformat() if at else None)
         _event(path.stem, "resumed", None, None, args)
     if note.dirty:
         print(("pause cleared (paused/paused_for removed; his pause_requested kept)" if his_request
@@ -20959,9 +21300,19 @@ def _engine_reads_role_call(rollout_path, rollout_note, tasks_dir):
     the ROLE_CALL_ENGINE line), by _engine_reads_carried's four clauses: no note -> True; finished -> True (no lead of
     it reads its record again, and a Reflection reads it from its own root); unstamped -> the marker in the root an
     unstamped note runs on; stamped -> the marker in its snapshot's copy (a missing one fails closed). fold-journals'
-    gate (_fold_role_gate)."""
+    gate (_fold_gate)."""
     return _engine_reads(rollout_path, rollout_note, tasks_dir, ROLE_CALL_MARK_RE, ROLE_CALL_LACKS,
                          lambda path: _unstamped_verdict(path, ROLE_CALL_MARK_RE, ROLE_CALL_LACKS))
+
+
+def _engine_reads_call_segments(rollout_path, rollout_note, tasks_dir):
+    """(bool, why): the engine that runs this rollout reads call-journal lines per (runId, startTime) segment (its copy
+    has the CALL_SEGMENT_ENGINE line, p57-4), by _engine_reads_carried's four clauses: no note -> True; finished -> True
+    (no lead of it reads its record again, and a Reflection reads it from its own root); unstamped -> the marker in the
+    root an unstamped note runs on; stamped -> the marker in its snapshot's copy (a missing one fails closed).
+    fold-journals' resumed-segment gate (_fold_gate)."""
+    return _engine_reads(rollout_path, rollout_note, tasks_dir, CALL_SEGMENT_MARK_RE, CALL_SEGMENT_LACKS,
+                         lambda path: _unstamped_verdict(path, CALL_SEGMENT_MARK_RE, CALL_SEGMENT_LACKS))
 
 
 def _engine_reads_take_out(rollout_path, rollout_note, tasks_dir):

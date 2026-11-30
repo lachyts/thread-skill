@@ -42,7 +42,10 @@ The model. The ledger prices the hours each cause class cost, ranked by cause, n
   (score.py's open-interval flags, and one per open stop).
 - Pauses. Lachy's own pause (`paused` mode soft or hard .. `resumed`) is subtracted from every class and reported in
   `other` as `pause`. A sign-off pause is not his pause: run_record's catalogue and ADR 0034 make it the queue closed with
-  only gates left, so it is priced as stalls/gate.
+  only gates left, so it is priced as stalls/gate. A hard pause whose `paused` line carries `awaits` (p57-4: held until
+  the named tasks land, as its Pause log entry says) is subtracted from every class exactly as his pause is, and
+  reported in `other` as `dependency`, never `pause` and never a `pause` lead. Window: each pause's part inside the
+  live span alone.
 - The absent lead (p57-1). A sign of the lead's life is any record line but NOT_LIVE_KINDS and an inferred `stopped`
   line, a line stamped at its call's end counting at its `reconciledAt` when that is later: run_record's stop model, as
   reconcile-rollout.py's _stop_state reads it (its NOT_LIVE_KINDS is the one copy; tests/reflect-ledger.test.mjs pins
@@ -73,6 +76,9 @@ The model. The ledger prices the hours each cause class cost, ranked by cause, n
   before --since bound a silence and a stop there as here, no line after --until does, so an inferred stop written
   after --until is not read by it and a re-score at one --until reads the same whatever was written later. A record
   from before p29-10 has no heartbeat lines, so any 40 minutes with no line in a holding reads as an absent lead.
+- Login refusals (p57-4): a `login-refused` stop (record-entry's, inferred from the lead's transcript) is a stop like
+  any other, priced stalls/login-refused over its span, which also covers the absent lead's silence there; window: its
+  part inside the live span alone.
 - Precedence for rollout hours, first match: stops (a mac-sleep owns its overlap with another stop); the sign-off pause;
   the holds (git-env, then merge, then race); the lane and the not-running remainder's labels, each less the absent
   lead's silences where it prices them (the lane, and a stretch a Mac-wide hold marker labels).
@@ -81,7 +87,7 @@ The classes are ADR 0051's six (run_record.py's TIME_LOST_CLASSES and per-class 
 keyed by the record's own values where one fits:
 
 - stalls, by cause:
-  - stop spans of dead-lead, mac-restart, mac-sleep and watchdog;
+  - stop spans of dead-lead, mac-restart, mac-sleep, watchdog and login-refused;
   - halt spans, split by HALT_WAITS on the halt's reason prefix (execute § 7's wording, which hooks/rollout-stop-driver.py
     writes verbatim): `nothing can start:` is a wait on set-aside tasks, classed by the wait's mover (below); `RACE
     undecided:` and `UNVERIFIED undecided:` go to hold-race; `git-env trip:` and `git-env canary failed` to hold-git-env;
@@ -91,12 +97,18 @@ keyed by the record's own values where one fits:
   - the holds hold-git-env, hold-merge and hold-race, paired by Score.pair, priced in full (Slots running or not: they hold
     the lane), less stops and pauses;
   - the not-running remainder: the live span less running time, the lane holdings, stops, pauses and holds, labelled,
-    first match, by score.py's lead-absent and never-finished gaps, then by the idle-slots markers on score.py's rule (the
+    first match, by score.py's lead-absent and never-finished gaps, then the completion suites' carve (above), then the
+    lead's own waits (p57-4, own_waits(): a `lead-wait` line whose reason is no engine wait, RR.engine_wait, opens one
+    at its ts, ending at the first later lead-wait of another reason or none, RR.LEAD_WAIT_ENDS line or stop span start,
+    else at the reading's end; its part here is stalls/question, flagged with the reason; window: its bounds come from
+    the whole record, as a stop span's do, and only its part inside the live span is priced), then by the idle-slots
+    markers on score.py's rule (the
     first marker in a stretch labels it from its start; a change of reason splits it), a stretch a Mac-wide hold marker
     (ABSENT_MARKERS) labels less the absent lead's silences, which are stalls/lead-absent: hold-trickle and hold-away-cap
     (and a hold-merge, hold-git-env or hold-race marker no hold pairs) are stalls; awaiting-hand-back is classed by the
     wait's mover; hold-heat is load; hold-quota (p36-7, the quota hold) is quota-bound; the rest are `other`; no marker at all is stalls/unexplained: a live rollout with
-    nothing running and no recorded cause, the audit's first lead, and where a lead's own unrecorded question shows.
+    nothing running and no recorded cause, the audit's first lead; an own wait a `lead-wait` records is stalls/question,
+    and one never recorded still shows here.
 - The wait's mover (run_record's idle-slots rule): the first slot-taken after the wait's start whose start is revise,
   hand-back or resume, or (p39-14, ADR 0070 d5) a `take-out` line whose cause is not `dependant`, whichever comes first up
   to the reading's end. A take-out ends it as stalls/take-out, unflagged: the engine took the task out, nobody was asked. A
@@ -130,7 +142,8 @@ keyed by the record's own values where one fits:
   set-aside: the Slot hours of a plan thrown away. needs-human is no class of its own: a question throws no work away,
   and it holds rollout hours only when nothing else can run, which is exactly when its halt or wait is stalls/question.
 - other (unranked, never a Watch): pause, pause-drain, dependency, solo, queue-tail, hold-last-start (less the absent
-  lead's silences), hold-pr, revise, hold-surface (a surface wait, P41-3), catch-up and catch-up-drain (an Engine
+  lead's silences), hold-pr, revise, completion-verify (a completion suite's run, below), hold-surface (a surface wait,
+  P41-3), catch-up and catch-up-drain (an Engine
   catch-up's pause and its drain's idle Slots, p54-14: the engine's own move, never his pause; the catch-up pause is
   subtracted wherever his is, as one `own`, and only its add is split out of `pause`), hand-over and hand-over-drain (a
   Lead hand-over's pause, from its `paused` line of mode hand-over to the `resumed` its fresh lead's Reinstate writes,
@@ -138,8 +151,13 @@ keyed by the record's own values where one fits:
   one `own`, its add split out of `pause`, both held to the window as every pause is).
 
 A suite runs from its suite-started to its suite-ended (or its seconds before a suite-ended with no start); one with no
-end is priced 0 and counted (`suite-unfinished`). Completion suites belong to no class. Which records are read: every
-record whose live span reaches the window, a stopped rollout with no line in the window included, a serial chain's aside.
+end is priced 0 and counted (`suite-unfinished`). A completion suite (p57-4) is priced as any suite is: its verify-slot
+wait is load/slot-wait and a heat or timeout run load/<outcome>; and in the not-running remainder, before any label (after
+the lead-absent and never-finished gaps), its run there is other/completion-verify (a heat or timeout run only leaves the
+remainder, load already) and its wait there leaves the remainder (load already), so the lead's own last verify after the
+last merge is never stalls/unexplained. Window: a suite's run and wait are priced only where they meet the live span. Which
+records are read: every record whose live span reaches the window, a stopped rollout with no line in the window included,
+a serial chain's aside.
 
 Ranking, top and streak. The ranking is by milliseconds, ties broken by TIME_LOST_CLASSES' order (a tie at the top is
 flagged); the top is the first class with hours above zero, else null; the streak is the run of consecutive `record`
@@ -597,6 +615,35 @@ def not_live(lines, hi):
     return union(silences(lines, hi, stops, pair_suites(lines)) + [(s["start"], s["end"]) for s in stops])
 
 
+def own_waits(lines, hi):
+    """p57-4: the lead's own waits its `lead-wait` lines record, [(a, b, reason)] in start order, over the whole record
+    and to hi (the module docstring's rule). Each lead-wait whose reason is non-empty and no engine wait opens one at its
+    ts (RR.engine_wait is read again here, though the hook writes no engine wait, so a line written before a prefix
+    joined WAIT_REASONS re-reads right); a later line of the same reason while it stands is the same wait. It ends at
+    the first later lead-wait of another reason or none (the closing form), RR.LEAD_WAIT_ENDS line, or stop span start
+    at or after it (stop_spans), else at hi."""
+    starts = [x["start"] for x in stop_spans(lines, hi)]
+    out = []
+    for i, (t, _n, d) in enumerate(lines):
+        if d.get("kind") != "lead-wait":
+            continue
+        reason = d["reason"].strip() if isinstance(d.get("reason"), str) else ""
+        if not reason or RR.engine_wait(reason) or (out and out[-1][2] == reason and out[-1][0] <= t < out[-1][1]):
+            continue
+        end = hi
+        for t2, _n2, d2 in lines[i + 1:]:
+            kind = d2.get("kind")
+            r2 = d2.get("reason")
+            other = kind == "lead-wait" and (r2.strip() if isinstance(r2, str) else "") != reason
+            if kind in RR.LEAD_WAIT_ENDS or other:
+                end = t2
+                break
+        end = min([end] + [x for x in starts if x >= t])
+        if end > t:
+            out.append((t, end, reason))
+    return out
+
+
 # ---- one rollout ---------------------------------------------------------------------------------------------------
 
 class Measure:
@@ -663,11 +710,14 @@ def measure(slug, lines, since, until, is_live):
     # does a Lead hand-over's (p55-5).
     catchup = win([(p["start"], p["end"]) for p in sc.pauses if p["mode"] == "catch-up"])
     handover = win([(p["start"], p["end"]) for p in sc.pauses if p["mode"] == "hand-over"])
-    his = subtract(subtract(own, catchup), handover)
+    # p57-4: a hard pause held until named tasks land (its `awaits`) is a dependency wait; it stays in `own` too
+    awaiting = win([(p["start"], p["end"]) for p in sc.pauses if p["mode"] == "hard" and p.get("awaits")])
+    his = subtract(subtract(subtract(own, catchup), handover), awaiting)
     m.add("other", "pause", his)
     m.lead("pause", his)
     m.add("other", "catch-up", catchup)
     m.add("other", "hand-over", handover)
+    m.add("other", "dependency", awaiting)
 
     def clean(iv):
         return subtract(win(iv), own)
@@ -732,8 +782,6 @@ def measure(slug, lines, since, until, is_live):
             m.add("rework", "race", iv)
             rework += iv
     for su in suites:
-        if su["by"] == "completion":
-            continue  # a completion suite belongs to no class
         m.add("load", "slot-wait", clean(wait_span(su)))
         if su["outcome"] in ("heat", "timeout"):
             m.add("load", su["outcome"], clean(run_span(su)))
@@ -768,6 +816,23 @@ def measure(slug, lines, since, until, is_live):
             m.add("stalls", kind, iv)
             if kind == "lead-absent":
                 m.lead(kind, iv)
+            rest = subtract(rest, iv)
+    # p57-4: a completion suite's run left in the remainder is other/completion-verify (a heat or timeout run is load
+    # already) and its verify-slot wait there is load already: both leave the remainder before any label
+    for su in suites:
+        if su["by"] != "completion":
+            continue
+        run = intersect(rest, run_span(su))
+        if su["outcome"] not in ("heat", "timeout"):
+            m.add("other", "completion-verify", run)
+        rest = subtract(rest, run + intersect(rest, wait_span(su)))
+    # p57-4: the lead's own waits a lead-wait records, over the whole record: their part of the remainder is
+    # stalls/question, flagged with the reason, before any marker labels it
+    for a, b, reason in own_waits(lines, hi):
+        iv = intersect(rest, [(a, b)])
+        if iv:
+            m.add("stalls", "question", iv)
+            m.flag("the lead's own wait at %s (%s): stalls/question" % (fmt(a), fold(reason, 80)))
             rest = subtract(rest, iv)
     markers = sorted(sc.markers, key=lambda x: x[0])
 

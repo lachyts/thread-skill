@@ -1179,7 +1179,8 @@ const TL = {
 
 test('time-lost (p29-11) lands in reflections.jsonl as v 1, rollout and task null, for each source; a watch takes ledgerClass', (t) => {
   const home = tmpHome(t)
-  for (const f of [TL.baseline, TL.record, TL.audit, { ...TL.record, id: 'tl-record-x', top: null }]) {
+  // p57-4: a completion suite's run in the remainder is other/completion-verify
+  for (const f of [TL.baseline, TL.record, TL.audit, { ...TL.record, id: 'tl-record-x', top: null, other: { 'completion-verify': 1 } }]) {
     emitOk(home, ['--kind', 'time-lost', '--json', JSON.stringify(f)], { env: EV(home) })
   }
   const [wid] = ids(home)
@@ -1356,7 +1357,7 @@ print(json.dumps(out))`, { env: EV(home), args: [JSON.stringify([
   assert.ok(!fs.existsSync(ev(path.join(home, 'other'))), 'check never creates the events dir')
 })
 
-test('the tuning keys are rollout-settings.py\'s TUNING_KEYS, and RESERVED holds all six record files', (t) => {
+test('the tuning keys are rollout-settings.py\'s TUNING_KEYS, and RESERVED holds all seven record files', (t) => {
   const home = tmpHome(t)
   const rs = path.join(root, 'skills', '_shared', 'scripts', 'rollout-settings.py')
   const r = api(home, `
@@ -1367,7 +1368,7 @@ print(json.dumps([list(m.TUNING_KEYS), list(rs.TUNING_KEYS), list(rs.KEYS), list
   assert.deepEqual(mine, theirs)
   assert.deepEqual(mine, [...four, 'capacity_max', 'weight_mem_gb', 'weight_cores', 'overtime_runs'],
     'p53-5: the four a note stamps, then capacity_max and the Weights; p39-14: then overtime_runs')
-  assert.deepEqual(reserved, ['reviews', 'tunings', 'reflections', 'grades', 'overlaps', 'master-runs'])
+  assert.deepEqual(reserved, ['reviews', 'tunings', 'reflections', 'grades', 'overlaps', 'master-runs', 'machine'])
   assert.equal(gradeLog, 'grades')
 })
 
@@ -1712,10 +1713,14 @@ test('the ledger kinds (p29-10) land in <rollout>.jsonl as v 1 with their fields
   emit('t', 'suite-ended', { suite: SUITE, by: 'race', runner: 'lead', outcome: 'timeout', seconds: 1800, rc: 124, timeout: 1800, step: 'verifier', failing: [] })
   emit('t', 'base-moved', MOVED)
   emit('t', 'base-moved', { ...MOVED, inertOnly: null, error: 'git fetch origin master failed: exit 128', movers: [], moversTotal: 0 })
+  // p57-4: a refused Login, inferred from the lead's transcript, and the entry that resumes from it
+  emit(null, 'stopped', { cause: 'login-refused', inferred: true, at: '2026-11-07T05:57:12.000Z', calls: CALLS, reason: 'a payment is past due' })
+  emit(null, 'lead-entry', { by: 'heartbeat', stop: 'login-refused' })
   const all = lines(path.join(ev(home), 'r.jsonl'))
   assert.deepEqual(all.map((l) => [l.v, l.kind, l.task]), [[1, 'stopped', null], [1, 'stopped', null], [1, 'stopped', null], [1, 'stopped', null],
     [1, 'lead-entry', null], [1, 'lead-entry', null], [1, 'suite-started', 't'], [1, 'suite-ended', 't'], [1, 'suite-started', null],
-    [1, 'suite-ended', 't'], [1, 'suite-ended', 't'], [1, 'base-moved', 't'], [1, 'base-moved', 't']])
+    [1, 'suite-ended', 't'], [1, 'suite-ended', 't'], [1, 'base-moved', 't'], [1, 'base-moved', 't'], [1, 'stopped', null], [1, 'lead-entry', null]])
+  assert.deepEqual([all[13].cause, all[13].reason, all[14].stop], ['login-refused', 'a payment is past due', 'login-refused'])
   assert.deepEqual([all[0].calls, all[0].inferred, all[0].reason], [CALLS, false, "Login at its week's line"])
   assert.deepEqual([all[1].at, all[1].wake, all[2].boot, all[3].calls.length], [SLEEP.at, SLEEP.wake, '2026-10-26T12:00:00.123Z', 64])
   assert.deepEqual([all[4].by, all[4].session, all[4].stop, 'stop' in all[5]], ['stage', 'sess-1', 'usage-limit', false])
@@ -1755,6 +1760,8 @@ test('the ledger kinds are refused, exit 2 and nothing written, when malformed',
     ['stopped', 'a call with a bad call', { ...STOP, calls: [{ task: 'a', call: 'merge' }] }],
     ['stopped', 'a call with an unknown key', { ...STOP, calls: [{ task: 'a', slot: 1 }] }],
     ['stopped', 'boot on a dead-lead', { cause: 'dead-lead', inferred: true, at: '2026-10-26T10:00:00Z', boot: '2026-10-26T11:00:00Z', calls: [] }],
+    ['stopped', 'boot on a login-refused', { cause: 'login-refused', inferred: true, at: '2026-10-26T10:00:00Z', boot: '2026-10-26T11:00:00Z', calls: [] }],
+    ['stopped', 'wake on a login-refused', { cause: 'login-refused', inferred: true, at: '2026-10-26T10:00:00Z', wake: '2026-10-26T11:00:00Z', calls: [] }],
     ['stopped', 'wake missing on a mac-sleep', drop(SLEEP, 'wake')],
     ['stopped', 'wake on a halt', { cause: 'halt', inferred: false, wake: '2026-10-26T11:00:00Z', calls: [] }],
     ['stopped', 'at after wake', { ...SLEEP, at: '2026-10-26T21:00:00Z' }],
@@ -1944,6 +1951,93 @@ for raw in open(sys.argv[2]):
 print(json.dumps({k: [v["status"], v["tokens"]] for k, v in latest.items()}))`, { args: [f] })
   assert.equal(r.status, 0, r.stderr)
   assert.deepEqual(JSON.parse(r.stdout), { w1: ['completed', 900], w2: ['killed', 7], w3: ['completed', 2] })
+})
+
+// p57-4: a resume keeps its runId and rewrites its journal with a new startTime, so the skip is per (runId, startTime).
+test('call-journal folds per segment (p57-4): a resumed segment lands after the first one\'s terminal line; a terminal segment, or a line with no startTime after any terminal line, adds nothing', (t) => {
+  const home = tmpHome(t)
+  const f = path.join(ev(home), 'r.jsonl')
+  const fold = (o) => emitOk(home, ['--rollout', 'r', '--kind', 'call-journal', '--json', JSON.stringify(o)], { env: EV(home) })
+  const count = () => lines(f).length
+  fold({ runId: 'w1', status: 'completed', tokens: 500, startTime: 1000 })
+  fold({ runId: 'w1', status: 'running', tokens: 600, startTime: 2000 })
+  assert.equal(count(), 2, '(i) a non-terminal line for a new segment after another segment\'s terminal line is written')
+  fold({ runId: 'w1', status: 'completed', tokens: 900, startTime: 2000 })
+  assert.equal(count(), 3, '(ii) the resumed segment\'s terminal line lands')
+  fold({ runId: 'w1', status: 'completed', tokens: 999, startTime: 2000 })
+  fold({ runId: 'w1', status: 'completed', tokens: 1, startTime: 1000 })
+  assert.equal(count(), 3, '(iii) a fold for a segment already terminal adds nothing')
+  fold({ runId: 'w1', status: 'completed', tokens: 7 })
+  assert.equal(count(), 3, '(iv) a line with no startTime keeps the runId rule: any terminal line skips it')
+  fold({ runId: 'w2', status: 'running', tokens: 1 })
+  fold({ runId: 'w2', status: 'running', tokens: 1, startTime: 5000 })
+  fold({ runId: 'w2', status: 'completed', tokens: 2 })
+  fold({ runId: 'w2', status: 'completed', tokens: 3, startTime: 6000 })
+  assert.equal(count(), 7, '(v) a no-startTime terminal line holds back no int segment')
+  fold({ runId: 'w2', status: 'running', tokens: 9 })
+  assert.equal(count(), 7, '(vi) and a later no-startTime fold is skipped by any terminal line of the runId')
+})
+
+// p57-4 (gap 7): a hard pause held until named tasks land carries them as `awaits`.
+test('paused takes awaits (p57-4): 1 to 8 distinct task slugs on mode hard; refused empty, nine, reserved, malformed or on any other mode', (t) => {
+  const home = tmpHome(t)
+  const f = path.join(ev(home), 'r.jsonl')
+  const nine = Array.from({ length: 9 }, (_x, i) => `t${i}`)
+  for (const awaits of [['other-fix'], nine.slice(0, 8)]) emitOk(home, ['--rollout', 'r', '--kind', 'paused', '--json', JSON.stringify({ mode: 'hard', awaits })], { env: EV(home) })
+  assert.deepEqual(lines(f).map((l) => l.awaits.length), [1, 8])
+  const refusedCases = [[{ mode: 'hard', awaits: [] }, 'an empty list'], [{ mode: 'hard', awaits: nine }, 'nine'], [{ mode: 'hard', awaits: ['reviews'] }, 'a reserved slug'],
+    [{ mode: 'hard', awaits: ['Not A Slug'] }, 'a malformed slug'], [{ mode: 'hard', awaits: ['a', 'a'] }, 'a repeat'],
+    ...['soft', 'sign-off', 'catch-up', 'hand-over'].map((mode) => [{ mode, awaits: ['other-fix'] }, `on mode ${mode}`])]
+  for (const [fields, name] of refusedCases) {
+    const r = cli(home, ['emit', '--rollout', 'r', '--kind', 'paused', '--json', JSON.stringify(fields)], { env: EV(home) })
+    assert.equal(r.status, 2, `${name}: ${r.stderr}`)
+    assert.match(r.stderr, /^run_record: refused: paused: /, name)
+  }
+  assert.equal(lines(f).length, 2, 'nothing refused was written')
+})
+
+// p57-4 (gap 4): the Stop hook's lead-wait line, and the one copy of the rule that says which waits are the lead's own.
+test('lead-wait (p57-4) lands in <rollout>.jsonl with no reason or one of up to 200 characters, never a task; engine_wait reads WAIT_REASONS by prefix and the cool-downs', (t) => {
+  const home = tmpHome(t)
+  for (const f of [{}, { reason: 'r'.repeat(200) }]) emitOk(home, ['--rollout', 'r', '--kind', 'lead-wait', '--json', JSON.stringify(f)], { env: EV(home) })
+  assert.deepEqual(lines(path.join(ev(home), 'r.jsonl')).map((l) => [l.kind, l.task, (l.reason ?? '').length]), [['lead-wait', null, 0], ['lead-wait', null, 200]])
+  for (const [name, args] of [['a 201-character reason', ['--rollout', 'r', '--kind', 'lead-wait', '--json', JSON.stringify({ reason: 'r'.repeat(201) })]],
+    ['a task', ['--rollout', 'r', '--task', 't', '--kind', 'lead-wait', '--json', '{}']]]) {
+    assert.equal(cli(home, ['emit', ...args], { env: EV(home) }).status, 2, name)
+  }
+  assert.equal(lines(path.join(ev(home), 'r.jsonl')).length, 2, 'nothing refused was written')
+  const r = api(home, `
+reasons = [p + " x" for p in m.WAIT_REASONS] + ["quota cool-down: x", "infra cool-down: y", "  trickle: 1/2", "awaiting lint-debt fix on main",
+           "merge-task in flight for PR #5", "", None, "cool-down: x"]
+print(json.dumps({"ends": ["lane-freed" in m.LEAD_WAIT_ENDS, "merged" in m.LEAD_WAIT_ENDS, "lead-entry" in m.LEAD_WAIT_ENDS],
+                  "engine": [m.engine_wait(x) for x in reasons], "n": len(m.WAIT_REASONS)}))`)
+  assert.equal(r.status, 0, r.stderr)
+  const got = JSON.parse(r.stdout)
+  assert.deepEqual(got.ends, [true, true, false], 'a lane release and a merge end an own wait; a heartbeat entry does not')
+  assert.deepEqual(got.engine, [...Array(got.n).fill(true), true, true, true, false, false, false, false, false],
+    'each prefix and both cool-downs are the engine\'s; the audit\'s reason and a merge in flight are not')
+})
+
+// p57-4 (gap 8): the Mac's sleep log, one file per Mac, outlives pmset's week.
+test('machine-sleep (p57-4) lands in machine.jsonl alone, with no rollout or task and at no later than wake; machine is reserved', (t) => {
+  const home = tmpHome(t)
+  const SLEPT = { at: '2026-11-02T01:00:00.000Z', wake: '2026-11-02T02:00:00.000Z' }
+  emitOk(home, ['--kind', 'machine-sleep', '--json', JSON.stringify(SLEPT)], { env: EV(home) })
+  emitOk(home, ['--kind', 'machine-sleep', '--json', JSON.stringify({ at: SLEPT.wake, wake: SLEPT.wake })], { env: EV(home) })
+  assert.deepEqual(listing(ev(home)), ['machine.jsonl'])
+  assert.deepEqual(lines(path.join(ev(home), 'machine.jsonl')).map((l) => [l.kind, l.rollout, l.task, l.at, l.wake]),
+    [['machine-sleep', null, null, SLEPT.at, SLEPT.wake], ['machine-sleep', null, null, SLEPT.wake, SLEPT.wake]])
+  for (const [name, args] of [['a rollout', ['--rollout', 'r', '--kind', 'machine-sleep', '--json', JSON.stringify(SLEPT)]],
+    ['a task', ['--task', 't', '--kind', 'machine-sleep', '--json', JSON.stringify(SLEPT)]],
+    ['at after wake', ['--kind', 'machine-sleep', '--json', JSON.stringify({ at: SLEPT.wake, wake: SLEPT.at })]],
+    ['no wake', ['--kind', 'machine-sleep', '--json', JSON.stringify({ at: SLEPT.at })]],
+    ['machine as a rollout', ['--rollout', 'machine', '--kind', 'resumed']],
+    ['machine as a carried from', ['--rollout', 'r', '--task', 't', '--kind', 'carried', '--json', '{"from":"[[machine]]"}']]]) {
+    const r = cli(home, ['emit', ...args], { env: EV(home) })
+    assert.equal(r.status, 2, `${name}: ${r.stderr}`)
+  }
+  assert.deepEqual(listing(ev(home)), ['machine.jsonl'], 'nothing refused was written')
+  assert.equal(lines(path.join(ev(home), 'machine.jsonl')).length, 2)
 })
 
 // p46-2 (ADR 0079 decision 8): one role-call line per role per journal segment, keyed by (runId, startTime, role).

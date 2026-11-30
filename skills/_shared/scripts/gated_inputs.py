@@ -1937,7 +1937,8 @@ def _standing(line):
 
 
 def _entries(text):
-    """A section's list entries, each with its continuation lines joined by one space (needs-you's log_entries)."""
+    """A section's list entries, each with its continuation lines joined by one space (reconcile-rollout.py's
+    _log_entries)."""
     out = []
     for line in str(text or "").split("\n"):
         if _ENTRY_RE.match(line) or not out:

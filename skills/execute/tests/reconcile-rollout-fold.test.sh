@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # fold-journals (p15-3): the rollout's Workflow journals fold into its Run record as call-journal lines,
 # through run_record.emit (ADR 0032), and (p46-2, case 11) each terminal journal segment as one role-call line per role,
-# only into the record of a rollout whose engine reads the kind (11g: an old-root fixture writes none). The record's
+# only into the record of a rollout whose engine reads the kind (11g: an old-root fixture writes none), and (p57-4, case
+# 12) a resumed segment as one more call-journal line, under its own gate. The record's
 # run-bound lines name each call's runId and journal dir;
 # a fold is idempotent, skips a runId already folded with a terminal status (so a journal cleaned up after
 # ~30 days never warns), warns and continues on anything missing or malformed, and never writes outside
@@ -302,12 +303,15 @@ before=$(sha "$(rec rc-r)")
 fold --rollout rc-r >/dev/null
 ok "$(sha "$(rec rc-r)")" "$before" "11a: a re-run writes none"
 
-echo "== 11b. a resume rewrites the journal: the next fold writes a second set, call-journal as it was"
+echo "== 11b. a resume rewrites the journal: the next fold writes a second set, and (p57-4) the resumed segment's call-journal"
 rjournal "$W5/wf_rc.json" wf_rc seg2
 bind rc-r x "{\"runId\":\"wf_rc\",\"journalDir\":\"$W5\",\"call\":\"task\",\"resumedFrom\":\"wf_rc\"}"
 ok "$(fold --rollout rc-r)" 0 "11b: exit 0"
-ok "$(grep -c '^already folded wf_rc' "$TMP/out")" 1 "11b: call-journal is already folded"
-ok "$(cj rc-r 'len(L)')" 1 "11b: call-journal stays one line"
+ok "$(grep -c '^folded wf_rc \[\[x\]\] task status=completed tokens=730 durationMs=61000 agents=7 (resumed segment 1794000900000)$' "$TMP/out")" 1 \
+  "11b: the resumed segment's call-journal is folded (p57-4), in place of already folded"
+ok "$(grep -c '^already folded wf_rc' "$TMP/out")" 0 "11b: so the call is not already folded"
+ok "$(cj rc-r '[(d["startTime"], d["status"]) for d in L]')" "[(1794000000000, 'completed'), (1794000900000, 'completed')]" \
+  "11b: call-journal is two lines, one per segment"
 ok "$(grep -c '^role-call wf_rc \[\[x\]\] 4 roles (segment 1794000900000)$' "$TMP/out")" 1 "11b: the resume's segment written"
 ok "$(rc rc-r '[(d["role"], d["dispatches"], d["tokens"], d["fresh"], d.get("replayed"), d.get("tokensPartial")) for d in L if d["startTime"] == 1794000900000]')" \
   "[('planner', 1, 0, 0, 1, None), ('plan-judge', 1, 0, 0, 1, None), ('builder', 3, 400, 1, 2, None), ('master-review', 2, 90, 1, 1, None)]" \
@@ -351,14 +355,18 @@ ok "$(sha "$(rec rc-r)")" "$before" "11d2: its record unchanged"
 ok "$(warns)" 0 "11d2: and no WARN"
 rjournal "$W5/wf_rc.json" wf_rc seg3 running
 fold --rollout rc-r >/dev/null
-ok "$(sha "$(rec rc-r)")" "$before" "11d2: the resumed journal still running: nothing written"
+ok "$(cj rc-r '[(d["startTime"], d["status"]) for d in L][2:]')" "[(1794001800000, 'running')]" \
+  "11d2: the resumed journal still running: one non-terminal call-journal line (p57-4)"
+ok "$(rc rc-r 'sum(d["startTime"] == 1794001800000 for d in L)')" 0 "11d2: and no role-call"
 ok "$(warns)" 0 "11d2: and no WARN"
 rjournal "$W5/wf_rc.json" wf_rc seg3
 fold --rollout rc-r >/dev/null
 ok "$(grep -c '^role-call wf_rc \[\[x\]\] 4 roles (segment 1794001800000)$' "$TMP/out")" 1 "11d2: terminal, the next fold writes its segment"
 ok "$(rc rc-r '[d["role"] for d in L if d["startTime"] == 1794001800000]')" "['planner', 'plan-judge', 'builder', 'master-review']" \
   "11d2: once, a line per role"
-ok "$(cj rc-r 'len(L)')" 1 "11d2: call-journal stays one line"
+ok "$(cj rc-r '[(d["startTime"], d["status"]) for d in L]')" \
+  "[(1794000000000, 'completed'), (1794000900000, 'completed'), (1794001800000, 'running'), (1794001800000, 'completed')]" \
+  "11d2: call-journal is four lines: the third segment's running line, then its terminal one"
 before=$(sha "$(rec rc-r)")
 fold --rollout rc-r >/dev/null
 ok "$(sha "$(rec rc-r)")" "$before" "11d2: a further fold writes none"
@@ -475,6 +483,63 @@ ok "$(rc rcal-r '[(d["role"], d["model"], d["effort"], d["dispatches"], d.get("a
   "[('builder', 'fable', 'high', 3, 'fable', True, True, ['claude-fable-5-1', 'claude-opus-5-5']), ('master-review', 'opus', 'xhigh', 2, None, None, None, ['claude-opus-5-5'])]" \
   "11h: the builder's line: what it asked, fellBack and refused, the refused and the opus ids; the master review untouched"
 ok "$(tail -1 "$TMP/out")" "fold-journals: rcal-r: 1 folded, 0 already folded, 0 unchanged, 0 warnings" "11h: the summary line keeps its bytes"
+
+echo "== 12. (p57-4) a resume keeps its runId and rewrites its journal: one call-journal line per segment"
+W6="$TMP/wf6"; mkdir -p "$W6"
+echo "== 12a. a running resumed segment folds non-terminal; completed, its terminal line and role-calls in one pass"
+bind sg-r s "{\"runId\":\"wf_sg\",\"journalDir\":\"$W6\",\"call\":\"task\"}"
+rjournal "$W6/wf_sg.json" wf_sg seg1
+fold --rollout sg-r >/dev/null
+bind sg-r s "{\"runId\":\"wf_sg\",\"journalDir\":\"$W6\",\"call\":\"task\",\"resumedFrom\":\"wf_sg\"}"
+rjournal "$W6/wf_sg.json" wf_sg seg2 running
+ok "$(fold --rollout sg-r)" 0 "12a: exit 0"
+ok "$(cj sg-r '[(d["startTime"], d["status"]) for d in L]')" "[(1794000000000, 'completed'), (1794000900000, 'running')]" \
+  "12a: one more line, non-terminal"
+ok "$(grep -c '^folded wf_sg \[\[s\]\] task status=running .* (resumed segment 1794000900000)$' "$TMP/out")" 1 "12a: named as the resumed segment"
+ok "$(tail -1 "$TMP/out")" "fold-journals: sg-r: 1 folded, 0 already folded, 0 unchanged, 0 warnings" "12a: counted folded"
+rjournal "$W6/wf_sg.json" wf_sg seg2
+fold --rollout sg-r >/dev/null
+ok "$(cj sg-r '[(d["startTime"], d["status"]) for d in L][2:]')" "[(1794000900000, 'completed')]" "12a: its terminal line"
+ok "$(grep -c '^role-call wf_sg \[\[s\]\] 4 roles (segment 1794000900000)$' "$TMP/out")" 1 "12a: and its role-calls, in the same pass"
+before=$(sha "$(rec sg-r)")
+fold --rollout sg-r >/dev/null
+ok "$(sha "$(rec sg-r)")" "$before" "12a: a further fold writes none"
+ok "$(grep -c '^already folded wf_sg' "$TMP/out")" 1 "12a: and reads already folded"
+echo "== 12b. control: a rewritten journal with no later run-bound is never read"
+bind sgc-r c "{\"runId\":\"wf_sgc\",\"journalDir\":\"$W6\",\"call\":\"task\"}"
+rjournal "$W6/wf_sgc.json" wf_sgc seg1
+fold --rollout sgc-r >/dev/null
+rjournal "$W6/wf_sgc.json" wf_sgc seg2
+before=$(sha "$(rec sgc-r)")
+fold --rollout sgc-r >/dev/null
+ok "$(sha "$(rec sgc-r)")" "$before" "12b: no resume bound: nothing written"
+echo "== 12c. the gate: a resumed segment only into the record of a rollout whose engine reads one line per segment"
+ronote "$TK/sgo-r.md" open "$OLDROOT"
+bind sgo-r o "{\"runId\":\"wf_sgo\",\"journalDir\":\"$W6\",\"call\":\"task\"}"
+rjournal "$W6/wf_sgo.json" wf_sgo seg1
+fold --rollout sgo-r >/dev/null
+bind sgo-r o "{\"runId\":\"wf_sgo\",\"journalDir\":\"$W6\",\"call\":\"task\",\"resumedFrom\":\"wf_sgo\"}"
+rjournal "$W6/wf_sgo.json" wf_sgo seg2
+fold --rollout sgo-r >/dev/null
+ok "$(cj sgo-r 'len(L)')" 1 "12c: a live rollout on the old root: no resumed-segment line"
+ok "$(grep -c '^already folded wf_sgo' "$TMP/out")" 1 "12c: the call reads already folded"
+ok "$(grep -c '^no resumed segment for 1 call: engine 89f5429b175c reads one call-journal per runId (it predates p57-4) (engine-snapshot.md § Cross-version state)$' "$TMP/out")" 1 \
+  "12c: one line names why"
+ok "$(tail -1 "$TMP/out")" "fold-journals: sgo-r: 0 folded, 1 already folded, 0 unchanged, 0 warnings" "12c: the summary keeps its bytes and stays last"
+ronote "$TK/sgo-r.md" open "$NEWROOT"
+fold --rollout sgo-r >/dev/null
+ok "$(cj sgo-r '[(d["startTime"], d["status"]) for d in L]')" "[(1794000000000, 'completed'), (1794000900000, 'completed')]" \
+  "12c: the note moved to this tree: the next fold writes it"
+ronote "$TK/sgf-r.md" done "$OLDROOT"
+bind sgf-r f "{\"runId\":\"wf_sgf\",\"journalDir\":\"$W6\",\"call\":\"task\"}"
+rjournal "$W6/wf_sgf.json" wf_sgf seg1
+fold --rollout sgf-r >/dev/null
+bind sgf-r f "{\"runId\":\"wf_sgf\",\"journalDir\":\"$W6\",\"call\":\"task\",\"resumedFrom\":\"wf_sgf\"}"
+rjournal "$W6/wf_sgf.json" wf_sgf seg2
+fold --rollout sgf-r >/dev/null
+ok "$(cj sgf-r 'len(L)')" 2 "12c: a finished rollout on the old root writes it"
+echo "== 12d. this tree carries the resumed-segment marker line exactly once"
+ok "$(grep -c '^CALL_SEGMENT_ENGINE = 1$' "$NEWROOT/skills/execute/scripts/reconcile-rollout.py")" 1 "12d: the marker line, once"
 
 [ "$fail" = 0 ] && echo "PASS" || echo "FAILED"
 exit "$fail"

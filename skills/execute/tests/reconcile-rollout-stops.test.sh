@@ -16,7 +16,8 @@
 #   E14 another session's entry, then the live lead's heartbeat: one dead-lead, never a
 #   second   E14b a heartbeat in a session other than the last entry's infers no dead-lead   E15 (p28-4) record-entry
 #   renews the lead's lease; --dry-run, a skip and the guard write none, and a lease it cannot write only warns
-#   P1 sleep_spans on a pmset-shaped log, and machine_times' kern.sleeptime fallback.
+#   E16 (p57-4) a refused Login's run of 401, 402 or 403 lines in the lead's transcript: a login-refused stop
+#   P1 sleep_spans on a pmset-shaped log, and machine_times' kern.sleeptime fallback.   P2 (p57-4) the Mac's sleep log.
 # This suite reads the record, so it keeps its own THREAD_EVENTS_DIR and ignores THREAD_TEST_EVENTS_DIR.
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
@@ -379,6 +380,106 @@ has "$(cat "$TMP/e15.err")" "lease: warning: cannot write ~/.config/thread/lease
 ok "$out" "e15c: lead-entry by=stage" "E15: … and the entry is still written"
 ok "$(seq e15c)" '["lead-entry:-"]' "E15: … in the record"
 
+echo "== E16. (p57-4) a refused Login: a run of refusals in the lead's transcript is a login-refused stop"
+CFG="$TMP/cfg"   # each case's CLAUDE_CONFIG_DIR: its transcripts under projects/<dir>/<session>.jsonl
+REFUSAL="Claude Code can't use your Claude subscription, usually because a payment is past due · Pay or renew"
+tr16() {  # tr16 <dir> <session> <status> <ts>...: API error lines in that session's transcript, one per ts
+  python3 - "$CFG/projects/$1/$2.jsonl" "$3" "$REFUSAL" "${@:4}" <<'PY'
+import json, os, sys
+path, status, text, stamps = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4:]
+os.makedirs(os.path.dirname(path), exist_ok=True)
+with open(path, "a") as f:
+    f.write(json.dumps({"type": "user", "timestamp": stamps[0], "message": {"content": "isApiErrorMessage quoted"}}) + "\n")
+    for ts in stamps:
+        f.write(json.dumps({"type": "assistant", "isApiErrorMessage": True, "apiErrorStatus": status, "isSidechain": False,
+                            "error": "oauth_org_not_allowed", "timestamp": ts,
+                            "message": {"role": "assistant", "content": [{"type": "text", "text": text}]}}) + "\n")
+PY
+}
+base16() {  # base16 <ro> <session>: lead <session> enters at 05:40Z and takes a's Slot at 05:45Z
+  mkro "$1"
+  em "$1" lead-entry - "{\"by\":\"stage\",\"session\":\"$2\"}" 2026-11-07T05:40:00Z
+  em "$1" slot-taken a "{\"settings\":$S}" 2026-11-07T05:45:00Z
+  em "$1" run-bound a '{"runId":"wf_a1","journalDir":"/j","call":"task"}' 2026-11-07T05:45:05Z
+}
+ent16() { CLAUDE_CONFIG_DIR="$CFG" ent "$@"; }
+stop16() { q "$1" '[[d["cause"], d["inferred"], d["at"], d.get("reason", "")[:40], d["calls"]] for d in L if d["kind"] == "stopped"]'; }
+# (a) the 2026-11-07 shape: the lead's every tick refused from 05:57Z to 22:23Z, then an entry at 22:33Z
+for by in stage heartbeat; do
+  base16 "e16a-$by" "S16a-$by"
+  tr16 x "S16a-$by" 403 2026-11-07T05:57:12.000Z 2026-11-07T06:17:12.000Z 2026-11-07T14:00:00.000Z 2026-11-07T22:23:00.000Z
+  out=$(ent16 "e16a-$by" --by "$by" --session "S16a-$by" --now 2026-11-07T22:33:00Z)
+  ok "$out" "e16a-$by: stopped login-refused (inferred, at 2026-11-07T05:57:12.000Z); lead-entry by=$by stop=login-refused" \
+    "E16a: --by $by: a login-refused stop at the first refusal, then its resume"
+  ok "$(stop16 "e16a-$by")" "[[\"login-refused\",true,\"2026-11-07T05:57:12.000Z\",\"Claude Code can't use your Claude subscr\",[{\"task\":\"a\",\"runId\":\"wf_a1\",\"call\":\"task\"}]]]" \
+    "E16a: --by $by: inferred, its text as reason, the call in flight at it"
+done
+# (b) the boundary: one refusal, or two 14 min 59 s apart, is no stop; 15 min 00 s and 20 min 00.08 s are
+for c in "one 2026-11-07T06:00:00.000Z" "short 2026-11-07T06:00:00.000Z 2026-11-07T06:14:59.000Z" \
+         "exact 2026-11-07T06:00:00.000Z 2026-11-07T06:15:00.000Z" "long 2026-11-07T06:00:00.000Z 2026-11-07T06:20:00.080Z"; do
+  set -- $c; name=$1; shift
+  base16 "e16b-$name" "S16b-$name"; tr16 x "S16b-$name" 403 "$@"
+  ent16 "e16b-$name" --by heartbeat --session "S16b-$name" --now 2026-11-07T07:00:00Z >/dev/null
+done
+ok "$(seq e16b-one)/$(seq e16b-short)" '["lead-entry:-","slot-taken:-","run-bound:-","lead-entry:-"]/["lead-entry:-","slot-taken:-","run-bound:-","lead-entry:-"]' \
+  "E16b: one refusal, or a run under 15 minutes: a plain entry"
+tail2() { seq "$1" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)[-2:]))'; }
+ok "$(tail2 e16b-exact)/$(tail2 e16b-long)" '["stopped:login-refused:inf", "lead-entry:login-refused"]/["stopped:login-refused:inf", "lead-entry:login-refused"]' \
+  "E16b: a run of exactly 15 minutes, or 20 min 00.08 s: inferred"
+# (c) a 429 or a 529 is a limit or an outage, never a refusal
+for st in 429 529; do
+  base16 "e16c-$st" "S16c-$st"; tr16 x "S16c-$st" "$st" 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
+  ok "$(ent16 "e16c-$st" --by heartbeat --session "S16c-$st" --now 2026-11-07T07:00:00Z)" "e16c-$st: lead-entry by=heartbeat" "E16c: status $st: a plain entry"
+done
+# (d) refusals before the last lead-entry are another entry's
+base16 e16d S16d; tr16 x S16d 403 2026-11-07T05:00:00.000Z 2026-11-07T05:30:00.000Z
+ok "$(ent16 e16d --by heartbeat --session S16d --now 2026-11-07T07:00:00Z)" "e16d: lead-entry by=heartbeat" "E16d: refusals before the last lead-entry: a plain entry"
+# (e) a live line inside the run: the stop starts at the first refusal after it
+base16 e16e S16e; em e16e slot-freed a '{"outcome":"ready"}' 2026-11-07T06:30:00Z
+tr16 x S16e 403 2026-11-07T06:00:00.000Z 2026-11-07T06:20:00.000Z 2026-11-07T06:40:00.000Z 2026-11-07T07:00:00.000Z
+ent16 e16e --by heartbeat --session S16e --now 2026-11-07T07:30:00Z >/dev/null
+ok "$(q e16e '[d["at"] for d in L if d["kind"] == "stopped"]')" '["2026-11-07T06:40:00.000Z"]' "E16e: at is the first refusal after the live line"
+# (f) a new session entering while the old session's transcript holds the run: login-refused, never dead-lead
+base16 e16f S16f; tr16 x S16f 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
+ok "$(ent16 e16f --by stage --session S16f-new --now 2026-11-07T07:00:00Z)" "e16f: stopped login-refused (inferred, at 2026-11-07T06:00:00.000Z); lead-entry by=stage stop=login-refused" \
+  "E16f: the old session's refusals, a new session's entry: login-refused, not dead-lead"
+# (h) the same session id under two project dirs: no one transcript, no inference
+base16 e16h S16h; tr16 x S16h 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z; tr16 y S16h 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
+ok "$(ent16 e16h --by heartbeat --session S16h --now 2026-11-07T07:00:00Z)" "e16h: lead-entry by=heartbeat" "E16h: a session matched twice: a plain entry"
+# (i) a session id _session_ok refuses is never put in a glob: the files the unchecked globs would match are not read.
+# Its own config dir with one project dir, so each unchecked glob would match exactly one file and infer the stop
+CFG16="$CFG"; CFG="$TMP/cfg-i"
+for sid in '../x' 'a*b'; do
+  base16 "e16i-$([ "$sid" = 'a*b' ] && echo star || echo dots)" "$sid"
+done
+tr16 . x 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z      # projects/x.jsonl: what projects/z/../x.jsonl is
+tr16 z aZZb 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z   # what projects/*/a*b.jsonl would match
+ok "$(ent16 e16i-dots --by heartbeat --session '../x' --now 2026-11-07T07:00:00Z)" "e16i-dots: lead-entry by=heartbeat" "E16i: session ../x: no glob, a plain entry"
+ok "$(ent16 e16i-star --by heartbeat --session 'a*b' --now 2026-11-07T07:00:00Z)" "e16i-star: lead-entry by=heartbeat" "E16i: session a*b: no glob, a plain entry"
+CFG="$CFG16"
+# (g) an entry within 30 minutes of the last one never looks for the transcript (in process: the lookup raises)
+base16 e16g S16g >/dev/null
+G16=$(python3 - "$SCRIPT" "$V/e16g.md" <<'PY'
+import contextlib, importlib.util, io, sys, types
+from datetime import datetime, timezone
+spec = importlib.util.spec_from_file_location("rr", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+def boom(_sid):
+    raise RuntimeError("opened")
+m._session_transcript = boom
+out = []
+for now in (datetime(2026, 11, 7, 6, 9, 59, tzinfo=timezone.utc), datetime(2026, 11, 7, 6, 10, tzinfo=timezone.utc)):
+    args = types.SimpleNamespace(rollout=sys.argv[2], by="heartbeat", cause=None, session="S16g", now=now, dry_run=True)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            m.cmd_record_entry(args)
+        out.append("not read")
+    except RuntimeError as e:
+        out.append(str(e))
+print(",".join(out))
+PY
+)
+ok "$G16" "not read,opened" "E16g: 29 min 59 s after the last entry the transcript is never looked for; at 30 min it is"
+
 echo "== P1. sleep_spans reads a pmset log shaped like this Mac's; machine_times falls back to kern.sleeptime"
 cat > "$TMP/pmset.txt" <<'LOG'
 2026-10-26 09:03:56 +1100 Assertions          	PID 111(powerd) Created InternalPreventSleep "com.apple.powermanagement.wakeschedule" 00:00:00
@@ -425,6 +526,109 @@ ok "$(printf '%s' "$P1" | python3 -c 'import json,sys; print(json.dumps(json.loa
 ok "$(printf '%s' "$P1" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["garbage"]))')" '[]' "P1: garbage gives []"
 ok "$(printf '%s' "$P1" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["fallback"]))')" '[["2026-10-26T11:30:59.000Z", "2026-10-26T11:31:35.020Z"]]' "P1: machine_times falls back to kern.sleeptime"
 ok "$(printf '%s' "$P1" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)["gate"]))')" '[]' "P1: a wake not after since reads no sleep (the cheap gate)"
+
+echo "== P2. (p57-4) the Mac's sleep log: machine_times(log=True) keeps machine.jsonl past pmset's week"
+mkro p2
+em p2 lead-entry - '{"by":"stage","session":"A"}' 2026-11-02T00:00:00Z
+P2=$(python3 - "$SCRIPT" "$TMP/p2" "$V/p2.md" "$EV" <<'PY'
+import contextlib, importlib.util, io, json, os, subprocess, sys, types
+from datetime import datetime, timezone
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("rr", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+base, note_path, real_ev = sys.argv[2], sys.argv[3], sys.argv[4]
+U = lambda h, mi=0, s=0, us=0: datetime(2026, 11, 2, h, mi, s, us, timezone.utc)
+z = lambda dt: dt.strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3] + "Z"
+def log_text(spans, tail=None):   # pmset lines: each closed span a Sleep and a full Wake, then an open Sleep at tail
+    out = []
+    for s, w in spans:
+        out += ["%s Sleep               \tEntering Sleep state due to 'Idle Sleep'" % s.strftime("%Y-%m-%d %H:%M:%S +0000"),
+                "%s Wake                \tDarkWake to FullWake from Deep Idle [CDNVAP] : due to lid" % w.strftime("%Y-%m-%d %H:%M:%S +0000")]
+    if tail is not None:
+        out.append("%s Sleep               \tEntering Sleep state due to 'Idle Sleep'" % tail.strftime("%Y-%m-%d %H:%M:%S +0000"))
+    return "\n".join(out) + "\n"
+def mac(text, wake, slept=None, rc=0):   # stub the Mac's reads: sysctl's (boot, wake, sleep) and pmset's log
+    m._sysctl_times = lambda: (None, wake, slept)
+    m.subprocess = types.SimpleNamespace(run=lambda *a, **k: types.SimpleNamespace(returncode=rc, stdout=text),
+                                         SubprocessError=subprocess.SubprocessError)
+n = [0]
+def fresh():   # a fresh events dir per case
+    n[0] += 1
+    d = os.path.join(base, "ev%d" % n[0]); os.makedirs(d, exist_ok=True)
+    os.environ["THREAD_EVENTS_DIR"] = d
+    return os.path.join(d, "machine.jsonl")
+def logged(f):
+    try:
+        return [[d["at"], d["wake"]] for d in map(json.loads, open(f)) if d.get("kind") == "machine-sleep"]
+    except FileNotFoundError:
+        return None
+spans = lambda mt: [[z(s), z(w)] for s, w in mt["sleeps"]]
+os.environ.pop("THREAD_MACHINE_TIMES", None)
+out = {}
+S1, S2 = (U(1), U(2)), (U(3), U(4))
+# (i) two closed spans and an open tail: two lines, none for the tail; a second read writes none
+f = fresh(); mac(log_text([S1, S2], tail=U(5)), U(6))
+m.machine_times(None, None, log=True); m.machine_times(None, None, log=True)
+out["i"] = logged(f)
+# (ii) the default writes none; record-entry writes it off --dry-run only; _unrecorded_sleeps none; _record_sleeps does
+f = fresh(); m.machine_times(None, None)
+out["ii-default"] = logged(f)
+os.environ["THREAD_EVENTS_DIR"] = real_ev
+args = lambda dry: types.SimpleNamespace(rollout=note_path, by="heartbeat", cause=None, session="A", now=U(7), dry_run=dry)
+mac(log_text([S1, S2]), U(6))
+with contextlib.redirect_stdout(io.StringIO()):
+    m.cmd_record_entry(args(True))
+out["ii-dry"] = logged(os.path.join(real_ev, "machine.jsonl"))
+with contextlib.redirect_stdout(io.StringIO()):
+    m.cmd_record_entry(args(False))
+out["ii-entry"] = logged(os.path.join(real_ev, "machine.jsonl"))
+f = fresh()
+lines = [{"kind": "lead-entry", "ts": "2026-11-02T00:00:00.000Z", "by": "stage"}]
+m._unrecorded_sleeps(lines, U(7), int(U(7).timestamp() * 1000))
+out["ii-unrecorded"] = logged(f)
+m._run_record().emit("p2b", "lead-entry", None, {"by": "stage"}, ts="2026-11-02T00:00:00Z")
+m._record_sleeps("p2b", m.Note(Path(note_path)), U(7), types.SimpleNamespace(dry_run=False, now=U(7)))
+out["ii-next"] = len(logged(f) or [])
+# (iii) the fallback: pmset fails, kern.sleeptime before the wake, one older span logged
+f = fresh(); mac(log_text([S1]), U(6)); m.machine_times(None, None, log=True)
+mac("", U(6), slept=U(5, 30), rc=1)
+out["iii"] = spans(m.machine_times(None, None, log=True))
+# (iv) rotation: pmset now shows the same wake with a later Sleep: no second line, one span from the logged at
+f = fresh(); mac(log_text([S1]), U(6)); m.machine_times(None, None, log=True)
+mac(log_text([(U(1, 30), U(2))]), U(6))
+out["iv"] = [logged(f), spans(m.machine_times(None, None, log=True))]
+# (v) the last span's wake rewritten to kern.waketime within SAME_WAKE of a logged wake: one span, the earlier at, kern's wake
+f = fresh(); mac(log_text([S2]), U(6)); m.machine_times(None, None, log=True)
+mac(log_text([(U(3, 10), U(4))]), U(4, 0, 30, 20000))
+out["v"] = spans(m.machine_times(None, None, log=True))
+# (vi) window: pmset no longer holds the first span; the log still gives it when since is before its wake, never after
+f = fresh(); mac(log_text([S1, S2]), U(6)); m.machine_times(None, None, log=True)
+mac(log_text([S2]), U(6))
+out["vi"] = [spans(m.machine_times(U(1, 30), None)), spans(m.machine_times(U(2), None)), spans(m.machine_times(U(2), U(3, 30)))]
+# (vii) under THREAD_MACHINE_TIMES the file is neither read nor written
+f = fresh(); open(f, "w").write(json.dumps({"v": 1, "kind": "machine-sleep", "at": z(U(1)), "wake": z(U(2))}) + "\n")
+os.environ["THREAD_MACHINE_TIMES"] = "{}"
+out["vii"] = [spans(m.machine_times(None, None, log=True)), len(logged(f))]
+os.environ.pop("THREAD_MACHINE_TIMES")
+# (viii) an unreadable or unwritable machine.jsonl changes nothing: a directory in its place
+f = fresh(); os.makedirs(f); mac(log_text([S1]), U(6))
+out["viii"] = spans(m.machine_times(None, None, log=True))
+print(json.dumps(out))
+PY
+)
+p2() { printf '%s' "$P2" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)[sys.argv[1]]))' "$1"; }
+ok "$(p2 i)" '[["2026-11-02T01:00:00.000Z", "2026-11-02T02:00:00.000Z"], ["2026-11-02T03:00:00.000Z", "2026-11-02T04:00:00.000Z"]]' \
+  "P2 (i): log=True writes one line per closed span, none for the open tail, and a second read none"
+ok "$(p2 ii-default)/$(p2 ii-dry)/$(p2 ii-unrecorded)" "null/null/null" "P2 (ii): the default, record-entry --dry-run and _unrecorded_sleeps write no log"
+ok "$(p2 ii-entry | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')/$(p2 ii-next)" "2/2" "P2 (ii): record-entry off --dry-run and next's _record_sleeps write it"
+ok "$(p2 iii)" '[["2026-11-02T01:00:00.000Z", "2026-11-02T02:00:00.000Z"], ["2026-11-02T05:30:00.000Z", "2026-11-02T06:00:00.000Z"]]' \
+  "P2 (iii): pmset fails: the logged span and the kern.sleeptime span"
+ok "$(p2 iv)" '[[["2026-11-02T01:00:00.000Z", "2026-11-02T02:00:00.000Z"]], [["2026-11-02T01:00:00.000Z", "2026-11-02T02:00:00.000Z"]]]' \
+  "P2 (iv): a rotated log's later at: no second line, one span from the logged at"
+ok "$(p2 v)" '[["2026-11-02T03:00:00.000Z", "2026-11-02T04:00:30.020Z"]]' "P2 (v): one span, the earlier at, kern's wake"
+ok "$(p2 vi)" '[[["2026-11-02T01:00:00.000Z", "2026-11-02T02:00:00.000Z"], ["2026-11-02T03:00:00.000Z", "2026-11-02T04:00:00.000Z"]], [["2026-11-02T03:00:00.000Z", "2026-11-02T04:00:00.000Z"]], []]' \
+  "P2 (vi): a span pmset dropped still reads when its wake is after since; at since it is gone, and none past now"
+ok "$(p2 vii)" '[[], 1]' "P2 (vii): under THREAD_MACHINE_TIMES the log is neither read nor written"
+ok "$(p2 viii)" '[["2026-11-02T01:00:00.000Z", "2026-11-02T02:00:00.000Z"]]' "P2 (viii): an unreadable, unwritable log changes nothing"
 
 echo
 [ "$fail" -eq 0 ] && echo "reconcile-rollout-stops: ALL PASS" || echo "reconcile-rollout-stops: SOME FAILED"

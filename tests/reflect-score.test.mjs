@@ -1569,7 +1569,8 @@ test('a role-call line never moves a task\'s last activity or the record\'s last
   assert.deepEqual(flags(out), flags(bare), 'every flag reads as with no role-call')
 })
 
-// p29-10 (ADR 0051): the time-lost ledger's kinds (stopped, lead-entry, suite-started, suite-ended, base-moved) are not
+// p29-10 (ADR 0051): the time-lost ledger's kinds (stopped, lead-entry, suite-started, suite-ended, base-moved; p57-4's
+// lead-wait) are not
 // scored yet (p29-11 scores them). Interleaved anywhere, a task's suites inside an untimed call's Slot and a halt after
 // the record's last line included, they leave every score, flag and window byte-equal; and a concurrent record whose
 // only late lines are ledger lines (a heartbeat's entries, a halt) never reads as live past its last real line. The one
@@ -1599,6 +1600,9 @@ test('the ledger kinds (p29-10) are skipped: a record scores byte-equal with or 
     [at('09:30'), 'stopped', null, { cause: 'dead-lead', inferred: true, at: at('09:00'), calls: [{ task: 'g', runId: 'wf_g', call: 'task' }] }],
     [at('09:30'), 'lead-entry', null, { by: 'stage', session: 'B', stop: 'dead-lead' }],
     [at('13:00'), 'stopped', null, { cause: 'halt', inferred: false, calls: [], reason: 'stuck' }],
+    // p57-4: the Stop hook's own-wait lines, one inside g's untimed call and one after the record's last line
+    [at('07:50'), 'lead-wait', null, { reason: 'awaiting lint-debt fix on main' }],
+    [at('13:30'), 'lead-wait', null, {}],
   ]
   const bare = ledgerScore(t, [...slotBound(), ...untimed])
   const out = ledgerScore(t, [...slotBound(), ...untimed, ...ledger])
@@ -1954,6 +1958,69 @@ test('a dead lead inside one Slot: the gap between its calls is excluded and lab
   assert.equal(out2.runningTime.hours, 2.5)
   assert.deepEqual(out2.runningTime.excluded.map((e) => [e.kind, e.start, e.end]), [['lead-absent', Z(at('01:30')), Z(at('09:00'))]])
   assert.ok(has(out2.flags, /^lead absent: \[\[a\]\]'s call wf1 ended at .*; the next call wf2 started at /))
+})
+
+// p57-4 (gap 3, thread-skill-rollout-2026-10-31's shape): a gate-pending resume keeps its runId and rewrites its journal
+// with a new startTime, and fold-journals writes one call-journal line per segment. a's call runs 00:00-01:59 and sets
+// the task aside at its gate; signed at 05:00, the resume re-takes its Slot and runs the same runId 05:00-06:59. b merges
+// at 01:10, so the tokens read at an --until before the resume.
+const resumed = (segments) => byTs([
+  ...life('b', { from: at('00:00'), to: at('01:00'), c: 2, lane: [at('01:00'), at('01:10')] }),
+  [at('00:00'), 'slot-taken', 'a', { settings: S(2), start: 'start' }],
+  [at('00:00'), 'run-bound', 'a', { runId: 'wf_r', journalDir: '/nonexistent', call: 'task' }],
+  [at('02:00'), 'set-aside', 'a', { stage: 'gate', reasonClass: 'gate', setAsideAt: 'gate' }],
+  [at('02:00'), 'slot-freed', 'a', { outcome: 'set-aside' }],
+  [at('05:00'), 'gate-signed', 'a', { standing: false, gates: 1 }],
+  [at('05:00'), 'slot-taken', 'a', { settings: S(2), start: 'resume' }],
+  [at('05:00'), 'run-bound', 'a', { runId: 'wf_r', journalDir: '/nonexistent', call: 'task', resumedFrom: 'wf_r' }],
+  [at('07:00'), 'slot-freed', 'a', { outcome: 'ready' }],
+  [at('07:00'), 'ready', 'a', { pr: 8 }],
+  [at('07:00'), 'lane-taken', 'a', {}],
+  [at('07:10'), 'lane-freed', 'a', { release: 'merge', path: 'lead', triggers: [], conflict: false }],
+  [at('07:10'), 'merged', 'a', { pr: 8 }],
+  ...segments.map(([start, tokens]) => [at('09:00'), 'call-journal', null, { runId: 'wf_r', status: 'completed', mode: 'task',
+    startTime: ms(at(start)), durationMs: 2 * 3600e3 - 60000, tokens }]),
+])
+
+test('a resumed call (p57-4): with both segments folded the resumed Slot is active for its journal\'s span, no lead absent, tokens the two segments\' sum; the first alone reads lead-absent; each segment held to the window', (t) => {
+  const run = (segments, args) => {
+    const home = tmpHome(t)
+    emitAll(home, 'demo', resumed(segments))
+    return scored(home, args)
+  }
+  const both = run([['00:00', 100000], ['05:00', 300000]], ['--until', at('08:00')])
+  assert.equal(both.runningTime.hours, 4.167, 'a\'s two Slots 00:00-02:00 (b inside it) and 05:00-07:00, its lane 07:00-07:10')
+  assert.ok(!both.runningTime.excluded.some((e) => e.kind === 'lead-absent') && !has(both.flags, /lead absent/), JSON.stringify(both.flags))
+  assert.equal(both.headline.tokensPerMerge, 250000, '(100000 + 100000 + 300000) / 2 merges')
+  const first = run([['00:00', 100000]], ['--until', at('08:00')])
+  assert.ok(has(first.flags, /^lead absent: \[\[a\]\]'s call wf_r ended at .* but its Slot stayed open until /), 'control: the resumed Slot reads lead-absent')
+  assert.equal(first.headline.tokensPerMerge, 100000)
+  // (i) --until between the segments: the resumed segment adds nothing, and the reading is the one without its line
+  const pick = (o) => JSON.stringify([o.runningTime, o.flags.filter((f) => !f.startsWith('escapes: ')), o.headline, o.window]) // escapes names its temp HOME
+  assert.equal(pick(run([['00:00', 100000], ['05:00', 300000]], ['--until', at('04:00')])), pick(run([['00:00', 100000]], ['--until', at('04:00')])))
+  // (ii) --since between the segments' startTimes: the tokens are the second segment's alone
+  assert.equal(run([['00:00', 100000], ['05:00', 300000]], ['--since', at('03:00'), '--until', at('08:00')]).headline.tokensPerMerge, 300000)
+})
+
+test('a call-journal line with no startTime beside an int segment (p57-4): the run-bound reads the int segment; its tokens are placed by the runId\'s first run-bound', (t) => {
+  const record = byTs([
+    [at('00:00'), 'slot-taken', 'a', { settings: S(2), start: 'start' }],
+    [at('00:00'), 'run-bound', 'a', { runId: 'wf_q', journalDir: '/nonexistent', call: 'task' }],
+    [at('02:00'), 'slot-freed', 'a', { outcome: 'ready' }],
+    [at('02:00'), 'ready', 'a', { pr: 7 }],
+    [at('02:00'), 'lane-taken', 'a', {}],
+    [at('02:10'), 'lane-freed', 'a', { release: 'merge', path: 'lead', triggers: [], conflict: false }],
+    [at('02:10'), 'merged', 'a', { pr: 7 }],
+    // the untimed line first: once a terminal line is there, the writer skips an untimed one (run_record's fold)
+    [at('03:00'), 'call-journal', null, { runId: 'wf_q', status: 'completed', mode: 'task', tokens: 50 }],
+    [at('03:00'), 'call-journal', null, { runId: 'wf_q', status: 'completed', mode: 'task', startTime: ms(at('00:05')), durationMs: 3600e3, tokens: 100 }],
+  ])
+  const home = tmpHome(t)
+  emitAll(home, 'demo', record)
+  const out = scored(home, ['--since', at('00:00'), '--until', at('03:00')])
+  assert.ok(has(out.flags, /^lead absent: \[\[a\]\]'s call wf_q ended at 2026-10-05T01:05:00\.000Z/), 'the int segment\'s end, never the untimed line\'s')
+  assert.equal(out.headline.tokensPerMerge, 150)
+  assert.equal(scored(home, ['--since', at('00:02'), '--until', at('03:00')]).headline.tokensPerMerge, 100, 'the untimed line sits at the run-bound, 00:00')
 })
 
 test('no call journal: the Slot ends at its slot-freed, flagged', (t) => {

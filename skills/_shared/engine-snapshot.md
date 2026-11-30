@@ -325,3 +325,22 @@ ignores unknown keys reads `waiting[]`, `next`, `room` and `running` as before) 
 are the Chorus Stage's, cross-version contracts that only widen. An older reader reads the stamps as a pause: it holds
 nothing of the rollout and never lists it, the hand-over's needs-you line is then its one start path, and the move
 rule (engine-snapshot.py's header) reads `paused_for: hand-over` as the engine's own pause, never a move.
+
+The Run record's p57-4 forms. A resumed call's segment (a Workflow resume keeps its runId and rewrites its journal with
+a new startTime) is one more `call-journal` line, keyed by (runId, startTime): an engine from before p57-4 reads one line
+per runId, the latest terminal, so given a second terminal line it would read the resumed segment for both Slots (the
+first Slot active for its whole span, any lead-absent gap after its first call gone unflagged, and its `tokens()` short
+of the first segment's), and `fold-journals`, which runs from any root, writes that line only when the rollout's engine
+reads one line per segment (`_engine_reads_call_segments`: the `CALL_SEGMENT_ENGINE` line, by the role-call gate's
+clauses), else it reads the call `already folded` and prints one `no resumed segment for <n> calls: <why>` line, and
+a later fold writes it once the gate reads True while the journal is still on disk.
+The Mac's sleep log, `machine.jsonl` (its `machine-sleep` lines, one per Mac), is a reserved record file from p57-4
+on, written only by a root at p57-4 or later (`record-entry` and `next` through `machine_times`): an older snapshot does
+not know `machine` is reserved, so its record readers would list the file as a record with no engine line (priced
+nothing, flagged), and the weekly reading, which runs from the newest root, reserves it. A `lead-wait` line (the
+lead's own wait) is written by the Stop hook, which runs from the Primary checkout, into any snapshot's record: an older
+engine reads it as a sign of the lead's life (its `record-entry`'s live lines) and its `score.py` as a record's last
+line, both true at a turn end, so it is not gated. A `stopped` line of cause `login-refused` and a `paused` line's
+`awaits` are written only by a rollout's own engine (its `record-entry`, its `record-pause` and `clear-pause`), so a
+rollout on an older snapshot writes neither; an older ledger would read the unknown cause as `halt`, flagged, and the
+optional field as any it does not know.

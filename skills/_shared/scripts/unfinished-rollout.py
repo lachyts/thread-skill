@@ -466,7 +466,8 @@ each task a wait names. The awaited tasks are each --task, as given (the waits t
 conversation), then, per --rollout (a paused rollout the session leads or its THREAD.md names), each wait its
 `## Pause log` states and every `depends-on:` / `blocked-by:` entry (reconcile-rollout.py's _dep_entries) of its linked
 tasks that have not landed. A Pause log entry (a list item with its continuation lines) states a wait only by a
-wikilink a wait phrase introduces (WAIT_PHRASE_RE: `until [[x]]`, `once [[x]]`, `waits on [[x]]`, `waiting for [[x]]`,
+wikilink a wait phrase introduces (reconcile-rollout.py's WAIT_PHRASE_RE, the rule's one copy, p57-4: `until [[x]]`,
+`once [[x]]`, `waits on [[x]]`, `waiting for [[x]]`,
 a run of links joined by `,`, `&`, `and` or `or` included), so the engine's own lines (a sign-off's `awaiting
 sign-off: [[a]] (gate-pending)`, a hard pause's in-flight calls) name no wait. A --rollout's own queue is never a wait:
 the rollout itself, one of its linked tasks, or a name a fold tombstone resolves to one of them (a tombstone carries no
@@ -718,6 +719,7 @@ RR_NAMES = ("Note", "_scan", "_queue_state", "_counts", "_project_root", "_wikil
             "_hold_until", "_resolve_holds", "_record_state", "_pr", "needs_human", "BLOCKED_SECTIONS",
             "GATE_PENDING_SECTION", "APPROVED_GATES_SECTION", "GATE_BOUNCE_SECTION",
             "_felt_checks",   # the Felt checks (p52-2): an older reconcile-rollout.py fails to load, loudly
+            "_log_entries", "_entry_waits", "_deferred_out", "_foreign_waits",   # the wait-phrase rule (p57-4)
             "_engine_reads_take_out",   # needs-you's set-aside read on an engine from before p39-14
             # a task taken out more than once (p39-21): needs-you's row and the Pickup sweep's rule
             "TAKEN_OUT_KEY", "TAKEN_OUT_NEXT_KEY", "TAKEN_OUT_REWRITE", "_take_out_history",
@@ -2585,50 +2587,13 @@ def cmd_unstarted(args, rr) -> int:
 # ---- the tasks a wait names (ADR 0082) ---------------------------------------------------------------------------------
 
 PAUSE_LOG = "## Pause log"
-# A wait a `## Pause log` entry states (the header's awaited table): a wikilink a wait phrase introduces, the phrases
-# close step 2 reads in THREAD.md ("until [[x]] lands", "once [[x]] lands", "waits on [[x]]", "waiting for [[x]]"), a
-# run of links joined by `,`, `&`, `and` or `or` included. The engine's own lines name the rollout's own tasks with no
-# such phrase (a sign-off's `awaiting sign-off: [[a]] (gate-pending), [[b]] (depends on [[a]])`, a hard pause's
-# in-flight calls; a room stop holds no link), so a task that leaves the queue is never read from them as a wait.
-WAIT_PHRASE_RE = re.compile(r"\b(?:until|once|(?:wait|waits|waiting)\s+(?:on|for))\s+(?=\[\[)", re.I)
-# A link with the held wait's mark right after it (close step 4's one held form, `waits on [[x]] (held: <why>)`).
-WAIT_LINK_RE = re.compile(r"\[\[([^\]]+?)\]\](?:\s*\(held:\s*([^)]+?)\s*\))?")
-WAIT_JOIN_RE = re.compile(r"\s*(?:,|&|\band\b|\bor\b)\s*(?=\[\[)", re.I)
-# repair § 5's clean defer, on the rollout's `## Notes`: `- <date> repair: [[<slug>]] deferred: <reason>`, matched on the
-# link's target (an alias or a heading after it allowed), as reconcile-rollout.py's RACE_DECIDED_RE matches its line.
-DEFERRED_RE = re.compile(r"repair:\s*\[\[([^\]|#^\\]+)[^\]]*\]\]\s*deferred\b", re.I)
-
-
-def log_entries(text: str):
-    """A log section's entries: each list item with its continuation lines, joined by one space."""
-    out = []
-    for line in text.split("\n"):
-        if LIST_LINE_RE.match(line) or not out:
-            out.append(line.strip())
-        elif line.strip():
-            out[-1] = f"{out[-1]} {line.strip()}".strip()
-    return [e for e in out if e]
 
 
 def pause_waits(rr, note):
-    """(slug, held) for each wait the note's `## Pause log` states (WAIT_PHRASE_RE), in order; held is the `<why>` of a
-    `(held: <why>)` right after the link, else None."""
-    out = []
-    for entry in log_entries(note.section_text(PAUSE_LOG)):
-        for m in WAIT_PHRASE_RE.finditer(entry):
-            link = WAIT_LINK_RE.match(entry, m.end())
-            while link is not None:
-                slug = rr._wikilink_slug(link.group(1))
-                if slug:
-                    out.append((slug, link.group(2)))
-                join = WAIT_JOIN_RE.match(entry, link.end())
-                link = WAIT_LINK_RE.match(entry, join.end()) if join is not None else None
-    return out
-
-
-def deferred_out(rr, note) -> set:
-    """The lowercased slugs the rollout's `## Notes` records as deferred out of it (repair § 5): his decline."""
-    return {(rr._wikilink_slug(m.group(1)) or "").lower() for m in DEFERRED_RE.finditer(note.section_text("## Notes"))}
+    """(slug, held) for each wait the note's `## Pause log` states, in order: reconcile-rollout.py's _entry_waits over
+    its _log_entries, the wait-phrase rule's one copy (p57-4; the header's awaited table), which record-pause reads too
+    for a hard pause's `awaits`."""
+    return [w for entry in rr._log_entries(note.section_text(PAUSE_LOG)) for w in rr._entry_waits(entry)]
 
 
 def awaited_line(rr, tasks_dir: Path, unit: str, entry) -> str:
@@ -2692,13 +2657,13 @@ def cmd_awaited(args, rr) -> int:
         except (ValueError, OSError) as e:
             die(f"--rollout {slug}: {e}")
         # Its own queue (a fold tombstone carries no `rollout:`, so a name is checked again once folded) and the
-        # tasks deferred out of it are never a wait.
-        skip = {slug.lower()} | {p.stem.lower() for p, _n in linked} | deferred_out(rr, note)
-        waits = [(s, why) for s, why in pause_waits(rr, note) if s.lower() not in skip and unit_of(s) not in skip]
+        # tasks deferred out of it are never a wait (reconcile-rollout.py's _foreign_waits, record-pause's filter too).
+        waits = rr._foreign_waits(pause_waits(rr, note), slug, linked, note, index)
         latest = {unit_of(s): why for s, why in waits}  # the latest wait line naming a unit decides
         held.update({u: why for u, why in latest.items() if why is not None})
         deps = [d for _p, task in linked if not rr._landed(task) for d in rr._dep_entries(task)]
-        named += [s for s, _why in waits] + [s for s in deps if s.lower() not in skip and unit_of(s) not in skip]
+        named += [s for s, _why in waits] + [s for s, _why in rr._foreign_waits([(d, None) for d in deps], slug, linked,
+                                                                               note, index)]
     seen = set()
     for slug in named:
         unit, entry, _folded = rr._fold_unit(slug, index)
@@ -3135,7 +3100,7 @@ def cmd_needs_you(args, rr) -> int:
         tags = tags_of(rr, note)
         if "task" not in tags or "rollout" in tags:
             continue
-        entries = log_entries(note.section_text(LEFT_OUT_SECTION))
+        entries = rr._log_entries(note.section_text(LEFT_OUT_SECTION))
         if entries:
             items.append(left_out_item(rr, standing.gi, walk, path, note, entries))
         if taken_out_next(rr, note) not in (None, rr.TAKEN_OUT_REWRITE):   # the Pickup sweep's and backlog-orient's
