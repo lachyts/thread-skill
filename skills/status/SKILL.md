@@ -60,11 +60,12 @@ note has none: § 5).
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <rollout-note> --verb status --prose-id <id>`.
 Its `root` is the engine root for every command below, and the hand-over is execute § 1.5's: when `prose.identical` is true keep following this text with `<root>` in place of the rendered root, else read `<root>/skills/status/SKILL.md` as a file and follow it from § 1 (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/plugin-root.md`). Status never moves anything: its `move` field is only reported. Exit 3 (the snapshot is gone, moved or edited) → report `ENGINE SNAPSHOT UNUSABLE: <why>` (its stderr line) in the headline and go on from the session root. Exit 2 (a usage error, such as a `--prose-id` given no value, or no note at that path), or any other exit but 0 and 3, prints no `root`: report `ENGINE SNAPSHOT RESOLVE FAILED: <its stderr line>` and stop, with nothing read from the rendered root. A reverse-lineage rollout's reads run from that rollout's own `resolve` root.
 
-**Lineage first, then the version.** A supersede carries a rollout's unlanded tasks to its successor whatever
-the prior's `protocol_version` (a legacy rollout is exactly what a supersede migrates), so status reads the
-lineage before the version, and a lineage match decides the recommendation (§ 4, actions 1 and 2) before any
-version check can. Under a `superseded_by:` or a reverse-lineage match the report is the headline and § 2's
-`progress` line, whatever the version, and no queue: the successor holds the unlanded tasks.
+**Lineage first, then the version.** A supersede carries a rollout's unlanded tasks to its successor, and until
+the migration retired (p58-10) it carried a legacy rollout's too, so a note below `protocol_version: 5` can still be
+one a successor's `supersedes:` names: status reads the lineage before the version, and a lineage match decides the
+recommendation (§ 4, actions 1 and 2) before any version check can. Under a `superseded_by:` or a reverse-lineage
+match the report is the headline and § 2's `progress` line, whatever the version, and no queue: the successor holds
+the unlanded tasks.
 
 **Lineage.** Read `supersedes:` and `superseded_by:` from the rollout frontmatter. A `superseded_by:` means a
 supersede carried this rollout's unlanded tasks to the successor: headline it and point at the successor's
@@ -78,24 +79,25 @@ closed this note out, so this rollout must never be reinstated or resumed: its t
 `incomplete` from `reconcile-rollout.py status --rollout <N's path>` (the same pure read as § 2):
 
 - non-null → N never ran: headline `superseded by [[N]], supersede interrupted`. Schedule's § 0 pairs the two
-  as `interrupted`, and `/thread:schedule <project> --regenerate` finishes it. On an approved queue (this note
-  carries `on_merge: regenerate` beside a rollout `hold_until`, `_shared/vault-grammar.md` § Approved queue) it is
+  as `interrupted`, and `/thread:schedule <project> --regenerate` finishes it. When this note is not at
+  `protocol_version: 5`, that run refuses instead, and its line names the remedy (`status: dropped`). On an
+  approved queue (this note carries `on_merge: regenerate` beside a rollout `hold_until`,
+  `_shared/vault-grammar.md` § Approved queue) it is
   the chain's I8 window instead: `/thread:execute [[<this>]]` regenerates again (execute § 2 lets it go on), and
   its schedule run finishes the pair as `interrupted`.
 - null → N has run: headline `superseded by [[N]], close-out interrupted`. This note, still open, is why
   schedule refuses the repo (`<this> is named by the supersedes: of <N>, which has since run`), and
   `/thread:repair [[<this>]]` finishes step 7.5's close-out on Lachy's confirmation. That holds for a legacy
-  note too: `--regenerate` would only meet the same refusal.
+  note too: the version's `status: dropped` would skip this close-out.
 
 **Protocol version.** With no lineage match, read it from the note (the status JSON does not carry it):
 `grep -m1 '^protocol_version:' <rollout-note>`, the path resolved above (`Work/Tasks/<slug>.md`, or its
 `Archive/Rollouts/` copy: every completed serial chain is read there).
 
 - `protocol_version: 5` → § 2.
-- Absent, `2` or `3` → the rollout predates the queue (ADR 0030). Report it with execute § 2's remedy: if a
-  session is running it, hard-pause it (execute → *Pausing + reinstating a rollout*), then
-  `/thread:schedule <project> --regenerate`, whose supersede carries every unlanded task into a
-  `protocol_version: 5` queue. Render no queue.
+- Absent, `2` or `3` → the rollout predates the queue (ADR 0030) and is no longer migrated. Report it with
+  execute § 2's remedy: stamp the note `status: dropped`, which frees its open tasks for
+  `/thread:schedule <project>`, and settle each task it started by hand. Render no queue.
 - Any other value → report "unsupported protocol version <N>; the queue reads protocol_version: 5", render no
   queue, and recommend nothing runnable.
 
@@ -782,10 +784,11 @@ Keep the whole report scannable: it's a glance, not a wall of text.
 1. `superseded_by:` → `/thread:status [[<successor>]]`: the successor holds the unlanded tasks.
 2. Named by another rollout's `supersedes:` (§ 1's reverse lineage) → never reinstate or resume it. The
    successor never ran: `/thread:schedule <project> --regenerate` finishes the supersede. It has run:
-   `/thread:repair [[<rollout>]]`, which finishes schedule step 7.5's close-out on your confirmation. Both
-   hold whatever this note's `protocol_version`.
-3. Predates the queue (`protocol_version` absent, `2` or `3`) → execute § 2's remedy: hard-pause it if a
-   session is running it, then `/thread:schedule <project> --regenerate`.
+   `/thread:repair [[<rollout>]]`, which finishes schedule step 7.5's close-out on your confirmation. The
+   close-out holds whatever this note's `protocol_version`; a note not at 5 whose successor never ran is refused
+   by that schedule run, whose line names the remedy.
+3. Predates the queue (`protocol_version` absent, `2` or `3`) → execute § 2's remedy: it is no longer migrated;
+   stamp it `status: dropped`, which frees its open tasks, and settle each started task by hand.
 4. Unsupported protocol version → report it; nothing runnable to recommend.
 5. `incomplete` → `/thread:schedule <project> --regenerate`; on a `shape: serial` note, stamp it `status: dropped`,
    then `/thread:schedule --tasks <its tasks>` (§ 1's **Incomplete**).
@@ -885,8 +888,8 @@ Project root is gone), are never routed to `/thread:repair` on their own account
 the rollout note's settings nor the file, and action 11 skips them.
 
 **Precedence.** The order is the precedence, with no override on top of it. Lineage (1, 2) comes before the
-version (3, 4): a supersede is how a legacy rollout migrates, so a legacy note that a successor's `supersedes:`
-names needs its close-out, and `--regenerate` would only meet schedule's refusal again. An open escalation (7)
+version (3, 4): a legacy note that a successor's `supersedes:` names needs its close-out, which the version's
+`status: dropped` would skip. An open escalation (7)
 comes before every reinstate, wait and resume (8 to 13), so status never sends an undecided RACE to
 `/thread:execute`. A RACE re-verify in flight is not yet undecided, so it waits (9, 10) instead of escalating.
 The RACE exception routes it to repair, never to a resume, once it turns undecided. A room stop needs no

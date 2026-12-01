@@ -96,8 +96,8 @@ report first: they should see what they're repairing.
 
 **Stops**, first match in this order, before anything else and before anything is written (the close-out
 below writes only on Lachy's confirmation). The lineage stops come first, whatever the note's
-`protocol_version`: a supersede is how a legacy rollout migrates, so a legacy note can be a close-out, and the
-version stop's `--regenerate` would only meet schedule's refusal again.
+`protocol_version`: a supersede carried a legacy rollout before the migration retired, so a legacy note can still
+be a close-out, and the version stop's `status: dropped` would skip it.
 
 - `superseded_by:` → point at the successor (`/thread:repair [[<successor>]]`). Stop.
 - **Close-out interrupted** (status § 1's reverse lineage: another rollout `[[N]]`'s `supersedes:` names this
@@ -105,7 +105,8 @@ version stop's `--regenerate` would only meet schedule's refusal again.
   unlanded tasks to N and died before schedule step 7.5 closed this note out. Never reinstate, resume or hand
   back here: the carried tasks are N's.
   - N never ran (its `incomplete` is non-null) → `/thread:schedule <project> --regenerate`: schedule § 0's
-    `interrupted` line finishes that supersede. Stop. On an approved queue (this note carries `on_merge:
+    `interrupted` line finishes that supersede, or, when this note is not at `protocol_version: 5`, its refusal
+    names the remedy (`status: dropped`). Stop. On an approved queue (this note carries `on_merge:
     regenerate` beside a rollout `hold_until`, `_shared/vault-grammar.md` § Approved queue) it is the chain's I8
     window: `/thread:execute [[<this>]]` instead, whose route regenerates again under the chain. Stop.
   - N has run → finish step 7.5's close-out, **on Lachy's confirmation**, and only when status counts no
@@ -118,8 +119,8 @@ version stop's `--regenerate` would only meet schedule's refusal again.
     file already there → skip the move and report the collision. Write nothing else in the vault: close-score's
     `call-journal` lines and its one `tunings.jsonl` line, both under the events directory, are its only other
     writes. Stop, and point at `/thread:status [[N]]`.
-- `protocol_version` absent, `2` or `3` → execute § 2's remedy: hard-pause it if a session is running it, then
-  `/thread:schedule <project> --regenerate`. Stop.
+- `protocol_version` absent, `2` or `3` → execute § 2's remedy: it is no longer migrated; stamp it
+  `status: dropped`, which frees its open tasks, and settle each started task by hand. Stop.
 - any other value except `5` → "unsupported protocol version <N>; the queue reads protocol_version: 5". Stop.
 - `incomplete` → `/thread:schedule <project> --regenerate`; on a `shape: serial` note, which nothing supersedes,
   stamp it `status: dropped`, run § 7's **A chain repair drops**, then `/thread:schedule --tasks <its tasks>`. Stop.

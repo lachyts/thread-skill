@@ -838,8 +838,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   open one is queued, a running or set-aside one keeps its state), and merged
   tasks stay with the old note. The old note closes last, after the new
   rollout's tasks are stamped, with `superseded_by:`, and is filed in
-  `Archive/Rollouts/`. A protocol-3 rollout in flight migrates this way, once
-  hard-paused (ADR 0030). Same shape only: a serial run supersedes nothing
+  `Archive/Rollouts/`. A rollout note not at protocol 5 is refused and no
+  longer migrated (ADR 0030, amended 2026-12-01): dropping its note frees its
+  open tasks. Same shape only: a serial run supersedes nothing
   (p24-2), and a parallel run never takes a serial note. _Avoid_: migrate
   (alone), replace.
 - **Join** — a schedule run adding its tasks to this project's running

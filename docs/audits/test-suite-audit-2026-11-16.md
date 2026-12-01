@@ -115,6 +115,18 @@ Agent 3 read the ten slowest suites. Redundancy is real but not the main cost:
   line moved 1 to 8 s, so a few seconds of each move is the Mac's load. This item saves no seconds: its share of the
   174 s was the reader's own scenes, and the readers of another keyless note (land's in-place peer check, the rank's
   peer read, unfinished-rollout's checkout halves) stay until their follow-up.)*
+  *(2026-12-01, p58-10: unfinished-rollout's protocol-3 migration and K6 are retired. Lachy ruled "Retire them", on the
+  condition that no live note still used them: the vault root held 1,050 notes, 19 of them rollout notes, every one at
+  `protocol_version: 5`, and none carried a `model:`, `effort:` or cap stamp. unfinished-rollout.py's check now refuses a
+  note at any other version, and reconcile-rollout.py's carry an open `--from` at one, each naming `status: dropped` for
+  its open tasks; carry maps no legacy stamp (ADR 0030 and ADR 0029, both amended). K6's three scenes and M1-M12 went
+  with that code. What M alone held was re-based onto protocol-5 scenes: scene k gained a set-aside, a folded, an other
+  and an integrating task, I9 took M8's incomplete reason, and C16 its died-before line; C11p, two K2 rows and K3's
+  no-mapping check pin the retirement. Measured alone, back to back on one Mac (load average 4 to 7 from other
+  sessions), base e6e1c33 then the branch: tests/unfinished-rollout.test.sh 187 → 179 s (174 → 167 CPU-s), its checks
+  1,030 → 1,018. The other touched suites (eight contract files and skills/execute/tests/reconcile-rollout.test.sh)
+  changed by a few lines each, so their seconds move by noise. This item saves about 7 s a run, far below the audit's
+  174 s: most of that figure was leg's in-place mode, whose scenes p58-9 re-based rather than cut.)*
 
 **What it buys on the clock:** only cuts inside leg move today's macOS wall (about 2.5 min for leg's 14 sections). The
 rest shaves the shell-seconds ÷ 4 bound by about 1 min. After the shards land, each cut pays in its own shard.

@@ -231,7 +231,7 @@ function check(f) {
   const one = collapse(sectionOf(f.schedule, /^### 1\. /))
   const six = collapse(sectionOf(f.schedule, /^### 6\. /))
   fail('carry-doc', !scope.includes("step 6's carry also copies the prior's `hold_until` lines (`_shared/vault-grammar.md` § Hold until) and its `security_checks:` line (execute § 3)") ||
-    !one.includes('the preview prints one `security_checks <value>` line, after the `hold_until` line (or after the carry, keep and restamp lines when there is none) and before the `order` lines: step 6\'s carry copies it into the new note, verbatim.') ||
+    !one.includes('the preview prints one `security_checks <value>` line, after the `hold_until` line (or after the carry and keep lines when there is none) and before the `order` lines: step 6\'s carry copies it into the new note, verbatim.') ||
     !one.includes("the `security_checks` line when the preview printed one (the new rollout keeps the operator's opt-in") ||
     !six.includes("It also copies the prior's `security_checks:` line verbatim into this note (step 1's `security_checks` line, execute § 3), in the same save as the hold, before any task write") ||
     !six.includes("`WARN: carry: security_checks on <this-slug> differs from <prior-slug>'s; <this-slug>'s kept`") ||
@@ -361,7 +361,7 @@ test("control: legs.md's Security check or repair § 7 losing a rule fails legs"
 test('control: schedule losing any of its carry sentences fails carry-doc', () => {
   only('schedule', ", the `security_checks` line when the preview printed one (the new rollout keeps the operator's opt-in, so its agents scan their commits before each PR; to drop it, remove the line from the new note after the run)", '', 'carry-doc', 'no report item')
   only('schedule', "It also copies the prior's `security_checks:` line verbatim into this note", "It leaves the prior's `security_checks:` line behind", 'carry-doc', 'no step 6 copy')
-  only('schedule', 'the preview prints one `security_checks <value>` line, after the `hold_until` line (or after the carry, keep and restamp lines when there is none) and before the `order` lines', 'the preview prints one `security_checks <value>` line', 'carry-doc', 'no position')
+  only('schedule', 'the preview prints one `security_checks <value>` line, after the `hold_until` line (or after the carry and keep lines when there is none) and before the `order` lines', 'the preview prints one `security_checks <value>` line', 'carry-doc', 'no position')
   only('schedule', ' and its `security_checks:` line (execute § 3) into the note this run wrote', ' into the note this run wrote', 'carry-doc', 'no Scope mention')
 })
 

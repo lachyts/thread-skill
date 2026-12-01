@@ -5,7 +5,7 @@
 //   migration       ADR 0030's strip of the legacy `wave:` task key, still on open vault tasks;
 //   history         a record of what was (the glossary's retired entry, the README's lineage);
 //   enforcement     a ban regex, a control or a negative assertion (test files only);
-//   legacy fixture  a protocol-3 input a test migrates (test files only);
+//   legacy fixture  a protocol-3 input a test refuses, or a legacy `wave:` a test's carry strips (test files only);
 //   port            a test's copy of another repo's reader, which still reads the retired line (test files only).
 //
 // (a) The task's Verify regex has no hit over skills/ (tests included), hooks/ and README.md.
@@ -54,7 +54,7 @@ const TESTS = [
   { id: 'T2', file: 'skills/execute/tests/reconcile-rollout.test.sh', count: 3, why: 'migration (defer strips a legacy `wave:`)' },
   { id: 'T3', file: 'skills/execute/tests/integrate.test.mjs', count: 1, why: 'enforcement (no engine log line names one)' },
   { id: 'T4', file: 'tests/schedule-queue.test.sh', count: 5, why: 'enforcement (Q1/Q2 negative greps)' },
-  { id: 'T5', file: 'tests/unfinished-rollout.test.sh', count: 22, why: 'legacy fixture (C11 legacy, C12, K3, M1-M12)' },
+  { id: 'T5', file: 'tests/unfinished-rollout.test.sh', count: 12, why: 'legacy fixture (C11p\'s refused protocol-3 note, C12, K1-K3\'s carried `wave:`)' },
   { id: 'T6', file: 'tests/contracts/execute-queue.test.mjs', count: 19, why: 'enforcement' },
   { id: 'T7', file: 'tests/contracts/schedule-queue.test.mjs', count: 22, why: 'enforcement' },
   { id: 'T8', file: 'tests/contracts/status-repair-queue.test.mjs', count: 10, why: 'enforcement' },
@@ -177,10 +177,10 @@ test('control: a new wave line in an unlisted test file fails (b2)', () => {
   only({ [f]: `${real[f]}\n// a wave of checks\n` }, ['b2'], 'unlisted test')
 })
 
-test('control: T5 at 21 lines fails (b2)', () => {
+test('control: T5 at 11 lines fails (b2)', () => {
   const f = 'tests/unfinished-rollout.test.sh'
   const line = real[f].split('\n').find((l) => WAVE.test(l))
-  only(swap(f, `${line}\n`, ''), ['b2'], 'T5 at 21')
+  only(swap(f, `${line}\n`, ''), ['b2'], 'T5 at 11')
 })
 
 test('control: a recreated retired file fails (d)', () => {

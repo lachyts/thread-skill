@@ -178,9 +178,19 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
   const hb = (skill.split('\n').find((l) => l.startsWith('> ROLLOUT-HEARTBEAT')) ?? '')
   const hbPara = collapse((section(skill, S5) ?? '').split('\n\n').find((p) => p.startsWith('**Heartbeat (idempotent).**')) ?? '')
 
-  // protocol-5: § 2 proceeds on 5 only and refuses absent/2/3 with the hard-pause + --regenerate remedy.
+  // protocol-5: § 2 proceeds on 5 only and refuses absent/2/3, no longer migrated (p58-10): its own bullet names the
+  // drop for its open tasks and how each started task is settled, never a --regenerate or a hard pause (the lineage
+  // bullet above it still says --regenerate); the Protocol versions rows and the Don'ts say the same.
+  const legacyLine = collapse(skill.split('\n').find((l) => l.startsWith('- Missing `protocol_version`')) ?? '')
+  const legacyRows = skill.split('\n').filter((l) => /^\| (\(absent\) \/ 2|3) \|/.test(l))
   if (!s2.includes('`protocol_version: 5` → proceed') || !/`protocol_version: 2` or `3`/.test(s2) ||
-    !s2.includes('hard-pause it') || !s2.includes('/thread:schedule <project> --regenerate') ||
+    !['`status: dropped`', 'no longer migrated', 'frees its open tasks', '`status: done` once its PR has landed',
+      'only when its PR is closed unmerged or it has none'].every((k) => legacyLine.includes(k)) ||
+    /--regenerate|hard-pause/.test(legacyLine) ||
+    legacyRows.length !== 2 || legacyRows.some((r) => !r.includes('no longer migrated') || !r.includes('`status: dropped`') ||
+      !r.includes('its open tasks') || r.includes('--regenerate')) ||
+    !donts.includes("Don't skip the protocol-version gate. A legacy (absent, 2 or 3) rollout is refused and no longer migrated (§ 2's remedy), never retrofitted") ||
+    donts.includes('must be regenerated') ||
     !s2.includes('this executor supports protocol_version: 5') || /`protocol_version: 3` → proceed/.test(s2) ||
     !description(skill).includes('protocol_version: 5') || !description(skill).includes('queue')) fails.push('protocol-5')
 
@@ -1098,6 +1108,17 @@ test('control: § 2.7 without the cited paths, or step 5 without the twin refres
 
 test('control: protocol 3 proceeding fails protocol-5', () => {
   only(sk('- `protocol_version: 5` → proceed.', '- `protocol_version: 3` → proceed.'), 'protocol-5', 'protocol 3')
+})
+
+test('control: the retired --regenerate remedy put back on § 2, the table or the Don\'ts fails protocol-5', () => {
+  only(sk('This rollout predates the queue (ADR 0030) and is no longer migrated.',
+    'This rollout predates the queue (ADR 0030) and is no longer migrated. If a session is running it, hard-pause it (*Pausing + reinstating a rollout*), then `/thread:schedule <project> --regenerate`: the supersede carries every unlanded task into a `protocol_version: 5` queue.'),
+  'protocol-5', '§ 2 bullet')
+  only(sk('| 3 | Per-task Workflow convergence driven by a stored cursor, merged batch by batch | Retired — refused, no longer migrated: `status: dropped` frees its open tasks |',
+    '| 3 | Per-task Workflow convergence driven by a stored cursor, merged batch by batch | Retired — `/thread:schedule --regenerate` supersedes it into a queue |'),
+  'protocol-5', 'row 3')
+  only(sk("- Don't skip the protocol-version gate. A legacy (absent, 2 or 3) rollout is refused and no longer migrated (§ 2's remedy), never retrofitted.",
+    "- Don't skip the protocol-version gate. Legacy (absent, 2 or 3) rollouts must be regenerated, not retrofitted."), 'protocol-5', "the Don'ts")
 })
 
 test('control: Restart routing without the revise route fails launch', () => {

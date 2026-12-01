@@ -1,30 +1,29 @@
 #!/usr/bin/env bash
-# At most one unfinished rollout per repo (schedule § 0; ADR 0027, ADR 0030 decision 1 and its migration
-# consequence), and the supersede that carries a rollout's unlanded tasks into its successor:
-#   C1-C27  skills/_shared/scripts/unfinished-rollout.py check: none / supersede / interrupted / file / refuse
+# At most one unfinished rollout per repo (schedule § 0; ADR 0027, ADR 0030 decision 1), and the supersede that
+# carries a rollout's unlanded tasks into its successor:
+#   C1-C27  skills/_shared/scripts/unfinished-rollout.py check: none / supersede / interrupted / file / refuse; C11p a
+#           note not at protocol_version 5 is refused, no longer migrated (p58-10, ADR 0030 as amended 2026-12-01)
 #   C28-C29 an approved queue (p30-4; vault-grammar § Approved queue) whose only marks are the Chorus Stage's ended room
 #           stops reads as never started (reconcile-rollout.py approved_unrun): superseded, and paired as an interrupted
 #           supersede; with a standing room stop, a hard pause's line, no on_merge or no hold_until it has run, so this
 #           project's check joins it (ADR 0078 d6)
 #   U1-U3   a rollout awaiting sign-off (ADR 0034: `paused_for: sign-off`) is unfinished, and its refusal names the
 #           sign-off path (another project's) or the sign-off path beside --regenerate (this project's)
-#   K1-K5   skills/execute/scripts/reconcile-rollout.py carry: preview, refusals, per-field writes, re-runs, and
-#           the refusal of a prior that holds an undecided RACE or UNVERIFIED
+#   K1-K5   skills/execute/scripts/reconcile-rollout.py carry: preview, refusals (an open --from not at protocol 5
+#           among them, p58-10), per-field writes with no legacy stamp mapped, re-runs, and the refusal of a prior that
+#           holds an undecided RACE or UNVERIFIED
 #   K5b     carry refuses a prior that holds an unacked git-env trip until its ack line (p14-6)
 #   K5c     carry refuses a prior that holds an unacked Lane hold until `lane-ack` (p29-7, ADR 0048)
-#   K6      carry maps each carried task's legacy stamps to a rung (ADR 0029 consequences): the `restamp`
-#           lines, the ladder's top rung, a refused ladder file, and a re-run
 #   K7      carry prints an `order` line per clause of the prior's prose that orders two carried tasks (p17-2),
 #           and again on a re-run while the prior is open (its tasks already on the new note), never once it closed
 #   K8      carry previews and copies the prior's rollout-scope `hold_until` (p30-3): verbatim, once, a different
 #           one on the new note kept with a WARN
 #   K9      carry takes an approved queue whose only marks are ended room stops (p30-4, approved_unrun); a plain
 #           one, a standing room stop or a pause_requested still refuse
-#   M1-M12  a protocol-3 wave rollout in flight with `review` PRs migrates: check -> resume -> carry preview ->
-#           write -> carry -> step 7 -> close-out (stamps, then the move), crash windows included.
 #   I1-I7   § 0's interrupted finish, then a cancel: the incomplete note (reconcile-rollout.py incomplete) is
 #           refused by `next`, reported by `status` and the check, until a completed supersede closes it.
 #   I8      § 0's interrupted finish after step 6's carry already ran still prints the prior's `order` lines (p17-2)
+#   I9      after step 7's end, `next` still refuses N while P is open beside it, naming step 7.5
 #   R1-R7   unfinished-rollout.py running: land.sh's primary-checkout hold (ADR 0031), never a snapshotted rollout (R5, ADR 0043),
 #           never an approved queue whose only marks are ended room stops (R6, p30-4), never a stuck serial chain with no
 #           Queue row running (R7, ADR 0060 d1 as ADR 0066's 2026-11-05 amendment carries it), an unreadable one counted
@@ -167,9 +166,8 @@ mkt() {
 }
 # chk [args...] -> $out (stdout), $err (stderr), $rc
 chk() { python3 "$CHECK" check --tasks-dir "$T" "$@" > "$S.out" 2> "$S.err"; rc=$?; out=$(cat "$S.out"); err=$(cat "$S.err"); }
-# carry [args...] -> $out, $err, $rc. HOME is pinned to $CH (default: $S/carry-home, empty: the built-in ladder),
-# so the operator's ladder file never reaches a carry that maps a legacy stamp to the top rung.
-carry() { HOME="${CH:-$S/carry-home}" python3 "$RR" carry --tasks-dir "$T" "$@" > "$S.out" 2> "$S.err"; rc=$?; out=$(cat "$S.out"); err=$(cat "$S.err"); }
+# carry [args...] -> $out, $err, $rc. HOME is pinned to an empty dir, so no operator file reaches a carry.
+carry() { HOME="$S/carry-home" python3 "$RR" carry --tasks-dir "$T" "$@" > "$S.out" 2> "$S.err"; rc=$?; out=$(cat "$S.out"); err=$(cat "$S.err"); }
 fm() { grep -m1 "^$2:" "$T/$1" || echo "<none>"; }   # fm <path under $T> <key> — the frontmatter line
 # fmset <path under $T> <key> <value | -> — reconcile-rollout.py's Note.set (or, for "-", Note.remove), as
 # schedule's frontmatter stamps
@@ -352,16 +350,43 @@ for v in "task owner:" "task integrating:" "## Pause log" "pause_requested: true
     ok "$out|$rc" "join ro-p|0" "C11: $v marks the rollout as run (not paused: joined, ADR 0078 d6)"
   fi
 done
-# A protocol-3 note: its engine stamped owner: on each task at dispatch, and that alone marks it as run (as
-# giflab's real note reads); the rollout note's own stamps from that engine never count.
-PV=3 mkro ro-p.md "$R" "$DEMO" 'wave_1_dispatched: 2026-09-29' 'merged_through_wave: 2'
-mkt t1.md ro-p review 'pr: https://github.com/demo/repo/pull/1' 'owner: execute-x'
-chk --repo "$R" --project Demo --regenerate
-ok "$out|$rc" "refuse ro-p|3" "C11 legacy: a protocol-3 note whose task carries owner: has run (refused)"
-PV=3 mkro ro-p.md "$R" "$DEMO" 'wave_1_dispatched: 2026-09-29' 'merged_through_wave: 2'
-mkt t1.md ro-p review 'pr: https://github.com/demo/repo/pull/1'
-chk --repo "$R" --project Demo --regenerate
-ok "$out|$rc" "supersede ro-p|0" "C11 legacy: the same note with no task owner: is never started"
+# C11p (p58-10; ADR 0030, amended 2026-12-01): a note not at protocol_version 5 is no longer migrated. Never started,
+# paused, paired with a fresh N or beside another note, it is refused, never superseded, joined or paired as
+# `interrupted`; its line states the version it read (never "before the queue" for a value above 5) and names
+# `status: dropped` for its open tasks, and the would-take line stays last. Row: label|version read|refused slugs.
+rm -f "$T/t2.md"; mkt t1.md ro-p open; mkt open1.md - open "$DEMO"
+for row in "3 never started|3|ro-p" "3 paused|3|ro-p" "absent|none|ro-p" "6|6|ro-p" "3 paired with a fresh N|3|ro-n,ro-p" \
+    "3 beside another unfinished note|3|ro-p,ro-q"; do
+  label=${row%%|*}; rest=${row#*|}; v=${rest%%|*}; want=${rest#*|}
+  rm -f "$T"/ro-*.md
+  case "$label" in
+    "3 never started") PV=3 mkro ro-p.md "$R" "$DEMO" 'wave_1_dispatched: 2026-09-29' 'merged_through_wave: 2' ;;
+    "3 paused") PV=3 mkro ro-p.md "$R" "$DEMO" "$PAUSED" ;;
+    absent) mkro ro-p.md "$R" "$DEMO"; sed -i.bak '/^protocol_version:/d' "$T/ro-p.md"; rm -f "$T/ro-p.md.bak" ;;
+    6) PV=6 mkro ro-p.md "$R" "$DEMO" ;;
+    "3 paired"*) PV=3 mkro ro-p.md "$R" "$DEMO" "$PAUSED"; mkro ro-n.md "$R" "$DEMO" 'supersedes: "[[ro-p]]"' ;;
+    "3 beside"*) PV=3 mkro ro-p.md "$R" "$DEMO" "$PAUSED"; mkro ro-q.md "$R" "$DEMO" ;;
+  esac
+  flags="--regenerate"; case "$label" in "3 paired"*) flags="--regenerate -" ;; esac
+  for flag in $flags; do
+    [ "$flag" = "-" ] && flag=""
+    chk --repo "$R" --project Demo $flag
+    ok "$out|$rc" "refuse $want|3" "C11p [$label${flag:+ $flag}]: refused, never superseded, joined or paired"
+    has "$err" "is at protocol_version $v, not the protocol_version 5 queue this engine runs" "C11p [$label${flag:+ $flag}]: … stating the version read"
+    has "$err" '`status: dropped` to free its open tasks' "C11p [$label${flag:+ $flag}]: … naming the drop for its open tasks"
+    hasnt "$err" "--regenerate to supersede" "C11p [$label${flag:+ $flag}]: … never a supersede"
+    ok "$(printf '%s\n' "$err" | tail -1)" "this run would have taken: [[open1]]" "C11p [$label${flag:+ $flag}]: … the would-take line last"
+  done
+  case "$label" in
+    "3 never started")
+      has "$err" '`status: done` once its PR has landed' "C11p [$label]: a started task is done once its PR has landed"
+      has "$err" 'back to `status: open` only when its PR is closed unmerged or it has none' "C11p [$label]: … open only when its PR closed unmerged or it has none"
+      hasnt "$err" "to free its tasks" "C11p [$label]: … and the drop frees only its open tasks" ;;
+    6) hasnt "$err" "before the queue" "C11p [6]: a version above 5 is never said to come before the queue"
+       hasnt "$err" "predates" "C11p [6]: … nor to predate it" ;;
+  esac
+done
+rm -f "$T/open1.md"
 
 # ── C12-C13: a complete rollout, and two unfinished ──────────────────────────────────────────────────
 scen c12
@@ -416,6 +441,7 @@ ok "$out|$rc" "interrupted $P $N|0" "C16: P paused + N never started naming it -
 chk --repo "$R" --project Demo
 ok "$out|$rc" "refuse $P,$N|3" "C16: … without --regenerate refuses both"
 has "$err" "$N is incomplete" "C16: stderr says N is incomplete"
+has "$err" "died before closing $P out, so its tasks may be unstamped" "C16: … because the run died before closing P out"
 has "$err" "never /thread:execute [[$N]] as written" "C16: stderr forbids executing N as written"
 mkt t1.md $P done
 chk --repo "$R" --project Demo --regenerate
@@ -2017,19 +2043,30 @@ label="branches with an empty --tasks" ue branches --tasks-dir "$T" --repo "$R" 
 label="branches --repo missing" ue branches --tasks-dir "$T" --repo "$S/nowhere" --tasks a
 
 # ── K1-K4: carry ──────────────────────────────────────────────────────────────────────────────────────
+# Every queue state: a merged, folded (g) and other (h) task is kept; a queued, running, awaiting-integration,
+# integrating (i: `integrating:` and no Lane log) and set-aside (f) one is carried. The prior note's and d's legacy
+# `model: fable` are left alone: this engine's carry maps no legacy stamp (p58-10; ADR 0029, amended 2026-12-01).
 scen k
-mkro $P.md "$R" "$DEMO" "$PAUSED"
+mkro $P.md "$R" "$DEMO" "$PAUSED" 'model: fable'
 mkt a.md $P done 'owner: execute-old' 'wave: 1'
 mkt b.md $P review 'pr: https://github.com/demo/repo/pull/2' 'owner: execute-old' 'wave: 1' 'started: 2026-09-29T10:00+00:00'
-mkt d.md $P open 'wave: 2'
+mkt d.md $P open 'wave: 2' 'model: fable'
 mkt e.md $P in_progress 'owner: execute-old' 'integrating: 2026-09-29T11:00+00:00'
+mkt f.md $P blocked 'owner: execute-old' 'wave: 2'
+mkt g.md $P merged 'merged_into: "[[d]]"'
+mkt h.md $P dropped
+mkt i.md $P review 'pr: https://github.com/demo/repo/pull/9' 'owner: execute-old' 'wave: 2' 'integrating: 2026-09-30T09:30+00:00' 'started: 2026-09-29T10:00+00:00'
 before=$(sums)
 carry --from "$T/$P.md" --dry-run
 ok "$rc" 0 "K1: carry --dry-run without --to exits 0"
 ok "$(printf '%s\n' "$out" | grep -E '^(carry|keep) ')" "keep a merged
 carry b awaiting-integration
 carry d queued
-carry e running" "K1: … one carry/keep line per linked note, sorted"
+carry e running
+carry f set-aside
+keep g folded
+keep h other
+carry i integrating" "K1: … one carry/keep line per linked note, sorted"
 ok "$(sums)" "$before" "K1: … and writes nothing"
 
 mkro $N.md "$R" "$DEMO" "supersedes: \"[[$P]]\""
@@ -2065,9 +2102,21 @@ mkro ro-live.md "$R" "$DEMO"
 mkt l1.md ro-live in_progress 'owner: execute-live'
 mkro ro-livn.md "$R" "$DEMO" 'supersedes: "[[ro-live]]"'; before=$(sums)
 refuse "a --from that has run and is not paused" --from "$T/ro-live.md" --to "$T/ro-livn.md"
+# A note not at protocol_version 5 is no longer migrated (p58-10): an open one is refused, where the base engine
+# carried it; a closed one keeps its closed line, so the protocol refusal never reaches a done or dropped note.
+PV=3 mkro ro-p3.md "$R" "$DEMO"
+mkro ro-p3n.md "$R" "$DEMO" 'supersedes: "[[ro-p3]]"'; before=$(sums)
+refuse "an open --from at protocol_version 3" --from "$T/ro-p3.md" --to "$T/ro-p3n.md"
+has "$err" "--from ro-p3 is at protocol_version 3: only a protocol-5 queue is carried" "K2: … its line names the version read"
+has "$err" "to free its open tasks" "K2: … and the drop for its open tasks"
+ST=done PV=3 mkro ro-p3d.md "$R" "$DEMO"
+mkro ro-p3dn.md "$R" "$DEMO" 'supersedes: "[[ro-p3d]]"'; before=$(sums)
+refuse "a done --from at protocol_version 3" --from "$T/ro-p3d.md" --to "$T/ro-p3dn.md"
+has "$err" "--from ro-p3d is done: a closed rollout carries nothing" "K2: … its closed line, checked before the version"
+hasnt "$err" "status: dropped" "K2: … never the drop remedy"
 refuse "no --to without --dry-run" --from "$T/$P.md"
 
-pa=$(sum1 a.md); pp=$(sum1 $P.md)
+pa=$(sum1 a.md); pg=$(sum1 g.md); ph=$(sum1 h.md); pp=$(sum1 $P.md)
 carry --from "$T/$P.md" --to "$T/$N.md"
 ok "$rc" 0 "K3: carry exits 0"
 ok "$(fm b.md rollout)|$(fm b.md owner)|$(fm b.md wave)|$(fm b.md status)|$(fm b.md pr)|$(fm b.md started)" \
@@ -2075,7 +2124,11 @@ ok "$(fm b.md rollout)|$(fm b.md owner)|$(fm b.md wave)|$(fm b.md status)|$(fm b
   "K3: a carried review task is re-pointed; owner: and wave: cleared; status, pr: and started: kept"
 ok "$(fm d.md rollout)|$(fm d.md wave)|$(fm d.md status)" "rollout: \"[[$N]]\"|<none>|status: open" "K3: a carried open task loses its legacy wave:"
 ok "$(fm e.md rollout)|$(fm e.md owner)|$(fm e.md integrating)|$(fm e.md status)" "rollout: \"[[$N]]\"|<none>|<none>|status: in_progress" "K3: a carried in_progress task loses owner: and integrating:"
-ok "$(sum1 a.md)|$(sum1 $P.md)" "$pa|$pp" "K3: a kept task and the prior note are untouched"
+ok "$(fm f.md rollout)|$(fm f.md owner)|$(fm f.md wave)|$(fm f.md status)" "rollout: \"[[$N]]\"|<none>|<none>|status: blocked" "K3: a carried set-aside task is re-pointed, its status kept"
+ok "$(fm i.md rollout)|$(fm i.md owner)|$(fm i.md integrating)|$(fm i.md wave)|$(fm i.md status)" "rollout: \"[[$N]]\"|<none>|<none>|<none>|status: review" "K3: a carried integrating task loses owner:, integrating: and wave:, its status kept"
+ok "$(fm d.md model)|$(fm d.md rung)|$(fm e.md rung)|$(printf '%s\n' "$out" | grep -c '^restamp ')" "model: fable|<none>|<none>|0" \
+  "K3: no legacy mapping: d keeps its model: with no rung:, e inherits no rung from the prior's model:, no restamp line"
+ok "$(sum1 a.md)|$(sum1 g.md)|$(sum1 h.md)|$(sum1 $P.md)" "$pa|$pg|$ph|$pp" "K3: the kept tasks and the prior note are untouched"
 ok "$(sed -n '1,4p' "$T/b.md")" "---
 tags: [task]
 status: review
@@ -2169,95 +2222,6 @@ ok "$?|$(cat "$S.ack")" "0|a1: lane ack [written]" "K5c: (lane-ack records Lachy
 carry --from "$T/$P.md" --to "$T/$N.md"
 ok "$rc" 0 "K5c: after lane-ack, it carries"
 ok "$(fm a1.md rollout)|$(fm q1.md rollout)" "rollout: \"[[$N]]\"|rollout: \"[[$N]]\"" "K5c: … both unlanded tasks"
-
-# ── K6: carry maps the legacy stamps of each carried task to a rung ──────────────────────────────────
-TIER_KEY=tier_"capped"   # the stale cap stamp's key, quoted in two parts so this file stays out of the Verify grep
-scen k6
-CH="$S/carry-home"
-mkro $P.md "$R" "$DEMO" "$PAUSED"
-mkt f1.md $P open 'model: fable' "$TIER_KEY: review"
-mkt f2.md $P open 'effort: xhigh'
-mkt f3.md $P open 'effort: MAX'
-mkt f4.md $P open 'effort: high'
-mkt f5.md $P in_progress 'model: opus' 'effort: medium' 'owner: execute-old'
-mkt f6.md $P open 'rung: opus-high' 'model: fable' 'effort: xhigh'
-mkt f7.md $P open 'effort: banana'
-mkt f8.md $P open 'owner: execute-old'
-mkt k.md $P done 'model: fable'
-mkro $N.md "$R" "$DEMO" "supersedes: \"[[$P]]\""
-RESTAMP="restamp f1 rung=opus-xhigh drop=model,$TIER_KEY
-restamp f2 rung=opus-xhigh drop=effort
-restamp f3 rung=opus-xhigh drop=effort
-restamp f4 rung=- drop=effort
-restamp f5 rung=- drop=model,effort
-restamp f6 rung=kept drop=model,effort"
-before=$(sums)
-carry --from "$T/$P.md" --dry-run
-ok "$rc" 0 "K6: the preview exits 0"
-ok "$(printf '%s\n' "$out" | grep '^restamp ')" "$RESTAMP" "K6: … one restamp line per carried note the mapping changes, after its carry line"
-ok "$(printf '%s\n' "$out" | grep -A1 '^carry f1 ' | tail -1)" "restamp f1 rung=opus-xhigh drop=model,$TIER_KEY" "K6: … each right after its carry line"
-ok "$(printf '%s\n' "$out" | grep -E '^(carry|keep) ' | tr '\n' ' ')" "carry f1 queued carry f2 queued carry f3 queued carry f4 queued carry f5 running carry f6 queued carry f7 queued carry f8 queued keep k merged " "K6: … the carry/keep lines unchanged"
-ok "$err" "WARN: carry: f7: effort: banana unrecognised, left in place" "K6: … an unrecognised value is a WARN"
-ok "$(sums)" "$before" "K6: … and the preview writes nothing"
-f8_expected=$(sed "s/^rollout: \"\[\[$P\]\]\"\$/rollout: \"[[$N]]\"/; /^owner:/d" "$T/f8.md")
-pk=$(sum1 k.md)
-carry --from "$T/$P.md" --to "$T/$N.md"
-ok "$rc|$(printf '%s\n' "$out" | tail -1)" "0|[written: 8]" "K6: carry exits 0, every carried note written"
-ok "$(printf '%s\n' "$out" | grep '^restamp ')" "$RESTAMP" "K6: … printing the same restamp lines"
-ok "$(fm f1.md rung)|$(fm f1.md model)|$(fm f1.md $TIER_KEY)" "rung: opus-xhigh|<none>|<none>" "K6: f1 model: fable -> the top rung; model and the cap stamp removed"
-ok "$(fm f2.md rung)|$(fm f2.md effort)" "rung: opus-xhigh|<none>" "K6: f2 effort: xhigh -> the top rung; effort removed"
-ok "$(fm f3.md rung)|$(fm f3.md effort)" "rung: opus-xhigh|<none>" "K6: f3 effort: MAX (any case) -> the top rung"
-ok "$(fm f4.md rung)|$(fm f4.md effort)" "<none>|<none>" "K6: f4 effort: high is stripped, no rung"
-ok "$(fm f5.md rung)|$(fm f5.md model)|$(fm f5.md effort)|$(fm f5.md owner)" "<none>|<none>|<none>|<none>" "K6: f5 (started) model: opus and effort: medium are stripped, no rung"
-ok "$(fm f6.md rung)|$(fm f6.md model)|$(fm f6.md effort)" "rung: opus-high|<none>|<none>" "K6: f6 keeps its own rung:, never lowered or raised; the legacy keys go"
-ok "$(fm f7.md effort)|$(fm f7.md rung)" "effort: banana|<none>" "K6: f7 an unrecognised value is left in place"
-ok "$(cat "$T/f8.md")" "$f8_expected" "K6: f8 with no legacy keys is exactly K3's re-point"
-ok "$(sum1 k.md)" "$pk" "K6: the kept task is untouched, its model: fable included"
-ok "$(sed -n '1,5p' "$T/f2.md")" "---
-tags: [task]
-status: open
-rung: opus-xhigh
-rollout: \"[[$N]]\"" "K6: rung: goes just below status:"
-before=$(sums)
-carry --from "$T/$P.md" --to "$T/$N.md"
-ok "$rc|$(printf '%s\n' "$out" | tail -1)|$(printf '%s\n' "$out" | grep -c '^restamp ')" "0|[no-change]|0" "K6: a re-run is a no-op with no restamp line"
-ok "$(sums)" "$before" "K6: … writing nothing"
-
-scen k6-rollout
-CH="$S/carry-home"
-mkro $P.md "$R" "$DEMO" "$PAUSED" 'model: fable'
-mkt g1.md $P open
-mkt g2.md $P open 'model: opus'
-mkro $N.md "$R" "$DEMO" "supersedes: \"[[$P]]\""
-carry --from "$T/$P.md" --to "$T/$N.md"
-ok "$rc|$(printf '%s\n' "$out" | grep '^restamp ' | tr '\n' ' ')" "0|restamp g1 rung=opus-xhigh drop=- restamp g2 rung=- drop=model " \
-  "K6: the prior rollout's model: fable is inherited by a task with none (drop=-), never by one with its own"
-ok "$(fm g1.md rung)|$(fm g2.md rung)|$(fm g2.md model)" "rung: opus-xhigh|<none>|<none>" "K6: … stamped and stripped"
-
-scen k6-ladder
-CH="$S/carry-home"; mkdir -p "$CH/.config/thread"
-for r in r-low r-mid r-top; do printf '[[rung]]\nname = "%s"\nmodel = "opus"\neffort = "high"\njudge = "high"\nreview = "xhigh"\n\n' "$r"; done > "$CH/.config/thread/ladder.toml"
-mkro $P.md "$R" "$DEMO" "$PAUSED"
-mkt h1.md $P open 'model: fable'
-mkt h2.md $P open 'effort: high'
-mkro $N.md "$R" "$DEMO" "supersedes: \"[[$P]]\""
-carry --from "$T/$P.md" --dry-run
-ok "$rc|$(printf '%s\n' "$out" | grep '^restamp ' | tr '\n' ' ')" "0|restamp h1 rung=r-top drop=model restamp h2 rung=- drop=effort " "K6: the operator's ladder file decides the top rung"
-printf '[[rung]]\nname = "Opus"\n' > "$CH/.config/thread/ladder.toml"
-before=$(sums)
-carry --from "$T/$P.md" --dry-run
-ok "$rc|$out" "2|" "K6: a refused ladder file and a task that needs the top rung: the preview refuses, exit 2, no stdout"
-has "$err" "ERROR: carry: ladder file refused: $CH/.config/thread/ladder.toml:1: rung 1: " "K6: … one ERROR naming the file and its line (<path>:<line>: <reason>)"
-ok "$(printf '%s\n' "$err" | wc -l | tr -d ' ')" 1 "K6: … one line"
-ok "$(sums)" "$before" "K6: … writing nothing"
-carry --from "$T/$P.md" --to "$T/$N.md"
-ok "$rc|$out" "2|" "K6: … and the write refuses too"
-ok "$(sums)" "$before" "K6: … writing nothing"
-fmset h1.md model opus
-carry --from "$T/$P.md" --to "$T/$N.md"
-ok "$rc|$(printf '%s\n' "$out" | grep '^restamp ' | tr '\n' ' ')" "0|restamp h1 rung=- drop=model restamp h2 rung=- drop=effort " "K6: with no task needing the top rung, the refused file is never read: the drops still apply"
-ok "$(fm h1.md model)|$(fm h2.md effort)|$(fm h1.md rollout)" "<none>|<none>|rollout: \"[[$N]]\"" "K6: … written"
-CH=""
 
 # ── K7: carry prints an `order` line per clause of the prior's prose that orders two carried tasks ─────
 # The "Dependencies:" line is modelled on chorus-rollout-2026-09-30's lead rules (an order kept only in prose,
@@ -2407,7 +2371,7 @@ ok "$err" "WARN: carry: hold_until on $N differs from $P's; $N's kept" "K8: … 
 
 # ── K8s: carry copies the prior's hand-set security_checks: into the new note (execute § 3, the Security check opt-in) ──
 # Schedule never stamps it, so a --regenerate that dropped it would turn the operator's scan off unseen. The preview names
-# it after the hold_until line (or after the carry, keep and restamp lines when there is none) and before the order
+# it after the hold_until line (or after the carry and keep lines when there is none) and before the order
 # lines; the carry copies its line verbatim after hold_until's whole block (else parallel_ceiling:, else status:) in the
 # same save as the hold, so the new note counts once. A prior with false or none adds nothing; a different value already
 # on the new note is kept with a WARN; a bad value is copied verbatim, so it still fails closed at the next entry.
@@ -2518,130 +2482,9 @@ for form in plain stands requested; do
   ok "$(sums)" "$before" "K9 control [$form]: … nothing written"
 done
 
-# ── M1-M12: a protocol-3 wave rollout in flight, with review PRs, migrates ────────────────────────────
-scen m
-U=https://github.com/demo/repo/pull
-PV=3 BODY=$'## Wave structure\n\n| Wave | Task |\n|---|---|\n| 1 | [[a]] |\n| 1 | [[b]] |\n| 2 | [[d]] |\n\n## Pause log\n\n- 2026-09-30T10:00+00:00 hard pause before the migration' \
-  mkro $P.md "$R" "$DEMO" 'merged_through_wave: 1' 'wave_1_dispatched: 2026-09-23' "$PAUSED"
-mkt a.md $P done 'owner: execute-old' 'wave: 1' "pr: $U/1" 'started: 2026-09-23T10:00+00:00' 'merged: 2026-09-23T12:00+00:00'
-mkt b.md $P review "pr: $U/2" 'owner: execute-old' 'wave: 1' 'started: 2026-09-23T10:00+00:00' 'ready: 2026-09-23T11:00+00:00'
-mkt c.md $P review "pr: $U/3" 'owner: execute-old' 'wave: 1' 'started: 2026-09-23T10:00+00:00'
-mkt d.md $P open 'wave: 2'
-mkt e.md $P in_progress 'owner: execute-old' 'wave: 2' 'integrating: 2026-09-30T09:00+00:00' 'started: 2026-09-29T10:00+00:00'
-mkt f.md $P blocked 'owner: execute-old' 'wave: 2'
-mkt g.md $P merged 'merged_into: "[[d]]"'
-mkt h.md $P dropped
-mkt i.md $P review "pr: $U/9" 'owner: execute-old' 'wave: 2' 'integrating: 2026-09-30T09:30+00:00' 'started: 2026-09-29T10:00+00:00'
-
-chk --repo "$R" --project Demo --regenerate
-ok "$out|$rc" "supersede $P|0" "M2: the hard-paused wave rollout is superseded"
-
-mkdir -p "$S/bin" "$S/gh"
-cat > "$S/bin/gh" <<'EOF'
-#!/usr/bin/env bash
-key() { printf '%s' "$1" | tr -c 'A-Za-z0-9' '_'; }
-case "$1 $2" in
-  "pr view")   f="$GHDIR/pr-$(key "$3").json"; [ -f "$f" ] && { cat "$f"; exit 0; }; echo "no PR $3" >&2; exit 1 ;;
-  "repo view") f="$GHDIR/default-$(key "$3")"; [ -f "$f" ] && { cat "$f"; exit 0; }; echo "no repo" >&2; exit 1 ;;
-esac
-exit 2
-EOF
-chmod +x "$S/bin/gh"
-export GHDIR="$S/gh"
-pr() { printf '{"state":"%s","mergedAt":%s,"baseRefName":"main","url":"%s"}\n' "$2" "$3" "$1" > "$S/gh/pr-$(printf '%s' "$1" | tr -c 'A-Za-z0-9' '_').json"; }
-echo main > "$S/gh/default-demo_repo"
-pr "$U/2" OPEN null; pr "$U/3" MERGED '"2026-09-30T08:15:00Z"'; pr "$U/9" OPEN null
-bb=$(sum1 b.md); ii=$(sum1 i.md)
-HOME="$EH" python3 "$RR" resume --rollout "$T/$P.md" --tasks-dir "$T" --gh-bin "$S/bin/gh" > "$S.out" 2> "$S.err"; rc=$?
-ok "$rc" 0 "M3: resume on the prior rollout exits 0"
-ok "$(fm c.md status)|$(fm c.md merged)" "status: done|merged: 2026-09-30T08:15+00:00" "M3: the review task whose PR merged is flipped done, merged: from mergedAt"
-ok "$(sum1 b.md)|$(sum1 i.md)" "$bb|$ii" "M3: the open-PR review tasks are unchanged"
-
-before=$(sums)
-carry --from "$T/$P.md" --dry-run
-ok "$(printf '%s\n' "$out" | grep -E '^(carry|keep) ')" "keep a merged
-carry b awaiting-integration
-keep c merged
-carry d queued
-carry e running
-carry f set-aside
-keep g folded
-keep h other
-carry i integrating" "M4: the carry preview, after resume"
-ok "$(sums)" "$before" "M4: … writes nothing"
-
-# M5: N rendered from the template, superseding P, its queue the carried tasks.
-render $N $P "$(row 1 b 'carried (awaiting-integration)')
-$(row 2 i 'carried (integrating)')
-$(row 3 e 'carried (running)')
-$(row 4 f 'carried (set-aside)')
-$(row 5 d 'carried (queued)')"
-ok "$(grep -c '{{' "$T/$N.md")|$(fm $N.md supersedes | sed 's/ *#.*//')" "0|supersedes: \"[[$P]]\"" "M5: N is rendered, stamped supersedes: P"
-ok "$(fm $N.md incomplete | sed 's/ *#.*//')" "incomplete: true" "M5: … and born incomplete"
-
-chk --repo "$R" --project Demo --regenerate
-ok "$out|$rc" "interrupted $P $N|0" "M6: a crash right after N is written -> interrupted"
-chk --repo "$R" --project Demo
-ok "$out|$rc" "refuse $P,$N|3" "M6: … and without --regenerate it refuses"
-has "$err" "$N is incomplete" "M6: … saying N is incomplete"
-has "$err" "died before closing $P out, so its tasks may be unstamped" "M6: … because the run died before closing P out"
-nx $N
-ok "$rc|$out" "1|" "M6: next refuses N (no JSON)"
-has "$err" "ERROR: $N is incomplete: it carries incomplete: true" "M6: … by the stamp it was born with (step 7 never ended)"
-
-pa=$(sum1 a.md); pc=$(sum1 c.md); pg=$(sum1 g.md); ph=$(sum1 h.md); pp=$(sum1 $P.md)
-carry --from "$T/$P.md" --to "$T/$N.md"
-ok "$rc" 0 "M7: carry exits 0"
-for t in b d e f i; do
-  ok "$(fm $t.md rollout)|$(fm $t.md owner)|$(fm $t.md integrating)|$(fm $t.md wave)" "rollout: \"[[$N]]\"|<none>|<none>|<none>" "M7: $t is carried, owner/integrating/wave cleared"
-done
-ok "$(fm b.md status)|$(fm d.md status)|$(fm e.md status)|$(fm f.md status)|$(fm i.md status)" \
-  "status: review|status: open|status: in_progress|status: blocked|status: review" "M7: carried statuses are unchanged"
-ok "$(sum1 a.md)|$(sum1 c.md)|$(sum1 g.md)|$(sum1 h.md)|$(sum1 $P.md)" "$pa|$pc|$pg|$ph|$pp" "M7: a, c, g, h and the prior note are untouched"
-
-chk --repo "$R" --project Demo --regenerate
-ok "$out|$rc" "interrupted $P $N|0" "M8: a crash after the carry (or step 7), before close-out -> still interrupted"
-hasnt "$err" "completion ceremony" "M8: the paired P, now all merged, gets no ceremony WARN"
-nx $N
-ok "$rc" 1 "M8: next still refuses N once every queue row links back (step 7 never ended)"
-has "$err" "ERROR: $N is incomplete: it carries incomplete: true" "M8: … by its stamp"
-step7end $N
-chk --repo "$R" --project Demo --regenerate
-ok "$out|$rc" "interrupted $P $N|0" "M8: a crash after step 7's end, before close-out -> still interrupted"
-nx $N
-ok "$rc" 1 "M8: next refuses N after step 7's end while P is open"
-has "$err" "ERROR: $N is incomplete: its supersedes: names [[$P]], still unfinished beside it" "M8: … because P is still open beside it"
-has "$err" "step 7.5" "M8: … naming the close-out that ends it"
-hasnt "$err" "died" "M8: … and no cause it cannot know"
-ln -s "$S/vault" "$S/vlink"
-HOME="$EH" python3 "$RR" next --rollout "$S/vlink/Work/Tasks/$N.md" --tasks-dir "$T" --dry-run > "$S.out" 2> "$S.err"; rc=$?
-ok "$rc" 1 "M8: … also when --rollout reaches N through a symlinked vault path"
-HOME="$EH" python3 "$RR" next --rollout "$T/$N.md" --tasks-dir "$S/vlink/Work/Tasks" --dry-run > "$S.out" 2> "$S.err"; rc=$?
-ok "$rc" 1 "M8: … or --tasks-dir does"
-
-st() { HOME="$EH" python3 "$RR" status --rollout "$T/$1.md" --tasks-dir "$T" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(" ".join(t["slug"] + "=" + t["queueState"] for t in sorted(d["tasks"], key=lambda t: t["slug"])))'; }
-ok "$(st $N)" "b=awaiting-integration d=queued e=running f=set-aside i=awaiting-integration" "M9: status on N reads the carried queue"
-ok "$(st $P)" "a=merged c=merged g=folded h=other" "M9: status on P keeps the landed, folded and other tasks"
-
-fmset $P.md status done; fmset $P.md superseded_by "\"[[$N]]\""
-chk --repo "$R" --project Demo --regenerate
-ok "$out|$rc" "file $P $P.md|0" "M10: stamped but not moved -> file"
-mkdir -p "$T/Archive"; mv "$T/$P.md" "$T/Archive/"
-chk --repo "$R" --project Demo --regenerate
-ok "$out|$rc" "file $P Archive/$P.md|0" "M10: … after the daily sweep filed it into bare Archive/ -> file from there"
-
-mkdir -p "$T/Archive/Rollouts"; mv "$T/Archive/$P.md" "$T/Archive/Rollouts/"
-chk --repo "$R" --project Demo --regenerate
-ok "$out|$rc" "supersede $N|0" "M11: N (never started, its tasks keep started:/ready:) is superseded on --regenerate"
-chk --repo "$R" --project Demo
-ok "$out|$rc" "refuse $N|3" "M11: … and refused without it"
-
-J=$(HOME="$EH" python3 "$RR" next --rollout "$T/$N.md" --tasks-dir "$T" --dry-run)
-ok "$(printf '%s' "$J" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps([d["start"], d["running"], d["awaitingIntegration"], d["slotsInUse"]]))')" \
-  '[["d"], ["e"], ["b", "i"], 1]' "M12: next on N starts d; e holds the one slot; b and i await Integration"
-
 # ── I1-I7: § 0 finishes an interrupted supersede, then the run is cancelled ──────────────────────────
 scen i
+U=https://github.com/demo/repo/pull
 mkro $P.md "$R" "$DEMO" "$PAUSED"
 mkt b.md $P review "pr: $U/2" 'started: 2026-09-23T10:00+00:00'
 mkt d.md $P open
@@ -2733,6 +2576,19 @@ carry --from "$T/$P.md" --to "$T/$N.md" --dry-run
 has "$out" "order demo-p30-2-restart,demo-p30-1-ledger: " "I8: a --dry-run with --to prints it too"
 carry --from "$T/$P.md" --dry-run
 ok "$rc|$(printf '%s\n' "$out" | grep -c '^order ')" "0|0" "I8 control: with no --to, only P's own tasks are read: no order line"
+# I9: a crash after step 7's end, before the close-out: N no longer carries its stamp, yet next refuses it while P is
+# open beside it, naming the close-out that ends it and no cause it cannot know, through a symlinked path too.
+step7end $N
+nx $N
+ok "$rc" 1 "I9: next refuses N after step 7's end while P is open"
+has "$err" "ERROR: $N is incomplete: its supersedes: names [[$P]], still unfinished beside it" "I9: … because P is still open beside it"
+has "$err" "step 7.5" "I9: … naming the close-out that ends it"
+hasnt "$err" "died" "I9: … and no cause it cannot know"
+ln -s "$S/vault" "$S/vlink"
+HOME="$EH" python3 "$RR" next --rollout "$S/vlink/Work/Tasks/$N.md" --tasks-dir "$T" --dry-run > "$S.out" 2> "$S.err"; rc=$?
+ok "$rc" 1 "I9: … also when --rollout reaches N through a symlinked vault path"
+HOME="$EH" python3 "$RR" next --rollout "$T/$N.md" --tasks-dir "$S/vlink/Work/Tasks" --dry-run > "$S.out" 2> "$S.err"; rc=$?
+ok "$rc" 1 "I9: … or --tasks-dir does"
 
 # ── D1-D3: a task taken out of a rollout whose step 7 ended never wedges its queue ──────────────────
 # D1: the queue has run (a started), then repair defers the started task, so the note reads never started again.
@@ -3223,8 +3079,9 @@ ok "$out|$rc" "refuse ro-p|3" "J1: a draining rollout (pause_requested) is refus
 has "$err" "is pausing (pause_requested): let it drain" "J1: … its remedy: let it drain, then --regenerate"
 PV=3 mkro ro-p.md "$R" "$DEMO"
 chk --repo "$R" --project Demo --regenerate
-ok "$out|$rc" "refuse ro-p|3" "J1: a protocol-3 rollout that has run is refused (its migration), never joined"
-has "$err" '`paused:`' "J1: … with the hard-pause migration remedy"
+ok "$out|$rc" "refuse ro-p|3" "J1: a protocol-3 rollout that has run is refused (no longer migrated), never joined"
+has "$err" "is at protocol_version 3, not the protocol_version 5 queue" "J1: … with the not-5 line"
+hasnt "$err" "hard-pause" "J1: … and no hard-pause migration remedy"
 mkro ro-p.md "$R" "$DEMO" 'incomplete: true'; mkt t1.md ro-p open
 chk --repo "$R" --project Demo
 ok "$out|$rc" "refuse ro-p|3" "J1: an incomplete never-started note is still refused without --regenerate"
