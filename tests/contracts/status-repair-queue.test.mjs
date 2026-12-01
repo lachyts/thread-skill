@@ -285,9 +285,10 @@ function buildC(dB0) {
 
 // P is protocol_version 3 and paused, its landed task still linked; N supersedes it through an aliased,
 // differently cased link and has run. Schedule's check (unfinished-rollout.py) then refuses even a --regenerate
-// run, naming P as an interrupted supersede's prior, so a version check that answered "--regenerate" first would
-// loop; the close-out (status: done, superseded_by:, the move into Archive/Rollouts/) is what clears it. On a copy
-// where N never ran, N is incomplete and the same check pairs the two as `interrupted`.
+// run, naming P as an interrupted supersede's prior (and never with the not-5 line: the close-out comes first), so a
+// version check that answered with the version's remedy first would skip it; the close-out (status: done,
+// superseded_by:, the move into Archive/Rollouts/) is what clears it. On a copy where N never ran, N is incomplete,
+// and the same check refuses the pair, since P is no longer migrated (p58-10): its line names `status: dropped`.
 const RP = 'proj-rollout-2026-09-01'
 const RN = 'proj-rollout-2026-09-20'
 const D = { landed: 'proj-p-landed', running: 'proj-n-running' }
@@ -308,16 +309,20 @@ function buildD() {
   const r0 = unfinished(d, repo)
   if (r0.rc !== 3 || r0.out !== `refuse ${RP},${RN}\n`) fails.push(`check: rc ${r0.rc}, ${JSON.stringify(r0.out)}`)
   if (!r0.err.includes(`${RP} is named by the supersedes: of ${RN}, which has since run`)) fails.push('check: no named-by refusal')
+  if (r0.err.includes('is at protocol_version 3')) fails.push('check: the named-by legacy P also gets the not-5 line')
   if (statusOf(d, RN).incomplete !== null) fails.push('N has run but reads incomplete')
   if (statusOf(d, RP).counts.merged !== 1) fails.push('the legacy note reads no landed task')
 
-  // N never ran (a copy, its task's owner: gone): N is incomplete and the check pairs the two as interrupted.
+  // N never ran (a copy, its task's owner: gone): N is incomplete, and the check refuses the pair even with
+  // --regenerate, P being at protocol 3 (no longer migrated, p58-10), its line naming the drop.
   const n0 = copyDir(d, path.join(tmp, 'D-never-ran'))
   const runningNote = path.join(n0, `${D.running}.md`)
   fs.writeFileSync(runningNote, fs.readFileSync(runningNote, 'utf8').replace(`${OWNER}\n`, ''))
   if (!statusOf(n0, RN).incomplete) fails.push('N never ran but reads complete')
   const r1 = unfinished(n0, repo)
-  if (r1.rc !== 0 || r1.out !== `interrupted ${RP} ${RN}\n`) fails.push(`never ran: rc ${r1.rc}, ${JSON.stringify(r1.out)}`)
+  if (r1.rc !== 3 || r1.out !== `refuse ${RP},${RN}\n` || !r1.err.includes(`[[${RP}]]`) ||
+    !r1.err.includes('is at protocol_version 3, not the protocol_version 5 queue') ||
+    !r1.err.includes('`status: dropped` to free its open tasks')) fails.push(`never ran: rc ${r1.rc}, ${JSON.stringify(r1.out)}`)
 
   // The close-out (a copy): the stamps, then the move. Schedule's check no longer counts P, and N, this project's
   // rollout that has run and is not paused, is joined in place (ADR 0078 d6).
@@ -849,8 +854,9 @@ const LABELS = ['RACE re-verify in flight', 'RACE revert in flight', 'RACE', 'PR
   'awaiting Integration', 'queued', 'plan-blocked after a descope', 'plan-blocked, descopable', 'settings block', 'retry (automatic)', 'take-out', 'needs you', 'at Integration',
   'revise (automatic)', 'revise stopped', 'review-blocked, rejected', 'own run', 'gate']
 const ROUTES = ['Stale anchor ref', 'The raise', 'A `merge-task:` own-run set-aside', 'A CLOSED PR or a missing branch', 'Recut', 'Leash', 'Hand-off']
-// Status's recommended actions, first-match in this order: the lineage before the version (a legacy note can be
-// a close-out), and an open escalation before every reinstate, wait and resume.
+// Status's recommended actions, first-match in this order: the lineage before the version (a legacy note can still be
+// a close-out: a supersede carried one before the migration retired, p58-10), and an open escalation before every
+// reinstate, wait and resume.
 const ACTIONS = ['`superseded_by:`', "named by another rollout's `supersedes:`", 'predates the queue', 'unsupported protocol version', '`incomplete`',
   'every task merged', 'an open escalation', '`paused`', '`pause_requested`', 'a live queue', 'any drift flag', 'awaiting integration', 'nothing started']
 const RUN = { escalation: ACTIONS.indexOf('an open escalation') + 1, nothing: ACTIONS.length }
@@ -900,6 +906,15 @@ function numbered(text) {
     else if (out.length && l.trim()) break
   }
   return out
+}
+// The raw `- ` item whose text starts with `prefix`, with every indented continuation line ('' when none).
+function itemRaw(text, prefix) {
+  const lines = (text ?? '').split('\n')
+  const i = lines.findIndex((l) => l.startsWith(`- ${prefix}`))
+  if (i < 0) return ''
+  let j = i + 1
+  while (j < lines.length && /^\s+\S/.test(lines[j])) j++
+  return lines.slice(i, j).join('\n')
 }
 // `- ` items with their indented continuation lines joined (a line at column 0 ends the list).
 function bullets(text) {
@@ -1031,14 +1046,22 @@ function check({ status, repair, execute, fx }) {
     !liveItem.includes('Every other set-aside task is never re-entered by the live lead itself') ||
     !liveItem.includes('its live-queue mode asks you those and hands each back on your answer')) fails.push('actions')
 
-  // lineage (status § 1 and repair § 1): a legacy note gets execute § 2's remedy; any other non-5 version is
-  // unsupported; incomplete and supersede are stops.
+  // lineage (status § 1 and repair § 1): a legacy note gets execute § 2's remedy, read on each site's own bullet
+  // (status § 1's, status action 3 and repair's Stops): no longer migrated, `status: dropped` frees its open tasks, and
+  // never a --regenerate or a hard pause (p58-10); any other non-5 version is unsupported; incomplete and supersede are
+  // stops. The two whole-section --regenerate pins hold the `incomplete` remedy.
   const stops = labelled(r1raw, 'Stops**')
-  if (!s1.includes('Absent, `2` or `3`') || !s1.includes('hard-pause it') || !s1.includes('/thread:schedule <project> --regenerate') ||
+  // Action 3 is read by its own words, not its place: the actions rule alone holds the order.
+  const legacy = [collapse(itemRaw(raw(status, /^### 1\. /), 'Absent, `2` or `3`')),
+    items.find((i) => i.toLowerCase().startsWith('predates the queue')) ?? '', collapse(itemRaw(r1raw, '`protocol_version` absent'))]
+  if (!s1.includes('Absent, `2` or `3`') || !s1.includes('/thread:schedule <project> --regenerate') ||
     !s1.includes('"unsupported protocol version <N>; the queue reads protocol_version: 5"') || !s1.includes('`incomplete`') ||
     !s1.includes('`superseded_by:`') ||
     !stops.includes('absent, `2` or `3`') || !stops.includes("execute § 2's remedy") || !stops.includes('"unsupported protocol version <N>') ||
-    !stops.includes('`incomplete`') || !stops.includes('/thread:schedule <project> --regenerate') || !stops.includes('`superseded_by:`')) fails.push('lineage')
+    !stops.includes('`incomplete`') || !stops.includes('/thread:schedule <project> --regenerate') || !stops.includes('`superseded_by:`') ||
+    legacy.some((b) => !b.includes('`status: dropped`') || !b.includes('no longer migrated') || !b.includes('its open tasks') ||
+      b.includes('--regenerate') || /hard-pause/i.test(b)) ||
+    !legacy[0].includes("execute § 2's remedy") || !legacy[2].includes("execute § 2's remedy")) fails.push('lineage')
 
   // read-only, pinned positively: outside its Don'ts, status invokes its two script reads and § 3's gh/git reads,
   // and nothing else (no other script verb, no .sh, no gh or git writer, no file writer); the Don'ts name next.
@@ -1777,6 +1800,14 @@ test('control: no unsupported-version stop in status fails lineage', () => {
 test('control: no unsupported-version stop in repair fails lineage', () => {
   only(rp('"unsupported protocol version <N>', '"unknown version <N>'), 'lineage', 'repair')
 })
+test('control: the retired --regenerate remedy put back on a legacy bullet fails lineage', () => {
+  const back = ', then `/thread:schedule <project> --regenerate`'
+  for (const [label, mut] of [
+    ['status § 1', st('and settle each task it started by hand. Render no queue.', `and settle each task it started by hand${back}. Render no queue.`)],
+    ['status action 3', st('and settle each started task by hand.\n4. Unsupported', `and settle each started task by hand${back}.\n4. Unsupported`)],
+    ["repair's Stops", rp('and settle each started task by hand. Stop.', `and settle each started task by hand${back}. Stop.`)],
+  ]) only(mut, 'lineage', label)
+})
 // Each injects one invocation into status's § 4, outside its Don'ts.
 const inject = (cmd) => st('**Outside the count.**', `Run \`${cmd}\` first.\n\n**Outside the count.**`)
 test('control: a hand-back invoked by status fails read-only', () => {
@@ -1808,9 +1839,8 @@ test("control: a close-out without Lachy's confirmation fails reverse-lineage", 
   only(rp("finish step 7.5's close-out, **on Lachy's confirmation**", "finish step 7.5's close-out"), 'reverse-lineage', 'no confirmation')
 })
 test('control (legacy P): the version stop ahead of the close-out in repair fails reverse-lineage', () => {
-  const first = lineWith(real.repair, '- `protocol_version` absent')
-  const legacy = first + '\n' + real.repair.split('\n')[real.repair.split('\n').indexOf(first) + 1]
-  assert.ok(/^\s+\S/.test(legacy.split('\n')[1]) && real.repair.split('- **Close-out interrupted**').length === 2, 'control setup: the stops')
+  const legacy = itemRaw(real.repair, '`protocol_version` absent')
+  assert.ok(/^\s+\S/.test(legacy.split('\n')[1] ?? '') && real.repair.split('- **Close-out interrupted**').length === 2, 'control setup: the stops')
   only({ repair: real.repair.replace(legacy + '\n', '').replace('- **Close-out interrupted**', legacy + '\n- **Close-out interrupted**') }, 'reverse-lineage', 'legacy P, repair')
 })
 test('control (legacy P): status § 1 reading the version before the lineage fails reverse-lineage', () => {

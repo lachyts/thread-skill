@@ -8,8 +8,9 @@
 // row), Solo and dependency proposals for queued tasks only (step 5), step 6's advance-only naming (p30-4: a taken name advances, never asked),
 // a note born `incomplete: true` (the template) that only step 7's last write clears, and orient leaving
 // the rule to schedule. Schedule speaks rungs, never tiers (ADR 0029, p13-3): § 4.7 offers a starting rung read
-// from ladder.py and never lowers one, step 1's carry preview lists its `restamp` lines and stops on a refusal
-// (a refused ladder included), step 7 stamps `rung:` and leaves a top-mapping legacy stamp under a refused
+// from ladder.py and never lowers one, step 1's carry preview stops on a refusal and keeps one paragraph for an older
+// prior's carry (its `restamp` lines and ladder refusal, printed verbatim; p58-10), step 7 stamps `rung:` and leaves
+// a top-mapping legacy stamp under a refused
 // ladder for step 8 to list (and an unrecognised legacy value for step 8's own block), and the template's budget
 // prices a top-rung start. § 3.5's gate sweep catches sign-off in any wording, named or not, and a decision a
 // note leaves to a human ("raise, not decide"), the p2-6 wording the fixed phrases missed (p17-5), while
@@ -257,10 +258,11 @@ function checkSchedule({ schedule, template, orient, taskWriter = '', manifests 
     !s47.includes('starts on the bottom rung all the same') || !s7.includes('add `rung: <name>`') ||
     /add `model: fable`|add `effort:/.test(s7)) fails.push('starting-rung')
 
-  // rung-no-lower: no offer for a task with a `rung:` or a `restamp … rung=<name>` preview line; it shows as kept and
-  // changes only on Lachy's explicit naming.
+  // rung-no-lower: no offer for a task with a `rung:` or legacy stamps that map to the top rung (no carry writes a
+  // rung since p58-10, so no `restamp` line is read); it shows as kept and changes only on Lachy's explicit naming.
   const noLower = sentences(s47).find((x) => x.includes('It stamps nothing over a task that already has a non-empty `rung:`')) ?? ''
-  if (!s47.includes('**§ 4.7 never lowers a rung.**') || !noLower.includes('`restamp <slug> rung=<name>`') ||
+  if (!s47.includes('**§ 4.7 never lowers a rung.**') || !noLower.includes('or a candidate whose legacy stamps map to the top rung (step 7)') ||
+    noLower.includes('restamp') ||
     !s47.includes('`<slug>: rung <name> (kept)`') || !s47.includes('Only Lachy explicitly naming a different listed rung changes it') ||
     !s47.includes('no default ever writes a lower rung over it')) fails.push('rung-no-lower')
 
@@ -273,8 +275,8 @@ function checkSchedule({ schedule, template, orient, taskWriter = '', manifests 
     s8.indexOf('**Checklist — ladder refused.**') < 0 || !collapse(pre).includes('show its stderr line verbatim') ||
     !pre.includes("— model: fable left for execute's compat read")) fails.push('ladder-refused-preflight')
 
-  // legacy-left-preflight: an unrecognised legacy value step 7 leaves on a non-carried candidate is listed in step 8's
-  // own block, one line per value in carry's `WARN:` format.
+  // legacy-left-preflight: an unrecognised legacy value step 7 leaves on a task is listed in step 8's own block, one
+  // line per value.
   const left = s8.slice(s8.indexOf('**Checklist — legacy values left in place.**'))
   if (!s7.includes('leave an unrecognised value in place, listing it in step 8\'s "Checklist — legacy values left in place" block') ||
     s8.indexOf('**Checklist — legacy values left in place.**') < 0 ||
@@ -285,12 +287,18 @@ function checkSchedule({ schedule, template, orient, taskWriter = '', manifests 
   if ([schedule, template].some((x) => TIER_WORDS.some((w) => x.toLowerCase().includes(w.toLowerCase()))) ||
     /step-ups?\b/i.test(schedule + template) || /^model:/m.test(frontmatter(template))) fails.push('no-tier')
 
-  // step1-carry-refusal: a non-zero preview exit stops the run with its stderr, naming the refused ladder and its
-  // remedy; the confirm lists the `restamp` lines with the carried list.
-  const s1 = s(schedule, S1)
+  // step1-carry-refusal: a non-zero preview exit stops the run with its stderr, for one of two causes; one paragraph,
+  // **An older prior's carry.**, holds what an older snapshot's carry still prints (its `restamp` and WARN lines, its
+  // refused-ladder exit 2 and remedy), printed verbatim (p58-10), and nothing else in § 1 names a `restamp` or a ladder.
+  const s1raw = section(schedule, S1) ?? ''
+  const s1 = collapse(s1raw)
+  const older = collapse(s1raw.split('\n\n').find((p) => p.startsWith("**An older prior's carry.**")) ?? '')
+  const s1rest = older ? s1.replace(older, '') : s1
   if (!s1.includes('A non-zero preview exit stops the run before this run writes a rollout note or a task stamp: print its stderr verbatim') ||
-    !s1.includes('a refused ladder file when a carried task needs the top rung') || !s1.includes('`~/.config/thread/ladder.toml` at the line named') ||
-    !s1.includes('the carried list with its `restamp` lines')) fails.push('step1-carry-refusal')
+    !s1.includes('for one of two causes') || !older.includes('`restamp <slug> rung=<name|kept|-> drop=<keys|->`') ||
+    !older.includes('`ERROR: carry: ladder file refused: <path>:<line>: <reason>`') ||
+    !older.includes('`~/.config/thread/ladder.toml` at the line named') || !older.includes('Print each such line verbatim') ||
+    /restamp|ladder/.test(s1rest)) fails.push('step1-carry-refusal')
 
   // rung-budget: the template prices a task whose implement stage starts on the top rung at max_iterations + 2,
   // one that climbs there during implement at 1 + max_iterations, with the review-loop caveat.
@@ -585,9 +593,8 @@ test('control: step 7 that stamps model: fable again fails starting-rung', () =>
 })
 
 test('control: § 4.7 without its never-lower sentence fails rung-no-lower', () => {
-  only({ schedule: edit(real.schedule, S47, "It stamps nothing over a task that already has a non-empty `rung:`, one step 1's preview lists as " +
-    '`restamp <slug> rung=<name>` (a name, not `-` or `kept`: carry writes that rung), or a non-carried candidate whose legacy stamps map ' +
-    'to the top rung (step 7). ', '') }, ['rung-no-lower'], 'no sentence')
+  only({ schedule: edit(real.schedule, S47, 'It stamps nothing over a task that already has a non-empty `rung:`, or a candidate whose legacy stamps ' +
+    'map to the top rung (step 7). ', '') }, ['rung-no-lower'], 'no sentence')
 })
 
 test('control: step 8 without the ladder-refused block fails ladder-refused-preflight', () => {
@@ -608,6 +615,14 @@ test('control: a tier word in § 4.7 fails no-tier', () => {
 test('control: step 1 without its refusal sentence fails step1-carry-refusal', () => {
   only({ schedule: edit(real.schedule, S1, 'A non-zero preview exit stops the run before this run writes a rollout note or a task stamp: print its stderr verbatim.', '') },
     ['step1-carry-refusal'], 'no refusal')
+})
+
+test("control: step 1 losing its older prior's carry paragraph, or naming `restamp` outside it, fails step1-carry-refusal", () => {
+  for (const [label, from, to] of [
+    ['no paragraph label', "**An older prior's carry.**", '**A prior.**'],
+    ['restamp in the preview', 'It writes nothing and prints one line per task linked to the prior rollout.',
+      'It writes nothing and prints one line per task linked to the prior rollout. It prints `restamp` lines.'],
+  ]) only({ schedule: edit(real.schedule, S1, from, to) }, ['step1-carry-refusal'], label)
 })
 
 test("control: the template's round-2 budget wording fails rung-budget", () => {

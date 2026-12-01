@@ -789,35 +789,25 @@ Subcommands:
               is classified by its queue state: queued, running, awaiting-integration, integrating and
               set-aside ones are carried (`rollout: "[[<to>]]"` in place; `owner:`, `integrating:` and a
               legacy `wave:` removed; the automatic-retry counters `auto_retries_used` and `quota_retries_used`
-              removed, `auto_retry_sha` and `auto_retry_at` kept, p16-4; its legacy stamps mapped, below; nothing
-              else changes), merged, folded
+              removed, `auto_retry_sha` and `auto_retry_at` kept, p16-4; nothing else changes, a legacy model,
+              effort or cap stamp included: p58-10, ADR 0029 as amended 2026-12-01), merged, folded
               and other ones are kept. It never writes the prior note: closing it out is schedule step 7.5's.
-              Legacy stamps (ADR 0029 consequences; LEGACY_KEYS: the old model, effort and cap keys): a
-              carried note's non-empty `rung:` is kept, drifted or not; otherwise it gets `rung: <the
-              ladder's top rung>` when its model (failing that, the --from rollout's) is `fable` or its effort
-              is `xhigh` or `max` (trimmed, any case: the engine's startRung predicate). A recognised key is
-              then removed: the model at fable/opus/empty, the effort at low..max/empty, the cap key at any
-              value. An unrecognised value stays, with a `WARN: carry: <slug>: <key>: <value> unrecognised,
-              left in place` line on stderr. The ladder (ladder.py's load()) is read only when a carried note
-              needs its top rung; a refused file is a refusal (below). Prints one `carry <slug> <state>` or
-              `keep <slug> <state>` line per linked note, sorted by slug, each carry line followed by
-              `restamp <slug> rung=<name|kept|-> drop=<k1,k2|->` when the mapping changes the note (a rung
-              added or a key removed; `kept`: its own `rung:` stays; `-`: none written and it has none; drop=
-              in LEGACY_KEYS order, `-` for none), then one `order <slug>,<slug>[,…]: <clause>` line per clause
-              of the --from note's own prose (fenced code skipped) that names two or more carried tasks, at
-              least one queued, beside an ordering word read outside every task name (p17-2, _order_hints:
-              an order kept only in prose, which schedule step 3 turns into a `depends-on:` proposal; printed
-              in both modes, writing nothing; with --to and a --from still open, the tasks already on --to
-              count as carried too, so § 0's interrupted finish prints them after the dying run's own carry
-              moved every task; a closed re-run's --from reads only its own), then `[no-change]`, `[written: <n>]`
-              or `(dry-run)`. A --from carrying `hold_until` (Hold until, below) prints, after the carry, keep and
-              restamp lines and before the order lines, `hold_until pr=<pr> merged=<value>` or `hold_until unreadable:
+              Prints one `carry <slug> <state>` or `keep <slug> <state>` line per linked note, sorted by slug,
+              then one `order <slug>,<slug>[,…]: <clause>` line per clause of the --from note's own prose
+              (fenced code skipped) that names two or more carried tasks, at least one queued, beside an
+              ordering word read outside every task name (p17-2, _order_hints: an order kept only in prose,
+              which schedule step 3 turns into a `depends-on:` proposal; printed in both modes, writing
+              nothing; with --to and a --from still open, the tasks already on --to count as carried too, so
+              § 0's interrupted finish prints them after the dying run's own carry moved every task; a closed
+              re-run's --from reads only its own), then `[no-change]`, `[written: <n>]`
+              or `(dry-run)`. A --from carrying `hold_until` (Hold until, below) prints, after the carry and keep
+              lines and before the order lines, `hold_until pr=<pr> merged=<value>` or `hold_until unreadable:
               <why>`; off --dry-run its lines are copied verbatim into --to (Note.insert_block, after `parallel_ceiling:`,
               else `status:`) before any task write, only while --to has none (--to then counts in `[written: <n>]`),
               and a different hold already on --to is kept with `WARN: carry: hold_until on <to> differs from
               <from>'s; <to>'s kept` on stderr. A --from whose `security_checks:` (execute § 3, the hand-set Security
               check opt-in) reads anything but false prints `security_checks <value>` after the hold_until line (or
-              after the carry, keep and restamp lines when there is none) and before the order lines; off --dry-run
+              after the carry and keep lines when there is none) and before the order lines; off --dry-run
               its lines are copied verbatim into --to (after `hold_until:`'s block, else `parallel_ceiling:`, else
               `status:`) in the same save as the hold, only while --to has none, and a different value already on --to
               is kept with `WARN: carry: security_checks on <to> differs from <from>'s; <to>'s kept`. An approved
@@ -825,7 +815,10 @@ Subcommands:
               `next`.
               --dry-run previews and needs no --to. Refuses (exit 2,
               nothing written, one ERROR line): a --from that is missing, unparseable, not tagged `rollout`,
-              done or dropped (unless done with `superseded_by:` naming --to: a re-run), or neither paused
+              done or dropped (unless done with `superseded_by:` naming --to: a re-run), or, still open, not at
+              `protocol_version: 5` (`--from <stem> is at protocol_version <N|none>: only a protocol-5 queue is
+              carried …`, checked after the closed check, so a closed note of any version keeps its closed line and
+              its re-run), or neither paused
               nor never started (or an approved queue whose only marks are ended room stops: approved_unrun), or one
               that has run and is catching up (`paused_for: catch-up`, an Engine catch-up, p54-14: `--from <x> is
               catching up (an Engine catch-up): it resumes by itself; nothing carried`), or one a Lead hand-over
@@ -838,9 +831,7 @@ Subcommands:
               checked after the RACE hold); a --from with an unacked Lane hold (Lane hold, below; --dry-run
               included; `ERROR: carry: --from <stem> holds an unacked Lane hold: [[a]]: record Lachy's ack first
               with /thread:repair [[<stem>]]`, checked after the git-env hold: the carry strips `integrating:` and
-              never copies the `## Lane log`, so the held task would integrate unacked); a carried note that
-              needs the top rung when the ladder file is refused (--dry-run included; `ERROR: carry: ladder
-              file refused: <path>:<line>: <reason>`, no stdout); a --to that is
+              never copies the `## Lane log`, so the held task would integrate unacked); a --to that is
               missing, not directly in the tasks dir, untagged, done or
               dropped, whose `supersedes:` does not name --from, that is --from, or that is not never
               started; no --to without --dry-run. A failed save is exit 1 at once: the prior note is still
@@ -2364,8 +2355,9 @@ Status mapping (workflow status -> note writes), per execute/SKILL.md §6:
                     starts there. A malformed name is an error (exit 1) and stamps nothing. An empty `rung`
                     (an integrate row passing a neutral record through, a lead-written row with none)
                     stamps nothing. Reconcile never writes a legacy stamp and never removes `rung:`; stale
-                    legacy stamps (the old model, effort and cap keys) are left for a supersede's `carry`,
-                    which maps them to a rung (schedule § 0).
+                    legacy stamps (the old model, effort and cap keys) are left in place: schedule step 7
+                    maps a queued task's model and effort stamps, and execute's compat read starts the task
+                    on the rung they name.
                     A pre-3.0.0 row (no `rung`; a call started on the tier engine that finished there, e.g.
                     a Lost-call resume of its old scriptPath) with `escalated` or `tierCapped` true proved
                     the task non-mechanical: it stamps `rung: <the ladder's top rung>` (ladder.py's load(),
@@ -16389,12 +16381,6 @@ def cmd_record_answer(args) -> int:
 CARRIED_STATES = {"queued", "running", "awaiting-integration", "integrating", "set-aside"}
 CLOSED_ROLLOUT_STATUSES = {"done", "dropped"}
 
-# Legacy stamps a supersede's carry maps to a rung (ADR 0029 consequences): the old model, effort and cap keys,
-# in the order a `restamp` line's drop= lists them. The only line in the skills that spells the cap key's name.
-LEGACY_KEYS = ("model", "effort", "tier_capped")
-LEGACY_MODELS = ("", "fable", "opus")                          # recognised model values (trimmed, any case)
-LEGACY_EFFORTS = ("", "low", "medium", "high", "xhigh", "max")  # recognised effort values; the cap key: any
-
 
 def _tags(note):
     return {_scalar(t).lower() for t in note.get_list("tags")}
@@ -16419,45 +16405,19 @@ def _carry_note(path: Path, role: str):
     return note, None
 
 
-def _legacy_plan(note, rollout_model) -> dict:
-    """What a supersede's carry does to one carried note's legacy stamps: {rung, drop, warn}. rung is 'top'
-    (it gets the ladder's top rung), 'kept' (its own non-empty `rung:` stays, drifted or not) or '-' (none
-    written, and it has none); drop the recognised keys present, in LEGACY_KEYS order; warn one (key, value)
-    per unrecognised value, left in place. The top-rung test is the engine's startRung predicate: the note's
-    model (failing that, the rollout's) is `fable`, or its effort is `xhigh` or `max`, trimmed, any case."""
-    model_key, effort_key, _cap_key = LEGACY_KEYS
-    known = {model_key: LEGACY_MODELS, effort_key: LEGACY_EFFORTS}
-    drop, warn, vals = [], [], {}
-    for key in LEGACY_KEYS:
-        value = note.get(key)
-        if value is None:
-            continue
-        vals[key] = _scalar(value).lower()
-        if key not in known or vals[key] in known[key]:
-            drop.append(key)
-        else:
-            warn.append((key, _scalar(value)))
-    if _scalar(note.get("rung")):
-        rung = "kept"
-    else:
-        model = vals.get(model_key) or rollout_model
-        rung = "top" if model == "fable" or vals.get(effort_key) in ("xhigh", "max") else "-"
-    return {"rung": rung, "drop": drop, "warn": warn}
-
-
 def _order_hints(src_note, rows) -> list:
     """carry's `order` lines (p17-2): each clause of the prior rollout's own prose that names two or more carried
     tasks, at least one `queued`, beside an ordering word, as `order <slug>,<slug>[,…]: <clause>`. An order kept only
     in that prose (an older rollout note's lead rules, "p30-2 after p30-1") never reached `depends-on:`, so the carry
     alone would drop it; schedule step 3 reads the clause and proposes the dependency. `rows` are carry's (path, note,
-    state, is_carried, plan), the tasks already on an open --from's --to included. Read per line, fenced code skipped,
+    state, is_carried), the tasks already on an open --from's --to included. Read per line, fenced code skipped,
     a list item's marker stripped; a line splits into clauses at `;` and at sentence ends. A clause names a task by a
     full wikilink to it, its bare slug, or its short id `p<N>-<M>` (the vault grammar's, `<N>` a PHASE_N, so `p3.5-2`
     too; SHORT_ID_RE, which the contract test pins) when exactly one carried slug carries that number, the phase
     matched literally (`p3.5` is never `p3.50` or `p305`); an ambiguous or unmatched one names nothing. Every wikilink
     (any note), bare linked slug and short id is blanked before the ordering words are read, so a word inside a name
     never counts. Direction is left to the reader. Writes nothing; an exact duplicate line prints once."""
-    carried = {path.stem.lower(): (path.stem, state) for path, _note, state, is_carried, _plan in rows if is_carried}
+    carried = {path.stem.lower(): (path.stem, state) for path, _note, state, is_carried in rows if is_carried}
     if len(carried) < 2:
         return []
     linked = sorted({path.stem.lower() for path, *_rest in rows}, key=lambda s: (-len(s), s))
@@ -16521,6 +16481,13 @@ def cmd_carry(args) -> int:
         rerun = src_status == "done" and dst is not None and _link_slug(src_note, "superseded_by") == dst.stem.lower()
         if not rerun:
             return refuse(f"--from {src.stem} is {src_status}: a closed rollout carries nothing")
+    elif _scalar(src_note.get("protocol_version")) != "5":
+        # The protocol migration is retired (p58-10; ADR 0030, amended 2026-12-01): only an open --from is refused, so
+        # a closed note of any version keeps its closed line above and a done one superseded by --to its re-run.
+        protocol = _scalar(src_note.get("protocol_version"))
+        return refuse(f"--from {src.stem} is at protocol_version {protocol or 'none'}: only a protocol-5 queue is "
+                      "carried (a note at any other version is no longer migrated: stamp it `status: dropped` to free "
+                      "its open tasks)")
     linked, src_index = _scan(src, tasks_dir)
     # An approved queue whose only marks are the Stage's ended room stops reads as never started (approved_unrun,
     # vault-grammar § Approved queue): its regenerate's carry, and § 0's interrupted finish, take it. --to keeps
@@ -16569,28 +16536,15 @@ def cmd_carry(args) -> int:
         if not fresh:
             return refuse(f"--to {dst.stem} has run ({why}): never carry into a running queue")
 
-    # Each carried note's legacy stamps, mapped before any line prints: a refused ladder is a refusal, and the
-    # ladder is read only when some carried note needs its top rung (so an unrelated bad file blocks nothing).
-    rollout_model = _scalar(src_note.get(LEGACY_KEYS[0])).lower()
+    # A carried note's legacy stamps (a stale model, effort or cap key) are left in place (p58-10; ADR 0029, amended
+    # 2026-12-01): schedule step 7 maps a queued task's model and effort, and execute's compat read starts any other on
+    # the rung they name.
     rows = []
     for path, note in sorted(linked, key=lambda pn: (pn[0].stem.lower(), str(pn[0]))):
         state = _queue_state(note)[0]
-        carried = state in CARRIED_STATES
-        rows.append((path, note, state, carried, _legacy_plan(note, rollout_model) if carried else None))
-    top = None
-    if any(plan and plan["rung"] == "top" for *_rest, plan in rows):
-        ladder = _ladder()
-        if ladder["error"]:
-            return refuse(f"ladder file refused: {ladder['error']}")
-        top = ladder["rungs"][-1]
-    for path, _note, _state, _carried, plan in rows:
-        for key, value in (plan["warn"] if plan else []):
-            print(f"WARN: carry: {path.stem}: {key}: {value} unrecognised, left in place", file=sys.stderr)
-    for path, _note, state, carried, plan in rows:
+        rows.append((path, note, state, state in CARRIED_STATES))
+    for path, _note, state, carried in rows:
         print(f"{'carry' if carried else 'keep'} {path.stem} {state}")
-        if carried and (plan["rung"] == "top" or plan["drop"]):
-            rung = top if plan["rung"] == "top" else plan["rung"]
-            print(f"restamp {path.stem} rung={rung} drop={','.join(plan['drop']) or '-'}")
     # The prior's own PR hold (p30-3; vault-grammar § Hold until), named with the parser `next` reads it by: a hold kept
     # only as prose was lost in a regenerate (Q50), so the carry copies it below. Printed in both modes.
     src_hold = _hold_until(src_note, _project_root(src_note))
@@ -16619,7 +16573,7 @@ def cmd_carry(args) -> int:
         for path, note in sorted(dst_linked, key=lambda pn: (pn[0].stem.lower(), str(pn[0]))):
             if path.stem.lower() not in mine:
                 state = _queue_state(note)[0]
-                hint_rows.append((path, note, state, state in CARRIED_STATES, None))
+                hint_rows.append((path, note, state, state in CARRIED_STATES))
     for hint in _order_hints(src_note, hint_rows):
         print(hint)
     if args.dry_run:
@@ -16653,7 +16607,7 @@ def cmd_carry(args) -> int:
             print(f"ERROR: carry: {dst.stem}: cannot write {dst}: {e} (no note carried yet)", file=sys.stderr)
             return 1
         written += 1
-    for path, note, state, carried, plan in rows:
+    for path, note, state, carried in rows:
         if not carried:
             continue
         lane_held = _holds_lane(note)  # before `integrating:` goes
@@ -16661,10 +16615,6 @@ def cmd_carry(args) -> int:
         # The automatic-retry counters start afresh in the new rollout; auto_retry_sha stays, so a block identical to
         # the one last re-entered is still taken out at once (p16-4, ADR 0033; the same-feedback take-out, ADR 0070).
         for key in ("owner", "integrating", "wave", AUTO_RETRIES_USED_KEY, QUOTA_RETRIES_USED_KEY):
-            note.remove(key)
-        if plan["rung"] == "top":
-            note.set("rung", top)
-        for key in plan["drop"]:
             note.remove(key)
         if not note.dirty:
             continue

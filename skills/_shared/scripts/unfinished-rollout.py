@@ -109,6 +109,15 @@ Rules.
   S6's) last write removes it, and which § 0 stamps on an interrupted supersede's note; or its `supersedes:`
   names a rollout still unfinished beside it). It never changes stdout or the exit code; it names the note as
   incomplete on stderr (a WARN beside `supersede`, a line of the refusal otherwise).
+- Not protocol 5 (p58-10; ADR 0030, amended 2026-12-01): a candidate whose `protocol_version` reads anything but `5`
+  (absent included, read as `none`) is no longer migrated: rules 3, 4 and 5 refuse it, never superseded, joined or
+  finished as `interrupted`, with or without --regenerate, with old_protocol's line: `unfinished rollout [[x]]
+  (<label>; <state>) is at protocol_version <N|none>, not the protocol_version 5 queue this engine runs, joins and
+  supersedes, and a note at any other version is no longer migrated (ADR 0030, amended 2026-12-01): stamp it `status:
+  dropped` to free its open tasks (step 1 then takes them again), and settle each unlanded task it started (in
+  progress, in review or set aside) by hand: `status: done` once its PR has landed, back to `status: open` only when
+  its PR is closed unmerged or it has none; then re-run`. It states only the version read. A complete one is still
+  dropped at rule 2, and another project's still meets rule 2c first.
 - Misfiled superseded note: tagged `rollout`, directly in the tasks dir or directly in Archive/ (where the
   daily sweep files it; never Archive/Rollouts/), `status: done`, a `superseded_by:` naming a note that
   exists under the tasks dir, same repo (any project: filing is housekeeping, as reconcile-project.py's
@@ -173,11 +182,13 @@ Outcomes (parallel, the default), the first that applies:
      run it (`/thread:execute [[slug]]` from its first row's launch) or stamp it `status: dropped`, which frees its
      tasks, an incomplete one with its incomplete line first; one that has run (a `## Leg log` counts), wait for it
      or /thread:status then /thread:repair. Then 2c (above). Else U empty -> `none`, exit 0.
-  3. U is exactly one interrupted pair {P, N} and N is this project's: with --regenerate `interrupted P N`,
-     exit 0; without, `refuse P,N` (sorted), exit 3, and stderr says N is incomplete.
-  4. U is one note X: eligible with --regenerate -> `supersede X`, exit 0 (an incomplete X WARNs that this
-     run finishes it). This project's, not eligible (it has run and is not paused), not incomplete, not
-     pausing (`pause_requested`) and at protocol_version 5 -> `join X`, exit 0, with or without --regenerate
+  3. U is exactly one interrupted pair {P, N} and N is this project's: P or N not at protocol 5 -> `refuse P,N`
+     (sorted), exit 3, old_protocol's line for each such note, with or without --regenerate; else with
+     --regenerate `interrupted P N`, exit 0; without, `refuse P,N`, exit 3, and stderr says N is incomplete.
+  4. U is one note X: not at protocol 5 -> `refuse X`, exit 3, old_protocol's line, ahead of every branch below.
+     Eligible with --regenerate -> `supersede X`, exit 0 (an incomplete X WARNs that this
+     run finishes it). This project's, not eligible (it has run and is not paused), not incomplete and not
+     pausing (`pause_requested`) -> `join X`, exit 0, with or without --regenerate
      (ADR 0078 d6: this run adds its tasks to X's queue in place, reconcile-rollout.py join; a join is no
      refusal, so it prints no `this run would have taken` line); with --regenerate it first WARNs `WARN:
      --regenerate not applied: [[X]] has run and is not paused (<why>), so this run joins its queue (ADR 0078
@@ -185,17 +196,16 @@ Outcomes (parallel, the default), the first that applies:
      `refuse X`, exit 3, with the remedy for its case (incomplete: the
      incomplete line; eligible: re-run with --regenerate, and for one awaiting sign-off (below) the
      waiting tasks carry still gate-pending, or sign off, then /thread:execute; this project's, pausing: let
-     it drain, then --regenerate once its `paused:` stamp lands, or /thread:status; this project's, has run,
-     not paused, below protocol 5 (the protocol migration): let it finish, pause it, or hard-pause it, then
-     --regenerate, or /thread:status then /thread:repair; another project's: wait, or /thread:status then
-     /thread:repair; another project's
+     it drain, then --regenerate once its `paused:` stamp lands, or /thread:status; another project's: wait, or
+     /thread:status then /thread:repair; another project's
      awaiting sign-off: it waits only on Lachy's sign-off of its waiting tasks: sign off each gate, then
      /thread:execute (it runs them and closes), or /thread:repair to defer them, then /thread:execute
      closes it).
   5. Two or more -> `refuse <a>,<b>,…` (sorted), exit 3; stderr lists each with its project and state, the
      incomplete line for each pair among them and for each other incomplete note (another project's note:
-     finish it with /thread:schedule <its project> --regenerate), and /thread:repair for a candidate named
-     by the `supersedes:` of a note that has run.
+     finish it with /thread:schedule <its project> --regenerate), old_protocol's line for each candidate not at
+     protocol 5 (in place of its pair's or its own incomplete line), and /thread:repair for a candidate named
+     by the `supersedes:` of a note that has run (which keeps that line and gets no old_protocol line).
 
 Serial mode (`--shape serial`, one call per chain, its tokens as repeatable `--surface` and its checkouts, serial-
 chains.py's chain `checkouts`, as repeatable `--checkout`): no `file`, `supersede` or `interrupted` outcome; with
@@ -1018,7 +1028,7 @@ def shape_of(rr, slug, note, warns, warned):
 
 def note_state(rr, path, note, tasks_dir, mine):
     """The read a candidate gets: this project's, its label, never started, paused, complete, incomplete, pausing
-    (pause_requested), its protocol_version, catchUp and handOver. An Engine catch-up (rr._catching_up, p54-14) is the
+    (pause_requested), its protocol_version (rules 3-5 refuse one not at 5: old_protocol), catchUp and handOver. An Engine catch-up (rr._catching_up, p54-14) is the
     engine's own move, never a pause someone made: under it `paused` reads "" and `pauseRequested` false, so a catch-up
     is never superseded, never refused as pausing, and joined (its `catchUp` the stamp, else its open line's ts). A Lead
     hand-over (rr._handing_over, p55-5) reads the same way, its `handOver` the `paused:` stamp, else its open draining
@@ -1582,6 +1592,9 @@ def cmd_check(args, rr) -> int:
     # 3. One interrupted supersede, this project's.
     if len(u) == 2 and len(pairs) == 1 and set(pairs[0]) == set(u) and cands[pairs[0][1]]["mine"]:
         p, n = (cands[k] for k in pairs[0])
+        old = [old_protocol(c) for c in (p, n) if c["protocol"] != "5"]
+        if old:   # no longer migrated (p58-10): never finished as `interrupted`, with or without --regenerate
+            return refused(f"refuse {slugs_of(u)}", old)
         if args.regenerate:
             return finish(warns, f"interrupted {p['slug']} {n['slug']}", 0)
         return refused(f"refuse {slugs_of(u)}", [pair_incomplete(p, n)])
@@ -1589,14 +1602,16 @@ def cmd_check(args, rr) -> int:
     # 4. One unfinished parallel rollout.
     if len(u) == 1:
         x = cands[u[0]]
+        if x["protocol"] != "5":   # no longer migrated (p58-10): never superseded or joined
+            return refused(f"refuse {x['slug']}", [old_protocol(x)])
         if x["eligible"] and args.regenerate:
             if x["incomplete"]:
                 warns.append(f"WARN: {x['slug']} is incomplete ({x['incomplete']}): this run supersedes it, "
                              "which finishes it")
             return finish(warns, f"supersede {x['slug']}", 0)
-        # This project's running rollout (it has run and is not paused, nor draining a pause, at protocol 5) is joined in
-        # place (ADR 0078 d6): no pause, no regenerate. --regenerate is not applied to it, and says so.
-        if x["mine"] and not x["eligible"] and not x["incomplete"] and not x["pauseRequested"] and x["protocol"] == "5":
+        # This project's running rollout (it has run and is not paused, nor draining a pause; at protocol 5, as above) is
+        # joined in place (ADR 0078 d6): no pause, no regenerate. --regenerate is not applied to it, and says so.
+        if x["mine"] and not x["eligible"] and not x["incomplete"] and not x["pauseRequested"]:
             if args.regenerate:
                 warns.append(f"WARN: --regenerate not applied: [[{x['slug']}]] has run and is not paused ({x['why']}), "
                              "so this run joins its queue (ADR 0078 d6): to supersede it, pause it first (execute "
@@ -1607,13 +1622,19 @@ def cmd_check(args, rr) -> int:
     # 5. Two or more.
     lines = [f"at most one unfinished rollout per repo and project, and this repo has {len(u)}:"]
     lines += [f"  - [[{cands[k]['slug']}]] ({cands[k]['label']}; {cands[k]['state']})" for k in u]
+    # A note not at protocol 5 is no longer migrated (p58-10): its line replaces a pair's or a lone note's incomplete
+    # line (each says to supersede it), except for a note a successor that has run names, whose close-out comes first.
+    ran_named = {c["supersedes"] for c in cands.values() if not c["fresh"] and c["supersedes"] in cands}
+    old = {k for k in u if cands[k]["protocol"] != "5" and k not in ran_named}
     for pk, nk in pairs:
         p, n = cands[pk], cands[nk]
-        lines.append(pair_incomplete(p, n))
+        if pk not in old:
+            lines.append(pair_incomplete(p, n))
     for k in u:
         c = cands[k]
-        if c["incomplete"] and k not in paired:
+        if c["incomplete"] and k not in paired and k not in old:
             lines.append(lone_incomplete(c))
+    lines += [old_protocol(cands[k]) for k in u if k in old]
     for k in u:
         c = cands[k]
         if not c["fresh"] and c["supersedes"] in cands and (c["supersedes"], k) not in pairs:
@@ -2126,6 +2147,19 @@ def links(slugs) -> str:
     return ", ".join(f"[[{t}]]" for t in slugs) or "no task"
 
 
+def old_protocol(c) -> str:
+    """The refusal line for a candidate not at protocol_version 5 (rules 3, 4 and 5): the protocol migration is retired
+    (p58-10; ADR 0030, amended 2026-12-01), so such a note is never superseded, joined or finished as `interrupted`.
+    Dropping it frees its open tasks (schedule step 1 takes an open task whose rollout is closed); a task it started is
+    not open, so it is settled by hand. It states only the version read, whatever it is."""
+    return (f"unfinished rollout [[{c['slug']}]] ({c['label']}; {c['state']}) is at protocol_version "
+            f"{c['protocol'] or 'none'}, not the protocol_version 5 queue this engine runs, joins and supersedes, and a "
+            "note at any other version is no longer migrated (ADR 0030, amended 2026-12-01): stamp it `status: dropped` "
+            "to free its open tasks (step 1 then takes them again), and settle each unlanded task it started (in "
+            "progress, in review or set aside) by hand: `status: done` once its PR has landed, back to `status: open` "
+            "only when its PR is closed unmerged or it has none; then re-run")
+
+
 def remedy(x) -> str:
     s = x["slug"]
     if x["incomplete"]:
@@ -2141,12 +2175,6 @@ def remedy(x) -> str:
         return (f"unfinished rollout [[{s}]] ({x['label']}) is pausing (pause_requested): let it drain; once its "
                 "`paused:` stamp lands, re-run with --regenerate to supersede it, or /thread:status "
                 f"[[{s}]]")
-    if x["mine"]:
-        # A note below protocol 5 (execute refuses it): the protocol migration's hard pause, then --regenerate.
-        return (f"unfinished rollout [[{s}]] ({x['label']}) has run and is not paused ({x['why']}): if a session "
-                "drives it, let it finish or pause it (execute § Pausing); if none does, hard-pause it (stamp "
-                f"`paused:` and a `## Pause log` line) and re-run with --regenerate; if stuck: /thread:status "
-                f"[[{s}]], then /thread:repair [[{s}]]")
     if x["signOff"]:
         return (f"unfinished rollout [[{s}]] is another project's ({x['label']}; awaiting sign-off since {x['paused']}): "
                 f"at most one unfinished rollout per repo and project: it waits only on your sign-off of {links(x['waiting'])}: sign "

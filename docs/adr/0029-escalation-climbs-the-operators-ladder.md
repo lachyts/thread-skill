@@ -93,3 +93,16 @@ Considered:
 - Schedule offers a starting rung for a task it judges hard, in place of `model: fable` and
   `effort:` stamps; regenerating a rollout maps a `model: fable` stamp to the top rung and strips
   `effort:`.
+  *(Amended 2026-12-01 by thread-skill-p58-10: a supersede's carry on this engine no longer maps or strips a legacy
+  stamp. What remains is schedule step 7's mapping of `model:` and `effort:` for a `queued` task, and execute's compat
+  read. A stale stamp on a carried task is left in place, not refused: a refusal would keep a legacy-key reader and its
+  test in `reconcile-rollout.py`, which is what the task retired, and execute's compat read already starts such a task
+  on the rung its stamp names. One behaviour ends: a carried task with no `model:` of its own no longer inherits the
+  prior rollout note's `model: fable`; after a supersede its rollout is the new note, which the template writes with no
+  `model:`, so it starts on the bottom rung and no line says so. It has no live subject: no root-level note, rollout
+  notes included, carried `model:` on 2026-12-01, and the 77 archived rollout notes that do are closed. The cap key is
+  no longer stripped anywhere, and no product file spells it (only tests feed it to the compat paths): a stale one is
+  inert. Across engine versions the
+  mapping lives on in each older Engine snapshot until its rollout closes, since a supersede's carry runs from the
+  prior's root (ADR 0043); no live note carries a stamp, so no `restamp` line prints today, and schedule step 1 keeps
+  one paragraph for an older prior's carry until no live rollout names such a snapshot.)*

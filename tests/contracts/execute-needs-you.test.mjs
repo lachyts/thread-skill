@@ -70,7 +70,6 @@ const EXEMPT = [
   '`/thread:repair` asks Lachy', // § 4.5 step 1.2
   'the sign-off form never calls the question tool', // § 4.5 step 5 (ADR 0034)
   'Legacy in-conversation playbook', // Protocol versions
-  'asks the user to regenerate', // Protocol versions
 ]
 const ASKS = [/AskUserQuestion/g, /in-conversation/gi,
   /\bask(?:s|ed|ing)?\s+(?:the user|the human|lachy|him|for|which)\b/gi, /question tool/gi]
@@ -598,7 +597,7 @@ test('control: an ask outside § 6.5, or an inexact exemption, fails no-other-as
     'no-other-ask', '§ 3.7 asks again')
   only(edit(real, 'else a fresh call with the warning), or', 'else a fresh call with the warning; when the user IS present, ask for the sign-off in-conversation instead of halting), or'),
     'no-other-ask', '§ 7 asks in-conversation')
-  only(edit(real, 'asks the user to regenerate', 'asks the user to sign off'), 'no-other-ask', 'inexact exemption')
+  only(edit(real, 'Legacy in-conversation playbook', 'Legacy in-conversation dispatch'), 'no-other-ask', 'inexact exemption')
 })
 
 test('control: a log at the note\'s top, or items carrying a log mark, fails log-placement', () => {

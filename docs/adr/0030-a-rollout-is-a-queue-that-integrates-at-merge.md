@@ -28,6 +28,14 @@ task holding the lane, hold the Integration lane, never the whole rollout; a rev
 halt.)*
 *(Amended by ADR 0064, 2026-11-02: decision 3's one Integration at a time holds per origin across rollouts too, passed in
 turn through the origin lane.)*
+*(Amended 2026-12-01 by thread-skill-p58-10: the protocol migration retires. Lachy ruled "Retire them" (asked ahead at
+/thread:schedule, 2026-11-24), on the condition that no live note still used it; on 2026-12-01 the vault root held 1,050
+notes, 19 of them rollout notes, every one `protocol_version: 5` and open. A rollout note at any other version, absent
+included, is no longer superseded, finished as `interrupted` or carried: `unfinished-rollout.py check` refuses it (exit
+3) and `reconcile-rollout.py carry` refuses it as an open `--from` (exit 2; a closed one keeps its closed line and its
+re-run). The remedy, in full: stamp the note `status: dropped`, which frees its open tasks (schedule step 1 takes them
+again); settle each unlanded task it started by hand, `status: done` once its PR has landed, back to `status: open` only
+when its PR is closed unmerged or it has none.)*
 
 ## Context
 
@@ -121,7 +129,8 @@ Considered:
   plan a landed PR makes stale is reconciled at Integration, not by re-planning.
 - There is one engine. A wave rollout in flight migrates by `/thread:schedule --regenerate`, whose
   supersede carries every unlanded task: a `review` task with an open PR awaits Integration, an
-  open task is queued, a merged one is done. (Rejected: wave rollouts finishing on the old engine
+  open task is queued, a merged one is done (until 2026-12-01: the migration is retired, and such a note is refused;
+  see the amendment under Status). (Rejected: wave rollouts finishing on the old engine
   beside the queue.) The wave engine, `merged_through_wave` and the `WAVE-STATUS` line are deleted
   with no alias.
 - Protocol 4's `0019-task-readiness-governs-progress.md` (on `codex/thread-rollout-redesign`,

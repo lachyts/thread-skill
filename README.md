@@ -438,10 +438,10 @@ grade to what followed it.
 3.0.0 breaks anyone running rollouts:
 
 - **A rollout is a queue (ADR 0030).** Execute runs only
-  `protocol_version: 5` rollout notes and refuses older ones. If a session is
-  running an older rollout, hard-pause it, then run
-  `/thread:schedule <project> --regenerate`: the supersede carries every
-  unlanded task into a queue.
+  `protocol_version: 5` rollout notes and refuses older ones. An older
+  rollout is no longer migrated: stamp its note `status: dropped`, which
+  frees its open tasks for `/thread:schedule <project>`, and settle each task
+  it had started by hand (`done` once its PR has landed, `open` otherwise).
 - **Escalation no longer climbs to Fable by default (ADR 0029).** It climbs
   the operator's ladder, `~/.config/thread/ladder.toml`. With no file,
   the built-in ladder has two Opus rungs, so a machine without the file never
