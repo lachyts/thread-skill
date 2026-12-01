@@ -2213,7 +2213,10 @@ test('D24c. rank-stamp: without --at the pass is after every live stamp, and an 
   const j = ok(stamp(['--rank', rank, '--plan', plan]))
   assert.equal(Date.parse(j.at), Date.parse(ahead) + 1000, `the pass time ${j.at} is one second after the live stamp ${ahead}`)
   assert.deepEqual([stampOf(l1), stampOf(l2)], [[1, j.at], [2, j.at]])
-  // Another writer edits the note after rank-stamp read it: Note.save re-applies the stamp to the fresh read.
+  // Another writer edits the note after rank-stamp read it: Note.save re-applies the stamp to the fresh read. Its --at
+  // is read off the pass above, never a fixed date: the live stamps sit a minute ahead of the real clock, and a pass
+  // time earlier than one is refused (the fixed 2026-12-01T09:00 went red the moment the clock passed it).
+  const later = new Date(Date.parse(j.at) + 60000).toISOString().replace('.000Z', '+00:00')
   const r = spawnSync('python3', ['-c', `
 import importlib.util, sys
 sys.dont_write_bytecode = True
@@ -2230,13 +2233,13 @@ class Mods(real):
             return orig(note, dry_run)
         self.RR.Note.save = save
 m.Mods = Mods
-sys.exit(m.main(sys.argv[2:]))`, DISPATCH, 'rank-stamp', '--rank', rank, '--plan', plan, '--at', '2026-12-01T09:00:00+00:00'],
+sys.exit(m.main(sys.argv[2:]))`, DISPATCH, 'rank-stamp', '--rank', rank, '--plan', plan, '--at', later],
   { encoding: 'utf8', env, cwd: S })
   assert.equal(r.status, 0, r.stderr)
   for (const p of [l1, l2]) {
     const text = fs.readFileSync(p, 'utf8')
     assert.ok(text.includes('Edited by hand meanwhile.'), `${p}: the other writer's edit is kept`)
-    assert.ok(/^estate_rank_at: "2026-12-01T09:00:00\+00:00"$/m.test(text), `${p}: and the stamp lands`)
+    assert.ok(text.split('\n').includes(`estate_rank_at: "${later}"`), `${p}: and the stamp lands`)
   }
 })
 
