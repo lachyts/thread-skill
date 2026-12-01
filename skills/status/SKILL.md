@@ -82,8 +82,9 @@ closed this note out, so this rollout must never be reinstated or resumed: its t
   as `interrupted`, and `/thread:schedule <project> --regenerate` finishes it. When this note is not at
   `protocol_version: 5`, that run refuses instead, and its line names the remedy (`status: dropped`). On an
   approved queue (this note carries `on_merge: regenerate` beside a rollout `hold_until`,
-  `_shared/vault-grammar.md` § Approved queue) it is the chain's I8 window instead: `/thread:execute [[<this>]]`
-  regenerates again (execute § 2 lets it go on), and its schedule run finishes the pair as `interrupted`.
+  `_shared/vault-grammar.md` § Approved queue) it is
+  the chain's I8 window instead: `/thread:execute [[<this>]]` regenerates again (execute § 2 lets it go on), and
+  its schedule run finishes the pair as `interrupted`.
 - null → N has run: headline `superseded by [[N]], close-out interrupted`. This note, still open, is why
   schedule refuses the repo (`<this> is named by the supersedes: of <N>, which has since run`), and
   `/thread:repair [[<this>]]` finishes step 7.5's close-out on Lachy's confirmation. That holds for a legacy

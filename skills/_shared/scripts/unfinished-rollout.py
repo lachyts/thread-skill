@@ -1028,11 +1028,11 @@ def shape_of(rr, slug, note, warns, warned):
 
 def note_state(rr, path, note, tasks_dir, mine):
     """The read a candidate gets: this project's, its label, never started, paused, complete, incomplete, pausing
-    (pause_requested), its protocol_version (rules 3-5 refuse one not at 5: old_protocol), catchUp and handOver. An Engine catch-up (rr._catching_up, p54-14) is the
-    engine's own move, never a pause someone made: under it `paused` reads "" and `pauseRequested` false, so a catch-up
-    is never superseded, never refused as pausing, and joined (its `catchUp` the stamp, else its open line's ts). A Lead
-    hand-over (rr._handing_over, p55-5) reads the same way, its `handOver` the `paused:` stamp, else its open draining
-    line's."""
+    (pause_requested), its protocol_version (rules 3-5 refuse one not at 5: old_protocol), catchUp and handOver. An
+    Engine catch-up (rr._catching_up, p54-14) is the engine's own move, never a pause someone made: under it `paused`
+    reads "" and `pauseRequested` false, so a catch-up is never superseded, never refused as pausing, and joined (its
+    `catchUp` the stamp, else its open line's ts). A Lead hand-over (rr._handing_over, p55-5) reads the same way, its
+    `handOver` the `paused:` stamp, else its open draining line's."""
     linked, index = rr._scan(path, tasks_dir)
     fresh, why = rr.approved_unrun(note, linked)
     counts = rr._counts([dict(zip(("state", "setAsideAt"), rr._queue_state(t))) for _, t in linked])

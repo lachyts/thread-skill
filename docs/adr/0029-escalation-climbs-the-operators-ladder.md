@@ -102,7 +102,7 @@ Considered:
   `model:`, so it starts on the bottom rung and no line says so. It has no live subject: no root-level note, rollout
   notes included, carried `model:` on 2026-12-01, and the 77 archived rollout notes that do are closed. The cap key is
   no longer stripped anywhere, and no product file spells it (only tests feed it to the compat paths): a stale one is
-  inert. Across engine versions the
-  mapping lives on in each older Engine snapshot until its rollout closes, since a supersede's carry runs from the
-  prior's root (ADR 0043); no live note carries a stamp, so no `restamp` line prints today, and schedule step 1 keeps
-  one paragraph for an older prior's carry until no live rollout names such a snapshot.)*
+  inert. Across engine versions the mapping lives on in each older Engine snapshot until its rollout closes, since a
+  supersede's carry runs from the prior's root (ADR 0043); no live note carries a stamp, so no `restamp` line prints
+  today, and schedule step 1 keeps one paragraph for an older prior's carry until no live rollout names such a
+  snapshot.)*
