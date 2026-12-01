@@ -16,7 +16,8 @@
 #   and zsh -f ($, $(…), backticks, \ and ' single-quoted)   C16 stamp, usage, an unreachable origin   C17 timeouts, signals,
 #   the bootstrap, the race tree   C18 no relaunch loop   C19 an Integration set-aside re-enters   C20 the last
 #   task rejected   C21 plan, the note's approved plan, a read-only readback   C22 inputs --row, the integrate call's record
-#   checked against the note and its fallback prUrl a PR URL the engine takes, a bare #N built (p17-1)   C23 a
+#   checked against the note and its fallback prUrl a PR URL the engine takes, a bare #N built (p17-1; its
+#   refused and unreadable rows read in one process, p58-8)   C23 a
 #   signal while a step starts, and the step's and verify's own signal mask (p22-2). C10 is the landed list with
 #   a commit pushed without a PR (`unlisted`), and C11 also pins inputs --row's ports of historyError,
 #   rungRecordError and PR_URL. The verify slots (p23-4, verify-slot.py): C24 the slot wait is excluded from the
@@ -1131,17 +1132,43 @@ has "$(j "$IG" 'd["rowRefused"]')" "status" "C22: … rowRefused names its statu
 irow proj-a --row "$F/noprurl.json"
 ok "$(j "$IG" 'd["source"]')" note "C22: a review row with prUrl \"\" is refused"
 has "$(j "$IG" 'd["rowRefused"]')" "prUrl" "C22: … rowRefused names its prUrl"
-for kw in "otherslug:slug" "otherenv:0 entries" "dup:2 entries" "otherpr:/pull/99" "belownote:review_rounds_used" "desc:ascending" \
-  "nonstr:feedback" "stage:stage" "belowhist:last round" "boolround:round" "slash:prUrl"; do
-  k=${kw%%:*}; want=${kw#*:}
-  irow proj-a --row "$F/$k.json"
-  ok "$irc|$(j "$IG" '[d["source"], d["prUrl"], d["reviewRoundsUsed"]]')" "0|[\"note\",\"$PRA\",2]" "C22: the $k row is refused: the note's values"
-  has "$(j "$IG" 'd["rowRefused"]')" "$want" "C22: … rowRefused: $want"
-done
-for k in "$F/malformed.json" "$F/missing.json"; do
-  irow proj-a --row "$k"
-  ok "$irc|$(j "$IG" '[d["source"], d["rowRefused"] != ""]')" '0|["note",true]' "C22: an unreadable --row ($(basename "$k")) is refused with a reason, exit 0"
-done
+# The refused and unreadable rows: irow's read in one process, lead-integrate.py's own main() with irow's argv (p58-8);
+# each record joins $RECS as irow's does.
+python3 - "$LI" "$V/proj-a.md" "$F" "$PRA" "$RECS" "otherslug:slug" "otherenv:0 entries" "dup:2 entries" "otherpr:/pull/99" \
+  "belownote:review_rounds_used" "desc:ascending" "nonstr:feedback" "stage:stage" "belowhist:last round" "boolround:round" \
+  "slash:prUrl" <<'PY' || fail=1
+import contextlib, importlib.util, io, json, sys
+LI, note, F, PRA, RECS, *kws = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("lead_integrate", LI)
+li = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(li)
+bad = 0
+dump = lambda v: json.dumps(v, separators=(",", ":"), ensure_ascii=False)
+def ok(got, want, label):
+    global bad
+    print("ok   - " + label if got == want else "FAIL - %s: expected [%s] got [%s]" % (label, want, got))
+    bad |= got != want
+def irow(row):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = li.main(["inputs", "--note", note, "--row", row])
+    ig = json.loads(buf.getvalue())["integrate"] if rc == 0 else {}
+    if ig:
+        with open(RECS, "a", encoding="utf-8") as f:
+            f.write(dump(ig) + "\n")
+    return rc, ig
+for kw in kws:
+    k, want = kw.split(":", 1)
+    rc, ig = irow("%s/%s.json" % (F, k))
+    ok("%d|%s" % (rc, dump([ig.get("source"), ig.get("prUrl"), ig.get("reviewRoundsUsed")])), '0|["note","%s",2]' % PRA,
+       "C22: the %s row is refused: the note's values" % k)
+    ok("y" if want in str(ig.get("rowRefused")) else "n", "y", "C22: … rowRefused: %s" % want)
+for name in ("malformed.json", "missing.json"):
+    rc, ig = irow("%s/%s" % (F, name))
+    ok("%d|%s" % (rc, dump([ig.get("source"), ig.get("rowRefused") != ""])), '0|["note",true]',
+       "C22: an unreadable --row (%s) is refused with a reason, exit 0" % name)
+sys.exit(1 if bad else 0)
+PY
 I=$(python3 "$LI" inputs --note "$V/proj-a.md" --row - </dev/null); irc=$?
 ok "$irc|$(j "$I" '[d["integrate"]["source"], d["integrate"]["rowRefused"] != ""]')" '0|["note",true]' "C22: --row - with empty stdin is refused with a reason, exit 0"
 irow proj-a --row "$F/badrung.json"

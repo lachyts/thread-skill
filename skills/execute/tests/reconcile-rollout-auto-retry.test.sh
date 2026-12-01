@@ -8,24 +8,30 @@
 #   A3  a `## Needs you` question never retries, and its humanFix (reconcile-rollout-human-fix.test.sh's H4 for an own
 #       run's question)   A4 every excluded kind, and each one's humanFix on the same read
 #       (reconcile-rollout-human-fix.test.sh's H1, H3, H5 after a descope, H6, H7 at Integration, H8, H10's merge-task
-#       text and declined merge, H11 and the autoRevise null case)   A5 merge-task's fixable exit-1 texts
+#       text and declined merge, H11 and the autoRevise null case); merge-task's human texts 2 to 9 are rows on text 1's
+#       notes   A5 merge-task's fixable exit-1 texts; A5c's no-runner and its two controls are rows on A5c-int's
+#       first stop
 #   A5b the fixable texts read in the reason's own cause (from its last `ERROR:` line), as the record's reasonClass
 #   A6  the budget: task, rollout, rollouts.toml and built-in; invalid stamps (and their humanFix, human-fix's H12 first
-#       read); a refused file; the assertions
+#       read; the stamps 1.5, true, "2" and empty are rows on -1's note); a refused file; the assertions
 #   A7  the records (the brief untouched, repair's raise regex, a re-run, a partial write)   A8 the raise
-#   A9  an Integration set-aside   A10 infra blocks and their cool-down (human-fix's cooling null case)
+#   A9  an Integration set-aside (A9b's and A9c's reasons are rows on A9's first stop)   A10 infra blocks and their
+#       cool-down (human-fix's cooling null case)
 #   A11 quota blocks and theirs   A12 the budget lifetime
 #   A13 the queue   A14 the Run record   A15 the pins (merge-task.sh, lead-integrate.py, execute SKILL.md, the cool-downs)
 #   A16 an answered block (ADR 0035: `inputs`' answerRecorded) is never retried
 #   A17 a repeat stall at Integration (ADR 0033 d4 as amended): the same held stop twice running is Lachy's, the exempt
 #       routes still cool, and a kill that names no wait carries the last real reason on its second line; a first stop's
-#       infra cool-down is asserted only where no other scenario pins it (a17first's check)
+#       infra cool-down is asserted only where no other scenario pins it (a17first's check); pairs 2 to 4, b 3 and d 1,
+#       2, 3 and 5 are rows on pair 1's notes, c 2 to 4 on c 1's (and its kept first stop)
 #   A18 a settings block (ADR 0080): the same stop is the settings point, 22a re-enters a changed block exactly once
 #       (the `re-entered` boundary in the verb's one save, a set-aside in the same minute included), an
 #       unreported-context block on another head is the same stop, and a budget spent at the first sighting gets its one
 #       cool-down retry free before the same stop is due, never the budget's H10 (once: a second first sighting past it
 #       is H10)
-# The blocks are built through the real `reconcile` (and `lead-integrate.py set-aside` for the lead's own rows).
+# The blocks are built through the real `reconcile` (and `lead-integrate.py set-aside` for the lead's own rows). A row
+# read in process (intable, p58-8) is a scenario's notes with its diagnosis swapped, read through lead-integrate.py's
+# own main(); four canaries (A6, A9, A17b, A17c) check the swap against a second scenario built end to end.
 # Hermetic: HOME is an empty dir of its own (rollout-settings.py reads ~/.config/thread/rollouts.toml), each
 # scenario's Project root is a temp git checkout (mark-started arms the task window against it, p26-3, with the
 # canary's records in a temp THREAD_GIT_ENV_DIR outside the scenario dir, so `snap` never sees them), and this
@@ -129,6 +135,85 @@ j() { printf '%s' "$1" | python3 -c 'import json,sys; d=json.load(sys.stdin); v=
 # hf <inputs json>: [act, handBack, raise] of humanFix, or null
 hf() { j "$1" '[d["humanFix"]["act"], d["humanFix"]["handBack"], d["humanFix"]["raise"]] if d["humanFix"] else None'; }
 fix() { j "$1" "d['humanFix']['$2'] if d['humanFix'] else None"; }
+# intable <base dir> [args…] <<'PY' … PY: a table of `inputs` reads in one process (p58-8). The prelude loads
+# lead-integrate.py once and copies the base's three notes to a dir of its own under $TMP (the base is never written);
+# the body (its args in ARGS, never in its source) builds each row's note there and reads it with `li.main(["inputs",
+# …])`, the verb's own entry. derive((old, new), …, base=): the base notes (or another dir's) with each old diagnosis
+# swapped for its new one, text and run-marker sha (`rr._sha12(rr._normalise(…))`) alike, refused unless each old one
+# sits exactly once in the task note and inside no other; diag() and own() build a diagnosis as set-aside does (an
+# Integration row, an own run).
+# put(text): a task note as given. canary(label, real dir, (old, new)…, base=): a scenario's own notes equal the base's
+# derived ones (the Project root line aside), so a derivation that drifts from what the engine writes turns red.
+IFS= read -r -d '' INPY <<'PY' || true
+import contextlib, importlib.util, io, json, os, re, shutil, sys, tempfile
+LI, SRC, A, B, RO, TMP = sys.argv[1:7]
+ARGS = sys.argv[7:]
+_spec = importlib.util.spec_from_file_location("lead_integrate", LI)
+li = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(li)
+rr = li.rr
+WORK = tempfile.mkdtemp(prefix="intable-", dir=TMP)
+for _s in (A, B, RO):
+    if os.path.exists(os.path.join(SRC, _s + ".md")):
+        shutil.copyfile(os.path.join(SRC, _s + ".md"), os.path.join(WORK, _s + ".md"))
+TASK, ROLL = os.path.join(WORK, A + ".md"), os.path.join(WORK, RO + ".md")
+def read(d, slug):
+    with open(os.path.join(d, slug + ".md"), encoding="utf-8") as f:
+        return f.read()
+BASE, BASE_RO = read(SRC, A), read(SRC, RO)
+bad = 0
+def show(v):
+    return v if isinstance(v, str) else json.dumps(v, separators=(",", ":"), sort_keys=True)
+def ok(got, want, label):
+    global bad
+    if show(got) == want:
+        print("ok   - " + label)
+    else:
+        print("FAIL - %s: expected [%s] got [%s]" % (label, want, show(got))); bad = 1
+def has(got, want, label):
+    global bad
+    if want in show(got):
+        print("ok   - " + label)
+    else:
+        print("FAIL - %s: [%s] not in [%s]" % (label, want, show(got))); bad = 1
+def sha(diagnosis):
+    return rr._sha12(rr._normalise(diagnosis))
+def diag(reason):
+    return li.integration_marker("set-aside", reason, [])
+def own(reason):
+    return li.own_run_diagnosis(reason)
+def swap(task, roll, pairs):
+    olds = [o for o, _ in pairs]
+    for o in olds:
+        if task.count(o) != 1 or olds.count(o) != 1 or any(o != p and o in p for p in olds):
+            print("FAIL - intable: derive: the old diagnosis %r is not once in the base note, or sits inside another" % o)
+            sys.exit(1)
+    for i, (o, _) in enumerate(pairs):
+        task, roll = (t.replace(o, "\0%d\0" % i).replace(sha(o), "\1%d\1" % i) for t in (task, roll))
+    for i, (_, n) in enumerate(pairs):
+        task, roll = (t.replace("\0%d\0" % i, n).replace("\1%d\1" % i, sha(n)) for t in (task, roll))
+    return task, roll
+def write(task, roll):
+    for p, t in ((TASK, task), (ROLL, roll)):
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(t)
+def derive(*pairs, base=None):
+    write(*swap(BASE, BASE_RO, pairs) if base is None else swap(read(base, A), read(base, RO), pairs))
+def put(text):
+    write(text, BASE_RO)
+def inputs(now, *extra):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = li.main(["inputs", "--note", TASK, "--now", now, *extra])
+    return json.loads(buf.getvalue()) if rc == 0 else {"exit": rc}
+def canary(label, real, *pairs, base=SRC):
+    root = lambda t: re.sub(r"(?m)^Project root: `[^`]*`$", "Project root: <root>", t)
+    task, roll = swap(read(base, A), read(base, RO), pairs)
+    ok([read(real, A) == task, root(read(real, RO)) == root(roll)], "[true,true]", label)
+PY
+intable() { local dir="$1"; shift; python3 -c "$INPY"$'\n'"$(cat)"$'\nsys.exit(1 if bad else 0)' "$LI" "$dir" "$A" "$B" "$RO" "$TMP" "$@" || fail=1; }
+# keep <name>: the scenario's notes as they stand, for a table that reads them later ($TMP/kept/<name>, outside $D)
+keep() { mkdir -p "$TMP/kept/$1" && cp "$D"/*.md "$TMP/kept/$1/"; }
 snap() { (cd "$D" && find . -path ./events -prune -o -type f -print | LC_ALL=C sort | while read -r f; do printf '%s\n' "$f"; cat "$f"; done) | shasum | cut -c1-40; }
 sha12() { python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:12])' "$1"; }
 # The Run record: cnt = its line count; since <n> [expr] = each later line as kind:task (or expr over d)
@@ -297,14 +382,20 @@ HUMAN_TEXTS=(
   "ERROR: PR #5 stays BEHIND although origin/main is still the integrated base $B40 — nothing was merged."
   "ERROR: PR #5 unexpected mergeStateStatus='DRAFT' — nothing was merged."
 )
-i=0
-for text in "${HUMAN_TEXTS[@]}"; do
-  i=$((i+1)); scen "a4-merge-task-$i"
-  mkro; mkt "$A" review "pr: $PR" "integrating: 2026-10-03T07:00+00:00"; mkt "$B" open
-  lead "$A" own "merge-task: $text"
-  excluded "merge-task text $i" "merge-task needs a human: merge-task: $text"
-  if [ "$i" -eq 1 ]; then ok "$(hf "$I")" '["hand back or defer",true,null]' "H10: merge-task's human text"; fi
-done
+# Text 1 end to end (the verb's refusal, H10); texts 2 to 9 are rows on its notes, read in process.
+scen a4-merge-task-1
+mkro; mkt "$A" review "pr: $PR" "integrating: 2026-10-03T07:00+00:00"; mkt "$B" open
+lead "$A" own "merge-task: ${HUMAN_TEXTS[0]}"
+excluded "merge-task text 1" "merge-task needs a human: merge-task: ${HUMAN_TEXTS[0]}"
+ok "$(hf "$I")" '["hand back or defer",true,null]' "H10: merge-task's human text"
+intable "$D" "$NOW" "${HUMAN_TEXTS[@]}" <<'PY'
+now, first, texts = ARGS[0], ARGS[1], ARGS[2:]
+for i, text in enumerate(texts, 2):
+    derive((own("merge-task: " + first), own("merge-task: " + text)))
+    I = inputs(now)
+    ok(I.get("autoRetry"), "false", "A4 merge-task text %d: autoRetry false" % i)
+    has(I.get("autoRetryWhy"), "merge-task needs a human: merge-task: " + text, "A4 merge-task text %d: why names it" % i)
+PY
 
 scen a4-declined
 mkro; mkt "$A" review "pr: $PR" "integrating: 2026-10-03T07:00+00:00"; mkt "$B" open
@@ -425,6 +516,26 @@ I=$(INOW=2026-10-03T08:05:00Z inp "$A")
 ok "$(j "$I" '[d["autoRetryClass"], d["autoRetry"], d["autoRetryAfter"]]')" '["infra",false,"2026-10-03T08:15+00:00"]' \
   "A5c-int: the GitHub-side exit 1 at Integration → infra, cooling 15 minutes"
 ok "$(j "$I" 'd["humanFix"]')" null "A5c-int: no human fix while it cools"
+# A5c-no-runner (ADR 0069, amended 2026-11-11): merge-task's exit-4 no-runner set-aside is infra too: no code fix clears
+# it and a runner coming back does, so it cools down on its first block; a second naming the same job, its minutes and
+# ids aside, is the settings point: merge-settings.py frees it (ADR 0080, A18), never a cool-down again.
+# The controls: a non-check gate, and a `ci<TAB>fail` cell after the never-appeared line, as the flattened one-line
+# reason carries it. These three are rows on a5c-int's first stop, read in process (kept for A9's canary too).
+GH_FAIL="$GH_NEVER ci"$'\t'"fail"$'\t'"1m"$'\t'"https://github.com/o/r/actions/runs/7/job/8"
+keep a5c-first
+intable "$D" "merge-task exit 1, GitHub-side: $GH_NEVER" "$NOW" \
+  "gate|merge-task exit 1, GitHub-side: ERROR: PR #5 is BLOCKED but required checks are already green — a NON-check gate is in the way" \
+  "fail|merge-task exit 1, GitHub-side: $GH_FAIL" <<'PY'
+first, now, rows = ARGS[0], ARGS[1], ARGS[2:]
+derive((diag(first), diag('integration: no-runner: required job "self-hosted" queued 47 minutes with no runner (run 7, job 8)')))
+I = inputs("2026-10-03T08:05:00Z")
+ok([I["autoRetryClass"], I["autoRetry"], I["autoRetryAfter"], I["humanFix"]], '["infra",false,"2026-10-03T08:15+00:00",null]',
+   "A5c-no-runner: a required job no runner took → infra, cooling 15 minutes, no human fix")
+for r in rows:
+    name, reason = r.split("|", 1)
+    derive((diag(first), diag(reason)))
+    ok(inputs(now)["autoRetryClass"], "agent", "A5c-int control (%s): no GitHub-side stop behind the opening → agent" % name)
+PY
 ANOW=2026-10-03T08:15:00Z ar "$A"
 ok "$rc|$(fm "$A" status)|$(fm "$A" ready)" "0|status: review|ready: 2026-10-03T08:15+00:00" "A5c-int: past the cool-down → review, ready: restamped"
 ok "$(lastev auto-retry '[d["stage"], d["setAsideAt"], d["retryClass"]]')" '["integrate","integration","infra"]' \
@@ -449,25 +560,6 @@ ANOW=2026-10-03T08:15:00Z ar "$A"
 ok "$rc|$(fm "$A" status)" "0|status: review" "A5c-cancel: past the cool-down → review"
 ok "$(lastev auto-retry '[d["stage"], d["setAsideAt"], d["retryClass"]]')" '["integrate","integration","infra"]' \
   "A5c-cancel: stage integrate, setAsideAt integration, retryClass infra"
-# A5c-no-runner (ADR 0069, amended 2026-11-11): merge-task's exit-4 no-runner set-aside is infra too: no code fix clears
-# it and a runner coming back does, so it cools down on its first block; a second naming the same job, its minutes and
-# ids aside, is the settings point: merge-settings.py frees it (ADR 0080, A18), never a cool-down again.
-scen a5c-no-runner
-mkro; mkt "$A" review "pr: $PR" "ready: 2026-10-03T06:00+00:00" "integrating: 2026-10-03T07:00+00:00"; mkt "$B" open
-lead "$A" integration 'integration: no-runner: required job "self-hosted" queued 47 minutes with no runner (run 7, job 8)'
-I=$(INOW=2026-10-03T08:05:00Z inp "$A")
-ok "$(j "$I" '[d["autoRetryClass"], d["autoRetry"], d["autoRetryAfter"], d["humanFix"]]')" '["infra",false,"2026-10-03T08:15+00:00",null]' \
-  "A5c-no-runner: a required job no runner took → infra, cooling 15 minutes, no human fix"
-# The second control: a `ci<TAB>fail` cell after the never-appeared line, as the flattened one-line reason carries it.
-GH_FAIL="$GH_NEVER ci"$'\t'"fail"$'\t'"1m"$'\t'"https://github.com/o/r/actions/runs/7/job/8"
-for c in "gate|ERROR: PR #5 is BLOCKED but required checks are already green — a NON-check gate is in the way" \
-         "fail|$GH_FAIL"; do
-  name=${c%%|*}; text=${c#*|}
-  scen "a5c-int-$name"
-  mkro; mkt "$A" review "pr: $PR" "ready: 2026-10-03T06:00+00:00" "integrating: 2026-10-03T07:00+00:00"; mkt "$B" open
-  lead "$A" integration "merge-task exit 1, GitHub-side: $text"
-  ok "$(j "$(inp "$A")" 'd["autoRetryClass"]')" agent "A5c-int control ($name): no GitHub-side stop behind the opening → agent"
-done
 # A5c-own: a legacy note set aside at its own run with the GitHub-side text (p96-12's shape) reads infra too, and
 # re-enters at its own run; a red check (a `fail` cell) in its own cause stays a human's.
 i=0
@@ -538,18 +630,33 @@ ok "$(j "$I" '[d["autoRetry"], d["autoRetryError"]]')" '[false,null]' "A6: a Pro
 has "$(j "$I" 'd["autoRetryWhy"]')" "not a directory" "A6: why names the root"
 rm -rf "$HOME/.config"
 
-for stamp in '-1' '1.5' 'true' '"2"' ''; do
-  scen "a6-invalid-$(sha12 "x$stamp")"
-  mkro; mkt "$A" open "auto_retries: $stamp"; mkt "$B" open
-  planblock "$A" "$FA"
-  I=$(inp "$A")
-  ok "$(j "$I" '[d["autoRetry"], d["autoRetryError"] is not None, d["humanFix"]["act"], d["humanFix"]["handBack"], d["humanFix"]["raise"], d["humanFix"]["detail"] == d["autoRetryError"]]')" \
-    '[false,true,"fix the round budget",false,null,true]' "A6: auto_retries: [$stamp] → autoRetryError; humanFix H12, its detail autoRetryError"
-  has "$(j "$I" 'd["autoRetryError"]')" "auto_retries on [[$A]] must be an integer >= 0" "A6: [$stamp]: the error names the field and the note"
-  before=$(snap); ar "$A"
-  ok "$rc|$(snap)" "1|$before" "A6: [$stamp]: the verb exits 1, nothing written"
-  has "$out" "invalid round budget: auto_retries on [[$A]]" "A6: [$stamp]: the ERROR names the round budget"
-done
+# The stamp -1 end to end (the verb's refusal too); the other four are rows on its note, read in process, with
+# a6-task-zero's note as the canary of the stamp swap.
+stamp=-1
+scen "a6-invalid-$(sha12 "x$stamp")"
+mkro; mkt "$A" open "auto_retries: $stamp"; mkt "$B" open
+planblock "$A" "$FA"
+I=$(inp "$A")
+ok "$(j "$I" '[d["autoRetry"], d["autoRetryError"] is not None, d["humanFix"]["act"], d["humanFix"]["handBack"], d["humanFix"]["raise"], d["humanFix"]["detail"] == d["autoRetryError"]]')" \
+  '[false,true,"fix the round budget",false,null,true]' "A6: auto_retries: [$stamp] → autoRetryError; humanFix H12, its detail autoRetryError"
+has "$(j "$I" 'd["autoRetryError"]')" "auto_retries on [[$A]] must be an integer >= 0" "A6: [$stamp]: the error names the field and the note"
+before=$(snap); ar "$A"
+ok "$rc|$(snap)" "1|$before" "A6: [$stamp]: the verb exits 1, nothing written"
+has "$out" "invalid round budget: auto_retries on [[$A]]" "A6: [$stamp]: the ERROR names the round budget"
+intable "$D" "$NOW" "$TMP/a6-task-zero" '1.5' 'true' '"2"' '' <<'PY'
+now, zero, stamps = ARGS[0], ARGS[1], ARGS[2:]
+def stamped(s):
+    assert BASE.count("auto_retries: -1\n") == 1, "the base note holds one auto_retries: -1 line"
+    return BASE.replace("auto_retries: -1\n", "auto_retries: %s\n" % s)
+ok(read(zero, A) == stamped("0"), "true", "A6: (canary) a6-task-zero's note is the -1 note with the stamp 0")
+for s in stamps:
+    put(stamped(s))
+    I = inputs(now)
+    ok([I["autoRetry"], I["autoRetryError"] is not None, I["humanFix"]["act"], I["humanFix"]["handBack"], I["humanFix"]["raise"],
+        I["humanFix"]["detail"] == I["autoRetryError"]], '[false,true,"fix the round budget",false,null,true]',
+       "A6: auto_retries: [%s] → autoRetryError; humanFix H12, its detail autoRetryError" % s)
+    has(I["autoRetryError"], "auto_retries on [[%s]] must be an integer >= 0" % A, "A6: [%s]: the error names the field and the note" % s)
+PY
 scen a6-invalid-rounds
 mkro "max_review_rounds: 0"; mkt "$A" open; mkt "$B" open
 planblock "$A" "$FA"
@@ -681,6 +788,28 @@ scen a9
 mkro; mkt "$A" review "pr: $PR" "ready: 2026-10-03T06:00+00:00" "integrating: 2026-10-03T07:00+00:00"; mkt "$B" open
 lead "$A" integration "merge-task exit 8 three times: retryable: cannot read PR #5 (HTTP 502)"
 ok "$(j "$(nxt "")" '[e["setAsideAt"] for e in d["setAside"]]')" '["integration"]' "A9: (set aside at Integration)"
+# A9b (p29-7, ADR 0048): the lead's own Integration set-asides that are the environment's read infra; merge-task exit 8
+# three times (A9's own reason) stays agent. A9c (ADR 0069 d3): a third exit 8 while GitHub settles a PR's mergeability
+# (MERGE_TASK_SETTLING_MARK) reads infra; A9b's 502 is the control that every other exit-8 text stays agent. All are
+# rows on A9's first stop, read in process before its retry, with A5c-int's first stop as the canary of the derivation.
+intable "$D" "merge-task exit 8 three times: retryable: cannot read PR #5 (HTTP 502)" "$NOW" "$TMP/kept/a5c-first" \
+  "merge-task exit 1, GitHub-side: $GH_NEVER" \
+  "A9b|prepare: origin unreachable three times: fatal: unable to access 'https://github.com/o/r/'" \
+  "A9b|merge-task signalled twice (143): the run ended on SIGTERM" \
+  "A9c|merge-task exit 8 three times: retryable: PR #5 stays UNKNOWN with nothing required on main (not protected, and this plan holds no rulesets) after 6 re-polls: GitHub has not settled its mergeability yet; nothing merged; re-run" \
+  "A9c|merge-task exit 8 three times: retryable: no required check is reported for PR #5 and nothing runs on its head, but main's gate is unreadable (branches/main: gh: Server Error (HTTP 502)): GitHub has not settled its mergeability yet; nothing merged; re-run" <<'PY'
+first, now, a5c, a5c_reason, rows = ARGS[0], ARGS[1], ARGS[2], ARGS[3], ARGS[4:]
+canary("A9: (canary) its first stop is A5c-int's derived to its reason", SRC, (diag(a5c_reason), diag(first)), base=a5c)
+derive()
+ok(inputs(now)["autoRetryClass"], "agent", "A9b: merge-task exit 8 three times stays agent (ADR 0033's tested contract)")
+for r in rows:
+    tag, reason = r.split("|", 1)
+    derive((diag(first), diag(reason)))
+    I = inputs("2026-10-03T08:05:00Z")
+    label = ("A9b: %s… → infra, cooling 15 minutes (INFRA_LEAD_OPENINGS)" % reason.split(":", 1)[0] if tag == "A9b" else
+             "A9c: %s… → infra, cooling 15 minutes (MERGE_TASK_SETTLING_MARK)" % reason[42:82])
+    ok([I["autoRetryClass"], I["autoRetry"], I["autoRetryAfter"]], '["infra",false,"2026-10-03T08:15+00:00"]', label)
+PY
 M=$(cnt)
 ar "$A"
 ok "$rc|$(fm "$A" status)|$(fm "$A" ready)" "0|status: review|ready: 2026-10-03T09:00+00:00" "A9: → review with ready: restamped"
@@ -688,30 +817,6 @@ has "$out" "blocked->review" "A9: stdout: blocked->review"
 ok "$(j "$(nxt "")" 'd["awaitingIntegration"]')" "[\"$A\"]" "A9: next lists it awaiting Integration"
 ok "$(since "$M")" "ready:$A auto-retry:$A" "A9: a ready event, then auto-retry"
 ok "$(lastev auto-retry '[d["stage"], d["setAsideAt"], d["retryClass"]]')" '["integrate","integration","agent"]' "A9: stage integrate, setAsideAt integration"
-
-# ── A9b (p29-7, ADR 0048): the lead's own Integration set-asides that are the environment's read infra ──────────────
-for reason in "prepare: origin unreachable three times: fatal: unable to access 'https://github.com/o/r/'" \
-              "merge-task signalled twice (143): the run ended on SIGTERM"; do
-  scen a9b
-  mkro; mkt "$A" review "pr: $PR" "ready: 2026-10-03T06:00+00:00" "integrating: 2026-10-03T07:00+00:00"; mkt "$B" open
-  lead "$A" integration "$reason"
-  ok "$(j "$(INOW=2026-10-03T08:05:00Z inp "$A")" '[d["autoRetryClass"], d["autoRetry"], d["autoRetryAfter"]]')" \
-    '["infra",false,"2026-10-03T08:15+00:00"]' "A9b: ${reason%%:*}… → infra, cooling 15 minutes (INFRA_LEAD_OPENINGS)"
-done
-scen a9b-exit8
-mkro; mkt "$A" review "pr: $PR" "ready: 2026-10-03T06:00+00:00" "integrating: 2026-10-03T07:00+00:00"; mkt "$B" open
-lead "$A" integration "merge-task exit 8 three times: retryable: cannot read PR #5 (HTTP 502)"
-ok "$(j "$(inp "$A")" 'd["autoRetryClass"]')" 'agent' "A9b: merge-task exit 8 three times stays agent (ADR 0033's tested contract)"
-# A9c (ADR 0069 d3): a third exit 8 while GitHub settles a PR's mergeability (MERGE_TASK_SETTLING_MARK) reads infra; A9b's
-# 502 above is the control that every other exit-8 text stays agent.
-for reason in "merge-task exit 8 three times: retryable: PR #5 stays UNKNOWN with nothing required on main (not protected, and this plan holds no rulesets) after 6 re-polls: GitHub has not settled its mergeability yet; nothing merged; re-run" \
-              "merge-task exit 8 three times: retryable: no required check is reported for PR #5 and nothing runs on its head, but main's gate is unreadable (branches/main: gh: Server Error (HTTP 502)): GitHub has not settled its mergeability yet; nothing merged; re-run"; do
-  scen a9c
-  mkro; mkt "$A" review "pr: $PR" "ready: 2026-10-03T06:00+00:00" "integrating: 2026-10-03T07:00+00:00"; mkt "$B" open
-  lead "$A" integration "$reason"
-  ok "$(j "$(INOW=2026-10-03T08:05:00Z inp "$A")" '[d["autoRetryClass"], d["autoRetry"], d["autoRetryAfter"]]')" \
-    '["infra",false,"2026-10-03T08:15+00:00"]' "A9c: ${reason:42:40}… → infra, cooling 15 minutes (MERGE_TASK_SETTLING_MARK)"
-done
 
 # ── A10: infra blocks: a short cool-down, no same-fingerprint stop; the budget still bounds them ───────────────
 scen a10-transient
@@ -940,10 +1045,12 @@ a17int() { scen "a17-$1"; mkro; mkt "$A" review "pr: $PR" "ready: 2026-10-03T06:
 # a17first <label> <reason> [check]: A's first stop at 08:00 is retried at 08:15 and re-enters Integration at 08:20.
 # With a third argument it first asserts that stop cools 15 minutes as infra: the rows that leave it out stop first on
 # a reason another scenario pins so (GH_NEVER A5c-int, GH_CANCEL A5c-cancel, a no-runner job A5c-no-runner, a kill
-# A17a's call), and their later assertions hold only for an infra stop.
+# A17a's call), and their later assertions hold only for an infra stop. A checked first stop is kept
+# ($TMP/kept/a17first-<label>), for the rows read on it in process.
 a17first() {
   lead "$A" integration "$2"
   if [ -n "${3:-}" ]; then
+    keep "a17first-${1// /-}"
     ok "$(j "$(INOW=2026-10-03T08:05:00Z inp "$A")" '[d["autoRetryClass"], d["autoRetry"], d["autoRetryAfter"]]')" \
       '["infra",false,"2026-10-03T08:15+00:00"]' "A17 $1: the first stop → infra, cooling 15 minutes"
   fi
@@ -980,24 +1087,36 @@ ok "$(refused "$I")" "$REFUSED" "A17a: after a hand-back the identical stop is r
 has "$(j "$I" 'd["autoRetryWhy"]')" "$SAME" "A17a: … as the same stop"
 
 # A17a pairs: each second stop is a new run and the same stop: a kill's numbers, its job list, its form (the trap's
-# `last wait:` or a SIGKILL's bare wait line) and the old text before `waiting on:` existed all read alike.
-i=0
-while IFS='|' read -r first second; do
-  i=$((i+1)); a17int "a-pair-$i"
-  a17first "a pair $i" "$first"
-  lead "$A" integration "$second" 2026-10-03T08:30:00Z
-  ok "$(grep -c '^### Run ' "$D/$A.md")" 2 "A17a pair $i: (the second stop is a run of its own)"
-  I=$(INOW=2026-10-03T09:30:00Z inp "$A")
-  ok "$(refused "$I")" "$REFUSED" "A17a pair $i: the same stop → refused"
-  has "$(j "$I" 'd["autoRetryWhy"]')" "$SAME" "A17a pair $i: the why names the same stop"
-done <<EOF
-merge-task signalled twice (143): last wait: $WAITING on: build (in_progress), alpine (queued)…|merge-task signalled twice (130): last wait: $WAITING on: alpine (queued)…
-merge-task signalled twice (143): last wait: $WAITING on: alpine (queued)…|merge-task signalled twice (143): last wait: $WAITING on: alpine (queued, no runner)…
-merge-task signalled twice (143): last wait: $WAITING on: alpine (queued)…|merge-task signalled twice (143): $WAITING on: alpine (queued)…
-merge-task signalled twice (143): ${WAITING}…|merge-task signalled twice (143): last wait: $WAITING on: alpine (queued)…
-EOF
+# `last wait:` or a SIGKILL's bare wait line) and the old text before `waiting on:` existed all read alike. Pair 1 runs
+# end to end; pairs 2 to 4 are rows on its notes (two runs, the first retried), read in process, as are b 3 and d 1, 2,
+# 3 and 5 below.
+P1_FIRST="merge-task signalled twice (143): last wait: $WAITING on: build (in_progress), alpine (queued)…"
+P1_SECOND="merge-task signalled twice (130): last wait: $WAITING on: alpine (queued)…"
+a17int a-pair-1
+a17first "a pair 1" "$P1_FIRST"
+lead "$A" integration "$P1_SECOND" 2026-10-03T08:30:00Z
+ok "$(grep -c '^### Run ' "$D/$A.md")" 2 "A17a pair 1: (the second stop is a run of its own)"
+I=$(INOW=2026-10-03T09:30:00Z inp "$A")
+ok "$(refused "$I")" "$REFUSED" "A17a pair 1: the same stop → refused"
+has "$(j "$I" 'd["autoRetryWhy"]')" "$SAME" "A17a pair 1: the why names the same stop"
+PAIR1="$D"
+# a17rows <args…> <<'PY': a table on pair 1's notes (ARGS: its first and second reason, SAME, REFUSED, then the args)
+a17rows() { intable "$PAIR1" "$P1_FIRST" "$P1_SECOND" "$SAME" "$REFUSED" "$@"; }
+a17rows "pair 2" "merge-task signalled twice (143): last wait: $WAITING on: alpine (queued)…" "merge-task signalled twice (143): last wait: $WAITING on: alpine (queued, no runner)…" \
+        "pair 3" "merge-task signalled twice (143): last wait: $WAITING on: alpine (queued)…" "merge-task signalled twice (143): $WAITING on: alpine (queued)…" \
+        "pair 4" "merge-task signalled twice (143): ${WAITING}…" "merge-task signalled twice (143): last wait: $WAITING on: alpine (queued)…" <<'PY'
+first0, second0, SAME, REFUSED, rows = ARGS[0], ARGS[1], ARGS[2], ARGS[3], ARGS[4:]
+for k in range(0, len(rows), 3):
+    label, first, second = rows[k:k + 3]
+    derive((diag(first0), diag(first)), (diag(second0), diag(second)))
+    I = inputs("2026-10-03T09:30:00Z")
+    ok([I["autoRetry"], I["autoRetryAfter"], I["humanFix"]["act"], I["humanFix"]["handBack"], I["humanFix"]["raise"]], REFUSED,
+       "A17a %s: the same stop → refused" % label)
+    has(I["autoRetryWhy"], SAME, "A17a %s: the why names the same stop" % label)
+PY
 
-# A17b: the other held routes, a GitHub-side exit 1 (never appeared, CANCELLED) and a no-runner set-aside
+# A17b: the other held routes, a GitHub-side exit 1 (never appeared, CANCELLED) and a no-runner set-aside. b 1 and b 2
+# run end to end (b 2's notes are pair 1's derived to its reasons, a canary); b 3 is a row on pair 1's notes.
 HELD=" job \"alpine\" queued 47 minutes with no runner (run 7, job 8)"
 HELD2=" job \"alpine\" queued 112 minutes with no runner (run 9, job 11)"
 i=0
@@ -1011,43 +1130,70 @@ while IFS='|' read -r first second chk; do
 done <<EOF
 merge-task exit 1, GitHub-side: $GH_NEVER|merge-task exit 1, GitHub-side: $GH_NEVER
 merge-task exit 1, GitHub-side: $GH_NEVER; held only by jobs no runner took:$HELD|merge-task exit 1, GitHub-side: $GH_NEVER; held only by jobs no runner took:$HELD2|check
-merge-task exit 1, GitHub-side: $GH_CANCEL|merge-task exit 1, GitHub-side: ${GH_CANCEL/ci (run 7)/ci (run 9)}
 EOF
+a17rows "merge-task exit 1, GitHub-side: $GH_NEVER; held only by jobs no runner took:$HELD" \
+        "merge-task exit 1, GitHub-side: $GH_NEVER; held only by jobs no runner took:$HELD2" \
+        "merge-task exit 1, GitHub-side: $GH_CANCEL" "merge-task exit 1, GitHub-side: ${GH_CANCEL/ci (run 7)/ci (run 9)}" <<'PY'
+first0, second0, SAME, REFUSED = ARGS[:4]
+b2 = ARGS[4:6]
+first, second = ARGS[6:8]
+canary("A17b 2: (canary) its notes are pair 1's derived to its reasons", os.path.join(TMP, "a17-b-2"),
+       (diag(first0), diag(b2[0])), (diag(second0), diag(b2[1])))
+derive((diag(first0), diag(first)), (diag(second0), diag(second)))
+I = inputs("2026-10-03T09:30:00Z")
+ok([I["autoRetry"], I["autoRetryAfter"], I["humanFix"]["act"], I["humanFix"]["handBack"], I["humanFix"]["raise"]], REFUSED,
+   "A17b 3: %s… twice running → refused" % first[:40])
+has(I["autoRetryWhy"], SAME + first[:20], "A17b 3: the why names the same stop")
+PY
 
 # A17c: the exempt routes keep d4's exemption: the identical second stop cools 60 minutes from auto_retry_at
-# (INFRA_COOLDOWN_MIN[1]) with no human fix, then reads retryable
-i=0
-while IFS= read -r reason; do
-  i=$((i+1)); a17int "c-$i"
-  a17first "c $i" "$reason" check
-  lead "$A" integration "$reason" 2026-10-03T08:30:00Z
-  ok "$(j "$(INOW=2026-10-03T09:00:00Z inp "$A")" '[d["autoRetry"], d["autoRetryClass"], d["autoRetryAfter"], d["humanFix"]]')" \
-    '[false,"infra","2026-10-03T09:15+00:00",null]' "A17c $i: ${reason:0:40}… twice → still cooling, no human fix"
-  ok "$(j "$(INOW=2026-10-03T09:15:00Z inp "$A")" 'd["autoRetry"]')" true "A17c $i: … then retryable (exempt)"
-done <<EOF
-prepare: origin unreachable three times: fatal: unable to access 'https://github.com/o/r/'
-merge-task exit 8 three times: retryable: PR #5 stays UNKNOWN with nothing required on main (not protected, and this plan holds no rulesets) after 6 re-polls: GitHub has not settled its mergeability yet; nothing merged; re-run
-workflow call failed: no result row
-$TRANSIENT
-EOF
+# (INFRA_COOLDOWN_MIN[1]) with no human fix, then reads retryable. c 1 runs end to end (its notes are b 1's derived to
+# its reason, a canary); c 2 to 4 are rows on its notes, and on its first stop (kept by a17first) for the 08:05 check.
+C1="prepare: origin unreachable three times: fatal: unable to access 'https://github.com/o/r/'"
+a17int c-1
+a17first "c 1" "$C1" check
+lead "$A" integration "$C1" 2026-10-03T08:30:00Z
+ok "$(j "$(INOW=2026-10-03T09:00:00Z inp "$A")" '[d["autoRetry"], d["autoRetryClass"], d["autoRetryAfter"], d["humanFix"]]')" \
+  '[false,"infra","2026-10-03T09:15+00:00",null]' "A17c 1: ${C1:0:40}… twice → still cooling, no human fix"
+ok "$(j "$(INOW=2026-10-03T09:15:00Z inp "$A")" 'd["autoRetry"]')" true "A17c 1: … then retryable (exempt)"
+intable "$D" "$C1" "$TMP/kept/a17first-c-1" "merge-task exit 1, GitHub-side: $GH_NEVER" \
+  "merge-task exit 8 three times: retryable: PR #5 stays UNKNOWN with nothing required on main (not protected, and this plan holds no rulesets) after 6 re-polls: GitHub has not settled its mergeability yet; nothing merged; re-run" \
+  "workflow call failed: no result row" \
+  "$TRANSIENT" <<'PY'
+c1, first_stop, b1, rows = ARGS[0], ARGS[1], ARGS[2], ARGS[3:]
+canary("A17c 1: (canary) its notes are b 1's derived to its reason", SRC, (diag(b1), diag(c1)), base=os.path.join(TMP, "a17-b-1"))
+for i, reason in enumerate(rows, 2):
+    derive((diag(c1), diag(reason)), base=first_stop)
+    I = inputs("2026-10-03T08:05:00Z")
+    ok([I["autoRetryClass"], I["autoRetry"], I["autoRetryAfter"]], '["infra",false,"2026-10-03T08:15+00:00"]',
+       "A17 c %d: the first stop → infra, cooling 15 minutes" % i)
+    derive((diag(c1), diag(reason)))
+    I = inputs("2026-10-03T09:00:00Z")
+    ok([I["autoRetry"], I["autoRetryClass"], I["autoRetryAfter"], I["humanFix"]], '[false,"infra","2026-10-03T09:15+00:00",null]',
+       "A17c %d: %s… twice → still cooling, no human fix" % (i, reason[:40]))
+    ok(inputs("2026-10-03T09:15:00Z")["autoRetry"], "true", "A17c %d: … then retryable (exempt)" % i)
+PY
 
 # A17d: the controls. A held stop, then a different one, stays retryable after the cool-down: another route, or the same
 # opening with another stop (_stop_key): a kill in one wait then in another, one no-runner job then another, a
-# GitHub-side never-appeared then a CANCELLED.
-i=0
-while IFS='|' read -r label first second; do
-  i=$((i+1)); a17int "d-$i"
-  a17first "d $label" "$first"
-  lead "$A" integration "$second" 2026-10-03T08:30:00Z
-  ok "$(j "$(INOW=2026-10-03T09:30:00Z inp "$A")" '[d["autoRetry"], d["autoRetryClass"]]')" '[true,"infra"]' \
-    "A17d $label: a held stop, then a different one → retryable"
-done <<EOF
-a kill, then no-runner|$R1|no-runner: required$HELD
-a kill in the in-flight wait, then in the required-checks wait|$R1|merge-task signalled twice (143): last wait: PR #5 — waiting on required checks: ci
-a kill in the in-flight wait, then in a BEHIND re-poll|$R1|merge-task signalled twice (143): last wait: PR #5 reads BEHIND on an unmoved base — re-polling (1/6)…
-one no-runner job, then another|no-runner: required$HELD|no-runner: required job "arm64" queued 47 minutes with no runner (run 7, job 9)
-a GitHub-side never-appeared, then a CANCELLED|merge-task exit 1, GitHub-side: $GH_NEVER|merge-task exit 1, GitHub-side: $GH_CANCEL
-EOF
+# GitHub-side never-appeared then a CANCELLED. d 4 runs end to end (its first stop is a settings block, whose retry
+# writes a `## Merge settings` row no derivation makes); the others are rows on pair 1's notes.
+a17int d-4
+a17first "d one no-runner job, then another" "no-runner: required$HELD"
+lead "$A" integration "no-runner: required job \"arm64\" queued 47 minutes with no runner (run 7, job 9)" 2026-10-03T08:30:00Z
+ok "$(j "$(INOW=2026-10-03T09:30:00Z inp "$A")" '[d["autoRetry"], d["autoRetryClass"]]')" '[true,"infra"]' \
+  "A17d one no-runner job, then another: a held stop, then a different one → retryable"
+a17rows "a kill, then no-runner" "$R1" "no-runner: required$HELD" \
+        "a kill in the in-flight wait, then in the required-checks wait" "$R1" "merge-task signalled twice (143): last wait: PR #5 — waiting on required checks: ci" \
+        "a kill in the in-flight wait, then in a BEHIND re-poll" "$R1" "merge-task signalled twice (143): last wait: PR #5 reads BEHIND on an unmoved base — re-polling (1/6)…" \
+        "a GitHub-side never-appeared, then a CANCELLED" "merge-task exit 1, GitHub-side: $GH_NEVER" "merge-task exit 1, GitHub-side: $GH_CANCEL" <<'PY'
+first0, second0, rows = ARGS[0], ARGS[1], ARGS[4:]
+for k in range(0, len(rows), 3):
+    label, first, second = rows[k:k + 3]
+    derive((diag(first0), diag(first)), (diag(second0), diag(second)))
+    I = inputs("2026-10-03T09:30:00Z")
+    ok([I["autoRetry"], I["autoRetryClass"]], '[true,"infra"]', "A17d %s: a held stop, then a different one → retryable" % label)
+PY
 # p1-1's shape: auto_retry_sha came from a plan block, so the first Integration stop is no repeat; its identical second,
 # with the budget spent too, names the same stop, never `budget: 2/2 used`.
 scen a17-d-plan-sha
