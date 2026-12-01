@@ -11,10 +11,12 @@
 #      builds the same block: H1, H3 (RACE and UNVERIFIED), H5 after a descope, H6, H7 at Integration, H8, H10's
 #      merge-task text and declined merge, H11 and the autoRevise null case; H4 for an own run's question is read on
 #      A3, H12's first read (its act and detail) on A6's invalid stamps and the cooling null case on A10; no H10 for a
-#      budget spent at its first sighting is A18 spent's
+#      budget spent at its first sighting is A18 spent's. H10's four openings other than the lead's own row are rows
+#      on that row's note, read in process (intable, p58-8), with h9-iterations' note the canary of the swap
 #   K  --max-review-rounds is an overlay humanFix ignores; the keys today's callers read are unchanged
 #   L  the label forms, and `ask 2` after a spent answer
-#   N  answerRecorded: the live forms, the dead keys, each re-entry stamp, ties and unparseable stamps
+#   N  answerRecorded: the live forms, the dead keys, each re-entry stamp, ties and unparseable stamps (all but the
+#      first two reads are rows on one plan-blocked note, each with the suite's own edits, read in process)
 #   W  record-answer: the save, its refusals (a decision beside an open question included), --raise for all three
 #      fields, --pr, the stamp bump, supersede
 #   B  hand-back: --answer's compare-and-swap, the spend, a refused hand-back spends nothing
@@ -114,6 +116,86 @@ j() { printf '%s' "$1" | python3 -c 'import json,sys; d=json.load(sys.stdin); v=
 hf() { j "$1" '[d["humanFix"]["act"], d["humanFix"]["handBack"], d["humanFix"]["raise"]] if d["humanFix"] else None'; }
 fix() { j "$1" "d['humanFix']['$2'] if d['humanFix'] else None"; }
 ans() { j "$1" '[d["answerRecorded"]["form"], d["answerRecorded"]["stamp"]] if d["answerRecorded"] else None'; }
+# intable <base dir> [args…] <<'PY' … PY: a table of `inputs` reads in one process (p58-8, a copy of
+# reconcile-rollout-auto-retry.test.sh's). The prelude loads lead-integrate.py once and copies the base dir's notes to
+# a dir of its own under $TMP (its three notes; the base is never written);
+# the body (its args in ARGS, never in its source) builds each row's note there and reads it with `li.main(["inputs",
+# …])`, the verb's own entry. derive((old, new), …, base=): the base notes (or another dir's) with each old diagnosis
+# swapped for its new one, text and run-marker sha (`rr._sha12(rr._normalise(…))`) alike, refused unless each old one
+# sits exactly once in the task note and inside no other; diag() and own() build a diagnosis as set-aside does (an
+# Integration row, an own run).
+# put(text): a task note as given. canary(label, real dir, (old, new)…, base=): a scenario's own notes equal the base's
+# derived ones (the Project root line aside), so a derivation that drifts from what the engine writes turns red.
+IFS= read -r -d '' INPY <<'PY' || true
+import contextlib, importlib.util, io, json, os, re, shutil, sys, tempfile
+LI, SRC, A, B, RO, TMP = sys.argv[1:7]
+ARGS = sys.argv[7:]
+_spec = importlib.util.spec_from_file_location("lead_integrate", LI)
+li = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(li)
+rr = li.rr
+WORK = tempfile.mkdtemp(prefix="intable-", dir=TMP)
+for _s in (A, B, RO):
+    if os.path.exists(os.path.join(SRC, _s + ".md")):
+        shutil.copyfile(os.path.join(SRC, _s + ".md"), os.path.join(WORK, _s + ".md"))
+TASK, ROLL = os.path.join(WORK, A + ".md"), os.path.join(WORK, RO + ".md")
+def read(d, slug):
+    with open(os.path.join(d, slug + ".md"), encoding="utf-8") as f:
+        return f.read()
+BASE, BASE_RO = read(SRC, A), read(SRC, RO)
+bad = 0
+def show(v):
+    return v if isinstance(v, str) else json.dumps(v, separators=(",", ":"), sort_keys=True)
+def ok(got, want, label):
+    global bad
+    if show(got) == want:
+        print("ok   - " + label)
+    else:
+        print("FAIL - %s: expected [%s] got [%s]" % (label, want, show(got))); bad = 1
+def has(got, want, label):
+    global bad
+    if want in show(got):
+        print("ok   - " + label)
+    else:
+        print("FAIL - %s: [%s] not in [%s]" % (label, want, show(got))); bad = 1
+def sha(diagnosis):
+    return rr._sha12(rr._normalise(diagnosis))
+def diag(reason):
+    return li.integration_marker("set-aside", reason, [])
+def own(reason):
+    return li.own_run_diagnosis(reason)
+def swap(task, roll, pairs):
+    olds = [o for o, _ in pairs]
+    for o in olds:
+        if task.count(o) != 1 or olds.count(o) != 1 or any(o != p and o in p for p in olds):
+            print("FAIL - intable: derive: the old diagnosis %r is not once in the base note, or sits inside another" % o)
+            sys.exit(1)
+    for i, (o, _) in enumerate(pairs):
+        task, roll = (t.replace(o, "\0%d\0" % i).replace(sha(o), "\1%d\1" % i) for t in (task, roll))
+    for i, (_, n) in enumerate(pairs):
+        task, roll = (t.replace("\0%d\0" % i, n).replace("\1%d\1" % i, sha(n)) for t in (task, roll))
+    return task, roll
+def write(task, roll):
+    for p, t in ((TASK, task), (ROLL, roll)):
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(t)
+def derive(*pairs, base=None):
+    write(*swap(BASE, BASE_RO, pairs) if base is None else swap(read(base, A), read(base, RO), pairs))
+def put(text):
+    write(text, BASE_RO)
+def inputs(now, *extra):
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = li.main(["inputs", "--note", TASK, "--now", now, *extra])
+    return json.loads(buf.getvalue()) if rc == 0 else {"exit": rc}
+def canary(label, real, *pairs, base=SRC):
+    root = lambda t: re.sub(r"(?m)^Project root: `[^`]*`$", "Project root: <root>", t)
+    task, roll = swap(read(base, A), read(base, RO), pairs)
+    ok([read(real, A) == task, root(read(real, RO)) == root(roll)], "[true,true]", label)
+PY
+intable() { local dir="$1"; shift; python3 -c "$INPY"$'\n'"$(cat)"$'\nsys.exit(1 if bad else 0)' "$LI" "$dir" "$A" "$B" "$RO" "$TMP" "$@" || fail=1; }
+# keep <name>: the scenario's notes as they stand, for a table that reads them later ($TMP/kept/<name>, outside $D)
+keep() { mkdir -p "$TMP/kept/$1" && cp "$D"/*.md "$TMP/kept/$1/"; }
 snap() { (cd "$D" && find . -path ./events -prune -o -type f -print | LC_ALL=C sort | while read -r f; do printf '%s\n' "$f"; cat "$f"; done) | shasum | cut -c1-40; }
 sha12() { python3 -c 'import hashlib,sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:12])' "$1"; }
 planblock() {  # planblock <slug> <feedback> [now] [extra row json]
@@ -320,14 +402,25 @@ ok "$(hf "$(inp "$A")")" '["raise max_iterations, hand back or defer",true,"max_
 # H10: each fixed opening and a plan-block that spent no plan rounds, under FC: no raise (merge-task's human text and a
 # declined merge are read on auto-retry's A4 scenarios); a same-fingerprint block at Integration is a take-out
 # (ADR 0070), with no humanFix
-for opening in "workflow call failed: no result row" "transient infrastructure failure — x" "plan-divergence: the plan names a missing file" \
-               "agent returned neither verified nor blocked" "workflow stage threw — see /workflows"; do
-  scen "h10-$(sha12 "$opening")"
-  mkro; mkt "$B" open
-  mkt "$A" in_progress "$FC" "owner: execute-test"
-  if [ "${opening%%:*}" = "workflow call failed" ]; then lead "$A" own "$opening"; else rec "$(row "$A" blocked "$opening")"; fi
-  ok "$(hf "$(inp "$A")")" '["hand back or defer",true,null]' "H10: the opening \"${opening:0:30}\" spends no budget"
-done
+# The lead's own row runs end to end; the four other openings are rows on its note, read in process (h9-iterations'
+# note, built with the same mkt, is the canary of the swap).
+opening="workflow call failed: no result row"
+scen "h10-$(sha12 "$opening")"
+mkro; mkt "$B" open
+mkt "$A" in_progress "$FC" "owner: execute-test"
+lead "$A" own "$opening"
+ok "$(hf "$(inp "$A")")" '["hand back or defer",true,null]' "H10: the opening \"${opening:0:30}\" spends no budget"
+intable "$D" "$opening" "$NOW" "$TMP/h9-iterations" 'the verifier stayed red after 3 iterations: test_migration fails' \
+  "transient infrastructure failure — x" "plan-divergence: the plan names a missing file" \
+  "agent returned neither verified nor blocked" "workflow stage threw — see /workflows" <<'PY'
+first, now, h9, h9_text, openings = ARGS[0], ARGS[1], ARGS[2], ARGS[3], ARGS[4:]
+canary("H10: (canary) h9-iterations' note is the lead's row derived to its text", h9, (own(first), own(h9_text)))
+for opening in openings:
+    derive((own(first), own(opening)))
+    I = inputs(now)
+    ok([I["humanFix"]["act"], I["humanFix"]["handBack"], I["humanFix"]["raise"]] if I["humanFix"] else None,
+       '["hand back or defer",true,null]', 'H10: the opening "%s" spends no budget' % opening[:30])
+PY
 scen h10-zero
 mkro; mkt "$B" open
 mkt "$A" open "$FC"; planblock "$A" "$FA"
@@ -521,57 +614,66 @@ I=$(INOW=2026-10-03T09:10:00Z inp "$A")
 ok "$(ans "$I")|$(fix "$I" label)" "null|(plan-blocked, Plan-blocked feedback run 1, ask 2)" "L: the identical re-block after a spent answer is ask 2"
 
 # ── N: answerRecorded ────────────────────────────────────────────────────────────────────────────────────────────
+# The first two reads run end to end. The others are rows: each is the plan-blocked note a fresh mkt and planblock
+# writes (kept once as n-base), with the suite's own edits on a copy of it (nrow), read in process through put.
 scen n
 mkro; mkt "$B" open
 mkt "$A" open; planblock "$A" "$FA"
 ok "$(ans "$(inp "$A")")" null "N: no ## Repair input"
-for form in "|hand-back" "; awaiting repair|awaiting repair" "; left|left"; do
-  mkt "$A" open; planblock "$A" "$FA"
+entry "$A" "- 2026-10-03T08:30+00:00 decision (block $SHA_A): \"x\" → y"
+ok "$(ans "$(inp "$A")")" '["hand-back","2026-10-03T08:30+00:00"]' "N: the live form hand-back"
+mkt "$A" open; planblock "$A" "$FA"
+keep n-base
+NROWS="$TMP/n-rows"; NK=0; ND="$D"
+# nrow <expected ans> <label>: a row on n-base, the edits that follow land on it (D points at the row's dir until nread)
+nrow() { NK=$((NK+1)); D="$NROWS/$(printf %02d $NK)"; mkdir -p "$D"; cp "$TMP/kept/n-base/$A.md" "$D/"; printf '%s' "$1" > "$D/want"; printf '%s' "$2" > "$D/label"; }
+for form in "; awaiting repair|awaiting repair" "; left|left"; do
+  nrow "[\"${form#*|}\",\"2026-10-03T08:30+00:00\"]" "N: the live form ${form#*|}"
   entry "$A" "- 2026-10-03T08:30+00:00 decision (block $SHA_A${form%%|*}): \"x\" → y"
-  ok "$(ans "$(inp "$A")")" "[\"${form#*|}\",\"2026-10-03T08:30+00:00\"]" "N: the live form ${form#*|}"
 done
 for dead in "; handed back 2026-10-03T08:40+00:00" "; superseded 2026-10-03T08:40+00:00"; do
-  mkt "$A" open; planblock "$A" "$FA"
+  nrow null "N: a dead key ($dead) never counts"
   entry "$A" "- 2026-10-03T08:30+00:00 decision (block $SHA_A$dead): \"x\" → y"
-  ok "$(ans "$(inp "$A")")" null "N: a dead key ($dead) never counts"
 done
-mkt "$A" open; planblock "$A" "$FA"
+nrow null "N: a (block -) entry never counts"
 entry "$A" "- 2026-10-03T08:30+00:00 decision (block -): \"x\" → y"
-ok "$(ans "$(inp "$A")")" null "N: a (block -) entry never counts"
-mkt "$A" open; planblock "$A" "$FA"
+nrow null "N: another fingerprint never counts"
 entry "$A" "- 2026-10-03T08:30+00:00 decision (block $SHA_B): \"x\" → y"
-ok "$(ans "$(inp "$A")")" null "N: another fingerprint never counts"
 # each re-entry stamp alone being newer
-mkt "$A" open; planblock "$A" "$FA"
+nrow null "N: a run in another section newer than the answer"
 entry "$A" "- 2026-10-03T08:30+00:00 decision (block $SHA_A): \"x\" → y"
 printf '\n## Blocker diagnosis\n\n### Run 1 (2026-10-03T08:45+00:00)\n\nan older red verifier\n\n<!-- run 1 end sha=%s -->\n' "$(sha12 'an older red verifier')" >> "$D/$A.md"
-ok "$(ans "$(inp "$A")")" null "N: a run in another section newer than the answer"
 for stamp in "auto_retry_at|2026-10-03T08:45+00:00" "started|2026-10-03T08:45+00:00"; do
-  mkt "$A" open; planblock "$A" "$FA"
+  nrow null "N: ${stamp%%|*} newer than the answer"
   entry "$A" "- 2026-10-03T08:30+00:00 decision (block $SHA_A): \"x\" → y"
   setfm "$A" "${stamp%%|*}" "${stamp#*|}"
-  ok "$(ans "$(inp "$A")")" null "N: ${stamp%%|*} newer than the answer"
 done
-mkt "$A" open; planblock "$A" "$FA"
+nrow null "N: an automatic descope entry newer than the answer"
 entry "$A" "- 2026-10-03T08:30+00:00 decision (block $SHA_A): \"x\" → y"
 printf '\n## Scope decision (automatic)\n\n- descoped (automatic) 2026-10-03T08:45+00:00, Plan-blocked feedback run 1: "x" is optional in the brief\n' >> "$D/$A.md"
-ok "$(ans "$(inp "$A")")" null "N: an automatic descope entry newer than the answer"
-mkt "$A" open; planblock "$A" "$FA"
+nrow null "N: a tie with the re-entry stamp fails closed"
 entry "$A" "- 2026-10-03T08:00+00:00 decision (block $SHA_A): \"x\" → y"
-ok "$(ans "$(inp "$A")")" null "N: a tie with the re-entry stamp fails closed"
-mkt "$A" open; planblock "$A" "$FA"
+nrow null "N: an unparseable entry stamp fails closed"
 entry "$A" "- yesterday decision (block $SHA_A): \"x\" → y"
-ok "$(ans "$(inp "$A")")" null "N: an unparseable entry stamp fails closed"
-mkt "$A" open; planblock "$A" "$FA"
+nrow null "N: an unparseable re-entry stamp fails closed"
 entry "$A" "- 2026-10-03T08:30+00:00 decision (block $SHA_A): \"x\" → y"
 printf '\n## Review-blocked feedback\n\n### Run 1 (sometime)\n\nx\n' >> "$D/$A.md"
-ok "$(ans "$(inp "$A")")" null "N: an unparseable re-entry stamp fails closed"
-mkt "$A" open; planblock "$A" "$FA"
+nrow '["hand-back","2026-10-03T08:40+00:00"]' "N: two live entries, the later wins"
 entry "$A" "- 2026-10-03T08:30+00:00 decision (block $SHA_A; left): \"x\" → leave it"
 entry "$A" "- 2026-10-03T08:40+00:00 decision (block $SHA_A): \"x\" → hand it back"
-ok "$(ans "$(inp "$A")")" '["hand-back","2026-10-03T08:40+00:00"]' "N: two live entries, the later wins"
+# the chain: this row is the one above with one more entry
+cp "$D/$A.md" "$NROWS/next.md"; nrow null "N: two live entries sharing the newest stamp fail closed"; cp "$NROWS/next.md" "$D/$A.md"
 entry "$A" "- 2026-10-03T08:40+00:00 decision (block $SHA_A; awaiting repair): \"x\" → restore it"
-ok "$(ans "$(inp "$A")")" null "N: two live entries sharing the newest stamp fail closed"
+D="$ND"
+intable "$TMP/kept/n-base" "$NOW" "$NROWS" "$NK" <<'PY'
+now, rows, n = ARGS[0], ARGS[1], int(ARGS[2])
+for k in range(1, n + 1):
+    d = os.path.join(rows, "%02d" % k)
+    put(read(d, A))
+    I = inputs(now)
+    ok([I["answerRecorded"]["form"], I["answerRecorded"]["stamp"]] if I["answerRecorded"] else None,
+       open(os.path.join(d, "want")).read(), open(os.path.join(d, "label")).read())
+PY
 
 # ── W: record-answer ─────────────────────────────────────────────────────────────────────────────────────────────
 scen w-order
