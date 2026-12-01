@@ -10,7 +10,7 @@ scope: Build + maintain the thread:* plugin — continuity verbs + the rollout q
 
 ## Where we are
 
-**2026-12-02: [[thread-skill-rollout-2026-11-24]] is complete, 43 of 43 merged, completion verify (`make test`) green at `1f0192a`, archived. Nothing runs under this thread now; close starts [[thread-skill-bug-phantom-gate-from-plan-bullets]] (see the step-8 row).**
+**2026-12-02: [[thread-skill-rollout-2026-11-24]] is complete, 43 of 43 merged, completion verify (`make test`) green at `1f0192a`, archived. Nothing runs under this thread now. [[thread-skill-bug-phantom-gate-from-plan-bullets]] is filed, not started: no `/thread:schedule` on this repo can write a parallel rollout until [[thread-skill-flake-live-checkout-lc8-red-in-a-full-fast-tier-run]] is fixed.**
 - **The third lead's stretch** (30 Nov to 2 Dec). The second lead handed over by itself at its second compaction on 30 Nov 13:42, nothing asked (Phase 55 working on its own rollout). This lead took it from 30 to 43: #504 to #516 (p58-2 to p58-12, p39-22, p57-2).
 - **Slow, and serial.** Each task weighed 7 to 8.6 cores against a budget of 8 by day and 12 when Away, so the ceiling of 4 was never usable and the rollout ran one task at a time behind other rollouts. p58-2's first call lost about six hours to verifier runs that never finished at a load average of 45 to 150. p58-10 waited three and a half hours for room on 1 Dec.
 - **His pause.** A soft pause from outside the lead's session on 1 Dec 13:50, reinstated the same day onto snapshot `b433ab6c6747`. p58-10 then plan-blocked once (three plan rounds), and its automatic retry landed it as #516, which also fixes `tests/estate-dispatch.test.mjs` D24c (a fixed 09:00 UTC stamp that turned every tree red once the clock passed it).
@@ -19,6 +19,7 @@ scope: Build + maintain the thread:* plugin — continuity verbs + the rollout q
 - **Fable.** This Login's Fable allowance ran out on 1 Dec (resets 6 Dec 14:00); calls that drew Fable fell back to Opus and their notes carry `fell_back:`.
 - **Phases.** Phase 58 closed. Phases 39, 46, 47 and 48 stay open on an open or carried task.
 - **Filed.** [[thread-skill-followup-prove-p55-and-p56-on-the-next-rollouts]]; [[thread-skill-followup-declare-chorus-voice-keys-as-metered-keys]] (both prerequisites are live; `rollouts.toml` holds no `metered_keys` line yet).
+- **Scheduling is blocked on this repo.** Close's one-task schedule of [[thread-skill-bug-phantom-gate-from-plan-bullets]] stopped twice at its baseline capture (step 2.6): `THREAD_SKIP_SLOW=1 make test-fast` on clean master went red on `tests/live-checkout.test.sh` LC8 alone, at `1f0192a` and at `aebb8b3`, though `make test` was green at `1f0192a` an hour before. The harness's `FAIL - …` line names no test the capture's reader knows, so no baseline can hold it and the schedule stops (p47-18). The sightings are on [[thread-skill-flake-live-checkout-lc8-red-in-a-full-fast-tier-run]], now `priority: high`; the bug task depends on it.
 - **Score.** `t-20261201T230828Z-d22b28`; `/thread:reflect [[thread-skill-rollout-2026-11-24]]` reads it.
 
 **2026-11-24 (orient): Thread Skill was reshuffled into Phases 55 to 58 and [[thread-skill-rollout-2026-11-24]] (45 tasks) is scheduled; handed [[thread-skill-rollout-2026-11-24]] to a fresh lead (Stage session "Lead the Thread Skill rollout of 24 Nov", task_4de25d36; launch doc landed by #472). Fable is switched on in rollouts.**
@@ -1295,14 +1296,15 @@ scheduled 2026-07-15.
 - **A one-task schedule for a Fresh Review task stops at § 0**: [[Fresh Review Skill]] has `repos:` and no `Local:` line, and `~/.agents` has no rollout clone yet. (2026-11-24.)
 
 - **2026-12-02: anything a planner writes after `### Gated inputs` is read as part of it.** The section ends only at the next heading, a top-level bullet there counts as a gate whatever it says, and a bullet beats an exact `None`. A retry plan that ends with a "how I answered each round" list stops gate-pending on its `**Round N**` bullets (p47-16, 28 Nov to 2 Dec). Until [[thread-skill-bug-phantom-gate-from-plan-bullets]] lands, a `gate-pending` task whose gates name no spend, credential or irreversible action is this bug, not a sign-off.
+- **2026-12-02: a red on clean master that names no test stops every schedule.** Step 2.6's baseline capture has no Flake check (no named re-run, no confirming run), and this repo's bash harness prints `FAIL - …` lines its reader does not parse, so one such red stops `/thread:schedule` before its note is written. A running rollout is not affected (an Integration verify has the Flake check).
 - **2026-12-01: a task's Weight can make a rollout serial.** With tasks weighed at 7 to 8.6 cores and a Capacity budget of 8 cores by day and 12 when Away, one task fills the budget: `parallel_ceiling` is never reached and the rollout waits for the rest of the Mac to fall to about 3 cores before it starts anything.
 - **2026-12-01: a checkout that ran the suite before #504 can hold a stray `__pycache__`** that still fails the no-bytecode checks there until it is removed by hand.
 
 ## Resume instructions
 
 **From 2026-12-02 (the rollout's completion):** [[thread-skill-rollout-2026-11-24]] is complete and archived. This supersedes the 24 November orient block's first line (the rollout is no longer with a lead) and its step 4 (now a task); its steps 1, 2, 3 and 5 still stand.
-1. **Next task for this thread:** [[thread-skill-bug-phantom-gate-from-plan-bullets]]: close starts [[thread-skill-bug-phantom-gate-from-plan-bullets]] (see the step-8 row). Its last step clears p47-16's stale `## Gated inputs (awaiting sign-off)` section.
-2. **Then** [[thread-skill-p47-16-the-needs-you-list-and-the-repo-check-read-changed-for-you-rows]], which depends on it: open in the backlog, unbuilt, for the next `/thread:schedule`.
+1. **Next task for this thread:** [[thread-skill-flake-live-checkout-lc8-red-in-a-full-fast-tier-run]]: find which name LC8's `after:` list gains in a full `THREAD_SKIP_SLOW=1 make test-fast` run in a detached tree (print the list on failure first), and fix it at its source. A hand session, since no rollout can be scheduled until it is green. Three sightings are on its note.
+2. **Then** [[thread-skill-bug-phantom-gate-from-plan-bullets]] (`/thread:schedule --tasks` it once a baseline capture runs green), and after it [[thread-skill-p47-16-the-needs-you-list-and-the-repo-check-read-changed-for-you-rows]], which depends on it: open in the backlog, unbuilt, its false gates already cleared from its note.
 3. **The voice keys:** [[thread-skill-followup-declare-chorus-voice-keys-as-metered-keys]] is an agent's to run (his 24 Nov ruling); the command and the words to quote are in p56-6's note.
 4. **As rollouts run:** [[thread-skill-followup-prove-p55-and-p56-on-the-next-rollouts]].
 
@@ -1385,7 +1387,7 @@ The in-place checkout `~/repos/tools/thread-skill` is still held behind origin/m
 
 ## Session log
 
-- 2026-12-02 (close, rollout lead): led [[thread-skill-rollout-2026-11-24]] from 30 of 45 to complete at 43 of 43 (#504 to #516); his pause and reinstate on 1 Dec; his two answers at `/thread:repair` on 2 Dec (p47-16 taken out, p58-1 closed as fixed by #428); the phantom gate traced onto its bug task; completion verify green at 1f0192a; two follow-ups filed
+- 2026-12-02 (close, rollout lead): led [[thread-skill-rollout-2026-11-24]] from 30 of 45 to complete at 43 of 43 (#504 to #516); his pause and reinstate on 1 Dec; his two answers at `/thread:repair` on 2 Dec (p47-16 taken out, p58-1 closed as fixed by #428); the phantom gate traced onto its bug task; completion verify green at 1f0192a; two follow-ups filed; a one-task schedule of the bug fix stopped twice on the LC8 red on clean master
 
 - 2026-11-24 (close, orient): reshuffled into Phases 55 to 58 (10 new tasks, 29 renames, 9 drops, 4 merges); his rulings "File a fix task", "Agents make any ruled edit" and "Switch it on now"; `test_logins` declared and `ladder.toml` written; [[thread-skill-rollout-2026-11-24]] (45 tasks) scheduled and handed to a fresh lead
 
