@@ -318,11 +318,6 @@ hasnt "$(lands)" "holds repo:" "L17g: control: a1 merged into master by hand (un
 gscen l17g4; RO=$RO1; subst "$T/a1.md" "leg_claims: [\"repo:$R//f.txt\"]" ""; RO=$RO2
 CWD="$C2" leg land
 ok "$rc|$(lands)" "0|landed|None|None" "L17g: control: a1 without leg_claims: (done before them) never blocks"
-scen l17g5; R="$S/r"; mkrepo "$R" https://github.com/o/g5.git; export CWD="$R"
-mkro '' "t1~cc-r~$R~\`repo:$R//c.txt\`"; mkt t1; leg begin --cwd "$R"; work "$R" t1 c.txt "t1 work"
-ok "$(fm t1 leg_claims)" "<none>" "L17g: control: an in-place done stamps no leg_claims:"
-leg land; ok "$rc|$(q 'd["inPlace"]')|$(q 'd["lands"]')" "0|True|[]" "L17i: in place, land is inPlace with no lands"
-unset CWD
 
 # ---- L17q: a land that stands on an earlier chain's claim still brings in what other chains landed ----
 # X ($RO3) began first and holds f.txt unlanded; B's ($RO2) done b1 committed f.txt too, so B's land stands on X's
@@ -581,7 +576,9 @@ CWD="$R" leg copies; CWD="$C" leg begin --cwd "$C"; CWD="$C" work "$C" t1 t.txt 
 CWD="$C" leg land
 ok "$rc|$(lands)" "0|stood|$R has no default branch resolved (origin/HEAD, main or master)|False" "L17i: no default branch: it stands"
 unset CWD
-# The in-place peer: IP ($RO3) works $R in place, beside copy chain A ($RO1)
+# The in-place peer: IP ($RO3) works $R in place, beside copy chain A ($RO1). No begin opens a note with no
+# chain_copies: any more (ADR 0075 d4), so IP's Legs and claims are hand-written (hlog, hclaim): a note an older Engine
+# began, which land's step 7a still reads.
 # pscen <name> — A's a1 done and landed, a close-out on chain/A, A closed stopped; IP's note (row ip1 on $R, from $R)
 pscen() {
   lscen "$1"; RO3=demoip-rollout-2026-10-20
@@ -595,7 +592,7 @@ pscen() {
 # closeout <name> — another close-out on chain/A
 closeout() { pcommit "$C1" "THREAD-$1.md" "$1" "📝 docs(thread): close-out $1"; }
 pscen l17p
-RO=$RO3; CWD="$R" leg begin --cwd "$R"; ok "$rc" 0 "L17i (p1): IP's real begin in \$R passes beside A, all done and landed"
+RO=$RO3; hlog "Leg 1 began: leg-1 session s1 in cc-r from $R"
 RO=$RO1; m0=$(master); rh=$(git -C "$R" rev-parse HEAD); ips=$(fm ip1 status)
 CWD="$C1" leg land
 ok "$rc|$(lands)" "0|stood|[[$RO3]] works $R in place (Leg 1 open): a land never moves a checked-out master under another chain's live work|True" \
@@ -603,27 +600,27 @@ ok "$rc|$(lands)" "0|stood|[[$RO3]] works $R in place (Leg 1 open): a land never
 ok "$(master)|$(git -C "$R" rev-parse HEAD)|$(git -C "$R" status --porcelain --untracked-files=no)|$(fm ip1 status)" "$m0|$rh||$ips" \
    "L17i (p1): … master, \$R's HEAD and tree and IP untouched"
 ok "$(logn "Leg 1 land stood: $R: \[\[$RO3\]\] works $R in place (Leg 1 open)")" 1 "L17i (p1): … the stand logged"
-RO=$RO3; CWD="$R" leg claim --task ip1; CWD="$R" leg close --outcome stopped --reason "out of time" --cwd "$R"; RO=$RO1
+RO=$RO3; hclaim ip1 1; hlog "Leg 1 closed: stopped: out of time"; RO=$RO1
 CWD="$C1" leg land
 ok "$rc|$(lands)" "0|stood|[[$RO3]] works $R in place ([[ip1]] in progress): a land never moves a checked-out master under another chain's live work|True" \
    "L17i (p2): IP closed with ip1 in progress: it still stands"
-RO=$RO3; CWD="$R" leg begin --cwd "$R"; CWD="$R" leg claim --task ip1 --inherit; ok "$rc" 0 "L17i (p3): IP's Leg 2 takes ip1"
-CWD="$R" leg set-aside --task ip1 --reason "set aside"; ok "$rc" 0 "L17i (p3): … sets it aside"
-CWD="$R" leg close --outcome stuck --cwd "$R"; ok "$rc" 0 "L17i (p3): … and closes stuck"; RO=$RO1
+RO=$RO3; subst "$T/ip1.md" $'status: in_progress\nowner: leg-1' 'status: blocked'   # IP's Leg 2 took ip1, set it aside
+hlog "Leg 2 began: leg-2 session s1 in cc-r from $R" "Leg 2 took [[ip1]] (inherited from Leg 1)" \
+  "Leg 2 set aside [[ip1]] (blocked): set aside" "Leg 2 closed: chain stuck: 1 set aside"; RO=$RO1
 CWD="$C1" leg land
 ok "$rc|$(lands)|$(master)" "0|landed|None|None|$(git -C "$C1" rev-parse HEAD)" "L17i (p3): control: nothing of IP's is live: A lands"
 R2="$S/r2"; crepo "$R2" https://github.com/o/p2.git; RO4=demoipb-rollout-2026-10-20
-RO=$RO4; mkro '' "q1~cc-r~$R2~\`repo:$R2//q.txt\`"; mkt q1; CWD="$R2" leg begin --cwd "$R2"; ok "$rc" 0 "L17i (p3): a second in-place chain opens a Leg in \$R2"
+RO=$RO4; mkro '' "q1~cc-r~$R2~\`repo:$R2//q.txt\`"; mkt q1; hlog "Leg 1 began: leg-1 session s1 in cc-r from $R2"   # in place in $R2
 RO=$RO1; closeout two; CWD="$C1" leg land
 ok "$rc|$(lands)" "0|landed|None|None" "L17i (p3): control: a live chain in place in another repo: A lands"
 RO5=demoipc-rollout-2026-10-20; RO=$RO5; mkro '' "r1~cc-r~$R~\`repo:$R//r.txt\`"; mkt r1
-CWD="$R" leg begin --cwd "$R"; ok "$rc" 0 "L17i (p3): a third in-place chain opens a Leg in \$R"
+hlog "Leg 1 began: leg-1 session s1 in cc-r from $R"   # a third in-place chain, its Leg open in $R
 git -C "$R" checkout -q -b w; RO=$RO1; closeout three; wh=$(git -C "$R" rev-parse HEAD)
 CWD="$C1" leg land
 ok "$rc|$(lands)|$(git -C "$R" symbolic-ref --short HEAD)|$(git -C "$R" rev-parse HEAD)|$(git -C "$R" status --porcelain --untracked-files=no)" \
    "0|landed|None|None|w|$wh|" "L17i (p3): control: \$R on w, master checked out nowhere: update-ref beside that open Leg, \$R untouched"
 git -C "$R" checkout -q master
-RO=$RO5; CWD="$R" leg close --outcome stopped --reason "out of time" --cwd "$R"
+RO=$RO5; hlog "Leg 1 closed: stopped: out of time"
 subst "$T/$RO5.md" "status: open" "status: dropped"   # its unlanded row in $R would hold a later chain's begin there (d4)
 RO6=demoipd-rollout-2026-10-20; RO=$RO6; EXTRA_FM='chain_copies: []'$'\n' mkro '' "s1~cc-r~$R~\`repo:$R//s.txt\`"; mkt s1
 CWD="$R" leg copies; C6="$S/chains/r-$RO6"; CWD="$C6" leg begin --cwd "$C6"; ok "$rc" 0 "L17i (p3): a copy chain opens a Leg"
@@ -635,12 +632,12 @@ lscen l17p4; RO3=demoip-rollout-2026-10-20
 mkro '' "a1~cc-r~$R~\`repo:$R//a1.txt\`"; mkt a1; RO=$RO3; mkro '' "ip1~cc-r~$R~\`repo:$R//ip.txt\`"; mkt ip1; RO=$RO1
 CWD="$R" leg copies; CWD="$C1" leg begin --cwd "$C1"; CWD="$C1" work "$C1" a1 a1.txt "a1 work"; CWD="$C1" leg land
 CWD="$C1" leg close --outcome complete --cwd "$C1" --reflection "$REFL"; ok "$rc" 0 "L17i (p4): A completes"
-RO=$RO3; CWD="$R" leg begin --cwd "$R"; RO=$RO1; closeout one
+RO=$RO3; hlog "Leg 1 began: leg-1 session s1 in cc-r from $R"; RO=$RO1; closeout one
 CWD="$R" leg land --retire
 ok "$rc|$(q '[(e["landed"], e["removed"], e["branchDeleted"]) for e in d["retired"]]')|$(test -d "$C1" && echo y)" "0|[(False, False, False)]|y" \
    "L17i (p4): --retire beside IP's open Leg keeps the copy and the branch"
 has "$(cat "$T/$(q 'd["followup"]').md")" "once [[$RO3]]'s Leg closes, run" "L17i (p4): … its follow-on waits for IP's Leg"
-RO=$RO3; CWD="$R" leg close --outcome stopped --reason "out of time" --cwd "$R"; RO=$RO1
+RO=$RO3; hlog "Leg 1 closed: stopped: out of time"; RO=$RO1
 CWD="$R" leg land --retire
 ok "$rc|$(q '[(e["landed"], e["removed"], e["branchDeleted"]) for e in d["retired"]]')|$(test -d "$C1" && echo y || echo n)" "0|[(True, True, True)]|n" \
    "L17i (p4): once IP's Leg closes, the same --retire retires both"

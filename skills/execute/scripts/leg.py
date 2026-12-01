@@ -34,8 +34,8 @@ stdout empty, nothing written: re-run from the root it names; an archived note w
 file-followup after Complete still runs) · 3 a stand (an unclosed Leg of another session, a standing halt,
 a surface another rollout holds or a surface re-check that never answers (begin's surface re-check, ADR 0060: a
 begin wait, `beginWait`, its status line `waiting`, P41-3), a revert that would conflict or a dirty path to
-revert, a claim the Capacity holds (ADR 0067 d8: *The Capacity*, below); nothing written) · 4 wrong launch (nothing written to the Leg log: in a chain with `chain_copies:` begin may
-first remake a missing copy and stamp a newly needed pair) · 5 the
+revert, a claim the Capacity holds (ADR 0067 d8: *The Capacity*, below); nothing written) · 4 wrong launch (nothing
+written to the Leg log: begin may first remake a missing copy and stamp a newly needed pair) · 5 the
 rollout's lock was held past its timeout (nothing written). A refusal's JSON carries `exit`, `error` and, from
 begin, the `status_line` its turn ends on. Every git call runs with git's repo-local env vars removed (`git rev-parse
 --local-env-vars`), so an exported GIT_DIR never redirects it.
@@ -54,9 +54,29 @@ log's folders and every token stay primary paths; each Leg-facing folder (begin'
 restart, the manual lines) maps into the copy (serial-chains.py's copy_folder), and a Leg's launch line there is
 `cd <copy folder> && <the generated alias's command after its own cd>` (the alias's `cd` opens the primary; its whole
 command when it has no `cd`; read from $THREAD_LAUNCH_ALIASES, else
-~/repos/workspaces/_shared/generated/launch-aliases.zsh), else prose that says never to run the alias itself. A note with
-no `chain_copies:` key works every checkout in place, exactly as before; a malformed key is exit 1 (`chain_copies: <why>:
-fix the note`) for begin, claim and copies.
+~/repos/workspaces/_shared/generated/launch-aliases.zsh), else prose that says never to run the alias itself. A
+vault-only chain's key is `[]` (schedule S5 stamps every note it writes). No serial chain works in place (ADR 0075 d4):
+a note with no `chain_copies:` key, like a malformed one, is refused exit 1 (`chain_copies: <why>: fix the note; nothing
+written`, copies_read's why), and never run some other way. The one copy of the rule, for a note with no key:
+
+  verb                                        no Leg ever begun                    begun, this session's Leg open
+  begin (every form), restarted               exit 1, why names `leg.py copies`    exit 1, why says `ran in place`
+  copies                                      exit 0, stamps the key               exit 1, `ran in place`
+  land                                        exit 1, the missing why              exit 1, `ran in place`
+  land --retire (the note not done)           exit 1, `is not done`                exit 1, `is not done`
+  next, wait, claim (and --inherit), smoke,   exit 1, `no Leg has begun`           exit 1, `ran in place`
+  file-fix, security, done, set-aside,
+  close --outcome complete or handoff
+  close --outcome halt, stopped or stuck      exit 1, `no Leg has begun`           as before: the open Leg's way out
+  status, change, post-items, file-followup,  as before                            as before; status's restart.blockedBy
+  clear-halt, handed                                                               and `unlisted` carry the key's line
+
+With every Leg closed, the Leg verbs and every close answer `no Leg has begun (or every Leg is closed)`, while begin,
+restarted, copies and land answer `ran in place`. A done or archived note answers as before: `land --retire` is exit 0
+with `retired: []` (it has no Chain copy to retire), a plain land is its `is complete` line, begin and copies say `is
+done`. begin checks the key last in its note checks (validate_note), so a refusal there (not serial, incomplete,
+dropped, done, paused) reads first, and the key before a standing halt; every verb a Leg runs checks it in my_leg, right
+after its open-Leg and session refusals. A malformed key is refused by the same verbs.
 
 Verbs (writing verbs: begin, claim, wait, smoke, file-fix, done, security, set-aside, file-followup, close, handed,
 clear-halt, restarted, copies, land):
@@ -64,8 +84,10 @@ clear-halt, restarted, copies, land):
       Refuses (exit 1): a note not found, a non-serial note, an incomplete note (`incomplete: true`, or
       reconcile-rollout.py's incomplete), a dropped or superseded note, a done note, a `paused:` or
       `pause_requested:` stamp (`a serial note is never paused: delete its paused: (and pause_requested:) line, then
-      /thread:execute [[<slug>]]`), and a cwd whose checkout's origin is this plugin's own repo (plugin.json's
-      repository, norm_origin). A standing halt (the last `closed: halted:` line has no `halt cleared:` line after
+      /thread:execute [[<slug>]]`), a missing or malformed `chain_copies:` (the Chain copies table: never begun, its
+      `error` names `leg.py copies --rollout <note>`; begun, its Legs ran in place, and it is dropped and its unfinished
+      tasks scheduled again), and a cwd whose checkout's origin is this plugin's own repo (plugin.json's repository,
+      norm_origin). A standing halt (the last `closed: halted:` line has no `halt cleared:` line after
       it) is exit 3. The Security check's preflight (execute § 3 `security_checks`; rr._security_check, at most 30 s)
       runs read-only before the lock; right after the halt check, every begin (fresh, take-over, --resume, a silent
       resume and --dry-run) refuses exit 1, status line `halted reason="security_checks refused on [[<slug>]]"`, on a key
@@ -102,8 +124,8 @@ clear-halt, restarted, copies, land):
       claimable row), read from next's contention-aware plan (*The rank*: a `wait` uses its row, so a first row
       another chain holds, in another launch, is skipped for the row the Leg claims), and a `cx-*` alias needs codex
       (any other, claude); a mismatch is exit 4 with the row's launch line and the Leg prompt, nothing written to the
-      Leg log. A resume skips the check. In a chain with
-      `chain_copies:`, after the re-check and before the launch check, begin runs `copies` (below) under its lock, so a
+      Leg log. A resume skips the check. After the re-check and before the launch check, begin runs `copies` (below)
+      under its lock, so a
       deleted copy is remade on its branch and a newly needed checkout gets its pair; the launch check then compares the
       cwd with the row's folder inside its copy, exit 4 naming that folder and the copy's launch line; a row-less Leg
       (complete or stuck) logs the primary folder of its cwd (primary_folder), so the Leg log names Queue folders only;
@@ -112,9 +134,9 @@ clear-halt, restarted, copies, land):
       progress, whatever the primary has checked out (the merge reads only refs/heads/<d>; a skip but an
       already-current copy, or a failed merge, is a WARN; never the primary). A copy skipped because its chain branch
       has commits <d> lacks (a land that stood at the last close) WARNs `… has commits <d> lacks (run leg.py land before
-      the first claim: it merges <d> in)` and sets `landFirst`, false in place, on a resume, on --dry-run and while a
-      row is in progress (legs.md § Begin 0). Prints `copies` ({checkout, copy, branch, made, fastForwarded}, [] in
-      place), `cwd` (the Leg's launch folder inside its copy, else that folder), `landFirst` and `warns`. Prints the
+      the first claim: it merges <d> in)` and sets `landFirst`, false on a resume, on --dry-run and while a row is in
+      progress (legs.md § Begin 0). Prints `copies` ({checkout, copy, branch, made, fastForwarded}, [] for a vault-only
+      chain), `cwd` (the Leg's launch folder inside its copy, else that folder), `landFirst` and `warns`. Prints the
       Leg, its inherited tasks, its
       smoke list (every done task stamped `leg: K`, K < N, with no `smoke:` line from a Leg after K: the previous
       Leg's, and an earlier Leg's that a lost, stopped or halted Leg never smoke-tested; every done task a not-done
@@ -155,10 +177,10 @@ clear-halt, restarted, copies, land):
       works (stamp_bases: the checkout of each `repo:` surface of the row, `repo:<toplevel>//<path>` or bare, that is
       a git toplevel, then its launch folder's toplevel, where its commits land), the vault never, so a file token
       never leaves a code row unstamped (an inherited claim keeps its stamp). A fresh claim also removes `leg_scan:`
-      and the `## Security check` section (an inherited claim keeps both, as it keeps leg_base). In a chain with
-      `chain_copies:` each entry is the checkout's copy at its HEAD, and `leg_primary_base: ["<checkout>@<sha40>", …]` (the primaries' HEADs)
-      follows it, printed too; a checkout with no pair is exit 1 naming `leg.py copies`, and a pair whose copy is
-      missing exit 1 naming begin. A fresh claim there also refuses (exit 1, `unlandedDeps` [{task, dep, rollout, sha,
+      and the `## Security check` section (an inherited claim keeps both, as it keeps leg_base). Each entry is the
+      checkout's Chain copy at its HEAD, and `leg_primary_base: ["<checkout>@<sha40>", …]` (the primaries' HEADs)
+      follows it, printed too (both `[]` for a vault-only row); a checkout with no pair is exit 1 naming `leg.py copies`,
+      and a pair whose copy is missing exit 1 naming begin. A fresh claim there also refuses (exit 1, `unlandedDeps` [{task, dep, rollout, sha,
       copy, why}]) a row with a dependency another rollout's chain finished whose `leg_head` commit in this repository
       the copy's HEAD lacks (unlanded_deps: `done on chain/<X>, not yet on <d>: it lands at [[<X>]]'s next done or
       close`, or `on <d>, not yet in <C>: run leg.py land, which brings <d> in`; legs.md § The task loop). Its error
@@ -233,10 +255,10 @@ clear-halt, restarted, copies, land):
       `leg_base` entry, `leg_head: ["<toplevel>@<sha40>", …]` after it (ADR 0055): per checkout, the task's own newest
       `Task:`-trailered commit (change's last commit there, never HEAD, which may be a peer's), a checkout where it
       committed nothing (or whose range could not be listed) left out, so `[]` when it committed nowhere; no key with
-      no `leg_base` entry. A serial chain's completion verify anchors its HEAD guard on it. In a chain with
-      `chain_copies:` it then stamps `leg_claims: ["repo:<primary>//<path>", …]` after it (ADR 0067 d4's actual claims:
-      change's paths on the primary's paths, bookkeeping aside, a quoted inline list read_list reads back; a path
-      holding `"` or ` #` claims `repo:<primary>`), which land checks and hold_of reads; never in place. Logs `done`.
+      no `leg_base` entry. A serial chain's completion verify anchors its HEAD guard on it. It then stamps
+      `leg_claims: ["repo:<primary>//<path>", …]` after it (ADR 0067 d4's actual claims: change's paths on the primary's
+      paths, bookkeeping aside, a quoted inline list read_list reads back; a path holding `"` or ` #` claims
+      `repo:<primary>`), which land checks and hold_of reads. Logs `done`.
   set-aside --task <t> (--reason <text> | --scan-ask) [--kind block|gate] [--status blocked|review-blocked|plan-blocked]
             [--revert] [--gate <gate>]...
       --reason and --scan-ask are one required, exclusive choice; --scan-ask without --revert, or with --kind gate, is
@@ -268,10 +290,9 @@ clear-halt, restarted, copies, land):
       t0 is its first line, its deadline t0 + $THREAD_LEG_SECURITY_BUDGET (SECURITY_BUDGET, 420 s); t must be this Leg's
       in_progress claim (`[[t]] is not Leg N's in_progress claim`); the key true (absent, empty or false: `security_checks
       is not true on [[ro]]: nothing to scan`; any other value: `security_checks: must be true or false, got '<v>': fix
-      the note`; each exit 1). The tops, security_tops: with `chain_copies:`, each `leg_base` Chain copy with a commit in
-      `<base>..HEAD` (primary false: every commit in a copy's window is the chain's own, so untrailered ones count), then
-      each primary a task's `Task:` commit strayed into (stray_of; base its `leg_primary_base` sha); in place each
-      `leg_base` checkout with the task's own `Task:` commits (primary true). No tops is exit 0, `tops: []`, `clean:
+      the note`; each exit 1). The tops, security_tops: each `leg_base` Chain copy with a commit in `<base>..HEAD`
+      (primary false: every commit in a copy's window is the chain's own, so untrailered ones count), then each primary
+      a task's `Task:` commit strayed into (stray_of; base its `leg_primary_base` sha, primary true). No tops is exit 0, `tops: []`, `clean:
       true`, no scan; off --dry-run the lock step below still runs (the claim and key re-read, no HEAD to check) and
       removes a stale `leg_scan:` and `## Security check`, an earlier run's (say before repair § 7 (c)'s `reset --hard
       <leg_base sha>`). Per top, in order: its HEAD read (HEAD_READ, 5 s); under $THREAD_LEG_SECURITY_FLOOR (SCAN_FLOOR,
@@ -348,26 +369,22 @@ clear-halt, restarted, copies, land):
       verify that is not decided (`the completion verify is not decided (<state>, attempt <n>)`: legs.md § Complete
       runs it first); before that, inside the lock, a done row whose `leg_head` entry on a Chain copy is not on its
       primary's local default branch (landed_gate: `[[t]] is not on <d> in <P>: run leg.py land first (legs.md §
-      Complete's Land first); nothing written`, or the unresolved branch named); before the lock it asks land.sh's own
-      route for each chain checkout (`land.sh
-      --route -- <top>`, 60 s): on `landable <d>` it lists the chain's `Task:`-trailered commits that the local
-      `refs/remotes/origin/<d>` lacks (no fetch) and, when there are any, files
-      `<project>-followup-land-chain-<YYYY-MM-DD>[-<k>]` (act: open a PR from them, or push them; ADR 0028 automates
-      only close-out commits); on `not landed: on <b>, not <d>` (a checkout held on a branch, P36-17) it files it
-      for the chain commits `origin/<d>` lacks, its act `open a PR from <b> into <d>, or merge <b> into <d> and push
-      it`, and its Chain commits line `<top>: not landed: on <b>, not <d>, <k> not on origin/<d> → [[f]]`; on any
-      other `not landed: <reason>` it files nothing; on `stuck: <reason>`, a failure or a timeout it files the follow-on
-      with every chain commit there and the act prefixed `check the landing route (<reason>), then`. A chain checkout
-      that is a Chain copy reads its primary's route instead (the copy's own branch reads not landed), its commits those
-      not on the primary's local default branch d plus, when landable or held, those `origin/<d>` lacks (a held
-      primary's act ends `(<P> is on <b>, not <d>)`), and on `stuck` every chain commit there, as in place (a hand merge
-      into d included: that route cannot say what origin has); a commit still off d files the follow-on whatever the
-      route, its act first `merge chain/<rollout> into <d> there` (`chain/<rollout> is already on <d>:` when none is off
-      it: by Complete land has put them all there, so a copy files only the origin half, as in place; land --retire
-      removes the copy and its branch after), and its Chain commits line reads `<copy> (chain/<rollout> of <primary>):
-      <k> not on <d>[; stuck: <reason>] → [[f]]`, `all on <d>; stuck: <reason> → [[f]]`, `all on <d>, <k> not on
-      origin/<d>[; not landed: on <b>, not <d>] → [[f]]`, `all on <d>; not landed: <reason>, nothing filed` or `all on
-      <d>[ and origin/<d>]`. Then
+      Complete's Land first); nothing written`, or the unresolved branch named); before the lock, after my_leg's
+      refusals (no Leg open, another session's, a missing or malformed `chain_copies:`), it reads each chain checkout
+      (each `leg_base` top, a Chain copy; one that is no Chain copy in `chain_copies:`, a pair removed by hand, is exit
+      1 naming it, nothing written) through its primary's land.sh route (`land.sh --route -- <primary>`, 60 s; the
+      copy's own branch reads not landed): its commits needing action are those not on the primary's local default
+      branch d plus, when landable or held (`not landed: on <b>, not <d>`, P36-17), those the local
+      `refs/remotes/origin/<d>` lacks (no fetch), and on `stuck: <reason>`, a failure or a timeout every chain commit
+      there (a hand merge into d included: that route cannot say what origin has). When any needs action it files
+      `<project>-followup-land-chain-<YYYY-MM-DD>[-<k>]` (ADR 0028 automates only close-out commits): per copy, its act
+      first `merge chain/<rollout> into <d> there` (`chain/<rollout> is already on <d>:` when none is off it: by
+      Complete land has put them all there, so a copy files only the origin half; land --retire removes the copy and
+      its branch after), then `open a PR from them, or push them` (landable; held adds `(<P> is on <b>, not <d>)`; stuck
+      prefixes `check the landing route (<reason>), then`), or `it goes no further: not landed: <reason>` on any other
+      not landed. Its Chain commits line reads `<copy> (chain/<rollout> of <primary>): <k> not on <d>[; stuck: <reason>]
+      → [[f]]`, `all on <d>; stuck: <reason> → [[f]]`, `all on <d>, <k> not on origin/<d>[; not landed: on <b>, not
+      <d>] → [[f]]`, `all on <d>; not landed: <reason>, nothing filed` or `all on <d>[ and origin/<d>]`. Then
       `status: done`, `completed:`, a `## Completion log` (a line per Leg: launch, begun–closed,
       done and set aside; the decided completion verify's `Completion verify: …` summary when the note declares
       `completion_verifier:`; each --log-line; `Post-rollout items:` with each disposition; a `Chain commits:` line per
@@ -394,7 +411,8 @@ clear-halt, restarted, copies, land):
   clear-halt --reason <r>
       Logs `halt cleared: <r>` when a halt stands (else exit 1); the halted claim is then inherited by the next Leg.
   copies
-      Makes the chain's Chain copies and stamps `chain_copies:` (schedule § Serial path S5; begin runs the same code;
+      Makes the chain's Chain copies and stamps `chain_copies:` (schedule § Serial path S5; repair on a never-begun
+      note's missing key; begin runs the same code;
       by hand on status's `chain copy missing` blocker). Refuses (exit 1) a note that is not serial, done, dropped or
       superseded; an incomplete one is allowed (S5 runs it before S6). The checkouts are serial-chains.py's checkouts_of
       over the note's `surfaces:`, every Queue row's cell tokens and launch folder (the vault excluded), each kept when
@@ -405,9 +423,11 @@ clear-halt, restarted, copies, land):
       `worktree prune`; then each `.mcp.json` and `.claude/settings.local.json` P has at its toplevel and in each Queue
       launch folder inside it is symlinked into the copy when the copy lacks it and `git check-ignore` passes in P (the
       launch folders are made in the copy). `chain_copies:` is stamped after `shape:` when the pairs changed, recorded
-      pairs kept. Refuses (exit 1, the note unwritten) a malformed key, the copy dir under ~/repos or ~/Projects, two
-      entries of one repository (one git common dir), this plugin's own checkout, a copy path held by anything but P's
-      worktree on chain/<rollout>, that branch checked out in another worktree, and a git failure. Prints {verb,
+      pairs kept. A note with no key no Leg has begun is stamped; one whose Legs ran in place is refused (the Chain
+      copies table), never converted. Refuses (exit 1, the note unwritten) a malformed key, the copy dir under ~/repos
+      or ~/Projects, two entries of one repository (one git common dir), this plugin's own checkout, a copy path held
+      by anything but P's worktree on chain/<rollout>, that branch checked out in another worktree, and a git failure.
+      Prints {verb,
       rollout, copies [{checkout, copy, branch, base, made, linked}], warns, stamped, dryRun}; --dry-run makes and
       writes nothing.
   land [--verified <sha40>]... [--red <why>] [--retire]
@@ -415,10 +435,12 @@ clear-halt, restarted, copies, land):
       (legs.md § The task loop's Land after every `done`, § Complete's Land first, close § Under a Leg's land). The open
       Leg runs it, when it is this session's; with no Leg open, the last Leg, when its session is this one or either is
       `unknown` (handed's rule), so a close runs it after `leg.py close`; anyone else is exit 1, `no Leg of this
-      session: run leg.py begin first`. Refuses (exit 1, nothing written) a note that is not serial, a dropped or
-      superseded one, a malformed `chain_copies:`, a done or archived note without --retire, and a not-done one with
-      it; --red with --verified, or --retire with either, is usage (exit 2). In place (no `chain_copies:`) it is
-      `inPlace: true`, `lands: []`, nothing written. A counted row in progress stands every copy (`a row is in
+      session: run leg.py begin first`. Refuses (exit 1, nothing written), in this order, a note that is not serial, a
+      dropped or superseded one, a malformed `chain_copies:`, a done or archived note without --retire, a not-done one
+      with it, and a live note with no `chain_copies:` (no chain works in place, ADR 0075 d4: the Chain copies table);
+      --red with --verified, or --retire with either, is usage (exit 2). A done or archived note with no
+      `chain_copies:` has no Chain copy to retire: `land --retire` is exit 0, `retired: []`, nothing written. A counted
+      row in progress stands every copy (`a row is in
       progress: a land never merges mid-task`) with no git and no repo lock. Else per pair P -> C, one at a time, d
       P's local default branch (default_branch):
         1. stands with no lock: d unresolved, C missing (`leg.py begin remakes it`), C dirty in tracked files;
@@ -484,7 +506,7 @@ clear-halt, restarted, copies, land):
       [[t]] in progress): a land never moves a checked-out <d> under another chain's live work`; one that cannot be read
       stands it only when its `surfaces:` names P or reads as any, `[[X]] could not be read (<why>) and may work <P> in
       place: fix its note`, else a WARN. No peer check runs for update-ref: no working tree moves. Prints {verb,
-      rollout, leg, inPlace, lands [{checkout, copy, branch, default, state (landed, current, verify or stood), head,
+      rollout, leg, lands [{checkout, copy, branch, default, state (landed, current, verify or stood), head,
       merged, verify, landed (its tasks landed), why, waits, carried, carryKept}], stamped, warns, dryRun}: `waits` is
       true on a stand that clears by itself (an earlier chain's claim, another land's lock, an in-place peer, P off d
       mid-land, d kept moving), false on any other stand, null otherwise. --dry-run prints each copy's `plan` {unl,
@@ -526,7 +548,7 @@ clear-halt, restarted, copies, land):
       Leg's, each read with the rank's contention, and the open Leg's gated by the Capacity alone, never a quota:
       status runs in another session), `stall`, `hold` (hold_of, below), `rank` {stamp (the estate rank,
       or null), warn (a malformed stamp), key (order_key, as pos read it: a never-begun chain's as begun now), pos,
-      lifts, standing [{task, kind, at}], contention {held, land, warns}} (*The rank*; pos and lifts null in place)
+      lifts, standing [{task, kind, at}], contention {held, land, warns}} (*The rank*; pos and lifts null for a note with no `chain_copies:`)
       `needsYou` (needs_you's items, plus a halt, a manual hand-over unless a listed restart stands since, a pending
       or manual restart and a stall), and `listed` and `unlisted` (waiting_listed over the chain: whether
       unfinished-rollout.py's `waiting` lists it, and its why not, null when listed; P44-4). A row's `held` carries the
@@ -613,7 +635,8 @@ The chain, as status reads it (repair and serial-score.py read these; this is th
   Leg <K> (session <id>)`; then, unless the standing restart is `listed`, `closing Leg <N> (session <id|unknown>)` (the
   last Leg closed with a handoff and logged no hand-over yet: its /thread:close writes it last, P44-4) or `handover
   started <id>` (the last Leg handed off to a started Session that never began); `chain_copies: <why>: fix the note` (a malformed
-  key); `chain copy missing: <C> (leg.py copies --rollout <note> remakes it)` (a copy chain whose cwd is gone); then,
+  or missing key, copies_read's why: a never-begun note's names `leg.py copies`, a begun one's says `ran in place`);
+  `chain copy missing: <C> (leg.py copies --rollout <note> remakes it)` (a copy chain whose cwd is gone); then,
   only when none of those holds, begin's
   surface re-check run read-only for Leg N: `surface held by [[<B>]] (<token>)` on a hit (its causes include (O)'s
   holder half, ADR 0067 d9: an earlier copied chain with no open Leg holding a code file), `surface re-check failed:
@@ -1611,15 +1634,22 @@ def leg_line(ctx, n, text):
 
 # ---- the leg's identity -------------------------------------------------------------------------------------------
 
-def my_leg(ctx, chain, closed_ok=False):
+def my_leg(ctx, chain, closed_ok=False, keyless_ok=False):
+    """This session's open Leg (with closed_ok and none open, the last Leg), the one gate of every verb a Leg runs:
+    Refuse(1) with no Leg open, for another session's Leg, then, unless keyless_ok, for a missing or malformed
+    `chain_copies:` (chain_pairs: no chain works in place, ADR 0075 d4). keyless_ok is file-followup's and close's halt,
+    stopped and stuck: the open Leg's ways out."""
     leg = chain.open_leg()
     if leg is None:
         if closed_ok and chain.legs:
-            return chain.legs[chain.last_n()]
-        raise Refuse(1, "no Leg has begun (or every Leg is closed): run `leg.py begin` first")
-    if ctx.session != "unknown" and leg["session"] not in (None, "unknown") and leg["session"] != ctx.session:
+            leg = chain.legs[chain.last_n()]
+        else:
+            raise Refuse(1, "no Leg has begun (or every Leg is closed): run `leg.py begin` first")
+    elif ctx.session != "unknown" and leg["session"] not in (None, "unknown") and leg["session"] != ctx.session:
         raise Refuse(1, f"Leg {leg['n']} belongs to session {leg['session']}, not {ctx.session}: "
                         "begin a Leg of your own (`leg.py begin`)")
+    if not keyless_ok:
+        chain_pairs(chain)
     return leg
 
 
@@ -1643,6 +1673,7 @@ def validate_note(ctx, chain):
     if rr._valued(note.get("paused")) or rr._truthy_flag(note.get("pause_requested")):
         raise Refuse(1, f"a serial note is never paused: delete its paused: (and pause_requested:) line, then "
                         f"/thread:execute [[{ctx.slug}]]", reason="a serial note is never paused")
+    chain_pairs(chain)   # last: a missing or malformed `chain_copies:` never begins (ADR 0075 d4)
 
 
 def plugin_origin():
@@ -1686,7 +1717,8 @@ def alias_tail(alias):
 
 
 def launch_line(alias, folder, copy=None):
-    """A row's launch line: `<alias> from <folder>` in place. In a Chain copy (copy: the folder inside it) the alias's
+    """A row's launch line: `<alias> from <folder>` for a row with no Chain copy (a vault-only chain's row, or a folder
+    outside every copy). In a Chain copy (copy: the folder inside it) the alias's
     own `cd` opens the primary, so the line is paste-ready `cd <copy> && <the alias's command after its cd>` (its whole
     command when it has no `cd`; `claude` and `codex` themselves), or, when that command cannot be read, prose that says
     never to run the alias itself.
@@ -1710,16 +1742,25 @@ def chain_launch(pairs, alias, folder):
 
 
 def copies_read(chain):
-    """The note's `chain_copies:` as (pairs, None): pairs None when the key is absent (the chain works in place); or
-    (None, why) when it is malformed."""
+    """The note's `chain_copies:` as (pairs, None), pairs a list (a vault-only chain's []); or (None, why) when the key
+    is malformed or missing. No serial chain works in place (ADR 0075 d4): a missing key's why names `leg.py copies` on
+    a note no Leg has begun (which stamps it), and says a begun one's Legs ran in place, which is retired. A tolerant
+    reader takes pairs alone, None for both."""
     try:
-        return sc.read_chain_copies(chain.note), None
+        pairs = sc.read_chain_copies(chain.note)
     except ValueError as e:
         return None, str(e)
+    if pairs is not None:
+        return pairs, None
+    if not chain.legs:
+        return None, (f"missing: no serial chain works in place (ADR 0075 d4): leg.py copies --rollout "
+                      f"{os.path.realpath(chain.ctx.rollout)} stamps it")
+    return None, (f"missing, and Leg {chain.last_n()} already ran in place, which is retired (ADR 0075 d4): drop this "
+                  "note and schedule its unfinished tasks again, or restore the line if it was removed by hand")
 
 
 def chain_pairs(chain):
-    """copies_read's pairs, or Refuse(1) when `chain_copies:` is malformed."""
+    """copies_read's pairs, never None: Refuse(1), nothing written, when `chain_copies:` is malformed or missing."""
     pairs, why = copies_read(chain)
     if why:
         raise Refuse(1, f"chain_copies: {why}: fix the note; nothing written", reason=f"chain_copies: {why}")
@@ -1873,12 +1914,16 @@ def ensure_copies(ctx, chain):
     (copy_name), made when missing (a remake keeps its branch's commits), its config linked, and the note's
     `chain_copies:` stamped after `shape:` when its pairs changed, recorded pairs kept. --dry-run makes and writes
     nothing. Returns (copies, pairs, stamped, warns), copies one {checkout, copy, branch, base, made, linked} per wanted
-    checkout. Refuse(1), the note unwritten: a malformed `chain_copies:`, the copy dir under ~/repos or ~/Projects, two
+    checkout. It reads the key itself, so a never-begun note with none is stamped (cmd_copies refuses a begun one).
+    Refuse(1), the note unwritten: a malformed `chain_copies:`, the copy dir under ~/repos or ~/Projects, two
     entries of one repository, this plugin's own checkout (ruling (c)), a copy path held by something else, the branch
     checked out in another worktree, a git failure."""
     make = not ctx.dry
     warns = []
-    recorded = chain_pairs(chain)
+    try:
+        recorded = sc.read_chain_copies(chain.note)
+    except ValueError as e:
+        raise Refuse(1, f"chain_copies: {e}: fix the note; nothing written", reason=f"chain_copies: {e}")
     pairs = list(recorded or [])
     wanted = wanted_checkouts(ctx, chain, warns)
     branch = f"chain/{ctx.slug}"
@@ -2117,12 +2162,10 @@ def _begin_locked(ctx, a, chain, cwd, raw=None, sec=(None, None)):
                      held=held, beginWait="held", state="waiting",
                      reason=f"begin wait: surface held: [[{b}]] holds {tok}", **begin_wait_listed(ctx, chain))
     # Chain copies (ADR 0067 d2): a missing copy remade and a newly needed one added before the launch check, so an
-    # exit 4's line names a folder that exists. A note with no `chain_copies:` works in place, as before.
-    pairs, made, copies, warns = chain_pairs(chain), [], [], []
-    if pairs is not None:
-        made, pairs, _stamped, warns = ensure_copies(ctx, chain)
-        copies = [{"checkout": c["checkout"], "copy": c["copy"], "branch": c["branch"], "made": c["made"],
-                   "fastForwarded": False} for c in made]
+    # exit 4's line names a folder that exists. validate_note refused a note with no `chain_copies:` (ADR 0075 d4).
+    made, pairs, _stamped, warns = ensure_copies(ctx, chain)
+    copies = [{"checkout": c["checkout"], "copy": c["copy"], "branch": c["branch"], "made": c["made"],
+               "fastForwarded": False} for c in made]
     # The launch check: the first row this Leg must work, in its Chain copy when it has one. It reads the rank's
     # contention-aware plan (ADR 0067 d9), as status's restart does: a `wait` uses its row, so a first row another chain
     # holds, in another launch, is skipped for the row this Leg claims.
@@ -2192,7 +2235,9 @@ def begin_out(ctx, chain, n, resumed, took_over=None, alias=None, folder=None, c
 
 def cmd_copies(ctx, a):
     """`copies`: make the chain's Chain copies and stamp `chain_copies:` (schedule S5; by hand on status's `chain copy
-    missing` blocker). Refuses a note that is not serial, done, dropped or superseded; an incomplete one is allowed."""
+    missing` blocker, or a never-begun note's missing `chain_copies:`). Refuses a note that is not serial, done, dropped
+    or superseded, and one with no `chain_copies:` whose Legs ran in place (chain_pairs: never converted, ADR 0075 d4);
+    an incomplete one is allowed."""
     with Lock(ctx):
         chain = Chain(ctx)
         note = chain.note
@@ -2204,6 +2249,8 @@ def cmd_copies(ctx, a):
             raise Refuse(1, f"{ctx.slug} is done: its chain is complete")
         if st == "dropped" or rr._valued(note.get("superseded_by")):
             raise Refuse(1, f"{ctx.slug} is {'dropped' if st == 'dropped' else 'superseded'}: nothing runs it")
+        if chain.legs:
+            chain_pairs(chain)
         copies, _pairs, stamped, warns = ensure_copies(ctx, chain)
         return {"verb": "copies", "rollout": ctx.slug, "copies": copies, "warns": warns, "stamped": stamped,
                 "dryRun": ctx.dry}
@@ -2390,13 +2437,12 @@ def stamp_bases(ctx, chain, row):
     """(bases, primary bases). bases: one `<toplevel>@<sha40>` per checkout the row works (ADR 0067 d2): checkout_of
     each of its `repo:` tokens that is a git toplevel, then the toplevel of its launch folder, where its commits land;
     the vault never. A file token, or a row whose cell names only `ext:` or vault places, so never leaves a code row
-    unstamped and unreviewed. In a chain with `chain_copies:` each top is stamped as its copy, `<copy>@<copy HEAD>`,
-    and the primary bases are `<checkout>@<checkout HEAD>` beside them (done's stray scan reads them); in place they are
-    None. Refuse(1), nothing written: a top with no pair (`leg.py copies` adds it), or a pair whose copy is missing."""
+    unstamped and unreviewed. Each top is stamped as its Chain copy, `<copy>@<copy HEAD>`, and the primary bases are
+    `<checkout>@<checkout HEAD>` beside them (done's stray scan reads them); a vault-only row's are both []. Refuse(1),
+    nothing written: a missing or malformed `chain_copies:` (chain_pairs), a top with no pair (`leg.py copies` adds
+    it), or a pair whose copy is missing."""
     tops = row_tops(ctx, row)
     pairs = chain_pairs(chain)
-    if pairs is None:
-        return tops_at(tops), None
     copies = []
     for top in tops:
         hit = _pair(pairs, top)
@@ -2457,8 +2503,8 @@ def tops_at(tops):
 
 
 def row_tops(ctx, row):
-    """The checkouts a row works, in place: each `repo:` token's checkout that is a git toplevel, then its launch
-    folder's toplevel; the vault and a path in no checkout never."""
+    """The primary checkouts a row works (stamp_bases maps each into its Chain copy): each `repo:` token's checkout
+    that is a git toplevel, then its launch folder's toplevel; the vault and a path in no checkout never."""
     vault = os.path.realpath(ctx.vault)
     tops = []
     for tok in row.surfaces:
@@ -2509,7 +2555,7 @@ def cmd_claim(ctx, a):
         bases = pbases = None
         if not a.inherit:
             bases, pbases = stamp_bases(ctx, chain, row)
-            gaps = unlanded_deps(ctx, chain, row, chain_pairs(chain), bases) if pbases is not None else []
+            gaps = unlanded_deps(ctx, chain, row, chain_pairs(chain), bases)
             if gaps:
                 # The tail by cause (legs.md § The task loop): a gap on <d> (unlanded_deps' `on <d>, …` why) is this
                 # chain's own land away, so land and claim again; any other waits set aside, so it is named first.
@@ -2520,9 +2566,8 @@ def cmd_claim(ctx, a):
                 raise Refuse(1, f"[[{row.slug}]] depends on [[{g['dep']}]] ({g['why']}): {tail}; nothing written",
                              unlandedDeps=gaps)
             note.set("leg_base", "[" + ", ".join(f'"{b}"' for b in bases) + "]", after=("started", "leg"))
-            if pbases is not None:
-                # A Chain copy's claim: the primaries' HEADs too, so done finds a commit that went there instead.
-                note.set("leg_primary_base", "[" + ", ".join(f'"{b}"' for b in pbases) + "]", after=("leg_base",))
+            # The primaries' HEADs too, so done finds a commit that went there instead of its Chain copy.
+            note.set("leg_primary_base", "[" + ", ".join(f'"{b}"' for b in pbases) + "]", after=("leg_base",))
             # A fresh window holds no scan yet: an earlier claim's Security check records go (an inherited claim keeps
             # them, as it keeps leg_base).
             note.remove("leg_scan")
@@ -2668,7 +2713,8 @@ def change_of(note, slug, only_top=None):
 def stray_of(ctx, note, slug, pairs):
     """[(primary, copy, [(sha, subject, paths)])]: per `leg_primary_base` entry (a Chain copy's claim), the task's
     `Task:`-trailered commits in `<primary base>..HEAD` that refs/heads/chain/<rollout> does not reach: work that went
-    into the primary checkout instead of its Chain copy (a hand merge of the chain branch is never stray). [] in place."""
+    into the primary checkout instead of its Chain copy (a hand merge of the chain branch is never stray). [] for a task
+    with no `leg_primary_base`."""
     out, ref = [], f"refs/heads/chain/{ctx.slug}"
     for top, pbase in rr._leg_tops(note, "leg_primary_base"):
         excl = [ref] if git(top, "show-ref", "--verify", "-q", ref).returncode == 0 else []
@@ -2934,31 +2980,23 @@ def scan_records(note):
 
 def security_tops(ctx, chain, note, slug):
     """The checkouts the task's Security check covers, in order, each {top, primary, base[, error]}: the one list
-    `security`, done and set-aside read. With `chain_copies:` (a malformed key is chain_pairs' exit 1): each `leg_base`
+    `security`, done and set-aside read (a missing or malformed `chain_copies:` is chain_pairs' exit 1): each `leg_base`
     Chain copy holding a commit since its base (`rev-list --count <base>..HEAD` above 0: every commit in a copy's
     window is the chain's own, so an untrailered one counts too; a rev-list that fails is an `error` entry), primary
     false; then each primary a `Task:` commit of the task strayed into (stray_of), primary true, base its
-    `leg_primary_base` sha. In place: each `leg_base` checkout where change_of finds the task's own `Task:` commits (its
-    `error`, an `error` entry), primary true, base its `leg_base` sha. [] when the task committed nowhere."""
+    `leg_primary_base` sha. [] when the task committed nowhere."""
     pairs = chain_pairs(chain)
     out = []
-    if pairs is not None:
-        for top, base in leg_base(note):
-            r = git(top, "rev-list", "--count", f"{base}..HEAD")
-            if r.returncode != 0:
-                out.append({"top": top, "primary": False, "base": base,
-                            "error": f"cannot list {base[:12]}..HEAD in {top}"})
-            elif (r.stdout.strip() or "0") != "0":
-                out.append({"top": top, "primary": False, "base": base})
-        pbases = dict(rr._leg_tops(note, "leg_primary_base"))
-        for top, _copy, _mine in stray_of(ctx, note, slug, pairs):
-            out.append({"top": top, "primary": True, "base": pbases.get(top)})
-        return out
-    for t in change_of(note, slug):
-        if t.get("error"):
-            out.append({"top": t["top"], "primary": True, "base": t["base"], "error": t["error"]})
-        elif t["commits"]:
-            out.append({"top": t["top"], "primary": True, "base": t["base"]})
+    for top, base in leg_base(note):
+        r = git(top, "rev-list", "--count", f"{base}..HEAD")
+        if r.returncode != 0:
+            out.append({"top": top, "primary": False, "base": base,
+                        "error": f"cannot list {base[:12]}..HEAD in {top}"})
+        elif (r.stdout.strip() or "0") != "0":
+            out.append({"top": top, "primary": False, "base": base})
+    pbases = dict(rr._leg_tops(note, "leg_primary_base"))
+    for top, _copy, _mine in stray_of(ctx, note, slug, pairs):
+        out.append({"top": top, "primary": True, "base": pbases.get(top)})
     return out
 
 
@@ -2970,8 +3008,8 @@ def _chain_excl(ctx, top):
 
 def scan_covers(top, sha, slug, primary, exclude=()):
     """Whether a scan recorded at sha still covers the task's commits in top. A Chain copy's (primary false) must be at
-    its HEAD exactly: every commit in its window is the chain's own, so any later one is unscanned. A primary's (in
-    place, or a copy's stray) sha is HEAD or an ancestor of it, and commits_for finds above it no commit of the task's
+    its HEAD exactly: every commit in its window is the chain's own, so any later one is unscanned. A primary's (a
+    copy's stray) sha is HEAD or an ancestor of it, and commits_for finds above it no commit of the task's
     own: no `Task: [[slug]]` commit and no untrailered one touching only docs/reviews/ (its review doc). A peer's later
     commit is not the task's change (ADR 0040). exclude: refs whose commits never count (_chain_excl)."""
     head = git_out(top, "rev-parse", "--verify", "HEAD^{commit}")
@@ -3530,18 +3568,17 @@ def cmd_done(ctx, a):
             # HEAD guard anchors on it.
             heads = [f"{t['top']}@{t['commits'][-1]['sha']}" for t in tops if t["commits"] and not t.get("error")]
             note.set("leg_head", "[" + ", ".join(f'"{h}"' for h in heads) + "]", after=("leg_base",))
-            pairs = copies_read(chain)[0]
-            if pairs is not None:
-                # ADR 0067 d4's actual claims: the files its Task: commits touched, on the primary's paths, that
-                # leg.py land checks against other live chains' unlanded files before it lands (bookkeeping aside).
-                claims = []
-                for t in tops:
-                    hit = _pair(pairs, t["top"], side=1)
-                    for p in t["paths"]:
-                        tok = claim_token(hit[0] if hit else t["top"], p)
-                        if not sc.bookkeeping(tok) and sc.fmt_token(tok) not in claims:
-                            claims.append(sc.fmt_token(tok))
-                note.set("leg_claims", "[" + ", ".join(f'"{c}"' for c in claims) + "]", after=("leg_head",))
+            pairs = chain_pairs(chain)
+            # ADR 0067 d4's actual claims: the files its Task: commits touched, on the primary's paths, that
+            # leg.py land checks against other live chains' unlanded files before it lands (bookkeeping aside).
+            claims = []
+            for t in tops:
+                hit = _pair(pairs, t["top"], side=1)
+                for p in t["paths"]:
+                    tok = claim_token(hit[0] if hit else t["top"], p)
+                    if not sc.bookkeeping(tok) and sc.fmt_token(tok) not in claims:
+                        claims.append(sc.fmt_token(tok))
+            note.set("leg_claims", "[" + ", ".join(f'"{c}"' for c in claims) + "]", after=("leg_head",))
         save(ctx, note)
         tail = f"; reviewed {', '.join(reviewed)}" if reviewed else ""
         if not ctx.dry:
@@ -3788,7 +3825,7 @@ def write_followup(ctx, chain, name_base, title, body_lines):
 def cmd_file_followup(ctx, a):
     with Lock(ctx):
         chain = Chain(ctx)
-        leg = my_leg(ctx, chain, closed_ok=True)
+        leg = my_leg(ctx, chain, closed_ok=True, keyless_ok=True)
         if ctx.archived and a.item is not None:
             raise Refuse(1, f"{ctx.slug} is complete and archived: its Post-rollout items were settled at Complete; "
                             "file the task without --item")
@@ -4566,18 +4603,22 @@ def cmd_land(ctx, a):
         st = rr._status(note)
         if st == "dropped" or rr._valued(note.get("superseded_by")):
             raise Refuse(1, f"{ctx.slug} is {'dropped' if st == 'dropped' else 'superseded'}: nothing lands it")
-        pairs = chain_pairs(chain)
+        try:   # read raw: a missing key waits for the done checks below
+            pairs = sc.read_chain_copies(note)
+        except ValueError as e:
+            raise Refuse(1, f"chain_copies: {e}: fix the note; nothing written", reason=f"chain_copies: {e}")
         done = st == "done" or ctx.archived
         if done and not a.retire:
             raise Refuse(1, f"{ctx.slug} is complete: only `leg.py land --retire` runs after its Complete")
         if a.retire and not done:
             raise Refuse(1, f"{ctx.slug} is not done: `leg.py land --retire` runs only after its Complete")
+        if pairs is None and not done:
+            chain_pairs(chain)   # a live note with no `chain_copies:` lands nothing (ADR 0075 d4)
         leg = land_leg(ctx, chain)
-        out = {"verb": "land", "rollout": ctx.slug, "leg": leg["n"], "inPlace": pairs is None, "lands": [],
-               "stamped": [], "warns": [], "dryRun": ctx.dry}
-        if pairs is None:
-            if a.retire:
-                out["retired"] = []
+        out = {"verb": "land", "rollout": ctx.slug, "leg": leg["n"], "lands": [], "stamped": [], "warns": [],
+               "dryRun": ctx.dry}
+        if pairs is None:   # a done note with no `chain_copies:` has no Chain copy to retire
+            out["retired"] = []
             return out
         if a.retire:
             return land_retire(ctx, chain, leg, pairs, out)
@@ -4839,41 +4880,33 @@ def chain_commits(chain, top):
 
 
 def land_plan(chain):
-    """Per chain checkout: (top, kind, detail, commits needing action, copy). Read-only. In place copy is None. A top
-    that is a Chain copy reads its primary's route (the copy's own reads `not landed: on chain/<slug>`): its commits
-    are those not on the primary's default branch d, plus, when landable or held (`not landed: on <b>, not <d>`), those
-    origin/<d> lacks, and every one on a stuck route (which cannot say what origin has); copy is {checkout, branch,
-    default, offDefault}. In place, a held checkout's are those origin/<d> lacks, as landable (P36-17)."""
+    """Per chain checkout: (top, kind, detail, commits needing action, copy). Read-only. Each top is a Chain copy and
+    reads its primary's route (the copy's own reads `not landed: on chain/<slug>`): its commits are those not on the
+    primary's default branch d, plus, when landable or held (`not landed: on <b>, not <d>`), those origin/<d> lacks,
+    and every one on a stuck route (which cannot say what origin has); copy is {checkout, branch, default, offDefault}.
+    Refuse(1), nothing written: a missing or malformed `chain_copies:` (chain_pairs), or a `leg_base` top that is no
+    Chain copy in it (a pair removed by hand)."""
     plans = []
-    pairs = copies_read(chain)[0]
+    pairs = chain_pairs(chain)
     for top in chain.chain_tops():
-        commits = chain_commits(chain, top)
         hit = _pair(pairs, top, side=1)
-        if hit is not None:
-            P = hit[0]
-            kind, detail = route(P)
-            d = default_branch(P)
-            off = [c for c in commits if not (d and is_ancestor(P, c[0], f"refs/heads/{d}"))]
-            gone = []
-            if kind in ("landable", "held"):
-                ref = f"refs/remotes/origin/{land_target(kind, detail)[1]}"
-                has_ref = git(P, "rev-parse", "-q", "--verify", ref).returncode == 0
-                gone = [c for c in commits if not (has_ref and is_ancestor(P, c[0], ref))]
-            # A stuck route cannot say whether origin has them, so every chain commit needs action, as in place.
-            need = list(commits) if kind == "stuck" else [c for c in commits if c in off or c in gone]
-            plans.append((top, kind, detail, need, {"checkout": P, "branch": f"chain/{chain.ctx.slug}", "default": d,
-                                                    "offDefault": off}))
-            continue
-        kind, detail = route(top)
-        if kind in ("landable", "held"):   # held: the chain's commits on <b> that origin/<d> lacks (P36-17)
+        if hit is None:
+            raise Refuse(1, f"a row's leg_base names {top}, which is no Chain copy in chain_copies: fix the note; "
+                            "nothing written")
+        commits = chain_commits(chain, top)
+        P = hit[0]
+        kind, detail = route(P)
+        d = default_branch(P)
+        off = [c for c in commits if not (d and is_ancestor(P, c[0], f"refs/heads/{d}"))]
+        gone = []
+        if kind in ("landable", "held"):
             ref = f"refs/remotes/origin/{land_target(kind, detail)[1]}"
-            has_ref = git(top, "rev-parse", "-q", "--verify", ref).returncode == 0
-            missing = [c for c in commits if not (has_ref and is_ancestor(top, c[0], ref))]
-            plans.append((top, kind, detail, missing, None))
-        elif kind == "deferred":
-            plans.append((top, kind, detail, [], None))
-        else:
-            plans.append((top, kind, detail, commits, None))
+            has_ref = git(P, "rev-parse", "-q", "--verify", ref).returncode == 0
+            gone = [c for c in commits if not (has_ref and is_ancestor(P, c[0], ref))]
+        # A stuck route cannot say whether origin has them, so every chain commit needs action.
+        need = list(commits) if kind == "stuck" else [c for c in commits if c in off or c in gone]
+        plans.append((top, kind, detail, need, {"checkout": P, "branch": f"chain/{chain.ctx.slug}", "default": d,
+                                                "offDefault": off}))
     return plans
 
 
@@ -4906,12 +4939,14 @@ def cmd_close(ctx, a):
             raise Usage(f"--disposition {d!r}: write <k>=<text>")
         dispositions[int(k)] = text.strip().strip('"')
     plans = None
+    keyless_ok = outcome in ("halt", "stopped", "stuck")   # an open Leg's ways out (my_leg)
     if outcome == "complete":
         pre = Chain(ctx)
+        my_leg(ctx, pre)   # its refusals first (no Leg open, another session's, the key), before land_plan's git reads
         plans = land_plan(pre)
     with Lock(ctx):
         chain = Chain(ctx)
-        leg = my_leg(ctx, chain)
+        leg = my_leg(ctx, chain, keyless_ok=keyless_ok)
         n = leg["n"]
         owned = [r.slug for r in chain.rows if r.state == "running" and r.note is not None and owner_leg(r.note) == n]
         if owned and outcome in ("handoff", "complete", "stuck"):
@@ -4982,8 +5017,8 @@ def cmd_close(ctx, a):
 def landed_gate(chain):
     """complete's refusal (ADR 0067 d3): a done row whose `leg_head` entry on a Chain copy is not on its primary's local
     default branch (git is the truth: a hand merge counts), or a primary whose default branch is unresolved, is exit 1
-    with nothing written; legs.md § Complete's Land first runs leg.py land until every copy is landed or current. In
-    place it passes."""
+    with nothing written; legs.md § Complete's Land first runs leg.py land until every copy is landed or current. A
+    vault-only chain (`chain_copies: []`), or a note with none, passes."""
     pairs = copies_read(chain)[0]
     if not pairs:
         return
@@ -5039,9 +5074,9 @@ def _complete(ctx, a, chain, leg, plans, dispositions, items, out, line):
     completion, red_path = completion_of(ctx, chain)
     written, chain_lines, followups = [], [], []
     # A Chain copy's commits off its primary's default branch need their merge there, whatever its route; leg.py land
-    # has put every done task's there before Complete (landed_gate), so a copy files only the origin half, as in place,
-    # unless a commit is still off that branch (ADR 0067 d3).
-    need = [p for p in plans if p[3] and (p[4] is not None or p[1] != "deferred")]
+    # has put every done task's there before Complete (landed_gate), so a copy files only the origin half, unless a
+    # commit is still off that branch (ADR 0067 d3).
+    need = [p for p in plans if p[3]]
     land_name = None
     if need:
         body = ["# Land the serial chain's commits", "",
@@ -5050,22 +5085,14 @@ def _complete(ctx, a, chain, leg, plans, dispositions, items, out, line):
         for top, kind, detail, commits, copy in need:
             act = "open a PR from them, or push them"
             b, od = land_target(kind, detail)
-            if copy is not None:
-                P, br, d = copy["checkout"], copy["branch"], copy["default"]
-                dn = f"`{d}`" if d else "its default branch"
-                tail = (act if kind == "landable" else f"it goes no further: not landed: {detail}" if kind == "deferred"
-                        else f"{act} (`{P}` is on `{b}`, not `{od}`)" if kind == "held"
-                        else f"check the landing route ({detail}), then {act}")
-                merge = (f"merge `{br}` into {dn} there (with {dn} checked out: `git -C {P} merge {br}`), then"
-                         if copy["offDefault"] else f"`{br}` is already on {dn}:")
-                body.append(f"- `{top}` (`{br}` of `{P}`): {merge} {tail}")
-            elif kind == "held":
-                body.append(f"- `{top}` (on `{b}`, not `{od}`): open a PR from `{b}` into `{od}`, or merge `{b}` into "
-                            f"`{od}` and push it")
-            else:
-                if kind == "stuck":
-                    act = f"check the landing route ({detail}), then {act}"
-                body.append(f"- `{top}` ({'origin/' + od if kind == 'landable' else kind}): {act}")
+            P, br, d = copy["checkout"], copy["branch"], copy["default"]
+            dn = f"`{d}`" if d else "its default branch"
+            tail = (act if kind == "landable" else f"it goes no further: not landed: {detail}" if kind == "deferred"
+                    else f"{act} (`{P}` is on `{b}`, not `{od}`)" if kind == "held"
+                    else f"check the landing route ({detail}), then {act}")
+            merge = (f"merge `{br}` into {dn} there (with {dn} checked out: `git -C {P} merge {br}`), then"
+                     if copy["offDefault"] else f"`{br}` is already on {dn}:")
+            body.append(f"- `{top}` (`{br}` of `{P}`): {merge} {tail}")
             for sha, subj, task in commits:
                 body.append(f"  - `{sha[:12]}` {subj} ([[{task}]])")
         base = f"{project_of(ctx)}-followup-land-chain-{ctx.date}"
@@ -5076,31 +5103,19 @@ def _complete(ctx, a, chain, leg, plans, dispositions, items, out, line):
         log_line(chain.note, leg_line(ctx, n, f"follow-on [[{land_name}]] (land)"))
     for top, kind, detail, commits, copy in plans:
         od = land_target(kind, detail)[1]
-        if copy is not None:
-            head, d, off = f"{top} ({copy['branch']} of {copy['checkout']})", copy["default"], copy["offDefault"]
-            dn = d or "its default branch"
-            stuck = (f"; stuck: {detail}" if kind == "stuck" else f"; not landed: {detail}" if kind == "held" else "")
-            if off:
-                chain_lines.append(f"{head}: {len(off)} not on {dn}{stuck} → [[{land_name}]]")
-            elif kind == "stuck" and commits:
-                chain_lines.append(f"{head}: all on {dn}{stuck} → [[{land_name}]]")
-            elif commits:
-                chain_lines.append(f"{head}: all on {dn}, {len(commits)} not on origin/{od}{stuck} → [[{land_name}]]")
-            elif kind in ("deferred", "held"):
-                chain_lines.append(f"{head}: all on {dn}; not landed: {detail}, nothing filed")
-            else:
-                chain_lines.append(f"{head}: all on {dn}" + (f" and origin/{od}" if kind == "landable" else ""))
-        elif kind == "landable":
-            chain_lines.append(f"{top}: {len(commits)} not on origin/{od} → [[{land_name}]]" if commits
-                               else f"{top}: all on origin/{od}")
-        elif kind == "held":
-            chain_lines.append(f"{top}: not landed: {detail}, {len(commits)} not on origin/{od} → [[{land_name}]]"
-                               if commits else f"{top}: not landed: {detail}, nothing filed")
-        elif kind == "deferred":
-            chain_lines.append(f"{top}: not landed: {detail}, nothing filed")
+        head, d, off = f"{top} ({copy['branch']} of {copy['checkout']})", copy["default"], copy["offDefault"]
+        dn = d or "its default branch"
+        stuck = (f"; stuck: {detail}" if kind == "stuck" else f"; not landed: {detail}" if kind == "held" else "")
+        if off:
+            chain_lines.append(f"{head}: {len(off)} not on {dn}{stuck} → [[{land_name}]]")
+        elif kind == "stuck" and commits:
+            chain_lines.append(f"{head}: all on {dn}{stuck} → [[{land_name}]]")
+        elif commits:
+            chain_lines.append(f"{head}: all on {dn}, {len(commits)} not on origin/{od}{stuck} → [[{land_name}]]")
+        elif kind in ("deferred", "held"):
+            chain_lines.append(f"{head}: all on {dn}; not landed: {detail}, nothing filed")
         else:
-            chain_lines.append(f"{top}: stuck: {detail} → [[{land_name}]]" if commits
-                               else f"{top}: stuck: {detail}, no chain commits")
+            chain_lines.append(f"{head}: all on {dn}" + (f" and origin/{od}" if kind == "landable" else ""))
     log_line(chain.note, leg_line(ctx, n, line))
     chain.note.set("status", "done")
     chain.note.set("completed", ctx.date, after=("status",))
@@ -5611,8 +5626,8 @@ def _note_claim(chain):
 
 
 def unlanded_done(chain, r):
-    """A Chain copy's done row not yet landed (ADR 0067 d3): the note carries `chain_copies:` (a malformed one reads as
-    in place), and r is done, with `leg_claims:` (done's stamp), a non-empty `leg_head` and no `leg_landed:` (land's).
+    """A Chain copy's done row not yet landed (ADR 0067 d3): the note carries a well-formed `chain_copies:` (a note
+    with none, or a malformed one, reads False), and r is done, with `leg_claims:` (done's stamp), a non-empty `leg_head` and no `leg_landed:` (land's).
     Pure: hold_of reads it; land and Complete ask git, which counts a hand merge too."""
     if r.state != "done" or r.note is None:
         return False
@@ -5829,8 +5844,8 @@ def _meet(A, B):
 def rank_contention(ctx, chain, n, dead=()):
     """The rank's read for Leg n of a chain in Chain copies (ADR 0067 d9; the module docstring's *The rank*): which of
     its rows another copied chain holds or reserves on a code file, and how. ctx-level and git-free: other_serial plus
-    peer_chain, kept to peers with a well-formed `chain_copies:`; {} work when this note has none (a chain in place, or a
-    malformed key), and an unreadable peer is a WARN that holds nothing. dead: this chain's Legs read as closed (a fresh
+    peer_chain, kept to peers with a well-formed `chain_copies:`; {} work when this note has none (a note with no
+    `chain_copies:`, or a malformed key), and an unreadable peer is a WARN that holds nothing. dead: this chain's Legs read as closed (a fresh
     Leg's view), whose standing lines do not count. This chain's order_key reads it as begun at now when it has no
     `began:` line (chain_key's began: a fresh Leg 1, as begin's launch check and status's freshRank read it before the
     line exists); every peer's is its own. {held: {slug: {kind (wait | die), dead, on, token, task, why, landFirst}},
@@ -6096,7 +6111,7 @@ def chain_read(ctx, chain):
 def rank_json(chain, contend):
     """status's `rank` block (ADR 0067 d9): {stamp (the estate rank, or null), warn (a malformed stamp), key (order_key,
     as the contention read it: a never-begun chain's as begun now, pos's own), pos, lifts, standing [{task, kind, at}],
-    contention {held, land, warns}}; pos and lifts are null in place."""
+    contention {held, land, warns}}; pos and lifts are null for a note with no `chain_copies:`."""
     contend = contend or {}
     return {"stamp": chain_rank(chain), "warn": rank_warn(chain), "key": contend.get("key") or list(chain_key(chain)),
             "pos": contend.get("pos"), "lifts": contend.get("lifts", 0) if contend.get("pos") is not None else None,

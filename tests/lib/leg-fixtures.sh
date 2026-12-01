@@ -2,20 +2,26 @@
 # tests/leg-land.test.sh (L17), tests/leg-rank.test.sh (L18) and tests/leg-security.test.sh (L19-L21). Sourced by each
 # after its own preamble, which sets root, LEG, RR, TMP, NOW and holders (and the env); this file holds definitions
 # only, so it binds no path and exports nothing at source time. bash 3.2-compatible (macOS).
+# No serial chain works in place (ADR 0075 d4): scen's notes carry `chain_copies: []` (COPIES_FM), a vault-only chain's
+# key; cscen's carry none until `leg copies` stamps it; hlog and hclaim hand-write the Legs of a note that stays keyless
+# on purpose, which no begin opens any more.
 
 hasnt() { case "$1" in *"$2"*) ok n y "$3";; *) ok y y "$3";; esac; }
 
-S=""; V=""; T=""; RO=""
-# scen <name>: a fresh vault $V (a git repo, tasks at $T), a launch folder $F, and the rollout stem $RO.
+S=""; V=""; T=""; RO=""; COPIES_FM=""
+# scen <name>: a fresh vault $V (a git repo, tasks at $T), a launch folder $F, and the rollout stem $RO; mkro's notes
+# carry `chain_copies: []` (COPIES_FM; empty it for a note with no key).
 scen() {
-  S="$TMP/$1"; V="$S/vault"; T="$V/Work/Tasks"; F="$S/launch"; RO="demo-rollout-2026-10-20"
+  S="$TMP/$1"; V="$S/vault"; T="$V/Work/Tasks"; F="$S/launch"; RO="demo-rollout-2026-10-20"; COPIES_FM=$'chain_copies: []\n'
   mkdir -p "$T" "$F"; git init -q "$V"; echo "== $1"
 }
-# mkro <post-rollout items> <row>... — the serial note; a row is `slug~alias~folder~surfaces cell`.
+# mkro <post-rollout items> <row>... — the serial note, $COPIES_FM right after shape:; a row is
+# `slug~alias~folder~surfaces cell`.
 mkro() {
   local items=$1 i=1 r s al fo su; shift
   { printf -- '---\ntags:\n  - task\n  - rollout\nstatus: open\npriority: high\nprojects:\n  - "[[Demo]]"\n'
-    printf -- 'captured: 2026-10-20\nprotocol_version: 5\nshape: serial\nsurfaces:\n  - "ext:x"\n%s---\n\n' "${EXTRA_FM:-}"
+    printf -- 'captured: 2026-10-20\nprotocol_version: 5\nshape: serial\n%ssurfaces:\n  - "ext:x"\n%s---\n\n' \
+      "${COPIES_FM-}" "${EXTRA_FM:-}"
     printf -- '## Notes\n\nSerial-rollout plan.\n\n## How to execute\n\nLegs run it.\n\n## Queue\n\n'
     printf -- '| # | Task | Launch | Surfaces |\n|---|---|---|---|\n'
     for r in "$@"; do
@@ -107,8 +113,24 @@ lb() {  # lb <tag> <session> <verb> [args] — leg.py in the background; its rc 
       > "$TMP/$tag.out" 2>&1; echo $? > "$TMP/$tag.rc" ) &
 }
 
-# cscen <name> — scen, with this scenario's own copy dir $S/chains
-cscen() { scen "$1"; export THREAD_CHAIN_COPY_DIR="$S/chains"; rm -f "$THREAD_LAUNCH_ALIASES"; }
+# cscen <name> — scen, with this scenario's own copy dir $S/chains; its notes carry no chain_copies: until `leg copies`
+cscen() { scen "$1"; COPIES_FM=""; export THREAD_CHAIN_COPY_DIR="$S/chains"; rm -f "$THREAD_LAUNCH_ALIASES"; }
+
+# hlog <line>... — hand-written `## Leg log` lines, `- <LNOW or NOW> <line>` each, appended at the note's end (the section
+# made when missing; it is the last section of a note mkro wrote): the Legs of a note that stays keyless on purpose
+hlog() {
+  grep -q '^## Leg log$' "$T/$RO.md" || printf '\n## Leg log\n\n' >> "$T/$RO.md"
+  local l; for l in "$@"; do printf -- '- %s %s\n' "${LNOW:-$NOW}" "$l" >> "$T/$RO.md"; done
+}
+# hclaim <slug> <n> — Leg n's claim of an open task by hand (status in_progress, owner leg-<n>, leg, started), with its
+# `claimed` line
+hclaim() {
+  subst "$T/$1.md" 'status: open' "status: in_progress
+owner: leg-$2
+leg: $2
+started: ${LNOW:-$NOW}"
+  hlog "Leg $2 claimed [[$1]]"
+}
 # crepo <dir> <origin url> — mkrepo, plus a .gitignore of the config files, a tracked launch folder sub/l and a tracked
 # .claude/settings.json; then the gitignored config at the toplevel and in sub/l, and an un-ignored untracked file
 crepo() {

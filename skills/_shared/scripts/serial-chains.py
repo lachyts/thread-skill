@@ -237,8 +237,8 @@ plugin.json unreadable (ruling (c) cannot be checked, so the plan fails closed).
 Chain copies (ADR 0067 d2). A serial note that carries `chain_copies:` works each git checkout it writes in its own
 Chain copy: a git worktree of that checkout on `chain/<rollout-slug>`, outside `~/repos` and `~/Projects`, which
 leg.py's `copies` verb makes (schedule S5) and `begin` remakes. Each item is `"<abs checkout> -> <abs copy>"`
-(read_chain_copies, fmt_chain_copies; `[]` is copy mode with nothing to copy, and a note with no key works every
-checkout in place). A copy's directory is `<checkout basename>-<rollout slug>`, `-<k>-` before the slug when another
+(read_chain_copies, fmt_chain_copies; `[]` is copy mode with nothing to copy, a vault-only chain's key, and a note with
+no key no longer runs: leg.py refuses it, since no serial chain works in place, ADR 0075 d4). A copy's directory is `<checkout basename>-<rollout slug>`, `-<k>-` before the slug when another
 checkout of the chain has that basename (copy_name). A Queue folder is always a primary path: copy_folder maps it to
 the same relative folder inside its checkout's copy (the longest checkout prefix, case-folded, so a checkout nested
 inside another by path maps to its own copy), and primary_folder maps a copy path back. Tokens never change: a keyed
@@ -537,8 +537,8 @@ COPY_ARROW = " -> "
 
 
 def read_chain_copies(note):
-    """A serial note's `chain_copies:` as [(checkout, copy)], or None when the key is absent (the chain works each
-    checkout in place). Each item is `"<abs checkout> -> <abs copy>"`, both sides normalised; an item with no ` -> `,
+    """A serial note's `chain_copies:` as [(checkout, copy)], or None when the key is absent (a note leg.py refuses to
+    run, ADR 0075 d4; its tolerant readers read it as having no copies). Each item is `"<abs checkout> -> <abs copy>"`, both sides normalised; an item with no ` -> `,
     an empty side or a relative one is a ValueError naming it. `[]` is copy mode with nothing to copy."""
     items = read_list(note, "chain_copies")
     if items is None:

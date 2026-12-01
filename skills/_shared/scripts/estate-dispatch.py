@@ -271,7 +271,8 @@ sessions --plan P [--wrote PATH]... [--status SLUG=N]... [--open NAME|NOTE|LABEL
   --wrote: each note a § 6 schedule fork wrote, directly in the vault's Work/Tasks (else exit 2). A parallel one
   (RR._shape) is an execute item in its Project root (no root: manual); a serial one is a `leg` item for Leg 1, in
   its `## Queue` row 1's launch folder (inside its Chain copy when the note carries `chain_copies:`, SC.copy_folder),
-  with its `launch` line (LEG.launch_line: `<alias> from <folder>` in place, a copy's paste line otherwise), manual when
+  with its `launch` line (LEG.launch_line: `<alias> from <folder>` for a row with no Chain copy, a copy's paste line
+  otherwise), manual when
   its alias starts `cx-` (legs.md § Hand over) or its `chain_copies:` is malformed (the item's why says so). On the
   Chorus Stage, orient-all § 7 step 4 lists every Leg item with a launch (`reconcile-rollout.py stamp-start` on its
   `note`) whatever its `manual`, and never starts it (P44-4, ADR 0076 d4): `manual` and `tldr` are read only where a

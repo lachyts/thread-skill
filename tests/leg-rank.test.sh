@@ -4,14 +4,14 @@
 #        waits on a running lower-ranked holder, then goes first (L18b), its reservation sets a third chain's row aside
 #        (L18c); a lower-ranked chain sets its row aside and claims another (L18d); aging lifts a waiter, and only its open
 #        Leg's lines count (L18e); a task whose kind alternates logs each flip and polls, never returning at once (L18v);
-#        no mutual wait over 10368 two-chain fixtures (L18f); an in-place chain is no rank peer
-#        (L18g); only repo: and any rank-wait (L18h); claim re-reads the rank under the rank lock (L18i); begin's launch
-#        check and status read the contention-aware plan, a never-begun chain's as begun (L18j2), and a chain held so
-#        reads ready (L18j, L18t); a holder with no open Leg is not running: a stalled retry, a stopped close, (O)'s holder
-#        half at the next begin, a later dead holder that holds nothing, and a dead holder's die over a live one whatever
-#        the peers' order (L18k); land's claim check by rank (L18l); landFirst (L18m); the (H) land wait and its
-#        controls (L18n); a fix row is never waited (L18o); ADR 0060's yield ahead of rank (L18q); one hop (L18u); wait's
-#        cleared and --dry-run (L18p).
+#        no mutual wait over 10368 two-chain fixtures (L18f); a chain with no chain_copies: (hand-written: no begin
+#        opens one, ADR 0075 d4) is no rank peer (L18g); only repo: and any rank-wait (L18h); claim re-reads the rank
+#        under the rank lock (L18i); begin's launch check and status read the contention-aware plan, a never-begun
+#        chain's as begun (L18j2), and a chain held so reads ready (L18j, L18t); a holder with no open Leg is not
+#        running: a stalled retry, a stopped close, (O)'s holder half at the next begin, a later dead holder that holds
+#        nothing, and a dead holder's die over a live one whatever the peers' order (L18k); land's claim check by rank
+#        (L18l); landFirst (L18m); the (H) land wait and its controls (L18n); a fix row is never waited (L18o); ADR
+#        0060's yield ahead of rank (L18q); one hop (L18u); wait's cleared and --dry-run (L18p).
 # Temp vaults (git repos), temp repos with literal origins and update-ref'd origin refs, so land.sh --route never
 # needs the network; a fake gh and ssh log any call. HOME, LANDING_REGISTER and THREAD_LEG_LOCK_DIR are temp;
 # --now and --session are pinned. bash 3.2-compatible (macOS).
@@ -329,9 +329,9 @@ lscen l18g; RO3=demoip-rollout-2026-10-20
 EXTRA_FM=$(rk 1)$'\n' mkro '' "a1~cc-r~$R~\`repo:$R//f.txt\`"; mkt a1
 RO=$RO3; EXTRA_FM=$(rk 2)$'\n' mkro '' "ip1~cc-r~$R~\`repo:$R//f.txt\`"; mkt ip1; RO=$RO1
 CWD="$R" leg copies; CWD="$C1" leg begin --cwd "$C1"; ok "$rc" 0 "L18g: copy chain A's Leg begins"
-# IP works $R in place: its Leg is opened by hand here, since begin's (M) would rightly hold it beside A's open Leg in $R
-printf -- '\n## Leg log\n\n- 2026-10-20T09:00+00:00 Leg 1 began: leg-1 session s1 in cc-r from %s\n' "$R" >> "$T/$RO3.md"
-RO=$RO3; CWD="$R" leg claim --task ip1; ok "$rc" 0 "L18g: in-place IP claims ip1 on f.txt: no rank read in place"
+# IP works $R in place, a note an older Engine began: no begin or claim opens one any more (ADR 0075 d4), so its Leg
+# and its claim of ip1 on f.txt are hand-written
+RO=$RO3; LNOW=2026-10-20T09:00+00:00 hlog "Leg 1 began: leg-1 session s1 in cc-r from $R"; hclaim ip1 1
 RO=$RO1; CWD="$C1" leg next
 ok "$(q 'd["action"]')|$(q 'd["task"]')" "claim|a1" "L18g: A's a1 on f.txt is claimable beside IP's ip1 in progress: an in-place chain is no rank peer"
 CWD="$C1" leg status; ok "$(q 'd["rank"]["contention"]["held"]')" "{}" "L18g: … nothing held"

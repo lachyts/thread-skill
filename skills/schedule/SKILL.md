@@ -1209,8 +1209,8 @@ works every git checkout it writes in its own **Chain copy** (ADR 0067 d2): S5's
 worktree of that checkout on `chain/<note>` under `~/.local/state/thread/chains/` and records it on the note as
 `chain_copies:`, so two chains in one repo share no index or HEAD and meet only file to file; `leg.py land` lands each
 finished task's commits on the checkout's default branch as it finishes (ADR 0067 d3). S5 gives every note it writes
-its Chain copies (ADR 0075 d4); only a note written before them (no `chain_copies:`) still works each checkout in
-place, a chain at a time. A
+its Chain copies (ADR 0075 d4); a note without them (no `chain_copies:`) is refused, never run in place: `leg.py
+copies` stamps one no Leg has begun. A
 member predicts each path its `## Launch` names below a checkout's toplevel, each of its `touches:` (a relative one
 in its one checkout) and each surface added for it, or exactly what it declares in `surfaces:`. Its reach paths name
 the checkout it works and predict nothing there: its launch folder, its launch commands' `--add-dir` and `cd` paths

@@ -2,12 +2,9 @@
 # skills/execute/scripts/leg.py: a serial rollout's Legs (ADR 0040, p24-3; skills/execute/legs.md).
 #   L1   two Legs (5 + 2) with a handoff, then Complete: post-items, a follow-on, dispositions, the Completion log,
 #        the archive and one vault commit; an Archive collision; next --waiting; file-followup after Complete reads
-#        the archived note and writes nothing into it; L1v the routed land follow-on and its controls (no GitHub
-#        origin, only a close-out commit ahead, a detached HEAD; (h) a chain held on a branch, `not landed: on <b>, not
-#        <d>`, files it too, and (i) nothing once origin/<d> has its commits (P36-17): leg.py reads every other `not
-#        landed:` line one way, so land.sh's other routes, swept and register-listed, are tests/land.test.sh's); done's
-#        leg_head stamp (L1, L1v, L1h: each checkout's newest trailered commit of the task, never a peer's HEAD, [] when
-#        it committed nowhere, none with no leg_base)
+#        the archived note and writes nothing into it; done's leg_head stamp (L1, L1h: each checkout's newest
+#        trailered commit of the task, never a later untrailered HEAD, [] when it committed nowhere, none with no
+#        leg_base)
 #   L1n  post-items reads a numbered item below the items mark, never a nested line or a ceremony step (P36-16)
 #   L1cv a serial chain's completion verify at Complete (ADR 0055): close refuses it undecided, writes its summary
 #        line, puts a red's fix task in the vault commit, refuses a bare YAML boolean, and leaves a note without the
@@ -24,7 +21,10 @@
 #   L5   the review gate on done; L5b change
 #   L6   set-aside --revert: the commit, a conflict, a dirty path; close --outcome halt and clear-halt
 #   L7   the launch check, a two-launch chain, a codex boundary and a manual hand-over
-#   L8   refusals; L9 an exported GIT_DIR; L10 the close-out under a Leg (done with an in-repo review doc, close
+#   L8   refusals; L8p no chain works in place (ADR 0075 d4): a note with no chain_copies: never begins (leg.py copies
+#        stamps a never-begun one), one whose Legs ran in place is refused by every verb a Leg runs but close's halt,
+#        stopped and stuck, status reads its blocker, and a done one's land --retire retires nothing; L9 an exported
+#        GIT_DIR; L10 the close-out under a Leg (done with an in-repo review doc, close
 #        --outcome stopped's commit_only; close's land snippet itself is tests/land.test.sh's 30b and 73); L11 the
 #        status mapping
 #   L12  the lock: an interleaved hand-over and successor, racing begins, the timeout
@@ -55,10 +55,12 @@
 #        missing copy blocks the restart (L16f); done's own-checkout rule across two copies (L16h); Complete refuses a
 #        task not yet landed, then files only the origin half once land puts it on master, a primary held on a branch
 #        still files the origin half (P36-17), a non-GitHub origin files nothing, and a stuck route still files a chain
-#        merged by hand (L16i); begin adds a hand-added row's pair, and claim refuses a top with none or a pair
+#        merged by hand, the follow-on never naming an untrailered commit or the vault, and a pair removed by hand
+#        refuses Complete (L16i); begin adds a hand-added row's pair, and claim refuses a top with none or a pair
 #        whose copy is missing (L16j); claim refuses a dependency another chain finished whose commit the copy lacks,
 #        naming its chain/<X> or the land that brings it in, and claims it once the work is there, or when the commit
-#        is another repository's (L16k). L1-L15 are the in-place regression: their notes carry no chain_copies:.
+#        is another repository's (L16k). L1-L15's notes carry chain_copies: [] (a vault-only chain's key, the fixture's
+#        default), or run in Chain copies (cscen) when a row works a checkout.
 # L17 is tests/leg-land.test.sh, L18 tests/leg-rank.test.sh, L19-L21 tests/leg-security.test.sh; the shared helpers are tests/lib/leg-fixtures.sh (p54-9).
 # Temp vaults (git repos), temp repos with literal origins and update-ref'd origin refs, so land.sh --route never
 # needs the network; a fake gh and ssh log any call. HOME, LANDING_REGISTER and THREAD_LEG_LOCK_DIR are temp;
@@ -247,113 +249,54 @@ ok "$(q '"|".join(i["text"] for i in d["items"])')" "→ [[demo-followup-x]]: a 
    "L1n: without the items mark a numbered line (the ceremony's own steps) is no item"
 
 
-# ════ L1v: the routed land follow-on at Complete, and its controls ═════════════════════════════════════════════════
-scen l1v
-R="$S/r1"; mkrepo "$R" https://github.com/o/r1.git; export CWD="$R"
-mkro '' "t3~cc-r1~$R~\`repo:$R\`"; mkt t3
-git -C "$V" add -A; git -C "$V" commit -qm vault; git -C "$V" remote add origin https://github.com/o/vault.git
-git -C "$V" update-ref refs/remotes/origin/master HEAD; git -C "$V" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master
-echo extra > "$V/extra.md"; git -C "$V" add -A; git -C "$V" commit -qm "vault ahead"   # (f) the vault: GitHub origin, ahead
-leg begin --cwd "$R"; ok "$rc" 0 "L1v: begin in the chain checkout"
-work "$R" t3 c.txt "t3 work"
-mkdir -p "$R/docs/reviews"; printf -- '---\nstatus: pending\n---\nx\n' > "$R/docs/reviews/x.md"
-git -C "$R" add -A; git -C "$R" commit -qm "📝 docs(review): fresh-review findings"
-t3sha=$(git -C "$R" log --format=%H --grep 'Task: \[\[t3\]\]' -1)
-ok "$(fm t3 leg_head)" "[\"$R@$t3sha\"]" "L1v: done stamps leg_head, the task's own trailered commit in its checkout"
-leg close --outcome complete --cwd "$R" --reflection "$REFL"
-ok "$rc" 0 "L1v: complete"
-fu=$(q '[f for f in d["followups"] if "-land-chain-" in f][0]')
-ok "$fu" "demo-followup-land-chain-2026-10-20" "L1v: a landable checkout ahead with chain commits files the land follow-on"
-fb=$(cat "$T/$fu.md")
-has "$fb" "\`${t3sha:0:12}\` ✨ feat: t3 c.txt ([[t3]])" "L1v: … listing t3's commit (sha12, subject, task)"
-hasnt "$fb" "docs(review)" "L1v: … and never the untrailered docs(review) commit"
-has "$fb" "open a PR from them, or push them" "L1v: … with the act"
-hasnt "$fb" "$V" "L1v (f): the vault, GitHub origin and ahead, is never named"
-A="$T/Archive/Rollouts/$RO.md"
-has "$(cat "$A")" "- Chain commits: $R: 1 not on origin/master → [[$fu]]" "L1v: the Completion log's Chain commits line"
-has "$(cat "$A")" "- → [[$fu]]: land the chain's commits" "L1v: … and a Post-rollout pointer"
-has "$(cat "$A")" "Leg 1 follow-on [[$fu]] (land)" "L1v: … and the log line"
-ok "$(grep -c 'Chain commits:' "$A")" 1 "L1v (f): one Chain commits line: the vault is no chain checkout"
-
-# landctl <label> <expected Chain commits tail> [y: a follow-on is filed] — a one-task chain in $R, worked, $HOOK_CMD
-# run, then complete
-landctl() {
-  mkro '' "t9~cc-r~$R~\`repo:$R\`"; mkt t9
-  leg begin --cwd "$R"; ok "$rc" 0 "$1: begin"
-  work "$R" t9 c.txt "c $1"
-  [ -z "${HOOK_CMD:-}" ] || eval "$HOOK_CMD"
-  leg close --outcome complete --cwd "$R" --reflection "$REFL"; ok "$rc" 0 "$1: complete"
-  has "$(cat "$T/Archive/Rollouts/$RO.md")" "- Chain commits: $R: $2" "$1: Chain commits: … $2"
-  ok "$(ls "$T" | grep -c -- '-land-chain-')" "$( [ "${3:-n}" = y ] && echo 1 || echo 0)" "$1: land follow-on filed: ${3:-n}"
-}
-scen l1vb; mkdir -p "$S/srv"; git init -q --bare "$S/srv/r.git"; R="$S/r"; mkrepo "$R" "$S/srv/r.git"; export CWD="$R"
-landctl "L1v (b) no GitHub origin" "not landed: no GitHub origin, nothing filed"
-scen l1ve; R="$S/r"; mkrepo "$R" https://github.com/o/re.git; export CWD="$R"
-HOOK_CMD='git -C "$R" update-ref refs/remotes/origin/master HEAD; pcommit "$R" THREAD.md closed "📝 docs(thread): close-out"' \
-  landctl "L1v (e) only a close-out commit ahead" "all on origin/master"
-scen l1vg; R="$S/r"; mkrepo "$R" https://github.com/o/rg.git; export CWD="$R"
-HOOK_CMD='git -C "$R" checkout -q --detach' landctl "L1v (g) a detached HEAD" "stuck: detached HEAD → [[demo-followup-land-chain-2026-10-20]]" y
-has "$(cat "$T/demo-followup-land-chain-2026-10-20.md")" "check the landing route (detached HEAD), then open a PR from them, or push them" \
-   "L1v (g): … its act starts by checking the landing route"
-# (h) P36-17: a chain held on a branch (`not landed: on w, not master`) files the follow-on, never `nothing filed`
-scen l1vh; R="$S/r"; mkrepo "$R" https://github.com/o/rh.git; export CWD="$R"; git -C "$R" checkout -qb w
-landctl "L1v (h) a branch-held chain" "not landed: on w, not master, 1 not on origin/master → [[demo-followup-land-chain-2026-10-20]]" y
-has "$(cat "$T/demo-followup-land-chain-2026-10-20.md")" "- \`$R\` (on \`w\`, not \`master\`): open a PR from \`w\` into \`master\`, or merge \`w\` into \`master\` and push it" \
-   "L1v (h): … its act lands the branch"
-has "$(cat "$T/demo-followup-land-chain-2026-10-20.md")" "✨ feat: t9 c.txt ([[t9]])" "L1v (h): … listing the chain's commit"
-# (i) held on w, but origin/master already has the chain's commit: nothing filed
-scen l1vi; R="$S/r"; mkrepo "$R" https://github.com/o/ri.git; export CWD="$R"; git -C "$R" checkout -qb w
-HOOK_CMD='git -C "$R" update-ref refs/remotes/origin/master HEAD' \
-  landctl "L1v (i) a branch-held chain already on origin" "not landed: on w, not master, nothing filed"
-ok "$(grep -c . "$TMP/net.log")" 0 "L1v: no gh or ssh call was made"
-unset CWD
-
 # ════ L1h: done's leg_head, the task's own newest trailered commit per checkout (ADR 0055) ═════════════════════════
-scen l1h
-R="$S/r"; mkrepo "$R" https://github.com/o/rh.git; export CWD="$R"
+cscen l1h
+R="$S/r"; mkrepo "$R" https://github.com/o/rh.git; C="$S/chains/r-$RO"; export CWD="$C"
 mkro '' "t1~cc-r~$R~\`repo:$R\`" "t2~cc-r~$R~\`repo:$R\`"; mkt t1; NOVERIFY=1 mkt t2
-leg begin --cwd "$R"; ok "$rc" 0 "L1h: begin"
+CWD="$R" leg copies; leg begin --cwd "$C"; ok "$rc" 0 "L1h: begin"
 leg claim --task t1; ok "$rc" 0 "L1h: claim t1"
-tcommit "$R" t1 c.txt "t1 work"; t1sha=$(git -C "$R" rev-parse HEAD); d=$(review "$R" HEAD)
-pcommit "$R" peer.txt p "chore: a peer's commit"
-leg done --task t1 --verify pass --review "$d" --cwd "$R"; ok "$rc" 0 "L1h: done t1 with a peer's commit on top"
-ok "$(fm t1 leg_head)" "[\"$R@$t1sha\"]" "L1h: leg_head is the task's own commit"
-hasnt "$(fm t1 leg_head)" "$(git -C "$R" rev-parse HEAD)" "L1h: … never HEAD at done (the peer's commit)"
+tcommit "$C" t1 c.txt "t1 work"; t1sha=$(git -C "$C" rev-parse HEAD); d=$(review "$C" HEAD)
+pcommit "$C" peer.txt p "chore: a peer's commit"
+leg done --task t1 --verify pass --review "$d" --cwd "$C"; ok "$rc" 0 "L1h: done t1 with an untrailered commit on top"
+ok "$(fm t1 leg_head)" "[\"$C@$t1sha\"]" "L1h: leg_head is the task's own commit"
+hasnt "$(fm t1 leg_head)" "$(git -C "$C" rev-parse HEAD)" "L1h: … never HEAD at done (the untrailered commit)"
 leg claim --task t2; ok "$rc" 0 "L1h: claim t2"
-leg done --task t2 --cwd "$R"; ok "$rc" 0 "L1h: done t2, which committed nothing"
-ok "$(fm t2 leg_base)|$(fm t2 leg_head)" "[\"$R@$(git -C "$R" rev-parse HEAD)\"]|[]" \
+leg done --task t2 --cwd "$C"; ok "$rc" 0 "L1h: done t2, which committed nothing"
+ok "$(fm t2 leg_base)|$(fm t2 leg_head)" "[\"$C@$(git -C "$C" rev-parse HEAD)\"]|[]" \
    "L1h: a task with a leg_base that committed nowhere → leg_head: []"
 unset CWD
 
 # ════ L1cv: a serial chain's completion verify at Complete (ADR 0055) ═════════════════════════════════════════════════
-# cvchain <label> [completion_verifier value] — a one-task chain in $R (its one repo: surface), worked to done
+# cvchain <label> [completion_verifier value] — a one-task chain in $R (its one repo: surface), worked to done in its
+# Chain copy $C and landed
 cvchain() {
-  local fm; R="$S/r"; mkrepo "$R" https://github.com/o/rcv.git; export CWD="$R"
+  local fm; R="$S/r"; mkrepo "$R" https://github.com/o/rcv.git; C="$S/chains/r-$RO"; export CWD="$C"
   fm=$(printf '  - "repo:%s"' "$R"); [ -z "${2:-}" ] || fm="$fm"$'\n'"completion_verifier: $2"
   EXTRA_FM="$fm"$'\n' mkro '' "t9~cc-r~$R~\`repo:$R\`"; mkt t9
-  git -C "$V" add -A; git -C "$V" commit -qm vault
-  leg begin --cwd "$R"; ok "$rc" 0 "$1: begin"
-  work "$R" t9 c.txt "c $1"
+  CWD="$R" leg copies; git -C "$V" add -A; git -C "$V" commit -qm vault
+  leg begin --cwd "$C"; ok "$rc" 0 "$1: begin"
+  work "$C" t9 c.txt "c $1"
+  leg land; ok "$rc|$(q 'd["lands"][0]["state"]')" "0|landed" "$1: land"
 }
 commit_files() { git -C "$V" show --name-status --no-renames --format= HEAD | sort -k2 | tr '\t\n' ' |'; }
-scen l1cv; cvchain "L1cv (i)" '"true"'
-snap; leg close --outcome complete --cwd "$R" --reflection "$REFL"
+cscen l1cv; cvchain "L1cv (i)" '"true"'
+snap; leg close --outcome complete --cwd "$C" --reflection "$REFL"
 ok "$rc" 1 "L1cv (i): complete before the completion verify → exit 1"
 has "$err" "the completion verify is not decided (run, attempt 1)" "L1cv (i): … it is not decided"; same "L1cv (i): the refused complete"
-rcv --run; ok "$rc|$(q 'd["result"]')" "0|green" "L1cv (i): completion-verify --run → green on the chain's checkout"
-sha=$(git -C "$R" rev-parse HEAD)
-leg close --outcome complete --cwd "$R" --reflection "$REFL"
+rcv --run; ok "$rc|$(q 'd["result"]')" "0|green" "L1cv (i): completion-verify --run → green on the chain's copy"
+sha=$(git -C "$C" rev-parse HEAD)
+leg close --outcome complete --cwd "$C" --reflection "$REFL"
 ok "$rc|$(q 'd["completionVerify"]["state"]')|$(q 'd["completionVerify"]["followup"]')" "0|green|None" "L1cv (i): then complete → exit 0"
 A="$T/Archive/Rollouts/$RO.md"
 has "$(sed -n '/^## Completion log/,$p' "$A")" "- Completion verify: green at ${sha:0:12} (\`true\`)" "L1cv (i): its summary is a Completion log line"
 has "$(cat "$A")" "## Completion verify log" "L1cv (i): … and the archived note keeps its Completion verify log"
-ok "$(git -C "$R" status --porcelain)|$(git -C "$R" worktree list | wc -l | tr -d ' ')" "|1" \
-   "L1cv (i): the chain's checkout: an empty porcelain, no worktree left"
-scen l1cv2; cvchain "L1cv (ii)" '"false"'
+ok "$(git -C "$C" status --porcelain)|$(git -C "$R" worktree list | wc -l | tr -d ' ')" "|2" \
+   "L1cv (i): the chain's copy: an empty porcelain, no worktree left but the copy"
+cscen l1cv2; cvchain "L1cv (ii)" '"false"'
 rcv --run; ok "$(q 'd["result"]')" rerun "L1cv (ii): false → rerun"
 rcv --run; ok "$(q 'd["result"]')" red "L1cv (ii): … then red"
-sha=$(git -C "$R" rev-parse HEAD)
-leg close --outcome complete --cwd "$R" --reflection "$REFL"
+sha=$(git -C "$C" rev-parse HEAD)
+leg close --outcome complete --cwd "$C" --reflection "$REFL"
 ok "$rc|$(q 'd["completionVerify"]["state"]')|$(q 'd["completionVerify"]["followup"]')" "0|red|completion-red-$RO" \
    "L1cv (ii): a red still completes the chain, its fix task named"
 A="$T/Archive/Rollouts/$RO.md"
@@ -361,16 +304,16 @@ has "$(sed -n '/^## Completion log/,$p' "$A")" "- Completion verify: red at ${sh
    "L1cv (ii): the red summary names the fix task"
 has "$(commit_files)" "A Work/Tasks/completion-red-$RO.md|" "L1cv (ii): the fix task is in the vault commit"
 ok "$(ls "$T" | grep -c '^completion-red-')" 1 "L1cv (ii): exactly one fix task"
-scen l1cv3; cvchain "L1cv (iii)"
-leg close --outcome complete --cwd "$R" --reflection "$REFL"
+cscen l1cv3; cvchain "L1cv (iii)"
+leg close --outcome complete --cwd "$C" --reflection "$REFL"
 ok "$rc|$(q '"completionVerify" in d')" "0|False" "L1cv (iii): complete → exit 0, no completionVerify"
 fu=$(q '[f for f in d["followups"] if "-land-chain-" in f][0]')
 A="$T/Archive/Rollouts/$RO.md"
 hasnt "$(cat "$A")" "Completion verify" "L1cv (iii): … no Completion verify line and no log section"
 ok "$(commit_files)" "A Work/Tasks/Archive/Rollouts/$RO.md|A Work/Tasks/$fu.md|D Work/Tasks/$RO.md|" \
    "L1cv (iii): the vault commit holds exactly the archived note, the land follow-on and the old path, as before"
-scen l1cv4; cvchain "L1cv (iv)" 'true'
-snap; leg close --outcome complete --cwd "$R" --reflection "$REFL"
+cscen l1cv4; cvchain "L1cv (iv)" 'true'
+snap; leg close --outcome complete --cwd "$C" --reflection "$REFL"
 ok "$rc" 1 "L1cv (iv): a bare completion_verifier: true → complete exits 1"
 has "$err" "YAML boolean" "L1cv (iv): … naming the YAML boolean"; same "L1cv (iv): the refused complete"
 ok "$(grep -c . "$TMP/net.log")" 0 "L1cv: no gh or ssh call was made"
@@ -487,18 +430,18 @@ leg done --task t1 --verify pass; leg next
 ok "$(q 'd["task"]')|$(q 'd["claims"]')" "t2|1" "L3: … and counts as one fresh claim"
 
 # ════ L4: fix tasks ═════════════════════════════════════════════════════════════════════════════════════════════════
-scen l4
-R="$S/r"; mkrepo "$R" https://github.com/o/r4.git; export CWD="$R"
+cscen l4
+R="$S/r"; mkrepo "$R" https://github.com/o/r4.git; C="$S/chains/r-$RO"; export CWD="$C"
 mkro '' $(rows cc-r "$R" "\`repo:$R\`" t1 t2 t3 t4 t5 t6 t7)
 for t in t1 t2 t3 t4 t5 t6; do mkt "$t"; done; mkt t7 'depends-on:' '  - "[[t3]]"'
-leg begin --cwd "$R"
-leg claim --task t1; leg done --task t1 --verify pass --cwd "$R"; ok "$rc" 0 "L4: t1 writes no code: no review needed"
-work "$R" t2 b.txt "t2 b"
-work "$R" t3 a.txt "t3 a"
-work "$R" t4 d.txt "t4 d"
-work "$R" t5 a.txt "t5 a, over t3's line"
-leg close --outcome handoff --cwd "$R"; leg handed --started task_z
-SESS=s2 leg begin --cwd "$R"; ok "$(q '",".join(e["task"] for e in d["smoke"])')" "t1,t2,t3,t4,t5" "L4: Leg 2's smoke list"
+CWD="$R" leg copies; leg begin --cwd "$C"
+leg claim --task t1; leg done --task t1 --verify pass --cwd "$C"; ok "$rc" 0 "L4: t1 writes no code: no review needed"
+work "$C" t2 b.txt "t2 b"
+work "$C" t3 a.txt "t3 a"
+work "$C" t4 d.txt "t4 d"
+work "$C" t5 a.txt "t5 a, over t3's line"
+leg close --outcome handoff --cwd "$C"; leg handed --started task_z
+SESS=s2 leg begin --cwd "$C"; ok "$(q '",".join(e["task"] for e in d["smoke"])')" "t1,t2,t3,t4,t5" "L4: Leg 2's smoke list"
 SESS=s2 leg smoke --task t3 --result fail --why "a.txt says t5"
 snap; SESS=s2 leg file-fix --target t3 --cause chain --culprit t4 --evidence x
 ok "$rc" 1 "L4: a culprit whose commits miss t3's paths is exit 1"; same "L4: culprit t4"
@@ -530,7 +473,7 @@ ok "$rc|$(fm demo-followup-fix-t2 verifies)|$(fm demo-followup-fix-t2 fixes)" "0
 SESS=s2 leg file-fix --target t1 --cause chain --culprit t5 --evidence x; ok "$rc" 1 "L4: a vault-only task takes no chain cause"
 SESS=s2 leg file-fix --target t1 --cause drift --evidence "the API changed"
 ok "$rc|$(fm demo-followup-fix-t1 verifies)|$(fm demo-followup-fix-t1 fixes)" "0|\"[[t1]]\"|<none>" "L4: drift: verifies only"
-pcommit "$R" d.txt "peer d" "peer: tidy d"
+pcommit "$C" d.txt "peer d" "peer: tidy d"
 SESS=s2 leg file-fix --target t4 --cause outside --evidence "a peer rewrote d.txt"
 ok "$rc|$(fm demo-followup-fix-t4 verifies)|$(fm demo-followup-fix-t4 fixes)" "0|\"[[t4]]\"|<none>" "L4: outside, with a peer commit: verifies only"
 # a half-written filing: a fix note for t5 with no row
@@ -541,14 +484,14 @@ ok "$rc|$(q 'd["fix"]')|$(q 'd["wroteNote"]')|$(ls "$T" | grep -c followup-fix-t
 has "$(qrows)" "demo-followup-fix-t5" "L4: … the row is in the Queue"
 unset CWD
 # L4b: a fix set aside keeps its target on the smoke list and holds its dependant
-scen l4b
-R="$S/r"; mkrepo "$R" https://github.com/o/r4b.git; export CWD="$R"
+cscen l4b
+R="$S/r"; mkrepo "$R" https://github.com/o/r4b.git; C="$S/chains/r-$RO"; export CWD="$C"
 mkro '' $(rows cc-r "$R" "\`repo:$R\`" t1 t2 t3 t4)
 mkt t1; mkt t2; mkt t3; mkt t4 'depends-on:' '  - "[[t2]]"'
-leg begin --cwd "$R"; leg claim --task t1; leg done --task t1 --verify pass --cwd "$R"
-work "$R" t2 a.txt "t2"; leg claim --task t3; leg done --task t3 --verify pass --cwd "$R"
-leg close --outcome handoff --cwd "$R"; leg handed --started x
-SESS=s2 leg begin --cwd "$R"
+CWD="$R" leg copies; leg begin --cwd "$C"; leg claim --task t1; leg done --task t1 --verify pass --cwd "$C"
+work "$C" t2 a.txt "t2"; leg claim --task t3; leg done --task t3 --verify pass --cwd "$C"
+leg close --outcome handoff --cwd "$C"; leg handed --started x
+SESS=s2 leg begin --cwd "$C"
 SESS=s2 leg smoke --task t1 --result fail --why "inherited partial work"
 SESS=s2 leg smoke --task t3 --result not-run --why "needs a device"
 SESS=s2 leg smoke --task t2 --result fail
@@ -557,7 +500,7 @@ SESS=s2 leg next; ok "$(q 'd["task"]')" "$fx" "L4b: the fix comes first"
 SESS=s2 leg claim --task "$fx"; SESS=s2 leg set-aside --task "$fx" --reason "the fix needs Lachy"
 SESS=s2 leg next; ok "$(q 'd["action"]')" stuck "L4b: with the fix set aside, nothing is claimable"
 has "$(q 'd["held"]')" "depends on [[t2]] (awaiting fix [[$fx]])" "L4b: t2's dependant is held awaiting the fix"
-SESS=s2 leg close --outcome stuck; SESS=s3 leg begin --cwd "$R"
+SESS=s2 leg close --outcome stuck; SESS=s3 leg begin --cwd "$C"
 ok "$(q '",".join(e["task"] for e in d["smoke"])')" "t1,t2" "L4b: Leg 3 re-verifies t2 (its fix is not done) and carries t1's fail; t3's not run is not carried"
 unset CWD
 # L4e: a fix filed for t10 is never one for t1 (the closed link, not a prefix)
@@ -573,75 +516,75 @@ ok "$rc|$(q '",".join(e["task"] for e in d["smoke"])')" "0|t1,t10" "L4e: Leg 3 c
 ok "$(q 'd["smoke"][0]["why"]')" "[\"failed at Leg 2's smoke test, no fix filed\"]" "L4e: … t1 for its unfixed fail"
 
 # ════ L5: the review gate; L5b: change ══════════════════════════════════════════════════════════════════════════════
-scen l5
-R="$S/r"; mkrepo "$R" https://github.com/o/r5.git; pcommit "$R" e.txt e "earlier"; export CWD="$R"
+cscen l5
+R="$S/r"; mkrepo "$R" https://github.com/o/r5.git; pcommit "$R" e.txt e "earlier"; C="$S/chains/r-$RO"; export CWD="$C"
 mkro '' $(rows cc-r "$R" "\`repo:$R\`" t1 t2 t3)
 mkt t1; mkt t2; mkt t3
-leg begin --cwd "$R"; base=$(git -C "$R" rev-parse HEAD)
-leg claim --task t1; ok "$(fm t1 leg_base)" "[\"$R@$base\"]" "L5: claim stamps leg_base for the row's repo surface"
-tcommit "$R" t1 a.txt "t1 a"
-pcommit "$R" x.txt peer "peer: x"
-pcommit "$R" docs/reviews/r.md "doc" "📝 docs(review): fresh-review findings"
-tcommit "$R" t1 docs/reviews/s.md "doc" "✨ feat: t1 review doc"
+CWD="$R" leg copies; leg begin --cwd "$C"; base=$(git -C "$C" rev-parse HEAD)
+leg claim --task t1; ok "$(fm t1 leg_base)" "[\"$C@$base\"]" "L5: claim stamps leg_base for the row's repo surface"
+tcommit "$C" t1 a.txt "t1 a"
+pcommit "$C" x.txt peer "peer: x"
+pcommit "$C" docs/reviews/r.md "doc" "📝 docs(review): fresh-review findings"
+tcommit "$C" t1 docs/reviews/s.md "doc" "✨ feat: t1 review doc"
 leg change --task t1
 ok "$(q 'len(d["tops"][0]["commits"])')|$(q 'd["tops"][0]["paths"]')|$(q 'd["codeWriting"]')" "2|['a.txt']|True" \
    "L5b: change lists the trailered commits and their paths, docs/reviews/ out"
 ok "$(q 'len(d["tops"][0]["warns"])')" 1 "L5b: … one WARN, for the peer's untrailered commit"
 has "$(q 'd["tops"][0]["warns"][0]')" "peer: x" "L5b: … naming it; a docs/reviews-only commit is exempt"
-snap; leg done --task t1 --verify pass --cwd "$R"; ok "$rc" 1 "L5: done without --review is exit 1"; same "L5: no review"
-good=$(review "$R" HEAD)
-leg done --task t1 --review "$good" --cwd "$R"; ok "$rc" 1 "L5: done without --verify pass is exit 1"
-side=$(git -C "$R" commit-tree 'HEAD^{tree}' -p HEAD -m side)
-for bad in "$(review "$R" HEAD high)|effort" "$(review "$R" HEAD xhigh pending)|status" "$(review "$R" "$base^")|descend" \
-           "$(review "$R" "$side")|ancestor" "$(review "$R" HEAD xhigh consumed "$S/elsewhere")|repo"; do
-  leg done --task t1 --verify pass --review "${bad%%|*}" --cwd "$R"
+snap; leg done --task t1 --verify pass --cwd "$C"; ok "$rc" 1 "L5: done without --review is exit 1"; same "L5: no review"
+good=$(review "$C" HEAD)
+leg done --task t1 --review "$good" --cwd "$C"; ok "$rc" 1 "L5: done without --verify pass is exit 1"
+side=$(git -C "$C" commit-tree 'HEAD^{tree}' -p HEAD -m side)
+for bad in "$(review "$C" HEAD high)|effort" "$(review "$C" HEAD xhigh pending)|status" "$(review "$C" "$base^")|descend" \
+           "$(review "$C" "$side")|ancestor" "$(review "$C" HEAD xhigh consumed "$S/elsewhere")|repo"; do
+  leg done --task t1 --verify pass --review "${bad%%|*}" --cwd "$C"
   ok "$rc" 1 "L5: a review doc with a bad ${bad##*|} is refused"; has "$err" "${bad##*|}" "L5: … saying ${bad##*|}"
 done
 same "L5: refused docs"
 CWD="$S" leg done --task t1 --verify pass --review "$good" --cwd "$S"; ok "$rc" 1 "L5: code outside the cwd's checkout is refused"
-has "$err" "work it from a Leg launched in $R" "L5: … with where to work it"
-leg done --task t1 --verify pass --review "$good" --cwd "$R"
+has "$err" "work it from a Leg launched in $C" "L5: … with where to work it"
+leg done --task t1 --verify pass --review "$good" --cwd "$C"
 ok "$rc|$(fm t1 status)|$(fm t1 reviewed)" "0|done|[\"$good\"]" "L5: a valid doc: done, reviewed: stamped"
-leg claim --task t2; leg done --task t2 --verify pass --cwd "$R"; ok "$rc" 0 "L5: a task with no trailered commits needs no review"
+leg claim --task t2; leg done --task t2 --verify pass --cwd "$C"; ok "$rc" 0 "L5: a task with no trailered commits needs no review"
 leg claim --task t3; echo v > "$V/v.md"; git -C "$V" add -A; git -C "$V" commit -qm "vault edit" -m "Task: [[t3]]"
-leg done --task t3 --verify pass --cwd "$R"; ok "$rc" 0 "L5: a task whose Task: commits are in the vault only needs no review"
+leg done --task t3 --verify pass --cwd "$C"; ok "$rc" 0 "L5: a task whose Task: commits are in the vault only needs no review"
 unset CWD
 
 # ════ L6: revert, conflict, halt ════════════════════════════════════════════════════════════════════════════════════
-scen l6
-R="$S/r"; mkrepo "$R" https://github.com/o/r6.git; export CWD="$R"
+cscen l6
+R="$S/r"; mkrepo "$R" https://github.com/o/r6.git; C="$S/chains/r-$RO"; export CWD="$C"
 mkro '' $(rows cc-r "$R" "\`repo:$R\`" t1 t2 t3)
 mkt t1; mkt t2; mkt t3
-leg begin --cwd "$R"; leg claim --task t1; base=$(git -C "$R" rev-parse HEAD)
-tcommit "$R" t1 a.txt "t1 a"; tcommit "$R" t1 c.txt "t1 c"
+CWD="$R" leg copies; leg begin --cwd "$C"; leg claim --task t1; base=$(git -C "$C" rev-parse HEAD)
+tcommit "$C" t1 a.txt "t1 a"; tcommit "$C" t1 c.txt "t1 c"
 leg set-aside --task t1 --revert --reason "the review did not converge"
 rsha=$(q 'd["reverted"][0]["sha"]')
-ok "$rc|$(git -C "$R" rev-parse HEAD)" "0|$rsha" "L6: set-aside --revert commits the revert"
-msg=$(git -C "$R" log -1 --format=%B)
+ok "$rc|$(git -C "$C" rev-parse HEAD)" "0|$rsha" "L6: set-aside --revert commits the revert"
+msg=$(git -C "$C" log -1 --format=%B)
 has "$msg" "Task: [[t1]]" "L6: … carrying Task:"; has "$msg" "Set-aside: the review did not converge" "L6: … and Set-aside:"
-git -C "$R" diff --quiet "$base" HEAD -- a.txt c.txt; ok "$?" 0 "L6: the paths are back at leg_base"
-has "$(cat "$T/t1.md")" "reverted $rsha in $R" "L6: the diagnosis names the revert"
-ok "$(logn "Leg 1 reverted $rsha in $R")" 1 "L6: … and so does the log"
-ok "$(git -C "$R" worktree list | grep -c .)|$(ls "$TMPDIR" | grep -c leg-revert)" "1|0" "L6: no scratch tree is left"
-leg next; leg claim --task t2; tcommit "$R" t2 d.txt "t2 d"
-echo dirty >> "$R/d.txt"; h0=$(git -C "$R" rev-parse HEAD)
-leg set-aside --task t2 --revert --reason x; ok "$rc|$(git -C "$R" rev-parse HEAD)" "3|$h0" "L6: a dirty path to revert is exit 3 first"
-git -C "$R" checkout -q -- d.txt; echo staged >> "$R/d.txt"; git -C "$R" add d.txt
+git -C "$C" diff --quiet "$base" HEAD -- a.txt c.txt; ok "$?" 0 "L6: the paths are back at leg_base"
+has "$(cat "$T/t1.md")" "reverted $rsha in $C" "L6: the diagnosis names the revert"
+ok "$(logn "Leg 1 reverted $rsha in $C")" 1 "L6: … and so does the log"
+ok "$(git -C "$R" worktree list | grep -c .)|$(ls "$TMPDIR" | grep -c leg-revert)" "2|0" "L6: no scratch tree is left (the copy's worktree only)"
+leg next; leg claim --task t2; tcommit "$C" t2 d.txt "t2 d"
+echo dirty >> "$C/d.txt"; h0=$(git -C "$C" rev-parse HEAD)
+leg set-aside --task t2 --revert --reason x; ok "$rc|$(git -C "$C" rev-parse HEAD)" "3|$h0" "L6: a dirty path to revert is exit 3 first"
+git -C "$C" checkout -q -- d.txt; echo staged >> "$C/d.txt"; git -C "$C" add d.txt
 leg set-aside --task t2 --revert --reason x; ok "$rc" 3 "L6: a staged one too"
-git -C "$R" reset -q d.txt; git -C "$R" checkout -q -- d.txt
-pcommit "$R" d.txt "peer d" "peer: rewrite d"; h0=$(git -C "$R" rev-parse HEAD)
+git -C "$C" reset -q d.txt; git -C "$C" checkout -q -- d.txt
+pcommit "$C" d.txt "peer d" "peer: rewrite d"; h0=$(git -C "$C" rev-parse HEAD)
 leg set-aside --task t2 --revert --reason "would conflict"
 ok "$rc" 3 "L6: a revert that would conflict is exit 3"; has "$err" "conflicts" "L6: … says so"
-ok "$(git -C "$R" rev-parse HEAD)|$(git -C "$R" status --porcelain)|$(git -C "$R" diff)" "$h0||" "L6: … HEAD, index and tree unchanged"
-ok "$(ls "$R/.git" | grep -cE '^(REVERT_HEAD|CHERRY_PICK_HEAD|sequencer)$')|$(git -C "$R" worktree list | grep -c .)" "0|1" \
+ok "$(git -C "$C" rev-parse HEAD)|$(git -C "$C" status --porcelain)|$(git -C "$C" diff)" "$h0||" "L6: … HEAD, index and tree unchanged"
+ok "$(ls "$(git -C "$C" rev-parse --absolute-git-dir)" | grep -cE '^(REVERT_HEAD|CHERRY_PICK_HEAD|sequencer)$')|$(git -C "$R" worktree list | grep -c .)" "0|2" \
    "L6: … no REVERT_HEAD, CHERRY_PICK_HEAD or sequencer, no scratch tree"
 ok "$(fm t2 status)|$(fm t2 owner)" "in_progress|leg-1" "L6: … and t2 stays claimed"
 leg close --outcome halt --reason "revert conflict on t2"
 ok "$rc|$(q 'd["status_line"]')" "0|ROLLOUT-STATUS: $RO merged=0/3 running=1 state=halted reason=\"halt: revert conflict on t2\"" "L6: close --outcome halt"
 keepline
-SESS=s2 leg begin --cwd "$R"; ok "$rc" 3 "L6: begin is exit 3 while the halt stands"; has "$err" "clear-halt" "L6: … naming clear-halt"
+SESS=s2 leg begin --cwd "$C"; ok "$rc" 3 "L6: begin is exit 3 while the halt stands"; has "$err" "clear-halt" "L6: … naming clear-halt"
 SESS=s2 leg clear-halt --reason "resolved by hand"; ok "$rc|$(logn 'halt cleared: resolved by hand')" "0|1" "L6: clear-halt logs it"
-SESS=s2 leg begin --cwd "$R"; ok "$rc|$(q 'd["inherited"]')" "0|['t2']" "L6: the next Leg inherits the halted task"
+SESS=s2 leg begin --cwd "$C"; ok "$rc|$(q 'd["inherited"]')" "0|['t2']" "L6: the next Leg inherits the halted task"
 SESS=s2 leg clear-halt --reason again; ok "$rc" 1 "L6: clear-halt with no halt standing is exit 1"
 unset CWD
 
@@ -687,27 +630,90 @@ has "$err" "this plugin's own checkout" "L8: … naming it"
 leg begin --cwd "$F"; finish t1; leg next
 ok "$(q 'd["action"]')|$(q 'd["held"]')" "stuck|[{'slug': 't2', 'why': 'note not found'}]" "L8: a missing task note is held 'note not found'"
 
+# ════ L8p: no chain works in place (ADR 0075 d4) ════════════════════════════════════════════════════════════════════
+# A note with no chain_copies: never begins. Never begun, begin names leg.py copies, which stamps it; begun (its Legs ran
+# in place), every verb a Leg runs refuses it but close's halt, stopped and stuck; a done one retires nothing.
+scen l8p; COPIES_FM=
+mkro '' $(rows cc-demo "$F" '`ext:x`' t1 t2); mkt t1; mkt t2
+snap; leg begin --cwd "$F"
+ok "$rc" 1 "L8p: begin on a never-begun note with no chain_copies: is exit 1"; same "L8p: the refused begin"
+has "$err" "chain_copies: missing" "L8p: … naming the missing key"
+has "$err" "leg.py copies --rollout $T/$RO.md" "L8p: … and leg.py copies, which stamps it"
+has "$(q 'd["status_line"]')" 'state=halted reason="chain_copies: missing' "L8p: … its halted status line"
+for v in "begin --cwd $F --dry-run" "restarted --leg 1 --pending" "land"; do
+  leg $v; ok "$rc" 1 "L8p: $v on the never-begun note is exit 1"; has "$err" "chain_copies: missing" "L8p: … $v names the key"
+done
+leg land --retire; ok "$rc" 1 "L8p: land --retire is exit 1"; has "$err" "is not done" "L8p: … the note is not done"
+leg close --outcome complete --reflection "$REFL"; ok "$rc" 1 "L8p: close --outcome complete is exit 1"
+has "$err" "no Leg has begun" "L8p: … no Leg has begun"; same "L8p: the refused verbs"
+leg status
+ok "$rc|$(q 'd["restart"]["blockedBy"].startswith("chain_copies: missing")')" "0|True" "L8p: status reads it, its restart blocked by the key"
+subst "$T/$RO.md" 'status: open' $'status: open\nstart: unattended'; leg status
+ok "$(q 'd["listed"]')|$(q 'd["unlisted"].startswith("blocked by chain_copies: missing")')" "False|True" \
+   "L8p: … stamped start: unattended, it is off the Waiting list, blocked by the key"
+leg copies
+ok "$rc|$(q 'd["stamped"]')|$(grep -A1 '^shape: serial' "$T/$RO.md" | tail -n 1)" "0|True|chain_copies: []" \
+   "L8p: leg copies stamps chain_copies: [] after shape:"
+leg status; ok "$(q 'd["listed"]')" True "L8p: … the stamped note joins the Waiting list"
+leg begin --cwd "$F"; ok "$rc|$(q 'd["leg"]')" "0|1" "L8p: … and Leg 1 begins"
+# begun: Leg 1 lost holding t1, Leg 2 open in this session, so claim --inherit of t1 is next
+scen l8p1; COPIES_FM=
+mkro '' $(rows cc-demo "$F" '`ext:x`' t1 t2); mkt t1; mkt t2
+hlog "Leg 1 began: leg-1 session s0 in cc-demo from $F"; hclaim t1 1
+hlog "Leg 1 closed: lost (taken over by Leg 2)" "Leg 2 began: leg-2 session s1 in cc-demo from $F; took over from Leg 1"
+snap; cp "$T/t1.md" "$TMP/snap-t1"
+for v in 'next' 'wait --task t1 --for 0' 'claim --task t1 --inherit' 'claim --task t2' 'smoke --task t1 --result pass' \
+         'file-fix --target t1 --cause own --evidence x' 'security --task t1' 'done --task t1 --verify pass' \
+         'set-aside --task t1 --reason x' 'set-aside --task t2 --reason x' 'land' 'copies' "begin --cwd $F --take-over" \
+         "begin --cwd $F --resume 2" 'restarted --leg 3 --pending' 'close --outcome complete --reflection "$REFL"' \
+         'close --outcome handoff'; do
+  eval "leg $v"; ok "$rc" 1 "L8p: $v on a note whose Legs ran in place is exit 1"; has "$err" "ran in place" "L8p: … $v says so"
+done
+same "L8p: the refused Leg verbs"; cmp -s "$T/t1.md" "$TMP/snap-t1"; ok "$?" 0 "L8p: … and t1 is byte-identical"
+leg land --retire; ok "$rc" 1 "L8p: land --retire is exit 1"; has "$err" "is not done" "L8p: … the note is not done"
+leg close --outcome stuck --dry-run; ok "$rc" 0 "L8p: close --outcome stuck works: the open Leg's way out"
+leg close --outcome stopped --reason x --dry-run; ok "$rc" 0 "L8p: … and stopped"
+leg close --outcome halt --reason x
+ok "$rc|$(q 'd["status_line"]')" "0|ROLLOUT-STATUS: $RO merged=0/2 running=0 state=halted reason=\"halt: x\"" "L8p: … and halt, with its status line"
+leg status; ok "$rc" 0 "L8p: status reads it"
+leg next; ok "$rc" 1 "L8p: every Leg closed, next is exit 1"; has "$err" "every Leg is closed" "L8p: … every Leg is closed"
+leg begin --cwd "$F"; ok "$rc" 1 "L8p: … and begin is exit 1"; has "$err" "ran in place" "L8p: … its Legs ran in place"
+# a done note with no chain_copies: has no Chain copy to retire
+scen l8p2; COPIES_FM=
+mkro '' $(rows cc-demo "$F" '`ext:x`' t1); mkt t1 'completed: 2026-10-20'; subst "$T/t1.md" 'status: open' 'status: done'
+subst "$T/$RO.md" 'status: open' 'status: done'
+hlog "Leg 1 began: leg-1 session s1 in cc-demo from $F" "Leg 1 done [[t1]] (verify none)" "Leg 1 closed: chain complete"
+snap; leg land --retire
+ok "$rc|$(q 'd["retired"]')|$(q '"inPlace" in d')" "0|[]|False" "L8p: a done note: land --retire is exit 0, retiring nothing"
+same "L8p: land --retire"
+leg land; ok "$rc" 1 "L8p: … a plain land is exit 1"; has "$err" "is complete" "L8p: … it is complete"
+hasnt "$err" "ran in place" "L8p: … never the in-place line"
+leg file-followup --title x --why y; ok "$rc" 0 "L8p: … and file-followup files its task, as before"
+
 # ════ L9: an exported GIT_DIR does not redirect leg.py ══════════════════════════════════════════════════════════════
-scen l9
-R="$S/r"; mkrepo "$R" https://github.com/o/r9.git
+cscen l9
+R="$S/r"; mkrepo "$R" https://github.com/o/r9.git; C="$S/chains/r-$RO"
 X=$(mktemp -d "$TMP/throwaway.XXXXXX"); git init -q "$X"; echo x > "$X/x"; git -C "$X" add -A; git -C "$X" commit -qm x
 mkro '' "t1~cc-r~$R~\`repo:$R\`"; mkt t1
-LEGENV="GIT_DIR=$X/.git GIT_WORK_TREE=$X" CWD="$R" leg begin --cwd "$R"; ok "$rc" 0 "L9: begin under an exported GIT_DIR"
-LEGENV="GIT_DIR=$X/.git GIT_WORK_TREE=$X" CWD="$R" leg claim --task t1
-ok "$(fm t1 leg_base)" "[\"$R@$(git -C "$R" rev-parse HEAD)\"]" "L9: leg_base names the row's checkout, not the GIT_DIR"
+LEGENV="GIT_DIR=$X/.git GIT_WORK_TREE=$X" CWD="$R" leg copies; ok "$rc|$(git -C "$C" symbolic-ref HEAD)" "0|refs/heads/chain/$RO" \
+  "L9: copies under an exported GIT_DIR makes the row's checkout's copy"
+LEGENV="GIT_DIR=$X/.git GIT_WORK_TREE=$X" CWD="$C" leg begin --cwd "$C"; ok "$rc" 0 "L9: begin under an exported GIT_DIR"
+LEGENV="GIT_DIR=$X/.git GIT_WORK_TREE=$X" CWD="$C" leg claim --task t1
+ok "$(fm t1 leg_base)|$(git -C "$X" worktree list | grep -c .)" "[\"$C@$(git -C "$C" rev-parse HEAD)\"]|1" \
+  "L9: leg_base names the row's copy, not the GIT_DIR, which gained no worktree"
 
 # ════ L10: the close-out landing under a Leg (the S9 regression) ════════════════════════════════════════════════════
-scen l10
-R="$S/r"; mkrepo "$R" git@github.com:o/r10.git; export CWD="$R"
+cscen l10
+R="$S/r"; mkrepo "$R" git@github.com:o/r10.git; C="$S/chains/r-$RO"; export CWD="$C"
 mkro '' "t1~cc-r~$R~\`repo:$R\`"; mkt t1
-leg begin --cwd "$R"; leg claim --task t1; tcommit "$R" t1 a.txt "t1 a"
-mkdir -p "$R/docs/reviews"
-printf -- '---\nrepo: %s\nhead: %s\nmode: code\neffort: xhigh\nstatus: pending\n---\n\nfindings\n' "$R" "$(git -C "$R" rev-parse --short=7 HEAD)" > "$R/docs/reviews/x.md"
-git -C "$R" add -A; git -C "$R" commit -qm "📝 docs(review): fresh-review findings"
-subst "$R/docs/reviews/x.md" 'status: pending' 'status: consumed'
-leg done --task t1 --verify pass --review "$R/docs/reviews/x.md" --cwd "$R"; ok "$rc" 0 "L10: done with the in-repo review doc"
-leg close --outcome stopped --reason "end of the session" --cwd "$R"
-ok "$rc|$(q "'$R' in d['commit_only']")" "0|True" "L10: commit_only lists the chain checkout"
+CWD="$R" leg copies; leg begin --cwd "$C"; leg claim --task t1; tcommit "$C" t1 a.txt "t1 a"
+mkdir -p "$C/docs/reviews"
+printf -- '---\nrepo: %s\nhead: %s\nmode: code\neffort: xhigh\nstatus: pending\n---\n\nfindings\n' "$C" "$(git -C "$C" rev-parse --short=7 HEAD)" > "$C/docs/reviews/x.md"
+git -C "$C" add -A; git -C "$C" commit -qm "📝 docs(review): fresh-review findings"
+subst "$C/docs/reviews/x.md" 'status: pending' 'status: consumed'
+leg done --task t1 --verify pass --review "$C/docs/reviews/x.md" --cwd "$C"; ok "$rc" 0 "L10: done with the in-repo review doc"
+leg close --outcome stopped --reason "end of the session" --cwd "$C"
+ok "$rc|$(q "'$C' in d['commit_only']")" "0|True" "L10: commit_only lists the chain's copy"
 has "$(q 'd["status_line"]')" 'state=halted reason="stopped: end of the session"' "L10: close --outcome stopped"; keepline
 unset CWD
 
@@ -1005,7 +1011,7 @@ ok "$(q 'd["chain"]')|$(q 'd["hold"]["scope"]')|$(q 'd["restart"]["blockedBy"]')
    "L14: handed back, the chain reads ready and reclaims its whole claim; nothing blocks Leg 2"
 # Another chain, scheduled on vault:Work/Projects/A while this one was stuck
 B=other-rollout-2026-10-21
-{ printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nshape: serial\nprojects:\n  - "[[Other]]"\n'
+{ printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nshape: serial\nchain_copies: []\nprojects:\n  - "[[Other]]"\n'
   printf -- 'surfaces:\n  - "vault:Work/Projects/A"\n---\n\n## Notes\n\nA chain.\n\n## Queue\n\n| # | Task | Launch | Surfaces |\n|---|---|---|---|\n'
   printf -- '| 1 | [[u1\\|u1]] | `cc-demo` from `%s` | `vault:Work/Projects/A` |\n' "$F"; } > "$T/$B.md"
 printf -- '---\ntags: [task]\nstatus: open\nrollout: "[[%s]]"\n---\n\n## Notes\n\nDo u1.\n' "$B" > "$T/u1.md"
@@ -1108,20 +1114,20 @@ ok "$(q 'd["chain"]')|$(q 'd["hold"]["scope"]')|$(q 'd["hold"]["held"]')|$(q 'd[
    "stuck|whole|['vault:Work/Projects/A']|['vault:Work/Projects/A']" "L14h: a stuck chain whose ## Queue has no rows holds its whole claim"
 ok "$(q 'd["hold"]["warn"]')" "chain stuck, but its ## Queue has no rows: it holds its whole claim" "L14h: … with its warn"
 # ════ L15: stamp_bases, one base per checkout the row works, and the hold's order fields (ADR 0067 d2, d4) ═════════
-scen l15
-R="$S/r"; mkrepo "$R" https://github.com/o/r15.git; export CWD="$R"
+cscen l15
+R="$S/r"; mkrepo "$R" https://github.com/o/r15.git; C="$S/chains/r-$RO"; export CWD="$C"
 mkro '' "t1~cc-r~$R~\`repo:$R//a.txt\`" "t2~cc-r~$R~\`ext:x\` \`vault:Work/Projects/A\`"; mkt t1; mkt t2
-leg status
+CWD="$R" leg copies; leg status
 ok "$(q 'd["hold"]["began"]')|$(q 'd["hold"]["open"]')" "None|None" "L15: before Leg 1 the hold has no began stamp and no open Leg"
-leg begin --cwd "$R"; ok "$rc" 0 "L15: begin"
+leg begin --cwd "$C"; ok "$rc" 0 "L15: begin"
 leg status
 ok "$(q 'd["hold"]["began"]')|$(q 'd["hold"]["open"]')" "$NOW|{'n': 1, 'folder': '$R'}" "L15: status's hold carries the first began stamp and the open Leg"
-base=$(git -C "$R" rev-parse HEAD)
+base=$(git -C "$C" rev-parse HEAD)
 leg claim --task t1
-ok "$rc|$(fm t1 leg_base)" "0|[\"$R@$base\"]" "L15: a claim on a row whose cell holds a file token stamps its checkout"
-leg done --task t1 --verify pass; ok "$rc" 0 "L15: done t1"
+ok "$rc|$(fm t1 leg_base)" "0|[\"$C@$base\"]" "L15: a claim on a row whose cell holds a file token stamps its checkout's copy"
+leg done --task t1 --verify pass --cwd "$C"; ok "$rc" 0 "L15: done t1"
 leg claim --task t2
-ok "$rc|$(fm t2 leg_base)" "0|[\"$R@$base\"]" "L15: a row with only ext: and vault tokens, launched in a checkout, stamps that checkout"
+ok "$rc|$(fm t2 leg_base)" "0|[\"$C@$base\"]" "L15: a row with only ext: and vault tokens, launched in a checkout, stamps that checkout's copy"
 scen l15v
 git -C "$V" commit -q --allow-empty -m vault; export CWD="$V"
 mkro '' "t1~cc-v~$V~\`ext:x\`"; mkt t1
@@ -1187,6 +1193,9 @@ snap; leg copies
 ok "$rc" 1 "L16a: a malformed chain_copies: is refused (exit 1)"; has "$err" "chain_copies: " "L16a: … naming the key"
 same "L16a: a malformed chain_copies:"
 ok "$(test -e "$C" && echo y || echo n)" n "L16a: … and nothing is made"
+CWD="$R" THREAD_LEG_RECHECK_TIMEOUT=0.001 THREAD_LEG_RECHECK_RETRY=0.001 leg begin --cwd "$R"
+ok "$rc" 1 "L16a: … and begin refuses it (exit 1) ahead of its surface re-check, here never answering (a begin wait's exit 3)"
+has "$(q 'd["status_line"]')" 'state=halted reason="chain_copies: ' "L16a: … the key in its status line"
 # refusals: one repository twice (a primary and its linked worktree), this plugin's own checkout, the chain branch checked
 # out in another worktree (the copy deleted, the branch then checked out in the primary); each the note unwritten
 cscen l16a3
@@ -1360,22 +1369,34 @@ has "$err" "[[t1]] changed $C2, not this Leg's checkout $C" "L16h: … not this 
 unset CWD
 
 # ════ L16i: Complete files the land follow-on: merge the chain branch into the primary's default branch ════════════
-# icomplete <name> [checkout branch] [origin URL] — a one-task copy chain in $R, worked in the copy, then Complete
-# (leg land never reads land.sh's route, so any origin lands)
+# icomplete <name> [checkout branch] [origin URL] — a one-task copy chain in $R, worked in the copy, $HOOK_CMD run, then
+# landed, $LAND_CMD run, then Complete (leg land never reads land.sh's route, so any origin lands)
 icomplete() {
   cscen "$1"; R="$S/r"; crepo "$R" "${3:-https://github.com/o/$1.git}"; C="$S/chains/r-$RO"; export CWD="$C"
   mkro '' "t1~cc-r~$R~\`repo:$R//a.txt\`"; mkt t1
   [ -z "${2:-}" ] || git -C "$R" checkout -qb "$2"
   CWD="$R" leg copies; leg begin --cwd "$C"; work "$C" t1 c.txt "t1 work"
+  [ -z "${HOOK_CMD:-}" ] || eval "$HOOK_CMD"
   snap; leg close --outcome complete --cwd "$C" --reflection "$REFL"; ok "$rc" 1 "$1: complete refuses t1 unlanded"
   has "$err" "[[t1]] is not on master in $R: run leg.py land first" "$1: … naming the land"; same "$1: a refused complete"
   leg land; ok "$rc|$(q 'd["lands"][0]["state"]')" "0|landed" "$1: land"
+  [ -z "${LAND_CMD:-}" ] || eval "$LAND_CMD"
   leg close --outcome complete --cwd "$C" --reflection "$REFL"; ok "$rc" 0 "$1: complete"
   A="$T/Archive/Rollouts/$RO.md"; FU="$T/demo-followup-land-chain-2026-10-20.md"
 }
-icomplete l16i
+# (the vault given a GitHub origin and a commit ahead of it; an untrailered docs(review) commit and a close-out in the copy)
+HOOK_CMD='git -C "$V" add -A; git -C "$V" commit -qm vault; git -C "$V" remote add origin https://github.com/o/vault.git
+  git -C "$V" update-ref refs/remotes/origin/master HEAD; pcommit "$V" extra.md extra "vault ahead"
+  pcommit "$C" docs/reviews/x.md x "📝 docs(review): fresh-review findings"
+  pcommit "$C" THREAD.md closed "📝 docs(thread): close-out"' icomplete l16i
 has "$(cat "$FU")" "- \`$C\` (\`chain/$RO\` of \`$R\`): \`chain/$RO\` is already on \`master\`: open a PR from them, or push them" \
    "L16i: landed, the land follow-on files only the origin half"
+hasnt "$(cat "$FU")" "docs(review)" "L16i: … never the untrailered docs(review) commit"
+hasnt "$(cat "$FU")" "docs(thread)" "L16i: … nor the close-out commit"
+hasnt "$(cat "$FU")" "$V" "L16i: … and never the vault, GitHub origin and ahead"
+ok "$(grep -c 'Chain commits:' "$A")" 1 "L16i: one Chain commits line: the vault is no chain checkout"
+has "$(cat "$A")" "- → [[demo-followup-land-chain-2026-10-20]]: land the chain's commits" "L16i: … a Post-rollout pointer"
+has "$(cat "$A")" "Leg 1 follow-on [[demo-followup-land-chain-2026-10-20]] (land)" "L16i: … and the log line"
 hasnt "$(cat "$FU")" "merge \`chain/$RO\` into" "L16i: … with no merge lead-in"
 hasnt "$(cat "$FU")" "worktree remove" "L16i: … and no worktree remove tail (land --retire does it)"
 hasnt "$(cat "$FU")" "Chain copy, not yet on" "L16i: … nor the copy's old parenthesis"
@@ -1389,14 +1410,25 @@ has "$(cat "$A")" "- Chain commits: $C (chain/$RO of $R): all on master, 1 not o
 icomplete l16i4 '' "$TMP/l16i4-origin.git"
 ok "$(test -f "$FU" && echo y || echo n)" n "L16i: a primary with no GitHub origin, all on master: nothing filed"
 has "$(cat "$A")" "- Chain commits: $C (chain/$RO of $R): all on master; not landed: no GitHub origin, nothing filed" "L16i: … and its Chain commits line"
+# origin/master given the landed commits after the land: nothing is left to file, landable or held on w (P36-17)
+for row in "l16i5||all on master and origin/master" "l16i6|w|all on master; not landed: on w, not master, nothing filed"; do
+  IFS='|' read -r name br tail <<< "$row"
+  LAND_CMD='git -C "$R" update-ref refs/remotes/origin/master master' icomplete "$name" "$br"
+  ok "$(test -f "$FU" && echo y || echo n)" n "L16i: origin/master already holds the chain's commits (${br:-landable}): nothing filed"
+  has "$(cat "$A")" "- Chain commits: $C (chain/$RO of $R): $tail" "L16i: … its Chain commits line: $tail"
+done
 # control: chain/$RO merged into master by hand, then a stuck route (the primary detached): a stuck route cannot say what
-# origin has, so every chain commit is still filed, as in place
+# origin has, so every chain commit is still filed
 cscen l16i3
 R="$S/r"; crepo "$R" https://github.com/o/l16i3.git; C="$S/chains/r-$RO"; export CWD="$C"
 mkro '' "t1~cc-r~$R~\`repo:$R//a.txt\`"; mkt t1
 CWD="$R" leg copies; leg begin --cwd "$C"; work "$C" t1 c.txt "t1 work"; t1sha=$(git -C "$C" rev-parse HEAD)
 git -C "$R" merge -q --no-edit "chain/$RO"; git -C "$R" checkout -q --detach
 ok "$(git -C "$R" merge-base --is-ancestor "$t1sha" master && echo y)" y "L16i: control setup: t1's commit is on master"
+subst "$T/$RO.md" "chain_copies: [\"$R -> $C\"]" "chain_copies: []"
+snap; leg close --outcome complete --cwd "$C" --reflection "$REFL"; ok "$rc" 1 "L16i: its pair removed by hand, complete refuses"
+has "$err" "a row's leg_base names $C, which is no Chain copy in chain_copies: fix the note" "L16i: … naming the top"
+same "L16i: the refused complete"; subst "$T/$RO.md" "chain_copies: []" "chain_copies: [\"$R -> $C\"]"
 leg close --outcome complete --cwd "$C" --reflection "$REFL"; ok "$rc" 0 "L16i: complete after a hand merge, on a stuck route"
 A="$T/Archive/Rollouts/$RO.md"; FU="$T/demo-followup-land-chain-2026-10-20.md"
 ok "$(test -f "$FU" && echo y || echo n)" y "L16i: control: the land follow-on is still filed"

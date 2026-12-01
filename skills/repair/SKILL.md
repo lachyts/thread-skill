@@ -49,8 +49,9 @@ Reads/writes `~/repos/obsidian/Work/Tasks/`, makes `gh`/`git` calls against the 
 note under `Work/Tasks/` (Archive included) and the Project root's git, read-only and never fetched. Merges only
 ever happen through execute's merge step (`merge-task.sh`). On a serial chain (§ 7) it runs `leg.py status`
 (read-only), `leg.py restarted` and, on Lachy's word, `leg.py clear-halt`. These are the only Leg-log writes it makes,
-under leg.py's lock. On a `chain copy missing` restart blocker it also runs `leg.py copies`, which remakes the Chain copy
-and writes at most the note's `chain_copies:` (ADR 0067 d2). On the Chorus Stage its restart is
+under leg.py's lock. On a `chain copy missing` restart blocker, or a never-begun note's missing `chain_copies:`, it also
+runs `leg.py copies`, which remakes the Chain copy (or makes them) and writes at most the note's `chain_copies:` (ADR
+0067 d2, ADR 0075 d4). On the Chorus Stage its restart is
 `leg.py restarted --listed`, which lists the chain on the Waiting list (stamping `start: unattended`) instead of starting it (ADR 0076
 d4, d6). It also runs the task-note verbs `approve-gates`, `record-answer`, `hand-back` and `defer`, a
 read-only `git status --porcelain` in the chain's checkouts, and the Chorus Stage's `list_sessions` and
@@ -984,8 +985,15 @@ Leg's Session on the Stage, so `list_sessions` alone cannot tell this case. Othe
    - `restart Leg N (<how>)` → only with `--replace` in step 2, after its own check: for `started` (its id is
      `restarted.started`), `list_sessions` shows that id gone; for `pending` or `manual`, Lachy says it never started.
      With `restart.takeOver`, (d)'s evidence for Leg K too, and the prompt is the take-over form.
-   - `chain_copies: <why>: fix the note` → report it, and stop: the note's `chain_copies:` is malformed, and only a
-     hand fix of that line (Lachy's) makes the chain readable again.
+   - `chain_copies: <why>: fix the note` → report it, and stop, save when the `<why>` names `leg.py copies --rollout
+     <note>`: a note no Leg has begun, never given its Chain copies (no serial chain works in place, ADR 0075 d4).
+     Then run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/leg.py copies --rollout <rollout-note>`, which
+     stamps the note's `chain_copies:`: on exit 0 read `leg.py status` again and take the restart by its new
+     `restart.blockedBy`; on a non-zero exit report its `error`, and stop. A `<why>` that says `ran in place` is
+     reported, and repair stops: its Legs ran in place, which is retired, and the remedy is Lachy's, to drop the note
+     and schedule its unfinished tasks again, or restore the line if it was removed by hand; never run `leg.py copies`
+     on it. Any other `<why>` is a malformed `chain_copies:`, and only a hand fix of that line (Lachy's) makes the
+     chain readable again.
    - `chain copy missing: <C> (leg.py copies --rollout <note> remakes it)` → the Leg's Chain copy is gone (ADR 0067
      d2). Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/leg.py copies --rollout <rollout-note>`: it remakes
      the copy on its `chain/<rollout>` branch, its commits kept, and writes at most the note's `chain_copies:`. Exit 0 → re-read
@@ -1130,7 +1138,7 @@ and the Leg that completes it sends the Clean-up archive.
   dependant left in the queue would wait on a task that no longer runs. On a serial
   chain the closure is `leg.py status`'s `dependants` (§ 7 (b)).
 - **Don't run a serial chain's Legs.** § 7 runs only `leg.py status`, `leg.py restarted` (its `--listed` form on the
-  Chorus Stage), `leg.py clear-halt` (his word only), `leg.py copies` (on a `chain copy missing` blocker), `approve-gates`, `record-answer`, `hand-back` and `defer` (with its dependants), and the Chorus Stage's
+  Chorus Stage), `leg.py clear-halt` (his word only), `leg.py copies` (on a `chain copy missing` blocker, or a never-begun note's missing `chain_copies:`), `approve-gates`, `record-answer`, `hand-back` and `defer` (with its dependants), and the Chorus Stage's
   `list_sessions`, `create_thread` and `message_companion` (`want: archive` only, § 7's **A chain repair drops**). Never `leg.py begin`, `claim`, `done`, `close`, `set-aside`, `smoke`,
   `file-fix`, `handed`, `file-followup` or `land`; no Workflow, `next`, `resume` or hand-off loop; no hand edit of the Leg log
   or the frontmatter, and no `## Notes` line; and never take over a session `list_sessions` shows present, without

@@ -2942,7 +2942,7 @@ ok "$out" "['cc', 'u1']" "W3: the first unreadable note raises from _scan, in wa
 # so the fallback is the Trickle, 2), and no boot or wake of the Mac (a lease lapses on its own stamp alone). wj <expr>
 # reads $out's JSON as d.
 WNOW=2026-11-08T10:00:00+00:00
-UN=$'\nstart: unattended'
+UN=$'\nstart: unattended\nchain_copies: []'   # stamped, and a vault-only chain's key: no chain works in place (ADR 0075 d4)
 wl() { HOME="$S/home" THREAD_MACHINE_TIMES='{}' python3 "$CHECK" waiting --tasks-dir "$T" --now "$WNOW" "$@" > "$S.out" 2> "$S.err"; rc=$?; out=$(cat "$S.out"); err=$(cat "$S.err"); }
 wj() { python3 -c 'import json, sys; d = json.loads(sys.argv[1]); print(eval(sys.argv[2]))' "$out" "$1"; }
 # capf <capacity> [written_at] — Chorus's capacity.json in $S/home (capacity_max: the built-in 6)
