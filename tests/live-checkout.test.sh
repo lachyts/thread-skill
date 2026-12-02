@@ -10,13 +10,15 @@
 # and lc_ahead_content's records. Origins are
 # git@github.com:<o>/<r>.git, served from $SRV/<o>/<r>.git by tests/fixtures/land/fake-ssh.sh on PATH as `ssh`, with
 # GIT_SSH_COMMAND unset, so the ssh rule is what reaches it. Hermetic: HOME and every path live under mktemp; commits
-# carry an inline identity; global/system git config is ignored; never the network.
+# carry an inline identity; global/system git config is ignored; never the network. GIT_TERMINAL_PROMPT is unset too:
+# a caller that already exports it (baseline-capture.py runs the verifier under engine-snapshot.py's git_env) would
+# hide it from LC8's list of the names the ssh rule adds.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . tests/lib/assert.sh
 . tests/lib/proc-group.sh
 unset $(git rev-parse --local-env-vars)
-unset GIT_SSH_COMMAND GIT_SSH CDPATH
+unset GIT_SSH_COMMAND GIT_SSH GIT_TERMINAL_PROMPT CDPATH
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 root=$(pwd -P)
 LC="$root/skills/_shared/scripts/live-checkout.sh"
