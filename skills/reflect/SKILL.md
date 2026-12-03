@@ -200,7 +200,8 @@ headlines first (ADR 0037 d1), then the Guardrails:
   Lachy, then each task's acts (`tasks[].acts`: a Recorded answer, a sign-off, a retry hand-back, a merge hold, a RACE
   decision), the tally by kind, and what was not counted (`notCounted`: Standing approvals, automatic hand-backs, green
   RACE re-verifies, automatic closes: a task the engine closed because landed work replaces it whole, ADR 0086, an
-  undone one included; a closed task is no landed task). Show the baseline's rate (`handsOff.baseline`), or "none (a v1 line)" when the flags say the
+  undone one included; a closed task is no landed task; and Upkeep's signatures, `upkeepSignOff`: a sign-off Chorus's
+  Upkeep gave for him on his standing word, ADR 0034's 2026-12-04 amendment). Show the baseline's rate (`handsOff.baseline`), or "none (a v1 line)" when the flags say the
   baseline is a v1 line.
 - **Quality**, the second headline: `escapes.count` Escapes of `escapes.landed` landed tasks, `headline.quality`, and
   `escapes.bySource` (fixes, reverts, reviews), with each escaped task's evidence verbatim (the `fixes:` note, the
@@ -539,7 +540,8 @@ For each rollout, read its `friction` items, of ten kinds (`ask`, `set-aside`, `
   `closed: halted:` line gives), such as a `--revert` that could not run (`skills/execute/legs.md` § The task loop). A
   `set-aside` (its `leg`, its leg.py `status`) is traced to `skills/execute/legs.md` § The task loop (a gate under
   *Gates, before any write*, else *Done or set aside*) or to `skills/execute/legs.md` § Preflight (an MCP namespace
-  that did not answer), and by its `movedBy` to what moved it on: a record act, or `unrecorded` when a later Leg
+  that did not answer), and by its `movedBy` to what moved it on: a record act (`gate-signed (upkeep)` is Chorus's
+  Upkeep signing for him, no act of his), or `unrecorded` when a later Leg
   picked it up (`mover`) with none, read as a parallel unrecorded set-aside is (below). A `restart` is repair § 7
   starting a Leg that no hand-over started, one item per restart, not per line: its step 2 `pending` line and the
   step 3 `started` or step 4 `manual` line after it read as one, at the `pending` line's stamp, and its `how` is the

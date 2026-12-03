@@ -99,9 +99,11 @@ Headlines (ADR 0037 d1: two, and Lachy settles any trade between them; there is 
   with no act from Lachy between the run's start (the record's first slot-taken, else its first line) and the task's
   first `merged` in the window; an act before --since counts for a task that lands inside it. Read only from the Run
   record events the verbs write (run_record.py's "Human acts"), never from task notes. Acts: `answer-recorded`
-  (answer), `gate-signed` standing=false (signOff), `handed-back` via=retry (retry), any merge hold, a paired
-  `hold-started` hold=merge (mergeHold), and `race-decided` (raceDecided). Not counted (`notCounted`): `gate-signed`
-  standing=true (standingApproval: the Standing approval), `handed-back` via=descope and `auto-retry`
+  (answer), `gate-signed` standing=false and not by=upkeep (signOff), `handed-back` via=retry (retry), any merge hold, a
+  paired `hold-started` hold=merge (mergeHold), and `race-decided` (raceDecided). Not counted (`notCounted`):
+  `gate-signed` standing=true (standingApproval: the Standing approval), `gate-signed` by=upkeep (upkeepSignOff, p60-2,
+  ADR 0034's 2026-12-04 amendment: Chorus's Upkeep signing for him on his standing word, approve-gates --upkeep-note,
+  counted inside the same window as an act), `handed-back` via=descope and `auto-retry`
   (automaticHandBack), a landed task with a race hold and no `race-decided` (raceReverified: the RACE procedure
   opens the hold on every merge-task exit 5, and a green re-verify's mark-done ends it with no decision), and each
   `auto-close` from the run's start to until (automaticClose, p60-1, ADR 0086: the engine closed a task landed work
@@ -391,7 +393,8 @@ Output: one JSON object (stdout, or --out F): rollout, repo, host, window{since,
 partial}, runningTime{hours, excluded[{kind, start, end, hours, why}], excludedHours{kind: hours}}, merges, escapes
 (escapes.py's block: count, landed, quality, partial, bySource, reviewDocs, reviewTrees, tasks, sources, ref, excluded),
 throughput, handsOff{rate, landed, handsOff, tasks[{task, acts[{kind, at, detail}]}], byKind{answer, signOff,
-retry, mergeHold, raceDecided}, notCounted{standingApproval, automaticHandBack, raceReverified, automaticClose},
+retry, mergeHold, raceDecided}, notCounted{standingApproval, automaticHandBack, raceReverified, automaticClose,
+upkeepSignOff},
 baseline}, slots,
 lane, guardrails{throughput{value, runningHours, tasks, allowanceHours, bound, baseline, breached}, tokensPerMerge,
 setAsideRate, conflictRate, quotaStalls, reviewChurn{value | "unknown", bound "<=N%", baseline, breached,
@@ -549,7 +552,7 @@ def human_act(kind, d):
         how = [x for x in (d.get("form"), "raise %s" % d["raise"] if d.get("raise") else None,
                            "pr" if d.get("pr") is True else None) if x]
         return "answer", "%s answer%s" % (d.get("answerKind"), " (%s)" % "; ".join(how) if how else "")
-    if kind == "gate-signed" and d.get("standing") is not True:
+    if kind == "gate-signed" and d.get("standing") is not True and d.get("by") != "upkeep":
         return "signOff", "%s gate(s) signed off" % d.get("gates")
     if kind == "handed-back" and d.get("via") == "retry":
         return "retry", "handed back with no answer (%s arm)" % d.get("arm")
@@ -1886,7 +1889,8 @@ class Score:
                 first[task] = t
         landed = sorted(first)
         acts = {task: [] for task in landed}
-        not_counted = {"standingApproval": 0, "automaticHandBack": 0, "raceReverified": 0, "automaticClose": 0}
+        not_counted = {"standingApproval": 0, "automaticHandBack": 0, "raceReverified": 0, "automaticClose": 0,
+                       "upkeepSignOff": 0}
         decided = set()
 
         def inside(task, t):
@@ -1903,6 +1907,8 @@ class Score:
                 continue
             if kind == "gate-signed" and d.get("standing") is True:
                 not_counted["standingApproval"] += 1
+            elif kind == "gate-signed" and d.get("by") == "upkeep":   # p60-2: Upkeep signing for him, no act
+                not_counted["upkeepSignOff"] += 1
             elif kind == "auto-retry" or (kind == "handed-back" and d.get("via") == "descope"):
                 not_counted["automaticHandBack"] += 1
             elif kind == "race-decided":

@@ -337,6 +337,69 @@ ok "$rc|$(fm a status)" "0|status: in_progress" "approve-gates: a set-aside line
 has "$out" "WARN: a: the Integration log's last line is set-aside but the note has no pr:" "approve-gates: warns that it cannot integrate"
 ok "$(fm a ready)" "<none>" "approve-gates: no ready: without a PR"
 
+# ── approve-gates --upkeep-note: Chorus's Upkeep signs for him (p60-2, ADR 0034's 2026-12-04 amendment) ─────────
+# repair § 3b's *On its answer.*: a `Sign off` whose note starts `Signed by Chorus (Upkeep) for Lachy` is the bare
+# sign-off with its signer marked (the suffix, one ## Notes line, the stdout). A spend, an irreversible thing, a
+# kind-less line, a bounce or a ## Needs you refuses the task whole: exit 1, the note byte-identical.
+UN='Signed by Chorus (Upkeep) for Lachy, on his standing word of 2026-11-09 that Upkeep signs a rollout sign-off whose effect can be undone.'
+UG='irreversible: merge the config change into the Stage'
+agu() { out=$(python3 "$SCRIPT" approve-gates --tasks "$1" --tasks-dir "$D" --date 2026-10-02 --now 2026-10-03T09:00:00Z "${@:2}" 2>&1); rc=$?; }
+pend() {  # pend <slug> <gate>...: a gate-pending note with these pending lines
+  local s=$1; shift; mkt "$s" gate-pending
+  { printf '\n## Gated inputs (awaiting sign-off)\n\n'; for g in "$@"; do printf -- '- %s\n' "$g"; done; } >> "$D/$s.md"
+}
+upnotes() { grep -c 'gates signed by Chorus (Upkeep) for Lachy' "$D/$1.md"; }
+scen upkeep
+mkro
+pend u "$UG"; pend b "$UG"
+agu u --upkeep-note "$UN"
+ok "$rc" 0 "upkeep U1: exits 0"
+has "$(body u)" "- $UG (approved 2026-10-02, signed by Upkeep for Lachy)" "upkeep U1: the gate is under ## Approved gates, its signer marked"
+ok "$(upnotes u)" 1 "upkeep U1: one ## Notes line names Upkeep's signing"
+has "$(awk '/^## Notes/{on=1; next} /^## /{on=0} on' "$D/u.md")" "- 2026-10-02 gates signed by Chorus (Upkeep) for Lachy: 1 gate(s), answering repair's sign-off question" "upkeep U1: … under ## Notes"
+has "$out" "u: 1 gate(s) approved (signed off 2026-10-02 by Upkeep for Lachy) -> status in_progress" "upkeep U1: stdout names Upkeep"
+agu b
+ok "$(fm u status)|$(fm u gates_signed)" "$(fm b status)|$(fm b gates_signed)" "upkeep U1: the same route as a bare sign-off"
+ok "$(upnotes b)" 0 "upkeep U1: a bare sign-off writes no Upkeep line"
+snap=$(cat "$D/u.md")
+agu u --upkeep-note "$UN"
+ok "$rc|$(cat "$D/u.md")" "0|$snap" "upkeep U1: a re-run is a no-op, no second ## Notes line"
+has "$out" "already approved [no-change]" "upkeep U1: a re-run says already approved"
+ok "$(python3 - "$HERE/../../_shared/scripts/gated_inputs.py" "$SCRIPT" "$(grep -m1 'signed by Upkeep for Lachy)' "$D/u.md")" <<'PY'
+import importlib.util, sys
+def load(name, p):
+    spec = importlib.util.spec_from_file_location(name, p); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+gi, rr = load("gi", sys.argv[1]), load("rr", sys.argv[2])
+print(gi.approved_date(sys.argv[3]), "|", rr.GATE_ANNOT_RE.sub("", sys.argv[3]))
+PY
+)" "2026-10-02 | - $UG" "upkeep U1: approved_date() reads its date and GATE_ANNOT_RE strips the suffix"
+# U2-U5: each refusal exits 1 and leaves the note byte-identical; the error names the fence and the gate.
+pend r "$UG"
+before=$(cat "$D/r.md")
+agu r --upkeep-note "Signed by Lachy"
+ok "$rc|$(cat "$D/r.md")" "1|$before" "upkeep U2: a note without Upkeep's prefix is refused, nothing written"
+agu r --standing --rollout "$D/ro.md" --upkeep-note "$UN"
+ok "$rc|$(cat "$D/r.md")" "1|$before" "upkeep U3: --standing with --upkeep-note is refused, nothing written"
+refused() {  # refused <case> <slug> <what the error names>
+  local s=$2 b; b=$(cat "$D/$s.md"); agu "$s" --upkeep-note "$UN"
+  ok "$rc|$(cat "$D/$s.md")" "1|$b" "upkeep $1: refused, the note unchanged"
+  has "$out" "$3" "upkeep $1: the error names $3"
+}
+pend f 'irreversible: force-push the branch'
+refused U4a f force-push
+pend sp 'spend: a paid API — cap USD 5'
+refused U4b sp 'a spend gate: spend: a paid API — cap USD 5'
+pend ny "$UG"; printf '\n## Needs you\n\nWhich card?\n' >> "$D/ny.md"
+refused U5-needs-you ny '## Needs you'
+pend bo "$UG"; printf '\n## Gate bounce (awaiting sign-off)\n\nthe plan judge bounced it\n' >> "$D/bo.md"
+refused U5-bounce bo '## Gate bounce'
+pend kl 'merge the config change'
+refused U5-kindless kl 'names no gate kind: merge the config change'
+pend ok1 "$UG"
+before=$(cat "$D/f.md")
+agu ok1,f --upkeep-note "$UN"
+ok "$rc|$(fm ok1 status)|$(cat "$D/f.md")" "1|status: in_progress|$before" "upkeep U6: one slug refused, the other still signed, exit 1"
+
 # ── reconcile --no-verdict (ADR 0053): an integrate call whose window was acked mid-run gives no verdict ─────
 # Its `integrated` row would leave a line backing prepare's case (ii), a merge with no verifier. Reconciled with
 # --no-verdict (its check exited 4), the line reads `void`: the lane frees and the task is integrated again. Any

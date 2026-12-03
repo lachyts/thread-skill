@@ -1922,6 +1922,16 @@ through time, from attention to merged PRs. Terms only — no implementation.
   never moves the Engine snapshot: it is the engine's pause, not Lachy's
   moment, so its signed-gate handles keep their cache replay (ADR 0043).
   _Avoid_: stuck, gate hold.
+- **Upkeep's signature** — a sign-off Chorus's Upkeep gives for Lachy on his
+  standing word of 2026-11-09, on a gate whose effect can be undone: it
+  answers repair's sign-off question `Sign off`, in its fixed shape, with a
+  note that starts `Signed by Chorus (Upkeep) for Lachy`, and repair runs
+  `approve-gates --upkeep-note` for that task alone (ADR 0034's 2026-12-04
+  amendment). The record marks it Upkeep's (the `## Approved gates` suffix,
+  a `## Notes` line, the event's `by: upkeep`), so it is no act of his; a
+  spend, an irreversible thing, a kind-less line, a bounce or a `## Needs you`
+  is never Upkeep's to sign.
+  _Avoid_: auto sign-off, standing sign-off.
 - **Lead hand-over** — a parallel rollout's lead ending its own session at a
   fixed count of compactions (two), after a drain, so a fresh lead takes the
   queue. The count is the engine's, never an operator setting or the lead's

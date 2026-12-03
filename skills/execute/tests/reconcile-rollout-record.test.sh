@@ -903,7 +903,13 @@ for g in hg1 hg2; do
 done
 M=$(cnt ha)
 rrs approve-gates --tasks hg1 --tasks-dir "$V" --now "$NOW" >/dev/null
-ok "$(since ha "$M")|$(since ha "$M" '[d["standing"], d["gates"]]')" "gate-signed:hg1|[false,1]" "a bare approve-gates records gate-signed standing=false gates=1"
+ok "$(since ha "$M")|$(since ha "$M" '[d["standing"], d["gates"], "by" in d]')" "gate-signed:hg1|[false,1,false]" "a bare approve-gates records gate-signed standing=false gates=1, no by"
+# p60-2: Chorus's Upkeep signing for him (--upkeep-note) marks the event by=upkeep, never his act
+mkt hg3 ha gate-pending
+printf '\n## Gated inputs (awaiting sign-off)\n\n- irreversible: merge the config change\n' >> "$V/hg3.md"
+M=$(cnt ha)
+rrs approve-gates --tasks hg3 --tasks-dir "$V" --now "$NOW" --upkeep-note "Signed by Chorus (Upkeep) for Lachy, on his standing word" >/dev/null
+ok "$(since ha "$M")|$(since ha "$M" '[d["standing"], d["gates"], d.get("by")]')" 'gate-signed:hg3|[false,1,"upkeep"]' "approve-gates --upkeep-note records gate-signed standing=false by=upkeep"
 M=$(cnt ha)
 ok "$(rrs approve-gates --standing --rollout "$V/ha.md" --tasks hg2 --tasks-dir "$V" --now "$NOW" >/dev/null; echo $?)" 0 "approve-gates --standing covers the US\$1 gate"
 ok "$(since ha "$M")|$(since ha "$M" '[d["standing"], d["gates"]]')" "gate-signed:hg2|[true,1]" "the standing approval records gate-signed standing=true"

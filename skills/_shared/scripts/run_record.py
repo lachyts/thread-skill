@@ -365,7 +365,8 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      max_plan_rounds | max_iterations: its --raise); pr? (bool: --pr was given). p21-2:
                      reconcile-rollout.py record-answer, Lachy's Recorded answer.
   gate-signed     T  standing (bool: false for a bare approve-gates sign-off, true for the gates --standing
-                     covered); gates (int >= 1: how many it signed). p21-2: reconcile-rollout.py approve-gates.
+                     covered); gates (int >= 1: how many it signed); by? (upkeep: --upkeep-note, Chorus's Upkeep
+                     signing for him, p60-2). p21-2: reconcile-rollout.py approve-gates.
   handed-back     T  via (answer | descope | retry: hand-back classifies itself, first match: a standing
                      `descope_armed:`; --answer, a live answer spent or a fresh `(block -)` entry; else retry); arm
                      (run | integration: the stage it re-enters). p21-2: reconcile-rollout.py hand-back, never
@@ -738,13 +739,14 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   the draw's own time. Its `share` is what each role was drawn against: the ceiling times the pace fable_pace.py read for
   the Login, 0 with a `why`. Nothing reads it yet; it is the record a later reading of the pace reads.
 - Human acts (p21-2; a Reflection's Hands-off rate, skills/reflect/scripts/score.py). Each is recorded by the verb
-  that acts on it, never model-written. Acts: `answer-recorded` (a Recorded answer); `gate-signed` standing=false (a
-  bare approve-gates sign-off); `handed-back` via=retry (a "retry [[task]]" or repair hand-back that re-enters a block
-  with no answer); `hold-started` hold=merge, any merge hold: the record carries no reason, so a `--gated` hold and an
+  that acts on it, never model-written. Acts: `answer-recorded` (a Recorded answer); `gate-signed` standing=false with
+  no by (a bare approve-gates sign-off); `handed-back` via=retry (a "retry [[task]]" or repair hand-back that re-enters
+  a block with no answer); `hold-started` hold=merge, any merge hold: the record carries no reason, so a `--gated` hold and an
   exit-7 `review required:` hold both count; `race-decided`. Not acts: `hold-started` hold=race (the RACE procedure
   opens it on every merge-task exit 5 and a green re-verify's mark-done ends it with no decision: only the
   `race-decided` a verb records when Lachy's `RACE decided:` line lifts the hold is his act); `gate-signed`
-  standing=true (the Standing approval); `handed-back` via=answer (the answer is the act) and via=descope (an
+  standing=true (the Standing approval); `gate-signed` by=upkeep (Chorus's Upkeep signing for him on his standing word,
+  approve-gates --upkeep-note, p60-2); `handed-back` via=answer (the answer is the act) and via=descope (an
   automatic descope's re-entry); `auto-retry`; `auto-close` (p60-1: the engine closed a task landed work replaces whole). via=answer means a live answer of any block spent, `--answer`, or a
   fresh `(block -)` entry, not this block's answer only.
 - verify-skipped and inert-proof-failed (p29-3, ADR 0045): written by execute's lead-integrate.py prepare (through
@@ -2073,7 +2075,7 @@ KINDS = {
     "answer-recorded": (True, {"answerKind": _enum("needs-you", "decision")},
                         {"form": _enum("hand-back", "awaiting-repair", "left"),
                          "raise": _enum("max_review_rounds", "max_plan_rounds", "max_iterations"), "pr": _bool}),
-    "gate-signed": (True, {"standing": _bool, "gates": _int(1)}, {}),
+    "gate-signed": (True, {"standing": _bool, "gates": _int(1)}, {"by": _enum("upkeep")}),
     "handed-back": (True, {"via": _enum("answer", "descope", "retry"), "arm": _enum("run", "integration")}, {}),
     "race-decided": (True, {"mark": _enum("RACE", "UNVERIFIED"), "by": _enum("resume", "hand-back", "auto-retry")}, {}),
     "tuning": (False, {"id": _str, "repo": _repo, "window": _window, "scores": _scores, "applied": _applied},
