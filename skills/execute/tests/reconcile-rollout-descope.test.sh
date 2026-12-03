@@ -28,6 +28,7 @@ trap 'rm -rf "$TMP"' EXIT
 export THREAD_EVENTS_DIR="${THREAD_TEST_EVENTS_DIR:-$TMP/events}"  # the Run record (run_record.py, ADR 0032) stays in temp
 export THREAD_NOTE_LOCK_DIR="${TMP}/note-locks"   # the note save lock stays in temp too (reconcile-rollout.py _note_lock_path)
 export HOME="$TMP/home"; mkdir -p "$HOME"   # R's `inputs` reads rollout-settings.py, which reads ~/.config/thread
+export THREAD_HEAT_LEVEL=0   # section C reads `next`, which reads the heat (p31-4): never this Mac's
 LI="$HERE/../scripts/lead-integrate.py"
 NOW=2026-10-03T09:00:00Z
 
