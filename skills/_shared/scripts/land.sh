@@ -356,7 +356,7 @@ swept() {
   [ ${#direct[@]} -gt 0 ] || direct=("$HOME/Projects/Life/audio-archive" "$HOME/Projects/Life/grandma-shirleys-book" \
     "$HOME/Projects/Narcissus/narcissus-echo" "$HOME/Projects/Live Visuals Lab")
   for e in "$HOME/repos/workspaces" "$HOME/repos/obsidian" "$HOME/.claude" "$HOME/.agents" "$HOME/Projects" \
-           "${direct[@]}" "$HOME"/repos/concepts/*/; do
+           ${direct[@]+"${direct[@]}"} "$HOME"/repos/concepts/*/; do
     [ -d "${e%/}/.git" ] || continue
     p=$(cd "$e" 2>/dev/null && pwd -P) || continue
     [ "$p" = "$t" ] && return 0
