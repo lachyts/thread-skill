@@ -9,7 +9,7 @@
 //   s-report     § 5's report: the headline, the Legs, the Queue groups (a set-aside with its `dependants`), the
 //                footer of deferred and missing rows, the smoke list, Needs you, the Stall and the Restart, and a
 //                terminal chain with no Restart and no Smoke list;
-//   s-order      § 5's recommended actions S1–S13 in order, one chain state each; S9 runs a Complete Leg from
+//   s-order      § 5's recommended actions S1–S14 in order, one chain state each; S9 runs a Complete Leg from
 //                `restart.cwd` or any folder but this plugin's own checkout; S6's and S8's paste names any launch
 //                from `restart.cwd` for a Complete restart (`restart.anyLaunch`, whose `launch` is null); S6 and S8
 //                read a `listed` restart or hand-over as on the Waiting list, S8 a manual hand-over as off it and a
@@ -94,7 +94,7 @@ function item(text, start) {
   return lines.slice(i, j).join('\n')
 }
 const S_STATES = [['complete'], ['dropped', 'superseded'], ['incomplete'], ['paused'], ['halted'], ['restarting'], ['live'],
-  ['awaiting-successor'], ['completable'], ['stopped'], ['stalled'], ['stuck'], ['not-started', 'ready']]
+  ['awaiting-successor'], ['completable'], ['stopped'], ['stalled'], ['stuck'], ['not-started', 'ready'], ['idle']]
 const BLOCKERS = [/^`halt` → never: \(c\) first\.$/, /^`open Leg K \(session <id>\)` → /, /^`handover started <X>` → /,
   /^`closing Leg N \(session <id>\)` → /, /^`restart Leg N \(<how>\)` → /,
   /^`chain_copies: <why>: fix the note` → report it, and stop/, /^`chain copy missing: <C> \(leg\.py copies --rollout <note> remakes it\)` → /,

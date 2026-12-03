@@ -480,7 +480,7 @@ test('control: a manual hand-over left on the Waiting list fails e6 (P44-4)', ()
     ' The Stage opens it from the Waiting list too.', ['e6'], 'manual')
 })
 test('control: § Close step 1 offering a bare complete fails e7', () => {
-  only('legs', '1. `leg.py close --outcome handoff|stuck|stopped|halt [--reason <r>]', '1. `leg.py close --outcome handoff|complete|stuck|stopped|halt [--reason <r>]',
+  only('legs', '1. `leg.py close --outcome handoff|stuck|idle|stopped|halt [--reason <r>]', '1. `leg.py close --outcome handoff|complete|stuck|idle|stopped|halt [--reason <r>]',
     ['e7'], 'complete')
 })
 test('control: the old unattended-push Don\'t restored fails e7', () => {

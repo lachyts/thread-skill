@@ -5,6 +5,7 @@
 #       logs `chain idle until <date>` with a `done` status line and no needs-you item, and status reads the chain `idle`;
 #       once the injected clock reaches that date in Melbourne (still the day before in UTC) the chain reads `ready` and
 #       Leg 2 claims the row. Nothing is set aside.
+#   S2  a set-aside row beside a dated row: next is `stuck` (the set-aside is his), never `idle`.
 # Temp vault only (a vault-only chain, `chain_copies: []`); HOME, the lock dirs and the Run record are temp; --now and
 # --session pinned. Fast tier: about 5 s locally. bash 3.2-compatible (macOS).
 set -uo pipefail
@@ -28,27 +29,31 @@ export THREAD_CHAIN_COPY_DIR="$TMP/chains" THREAD_LAUNCH_ALIASES="$TMP/aliases.z
 mkdir -p "$TMPDIR" "$TMP/bin"
 printf '#!/bin/sh\nexit 1\n' > "$TMP/bin/gh"; chmod +x "$TMP/bin/gh"; export PATH="$TMP/bin:$PATH"
 
-V="$TMP/vault"; T="$V/Work/Tasks"; F="$TMP/launch"; RO=demo-rollout-2026-10-20
+V="$TMP/vault"; T="$V/Work/Tasks"; F="$TMP/launch"; RO=demo-rollout-2026-10-20; RO2=aside-rollout-2026-10-20
 mkdir -p "$T" "$F"; git init -q "$V"
 # 2026-10-20T10:00Z is 21:00 on the 20th in Melbourne (AEDT, +11): t1, scheduled the 21st, waits a day.
 NOW=2026-10-20T10:00+00:00
-{ printf -- '---\ntags:\n  - task\n  - rollout\nstatus: open\nprojects:\n  - "[[Demo]]"\ncaptured: 2026-10-20\n'
-  printf -- 'protocol_version: 5\nshape: serial\nchain_copies: []\nsurfaces:\n  - "ext:x"\n---\n\n## Queue\n\n'
-  printf -- '| # | Task | Launch | Surfaces |\n|---|---|---|---|\n'
-  printf '| 1 | [[t1\\|t1]] | `cc-demo` from `%s` | `ext:x` |\n| 2 | [[t2\\|t2]] | `cc-demo` from `%s` | `ext:x` |\n' "$F" "$F"
-  printf -- '\n## Post-rollout\n\nRollout-specific items go here:\n\n'; } > "$T/$RO.md"
-mkt() {  # mkt <slug> [frontmatter line]...
-  local s=$1 l; shift
-  { printf -- '---\ntags: [task]\nstatus: open\nprojects:\n  - "[[Demo]]"\nrollout: "[[%s]]"\n' "$RO"
+mkro() {  # mkro <rollout> <surface> <slug>...: a vault-only serial note, one Queue row per slug
+  local ro=$1 sf=$2 s i=0; shift 2
+  { printf -- '---\ntags:\n  - task\n  - rollout\nstatus: open\nprojects:\n  - "[[Demo]]"\ncaptured: 2026-10-20\n'
+    printf -- 'protocol_version: 5\nshape: serial\nchain_copies: []\nsurfaces:\n  - "%s"\n---\n\n## Queue\n\n' "$sf"
+    printf -- '| # | Task | Launch | Surfaces |\n|---|---|---|---|\n'
+    for s in "$@"; do i=$((i + 1)); printf '| %d | [[%s\\|%s]] | `cc-demo` from `%s` | `%s` |\n' "$i" "$s" "$s" "$F" "$sf"; done
+    printf -- '\n## Post-rollout\n\nRollout-specific items go here:\n\n'; } > "$T/$ro.md"
+}
+mkt() {  # mkt <rollout> <slug> <status> [frontmatter line]...
+  local ro=$1 s=$2 st=$3 l; shift 3
+  { printf -- '---\ntags: [task]\nstatus: %s\nprojects:\n  - "[[Demo]]"\nrollout: "[[%s]]"\n' "$st" "$ro"
     for l in "$@"; do printf '%s\n' "$l"; done
     printf -- '---\n\n## Notes\n\nDo %s.\n' "$s"; } > "$T/$s.md"
 }
-mkt t1 'scheduled: 2026-10-21'; mkt t2
+mkro "$RO" ext:x t1 t2; mkt "$RO" t1 open 'scheduled: 2026-10-21'; mkt "$RO" t2 open
+mkro "$RO2" ext:y t3 t4; mkt "$RO2" t3 blocked; mkt "$RO2" t4 open 'scheduled: 2026-10-21'
 git -C "$V" add -A && git -C "$V" commit -qm vault
 
-# leg <verb> [args]… → $out $rc, at LNOW (default NOW), session SESS (default s1)
+# leg <verb> [args]… → $out $rc, on LRO (default RO), at LNOW (default NOW), session SESS (default s1)
 leg() {
-  out=$(cd "$F" && python3 "$LEG" "$@" --rollout "$T/$RO.md" --tasks-dir "$T" --vault "$V" --now "${LNOW:-$NOW}" \
+  out=$(cd "$F" && python3 "$LEG" "$@" --rollout "$T/${LRO:-$RO}.md" --tasks-dir "$T" --vault "$V" --now "${LNOW:-$NOW}" \
         --session "${SESS:-s1}" 2>"$TMP/err"); rc=$?
 }
 q() { python3 -c 'import json, sys; d = json.loads(sys.argv[1]); print(eval(sys.argv[2]))' "$out" "$1" 2>/dev/null; }
@@ -83,6 +88,12 @@ ok "$rc|$(q 'd["leg"]')|$(q 'd["next"]["action"]')|$(q 'd["next"]["task"]')" "0|
 LNOW=2026-10-20T14:00+00:00 leg claim --task t1
 ok "$rc|$(sed -n 's/^status: //p' "$T/t1.md")" "0|in_progress" "S1: … and the claim takes it"
 ok "$(grep -c 'set aside' "$T/$RO.md")" 0 "S1: nothing was set aside"
+
+echo "== S2"
+LRO=$RO2 leg status
+ok "$(q '[d["chain"], d["next"]["action"], [r["held"] for r in d["rows"]]]')" \
+  "['not-started', 'stuck', [None, 'scheduled 2026-10-21']]" \
+  "S2: a set-aside row beside a dated one: next is stuck (the set-aside is his), never idle"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "leg-scheduled: ALL PASS"; else echo "leg-scheduled: FAILED"; fi

@@ -150,9 +150,9 @@ clear-halt, restarted, copies, land):
       after a gate or a hand-back counts once; an inherited `took` never counts), else `claim` of the
       first claimable fix task (`verifies:`), else of the first claimable row in Queue order (status open, or
       in_progress with no owner: a hand-back's or a sign-off's re-entry), else `complete` (every counted row done),
-      else `idle` (p60-5: a row only its `scheduled:` date holds is left; `until` the earliest such date, `scheduled`
-      those rows' slugs, date order), else `stuck`. A claimable row in another launch than the Leg's is a Leg boundary:
-      `handoff`. A row whose
+      else `idle` (p60-5: a row only its `scheduled:` date holds is left and no row is set aside; `until` the earliest
+      such date, `scheduled` those rows' slugs, date order), else `stuck`. A claimable row in another launch than the
+      Leg's is a Leg boundary: `handoff`. A row whose
       dependency (depends-on/blocked-by) is not done is held `depends on [[d]] (<why>)`, and one whose done
       dependency has a not-done fix is held `depends on [[d]] (awaiting fix [[f]])`; one whose `scheduled:` is after
       today in Melbourne (the --now clock) is held `scheduled <YYYY-MM-DD>` after those, as a dependency is: claimable
@@ -1532,8 +1532,9 @@ def plan_next(chain, leg_n, alias, folder, cap=True, launch=True, dead=()):
     counted = chain.counted()
     if counted and all(r.state == "done" for r in counted):
         return {"action": "complete", **base}
-    if dated:
-        # p60-5: nothing to claim today, but a row frees itself on its date: idle until the earliest, never stuck.
+    if dated and not aside:
+        # p60-5: nothing to claim today, but a row frees itself on its date: idle until the earliest, never stuck. A
+        # set-aside row is his, so beside one the chain is stuck (its demand), and its dated rows still free on their date.
         until = min(d for d, _s in dated)
         return {"action": "idle", "until": until, "scheduled": [s for d, s in sorted(dated)], **base}
     return {"action": "stuck", **base}

@@ -64,10 +64,11 @@ such and left unstamped there (S1).
 If session-lane misfits dominate, **stop and route the set to the session lane** (`defer` for
 `scheduled:`-date dispatch, `open` via the task's `## Launch` block), its serial-shaped members
 excepted, instead of forcing a rollout: the engine's parallelism is forbidden by isolation
-windows, and the queue sees no window constraint beyond a start date. A task whose only constraint is that it
-cannot start before a date is no misfit: the queue sees its `scheduled:` date and holds it until then (p60-5:
-`scheduled <date>` in `leg.py next` and a parallel `next`, never set aside; legs.md § The task loop, execute § 4.5
-step 1.6), so the session lane's date-bound routing applies only to work no queue may run at all. A mixed set is fine if the
+windows, and the queue sees no window constraint beyond a start date. A task whose only
+constraint is that it cannot start before a date is no misfit: the queue sees its `scheduled:`
+date and holds it until then (p60-5: `scheduled <date>` in `leg.py next` and a parallel `next`,
+never set aside; `skills/execute/legs.md` § The task loop, execute § 4.5 step 1.6), so the
+session lane's date-bound routing applies only to work no queue may run at all. A mixed set is fine if the
 parallel-shaped subset can roll out while the misfits stay unstamped — name each misfit in the gate
 with its outcome (serial-shaped or session lane), and end the gate with the serial-shaped members'
 follow-up line, `/thread:schedule --tasks <serial members>`, which takes them down the serial path once

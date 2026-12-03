@@ -1030,6 +1030,9 @@ so leg.py prints it no `restart`, no `next` and an empty `smoke`: its report has
   land its rows there, or for its open Leg to close when the line names one (`/thread:status [[<B>]]`), then run it;
   on a code file between two chains in Chain copies held by a [[<B>]] with no open Leg, it clears once [[<B>]]'s Leg
   opens (ADR 0067 d9).
+- S14 `idle` → "nothing to run until `next.until`" (p60-5: only rows their `scheduled:` date holds are left, and
+  nothing is set aside): off the Waiting list until that date in Melbourne, from which it reads `ready` (S13) by
+  itself. Nothing is yours.
 
 The order is the precedence, as § 4's is: a lineage or an incomplete note stops everything, a halt comes before any
 restart, and a Session that may still be live (a pending or started restart, an open Leg, a closing Leg, a started
