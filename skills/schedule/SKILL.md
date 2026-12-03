@@ -1270,7 +1270,9 @@ finished task's commits on the checkout's default branch as it finishes (ADR 006
 its Chain copies (ADR 0075 d4); a note without them (no `chain_copies:`) is refused, never run in place: `leg.py
 copies` stamps one no Leg has begun. A
 member predicts each path its `## Launch` names below a checkout's toplevel, each of its `touches:` (a relative one
-in its one checkout) and each surface added for it, or exactly what it declares in `surfaces:`. Its reach paths name
+in its one checkout), each surface added for it and each external system an `irreversible:` gate of its publishes live
+(`animately.co` or `Webflow` claims `ext:webflow`, with a WARN naming the token, p60-4), or exactly what it declares
+in `surfaces:`. Its reach paths name
 the checkout it works and predict nothing there: its launch folder, its launch commands' `--add-dir` and `cd` paths
 (fenced or not), each `Local:` path of its first project, a `## Launch` path that is a checkout's toplevel, and the
 value of a where-label item (`**Repo:**`, `**Launch:**` and their kin), at any depth, so `**Repo:**

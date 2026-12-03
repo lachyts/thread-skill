@@ -699,7 +699,8 @@ def load_rr():
 
 def load_gated(rr):
     """gated_inputs.py, through reconcile-rollout.py's _gated() (the Unsigned gates paragraph): loaded only when a
-    member's note holds a record section or an --unsigned flag is passed; exit 2 when it will not load."""
+    member's note holds a record section, an undeclared member's body holds `irreversible:` (step 6 of Each member's
+    surfaces) or an --unsigned flag is passed; exit 2 when it will not load."""
     try:
         return rr._gated()
     except Exception as e:  # noqa: BLE001 — any failure to load is the same exit-2 condition
