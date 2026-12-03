@@ -855,7 +855,7 @@ test('control: each kindless-replan pin, removed or reworded in one place, fails
   only('execute', "and forget this slug's judged key, so", "and keep this slug's judged key, so", K, 'step 1.2: the judged key kept')
   only('execute', 'takes the task out (same feedback): it is never an (a) item.', 'asks him (same feedback): it is an (a) item.', K, 'step 1.2: a repeat asked')
   only('execute', 'the item disappears at that pass', 'the item stays after that pass', K, '§ 6.5 (a): the item stays')
-  only('execute', "here, in orient-all § 3's sign-off rows and in repair § 2's gate row, the two places that ask him to sign it;", 'here;', K, '§ 6.5 (a): the two askers unnamed')
+  only('execute', "here, in orient-all § 3's sign-off rows and in repair § 2's gate row, the two places that put it to him for sign-off;", 'here;', K, '§ 6.5 (a): the two askers unnamed')
   only('adr0013', '## Amendment (2026-12-03, p59-2: a list item that names no gate kind is never a gate)', '## Amendment (2026-12-03)', K, 'ADR 0013: no amendment heading')
   only('adr0013', span(real.adr0013, 'is still listed for sign-off until the lead\'s next step 1.2 pass'), 'is never listed for sign-off', K, 'ADR 0013: no residual (2)')
   only('adr0013', span(real.adr0013, "orient-all's sign-off rows (estate-dispatch.py's `signOffs[]` with `ask: true`) and repair's gate row"), 'the needs-you readers', K, 'ADR 0013: the two askers unnamed')
