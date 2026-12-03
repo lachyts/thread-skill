@@ -547,6 +547,27 @@ a reading needs it (part 1), with no git and no bytecode.
      ahead <date>)` heading above it (None under any other heading). A `spend_approval_usd:` stamp equal to its usd is
      the month-line answer's record, never a limit Lachy named (schedule § 3.6).
 
+9. The live publish's system (p60-4; serial-chains.py's Each member's surfaces). `live_publish_systems(text)` ->
+   {name: at}, each EXT_SYSTEMS system an irreversible gate in the text publishes live, in EXT_SYSTEMS order. It reads
+   whole gate lines, one text line each, as reconcile-rollout.py reads `## Approved gates`: a line is a gate line when
+   it reads `irreversible` to gate_kind() once its `>` markers (BLOCKQUOTE_RE) and its list marker (`-`, `*`, `+`, `1.`
+   or `1)`) are stripped, as an `## Approved gates` or `## Gated inputs (awaiting sign-off)` bullet, or a gate the brief
+   lists, reads. A line inside a fenced block (FENCE_RE, toggled as _mask_code() toggles it) is never one: a note's
+   fixture shows a gate, it signs none. Inline code is read, so a system named in backticks still counts. A gate line
+   publishes a system live when it holds, anywhere and in any order, a publish word (publish, deploy or push, in any
+   form, at a word start), `live` as a word (not `live-`) and one of that system's words, whole (a word start, then no
+   letter, digit or `_` after it), each in any case. The words are the sweep's `live publish` words (part 1) without
+   its one-clause rule, since a gate's own commas and brackets (`publish the /x fix (step 2, the FAQ, …) live to
+   animately.co via Webflow`) end that clause before `live`. So `irreversible: publish animately.co live`,
+   `irreversible: … and publish the site live` on a line naming animately.co and that bracketed gate each name
+   `webflow`, while prose that only describes a live publish (a brief, a decision log, a note about the gates), a
+   system named only on another line, a gate in a fenced block, `animately.com` and a gate that never says live
+   (`publish to staging`) name nothing. A brief's live publish reaches a chain as a gate line before it runs: an
+   unsigned one leaves its row out (part 6) until a bullet signs it. `at` is the first gate line naming that system,
+   its outer whitespace stripped. EXT_SYSTEMS is the small map of each system's `ext:` name and the words that name
+   it, (`webflow`: animately.co, Webflow) to start: a system that ships everything staged on each publish, so two
+   chains that publish it take turns.
+
 Importable (reconcile-rollout.py loads it with importlib, beside rollout-settings.py): sweep, hits, body_of, SPEND,
 OLD_SPEND, CREDENTIAL, IRREVERSIBLE, OLD_CREDENTIAL, OLD_IRREVERSIBLE, IRREVERSIBLE_WORDS, CREDENTIAL_THINGS,
 IRREVERSIBLE_THINGS, SERVICES, UNIT_NOUNS, PERIOD_ADVERBS, RATE_UNITS, RATE_RE, CAP_ONLY_LEFTOVER_RES,
@@ -556,7 +577,7 @@ credential_annotation, MAX_ENV_BYTES, DENY_NOUNS, has_login_phrase, login_readin
 APPROVED_SUFFIX_RE, declared_logins, HOLD_KINDS, GATE_TOKEN, hold_kind, names_kind, gate_line, gate_remedy,
 read_gate_line, dependant_row, approved_date, unsigned_hold, METERED_DENY_NOUNS, NO_METERED_WHY, metered_reading,
 metered_names, metered_proof, approved_spend_gates, metered_spend, metered_spend_part, metered_annotation,
-MONTH_LINE_YES, spend_ahead, month_line_bullet, month_line_record.
+MONTH_LINE_YES, spend_ahead, month_line_bullet, month_line_record, EXT_SYSTEMS, live_publish_systems.
 """
 import base64
 import binascii
@@ -700,6 +721,39 @@ def hits(text, words):
 # copied (same pattern and flags, pinned in tests/gated-inputs.test.mjs), since reconcile-rollout loads this module.
 APPROVED_SUFFIX_RE = re.compile(r"\s*\(approved [^)]*\)\s*$", re.I)
 BLOCKQUOTE_RE = re.compile(r"^(?:\s*>)+\s*")
+
+
+# The external systems a live publish can name (part 9): each one's `ext:` name and the words that name it, whole, in
+# any case. Each ships everything staged on a publish, so two chains that publish one take turns on its token.
+EXT_SYSTEMS = (("webflow", ("animately.co", "Webflow")),)
+_EXT_SYSTEM_RES = tuple((name, re.compile(WS + "(?:" + "|".join(re.escape(w) for w in words) + ")" + WE_, re.I))
+                        for name, words in EXT_SYSTEMS)
+_GATE_LINE_MARK_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+")   # a gate line's list marker (part 9)
+# A live publish gate's two words (part 9), anywhere on its line: publish, deploy or push in any form, and `live` as a
+# word, not `live-` (the sweep's `live publish` words, part 1, without its one-clause rule).
+_PUBLISH_WORD_RE = re.compile(WS + r"(?:publish|deploy|push)[a-z]*", re.I)
+_LIVE_WORD_RE = re.compile(WS + r"live(?![A-Za-z0-9_-])", re.I)
+
+
+def live_publish_systems(text):
+    """{name: at}: each EXT_SYSTEMS system an irreversible gate in the text publishes live, in EXT_SYSTEMS order (part
+    9). A line outside a fenced block is a gate line when, its `>` and list markers stripped, gate_kind() reads
+    `irreversible`; it publishes a system live when it holds a publish word, a whole-word `live` and one of the
+    system's words, whole and in any case; `at` is the first such line naming the system, its outer whitespace
+    stripped."""
+    found, fenced = {}, False
+    for line in text.split("\n"):
+        if FENCE_RE.match(line):
+            fenced = not fenced
+            continue
+        if fenced or gate_kind(_GATE_LINE_MARK_RE.sub("", BLOCKQUOTE_RE.sub("", line))) != "irreversible":
+            continue
+        if not (_PUBLISH_WORD_RE.search(line) and _LIVE_WORD_RE.search(line)):
+            continue
+        for name, regex in _EXT_SYSTEM_RES:
+            if name not in found and regex.search(line):
+                found[name] = line.strip()
+    return {name: found[name] for name, _words in EXT_SYSTEMS if name in found}
 
 
 def _login_gate(line):

@@ -99,14 +99,30 @@ Each member's surfaces:
      claims only its own task note (as step 4 finds it), never its project's place or the whole vault, with one WARN
      (`<slug>: names no file in <top>: it predicts nothing there, so it orders against no chain's files (ADR 0067
      d4); declare surfaces: for the files it writes`). Its Queue cell is so never empty.
+  6. A live publish gate (p60-4; no declaration), after 4 and 5, so it neither stops nor narrows what they claim:
+     each external system an irreversible gate line in its note's body publishes live (gated_inputs.py's
+     live_publish_systems, its part 9: a whole `## Approved gates` or `## Gated inputs (awaiting sign-off)` bullet, or
+     a gate its brief lists, outside a fenced block, that reads `irreversible:` and holds a publish word, `live` and
+     the system's word, `animately.co` or `Webflow` for `ext:webflow`) claims `ext:<name>`, with `WARN: <slug>: its
+     gate publishes <name> live (<the gate line>): it claims ext:<name>, so it takes turns with every chain that
+     claims it (p60-4); declare `surfaces:` if that is not what it writes`, so a wrong guess is seen. With no project
+     and no path it still claims `vault` (step 4), and step 4's default WARN names the system instead: `WARN: <slug>:
+     no file surface declared or derived: it claims the whole vault beside ext:<name>; declare `surfaces:` for any
+     repo or other external system it writes`. A declaration replaces it, as it replaces every derivation. Such a system ships everything staged
+     on each publish (Webflow has no staging), so two chains that publish it hold one publisher at a time: two members
+     of one plan share a chain, the later row behind the earlier, and two chains wait at each Leg's begin, never at
+     claim (ADR 0067 d6 and d12): every begin re-checks the Leg's write set, every unlanded row's cell, against the
+     other chains' holds (unfinished-rollout.py's (O) and (M)), so a chain holding an unlanded `ext:` row keeps the
+     other's Legs from beginning until that row lands.
 `source` is `declared` (1 non-empty), else `derived` (2 or 3 kept a token, a root hit was seen, 4 claimed a project's
-place, or 5), else `default`. The guarantee: a member predicts each path its `## Launch` names below a checkout's
-toplevel, each `touches:` item and each surface added for it, the vault root, Work/Tasks and the ledgers aside, or
-exactly what it declares; its launch folder, its launch commands' `--add-dir` and `cd` paths, its where-label values,
-its toplevel spans and its first project's `Local:` paths are its `works`.
+place, 5, or 6 claimed a system), else `default`. The guarantee: a member predicts each path its `## Launch` names
+below a checkout's toplevel, each `touches:` item, each surface added for it and each system its live publish gates
+name, the vault root, Work/Tasks and the ledgers aside, or exactly what it declares; its launch folder, its launch
+commands' `--add-dir` and `cd` paths, its where-label values, its toplevel spans and its first project's `Local:` paths
+are its `works`.
 It never claims its launch profile's other Working roots (a workspace launcher's `add_dirs`), another project's
-`Local:`, a project's `repos:` entries, nor a repo or external system it writes but names nowhere: those are
-outside schedule's sight.
+`Local:`, a project's `repos:` entries, nor a repo or external system it writes but names nowhere (an external system
+only its prose names, or one off EXT_SYSTEMS's map, included): those are outside schedule's sight.
 
 Launch-command paths. In `## Launch`, outside a **Read...** or **MCP** item, each line of a fenced block (a `\\`
 line end continues it) and each backticked span that is not a path span is read as shell: quotes stripped, `#`
@@ -196,7 +212,8 @@ signed in from its launch <alias> from <folder>: sign in to <server>[, ...], the
 dependants' remedy joins the two with ` and `. A session-lane member is never held, and an `--unsigned` naming one adds
 `WARN: --unsigned <v>: <slug> is a session-lane member, never left out`. gated_inputs.py loads (reconcile-rollout.py's
 _gated) only when a member's note holds text under `## Gated inputs (awaiting sign-off)` or `## Left out at schedule`,
-or an `--unsigned` is passed, so a plan over notes with neither reads nothing new. LEFT_OUT_SECTION is
+an undeclared member's body holds `irreversible:` (step 6 of Each member's surfaces), or an `--unsigned` is passed, so
+a plan over notes with none of them reads nothing new. LEFT_OUT_SECTION is
 unfinished-rollout.py's, copied.
 
 Grouping (ADR 0074 d1): connected components over surface overlap, `depends-on:` / `blocked-by:` / --dep edges inside
@@ -685,7 +702,8 @@ def load_rr():
 
 def load_gated(rr):
     """gated_inputs.py, through reconcile-rollout.py's _gated() (the Unsigned gates paragraph): loaded only when a
-    member's note holds a record section or an --unsigned flag is passed; exit 2 when it will not load."""
+    member's note holds a record section, an undeclared member's body holds `irreversible:` (step 6 of Each member's
+    surfaces) or an --unsigned flag is passed; exit 2 when it will not load."""
     try:
         return rr._gated()
     except Exception as e:  # noqa: BLE001 — any failure to load is the same exit-2 condition
@@ -830,6 +848,8 @@ SKIP_LABEL_RE = re.compile(r"^[*_\s]*(?:read\w*|mcp)\b", re.I)
 WHERE_LABEL_RE = re.compile(r"^[*_\s]*(?:launch|repos?|workspace|project|engine|working[ -]tree|dir|cwd)[*_\s]*:", re.I)
 PHASE_RE = re.compile(r"(?:^|-)p(\d+(?:\.\d+)?)-(\d+)(?=-|$)", re.I)
 LOCAL_RE = re.compile(r"Local:\s*`(~?/[^`\n]*)`")
+# A note that holds no `irreversible:` holds no live publish gate, so gated_inputs.py need not load for it (step 6).
+IRREVERSIBLE_GATE_RE = re.compile(r"irreversible\s*:", re.I)
 CMD_PUNCT = ";&|"
 HOME_RE = re.compile(r"^\$(?:HOME|\{HOME\})(?=/|$)")
 
@@ -1420,6 +1440,12 @@ def cmd_plan(args) -> int:
                 cw.extend(tw)
             tokens.append(t)
             added.append(fmt_token(t))
+        # A live publish gate claims its external system (p60-4, step 6): read here so the default WARN can name it,
+        # and claimed after the project claim, so it neither stops nor narrows that claim.
+        live = []
+        if not declared and IRREVERSIBLE_GATE_RE.search(note._body):
+            gi = gi or load_gated(rr)
+            live = [(name, at, parse_token(f"ext:{name}")) for name, at in gi.live_publish_systems(note._body).items()]
         narrowed, reach_only = False, bool(reach_tops) and not tokens and not root_src and not root_adds
         if reach_only:
             # It writes a checkout, not the vault: it claims only its own task note, so its Queue cell is never empty.
@@ -1445,12 +1471,22 @@ def cmd_plan(args) -> int:
                     cw.append(f"WARN: {slug}: {root_src or f'--surface {root_adds[0]}'} is the vault root and it "
                               "names no project: it claims the whole vault; link its project in `projects:` or "
                               "declare `surfaces:` for what it writes")
+                elif live:
+                    tokens.append(("vault", ""))
+                    cw.append(f"WARN: {slug}: no file surface declared or derived: it claims the whole vault beside "
+                              f"{', '.join(fmt_token(t) for _n, _a, t in live)}; declare `surfaces:` for any repo or "
+                              "other external system it writes")
                 else:
                     tokens.append(("vault", ""))
                     cw.append(f"WARN: {slug}: no surface declared or derived: it claims only the vault; declare "
                               "`surfaces:` for any repo or external system it writes")
+        for name, at, tok in live:
+            tokens.append(tok)
+            cw.append(f"WARN: {slug}: its gate publishes {name} live ({at}): it claims {fmt_token(tok)}, so it takes "
+                      "turns with every chain that claims it (p60-4); declare `surfaces:` if that is not what it "
+                      "writes")
         source = ("declared" if declared else "derived" if derived or added or root_src or root_adds or narrowed
-                  or reach_only else "default")
+                  or reach_only or live else "default")
         warns.extend(cw)
         canon = sorted({fmt_token(t) for t in tokens})
         # A code row's Leg finishes only commits in its own checkout, so it never opens outside the one it writes
