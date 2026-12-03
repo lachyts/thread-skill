@@ -34,8 +34,11 @@
 #       `FAIL - ` names), section_ids (no marker), alone_plan (a row per why), alone_ran (the exact ok line) and
 #       alone_green (the one rule for "confirmed green alone").
 #   R15 lead-integrate.py verify --alone-rerun, end to end and unslotted, on one fixture repo: a file green alone, the
-#       first of two red again, too many files, a named id, a label that is no file, an exit 0 that ran nothing, a
-#       killed run, an empty command, an echoed verify section, and the three refusals. The rc is always the verifier's.
+#       first of two red again, the second red, a label that is no file (the one plan row run end to end: its why and
+#       `unplaced` reach the record, nothing re-run), an exit 0 that ran nothing, an empty command, an echoed verify
+#       section, a green first run, the refusals, and the timing paths: no harness time left, a re-run past its
+#       deadline (`rc "timeout"`, its section closed) and a TERM during a re-run (the record on disk still `signal`,
+#       its file `rc: null`). The rc is always the verifier's.
 #   R16 record-baseline: a baseline Flake's follow-up and Flake log line, the same rollout and sha again, a second
 #       rollout note on the same sha (priority high, the twice section), --dry-run, and no Run-record line.
 # Temp vault and repo only; no network. bash 3.2-compatible (macOS).
@@ -445,17 +448,19 @@ ok "$(printf '%s\n' "$R14PY" | sed -n 5p)" "[] False" "R14: alone_green is true 
 
 # ---- R15 -----------------------------------------------------------------------------------------------------
 # verify --alone-rerun end to end, unslotted. One fixture repo; each arm has its own dir A: the verifier prints A/v.out
-# and exits A/v.rc, and the re-run (r.sh A <file>) lists its file in A/r.args, exits 1 when A/red.<basename> exists and
-# prints the harness's `<file>: ok (0s)` line unless A/quiet exists.
+# and exits A/v.rc, and the re-run (r.sh A <file>) lists its file in A/r.args, sleeps A/r.sleep (the sleep its child,
+# its pid in A/r.cpid), exits 1 when A/red.<basename> exists and prints the harness's `<file>: ok (0s)` line unless
+# A/quiet exists.
 echo "== r15"
 LI="$HERE/../scripts/lead-integrate.py"
 X="$TMP/r15"; mkdir -p "$X/repo/tests"
 git -c init.defaultBranch=master init -q "$X/repo"
-for i in 1 2 3 4 5 6; do echo 'exit 0' > "$X/repo/tests/f$i.test.sh"; done
+for i in 1 2; do echo 'exit 0' > "$X/repo/tests/f$i.test.sh"; done
 git -C "$X/repo" add tests && git -C "$X/repo" -c user.name=t -c user.email=t@t commit -q -m tests
 XS=$(git -C "$X/repo" rev-parse HEAD)
 cat > "$X/r.sh" <<'SH'
 d=$1; f=$2; echo "$f" >> "$d/r.args"
+[ -f "$d/r.sleep" ] && { sleep "$(cat "$d/r.sleep")" & echo $! > "$d/r.cpid"; wait; }
 [ -e "$d/red.$(basename "$f")" ] && exit 1
 [ -e "$d/quiet" ] || echo "$f: ok (0s)"
 exit 0
@@ -467,7 +472,9 @@ arm() {
     for l in "$@"; do echo "== $l"; echo "== s1"; echo "FAIL - T1 in $l: expected [y] got [n]"; done
     echo; echo "make test: FAILED (1s)"; for l in "$@"; do echo "  - $l"; done; } > "$A/v.out"
 }
-av() { python3 "$LI" verify --tree "$X/repo" --out "$O" --timeout 60 --verifier "cat '$A/v.out'; exit \$(cat '$A/v.rc')" "$@" > /dev/null 2> "$A/err"; vrc=$?; }
+# avbg <verify args>: the arm's verify, started in the background, its pid in vp; av waits for it (vrc its exit).
+avbg() { python3 "$LI" verify --tree "$X/repo" --out "$O" --timeout "${VT:-60}" --verifier "cat '$A/v.out'; exit \$(cat '$A/v.rc')" "$@" > /dev/null 2> "$A/err" & vp=$!; }
+av() { avbg "$@"; wait "$vp"; vrc=$?; }
 NRX() { printf "bash '%s/r.sh' '%s' {tests}" "$X" "$A"; }
 # rj <python expr over d, the arm's alone record>
 rj() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps(eval(sys.argv[2]), separators=(",", ":")))' "$O.alone.json" "$1" 2>/dev/null || echo "<no alone.json>"; }
@@ -492,14 +499,6 @@ av --alone-rerun "$(NRX)"
 ok "$(rj 'd["why"]')|$(rj "$FILES")|$(sections)" '"red-again"|[["tests/f1.test.sh",0,true],["tests/f2.test.sh",1,false]]|2' \
   "R15: the first green and the second red: both run, the check red-again"
 
-arm many 1 tests/f1.test.sh tests/f2.test.sh tests/f3.test.sh tests/f4.test.sh tests/f5.test.sh tests/f6.test.sh
-av --alone-rerun "$(NRX)"
-ok "$(rj 'd["why"]')|$(rj 'len(d["files"])')|$(sections)" '"too-many"|6|0' "R15: six failed files are too many: nothing re-run"
-
-arm named 1 tests/f1.test.sh; echo "not ok 1 - some spec name" >> "$A/v.out"
-av --alone-rerun "$(NRX)"
-ok "$(rj 'd["why"]')|$(sections)" '"named"|0' "R15: a red that also names a test id is named: nothing re-run"
-
 arm unplaced 1 tests/f1.test.sh "fast-tier map check"
 av --alone-rerun "$(NRX)"
 ok "$(rj 'd["why"]')|$(rj 'd["unplaced"]')|$(sections)" '"unplaced"|["fast-tier map check"]|0' "R15: one failed label that is no test file refuses the whole check"
@@ -508,24 +507,17 @@ arm quiet 1 tests/f1.test.sh; : > "$A/quiet"
 av --alone-rerun "$(NRX)"
 ok "$(rj 'd["why"]')|$(rj "$FILES")|$(sections)" '"not-run"|[["tests/f1.test.sh",0,false]]|1' "R15: an exit 0 without the harness's ok line is not-run, never green"
 
-arm killed 143 tests/f1.test.sh
-av --alone-rerun "$(NRX)"
-ok "$(cat "$O.rc")|$(rj 'd["why"]')|$(sections)" '143|"killed"|0' "R15: a verifier that prints its list and exits 143 was killed: nothing re-run"
-
 arm nocmd 1 tests/f1.test.sh
 av --alone-rerun ''
 ok "$(rj 'd["why"]')|$(rj 'd["suites"][0]["label"]')|$(rj "$FILES")|$(sections)" '"no-named-rerun"|"tests/f1.test.sh"|[["tests/f1.test.sh",null,false]]|0' \
   "R15: an empty command reads and records what failed, and re-runs nothing"
 
-# B12's echoed section: a whole verify section in the step's output, its list naming a real file, before the run's own.
+# A suite that echoes a whole verify section, its list naming a real file that is green alone, before the run's own
+# list, which names a step that is no test file: the step is read by its byte offsets, so the echo moves nothing.
 arm echoed 1 "fast-tier map check"
 { printf '%s\n' '== verifier: x' 'make test: FAILED (1s)' '  - tests/f1.test.sh' '== verifier rc 1'; cat "$A/v.out"; } > "$A/v.new"; mv "$A/v.new" "$A/v.out"
 av --alone-rerun "$(NRX)"
 ok "$(rj 'd["why"]')|$(rj 'd["unplaced"]')|$(sections)" '"unplaced"|["fast-tier map check"]|0' "R15: an echoed verify section moves nothing: the step's own list is read"
-arm echoed-boom 1
-printf '%s\n' '== verifier: x' 'make test: FAILED (1s)' '  - tests/f1.test.sh' '== verifier rc 1' 'boom' > "$A/v.out"
-av --alone-rerun "$(NRX)"
-ok "$(rj 'd["why"]')|$(sections)" '"none"|0' "R15: … and an echoed list that is not the output's tail is no list"
 
 arm green0 0
 av --alone-rerun "$(NRX)"
@@ -536,6 +528,36 @@ for bad in "--alone-rerun x" "--alone-rerun {tests}{tests}" "--alone-rerun {test
   av $bad
   ok "$vrc|$([ -e "$O.rc" ] && echo rc || echo none)|$([ -e "$O.alone.json" ] && echo record || echo none)" "2|none|none" "R15: $bad → exit 2, no rc, no record"
 done
+
+# The timing paths. None ends green alone, and each leaves the verifier's own rc. The sleeps are ~53 min, so only
+# verify's kill ends one; the waits are liveness bounds (300 s for the re-run's child to start, 60 s for a killed one
+# to vanish), generous and never a stopwatch.
+within() { local end=$((SECONDS + $1)); shift; until "$@" 2>/dev/null; do [ "$SECONDS" -ge "$end" ] && return 1; sleep 0.1; done; }
+dead() { ! kill -0 "$1"; }
+# reaped <pid>: gone once the pid is; a survivor is killed by that recorded pid, so the suite never leaks it.
+reaped() {
+  [ -n "$1" ] || { echo "no pid"; return; }
+  if within 60 dead "$1"; then echo gone; else kill -KILL "$1" 2>/dev/null; echo survived; fi
+}
+arm notime 1 tests/f1.test.sh
+THREAD_VERIFY_HARNESS_S=600 av --alone-rerun "$(NRX)"
+ok "$(cat "$O.rc")|$(rj 'd["why"]')|$(rj "$FILES")|$(sections)" '1|"no-time"|[["tests/f1.test.sh",null,false]]|0' "R15: no harness time left is no-time: nothing re-run, the rc the verifier's"
+
+arm deadline 1 tests/f1.test.sh; echo 3208 > "$A/r.sleep"
+VT=2 av --alone-rerun "$(NRX)"
+ok "$(cat "$O.rc")|$(rj 'd["why"]')|$(rj "$FILES")|$(sections)" '1|"timeout"|[["tests/f1.test.sh","timeout",false]]|1' "R15: a re-run past its deadline is timeout, its rc \"timeout\", the verify's rc still 1"
+has "$(cat "$O.log")" "verify: alone re-run of tests/f1.test.sh timed out after 2s; killed its process group" "R15: … the log names it, never as verify's own deadline"
+ok "$(tail -n 1 "$O.log")" "== alone re-run rc timeout" "R15: … and its section is closed"
+ok "$(reaped "$(cat "$A/r.cpid" 2>/dev/null)")" gone "R15: … the re-run's child is gone"
+
+arm term 1 tests/f1.test.sh; echo 3209 > "$A/r.sleep"
+VT=600 avbg --alone-rerun "$(NRX)"
+rerunning() { test -s "$A/r.cpid" || ! kill -0 "$vp"; }
+within 300 rerunning && test -s "$A/r.cpid" && st=sleeping || st="not sleeping (verify ended, or 300 s passed)"
+ok "$st" sleeping "R15: the alone re-run's child sleeps before the TERM"
+kill -TERM "$vp" 2>/dev/null; wait "$vp"; vrc=$?
+ok "$vrc|$(cat "$O.rc")|$(rj 'd["why"]')|$(rj "$FILES")" '143|143|"signal"|[["tests/f1.test.sh",null,false]]' "R15: a TERM during a re-run is exit 143, the record still signal, its file rc null"
+ok "$(reaped "$(cat "$A/r.cpid" 2>/dev/null)")" gone "R15: … the sleeping child is gone"
 
 # ---- R16 -----------------------------------------------------------------------------------------------------
 scen r16

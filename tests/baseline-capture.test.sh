@@ -16,9 +16,9 @@
 #       every other one a stop that names what the record holds
 #   B8  a file red in the full run and green alone: the schedule goes on, the file held in the baseline and listed
 #   B9  the file red again alone: the stop stands, naming the file and its FAIL line
-#   B10 a re-run that ran nothing, no declared command, a red with no failure list, a command without {tests}
-#   B11 two failed files, the first red again: the check ends there
-#   B12 a suite that echoes a verify section: the check reads the step's own bytes, never a marker in text
+#   B10 a --named-rerun without {tests} is a usage error
+#   Every other path of the check is read once, lower: its rules and the verify's own run in
+#   skills/execute/tests/reconcile-rollout-flake.test.sh (R14, R15), the verdict over each record in B0b.
 # Hermetic: temp repos, ssh disabled, the verify slots in a temp pool, the heat reading pinned.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -285,16 +285,16 @@ has "$(cat "$(j log)")" "verify: stopped by signal 15" "B5: … passed on to the
 ok "$(ls "$tmp/repo/.claude/baseline" | grep -c '^tree-')" 0 "B5: … and the verify it passed the stop to removed its tree"
 ok "$(tail -1 "$tmp/stop.out")" "verify-slot: exit 143 (run $bg)" "B5: … its exit line last"
 
-# ---- B8 to B12: a red that names no test is confirmed alone before it stops (p59-3) ----
-# hx <what `--only <file>` does> [the full run]: a verifier in this harness's shape on main. Its full run ends in the
+# ---- B8 to B10: a red that names no test is confirmed alone before it stops (p59-3) ----
+# hx <what `--only <file>` does>: a verifier in this harness's shape on main. Its full run ends in the
 # failure list, `make test: FAILED (Ns)` and one `  - <label>` line per failed suite; `--only <file>` is the alone re-run.
-mkdir -p "$tmp/up/tests"; echo 'exit 0' > "$tmp/up/tests/a.test.sh"; echo 'exit 0' > "$tmp/up/tests/b.test.sh"
+mkdir -p "$tmp/up/tests"; echo 'exit 0' > "$tmp/up/tests/a.test.sh"
 git -C "$tmp/up" add tests
 FULL='echo "tests/a.test.sh: FAILED (0s)"; echo "== tests/a.test.sh"; echo "== s1"
 echo "FAIL - A1 the thing: expected [y] got [n]"; echo; echo "make test: FAILED (1s)"; echo "  - tests/a.test.sh"; exit 1'
 OKAY='echo "$2: ok (0s)"; exit 0'
 hx() { main "if [ \"\${1:-}\" = --only ]; then $1; fi
-${2:-$FULL}"; sha=$(git --git-dir "$tmp/srv.git" rev-parse master); }
+$FULL"; sha=$(git --git-dir "$tmp/srv.git" rev-parse master); }
 NR='bash check.sh --only {tests}'
 reruns() { grep -c '^== alone re-run: ' "$(j log)" || true; }
 # aj <python expr over d, the capture's alone record beside its log>
@@ -322,37 +322,8 @@ ok "$rc|$(j status)|$(j block)|$(j flakes)" "0|unnamed|none|[]" "B9: a file red 
 ok "$(j stop)" "stop: clean master is red at ${sha:0:7} (rc 1): tests/a.test.sh (A1 the thing) failed in the full run and again alone, so no task's verify could pass; fix master, then re-run" \
   "B9: … and it stops schedule, naming the file and its test (p47-18 holds)"
 
-# B10: what is never confirmed.
-hx 'exit 0'
-cap --named-rerun "$NR"
-ok "$(j status)|$(reruns)" "unnamed|1" "B10: a re-run that exits 0 and runs nothing stops"
-has "$(j stop)" "not confirmed alone (the re-run exited 0 without running tests/a.test.sh)" "B10: … its stop says the file never ran"
-hx "$OKAY"
-cap
-ok "$(j status)|$(reruns)" "unnamed|0" "B10: no declared command: nothing is re-run, the stop stands"
-has "$(j stop)" "in tests/a.test.sh (A1 the thing), not confirmed alone (no \`Named re-run:\` declared)" "B10: … naming the suite, its test and why"
-main 'echo boom; exit 3'
-cap --named-rerun "$NR"
-sha=$(git --git-dir "$tmp/srv.git" rev-parse master)
-ok "$(j stop)|$(reruns)" "stop: clean master is red at ${sha:0:7} (rc 3) and its output names no failing test, so no task's verify could pass; fix master, then re-run|0" \
-  "B10: a red with no failure list keeps today's stop, byte for byte, nothing re-run"
+# B10: the one refusal the capture makes itself, before any fetch.
 cap --named-rerun 'x'
 ok "$rc|$out" "2|" "B10: a --named-rerun without {tests} is a usage error, exit 2"
-
-# B11: two failed files, the first red again: the check ends there, and the second is never run.
-hx 'case $2 in tests/a.test.sh) exit 1;; esac; echo "$2: ok (0s)"; exit 0' \
-  'echo; echo "make test: FAILED (1s)"; echo "  - tests/a.test.sh"; echo "  - tests/b.test.sh"; exit 1'
-cap --named-rerun "$NR"
-ok "$(j status)|$(reruns)|$(aj '[d["why"]] + [[f["file"], f["rc"]] for f in d["files"]]')" \
-  'unnamed|1|["red-again", ["tests/a.test.sh", 1], ["tests/b.test.sh", null]]' "B11: the first of two files red again ends the check: one re-run, the second left unrun"
-has "$(j stop)" "(rc 1): tests/a.test.sh failed in the full run and again alone" "B11: … and the stop names the first"
-
-# B12: a suite echoes a whole verify section whose list names a real file that is green alone, then the run's own list
-# names a step that is no test file. The check reads the verifier step's own bytes, so the echo moves nothing.
-hx "$OKAY" 'echo "== verifier: x"; echo "make test: FAILED (1s)"; echo "  - tests/a.test.sh"; echo "== verifier rc 1"
-echo "make test: FAILED (1s)"; echo "  - fast-tier map check"; exit 1'
-cap --named-rerun "$NR"
-ok "$(j status)|$(reruns)|$(aj 'd["why"]')" 'unnamed|0|"unplaced"' "B12: an echoed verify section is never the step's own: nothing re-run, the stop stands"
-has "$(j stop)" "in fast-tier map check, not confirmed alone (fast-tier map check is no test file)" "B12: … naming the run's own failed step"
 
 exit $fail

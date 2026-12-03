@@ -46,10 +46,6 @@
 #   C57a-c each also run slotted, as both lead call sites do (every step a guarded one)   C57d an unresolvable base:
 #   unset, a WARN, the verdict unchanged   C57e a project with no reach is byte-identical   C57f a TERM while the base
 #   resolves still removes the race tree.
-#   C68 (p59-3) the alone check's timing paths (verify --alone-rerun; its rules and every other path are
-#   skills/execute/tests/reconcile-rollout-flake.test.sh R14 and R15): C68a no harness time left   C68b a re-run past its
-#   deadline: `rc "timeout"`, its section closed   C68c a TERM during a re-run: the record on disk still `signal`, its
-#   file `rc: null`. The verifier's rc is the verify's throughout.
 #   C58 (p47-11) the anchor is passed by the script, never by the lead: prepare writes its record, `call` prints the
 #   integrate call's integration whole from it (the trouble route's, and the verify route's --after shared-green, red
 #   and push-refused), the engine takes it unchanged and refuses a hand-altered headSha or taskBase before any dispatch
@@ -1908,33 +1904,6 @@ red1 'FAILED tests/test_flaky.py::test_a'; echo 5 > "$F/v.2.sleep"
 HOME="$F/home" THREAD_EVENTS_DIR="$FEV" VT=2 vf --diff-base "$FB" --named-rerun "$NR" --rollout "$F/v/ro.md" --slug t1
 ok "$(rcof)|$(fj 'd["timeout"]["run"]')|$(fsq '[[d.get("outcome"), d.get("rc"), d.get("step"), d.get("timeout"), d.get("failing")] for d in L if d["kind"] == "suite-ended"]')" \
   '124|confirm|[["timeout",124,"verifier",2,["tests/test_flaky.py::test_a"]]]' "C54: a deadline in the confirming run ends the suite timeout (step verifier), failing the first run's ids"
-
-# ======== C68: the alone check's timing paths (p59-3, ADR 0050's 2026-12-03 amendment) ===========================
-# verify --alone-rerun on ffx's fixture: the first run ends in this harness's failure list naming tests/test_flaky.py,
-# and r.sh is the alone re-run. None of these three ends green alone, and each leaves the verifier's own rc.
-aj() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps(eval(sys.argv[2]), separators=(",", ":")))' "$O.alone.json" "$1" 2>/dev/null || echo "<no alone.json>"; }
-AFILES='[d["why"]] + [[f["file"], f["rc"], f["ran"]] for f in d["files"]]'
-ffx c68a
-red1 '' 'make test: FAILED (1s)' '  - tests/test_flaky.py'
-THREAD_VERIFY_HARNESS_S=600 vf --alone-rerun "$NR"
-ok "$(rcof)|$(cnt r)|$(aj "$AFILES")" '1|0|["no-time",["tests/test_flaky.py",null,false]]' "C68a: no harness time left → no-time, nothing re-run, the rc the verifier's"
-ffx c68b
-red1 '' 'make test: FAILED (1s)' '  - tests/test_flaky.py'; echo 5 > "$F/r.sleep"
-VT=2 vf --alone-rerun "$NR"
-ok "$(rcof)|$(cnt r)|$(aj "$AFILES")" '1|1|["timeout",["tests/test_flaky.py","timeout",false]]' "C68b: a re-run past its deadline → timeout, its rc \"timeout\", the verify's rc still 1"
-has "$(cat "$O.log")" "verify: alone re-run of tests/test_flaky.py timed out after 2s; killed its process group" "C68b: … the log names it, never as verify's own deadline"
-ok "$(tail -n 1 "$O.log")" "== alone re-run rc timeout" "C68b: … and its section is closed"
-ok "$(reaped "$(cat "$F/r.cpid" 2>/dev/null)")" gone "C68b: … the re-run's child is gone"
-ffx c68c
-red1 '' 'make test: FAILED (1s)' '  - tests/test_flaky.py'; echo "3207.$u" > "$F/r.sleep"
-python3 "$LI" verify --tree "$FR" --out "$O" --timeout 600 --verifier "bash $F/bin/v.sh" --alone-rerun "$NR" >/dev/null 2>&1 &
-vp=$!
-c68up() { test -s "$F/r.cpid" || ! kill -0 "$vp"; }
-within 300 c68up && test -s "$F/r.cpid" && st=sleeping || st="not sleeping (verify ended, or 300 s passed)"
-ok "$st" sleeping "C68c: the alone re-run's child sleeps before the TERM"
-kill -TERM "$vp" 2>/dev/null; wait "$vp"; vrc=$?
-ok "$vrc|$(rcof)|$(aj "$AFILES")" '143|143|["signal",["tests/test_flaky.py",null,false]]' "C68c: TERM mid re-run → exit 143, the record still signal, its file rc null"
-ok "$(reaped "$(cat "$F/r.cpid" 2>/dev/null)")" gone "C68c: … the sleeping child is gone"
 
 # ======== C57: verify names its diff base to every step as THREAD_VERIFY_BASE (p34-3, ADR 0062) ==================
 # With --diff-base REV every step (env_bootstrap, verifier, the Flake check's named re-run and confirming run) sees
