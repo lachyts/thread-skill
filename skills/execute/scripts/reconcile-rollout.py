@@ -19276,8 +19276,11 @@ def _standing_limit(note, rollout_note):
     """The standing approval's limit (ADR 0034): ({value, source}, None), or (None, error). `spend_approval_usd`
     resolves task frontmatter -> rollout frontmatter -> rollouts.toml (_resolved_settings, once: file:repo,
     file:defaults) -> the built-in 0, which is off: _retry_budget's order. A stamp that is not a bare integer >= 0 is
-    an error, and so is a refused rollouts.toml."""
+    an error, and so is a refused rollouts.toml. A `note` of None skips the task level (unfinished-rollout.py
+    spend-ahead's: the limit a queued task with no stamp of its own will sign against, p60-3)."""
     for where, n in (("task", note), ("rollout", rollout_note)):
+        if n is None:
+            continue
         raw = n.get(SPEND_APPROVAL_KEY)
         if raw is None:
             continue
@@ -19288,7 +19291,14 @@ def _standing_limit(note, rollout_note):
     res = _resolved_settings(rollout_note)
     if res["settings"] is None:
         return None, f"rollout settings refused: {res['error']}"
-    entry = res["settings"].get(SPEND_APPROVAL_KEY)
+    return _settings_limit(res["settings"])
+
+
+def _settings_limit(settings):
+    """({value, source}, None) or (None, error): `spend_approval_usd` as rollout-settings.py's resolve() gave it
+    (`settings`, its `settings` object), the limit's file and built-in levels; _standing_limit's, and spend-ahead's for
+    a `--repo` or a serial set (p60-3). A value that is not an int (a bool included) is an error."""
+    entry = settings.get(SPEND_APPROVAL_KEY)
     if not isinstance(entry, dict) or isinstance(entry.get("value"), bool) or not isinstance(entry.get("value"), int):
         return None, f"rollout-settings.py resolves no {SPEND_APPROVAL_KEY}"
     return {"value": entry["value"], "source": entry.get("source") or "built-in"}, None
@@ -19368,10 +19378,14 @@ class _StandingLedger:
     directory that exists but cannot be listed, is (None, why), cached, so every later gate asks with it. A lock not
     taken in time raises OSError, cached too, so every later slug that needs the month read fails at once with the same
     message; a slug that never needs it is still written or asked. add(key, usd) keeps the call's own running total per
-    key (on --dry-run too, so its lines read as a real run's), which spent(key) includes."""
+    key (on --dry-run too, so its lines read as a real run's), which spent(key) includes. lines() -> ({key: Decimal},
+    None) or (None, why): every month line's sum at once, UNTAGGED as its own key, loaded as spent() loads it
+    (unfinished-rollout.py spend-ahead's otherLines, p60-3). A rollout_path of None reads no --rollout note (a run
+    with no note yet: spend-ahead before schedule writes one), only the dated notes of the three directories."""
 
     def __init__(self, tasks_dir, rollout_path, month, dry_run):
-        self.tasks_dir, self.rollout_path = Path(tasks_dir), Path(rollout_path)
+        self.tasks_dir = Path(tasks_dir)
+        self.rollout_path = None if rollout_path is None else Path(rollout_path)
         self.month, self.dry_run = month, dry_run
         self._lock = self._lock_error = self._base = self._why = None
         self._added = {}
@@ -19386,7 +19400,8 @@ class _StandingLedger:
                 seen.add(real)
                 files.append((path, real))
 
-        take(self.rollout_path)
+        if self.rollout_path is not None:
+            take(self.rollout_path)
         for d in (self.tasks_dir, self.tasks_dir / "Archive", self.tasks_dir / "Archive" / "Rollouts"):
             try:
                 names = sorted(os.listdir(d))
@@ -19407,7 +19422,7 @@ class _StandingLedger:
                 totals[key] = totals.get(key, Decimal(0)) + usd
         return totals, None
 
-    def spent(self, key):
+    def _load(self):
         if self._lock_error is not None:
             raise OSError(self._lock_error)
         if self._base is None and self._why is None:
@@ -19420,10 +19435,22 @@ class _StandingLedger:
                     raise
                 self._lock = lock
             self._base, self._why = self._read()
+
+    def spent(self, key):
+        self._load()
         if self._why:
             return None, self._why
         untagged = self._base.get(UNTAGGED, Decimal(0)) if key != UNTAGGED else Decimal(0)
         return self._base.get(key, Decimal(0)) + untagged + self._added.get(key, Decimal(0)), None
+
+    def lines(self):
+        self._load()
+        if self._why:
+            return None, self._why
+        out = dict(self._base)
+        for key, usd in self._added.items():
+            out[key] = out.get(key, Decimal(0)) + usd
+        return out, None
 
     def add(self, key, usd):
         self._added[key] = self._added.get(key, Decimal(0)) + usd

@@ -79,8 +79,8 @@ Each row is one ask unit (a paragraph, list item or table row) in `skills/`, fou
 unit holds. Dispositions: `cited` (the ask stands and its unit cites `_shared/asking.md`), `listed` (a pointer at an
 ask another unit holds, whose Owner it shares: it cites `_shared/asking.md` too), `follow-up` (an ask the gate
 removes, left to the owner task named in Task and put in the Framing until it lands), `no ask` (the unit names an ask
-only to forbid it) and `designed out` (this build removed it, so its anchor appears nowhere). The table holds 72
-rows: 45 cited, 13 follow-up (p30-10 13), 3 listed, 7 no ask, 4 designed out. That is form N1:
+only to forbid it) and `designed out` (this build removed it, so its anchor appears nowhere). The table holds 73
+rows: 46 cited, 13 follow-up (p30-10 13), 3 listed, 7 no ask, 4 designed out. That is form N1:
 p30-5 (PR #226) is on main, its step 4 cited in three units. p30-4 (the approved queue) removed its 14 rows. Orient
 § 3.5's Priorities card (p30-6, Chorus ADR 0110 d5) added one `cited` row. p30-9 (ADR 0057) removed its 2 rows and
 added orient § 9's cited *gate* row: the execute handoff, decided and never asked. p29-7 (ADR 0048) added repair
@@ -90,7 +90,8 @@ p42-4 (ADR 0074 d2) added schedule S3.7's cited row (the sign-in list's check-ag
 listed row (its parent puts that question once for every serial fork), and put the same question first in § B9's
 cited row. p56-3 (ADR 0034) added schedule S2.5's cited row: the sign-off of a serial row its own record holds for an
 unsigned gate, put on a standalone run only. p50-3 (ADR 0077) designed out close step 6's cited row: new vault tasks are
-filed undated, their project decided, and a task short of the guard is left open, neither asked.
+filed undated, their project decided, and a task short of the guard is left open, neither asked. p60-3 (ADR 0034) added
+schedule § 1.5's cited row: the month line, put once as the round's last question when a run looks set to cross it.
 
 | File | § | Anchor | Owner | Disposition | Task |
 | --- | --- | --- | --- | --- | --- |
@@ -131,6 +132,7 @@ filed undated, their project decided, and a task short of the guard is left open
 | skills/repair/SKILL.md | § Don'ts | `` refuses a second block after a restart (exit 3): ask Lachy then `` | *yours* | cited | — |
 | skills/schedule/SKILL.md | § 1.5 | `` **The round.** Pass each `asks[i]` to AskUserQuestion's `` | *yours* | cited | — |
 | skills/schedule/SKILL.md | § 1.5 | `` An ungraded task's answer is never recorded `` | *yours* | cited | — |
+| skills/schedule/SKILL.md | § 1.5 | `` **The month line (p60-3 `` | *yours* | cited | — |
 | skills/schedule/SKILL.md | § 3.5 | `` Put each gate to the user in the confirm batch `` | *yours* | cited | — |
 | skills/schedule/SKILL.md | § 3.6 | `` **Ask ahead (ADR 0034) `` | *yours* | cited | — |
 | skills/schedule/SKILL.md | § Serial path | `` **S3.7. Sign-ins.** `` | *yours* | cited | — |

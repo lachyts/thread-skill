@@ -117,9 +117,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   rollout that nobody is building (ADR 0078 d7) stay out with their Dependent
   closure; a task whose grade names a credential or irreversible sign-off its
   note never words is put that sign-off in the round, and stays out until it
-  is signed (ADR 0034); it runs no plan gate (ADR 0047). Not
-  schedule step 8's "Checklist —" report blocks (called "Pre-flight —"
-  before ADR 0047), nor a Leg's preflight.
+  is signed (ADR 0034); a month the run looks set to take past the Standing
+  approval's month line is put there last, once (p60-3); it runs no plan gate
+  (ADR 0047). Not schedule step 8's "Checklist —" report blocks (called
+  "Pre-flight —" before ADR 0047), nor a Leg's preflight.
   _Avoid_: preflight check, dry run.
 - **Pickup sweep** — schedule step 1.2, on a standalone parallel `--tasks` run
   only (ADR 0057): before the **Pre-flight** it reads the same repo's other
@@ -1642,17 +1643,20 @@ through time, from attention to merged PRs. Terms only — no implementation.
   then goes to Lachy, never to the Standing approval (ADR 0038).
   _Avoid_: budget, limit (the Standing approval's limit is another thing).
 - **Standing approval** — Lachy's one-off sign-off for every spend Gated input
-  whose **total exposure** is at most the operator's limit (US$200 on Lachy's
+  whose **total exposure** is at most the operator's limit (US$600 on Lachy's
   Mac): the cap summed across Logins, a recurring cap counted per month, the
   limit itself included. It also holds a month line (ADR 0034's 2026-10-27
-  amendment; spend is never asked ahead): a gate passes only while this
-  calendar month's standing approvals, summed from every rollout note's
-  `## Needs-you log`, stay at most the operator's limit with it. The month
-  line is per limit (p48-2): a task's own limit keeps its own line, and a
-  signing under it never counts toward the operator's. The limit is
-  the Rollout settings key `spend_approval_usd` (a task may carry its own,
-  a limit Lachy named; built-in 0, which is off). Exposure counts every USD
-  amount the gate names; a shape it cannot price, even from its cap alone,
+  amendment; spend is never asked ahead, but for a month a run looks set to
+  take past the line, put once at schedule's **Pre-flight**, whose yes gives
+  each counted task its own limit and month line, p60-3): a gate passes only
+  while this calendar month's standing approvals, summed from every rollout
+  note's `## Needs-you log`, stay at most the operator's limit with it. The
+  month line is per limit (p48-2): a task's own limit keeps its own line, and
+  a signing under it never counts toward the operator's. The limit is the
+  Rollout settings key `spend_approval_usd` (a task may carry its own, a
+  limit Lachy named or his month-line answer's; built-in 0, which is off).
+  Exposure counts every USD amount the gate names;
+  a shape it cannot price, even from its cap alone,
   asks (p37-4: a readable cap prices a gate the full reading refuses) unless
   every amount it names, read at its widest, is within the limit (p48-4: a
   range at its top, a rate times its stated most count, a split summed,
