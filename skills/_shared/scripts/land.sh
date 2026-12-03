@@ -335,14 +335,28 @@ closeout_change() {
   [ "$1" = D ] && review_doc "$2"
 }
 
-# The fixed swept list mirrors daily-sweep.sh, test included: the sweep commits and pushes an entry only
+# The swept list mirrors daily-sweep.sh, test included: the sweep commits and pushes an entry only
 # when it holds a .git directory (a .git file, a linked worktree, is skipped there and so here). Every
-# $HOME/repos/concepts/<c>/ with a .git directory joins.
+# $HOME/repos/concepts/<c>/ with a .git directory joins. The direct-save project repositories are read from
+# the sweep's own list, $HOME/repos/workspaces/_shared/config/swept-repos.txt (_shared ADR 0019: one path per
+# line, `~` for $HOME, blank lines and `#` comments skipped), as daily-sweep.sh reads it; the built-in four
+# are the fall-back when that file is missing or lists none, as they are there.
 swept() {
-  local t=$1 e p
+  local t=$1 e p line f="$HOME/repos/workspaces/_shared/config/swept-repos.txt"
+  local -a direct=()
+  if [ -f "$f" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+      line=${line%%#*}
+      line=${line#"${line%%[![:space:]]*}"}; line=${line%"${line##*[![:space:]]}"}
+      [ -n "$line" ] || continue
+      case $line in "~"|"~/"*) line=$HOME${line:1} ;; esac
+      direct+=("$line")
+    done < "$f"
+  fi
+  [ ${#direct[@]} -gt 0 ] || direct=("$HOME/Projects/Life/audio-archive" "$HOME/Projects/Life/grandma-shirleys-book" \
+    "$HOME/Projects/Narcissus/narcissus-echo" "$HOME/Projects/Live Visuals Lab")
   for e in "$HOME/repos/workspaces" "$HOME/repos/obsidian" "$HOME/.claude" "$HOME/.agents" "$HOME/Projects" \
-           "$HOME/Projects/Life/audio-archive" "$HOME/Projects/Life/grandma-shirleys-book" \
-           "$HOME/Projects/Narcissus/narcissus-echo" "$HOME"/repos/concepts/*/; do
+           "${direct[@]}" "$HOME"/repos/concepts/*/; do
     [ -d "${e%/}/.git" ] || continue
     p=$(cd "$e" 2>/dev/null && pwd -P) || continue
     [ "$p" = "$t" ] && return 0
