@@ -15871,9 +15871,12 @@ def _close_undo(args) -> int:
     ns = _parser().parse_args(["hand-back", "--tasks", slug, "--tasks-dir", str(tasks_dir), "--now", now.isoformat()])
     rc = cmd_hand_back(ns)
     if rc != 0:
+        # The undo stands and the note rests as the paused arm leaves it; say so, never "handed back".
         print(f"WARN: close-replaced: {slug}: hand-back exited {rc}; the task waits plan-blocked with "
               f"{CLOSE_UNDONE_KEY}: for the automatic retry or /thread:repair", file=sys.stderr)
-    print(f"{slug}: the automatic close of {closed} undone: handed back to the queue")
+        print(f"{slug}: the automatic close of {closed} undone: plan-blocked, its hand-back did not take (exit {rc})")
+    else:
+        print(f"{slug}: the automatic close of {closed} undone: handed back to the queue")
     print(f"undo: {arm}")
     return 0
 

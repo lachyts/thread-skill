@@ -632,7 +632,7 @@ record the verb wrote: on the task note, the `## Scope decision (automatic)` sec
 second one; a `descope:` line left behind keeps the undone descope in every report and the Completion log.
 
 **Closed.** A task the engine closed because landed work replaces it whole (p60-1, ADR 0086: execute § 4.5 step 1.2's
-*Automatic close*, or repair § 3d) reads `done` with `closed_replaced:`, and the rollout's `## Notes` holds its `close:`
+*Automatic close*, or repair § 3) reads `done` with `closed_replaced:`, and the rollout's `## Notes` holds its `close:`
 line (`close undone:` once undone). Its line also shows its note's entry, read with
 `grep -m1 '^- closed (automatic)' ~/repos/obsidian/Work/Tasks/<slug>.md` (a read, so still no command that writes): the
 merged PRs or commits that replace it, the run and the dependants covered, so Lachy sees every automatic close without
