@@ -74,7 +74,9 @@
 #           holder half: an earlier holder with no open Leg holds a later chain's begin, never the reverse (T19d), and
 #           a later chain held so is no free chain to yield to (T19e); a bare `repo:<toplevel>` cell on a stuck chain's
 #           set-aside row stands only an in-place peer, never another copied chain's begin, by the earlier-ward or the
-#           later-ward yield, while a bare path in no checkout still does (T19f, T19g, ADR 0075 d4)
+#           later-ward yield, while a bare path in no checkout still does (T19f, T19g, ADR 0075 d4); two chains that
+#           each publish webflow live (`ext:webflow`, p60-4) hold one publisher at a time at begin, the holder's Leg
+#           open or not (T19h)
 #   WL1-WL16 `waiting`, the Waiting list (ADR 0076); WL9 an open Leg's lapsed lease frees its place and lists its
 #           chain with the take-over prompt (P36-15); WL11 a parallel rollout in a surface wait (P41-3); WL12 what it
 #           reads after a begin wait (P41-3): a successor of a started hand-over still off the list, its place counted;
@@ -1835,6 +1837,17 @@ chs --resume sb --surface "repo:$W//g.py" --surface "repo:$W//f.py"
 ok "$out|$rc|$err" "none|0|" "T19g: an earlier copied chain never yields to a later stuck copied chain's bare repo cell (the later-ward yield)"
 chs --resume sa --surface "repo:$W//x.py" --surface "repo:$W"
 ok "$out|$rc" "none|0" "T19g: … and the later one begins too: they meet file to file at claim"
+# T19h (p60-4): two copied chains that each publish webflow live (`ext:webflow`, which their live publish gates claim)
+# hold one publisher at a time: unlike a code file (T19c), the earlier one's row in progress under an open Leg still
+# holds the later begin, and so does its idle unlanded row.
+tscen t19h
+for c in "open|in_progress|its Leg open, its publish row in progress" "closed|open|its Leg closed, its publish row unlanded"; do
+  IFS='|' read -r leg st label <<< "$c"
+  LOG=$(LFOLD="$W" lg $D28 "$leg") LFOLD="$W" mkchain hb "$DEMO" b1~"$st"~'`ext:webflow`'~'owner: leg-1'
+  LOG=- LFOLD="$W" mkchain rn "$OTHER" n1~open~'`ext:webflow`'
+  chs --resume rn --surface ext:webflow
+  ok "$out|$rc" "refuse hb|3" "T19h: the second webflow publisher waits at begin behind the first, $label"
+done
 unset COPIES SA_LOG PLAIN
 
 # ── P1-P13: two projects' parallel rollouts share a repo, each in its own clone (ADR 0064, p33-4) ──────────────────────

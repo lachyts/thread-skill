@@ -636,15 +636,19 @@ through time, from attention to merged PRs. Terms only — no implementation.
   works (its `works`), and predict nothing there; one that only reaches a
   checkout claims its own task note, with a WARN. A member's predictions are
   its declared `surfaces:` (its whole claim), else the other paths its
-  `## Launch` names below a toplevel and its `touches:`; a surface added at
-  schedule unions in. A member whose path is the vault root, or that reaches
+  `## Launch` names below a toplevel, its `touches:` and `ext:<name>` for each
+  external system an `irreversible:` gate line of its publishes live
+  (`animately.co` or `Webflow` claims `ext:webflow`, with a WARN naming the
+  token; p60-4); a surface added at schedule unions in. A member whose path is
+  the vault root, or that reaches
   no checkout and has no
   other claim, claims its first project's place (a folder note's folder, else
   the note and the folder it would become) and its own task note, never the
   whole vault. Bookkeeping is never a claim: a path under `Work/Tasks` (ADR
   0059) and the ledgers every run appends to, `_shared/state/thread-events/`
   and `docs/reviews/` (ADR 0067 d5). With no project and no path, `vault`
-  alone (the default, with a WARN). The guarantee and its limit: a member
+  (the default, with a WARN), beside any `ext:` its live publish gate claims,
+  which that WARN then names. The guarantee and its limit: a member
   claims what it names (reach aside), never
   its launch profile's other Working roots (a workspace launcher's
   `add_dirs`), another project's `Local:` or a project's `repos:`, nor a repo
