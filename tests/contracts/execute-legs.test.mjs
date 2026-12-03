@@ -117,6 +117,7 @@ const TABLE = [
   '| handoff, not listed | `halted reason="hand-over not listed: <unlisted>"` | demand | allow |',   // P44-4
   '| complete | `done` after the banner | *closed*: the final report | allow |',
   '| stuck | `halted reason="awaiting you: <k> set aside"` | demand | allow |',
+  '| idle | `done reason="idle until <date>"` after the banner | *closed*: archives | allow |',   // p60-5
   '| stopped | `halted reason="stopped: <reason>"` | demand | allow |',
   '| halt (incl. a second lock timeout) | `halted reason="halt: <reason>"` | demand | allow |',
   '| `begin` refused (exit 1, 3 but a begin wait, or 4) | `halted reason="<refusal>"`, no /thread:close | demand | allow |',
@@ -479,7 +480,7 @@ test('control: a manual hand-over left on the Waiting list fails e6 (P44-4)', ()
     ' The Stage opens it from the Waiting list too.', ['e6'], 'manual')
 })
 test('control: § Close step 1 offering a bare complete fails e7', () => {
-  only('legs', '1. `leg.py close --outcome handoff|stuck|stopped|halt [--reason <r>]', '1. `leg.py close --outcome handoff|complete|stuck|stopped|halt [--reason <r>]',
+  only('legs', '1. `leg.py close --outcome handoff|stuck|idle|stopped|halt [--reason <r>]', '1. `leg.py close --outcome handoff|complete|stuck|idle|stopped|halt [--reason <r>]',
     ['e7'], 'complete')
 })
 test('control: the old unattended-push Don\'t restored fails e7', () => {

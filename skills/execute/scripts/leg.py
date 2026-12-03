@@ -67,7 +67,7 @@ written`, copies_read's why), and never run some other way. The one copy of the 
   next, wait, claim (and --inherit), smoke,   exit 1, `no Leg has begun`           exit 1, `ran in place`
   file-fix, security, done, set-aside,
   close --outcome complete or handoff
-  close --outcome halt, stopped or stuck      exit 1, `no Leg has begun`           as before: the open Leg's way out
+  close --outcome halt, stopped, stuck, idle  exit 1, `no Leg has begun`           as before: the open Leg's way out
   status, change, post-items, file-followup,  as before                            as before; status's restart.blockedBy
   clear-halt, handed                                                               and `unlisted` carry the key's line
 
@@ -150,9 +150,13 @@ clear-halt, restarted, copies, land):
       after a gate or a hand-back counts once; an inherited `took` never counts), else `claim` of the
       first claimable fix task (`verifies:`), else of the first claimable row in Queue order (status open, or
       in_progress with no owner: a hand-back's or a sign-off's re-entry), else `complete` (every counted row done),
-      else `stuck`. A claimable row in another launch than the Leg's is a Leg boundary: `handoff`. A row whose
+      else `idle` (p60-5: a row only its `scheduled:` date holds is left and no row is set aside; `until` the earliest
+      such date, `scheduled` those rows' slugs, date order), else `stuck`. A claimable row in another launch than the
+      Leg's is a Leg boundary: `handoff`. A row whose
       dependency (depends-on/blocked-by) is not done is held `depends on [[d]] (<why>)`, and one whose done
-      dependency has a not-done fix is held `depends on [[d]] (awaiting fix [[f]])`. In a chain with `chain_copies:`
+      dependency has a not-done fix is held `depends on [[d]] (awaiting fix [[f]])`; one whose `scheduled:` is after
+      today in Melbourne (the --now clock) is held `scheduled <YYYY-MM-DD>` after those, as a dependency is: claimable
+      from that date on (claim re-runs next), never set aside, never a needs-you item. In a chain with `chain_copies:`
       the rank reads too (*The rank*, below): a row another chain in Chain copies holds or reserves on a code file is
       set aside (a die, held `rank: …`) or waited on (the pick, marked); after the cap and the Leg boundary, a marked
       pick is `wait` of kind wait, (H) `wait` of kind land; with no pick and a die-held row, `wait` of kind retry
@@ -352,13 +356,15 @@ clear-halt, restarted, copies, land):
       Logs `follow-on [[f]] (close|post-item <k>)` against the latest Leg, closed or not. After Complete (the note
       read from `Archive/Rollouts/`) it files the task alone: no pointer and no log line, since the archived note's
       committed Completion log is the chain's final record (`pointer: false`); --item there is exit 1.
-  close --outcome handoff|complete|stuck|stopped|halt [--reason <r>] [--cwd <dir>] [--disposition <k>=<text>]...
+  close --outcome handoff|complete|stuck|idle|stopped|halt [--reason <r>] [--cwd <dir>] [--disposition <k>=<text>]...
         [--log-line <text>]... [--also <path>]... [--reflection <text>]
       --reflection (close-score.py's one line, legs.md § Complete step 3) is required with --outcome complete and
       refused with any other outcome (usage, exit 2); it is written as the Completion log's `- Reflection: <text>`
       line, cut to 300 characters.
-      Refuses handoff, complete and stuck while this Leg owns an in_progress task (stopped and halt leave it claimed
-      for the next Leg), handoff with nothing to hand over, and complete unless every counted row is done. Writes the
+      Refuses handoff, complete, stuck and idle while this Leg owns an in_progress task (stopped and halt leave it
+      claimed for the next Leg), handoff with nothing to hand over, complete unless every counted row is done, and
+      idle unless next reads `idle` (p60-5: its line `chain idle until <date>`, its `until` printed, its status line
+      `done reason="idle until <date>"`: nothing is his, and the chain reads `idle` until that date). Writes the
       close line and prints `progress`, `commit_only` (the cwd's toplevel and every chain checkout: each `leg_base`
       top), `needs_you`, `handover` {title, prompt, tldr, cwd, harness} (handoff only) and `status_line` (every
       outcome but handoff). In a chain with `chain_copies:` the handover's `cwd` is the next row's folder inside its
@@ -536,7 +542,7 @@ clear-halt, restarted, copies, land):
       leg} (the standing halt), `haltCleared` (every `halt cleared:` line: [{at, reason, leg (the halted Leg it
       cleared)}]), `restarted` and `restart` (below), `restarts` (every `restart:` line, as `restarted` reads one),
       `legs` (one per Leg: n, owner, session, alias, folder, began, closed, closedStamp, outcome (handoff, complete,
-      stuck, stopped, halted, lost, or null while open), handover, tookOver, lastAt (its own last line's stamp: a
+      stuck, idle, stopped, halted, lost, or null while open), handover, tookOver, lastAt (its own last line's stamp: a
       taker's `closed: lost` line for it is not its own), and its log lines in order, each with its stamp `at`:
       claimed, done, filed and followOns [{task, at}], took [{task, at, from}], setAside [{task, at, status}], smoke
       [{task, at, result}], reverted [{sha, top, at}]), `rows` (one per Queue row: n, slug,
@@ -589,7 +595,7 @@ by position:
   - <stamp> Leg <N> set aside [[t]] (<status>): <reason>
   - <stamp> Leg <N> reverted <sha> in <top>
   - <stamp> Leg <N> closed: handoff to Leg <N+1> in <alias> from <folder> | chain complete | chain stuck: <k> set
-    aside | stopped: <reason> | halted: <reason> | lost (taken over by Leg <M>)
+    aside | chain idle until <YYYY-MM-DD> | stopped: <reason> | halted: <reason> | lost (taken over by Leg <M>)
   - <stamp> Leg <N> hand-over: started <id> | manual (<why>) | listed
   - <stamp> Leg <N> follow-on [[f]] (close|post-item <k>|land)
   - <stamp> Leg <N> land: [[t1]], [[t2]] on <d> in <P> (<sha12>) | close-outs on <d> in <P> (<sha12>)
@@ -613,7 +619,8 @@ The chain, as status reads it (repair and serial-score.py read these; this is th
   included); `live` (an
   open Leg); `awaiting-successor` (the last Leg closed `handoff to Leg <N+1>`, and no Leg N+1 began); `completable`
   (every counted row done, no Leg open); `stopped` (the last Leg closed `stopped:`); `stalled` (the stall below);
-  `not-started` (no Leg began); `stuck` (a fresh Leg's next is `stuck`); else `ready`.
+  `idle` (a fresh Leg's next is `idle`, p60-5: off the Waiting list until its date); `not-started` (no Leg began);
+  `stuck` (a fresh Leg's next is `stuck`); else `ready`.
 - The stall: {claimed [{task, owner, leg, legOutcome}], why}, the in_progress rows owned `leg-K` by a Leg K that is
   closed or absent (legOutcome `absent`), or null. It is null whenever a Leg is open: a successor between its
   begin and its `claim --inherit`, and a take-over, hold the claim too.
@@ -848,7 +855,7 @@ TEARDOWN = 50   # _teardown's 30 + 10 + 10 s
 SCAN_VERDICTS = ("clean", "red", "secret", "unscanned")
 SCRATCH_RE = re.compile(rf"^{re.escape(SCRATCH_PREFIX)}(\d+)-")
 CAP = 5
-OUTCOMES = ("handoff", "complete", "stuck", "stopped", "halt")
+OUTCOMES = ("handoff", "complete", "stuck", "idle", "stopped", "halt")
 TERMINAL = ("complete", "dropped", "superseded", "incomplete")   # the chain states begin refuses for good
 REVIEWS = "docs/reviews/"
 SET_ASIDE = {"blocked", "review-blocked", "plan-blocked", "gate-pending"}
@@ -1410,7 +1417,8 @@ def verify_line(note):
 
 def holds_of(chain, r):
     """Why next holds row r ([] when it is free): a dependency (depends-on/blocked-by) that is not done, or a done one
-    with a not-done fix."""
+    with a not-done fix; then its `scheduled:` date while that date is after today in Melbourne (`scheduled
+    <YYYY-MM-DD>`, rr._scheduled_hold, p60-5), held as a dependency is: claimable from that date on, never set aside."""
     why = []
     for dep in rr._dep_entries(r.note):
         ok, w = rr._dep_status(dep, chain.index)
@@ -1420,7 +1428,15 @@ def holds_of(chain, r):
             f = chain.open_fix_for(dep)
             if f:
                 why.append(f"depends on [[{dep}]] (awaiting fix [[{f}]])")
+    sched = rr._scheduled_hold(r.note, chain_now(chain))
+    if sched:
+        why.append(sched)
     return why
+
+
+def chain_now(chain):
+    """The chain's clock: its ctx's --now, else the clock (a ctx another script builds may carry none)."""
+    return getattr(getattr(chain, "ctx", None), "now", None) or datetime.now().astimezone()
 
 
 def plan_next(chain, leg_n, alias, folder, cap=True, launch=True, dead=()):
@@ -1430,6 +1446,7 @@ def plan_next(chain, leg_n, alias, folder, cap=True, launch=True, dead=()):
     rank_held, standing = contend.get("held") or {}, contend.get("standing") or {}
     dies = {"live": None, "dead": None}
     held, aside, inherited = [], [], []
+    dated = []   # (date, slug): rows only their `scheduled:` date holds (p60-5), which free themselves on that date
     for r in chain.rows:
         if r.state == "running" and r.note is not None:
             k = owner_leg(r.note)
@@ -1465,6 +1482,8 @@ def plan_next(chain, leg_n, alias, folder, cap=True, launch=True, dead=()):
             why = holds_of(chain, r)
             if why:
                 held.append({"slug": r.slug, "why": "; ".join(why)})
+                if len(why) == 1 and why[0].startswith(rr.SCHEDULED_PREFIX):
+                    dated.append((why[0][len(rr.SCHEDULED_PREFIX):], r.slug))
                 continue
             h = rank_held.get(r.slug.lower())
             if h is not None and h["kind"] == "die":
@@ -1513,6 +1532,11 @@ def plan_next(chain, leg_n, alias, folder, cap=True, launch=True, dead=()):
     counted = chain.counted()
     if counted and all(r.state == "done" for r in counted):
         return {"action": "complete", **base}
+    if dated and not aside:
+        # p60-5: nothing to claim today, but a row frees itself on its date: idle until the earliest, never stuck. A
+        # set-aside row is his, so beside one the chain is stuck (its demand), and its dated rows still free on their date.
+        until = min(d for d, _s in dated)
+        return {"action": "idle", "until": until, "scheduled": [s for d, s in sorted(dated)], **base}
     return {"action": "stuck", **base}
 
 
@@ -4939,7 +4963,7 @@ def cmd_close(ctx, a):
             raise Usage(f"--disposition {d!r}: write <k>=<text>")
         dispositions[int(k)] = text.strip().strip('"')
     plans = None
-    keyless_ok = outcome in ("halt", "stopped", "stuck")   # an open Leg's ways out (my_leg)
+    keyless_ok = outcome in ("halt", "stopped", "stuck", "idle")   # an open Leg's ways out (my_leg)
     if outcome == "complete":
         pre = Chain(ctx)
         my_leg(ctx, pre)   # its refusals first (no Leg open, another session's, the key), before land_plan's git reads
@@ -4949,7 +4973,7 @@ def cmd_close(ctx, a):
         leg = my_leg(ctx, chain, keyless_ok=keyless_ok)
         n = leg["n"]
         owned = [r.slug for r in chain.rows if r.state == "running" and r.note is not None and owner_leg(r.note) == n]
-        if owned and outcome in ("handoff", "complete", "stuck"):
+        if owned and outcome in ("handoff", "complete", "stuck", "idle"):
             raise Refuse(1, f"Leg {n} still owns [[{owned[0]}]] (in_progress): finish it (`done`) or set it aside "
                             "first; a Leg closes only between tasks")
         cwd_top = toplevel(os.path.realpath(os.path.expanduser(a.cwd or os.getcwd())))
@@ -4990,6 +5014,13 @@ def cmd_close(ctx, a):
         elif outcome == "stuck":
             k = sum(1 for r in chain.rows if r.state == "set-aside")
             line = f"closed: chain stuck: {k} set aside"
+        elif outcome == "idle":
+            # p60-5: only rows their `scheduled:` date holds are left to claim; the chain starts again on that date.
+            plan = plan_next(chain, n, None, None, cap=False, launch=False)
+            if plan["action"] != "idle":
+                raise Refuse(1, f"the chain is not idle (next is {plan['action']}): close it another way")
+            idle_until = plan["until"]
+            line = f"closed: chain idle until {idle_until}"
         elif outcome == "stopped":
             line = f"closed: stopped: {reason_text(a.reason, 200)}"
         else:
@@ -5006,6 +5037,9 @@ def cmd_close(ctx, a):
         if outcome == "stuck":
             out["status_line"] = status_line(ctx.slug, prog, "halted",
                                              f"awaiting you: {sum(1 for r in chain.rows if r.state == 'set-aside')} set aside")
+        elif outcome == "idle":
+            out["until"] = idle_until
+            out["status_line"] = status_line(ctx.slug, prog, "done", f"idle until {idle_until}")
         elif outcome == "stopped":
             out["status_line"] = status_line(ctx.slug, prog, "halted", f"stopped: {a.reason}")
         elif outcome == "halt":
@@ -5246,6 +5280,7 @@ def cmd_clear_halt(ctx, a):
 # ---- status and restarted (/thread:status § 5, /thread:repair § 7) ---------------------------------------------------
 
 OUTCOME_WORDS = (("handoff to Leg", "handoff"), ("chain complete", "complete"), ("chain stuck", "stuck"),
+                 ("chain idle", "idle"),
                  ("stopped:", "stopped"), ("halted:", "halted"), ("lost", "lost"))
 
 
@@ -5478,6 +5513,8 @@ def chain_state(chain, inc, paused, superseded, halt, restarted, open_leg, stall
         return "stopped"
     if stall is not None:
         return "stalled"
+    if fresh["action"] == "idle":
+        return "idle"   # p60-5: off the Waiting list until its earliest `scheduled:` date, then ready (or not-started)
     if not any(g["began"] for g in chain.legs.values()):
         return "not-started"
     if fresh["action"] == "stuck":

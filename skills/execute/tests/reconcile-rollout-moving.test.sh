@@ -656,6 +656,14 @@ ok "$(j "$J" '[d["verdict"], d["cause"], d["reason"]]')" \
   "M22: a row the last starts hold → a meant wait naming it, whatever the silence, never stalled"
 ok "$(j "$J" 'd["until"]')" '"2026-10-26T13:00:00+00:00"' "M22: until the Morning"
 
+# ── M22s (p60-5): held only by its scheduled: date → scheduled, until that date's Melbourne midnight, never you ────────
+scen m22s
+QUEUE="a"; mkro; mkt a open 'scheduled: 2026-10-28'
+entry 2026-10-26T08:00:00Z
+ok "$(j "$(mv)" '[d["verdict"], d["cause"], d["reason"], d["until"]]')" \
+  '["waiting","scheduled","scheduled: [[a]] waits for 2026-10-28","2026-10-28T00:00:00+11:00"]' \
+  "M22s: a row its scheduled: date holds → a meant wait until that date, never you or stalled"
+
 # ── M23 (P41-3): a surface wait holding a row → waiting surface-wait, judged by silence ──────────────────────────────
 # swm <live slugs, JSON list body>: this rollout's surface-wait marker in $D/home
 swm() { mkdir -p "$D/home/.config/thread/leases"

@@ -165,6 +165,11 @@ Subcommands:
               ({morning, kinds}) follows `trickle`. While Away runs to the Morning, a start whose kind's usual
               length would end past it reads `last start: …` and is skipped, never a stop; a restart never does;
               while one is held, `halt` stays null. Off --dry-run, the night record's lines follow idle-slots.
+              A scheduled date (p60-5; _scheduled_hold): a queued row whose dependencies are met and whose note's
+              `scheduled:` is after today in Melbourne reads `scheduled <YYYY-MM-DD>` and is no candidate, as a
+              dependency's hold is not; from that date it starts as any row. It is never set aside, and while one is
+              held and no task is set aside it hides only the "awaiting-sign-off" and "stuck" verdicts (`halt` stays
+              null: the lead waits); beside a set-aside task those verdicts read as ever.
               A PR hold (Hold until, below; --gh-bin, default `gh`): `holdUntil` lists each hold this call read, the
               rollout's first, then the tasks' in rank order, as {note, scope: rollout|task, pr, url, state, error, held,
               waits: merge|you|null, cleared}, and is [] with gh never called when no note it reads carries one (every
@@ -1523,7 +1528,9 @@ Subcommands:
                   `halt` null is judged by silence at stall-after, else waiting `catch-up` with that reason; (b) the
                   waits judged by their
                   own condition, in execute step 1.6's order: `cool-down` (`until` the earliest), `heat`, `quota`
-                  (p36-7), `away-cap`, `trickle` (`next`'s hold prefixes, or capHeld), `last-start` (`until` the Morning), `approved-queue`
+                  (p36-7), `away-cap`, `trickle` (`next`'s hold prefixes, or capHeld), `last-start` (`until` the Morning),
+                  `scheduled` (p60-5: a `scheduled <date>` hold with `halt` null, `until` the earliest date's Melbourne
+                  midnight), `approved-queue`
                   (onMerge `waits`), `pr-hold` (a held `waits: merge` holdUntil entry), and `paused` only when `next`
                   reports `halt: paused` (a drained soft pause: one behind a lane verdict never drains while the note
                   keeps `integrating:`, so it falls to (c) and its ack is never hidden); (c) otherwise waiting `you`,
@@ -1967,7 +1974,7 @@ such row reads the count's line, else the parts its Weight did not fit: `memory`
 budget by its Weight, never by one task always fits); any `last start:` hold (p28-2: a queued row or a head Solo the
 last starts hold toward the Morning) -> hold-last-start (after hold-away-cap, with which it can co-occur Away); the
 rollout's own hold_until standing -> hold-pr; the first held queued row's reason: `hold until` (a task's own
-hold_until) -> hold-pr, `depends on` -> dependency,
+hold_until) -> hold-pr, `depends on` or `scheduled <date>` (p60-5) -> dependency,
 solo or behind solo -> solo, `catch-up wait:` (a Speed fix hold's catch-up wait, p54-19) -> catch-up-drain; any
 task's own hold_until standing (a stalled row's, or a row's set aside at its run or a gate) -> hold-pr; no queued row and a RACE in raceHold -> hold-race; no queued row and a set-aside
 row -> awaiting-hand-back (a known mislabel when every one is a blocked row step 1.2 relaunches as a seeded
@@ -4336,6 +4343,38 @@ def _dep_status(slug: str, index):
     else:
         ok, why = _landed(entry[1]), _status(entry[1]) or "no status"
     return ok, f"folded into [[{unit}]] ({why})" if folded else why
+
+
+SCHEDULED_PREFIX = "scheduled "   # a task held until its `scheduled:` date (p60-5): `scheduled <YYYY-MM-DD>`
+SCHEDULED_DATE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})(?=$|[T ])")
+
+
+def _scheduled_hold(note, now):
+    """`scheduled <YYYY-MM-DD>` while the task note's `scheduled:` names a date after now's Melbourne date, else None
+    (p60-5). A task filed ready to run that cannot run before a date waits for it as a dependency's hold waits: never
+    set aside, never a halt, and free again from that date on. The date is the value's leading YYYY-MM-DD (a time after
+    it is ignored); an empty or unparseable value holds nothing. leg.py's holds_of (a Leg's next and claim) and `next`'s
+    queued rows (the parallel lead's dispatch) read it, `status`'s waitingOn too."""
+    if note is None:
+        return None
+    m = SCHEDULED_DATE_RE.match(_scalar(note.get("scheduled")))
+    if not m:
+        return None
+    try:
+        day = datetime.strptime(m.group(1), "%Y-%m-%d").date()
+    except ValueError:
+        return None
+    return f"{SCHEDULED_PREFIX}{day.isoformat()}" if day > _melbourne_date(now) else None
+
+
+def _melbourne_midnight(day):
+    """The ISO instant a `scheduled <YYYY-MM-DD>` hold clears (`moving`'s `until`): that date's Melbourne midnight."""
+    d = datetime.strptime(day, "%Y-%m-%d")
+    try:
+        from zoneinfo import ZoneInfo
+        return d.replace(tzinfo=ZoneInfo("Australia/Melbourne")).isoformat()
+    except Exception:  # noqa: BLE001 — no tz database: the local zone, as _melbourne_date reads it
+        return d.astimezone().isoformat()
 
 
 def _unsatisfied(row, index):
@@ -8679,8 +8718,11 @@ def cmd_next(args) -> int:
         candidates = []
         for r in queued:
             unsat = _unsatisfied(r, index)
+            sched = _scheduled_hold(r["note"], now)
             if unsat:
                 holds.append((r, "; ".join(unsat)))
+            elif sched:
+                holds.append((r, sched))   # p60-5: no candidate until its `scheduled:` date, as a dependency's
             elif r["slug"].lower() in task_held:
                 holds.append((r, task_held[r["slug"].lower()]))  # no candidate: a held Solo task holds nothing
             elif r["slug"].lower() in catch_up_waits:
@@ -9028,6 +9070,12 @@ def cmd_next(args) -> int:
     # Lachy's ack waits behind it, bounded; laneHold still names it). The whole, main-red, hand-over and regenerate
     # halts sit above this list and are never hidden.
     catch_up_held = any(why.startswith(CATCH_UP_WAIT_PREFIX) for _, why in holds)
+    # Nor does a row its `scheduled:` date holds (p60-5): it starts on that date by itself, so it hides only the `stuck`
+    # and `awaiting-sign-off` verdicts below (never a lane, pause or PR-hold verdict, which a date can hide for days),
+    # and only while no task is set aside: the lead waits (§ 4.5 step 1.6). A set-aside task is his, so beside one the
+    # verdict is `stuck` or `awaiting-sign-off` as ever (leg.py's `idle` reads the same), and the dated row still
+    # starts on its date once the rollout runs again.
+    scheduled_held = any(why.startswith(SCHEDULED_PREFIX) for _, why in holds) and not by_state.get("set-aside")
     if whole:
         halt = "git-env"
     elif main_red:
@@ -9061,6 +9109,8 @@ def cmd_next(args) -> int:
             # CLOSED or unreadable hold to Lachy (execute § 4.5 step 1.5), never reading it as stuck. Ahead of
             # awaiting-sign-off: under a rollout hold the lead's standing approval is skipped (step 1.2).
             halt = "held"
+        elif scheduled_held:
+            pass   # p60-5: a row waits for its `scheduled:` date: halt stays null, never stuck
         else:
             # ADR 0034: a gate alone never halts `stuck`. When every unlanded task waits only on a gate (W), the
             # verdict is awaiting-sign-off: execute's step 5 runs its sign-off form and the rollout closes.
@@ -10419,8 +10469,13 @@ def cmd_status(args) -> int:
         if r["state"] != "queued":
             return []
         unsat = _unsatisfied(r, index)
+        if unsat:
+            return unsat
+        sched = _scheduled_hold(r["note"], now)   # p60-5: as `next` holds it
+        if sched:
+            return [sched]
         cw = catch_up_waits.get(r["slug"].lower())
-        return unsat if unsat or cw is None else [cw]
+        return [] if cw is None else [cw]
 
     def task_row(r):
         row = {
@@ -13447,8 +13502,8 @@ def _idle_reason(whole, paused, pause_requested, holds, queued, start, race_hold
         why = held[0][1]
         if why.startswith(HOLD_UNTIL_PREFIX):
             return "hold-pr"
-        if why.startswith("depends on"):
-            return "dependency"
+        if why.startswith("depends on") or why.startswith(SCHEDULED_PREFIX):
+            return "dependency"   # a `scheduled:` date holds as a dependency does (p60-5)
         if why.startswith("solo") or why.startswith("behind solo"):
             return "solo"
         if why.startswith(CATCH_UP_WAIT_PREFIX):
@@ -24563,6 +24618,12 @@ def moving_verdict(rollout_path, tasks_dir, now=None, stall_after=STALL_AFTER_MI
     why_ = next((x for x in holds if x.startswith(LAST_START_PREFIX)), None)
     if why_:
         return done("waiting", "last-start", why_, (nx.get("lastStarts") or {}).get("morning"))
+    # p60-5: a row its `scheduled:` date holds starts on that date by itself (`until` the earliest), never Lachy's.
+    sched_ = sorted(((x["reason"][len(SCHEDULED_PREFIX):], x.get("slug")) for x in nx.get("hold") or []
+                     if str(x.get("reason") or "").startswith(SCHEDULED_PREFIX)))
+    if sched_ and nx.get("halt") is None:
+        day, slug_ = sched_[0]
+        return done("waiting", "scheduled", f"scheduled: [[{slug_}]] waits for {day}", _melbourne_midnight(day))
     om = nx.get("onMerge")
     if om and om.get("action") == "waits":
         return done("waiting", "approved-queue", f"approved queue waits: {om.get('why')}")

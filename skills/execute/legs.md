@@ -61,7 +61,8 @@ Run `leg.py next`, and act on its `action`:
   6. Otherwise: `next`, and the loop again.
 - `handoff` (five fresh claims, or the next row opens in another launch: a Leg boundary) → § Close with `--outcome handoff`.
 - `complete` → § Complete.
-- `stuck` (only set-aside tasks and their held dependants are left) → § Close with `--outcome stuck`.
+- `stuck` (only set-aside tasks and their held dependants are left, besides rows only a `scheduled:` date holds, which still start on their date) → § Close with `--outcome stuck`.
+- `idle` (p60-5: no row is claimable today, but a row only its `scheduled:` date holds is left, `scheduled <date>` in `held`, and no row is set aside; `until` is the earliest such date) → § Close with `--outcome idle`, never `stuck`: such a row is never set aside and nothing needs you for it, so its status line is `done reason="idle until <date>"` (§ Report). The chain then reads `idle`, off the Waiting list, until that date in Melbourne; from it, a chain stamped `start: unattended` is listed again and the Stage opens the next Leg, and otherwise `/thread:execute [[<rollout>]]` on or after that date (the Backlog orient's start included) begins it.
 
 After every `done`, run `leg.py land` (**Land**), then `next`; run `next` again after every `set-aside`.
 
@@ -136,7 +137,7 @@ A Leg never calls the question tool (`AskUserQuestion`, or the harness's own ask
 
 ADR 0040's close ritual: stamp each task done or set aside, save the learnings, review any code written, and commit. Tasks are stamped and code is reviewed as each task ends. At the Leg's end, in this order:
 
-1. `leg.py close --outcome handoff|stuck|stopped|halt [--reason <r>] --cwd "$PWD"`, before any hand-over, so the successor's `begin` already reads this Leg closed. Until step 4's `handed`, the chain stays off the Waiting list and this Leg counts as its session (`closing Leg N`), so no successor opens while close-outs land in the Chain copy. A Leg that completes the chain closes in § Complete step 4 instead, with `--outcome complete --reflection`: without `--reflection` that outcome is a usage error (exit 2). It refuses handoff and stuck while this Leg owns an in_progress task; stopped and halt leave the task claimed for the next Leg. It prints `progress`, `commit_only`, `needs_you`, `handover` (handoff only) and `status_line` (every outcome but handoff).
+1. `leg.py close --outcome handoff|stuck|idle|stopped|halt [--reason <r>] --cwd "$PWD"`, before any hand-over, so the successor's `begin` already reads this Leg closed. Until step 4's `handed`, the chain stays off the Waiting list and this Leg counts as its session (`closing Leg N`), so no successor opens while close-outs land in the Chain copy. A Leg that completes the chain closes in § Complete step 4 instead, with `--outcome complete --reflection`: without `--reflection` that outcome is a usage error (exit 2). It refuses handoff, stuck and idle while this Leg owns an in_progress task; stopped and halt leave the task claimed for the next Leg. It prints `progress`, `commit_only`, `needs_you`, `handover` (handoff only) and `status_line` (every outcome but handoff).
 2. List each `needs_you` item in the report (§ Needs you).
 3. `/thread:close`, which runs close § Under a Leg: the close-outs land commit-only in each `commit_only` checkout, step 6 asks nothing, and the hand-over (§ Hand over) runs between sub-step 7 and step 8.
 4. `leg.py handed` (§ Hand over) records the hand-over and prints the handoff's status line.
@@ -176,6 +177,7 @@ Every Leg turn ends with `ROLLOUT-STATUS: <slug> merged=<K>/<N> running=<R> stat
 | handoff, not listed | `halted reason="hand-over not listed: <unlisted>"` | demand | allow |
 | complete | `done` after the banner | *closed*: the final report | allow |
 | stuck | `halted reason="awaiting you: <k> set aside"` | demand | allow |
+| idle | `done reason="idle until <date>"` after the banner | *closed*: archives | allow |
 | stopped | `halted reason="stopped: <reason>"` | demand | allow |
 | halt (incl. a second lock timeout) | `halted reason="halt: <reason>"` | demand | allow |
 | `begin` refused (exit 1, 3 but a begin wait, or 4) | `halted reason="<refusal>"`, no /thread:close | demand | allow |
