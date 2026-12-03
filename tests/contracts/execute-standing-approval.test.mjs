@@ -58,14 +58,15 @@
 // behaviour is pinned by reconcile-rollout-standing.test.sh S15.
 
 // p60-3 (ADR 0034's 2026-12-03 amendment, a month set to cross the spend line is asked before the run): schedule § 1.5's
-// **The month line** paragraph (spend-ahead's command, the Sign-off Framing with no recommendation, the script's two
-// labels, what the yes signs, a typed answer writing nothing and no wider grant, the serial path's flags), the round's,
+// **The month line** paragraph (spend-ahead's command, the Sign-off Framing with no recommendation, the two labels and
+// what the yes signs as literals, which S16a asserts from the script's running output, only the label being a yes, a
+// typed answer writing nothing and no wider grant, the serial path's flags), the round's,
 // S3.5's and orient § 6's and § 7's clauses, § Scope's and the git Don't's, § 3.6's rule that a stamp equal to its
 // `- Month line:` bullet is that answer's record and never a limit he named, step 7's and S6's exclusions, step 7's
 // bullet and Join, step 8's `signed ahead at the month line` (never `you named it`) and `not counted at the month line`
 // (and S7's), § 4.5's hard block and combined note, execute § 3.7's sentence, asking.md's clause, ADR 0034's amendment,
-// and the script's Note and yes description (month-ahead). Its behaviour is pinned by reconcile-rollout-standing.test.sh
-// S16 and tests/gated-inputs.test.mjs.
+// and the script's Note, equal to estate-dispatch.py's, a copy no running test compares (month-ahead). Its behaviour
+// is pinned by reconcile-rollout-standing.test.sh S16 and tests/gated-inputs.test.mjs.
 //
 // Same shape as execute-signed-gate.test.mjs: every rule lives in one function, checkStanding(files), returning named
 // failures, so the real text and the controls run through identical logic; each control mutates the real text in one
@@ -534,14 +535,13 @@ function checkStanding(f) {
   const ORIENT_MA = 'never a confirm), and last its month-line question when the run looks set to cross the spend line (schedule § 1.5, p60-3)'
   const a34 = collapse(section(f.adr0034, /^## Amendment \(2026-12-03, p60-3/) ?? '')
   const literal = (text, re) => (text.match(re) ?? [null, null])[1]
-  const opts = [...(literal(f.unfinished, /^MONTH_OPTIONS = \(([^)]*)\)/m) ?? '').matchAll(/"([^"]*)"/g)].map((m) => m[1])
-  const yes = [...(f.unfinished.split('YES_DESCRIPTION = (')[1] ?? '').split('\nKEEP_DESCRIPTION')[0].matchAll(/"((?:[^"\\]|\\.)*)"/g)]
-    .map((m) => m[1]).join('')
   const invite = (text) => literal(text, /^NOTE_INVITE = "([^"]*)"/m)
   if (!MA.includes('unfinished-rollout.py spend-ahead --rank "$S/rank.json" --tasks <queue[] less the kept> [--repo <§ 0\'s resolved path> | --rollout <rollout>]') ||
     !MA.includes('no recommendation') || !MA.includes('_shared/asking.md') || !MA.includes('Owner *yours*') ||
-    opts.length !== 2 || !opts.every((o) => MA.includes(`\`${o}\``)) ||
-    !MA.includes('a spend it can price on its own month line') || !MA.includes('Any other typed answer') ||
+    !MA.includes('- `Go past the line for these tasks`: keep its `record[]` as built') || !MA.includes('- `Keep the line`: nothing is recorded.') ||
+    !MA.includes('Only the label is a yes: the bullet quotes it as his answer, so the record never holds words he did not say.') ||
+    !MA.includes('a spend it can price on its own month line') ||
+    !MA.includes('Any other typed answer, a yes in his own words, a month total or a condition included, writes nothing') ||
     !MA.includes('never writes a wider grant than the question showed') ||
     !MA.includes('passes neither `--repo` nor `--rollout`') ||
     !round15.includes('and last the month line when the run looks set to cross it (**The month line**, below)') ||
@@ -565,8 +565,7 @@ function checkStanding(f) {
     !a34 || !a34.includes('Chorus ADR 0108 d4') ||
     !a34.includes('What the yes signs: each counted task its own US$600 a gate and its own US$600 month line, for a spend the standing approval can price, so n tasks is up to n × US$600') ||
     !a34.includes('A spend the grade did not name is not counted and signs on the shared line') || !a34.includes('a follow-up is owed') ||
-    !invite(f.unfinished) || invite(f.unfinished) !== invite(f.dispatch) ||
-    !yes.includes('a spend it can price on its own month line')) {
+    !invite(f.unfinished) || invite(f.unfinished) !== invite(f.dispatch)) {
     fails.push('month-ahead')
   }
   return fails
@@ -937,9 +936,11 @@ test('control: each month-ahead pin, removed or reworded in one place, fails mon
   only('schedule', 'with no recommendation: how far past', 'with a recommendation: how far past', M, '§ 1.5: a recommendation')
   only('schedule', 'in the Sign-off Framing of\n`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 6,', 'in the Sign-off Framing,', M, '§ 1.5: no cite')
   only('schedule', '(Owner *yours*: how far past his line', '(how far past his line', M, '§ 1.5: no Owner')
-  only('schedule', '- `Keep the line`: nothing is recorded.', '- `Keep it`: nothing is recorded.', M, "§ 1.5: a label off the script's")
+  only('schedule', '- `Go past the line for these tasks`: keep', '- `Go past the line`: keep', M, "§ 1.5: the yes label off S16a's")
+  only('schedule', '- `Keep the line`: nothing is recorded.', '- `Keep it`: nothing is recorded.', M, "§ 1.5: the no label off S16a's")
+  only('schedule', span(real.schedule, 'Only the label is a yes: the bullet quotes it as his answer, so the record never holds words he did not say.'), 'Typed words that plainly give it are a yes too.', M, '§ 1.5: typed words taken as a yes')
   only('schedule', span(real.schedule, 'each counted task then signs a spend it can price on its own month line'), 'each counted task then signs any spend on its own month line', M, '§ 1.5: what the yes signs')
-  only('schedule', '- Any other typed answer, a month total', '- A typed answer, a month total', M, '§ 1.5: no typed-answer rule')
+  only('schedule', span(real.schedule, '- Any other typed answer, a yes in his own words, a month total'), '- Any other typed answer, a month total', M, '§ 1.5: a typed yes not named')
   only('schedule', span(real.schedule, 'The session never writes a wider grant than the question showed.'), '', M, '§ 1.5: no grant bound')
   only('schedule', '- On § Serial path (S3.5) it passes neither `--repo` nor `--rollout`:', '- On § Serial path (S3.5) it passes `--repo`:', M, '§ 1.5: the serial flags')
   only('schedule', 'are asked (Owner *yours*), and last the month line when the run\nlooks set to cross it (**The month line**, below):', 'are asked (Owner *yours*):', M, 'the round: no clause')
@@ -971,8 +972,6 @@ test('control: each month-ahead pin, removed or reworded in one place, fails mon
   only('adr0034', '- (iv) A spend the grade did not name is not counted and signs on the shared line', '- (iv) Every spend is counted', M, 'ADR 0034: no count residual')
   only('adr0034', 'line mid-run: a follow-up is owed, and is not built here.', 'line mid-run.', M, 'ADR 0034: no follow-up')
   only('unfinished', 'NOTE_INVITE = "What would make this wrong for you?"', 'NOTE_INVITE = "Any thoughts?"', M, "the script's Note is not estate-dispatch.py's")
-  only('unfinished', 'each then signs a spend it can price on its own month line, off the "', 'each then signs any spend, off the "', M, "the script's yes description")
-  only('unfinished', 'MONTH_OPTIONS = ("Go past the line for these tasks", "Keep the line")', 'MONTH_OPTIONS = ("Go past the line", "Keep the line")', M, "the script's labels are not § 1.5's")
 })
 
 test('the rules are all named (23) and each has a control', () => {

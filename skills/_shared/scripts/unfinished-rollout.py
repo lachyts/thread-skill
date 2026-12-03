@@ -729,8 +729,9 @@ session's arithmetic. It writes nothing and takes no lock.
   UNTAGGED: named sums the `task` and `rollout` keys (limits named for a task or a rollout, a month-line answer's
   included), shared the other settings tags, and tags names each shared tag holding a signing, in file:repo,
   file:defaults, built-in order. With the limit at 0 nothing is read and both are 0.
-- `add` is the counted amounts' sum, `total` signed + add, `grant` the stamps' sum, and `ask` is `limit > 0 and total >
-  limit`: strict, since the line is inclusive, as covered() is.
+- `add` is the counted amounts' sum, `total` signed + add, `grant` the stamps' sum, and `ask` is `limit > 0`, at least
+  one task counted, and `total > limit`: strict, since the line is inclusive, as covered() is. With no task counted
+  nothing is asked, a month whose `signed` is already past the line included: its yes would record nothing.
 - Window: the calendar month of --now (default now), local time, each ledger line placed by its own stamp's month, as
   reconcile-rollout.py's _standing_month_spend places it; otherLines has the same window. The task amounts, the stamps
   and the grade are attributes, read as they are now.
@@ -3392,7 +3393,9 @@ def cmd_spend_ahead(args, rr) -> int:
                       "stamp": stamp, "covered": usd <= stamp, "words": words, "bullet": bullet})
     add = sum((t["usd"] for t in tasks), Decimal(0))
     total, grant = signed + add, sum(t["stamp"] for t in tasks)
-    ask = cap > 0 and total > cap
+    # A counted task is needed: with none, a month already past the line (an untagged line, a limit lowered mid-month)
+    # would put a sign-off whose yes records nothing.
+    ask = cap > 0 and bool(tasks) and total > cap
 
     questions, record = [], []
     if ask:

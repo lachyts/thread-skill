@@ -524,15 +524,15 @@ his authorisation. When `ask` is false nothing is put, and its `statement` goes 
   line, off the shared one, up to <t> a spend and <t> a month (a priced gate above <t> at its own amount), so n tasks
   can sign up to n × <t> this month; a spend it cannot price, or one past its own line, still reaches him mid-run, and
   the limit stays on the task until it lands, a later run included.
-- `Go past the line for these tasks`, or typed words that plainly give it: keep its `record[]` as built, for step 7
-  (or S6, or Join) to write, by hand, each task's `spend_approval_usd:` and its `- Month line:` bullet. Nothing is
-  written now.
+- `Go past the line for these tasks`: keep its `record[]` as built, for step 7 (or S6, or Join) to write, by hand,
+  each task's `spend_approval_usd:` and its `- Month line:` bullet. Nothing is written now. Only the label is a yes:
+  the bullet quotes it as his answer, so the record never holds words he did not say.
 - `Keep the line`: nothing is recorded. A spend that would cross the line sets its task aside mid-run, as before, and
   the next schedule puts the question again.
-- Any other typed answer, a month total or a condition included, writes nothing: the tasks stay unstamped (the mid-run
-  path) and his words go on step 8's `Month line:` line. The session never writes a wider grant than the question
-  showed. A limit his words name for one task by name is § 3.6's, recorded by its own rule and stamp, never this
-  question's.
+- Any other typed answer, a yes in his own words, a month total or a condition included, writes nothing: the tasks
+  stay unstamped (the mid-run path) and his words go on step 8's `Month line:` line. The session never writes a wider
+  grant than the question showed. A limit his words name for one task by name is § 3.6's, recorded by its own rule and
+  stamp, never this question's.
 - An exit 1 (a rank, note, ledger or settings it cannot read) is a `WARN:` on step 8's `Month line:` line, never a
   stop and never a question.
 - On § Serial path (S3.5) it passes neither `--repo` nor `--rollout`: a serial note holds no `Project root:` line, so

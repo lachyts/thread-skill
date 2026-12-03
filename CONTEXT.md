@@ -1638,7 +1638,7 @@ through time, from attention to merged PRs. Terms only — no implementation.
   then goes to Lachy, never to the Standing approval (ADR 0038).
   _Avoid_: budget, limit (the Standing approval's limit is another thing).
 - **Standing approval** — Lachy's one-off sign-off for every spend Gated input
-  whose **total exposure** is at most the operator's limit (US$200 on Lachy's
+  whose **total exposure** is at most the operator's limit (US$600 on Lachy's
   Mac): the cap summed across Logins, a recurring cap counted per month, the
   limit itself included. It also holds a month line (ADR 0034's 2026-10-27
   amendment; spend is never asked ahead, but for a month a run looks set to

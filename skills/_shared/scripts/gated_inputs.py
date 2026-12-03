@@ -538,7 +538,9 @@ a reading needs it (part 1), with no git and no bytecode.
      words>). Its spend gates sign on its own month line up to <stamp> USD a gate and a month (spend_approval_usd):
      that is the sign-off ceiling, never this task's budget, so the plan's Cap stays what the work needs.`, the amounts
      as format_usd writes them. Its gate_kind() is `month line`, never `spend`, and its fixed words hold no credential
-     or irreversible sweep hit (pinned in tests/gated-inputs.test.mjs).
+     or irreversible sweep hit (pinned in tests/gated-inputs.test.mjs). The answer it quotes is always the label:
+     schedule § 1.5 takes only the label as a yes (a typed answer writes nothing), so it never quotes words he did
+     not say.
    - `month_line_record(text)` -> {"usd": int, "asked": "<YYYY-MM-DD>" | None} or None: the last `- Month line:`
      bullet outside fences (the same optional prefix) whose `up to <stamp> USD a gate and a month
      (spend_approval_usd)` clause reads (MONTH_LINE_RE), its stamp, and `asked` the date of the `## Decisions (asked
@@ -2282,7 +2284,9 @@ def spend_ahead(text):
 
 
 def month_line_bullet(by, month_label, signed, limit, source, add, usd, how_words, stamp):
-    """The `- Month line:` record bullet the month-line answer writes on one counted task (module docstring, 8)."""
+    """The `- Month line:` record bullet the month-line answer writes on one counted task (module docstring, 8). It
+    quotes MONTH_LINE_YES as his answer: schedule § 1.5 takes only that label as a yes, and a typed answer writes no
+    bullet."""
     f = format_usd
     return (f'- {MONTH_LINE_LABEL}: Lachy answered "{MONTH_LINE_YES}" at /thread:{by} ({month_label}: US${f(signed)} '
             f"signed of the US${f(limit)} line, {source}; this run set to add US${f(add)}). This task was counted at "

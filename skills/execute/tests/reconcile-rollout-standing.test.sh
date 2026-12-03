@@ -76,9 +76,10 @@
 #          approve-gates --standing then signs both with no ASK on their own task lines, the shared line still at
 #          US$520 (shown apart as otherLines); unstamped, the same gates ask mid-run; on US$300 nothing is asked. The
 #          window (last month, outside the section, an undated note; an untagged line counts), the skips, a gate naming
-#          no amount at the line, exactly at the line, off, exit 1 and 2, a join's own line (and every task skipped), the
-#          serial limit ([defaults], as a Leg signs), an amount above the line (a priced gate raised, prose not), his
-#          named ceiling, another shared line, and the two kinds of stamp told apart. It writes nothing.
+#          no amount at the line, exactly at the line, above it with no task counted, off, exit 1 and 2, a join's own
+#          line (and every task skipped), the serial limit ([defaults], as a Leg signs), an amount above the line (a
+#          priced gate raised, prose not), his named ceiling, another shared line, and the two kinds of stamp told
+#          apart. It writes nothing.
 #   G1-G4  gate-pricer (ADR 0038): the gated_inputs.py path while the standing approval is on, "" with its why while it
 #          is off (built-in 0, or a task stamp of 0), and exit 1 with an ERROR line and no stdout on a bad stamp or a
 #          refused rollouts.toml. It writes nothing.
@@ -1515,6 +1516,14 @@ scen s16h
 mkt b open; gate b "$B50"; mkrank b:spend; mkledger "$(ledl z1 550 550)"
 spa b
 ok "$(q "$out" '[d["ask"], d["total"]]')" '[false,600]' "S16h: 550 + 50 is exactly 600: nothing asked"
+
+# S16h2: signed already above the line and no task counted asks nothing: a run with no spend puts no sign-off
+scen s16h2
+mkt c open; mkrank c:credential
+mkledger '- 2026-12-02T11:00+00:00 [[z1]] signed under the standing approval: US$650 (hand-written): spend: z1 — cap 650 USD'
+spa c
+ok "$(q "$out" '[d["ask"], d["signed"], d["tasks"], d["questions"], d["record"]]')" '[false,650,[],[],[]]' "S16h2: US\$650 signed of US\$600 and nothing counted: no question, no record"
+has "$(q "$out" 'd["statement"]')" "US\$650 signed of the US\$600 line (file:defaults); this run holds no spend its grades name: nothing asked." "S16h2: the statement"
 
 # S16i: the built-in 0 is off: nothing asked, and the statement says so
 scen s16i

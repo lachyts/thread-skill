@@ -640,8 +640,10 @@ take past the line is put once, before the run, never mid-run.
   `spend_ahead()`: his named ceiling first; else its spend gate lines, each priced by the standing reading or at its own
   widest amounts, a gate naming no amount counted at the line; else the amounts its prose names, line by line, each
   value once. A note that only talks about money, with no grade naming spend, adds nothing.
-- **The question.** Only when the month's signings plus what the run could add are above the line (strict; the line is
-  inclusive, as `covered()` is). It names the month, the line and its source, what is signed, each task with its
+- **The question.** Only when at least one task counts and the month's signings plus what the run could add are above
+  the line (strict; the line is inclusive, as `covered()` is). A run that counts no task is asked nothing, a month
+  whose signings are already past the line included (an untagged line, a limit lowered mid-month, a join on a lower
+  stamp): its yes would record nothing. It names the month, the line and its source, what is signed, each task with its
   amount and how it was read, the total, and the signings on other lines, then the Note; two options, `Go past the
   line for these tasks` and `Keep the line`, with no recommendation (asking.md § 6's Sign-off Framing).
 - **The record.** On his yes, step 7 (or S6, or Join) writes on each counted task `spend_approval_usd:` (the line, or a
@@ -669,7 +671,8 @@ Decided for him (overturnable):
 - An amount above the limit for one task: a priced gate line is stamped at the gate's amount, so the yes covers it; any
   other reading keeps the stamp at the limit and the question flags the task. The setting itself stays one number, so
   the 2026-12-03 ruling that one number stays holds.
-- A typed answer writes nothing, and the session never writes a wider grant than the question showed.
+- A typed answer writes nothing, a yes in his own words included: only the label is a yes, so the record's quoted
+  answer is always his. The session never writes a wider grant than the question showed.
 - The crossing is strict: exactly at the line asks nothing.
 - A serial set resolves `[defaults]`, the line its Legs sign on.
 - Signings on other lines are shown apart, those under a named limit and those on another shared settings line.
