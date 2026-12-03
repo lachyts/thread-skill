@@ -17,7 +17,7 @@ Label each question before it is asked:
 
 - A confirm of content he owns but has not seen (a roadmap, a draft in his voice) is *yours*.
 - The steering exception (Chorus ADR 0110 d3): a detail he has said he steers is *yours*, whatever its kind.
-- A gated input (ADR 0008) is never a *gate*: a credential, an irreversible step or a sign-off is *yours*.
+- A gated input (ADR 0008) is never a *gate*: a credential, an irreversible step or a sign-off is *yours*; repair asks a gate's sign-off in its fixed shape (repair § The sign-off question), which Chorus's Upkeep may answer for him on a gate whose effect can be undone (p60-2, ADR 0034's 2026-12-04 amendment).
 - Spend under the standing approval is never asked (Chorus ADR 0108 d4): a fork about spend alone is *priorities*; a month a run looks set to take past the line is *yours*, put once at schedule § 1.5 (p60-3).
 - A credential in its repo's declared test-credential class is never asked ahead (ADR 0063): the standing approval signs it at the stop, or asks then.
 - A credential gate naming only a declared test Login (`[defaults] test_logins`) is never asked ahead (p37-4): the standing approval signs it at the stop, or asks then.

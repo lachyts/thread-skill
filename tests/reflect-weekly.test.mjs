@@ -347,6 +347,10 @@ test('span: an unrecorded set-aside carries mover and explainedIn; a gate set-as
     [W(6, '02:00'), 'set-aside', 'postsign', gate],
     [W(6, '03:00'), 'gate-signed', 'postsign', { standing: true, gates: 1 }],
     [W(6, '04:00'), 'slot-taken', 'postsign', S('resume')],
+    // upsign (p60-2): Chorus's Upkeep signing for him, by=upkeep
+    [W(6, '05:00'), 'set-aside', 'upsign', gate],
+    [W(6, '06:00'), 'gate-signed', 'upsign', { standing: false, gates: 1, by: 'upkeep' }],
+    [W(6, '07:00'), 'slot-taken', 'upsign', S('resume')],
     [W(7, '00:00'), 'set-aside', 'waiting', gate],
   ]))
   rolloutNote(h, 'demo', { notes: ['- 2026-09-04 lead: [[noted|the noted task]] resumed by hand'] })
@@ -358,6 +362,7 @@ test('span: an unrecorded set-aside carries mover and explainedIn; a gate set-as
   taskNote(h, 'both', { body: `## Needs you\n\nWhich card?\n\n## Approved gates\n\n- spend: w (approved 2026-09-05)\n${standing}\n- spend: v signed by hand` })
   taskNote(h, 'planned', { body: '## Approved gates\n\n- spend: z (approved 2026-09-04)' })
   taskNote(h, 'postsign', { body: `## Approved gates\n\n${standing}` })
+  taskNote(h, 'upsign', { body: '## Approved gates\n\n- irreversible: merge the config change (approved 2026-09-06, signed by Upkeep for Lachy)' })
   const s = span(h)
   const by = Object.fromEntries(entryOf(s, 'demo').friction.filter((x) => x.kind === 'set-aside').map((x) => [x.task, x]))
   const at = (d, hm) => `2026-09-0${d}T${hm}:00.000Z`
@@ -370,6 +375,9 @@ test('span: an unrecorded set-aside carries mover and explainedIn; a gate set-as
     'each label once, standing first; a hand-written line is the bare label')
   assert.deepEqual([by.planned.movedBy, by.planned.explainedIn], ['unrecorded', []], 'gates are read only for a gate set-aside')
   assert.deepEqual([by.postsign.movedBy, by.postsign.mover, by.postsign.explainedIn], ['gate-signed', null, null])
+  // the parallel reader keeps the bare kind for any signer, as for the standing one; Upkeep's signing is no ask of his
+  assert.deepEqual([by.upsign.movedBy, by.upsign.mover, by.upsign.explainedIn], ['gate-signed', null, null])
+  assert.deepEqual(entryOf(s, 'demo').friction.filter((x) => x.kind === 'ask' && x.task === 'upsign'), [], 'Upkeep signed it, not him')
   assert.deepEqual([by.waiting.movedBy, by.waiting.mover, by.waiting.explainedIn], [null, null, null])
   const c = s.cannotShow.find((x) => x.startsWith('[[gated]] (demo) '))
   assert.ok(c && c.startsWith('[[gated]] (demo) moved on with no recorded act: a Human fix, a gate signed on the note with no gate-signed line, or a hand edit'), JSON.stringify(s.cannotShow))

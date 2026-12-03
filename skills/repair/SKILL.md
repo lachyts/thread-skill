@@ -201,8 +201,10 @@ included) or under a stamped pause, where no call is live; otherwise they wait f
   write above.
 - One exception, the sign-off pause (ADR 0034): under a stamped pause whose `paused_for` is `sign-off` (execute
   § 4.5 step 5's form: the run finished everything else and closed, and nothing is live), repair may also run
-  `approve-gates` on Lachy's sign-off, and `defer` a waiting task he declines; then "reinstate with
-  `/thread:execute [[<rollout>]]`". Every other pause is unchanged.
+  `approve-gates` on a `Sign off` answer to § 3b's *The sign-off question* (his, or Chorus's Upkeep's for him with
+  `--upkeep-note`), and `defer` a waiting task he declines; then "reinstate with `/thread:execute [[<rollout>]]`",
+  which repair runs itself in the same Turn under Upkeep's sign Prompt once every waiting task is signed (§ 3b).
+  Every other pause is unchanged.
 - Why: `next` stamps `paused:` only once nothing runs, awaits Integration or integrates. A hand-back during the
   drain would put a task back into exactly those states, and the live lead would integrate and merge it after
   Lachy asked to pause. Under a stamped pause, the reinstate decides what restarts.
@@ -222,7 +224,7 @@ each task a fresh call beside that resume: two calls per task.
 - Beyond the every-mode writes, repair may hand back a set-aside task once Lachy has answered it (§ 3b), never one
   § 2 classes **retry (automatic)** (§ 2 classes it before any answer: a hand-back on his answer is the fresh
   stretch he chose). It may also run § 3d's `close-replaced` and `descope` on one (wherever `hand-back` may run), run `approve-gates` on
-  sign-off (the raise goes in through `record-answer --raise`), and write the `pr:` § 4's restore finds for an
+  a `Sign off` answer to § 3b's *The sign-off question* (the raise goes in through `record-answer --raise`), and write the `pr:` § 4's restore finds for an
   at-Integration set-aside with no `pr:`: no live call owns a set-aside note, so that write goes with the hand-back
   that follows it (§ 4). It writes that `pr:` through `record-answer --pr`, and the spend is the `hand-back` verb's
   own.
@@ -294,7 +296,7 @@ only `merge-settings.py free` moves it.
 | **revise stopped** | `revise stopped:` in the marker, `resumeAt: revise` | input-gated (§ 3b), then hand back (§ 4) → a seeded revise |
 | **review-blocked, rejected** | `review-blocked`, `lastIntegration.outcome: rejected` | input-gated (§ 3b): offer the raise (§ 4, on his word), more guidance, defer or leave; then hand back → a seeded revise |
 | **own run** | `resumeAt: own`: `blocked`, `plan-blocked`, `review-blocked` with no `rejected` line, a code-writing `review` with no `pr:`, a `merge-task:` set-aside | input-gated (§ 3b): ask its `humanFix` (the act and the detail), then on his word hand back (§ 4) → its own call. A code-writing `review` with no `pr:` is asked too (the verdict never retries it: "repair's call"): hand back, so its own call opens the PR on its branch, or defer |
-| **gate** | `gate-pending` | present the gates verbatim, and its `## Needs you` question (status's `needsHuman`), if any, verbatim beneath them on a `→ asks:` line; § 3b records his answer and removes the section before any sign-off; on sign-off `approve-gates` (§ 3b); never hand back |
+| **gate** | `gate-pending` | present the gates verbatim, and its `## Needs you` question (status's `needsHuman`), if any, verbatim beneath them on a `→ asks:` line; § 3b records his answer and removes the section before any sign-off; then § 3b's *The sign-off question*, and on `Sign off` `approve-gates` (§ 3b); never hand back |
 
 **A signed task is the lead's.** After `approve-gates` the task reads `in_progress` with `gates_signed:`, or
 `review` from an Integration stop. While its owner session is live, that session holds the signed-gate
@@ -467,21 +469,49 @@ run, at Integration or at a gate:
    section in the same save, in every mode. Execute's verdict reads a non-empty `## Needs you` as open (`answer the
    question`), and neither `hand-back` nor a lead-written row (a dead call) clears it.
 4. Then, where hand-back may run (§ 1), hand it back at its stage (§ 4) with `--answer`: its class was judged before
-   the answer (§ 2). A gate takes `approve-gates` on sign-off instead, with the answer and the removal first: a signed
-   task takes no `## Repair input`. A hand-back that re-enters a revise with no round left also asks the raise (§ 4,
-   on his word), recorded with `--raise max_review_rounds`. Under a pause or a drain nothing more happens: the lead's
-   *Recorded answer* hands back a `hand-back` answer at the reinstate; a later repair run acts on any other without
-   asking again.
+   the answer (§ 2). A gate takes `approve-gates` on a `Sign off` answer to *The sign-off question* (below), asked in
+   an Ask of its own, instead, with the answer and the removal first: a signed task takes no `## Repair input`. A
+   hand-back that re-enters a revise with no round left also asks the raise (§ 4, on his word), recorded with
+   `--raise max_review_rounds`. Under a pause or a drain nothing more happens: the lead's *Recorded answer* hands back
+   a `hand-back` answer at the reinstate; a later repair run acts on any other without asking again.
 5. *The live-queue race.* The lead's *Recorded answer* can hand the task back after step 3, and its automatic retry
    never re-enters an answered block. `hand-back --answer <stamp>` is a compare-and-swap on the stamp and the form:
    if it exits 1, the lead or another session got there first (the answer is spent), or the task re-blocked since.
    That is no error: report it as handed back by the lead (it counts as the task's hand-back, § 4's Leash), and a new
    block is asked afresh. Repair never hands back a re-block on the old answer, and the verb never writes a tie.
 
-A gate is presented verbatim; on Lachy's sign-off run
-`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py approve-gates --tasks <slug>`
-(execute § 3.7), never under a pause: the next `next` restarts it. A declined gate is deferred (§ 5) or left
-set aside.
+**The sign-off question.** A gate is presented verbatim (ADR 0008) as one `AskUserQuestion` question per
+gate-pending task (Owner *yours*: a sign-off is his, put in the Framing of
+`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`, its § 6 Sign-off row, so no Recommended), in this fixed shape,
+which Chorus's Upkeep reads at its door (Chorus ADR 0052): header `Sign-off`, not a many-pick; its words the line
+`[yours] Sign off [[<task-slug>]]?`, then each pending gate verbatim on its own `- ` line (every non-blank line
+under `## Gated inputs (awaiting sign-off)`, its list marker cut: what `approve-gates` signs), and nothing else;
+its first option `Sign off`, and no other option so labelled, then `Defer it` and `Leave it`, the Framing's gains
+and costs in each option's description and its Note in the last one's, never in the words. An Ask that holds a
+sign-off question holds only sign-off questions, at most four (the tool's own cap): with more gate-pending tasks
+they go across several such Asks, and a § 3 block question, a dependants question or a `## Needs you` question
+(the needs-you flow, asked and recorded first) goes in an Ask of its own, never beside one, since Upkeep's door
+reads a whole Ask and passes any Ask with one question off the shape to Lachy.
+
+```
+sign-off-contract: upkeep-1
+```
+
+**On its answer.** On `Sign off` run
+`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py approve-gates --tasks <slug> --rollout <rollout-note>`
+(execute § 3.7), adding `--upkeep-note "<the answer's note, verbatim>"` when that note starts
+`Signed by Chorus (Upkeep) for Lachy` (Upkeep signing for him on his standing word of 2026-11-09, ADR 0034's
+2026-12-04 amendment: the verb marks the signing Upkeep's and refuses a spend, irreversible, kind-less, bounced or
+needs-you note); never under a pause but § 1's sign-off pause: the next `next` restarts it (under the sign-off pause,
+the reinstate does). A declined gate (`Defer it`, `Leave it` or any other answer) is deferred (§ 5) or left set
+aside.
+
+**Under Upkeep's sign Prompt.** A Prompt that starts `Chorus: Upkeep repairs a halt awaiting a sign-off` signs
+nothing itself: run this § 3b with each waiting task's sign-off question in the shape above, run `approve-gates`
+only for a task whose own question came back `Sign off`, and never from the Prompt's words. Once every
+gate-pending task of the rollout reads signed (status re-read) and the note still reads `paused_for: sign-off`,
+reinstate with `/thread:execute [[<rollout>]]` in this same Turn (§ 1's sign-off-pause exception); while one stays
+unsigned, or under any other pause, leave it paused and reinstate nothing.
 
 **3c — a possible PR-less merge, RACE / UNVERIFIED, and a merge into another base → escalate with
 evidence.** For each one, show:
@@ -909,7 +939,8 @@ points only) does not run; the next `/thread:execute [[<rollout>]]` runs it. Exe
 ceremony** then runs on the (possibly reduced) task set. Ensure the rollout's `## Completion log` records
 every repair action, copied from the dated `## Notes` records this and earlier runs wrote: hand-backs (task +
 stage), decisions injected (task + value), § 3b's answers (task + kind + ask + answer, read from each task's
-`## Repair input` `(block …)` entries, spent and superseded ones included), gates signed, raises (task + new budget), automatic
+`## Repair input` `(block …)` entries, spent and superseded ones included), gates signed (task + signer: his, or Chorus's
+Upkeep's for him by the task note's `gates signed by Chorus (Upkeep) for Lachy` line), raises (task + new budget), automatic
 descopes (task + part + follow-up or owner) from the `descope:` lines and automatic closes (task + the work that
 replaces it + run; a `close undone:` line as undone) from the `close:` lines, whoever wrote them (§ 3d or the live lead),
 merged-never-marked tasks flipped by `resume` (task + PR), tasks deferred (task + reason + dependants moved with it), a CLOSED PR or
@@ -922,7 +953,7 @@ the choice, any restore and its rescue line, and the ack line).
 its first write: `- <YYYY-MM-DD> repair: ran on <model id> at <effort>`, this session's own model id as the harness
 names it and its effort (`$CLAUDE_EFFORT`; ` at <effort>` left off when it is unset). A run acts when it writes
 anything §§ 3–5 name, on the rollout note or a task note: a dated `repair:` line, an answer (`record-answer`), a
-sign-off (`approve-gates`), a hand-back, a descope, a defer, a `resume`, an ack, a `prove`, or a merge setting restored
+sign-off (`approve-gates`, his or, with `--upkeep-note`, Upkeep's for him), a hand-back, a descope, a defer, a `resume`, an ack, a `prove`, or a merge setting restored
 or dismissed. A run that only diagnoses writes none. It is an every-mode write (§ 1), so a run under a pause or beside a
 live lead that records an answer writes it too. The weekly Reflection reads it as metadata, never friction (reflect
 step 11), so it never makes a rollout repairs-only; the Completion log copies it with the rest, and a later measure of
@@ -943,9 +974,10 @@ The Stops are § 1's, already passed. Then (b) for every set-aside row, whatever
 
 **(b) Set-asides, in any state.** For each row with `setAside`:
 
-- **A gate** (`setAside.status` gate-pending): present each of its `setAside.gates` verbatim (Owner *yours*: a sign-off
-  is his, ADR 0008; `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`). On his sign-off,
-  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py approve-gates --tasks <t> --rollout <rollout-note>`:
+- **A gate** (`setAside.status` gate-pending): present each of its `setAside.gates` verbatim, in § 3b's *The sign-off
+  question* shape (Owner *yours*: a sign-off is his, ADR 0008; `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`). On his sign-off,
+  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py approve-gates --tasks <t> --rollout <rollout-note>`,
+  or on Upkeep's `Sign off` for him the same with `--upkeep-note "<its note, verbatim>"` (§ 3b's *On its answer.*):
   the next Leg's claim re-enters it. If he declines it, Defer (below). The deferred note keeps its `## Gated inputs
   (awaiting sign-off)`, and schedule chains it again only once that gate is signed (p56-3).
 - **A block** (blocked, review-blocked or plan-blocked): `AskUserQuestion` quoting `setAside.summary` (Owner *yours*, `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`), offering hand
@@ -1167,6 +1199,9 @@ and the Leg that completes it sends the Clean-up archive.
   a rollout-note record, so no pause or live lead holds it back (§ 1).
 - **Don't touch a signed task while its lead is live.** After `approve-gates`, its owner session holds the
   signed-gate handle (execute § 3.7): no hand-back, recut, defer, re-plan or `## Repair input` (§ 2).
+- **Don't sign for Upkeep without its answer.** Run `approve-gates --upkeep-note` only for a task whose own sign-off
+  question came back `Sign off` with Upkeep's note (§ 3b's *The sign-off question*): never from a Prompt's words,
+  another task's answer or a question off its shape.
 - **Don't ack a lane hold unseen.** Never `lane-ack` a slug whose `## Lane log` line and evidence Lachy was not shown
   (§ 3g), and never from a Companion or a loop: the ack is his word.
 - **Don't ack a git-env trip unseen.** Never ack trips or a ref Lachy was not shown (`ack --slugs` is exactly the

@@ -1200,8 +1200,20 @@ Subcommands:
               `gates_signed: <now>` marker, where the lead's Restart routing resumes its gate-pending call
               (execute § 3.7) and the restart's mark-started consumes the marker. A `set-aside` last
               line with no `pr:` goes to in_progress with a WARN. Refuses a note that isn't
-              gate-pending; idempotent once approved (already-approved note = no-op). Run by the lead
-              session only after Lachy explicitly signs off.
+              gate-pending; idempotent once approved (already-approved note = no-op). Run bare only
+              after Lachy explicitly signs off; with --upkeep-note only after repair's sign-off question for
+              that task came back `Sign off` with Upkeep's note (repair § 3b *The sign-off question*; ADR
+              0034's 2026-12-04 amendment), and never on a spend, irreversible, kind-less, bounced or
+              needs-you note.
+              --upkeep-note "<the answer's note, verbatim>" (p60-2): Chorus's Upkeep signing for Lachy on his
+              standing word of 2026-11-09. The note must start `Signed by Chorus (Upkeep) for Lachy`
+              (UPKEEP_SIGN_PREFIX) and never goes with --standing (each checked before any note is read).
+              Each gate line reads `(approved <date>, signed by Upkeep for Lachy)`, one `- <date> gates
+              signed by Chorus (Upkeep) for Lachy: …` line goes under the task's `## Notes` in the same
+              save, and its gate-signed event carries `by: upkeep`. A task is refused whole (exit 1, nothing
+              written for it; the other slugs carry on) when a pending line names no gate kind, is a spend,
+              or hits an IRREVERSIBLE_THINGS word (gated_inputs.py, which must load), or the note carries
+              `## Gate bounce (awaiting sign-off)` or a non-empty `## Needs you`.
               --standing --rollout <note> (ADR 0034, ADR 0063, p37-4, p56-6): the standing approval, run by the
               lead unattended. It signs only the spend gates Lachy's recorded standing approval covers, the
               credential gates his declared test-credential class covers, the credential gates naming only a
@@ -1842,7 +1854,8 @@ integrate call's reconciled `integrated` row and the merge; a hand-back restamps
                     quota retry; overtime, overtimeBudget (an Overtime run's overtime_used after it and the resolved
                     overtime_runs, p39-14) and raiseField, raiseTo (the cap its raise moved and its new value).
   approve-gates     (p21-2) gate-signed {standing: false, gates: the count signed} for each note it signs (Lachy's
-                    sign-off), --standing gate-signed {standing: true, gates: the count covered} when it covered any
+                    sign-off; with --upkeep-note also by: upkeep, Chorus's Upkeep signing for him, p60-2, never his
+                    act), --standing gate-signed {standing: true, gates: the count covered} when it covered any
                     (the Standing approval's, never counted as his act); then the Integration arm records ready pr=.
   defer             (read before clearing) slot-freed outcome=stopped for an in_progress note; for a lane
                     holder a merge-hold close and lane-freed release=halt; an open race hold closes. --take-out
@@ -2744,6 +2757,11 @@ SECTION_BY_STATUS = {**BLOCKED_SECTIONS, GATE_PENDING_STATUS: GATE_PENDING_SECTI
 
 # Matches the "(approved <date>)" sign-off annotation approve-gates appends to a gate line.
 GATE_ANNOT_RE = re.compile(r"\s*\(approved [^)]*\)\s*$", re.I)
+# approve-gates --upkeep-note (p60-2, ADR 0034's 2026-12-04 amendment): the note Chorus's Upkeep answers repair's
+# sign-off question with starts so (Chorus's signoffs.SIGN_NOTE), and each gate it signs reads `(approved <date>,
+# signed by Upkeep for Lachy)`, no inner parenthesis, so GATE_ANNOT_RE and Chorus's approved_of() still read it.
+UPKEEP_SIGN_PREFIX = "Signed by Chorus (Upkeep) for Lachy"
+UPKEEP_ANNOT = "signed by Upkeep for Lachy"
 
 # ---- the queue (ADR 0030) ----
 SET_ASIDE_STATUSES = {"review-blocked", "blocked", "plan-blocked", GATE_PENDING_STATUS}
@@ -19910,6 +19928,28 @@ def _sign_route(note, slug, now):
     return stage, route, ready_pr
 
 
+def _upkeep_refusal(note, gates, gi):
+    """Why Chorus's Upkeep may not sign this gate-pending note for Lachy (approve-gates --upkeep-note; p60-2, ADR
+    0034's 2026-12-04 amendment: a sign-off whose effect can be undone), else None. All or nothing, read before any
+    write: a pending line that names no gate kind (gi.names_kind), a spend gate (spent money cannot be undone; the
+    standing approval is the one unattended spend path), a line that hits an IRREVERSIBLE_THINGS word, a plan judge's
+    bounce (ADR 0038) and a non-empty `## Needs you` each refuse the task, the gate named where one is the cause. A
+    second fence behind Chorus's own classifier, which holds every such gate before it answers."""
+    for g in gates:
+        if not gi.names_kind(g):
+            return f"a pending line that names no gate kind: {g}"
+        if gi.gate_kind(g) == "spend":
+            return f"a spend gate: {g}"
+        hit = gi.hits(g, gi.IRREVERSIBLE_THINGS)
+        if hit:
+            return f"an irreversible thing ({hit[0]['word']}): {g}"
+    if note.has_heading(GATE_BOUNCE_SECTION):
+        return f"a bounced note ({GATE_BOUNCE_SECTION}: the plan judge never approved its plan)"
+    if note.section_text(NEEDS_HUMAN_SECTION).strip():
+        return f"a note with an open {NEEDS_HUMAN_SECTION} question"
+    return None
+
+
 def cmd_approve_gates(args) -> int:
     """Record a sign-off for a gate-pending task's declared gated inputs (ADR 0008), and send the task back by the
     stage it stopped (p12-14): a stop at Integration -> `review` with `ready:` restamped and `integrating:` removed
@@ -19918,9 +19958,22 @@ def cmd_approve_gates(args) -> int:
     execute § 3.7, and the restart's mark-started consumes the marker). The stage is read before the status flips.
 
     The CALLER's contract: run it bare only after Lachy explicitly signed off the gates, which is the one decision no
-    agent may make for him. With --standing it approves only the spend gates his recorded standing approval covers
-    (ADR 0034: _approve_standing), and the lead runs that unattended.
+    agent may make for him; with --upkeep-note only after repair's sign-off question for that task came back `Sign off`
+    with Upkeep's note (repair § 3b *The sign-off question*; ADR 0034's 2026-12-04 amendment), and never on a spend,
+    irreversible, kind-less, bounced or needs-you note (_upkeep_refusal refuses each). With --standing it approves only
+    the spend gates his recorded standing approval covers (ADR 0034: _approve_standing), and the lead runs that
+    unattended.
+
+    --upkeep-note (p60-2): Chorus's Upkeep signing for him on his standing word of 2026-11-09. Refused before anything
+    is read with --standing, or when the note does not start UPKEEP_SIGN_PREFIX; every task is refused when
+    gated_inputs.py will not load. Each signed gate reads `(approved <date>, UPKEEP_ANNOT)`, one `## Notes` line says
+    so in the same save, and gate-signed carries `by: upkeep`. The bare path is unchanged.
     """
+    upkeep = getattr(args, "upkeep_note", None)
+    if upkeep is not None and args.standing:
+        print("ERROR: --upkeep-note never goes with --standing: Upkeep signs for Lachy, never under the standing "
+              "approval (ADR 0034's 2026-12-04 amendment)", file=sys.stderr)
+        return 1
     if args.standing:
         return _approve_standing(args)
     tasks_dir = Path(os.path.expanduser(args.tasks_dir))
@@ -19928,6 +19981,19 @@ def cmd_approve_gates(args) -> int:
     date = args.date or datetime.now().astimezone().date().isoformat()
     now = _now(args)
     errors = []
+    gi = None
+    if upkeep is not None:
+        if not upkeep.startswith(UPKEEP_SIGN_PREFIX):
+            print(f"ERROR: --upkeep-note must start {UPKEEP_SIGN_PREFIX!r} (Chorus's Upkeep's answer to repair's "
+                  "sign-off question, verbatim); nothing written", file=sys.stderr)
+            return 1
+        try:
+            gi = _gated()
+        except Exception as e:
+            for slug in slugs:
+                print(f"ERROR: {slug}: --upkeep-note refused: gated_inputs.py will not load ({e}); nothing written",
+                      file=sys.stderr)
+            return 1
     for slug in slugs:
         path = tasks_dir / f"{slug}.md"
         if not path.exists():
@@ -19950,16 +20016,29 @@ def cmd_approve_gates(args) -> int:
         if not gates:
             errors.append(f"{slug}: no gates under {GATE_PENDING_SECTION!r} — nothing to sign off")
             continue
+        if upkeep is not None:
+            why = _upkeep_refusal(note, gates, gi)
+            if why:
+                errors.append(f"{slug}: --upkeep-note refuses {why}; nothing written (Lachy signs it himself)")
+                continue
         existing = [l for l in note.section_text(APPROVED_GATES_SECTION).split("\n") if l.strip()]
         have = {_norm_gate(l) for l in existing}
-        merged = existing + [f"- {g} (approved {date})" for g in gates if _norm_gate(g) not in have]
+        annot = f"approved {date}, {UPKEEP_ANNOT}" if upkeep is not None else f"approved {date}"
+        merged = existing + [f"- {g} ({annot})" for g in gates if _norm_gate(g) not in have]
         note.upsert_section(APPROVED_GATES_SECTION, "\n".join(merged))
         stage, route, ready_pr = _sign_route(note, slug, now)
+        fields = {"standing": False, "gates": len(gates)}   # Lachy's sign-off
+        if upkeep is not None:
+            note.append_line(NOTES_SECTION, f"- {date} gates signed by Chorus (Upkeep) for Lachy: {len(gates)} "
+                                            "gate(s), answering repair's sign-off question on his standing word of "
+                                            "2026-11-09 (ADR 0034's 2026-12-04 amendment)")
+            fields["by"] = "upkeep"   # Upkeep's for him (p60-2): never his act
         note.save(dry_run=args.dry_run)
-        _event(_note_rollout(note), "gate-signed", slug, {"standing": False, "gates": len(gates)}, args)  # Lachy's sign-off
+        _event(_note_rollout(note), "gate-signed", slug, fields, args)
         if stage == "integration":
             _event(_note_rollout(note), "ready", slug, {"pr": ready_pr}, args)
-        print(f"{slug}: {len(gates)} gate(s) approved (signed off {date}) -> {route}"
+        signer = " by Upkeep for Lachy" if upkeep is not None else ""
+        print(f"{slug}: {len(gates)} gate(s) approved (signed off {date}{signer}) -> {route}"
               + (" (dry-run)" if args.dry_run else " [written]"))
     for e in errors:
         print(f"ERROR: {e}", file=sys.stderr)
@@ -26257,7 +26336,8 @@ def _parser():
     cv.set_defaults(func=cmd_completion_verify)
 
     ag = sub.add_parser("approve-gates", help="record a sign-off for a gate-pending task's gated inputs: Lachy's explicit "
-                                              "one, or with --standing the standing approval's (ADR 0008, ADR 0034)")
+                                              "one, or with --upkeep-note Chorus's Upkeep's for him, or with "
+                                              "--standing the standing approval's (ADR 0008, ADR 0034)")
     ag.add_argument("--tasks", required=True, help="comma-separated task slugs (must be at status gate-pending)")
     ag.add_argument("--standing", action="store_true",
                     help="sign only the spend gates the standing approval covers (spend_approval_usd: task, rollout, "
@@ -26277,6 +26357,12 @@ def _parser():
                     help="with --standing (required there): the rollout note, whose frontmatter and Project root "
                          "resolve spend_approval_usd; the task's rollout: must name it. Without --standing only the "
                          "Engine snapshot guard reads it (orient-all's Sign-off passes it)")
+    ag.add_argument("--upkeep-note", default=None,
+                    help="(p60-2, ADR 0034's 2026-12-04 amendment) Chorus's Upkeep signing for Lachy: the `Sign off` "
+                         "answer's note to repair's sign-off question, verbatim (repair § 3b); it must start "
+                         f"{UPKEEP_SIGN_PREFIX!r}. Each gate reads (approved <date>, {UPKEEP_ANNOT}), one ## Notes "
+                         "line says so, and gate-signed carries by: upkeep. Exit 1 with --standing, and for a task "
+                         "(nothing written for it) on a spend, irreversible, kind-less, bounced or needs-you note")
     ag.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help=tasks_dir_help)
     ag.add_argument("--date", default=None, help="sign-off date stamped on each gate (default: today)")
     ag.add_argument("--now", type=_iso_arg, default=None,

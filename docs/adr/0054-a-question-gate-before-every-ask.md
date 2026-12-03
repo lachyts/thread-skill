@@ -79,8 +79,8 @@ Each row is one ask unit (a paragraph, list item or table row) in `skills/`, fou
 unit holds. Dispositions: `cited` (the ask stands and its unit cites `_shared/asking.md`), `listed` (a pointer at an
 ask another unit holds, whose Owner it shares: it cites `_shared/asking.md` too), `follow-up` (an ask the gate
 removes, left to the owner task named in Task and put in the Framing until it lands), `no ask` (the unit names an ask
-only to forbid it) and `designed out` (this build removed it, so its anchor appears nowhere). The table holds 73
-rows: 46 cited, 13 follow-up (p30-10 13), 3 listed, 7 no ask, 4 designed out. That is form N1:
+only to forbid it) and `designed out` (this build removed it, so its anchor appears nowhere). The table holds 74
+rows: 47 cited, 13 follow-up (p30-10 13), 3 listed, 7 no ask, 4 designed out. That is form N1:
 p30-5 (PR #226) is on main, its step 4 cited in three units. p30-4 (the approved queue) removed its 14 rows. Orient
 § 3.5's Priorities card (p30-6, Chorus ADR 0110 d5) added one `cited` row. p30-9 (ADR 0057) removed its 2 rows and
 added orient § 9's cited *gate* row: the execute handoff, decided and never asked. p29-7 (ADR 0048) added repair
@@ -92,6 +92,8 @@ cited row. p56-3 (ADR 0034) added schedule S2.5's cited row: the sign-off of a s
 unsigned gate, put on a standalone run only. p50-3 (ADR 0077) designed out close step 6's cited row: new vault tasks are
 filed undated, their project decided, and a task short of the guard is left open, neither asked. p60-3 (ADR 0034) added
 schedule § 1.5's cited row: the month line, put once as the round's last question when a run looks set to cross it.
+p60-2 (ADR 0034) added repair § 3's cited row: a gate's sign-off question in its fixed shape, one per gate-pending task,
+which Chorus's Upkeep may answer for him.
 
 | File | § | Anchor | Owner | Disposition | Task |
 | --- | --- | --- | --- | --- | --- |
@@ -127,6 +129,7 @@ schedule § 1.5's cited row: the month line, put once as the round's last questi
 | skills/repair/SKILL.md | § 3 | `` so Lachy decides with it on screen `` | *yours* | cited | — |
 | skills/repair/SKILL.md | § 3 | `` show it again and ask again `` | *yours* | cited | — |
 | skills/repair/SKILL.md | § 3 | `` whether the cause is fixed and the lane may run again `` | *yours* (ADR 0048) | cited | — |
+| skills/repair/SKILL.md | § 3 | `` one `AskUserQuestion` question per gate-pending task `` | *yours* (ADR 0008) | cited | — |
 | skills/repair/SKILL.md | § 7 | `` `AskUserQuestion` quoting `setAside.summary` `` | *yours* | cited | — |
 | skills/repair/SKILL.md | § 7 | `` present each of its `setAside.gates` verbatim `` | *yours* (ADR 0008) | cited | — |
 | skills/repair/SKILL.md | § Don'ts | `` refuses a second block after a restart (exit 3): ask Lachy then `` | *yours* | cited | — |
