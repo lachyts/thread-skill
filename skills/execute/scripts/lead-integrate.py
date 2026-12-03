@@ -139,6 +139,7 @@ Subcommands:
 
   verify --tree T --out O --timeout S [--bootstrap CMD] --verifier CMD [--repo R --detach-at SHA]
          [[--slots N] --slot-wait W] [--outcome] [--rollout NOTE [--slug SLUG]] [--diff-base REV [--named-rerun CMD]]
+         [--alone-rerun CMD]
       Run the env bootstrap, then the verifier, each `bash -c` in its own session (process group) in T,
       appending to O.log, under one deadline of S seconds. The exit code goes to O.rc, written LAST (tmp +
       rename); O.rc and O.log are removed first, so a missing O.rc means the run did not finish (red). Right after that
@@ -216,6 +217,30 @@ Subcommands:
       in line and the next reruns every step, the Flake check included, from a clean result and a fresh record; the
       ids are always the last pass's first run's. With --rollout, a Flake ends its suite green, and a deadline in
       either run ends it timeout (step verifier).
+      --alone-rerun CMD (schedule's baseline capture, baseline-capture.py; ADR 0050's 2026-12-03 amendment, p59-3)
+      turns on the alone check, in this same invocation, on the same tree, slot and step env. CMD holds `{tests}`
+      exactly once, or is the empty string (no command declared: the check reads and records, and re-runs nothing).
+      It never changes O.rc, the verify's verdict or its exit: it writes O.alone.json (removed first, tmp + rename,
+      just before O.rc), {v: 1, sha, why, suites: [{label, tests}], files: [{file, rc, ran, tests}], unplaced:
+      [labels]}, and the capture decides. The record starts unfinished: `why: "signal"` when the verifier step starts
+      (so a stop mid-check, or a kill between two re-runs, never reads as green); the verifier's rc 0 makes it `green`,
+      its deadline `first-timeout`. The check runs only after the verifier step itself returned non-zero. It reads
+      that step's own output by the byte offsets verify took around it (the log's size right after its `== verifier:`
+      line and again when the step returned), never by finding markers in text, so a suite that echoes a verify log
+      moves nothing: rr.section_ids and rr.failing_suites on those lines, then rr.alone_plan. A plan that re-runs
+      nothing ends the check with one `verify: alone check: …` line: `named` (the red names a test id), `killed` (an
+      rc of 128 or more, or below 0), `none` (no failure list at the output's tail), `unplaced` (a failed label is no test file),
+      `too-many` (more than rr.ALONE_FILES_MAX files) or `no-named-rerun` (the empty CMD). Otherwise every placed
+      file is listed `rc: null, ran: false`, then each runs in order as `== alone re-run: <CMD, the file
+      shlex-quoted>` / `== alone re-run rc N` under the first run's slot, guard and step env and its own deadline (the
+      Flake check's: --timeout from its start, inside the harness bound). Green alone is rc 0 AND the harness's own
+      `<file>: ok (<N>s)` line in that re-run's own bytes (rr.alone_ran); rc 0 without it is `not-run`. The first file
+      red again ends the check (`red-again`, later files left `rc: null`); no harness time left is `no-time`; a
+      deadline writes `verify: alone re-run of <file> timed out after <s>s; killed its process group`, then `== alone
+      re-run rc timeout` (the section is always closed), `rc: "timeout"`, why `timeout`. Only when every file ran,
+      exited 0 and printed its ok line is why `""` (rr.alone_green is its one reader). A heat stop in a re-run is no
+      verdict, as in the first run: the pass goes back in line, the record resets and every step reruns. Refused
+      (exit 2, no rc file): with --diff-base, with --outcome, or a non-empty CMD without exactly one `{tests}`.
       --rollout NOTE [--slug SLUG] (p29-10, ADR 0051; --slug only with --rollout, else exit 2) records the suite in
       the rollout's Run record (the note's stem; the tasks dir is its parent): by completion with --outcome, race with
       --detach-at, else integration (with SLUG as its task; a completion suite has none), runner lead. suite-started
@@ -1322,7 +1347,9 @@ def _write_atomic(path, text):
 # test files outside the task's diff re-runs them by name (--named-rerun), then confirms with one more verifier run on
 # the same tree, under the same slot and guard: green is a Flake. Any other red stays red, with no re-run.
 FLAKE_SUFFIX = ".flake.json"
-FLAKE_RUN_LABELS = {"named": "named re-run", "confirm": "confirming run"}   # the log's `== <label>:` sections
+FLAKE_RUN_LABELS = {"named": "named re-run", "confirm": "confirming run",   # the log's `== <label>:` sections
+                    "alone": "alone re-run"}                                # the alone check's (verify --alone-rerun)
+ALONE_SUFFIX = ".alone.json"
 FLAKE_RUN_WORDS = {run: "the " + label for run, label in FLAKE_RUN_LABELS.items()}
 HARNESS_ENV = "THREAD_VERIFY_HARNESS_S"   # tests only: shrinks the harness bound the Flake check's runs fit inside
 
@@ -1346,8 +1373,9 @@ def _diff_files(tree, base):
 
 
 class _FlakeHeatStop(Exception):
-    """A heat stop (verify-slot.py contract 7) in the Flake check's named re-run or confirming run: no verdict, so
-    verify's pass goes back in line like a heat stop in the first run. `run` is named | confirm."""
+    """A heat stop (verify-slot.py contract 7) in the Flake check's named re-run or confirming run, or in the alone
+    check's re-run: no verdict, so verify's pass goes back in line like a heat stop in the first run. `run` is named |
+    confirm | alone."""
 
     def __init__(self, run):
         super().__init__(run)
@@ -1358,6 +1386,20 @@ def _flake_record(sha, base, verdict, why="", failing=(), touched=(), flakes=(),
     """<out>.flake.json: {v, sha, diffBase, verdict: green | flake | red, why, failing, touched, flakes, timeout}."""
     return {"v": 1, "sha": sha, "diffBase": base, "verdict": verdict, "why": why, "failing": list(failing),
             "touched": list(touched), "flakes": list(flakes), "timeout": timeout}
+
+
+def _alone_record(sha):
+    """<out>.alone.json as it starts, unfinished: {v, sha, why: "signal", suites, files, unplaced}. _alone_check fills
+    it in place, so a stop that raises out of a re-run leaves `signal` and the unrun files `rc: null`."""
+    return {"v": 1, "sha": sha, "why": "signal", "suites": [], "files": [], "unplaced": []}
+
+
+def _log_span(log_path, start, end):
+    """The log's lines between two byte offsets verify itself took (os.fstat on its own handle): one step's own
+    output, never found by a marker in text."""
+    with open(log_path, "rb") as fh:
+        fh.seek(start)
+        return fh.read(max(0, end - start)).decode("utf-8", errors="replace").split("\n")
 
 
 def _suite_record(args):
@@ -1429,8 +1471,9 @@ def cmd_verify(args):
     rc_path, log_path = Path(f"{out}.rc"), Path(f"{out}.log")
     outcome_path = Path(f"{out}{rr.VERIFY_OUTCOME_SUFFIX}") if args.outcome else None
     flake_path = Path(f"{out}{FLAKE_SUFFIX}")
+    alone_path = Path(f"{out}{ALONE_SUFFIX}")
     out.parent.mkdir(parents=True, exist_ok=True)
-    for p in (rc_path, log_path, outcome_path, flake_path):
+    for p in (rc_path, log_path, outcome_path, flake_path, alone_path):
         if p:
             p.unlink(missing_ok=True)
     # O.pid (p54-15): this run's pid, so `prepare` can tell a verify still running after a lost handle (_live_holders).
@@ -1441,7 +1484,7 @@ def cmd_verify(args):
     except OSError:
         pid_path = None
     try:
-        return _verify(args, verify_t0, rc_path, log_path, outcome_path, flake_path)
+        return _verify(args, verify_t0, rc_path, log_path, outcome_path, flake_path, alone_path)
     finally:
         if pid_path is not None:
             _drop_pid(pid_path)
@@ -1455,7 +1498,7 @@ def _drop_pid(path):
         pass
 
 
-def _verify(args, verify_t0, rc_path, log_path, outcome_path, flake_path):
+def _verify(args, verify_t0, rc_path, log_path, outcome_path, flake_path, alone_path):
     """cmd_verify's run, once its old files are gone and O.pid is written."""
     if args.timeout <= 0:
         raise EnvError("--timeout must be a positive number of seconds")
@@ -1467,6 +1510,15 @@ def _verify(args, verify_t0, rc_path, log_path, outcome_path, flake_path):
             raise EnvError("--named-rerun needs --diff-base (the Flake check)")
         if args.named_rerun.count(rr.NAMED_RERUN_SLOT) != 1:
             raise EnvError(f"--named-rerun must hold {rr.NAMED_RERUN_SLOT} exactly once (where the failing tests go)")
+    if args.alone_rerun is not None:
+        # The capture's alone check (p59-3) is neither the Flake check nor the completion verify's attempt 2.
+        if args.diff_base is not None:
+            raise EnvError("--alone-rerun is refused with --diff-base (the Flake check has its own named re-run)")
+        if args.outcome:
+            raise EnvError("--alone-rerun is refused with --outcome (the completion verify's re-run is its attempt 2)")
+        if args.alone_rerun and args.alone_rerun.count(rr.NAMED_RERUN_SLOT) != 1:
+            raise EnvError(f"--alone-rerun must hold {rr.NAMED_RERUN_SLOT} exactly once (where the test file goes), or "
+                           "be empty (no command declared)")
     slotted = args.slots is not None or args.slot_wait is not None
     if args.slots is not None and args.slot_wait is None:
         raise EnvError("--slots needs --slot-wait (a lone --slot-wait takes its slots from rollouts.toml)")
@@ -1502,7 +1554,10 @@ def _verify(args, verify_t0, rc_path, log_path, outcome_path, flake_path):
     # (never on noslot); a signal mid-check leaves it red, why `signal`.
     flake_on = args.diff_base is not None
     flake = None
-    tree_sha = (args.detach_at or rev(str(tree), "HEAD")) if flake_on else ""
+    # The alone check's record, <out>.alone.json (--alone-rerun, p59-3): written whenever the verifier step started.
+    alone_on = args.alone_rerun is not None
+    alone = None
+    tree_sha = (args.detach_at or rev(str(tree), "HEAD")) if flake_on or alone_on else ""
     try:
         for s in SIGNALS:   # inside the try, so a signal that lands at once still removes the tree
             signal.signal(s, _on_signal)
@@ -1541,9 +1596,11 @@ def _verify(args, verify_t0, rc_path, log_path, outcome_path, flake_path):
             stopped = None         # the hold of the last stop (the heat level, or the Capacity stop's label)
             first = True
             while True:
-                # Each pass starts clean: no verdict, no step or signal, no live step, no slot, no Flake record.
+                # Each pass starts clean: no verdict, no step or signal, no live step, no slot, no Flake record and no
+                # alone record.
                 rc = None
                 flake = None
+                alone = None
                 result["ended"] = "running"
                 result.pop("step", None)
                 result.pop("signal", None)
@@ -1602,7 +1659,12 @@ def _verify(args, verify_t0, rc_path, log_path, outcome_path, flake_path):
                     note(f"== {name}: {cmd}")
                     if name == "verifier" and flake_on:
                         flake = _flake_record(tree_sha, args.diff_base, "red", "signal")   # until the check decides
+                    if name == "verifier" and alone_on:
+                        alone = _alone_record(tree_sha)   # unfinished (`signal`) until the check decides
+                    # The step's own output, by the log's size before it starts and as it returns: this pass's pair.
+                    span0 = os.fstat(log.fileno()).st_size
                     got = _run_step(cmd, str(tree), log, deadline, guard=slotted, slot=slot, env=step_env)
+                    span1 = os.fstat(log.fileno()).st_size
                     if got is VS.HEAT_STOPPED:
                         heat_step = name
                         break
@@ -1610,6 +1672,8 @@ def _verify(args, verify_t0, rc_path, log_path, outcome_path, flake_path):
                         note(f"verify: timed out after {args.timeout:g}s during the {name}; killed its process group (rc 124)")
                         rc = 124
                         result.update(ended="deadline", step=name)
+                        if alone is not None:
+                            alone["why"] = "first-timeout"   # the verifier's own deadline: nothing to confirm
                         if flake is not None:
                             # A timeout names no failing test, so it is never a Flake: red, logged as load (ADR 0051).
                             flake = _flake_record(tree_sha, args.diff_base, "red", "timeout",
@@ -1638,6 +1702,17 @@ def _verify(args, verify_t0, rc_path, log_path, outcome_path, flake_path):
                                 if flake["timeout"] is not None:
                                     # A deadline in the named re-run or the confirming run: the suite ends timeout.
                                     result.update(ended="deadline", step=name)
+                        if alone is not None:
+                            if rc == 0:
+                                alone["why"] = "green"
+                            else:
+                                try:
+                                    _alone_check(args, tree, log, log_path, note, slotted, slot, rc, verify_t0,
+                                                 step_env, alone, (span0, span1))
+                                except _FlakeHeatStop as h:
+                                    # A heat stop in an alone re-run is no verdict either: back in line, and the next
+                                    # pass reruns every step with a fresh record and its own offsets.
+                                    heat_step, heat_where = name, FLAKE_RUN_LABELS[h.run]
                 if heat_step is None:   # only a watched step (a slot held) is ever heat-stopped
                     break
                 stopped = _live["heat"]
@@ -1675,6 +1750,12 @@ def _verify(args, verify_t0, rc_path, log_path, outcome_path, flake_path):
             # Before the rc, which stays the last file written: a reader that sees the rc sees this run's record.
             try:
                 _write_atomic(flake_path, json.dumps(flake, ensure_ascii=False) + "\n")
+            except OSError:
+                pass
+        if alone is not None:
+            # Before the rc too: the capture that sees the rc sees this run's record, finished or `signal`.
+            try:
+                _write_atomic(alone_path, json.dumps(alone, ensure_ascii=False) + "\n")
             except OSError:
                 pass
         if rc is not None:
@@ -1745,6 +1826,70 @@ def _flake_check(args, tree, sha, log, log_path, note, slotted, slot, rc, t0, en
             return red("named-red" if run == "named" else "confirm-red", got)
     note("verify: Flake check: green on the confirming run; a Flake: " + ", ".join(ids))
     return 0, _flake_record(sha, base, "flake", "", ids, [], ids)
+
+
+def _alone_check(args, tree, log, log_path, note, slotted, slot, rc, t0, env, rec, span):
+    """The alone check on a red first run (--alone-rerun; ADR 0050's 2026-12-03 amendment, the header's paragraph):
+    fills `rec`, the caller's <out>.alone.json dict, in place, and never changes verify's rc. It reads the verifier
+    step's own output by `span`, the byte offsets verify took around the step (_log_span), places the failed suites
+    (rr.section_ids, rr.failing_suites, rr.alone_plan) and, when every one is a test file and a command is declared,
+    runs each file once more alone under the slot and guard the first run held, with `env`, its step env, and its own
+    deadline (_flake_deadline). It ends at the first file that is not green alone; why is '' only when every file ran,
+    exited 0 and printed its ok line (rr.alone_ran, on that re-run's own bytes). A heat stop raises
+    _FlakeHeatStop("alone")."""
+    lines = _log_span(log_path, *span)
+    suites = rr.failing_suites(lines)
+    plan = rr.alone_plan(rr.section_ids(lines), suites, str(tree), rc, args.alone_rerun)
+    tests = {}
+    for s in suites:
+        f = rr.flake_file(s["label"], str(tree))
+        if f is not None:
+            tests.setdefault(f, [])
+            tests[f] += [x for x in s["tests"] if x not in tests[f]]
+    rec["suites"] = suites
+    rec["unplaced"] = plan["unplaced"]
+    rec["files"] = [{"file": f, "rc": None, "ran": False, "tests": tests.get(f, [])} for f in plan["files"]]
+    if plan["why"]:
+        rec["why"] = plan["why"]
+        note(f"verify: alone check: nothing re-run ({plan['why']}): "
+             + (", ".join(s["label"] for s in suites[:10]) or "no failed suite read"))
+        return
+    for entry in rec["files"]:
+        f = entry["file"]
+        deadline = _flake_deadline(args, t0)
+        if deadline is None:
+            rec["why"] = "no-time"
+            note(f"verify: alone check: no harness time left for the alone re-run of {f}")
+            return
+        cmd = args.alone_rerun.replace(rr.NAMED_RERUN_SLOT, shlex.quote(f))
+        started = time.monotonic()
+        note(f"== {FLAKE_RUN_LABELS['alone']}: {cmd}")
+        span0 = os.fstat(log.fileno()).st_size
+        got = _run_step(cmd, str(tree), log, deadline, guard=slotted, slot=slot, env=env)
+        span1 = os.fstat(log.fileno()).st_size
+        if got is VS.HEAT_STOPPED:
+            raise _FlakeHeatStop("alone")
+        if got is TIMED_OUT:
+            secs = max(1, int(round(deadline - started)))
+            # Never `verify: timed out after …`: that line is the verifier's own deadline, which the capture reads.
+            note(f"verify: alone re-run of {f} timed out after {secs}s; killed its process group")
+            note(f"== {FLAKE_RUN_LABELS['alone']} rc timeout")
+            entry["rc"] = "timeout"
+            rec["why"] = "timeout"
+            return
+        note(f"== {FLAKE_RUN_LABELS['alone']} rc {got}")
+        entry["rc"] = got
+        if got != 0:
+            rec["why"] = "red-again"
+            note(f"verify: alone check: {f} failed again alone (rc {got})")
+            return
+        entry["ran"] = rr.alone_ran(_log_span(log_path, span0, span1), f)
+        if not entry["ran"]:
+            rec["why"] = "not-run"
+            note(f"verify: alone check: the re-run exited 0 without the harness's `{f}: ok (<N>s)` line: not run")
+            return
+    rec["why"] = ""
+    note("verify: alone check: green alone: " + ", ".join(e["file"] for e in rec["files"]))
 
 
 def _flake_deadline(args, t0):
@@ -4049,6 +4194,9 @@ def main(argv=None):
                     "to its sha as THREAD_VERIFY_BASE, a fast tier's reach base (ADR 0062); without it the steps never see it")
     vf.add_argument("--named-rerun", default=None, help="with --diff-base: the repo's runner for named tests, holding "
                     "{tests} exactly once (verify-timeout's namedRerun)")
+    vf.add_argument("--alone-rerun", default=None, help="the baseline capture's alone check (p59-3): on a red that names "
+                    "no test id, each failed test file runs once more alone through this command, which holds {tests} "
+                    "exactly once (empty: read and record, re-run nothing); <out>.alone.json records it, the rc unchanged")
 
     bm = sub.add_parser("base-moved", help="record why main moved at a merge-task exit-3 refusal (p29-10): exit 0 always")
     bm.add_argument("--repo", required=True)

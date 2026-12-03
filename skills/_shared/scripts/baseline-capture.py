@@ -3,7 +3,8 @@
 (schedule step 2.6, p51-2).
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/baseline-capture.py --repo R --default B --verifier CMD
-        [--bootstrap CMD] [--timeout S] [--slots N] [--slot-wait W] [--out DIR] [--no-fetch] [--date YYYY-MM-DD]
+        [--bootstrap CMD] [--named-rerun CMD] [--timeout S] [--slots N] [--slot-wait W] [--out DIR] [--no-fetch]
+        [--date YYYY-MM-DD]
 
 Why. A rollout whose main is already red blocked its tasks at the verifier on reds that were never theirs (Watch
 3a59d5fe, health-check-rollout-2026-10-21: clean main was never run). This runs the verifier once on clean main, through
@@ -11,7 +12,8 @@ the machine's verify slots, and hands schedule the `## Known baseline failures` 
 as knownBaselineFailures (execute SKILL § 4: "only these fail" is green, never a --deselect).
 
 Stdlib only, python >= 3.8. It loads engine-snapshot.py (git_env()) from its own directory, and reconcile-rollout.py
-(_failing_ids, DEFAULT_VERIFY_TIMEOUT, _slot_wait, FAILING_IDS_MAX) and verify-slot.py (its run's frame) from
+(_failing_ids, alone_green, ALONE_FILES_MAX, _code, FLAKE_CTRL_RE, NAMED_RERUN_SLOT, DEFAULT_VERIFY_TIMEOUT, _slot_wait,
+FAILING_IDS_MAX) and verify-slot.py (its run's frame) from
 skills/execute/scripts by path (importlib), and runs lead-integrate.py's `verify` as its child for the run itself. This
 header is the one copy of its rules; schedule step 2.6 reads its output.
 
@@ -33,13 +35,21 @@ The run, in order:
      capture runs on the origin/B R already holds and says `fetched: false` (--no-fetch skips the fetch).
   2. Main. `git rev-parse --verify origin/B^{commit}` in R: the sha the capture runs on. None: exit 2.
   3. The verify. `lead-integrate.py verify --repo R --detach-at <sha> --tree DIR/tree-<pid> --out DIR/main-<pid>
-     --timeout S --slot-wait W [--slots N] [--bootstrap CMD] --verifier CMD`, so the clean tree is a detached worktree
-     of R at main, removed whatever the verdict, the run waits for one of the machine's verify slots (a lone
-     --slot-wait takes N from rollouts.toml's verify_slots) and the Heat hold and the Capacity stop hold it as they hold
-     the lead's own verifies. S defaults to the lead's DEFAULT_VERIFY_TIMEOUT (1800), W to _slot_wait(S), so the whole
-     run fits the harness's 7200 s background bound. DIR defaults to R/.claude/baseline. This run's log and rc stay
+     --timeout S --slot-wait W [--slots N] [--bootstrap CMD] --verifier CMD --alone-rerun <--named-rerun's CMD, or
+     the empty string>`, so the clean tree is a detached worktree of R at main, removed whatever the verdict, the run
+     waits for one of the machine's verify slots (a lone --slot-wait takes N from rollouts.toml's verify_slots) and the
+     Heat hold and the Capacity stop hold it as they hold the lead's own verifies. S defaults to the lead's
+     DEFAULT_VERIFY_TIMEOUT (1800), W to _slot_wait(S), so the whole run fits the harness's 7200 s background bound.
+     DIR defaults to R/.claude/baseline. This run's log, rc and alone record (`main-<pid>.alone.json`, below) stay
      there (the JSON line's `log` names the log); before the verify, the capture removes earlier captures'
      `main-<pid>.*` files in DIR older than PRUNE_AGE (a day, far past a capture's 7200 s), never this run's own.
+     The alone re-run (p59-3, ADR 0050's 2026-12-03 amendment). --alone-rerun is always passed, so on a red that names
+     no test id the verify itself, in that same tree, slot and step env, runs each failed test file once more alone
+     through the project's declared `Named re-run:` (--named-rerun CMD, `{tests}` exactly once; here it is handed ONE
+     TEST FILE, never a test id), at most rr.ALONE_FILES_MAX files, ending at the first one red again, and records
+     what it did in `main-<pid>.alone.json` (lead-integrate.py's header holds its rules and its fields). With no
+     --named-rerun it re-runs nothing and records only what failed. The capture reads that record best effort: one it
+     cannot read is none.
   4. The verdict, from DIR/main-<pid>.rc and only lead-integrate verify's own lines in its log, never a step's output
      (a suite whose tests print `verify: stopped by signal` is still red). Its own lines are those after the last
      step section's `== <step> rc N` line; a section left open (a deadline or a stop ended its step) ends in verify's
@@ -57,6 +67,12 @@ The run, in order:
        red. One block line per id, `- <id> — red on clean <B> at <sha7> before the first dispatch (<date>)`, so
        execute's `<test_id> — <reason>` form splits back to the id. At FAILING_IDS_MAX ids the list may be cut:
        `truncated`, and the line says so. A truncated red is also a `stop` (below): no baseline can hold main's reds.
+     - Any other integer naming no test, with an alone record that reads confirmed green alone (rr.alone_green, its
+       one rule: this sha's v 1 record, why "", every file an integer rc 0 and `ran` true): flake. Each file was red
+       in the full run and green alone on the same tree, so it is held in the baseline by its file: one block line per
+       file, `- <file> — flaked on clean <B> at <sha7>: red in the full run, green alone (<date>)`, with `; failing
+       line: <its first FAIL - name, in a code span>` (and ` (+N more)`) when the record holds names; `flakes` lists
+       the files, which schedule step 6 logs (reconcile-rollout.py record-baseline). No stop: the schedule goes on.
      - Any other integer naming no test: unnamed. Block `none` (a baseline is test ids; a red the engine cannot
        match by name is no baseline), the line says main is red, and it is a `stop` (below).
      No verdict is block `none`, `why` the cause.
@@ -65,9 +81,19 @@ The run, in order:
    at <sha7> (rc N) and its output names no failing test, …` or `stop: clean B has <n> or more reds at <sha7>, past the
    parser's cap, …`. Every other verdict's `stop` is null: a named, uncut red is the baseline, and no verdict leaves
    main's state unknown. The stop is the one verdict schedule stops on; the exit stays 0.
-Output: one JSON line on stdout, {status: green | red | unnamed | noverdict, sha, default, fetched, rc, failing,
-truncated, why, block, line, stop, log}: `block` the text for schedule's {{KNOWN_BASELINE_FAILURES}}, `line` step 8's
-`Baseline:` line, `stop` the stop line or null, `sha` and `log` null when a stop came before them. Exit 0 for every
+   The alone re-run comes first (p59-3): an `unnamed` red stops only when its failed files were not confirmed green
+   alone, and its stop then names what the record holds, never anything read from the log's text. A file with a
+   non-zero integer rc: `stop: clean B is red at <sha7> (rc N): <file> (<test>) failed in the full run and again
+   alone, …`. Else this sha's record with a failed suite in it: `stop: clean B is red at <sha7> (rc N) in <label>
+   (<test>)[, …], not confirmed alone (<why in words>), …`, at most 3 labels then `(+N more)`; the words: no `Named
+   re-run:` declared, <label> is no test file, <n> failed files over the rr.ALONE_FILES_MAX the check re-runs, no
+   time left, <file> timed out alone, the re-run exited 0 without running <file>, the run was killed, the run also
+   names failing tests, or the check did not finish. No record, another sha's, or one with no suite: the first text
+   above, unchanged. The check can only turn a stop into a flake; every doubt leaves the stop standing.
+Output: one JSON line on stdout, {status: green | red | flake | unnamed | noverdict, sha, default, fetched, rc, failing,
+truncated, why, flakes, alone, block, line, stop, log}: `block` the text for schedule's {{KNOWN_BASELINE_FAILURES}},
+`line` step 8's `Baseline:` line, `stop` the stop line or null, `flakes` the held test files (empty unless `flake`),
+`alone` the verify's alone record or null, `sha` and `log` null when a stop came before them. Exit 0 for every
 verdict above (a capture is a fact, never a stop: only its `stop` stops schedule) but a stop's 128+n; 2 for a usage
 error, a --repo that is no git work tree, no origin/B, or lead-integrate's own exit 2, with one `baseline-capture: …`
 line on stderr.
@@ -93,7 +119,9 @@ GIT_TIMEOUT = 60
 PRUNE_AGE = 86400   # an earlier capture's main-<pid>.* files older than this are removed at startup
 STOPS = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 # lead-integrate verify's own log lines (cmd_verify): a step's section header, a stop, the deadline, a failed bootstrap.
-STEP_RE = re.compile(r"== (env_bootstrap|verifier): ")
+# An alone re-run's section (verify --alone-rerun) is a step's too: its output is never read as verify's own lines.
+STEP_RE = re.compile(r"== (env_bootstrap|verifier|alone re-run): ")
+STOP_LABELS_MAX = 3   # the failed suites a stop line names before `(+N more)`
 STOP_RE = re.compile(r"verify: stopped by signal (\d+);")
 DEADLINE_RE = re.compile(r"verify: timed out after \S+ during the (\w+);")
 BOOTSTRAP_FAILED = "env_bootstrap failed; verifier not run"
@@ -152,6 +180,16 @@ def _read(path):
         return None
 
 
+def _read_alone(path):
+    """The verify's alone record (<out>.alone.json), best effort: None when it is absent, unreadable or no JSON
+    object."""
+    try:
+        rec = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return rec if isinstance(rec, dict) else None
+
+
 def _verify_ends(log):
     """How lead-integrate verify's own lines say its run ended (the header's step 4), never from a step's output:
     {stop: the signal of its own `verify: stopped by signal n` line or None, deadline: the step its own `verify: timed
@@ -173,12 +211,70 @@ def _verify_ends(log):
             "bootstrap": step == "env_bootstrap" and closed and own[:1] == [BOOTSTRAP_FAILED]}
 
 
-def verdict(rc_text, log_text, branch, sha, day, stopped=None):
-    """The capture's verdict from the verify's rc file text (None: no rc), its log text and the stop signal this script
-    passed on (None: none): {status, rc, failing, truncated, why, block, line, stop}. Pure: the header's step 4, read
-    from lead-integrate verify's own log lines only (_verify_ends), and its stop (p47-18)."""
+def _show(text):
+    """A label or a test name for a stop line: one line, each control character a space."""
+    return rr.FLAKE_CTRL_RE.sub(" ", str(text)).strip()
+
+
+def _named(label, tests):
+    """`<label> (<its first test name>)`, or the label alone when the record holds no name for it."""
+    first = next((t for t in tests if isinstance(t, str) and t.strip()), None) if isinstance(tests, list) else None
+    return f"{_show(label)} ({_show(first)})" if first else _show(label)
+
+
+def _alone_stop(alone, sha):
+    """The middle of an `unnamed` stop line from the verify's alone record (the header's "The alone re-run comes
+    first"), or None for today's text: no record, one that is not this sha's v 1 dict, or one with no failed suite in
+    it. Names come from the record only, never from the log's text."""
+    if not isinstance(alone, dict) or alone.get("v") != 1 or not sha or alone.get("sha") != sha:
+        return None
+    files = [f for f in (alone.get("files") or []) if isinstance(f, dict) and isinstance(f.get("file"), str)] \
+        if isinstance(alone.get("files"), list) else []
+    again = next((f for f in files if type(f.get("rc")) is int and f["rc"] != 0), None)
+    if again is not None:
+        return f": {_named(again['file'], again.get('tests'))} failed in the full run and again alone"
+    suites = [s for s in (alone.get("suites") or []) if isinstance(s, dict) and isinstance(s.get("label"), str)
+              and s["label"].strip()] if isinstance(alone.get("suites"), list) else []
+    if not suites:
+        return None
+    why = alone.get("why")
+    unplaced = [x for x in (alone.get("unplaced") or []) if isinstance(x, str)] \
+        if isinstance(alone.get("unplaced"), list) else []
+    at = next((f["file"] for f in files if f.get("rc") == "timeout"), None)      # the file a deadline ended in
+    unran = next((f["file"] for f in files if type(f.get("rc")) is int and f["rc"] == 0 and f.get("ran") is not True),
+                 None)
+    more = lambda n: f" (+{n} more)" if n > 0 else ""   # noqa: E731
+    if why == "no-named-rerun":
+        words = "no `Named re-run:` declared"
+    elif why == "unplaced" and unplaced:
+        words = f"{_show(unplaced[0])} is no test file{more(len(unplaced) - 1)}"
+    elif why == "too-many":
+        words = f"{len(files)} failed files, over the {rr.ALONE_FILES_MAX} the check re-runs"
+    elif why == "no-time":
+        words = "no time left"
+    elif why == "timeout" and at:
+        words = f"{_show(at)} timed out alone"
+    elif why == "not-run" and unran:
+        words = f"the re-run exited 0 without running {_show(unran)}"
+    elif why == "killed":
+        words = "the run was killed"
+    elif why == "named":
+        words = "the run also names failing tests"
+    else:   # `signal`, a why of "" that is not green (an rc still null), or anything this reader does not know
+        words = "the check did not finish"
+    shown = ", ".join(_named(s["label"], s.get("tests")) for s in suites[:STOP_LABELS_MAX])
+    return f" in {shown}{more(len(suites) - STOP_LABELS_MAX)}, not confirmed alone ({words})"
+
+
+def verdict(rc_text, log_text, branch, sha, day, stopped=None, alone=None):
+    """The capture's verdict from the verify's rc file text (None: no rc), its log text, the stop signal this script
+    passed on (None: none) and the verify's alone record (<out>.alone.json parsed, or None): {status, rc, failing,
+    truncated, why, flakes, alone, block, line, stop}. Pure: the header's step 4, read from lead-integrate verify's
+    own log lines only (_verify_ends), and its stop (p47-18). The alone record moves only the `unnamed` branch: a
+    record rr.alone_green reads as confirmed makes it `flake`; any other names the stop where it can (_alone_stop)."""
     short = (sha or "")[:7]
-    out = {"rc": None, "failing": [], "truncated": False, "why": ""}
+    out = {"rc": None, "failing": [], "truncated": False, "why": "", "flakes": [],
+           "alone": alone if isinstance(alone, dict) else None}
     rc = (rc_text or "").strip()
     log = log_text or ""
     ends = _verify_ends(log)
@@ -203,7 +299,22 @@ def verdict(rc_text, log_text, branch, sha, day, stopped=None):
         ids = rr._failing_ids(log.splitlines())
         out.update(rc=int(rc), failing=ids, truncated=len(ids) >= rr.FAILING_IDS_MAX,
                    status="red" if ids else "unnamed")
-    if out["status"] == "red":
+        if not ids and rr.alone_green(alone, sha):
+            # Both readers agree: the log's text names no id, and the verify's own record is green alone.
+            out.update(status="flake", flakes=[f["file"] for f in alone["files"]])
+    if out["status"] == "flake":
+        lines = []
+        for f in alone["files"]:
+            names = [t for t in f.get("tests") or [] if isinstance(t, str) and t.strip()] \
+                if isinstance(f.get("tests"), list) else []
+            said = f"; failing line: {rr._code(_show(names[0]))}" if names else ""
+            said += f" (+{len(names) - 1} more)" if len(names) > 1 else ""
+            lines.append(f"- {f['file']} — flaked on clean {branch} at {short}: red in the full run, green alone "
+                         f"({day}){said}")
+        out["block"] = "\n".join(lines)
+        out["line"] = (f"Baseline: {len(out['flakes'])} flaked on clean {branch} at {short} (red in the full run, green "
+                       "alone): " + ", ".join(out["flakes"]))
+    elif out["status"] == "red":
         reason = f"red on clean {branch} at {short} before the first dispatch ({day})"
         out["block"] = "\n".join(f"- {i} — {reason}" for i in out["failing"])
         more = " (cut at the parser's cap: more may be red)" if out["truncated"] else ""
@@ -217,8 +328,10 @@ def verdict(rc_text, log_text, branch, sha, day, stopped=None):
         }.get(out["status"], f"Baseline: none (not captured: {out['why']})")
     out["stop"] = None
     if out["status"] == "unnamed":
-        out["stop"] = (f"stop: clean {branch} is red at {short} (rc {out['rc']}) and its output names no failing test, "
-                       f"so no task's verify could pass; fix {branch}, then re-run")
+        said = _alone_stop(alone, sha)
+        out["stop"] = (f"stop: clean {branch} is red at {short} (rc {out['rc']})"
+                       + (said if said is not None else " and its output names no failing test")
+                       + f", so no task's verify could pass; fix {branch}, then re-run")
     elif out["status"] == "red" and out["truncated"]:
         out["stop"] = (f"stop: clean {branch} has {len(out['failing'])} or more reds at {short}, past the parser's cap, "
                        f"so no baseline can hold them and no task's verify could pass; fix {branch}, then re-run")
@@ -257,8 +370,10 @@ def capture(args, ctx):
     tree, out = out_dir / f"tree-{tag}", out_dir / f"main-{tag}"
     timeout = args.timeout if args.timeout is not None else rr.DEFAULT_VERIFY_TIMEOUT
     slot_wait = args.slot_wait if args.slot_wait is not None else rr._slot_wait(timeout)
+    # --alone-rerun always (p59-3): with no declared command the verify still records what failed, and re-runs nothing.
     cmd = [sys.executable, str(LEAD_INTEGRATE), "verify", "--repo", str(repo), "--detach-at", sha, "--tree", str(tree),
-           "--out", str(out), "--timeout", str(timeout), "--slot-wait", str(slot_wait), "--verifier", args.verifier]
+           "--out", str(out), "--timeout", str(timeout), "--slot-wait", str(slot_wait), "--verifier", args.verifier,
+           "--alone-rerun", args.named_rerun or ""]
     if args.slots is not None:
         cmd += ["--slots", str(args.slots)]
     if args.bootstrap:
@@ -270,7 +385,7 @@ def capture(args, ctx):
     if code == 2 and stopped is None and not Path(f"{out}.rc").exists():
         raise CaptureError(f"lead-integrate verify: {(err or '').strip() or 'exit 2'}")
     return _result(verdict(_read(Path(f"{out}.rc")), _read(Path(f"{out}.log")), args.default, sha, args.date,
-                           stopped), ctx), stopped
+                           stopped, _read_alone(Path(f"{out}.alone.json"))), ctx), stopped
 
 
 class _Stopped(BaseException):
@@ -370,6 +485,8 @@ def _main(argv, ctx):
     ap.add_argument("--default", required=True, help="the default branch: the capture runs on origin/<default>")
     ap.add_argument("--verifier", required=True)
     ap.add_argument("--bootstrap", default="")
+    ap.add_argument("--named-rerun", default=None, help="the project's declared `Named re-run:`, holding {tests} "
+                    "exactly once: a red that names no test re-runs each failed test file alone through it")
     ap.add_argument("--timeout", type=int, default=None)
     ap.add_argument("--slots", type=int, default=None)
     ap.add_argument("--slot-wait", type=float, default=None)
@@ -380,6 +497,8 @@ def _main(argv, ctx):
     ctx.update(default=args.default, date=args.date)
     if args.timeout is not None and args.timeout <= 0:
         ap.error("--timeout must be a positive number of seconds")
+    if args.named_rerun is not None and args.named_rerun.count(rr.NAMED_RERUN_SLOT) != 1:
+        ap.error(f"--named-rerun must hold {rr.NAMED_RERUN_SLOT} exactly once (where the test file goes)")
     try:
         res, stopped = capture(args, ctx)
     except CaptureError as e:

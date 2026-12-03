@@ -11,6 +11,14 @@
 #   B3  a red main naming no test, a failed bootstrap and a missing origin/<default>
 #   B4  the frame: the wait command its first line names reports its end inside the caller's turn (a fork's)
 #   B5  a stop is passed on to the verify: no verdict, none recorded, the tree removed
+# p59-3: a red that names no test is confirmed before it stops (the alone re-run, ADR 0050's 2026-12-03 amendment).
+#   B0b the verdict through the verify's alone record, a pure table: only a record confirmed green alone is a flake,
+#       every other one a stop that names what the record holds
+#   B8  a file red in the full run and green alone: the schedule goes on, the file held in the baseline and listed
+#   B9  the file red again alone: the stop stands, naming the file and its FAIL line
+#   B10 a --named-rerun without {tests} is a usage error
+#   Every other path of the check is read once, lower: its rules and the verify's own run in
+#   skills/execute/tests/reconcile-rollout-flake.test.sh (R14, R15), the verdict over each record in B0b.
 # Hermetic: temp repos, ssh disabled, the verify slots in a temp pool, the heat reading pinned.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -77,6 +85,73 @@ print(v["stop"].startswith("stop: clean master has 50 or more reds at abcdef0"))
 PY
 )" "red True True True Baseline: 50 red on clean master at abcdef0 (cut at the parser's cap: more may be red): t1, t2
 True" "B0: at the parser's cap the list is truncated, the line says so, and it stops schedule (p47-18)"
+
+# ---- B0b: the verdict through the alone record (p59-3), a pure table ----
+ok "$(bc <<'PY'
+S = "abcdef0123"
+V = "== verifier: bash check.sh\n"
+UN = V + "boom\n== verifier rc 1\n"
+A, B = "tests/a.test.sh", "tests/b.test.sh"
+TODAY = ("stop: clean master is red at abcdef0 (rc 1) and its output names no failing test, so no task's verify could "
+         "pass; fix master, then re-run")
+IN = "(rc 1) in tests/a.test.sh (A1 the thing), not confirmed alone ("
+def f(file, rc, ran, tests=("A1 the thing",)):
+    return {"file": file, "rc": rc, "ran": ran, "tests": list(tests)}
+def rec(why, files=(), unplaced=(), sha=S, suites=None):
+    return {"v": 1, "sha": sha, "why": why, "files": list(files), "unplaced": list(unplaced),
+            "suites": [{"label": A, "tests": ["A1 the thing"]}] if suites is None else suites}
+# A closed alone re-run section whose output holds verify's own deadline and stop words: a step's output, never read.
+ECHO = (V + "boom\n== verifier rc 124\n== alone re-run: bash r.sh tests/a.test.sh\nverify: timed out after 5s during "
+        "the verifier; killed its process group (rc 124)\nverify: stopped by signal 15; killed the process group (rc "
+        "143)\ntests/a.test.sh: ok (0s)\n== alone re-run rc 0\nverify: alone check: green alone: tests/a.test.sh\n")
+rows = [  # (name, rc file text, log, the alone record, status, flakes, what the stop holds: a list, or the whole line)
+    ("one file green alone", "1\n", UN, rec("", [f(A, 0, True)]), "flake", [A], None),
+    ("two files green alone", "1\n", UN, rec("", [f(A, 0, True), f(B, 0, True, ())]), "flake", [A, B], None),
+    ("the first of two red again", "1\n", UN, rec("red-again", [f(A, 3, False), f(B, None, False)]), "unnamed", [],
+     ["(rc 1): tests/a.test.sh (A1 the thing) failed in the full run and again alone, so no task's"]),
+    ("too many", "1\n", UN, rec("too-many", [f(f"tests/{i}.test.sh", None, False) for i in range(6)]), "unnamed", [],
+     [IN + "6 failed files, over the 5 the check re-runs)"]),
+    ("a re-run's deadline", "1\n", UN, rec("timeout", [f(A, "timeout", False)]), "unnamed", [],
+     [IN + "tests/a.test.sh timed out alone)"]),
+    ("no time", "1\n", UN, rec("no-time", [f(A, None, False)]), "unnamed", [], [IN + "no time left)"]),
+    ("not run", "1\n", UN, rec("not-run", [f(A, 0, False)]), "unnamed", [],
+     [IN + "the re-run exited 0 without running tests/a.test.sh)"]),
+    ("killed", "1\n", UN, rec("killed"), "unnamed", [], [IN + "the run was killed)"]),
+    ("unplaced", "1\n", UN, rec("unplaced", unplaced=["fast-tier map check"],
+                                suites=[{"label": "fast-tier map check", "tests": []}]), "unnamed", [],
+     ["(rc 1) in fast-tier map check, not confirmed alone (fast-tier map check is no test file)"]),
+    ("no named re-run", "1\n", UN, rec("no-named-rerun", [f(A, None, False)]), "unnamed", [],
+     [IN + "no `Named re-run:` declared)"]),
+    ("named", "1\n", UN, rec("named"), "unnamed", [], [IN + "the run also names failing tests)"]),
+    ("why '' with an rc still null", "1\n", UN, rec("", [f(A, 0, True), f(B, None, False)]), "unnamed", [],
+     [IN + "the check did not finish)"]),
+    ("why '' with a string rc", "1\n", UN, rec("", [f(A, "0", True)]), "unnamed", [], [IN + "the check did not finish)"]),
+    ("why '' with ran false", "1\n", UN, rec("", [f(A, 0, False)]), "unnamed", [], [IN + "the check did not finish)"]),
+    ("why '' with no file", "1\n", UN, rec(""), "unnamed", [], [IN + "the check did not finish)"]),
+    ("a cut check", "1\n", UN, rec("signal", [f(A, None, False)]), "unnamed", [], [IN + "the check did not finish)"]),
+    ("another sha's record", "1\n", UN, rec("", [f(A, 0, True)], sha="f" * 10), "unnamed", [], TODAY),
+    ("no record", "1\n", UN, None, "unnamed", [], TODAY),
+    ("no failure list", "1\n", UN, rec("none", suites=[]), "unnamed", [], TODAY),
+    ("verify's words inside a closed alone re-run section", "124\n", ECHO, rec("", [f(A, 0, True)]), "flake", [A], None),
+    ("a named red keeps its baseline", "1\n", V + "not ok 1 - tests/z.test.sh\n== verifier rc 1\n",
+     rec("", [f(A, 0, True)]), "red", [], None),
+]
+bad = []
+for name, rc, log, alone, status, flakes, stop in rows:
+    v = bc.verdict(rc, log, "master", S, "2026-11-18", None, alone)
+    held = (v["stop"] is None) if stop is None else (v["stop"] == stop if isinstance(stop, str) else
+                                                     all(x in (v["stop"] or "") for x in stop))
+    if (v["status"], v["flakes"]) != (status, flakes) or not held or v["alone"] is not alone:
+        bad.append(f"{name}: {v['status']} {v['flakes']} {v['stop']!r}")
+print(bad or f"all {len(rows)} rows")
+v = bc.verdict("1\n", UN, "master", S, "2026-11-18", None, rec("", [f(A, 0, True, ("A1 `x`", "A2")), f(B, 0, True, ())]))
+print(v["block"]); print(v["line"])
+PY
+)" "all 21 rows
+- tests/a.test.sh — flaked on clean master at abcdef0: red in the full run, green alone (2026-11-18); failing line: \`\` A1 \`x\` \`\` (+1 more)
+- tests/b.test.sh — flaked on clean master at abcdef0: red in the full run, green alone (2026-11-18)
+Baseline: 2 flaked on clean master at abcdef0 (red in the full run, green alone): tests/a.test.sh, tests/b.test.sh" \
+  "B0b: only a record confirmed green alone is a flake; every other one stops, naming what the record holds, and no record is today's line"
 
 # ---- B6: a stop before the verify is spawned ----
 ok "$(bc "$tmp" <<'PY'
@@ -209,5 +284,46 @@ has "$(j line)" "not captured: stopped by signal 15" "B5: … its line names the
 has "$(cat "$(j log)")" "verify: stopped by signal 15" "B5: … passed on to the verify, which stopped its suite"
 ok "$(ls "$tmp/repo/.claude/baseline" | grep -c '^tree-')" 0 "B5: … and the verify it passed the stop to removed its tree"
 ok "$(tail -1 "$tmp/stop.out")" "verify-slot: exit 143 (run $bg)" "B5: … its exit line last"
+
+# ---- B8 to B10: a red that names no test is confirmed alone before it stops (p59-3) ----
+# hx <what `--only <file>` does>: a verifier in this harness's shape on main. Its full run ends in the
+# failure list, `make test: FAILED (Ns)` and one `  - <label>` line per failed suite; `--only <file>` is the alone re-run.
+mkdir -p "$tmp/up/tests"; echo 'exit 0' > "$tmp/up/tests/a.test.sh"
+git -C "$tmp/up" add tests
+FULL='echo "tests/a.test.sh: FAILED (0s)"; echo "== tests/a.test.sh"; echo "== s1"
+echo "FAIL - A1 the thing: expected [y] got [n]"; echo; echo "make test: FAILED (1s)"; echo "  - tests/a.test.sh"; exit 1'
+OKAY='echo "$2: ok (0s)"; exit 0'
+hx() { main "if [ \"\${1:-}\" = --only ]; then $1; fi
+$FULL"; sha=$(git --git-dir "$tmp/srv.git" rev-parse master); }
+NR='bash check.sh --only {tests}'
+reruns() { grep -c '^== alone re-run: ' "$(j log)" || true; }
+# aj <python expr over d, the capture's alone record beside its log>
+aj() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps(eval(sys.argv[2])))' "$(j log | sed 's/\.log$/.alone.json/')" "$1"; }
+
+# B8: the task's Verify line, first half. The file passes alone: a Flake, held by its file, and the schedule goes on.
+hx "$OKAY"
+cap --named-rerun "$NR"
+ok "$rc|$(j status)|$(j flakes)|$(j stop)|$(j rc)" '0|flake|["tests/a.test.sh"]|null|1' \
+  "B8: a file red in the full run and green alone is a flake: listed, no stop, the verify's rc still 1"
+ok "$(j block)" "- tests/a.test.sh — flaked on clean master at ${sha:0:7}: red in the full run, green alone (2026-11-18); failing line: \`A1 the thing\`" \
+  "B8: … held in the baseline by its file, its FAIL line the reason"
+ok "$(j block | sed -e 's/^- //' -e 's/ — .*//')" "tests/a.test.sh" "B8: … the line splits back to the file, as execute reads it"
+ok "$(j line)" "Baseline: 1 flaked on clean master at ${sha:0:7} (red in the full run, green alone): tests/a.test.sh" "B8: … step 8's line says so"
+has "$(cat "$(j log)")" "== alone re-run: bash check.sh --only tests/a.test.sh" "B8: … the file re-run alone, inside the same verify"
+ok "$(grep -c '^== verify slot ' "$(j log)")|$(reruns)" "1|1" "B8: … which held its one verify slot throughout"
+ok "$(aj '[d["why"], d["sha"], d["files"]]')" "[\"\", \"$sha\", [{\"file\": \"tests/a.test.sh\", \"rc\": 0, \"ran\": true, \"tests\": [\"A1 the thing\"]}]]" \
+  "B8: … its record beside the log: this sha's, the file ran, exited 0 and printed its ok line"
+ok "$(ls "$tmp/repo/.claude/baseline" | grep -c '^tree-')" 0 "B8: … and the clean tree is removed"
+
+# B9: the Verify line's second half. The file fails alone too: a real red, and the stop names it.
+hx 'echo "FAIL - A1 the thing: expected [y] got [n]"; exit 1'
+cap --named-rerun "$NR"
+ok "$rc|$(j status)|$(j block)|$(j flakes)" "0|unnamed|none|[]" "B9: a file red again alone is a real red: none recorded"
+ok "$(j stop)" "stop: clean master is red at ${sha:0:7} (rc 1): tests/a.test.sh (A1 the thing) failed in the full run and again alone, so no task's verify could pass; fix master, then re-run" \
+  "B9: … and it stops schedule, naming the file and its test (p47-18 holds)"
+
+# B10: the one refusal the capture makes itself, before any fetch.
+cap --named-rerun 'x'
+ok "$rc|$out" "2|" "B10: a --named-rerun without {tests} is a usage error, exit 2"
 
 exit $fail
