@@ -507,6 +507,44 @@ a reading needs it (part 1), with no git and no bytecode.
      It raises ValueError on a `)` in any part, as annotation() does. It keeps `under the standing approval`, so
      unsigned_hold and reflect.py's STANDING_GATE_RE read it as an agent's signing, never his.
 
+8. The month line ahead (p60-3, ADR 0034's 2026-12-03 amendment): what a queued task could sign this month, read at
+   schedule § 1.5 before any note is written, and the record of his answer. unfinished-rollout.py spend-ahead is the one
+   caller; this part is the one copy of these rules.
+   - `spend_ahead(text)` -> {"usd": Decimal, "unpriced": int, "malformed": int, "how": "named" | "gates" | "amounts" |
+     "none", "exact": bool, "gates": int}:
+     SA1. What is read: body_of(text) outside fenced blocks (fence lines dropped), less every `## Approved gates`
+          section (its heading to the next line starting `## `: a sign-off already given is no spend to come) and
+          less the engine's own record bullets (RECORD_BULLET_RE: a list item that, after an optional `[[<member>]]: `
+          prefix, opens `Planner:` or `Month line:`) and the named-ceiling lines of SA2.
+     SA2. His named ceiling (NAMED_CEILING_RE): a list item, with the same optional prefix, opening `Spend: Lachy
+          approved up to <N> USD total exposure for this task` (schedule step 7's line, and orient reshuffle R5.2's,
+          which names `/thread:orient`). The last such line per prefix (case-folded) counts and the prefixes are
+          summed (a § 4.5 combined note's). It wins over SA3 and SA4, since the Cap is the task's whole ceiling: how
+          `named`, unpriced 0, exact false.
+     SA3. Gate lines: each remaining line whose gate_kind() is `spend`, once its `>` markers (BLOCKQUOTE_RE), its list
+          marker and its `(approved …)` suffix (APPROVED_SUFFIX_RE) are stripped (a pending section's bullet, or a
+          gate the note words). Each is priced by standing_exposure(); when that gives None, by the sum of the line's
+          own _widest_amounts() (W3); a line naming no amount, or a malformed one, adds 1 to `unpriced` and nothing to
+          usd. With at least one such line the prose is not read: how `gates`, `gates` the lines read, exact true only
+          when every line priced through standing_exposure().
+     SA4. Otherwise, the prose, line by line: _widest_amounts() runs on each remaining line on its own, code masked
+          (_mask_code), and each distinct value across the note counts once, summed (how `amounts`, the same amount
+          restated is counted once). A line whose amount is malformed adds nothing and 1 to `malformed`; the other
+          lines still count. No line giving an amount: unpriced 1, how `none`. exact is false: prose is an estimate.
+     SA5. usd is rounded up to the cent (_ceil_cents).
+   - `month_line_bullet(by, month_label, signed, limit, source, add, usd, how_words, stamp)`: the record bullet,
+     `- Month line: Lachy answered "Go past the line for these tasks" at /thread:<by> (<Month YYYY>: US$<signed>
+     signed of the US$<L> line, <source>; this run set to add US$<add>). This task was counted at US$<usd> (<how
+     words>). Its spend gates sign on its own month line up to <stamp> USD a gate and a month (spend_approval_usd):
+     that is the sign-off ceiling, never this task's budget, so the plan's Cap stays what the work needs.`, the amounts
+     as format_usd writes them. Its gate_kind() is `month line`, never `spend`, and its fixed words hold no credential
+     or irreversible sweep hit (pinned in tests/gated-inputs.test.mjs).
+   - `month_line_record(text)` -> {"usd": int, "asked": "<YYYY-MM-DD>" | None} or None: the last `- Month line:`
+     bullet outside fences (the same optional prefix) whose `up to <stamp> USD a gate and a month
+     (spend_approval_usd)` clause reads (MONTH_LINE_RE), its stamp, and `asked` the date of the `## Decisions (asked
+     ahead <date>)` heading above it (None under any other heading). A `spend_approval_usd:` stamp equal to its usd is
+     the month-line answer's record, never a limit Lachy named (schedule § 3.6).
+
 Importable (reconcile-rollout.py loads it with importlib, beside rollout-settings.py): sweep, hits, body_of, SPEND,
 OLD_SPEND, CREDENTIAL, IRREVERSIBLE, OLD_CREDENTIAL, OLD_IRREVERSIBLE, IRREVERSIBLE_WORDS, CREDENTIAL_THINGS,
 IRREVERSIBLE_THINGS, SERVICES, UNIT_NOUNS, PERIOD_ADVERBS, RATE_UNITS, RATE_RE, CAP_ONLY_LEFTOVER_RES,
@@ -515,7 +553,8 @@ format_usd, gate_kind, credential_reading, read_env, env_proof, bootstrap_refres
 credential_annotation, MAX_ENV_BYTES, DENY_NOUNS, has_login_phrase, login_reading, login_annotation, NO_LOGINS_WHY,
 APPROVED_SUFFIX_RE, declared_logins, HOLD_KINDS, GATE_TOKEN, hold_kind, names_kind, gate_line, gate_remedy,
 read_gate_line, dependant_row, approved_date, unsigned_hold, METERED_DENY_NOUNS, NO_METERED_WHY, metered_reading,
-metered_names, metered_proof, approved_spend_gates, metered_spend, metered_spend_part, metered_annotation.
+metered_names, metered_proof, approved_spend_gates, metered_spend, metered_spend_part, metered_annotation,
+MONTH_LINE_YES, spend_ahead, month_line_bullet, month_line_record.
 """
 import base64
 import binascii
@@ -2156,6 +2195,116 @@ def metered_annotation(date, names, file, source, spend_gates):
     if text.count(")") != 1:
         raise ValueError(f"an annotation part holds a ')': {date!r}, {names!r}, {file!r}, {source!r}")
     return text
+
+
+# ---- the month line ahead (p60-3) --------------------------------------------------------------------------------
+
+MONTH_LINE_LABEL = "Month line"
+MONTH_LINE_YES = "Go past the line for these tasks"   # unfinished-rollout.py spend-ahead's MONTH_OPTIONS[0]
+_RECORD_PREFIX = r"^\s*[-*+]\s+(?:\[\[(?P<member>[^\]]+)\]\]:\s+)?"
+RECORD_BULLET_RE = re.compile(_RECORD_PREFIX + r"(?:Planner|Month line):")
+NAMED_CEILING_RE = re.compile(_RECORD_PREFIX + r"Spend: Lachy approved up to (?P<n>(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?) USD "
+                              r"total exposure for this task(?![A-Za-z0-9_])")
+MONTH_LINE_RE = re.compile(_RECORD_PREFIX + r"Month line:.*?\bup to (?P<stamp>\d+) USD a gate and a month "
+                           r"\(spend_approval_usd\)")
+_ASKED_AHEAD_RE = re.compile(r"^## Decisions \(asked ahead (\d{4}-\d{2}-\d{2})\)\s*$")
+_LIST_MARKER_RE = re.compile(r"^\s*[-*+]\s+")
+
+
+def _unfenced(lines):
+    """The lines outside fenced blocks (fence lines dropped), in order."""
+    out, fenced = [], False
+    for line in lines:
+        if FENCE_RE.match(line):
+            fenced = not fenced
+        elif not fenced:
+            out.append(line)
+    return out
+
+
+def _without_approved(lines):
+    """The lines less every `## Approved gates` section (its heading to the next line starting `## `)."""
+    out, on = [], False
+    for line in lines:
+        if line.strip() == "## Approved gates":
+            on = True
+            continue
+        if line.startswith("## "):
+            on = False
+        if not on:
+            out.append(line)
+    return out
+
+
+def spend_ahead(text):
+    """What one task could sign this month, read ahead of its run (module docstring, 8): {"usd": Decimal, "unpriced":
+    int, "malformed": int, "how": "named" | "gates" | "amounts" | "none", "exact": bool, "gates": int}. SA1-SA5."""
+    lines = _without_approved(_unfenced(body_of(text).split("\n")))
+    ceilings = {}
+    for line in lines:   # SA2: his named ceiling, the last line per prefix
+        m = NAMED_CEILING_RE.match(line)
+        if m:
+            ceilings[(m.group("member") or "").strip().casefold()] = _dec(m.group("n"))
+    if ceilings:
+        return {"usd": _ceil_cents(sum(ceilings.values(), Decimal(0))), "unpriced": 0, "malformed": 0, "how": "named",
+                "exact": False, "gates": 0}
+    lines = [l for l in lines if not RECORD_BULLET_RE.match(l)]
+    usd, unpriced, exact, gates = Decimal(0), 0, True, 0
+    for line in lines:   # SA3: the spend gate lines
+        gate = APPROVED_SUFFIX_RE.sub("", _LIST_MARKER_RE.sub("", BLOCKQUOTE_RE.sub("", line))).strip()
+        if gate_kind(gate) != "spend":
+            continue
+        gates += 1
+        priced = standing_exposure(gate)["usd"]
+        if priced is not None:
+            usd += priced
+            continue
+        exact = False
+        amounts = _widest_amounts(gate)
+        if isinstance(amounts, str) or not amounts:
+            unpriced += 1
+        else:
+            usd += sum((a[2] for a in amounts), Decimal(0))
+    if gates:
+        return {"usd": _ceil_cents(usd), "unpriced": unpriced, "malformed": 0, "how": "gates",
+                "exact": exact and unpriced == 0, "gates": gates}
+    values, malformed = set(), 0   # SA4: the prose, line by line, code masked; each distinct value once
+    for line in _mask_code("\n".join(lines)).split("\n"):
+        amounts = _widest_amounts(line)
+        if isinstance(amounts, str):
+            malformed += 1
+            continue
+        values.update(a[2] for a in amounts)
+    if not values:
+        return {"usd": Decimal(0), "unpriced": 1, "malformed": malformed, "how": "none", "exact": False, "gates": 0}
+    return {"usd": _ceil_cents(sum(values, Decimal(0))), "unpriced": 0, "malformed": malformed, "how": "amounts",
+            "exact": False, "gates": 0}
+
+
+def month_line_bullet(by, month_label, signed, limit, source, add, usd, how_words, stamp):
+    """The `- Month line:` record bullet the month-line answer writes on one counted task (module docstring, 8)."""
+    f = format_usd
+    return (f'- {MONTH_LINE_LABEL}: Lachy answered "{MONTH_LINE_YES}" at /thread:{by} ({month_label}: US${f(signed)} '
+            f"signed of the US${f(limit)} line, {source}; this run set to add US${f(add)}). This task was counted at "
+            f"US${f(usd)} ({how_words}). Its spend gates sign on its own month line up to {int(stamp)} USD a gate and a "
+            "month (spend_approval_usd): that is the sign-off ceiling, never this task's budget, so the plan's Cap "
+            "stays what the work needs.")
+
+
+def month_line_record(text):
+    """{"usd": int, "asked": "<YYYY-MM-DD>" | None} from the last `- Month line:` bullet outside fences whose stamp
+    clause reads (an optional `[[<member>]]: ` prefix), `asked` the date of the `## Decisions (asked ahead <date>)`
+    heading above it (None under any other heading); None with no such bullet (module docstring, 8)."""
+    found, heading = None, None
+    for line in _unfenced(body_of(text).split("\n")):
+        if line.startswith("## "):
+            m = _ASKED_AHEAD_RE.match(line.rstrip())
+            heading = m.group(1) if m else None
+            continue
+        m = MONTH_LINE_RE.match(line)
+        if m:
+            found = {"usd": int(m.group("stamp")), "asked": heading}
+    return found
 
 
 # ---- CLI --------------------------------------------------------------------------------------------------------

@@ -69,6 +69,16 @@
 #          retry); the same lines again write no second run and `auto-retry` refuses them as the same feedback (the
 #          take-out); --dry-run writes nothing; a mixed list, a `pr:`, a serial note and a bounce keep today's ASK; a
 #          refused rollouts.toml still re-plans; bare approve-gates still signs.
+#   S16    a month set to cross the spend line is asked before the run (p60-3, ADR 0034's 2026-12-03 amendment):
+#          unfinished-rollout.py spend-ahead, read-only. The Verify: US$520 signed and a run that could add US$150 (a
+#          prose US$100, a pending cap-50 gate) asks one question whose yes says what it signs, and builds each task's
+#          month-line stamp and bullet; written as step 7 writes them, a re-read skips both as the answer's, and
+#          approve-gates --standing then signs both with no ASK on their own task lines, the shared line still at
+#          US$520 (shown apart as otherLines); unstamped, the same gates ask mid-run; on US$300 nothing is asked. The
+#          window (last month, outside the section, an undated note; an untagged line counts), the skips, a gate naming
+#          no amount at the line, exactly at the line, off, exit 1 and 2, a join's own line (and every task skipped), the
+#          serial limit ([defaults], as a Leg signs), an amount above the line (a priced gate raised, prose not), his
+#          named ceiling, another shared line, and the two kinds of stamp told apart. It writes nothing.
 #   G1-G4  gate-pricer (ADR 0038): the gated_inputs.py path while the standing approval is on, "" with its why while it
 #          is off (built-in 0, or a task stamp of 0), and exit 1 with an ERROR line and no stdout on a bad stamp or a
 #          refused rollouts.toml. It writes nothing.
@@ -1348,6 +1358,266 @@ before=$(cat "$D/kg.md")
 sa kg
 ok "$rc|$(cat "$D/kg.md")" "3|$before" "S15g: on a serial chain's note it keeps today's ASK, nothing written"
 has "$out" "ASK: kg: $KL1:" "S15g: … each line asks"
+
+# ── S16: a month set to cross the spend line is asked before the run (p60-3, ADR 0034's 2026-12-03 amendment) ──────
+# unfinished-rollout.py spend-ahead, read-only, before schedule writes a note: this month's signings on the line the run's
+# unstamped tasks will sign against, plus what its spend tasks could add, and the one question when the two cross it.
+# December 2026 (NOW16); H600 holds `[defaults] spend_approval_usd = 600`, Lachy's 26 Nov line.
+NOW16=2026-12-03T09:00:00Z
+DATE16=2026-12-03
+H600="$TMP/home600"; mkdir -p "$H600/.config/thread"; printf '[defaults]\nspend_approval_usd = 600\n' > "$H600/.config/thread/rollouts.toml"
+B50='spend: replicate probe — cap 50 USD'
+B100='spend: replicate credits — cap 100 USD'
+ledl() {  # ledl <slug> <x> <m> [source] [day] [month] — a standing Needs-you log line (December unless named)
+  printf -- '- %s-%sT10:00+00:00 [[%s]] signed under the standing approval: US$%s (month to date US$%s of US$600, %s): spend: %s — cap %s USD' \
+    "${6:-2026-12}" "${5:-02}" "$1" "$2" "$3" "${4:-file:defaults}" "$1" "$2"
+}
+mkledger() {  # mkledger <line>... — the archived dated rollout note whose ## Needs-you log holds the lines
+  mkdir -p "$D/Archive/Rollouts"
+  { printf -- '---\ntags: [task, rollout]\nstatus: done\n---\n\n## Queue\n\n- [[x]]\n\n## Needs-you log\n\n'
+    for l in "$@"; do printf '%s\n' "$l"; done; } > "$D/Archive/Rollouts/x-rollout-2026-12-01.md"
+}
+mkrank() {  # mkrank <slug>[:<kind>+<kind>]... — the Pre-flight's rank.json, each row's gates
+  python3 - "$D/rank.json" "$@" <<'PY'
+import json, sys
+rows = [{"slug": a.partition(":")[0], "gates": [g for g in a.partition(":")[2].split("+") if g]} for a in sys.argv[2:]]
+json.dump({"schema": 1, "tasks": rows, "runs": [], "decisions": [], "orient": [], "unpark": []}, open(sys.argv[1], "w"))
+PY
+}
+spa() {  # spa <tasks> [extra args] — spend-ahead over $D; $out (stdout), $err (stderr), $rc
+  local t="$1"; shift
+  out=$(HOME="${HH16:-$H600}" python3 "$UNFINISHED" spend-ahead --rank "$D/rank.json" --tasks "$t" --tasks-dir "$D" --now "$NOW16" "$@" 2>"$TMP/spa.err"); rc=$?
+  err=$(cat "$TMP/spa.err")
+}
+sums() { find "$D" -name '*.md' -type f | sort | xargs cat | shasum; }
+subst() {  # subst <slug> <regex> <replacement> — one in-place edit of the note, its first match
+  python3 -c 'import re, sys; p = sys.argv[1]; t = open(p).read(); open(p, "w").write(re.sub(sys.argv[2], sys.argv[3], t, count=1, flags=re.M))' \
+    "$D/$1.md" "$2" "$3"
+}
+pend() { subst "$1" '^status: open$' 'status: gate-pending'; }
+relink() { local r="$1"; shift; for s in "$@"; do subst "$s" '^rollout: .*$' "rollout: \"[[$r]]\""; done; }
+applyrec() {  # applyrec — $out's record[] written as step 7 writes it: the stamp below status:, the bullet in its section
+  printf '%s' "$out" | python3 -c '
+import json, re, sys
+for r in json.load(sys.stdin)["record"]:
+    p = "%s/%s.md" % (sys.argv[1], r["slug"])
+    t = open(p).read()
+    t = re.sub(r"^(status: .*)$", lambda m: "%s\nspend_approval_usd: %d" % (m.group(1), r["spend_approval_usd"]), t, count=1, flags=re.M)
+    open(p, "w").write(t.rstrip("\n") + "\n\n## Decisions (asked ahead %s)\n\n%s\n" % (sys.argv[2], r["line"]))' "$D" "$DATE16"
+}
+dated() {  # dated <slug> — this scenario's rollout note under a dated name the ledger reads (RO and RONOTE set too)
+  mkro; mv "$D/ro.md" "$D/$1.md"; RO="$1"; RONOTE="$D/$1.md"
+}
+mkab() {  # task a (prose US$100) and task b (a pending cap-50 spend bullet), both open and graded spend
+  mkt a open; printf '\nIt needs about US$100 of Replicate credits.\n' >> "$D/a.md"
+  mkt b open; gate b "$B50"
+  mkrank a:spend b:spend
+}
+
+# S16a: the Verify: US$520 signed and a run that could add US$150 asks once, the record built for step 7
+scen s16a
+mkab; mkledger "$(ledl z1 300 300)" "$(ledl z2 220 520)"
+before=$(sums)
+spa a,b
+ok "$rc|$err" "0|" "S16a: exit 0, nothing on stderr"
+ok "$(q "$out" '[d["ask"], d["month"], d["line"], d["signed"], d["add"], d["total"], d["grant"]]')" '[true,"2026-12",{"limit":600,"source":"file:defaults"},520,150,670,1200]' "S16a: US\$520 signed plus US\$150 is US\$670, over the US\$600 line: asked"
+ok "$(q "$out" '[[t["slug"], t["usd"], t["how"], t["stamp"], t["covered"]] for t in d["tasks"]]')" '[["a",100,"amounts",600,true],["b",50,"gates",600,true]]' "S16a: a reads its prose's US\$100, b its gate's US\$50"
+ok "$(q "$out" '[len(d["questions"]), d["questions"][0]["header"], d["questions"][0]["multiSelect"], [o["label"] for o in d["questions"][0]["options"]]]')" '[1,"Month line",false,["Go past the line for these tasks","Keep the line"]]' "S16a: one question, its two options, no multi-select"
+Q16=$(q "$out" 'd["questions"][0]["question"]')
+has "$Q16" "December 2026's standing approvals look set to cross the US\$600 month line (file:defaults). Signed so far: US\$520. This run could add US\$150: [[a]] US\$100 (the amounts its note names), [[b]] US\$50 (its spend gate). Together: US\$670." "S16a: the question names the month, the line, the signed, each task and the total"
+has "$Q16" "What would make this wrong for you?" "S16a: … and ends with the Note"
+hasnt "$Q16" "(Recommended)" "S16a: no recommendation"
+YES16=$(q "$out" 'd["questions"][0]["options"][0]["description"]')
+for p in 'a spend it can price on its own month line' 'up to US$600 a spend and US$600 a month' 'up to US$1200 this month across them' 'still reaches you mid-run' 'until it lands'; do
+  has "$YES16" "$p" "S16a: the yes says what it signs: $p"
+done
+hasnt "$YES16" "no further question" "S16a: the yes never promises no further question"
+hasnt "$YES16" "with no stop" "S16a: … nor a run with no stop"
+ok "$(q "$out" '[[r["slug"], r["spend_approval_usd"]] for r in d["record"]]')" '[["a",600],["b",600]]' "S16a: record[] stamps each counted task at the line"
+RA=$(q "$out" 'd["record"][0]["line"]')
+for p in 'This task was counted at US$100 (the amounts its note names)' 'up to 600 USD a gate and a month (spend_approval_usd)' "never this task's budget"; do
+  has "$RA" "$p" "S16a: a's record line: $p"
+done
+has "$(q "$out" 'd["record"][1]["line"]')" 'counted at US$50 (its spend gate)' "S16a: b's record line"
+has "$(q "$out" 'd["statement"]')" "Month line: December 2026 US\$520 signed of the US\$600 line (file:defaults); this run could add US\$150, together US\$670: asked." "S16a: the statement"
+ok "$(sums)" "$before" "S16a: the read wrote nothing"
+
+# S16b: his yes written as step 7 writes it: asked once, then no spend stop, and the shared line stays at US$520
+applyrec
+spa a,b
+ok "$(q "$out" '[d["ask"], d["tasks"], [s["why"] for s in d["skipped"]]]')" '[false,[],["its own limit (the month-line answer'"'"'s, asked 2026-12-03)","its own limit (the month-line answer'"'"'s, asked 2026-12-03)"]]' "S16b: re-read, both skipped as the month-line answer's: never asked again"
+dated p-rollout-2026-12-02
+relink p-rollout-2026-12-02 a b
+pend a; gate a "$B100"; pend b
+sa a,b --now "$NOW16" --date "$DATE16"
+ok "$rc" 0 "S16b: approve-gates --standing signs both: exit 0"
+hasnt "$out" "ASK:" "S16b: … with no ASK (no spend stop)"
+ok "$(section p-rollout-2026-12-02 '## Needs-you log' | sed 's/^.*(month to date/(month to date/; s/):.*$/)/')" "(month to date US\$100 of US\$600, task)
+(month to date US\$50 of US\$600, task)" "S16b: each signing is on its own task-tagged month line"
+RO=""; RONOTE=""
+mkt c open; gate c "$B100"; mkrank c:spend
+spa c
+ok "$(q "$out" '[d["ask"], d["signed"], d["otherLines"]]')" '[true,520,{"named":150,"shared":0,"tags":[],"total":150}]' "S16b: a third task reads the shared line still at US\$520, the US\$150 shown apart"
+has "$(q "$out" 'd["questions"][0]["question"]')" "Another US\$150 is signed this month outside this line: US\$150 on limits you named for a task or a rollout." "S16b: … and the question says so"
+
+# S16c: the control: the same two gate-pending notes with no month-line stamp ask mid-run
+scen s16c
+dated p-rollout-2026-12-02
+mkt a gate-pending; gate a "$B100"; mkt b gate-pending; gate b "$B50"
+mkledger "$(ledl z1 300 300)" "$(ledl z2 220 520)"
+HH="$H600" sa a,b --now "$NOW16" --date "$DATE16"
+ok "$rc" 3 "S16c: unstamped, a's US\$100 asks: exit 3"
+has "$out" "ASK: a: $B100: this month's (2026-12) standing approvals would reach US\$620 with this gate, past the US\$600 month line (file:defaults)" "S16c: … past the US\$600 month line, mid-run"
+RO=""; RONOTE=""
+
+# S16d: the same run on US$300 signed asks nothing; the standing approval signs both on the shared line
+scen s16d
+mkab; mkledger "$(ledl z1 300 300)"
+spa a,b
+ok "$(q "$out" '[d["ask"], d["signed"], d["add"], d["questions"], d["record"]]')" '[false,300,150,[],[]]' "S16d: US\$300 plus US\$150 stays under: no question, no record"
+has "$(q "$out" 'd["statement"]')" "this run could add US\$150: under the line, nothing asked." "S16d: the statement"
+dated p-rollout-2026-12-02
+relink p-rollout-2026-12-02 a b
+pend a; gate a "$B100"; pend b
+HH="$H600" sa a,b --now "$NOW16" --date "$DATE16"
+ok "$rc" 0 "S16d: approve-gates --standing signs both: exit 0"
+has "$out" "(exposure US\$100 of US\$600, file:defaults)" "S16d: … on the shared line"
+RO=""; RONOTE=""
+
+# S16e: the window pin (CLAUDE.md's review rule 2): last month's lines, a line outside the section and an undated note's
+# add nothing; an untagged line of this month adds to signed (fails closed) and nothing to otherLines
+scen s16e
+mkab
+mkledger "$(ledl z1 520 520)" "$(ledl z2 400 400 file:defaults 20 2026-11)" "$(ledl z3 400 400 task 25 2026-11)" \
+  "$(ledl z4 400 400 file:repo 28 2026-11)" \
+  '- 2026-12-02T11:00+00:00 [[z5]] signed under the standing approval: US$10 (hand-written): spend: z5 — cap 10 USD'
+{ printf -- '---\ntags: [task, rollout]\nstatus: done\n---\n\n## Notes\n\n%s\n\n## Needs-you log\n\n' "$(ledl y1 300 300)"; } > "$D/Archive/Rollouts/y-rollout-2026-12-01.md"
+{ printf -- '---\ntags: [task, rollout]\nstatus: done\n---\n\n## Needs-you log\n\n%s\n' "$(ledl w1 300 300 file:repo)"; } > "$D/Archive/w-rollout.md"
+spa a,b
+ok "$(q "$out" '[d["signed"], d["otherLines"]]')" '[530,{"named":0,"shared":0,"tags":[],"total":0}]' "S16e: only this month's section lines count: 520 tagged plus 10 untagged; nothing outside the window"
+
+# S16f: a task whose grade names no spend is skipped, its note's US$900 unread; one already running is skipped
+scen s16f
+mkt c open; printf '\nIt talks about US$900 of credits.\n' >> "$D/c.md"; mkt d in_progress; gate d "$B50"
+mkrank c:credential d:spend
+spa c,d
+ok "$(q "$out" '[d["ask"], d["tasks"], d["skipped"]]')" '[false,[],[{"slug":"c","why":"no spend gate recorded"},{"slug":"d","why":"not queued (running)"}]]' "S16f: skipped with their whys"
+has "$(q "$out" 'd["statement"]')" "this run holds no spend its grades name: nothing asked." "S16f: the statement"
+
+# S16g: a gate naming no amount counts at the line, so US$100 signed plus it asks
+scen s16g
+mkt a open; gate a 'spend: some API — no cap'; mkrank a:spend; mkledger "$(ledl z1 100 100)"
+spa a
+ok "$(q "$out" '[d["ask"], d["add"], [[t["usd"], t["unpriced"], t["stamp"], t["words"]] for t in d["tasks"]]]')" '[true,600,[[600,1,600,"its gate names no amount, so the line'"'"'s US$600"]]]' "S16g: counted at US\$600: 100 + 600 asks"
+
+# S16h: exactly at the line does not ask (inclusive, as covered() is)
+scen s16h
+mkt b open; gate b "$B50"; mkrank b:spend; mkledger "$(ledl z1 550 550)"
+spa b
+ok "$(q "$out" '[d["ask"], d["total"]]')" '[false,600]' "S16h: 550 + 50 is exactly 600: nothing asked"
+
+# S16i: the built-in 0 is off: nothing asked, and the statement says so
+scen s16i
+mkab
+HH16="$HE" spa a,b
+ok "$(q "$out" '[d["ask"], d["line"], d["statement"]]')" '[false,{"limit":0,"source":"built-in"},"Month line: standing approval off (built-in 0): every spend gate reaches you mid-run; nothing asked."]' "S16i: off at the built-in 0"
+
+# S16j: what cannot be read exits 1 with one stderr line and no question; --repo with --rollout is usage
+scen s16j
+mkab; mkledger "$(ledl z1 300 300)"
+HH16="$HR" spa a,b
+ok "$rc|$out|$(printf '%s\n' "$err" | wc -l | tr -d ' ')" "1||1" "S16j: a refused rollouts.toml: exit 1, no stdout, one stderr line"
+has "$err" "rollout settings refused" "S16j: … naming it"
+spa a,nope
+ok "$rc|$out" "1|" "S16j: a --tasks slug with no note: exit 1, no stdout"
+has "$err" "[[nope]]" "S16j: … naming it"
+printf '\377\376 not utf-8\n' > "$D/u-rollout-2026-12-02.md"
+spa a,b
+ok "$rc|$out" "1|" "S16j: an unreadable dated rollout note: exit 1, no stdout"
+has "$err" "u-rollout-2026-12-02.md" "S16j: … naming it"
+spa a,b --repo "$D/repo" --rollout ro
+ok "$rc|$out" "2|" "S16j: --repo with --rollout is usage: exit 2"
+
+# S16k: a join: --rollout reads that rollout's own stamp and its own line; every task skipped still prints the line
+scen s16k
+mkro 'spend_approval_usd: 100'; mv "$D/ro.md" "$D/k-rollout-2026-12-02.md"
+printf '\n## Needs-you log\n\n%s\n' "$(ledl k1 30 30 rollout)" >> "$D/k-rollout-2026-12-02.md"
+mkledger "$(ledl z1 500 500)"
+mkt b open; gate b "$B50"; mkrank b:spend
+spa b --rollout k-rollout-2026-12-02
+ok "$(q "$out" '[d["line"], d["signed"], d["ask"], d["otherLines"]["shared"]]')" '[{"limit":100,"source":"rollout"},30,false,500]' "S16k: the rollout's own US\$100 line, its own US\$30 signed, the shared line apart"
+mkt b open 'spend_approval_usd: 200'
+spa b --rollout k-rollout-2026-12-02
+ok "$rc|$(q "$out" '[d["line"], d["tasks"], d["ask"], d["skipped"][0]["why"]]')" '0|[{"limit":100,"source":"rollout"},[],false,"its own limit (named)"]' "S16k (4b): every task skipped: exit 0, the line still printed"
+has "$(q "$out" 'd["statement"]')" "Month line: December 2026 US\$30 signed of the US\$100 line (rollout); this run holds no spend its grades name: nothing asked." "S16k (4b): … with its statement"
+
+# S16m: the serial limit: with neither flag the read resolves [defaults], the line a Leg's serial note signs on
+scen s16m
+HM="$TMP/home-repo100"; mkdir -p "$HM/.config/thread"
+printf '[defaults]\nspend_approval_usd = 600\n\n[repo."o/r"]\nspend_approval_usd = 100\n' > "$HM/.config/thread/rollouts.toml"
+( unset $(git rev-parse --local-env-vars 2>/dev/null)
+  git init -q "$D/repo" && git -C "$D/repo" remote add origin "https://github.com/o/r" )
+mkt b open; gate b "$B50"; mkrank b:spend
+HH16="$HM" spa b --repo "$D/repo"
+ok "$(q "$out" 'd["line"]')" '{"limit":100,"source":"file:repo"}' "S16m: --repo reads the repo table"
+HH16="$HM" spa b
+ok "$(q "$out" 'd["line"]')" '{"limit":600,"source":"file:defaults"}' "S16m: neither flag reads [defaults]"
+printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nshape: serial\n---\n\n## Queue\n\n- [[b]]\n' > "$D/s-rollout-2026-12-02.md"
+relink s-rollout-2026-12-02 b; pend b
+HH="$HM" RONOTE="$D/s-rollout-2026-12-02.md" sa b --now "$NOW16" --date "$DATE16"
+ok "$rc" 0 "S16m: the serial note, with no Project root, signs it: exit 0"
+has "$out" "(exposure US\$50 of US\$600, file:defaults)" "S16m: … on the same [defaults] line"
+
+# S16n: an amount above the line for one task: a priced gate is stamped at its amount; prose stays at the line
+scen s16n
+mkt x open; gate x 'spend: the big batch — cap 900 USD'
+mkt y open; printf '\nIt needs about US$900 of credits.\n' >> "$D/y.md"
+mkrank x:spend y:spend
+spa x,y
+ok "$(q "$out" '[[t["slug"], t["usd"], t["stamp"], t["covered"]] for t in d["tasks"]]')" '[["x",900,900,true],["y",900,600,false]]' "S16n: x stamped at its US\$900, y at the line, not covered"
+Q16=$(q "$out" 'd["questions"][0]["question"]')
+has "$Q16" "[[x]] US\$900 (its spend gate; above US\$600 for one task: a yes signs it up to US\$900)" "S16n (a): the raised task"
+has "$Q16" "a yes covers US\$600 of it, so its spend may still reach you mid-run" "S16n (b): the task a yes does not cover"
+has "$(q "$out" 'd["questions"][0]["options"][0]["description"]')" "(for [[x]], US\$900)" "S16n: the yes names the raised stamp"
+applyrec
+dated p-rollout-2026-12-02
+relink p-rollout-2026-12-02 x y
+pend x; pend y; gate y 'spend: the batch — cap 900 USD'
+sa x --now "$NOW16" --date "$DATE16"
+ok "$rc" 0 "S16n (a): x's US\$900 signs on its own line: exit 0"
+has "$out" "(exposure US\$900 of US\$900, task)" "S16n (a): … under its task stamp"
+sa y --now "$NOW16" --date "$DATE16"
+has "$out" "ASK: y: spend: the batch — cap 900 USD: total exposure US\$900 is over the standing approval's US\$600 (task)" "S16n (b): y's US\$900 gate still asks, as the question said"
+RO=""; RONOTE=""
+
+# S16o and S16p: his named ceiling counts at its amount; past the line it is asked, the record keeping his ceiling
+scen s16o
+mkt n open
+printf '\n## Decisions (asked ahead 2026-12-01)\n\n- Spend: Lachy approved up to 50 USD total exposure for this task at /thread:schedule (summed across Logins, a recurring cap counted per month).\n' >> "$D/n.md"
+mkrank n:spend; mkledger "$(ledl z1 520 520)"
+spa n
+ok "$(q "$out" '[d["ask"], d["add"], d["tasks"][0]["how"], d["tasks"][0]["words"]]')" '[false,50,"named","the limit you named for it"]' "S16o: his named US\$50 counts: 570, under"
+mkledger "$(ledl z1 580 580)"
+spa n
+ok "$(q "$out" '[d["ask"], d["total"]]')" '[true,630]' "S16p: on US\$580 signed it asks"
+has "$(q "$out" 'd["record"][0]["line"]')" "counted at US\$50 (the ceiling Lachy named for it, which still caps the task)" "S16p: the record keeps his ceiling"
+
+# S16q: another shared line's signing is shown apart, named by its tag, and never in signed
+scen s16q
+mkab; mkledger "$(ledl z1 520 520)" "$(ledl r1 40 40 file:repo)"
+spa a,b
+ok "$(q "$out" '[d["signed"], d["otherLines"]]')" '[520,{"named":0,"shared":40,"tags":["file:repo"],"total":40}]' "S16q: file:repo's US\$40 apart"
+has "$(q "$out" 'd["questions"][0]["question"]')" "Another US\$40 is signed this month outside this line: US\$40 on the settings' file:repo line." "S16q: … named in the question"
+
+# S16r: the two stamps apart: a stamp equal to its Month line bullet is the answer's record; any other stamp is named
+scen s16r
+ML='- Month line: Lachy answered "Go past the line for these tasks" at /thread:schedule (December 2026: US$520 signed of the US$600 line, file:defaults; this run set to add US$150). This task was counted at US$100 (the amounts its note names). Its spend gates sign on its own month line up to 600 USD a gate and a month (spend_approval_usd): that is the sign-off ceiling, never this task'"'"'s budget, so the plan'"'"'s Cap stays what the work needs.'
+mkt r1 open 'spend_approval_usd: 600'; printf '\n## Decisions (asked ahead 2026-12-01)\n\n%s\n' "$ML" >> "$D/r1.md"
+mkt r2 open 'spend_approval_usd: 900'; printf '\n## Decisions (asked ahead 2026-12-01)\n\n%s\n' "$ML" >> "$D/r2.md"
+mkt r3 open 'spend_approval_usd: 600'
+mkrank r1:spend r2:spend r3:spend
+spa r1,r2,r3
+ok "$(q "$out" '[s["why"] for s in d["skipped"]]')" '["its own limit (the month-line answer'"'"'s, asked 2026-12-01)","its own limit (named)","its own limit (named)"]' "S16r: only the stamp equal to its bullet reads as the month-line answer's"
 
 # ── G1-G4: gate-pricer, the plan judge's pricer path for one call (ADR 0038) ─────────────────────────
 GI="$(cd "$HERE/../../_shared/scripts" && pwd -P)/gated_inputs.py"

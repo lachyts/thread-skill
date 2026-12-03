@@ -51,6 +51,11 @@ the spend side. The wait notifies nobody (ADR 0075): it is one needs-you line.)*
 standing approval is on, the plan judge bounces a spend gate whose `exposure -` prints `"usd": null` whatever its cap
 count, one naming no amount included: it goes back to its planner once, and only one still unpriced reaches him, as
 gate-pending, never plan-blocked. A split that prices is not sent back for its format.)*
+*(Amended 2026-12-03 by p60-3, § Amendment (2026-12-03, p60-3) below: a month a run looks set to take past the
+standing approval's month line is put to Lachy once, before the run, as the last question of schedule's Pre-flight
+round, and his yes gives each counted task its own limit and month line (a `spend_approval_usd:` stamp and a
+`- Month line:` bullet). Spend under the line is still never asked; amends Chorus ADR 0108 d4's "never asked ahead"
+for the month line alone.)*
 
 ## Context
 
@@ -609,3 +614,87 @@ Accepted residuals:
   costs a round and a climb, never a stop.
 - (iii) The implementer of a signed capless gate works under an approved gate with no amount, as it already does for
   a capless gate found mid-run and signed by hand.
+
+## Amendment (2026-12-03, p60-3: a month set to cross the line is asked before the run)
+
+Lachy's words on the spend card of the 2026-11-26 Thursday sitting: "I reckon we can go with a $600/month line spend. I
+wasn't aware that this was $200/month. I thought this was just $200 in one rollout. We can definitely increase this but
+also it should be asked of me if it looks like it's going to go over it." The sitting raised `[defaults]
+spend_approval_usd` from 200 to 600 on his word; the orient of 2026-12-03 kept one number for a single spend and for
+the month, and left the asking to this task.
+
+Chorus ADR 0108 d4 (Chorus repo) still holds: spend under the line is never asked, and a spend the standing approval
+signs never reaches him. This amends d4's "never asked ahead" for the month line alone: a month this run looks set to
+take past the line is put once, before the run, never mid-run.
+
+- **Where.** Schedule § 1.5's Pre-flight round, as its last question (**The month line**), once **The final call.**
+  has fixed the queue and before any note is written: on the parallel path, on the serial path (S3.5 runs § 1.5) and
+  under orient § 6 and § 7, whose schedule puts the round.
+- **The sum** is a script's, `unfinished-rollout.py spend-ahead` (its header is the one copy), never the session's
+  arithmetic. It resolves the one limit the run's unstamped tasks will sign against, as `approve-gates --standing` will
+  (a join's rollout stamp, else the Project root's settings; a serial set `[defaults]`, since a serial note has no
+  `Project root:`), reads that month line's signings from the same ledger the engine sums (every untagged line
+  included, fail closed), and adds what the queue's spend tasks could add.
+- **The count rule.** A queued task with no stamp of its own counts when its grade names `spend`, its note holds a
+  pending `spend:` bullet, or it holds his named ceiling (step 7's Spend line). Its amount is gated_inputs.py's
+  `spend_ahead()`: his named ceiling first; else its spend gate lines, each priced by the standing reading or at its own
+  widest amounts, a gate naming no amount counted at the line; else the amounts its prose names, line by line, each
+  value once. A note that only talks about money, with no grade naming spend, adds nothing.
+- **The question.** Only when the month's signings plus what the run could add are above the line (strict; the line is
+  inclusive, as `covered()` is). It names the month, the line and its source, what is signed, each task with its
+  amount and how it was read, the total, and the signings on other lines, then the Note; two options, `Go past the
+  line for these tasks` and `Keep the line`, with no recommendation (asking.md § 6's Sign-off Framing).
+- **The record.** On his yes, step 7 (or S6, or Join) writes on each counted task `spend_approval_usd:` (the line, or a
+  priced gate's own amount above it) and a `- Month line:` bullet under `## Decisions (asked ahead <date>)`, which
+  names the answer, the month's figures, the task's counted amount and how it was read, and says the stamp is a
+  sign-off ceiling, never the task's budget. A task stamp was picked because every engine snapshot since p48-2 already
+  reads it: it gives the task its own limit and its own month line, so its priced gates sign off the shared line and
+  the engine's signing is unchanged. `Keep the line`, or any other typed answer, writes nothing.
+- **A later schedule.** A `spend_approval_usd:` stamp equal to the amount its note's `- Month line:` bullet names is
+  that answer's record, never a limit he named (schedule § 3.6): it is shown as signed ahead at the month line, it gets
+  no Spend line, and `spend-ahead` skips it as the answer's. A stamp above that amount is a limit he named since.
+- **The window.** The calendar month of the run's clock, local time, each ledger line placed by its own stamp's month,
+  as `_standing_month_spend` places it; the signings on other lines (`otherLines`) read the same window. The task
+  amounts, the stamps and the grade are read as they are now.
+
+Decided for him (overturnable):
+
+- The month line is the round's last question, on both paths.
+- Which tasks count: the grade's `spend`, a pending spend bullet, his named ceiling. A spend only § 3.6's sweep finds
+  is named on step 8's `Month line:` line (`not counted at the month line`), never counted.
+- The reading order: his named ceiling, then the gate lines, then the prose, read line by line.
+- What the yes signs: each counted task its own US$600 a gate and its own US$600 month line, for a spend the standing
+  approval can price, so n tasks is up to n × US$600. The question's yes description says so with the total.
+- The stamp is a sign-off ceiling, never a budget, and his named ceiling still caps its task.
+- An amount above the limit for one task: a priced gate line is stamped at the gate's amount, so the yes covers it; any
+  other reading keeps the stamp at the limit and the question flags the task. The setting itself stays one number, so
+  the 2026-12-03 ruling that one number stays holds.
+- A typed answer writes nothing, and the session never writes a wider grant than the question showed.
+- The crossing is strict: exactly at the line asks nothing.
+- A serial set resolves `[defaults]`, the line its Legs sign on.
+- Signings on other lines are shown apart, those under a named limit and those on another shared settings line.
+- Two limit-holders are never folded at schedule § 4.5, and a combined note takes its one member's limit.
+- A month-line stamp is never read as a limit he named.
+- A read that fails is a `WARN:` on step 8's line, never a question.
+
+Accepted residuals:
+
+- (i) The grant is wider than the sum shown: the question shows what the run could add, and the yes gives each counted
+  task its own line up to the limit.
+- (ii) Signings after a yes leave the shared line: a later run in the same month sees the same `signed` figure, with
+  the stamped tasks' signings shown apart as `otherLines`, and is asked only when the shared line itself would cross
+  (residual (i) of the 2026-10-27 amendment, and p48-2).
+- (iii) The stamp outlives the run: a stamped task that is deferred keeps its limit and is never asked again; § 3.6
+  says how a later schedule reads it.
+- (iv) A spend the grade did not name is not counted and signs on the shared line: step 8's and S7's `Month line:`
+  line names each such task, so its mid-run stop is expected. Counting the sweep's hits would over-count every note
+  that only talks about money.
+- (v) A gate the standing approval cannot price still reaches him mid-run, as the yes description says.
+- (vi) The prose reading is an estimate: an over-count costs one extra question near the line, an under-count the
+  mid-run stop of before.
+- (vii) The stamp is written by hand at step 7, S6 or Join, as every named limit is; a missed stamp means that task's
+  gate asks mid-run.
+- (viii) S4's display `<t>` can differ from the line a serial chain's Legs sign on, an older mismatch; the month line
+  reads what the Legs resolve.
+- (ix) The forms that put no round (the orient-all fork, the chain, the Backlog orient) still first meet the month
+  line mid-run: a follow-up is owed, and is not built here.

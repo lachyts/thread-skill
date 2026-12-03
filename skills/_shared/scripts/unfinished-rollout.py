@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """unfinished-rollout.py — at most one unfinished parallel rollout per repo and project, each project's in its own
 rollout clone; serial chains ordered by their predicted surfaces (schedule § 0 and § Serial path; ADR 0027, ADR 0030,
-ADR 0040, ADR 0060, ADR 0064, ADR 0067); the estate's one Waiting list of ready chains (ADR 0076); and the one list of
-every open needs-you item (p48-1).
+ADR 0040, ADR 0060, ADR 0064, ADR 0067); the estate's one Waiting list of ready chains (ADR 0076); the one list of
+every open needs-you item (p48-1); and the month line ahead of a run (p60-3).
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py check [--shape parallel] --repo <path>
         (--project <name> | --tasks <slug,...>) [--regenerate] [--tasks-dir <dir>]
@@ -23,6 +23,8 @@ every open needs-you item (p48-1).
         [--task <slug>]... [--tasks-dir <dir>]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py needs-you [--now <iso>] [--gh-bin <gh>]
         [--tasks-dir <dir>]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py spend-ahead --rank <rank.json>
+        --tasks <slug,...> [--repo <Project root> | --rollout <slug>] [--now <iso>] [--tasks-dir <dir>]
 
 /thread:schedule § 0 runs the parallel check last, after the remote, landing-register, self-rollout and pushed-base
 checks, and acts on the one line it prints; § Serial path S3 runs the serial check once per chain. Stdlib only,
@@ -31,8 +33,12 @@ python >= 3.9. No network but `needs-you`'s gh read of a `hold_until` PR (below)
 remote get-url origin` and, in `check` and `clone`, `git -C <dir> rev-parse --show-toplevel` for the nested-checkout
 rule (below), each Project root's checkout and each serial row's launch-folder checkout; plus one child,
 `bash skills/execute/scripts/self-rollout-check.sh --in-place <path>` (check's step 2c, `clone`) and `--resolve <Local:>
-<slug>` (`clone`'s rule 3 only), both read-only and memoised (SelfRollout), which run git and land.sh themselves. It
-writes nothing, except `check --surface-wait`'s surface-wait marker (no note; *Surface wait*, below). The surface
+<slug>` (`clone`'s rule 3 only), both read-only and memoised (SelfRollout), which run git and land.sh themselves; and,
+in `spend-ahead` through rollout-settings.py's resolve() (with `--repo`, or with `--rollout` on a note with no stamp,
+whose Project root it resolves; never with neither), `land.sh --origin-slug` (one read-only `git remote get-url
+origin`) only when rollouts.toml holds a repo table. It writes
+nothing (`spend-ahead` included), except `check --surface-wait`'s surface-wait marker (no note; *Surface wait*,
+below). The surface
 grammar (parse_token,
 overlaps, read_surfaces), norm_origin and the Git reader are serial-chains.py's, loaded by `check`, `hold` and
 `pickups`, and by `running` (primary-hold.sh's verb, which otherwise loads only reconcile-rollout.py) only through leg.py,
@@ -689,6 +695,68 @@ rollout's items unlisted, each rollout with its WARN; and each such note directl
 since an item it holds (a rollout note's, or its left-out row) is not listed either. Exit 0, or 2 (no stdout, one
 `unfinished-rollout:` line): a missing tasks dir, a --now that is no ISO time, or reconcile-rollout.py (or, once a
 parallel set-aside needs it, lead-integrate.py) unloadable.
+
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py spend-ahead --rank <rank.json>
+        --tasks <slug,...> [--repo <Project root> | --rollout <slug>] [--now <iso>] [--tasks-dir <dir>]
+
+`spend-ahead` (p60-3, ADR 0034's 2026-12-03 amendment; schedule § 1.5's **The month line**, its one caller) reads, ahead
+of a run and before any note is written, whether this month looks set to cross the standing approval's month line, and
+builds the one question that puts it (AskUserQuestion's form, `skills/_shared/asking.md` § 6's Sign-off Framing: no
+recommendation) and the record his yes would write. It is the one copy of these rules; the sums are its, never the
+session's arithmetic. It writes nothing and takes no lock.
+- The limit, resolved before any task is read and never from a task note (a counted task holds no stamp of its own):
+  with `--rollout` (a join) `_standing_limit(None, <rollout note>)`, the rollout's own stamp, else its Project root's
+  settings; with `--repo` (schedule § 0's path) `_settings_limit` over rollout-settings.py's `resolve(repo=<path>)`;
+  with neither the same over `resolve(repo=None)`. A serial note holds no `Project root:` line
+  (serial-rollout-template.md), so a Leg's `approve-gates --standing` resolves `[defaults]` or the built-in, never a
+  repo table: schedule § Serial path passes neither flag, whatever S4's display `<t>` read. `--repo` with `--rollout`
+  is a usage error. All the run's counted tasks are unstamped, so they all resolve this one limit and month line.
+- The tasks: each --tasks slug's note directly in the tasks dir. One counts when it reads as queued
+  (reconcile-rollout.py's _queue_state), its frontmatter holds no `spend_approval_usd:` key (readable or not), and at
+  least one of: its rank row's `gates` holds `spend` (a `gates` that is not a list names none, as preflight's
+  gates_of reads it); its note holds a `spend:` bullet under `## Gated inputs (awaiting sign-off)`; its note holds his
+  named ceiling (gated_inputs.py's spend_ahead reads `named`). Each other goes to `skipped[]` with its why: `not queued
+  (<state>)`; `its own limit (the month-line answer's, asked <date>)`, when its stamp equals the amount its `- Month
+  line:` bullet names (gated_inputs.py's month_line_record: schedule § 3.6's rule, the answer's record and never a limit
+  he named); `its own limit (named)`, for any other stamp, an unreadable one included; `no spend gate recorded`.
+- A task's amount is gated_inputs.py's `spend_ahead().usd + unpriced × limit` (a gate naming no amount counts at the
+  line). Its stamp is `max(limit, the amount rounded up to whole dollars)` when spend_ahead read it from its gate lines
+  alone, each priced by the standing reading (how `gates`, exact, nothing unpriced), else the limit; `covered` is
+  amount <= stamp, so a prose or named amount above the limit is shown as a yes does not fully cover it.
+- `signed` is reconcile-rollout.py's _StandingLedger (rollout path the `--rollout` note or None, --dry-run, so
+  unlocked) `spent(<the line's _month_line_key>)`, every untagged line included, as the engine's own read counts
+  (fails closed). `otherLines` is {total, named, shared, tags} from its lines() over every key but this line's and
+  UNTAGGED: named sums the `task` and `rollout` keys (limits named for a task or a rollout, a month-line answer's
+  included), shared the other settings tags, and tags names each shared tag holding a signing, in file:repo,
+  file:defaults, built-in order. With the limit at 0 nothing is read and both are 0.
+- `add` is the counted amounts' sum, `total` signed + add, `grant` the stamps' sum, and `ask` is `limit > 0 and total >
+  limit`: strict, since the line is inclusive, as covered() is.
+- Window: the calendar month of --now (default now), local time, each ledger line placed by its own stamp's month, as
+  reconcile-rollout.py's _standing_month_spend places it; otherLines has the same window. The task amounts, the stamps
+  and the grade are attributes, read as they are now.
+When `ask`, `questions` holds the one question {question, header MONTH_HEADER, multiSelect false, options}: its text
+`<Month YYYY>'s standing approvals look set to cross the US$<L> month line (<source>). Signed so far: US$<signed>. This
+run could add US$<add>: <each task>. Together: US$<total>.`, each task `[[slug]] US$<amount> (<its words>)` (a raised
+one, its stamp above the limit, adds `; above US$<L> for one task: a yes signs it up to US$<stamp>` inside the brackets,
+one a yes does not cover `; above US$<L> for one task: a yes covers US$<L> of it, so its spend may still reach you
+mid-run`), then, when otherLines.total > 0, `Another US$<Z> is signed this month outside this line: US$<A> on limits
+you named for a task or a rollout, US$<B> on the settings' <tags> line.` (a part at 0 left out), then NOTE_INVITE (the
+Framing's Note, estate-dispatch.py's, copied). Its options are MONTH_OPTIONS, YES_DESCRIPTION (what the yes signs: each
+counted task its own US$<L> a spend it can price and its own US$<L> month line, a raised task its stamp, up to
+US$<grant> this month across them, with what still reaches him) and KEEP_DESCRIPTION, no recommendation. `record`
+holds, per counted task, {slug, spend_approval_usd: its stamp, line: gated_inputs.py's month_line_bullet}, which
+schedule step 7 (or S6, or Join) writes only on his yes. Neither is filled unless `ask`.
+`statement` is step 8's `Month line:` opening, printed on every exit 0, with no task counted too: off (`Month line:
+standing approval off (<source> 0): every spend gate reaches you mid-run; nothing asked.`), none counted (`…; this run
+holds no spend its grades name: nothing asked.`), under (`…; this run could add US$<add>: under the line, nothing
+asked.`) or asked (`…; this run could add US$<add>, together US$<total>: asked.`), each `…` being `Month line: <Month
+YYYY> US$<signed> signed of the US$<L> line (<source>)`.
+stdout is one JSON line, keys in this order: {"schema", "month", "ask", "line": {"source", "limit"}, "signed",
+"otherLines": {"total", "named", "shared", "tags"}, "add", "total", "grant", "tasks": [{"slug", "usd", "how",
+"unpriced", "malformed", "stamp", "covered", "words"}], "skipped": [{"slug", "why"}], "questions", "record": [{"slug",
+"spend_approval_usd", "line"}], "statement"}, amounts as JSON numbers. Exit 0 a reading; 1 (no stdout, one
+`unfinished-rollout: spend-ahead:` line, nothing asked) when the rank, a named note, the --rollout note, the ledger or
+the settings cannot be read; 2 (no stdout, one `unfinished-rollout:` line) on a usage error or an unloadable script.
 """
 import argparse
 import importlib.util
@@ -702,6 +770,7 @@ import subprocess
 import sys
 import unicodedata
 from datetime import datetime, timezone
+from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -736,7 +805,9 @@ RR_NAMES = ("Note", "_scan", "_queue_state", "_counts", "_project_root", "_wikil
             "TAKEN_OUT_KEY", "TAKEN_OUT_NEXT_KEY", "TAKEN_OUT_REWRITE", "_take_out_history",
             "_take_out_recommendation",
             # the Lead hand-over (p55-5): `waiting`'s leads, needs-you's hand-over item and the check's state line
-            "_handing_over", "_hand_over_open", "_hand_over_opened", "HAND_OVER_UNOPENED_MINUTES")
+            "_handing_over", "_hand_over_open", "_hand_over_opened", "HAND_OVER_UNOPENED_MINUTES",
+            # spend-ahead's month line (p60-3)
+            "_settings_module", "_settings_limit", "SPEND_APPROVAL_KEY", "UNTAGGED", "_stamp_value")
 SC_NAMES = ("parse_token", "fmt_token", "overlaps", "overlap_pairs", "read_surfaces", "norm_origin", "Git", "repo_parts",
             "checkout_of", "checkouts_of", "read_chain_copies", "rank_tokens", "read_estate_rank")
 GI_NAMES = ("sweep", "body_of", "SPEND", "CREDENTIAL", "IRREVERSIBLE")
@@ -3152,6 +3223,226 @@ def cmd_needs_you(args, rr) -> int:
     return 0
 
 
+# ---- the month line ahead (p60-3) ---------------------------------------------------------------------------------------
+
+SPEND_AHEAD_SCHEMA = "spend-ahead/1"
+MONTH_HEADER = "Month line"
+MONTH_OPTIONS = ("Go past the line for these tasks", "Keep the line")
+# The Framing's Note (skills/_shared/asking.md § 3): estate-dispatch.py's NOTE_INVITE, copied, so this script loads no
+# estate script (tests/contracts/execute-standing-approval.test.mjs's month-ahead rule pins the two equal).
+NOTE_INVITE = "What would make this wrong for you?"
+MONTH_NAMES = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+               "November", "December")
+YES_DESCRIPTION = ("Signs ahead for the {tasks} named: each then signs a spend it can price on its own month line, off the "
+                   "shared line, up to US${limit} a spend and US${limit} a month{raised}: up to US${grant} this month "
+                   "across them. A spend it cannot price, or one past a task's own line, still reaches you mid-run. The "
+                   "limit stays on each task until it lands, a later run included.")
+KEEP_DESCRIPTION = ("Records nothing. A spend that would take the month past US${limit} sets its task aside mid-run for "
+                    "your sign-off, as now; the rest of the run goes on, and the next schedule puts this again.")
+SHARED_TAGS = ("file:repo", "file:defaults", "built-in")   # the settings' shared month lines, in this order
+
+
+def json_usd(value):
+    """An amount as a JSON number: an int when whole, else a float to the cent."""
+    d = Decimal(value)
+    return int(d) if d == d.to_integral_value() else float(d.quantize(Decimal("0.01")))
+
+
+def spend_words(how, unpriced, gates, line):
+    """(the question's words, the record bullet's words) for one counted task; `line` is `the line's US$<L>`."""
+    if how == "named":
+        return "the limit you named for it", "the ceiling Lachy named for it, which still caps the task"
+    if how == "amounts":
+        return "the amounts its note names", "the amounts its note names"
+    if how == "none":
+        return f"its note names no amount, so {line}", f"it names no amount, so {line}"
+    if unpriced == 0:
+        words = "its spend gate" if gates == 1 else "its spend gates"
+        return words, words
+    if gates == 1:
+        return f"its gate names no amount, so {line}", f"it names no amount, so {line}"
+    words = f"its spend gates, {unpriced} naming no amount counted at {line}"
+    return words, words
+
+
+def other_sentence(other, fmt):
+    """The question's sentence on this month's signings outside its line (otherLines), or "" when there are none."""
+    if other["total"] <= 0:
+        return ""
+    parts = []
+    if other["named"] > 0:
+        parts.append(f"US${fmt(other['named'])} on limits you named for a task or a rollout")
+    if other["shared"] > 0:
+        tags = " and ".join(other["tags"])
+        parts.append(f"US${fmt(other['shared'])} on the settings' {tags} line{'s' if len(other['tags']) > 1 else ''}")
+    return f"Another US${fmt(other['total'])} is signed this month outside this line: {', '.join(parts)}."
+
+
+def cmd_spend_ahead(args, rr) -> int:
+    """`spend-ahead` (p60-3): the month line ahead of a run, read-only, one JSON line (the module docstring)."""
+    if args.repo is not None and args.rollout is not None:
+        die("spend-ahead takes --repo or --rollout, or neither (a serial set), never both")
+    tasks_dir = Path(os.path.expanduser(args.tasks_dir))
+    local = now_of(args).astimezone()
+    month, label = local.strftime("%Y-%m"), f"{MONTH_NAMES[local.month - 1]} {local.year}"
+    slugs = list(dict.fromkeys(rr._wikilink_slug(s) or s.strip() for s in args.tasks.split(",") if s.strip()))
+    try:
+        gi = rr._gated()
+    except Exception as e:  # noqa: BLE001 — a module that will not load is the script's exit-2 condition
+        die(f"cannot load gated_inputs.py: {e}")
+
+    def fail(why):
+        print(f"unfinished-rollout: spend-ahead: {why}", file=sys.stderr)
+        return 1
+
+    # The limit, before any task is read and never from a task note: a counted task holds no stamp of its own.
+    rollout_path = None
+    if args.rollout is not None:
+        rollout_path = tasks_dir / f"{rr._wikilink_slug(args.rollout) or args.rollout.strip()}.md"
+        try:
+            limit, err = rr._standing_limit(None, rr.Note(rollout_path))
+        except (OSError, UnicodeDecodeError, ValueError) as e:
+            return fail(f"the rollout note {rollout_path} cannot be read ({e})")
+    else:
+        try:
+            mod = rr._settings_module()
+        except Exception as e:  # noqa: BLE001
+            return fail(f"rollout settings refused: rollout-settings.py would not load: {e}")
+        try:
+            limit, err = rr._settings_limit(
+                mod.resolve(repo=None if args.repo is None else os.path.expanduser(args.repo))["settings"])
+        except mod.SettingsError as e:
+            limit, err = None, f"rollout settings refused: {e}"
+        except Exception as e:  # noqa: BLE001
+            limit, err = None, f"rollout settings refused: rollout-settings.py failed: {e}"
+    if err:
+        return fail(err)
+    cap, source = limit["value"], limit["source"]
+    try:
+        with open(os.path.expanduser(args.rank), encoding="utf-8") as f:
+            rows = json.load(f)["tasks"]
+        if not isinstance(rows, list):
+            raise ValueError("its tasks is not a list")
+    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError) as e:
+        return fail(f"the rank {args.rank} cannot be read ({e})")
+    rows = {t["slug"].casefold(): t for t in rows if isinstance(t, dict) and isinstance(t.get("slug"), str)}
+
+    counted, skipped = [], []
+    for slug in slugs:
+        path = tasks_dir / f"{slug}.md"
+        try:
+            text = path.read_text(encoding="utf-8")
+            note = rr.Note(path, text)
+        except (OSError, UnicodeDecodeError, ValueError) as e:
+            return fail(f"[[{slug}]]: its note cannot be read ({e})")
+        state = rr._queue_state(note)[0]
+        if state != "queued":
+            skipped.append({"slug": slug, "why": f"not queued ({state})"})
+            continue
+        raw = note.get(rr.SPEND_APPROVAL_KEY)
+        if raw is not None:   # its own limit and month line: never counted, never asked again
+            rec, value = gi.month_line_record(text), rr._stamp_value(raw, 0)
+            if rec is not None and value is not None and value == rec["usd"]:
+                why = "its own limit (the month-line answer's" + (f", asked {rec['asked']})" if rec["asked"] else ")")
+            else:
+                why = "its own limit (named)"
+            skipped.append({"slug": slug, "why": why})
+            continue
+        gates = (rows.get(slug.casefold()) or {}).get("gates")
+        graded = isinstance(gates, list) and "spend" in gates
+        pending = any(gi.gate_kind(l) == "spend" for l in note.section_text(rr.GATE_PENDING_SECTION).split("\n"))
+        reading = gi.spend_ahead(text)
+        if not (graded or pending or reading["how"] == "named"):
+            skipped.append({"slug": slug, "why": "no spend gate recorded"})
+            continue
+        counted.append((slug, reading))
+
+    signed, other = Decimal(0), {"total": Decimal(0), "named": Decimal(0), "shared": Decimal(0), "tags": []}
+    if cap > 0:   # the line's signings, read as approve-gates --standing reads them, never locked
+        key = rr._month_line_key(source, "", None if rollout_path is None else os.path.realpath(str(rollout_path)))
+        ledger = rr._StandingLedger(tasks_dir, rollout_path, month, True)
+        try:
+            spent, why = ledger.spent(key)
+            sums, why = (None, why) if why else ledger.lines()
+        except OSError as e:
+            return fail(f"this month's standing approvals cannot be read ({e})")
+        if why:
+            return fail(why)
+        signed = spent
+        for k, usd in sums.items():
+            if k == key or k == rr.UNTAGGED:
+                continue
+            if k[0] in ("task", "rollout"):
+                other["named"] += usd
+            else:
+                other["shared"] += usd
+                if usd > 0 and k[0] not in other["tags"]:
+                    other["tags"].append(k[0])
+        other["tags"].sort(key=lambda t: SHARED_TAGS.index(t) if t in SHARED_TAGS else len(SHARED_TAGS))
+        other["total"] = other["named"] + other["shared"]
+
+    fmt = gi.format_usd
+    tasks = []
+    for slug, r in counted:
+        usd = r["usd"] + r["unpriced"] * cap
+        exact = r["how"] == "gates" and r["exact"] and r["unpriced"] == 0
+        stamp = max(cap, int(usd.to_integral_value(rounding=ROUND_CEILING))) if exact else cap
+        words, bullet = spend_words(r["how"], r["unpriced"], r["gates"], f"the line's US${fmt(cap)}")
+        tasks.append({"slug": slug, "usd": usd, "how": r["how"], "unpriced": r["unpriced"], "malformed": r["malformed"],
+                      "stamp": stamp, "covered": usd <= stamp, "words": words, "bullet": bullet})
+    add = sum((t["usd"] for t in tasks), Decimal(0))
+    total, grant = signed + add, sum(t["stamp"] for t in tasks)
+    ask = cap > 0 and total > cap
+
+    questions, record = [], []
+    if ask:
+        def phrase(t):
+            extra = ""
+            if t["stamp"] > cap:
+                extra = f"; above US${fmt(cap)} for one task: a yes signs it up to US${fmt(t['stamp'])}"
+            elif not t["covered"]:
+                extra = (f"; above US${fmt(cap)} for one task: a yes covers US${fmt(cap)} of it, so its spend may still "
+                         "reach you mid-run")
+            return f"[[{t['slug']}]] US${fmt(t['usd'])} ({t['words']}{extra})"
+        text = (f"{label}'s standing approvals look set to cross the US${fmt(cap)} month line ({source}). Signed so "
+                f"far: US${fmt(signed)}. This run could add US${fmt(add)}: {', '.join(phrase(t) for t in tasks)}. "
+                f"Together: US${fmt(total)}.")
+        sentence = other_sentence(other, fmt)
+        text += (f" {sentence}" if sentence else "") + f" {NOTE_INVITE}"
+        raised = [t for t in tasks if t["stamp"] > cap]
+        n = len(tasks)
+        yes = YES_DESCRIPTION.format(
+            tasks=f"{n} task{'' if n == 1 else 's'}", limit=fmt(cap), grant=fmt(grant),
+            raised=(" (" + ", ".join(f"for [[{t['slug']}]], US${fmt(t['stamp'])}" for t in raised) + ")") if raised else "")
+        questions.append({"question": text, "header": MONTH_HEADER, "multiSelect": False,
+                          "options": [{"label": MONTH_OPTIONS[0], "description": yes},
+                                      {"label": MONTH_OPTIONS[1], "description": KEEP_DESCRIPTION.format(limit=fmt(cap))}]})
+        record = [{"slug": t["slug"], "spend_approval_usd": t["stamp"],
+                   "line": gi.month_line_bullet("schedule", label, signed, cap, source, add, t["usd"], t["bullet"],
+                                                t["stamp"])} for t in tasks]
+
+    head = f"Month line: {label} US${fmt(signed)} signed of the US${fmt(cap)} line ({source}); "
+    if cap == 0:
+        statement = f"Month line: standing approval off ({source} 0): every spend gate reaches you mid-run; nothing asked."
+    elif not tasks:
+        statement = head + "this run holds no spend its grades name: nothing asked."
+    elif ask:
+        statement = head + f"this run could add US${fmt(add)}, together US${fmt(total)}: asked."
+    else:
+        statement = head + f"this run could add US${fmt(add)}: under the line, nothing asked."
+    out = {"schema": SPEND_AHEAD_SCHEMA, "month": month, "ask": ask, "line": {"source": source, "limit": cap},
+           "signed": json_usd(signed),
+           "otherLines": {"total": json_usd(other["total"]), "named": json_usd(other["named"]),
+                          "shared": json_usd(other["shared"]), "tags": other["tags"]},
+           "add": json_usd(add), "total": json_usd(total), "grant": grant,
+           "tasks": [{"slug": t["slug"], "usd": json_usd(t["usd"]), "how": t["how"], "unpriced": t["unpriced"],
+                      "malformed": t["malformed"], "stamp": t["stamp"], "covered": t["covered"], "words": t["words"]}
+                     for t in tasks],
+           "skipped": skipped, "questions": questions, "record": record, "statement": statement}
+    print(json.dumps(out, ensure_ascii=False))
+    return 0
+
+
 # ---- the clone verb and the branch check (ADR 0064) -------------------------------------------------------------------
 
 def cmd_clone(args, rr) -> int:
@@ -3379,6 +3670,13 @@ def main() -> int:
     ny.add_argument("--now", default=None, help="the clock for a cool-down and the standing approval's month (ISO)")
     ny.add_argument("--gh-bin", default="gh", help="the gh executable a hold_until's PR is read through (tests stub it)")
     ny.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help="task-note dir (default: the vault's Work/Tasks)")
+    sp = sub.add_parser("spend-ahead", help="the month line ahead of a run (p60-3): one JSON line, read-only")
+    sp.add_argument("--rank", required=True, help="the Pre-flight's rank.json (each task's grade and its gates)")
+    sp.add_argument("--tasks", required=True, help="comma-separated task slugs: the queue the round leaves, less kept")
+    sp.add_argument("--repo", default=None, help="the Project root the run's tasks sign under (schedule § 0's path)")
+    sp.add_argument("--rollout", default=None, help="a joined rollout's slug: its own stamp, else its Project root's")
+    sp.add_argument("--now", default=None, help="the clock for the month (an ISO time)")
+    sp.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help="task-note dir (default: the vault's Work/Tasks)")
     args = p.parse_args()
     if args.cmd == "check":
         # check --surface-wait's flags, validated before anything is loaded or touched, so a standing marker stays
@@ -3396,7 +3694,7 @@ def main() -> int:
     rr._share_walks()
     verbs = {"running": cmd_running, "check": cmd_check, "pickups": cmd_pickups, "unstarted": cmd_unstarted,
              "hold": cmd_hold, "clone": cmd_clone, "branches": cmd_branches, "waiting": cmd_waiting,
-             "awaited": cmd_awaited, "needs-you": cmd_needs_you}
+             "awaited": cmd_awaited, "needs-you": cmd_needs_you, "spend-ahead": cmd_spend_ahead}
     return verbs[args.cmd](args, rr)
 
 
