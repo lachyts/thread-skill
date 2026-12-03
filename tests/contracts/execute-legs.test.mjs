@@ -117,6 +117,7 @@ const TABLE = [
   '| handoff, not listed | `halted reason="hand-over not listed: <unlisted>"` | demand | allow |',   // P44-4
   '| complete | `done` after the banner | *closed*: the final report | allow |',
   '| stuck | `halted reason="awaiting you: <k> set aside"` | demand | allow |',
+  '| idle | `done reason="idle until <date>"` after the banner | *closed*: archives | allow |',   // p60-5
   '| stopped | `halted reason="stopped: <reason>"` | demand | allow |',
   '| halt (incl. a second lock timeout) | `halted reason="halt: <reason>"` | demand | allow |',
   '| `begin` refused (exit 1, 3 but a begin wait, or 4) | `halted reason="<refusal>"`, no /thread:close | demand | allow |',

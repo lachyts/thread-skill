@@ -62,6 +62,7 @@ Run `leg.py next`, and act on its `action`:
 - `handoff` (five fresh claims, or the next row opens in another launch: a Leg boundary) → § Close with `--outcome handoff`.
 - `complete` → § Complete.
 - `stuck` (only set-aside tasks and their held dependants are left) → § Close with `--outcome stuck`.
+- `idle` (p60-5: no row is claimable today, but a row only its `scheduled:` date holds is left, `scheduled <date>` in `held`; `until` is the earliest such date) → § Close with `--outcome idle`, never `stuck`: such a row is never set aside and nothing needs you for it, so its status line is `done reason="idle until <date>"` (§ Report). The chain then reads `idle`, off the Waiting list, until that date in Melbourne; from it, a chain stamped `start: unattended` is listed again and the Stage opens the next Leg, and otherwise `/thread:execute [[<rollout>]]` on or after that date (the Backlog orient's start included) begins it.
 
 After every `done`, run `leg.py land` (**Land**), then `next`; run `next` again after every `set-aside`.
 
@@ -176,6 +177,7 @@ Every Leg turn ends with `ROLLOUT-STATUS: <slug> merged=<K>/<N> running=<R> stat
 | handoff, not listed | `halted reason="hand-over not listed: <unlisted>"` | demand | allow |
 | complete | `done` after the banner | *closed*: the final report | allow |
 | stuck | `halted reason="awaiting you: <k> set aside"` | demand | allow |
+| idle | `done reason="idle until <date>"` after the banner | *closed*: archives | allow |
 | stopped | `halted reason="stopped: <reason>"` | demand | allow |
 | halt (incl. a second lock timeout) | `halted reason="halt: <reason>"` | demand | allow |
 | `begin` refused (exit 1, 3 but a begin wait, or 4) | `halted reason="<refusal>"`, no /thread:close | demand | allow |

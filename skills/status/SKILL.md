@@ -1062,7 +1062,8 @@ look (`ERROR: moving: <why> (a lost look, never a stall)`: the note, the Run rec
   `hand-over` (a Lead hand-over drained and unfinished, opened by a fresh lead, or listed and unopened, p55-5),
   `room-stop`, `not-started`, `merge-hold`,
   `regenerating`, `surface-wait` (P41-3), `leg-wait` (a serial note's waiting Leg, below), `cool-down`, `heat`, `quota`
-  (ADR 0067 d8), `away-cap`, `trickle`, `last-start`, `approved-queue`, `pr-hold`, or `you`
+  (ADR 0067 d8), `away-cap`, `trickle`, `last-start`, `scheduled` (p60-5: a task held until its `scheduled:` date,
+  `until` that date's Melbourne midnight), `approved-queue`, `pr-hold`, or `you`
   (Lachy's: a kept whole halt, an end-of-run verdict, `next` refusing the rollout).
 - `skip`: a superseded, done, dropped or archived rollout, and a serial one but for its waiting Leg (below).
 
@@ -1105,7 +1106,7 @@ is **120** minutes from the last life sign instead (the Approved-queue route's o
     hand-over` with `until` its `paused:` plus 45 minutes, then `waiting you`; a manual one is `waiting you` at once;
 - judged by its own bound: `room-stop`, 6 h from its stamp, then by silence as `usage-limit`;
 - judged by a condition `next` or the clock reads live, never by silence: `cool-down`, `heat`, `quota`, `away-cap`, `trickle` (a
-  cap-held seeded revise included), `last-start`, `approved-queue`, `pr-hold`. Once the condition clears, the work it
+  cap-held seeded revise included), `last-start`, `scheduled`, `approved-queue`, `pr-hold`. Once the condition clears, the work it
   held joins the reading and silence judges it. `quota` is the lead's Login, never the reader's: `moving` runs `next`'s
   dry run with the Login the lead's own lease names (`login`, `skills/execute/away.md` § Capacity), and only while that
   lease holds (fresh, or a room stop under its 6 h bound); a lapsed, missing or loginless lease reads no quota, so a
@@ -1145,6 +1146,7 @@ reads beside it:
 | `trickle: <trickle.running>/<trickle.limit> tasks running on this Mac` | `waiting trickle` |
 | `away cap: <trickle.running>/<trickle.awayCap> tasks running on this Mac` | `waiting away-cap` |
 | `last start: held until the Morning at <trickle.morning>` | `waiting last-start` |
+| `scheduled: [[<slug>]] waits for <date>` (p60-5: a task held until its `scheduled:` date) | `waiting scheduled`, `until` that date |
 | `held until <pr> merges` | `waiting pr-hold` |
 | `origin lane: waiting on <owner/name> behind [[<rollout>]]` (another project's Integration on the origin, ADR 0064) | `moving`, judged by silence: its task awaits Integration, lane work |
 | `approved queue waits: <onMerge.why>` | `waiting approved-queue` |

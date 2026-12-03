@@ -533,7 +533,8 @@ naive one reads local) is the clock for the Capacity, Away and lease reads; defa
   serial_notes and left off, as begin's re-check would fail closed on it), and that has no Leg session and no stop
   needing Lachy: its chain state (leg.py's chain_read) is `not-started`, `ready`, `awaiting-successor` or
   `completable` (leg.py's WAITING_STATES), so never `paused`, `halted`, `restarting`, `live`, `stopped`, `stalled`,
-  `stuck`, `incomplete`, `superseded`, `complete` or `dropped`, but `restarting` on repair's `restart: Leg N listed`
+  `stuck`, `idle` (until its earliest `scheduled:` date, p60-5), `incomplete`, `superseded`, `complete` or `dropped`,
+  but `restarting` on repair's `restart: Leg N listed`
   (P44-4); it has no Leg session (leg.py's leg_session_of: an open Leg, a standing restart `pending` or `started`, a
   last Leg closed with a handoff and no hand-over line yet, `closing Leg N`, or a last Leg handed off to a `started`
   session that has not begun, one whose begin waited included, since begin writes nothing on a begin wait: P41-3); it
