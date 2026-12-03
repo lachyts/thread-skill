@@ -34,10 +34,13 @@ Every doc opens with this block, then the body sections handoff § Handoff docum
 thread: <the active thread's effective slug — its THREAD.md `slug:`, or a repo thread's directory name when it has none (§ Thread state) — whether project-side, shared or repo; else this handoff's slug>
 written: <YYYY-MM-DD>
 status: pending          # pending -> consumed, set by the session that picks it up
+model: <fable | opus>     # optional: the model its consumer starts on (handoff **Model.**); a Rollout launch's doc has none
 refreshed: <YYYY-MM-DD>  # optional — added by thread:close when it refreshes a pending doc
 launches: <rollout slug>  # optional — a Rollout launch's doc only (handoff **Rollout launch.**)
 ---
 ```
+
+`model:` is one word, `fable` or `opus`, alone on its line with no comment: Chorus reads the rest of the line, and a second model word there reads as naming none. Handoff sets it once, when it writes the doc (handoff **Model.**), and a close's refresh leaves it as written. A doc without it (a Rollout launch's, one that names another model in its prompt, or one written before the key existed) names no model.
 
 ## States
 
@@ -52,6 +55,8 @@ launches: <rollout slug>  # optional — a Rollout launch's doc only (handoff **
 ## Pickup
 
 The consuming session's first instruction — carried in the prompt, and equally `thread:open`'s handoff-doc pickup or a `/thread:open <slug>` resume whose Resume instructions point at the doc — reads the doc and then sets `status: consumed` in its front matter, in place, with no commit. The doc's job ended the moment the thread went live, exactly as a stash/defer capture is marked done at pickup (ADR 0001). A `/thread:open` pickup also applies § Thread state's pickup row; a prompt-carried pickup has nothing to apply, because the handoff row already set the thread `active`. A legacy doc is briefed from but never marked.
+
+A doc that names a model (`model:`, § Front matter) is also checked at pickup: a session that is not on a Fable model and picks up a doc naming `fable`, or is on one and picks up a doc naming `opus`, says so in the first line of its first message, and never carries on silently. Named `fable` and running on Opus, it also gives the approach to a Fable planner before the first build; with no Fable to call it carries on, having said so. It never blocks, and a doc with no `model:` is checked for nothing. The check has two carriers: the prompt's `Model:` line (handoff § Build the handoff prompt) and `thread:open`'s handoff-doc pickup, step 2 (estate ADR 0016).
 
 ## While pending
 

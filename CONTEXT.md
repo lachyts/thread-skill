@@ -299,8 +299,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   pickup, deleted in the consumer's close-out commit; git history is the
   archive, so the working tree lists only in-flight handoffs. One doc, one
   consumer. Never OS temp, never the vault (ADR 0017). A doc with no `status:`
-  front matter is **legacy** — listed by `close`, never touched. _Avoid_: temp
-  doc, compaction file, handoff note.
+  front matter is **legacy** — listed by `close`, never touched. It names the
+  model its consumer starts on (`model:` in its front matter, a `Model:` line in
+  its prompt), `fable` or `opus` by the first-of-its-kind test
+  (estate ADR 0016); a Rollout launch's doc names none. _Avoid_: temp doc,
+  compaction file, handoff note.
 - **Continuation** — the part of a thread's follow-up that the next session,
   working from a pending handoff doc, would do. While the doc is pending,
   `close` routes it to the doc (refreshing it in place) and never to a vault

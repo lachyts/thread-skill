@@ -37,6 +37,11 @@ more — and the body-section list is the skill's own.)*
 lead and is no continuation of the thread; close's scan reads it as `launch`.)*
 *(Amended by ADR 0077, 2026-11-29: a loose end is filed as an undated task without asking, no longer put on the task
 menu; the continuation still goes to the pending doc.)*
+*(Amended 2026-12-03 by thread-skill-p62-1, estate ADR 0016: a handoff doc names the model its consumer starts on,
+`fable` or `opus`, by the first-of-its-kind test, in its front matter (`model:`), its prompt (a `Model:` line) and
+`create_thread`'s `model` where that field takes those two words (Chorus ADR 0089 § Amended 2026-11-26 is the Stage's
+half). Unfinished first-of-its-kind work stays `fable`, every `opus` names its recipe, its earlier instance or what
+remains, a Rollout launch's doc names none (ADR 0079), and a consumer on the other model says so in its first line.)*
 
 ## Context
 
