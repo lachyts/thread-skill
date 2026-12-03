@@ -61,6 +61,9 @@
 #        independent row stays chained, a lane row carries the closure; a deferred note's pending bullet holds (spend
 #        never), its `pending` mark surviving its record line until the bullet goes; two gates on a row, and a row both
 #        signed out and unsigned on one line; the exit 2 cases, the carry of a flag whose member left, the lane WARN
+#   P13  a live publish gate claims its external system (p60-4): two undeclared members whose signed gates publish
+#        animately.co live claim `ext:webflow` with a WARN, so they share one chain, the second behind the first; a
+#        declared member and a gate that never says live claim nothing new
 #   P6   exit 2, a malformed, folder-less alias-less or cx-* --signed-out included
 # Temp vaults, temp git repos with literal origin URLs (only `git rev-parse` and `git remote get-url` read them).
 # No vault, no network. bash 3.2-compatible (macOS).
@@ -1177,6 +1180,28 @@ ok "$rc|$(j "$chains")" '0|[["gd3"]]' "P12: … and the same run without it exit
 plan --tasks gd4,gd1 --unsigned "gd4=$GT"
 ok "$rc|$(j "$lane")|$(j "$left")" '0|["gd4"]|[]' "P12: an --unsigned session-lane member is never left out"
 has "$(j 'd["warns"]')" "WARN: --unsigned gd4=$GT: gd4 is a session-lane member, never left out" "P12: … and WARNs"
+
+# ── P13: a live publish gate claims its external system (p60-4) ──────────────────────────────────────────
+# The 2026-11-25 fixture: two members of two projects, each with a signed "publish animately.co live" gate and no
+# declared surface, claim ext:webflow, so the second stands behind the first in one chain; a declared member keeps its
+# declaration, and a gate that publishes to staging claims nothing.
+scen p13
+mkp PW1; mkp PW2
+PUB='- irreversible: publish animately.co live after the change (approved 2026-11-25)'
+WW="(- irreversible: publish animately.co live after the change (approved 2026-11-25)): it claims ext:webflow, so it takes turns with every chain that claims it (p60-4); declare \`surfaces:\` if that is not what it writes"
+mkg w1 '' "$PUB" '' 'projects: ["[[PW1]]"]'
+mkg w2 '' "$PUB" '' 'projects: ["[[PW2]]"]'
+plan --tasks w2,w1
+ok "$rc|$(j "$chains")|$(mem w1 surfaces)|$(mem w2 source)" \
+   '0|[["w1","w2"]]|["ext:webflow","vault:Work/Projects/Area/PW1","vault:Work/Projects/Area/PW1.md","vault:Work/Tasks/w1.md"]|"derived"' \
+   "P13: two undeclared members whose gates publish animately.co live claim ext:webflow: one chain, the second behind the first"
+ok "$(j 'd["warns"]')" "[\"WARN: w1: its gate publishes webflow live $WW\",\"WARN: w2: its gate publishes webflow live $WW\"]" \
+   "P13: … each with a WARN naming the derived token"
+mkg w3 '' "$PUB" '' 'projects: ["[[PW2]]"]' 'surfaces: ["vault:Work/X"]'
+mkg w4 '' '- irreversible: publish animately.co to staging' '' 'projects: ["[[PW1]]"]'
+plan --tasks w3,w4
+ok "$rc|$(j "$chains")|$(mem w3 surfaces)|$(j 'd["warns"]')" '0|[["w3"],["w4"]]|["vault:Work/X"]|[]' \
+   "P13: control: a declared member keeps its declaration, and a gate that never says live claims nothing"
 
 # ── P6: exit 2────────────────────────────────────────────────────────────────────────────────────────
 scen p6
