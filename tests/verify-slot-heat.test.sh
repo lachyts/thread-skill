@@ -21,6 +21,8 @@
 #   suite (its step named)   HR3 verify --rollout pinned heavy: only a suite-ended heat with its wait.
 #   The Flake check (p29-9, ADR 0050): L8 a heat stop in its named re-run: back in line, every step reruns, the Flake and
 #   the flake record the last pass's.
+#   The alone check (p59-3, ADR 0050's 2026-12-03 amendment): L9 a heat stop in its alone re-run: back in line, every
+#   step reruns, and the alone record is the last pass's own.
 #   The Capacity stop (p36-10, ADR 0067 d8; verify-slot.py contract 7): a fresh capacity.json whose `signals.stop_suites`
 #   is JSON true holds and stops slotted suites as the Heat hold does. M0 the reading (capacity_stop(), capacity.py's
 #   read() and suite_stop(), fail-open)   M1 a fresh stop: never starts; a TERM exits 76   M2 a fresh stop mid-run stops
@@ -527,6 +529,38 @@ ok "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(d["verd
   "flake  ['tests/test_b.py::t'] ['tests/test_b.py::t']" "L8: the flake record is the last pass's: a Flake of its first run's test only"
 ok "$(recq "$D/events" ro "$PAIRS")" '[["suite-started",null,null,null],["suite-ended","heat",null,"verifier"],["suite-started",null,null,null],["suite-ended","green",0,null]]' \
   "L8: the heat-stopped pass ends its suite heat (step verifier); the re-queued pass is a suite of its own, green"
+
+# ======== L9: a heat stop in the alone check's re-run (p59-3 beside p31-4) ======================================
+# verify --alone-rerun: the first run ends in the harness's failure list naming one test file, and trapping lands during
+# its alone re-run: no verdict, back in line. The restart reruns every step with a fresh record: the verifier is red
+# again, the file is green alone, so the record holds one finished file and the rc is the verifier's own.
+arm l9
+gitrepo "$D/tree"; mkdir -p "$D/tree/tests"; printf 'x\n' > "$D/tree/tests/a.test.sh"
+git -C "$D/tree" add tests && git -C "$D/tree" -c user.name=t -c user.email=t@t commit -q -m tests
+cat > "$D/v.sh" <<'SH'
+d=$1; n=$(( $(cat "$d/v.count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$d/v.count"
+echo; echo 'make test: FAILED (1s)'; echo '  - tests/a.test.sh'; exit 1
+SH
+cat > "$D/r.sh" <<'SH'
+d=$1; n=$(( $(cat "$d/r.count" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$d/r.count"
+if [ "$n" = 1 ]; then echo x >> "$d/starts"; until [ -e "$d/r.go" ]; do sleep 0.1; done; fi
+echo "$2: ok (0s)"; exit 0
+SH
+env -u THREAD_HEAT_LEVEL PATH="$tmp/bin:$PATH" HEAT_D="$D" python3 "$LI" verify --tree "$D/tree" --out "$D/o" \
+  --timeout 600 --slots 1 --slot-wait 600 --verifier "bash '$D/v.sh' '$D'" \
+  --alone-rerun "bash '$D/r.sh' '$D' {tests}" > /dev/null 2>&1 &
+W=$!; pids+=($W)
+started 1 || echo "FAIL - L9: the alone re-run did not start"
+level 3
+within 120 grepq 'verify: heat stop (trapping) during the alone re-run: stopped its process group, no verdict; back in line' "$D/o.log" && s=stopped || s="no heat stop in 120 s"
+ok "$s" stopped "L9: trapping during the alone re-run: the heat stop is logged"
+within 120 grepq 'verify: waiting (heat: trapping)' "$D/o.log" || echo "FAIL - L9: no heat wait line"
+level 0
+wait "$W"; rc=$?
+ok "$rc|$(cat "$D/o.rc" 2>/dev/null)|$(count "$D/starts")|$(cat "$D/v.count")|$(cat "$D/r.count")" "1|1|1|2|2" \
+  "L9: the restart reruns every step: the verifier twice, the alone re-run twice, the rc the verifier's own"
+ok "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(repr(d["why"]), [[f["file"], f["rc"], f["ran"]] for f in d["files"]])' "$D/o.alone.json")" \
+  "'' [['tests/a.test.sh', 0, True]]" "L9: the alone record is the last pass's own: one file, finished, green alone"
 
 # ======== M0–ML2: the Capacity stop (p36-10, ADR 0067 d8; verify-slot.py contract 7) =============================
 # capjson <home> <stop_suites JSON> [memory JSON] [age in minutes] [more signals]: <home>'s capacity.json, written

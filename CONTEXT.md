@@ -1093,7 +1093,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   Each Flake is a `flake` Run-record event and a line in the `## Flake log` of
   one follow-up per (repo, test); a test logged as a Flake twice is the repo's
   to fix. One call's failing lines of one test case (one case id, in one test
-  file where the lines name one) are one Flake. Never a known baseline
+  file where the lines name one) are one Flake. A test file red in schedule's
+  baseline capture and green alone on the same tree is logged in the same
+  Flake log and held in the baseline by its file, with no confirming run and
+  no `flake` event (ADR 0050's 2026-12-03 amendment). Never a known baseline
   failure (schedule § 2.6: a test already red on a clean `main`, which
   execute's green criterion already allows for), nor a remote CI step
   merge-task's `infra_flake_rerun` re-runs, nor a red default-branch `full
@@ -1106,8 +1109,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   schedule stamps from the project `CLAUDE.md`'s `Named re-run:` line; with no
   `named_rerun:` the lead's red stays red. An agent (an implementer, a
   reviser, an integrator) uses the repo's own test runner. It takes no verify
-  slot of its own and never counts as an iteration. _Avoid_: retry, targeted
-  run.
+  slot of its own and never counts as an iteration. Schedule's baseline
+  capture hands the same declared command one test file, never a test id: it
+  must run that file and exit non-zero when it runs nothing (schedule § 2.5).
+  _Avoid_: retry, targeted run.
 - **Verify base** — the `--diff-base` commit that `lead-integrate.py verify`
   exports to every step it runs (the env bootstrap, the verifier, the named
   re-run and the confirming run) as `THREAD_VERIFY_BASE`, resolved to its
