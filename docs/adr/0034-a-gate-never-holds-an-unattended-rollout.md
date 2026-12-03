@@ -56,6 +56,9 @@ standing approval's month line is put to Lachy once, before the run, as the last
 round, and his yes gives each counted task its own limit and month line (a `spend_approval_usd:` stamp and a
 `- Month line:` bullet). Spend under the line is still never asked; amends Chorus ADR 0108 d4's "never asked ahead"
 for the month line alone.)*
+*(Amended 2026-12-04 by p60-2, § Amendment (2026-12-04, p60-2) below: a sign-off whose effect can be undone may be
+Chorus's Upkeep's to give for Lachy, answering repair's fixed sign-off question; never a spend, irreversible, kind-less,
+bounced or needs-you note.)*
 
 ## Context
 
@@ -701,3 +704,67 @@ Accepted residuals:
   reads what the Legs resolve.
 - (ix) The forms that put no round (the orient-all fork, the chain, the Backlog orient) still first meet the month
   line mid-run: a follow-up is owed, and is not built here.
+
+## Amendment (2026-12-04, p60-2: Upkeep's signature on a reversible sign-off)
+
+At the twenty-seventh Chorus orient (2026-11-09) Lachy picked *all but the irreversible*: a rollout's sign-off whose
+effect can be undone (a merge, a publish to his own tools, a config change, a test-mode credential) is Upkeep's to give
+for him. Chorus ADR 0052, as amended 2026-11-24 (chorus-p96-23), built Chorus's half: for a halt `awaiting sign-off:`
+whose every gate its classifier reads reversible, Upkeep sends the lead one Prompt (`Chorus: Upkeep repairs a halt
+awaiting a sign-off: …`, which signs nothing) and answers repair's sign-off question `Sign off` at its door, with a
+note that starts `Signed by Chorus (Upkeep) for Lachy`. That branch stayed dormant, logged `held`, until repair carried
+a contract mark, since repair's sign-off question had no fixed shape and `approve-gates`' caller contract allowed only
+Lachy's own word. This amendment is thread-skill's half.
+
+- **The fixed question.** Repair asks each gate-pending task's sign-off as one question in a fixed shape (repair § 3b,
+  *The sign-off question*): header `Sign-off`, not a many-pick; its words `[yours] Sign off [[<task>]]?` and then each
+  pending gate verbatim on its own `- ` line, nothing else; its first option `Sign off` and no other so labelled. An Ask
+  that holds one holds only sign-off questions, at most four, across several Asks when more tasks wait: Upkeep's door
+  reads a whole Ask and passes any Ask with one question off the shape to Lachy, so a block, dependants or needs-you
+  question goes in an Ask of its own.
+- **His standing word.** A `Sign off` whose note starts `Signed by Chorus (Upkeep) for Lachy` is taken as his
+  sign-off, given on his standing word of 2026-11-09: repair runs `approve-gates --upkeep-note "<the note, verbatim>"`
+  for that task alone. Under Upkeep's sign Prompt it runs the verb only for a task whose own question came back
+  `Sign off`, never from the Prompt's words.
+- **Three marks.** The signing is marked Upkeep's in three places, so the Hands-off rate and Chorus's restart settle
+  can tell it from his: each `## Approved gates` line reads `(approved <date>, signed by Upkeep for Lachy)`, with no
+  inner parenthesis, so every suffix reader on both sides still strips it and reads its date; one `## Notes` line on
+  the task note says so in the same save; and the `gate-signed` event carries `by: upkeep`. score.py counts it in
+  `notCounted.upkeepSignOff`, never as a `signOff`, and a chain's set-aside it moves reads `gate-signed (upkeep)`.
+- **The fences.** `--upkeep-note` refuses a task whole, nothing written, when a pending line is a spend (spent money
+  cannot be undone, and this ADR's standing approval stays the one unattended spend path), hits an
+  `IRREVERSIBLE_THINGS` word, names no gate kind, or the note carries a plan judge's bounce or an open `## Needs you`.
+  It never goes with `--standing`. These sit behind Chorus's own classifier, which holds each such gate first.
+- **The reinstate.** Under a sign-off pause and Upkeep's Prompt, once every gate-pending task reads signed, repair
+  reinstates with `/thread:execute [[<rollout>]]` in the same Turn; while one stays unsigned, or under any other pause,
+  it reinstates nothing. A hand-run repair leaves the reinstate to Lachy, as before.
+- **The contract mark.** repair's SKILL.md carries the one line `sign-off-contract: upkeep-1`, alone in a fence, added
+  with the question and the verb in one commit, so a rollout's engine snapshot carries all three or none. A rollout on
+  an older snapshot stays dormant: Chorus reads no mark there and the sign-off reaches Lachy, logged `held`.
+  tests/contracts/repair-upkeep-sign.test.mjs holds the mark, the shape and Chorus's constants by value.
+
+ADR 0008's "a declared gate always pauses for a human" now reads: for a gate whose effect can be undone, Upkeep may
+sign for him on his standing word, and the record says it did. His own `Sign off` is unchanged and still counts as
+his act.
+
+Decided for him (overturnable):
+
+- Upkeep's signature is no act of his in the Hands-off rate: he gave the standing word, so a signing he never made
+  spends no attention.
+- The suffix is `(approved <date>, signed by Upkeep for Lachy)`, with no inner parenthesis, so Chorus's and
+  thread-skill's suffix readers both read it.
+- A spend gate under `--upkeep-note` is refused: Chorus holds every spend, and the standing approval is the one
+  unattended spend path.
+- The reinstate runs only under Upkeep's Prompt: a hand-run repair leaves it to him, as today.
+- One flag, `--upkeep-note`, not `--by` beside a note: one caller, one signer.
+- asking.md cites the question by its label, `repair § The sign-off question`, so the reference check holds the cite
+  to the exact label.
+- The kind-less, bounce and needs-you fences mirror Chorus's own; a credential gate is left to Chorus's classifier,
+  which holds every credential but a test-mode one.
+
+Accepted residuals:
+
+- (i) The Framing's Note sits in an option's description, since the shape forbids extra lines in the question's
+  words. A lead may drift from the shape; Chorus then fails closed and the question reaches Lachy.
+- (ii) Chorus logs a signing made without the question (`given`, `asked: false`) but cannot prevent one; the Don't
+  in repair, the Prompt's own words and the verb's fences are this side's guard.

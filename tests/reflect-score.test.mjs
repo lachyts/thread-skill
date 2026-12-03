@@ -1485,7 +1485,7 @@ test('hands-off rate: the landed tasks with no act from Lachy, read from the ver
     h01: [], h02: ['mergeHold'], h03: ['answer'], h04: [], h05: [], h06: ['retry'], h07: [], h08: ['signOff'], h09: ['raceDecided'], h10: [],
   }, 'h11 never landed: its answer is outside the denominator')
   assert.deepEqual(h.byKind, { answer: 1, signOff: 1, retry: 1, mergeHold: 1, raceDecided: 1 })
-  assert.deepEqual(h.notCounted, { standingApproval: 1, automaticHandBack: 2, raceReverified: 1, automaticClose: 0 })
+  assert.deepEqual(h.notCounted, { standingApproval: 1, automaticHandBack: 2, raceReverified: 1, automaticClose: 0, upkeepSignOff: 0 })
   const [answer] = h.tasks.find((x) => x.task === 'h03').acts
   assert.equal(answer.at, Z(at('01:30')))
   assert.match(answer.detail, /needs-you/)
@@ -1517,6 +1517,22 @@ test('hands-off rate: an auto-close in [run start, until] is notCounted.automati
   assert.deepEqual({ ...out.handsOff, notCounted: { ...out.handsOff.notCounted, automaticClose: 0 } }, want.handsOff,
     'the rate, landed, every task\'s acts and byKind are unchanged')
   assert.deepEqual([out.throughput, out.escapes.quality, out.merges], [want.throughput, want.escapes.quality, want.merges])
+})
+
+// p60-2 (ADR 0034's 2026-12-04 amendment): a `gate-signed` by=upkeep is Chorus's Upkeep signing for him on his standing
+// word, no act of his: counted in notCounted.upkeepSignOff alone, inside [run start, the task's merge], as a Standing
+// approval is. h01 lands at 01:10 with no act: one signing inside, one after its merge and one after until.
+test('hands-off rate: an Upkeep signing in [run start, merge] is notCounted.upkeepSignOff, never a signOff act', (t) => {
+  const base = tmpHome(t)
+  emitAll(base, 'demo', handsOffRecord())
+  const want = scored(base, ['--until', at('04:00')])
+  const home = tmpHome(t)
+  const up = (hm) => [at(hm), 'gate-signed', 'h01', { standing: false, gates: 1, by: 'upkeep' }]
+  emitAll(home, 'demo', byTs([...handsOffRecord(), up('00:30'), up('02:00'), up('05:00')]))
+  const out = scored(home, ['--until', at('04:00')])
+  assert.equal(out.handsOff.notCounted.upkeepSignOff, 1, 'the one before its merge; after the merge or until adds nothing')
+  assert.deepEqual({ ...out.handsOff, notCounted: { ...out.handsOff.notCounted, upkeepSignOff: 0 } }, want.handsOff,
+    'the rate, landed, every task\'s acts and byKind are unchanged: no signOff')
 })
 
 // The header's window: an act counts for a task from the run's start (the record's first slot-taken, 00:00 here) to

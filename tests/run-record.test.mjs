@@ -212,6 +212,8 @@ const REFUSALS = [
   ['answer-recorded without a task', ['--rollout', 'r', '--kind', 'answer-recorded', '--json', JSON.stringify({ answerKind: 'decision' })]],
   ['gate-signed with standing not a bool', ['--rollout', 'r', '--task', 't', '--kind', 'gate-signed', '--json', JSON.stringify({ standing: 'no', gates: 1 })]],
   ['gate-signed with gates 0', ['--rollout', 'r', '--task', 't', '--kind', 'gate-signed', '--json', JSON.stringify({ standing: false, gates: 0 })]],
+  // p60-2: `by` names Chorus's Upkeep signing for him, and nothing else
+  ['gate-signed with a by other than upkeep', ['--rollout', 'r', '--task', 't', '--kind', 'gate-signed', '--json', JSON.stringify({ standing: false, gates: 1, by: 'lachy' })]],
   ['handed-back with a bad via', ['--rollout', 'r', '--task', 't', '--kind', 'handed-back', '--json', JSON.stringify({ via: 'lead', arm: 'run' })]],
   ['handed-back with a bad arm', ['--rollout', 'r', '--task', 't', '--kind', 'handed-back', '--json', JSON.stringify({ via: 'retry', arm: 'gate' })]],
   ['race-decided with a bad mark', ['--rollout', 'r', '--task', 't', '--kind', 'race-decided', '--json', JSON.stringify({ mark: 'race', by: 'resume' })]],
@@ -479,6 +481,7 @@ test('the human acts (p21-2): answer-recorded, gate-signed, handed-back and race
   emit('answer-recorded', { answerKind: 'decision' })
   emit('gate-signed', { standing: false, gates: 2 })
   emit('gate-signed', { standing: true, gates: 1 })
+  emit('gate-signed', { standing: false, gates: 1, by: 'upkeep' })
   for (const via of ['answer', 'descope', 'retry']) emit('handed-back', { via, arm: 'run' })
   emit('handed-back', { via: 'retry', arm: 'integration' })
   emit('race-decided', { mark: 'RACE', by: 'resume' })
@@ -487,12 +490,13 @@ test('the human acts (p21-2): answer-recorded, gate-signed, handed-back and race
   const all = lines(path.join(ev(home), 'r.jsonl'))
   assert.deepEqual(all.map((l) => [l.kind, l.task, l.v]), [
     ['answer-recorded', 't', 1], ['answer-recorded', 't', 1], ['answer-recorded', 't', 1], ['gate-signed', 't', 1], ['gate-signed', 't', 1],
-    ['handed-back', 't', 1], ['handed-back', 't', 1], ['handed-back', 't', 1], ['handed-back', 't', 1],
+    ['gate-signed', 't', 1], ['handed-back', 't', 1], ['handed-back', 't', 1], ['handed-back', 't', 1], ['handed-back', 't', 1],
     ['race-decided', 't', 1], ['race-decided', 't', 1], ['race-decided', 't', 1]])
   assert.deepEqual([all[1].answerKind, all[1].form, all[1].raise, all[1].pr], ['decision', 'awaiting-repair', 'max_review_rounds', true])
-  assert.deepEqual([all[3].standing, all[3].gates, all[4].standing], [false, 2, true])
-  assert.deepEqual(all.slice(5, 9).map((l) => [l.via, l.arm]), [['answer', 'run'], ['descope', 'run'], ['retry', 'run'], ['retry', 'integration']])
-  assert.deepEqual(all.slice(9).map((l) => [l.mark, l.by]), [['RACE', 'resume'], ['UNVERIFIED', 'hand-back'], ['RACE', 'auto-retry']])
+  assert.deepEqual([all[3].standing, all[3].gates, all[3].by, all[4].standing], [false, 2, undefined, true])
+  assert.deepEqual([all[5].standing, all[5].gates, all[5].by], [false, 1, 'upkeep'], 'p60-2: Upkeep\'s signing for him')
+  assert.deepEqual(all.slice(6, 10).map((l) => [l.via, l.arm]), [['answer', 'run'], ['descope', 'run'], ['retry', 'run'], ['retry', 'integration']])
+  assert.deepEqual(all.slice(10).map((l) => [l.mark, l.by]), [['RACE', 'resume'], ['UNVERIFIED', 'hand-back'], ['RACE', 'auto-retry']])
 })
 
 test('flake and suite-timeout (p29-9, ADR 0050/0051): valid emits, with and without their optional fields', (t) => {

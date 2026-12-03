@@ -88,11 +88,11 @@ parallel with no note). For each:
   (serial-score.py's leg_status(); an unreadable status is flagged and adds none), each in the window:
   set-aside a Leg log `set aside` line: leg, status (leg.py's), stage (gate for gate-pending, plan, review, else
             block), reasonClass null, setAsideAt `leg`, taskNote, and movedBy: the first record act on the task after
-            it (answer-recorded, gate-signed, `gate-signed (standing)` for a standing one, handed-back with its via, or
-            race-decided) before the end of the minute of the Leg log's next claimed, took or done of it (a Leg-log
-            stamp floors to its minute, so an act in that minute came first: serial-score.py's done + 60 s rule);
-            else `unrecorded`, with mover {kind (claimed | took | done), at, leg} of that pick-up; null while nothing
-            picked it up by until.
+            it (answer-recorded, gate-signed, `gate-signed (standing)` for a standing one, `gate-signed (upkeep)` for
+            Upkeep's, handed-back with its via, or race-decided) before the end of the minute of the Leg log's next
+            claimed, took or done of it (a Leg-log stamp floors to its minute, so an act in that minute came first:
+            serial-score.py's done + 60 s rule); else `unrecorded`, with mover {kind (claimed | took | done), at, leg}
+            of that pick-up; null while nothing picked it up by until.
             explainedIn and cannotShow as a parallel unrecorded set-aside's.
   ask       a `halt cleared:` line, act haltCleared (serial-score.py's act: a halt is Lachy's to clear), its task the
             first one a later Leg took from the halted Leg (null when none), detail `Leg <K>'s halt cleared: <reason>`,
@@ -119,10 +119,10 @@ parallel with no note). For each:
 - friction, each item {kind, rollout, task, at, ...}:
   ask       each human act in the window, read straight from the record for every task, landed or not (score.py's
             handsOff lists the landed tasks' acts only, so an act on a task still waiting at until, or on one that
-            lands after it, would be lost): answer-recorded (answer), gate-signed standing false (signOff),
-            handed-back via retry (retry) and race-decided (raceDecided), each with score.py's human_act() detail;
-            and each merge hold (mergeHold) and git-env hold (gitEnvHold, task null), at the hold-started that opens
-            it (holds paired as score.py pairs them). Each carries askedAhead (the task note holds a `## Decisions
+            lands after it, would be lost): answer-recorded (answer), gate-signed standing false, not by Upkeep
+            (signOff), handed-back via retry (retry) and race-decided (raceDecided), each with score.py's human_act()
+            detail; and each merge hold (mergeHold) and git-env hold (gitEnvHold, task null), at the hold-started that
+            opens it (holds paired as score.py pairs them). Each carries askedAhead (the task note holds a `## Decisions
             (asked ahead` section or an `asked ahead at schedule` gate), needsYou (its `## Needs you`, at most 600
             characters) and grade: the Grade log's line in force for the task at the act (grades.py's Log.at:
             {grade, agentGrade, raised, gates, pass}), null with no task or no grade line before it. Each carries
@@ -757,10 +757,12 @@ LEG_STAMP_RE = re.compile(r"^- (\S+) (?:Leg \d+ |halt cleared: |restart: Leg \d+
 SERIAL_FLAG = "a serial chain (ADR 0040): scored by serial-score.py (no fold, settings or score.py), never a knob candidate"
 # A chain's set-aside (leg.py's statuses) read as the parallel stage it matches, so explained_in() reads a gate's gates
 SERIAL_STAGES = {"gate-pending": "gate", "plan-blocked": "plan", "review-blocked": "review", "blocked": "block"}
-# The record lines that move a chain's set-aside on (the human acts a serial chain's verbs write)
+# The record lines that move a chain's set-aside on: the acts a serial chain's verbs write, his, and the standing
+# approval's and Upkeep's signings, each labelled (chain_moved_by)
 SERIAL_MOVERS = ("answer-recorded", "gate-signed", "handed-back", "race-decided")
 # An `## Approved gates` line's suffix: gated_inputs.annotation()'s (the Standing approval) and approve-gates' bare
-# `(approved <date>)` (Lachy's sign-off, reconcile-rollout.py)
+# `(approved <date>)` (Lachy's sign-off, reconcile-rollout.py). Upkeep's `(approved <date>, signed by Upkeep for Lachy)`
+# (approve-gates --upkeep-note, p60-2) matches neither: explained_in's bare label, and never a sweep_miss of his
 STANDING_GATE_RE = re.compile(r"\(approved \d{4}-\d\d-\d\d under the standing approval\b[^)]*\)\s*$")
 SIGNED_GATE_RE = re.compile(r"\(approved \d{4}-\d\d-\d\d\)\s*$")
 SIGNED_ON_RE = re.compile(r"\(approved (\d{4}-\d\d-\d\d)\)\s*$")
@@ -1951,11 +1953,12 @@ class Span:
 
     @staticmethod
     def chain_moved_by(lines, moves, task, at, until):
-        """(movedBy, mover) of a chain's set-aside at `at` (ms): the first human act on the task in the record after it
-        (its kind, a hand-back with its via), when it comes before the end of the minute of the Leg log's next claim,
-        take or done of the task (a Leg-log stamp floors to its minute and a record act is ms, so an act in that minute
-        came first: legs.md signs a gate, then claims, serial-score.py's done + 60 s rule); `unrecorded` with mover
-        {kind, at, leg} when a Leg picked the task up with no act before it; else None."""
+        """(movedBy, mover) of a chain's set-aside at `at` (ms): the first act on the task in the record after it (its
+        kind, a hand-back with its via; `gate-signed (standing)` for the standing approval's and `gate-signed (upkeep)`
+        for Chorus's Upkeep's, neither of them his), when it comes before the end of the minute of the Leg log's next
+        claim, take or done of the task (a Leg-log stamp floors to its minute and a record act is ms, so an act in that
+        minute came first: legs.md signs a gate, then claims, serial-score.py's done + 60 s rule); `unrecorded` with
+        mover {kind, at, leg} when a Leg picked the task up with no act before it; else None."""
         key = task.lower()
         pick = next((m for m in moves if m[0] > at and m[1] == key and m[0] <= until), None)
         for t, _n, d in lines:
@@ -1967,6 +1970,8 @@ class Span:
                 continue
             if d["kind"] == "gate-signed" and d.get("standing") is True:
                 return "gate-signed (standing)", None
+            if d["kind"] == "gate-signed" and d.get("by") == "upkeep":
+                return "gate-signed (upkeep)", None
             if d["kind"] == "handed-back":
                 return "handed-back (via %s)" % d.get("via"), None
             return d["kind"], None
