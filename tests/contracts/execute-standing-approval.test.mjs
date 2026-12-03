@@ -50,6 +50,12 @@
 // orient-all and the Backlog orient's twin sentences, asking.md, execution-fit, engine-snapshot.md, CONTEXT.md's entry,
 // ADR 0008's line and ADR 0063's amendment. Its first sentence of *Test credentials*, its Standing approval clause and
 // its "metered key" in § 3.6's Ask ahead move the test-login and test-login-sweep pins that read those sentences.
+// p59-2 (ADR 0013's 2026-12-03 amendment, a plan bullet naming no gate kind never pauses a task): § 3.7's first-paragraph
+// sentence (a top-level bullet is a gate only when it starts with its kind) and *The signed-gate handle*'s `re-plan:`
+// sentence; step 1.2's `re-plan:` line (no approval, drop the handle, forget the judged key, a repeat taken out, never an
+// (a) item); § 6.5 (a)'s item that disappears at that pass, naming orient-all's sign-off rows and repair's gate row; and
+// ADR 0013's amendment heading with its residual sentence and the same two namings (kindless-replan). The verb's
+// behaviour is pinned by reconcile-rollout-standing.test.sh S15.
 //
 // Same shape as execute-signed-gate.test.mjs: every rule lives in one function, checkStanding(files), returning named
 // failures, so the real text and the controls run through identical logic; each control mutates the real text in one
@@ -73,6 +79,7 @@ const real = {
   backlog: read('skills/orient/backlog.md'),
   adr0008: read('docs/adr/0008-a-declared-gate-always-pauses-for-a-human.md'),
   adr0063: read('docs/adr/0063-a-declared-test-credential-signs-itself.md'),
+  adr0013: read('docs/adr/0013-only-list-items-declare-gates-prose-is-commentary.md'),
   snapshot: read('skills/_shared/engine-snapshot.md'),
   grade: read('skills/_shared/readiness-grade.md'),
   settings: read('skills/_shared/scripts/rollout-settings.py'),
@@ -471,6 +478,27 @@ function checkStanding(f) {
     !f.adr0063.includes('**"I shouldn\'t be asked about this."**')) {
     fails.push('metered-key')
   }
+
+  // kindless-replan (p59-2, ADR 0013's 2026-12-03 amendment): a top-level bullet that names no gate kind is never a gate
+  // (§ 3.7); the Standing approval's `re-plan:` line is no approval: the lead drops the handle and forgets the judged
+  // key, and a repeat is taken out, never an (a) item (step 1.2, the handle paragraph); § 6.5 (a) says the item lasts
+  // only until that pass and names the two places that ask him meanwhile; the ADR records the residual with both.
+  const s37 = collapse(section(f.execute, S37) ?? '')
+  const itemA = lineOf(section(f.execute, S65) ?? '', '- (a) **Gate-pending sign-off**')
+  const a13 = collapse(f.adr0013)
+  if (!s37.includes('A top-level bullet is a gate only when it starts with one of those three kinds: one that names none is never a gate, but commentary beside an exact `None` and otherwise a `plan-blocked` re-plan, never `gate-pending`') ||
+    !s37.includes("A `re-plan:` line of the Standing approval (§ 4.5 step 1.2) drops it too: the task's next start is its own fresh call, never a resume of the stop that named no gate.") ||
+    !sub2.includes('A `<slug>: re-plan: …` line on exit 0 is no approval') ||
+    !sub2.includes("drop the task's signed-gate handle (§ 3.7)") ||
+    !sub2.includes("forget this slug's judged key, so the same pending lines coming back are judged again") ||
+    !sub2.includes('A repeat writes no new run, so its feedback fingerprint equals `auto_retry_sha` and *The Overtime and the take-out* takes the task out (same feedback): it is never an (a) item.') ||
+    !itemA.includes('the item disappears at that pass') ||
+    !itemA.includes("in orient-all § 3's sign-off rows and in repair § 2's gate row") ||
+    !f.adr0013.includes('## Amendment (2026-12-03, p59-2: a list item that names no gate kind is never a gate)') ||
+    !a13.includes("(2) A gate-pending note whose pending lines all name no kind is still listed for sign-off until the lead's next step 1.2 pass") ||
+    !a13.includes("orient-all's sign-off rows (estate-dispatch.py's `signOffs[]` with `ask: true`) and repair's gate row")) {
+    fails.push('kindless-replan')
+  }
   return fails
 }
 
@@ -482,7 +510,7 @@ test('execute, schedule, reshuffle, status, README and CONTEXT.md hold every sta
 
 const RULES = ['step12', 'halt-guard', 'form', 'question-tool', 'standing-37', 's7', 'reinstate', 'exclusion-e',
   'schedule-sweep', 'spend-recorded', 'reshuffle', 'month-line', 'one-unfinished', 'docs', 'test-credential', 'cap-only', 'test-login',
-  'test-login-sweep', 'widest', 'ruled-declaration', 'metered-key']
+  'test-login-sweep', 'widest', 'ruled-declaration', 'metered-key', 'kindless-replan']
 const CONTROLLED = new Set()
 
 function edit(text, from, to) {
@@ -818,7 +846,22 @@ test('control: each metered-key pin, removed in one place, fails metered-key alo
   only('adr0063', '**"I shouldn\'t be asked about this."**', 'his ruling', MK, 'ADR 0063: no ruling quoted')
 })
 
-test('the rules are all named (21) and each has a control', () => {
-  assert.equal(RULES.length, 21)
+test('control: each kindless-replan pin, removed or reworded in one place, fails kindless-replan alone', () => {
+  const K = 'kindless-replan'
+  only('execute', 'one that names none is never a gate, but commentary beside', 'one that names none is a gate, or commentary beside', K, '§ 3.7: a kindless bullet is a gate')
+  only('execute', " A `re-plan:` line of the Standing approval (§ 4.5 step 1.2) drops it too: the task's next start is its own fresh call, never a resume of the stop that named no gate.", '', K, '§ 3.7: the handle survives a re-plan')
+  only('execute', 'line on exit 0 is no approval', 'line on exit 0 is an approval', K, 'step 1.2: a re-plan read as an approval')
+  only('execute', "drop the task's signed-gate handle (§ 3.7) and forget", "keep the task's signed-gate handle (§ 3.7) and forget", K, 'step 1.2: the handle kept')
+  only('execute', "and forget this slug's judged key, so", "and keep this slug's judged key, so", K, 'step 1.2: the judged key kept')
+  only('execute', 'takes the task out (same feedback): it is never an (a) item.', 'asks him (same feedback): it is an (a) item.', K, 'step 1.2: a repeat asked')
+  only('execute', 'the item disappears at that pass', 'the item stays after that pass', K, '§ 6.5 (a): the item stays')
+  only('execute', "here, in orient-all § 3's sign-off rows and in repair § 2's gate row, the two places that put it to him for sign-off;", 'here;', K, '§ 6.5 (a): the two askers unnamed')
+  only('adr0013', '## Amendment (2026-12-03, p59-2: a list item that names no gate kind is never a gate)', '## Amendment (2026-12-03)', K, 'ADR 0013: no amendment heading')
+  only('adr0013', span(real.adr0013, 'is still listed for sign-off until the lead\'s next step 1.2 pass'), 'is never listed for sign-off', K, 'ADR 0013: no residual (2)')
+  only('adr0013', span(real.adr0013, "orient-all's sign-off rows (estate-dispatch.py's `signOffs[]` with `ask: true`) and repair's gate row"), 'the needs-you readers', K, 'ADR 0013: the two askers unnamed')
+})
+
+test('the rules are all named (22) and each has a control', () => {
+  assert.equal(RULES.length, 22)
   assert.deepEqual(RULES.filter((r) => !CONTROLLED.has(r)), [])
 })

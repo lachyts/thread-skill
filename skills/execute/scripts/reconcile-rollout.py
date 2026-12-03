@@ -1260,6 +1260,23 @@ Subcommands:
               pending gates, a `spend_approval_usd` stamp that is not an integer >= 0 on a slug that resolves the
               limit, rollout settings refused, the standing-spend lock held past its timeout, a Needs-you log
               line that cannot be saved).
+              A gate-pending note none of whose pending lines names a gate kind (gated_inputs.names_kind: its text
+              before the first `:` is not `spend`, `credential` or `irreversible`; p59-2, ADR 0013's 2026-12-03
+              amendment) holds nothing to sign and is re-planned, never asked, read right after its pending lines and
+              before any limit, class or setting (a refused rollouts.toml never stops it), unless one of four guards
+              holds, each keeping the path above: the rollout note is a serial chain (`shape: serial`), the note has a
+              `pr:` (a reviser's or Integration's stop has no plan to redo), or it carries `## Gate bounce (awaiting
+              sign-off)`; a pending list with one line that names a kind is the fourth (mixed: the path above). The
+              pending section is removed, `status: plan-blocked` set, and one run appended under `## Plan-blocked
+              feedback`: fixed text opening `re-plan: none of the pending gated inputs names a gate kind, so there is
+              nothing to sign (ADR 0013).` (an `agent` block), the remedies, then `The pending lines:` and each line as
+              a bullet. It holds no stamp or count, so the same pending lines always hash to the same run sha: a
+              repeat appends no run, its fingerprint equals `auto_retry_sha`, and the lead's take-out takes the task
+              out (same feedback). It prints `<slug>: re-plan: none of its <n> pending line(s) names a gate kind
+              (spend, credential, irreversible), so there is nothing to sign -> status plan-blocked` with the usual
+              suffix, writes no `## Approved gates` line, Needs-you log line, ledger entry or Run-record event (its
+              earlier `set-aside` line is the stop's record; `auto-retry` or `take-out` moves it), and counts toward
+              exit 0. Bare approve-gates (Lachy's sign-off) has no such route: he may still sign such a line.
               --standing without --rollout is exit 1 (`ERROR: --standing needs --rollout`), nothing written. A
               note already fully approved stays `[no-change]`, exit 0.
 
@@ -19456,6 +19473,19 @@ def _credential_verdict(g, ctx, gi):
     return gi.credential_covered(g, ctx["cls"], ctx["boot"])
 
 
+def _kindless_replan_reason(gates) -> str:
+    """The `## Plan-blocked feedback` run approve-gates --standing writes for a gate-pending note none of whose pending
+    lines names a gate kind (p59-2): fixed text, then the lines as bullets. It holds no stamp, run id or count that
+    changes between runs, so the same pending lines always hash to the same run sha (append_run then writes no second
+    run, and a repeat reads as the same feedback). Its first line opens `re-plan:`, so _retry_class reads it as an
+    `agent` block."""
+    return ("re-plan: none of the pending gated inputs names a gate kind, so there is nothing to sign (ADR 0013).\n"
+            'A gate line starts "spend:", "credential:" or "irreversible:". How a spend splits is nested two or more '
+            'spaces under its gate, never a line of its own. A plan with no gate says exactly "None", and any other '
+            'list goes directly under its "Planned on:" line. A line below that is a real gate is declared again with '
+            "its kind.\nThe pending lines:\n" + bullets(gates))
+
+
 def _approve_standing(args) -> int:
     """approve-gates --standing (ADR 0034, ADR 0063, p37-4; the module docstring): sign each pending gate the standing
     approval covers, leave the rest pending with an ASK line. A spend gate is covered when its standing reading
@@ -19479,7 +19509,13 @@ def _approve_standing(args) -> int:
     for a rider. covered and left keep the gates' declared order. The limit resolves lazily, at a slug's
     first gate that is not such a credential gate. A slug's new spend signings are logged in the rollout note's
     `## Needs-you log` first, then its task note is written, so a failure between the two over-counts (fails closed).
-    Exit 0 every gate written, 3 some left, 1 an error (a held standing-spend lock included)."""
+    A gate-pending note none of whose pending lines names a gate kind (gi.names_kind; p59-2, ADR 0013's 2026-12-03
+    amendment) holds nothing to sign: unless its rollout is a serial chain, it has a `pr:` or it carries
+    `## Gate bounce (awaiting sign-off)` (each keeps the path above), it goes back `plan-blocked`, its pending section
+    removed and _kindless_replan_reason's fixed text appended under `## Plan-blocked feedback` (the same lines always
+    write the same run sha, so a repeat appends nothing), read before any limit, class or setting. It prints
+    `<slug>: re-plan: …`, writes no `## Approved gates` line, Needs-you line, ledger entry or event, and counts toward
+    exit 0. Exit 0 every gate written (or re-planned), 3 some left, 1 an error (a held standing-spend lock included)."""
     if not args.rollout:
         print("ERROR: --standing needs --rollout", file=sys.stderr)
         return 1
@@ -19527,6 +19563,20 @@ def _approve_standing(args) -> int:
             gates = [re.sub(r"^[-*]\s+", "", l.strip()) for l in pending.split("\n") if l.strip()]
             if not gates:
                 errors.append(f"{slug}: no gates under {GATE_PENDING_SECTION!r} — nothing to sign off")
+                continue
+            # p59-2 (ADR 0013's 2026-12-03 amendment): a pending list none of whose lines names a gate kind holds nothing
+            # to sign, so the note goes back plan-blocked for a re-plan, never asked. Read before any limit, class or
+            # settings, so a refused rollouts.toml never stops it. Its four guards keep today's path: a pending line
+            # that names a kind (a mixed list), a serial chain (a Leg declares its gates by hand and has no planner), a
+            # `pr:` (a reviser's or Integration's stop has no plan to redo) and a bounce section.
+            if (not any(gi.names_kind(g) for g in gates) and not _serial_chain(rollout_note) and not _pr(note)
+                    and not note.has_heading(GATE_BOUNCE_SECTION)):
+                note.remove_section(GATE_PENDING_SECTION)
+                note.set("status", "plan-blocked")
+                note.append_run(BLOCKED_SECTIONS["plan-blocked"], _kindless_replan_reason(gates), now)
+                note.save(dry_run=args.dry_run)
+                print(f"{slug}: re-plan: none of its {len(gates)} pending line(s) names a gate kind (spend, credential, "
+                      "irreversible), so there is nothing to sign -> status plan-blocked" + suffix)
                 continue
             # ADR 0038: a note the plan judge bounced went to sign-off on a plan it never approved; nothing on it is the
             # standing approval's to sign, whatever the gate prices. The heading alone counts (fail-closed: an emptied

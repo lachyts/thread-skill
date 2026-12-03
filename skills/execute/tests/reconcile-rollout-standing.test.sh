@@ -62,6 +62,13 @@
 #          `spend: x — no cap`, bounced on both plan rounds, is gate-pending with no climb, never plan-blocked; reconcile
 #          writes the bounce section; the standing approval asks with the pricer's null reading and signs nothing;
 #          Lachy's sign-off flips it to in_progress.
+#   S15    a pending list that names no gate kind is re-planned, never asked (p59-2, ADR 0013's 2026-12-03 amendment):
+#          p47-16's shape, reconciled gate-pending by the real verb, goes plan-blocked with the fixed reason under
+#          `## Plan-blocked feedback` (no approval, Needs-you line, gate-signed or second set-aside), `next` sets it
+#          aside at its run, and the real `auto-retry` re-plans it (1/2; 2/2 on a different sha after an earlier
+#          retry); the same lines again write no second run and `auto-retry` refuses them as the same feedback (the
+#          take-out); --dry-run writes nothing; a mixed list, a `pr:`, a serial note and a bounce keep today's ASK; a
+#          refused rollouts.toml still re-plans; bare approve-gates still signs.
 #   G1-G4  gate-pricer (ADR 0038): the gated_inputs.py path while the standing approval is on, "" with its why while it
 #          is off (built-in 0, or a task stamp of 0), and exit 1 with an ERROR line and no stdout on a bad stamp or a
 #          refused rollouts.toml. It writes nothing.
@@ -1232,6 +1239,115 @@ has "$out" "ASK: a: $NOCAP: the plan judge bounced this plan (ADR 0038; its feed
 hasnt "$out" "gate approved under the standing approval" "S14: … and signs nothing"
 out=$(python3 "$SCRIPT" approve-gates --tasks a --tasks-dir "$D" --date "$DATE" --now "$NOW" 2>&1); rc=$?
 ok "$rc|$(fm a status)|$(section a "$BOUNCE_H")" "0|status: in_progress|" "S14: Lachy's sign-off flips it to in_progress and removes the bounce section"
+
+# ── S15: a pending list that names no gate kind is re-planned, never asked (p59-2, ADR 0013's 2026-12-03 amendment) ──
+# p47-16's stop (2026-11-28): a plan's feedback map, `- **Round 1**` …, read as gates. The engine no longer makes such a
+# stop from plan text, but an agent's own kindless stop still can: the standing approval sends it back plan-blocked,
+# and the existing Automatic retry re-plans it. The gate-pending notes are made by the real reconcile from a hand-written
+# row, so the Run record holds its real stage-`gate` set-aside line.
+KL1='**Round 1**'; KL2='**Round 2**'
+s15row() {  # s15row <slug> <line>... — a gate-pending result row whose gatedInputs are the lines, at $TMP/s15-<slug>.json
+  local s="$1"; shift
+  python3 -c 'import json,sys; g=sys.argv[2:]; print(json.dumps({"rolloutSlug":"ro","tasks":[{"slug":sys.argv[1],"scope":"cross-cutting","status":"gate-pending","prUrl":"","gatedInputs":g,"blockerDiagnosis":"gated inputs await human sign-off (a declared gate always pauses — ADR 0008):\n" + "\n".join("- " + x for x in g)}]}))' "$s" "$@" > "$TMP/s15-$s.json"
+}
+restamp() { python3 -c 'import re,sys; p=sys.argv[1]; t=open(p).read(); t=re.sub(r"(?m)^owner: .*\n", "", t); t=re.sub(r"(?m)^status: .*$", "status: in_progress\nowner: lead-1", t, count=1); open(p, "w").write(t)' "$D/$1.md"; }
+s15pend() { restamp "$1"; s15row "$1" "$KL1" "$KL2"; rec "$TMP/s15-$1.json"; }   # in_progress with an owner, then gate-pending
+s15ar() { out=$(HOME="$HE" python3 "$SCRIPT" auto-retry --tasks "$1" --rollout "$D/ro.md" --tasks-dir "$D" --now "$NOW" 2>&1); rc=$?; }
+runsha() { sed -n "s/^<!-- run $2 end sha=\([0-9a-f]*\) -->$/\1/p" "$D/$1.md"; }
+REPLAN="re-plan: none of its 2 pending line(s) names a gate kind (spend, credential, irreversible), so there is nothing to sign -> status plan-blocked"
+KA_REASON='re-plan: none of the pending gated inputs names a gate kind, so there is nothing to sign (ADR 0013).'
+
+# S15a: the route and its retry
+scen s15a
+ORDER='- [[ka]]' mkro; mkt ka in_progress 'owner: lead-1'; s15pend ka
+ok "$(fm ka status)|$(section ka '## Gated inputs (awaiting sign-off)')" "status: gate-pending|- $KL1
+- $KL2" "S15a: the real reconcile set it gate-pending on the two lines"
+sa0=$(events | grep '"task":"ka"' | grep -c '"kind":"set-aside"')
+ok "$sa0" 1 "S15a: … with one set-aside line in the Run record"
+sa ka
+ok "$rc|$out" "0|ka: $REPLAN [written]" "S15a: --standing exits 0 with its re-plan: line"
+FB=$(section ka '## Plan-blocked feedback')
+ok "$(fm ka status)|$(section ka '## Gated inputs (awaiting sign-off)')|$(section ka '## Approved gates')" "status: plan-blocked||" "S15a: plan-blocked, no pending section, no approval"
+ok "$(printf '%s\n' "$FB" | grep -c '^### Run ')|$(printf '%s\n' "$FB" | sed -n 2p)" "1|$KA_REASON" "S15a: one run under Plan-blocked feedback, opening the fixed reason"
+has "$FB" '"spend:", "credential:" or "irreversible:"' "S15a: … naming the three kinds"
+has "$FB" "nested two or more spaces under its gate" "S15a: … the nesting remedy"
+has "$FB" "- $KL1" "S15a: … and the first pending line"
+has "$FB" "- $KL2" "S15a: … and the second"
+ok "$(section ro '## Needs-you log')" "" "S15a: the rollout note gains no Needs-you log line"
+ok "$(events | grep '"task":"ka"' | grep -c '"kind":"gate-signed"')|$(events | grep '"task":"ka"' | grep -c '"kind":"set-aside"')" "0|1" "S15a: the Run record gains no gate-signed and no second set-aside line"
+J=$(nxt)
+ok "$(q "$J" '[[e for e in d["setAside"] if e["slug"] == "ka"], d["awaitingSignOff"]]')" '[[{"setAsideAt":"run","slug":"ka","status":"plan-blocked"}],[]]' "S15a: next sets it aside at its run, never awaiting sign-off"
+R1=$(runsha ka 1)
+s15ar ka
+ok "$rc|$out" "0|ka: auto-retry 1/2 (plan; feedback $R1) plan-blocked->in_progress [written]" "S15a: the real auto-retry re-plans it, at stage plan, on run 1's sha"
+L=$(events | tail -1)
+has "$L" '"kind":"auto-retry"' "S15a: the Run record's last line is the auto-retry"
+has "$L" '"stage":"plan"' "S15a: … at stage plan"
+ok "$(fm ka status)|$(fm ka handed_back | cut -d: -f1)" "status: in_progress|handed_back" "S15a: the note is handed back in_progress"
+ok "$(q "$(nxt --running '')" 'd["restart"]')" '["ka"]' "S15a: next lists it in restart"
+
+# S15c: the repeat (S15a's note, the same lines again): no second run, and auto-retry refuses the same feedback
+s15pend ka
+ok "$(fm ka status)" "status: gate-pending" "S15c: the same lines reconcile gate-pending again"
+sa ka
+ok "$rc|$out" "0|ka: $REPLAN [written]" "S15c: --standing re-plans it again"
+ok "$(section ka '## Plan-blocked feedback' | grep -c '^### Run ')|$(runsha ka 1)|$(fm ka auto_retry_sha)" "1|$R1|auto_retry_sha: $R1" "S15c: still one run, its sha the auto_retry_sha"
+s15ar ka
+ok "$rc" 1 "S15c: auto-retry refuses the repeat (exit 1)"
+has "$out" "not auto-retryable: same feedback as the block last re-entered: the lead takes it out" "S15c: … as the same feedback, the take-out's"
+ok "$(fm ka status)" "status: plan-blocked" "S15c: … the note stays plan-blocked, never gate-pending"
+
+# S15b: p47-16's shape: an earlier plan-block, retried by the real verb, then a stop on lines that name no kind
+scen s15b
+ORDER='- [[kb]]' mkro; mkt kb in_progress 'owner: lead-1'
+python3 -c 'import json; print(json.dumps({"rolloutSlug":"ro","tasks":[{"slug":"kb","scope":"cross-cutting","status":"plan-blocked","prUrl":"","blockerDiagnosis":"plan not approved after 2 rounds. Accumulated reviewer feedback:\nRound 1: name the callers"}]}))' > "$TMP/s15-kb0.json"
+rec "$TMP/s15-kb0.json"
+s15ar kb
+ok "$rc|$(fm kb auto_retries_used)|$(fm kb auto_retry_sha)" "0|auto_retries_used: 1|auto_retry_sha: $(runsha kb 1)" "S15b: the first plan-block is retried by the real verb"
+s15pend kb
+sa kb
+ok "$rc|$(fm kb status)" "0|status: plan-blocked" "S15b: the kindless stop is re-planned"
+R2=$(runsha kb 2)
+ok "$([ -n "$R2" ] && [ "auto_retry_sha: $R2" != "$(fm kb auto_retry_sha)" ] && echo differs)" "differs" "S15b: … as Run 2, its sha other than auto_retry_sha"
+s15ar kb
+ok "$rc|$out" "0|kb: auto-retry 2/2 (plan; feedback $R2) plan-blocked->in_progress [written]" "S15b: auto-retry re-plans it 2/2 on Run 2's sha"
+
+# S15d-j: dry-run, the four guards, a refused settings file, and Lachy's bare sign-off
+scen s15d
+ORDER=$'- [[kd]]\n- [[ke]]\n- [[kf]]\n- [[kh]]\n- [[ki]]\n- [[kj]]' mkro
+mkt kd in_progress 'owner: lead-1'; s15pend kd
+before=$(cat "$D/kd.md")
+sa kd --dry-run
+ok "$rc|$out|$(cat "$D/kd.md")" "0|kd: $REPLAN (dry-run)|$before" "S15d: --dry-run prints the line and writes nothing"
+mkt ke gate-pending; gate ke 'spend: image API — cap 70 USD' "$KL1"
+before=$(cat "$D/ke.md")
+sa ke
+ok "$rc|$(cat "$D/ke.md")" "3|$before" "S15e: a spend gate beside a kindless line keeps today's ASK (exit 3), nothing written"
+has "$out" "ASK: ke: $KL1:" "S15e: … the kindless line asks"
+hasnt "$out" "re-plan:" "S15e: … and nothing is re-planned"
+mkt kf gate-pending 'pr: https://github.com/o/r/pull/9'; gate kf "$KL1" "$KL2"
+before=$(cat "$D/kf.md")
+sa kf
+ok "$rc|$(cat "$D/kf.md")" "3|$before" "S15f: with a pr: (no plan to redo) it keeps today's ASK, nothing written"
+has "$out" "ASK: kf: $KL1:" "S15f: … each line asks"
+mkt kh gate-pending; gate kh "$KL1"; printf '\n%s\n\nbounced by the plan judge (ADR 0038): x\n' "$BOUNCE_H" >> "$D/kh.md"
+before=$(cat "$D/kh.md")
+sa kh
+ok "$rc|$(cat "$D/kh.md")" "3|$before" "S15h: a bounced note keeps today's ASK, nothing written"
+has "$out" "ASK: kh: $KL1: the plan judge bounced this plan" "S15h: … naming the bounce"
+mkt ki gate-pending; gate ki "$KL1" "$KL2"
+HH="$HR" sa ki
+ok "$rc|$out|$(fm ki status)" "0|ki: $REPLAN [written]|status: plan-blocked" "S15i: a refused rollouts.toml still re-plans (it reads no setting)"
+mkt kj in_progress 'owner: lead-1'; s15pend kj
+out=$(python3 "$SCRIPT" approve-gates --tasks kj --tasks-dir "$D" --date "$DATE" --now "$NOW" 2>&1); rc=$?
+ok "$rc|$(fm kj status)|$(section kj '## Approved gates')" "0|status: in_progress|- $KL1 (approved $DATE)
+- $KL2 (approved $DATE)" "S15j: Lachy's bare sign-off still signs such lines, as today"
+scen s15g
+ORDER='- [[kg]]' mkro 'shape: serial'; mkt kg gate-pending; gate kg "$KL1" "$KL2"
+before=$(cat "$D/kg.md")
+sa kg
+ok "$rc|$(cat "$D/kg.md")" "3|$before" "S15g: on a serial chain's note it keeps today's ASK, nothing written"
+has "$out" "ASK: kg: $KL1:" "S15g: … each line asks"
 
 # ── G1-G4: gate-pricer, the plan judge's pricer path for one call (ADR 0038) ─────────────────────────
 GI="$(cd "$HERE/../../_shared/scripts" && pwd -P)/gated_inputs.py"

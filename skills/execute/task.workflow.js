@@ -838,7 +838,9 @@ function askOf(r) {
 // a required contract, not an optional feature — and the ENGINE enforces the pause: parseGatedInputs /
 // unapprovedGates below turn a non-empty unapproved declaration into a 'gate-pending' stop regardless
 // of plan_approval config or continuous mode (list items only — prose in the section is commentary,
-// ADR 0013). Approval lives durably on the task note ("## Approved
+// ADR 0013 — and only an item that starts with its kind, spend/credential/irreversible: one that names
+// no kind is commentary beside an exact "None", else a plan-blocked re-plan, never gate-pending, p59-2,
+// ADR 0013's 2026-12-03 amendment). Approval lives durably on the task note ("## Approved
 // gates", passed in as task.approvedGates), so re-dispatches never re-ask those exact gates.
 const GATED_INPUTS_CHECK = `Gated inputs (hard rule — ADR 0008): BEFORE any gated action, identify every human authorisation this
 task needs — API spend (a hard cap is mandatory), credentials, or an irreversible action. If the task
@@ -928,9 +930,23 @@ const REVIEW_READS_DIFF = `Judge every hunk of the diff itself: the PR body and 
 // Gated inputs heading inside the section, at any ##–#### level (chorus-rollout-2026-10-06: "## Gated inputs"
 // then "### Gated inputs" / "None" read as no declaration and plan-blocked an approved plan) — is the
 // same section, not its end: parsing carries on, so the None counts and no gate on either side drops.
+// A top-level item is a gate only when its text starts with a gate kind (GATE_KIND: `spend:`, `credential:` or
+// `irreversible:`), an allowlist (p59-2, ADR 0013's 2026-12-03 amendment; live 2026-11-28: a retry plan's feedback map,
+// `- **Round 1**` to `- **Round 3**` after an exact None, paused p47-16 gate-pending with nothing to sign). A top-level
+// item that names no kind is never a gate: beside an exact "None" it is commentary (dropped), otherwise the declaration
+// is unparseable and parseGatedInputs returns null, so the approve path fails closed to plan-blocked (a re-plan), never
+// gate-pending. The one exception: a kindless item that restates a line of the note's "## Approved gates" (`approved`,
+// matched by normalizeGate) is that signed gate, so "restate approved gates verbatim" never loops a task.
+// readGatedInputs is the one reader of the section; parseGatedInputs applies the rule to it, and the plan judge's
+// pricing (gatePricingBlock) and bounce (gateBounceOf) read its kinded items alone (kindedGates), never approvals.
 const GATED_HEADING = /^#{2,4}\s+gated inputs\b/i
-// A list item's text that names a gate kind: at column 1 it is always a declaration (ADR 0038).
+// A list item's text that names a gate kind: at column 1 it is always a declaration (ADR 0038), and at the top level
+// only a kinded item is a gate (p59-2). gated_inputs.py's names_kind is its Python reading (tests/gated-inputs.test.mjs).
 const GATE_KIND = /^(?:spend|credential|irreversible)\s*:/i
+// The one exception to "every top-level Gated inputs bullet starts with its kind" (p59-2), told to the planner, the plan
+// reviser and the plan judge in this one shared clause so the three cannot drift. Static: it renders no
+// task.approvedGates, so a signed-gate resume replays byte-identical prompts (approved-gates-resume.test.mjs).
+const APPROVED_GATE_RESTATED = 'except a bullet that restates, verbatim and without its "(approved …)" annotation, a line of the task note\'s "## Approved gates"'
 // A line's leading whitespace in columns: a space adds 1, a tab advances to the next multiple of 4.
 function col(raw) {
   let c = 0
@@ -941,11 +957,16 @@ function col(raw) {
   }
   return c
 }
-function parseGatedInputs(planText) {
+// The section as read: null when it is missing, else { items: [{ text, kind }], none } in document order, each item's
+// text its marker stripped and its soft-wraps rejoined, kind whether that text starts with a gate kind (GATE_KIND), and
+// none whether an exact "None" stands anywhere in it. The column, soft-wrap, doubled-heading and underGate rules above
+// are this reader's: underGate is set by any non-empty column-0 item, kinded or not, so a one-space item under a
+// kindless column-0 item is still its sub-bullet.
+function readGatedInputs(planText) {
   const lines = (planText || '').split('\n')
   const start = lines.findIndex((l) => GATED_HEADING.test(l.trim()))
   if (start === -1) return null
-  const out = []
+  const items = []
   let sawNone = false
   let open = false // the previous consumed line was a gate (or its wrap) — continuation may attach
   let underGate = false // the last column-0 declaration was a real gate — a column-1 unlabelled item is its commentary
@@ -961,17 +982,56 @@ function parseGatedInputs(planText) {
     if (m && !nested) { // top-level list item — a declaration (or an explicit None)
       const bare = m[1].trim()
       if (/^none\.?$/i.test(bare)) { sawNone = true; open = false; if (c === 0) underGate = false; continue }
-      if (bare) { out.push(bare); open = true } else open = false
+      if (bare) { items.push({ text: bare, kind: GATE_KIND.test(bare) }); open = true } else open = false
       if (c === 0) underGate = !!bare // a column-1 declaration never sets (or clears) it
       continue
     }
-    if (!m && c >= 2 && open) { out[out.length - 1] += ' ' + line; continue } // soft-wrap — keep the cap
+    if (!m && c >= 2 && open) { items[items.length - 1].text += ' ' + line; continue } // soft-wrap — keep the cap
     // everything else — prose, footnotes, nested sub-bullets — is commentary, never a gate
     if (/^none\.?$/i.test(line)) sawNone = true
     if (!m && c === 0) underGate = false // column-0 prose (or a bare None) ends "under a gate"
     open = false
   }
-  return out.length || sawNone ? out : null // no items, no exact None — fail closed, same as missing
+  return { items, none: sawNone }
+}
+
+// The read section under the kind rule (p59-2), with `approved` (task.approvedGates, or nothing): { declared, stray,
+// dropped }. declared is null when the section is missing, holds no item and no exact None (today's rule), or holds a
+// top-level item that names no kind and no approval signs while no exact None stands (stray: those items' text); else
+// the kinded items plus each kindless item an approval signs, in order, and dropped the kindless items an exact None
+// makes commentary (no approval counted among them).
+function gatedOf(read, approved) {
+  if (read === null) return { declared: null, stray: [], dropped: [] }
+  if (!read.items.length && !read.none) return { declared: null, stray: [], dropped: [] } // no items, no exact None
+  const signed = new Set((approved || []).map(normalizeGate))
+  const isSigned = (i) => signed.has(normalizeGate(i.text))
+  const kindless = read.items.filter((i) => !i.kind && !isSigned(i)).map((i) => i.text)
+  if (kindless.length && !read.none) return { declared: null, stray: kindless, dropped: [] }
+  return { declared: read.items.filter((i) => i.kind || isSigned(i)).map((i) => i.text), stray: [], dropped: kindless }
+}
+
+// The declared gates (null fails closed upstream to plan-blocked, same as a missing section), else [] for an explicit
+// "None" (its kindless neighbours commentary) or the declared gate lines (markers stripped, wraps rejoined): exactly
+// the reading settle (planLoop) applies, gatedOf over readGatedInputs, whose stray and dropped items settle also needs
+// for its diagnosis and its log line. The one-call form the parser tests read (prompt-invariants, gated-inputs).
+function parseGatedInputs(planText, approved) {
+  return gatedOf(readGatedInputs(planText), approved).declared
+}
+
+// The section's kinded items alone, in order ([] when it is missing): what the plan judge prices and a bounce names. It
+// reads no approval, so a signed-gate resume replays the pricing fragment and the bounce identically.
+function kindedGates(planText) {
+  const read = readGatedInputs(planText)
+  return read ? read.items.filter((i) => i.kind).map((i) => i.text) : []
+}
+
+// The plan-blocked diagnosis for top-level bullets that name no gate kind with no exact None beside them (p59-2): every
+// remedy, then the bullets, one line each, cut at 120 characters, the first 5, then `(+N more)`.
+function strayGateDiagnosis(stray) {
+  const shown = stray.slice(0, 5).map((s) => '- ' + cutEcho(flattenLine(s), 120))
+  if (stray.length > 5) shown.push(`(+${stray.length - 5} more)`)
+  return 'plan was approved with a top-level "### Gated inputs" bullet that names no gate kind, and no exact "None" stands — a gate starts "spend:", "credential:" or "irreversible:" (a line of the note\'s "## Approved gates" restated verbatim is the one exception); how a spend splits is nested two or more spaces under its gate, never a bullet of its own; a plan with no gate says exactly "None"; and a feedback map or any other list goes directly under the "Planned on:" line, never under "### Gated inputs" (fail-closed, ADR 0008, ADR 0013) — re-plan. The bullets:\n'
+    + shown.join('\n')
 }
 
 // A gate matches an approval on normalized text (whitespace-collapsed, case-insensitive, any
@@ -1042,13 +1102,14 @@ function touchedOf(a) {
 
 // The plan judge's pricing fragment, rendered into planJudgePrompt right after its Gated inputs bullet: '' without a
 // usable pricer or with no parsed spend gate (so the prompt is byte-identical), else this text with its own leading
-// "\n\n". The gates are the engine's parse of the plan text, never task.approvedGates; each goes on stdin through a
-// quoted heredoc, where `$` and backticks stay literal (a gate starts with its kind, so it is never `EOF`).
+// "\n\n". The gates are the engine's parse of the plan text (its kinded items, kindedGates: the same set and order as
+// before p59-2 for every plan), never task.approvedGates; each goes on stdin through a quoted heredoc, where `$` and
+// backticks stay literal (a gate starts with its kind, so it is never `EOF`).
 // p46-5 (G-scope): "never as a shell argument" says why (what the shell would expand).
 function gatePricingBlock(a, planText) {
   const pricer = pricerOf(a)
   if (!pricer) return ''
-  const gates = spendGates(parseGatedInputs(planText))
+  const gates = spendGates(kindedGates(planText))
   if (!gates.length) return ''
   const blocks = gates.map((g) => "```bash\npython3 -I '" + pricer + "' exposure - <<'EOF'\n" + g + '\nEOF\n```').join('\n')
   return `
@@ -1813,7 +1874,15 @@ Steps:
                           regardless of config or continuous mode (ADR 0008). If the task note carries a
                           "## Approved gates" section, restate each still-needed approved gate VERBATIM as
                           a bullet (without its "(approved …)" annotation) — restated approved gates do not
-                          re-pause; only NEW gates do.)
+                          re-pause; only NEW gates do. This is the plan's LAST section and nothing follows
+                          its bullets (or its "None"): every top-level (column-0) bullet in it starts with
+                          its kind ("spend:", "credential:" or "irreversible:"),
+                          ${APPROVED_GATE_RESTATED};
+                          sub-bullets nested under a gate stay as they are and take no kind. A top-level
+                          bullet that names no kind is never a gate, and a plan that holds one without an
+                          exact "None" is sent back for a re-plan. A map of how you answered prior feedback,
+                          and any other list or note, goes directly under the "Planned on:" line(s), before
+                          "### Files to modify" (it may carry its own heading there), never after this section.)
 4. Return your structured result: ready=true with the full plan text in \`plan\`, blocked=false, blockerCause="".
 
 If during investigation you find the task is fundamentally malformed (impossible, contradicts a committed
@@ -1859,7 +1928,14 @@ Check, against the task brief:
   "- irreversible: …")? A missing section, a spend gate without a cap, or non-bullet prose in the section
   (the engine reads only list lines — a gate written as prose is rejected) is an automatic "changes"
   (ADR 0008). Nested sub-bullets under a gate are commentary (how a spend splits) and are allowed; an
-  indented bullet is never a gate. Also flag a gate the brief implies but the plan omits.${gatePricingBlock(a, planText)}
+  indented bullet is never a gate. Read the section to its end (the next heading, or the end of the plan):
+  every top-level bullet in it must start with its kind ("spend:", "credential:" or "irreversible:"),
+  ${APPROVED_GATE_RESTATED}
+  (check the note: a signed line keeps the wording it was signed in, and adding a kind to it would make a new
+  gate). Any other top-level bullet that names no kind, and any list beside an exact "None" (a feedback map,
+  notes), is an automatic "changes" that asks for the fix that fits: a gate declared with its kind, a spend's
+  split nested two or more spaces under its gate, or a feedback map or any other list moved directly under the
+  "Planned on:" line. Also flag a gate the brief implies but the plan omits.${gatePricingBlock(a, planText)}
 
 ${TASK_TREE_RULE}
 
@@ -1915,6 +1991,12 @@ attached\` line the setup printed and any \`tree NOT refreshed:\` line your prio
 (Files to modify / Test strategy / Sibling-site check / Caller-wiring / Edge cases / Risks /
 Gated inputs — bullets only: declare spend as one line \`- spend: <what> — cap N USD\` whose Cap holds
 the whole spend (its split in nested sub-bullets), credentials, irreversible actions, or exactly "None").
+Gated inputs stays the plan's LAST section and nothing follows its bullets (or its "None"): every top-level
+(column-0) bullet in it starts with its kind ("spend:", "credential:" or "irreversible:"),
+${APPROVED_GATE_RESTATED},
+and sub-bullets nested under a gate stay as they are; the map of how this revision answers each feedback
+bullet, and any other list or note, goes directly under the "Planned on:" line(s), before the first required
+sub-section, never after Gated inputs.
 Return ready=true with the rewritten plan in \`plan\`. If you discover the task is unrecoverable, return
 ready=false, blocked=true, blockerCause="<one line>".`
 }
@@ -3095,16 +3177,24 @@ async function planLoop(task, st, a) {
     // Gated inputs (ADR 0008): a declared gate always pauses for a human — regardless of
     // plan_approval config or continuous mode. Gates already approved on the note
     // (task.approvedGates) are skipped, so re-dispatches never re-ask those exact gates.
-    const declared = parseGatedInputs(plan.plan)
+    // Only a top-level item that starts with its kind is a gate (p59-2): a kindless one an
+    // approval signs is that signed gate; any other is commentary beside an exact "None",
+    // else the declaration fails closed below.
+    const gated = gatedOf(readGatedInputs(plan.plan), task.approvedGates)
+    const declared = gated.declared
     if (declared === null) {
       // The judge approved a plan WITHOUT the required section, or with a section carrying no
-      // parseable declaration — no list items, no "None" (its checklist forbids both, ADR 0013).
+      // parseable declaration — no list items, no "None" (its checklist forbids both, ADR 0013),
+      // or a top-level bullet that names no gate kind with no exact "None" beside it (p59-2).
       // Fail closed — but to plan-blocked, not gate-pending: there is nothing concrete for a
       // human to sign, and a re-plan under the current prompt self-heals with a declaration.
       return {
         task, blocked: true, status: 'plan-blocked', planRoundsUsed: at,
-        blockerDiagnosis: 'plan was approved without a parseable "### Gated inputs" section — gates must be markdown bullets ("- spend/credential/irreversible: …") or exactly "None" (fail-closed, ADR 0008) — re-plan and declare each gate as a bullet or an explicit "None"',
+        blockerDiagnosis: gated.stray.length ? strayGateDiagnosis(gated.stray) : 'plan was approved without a parseable "### Gated inputs" section — gates must be markdown bullets ("- spend/credential/irreversible: …") or exactly "None" (fail-closed, ADR 0008) — re-plan and declare each gate as a bullet or an explicit "None"',
       }
+    }
+    if (gated.dropped.length) {
+      log(`plan-gate:${task.slug}: ${gated.dropped.length} bullet(s) under "### Gated inputs" name no gate kind beside an exact "None" — read as commentary, never a gate (ADR 0013)`)
     }
     const gates = unapprovedGates(declared, task.approvedGates)
     if (gates.length) {
@@ -3151,7 +3241,7 @@ async function planLoop(task, st, a) {
     // `## Gate bounce (awaiting sign-off)`: while it stands, `approve-gates --standing` signs nothing on the note and
     // asks, so a gate the judge flagged never reaches the standing approval's signature, even one the judge wrongly
     // called unpriceable.
-    const bounce = gateBounceOf(a, verdict, parseGatedInputs(plan.plan))
+    const bounce = gateBounceOf(a, verdict, kindedGates(plan.plan))
     if (bounce && (gateBounced || round === task.maxPlanRounds)) {
       log(`plan-judge:${task.slug} r${round}: gate format only (${gateBounced ? 'bounced once already' : 'the last plan round'}) — the gates go to sign-off (ADR 0038)`)
       return settle(round, bounceNote(round, verdict, gateBounced, bounce), verdict)

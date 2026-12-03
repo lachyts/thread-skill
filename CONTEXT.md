@@ -1619,7 +1619,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   supply; the decision must be written into the note before re-dispatch.
   _Avoid_: manual block, human block.
 - **Gated input** — a human authorisation a task's plan declares up front
-  (API spend with a cap, credentials, an irreversible action). Sets its task
+  (API spend with a cap, credentials, an irreversible action), each a bullet
+  that starts with its kind: a bullet naming none of `spend:`, `credential:`
+  or `irreversible:` is never a new one (ADR 0013, p59-2). Sets its task
   aside for sign-off, never the rollout (ADR 0008, ADR 0034). Once signed, the task
   resumes its gate-pending call on the signed plan while the lead holds its
   handle; a stop at Integration rejoins the Integration queue; otherwise it

@@ -60,6 +60,8 @@
 //   metered_proof and approved_spend_gates; metered_spend's service match in any spelling (never `Cartesian` for
 //   `Cartesia`), one gate for two services named once, and its two whys; the annotation (brackets, the 80-character
 //   cut, stripped like any sign-off); and schedule § 7's metered-key Planner example coupled to the reader.
+// - p59-2 (a plan bullet naming no gate kind never pauses a task): names_kind and the engine's GATE_KIND agree on a
+//   pending line with its marker stripped, over a fixed list, and the one place they differ (a leftover marker) is named.
 //
 // Hermetic: python3 -I -B (no bytecode next to the module), THREAD_EVENTS_DIR in temp (reconcile-rollout.py is only
 // imported, never run), and every sweep CLI spawn under a temp HOME. It writes only under mktemp dirs; test 7 of p39-3
@@ -1827,6 +1829,27 @@ test('p56-3 the unsigned hold: the gate line round trip, no gate word of its own
   ]
   const got = py(cases.map(([, q]) => ({ op: 'hold', ...q })))
   cases.forEach(([label, , want], i) => assert.deepEqual(got[i], want, label))
+})
+
+// ---- p59-2: a pending line that names no gate kind -----------------------------------------------------------------
+
+test('p59-2 names_kind reads a gate kind as the engine\'s GATE_KIND does, on a line with its marker stripped', () => {
+  // The unit: each side's text as production hands it over, its list marker already stripped (the engine's item text
+  // after parseGatedInputs' marker match; reconcile's pending line after `re.sub(r"^[-*]\s+", "", …)`).
+  const { GATE_KIND } = loadEngine(['GATE_KIND'])
+  const rows = [['spend: x', true], ['Credential : K', true], ['irreversible: y', true], ['spend:', true],
+    ['credentials: K', false], ['the spend: x', false], ['**spend:** x', false], ['Spend - x', false], ['**Round 1**', false],
+    ['None', false], ['', false]]
+  const kinds = py(rows.map(([g]) => ({ op: 'call', fn: 'names_kind', args: [g] })))
+  rows.forEach(([g, want], i) => {
+    assert.equal(kinds[i], want, `names_kind(${JSON.stringify(g)})`)
+    assert.equal(GATE_KIND.test(g), want, `GATE_KIND(${JSON.stringify(g)})`)
+  })
+  // The one place they differ: text that still starts with a marker after production's strip reads as a kind in Python
+  // (gate_kind strips a marker itself) and as none in the engine. Python's side keeps today's ASK and the engine's side
+  // re-plans, so neither signs or drops anything.
+  const [marked] = py([{ op: 'call', fn: 'names_kind', args: ['- spend: x'] }])
+  assert.deepEqual([marked, GATE_KIND.test('- spend: x')], [true, false], 'a leftover marker: a kind in Python, none in the engine')
 })
 
 // ---- p56-6: a metered API key on file signs with its spend (ADR 0063's 2026-11-26 amendment) --------------------------
