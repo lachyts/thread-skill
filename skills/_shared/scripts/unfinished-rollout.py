@@ -526,7 +526,8 @@ for the Chorus Stage and a terminal alike. It runs in one process, never a child
 re-check, a child each, is what timed out under the 2026-11-06 start-up herd): one walk of the tasks dir (p41-2), one
 leg.py read per serial note (chain_read_of), and begin's re-check run in-process per listed chain (serial_resume_hits, the
 one copy `check --resume` runs too). It writes nothing and runs git only as the re-check does. --now (an ISO time; a
-naive one reads local) is the clock for the Capacity, Away and lease reads; default the clock's now.
+naive one reads local) is the clock for the Capacity, Away and lease reads and for each chain's read (chain_read_of's
+ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); default the clock's now.
 - On the list: each root-level serial note neither done nor dropped (one whose rows are all merged too: serial_notes
   drops it with the ceremony WARN, yet its Complete Leg still waits for a place) stamped `start: unattended`
   (reconcile-rollout.py's _start_unattended) whose chain and hold leg.py reads (an unreadable one is WARNed by
@@ -1177,15 +1178,18 @@ def chain_hold(rr, path, tasks_dir):
         return None, f"{type(e).__name__}: {e}"
 
 
-def chain_read_of(rr, path, tasks_dir):
+def chain_read_of(rr, path, tasks_dir, now=None):
     """leg.py's Chain and chain_read for one serial note, read once per process and kept in CHAINS (every verb here
     writes no note, so a second read would read the same, as the shared walk's p41-2 rule): (ctx, chain, read, None), or
-    (None, None, None, <why>) when leg.py cannot read the chain. chain_hold and `waiting` read it."""
+    (None, None, None, <why>) when leg.py cannot read the chain. chain_hold and `waiting` read it. The ctx carries
+    `now`, the verb's clock (its --now, else the clock's now at the read), as leg.py's own ctx does: a row's
+    `scheduled:` hold (leg.py's chain_now, p60-5) and leg_weight's past peaks read it. The first read in a process
+    keeps its clock, so `waiting` reads every chain with its --now before chain_hold reads one."""
     key = (os.path.realpath(path), os.path.realpath(tasks_dir))
     if key not in CHAINS:
         leg = load_leg(rr)
         ctx = SimpleNamespace(rollout=path, tasks=tasks_dir, vault=tasks_dir.parent.parent, slug=path.stem,
-                              archived=False)
+                              archived=False, now=now or datetime.now().astimezone())
         try:
             chain = leg.Chain(ctx)
             CHAINS[key] = (ctx, chain, leg.chain_read(ctx, chain), None)
@@ -2827,14 +2831,14 @@ def budget_room(rr, count_room, free_w, empty) -> int:
     return max(room, 1) if empty and count_room > 0 else room
 
 
-def first_leg_fits(rr, ctx, chain, restart, free_w, now) -> bool:
+def first_leg_fits(rr, ctx, chain, restart, free_w) -> bool:
     """Whether a listed chain's next Leg fits `free_w` (the budget less the Weights running) by the Weight its first
     claim holds (p57-6), as leg.py's capacity_gate admits it once its session is counted: per part the larger of its
-    row's Weight (leg.py's leg_weight, its past peaks read at `now`, the verb's clock: chain_read_of's ctx carries
-    none) and WEIGHT_BUILT_IN (its session's), the built-in alone for a Leg that works no row (a Complete Leg's)."""
+    row's Weight (leg.py's leg_weight, its past peaks read at the ctx's `now`, the verb's clock: chain_read_of's) and
+    WEIGHT_BUILT_IN (its session's), the built-in alone for a Leg that works no row (a Complete Leg's)."""
     leg = load_leg(rr)
     row = next((x for x in chain.rows if x.slug == restart["task"]), None) if restart["task"] else None
-    w = leg.leg_weight(SimpleNamespace(**vars(ctx), now=now), row, chain) if row is not None else rr.WEIGHT_BUILT_IN
+    w = leg.leg_weight(ctx, row, chain) if row is not None else rr.WEIGHT_BUILT_IN
     need = {p: max(w[p], rr.WEIGHT_BUILT_IN[p]) for p in rr.WEIGHT_PARTS}
     return rr._room_fits(rr.WEIGHT_ZERO, need, free_w)
 
@@ -2856,7 +2860,7 @@ def cmd_waiting(args, rr) -> int:
     for path, note, where in notes:
         if where != "root" or rr._status(note) in CLOSED or rr._shape(note) != "serial":
             continue
-        ctx, chain, read, _why = chain_read_of(rr, path, tasks_dir)
+        ctx, chain, read, _why = chain_read_of(rr, path, tasks_dir, now)
         if read is not None:
             chains.append((path, ctx, chain, read))
 
@@ -2901,7 +2905,7 @@ def cmd_waiting(args, rr) -> int:
                for k, (_key, slug, held_by, r, _ctx, _chain) in enumerate(listed, 1)]
     # While the budget admits, next also fits its next Leg's Weight (p57-6), but on a Mac with nothing running.
     fits = (lambda ctx, chain, r: True) if free_w is None or running == 0 else \
-        (lambda ctx, chain, r: first_leg_fits(rr, ctx, chain, r, free_w, now))
+        (lambda ctx, chain, r: first_leg_fits(rr, ctx, chain, r, free_w))
     nxt = next((slug for _key, slug, held_by, r, ctx, chain in listed if held_by is None and fits(ctx, chain, r)),
                None) if room > 0 else None
     leads = lead_rows(rr, notes, warns)

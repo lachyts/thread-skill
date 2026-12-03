@@ -503,6 +503,10 @@ ok "$(q "$J" "[d['start'], $holds, d['halt']]")" '[[],{"a":"scheduled 2026-10-04
   "next: with only the dated task left the halt stays null, never stuck"
 J=$(HOME="$EH" python3 "$SCRIPT" next --rollout "$D/ro.md" --tasks-dir "$D" --now 2026-10-03T14:30:00Z --dry-run)
 ok "$(q "$J" "[d['start'], d['hold']]")" '[["a"],[]]' "next: on its Melbourne date the task starts"
+setkey c status blocked
+J=$(nxt --dry-run)
+ok "$(q "$J" "[d['start'], $holds, d['halt']]")" '[[],{"a":"scheduled 2026-10-04"},"stuck"]' \
+  "next: beside a set-aside task the dated one hides nothing: the halt is stuck"
 scen halt-awaiting
 mkro $'- [[a]]\n- [[b]]'
 mkt a review 'pr: https://github.com/o/r/pull/1'; mkt b open 'depends-on: [[a]]'

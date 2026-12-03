@@ -61,7 +61,7 @@ Run `leg.py next`, and act on its `action`:
   6. Otherwise: `next`, and the loop again.
 - `handoff` (five fresh claims, or the next row opens in another launch: a Leg boundary) → § Close with `--outcome handoff`.
 - `complete` → § Complete.
-- `stuck` (only set-aside tasks and their held dependants are left, rows their `scheduled:` date holds aside: those still start on their date) → § Close with `--outcome stuck`.
+- `stuck` (only set-aside tasks and their held dependants are left, besides rows only a `scheduled:` date holds, which still start on their date) → § Close with `--outcome stuck`.
 - `idle` (p60-5: no row is claimable today, but a row only its `scheduled:` date holds is left, `scheduled <date>` in `held`, and no row is set aside; `until` is the earliest such date) → § Close with `--outcome idle`, never `stuck`: such a row is never set aside and nothing needs you for it, so its status line is `done reason="idle until <date>"` (§ Report). The chain then reads `idle`, off the Waiting list, until that date in Melbourne; from it, a chain stamped `start: unattended` is listed again and the Stage opens the next Leg, and otherwise `/thread:execute [[<rollout>]]` on or after that date (the Backlog orient's start included) begins it.
 
 After every `done`, run `leg.py land` (**Land**), then `next`; run `next` again after every `set-aside`.

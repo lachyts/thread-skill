@@ -3,8 +3,10 @@
 #   S1  a chain with one row scheduled tomorrow (Melbourne) and one free row: next claims the free row and reports the
 #       held one `scheduled <date>`; with only the dated row left, next is `idle` (never `stuck`), close --outcome idle
 #       logs `chain idle until <date>` with a `done` status line and no needs-you item, and status reads the chain `idle`;
-#       once the injected clock reaches that date in Melbourne (still the day before in UTC) the chain reads `ready` and
-#       Leg 2 claims the row. Nothing is set aside.
+#       on a `start: unattended` copy, unfinished-rollout.py `waiting --now` leaves the idle chain off the Waiting list
+#       the day before and lists it on the date (its --now reaches each chain's read); once the injected clock reaches
+#       that date in Melbourne (still the day before in UTC) the chain reads `ready` and Leg 2 claims the row. Nothing
+#       is set aside.
 #   S2  a set-aside row beside a dated row: next is `stuck` (the set-aside is his), never `idle`.
 # Temp vault only (a vault-only chain, `chain_copies: []`); HOME, the lock dirs and the Run record are temp; --now and
 # --session pinned. Fast tier: about 5 s locally. bash 3.2-compatible (macOS).
@@ -16,6 +18,7 @@ unset $(git rev-parse --local-env-vars)
 unset CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID XDG_STATE_HOME THREAD_LEG_LOCK_TIMEOUT
 root=$(pwd -P)
 LEG="$root/skills/execute/scripts/leg.py"
+UR="$root/skills/_shared/scripts/unfinished-rollout.py"
 
 TMP=$(mktemp -d) || { echo 'FAIL - mktemp'; exit 1; }
 TMP=$(cd "$TMP" && pwd -P)
@@ -79,6 +82,15 @@ ok "$(grep -c 'Leg 1 closed: chain idle until 2026-10-21' "$T/$RO.md")" 1 "S1: â
 leg status
 ok "$(q '[d["chain"], d["restart"], [r["held"] for r in d["rows"]]]')" "['idle', None, ['scheduled 2026-10-21', None]]" \
   "S1: status reads the chain idle, with no restart and the row's hold"
+# The Waiting list reads the idle chain at its own --now, never the wall clock: a `start: unattended` copy of the vault.
+U="$TMP/uvault/Work/Tasks"; mkdir -p "$U"; cp "$T"/*.md "$U"/
+python3 -c 'import sys; p = sys.argv[1]; s = open(p).read()
+open(p, "w").write(s.replace("shape: serial\n", "shape: serial\nstart: unattended\n", 1))' "$U/$RO.md"
+waiting() { out=$(cd "$F" && python3 "$UR" waiting --now "$1" --tasks-dir "$U" 2>"$TMP/err"); rc=$?; }
+waiting "$NOW"
+ok "$rc|$(q '[w["slug"] for w in d["waiting"]]')" "0|[]" "S1: the Waiting list leaves the idle chain off the day before"
+waiting 2026-10-20T14:00+00:00
+ok "$rc|$(q '[w["slug"] for w in d["waiting"]]')" "0|['$RO']" "S1: â€¦ and lists it on its Melbourne date"
 # 2026-10-20T14:00Z is 01:00 on the 21st in Melbourne: the date has come there, though UTC still reads the 20th.
 LNOW=2026-10-20T14:00+00:00 leg status
 ok "$(q '[d["chain"], d["restart"]["task"], d["rows"][0]["held"]]')" "['ready', 't1', None]" \

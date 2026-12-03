@@ -168,7 +168,8 @@ Subcommands:
               A scheduled date (p60-5; _scheduled_hold): a queued row whose dependencies are met and whose note's
               `scheduled:` is after today in Melbourne reads `scheduled <YYYY-MM-DD>` and is no candidate, as a
               dependency's hold is not; from that date it starts as any row. It is never set aside, and while one is
-              held it hides only the "awaiting-sign-off" and "stuck" verdicts (`halt` stays null: the lead waits).
+              held and no task is set aside it hides only the "awaiting-sign-off" and "stuck" verdicts (`halt` stays
+              null: the lead waits); beside a set-aside task those verdicts read as ever.
               A PR hold (Hold until, below; --gh-bin, default `gh`): `holdUntil` lists each hold this call read, the
               rollout's first, then the tasks' in rank order, as {note, scope: rollout|task, pr, url, state, error, held,
               waits: merge|you|null, cleared}, and is [] with gh never called when no note it reads carries one (every
@@ -9070,9 +9071,11 @@ def cmd_next(args) -> int:
     # halts sit above this list and are never hidden.
     catch_up_held = any(why.startswith(CATCH_UP_WAIT_PREFIX) for _, why in holds)
     # Nor does a row its `scheduled:` date holds (p60-5): it starts on that date by itself, so it hides only the `stuck`
-    # and `awaiting-sign-off` verdicts below (never a lane, pause or PR-hold verdict, which a date can hide for days):
-    # the lead waits (§ 4.5 step 1.6) and the set-aside items stay listed, his as ever.
-    scheduled_held = any(why.startswith(SCHEDULED_PREFIX) for _, why in holds)
+    # and `awaiting-sign-off` verdicts below (never a lane, pause or PR-hold verdict, which a date can hide for days),
+    # and only while no task is set aside: the lead waits (§ 4.5 step 1.6). A set-aside task is his, so beside one the
+    # verdict is `stuck` or `awaiting-sign-off` as ever (leg.py's `idle` reads the same), and the dated row still
+    # starts on its date once the rollout runs again.
+    scheduled_held = any(why.startswith(SCHEDULED_PREFIX) for _, why in holds) and not by_state.get("set-aside")
     if whole:
         halt = "git-env"
     elif main_red:
