@@ -4,6 +4,7 @@
 
 Verifier: `THREAD_SKIP_SLOW=1 make test-fast`
 Completion verifier: `make test`
+Named re-run: `bash tests/run.sh --only {tests}`
 Tests: one test file, hermetic: `bash tests/run.sh --only <test file>...`
 
 `make test-fast` is the fast tier: the always-run checks, then only the test files the diff reaches. That reach is

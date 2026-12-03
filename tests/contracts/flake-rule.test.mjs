@@ -19,6 +19,14 @@
 //   the Verification checklist names the line;
 // - CONTEXT.md's **Flake** entry reads the diff by test file, the named re-run first, one follow-up per test and the
 //   twice rule, and a **Named re-run** entry exists.
+// p59-3 (ADR 0050's 2026-12-03 amendment): schedule's baseline capture confirms a red alone before it stops. The scripts
+// are pinned by tests/baseline-capture.test.sh (B0b, B8-B12), skills/execute/tests/reconcile-rollout-flake.test.sh
+// (R14-R16), tests/lead-integrate.test.sh (C68) and tests/verify-slot-heat.test.sh (L9). This file pins the prose:
+// - schedule step 2.5's named re-run paragraph and CONTEXT.md's **Named re-run** entry state the contract (the capture
+//   hands the command one test file; it must exit non-zero when it runs nothing), and the **Flake** entry the baseline
+//   Flake (held by its file, no confirming run, no `flake` event);
+// - step 2.6 passes `--named-rerun` and routes a `flake`; step 6 runs `record-baseline` after *Check the stamped
+//   commands*, never a stop; the Scope paragraph names the capture's `main-<pid>.alone.json` and record-baseline's write.
 // One pure function, check(files), over { key: text }: the real files and the controls run through it, and each
 // control mutates one real file in memory and must fail with exactly its rule. Reads files only.
 import { test } from 'node:test'
@@ -101,7 +109,10 @@ function check(f) {
   need('schedule-detect', s25.includes('**The named re-run (ADR 0050, p29-9).**') && s25.includes('a `Named re-run: \\`<cmd>\\`` line') &&
     s25.includes('print it beside the verifier') && s25.includes("`reconcile-rollout.py`'s `_named_rerun`") &&
     s25.includes('`{tests}` exactly once') && s25.includes('never stored') &&
-    s25.includes('A `shape: serial` note never carries it: a Leg runs no Integration'))
+    s25.includes('A `shape: serial` note never carries it: a Leg runs no Integration') &&
+    // p59-3: the contract step 2.6's capture holds the same command to
+    s25.includes("Step 2.6's baseline capture hands this same command one test file in `{tests}`, never a test id") &&
+    s25.includes('exit non-zero when it runs nothing') && s25.includes("the harness's `<file>: ok (<N>s)` line"))
   need('schedule-stamp', s6s.includes("- The `# named_rerun:` line — when step 2.5 stored the project's `Named re-run:`, replace the whole line") &&
     s6s.includes('`named_rerun: "<cmd>"`, on one line, always quoted'))
   const VT = 'reconcile-rollout.py verify-timeout --rollout ~/repos/obsidian/Work/Tasks/<this-slug>.md'
@@ -110,17 +121,35 @@ function check(f) {
     before(s6s, 'engine-snapshot.py adopt --rollout', VT))
   need('schedule-checklist', ver.includes("a `named_rerun:` line, commented out unless step 2.5 stored the project's `Named re-run:`") &&
     ver.includes('prints as its `namedRerun`'))
+  // p59-3: the capture's alone re-run in step 2.6, its Flakes logged at step 6, and both in the Scope paragraph
+  const s26 = collapse(section(sch, /^### 2\.6\. /) ?? '')
+  const scope = collapse(section(sch, /^## Scope/) ?? '')
+  need('schedule-capture', s26.includes("--bootstrap '<env_bootstrap>' --named-rerun '<named re-run>'") &&
+    s26.includes("only when step 2.5 stored the project's `Named re-run:`, none otherwise") &&
+    s26.includes('- **`flake`** (p59-3:') && s26.includes('its `stop` is null, so it goes on') &&
+    s26.includes('the alone re-run came first') && s26.includes('ending at the first one red again') &&
+    before(s26, '- **`flake`**', '- **`unnamed`**'))
+  const RB = 'reconcile-rollout.py record-baseline --rollout ~/repos/obsidian/Work/Tasks/<this-slug>.md --sha <the JSON\'s sha> --flake <file>'
+  need('schedule-record-baseline', s6s.includes('**Log the baseline\'s Flakes (p59-3).**') && s6s.includes(RB) &&
+    s6s.includes('A non-zero exit is a `WARN:` for step 8\'s checklist, never a stop') &&
+    s6s.includes('right after *Check the stamped commands* run') && before(s6s, 'engine-snapshot.py adopt --rollout', RB))
+  need('schedule-scope', scope.includes('up to 5 failed test files once more alone in that tree and slot') &&
+    scope.includes('log, rc and `main-<pid>.alone.json` record') &&
+    scope.includes("step 6's `reconcile-rollout.py record-baseline`, run only after a `flake` capture, writes only the `## Flake log`"))
 
   // CONTEXT.md
   const flake = entry(f.context, '- **Flake** —')
   const nr = entry(f.context, '- **Named re-run** —')
   need('context-flake', flake.includes('"Outside the diff" is read by test file') && flake.includes('The named re-run comes first') &&
-    flake.includes('one follow-up per (repo, test); a test logged as a Flake twice is the repo\'s to fix'))
-  need('context-named', nr.includes('`named_rerun:`') && nr.includes("the repo's own test runner"))
+    flake.includes('one follow-up per (repo, test); a test logged as a Flake twice is the repo\'s to fix') &&
+    flake.includes("A test file red in schedule's baseline capture and green alone on the same tree") &&
+    flake.includes('held in the baseline by its file, with no confirming run and no `flake` event'))
+  need('context-named', nr.includes('`named_rerun:`') && nr.includes("the repo's own test runner") &&
+    nr.includes('one test file, never a test id') && nr.includes('exit non-zero when it runs nothing'))
   return bad
 }
 
-test('the Flake rule (p29-9): the verify line, record-verify after the check, § 3, § 6, the Don\'t, the template, schedule, CONTEXT.md', () => {
+test('the Flake rule (p29-9, p59-3): the verify line, record-verify after the check, § 3, § 6, the Don\'t, the template, schedule, CONTEXT.md', () => {
   assert.deepEqual(check(real), [])
 })
 
@@ -233,4 +262,15 @@ test('control: CONTEXT.md without the Named re-run entry, or a Flake read by tes
   const end = ctx.indexOf('\n- **', start + 1)
   only({ ...real, context: ctx.slice(0, start) + ctx.slice(end + 1) }, 'context-named', 'no entry')
   only({ ...real, context: ctx.replace('"Outside the diff" is read by test file', '"Outside the diff" is read by test name') }, 'context-flake', 'by name')
+})
+
+test('control (p59-3): the named re-run\'s contract dropped, or a capture that never confirms alone, fails its rule', () => {
+  only(sch(' so the command must run that file and exit non-zero when it runs nothing.', '.'), 'schedule-detect', 'no contract')
+  only({ ...real, context: real.context.replace('must run that file and exit non-zero when it runs nothing', 'may run anything') },
+    'context-named', 'no contract in the glossary')
+  only(sch(" --named-rerun '<named re-run>'\n", '\n'), 'schedule-capture', 'no --named-rerun on the launch line')
+  const rb = real.schedule.split('\n').find((l) => l.startsWith('**Log the baseline\'s Flakes (p59-3).**'))
+  assert.ok(rb, 'the record-baseline paragraph')
+  only(sch(rb + '\n', ''), 'schedule-record-baseline', 'dropped')
+  only(sch('log, rc and `main-<pid>.alone.json` record', 'log and rc'), 'schedule-scope', 'the record unnamed')
 })

@@ -28,9 +28,20 @@
 #       _fold_flakes table: one file's one case folds into its least line, whatever the order listed, at each sha, an
 #       exact repeat adding nothing; distinct case ids, files, pytest ids and a file against none never fold. A folded
 #       line whose Flake's follow-up could not be written says (not logged).
+# The alone check (p59-3, ADR 0050's 2026-12-03 amendment): schedule's baseline capture confirms a red that names no test
+# id before it stops, by running each failed test file once more alone inside the same verify.
+#   R14 its pure rules: failing_suites (the final list only, the tail rule, tails dropped, a label's block and its
+#       `FAIL - ` names), section_ids (no marker), alone_plan (a row per why), alone_ran (the exact ok line) and
+#       alone_green (the one rule for "confirmed green alone").
+#   R15 lead-integrate.py verify --alone-rerun, end to end and unslotted, on one fixture repo: a file green alone, the
+#       first of two red again, too many files, a named id, a label that is no file, an exit 0 that ran nothing, a
+#       killed run, an empty command, an echoed verify section, and the three refusals. The rc is always the verifier's.
+#   R16 record-baseline: a baseline Flake's follow-up and Flake log line, the same rollout and sha again, a second
+#       rollout note on the same sha (priority high, the twice section), --dry-run, and no Run-record line.
 # Temp vault and repo only; no network. bash 3.2-compatible (macOS).
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
+export THREAD_HEAT_LEVEL=0   # R15 runs lead-integrate's verify: never the Mac's real heat
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../scripts/reconcile-rollout.py"
@@ -343,6 +354,219 @@ PY
 ok "$(printf '%s\n' "$R13PY" | sed -n 1p)" "[(None, '8b'), (None, 'C1'), ('tests/x.test.sh', '8b'), None, None, None]" "R13: _flake_case reads the case id, after one file token, and None with no case id"
 ok "$(printf '%s\n' "$R13PY" | sed -n 2p)" "[]" "R13: _fold_flakes folds one file's one case into its least line in either order, at each sha, once; distinct case ids, files, pytest ids and a file against none never fold"
 ok "$(printf '%s\n' "$R13PY" | sed -n 3p)" "1|\`$L8A\` (one test case, 8b) (not logged)|1" "R13: a folded line whose Flake's follow-up could not be written says (not logged), never [no-change]"
+
+# ---- R14 -----------------------------------------------------------------------------------------------------
+# The alone check's pure rules, each a table: a row prints only when it fails.
+echo "== r14"
+mkdir -p "$TMP/r14/tests"; for i in 1 2 3 4 5 6; do : > "$TMP/r14/tests/f$i.test.sh"; done
+R14PY=$(python3 - "$SCRIPT" "$TMP/r14" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("rr", sys.argv[1]); rr = importlib.util.module_from_spec(spec); spec.loader.exec_module(rr)
+tree = sys.argv[2]
+V, A, B = "make test: FAILED (1s)", "tests/a.test.sh", "tests/b.test.sh"
+S = lambda label, *tests: {"label": label, "tests": list(tests)}
+long = "L" * 400
+rows = [  # (name, one verifier step's own lines, failing_suites' want)
+    ("the final list only, tails dropped", [V, "  - tests/inner.test.sh", "node output", V,
+                                            "  - tests/a.test.sh (timed out after 300s)", "  - bash syntax (69 files)"],
+     [S(A), S("bash syntax")]),
+    ("no verdict line", ["boom", "  - tests/a.test.sh"], []),
+    ("an echoed inner list, then node's output", [V, "  - tests/a.test.sh", "✔ tests/x.test.mjs (1.5ms)"], []),
+    ("a list, then make's line for a kill", [V, "  - tests/a.test.sh", "make: *** [test-fast] Error 143"], []),
+    ("a list, a blank line, then make's Error 1", [V, "  - tests/a.test.sh", "", "make: *** [test-fast] Error 1", ""],
+     [S(A)]),
+    ("gmake's nested Error 1", [V, "  - tests/a.test.sh", "gmake[1]: *** [Makefile:9: test] Error 1"], [S(A)]),
+    ("a block that opens on the suite's own heading", ["tests/a.test.sh: FAILED (0s)", "== tests/a.test.sh", "== s1",
+                                                      "FAIL - A1 the thing: expected [y] got [n]", V, "  - tests/a.test.sh"],
+     [S(A, "A1 the thing")]),
+    ("a FAIL line under the next label's head is not the first label's",
+     ["tests/a.test.sh: FAILED (0s)", "tests/b.test.sh: ok (0s)", "== tests/a.test.sh", "== tests/b.test.sh",
+      "FAIL - B1 printed by a green suite: expected [y] got [n]", V, "  - tests/a.test.sh"], [S(A)]),
+    ("a label with no heading names none and still reads", ["FAIL - A1 x: expected [y] got [n]", V, "  - tests/a.test.sh"],
+     [S(A)]),
+    ("names: the first cut, a whole line, a control character, the length cap, at most three",
+     ["tests/a.test.sh: FAILED (0s)", "== tests/a.test.sh", "FAIL - N1 a: expected [y] got [x: expected [z]]",
+      "FAIL - N2 [want] not in [got]", "FAIL - N1 a: expected [q] got [r]", "FAIL - N3\tb\x1b[0m: expected [y] got [n]",
+      "FAIL - " + long, "FAIL - : expected [y] got [n]", V, "  - tests/a.test.sh"],
+     [S(A, "N1 a", "N2 [want] not in [got]", "N3 b [0m")]),
+    ("a long name is cut", ["== tests/a.test.sh", "FAIL - " + long, V, "  - tests/a.test.sh"], [S(A, "L" * rr.FLAKE_TEST_MAX)]),
+]
+print([(n, rr.failing_suites(lines)) for n, lines, want in rows if rr.failing_suites(lines) != want])
+# section_ids reads every line it is handed; _failing_ids keeps its text window (R11, R12).
+echoed = ["FAILED tests/a.py::t1 - x", "== verifier rc 1", "== verifier: y", "FAILED tests/b.py::t2 - x"]
+print(rr.section_ids(echoed), rr._failing_ids(["== verifier: make test"] + echoed))
+f = [f"tests/f{i}.test.sh" for i in range(1, 7)]
+P = lambda why, files=(), unplaced=(): {"why": why, "files": list(files), "unplaced": list(unplaced)}
+plans = [  # (name, ids, suites, rc, the re-run command, alone_plan's want)
+    ("an id", ["tests/x.py::t"], [S(f[0])], 1, "r {tests}", P("named")),
+    ("an id on a killed run", ["tests/x.py::t"], [S(f[0])], 143, "r {tests}", P("named")),
+    ("a killed run", [], [S(f[0])], 143, "r {tests}", P("killed")),
+    ("a step that died on a signal", [], [S(f[0])], -15, "r {tests}", P("killed")),
+    ("no suite", [], [], 1, "r {tests}", P("none")),
+    ("a label that is no file", [], [S(f[0]), S("fast-tier map check")], 1, "r {tests}",
+     P("unplaced", [f[0]], ["fast-tier map check"])),
+    ("a label holding a control character", [], [S("tests/f1.test.sh\tx")], 1, "r {tests}",
+     P("unplaced", [], ["tests/f1.test.sh\tx"])),
+    ("five files", [], [S(x) for x in f[:5]], 1, "r {tests}", P("", f[:5])),
+    ("six files", [], [S(x) for x in f], 1, "r {tests}", P("too-many", f)),
+    ("six files and no command", [], [S(x) for x in f], 1, "", P("too-many", f)),
+    ("no command", [], [S(f[0])], 1, "", P("no-named-rerun", [f[0]])),
+    ("one file twice", [], [S(f[0]), S("./" + f[0])], 2, "r {tests}", P("", [f[0]])),
+]
+print([(n, rr.alone_plan(i, s, tree, rc, cmd)) for n, i, s, rc, cmd, want in plans if rr.alone_plan(i, s, tree, rc, cmd) != want])
+ran = [  # (lines, alone_ran's want for tests/a.test.sh)
+    (["x", "tests/a.test.sh: ok (12s)"], True), (["tests/a.test.sh: ok (0s) and more"], False),
+    (["tests/b.test.sh: ok (0s)"], False), (["x tests/a.test.sh: ok (0s)"], False),
+    (["tests/a.test.sh: FAILED (0s)"], False), (["tests/aXtest.sh: ok (0s)"], False), ([], False),
+]
+print([lines for lines, want in ran if rr.alone_ran(lines, A) is not want])
+sha = "1" * 40
+F = lambda rc=0, ran=True, file=A: {"file": file, "rc": rc, "ran": ran, "tests": []}
+R = lambda why="", files=None, **kw: dict({"v": 1, "sha": sha, "why": why, "files": [F()] if files is None else files}, **kw)
+green = [  # (name, the record, alone_green's want)
+    ("one file", R(), True), ("two files", R(files=[F(), F(file=B)]), True),
+    ("an rc still null", R(files=[F(), F(None, False, B)]), False), ("a string rc", R(files=[F("0")]), False),
+    ("a bool rc", R(files=[F(False)]), False), ("a float rc", R(files=[F(0.0)]), False),
+    ("a timeout", R(files=[F("timeout")]), False), ("a red rc", R(files=[F(1)]), False),
+    ("ran false", R(files=[F(0, False)]), False), ("ran not a bool", R(files=[F(0, 1)]), False),
+    ("no file", R(files=[]), False), ("an unnamed file", R(files=[F(file="")]), False),
+    ("a file that is no dict", R(files=["tests/a.test.sh"]), False), ("another sha", R(sha="2" * 40), False),
+    ("a cut check", R("signal"), False), ("red again", R("red-again"), False), ("not v 1", R(v=2), False),
+    ("no record", None, False), ("a list", [R()], False),
+]
+print([n for n, rec, want in green if rr.alone_green(rec, sha) is not want], rr.alone_green(R(sha=None), None))
+PY
+)
+ok "$(printf '%s\n' "$R14PY" | sed -n 1p)" "[]" "R14: failing_suites reads only the final list at the output's tail, drops a label's tails, and names a label's block's FAIL lines"
+ok "$(printf '%s\n' "$R14PY" | sed -n 2p)" "['tests/a.py::t1', 'tests/b.py::t2'] ['tests/b.py::t2']" "R14: section_ids reads every line it is handed, past an echoed marker; _failing_ids keeps its window"
+ok "$(printf '%s\n' "$R14PY" | sed -n 3p)" "[]" "R14: alone_plan, a row per why: named, killed, none, unplaced, five files a go and six too-many, no command"
+ok "$(printf '%s\n' "$R14PY" | sed -n 4p)" "[]" "R14: alone_ran takes the harness's exact ok line for that file, never a prefix or another file's"
+ok "$(printf '%s\n' "$R14PY" | sed -n 5p)" "[] False" "R14: alone_green is true only for this sha's finished record whose every file ran, exited an integer 0"
+
+# ---- R15 -----------------------------------------------------------------------------------------------------
+# verify --alone-rerun end to end, unslotted. One fixture repo; each arm has its own dir A: the verifier prints A/v.out
+# and exits A/v.rc, and the re-run (r.sh A <file>) lists its file in A/r.args, exits 1 when A/red.<basename> exists and
+# prints the harness's `<file>: ok (0s)` line unless A/quiet exists.
+echo "== r15"
+LI="$HERE/../scripts/lead-integrate.py"
+X="$TMP/r15"; mkdir -p "$X/repo/tests"
+git -c init.defaultBranch=master init -q "$X/repo"
+for i in 1 2 3 4 5 6; do echo 'exit 0' > "$X/repo/tests/f$i.test.sh"; done
+git -C "$X/repo" add tests && git -C "$X/repo" -c user.name=t -c user.email=t@t commit -q -m tests
+XS=$(git -C "$X/repo" rev-parse HEAD)
+cat > "$X/r.sh" <<'SH'
+d=$1; f=$2; echo "$f" >> "$d/r.args"
+[ -e "$d/red.$(basename "$f")" ] && exit 1
+[ -e "$d/quiet" ] || echo "$f: ok (0s)"
+exit 0
+SH
+# arm <name> <rc> <failed label>...: A, and a full run in this harness's shape that failed those suites.
+arm() {
+  A="$X/$1"; mkdir -p "$A"; O="$A/o"; echo "$2" > "$A/v.rc"; shift 2
+  { for l in "$@"; do echo "$l: FAILED (0s)"; done
+    for l in "$@"; do echo "== $l"; echo "== s1"; echo "FAIL - T1 in $l: expected [y] got [n]"; done
+    echo; echo "make test: FAILED (1s)"; for l in "$@"; do echo "  - $l"; done; } > "$A/v.out"
+}
+av() { python3 "$LI" verify --tree "$X/repo" --out "$O" --timeout 60 --verifier "cat '$A/v.out'; exit \$(cat '$A/v.rc')" "$@" > /dev/null 2> "$A/err"; vrc=$?; }
+NRX() { printf "bash '%s/r.sh' '%s' {tests}" "$X" "$A"; }
+# rj <python expr over d, the arm's alone record>
+rj() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(json.dumps(eval(sys.argv[2]), separators=(",", ":")))' "$O.alone.json" "$1" 2>/dev/null || echo "<no alone.json>"; }
+sections() { grep -c '^== alone re-run: ' "$O.log" || true; }
+FILES='[[f["file"], f["rc"], f["ran"]] for f in d["files"]]'
+
+arm green 1 tests/f1.test.sh
+av --alone-rerun "$(NRX)"
+ok "$vrc|$(cat "$O.rc")|$(rj 'd["why"]')|$(rj "$FILES")" '1|1|""|[["tests/f1.test.sh",0,true]]' "R15: a file green alone: why '', rc 0, ran true, and the verify's rc still the verifier's 1"
+ok "$(rj '[d["v"], d["sha"], d["suites"], d["files"][0]["tests"], d["unplaced"]]')" "[1,\"$XS\",[{\"label\":\"tests/f1.test.sh\",\"tests\":[\"T1 in tests/f1.test.sh\"]}],[\"T1 in tests/f1.test.sh\"],[]]" \
+  "R15: … the record holds the tree's sha, the failed suite and its FAIL name"
+has "$(cat "$O.log")" "== alone re-run: bash '$X/r.sh' '$A' tests/f1.test.sh" "R15: … the log names the alone re-run"
+has "$(cat "$O.log")" "== alone re-run rc 0" "R15: … and closes its section"
+
+arm again 1 tests/f1.test.sh tests/f2.test.sh; : > "$A/red.f1.test.sh"
+av --alone-rerun "$(NRX)"
+ok "$(cat "$O.rc")|$(rj 'd["why"]')|$(rj "$FILES")|$(sections)" '1|"red-again"|[["tests/f1.test.sh",1,false],["tests/f2.test.sh",null,false]]|1' \
+  "R15: the first of two files red again ends the check: one alone section, the second left rc null"
+
+arm second 1 tests/f1.test.sh tests/f2.test.sh; : > "$A/red.f2.test.sh"
+av --alone-rerun "$(NRX)"
+ok "$(rj 'd["why"]')|$(rj "$FILES")|$(sections)" '"red-again"|[["tests/f1.test.sh",0,true],["tests/f2.test.sh",1,false]]|2' \
+  "R15: the first green and the second red: both run, the check red-again"
+
+arm many 1 tests/f1.test.sh tests/f2.test.sh tests/f3.test.sh tests/f4.test.sh tests/f5.test.sh tests/f6.test.sh
+av --alone-rerun "$(NRX)"
+ok "$(rj 'd["why"]')|$(rj 'len(d["files"])')|$(sections)" '"too-many"|6|0' "R15: six failed files are too many: nothing re-run"
+
+arm named 1 tests/f1.test.sh; echo "not ok 1 - some spec name" >> "$A/v.out"
+av --alone-rerun "$(NRX)"
+ok "$(rj 'd["why"]')|$(sections)" '"named"|0' "R15: a red that also names a test id is named: nothing re-run"
+
+arm unplaced 1 tests/f1.test.sh "fast-tier map check"
+av --alone-rerun "$(NRX)"
+ok "$(rj 'd["why"]')|$(rj 'd["unplaced"]')|$(sections)" '"unplaced"|["fast-tier map check"]|0' "R15: one failed label that is no test file refuses the whole check"
+
+arm quiet 1 tests/f1.test.sh; : > "$A/quiet"
+av --alone-rerun "$(NRX)"
+ok "$(rj 'd["why"]')|$(rj "$FILES")|$(sections)" '"not-run"|[["tests/f1.test.sh",0,false]]|1' "R15: an exit 0 without the harness's ok line is not-run, never green"
+
+arm killed 143 tests/f1.test.sh
+av --alone-rerun "$(NRX)"
+ok "$(cat "$O.rc")|$(rj 'd["why"]')|$(sections)" '143|"killed"|0' "R15: a verifier that prints its list and exits 143 was killed: nothing re-run"
+
+arm nocmd 1 tests/f1.test.sh
+av --alone-rerun ''
+ok "$(rj 'd["why"]')|$(rj 'd["suites"][0]["label"]')|$(rj "$FILES")|$(sections)" '"no-named-rerun"|"tests/f1.test.sh"|[["tests/f1.test.sh",null,false]]|0' \
+  "R15: an empty command reads and records what failed, and re-runs nothing"
+
+# B12's echoed section: a whole verify section in the step's output, its list naming a real file, before the run's own.
+arm echoed 1 "fast-tier map check"
+{ printf '%s\n' '== verifier: x' 'make test: FAILED (1s)' '  - tests/f1.test.sh' '== verifier rc 1'; cat "$A/v.out"; } > "$A/v.new"; mv "$A/v.new" "$A/v.out"
+av --alone-rerun "$(NRX)"
+ok "$(rj 'd["why"]')|$(rj 'd["unplaced"]')|$(sections)" '"unplaced"|["fast-tier map check"]|0' "R15: an echoed verify section moves nothing: the step's own list is read"
+arm echoed-boom 1
+printf '%s\n' '== verifier: x' 'make test: FAILED (1s)' '  - tests/f1.test.sh' '== verifier rc 1' 'boom' > "$A/v.out"
+av --alone-rerun "$(NRX)"
+ok "$(rj 'd["why"]')|$(sections)" '"none"|0' "R15: … and an echoed list that is not the output's tail is no list"
+
+arm green0 0
+av --alone-rerun "$(NRX)"
+ok "$vrc|$(rj 'd["why"]')|$(rj 'd["files"]')" '0|"green"|[]' "R15: a green first run records green, nothing to confirm"
+
+arm refused 1 tests/f1.test.sh
+for bad in "--alone-rerun x" "--alone-rerun {tests}{tests}" "--alone-rerun {tests} --diff-base HEAD" "--alone-rerun {tests} --outcome"; do
+  av $bad
+  ok "$vrc|$([ -e "$O.rc" ] && echo rc || echo none)|$([ -e "$O.alone.json" ] && echo record || echo none)" "2|none|none" "R15: $bad → exit 2, no rc, no record"
+done
+
+# ---- R16 -----------------------------------------------------------------------------------------------------
+scen r16
+printf -- '---\ntags: [task, rollout]\nstatus: open\nprojects:\n  - "[[Proj]]"\nprotocol_version: 5\n---\n\n## Notes\n\nProject root: `%s`\n' "$D/repo" > "$RO"
+cp "$RO" "$T/proj-rollout-2026-10-27-2.md"
+BF='tests/a.test.sh'
+HB=$(python3 -c 'import hashlib,sys; print(hashlib.sha256(("o/r\n" + sys.argv[1]).encode()).hexdigest()[:10])' "$BF")
+FUB="proj-followup-flake-$HB"
+rb() { python3 "$SCRIPT" record-baseline --rollout "$1" --sha "$SHA1" --tasks-dir "$T" --now "$NOW" "${@:2}" > "$D/out" 2> "$D/err"; rc=$?
+       out=$(cat "$D/out"); err=$(cat "$D/err"); }
+rb "$RO" --flake "$BF" --dry-run
+ok "$rc|$(flakenotes)" "0|0" "R16: --dry-run writes no follow-up"
+has "$out" "-> [[$FUB]] (a new follow-up) (dry-run)" "R16: … and says what it would file"
+rb "$RO" --flake "$BF"
+ok "$rc|$err|$(flakenotes)" "0||1" "R16: record-baseline files one follow-up, nothing on stderr"
+ok "$(loglines "$T/$FUB.md")" "- 2026-10-27T09:00+00:00 [[$RO_SLUG]] at ${SHA1:0:12} (baseline)" "R16: … named <project>-followup-flake-<h>, with its (baseline) Flake log line"
+ok "$(fm "$T/$FUB.md" status)|$(fm "$T/$FUB.md" priority)" "open|normal" "R16: … open, priority normal"
+has "$(cat "$T/$FUB.md")" $'projects:\n  - "[[Proj]]"' "R16: … the rollout note's projects copied"
+has "$(cat "$T/$FUB.md")" "was red in schedule's baseline capture's full run" "R16: … and its note says how it flaked: red in the full run, green alone"
+has "$out" "flake: \`$BF\` in o/r at ${SHA1:0:12} ([[$RO_SLUG]], baseline) -> [[$FUB]] (filed) [written]" "R16: … one flake: line on stdout"
+before=$(cat "$T/$FUB.md")
+rb "$RO" --flake "$BF"
+ok "$rc|$(cat "$T/$FUB.md")" "0|$before" "R16: the same rollout and sha again changes nothing"
+has "$out" "[no-change]" "R16: … and says so"
+rb "$T/proj-rollout-2026-10-27-2.md" --flake "$BF"
+ok "$rc|$(flakenotes)|$(loglines "$T/$FUB.md" | wc -l | tr -d ' ')|$(fm "$T/$FUB.md" priority)" "0|1|2|high" "R16: a second rollout note on the same sha adds a second line: priority high"
+has "$(cat "$T/$FUB.md")" "## The repo's to fix" "R16: … and the twice section"
+ok "$([ -e "$THREAD_EVENTS_DIR/$RO_SLUG.jsonl" ] && echo record || echo none)" none "R16: the Run record gains no line"
+rb "$RO" --flake "tests/b.test.sh" --sha nothex
+ok "$rc|$(flakenotes)" "1|1" "R16: a --sha that is no hex is exit 1, nothing written"
+has "$err" "ERROR: record-baseline:" "R16: … one ERROR line"
 
 echo; [ "$fail" -eq 0 ] && echo "reconcile-rollout-flake: ALL PASS" || echo "reconcile-rollout-flake: SOME FAILED"
 exit "$fail"

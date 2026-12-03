@@ -1012,6 +1012,19 @@ Subcommands:
               not be written. --dry-run prints what it would record and writes nothing, the file included. Not exempt
               from the Engine snapshot guard.
 
+  record-baseline  schedule step 6's record of a baseline capture that ended `flake` (ADR 0050's 2026-12-03 amendment,
+              p59-3; baseline-capture.py's header): `--rollout <note> --sha <sha> --flake <file> [--flake ...]
+              [--tasks-dir DIR] [--now] [--dry-run]`, each --flake a test file that was red in the capture's full run
+              on clean <default> and green when re-run alone on the same tree. Per file, one `## Flake log` line, `-
+              <stamp> [[<rollout>]] at <sha12> (baseline)`, on the follow-up a task's Flake of that file would use
+              (keyed _flake_key(repo, file); found, or filed as `<project>-followup-flake-<h>` with the rollout note's
+              `projects:`, the project slug the note's name less its `-rollout-<date>[-N]` tail). The same rollout and
+              sha again prints `[no-change]`; a second rollout note on the same sha (a --regenerate re-captured and saw
+              it again) adds a second line, so the follow-up is priority high and the repo's to fix. No Run-record
+              event (`flake` is a task's kind). Exit 1, one ERROR line: an unreadable rollout note, a --sha that is not
+              7-40 hex or a malformed --flake (nothing written), or a follow-up that could not be written. --dry-run
+              writes nothing. Not exempt from the Engine snapshot guard.
+
   completion-verify  The completion verify (estate ADR 0009 d6, Chorus ADR 0107 d1, ADR 0052, ADR 0055; execute § 4.5
               step 5, legs.md § Complete): a rollout whose note declares `completion_verifier: <cmd>` runs it once on
               merged origin/<default>, a serial chain's on its checkout's HEAD (below), before the note reads done; a
@@ -13053,7 +13066,9 @@ def _review_verdict_events(args, rollout, slug, task, prior, ended, now):
 # first 10 hex of sha256(repo + "\n" + test). The follow-up is found by a glob of the Tasks root for a note that is not
 # finished; a finished or archived one gets a fresh `-2`, `-3`. At its second line it is priority high and the repo's to
 # fix. Two callers: reconcile (an engine row's `flakes`) and record-verify (the lead's Integration verify and RACE
-# re-verify, from lead-integrate.py verify --diff-base's <out>.flake.json). One call's failing lines of one test case
+# re-verify, from lead-integrate.py verify --diff-base's <out>.flake.json). A third, record-baseline (schedule step 6,
+# p59-3), logs a test file that was red in the baseline capture's full run and green alone: the same follow-up and
+# Flake log, keyed by the file, with no confirming run and no `flake` event. One call's failing lines of one test case
 # (one case id, in one test file where the lines name one: _flake_case) are one Flake, keyed by the least of them
 # (min(), so never by the order the agent listed them; _fold_flakes, p49-5): one failing case prints its assertion line
 # and, inside it, a self-test's summary line, and case 8b's pair keys on its assertion line, ' ' sorting before ':'.
@@ -13186,14 +13201,16 @@ def _flake_count(n):
     return sum(1 for x in n.section_text(FLAKE_LOG_SECTION).split("\n") if x.strip().startswith("- "))
 
 
-def _write_flake_followup(path, note, test, repo, h, line, now):
-    """File the follow-up for one test, in _new_task_fm's shape (projects copied from the task), its first Flake log line
-    included. Exclusive: an existing file is never overwritten (FileExistsError)."""
+def _write_flake_followup(path, note, test, repo, h, line, now, said=None):
+    """File the follow-up for one test, in _new_task_fm's shape (projects copied from `note`: the task, or a baseline
+    Flake's rollout note), its first Flake log line included. `said` replaces the sentence on how the test flaked (a
+    baseline Flake's, record-baseline). Exclusive: an existing file is never overwritten (FileExistsError)."""
+    said = said or (f"failed a verifier run in a rollout of {repo} outside the task's diff, then passed its named "
+                    "re-run and a confirming full run on the same tree: the verify counted green and the test was "
+                    "logged as a Flake (ADR 0050).")
     lines = [*_new_task_fm(note, now, "normal", [f'flake_key: "{h}"']), "",
              f"# Flake: {_code(test)} in {repo}", "", "## Notes", "",
-             f"{_code(test)} failed a verifier run in a rollout of {repo} outside the task's diff, then passed its named "
-             "re-run and a confirming full run on the same tree: the verify counted green and the test was logged as a "
-             "Flake (ADR 0050). Fix it at its source in the repo, never inside a rollout task; a second line below "
+             f"{_code(test)} {said} Fix it at its source in the repo, never inside a rollout task; a second line below "
              "makes it the repo's to fix.", "",
              f"- Test: {_code(test)}", f"- Repo: {repo}", "",
              FLAKE_LOG_SECTION, "", line]
@@ -20126,6 +20143,91 @@ def cmd_record_verify(args) -> int:
     return 0
 
 
+# ---- record-baseline (ADR 0050's 2026-12-03 amendment, p59-3) -------------------
+
+BASELINE_SITE = "baseline"
+
+
+def cmd_record_baseline(args) -> int:
+    """schedule step 6's record of a baseline capture whose status was `flake` (baseline-capture.py: each --flake a
+    test file red in the capture's full run on clean <default> and green when re-run alone on the same tree, --sha).
+    Per file: one `## Flake log` line, `- <stamp> [[<rollout>]] at <sha12> (baseline)`, on its follow-up, keyed
+    _flake_key(repo, file) as a task's Flake of that file is, found or filed by _flake_followup under the project slug
+    (the rollout note's name less ROLLOUT_NOTE_NAME_RE's `-rollout-<date>[-N]` tail) with the rollout note's
+    `projects:`. The same rollout and sha again is `[no-change]`; another rollout note on the same sha (a
+    --regenerate's new note) adds a second line, which makes the follow-up priority high and the repo's to fix. No
+    Run-record event: `flake` is a task's kind. Exit 1 with one ERROR line, nothing written, for an unreadable rollout
+    note, a --sha that is not 7-40 hex or a --flake that is no one-line name of at most FLAKE_TEST_MAX characters; and,
+    after the files it could write, for each follow-up that could not be written. --dry-run writes nothing."""
+    rollout_path = Path(os.path.expanduser(args.rollout))
+    tasks_dir = Path(os.path.expanduser(args.tasks_dir))
+    try:
+        note = Note(rollout_path)
+    except (OSError, ValueError) as e:
+        print(f"ERROR: record-baseline: rollout note unreadable at {rollout_path}: {e}; nothing recorded",
+              file=sys.stderr)
+        return 1
+    ro = rollout_path.stem
+    project = ROLLOUT_NOTE_NAME_RE.sub("", rollout_path.name)
+    if project == rollout_path.name:   # a legacy undated name: the stem is all there is
+        project = ro
+    entries = []
+    for f in args.flake:
+        e = _flake_entry({"test": f, "sha": args.sha})
+        if e is None:
+            print(f"ERROR: record-baseline: --sha {args.sha!r} is not 7-40 hex, or --flake {f!r} is no one-line name "
+                  f"of at most {FLAKE_TEST_MAX} characters; nothing recorded", file=sys.stderr)
+            return 1
+        if e not in entries:
+            entries.append(e)
+    repo = _repo_identity(_project_root(note), project)
+    now = _now(args)
+    errs = []
+    for test, sha in entries:
+        print(_record_baseline_flake(ro, project, note, test, sha, tasks_dir, repo, now, args.dry_run, errs)
+              or f"flake: {_code(test)} in {repo} at {sha[:12]} ([[{ro}]], {BASELINE_SITE}) (not logged)")
+    for e in errs:
+        print(f"ERROR: record-baseline: {e}", file=sys.stderr)
+    return 1 if errs else 0
+
+
+def _record_baseline_flake(ro, project, note, test, sha, tasks_dir, repo, now, dry, errs):
+    """cmd_record_baseline's one file at one sha: its follow-up's Flake log line. Returns its stdout line, or None when
+    the follow-up could not be written (one line in errs). _record_flake's shape, with no `flake` event."""
+    h = _flake_key(repo, test)
+    key = f"[[{ro}]] at {sha[:12]} ({BASELINE_SITE})"
+    line = f"- {_stamp(now)} {key}"
+    path, found = _flake_followup(tasks_dir, project, h)
+    head = f"flake: {_code(test)} in {repo} at {sha[:12]} ([[{ro}]], {BASELINE_SITE})"
+    if dry:
+        return f"{head} -> [[{path.stem}]]" + ("" if found else " (a new follow-up)") + " (dry-run)"
+    said = (f"was red in schedule's baseline capture's full run on the clean default branch of {repo}, then green "
+            "when re-run alone on the same tree: the schedule went on, the file was held in the rollout's baseline "
+            "and logged as a Flake (ADR 0050's 2026-12-03 amendment).")
+    added, created = False, False
+    try:
+        if not found:
+            try:
+                _write_flake_followup(path, note, test, repo, h, line, now, said)
+                added = created = True
+            except FileExistsError:
+                found = True   # another writer filed it meanwhile: append to theirs
+        if not created:
+            fu = Note(path)
+            added = fu.apply(_flake_add, key, line, _flake_twice_text(test, repo))
+            fu.save()
+            count = _flake_count(fu)
+        else:
+            count = 1
+    except (OSError, ValueError) as ex:
+        errs.append(f"{ro}: the Flake follow-up {path} could not be written: {ex}; this Flake is not logged")
+        return None
+    if not added:
+        return f"{head} -> [[{path.stem}]] already logged [no-change]"
+    tail = " (filed)" if created else (f" (logged {count} times: the repo's to fix)" if count >= 2 else "")
+    return f"{head} -> [[{path.stem}]]{tail} [written]"
+
+
 # ---- completion-verify (estate ADR 0009 d6, Chorus ADR 0107 d1, ADR 0052) -------
 
 COMPLETION_VERIFIER_KEY = "completion_verifier"
@@ -20336,13 +20438,31 @@ def _failing_ids(lines, marker="== verifier:"):
         if line.startswith("== verifier rc"):
             reading = False   # the run ended; a later `== verifier:` (a re-queued pass) starts over
             continue
-        if len(ids) >= FAILING_IDS_MAX or line.strip() == SPEC_SUMMARY_HEADER:
-            continue
-        for rx in FAILING_ID_RES:
-            m = rx.match(line)
-            if m and m.group(1) not in ids:
-                ids.append(m.group(1))
-                break
+        _failing_id(line, ids)
+    return ids
+
+
+def _failing_id(line, ids):
+    """One log line's failing-test id, appended to `ids`: the first FAILING_ID_RES pattern that names an id not yet
+    listed. Nothing past FAILING_IDS_MAX ids, and nothing for spec's summary header. _failing_ids' and section_ids'
+    one copy of the per-line read."""
+    if len(ids) >= FAILING_IDS_MAX or line.strip() == SPEC_SUMMARY_HEADER:
+        return
+    for rx in FAILING_ID_RES:
+        m = rx.match(line)
+        if m and m.group(1) not in ids:
+            ids.append(m.group(1))
+            break
+
+
+def section_ids(lines):
+    """Up to FAILING_IDS_MAX distinct failing-test ids in `lines`, every line read, by _failing_ids' patterns, cap and
+    summary-header skip, with no marker: the caller hands it one verifier step's own output, bounded by the bytes
+    lead-integrate.py verify recorded for that step (the alone check, below), so a suite that echoes a `== verifier:`
+    or `== verifier rc` line moves nothing."""
+    ids = []
+    for line in lines:
+        _failing_id(str(line).rstrip("\n"), ids)
     return ids
 
 
@@ -20403,6 +20523,141 @@ def flake_verdict(ids, tree, diff_files):
     else:
         verdict = "candidates"
     return {"verdict": verdict, "files": files, "touched": touched, "unplaced": unplaced}
+
+
+# ---- the alone check's rules (ADR 0050's 2026-12-03 amendment, p59-3) ---------
+# schedule's baseline capture (baseline-capture.py, through lead-integrate.py verify --alone-rerun) confirms a red
+# that names no test id before it stops a schedule: when the harness's own final failure list places every failed suite
+# in a test file, each file runs once more alone on the same tree, and every file green alone is a Flake held in the
+# baseline. Pure: no git, no run. Every doubt leaves the stop standing, so each reader here answers "no" when unsure.
+ALONE_FILES_MAX = 5    # the most failed test files the capture's check re-runs; lead-integrate.py and the capture read it
+ALONE_NAMES_MAX = 3    # the most `FAIL - ` names kept per failed suite: reason text, never a key
+SUITE_ENDED_RE = re.compile(r"^(.+): (?:ok|FAILED) \(\d+s\)$")       # MASTER_ENDED_RE's shape, a green end too
+MAKE_ERROR_1_RE = re.compile(r"^g?make(\[\d+\])?: \*\*\* \[.*\] Error 1$")   # make's own line for a recipe's exit 1
+SUITE_FAIL_RE = re.compile(r"^FAIL - (.*)$")                         # tests/lib/assert.sh's failing line
+SUITE_FAIL_CUT = ": expected ["                                      # where its label ends and its values begin
+
+
+def _suite_label(label):
+    """A failure-list label less its tails (MASTER_LABEL_TAIL_RE: ` (timed out after Ns)`, ` (N files)`), stripped."""
+    clean = str(label).strip()
+    while True:
+        shorter = MASTER_LABEL_TAIL_RE.sub("", clean)
+        if shorter == clean:
+            return clean
+        clean = shorter
+
+
+def _suite_fail_name(text):
+    """A `FAIL - ` line's text as a one-line name: cut before the first `: expected [` (the whole text when it has
+    none), each control character a space, stripped, at most FLAKE_TEST_MAX characters; '' when nothing is left."""
+    cut = text.find(SUITE_FAIL_CUT)
+    name = text if cut < 0 else text[:cut]
+    return FLAKE_CTRL_RE.sub(" ", name).strip()[:FLAKE_TEST_MAX].strip()
+
+
+def failing_suites(lines):
+    """The suites this harness's final failure list names in one verifier step's own output, as [{"label", "tests"}],
+    in list order, at most FAILING_IDS_MAX; [] when the lines end in no such list. `lines` is bounded by the caller
+    (the bytes lead-integrate.py verify recorded for the step): no marker is read and no window found here.
+    The list: the `  - <label>` lines (MASTER_ITEM_RE) right under the last `make test: FAILED (Ns)` line
+    (MASTER_VERDICT_RE), each label less its tails (_suite_label), a repeat dropped.
+    The tail rule: the list counts only when it is the output's tail. After its last item there may be only blank lines
+    and make's own line for an exit of 1 (MAKE_ERROR_1_RE; tests/run.sh exits only 0 or 1); anything else (node's
+    output after an echoed inner list, `Error 143`, `Killed: 9`) gives [].
+    `tests`: up to ALONE_NAMES_MAX distinct names (_suite_fail_name) from the `FAIL - ` lines of the label's block. The
+    block starts at the first line that is exactly `== <label>` and ends before the next `== <L>` line whose L has its
+    own `L: ok (Ns)` or `L: FAILED (Ns)` line before the final verdict line, else at that verdict line: a suite's own
+    `== s1` heading has no such line, so it stays inside the block. A label with no `== <label>` line names none."""
+    lines = [str(x).rstrip("\n") for x in lines]
+    last = max((i for i, line in enumerate(lines) if MASTER_VERDICT_RE.match(line)), default=None)
+    if last is None:
+        return []
+    labels, end = [], last + 1
+    while end < len(lines):
+        m = MASTER_ITEM_RE.match(lines[end])
+        if not m:
+            break
+        label = _suite_label(m.group(1))
+        if label not in labels:
+            labels.append(label)
+        end += 1
+    if not labels or any(x.strip() and not MAKE_ERROR_1_RE.match(x) for x in lines[end:]):
+        return []
+    ended = {m.group(1) for m in map(SUITE_ENDED_RE.match, lines[:last]) if m}
+    out = []
+    for label in labels[:FAILING_IDS_MAX]:
+        tests = []
+        head = f"== {label}"
+        start = next((i for i in range(last) if lines[i] == head), None)
+        if start is not None:
+            for line in lines[start + 1:last]:
+                if line.startswith("== ") and line[3:] in ended:
+                    break
+                m = SUITE_FAIL_RE.match(line)
+                name = _suite_fail_name(m.group(1)) if m else ""
+                if name and name not in tests and len(tests) < ALONE_NAMES_MAX:
+                    tests.append(name)
+        out.append({"label": label, "tests": tests})
+    return out
+
+
+def alone_plan(ids, suites, tree, rc, rerun):
+    """What the alone check does with a red verifier step, first match: {why, files, unplaced}. Any failing id ->
+    `named` (a named red is the baseline already, p51-2); an rc of 128 or more, or below 0 (the run died on a signal:
+    its list may be cut) -> `killed`; no suite (failing_suites) -> `none`; a label flake_file places in no test file,
+    or one holding a control character or longer than FLAKE_TEST_MAX (never a baseline line) -> `unplaced`, the placed
+    files and the unplaced labels both listed; more than ALONE_FILES_MAX distinct files -> `too-many`; no re-run command
+    -> `no-named-rerun` (ADR 0050's own word); else why '' and the files to re-run, in list order. One unplaced label
+    refuses the whole check."""
+    plan = {"why": "", "files": [], "unplaced": []}
+    if list(ids):
+        return dict(plan, why="named")
+    if not isinstance(rc, int) or isinstance(rc, bool) or rc >= 128 or rc < 0:
+        return dict(plan, why="killed")
+    if not suites:
+        return dict(plan, why="none")
+    for s in suites:
+        label = s["label"]
+        f = None if FLAKE_CTRL_RE.search(label) or len(label) > FLAKE_TEST_MAX else flake_file(label, tree)
+        if f is None:
+            plan["unplaced"].append(label)
+        elif f not in plan["files"]:
+            plan["files"].append(f)
+    if plan["unplaced"]:
+        plan["why"] = "unplaced"
+    elif len(plan["files"]) > ALONE_FILES_MAX:
+        plan["why"] = "too-many"
+    elif not rerun:
+        plan["why"] = "no-named-rerun"
+    return plan
+
+
+def alone_ran(lines, file):
+    """True when `lines` (one alone re-run's own output) hold `<file>: ok (<N>s)` exactly: the line this harness prints
+    when that suite ends green, so an exit 0 that ran nothing (a runner reading the file as a name filter with no
+    match) is never read as green."""
+    rx = re.compile(re.escape(str(file)) + r": ok \(\d+s\)")
+    return any(rx.fullmatch(str(x).rstrip("\n")) for x in lines)
+
+
+def alone_green(rec, sha):
+    """The one copy of "confirmed green alone": `rec` (<out>.alone.json) is a v 1 dict for `sha` whose why is '' and
+    whose `files` is a non-empty list of dicts, each with a non-empty string `file`, an integer rc of exactly 0 (never
+    None, "0", False, 0.0 or "timeout") and `ran` True. A record cut mid-check (why `signal`, an rc still null) is
+    never green."""
+    if not isinstance(rec, dict) or rec.get("v") != 1 or rec.get("why") != "" or not sha or rec.get("sha") != sha:
+        return False
+    files = rec.get("files")
+    if not isinstance(files, list) or not files:
+        return False
+    for f in files:
+        if not isinstance(f, dict) or not isinstance(f.get("file"), str) or not f["file"]:
+            return False
+        rc = f.get("rc")
+        if type(rc) is not int or rc != 0 or f.get("ran") is not True:
+            return False
+    return True
 
 
 def _completion_tree_dir() -> Path:
@@ -23739,12 +23994,7 @@ def _job_suites(text, job, step=None):
         labels = [m.group(1) for m in map(MASTER_ENDED_RE.match, lines) if m and m.group(1) != "make test"]
     out = []
     for label in labels:
-        clean = label.strip()
-        while True:
-            shorter = MASTER_LABEL_TAIL_RE.sub("", clean)
-            if shorter == clean:
-                break
-            clean = shorter
+        clean = _suite_label(label)
         if clean == "node tests":
             out += _master_tap_files(lines) or ["node tests"]
         elif clean:
@@ -25262,6 +25512,18 @@ def _parser():
     rvf.add_argument("--now", type=_iso_arg, default=None, help=now_help + " (the Flake log line's stamp)")
     rvf.add_argument("--dry-run", action="store_true", help="print what would be recorded; write nothing")
     rvf.set_defaults(func=cmd_record_verify)
+
+    rbl = sub.add_parser("record-baseline", help="record a baseline capture's Flakes (schedule step 6): each test file "
+                                                  "red in the capture's full run and green alone gets its Flake log "
+                                                  "line and follow-up (ADR 0050's 2026-12-03 amendment)")
+    rbl.add_argument("--rollout", required=True, help="path to the rollout note this run wrote")
+    rbl.add_argument("--sha", required=True, help="the capture's sha (its JSON line's)")
+    rbl.add_argument("--flake", required=True, action="append", help="a test file the capture held (its JSON line's "
+                                                                     "`flakes`); repeat per file")
+    rbl.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help=tasks_dir_help + " (the follow-ups' home)")
+    rbl.add_argument("--now", type=_iso_arg, default=None, help=now_help + " (the Flake log line's stamp)")
+    rbl.add_argument("--dry-run", action="store_true", help="print what would be recorded; write nothing")
+    rbl.set_defaults(func=cmd_record_baseline)
 
     cv = sub.add_parser("completion-verify", help="the completion verify (estate ADR 0009 d6, ADR 0052): print the "
                                                   "attempt's state as JSON (read-only), or with --run run one attempt "
