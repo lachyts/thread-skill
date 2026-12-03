@@ -17,6 +17,9 @@
 #   B8  a file red in the full run and green alone: the schedule goes on, the file held in the baseline and listed
 #   B9  the file red again alone: the stop stands, naming the file and its FAIL line
 #   B10 a --named-rerun without {tests} is a usage error
+# p59-4: the verifier runs in the caller's own environment, as the lead's verify does:
+#   B11 the verify's environment adds and changes nothing (git's repo-local names dropped), while the capture's own git
+#       calls stay no-prompt
 #   Every other path of the check is read once, lower: its rules and the verify's own run in
 #   skills/execute/tests/reconcile-rollout-flake.test.sh (R14, R15), the verdict over each record in B0b.
 # Hermetic: temp repos, ssh disabled, the verify slots in a temp pool, the heat reading pinned.
@@ -26,6 +29,7 @@ root=$(pwd)
 . tests/lib/assert.sh
 unset $(git rev-parse --local-env-vars)
 unset VERIFY_SLOT_HELD
+unset GIT_TERMINAL_PROMPT GH_PROMPT_DISABLED GCM_INTERACTIVE ${!GIT_TRACE*}
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1 GIT_SSH_COMMAND=false
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
 tmp=$(cd "$(mktemp -d)" && pwd -P); trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -rf "$tmp"' EXIT
@@ -325,5 +329,28 @@ ok "$(j stop)" "stop: clean master is red at ${sha:0:7} (rc 1): tests/a.test.sh 
 # B10: the one refusal the capture makes itself, before any fetch.
 cap --named-rerun 'x'
 ok "$rc|$out" "2|" "B10: a --named-rerun without {tests} is a usage error, exit 2"
+
+# ---- B11: the verifier runs in the caller's environment (p59-4) ----
+# In process: the verify's environment is the caller's own, less git's repo-local names; the capture's git keeps its 0.
+ok "$(GIT_TERMINAL_PROMPT=7 bc <<'PY'
+import os
+os.environ["GIT_DIR"] = "/nowhere"
+env = bc._verify_env()
+print(sorted(set(os.environ) - set(env)), sorted(set(env) - set(os.environ)),
+      sorted(k for k in env if env[k] != os.environ[k]), env["GIT_TERMINAL_PROMPT"], bc.ES.git_env()["GIT_TERMINAL_PROMPT"])
+PY
+)" "['GIT_DIR'] [] [] 7 0" "B11: the verify's environment drops git's repo-local names and adds or changes nothing"
+# Through a capture: the verifier on main prints its git, gh and GCM names, and a logging git is first on PATH.
+main 'echo "== env"; env | grep -E "^(GIT_|GH_|GCM_)" | LC_ALL=C sort; echo "== env end"; exit 0'
+mkdir -p "$tmp/gw"; : > "$tmp/gw.log"
+printf '#!/bin/bash\nprintf "%%s|%%s\\n" "$*" "${GIT_TERMINAL_PROMPT-unset}" >> "%s"\nexec "%s" "$@"\n' \
+  "$tmp/gw.log" "$(command -v git)" > "$tmp/gw/git"; chmod +x "$tmp/gw/git"
+mine=$(env | grep -E '^(GIT_|GH_|GCM_)' | LC_ALL=C sort)
+opath=$PATH; PATH="$tmp/gw:$PATH"; cap; PATH=$opath
+ok "$rc|$(j status)" "0|green" "B11: the capture ran the verifier to green"
+ok "$(sed -n '/^== env$/,/^== env end$/{/^== env/d;p;}' "$(j log)")" "$mine" \
+  "B11: … the verifier saw the caller's git, gh and GCM names exactly: no GIT_TERMINAL_PROMPT added"
+has "$mine" "GIT_SSH_COMMAND=false" "B11: … a control: the compared block is never empty"
+has "$(cat "$tmp/gw.log")" "fetch --quiet origin master|0" "B11: … and the capture's own fetch still ran no-prompt"
 
 exit $fail

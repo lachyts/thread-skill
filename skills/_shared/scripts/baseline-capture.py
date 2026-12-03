@@ -50,6 +50,10 @@ The run, in order:
      what it did in `main-<pid>.alone.json` (lead-integrate.py's header holds its rules and its fields). With no
      --named-rerun it re-runs nothing and records only what failed. The capture reads that record best effort: one it
      cannot read is none.
+     The verify's environment (p59-4) is the caller's own, less git's repo-local names (GIT_DIR & co.), with nothing
+     added: never git_env()'s GIT_TERMINAL_PROMPT=0, so a test reads the environment the lead's own verifies give it
+     and a red shows here only where it shows there. Only the capture's own git calls (steps 1 and 2) run under
+     git_env().
   4. The verdict, from DIR/main-<pid>.rc and only lead-integrate verify's own lines in its log, never a step's output
      (a suite whose tests print `verify: stopped by signal` is still red). Its own lines are those after the last
      step section's `== <step> rc N` line; a section left open (a deadline or a stop ended its step) ends in verify's
@@ -426,6 +430,13 @@ def _pass_on():
             pass
 
 
+def _verify_env():
+    """The verify's environment: the caller's own names and values, less git's repo-local names (git_env()'s key set),
+    nothing added. git_env() itself forces GIT_TERMINAL_PROMPT=0, which the lead's own verify (lead-integrate's scrub)
+    never adds: LC8 went red only under the capture for it (p59-1), so the verifier never gets it from here."""
+    return {k: os.environ[k] for k in ES.git_env() if k in os.environ}
+
+
 def _verify(cmd):
     """lead-integrate verify as this script's child: (its exit, its stderr), or (None, "") when a stop came first and
     nothing was spawned. From here a stop is never raised: _on_stop passes it on to the child (its stop path ends the
@@ -434,7 +445,7 @@ def _verify(cmd):
     if _stop["sig"] is not None:
         return None, ""
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                            text=True, env=ES.git_env())
+                            text=True, env=_verify_env())
     _stop["proc"] = proc
     _pass_on()   # a stop between the spawn and the handle
     try:

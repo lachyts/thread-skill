@@ -14,11 +14,13 @@
 #   C20 C20b C20c C21 C22 a close-out's real red against its base, the hold, (d), the drop
 # The cases are grouped into shard_<n>() functions, each self-contained; run bare, this script starts one child per shard
 # (`--shard <n>`), all at once, each with its own temp dir, then prints their output in shard order. Hermetic: HOME,
-# XDG_STATE_HOME, TMPDIR, the global git config and the landing register are temp; the caller's GIT_DIR & co. are unset.
+# XDG_STATE_HOME, TMPDIR, the global git config and the landing register are temp; the caller's GIT_DIR & co. are unset,
+# and so are its three prompt vars and GIT_TRACE* (one already exported would let C14 pass with the carrier setting none).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . tests/lib/assert.sh
 unset $(git rev-parse --local-env-vars)
+unset GIT_TERMINAL_PROMPT GH_PROMPT_DISABLED GCM_INTERACTIVE ${!GIT_TRACE*}
 
 root=$(pwd -P)
 CARRIER=$root/skills/_shared/scripts/land-carrier.py
