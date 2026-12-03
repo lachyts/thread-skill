@@ -24,6 +24,10 @@ with no stated most, or a per-Login cap with no known count; `exposure -` prints
 `exposure -` printed `"usd": null`, whatever its cap count, one naming no amount included, and § Consequences' "and so
 is a spend gate with no cap, or more than one (ADR 0008)" holds only while the standing approval is off; a split that
 prices is not sent back for its format.)*
+*(Amended 2026-12-03 by p59-2, ADR 0013's amendment of that date: the parser's fail-closed column-1 cases now end in a
+re-plan or commentary, never a gate. A one-space item that a None, prose or another column-1 item leaves top-level is a
+gate only when it names its kind; one that names none is commentary beside an exact None, else the plan is
+plan-blocked, whose diagnosis says a spend's split is nested two or more spaces under its gate.)*
 *(Superseded in part by ADR 0075, 2026-11-07: d3 is superseded. No rollout ever pushes, so an undelivered needs-you
 push has nothing to fall back from; the `[notify]` table is retired, tolerated with one warning and never refused.)*
 

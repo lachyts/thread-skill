@@ -425,6 +425,9 @@ a reading needs it (part 1), with no git and no bytecode.
    - HOLD_KINDS ("credential", "irreversible"): the kinds no standing approval signs ahead.
    - `hold_kind(gate)`: gate_kind(gate) when it reads `spend`, `credential` or `irreversible`, else `irreversible`
      (fail closed, as needs-you already reads a pending gate).
+   - `names_kind(gate)` (p59-2): whether gate_kind(gate) is one of those three; the Python reading of the engine's
+     GATE_KIND, on a pending line with its marker stripped. approve-gates --standing re-plans a gate-pending note whose
+     every pending line names none (ADR 0013's 2026-12-03 amendment).
    - The `## Left out at schedule` line forms, built and read here only, `<gate>` the gate as written (`<kind>: <act>`,
      execute § 3.7's grammar). The direct line (gate_line): `<slug>: unsigned gate: <gate>[ | <gate>]…;
      /thread:schedule --tasks <slug> asks you to approve it, and chains it once approved`, which serial-chains.py may
@@ -510,9 +513,9 @@ IRREVERSIBLE_THINGS, SERVICES, UNIT_NOUNS, PERIOD_ADVERBS, RATE_UNITS, RATE_RE, 
 PER_UNIT_OUTSIDE_RE, exposure, standing_exposure, widest_exposure, CEILING_USD, UNCAPPED, covered, annotation,
 format_usd, gate_kind, credential_reading, read_env, env_proof, bootstrap_refreshes, credential_covered,
 credential_annotation, MAX_ENV_BYTES, DENY_NOUNS, has_login_phrase, login_reading, login_annotation, NO_LOGINS_WHY,
-APPROVED_SUFFIX_RE, declared_logins, HOLD_KINDS, GATE_TOKEN, hold_kind, gate_line, gate_remedy, read_gate_line,
-dependant_row, approved_date, unsigned_hold, METERED_DENY_NOUNS, NO_METERED_WHY, metered_reading, metered_names,
-metered_proof, approved_spend_gates, metered_spend, metered_spend_part, metered_annotation.
+APPROVED_SUFFIX_RE, declared_logins, HOLD_KINDS, GATE_TOKEN, hold_kind, names_kind, gate_line, gate_remedy,
+read_gate_line, dependant_row, approved_date, unsigned_hold, METERED_DENY_NOUNS, NO_METERED_WHY, metered_reading,
+metered_names, metered_proof, approved_spend_gates, metered_spend, metered_spend_part, metered_annotation.
 """
 import base64
 import binascii
@@ -1887,6 +1890,16 @@ def hold_kind(gate):
     or none, reads irreversible (fail closed)."""
     kind = gate_kind(gate)
     return kind if kind in ("spend",) + HOLD_KINDS else "irreversible"
+
+
+def names_kind(gate):
+    """Whether the gate names a gate kind (module docstring, 6; p59-2): its gate_kind is `spend`, `credential` or
+    `irreversible`. The unit is a pending line as production hands it over, its list marker already stripped
+    (reconcile-rollout.py's `re.sub(r"^[-*]\\s+", "", …)`): on that unit it agrees with task.workflow.js's GATE_KIND,
+    the engine's reading (tests/gated-inputs.test.mjs holds them in lockstep). The one difference: text that still
+    starts with a marker after that strip (`- spend: x`) names a kind here, since gate_kind strips a marker itself, and
+    none in the engine; this side then keeps the ASK, so neither signs or drops anything."""
+    return gate_kind(gate) in ("spend",) + HOLD_KINDS
 
 
 def gate_line(slug, gates):

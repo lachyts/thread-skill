@@ -8,6 +8,7 @@ declared file, passes without him too.)*
 *(Amended 2026-11-13 by p48-4, ADR 0034's amendment of that date: a spend gate neither the full nor the cap-only reading prices is read at its widest, and passes without him when that is within the limit and the month line.)*
 *(Amended 2026-11-26 by p56-6, ADR 0063's amendment of that date: a credential gate naming only its repo's declared metered keys, present in their declared file, passes without him with the spend gate the standing approval signed on the same task that names each key's service.)*
 *(Amended 2026-11-29 by p56-7, ADR 0034's amendment of that date: while the standing approval is on, a spend gate that names no amount, or none the pricer can read, is no longer this ADR's climbing automatic `changes` at the plan gate: it goes back to its planner once, then reaches him as gate-pending, never plan-blocked.)*
+*(Amended 2026-12-03 by p59-2, ADR 0013's amendment of that date: only a top-level Gated inputs item that starts with its kind (`spend:`, `credential:` or `irreversible:`) is a declared gate; one that names no kind is commentary beside an exact "None", else a plan-blocked re-plan, never a pause, and a gate-pending note whose every pending line names no kind is re-planned by the standing approval, never asked.)*
 
 Every implementer plan must carry a **Gated inputs** section declaring any human authorisation the
 task will need — API spend with a cap, credentials, or an irreversible action — or an explicit

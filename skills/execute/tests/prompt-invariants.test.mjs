@@ -14,7 +14,9 @@
 //                               planGate is false; approved gates on the note are never re-asked; "None"
 //                               leaves behaviour identical (zero-touch). Only list items declare gates —
 //                               prose is commentary (ADR 0013); a section with no items and no "None"
-//                               fails closed to plan-blocked, same as a missing section.
+//                               fails closed to plan-blocked, same as a missing section. Only a top-level item
+//                               that starts with its kind is a gate (p59-2): one naming no kind is commentary
+//                               beside an exact "None", else plan-blocked, unless it restates an approved gate.
 //   - review-loop memory      → reviewHistoryBlock/stepBackBlock '' when unused (round-1 judge prompt
 //                               byte-identical); reviser gets latest round as work order + earlier rounds
 //                               as anti-regression constraints; step-back (with the approved plan when
@@ -424,6 +426,21 @@ ok(!/no prose, commentary/.test(plPrompt) && /no prose or footnotes/.test(plProm
 ok(prvPrompt.includes('`- spend: <what> — cap N USD`') && /whose Cap holds\s+the whole spend \(its split in nested sub-bullets\)/.test(prvPrompt), 'planReviserPrompt (ADR 0038): the one-line `cap N USD` gate')
 ok(/Nested sub-bullets under a gate are commentary \(how a spend splits\) and are allowed; an\s+indented bullet is never a gate\./.test(pjPrompt) &&
   pjPrompt.includes('"- spend: <what> — cap N USD", one line WITH a hard cap') && !/commentary does not belong/.test(pjPrompt), 'planJudgePrompt (ADR 0038): sub-bullets are allowed, the gate is one line with a hard cap')
+// p59-2: Gated inputs is the plan's last section, every top-level bullet in it names its kind, nested sub-bullets take
+// none, and a feedback map goes under the "Planned on:" line; the judge reads the section to its end.
+{
+  const sp = (p) => p.replace(/\s+/g, ' ')
+  const pl = sp(plPrompt), prv = sp(prvPrompt), pj = sp(pjPrompt)
+  const KINDS = '("spend:", "credential:" or "irreversible:")'
+  ok(pl.includes("This is the plan's LAST section") && pl.includes('every top-level (column-0) bullet') && pl.includes(KINDS) &&
+    pl.includes('sub-bullets nested under a gate stay as they are and take no kind') && pl.includes('directly under the "Planned on:" line(s)') &&
+    !pl.includes('every bullet in it'), 'plannerPrompt (p59-2): the last section, a kind on every top-level bullet, the map under Planned on')
+  ok(prv.includes('every top-level (column-0) bullet') && prv.includes(KINDS) && prv.includes('sub-bullets nested under a gate stay as they are') &&
+    prv.includes('the map of how this revision answers each feedback bullet'), 'planReviserPrompt (p59-2): a kind on every top-level bullet, the map under Planned on')
+  ok(pj.includes('Read the section to its end') && pj.includes('every top-level bullet in it must start with its kind') &&
+    pj.includes('any list beside an exact "None"') && pj.includes("a spend's split nested two or more spaces under its gate"),
+    'planJudgePrompt (p59-2): read to the end, a bullet naming no kind or a list beside None is an automatic changes')
+}
 {
   const E = loadEngine(['GATED_INPUTS_CHECK', 'IMPL_RESULT'])
   for (const [name, text] of [['GATED_INPUTS_CHECK', E.GATED_INPUTS_CHECK], ['IMPL_RESULT.gatedInputs', E.IMPL_RESULT.properties.gatedInputs.description]]) {
@@ -443,7 +460,8 @@ ok(T.parseGatedInputs('PLAN\n### Gated inputs\nNone\n### Risks / unknowns\nnone'
 const parsed = T.parseGatedInputs('PLAN\n### Gated inputs\n- spend: Replicate API — cap USD 30\n- credential: PROD_API_KEY\n### Risks')
 ok(parsed && parsed.length === 2 && parsed[0] === 'spend: Replicate API — cap USD 30', 'parseGatedInputs: bullets become gate entries')
 ok(T.parseGatedInputs('PLAN with no section') === null, 'parseGatedInputs: missing section → null')
-ok(T.parseGatedInputs('x\n## Gated inputs\n- a\n## next')[0] === 'a', 'parseGatedInputs: tolerates a ## heading level')
+ok(T.parseGatedInputs('x\n## Gated inputs\n- credential: a\n## next')[0] === 'credential: a', 'parseGatedInputs: tolerates a ## heading level')
+ok(T.parseGatedInputs('x\n## Gated inputs\n- a\n## next') === null, 'parseGatedInputs (p59-2): a lone bullet that names no gate kind, with no None, is null (re-pinned: was a gate)')
 ok(T.unapprovedGates(['Spend: X — cap  USD 30'], ['spend: x — cap usd 30']).length === 0, 'unapprovedGates: match is case/whitespace-insensitive')
 ok(T.unapprovedGates(['spend: x — cap usd 50'], ['spend: x — cap usd 30']).length === 1, 'unapprovedGates: a changed cap is a NEW gate')
 const footnoted = T.parseGatedInputs('PLAN\n### Gated inputs\n- spend: Replicate API — cap USD 30\n- credential: PROD_API_KEY\n(Both restated verbatim from the task note\'s "## Approved gates" — no new gates.)\n### Risks')
@@ -468,11 +486,35 @@ ok(doubledGate && doubledGate.length === 1 && doubledGate[0] === 'spend: Replica
 const doubledSplit = T.parseGatedInputs('PLAN\n### Gated inputs\n- credential: PROD_API_KEY\n#### Gated inputs\n- spend: x — cap $5\n### Risks')
 ok(doubledSplit && doubledSplit.length === 2 && doubledSplit[1] === 'spend: x — cap $5', 'parseGatedInputs: gates on both sides of a doubled heading are all declared (fail-safe — none dropped)')
 
+// p59-2 (ADR 0013's 2026-12-03 amendment): a top-level item is a gate only when it starts with its kind (spend:,
+// credential:, irreversible:). Live 2026-11-28: p47-16's retry plan wrote "None", then a feedback map whose column-0
+// bullets (- **Round 1** to - **Round 3**) the parser took as three gates, and the task waited gate-pending with nothing
+// to sign. Beside an exact None a kindless item is commentary; with no None the declaration is unparseable (null, a
+// re-plan); a kindless item that restates an approved gate (the second argument) is that signed gate.
+const P4716 = 'Planned on: abc\n### Files to modify\n- x\n### Gated inputs\nNone\n\nFeedback map, every point in ## Plan-blocked feedback:\n- **Round 1**\n  - the sibling greps\n  - the caller list\n- **Round 2**\n  - the edge cases\n- **Round 3**\n  - the residual'
+{
+  const r = T.parseGatedInputs(P4716)
+  ok(r && r.length === 0, `parseGatedInputs (p59-2): p47-16's None then a feedback map of column-0 bullets naming no gate kind → [] ${JSON.stringify(r)}`)
+}
+for (const [label, body, approved, want] of [
+  ["p4-1's None, a rule, then a list naming no kind", 'None\n---\n- the first point\n- the second point', undefined, []],
+  ['bullets naming no kind, no None', '- **Round 1**\n- **Round 2**', undefined, null],
+  ['a kinded gate beside a bullet naming no kind, no None', '- credential: KEY\n- the deploy step', undefined, null],
+  ['a near-miss kind (credentials:) is no kind', '- credentials: KEY', undefined, null],
+  ['None, a kinded gate and a bullet naming no kind: only the kinded gate', 'None\n- spend: x — cap 5 USD\n- notes on the gate', undefined, ['spend: x — cap 5 USD']],
+  ['a bullet naming no kind that restates an approved gate is that gate', '- credentials: KEY', ['credentials: KEY (approved 2026-11-20)'], ['credentials: KEY']],
+]) {
+  const r = T.parseGatedInputs('PLAN\n### Gated inputs\n' + body + '\n### Risks', approved)
+  ok(JSON.stringify(r) === JSON.stringify(want), `parseGatedInputs (p59-2): ${label} → ${JSON.stringify(r)}`)
+}
+
 // ADR 0038: a spend gate is ONE line whose Cap holds the whole spend, and how it splits goes in sub-bullets under it.
 // Columns are counted (a tab advances to the next multiple of 4), so a tab sub-bullet is nested, and a one-space
 // unlabelled sub-bullet under a column-0 gate is commentary. Only a real column-0 gate makes a column-1 item
 // commentary: a None, prose, an empty item or a doubled heading never does, and a column-1 item labelled with a gate
 // kind is always a declaration (Obsidian renders a one-space bullet as a sibling, so it looks like a gate to Lachy).
+// Since p59-2 such a top-level item is a gate only when it names its kind: one that names none is commentary beside an
+// exact None, and otherwise makes the declaration null (a re-plan), never a gate. Four rows below were re-pinned so.
 const pg = (body) => T.parseGatedInputs('PLAN\n### Gated inputs\n' + body + '\n### Risks')
 const G24 = '- spend: eval re-runs — cap 24 USD'
 const one = (r, want, label) => ok(r && r.length === want.length && want.every((w, i) => r[i] === w), `parseGatedInputs (ADR 0038): ${label} → ${JSON.stringify(r)}`)
@@ -481,13 +523,19 @@ one(pg(`${G24}\n - up to 6 invocations at --max-cost-usd 4`), ['spend: eval re-r
 one(pg(`${G24}\n\n - up to 6 invocations at --max-cost-usd 4`), ['spend: eval re-runs — cap 24 USD'], 'a blank line then a one-space sub-bullet under a gate is commentary (a loose list)')
 one(pg(' - spend: x — cap 5 USD'), ['spend: x — cap 5 USD'], 'a one-space item with no gate above is a declaration')
 one(pg('- None\n - spend: x — cap 5 USD'), ['spend: x — cap 5 USD'], 'a None never makes a column-1 gate commentary')
-one(pg('- None\n - up to 6 calls'), ['up to 6 calls'], 'a None never makes a column-1 item commentary (fail-closed)')
+one(pg('- None\n - up to 6 calls'), [], 'a column-1 item a None leaves top-level names no gate kind, so beside the None it is commentary (re-pinned by p59-2)')
 one(pg(`${G24}\n - spend: B — cap 3 USD`), ['spend: eval re-runs — cap 24 USD', 'spend: B — cap 3 USD'], 'a column-1 item labelled with a gate kind is a declaration')
-one(pg(`${G24}\nThe split is below.\n - up to 6 calls`), ['spend: eval re-runs — cap 24 USD', 'up to 6 calls'], 'column-0 prose ends "under a gate"')
+ok(pg(`${G24}\nThe split is below.\n - up to 6 calls`) === null, 'parseGatedInputs (ADR 0038): column-0 prose ends "under a gate", and the top-level item it leaves names no gate kind, so with no None the declaration is null (re-pinned by p59-2)')
 one(pg(' - spend: A — cap 5 USD\n - credential: KEY'), ['spend: A — cap 5 USD', 'credential: KEY'], 'two column-1 gates with nothing above both stay gates')
 one(pg('- spend: Replicate API for the full corpus re-render —\n\tcap 5 USD'), ['spend: Replicate API for the full corpus re-render — cap 5 USD'], 'a tab-indented wrap keeps its cap')
-one(pg(' - spend: A — cap 5 USD\n - up to 6 calls'), ['spend: A — cap 5 USD', 'up to 6 calls'], 'a column-1 gate never makes the next column-1 item commentary')
+ok(pg(' - spend: A — cap 5 USD\n - up to 6 calls') === null, 'parseGatedInputs (ADR 0038): a column-1 gate never makes the next column-1 item commentary, and that item names no gate kind, so with no None the declaration is null (re-pinned by p59-2)')
 one(pg('- Credential: KEY\n  - from 1Password\n1. Spend: y — cap 2 USD\n   - two runs'), ['Credential: KEY', 'Spend: y — cap 2 USD'], 'any gate kind and a numbered marker, each with a 2-space or 3-space sub-bullet')
+
+// p59-2: the engine's log lines through gate K, recorded (the ctx.agent pattern: swapped here, restored after gate K),
+// so gate H's commentary line can be counted and gates A and K shown to log none.
+const quietLog = ctx.log
+const planLogs = []
+ctx.log = (m) => { planLogs.push(String(m)) }
 
 // Scenario gate-A — plan-gated task declares a gate: pauses at the plan-gate, nothing implemented.
 effortCalls.length = 0
@@ -572,6 +620,67 @@ ctx.agent = recordingAgent(async (prompt, opts) => {
 const gDoubled = await T.converge({ ...baseEff, slug: 'proj-gate-g', scope: 'cross-cutting', planGate: true }, aEff)
 ok(gDoubled && gDoubled.status === 'review', 'gate G: a doubled Gated inputs heading over None is not plan-blocked — the task lands')
 ok(call('implement:proj-gate-g'), 'gate G: implementation proceeds on the doubled-heading None')
+
+// p59-2 (ADR 0013's 2026-12-03 amendment): only a top-level bullet that starts with its kind is a gate.
+// Scenario gate-H — p47-16's live plan: an exact None, then a feedback map of column-0 bullets naming no gate kind. Its
+// judge approved it; the map is commentary, so the task lands (before p59-2: gate-pending on three phantom gates).
+const gatePlan = (plan) => recordingAgent(async (prompt, opts) => {
+  if (opts.label.startsWith('plan-judge:')) return { verdict: 'approve', feedback: [] }
+  if (opts.label.startsWith('plan:')) return { ready: true, blocked: false, blockerCause: '', plan }
+  if (opts.phase === 'Implement') return greenImpl
+  return { verdict: 'approve', feedback: [] }
+})
+effortCalls.length = 0
+ctx.agent = gatePlan(P4716)
+const gMap = await T.converge({ ...baseEff, slug: 'proj-gate-h', scope: 'cross-cutting', planGate: true }, aEff)
+ok(gMap && gMap.status === 'review' && !(gMap.gatedInputs || []).length, 'gate H: a feedback map beside an exact None never pauses — the task lands, no gatedInputs')
+ok(call('implement:proj-gate-h'), 'gate H: implementation proceeds')
+{
+  const lines = planLogs.filter((l) => l.startsWith('plan-gate:proj-gate-h:'))
+  ok(lines.length === 1 && /: 3 bullet\(s\) under "### Gated inputs" name no gate kind/.test(lines[0]) && lines[0].includes('commentary') && !lines[0].includes('ADR 0038'),
+    `gate H: one log line names the slug, the count 3 and "commentary" ${JSON.stringify(lines)}`)
+}
+
+// Scenario gate-I — bullets naming no gate kind and no None: plan-blocked (a re-plan), never gate-pending.
+effortCalls.length = 0
+ctx.agent = gatePlan('PLAN\n### Gated inputs\n- **Round 1**\n- **Round 2**\n### Risks')
+const gStray = await T.converge({ ...baseEff, slug: 'proj-gate-i', scope: 'cross-cutting', planGate: true }, aEff)
+ok(gStray && gStray.status === 'plan-blocked' && gStray.blockerDiagnosis.includes('names no gate kind') && gStray.blockerDiagnosis.includes('\n- **Round 1**'),
+  'gate I: bullets naming no gate kind with no None are plan-blocked, the diagnosis quoting them')
+ok(!call('implement:proj-gate-i') && !(gStray.gatedInputs || []).length, 'gate I: nothing implemented, no gate surfaced')
+
+// Scenario gate-J — a real spend gate beside a split written at column 0 (no None): plan-blocked, never gate-pending on
+// the kinded gate alone; the diagnosis names the nesting remedy and the approved-gate exception.
+effortCalls.length = 0
+ctx.agent = gatePlan('PLAN\n### Gated inputs\n- spend: eval re-runs — cap 24 USD\n- up to 6 calls\n### Risks')
+const gSplit = await T.converge({ ...baseEff, slug: 'proj-gate-j', scope: 'cross-cutting', planGate: true }, aEff)
+ok(gSplit && gSplit.status === 'plan-blocked' && gSplit.blockerDiagnosis.includes('nested two or more spaces under its gate') &&
+  gSplit.blockerDiagnosis.includes('"## Approved gates" restated verbatim') && gSplit.blockerDiagnosis.includes('\n- up to 6 calls'),
+  'gate J: a kinded gate beside a bullet naming no kind is plan-blocked, its diagnosis naming every remedy')
+ok(!call('implement:proj-gate-j'), 'gate J: nothing implemented')
+
+// Scenario gate-K — the plan restates a signed line that names no listed kind (the vault's one: `credentials: …`)
+// verbatim: it is that signed gate, so the task lands with no pause and no log line.
+effortCalls.length = 0
+ctx.agent = gatePlan('PLAN\n### Gated inputs\n- credentials: KEY\n### Risks')
+const gSigned = await T.converge({ ...baseEff, slug: 'proj-gate-k', scope: 'cross-cutting', planGate: true, approvedGates: ['credentials: KEY'] }, aEff)
+ok(gSigned && gSigned.status === 'review' && call('implement:proj-gate-k'), 'gate K: a restated approved line naming no kind lands — no pause')
+ctx.log = quietLog
+ok(!planLogs.some((l) => /^plan-gate:proj-gate-[ak]:/.test(l) || (l.includes('commentary') && !l.startsWith('plan-gate:proj-gate-h:'))),
+  'gates A and K: no commentary line is logged')
+{
+  // The approved-gate exception, told to the planner, the plan reviser and the plan judge in one static clause.
+  const { APPROVED_GATE_RESTATED: AGR } = loadEngine(['APPROVED_GATE_RESTATED'])
+  const signedTask = { ...taskI, approvedGates: ['credentials: KEY'] }
+  const three = (t) => [T.plannerPrompt(t, aI, ST_BOTTOM, ''), T.planReviserPrompt(t, 'PLAN', [{ round: 1, feedback: ['x'] }], 2, aI), T.planJudgePrompt(t, 'PLAN', aI)]
+  ok(AGR.includes('"## Approved gates"') && !AGR.includes('${') && three(taskI).every((p) => p.includes(AGR)),
+    'p59-2: each plan prompt carries the static APPROVED_GATE_RESTATED clause')
+  ok(JSON.stringify(three(taskI)) === JSON.stringify(three(signedTask)), 'p59-2: each plan prompt is identical with and without approvedGates (the clause is static)')
+  // The plan judge's pricing reads the kinded items, so a spend gate beside a bullet naming no kind is still priced.
+  const GP = loadEngine(['gatePricingBlock']).gatePricingBlock
+  ok(GP({ gatePricer: '/x/skills/_shared/scripts/gated_inputs.py' }, 'PLAN\n### Gated inputs\n- spend: A — cap 5 USD\n- up to 6 calls').includes("exposure - <<'EOF'\nspend: A — cap 5 USD\nEOF"),
+    'p59-2: gatePricingBlock still prices a spend gate beside a bullet naming no kind')
+}
 
 // ---- Review-loop memory (2026-08-14): accumulated feedback + step-back + ceiling record ----
 // The review loop mirrors planLoop's accumulation but with review semantics: the LATEST round is the
@@ -2724,6 +2833,29 @@ const P46_5_INNER = [ // [new, old]
     'Do NOT re-plan or substantially deviate.'], // E13
 ]
 const preP465 = (p) => P46_5_INNER.reduce((x, [nw, od]) => x.split(nw).join(od), p)
+// p59-2 (ADR 0013's 2026-12-03 amendment: a plan bullet naming no gate kind never pauses a task) moved no pin: the
+// planner's Gated inputs item, the plan reviser's required sub-sections and the plan judge's checklist bullet each gain
+// one insertion (the last section, a kind on every top-level bullet with APPROVED_GATE_RESTATED's one exception, nested
+// sub-bullets untouched, a feedback map under the "Planned on:" line; the judge reads the section to its end). P59_2
+// holds each [new, old] pair, an exact inverse, and preP592 swaps them out first, before every push below (the innermost
+// swap, before preP465): the P23_1 judge fragment spans the judge's insertion point, so every older pin meets its old
+// bytes only through it. P59_2_PINS holds the three calls as rendered. Only a planner, a plan judge and a plan reviser
+// render the pairs, so the reviser pins and the rows did not move (PLAN_TEXT is "None": [] before and after). A
+// deliberate resume-cache break for plan calls, like p47-13's: a resume re-passes its run's own `scriptPath` (ADR 0043).
+const P592E = loadEngine(['APPROVED_GATE_RESTATED'])
+const P59_2 = [ // [new, old]
+  [' This is the plan\'s LAST section and nothing follows\n                          its bullets (or its "None"): every top-level (column-0) bullet in it starts with\n                          its kind ("spend:", "credential:" or "irreversible:"),\n                          ' +
+    P592E.APPROVED_GATE_RESTATED + ';\n                          sub-bullets nested under a gate stay as they are and take no kind. A top-level\n                          bullet that names no kind is never a gate, and a plan that holds one without an\n                          exact "None" is sent back for a re-plan. A map of how you answered prior feedback,\n                          and any other list or note, goes directly under the "Planned on:" line(s), before\n                          "### Files to modify" (it may carry its own heading there), never after this section.', ''], // planner
+  ['\nGated inputs stays the plan\'s LAST section and nothing follows its bullets (or its "None"): every top-level\n(column-0) bullet in it starts with its kind ("spend:", "credential:" or "irreversible:"),\n' +
+    P592E.APPROVED_GATE_RESTATED + ',\nand sub-bullets nested under a gate stay as they are; the map of how this revision answers each feedback\nbullet, and any other list or note, goes directly under the "Planned on:" line(s), before the first required\nsub-section, never after Gated inputs.', ''], // plan reviser
+  [' Read the section to its end (the next heading, or the end of the plan):\n  every top-level bullet in it must start with its kind ("spend:", "credential:" or "irreversible:"),\n  ' +
+    P592E.APPROVED_GATE_RESTATED + '\n  (check the note: a signed line keeps the wording it was signed in, and adding a kind to it would make a new\n  gate). Any other top-level bullet that names no kind, and any list beside an exact "None" (a feedback map,\n  notes), is an automatic "changes" that asks for the fix that fits: a gate declared with its kind, a spend\'s\n  split nested two or more spaces under its gate, or a feedback map or any other list moved directly under the\n  "Planned on:" line.', ''], // plan judge
+]
+const preP592 = (p) => P59_2.reduce((x, [nw, od]) => x.split(nw).join(od), p)
+const P59_2_PINS = {
+  calls: 'f5e9e0ed9122c8f3ebfc76dd55089e81311af9d7c4ea15cf823e7003e7333d05', // three whole task-mode calls, unslotted
+  slotted: '93eb777adc1e663574c2aa95f4aad0161da685da7c7afe43c134599ec7036c9b', // the same calls as run, slotted
+}
 {
   const sha = (x) => crypto.createHash('sha256').update(x).digest('hex')
   const variants = []
@@ -2840,6 +2972,8 @@ const preP465 = (p) => P46_5_INNER.reduce((x, [nw, od]) => x.split(nw).join(od),
   const p521Rows = []
   const p465Calls = []
   const p465Slotted = []
+  const p592Calls = []
+  const p592Slotted = []
   const treeCalls = []
   for (const args of [
     mkA(mkT('proj-fix-p', { model: 'opus', rung: 'opus-high', planGate: true })),
@@ -2853,6 +2987,11 @@ const preP465 = (p) => P46_5_INNER.reduce((x, [nw, od]) => x.split(nw).join(od),
       ok(JSON.stringify(row.unreachable) === JSON.stringify({ marked: false, by: [], paths: [] }), `p52-1: ${row.slug} is unmarked`)
       delete row.unreachable
     }
+    // p59-2: the calls as rendered, then through preP592 (the innermost swap) before every push below, so each older pin
+    // and chain, p46-5's included, reads its pre-p59-2 bytes.
+    p592Slotted.push(JSON.stringify(r.calls))
+    p592Calls.push(JSON.stringify(r.calls.map((c) => ({ ...c, prompt: unslot(c.prompt) }))))
+    r.calls = r.calls.map((c) => ({ ...c, prompt: preP592(c.prompt) }))
     // p46-5: the calls as rendered, then through preP465 (the innermost swap) before every push below; every older pin
     // reads its pre-p46-5 bytes through old465j, right before its sha.
     p465Slotted.push(JSON.stringify(r.calls))
@@ -2979,6 +3118,13 @@ const preP465 = (p) => P46_5_INNER.reduce((x, [nw, od]) => x.split(nw).join(od),
     'byte pin (p46-5): three whole task-mode calls, unslotted — the p47-13 calls pin above plus the routine steps, the scope and the reasons')
   ok(sha(p465Slotted.join('\n')) === P46_5_PINS.slotted,
     'byte pin (p46-5): the same three calls as run, slotted — the p47-13 slotted pin above plus the same, and SLOT_TEXT\'s reason')
+  // p59-2: each pair renders in these calls (no no-op swap), and the calls as rendered hold their own pins; the pins
+  // above, through preP592, are the pre-p59-2 ones, none moved.
+  for (const [i, [nw]] of P59_2.entries()) ok(p592Slotted.some((c) => c.includes(JSON.stringify(nw).slice(1, -1))), `p59-2: pair ${i + 1} renders in these calls, so its swap is no no-op`)
+  ok(sha(p592Calls.join('\n')) === P59_2_PINS.calls,
+    'byte pin (p59-2): three whole task-mode calls, unslotted — the p46-5 calls pin above plus the three Gated inputs insertions')
+  ok(sha(p592Slotted.join('\n')) === P59_2_PINS.slotted,
+    'byte pin (p59-2): the same three calls as run, slotted — the p46-5 slotted pin above plus the same')
 }
 
 console.log()
