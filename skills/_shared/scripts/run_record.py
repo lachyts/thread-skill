@@ -255,7 +255,7 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      act, never Lachy's.
   auto-close      T  fingerprint (the closed block's run sha: replaced_claim's), run (int >= 1: its Plan-blocked feedback
                      run), by (the merged PRs and commits that replace the task, as the claim names them); dependants?
-                     (int >= 0: the unfinished dependants the claim covered). p60-1, ADR 0086: reconcile-rollout.py
+                     (int >= 0: how many dependants the claim names as covered, its `for`). p60-1, ADR 0086: reconcile-rollout.py
                      `close-replaced`, one line per task and fingerprint, when landed work replaces a plan-blocked task
                      whole; an engine act, never Lachy's. A closed task has no `merged` line.
   completion-verify  result (green | rerun | flake | red | noslot | unrun | stopped | heat), rc, sha, attempt (int 1 or 2); log?,

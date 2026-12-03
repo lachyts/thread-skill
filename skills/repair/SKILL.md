@@ -97,9 +97,10 @@ report first: they should see what they're repairing.
 
 **Undo an automatic close (p60-1, ADR 0086).** On Lachy's word only ("undo the close of [[task]]"), and before the
 Stops, since a finished or superseded rollout is the backlog arm's own case. Resolve the task note
-(`~/repos/obsidian/Work/Tasks/<task>.md`, else under `Work/Tasks/Archive/`) and the rollout its `rollout:` names
-(`Work/Tasks/<rollout>.md`, else `Work/Tasks/Archive/Rollouts/<rollout>.md`), take that rollout's `resolve` root (above),
-and run the one command with his reason:
+(`~/repos/obsidian/Work/Tasks/<task>.md`, else under `~/repos/obsidian/Work/Tasks/Archive/`) and the rollout its
+`rollout:` names (`~/repos/obsidian/Work/Tasks/<rollout>.md`, else
+`~/repos/obsidian/Work/Tasks/Archive/Rollouts/<rollout>.md`), take that rollout's `resolve` root (above), and run the
+one command with his reason, `<rollout-note>` that absolute path:
 
 ```
 python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py close-replaced --undo --tasks <slug> --rollout <rollout-note> --reason "<his words>"

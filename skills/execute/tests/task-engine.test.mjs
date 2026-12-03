@@ -1157,6 +1157,8 @@ test('p60-1: two passes naming the same landed work carry `replaced`; any other 
     ['first only', blockedPass(['#422']), blockedPass([]), {}, none],
     ['second only', blockedPass([]), blockedPass(['#422']), {}, none],
     ['a malformed entry', blockedPass(['#422', 'PR four']), blockedPass(['#422']), {}, none],
+    ['a for slug with whitespace', blockedPass(['#422'], ['my task b']), blockedPass(['#422'], ['my task b']), {}, none],
+    ['a for slug with a comma', blockedPass(['#422'], ['b,c']), blockedPass(['#422'], ['b,c']), {}, none],
     ['nine entries', blockedPass(['#1', '#2', '#3', '#4', '#5', '#6', '#7', '#8', '#9']), blockedPass(['#1', '#2', '#3', '#4', '#5', '#6', '#7', '#8', '#9']), {}, none],
     ['a first pass that is not blocked', blockedPass(['#422'], [], { blocked: false }), blockedPass(['#422']), {}, none],
     ['a reviser\'s blocked claim', { ready: true, blocked: false, blockerCause: '', plan: PLAN_TEXT, replacedBy: [], replacedFor: [] }, {},

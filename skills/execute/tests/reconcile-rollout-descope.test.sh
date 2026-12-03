@@ -727,11 +727,14 @@ setfm "$A" replaced_claim "\"run=1 sha=000000000000 by=#422 for=\""
 before=$(snap); cr "$A"
 ok "$rc|$(snap)" "3|$before" "C3: a claim keyed on another run is not live (exit 3)"
 ok "$(nj "$(nxt)" '"replaced" in d["setAside"][0]')" false "C3: … and next's entry carries none"
-cscen c3-bad
-cmkro; mkt "$A" in_progress "$BRIEF"; mkt "$B" open x; mkt "$C" open x
-recx "$(rowx "$A" plan-blocked "$CDIAG" '{"replaced":{"by":["PR four"],"for":[]}}')"
-ok "$rrc|$(fm "$A" replaced_claim)|$(fm "$A" status)" "1|<none>|status: plan-blocked" "C3: a malformed replaced is an ERROR, stamps nothing, and the row lands"
-has "$rout" "ERROR: $A: replaced is not null or an object" "C3: its ERROR line"
+# A `for` slug with whitespace or a comma is malformed too: `replaced_claim:` could never be read back with one.
+for bad in 'by:{"by":["PR four"],"for":[]}' 'space:{"by":["#422"],"for":["my task b"]}' 'comma:{"by":["#422"],"for":["b,c"]}'; do
+  cscen "c3-bad-${bad%%:*}"
+  cmkro; mkt "$A" in_progress "$BRIEF"; mkt "$B" open x; mkt "$C" open x
+  recx "$(rowx "$A" plan-blocked "$CDIAG" "{\"replaced\":${bad#*:}}")"
+  ok "$rrc|$(fm "$A" replaced_claim)|$(fm "$A" status)" "1|<none>|status: plan-blocked" "C3 (${bad%%:*}): a malformed replaced is an ERROR, stamps nothing, and the row lands"
+  has "$rout" "ERROR: $A: replaced is not null or an object" "C3 (${bad%%:*}): its ERROR line"
+done
 
 # C4: dependants.
 cscen c4
@@ -753,6 +756,15 @@ for st in done dropped; do
   mkt "$B" "$st" "$OWNER_BODY" 'depends-on:' "  - \"[[$A]]\""
   cr "$A"; ok "$rc" 0 "C4: a $st dependant is ignored"
 done
+# The auto-close event's `dependants` is the claim's `for` count: the same number on the first write and on a re-run that
+# writes a lost event (a finished dependant named in `for` counts in both).
+cscen c4-count
+claimed
+mkt "$B" done "$OWNER_BODY" 'depends-on:' "  - \"[[$A]]\""
+recx "$(rowx "$A" plan-blocked "$CDIAG" "$JB")"
+evdeps() { cat "$THREAD_EVENTS_DIR"/*.jsonl 2>/dev/null | grep '"kind":"auto-close"' | grep -o '"dependants":[0-9]*' | tr '\n' ' '; }
+cr "$A"; first=$(evdeps); rm -rf "$THREAD_EVENTS_DIR"; cr "$A"
+ok "$rc|$first|$(evdeps)" '0|"dependants":1 |"dependants":1 ' "C4: the event's dependants is the for count, on the first write and on a re-run's"
 cscen c4-outside
 claimed
 printf -- '---\ntags: [task]\nstatus: open\ndepends-on:\n  - "[[%s]]"\n---\n\nelsewhere\n' "$A" > "$D/other-p1-1-x.md"
@@ -861,6 +873,11 @@ undone_ok() {  # undone_ok <label>: the section and three keys gone, close_undon
 cscen c7-queue
 claimed
 cr "$A"
+# --rollout is typed by the caller: a live rollout named by a relative path, or through a symlink, is still the queue arm.
+ln -s "$D" "$TMP/c7-link"
+rel=$(cd "$D" && python3 "$SCRIPT" close-replaced --undo --dry-run --reason x --tasks "$A" --rollout "$RO.md" --tasks-dir "$D" --now "$NOW" 2>&1 | tail -1)
+CRO="$TMP/c7-link/$RO.md" cr "$A" --undo --dry-run --reason x
+ok "$rel|$(printf '%s\n' "$out" | tail -1)" "undo: queue|undo: queue" "C7 queue: a live rollout named by a relative or a symlinked path is still the queue arm"
 cr "$A" --undo --reason "#430 never shipped the guard"
 ok "$rc" 0 "C7 queue: exit 0"
 has "$out" "undo: queue" "C7 queue: its last line names the arm"
@@ -974,6 +991,17 @@ QD='transient infrastructure failure was only the first symptom: #422 and #430 r
 Landed work replaces this task whole (two planner passes agree): #422, #430.'
 recx "$(rowx "$A" plan-blocked "$QD" "$CLAIM")"
 ok "$(fm "$A" replaced_claim)" "replaced_claim: \"run=1 sha=$(sha12 "$QD") by=#422,#430 for=\"" "C8: a claimed row quoting the transient text is still read as a claim"
+# … and as a judged run (its claim line, whatever its text classifies as): a later claim on another set is no first claim,
+recx "$(rowx "$A" plan-blocked "Another set.
+Landed work replaces this task whole (two planner passes agree): #500." '{"replaced":{"by":["#500"],"for":[]}}')" 2026-10-03T08:30:00Z
+ok "$(fm "$A" replaced_claim)" "<none>" "C8: run 2 claiming another set after the quoting run removes the key"
+has "$rout" "$A: replaced claim not stamped: an earlier block made no such claim (ADR 0086)" "C8: … and reconcile says so"
+# while a later claim on the same set confirms it.
+cscen c8-quote-confirm
+cmkro; mkt "$A" in_progress "$BRIEF"; mkt "$B" open x; mkt "$C" open x
+recx "$(rowx "$A" plan-blocked "$QD" "$CLAIM")"
+recx "$(rowx "$A" plan-blocked "$D2" "$CLAIM")" 2026-10-03T08:30:00Z
+ok "$(fm "$A" replaced_claim)" "replaced_claim: \"run=2 sha=$(sha12 "$D2") by=#422,#430 for=\"" "C8: run 2 confirming the quoting run's set restamps it on run 2's key"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "reconcile-rollout-descope: ALL PASS"; else echo "reconcile-rollout-descope: SOME FAILED"; fi

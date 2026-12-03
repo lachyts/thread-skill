@@ -812,8 +812,8 @@ Subcommands:
               whole (<each PR with its merge date, each commit>); Plan-blocked feedback run <n>; dependants covered:
               <links | none>; undo: say "undo the close of [[slug]]" to /thread:repair`, then the task note in one save
               (`status: done`, `completed: <date>`, `closed_replaced: <stamp>` and a `## Closed (automatic)` entry `-
-              closed (automatic) <stamp>, …`), then one `auto-close` Run-record event (fingerprint, run, by, dependants)
-              per task and fingerprint, then a best-effort `git worktree remove -f -f` of the task tree (a WARN, never a
+              closed (automatic) <stamp>, …`), then one `auto-close` Run-record event (fingerprint, run, by, dependants: the
+              claim's `for` count) per task and fingerprint, then a best-effort `git worktree remove -f -f` of the task tree (a WARN, never a
               failed close). No PR, branch or anchor is retired: a note holding `pr:` never reaches here.
               `--undo --reason "<his words>"` (repair § 1, on Lachy's word): the rollout note is --rollout, else the one
               the task's `rollout:` names (root, then Archive/**); the task note is the root's, else its copy under
@@ -15292,7 +15292,9 @@ REPLACED_FOR_MAX = 16
 # is a judged run whatever else its text quotes, so a claim is never read as a dead call.
 REPLACED_LINE_MARK = "Landed work replaces this task whole (two planner passes agree):"
 REPLACED_SHA_RE = re.compile(r"[0-9a-f]{7,40}")
-REPLACED_SLUG_RE = re.compile(r"[^\s\[\]|#/\\][^\[\]|#/\\\n]{0,199}")
+# A `for` slug holds no whitespace and no comma: `replaced_claim:` lists them comma-separated in one unspaced field
+# (REPLACED_CLAIM_RE), so a slug with either could never be read back (task.workflow.js's REPLACED_SLUG_RE agrees).
+REPLACED_SLUG_RE = re.compile(r"[^\s,\[\]|#/\\]{1,200}")
 REPLACED_CLAIM_RE = re.compile(r"^run=(\d+) sha=([0-9a-f]{12}) by=(\S+) for=(\S*)$")
 
 
@@ -15601,11 +15603,12 @@ def _close_notes_line_re(slug, run_n=None):
     return re.compile(rf"\s{re.escape(CLOSE_MARK)}\s*\[\[{re.escape(slug)}(?:[|#\\][^\]]*)?\]\]{tail}", re.I)
 
 
-def _close_finish(args, slug, path, note, rollout_path, rollout_note, ro, root, claim, merged, deps, now):
+def _close_finish(args, slug, path, note, rollout_path, rollout_note, ro, root, claim, merged, now):
     """The close's records, each checked and written on its own so a re-run finishes a partial one (ADR 0086): the
     rollout `## Notes` `close:` line first, then the task note in one save (`status: done`, `completed:`,
     `closed_replaced:` and the `## Closed (automatic)` entry; skipped when it is already closed), then one `auto-close`
-    event per task and fingerprint, then a best-effort `git worktree remove -f -f` of the task tree (a WARN on failure).
+    event per task and fingerprint (its `dependants` the claim's `for` count, so a first write and a re-run write the same
+    number), then a best-effort `git worktree remove -f -f` of the task tree (a WARN on failure).
     Returns (wrote, error or None)."""
     stamp, date = _stamp(now), now.astimezone().date().isoformat()
     wrote = False
@@ -15636,7 +15639,7 @@ def _close_finish(args, slug, path, note, rollout_path, rollout_note, ro, root, 
             return wrote, f"cannot write {path}: {e}; a re-run finishes the records"
     if not args.dry_run and not _close_record_has(ro, slug, claim["sha"]):
         if _event(ro, "auto-close", slug, {"fingerprint": claim["sha"], "run": claim["run"], "by": list(claim["by"]),
-                                           "dependants": len(deps)}, args):
+                                           "dependants": len(claim["for"])}, args):
             wrote = True
     if not args.dry_run and root is not None and Path(root).is_dir():
         tree = Path(_lead().worktree_dir(str(root), slug))
@@ -15695,8 +15698,7 @@ def cmd_close_replaced(args) -> int:
         if claim is None:
             print(f"{slug}: closed (automatic) at {_scalar(note.get(CLOSED_REPLACED_KEY))}{flag(False)}")
             return 0
-        wrote, err = _close_finish(args, slug, path, note, rollout_path, rollout_note, ro, root, claim, {},
-                                   [(d, "") for d in claim["for"]], now)
+        wrote, err = _close_finish(args, slug, path, note, rollout_path, rollout_note, ro, root, claim, {}, now)
         if err:
             print(f"ERROR: close-replaced: {err}", file=sys.stderr)
             return 1
@@ -15737,7 +15739,7 @@ def cmd_close_replaced(args) -> int:
         return no_close(refuted)
     if unread:
         return no_close("; ".join(unread), code=4, mark="UNREAD")
-    wrote, err = _close_finish(args, slug, path, note, rollout_path, rollout_note, ro, root, claim, merged, deps, now)
+    wrote, err = _close_finish(args, slug, path, note, rollout_path, rollout_note, ro, root, claim, merged, now)
     if err:
         print(f"ERROR: close-replaced: {err}", file=sys.stderr)
         return 1
@@ -15802,7 +15804,9 @@ def _close_undo(args) -> int:
     closed = _scalar(note.get(CLOSED_REPLACED_KEY))
     claim = _claim_parse(note.get(REPLACED_CLAIM_KEY))
     named = ", ".join(claim["by"]) if claim else "the named work"
-    finished = _rollout_finished(rollout_path, rollout_note, tasks_dir)
+    # --rollout is typed by the caller: both sides resolved (as cmd_status reads `direct`), so a live rollout named by a
+    # relative or symlinked path is never read as filed under Archive/.
+    finished = _rollout_finished(rollout_path.resolve(), rollout_note, tasks_dir.resolve())
     paused = bool(_scalar(rollout_note.get("paused"))) or _truthy_flag(rollout_note.get("pause_requested"))
     arm = "backlog" if finished else "paused" if paused else "queue"
     if args.dry_run:

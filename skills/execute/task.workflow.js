@@ -1841,12 +1841,13 @@ Steps:
 // p60-1 (ADR 0086): a planner pass's claim that landed work replaces the task whole, normalised, or null. Only a blocked
 // pass (blocked === true, not ready) claims; replacedBy must hold 1 to REPLACED_BY_MAX entries, each a PR (`#N`, a bare N
 // of at most six digits read as `#N`, or a github.com pull URL, its trailing slash dropped) or a commit (7 to 40 hex,
-// lowercased), and replacedFor at most REPLACED_FOR_MAX task slugs (`[[ ]]` stripped, lowercased). Any malformed entry
-// voids the whole claim, so a half-read answer never claims.
+// lowercased), and replacedFor at most REPLACED_FOR_MAX task slugs (`[[ ]]` stripped, lowercased; none with whitespace
+// or a comma, which reconcile's comma-separated `replaced_claim:` could never read back). Any malformed entry voids the
+// whole claim, so a half-read answer never claims.
 const REPLACED_PR_RE = /^#(\d+)$|^(\d{1,6})$/
 const REPLACED_URL_RE = /^(https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+)\/?$/
 const REPLACED_SHA_RE = /^[0-9a-fA-F]{7,40}$/
-const REPLACED_SLUG_RE = /^[^\s[\]|#/\\][^[\]|#/\\\n]{0,199}$/
+const REPLACED_SLUG_RE = /^[^\s,[\]|#/\\]{1,200}$/
 function replacedClaim(v) {
   if (!v || typeof v !== 'object' || v.blocked !== true || v.ready === true) return null
   const by = v.replacedBy
