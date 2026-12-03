@@ -62,6 +62,11 @@
 //   cut, stripped like any sign-off); and schedule § 7's metered-key Planner example coupled to the reader.
 // - p59-2 (a plan bullet naming no gate kind never pauses a task): names_kind and the engine's GATE_KIND agree on a
 //   pending line with its marker stripped, over a fixed list, and the one place they differ (a leftover marker) is named.
+// - p60-3 (a month set to cross the spend line is asked before the run, ADR 0034's 2026-12-03 amendment): spend_ahead's
+//   reading order (his named ceiling, read from schedule step 7's own Spend line, then the spend gate lines, then the
+//   prose, line by line, each value once), what it never reads (`## Approved gates`, the record bullets, code), and the
+//   month-line bullet's build-and-read round trip: its kind is `month line`, it holds no credential or irreversible hit,
+//   and month_line_record reads its stamp and the date of the section above it.
 //
 // Hermetic: python3 -I -B (no bytecode next to the module), THREAD_EVENTS_DIR in temp (reconcile-rollout.py is only
 // imported, never run), and every sweep CLI spawn under a temp HOME. It writes only under mktemp dirs; test 7 of p39-3
@@ -160,6 +165,8 @@ for req in json.loads(sys.argv[3]):
     elif op == "hold":
         rr = rr or load("rr", sys.argv[2])
         out.append(gi.unsigned_hold(req.get("pending", ""), req.get("approved", ""), req.get("left", ""), rr._norm_gate))
+    elif op == "spend_ahead":
+        r = gi.spend_ahead(req["text"]); out.append({**r, "usd": str(r["usd"])})
 print(json.dumps(out))
 `
 function py(reqs, env = {}) {
@@ -1975,4 +1982,72 @@ test("p56-6 schedule's metered-key Planner example reads its keys (the guidance 
   const [live, other] = py([gate.replace("the probe's", "the live probe's"), gate.replace("the probe's", "the Stripe probe's")]
     .map((g) => mcall('metered_reading', g, MCLS)))
   assert.deepEqual([live.why, other.why], ['deny word: live', 'Stripe is not the declared service of a key it names'])
+})
+
+// ---- p60-3: a month set to cross the spend line is asked before the run (ADR 0034's 2026-12-03 amendment) ----------
+// schedule step 7's ask-ahead block, read from the skill so the reader is coupled to the line the session writes.
+const SCHEDULE_MD = fs.readFileSync(path.join(root, 'skills', 'schedule', 'SKILL.md'), 'utf8')
+const ASKED_BLOCK = SCHEDULE_MD.slice(SCHEDULE_MD.indexOf('```\n## Decisions (asked ahead <YYYY-MM-DD>)') + 4)
+const SPEND_LINE = ASKED_BLOCK.split('\n').find((l) => l.startsWith('- Spend: Lachy approved up to <N> USD'))
+const PLANNER_LINE = ASKED_BLOCK.split('\n').find((l) => l.startsWith('- Planner: word each spend gate'))
+const named = (n, by = 'schedule') => SPEND_LINE.replace('<N>', String(n)).replace('/thread:schedule', `/thread:${by}`)
+const ahead = (text) => py([{ op: 'spend_ahead', text }])[0]
+const read = (r) => [r.usd, r.how, r.unpriced, r.malformed, r.exact]
+
+test('p60-3 spend_ahead: gate lines, prose read per line, each value once, at its ceiling rate; no amount is unpriced', () => {
+  assert.ok(SPEND_LINE && PLANNER_LINE, "schedule step 7's ask-ahead block has its Spend and Planner lines")
+  const rows = [
+    ['- spend: probe — cap 50 USD', ['50', 'gates', 0, 0, true], 'one priced gate'],
+    ['- spend: a — cap 50 USD\n- spend: b — cap 30 USD', ['80', 'gates', 0, 0, true], 'two gates sum'],
+    ['- spend: x — no cap', ['0', 'gates', 1, 0, false], 'a gate naming no amount is unpriced'],
+    ['- Spend: about US$30 of credits', ['30', 'gates', 0, 0, false], 'a gate the standing reading refuses counts its own amount, never unpriced'],
+    ['It needs about US$100 of Replicate credits.', ['100', 'amounts', 0, 0, false], 'prose'],
+    ['About US$100 of credits.\nAgain: US$100 of credits.', ['100', 'amounts', 0, 0, false], 'the same amount named twice counts once'],
+    ['- spend: x — cap 30 AUD', ['35.10', 'gates', 0, 0, true], 'another currency at its ceiling rate (r1)'],
+    ['It uses Replicate credits.', ['0', 'none', 1, 0, false], 'a note naming no amount'],
+    ['About US$100 of credits\nand $20.50x more later', ['100', 'amounts', 0, 1, false], '4c: a malformed line adds nothing; the other lines count'],
+    ['Only $20.50x here', ['0', 'none', 1, 1, false], '4c: a malformed amount alone is unpriced'],
+    ['- spend: a — cap 50 USD\n\nProse names US$900 of credits.', ['50', 'gates', 0, 0, true], 'a gate line present: the prose is not read'],
+  ]
+  const got = py(rows.map(([text]) => ({ op: 'spend_ahead', text })))
+  rows.forEach(([text, want, label], i) => assert.deepEqual(read(got[i]), want, `${label}: ${JSON.stringify(text)}`))
+  assert.equal(got[1].gates, 2, 'gates counts the spend gate lines read')
+})
+
+test("p60-3 spend_ahead: his named ceiling (step 7's verbatim Spend line, reshuffle's form) wins; records, code and Approved gates add nothing", () => {
+  const step7 = `## Decisions (asked ahead 2026-12-03)\n\n${named(50)}\n${PLANNER_LINE}\n`
+  assert.deepEqual(read(ahead(step7)), ['50', 'named', 0, 0, false], "step 7's block reads 50, its Planner line's 50 USD adding nothing")
+  assert.deepEqual(read(ahead(named(50, 'orient'))), ['50', 'named', 0, 0, false], "reshuffle's /thread:orient form reads the same")
+  assert.deepEqual(read(ahead(`- [[m]]: ${named(50).slice(2)}\n- [[n]]: ${named(30).slice(2)}\n- [[m]]: ${named(40).slice(2)}`)),
+    ['70', 'named', 0, 0, false], 'a combined note: the last line per prefix counts, the prefixes summed')
+  assert.deepEqual(read(ahead(`${named(50)}\n- spend: probe — cap 900 USD\nProse names US$700.`)), ['50', 'named', 0, 0, false],
+    'the ceiling wins over a gate line and over prose')
+  const noAdd = [
+    ['## Approved gates\n\n- spend: probe — cap 50 USD (approved 2026-12-01, asked ahead at schedule)\n\n## Notes\n\nNothing priced.', 'a spend bullet under ## Approved gates'],
+    [`## Decisions (recorded 2026-12-03)\n\n${PLANNER_LINE}`, 'the recorded Planner line'],
+    ['- Month line: Lachy answered "Go past the line for these tasks" at /thread:schedule (December 2026: US$520 signed of the US$600 line, file:defaults; this run set to add US$150). This task was counted at US$100 (the amounts its note names).', 'the Month line bullet'],
+    ['- [[m]]: Month line: Lachy answered at /thread:schedule (US$520 signed of the US$600 line).', 'a prefixed Month line bullet'],
+    ['```\nspend: x — cap 50 USD\nUS$70\n```\nThe `US$40` call.', 'an amount inside a fence or inline code'],
+  ]
+  for (const [text, label] of noAdd) assert.deepEqual(read(ahead(text)), ['0', 'none', 1, 0, false], label)
+})
+
+test('p60-3 the month-line bullet: kind `month line`, no credential or irreversible hit, its words; month_line_record reads it back', () => {
+  const args = (how, usd = 50) => ['schedule', 'December 2026', 520, 600, 'file:defaults', 150, usd, how, 600]
+  const [bullet, namedBullet] = py([mcall('month_line_bullet', ...args('its spend gate')),
+    mcall('month_line_bullet', ...args('the ceiling Lachy named for it, which still caps the task'))])
+  assert.equal(bullet, '- Month line: Lachy answered "Go past the line for these tasks" at /thread:schedule (December 2026: US$520 signed of the US$600 line, file:defaults; this run set to add US$150). This task was counted at US$50 (its spend gate). Its spend gates sign on its own month line up to 600 USD a gate and a month (spend_approval_usd): that is the sign-off ceiling, never this task\'s budget, so the plan\'s Cap stays what the work needs.')
+  assert.ok(namedBullet.includes('This task was counted at US$50 (the ceiling Lachy named for it, which still caps the task)'), namedBullet)
+  const [kind, swept] = py([mcall('gate_kind', bullet), { op: 'sweep_text', text: bullet }])
+  assert.equal(kind, 'month line', 'its kind is never spend')
+  assert.deepEqual([swept.credential, swept.irreversible], [[], []], 'no credential or irreversible sweep hit')
+  const note = (b) => `---\ntags: [task]\nspend_approval_usd: 600\n---\n\n## Notes\n\nx\n\n## Decisions (asked ahead 2026-12-03)\n\n${b}\n`
+  const [plain, prefixed, none, fenced, other] = py([mcall('month_line_record', note(bullet)),
+    mcall('month_line_record', note(`- [[m]]: ${bullet.slice(2)}`)), mcall('month_line_record', note('- Spend: x')),
+    mcall('month_line_record', note('```\n' + bullet + '\n```')),
+    mcall('month_line_record', `## Decisions (recorded 2026-12-01)\n\n${bullet.replace('up to 600 USD', 'up to 900 USD')}`)])
+  assert.deepEqual(plain, { usd: 600, asked: '2026-12-03' }, 'the round trip')
+  assert.deepEqual(prefixed, { usd: 600, asked: '2026-12-03' }, 'through a [[m]]: prefix')
+  assert.deepEqual([none, fenced], [null, null], 'no bullet, or one inside a fence, reads none')
+  assert.deepEqual(other, { usd: 900, asked: null }, 'a section that is no asked-ahead one gives no date')
 })

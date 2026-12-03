@@ -18,7 +18,7 @@ Label each question before it is asked:
 - A confirm of content he owns but has not seen (a roadmap, a draft in his voice) is *yours*.
 - The steering exception (Chorus ADR 0110 d3): a detail he has said he steers is *yours*, whatever its kind.
 - A gated input (ADR 0008) is never a *gate*: a credential, an irreversible step or a sign-off is *yours*.
-- Spend under the standing approval is never asked (Chorus ADR 0108 d4): a fork about spend alone is *priorities*.
+- Spend under the standing approval is never asked (Chorus ADR 0108 d4): a fork about spend alone is *priorities*; a month a run looks set to take past the line is *yours*, put once at schedule § 1.5 (p60-3).
 - A credential in its repo's declared test-credential class is never asked ahead (ADR 0063): the standing approval signs it at the stop, or asks then.
 - A credential gate naming only a declared test Login (`[defaults] test_logins`) is never asked ahead (p37-4): the standing approval signs it at the stop, or asks then.
 - A credential gate naming only the repo's declared metered keys (`metered_keys`) is never asked ahead (p56-6): the standing approval signs it at the stop with its spend gate, or asks then.
@@ -82,7 +82,7 @@ autonomy over his time, so a recommendation against either carries its reason in
 | --- | --- | --- | --- | --- | --- |
 | One call / Grill | the decision's `question` | its `goal` | each option's `stakes` line | recommended first, with its `why` | yes |
 | Ungraded | fixed text | none: nobody could read the task | fixed descriptions | `Leave it out`, with its reason | yes |
-| Sign-off | its gates, verbatim (ADR 0008); ahead of a rollout (schedule § 1.5), the act its grade's kind means, in one line shown with the question | none | what each answer signs | none: the authorisation is his (ADR 0008) | yes |
+| Sign-off | its gates, verbatim (ADR 0008); ahead of a rollout (schedule § 1.5), the act its grade's kind means, in one line shown with the question, or the month line's figures as `unfinished-rollout.py spend-ahead` builds its question (p60-3) | none | what each answer signs | none: the authorisation is his (ADR 0008) | yes |
 | Unpark | the project's why | its why | each answer described | none: parking is his standing call (ADR 0041) | yes |
 | Pick list | each project and what waits on it | none: each project's own session holds its goal | what opening it starts (its orient session, its held rollout items, the repair that asks its sign-offs) | none: where his attention goes is his (ADR 0061) | yes |
 

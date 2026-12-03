@@ -56,6 +56,17 @@
 // (a) item); § 6.5 (a)'s item that disappears at that pass, naming orient-all's sign-off rows and repair's gate row; and
 // ADR 0013's amendment heading with its residual sentence and the same two namings (kindless-replan). The verb's
 // behaviour is pinned by reconcile-rollout-standing.test.sh S15.
+
+// p60-3 (ADR 0034's 2026-12-03 amendment, a month set to cross the spend line is asked before the run): schedule § 1.5's
+// **The month line** paragraph (spend-ahead's command, the Sign-off Framing with no recommendation, the two labels and
+// what the yes signs as literals, which S16a asserts from the script's running output, only the label being a yes, a
+// typed answer writing nothing and no wider grant, the serial path's flags), the round's,
+// S3.5's and orient § 6's and § 7's clauses, § Scope's and the git Don't's, § 3.6's rule that a stamp equal to its
+// `- Month line:` bullet is that answer's record and never a limit he named, step 7's and S6's exclusions, step 7's
+// bullet and Join, step 8's `signed ahead at the month line` (never `you named it`) and `not counted at the month line`
+// (and S7's), § 4.5's hard block and combined note, execute § 3.7's sentence, asking.md's clause, ADR 0034's amendment,
+// and the script's Note, equal to estate-dispatch.py's, a copy no running test compares (month-ahead). Its behaviour
+// is pinned by reconcile-rollout-standing.test.sh S16 and tests/gated-inputs.test.mjs.
 //
 // Same shape as execute-signed-gate.test.mjs: every rule lives in one function, checkStanding(files), returning named
 // failures, so the real text and the controls run through identical logic; each control mutates the real text in one
@@ -83,6 +94,10 @@ const real = {
   snapshot: read('skills/_shared/engine-snapshot.md'),
   grade: read('skills/_shared/readiness-grade.md'),
   settings: read('skills/_shared/scripts/rollout-settings.py'),
+  orient: read('skills/orient/SKILL.md'),
+  adr0034: read('docs/adr/0034-a-gate-never-holds-an-unattended-rollout.md'),
+  unfinished: read('skills/_shared/scripts/unfinished-rollout.py'),
+  dispatch: read('skills/_shared/scripts/estate-dispatch.py'),
 }
 
 const S0 = /^### 0\. /
@@ -499,6 +514,60 @@ function checkStanding(f) {
     !a13.includes("orient-all's sign-off rows (estate-dispatch.py's `signOffs[]` with `ask: true`) and repair's gate row")) {
     fails.push('kindless-replan')
   }
+
+  // month-ahead (p60-3, ADR 0034's 2026-12-03 amendment): a month a run looks set to take past the standing approval's
+  // month line is put once, as schedule § 1.5's round's last question, which unfinished-rollout.py spend-ahead builds;
+  // his yes gives each counted task its own limit and month line, a stamp § 3.6 reads as that answer's record and never
+  // as a limit he named; what the question did not count is named on step 8's line; the no-round forms owe a follow-up.
+  const MA = labelled(f.schedule, /^### 1\.5\. /, 'The month line (p60-3')
+  const round15 = labelled(f.schedule, /^### 1\.5\. /, 'The round.')
+  const SERIAL = /^## Serial path/
+  const s35 = labelled(f.schedule, SERIAL, 'S3.5. Pre-flight.')
+  const s6 = labelled(f.schedule, SERIAL, 'S6. Stamp.')
+  const s7s = labelled(f.schedule, SERIAL, 'S7. Summary.')
+  const dontGit = collapse(f.schedule.split('\n').find((l) => l.startsWith("- Don't run `git`")) ?? '')
+  const s45 = collapse(section(f.schedule, S45) ?? '')
+  const after45 = labelled(f.schedule, S45, 'After the Pre-flight.')
+  const taskM = lineOf(section(f.schedule, S8) ?? '', '  - [[task-m]] — smells')
+  const ml8 = labelled(f.schedule, S8, 'Month line (§ 1.5, p60-3).')
+  const o6 = collapse(section(f.orient, /^### 6\. /) ?? '')
+  const o7 = collapse(section(f.orient, /^### 7\. /) ?? '')
+  const ORIENT_MA = 'never a confirm), and last its month-line question when the run looks set to cross the spend line (schedule § 1.5, p60-3)'
+  const a34 = collapse(section(f.adr0034, /^## Amendment \(2026-12-03, p60-3/) ?? '')
+  const literal = (text, re) => (text.match(re) ?? [null, null])[1]
+  const invite = (text) => literal(text, /^NOTE_INVITE = "([^"]*)"/m)
+  if (!MA.includes('unfinished-rollout.py spend-ahead --rank "$S/rank.json" --tasks <queue[] less the kept> [--repo <§ 0\'s resolved path> | --rollout <rollout>]') ||
+    !MA.includes('no recommendation') || !MA.includes('_shared/asking.md') || !MA.includes('Owner *yours*') ||
+    !MA.includes('- `Go past the line for these tasks`: keep its `record[]` as built') || !MA.includes('- `Keep the line`: nothing is recorded.') ||
+    !MA.includes('Only the label is a yes: the bullet quotes it as his answer, so the record never holds words he did not say.') ||
+    !MA.includes('a spend it can price on its own month line') ||
+    !MA.includes('Any other typed answer, a yes in his own words, a month total or a condition included, writes nothing') ||
+    !MA.includes('never writes a wider grant than the question showed') ||
+    !MA.includes('passes neither `--repo` nor `--rollout`') ||
+    !round15.includes('and last the month line when the run looks set to cross it (**The month line**, below)') ||
+    !s35.includes('never a confirm; then the month line, § 1.5, when the run looks set to cross it') ||
+    !o6.includes(ORIENT_MA) || !o7.includes(ORIENT_MA) ||
+    !scope.includes("§ 1.5's `unfinished-rollout.py spend-ahead` reads the rank file, the named task notes") ||
+    !scope.includes('his month-line answer is written only at step 7, S6 or Join') ||
+    !dontGit.includes("§ 1.5's `unfinished-rollout.py spend-ahead`, whose `rollout-settings.py` read runs that same read-only `git remote get-url origin` (listed under Scope)") ||
+    !s36.includes("is that answer's record, never a limit Lachy named") || !s36.includes('no Spend line') ||
+    !sch7.includes('; a month-line stamp (§ 3.6) is no named limit and gets no Spend line') ||
+    !s6.includes("(never a month-line stamp's, § 3.6)") ||
+    !taskM.includes('signed ahead at the month line (asked') || taskM.includes('you named it') ||
+    !ml8.includes('already signed ahead at the month line: [[x]] (asked <date>)') ||
+    !ml8.includes('not counted at the month line: [[x]], [[y]] (spend recorded at § 3.6, the grade named none)') ||
+    !s7s.includes('not counted at the month line') ||
+    !s45.includes('never merge two tasks that each hold a spend limit of their own') ||
+    !after45.includes('takes the `spend_approval_usd:` of the one folded member that holds one') ||
+    !sch7.includes("For each task in § 1.5's month-line `record[]`") || !sch7.includes("§ 1.5's month-line stamps") ||
+    !standing.includes('A month a run looks set to take past the line is put once at schedule') ||
+    !collapse(f.asking).includes('a month a run looks set to take past the line is *yours*, put once at schedule § 1.5 (p60-3)') ||
+    !a34 || !a34.includes('Chorus ADR 0108 d4') ||
+    !a34.includes('What the yes signs: each counted task its own US$600 a gate and its own US$600 month line, for a spend the standing approval can price, so n tasks is up to n × US$600') ||
+    !a34.includes('A spend the grade did not name is not counted and signs on the shared line') || !a34.includes('a follow-up is owed') ||
+    !invite(f.unfinished) || invite(f.unfinished) !== invite(f.dispatch)) {
+    fails.push('month-ahead')
+  }
   return fails
 }
 
@@ -510,7 +579,7 @@ test('execute, schedule, reshuffle, status, README and CONTEXT.md hold every sta
 
 const RULES = ['step12', 'halt-guard', 'form', 'question-tool', 'standing-37', 's7', 'reinstate', 'exclusion-e',
   'schedule-sweep', 'spend-recorded', 'reshuffle', 'month-line', 'one-unfinished', 'docs', 'test-credential', 'cap-only', 'test-login',
-  'test-login-sweep', 'widest', 'ruled-declaration', 'metered-key', 'kindless-replan']
+  'test-login-sweep', 'widest', 'ruled-declaration', 'metered-key', 'kindless-replan', 'month-ahead']
 const CONTROLLED = new Set()
 
 function edit(text, from, to) {
@@ -861,7 +930,51 @@ test('control: each kindless-replan pin, removed or reworded in one place, fails
   only('adr0013', span(real.adr0013, "orient-all's sign-off rows (estate-dispatch.py's `signOffs[]` with `ask: true`) and repair's gate row"), 'the needs-you readers', K, 'ADR 0013: the two askers unnamed')
 })
 
-test('the rules are all named (22) and each has a control', () => {
-  assert.equal(RULES.length, 22)
+test('control: each month-ahead pin, removed or reworded in one place, fails month-ahead alone', () => {
+  const M = 'month-ahead'
+  only('schedule', '--tasks <queue[] less the kept> [--repo <§ 0\'s resolved path> | --rollout <rollout>]', '--tasks <queue[]>', M, '§ 1.5: no command line')
+  only('schedule', 'with no recommendation: how far past', 'with a recommendation: how far past', M, '§ 1.5: a recommendation')
+  only('schedule', 'in the Sign-off Framing of\n`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 6,', 'in the Sign-off Framing,', M, '§ 1.5: no cite')
+  only('schedule', '(Owner *yours*: how far past his line', '(how far past his line', M, '§ 1.5: no Owner')
+  only('schedule', '- `Go past the line for these tasks`: keep', '- `Go past the line`: keep', M, "§ 1.5: the yes label off S16a's")
+  only('schedule', '- `Keep the line`: nothing is recorded.', '- `Keep it`: nothing is recorded.', M, "§ 1.5: the no label off S16a's")
+  only('schedule', span(real.schedule, 'Only the label is a yes: the bullet quotes it as his answer, so the record never holds words he did not say.'), 'Typed words that plainly give it are a yes too.', M, '§ 1.5: typed words taken as a yes')
+  only('schedule', span(real.schedule, 'each counted task then signs a spend it can price on its own month line'), 'each counted task then signs any spend on its own month line', M, '§ 1.5: what the yes signs')
+  only('schedule', span(real.schedule, '- Any other typed answer, a yes in his own words, a month total'), '- Any other typed answer, a month total', M, '§ 1.5: a typed yes not named')
+  only('schedule', span(real.schedule, 'The session never writes a wider grant than the question showed.'), '', M, '§ 1.5: no grant bound')
+  only('schedule', '- On § Serial path (S3.5) it passes neither `--repo` nor `--rollout`:', '- On § Serial path (S3.5) it passes `--repo`:', M, '§ 1.5: the serial flags')
+  only('schedule', 'are asked (Owner *yours*), and last the month line when the run\nlooks set to cross it (**The month line**, below):', 'are asked (Owner *yours*):', M, 'the round: no clause')
+  only('schedule', 'never a confirm; then the month line, § 1.5, when the run looks set\nto cross it)', 'never a confirm)', M, 'S3.5: no clause')
+  only('orient', span(real.orient, 'never a confirm), and last its month-line question when the run looks set to cross the spend line (schedule § 1.5, p60-3), and leave Orient-graded, undecided or unsigned tasks'),
+    'never a confirm) and leave Orient-graded, undecided or unsigned tasks', M, 'orient § 6: no clause')
+  only('orient', span(real.orient, 'never a confirm), and last its month-line question when the run looks set to cross the spend line (schedule § 1.5, p60-3), and leave Orient-graded, undecided or unsigned members'),
+    'never a confirm) and leave Orient-graded, undecided or unsigned members', M, 'orient § 7: no clause')
+  only('schedule', "§ 1.5's `unfinished-rollout.py spend-ahead` reads the rank file, the named task notes", "§ 1.5's `unfinished-rollout.py spend-ahead` reads the task notes", M, '§ Scope: no reads')
+  only('schedule', 'his month-line answer is written only at step 7, S6 or Join', 'his month-line answer is written at once', M, '§ Scope: written early')
+  only('schedule', "§ 1.5's `unfinished-rollout.py spend-ahead`, whose `rollout-settings.py` read runs that same read-only `git remote get-url origin` (listed under Scope), ", '', M, "the git Don't: no spend-ahead")
+  only('schedule', "is that answer's record, never a limit Lachy named", 'is a limit Lachy named', M, '§ 3.6: read as named')
+  only('schedule', 'step 7 and S6 write it no Spend line and no second section', 'step 7 and S6 write its Spend line', M, '§ 3.6: a Spend line')
+  only('schedule', '; a month-line stamp (§ 3.6) is no named limit and gets no Spend line\n', '\n', M, 'step 7: no exclusion')
+  only('schedule', "for a limit Lachy named (never a month-line stamp's, § 3.6);", 'for a limit Lachy named;', M, 'S6: no exclusion')
+  only('schedule', '→ plan_approval: required; signed ahead at the month line (asked 2026-12-03):', '→ plan_approval: required; approved up to 600 USD (you named it, asked ahead 2026-12-03):', M, "step 8: task-m read as task-w's")
+  only('schedule', 'as `already signed ahead\nat the month line: [[x]] (asked <date>)`', 'as `already signed: [[x]]`', M, 'step 8: no carried form')
+  only('schedule', 'not count: `not counted at the month line: [[x]], [[y]] (spend recorded', 'not count: `[[x]], [[y]] (spend recorded', M, 'step 8: no not-counted clause')
+  only('schedule', 'line whole, its `not counted at the month line` clause included;', 'line whole;', M, 'S7: no not-counted clause')
+  only('schedule', 'never merge two tasks that each hold a spend limit of their own', 'merge two tasks that each hold a spend limit of their own freely', M, '§ 4.5: no hard block')
+  only('schedule', 'It takes the `spend_approval_usd:` of the one folded member that holds one', 'It takes no `spend_approval_usd:`', M, '§ 4.5: no combined stamp')
+  only('schedule', "- For each task in § 1.5's month-line `record[]` (his yes)", "- For each task he named (his yes)", M, 'step 7: no record bullet')
+  only('schedule', "§ 1.5's month-line stamps, the\n   `## Decisions` sections", 'the\n   `## Decisions` sections', M, 'Join: no month-line stamps')
+  only('execute', ' A month a run looks set to take past the line is put once at schedule (§ 1.5\'s month line, p60-3)', ' A month past the line is asked mid-run (p60-3)', M, 'execute § 3.7: no sentence')
+  only('asking', '; a month a run looks set to take past the line is *yours*, put once at schedule § 1.5 (p60-3).', '.', M, 'asking.md: no clause')
+  only('adr0034', '## Amendment (2026-12-03, p60-3: a month set to cross the line is asked before the run)', '## Amendment (2026-12-03)', M, 'ADR 0034: no heading')
+  only('adr0034', 'Chorus ADR 0108 d4 (Chorus repo) still holds', 'The Chorus ruling still holds', M, 'ADR 0034: d4 unnamed')
+  only('adr0034', '- What the yes signs: each counted task its own US$600 a gate', '- What the yes signs: each counted task US$600', M, 'ADR 0034: no Decided for him line')
+  only('adr0034', '- (iv) A spend the grade did not name is not counted and signs on the shared line', '- (iv) Every spend is counted', M, 'ADR 0034: no count residual')
+  only('adr0034', 'line mid-run: a follow-up is owed, and is not built here.', 'line mid-run.', M, 'ADR 0034: no follow-up')
+  only('unfinished', 'NOTE_INVITE = "What would make this wrong for you?"', 'NOTE_INVITE = "Any thoughts?"', M, "the script's Note is not estate-dispatch.py's")
+})
+
+test('the rules are all named (23) and each has a control', () => {
+  assert.equal(RULES.length, 23)
   assert.deepEqual(RULES.filter((r) => !CONTROLLED.has(r)), [])
 })
