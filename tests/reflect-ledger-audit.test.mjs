@@ -1,7 +1,8 @@
 // skills/reflect/scripts/ledger.py and reflect.py's Time-lost ledger (p29-11, ADR 0051), part 2 of 2 (p49-3): L1 in
 // span (a live serial chain left out), a load-topped ledger holding a Parallel ceiling raise in span and in tune.py
 // --auto (L5), the Monthly audit on the month's first reading, before its ledger (L6), its gaps in the decision
-// task, never against `quiet` (L7), the order of ledger, decide and close (L8), a take-out ending a wait (L9), and a wait
+// task, never against `quiet` (L7), the order of ledger, decide and close (L8), a take-out ending a wait (L9) and an
+// auto-close (L9b, p60-1), and a wait
 // reading the set-aside its slot-freed opens, a millisecond late (L10).
 // tests/lib/reflect-ledger-fixtures.mjs holds the fixtures both parts use, and says how each case stays hermetic.
 // Reach (tests/fast-tier.map): each part names every script the unsplit file named, so each runs on the changes it
@@ -335,6 +336,20 @@ test('L9: a take-out ends a wait as stalls/take-out, unflagged; a taken-out depe
   const depOnly = base.slice(0, 3)
   const [, , flag] = read(`m.classify_wait(${B}, a["a"], a["b"], a["hi"])`, depOnly)
   assert.ok(!/still waiting: \[\[y\]\]/.test(flag ?? ''), `a taken-out dependant never reads still waiting: ${flag}`)
+})
+
+// p60-1 (ADR 0086): an `auto-close` moves its task's set-aside, and a wait it ends is priced stalls/auto-close: the
+// engine closed the task (landed work replaces it whole), nobody was asked.
+test('L9b: an auto-close moves its set-aside and ends a wait as stalls/auto-close', (t) => {
+  const h = setup(t)
+  const ms = (hm) => Date.parse(T('06', hm))
+  const base = [
+    [ms('01:00'), 1, { kind: 'set-aside', task: 'x', reasonClass: 'plan-rejected' }],
+    [ms('02:00'), 2, { kind: 'auto-close', task: 'x', fingerprint: 'abcdef012345', run: 1, by: ['#422'] }],
+  ]
+  const B = '[tuple(r) for r in a["base"]]'
+  assert.deepEqual(py(h, LEDGER, `[m.classify_wait(${B}, a["a"], a["b"], a["hi"]), m.first_mover(${B}, 0, "x", a["hi"])[0], list(m.mover_cause("auto-close", None, None))]`,
+    { base, a: ms('01:00'), b: ms('03:00'), hi: ms('05:00') }), [['stalls', 'auto-close', null], 'auto-close', ['stalls', 'auto-close']])
 })
 
 // p57-2: a wait a task's slot-freed opens reads the set-aside written with it, even when its line is a millisecond

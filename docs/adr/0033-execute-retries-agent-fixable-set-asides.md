@@ -25,6 +25,9 @@ is taken out at once, before the budget is spent or after. d5, an infra block pa
 past its five free retries run Overtime (after 240 and 480 minutes), up to `overtime_runs`, then are taken out. d6,
 the count's lifetime: `overtime_used` survives a hand-back, a recorded answer and a carry, and only `defer` clears it;
 a human answer gives back the normal budget, never the Overtime.)*
+*(Amended by ADR 0086, 2026-12-04: a plan-blocked task whose two planner passes agree landed work replaces it whole is
+closed by the engine itself (`close-replaced`, execute step 1.2's *Automatic close*), ahead of the descope and the
+automatic retry, and is never retried or asked; a refused or unread close goes on to the retry as before.)*
 
 ## Context
 

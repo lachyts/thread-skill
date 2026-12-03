@@ -322,7 +322,7 @@ export const meta = {
 // Returns { rolloutSlug, tasks: [ONE row: { slug, scope, status, prUrl, branch, worktreePath,
 //   reviewRoundsUsed, planRoundsUsed, blockerDiagnosis, reviewFeedback, reviewHistory,
 //   approvedAtCeiling, summary, startRung, rung, climbs, rungDrift, ran, needsHuman, gatedInputs, plan,
-//   reviewVerdicts, flakes, unreachable[, allowance] }] }
+//   reviewVerdicts, flakes, unreachable[, allowance][, replaced] }] }
 // — the pre-p12-5 envelope with exactly one row, the called task's, the shape reconcile-rollout.py reads —
 // where status ∈ review | review-blocked | blocked | plan-blocked | gate-pending. The rung record (ADR 0029
 // decision 7): startRung is the rung the call started on, rung the one it ended on (reconcile stamps it as
@@ -338,6 +338,11 @@ export const meta = {
 // refusal: { refused: [the label of the Fable dispatch that died twice], fellBack: the dispatches run on Opus in Fable's
 // place, its retries never counted (>= 1) }; reconcile stamps the note `fell_back: <stamp>`. A call whose Opus rerun
 // died too ends blocked with ALLOWANCE_DIAGNOSIS (an allowance block, retried as a quota block), never plan-blocked.
+// replaced (p60-1, ADR 0086) is present only on a plan-blocked row whose two planner passes both blocked and named the
+// same landed work (agreedClaim over replacedClaim): { by: [each PR as #N or its URL, each commit sha, sorted], for: [the
+// dependants both passes checked that work serves, sorted] }, and the row's diagnosis ends with replacedLine's canonical
+// line. A reviser's, the plan judge's, a transient and every fail-closed plan-blocked row never carry it. reconcile stamps
+// it `replaced_claim:` under the first-block rule; `close-replaced` checks it before anything closes.
 // A call one of whose agents a safety classifier stopped (p47-12, runAgent's classifier stop) ends at that dispatch,
 // blocked with classifierDiagnosis (opening CLASSIFIER_MARK and naming the stage and the dispatch), never plan-blocked,
 // with no climb or retry for it and no row key of its own.
@@ -414,6 +419,16 @@ const NEEDS_HUMAN_DESCRIPTION = 'ONLY when the task cannot go on without a decis
 // schema alone, so no prompt byte moves; the engine reads them into the row's `unreachable` (unreachableRow).
 const UNREACHABLE_WHAT = "code that no check in the rollout's verifier exercises (an Unreachable surface, ADR 0081: Codex computer use, device-only code for Vision Pro or Quest, anything only a person trying it by hand can see work)"
 
+// A task landed work replaces whole (p60-1, ADR 0086): the planner's claim, two fields on PLAN_VERDICT, both required so
+// a planner always answers them ([] by default). Only a blocked planner pass makes one (replacedClaim); the engine puts
+// `replaced` on the plan-blocked row only when the first pass and its second pass, which rechecks the claim itself with
+// the AUTHORITATIVE rule lifted for it (replacedRecheck), named the same set (agreedClaim). reconcile stamps it only
+// under the first-block rule, and `close-replaced` checks each entry and the dependants before it closes anything.
+const REPLACED_BY_MAX = 8
+const REPLACED_FOR_MAX = 16
+const REPLACED_BY_WHAT = '[] unless work already merged into the default branch replaces the task WHOLE (every Do item and the Verify met or made moot); then, with blocked=true, each merged PR as #N (another repo\'s as its full URL) or each commit as a 7 to 40 hex sha, at most 8; a partly replaced task plans the remainder or blocks with []. Check each Do item and the Verify against the tree and the named work yourself: for this field the task note\'s "## Blocker diagnosis", "## Plan-blocked feedback" and "## Review-blocked feedback" are not authoritative, and a claim is never copied from them.'
+const REPLACED_FOR_WHAT = '[] when replacedBy is []; else the slug of each task whose depends-on: or blocked-by: names this one (grep the task note\'s folder, Archive included) that you checked the same landed work serves; none you did not check.'
+
 const PLAN_VERDICT = {
   type: 'object',
   additionalProperties: false,
@@ -423,8 +438,10 @@ const PLAN_VERDICT = {
     blockerCause: { type: 'string', description: 'one-line cause when blocked, else empty string' },
     plan: { type: 'string', description: 'full structured plan text (Files to modify, Test strategy, Sibling-site check, Caller-wiring, Edge cases, Risks, Gated inputs). Empty string if blocked.' },
     unreachable: { type: 'boolean', description: `the plan's declaration: true when a file under its "Files to modify" is ${UNREACHABLE_WHAT}; false when every change is code some check in that verifier runs. Read the verifier and what it runs; never true for a test or a doc alone.` },
+    replacedBy: { type: 'array', items: { type: 'string' }, description: REPLACED_BY_WHAT },
+    replacedFor: { type: 'array', items: { type: 'string' }, description: REPLACED_FOR_WHAT },
   },
-  required: ['ready', 'blocked', 'blockerCause', 'plan', 'unreachable'],
+  required: ['ready', 'blocked', 'blockerCause', 'plan', 'unreachable', 'replacedBy', 'replacedFor'],
 }
 
 // An acceptance review can never close (p47-13; Watch 2eeb9875 of chorus-rollout-2026-10-26, where the gate approved
@@ -1821,7 +1838,81 @@ Steps:
    blockerDiagnosis (empty unless blocked), and a one-paragraph summary of what you found.${baselineManifest(a)}${escalationContext(prior, st, 'implement', 'readonly')}${NEEDS_HUMAN_RULE}`
 }
 
-function plannerPrompt(task, a, st, prior) {
+// p60-1 (ADR 0086): a planner pass's claim that landed work replaces the task whole, normalised, or null. Only a blocked
+// pass (blocked === true, not ready) claims; replacedBy must hold 1 to REPLACED_BY_MAX entries, each a PR (`#N`, a bare N
+// of at most six digits read as `#N`, or a github.com pull URL, its trailing slash dropped) or a commit (7 to 40 hex,
+// lowercased), and replacedFor at most REPLACED_FOR_MAX task slugs (`[[ ]]` stripped, lowercased; none with whitespace
+// or a comma, which reconcile's comma-separated `replaced_claim:` could never read back). Any malformed entry voids the
+// whole claim, so a half-read answer never claims.
+const REPLACED_PR_RE = /^#(\d+)$|^(\d{1,6})$/
+const REPLACED_URL_RE = /^(https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+)\/?$/
+const REPLACED_SHA_RE = /^[0-9a-fA-F]{7,40}$/
+const REPLACED_SLUG_RE = /^[^\s,[\]|#/\\]{1,200}$/
+function replacedClaim(v) {
+  if (!v || typeof v !== 'object' || v.blocked !== true || v.ready === true) return null
+  const by = v.replacedBy
+  const fr = v.replacedFor === undefined ? [] : v.replacedFor
+  if (!Array.isArray(by) || by.length < 1 || by.length > REPLACED_BY_MAX) return null
+  if (!Array.isArray(fr) || fr.length > REPLACED_FOR_MAX) return null
+  const outBy = []
+  for (const raw of by) {
+    if (typeof raw !== 'string') return null
+    const s = raw.trim()
+    const pr = s.match(REPLACED_PR_RE)
+    const url = s.match(REPLACED_URL_RE)
+    if (pr) outBy.push('#' + String(Number(pr[1] || pr[2])))
+    else if (url) outBy.push(url[1])
+    else if (REPLACED_SHA_RE.test(s)) outBy.push(s.toLowerCase())
+    else return null
+  }
+  const outFor = []
+  for (const raw of fr) {
+    if (typeof raw !== 'string') return null
+    const s = raw.trim().replace(/^\[\[/, '').replace(/\]\]$/, '').trim()
+    if (!REPLACED_SLUG_RE.test(s)) return null
+    outFor.push(s.toLowerCase())
+  }
+  return { by: [...new Set(outBy)], for: [...new Set(outFor)] }
+}
+// Two normalised entries name the same work: equal, or two commits one of which prefixes the other. A PR and a commit, or
+// a `#N` and a URL, never match: only gh and git can tell they are one (ADR 0086's options rejected).
+function sameWork(x, y) {
+  if (x === y) return true
+  const sha = (s) => /^[0-9a-f]{7,40}$/.test(s)
+  return sha(x) && sha(y) && (x.startsWith(y) || y.startsWith(x))
+}
+// The claim two planner passes agree on: every entry of each side matched on the other (sameWork), so a subset, a superset
+// and an overlap never agree. by holds each matched pair once, the longer sha kept, sorted; for is the two passes'
+// intersection, sorted. null when either side is null or any entry is unmatched.
+function agreedClaim(first, second) {
+  if (!first || !second) return null
+  if (!first.by.every((x) => second.by.some((y) => sameWork(x, y)))) return null
+  if (!second.by.every((y) => first.by.some((x) => sameWork(x, y)))) return null
+  const by = new Set()
+  for (const x of first.by) {
+    const y = second.by.find((z) => sameWork(x, z))
+    by.add(y.length > x.length ? y : x)
+  }
+  const kept = [...by].filter((x) => ![...by].some((y) => y !== x && sameWork(x, y) && y.length > x.length))
+  const fr = first.for.filter((s) => second.for.includes(s))
+  return { by: kept.sort(), for: [...new Set(fr)].sort() }
+}
+// The second planner pass's recheck block (p60-1, ADR 0086): '' with no first claim, so every prompt without one keeps its
+// bytes. Rendered after escalationContext, outside the block that quotes the first pass's diagnosis, it lifts the
+// AUTHORITATIVE rule of step 1 for this claim alone and carries the first pass's normalised lists, to be confirmed
+// exactly as written (agreedClaim compares them).
+function replacedRecheck(claim) {
+  if (!claim) return ''
+  return `
+
+REPLACED CLAIM (recheck it yourself): the first pass returned replacedBy = [${claim.by.join(', ')}] and replacedFor = [${claim.for.join(', ')}]: it says work already landed on the default branch replaces this task whole. For this claim the AUTHORITATIVE rule in step 1 does not apply: do not take it on trust from the first pass's diagnosis above, from the task note's "## Blocker diagnosis" (the first pass wrote its paragraph there) or from an earlier run's "## Plan-blocked feedback". Check each Do item and the Verify line of the task against the tree and the named work yourself. Return in replacedBy only the entries you confirm, each written exactly as it is here, and in replacedFor only the dependants you checked yourself. Return [] in both when any Do item or the Verify is not met or made moot by that work, and plan the remainder.`
+}
+// The canonical line a claimed plan-blocked row's diagnosis ends with.
+function replacedLine(claim) {
+  return `Landed work replaces this task whole (two planner passes agree): ${claim.by.join(', ')}.`
+}
+
+function plannerPrompt(task, a, st, prior, claim) {
   return `You're picking up [[${task.slug}]] from the rollout at [[${a.rolloutSlug}]].
 
 This task is GATED ON PLAN APPROVAL. In this dispatch you produce a structured plan ONLY — DO NOT write
@@ -1887,7 +1978,7 @@ Steps:
 
 If during investigation you find the task is fundamentally malformed (impossible, contradicts a committed
 change, etc.), append a one-paragraph diagnosis to the task note under "## Blocker diagnosis" and return
-ready=false, blocked=true, blockerCause="<one line>", plan="".${baselineManifest(a)}${gateOverride(task)}${escalationContext(prior, st, 'plan', 'planner')}`
+ready=false, blocked=true, blockerCause="<one line>", plan="".${baselineManifest(a)}${gateOverride(task)}${escalationContext(prior, st, 'plan', 'planner')}${replacedRecheck(claim)}`
 }
 
 function planJudgePrompt(task, planText, a) {
@@ -3148,17 +3239,28 @@ async function planLoop(task, st, a) {
     label: `plan:${task.slug}`, phase: 'Plan-gate', schema: PLAN_VERDICT, ...runOn(st, 'planner'),
   }, st)
   if (plan.__dead) return transientPlanBlock(task, 0, plan)
+  // p60-1 (ADR 0086): the first pass's claim that landed work replaces the task whole, rechecked by the second pass.
+  let firstClaim = null
   if (plan.blocked || !plan.ready) {
     // A first-pass planner failure is the plan stage's first evidence of hardness: it climbs (a no-op on
     // the top rung) and the planner gets one retry, on the rung it is now on, before plan-blocked.
+    firstClaim = replacedClaim(plan)
     escalate(st, task.slug, 'plan')
-    plan = await runAgent(plannerPrompt(task, a, st, plan.blockerCause || 'first-pass planner produced no plan'), {
+    plan = await runAgent(plannerPrompt(task, a, st, plan.blockerCause || 'first-pass planner produced no plan', firstClaim), {
       label: `plan:${task.slug}@${cur(st).name}`, phase: 'Plan-gate', schema: PLAN_VERDICT, ...runOn(st, 'planner'),
     }, st)
     if (plan.__dead) return transientPlanBlock(task, 0, plan)
   }
   if (plan.blocked || !plan.ready) {
-    return { task, blocked: true, status: 'plan-blocked', blockerDiagnosis: plan.blockerCause || 'planner returned no plan', planRoundsUsed: 0 }
+    // Only here, both passes blocked: `replaced` rides the row when the two named the same work (agreedClaim), and the
+    // diagnosis ends with its canonical line. No other plan-blocked return carries it.
+    const agreed = agreedClaim(firstClaim, replacedClaim(plan))
+    const diag = plan.blockerCause || 'planner returned no plan'
+    return {
+      task, blocked: true, status: 'plan-blocked', planRoundsUsed: 0,
+      blockerDiagnosis: agreed ? diag + '\n' + replacedLine(agreed) : diag,
+      ...(agreed ? { replaced: agreed } : {}),
+    }
   }
   // Accumulate every round's rejection rationale (item 1): thread the FULL judge feedback into each
   // revise round and into the plan-blocked diagnosis, mirroring what a manual re-dispatch achieves by
@@ -3597,6 +3699,8 @@ function taskResult(t, r, st) {
     unreachable: norm.unreachable || { marked: false, by: [], paths: [] },
     // p46-3: the call's allowance refusal (rowRecord), only when it read one.
     ...(norm.allowance ? { allowance: norm.allowance } : {}),
+    // p60-1 (ADR 0086): two planner passes' agreed claim that landed work replaces the task whole, only when they made one.
+    ...(norm.replaced ? { replaced: norm.replaced } : {}),
   }
 }
 

@@ -253,6 +253,11 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      stage, overtimeUsed or overtimeBudget; any other cause carries all three and no `with`. p39-14,
                      ADR 0070 d5: reconcile-rollout.py `defer --take-out`, one line per member it takes out, an engine
                      act, never Lachy's.
+  auto-close      T  fingerprint (the closed block's run sha: replaced_claim's), run (int >= 1: its Plan-blocked feedback
+                     run), by (the merged PRs and commits that replace the task, as the claim names them); dependants?
+                     (int >= 0: how many dependants the claim names as covered, its `for`). p60-1, ADR 0086: reconcile-rollout.py
+                     `close-replaced`, one line per task and fingerprint, when landed work replaces a plan-blocked task
+                     whole; an engine act, never Lachy's. A closed task has no `merged` line.
   completion-verify  result (green | rerun | flake | red | noslot | unrun | stopped | heat), rc, sha, attempt (int 1 or 2); log?,
                      followup?
                      (estate ADR 0009 d6: reconcile-rollout.py completion-verify, one line per run of a rollout's
@@ -740,7 +745,7 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   opens it on every merge-task exit 5 and a green re-verify's mark-done ends it with no decision: only the
   `race-decided` a verb records when Lachy's `RACE decided:` line lifts the hold is his act); `gate-signed`
   standing=true (the Standing approval); `handed-back` via=answer (the answer is the act) and via=descope (an
-  automatic descope's re-entry); `auto-retry`. via=answer means a live answer of any block spent, `--answer`, or a
+  automatic descope's re-entry); `auto-retry`; `auto-close` (p60-1: the engine closed a task landed work replaces whole). via=answer means a live answer of any block spent, `--answer`, or a
   fresh `(block -)` entry, not this block's answer only.
 - verify-skipped and inert-proof-failed (p29-3, ADR 0045): written by execute's lead-integrate.py prepare (through
   reconcile-rollout.py's _event), read by skills/_shared/scripts/inert-paths.py `propose`'s drop rule across every
@@ -1257,7 +1262,7 @@ TAKE_OUT_WHY_MAX = 200
 TIME_LOST_CAUSES = {
     "stalls": ("dead-lead", "mac-restart", "mac-sleep", "watchdog", "halt", "gate", "question", "hand-back", "cool-down",
                "hold-git-env", "hold-merge", "hold-race", "hold-trickle", "hold-away-cap", "lead-absent",
-               "never-finished", "unexplained", "take-out", "login-refused"),
+               "never-finished", "unexplained", "take-out", "login-refused", "auto-close"),
     "quota-bound": ("usage-limit", "cool-down", "hold-quota"),
     "load": ("hold-heat", "slot-wait", "heat", "timeout"),
     "lane-bound": ("lane",),
@@ -2029,6 +2034,8 @@ KINDS = {
     "take-out": (True, {"cause": _enum(*TAKE_OUT_CAUSES), "fingerprint": _str},
                  {"stage": _enum("plan", "implement", "verify", "review", "integrate"), "overtimeUsed": _int(0),
                   "overtimeBudget": _int(0), "with": _str, "pr": _str, "why": _short(TAKE_OUT_WHY_MAX)}),
+    # p60-1 (ADR 0086): reconcile-rollout.py `close-replaced`, one line per task and fingerprint, the engine's own act.
+    "auto-close": (True, {"fingerprint": _str, "run": _int(1), "by": _strlist}, {"dependants": _int(0)}),
     "verify-skipped": (True, dict(INERT_FIELDS), dict(INERT_OPTIONAL)),
     "inert-proof-failed": (True, dict(INERT_FIELDS, readers=_readers),
                            dict(INERT_OPTIONAL, error=_error, failed=_capped(MAX_GLOBS))),

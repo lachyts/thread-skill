@@ -40,7 +40,8 @@ const slugOf = (label) => label.split(':')[1].split(/[ @]/)[0]
 //   result(label) → fields merged over an implement / investigate / revise result; bounce(label) → the gateBounce
 //   a plan judge returns (absent ⇒ the key is left out, ADR 0038); revisedPlan: the plan reviser's text, a string
 //   or (label) → string (default the planner's); planFeedback(label, prompt) → a plan judge's bullets (default one
-//   `fix <label>` on changes); planJudge and review also receive the rendered prompt as their second argument }
+//   `fix <label>` on changes); planJudge and review also receive the rendered prompt as their second argument;
+//   planResult(label, prompt) → fields merged over a planner's or plan reviser's result (p60-1) }
 // Every dispatch's opts are recorded, in order, as { label, opts } (run()'s `opts`).
 function stub(script = {}) {
   const unknown = []
@@ -56,7 +57,7 @@ function stub(script = {}) {
       case 'plan-revise': {
         const rp = script.revisedPlan
         const text = kind === 'plan-revise' && rp !== undefined ? (typeof rp === 'function' ? rp(label) : rp) : script.plan || PLAN_TEXT
-        return { ready: true, blocked: false, blockerCause: '', plan: text }
+        return { ready: true, blocked: false, blockerCause: '', plan: text, ...(script.planResult ? script.planResult(label, prompt) : {}) }
       }
       case 'plan-judge':
       case 'review': {
@@ -1117,4 +1118,89 @@ test("E6: a master default, a quoted repoPath and a quoted taskPath reach the re
   for (const label of ['implement:proj-fix-a', 'review:proj-fix-a r1']) {
     assert.ok(r.calls.find((c) => c.label === label).prompt.includes(want), `${label} renders ${want}`)
   }
+})
+
+// ---- p60-1 (ADR 0086): a task landed work replaces whole ------------------------------------------------------------
+// Two planner passes claim it (PLAN_VERDICT's replacedBy, replacedFor); the plan-blocked row carries `replaced` only when
+// both passes blocked naming the same work, and the second pass's prompt carries the recheck block that lifts the
+// AUTHORITATIVE rule for the claim. One table over runTask; the schema and the prompt block beside it.
+const CLAIM_SLUG = 'proj-fix-c'
+const blockedPass = (by, fr = [], over = {}) => ({ ready: false, blocked: true, blockerCause: `superseded by ${by.join(' and ')}`, plan: '', replacedBy: by, replacedFor: fr, ...over })
+async function claimRun(first, second, extra = {}, options) {
+  const task = mkTask(CLAIM_SLUG, { planGate: true, maxPlanRounds: extra.rounds || 3 })
+  const script = {
+    planResult: (label) => (label.startsWith('plan-revise:') ? (extra.revise || {}) : label.includes('@') ? second : first),
+    planJudge: extra.planJudge,
+  }
+  if (options) {
+    const s = stub(script)
+    const out = await runTask(mkArgs(task), s.impl, options)
+    return { ...out, unknown: s.unknown }
+  }
+  return run(mkArgs(task), script)
+}
+const URL422 = 'https://github.com/o/r/pull/422'
+const SHA7 = 'abcdef1'
+const SHA40 = 'ABCDEF1234567890abcdef1234567890abcdef12'
+const RECHECK = (by, fr) => `REPLACED CLAIM (recheck it yourself): the first pass returned replacedBy = [${by}] and replacedFor = [${fr}]: it says work already landed on the default branch replaces this task whole. For this claim the AUTHORITATIVE rule in step 1 does not apply: do not take it on trust from the first pass's diagnosis above, from the task note's "## Blocker diagnosis" (the first pass wrote its paragraph there) or from an earlier run's "## Plan-blocked feedback". Check each Do item and the Verify line of the task against the tree and the named work yourself. Return in replacedBy only the entries you confirm, each written exactly as it is here, and in replacedFor only the dependants you checked yourself. Return [] in both when any Do item or the Verify is not met or made moot by that work, and plan the remainder.`
+
+test('p60-1: two passes naming the same landed work carry `replaced`; any other pair, a reviser or a ready plan never does', async () => {
+  const none = undefined
+  const cases = [
+    // [name, first, second, extra, want replaced]
+    ['same set, either form', blockedPass(['#422', '430'], ['proj-b']), blockedPass(['430', '#422'], ['[[proj-b]]', 'proj-c']), {}, { by: ['#422', '#430'], for: ['proj-b'] }],
+    ['a 7-hex and its 40-hex sha', blockedPass([SHA7]), blockedPass([SHA40]), {}, { by: [SHA40.toLowerCase()], for: [] }],
+    ['#422 against its URL', blockedPass(['#422']), blockedPass([URL422]), {}, none],
+    ['a PR against a commit', blockedPass(['#422']), blockedPass([SHA7]), {}, none],
+    ['a subset', blockedPass(['#422', '#430']), blockedPass(['#422']), {}, none],
+    ['a superset', blockedPass(['#422']), blockedPass(['#422', '#430']), {}, none],
+    ['first only', blockedPass(['#422']), blockedPass([]), {}, none],
+    ['second only', blockedPass([]), blockedPass(['#422']), {}, none],
+    ['a malformed entry', blockedPass(['#422', 'PR four']), blockedPass(['#422']), {}, none],
+    ['a for slug with whitespace', blockedPass(['#422'], ['my task b']), blockedPass(['#422'], ['my task b']), {}, none],
+    ['a for slug with a comma', blockedPass(['#422'], ['b,c']), blockedPass(['#422'], ['b,c']), {}, none],
+    ['nine entries', blockedPass(['#1', '#2', '#3', '#4', '#5', '#6', '#7', '#8', '#9']), blockedPass(['#1', '#2', '#3', '#4', '#5', '#6', '#7', '#8', '#9']), {}, none],
+    ['a first pass that is not blocked', blockedPass(['#422'], [], { blocked: false }), blockedPass(['#422']), {}, none],
+    ['a reviser\'s blocked claim', { ready: true, blocked: false, blockerCause: '', plan: PLAN_TEXT, replacedBy: [], replacedFor: [] }, {},
+      { planJudge: () => 'changes', revise: blockedPass(['#422']) }, none],
+    ['a ready plan that sets replacedBy', { ready: true, blocked: false, blockerCause: '', plan: PLAN_TEXT, replacedBy: ['#422'], replacedFor: [] }, {}, {}, none],
+  ]
+  for (const [name, first, second, extra, want] of cases) {
+    const r = await claimRun(first, second, extra)
+    assert.equal(r.error, undefined, name)
+    assert.deepEqual(r.unknown, [], name)
+    const row = r.result.tasks[0]
+    assert.deepEqual(row.replaced, want, name)
+    if (want) {
+      assert.equal(row.status, 'plan-blocked', name)
+      assert.ok(row.blockerDiagnosis.endsWith(`\nLanded work replaces this task whole (two planner passes agree): ${want.by.join(', ')}.`), name)
+    } else {
+      assert.ok(!('replaced' in row) && !row.blockerDiagnosis.includes('two planner passes agree'), name)
+    }
+  }
+})
+
+test('p60-1: the second pass rechecks the claim in its own block after the escalation text; no first claim, no block', async () => {
+  const r = await claimRun(blockedPass(['#430', '422'], ['[[proj-b]]']), blockedPass(['#422', '#430'], ['proj-b']))
+  const second = r.calls.find((c) => c.label.startsWith(`plan:${CLAIM_SLUG}@`)).prompt
+  const flat = (x) => x.replace(/\s+/g, ' ')
+  const at = second.indexOf('REPLACED CLAIM (recheck it yourself)')
+  assert.ok(at > 0 && flat(second.slice(at)) === flat(RECHECK('#430, #422', 'proj-b')), 'the block, word for word, ends the prompt')
+  const prior = second.indexOf("The prior attempt's diagnosis (verbatim):\nsuperseded by #430 and 422")
+  assert.ok(prior > 0 && prior < at, 'it starts after the escalation block\'s prior text, outside it')
+  assert.ok(!r.calls[0].prompt.includes('REPLACED CLAIM'), 'the first pass has none')
+  const plain = await claimRun(blockedPass([]), blockedPass(['#422']))
+  assert.ok(!plain.calls.find((c) => c.label.includes('@')).prompt.includes('REPLACED CLAIM'), 'no first claim: no block')
+  const E = loadEngine(['PLAN_VERDICT', 'replacedRecheck'])
+  assert.ok(['replacedBy', 'replacedFor'].every((k) => E.PLAN_VERDICT.required.includes(k) && E.PLAN_VERDICT.properties[k].type === 'array'))
+  assert.match(E.PLAN_VERDICT.properties.replacedBy.description, /"## Blocker diagnosis", "## Plan-blocked feedback" and "## Review-blocked feedback" are not authoritative/)
+  assert.equal(E.replacedRecheck(null), '')
+})
+
+test('p60-1 control: an engine that takes a single pass\'s claim gives `replaced` on a second-only claim', async () => {
+  const src = fs.readFileSync(enginePath, 'utf8')
+  const old = 'const agreed = agreedClaim(firstClaim, replacedClaim(plan))'
+  assert.ok(src.includes(old))
+  const r = await claimRun(blockedPass([]), blockedPass(['#422']), {}, { source: src.replace(old, 'const agreed = replacedClaim(plan)') })
+  assert.deepEqual(r.result.tasks[0].replaced, { by: ['#422'], for: [] }, 'the table above fails on this variant')
 })

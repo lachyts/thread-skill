@@ -102,8 +102,11 @@ Headlines (ADR 0037 d1: two, and Lachy settles any trade between them; there is 
   (answer), `gate-signed` standing=false (signOff), `handed-back` via=retry (retry), any merge hold, a paired
   `hold-started` hold=merge (mergeHold), and `race-decided` (raceDecided). Not counted (`notCounted`): `gate-signed`
   standing=true (standingApproval: the Standing approval), `handed-back` via=descope and `auto-retry`
-  (automaticHandBack), and a landed task with a race hold and no `race-decided` (raceReverified: the RACE procedure
-  opens the hold on every merge-task exit 5, and a green re-verify's mark-done ends it with no decision). A
+  (automaticHandBack), a landed task with a race hold and no `race-decided` (raceReverified: the RACE procedure
+  opens the hold on every merge-task exit 5, and a green re-verify's mark-done ends it with no decision), and each
+  `auto-close` from the run's start to until (automaticClose, p60-1, ADR 0086: the engine closed a task landed work
+  replaces whole; a closed task has no `merged` line, so it is no landed task and moves neither the rate's denominator,
+  Throughput nor Quality; an undone close still counts, as automaticHandBack counts an undone descope's hand-back). A
   `handed-back` via=answer is no act of its own: its `answer-recorded` is. rate = (landed - the tasks with an act) /
   landed, to 4 places; null with nothing landed, flagged. `byKind` counts act events, not tasks. Known gaps, so read
   the rate as a floor on Lachy's involvement, not a full count: every merge hold counts, the exit-7 `review required:`
@@ -388,7 +391,8 @@ Output: one JSON object (stdout, or --out F): rollout, repo, host, window{since,
 partial}, runningTime{hours, excluded[{kind, start, end, hours, why}], excludedHours{kind: hours}}, merges, escapes
 (escapes.py's block: count, landed, quality, partial, bySource, reviewDocs, reviewTrees, tasks, sources, ref, excluded),
 throughput, handsOff{rate, landed, handsOff, tasks[{task, acts[{kind, at, detail}]}], byKind{answer, signOff,
-retry, mergeHold, raceDecided}, notCounted{standingApproval, automaticHandBack, raceReverified}, baseline}, slots,
+retry, mergeHold, raceDecided}, notCounted{standingApproval, automaticHandBack, raceReverified, automaticClose},
+baseline}, slots,
 lane, guardrails{throughput{value, runningHours, tasks, allowanceHours, bound, baseline, breached}, tokensPerMerge,
 setAsideRate, conflictRate, quotaStalls, reviewChurn{value | "unknown", bound "<=N%", baseline, breached,
 roundsPerLandedTask}}, load, nights (The nights, above), binding{constraint, why, short (budget-bound only)},
@@ -1122,7 +1126,7 @@ class Score:
             if task and kind not in ACT_KINDS:  # a human act is no activity of the task's call
                 self.last_line[task] = t
                 self.task_lines.setdefault(task, []).append((t, kind))
-            if task and (kind in ACT_KINDS or kind == "auto-retry"):
+            if task and (kind in ACT_KINDS or kind in ("auto-retry", "auto-close")):
                 self.acts.append((t, kind, task, d))
             settings = d.get("settings")
             if kind in ("slot-taken", "idle-slots") and _settings_value(settings, "parallel_ceiling") and \
@@ -1882,13 +1886,19 @@ class Score:
                 first[task] = t
         landed = sorted(first)
         acts = {task: [] for task in landed}
-        not_counted = {"standingApproval": 0, "automaticHandBack": 0, "raceReverified": 0}
+        not_counted = {"standingApproval": 0, "automaticHandBack": 0, "raceReverified": 0, "automaticClose": 0}
         decided = set()
 
         def inside(task, t):
             return task in first and run_start <= t <= first[task]
 
         for t, kind, task, d in self.acts:
+            if kind == "auto-close":
+                # p60-1 (ADR 0086): a closed task has no `merged` line, so it is never landed; each close in the run up to
+                # until is counted here alone, an undone one included.
+                if run_start <= t <= until:
+                    not_counted["automaticClose"] += 1
+                continue
             if not inside(task, t):
                 continue
             if kind == "gate-signed" and d.get("standing") is True:

@@ -66,6 +66,8 @@ function stepRaw(text, n) {
   return lines.slice(i, j < 0 ? undefined : j).join('\n')
 }
 const step = (text, n) => collapse(stepRaw(text, n))
+// Step 5's Completion log bullet, collapsed.
+const arLogLine = (text) => collapse(stepRaw(text, 5).split('\n').find((l) => l.startsWith('   - Append a `## Completion log`')) ?? '')
 // Step 1's sub-steps, in order: [{ n, text }].
 function subSteps(text) {
   const out = []
@@ -623,6 +625,43 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
     fails.push('descope')
   }
 
+  // close (p60-1, ADR 0086): step 1.2's **Automatic close** sits before *Automatic descope* and *Automatic retry* (after
+  // *Recorded answer*, whose own rule pins that order), skipped under a pause, acting only on a `plan-blocked` entry carrying `replaced` once per key (a set
+  // of its own), skipping an answered one or one whose humanFix is `decide scope or defer`; it runs the one guarded verb
+  // and routes its four exits. Exit 4 (unread) never spends the key and goes on to the descope and the retry in the same
+  // pass, so it is never a wait: the wait clauses (step 1.5) still hold exactly (i) to (iv) and name no close. § 6 has the
+  // event line, the `Closed:` report line and its undo paragraph; *Set aside* names the route; § 8 names the verb as the
+  // lead's; a Don't forbids a close by hand or on the lead's own reading.
+  const cl0 = s2t.indexOf('**Automatic close')
+  const clEnd = s2t.indexOf('**Automatic descope', cl0)
+  const cl = cl0 < 0 ? '' : s2t.slice(cl0, clEnd > cl0 ? clEnd : undefined)
+  const waitClauses = collapse(skill.split('\n').find((l) => l.startsWith('   **The wait clauses (ADR 0048).**')) ?? '')
+  const closed6 = collapse(s6raw.split('\n').find((l) => l.startsWith('The `Closed:` line lists')) ?? '')
+  if (!s2t.includes('**Automatic close (p60-1, ADR 0086).**') || !before(s2t, '**Automatic close', '**Automatic descope') || !before(s2t, '**Automatic close', '**Automatic retry') ||
+    !cl.includes('Skip it when `paused` or `pauseRequested` is set') ||
+    !cl.includes('For each `setAside` entry with status `plan-blocked` that carries `replaced`') ||
+    !cl.includes('(the *Automatic descope* key, held in a set of its own for the session\'s life)') ||
+    !cl.includes('skipping an entry whose `inputs` (*Recorded answer*\'s read) reports a non-null `answerRecorded` or a `humanFix.act` of `decide scope or defer`') ||
+    !cl.includes('`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py close-replaced --tasks <slug> --rollout <rollout-note> --repo <repoPath>`') ||
+    !cl.includes('exit 0 → print § 6\'s close line, spend the key, then re-run `next --running <the live slugs>`') ||
+    !cl.includes('exit 3 → print its `NO-CLOSE:` line and spend the key') ||
+    !cl.includes('the entry goes on to *Automatic descope* and *Automatic retry* below as any plan-blocked block') ||
+    !cl.includes('exit 4 → print its `UNREAD:` line and do not spend the key') ||
+    !cl.includes('the entry goes on to *Automatic descope* and *Automatic retry* in this same pass as a block with no claim does, so it is never a wait and nothing is noted for the halt guard') ||
+    !cl.includes('exit 1 → print its ERROR line, spend the key, and the entry goes on') ||
+    !cl.includes('A task is never closed on the lead\'s own judgement of its feedback') ||
+    !waitClauses.includes('(iv) for the `git-env`, `race` and `lane` arms only') || /\(v\)|\bclose\b|close-replaced|UNREAD/.test(waitClauses) ||
+    !collapse(s6raw).includes('per automatic close ("[[task-c]] → closed (automatic): landed work replaces it whole (#422, #430)') ||
+    !s6raw.includes('\nClosed: [[task-c]] — landed work replaces it whole: #422, #430 (automatic') || !before(s6raw, '\nDescoped: ', '\nClosed: ') ||
+    !closed6.includes('its `## Notes` `close:` lines') || !closed6.includes('"undo the close of [[task-c]]" to `/thread:repair`') ||
+    !closed6.includes('the undo works after the rollout is archived') ||
+    !aside.includes('- a `plan-blocked` task landed work replaces whole: automatically (step 1.2\'s *Automatic close*: `close-replaced`, on the engine\'s claim alone)') ||
+    !arLogLine(skill).includes('the automatic closes copied from its `close:` lines') ||
+    !never.includes('The lead runs `reconcile-rollout.py close-replaced` itself too (§ 4.5 step 1.2\'s *Automatic close*, ADR 0086)') ||
+    !donts.includes('Never close a task by hand or on your own reading of its feedback: only `reconcile-rollout.py close-replaced` closes one')) {
+    fails.push('close')
+  }
+
   // settings (p15-4, the operator's rollout settings): § 3 resolves a round-budget key absent at both levels
   // through rollout-settings.py once per loop entry; its exit 2 or 3 is the round-budget write-nothing halt,
   // `reason="rollout settings refused"`, its fix read off the stderr line (the file's line, or a stamp for a `--repo`
@@ -728,7 +767,9 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
   // names the route, § 6 its event line, § 8 the verb as the lead's, a Don't bars any other hand-back on an answer and
   // any key written by hand, and "retry [[task]]" leaves the spend to the verb.
   const rec0 = s2t.indexOf('**Recorded answer')
-  const recA = rec0 >= 0 ? s2t.slice(rec0, s2t.indexOf('**Automatic descope') > rec0 ? s2t.indexOf('**Automatic descope') : undefined) : ''
+  // The part ends at the next part: *Automatic close* (p60-1), else *Automatic descope*.
+  const recEnd = [s2t.indexOf('**Automatic close'), s2t.indexOf('**Automatic descope')].filter((x) => x > rec0)
+  const recA = rec0 >= 0 ? s2t.slice(rec0, recEnd.length ? Math.min(...recEnd) : undefined) : ''
   const retryInv = collapse(skill.split('\n').find((l) => l.startsWith('In a live session, "retry [[task]]"')) ?? '')
   if (!recA.includes('**Recorded answer (ADR 0035).**') || !before(s2t, '**Seeded revises', '**Recorded answer') ||
     !before(s2t, '**Recorded answer', '**Automatic descope') || !before(s2t, '**Recorded answer', '**Automatic retry') ||
@@ -1081,7 +1122,7 @@ const RULES = ['protocol-5', 'launch', 'slots', 'auto-revise', 'halt-guard', 'lo
   'heartbeat', 'heartbeat-register', 'no-wave-mechanics', 'driver', 'resume-running', 'lineage', 'race-hold', 'budget',
   'ladder', 'verify-timeout', 'approved-plan', 'descope', 'settings', 'lane-order', 'auto-retry', 'recorded-answer',
   'verify-slots', 'clone-root', 'trickle', 'skip-path', 'last-starts', 'hold', 'heat', 'race-revert', 'main-red', 'surface-wait',
-  'settings-repair', 'mac-verdict', 'call-args', 'catch-up-wait']
+  'settings-repair', 'mac-verdict', 'call-args', 'catch-up-wait', 'close']
 const CONTROLLED = new Set()
 
 function edit(text, from, to) {
@@ -1531,6 +1572,18 @@ test("control: § 6 without the '' removal fails approved-plan", () => {
   only(sk('`""` removes that section', '`""` leaves it too'), 'approved-plan', 'no removal')
 })
 
+// close (p60-1, ADR 0086)
+test('control: an unread close (exit 4) that spends the key fails close', () => {
+  only(sk('exit 4 → print its `UNREAD:` line and do not spend the key', 'exit 4 → print its `UNREAD:` line and spend the key'), 'close', 'exit 4 spends the key')
+})
+test('control: an unread close skipped by the descope and the retry fails close', () => {
+  only(sk('the entry goes on to *Automatic descope* and *Automatic retry* in this same pass as a block with no claim does, so it is never a wait',
+    'the entry is skipped by *Automatic descope* and *Automatic retry* in this pass, so it is never a wait'), 'close', 'exit 4 skipped')
+})
+test('control: a fifth wait clause for an unread close fails close', () => {
+  only(sk('(iv) for the `git-env`, `race` and `lane` arms only', '(v) step 1.2 read an UNREAD close; (iv) for the `git-env`, `race` and `lane` arms only'), 'close', 'a wait for the close')
+})
+
 // descope (p14-4)
 test('control: an Automatic descope that re-judges on every loop entry fails descope', () => {
   only(sk('whose key this session has not judged', 'on each loop entry'), 'descope', 'no session key')
@@ -1646,7 +1699,7 @@ test('control: a Recorded answer without the next re-run fails recorded-answer',
 })
 test('control: a Recorded answer after the Automatic retry fails recorded-answer', () => {
   const l = real.skill.split('\n').find((x) => x.startsWith('   2. **') && x.includes('**Seeded revises'))
-  const recorded = l.slice(l.indexOf(' **Recorded answer'), l.indexOf(' **Automatic descope'))
+  const recorded = l.slice(l.indexOf(' **Recorded answer'), l.indexOf(' **Automatic close'))
   only(sk(l, l.replace(recorded, '') + recorded), 'recorded-answer', 'after the retry')
 })
 test('control: a Recorded answer under a pause fails recorded-answer', () => {
@@ -1953,8 +2006,8 @@ test('control: each CALL_ARGS sentence restored to its old text, or removed, fai
   C.forEach(([from, to], i) => only(sk(from, to), 'call-args', `CALL_ARGS[${i}]`))
 })
 
-test('the rules are all named (46) and each has a control', () => {
-  assert.equal(RULES.length, 47)
+test('the rules are all named (48) and each has a control', () => {
+  assert.equal(RULES.length, 48)
   assert.deepEqual(RULES.filter((r) => !CONTROLLED.has(r)), [])
 })
 

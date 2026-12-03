@@ -1362,6 +1362,32 @@ function check({ status, repair, execute, fx }) {
     !liveByName.includes("is always Lachy's decision, never a silent hand-back") ||
     !collapse(raw(repair, /^## Don'ts/)).includes('never an own run handed back silently')) fails.push('second-block')
 
+  // close (p60-1, ADR 0086): a task landed work replaces whole closes itself, and one move undoes it. Repair: the
+  // invocation form; § 1's **Undo an automatic close** runs before the Stops (a finished or superseded rollout is the
+  // backlog arm's own case), runs the one command, and names its three arms; the undo is an every-mode write, while the
+  // close itself is in the pause's never-list and the live queue's list beside `descope`; § 3d runs the close first,
+  // never under a pause, its exit 3 or 4 going on to the descope; § 6 copies the closes; a Don't. Status: **Closed.**
+  const inv = raw(repair, /^## Invocation forms/)
+  const undoClose = labelled(r1raw, 'Undo an automatic close')
+  const close3d = labelled(r3raw, '3d')
+  const closedS = labelled(s4raw, 'Closed.')
+  if (!inv.includes('undo the close of [[task]]') ||
+    !undoClose.includes("On Lachy's word only") || !before(r1raw, '**Undo an automatic close', '**Stops**') ||
+    !undoClose.includes('reconcile-rollout.py close-replaced --undo --tasks <slug> --rollout <rollout-note> --reason "<his words>"') ||
+    !['`undo: queue`', '`undo: paused`', '`undo: backlog`'].every((k) => undoClose.includes(k)) ||
+    !undoClose.includes('report it and stop (no § 4, no § 6)') ||
+    !labelled(r1raw, 'In every mode').includes("§ 1's undo of an automatic close, on Lachy's word (`close-replaced --undo`)") ||
+    !labelled(r1raw, 'Pause, drained or stamped.').includes("never runs `hand-back`, `approve-gates`, § 3d's `close-replaced` or `descope`") ||
+    !labelled(r1raw, 'Live queue, not paused.').includes("It may also run § 3d's `close-replaced` and `descope` on one (wherever `hand-back` may run)") ||
+    !close3d.includes('gets `close-replaced` first, with no ask, wherever the descope may run: never under a pause') ||
+    !close3d.includes('reconcile-rollout.py close-replaced --tasks <slug> --rollout <rollout-note> --repo <repoPath>') ||
+    !close3d.includes('Exit 3 (`NO-CLOSE:`, a check read and failed) or exit 4 (`UNREAD:`, a check unread after two tries) → its line, then the descope judgement below') ||
+    !close3d.includes('nothing waits on an unread close') ||
+    !r6.includes('automatic closes (task + the work that replaces it + run') ||
+    !collapse(raw(repair, /^## Don'ts/)).includes("Don't close a task by hand.") ||
+    !closedS.includes("`grep -m1 '^- closed (automatic)' ~/repos/obsidian/Work/Tasks/<slug>.md`") ||
+    !closedS.includes('works after the rollout is archived')) fails.push('close')
+
   // ---- both ----
   // no-wave: neither file reads the wave rollout, its frontmatter description included.
   if (BAN.test(status) || BAN.test(repair)) fails.push('no-wave')
@@ -1689,7 +1715,7 @@ test('status and repair hold every queue rule', () => {
 const RULES = ['states', 'set-aside', 'log-line', 'owner', 'drift', 'actions', 'lineage', 'read-only', 'reverse-lineage', 'integration-only',
   'stages', 'first-match', 'another-base', 'race-hold', 'race-in-flight', 'closed-pr', 'merged', 'live', 'raise', 'defer', 'anchor', 'recut', 'hand-off',
   'signed-gate', 'no-wave', 'rung', 'descope', 'second-block', 'settings', 'queued-solo', 'auto-retry', 'retries', 'needs-you', 'answer-key',
-  'human-fix-cited', 'hold-until', 'settings-block']
+  'human-fix-cited', 'hold-until', 'settings-block', 'close']
 const CONTROLLED = new Set()
 
 // Replaces the first match of `from`. Whitespace inside it matches any run of whitespace, so a reflowed line still
@@ -2018,8 +2044,20 @@ test('control M7: pr: written without confirmation fails merged', () => {
 test('control L1: a hand-back allowed during the drain fails live', () => {
   only(rp('A hand-back during the drain would put a task back into exactly those states', 'A hand-back during the drain is harmless'), 'live', 'L1')
 })
+// close (p60-1, ADR 0086)
+test('control: a pause list without close-replaced fails close', () => {
+  only(rp("§ 3d's `close-replaced` or `descope`, a", "§ 3d's `descope`, a"), 'close', 'the close runs under a pause')
+})
+test('control: an undo placed after the Stops fails close', () => {
+  const u = labelledRaw(real.repair, 'Undo an automatic close')
+  const moved = real.repair.replace(u, '')
+  const at = moved.indexOf('**A serial chain.**')
+  assert.ok(u && at > 0)
+  only({ repair: moved.slice(0, at) + u + moved.slice(at) }, 'close', 'undo after the Stops')
+})
+
 test("control: the raise back in the pause-forbidden list fails live", () => {
-  only(rp("§ 3d's `descope`, a raise beyond the one\n  an answer's entry carries,", "§ 3d's `descope`, the raise,"), 'live', 'the raise under a pause')
+  only(rp("§ 3d's `close-replaced` or `descope`, a\n  raise beyond the one an answer's entry carries,", "§ 3d's `close-replaced` or `descope`, the raise,"), 'live', 'the raise under a pause')
 })
 test('control L2: clearing the stamp fails live', () => {
   only(rp('never clears the stamp or the flag', 'may clear the stamp'), 'live', 'L2')
@@ -2489,8 +2527,8 @@ test('control: status invoking merge-settings.py free fails read-only', () => {
     'read-only', 'status runs free')
 })
 
-test('the rules are all named (37) and each has a control', () => {
-  assert.equal(RULES.length, 37)
+test('the rules are all named (38) and each has a control', () => {
+  assert.equal(RULES.length, 38)
   assert.deepEqual(RULES.filter((r) => !CONTROLLED.has(r)), [])
 })
 

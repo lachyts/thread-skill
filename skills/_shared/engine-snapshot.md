@@ -281,7 +281,13 @@ from p39-14 to p39-21 bumps `taken_out` and writes no marker, so that task is ne
 him; its readers (needs-you, the Pickup sweep, `backlog-orient.py sweep`, `estate-rank.py rank`) run from the newest
 root and read only the marker, never infer one from `taken_out`, since a task already rewritten carries the same count.
 `taken_out_from` (a split piece's link to the task it came from) is written by orient and read only by needs-you's
-_take_out_history, from the newest root; an older engine's take-out leaves it as it is.
+_take_out_history, from the newest root; an older engine's take-out leaves it as it is. The automatic close (p60-1, ADR 0086) is
+written only by an engine at p60-1 or later: a row's `replaced` (its engine), the task keys `replaced_claim:` (its
+`reconcile`), `closed_replaced:` and `close_undone:` (its `close-replaced`), the rollout `## Notes` `close:` line (rewritten
+`close undone:` by the undo) and the `auto-close` Run record kind. An older engine writes no claim and its lead has no
+*Automatic close*, so its plan-blocked tasks take the descope and the retry as before; an older reader ignores each, an
+unknown row key, an unknown note line and a kind it never reads. A closed task reads `status: done`, which every engine
+reads as landed, so a dependant held on it starts under any engine.
 
 Schedule's `join` (ADR 0078 d6) writes a running rollout's note from a newer root, so its forms are a cross-version
 contract:

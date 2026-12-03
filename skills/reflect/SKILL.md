@@ -199,7 +199,8 @@ headlines first (ADR 0037 d1), then the Guardrails:
 - **Hands-off rate** (`handsOff`), the first headline: the rate, landed tasks and how many landed with no act from
   Lachy, then each task's acts (`tasks[].acts`: a Recorded answer, a sign-off, a retry hand-back, a merge hold, a RACE
   decision), the tally by kind, and what was not counted (`notCounted`: Standing approvals, automatic hand-backs, green
-  RACE re-verifies). Show the baseline's rate (`handsOff.baseline`), or "none (a v1 line)" when the flags say the
+  RACE re-verifies, automatic closes: a task the engine closed because landed work replaces it whole, ADR 0086, an
+  undone one included; a closed task is no landed task). Show the baseline's rate (`handsOff.baseline`), or "none (a v1 line)" when the flags say the
   baseline is a v1 line.
 - **Quality**, the second headline: `escapes.count` Escapes of `escapes.landed` landed tasks, `headline.quality`, and
   `escapes.bySource` (fixes, reverts, reviews), with each escaped task's evidence verbatim (the `fixes:` note, the
@@ -392,7 +393,8 @@ machine load, the Integration lane as `lane-bound`, Integration rework, plan blo
 `events`; `previous` and `delta` against the last week's row; `weeks`, the trend, the Monthly audits' rows among them;
 the `streak`; `watch`, whether this reading sights a Watch on the top class; the `baseline` (the 2026-10-21 audit); the
 `holds` (a ceiling raise the ledger holds, step 14); and `audit`, whether the Monthly audit is due (step 10a). Waits on
-Lachy are priced as stalls (`gate`, `question`, `hand-back`), read from the record's own evidence; only his own pause is
+Lachy are priced as stalls (`gate`, `question`, `hand-back`), read from the record's own evidence; the engine's own
+moves as stalls too (`take-out`, and `auto-close`: a wait an automatic close ended, ADR 0086); only his own pause is
 unranked.
 
 Its `attention` block is the **attention ledger** (ADR 0056; `skills/reflect/scripts/attention.py`'s header holds every
@@ -608,8 +610,8 @@ open, an open stop). It ranks causes, never rollouts: a class's `rollouts` say w
 **Grade accuracy.** Read `span.json`'s `grades`: the Grade log (p25-4, ADR 0041) joined to what followed each grade,
 scored over its own episode, which runs to the task's next grade or its close. Read the Ready headline
 (`window.readyHandsOff`) first, then each grade's `rate` in `window` and in `all`, with its counts: `handsOff`,
-`bounced`, `regraded` and `dropped` make the rate, and `byHand`, `undispatched`, `unknown` and `pending` sit beside it,
-as counts alone. `episodes` lists the window's rated episodes (hands-off, bounced, regraded or dropped), each with its
+`bounced`, `regraded` and `dropped` make the rate, and `byHand`, `undispatched`, `closed` (a task the engine closed
+because landed work replaces it whole, ADR 0086), `unknown` and `pending` sit beside it, as counts alone. `episodes` lists the window's rated episodes (hands-off, bounced, regraded or dropped), each with its
 acts and its `rollouts`: the rollouts whose Run-record lines fall in its span, and its `endLink` when it was dispatched
 by link. Trace each miss to `${CLAUDE_PLUGIN_ROOT}/skills/_shared/readiness-grade.md`, the grading rules:
 

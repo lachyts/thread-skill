@@ -59,11 +59,12 @@ function run(rollout, task, from, to, merged = null) {
   return out
 }
 
-function note(h, slug, { status = 'open', rollout = null, merged = null, completed = null, body = '' } = {}) {
+function note(h, slug, { status = 'open', rollout = null, merged = null, completed = null, closedReplaced = null, body = '' } = {}) {
   const fm = ['---', 'tags: [task, ai]', `status: ${status}`]
   if (rollout) fm.push(`rollout: "[[${rollout}]]"`)
   if (merged) fm.push(`merged: ${merged}`)
   if (completed) fm.push(`completed: ${completed}`)
+  if (closedReplaced) fm.push(`closed_replaced: ${closedReplaced}`)
   fs.writeFileSync(path.join(h.tasks, `${slug}.md`), [...fm, '---', '', `# ${slug}`, '', body, ''].join('\n'))
 }
 
@@ -227,6 +228,36 @@ test('a set-aside then an automatic retry then a merge is hands-off, with setAsi
   note(h, 'sa', { status: 'done' })
   const e = one(grades(h), 'sa')
   assert.deepEqual([e.outcome, e.setAsides, e.notCounted.automaticHandBack, e.acts], ['hands-off', 1, 1, []])
+})
+
+// p60-1 (ADR 0086): a task close-replaced closed (status done with closed_replaced:) ends `closed`, never landed: counted
+// beside the rate, never in it, out of episodes[] and bySize; a counted act still bounces it; without the key it is landed.
+test('closed: a task landed work replaced ends closed, beside the rate; one closed before since is in all only', (t) => {
+  const h = setup(t)
+  const close = (task, ts) => line('r1')(ts, 'auto-close', task, { fingerprint: 'abcdef012345', run: 1, by: ['#422'] })
+  emitAll(h, [
+    grade(h, 'a', W(3, '00:00')), ...run('r1', 'a', W(3, '01:00'), W(3, '02:00'), W(3, '03:00')),
+    grade(h, 'c', W(3, '00:00')), ...run('r1', 'c', W(3, '01:00'), W(3, '02:00')), close('c', W(3, '04:00')),
+    grade(h, 'asked', W(3, '00:00')), ...run('r1', 'asked', W(3, '01:00'), W(3, '02:00')),
+    line('r1')(W(3, '03:00'), 'answer-recorded', 'asked', { answerKind: 'decision' }), close('asked', W(3, '04:00')),
+    grade(h, 'plain', W(3, '00:00')), ...run('r1', 'plain', W(3, '01:00'), W(3, '02:00')),
+    grade(h, 'old', '2026-09-01T00:00:00Z'), ...run('r1', 'old', '2026-09-01T01:00:00Z', '2026-09-01T02:00:00Z'),
+    close('old', '2026-09-01T03:00:00Z'),
+  ])
+  note(h, 'a', { status: 'done' })
+  for (const s of ['c', 'asked']) note(h, s, { status: 'done', rollout: 'r1', completed: '2026-09-03', closedReplaced: '2026-09-03T14:00+10:00' })
+  note(h, 'plain', { status: 'done', rollout: 'r1', completed: '2026-09-03' })
+  note(h, 'old', { status: 'done', rollout: 'r1', completed: '2026-09-01', closedReplaced: '2026-09-01T13:00+10:00' })
+  const out = grades(h)
+  const ready = out.grades.window.byGrade.Ready
+  assert.deepEqual([ready.closed, ready.handsOff, ready.bounced, ready.rate], [1, 2, 1, 0.6667],
+    'c is closed, beside the rate; a and plain (no closed_replaced:) hands-off; asked (a counted answer) bounced')
+  assert.deepEqual(out.grades.window.readyHandsOff, { rate: 0.6667, handsOff: 2, dispatched: 3 })
+  assert.deepEqual(eps(out, 'c'), [], 'a closed episode is a count alone, never in episodes[]')
+  assert.deepEqual([one(out, 'asked').outcome, one(out, 'asked').end.kind, one(out, 'plain').outcome], ['bounced', 'closed', 'hands-off'])
+  const S = out.grades.window.bySize.S
+  assert.equal(S.timed + S.untimed, 2, 'bySize holds the landed episodes alone (a, plain): no closed one')
+  assert.deepEqual([out.grades.all.byGrade.Ready.closed, ready.closed], [2, 1], 'old closed before since: in all, not in the window')
 })
 
 test('done with no record line: by hand when the link is unchanged, hands-off by link when it moved to a serial rollout', (t) => {

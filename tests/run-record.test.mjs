@@ -192,6 +192,10 @@ const REFUSALS = [
   ['take-out: spent without a stage', ['--rollout', 'r', '--task', 't', '--kind', 'take-out', '--json', JSON.stringify({ cause: 'spent', fingerprint: 'abcdef012345', overtimeUsed: 3, overtimeBudget: 3 })]],
   ['take-out: `with` on a spent line', ['--rollout', 'r', '--task', 't', '--kind', 'take-out', '--json', JSON.stringify({ cause: 'spent', fingerprint: 'abcdef012345', stage: 'review', overtimeUsed: 3, overtimeBudget: 3, with: 'x' })]],
   ['take-out: an unknown cause', ['--rollout', 'r', '--task', 't', '--kind', 'take-out', '--json', JSON.stringify({ cause: 'deferred', fingerprint: 'abcdef012345', stage: 'review', overtimeUsed: 3, overtimeBudget: 3 })]],
+  // auto-close (p60-1, ADR 0086): task-scoped, its run an int >= 1, its by a list.
+  ['auto-close without a task', ['--rollout', 'r', '--kind', 'auto-close', '--json', JSON.stringify({ fingerprint: 'abcdef012345', run: 1, by: ['#422'] })]],
+  ['auto-close with run 0', ['--rollout', 'r', '--task', 't', '--kind', 'auto-close', '--json', JSON.stringify({ fingerprint: 'abcdef012345', run: 0, by: ['#422'] })]],
+  ['auto-close with by not a list', ['--rollout', 'r', '--task', 't', '--kind', 'auto-close', '--json', JSON.stringify({ fingerprint: 'abcdef012345', run: 1, by: '#422' })]],
   ['auto-retry: an Overtime raise of no round cap', ['--rollout', 'r', '--task', 't', '--kind', 'auto-retry', '--json', JSON.stringify({ stage: 'review', setAsideAt: 'run', retryClass: 'agent', used: 2, budget: 2, overtime: 1, overtimeBudget: 3, raiseField: 'parallel_ceiling', raiseTo: 5 })]],
   // auto-retry (p16-4): its stage is a block's, never a gate (a sign-off is no retry); stage and a budget >= 1 required.
   ['auto-retry at stage gate', ['--rollout', 'r', '--task', 't', '--kind', 'auto-retry', '--json', JSON.stringify({ stage: 'gate', setAsideAt: 'run', retryClass: 'agent', used: 1, budget: 2 })]],
@@ -457,6 +461,14 @@ test('auto-retry\'s Overtime fields and take-out (p39-14, ADR 0070): an Overtime
   assert.deepEqual([a.overtime, a.overtimeBudget, a.raiseField, a.raiseTo], [1, 3, 'max_review_rounds', 5])
   assert.deepEqual([b.kind, b.task, b.cause, b.stage, b.overtimeUsed], ['take-out', 't', 'spent', 'review', 3])
   assert.deepEqual([c.task, c.cause, c.with, c.fingerprint, c.stage], ['d', 'dependant', 't', 'abcdef012345', undefined])
+})
+
+test('auto-close (p60-1, ADR 0086): the engine\'s close lands with its fields', (t) => {
+  const home = tmpHome(t)
+  emitOk(home, ['--rollout', 'r', '--task', 't', '--kind', 'auto-close', '--json',
+    JSON.stringify({ fingerprint: 'abcdef012345', run: 2, by: ['#422', '#430'], dependants: 1 })], { env: EV(home) })
+  const [a] = lines(path.join(ev(home), 'r.jsonl'))
+  assert.deepEqual([a.kind, a.task, a.fingerprint, a.run, a.by, a.dependants], ['auto-close', 't', 'abcdef012345', 2, ['#422', '#430'], 1])
 })
 
 test('the human acts (p21-2): answer-recorded, gate-signed, handed-back and race-decided land with their fields', (t) => {
