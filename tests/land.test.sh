@@ -524,6 +524,17 @@ for e in repos/workspaces repos/obsidian .claude .agents Projects Projects/Life/
 done
 land -- "$real.alias/home/repos/obsidian" "$HOME/repos/obsidian/THREAD.md"
 res "case 19 through the alias" 0 "not landed: swept by the daily sweep"
+# The direct-save project repos come from the sweep's own list (_shared ADR 0019), the built-in four (a path with a
+# space among them) only when it is missing.
+LV="$HOME/Projects/Live Visuals Lab"; sw "$LV"; land -- "$LV" "$LV/THREAD.md"
+res "case 19: the built-in fall-back holds Live Visuals Lab" 0 "not landed: swept by the daily sweep"
+SRF="$HOME/repos/workspaces/_shared/config/swept-repos.txt"; mkdir -p "${SRF%/*}"
+printf '# direct-save\n\n  ~/Projects/Only Listed  # in the file only\n' > "$SRF"
+OL="$HOME/Projects/Only Listed"; sw "$OL"; land -- "$OL" "$OL/THREAD.md"
+res "case 19: a repo listed only in swept-repos.txt" 0 "not landed: swept by the daily sweep"; nossh "case 19 file"
+land GH_PROT=false -- "$HOME/Projects/Life/audio-archive" "$HOME/Projects/Life/audio-archive/THREAD.md"
+hasnt "$out" "swept" "case 19: with the file, a built-in entry it does not list takes the normal route"
+rm -f "$SRF"
 sw "$HOME/repos/concepts/wt-main"; git -C "$HOME/repos/concepts/wt-main" commit -qm i --allow-empty
 git -C "$HOME/repos/concepts/wt-main" worktree add -q "$HOME/repos/concepts/gf" -b gf 2>/dev/null
 echo t > "$HOME/repos/concepts/gf/THREAD.md"
