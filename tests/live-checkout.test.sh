@@ -10,15 +10,16 @@
 # and lc_ahead_content's records. Origins are
 # git@github.com:<o>/<r>.git, served from $SRV/<o>/<r>.git by tests/fixtures/land/fake-ssh.sh on PATH as `ssh`, with
 # GIT_SSH_COMMAND unset, so the ssh rule is what reaches it. Hermetic: HOME and every path live under mktemp; commits
-# carry an inline identity; global/system git config is ignored; never the network. GIT_TERMINAL_PROMPT is unset too:
-# a caller that already exports it (baseline-capture.py runs the verifier under engine-snapshot.py's git_env) would
-# hide it from LC8's list of the names the ssh rule adds.
+# carry an inline identity; global/system git config is ignored; never the network. Of the caller's environment, git's
+# repo-local names, GIT_SSH_COMMAND, GIT_SSH, GIT_SSH_VARIANT, GIT_ALLOW_PROTOCOL, GIT_TERMINAL_PROMPT, every GIT_TRACE*
+# and CDPATH are unset (a caller's GIT_TERMINAL_PROMPT would hide it from LC8's list of the names the ssh rule adds, and
+# git's trace lines would land in the output the cases compare); any other GIT_* name is inherited.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . tests/lib/assert.sh
 . tests/lib/proc-group.sh
 unset $(git rev-parse --local-env-vars)
-unset GIT_SSH_COMMAND GIT_SSH GIT_TERMINAL_PROMPT CDPATH
+unset GIT_SSH_COMMAND GIT_SSH GIT_TERMINAL_PROMPT CDPATH GIT_SSH_VARIANT GIT_ALLOW_PROTOCOL ${!GIT_TRACE*}
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 root=$(pwd -P)
 LC="$root/skills/_shared/scripts/live-checkout.sh"
@@ -253,7 +254,7 @@ PY
   # ---- LC8: sourcing changes nothing of the caller's ---------------------------------------------------------------
   out=$("$SH" -c '
     set -euo pipefail
-    here=H d=D m=M e=E out=O rc=R
+    here=H d=D m=M e=E out=O rc=R v0= v1= v2=
     o0=$(set -o); s0=$(shopt -p); v0=$(compgen -v | LC_ALL=C sort)
     . "$1"
     v1=$(compgen -v | LC_ALL=C sort)
@@ -267,11 +268,11 @@ PY
     v2=$(compgen -v | LC_ALL=C sort)
     printf "after:%s\n" "$(LC_ALL=C comm -13 <(printf "%s\n" "$v0") <(printf "%s\n" "$v2") | grep -v "^_$" | tr "\n" " ")"
   ' _ "$LC" "$c7" 2>&1)
-  has "$out" "new:_lc_dir " "LC8 $n: sourcing sets only _lc_dir"
-  has "$out" "vals:H D M E O R" "LC8 $n: every function called under set -euo pipefail leaves here d m e out rc as they were"
+  ok "$(printf '%s\n' "$out" | grep '^new:')" "new:_lc_dir " "LC8 $n: sourcing sets only _lc_dir"
+  ok "$(printf '%s\n' "$out" | grep '^vals:')" "vals:H D M E O R" "LC8 $n: every function called under set -euo pipefail leaves here d m e out rc as they were"
   has "$out" "set -o: same" "LC8 $n: … and set -o"
   has "$out" "shopt: same" "LC8 $n: … and shopt -p"
-  has "$out" "after:GIT_SSH_COMMAND GIT_TERMINAL_PROMPT _lc_dir " "LC8 $n: … the only names it adds are _lc_dir and the ssh rule's two exports"
+  ok "$(printf '%s\n' "$out" | grep '^after:')" "after:GIT_SSH_COMMAND GIT_TERMINAL_PROMPT _lc_dir " "LC8 $n: … the only names it adds are _lc_dir and the ssh rule's two exports"
 
   # ---- LC9: the run modes' exit codes --------------------------------------------------------------------------------
   srv m9; c9="$tmp/w/m9"; cl m9 "$c9"

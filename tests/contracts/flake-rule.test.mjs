@@ -20,7 +20,7 @@
 // - CONTEXT.md's **Flake** entry reads the diff by test file, the named re-run first, one follow-up per test and the
 //   twice rule, and a **Named re-run** entry exists.
 // p59-3 (ADR 0050's 2026-12-03 amendment): schedule's baseline capture confirms a red alone before it stops. The scripts
-// are pinned by tests/baseline-capture.test.sh (B0b, B8-B12), skills/execute/tests/reconcile-rollout-flake.test.sh
+// are pinned by tests/baseline-capture.test.sh (B0b, B8-B10), skills/execute/tests/reconcile-rollout-flake.test.sh
 // (R14-R16), tests/lead-integrate.test.sh (C68) and tests/verify-slot-heat.test.sh (L9). This file pins the prose:
 // - schedule step 2.5's named re-run paragraph and CONTEXT.md's **Named re-run** entry state the contract (the capture
 //   hands the command one test file; it must exit non-zero when it runs nothing), and the **Flake** entry the baseline

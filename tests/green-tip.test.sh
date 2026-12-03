@@ -10,12 +10,14 @@
 # its argv. Hermetic: HOME, XDG_STATE_HOME and the record
 # live under mktemp; global/system git config is ignored, and git never guesses an identity (user.useConfigOnly), so a
 # commit made without g fails on every OS, as on a CI runner whose user has no name;
-# never the network, never the real gh.
+# never the network, never the real gh. The caller's GIT_TERMINAL_PROMPT and GH_PROMPT_DISABLED are unset (one already
+# exported would let GT3 pass with green-tip.py setting neither), and so are its GIT_SSH_VARIANT, GIT_ALLOW_PROTOCOL and
+# GIT_TRACE*.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . tests/lib/assert.sh
 unset $(git rev-parse --local-env-vars)
-unset GIT_SSH_COMMAND GIT_SSH CDPATH
+unset GIT_SSH_COMMAND GIT_SSH CDPATH GIT_TERMINAL_PROMPT GH_PROMPT_DISABLED GIT_SSH_VARIANT GIT_ALLOW_PROTOCOL ${!GIT_TRACE*}
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true
 root=$(pwd -P)
 GT="$root/skills/_shared/scripts/green-tip.py"
