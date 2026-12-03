@@ -35,8 +35,10 @@ string task or a grade outside GRADES. Two lines with one (pass, task) count onc
 Episodes. For a task T with grade lines g1 .. gk in time order, episode i runs from gi's ts to its end, the first of:
 (a) a `merged` Run-record line for T at or after gi's ts, and before g(i+1)'s when there is one: `landed`, at that line;
 (b) for an earlier episode (i < k): `regraded`, at g(i+1)'s ts; (c) for the latest episode, T's note as it stands: a
-status of done or merged is `landed`, at its `merged:` stamp, else on its `completed:` date; dropped is `dropped`, on
-its `completed:` date; any other status is `open`; no note (or one with no frontmatter) is `unknown`. A note's close
+status of done with a valued `closed_replaced:` is `closed` (p60-1, ADR 0086: the engine closed it, landed work
+replaces it whole), at that stamp, else on its `completed:` date, never `landed`; any other status of done or merged is
+`landed`, at its `merged:` stamp, else on its `completed:` date; dropped is `dropped`, on its `completed:` date; any
+other status is `open`; no note (or one with no frontmatter) is `unknown`. A note's close
 after --until is still open, since no act after until is read: an instant after it, or a date-only stamp after until's
 Melbourne date (mdate, the zone date_in reads; a close on until's date is closed, and the next reading's window holds
 it). An episode's span is [gi's ts, its end] ([gi, g(i+1)) for a regrade, so a record line at g(i+1)'s ts is the next
@@ -44,8 +46,8 @@ episode's); an open episode, or one closed only by a date, reads up to --until.
 
 Dispatched. An episode is dispatched when a Run-record line names T in its span (dispatchedBy `record`), or when its
 end-state link is not null and differs from gi's `linked` (dispatchedBy `link`). The end-state link is g(i+1)'s `linked`
-for a regrade, and the first link of the note's `rollout:` now (run_record's normalise_slug) for a note's landed or
-dropped end. The link is the only trace a serial chain leaves of a task that drew no act. rollouts lists, sorted, the
+for a regrade, and the first link of the note's `rollout:` now (run_record's normalise_slug) for a note's landed,
+closed or dropped end. The link is the only trace a serial chain leaves of a task that drew no act. rollouts lists, sorted, the
 distinct records (each <slug>.jsonl's slug) whose lines name T in the span, plus the end-state link when dispatchedBy is
 `link`: the rollouts a Watch on the episode's trace names (reflect.py `watch` takes a rollout an in-window episode
 lists, read in the span or not). An undispatched episode lists none.
@@ -60,11 +62,13 @@ true (standingApproval), and `handed-back` via descope and `auto-retry` (automat
 Outcome, the first that matches: `unknown` (the end is unknown); `pending` (the end is open); not dispatched: `by hand`
 when landed, else `undispatched` (dropped or regraded; so a task graded Drop that `estate-dispatch.py drop` wrote
 `status: dropped`, never dispatched, reads `undispatched`, ADR 0077); `bounced` (at least one counted act, whatever the end);
-`hands-off` when landed, `dropped` when dropped, `regraded` when regraded. So a grade that missed keeps its own outcome
-when the task is regraded, and the next grade is scored over its own episode.
+`closed` when closed (p60-1: no counted act, the engine closed it); `hands-off` when landed, `dropped` when dropped,
+`regraded` when regraded. So a grade that missed keeps its own outcome when the task is regraded, and the next grade is
+scored over its own episode.
 
 Rate. handsOffRate = hands-off / (hands-off + bounced + regraded + dropped), the closed dispatched episodes, rounded to 4
-places; null when that is 0. `by hand`, `undispatched`, `pending` and `unknown` are counted beside it, never in it.
+places; null when that is 0. `by hand`, `undispatched`, `closed`, `pending` and `unknown` are counted beside it, never
+in it.
 mergeHoldOnly counts the bounced episodes whose every counted act is a merge hold (a `--gated` run's holds read as acts:
 the record carries no reason).
 
@@ -74,19 +78,19 @@ instant and no date (flagged), counts in `all` only. `pending` counts the open o
 
 Slot hours (bySize, per grade size, over the landed dispatched episodes): slotHours is the time T's Slots (Score.pair's
 slot-taken .. slot-freed, from every record; an open one to --until) cover inside the episode's span, laneHours the same
-for its lane holdings, each in hours to 3 places (an origin yield's gap, ADR 0064, is no holding: the task held no lane
+for its lane holdings (a closed episode is none), each in hours to 3 places (an origin yield's gap, ADR 0064, is no holding: the task held no lane
 while another rollout's Integration did, so it stays out). An episode with a Slot there is `timed`, and the median and mean of
 each sit beside estimateHours = SIZE_MINUTES[size] / 60; the rest are `untimed` (a serial chain's, a session's or work
 done by hand). Slot hours include the lead's set-up and in-Slot waits, so they are an upper bound on agent time.
 
 Output, accuracy()'s block: {log {path, exists, lines, passes, tasks, torn}, window and all, each {readyHandsOff {rate,
 handsOff, dispatched}, byGrade and byAgentGrade ({grade: {episodes, handsOff, bounced, regraded, dropped, byHand,
-undispatched, unknown, rate, byKind {answer, signOff, retry, mergeHold, raceDecided}, foreseenSignOffs, notCounted
+undispatched, unknown, closed, rate, byKind {answer, signOff, retry, mergeHold, raceDecided}, foreseenSignOffs, notCounted
 {standingApproval, automaticHandBack}, setAsides, mergeHoldOnly}} for every grade in GRADES' order), bySize ({size:
 {timed, untimed, slotHours {median, mean}, laneHours {median, mean}, estimateHours}})}, pending {total, byGrade},
 (GRADES is ER.GRADES, so byGrade, byAgentGrade and pending's byGrade carry Drop too),
 episodes[] (the window's rated episodes alone, hands-off, bounced, regraded or dropped, the ones skills/reflect/SKILL.md
-§ 11 traces, by start then task; `by hand`, `undispatched`, `unknown` and `pending` are counts alone, in byGrade and
+§ 11 traces, by start then task; `by hand`, `undispatched`, `closed`, `unknown` and `pending` are counts alone, in byGrade and
 pending, since every estate pass regrades every open task and one episode each per pass would swell span.json; each
 {task, note? (a titled note's name), pass, grade, agentGrade, raised[], gates[], size, shape, start, end {kind, at,
 date, by}, outcome, dispatchedBy, linked, endLink, rollouts[], acts[] {kind, at, detail, counted}, notCounted,
@@ -133,7 +137,7 @@ GRADES = ER.GRADES
 SIZES = tuple(ER.SIZE_MINUTES)
 LANDS = RP.LANDED - {"dropped"}  # done and merged land a task; dropped drops it
 COUNT_KEYS = (("hands-off", "handsOff"), ("bounced", "bounced"), ("regraded", "regraded"), ("dropped", "dropped"),
-              ("by hand", "byHand"), ("undispatched", "undispatched"), ("unknown", "unknown"))
+              ("by hand", "byHand"), ("undispatched", "undispatched"), ("unknown", "unknown"), ("closed", "closed"))
 RATED = ("hands-off", "bounced", "regraded", "dropped")
 NOT_COUNTED = ("standingApproval", "automaticHandBack")
 DATE_RE = re.compile(r"\d{4}-\d\d-\d\d")
@@ -244,6 +248,13 @@ def when(value):
     return (None, m.group(0)) if m else (None, None)
 
 
+def closed_stamp(note):
+    """Whether a note carries a valued `closed_replaced:` (p60-1, ADR 0086: close-replaced closed it), read as
+    reconcile-rollout.py's _valued reads a value: not empty, `null` or `~`."""
+    v = note.scalar("closed_replaced")
+    return bool(v) and v.strip().lower() not in ("null", "~")
+
+
 def link_of(value):
     """A `rollout:` value's first link (or its bare text) as a slug, or None."""
     if not isinstance(value, str) or not value.strip():
@@ -304,15 +315,19 @@ def episode(task, start, g, nxt, note, idx, since, until, date_in, until_day):
     else:
         st = note.status
         end["by"] = "note"
+        closed = st == "done" and closed_stamp(note)
         if st in LANDS or st == "dropped":
-            ms, day = when(note.scalar("merged")) if st in LANDS else (None, None)
+            if closed:
+                ms, day = when(note.scalar("closed_replaced"))
+            else:
+                ms, day = when(note.scalar("merged")) if st in LANDS else (None, None)
             if ms is None and day is None:
                 ms, day = when(note.scalar("completed"))
             if (ms is not None and ms > until) or (ms is None and day is not None and day > until_day):
                 end["kind"] = "open"  # closed after the reading's end (an instant, or a later date): still open at until
             else:
                 end_ms, end["date"] = ms, day
-                end["kind"] = "landed" if st in LANDS else "dropped"
+                end["kind"] = "closed" if closed else "landed" if st in LANDS else "dropped"
                 end_link = link_of(note.scalar("rollout"))
         else:
             end["kind"] = "open"
@@ -354,7 +369,7 @@ def episode(task, start, g, nxt, note, idx, since, until, date_in, until_day):
     elif counted:
         outcome = "bounced"
     else:
-        outcome = {"landed": "hands-off", "dropped": "dropped", "regraded": "regraded"}[kind]
+        outcome = {"landed": "hands-off", "dropped": "dropped", "regraded": "regraded", "closed": "closed"}[kind]
     slot_h = lane_h = None
     if kind == "landed" and dispatched is not None:
         box = [(start, hi)]

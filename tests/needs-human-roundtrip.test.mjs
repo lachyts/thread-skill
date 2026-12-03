@@ -3,7 +3,10 @@
 // `## Needs you`, and the queue reads it back: `next` on the task's setAside entry and `status` on its task row,
 // each only when the note holds a question. A later own-call row with none ('' needsHuman) settles it. The engine
 // side is pinned in skills/execute/tests/task-engine.test.mjs, the reconcile tri-state in reconcile-rollout.test.sh;
-// this file runs the real engine into the real reconcile, end to end.
+// this file runs the real engine into the real reconcile, end to end. n4 (p60-1, ADR 0086) is the same round trip for
+// the other claim a plan-blocked row carries: two planner passes that agree landed work replaces the task whole, onto
+// the note shape production has (the planners' free paragraphs under `## Blocker diagnosis`); the verb's own checks
+// are skills/execute/tests/reconcile-rollout-descope.test.sh's section C.
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -123,4 +126,22 @@ test('n3: a question on a task that is not set aside is never reported', async (
   assert.ok(note(d).includes('## Needs you'))
   assert.ok(next(d).setAside.every((e) => e.slug !== SLUG))
   assert.ok(!('needsHuman' in status(d).tasks.find((t) => t.slug === SLUG)))
+})
+
+test('n4 (p60-1): two planner passes\' agreed claim lands as replaced_claim in the engine\'s forms, and next carries it', async () => {
+  const d = vault()
+  const p = path.join(d, `${SLUG}.md`)
+  fs.writeFileSync(p, note(d) + '\n## Blocker diagnosis\n\nThe first planner found 422 and #430 on master.\n\nThe second agreed.\n')
+  const blocked = (by) => ({ ready: false, blocked: true, blockerCause: 'superseded by #422 and #430', plan: '', replacedBy: by, replacedFor: [] })
+  const r = await runTask(mkArgs(), async (prompt, opts) => {
+    if (opts.label.startsWith('plan:')) return blocked(opts.label.includes('@') ? ['#430', '#422'] : ['422', '#430'])
+    throw new Error('stub: unknown agent label ' + opts.label)
+  })
+  assert.equal(r.error, undefined, String(r.error))
+  const row = r.result.tasks[0]
+  assert.deepEqual([row.status, row.replaced], ['plan-blocked', { by: ['#422', '#430'], for: [] }])
+  reconcile(d, r.result)
+  const m = note(d).match(/^replaced_claim: "run=1 sha=([0-9a-f]{12}) by=#422,#430 for="$/m)
+  assert.ok(m, note(d))
+  assert.deepEqual(next(d).setAside, [{ slug: SLUG, status: 'plan-blocked', setAsideAt: 'run', replaced: { by: ['#422', '#430'], for: [] } }])
 })

@@ -1790,8 +1790,21 @@ through time, from attention to merged PRs. Terms only — no implementation.
   verb, `reconcile-rollout.py descope`, which records the scope decision and
   re-dispatches the task through `hand-back`; Lachy is told afterwards. It
   asks instead when the part is required scope, touches an ADR or a recorded
-  decision, or the task plan-blocks again after one. _Avoid_: auto-drop,
-  scope cut.
+  decision, or the task plan-blocks again after one. A plan-block landed work
+  replaces whole is an **Automatic close** instead, tried first. _Avoid_:
+  auto-drop, scope cut.
+- **Automatic close** — a plan-blocked task landed work replaces whole, closed
+  by the engine itself with no ask (ADR 0086, p60-1): two planner passes of
+  one call name the same merged PRs or commits (the second rechecks the claim
+  with the prior-feedback rule lifted), `reconcile` stamps the claim only when
+  it opened the task's first judged block, and `reconcile-rollout.py
+  close-replaced` checks each PR's merge and each commit's ancestry and every
+  unfinished dependant before it writes `status: done`, `closed_replaced:`,
+  a `## Closed (automatic)` entry, the rollout's `close:` line and the
+  `auto-close` event. Shown in the report's `Closed:` line; one move undoes
+  it ("undo the close of [[task]]" to repair), after which it never closes
+  itself again. A check refuted or unread leaves the task on the descope and
+  retry path. _Avoid_: auto-done, supersede (a rollout's word).
 - **Drift** — divergence between the vault's recorded state and live
   GitHub/git reality. Within a rollout, `status` flags it and `repair`
   reconciles it. Across a project it is finished work still marked open: a

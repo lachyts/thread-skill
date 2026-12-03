@@ -64,6 +64,7 @@ also sends the Chorus Stage's `message_companion` with `want: archive` (§ 7's *
 /thread:repair [[giflab-rollout]]      # diagnose, fix what it can, ask only the decisions, run the queue to done
 repair [[giflab-rollout]]            # natural language — same thing
 fix this rollout                     # resolves to the rollout in context
+undo the close of [[task]]           # § 1's Undo an automatic close, on Lachy's word (ADR 0086)
 ```
 
 ## Skill flow
@@ -93,6 +94,24 @@ line names. Another rollout's commands (a lineage close-out) run from that rollo
 `lead-integrate.py inputs`, the drift flags and the repo path. On a `shape: serial` note the scan is status § 5's
 `leg.py status` instead, with no live cross-check: a chain has no PRs and no lead. Show the user the situational
 report first: they should see what they're repairing.
+
+**Undo an automatic close (p60-1, ADR 0086).** On Lachy's word only ("undo the close of [[task]]"), and before the
+Stops, since a finished or superseded rollout is the backlog arm's own case. Resolve the task note
+(`~/repos/obsidian/Work/Tasks/<task>.md`, else under `Work/Tasks/Archive/`) and the rollout its `rollout:` names
+(`Work/Tasks/<rollout>.md`, else `Work/Tasks/Archive/Rollouts/<rollout>.md`), take that rollout's `resolve` root (above),
+and run the one command with his reason:
+
+```
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py close-replaced --undo --tasks <slug> --rollout <rollout-note> --reason "<his words>"
+```
+
+The verb, never this text, picks the arm, and its last line names it. `undo: queue` → the rollout is live and
+unpaused: the task is back `plan-blocked` with `close_undone:` and a `## Repair input` line, and the verb handed it
+back, so the run carries on from the Stops as any repair. `undo: paused` → the task waits `plan-blocked` for the
+reinstate (the verb hands nothing back under a pause): report it and carry on under the pause's rules. `undo: backlog` →
+the rollout is finished (done, dropped, archived or superseded): the task is in the open backlog with no `rollout:`,
+report it and stop (no § 4, no § 6). Exit 1 → report its ERROR line (a task this verb did not close, a rollout its
+`rollout:` does not name). The task never closes itself again: `close_undone:` refuses every later close.
 
 **Stops**, first match in this order, before anything else and before anything is written (the close-out
 below writes only on Lachy's confirmation). The lineage stops come first, whatever the note's
@@ -142,6 +161,8 @@ overwrites, because each is independent of the pause and the lead:
   block-keyed so a later run, status and the lead find it). Its one save carries, the entry last, the removal of the
   `## Needs you` section it answers, a `--raise <field>` on Lachy's word and a confirmed `--pr`.
 - § 5: a defer of a set-aside task with its queued dependants.
+- § 1's undo of an automatic close, on Lachy's word (`close-replaced --undo`): it writes a `done` note no live call
+  reads, and under a pause the verb hands nothing back. The close itself is never an every-mode write (below).
 - § 6's *What ran* line: one dated `repair: ran on …` line on the rollout note's `## Notes`, before a run's first write.
   It names no task, so no read a live call makes of `## Notes` matches it.
 - § 3g: the lane ack, on Lachy's word (`reconcile-rollout.py lane-ack`, ADR 0048). It writes only the rollout note's
@@ -173,8 +194,10 @@ included) or under a stamped pause, where no call is live; otherwise they wait f
   fresh lead", never clears its stamps, its `start: unattended` or its `## Pause log` lines by hand, and its own
   hand-off to execute is a fresh session's Reinstate (the session that handed it over never reinstates it: its
   `clear-pause` exits 4).
-- Beyond the every-mode writes it never runs `hand-back`, `approve-gates`, § 3d's `descope`, a raise beyond the one
-  an answer's entry carries, `resume` or the loop, and it never clears the stamp or the flag.
+- Beyond the every-mode writes it never runs `hand-back`, `approve-gates`, § 3d's `close-replaced` or `descope`, a
+  raise beyond the one an answer's entry carries, `resume` or the loop, and it never clears the stamp or the flag. The
+  close waits for the reinstate, as execute skips its *Automatic close* under a pause; its `--undo` is the every-mode
+  write above.
 - One exception, the sign-off pause (ADR 0034): under a stamped pause whose `paused_for` is `sign-off` (execute
   § 4.5 step 5's form: the run finished everything else and closed, and nothing is live), repair may also run
   `approve-gates` on Lachy's sign-off, and `defer` a waiting task he declines; then "reinstate with
@@ -197,7 +220,7 @@ each task a fresh call beside that resume: two calls per task.
 
 - Beyond the every-mode writes, repair may hand back a set-aside task once Lachy has answered it (§ 3b), never one
   § 2 classes **retry (automatic)** (§ 2 classes it before any answer: a hand-back on his answer is the fresh
-  stretch he chose). It may also run § 3d's `descope` on one (wherever `hand-back` may run), run `approve-gates` on
+  stretch he chose). It may also run § 3d's `close-replaced` and `descope` on one (wherever `hand-back` may run), run `approve-gates` on
   sign-off (the raise goes in through `record-answer --raise`), and write the `pr:` § 4's restore finds for an
   at-Integration set-aside with no `pr:`: no live call owns a set-aside note, so that write goes with the hand-back
   that follows it (§ 4). It writes that `pr:` through `record-answer --pr`, and the spend is the `hand-back` verb's
@@ -522,7 +545,24 @@ evidence shown; decision left to Lachy.` Repair never writes that task's `status
   re-calls merge-task for it: whether the work reached the default branch (the ancestry check above shows it)
   and what becomes of the task are Lachy's call. Escalate, record, and leave it.
 
-**3d — a settled plan-block → descope.** A `plan-blocked` task whose feedback centres on one part of the task
+**3d — a settled plan-block → close or descope.** A `plan-blocked` task whose `next` entry carries `replaced` (the
+engine's claim that landed work replaces it whole: two planner passes named the same merged PRs or commits, ADR 0086)
+gets `close-replaced` first, with no ask, wherever the descope may run: never under a pause, and under a live queue
+only on a set-aside task (the live lead runs the same verb, execute § 4.5 step 1.2's *Automatic close*, so a second
+run is a harmless `[no-change]`):
+
+```
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py close-replaced --tasks <slug> --rollout <rollout-note> --repo <repoPath>
+```
+
+Exit 0 → the task is closed `done` (its `## Closed (automatic)` entry, the rollout's `## Notes` `close:` line, an
+`auto-close` event); tell Lachy afterwards with its line and the undo ("undo the close of [[task]]", § 1), and no
+hand-back. Exit 3 (`NO-CLOSE:`, a check read and failed) or exit 4 (`UNREAD:`, a check unread after two tries) → its
+line, then the descope judgement below and § 2's class as today: nothing was written, and nothing waits on an
+unread close. Exit 1 → its ERROR line. Never on repair's own reading of the feedback: only the engine's claim and the
+verb's checks close a task.
+
+A `plan-blocked` task whose feedback centres on one part of the task
 that the note marks optional ("consider", "optionally", "nice to have") or that a later task in this rollout owns
 or replaces (§ 2's **plan-blocked, descopable**) is descoped without asking Lachy. It runs wherever `hand-back`
 may (§ 1): never under a pause, and under a live queue only on a set-aside task (the live lead runs the same verb
@@ -869,7 +909,8 @@ ceremony** then runs on the (possibly reduced) task set. Ensure the rollout's `#
 every repair action, copied from the dated `## Notes` records this and earlier runs wrote: hand-backs (task +
 stage), decisions injected (task + value), § 3b's answers (task + kind + ask + answer, read from each task's
 `## Repair input` `(block …)` entries, spent and superseded ones included), gates signed, raises (task + new budget), automatic
-descopes (task + part + follow-up or owner) from the `descope:` lines, whoever wrote them (§ 3d or the live lead),
+descopes (task + part + follow-up or owner) from the `descope:` lines and automatic closes (task + the work that
+replaces it + run; a `close undone:` line as undone) from the `close:` lines, whoever wrote them (§ 3d or the live lead),
 merged-never-marked tasks flipped by `resume` (task + PR), tasks deferred (task + reason + dependants moved with it), a CLOSED PR or
 missing branch (task + restore, recut, defer or leave), and the escalations of § 3c with Lachy's decisions:
 possible PR-less merges, RACE / UNVERIFIED (task + PR + the re-verify verdict + the recorded decision), and
@@ -1095,6 +1136,8 @@ and the Leg that completes it sends the Clean-up archive.
   The engine keeps sole merge authority (README → *Coexistence with Orca*).
 - **Don't redo what a set-aside task already finished.** At Integration, retry Integration only; a recut is
   only on Lachy's explicit ask.
+- **Don't close a task by hand.** Only `reconcile-rollout.py close-replaced` (§ 3d) closes one, on the engine's
+  claim and its own checks, never on repair's reading of the feedback; its undo is § 1's, on Lachy's word.
 - **Don't descope by hand, or twice.** `reconcile-rollout.py descope` (§ 3d) writes every record and refuses a
   second block after a restart (exit 3): ask Lachy then (§ 3b; Owner *yours*: scope or defer,
   `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`), and never hand the task back on a refusal. A

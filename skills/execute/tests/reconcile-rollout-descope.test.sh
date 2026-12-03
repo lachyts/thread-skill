@@ -10,7 +10,13 @@
 # (which lifts the hold, never the refusal), failing closed on a malformed line, never brief text, `ask 2` after a
 # spent answer, an answered block refused with exit 1, and nothing recorded while `descope_armed:` stands (R10: the
 # armed descope's re-run and hand-back stay its way back). The plan-blocked state is built through the real
-# `reconcile`. Temp notes only; no vault, no network.
+# `reconcile`. Section C (p60-1, ADR 0086) is the descope's sibling, the automatic close: a plan-blocked task landed
+# work replaces whole, claimed by the engine's two planner passes (`replaced` on the row) and stamped by `reconcile`
+# under the first-block rule, is closed by `close-replaced` with no ask, shown and undone by one move: C1 the Verify
+# fixture on production's note shape, C2 an unmerged PR, C3 the claim's liveness, C4 dependants, C5 the mechanical
+# checks (a fake gh, a throwaway repo whose only remote is a local bare repo), C6 the refusals, C7 the undo's three
+# arms, C8 the first-block rule and the dead calls (the engine's own texts, read from task.workflow.js). Temp notes
+# only; no vault, no network.
 # Usage: bash reconcile-rollout-descope.test.sh   (exit 0 = pass)
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
@@ -547,6 +553,426 @@ opt
 out=$(python3 "$SCRIPT" defer --tasks "$A" --rollout "$D/$RO.md" --tasks-dir "$D" 2>&1)
 ok "$(fm "$A" descope_armed)" "<none>" "defer clears descope_armed"
 has "$out" "descope_armed" "defer names descope_armed among what it clears"
+
+# ── C: a task landed work replaces whole closes itself (p60-1, ADR 0086) ─────────────────────────────────────────────
+# The claim is the engine's (`replaced` on a plan-blocked row), stamped by the real `reconcile` under the first-block rule,
+# and `close-replaced` checks it: each PR through a fake gh (--gh-bin: every call logged, a state, base or failure per
+# PR, the first N calls failing), each commit against a throwaway repo whose only remote is a local bare repo. The dead
+# calls are the engine's own texts, read from task.workflow.js (the region before its orchestration marker, as
+# prompt-invariants reads it), and a lead-written row through the real `lead-integrate.py set-aside`.
+unset $(git rev-parse --local-env-vars 2>/dev/null)
+engine_text() { node -e '
+const fs = require("fs"), vm = require("vm")
+const src = fs.readFileSync(process.argv[1], "utf8")
+const head = src.slice(0, src.indexOf("// ---- Orchestration")).replace("export const meta", "const meta")
+const ctx = { console, log: () => {}, agent: async () => null }
+vm.createContext(ctx)
+vm.runInContext(head + "\nvar __out = String(" + process.argv[2] + ");", ctx)
+process.stdout.write(ctx.__out)' "$HERE/../task.workflow.js" "$1"; }
+E_TRANSIENT=$(engine_text 'TRANSIENT_DIAGNOSIS')
+E_ALLOW=$(engine_text 'ALLOWANCE_DIAGNOSIS')
+E_WRAPPED=$(engine_text "integrationMarker('revise-stopped', ALLOWANCE_DIAGNOSIS, [])")
+E_CLASSIFIER=$(engine_text "classifierDiagnosis({ stage: 'plan', label: 'plan:x', text: 'A safety classifier stopped this planning round partway through' })")
+E_LINE=$(engine_text "replacedLine({ by: ['#422', '#430'], for: [] })")
+ok "$(printf '%s' "$E_TRANSIENT" | cut -c1-32)|$(printf '%s' "$E_ALLOW" | cut -c1-17)" "transient infrastructure failure|allowance refusal" \
+  "C fixture: the engine's own dead-call texts"
+ok "$E_LINE" "Landed work replaces this task whole (two planner passes agree): #422, #430." "C fixture: the engine's claim line"
+
+# The fake gh: `pr view <ref>` answers state $G/state-<key> (MERGED) and base $G/base-<key> (master); `repo view` master.
+# A call exits 1 while $G/fail-all exists, for the first $(cat $G/fail-first) calls, or for a ref with $G/fail-<key>.
+GH="$TMP/gh"
+cat > "$GH" <<'SH'
+#!/usr/bin/env bash
+G="$GH_DIR"
+printf '%s\n' "$*" >> "$G/gh.log"
+n=$(( $(cat "$G/n" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$G/n"
+key() { printf '%s' "$1" | tr -c 'A-Za-z0-9' '_'; }
+k=$(key "${3:-}")
+if [ -f "$G/fail-all" ] || { [ -f "$G/fail-first" ] && [ "$n" -le "$(cat "$G/fail-first")" ]; } || \
+   { [ "$1 $2" = "pr view" ] && [ -f "$G/fail-$k" ]; }; then
+  echo "gh: HTTP 502: Bad Gateway" >&2; exit 1
+fi
+case "$1 $2" in
+  "pr view") printf '{"state":"%s","baseRefName":"%s","url":"%s","mergedAt":"2026-10-02T08:30:00Z","mergeCommit":{"oid":"%s"}}\n' \
+      "$(cat "$G/state-$k" 2>/dev/null || echo MERGED)" "$(cat "$G/base-$k" 2>/dev/null || echo master)" "$3" \
+      "dddddddddddddddddddddddddddddddddddddddd";;
+  "repo view") echo master;;
+  *) exit 2;;
+esac
+SH
+chmod +x "$GH"
+
+CLAIM='{"replaced":{"by":["#422","#430"],"for":[]}}'
+CDIAG='The work this task asks for landed: #422 and #430 replace it whole.
+Landed work replaces this task whole (two planner passes agree): #422, #430.'
+FREE='## Blocker diagnosis
+
+The first planner found #422 and #430 on master: they replace this task whole.
+
+The second planner checked each Do item and the Verify on master: all met.'
+# setfm <slug> <key> <value>: set (or add) one frontmatter key of note <slug>.
+setfm() {
+  python3 - "$D/$1.md" "$2" "$3" <<'PY2'
+import re, sys
+p, k, v = sys.argv[1:]
+t = open(p).read()
+head, body = t.split("\n---\n", 1)
+lines = head.split("\n")
+idx = [i for i, l in enumerate(lines) if re.match(r"^%s:" % re.escape(k), l)]
+if idx:
+    lines[idx[0]] = "%s: %s" % (k, v)
+else:
+    lines.append("%s: %s" % (k, v))
+open(p, "w").write("\n".join(lines) + "\n---\n" + body)
+PY2
+}
+# cscen <name>: a scenario with its own gh dir $G, Run record and Project root $R (an empty dir unless C5 makes a repo).
+cscen() { scen "$1"; G="$TMP/gh-$1"; R="$TMP/root-$1"; mkdir -p "$G" "$R"; export GH_DIR="$G" THREAD_EVENTS_DIR="$TMP/ev-$1"; }
+# cmkro [frontmatter lines...]: the rollout note, Project root $R, a ceiling, the queue a, b, c.
+cmkro() {
+  { printf -- '---\ntags: [task, rollout]\nstatus: in_progress\nprotocol_version: 5\nparallel_ceiling: 3\nprojects:\n  - "[[Proj]]"\n'
+    for l in "$@"; do printf '%s\n' "$l"; done
+    printf -- '---\n\n## Notes\n\nProject root: `%s`\n\n## Queue\n\n- [[%s]]\n- [[%s]]\n- [[%s]]\n' "$R" "$A" "$B" "$C"; } > "$D/$RO.md"
+}
+# rowx <slug> <status> <diagnosis> [<json merged over the row>]
+rowx() {
+  python3 -c 'import json,sys
+s, st, d = sys.argv[1:4]
+r = {"slug": s, "scope": "cross-cutting", "status": st, "prUrl": "", "blockerDiagnosis": d}
+if len(sys.argv) > 4 and sys.argv[4]: r.update(json.loads(sys.argv[4]))
+print(json.dumps({"rolloutSlug": "ro", "tasks": [r]}))' "$@"
+}
+# recx <row> [now] → $rout (stdout and stderr) and $rrc
+recx() { rout=$(python3 "$SCRIPT" reconcile --result - --tasks-dir "$D" --now "${2:-2026-10-03T08:00:00Z}" <<<"$1" 2>&1); rrc=$?; }
+cr() { out=$(python3 "$SCRIPT" close-replaced --tasks "$1" --rollout "${CRO:-$D/$RO.md}" --tasks-dir "$D" --gh-bin "$GH" --now "$NOW" "${@:2}" 2>&1); rc=$?; }
+nxt() { python3 "$SCRIPT" next --rollout "$D/$RO.md" --tasks-dir "$D" --now "$NOW" --dry-run "$@" 2>/dev/null; }
+nj() { printf '%s' "$1" | python3 -c 'import json,sys; d=json.load(sys.stdin); v=eval(sys.argv[1]); print(v if isinstance(v, str) else json.dumps(v, separators=(",", ":"), sort_keys=True, ensure_ascii=False))' "$2"; }
+evs() { cat "$TMP/ev-$1"/*.jsonl 2>/dev/null | grep -c "\"kind\":\"$2\""; }
+bytes() { cat "$D/$A.md" "$D/$RO.md" | shasum | cut -c1-40; }
+# claimed [extra frontmatter...]: a, its brief and the planners' two free paragraphs under ## Blocker diagnosis (the shape
+# production writes), plan-blocked through the real reconcile with the claim; b and c queued.
+claimed() {
+  cmkro
+  mkt "$A" in_progress "$BRIEF
+
+$FREE" "$@"
+  mkt "$B" open "$OWNER_BODY"
+  mkt "$C" open "body c"
+  recx "$(rowx "$A" plan-blocked "$CDIAG" "$CLAIM")"
+}
+STAMP1="replaced_claim: \"run=1 sha=$(sha12 "$CDIAG") by=#422,#430 for=\""
+
+# C1: the Verify fixture, on production's note shape: two merged PRs replace it whole → closed with no ask, listed.
+cscen c1
+claimed
+ok "$rrc|$(fm "$A" status)|$(fm "$A" replaced_claim)" "0|status: plan-blocked|$STAMP1" "C1: the claim is stamped on run 1 over the planners' free paragraphs"
+ok "$(nj "$(nxt)" 'd["setAside"][0].get("replaced")')" '{"by":["#422","#430"],"for":[]}' "C1: next's setAside entry carries the live claim"
+cr "$A"
+ok "$rc" 0 "C1: close-replaced exits 0"
+has "$out" "$A: closed (automatic): landed work replaces it whole (#422 (merged 2026-10-02), #430 (merged 2026-10-02)); Plan-blocked feedback run 1 [written]" "C1: its line"
+hasnt "$out" "ASK" "C1: no ASK"
+ok "$(fm "$A" status)|$(fm "$A" completed)|$(fm "$A" closed_replaced)" "status: done|completed: 2026-10-03|closed_replaced: 2026-10-03T09:00+00:00" "C1: done, completed, closed_replaced"
+has "$(sec "$A" '## Closed (automatic)')" "- closed (automatic) 2026-10-03T09:00+00:00, Plan-blocked feedback run 1: landed work replaces this task whole: #422 (merged 2026-10-02), #430 (merged 2026-10-02); dependants covered: none; undo: say \"undo the close of [[$A]]\" to /thread:repair." "C1: the ## Closed (automatic) entry names the PRs, the run, the dependants and the undo"
+ok "$(grep -c '^## Needs you' "$D/$A.md")" 0 "C1: no ## Needs you"
+ok "$(sec "$RO" '## Notes' | grep -c "close: \[\[$A\]\] closed (automatic): landed work replaces it whole (#422 (merged 2026-10-02), #430 (merged 2026-10-02)); Plan-blocked feedback run 1; dependants covered: none; undo:")" 1 "C1: one rollout ## Notes close: line"
+ok "$(evs c1 auto-close)" 1 "C1: one auto-close Run-record line"
+N=$(nxt)
+ok "$(nj "$N" '[d["setAside"], d["progress"]]')" '[[],"progress: 1/3 merged, 2 queued"]' "C1: next reads the task merged, with no setAside entry"
+cr "$A"
+ok "$rc|$(evs c1 auto-close)|$(sec "$RO" '## Notes' | grep -c "close: \[\[$A\]\]")" "0|1|1" "C1 re-run: exit 0, no second line or event"
+has "$out" "[no-change]" "C1 re-run: [no-change]"
+# its control: the same two paragraphs under a real ### Run 1 are a judged block, so the claim is not stamped
+cscen c1-run
+cmkro
+mkt "$A" in_progress "$BRIEF
+
+## Blocker diagnosis
+
+### Run 1 (2026-10-02T08:00+00:00)
+
+The first planner found #422 and #430 on master: they replace this task whole.
+
+<!-- run 1 end sha=$(sha12 'The first planner found #422 and #430 on master: they replace this task whole.') -->"
+recx "$(rowx "$A" plan-blocked "$CDIAG" "$CLAIM")"
+ok "$(fm "$A" replaced_claim)" "<none>" "C1 control: a real ### Run 1 before it bars the first claim"
+has "$rout" "$A: replaced claim not stamped: an earlier block made no such claim (ADR 0086)" "C1 control: reconcile says so"
+# its variant: the closed task was the rollout's last unlanded one → complete, the closed task counted merged
+cscen c1-last
+claimed
+setfm "$B" status done; setfm "$C" status done
+cr "$A"
+ok "$rc|$(nj "$(nxt)" '[d["halt"], d["progress"]]')" '0|["complete","progress: 3/3 merged — rollout complete"]' "C1 variant: next reads complete, the closed task merged"
+
+# C2: the same task with one PR unmerged is not closed, nothing written, and it stays on today's path.
+cscen c2
+claimed
+echo OPEN > "$G/state-430"
+before=$(snap)
+cr "$A"
+ok "$rc" 3 "C2: an OPEN PR exits 3"
+has "$out" "NO-CLOSE: [[$A]] PR 430 is OPEN; nothing written" "C2: its NO-CLOSE line"
+ok "$(snap)" "$before" "C2: nothing written"
+ok "$(python3 "$LI" inputs --note "$D/$A.md" --now "$NOW" | python3 -c 'import json,sys; print(json.load(sys.stdin)["autoRetry"])')" True "C2: inputs still reads autoRetry: true"
+
+# C3: no claim, an older run's claim, a malformed `replaced`; next's entry carries `replaced` only for a live claim.
+cscen c3
+cmkro; mkt "$A" in_progress "$BRIEF"; mkt "$B" open x; mkt "$C" open x
+recx "$(rowx "$A" plan-blocked "$FEEDBACK")"
+before=$(snap); cr "$A"
+ok "$rc|$(snap)" "3|$before" "C3: no claim exits 3, nothing written"
+has "$out" "no live replaced claim" "C3: says why"
+ok "$(nj "$(nxt)" '"replaced" in d["setAside"][0]')" false "C3: next's entry has no replaced"
+setfm "$A" replaced_claim "\"run=1 sha=000000000000 by=#422 for=\""
+before=$(snap); cr "$A"
+ok "$rc|$(snap)" "3|$before" "C3: a claim keyed on another run is not live (exit 3)"
+ok "$(nj "$(nxt)" '"replaced" in d["setAside"][0]')" false "C3: … and next's entry carries none"
+cscen c3-bad
+cmkro; mkt "$A" in_progress "$BRIEF"; mkt "$B" open x; mkt "$C" open x
+recx "$(rowx "$A" plan-blocked "$CDIAG" '{"replaced":{"by":["PR four"],"for":[]}}')"
+ok "$rrc|$(fm "$A" replaced_claim)|$(fm "$A" status)" "1|<none>|status: plan-blocked" "C3: a malformed replaced is an ERROR, stamps nothing, and the row lands"
+has "$rout" "ERROR: $A: replaced is not null or an object" "C3: its ERROR line"
+
+# C4: dependants.
+cscen c4
+claimed
+mkt "$B" open "$OWNER_BODY" 'depends-on:' "  - \"[[$A]]\""
+before=$(snap); cr "$A"
+ok "$rc|$(snap)" "3|$before" "C4: an unfinished dependant missing from for exits 3"
+has "$out" "an unfinished dependant the claim does not cover: [[$B]]" "C4: names it"
+JB=$(printf '{"replaced":{"by":["#422","#430"],"for":["[[%s]]"]}}' "$B")
+recx "$(rowx "$A" plan-blocked "$CDIAG" "$JB")"
+ok "$(fm "$A" replaced_claim)" "replaced_claim: \"run=1 sha=$(sha12 "$CDIAG") by=#422,#430 for=$B\"" "C4: a re-reconcile of the same run restamps it with the dependant"
+cr "$A"
+ok "$rc" 0 "C4: named in for → closed"
+has "$(sec "$A" '## Closed (automatic)')" "dependants covered: [[$B]]" "C4: the entry names the dependant covered"
+ok "$(nj "$(nxt)" 'd["start"]')" "[\"$B\",\"$C\"]" "C4: next then starts the dependant"
+for st in done dropped; do
+  cscen "c4-$st"
+  claimed
+  mkt "$B" "$st" "$OWNER_BODY" 'depends-on:' "  - \"[[$A]]\""
+  cr "$A"; ok "$rc" 0 "C4: a $st dependant is ignored"
+done
+cscen c4-outside
+claimed
+printf -- '---\ntags: [task]\nstatus: open\ndepends-on:\n  - "[[%s]]"\n---\n\nelsewhere\n' "$A" > "$D/other-p1-1-x.md"
+cr "$A"; ok "$rc" 3 "C4: a dependant outside the rollout counts"
+
+# C5: the mechanical checks.
+cscen c5
+git -c init.defaultBranch=master init -q --bare "$TMP/c5.git"
+git clone -q "$TMP/c5.git" "$TMP/c5-seed" 2>/dev/null
+gc() { git -C "$1" -c user.name=t -c user.email=t@t commit -q --allow-empty -m "$2"; }
+gc "$TMP/c5-seed" base; git -C "$TMP/c5-seed" push -q origin HEAD:master
+rm -rf "$R"; git clone -q "$TMP/c5.git" "$R"
+gc "$TMP/c5-seed" later; git -C "$TMP/c5-seed" push -q origin HEAD:master
+ON=$(git -C "$TMP/c5-seed" rev-parse HEAD)
+gc "$TMP/c5-seed" side; git -C "$TMP/c5-seed" push -q origin HEAD:refs/heads/side
+OFF=$(git -C "$TMP/c5-seed" rev-parse HEAD)
+claimed
+cr "$A"
+ok "$rc|$([ -f "$R/.git/FETCH_HEAD" ] && echo fetched || echo none)" "0|none" "C5: a PR-only claim closes in a root without the merge commit, with no fetch"
+cscen c5-base
+claimed
+echo develop > "$G/base-422"
+cr "$A"; ok "$rc" 3 "C5: merged into a non-default base exits 3"
+has "$out" "PR 422 merged into 'develop', not the default branch 'master'" "C5: says so"
+csha() {  # csha <name> <sha>: a scenario whose claim names one commit, in the C5 root
+  cscen "$1"; rm -rf "$R"; cp -R "$TMP/root-c5" "$R"
+  cmkro; mkt "$A" in_progress "$BRIEF"; mkt "$B" open x; mkt "$C" open x
+  local j; j=$(printf '{"replaced":{"by":["%s"],"for":[]}}' "$2")
+  recx "$(rowx "$A" plan-blocked "$CDIAG" "$j")"
+}
+csha c5-on "${ON:0:12}"
+ok "$(git -C "$R" cat-file -t "$ON" 2>/dev/null || echo missing)" missing "C5 fixture: the root does not hold the commit"
+cr "$A"; ok "$rc" 0 "C5: a commit origin/master holds closes after the fetch"
+csha c5-off "$OFF"
+cr "$A"; ok "$rc" 3 "C5: a commit not on origin/master exits 3"
+has "$out" "commit $OFF is not on origin/master" "C5: says so"
+csha c5-gone "$ON"
+mv "$TMP/c5.git" "$TMP/c5.gone"
+before=$(bytes); cr "$A"
+ok "$rc|$(bytes)" "4|$before" "C5: a fetch that fails exits 4 (UNREAD), the task and rollout notes byte-equal"
+has "$out" "UNREAD: [[$A]] git fetch origin master failed" "C5: its UNREAD line"
+mv "$TMP/c5.gone" "$TMP/c5.git"
+cscen c5-ghdown
+claimed
+touch "$G/fail-all"
+before=$(bytes); cr "$A"
+ok "$rc|$(bytes)" "4|$before" "C5: gh failing every call exits 4, both notes byte-equal"
+ok "$(grep -c '^pr view 422 ' "$G/gh.log")|$(grep -c '^pr view 430 ' "$G/gh.log")" "2|2" "C5: two calls per read"
+cscen c5-ghonce
+claimed
+echo 1 > "$G/fail-first"
+cr "$A"; ok "$rc" 0 "C5: gh failing once, then answering MERGED, closes"
+cscen c5-mixed
+claimed
+touch "$G/fail-422"; echo OPEN > "$G/state-430"
+cr "$A"; ok "$rc" 3 "C5: one PR unread and another OPEN exits 3 (a refuted entry wins)"
+
+# C6: the refusals.
+cscen c6-answered
+claimed
+python3 "$SCRIPT" record-answer --tasks "$A" --rollout "$D/$RO.md" --tasks-dir "$D" --now "$NOW" --kind decision \
+  --ask "close it?" --answer "leave it" --fingerprint "$(sha12 "$CDIAG")" --form left >/dev/null 2>&1
+before=$(snap); cr "$A"
+ok "$rc|$(snap)" "1|$before" "C6: an answered block exits 1, nothing written"
+cscen c6-pr
+claimed 'pr: https://github.com/o/r/pull/9'
+cr "$A"; ok "$rc" 3 "C6: a valued pr: exits 3"; has "$out" "the task holds a PR of its own" "C6: says so"
+cscen c6-clears
+claimed 'clears:' '  - "[[proj-bug]]"'
+cr "$A"; ok "$rc" 3 "C6: a non-empty clears: exits 3"; has "$out" "a fix with clears: is done only once Proven, ADR 0078" "C6: says so"
+cscen c6-clears-empty
+claimed 'clears: []'
+cr "$A"; ok "$rc" 0 "C6: clears: [] closes"
+cscen c6-descoped
+claimed
+opt
+ok "$rc" 0 "C6 fixture: an automatic descope of the claimed block"
+cr "$A"; ok "$rc" 3 "C6: a block with an automatic descope exits 3"
+cscen c6-refused
+claimed
+opt "the resume guard" guard
+ok "$rc" 3 "C6 fixture: a recorded descope refusal"
+cr "$A"; ok "$rc" 3 "C6: a recorded descope refusal exits 3"
+cscen c6-undone
+claimed 'close_undone: 2026-10-02T09:00+00:00'
+cr "$A"; ok "$rc" 3 "C6: close_undone: exits 3"; has "$out" "it never closes itself again" "C6: says so"
+cscen c6-state
+claimed
+mkt "$C" in_progress "body c"
+recx "$(rowx "$C" blocked 'the verifier stayed red')"
+cr "$C"; ok "$rc" 1 "C6: a note not plan-blocked exits 1"
+printf -- '---\ntags: [task, rollout]\nstatus: in_progress\n---\n\n## Notes\n' > "$D/other-rollout-2026-10-03.md"
+CRO="$D/other-rollout-2026-10-03.md" cr "$A"; ok "$rc" 1 "C6: a --rollout the note does not name exits 1"
+cr "$A,$B"; ok "$rc" 2 "C6: usage: two slugs exits 2"
+cr "$A" --reason x; ok "$rc" 2 "C6: usage: --reason without --undo exits 2"
+before=$(snap); cr "$A" --dry-run
+ok "$rc|$(snap)|$(evs c6-state auto-close)" "0|$before|0" "C6: --dry-run writes nothing"
+
+# C7: the undo, by its three arms.
+hb_lines() { cat "$TMP/ev-$1"/*.jsonl 2>/dev/null | grep '"kind":"handed-back"' | grep -c '"via":"retry"'; }
+undone_ok() {  # undone_ok <label>: the section and three keys gone, close_undone: and the Repair input line kept
+  ok "$(fm "$A" completed)|$(fm "$A" closed_replaced)|$(fm "$A" replaced_claim)|$(grep -c '^## Closed (automatic)' "$D/$A.md")" "<none>|<none>|<none>|0" "$1: the section and three keys gone"
+  ok "$(fm "$A" close_undone)" "close_undone: 2026-10-03T09:00+00:00" "$1: close_undone: stamped"
+  has "$(sec "$A" '## Repair input')" "- (undo) 2026-10-03: the automatic close of 2026-10-03T09:00+00:00 was undone on Lachy's word: #430 never shipped the guard. #422, #430 does not replace this task: plan it." "$1: the Repair input line"
+}
+cscen c7-queue
+claimed
+cr "$A"
+cr "$A" --undo --reason "#430 never shipped the guard"
+ok "$rc" 0 "C7 queue: exit 0"
+has "$out" "undo: queue" "C7 queue: its last line names the arm"
+undone_ok "C7 queue"
+ok "$(fm "$A" status)" "status: in_progress" "C7 queue: handed back"
+ok "$(sec "$RO" '## Notes' | grep -c "close undone: \[\[$A\]\]")|$(sec "$RO" '## Notes' | grep -c " close: \[\[$A\]\]")" "1|0" "C7 queue: the rollout line reads close undone:"
+ok "$(hb_lines c7-queue)" 1 "C7 queue: one handed-back via=retry line (his act)"
+ok "$(nj "$(nxt --running '')" 'd["restart"]')" "[\"$A\"]" "C7 queue: next lists the task to restart"
+recx "$(rowx "$A" plan-blocked "$CDIAG
+Again." "$CLAIM")" 2026-10-03T10:00:00Z
+cr "$A"; ok "$rc" 3 "C7 queue: a close of its next block exits 3"
+for pz in 'paused: 2026-10-03T08:30+00:00' 'pause_requested: true'; do
+  cscen "c7-paused-${pz%%:*}"
+  claimed
+  cr "$A"
+  setfm "$RO" "${pz%%:*}" "${pz#*: }"
+  cr "$A" --undo --reason "#430 never shipped the guard"
+  ok "$rc" 0 "C7 paused (${pz%%:*}): exit 0"
+  has "$out" "undo: paused" "C7 paused (${pz%%:*}): the arm"
+  undone_ok "C7 paused (${pz%%:*})"
+  ok "$(fm "$A" status)|$(hb_lines "c7-paused-${pz%%:*}")" "status: plan-blocked|0" "C7 paused (${pz%%:*}): plan-blocked, no hand-back"
+  ok "$(nj "$(nxt)" '[s["slug"] for s in d["setAside"]]')" "[\"$A\"]" "C7 paused (${pz%%:*}): next lists it set aside"
+done
+for fin in done superseded; do
+  cscen "c7-backlog-$fin"
+  claimed
+  cr "$A"
+  mkdir -p "$D/Archive/Rollouts"
+  if [ "$fin" = done ]; then
+    setfm "$RO" status done; mv "$D/$RO.md" "$D/Archive/Rollouts/$RO.md"; RON="$D/Archive/Rollouts/$RO.md"
+  else
+    setfm "$RO" superseded_by '"[[proj-rollout-2026-10-09]]"'; RON="$D/$RO.md"
+  fi
+  mkdir -p "$D/Archive"; mv "$D/$A.md" "$D/Archive/$A.md"
+  cr "$A" --undo --reason "#430 never shipped the guard"
+  ok "$rc" 0 "C7 backlog ($fin): exit 0"
+  has "$out" "undo: backlog" "C7 backlog ($fin): the arm"
+  ok "$([ -f "$D/$A.md" ] && echo root)|$([ -f "$D/Archive/$A.md" ] && echo archived || echo gone)" "root|gone" "C7 backlog ($fin): the task note is back in the root"
+  undone_ok "C7 backlog ($fin)"
+  ok "$(fm "$A" status)|$(fm "$A" rollout)|$(hb_lines "c7-backlog-$fin")" "status: open|<none>|0" "C7 backlog ($fin): open, no rollout:, no hand-back"
+  ok "$(awk '$0=="## Notes"{on=1; next} on && /^## /{exit} on' "$RON" | grep -c "close undone: \[\[$A\]\]")" 1 "C7 backlog ($fin): the finished rollout's line reads close undone:"
+done
+cscen c7-usage
+claimed
+cr "$A" --undo; ok "$rc" 2 "C7: --undo without --reason exits 2"
+cr "$A" --undo --reason x; ok "$rc" 1 "C7: --undo on a task this verb did not close exits 1"
+
+# C8: the first-block rule, and the dead calls that never count as a judged block.
+cscen c8-first
+cmkro; mkt "$A" in_progress "$BRIEF"; mkt "$B" open x; mkt "$C" open x
+recx "$(rowx "$A" plan-blocked "$FEEDBACK")"
+recx "$(rowx "$A" plan-blocked "$CDIAG" "$CLAIM")" 2026-10-03T08:30:00Z
+ok "$(fm "$A" replaced_claim)" "<none>" "C8: a claim on run 2 after an unclaimed run 1 is not stamped"
+has "$rout" "$A: replaced claim not stamped: an earlier block made no such claim (ADR 0086)" "C8: reconcile's line"
+cr "$A"; ok "$rc" 3 "C8: … and the close exits 3"
+cscen c8-confirm
+claimed
+echo OPEN > "$G/state-430"
+cr "$A"; ok "$rc" 3 "C8 fixture: run 1's claim refused (OPEN)"
+D2='Run 2 found the same: #430 merged since and #422 before it.
+Landed work replaces this task whole (two planner passes agree): #422, #430.'
+recx "$(rowx "$A" plan-blocked "$D2" '{"replaced":{"by":["#430","#422"],"for":[]}}')" 2026-10-03T08:30:00Z
+ok "$(fm "$A" replaced_claim)" "replaced_claim: \"run=2 sha=$(sha12 "$D2") by=#422,#430 for=\"" "C8: run 2 confirming the set restamps it on run 2's key"
+rm "$G/state-430"
+cr "$A"; ok "$rc" 0 "C8: … and it closes once gh reads MERGED"
+cscen c8-other
+claimed
+recx "$(rowx "$A" plan-blocked "Another set.
+Landed work replaces this task whole (two planner passes agree): #500." '{"replaced":{"by":["#500"],"for":[]}}')" 2026-10-03T08:30:00Z
+ok "$(fm "$A" replaced_claim)" "<none>" "C8: run 2 claiming another set removes the key"
+cscen c8-transient-between
+claimed
+recx "$(rowx "$A" plan-blocked "$E_TRANSIENT")" 2026-10-03T08:30:00Z
+ok "$(fm "$A" replaced_claim)" "$STAMP1" "C8: a transient run between claims keeps the key"
+ok "$(nj "$(nxt)" '"replaced" in d["setAside"][0]')" false "C8: … not live while it is on top"
+cr "$A"; ok "$rc" 3 "C8: … so nothing closes"
+recx "$(rowx "$A" plan-blocked "$D2" "$CLAIM")" 2026-10-03T09:00:00Z
+ok "$(fm "$A" replaced_claim)" "replaced_claim: \"run=3 sha=$(sha12 "$D2") by=#422,#430 for=\"" "C8: a later run confirming it restamps it"
+cscen c8-transient-first
+cmkro; mkt "$A" in_progress "$BRIEF"; mkt "$B" open x; mkt "$C" open x
+recx "$(rowx "$A" plan-blocked "$E_TRANSIENT")"
+recx "$(rowx "$A" plan-blocked "$CDIAG" "$CLAIM")" 2026-10-03T08:30:00Z
+ok "$(fm "$A" replaced_claim)" "replaced_claim: \"run=2 sha=$(sha12 "$CDIAG") by=#422,#430 for=\"" "C8: a transient run before the first claim does not bar it"
+cscen c8-allowance
+cmkro; mkt "$A" in_progress "$BRIEF"; mkt "$B" open x; mkt "$C" open x
+recx "$(rowx "$A" blocked "$E_ALLOW")"
+recx "$(rowx "$A" blocked "$E_WRAPPED")" 2026-10-03T08:10:00Z
+ok "$(grep -c '^### Run ' "$D/$A.md")" 2 "C8 fixture: an allowance run and a wrapped allowance run"
+recx "$(rowx "$A" plan-blocked "$CDIAG" "$CLAIM")" 2026-10-03T08:30:00Z
+ok "$(fm "$A" replaced_claim)" "$STAMP1" "C8: an allowance block and its wrapped form do not bar the first claim"
+cscen c8-lead
+cmkro; mkt "$A" in_progress "$BRIEF"; mkt "$B" open x; mkt "$C" open x
+printf '%s' 'workflow call failed: API Error: Connection closed mid-response' | python3 "$LI" set-aside --note "$D/$A.md" --kind own \
+  | python3 "$SCRIPT" reconcile --result - --tasks-dir "$D" --now 2026-10-03T08:00:00Z >/dev/null 2>&1
+ok "$(sec "$A" '## Blocker diagnosis' | grep -c 'workflow call failed:')" 1 "C8 fixture: the lead's own dead-call row"
+recx "$(rowx "$A" plan-blocked "$CDIAG" "$CLAIM")" 2026-10-03T08:30:00Z
+ok "$(fm "$A" replaced_claim)" "$STAMP1" "C8: a lead-written dead call does not bar the first claim"
+cscen c8-classifier
+cmkro; mkt "$A" in_progress "$BRIEF"; mkt "$B" open x; mkt "$C" open x
+recx "$(rowx "$A" blocked "$E_CLASSIFIER")"
+recx "$(rowx "$A" plan-blocked "$CDIAG" "$CLAIM")" 2026-10-03T08:30:00Z
+ok "$(fm "$A" replaced_claim)" "<none>" "C8: a classifier stop is a judged run: it bars the first claim"
+cscen c8-review
+cmkro; mkt "$A" in_progress "$BRIEF"; mkt "$B" open x; mkt "$C" open x
+recx "$(rowx "$A" review-blocked "" '{"reviewFeedback":["the guard misses the moved ref"]}')"
+recx "$(rowx "$A" plan-blocked "$CDIAG" "$CLAIM")" 2026-10-03T08:30:00Z
+ok "$(fm "$A" replaced_claim)" "<none>" "C8: an earlier Review-blocked run bars the first claim"
+cscen c8-quote
+cmkro; mkt "$A" in_progress "$BRIEF"; mkt "$B" open x; mkt "$C" open x
+QD='transient infrastructure failure was only the first symptom: #422 and #430 replace this task whole.
+Landed work replaces this task whole (two planner passes agree): #422, #430.'
+recx "$(rowx "$A" plan-blocked "$QD" "$CLAIM")"
+ok "$(fm "$A" replaced_claim)" "replaced_claim: \"run=1 sha=$(sha12 "$QD") by=#422,#430 for=\"" "C8: a claimed row quoting the transient text is still read as a claim"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "reconcile-rollout-descope: ALL PASS"; else echo "reconcile-rollout-descope: SOME FAILED"; fi

@@ -631,6 +631,14 @@ record the verb wrote: on the task note, the `## Scope decision (automatic)` sec
 `descope:` line removed (or rewritten as `descope undone:`). A marker left behind makes the next block read as a
 second one; a `descope:` line left behind keeps the undone descope in every report and the Completion log.
 
+**Closed.** A task the engine closed because landed work replaces it whole (p60-1, ADR 0086: execute § 4.5 step 1.2's
+*Automatic close*, or repair § 3d) reads `done` with `closed_replaced:`, and the rollout's `## Notes` holds its `close:`
+line (`close undone:` once undone). Its line also shows its note's entry, read with
+`grep -m1 '^- closed (automatic)' ~/repos/obsidian/Work/Tasks/<slug>.md` (a read, so still no command that writes): the
+merged PRs or commits that replace it, the run and the dependants covered, so Lachy sees every automatic close without
+opening the note. Undoing one is repair's (its § 1, "undo the close of [[task]]"), on his word, and works after the
+rollout is archived.
+
 **Needs you.** One line per decision that is Lachy's and that no Drift line already routes, read from the same
 data (§ 2's per-task keys and each task's `inputs`), so it renders offline too. The block sits under a
 `Needs you (<n>)` header between the footer and `Drift:`; with no items there is no block. Its items:

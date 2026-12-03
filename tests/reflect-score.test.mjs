@@ -1485,7 +1485,7 @@ test('hands-off rate: the landed tasks with no act from Lachy, read from the ver
     h01: [], h02: ['mergeHold'], h03: ['answer'], h04: [], h05: [], h06: ['retry'], h07: [], h08: ['signOff'], h09: ['raceDecided'], h10: [],
   }, 'h11 never landed: its answer is outside the denominator')
   assert.deepEqual(h.byKind, { answer: 1, signOff: 1, retry: 1, mergeHold: 1, raceDecided: 1 })
-  assert.deepEqual(h.notCounted, { standingApproval: 1, automaticHandBack: 2, raceReverified: 1 })
+  assert.deepEqual(h.notCounted, { standingApproval: 1, automaticHandBack: 2, raceReverified: 1, automaticClose: 0 })
   const [answer] = h.tasks.find((x) => x.task === 'h03').acts
   assert.equal(answer.at, Z(at('01:30')))
   assert.match(answer.detail, /needs-you/)
@@ -1498,6 +1498,25 @@ test('hands-off rate: the landed tasks with no act from Lachy, read from the ver
   assert.ok(!('quality' in out), 'Quality is escapes.quality (p21-4): no placeholder object')
   assert.deepEqual(out.guardrails.reviewChurn, { value: 'unknown', bound: '<=40%', baseline: null, breached: false, roundsPerLandedTask: null })
   assert.match(score(home, ['--until', at('04:00')]).stderr, /^score: demo: hands-off 0\.5 \(5 of 10\), /)
+})
+
+// p60-1 (ADR 0086): an `auto-close` is the engine's act. A closed task has no `merged` line, so it is no landed task: the
+// close is counted in notCounted.automaticClose alone, from the run's start to until, and moves nothing else.
+test('hands-off rate: an auto-close in [run start, until] is notCounted.automaticClose and moves no other reading', (t) => {
+  const base = tmpHome(t)
+  emitAll(base, 'demo', handsOffRecord())
+  const want = scored(base, ['--until', at('04:00')])
+  const home = tmpHome(t)
+  emitAll(home, 'demo', byTs([
+    ...handsOffRecord(),
+    [at('01:30'), 'auto-close', 'h11', { fingerprint: 'abcdef012345', run: 1, by: ['#422'], dependants: 0 }],
+    [at('05:00'), 'auto-close', 'h12', { fingerprint: '0123456789ab', run: 1, by: ['#430'] }], // after until
+  ]))
+  const out = scored(home, ['--until', at('04:00')])
+  assert.equal(out.handsOff.notCounted.automaticClose, 1, 'the one in the window; the one after until adds nothing')
+  assert.deepEqual({ ...out.handsOff, notCounted: { ...out.handsOff.notCounted, automaticClose: 0 } }, want.handsOff,
+    'the rate, landed, every task\'s acts and byKind are unchanged')
+  assert.deepEqual([out.throughput, out.escapes.quality, out.merges], [want.throughput, want.escapes.quality, want.merges])
 })
 
 // The header's window: an act counts for a task from the run's start (the record's first slot-taken, 00:00 here) to

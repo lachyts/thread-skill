@@ -9,6 +9,8 @@ fixes the unambiguous drift, the audit's Drift line being the notice; `--look` f
 scoped target still never does.)*
 *(Amended by ADR 0077, 2026-11-29: there is no mark-done question. A worked task short of the guard is left open and
 reported in close's step 8 (its `task left open:` row), never asked about.)*
+*(Amended by ADR 0086, 2026-12-04: inside a rollout, a plan-blocked task landed work replaces whole closes itself too,
+`status: done` with `closed_replaced:`, shown and undone by one move through repair.)*
 
 ## Context
 

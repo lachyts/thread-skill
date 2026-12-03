@@ -140,7 +140,8 @@ parallel with no note). For each:
   set-aside a set-aside line in the window: stage, reasonClass, setAsideAt, taskNote (Work/Tasks, then Archive, or
             null) and movedBy, the first later event of auto-retry, handed-back (with its via), answer-recorded,
             gate-signed, race-decided, carried, take-out (p39-14: the engine took it out, a dependant included),
-            slot-taken, lane-taken or merged; `unrecorded` when a slot-taken,
+            auto-close (p60-1: the engine closed it, landed work replaces it whole), slot-taken, lane-taken or merged;
+            `unrecorded` when a slot-taken,
             lane-taken or merged comes first with no act or retry before it (a Human fix, ADR 0035, a gate signed
             on the note with no gate-signed line, or a hand edit); null while the task is still set aside at until.
             mover and explainedIn are null unless movedBy is `unrecorded`. mover is {kind, at, start?} of the line

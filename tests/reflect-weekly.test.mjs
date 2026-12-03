@@ -241,6 +241,11 @@ test('span: every friction kind, a Human fix as movedBy unrecorded with its task
       passed: 'a'.repeat(40), named: 'b'.repeat(40) }],
     [W(4, '09:10'), 'lead-error', null, { site: 'command', n: 3, bound: 3, over: true, evidence: 'usage: ladder.py' }],
     ['2026-09-02T11:00:00Z', 'lead-error', 'old', { site: 'args-refusal', n: 1, bound: 3 }],
+    // p60-1 (ADR 0086): an automatic close moves its set-aside; one after until moves nothing in the window
+    [W(4, '09:20'), 'set-aside', 'closed', { stage: 'plan', reasonClass: 'plan-rejected', setAsideAt: 'run' }],
+    [W(4, '09:30'), 'auto-close', 'closed', { fingerprint: 'abcdef012345', run: 1, by: ['#422'] }],
+    [W(4, '09:40'), 'set-aside', 'late', { stage: 'plan', reasonClass: 'plan-rejected', setAsideAt: 'run' }],
+    ['2026-09-10T02:00:00Z', 'auto-close', 'late', { fingerprint: '0123456789ab', run: 1, by: ['#430'] }],
   ]
   emitAll(h, 'demo', byTs(ev))
   rolloutNote(h, 'demo', { notes: ['- 2026-09-05 repair: [[stuck]] deferred: later'] })
@@ -267,6 +272,8 @@ test('span: every friction kind, a Human fix as movedBy unrecorded with its task
   assert.equal(stuck.movedBy, null, 'still set aside at until')
   assert.equal(stuck.taskNote, null)
   assert.equal(f.find((x) => x.kind === 'set-aside' && x.task === 'retried').movedBy, 'auto-retry')
+  assert.deepEqual(['closed', 'late'].map((k) => f.find((x) => x.kind === 'set-aside' && x.task === k).movedBy), ['auto-close', null],
+    'an auto-close moves its set-aside (never unrecorded); one after until leaves it null')
   assert.deepEqual(f.filter((x) => x.kind === 'churn').map((x) => [x.task, x.regression]), [['retried', 2]])
   assert.ok(s.cannotShow.some((c) => c.startsWith('[[fixed]] (demo) moved on with no recorded act')), JSON.stringify(s.cannotShow))
 })

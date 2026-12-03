@@ -783,6 +783,52 @@ Subcommands:
               Plan-blocked run, a --rollout its `rollout:` does not name, a bad --short or a follow-up name that
               reads as a phase member, a colliding follow-up, an answered block, a failed save. Exit 2: usage.
 
+  close-replaced  A task landed work replaces whole closes itself (p60-1, ADR 0086; execute § 4.5 step 1.2's *Automatic
+              close*, repair § 3d): `--tasks <slug> --rollout <note> [--repo <Project root>] [--gh-bin G]`. The claim is
+              the engine's: a plan-blocked row's `replaced: {by, for}` (two planner passes both blocked naming the same
+              merged PRs or commits, task.workflow.js agreedClaim), which `reconcile` stamps as `replaced_claim: "run=<n>
+              sha=<12hex> by=<a,b> for=<slugs>"` on _plan_block_key's run only under the first-block rule
+              (_reconcile_claim, _judged_runs: a `### Run n` block under a BLOCKED_SECTIONS heading whose text is no dead
+              call by _retry_class_of; the note held no judged run before the row, or the note's claim is keyed on its
+              latest judged Plan-blocked run and names the same set); any other task-mode row removes it, except a dead
+              call, which leaves it; `next`'s setAside entry carries `replaced` only while the claim is live (keyed on the
+              top Plan-blocked run of a plan-blocked note). In order: usage (exit 2); a note already closed by this verb
+              (`status: done` with `closed_replaced:`) finishes any record it is missing, `[no-change]` when none (exit 0);
+              a note not plan-blocked at its run, a --rollout its `rollout:` does not name, or an answered block (exit 1,
+              nothing written); then `NO-CLOSE: [[slug]] <why>; nothing written` (exit 3) for `close_undone:` on the
+              note, an automatic descope's marker, `descope_armed:` or a recorded descope refusal, a valued `pr:` (the
+              task holds a PR of its own), a non-empty `clears:` (done only once Proven, ADR 0078), no live claim, or an
+              unfinished dependant (a note whose `depends-on:` or `blocked-by:` resolves to the task through
+              _Walk.dependants and _fold_unit, neither finished nor landed) the claim's `for` does not name. Then each
+              named entry is checked: a PR through gh alone (_pr_merge_read, the read prove's `--land` shares: MERGED with
+              the default branch as its base; a bare number in the Project root, a URL by its own repo; no ancestry
+              read); a commit with one bounded `git fetch origin <default>` per call (GIT_* scrubbed,
+              CLOSE_FETCH_TIMEOUT; no Project root refutes it), then merge-base --is-ancestor against origin/<default>.
+              Each read that cannot be read is tried once more straight away (CLOSE_READ_TRIES). A refuted entry (another
+              state or base, a commit not on origin/<default>) is exit 3 and wins over an unread one; else any unread
+              entry is `UNREAD: [[slug]] <why>; nothing written` (exit 4). Neither writes anything, on the task note or
+              the rollout note. Exit 0 writes, each record checked and written on its own so a re-run finishes a partial
+              one: the rollout `## Notes` line `- <date> close: [[slug]] closed (automatic): landed work replaces it
+              whole (<each PR with its merge date, each commit>); Plan-blocked feedback run <n>; dependants covered:
+              <links | none>; undo: say "undo the close of [[slug]]" to /thread:repair`, then the task note in one save
+              (`status: done`, `completed: <date>`, `closed_replaced: <stamp>` and a `## Closed (automatic)` entry `-
+              closed (automatic) <stamp>, …`), then one `auto-close` Run-record event (fingerprint, run, by, dependants)
+              per task and fingerprint, then a best-effort `git worktree remove -f -f` of the task tree (a WARN, never a
+              failed close). No PR, branch or anchor is retired: a note holding `pr:` never reaches here.
+              `--undo --reason "<his words>"` (repair § 1, on Lachy's word): the rollout note is --rollout, else the one
+              the task's `rollout:` names (root, then Archive/**); the task note is the root's, else its copy under
+              Archive/ (never Archive/Rollouts/), moved back first (_move_no_clobber). It needs `status: done` with
+              `closed_replaced:` and that rollout, else exit 1. One save removes `completed:`, `closed_replaced:`,
+              `replaced_claim:` and `## Closed (automatic)`, sets `close_undone: <stamp>` (every later close is exit 3)
+              and writes one `## Repair input` line, `- (undo) <date>: the automatic close of <stamp> was undone on
+              Lachy's word: <reason>. <the named work> does not replace this task: plan it.`; the rollout's `close:` line
+              reads `close undone:`. Its last line names the arm: `undo: queue` (a live rollout with no pause:
+              `status: plan-blocked`, then hand-back in-process, `handed-back via=retry`), `undo: paused` (a pause
+              requested, drained or stamped: `status: plan-blocked` and no hand-back; the reinstate's automatic retry
+              re-enters it) or `undo: backlog` (the rollout done, dropped, archived or superseded: _defer_note with these
+              edits, `status: open`, `rollout:` and its keys cleared, no hand-back and no Run-record line). --dry-run
+              writes nothing. Exit 2: usage (--reason without --undo, --undo without --reason).
+
   carry       A supersede's carry (ADR 0030; /thread:schedule step 6, and § 0 finishing an interrupted
               supersede): re-point every unlanded task of the prior rollout (--from, a path) to the rollout
               that supersedes it (--to, a path). Each linked note (the notes `status` reads, root and Archive)
@@ -5538,6 +5584,9 @@ def cmd_reconcile(args) -> int:
                 if history:
                     note.append_run(REVIEW_HISTORY_SECTION, history, now)
 
+        # p60-1 (ADR 0086): the judged runs the note held before this row's run is appended (_reconcile_claim's rule).
+        judged_before = _judged_runs(note) if not isinstance(task.get("integration"), dict) else []
+        row_content, claim_lines = "", []
         if status in SECTION_BY_STATUS:
             heading = SECTION_BY_STATUS[status]
             if status == "review-blocked":
@@ -5549,6 +5598,7 @@ def cmd_reconcile(args) -> int:
                 content = bullets(task.get("gatedInputs") or []) or (task.get("blockerDiagnosis") or "").strip()
             else:
                 content = (task.get("blockerDiagnosis") or "").strip()
+            row_content = content
             if content:
                 if status == GATE_PENDING_STATUS:
                     # Upsert, not append: a re-planned task may declare a DIFFERENT gate set (e.g. a
@@ -5630,6 +5680,10 @@ def cmd_reconcile(args) -> int:
                               f"({alw_shape}) — no {FELL_BACK_KEY}: stamped")
             elif alw is not None:
                 note.set(FELL_BACK_KEY, _stamp(at), after=(UNREACHABLE_KEY, "arms", "rung", "started", "owner", "status"))
+            # p60-1 (ADR 0086): the `replaced_claim:` stamp, read first so a claimed row is never taken for a dead call.
+            claim_line = _reconcile_claim(note, task, status, row_content, judged_before, slug, errors)
+            if claim_line:
+                claim_lines.append(claim_line)
             if status == "review" and _truthy_flag(note.get(UNREACHABLE_KEY)):
                 note.apply(_felt_open, f"- {_stamp(at)} open: try [[{slug}]] by hand once it is live (an Unreachable "
                                        f"surface: {_unreachable_why(task)})")
@@ -5652,6 +5706,8 @@ def cmd_reconcile(args) -> int:
         print(f"{slug}: status={shown}{ro}{(' pr=' + pr) if pr else ''}{_rung_note(task)}{legacy_note}{when}"
               f"{flag}")
         for line in flake_lines:
+            print(line)
+        for line in claim_lines:
             print(line)
 
     for w in warnings:
@@ -7924,13 +7980,18 @@ def _clear_hold(note, hold, label, dry_run, also=()) -> bool:
 def _set_aside_entry(r, hold_reason=None) -> dict:
     """One `next` setAside entry: slug, status, setAsideAt, and `needsHuman` (p16-3) only when the note holds an
     open question, so an entry with none is byte-identical to the pre-p16-3 output. `holdUntil` (p30-3): the reason of
-    the task's own hold_until, only while it holds (set aside at `run` or at a gate, read while no rollout hold stands)."""
+    the task's own hold_until, only while it holds (set aside at `run` or at a gate, read while no rollout hold stands).
+    `replaced` (p60-1, ADR 0086): {by, for} of the note's live claim (_replaced_claim) only, so an entry without one stays
+    byte-identical; execute step 1.2's *Automatic close* reads it."""
     entry = {"slug": r["slug"], "status": r["status"], "setAsideAt": r["setAsideAt"]}
     ask = needs_human(r["note"])
     if ask:
         entry["needsHuman"] = ask
     if hold_reason:
         entry["holdUntil"] = hold_reason
+    claim = _replaced_claim(r["note"])
+    if claim is not None:
+        entry["replaced"] = {"by": list(claim["by"]), "for": list(claim["for"])}
     return entry
 
 
@@ -14724,7 +14785,7 @@ DECIDED_SECTION = "## Decided for you"
 BRIEF_EXCLUDE = ("## Plan-blocked feedback", "## Review-blocked feedback", "## Blocker diagnosis",
                  "## Review history", REPAIR_INPUT_SECTION, "## Scope decision", APPROVED_PLAN_SECTION,
                  INTEGRATION_LOG_SECTION, APPROVED_GATES_SECTION, GATE_PENDING_SECTION, NEEDS_HUMAN_SECTION,
-                 "## Decisions", "## Resume prompt", "## Descope refused", DECIDED_SECTION)
+                 "## Decisions", "## Resume prompt", "## Descope refused", DECIDED_SECTION, "## Closed")
 MARKER_WORDS = r"(?:consider|considering|optional|optionally|nice to have|nice-to-have)"
 OPTIONAL_MARK_RE = re.compile(rf"\b{MARKER_WORDS}\b")
 # A marker negated by not / never / no (or an n't) up to two words before it is no marker: "not optional".
@@ -15210,6 +15271,625 @@ def cmd_descope(args) -> int:
     return 0
 
 
+# ---- close-replaced (p60-1, ADR 0086) -----------------------------------------------------------------------------
+
+# A task landed work replaces whole closes itself. The engine's plan-blocked row carries `replaced: {by, for}` only when
+# two planner passes both blocked naming the same landed work (task.workflow.js agreedClaim); reconcile stamps it on the
+# note as `replaced_claim:` only under the first-block rule (_judged_runs: a first judged block opens a claim, a later
+# run only confirms it); `close-replaced` checks each named PR or commit and the dependants before it writes anything.
+REPLACED_CLAIM_KEY = "replaced_claim"
+CLOSED_REPLACED_KEY = "closed_replaced"
+CLOSE_UNDONE_KEY = "close_undone"
+CLOSED_AUTO_SECTION = "## Closed (automatic)"
+CLOSED_ENTRY = "- closed (automatic) "      # the entry line status greps (status § 4 **Closed.**)
+CLOSE_MARK = "close:"                       # the rollout `## Notes` mark
+CLOSE_UNDONE_MARK = "close undone:"         # the same line once the close is undone
+CLOSE_READ_TRIES = 2       # an unread gh or git read is tried once more straight away, then the close answers UNREAD
+CLOSE_FETCH_TIMEOUT = 60   # seconds for the one `git fetch origin <default>` a close naming a commit makes
+REPLACED_BY_MAX = 8        # task.workflow.js's REPLACED_BY_MAX and REPLACED_FOR_MAX
+REPLACED_FOR_MAX = 16
+# The engine's canonical last line of a claimed plan-blocked diagnosis (task.workflow.js replacedLine): a run carrying it
+# is a judged run whatever else its text quotes, so a claim is never read as a dead call.
+REPLACED_LINE_MARK = "Landed work replaces this task whole (two planner passes agree):"
+REPLACED_SHA_RE = re.compile(r"[0-9a-f]{7,40}")
+REPLACED_SLUG_RE = re.compile(r"[^\s\[\]|#/\\][^\[\]|#/\\\n]{0,199}")
+REPLACED_CLAIM_RE = re.compile(r"^run=(\d+) sha=([0-9a-f]{12}) by=(\S+) for=(\S*)$")
+
+
+def _replaced_entry(raw):
+    """One `by` entry normalised as task.workflow.js replacedClaim normalises it (`#N`, a pull URL without its trailing
+    slash, a lowercased 7-40 hex sha), or None when it is none of them."""
+    if not isinstance(raw, str):
+        return None
+    s = raw.strip()
+    m = re.fullmatch(r"#(\d+)|(\d{1,6})", s)
+    if m:
+        return "#" + str(int(m.group(1) or m.group(2)))
+    u = PR_URL_RE.match(s)
+    if u:
+        return s.rstrip("/")
+    return s.lower() if REPLACED_SHA_RE.fullmatch(s.lower()) else None
+
+
+def _replaced_norm(rep):
+    """(by, for) of a row's `replaced` normalised (each list deduped, sorted; slugs lowercased with `[[ ]]` stripped), or
+    None when it is not an object whose `by` holds 1 to REPLACED_BY_MAX well-formed entries and whose `for` holds at most
+    REPLACED_FOR_MAX slugs."""
+    if not isinstance(rep, dict):
+        return None
+    by, fr = rep.get("by"), rep.get("for", [])
+    if not isinstance(by, list) or not 1 <= len(by) <= REPLACED_BY_MAX or not isinstance(fr, list) or \
+            len(fr) > REPLACED_FOR_MAX:
+        return None
+    out_by = [_replaced_entry(x) for x in by]
+    if any(x is None for x in out_by):
+        return None
+    out_for = []
+    for x in fr:
+        if not isinstance(x, str):
+            return None
+        s = re.sub(r"\]\]$", "", re.sub(r"^\[\[", "", x.strip())).strip().lower()
+        if not REPLACED_SLUG_RE.fullmatch(s):
+            return None
+        out_for.append(s)
+    return sorted(set(out_by)), sorted(set(out_for))
+
+
+def _replaced_shape(rep) -> str:
+    """'' when a task row's `replaced` is usable (absent, null, or _replaced_norm reads it), else its shape, cut, for the
+    row's ERROR line (as _allowance_shape)."""
+    if rep is None or _replaced_norm(rep) is not None:
+        return ""
+    try:
+        text = json.dumps(rep, ensure_ascii=False, sort_keys=True)
+    except (TypeError, ValueError):
+        text = type(rep).__name__
+    return text if len(text) <= 80 else text[:80] + "…"
+
+
+def _same_work(x, y) -> bool:
+    """Two normalised entries name the same work: equal, or two shas one of which prefixes the other (agreedClaim's)."""
+    if x == y:
+        return True
+    sha = REPLACED_SHA_RE.fullmatch
+    return bool(sha(x) and sha(y)) and (x.startswith(y) or y.startswith(x))
+
+
+def _same_by(a, b) -> bool:
+    """Every entry of each set matched on the other (_same_work): agreedClaim's comparison."""
+    return all(any(_same_work(x, y) for y in b) for x in a) and all(any(_same_work(x, y) for x in a) for y in b)
+
+
+def _claim_value(n, sha, by, fr) -> str:
+    return f'"run={n} sha={sha} by={",".join(by)} for={",".join(fr)}"'
+
+
+def _claim_parse(value):
+    """{run, sha, by, for} of a `replaced_claim:` value, or None when it is absent or does not parse."""
+    raw = str(value or "").strip().strip('"').strip("'").strip()
+    m = REPLACED_CLAIM_RE.match(raw)
+    if not m:
+        return None
+    by = [x for x in m.group(3).split(",") if x]
+    if not by or any(_replaced_entry(x) != x for x in by):
+        return None
+    return {"run": int(m.group(1)), "sha": m.group(2), "by": by, "for": [x for x in m.group(4).split(",") if x]}
+
+
+def _judged_runs(note):
+    """[(heading, run)]: every `### Run <n>` block Note.run_blocks returns under one of the three BLOCKED_SECTIONS
+    headings whose content is no dead call (_retry_class_of is `agent`), or that carries the engine's claim line
+    (REPLACED_LINE_MARK). A judged run is never free text: a planner's paragraph appended under `## Blocker diagnosis`
+    with no run heading, or legacy text, is none. A dead call (the engine's transient, an allowance block, a seeded
+    revise's wrapped allowance stop, a lead-written `workflow call failed:` row) is none either. A classifier stop
+    (class `agent`) and approve-gates' re-plan run are judged runs, so each bars a first claim (ADR 0086: fail closed)."""
+    out = []
+    for heading in BLOCKED_SECTIONS.values():
+        for run in note.run_blocks(heading):
+            if REPLACED_LINE_MARK in run["content"] or _retry_class_of(run["content"]) == "agent":
+                out.append((heading, run))
+    return out
+
+
+def _latest_judged_plan_key(judged):
+    """(n, sha) of the highest judged `## Plan-blocked feedback` run among `judged` (_judged_runs), else None."""
+    runs = [r for h, r in judged if h == BLOCKED_SECTIONS["plan-blocked"]]
+    if not runs:
+        return None
+    top = _top_run(runs)
+    return top["n"], (top["sha"] or _sha12(top["content"]))
+
+
+def _reconcile_claim(note, task, status, content, judged_before, slug, errors):
+    """cmd_reconcile's `replaced_claim:` rule for one task-mode row (ADR 0086), applied after the row's run is appended.
+    Returns the line to print, or ''. In order: a `plan-blocked` row with a well-formed `replaced` stamps the claim on
+    _plan_block_key's run when the note held no judged run before this row (i), or when the note's claim is keyed on its
+    latest judged `## Plan-blocked feedback` run before this row and names the same `by` set (ii); otherwise the key is
+    removed and the line says so. A row with no `replaced` whose status has a BLOCKED_SECTIONS section and whose content
+    is a dead call leaves the key as it is. Any other row removes it. A malformed `replaced` is one ERROR and is read as
+    absent. The invariant: `replaced_claim:` on a note means its first judged block was a two-pass claim on that set and
+    every judged block since repeated it."""
+    rep = task.get("replaced")
+    shape = _replaced_shape(rep)
+    if shape:
+        errors.append(f"{slug}: replaced is not null or an object {{by: [1 to {REPLACED_BY_MAX} PRs or commits], for: "
+                      f"[slugs]}} ({shape}) — no {REPLACED_CLAIM_KEY}: stamped")
+        rep = None
+    claim = _replaced_norm(rep) if rep is not None else None
+    if status == "plan-blocked" and claim is not None:
+        key = _plan_block_key(note)
+        held = _claim_parse(note.get(REPLACED_CLAIM_KEY))
+        prior = _latest_judged_plan_key(judged_before)
+        first = not judged_before
+        confirm = held is not None and prior is not None and (held["run"], held["sha"]) == prior and \
+            _same_by(held["by"], claim[0])
+        if key is not None and (first or confirm):
+            note.set(REPLACED_CLAIM_KEY, _claim_value(key[0], key[1], *claim), after=("status",))
+            return ""
+        note.remove(REPLACED_CLAIM_KEY)
+        return f"{slug}: replaced claim not stamped: an earlier block made no such claim (ADR 0086)"
+    if claim is None and status in BLOCKED_SECTIONS and content and _retry_class_of(content) != "agent":
+        return ""
+    note.remove(REPLACED_CLAIM_KEY)
+    return ""
+
+
+def _replaced_claim(note):
+    """The note's live claim ({run, sha, by, for}): a plan-blocked note whose `replaced_claim:` parses and is keyed on its
+    top `## Plan-blocked feedback` run (_plan_block_key), else None. A dead-call run on top makes it not live."""
+    if _status(note) != "plan-blocked":
+        return None
+    claim = _claim_parse(note.get(REPLACED_CLAIM_KEY))
+    if claim is None:
+        return None
+    key = _plan_block_key(note)
+    return claim if key is not None and (claim["run"], claim["sha"]) == key else None
+
+
+def _pr_merge_read(gh_bin, ref, cwd, repo, timeout):
+    """(state, info, why) of one PR read through gh: `merged` (MERGED into the repo's default branch, read as resume
+    reads it), `refuted` (another state, or merged into another base) or `unread` (a gh failure, no JSON object, or a
+    default branch gh would not resolve). info is gh's {state, mergedAt, mergeCommit, baseRefName, url} when read. The one
+    copy: prove's `--land` (_land_pr) and `close-replaced` read through it."""
+    raw, err = _gh(gh_bin, ["pr", "view", ref, "--json", "state,mergedAt,mergeCommit,baseRefName,url"], cwd,
+                   timeout=timeout)
+    try:
+        info = json.loads(raw) if err is None else None
+    except ValueError:
+        info, err = None, "gh pr view printed no JSON"
+    if err is not None or not isinstance(info, dict):
+        return "unread", None, f"gh pr view {ref} failed: {err or 'no JSON object'}"
+    state = str(info.get("state") or "").upper()
+    if state != "MERGED":
+        return "refuted", info, f"PR {ref} is {state or 'in an unknown state'}"
+    out, derr = _gh(gh_bin, ["repo", "view", *([repo] if repo else []), "--json", "defaultBranchRef", "--jq",
+                             ".defaultBranchRef.name"], cwd, timeout=timeout)
+    default = out.strip()
+    if not default:
+        return "unread", info, f"cannot resolve the default branch: {derr or 'empty answer'}"
+    if str(info.get("baseRefName") or "") != default:
+        return "refuted", info, f"PR {ref} merged into {info.get('baseRefName')!r}, not the default branch {default!r}"
+    return "merged", info, None
+
+
+def _close_read(read):
+    """A read retried once straight away when it answers `unread` (CLOSE_READ_TRIES): its last answer."""
+    got = read()
+    for _ in range(CLOSE_READ_TRIES - 1):
+        if got[0] != "unread":
+            break
+        got = read()
+    return got
+
+
+def _close_fetch(root, default):
+    """(ok, why) of one bounded `git fetch origin <default>` in the Project root, GIT_* scrubbed (CLOSE_FETCH_TIMEOUT)."""
+    try:
+        p = subprocess.run(["git", "-C", str(root), "fetch", "-q", "origin", default], capture_output=True, text=True,
+                           timeout=CLOSE_FETCH_TIMEOUT, stdin=subprocess.DEVNULL,
+                           env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
+    except (OSError, subprocess.SubprocessError) as e:
+        return False, f"git fetch origin {default} failed: {e}"
+    if p.returncode != 0:
+        tail = ((p.stderr or "").strip().splitlines() or [f"exit {p.returncode}"])[-1]
+        return False, f"git fetch origin {default} failed: {tail}"
+    return True, None
+
+
+def _close_checks(args, claim, root):
+    """(refuted, unread, merged): close-replaced's mechanical checks of each `by` entry (ADR 0086). A PR is read through
+    gh alone (_pr_merge_read: a bare number in the Project root, a URL by its own repo), with no ancestry read. A commit
+    is refuted with no Project root; else one fetch of origin's default branch per call (only when a commit is named),
+    then merge-base --is-ancestor against origin/<default>: False is refuted (after a good fetch an unheld commit is not
+    on the default branch), None or a failed fetch unread. Each read that answers unread is tried once more (_close_read).
+    `refuted` stops at the first; `unread` lists every one; `merged` maps each PR to its gh info."""
+    refuted, unread, merged = None, [], {}
+    fetched = None   # None: not tried; (ok, why, default)
+    timeout = getattr(args, "gh_timeout", None) or PROVE_GH_TIMEOUT
+    for entry in claim["by"]:
+        if entry.startswith("#") or PR_URL_RE.match(entry):
+            url = PR_URL_RE.match(entry)
+            if url:
+                ref, cwd, repo = entry, None, url.group(1)
+            elif root is None or not Path(root).is_dir():
+                refuted = f"{entry} is a bare PR number and the rollout has no Project root"
+                break
+            else:
+                ref, cwd, repo = entry[1:], str(root), None
+            state, info, why = _close_read(lambda: _pr_merge_read(args.gh_bin, ref, cwd, repo, timeout))
+            if state == "refuted":
+                refuted = why
+                break
+            if state == "unread":
+                unread.append(why)
+            else:
+                merged[entry] = info
+            continue
+        if root is None or not Path(root).is_dir():
+            refuted = f"commit {entry} is named and the rollout has no Project root to read it in"
+            break
+        if fetched is None:
+            def default_read():
+                out, derr = _gh(args.gh_bin, ["repo", "view", "--json", "defaultBranchRef", "--jq",
+                                              ".defaultBranchRef.name"], str(root), timeout=timeout)
+                d = out.strip()
+                return ("read", d, None) if d else ("unread", None,
+                                                     f"cannot resolve the default branch: {derr or 'empty answer'}")
+            dstate, default, dwhy = _close_read(default_read)
+            if dstate == "unread":
+                fetched = (False, dwhy, None)
+            else:
+                ok, why = False, None
+                for _ in range(CLOSE_READ_TRIES):
+                    ok, why = _close_fetch(root, default)
+                    if ok:
+                        break
+                fetched = (ok, why, default)
+        if not fetched[0]:
+            unread.append(fetched[1])
+            continue
+        default = fetched[2]
+        state = None
+        for _ in range(CLOSE_READ_TRIES):
+            state = _is_ancestor(root, entry, f"origin/{default}")
+            if state is not None:
+                break
+        if state is False:
+            refuted = f"commit {entry} is not on origin/{default}"
+            break
+        if state is None:
+            unread.append(f"merge-base --is-ancestor {entry} origin/{default} could not be read")
+    return refuted, unread, merged
+
+
+def _close_dependants(slug, tasks_dir):
+    """[(stem, status)]: every note under the tasks dir whose `depends-on:` or `blocked-by:` resolves to this task
+    (_Walk.dependants through _fold_unit), its status not finished (FINISHED_STATUSES) and not _landed."""
+    walk = _Walk(tasks_dir)
+    out, seen = [], set()
+    for path, note in walk.dependants.get(slug.lower(), []):
+        stem = path.stem
+        if stem.lower() == slug.lower() or stem.lower() in seen:
+            continue
+        if _status(note) in FINISHED_STATUSES or _landed(note):
+            continue
+        seen.add(stem.lower())
+        out.append((stem, _status(note) or "open"))
+    return out
+
+
+def _close_said(claim, merged) -> str:
+    """The named work, each PR with its merge date: `#422 (merged 2026-10-03), abc1234`."""
+    out = []
+    for entry in claim["by"]:
+        info = merged.get(entry) or {}
+        when = _parse_ts(info.get("mergedAt")) if info.get("mergedAt") else None
+        out.append(f"{entry} (merged {when.astimezone().date().isoformat()})" if when else entry)
+    return ", ".join(out)
+
+
+def _close_record_has(ro, slug, fp) -> bool:
+    """Whether the rollout's Run record holds an `auto-close` line for this task and fingerprint (an unreadable record
+    reads False: the event is best-effort, and a duplicate is the lesser harm than a lost one)."""
+    lines = _record_read(ro) or []
+    return any(d.get("kind") == "auto-close" and str(d.get("task") or "").lower() == slug.lower()
+               and d.get("fingerprint") == fp for d in lines)
+
+
+def _close_notes_line_re(slug, run_n=None):
+    tail = rf".*\bPlan-blocked feedback run {run_n}\b" if run_n is not None else ""
+    return re.compile(rf"\s{re.escape(CLOSE_MARK)}\s*\[\[{re.escape(slug)}(?:[|#\\][^\]]*)?\]\]{tail}", re.I)
+
+
+def _close_finish(args, slug, path, note, rollout_path, rollout_note, ro, root, claim, merged, deps, now):
+    """The close's records, each checked and written on its own so a re-run finishes a partial one (ADR 0086): the
+    rollout `## Notes` `close:` line first, then the task note in one save (`status: done`, `completed:`,
+    `closed_replaced:` and the `## Closed (automatic)` entry; skipped when it is already closed), then one `auto-close`
+    event per task and fingerprint, then a best-effort `git worktree remove -f -f` of the task tree (a WARN on failure).
+    Returns (wrote, error or None)."""
+    stamp, date = _stamp(now), now.astimezone().date().isoformat()
+    wrote = False
+    said = _close_said(claim, merged)
+    covered = ", ".join(f"[[{d}]]" for d in claim["for"]) or "none"
+    undo = f'say "undo the close of [[{slug}]]" to /thread:repair'
+    line_re = _close_notes_line_re(slug, claim["run"])
+    if not any(line_re.search(" " + l) for l in rollout_note.section_text(NOTES_SECTION).split("\n")):
+        rollout_note.append_line(NOTES_SECTION, f"- {date} {CLOSE_MARK} [[{slug}]] closed (automatic): landed work "
+                                                f"replaces it whole ({said}); Plan-blocked feedback run {claim['run']}; "
+                                                f"dependants covered: {covered}; undo: {undo}")
+        wrote = True
+        try:
+            rollout_note.save(dry_run=args.dry_run)
+        except OSError as e:
+            return wrote, f"cannot write {rollout_path}: {e}; a re-run finishes the records"
+    if not (_status(note) == "done" and _valued(note.get(CLOSED_REPLACED_KEY))):
+        note.set("status", "done")
+        note.set("completed", date, after=("status",))
+        note.set(CLOSED_REPLACED_KEY, stamp, after=("completed", "status"))
+        note.append_line(CLOSED_AUTO_SECTION, f"{CLOSED_ENTRY}{stamp}, Plan-blocked feedback run {claim['run']}: landed "
+                                              f"work replaces this task whole: {said}; dependants covered: {covered}; "
+                                              f"undo: {undo}.")
+        wrote = True
+        try:
+            note.save(dry_run=args.dry_run)
+        except OSError as e:
+            return wrote, f"cannot write {path}: {e}; a re-run finishes the records"
+    if not args.dry_run and not _close_record_has(ro, slug, claim["sha"]):
+        if _event(ro, "auto-close", slug, {"fingerprint": claim["sha"], "run": claim["run"], "by": list(claim["by"]),
+                                           "dependants": len(deps)}, args):
+            wrote = True
+    if not args.dry_run and root is not None and Path(root).is_dir():
+        tree = Path(_lead().worktree_dir(str(root), slug))
+        if tree.exists():
+            rc, gerr = _git_rc(root, "worktree", "remove", "-f", "-f", str(tree))
+            if rc != 0:
+                print(f"WARN: close-replaced: {slug}: git worktree remove {tree} failed: {gerr}; the close stands",
+                      file=sys.stderr)
+            else:
+                wrote = True
+    return wrote, None
+
+
+def cmd_close_replaced(args) -> int:
+    """`close-replaced` (p60-1, ADR 0086): close a plan-blocked task that landed work replaces whole, or (--undo) undo
+    such a close on Lachy's word. The module docstring's entry is the one copy of its rules."""
+    if args.undo:
+        return _close_undo(args)
+
+    def usage(msg):
+        print(f"ERROR: close-replaced: usage: {msg}", file=sys.stderr)
+        return 2
+
+    def error(msg):
+        print(f"ERROR: close-replaced: {msg}; nothing written", file=sys.stderr)
+        return 1
+
+    slug = (args.tasks or "").strip()
+    if not slug or "," in slug:
+        return usage("--tasks takes one task slug")
+    if not args.rollout:
+        return usage("--rollout is required (the rollout note the task's rollout: names)")
+    if args.reason is not None:
+        return usage("--reason goes with --undo")
+    now = _now(args)
+    tasks_dir = Path(os.path.expanduser(args.tasks_dir))
+    rollout_path = Path(os.path.expanduser(args.rollout))
+    path = tasks_dir / f"{slug}.md"
+    if not path.is_file():
+        return error(f"{slug}: task note not found at {path}")
+    if not rollout_path.is_file():
+        return error(f"rollout note not found at {rollout_path}")
+    try:
+        note, rollout_note = Note(path), Note(rollout_path)
+    except ValueError as e:
+        return error(str(e))
+    ro = rollout_path.stem
+    if (_wikilink_slug(note.get("rollout")) or "").lower() != ro.lower():
+        return error(f"{slug}: its rollout: is {note.get('rollout') or 'none'}, not [[{ro}]]")
+    root = Path(os.path.expanduser(args.repo)) if args.repo else _project_root(rollout_note)
+    flag = lambda wrote: " (dry-run)" if args.dry_run else (" [written]" if wrote else " [no-change]")  # noqa: E731
+
+    # A close already written: finish any record it is missing, never check or write the note again.
+    if _status(note) == "done" and _valued(note.get(CLOSED_REPLACED_KEY)):
+        claim = _claim_parse(note.get(REPLACED_CLAIM_KEY))
+        if claim is None:
+            print(f"{slug}: closed (automatic) at {_scalar(note.get(CLOSED_REPLACED_KEY))}{flag(False)}")
+            return 0
+        wrote, err = _close_finish(args, slug, path, note, rollout_path, rollout_note, ro, root, claim, {},
+                                   [(d, "") for d in claim["for"]], now)
+        if err:
+            print(f"ERROR: close-replaced: {err}", file=sys.stderr)
+            return 1
+        print(f"{slug}: closed (automatic) at {_scalar(note.get(CLOSED_REPLACED_KEY))}{flag(wrote)}")
+        return 0
+    if _status(note) != "plan-blocked" or _queue_state(note) != ("set-aside", "run"):
+        return error(f"{slug}: status is {_status(note) or 'none'!r}: only a plan-blocked note set aside at its run "
+                     "is closed")
+    answered = _answer_recorded(note)
+    if answered is not None:
+        return error(f"{slug}: answered for this block ({answered['stamp']}); the answer stands")
+
+    def no_close(why, code=3, mark="NO-CLOSE"):
+        print(f"{mark}: [[{slug}]] {why}; nothing written")
+        return code
+
+    if _valued(note.get(CLOSE_UNDONE_KEY)):
+        return no_close(f"its automatic close was undone ({CLOSE_UNDONE_KEY}: {_scalar(note.get(CLOSE_UNDONE_KEY))}): "
+                        "it never closes itself again")
+    if any(DESCOPE_MARK_RE.match(l.strip()) for l in note.section_text(SCOPE_AUTO_SECTION).split("\n")) or \
+            _scalar(note.get(DESCOPE_ARMED_KEY)) or _descope_refusal(note) is not None:
+        return no_close("an automatic descope, or a recorded descope refusal, stands for this task: its scope is "
+                        "judged, never closed")
+    if _pr(note):
+        return no_close(f"the task holds a PR of its own (pr: {_pr(note)})")
+    if _clears(note):
+        return no_close("a fix with clears: is done only once Proven, ADR 0078")
+    claim = _replaced_claim(note)
+    if claim is None:
+        return no_close(f"no live replaced claim on its latest block ({REPLACED_CLAIM_KEY}: is absent, or keyed on an "
+                        "older run)")
+    deps = _close_dependants(slug, tasks_dir)
+    missing = [d for d, _st in deps if d.lower() not in claim["for"]]
+    if missing:
+        return no_close("an unfinished dependant the claim does not cover: " + ", ".join(f"[[{d}]]" for d in missing))
+    refuted, unread, merged = _close_checks(args, claim, root)
+    if refuted:
+        return no_close(refuted)
+    if unread:
+        return no_close("; ".join(unread), code=4, mark="UNREAD")
+    wrote, err = _close_finish(args, slug, path, note, rollout_path, rollout_note, ro, root, claim, merged, deps, now)
+    if err:
+        print(f"ERROR: close-replaced: {err}", file=sys.stderr)
+        return 1
+    print(f"{slug}: closed (automatic): landed work replaces it whole ({_close_said(claim, merged)}); Plan-blocked "
+          f"feedback run {claim['run']}{flag(wrote)}")
+    return 0
+
+
+def _close_undo(args) -> int:
+    """`close-replaced --undo --reason "<his words>"` (ADR 0086): put back a task this verb closed. The rollout note is
+    --rollout, else the one the task note's `rollout:` names (root, then Archive/**); the task note is the root's, else
+    the walk's copy under Archive/ (never Archive/Rollouts/), moved back to the root first (_move_no_clobber). It needs
+    `status: done` with `closed_replaced:` and a `rollout:` naming that rollout, else exit 1. One save removes
+    `completed:`, `closed_replaced:`, `replaced_claim:` and `## Closed (automatic)`, sets `close_undone:` and writes one
+    `## Repair input` line, then one arm, read from the rollout note: queue (a live rollout, no pause), paused (a pause
+    requested, drained or stamped) or backlog (a finished rollout: done, dropped, archived or superseded). Its last line
+    names the arm."""
+    def usage(msg):
+        print(f"ERROR: close-replaced: usage: {msg}", file=sys.stderr)
+        return 2
+
+    def error(msg):
+        print(f"ERROR: close-replaced --undo: {msg}; nothing written", file=sys.stderr)
+        return 1
+
+    slug = (args.tasks or "").strip()
+    reason = " ".join((args.reason or "").split())
+    if not slug or "," in slug:
+        return usage("--tasks takes one task slug")
+    if not reason:
+        return usage("--undo takes --reason \"<Lachy's words>\"")
+    now = _now(args)
+    tasks_dir = Path(os.path.expanduser(args.tasks_dir))
+    path = tasks_dir / f"{slug}.md"
+    if not path.is_file():
+        walk = _Walk(tasks_dir)
+        found = [p for p, _n in walk.stems.get(slug.lower(), []) if _note_place(p, tasks_dir) == "archive"]
+        path = found[0] if found else None
+    if path is None:
+        return error(f"{slug}: task note not found in {tasks_dir} or its Archive/")
+    try:
+        note = Note(path)
+    except (OSError, ValueError) as e:
+        return error(str(e))
+    ro = _wikilink_slug(note.get("rollout")) or ""
+    rollout_path = Path(os.path.expanduser(args.rollout)) if args.rollout else None
+    if rollout_path is None or not rollout_path.is_file():
+        stem = rollout_path.stem if rollout_path is not None else ro
+        rollout_path = _find_note(tasks_dir, stem) if stem else None
+    if rollout_path is None or not Path(rollout_path).is_file():
+        return error(f"{slug}: rollout note [[{ro or '?'}]] not found")
+    rollout_path = Path(rollout_path)
+    try:
+        rollout_note = Note(rollout_path)
+    except (OSError, ValueError) as e:
+        return error(str(e))
+    if _status(note) != "done" or not _valued(note.get(CLOSED_REPLACED_KEY)):
+        return error(f"{slug}: status is {_status(note) or 'none'!r} with no {CLOSED_REPLACED_KEY}: only a task this verb "
+                     "closed is undone")
+    if ro.lower() != rollout_path.stem.lower():
+        return error(f"{slug}: its rollout: is {note.get('rollout') or 'none'}, not [[{rollout_path.stem}]]")
+    closed = _scalar(note.get(CLOSED_REPLACED_KEY))
+    claim = _claim_parse(note.get(REPLACED_CLAIM_KEY))
+    named = ", ".join(claim["by"]) if claim else "the named work"
+    finished = _rollout_finished(rollout_path, rollout_note, tasks_dir)
+    paused = bool(_scalar(rollout_note.get("paused"))) or _truthy_flag(rollout_note.get("pause_requested"))
+    arm = "backlog" if finished else "paused" if paused else "queue"
+    if args.dry_run:
+        print(f"{slug}: the close of {closed} would be undone (dry-run)")
+        print(f"undo: {arm}")
+        return 0
+    if path.parent != tasks_dir:
+        dst = tasks_dir / path.name
+        try:
+            _move_no_clobber(path, dst)
+        except FileExistsError:
+            return error(f"{dst} exists: the archived note cannot move back")
+        except (OSError, MoveError) as e:
+            return error(f"moving {path.name} back failed: {e}")
+        path = dst
+        note = Note(path)
+    date = now.astimezone().date().isoformat()
+
+    def edits(n):
+        for key in ("completed", CLOSED_REPLACED_KEY, REPLACED_CLAIM_KEY):
+            n.remove(key)
+        n.remove_section(CLOSED_AUTO_SECTION)
+        n.set(CLOSE_UNDONE_KEY, _stamp(now), after=("status",))
+        n.append_line(REPAIR_INPUT_SECTION, f"- (undo) {date}: the automatic close of {closed} was undone on Lachy's "
+                                            f"word: {reason}. {named} does not replace this task: plan it.")
+
+    def line_undone():
+        rx = _close_notes_line_re(slug)
+        lines = rollout_note.section_text(NOTES_SECTION).split("\n")
+        for l in lines:
+            if rx.search(" " + l):
+                rollout_note.apply(_undo_close_line, l)
+                return True
+        return False
+
+    if arm == "backlog":
+        err = _defer_note(args, tasks_dir, slug, note, None, before_save=edits)
+        if err:
+            print(f"ERROR: close-replaced --undo: {err}", file=sys.stderr)
+            return 1
+        if line_undone():
+            try:
+                rollout_note.save(dry_run=args.dry_run)
+            except OSError as e:
+                print(f"WARN: close-replaced: the archived rollout's close: line is not marked undone: {e}",
+                      file=sys.stderr)
+        print(f"{slug}: the automatic close of {closed} undone: back in the open backlog (its rollout is finished)")
+        print(f"undo: {arm}")
+        return 0
+    note.set("status", "plan-blocked")
+    edits(note)
+    try:
+        note.save(dry_run=args.dry_run)
+    except OSError as e:
+        return error(f"cannot write {path}: {e}")
+    if line_undone():
+        try:
+            rollout_note.save(dry_run=args.dry_run)
+        except OSError as e:
+            print(f"WARN: close-replaced: the rollout's close: line is not marked undone: {e}", file=sys.stderr)
+    if arm == "paused":
+        print(f"{slug}: the automatic close of {closed} undone: plan-blocked, waiting for the reinstate (the rollout "
+              "is paused)")
+        print(f"undo: {arm}")
+        return 0
+    ns = _parser().parse_args(["hand-back", "--tasks", slug, "--tasks-dir", str(tasks_dir), "--now", now.isoformat()])
+    rc = cmd_hand_back(ns)
+    if rc != 0:
+        print(f"WARN: close-replaced: {slug}: hand-back exited {rc}; the task waits plan-blocked with "
+              f"{CLOSE_UNDONE_KEY}: for the automatic retry or /thread:repair", file=sys.stderr)
+    print(f"{slug}: the automatic close of {closed} undone: handed back to the queue")
+    print(f"undo: {arm}")
+    return 0
+
+
+def _undo_close_line(note, line):
+    """Note.apply's edit: the rollout `## Notes` `close:` line `line` rewritten `close undone:` (none there: no change)."""
+    found = note._section_bounds(NOTES_SECTION)
+    if found is None:
+        return
+    lines, start, end = found
+    for i in range(start + 1, end):
+        if lines[i].rstrip() == line.rstrip():
+            note._set_body_lines(lines[:i] + [line.replace(f" {CLOSE_MARK} ", f" {CLOSE_UNDONE_MARK} ", 1)] + lines[i + 1:])
+            return
+
+
 # ---- auto-retry (p16-4, ADR 0033) ---------------------------------------------------------------------------
 
 # The task-note markers only verbs write: the agent and infra retries spent in the current stretch, the free quota
@@ -15474,7 +16154,13 @@ def _merge_task_ci_timeout(reason) -> bool:
 
 
 def _retry_class(note) -> str:
-    """How an automatic retry treats a block: `quota` (a dead call, `workflow call failed:`, whose error line reads as
+    """How an automatic retry treats a set-aside note's latest block: _retry_class_of over its _blocker_summary (its own
+    status's section first), so an engine row and a lead-written one read alike."""
+    return _retry_class_of(_blocker_summary(note))
+
+
+def _retry_class_of(summary) -> str:
+    """How an automatic retry treats one block's text: `quota` (a dead call, `workflow call failed:`, whose error line reads as
     a usage or rate limit: QUOTA_RE; or, p46-3, the engine's ALLOWANCE_DIAGNOSIS, a block whose own reason opens
     ALLOWANCE_MARK (_allowance_block), checked before TRANSIENT_MARK: an allowance block, whose Login's allowance is
     likely spent), `infra` (the engine's TRANSIENT_DIAGNOSIS, any other dead call, a lead-written
@@ -15485,8 +16171,9 @@ def _retry_class(note) -> str:
     _merge_task_infra_stop) or `agent` (everything else: an agent can act on its feedback; every other exit-8 text
     included; and, p47-12, the engine's classifier stop (_classifier_block), checked before TRANSIENT_MARK, since its
     diagnosis quotes the agent's own words: no class retries it, lead-integrate.py's verdict sets it aside for a
-    person first)."""
-    kind, reason = _note_reason(note)
+    person first). Read per run by _judged_runs too (p60-1, ADR 0086): a run whose class is `quota` or `infra` is a
+    dead call, never a judged run."""
+    kind, reason = _reason_of(summary)
     first = reason.split("\n", 1)[0].strip()
     if first.lower().startswith(CALL_FAILED_PREFIX):
         return "quota" if QUOTA_RE.search(first) else "infra"
@@ -15501,7 +16188,7 @@ def _retry_class(note) -> str:
         return "infra"
     if kind == "own" and first.lower().startswith("merge-task") and _merge_task_infra_stop(reason):
         return "infra"
-    summary = _blocker_summary(note)
+    summary = str(summary or "")
     if _allowance_block(summary):
         return "quota"
     if _classifier_block(summary):
@@ -22197,8 +22884,8 @@ def _prove_judge(note, rollout_note, c):
 
 
 def _land_pr(ref, note, c):
-    """(info, why) for `prove --land` by PR: MERGED into the default branch (gh state,mergedAt,mergeCommit,baseRefName
-    plus the default branch, read as resume reads it), else why not."""
+    """(info, why) for `prove --land` by PR: MERGED into the default branch (_pr_merge_read: gh
+    state,mergedAt,mergeCommit,baseRefName,url plus the default branch, read as resume reads it), else why not."""
     url, num = PR_URL_RE.match(ref), PR_NUM_RE.match(ref)
     if url:
         repo, cwd, ref = url.group(1), None, ref
@@ -22209,25 +22896,8 @@ def _land_pr(ref, note, c):
         repo, cwd, ref = None, str(root), num.group(1)
     else:
         return None, f"{ref!r} is neither a GitHub PR URL nor a PR number"
-    raw, err = _gh(c.gh_bin, ["pr", "view", ref, "--json", "state,mergedAt,mergeCommit,baseRefName"], cwd,
-                   timeout=c.gh_timeout)
-    try:
-        info = json.loads(raw) if err is None else None
-    except ValueError:
-        info, err = None, "gh pr view printed no JSON"
-    if err is not None or not isinstance(info, dict):
-        return None, f"gh pr view {ref} failed: {err or 'no JSON object'}"
-    state = str(info.get("state") or "").upper()
-    if state != "MERGED":
-        return None, f"PR {ref} is {state or 'in an unknown state'}"
-    out, derr = _gh(c.gh_bin, ["repo", "view", *([repo] if repo else []), "--json", "defaultBranchRef", "--jq",
-                               ".defaultBranchRef.name"], cwd, timeout=c.gh_timeout)
-    default = out.strip()
-    if not default:
-        return None, f"cannot resolve the default branch: {derr or 'empty answer'}"
-    if str(info.get("baseRefName") or "") != default:
-        return None, f"PR {ref} merged into {info.get('baseRefName')!r}, not the default branch {default!r}"
-    return info, None
+    state, info, why = _pr_merge_read(c.gh_bin, ref, cwd, repo, c.gh_timeout)
+    return (info, None) if state == "merged" else (None, why)
 
 
 def _prove_entry(note, path, **more):
@@ -25415,6 +26085,20 @@ def _parser():
     de.add_argument("--now", type=_iso_arg, default=None, help=now_help + " (the stamps)")
     de.add_argument("--dry-run", action="store_true", help="print the outcome and write nothing")
     de.set_defaults(func=cmd_descope)
+
+    cr = sub.add_parser("close-replaced", help="close a plan-blocked task landed work replaces whole (p60-1, ADR 0086): "
+                                               "exit 0 closed, 3 NO-CLOSE, 4 UNREAD (nothing written); --undo puts it back")
+    cr.add_argument("--tasks", required=True, help="the task's slug")
+    cr.add_argument("--rollout", default=None, help="path to the rollout note the task's rollout: names (required to "
+                                                    "close; with --undo, else found by its name, Archive included)")
+    cr.add_argument("--repo", default=None, help="the Project root (default: the rollout note's Project root line)")
+    cr.add_argument("--gh-bin", dest="gh_bin", default="gh", help="the gh binary (tests pass a fake)")
+    cr.add_argument("--undo", action="store_true", help="undo an automatic close on Lachy's word (with --reason)")
+    cr.add_argument("--reason", default=None, help="with --undo: Lachy's words, one line")
+    cr.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help=tasks_dir_help)
+    cr.add_argument("--now", type=_iso_arg, default=None, help=now_help + " (the stamps)")
+    cr.add_argument("--dry-run", action="store_true", help="print the outcome and write nothing")
+    cr.set_defaults(func=cmd_close_replaced)
 
     ar = sub.add_parser("auto-retry", help="execute's automatic retry of one set-aside task (p16-4, ADR 0033): exit 0 "
                                            "re-entered, 1 not retryable (nothing written), 2 a RACE / UNVERIFIED hold")
