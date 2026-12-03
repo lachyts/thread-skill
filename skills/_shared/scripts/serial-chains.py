@@ -99,13 +99,16 @@ Each member's surfaces:
      claims only its own task note (as step 4 finds it), never its project's place or the whole vault, with one WARN
      (`<slug>: names no file in <top>: it predicts nothing there, so it orders against no chain's files (ADR 0067
      d4); declare surfaces: for the files it writes`). Its Queue cell is so never empty.
-  6. A live publish gate (p60-4; no declaration), after 4 and 5, so it narrows nothing they claim: each external
-     system an irreversible gate line in its note's body publishes live (gated_inputs.py's live_publish_systems, its
-     part 9: an `## Approved gates` or `## Gated inputs (awaiting sign-off)` bullet, or a gate its brief lists, that
-     reads `irreversible: … publish … live` and names the system, `animately.co` or `Webflow` for `ext:webflow`) claims
-     `ext:<name>`, with `WARN: <slug>: its gate publishes <name> live (<the hit>): it claims ext:<name>, so it takes
-     turns with every chain that claims it (p60-4); declare `surfaces:` if that is not what it writes`, so a wrong
-     guess is seen. A declaration replaces it, as it replaces every derivation. Such a system ships everything staged
+  6. A live publish gate (p60-4; no declaration), after 4 and 5, so it neither stops nor narrows what they claim:
+     each external system an irreversible gate line in its note's body publishes live (gated_inputs.py's
+     live_publish_systems, its part 9: a whole `## Approved gates` or `## Gated inputs (awaiting sign-off)` bullet, or
+     a gate its brief lists, outside a fenced block, that reads `irreversible:` and holds a publish word, `live` and
+     the system's word, `animately.co` or `Webflow` for `ext:webflow`) claims `ext:<name>`, with `WARN: <slug>: its
+     gate publishes <name> live (<the gate line>): it claims ext:<name>, so it takes turns with every chain that
+     claims it (p60-4); declare `surfaces:` if that is not what it writes`, so a wrong guess is seen. With no project
+     and no path it still claims `vault` (step 4), and step 4's default WARN names the system instead: `WARN: <slug>:
+     no file surface declared or derived: it claims the whole vault beside ext:<name>; declare `surfaces:` for any
+     repo or other external system it writes`. A declaration replaces it, as it replaces every derivation. Such a system ships everything staged
      on each publish (Webflow has no staging), so two chains that publish it hold one publisher at a time: two members
      of one plan share a chain, the later row behind the earlier, and two chains wait at each Leg's begin, never at
      claim (ADR 0067 d6 and d12): every begin re-checks the Leg's write set, every unlanded row's cell, against the
@@ -845,7 +848,7 @@ SKIP_LABEL_RE = re.compile(r"^[*_\s]*(?:read\w*|mcp)\b", re.I)
 WHERE_LABEL_RE = re.compile(r"^[*_\s]*(?:launch|repos?|workspace|project|engine|working[ -]tree|dir|cwd)[*_\s]*:", re.I)
 PHASE_RE = re.compile(r"(?:^|-)p(\d+(?:\.\d+)?)-(\d+)(?=-|$)", re.I)
 LOCAL_RE = re.compile(r"Local:\s*`(~?/[^`\n]*)`")
-# A note that holds no `irreversible:` holds no live publish gate, so gated_inputs.py need not load for it (step 4).
+# A note that holds no `irreversible:` holds no live publish gate, so gated_inputs.py need not load for it (step 6).
 IRREVERSIBLE_GATE_RE = re.compile(r"irreversible\s*:", re.I)
 CMD_PUNCT = ";&|"
 HOME_RE = re.compile(r"^\$(?:HOME|\{HOME\})(?=/|$)")
@@ -1437,6 +1440,12 @@ def cmd_plan(args) -> int:
                 cw.extend(tw)
             tokens.append(t)
             added.append(fmt_token(t))
+        # A live publish gate claims its external system (p60-4, step 6): read here so the default WARN can name it,
+        # and claimed after the project claim, so it neither stops nor narrows that claim.
+        live = []
+        if not declared and IRREVERSIBLE_GATE_RE.search(note._body):
+            gi = gi or load_gated(rr)
+            live = [(name, at, parse_token(f"ext:{name}")) for name, at in gi.live_publish_systems(note._body).items()]
         narrowed, reach_only = False, bool(reach_tops) and not tokens and not root_src and not root_adds
         if reach_only:
             # It writes a checkout, not the vault: it claims only its own task note, so its Queue cell is never empty.
@@ -1462,17 +1471,16 @@ def cmd_plan(args) -> int:
                     cw.append(f"WARN: {slug}: {root_src or f'--surface {root_adds[0]}'} is the vault root and it "
                               "names no project: it claims the whole vault; link its project in `projects:` or "
                               "declare `surfaces:` for what it writes")
+                elif live:
+                    tokens.append(("vault", ""))
+                    cw.append(f"WARN: {slug}: no file surface declared or derived: it claims the whole vault beside "
+                              f"{', '.join(fmt_token(t) for _n, _a, t in live)}; declare `surfaces:` for any repo or "
+                              "other external system it writes")
                 else:
                     tokens.append(("vault", ""))
                     cw.append(f"WARN: {slug}: no surface declared or derived: it claims only the vault; declare "
                               "`surfaces:` for any repo or external system it writes")
-        # A live publish gate claims its external system (p60-4): after the project claim, so it narrows nothing.
-        live = []
-        if not declared and IRREVERSIBLE_GATE_RE.search(note._body):
-            gi = gi or load_gated(rr)
-            live = list(gi.live_publish_systems(note._body).items())
-        for name, at in live:
-            tok = parse_token(f"ext:{name}")
+        for name, at, tok in live:
             tokens.append(tok)
             cw.append(f"WARN: {slug}: its gate publishes {name} live ({at}): it claims {fmt_token(tok)}, so it takes "
                       "turns with every chain that claims it (p60-4); declare `surfaces:` if that is not what it "

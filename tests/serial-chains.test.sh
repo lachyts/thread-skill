@@ -63,7 +63,8 @@
 #        signed out and unsigned on one line; the exit 2 cases, the carry of a flag whose member left, the lane WARN
 #   P13  a live publish gate claims its external system (p60-4): two undeclared members whose signed gates publish
 #        animately.co live claim `ext:webflow` with a WARN, so they share one chain, the second behind the first; a
-#        declared member and a gate that never says live claim nothing new
+#        declared member and a gate that never says live claim nothing new; with no project and no path one claims
+#        `vault` beside `ext:webflow`, its default WARN naming the system
 #   P6   exit 2, a malformed, folder-less alias-less or cx-* --signed-out included
 # Temp vaults, temp git repos with literal origin URLs (only `git rev-parse` and `git remote get-url` read them).
 # No vault, no network. bash 3.2-compatible (macOS).
@@ -1202,6 +1203,13 @@ mkg w4 '' '- irreversible: publish animately.co to staging' '' 'projects: ["[[PW
 plan --tasks w3,w4
 ok "$rc|$(j "$chains")|$(mem w3 surfaces)|$(j 'd["warns"]')" '0|[["w3"],["w4"]]|["vault:Work/X"]|[]' \
    "P13: control: a declared member keeps its declaration, and a gate that never says live claims nothing"
+# With no project and no path it still claims the vault (the default), and the default WARN names the system it claims
+# beside it instead of saying it claims only the vault.
+mkg w5 '' "$PUB" ''
+plan --tasks w5
+ok "$rc|$(mem w5 surfaces)|$(mem w5 source)|$(j 'd["warns"]')" \
+   "0|[\"ext:webflow\",\"vault\"]|\"derived\"|[\"WARN: w5: no file surface declared or derived: it claims the whole vault beside ext:webflow; declare \`surfaces:\` for any repo or other external system it writes\",\"WARN: w5: its gate publishes webflow live $WW\"]" \
+   "P13: with no project and no path it claims the vault and ext:webflow, its default WARN naming the system"
 
 # ── P6: exit 2────────────────────────────────────────────────────────────────────────────────────────
 scen p6

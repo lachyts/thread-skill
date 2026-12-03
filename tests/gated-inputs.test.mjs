@@ -67,9 +67,10 @@
 //   prose, line by line, each value once), what it never reads (`## Approved gates`, the record bullets, code), and the
 //   month-line bullet's build-and-read round trip: its kind is `month line`, it holds no credential or irreversible hit,
 //   and month_line_record reads its stamp and the date of the section above it.
-// - p60-4 (a live publish gate claims its external system): live_publish_systems reads only an irreversible gate line
-//   (its `>` and list markers stripped) whose live publish names a system's word on the lines it spans, never prose,
-//   another line, a lookalike domain, another gate kind or a publish that never says live.
+// - p60-4 (a live publish gate claims its external system): live_publish_systems reads only a whole irreversible gate
+//   line (its `>` and list markers stripped) that holds a publish word, `live` and a system's word, a bracketed gate
+//   whose commas would end the sweep's clause included, never prose, another line, a gate in a fenced block, a
+//   lookalike domain, another gate kind or a publish that never says live.
 //
 // Hermetic: python3 -I -B (no bytecode next to the module), THREAD_EVENTS_DIR in temp (reconcile-rollout.py is only
 // imported, never run), and every sweep CLI spawn under a temp HOME. It writes only under mktemp dirs; test 7 of p39-3
@@ -2063,14 +2064,18 @@ test('p60-4 live_publish_systems: an irreversible gate line that publishes a sys
     [`> 1. ${CO}`, ['webflow'], 'a quoted, numbered gate line'],
     ['- irreversible: publish the /tools/x rewrite live to animately.co via Webflow: drop the readout', ['webflow'], 'the system named after `live` on its line'],
     ['- irreversible: switch the font on animately.co, and publish the site live (no staging)', ['webflow'], 'the system named before the publish on its line'],
+    ['- irreversible: publish the /tools/change-speed-gif copy fix (step 2 and the two speed FAQ answers, visible and FAQPage JSON-LD, slider to Slow Down / Speed Up stepper) live to animately.co via Webflow (approved 2026-11-12)', ['webflow'], 'a gate whose commas end the sweep\'s clause before `live` (Archive/site-change-speed-slider-not-shipped)'],
+    ['- irreversible: publish `animately.co` live', ['webflow'], 'a system named in inline code'],
     ['- irreversible: publish the site live\nanimately.co is named on the next line', [], 'a system named only on another line'],
+    ['```\n- irreversible: publish animately.co live\n```', [], 'a gate quoted in a fenced block'],
     ['A task whose gate says "irreversible: publish animately.co live" claims it.', [], 'prose quoting a gate'],
     ['Publish animately.co live once the gate is signed.', [], 'a brief that is no gate line'],
     ['- irreversible: publish animately.com live', [], 'a lookalike domain'],
     ['- spend: publish animately.co live — cap US$5', [], 'another gate kind'],
     ['- irreversible: publish animately.co to staging', [], 'a publish that never says live'],
+    ['- irreversible: publish the live-preview build to animately.co', [], '`live-` is no whole-word live'],
   ]
   const got = py(rows.map(([text]) => mcall('live_publish_systems', text)))
   rows.forEach(([, want, label], i) => assert.deepEqual(Object.keys(got[i]), want, label))
-  assert.ok(got[0].webflow.includes('publish animately.co live'), `at quotes the hit: ${got[0].webflow}`)
+  assert.equal(got[1].webflow, `> 1. ${CO}`, 'at is the gate line, its outer whitespace stripped')
 })
