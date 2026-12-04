@@ -210,15 +210,16 @@ parallel with no note). For each:
   in cannotShow), every record span lists and each graded task's note, and never stops the span: no grades.jsonl is an
   empty block and the flag `grades: no grade log`.
 - knobs: revert[] (each non-voided, un-reverted auto tunings line that is no revert, paired with a read non-partial
-  rollout of its repo that passes tune.py's revert_check), land[] (the proposals of a repo's newest non-partial read
-  rollout that pass tune.py's auto_check, over the same reflections.jsonl read, the ledger's record line appended (so a
-  load-topped ledger holds a ceiling raise here as tune.py --auto will), and the same agreement as tune.py, and whose key
-  no revert[] item names, any repo's for a machine-wide key; p57-5: a machine-wide key, capacity_max, is in it once, for
-  the first repo in land order, a later repo's held `<key> is machine-wide: [[<rollout>]] (<repo>) lands it this
-  Reflection`) and held[] (the rest, each with its reason). The repo's newest rollout lands alone even when two
-  projects' rollouts share the repo (ADR 0064), on purpose: rollouts.toml's knobs are one table per origin, shared by
-  both projects, so landing from two rollouts' proposals in one Reflection could move one key both ways; knob_lines
-  records every proposer, and tune.py's auto_check counts the older rollout's proposal toward agreement at the next.
+  rollout of its repo, any repo's for a line that moved a machine-wide key (p61-2), that passes tune.py's revert_check),
+  land[] (the proposals of a repo's newest non-partial read rollout that pass tune.py's auto_check, over the same
+  reflections.jsonl read, the ledger's record line appended (so a load-topped ledger holds a ceiling raise here as
+  tune.py --auto will), and the same agreement as tune.py, and whose key no revert[] item names, any repo's for a
+  machine-wide key; p57-5: a machine-wide key, capacity_max, is in it once, for the first repo in land order, a later
+  repo's held `<key> is machine-wide: [[<rollout>]] (<repo>) lands it this Reflection`) and held[] (the rest, each with
+  its reason). The repo's newest rollout lands alone even when two projects' rollouts share the repo (ADR 0064), on
+  purpose: rollouts.toml's knobs are one table per origin, shared by both projects, so landing from two rollouts'
+  proposals in one Reflection could move one key both ways; knob_lines records every proposer, and tune.py's auto_check
+  counts the older rollout's proposal toward agreement at the next.
 - ledger (p29-11, ADR 0051): skills/reflect/scripts/ledger.py's block (its docstring holds the model: the classes, the
   precedence, the waits on Lachy, the baseline, the Watch and the Monthly audit's month rule) over every record, each read
   whole (its ledger lines merged back; a record --fold folded read again, so its journals are the fold's), live while its
@@ -2444,38 +2445,48 @@ class Span:
         carries score.py's caution unless the record shows room behind the count (p57-5), and a cautioned one is held by
         auto_check's check (1), here and in tune.py --auto alike, as a held trade: two repos' cautioned raises are two
         held trades, and a yes to one leaves the other's `from` stale, answered as moot. Its agreement is tune.py's, so
-        only Reflections whose record showed room count toward it (agreement(), ROOM_RULES). A capacity_max auto line is
-        reverted only on a breach in the landing repo's later rollouts (the revert loop reads by_repo[line repo];
-        follow-up thread-skill-followup-a-capacity-max-revert-reads-every-repo)."""
+        only Reflections whose record showed room count toward it (agreement(), ROOM_RULES). The revert loop walks a
+        line's own repo's read rollouts first, then (p61-2), for a line that moved a machine-wide key, every other
+        repo's, each walk oldest first and stopped by its first rollout that reverts something, so a capacity_max auto
+        line is reverted on any repo's breach at its `to`; the item (its rollout, root and scores) and the revert line
+        tune.py writes name the breaching repo, and on a mixed line another repo's run can undo only the machine-wide
+        entry."""
         out = {"revert": [], "land": [], "held": []}
         by_repo = {}  # the knob-capable read rollouts (a note, a root, an origin, settings and a score), per repo
         for e in entries:
             if e["mode"] == "read" and e.get("shape") != "serial" and e["rollout"] in scores and e["repo"] \
                     and e.get("settingsFile") and e["note"]:
                 by_repo.setdefault(e["repo"].lower(), []).append(e)
-        # reverts first: each standing auto line against a read, non-partial rollout of its repo
+        # reverts first: each standing auto line against a read, non-partial rollout of its repo, then (p61-2), for a
+        # line that moved a machine-wide key, against every other repo's
         reverting = set()
         claimed = {}  # p57-5: a machine-wide key -> the land item that claimed it this Reflection (land order)
         for line in tunings:
             if line["_voided"] or line.get("auto") is not True or isinstance(line.get("reverts"), str):
                 continue
             sim = list(tunings)
-            for e in sorted(by_repo.get(line["repo"].lower(), []), key=self.newest_key):
-                if e["partial"]:
-                    continue
-                now_values = self.now_values(e)
-                while True:
-                    entry, _why = TUNE.revert_check(scores[e["rollout"]], line["id"], sim, now_values)
-                    if entry is None:
+            own = line["repo"].lower()
+            walks = [sorted(by_repo.get(own, []), key=self.newest_key)]
+            if TUNE.moves_machine_key(line):  # the same check revert_check gates another repo's revert on
+                walks.append(sorted((e for r, es in by_repo.items() if r != own for e in es), key=self.newest_key))
+            for walk in walks:
+                for e in walk:
+                    if e["partial"]:
+                        continue
+                    now_values = self.now_values(e)
+                    n = len(out["revert"])
+                    while True:
+                        entry, _why = TUNE.revert_check(scores[e["rollout"]], line["id"], sim, now_values)
+                        if entry is None:
+                            break
+                        out["revert"].append({"tuning": line["id"], "key": entry["key"], "rollout": e["rollout"],
+                                              "repo": e["repo"], "root": e["root"], "scores": e["score"],
+                                              "breached": entry["breached"]})
+                        reverting.add((e["repo"].lower(), entry["key"]))
+                        sim = sim + [{"_voided": False, "_t": 0, "reverts": line["id"], "repo": e["repo"],
+                                      "applied": [{"key": entry["key"]}]}]
+                    if len(out["revert"]) > n:
                         break
-                    out["revert"].append({"tuning": line["id"], "key": entry["key"], "rollout": e["rollout"],
-                                          "repo": e["repo"], "root": e["root"], "scores": e["score"],
-                                          "breached": entry["breached"]})
-                    reverting.add((line["repo"].lower(), entry["key"]))
-                    sim = sim + [{"_voided": False, "_t": 0, "reverts": line["id"], "repo": line["repo"],
-                                  "applied": [{"key": entry["key"]}]}]
-                if any(r["tuning"] == line["id"] for r in out["revert"]):
-                    break
         for repo, es in sorted(by_repo.items()):
             whole = [e for e in es if not e["partial"]]
             newest = max(whole, key=self.newest_key) if whole else None

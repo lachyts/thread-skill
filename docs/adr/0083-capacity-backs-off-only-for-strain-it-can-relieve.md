@@ -67,8 +67,10 @@ the first landing rests on three records that show the count binding on a green 
 from before p57-5; (3) his no to the cautioned trade at a (knob id, from) is a no to that trade: once three records
 show room, the uncautioned proposal lands at the same `from` unasked (ADR 0037 d1: only a trade or a caution is his
 call); (4) when two repos agree in one Reflection, the first in land order lands and the other waits; (5) a
-capacity_max auto line is reverted only on a breach in the landing repo's later rollouts, and another repo's breach at
-the raised value reverts nothing until `thread-skill-followup-a-capacity-max-revert-reads-every-repo` is built. A Weight
+capacity_max auto line is reverted on a breach at the raised value in any repo's later read rollouts (built by p61-2:
+the weekly reading walks the landing repo's rollouts first, then every other repo's; the `--revert` call takes the
+breaching run's own scores and root, and the revert line names that run's repo, its evidence naming the landing repo;
+on a line that also moved a per-repo key, another repo's run undoes only capacity_max). A Weight
 Tuning steps one whole unit (a GB, a core) toward its measure rounded up, never below 1, its ranAt the file's value now
 (slot-taken's `cap.weight` carries no source), so a landing is never a jump and a fractional estimate is left to a hand
 edit. The load hold that guards a Parallel ceiling raise (ADR 0051) also holds a capacity_max raise and a Weight lower,

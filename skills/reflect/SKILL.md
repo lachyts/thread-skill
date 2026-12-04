@@ -812,7 +812,9 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/tune.py --ceilings --span /
 python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py knobs --span /tmp/thread-reflect-week-<YYYY-MM-DD>/span.json
 ```
 
-`--revert` runs once per `knobs.revert[]` item (its `scores`, `tuning` and `root`), `--auto` once per distinct
+`--revert` runs once per `knobs.revert[]` item (its `scores`, `tuning` and `root`); a capacity_max item may name
+another repo's rollout than the one that landed it (p61-2: capacity_max is one value for the Mac), run with that item's
+own `scores` and `root` like any other, and its revert line names that repo. `--auto` runs once per distinct
 `scores` file among `knobs.land[]` (with its items' `root`), in `knobs.land[]` order: one call lands every eligible
 proposal in that file as one line, and a repo's land items all come from its newest rollout's file. capacity_max is
 one value for the Mac, so `knobs.land[]` lists it for one repo only (p57-5: the first in land order; another repo's is
