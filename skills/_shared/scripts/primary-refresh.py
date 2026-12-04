@@ -4,7 +4,7 @@ current with origin: at its Green tip in a repo that publishes one (ADR 0084 d1,
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/primary-refresh.py run [--primary DIR] [--also DIR]...
         [--state F] [--log F] [--now ISO] [--dry-run] [--job-shape N] [--ff-timeout N] [--smoke-timeout N]
-        [--prove] [--prove-timeout N] [--carrier-timeout N]
+        [--prove] [--prove-timeout N] [--carrier-timeout N] [--lock-wait N]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/primary-refresh.py install [--primary DIR] [--also DIR]...
         [--bin-dir DIR] [--plist F] [--interval 300] [--label com.thread.primary-refresh]
         [--log ~/Library/Logs/thread-primary-refresh.log]
@@ -22,12 +22,38 @@ passed), origin's tip for every other repo. Nothing live runs from a commit the 
 waits", ADR 0084 d2), so a primary may stand behind origin while master is red: that is a wait, never a stuck spell.
 
 run, one pass, in this order:
+  0. The run lock (below), never under --dry-run: a pass whose lock another pass still holds after its wait prints one
+     busy line and stops here.
   1. --log F: a log over 1 MiB moves to F.1 first, one generation kept (a pass whose stdout or stderr is that file
      carries on in a fresh F); never under --dry-run, and a missing log directory skips it.
   2. The state is read. 3. Each checkout's pass (below). 3a. The live file (below). 3b. The prove step (below), on the
      installed copy or under --prove. 4. The self-update and 5. the job check, on the installed copy only. 6. The state
      is written, when it changed or read as corrupt, never under --dry-run. 7. The landing carrier, on the installed
      copy only, never under --dry-run (below).
+
+The run lock (ADR 0066's amendment of 2026-12-05, p61-3): one real pass at a time per state file. A real pass (never
+--dry-run) takes an exclusive flock on the lock file beside its state file, _lock_file's: the state file's `.json`
+suffix replaced with `.lock`, else `.lock` appended, so the job's is
+${XDG_STATE_HOME:-~/.local/state}/thread/primary-refresh.lock and a lock is never the state file itself. Every state
+file has one lock, but not the reverse (`--state s` and `--state s.json` share `s.lock`, which only over-excludes). It
+is taken once the stamp and the state path are read, before the log rotation, and held until the pass returns, so the
+launchd job's pass and a `reset-primary` fired one (reconcile-rollout.py runs the installed copy with the job's argv,
+else the checkout's copy, under the same default state) never overlap: not on the state, live and waits files, the
+`.stage-*` sweep beside the copy, nor the log rotation. A pass whose lock is held waits for it, polling every
+RUN_LOCK_POLL (0.5 s) up to --lock-wait seconds (RUN_LOCK_WAIT, 120 s; tests, the job never passes it) on the
+monotonic clock, then runs whole, keeping the stamp of its start. One still held at the bound prints one line, `<stamp>
+primary-refresh <primary>: busy: another pass holds <lock> (waited <N> s)`, and exits 0 before the rotation, any state
+read, any fetch, the stage sweep, the prove step and the carrier: it reads and writes no state, so it opens and clears
+no spell. `busy: ` is a RESET_PRIMARY_RETRIED literal, so a fired pass that reads it is not recorded and stays due
+(tests/contracts/vault-grammar.test.mjs classifies _busy's return). flock, never lockf: a POSIX record lock drops when
+any fd on the file closes. The kernel frees the lock when its holder dies (a restart, launchd's stop, a KILL), so none
+is ever stale, and the lock file is never unlinked (removing a held flock file lets a second opener lock a new inode).
+Its fd is close-on-exec and _run passes no pass_fds, so no child or daemon a pass leaves behind holds it. A lock that
+cannot be opened or flocked for any reason but "held" (an unwritable state directory, a directory at its path, no
+flock) fails open: one `WARN: primary-refresh: cannot take the run lock <path> (<e>): this pass runs unlocked` on
+stderr, and the pass runs as before. _run_lock returns a pair, ("held", fd), ("busy", None) or ("unlocked", None): its
+state is compared by string and its fd closed when it is not None, so an fd 0 (stdin closed) never reads as no lock.
+Not covered: install's prune, a hand `land-carrier.py run`, and two state files whose passes share one bin dir.
 
 The live file (ADR 0078 d1), beside the state file (--state's directory; the plist names no --state, so the readers'
 default ${XDG_STATE_HOME:-~/.local/state}/thread/primary-live.json): {"v": 1, "live": {<checkout path>: {origin, head,
@@ -230,8 +256,9 @@ state.
      and the marker. Each .py is compiled and each .sh passes `bash -n`.
   4. The smoke: the candidate runs the job's own argv (this pass's, as launchd passed it) with --state, --log and --now
      replaced in place where present (<stage>/smoke-state.json, <stage>/smoke.log, this pass's stamp), --state added if
-     absent, and --dry-run added: so it fetches for real through its own staged live-checkout.sh, reads the hold, and
-     runs its compare-only self-update against the stage it was built from. Accepted only at exit 0 with no Traceback,
+     absent, and --dry-run added: so it fetches for real through its own staged live-checkout.sh, reads the hold,
+     runs its compare-only self-update against the stage it was built from, and takes no run lock, so it runs while
+     its parent holds one. Accepted only at exit 0 with no Traceback,
      its primary's outcome line neither `fetch failed:`, `not a primary checkout:`, `broken:`, `unreadable` nor `no
      move:` (a candidate whose resolver holds), and a `self-update: current` line; bounded by --smoke-timeout (300 s).
      A candidate that cannot read its own stage as current is refused, so the bundle never steps back to a Green tip
@@ -295,11 +322,13 @@ launchctl line it prints`. The first pass at JOB_SHAPE clears it, `job: current`
 
 Signals: TERM, INT and HUP to a pass stop its live child's process group (background_job.py's kill_group: TERM, then
 KILL after KILL_GRACE, 5 s; every child runs in its own session), then the pass exits 128 + the signal with the state
-left as it was; a signal during a spawn is held until the child is recorded. A smoke stopped by its bound is TERMed the
+left as it was; a signal during a spawn is held until the child is recorded, and one during the run lock's wait ends
+the wait at once, its fd closed. A smoke stopped by its bound is TERMed the
 same way and stops its own child first (SMOKE_GRACE, 10 s, > KILL_GRACE), so nothing it started is orphaned. A pass
 stops inside launchd's 20 s.
 
---dry-run fetches, then says what it would do: it moves nothing, installs nothing, rotates nothing and writes no state.
+--dry-run fetches, then says what it would do: it moves nothing, installs nothing, rotates nothing, writes no state
+and takes no run lock (--lock-wait is ignored).
 --now pins the clock (tests). Exit 0 whatever it finds; 1 when background_job.py cannot be loaded (install: 2); 2 on
 usage; 128 + N on a signal.
 
@@ -326,7 +355,8 @@ by this job)`, written only when it dropped one; a missing or corrupt live file 
 that fails is one WARN (install still exits 0). A checkout dropped from --also, a moved primary or a junk key is
 dropped by the next install;
 an install not followed by its launchctl line leaves the old job running with its old targets, whose next pass reopens
-any spell of its own that install dropped, with a fresh since. One job per state file: a second job installed under
+any spell of its own that install dropped, with a fresh since. One job per state file, and one run lock beside it, so
+two jobs sharing the file never run a pass at once: a second job installed under
 another --label shares the default file and its `self-update` and `job` keys, so its install drops the first job's
 checkout spells once, and that job's next pass reopens them with a fresh since.
 
@@ -334,6 +364,7 @@ Stdlib only; `run`, `stuck` and `bundle` run on python >= 3.9. It writes no note
 writes are reconcile-rollout.py's) and no Run record.
 """
 import argparse
+import fcntl
 import importlib.util
 import json
 import os
@@ -345,6 +376,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -402,6 +434,8 @@ BUNDLE_TIMEOUT = 60
 FF_TIMEOUT = 600
 SMOKE_TIMEOUT = 300
 CARRIER_TIMEOUT = 240  # the landing carrier's bound (its own --deadline is 200 s)
+RUN_LOCK_WAIT = 120   # a real pass waits this long for another pass's run lock (--lock-wait), then reads busy
+RUN_LOCK_POLL = 0.5   # … trying it this often
 KILL_GRACE = 5    # every leaf child: git, the bash helpers, the hold
 SMOKE_GRACE = 10  # a smoke's candidate, which stops its own child (KILL_GRACE) first
 LOG_MAX = 1 << 20
@@ -907,6 +941,53 @@ def _state_file(arg):
     """The state file: --state, else ${XDG_STATE_HOME:-~/.local/state}/thread/primary-refresh.json, the job's own (its
     plist names no --state), read by run, stuck and install's prune alike."""
     return BJ.state_path(arg, "primary-refresh.json")
+
+
+def _lock_file(state_path):
+    """The run lock beside the state file: its `.json` suffix replaced with `.lock`, else `.lock` appended, so never the
+    state file itself (the job's primary-refresh.json locks primary-refresh.lock)."""
+    p = Path(state_path)
+    return p.with_suffix(".lock") if p.suffix == ".json" else p.with_name(p.name + ".lock")
+
+
+def _busy(lock, waited):
+    """The line a real pass prints, in place of its checkout passes, when another pass still holds its run lock."""
+    return f"busy: another pass holds {lock} (waited {waited} s)"
+
+
+def _run_lock(path, wait):
+    """The run lock (the module docstring's), as (state, fd): ("held", fd) once an exclusive flock on `path` is taken,
+    trying every RUN_LOCK_POLL for up to `wait` seconds; ("busy", None) when another holder still has it then;
+    ("unlocked", None), with one WARN, when it cannot be opened or flocked for any other reason (fail open). The fd is
+    closed on every path that does not return it, a signal during the wait included."""
+    try:
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    except OSError as e:
+        why = e
+    else:
+        why = None
+        deadline = time.monotonic() + wait
+        try:
+            while True:
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    return "held", fd
+                except BlockingIOError:
+                    left = deadline - time.monotonic()
+                    if left <= 0:
+                        break
+                    time.sleep(min(RUN_LOCK_POLL, left))
+        except OSError as e:  # any flock failure but "held"
+            why = e
+        except BaseException:  # a signal during the wait (_Signalled)
+            os.close(fd)
+            raise
+        os.close(fd)
+        if why is None:
+            return "busy", None
+    print(f"WARN: primary-refresh: cannot take the run lock {path} ({why}): this pass runs unlocked", file=sys.stderr)
+    return "unlocked", None
 
 
 def _read_state(path, stamp):
@@ -1420,14 +1501,31 @@ def cmd_run(args):
     for s in SIGNALS:
         signal.signal(s, _on_signal)
     _STAMP = stamp = now.isoformat(timespec="seconds")
+    primary = _real(args.primary or PLUGIN_ROOT)
+    state_path = _state_file(args.state)
+    if args.dry_run:  # it writes nothing, so it takes no lock: the smoke's child runs under its parent's
+        return _pass(args, now, stamp, primary, state_path)
+    lock = _lock_file(state_path)
+    state, fd = _run_lock(lock, args.lock_wait)
+    if state == "busy":
+        _line(primary, _busy(lock, args.lock_wait))
+        return 0
+    try:
+        return _pass(args, now, stamp, primary, state_path)
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+
+def _pass(args, now, stamp, primary, state_path):
+    """One pass from the log rotation on (the module docstring's run, steps 1 to 7), under the run lock cmd_run holds
+    (none under --dry-run, and none when it failed open)."""
     if args.log and not args.dry_run:
         _rotate(args.log)
-    primary = _real(args.primary or PLUGIN_ROOT)
     targets = [(primary, True)]
     for a in args.also:
         if _real(a) not in [d for d, _ in targets]:
             targets.append((_real(a), False))
-    state_path = _state_file(args.state)
     stuck, dirty = _read_state(state_path, stamp)
     before = json.dumps(stuck, sort_keys=True)
     tip, branch, gp = None, None, {}
@@ -1619,6 +1717,13 @@ def _positive(value):
     return n
 
 
+def _non_negative(value):
+    n = int(value)
+    if n < 0:
+        raise argparse.ArgumentTypeError(f"must be a non-negative integer, got {value}")
+    return n
+
+
 def main(argv=None):
     global BJ
     argv = sys.argv[1:] if argv is None else list(argv)
@@ -1642,6 +1747,9 @@ def main(argv=None):
     r.add_argument("--prove-timeout", type=_positive, default=PROVE_TIMEOUT, help="the prove step's bound, seconds")
     r.add_argument("--carrier-timeout", type=_positive, default=CARRIER_TIMEOUT,
                    help="the landing carrier's bound, seconds (tests; the job never passes it)")
+    r.add_argument("--lock-wait", type=_non_negative, default=RUN_LOCK_WAIT,
+                   help="how long a pass waits for another pass's run lock, seconds (tests; the job never passes it; "
+                        "ignored under --dry-run)")
     r.set_defaults(func=cmd_run)
     i = sub.add_parser("install", allow_abbrev=False, help="install the bundle and the launchd job")
     i.add_argument("--primary", default=None)

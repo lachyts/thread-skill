@@ -426,7 +426,11 @@ neither: a hold blocks starts, and an approved queue's verdict has outcomes a tr
   ProgramArguments, while the `primary-refresh.installed` marker stands beside that copy and the job's plist runs it:
   the fired pass is then the job's full pass, the self-update, the prove step, the landing carrier and the job check,
   with the job's `--also` checkouts. Without an install it runs the checkout's
-  `skills/_shared/scripts/primary-refresh.py run`. `--refresh-bin` (tests) runs `<it> run` instead. `run` exits 0
+  `skills/_shared/scripts/primary-refresh.py run`. `--refresh-bin` (tests) runs `<it> run` instead. A real pass holds
+  the run lock beside its state file (`primary-refresh.lock` beside the job's `primary-refresh.json`, p61-3), so the
+  job's pass and a fired one never overlap: the second waits up to 120 s, then runs its own pass. One whose lock is
+  still held then prints `busy: another pass holds <lock> (waited <N> s)`, moves nothing, writes no state and is not
+  recorded (`busy:`, RESET_PRIMARY_RETRIED). `run` exits 0
   whatever it finds, so `fire` reads the pass's outcome line, and records
   only an outcome that read the checkout to a standing verdict (`current`, `ahead`, `moved`, `repaired:`, `diverged`,
   `held:`, `refused:`, `past`, `no move:`; RESET_PRIMARY_RECORDED). In a repo that publishes a Green tip (ADR 0084 d1)
@@ -448,11 +452,12 @@ neither: a hold blocks starts, and an approved queue's verdict has outcomes a tr
   the job carries the Primary to N once the Green tip reaches it. Every other outcome (`not a primary checkout:`,
   `fetch failed:`, the transient hold `fetch failed: refs/thread/green: …` among them, `broken:`, `unreadable:`, `timed
   out:`, `busy:`, a dry pass's `would …`; RESET_PRIMARY_RETRIED), no line, an outcome in neither list and a non-zero
-  exit are not recorded: `fire` exits 1, due again next tick, and its ERROR names an outcome in neither list as one it
-  does not know.
+  exit are not recorded: `fire` exits 1 and the entry stays due; `triggers due` lists it at its next read, and when it
+  is fired again is its caller's rule (the Chorus Stage retries a not-recorded script fire on its own ladder, first
+  after 30 minutes, not at its next 5-minute pass). Its ERROR names an outcome in neither list as one it does not know.
   tests/contracts/vault-grammar.test.mjs classifies every outcome a pass can return into one list or the other, so a new
-  or renamed outcome fails there. It blocks on the pass, up to about 15 minutes, so its caller runs it off the 5-minute
-  tick.
+  or renamed outcome fails there. It blocks on the pass, up to about 15 minutes and up to 2 more waiting for the run
+  lock, so its caller runs it off the 5-minute tick.
 - **Fails closed.** An unknown key, a missing `on` or `do`, a verb outside the lists above, a bad `regenerate` argument, a
   duplicate of an entry above, an empty `fired:`, a bare `regenerate` whose rollout names no project, or a `regenerate`
   on a serial rollout lists under `unreadable`, is never due and never hides a good sibling; a block whose items sit at
