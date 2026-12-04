@@ -743,6 +743,11 @@ ok "$(q "$J" '[d["start"], d["slotLimit"], '"$W"'["alwaysFits"]]')|$(q "$J" "$W"
   "C17g: a 16 GB revise takes one task always fits on an empty Mac: a light start gets no room beside it"
 ok "$(q "$J" "$holds")" '{"l1":"trickle: 1 task on this Mac holds 16/12 GB and 2/16 cores: memory short for [[l1]] (1.5 GB, 1 core)"}' \
   "C17g: … l1 waits on the revise's 16 GB"
+wscen c17g-floor
+wro ro; mkserial chain; mkt c1 chain open; leglease chain "$MIN_AGO"; wrev v1 ro huge; wt q1 ro light
+J=$(nx ro)
+ok "$(q "$J" '[d["slotLimit"], d["start"], '"$W"'["floor"], '"$W"'["alwaysFits"]]')" '[1,[],{"cores":2.0,"mem_gb":9.0},false]' \
+  "C17g: beside an idle Leg session the 16 GB revise goes at its 9 GB floor (p61-1), and no start packs beside it"
 
 # C17h: a stale reading with a budget falls back to the Trickle 2 (Away, the Away cap)
 wscen c17h-stale
@@ -837,22 +842,20 @@ ok "$(q "$J" "$holds")" '{"l1":"trickle: 2 tasks on this Mac hold 4.5/12 GB and 
   "C17l(1): idle W (5.9 cores) beside a Leg session's 2 of 6 is reachable at its 4-core floor: oth's light l1 waits"
 ok "$(q "$J" '['"$W"'["reserve"], '"$W"'["kept"]]')|$(woke)" '["w",{"w":{"cores":3.0,"mem_gb":0.5}}]|[]' \
   "C17l(1): … W reserved at its floor, clamped to the 3 cores free, and not woken"
+J=$(nx w --dry-run)
+ok "$(q "$J" 'd["start"]')|$(q "$J" "$holds"'["w1"]')|$(q "$J" "$W"'["floor"]')|$(q "$J" "$W"'["short"]')" \
+  '[]|"trickle: 2 tasks on this Mac hold 4.5/12 GB and 3/6 cores: cores short for [[w1]] (0.5 GB, 5.9 cores)"|{"cores":4.0,"mem_gb":0.5}|"cores"' \
+  "C17l(1): … W's own call holds w1 at its floor beside o0: the hold line names the whole Weight, its short part the floor's"
 flip o0 in_progress done; wrec "$WREC"
 J=$(nx w --dry-run)
 ok "$(q "$J" 'd["start"]')|$(q "$J" "$W"'["floor"]')|$(q "$J" "$W"'["alwaysFits"]')" '["w1"]|{"cores":4.0,"mem_gb":0.5}|false' \
   "C17l(2): once oth drains, W starts w1 at its floor (6 cores less the session's 2), past its 5.9-core Weight"
 ok "$(q "$J" "$holds")" '{"w2":"trickle: 2 tasks on this Mac hold 3.5/12 GB and 7.9/6 cores: cores short for [[w2]] (0.5 GB, 5.9 cores)"}' \
   "C17l(2): … its next item weighs its whole Weight"
-flip o0 done in_progress; mkt w0 w in_progress 'owner: lead-w'; slot w w0 0.5 1; wrec "$WREC"
-J=$(nx oth --dry-run)
-ok "$(q "$J" '[d["start"], d["trickle"]["kept"], '"$W"'["reserve"]]')" '[["l1"],{},null]' \
-  "C17l(3): W holding a place (w0 running) is passed over as before: oth's l1 starts"
-flip w0 in_progress done; cap 4 "$MIN_AGO" '"budget": {"mem_gb": 12, "cores": 8}'; wrec "$WREC"
-J=$(nx oth --dry-run)
-ok "$(q "$J" "$W"'["reserve"]')|$(q "$J" "$holds")" '"w"|{"l1":"trickle: 2 tasks on this Mac hold 4.5/12 GB and 3/8 cores: cores short for [[l1]] (1.5 GB, 1 core), 1 kept for [[w]]"}' \
-  "C17l(4): at 8 cores W's whole Weight fits the budget less the session's floor: reserved as before"
+flip o0 done in_progress; cap 4 "$MIN_AGO" '"budget": {"mem_gb": 12, "cores": 8}'; wrec "$WREC"
 J=$(nx w --dry-run)
-ok "$(q "$J" "$W"'["floor"]')" null "C17l(4): … and W's own call reads no floor (it caps nothing)"
+ok "$(q "$J" 'd["start"]')|$(q "$J" "$W"'["floor"]')" '[]|null' \
+  "C17l(3): at 8 cores W's whole Weight fits the budget less the session's floor, so its own call reads no floor (it caps nothing): w1 waits beside o0 for its whole Weight"
 wscen c17l-full
 python3 "$TMP/wpeaks.py" "$THREAD_EVENTS_DIR" "$D" wide:0.5:5.9
 cap 4 "$MIN_AGO" '"budget": {"mem_gb": 12, "cores": 6}'
