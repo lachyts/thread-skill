@@ -548,6 +548,12 @@ def reverted(tunings):
     return out
 
 
+def moves_machine_key(line):
+    """Whether tunings line `line` moved a machine-wide key (score.py's MACHINE_KEYS): revert_check() lets another
+    repo's score revert such a line, and reflect.py's Span.knobs walks every repo's rollouts for it (p61-2)."""
+    return any(isinstance(e, dict) and e.get("key") in SCORE.MACHINE_KEYS for e in line.get("applied") or [])
+
+
 def now_values(resolved):
     """rollouts.toml's values now for every Tuning key, from rollout-settings.py's resolve() object: {key: value} for
     KEYS, capacity_max and overtime_runs (its `settings`) and each Weight key (its `weight` part, p53-5). A part missing or ill-typed is
@@ -586,8 +592,7 @@ def revert_check(scores, tid, tunings, now_values):
         return None, "%s is itself a revert: a revert is never reverted" % tid
     srepo = scores.get("repo")
     same = isinstance(srepo, str) and line["repo"].lower() == srepo.lower()
-    machine = any(isinstance(e, dict) and e.get("key") in SCORE.MACHINE_KEYS for e in line.get("applied") or [])
-    if not isinstance(srepo, str) or (not same and not machine):
+    if not isinstance(srepo, str) or (not same and not moves_machine_key(line)):
         return None, "%s is %s's, but the scores are for %s" % (tid, line["repo"], srepo)
     window = scores.get("window") or {}
     if window.get("partial") is True:

@@ -2447,7 +2447,7 @@ class Span:
         held trades, and a yes to one leaves the other's `from` stale, answered as moot. Its agreement is tune.py's, so
         only Reflections whose record showed room count toward it (agreement(), ROOM_RULES). The revert loop walks a
         line's own repo's read rollouts first, then (p61-2), for a line that moved a machine-wide key, every other
-        repo's, each walk newest first and stopped by its first rollout that reverts something, so a capacity_max auto
+        repo's, each walk oldest first and stopped by its first rollout that reverts something, so a capacity_max auto
         line is reverted on any repo's breach at its `to`; the item (its rollout, root and scores) and the revert line
         tune.py writes name the breaching repo, and on a mixed line another repo's run can undo only the machine-wide
         entry."""
@@ -2467,7 +2467,7 @@ class Span:
             sim = list(tunings)
             own = line["repo"].lower()
             walks = [sorted(by_repo.get(own, []), key=self.newest_key)]
-            if any(isinstance(a, dict) and a.get("key") in SCORE.MACHINE_KEYS for a in line.get("applied") or []):
+            if TUNE.moves_machine_key(line):  # the same check revert_check gates another repo's revert on
                 walks.append(sorted((e for r, es in by_repo.items() if r != own for e in es), key=self.newest_key))
             for walk in walks:
                 for e in walk:
