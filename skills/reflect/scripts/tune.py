@@ -70,20 +70,23 @@ raises, a Weight raise (it admits less work) and every revert are never held by 
 _count_room), so (1) holds a cautioned one first and it reaches Lachy as a held trade; an uncautioned one meets the
 rest: its agreement counts only earlier Reflections whose line was not held on the caution or a partial window, so
 three records must show room; check (4) holds a second repo's raise in the same Reflection (capacity_max is one value
-for the Mac); the load hold covers it; and its revert reads the landing repo's runs only (revert_check). Each entry
+for the Mac); the load hold covers it; and its revert reads every repo's runs (p61-2, revert_check). Each entry
 records `agreeing` (the proposal's own, score.py's count) and `agreed` (the agreement). A held proposal prints `held
 <key>: <reason>` (`agreement <n> of 3`, say); with nothing eligible it exits 0 and writes nothing. The write is
 --pick's, below, with the same checks.
 
 --revert <tuning id> --repo <dir> --reflection <id> undoes an auto landing a later run finds breaching. revert_check()
-passes only when the id is a non-voided auto line of this repo that is no revert and whose entry is not reverted yet;
-rollouts.toml still holds the entry's `to` (a hand edit since is left alone); this score's `ranAt[key]` is that `to`,
-in a window whose activeStart is after the auto line and that is not partial; and a breached Guardrail is among
-score.py's RULE_EFFECTS risks for its rule. It lands to = the entry's `from` as one auto line with `reverts: <id>`, rule
-`revert:<rule>` (so it never counts toward <rule>) and `agreeing` = score.py's agreeing() for that rule and the reverse
-direction; it carries no `agreed`. An auto line that moved several keys is reverted one key per call. A revert is never
-reverted, and never load-held: it restores a value the Mac already ran at. rollouts.toml's value now is now_values() of
-resolve(), so a capacity_max or Weight landing is found as a round cap's is. A refusal is exit 2, nothing written.
+passes only when the id is a non-voided auto line of this repo, or of any repo for a machine-wide key's entry
+(score.py's same_repo(), p61-2), that is no revert and whose entry is not reverted yet; rollouts.toml still holds the
+entry's `to` (a hand edit since is left alone); this score's `ranAt[key]` is that `to`, in a window whose activeStart is
+after the auto line and that is not partial; and a breached Guardrail is among score.py's RULE_EFFECTS risks for its
+rule. It lands to = the entry's `from` as one auto line with `reverts: <id>`, rule `revert:<rule>` (so it never counts
+toward <rule>) and `agreeing` = score.py's agreeing() for that rule and the reverse direction; it carries no `agreed`.
+An auto line that moved several keys is reverted one key per call. A revert is never reverted, and never load-held: it
+restores a value the Mac already ran at. The call takes the breaching run's own scores and root, and the line it writes
+names that run's repo (score.py's baseline is a repo's own line's scores); its evidence reads `revert <id> (landed for
+<repo>): ...` when the reverted line is another repo's. rollouts.toml's value now is now_values() of resolve(), so a
+capacity_max or Weight landing is found as a round cap's is. A refusal is exit 2, nothing written.
 
 Void lines (a replace failure, below) in --auto or --revert carry the same `auto` and `reflection`, never `close`.
 
@@ -566,11 +569,14 @@ def now_values(resolved):
 
 def revert_check(scores, tid, tunings, now_values):
     """(entry, None) for the first entry of auto line `tid` a revert may undo now, else (None, why). `now_values` is
-    rollouts.toml's resolved {key: value} for the repo (now_values() of rollout-settings.py's resolve()). It passes
-    only when the id is a non-voided auto line of this repo that is no revert, the entry is not reverted yet,
+    rollouts.toml's resolved {key: value} for the repo (now_values() of rollout-settings.py's resolve()). It passes only
+    when the id is a non-voided auto line that is no revert, of the scores' repo or, for an entry of a machine-wide key
+    (score.py's same_repo(), p61-2), of any repo (another repo's line whose entries are all per-repo keys is refused
+    whole; on a mixed line another repo's score can undo only the machine-wide entry), the entry is not reverted yet,
     rollouts.toml still holds its `to`, this score ran at that `to` (ranAt) in a window that started after the auto line
     and is not partial, and a breached Guardrail is among score.py's RULE_EFFECTS risks for its rule. An auto line that
-    moved several keys is reverted one key per call."""
+    moved several keys is reverted one key per call. The entry returned carries `landedFor`, the reverted line's
+    repo."""
     line = next((d for d in tunings if d.get("id") == tid), None)
     if line is None:
         return None, "%s is no tuning line" % tid
@@ -578,8 +584,11 @@ def revert_check(scores, tid, tunings, now_values):
         return None, "%s is not a standing auto line (only the weekly reading's own landing is reverted unasked)" % tid
     if isinstance(line.get("reverts"), str):
         return None, "%s is itself a revert: a revert is never reverted" % tid
-    if line["repo"].lower() != (scores.get("repo") or "").lower():
-        return None, "%s is %s's, but the scores are for %s" % (tid, line["repo"], scores.get("repo"))
+    srepo = scores.get("repo")
+    same = isinstance(srepo, str) and line["repo"].lower() == srepo.lower()
+    machine = any(isinstance(e, dict) and e.get("key") in SCORE.MACHINE_KEYS for e in line.get("applied") or [])
+    if not isinstance(srepo, str) or (not same and not machine):
+        return None, "%s is %s's, but the scores are for %s" % (tid, line["repo"], srepo)
     window = scores.get("window") or {}
     if window.get("partial") is True:
         return None, "a partial window (the run's tail has not landed)"
@@ -590,6 +599,9 @@ def revert_check(scores, tid, tunings, now_values):
     done, why = reverted(tunings), None
     for e in line.get("applied") or []:
         key = e.get("key")
+        if not SCORE.same_repo(key, line["repo"], srepo):
+            why = why or "%s's %s is %s's, but the scores are for %s" % (tid, key, line["repo"], srepo)
+            continue
         if (tid, key) in done:
             why = why or "%s's %s is already reverted" % (tid, key)
             continue
@@ -607,7 +619,7 @@ def revert_check(scores, tid, tunings, now_values):
             why = why or "no breached Guardrail is among %s's risks (breached: %s)" % (e.get("rule"),
                                                                                        ", ".join(breached) or "none")
             continue
-        return dict(e, breached=hit), None
+        return dict(e, breached=hit, landedFor=line["repo"]), None
     return None, why or "%s applied nothing" % tid
 
 
@@ -1252,8 +1264,10 @@ def revert(scores, tid, repo, reflection, config, dry_run, tasks_dir=None):
         raise Stop("%s is not reverted: %s: nothing written" % (tid, why), 2)
     direction = 1 if e["to"] > e["from"] else -1
     rule = ("revert:%s" % e.get("rule"))[:64]
+    landed = "" if e["landedFor"].lower() == scores["repo"].lower() else " (landed for %s)" % e["landedFor"]
     entry = {"key": e["key"], "from": e["to"], "to": e["from"], "ranAt": e["to"], "rule": rule,
-             "evidence": ("revert %s: breaches %s, which %s risks" % (tid, ", ".join(e["breached"]), e.get("rule")))[:300],
+             "evidence": ("revert %s%s: breaches %s, which %s risks" % (tid, landed, ", ".join(e["breached"]),
+                                                                       e.get("rule")))[:300],
              "agreeing": SCORE.agreeing(tunings, scores["repo"], e["key"], rule, -direction)}
     return _apply(scores, [entry], ["%s's %s" % (tid, e["key"])], repo, config, before, dry_run,
                   auto={"auto": True, "reflection": reflection, "reverts": tid}, tasks_dir=tasks_dir)

@@ -832,6 +832,42 @@ test('--revert refuses, exit 2 and nothing written: no auto line, reverted, a re
   }
 })
 
+// p61-2: capacity_max is one value for the Mac, so another repo's auto line of it is reverted on this run's breach, and
+// the revert line names this run's repo; a per-repo entry of that line stays its own repo's.
+const CAP67 = { key: 'capacity_max', from: 6, to: 7, ranAt: 6, rule: 'budget-count-raise', evidence: 'e', agreeing: 3, agreed: 3 }
+const CAP7 = `schema = 4\n\n${CONFIG.replace('parallel_ceiling = 4\n', 'parallel_ceiling = 4\ncapacity_max = 7\n')}`
+const RAN7 = { ...RAN4, parallel_ceiling: 3, capacity_max: 7 }
+
+test('--revert of a capacity_max auto line another repo landed lands its reverse for the scores\' repo (p61-2)', (t) => {
+  const { home, args } = revertCase(t, { tunings: [AUTO_LINE({ repo: 'o/other', applied: [CAP67] })], toml: CAP7, scores: { ranAt: RAN7 } })
+  const r = tune(home, args)
+  assert.equal(r.status, 0, r.stderr)
+  const l = lines(tuningsPath(home))[1]
+  assert.deepEqual([l.repo, l.reverts, l.applied.map((e) => [e.key, e.from, e.to, e.ranAt, e.rule])],
+    ['o/r', 't-auto', [['capacity_max', 7, 6, 7, 'revert:budget-count-raise']]])
+  assert.match(l.applied[0].evidence, /^revert t-auto \(landed for o\/other\): breaches tokensPerMerge, which budget-count-raise risks$/)
+  assert.equal(fs.readFileSync(tomlPath(home), 'utf8'), CAP7.replace('capacity_max = 7', 'capacity_max = 6'))
+})
+
+test('--revert of another repo\'s capacity_max line: a mixed line undoes capacity_max alone; a run at another value is refused (p61-2)', (t) => {
+  const PC34 = { key: 'parallel_ceiling', from: 3, to: 4, ranAt: 3, rule: 'slot-bound-raise', evidence: 'e', agreeing: 0, agreed: 3 }
+  const OTHER4 = `${CAP7}\n[repo."o/other"]\nparallel_ceiling = 4\n`
+  const mixed = revertCase(t, { tunings: [AUTO_LINE({ repo: 'o/other', applied: [PC34, CAP67] })], toml: OTHER4, scores: { ranAt: RAN7 } })
+  const r = tune(mixed.home, mixed.args)
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(lines(tuningsPath(mixed.home))[1].applied.map((e) => [e.key, e.from, e.to]), [['capacity_max', 7, 6]])
+  assert.equal(fs.readFileSync(tomlPath(mixed.home), 'utf8'), OTHER4.replace('capacity_max = 7', 'capacity_max = 6'))
+  const at6 = revertCase(t, { tunings: [AUTO_LINE({ repo: 'o/other', applied: [CAP67] })], toml: CAP7, scores: { ranAt: { ...RAN7, capacity_max: 6 } } })
+  for (const [{ home, args }, re] of [[mixed, /^tune: t-auto is not reverted: t-auto's parallel_ceiling is o\/other's, but the scores are for o\/r: nothing written\n$/],
+    [at6, /^tune: t-auto is not reverted: this run did not run at t-auto's capacity_max 7 \(ran at 6\): nothing written\n$/]]) {
+    const before = [fs.readFileSync(tuningsPath(home), 'utf8'), fs.readFileSync(tomlPath(home), 'utf8')]
+    const again = tune(home, args)
+    assert.equal(again.status, 2, again.stderr)
+    assert.match(again.stderr, re)
+    assert.deepEqual([fs.readFileSync(tuningsPath(home), 'utf8'), fs.readFileSync(tomlPath(home), 'utf8')], before)
+  }
+})
+
 test('usage: --auto and --revert are exclusive with --pick and --record-only; --reflection rules; --close needs --record-only', (t) => {
   const home = tmpHome(t)
   writeToml(home, CONFIG)

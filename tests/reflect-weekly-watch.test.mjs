@@ -13,7 +13,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { REFLECT, setup, git, reflect, ok, reflectionsFile, tuningsFile, parse, rlines, bytes, sha, listing, emitAll, ids,
   rolloutNote, taskNote, life, byTs, UNTIL, W, span, fakeSpan, RID, RULE, SHAPE, watchArgs, bugArgs, KSINCE, KUNTIL,
-  saturated, tune, pyOut, setStatus, mastersFile, master, selectorRepo } from './lib/reflect-weekly-fixtures.mjs'
+  saturated, tune, entryOf, pyOut, setStatus, mastersFile, master, selectorRepo } from './lib/reflect-weekly-fixtures.mjs'
 
 // ---- watch, raised and the Watch reader -----------------------------------------------------------------------------
 
@@ -754,6 +754,57 @@ test('knobs end to end: an auto line a later finished run breaches at its to is 
   const mine = rlines(h).filter((l) => l.kind === 'proposal' && l.reflection === s.reflection)
   assert.equal(mine.find((l) => l.id === kid).held, 'a revert of parallel_ceiling comes first this Reflection')
   assert.deepEqual(mine.filter((l) => l.reverts).map((l) => [l.reverts, l.key, l.direction, l.landed]), [['t-auto', 'parallel_ceiling', -1, true]])
+  ok(h, ['close', '--span', out])
+  assert.equal(rlines(h).at(-1).counts.reverted, 1)
+})
+
+test('knobs end to end: a capacity_max auto line is reverted on another repo\'s breach at its to, and only at its to (p61-2)', (t) => {
+  const h = setup(t)
+  const config = path.join(h.home, 'rollouts.toml')
+  fs.writeFileSync(config, 'schema = 4\n\n[defaults]\ncapacity_max = 7\n')
+  const other = path.join(h.home, 'other')
+  fs.mkdirSync(other)
+  git(h, ['init', '-q', '-b', 'main'], other)
+  git(h, ['remote', 'add', 'origin', 'https://github.com/o/other.git'], other)
+  // RID(1)'s auto line, landed for o/r, raised capacity_max 6 -> 7; o/r has no rollout this week
+  fs.writeFileSync(tuningsFile(h), `${JSON.stringify({ v: 2, ts: '2026-10-08T00:00:00.000Z', host: 'h', rollout: 'old-1', task: null, kind: 'tuning', id: 't-auto', repo: 'o/r',
+    window: { since: '2026-10-07T00:00:00.000Z', until: '2026-10-08T00:00:00.000Z' }, scores: {}, auto: true, reflection: RID(1),
+    applied: [{ key: 'capacity_max', from: 6, to: 7, ranAt: 6, rule: 'budget-count-raise', evidence: 'e', agreeing: 3, agreed: 3 }] })}\n`)
+  // an o/other rollout under cap.max `max`, stalled on quota (quotaStalls is a risk of budget-count-raise)
+  const stalled = (slug, day, max) => {
+    const V = (hm) => `2026-10-${day}T${hm}:00Z`
+    const cap = { away: false, n: 4, file: 'fresh', by: 'capacity', budget: { mem_gb: 12, cores: 8 }, weight: { mem_gb: 3, cores: 2 }, max }
+    emitAll(h, slug, byTs([...life(`${slug}-1`, V('00:00'), V('01:00'), { c: 4, lane: [V('01:00'), V('01:10')] })
+      .map((e) => (e[1] === 'slot-taken' ? [e[0], e[1], e[2], { ...e[3], cap }] : e)), [V('00:30'), 'quota-stall', null, { stage: 'implement' }]]))
+    rolloutNote(h, slug, { root: other })
+  }
+  stalled('cap-b6', 10, 6)
+  const tunings = fs.readFileSync(tuningsFile(h), 'utf8')
+  const s6 = span(h, [], { since: KSINCE, until: KUNTIL }) // span's --config is <home>/rollouts.toml
+  assert.deepEqual(s6.knobs.revert, [], 'a breach at another value reverts nothing')
+  const r6 = tune(h, ['--scores', entryOf(s6, 'cap-b6').score, '--revert', 't-auto', '--repo', other, '--reflection', s6.reflection, '--config', config])
+  assert.equal(r6.status, 2, r6.stderr)
+  assert.match(r6.stderr, /this run did not run at t-auto's capacity_max 7 \(ran at 6\)/)
+  assert.deepEqual([fs.readFileSync(tuningsFile(h), 'utf8'), fs.readFileSync(config, 'utf8')], [tunings, 'schema = 4\n\n[defaults]\ncapacity_max = 7\n'])
+  stalled('cap-b7', 12, 7)
+  const s = span(h, [], { since: KSINCE, until: KUNTIL })
+  assert.deepEqual(s.knobs.revert.map((k) => [k.tuning, k.key, k.rollout, k.repo, k.breached]), [['t-auto', 'capacity_max', 'cap-b7', 'o/other', ['quotaStalls']]], JSON.stringify(s.knobs))
+  const rv = s.knobs.revert[0]
+  assert.equal(rv.root, other)
+  const out = path.join(h.out, 'span.json')
+  ok(h, ['ledger', '--span', out]) // p29-11: the Time-lost ledger's line comes before tune.py and knobs
+  ok(h, ['attention', '--span', out]) // p30-7: step 13b, before decide and close
+  const r = tune(h, ['--scores', rv.scores, '--revert', rv.tuning, '--repo', rv.root, '--reflection', s.reflection, '--config', config])
+  assert.equal(r.status, 0, r.stderr)
+  assert.match(r.stdout, /^applied capacity_max 7 → 6 for o\/other: /m)
+  assert.equal(fs.readFileSync(config, 'utf8'), 'schema = 4\n\n[defaults]\ncapacity_max = 6\n')
+  const tl = parse(fs.readFileSync(tuningsFile(h), 'utf8').trim().split('\n').at(-1))
+  assert.deepEqual([tl.repo, tl.rollout, tl.reverts, tl.applied.map((a) => [a.key, a.from, a.to, a.ranAt, a.rule])],
+    ['o/other', 'cap-b7', 't-auto', [['capacity_max', 7, 6, 7, 'revert:budget-count-raise']]])
+  ok(h, ['knobs', '--span', out])
+  const [rk] = ids(h, [['k', 'o/other', 'capacity_max', 'revert:budget-count-raise', -1]])
+  const mine = rlines(h).filter((l) => l.kind === 'proposal' && l.reflection === s.reflection && l.reverts)
+  assert.deepEqual(mine.map((l) => [l.id, l.reverts, l.landed]), [[rk, 't-auto', true]])
   ok(h, ['close', '--span', out])
   assert.equal(rlines(h).at(-1).counts.reverted, 1)
 })
