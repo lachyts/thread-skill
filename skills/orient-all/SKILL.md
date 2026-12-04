@@ -122,15 +122,20 @@ asks: its budget is `--budget`, else 30. The budget is his (Owner *yours*: his t
    runs it again on the final rank), and read only the rows whose slug is in `rounds.oneCalls[]` or `rounds.grill[]`:
    exactly the decisions this pass asks, within the budget. A big project's decisions, a parked project's and those
    past the budget never reach those lists; a big project's wait for that project's own Pre-flight, which grades and
-   checks them again. For each row read, copy its grades file to `$S/before-terms/` first, then reword a term he has
-   not met so it is said in full the first time, in whichever field holds it (`question`, `goal`, an option, a
-   `stakes` line or the `why`), and reword `recommendation` identically when the reworded option is the recommended
-   one; a word that is plain in its own sentence stays as it is. When anything was reworded, run this step's rank line
-   once more, with the same `--grades` files, before step 7 logs and step 8 drops: step 8's `drop` writes a dropped
-   line into each confident Drop's note, and a later rank reads that line as his restore and makes the Drop a
-   `Drop this task?` One call. A reworded task the re-run lists in `invalid[]` gets its entry back from the copy, and
-   the rank runs once more, its last run; rows left after that stay. It is never a stop, and it writes only under
-   `$S`, so a dry run (§ 9 runs §§ 2–3) takes it too.
+   checks them again. For each row read, reword a term he has not met so it is said in full the first time, in
+   whichever field holds it (`question`, `goal`, an option, a `stakes` line or the `why`), and reword `recommendation`
+   identically when the reworded option is the recommended one; a word that is plain in its own sentence stays as it
+   is. Copy each grades file once, before the first reword in it:
+   `mkdir -p "$S/before-terms"; cp -n "$S/grades-<NN>.json" "$S/before-terms/"`. One file holds a whole slice, so two
+   rows often share it, and `-n` never overwrites: the copy keeps the grader's own text (its exit 1 on a file already
+   copied is that skip). When anything was reworded, run this step's rank line once more, with the same `--grades`
+   files, before step 7 logs and step 8 drops: step 8's `drop` writes a dropped line into each confident Drop's note,
+   and a later rank reads that line as his restore and makes the Drop a `Drop this task?` One call. A reworded task the
+   re-run lists in `invalid[]` gets its entry back from the copy, and the rank runs once more, its last run; rows left
+   after that stay. A re-run that exits non-zero (a reword that broke its file's JSON, say) has already emptied
+   `$S/rank.json`, which steps 7–8 and § 3 read: put every reworded grades file back whole from `$S/before-terms/` and
+   run the rank line once more, its last run. It is never a stop, and it writes only under `$S`, so a dry run (§ 9
+   runs §§ 2–3) takes it too.
 
 7. Unless this is a dry run, `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py log --rank "$S/rank.json" --scan "$S/scan.json" --model <model id> --effort "${CLAUDE_EFFORT:-}"`:
    one line per graded task into the Grade log (CONTEXT.md **Grade log**), which the weekly Reflection reads against

@@ -415,14 +415,19 @@ rollout note (ADR 0047 § Build rulings).
 5. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-rank.py rank --scan "$S/scan.json" --grades <each grades file> [--superseding <prior>] --compact > "$S/rank.json"`.
    Each `terms[]` row of `$S/rank.json` names a decision of his whose words may come from a note Lachy has not read
    (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/readiness-grade.md` § Each decision, **Plain words, whether before how.**).
-   Before step 6, read each row's decision as he will. Copy its grades file to `$S/before-terms/` first, then reword a
-   term he has not met in `$S/grades-<NN>.json` so it is said in full the first time, in whichever field holds it
-   (`question`, `goal`, an option, a `stakes` line or the `why`); when the reworded option is the recommended one,
-   reword `recommendation` identically, since the ranker holds the recommendation to its options. A word that is plain
-   in its own sentence stays as it is. When anything was reworded, run this step's rank line once more, before step 6
-   logs. A reworded task this re-run lists in `invalid[]` gets its entry back from the copy, and the rank runs once
-   more, its last run; rows left after that stay. It is never a stop. § Serial path's S3.5 runs this step as it
-   stands; an orient-all fork runs no rank, and orient-all § 2 step 6 covers its decisions.
+   Before step 6, read each row's decision as he will, and reword a term he has not met in `$S/grades-<NN>.json` so it
+   is said in full the first time, in whichever field holds it (`question`, `goal`, an option, a `stakes` line or the
+   `why`); when the reworded option is the recommended one, reword `recommendation` identically, since the ranker holds
+   the recommendation to its options. A word that is plain in its own sentence stays as it is. Copy each grades file
+   once, before the first reword in it: `mkdir -p "$S/before-terms"; cp -n "$S/grades-<NN>.json" "$S/before-terms/"`.
+   One file holds a whole slice, so two rows often share it, and `-n` never overwrites: the copy keeps the grader's own
+   text (its exit 1 on a file already copied is that skip). When anything was reworded, run this step's rank line once
+   more, before step 6 logs. A reworded task this re-run lists in `invalid[]` gets its entry back from the copy, and
+   the rank runs once more, its last run; rows left after that stay. A re-run that exits non-zero (a reword that broke
+   its file's JSON, say) has already emptied `$S/rank.json`, which steps 6 and 7 read: put every reworded grades file
+   back whole from `$S/before-terms/` and run the rank line once more, its last run. It is never a stop. § Serial
+   path's S3.5 runs this step as it stands; an orient-all fork runs no rank, and orient-all § 2 step 6 covers its
+   decisions.
 6. On every run that grades, all but an orient-all fork,
    `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py log --rank "$S/rank.json" --scan "$S/scan.json" --model <model id> --effort "${CLAUDE_EFFORT:-}"`:
    one line per graded task into the Grade log (CONTEXT.md **Grade log**), each with the model and effort the grading

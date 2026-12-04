@@ -119,8 +119,9 @@ first), each followed by its stakes line, the first also by the why. unexplained
 (TERM_TOKEN) in order, carrying across the decision's texts what is introduced: a word not straight after a TERM_LEADS
 word (any case) introduces itself and its forms (term_forms of term_norm: lower-cased, a possessive `'s` and a trailing
 apostrophe cut; each hyphen part; each less one trailing `s`). A word straight after a lead is a term when it starts
-lower-case, has at least TERM_MIN letters, is not yet introduced or flagged, neither it nor it less one `s` is in the
-vocabulary or PLAIN_WORDS (a hyphenated word is known when each part is), and it is bare: the next token is
+lower-case, has at least TERM_MIN letters, neither it nor it less one `s` is among the introduced words, the forms of
+the words already flagged (so "the rings ... the ring" flags once), the vocabulary or PLAIN_WORDS (a hyphenated word is
+held when each part is), and it is bare: the next token is
 punctuation, the end of its text, a TERM_FOLLOWERS word, or a lower-case word ending in `ed` ("the ring disagreed").
 A capitalised or short word is never a term, nor a quoted one (its quote mark stands between it and the lead). A word
 after a lead that is not a term neither flags nor introduces, so one first met unbare ("the bar feel") flags only at a
@@ -505,11 +506,11 @@ def unexplained(texts, vocab):
     """The terms of one decision's texts, in order of first use (the docstring's The term check). Each text is
     walked token by token, carrying what is introduced across texts: a word not straight after a TERM_LEADS word (any
     case) introduces itself and its forms; a word straight after one is a term when it starts lower-case, has at least
-    TERM_MIN letters, is not yet introduced or flagged, is held by neither vocab nor PLAIN_WORDS, and is bare (the next
-    token is punctuation, the end of its text, a TERM_FOLLOWERS word, or a lower-case word ending in `ed`). A word after
-    a lead that is not a term neither flags nor introduces."""
+    TERM_MIN letters, is held by none of what is introduced, the forms of what is flagged, vocab and PLAIN_WORDS (each
+    read by _held), and is bare (the next token is punctuation, the end of its text, a TERM_FOLLOWERS word, or a
+    lower-case word ending in `ed`). A word after a lead that is not a term neither flags nor introduces."""
     known = set(vocab) | PLAIN_WORDS
-    intro, terms = set(), []
+    intro, flagged, terms = set(), set(), []
     for text in texts:
         toks = TERM_TOKEN.findall(text or "")
         for i, tok in enumerate(toks):
@@ -520,13 +521,14 @@ def unexplained(texts, vocab):
             if prev is None or prev.lower() not in TERM_LEADS:
                 intro |= term_forms(w)
                 continue
-            if not tok[0].islower() or sum(c.isalpha() for c in w) < TERM_MIN or w in terms or _held(w, intro) \
-                    or _held(w, known):
+            if not tok[0].islower() or sum(c.isalpha() for c in w) < TERM_MIN or _held(w, flagged) \
+                    or _held(w, intro) or _held(w, known):
                 continue
             nxt = toks[i + 1] if i + 1 < len(toks) else None
             if nxt is None or not nxt[0].isalnum() or nxt.lower() in TERM_FOLLOWERS \
                     or (nxt[0].islower() and nxt.lower().endswith("ed")):
                 terms.append(w)
+                flagged |= term_forms(w)
     return terms
 
 

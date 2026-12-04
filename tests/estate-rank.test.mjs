@@ -1269,14 +1269,15 @@ test('R11. terms[]: a decision of his using a bare word after "the" or "his" tha
   const FR = { owner: 'yours', goal: 'Ties to the goal.', stakes: ['gains a; costs b', 'gains c; costs d'] }
   const his = (question, options, extra = {}) => ({ ...D(question, options[0], options), ...FR, ...extra })
   const grill = [
-    his('Should Thursday ask only after you and the ring disagreed?', ['Only then', 'Every week']),  // the -ed rule
+    his('Should Thursday ask only after you and the ring disagreed?', ['Only then', 'Every week'],  // the -ed rule
+      { stakes: ['gains a; costs the rings', 'gains c; costs d'] }),  // a flagged word's other form flags no more
     his('How should a quiet week count?', ['As agreement', 'As nothing'],  // only in the why
       { why: 'a week with no gap between the ring and his words can count as agreement' }),
     his('When should Thursday ask?', ['Every week', 'Only after the gap'], { recommendation: 'Every week' }),  // an option
     his("Should Thursday weigh your Oura ring's morning read?", ['Yes', 'No'],  // said in full first
       { stakes: ['counts the ring; costs a read', 'never compares'] }),
     his('Keep the slate, or grow the pile?', ['Keep', 'Grow']),  // the glossary's
-    his('Should Thursday raise the bar?', ['Yes', 'No']),  // prose beside a span clears nothing
+    his('Should Thursday raise the bar, or keep the grill?', ['Yes', 'No']),  // prose beside a span clears nothing; the title's grill
   ]
   const call = [{ ...D('Keep the ring?', 'yes', ['yes', 'no']), owner: 'technical' }, D('Move the ring?', 'yes', ['yes', 'no'])]
   const file = gradesFile('terms', { project: 'Act', tasks: [G('act-grill', 'Grill', 'serial', { size: 'M', decisions: grill }),
@@ -1293,7 +1294,6 @@ test('R11. terms[]: a decision of his using a bare word after "the" or "his" tha
   assert.deepEqual(a.terms, want, 'no glossary')
   assert.deepEqual(b.terms, want.filter((r) => !(r.slug === 'act-grill' && r.decision === 5)), 'the glossary clears slate and pile')
   for (const j of [a, b]) {
-    assert.ok(!j.terms.some((r) => r.slug === 'act-call' && r.decision === 1), 'a ruled decision is never read')
     assert.equal(j.counts.terms, j.terms.length)
     const g = row(j, 'act-grill')
     assert.deepEqual([g.grade, typeof g.rank, j.invalid], ['Grill', 'number', []])
