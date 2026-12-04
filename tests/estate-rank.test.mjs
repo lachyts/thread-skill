@@ -8,6 +8,7 @@
 // Unpark offer's writes, p25-3) write only copies of V. R6 (schedule's Pre-flight, ADR 0047) ranks a vault of its own, VP.
 // R9 (p48-3, ADR 0034's 2026-11-20 amendment) ranks a vault of its own, VL, under temp HOMEs holding rollouts.toml.
 // R10 (p50-3, ADR 0077: the Drop grade and its doubt rules) ranks a vault of its own, VD.
+// R11 (p60-6: the term check) ranks V's scan under two temp HOMEs of its own, one holding Act's declared repo's CONTEXT.md.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -1258,4 +1259,48 @@ test('R10. Drop: a confident one is in drop[], never ranked; a doubt (confidence
   assert.ok(errs['dp-bad1'].some((e) => /a Drop carries no decisions/.test(e)), errs['dp-bad1'].join('; '))
   assert.ok(errs['dp-bad2'].some((e) => /a Drop needs its drop object/.test(e)), errs['dp-bad2'].join('; '))
   assert.ok(errs['dp-bad3'].some((e) => /drop: a duplicate needs `of`/.test(e)), errs['dp-bad3'].join('; '))
+})
+
+// ---- R11. The term check (p60-6; readiness-grade.md § Each decision, **Plain words, whether before how.**) ----------------
+// Its own grades file over the shared scan: act-grill, a Grill with six decisions of his, and act-call, a One call with a
+// ruled decision and an ownerless one, ranked under two temp HOMEs: home-terms-none has no glossary; home-terms holds
+// ~/repos/act/CONTEXT.md (Act's declared repo, as the scan's project row writes it), whose second bold span wraps a line.
+test('R11. terms[]: a decision of his using a bare word after "the" or "his" that neither its title nor its glossary holds gets a row, and nothing else changes', () => {
+  const FR = { owner: 'yours', goal: 'Ties to the goal.', stakes: ['gains a; costs b', 'gains c; costs d'] }
+  const his = (question, options, extra = {}) => ({ ...D(question, options[0], options), ...FR, ...extra })
+  const grill = [
+    his('Should Thursday ask only after you and the ring disagreed?', ['Only then', 'Every week']),  // the -ed rule
+    his('How should a quiet week count?', ['As agreement', 'As nothing'],  // only in the why
+      { why: 'a week with no gap between the ring and his words can count as agreement' }),
+    his('When should Thursday ask?', ['Every week', 'Only after the gap'], { recommendation: 'Every week' }),  // an option
+    his("Should Thursday weigh your Oura ring's morning read?", ['Yes', 'No'],  // said in full first
+      { stakes: ['counts the ring; costs a read', 'never compares'] }),
+    his('Keep the slate, or grow the pile?', ['Keep', 'Grow']),  // the glossary's
+    his('Should Thursday raise the bar?', ['Yes', 'No']),  // prose beside a span clears nothing
+  ]
+  const call = [{ ...D('Keep the ring?', 'yes', ['yes', 'no']), owner: 'technical' }, D('Move the ring?', 'yes', ['yes', 'no'])]
+  const file = gradesFile('terms', { project: 'Act', tasks: [G('act-grill', 'Grill', 'serial', { size: 'M', decisions: grill }),
+    G('act-call', 'One call', 'parallel', { size: 'M', decisions: call })] })
+  const none = path.join(S, 'home-terms-none')
+  mkdir(none)
+  const glossed = path.join(S, 'home-terms')
+  write(path.join(glossed, 'repos', 'act', 'CONTEXT.md'),
+    '# Act glossary\n\n- **Slate** — the ranked list.\n- **Keep\n  pile** — what he keeps beside the bar; see **Slate**.\n')
+  const [a, b] = [none, glossed].map((HOME) => ok(rank([file], [], { extra: { HOME } })))
+  const ROW = (slug, decision, terms) => ({ slug, decision, question: (slug === 'act-call' ? call : grill)[decision - 1].question, terms })
+  const want = [ROW('act-call', 2, ['ring']), ROW('act-grill', 1, ['ring']), ROW('act-grill', 2, ['ring', 'words']),
+    ROW('act-grill', 3, ['gap']), ROW('act-grill', 5, ['slate', 'pile']), ROW('act-grill', 6, ['bar'])]
+  assert.deepEqual(a.terms, want, 'no glossary')
+  assert.deepEqual(b.terms, want.filter((r) => !(r.slug === 'act-grill' && r.decision === 5)), 'the glossary clears slate and pile')
+  for (const j of [a, b]) {
+    assert.ok(!j.terms.some((r) => r.slug === 'act-call' && r.decision === 1), 'a ruled decision is never read')
+    assert.equal(j.counts.terms, j.terms.length)
+    const g = row(j, 'act-grill')
+    assert.deepEqual([g.grade, typeof g.rank, j.invalid], ['Grill', 'number', []])
+    assert.deepEqual(g.decisions.map((d) => d.question), grill.map((d) => d.question), 'the grader\'s order')
+    const c = row(j, 'act-call')
+    assert.deepEqual([c.grade, c.decidedForYou.map((d) => d.question)], ['One call', ['Keep the ring?']])
+    assert.ok(!j.warnings.some((w) => /"(ring|slate|pile|bar|gap|words)"/.test(w)), j.warnings.join('\n'))
+  }
+  assert.deepEqual([b.tasks, b.drop, b.warnings], [a.tasks, a.drop, a.warnings], 'the rows change nothing else')
 })

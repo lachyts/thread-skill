@@ -4,7 +4,8 @@
 // tests/estate-scan.test.mjs (18) and tests/engine-snapshot.test.sh (G4); this file pins the prose. Fifteen rules:
 //   p1  § 1.5 sits between steps 1 and 2 and names its commands: estate-scan.py with --deadline 0, `slices --tasks
 //       <graded set>` with `--superseding <prior>`, estate-rank.py rank, readiness-grade.md § The grading agents,
-//       `estate-dispatch.py preflight` and `record ... --by schedule`.
+//       `estate-dispatch.py preflight` and `record ... --by schedule`; step 5 rewords the rank's `terms[]` rows
+//       before step 6 logs (p60-6).
 //   p2  the sets: a carried task that has started is kept (never graded) and passed as --kept; a carried task still
 //       queued is graded; every preflight call passes the same --rank, --scan, --tasks (every candidate) and --kept.
 //   p3  the round: no question for a Ready, Orient or kept task, nor for a task already out through an Orient
@@ -141,7 +142,7 @@ function check(files) {
   if (i1 < 0 || i15 < 0 || i2 < 0 || !(i1 < i15 && i15 < i2)) flag('p1', `§ 1.5 is not between steps 1 and 2 (${i1}, ${i15}, ${i2})`)
   need('p1', '§ 1.5', pf, ['estate-scan.py --deadline 0', 'estate-dispatch.py slices', '--tasks <graded set>',
     '[--superseding <prior>]', 'estate-rank.py rank', 'readiness-grade.md` § The grading agents', 'estate-dispatch.py preflight',
-    'estate-dispatch.py record', '--by schedule'])
+    'estate-dispatch.py record', '--by schedule', '`terms[]`', 'before step 6 logs'])
 
   // p2: the sets, and the same four flags on every preflight call.
   need('p2', '§ 1.5', pf, ['line whose state is not `queued`', 'a carried task still queued is graded like any other',

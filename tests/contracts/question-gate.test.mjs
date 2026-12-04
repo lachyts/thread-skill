@@ -2,9 +2,10 @@
 // before it asks Lachy anything (label the Owner, ask only his questions in the Framing, list the rest as Decided for
 // you), and ADR 0054 § Sites lists every ask unit in skills/ with its Owner and disposition. Seven rules:
 //   q1  asking.md: at most 90 lines, `## 1.` to `## 6.`, the four Owners with their actions, Decided for you, the five
-//       Framing points and the Note's words, the recommendation's "hands work back" and "spends less for lower
-//       quality", the grill rule, ADR 0008, 0077 and 0042 (the rollout clone a *technical* call, never in the *yours*
-//       row), the steering exception, a gated input never a gate, its sources, and no runnable plugin-root command.
+//       Framing points (a term said in full the first time, p60-6) and the Note's words, the recommendation's "hands
+//       work back" and "spends less for lower quality", the grill rule (first the one that could moot the rest), ADR
+//       0008, 0077 and 0042 (the rollout clone a *technical* call, never in the *yours* row), the steering exception, a
+//       gated input never a gate, its sources, and no runnable plugin-root command.
 //   q2  the cite: every prose unit of skills/**/*.md naming AskUserQuestion holds `_shared/asking.md`, unless it says
 //       "never call(s) the question tool" (exactly three units); a non-markdown file under skills/ or hooks/ naming
 //       AskUserQuestion names asking.md.
@@ -126,10 +127,10 @@ function q1(F) {
   if (/ADR 0042|rollout clone/.test(row('yours'))) out.push("§ 1's *yours* row names ADR 0042's rollout clone, a *technical* call")
   need('§ 2', C(sec(t, /^## 2\. /)), ['Decided for you: <the fork> → <the call> (<owner>: <reason>)', 'the less sure calls first'])
   need('§ 3', C(sec(t, /^## 3\. /)), ['**Plain words**', '**The goal**', '**Gains and costs**', '**The pick**', '**The Note**',
-    'What would make this wrong for you?'])
+    'What would make this wrong for you?', 'said in full the first time'])
   need('§ 4', C(sec(t, /^## 4\. /)), ['hands work back', 'spends less for lower quality', 'his priority does not apply'])
   need('§ 5', C(sec(t, /^## 5\. /)), ['Ask only *yours*, one question at a time', 'Decided for you: <fork> → <call> (<owner>: <reason>)',
-    'his overturns applied'])
+    'his overturns applied', 'could moot the rest'])
   need('the sources', all, ['Chorus ADR 0110', 'ADR 0054', 'ADR 0054 § Sites', 'how-lachy-decides.md'])
   const runnable = [...fencedBlocks(t).flat(), ...[...t.matchAll(/`([^`\n]+)`/g)].map((m) => m[1])].filter((s) => RUNNABLE.test(s))
   if (runnable.length) out.push(`${ASKING} holds a runnable plugin-root command: ${runnable[0]}`)

@@ -8,10 +8,12 @@
 //       § 4 Recommended action rule that matched; no ranking rule is restated. Under the agent cap (p50-2) it starts
 //       one grading agent per `slices` `agents[]` entry, waits on the grades files, never a completion notice, groups
 //       the re-asked slices under `cap`, and repeats `--grades` once per file.
-//   o3  § 1's budget options; § 3 runs `rounds --budget` and ends with each asked sign-off's gateText and bounce
-//       verbatim; § 4 passes `asks` verbatim, prints a later sign-off's gates again before its call, maps a label to
-//       its full text through texts[], and cites repair § 3's "presented verbatim"; § 5 is in conversation, "stop"
-//       ends it, and record folds line breaks.
+//   o3  § 1's budget options; § 2 step 6's **Terms first.** sits between the rank line and step 7, rewords only
+//       `terms[]` rows in `rounds.oneCalls[]` or `rounds.grill[]`, and re-ranks before step 7 logs and step 8 drops
+//       (p60-6); § 3 runs `rounds --budget` and ends with each asked sign-off's gateText and bounce verbatim; § 4
+//       passes `asks` verbatim, prints a later sign-off's gates again before its call, maps a label to its full text
+//       through texts[], and cites repair § 3's "presented verbatim"; § 5 is in conversation, "stop" ends it, and
+//       record folds line breaks.
 //   o4  §§ 4-5 record through estate-dispatch.py, each call spelled out from its decision (§ 4's from
 //       `rounds.oneCalls[]`, the bare question): --question <decision.question>, --recommended
 //       <decision.options[0]> and [--fork <decision.fork>], `--fork` exactly when the decision carries one; and
@@ -194,6 +196,16 @@ function check(files, consts) {
 
   // o3: the budget, the slate's sign-offs, the round, the grills.
   need('o3', '§ 1', s1, ['`15 minutes`', '`30 minutes (Recommended)`', '`60 minutes`', '`No decisions now`'])
+  // A reword after step 8's drop would make each confident Drop a `Drop this task?` One call at the re-rank (p60-6).
+  const s2raw = sec(skill, /^### 2\. /)
+  const rankLineAt = s2raw.search(/^6\. `python3 [^`]*estate-rank\.py rank /m)
+  const termsAt = s2raw.indexOf('**Terms first.**')
+  const step7At = s2raw.search(/^7\. /m)
+  if (!(rankLineAt >= 0 && rankLineAt < termsAt && termsAt < step7At)) {
+    flag('o3', `§ 2's **Terms first.** (${termsAt}) is not between step 6's rank line (${rankLineAt}) and step 7 (${step7At})`)
+  }
+  need('o3', "§ 2's **Terms first.**", C(s2raw.split(/\n\s*\n/).find((p) => p.trimStart().startsWith('**Terms first.**')) ?? ''),
+    ['`terms[]`', '`rounds.oneCalls[]` or `rounds.grill[]`', "run this step's rank line once more", 'before step 7 logs and step 8 drops'])
   need('o3', '§ 3', s3, ['estate-dispatch.py rounds', '--budget <N>', 'its `gateText` verbatim', 'its `bounce` verbatim',
     "immediately before § 4's first call"])
   need('o3', '§ 4', s4, ['`rounds.asks[i]` to AskUserQuestion\'s `questions` verbatim',
@@ -450,6 +462,13 @@ test('control o3: the gates no longer verbatim in § 3, or the re-print before a
   only(swap(FILES, SKILL, '- its `gateText` verbatim:', '- its `gateText`:'), CONSTS, ['o3'], 'verbatim')
   only(swap(FILES, SKILL, 'Before any call that holds\na sign-off whose `gateText` was not printed since the last call, print it (and its bounce) again in that message:\nno sign-off is ever asked unseen',
     'Ask each call'), CONSTS, ['o3'], 're-print')
+})
+
+test('control o3: **Terms first.** moved after step 8\'s drop fails o3 alone', () => {
+  const para = FILES[SKILL].split(/\n\s*\n/).find((p) => p.trimStart().startsWith('**Terms first.**'))
+  assert.ok(para, 'control setup: § 2 step 6\'s **Terms first.**')
+  only(swap(swap(FILES, SKILL, `\n\n${para}`, ''), SKILL, '\n\n### 3. The Ranked slate', `\n\n${para}\n\n### 3. The Ranked slate`),
+    CONSTS, ['o3'], 'terms after drop')
 })
 
 test('control o4: a decision heading that drifts from schedule step 7, a Grill record without its fork, or the index text as the question fails o4 alone', () => {
