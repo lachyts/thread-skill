@@ -25,8 +25,9 @@
 // stamp-start, and § Hold until's Clearer names the approved-queue exception. § When (p45-7) states the durable trigger
 // (`when:`), its verbs and `triggers due` / `triggers fire`; reconcile-rollout.py's WHEN_KEY is pinned to it, its LOCAL_RE
 // to serial-chains.py's literal, and every outcome a Primary refresh pass returns (primary-refresh.py's refresh() and
-// the repair it hands off to) to RESET_PRIMARY_RECORDED or RESET_PRIMARY_RETRIED, each of their literals to one, so a
-// renamed or a new outcome fails here rather than quietly reading as not recorded. § Speed fix hold (p54-13) states the
+// the repair it hands off to, and _busy, the run lock's line, p61-3) to RESET_PRIMARY_RECORDED or RESET_PRIMARY_RETRIED,
+// each of their literals to one, so a renamed or a new outcome fails here rather than quietly reading as not recorded;
+// the section names the run lock (`primary-refresh.lock`) and its busy line, whose opening _busy returns. § Speed fix hold (p54-13) states the
 // mark (`speed_fix`), the phase note's release (`speed_fix_release`), the two red-master keys (`master_red`, p54-7's
 // fix, and `completion_red_of`) and the record's section (`## Speed fix holds`); reconcile-rollout.py's SPEED_FIX_KEY,
 // SPEED_FIX_RELEASE_KEY, MASTER_RED_KEY, COMPLETION_RED_KEY and SPEED_HOLD_SECTION are pinned to it, its three evidence
@@ -418,11 +419,12 @@ function approvedQueueChecks(text, s) {
 const LOCAL_LINE = (text) => (text.match(/^LOCAL_RE = re\.compile\(.*\)$/m) ?? [])[0]
 
 // Every outcome a Primary refresh pass can print, as the literal it opens with: each return of refresh() in
-// primary-refresh.py and of every function a return there hands off to (repair, then _reset and _carry), a returned
+// primary-refresh.py and of _busy (the run lock's line, which a pass prints in place of refresh()'s when another pass
+// holds the lock, p61-3), and of every function a return there hands off to (repair, then _reset and _carry), a returned
 // local read at its assignment (_reset's `line = f"repaired: …"`) and a leading `{name}` at name's (`{base}`,
 // repair's `diverged (…)`). A return the pin cannot read is '', which no prefix classifies, so an outcome built
 // another way fails too.
-function passOutcomes(pr) {
+function passOutcomes(pr, start = ['refresh', '_busy']) {
   const body = (fn) => pr.split(new RegExp(`^def ${fn}\\(`, 'm'))[1]?.split(/^def /m)[0] ?? ''
   const str = (text) => text.match(/^\(?\s*(f?)"((?:[^"\\]|\\.)*)"/)
   const opens = (m) => {
@@ -436,7 +438,7 @@ function passOutcomes(pr) {
   }
   const out = []
   const seen = new Set()
-  const todo = ['refresh']
+  const todo = [...start]
   while (todo.length) {
     const fn = todo.shift()
     if (seen.has(fn)) continue
@@ -454,9 +456,11 @@ function passOutcomes(pr) {
 }
 
 // The names of the failed § When checks; [] when the section states the key, names `triggers due`, `triggers fire` and
-// every on and do verb, the attended-run rule and the never-carried rule; the script's WHEN_KEY equals the key, its LOCAL_RE
-// is serial-chains.py's literal, PRIMARY_REFRESH_PY exists, every outcome a pass returns opens with a
-// RESET_PRIMARY_RECORDED or RESET_PRIMARY_RETRIED literal, and each of those literals opens an outcome.
+// every on and do verb, the attended-run rule, the never-carried rule, the run lock and its busy line; the script's
+// WHEN_KEY equals the key, its LOCAL_RE is serial-chains.py's literal, PRIMARY_REFRESH_PY exists, every outcome a pass
+// returns opens with a RESET_PRIMARY_RECORDED or RESET_PRIMARY_RETRIED literal, each of those literals opens an outcome,
+// and _busy's return opens with the busy line the section names (BUSY), so the two cannot drift apart.
+const BUSY = 'busy: another pass holds '
 function whenChecks(text, s, rr = reconcileRollout, sc = serialChains, pr = primaryRefresh) {
   const sec = collapse(section(text, /^## When$/) ?? '')
   const key = sec.match(/the key is `([a-z_]+)`/)
@@ -466,7 +470,8 @@ function whenChecks(text, s, rr = reconcileRollout, sc = serialChains, pr = prim
   for (const want of ['`reconcile-rollout.py triggers due`', '`reconcile-rollout.py triggers fire <id>`',
     '`merged <owner/repo#N | PR URL>`', '`paused`', '`landed [[task]]`',
     '`regenerate`', '`regenerate --tasks a,b`', '`schedule [[task]]`', '`reset-primary`',
-    'a fired regenerate or schedule is an attended run that can wait on Lachy', '**Never carried.**', '**Fails closed.**']) {
+    'a fired regenerate or schedule is an attended run that can wait on Lachy', '**Never carried.**', '**Fails closed.**',
+    `\`${BUSY}<lock> (waited <N> s)\``, '`primary-refresh.lock`']) {
     if (!sec.includes(want)) out.push(`names ${want}`)
   }
   if (!LOCAL_LINE(rr) || LOCAL_LINE(rr) !== LOCAL_LINE(sc)) out.push('LOCAL_RE copy')
@@ -479,6 +484,7 @@ function whenChecks(text, s, rr = reconcileRollout, sc = serialChains, pr = prim
   for (const lit of known) {
     if (!outcomes.some((o) => o.startsWith(lit))) out.push(`refresh() returns ${lit}`)
   }
+  if (!passOutcomes(pr, ['_busy']).includes(BUSY)) out.push(`_busy returns ${BUSY}`)
   return out
 }
 
@@ -660,6 +666,12 @@ test('control: a drifted key, verb or LOCAL_RE, or a renamed, new or unclassifie
   assert.deepEqual(pass('    if form == "busy":\n', novel), ['classifies novel: '])
   assert.deepEqual(pass('return line, None, tip, branch', 'return said(line), None, tip, branch'),
     ['classifies a return it cannot read', 'refresh() returns repaired: '])
+  // The run lock's line (p61-3): a renamed _busy line is unclassified and drifts from the doc's; a doc that no longer
+  // names the line fails too.
+  assert.deepEqual(pass('return f"busy: another pass holds', 'return f"locked: another pass holds'),
+    ['classifies locked: another pass holds ', `_busy returns ${BUSY}`])
+  assert.deepEqual(whenChecks(mutate(doc, 'busy: another pass holds <lock>', 'busy: a pass holds <lock>'), s),
+    [`names \`${BUSY}<lock> (waited <N> s)\``])
   const recorded = s.RESET_PRIMARY_RECORDED.filter((lit) => lit !== 'repaired: ')
   assert.deepEqual(whenChecks(doc, { ...s, RESET_PRIMARY_RECORDED: recorded }), ['classifies repaired: '])
   // The Green tip's two recorded outcomes (ADR 0084 d1, p54-6), each classified by its own literal alone.

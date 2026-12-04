@@ -162,6 +162,83 @@ p39-16 left two network calls outside lc_bounded (its item 4). p39-22 brings the
 6. **Still unbounded.** `--ensure`'s first `git clone`, by design. For later: merge-task.sh's `remote_head` runs
    `git ls-remote --exit-code origin refs/heads/<b>` with no bound, named here for the lead to file.
 
+## Amendment (2026-12-05, p61-3)
+
+Since p47-19 a `reset-primary` trigger fired with no `--refresh-bin` runs the installed copy with the launchd job's own
+argv, so a fired pass is the job's full pass, and it usually lands at the moment the job's own next pass sees the new
+Green tip. Nothing stopped two such passes running at once. p61-3 gives `primary-refresh.py run` a run lock
+(`thread-skill-p61-3-the-primary-refresh-takes-a-run-lock`). What changed:
+
+1. **The lock kind.** `fcntl.flock(fd, LOCK_EX | LOCK_NB)` on an fd from `os.open(path, O_RDWR | O_CREAT, 0o600)`, held
+   until `cmd_run` returns and closed in a `finally`. flock, never lockf: a POSIX record lock drops when any fd on the
+   file closes. The kernel frees it when its holder dies (a restart, launchd's 20 s stop, a KILL), so none is ever
+   stale, and the lock file is never unlinked (removing a held flock file lets a second opener lock a new inode). The fd
+   is close-on-exec and `_run` passes no `pass_fds`, so no child or daemon a pass leaves behind holds it.
+2. **Where.** Beside the state file: `_lock_file` replaces a `.json` suffix with `.lock`, else appends `.lock`, so the
+   job's lock is `${XDG_STATE_HOME:-~/.local/state}/thread/primary-refresh.lock` and a lock is never the state file
+   itself. Every state file has exactly one lock, but not the reverse: `--state s` and `--state s.json` in one directory
+   share `s.lock`, which only over-excludes. The installed copy and a checkout's copy under the same state share it. No
+   new `BJ.<name>` call, so background_job.py's frozen interface (BJ10) is unchanged.
+3. **A second pass waits a bounded time, then exits.** It polls every `RUN_LOCK_POLL` (0.5 s) up to `RUN_LOCK_WAIT`
+   (120 s) on the monotonic clock, with the signal handlers already set, so a TERM, INT or HUP stops the wait at once.
+   Lock taken: the pass runs whole, keeping the stamp of its start. Still held at the bound: one line, `<stamp>
+   primary-refresh <primary>: busy: another pass holds <lock> (waited <N> s)`, exit 0, before the log rotation, any
+   state read, any fetch, the stage sweep, the prove step and the carrier: it reads and writes no state, so it opens and
+   clears no spell. `--lock-wait N` sets the bound (tests; the job never passes it, the `--carrier-timeout` precedent):
+   install writes no such flag, so the plist's argv, I4's pin, JOB_SHAPE and the frozen smoke tokens (I6) are
+   unchanged.
+   - Why a wait: the one production firer is the Chorus Stage, which reads a script fire's `not recorded: busy: …` as
+     refused, retries it on its ladder (the first retry 30 minutes after the episode's start) and counts it among the
+     line's open follow-ups. An exit at once would cost a refused row and a `fired:` 30 minutes late on every
+     collision, though the other pass did the work.
+   - Why 120 s: the installed job's log, 2026-12-01 to 2026-12-05, 958 passes. A pass's length is estimated as the gap
+     to the next pass's stamp less the 300 s interval (no gap was under 305 s, so launchd appears to count from the
+     pass's exit): median 10 s, p90 34 s, p99 77 s, 6 passes over 120 s, max 326 s. A pass holds the lock about 6% of
+     wall time. The share of collisions still busy after a wait of W: 0 s 100%, 30 s 15%, 60 s 7%, 120 s 4%, 180 s 2%,
+     300 s 0.2%. At 120 s about 96% of collisions end in the same fire, the waiting pass reading `current` and
+     `fired:` recorded. The lengths are an estimate from stamp gaps, not a measurement.
+   - The costs: `fire` blocks up to 2 minutes longer (it sets no timeout of its own, and the Stage never signals a
+     script fire; Chorus's `SCRIPT_LATE_S` is 3600), and a waiting pass's stamp can be 2 minutes old.
+4. **Classification.** The line opens with `busy: `, already a `RESET_PRIMARY_RETRIED` literal: no new literal and no
+   code change in reconcile-rollout.py (two comments only). `fire` reads it through `_primary_outcome`, exits 1, and the
+   entry stays due; when it is fired again is its caller's rule (the Stage's ladder). tests/contracts/vault-grammar.test.mjs
+   classifies `_busy`'s return beside `refresh()`'s and pins it to the line vault-grammar § When names.
+5. **A dry run takes no lock.** `--dry-run` never opens the lock file and ignores `--lock-wait`. The smoke's child is a
+   `--dry-run` pass, so it runs while its parent holds the lock (tests/primary-refresh.test.sh LK3), and so do an older
+   installed copy's smoke of this candidate and a hand dry run.
+6. **Fail open.** A lock that cannot be opened or flocked for any reason but "held" (an unwritable state directory, a
+   directory at its path, no flock) is one `WARN: primary-refresh: cannot take the run lock <path> (<e>): this pass
+   runs unlocked` on stderr, and the pass runs as before. Failing closed would freeze the Primary with no spell to show
+   for it, since the state directory is unwritable too.
+7. **The pair.** `_run_lock(path, wait)` returns `("held", fd)`, `("busy", None)` or `("unlocked", None)`; its callers
+   compare the state by string and close the fd when it is not None, so an fd 0 (stdin closed) never reads as busy or
+   unlocked. The fd is closed on every path that does not return it, a signal during the wait included.
+
+**Four overlaps closed.** Chorus ADR 0122 d5's open window ("a cut pass running past it, or the launchd job's own
+scheduled pass, can still overlap a Stage-started one"); the `.stage-*` sweep (pass B's sweep deleting pass A's stage
+mid-smoke, so A refuses a good tip for SMOKE_RETRY); the state, live and waits files (the second pass to finish
+dropping the first's spells); and the log rotation (a second pass given the job's `--log` rotating the file under the
+first).
+
+**The residual cost.** A holder that outlasts the wait (6 of the 958 measured passes; about 4% of collisions) gives
+`not recorded: busy: …`, which the Stage reads as refused and retries on its ladder (first after 30 minutes), showing a
+refused row meanwhile. `RUN_LOCK_WAIT` is one constant: 300 s would cut that to about 0.2% of collisions, at up to 5
+minutes more on the Stage's script lane. A hung holder would make every later pass wait 120 s and read busy, writing no
+state and so opening no spell: only the job log's busy lines and the Stage's refused row would show it. Every child a
+pass starts is bounded, so none is expected.
+
+**Not covered.** Install's `_prune` (it reads and writes the state files outside the lock); a hand `land-carrier.py
+run` (its own 15-minute rate limit is its guard); two state files whose passes share one bin dir (two locks, so the
+`.stage-*` sweep beside one installed copy is not excluded across them); and the transition: an installed copy has no
+lock until its self-update reaches a Green tip holding this change, and until then a checkout's copy (locked) and the
+installed copy (unlocked) can still overlap.
+
+**For Chorus** (`chorus-machinery-names-the-installed-primary-refresh-and-its-run-lock`). The lock is
+`primary-refresh.lock` beside the state file; a second pass waits up to 120 s, then prints `busy: another pass holds
+<lock> (waited <N> s)`, not recorded. Chorus ADR 0122 d5's window row and the `SCRIPT_LATE_S` reseed wait, which exist
+only because there was no lock, can be revisited. Open: whether a lock-busy refusal should retry at the Stage's next
+pass instead of on the ladder.
+
 ## Files
 
-`skills/_shared/scripts/primary-refresh.py`; `skills/_shared/scripts/live-checkout.sh`; `tests/primary-refresh.test.sh`; `tests/live-checkout.test.sh`; the installed bundle in `~/.local/state/thread/bin/` (primary-refresh.py's `bundle` table); CONTEXT.md **Primary checkout**, **Primary refresh** and **Running rollout**; README § The convergence engine. p39-4: `skills/execute/scripts/merge-task.sh` (`refresh_local_base`, its `--self-test-base`), `skills/execute/scripts/leg.py` (`ff_primary`, `overlap_paths`), `skills/_shared/scripts/land.sh` (O9); `tests/merge-task-integrated.test.sh`, `tests/leg-land.test.sh` (L17c, L17s), `tests/land.test.sh` (case 58b). p39-6: `skills/_shared/scripts/background_job.py` (a bundle file); `tests/background-job.test.mjs` (BJ10, its frozen interface). p39-16: `skills/_shared/scripts/land.sh` (`bounded`, `own_rounds`), `skills/_shared/scripts/live-checkout.sh` (`lc_bounded`'s re-raise), `skills/execute/scripts/self-rollout-check.sh` (`fetch_bounded`); `tests/land.test.sh` (case 22c), `tests/self-rollout-check.test.sh`, `tests/live-checkout.test.sh` (LC10's INT row), `tests/lib/proc-group.sh`. p39-22: `skills/execute/scripts/default-branch.sh` (its bounded ls-remote), `skills/_shared/scripts/pushed-base.sh` (its bounded fetch), `hooks/primary-commit-guard.py` (`ask_origin`'s TERM-first stop, the budget it hands the script), `skills/_shared/scripts/background_job.py` (its header: the hook as a `kill_group` loader), `skills/_shared/scripts/engine-snapshot.py` (`_fetch_default`'s `DEFAULT_BRANCH_BUDGET`), `skills/execute/scripts/reconcile-rollout.py` (the `origin()` comment), `skills/_shared/scripts/live-checkout.sh` (its header: the KILL rule); `tests/default-branch.test.sh`, `tests/pushed-base.test.sh` (cr9), `tests/live-checkout.test.sh` (LC3's hung origin), `tests/primary-commit-guard.test.sh` (section 6), `tests/engine-snapshot.test.sh` (S6 control), `tests/background-job.test.mjs` (BJ9's loaders).
+`skills/_shared/scripts/primary-refresh.py`; `skills/_shared/scripts/live-checkout.sh`; `tests/primary-refresh.test.sh`; `tests/live-checkout.test.sh`; the installed bundle in `~/.local/state/thread/bin/` (primary-refresh.py's `bundle` table); CONTEXT.md **Primary checkout**, **Primary refresh** and **Running rollout**; README § The convergence engine. p39-4: `skills/execute/scripts/merge-task.sh` (`refresh_local_base`, its `--self-test-base`), `skills/execute/scripts/leg.py` (`ff_primary`, `overlap_paths`), `skills/_shared/scripts/land.sh` (O9); `tests/merge-task-integrated.test.sh`, `tests/leg-land.test.sh` (L17c, L17s), `tests/land.test.sh` (case 58b). p39-6: `skills/_shared/scripts/background_job.py` (a bundle file); `tests/background-job.test.mjs` (BJ10, its frozen interface). p39-16: `skills/_shared/scripts/land.sh` (`bounded`, `own_rounds`), `skills/_shared/scripts/live-checkout.sh` (`lc_bounded`'s re-raise), `skills/execute/scripts/self-rollout-check.sh` (`fetch_bounded`); `tests/land.test.sh` (case 22c), `tests/self-rollout-check.test.sh`, `tests/live-checkout.test.sh` (LC10's INT row), `tests/lib/proc-group.sh`. p39-22: `skills/execute/scripts/default-branch.sh` (its bounded ls-remote), `skills/_shared/scripts/pushed-base.sh` (its bounded fetch), `hooks/primary-commit-guard.py` (`ask_origin`'s TERM-first stop, the budget it hands the script), `skills/_shared/scripts/background_job.py` (its header: the hook as a `kill_group` loader), `skills/_shared/scripts/engine-snapshot.py` (`_fetch_default`'s `DEFAULT_BRANCH_BUDGET`), `skills/execute/scripts/reconcile-rollout.py` (the `origin()` comment), `skills/_shared/scripts/live-checkout.sh` (its header: the KILL rule); `tests/default-branch.test.sh`, `tests/pushed-base.test.sh` (cr9), `tests/live-checkout.test.sh` (LC3's hung origin), `tests/primary-commit-guard.test.sh` (section 6), `tests/engine-snapshot.test.sh` (S6 control), `tests/background-job.test.mjs` (BJ9's loaders). p61-3: `skills/_shared/scripts/primary-refresh.py` (the run lock: `_lock_file`, `_busy`, `_run_lock`, `_pass`, `--lock-wait`), `skills/_shared/vault-grammar.md` (§ When's `reset-primary`), `skills/execute/scripts/reconcile-rollout.py` (two comments), CONTEXT.md **Primary refresh**; `tests/primary-refresh.test.sh` (LK1-LK7), `tests/contracts/vault-grammar.test.mjs` (`_busy` classified, the busy line pinned to the doc's).

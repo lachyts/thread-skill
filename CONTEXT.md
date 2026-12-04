@@ -1374,7 +1374,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   installed bundle that updates itself only after a smoke run with the job's
   own argv and a real fetch, and it records a launchd job an update left stale
   in the same state file, read on the same line. Each installed pass ends by
-  running the **Landing carrier**. _Avoid_: auto-update, plugin
+  running the **Landing carrier**. One real pass runs at a time per state
+  file (its run lock, p61-3): a second waits up to 2 minutes, then reads
+  `busy: another pass holds …` and moves nothing. _Avoid_: auto-update, plugin
   update (Claude Code's own verb).
 - **Engine snapshot** — a frozen copy of the plugin at the **Green tip** of
   its default branch (origin's tip for a repo that publishes none), fetched

@@ -25,6 +25,9 @@
 #             self-update stop at the Green tip; the waits file and its 2 h line; holds that move nothing, never to
 #             origin's tip; an untested ref never followed, gh once per 15 min; past; a kept THREAD.md; the transition
 #             across p54-6; a fetch that moves origin/<d> mid-pass never followed)
+#   run lock  LK1-LK3 (p61-3, woven into S6h's round: a held lock makes a real pass print one busy line and touch
+#             nothing; a dry run takes no lock; the smoke's --dry-run child runs while its parent holds it), LK5-LK7 (the
+#             lock's name and its fail-open, the bounded wait, the (state, fd) pair)
 # Origins over ssh are git@github.com:o/origin.git, served by tests/fixtures/land/fake-ssh.sh on PATH as `ssh`. Every pid
 # an arm records is checked gone (`gone`). Hermetic: HOME, XDG_STATE_HOME and every path live under mktemp; commits carry
 # an inline identity; global/system git config is ignored; no server runs.
@@ -32,7 +35,7 @@ set -uo pipefail
 cd "$(dirname "$0")/.."
 . tests/lib/assert.sh
 unset $(git rev-parse --local-env-vars)
-unset GIT_SSH_COMMAND GIT_SSH SMOKE_MARK SMOKE_ARGV HANG_PIDS STUB
+unset GIT_SSH_COMMAND GIT_SSH SMOKE_MARK SMOKE_ARGV HANG_PIDS STUB LK_PROBE LK_SEEN
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 NO_PROXY=127.0.0.1 no_proxy=127.0.0.1
 root=$(pwd -P)
 pr="$root/skills/_shared/scripts/primary-refresh.py"
@@ -98,6 +101,42 @@ real() { while read -r m rel irel; do cp -p "$root/$rel" "$tmp/seed/$rel"; done 
 RUNC="$tmp/run/skills/_shared/scripts"; mkdir -p "$RUNC"; cp "$pr" "$root/skills/_shared/scripts/background_job.py" "$RUNC/"
 run() { (cd "$tmp/out" && python3 "$RUNC/primary-refresh.py" run --primary "$tmp/primary" "$@") 2>&1; }
 head_of() { git -C "$1" rev-parse HEAD; }
+# hold_lock <arm> <lock> <ready> [<go> <state> <primary> <since>]: another pass's run lock, held in the background (its
+# pid in HOLD_PID, stopped by it): it flocks <lock>, writes <ready>, then sleeps, at most 120 s, so an aborted run leaves
+# nothing behind. With <go> it waits for that file instead (at most 120 s), sleeps 1 s, writes <state> holding one held
+# spell for <primary> from <since>, and lets go. Returns once <ready> is written (a bounded wait, as T2's).
+hold_lock() {
+  local arm=$1 i=0; shift; rm -f "$2"
+  python3 - "$@" <<'PY' &
+import fcntl, json, os, sys, time
+lock, ready = sys.argv[1:3]
+os.makedirs(os.path.dirname(lock), exist_ok=True)
+fd = os.open(lock, os.O_RDWR | os.O_CREAT, 0o600)
+fcntl.flock(fd, fcntl.LOCK_EX)
+open(ready, "w").write("ready")
+end = time.monotonic() + 120
+if len(sys.argv) > 3:
+    go, state, primary, since = sys.argv[3:7]
+    while not os.path.exists(go) and time.monotonic() < end:
+        time.sleep(0.1)
+    time.sleep(1)
+    with open(state, "w") as f:
+        json.dump({"v": 1, "stuck": {primary: {"since": since, "kind": "held", "kindSince": since, "outcome": "x"}}}, f)
+else:
+    while time.monotonic() < end:
+        time.sleep(1)
+PY
+  HOLD_PID=$!
+  while [ ! -s "$2" ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done
+  ok "$([ -s "$2" ] && echo held || echo 'not held in 30 s')" held "$arm: (another pass holds the run lock)"
+}
+# lk_state: the default state directory's listing, then each of its three files' checksum, or absent
+lk_state() {
+  ls -a "$XDG_STATE_HOME/thread"
+  for f in primary-refresh.json primary-live.json primary-green.json; do
+    printf '%s ' "$f"; if [ -e "$XDG_STATE_HOME/thread/$f" ]; then shasum < "$XDG_STATE_HOME/thread/$f"; else echo absent; fi
+  done
+}
 tip() { git -C "$tmp/seed" rev-parse HEAD; }
 same() { cmp -s "$1" "$2" && echo same || echo differs; }
 
@@ -761,9 +800,50 @@ real; edit "$SELF" 'def cmd_run(args):
     global _STAMP
     if os.environ.get("SMOKE_ARGV"):
         open(os.environ["SMOKE_ARGV"], "wb").write("\0".join(sys.argv[1:]).encode())
+    if os.environ.get("LK_PROBE") and "--dry-run" in sys.argv:
+        import fcntl
+        fd = os.open(os.environ["LK_PROBE"], os.O_RDWR | os.O_CREAT, 0o600)
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            seen = "free"
+        except BlockingIOError:
+            seen = "held"
+        os.close(fd)
+        open(os.environ["LK_SEEN"], "w").write(seen)
 '
 commit s6h; export SMOKE_ARGV="$tmp/argv"
+# ---- LK1-LK3: the run lock (p61-3), in S6h's round: origin is one ahead and its bundle differs, so an unlocked real
+# pass would move the Primary, sweep the bin's leftover stages and stage the candidate
+LK="$XDG_STATE_HOME/thread/primary-refresh.lock"
+mkdir -p "$tmp/bin/.stage-lk"; : > "$tmp/bin/.stage-lk/f"
+hold_lock LK1 "$LK" "$tmp/lk1.ready"; lkpid=$HOLD_PID
+snap=$(lk_state); before=$(head_of "$tmp/primary")
+out=$(job --lock-wait 0); rc=$?
+ok "$rc|$(printf '%s\n' "$out" | wc -l | tr -d ' ')|${out#* }" "0|1|primary-refresh $tmp/primary: busy: another pass holds $LK (waited 0 s)" \
+  "LK1: a real pass while another holds the run lock prints one busy line naming the lock, exit 0"
+ok "$(head_of "$tmp/primary")|$([ "$(head_of "$tmp/primary")" = "$(tip)" ] && echo at-tip || echo behind)" "$before|behind" \
+  "LK1: … the Primary not moved"
+ok "$([ -f "$tmp/bin/.stage-lk/f" ] && echo kept || echo swept)|$(same "$pr" "$tmp/bin/primary-refresh.py")" "kept|same" \
+  "LK1: … the holder's stage kept and nothing installed"
+ok "$(lk_state)" "$snap" "LK1: … the state, live and waits files as they were, and no new file"
+ok "$(python3 - "$root/skills/execute/scripts/reconcile-rollout.py" "$out" <<'PY'
+import importlib.util, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("rr", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+o = m._primary_outcome(sys.argv[2]) or ""
+print(o.startswith(m.RESET_PRIMARY_RETRIED), o.startswith(m.RESET_PRIMARY_RECORDED))
+PY
+)" "True False" "LK1b: a fired reset-primary reads the busy line as not recorded (RESET_PRIMARY_RETRIED): it stays due"
+out=$(job --dry-run)
+has "$out" "primary: would move" "LK2: a dry run while the lock is held runs (it takes no lock)"
+has "$out" "self-update: would install" "LK2: … through its self-update's compare"
+lacks "$out" "another pass holds" "LK2: … and never reads busy"
+kill "$lkpid"; wait "$lkpid" 2>/dev/null; gone "$lkpid" "LK3: (the holder is stopped)"
+export LK_PROBE="$LK" LK_SEEN="$tmp/lk.seen"; rm -f "$LK_SEEN"
 has "$(job)" "self-update: the installed bundle now matches" "S6h: a candidate that records its argv passes its smoke"
+ok "$(cat "$LK_SEEN" 2>/dev/null)" held "LK3: the smoke's --dry-run child ran, and passed, while its parent held the run lock"
+ok "$([ -e "$tmp/bin/.stage-lk" ] && echo kept || echo swept)" swept "LK3: … and the pass that holds the lock sweeps a leftover stage"
+unset LK_PROBE LK_SEEN
 argv_is() { python3 -c 'import sys; print(" ".join(open(sys.argv[1], "rb").read().decode().split("\0")))' "$SMOKE_ARGV"; }
 got=$(argv_is); stage=$(printf '%s\n' "$got" | sed -n 's|.* --log \([^ ]*\)/smoke\.log .*|\1|p')
 has "$stage" "$tmp/bin/.stage-" "S6h: (the stage is beside the copy)"
@@ -774,8 +854,45 @@ job --now 2026-11-12T10:00:00+11:00 >/dev/null
 got=$(argv_is); stage=$(printf '%s\n' "$got" | sed -n 's|.* --log \([^ ]*\)/smoke\.log .*|\1|p')
 ok "$got" "${JOB[*]:2:5} --log $stage/smoke.log --job-shape 1 --now 2026-11-12T10:00:00+11:00 --state $stage/smoke-state.json --dry-run" \
   "S6h: a run with --now carries the pass's stamp in its place"
-unset SMOKE_ARGV; real; commit "real again"; job >/dev/null
+unset SMOKE_ARGV LK_PROBE LK_SEEN; real; commit "real again"; job >/dev/null
 ok "$(same "$pr" "$tmp/bin/primary-refresh.py")" same "S6h: (the copy is this tree's script again)"
+
+# ---- LK5-LK7: the run lock's name and fail-open, its bounded wait, and its (state, fd) pair (p61-3) ----------------------
+mkdir "$tmp/s-lk5.lock"
+out=$(run --state "$tmp/s-lk5.json"); rc=$?
+has "$out" "WARN: primary-refresh: cannot take the run lock $tmp/s-lk5.lock" "LK5: s.json's lock is s.lock; one that cannot be taken is one WARN"
+ok "$rc" 0 "LK5: … exit 0"
+has "$out" "primary: current" "LK5: … and the pass runs unlocked (fail open)"
+lacks "$out" "another pass holds" "LK5: … never busy"
+S="$tmp/s-lk6.json"; rm -f "$S" "$tmp/lk6.go"
+hold_lock LK6 "$tmp/s-lk6.lock" "$tmp/lk6.ready" "$tmp/lk6.go" "$S" "$tmp/primary" "$(at 0)"; lkpid=$HOLD_PID
+out=$(run --state "$S" --lock-wait 1); rc=$?
+ok "$rc|$(printf '%s\n' "$out" | wc -l | tr -d ' ')|${out#* }" "0|1|primary-refresh $tmp/primary: busy: another pass holds $tmp/s-lk6.lock (waited 1 s)" \
+  "LK6a: a lock still held at --lock-wait's bound reads busy, naming the wait"
+ok "$([ -e "$S" ] && echo written || echo absent)" absent "LK6a: … and writes no state"
+touch "$tmp/lk6.go"
+out=$(run --state "$S" --lock-wait 60)
+has "$out" "primary: current" "LK6b: a pass waits for a holder that lets go inside its bound, then runs whole"
+lacks "$out" "another pass holds" "LK6b: … never busy"
+wait "$lkpid" 2>/dev/null; gone "$lkpid" "LK6b: (the holder let go)"
+ok "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["stuck"])' "$S" 2>&1)" "{}" \
+  "LK6b: … it read the spell the holder wrote before letting go, and cleared it"
+ok "$(python3 - "$pr" "$tmp/lk7" <<'PY' 2>/dev/null
+import importlib.util, os, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("pr", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+d = sys.argv[2]
+names = [m._lock_file(f"{d}/{n}").name for n in ("s.json", "s", "s.lock")]
+os.makedirs(f"{d}/dir.lock")
+os.close(0)  # stdin closed: the lock is fd 0, which a truth test would read as no fd
+first = m._run_lock(f"{d}/x.lock", 0)
+second = m._run_lock(f"{d}/x.lock", 0)
+os.close(0)
+third = m._run_lock(f"{d}/x.lock", 0)
+print(" ".join(names), first, second, third[0], m._run_lock(f"{d}/dir.lock", 0))
+PY
+)" "s.lock s.lock s.lock.lock ('held', 0) ('busy', None) held ('unlocked', None)" \
+  "LK7: s.json and s lock as s.lock, s.lock as s.lock.lock; held as fd 0, then busy, held again once closed; a directory runs unlocked"
 
 # ---- S6i: a smoke stopped at its bound stops what its candidate started -----------------------------------------------------------------
 S="$tmp/s-s6i.json"

@@ -19468,10 +19468,11 @@ INSTALLED_REFRESH_PLIST = "~/Library/LaunchAgents/com.thread.primary-refresh.pli
 RESET_PRIMARY_RECORDED = ("current", "ahead ", "moved ", "repaired: ", "diverged ", "held: ", "refused: ", "past ",
                           "no move: ")
 # A pass's outcome that is not recorded, so the trigger stays due: transient (busy, a fetch failure, a timeout), a
-# checkout that is no Primary, a broken or unreadable step, or a dry pass's `would …`. `fire` names an outcome in
-# neither tuple as one it does not know; tests/contracts/vault-grammar.test.mjs classifies every outcome
-# primary-refresh.py's refresh() can return into one of the two and pins each literal to one, so a renamed or new
-# outcome fails there.
+# checkout that is no Primary, a broken or unreadable step, or a dry pass's `would …`. Busy includes the run lock's
+# `busy: another pass holds <lock> (waited <N> s)` (p61-3: another pass still held it after the wait). `fire` names an
+# outcome in neither tuple as one it does not know; tests/contracts/vault-grammar.test.mjs classifies every outcome
+# primary-refresh.py's refresh() and _busy can return into one of the two and pins each literal to one, so a renamed or
+# new outcome fails there.
 RESET_PRIMARY_RETRIED = ("not a primary checkout: ", "fetch failed: ", "broken: ", "unreadable: ", "timed out: ",
                          "busy: ", "would ")
 PRIMARY_PASS_RE = re.compile(r"^\S+ primary-refresh .+?: (.*)$")
@@ -19957,7 +19958,8 @@ def _run_primary_refresh(refresh_bin):
 def cmd_triggers_fire(args) -> int:
     """`triggers fire <id>`: run one due trigger and record it once, as `fired:` on its entry (vault-grammar § When). A
     model step (regenerate, schedule) is recorded and its command handed back, since this script starts no session; a
-    script step (reset-primary) runs one Primary refresh pass first, outside any lock, and records only a standing verdict
+    script step (reset-primary) runs one Primary refresh pass first, outside any lock here (TRIGGER_LOCK; the pass takes
+    its own run lock and waits a bounded time for it), and records only a standing verdict
     (RESET_PRIMARY_RECORDED); any other outcome or a non-zero exit stays due, and an outcome in neither tuple is named
     as unknown. The record is taken under TRIGGER_LOCK, the note read again inside it, so of two fires exactly one is
     `fresh`. Prints the row plus {fired, fresh, ran} and, on a script step, `outcome`. Exit 0 when fresh or already
