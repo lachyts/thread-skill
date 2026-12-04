@@ -22,10 +22,11 @@ itself when a router or `sed` reads it instead of the Skill tool rendering it) r
 - **Reads**: the vault, the repos (only through `estate-scan.py`'s read-only probes, and § 6's sign-in pass), the
   Stage's session list and `~/.config/thread/rollouts.toml`'s `[defaults] test_logins` (read-only, no git: the grading
   agents' `gated_inputs.py sweep` and § 2's `estate-rank.py rank` each read it only when a `credential:` gate line
-  naming a Login needs it). The sign-in pass (§ 6 step 2) runs `estate-dispatch.py preflight` and `serial-chains.py plan`
-  (read-only `git rev-parse` and `git remote get-url`), ToolSearch loads and one read-only call per namespace, a `ps`
-  read of this session's command line, the fresh-shell probe and `claude mcp list` once per launch folder (schedule
-  § Serial path S3.7), and writes nothing.
+  naming a Login needs it), and, through § 2's `estate-rank.py rank`, the CONTEXT.md at the root of each repo a graded
+  task's home project declares (a plain file read). The sign-in pass (§ 6 step 2) runs `estate-dispatch.py preflight`
+  and `serial-chains.py plan` (read-only `git rev-parse` and `git remote get-url`), ToolSearch loads and one read-only
+  call per namespace, a `ps` read of this session's command line, the fresh-shell probe and `claude mcp list` once per
+  launch folder (schedule § Serial path S3.7), and writes nothing.
 - **Writes**, only through scripts:
   - `estate-dispatch.py record`, each answer into its task note;
   - `estate-dispatch.py log`, the grades into the Grade log (never on a dry run);
@@ -113,6 +114,29 @@ asks: its budget is `--budget`, else 30. The budget is his (Owner *yours*: his t
 6. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-rank.py rank --scan "$S/scan.json" --grades <each grades file> --compact > "$S/rank.json"`.
    `--grades` repeats once per file (`--grades "$S/grades-01.json" --grades "$S/grades-02.json"`): a list held in one
    zsh variable is one word unquoted too (zsh does not word-split), so `--grades $files` passes them all as one path.
+
+   **Terms first.** Once the rank stands, after step 5's re-asks, each `terms[]` row of `$S/rank.json` names a
+   decision of his whose words may come from a note Lachy has not read
+   (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/readiness-grade.md` § Each decision, **Plain words, whether before how.**).
+   With no row this does nothing. With any row, run § 3's `rounds` line now, into `$S/rounds.json` (read-only; § 3
+   runs it again on the final rank), and read only the rows whose slug is in `rounds.oneCalls[]` or `rounds.grill[]`:
+   exactly the decisions this pass asks, within the budget. A big project's decisions, a parked project's and those
+   past the budget never reach those lists; a big project's wait for that project's own Pre-flight, which grades and
+   checks them again. For each row read, reword a term he has not met so it is said in full the first time, in
+   whichever field holds it (`question`, `goal`, an option, a `stakes` line or the `why`), and reword `recommendation`
+   identically when the reworded option is the recommended one; a word that is plain in its own sentence stays as it
+   is. Copy each grades file once, before the first reword in it:
+   `mkdir -p "$S/before-terms"; cp -n "$S/grades-<NN>.json" "$S/before-terms/"`. One file holds a whole slice, so two
+   rows often share it, and `-n` never overwrites: the copy keeps the grader's own text (its exit 1 on a file already
+   copied is that skip). When anything was reworded, run this step's rank line once more, with the same `--grades`
+   files, before step 7 logs and step 8 drops: step 8's `drop` writes a dropped line into each confident Drop's note,
+   and a later rank reads that line as his restore and makes the Drop a `Drop this task?` One call. A reworded task the
+   re-run lists in `invalid[]` gets its entry back from the copy, and the rank runs once more, its last run; rows left
+   after that stay. A re-run that exits non-zero (a reword that broke its file's JSON, say) has already emptied
+   `$S/rank.json`, which steps 7–8 and § 3 read: put every reworded grades file back whole from `$S/before-terms/` and
+   run the rank line once more, its last run. It is never a stop, and it writes only under `$S`, so a dry run (§ 9
+   runs §§ 2–3) takes it too.
+
 7. Unless this is a dry run, `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py log --rank "$S/rank.json" --scan "$S/scan.json" --model <model id> --effort "${CLAUDE_EFFORT:-}"`:
    one line per graded task into the Grade log (CONTEXT.md **Grade log**), which the weekly Reflection reads against
    what followed each grade. Each line records what the grading agents ran on (ADR 0079 decision 5). Agents step 4

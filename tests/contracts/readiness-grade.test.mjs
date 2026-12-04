@@ -1,6 +1,6 @@
 // The Readiness grade's prose contract (p25-2; ADR 0041): skills/_shared/readiness-grade.md is the grading agents'
 // brief and the ranking's prose, skills/_shared/scripts/estate-rank.py does the deterministic half, and CONTEXT.md
-// words the terms. Ten rules pin them to each other:
+// words the terms. Eleven rules pin them to each other:
 //   c1  the doc's twelve `##` headings, in order (orient-all's SKILL.md and this test cite them).
 //   c2  the grade names agree three ways: the doc's § The grade bullets, the script's GRADES and the bold names in
 //       CONTEXT.md **Readiness grade**.
@@ -32,6 +32,10 @@
 //       so it keeps its own copy).
 //   c10 the Drop grade (p50-3, ADR 0077 d4): § The grade's **Drop's evidence.** names the script's DROP_QUESTION, both
 //       DROP_OPTIONS, both DROP_REASONS, the `doubt` raise and the recorded-answer rule; § Output names `drop`.
+//   c11 plain words (p60-6): § Each decision's **Plain words, whether before how.** says a term is said in full the
+//       first time ("your Oura ring's morning read"), a Grill asks first the decision that could make the rest moot
+//       (whether he wants it before how), and names the ranker's `terms[]` (tests/estate-rank.test.mjs R11 pins the
+//       script side).
 // One pure function, check(files, consts), returns the failing rules; the script's constants come from a python child
 // that loads estate-rank.py, gated_inputs.py and run_record.py by path (importing each runs no sibling and writes no
 // bytecode).
@@ -204,6 +208,10 @@ function check(files, consts) {
     'raised `doubt`', 'Rule (d) reads the recorded answer'])
   need('c10', '§ Output', sec(doc, 'Output'), ['"drop": {', 'Leave `drop` off every grade but Drop'])
 
+  // c11: plain words, whether before how (p60-6).
+  need('c11', '§ Each decision', C(sec(doc, 'Each decision')), ['said in full the first time', "your Oura ring's morning read",
+    'could make the rest moot', 'whether he wants', '`terms[]`'])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -225,7 +233,7 @@ const only = (files, consts, rules, what) => {
   assert.deepEqual(r.fails, rules, `${what}: ${r.details.join('\n')}`)
 }
 
-test('the doc, the script, CONTEXT.md and ADR 0041 agree (c1-c10)', () => {
+test('the doc, the script, CONTEXT.md and ADR 0041 agree (c1-c11)', () => {
   const r = check(FILES, CONSTS)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
@@ -286,4 +294,10 @@ test('control c9: a grade size run_record knows and the ranker does not, or a ga
 
 test('control c10: the recorded-answer rule dropped from the Drop evidence fails c10 alone', () => {
   only(swap(FILES, DOC, 'reads the recorded answer, so', 'reads the note, so'), CONSTS, ['c10'], 'c10')
+})
+
+test('control c11: a term merely explained, a Grill order without the moot rule, or the rows sent to warnings[], fails c11 alone', () => {
+  only(swap(FILES, DOC, 'said in full the first time', 'explained'), CONSTS, ['c11'], 'c11 in full')
+  only(swap(FILES, DOC, 'could make the rest moot', 'comes first'), CONSTS, ['c11'], 'c11 moot')
+  only(swap(FILES, DOC, '`terms[]`', '`warnings[]`'), CONSTS, ['c11'], 'c11 rows')
 })

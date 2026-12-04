@@ -5,8 +5,9 @@
 Scripts scan, the model decides: estate-scan.py lists the estate, the per-project grading agents give each gradeable
 task a Readiness grade (skills/_shared/readiness-grade.md is their brief and this script's prose contract), and this
 script does the deterministic rest. It validates and normalises the grades and applies the raise, flags dependency
-holds, ranks, groups candidate runs with their Review load, orders the decision rounds, lists the Orient projects and
-yields the Unpark offers. It spawns nothing and asks nothing. python >= 3.9 with PyYAML. Called as:
+holds, ranks, groups candidate runs with their Review load, orders the decision rounds, lists the Orient projects,
+yields the Unpark offers and lists the decisions of his whose words need a reword (The term check, below). It spawns
+nothing and asks nothing. python >= 3.9 with PyYAML. Called as:
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-rank.py rank --scan FILE|- --grades FILE
         [--grades FILE]... [--superseding PRIOR] [--today YYYY-MM-DD] [--vault PATH] [--compact]
@@ -19,8 +20,9 @@ yields the Unpark offers. It spawns nothing and asks nothing. python >= 3.9 with
 Defaults: rank takes today and the vault from the scan JSON's `today` and `vault`; snooze, unpark and kill take the
 local date and ~/repos/obsidian. `rank` writes nothing: it reads the scan, the grades files, for each parked project
 its note's snooze keys, for each graded task gated `credential` alone its note, for each Drop its note (the doubt's rule
-(d), below), and, once per run and only when one
-such note's Login reading reaches step 7, rollouts.toml's `[defaults] test_logins` (GI.declared_logins:
+(d), below), for each home project with a One call or Grill decision of his, the CONTEXT.md at the root of each repo
+its row declares (expanduser, absolute only; a plain file read, no git: The term check, below), and, once per run and
+only when one such note's Login reading reaches step 7, rollouts.toml's `[defaults] test_logins` (GI.declared_logins:
 resolve(repo=None), in process, no git). `snooze` writes two frontmatter keys on one project note, or with --clear
 removes them; `unpark` and `kill` are the Unpark offer's other two writes (readiness-grade.md § The Unpark offer), each
 one save of one project note. No subprocess, no network, no bytecode (sys.dont_write_bytecode is set before any sibling
@@ -108,6 +110,27 @@ reads one) records a `Drop this task?` answer (drop_answer()) other than Drop it
 such bullet or line passes (d): it was never asked nor dropped. So a confident Drop never holds a task, and a Drop he
 kept or restored is never dropped unseen again.
 
+The term check (p60-6; readiness-grade.md § Each decision, **Plain words, whether before how.**, the rule's one copy
+here; its readers are schedule § 1.5 step 5 and orient-all § 2 step 6, which reword before anything logs or drops). At
+the end of validate(), on a valid task whose final grade (after the raise) is One call or Grill, each decision of his
+(after the backstop: a ruled decision is never read, nor is the doubt's `Drop this task?`, built after) is read as he
+will read it, decision_texts(): the question, the goal, then each option in the ranker's order (the recommendation
+first), each followed by its stakes line, the first also by the why. unexplained() walks each text's tokens
+(TERM_TOKEN) in order, carrying across the decision's texts what is introduced: a word not straight after a TERM_LEADS
+word (any case) introduces itself and its forms (term_forms of term_norm: lower-cased, a possessive `'s` and a trailing
+apostrophe cut; each hyphen part; each less one trailing `s`). A word straight after a lead is a term when it starts
+lower-case, has at least TERM_MIN letters, neither it nor it less one `s` is among the introduced words, the forms of
+the words already flagged (so "the rings ... the ring" flags once), the vocabulary or PLAIN_WORDS (a hyphenated word is
+held when each part is), and it is bare: the next token is
+punctuation, the end of its text, a TERM_FOLLOWERS word, or a lower-case word ending in `ed` ("the ring disagreed").
+A capitalised or short word is never a term, nor a quoted one (its quote mark stands between it and the lead). A word
+after a lead that is not a term neither flags nor introduces, so one first met unbare ("the bar feel") flags only at a
+later bare use. The vocabulary is words_of(the scan row's `title`) and the home project's glossary (Ranker.glossary:
+the bold spans of each declared repo's root CONTEXT.md, read by glossary_words; none when no repo is declared, an entry
+is relative, or the file is missing or unreadable). Each decision is read on its own, so a term repeated in two
+decisions flags in both. A decision with any term is one terms[] row; a row is never a warning, never a block and
+changes no grade, figure or hold.
+
 Figures: agentMinutes = SIZE_MINUTES[size]; decisionMinutes = DECISION_MINUTES[grade] per decision of his (0 for Ready
 and Orient); review {pr: 1 for a parallel task, signOff: 1 with any gate, except a task gated `credential` alone whose
 note's every credential hit is a `credential:` gate line naming only declared test Logins (recorded_login(); ADR 0034's
@@ -132,7 +155,7 @@ the Drops the same way, keeping their figures (no run, round, orient or unpark c
 Output, one JSON object (schema 1; --compact for one line):
   schema, today, scan {today, vault, deadlineHit, vaultErrors (a count)},
   counts {gradeable, graded, ranked, orient, drop, held, ungraded, invalid, skipped, runs, decisions, decisionMinutes,
-          unpark, offers, warnings},
+          unpark, offers, terms, warnings},
   tasks[]     {slug, note, title, home, projects[], standing, grade, agentGrade, raised[] {from, to, why}, shape, repo,
                root, size, agentMinutes, decisions[] {question, recommendation, options[] (the recommendation first),
                confidence, why, fork?, goal?, stakes[]?} (his only), decidedForYou[] {question, recommendation,
@@ -158,6 +181,8 @@ Output, one JSON object (schema 1; --compact for one line):
                at most snoozed_ready (a missing snoozed_ready: date only);
   drop[]      {slug, note, home, reason, of (null for stale), why}: the confident Drops, by slug, which
                `estate-dispatch.py drop --rank` writes;
+  terms[]     {slug, decision (its 1-based place in the grade), question, terms[] (in order of first use)}: one row per
+               decision of his with any term (The term check), by slug then decision; never in warnings[];
   skipped[]   {slug, why, reason?, note?} (reason and note on an `unreadable` one: the scan's why and the note's
                vault path), ungraded[] {slug, home, why: "no grade"}, invalid[] {slug, home, errors[]}, by slug;
   warnings[]  one line each, in the order found.
@@ -259,6 +284,29 @@ DROP_STAKES = {
     "Keep it": "Keeps it open and graded as it stands; a later pass drops it only on new evidence",
 }
 DROP_GOAL = "Keeps your task lists to work you still want, without losing a task you would keep (ADR 0077)."
+# The term check (the docstring's paragraph of that name; readiness-grade.md § Each decision, **Plain words, whether
+# before how.**): a word straight after a lead, bare, and in neither the task's title nor its project's glossary may
+# come from a note Lachy has not read. Outside the tunable constants, so § The ranking's table never names them.
+TERM_LEADS = ("the", "his")
+# A word after the candidate that leaves it bare: function words only (closed set).
+TERM_FOLLOWERS = frozenset("""
+    and or but nor of to in on at for with from by as into onto over under about after before between than that which
+    who whom whose what where when while if so then is are was were be been being has have had do does did should
+    would could can will may might must shall not now only yet also too
+""".split())
+# Words plain wherever they stand: the Framing's, the estate's units, and stand-ins for a noun already said.
+PLAIN_WORDS = frozenset(
+    "answer option question recommendation pick goal gain stake cost quality robustness speed time call".split()
+    + "task project work week day run plan note code change way".split()
+    + "same other first next last one rest whole".split())
+TERM_MIN = 3
+TERM_TOKEN = re.compile(r"[A-Za-z]+(?:[-'’][A-Za-z]+)*['’]?|\d+|[^\sA-Za-z\d]")
+# A glossary is the bold spans of a CONTEXT.md, read block by block (a list item, a paragraph or a heading), with fenced
+# blocks and inline code cut first, so an unpaired `**` (a bare glob) pairs nothing outside its own block.
+GLOSSARY_FENCE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n.*?^[ \t]*\1[^\n]*$", re.M | re.S)
+GLOSSARY_CODE = re.compile(r"`[^`\n]*`")
+GLOSSARY_BLOCK = re.compile(r"\n[ \t]*\n|\n(?=[ \t]*(?:[-*+]|\d+[.)])[ \t]|[ \t]*#)")
+GLOSSARY_BOLD = re.compile(r"\*\*(?=\S)(.+?)(?<=\S)\*\*", re.S)
 
 
 def fail(code, reason):
@@ -409,6 +457,92 @@ def drop_decision(drop, cause=None, recommend=DROP_OPTIONS[0]):
             "why": why, "goal": DROP_GOAL, "stakes": [DROP_STAKES[o] for o in options]}
 
 
+# ---- the term check (the docstring's paragraph of that name) -------------------------------------------------------
+
+def term_norm(tok):
+    """A word token lower-cased, a possessive `'s` (or `’s`) cut and a trailing apostrophe stripped."""
+    w = tok.lower()
+    if w.endswith(("'s", "’s")):
+        w = w[:-2]
+    return w.rstrip("'’")
+
+
+def term_forms(w):
+    """A normalised word's forms: itself, each part of a hyphenated one, and each of those less one trailing `s`."""
+    parts = [w] + (w.split("-") if "-" in w else [])
+    return {f for p in parts for f in (p, p[:-1] if p.endswith("s") else p) if f}
+
+
+def words_of(text):
+    """The union of term_forms over a text's word tokens."""
+    out = set()
+    for tok in TERM_TOKEN.findall(text or ""):
+        if tok[0].isalpha():
+            out |= term_forms(term_norm(tok))
+    return out
+
+
+def glossary_words(text):
+    """Every word of every bold span of a glossary (a CONTEXT.md read whole): fenced blocks and inline code cut, then
+    the text split into blocks (a list item, a paragraph or a heading), and inside each block `**` paired non-greedily
+    across its lines, the opening one followed and the closing one preceded by a non-space."""
+    text = GLOSSARY_CODE.sub(" ", GLOSSARY_FENCE.sub("", text or ""))
+    out = set()
+    for block in GLOSSARY_BLOCK.split(text):
+        for m in GLOSSARY_BOLD.finditer(block):
+            out |= words_of(m.group(1))
+    return out
+
+
+def _held(w, words):
+    """True when w, or w less one trailing `s`, is in words; a hyphenated w when each of its parts is."""
+    if w in words or (w.endswith("s") and w[:-1] in words):
+        return True
+    parts = [p for p in w.split("-") if p]
+    return len(parts) > 1 and all(_held(p, words) for p in parts)
+
+
+def unexplained(texts, vocab):
+    """The terms of one decision's texts, in order of first use (the docstring's The term check). Each text is
+    walked token by token, carrying what is introduced across texts: a word not straight after a TERM_LEADS word (any
+    case) introduces itself and its forms; a word straight after one is a term when it starts lower-case, has at least
+    TERM_MIN letters, is held by none of what is introduced, the forms of what is flagged, vocab and PLAIN_WORDS (each
+    read by _held), and is bare (the next token is punctuation, the end of its text, a TERM_FOLLOWERS word, or a
+    lower-case word ending in `ed`). A word after a lead that is not a term neither flags nor introduces."""
+    known = set(vocab) | PLAIN_WORDS
+    intro, flagged, terms = set(), set(), []
+    for text in texts:
+        toks = TERM_TOKEN.findall(text or "")
+        for i, tok in enumerate(toks):
+            if not tok[0].isalpha():
+                continue
+            w = term_norm(tok)
+            prev = toks[i - 1] if i else None
+            if prev is None or prev.lower() not in TERM_LEADS:
+                intro |= term_forms(w)
+                continue
+            if not tok[0].islower() or sum(c.isalpha() for c in w) < TERM_MIN or _held(w, flagged) \
+                    or _held(w, intro) or _held(w, known):
+                continue
+            nxt = toks[i + 1] if i + 1 < len(toks) else None
+            if nxt is None or not nxt[0].isalnum() or nxt.lower() in TERM_FOLLOWERS \
+                    or (nxt[0].islower() and nxt.lower().endswith("ed")):
+                terms.append(w)
+                flagged |= term_forms(w)
+    return terms
+
+
+def decision_texts(d):
+    """A decision as Lachy reads it (asking.md § 6; estate-dispatch.py's framing() and Rounds.options): the question,
+    the goal, then each option in the ranker's order (the recommendation first), each followed by its stakes line, the
+    first also by the why."""
+    stakes = d.get("stakes") or []
+    out = [d["question"], d.get("goal")]
+    for i, o in enumerate(d["options"]):
+        out += [o, stakes[i] if i < len(stakes) else None] + ([d.get("why")] if i == 0 else [])
+    return [t for t in out if t]
+
+
 def parse_date(raw, flag):
     try:
         if not ISO_DATE.fullmatch(raw):
@@ -466,6 +600,8 @@ class Ranker:
         self._vault = None
         self._reach = {}
         self._test_logins = None
+        self._glossary = {}
+        self.term_rows = []
 
     def warn(self, line):
         self.warnings.append(line)
@@ -776,6 +912,13 @@ class Ranker:
                "gates": [k for k in GATE_KINDS if k in kinds], "eyeCheck": eye, "why": text(e.get("why"))}
         if drop is not None:
             out["drop"] = drop
+        if final in DECISION_MINUTES:  # the term check: his decisions as asked, after the backstop, on a valid task
+            vocab = words_of(self.tasks[slug].get("title")) | self.glossary(self.home[slug])
+            for d in his:
+                terms = unexplained(decision_texts(d), vocab)
+                if terms:
+                    self.term_rows.append({"slug": slug, "decision": d["_k"], "question": d["question"],
+                                           "terms": terms})
         return out, [], warns
 
     def drop_of(self, slug, grade, raw, errs, warns):
@@ -827,6 +970,26 @@ class Ranker:
                                  % (slug, d["_k"], kind, hits[kind][0]["word"], kind))
                     d["owner"] = "yours"
                     break
+
+    def glossary(self, project):
+        """The words of a home project's glossary (glossary_words), cached by project name: the CONTEXT.md at the
+        root of each str entry of the row's `repos`, expanded with os.path.expanduser and read only when absolute, as
+        one text (utf-8, undecodable bytes replaced); an OSError, a directory of that name included, gives no words.
+        Two repos give the union."""
+        name = project.get("name")
+        if name not in self._glossary:
+            words = set()
+            for repo in project.get("repos") or []:
+                path = os.path.expanduser(repo) if isinstance(repo, str) else None
+                if not path or not os.path.isabs(path):
+                    continue
+                try:
+                    with open(os.path.join(path, "CONTEXT.md"), encoding="utf-8", errors="replace") as fh:
+                        words |= glossary_words(fh.read())
+                except OSError:
+                    continue
+            self._glossary[name] = words
+        return self._glossary[name]
 
     # ---- the sign-off reading (p48-3, ADR 0034's 2026-11-20 amendment) ---------------------------------------------
 
@@ -1234,9 +1397,11 @@ class Ranker:
                        "orient": len(orient_rows), "drop": len(drop_rows), "held": sum(1 for t in tasks if t["blockedBy"]),
                        "ungraded": len(ungraded), "invalid": len(invalid), "skipped": len(skipped), "runs": len(runs),
                        "decisions": len(decisions), "decisionMinutes": total, "unpark": len(unpark),
-                       "offers": sum(1 for u in unpark if u["offer"]), "warnings": len(self.warnings)},
+                       "offers": sum(1 for u in unpark if u["offer"]), "terms": len(self.term_rows),
+                       "warnings": len(self.warnings)},
             "tasks": tasks, "runs": runs, "decisions": decisions, "orient": orient, "unpark": unpark, "drop": drop,
-            "skipped": skipped, "ungraded": ungraded, "invalid": invalid, "warnings": list(self.warnings),
+            "terms": list(self.term_rows), "skipped": skipped, "ungraded": ungraded, "invalid": invalid,
+            "warnings": list(self.warnings),
         }
 
 

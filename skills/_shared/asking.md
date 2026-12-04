@@ -45,7 +45,7 @@ Every call you make for him is written down, never made silently:
 
 A question of his carries five things, in this order:
 
-1. **Plain words**: what the question is about, with no jargon.
+1. **Plain words**: what the question is about, with no jargon; a term he has not met is said in full the first time.
 2. **The goal**: how the fork ties to the project's goal.
 3. **Gains and costs**: what each option gains and costs, in quality, robustness, his time and speed.
 4. **The pick**: your recommendation, measured against his priorities (§ 4).
@@ -60,7 +60,7 @@ autonomy over his time, so a recommendation against either carries its reason in
 
 ## 5. In a grill
 
-- Ask only *yours*, one question at a time, each in the Framing, with a Note invited.
+- Ask only *yours*, one question at a time, each in the Framing, with a Note invited: first the one that could moot the rest.
 - Walk every *technical* and *priorities* branch yourself, from the code, the ADRs and CONTEXT.md, and show each in
   the grill as `Decided for you: <fork> → <call> (<owner>: <reason>)`, where he can overturn it.
 - End with the full Decided for you list, his overturns applied; an ADR the grill writes ends with its Decided for

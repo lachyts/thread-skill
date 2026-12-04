@@ -179,6 +179,19 @@ why, and the Note: `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3 and § 
 the same shape. orient-all asks a label over 40 characters behind a short numbered label, its full text in the
 option's description: keep labels short.
 
+**Plain words, whether before how.** At the Chorus orient of 1 Dec 2026, a Pre-flight asked how Thursday should weigh
+"the ring" against "his words", and Lachy had to ask what the ring was. Two rules follow from it. A term is
+said in full the first time it is used ("your Oura ring's morning read", never "the ring") when it is in neither the
+task's title nor its project's glossary (the CONTEXT.md of a repo the project declares), or when it comes from another
+project's record: the grader learns a note's words as it reads the note, and Lachy has not read that note. And a
+Grill's first decision is the one whose answer could make the rest moot: ask whether he wants the thing before how to
+tune it, and put a decision that matters only under one answer of an earlier decision after that decision. On 1 Dec
+three questions asked how Thursday should weigh the ring against his words, and his answer was "drop whatever
+machinery you have around that". The ranker checks the first rule only: each decision of his that may break it gets a
+row in its output's `terms[]` (estate-rank.py's header holds the rule). A row is never a block and changes no grade:
+the lead rewords a term Lachy has not met, leaves a plain word as it is, and ranks once more before anything logs or
+drops (schedule § 1.5 step 5; orient-all § 2 step 6).
+
 ## The raise
 
 ADR 0041: when the agent cannot recommend with confidence, the task's grade goes up. The ranker applies it in two
