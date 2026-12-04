@@ -590,8 +590,8 @@ ok "$(woke)" '[]' "C17b(3): … and W, only reserved, is not woken"
 wscen c17b-idle-leg
 wro ro; wt h1 ro huge; mkserial chain; mkt c1 chain open; leglease chain "$MIN_AGO"
 J=$(nx ro --dry-run)
-ok "$(q "$J" "$holds")" '{"h1":"trickle: 1 task on this Mac holds 3/12 GB and 2/16 cores: memory short for [[h1]] (16 GB, 2 cores)"}' \
-  "C17b(4): an idle Leg session makes the Mac non-empty: the 16 GB task waits (the session at the built-in)"
+ok "$(q "$J" 'd["start"]')|$(q "$J" "$W"'["floor"]')|$(q "$J" "$W"'["alwaysFits"]')" '["h1"]|{"cores":2.0,"mem_gb":9.0}|false' \
+  "C17b(4): an idle Leg session makes the Mac non-empty (no one task always fits), yet the idle rollout's 16 GB task starts at its floor, 12 GB less the session's 3 (p61-1)"
 
 # C17c: the fourth heavy task waits, naming memory, cores or both; the count can bind first
 wscen c17c-short
@@ -648,8 +648,8 @@ J=$(nx ro --dry-run)
 ok "$(q "$J" 'd["hold"][0]["reason"]')|$(q "$J" "$W"'["elsewhere"]')" "\"$H1D\"|{\"oth\":{\"cores\":2.0,\"mem_gb\":10.0}}" \
   "C17d: o1 stamped, its claim consumed before its slot-taken lands: it weighs the claim's 10 GB"
 
-# C17e: the weighted share keeps room for a reachable waiter, passes over an unreachable one, and keeps a waiting
-# Leg's room with held 0
+# C17e: the weighted share keeps room for a reachable waiter (an idle one at its floor, p61-1), passes over an
+# unreachable one holding a place, and keeps a waiting Leg's room with held 0
 wscen c17e-reserve
 wro ro; mkt r1 ro in_progress 'owner: lead-ro'; mkt r2 ro in_progress 'owner: lead-ro'; wt l1 ro light
 wro w; wt w1 w heavy
@@ -662,8 +662,13 @@ ok "$(woke)" '[]' "C17e(1): … and not woken (its room is not free yet)"
 mkserial chain; mkt c1 chain open; leglease chain "$MIN_AGO"
 wrec "w@2026-10-02T14:00:00+00:00@{\"mem_gb\": 10, \"cores\": 2}"
 J=$(nx ro --dry-run)
+ok "$(q "$J" "$holds")" '{"l1":"trickle: 3 tasks on this Mac hold 9/12 GB and 6/16 cores: memory short for [[l1]] (1.5 GB, 1 core), 1 kept for [[w]]"}' \
+  "C17e(2a): idle W at 10 GB, above the budget less a live chain's 3 GB floor, is reachable at its 9 GB floor (p61-1): the light caller waits"
+ok "$(q "$J" '['"$W"'["reserve"], '"$W"'["kept"]]')" '["w",{"w":{"cores":2.0,"mem_gb":3.0}}]' "C17e(2a): … W reserved at its floor, clamped to the 3 GB free"
+mkt w0 w in_progress 'owner: lead-w'; slot w w0 0.5 1
+J=$(nx ro --dry-run)
 ok "$(q "$J" '[d["start"], d["trickle"]["kept"], '"$W"'["reserve"]]')" '[["l1"],{},null]' \
-  "C17e(2): W at 10 GB, above the budget less a live chain's 3 GB floor: passed over, so the light caller starts"
+  "C17e(2b): W holding a place (w0 running) and above the budget less the chain's floor is passed over: the light caller starts"
 wscen c17e-leg
 wro ro; for i in 1 2 3 4; do mkt "p$i" ro in_progress 'owner: lead-ro'; slot ro "p$i" 1.5 1; done; wt p5 ro light
 mkserial a; mkt a1 a open; leglease a "$MIN_AGO"
@@ -814,5 +819,56 @@ print(json.dumps(bad))
 PY2
 )
 ok "$C17K" "[]" "C17k: the last slot-taken wins; past the byte cap only the tail is read (a torn first line skipped)"
+
+# C17l (p61-1): a rollout with nothing on the Mac contends for its first item at its floor, the budget less the chains'
+# floors, compared in every part: so a heavy rollout (26 Nov 2026: 5.9 of 6 cores beside a Leg session's 2) is reserved
+# and starts once the Mac drains to it, never passed over all day. Kind wide: 0.5 GB, 5.9 cores; the budget 12 GB, 6 cores.
+flip() { python3 -c 'import sys; p = sys.argv[1]; t = open(p).read(); open(p, "w").write(t.replace("status: " + sys.argv[2], "status: " + sys.argv[3], 1))' "$D/$1.md" "$2" "$3"; }
+WREC="w@2026-10-02T14:00:00+00:00@{\"mem_gb\": 0.5, \"cores\": 5.9}"
+wscen c17l-floor
+python3 "$TMP/wpeaks.py" "$THREAD_EVENTS_DIR" "$D" wide:0.5:5.9
+cap 4 "$MIN_AGO" '"budget": {"mem_gb": 12, "cores": 6}'
+mkserial chain; mkt c1 chain open; leglease chain "$MIN_AGO"
+wro oth; mkt o0 oth in_progress 'owner: lead-oth'; slot oth o0 1.5 1; wt l1 oth light
+wro w; wt w1 w wide; wt w2 w wide
+wrec "$WREC"
+J=$(nx oth)
+ok "$(q "$J" "$holds")" '{"l1":"trickle: 2 tasks on this Mac hold 4.5/12 GB and 3/6 cores: cores short for [[l1]] (1.5 GB, 1 core), 1 kept for [[w]]"}' \
+  "C17l(1): idle W (5.9 cores) beside a Leg session's 2 of 6 is reachable at its 4-core floor: oth's light l1 waits"
+ok "$(q "$J" '['"$W"'["reserve"], '"$W"'["kept"]]')|$(woke)" '["w",{"w":{"cores":3.0,"mem_gb":0.5}}]|[]' \
+  "C17l(1): … W reserved at its floor, clamped to the 3 cores free, and not woken"
+flip o0 in_progress done; wrec "$WREC"
+J=$(nx w --dry-run)
+ok "$(q "$J" 'd["start"]')|$(q "$J" "$W"'["floor"]')|$(q "$J" "$W"'["alwaysFits"]')" '["w1"]|{"cores":4.0,"mem_gb":0.5}|false' \
+  "C17l(2): once oth drains, W starts w1 at its floor (6 cores less the session's 2), past its 5.9-core Weight"
+ok "$(q "$J" "$holds")" '{"w2":"trickle: 2 tasks on this Mac hold 3.5/12 GB and 7.9/6 cores: cores short for [[w2]] (0.5 GB, 5.9 cores)"}' \
+  "C17l(2): … its next item weighs its whole Weight"
+flip o0 done in_progress; mkt w0 w in_progress 'owner: lead-w'; slot w w0 0.5 1; wrec "$WREC"
+J=$(nx oth --dry-run)
+ok "$(q "$J" '[d["start"], d["trickle"]["kept"], '"$W"'["reserve"]]')" '[["l1"],{},null]' \
+  "C17l(3): W holding a place (w0 running) is passed over as before: oth's l1 starts"
+flip w0 in_progress done; cap 4 "$MIN_AGO" '"budget": {"mem_gb": 12, "cores": 8}'; wrec "$WREC"
+J=$(nx oth --dry-run)
+ok "$(q "$J" "$W"'["reserve"]')|$(q "$J" "$holds")" '"w"|{"l1":"trickle: 2 tasks on this Mac hold 4.5/12 GB and 3/8 cores: cores short for [[l1]] (1.5 GB, 1 core), 1 kept for [[w]]"}' \
+  "C17l(4): at 8 cores W's whole Weight fits the budget less the session's floor: reserved as before"
+J=$(nx w --dry-run)
+ok "$(q "$J" "$W"'["floor"]')" null "C17l(4): … and W's own call reads no floor (it caps nothing)"
+wscen c17l-full
+python3 "$TMP/wpeaks.py" "$THREAD_EVENTS_DIR" "$D" wide:0.5:5.9
+cap 4 "$MIN_AGO" '"budget": {"mem_gb": 12, "cores": 6}'
+for c in ca cb cc; do mkserial $c; mkt ${c}1 $c open; leglease $c "$MIN_AGO"; done
+wro oth; mkt o0 oth in_progress 'owner: lead-oth'; slot oth o0 1.5 1; wt l1 oth light
+wro w; wt w1 w wide
+wrec "$WREC"
+J=$(nx oth)
+ok "$(q "$J" "$holds")|$(q "$J" "$W"'["reserve"]')|$(woke)" '{"l1":"trickle: 4 tasks on this Mac hold 10.5/12 GB and 7/6 cores: memory and cores short for [[l1]] (1.5 GB, 1 core), 1 kept for [[w]]"}|"w"|[]' \
+  "C17l-full(i): three sessions fill the 6 cores, so W's floor is 0 cores, compared and never skipped: with o0 holding a core W is reserved, never granted"
+flip o0 in_progress done
+J=$(nx oth)
+ok "$(q "$J" 'd["start"]')|$(woke)" '[]|[["w","oth"]]' "C17l-full(ii): o0 done, W's floor fits: W is granted and woken"
+ok "$(q "$J" "$holds")" '{"l1":"trickle: 3 tasks on this Mac hold 9/12 GB and 6/6 cores: cores short for [[l1]] (1.5 GB, 1 core), 1 kept for [[w]]"}' \
+  "C17l-full(ii): … its grant takes its whole Weight, so oth's own idle l1 (floor 1.5 GB, 0 cores) waits"
+J=$(nx w --dry-run)
+ok "$(q "$J" 'd["start"]')|$(q "$J" "$W"'["floor"]')" '["w1"]|{"cores":0.0,"mem_gb":0.5}' "C17l-full(iii): W's own call starts w1 at its floor"
 if [ "$fail" -eq 0 ]; then echo "reconcile-rollout-capacity: ALL PASS"; else echo "reconcile-rollout-capacity: FAILED"; fi
 exit "$fail"

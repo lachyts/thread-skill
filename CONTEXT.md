@@ -899,8 +899,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   kind `capacity` (or `quota`), never a **Rank wait**. While the reading carries
   a budget of memory and cores, a start fits by its **Weight** against it, with
   `capacity_max` as the hard count behind it and one task always fitting an
-  empty Mac (ADR 0083 d4, DfL 11, 13, 14; built by p53-4). _Avoid_: governor
-  (the mechanism), throttle.
+  empty Mac (ADR 0083 d4, DfL 11, 13, 14; built by p53-4); a rollout with
+  nothing running is always reachable for one start, at its floor (the budget
+  less the chains' floors; p61-1). _Avoid_: governor (the mechanism),
+  throttle.
 - **Strain** — what **Capacity** yields to: pressure on the Mac that running
   fewer tasks would lift. By day it is strain from anything, Lachy's own apps
   included, so the Mac stays his; while he is **Away** it is only the strain

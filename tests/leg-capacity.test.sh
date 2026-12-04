@@ -22,9 +22,10 @@
 #   L16 a Leg's session holds its own place against a lead waiting ahead of it, and waiting Legs with no claim take
 #       turns by their waiting records' `since` (then stem), so more Legs than places never stand still; a Leg that is
 #       not waiting, or has a claim, always counts
-#   L17 (p53-4) the budget admits a Leg's claim by its Weight: a need-0 claim is never held by it, an unreachable
-#       waiter is passed over, a reachable one keeps room, a chain alone always fits, the lease carries the claim's
-#       Weight while it is in progress and an idle session weighs the built-in; L13g-j the suite's runningWeight
+#   L17 (p53-4) the budget admits a Leg's claim by its Weight: a need-0 claim is never held by it, an idle parallel
+#       waiter is granted at its floor (p61-1), one holding a place and unreachable is passed over, a reachable one
+#       keeps room, a chain alone always fits, the lease carries the claim's Weight while it is in progress and an idle
+#       session weighs the built-in; L13g-j the suite's runningWeight
 # Temp vaults only; HOME, the lock dirs and the Run record are temp; --now and --session pinned. bash 3.2-compatible.
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
@@ -584,7 +585,9 @@ other() {
   printf '{"rollout": "other", "written_at": "%s", "by": "leg"%s}' "$NOW" "${4:+, $4}" > "$HOME/.config/thread/leases/other.json"
 }
 
-# L17a: the session alone and an unreachable parallel waiter W (10 GB > 12 less the session's 3) at the head
+# L17a: the session alone and an idle parallel waiter W (10 GB > 12 less the session's 3) at the head: granted at its
+# 9 GB floor (p61-1), so a claim beyond the session waits; once W holds a place, unreachable at its whole 10 GB, it is
+# passed over as before
 lscen l17a
 mkro t1 t2; lkind t1 w3; mkpar 0 0; cap 4 "$NOW" "$BUDGET"
 printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nparallel_ceiling: 8\n---\n\n## Queue\n\n- [[w1]]\n' > "$T/w.md"
@@ -593,9 +596,20 @@ leg begin --cwd "$F"
 wrecw "w@2026-10-20T09:00:00+00:00@{\"mem_gb\": 10, \"cores\": 2}"
 leg next; ok "$(q 'd["action"]')" claim "L17a: a 3 GB claim (need 0 beyond its session) is admitted, W ahead or not"
 sed -i.bak 's/^scope: w3$/scope: w5/' "$T/t1.md"; rm -f "$T/t1.md.bak"
-leg next; ok "$(q 'd["action"]')" claim "L17a: a 5 GB claim too: W, unreachable beside this chain's floor, is passed over"
+L17A="trickle: 1 task on this Mac holds 3/12 GB and 2/16 cores: memory short for [[t1]] (2 GB, 0 cores beyond its session), 1 kept for [[w]]"
+leg next
+ok "$(q 'd["action"]')|$(q 'd["kind"]')|$(q 'd["why"]')" "wait|capacity|$L17A" \
+  "L17a: a 5 GB claim waits: idle W fits at its 9 GB floor (12 less this chain's 3 GB session), so the share grants it"
+before=$(sums)
 leg claim --task t1
-ok "$rc|$(fm t1 owner)|$(WOKEN)" '0|leg-1|[]' "L17a: … the claim lands, and W is not woken"
+ok "$rc|$(WOKEN)|$(sums)" "3|[[\"w\",\"$RO\"]]|$before" "L17a: … the claim stands exit 3, nothing written to the notes, and W is woken"
+printf -- '---\ntags: [task]\nstatus: in_progress\nowner: lead-w\nrollout: "[[w]]"\n---\n' > "$T/w0.md"
+printf -- '- [[w0]]\n' >> "$T/w.md"
+printf '{"kind": "slot-taken", "rollout": "w", "task": "w0", "cap": {"away": false, "n": 4, "file": "missing", "weight": {"mem_gb": 0.5, "cores": 1}}}\n' >> "$THREAD_EVENTS_DIR/w.jsonl"
+wrecw "w@2026-10-20T09:00:00+00:00@{\"mem_gb\": 10, \"cores\": 2}"
+leg claim --task t1
+ok "$rc|$(fm t1 owner)|$(WOKEN)" '0|leg-1|[]' \
+  "L17a: once W holds a place (w0 running) it sorts behind the Leg and, unreachable at its whole 10 GB, is passed over: the claim lands"
 # L17b: a reachable W (8 GB) with a parallel task running: a need-0 claim goes in, a need-2 claim waits behind W
 lscen l17b
 mkro t1 t2; lkind t1 w3; mkpar 1 0; cap 4 "$NOW" "$BUDGET"
