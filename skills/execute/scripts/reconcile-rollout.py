@@ -2206,9 +2206,13 @@ SLOT_WEIGHTS_MAX_BYTES), else its consumed Trickle claim's `weight`, else WEIGHT
 alone at the built-in (_weights_of). A candidate's own is _weight's (`task_w` on its row, read before the trickle claim
 lock). The fair share is weighted (_fair_share_w over _waiters_w): it keeps room for the head waiter's next item where
 it kept a place, reserves a reachable head that does not fit (no wake), passes over one that needs a serial chain to
-end, and keeps a waiting Leg's need beyond its session weight-only, held 0. One task always fits: the caller's first item
-in launch order is admitted whatever its Weight while nothing is counted in its view, nothing of its own runs and the
-share kept nothing for another (or gave it the empty grant). The seeded revises step 1.2 launches take the room first,
+end unless it holds nothing on the Mac: an idle parallel rollout's first item is weighed at its floor (p61-1, _floor_w:
+its Weight capped at the budget less the chains' floors, compared in every part), so it is always reachable, a grant
+takes its whole Weight and a reserve its floor; and it keeps a waiting Leg's need beyond its session weight-only, held
+0. One task always fits: the caller's first item in launch order is admitted whatever its Weight while nothing is
+counted in its view, nothing of its own runs and the share kept nothing for another (or gave it the empty grant); else,
+while nothing of its own runs, that item is admitted once its floor fits (the Mac over the budget by its Weight less
+its floor until that one task ends). The seeded revises step 1.2 launches take the room first,
 in launch order, and each start fits on top of them (none once a revise took one task always fits). A row the weight
 holds stops the start loop as the count does and reads _budget_why's line under the same prefixes;
 `trickle.capacity.weight` reports the reading, the waiting record and the claims carry `weight`, idle-slots a `bound`
@@ -6208,21 +6212,37 @@ def _room_merge(*dicts) -> dict:
     return dict(sorted(out.items()))
 
 
-def _room_fits(used, add, limit) -> bool:
+def _room_fits(used, add, limit, every=False) -> bool:
     """Whether `add` fits on `used` within `limit`, per part, compared rounded to 2 places (so 8 x 1.5 and 10 x 1.2 fill
-    12 exactly). A part `add` does not take (0 or less) always fits: adding nothing never makes a part worse."""
-    return all(add[p] <= 0 or round(used[p] + add[p], 2) <= round(limit[p], 2) for p in WEIGHT_PARTS)
+    12 exactly). A part `add` does not take (0 or less) always fits: adding nothing never makes a part worse. With
+    `every` (an idle rollout's floor, p61-1, _floor_w) every part is compared, one `add` does not take included, so a
+    floor of 0 or below in a part fits only while `used` there is within `limit` less it."""
+    return all((not every and add[p] <= 0) or round(used[p] + add[p], 2) <= round(limit[p], 2) for p in WEIGHT_PARTS)
 
 
 def _room_clamp(w, room) -> dict:
-    """w per part, never more than what `room` has left and never below 0: what a reserve or one task always fits takes."""
-    return {p: round(min(w[p], max(0.0, room[p])), 2) for p in WEIGHT_PARTS}
+    """w per part, never more than what `room` has left and never below 0, a negative w included (a floor, _floor_w):
+    what a reserve or one task always fits takes."""
+    return {p: round(max(0.0, min(w[p], max(0.0, room[p]))), 2) for p in WEIGHT_PARTS}
 
 
-def _room_short(used, add, limit):
-    """The parts `add` does not fit (_room_fits' per-part rule) as the hold line words them: "memory", "cores" or
-    "memory and cores"; None when it fits."""
-    short = [WEIGHT_SHORT[p] for p in WEIGHT_PARTS if add[p] > 0 and round(used[p] + add[p], 2) > round(limit[p], 2)]
+def _floor_w(w, budget, others):
+    """An idle parallel rollout's floor (p61-1; away.md § Capacity, *An idle rollout's floor*): per part w capped at the
+    budget less `others` (the chains' floors in the view, _others_for's), round(min(w, budget - others), 2), never
+    clamped, so a part reads 0 or below where the chains' floors alone fill it. None when it caps nothing (w already
+    fits the budget less them in every part). A floor is compared in every part (_room_fits with `every`), so one of 0
+    or below admits only while what the Mac holds there is no more than the chains' floors."""
+    left = {p: round(budget[p] - others[p], 2) for p in WEIGHT_PARTS}
+    if all(round(w[p], 2) <= left[p] for p in WEIGHT_PARTS):
+        return None
+    return {p: round(min(w[p], left[p]), 2) for p in WEIGHT_PARTS}
+
+
+def _room_short(used, add, limit, every=False):
+    """The parts `add` does not fit (_room_fits' per-part rule, `every` as there) as the hold line words them: "memory",
+    "cores" or "memory and cores"; None when it fits."""
+    short = [WEIGHT_SHORT[p] for p in WEIGHT_PARTS
+             if (every or add[p] > 0) and round(used[p] + add[p], 2) > round(limit[p], 2)]
     return " and ".join(short) or None
 
 
@@ -7164,20 +7184,25 @@ def _others_for(name, floors, alone_since, since=None) -> dict:
     """others(X): the floors (_chain_floors) of every Leg chain in the view but X itself. For a Leg X (`since` its
     waiting record's), also leaving out each chain behind X in p44-2's order: one counted for its session alone whose
     waiting record's (since, lowercased stem) is later (`alone_since`, {stem lowercased: since}). So a contender is
-    reachable when others(X) is 0 (it starts alone once the Mac drains) or its whole Weight fits the budget less them."""
+    reachable when others(X) is 0 (it starts alone once the Mac drains), its whole Weight fits the budget less them, or
+    it is an idle parallel rollout (p61-1): it holds nothing on the Mac, so it contends at its floor, the budget less
+    them (_floor_w)."""
     key = name.lower()
     behind = {s for s, t in alone_since.items() if since is not None and (t, s) > (since, key)}
     return _room_sum(w for s, w in floors.items() if s.lower() != key and s.lower() not in behind)
 
 
-def _waiters_w(waiting_live, held_by, bare, floors, alone_since, exclude=()) -> list:
+def _waiters_w(waiting_live, held_by, bare, floors, alone_since, budget, exclude=()) -> list:
     """The weighted fair share's contenders for the live waiting records (p53-4; _waiters' weighted copy, used only
-    while the budget admits), each {name, held, served, since, demand, need, w, others, weightOnly}. w is the record's
-    `weight` (the Weight of its next item), else WEIGHT_BUILT_IN. A Leg counted for its session alone (`bare`, lowercased)
-    is a weight-only contender: demand 0, held 0 (its session already sits in every view's floor), need w less
-    WEIGHT_BUILT_IN per part (what its claim needs beyond its session), and none at all when that need is 0. Every other
-    record (a parallel lead's, a Leg with claims) asks its `want` places, each at its whole w, held its count
+    while the budget admits), each {name, held, served, since, demand, need, w, others, weightOnly, floor}. w is the
+    record's `weight` (the Weight of its next item), else WEIGHT_BUILT_IN. A Leg counted for its session alone (`bare`,
+    lowercased) is a weight-only contender: demand 0, held 0 (its session already sits in every view's floor), need w
+    less WEIGHT_BUILT_IN per part (what its claim needs beyond its session), and none at all when that need is 0. Every
+    other record (a parallel lead's, a Leg with claims) asks its `want` places, each at its whole w, held its count
     elsewhere. others is _others_for's (`floors` the view's chain floors; a Leg's own turn order from `alone_since`).
+    floor (p61-1) is an idle parallel rollout's: a record that is not weight-only, names no chain in the view and holds
+    nothing elsewhere (held 0) asks its first item at _floor_w(w, `budget`, others), its need and w still the whole
+    Weight; every other contender's floor is None, and so is one whose w already fits the budget less its others.
     `exclude` (lowercased stems) leaves records out: capacity_gate's chains behind it."""
     floor_keys = {s.lower() for s in floors}
     out = []
@@ -7186,14 +7211,17 @@ def _waiters_w(waiting_live, held_by, bare, floors, alone_since, exclude=()) -> 
             continue
         w = rec.get("weight") or dict(WEIGHT_BUILT_IN)
         others = _others_for(k, floors, alone_since, rec["since"] if k in floor_keys else None)
-        c = {"name": rec["name"], "served": rec["served"], "since": rec["since"], "w": w, "others": others}
+        c = {"name": rec["name"], "served": rec["served"], "since": rec["since"], "w": w, "others": others,
+             "floor": None}
         if k in bare:
             need = {p: round(max(0.0, w[p] - WEIGHT_BUILT_IN[p]), 2) for p in WEIGHT_PARTS}
             if not any(need[p] > 0 for p in WEIGHT_PARTS):
                 continue
             c.update(held=0, demand=0, need=need, weightOnly=True)
         else:
-            c.update(held=held_by.get(k, 0), demand=rec["want"], need=w, weightOnly=False)
+            held = held_by.get(k, 0)
+            c.update(held=held, demand=rec["want"], need=w, weightOnly=False,
+                     floor=_floor_w(w, budget, others) if k not in floor_keys and held == 0 else None)
         out.append(c)
     return out
 
@@ -7201,16 +7229,21 @@ def _waiters_w(waiting_live, held_by, bare, floors, alone_since, exclude=()) -> 
 def _fair_share_w(free, contenders, now, room, budget, empty, caller) -> dict:
     """The weighted fair share (p53-4; away.md § Capacity, *The budget admits*): `free` places and `room` (the budget less
     what the Mac holds in the caller's view) given out among `contenders` (_waiters_w's, plus the caller), each head in
-    _fair_share's key order (held, never-served first, served, since, lowercased name) among those still unmet. A head:
+    _fair_share's key order (held, never-served first, served, since, lowercased name) among those still unmet. A
+    contender's `floor` (p61-1, _waiters_w's; the caller's from `next`; absent reads None) is its idle first item's. A
+    head:
       1. `empty` (nothing counted in the caller's view) and no grant yet: granted whatever its Weight, taking what of its
-         need the room has (_room_clamp) and one place for a place contender (one task always fits, DfL 11);
+         need the room has (_room_clamp) and one place for a place contender (one task always fits, DfL 11); its floor
+         is dropped;
       2. a place contender with no place left: the caller stops the share; any other is skipped (the count holds it);
-      3. fits the room (_room_fits): granted, its need taken; a place contender takes a place, holds one more and reads
-         served now;
+      3. fits the room (_room_fits; one with a floor fits when its floor does, every part compared): granted, its need
+         (its whole Weight, a floor's too) taken and its floor dropped, so its later places ask the whole Weight; a
+         place contender takes a place, holds one more and reads served now;
       4. the caller: stops the share;
-      5. reachable (its others are 0, or its whole Weight fits the budget less them): reserved, keeping what of its need
-         the room has (and one place for a place contender), and the share stops;
-      6. else passed over: it waits for a serial chain to end, and the share goes on.
+      5. reachable (it has a floor, its others are 0, or its whole Weight fits the budget less them): reserved, keeping
+         what of its floor, else its need, the room has (and one place for a place contender), and the share stops;
+      6. else passed over (it has no floor: a Leg, or a parallel rollout holding a place): it waits for a serial chain
+         to end, and the share goes on.
     Returns {kept, keptW, keptNamed, reserve, woken, emptyTo}: kept {name: places} for the others (granted places, and a
     place contender's reserve as 1: slot_limit reads it), keptW {name: room} the room taken for the others, keptNamed
     kept plus 1 for each weight-only grant or reserve (the hold line's `<k> kept for`), reserve the reserved name (never
@@ -7255,8 +7288,10 @@ def _fair_share_w(free, contenders, now, room, budget, empty, caller) -> dict:
         c = min(heads, key=lambda c: (c["held"], (0,) if c["served"] is None else (1, c["served"]), c["since"],
                                       c["name"].lower()))
         mine, place = c["name"].lower() == me, not c["weightOnly"]
+        floor = c.get("floor")
         if empty and not granted and (not place or places > 0):
             grant(c, _room_clamp(c["need"], room))
+            c["floor"] = None
             empty_to = c["name"]
             continue
         if place and places <= 0:
@@ -7264,13 +7299,16 @@ def _fair_share_w(free, contenders, now, room, budget, empty, caller) -> dict:
                 break
             c["gone"] = True
             continue
-        if _room_fits(WEIGHT_ZERO, c["need"], room):
+        if _room_fits(WEIGHT_ZERO, floor, room, every=True) if floor is not None else \
+                _room_fits(WEIGHT_ZERO, c["need"], room):
             grant(c, c["need"])
+            c["floor"] = None
             continue
         if mine:
             break
-        if not any(c["others"][p] > 0 for p in WEIGHT_PARTS) or _room_fits(c["others"], c["w"], budget):
-            take(c, _room_clamp(c["need"], room))
+        if floor is not None or not any(c["others"][p] > 0 for p in WEIGHT_PARTS) \
+                or _room_fits(c["others"], c["w"], budget):
+            take(c, _room_clamp(floor or c["need"], room))
             if place:
                 kept[c["name"]] = kept.get(c["name"], 0) + 1
                 places -= 1
@@ -7366,8 +7404,10 @@ def capacity_gate(rollout_path, tasks_dir, now, mine, want, quota_env=None, read
     the claim is admitted whatever its Weight. Held, after the heat, the quota and the count: need_w above 0, one task
     always fits not applying, and need_w not fitting the room (kind `capacity`, why _budget_why's, `(<need> beyond its
     session)` while it holds its session). A claim whose need_w is 0 in both parts is never held by the weight.
-    `capacity` adds `weight`, {budget, count, running, elsewhere, mine, floors, kept, reserve, alwaysFits, short, why,
-    need}; the waiting record carries `weight`, and wakes go to the names granted, never to the one reserved.
+    `capacity` adds `weight`, {budget, count, running, elsewhere, mine, floors, kept, reserve, alwaysFits, floor, short,
+    why, need}, `floor` always null (a Leg has no idle floor, p61-1: its session keeps its own; the parallel waiters it
+    contends with do, _waiters_w); the waiting record carries `weight`, and wakes go to the names granted, never to the
+    one reserved.
 
     write(mode) rewrites the Trickle claims file from this same read (the caller holds the trickle claim lock), every
     other entry kept as the judges keep it and this chain's own wake dropped (consumed), with one wake per rollout
@@ -7455,7 +7495,7 @@ def capacity_gate(rollout_path, tasks_dir, now, mine, want, quota_env=None, read
             if not mine:
                 alone_since[stem.lower()] = my_since
         waiters_w = _waiters_w(waiting_live, held_by, {s.lower() for s in unclaimed - behind}, floors, alone_since,
-                               exclude={s.lower() for s in behind})
+                               budget, exclude={s.lower() for s in behind})
         room0 = _room_sub(_room_sub(budget, elsewhere_wt), placed_w)
         # One task always fits this claim with nothing counted elsewhere in this view and no claim of its own (its own
         # session is its own place); the share's empty grant only on a Mac this chain's session does not hold either,
@@ -7498,7 +7538,7 @@ def capacity_gate(rollout_path, tasks_dir, now, mine, want, quota_env=None, read
             "budget": budget, "count": cap, "running": held_w, "elsewhere": elsewhere_w, "mine": placed_w,
             "floors": dict(sorted(floors.items())), "kept": share["keptW"], "reserve": share["reserve"],
             "alwaysFits": bool(always and short is not None and any(need_w[p] > 0 for p in WEIGHT_PARTS)),
-            "short": short if weight_why is not None else None, "why": weight_why, "need": need_w}
+            "floor": None, "short": short if weight_why is not None else None, "why": weight_why, "need": need_w}
 
     def write(mode):
         if not writable:
@@ -8226,11 +8266,14 @@ def cmd_next(args) -> int:
     the Weight elsewhere and the room kept on top of those revises (else it stops the loop, `slot_held` as the count's
     stop, the row named by _budget_why's line), and the reported `slotLimit` is used + rev_go while revises exist, one
     task always fits the first item in launch order on an empty Mac when nothing is kept for another (a revise that
-    takes it leaves no start room), the claims and the waiting record carry `weight` (the record the first held
-    item's in step 1.2's launch order), wakes go to the names granted (never the one reserved), idle-slots adds
-    `bound` (and on `count`, `fits`: whether the row the loop stopped on at the count fit the budget, p57-5), and
-    `trickle.capacity` is a copy carrying `weight` {budget, count, running, elsewhere, mine, floors, kept, reserve,
-    alwaysFits, short, why}, `running` and `mine` counting the revises rev_go admits."""
+    takes it leaves no start room), else, while nothing of this rollout runs, that first item is admitted once its
+    floor fits (p61-1, _floor_w: its Weight capped at the budget less the chains' floors, every part compared; its
+    hold line names its whole Weight and the floor's short parts), the claims and the waiting record carry `weight`
+    (the whole Weight; the record the first held item's in step 1.2's launch order), wakes go to the names granted
+    (never the one reserved), idle-slots adds `bound` (and on `count`, `fits`: whether the row the loop stopped on at
+    the count fit the budget by its whole Weight, p57-5), and `trickle.capacity` is a copy carrying `weight` {budget,
+    count, running, elsewhere, mine, floors, kept, reserve, alwaysFits, floor, short, why}, `running` and `mine`
+    counting the revises rev_go admits and `floor` the floor the first item was admitted or held at, else null."""
     rollout_path = Path(os.path.expanduser(args.rollout))
     quota_login = getattr(args, "quota_login", None)
     if quota_login is not None and not args.dry_run:
@@ -8627,8 +8670,15 @@ def cmd_next(args) -> int:
     # Weight elsewhere (the notes', _weights_of, plus the live claims'), this rollout's own (each in_progress row at its
     # latest slot-taken `cap.weight`, else its own consumed claim's `weight`, else the built-in), the chains' floors and
     # the weighted contenders. `empty`: nothing counted in this view (notes, claims and every chain's session) and
-    # nothing of this rollout's own, the Mac one task always fits reads (DfL 11).
+    # nothing of this rollout's own, the Mac one task always fits reads (DfL 11). An idle rollout's floor (p61-1,
+    # _floor_w): while nothing of this rollout's own runs (`mine` 0, the in_progress rows less the race-held ones, as
+    # every other lead counts it), its first item in launch order is weighed at its Weight capped at the budget less
+    # the chains' floors in this view (`floored`), compared in every part; None when it caps nothing.
     share = {"kept": {}, "keptW": {}, "keptNamed": {}, "reserve": None, "woken": [], "emptyTo": None}
+
+    def floored(w):
+        return _floor_w(w, budget, floors_sum) if budget is not None and mine == 0 else None
+
     if budget is not None:
         sw_cache = {}
         notes_w = _weights_of(tasks_dir, walk, notes_elsewhere, leases, wts.get("consumed"), sw_cache)
@@ -8639,7 +8689,8 @@ def cmd_next(args) -> int:
                            or WEIGHT_BUILT_IN for r in in_progress)
         floors = _chain_floors(notes_elsewhere, walk)
         alone_since = {s.lower(): waiting_live[s.lower()]["since"] for s in unclaimed if s.lower() in waiting_live}
-        waiters_w = _waiters_w(waiting_live, held_by, {s.lower() for s in unclaimed}, floors, alone_since)
+        floors_sum = _room_sum(floors.values())
+        waiters_w = _waiters_w(waiting_live, held_by, {s.lower() for s in unclaimed}, floors, alone_since, budget)
         room_free = _room_sub(_room_sub(budget, elsewhere_wt), mine_w)
         empty = running_elsewhere == 0 and mine == 0
 
@@ -8647,7 +8698,8 @@ def cmd_next(args) -> int:
         """(slot_limit, kept, share) for this call, its own demand `demand` (0 contends nothing; the quota hold
         contends nothing either, p36-7, nor does a surface wait, P41-3: slot_limit 0). While the budget admits
         (p53-4) the weighted share (_fair_share_w) decides, this rollout asking at `first_w`, the Weight of its first
-        item in launch order; share is its result (else nothing kept)."""
+        item in launch order, and at its floor while nothing of its own runs (p61-1, `floored`); share is its result
+        (else nothing kept)."""
         kept_, share_ = {}, share
         if quota_on or sw_on:
             demand = 0
@@ -8661,7 +8713,7 @@ def cmd_next(args) -> int:
             fw = first_w or dict(WEIGHT_BUILT_IN)
             me = [{"name": rollout_path.stem, "held": mine, "served": my_served, "since": my_since,
                    "demand": demand, "need": fw, "w": fw, "others": dict(WEIGHT_ZERO),
-                   "weightOnly": False}] if demand > 0 else []
+                   "weightOnly": False, "floor": floored(fw)}] if demand > 0 else []
             share_ = _fair_share_w(free_places, waiters_w + me, now, room_free, budget, empty, rollout_path.stem)
             kept_ = share_["kept"]
         if heat["held"] or quota_on or sw_on:
@@ -8678,8 +8730,11 @@ def cmd_next(args) -> int:
     # The seeded revises go first in launch order (step 1.2 before step 1.3's starts), so while the budget admits
     # `rev_go_w` is the prefix of them admitted before any start, `rev_w` their Weight, `rev_bind` what held the first
     # revise outside it ("count" or "weight"), and `rev_always` whether the first one took one task always fits.
+    # `floor_seen` (p61-1): (the item, its floor) when the idle first item in launch order was admitted at its floor or
+    # the weight stopped it at its floor, else None.
     brk, always_ok, always_used = None, False, False
     rev_go_w, rev_w, rev_bind, rev_always = 0, dict(WEIGHT_ZERO), None, False
+    floor_seen = None
     if paused or pause_requested:
         slot_limit, kept, share = fair_limit(0)  # nothing of this rollout starts: every free place is the waiters'
         # A soft pause drains (ADR 0030 decision 5): nothing new starts or restarts; once nothing runs,
@@ -8763,7 +8818,8 @@ def cmd_next(args) -> int:
         # this rollout's own Weight, the seeded revises admitted ahead of it and this call's starts. One task always
         # fits (DfL 11): the first item in launch order is admitted whatever its Weight while nothing is counted in
         # this view, nothing of this rollout runs, and the share kept nothing for another (or gave this rollout the
-        # empty grant).
+        # empty grant). Else, while nothing of this rollout runs, that first item is admitted when its floor fits
+        # (p61-1, `floored`, every part compared): it then takes its whole Weight, so no later item has its floor.
         if budget is not None:
             room_starts = _room_sub(_room_sub(budget, elsewhere_wt), _room_sum(share["keptW"].values()))
             always_ok = empty and (not share["keptNamed"] or share["emptyTo"] == rollout_path.stem)
@@ -8775,32 +8831,46 @@ def cmd_next(args) -> int:
                     rev_bind = "count"
                     break
                 fit = _room_fits(_room_add(mine_w, rev_w), r["task_w"], room_starts)
+                by_floor = False
                 if not fit and not (i == 0 and always_ok):
-                    rev_bind = "weight"
-                    break
-                rev_always = rev_always or not fit
+                    fl = floored(r["task_w"]) if i == 0 else None
+                    if fl is not None:
+                        floor_seen = (r, fl)
+                    if fl is None or not _room_fits(_room_add(mine_w, rev_w), fl, room_starts, every=True):
+                        rev_bind = "weight"
+                        break
+                    by_floor = True
+                rev_always = rev_always or (not fit and not by_floor)
                 rev_w = _room_add(rev_w, r["task_w"])
                 rev_go_w += 1
             always_used = rev_always
 
         def fits_w(r):
-            """(fits, by one task always fits) for a pick under the budget; always (True, False) without one. A start
-            fits on top of the revises admitted ahead of it, and once a revise took one task always fits (the Mac
-            holds it alone) no start has room."""
+            """(fits, by one task always fits, floor) for a pick under the budget; always (True, False, None) without
+            one. A start fits on top of the revises admitted ahead of it, and once a revise took one task always fits
+            (the Mac holds it alone) no start has room. In order: its whole Weight fits; one task always fits; then,
+            for the first item in launch order (no start yet and no revise) while nothing of this rollout runs, its
+            floor (p61-1, `floored`, every part compared), returned whether it fits or not so the hold line can name
+            it; None for every other pick, and when the floor caps nothing. Pure."""
             if budget is None:
-                return True, False
+                return True, False, None
             if rev_always:
-                return False, False
+                return False, False, None
             used_w = _room_add(_room_add(mine_w, rev_w), _room_sum(x["task_w"] for x in start))
             if _room_fits(used_w, r["task_w"], room_starts):
-                return True, False
-            return (True, True) if always_ok and not start and not revises else (False, False)
+                return True, False, None
+            if always_ok and not start and not revises:
+                return True, True, None
+            fl = floored(r["task_w"]) if not start and not revises else None
+            if fl is None:
+                return False, False, None
+            return _room_fits(used_w, fl, room_starts, every=True), False, fl
 
         def count_fit(r, count_ok):
             """At a stop (p57-5): on a count stop while the budget admits, whether r's Weight fit the budget, by the
-            budget and never by one task always fits; None on a weight stop or with no budget. A pure read: the
-            admission's own `fits_w` call above is skipped when the count holds."""
-            return fits_w(r) == (True, False) if budget is not None and not count_ok else None
+            budget and never by one task always fits or a floor (p61-1); None on a weight stop or with no budget. A
+            pure read: the admission's own `fits_w` call above is skipped when the count holds."""
+            return fits_w(r) == (True, False, None) if budget is not None and not count_ok else None
 
         if solo_started:
             holds += [(r, f"behind solo [[{solo_started['slug']}]]") for r in candidates]
@@ -8814,7 +8884,7 @@ def cmd_next(args) -> int:
                 if best["solo"]:
                     remaining.remove(best)
                     count_ok = mine + len(start) < slot_limit
-                    fit, by_always = fits_w(best) if count_ok else (False, False)
+                    fit, by_always, fl = fits_w(best) if count_ok else (False, False, None)
                     if not started and not start and count_ok and fit:
                         why = last.hold(best)  # its Slot found: the last starts may still hold it
                         if why:
@@ -8822,21 +8892,24 @@ def cmd_next(args) -> int:
                         else:
                             start.append(best)
                             always_used = always_used or by_always
+                            floor_seen = (best, fl) if fl is not None else floor_seen
                     elif not started and not start:
                         slot_held.append(best)  # nothing of this rollout runs: only the Mac-wide cap holds it
                         brk = (best, "count" if not count_ok else "weight", count_fit(best, count_ok))
+                        floor_seen = (best, fl) if fl is not None else floor_seen
                     else:
                         holds.append((best, f"solo: waits for {len(started) + len(start)} started task(s) "
                                             f"to merge or be set aside"))
                     holds += [(r, f"behind solo [[{best['slug']}]]") for r in remaining]
                     break
                 count_ok = mine + len(start) < slot_limit  # the ceiling binds through it: used <= mine, <= ceiling
-                fit, by_always = fits_w(best) if count_ok else (False, False)
+                fit, by_always, fl = fits_w(best) if count_ok else (False, False, None)
                 if not count_ok or not fit:
                     # A freed slot goes to a row above the head Solo task, or to that task, never to a row below
                     # it: those wait behind it, as status's Queued row says, and only the rest wait on a Slot. A row
                     # the weight holds stops the loop the same way (p53-4): no packing a lighter row around it.
                     brk = (best, "count" if not count_ok else "weight", count_fit(best, count_ok))
+                    floor_seen = (best, fl) if fl is not None else floor_seen
                     for r in remaining:
                         if solo_head is not None and r["rank"] > solo_head["rank"]:
                             holds.append((r, f"behind solo [[{solo_head['slug']}]]"))
@@ -8850,6 +8923,7 @@ def cmd_next(args) -> int:
                     continue
                 start.append(best)
                 always_used = always_used or by_always
+                floor_seen = (best, fl) if fl is not None else floor_seen
                 in_flight.update(best["files"])
     in_use = used + len(start)
     # Whichever binds first names the reason: the ceiling once this rollout fills it, else the Heat hold while the Mac
@@ -8866,17 +8940,24 @@ def cmd_next(args) -> int:
     start_base = _room_add(_room_add(mine_w, rev_w), _room_sum(r["task_w"] for r in start)) if budget is not None \
         else None
 
-    def weight_line(r, base, n):
-        """The weight's hold line for row (or revise) r on `base`, this rollout's Weight on the Mac before it."""
+    def weight_line(r, base, n, fl=None):
+        """The weight's hold line for row (or revise) r on `base`, this rollout's Weight on the Mac before it. With
+        `fl`, the floor r was compared at (p61-1), the short parts are the floor's, every part compared, as its
+        admission compared them; the line still names r's whole Weight."""
         held_ = _room_add(elsewhere_wt, base)
         kept_wt = _room_sum(share["keptW"].values())
-        return _budget_why(cap_prefix, n, held_, budget, _room_short(_room_add(held_, kept_wt), r["task_w"], budget),
-                           r["slug"], r["task_w"], share["keptNamed"])
+        short = _room_short(_room_add(held_, kept_wt), fl, budget, every=True) if fl is not None else \
+            _room_short(_room_add(held_, kept_wt), r["task_w"], budget)
+        return _budget_why(cap_prefix, n, held_, budget, short, r["slug"], r["task_w"], share["keptNamed"])
+
+    def floor_of(r):
+        """The floor r was admitted or held at (floor_seen, p61-1), else None."""
+        return floor_seen[1] if floor_seen is not None and floor_seen[0] is r else None
 
     slot_why = (f"ceiling: {in_use}/{ceiling} slots in use" if in_use >= ceiling else
                 f"{HEAT_PREFIX} the Mac is hot ({heat['name']})" if heat["held"] else
                 _quota_why(capacity) if quota_on else
-                weight_line(brk[0], start_base, running_elsewhere + mine + rev_go_w + len(start))
+                weight_line(brk[0], start_base, running_elsewhere + mine + rev_go_w + len(start), floor_of(brk[0]))
                 if budget is not None and brk is not None and brk[1] == "weight" else
                 f"{cap_prefix} {running_elsewhere + mine + len(start)}/{cap} tasks running on this Mac{kept_for}")
     holds += [(r, slot_why) for r in slot_held]
@@ -8969,11 +9050,13 @@ def cmd_next(args) -> int:
         elif rev_go < len(revises):
             held_item = revises[rev_go]
             if rev_bind == "weight":
-                held_line = weight_line(held_item, _room_add(mine_w, rev_w), running_elsewhere + mine + rev_go)
+                held_line = weight_line(held_item, _room_add(mine_w, rev_w), running_elsewhere + mine + rev_go,
+                                        floor_of(held_item))
         elif brk is not None:
             held_item = brk[0]
             if brk[1] == "weight":
-                held_line = weight_line(held_item, start_base, running_elsewhere + mine + rev_go + len(start))
+                held_line = weight_line(held_item, start_base, running_elsewhere + mine + rev_go + len(start),
+                                        floor_of(held_item))
         if revises:
             slot_limit = min(slot_limit, used + rev_go)
     want = min(want + len(revises) - rev_go, max(0, ceiling - (mine + len(start) + rev_go)))
@@ -9153,14 +9236,16 @@ def cmd_next(args) -> int:
     # trickle.capacity.weight (p53-4), only while the budget admits: the budget, the hard count, what the Mac holds after
     # the seeded revises step 1.2 launches and this call's starts (elsewhere plus this rollout's own, `mine`), the
     # chains' floors, the room the share keeps (keptW) and the one it reserves, whether one task always fits admitted an
-    # item past its Weight, and the first held item's weight line and its short parts (null when the count, or nothing,
-    # held it).
+    # item past its Weight, the floor (p61-1) the idle first item was admitted or held at (null otherwise: one task
+    # always fits admitted it, or the floor capped nothing), and the first held item's weight line and its short parts
+    # (null when the count, or nothing, held it).
     wblock = None
     if budget is not None:
         own_now = _room_add(_room_add(mine_w, rev_w), _room_sum(r["task_w"] for r in start))
         wblock = {"budget": budget, "count": cap, "running": _room_add(elsewhere_wt, own_now), "elsewhere": elsewhere_w,
                   "mine": own_now, "floors": dict(sorted(floors.items())), "kept": share["keptW"],
                   "reserve": share["reserve"], "alwaysFits": always_used,
+                  "floor": floor_seen[1] if floor_seen is not None else None,
                   "short": next((s for s in ("memory and cores", "memory", "cores")
                                  if held_line and f": {s} short for " in held_line), None),
                   "why": held_line}
@@ -10413,7 +10498,7 @@ def cmd_status(args) -> int:
             "budget": budget, "count": _count_cap(away, capacity),
             "running": _room_add(_room_sum(weights.values()), mine_w), "elsewhere": weights, "mine": mine_w,
             "floors": dict(sorted(_chain_floors(elsewhere, index).items())), "kept": {}, "reserve": None,
-            "alwaysFits": False, "short": None, "why": None}}
+            "alwaysFits": False, "floor": None, "short": None, "why": None}}
     trickle = {"away": away["away"], "file": away["file"], "why": away["why"],
                "limit": _count_cap(away, capacity) if in_force else away["limit"],
                "awayCap": _count_cap(away, capacity) if in_force else away["awayCap"], "until": away["until"],

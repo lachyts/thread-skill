@@ -27,7 +27,23 @@ while chains keep cycling; one heavier than the whole budget is reachable once n
 need beyond what its chain holds is 0 in both parts is never held by the weight; Legs keep p44-2's turns in the
 weighted view (the Mac can run over the budget by a later chain's 3 GB session until its turn); a Leg counted for its
 session alone holds 0 in the weighted share; and an idle Leg session weighs the built-in, never its last claim
-(parallel throughput is kept, and a heavy chain's next claim waits for its reserved turn and a drain). The Waiting
+(parallel throughput is kept, and a heavy chain's next claim waits for its reserved turn and a drain). p61-1
+(2026-12-05) overturns the first of these calls for a parallel rollout holding nothing on the Mac, on the task's
+Decided for you (ADR 0054: a rollout with nothing running gets a floor of one start), after a Live Visuals Lab rollout
+weighed at 5.9 cores started nothing for six hours on 26 Nov 2026 while Strain had halved the budget to 6 cores beside a
+Leg session's 2: such a rollout's first item contends at its floor, per part its Weight capped at the budget less the
+chains' floors in the view (never clamped, so a part may read 0 or below), compared in every part, so where it caps the
+Weight (a part of 0 or below included) it admits only while the Mac holds no more than the chains' floors there.
+It is always reachable: a share grant takes its whole Weight (so two idle rollouts are never granted on one floor), a
+reserve its floor, and the caller's own first item is admitted at its floor after its whole Weight and one task always
+fits; once it holds a place its next items weigh their whole Weight, and a rollout holding a place, or a Leg, is still
+passed over as above. Technical call made for Lachy, his to overturn: memory and cores are both capped so (the Mac runs
+over the budget by the Weight less the floor until that one task ends), as one task always fits already runs memory
+over the budget on an empty Mac (DfL 11), with Strain's memory freeze and suite stop the guard. Its finding on the
+Weight: the 5.9 cores are the verifier's parallel `node --test` peak, the upper quartile of the per-task Slot peaks,
+faithful to d4's "at its heaviest", and are kept; a sustained measure would be Chorus's writer's change, and the floor
+makes the Weight harmless for a rollout's first start. Its third question, whether a rollout held this long should say so
+on the Stage as a quiet line, needs no change: the wait is now bounded, and the hold line already names its reason. The Waiting
 list's room (`unfinished-rollout.py waiting`) reads the budget since p57-6: capacity_max as its count, its room also
 held to the budget less the Weights running (a place at the built-in each, one always on an empty Mac), and `next` the
 first unheld chain whose next Leg's Weight fits; `cap.n` stays C. d4's reading and tuning, and DfL 13's, built by p53-5:
