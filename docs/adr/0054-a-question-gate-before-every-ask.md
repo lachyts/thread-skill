@@ -93,7 +93,8 @@ unsigned gate, put on a standalone run only. p50-3 (ADR 0077) designed out close
 filed undated, their project decided, and a task short of the guard is left open, neither asked. p60-3 (ADR 0034) added
 schedule § 1.5's cited row: the month line, put once as the round's last question when a run looks set to cross it.
 p60-2 (ADR 0034) added repair § 3's cited row: a gate's sign-off question in its fixed shape, one per gate-pending task,
-which Chorus's Upkeep may answer for him.
+which Chorus's Upkeep may answer for him. p62-5 (Chorus's shared sitting) moved orient-all § 4's and § 5's anchors:
+their questions and Grill decisions are put as one run, a Board on the Chorus Stage, rows unchanged.
 
 | File | § | Anchor | Owner | Disposition | Task |
 | --- | --- | --- | --- | --- | --- |
@@ -115,8 +116,8 @@ which Chorus's Upkeep may answer for him.
 | skills/orient/reshuffle.md | R3 | `` Ask Lachy only the questions he owns `` | *yours* | cited | — |
 | skills/orient/reshuffle.md | R4 | `` Print the final disposition table and get a y/n `` | *yours* (ADR 0036) | cited | — |
 | skills/orient-all/SKILL.md | § 1 | `` ask one AskUserQuestion: "How many minutes can you give to decisions now?" `` | *yours* | cited | — |
-| skills/orient-all/SKILL.md | § 4 | `` Pass each `rounds.asks[i]` to AskUserQuestion's `questions` verbatim `` | *yours* | cited | — |
-| skills/orient-all/SKILL.md | § 5 | `` put its `decisions[]` to Lachy one at a time `` | *yours* | cited | — |
+| skills/orient-all/SKILL.md | § 4 | `` pass each `rounds.asks[i]` to AskUserQuestion's `questions` verbatim `` | *yours* | cited | — |
+| skills/orient-all/SKILL.md | § 5 | `` join § 4's run after its last `rounds.asks[]` question `` | *yours* | cited | — |
 | skills/orient-all/SKILL.md | § 7 | `` pass `plan.pickAsk` to AskUserQuestion's `questions` verbatim `` | *yours* | cited | — |
 | skills/orient-all/SKILL.md | § 9 | `` each AskUserQuestion call's questions, then the grill list `` | *yours* | cited | — |
 | skills/reflect/SKILL.md | § 1 | `` Several matches for a loose name: list them and ask which `` | *yours* | cited | — |

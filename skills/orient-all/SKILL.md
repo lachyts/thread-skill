@@ -56,7 +56,7 @@ itself when a router or `sed` reads it instead of the Skill tool rendering it) r
 ```
 /thread:orient-all                    # ask the budget, then the whole pass
 /thread:orient-all --budget 30        # the budget given: no budget question
-/thread:orient-all --dry-run          # the slate, the decision batch and the dispatch plan; nothing asked or written
+/thread:orient-all --dry-run          # the slate, the decision run and the dispatch plan; nothing asked or written
 /thread:orient-all --dry-run --budget 60
 ```
 
@@ -173,7 +173,8 @@ Print a glance, short lines, not a wall:
 - the warnings, and the ungraded and invalid tasks; `rounds.warnings[]` names each `orient:` key the scan could not
   read.
 
-The glance ends with each asked sign-off (`signOffs[]` with `ask: true`), immediately before § 4's first call:
+The glance ends with each asked sign-off (`signOffs[]` with `ask: true`), immediately before § 4's first call (on the
+Chorus Stage, its Board):
 
 - a line `[[<slug>]] in [[<rollout>]]: gated inputs awaiting your sign-off`;
 - its `gateText` verbatim: the whole `## Gated inputs (awaiting sign-off)` section, nested bullets kept;
@@ -182,20 +183,58 @@ The glance ends with each asked sign-off (`signOffs[]` with `ask: true`), immedi
 
 ### 4. The One-call round
 
-Pass each `rounds.asks[i]` to AskUserQuestion's `questions` verbatim, one call at a time. Before any call that holds
-a sign-off whose `gateText` was not printed since the last call, print it (and its bounce) again in that message:
-no sign-off is ever asked unseen (a gate is presented verbatim, repair § 3; ADR 0008). `index[]` maps each exact
-question text to its item, and each picked label to its full option text (`texts[]`). Every question here is his
-(`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 1): a sign-off is his authorisation (ADR 0008), a One call his by
-the grade (the grade ruled every other decision), and an Unpark offer his standing call; each question carries the
-Framing from the grade (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 6).
+**One run (the shared sitting).** This pass's decisions reach Lachy as one run of cards, prepared before the first
+card is shown: each `rounds.asks[]` question in order, then each `rounds.grill[]` task's `decisions[]` in order (§ 5).
+`rounds` builds each from the rank alone, so none waits on another's answer; what does, the pick list (§ 7, which
+`plan` builds from the recorded answers), is the second run, and § 6 step 2's sign-in list is his hands, not a
+decision. Read the shared sitting first, `~/repos/tools/chorus/skills/_sitting/SITTING.md` with the Read tool, its
+part **Every sitting** alone: its eight rules hold for the run, and on the Chorus Stage its § The Lead-in, § Showing a
+Board, § Nothing was shown and § A Board not answered too; its § An Ask, never a dead end and § The end are a
+Routine's, and this pass ends at § 8. Where it and this section differ, this section's line wins, and when it cannot
+be read this section alone holds. Nothing is recorded, signed or run between two cards: the answers are acted on once
+the run is answered (below). Every question in the run is his (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`
+§ 1): a sign-off is his authorisation (ADR 0008), a One call his by the grade (the grade ruled every other decision),
+and an Unpark offer his standing call; each question carries the Framing from the grade
+(`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 6), its Owner and its recommended answer, where it has one, first.
+
+**On the Chorus Stage** (`show_board` answers ToolSearch, `select:mcp__chorus__show_board`), the run is one `choice`
+Board titled `This pass's decisions`, every card written before it is shown; past 60 cards, the rest go on a second
+Board written with the first and shown as soon as the first's Send is in. `choice`, so a card he skips picks nothing:
+a skipped sign-off signs nothing, and a skipped decision stays undecided and reaches the next round. Each card, in
+the run's order:
+
+- `id` `c<n>`, n its place in the run from 1;
+- `item`: its question's text verbatim (a Grill decision's is § 5's), so `index[]` maps it as it maps a call's;
+- `rows`: first its Owner, `{label: "Owner", role: "kind", text: "Yours: <why>"}`, the why a sign-off's "your
+  authorisation (ADR 0008)", a One call's "your call: the grade ruled the rest" and an Unpark offer's "your standing
+  call (ADR 0041)" (a Grill decision's rows are § 5's);
+- `options`: its question's options in order, each its `label` and `description` verbatim, so the recommended one,
+  where there is one, comes first, marked ` (Recommended)`; then `{label: "In my words", asks_words: true}`;
+- a sign-off's `more`: `{label: "Gated inputs", text: <its gateText verbatim>}`, and a bounced one's
+  `{label: "Plan judge's feedback", text: <its bounce verbatim>}` too.
+
+The Lead-in (the shared sitting's § The Lead-in) says the Board holds this pass's decisions within the minutes he gave,
+that a pick is recorded into its task's note, a `Sign off` signs its task's gates and an Unpark answer moves its
+project, and that a card he skips waits for the next round. § 3's glance, printed immediately before, holds every
+asked sign-off's gates verbatim, so the Board puts none unseen. Where § Nothing was shown asks *Ready* / *Later*,
+*Ready* puts the run off the Stage's way, below; *Later*, there or after § A Board not answered, decides nothing on
+the Board: § 6 runs with what is decided, and § 8 names each card as waiting on his answer.
+
+**Off the Stage**, pass each `rounds.asks[i]` to AskUserQuestion's `questions` verbatim, one call straight after
+another, then § 5's Grill message, each in the Framing (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3).
+Between two calls comes nothing but this: before any call that holds a sign-off whose `gateText` was not printed
+since the last call, print it (and its bounce) again in that message: no sign-off is ever asked unseen (a gate is
+presented verbatim, repair § 3; ADR 0008). `index[]` maps each exact question text to its item, and each picked label
+to its full option text (`texts[]`).
 
 A big project's One calls, Grills, sign-offs and Unpark offer never reach this round (ADR 0061): `rounds` leaves them
 out, uncharged (a sign-off's `why` is `own session`, unless an unread status, a pause or a drain holds it first, as it
 would a small project's), and § 8 names each as waiting on that project's own session. A small task that waits on a
 big project's task is left out the same way, in `skipped[]` with its `ownSession`.
 
-Act on each answer as it lands:
+Act on the answers once the run is answered (the Board's Send; off the Stage, the last call's answer and the Grill
+message's reply), in the run's order. A card's pick maps to its full option text as a call's label does, and its words
+under `In my words` are his typed words:
 
 - **One call**: with `decision` the `rounds.oneCalls[]` entry's for the index entry's `slug`,
   `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py record --task <slug> --question <decision.question> --answer <the full option text, or his typed words> --recommended <decision.options[0]> [--fork <decision.fork>]`,
@@ -228,14 +267,29 @@ decided. Sign-offs are always asked, whatever the budget, a big project's aside.
 
 ### 5. Grill rounds
 
-Take each `rounds.grill[]` task in order and put its `decisions[]` to Lachy one at a time, in conversation, in the
-Framing (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3): the question, its `goal`, then each option with its
+Each `rounds.grill[]` task's `decisions[]` join § 4's run after its last `rounds.asks[]` question, in order, each in
+the Framing (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3): the question, its `goal`, then each option with its
 `stakes`, the recommendation first with its why, and last `What would make this wrong for you?`. They are only his
-decisions: the grade ruled the rest. Record each answer at once, `decision` the one just asked:
+decisions: the grade ruled the rest.
+
+- **On the Chorus Stage**, each is a card on § 4's Board: its `item` `[[<slug>]] <decision.question>`; its `rows` the
+  Owner, `{label: "Owner", role: "kind", text: "Yours: your call, the grade ruled the rest"}`, then
+  `{label: "Goal", text: <decision.goal>}` and `{label: "Note", text: "What would make this wrong for you?"}`; its
+  `options` `decision.options` in order, the first's label ending ` (Recommended)` and its description its `stakes`
+  line and ` Recommended: <decision.why>`, each other's its `stakes` line, then
+  `{label: "In my words", asks_words: true}`.
+- **Off the Stage**, they come in conversation, in one message straight after § 4's last call: every decision
+  numbered, each in the Framing, and his one reply answers them. A decision the reply leaves unanswered stays
+  undecided.
+
+Lachy's "stop" ends the rounds: typed to a call off the Stage, it ends the run there, and no call or Grill message
+after it is put; on the Board, a card he skips picks nothing. What it leaves unanswered stays undecided. Once the run
+is answered, record each answer, `decision` the one it answers:
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py record --task <slug> --question <decision.question> --answer <his words> --recommended <decision.options[0]> [--fork <decision.fork>]`,
 `--fork` exactly when the decision carries one, so an open fork answered here gets its `orient ruling:` line and is
-not asked again. His words go as he gave them: `record` folds their line breaks into spaces. Lachy's "stop" ends the
-rounds. A Grill task is decided only when every one of its decisions is answered.
+not asked again. His words go as he gave them (on the Board, the option he picked, its ` (Recommended)` cut, or his
+words under `In my words`): `record` folds their line breaks into spaces. A Grill task is decided only when every one
+of its decisions is answered.
 
 ### 6. Schedule
 
@@ -518,18 +572,19 @@ on the pick list, so `sessions` gets no `--open` or `--typed`. Then
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py decided-for-you --rank "$S/rank.json" --tasks <every plan.schedule[] member>`,
 with no `--write`, lists the calls the forks would write.
 
-It prints the slate (§ 3's glance), the decision batch (each AskUserQuestion call's questions, then the grill list,
+It prints the slate (§ 3's glance), the decision run as § 4 would put it, one run under one line
+`first run: <n> cards (<a> questions, <g> Grill decisions)` (each AskUserQuestion call's questions, then the grill list,
 each in the Framing of `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`), the Decided for you list and the dispatch
 plan: each batch's schedule args with the execute each would start or the chain each would list, then each item
 with its cwd and prompt, and for each item but a Leg item the rest of the `create_thread` call § 7 step 4.5 would
 make with no candidate (its `title`, `tldr` and `report_back: false`),
-and `left[]`, then the pick list (`plan.pick[]` and `plan.pickAsk`, printed, never asked).
+and `left[]`, then the pick list, the second run (`plan.pick[]` and `plan.pickAsk`, printed, never asked).
 
 It also prints one count line, `would drop: <N> (see $S/rank.json drop[])`, for the confident Drops § 2 step 8 would
 write.
 
 It asks nothing, the pick list included, and writes only under `$S`. It never runs `record`, `estate-dispatch.py log`, `estate-dispatch.py rank-stamp`, `decided-for-you --write`, `estate-dispatch.py drop`, `waits-on.py write`, `approve-gates`, `stamp-start`,
-`estate-rank.py snooze`, `unpark` or `kill`, a schedule fork, the sign-in pass (§ 6 step 2), `list_sessions`, `read_session`, `relay_session` or
+`estate-rank.py snooze`, `unpark` or `kill`, a schedule fork, the sign-in pass (§ 6 step 2), `show_board`, `list_sessions`, `read_session`, `relay_session` or
 `create_thread`.
 
 ## Don't
