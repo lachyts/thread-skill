@@ -11,7 +11,8 @@ Verbs:
       The area's Backlog, read at one instant: `read_at` (Melbourne time, microseconds, taken before the first read),
       one row per member, `projects[]` (each with its `repos:` and its `` Local: `<path>` `` lines, `local`, the two
       places B5 roots a parallel fork from), `excluded[]`, the declared trigger's read and `dispatch`, the weekly
-      reading its rows' dispatch marks come from. Writes nothing.
+      reading its rows' dispatch marks come from. With --json each row also carries `facts`, B3's re-derive (below).
+      Writes nothing.
   park --area <note> --task <t> --reason <r> [--today D]
       `status: parked`, a `parked-by: backlog-orient <D>` line just below `status:`, and the Notes line
       `- <D> parked by the Backlog orient: <r>`. A task the orient already parked is `[no-change]`. Also refused, by
@@ -92,6 +93,28 @@ null with no line; a file that cannot be read adds `error`, and marks no row. `p
 the `project`-tagged notes under the area folder, outside Archive/ and the excludes; `excluded[]` every note under the
 folder whose stem starts with an excluded name.
 
+A row's `facts` (p62-6, backlog.md § B3 *A carried row is re-derived*) are what a carried reason usually rests on, read
+today so a run never takes them from the last record's prose:
+  - `waitsOn`: each task the note depends on (`depends-on:`, then `blocked-by:`, by the line rules) or its body waits
+    on (reconcile-rollout.py's _entry_waits: `waits on [[x]]`, `waiting for [[x]]`, `until [[x]] …`, `once [[x]] …`),
+    once each, as {task, via (`depends-on`, `blocked-by` or `body`), status, landed}: _dep_status's (landed, why), its
+    tombstone fold included, over every note under Work/Tasks/ with Archive/ (a missing one reads `note not found`). A
+    link to a rollout note is no task: it goes to `rollouts`.
+  - `rollouts`: each rollout the row names (its `rollout:`, a body link to a `rollout`-tagged note, then the `rollout:`
+    of each waitsOn task not landed), once each, as {rollout, shape, status, chain, blockedBy, rows}. A serial note is
+    read through `leg.py status` (one subprocess per rollout per sweep, read-only): `chain` its chain state,
+    `blockedBy` its restart's, and `rows` each Queue row not done, deferred or other, as {task, state, status, held
+    (leg.py's), setAside (its summary, or null), waitsOn (its `depends-on:` and `blocked-by:` entries not landed, as
+    above, each `via` the key it came from), unsigned, gatesSigned, needsYou}. A parallel note carries its status only
+    (chain and blockedBy null, rows []). A note not found, or a leg.py read that fails, adds `error`.
+  - `dates`: the note's `scheduled:` and each body date after `no earlier than`, `not before`, `until`, `till`,
+    `window closes`, `window ends`, `closes` or `ends`, as {date, words, kind, passed}: kind `from` (`scheduled`, no
+    earlier than, not before) has passed once today (read_at's Melbourne date) reaches it, kind `until` once today is
+    after it.
+  - `unsigned` (each line of `## Gated inputs (awaiting sign-off)` that no `## Approved gates` line signs, by
+    _norm_gate), `gatesSigned` (approve-gates' `gates_signed:` stamp, or null) and `needsYou` (the first line of
+    `## Needs you`, or null): the evidence a wait on Lachy names. A note reconcile-rollout.py cannot read has none.
+
 The write verbs (park, reopen, obsolete, rehome, wait) refuse, exit 2 with the vault byte-identical: a missing note
 (none directly in Work/Tasks), an unparseable one (mend it first), one that is not a `task`, one tagged `thread` or
 `decisions`, a landed one (done, dropped or merged), one in flight, a held park, and an empty reason. Byte edits use
@@ -108,8 +131,10 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.dont_write_bytecode = True
@@ -118,6 +143,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 NEXT_ACTION_PY = os.path.join(HERE, "next-action.py")
 ESTATE_SCAN_PY = os.path.join(HERE, "estate-scan.py")
 RUN_RECORD_PY = os.path.join(HERE, "run_record.py")
+RECONCILE_ROLLOUT_PY = os.path.join(HERE, "..", "..", "execute", "scripts", "reconcile-rollout.py")
+LEG_PY = os.path.join(HERE, "..", "..", "execute", "scripts", "leg.py")
+LEG_TIMEOUT = 240                           # one `leg.py status` read (its surface re-check alone may take 60 s)
 VAULT_DEFAULT = "~/repos/obsidian"
 TASKS_DIR = os.path.join("Work", "Tasks")
 PROJECTS_DIR = os.path.join("Work", "Projects")
@@ -151,6 +179,13 @@ HEADING_RE = re.compile(r"^#{1,2}[ \t]")
 FENCE_RE = re.compile(r"^ {0,3}(?:```|~~~)")
 # A project note's `` Local: `<path>` `` line, the one schedule § 0 reads (serial-chains.py's LOCAL_RE).
 LOCAL_RE = re.compile(r"Local:\s*`(~?/[^`\n]*)`")
+# A row's facts (the header's `facts`): the dependency keys, a body date a reason rests on, and the leg.py row states
+# that hold nothing.
+DEP_KEYS = ("depends-on", "blocked-by")
+DATE_RE = re.compile(r"\b(no earlier than|not before|window closes|window ends|until|till|closes|ends)\s+(?:on\s+)?"
+                     r"(\d{4}-\d{2}-\d{2})\b", re.I)
+DATE_FROM = ("no earlier than", "not before")
+LEG_IDLE = ("done", "deferred", "other")
 
 
 class Refused(Exception):
@@ -379,6 +414,7 @@ class Member:
         self.rel = rel
         self.slug = os.path.basename(rel)[:-3]
         self.lines = lines
+        self.text = text
         f = fields_of(lines)
         self.fields = f
         self.status = unquote(f.get("status", "")).lower() or None
@@ -839,6 +875,164 @@ def dispatch_read():
     return named, {"reflection": last.get("reflection"), "until": last.get("until")}
 
 
+RO = None
+
+
+def load_rollout():
+    """reconcile-rollout.py as a module, loaded only by a --json sweep (the facts read its note rules)."""
+    global RO
+    if RO is None:
+        try:
+            RO = _load("thread_reconcile_rollout", RECONCILE_ROLLOUT_PY)
+        except SystemExit:
+            fail(3, "cannot load %s" % RECONCILE_ROLLOUT_PY)
+        except Exception as e:  # a broken install: one line, never a traceback
+            fail(3, "cannot load %s: %s" % (RECONCILE_ROLLOUT_PY, e))
+    return RO
+
+
+def body_of(text):
+    """A note's text after its frontmatter (all of it when there is none)."""
+    lines = text.split("\n")
+    if lines and lines[0] == "---":
+        for i in range(1, len(lines)):
+            if lines[i].strip() == "---":
+                return "\n".join(lines[i + 1:])
+    return text
+
+
+class Facts:
+    """The header's `facts` for each row: read once per sweep, a rollout's leg.py read once however many rows name it."""
+
+    def __init__(self, vault, today):
+        self.vault, self.today = vault, today
+        self.tasks = Path(vault.root, TASKS_DIR)
+        self.index = RO._walk_of(self.tasks).index
+        self.read, self.tagged = {}, {}
+
+    def note(self, slug):
+        entry = self.index.get(slug.lower())
+        return entry[1] if entry else None
+
+    def is_rollout(self, slug):
+        key = slug.lower()
+        if key not in self.tagged:
+            entry = self.index.get(key)
+            self.tagged[key] = entry is not None and "rollout" in line_tags(fm_lines(read_text(str(entry[0]))))
+        return self.tagged[key]
+
+    def wait(self, slug, via):
+        landed, why = RO._dep_status(slug, self.index)
+        return {"task": slug, "via": via, "status": why, "landed": landed}
+
+    def evidence(self, note):
+        """{unsigned, gatesSigned, needsYou}: the gate lines no `## Approved gates` line signs, the sign-off stamp, the
+        open question."""
+        if note is None:
+            return {"unsigned": [], "gatesSigned": None, "needsYou": None}
+
+        def bullets(heading):
+            return [re.sub(r"^[-*]\s+", "", x.strip()) for x in note.section_text(heading).split("\n") if x.strip()]
+        signed = {RO._norm_gate(x) for x in bullets(RO.APPROVED_GATES_SECTION)}
+        ask = bullets(RO.NEEDS_HUMAN_SECTION)
+        return {"unsigned": [g for g in bullets(RO.GATE_PENDING_SECTION) if RO._norm_gate(g) not in signed],
+                "gatesSigned": RO._scalar(note.get("gates_signed")) or None, "needsYou": ask[0] if ask else None}
+
+    def rollout(self, slug):
+        key = slug.lower()
+        if key in self.read:
+            return self.read[key]
+        entry = self.index.get(key)
+        if entry is None:
+            out = {"rollout": slug, "shape": None, "status": None, "chain": None, "blockedBy": None, "rows": [],
+                   "error": "note not found"}
+        else:
+            path, note = entry
+            shape = "serial" if RO._shape(note) == "serial" else "parallel"
+            out = {"rollout": path.stem, "shape": shape, "status": RO._status(note) or None, "chain": None,
+                   "blockedBy": None, "rows": []}
+            if shape == "serial":
+                self.chain(path, out)
+        self.read[key] = out
+        return out
+
+    def chain(self, path, out):
+        """leg.py status over the serial note: its chain state, its restart's blockedBy, and each row still to land."""
+        cmd = [sys.executable, LEG_PY, "status", "--rollout", str(path), "--tasks-dir", str(self.tasks),
+               "--vault", self.vault.root]
+        try:
+            r = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=LEG_TIMEOUT)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            out["error"] = "leg.py status: %s" % e
+            return
+        try:
+            got = json.loads(r.stdout)
+        except ValueError:
+            got = None
+        if r.returncode != 0 or not isinstance(got, dict):
+            tail = (r.stderr.strip().split("\n") or [""])[-1]
+            out["error"] = "leg.py status exit %d: %s" % (r.returncode, (got or {}).get("error") or tail)
+            return
+        out["chain"] = got.get("chain")
+        out["blockedBy"] = (got.get("restart") or {}).get("blockedBy")
+        for row in got.get("rows") or []:
+            if row.get("state") in LEG_IDLE or not isinstance(row.get("slug"), str):
+                continue
+            note = self.note(row["slug"])
+            deps, seen = [], set()
+            for key in DEP_KEYS if note is not None else ():
+                for slug in filter(None, map(RO._wikilink_slug, note.get_list(key))):
+                    if slug.casefold() not in seen:
+                        seen.add(slug.casefold())
+                        deps.append(self.wait(slug, key))
+            out["rows"].append({"task": row["slug"], "state": row.get("state"), "status": row.get("status"),
+                                "held": row.get("held"), "setAside": (row.get("setAside") or {}).get("summary"),
+                                "waitsOn": [d for d in deps if not d["landed"]], **self.evidence(note)})
+
+    def date(self, value, words, kind):
+        try:
+            day = datetime.date.fromisoformat(value)
+        except ValueError:
+            return None
+        return {"date": value, "words": words, "kind": kind,
+                "passed": self.today >= day if kind == "from" else self.today > day}
+
+    def of(self, m):
+        body = body_of(m.text)
+        waits, rollouts, seen = [], [], set()
+        names = [(n, k) for k in DEP_KEYS for n in link_names(fm_list(m.lines, k))]
+        names += [(n, "body") for n, _held in RO._entry_waits(body)]
+        for name, via in names:
+            if name.casefold() in seen:
+                continue
+            seen.add(name.casefold())
+            if self.is_rollout(name):
+                rollouts.append(name)
+            else:
+                waits.append(self.wait(name, via))
+        own = fm_list(m.lines, "rollout")
+        named = link_names(own[:1]) + list(filter(None, map(RO._wikilink_slug, BODY_LINK_RE.findall(body))))
+        rollouts = [n for n in named if self.is_rollout(n)] + rollouts
+        for w in waits:
+            dep = None if w["landed"] else self.note(RO._fold_unit(w["task"], self.index)[0])
+            link = RO._wikilink_slug(RO._scalar(dep.get("rollout"))) if dep is not None else None
+            if link:
+                rollouts.append(link)
+        dates = []
+        sched = re.match(r"(\d{4}-\d{2}-\d{2})", unquote(fields_of(m.lines).get("scheduled", "")))
+        if sched:
+            dates.append(self.date(sched.group(1), "scheduled", "from"))
+        for d in DATE_RE.finditer(body):
+            words = fold(d.group(1)).lower()
+            dates.append(self.date(d.group(2), words, "from" if words in DATE_FROM else "until"))
+        once = {}
+        for n in rollouts:
+            once.setdefault(n.casefold(), n)
+        return {"waitsOn": waits, "rollouts": [self.rollout(n) for n in once.values()],
+                "dates": [d for i, d in enumerate(dates) if d is not None and d not in dates[:i]],
+                **self.evidence(self.note(m.slug))}
+
+
 def cmd_sweep(vault, args):
     read_at = now_mel()
     area = Area(vault, args.area)
@@ -850,6 +1044,10 @@ def cmd_sweep(vault, args):
     urgent = {u.get("task") for u in trig.get("urgent") or []}
     stamped = set(trig.get("tasks") or [])
     named, dispatch = dispatch_read()
+    facts = None
+    if args.json:
+        load_rollout()
+        facts = Facts(vault, read_at.date())
     rows = []
     for rel, m in members.items():
         f = m.fields
@@ -862,6 +1060,8 @@ def cmd_sweep(vault, args):
                      "stamped": posix(rel) in stamped, "priority": unquote(f.get("priority", "")) or None,
                      "workDepth": unquote(f.get("work_depth", "")) or None, "phase": unquote(f.get("phase", "")) or None,
                      "dispatch": named.get(m.slug)})
+        if facts is not None:
+            rows[-1]["facts"] = facts.of(m)
     projects, excluded = [], []
     for rel, stem, lines, local in area.notes:
         if area.excluded(stem):
@@ -1057,7 +1257,8 @@ class Record:
 
 
 def link_key(target):
-    s = target.split("|", 1)[0].split("#", 1)[0].strip().replace("\\", "/").rsplit("/", 1)[-1]
+    """A link's target as a key: its leaf, folded; a table's alias-escaping backslash (`[[x\\|alias]]`) dropped."""
+    s = target.split("|", 1)[0].split("#", 1)[0].strip().rstrip("\\").replace("\\", "/").rsplit("/", 1)[-1]
     return (s[:-3] if s.lower().endswith(".md") else s).strip().casefold()
 
 

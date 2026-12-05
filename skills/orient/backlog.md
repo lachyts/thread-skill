@@ -47,7 +47,10 @@ R5.4. Never git or gh of its own.
    needs-you list holds), whether it is `unclear` (`rewrite`: a task taken out twice, ADR 0070 d6), whether the
    trigger's `urgent[]` or `tasks` name it, and `dispatch`: set when the latest weekly reading names it a dispatch
    candidate (ADR 0056 d5: three or more Sessions touched it, nothing merged, and no rollout ever queued it; the
-   sweep's top-level `dispatch` names that reading).
+   sweep's top-level `dispatch` names that reading). Each row also carries `facts`, read today for B3's re-derive:
+   each task it waits on or depends on with its status, each rollout it names with its `leg.py status` chain state,
+   blockedBy and rows still to land, each dated window or "no earlier than" date with whether it has passed, and its
+   unsigned gate lines, `gates_signed:` and open `## Needs you` question (the script's header holds the one copy).
 3. `projects[]` holds only the `project`-tagged notes under the area folder outside the excludes, and `excluded[]` the
    notes the excludes drop. A record note (tagged `backlog-orient`), a status log or a reference note is never in
    `projects[]`. orient § 2's slots, drift, placement, threads and related projects run over `projects[]` only.
@@ -82,6 +85,17 @@ R1 and R2 under `--backlog`. The item set is `sweep`'s rows, never a walk of the
     its files (Owner *technical*); with none, it stays a loose misfit and is listed;
   - **merge** — two tasks that are one change; the survivor keeps its path;
   - **unbundle** — a brain dump into new loose tasks with no `phase:`, named by `add-task.md`.
+- **A carried row is re-derived.** A disposition or reason copied from an earlier record (the Session lane and
+  misfits above all) is checked again against this run's `facts` for the row, never taken from that record's prose:
+  each task it waits on (`waitsOn`, landed or not), each rollout it names (`rollouts`: its chain state, `blockedBy`
+  and rows), each date it rests on (`dates`, passed or not). A reason those facts no longer bear out (a blocker
+  landed, a window passed, a gate signed) is dropped and the row is disposed afresh by the rules here. A row may read
+  `(carried from <date>)` only when this run read its facts and they still hold its reason.
+- **A wait on Lachy names its evidence.** A row that says something waits on him (a sign-off, a decision) names the
+  unsigned gate line (`unsigned`, the row's or a chain row's) or the open question (`needsYou`, or the record's
+  Questions waiting row). A chain whose set-aside gates are signed (no `unsigned` line left, or a `gatesSigned`
+  stamp) is never listed as waiting on a sign-off: its real hold is named instead, its row's `held` or unlanded
+  `waitsOn` with their status, or the chain's `blockedBy`.
 - **Not under `--backlog`:** no **Drop**, no move between phases, no new phase note, no rename and no pull-in rename
   (the Pulse keys a task by its path). Phase **retire** applies unchanged, by reshuffle R5.4.
 - **A dispatch row is batched**, alone when no other member fits it, and never parked: Sessions kept reading it and none

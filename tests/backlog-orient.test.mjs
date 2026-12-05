@@ -90,7 +90,7 @@ T('m-a', task('open', '["[[Website]]"]'))
 T('m-b', task('open', '["[[Website]]"]', '\nrollout: "[[website-rollout-2026-11-06]]"'))
 T('m-c', task('open', '["[[Website]]"]', '\nrollout: "[[website-rollout-2026-11-01]]"'))
 write(path.join(V, 'Work', 'Tasks', 'website-rollout-2026-11-06.md'),
-  fm('tags:\n  - task\n  - rollout\nstatus: open\nprojects: ["[[Website]]"]', '\n## Queue\n\n- [[m-a]]\n'))
+  fm('tags:\n  - task\n  - rollout\nstatus: open\nprojects: ["[[Website]]"]', '\n## Queue\n\n| # | Task |\n|---|---|\n| 1 | [[m-a\\|m-a]] |\n'))
 write(path.join(V, 'Work', 'Tasks', 'Archive', 'Rollouts', 'website-rollout-2026-11-01.md'),
   fm('tags:\n  - task\n  - rollout\nstatus: done\nprojects: ["[[Website]]"]', '\n## Queue\n\nNothing linked here.\n'))
 
@@ -269,6 +269,56 @@ test('(a4) sweep marks a row the latest attention line names in circling.dispatc
   assert.deepEqual(out.rows.filter((x) => x.dispatch).map((x) => [x.task, x.dispatch]), [['t-inline', { sessions: 4, questions: 1 }]])
   const none = sweep(c)
   assert.deepEqual([none.dispatch, none.rows.filter((x) => x.dispatch)], [{ reflection: null, until: null }, []], 'no record: no row is marked')
+})
+
+// ---- (a5) the facts a carried reason rests on (p62-6, B3's re-derive) ---------------------------------------------------
+test('(a5) sweep gives each row today\'s facts: a done blocker, a signed chain held by its dependency, a passed window', () => {
+  const c = copyVault('a5')
+  const W = (slug, lines, body) => write(tf(c, slug), fm(lines, `\n# ${slug}\n${body}\n`))
+  const CH = 'ser-rollout-2026-11-20'
+  const queue = ['dep-live', 'pub-signed', 'pub-open'].map((s, i) => `| ${i + 1} | [[${s}\\|${s}]] | \`cc-thread\` from \`/tmp/x\` | |`)
+  W(CH, 'tags:\n  - rollout\nstatus: open\nshape: serial\nprotocol_version: 5\nprojects: ["[[Website]]"]',
+    `\n## Queue\n\n| # | Task | Launch | Surfaces |\n|---|---|---|---|\n${queue.join('\n')}`)
+  const inChain = (status, more = '') => task(status, '["[[Website]]"]', `\nrollout: "[[${CH}]]"${more}`)
+  W('dep-live', inChain('blocked'), '\n## Blocker diagnosis\n\nThe deploy check fails.')
+  // pub-signed as approve-gates leaves a row it signs whole: in_progress, stamped, its awaiting section gone.
+  const SIGNED = '2026-11-25T11:44+11:00'
+  W('pub-signed', inChain('in_progress', `\ngates_signed: ${SIGNED}\ndepends-on:\n  - "[[dep-live]]"`),
+    '\n## Approved gates\n\n- irreversible: publish the post (approved 2026-11-25)')
+  W('pub-open', inChain('gate-pending', '\nblocked-by: ["[[dep-live]]"]'), '\n## Gated inputs (awaiting sign-off)\n\n- irreversible: send the newsletter')
+  W('x-chain', task('open', '["[[Website]]"]'), `\n## Notes\n\n- 2026-11-24 waits on [[${CH}]] for his publish sign-offs`)
+  W('x-table', task('open', '["[[Website]]"]'), `\n| Chain | Why |\n|---|---|\n| [[${CH}\\|the chain]] | publish |`)
+  W('x-blocker-done', task('open', '["[[Website]]"]', '\ndepends-on: ["[[t-done]]"]'), '\nWaits on [[c-chorus]] too.')
+  W('x-window', task('open', '["[[Website]]"]', '\nscheduled: 2020-01-10'),
+    '\nMeasure until 2020-01-31, then decide. No earlier than 2999-01-01.')
+  const before = snap(c.dir)
+  const rows = Object.fromEntries(sweep(c).rows.map((r) => [r.task, r.facts]))
+  assert.deepEqual(snap(c.dir), before, 'sweep wrote something')
+  const none = { waitsOn: [], rollouts: [], dates: [], unsigned: [], gatesSigned: null, needsYou: null }
+  assert.deepEqual(rows['t-inline'], none)
+  assert.deepEqual(rows['m-b'].rollouts, [{ rollout: 'website-rollout-2026-11-06', shape: 'parallel', status: 'open', chain: null,
+    blockedBy: null, rows: [] }])
+  assert.deepEqual(rows['x-blocker-done'].waitsOn, [{ task: 't-done', via: 'depends-on', status: 'done', landed: true },
+    { task: 'c-chorus', via: 'body', status: 'open', landed: false }], 'the blocker landed: the carried reason no longer holds')
+  const [chain] = rows['x-chain'].rollouts
+  assert.equal(rows['x-chain'].rollouts.length, 1)
+  assert.deepEqual([chain.rollout, chain.shape, chain.chain], [CH, 'serial', 'not-started'])
+  const live = (via) => [{ task: 'dep-live', via, status: 'blocked', landed: false }]
+  const aside = Object.fromEntries(chain.rows.map((r) => [r.task, [r.status, r.unsigned, r.waitsOn]]))
+  assert.deepEqual(aside, {
+    'dep-live': ['blocked', [], []],
+    'pub-signed': ['in_progress', [], live('depends-on')],
+    'pub-open': ['gate-pending', ['irreversible: send the newsletter'], live('blocked-by')],
+  })
+  const signed = chain.rows.find((r) => r.task === 'pub-signed')
+  assert.deepEqual([signed.state, signed.held, signed.gatesSigned, signed.unsigned, signed.setAside],
+    ['running', 'depends on [[dep-live]] (blocked)', SIGNED, [], null],
+    'a signed gate leaves no unsigned line: the chain is held by its blocked dependency, not a sign-off')
+  assert.deepEqual(rows['x-table'].rollouts, [chain], 'a rollout linked only in a table row, its alias escaped')
+  assert.deepEqual(rows['x-window'].dates, [
+    { date: '2020-01-10', words: 'scheduled', kind: 'from', passed: true },
+    { date: '2020-01-31', words: 'until', kind: 'until', passed: true },
+    { date: '2999-01-01', words: 'no earlier than', kind: 'from', passed: false }])
 })
 
 // ---- (b) park ---------------------------------------------------------------------------------------------------------
