@@ -6,6 +6,8 @@
 #        trailered commit of the task, never a later untrailered HEAD, [] when it committed nowhere, none with no
 #        leg_base)
 #   L1n  post-items reads a numbered item below the items mark, never a nested line or a ceremony step (P36-16)
+#   L1f  file-followup writes launch: and surfaces: (its --surface files, else its Leg's rows'), the launcher of another
+#        checkout's files, and serial-chains plan takes the follow-up with no REFUSE (p62-8, ADR 0074 d3)
 #   L1cv a serial chain's completion verify at Complete (ADR 0055): close refuses it undecided, writes its summary
 #        line, puts a red's fix task in the vault commit, refuses a bare YAML boolean, and leaves a note without the
 #        key byte-for-byte as before (completion-verify's own read of those values is
@@ -248,6 +250,30 @@ subst "$T/$RO.md" $'Rollout-specific items go here:\n' ''; leg post-items
 ok "$(q '"|".join(i["text"] for i in d["items"])')" "→ [[demo-followup-x]]: a pointer" \
    "L1n: without the items mark a numbered line (the ceremony's own steps) is no item"
 
+# ════ L1f: a follow-up carries its Leg's launch and surfaces, so the next schedule's S2 takes it (p62-8, ADR 0074 d3) ══
+scen l1f
+W="$S/workspaces"; O="$S/optimizer"; mkrepo "$W" https://github.com/o/w.git; mkrepo "$O" https://github.com/o/o.git
+LF="$S/launch-folders.json"; SC="$root/skills/_shared/scripts/serial-chains.py"
+printf '{"by_alias": {}, "plain_aliases": {"cc-slider": "%s", "cc-work": "%s"}}\n' "$O" "$W" > "$LF"
+mkro '' "t1~cc-work~$W~\`repo:$W//a.txt\`" "t2~cc-slider~$O~\`repo:$O//b.txt\`"; mkt t1; mkt t2
+hlog "Leg 1 began: leg-1 session s1 in cc-work from $W"; hclaim t1 1
+# fcase <label> <launch> <surfaces> [--surface <p>]... — files one follow-up, reads its note, then plans it alone
+fcase() {
+  leg file-followup --title "$1" --why w --launch-folders "$LF" "${@:4}"
+  local f; f=$(q 'd["followup"]')
+  ok "$rc|$(q 'd["launch"]')|$(q '",".join(d["surfaces"])')" "0|$2|$3" "L1f: $1: file-followup reports launch $2"
+  ok "$(fm "$f" launch)|$(python3 -c 'import re, sys
+t = open(sys.argv[1]).read().split("\n---\n", 1)[0]
+print(",".join(re.findall(r"^  - \"([^\"]+)\"$", t.split("\nsurfaces:\n", 1)[1] if "\nsurfaces:\n" in t else "", re.M)))' \
+     "$T/$f.md")" "$2|$3" "L1f: $1: … and its note carries launch: and surfaces:"
+  local po; po=$(python3 "$SC" plan --tasks "$f" --vault "$V" --launch-folders "$LF" 2>&1); local prc=$?
+  ok "$prc|$(printf '%s' "$po" | grep -c REFUSE)" "0|0" "L1f: $1: … and serial-chains plan takes it, no REFUSE"
+}
+fcase "Glossary in the workspace" cc-work "repo:$W//docs/glossary.md" --surface "$W/docs/glossary.md"
+hlog "Leg 1 closed: handoff to Leg 2 in cc-slider from $O" "Leg 2 began: leg-2 session s1 in cc-slider from $O"
+hclaim t2 2
+fcase "Guard in another checkout" cc-work "repo:$W//docs/guard.md" --surface "$W/docs/guard.md"
+fcase "No file named" cc-slider "repo:$O//b.txt"
 
 # ════ L1h: done's leg_head, the task's own newest trailered commit per checkout (ADR 0055) ═════════════════════════
 cscen l1h
