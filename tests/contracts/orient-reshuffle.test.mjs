@@ -249,9 +249,10 @@ test('R2 cuts one task per checkout before the gate (ADR 0074 d3) and the planne
 })
 
 test('control: each dropped piece fails its own key', () => {
-  const drop = (text, from) => { assert.ok(text.includes(from), `control setup: ${from}`); return text.replace(from, 'x') }
+  // Every occurrence goes: the planner prints its split remedy (D3_SPLIT) as well as stating it in its header.
+  const drop = (text, from) => { assert.ok(text.includes(from), `control setup: ${from}`); return text.replaceAll(from, 'x') }
   assert.deepEqual(oneCheckout(drop(reshuffle, '**One checkout per task** (ADR 0074 d3)'), adr0074, planner), ['pointer'])
-  assert.deepEqual(oneCheckout(drop(reshuffle, 'before R4\'s table is rendered'), adr0074, planner), ['split'])
+  assert.deepEqual(oneCheckout(drop(reshuffle, 'before R4\'s table is'), adr0074, planner), ['split'])
   assert.deepEqual(oneCheckout(drop(reshuffle, 'never a `touches:` entry'), adr0074, planner), ['read'])
   assert.deepEqual(oneCheckout(drop(reshuffle, '`claude` from `<checkout>`'), adr0074, planner), ['alias-less'])
   assert.deepEqual(oneCheckout(drop(reshuffle, 'says so in its body'), adr0074, planner), ['unknown'])
