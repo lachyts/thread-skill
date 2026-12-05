@@ -25,7 +25,7 @@ Until now, the rollout lane ran only work that converges on one repo, lands as a
 - **Serial-shaped:** unattended, but no PR per task, a shared surface, or an external tool or profile the lead lacks. Runs as a serial rollout. The P24 plan review settled how to read this (§ Build-grill rulings): a shared surface counts only alongside another failure, and an external publish is serial-shaped.
 - **Session lane:** work that needs Lachy present, or waits on a date.
 
-**Orient's child-agent batches retire.** Serial-shaped work always runs as a serial rollout. When its surfaces are disjoint, it runs as several chains side by side.
+**Orient's child-agent batches retire.** Serial-shaped work always runs as a serial rollout. When its surfaces are disjoint, it runs as several chains side by side. *(Amended by ADR 0087: a project orient spawns one idea-pass helper for its garden, and one more to record his picks; neither is a batch or runs a task.)*
 
 ## Considered options
 

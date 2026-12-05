@@ -435,9 +435,9 @@ for (const [rule, [rel, from, to]] of CONTROLS) {
 }
 
 test('control runtime: each of the three sites with its bare sentence back fails runtime alone', () => {
-  only(swap(FILES, ORIENT, 'orient spawns no child agents outside `--backlog`: ADR 0040', 'orient spawns no child agents: ADR 0040'), ['runtime'], 'boundary')
-  only(swap(FILES, ORIENT, 'orient spawns no child outside `--backlog` and writes no', 'orient spawns no child and writes no'), ['runtime'], '§ 8')
-  only(swap(FILES, README, 'orient spawns no child\nagents outside `--backlog` (ADR 0040', 'orient spawns no child\nagents (ADR 0040'), ['runtime'], 'README')
+  only(swap(FILES, ORIENT, 'orient spawns no child agents outside `--backlog`, save the', 'orient spawns no child agents, save the'), ['runtime'], 'boundary')
+  only(swap(FILES, ORIENT, 'orient spawns no child outside `--backlog`, save the garden', 'orient spawns no child, save the garden'), ['runtime'], '§ 8')
+  only(swap(FILES, README, 'agents outside `--backlog`, save the garden helper (ADR 0040', 'agents, save the garden helper (ADR 0040'), ['runtime'], 'README')
 })
 
 test('control questions: the re-stamp moved above the post-question round fails questions alone', () => {

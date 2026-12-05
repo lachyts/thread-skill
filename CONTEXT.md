@@ -269,6 +269,13 @@ through time, from attention to merged PRs. Terms only — no implementation.
   audit. It prints what is new since its own record, and the record moves on
   only once Lachy has passed those items at the gate, so it says what he has
   seen. The check owns its record (ADR 0036).
+- **Garden** — the folder of a project's folder note when it holds `ideas/ideas.md` (idea-pass's
+  shape). It is tended at a project orient by the idea-pass helper, and orient never reads an idea note.
+  Opt-out is `garden-orient: off` in its `AGENTS.md`; an `AGENTS.md` with no frontmatter takes part (ADR 0087).
+  _Avoid_: ideas folder, for the whole garden.
+- **Idea offer** — a live garden idea with no task, put on orient's ideas Board with three picks. The
+  idea's `tasks:` and the task's `ideas:` link a built one; a covered one is linked by its `tasks:` alone;
+  `idea-only: <date>` stops the offers. _Avoid_: idea task.
 - **Batch** — a parallel-safe cluster of open work (disjoint files/surfaces)
   that orient dispatched as child agents of its own session. Retired
   2026-10-19: serial-shaped work runs as a **Serial rollout**, with chains
@@ -501,7 +508,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   flight** and other **frozen** items (possibly landed, thread captures, decision tasks) are
   context only (schedule may still re-queue an in-flight task when a
   superseding rollout takes it over); **unstarted** phased work is movable; **loose** work is fully
-  open, including re-homing and pull-ins across projects. Defined in
+  open, including re-homing and pull-ins across projects; an **idea to build** (a `Build it now` pick on orient's
+  ideas Board, ADR 0087) is open like loose work, but never proposed for a drop, and is written, as a loose task
+  when nothing else places it, unless Lachy drops it at the gate or a task already covers it. Defined in
   `skills/orient/reshuffle.md` R1. _Avoid_: locked, pinned.
 
 ## Rollout structure

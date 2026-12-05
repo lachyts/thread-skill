@@ -108,10 +108,11 @@ function edit(text, from, to, anchor = null, file = '') {
 const o = (from, to, anchor = '### 3.5. The Priorities card') => ({ ...real, orient: edit(real.orient, from, to, anchor, ORIENT) })
 const r = (from, to, anchor) => ({ ...real, reshuffle: edit(real.reshuffle, from, to, anchor, RESHUFFLE) })
 
-// § 3.5, whole, moved to just before § 5: after § 4 instead of before it.
+// § 3.5, whole, moved to just before § 5: after § 4 instead of before it. § 3.6 (the ideas Board, ADR 0087) may sit
+// between § 3.5 and § 4, so § 3.5 need only be a whole section here; `order` still fails once it is after § 4.
 function after4(text) {
   const s35 = section(text, H35)
-  assert.ok(s35 && text.includes(`${s35}\n### 4. `) && text.includes('\n### 5. '), 'control: § 3.5 does not sit before § 4')
+  assert.ok(s35 && text.includes(`${s35}\n### `) && text.includes('\n### 5. '), 'control: § 3.5 is not a whole section')
   const cut = text.replace(`${s35}\n`, '')
   return cut.replace('\n### 5. ', `\n${s35}\n### 5. `)
 }
