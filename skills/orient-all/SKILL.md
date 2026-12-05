@@ -184,27 +184,34 @@ Chorus Stage, its Board):
 ### 4. The One-call round
 
 **One run (the shared sitting).** This pass's decisions reach Lachy as one run of cards, prepared before the first
-card is shown: each `rounds.asks[]` question in order, then each `rounds.grill[]` task's `decisions[]` in order (§ 5).
-`rounds` builds each from the rank alone, so none waits on another's answer; what does, the pick list (§ 7, which
-`plan` builds from the recorded answers), is the second run, and § 6 step 2's sign-in list is his hands, not a
+card is shown: each `rounds.asks[]` question in order, then each `rounds.grill[]` task's `decisions[]` in order (§ 5),
+less the Grill decisions § 5 holds out. `rounds` builds each question from the rank alone, and a held Grill decision
+is the only one that waits on an earlier answer, so nothing in the first run waits on another card's answer. What
+does follows once the first run's answers are recorded: the held Grill decisions still live are the second run
+(§ 5's **Held to a second run.**), put before § 6, since `plan --decided` needs their answers; the pick list (§ 7,
+which `plan` builds from the recorded answers) is the next run; and § 6 step 2's sign-in list is his hands, not a
 decision. Read the shared sitting first, `~/repos/tools/chorus/skills/_sitting/SITTING.md` with the Read tool, its
-part **Every sitting** alone: its eight rules hold for the run, and on the Chorus Stage its § The Lead-in, § Showing a
-Board, § Nothing was shown and § A Board not answered too; its § An Ask, never a dead end and § The end are a
+part **Every sitting** alone: its eight rules hold for each run, and on the Chorus Stage its § The Lead-in, § Showing
+a Board, § Nothing was shown and § A Board not answered too; its § An Ask, never a dead end and § The end are a
 Routine's, and this pass ends at § 8. Where it and this section differ, this section's line wins, and when it cannot
-be read this section alone holds. Nothing is recorded, signed or run between two cards: the answers are acted on once
-the run is answered (below). Every question in the run is his (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`
-§ 1): a sign-off is his authorisation (ADR 0008), a One call his by the grade (the grade ruled every other decision),
-and an Unpark offer his standing call; each question carries the Framing from the grade
-(`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 6), its Owner and its recommended answer, where it has one, first.
+be read this section alone holds. Nothing is recorded, signed or run between two cards of a run: each run's answers
+are acted on once it is answered (below). Every question in the run is his
+(`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 1): a sign-off is his authorisation (ADR 0008), a One call his by
+the grade (the grade ruled every other decision), and an Unpark offer his standing call; each question carries the
+Framing from the grade (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 6), its Owner and its recommended answer,
+where it has one, first.
 
-**On the Chorus Stage** (`show_board` answers ToolSearch, `select:mcp__chorus__show_board`), the run is one `choice`
-Board titled `This pass's decisions`, every card written before it is shown; past 60 cards, the rest go on a second
-Board written with the first and shown as soon as the first's Send is in. `choice`, so a card he skips picks nothing:
-a skipped sign-off signs nothing, and a skipped decision stays undecided and reaches the next round. Each card, in
-the run's order:
+**On the Chorus Stage** (`show_board` answers ToolSearch, `select:mcp__chorus__show_board`), the first run is one
+`choice` Board titled `This pass's decisions`, every card written before it is shown; past 60 cards, the rest go on a
+further Board written with the first and shown as soon as the first's Send is in. `choice`, so a card he skips picks
+nothing: a skipped sign-off signs nothing, and a skipped decision stays undecided and reaches the next round. Each
+card, in the run's order:
 
 - `id` `c<n>`, n its place in the run from 1;
-- `item`: its question's text verbatim (a Grill decision's is § 5's), so `index[]` maps it as it maps a call's;
+- `item`: its question's text verbatim, so `index[]` maps a sign-off's, a One call's or an Unpark offer's card as it
+  maps a call's. A Grill decision is in no `index[]` entry (that holds only sign-offs, One calls and Unpark offers):
+  its card maps back by its place in the run, its `c<n>` id, to its `rounds.grill[]` slug and decision, and § 5 writes
+  its `item`;
 - `rows`: first its Owner, `{label: "Owner", role: "kind", text: "Yours: <why>"}`, the why a sign-off's "your
   authorisation (ADR 0008)", a One call's "your call: the grade ruled the rest" and an Unpark offer's "your standing
   call (ADR 0041)" (a Grill decision's rows are § 5's);
@@ -227,14 +234,19 @@ since the last call, print it (and its bounce) again in that message: no sign-of
 presented verbatim, repair § 3; ADR 0008). `index[]` maps each exact question text to its item, and each picked label
 to its full option text (`texts[]`).
 
+**An empty run.** A run with no card puts nothing: no Board, no Lead-in, no call and no Grill message. The first run
+has none when the budget is 0 (`No decisions now`) and no sign-off is pending, or when the pass has nothing to put
+(`rounds.asks[]` and every `rounds.grill[]` task's `decisions[]` empty), and § 6 runs; a second run has none when no
+held Grill decision is live (§ 5), and § 6 runs the same.
+
 A big project's One calls, Grills, sign-offs and Unpark offer never reach this round (ADR 0061): `rounds` leaves them
 out, uncharged (a sign-off's `why` is `own session`, unless an unread status, a pause or a drain holds it first, as it
 would a small project's), and § 8 names each as waiting on that project's own session. A small task that waits on a
 big project's task is left out the same way, in `skipped[]` with its `ownSession`.
 
 Act on the answers once the run is answered (the Board's Send; off the Stage, the last call's answer and the Grill
-message's reply), in the run's order. A card's pick maps to its full option text as a call's label does, and its words
-under `In my words` are his typed words:
+message's reply), in the run's order, every answer of the first run before the second run is put. A card's pick maps
+to its full option text as a call's label does, and its words under `In my words` are his typed words:
 
 - **One call**: with `decision` the `rounds.oneCalls[]` entry's for the index entry's `slug`,
   `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py record --task <slug> --question <decision.question> --answer <the full option text, or his typed words> --recommended <decision.options[0]> [--fork <decision.fork>]`,
@@ -267,29 +279,51 @@ decided. Sign-offs are always asked, whatever the budget, a big project's aside.
 
 ### 5. Grill rounds
 
-Each `rounds.grill[]` task's `decisions[]` join § 4's run after its last `rounds.asks[]` question, in order, each in
-the Framing (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3): the question, its `goal`, then each option with its
-`stakes`, the recommendation first with its why, and last `What would make this wrong for you?`. They are only his
-decisions: the grade ruled the rest.
+Each `rounds.grill[]` task's `decisions[]` join § 4's run after its last `rounds.asks[]` question, in order, less the
+held ones (below), each in the Framing (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3): the question, its
+`goal`, then each option with its `stakes`, the recommendation first with its why, and last `What would make this
+wrong for you?`. They are only his decisions: the grade ruled the rest.
 
-- **On the Chorus Stage**, each is a card on § 4's Board: its `item` `[[<slug>]] <decision.question>`; its `rows` the
-  Owner, `{label: "Owner", role: "kind", text: "Yours: your call, the grade ruled the rest"}`, then
-  `{label: "Goal", text: <decision.goal>}` and `{label: "Note", text: "What would make this wrong for you?"}`; its
-  `options` `decision.options` in order, each described by its own line of `decision.stakes` (one per option, in
-  order), the first's label ending ` (Recommended)` and its description ending ` Recommended: <decision.why>`, then
-  `{label: "In my words", asks_words: true}`.
+- **On the Chorus Stage**, each is a card on its run's Board: its `item` `[[<slug>]] <decision.question>`; its `rows`
+  the Owner, `{label: "Owner", role: "kind", text: "Yours: your call, the grade ruled the rest"}`, then
+  `{label: "Goal", text: <decision.goal>}` when the decision has a goal (one with no `owner` may have none, and then
+  has no Goal row), and `{label: "Note", text: "What would make this wrong for you?"}`; its `options`
+  `decision.options` in order, the first's label ending ` (Recommended)`, each described as estate-dispatch.py's
+  `framing()` describes a One call's: with a valid `decision.stakes` (one non-empty line per option), each by its own
+  line, the first's ending ` Recommended: <decision.why>`; without one (missing, or not one line per option), the
+  first by `decision.why` alone and the rest bare; then `{label: "In my words", asks_words: true}`.
 - **Off the Stage**, they come in conversation, in one message straight after § 4's last call: every decision
-  numbered, each in the Framing, and his one reply answers them. A decision the reply leaves unanswered stays
-  undecided.
+  numbered, each in the Framing, a missing goal or stakes left out as on the Board, and his one reply answers them. A
+  decision the reply leaves unanswered stays undecided.
 
-Lachy's "stop" ends the rounds: typed to a call off the Stage, it ends the run there, and no call or Grill message
-after it is put; on the Board, a card he skips picks nothing. What it leaves unanswered stays undecided. Once the run
-is answered, record each answer, `decision` the one it answers:
+**Held to a second run.** Before the first card, hold out of the first run each Grill decision that matters only
+under one answer of an earlier decision in its task (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/readiness-grade.md`
+§ Each decision, **Plain words, whether before how.**: the grader puts it after that decision, and its question or
+its why names the answer it hangs on), so no Board shows how to tune a thing beside whether he wants it. Once the
+first run is answered and recorded, each held decision is one of three:
+
+- live, when its earlier decision got the answer it hangs on (or words under `In my words` that do not rule that
+  answer out): it is a card of the second run, in its task's order, put before § 6 in the first run's shape. On the
+  Chorus Stage that is a `choice` Board titled `This pass's follow-up decisions`, its cards written as above, `c<n>`
+  counted from 1 in it, after a one-sentence Lead-in saying each card follows from an answer he just gave; off the
+  Stage, one more Grill message. Its answers are recorded as the first run's are;
+- moot, when its earlier decision got another answer: it gets no card, and is recorded as moot by the `record` line
+  below, its flags all as there but `--answer "moot: <the earlier answer>"`, so its task can still be decided and
+  Pre-flight's `unrecorded` check (§ 6 answer 16) holds;
+- unput, when its earlier decision went unanswered (a skipped card, *Later*, his "stop"): it stays undecided, and so
+  does its task.
+
+A decision held on another held one waits for the run after that one's, the same way, and is moot when that one is.
+
+Lachy's "stop" ends the rounds: typed to a call off the Stage, it ends the run there, and no call, Grill message or
+later run after it is put; on the Board, a card he skips picks nothing. What it leaves unanswered stays undecided.
+Once a run is answered, record each answer, `decision` the one it answers (its card's `c<n>` place, or its number in
+the Grill message, read back to its `rounds.grill[]` slug and decision):
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py record --task <slug> --question <decision.question> --answer <his words> --recommended <decision.options[0]> [--fork <decision.fork>]`,
 `--fork` exactly when the decision carries one, so an open fork answered here gets its `orient ruling:` line and is
 not asked again. His words go as he gave them (on the Board, the option he picked, its ` (Recommended)` cut, or his
 words under `In my words`): `record` folds their line breaks into spaces. A Grill task is decided only when every one
-of its decisions is answered.
+of its decisions is answered or recorded moot.
 
 ### 6. Schedule
 
@@ -507,9 +541,10 @@ One message of statements, no question:
 
 - the grades logged: § 2 step 7's `logged`, `exists` or `completed` line, its skipped tasks as a caveat;
 - the decisions recorded, each `Drop it` among them, with `plan.dropped[]` named once, as "dropped at your answer",
-  never as waiting or held; and those left for the next pass: each undecided One call and Grill (`later[]`,
-  `skipped[]`, a Grill stopped part-way, `plan.undecided[]`) as "waiting on your answer, so it reaches the next
-  round";
+  never as waiting or held, and each held Grill decision recorded moot (§ 5) with the answer that made it so; and
+  those left for the next pass: each undecided One call and Grill (`later[]`, `skipped[]`, a card he skipped or left
+  unanswered, a Grill stopped part-way or held on an unanswered decision, `plan.undecided[]`) as "waiting on your
+  answer, so it reaches the next round";
 - each fork's Pre-flight leavers, listed by the `why` the fork returns, as schedule step 8's left-out block lists
   them: `undecided` as "waiting on your answer, so it reaches the next round"; `drop` as "graded Drop, waiting on
   your answer: the next pass asks it or drops it"; `dropped` as "dropped at your answer"; `orient` with its pointer,
@@ -522,8 +557,11 @@ One message of statements, no question:
 - each task the rank skipped as `unreadable` (its `skipped[]` row in `$S/rank.json`, a task note whose frontmatter the
   scan could not read) as "[[<slug>]] could not be read (<reason>): fix its frontmatter (`next-action.py mend <slug>`
   quotes a plain value), and the next pass grades it". This pass names it and never mends it;
-- the sign-offs, the bounced ones marked, and any left unsigned with the line that refused it (§ 4);
-- the unparks, snoozes and kills;
+- the sign-offs, the bounced ones marked, any left unsigned with the line that refused it (§ 4), and each sign-off
+  whose card he skipped or left unanswered (*Later*, a Board not answered, his "stop") as "waiting on your answer, so
+  it reaches the next round": nothing is signed;
+- the unparks, snoozes and kills, and each Unpark offer whose card he skipped or left unanswered as "waiting on your
+  answer, so it reaches the next round": its project stays as it is;
 - each schedule's note, or its stop line, with every task its `this run would have taken:` line names (ADR 0078 d7),
   or the rollout it joined, with its Joined line and hold lines (ADR 0078 d6);
 - the estate rank: `rank-stamp`'s `stamped` count, and after a second exit 1 its `failed` note and `notReached[]` as a
@@ -572,13 +610,14 @@ on the pick list, so `sessions` gets no `--open` or `--typed`. Then
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py decided-for-you --rank "$S/rank.json" --tasks <every plan.schedule[] member>`,
 with no `--write`, lists the calls the forks would write.
 
-It prints the slate (§ 3's glance), the decision run as § 4 would put it, one run under one line
+It prints the slate (§ 3's glance), the decision runs as § 4 would put them: the first under one line
 `first run: <n> cards (<a> questions, <g> Grill decisions)` (each AskUserQuestion call's questions, then the grill list,
-each in the Framing of `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`), the Decided for you list and the dispatch
-plan: each batch's schedule args with the execute each would start or the chain each would list, then each item
-with its cwd and prompt, and for each item but a Leg item the rest of the `create_thread` call § 7 step 4.5 would
-make with no candidate (its `title`, `tldr` and `report_back: false`),
-and `left[]`, then the pick list, the second run (`plan.pick[]` and `plan.pickAsk`, printed, never asked).
+each in the Framing of `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`), then the Grill decisions § 5 holds out under
+one line `second run: <h> held Grill decisions`, each with the earlier answer it is put under. Then the Decided for
+you list and the dispatch plan: each batch's schedule args with the execute each would start or the chain each would
+list, then each item with its cwd and prompt, and for each item but a Leg item the rest of the `create_thread` call
+§ 7 step 4.5 would make with no candidate (its `title`, `tldr` and `report_back: false`),
+and `left[]`, then the pick list, the next run (`plan.pick[]` and `plan.pickAsk`, printed, never asked).
 
 It also prints one count line, `would drop: <N> (see $S/rank.json drop[])`, for the confident Drops § 2 step 8 would
 write.

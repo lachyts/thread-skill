@@ -14,8 +14,9 @@
 //       passes `asks` verbatim, prints a later sign-off's gates again before its call, maps a label to its full text
 //       through texts[], and cites repair § 3's "presented verbatim"; § 5 is in conversation, "stop" ends it, and
 //       record folds line breaks; §§ 4-5 put every question and Grill decision as one run on Chorus's shared sitting,
-//       acted on once answered, a `choice` Board on the Stage with each card's Owner first, and § 9 prints that run
-//       (p62-5).
+//       acted on once answered, a `choice` Board on the Stage with each card's Owner first, a Grill decision that hangs
+//       on an earlier answer held to a second run (a moot one recorded as moot), the pick list the next run, and § 9
+//       prints both runs (p62-5).
 //   o4  §§ 4-5 record through estate-dispatch.py, each call spelled out from its decision (§ 4's from
 //       `rounds.oneCalls[]`, the bare question): --question <decision.question>, --recommended
 //       <decision.options[0]> and [--fork <decision.fork>], `--fork` exactly when the decision carries one; and
@@ -214,14 +215,18 @@ function check(files, consts) {
     /a sign-off whose `gateText` was not printed since the last call, print it \(and its bounce\) again/,
     'no sign-off is ever asked unseen', '`texts[]`', 'a gate is presented verbatim, repair § 3', 'Sign-offs are always asked'])
   need('o3', '§ 5', s5, ['in conversation', 'Lachy\'s "stop" ends the rounds', '`record` folds their line breaks',
-    "join § 4's run after its last `rounds.asks[]` question", 'Once the run is answered, record each answer'])
+    "join § 4's run after its last `rounds.asks[]` question", 'Once a run is answered, record each answer'])
   // p62-5: every question and Grill decision is one run on the shared sitting, nothing acted on between two cards,
-  // a Board on the Stage, and the dry run prints it as one run.
+  // a Board on the Stage, a Grill decision that hangs on an earlier answer held to a second run, and the dry run
+  // prints both runs.
   need('o3', '§ 4 one run', s4, ['**One run (the shared sitting).**', '`~/repos/tools/chorus/skills/_sitting/SITTING.md`',
-    'its part **Every sitting** alone', 'Nothing is recorded, signed or run between two cards', 'is the second run',
+    'its part **Every sitting** alone', 'Nothing is recorded, signed or run between two cards', 'is the next run',
     '`select:mcp__chorus__show_board`', '`choice`', 'a skipped sign-off signs nothing',
     '`{label: "Owner", role: "kind", text: "Yours: <why>"}`', "Act on the answers once the run is answered"])
-  need('o3', '§ 9 one run', s9, ['`first run: <n> cards (<a> questions, <g> Grill decisions)`', 'the pick list, the second run'])
+  need('o3', '§ 5 second run', s5, ['**Held to a second run.**', 'matters only under one answer of an earlier decision',
+    '--answer "moot: <the earlier answer>"', 'answered or recorded moot'])
+  need('o3', '§ 9 one run', s9, ['`first run: <n> cards (<a> questions, <g> Grill decisions)`',
+    '`second run: <h> held Grill decisions`', 'the pick list, the next run'])
 
   // o4: the decision write, spelled out from the decision, and pinned to schedule step 7 and orient § 5.
   const RECORD = ['estate-dispatch.py record', '--question <decision.question>', '--recommended <decision.options[0]>',
