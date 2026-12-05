@@ -222,3 +222,39 @@ test('control: a dropped carried report, or a script that renames its words, fai
   assert.deepEqual(carriedReport(orient, rp.replace('"carried": "landed, carried (status: review)"', '"carried": "status: done"')),
     ['script action "carried": "landed, carried (status: review)"'])
 })
+
+// ADR 0074 d3: a row commits only to the checkout it launches from, and serial-chains.py plan refuses one that does
+// not. R2 cuts a unit that would commit in two checkouts into one task per checkout before R4's gate, so the roadmap
+// Lachy approves is the one schedule takes; the ADR and the planner's header must still say what R2 points to.
+function oneCheckout(reshuffleText, adrText, plannerText) {
+  const r2 = collapse(section(reshuffleText, /^## R2\./) ?? '')
+  const planner = collapse(plannerText)
+  const out = []
+  if (!r2.includes('**One checkout per task** (ADR 0074 d3)')) out.push('pointer')
+  if (!/one per checkout, with the later one `depends-on:` the earlier, before R4's table is rendered/.test(r2)) out.push('split')
+  if (!r2.includes('**Read...** item') || !r2.includes('never a `touches:` entry')) out.push('read')
+  if (!['no `launch:`', '`launch: claude`', '`claude` from `<checkout>`'].every((s) => r2.includes(s))) out.push('alias-less')
+  if (!/cannot tell which checkout[^.]*says so in its body/.test(r2)) out.push('unknown')
+  if (!adrText.includes('**d3. A row commits only to the checkout it launches from.**')) out.push('adr')
+  if (!['A member with no alias (or `claude`)', "Alias: the task's `launch:`, else the `launch:` of its first project note",
+    'one task per checkout chained by `depends-on:`'].every((s) => planner.includes(s))) out.push('planner')
+  return out
+}
+
+const adr0074 = read('docs/adr/0074-one-chain-per-project-and-sign-ins-at-schedule.md')
+const planner = read('skills/_shared/scripts/serial-chains.py')
+
+test('R2 cuts one task per checkout before the gate (ADR 0074 d3) and the planner still reads it so', () => {
+  assert.deepEqual(oneCheckout(reshuffle, adr0074, planner), [])
+})
+
+test('control: each dropped piece fails its own key', () => {
+  const drop = (text, from) => { assert.ok(text.includes(from), `control setup: ${from}`); return text.replace(from, 'x') }
+  assert.deepEqual(oneCheckout(drop(reshuffle, '**One checkout per task** (ADR 0074 d3)'), adr0074, planner), ['pointer'])
+  assert.deepEqual(oneCheckout(drop(reshuffle, 'before R4\'s table is rendered'), adr0074, planner), ['split'])
+  assert.deepEqual(oneCheckout(drop(reshuffle, 'never a `touches:` entry'), adr0074, planner), ['read'])
+  assert.deepEqual(oneCheckout(drop(reshuffle, '`claude` from `<checkout>`'), adr0074, planner), ['alias-less'])
+  assert.deepEqual(oneCheckout(drop(reshuffle, 'says so in its body'), adr0074, planner), ['unknown'])
+  assert.deepEqual(oneCheckout(reshuffle, drop(adr0074, '**d3. A row commits only to the checkout it launches from.**'), planner), ['adr'])
+  assert.deepEqual(oneCheckout(reshuffle, adr0074, drop(planner, 'one task per checkout chained by `depends-on:`')), ['planner'])
+})
