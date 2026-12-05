@@ -58,6 +58,9 @@ const EXTERNAL = [
   // process-scan.md § Row form (p62-4, estate ADR 0024), hand-verified 2026-12-05 against rescue-copies.md's
   // "## Ledgers" heading.
   ['~/repos/workspaces/_shared/knowledge/rescue-copies.md', 'Ledgers'],
+  // process-scan.md § Row form (p62-4 round 2), hand-verified 2026-12-06 against the method skill's
+  // "**Row forms** (one line each, …)" bold label, whose **Evidence links take one form** sentence is cited.
+  ['~/.agents/skills/method/SKILL.md', 'Row forms'],
 ]
 
 // Citations the checker flags that are really broken but live in a file another task owns. Each entry:

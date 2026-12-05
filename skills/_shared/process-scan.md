@@ -37,13 +37,19 @@ python3 ~/repos/workspaces/_shared/scripts/ledger.py add \
 ROW
 ```
 
-The text goes between the two `ROW` lines as one line, with nothing escaped (the quoted `'ROW'` keeps the shell out of it); the subject is the one single-quoted argument, so keep it free of `'`. An evidence path is absolute, `~`-rooted, or relative to the ledger's folder or a folder above it up to its repo. The command writes the date and `[provisional]`, takes the next free `K` id (no session scans or mints one), checks the evidence links, replaces the file in one step, and writes the row in this shape:
+The text goes between the two `ROW` lines as one line, with nothing escaped (the quoted `'ROW'` keeps the shell out of it); the subject is the one single-quoted argument, so keep it free of `'`. The evidence takes the `method` skill's one link form, `~/.agents/skills/method/SKILL.md` § Row forms (**Evidence links take one form**, and the pin for a doc that close deletes): that paragraph is the single definition of the form, so cite it, never restate it here. The command writes the date and `[provisional]`, takes the next free `K` id (no session scans or mints one), link-checks the evidence and refuses a link it cannot find (its check accepts more than the form, so a link it passes is not thereby in the form), replaces the file in one step, and writes the row in this shape:
 
 ```
 - YYYY-MM-DD [provisional] K<nn> — <observation> — source: <harness/thread>, evidence: <path § heading>
 ```
 
-It prints `<ID> <path> <commit sha>`, or `<ID> <path> not committed: <reason>` where it does not commit in place (§ One commit rule). A non-zero exit means nothing was written, with the reason on stderr: fix what it names and run it again; a row that still cannot be written is reported with that reason (close's step-8 report, the stash/defer confirmation line), never appended by hand. A ledger in a shared checkout is read-only on disk on purpose: never `chmod` it. Reference: `~/repos/workspaces/_shared/knowledge/rescue-copies.md` § Ledgers.
+It prints `<ID> <path> <commit sha>`, or `<ID> <path> not committed: <reason>` where it does not commit in place (§ One commit rule). A non-zero exit means nothing was written, with the reason on stderr: fix what it names and run it again. A row that still cannot be written is never appended by hand; it takes its own one line, in close's step-8 report and in the stash/defer confirmation alike:
+
+```
+METHOD.md row not written: <ledger path> (<first stderr line>) — <observation>
+```
+
+When this session created that ledger from the template (below) for the row and no other row has reached it, the file holds no row: remove it by its literal path and end the line with ` · empty ledger removed`. A ledger in a shared checkout is read-only on disk on purpose: never `chmod` it. Reference: `~/repos/workspaces/_shared/knowledge/rescue-copies.md` § Ledgers.
 
 The command refuses a missing file, so when the ledger does not exist yet, create it first, per the `method` skill's capture contract: from `~/.agents/skills/method/METHOD-template.md`, following its creation rules — fill the frontmatter for that altitude, keep placeholders commented out.
 
@@ -53,8 +59,10 @@ Capture does not curate `## Method`; an authorised method pass follows the metho
 
 **One rule at every altitude:** the command commits the row, alone, in its containing repo — a project ledger in the `~/Projects` monorepo, a seat or estate ledger in `~/repos/workspaces` — so it is versioned immediately rather than waiting on the daily sweep (ADR 0012, 0015), and the session runs no commit of its own for it. Why: a pathspec commit takes the whole file, another session's pending lines included; the command's commit holds the one row and leaves their lines as they were.
 
-The add-then-pathspec form in `close` § Commit hygiene (the one place the form, the index pre-scan and the failure branch live) stays for two cases only: the command printed `not committed: <reason>` (a tool repository, a worktree, a rollout clone), where the row is on disk and the caller's usual commit route carries the file; and a ledger this session has just created from the template, which is untracked — where the command commits, its commit holds the new file whole with the row, and the form (its `add` first) carries it only when the command did not.
+The add-then-pathspec form in `close` § Commit hygiene (the one place the form, the index pre-scan and the failure branch live) stays for one result only: `not committed: this checkout is not one the daily sweep saves directly; commit it by your own route`, printed for a tool repository, a linked worktree or a rollout clone, which the command never commits in. There the row is on disk and the caller's usual commit route carries the file; a ledger this session created from the template is untracked there, which is why the form runs `add` first.
+
+Every other `not committed:` reason gets no commit of the session's own. Most are a passing or unsafe state of a checkout the command does commit in: a detached HEAD, a git operation under way, unmerged entries, a busy index, a refusing pre-commit hook, a branch that kept moving. The row stays on disk, staged where the reason says so, and the report gives the reason (close's step-8 line, the stash/defer confirmation line). A commit of the session's own there would take the whole file with other sessions' pending lines, throw away the row-only index entry the command staged, and could land mid-rebase or on a detached HEAD.
 
 ## Silent mode (stash, defer)
 
-`stash` and `defer` run this scan silently (ADR 0014): NOOP is the expected outcome and produces **no output** — no "no process observations" line. A hit adds its row with the command exactly as above, then adds exactly one line to the stash/defer confirmation (the id and ledger path the command printed, and the observation). On Windows the NOOP is silent too. `close` is never silent: its step-8 report lists any row added.
+`stash` and `defer` run this scan silently (ADR 0014): NOOP is the expected outcome and produces **no output** — no "no process observations" line. A hit adds its row with the command exactly as above, then adds exactly one line to the stash/defer confirmation: the id and ledger path the command printed, with its `not committed: <reason>` when it printed one, and the observation; or, for a row the command refused, the `METHOD.md row not written:` line of § Row form. On Windows the NOOP is silent too. `close` is never silent: its step-8 report lists any row added.
