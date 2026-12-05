@@ -1,6 +1,6 @@
 // The Readiness grade's prose contract (p25-2; ADR 0041): skills/_shared/readiness-grade.md is the grading agents'
 // brief and the ranking's prose, skills/_shared/scripts/estate-rank.py does the deterministic half, and CONTEXT.md
-// words the terms. Eleven rules pin them to each other:
+// words the terms. Twelve rules pin them to each other:
 //   c1  the doc's twelve `##` headings, in order (orient-all's SKILL.md and this test cite them).
 //   c2  the grade names agree three ways: the doc's § The grade bullets, the script's GRADES and the bold names in
 //       CONTEXT.md **Readiness grade**.
@@ -36,6 +36,8 @@
 //       first time ("your Oura ring's morning read"), a Grill asks first the decision that could make the rest moot
 //       (whether he wants it before how), and names the ranker's `terms[]` (tests/estate-rank.test.mjs R11 pins the
 //       script side).
+//   c12 saving research is no fork (p62-3): § The grade says filing research in the vault is never raised for the
+//       save, which is no sign-off, since research saves without his yes (estate ADR 0026).
 // One pure function, check(files, consts), returns the failing rules; the script's constants come from a python child
 // that loads estate-rank.py, gated_inputs.py and run_record.py by path (importing each runs no sibling and writes no
 // bytecode).
@@ -212,6 +214,10 @@ function check(files, consts) {
   need('c11', '§ Each decision', C(sec(doc, 'Each decision')), ['said in full the first time', "your Oura ring's morning read",
     'could make the rest moot', 'whether he wants', '`terms[]`'])
 
+  // c12: saving research is no fork (p62-3, estate ADR 0026).
+  need('c12', '§ The grade', grade, ['Saving research is no fork', 'estate ADR 0026', 'never raised for the save',
+    'the save is no sign-off'])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -233,7 +239,7 @@ const only = (files, consts, rules, what) => {
   assert.deepEqual(r.fails, rules, `${what}: ${r.details.join('\n')}`)
 }
 
-test('the doc, the script, CONTEXT.md and ADR 0041 agree (c1-c11)', () => {
+test('the doc, the script, CONTEXT.md and ADR 0041 agree (c1-c12)', () => {
   const r = check(FILES, CONSTS)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
@@ -300,4 +306,8 @@ test('control c11: a term merely explained, a Grill order without the moot rule,
   only(swap(FILES, DOC, 'said in full the first time', 'explained'), CONSTS, ['c11'], 'c11 in full')
   only(swap(FILES, DOC, 'could make the rest moot', 'comes first'), CONSTS, ['c11'], 'c11 moot')
   only(swap(FILES, DOC, '`terms[]`', '`warnings[]`'), CONSTS, ['c11'], 'c11 rows')
+})
+
+test('control c12: a task raised for saving its research fails c12 alone', () => {
+  only(swap(FILES, DOC, 'never raised for the save', 'raised to One call for the save'), CONSTS, ['c12'], 'c12')
 })

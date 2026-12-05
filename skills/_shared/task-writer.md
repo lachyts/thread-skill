@@ -445,23 +445,82 @@ keeps the line.
   - A capture may already carry a `## Findings` or `## Research` section from
     before this rule. A § 2 re-capture leaves any pre-existing
     research-family section untouched — never deleted, moved or condensed,
-    since it holds no line this spec writes — and the route's confirmation
-    offers to land it, as for an unlanded research pointer below.
+    since it holds no line this spec writes — and the route lands it, as
+    unlanded research below. Only that landing's fold (research-landing.md's
+    Step 1, applied to the capture that holds the section) may then move it,
+    and it moves only research an agent wrote, whole, into the digest. A
+    section he wrote himself stays where it is, and the landing copies it into
+    the digest (estate ADR 0026); a section whose author the agent cannot tell
+    is treated as his.
 - **Resume prompt.** Its `Context:` stays at 2–4 lines.
 - **No research on the note.** No research-family section goes on the task
   note: no `## Findings` or `## Research` heading, no tables of results, no
-  logs, no transcripts.
+  logs, no transcripts. One write is not this spec's: the headline
+  research-landing.md puts on a § 4c follow-up that is the landing's item
+  (below), held to the vault hook's ceiling.
 - **Research pointer.** Research worth keeping gets at most one pointer line:
   an already-landed digest under `Library/Research/Digests/`, a THREAD.md
-  section, or `left in conversation`. Only research not yet landed earns the
-  landing offer: a THREAD.md section or `left in conversation` pointer, or a
-  pre-existing research-family section left untouched above — never for an
-  already-landed digest. The route's own confirmation then offers, in one
-  line, to land it per
+  section, or `left in conversation`. The last two are written only when the
+  landing below left no digest on disk.
+- **Research is saved, never offered** (estate ADR 0026). A route that holds
+  unlanded research worth keeping lands it itself, per
   `~/repos/workspaces/_shared/knowledge/add-writers/research-landing.md` (its
-  Step 0 asks first) — for stash and defer that confirmation is § 7, for
-  close it is close's "What landed" report. The offer never blocks the exit:
-  stash, defer and close never land research themselves.
+  Step 0: research saves without asking, and the agent judges what is worth
+  keeping and leans to saving), so the task's pointer names the digest.
+  - **Who lands.** The exit routes only: stash, defer and close, close for a
+    follow-up its step 6 files. Any other § 4c filer (a follow-up an agent
+    finds mid-work, close's landing's **Filing** task) is no route: it lands
+    nothing under this rule and prints none of its rows, and it writes the
+    task with at most the one pointer above. Research such a filer holds is
+    still saved without asking, by research-landing.md on its own account
+    (its Step 0, whose Save line ends that session or rollout), and the
+    pointer then names that digest.
+  - **What is landed.** Only research not yet landed is landed: a THREAD.md
+    section, or the part of one below its `Landed:` line; research left in
+    conversation that this conversation has not already saved; or a
+    pre-existing research-family section left untouched above, on a note
+    whose pointer names no digest — never for an already-landed digest, never
+    the part of a THREAD.md section above its `Landed:` line, never research
+    he marked off the record. When the agent cannot tell whether research was
+    landed (a section rewritten above its mark), it lands it: the digest
+    accretes, so a second landing costs one dated section and a missed one
+    loses the finding. A route that shapes no task lands nothing under this
+    rule.
+  - **The item.** research-landing.md's Step 1 picks the note the headline
+    goes on: the note he will open to act on the research. Two notes are never
+    the item, since each is done before he would act from it: a stash or defer
+    capture is never the item (pickup marks it done), and neither is a task
+    this close flips done (close's flip set, fixed before any task is filed).
+    In order: a § 4c follow-up when the research is about its own work; the
+    worked task (above) while it stays open; the project's note; else the item
+    Step 1 names or creates.
+  - **Order.** The digest and its index line first. Then the task, its pointer
+    naming the digest. The headline is written with the digest when its note
+    already exists, and after the task when a § 4c follow-up is the item.
+  - **The landed mark.** Once the digest is on disk, a landed THREAD.md
+    section gets one line as its last line, `Landed: <digest path>`: what sits
+    above the mark is landed, and lines below it are unlanded research again.
+    A later landing of those lines is research-landing.md's Step 3 follow-up,
+    a dated section appended to the digest the mark names, never a sibling
+    file, and the mark moves to the section's new last line. Stash and defer
+    write it with § 6's THREAD.md update; close writes it with its own thread
+    update (close step 7), so the line rides that write and its commit.
+  - **The Save line.** The route's own confirmation prints one per save (what
+    was saved, the note it landed on, a link to the digest):
+    `research saved: <what> → [[<note>]] · digest [[<digest>]]` — for stash
+    and defer that confirmation is § 7, for close it is close's "What landed"
+    report. A follow-up landing prints the same line. An Eagle load adds
+    research-landing.md's Eagle line.
+  - **A landing that fails never blocks the exit.** It is reported in the same
+    place, once, as a statement: never retried, never put to him. The task is
+    written all the same.
+    - The digest is on disk and a later write failed (the headline a hook
+      blocked, the index line, the fold or copy, an Eagle load): the pointer
+      still names the digest, and the row is
+      `research saved in part: <what> · digest [[<digest>]] · not written: <part> (<why>)`.
+    - No digest is on disk: the pointer is the THREAD.md section or
+      `left in conversation`, no mark is written, and the row is
+      `research not saved: <pointer> (<why>)`.
 - **Other homes.** Long state belongs in THREAD.md, per § 6. A live
   continuation belongs in a handoff doc (`thread:handoff`).
 
@@ -473,7 +532,8 @@ keeps the line.
   shared thread's INDEX line to that group with `last:` today, and add the
   session log line
   `- YYYY-MM-DD: set down via thread:<route> → [[<task-slug>]]`; link it from
-  the task.
+  the task. When § 5 **Lean capture** landed a section of it, write that
+  section's `Landed: <digest path>` line (its last line) in this same update.
 - No thread + work is **thread-worthy** (8+ substantive turns, deferred
   decisions, artefacts) → create one from the canonical template
   `~/.agents/skills/thread/THREAD-template.md` at the location
@@ -499,8 +559,12 @@ One compact confirmation, always echoing the concrete outcome:
   match § 2 left untouched.
 
 Render the task link clickable (`obsidian://open?...` per the global link
-rules). When § 5 **Lean capture** leaves unlanded research — a THREAD.md
-section or `left in conversation` pointer, or an untouched pre-existing
-research-family section, never for an already-landed digest — add the
-one-line research-landing offer after the confirmation; it never delays the
-safe-to-end line. Then it is safe to end the session — say so.
+rules). When § 5 **Lean capture** landed, or tried to land, research
+(unlanded research the route held: a THREAD.md section, research left in
+conversation, or an untouched pre-existing research-family section, never for
+an already-landed digest), add its row after the confirmation, one per landing:
+the Save line `research saved: <what> → [[<note>]] · digest [[<digest>]]`,
+its links clickable like the task link, or § 5's `research saved in part:`
+or `research not saved:` row for a landing that failed; a statement, never a
+question, and it never delays the safe-to-end line. Then it is safe to end
+the session — say so.
