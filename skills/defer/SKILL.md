@@ -25,5 +25,5 @@ The decisive "this is <day>'s problem" route. Same capture as `thread:stash`, pl
 ## Don't
 
 - Don't silently reinterpret an ambiguous day — the echoed date in the confirmation is the contract; if parsing was genuinely uncertain ("next tue" said on a Monday), state the interpretation in the confirmation rather than asking first.
-- Don't run the full `thread:close` triage — defer is the lightweight exit, with two deliberate exceptions, the same two as stash: the silent process scan (§ 3, ADR 0014), and task-writer § 5's research landing (estate ADR 0026), which saves unlanded research the capture would otherwise point at, without asking. Same rule as stash otherwise: offer `thread:close` in one line if the session clearly produced durable decisions, never block on it.
+- Don't run the full `thread:close` triage — defer is the lightweight exit, with two deliberate exceptions: the silent process scan (§ 3, ADR 0014), and task-writer § 5's research landing (estate ADR 0026), which saves unlanded research the capture would otherwise point at, without asking. Same rule as stash otherwise: offer `thread:close` in one line if the session clearly produced durable decisions, never block on it.
 - Don't write a dateless task. A defer without a resolvable day is a stash — dispatch to `thread:stash`.
