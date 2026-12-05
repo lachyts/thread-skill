@@ -28,20 +28,33 @@ On Windows (no `~/.agents` tree — the method contract and template are not shi
 
 ## Row form
 
-Append to the `METHOD.md` `## Candidates` the routing test resolves — project (`<project directory>/METHOD.md`), seat (`~/repos/workspaces/<workspace>/knowledge/METHOD.md`, or a declared sub-seat's such as `~/repos/workspaces/animately-workspace/seo/knowledge/METHOD.md`) or estate (`~/repos/workspaces/_shared/knowledge/METHOD.md`) — as one row:
+Add the row to the `METHOD.md` `## Candidates` the routing test resolves — project (`<project directory>/METHOD.md`), seat (`~/repos/workspaces/<workspace>/knowledge/METHOD.md`, or a declared sub-seat's such as `~/repos/workspaces/animately-workspace/seo/knowledge/METHOD.md`) or estate (`~/repos/workspaces/_shared/knowledge/METHOD.md`) — with the ledger command, never by editing the file (estate ADR 0024: on 24 Nov 2026 a hand-written append emptied the estate ledger and wiped another session's uncommitted edits). The command lives in the workspaces repo, not in this plugin. Pass only the text after the id, on stdin:
+
+```
+python3 ~/repos/workspaces/_shared/scripts/ledger.py add \
+    --ledger <path to METHOD.md> --prefix K --subject '<short claim for the commit>' <<'ROW'
+<observation> — source: <harness/thread>, evidence: <path § heading>
+ROW
+```
+
+The text goes between the two `ROW` lines as one line, with nothing escaped (the quoted `'ROW'` keeps the shell out of it); the subject is the one single-quoted argument, so keep it free of `'`. An evidence path is absolute, `~`-rooted, or relative to the ledger's folder or a folder above it up to its repo. The command writes the date and `[provisional]`, takes the next free `K` id (no session scans or mints one), checks the evidence links, replaces the file in one step, and writes the row in this shape:
 
 ```
 - YYYY-MM-DD [provisional] K<nn> — <observation> — source: <harness/thread>, evidence: <path § heading>
 ```
 
-`K` + one more than the highest existing `K` ordinal in that ledger, `K01` when none, independent of other prefixes; link-checked. Per the `method` skill's capture contract: create the file from `~/.agents/skills/method/METHOD-template.md` if absent, following its creation rules — fill the frontmatter for that altitude, keep placeholders commented out.
+It prints `<ID> <path> <commit sha>`, or `<ID> <path> not committed: <reason>` where it does not commit in place (§ One commit rule). A non-zero exit means nothing was written, with the reason on stderr: fix what it names and run it again; a row that still cannot be written is reported with that reason (close's step-8 report, the stash/defer confirmation line), never appended by hand. A ledger in a shared checkout is read-only on disk on purpose: never `chmod` it. Reference: `~/repos/workspaces/_shared/knowledge/rescue-copies.md` § Ledgers.
+
+The command refuses a missing file, so when the ledger does not exist yet, create it first, per the `method` skill's capture contract: from `~/.agents/skills/method/METHOD-template.md`, following its creation rules — fill the frontmatter for that altitude, keep placeholders commented out.
 
 Capture does not curate `## Method`; an authorised method pass follows the method skill's working agreement for routine curation and user decisions on exceptions (the 2026-09-15 agreement supersedes the earlier blanket apply gate).
 
 ## One commit rule
 
-**One rule at every altitude:** commit the append immediately in its containing repo — a project ledger in the `~/Projects` monorepo, a seat or estate ledger in `~/repos/workspaces` — by pathspec, with the add-then-pathspec form in `close` § Commit hygiene (the one place the form, the index pre-scan and the failure branch live), so it is versioned immediately rather than waiting on the daily sweep (ADR 0012, 0015).
+**One rule at every altitude:** the command commits the row, alone, in its containing repo — a project ledger in the `~/Projects` monorepo, a seat or estate ledger in `~/repos/workspaces` — so it is versioned immediately rather than waiting on the daily sweep (ADR 0012, 0015), and the session runs no commit of its own for it. Why: a pathspec commit takes the whole file, another session's pending lines included; the command's commit holds the one row and leaves their lines as they were.
+
+The add-then-pathspec form in `close` § Commit hygiene (the one place the form, the index pre-scan and the failure branch live) stays for two cases only: the command printed `not committed: <reason>` (a tool repository, a worktree, a rollout clone), where the row is on disk and the caller's usual commit route carries the file; and a ledger this session has just created from the template, which is untracked — where the command commits, its commit holds the new file whole with the row, and the form (its `add` first) carries it only when the command did not.
 
 ## Silent mode (stash, defer)
 
-`stash` and `defer` run this scan silently (ADR 0014): NOOP is the expected outcome and produces **no output** — no "no process observations" line. A hit appends and commits exactly as above, then adds exactly one line to the stash/defer confirmation (the ledger path and the observation). On Windows the NOOP is silent too. `close` is never silent: its step-8 report lists any append.
+`stash` and `defer` run this scan silently (ADR 0014): NOOP is the expected outcome and produces **no output** — no "no process observations" line. A hit adds its row with the command exactly as above, then adds exactly one line to the stash/defer confirmation (the id and ledger path the command printed, and the observation). On Windows the NOOP is silent too. `close` is never silent: its step-8 report lists any row added.

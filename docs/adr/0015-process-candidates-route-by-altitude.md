@@ -93,6 +93,12 @@ to) — one definition, cited by all three writers, restated by none:
   versioned immediately rather than waiting on the daily sweep, ADR 0012's
   rationale unchanged; close's workspaces auto-commit then finds a seat or
   estate ledger already committed.
+  *(Amended by the p62-4 audit fix, 2026-12-05: the row is added and
+  committed alone by the estate ledger command, `ledger.py add`
+  (estate ADR 0024), so another session's pending lines in the file stay out
+  of the commit; the add-then-commit form stays only for a `not committed:`
+  result or a new ledger the command left uncommitted.
+  `skills/_shared/process-scan.md` holds the rule.)*
 - The canonical design record for the altitudes and the routing test is
   `~/repos/workspaces/_shared/docs/adr/0003-method-at-every-altitude.md`. This
   ADR records only what changed for this repo's writers: where the two overlap,

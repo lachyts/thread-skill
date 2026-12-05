@@ -18,7 +18,7 @@ The decisive "I'm done here *for now*, and I don't know when I'll be back" route
    - § 4b next action — the set-down, through `next-action.py set-down` (estate ADR 0008).
    - § 5 body: summary, resume prompt (first instruction closes the capture), THREAD.md link if one exists — and § 5 **Lean capture**, which lands unlanded research first (digest, then the task) and prints the Save line in § 7.
    - § 6 THREAD.md upgrade only if the work is thread-worthy — never manufactured.
-2. **Process scan, silent** (ADR 0014, 0015) — run `${CLAUDE_PLUGIN_ROOT}/skills/_shared/process-scan.md` in silent mode on every stash: NOOP prints nothing; a hit adds one line to the confirmation.
+2. **Process scan, silent** (ADR 0014, 0015) — run `${CLAUDE_PLUGIN_ROOT}/skills/_shared/process-scan.md` in silent mode on every stash: NOOP prints nothing; a hit adds its row with `ledger.py add` (`process-scan.md` § Row form), never by editing the ledger, and adds one line to the confirmation.
 3. **Confirm** per § 7: `→ [[<slug>]] stashed (no date) — resurfaces in /weekly's Stashed threads. <Project>.` — with a clickable task link. Then state plainly that the session is safe to end.
 
 ## Don't

@@ -55,6 +55,9 @@ const EXTERNAL = [
   // legs.md § Review (fresh-review p1-4, ADR 0065), hand-verified 2026-11-02 against the confirm-step branch that
   // lands with it (fresh-review Phase 1): "## Step 3.5 — Confirm: a separate checker reproduces before anything blocks".
   ['~/.agents/skills/fresh-review/SKILL.md', 'Step 3.5'],
+  // process-scan.md § Row form (p62-4, estate ADR 0024), hand-verified 2026-12-05 against rescue-copies.md's
+  // "## Ledgers" heading.
+  ['~/repos/workspaces/_shared/knowledge/rescue-copies.md', 'Ledgers'],
 ]
 
 // Citations the checker flags that are really broken but live in a file another task owns. Each entry:
