@@ -20,7 +20,7 @@
 //   1. the port: Chorus's readers, copied verbatim into JS (header below names each source line);
 //   2. port self-tests: Chorus's documented behaviour, so a bad port fails here before it judges skill text;
 //   3. the skill text read THROUGH the port: close's four banners, the paraphrase counter-example, the
-//      NOT-closed form, the step-8 statement offer and rollout row (ADR 0057) and its three `rollout handed off:` rows
+//      NOT-closed form, the step-8 research rows (estate ADR 0026) and rollout row (ADR 0057) and its three `rollout handed off:` rows
 //      with a fenced manual prompt, or Codex Desktop's bare directive, above the report (ADR 0072), rule (3)'s
 //      question line, a lead's status line, open
 //      save's checkpoint line and handoff's closing line, then that line followed by next step 4's archive line
@@ -246,6 +246,11 @@ const SAMPLE = {
   'the other session': 'exports JSON writer (Session)',
   'task id': 'task_01J8ZK',
   threadId: 'thr_01J8ZM',
+  what: 'GIF size limits per platform',
+  note: 'thread-skill-p22-5',
+  digest: 'GIF size limits per platform (digest 2026-12-05)',
+  part: 'the headline on [[thread-skill-p22-5]]',
+  why: 'the vault hook refused the write',
 }
 function fill(s) {
   return s.replace(/<([a-zA-Z ]+)>(?:\[, <\1>…\])?/g, (_, name) => {
@@ -260,7 +265,9 @@ const paraphrase = (t) => pick(STEP9(t), /\*"(This thread is closed:[^"]*)"\*/)
 const reworded = (t) => pick(STEP9(t), /\*"(Thread closed\. Safe to end this session[^"]*)"\*/)
 const notClosed = (t) => pick(STEP9(t), /\*"(Thread NOT closed: [^"]*)"\*/)
 const questionLine = (t) => pick(STEP9(t), /`(Which way on the Needs your call row\(s\) above\?)`/)
-const offer = (t) => pick(STEP8(t), /`(research not landed: [^`]*)`/)
+const saved = (t) => pick(STEP8(t), /`(research saved: [^`]*)`/)
+const partSaved = (t) => pick(STEP8(t), /`(research saved in part: [^`]*)`/)
+const notSaved = (t) => pick(STEP8(t), /`(research not saved: [^`]*)`/)
 const rolloutRow = (t) => pick(STEP8(t), /`(rollout not started: [^`]*)`/)
 const savedLine = (t) => pick(lineOf(t, '- In place of close') ?? '', /`(Thread saved[^`]*)`/)
 const handoffLine = (t) => (fencedBlocks(BUILD(t))[1] ?? []).map((l) => l.trim()).join(' ') || null
@@ -379,14 +386,17 @@ test('close step 9: the paraphrase, the NOT-closed form and open save\'s line ne
   assert.equal(R(closing(REPORT, s)).endsClosed, false, 'a checkpoint reads closed and would archive')
 })
 
-test('close step 8: the research-landing offer is a statement, so the close never asks', () => {
-  const o = offer(real.close)
-  assert.ok(o, 'step 8 has no `research not landed: …` statement offer')
-  const t = closing(`${REPORT}\n${fill(o)}`, BANNER)
-  assert.equal(R(t).asks, false, `the offer asks: ${o}`)
-  assert.equal(fastClose(t), 'closed')
-  assert.equal(R(closing(`${REPORT}\nresearch not landed: ${SAMPLE.pointer}. Want me to land it?`, BANNER)).asks, true,
-    'control: a question-form offer reads as asking')
+// Research saves without asking (estate ADR 0026): step 8's research rows report what was saved, or what failed.
+test('close step 8: the research rows are statements, so the close never asks', () => {
+  for (const [name, get] of [['research saved', saved], ['research saved in part', partSaved], ['research not saved', notSaved]]) {
+    const row = get(real.close)
+    assert.ok(row, `step 8 has no \`${name}: …\` row`)
+    const t = closing(`${REPORT}\n${fill(row)}`, BANNER)
+    assert.equal(R(t).asks, false, `the row asks: ${row}`)
+    assert.equal(fastClose(t), 'closed')
+  }
+  assert.equal(R(closing(`${REPORT}\nresearch not saved: ${SAMPLE.pointer} (${SAMPLE.why}). Shall I try again?`, BANNER)).asks, true,
+    'control: a question-form row reads as asking')
 })
 
 test('close step 8: the rollout-not-started row (ADR 0057) is a statement, so the close never asks', () => {
@@ -565,7 +575,13 @@ const FLAG_EDGE = ['banner (C) or (D) stays as *a report*', 'only when the Stage
 // banner A or B before it archives whatever the rows say; step 9 and the edge case each say so.
 const LEAD_DONE = "A rollout lead's `done` line (rule (2)) gets no flag read: (A) or (B) before it, with nothing asked, archives the Session whatever its rows say"
 const LEAD_DONE_EDGE = "a rollout lead's `done` line after the banner (step 9's rule (2)) gets no flag read, so (A) or (B) before it archives whatever its rows say"
-const OFFER = '`research not landed: <pointer>; say "land it" to file it`, never as a question (step 9, rule (3))'
+// Step 8's research rows, each a statement (estate ADR 0026: research saves without asking).
+const SAVE = [
+  '`research saved: <what> → [[<note>]] · digest [[<digest>]]`',
+  '`research saved in part: <what> · digest [[<digest>]] · not written: <part> (<why>)`',
+  '`research not saved: <pointer> (<why>)`',
+  'each a statement, never as a question (step 9, rule (3))',
+]
 const AFTER_HANDOFF = [
   "After this session's own handoff, next prints no step-2 summary and no open question",
   'it prints only its one line, or the menu when the pick is his, with no question outside that menu',
@@ -583,7 +599,7 @@ function check(files) {
   if (!collapse(STEP8(files.close)).endsWith(STEP8_TAIL) || !collapse(s9).includes("the report's last line, just before the `---`"))
     fails.push('close:order')
   if (!(lineOf(s9, /^9\. /) ?? '').includes('(rule (2) below names its one exception)')) fails.push('close:intro')
-  if (!collapse(STEP8(files.close)).includes(OFFER)) fails.push('close:offer')
+  if (!has(STEP8(files.close), SAVE)) fails.push('close:save')
   if (!has(EDGES(files.close), ['**On the Chorus Stage**', "step 9's rule (3) question line", 'leaves it unarchived'])) fails.push('close:edge')
   if (!has(s9, FLAG_PROSE) || !has(s9, [FLAG_RULE, LEAD_DONE]) || !has(EDGES(files.close), [...FLAG_EDGE, LEAD_DONE_EDGE]) ||
     ['a closing message that ends on it and asks nothing archives its Session', 'a close whose message ends on its banner and asks nothing archives its Session']
@@ -677,7 +693,9 @@ test('controls: close pins fail on their own mutation', () => {
   only('rules:exception', swap('close', 'The one exception to step 9\'s "Nothing after this line"', 'Also'), ['close:rules'])
   only('rules:question', swap('close', '`Which way on the Needs your call row(s) above?`', '`Which way?`'), ['close:rules'])
   only('intro', swap('close', ' (rule (2) below names its one exception)', ''), ['close:intro'])
-  only('offer', swap('close', 'never as a question (step 9, rule (3))', 'as a question'), ['close:offer'])
+  only('save', swap('close', 'never as a question (step 9, rule (3))', 'as a question'), ['close:save'])
+  // a renamed failure row (its first occurrence in close is step 8's: rule (3) cites only the Save line)
+  only('save:row', swap('close', 'research saved in part:', 'research half saved:'), ['close:save'])
   only('edge', swap('close', '- **On the Chorus Stage** →', '- **On the Stage** →'), ['close:edge'])
   only('flag', swap('close', 'Banners (C) and (D) stay on the Stage as *a report · work not landed*', 'Banners (C) and (D) archive'), ['close:flag'])
   only('flag:rule', swap('close', FLAG_RULE, ''), ['close:flag'])

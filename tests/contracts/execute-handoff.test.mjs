@@ -236,7 +236,7 @@ function check(F) {
     '`rollout not started: [[<slug>]]; say "hand it off" to start its lead in a fresh session, or run /thread:execute [[<slug>]] in <root>`',
     '`rollout check failed: [[<slug>]] (<first stderr line>)`'])
   need('h8', 'close step 4', cl, ['a pointer, never a copy (a `launch` doc never counts)'])
-  need('h8', "close step 9's rule (3)", cl, ['the research-landing offer and the rollout row included'])
+  need('h8', "close step 9's rule (3)", cl, ['the research rows and the rollout row included'])
   need('h8', 'close § Edge cases', sec(cl, /^## Edge cases/), ['**His "hand it off" on a `rollout not started:` row**', 'never close itself',
     "handoff's Invocation gate names this route", '**A rollout note this session wrote**',
     'A note whose only handoff was withdrawn gets the row unless `unstarted` reads it as started',

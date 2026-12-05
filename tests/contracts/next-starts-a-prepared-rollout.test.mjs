@@ -312,7 +312,7 @@ function check(F) {
   const s9 = slice(cl, /^9\. \*\*End with the closing banner/, /^## Edge cases/) ?? ''
   need('p11', 'close step 9', s9, ["only after sub-step 7.10's launches end",
     'A `rollout handed off: … starting on the Stage` row is no follow-up; a manual one is, since its prompt is his to open',
-    'the research-landing offer and the rollout row included, and so is each `rollout handed off:` row'])
+    'the research rows and the rollout row included, and so is each `rollout handed off:` row'])
   const edges = section(cl, /^## Edge cases/)
   need('p11', 'close § Edge cases', edges, ['- **A THREAD.md-named rollout note**',
     'whose launch failed or was withdrawn included, gives the row `(held: THREAD.md records a handover: <line>)`, never a second lead, in this session or any later one: step 4 keeps it as its held step, which carries',

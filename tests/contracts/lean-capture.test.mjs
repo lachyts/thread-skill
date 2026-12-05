@@ -1,9 +1,12 @@
 // Lean capture and project multi-match (thread-skill-p2-5). task-writer § 5 carries the one Lean capture
 // rule: a 10-non-empty-line ceiling on `## Notes`, no research-family section on the task note, and at
-// most one research pointer whose landing is offered in the route's own confirmation (task-writer § 7
-// for stash and defer, close's "What landed" report for close). task-writer § 1.1 and process-scan rung 2
+// most one research pointer. Unlanded research the route holds is saved, never offered (estate ADR 0026,
+// thread-skill-p62-3): the route lands it per research-landing.md, marks a landed THREAD.md section with its
+// `Landed:` line (§ 6's update for stash and defer, close's step 7 before its THREAD.md write), and prints the
+// Save line in its own confirmation (task-writer § 7 for stash and defer, close's "What landed" report for
+// close); no skill still words the retired offer. task-writer § 1.1 and process-scan rung 2
 // both handle a `repos:` lookup that matches more than one project note. A lost clause, a restated
-// ceiling or a dropped offer channel fails here. The file also pins the one project-note glob shared by
+// ceiling or a dropped Save-line channel fails here. The file also pins the one project-note glob shared by
 // the three `repos:` lookup sites (task-writer § 1.1, process-scan rung 2, orient § 1), so a nested
 // sub-project note is seen by all of them, rejects any shallower `Work/Projects/` glob under skills/, and
 // pins orient's sweep of project-tagged notes at any depth and its area source (`area:` frontmatter
@@ -11,7 +14,7 @@
 // assertion failure, never a crash at load.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readIf, slice, assertHas, textFiles, lineOf } from '../lib/contract-text.mjs'
+import { readIf, slice, assertHas, textFiles, lineOf, collapse } from '../lib/contract-text.mjs'
 
 
 const WRITER = 'skills/_shared/task-writer.md'
@@ -42,14 +45,35 @@ test('task-writer § 5 carries the Lean capture rule', () => {
     /What landed/,
     // The ceiling names the vault hook's scope without claiming it polices Notes.
     /the\s+hook does not police `## Notes`, this spec does/,
-    // A re-capture never destroys a pre-existing research section; it offers the landing instead.
+    // A re-capture never destroys a pre-existing research section; the route lands it instead.
     /leaves any pre-existing\s+research-family section untouched/,
     /never deleted, moved\s+or\s+condensed/,
-    // The landing offer fires only for research not yet landed.
-    /Only research not yet landed earns the\s+landing offer/,
+    // Only research not yet landed is landed.
+    /Only research not yet landed is\s+landed/,
     /never for an\s+already-landed digest/,
   ])
+  // Research is saved, never offered (estate ADR 0026). Read collapsed, so a reflow can neither hide nor fake a phrase.
+  assertHas(lean == null ? null : collapse(lean), `${WRITER} § 5 Lean capture`, [
+    // the ruling and the rows
+    'estate ADR 0026', 'saves without asking', 'Save line',
+    '`research saved: <what> → [[<note>]] · digest [[<digest>]]`',
+    '`research saved in part: <what> · digest [[<digest>]] · not written: <part> (<why>)`',
+    '`research not saved: <pointer> (<why>)`',
+    'never retried', 'the pointer still names the digest',
+    // the scope: unlanded research a route that shapes a task holds
+    'off the record', 'names no digest', 'A route that shapes no task lands nothing under this rule',
+    // the mark: positional, so findings added below it later are landed too
+    '`Landed: <digest path>`', 'lines below it are unlanded research again',
+    'never the part of a THREAD.md section above its `Landed:` line', "with § 6's THREAD.md update",
+    // the fold's limit (estate ADR 0026: prose he wrote himself is left where it is)
+    'A section he wrote himself stays where it is, and the landing copies it into the digest',
+    // the item: never a note done before he would act from it
+    'a stash or defer capture is never the item', 'neither is a task this close flips done',
+    // the order
+    'The digest and its index line first',
+  ])
   assert.doesNotMatch(lean, /git history/, `${WRITER} § 5 Lean capture must not point research at vault git history`)
+  assert.doesNotMatch(lean, /offers?,? (in one\s+line,\s+)?to\s+land/, `${WRITER} § 5 Lean capture must not offer to land research (estate ADR 0026)`)
 })
 
 test('the "10 non-empty lines" ceiling has one home under skills/', () => {
@@ -90,7 +114,7 @@ test('process-scan reads a rollout clone as its in-place twin at every rung (ADR
   assertHas(slice(res, /^3\. /, /^Nothing else resolves/), `${SCAN} rung 3`, ["the twin's, never `<basename>-rollout`"])
 })
 
-test('every exit route carries the rule and the offer channel', () => {
+test('every exit route carries the rule and the Save-line channel', () => {
   const close = readIf(CLOSE)
   // (a) close's follow-up task row obeys Lean capture.
   const dest = slice(close, /^## Destinations/, /^## (?!Destinations)/)
@@ -98,14 +122,19 @@ test('every exit route carries the rule and the offer channel', () => {
   assertHas(row, `${CLOSE} § Destinations "Concrete follow-up actions" row`, [
     'task-writer.md', /§§ 1 & 4/, /§ 5\b/, 'Lean capture',
   ])
-  // (b) close step 8 carries the research-landing offer, for unlanded research only.
+  // (b) close step 8 prints the research rows, for unlanded research behind a task it files only.
   const step8 = lineOf(close, /^8\. \*\*Print the "What landed" report/)
   assertHas(step8, `${CLOSE} step 8`, [
-    'research-landing offer', /`task-writer\.md` § 5/, 'unlanded', /never for an already-landed digest/,
+    '`research saved: <what> → [[<note>]] · digest [[<digest>]]`',
+    '`research saved in part: <what> · digest [[<digest>]] · not written: <part> (<why>)`',
+    '`research not saved: <pointer> (<why>)`',
+    'estate ADR 0026', 'a close that files no task lands no research under this rule',
+    /`task-writer\.md` § 5/, 'unlanded', /never for an already-landed digest/,
   ])
-  // (c) task-writer § 7 is the offer channel for stash and defer, for unlanded research only.
+  // (c) task-writer § 7 is the Save-line channel for stash and defer, for unlanded research only.
   const s7 = slice(readIf(WRITER), /^## 7\./, null)
-  assertHas(s7, `${WRITER} § 7`, [/research-landing offer/, /§ 5/, /unlanded/, /never\s+for\s+an\s+already-landed digest/])
+  assertHas(s7, `${WRITER} § 7`, ['Save line', 'research saved:', 'research saved in part:', 'research not saved:',
+    /§ 5/, /unlanded/, /never\s+for\s+an\s+already-landed digest/])
   // (d) stash and defer inherit the rule by citing task-writer § 5 (the body) and § 7 (the confirmation).
   for (const [file, body, confirm] of [
     [STASH, /^1\. \*\*Write the capture task\*\*/, /^3\. \*\*Confirm\*\* per § 7/],
@@ -117,6 +146,36 @@ test('every exit route carries the rule and the offer channel', () => {
     const conf = lineOf(text, confirm)
     assert.ok(conf != null, `${file} has no "Confirm per § 7" step`)
   }
+})
+
+test("the landing sits in close's save set, before its THREAD.md write, and in § 6's update", () => {
+  const writer = readIf(WRITER)
+  const close = readIf(CLOSE)
+  // (i) stash and defer write the `Landed:` line in § 6's THREAD.md update, so the mark costs no second write.
+  const s6 = slice(writer, /^## 6\./, /^## 7\./)
+  assertHas(s6 == null ? null : collapse(s6), `${WRITER} § 6`, ['`Landed: <digest path>`', /§ 5/])
+  // (ii) close's step 7 opens with the landing, so sub-step 1's THREAD.md write and commit carry the mark.
+  assertHas(lineOf(close, /^7\. \*\*Execute\.\*\*/), `${CLOSE} step 7 header`, [
+    '`task-writer.md` § 5',
+    'its digest and index line are written before sub-step 1',
+    "sub-step 1's write carries the section's `Landed: <digest path>` line and its commit",
+    'after sub-step 6 when a follow-up filed there is the item',
+  ])
+  // (iii) step 5's save set names the landing's writes.
+  assertHas(lineOf(close, /^5\. \*\*Compute the full save set silently\*\*/), `${CLOSE} step 5`, [
+    'the research landing for each follow-up', '`Library/Research/Research.md` index line',
+  ])
+})
+
+// The retired ask-first wording (research-landing's Step 0 before estate ADR 0026): an offer to land research.
+const RETIRED_OFFER = ['landing offer', 'research not landed:', 'say "land it"', 'Step 0 asks first', 'never land research themselves']
+
+test('no skill still offers to land research', () => {
+  const hits = textFiles('skills').flatMap(({ file, text }) => {
+    const flat = collapse(text)
+    return RETIRED_OFFER.filter((w) => flat.includes(w)).map((w) => `${file}: ${w}`)
+  })
+  assert.deepEqual(hits, [], `research saves without asking (estate ADR 0026), yet the retired offer is worded in: ${JSON.stringify(hits)}`)
 })
 
 test('the three repos: lookup sites share one project-note glob', () => {
