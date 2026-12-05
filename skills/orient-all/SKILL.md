@@ -275,8 +275,8 @@ decisions: the grade ruled the rest.
 - **On the Chorus Stage**, each is a card on § 4's Board: its `item` `[[<slug>]] <decision.question>`; its `rows` the
   Owner, `{label: "Owner", role: "kind", text: "Yours: your call, the grade ruled the rest"}`, then
   `{label: "Goal", text: <decision.goal>}` and `{label: "Note", text: "What would make this wrong for you?"}`; its
-  `options` `decision.options` in order, the first's label ending ` (Recommended)` and its description its `stakes`
-  line and ` Recommended: <decision.why>`, each other's its `stakes` line, then
+  `options` `decision.options` in order, each described by its own line of `decision.stakes` (one per option, in
+  order), the first's label ending ` (Recommended)` and its description ending ` Recommended: <decision.why>`, then
   `{label: "In my words", asks_words: true}`.
 - **Off the Stage**, they come in conversation, in one message straight after § 4's last call: every decision
   numbered, each in the Framing, and his one reply answers them. A decision the reply leaves unanswered stays
