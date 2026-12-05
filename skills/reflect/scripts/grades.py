@@ -19,9 +19,11 @@ each <slug>.jsonl but run_record's RESERVED files, with the time-lost ledger's l
 LEDGER_KINDS), and each graded task's note through reflect.py's Vault.find
 (Work/Tasks, then anywhere under it, Archive included), by its latest grade line's `note` when it has one (a titled
 note's exact name, keyed by run_record's title_key, p34-6), else by its task; a titled name that is gone is tried as
-its task too (the note renamed to its key since).
+its task too (the note renamed to its key since). The size re-read also reads reflections.jsonl's lines (reflect.py's
+read_reflections, passed in): the closed Reflections' windows and the bug `proposal` lines that filed or cited a
+re-read.
 
-What it reuses, loaded by path and never copied: run_record.py (RR: GRADE_LOG, LINK_RE, normalise_slug, Refused);
+What it reuses, loaded by path and never copied: run_record.py (RR: GRADE_LOG, LINK_RE, normalise_slug, Refused, watch_id);
 score.py (SCORE: read_lines, human_act, ACT_KINDS, ACT_NAMES, MERGE_HOLD_DETAIL, to_ms, fmt, HOUR, intersect, total and
 Score.pair, run over each record for its Slots, lane holdings and merge holds: pair reads no args); reconcile-project.py
 (RP: LANDED, and Rec's status and scalar, vault-grammar.md § Statuses: done and merged land a task, dropped drops it);
@@ -83,6 +85,59 @@ while another rollout's Integration did, so it stays out). An episode with a Slo
 each sit beside estimateHours = SIZE_MINUTES[size] / 60; the rest are `untimed` (a serial chain's, a session's or work
 done by hand). Slot hours include the lead's set-up and in-Slot waits, so they are an upper bound on agent time.
 
+The size re-read (sizes(), p61-4; readiness-grade.md § The ranking). A size whose Slot hours sit a quarter off its
+estimate for three readings running is re-read by a filed task, never moved as a knob: SIZE_MINUTES is shipped source
+pinned to readiness-grade.md's table by a contract test, so reflect.py's `size-reread` files the change through bug's
+path and the task lands it through its own plan gate, review and verifier. The rule, over accuracy()'s episodes:
+- A reading is this window, plus each earlier closed Reflection (reflections.jsonl's first `reflection` line per id;
+  one whose since or until does not parse is skipped) whose until is at or before this since and whose since is at or
+  after until - SIZE_DAYS (56) days, newest first by until.
+- What a reading holds: the size's landed, dispatched, timed episodes (bySize's `timed`) whose end lies in it
+  (end_in(): an instant by its ms, a date-only end by date_in). Each episode counts in the newest listed reading that
+  holds it and no other; one past the 56 days, in a gap no Reflection covers, or in a reading at or before the horizon
+  adds nothing. A size missing from a grade line, or an unknown one, is in no size's count.
+- How a reading reads: `thin` under SIZE_MIN_TIMED (10) timed episodes; else its median Slot hours x 60 against the
+  estimate in minutes: `over` above estimate x (1 + SIZE_MARGIN), `under` below estimate x (1 - SIZE_MARGIN), else
+  `inside` (SIZE_MARGIN 0.25).
+- Agreement: 0 unless this reading reads over or under. Otherwise 1 plus the walk over the earlier readings, newest
+  first: a thin reading is skipped (it neither agrees nor ends the walk, and its episodes stay out of the pool), the
+  same direction adds 1, anything else ends the walk. The walk also ends at the horizon and at SIZE_AGREE (3).
+- Ready at 3: `to` is the pooled median of the agreeing readings' timed episodes, in minutes, to the nearest SIZE_STEP
+  (10), halves up, never under 10. Moving: a ready size whose `to` differs from its estimate.
+- Held, the first that applies, worked out once every size's `to` is known, in SIZES' order (S < M < L): `same`, `to`
+  is the estimate; `order`, `to` is not strictly between its neighbours' current estimates, which keeps the order
+  whichever filed task lands first; `crossed`, a neighbour is also moving (held by `order` or not) and the lower size's
+  `to` is at or above the upper size's `to`: both are held, each naming the other. A held size files nothing.
+- The horizon: the until of the newest closed Reflection holding a bug `proposal` line whose id is the size's key,
+  watch_id(SIZE_RULE, SIZE_SHAPE % (size, estimate)), a filing's line and a cite's alike (`filed` true or false). The
+  earlier readings at or before it were that line's evidence and are never walked again; this reading always is. So a
+  size whose filed task stays open is cited once every three agreeing readings and prints `reads`, 1 then 2 of 3, in
+  between; and a dropped task (or one done with the number unchanged) files again only once three readings after its
+  filing or its last cite agree. The key carries the old estimate, so a landed change starts its new estimate with no
+  horizon.
+- The build day. The filed task never copies `to`: its fixer reads the size's median again, from the oldest agreeing
+  reading's since to the day it builds, and changes the number only when that median too sits outside the estimate's
+  SIZE_MARGIN band, to its nearest SIZE_STEP, strictly between the neighbours' estimates (reflect.py's size_why() words
+  it). A median back inside the band changes nothing, so no step is ever taken inside the margin.
+- The floor. SIZE_MIN_TIMED is 10, the largest floor that reads L, the size with the fewest episodes, in every closed
+  Reflection's window that lies wholly after the Grade log's first line (2026-10-27). Read on 2026-12-05, those four
+  windows (2 to 9 Nov, 9 to 16 Nov, 16 to 22 Nov and 22 to 30 Nov) held 32, 31, 10 and 12 timed L episodes: a floor of
+  11 or 12 leaves one of them thin, and 13 to 20 two. The window before them (25 Oct to 2 Nov) held 4, but the log
+  began inside it.
+- Chance. A bootstrap of each size's own timed episodes on that log (212 S, 411 M, 109 L), each at its real place
+  against its estimate (the medians 30.8 against 30, 81.9 against 80 and 148.9 against 180), independent draws, has
+  three readings running agree about 3.6 % of the time for S, 0.8 % for M and 3.2 % for L at 10 episodes a reading,
+  and 0.8 %, under 0.1 % and 1.4 % at 30. L reads under more often than M reads either way because its median sits
+  0.83 of its estimate, nearer its lower bound (readiness-grade.md § The ranking says why). Real weeks drift more than
+  independent draws: over those four windows and the days since, S's medians ran 23 to 45 minutes on 21 to 66 episodes
+  each. A filing on chance readings costs one task and, most often, one step of the number: the build-day median holds
+  those same episodes and what landed since, so it mostly sits outside the band too (with one more week landed, about
+  two times in three for M, four in five for S and nine in ten for L), and the next three readings re-read the step.
+A reading wider than the week by design (CLAUDE.md's review rule names it): each reading holds only the episodes whose
+end lies in its own window, and the estimate (SIZE_MINUTES now), the notes as they stand and the size's bug proposal
+lines (a filing's and a cite's) are read as attributes. Earlier readings are recomputed from the Grade log as it
+stands, so a note closed late can change an old reading's count.
+
 Output, accuracy()'s block: {log {path, exists, lines, passes, tasks, torn}, window and all, each {readyHandsOff {rate,
 handsOff, dispatched}, byGrade and byAgentGrade ({grade: {episodes, handsOff, bounced, regraded, dropped, byHand,
 undispatched, unknown, closed, rate, byKind {answer, signOff, retry, mergeHold, raceDecided}, foreseenSignOffs, notCounted
@@ -94,7 +149,13 @@ episodes[] (the window's rated episodes alone, hands-off, bounced, regraded or d
 pending, since every estate pass regrades every open task and one episode each per pass would swell span.json; each
 {task, note? (a titled note's name), pass, grade, agentGrade, raised[], gates[], size, shape, start, end {kind, at,
 date, by}, outcome, dispatchedBy, linked, endLink, rollouts[], acts[] {kind, at, detail, counted}, notCounted,
-setAsides, slotHours, laneHours, inWindow})}. Flags: `no grade log` (no grades.jsonl: an empty block, never an error),
+setAsides, slotHours, laneHours, inWindow}), sizes {margin, minTimed, agree, step, days, bySize {size: {estimateMinutes,
+key, horizon, readings[{reflection (null for this reading), since, until, timed, medianHours, reads, agrees}], thin
+(the readings that read thin), agreement, direction (this reading's over or under, else null), ready, to, pooled
+{timed, medianHours, since (the oldest agreeing reading's), until} | null, rollouts[] (the pooled episodes', sorted),
+held {reason, with, text} | null}}, rereads[] (the ready sizes not held, in SIZES' order)} (to, pooled and rollouts
+only once ready; bySize {} with no log or an unreadable one, and on reflect.py's fallback)}. Flags: `no grade log` (no
+grades.jsonl: an empty block, never an error),
 an unreadable log (named in cannotShow too), torn lines, a task with no note (named `[[<note or task>]]`), and a closed
 episode with no date. cannotShow names what this reading cannot see (skills/reflect/SKILL.md § What the record cannot
 show).
@@ -106,6 +167,7 @@ from __future__ import annotations
 import argparse
 import importlib.util
 import json
+import math
 import os
 import re
 import statistics
@@ -141,6 +203,16 @@ COUNT_KEYS = (("hands-off", "handsOff"), ("bounced", "bounced"), ("regraded", "r
 RATED = ("hands-off", "bounced", "regraded", "dropped")
 NOT_COUNTED = ("standingApproval", "automaticHandBack")
 DATE_RE = re.compile(r"\d{4}-\d\d-\d\d")
+# The size re-read (p61-4; the module docstring's rule): a quarter off, 10 timed episodes a reading, three readings
+# agreeing, to the nearest 10 minutes, readings inside 56 days. SIZE_RULE and SIZE_SHAPE % (size, estimate) make a
+# size's key (watch_id) and its filed task's proposal line, so SIZE_RULE stays within run_record's RULE_MAX.
+SIZE_MARGIN = 0.25
+SIZE_MIN_TIMED = 10
+SIZE_AGREE = 3
+SIZE_STEP = 10
+SIZE_DAYS = 56
+SIZE_RULE = "a size whose median Slot minutes sit a quarter off SIZE_MINUTES three readings running is re-read (p61-4)"
+SIZE_SHAPE = "SIZE_MINUTES %s re-reads from %d minutes"
 MERGE_HOLD = "a merge hold (%s)" % SCORE.MERGE_HOLD_DETAIL
 CANNOT_SHOW = (
     "grade accuracy: a serial task is seen as dispatched only through its `rollout:` link or an act line, has no Slot "
@@ -295,6 +367,16 @@ def read_note(find, task):
 
 # ---- one episode -------------------------------------------------------------------------------------------------
 
+def end_in(end_ms, day, since, until, date_in):
+    """Whether an episode's end lies in [since, until]: an instant by its ms, a date-only end by date_in; an end with
+    neither lies in no window. episode()'s inWindow and sizes()' readings both read it."""
+    if end_ms is not None:
+        return since <= end_ms <= until
+    if day is not None:
+        return date_in(day, since, until)
+    return False
+
+
 def episode(task, start, g, nxt, note, idx, since, until, date_in, until_day):
     """One grade line's episode: its end, dispatch, acts and outcome (the module docstring's rules). until_day is
     until's Melbourne date (reflect.py's mdate), past which a date-only close is still open."""
@@ -377,14 +459,7 @@ def episode(task, start, g, nxt, note, idx, since, until, date_in, until_day):
         if slots:
             slot_h = round(SCORE.total(SCORE.intersect(slots, box)) / SCORE.HOUR, 3)
             lane_h = round(SCORE.total(SCORE.intersect(idx.lanes.get(task) or [], box)) / SCORE.HOUR, 3)
-    if kind == "open":
-        in_window = None
-    elif end_ms is not None:
-        in_window = since <= end_ms <= until
-    elif end["date"] is not None:
-        in_window = date_in(end["date"], since, until)
-    else:
-        in_window = False
+    in_window = None if kind == "open" else end_in(end_ms, end["date"], since, until, date_in)
     return {"task": task, "pass": g.get("pass"), "grade": g.get("grade"), "agentGrade": g.get("agentGrade"),
             "raised": list(g.get("raised") or []), "gates": list(gates), "size": g.get("size"), "shape": g.get("shape"),
             "start": SCORE.fmt(start), "end": end, "outcome": outcome, "dispatchedBy": dispatched, "linked": linked,
@@ -430,6 +505,134 @@ def by_size(eps):
     return out
 
 
+def _ms(value):
+    try:
+        return SCORE.to_ms(value)
+    except Exception:
+        return None
+
+
+def size_readings(since, until, reflections):
+    """[(reflection id, since, until)]: this reading (id None), then each earlier closed Reflection inside SIZE_DAYS,
+    newest first by until (the module docstring's size re-read)."""
+    lo = until - SIZE_DAYS * 24 * SCORE.HOUR
+    out, seen = [], set()
+    for d in reflections:
+        rid = d.get("id")
+        if d.get("kind") != "reflection" or not isinstance(rid, str) or rid in seen:
+            continue
+        seen.add(rid)
+        s, u = _ms(d.get("since")), _ms(d.get("until"))
+        if s is not None and u is not None and s <= u and u <= since and s >= lo:
+            out.append((rid, s, u))
+    out.sort(key=lambda r: (r[2], r[1]), reverse=True)
+    return [(None, since, until)] + out
+
+
+def size_reads(hours, estimate):
+    """One reading's word: thin, over, under or inside (the module docstring's size re-read)."""
+    if len(hours) < SIZE_MIN_TIMED:
+        return "thin"
+    minutes = statistics.median(hours) * 60
+    if minutes > estimate * (1 + SIZE_MARGIN):
+        return "over"
+    if minutes < estimate * (1 - SIZE_MARGIN):
+        return "under"
+    return "inside"
+
+
+def size_held(size, by):
+    """A ready size's hold, the first that applies (same, order, crossed), or None: {reason, with, text}."""
+    e, i = by[size], SIZES.index(size)
+    lo, hi = (SIZES[i - 1] if i > 0 else None), (SIZES[i + 1] if i + 1 < len(SIZES) else None)
+    to, est = e["to"], e["estimateMinutes"]
+    if to == est:
+        return {"reason": "same", "with": None,
+                "text": "it re-reads %d minutes, its estimate already: nothing to file" % to}
+    for n, word in ((lo, "above"), (hi, "below")):
+        if n is not None and (to <= by[n]["estimateMinutes"] if n == lo else to >= by[n]["estimateMinutes"]):
+            return {"reason": "order", "with": n,
+                    "text": "it re-reads %d minutes, not %s %s's estimate of %d: held so the sizes keep their order "
+                            "(readiness-grade.md § Size, deadlines and review)" % (to, word, n, by[n]["estimateMinutes"])}
+    for n in (lo, hi):
+        o = by[n] if n is not None else None
+        if o is None or not o["ready"] or o["to"] == o["estimateMinutes"]:
+            continue
+        if (n == lo and o["to"] >= to) or (n == hi and to >= o["to"]):
+            return {"reason": "crossed", "with": n,
+                    "text": "it re-reads %d minutes and %s re-reads %d: the two measures meet or cross, a bands question "
+                            "for Lachy (readiness-grade.md § Size, deadlines and review)" % (to, n, o["to"])}
+    return None
+
+
+def sizes(eps, since, until, reflections, date_in, estimates):
+    """The size re-read over `eps` (accuracy()'s episodes, every one): each size's readings, agreement, `to` and hold
+    (the module docstring's rule). Pure: reflections is reflections.jsonl's lines and estimates SIZE_MINUTES."""
+    lines = [d for d in reflections if isinstance(d, dict)]
+    closes = {}
+    for d in lines:
+        if d.get("kind") == "reflection" and isinstance(d.get("id"), str) and d["id"] not in closes:
+            closes[d["id"]] = _ms(d.get("until"))
+    walk = size_readings(since, until, lines)
+    by = {}
+    for size in SIZES:
+        est = estimates[size]
+        key = RR.watch_id(SIZE_RULE, SIZE_SHAPE % (size, est))
+        filed = [closes.get(d.get("reflection")) for d in lines
+                 if d.get("kind") == "proposal" and d.get("altitude") == "bug" and d.get("id") == key]
+        horizon = max([u for u in filed if u is not None], default=None)
+        rs = [r for i, r in enumerate(walk) if i == 0 or horizon is None or r[2] > horizon]
+        groups = [[] for _ in rs]
+        for e in eps:
+            if e.get("size") != size or e["end"]["kind"] != "landed" or e.get("dispatchedBy") is None \
+                    or e.get("slotHours") is None:
+                continue
+            end_ms = _ms(e["end"]["at"]) if e["end"].get("at") else None
+            for i, (_rid, s, u) in enumerate(rs):
+                if end_in(end_ms, e["end"].get("date"), s, u, date_in):
+                    groups[i].append(e)
+                    break
+        readings = []
+        for (rid, s, u), group in zip(rs, groups):
+            hours = [e["slotHours"] for e in group]
+            readings.append({"reflection": rid, "since": SCORE.fmt(s), "until": SCORE.fmt(u), "timed": len(hours),
+                             "medianHours": round(statistics.median(hours), 3) if hours else None,
+                             "reads": size_reads(hours, est), "agrees": False})
+        direction = readings[0]["reads"] if readings[0]["reads"] in ("over", "under") else None
+        agreement, pool, oldest = 0, [], None
+        if direction is not None:
+            for r, group in zip(readings, groups):
+                if agreement >= SIZE_AGREE or (r["reads"] != direction and r["reads"] != "thin"):
+                    break
+                if r["reads"] == direction:
+                    agreement += 1
+                    r["agrees"] = True
+                    pool.extend(group)
+                    oldest = r["since"]
+        ready = agreement >= SIZE_AGREE
+        entry = {"estimateMinutes": est, "key": key, "horizon": SCORE.fmt(horizon), "readings": readings,
+                 "thin": sum(1 for r in readings if r["reads"] == "thin"), "agreement": agreement,
+                 "direction": direction, "ready": ready, "to": None, "pooled": None, "rollouts": [], "held": None}
+        if ready:
+            hours = [e["slotHours"] for e in pool]
+            minutes = statistics.median(hours) * 60
+            entry["to"] = max(SIZE_STEP, int(math.floor(minutes / SIZE_STEP + 0.5)) * SIZE_STEP)
+            entry["pooled"] = {"timed": len(hours), "medianHours": round(statistics.median(hours), 3), "since": oldest,
+                               "until": SCORE.fmt(until)}
+            entry["rollouts"] = sorted({r for e in pool for r in e.get("rollouts") or [] if isinstance(r, str)})
+        by[size] = entry
+    for size in SIZES:
+        if by[size]["ready"]:
+            by[size]["held"] = size_held(size, by)
+    return dict(empty_sizes(), bySize=by, rereads=[s for s in SIZES if by[s]["ready"] and by[s]["held"] is None])
+
+
+def empty_sizes():
+    """The size re-read's block with nothing read: its constants, bySize {} and rereads []."""
+    return {"margin": SIZE_MARGIN, "minTimed": SIZE_MIN_TIMED, "agree": SIZE_AGREE, "step": SIZE_STEP,
+            "days": SIZE_DAYS, "bySize": {}, "rereads": []}
+
+
 def summary(eps):
     by_grade = {g: group([e for e in eps if e["grade"] == g]) for g in GRADES}
     ready = by_grade["Ready"]
@@ -440,7 +643,7 @@ def summary(eps):
             "bySize": by_size(eps)}
 
 
-def block(log, episodes=()):
+def block(log, episodes=(), size_block=None):
     eps = list(episodes)
     closed = [e for e in eps if e["outcome"] != "pending"]
     pending = [e for e in eps if e["outcome"] == "pending"]
@@ -452,13 +655,14 @@ def block(log, episodes=()):
                     "torn": log.torn},
             "window": summary([e for e in closed if e["inWindow"]]), "all": summary(closed),
             "pending": {"total": len(pending), "byGrade": {g: sum(1 for e in pending if e["grade"] == g) for g in GRADES}},
-            "episodes": shown}
+            "episodes": shown, "sizes": size_block if size_block is not None else empty_sizes()}
 
 
-def accuracy(log, records, find, date_in, day_of, since, until):
+def accuracy(log, records, find, date_in, day_of, since, until, reflections=()):
     """(block, flags, cannotShow): every graded task's episodes, joined to the records and notes, read over [since,
-    until]. records is span's {slug: [(ms, n, line)]}, find reflect's Vault.find, date_in reflect's date_in and day_of
-    reflect's mdate (an instant's Melbourne date)."""
+    until], and the size re-read over them. records is span's {slug: [(ms, n, line)]}, find reflect's Vault.find,
+    date_in reflect's date_in, day_of reflect's mdate (an instant's Melbourne date) and reflections reflect's
+    read_reflections() (reflections.jsonl's lines)."""
     flags, cannot = [], []
     if log.error is not None:
         flags.append("grades.jsonl cannot be read (%s): no grade accuracy" % log.error)
@@ -488,7 +692,7 @@ def accuracy(log, records, find, date_in, day_of, since, until):
                              % (name, e["grade"], e["pass"], e["end"]["kind"]))
             eps.append(e)
     cannot.extend(CANNOT_SHOW)
-    return block(log, eps), flags, cannot
+    return block(log, eps, sizes(eps, since, until, reflections, date_in, ER.SIZE_MINUTES)), flags, cannot
 
 
 # ---- CLI ---------------------------------------------------------------------------------------------------------
@@ -509,7 +713,8 @@ def main(argv):
         ev = REF.events_dir()
         span = REF.Span(argparse.Namespace(tasks_dir=a.tasks_dir, out=os.devnull))
         records = span.records(ev)
-        out, flags, cannot = accuracy(load(ev), records, span.vault.find, REF.date_in, REF.mdate, since, until)
+        out, flags, cannot = accuracy(load(ev), records, span.vault.find, REF.date_in, REF.mdate, since, until,
+                                      REF.read_reflections())
     except REF.Stop as e:
         sys.stderr.write("grades: %s\n" % e)
         return e.code

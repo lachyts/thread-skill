@@ -387,11 +387,30 @@ so L's 180 sits at that mean, inside the spread. The fix was the number, not wha
 an M one (median 1.33 hours) in every week, so § Size, deadlines and review's bands still order the work, and they
 stay the grader's scale while this table holds what each size measures.
 
+`SIZE_MINUTES` M was re-read from the same measure (p61-4, 2026-12-05): 411 timed M episodes over the whole Grade log
+ran a median 1.365 Slot hours (82 minutes) and a mean 1.697, against the 2.0 hours its 120 minutes stood for (58 in the
+week to 22 Nov ran a median 1.371). M takes that median to the nearest 10, 80.
+
+From p61-4 the median is a size's measure, for the number and for the rule that re-reads it, and it replaces p50-5's
+reasoning from the mean. Slot hours hold the lead's set-up and in-Slot waits, so a few long episodes pull a mean up
+(M's sits a quarter above its median) and would swing a reading of 10 to 30 episodes, which the median rides out. The
+cost is stated, not hidden: a run still sums its tasks' agent minutes, so the sum now counts each task at its size's
+typical run and reads low for a run whose tasks run long. L's 180 is the one number still set from a mean. By the
+median L reads 2.48 hours over the whole log (149 minutes, 0.83 of 180), inside the quarter, so nothing re-reads it
+today; it sits nearer its lower bound of 135 than M and S sit to theirs, and when three readings and the build-day
+median fall under 135 the re-read takes L down to that median. S sits on its estimate (0.513 hours against 0.5).
+
+Each size now re-reads itself (p61-4): a size whose median Slot minutes sit a quarter off its estimate for three
+readings running (a reading of under 10 timed episodes is not read) is filed as a task by the weekly reading's
+`reflect.py size-reread`, never moved as a knob. That task reads the median again on build day and changes the number
+here and in the script together only when it still sits a quarter off, so no step is taken inside the margin;
+skills/reflect/scripts/grades.py's header holds the rule.
+
 | Constant | Value | What it sets |
 | --- | --- | --- |
 | `GRADES` | `["Ready", "One call", "Grill", "Orient", "Drop"]` | the grades: the raise's order, then Drop |
 | `SHAPES` | `["parallel", "serial", "session"]` | the shapes |
-| `SIZE_MINUTES` | `{"S": 30, "M": 120, "L": 180}` | agent minutes per size |
+| `SIZE_MINUTES` | `{"S": 30, "M": 80, "L": 180}` | agent minutes per size |
 | `DECISION_MINUTES` | `{"One call": 1, "Grill": 2}` | Lachy's minutes per decision |
 | `REVIEW_MINUTES` | `{"pr": 2, "signOff": 1, "eyeCheck": 3}` | Lachy's minutes per review item |
 | `ATTENTION_FLOOR` | `1` | the least attention a task is charged |

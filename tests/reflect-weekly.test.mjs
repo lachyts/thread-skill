@@ -461,11 +461,14 @@ test('span: grades carries the Grade log joined to outcomes, readyHandsOff first
   assert.deepEqual(asks.map((x) => [x.task, x.grade && x.grade.grade]), [['b', 'Ready'], ['u', null]])
   assert.deepEqual(asks[0].grade, { grade: 'Ready', agentGrade: 'Ready', raised: [], gates: [], pass: P1 })
   assert.ok(!s.flags.some((f) => f.startsWith('grades: ')), JSON.stringify(s.flags))
+  // p61-4: the size re-read rides in the block (tests/reflect-grades.test.mjs pins its rule and its constants)
+  assert.deepEqual([Object.keys(s.grades.sizes.bySize), s.grades.sizes.rereads], [['S', 'M', 'L'], []])
   // no grades.jsonl: an empty block and the flag, and span goes on
   fs.rmSync(path.join(h.ev, 'grades.jsonl'))
   const bare = span(h)
   assert.ok(bare.flags.includes('grades: no grade log'), JSON.stringify(bare.flags))
   assert.deepEqual([bare.grades.episodes, bare.grades.window.readyHandsOff.rate], [[], null])
+  assert.deepEqual([bare.grades.sizes.bySize, bare.grades.sizes.rereads], [{}, []], 'no log: no size read')
   assert.equal(entryOf(bare, 'demo').friction.find((x) => x.kind === 'ask').grade, null)
 })
 

@@ -238,7 +238,7 @@ TEST_LOGIN_PLANNER_RE = re.compile(r"^- Planner: word each test-Login gate[^\n]*
 # (tests/contracts/readiness-grade.test.mjs).
 GRADES = ("Ready", "One call", "Grill", "Orient", "Drop")
 SHAPES = ("parallel", "serial", "session")
-SIZE_MINUTES = {"S": 30, "M": 120, "L": 180}  # L re-read from the Grade log's timed L episodes (p50-5)
+SIZE_MINUTES = {"S": 30, "M": 80, "L": 180}  # L (p50-5) and M (p61-4) re-read from the Grade log's timed episodes
 DECISION_MINUTES = {"One call": 1, "Grill": 2}
 REVIEW_MINUTES = {"pr": 2, "signOff": 1, "eyeCheck": 3}
 ATTENTION_FLOOR = 1

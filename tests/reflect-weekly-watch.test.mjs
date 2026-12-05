@@ -12,7 +12,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import { REFLECT, setup, git, reflect, ok, reflectionsFile, tuningsFile, parse, rlines, bytes, sha, listing, emitAll, ids,
-  rolloutNote, taskNote, life, byTs, UNTIL, W, span, fakeSpan, RID, RULE, SHAPE, watchArgs, bugArgs, KSINCE, KUNTIL,
+  rolloutNote, taskNote, life, byTs, SINCE, UNTIL, W, span, fakeSpan, RID, RULE, SHAPE, watchArgs, bugArgs, KSINCE, KUNTIL,
   saturated, tune, pyOut, setStatus, mastersFile, master, selectorRepo } from './lib/reflect-weekly-fixtures.mjs'
 
 // ---- watch, raised and the Watch reader -----------------------------------------------------------------------------
@@ -522,6 +522,112 @@ test('slow-return: no returns, another repo\'s returns, a missing or null slowTi
   assert.match(shared.stderr, /slow-return: tests\/x\.test\.sh: thread-skill-slow-return-x-2026-09-11 is also skills\/execute\/tests\/x\.test\.sh's slug/)
   assert.equal(bytes(reflectionsFile(h)), null, 'no line written')
   assert.deepEqual(listing(h.tasks).filter((f) => f.includes('slow-return')), ['Archive/2026/thread-skill-slow-return-s-2026-09-11.md'], 'no note filed')
+})
+
+// ---- the size re-read (p61-4): span's grades.sizes, then size-reread --------------------------------------------------
+
+// The task's Verify, end to end: M's timed episodes sit past the margin in three readings (this window and two closed
+// Reflections), one more lies past the 56 days, and a real span then size-reread file one task, once.
+test('size-reread end to end: M over its estimate in three readings files one dated task citing their counts; an episode past the 56 days adds nothing; a repeat writes nothing', (t) => {
+  const h = setup(t)
+  const G = (task, ts) => [ts, 'grade', task, { pass: 'g-20260701T000000Z-000001', digest: '0123456789ab',
+    project: 'P', grade: 'Ready', agentGrade: 'Ready', shape: 'parallel', size: 'M', decisions: 0, low: 0, held: false, gates: [] }, null]
+  const DAY = 24 * 3600 * 1000
+  const iso = (ms) => new Date(ms).toISOString()
+  // this window [SINCE, UNTIL]; r3 and r2 the two weeks before it; r0 lies past until - 56 days
+  const weeks = { now: Date.parse(SINCE), r3: Date.parse(SINCE) - 7 * DAY, r2: Date.parse(SINCE) - 14 * DAY, r0: Date.parse(SINCE) - 63 * DAY }
+  const rows = { grades: [] }
+  const ep = (r, k, minutes) => {
+    const task = `${r}-${k}0`
+    const from = weeks[r] + DAY + k * 3600000
+    rows.grades.push(G(task, iso(from - 600000)))
+    ;(rows[r] = rows[r] || []).push(...life(task, iso(from), iso(from + minutes * 60000), { lane: [iso(from + minutes * 60000), iso(from + (minutes + 5) * 60000)] }))
+  }
+  for (const r of ['now', 'r3', 'r2']) for (let k = 0; k < 10; k++) ep(r, k, 120)
+  ep('r0', 1, 600)
+  emitAll(h, null, byTs(rows.grades))
+  for (const r of ['now', 'r3', 'r2', 'r0']) emitAll(h, `sz-${r}`, byTs(rows[r]))
+  rolloutNote(h, 'sz-now')
+  const close = (n, at) => JSON.stringify({ v: 1, ts: iso(at + 7 * DAY), kind: 'reflection', id: `r-2026070${n}T000000Z-00000${n}`,
+    since: iso(at), until: iso(at + 7 * DAY) })
+  fs.writeFileSync(reflectionsFile(h), [close(0, weeks.r0), close(2, weeks.r2), close(3, weeks.r3)].join('\n') + '\n')
+  const s = span(h)
+  const M = s.grades.sizes.bySize.M
+  assert.deepEqual([M.readings.map((r) => r.timed), M.agreement, M.to, s.grades.sizes.rereads], [[10, 10, 10], 3, 120, ['M']])
+  const sp = path.join(h.out, 'span.json')
+  const slug = 'thread-skill-size-reread-m-2026-09-10'
+  const thin = (x) => `thin ${x}: 0 timed in this reading, under 10; thin in 3 of 3 readings: not read\n`
+  const want = `${thin('S')}filed ${slug}\n${thin('L')}`
+  assert.equal(ok(h, ['size-reread', '--span', sp, '--tasks-dir', h.tasks]).stdout, want)
+  const text = fs.readFileSync(path.join(h.tasks, `${slug}.md`), 'utf8')
+  assert.ok(text.includes(`\nbug_key: ${M.key}\n`), text)
+  for (const words of ['10 timed, median 120 min', 'pooled, 30 timed, median 120 min', 'never the number to copy',
+    'only when that median sits outside 60 to 100 minutes',
+    `\`python3 skills/reflect/scripts/grades.py --since ${M.pooled.since}\``, '`grades.window.bySize.M.slotHours.median`',
+    'skills/_shared/scripts/estate-rank.py', 'skills/_shared/readiness-grade.md'])
+    assert.ok(text.includes(words), words)
+  assert.ok(!/\b(11|31) timed/.test(text), 'the episode past the 56 days is in no count')
+  const props = () => rlines(h).filter((l) => l.kind === 'proposal')
+  assert.deepEqual(props().map((l) => [l.id, l.vaultTask, l.filed, l.auto, l.rollouts]), [[M.key, slug, true, true, ['sz-now', 'sz-r2', 'sz-r3']]])
+  assert.equal(ok(h, ['size-reread', '--span', sp, '--tasks-dir', h.tasks]).stdout, want, 'a repeat prints the first outcome')
+  assert.equal(props().length, 1, 'and writes no second line')
+  assert.deepEqual(listing(h.tasks).filter((f) => f.includes('size-reread')), [`${slug}.md`])
+})
+
+// size-reread's spans, by hand: fakeSpan's shape plus grades.sizes (the span case above and reflect-grades pin the reading)
+const reading = (reads, timed = 12, medianHours = 2) => ({ reflection: null, since: '2026-09-03T14:00:00.000Z', until: '2026-09-10T14:00:00.000Z',
+  timed, medianHours, reads, agrees: reads === 'over' || reads === 'under' })
+const sized = (est, over = {}) => ({ estimateMinutes: est, key: 'k', horizon: null, readings: [reading('over')], thin: 0, agreement: 3,
+  direction: 'over', ready: true, to: 120, pooled: { timed: 36, medianHours: 2, since: '2026-08-20T14:00:00.000Z', until: '2026-09-10T14:00:00.000Z' },
+  rollouts: ['ra'], held: null, ...over })
+const quietSize = (est, r) => sized(est, { readings: [r], agreement: r.reads === 'over' ? 1 : 0, direction: r.reads === 'over' ? 'over' : null,
+  ready: false, to: null, pooled: null, rollouts: [] })
+function sizeSpan(h, rid, bySize, { rereads = [], until, grades } = {}) {
+  return fakeSpan(h, rid, [], { until, grades: grades ?? { episodes: [], sizes: { margin: 0.25, minTimed: 10, agree: 3, step: 10, days: 56, bySize, rereads } } })
+}
+const sizeArgs = (h, sp) => ['size-reread', '--span', sp, '--tasks-dir', h.tasks]
+
+test('size-reread: two ready sizes file two tasks in one run and the next Reflection cites each; a held, a thin and a quiet size print their line; no Grade log prints the no-log line', (t) => {
+  const h = setup(t)
+  const both = { S: quietSize(30, reading('inside', 14, 0.517)), M: sized(80), L: sized(180, { direction: 'under', to: 130, rollouts: ['rb', 'ra'] }) }
+  const [sM, sL] = ['m', 'l'].map((x) => `thread-skill-size-reread-${x}-2026-09-11`)
+  const S = 'reads S: inside (median 31 min against 30), 0 of 3 agreeing\n'
+  assert.equal(ok(h, sizeArgs(h, sizeSpan(h, RID(1), both, { rereads: ['L', 'M'] }))).stdout, `${S}filed ${sM}\nfiled ${sL}\n`)
+  const [rule, shape] = pyOut(h, 'print(json.dumps([m.SIZE_RULE, m.SIZE_SHAPE]))', [path.join(path.dirname(REFLECT), 'grades.py'), null])
+  const [kM, kL] = ids(h, [['w', rule, shape.replace('%s', 'M').replace('%d', '80')], ['w', rule, shape.replace('%s', 'L').replace('%d', '180')]])
+  assert.ok(fs.readFileSync(path.join(h.tasks, `${sL}.md`), 'utf8').includes(`\nbug_key: ${kL}\n`))
+  assert.deepEqual(rlines(h).map((l) => [l.reflection, l.id, l.vaultTask, l.filed, l.rollouts]), [[RID(1), kM, sM, true, ['ra']], [RID(1), kL, sL, true, ['ra', 'rb']]])
+  assert.equal(ok(h, sizeArgs(h, sizeSpan(h, RID(2), both, { rereads: ['M', 'L'], until: '2026-09-17T14:00:00.000Z' }))).stdout, `${S}cites ${sM}\ncites ${sL}\n`)
+  assert.deepEqual(listing(h.tasks).filter((f) => f.includes('size-reread')), [`${sL}.md`, `${sM}.md`], 'none filed twice')
+  const lines = rlines(h).length
+  const held = { S: quietSize(30, reading('thin', 4, 0.6)), M: quietSize(80, reading('over', 12, 2)),
+    L: sized(180, { direction: 'under', to: 130, held: { reason: 'crossed', with: 'M', text: 'it re-reads 130 minutes and M re-reads 150' } }) }
+  held.S.thin = 2
+  held.S.readings.push(reading('thin', 3), reading('over'))
+  assert.equal(ok(h, sizeArgs(h, sizeSpan(h, RID(3), held))).stdout, 'thin S: 4 timed in this reading, under 10; thin in 2 of 3 readings: not read\n' +
+    'reads M: over (median 120 min against 80), 1 of 3 agreeing\nheld L: it re-reads 130 minutes and M re-reads 150\n')
+  assert.equal(ok(h, sizeArgs(h, sizeSpan(h, RID(3), {}))).stdout, 'no size re-read: the Grade log was not read\n')
+  assert.equal(rlines(h).length, lines, 'a held, thin, quiet or unread size writes nothing')
+})
+
+test('size-reread: no grades.sizes, a ready size naming no rollout, or a taken slug among two ready sizes: exit 2, nothing written', (t) => {
+  const h = setup(t)
+  const run = (sp) => reflect(h, sizeArgs(h, sp))
+  const before = run(sizeSpan(h, RID(1), {}, { grades: { episodes: [] } }))
+  assert.equal(before.status, 2)
+  assert.match(before.stderr, /has no grades\.sizes \(a span from before p61-4\): a new span is a new Reflection/)
+  const none = run(sizeSpan(h, RID(1), { M: sized(80, { rollouts: ['Not A Slug', 'reviews'] }) }, { rereads: ['M'] }))
+  assert.equal(none.status, 2)
+  assert.match(none.stderr, /size-reread: M: it is ready \(to 120\), but no episode it pools names a rollout: report it, file nothing\n/)
+  // a hand-made archived note holds L's slug: refused before anything is written, M's task included
+  fs.writeFileSync(path.join(h.tasks, 'Archive', '2026', 'thread-skill-size-reread-l-2026-09-11.md'), '---\ntags: [task]\nstatus: done\n---\n')
+  const taken = run(sizeSpan(h, RID(1), { M: sized(80), L: sized(180, { direction: 'under', to: 130 }) }, { rereads: ['M', 'L'] }))
+  assert.equal(taken.status, 2)
+  assert.equal(taken.stdout, '')
+  assert.match(taken.stderr, /size-reread: L: path exists: thread-skill-size-reread-l-2026-09-11 \(done\)\n/)
+  assert.match(taken.stderr, /nothing written\n$/)
+  assert.equal(bytes(reflectionsFile(h)), null, 'no line written')
+  assert.deepEqual(listing(h.tasks).filter((f) => f.includes('size-reread')), ['Archive/2026/thread-skill-size-reread-l-2026-09-11.md'], 'no note filed')
 })
 
 // ---- bug ---------------------------------------------------------------------------------------------------------------
