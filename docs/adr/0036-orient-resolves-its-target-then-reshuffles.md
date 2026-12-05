@@ -9,6 +9,11 @@ before the reshuffle, and writes his answers into the project note at once (Chor
 is no question about the reshuffle, which still follows the audit without one (d5). So d4's learned
 directory is no longer the one write before the gate besides drift fixes: the card is another, and
 so is a Note of his that corrects a card, written back at once, the grill's included.)*
+*(Amended 2026-12-06 by p62-10: on a project with an ideas garden, orient § 1.5 has the idea pass tend it in a
+helper, and § 3.6 puts his live ideas with no task on a Board after § 3.5 and before the reshuffle (ADR 0087). The
+Board is no question about the reshuffle either, and a `Build it now` pick is loose work, so a shape that holds one is
+not empty (d5). The helper's writes to the garden are the idea pass's own run, made before § 3.5 and the gate: no
+orient write, so d4's count of the writes before the gate, as p30-6 amended it, is unchanged.)*
 
 ## Context
 

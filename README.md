@@ -33,7 +33,7 @@ sessions.
 |---|---|---|
 | `/thread:open` | resume/start | Open or create a durable `THREAD.md`; also picks up a stashed/deferred task (`/thread:open [[task]]`) and auto-completes it. |
 | `/thread:next` | "what's my move?" | Router/advisor: summarise where we are, recommend a move, dispatch to a sibling route. A rollout note written and waiting with no lead is handed to a fresh lead first, decided and never asked, then this session's own move runs in the same turn; his "not yet" holds it (ADR 0072). |
-| `/thread:orient` | back on a project, balls in the air | The one shaping verb (ADR 0027): resolves its target (a project, area or note) from the argument or the session directory, asking only on a close call, then audits it and recommends the best use of time, asks a project's Priorities card once when its note has none (how robust, who it is for, what matters most, where Lachy steers), then reshuffles without asking (ADR 0036: re-sort bugs, brain dumps, loose tasks and unstarted phases; grill what is unclear; write phases and `pN-M` tasks at one gate); `--steer` routes the work as it stands and `--look` stops at the audit, writing nothing; `--backlog` (ADR 0071) runs an area's whole Backlog with nobody present: it parks, re-homes and batches tasks, schedules and starts the rollouts, and puts its questions to Lachy only after the start. Schedules parallel-shaped phases itself, steers the rest (a serial rollout for serial-shaped work, ADR 0040, or a focus item via `open`), and ends with the execute handoff. Pointed at one plan, design note or brain dump it runs a scoped reshuffle that turns it into phased tasks. |
+| `/thread:orient` | back on a project, balls in the air | The one shaping verb (ADR 0027): resolves its target (a project, area or note) from the argument or the session directory, asking only on a close call, then audits it and recommends the best use of time, asks a project's Priorities card once when its note has none (how robust, who it is for, what matters most, where Lachy steers), then reshuffles without asking (ADR 0036: re-sort bugs, brain dumps, loose tasks and unstarted phases; grill what is unclear; write phases and `pN-M` tasks at one gate); `--steer` routes the work as it stands and `--look` stops at the audit, writing nothing; `--backlog` (ADR 0071) runs an area's whole Backlog with nobody present: it parks, re-homes and batches tasks, schedules and starts the rollouts, and puts its questions to Lachy only after the start. Schedules parallel-shaped phases itself, steers the rest (a serial rollout for serial-shaped work, ADR 0040, or a focus item via `open`), and ends with the execute handoff. Pointed at one plan, design note or brain dump it runs a scoped reshuffle that turns it into phased tasks. On a project whose folder keeps an ideas garden, it first has the idea pass tend it in a helper, then offers his live ideas with no task on a Board (ADR 0087). |
 | `/thread:orient-all` | where is my attention best placed? | The estate pass (ADR 0041, ADR 0061): orient across every project at once, sweeping up the work that needs little of Lachy's thinking. Scans the vault, grades and ranks all open work by agent work per minute of Lachy's attention, asks a small project's sign-offs, One calls, Unpark offers and Grills that fit his stated time budget, writes each answer into its task, schedules the small projects' runs that are ready (forked `/thread:schedule` calls, batched so no two can name one note), then starts every execute and repair as a visible Chorus session and lists each new serial chain on the Waiting list (its Leg item's `stamp-start`, ADR 0076 d4), or prints paste-ready prompts off the Stage, Leg 1's among them. A big project keeps its own session: it reaches him only through one pick list at the end, and only the projects he ticks start their orient. Never reshapes a project; `--dry-run` writes nothing. |
 | `/thread:stash` | out of time, not my focus | Self-contained vault task, **no date**. Locked in, safely dormant. |
 | `/thread:defer [day]` | tomorrow's problem | Self-contained vault task **scheduled** for `[day]` (default tomorrow). Surfaces on that day's page. |
@@ -55,9 +55,10 @@ Stash, defer and close are the **set-downs** (estate ADR 0008, `~/repos/workspac
 ## Runtime support
 
 Orient's audit, reshuffle and steering are portable, and orient spawns no child
-agents outside `--backlog` (ADR 0040 retired the ADR 0023 batches); under `--backlog` it forks one `/thread:schedule`
-run per batch (`skills/orient/backlog.md` § B5), as the estate pass does. The rollout executor still
-requires its canonical Workflow runtime; shared source and skill discovery do not
+agents outside `--backlog`, save the garden helper (ADR 0040 retired the ADR 0023 batches); under `--backlog` it forks
+one `/thread:schedule` run per batch (`skills/orient/backlog.md` § B5), as the estate pass does. On a project with an
+ideas garden it spawns one idea-pass helper to tend it and one to record his picks (ADR 0087), never a batch. The
+rollout executor still requires its canonical Workflow runtime; shared source and skill discovery do not
 provide that runtime. The estate pass (`/thread:orient-all`) grades through read-only agents and schedules through
 forked subagents, and starts its sessions as visible Chorus sessions on the Stage; anywhere else it ends with
 paste-ready prompts.
@@ -574,7 +575,8 @@ it runs:
   target resolution before it reads and its one learned `repos:` write (`orient-target.test.mjs`),
   orient's declared check, its gate and digest-bound advance (`orient-declared-check.test.mjs`),
   orient's Priorities card, asked once when a project note has none and read by every later ask
-  (`orient-priorities-card.test.mjs`, Chorus ADR 0110 d5),
+  (`orient-priorities-card.test.mjs`, Chorus ADR 0110 d5), orient's ideas garden, tended in a helper, its live ideas
+  offered on a Board and his picks recorded (`orient-garden.test.mjs`, ADR 0087),
   the Backlog orient's one file, its pointers, its start, its questions and its write-back (`orient-backlog.test.mjs`,
   ADR 0071), orient's launch-model history (`orient-launch-model.test.mjs`), the three-way execution-fit test and
   orient's retired batches (`execution-fit-shapes.test.mjs`, ADR 0040), and
@@ -687,6 +689,10 @@ it runs:
   and the hold on a changed one or a failed re-run, the group-killing time limit (and on a signal, even one that
   lands while the check starts), the stderr tail, the one-simple-command guard through both verbs (read with sh's
   quoting rules), the scrubbed git env, and every refusal.
+- **Garden** — `tests/garden.test.mjs`: `garden.py find` against a temp vault and a temp helper marker — no garden,
+  a folder note beside `ideas/ideas.md` (`ready`, and `no-helper` without the marker), a note in the folder that is
+  not its folder note, the `AGENTS.md` opt-out (a bare `off`, an unknown value, frontmatter that will not parse, and
+  none at all, which takes part), a missing note and a missing vault; and no idea note is read.
 - **Default branch** — `tests/default-branch.test.{mjs,sh}`: `defaultBranch` keeps pre-fix bytes when
   unset, refuses unsafe names, and the resolver in `execute/SKILL.md` § 4 works against fixture remotes.
 - **Release check** — `tests/release-check.test.sh`: the real `make release-check` recipe against a temp

@@ -30,7 +30,8 @@ calls are read-only: with `--repo`, `git remote get-url origin`; and on every wr
 and `snapshot_problem()`) runs `git rev-parse` (`--local-env-vars`, `--show-toplevel`,
 `--path-format=absolute --git-common-dir`, `--verify -q HEAD`), `git symbolic-ref -q HEAD` and
 `git status --porcelain --untracked-files=no` in the plugin root, its Primary checkout and each live
-rollout's snapshot.
+rollout's snapshot. Idea notes are never in it: the idea-pass helper alone writes a garden (orient § 1.5 and orient
+§ 6), and R5.2 writes only a task's `ideas:` link to one.
 
 **Under `--backlog`.** The write surface adds the record note, the trigger file and `wait` lines, each through
 `backlog-orient.py`, and the start stamp through `stamp-start --backlog` (`skills/orient/backlog.md` § B5, § B8).
@@ -100,6 +101,11 @@ Give every item its **reach tier** (CONTEXT.md **Reach tiers**):
   no in-flight member. May be re-phased, merged, unbundled, dropped, or the phase retired.
 - **Loose — open.** `tags:` contains `task` but not `thread` or `decisions`, no `phase:`, not in
   flight. Anything goes, including a re-home to another project.
+- **Ideas to build — open, never dropped.** Each `Build it now` pick on orient § 3.6's Board is one item, carrying only
+  its `live:` line (path and gist, ADR 0087). It is open like loose work, a re-home included, with two limits: R2 never
+  proposes it for a **Drop**, since he picked it to build, and R5.2 writes it unless he drops its row at R4 or R2 finds
+  a task already covering it, as a loose task when nothing else places it. It has no note until then. Nothing here
+  reads the idea note.
 
 The target project note itself is an item too when its body holds a plan with no
 `## Build sequence` yet (a design section never decomposed): it is unclear by definition, R2
@@ -138,6 +144,9 @@ disposition for each and render the proposal:
   a split's pieces each carry the old task's count and a link back to it (R5.2), so a piece that fails once more
   reaches him, and the old task is dropped with a line naming them. A task taken out three times (`taken_out_next:
   you`) is frozen context: his needs-you list holds it, and only his ruling removes the marker.
+- **An idea to build** (R1): an idea item is **unclear** whatever its gist says (as a task taken out twice is), since
+  a gist is not a body. R3 specs it from his answers and its gist, never from the idea note, which the task's builder
+  reads (R5.2).
 
 ```
 proposed phase | members | rationale (1 line) | proposed order
@@ -155,6 +164,13 @@ plus lists for everything that is not a plain phase membership:
 - **Frozen context** — the frozen items, read-only, so the proposal can be read against them.
 - **Declared check** — each entry: a new task, a member of an existing phase or task, or **seen**
   (nothing to do).
+- **Ideas to build** — each idea item (R1) gets any disposition loose work can take but **Drop**: a phase membership, a
+  **merge** into an open task that already covers it, an unbundle, a re-home or a misfit. Or it is **covered**: an item
+  a task the reshuffle never touches already covers (a frozen one, in flight or possibly landed, or a landed one,
+  `done` or `merged`, from orient § 2's sweep) is listed under Frozen context as `covered by [[<task>]]`: no task is
+  written and that task is never touched, but R5's Report names the pair, so orient § 6's record links the idea to it
+  and it is never offered again. And a misfit idea item is still written, as a loose task (R5.2): it has no note to
+  stay loose in.
 
 A task may join an **existing** phase (in-flight ones included) when it clearly belongs there.
 This is **a proposal, never a decision**: every row is an input to R3's interview or R4's gate.
@@ -257,7 +273,8 @@ Resolving:
 
 Clear items are not grilled; they go straight to the gate. Grill cluster by cluster, highest value
 first (the cluster holding orient's recommendation leads). **Lachy can stop at any point**: what is
-resolved goes to the gate; everything unresolved stays loose, untouched, for the next reshuffle.
+resolved goes to the gate; everything unresolved stays loose, untouched, for the next reshuffle, save an idea item he
+did not reach, which R5.2 writes as a loose task from its gist and R4's ideas footer shows.
 
 **Run the interview through the user's grill skills, invoked by name, never copied**, so their
 edits propagate. Resolve the project's repo from the project note's `repos:` frontmatter (expand
@@ -323,6 +340,12 @@ A declared check with entries (§ Declared check) adds a **declared-check footer
 `declared check: <N> entries → <dispositions>; advance after the writes` when every entry has a
 disposition, else `declared check: hold (<unresolved>)`. He may turn advance into hold.
 
+Ideas he picked to build (R1) add an **ideas footer**, one entry per `Build it now` pick, joined by `; `, each one of:
+`<idea stem> → <task slug> (pN)` (or `(loose)`); `<idea stem> → merged into [[<task>]]`;
+`<idea stem> → covered by [[<task>]]`; `<idea stem> → not written: offered again (<why>)`. A table row from an idea
+is marked `from idea <idea stem>`. A row he drops here is not written, gets no record and is offered again
+(`not written: offered again`).
+
 **Under `--backlog`.** The table is never put to him: it goes into the record's Decided for you section
 (`skills/orient/backlog.md` § B4).
 
@@ -376,6 +399,13 @@ signal (a repo, named MCP servers, live branch state), `add-task.md` § Launch c
      confirms the slug when it is unclear. An existing `fixes:` survives the rename. The key's rule is
      `${CLAUDE_PLUGIN_ROOT}/skills/_shared/task-writer.md` § 4's: never a phase, a rollout or planned
      follow-on work.
+   - **A task written from an idea** (a phase member, a merge's survivor, an unbundled piece, a re-homed item or a loose
+     task) carries `ideas: ["[[<idea path less .md>|<idea stem>]]"]`, one entry per idea item it holds (a merge's
+     survivor takes the union, as with `fixes:`), and its `## Notes` say to read each linked idea note before
+     building. An item the grill specced gets the grilled body. An item the grill did not reach, or a misfit, is
+     written as a loose task by the filename rule of `add-task.md` § Step 4, `Work/Tasks/<kebab-case-title>.md`, with no
+     `phase:`, its body the gist, marked unclear. R5.2 writes it without reading the idea note. A covered idea item
+     (R2) gets nothing here: no task is written for it.
    - **A Speed fix** (CONTEXT.md; ADR 0084 d4: work that makes the machine itself faster, measured, which
      goes first by itself) carries `speed_fix: "<citation>"`, citing its measured cause in one of the three
      evidence forms (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/vault-grammar.md` § Speed fix hold):
@@ -431,7 +461,8 @@ signal (a repo, named MCP servers, live branch state), `add-task.md` § Launch c
    and Step 3), then add the `## Build sequence` outline.
 6. **Surfacing** — the project note's base blocks, per `add-phase.md` § Step 4: add whichever
    are missing, never a second copy.
-7. **Misfits and unresolved items stay loose**, untouched apart from backlink rewrites.
+7. **Misfits and unresolved items stay loose**, untouched apart from backlink rewrites. An idea item is the exception:
+   it is written by R5.2, never left untouched, unless R2 found it covered.
 8. **The declared check advances, last.** When the footer said advance and every write above
    landed, run orient § 2's `advance` call with the § 2 `digest` and its `timeout: 300000` (it
    runs the check twice), and report its `audit` line. On `advanced`, also report the check's own
@@ -443,8 +474,9 @@ reopen, obsolete and re-home run `backlog-orient.py` (`skills/orient/backlog.md`
 
 **Report**: phases as clickable `obsidian://` links, renames, the other dispositions, surfacing
 status, misfits, out-of-vault links to fix, what the grill left unresolved, and its Decided for you list (the less
-sure first, at most 8 lines, the rest in the task notes). Orient § 6 routes
-from here.
+sure first, at most 8 lines, the rest in the task notes); and each idea item's outcome as `<idea path> → <task slug>`,
+and a covered one's as `<idea path> → <task slug> (covered)`: orient § 6's garden record sends a `task` line for every
+pair. Orient § 6 routes from here.
 
 ## Don'ts
 
@@ -452,6 +484,7 @@ The rules above are the contract; these are the ones most easily broken.
 
 - **Don't touch frozen items** (in flight, possibly landed, thread captures, decision tasks) beyond
   adding new members to an in-flight phase: each is under way, may already have landed, or is another owner's (R1).
+- **Don't read an idea note**, an `_inbox/` dump or a trail: an idea item carries only its `live:` line (ADR 0087 d3).
 - **Don't renumber.** Existing phases and ordinals are immutable, and an ordinal is never reused: a number is in
   the notes' filenames, so a change breaks every link to them.
 - **Don't write before the R4 gate**, a Note's correction of a Priorities card (R3) aside, and

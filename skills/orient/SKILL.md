@@ -28,9 +28,11 @@ preference.
 
 ## Runtime boundary
 
-Orient's audit, reshuffle and steering are portable, and orient spawns no child agents outside `--backlog`: ADR 0040
-retired the batches of ADR 0023. Under `--backlog` it forks one `/thread:schedule` run per batch
-(`skills/orient/backlog.md` § B5), as orient-all's forks do. Hands-on pickup follows `open`'s contract.
+Orient's audit, reshuffle and steering are portable, and orient spawns no child agents outside `--backlog`, save the
+garden helper: ADR 0040 retired the batches of ADR 0023. Under `--backlog` it forks one `/thread:schedule` run per batch
+(`skills/orient/backlog.md` § B5), as orient-all's forks do. On a project whose folder keeps an ideas garden, § 1.5
+spawns one idea-pass helper to tend it and § 6 one more to record his picks (ADR 0087): each replies in a few lines,
+runs no task and is never a batch. Hands-on pickup follows `open`'s contract.
 
 Both rollout shapes go through schedule and execute's runtime gate.
 
@@ -128,6 +130,39 @@ sweep.
 `--backlog takes an area: <name> is a <kind>; run /thread:orient <area> --backlog` and reads nothing, and so does
 `--steer` with it. A `candidates`, `none` or failure outcome stops with its line, never with a question; no Priorities
 card is put and no learned directory is held (`skills/orient/backlog.md` § B1).
+
+### 1.5. The garden
+
+A project whose folder keeps an ideas garden (CONTEXT.md **Garden**) has the idea pass tend it here, in a helper, and
+its live ideas with no task are offered at § 3.6 (ADR 0087). On a default run or Steer only on a project target, run
+`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/garden.py find "<note>"` once, with § 1's `note`. Look only, a dry
+run, an area target, a scoped target and `--backlog` run none of it; a child orient that orient-all starts is a project
+orient and runs it. The finder prints one JSON object, and its `state` decides the rest:
+
+- **`none`** — no garden: print nothing, and the orient runs exactly as before (no Garden line, no Board, no record).
+- **`opted-out`** — the garden's `AGENTS.md` opted out (ADR 0087 d7): keep one `garden: <name> opted out (<reason>)`
+  line for § 3. Nothing in the garden is read or spawned.
+- **`no-helper`** — the idea pass's helper is not installed: keep one
+  `garden: <name> not tended (no helper at <helper>)` line for § 3. Nothing is spawned.
+- **`ready`** — spawn one helper subagent (Claude Code's Agent tool; Codex's subagent) with ADR 0087's pass prompt,
+  `Read <helper> and run its pass mode on the garden at <path>. Reply only in its lines.`, `<helper>` and `<path>` the
+  finder's `helper` and `path`. Nothing is put to him first: the project orient is the go-ahead, as it is for the drift
+  fixes.
+
+The helper may run beside § 2's audit where the harness can, and § 3 is presented only once the helper's reply is in,
+however long the pass takes: § 3's Garden line and § 3.6's Board are built from it. A failed helper never blocks the
+orient: no subagent tool, a failed spawn, a reply with neither `processed:` nor `opted out`, or a finder exit of 2 or 3
+is one `garden:` line, and the orient carries on without a Board.
+
+**The reply.** Keep its lines by prefix only, each at column 0: the `processed:` line, every `call:`, every `inbox:`,
+the first 8 `live:` lines, or a lone `opted out` (one `garden: <name> opted out` line); every other line is dropped
+unread. Its fields are separated by ` | `, the free text last: a `live:` line splits on ` | ` at most three times (its
+path, its date, its links, and the rest is the gist), and an `inbox:` line at most twice (its file, its count, and the
+rest is the proposed split).
+
+**Its writes.** Orient never reads an idea, `_inbox/` or trail note, and the pass never runs in this context: the
+helper alone reads and writes the garden, inside it, and hands back its lines. Those writes are the idea pass's own
+run, no orient write (ADR 0087 Consequences), so § 3.5's card and the reshuffle's gate stand as they are.
 
 ### 2. Audit (read-only sweep)
 
@@ -253,6 +288,10 @@ A situational report written for Lachy catching up, not a log:
 - **Shape**: how much a reshuffle has to work with: loose tasks, brain dumps, unstarted phases,
   overlaps found in related projects, and any live rollout; plus the declared check's entries
   (§ 2), each a loose item until the reshuffle places it, or its one audit line.
+- **Garden** (§ 1.5): the helper's `processed:` line; each `call:` with `/idea-pass <garden>`, settled at a garden
+  sitting, since answering it needs the idea notes orient never reads; and how many inbox dumps and live ideas § 3.6
+  offers next (on Steer only, that they wait for the next default orient). Otherwise its one `garden:` line. Omitted
+  when § 1.5 found no garden or did not run.
 - **ONE recommended best use of his time**, with a one-line reason — same
   single-recommendation discipline as `next`. Everything else is context, not
   competing recommendations. Frame it as a **proposal against the slot** of
@@ -311,6 +350,35 @@ above) is written back into that card at once, the same day: that line takes his
 `(<YYYY-MM-DD>, from a Note)`, and the report says so in one line. A correction made in the grill is the one write
 the reshuffle makes before its gate (reshuffle R3), and it stands if he stops the grill or declines the gate.
 
+### 3.6. The ideas Board
+
+On a default run, when § 1.5 kept a `live:` or `inbox:` line, his garden's ideas are put to him here, after § 3.5 and
+before the reshuffle, so a `Build it now` pick joins it (ADR 0087 d5). Look only, Steer only and every run § 1.5
+skipped put no Board. Nothing is written here: § 6's garden record writes his picks.
+
+One card per kept line, in the reply's order:
+
+- **A live idea** (each `live:` line): `id` `i<n>`; `item` its gist, verbatim; `rows` Captured (its date), Links (its
+  count) and Garden (the garden's name); `options` `Build it now` (it joins the reshuffle as one item, and the task
+  written from it links back to the idea), `Ask again next time` (nothing is written, and it is offered again) and
+  `Keep as an idea only` (the idea is marked `idea-only:` and offered no more), each with that description.
+- **An inbox dump** (each `inbox:` line): `id` `d<n>`; `item` `<n> ideas in <file name>`; `options`
+  `Split it as shown` (one idea note per title, his words verbatim) and `Not now` (the dump stays in `_inbox/`, and is
+  offered again); `more` `{label: "Proposed split", text: <the split, verbatim>}`.
+
+**The ask** (Owner *yours*: which of his ideas become work is his own call,
+`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3). On the Chorus Stage (`show_board` answers ToolSearch,
+`select:mcp__chorus__show_board`; Chorus ADR 0113 d7) the cards go as one `choice` Board titled `Ideas to work`, after
+a Lead-in of one to three sentences: what the Board is for, and that a `Build it now` pick joins the reshuffle that
+follows. `choice`, so a card he skips picks nothing: a card he skips is offered again. Off the Stage each card is one
+AskUserQuestion question, its options the card's, at most four questions a call, one call straight after another. Each
+card is in the Framing with no recommended pick, as orient-all's pick list (ADR 0061): the picks are his alone, and each
+option's description says what it does. The Note is the Board's `In my words`
+(`{label: "In my words", asks_words: true}`, last on each card; off the Stage, the tool's Other).
+
+**His words.** Typed words that clearly name a pick count as that pick. Anything else records nothing, so its idea or
+dump is offered again, and § 6 reports it.
+
 ### 4. Reshuffle by default
 
 No question (ADR 0036 d5): Lachy picked Reshuffle at every orient, so the audit flows straight into
@@ -323,8 +391,9 @@ card (§ 3.5), and whose grill he can stop at any question. The opt-outs come wi
 - **Look only** (`--look`, or "look only" in the arguments) — the audit was the deliverable; stop
   after § 3, with no writes of any kind: no drift fixes, no slot mend, no learned directory, no
   slot write.
-- **An empty shape** (§ 3 Shape: nothing loose, unclear or unphased, and no pull-ins) — nothing to
-  reshuffle, so go straight to § 6's steering.
+- **An empty shape** (§ 3 Shape: nothing loose, unclear or unphased, no pull-ins, and no idea he picked to build) —
+  nothing to reshuffle, so go straight to § 6's steering. A `Build it now` pick on the ideas Board (§ 3.6) is a loose
+  item (reshuffle R1), so a shape that holds one is never empty and § 5 runs; § 6's garden record runs either way.
 
 **Drift fixes.** A default run and Steer only authorise them, as choosing Reshuffle did under ADR
 0027; the § 3 Drift line is the notice, and `--look` applies none. Re-run
@@ -410,6 +479,22 @@ line's detail. It runs before any handoff below, so a handoff's doc carries the 
 the consumer's close finds the thread (close rung 2, or rung 3 in the repo). Look only and a dry run create nothing
 (§ 3 names the § 2 audit's finding instead); a scoped target runs no check at all, as § 2 runs it no audit. A
 non-zero exit is one `thread-placement:` line, never a blocker.
+
+**The garden's record** (ADR 0087 d6). When § 3.6 put a Board, his picks are recorded once, before anything below
+routes, whichever way the reshuffle ended: after R5's writes, after a declined gate or a stopped grill, or straight from
+§ 4 on an empty shape; a run that ends before § 6 runs it first. It sends nothing when no pick asks for a record.
+Otherwise it spawns the helper in record mode, with ADR 0087's record prompt (`<helper>` and `<path>` as in § 1.5) and
+one line per record:
+
+- `task | <idea path> | <task slug>` for each pair R5's Report names: a task R5.2 wrote from that idea, or the task R2
+  found covering it;
+- `idea-only | <idea path>` for each `Keep as an idea only`;
+- `split | <_inbox file> | <its proposed split>` for each `Split it as shown`, the split as he saw it.
+
+A `Build it now` that no Report pair holds (a row he dropped at R4, or a declined gate) sends nothing and is offered
+again. Each reply line is reported as it stands. A failed spawn or no reply is one `garden:` line naming the records
+not made, never a blocker: a written task's `ideas:` still keeps its idea from a second offer, and a covered idea whose
+record failed is offered again, and its next orient finds it covered again.
 
 - **Run the execution-fit test**, three-way, on each phase the reshuffle touched and on each other
   open cluster, and name its outcome: parallel-shaped, serial-shaped or session lane. Mixed sets
@@ -560,8 +645,9 @@ note is listed at B8, on the Chorus Stage (off it, its Leg 1 is a paste-ready pr
 
 ### 8. Batches (retired)
 
-ADR 0040 retired orient's child-agent batches (ADR 0023): orient spawns no child outside `--backlog` and writes no
-prompt file, run journal, start claim, dispatch line or frontmatter stamp for one; under `--backlog` it forks one
+ADR 0040 retired orient's child-agent batches (ADR 0023): orient spawns no child outside `--backlog`, save the garden
+helper (§ 1.5, ADR 0087), and writes no prompt file, run journal, start claim, dispatch line or frontmatter stamp for
+one; under `--backlog` it forks one
 `/thread:schedule` run per batch (`skills/orient/backlog.md` § B5), never a retired batch. `dispatched:`
 stamps and orient run lines already in task notes are inert history: § 2 In flight no longer reads
 them, though an end line with an open fork still counts (§ 2 Open forks). Old run directories under
@@ -648,7 +734,10 @@ given). It resolves, asks, reads and writes nothing.
 - **Don't write before the reshuffle's gate**, drift fixes, the unparseable-slot mend, the learned
   `repos:` entry (§ 4) and the
   Priorities card with the Notes that correct it (§ 3.5) aside. The gate is where Lachy sees the reshuffle before
-  anything lands.
+  anything lands. The garden's idea pass (§ 1.5) is no orient write: it is the idea pass's own run, inside its garden
+  alone, and the garden's record (§ 6) runs after the gate.
+- **Don't read an idea, inbox or trail note in this context**, and don't run the idea pass here: § 1.5's helper alone
+  reads and writes the garden and hands back its lines (ADR 0087 d3).
 - **Don't recommend more than one focus item**, and don't pad the audit —
   headline, balls in the air, drift, shape, one recommendation, then the reshuffle (§ 4): every extra item spends
   his attention on a call he did not ask for.
@@ -670,7 +759,8 @@ given). It resolves, asks, reads and writes nothing.
 ## Steps that need no ask
 
 The reads and read-only commands this skill runs (`resolve-target.py` without `--learn`, `next-action.py read`, the
-reconcile dry run, `thread-placement.py audit` and `missing`, a plain `declared-check.py run`, `git status` and `git log`;
+reconcile dry run, `thread-placement.py audit` and `missing`, a plain `declared-check.py run`, `garden.py find`, `git status`
+and `git log`;
 `backlog.md` and `reshuffle.md` included), and a re-run of one that died on a network error, are taken on your own:
 none of them writes anything. Only the *yours* questions this skill names reach Lachy
 (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 1).
