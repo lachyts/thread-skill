@@ -224,38 +224,40 @@ test('control: a dropped carried report, or a script that renames its words, fai
 })
 
 // ADR 0074 d3: a row commits only to the checkout it launches from, and serial-chains.py plan refuses one that does
-// not. R2 cuts a unit that would commit in two checkouts into one task per checkout before R4's gate, so the roadmap
-// Lachy approves is the one schedule takes; the ADR and the planner's header must still say what R2 points to.
-function oneCheckout(reshuffleText, adrText, plannerText) {
-  const r2 = collapse(section(reshuffleText, /^## R2\./) ?? '')
-  const planner = collapse(plannerText)
+// not (tests/serial-chains.test.sh P5 runs that refusal, its split remedy and the alias resolution R2's `launch:
+// claude` relies on). R2 cuts a unit that would commit in two checkouts into one task per checkout before R4's gate,
+// R3's rewrites and R4's re-rendered rows keep to it, so the roadmap Lachy approves is the one schedule takes.
+function oneCheckout(reshuffleText, adrText) {
+  const sec = (n) => collapse(section(reshuffleText, new RegExp(`^## R${n}\\.`)) ?? '')
+  const r2 = sec(2)
+  const r4 = sec(4)
   const out = []
   if (!r2.includes('**One checkout per task** (ADR 0074 d3)')) out.push('pointer')
-  if (!/one per checkout, with the later one `depends-on:` the earlier, before R4's table is rendered/.test(r2)) out.push('split')
+  if (!r2.includes('R3 rewrites, splits or specs')) out.push('rewrites')
+  if (!['one task per checkout', '`depends-on:`', "R4's table"].every((s) => r2.includes(s))) out.push('split')
   if (!r2.includes('**Read...** item') || !r2.includes('never a `touches:` entry')) out.push('read')
   if (!['no `launch:`', '`launch: claude`', '`claude` from `<checkout>`'].every((s) => r2.includes(s))) out.push('alias-less')
   if (!/cannot tell which checkout[^.]*says so in its body/.test(r2)) out.push('unknown')
+  if (!['**One checkout per task**', 'different checkouts', 'stays two rows'].every((s) => r4.includes(s))) out.push('gate')
   if (!adrText.includes('**d3. A row commits only to the checkout it launches from.**')) out.push('adr')
-  if (!['A member with no alias (or `claude`)', "Alias: the task's `launch:`, else the `launch:` of its first project note",
-    'one task per checkout chained by `depends-on:`'].every((s) => planner.includes(s))) out.push('planner')
   return out
 }
 
 const adr0074 = read('docs/adr/0074-one-chain-per-project-and-sign-ins-at-schedule.md')
-const planner = read('skills/_shared/scripts/serial-chains.py')
 
-test('R2 cuts one task per checkout before the gate (ADR 0074 d3) and the planner still reads it so', () => {
-  assert.deepEqual(oneCheckout(reshuffle, adr0074, planner), [])
+test('every row R4 puts to him commits in one checkout: R2 cuts it, R3 and R4 keep it (ADR 0074 d3)', () => {
+  assert.deepEqual(oneCheckout(reshuffle, adr0074), [])
 })
 
 test('control: each dropped piece fails its own key', () => {
-  // Every occurrence goes: the planner prints its split remedy (D3_SPLIT) as well as stating it in its header.
+  // Every occurrence goes, so a piece the file repeats elsewhere cannot keep its key green.
   const drop = (text, from) => { assert.ok(text.includes(from), `control setup: ${from}`); return text.replaceAll(from, 'x') }
-  assert.deepEqual(oneCheckout(drop(reshuffle, '**One checkout per task** (ADR 0074 d3)'), adr0074, planner), ['pointer'])
-  assert.deepEqual(oneCheckout(drop(reshuffle, 'before R4\'s table is'), adr0074, planner), ['split'])
-  assert.deepEqual(oneCheckout(drop(reshuffle, 'never a `touches:` entry'), adr0074, planner), ['read'])
-  assert.deepEqual(oneCheckout(drop(reshuffle, '`claude` from `<checkout>`'), adr0074, planner), ['alias-less'])
-  assert.deepEqual(oneCheckout(drop(reshuffle, 'says so in its body'), adr0074, planner), ['unknown'])
-  assert.deepEqual(oneCheckout(reshuffle, drop(adr0074, '**d3. A row commits only to the checkout it launches from.**'), planner), ['adr'])
-  assert.deepEqual(oneCheckout(reshuffle, adr0074, drop(planner, 'one task per checkout chained by `depends-on:`')), ['planner'])
+  assert.deepEqual(oneCheckout(drop(reshuffle, '**One checkout per task** (ADR 0074 d3)'), adr0074), ['pointer'])
+  assert.deepEqual(oneCheckout(drop(reshuffle, 'R3 rewrites, splits or specs'), adr0074), ['rewrites'])
+  assert.deepEqual(oneCheckout(drop(reshuffle, "R4's table"), adr0074), ['split'])
+  assert.deepEqual(oneCheckout(drop(reshuffle, 'never a `touches:` entry'), adr0074), ['read'])
+  assert.deepEqual(oneCheckout(drop(reshuffle, '`claude` from `<checkout>`'), adr0074), ['alias-less'])
+  assert.deepEqual(oneCheckout(drop(reshuffle, 'says so in its body'), adr0074), ['unknown'])
+  assert.deepEqual(oneCheckout(drop(reshuffle, 'stays two rows'), adr0074), ['gate'])
+  assert.deepEqual(oneCheckout(reshuffle, drop(adr0074, '**d3. A row commits only to the checkout it launches from.**')), ['adr'])
 })

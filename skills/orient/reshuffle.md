@@ -171,18 +171,23 @@ inferable, omit it and let schedule resolve it. Record dependencies ("needs X", 
 dependency layers numbered from `N_max + 1` (tasks that depend on nothing form the first new
 phase, tasks depending only on those the next, and so on).
 
-**One checkout per task** (ADR 0074 d3). Each task R2 drafts commits in one checkout, the one it
-launches from. A Leg's review cannot leave its Session's cwd, so
+**One checkout per task** (ADR 0074 d3). Every task R2 drafts commits in one checkout, the one it
+launches from, and so does every task R3 rewrites, splits or specs (a task taken out twice, an
+unclear item's body). A Leg's review cannot leave its Session's cwd, so
 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/serial-chains.py plan` refuses a row whose `repo:`
 surfaces name a checkout other than its launch folder's (its header's Launch rule). Name each
-drafted task's one checkout as its repo/cwd. Cut a unit that would commit in two checkouts into two
-tasks, one per checkout, with the later one `depends-on:` the earlier, before R4's table is
-rendered: the roadmap he approves is then the one schedule takes. The vault is not a checkout: a
-task's own notes never count as a second one. For a checkout a task only reads, name it in a
-**Read...** item of its `## Launch`. It is never a `touches:` entry and never a bare `## Launch`
-path, since both are predicted writes and are refused like a commit. A task's `launch:` alias must
-open in its checkout (its folder in `launch-folders.json`). A task in a checkout no alias opens
-(`~/.agents`, a tool repo) is written alias-less: no `launch:` (or `launch: claude` when its first
+task's one checkout as its repo/cwd. Cut a unit that would commit in two checkouts into one task
+per checkout, the later one `depends-on:` the earlier, before R4's table is rendered: the roadmap
+he approves is then the one schedule takes. The vault is not a checkout: a task's own notes never
+count as a second one. For a checkout a task only reads, name it in a **Read...** item of its
+`## Launch`, which the planner skips. It is never a `touches:` entry and never a path in another
+`## Launch` item. A `touches:` entry, or a `## Launch` path below that checkout's toplevel, is a
+predicted write, refused like a commit. A where-label value (**Repo:**, **Launch:**) or a span that
+is that checkout's toplevel is reach: it predicts nothing, but it adds a checkout the task works,
+and an alias-less task that names no `repo:` surface is refused once it works two (the header's
+Reach and prediction rule; ADR 0059 d4). A task's `launch:` alias must open in its checkout (its
+folder in `launch-folders.json`). A task in a repo with no alias in `launch-folders.json`
+(`~/.agents` has none) is written alias-less: no `launch:` (or `launch: claude` when its first
 project note carries a `launch:`, since the planner reads the task's `launch:` before the
 project's and reads `claude` as none), and a `## Launch` whose **Launch:** item reads
 `` `claude` from `<checkout>` ``, with the resume prompt's Launch line saying the same. Where R2
@@ -305,8 +310,11 @@ phases to create (pN — name) | old filename → new filename | joins existing 
 
 A scoped target adds a **source-disposition footer**, e.g.
 `source: focus-app-p3-capture-tasknotes → phase note (legacy task-tagged: retag [phase] + move to Work/Phases/)`.
-Lachy may merge, split, rename, re-phase or drop rows; re-render until approved. This is where
-granularity is corrected cheaply: nothing exists yet.
+Lachy may merge, split, rename, re-phase or drop rows; re-render until approved. Every row of the
+re-rendered table still commits in one checkout (R2's **One checkout per task**): a merge of two
+rows in different checkouts stays two rows, the later `depends-on:` the earlier, and the Framing says
+why (a Leg's review cannot leave its Session's cwd); a split names each piece's one checkout. This
+is where granularity is corrected cheaply: nothing exists yet.
 
 The grill's Decided for you lines add a **decided-for-you footer**, at most 8 lines, the less sure first:
 `decided for you: <n> (<fork> → <call>; …; the rest in each task note)`. He may overturn any of them here.
