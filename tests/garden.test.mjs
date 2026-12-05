@@ -12,7 +12,11 @@ import { root } from './lib/contract-text.mjs'
 
 const SCRIPT = path.join(root, 'skills', '_shared', 'scripts', 'garden.py')
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'garden-'))
-after(() => fs.rmSync(T, { recursive: true, force: true }))
+const IDEAS = path.join(T, 'vault', 'Work/Projects/B/Lab One/ideas')
+after(() => {
+  fs.chmodSync(IDEAS, 0o755)
+  fs.rmSync(T, { recursive: true, force: true })
+})
 const HELPER = path.join(T, 'helper.md')
 const ABSENT = path.join(T, 'absent.md')
 
@@ -27,13 +31,17 @@ put('Work/Projects/A/Plain/Plain.md', '---\ntags: [project]\n---\n')
 put('Work/Projects/B/Lab One/Lab One.md', '---\ntags: [project]\n---\n')
 put('Work/Projects/B/Lab One/Show.md', '# a note in the garden folder\n')
 put('Work/Projects/B/Lab One/ideas/ideas.md', '')
-// An idea note no read may open: off root, its mode makes any read fail; the JSON check below holds everywhere.
+// Off root, no read of the garden's ideas/ can succeed: the folder is search-only (0o111), so a stat of ideas/ideas.md
+// works and any listing of it raises, and its one idea note is mode 000, so any open of it raises.
 fs.chmodSync(put('Work/Projects/B/Lab One/ideas/secret.md', 'secret\n'), 0o000)
+fs.chmodSync(IDEAS, 0o111)
 const OPT = {
   'Bare off': ['---\ngarden-orient: off\n---\n', 'opted-out'],
+  'Bare on': ['---\ngarden-orient: on\n---\n', 'ready'],
   Maybe: ['---\ngarden-orient: maybe\n---\n', 'opted-out'],
   Broken: ['---\ngarden-orient: [\n---\n', 'opted-out'],
   Plain: ['# Agent guide\n\nDeltas only.\n', 'ready'],
+  'No key': ['---\ntags: [agents]\n---\n', 'ready'],
 }
 for (const [name, [agents]] of Object.entries(OPT)) {
   put(`Work/Projects/C/${name}/${name}.md`, '---\ntags: [project]\n---\n')
@@ -58,7 +66,6 @@ test('a folder note beside ideas/ideas.md is a garden, ready once the helper exi
   assert.equal(r.status, 0, r.stderr)
   assert.deepEqual([r.json.state, r.json.garden, r.json.name, r.json.helper], ['ready', 'Work/Projects/B/Lab One', 'Lab One', HELPER])
   assert.ok(path.isAbsolute(r.json.path) && r.json.path.endsWith(path.join('B', 'Lab One')), r.json.path)
-  assert.ok(!r.stdout.includes('secret.md'), r.stdout)
   assert.equal(find('Work/Projects/B/Lab One/Lab One.md', { helper: ABSENT }).json.state, 'no-helper')
   // A note in the garden's folder that is not its folder note names no garden.
   assert.equal(find('Work/Projects/B/Lab One/Show.md').json.state, 'none')

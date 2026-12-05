@@ -100,8 +100,8 @@ The idea pass builds its half against this section alone. Orient reads nothing o
 
   Record mode touches only those keys and those files, never a body or `status:`. It replies one line per record,
   `recorded: <the line as sent>` or `refused: <the line as sent> — <why>`, and orient parses nothing past the prefix.
-- **A rename.** Renaming an idea that carries `tasks:` rewrites, in the same run, the `ideas:` link of each listed task
-  that holds one.
+- **A rename.** Pass mode never renames an idea that carries `tasks:` or that a task's `ideas:` names; a rename it
+  would make comes back as a `call:` line.
 
 A pass-mode reply:
 

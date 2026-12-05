@@ -146,7 +146,9 @@ disposition for each and render the proposal:
   you`) is frozen context: his needs-you list holds it, and only his ruling removes the marker.
 - **An idea to build** (R1): an idea item is **unclear** whatever its gist says (as a task taken out twice is), since
   a gist is not a body. R3 specs it from his answers and its gist, never from the idea note, which the task's builder
-  reads (R5.2).
+  reads (R5.2). A task whose `## Notes` hold R5.2's line `- unspecced: written from an idea's gist` is **unclear** too,
+  whatever its body says, at every later reshuffle: R5.2 wrote it from an idea item the grill never specced, and
+  removes the line in the save that writes its grilled body.
 
 ```
 proposed phase | members | rationale (1 line) | proposed order
@@ -404,8 +406,10 @@ signal (a repo, named MCP servers, live branch state), `add-task.md` § Launch c
      survivor takes the union, as with `fixes:`), and its `## Notes` say to read each linked idea note before
      building. An item the grill specced gets the grilled body. An item the grill did not reach, or a misfit, is
      written as a loose task by the filename rule of `add-task.md` § Step 4, `Work/Tasks/<kebab-case-title>.md`, with no
-     `phase:`, its body the gist, marked unclear. R5.2 writes it without reading the idea note. A covered idea item
-     (R2) gets nothing here: no task is written for it.
+     `phase:`. A task whose body is the gist (the grill did not spec it) carries the fixed `## Notes` line
+     `- unspecced: written from an idea's gist`, which R2 sorts as **unclear** at every later reshuffle; R5.2 removes
+     the line in the save that writes its grilled body. R5.2 writes it without reading the idea note. A covered idea
+     item (R2) gets nothing here: no task is written for it.
    - **A Speed fix** (CONTEXT.md; ADR 0084 d4: work that makes the machine itself faster, measured, which
      goes first by itself) carries `speed_fix: "<citation>"`, citing its measured cause in one of the three
      evidence forms (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/vault-grammar.md` § Speed fix hold):

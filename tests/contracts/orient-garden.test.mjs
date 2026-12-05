@@ -106,12 +106,15 @@ function check(F) {
       'Nothing here reads the idea note']) ||
     !has(R(2), ['an idea item is **unclear** whatever its gist says', '**Ideas to build**', 'any disposition loose work can take but **Drop**',
       'listed under Frozen context as `covered by [[<task>]]`', 'never offered again',
-      'a misfit idea item is still written, as a loose task (R5.2): it has no note to stay loose in']) ||
+      'a misfit idea item is still written, as a loose task (R5.2): it has no note to stay loose in',
+      "A task whose `## Notes` hold R5.2's line `- unspecced: written from an idea's gist` is **unclear** too, whatever its body says, at every later reshuffle"]) ||
     !R(3).includes("save an idea item he did not reach, which R5.2 writes as a loose task from its gist and R4's ideas footer shows") ||
     !has(R(4), ['**ideas footer**', '`<idea stem> → covered by [[<task>]]`', '`not written: offered again`']) ||
     !has(R(5), ['`ideas: ["[[<idea path less .md>|<idea stem>]]"]`',
       'An idea item is the exception: it is written by R5.2, never left untouched, unless R2 found it covered.',
-      "a covered one's as `<idea path> → <task slug> (covered)`: orient § 6's garden record sends a `task` line for every pair"]) ||
+      "a covered one's as `<idea path> → <task slug> (covered)`: orient § 6's garden record sends a `task` line for every pair",
+      "carries the fixed `## Notes` line `- unspecced: written from an idea's gist`, which R2 sorts as **unclear** at every later reshuffle"]) ||
+    R(5).includes('marked unclear') ||
     !C(sec(r, /^## Don'ts/)).includes("**Don't read an idea note**, an `_inbox/` dump or a trail: an idea item carries only its `live:` line (ADR 0087 d3).")) fails.push('reshuffle')
 
   const dont = C(sec(orient, /^## Don't/))
@@ -144,7 +147,8 @@ function check(F) {
       'No `AGENTS.md`, or one with no frontmatter, takes part', "before § 3.5's card and the reshuffle's gate",
       "No idea, trail or dump is deleted (Pass B's Redundant disposition comes back as a `call:`)",
       'a talk capture leaves `_inbox/` only by § Talk captures step 5, once its words are in `ideas/`',
-      'A proposed title never holds `; `', "`<task slug>` is the task note's file name less `.md`, as it stands"]) ||
+      'A proposed title never holds `; `', "`<task slug>` is the task note's file name less `.md`, as it stands",
+      "Pass mode never renames an idea that carries `tasks:` or that a task's `ideas:` names; a rename it would make comes back as a `call:` line."]) ||
     /Nothing is deleted/i.test(p) || !C(F[ADR40]).includes('Amended by ADR 0087') ||
     !has(C(slice(F[ADR36] ?? '', /^# /, /^## /)), ['by p62-10', 'no orient write'])) fails.push('adr')
 
@@ -224,6 +228,8 @@ test('each control fails with exactly its rule', () => {
     ['reshuffle', r('**Ideas to build — open, never dropped.**', '**Ideas to build — open.**')],
     ['reshuffle', r('`<idea stem> → covered by [[<task>]]`;', '', '## R4.')],
     ['reshuffle', r('save an idea item he did not reach,', 'and an idea item he did not reach stays loose,', '## R3.')],
+    ['reshuffle', r("is **unclear** too, whatever its body says,", 'may be clear,', '## R2.')],
+    ['reshuffle', r("carries the fixed `## Notes` line `- unspecced: written from an idea's gist`,", 'is marked unclear,', '## R5.')],
     ['dont', o(" The garden's idea pass (§ 1.5) is no orient write: it is the idea pass's own run, inside its garden alone, and the garden's record (§ 6) runs after the gate.", '', "## Don't")],
     ['runtime', o('save the garden helper (§ 1.5, ADR 0087)', 'save its helper', '### 8.')],
     ['glossary', at(CONTEXT)(", but never proposed for a drop, and", ', and')],
@@ -232,6 +238,7 @@ test('each control fails with exactly its rule', () => {
     ['adr', adr('No `AGENTS.md`, or one with no frontmatter, takes part:', 'An `AGENTS.md` takes part when its frontmatter reads:')],
     ['adr', adr(', once its words are in `ideas/`', '')],
     ['adr', adr('A proposed title never holds `; `: the helper rewords it, or names the dump in a `call:` line instead.', '')],
+    ['adr', adr("Pass mode never renames an idea that carries `tasks:` or that a task's `ideas:` names;", "Renaming an idea rewrites each task's `ideas:` link;")],
     ['grammar', { ...real, [ADR87]: real[ADR87].replace(liveLine, `live: ${lp} | ${lg} | ${ld} | ${ll}`) }],
     ['grammar', { ...real, [ADR87]: real[ADR87].replace(inboxLine, inboxLine.replace(title, title.replace(' ', '; '))) }],
   ]
