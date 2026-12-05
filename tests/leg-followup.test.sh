@@ -66,7 +66,8 @@ hlog "Leg 1 closed: handoff to Leg 2 in cc-slider from $O" "Leg 2 began: leg-2 s
 hclaim t2 2
 fcase "Guard in another checkout" cc-work "repo:$W//docs/guard.md" "cc-work from $W" --surface "$W/docs/guard.md"
 fcase "No file named" cc-slider "repo:$O//b.txt" "cc-slider from $O"
-# A Leg that worked no row (a Complete or stuck Leg) logs its bare harness: none of that alias reaches the follow-up
+# A Leg that worked no row (one begun on complete or on stuck) logs its bare harness: none of that alias reaches the
+# follow-up
 hlog "Leg 2 closed: handoff to Leg 3 in claude from $W" "Leg 3 began: leg-3 session s1 in claude from $W"
 fcase "Rowless, no file named" "<none>" "" "cc-work from $W"
 fcase "Rowless, own checkout" cc-work "repo:$W//docs/own.md" "cc-work from $W" --surface "$W/docs/own.md"
