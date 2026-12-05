@@ -150,11 +150,14 @@ through time, from attention to merged PRs. Terms only — no implementation.
   project**'s (a big project's sign-offs, One calls, Grills and Unpark offer
   wait on its own session, ADR 0061). First the One-call
   round: pending sign-offs always, each after its gates are shown verbatim,
-  then One calls, then Unpark offers, batched through AskUserQuestion. Then
-  Grill rounds, in conversation, while time remains. Each answer is written into its task's `## Decisions (asked
+  then One calls, then Unpark offers, then the Grill rounds' decisions while
+  time remains, all put as one run prepared before the first (one Board on the
+  Chorus Stage, else AskUserQuestion's calls and one Grill message, in
+  conversation), on Chorus's shared sitting; a Grill decision that matters
+  only under one answer of an earlier one follows in a second run. Each answer is written into its task's `## Decisions (asked
   ahead <date>)` (`skills/orient-all/SKILL.md`). Schedule's **Pre-flight**
-  holds the same round for one rollout's tasks (ADR 0047). _Avoid_: triage
-  round.
+  holds the same questions for one rollout's tasks, still asked call by
+  call (ADR 0047). _Avoid_: triage round.
 - **Dispatch plan** — what the estate pass starts once the decisions are in:
   a schedule per candidate run whose decided, unheld members are clear of
   dispatch blockers, each with every dependency it needs scheduled in the
