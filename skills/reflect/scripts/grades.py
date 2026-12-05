@@ -20,9 +20,10 @@ LEDGER_KINDS), and each graded task's note through reflect.py's Vault.find
 (Work/Tasks, then anywhere under it, Archive included), by its latest grade line's `note` when it has one (a titled
 note's exact name, keyed by run_record's title_key, p34-6), else by its task; a titled name that is gone is tried as
 its task too (the note renamed to its key since). The size re-read also reads reflections.jsonl's lines (reflect.py's
-read_reflections, passed in): the closed Reflections' windows and the bug `proposal` lines that filed a re-read.
+read_reflections, passed in): the closed Reflections' windows and the bug `proposal` lines that filed or cited a
+re-read.
 
-What it reuses, loaded by path and never copied: run_record.py (RR: GRADE_LOG, LINK_RE, normalise_slug, Refused);
+What it reuses, loaded by path and never copied: run_record.py (RR: GRADE_LOG, LINK_RE, normalise_slug, Refused, watch_id);
 score.py (SCORE: read_lines, human_act, ACT_KINDS, ACT_NAMES, MERGE_HOLD_DETAIL, to_ms, fmt, HOUR, intersect, total and
 Score.pair, run over each record for its Slots, lane holdings and merge holds: pair reads no args); reconcile-project.py
 (RP: LANDED, and Rec's status and scalar, vault-grammar.md § Statuses: done and merged land a task, dropped drops it);
@@ -108,19 +109,34 @@ path and the task lands it through its own plan gate, review and verifier. The r
   whichever filed task lands first; `crossed`, a neighbour is also moving (held by `order` or not) and the lower size's
   `to` is at or above the upper size's `to`: both are held, each naming the other. A held size files nothing.
 - The horizon: the until of the newest closed Reflection holding a bug `proposal` line whose id is the size's key,
-  watch_id(SIZE_RULE, SIZE_SHAPE % (size, estimate)). The earlier readings at or before it were that filing's evidence
-  and are never walked again; this reading always is. The key carries the old estimate, so a landed change starts its
-  new estimate with no horizon, and a dropped task (or one done with the number unchanged) files again only once three
-  later readings agree.
-- The floor. SIZE_MIN_TIMED is 10, the largest floor that read every full L week of the Grade log by 2026-12-05: L's six
-  readings held 4, 32, 31, 10, 12 and 20 timed episodes, so a floor of 20 left three of them thin and 12 one. At 10,
-  three readings agree by chance about 0.7 % of the time for M and 0.8 % for L (a bootstrap of the log's own
-  episodes, each size scaled onto its estimate), and a chance filing costs one task whose fixer re-reads on build day
-  and changes nothing.
+  watch_id(SIZE_RULE, SIZE_SHAPE % (size, estimate)), a filing's line and a cite's alike (`filed` true or false). The
+  earlier readings at or before it were that line's evidence and are never walked again; this reading always is. So a
+  size whose filed task stays open is cited once every three agreeing readings and prints `reads`, 1 then 2 of 3, in
+  between; and a dropped task (or one done with the number unchanged) files again only once three readings after its
+  filing or its last cite agree. The key carries the old estimate, so a landed change starts its new estimate with no
+  horizon.
+- The build day. The filed task never copies `to`: its fixer reads the size's median again, from the oldest agreeing
+  reading's since to the day it builds, and changes the number only when that median too sits outside the estimate's
+  SIZE_MARGIN band, to its nearest SIZE_STEP, strictly between the neighbours' estimates (reflect.py's size_why() words
+  it). A median back inside the band changes nothing, so no step is ever taken inside the margin.
+- The floor. SIZE_MIN_TIMED is 10, the largest floor that reads L, the size with the fewest episodes, in every closed
+  Reflection's window that lies wholly after the Grade log's first line (2026-10-27). Read on 2026-12-05, those four
+  windows (2 to 9 Nov, 9 to 16 Nov, 16 to 22 Nov and 22 to 30 Nov) held 32, 31, 10 and 12 timed L episodes: a floor of
+  11 or 12 leaves one of them thin, and 13 to 20 two. The window before them (25 Oct to 2 Nov) held 4, but the log
+  began inside it.
+- Chance. A bootstrap of each size's own timed episodes on that log (212 S, 411 M, 109 L), each at its real place
+  against its estimate (the medians 30.8 against 30, 81.9 against 80 and 148.9 against 180), independent draws, has
+  three readings running agree about 3.6 % of the time for S, 0.8 % for M and 3.2 % for L at 10 episodes a reading,
+  and 0.8 %, under 0.1 % and 1.4 % at 30. L reads under more often than M reads either way because its median sits
+  0.83 of its estimate, nearer its lower bound (readiness-grade.md § The ranking says why). Real weeks drift more than
+  independent draws: over those four windows and the days since, S's medians ran 23 to 45 minutes on 21 to 66 episodes
+  each. A filing on chance readings costs one task and, most often, one step of the number: the build-day median holds
+  those same episodes and what landed since, so it mostly sits outside the band too (with one more week landed, about
+  two times in three for M, four in five for S and nine in ten for L), and the next three readings re-read the step.
 A reading wider than the week by design (CLAUDE.md's review rule names it): each reading holds only the episodes whose
-end lies in its own window, and the estimate (SIZE_MINUTES now), the notes as they stand and the filed re-reads'
-proposal lines are read as attributes. Earlier readings are recomputed from the Grade log as it stands, so a note
-closed late can change an old reading's count.
+end lies in its own window, and the estimate (SIZE_MINUTES now), the notes as they stand and the size's bug proposal
+lines (a filing's and a cite's) are read as attributes. Earlier readings are recomputed from the Grade log as it
+stands, so a note closed late can change an old reading's count.
 
 Output, accuracy()'s block: {log {path, exists, lines, passes, tasks, torn}, window and all, each {readyHandsOff {rate,
 handsOff, dispatched}, byGrade and byAgentGrade ({grade: {episodes, handsOff, bounced, regraded, dropped, byHand,

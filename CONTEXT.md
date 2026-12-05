@@ -2059,11 +2059,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   miss is traced to the grading rules and never tuned as a knob. A size
   whose Slot hours sit a quarter off its estimate for three readings is
   re-read by a task the weekly reading files, still never a knob (p61-4).
-  A line's
-  `decisions` and `low` count his decisions (owner yours) only since ADR 0054:
-  a decision ruled for him is never counted, so lines before ADR 0054 are not
-  comparable with lines after it. Since ADR 0079 a line may carry the
-  `model` and `effort` its graders ran on. _Avoid_: grade history,
+  A line's `decisions` and `low` count his decisions (owner yours) only
+  since ADR 0054: a decision ruled for him is never counted, so lines before
+  ADR 0054 are not comparable with lines after it. Since ADR 0079 a line may
+  carry the `model` and `effort` its graders ran on. _Avoid_: grade history,
   calibration log.
 - **Quality** — the other headline: how few Escapes a rollout's landed work
   produces. _Avoid_: correctness, polish.

@@ -560,11 +560,15 @@ stdout line per size, S, M, L: `filed <slug>` or `cites <slug>` (through file_bu
 readings: not read`, or `reads <size>: <over|under|inside> (median <m> min against <e>), <a> of 3 agreeing`. Its why
 (size_why()) names the estimate and where it lives, each agreeing reading's window, count and median, the pool's count
 and median, that these figures are the evidence and never the number to copy, the build-day re-read (`python3
-skills/reflect/scripts/grades.py --since <pooled since>`, `grades.window.bySize.<size>.slotHours.median` x 60 to the
-nearest 10, used only when it differs from the estimate and sits strictly between the neighbours' estimates, else the
-task closes saying what it read), every place the number lives, and that the bands stay. An open task with the key is
-cited, so a later ready reading with another pooled `to` cites the task whose text names the first reading's figures:
-harmless, since its fixer re-reads on build day. A filed re-read is a bug proposal line, so that reading is not quiet.
+skills/reflect/scripts/grades.py --since <pooled since>`, `grades.window.bySize.<size>.slotHours.median` x 60: the
+number changes only when that median sits outside the estimate's margin band, estimate x (1 - margin) to estimate x (1
++ margin), the reading's own rule, and then to its nearest 10, which must differ from the estimate and sit strictly
+between the neighbours' estimates; else the task closes saying what it read, so no step is taken inside the margin),
+every place the number lives, and that the bands stay. An open task with the key is cited, so a later ready reading
+with another pooled `to` cites the task whose text names the first reading's figures: harmless, since its fixer
+re-reads on build day. A filing and a cite are each a bug proposal line: that reading is not quiet, and once its
+Reflection closes the line is the size's horizon (grades.py's docstring), so an open task is cited at every third
+agreeing reading and the size prints `reads`, 1 then 2 of 3, in between.
 
 ledger (p29-11, ADR 0051). Once, at SKILL step 13a, before step 14's tune.py calls. It refuses a closed Reflection and a
 span with no ledger block (one from before p29-11). Every line is checked first (run_record.check), then only the missing
@@ -3460,8 +3464,9 @@ def _minutes(hours):
 
 def size_why(size, entry, block):
     """The size re-read's task text: the estimate and where it lives, each agreeing reading's window, count and median,
-    the pool's count and median, the build-day re-read the fixer makes, every place the number lives, and that the
-    bands stay. It never names the reading's `to`: these figures are evidence, and the fixer re-reads on build day."""
+    the pool's count and median, the build-day re-read the fixer makes (a change only when its median sits outside the
+    estimate's margin band, the reading's own rule), every place the number lives, and that the bands stay. It never
+    names the reading's `to`: these figures are evidence, and the fixer re-reads on build day."""
     by = block.get("bySize") if isinstance(block.get("bySize"), dict) else {}
     est = entry.get("estimateMinutes")
     i = GR.SIZES.index(size)
@@ -3472,22 +3477,27 @@ def size_why(size, entry, block):
         sides.append("below %s's %s" % (GR.SIZES[i + 1], (by.get(GR.SIZES[i + 1]) or {}).get("estimateMinutes")))
     agreeing = [r for r in entry.get("readings") or [] if isinstance(r, dict) and r.get("agrees") is True]
     pooled = entry.get("pooled") if isinstance(entry.get("pooled"), dict) else {}
+    margin = block.get("margin")
+    if not isinstance(margin, (int, float)) or isinstance(margin, bool):
+        margin = GR.SIZE_MARGIN
     return ("SIZE_MINUTES[\"%s\"] is %s agent minutes (skills/_shared/scripts/estate-rank.py, pinned to "
             "skills/_shared/readiness-grade.md § The ranking's table). The Grade log's timed %s episodes read %s it in "
             "%d readings running (rule: %s): %s; pooled, %s timed, median %s min. These figures are the evidence, never "
-            "the number to copy. On build day run `python3 skills/reflect/scripts/grades.py --since %s`, read "
-            "`grades.window.bySize.%s.slotHours.median` x 60 to the nearest 10, and use it only when it differs from %s "
-            "and sits strictly %s; else change nothing and close this task saying what it read. The number lives in "
-            "skills/_shared/scripts/estate-rank.py's SIZE_MINUTES and its comment, skills/_shared/readiness-grade.md § "
-            "The ranking (the table, and a paragraph for this re-read beside L's and M's), and the tests that pin it: "
-            "tests/contracts/readiness-grade.test.mjs's c3 control strings, tests/estate-rank.test.mjs's agent "
-            "minutes, attention minutes and leverage, and tests/reflect-grades.test.mjs's estimateHours. § Size, "
-            "deadlines and review's bands stay: the fix is the number, never what is graded %s."
+            "the number to copy. On build day run `python3 skills/reflect/scripts/grades.py --since %s` and read "
+            "`grades.window.bySize.%s.slotHours.median` x 60, in minutes. Change the number only when that median sits "
+            "outside %g to %g minutes (the rule's margin, %g of %s either way), and then to its nearest 10, which must "
+            "differ from %s and sit strictly %s; else change nothing and close this task saying what it read. The "
+            "number lives in skills/_shared/scripts/estate-rank.py's SIZE_MINUTES and its comment, "
+            "skills/_shared/readiness-grade.md § The ranking (the table, and a paragraph for this re-read beside L's "
+            "and M's), and the tests that pin it: tests/contracts/readiness-grade.test.mjs's c3 control strings, "
+            "tests/estate-rank.test.mjs's agent minutes, attention minutes and leverage, and "
+            "tests/reflect-grades.test.mjs's estimateHours. § Size, deadlines and review's bands stay: the fix is the "
+            "number, never what is graded %s."
             % (size, est, size, entry.get("direction"), len(agreeing), GR.SIZE_RULE,
                "; ".join("%s to %s, %s timed, median %s min" % (r.get("since"), r.get("until"), r.get("timed"),
                                                                 _minutes(r.get("medianHours"))) for r in agreeing),
-               pooled.get("timed"), _minutes(pooled.get("medianHours")), pooled.get("since"), size, est,
-               " and ".join(sides), size))
+               pooled.get("timed"), _minutes(pooled.get("medianHours")), pooled.get("since"), size,
+               est * (1 - margin), est * (1 + margin), margin, est, est, " and ".join(sides), size))
 
 
 def cmd_size_reread(a):

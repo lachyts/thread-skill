@@ -441,8 +441,8 @@ test('bySize: a 45-minute Slot and a 10-minute lane against the S estimate; a se
 
 // ---- the size re-read (p61-4) ----------------------------------------------------------------------------------------
 // sizes(): each size's readings against its estimate, the agreement walk, `to` and the holds (grades.py's docstring holds
-// the rules). The table runs sizes() directly over hand-made episodes in one spawn; the CLI case pins the join, each
-// reading's window and the horizon over a real Grade log.
+// the rules). The table runs sizes() directly over hand-made episodes in one spawn, the horizon's rows included; the
+// CLI case pins the join and each reading's window over a real Grade log.
 
 // Four weekly readings as UTC instants (Melbourne midnights): r-1 is [WK[0], WK[1]], r-2 and r-3 follow, and this window
 // is [WK[3], WK[4]]. until - 56 days is 2026-10-03.
@@ -482,7 +482,9 @@ test('sizes(): the agreement walk, the thin floor, `to` and the holds, one row p
     ['S at 10, measured 14 minutes: to rounds to its estimate', three('S', 14), { S: 10, M: 80, L: 180 }],
     ['S measured 3 minutes: to is never under 10', three('S', 3)],
     ['M filed from r-2, closed: the horizon', [...sized('M', 4, 120), ...sized('M', 3, 120, 5), ...sized('M', 2, 120), ...sized('M', 1, 120)], null,
-      [...REFLS, { kind: 'proposal', altitude: 'bug', keyFor: ['M', 80], reflection: 'r-2' }, { kind: 'proposal', altitude: 'bug', keyFor: ['M', 80], reflection: 'r-9' }]],
+      [...REFLS, { kind: 'proposal', altitude: 'bug', keyFor: ['M', 80], reflection: 'r-2', filed: true }, { kind: 'proposal', altitude: 'bug', keyFor: ['M', 80], reflection: 'r-9', filed: true }]],
+    ['M filed from r-1 and cited from r-3, both closed: the cite moves the horizon', three('M', 120), null,
+      [...REFLS, { kind: 'proposal', altitude: 'bug', keyFor: ['M', 80], reflection: 'r-1', filed: true }, { kind: 'proposal', altitude: 'bug', keyFor: ['M', 80], reflection: 'r-3', filed: false }]],
   ]
   const out = sizesOf(rows.map(([, eps, estimates, reflections]) => ({ eps, estimates, reflections: reflections || REFLS })))
   const by = (i) => out[i].bySize
@@ -506,9 +508,12 @@ test('sizes(): the agreement walk, the thin floor, `to` and the holds, one row p
   assert.deepEqual([hz.horizon, hz.readings.map((r) => r.reflection), ...brief(hz)], [WK[2], [null, 'r-3'], 1, false, null, null],
     `${rows[9][0]}: r-2 and r-1 were its evidence; r-9 is not closed`)
   assert.equal(by(2).M.horizon, null)
+  const cite = by(10).M
+  assert.deepEqual([cite.horizon, cite.readings.map((r) => r.reflection), ...brief(cite)], [WK[3], [null], 1, false, null, null],
+    `${rows[10][0]}: three readings past the filing agree, but r-3 cited it, so only this one is walked`)
 })
 
-test('sizes through the CLI: three readings agree, each episode in the newest reading that holds it; past 56 days, a gap, a later window or the horizon adds nothing', (t) => {
+test('sizes through the CLI: three readings agree, each episode in the newest reading that holds it; past 56 days, a gap or a later window adds nothing', (t) => {
   const h = setup(t)
   const ago = (iso, min) => new Date(Date.parse(iso) - min * 60000).toISOString()
   const at = (i, k) => new Date(Date.parse(WK[i - 1]) + 24 * HOUR_MS + k * HOUR_MS).toISOString()
@@ -535,10 +540,6 @@ test('sizes through the CLI: three readings agree, each episode in the newest re
   const L = one1.bySize.L
   assert.deepEqual([L.readings.map((r) => r.reads), L.agreement, L.to, L.held, one1.rereads], [['under', 'thin', 'under', 'under'], 3, 130, null, ['M', 'L']])
   assert.deepEqual(one1.bySize.S.readings.map((r) => r.reads), ['thin', 'thin', 'thin', 'thin'])
-  // r-2 filed M's re-read and closed: its readings were that filing's evidence
-  fs.appendFileSync(file, JSON.stringify({ v: 1, ts: WK[2], kind: 'proposal', id: M.key, altitude: 'bug', reflection: 'r-2', rollouts: ['m-r2'], rule: 'x', shape: 'y', vaultTask: 'z', filed: true }) + '\n')
-  const two = read({ since: WK[3], until: WK[4] })
-  assert.deepEqual([two.bySize.M.horizon, two.bySize.M.agreement, two.bySize.L.agreement, two.rereads], [WK[2], 2, 3, ['L']])
   // r-3's own window: this window's episodes are after its until and add nothing
   const three3 = read({ since: WK[2], until: WK[3] })
   assert.deepEqual([three3.bySize.L.readings[0].timed, three3.bySize.L.readings[0].reads, three3.bySize.L.agreement, three3.bySize.M.readings[0].timed],

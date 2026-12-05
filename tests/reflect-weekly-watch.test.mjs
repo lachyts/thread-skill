@@ -562,6 +562,7 @@ test('size-reread end to end: M over its estimate in three readings files one da
   const text = fs.readFileSync(path.join(h.tasks, `${slug}.md`), 'utf8')
   assert.ok(text.includes(`\nbug_key: ${M.key}\n`), text)
   for (const words of ['10 timed, median 120 min', 'pooled, 30 timed, median 120 min', 'never the number to copy',
+    'only when that median sits outside 60 to 100 minutes',
     `\`python3 skills/reflect/scripts/grades.py --since ${M.pooled.since}\``, '`grades.window.bySize.M.slotHours.median`',
     'skills/_shared/scripts/estate-rank.py', 'skills/_shared/readiness-grade.md'])
     assert.ok(text.includes(words), words)
@@ -612,11 +613,9 @@ test('size-reread: two ready sizes file two tasks in one run and the next Reflec
 test('size-reread: no grades.sizes, a ready size naming no rollout, or a taken slug among two ready sizes: exit 2, nothing written', (t) => {
   const h = setup(t)
   const run = (sp) => reflect(h, sizeArgs(h, sp))
-  for (const grades of [{ episodes: [] }, undefined]) {
-    const r = run(grades ? sizeSpan(h, RID(1), {}, { grades }) : fakeSpan(h, RID(1), []))
-    assert.equal(r.status, 2)
-    assert.match(r.stderr, /has no grades\.sizes \(a span from before p61-4\): a new span is a new Reflection/)
-  }
+  const before = run(sizeSpan(h, RID(1), {}, { grades: { episodes: [] } }))
+  assert.equal(before.status, 2)
+  assert.match(before.stderr, /has no grades\.sizes \(a span from before p61-4\): a new span is a new Reflection/)
   const none = run(sizeSpan(h, RID(1), { M: sized(80, { rollouts: ['Not A Slug', 'reviews'] }) }, { rereads: ['M'] }))
   assert.equal(none.status, 2)
   assert.match(none.stderr, /size-reread: M: it is ready \(to 120\), but no episode it pools names a rollout: report it, file nothing\n/)

@@ -767,12 +767,15 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py size-reread --sp
 ```
 
 It prints one line per size, S, M, L: `filed <slug>` (a size a quarter off its estimate three readings running, its
-dated task re-reading `SIZE_MINUTES` on build day), `cites <slug>` (its task is still open), `held <size>: <why>` (its
-re-read meets or crosses a neighbour's, or rounds to its estimate: step 11), `thin <size>: ...` (under 10 timed episodes
-this week: not read) or `reads <size>: ...` (its direction and how many readings agree). With no Grade log it prints
-`no size re-read: the Grade log was not read`. Exit 2 (no `grades.sizes`, a ready size naming no rollout, a taken slug,
-a refused proposal line, a closed Reflection) writes nothing: report the refusal and each size's `reads` and
-`agreement` from `grades.sizes` in step 17, and never file it by hand with `bug`.
+dated task re-reading `SIZE_MINUTES` on build day, and changing it only when the build-day median is still a quarter
+off), `cites <slug>` (its task is still open and three readings since its filing or its last cite agree again),
+`held <size>: <why>` (its re-read meets or crosses a neighbour's, or rounds to its estimate: step 11), `thin <size>:
+...` (under 10 timed episodes this week: not read) or `reads <size>: ...` (its direction and how many readings agree).
+A filing's line and a cite's are each the size's horizon once their Reflection closes, so a size whose task stays open
+prints `reads <size>: ..., 1 of 3 agreeing`, then 2 of 3, then `cites` again: a `reads` line under 3 never means its
+task was closed. With no Grade log it prints `no size re-read: the Grade log was not read`. Exit 2 (no `grades.sizes`,
+a ready size naming no rollout, a taken slug, a refused proposal line, a closed Reflection) writes nothing: report the
+refusal and each size's `reads` and `agreement` from `grades.sizes` in step 17, and never file it by hand with `bug`.
 
 ### 13a. The Time-lost ledger
 
