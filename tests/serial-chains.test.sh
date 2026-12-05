@@ -23,14 +23,14 @@
 #        token, sibling subdirectories, a malformed token
 #   P4   ruling (c): a member on a checkout of lachyts/thread-skill (a `## Launch` `--add-dir` or `cd` path, declared
 #        or not, its surface, its launch folder, its project's `Local:` or `repos:`) goes to the session lane
-#   P5   launch: by_alias then plain_aliases, the null, missing and unknown refusals, the project's `launch:`, the
-#        alias-less member (from its one repo, its project's `Local:` included; refused when it writes two
-#        checkouts), a missing launch-folders file; a row commits only to the checkout it launches from (ADR 0074
-#        d3): a `repo:` surface in another checkout (added, declared, `touches:`, a **Files:** span) refuses an
-#        aliased row with its remedies, a launcher there named first (its toplevel's before a deeper one's) only
-#        when that one checkout is all it commits to, a row committing to two starting at the split; a **Read...**
-#        path, `--add-dir` and `Local:` reach do not; an alias-less row opens from the one checkout its surfaces
-#        name, whatever else it reaches
+#   P5   launch: by_alias then plain_aliases, the null, missing and unknown refusals, the project's `launch:` (a
+#        task's `launch: claude` overriding it), the alias-less member (from its one repo, its project's `Local:`
+#        included; refused when it writes two checkouts), a missing launch-folders file; a row commits only to the
+#        checkout it launches from (ADR 0074 d3): a `repo:` surface in another checkout (added, declared, `touches:`,
+#        a **Files:** span) refuses an aliased row with its remedies, a launcher there named first (its toplevel's
+#        before a deeper one's) only when that one checkout is all it commits to, a row committing to two starting at
+#        the split; a **Read...** path, `--add-dir` and `Local:` reach do not; an alias-less row opens from the one
+#        checkout its surfaces name, whatever else it reaches
 #   P7   vault chains claim their own project places (ADR 0059): a vault-root launch or path narrows to the first
 #        project's place (a folder note's folder, else the note and its would-be folder) and the member's own task
 #        note; Work/Tasks is bookkeeping; the whole-vault fallbacks; --surface adds; a code row never opens where its
@@ -569,6 +569,9 @@ mkp LProj 'launch: cc-g'
 mkt l7 'projects: ["[[LProj]]"]'
 plan --tasks l7
 ok "$(mem l7 launch)|$(mem l7 works)" "{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"$G\"]" "P5: the project's launch: applies when the task has none"
+mkt l7c 'projects: ["[[LProj]]"]' 'launch: claude' "surfaces: [\"repo:$H\"]"
+plan --tasks l7c
+ok "$(mem l7c launch)" "{\"alias\":\"claude\",\"folder\":\"$H\"}" "P5: a task's launch: claude overrides its project's launch:, so it opens claude from its one repo"
 mkt l8 "surfaces: [\"repo:$G\"]"; mkt l9 'surfaces: ["ext:x"]'; mkt l10 "surfaces: [\"repo:$G\", \"repo:$H\"]"
 plan --tasks l8,l9
 ok "$(mem l8 launch)" "{\"alias\":\"claude\",\"folder\":\"$G\"}" "P5: an alias-less row opens claude from its single repo"
