@@ -1,7 +1,8 @@
-# tests/lib/leg-fixtures.sh: the helpers shared by the four leg.py suites (p54-9): tests/leg.test.sh (L1-L16),
-# tests/leg-land.test.sh (L17), tests/leg-rank.test.sh (L18) and tests/leg-security.test.sh (L19-L21). Sourced by each
-# after its own preamble, which sets root, LEG, RR, TMP, NOW and holders (and the env); this file holds definitions
-# only, so it binds no path and exports nothing at source time. bash 3.2-compatible (macOS).
+# tests/lib/leg-fixtures.sh: the helpers shared by the leg.py suites (p54-9): tests/leg.test.sh (L1-L16),
+# tests/leg-land.test.sh (L17), tests/leg-rank.test.sh (L18), tests/leg-security.test.sh (L19-L21) and
+# tests/leg-followup.test.sh (L1f, p62-8). Sourced by each after its own preamble, which sets root, LEG, RR, TMP, NOW
+# and holders (and the env); this file holds definitions only, so it binds no path and exports nothing at source
+# time. bash 3.2-compatible (macOS).
 # No serial chain works in place (ADR 0075 d4): scen's notes carry `chain_copies: []` (COPIES_FM), a vault-only chain's
 # key; cscen's carry none until `leg copies` stamps it; hlog and hclaim hand-write the Legs of a note that stays keyless
 # on purpose, which no begin opens any more.

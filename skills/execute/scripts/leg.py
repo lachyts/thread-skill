@@ -354,9 +354,11 @@ clear-halt, restarted, copies, land):
       rollout, contexts, scheduled, due, captured, then launch: and surfaces:; never rollout:, phase: or owner:), named
       `<project>-followup-<title words>[-<k>]`, and a `## Post-rollout` pointer: item k rewritten, or a new item.
       Its `surfaces:` are the files it names (each --surface, as canonical tokens), else the surfaces of the rows this
-      Leg claimed; its `launch:` is this Leg's alias, or, when those surfaces' `repo:` checkouts are one checkout
-      other than the Leg folder's, the launcher whose folder is in it (followup_where: p62-8, so the next schedule's
-      S2 never opens it from its project's launch, ADR 0074 d3). --launch-folders defaults to serial-chains.py's.
+      Leg claimed or took; its `launch:` is this Leg's alias (none for a bare `claude` or `codex`, so a follow-up from
+      a Leg that worked no row and names no file keeps its project's launch), or, when those surfaces' `repo:`
+      checkouts are one checkout other than the Leg folder's (any one, under a bare alias), the launcher whose folder
+      is in it, else `claude` (followup_where: p62-8, so the next schedule's S2 never opens it from its project's
+      launch, ADR 0074 d3). --launch-folders defaults to serial-chains.py's.
       Logs `follow-on [[f]] (close|post-item <k>)` against the latest Leg, closed or not. After Complete (the note
       read from `Archive/Rollouts/`) it files the task alone: no pointer and no log line, since the archived note's
       committed Completion log is the chain's final record (`pointer: false`); --item there is exit 1.
@@ -3854,10 +3856,12 @@ def followup_where(ctx, chain, leg, raws, lf_path):
     """(alias or None, surfaces) a follow-up filed by `leg` carries as `launch:` and `surfaces:` (p62-8), so the next
     schedule's S2 never reads its project's launch for it (ADR 0074 d3). The surfaces: each --surface (a path, located
     by serial-chains.py's claim steps, or a token), else every surface of the rows this Leg claimed or took, as
-    canonical tokens. The launch: the Leg's own alias (its `began:` line; a bare `codex` is none, as file-fix writes),
-    unless the `repo:` surfaces' checkouts are not all its folder's: for one other checkout, the launcher whose folder
-    is in it (launcher_for, from the launch-folders file), else `claude` (which opens there); for two or more, the
-    Leg's alias, which S2 refuses with its split."""
+    canonical tokens. The launch: the Leg's own alias (its `began:` line), but a bare harness alias (`claude` or
+    `codex`, as a Leg that worked no row logs) is none, as file-fix writes, so a follow-up from a Leg that worked no
+    row and names no file keeps its project's launch. When the `repo:` surfaces sit in one checkout that is not its
+    folder's, or in any one checkout under a bare alias, it is the launcher whose folder is in that checkout
+    (launcher_for, from the launch-folders file), else `claude` (which opens there); for two or more, the Leg's alias
+    (none when bare), which S2 refuses with its split."""
     git, vault_real = sc.Git(), os.path.realpath(ctx.vault)
     toks = []
     if raws:
@@ -3877,12 +3881,15 @@ def followup_where(ctx, chain, leg, raws, lf_path):
                     continue
     surfaces = sorted({sc.fmt_token(t) for t in toks})
     alias, folder = leg["alias"], leg["folder"]
+    bare = not alias or alias in ("claude", "codex")
     commits = sc.works_of([sc.parse_token(s) for s in surfaces], [], git)
-    home = sc.launch_checkout(folder, git) if folder else None
-    if commits and not (home and all(c.casefold() == home.casefold() for c in commits)) and len(commits) == 1:
+    home = sc.launch_checkout(folder, git) if folder and not bare else None
+    if len(commits) == 1 and not (home and commits[0].casefold() == home.casefold()):
         hit = sc.launcher_for(commits[0], sc.load_launch_folders(lf_path)[0], git)
         alias = hit[0] if hit else "claude"
-    return (alias if alias and alias != "codex" else None), surfaces
+    elif bare:
+        alias = None
+    return alias, surfaces
 
 
 def cmd_file_followup(ctx, a):
