@@ -298,14 +298,16 @@ for (let i = 0; i < 3; i++) {
   ok(Object.values(readers(up)).every(noCode), 'framing: the planner and the investigator takeover (after a real climb) carry no verification-loop or branch wording, and keep the no-edit contract')
   ok(up.planner.includes('ONE RUNG UP') && up.planner.includes('plan-only contract') && top.planner.includes('plan-only contract'), 'framing: the planner\'s arms ask for a plan')
   ok(up.readOnly.includes('ONE RUNG UP') && up.readOnly.includes('read-only contract') && top.readOnly.includes('read-only contract'), 'framing: the investigator\'s arms keep the read-only contract')
-  // p62-9: the early-exit licence sits in step 2 of the investigator in every arm (first pass, second pass,
+  // p62-9: the early-exit licence, with its limit (a brief that asks for more than the fix, a sweep or what its Verify
+  // line names, still runs to its end), sits in step 2 of the investigator in every arm (first pass, second pass,
   // takeover), once, and in no other builder.
   const EX = loadEngine(['EARLY_EXIT']).EARLY_EXIT
   const exTimes = (p) => p.split(EX).length - 1
   const firstRo = T.readOnlyPrompt(tk, av, ST_TOP, '')
-  ok(EX.includes('simple fix') && [firstRo, top.readOnly, up.readOnly].every((p) => exTimes(p) === 1 && /\n2\. [^]*\n   Early exit: [^]*\n3\. /.test(p)) &&
+  ok(EX.includes('simple fix') && EX.includes('more than the fix (a full sweep or inventory, measurements, or what its Verify line names)') &&
+    [firstRo, top.readOnly, up.readOnly].every((p) => exTimes(p) === 1 && /\n2\. [^]*\n   Early exit: [^]*\n3\. /.test(p)) &&
     [top.planner, up.planner, top.implementer, up.implementer, top.approvedPlan, up.approvedPlan].every((p) => exTimes(p) === 0),
-    'p62-9: the investigator carries the early-exit licence once, in step 2, in every arm; no other builder does')
+    'p62-9: the investigator carries the early-exit licence and its limit once, in step 2, in every arm; no other builder does')
   const coders = { implementer: up.implementer, approvedPlan: up.approvedPlan, implementerTop: top.implementer, approvedPlanTop: top.approvedPlan }
   ok(Object.values(coders).every((p) => p.includes('on your branch')), 'framing: the code-writing roles keep the committed-work-on-your-branch wording in both arms')
   ok(top.implementer.includes('FULL verification loop') && top.approvedPlan.includes('FULL verification loop'), 'framing: the code-writing second pass runs the FULL verification loop')
@@ -2871,8 +2873,8 @@ const P59_2_PINS = {
 const P62_9 = [['\n' + loadEngine(['EARLY_EXIT']).EARLY_EXIT, '']] // [new, old]: the investigator
 const preP629 = (p) => P62_9.reduce((x, [nw, od]) => x.split(nw).join(od), p)
 const P62_9_PINS = {
-  calls: 'e6925463b0a4543d92e3271744b25734752dd62572df722efce4e43118e1428e', // three whole task-mode calls, unslotted
-  slotted: '41c2f9aff82c020be1dd4c59e28264150b6fd7bc9d5d7b73f8efecb20c98205f', // the same calls as run, slotted
+  calls: 'cde03f400c1d647fb08bb037d2f3c579a6852ca55b48979cda59b45c508b7ec7', // three whole task-mode calls, unslotted
+  slotted: '0f68601dbf755a76f185d427968eaae82a22b505b2c94b472b3416a376b859fc', // the same calls as run, slotted
 }
 {
   const sha = (x) => crypto.createHash('sha256').update(x).digest('hex')
