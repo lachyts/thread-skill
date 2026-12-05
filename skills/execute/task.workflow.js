@@ -1806,6 +1806,19 @@ ${GATED_INPUTS_CHECK}${baselineManifest(a)}${gateOverride(task)}${escalationCont
 Do not update the task's \`status:\` yourself — the lead session reconciles that after review.${NEEDS_HUMAN_RULE}`
 }
 
+// p62-9: the investigator's early-exit licence (Theo's prompt anatomy, row 7 (f) of the 2026-11-25 digest): a simple
+// fix it is confident in ends the investigation there, written up as its findings and returned as a verified result
+// (step 4), instead of a whole investigation built around it. Step 2 of readOnlyPrompt carries it, in every arm (first
+// pass, second pass, takeover). Its limit: it serves only a brief that asks for a cause or a fix. A read-only result
+// lands with no master review, so an audit or spike whose deliverable is more than the fix (a full sweep or inventory,
+// measurements, what its Verify line names) still runs to its end, and the clause says that one wins.
+const EARLY_EXIT = `   Early exit: if the brief asks for the cause of a problem or a fix, and you find a simple fix you are confident
+   in (its cause, and the change that removes it), stop investigating there and say so: write it up as your findings
+   (step 3), the cause and the change with their file:line refs, and return your structured result (step 4) with
+   verified=true. Do not build out the rest of the investigation around it, and do not make the fix. No early exit
+   when the brief asks for more than the fix (a full sweep or inventory, measurements, or what its Verify line names):
+   that still runs to its end.`
+
 function readOnlyPrompt(task, a, st, prior) {
   return `You're picking up [[${task.slug}]] from the rollout at [[${a.rolloutSlug}]]. This is a
 READ-ONLY task (scope: read-only) — investigation / audit, NO source edits, NO PR.
@@ -1830,6 +1843,7 @@ ${ROUTINE_STEPS}
 Steps:
 1. Read the task note in full + every file it references (under the task tree).
 2. Run the read-only investigation it asks for (greps, reading tests). To OBSERVE tests, ${observeTests('the files the investigation targets (none when it targets no code)', touchedOf(a), task.verifier || a.verifier, a.verifySlot)}
+${EARLY_EXIT}
 3. Append your findings to the task note under a "## Findings" heading, starting with
    \`Investigated on: <sha from the setup's tree base: line>\` followed verbatim by any \`tree NOT refreshed:\`
    line the setup printed — concrete, with file:line refs.

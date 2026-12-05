@@ -298,6 +298,16 @@ for (let i = 0; i < 3; i++) {
   ok(Object.values(readers(up)).every(noCode), 'framing: the planner and the investigator takeover (after a real climb) carry no verification-loop or branch wording, and keep the no-edit contract')
   ok(up.planner.includes('ONE RUNG UP') && up.planner.includes('plan-only contract') && top.planner.includes('plan-only contract'), 'framing: the planner\'s arms ask for a plan')
   ok(up.readOnly.includes('ONE RUNG UP') && up.readOnly.includes('read-only contract') && top.readOnly.includes('read-only contract'), 'framing: the investigator\'s arms keep the read-only contract')
+  // p62-9: the early-exit licence, with its limit (a brief that asks for more than the fix, a sweep or what its Verify
+  // line names, still runs to its end), sits in step 2 of the investigator in every arm (first pass, second pass,
+  // takeover), once, and in no other builder.
+  const EX = loadEngine(['EARLY_EXIT']).EARLY_EXIT
+  const exTimes = (p) => p.split(EX).length - 1
+  const firstRo = T.readOnlyPrompt(tk, av, ST_TOP, '')
+  ok(EX.includes('simple fix') && EX.includes('more than the fix (a full sweep or inventory, measurements, or what its Verify line names)') &&
+    [firstRo, top.readOnly, up.readOnly].every((p) => exTimes(p) === 1 && /\n2\. [^]*\n   Early exit: [^]*\n3\. /.test(p)) &&
+    [top.planner, up.planner, top.implementer, up.implementer, top.approvedPlan, up.approvedPlan].every((p) => exTimes(p) === 0),
+    'p62-9: the investigator carries the early-exit licence and its limit once, in step 2, in every arm; no other builder does')
   const coders = { implementer: up.implementer, approvedPlan: up.approvedPlan, implementerTop: top.implementer, approvedPlanTop: top.approvedPlan }
   ok(Object.values(coders).every((p) => p.includes('on your branch')), 'framing: the code-writing roles keep the committed-work-on-your-branch wording in both arms')
   ok(top.implementer.includes('FULL verification loop') && top.approvedPlan.includes('FULL verification loop'), 'framing: the code-writing second pass runs the FULL verification loop')
@@ -2856,6 +2866,16 @@ const P59_2_PINS = {
   calls: 'f5e9e0ed9122c8f3ebfc76dd55089e81311af9d7c4ea15cf823e7003e7333d05', // three whole task-mode calls, unslotted
   slotted: '93eb777adc1e663574c2aa95f4aad0161da685da7c7afe43c134599ec7036c9b', // the same calls as run, slotted
 }
+// p62-9 (the investigator's early-exit licence) moved no pin: EARLY_EXIT follows step 2 of readOnlyPrompt as one
+// insertion. P62_9 holds its [new, old] pair and preP629 swaps it out first, before every push below (the innermost
+// swap, before preP592). P62_9_PINS holds the three calls as rendered. Only the investigator renders it, so the reviser
+// pins and the rows did not move. A deliberate resume-cache break for investigate calls, like p59-2's for plan calls.
+const P62_9 = [['\n' + loadEngine(['EARLY_EXIT']).EARLY_EXIT, '']] // [new, old]: the investigator
+const preP629 = (p) => P62_9.reduce((x, [nw, od]) => x.split(nw).join(od), p)
+const P62_9_PINS = {
+  calls: 'cde03f400c1d647fb08bb037d2f3c579a6852ca55b48979cda59b45c508b7ec7', // three whole task-mode calls, unslotted
+  slotted: '0f68601dbf755a76f185d427968eaae82a22b505b2c94b472b3416a376b859fc', // the same calls as run, slotted
+}
 {
   const sha = (x) => crypto.createHash('sha256').update(x).digest('hex')
   const variants = []
@@ -2974,6 +2994,8 @@ const P59_2_PINS = {
   const p465Slotted = []
   const p592Calls = []
   const p592Slotted = []
+  const p629Calls = []
+  const p629Slotted = []
   const treeCalls = []
   for (const args of [
     mkA(mkT('proj-fix-p', { model: 'opus', rung: 'opus-high', planGate: true })),
@@ -2987,7 +3009,12 @@ const P59_2_PINS = {
       ok(JSON.stringify(row.unreachable) === JSON.stringify({ marked: false, by: [], paths: [] }), `p52-1: ${row.slug} is unmarked`)
       delete row.unreachable
     }
-    // p59-2: the calls as rendered, then through preP592 (the innermost swap) before every push below, so each older pin
+    // p62-9: the calls as rendered, then through preP629 (the innermost swap) before every push below, so each older pin
+    // and chain, p59-2's included, reads its pre-p62-9 bytes.
+    p629Slotted.push(JSON.stringify(r.calls))
+    p629Calls.push(JSON.stringify(r.calls.map((c) => ({ ...c, prompt: unslot(c.prompt) }))))
+    r.calls = r.calls.map((c) => ({ ...c, prompt: preP629(c.prompt) }))
+    // p59-2: the calls through preP629, then through preP592 before every push below, so each older pin
     // and chain, p46-5's included, reads its pre-p59-2 bytes.
     p592Slotted.push(JSON.stringify(r.calls))
     p592Calls.push(JSON.stringify(r.calls.map((c) => ({ ...c, prompt: unslot(c.prompt) }))))
@@ -3125,6 +3152,13 @@ const P59_2_PINS = {
     'byte pin (p59-2): three whole task-mode calls, unslotted — the p46-5 calls pin above plus the three Gated inputs insertions')
   ok(sha(p592Slotted.join('\n')) === P59_2_PINS.slotted,
     'byte pin (p59-2): the same three calls as run, slotted — the p46-5 slotted pin above plus the same')
+  // p62-9: the pair renders in these calls (no no-op swap), and the calls as rendered hold their own pins; the pins
+  // above, through preP629, are the pre-p62-9 ones, none moved.
+  for (const [i, [nw]] of P62_9.entries()) ok(p629Slotted.some((c) => c.includes(JSON.stringify(nw).slice(1, -1))), `p62-9: pair ${i + 1} renders in these calls, so its swap is no no-op`)
+  ok(sha(p629Calls.join('\n')) === P62_9_PINS.calls,
+    'byte pin (p62-9): three whole task-mode calls, unslotted — the p59-2 calls pin above plus the early-exit licence')
+  ok(sha(p629Slotted.join('\n')) === P62_9_PINS.slotted,
+    'byte pin (p62-9): the same three calls as run, slotted — the p59-2 slotted pin above plus the same')
 }
 
 console.log()
