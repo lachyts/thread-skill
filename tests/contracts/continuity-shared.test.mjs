@@ -7,7 +7,7 @@
 // assertion failure, never a crash at load.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readIf, skillCount, slice, textFiles } from '../lib/contract-text.mjs'
+import { assertHas, lineOf, readIf, skillCount, slice, textFiles } from '../lib/contract-text.mjs'
 
 
 const SCAN = 'skills/_shared/process-scan.md'
@@ -164,4 +164,33 @@ test('the close handoff-scan markers survive the extraction, once each', () => {
   const close = readIf('skills/close/SKILL.md') || ''
   assert.equal(close.split('\n').filter((l) => l.startsWith('# thread:handoff-scan')).length, 1)
   assert.equal(close.split('\n').filter((l) => l === '# end thread:handoff-scan').length, 1)
+})
+
+// Workspaces ADR 0024: a process row goes through the estate ledger command, which mints the id, checks the links
+// and commits that row alone. A hand append, a session-minted K ordinal or a pathspec commit of the whole ledger as
+// the normal route is the 2026-11-24 failure (an emptied ledger, another session's edits wiped). The session's own
+// pathspec commit is kept for the one `not committed:` reason that means the command never commits there; a refused row
+// takes one report line, the same in close's step 8 and the Row form.
+test('a process row is added with the ledger command, never by hand', () => {
+  const NARROWED = 'not one the daily sweep saves directly'
+  const REFUSED = 'METHOD.md row not written: <ledger path> (<first stderr line>)'
+  const scan = readIf(SCAN)
+  assertHas(slice(scan, /^## Row form\s*$/, /^## /), `${SCAN} § Row form`,
+    ['~/repos/workspaces/_shared/scripts/ledger.py add', '--ledger', '--prefix K', '--subject', 'METHOD-template.md',
+      REFUSED])
+  assertHas(slice(scan, /^## One commit rule\s*$/, /^## /), `${SCAN} § One commit rule`,
+    ['not committed:', NARROWED, 'add-then-pathspec', "another session's pending lines"])
+  for (const skill of ['close', 'stash', 'defer']) {
+    assertHas(readIf(`skills/${skill}/SKILL.md`), `skills/${skill}/SKILL.md`, ['ledger.py add'])
+  }
+  const close = readIf('skills/close/SKILL.md')
+  assertHas(lineOf(close, /^\s+4\. Process-observation candidates/), "close's sub-step 7.4",
+    ['ledger.py add', '§ Row form', 'not committed:', NARROWED])
+  assertHas(lineOf(close, /^8\. \*\*Print the "What landed" report/), "close's step-8 report",
+    [/METHOD\.md row added[^;]*the id and the commit sha `ledger\.py add` returned/, REFUSED])
+  const retired = [/highest existing `?K`? ordinal/, /commit the append immediately/i, /Append to the `METHOD\.md`/]
+  for (const re of retired) {
+    const hits = skillFiles.filter(({ text }) => re.test(text)).map(({ file }) => file)
+    assert.deepEqual(hits, [], `${re} (a hand-written ledger row) is still in: ${JSON.stringify(hits)}`)
+  }
 })
