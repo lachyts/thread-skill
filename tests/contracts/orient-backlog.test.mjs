@@ -10,6 +10,8 @@
 //                "background batch";
 //   sweep-rule   B2 and the script's header hold the Pulse's line rules, the excludes and the statuses;
 //   held         a held park is frozen: B3, the Don'ts, the script's refusal and the glossary;
+//   carried      B3 re-derives a carried row from the sweep's `facts` (p62-6) and a wait on Lachy names its evidence,
+//                never a signed chain as a sign-off; the script's header holds the facts;
 //   dispositions park, reopen, obsolete, re-home, merge and unbundle; never for size; no Drop and no rename; obsolete
 //                is not the phase retire, whose R2 bullet stays word for word;
 //   record       B7 writes the record after every task write, its sections the script's SECTIONS, in order;
@@ -148,6 +150,12 @@ function check(F) {
   const disp = C(slice(F[CONTEXT] ?? '', /^- \*\*Backlog disposition\*\* — /, /^- \*\*|^#/) ?? '')
   need('held', 'CONTEXT.md **Backlog disposition**', disp, ['A **held park** is any park without `parked-by: backlog-orient`',
     'frozen, never reopened, scheduled, obsoleted or parked again'])
+
+  // carried
+  need('carried', 'B3', B(F, 3), ['**A carried row is re-derived.**', 'never taken from that record\'s prose',
+    'may read `(carried from <date>)` only when this run read its facts', '**A wait on Lachy names its evidence.**',
+    'is never listed as waiting on a sign-off'])
+  need('carried', "the script's header", head, ["A row's `facts`", 'through `leg.py status`', '`unsigned`'])
 
   // dispositions
   need('dispositions', 'B3', B(F, 3), ['**park**', '**reopen**', '**obsolete**', '**re-home**', '**merge**', '**unbundle**',
@@ -382,6 +390,7 @@ const CONTROLS = [
   ['pointers', [ORIENT, "**Under `--backlog`.** The reshuffle has no gate: B3's dispositions", "Under backlog the reshuffle has no gate: B3's dispositions"]],
   ['sweep-rule', [BACK, 'never PyYAML', 'by PyYAML']],
   ['held', [BACK, '**A held park is frozen context.**', '**A held park is context.**']],
+  ['carried', [BACK, 'is never listed as waiting on a sign-off', 'may be listed as waiting on a sign-off']],
   ['dispositions', [BACK, '**Not under `--backlog`:** no **Drop**', '**Not under `--backlog`:** a **Drop**']],
   ['record', [BACK, 'Answered, waiting,\n   Folded, Write-back and Touched.', 'Answered, waiting,\n   Write-back and Touched.']],
   ['batches', [BACK, "urgent\n  members' forks go in batch 1", "urgent\n  members' forks go in batch 2"]],
