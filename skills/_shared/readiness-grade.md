@@ -121,6 +121,10 @@ A fork that an orient end line names as `fork for Lachy` and that is still open 
 section or an ADR has ruled on is not a decision. A plan may overturn a Decided for you bullet on code evidence, and
 says why.
 
+**Saving research is no fork.** Research is saved without Lachy's yes (estate ADR 0026, which retired research-landing's
+ask-first Step 0): a task that files research in the vault is never raised for the save, and the save is no sign-off
+(§ Each decision). What to research, and what a finding decides, are forks like any other.
+
 **The live check's tools.** Read the tools a task's live check needs (its **Verify:** line, and any check its notes
 name: a real model run, a browser, a device, a signed-in account) against what the agent that runs it holds, which its
 shape (§ Shape) decides. A `parallel` task's planner, implementer and judges run inside the Workflow tool, on the lead
