@@ -69,6 +69,9 @@ check, is another thing).
    - the Slow tier return (reflect.py's slowTier) places each break by its `at` in [until - 28 days, until], wider than
      the week by design; it reads as attributes the map at the break's head, the diff since its last green, the
      checkout's selector as it is now and the checkout's current map, and counts a suite's streaks, never its rows;
+   - the size re-read (grades.py's sizes) places each timed landed episode by its end in one reading of [until - 56
+     days, until], each in the newest reading that holds it, and reads as attributes the estimate now, the notes as
+     they stand and the filed re-reads' proposal lines;
    - the arms reading (arms.py) places each row by its own unit: a call by its segment's startTime, a review by its
      ts, a task's first verdict by its earliest round-1 line up to until, a landed task by its first merge, an Escape
      by the sweep's evidence date (credited, for the lead, to the task's landing rollout), a plan task by its first

@@ -417,7 +417,7 @@ test('4. validation: a bad entry is invalid with every error, never guessed; the
   assert.equal(cased.recommendation, 'Keep It')
   assert.deepEqual(cased.options, ['Keep It', 'drop it'])
   assert.equal(row(j, 'lab-18').size, 'M')
-  assert.equal(row(j, 'lab-18').agentMinutes, 120)
+  assert.equal(row(j, 'lab-18').agentMinutes, 80)
   assert.deepEqual(row(j, 'lab-19').gates, ['spend'])
   assert.equal(row(j, 'lab-20').grade, 'Ready', "the home's entry wins over the first")
   const warned = (re) => assert.ok(j.warnings.some((w) => re.test(w)), `no warning ${re}: ${j.warnings.join('\n')}`)
@@ -472,7 +472,7 @@ test('5. acceptance: a due-soon task ranks above a higher-leverage undated one; 
 test('6. leverage: agent minutes over attention minutes (deciding plus reviewing), exactly', () => {
   const j = ok(main())
   const t = (slug) => row(j, slug)
-  assert.equal(t('two-repo').leverage, 60)
+  assert.equal(t('two-repo').leverage, 40)
   assert.deepEqual(t('two-repo').review, { pr: 1, signOff: 0, eyeCheck: 0, minutes: 2 })
   assert.equal(t('que-serial').leverage, 30)
   assert.equal(t('que-serial').attentionMinutes, 0)
@@ -482,7 +482,7 @@ test('6. leverage: agent minutes over attention minutes (deciding plus reviewing
     "a spend-only gate still costs a sign-off: the ranker cannot see the standing approval's limit (ADR 0034's 2026-10-27 amendment, residual (x))")
   assert.equal(t('que-call').attentionMinutes, 4)
   assert.equal(t('crown-low').leverage, 1)
-  assert.equal(t('crown-low').attentionMinutes, 120, 'a session task holds Lachy for its whole length')
+  assert.equal(t('crown-low').attentionMinutes, 80, 'a session task holds Lachy for its whole length')
   assert.deepEqual(t('shared-eye').review, { pr: 0, signOff: 0, eyeCheck: 1, minutes: 3 })
   assert.equal(t('shared-eye').leverage, 10)
   assert.equal(t('act-grill').decisionMinutes, 4)
@@ -519,9 +519,9 @@ test('8. runs: grouped by home, shape and root, with their Review load, blockers
   assert.deepEqual(a.sameRoot, [`Shared/parallel/${act}`])
   assert.deepEqual(runOf(j, `Shared/parallel/${act}`).sameRoot, [`Act/parallel/${act}`])
   assert.deepEqual([a.ready, a.waiting, a.blocked], [['act-ready-l'], ['act-call'], []])
-  // L's 180 agent minutes (p50-5) plus M's 120.
+  // L's 180 agent minutes (p50-5) plus M's 80 (p61-4).
   assert.deepEqual([a.agentMinutes, a.decisionMinutes, a.review, a.leverage],
-    [300, 1, { pr: 2, signOff: 0, eyeCheck: 0, minutes: 4 }, 60])
+    [260, 1, { pr: 2, signOff: 0, eyeCheck: 0, minutes: 4 }, 52])
   // Review load sums only the members that can start or wait on a decision; blocked ones are listed, not summed.
   for (const run of j.runs) {
     const live = [...run.ready, ...run.waiting].map((s) => row(j, s))

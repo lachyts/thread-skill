@@ -15,6 +15,7 @@ scripts/companion/reflect.py (span / watch / raised / close) gives the shape: bo
         --title T --why W --rollout S [--rollout S2 ...] [--fixes <landed task>] [--tasks-dir D] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py suite-audit --span F [--tasks-dir D] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py slow-return --span F [--tasks-dir D] [--dry-run]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py size-reread --span F [--tasks-dir D] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py ledger --span F [--audit F [--model ID] \\
         [--effort E]] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py attention --span F [--owners F] [--rest-unknown] \\
@@ -30,10 +31,11 @@ scripts/companion/reflect.py (span / watch / raised / close) gives the shape: bo
 
 Writes. reflect.py is the only writer of reflections.jsonl (run_record.py's REFLECTIONS file, through run_record.emit:
 the kinds watch, watch-raised, proposal, reflection, time-lost, attention and arms; run_record's docstring holds their
-schema, the Watch rule, the Agreement rule, the arms Agreement rule and the cadence rule) and of four kinds of vault
+schema, the Watch rule, the Agreement rule, the arms Agreement rule and the cadence rule) and of five kinds of vault
 task: a bug task
 (Work/Tasks/thread-skill-bug-<words>.md), the suite audit (Work/Tasks/thread-skill-suite-audit-<date>.md, through bug's
-path), the Slow tier return (Work/Tasks/thread-skill-slow-return-<words>-<date>.md, through bug's path, p54-18) and the
+path), the Slow tier return (Work/Tasks/thread-skill-slow-return-<words>-<date>.md, through bug's path, p54-18), the
+size re-read (Work/Tasks/thread-skill-size-reread-<s|m|l>-<date>.md, through bug's path, p61-4) and the
 decision task (Work/Tasks/thread-skill-decisions-<date>[-N].md), to which `moot` adds a line at decide time. It
 never writes rollouts.toml or tunings.jsonl (tune.py is the Reflection's one writer of them: step 14 runs `tune.py
 --revert` and `--auto` for the knobs, then `--ceiling-revert` and `--ceilings` for the Fable ceilings, whose home is
@@ -206,9 +208,12 @@ parallel with no note). For each:
 - grades: the Grade log joined to outcomes (p25-4, ADR 0041; skills/reflect/scripts/grades.py, loaded by path, whose
   docstring holds every rule: each grade line's episode, which runs to the task's next grade line or its close; whether
   it was dispatched; its acts; its outcome; each grade's hands-off rate over [since, until] (`window`) and over every
-  closed episode (`all`); and Slot hours per size). It reads grades.jsonl once (its flags prefixed `grades: `, its gaps
+  closed episode (`all`); Slot hours per size; and the size re-read, `sizes`: each size's readings of its Slot hours
+  against SIZE_MINUTES over this window and the closed Reflections' windows inside 56 days, read from the
+  reflections.jsonl span already holds, p61-4). It reads grades.jsonl once (its flags prefixed `grades: `, its gaps
   in cannotShow), every record span lists and each graded task's note, and never stops the span: no grades.jsonl is an
-  empty block and the flag `grades: no grade log`.
+  empty block and the flag `grades: no grade log`, and a fault in the join an empty block whose sizes read nothing
+  (bySize {}).
 - knobs: revert[] (each non-voided, un-reverted auto tunings line that is no revert, paired with a read non-partial
   rollout of its repo, any repo's for a line that moved a machine-wide key (p61-2), that passes tune.py's revert_check),
   land[] (the proposals of a repo's newest non-partial read rollout that pass tune.py's auto_check, over the same
@@ -405,7 +410,8 @@ reported only: reviews.jsonl names no rollout), freshReviewLevels[{mode, effort,
 unconfirmed, filed, recurring, reversal, rejected, precision}] (the window's precision per level), watches[]
 (every open Watch:
 rule, shape, rollouts, count, unit, sightings, ledgerClass, circling, recurring, stale, new, declinedBefore, lastSeen),
-knobs{revert, land, held}, bugsOpen[], decisionTask, grades (grades.py's block: log, window, all, pending, episodes),
+knobs{revert, land, held}, bugsOpen[], decisionTask, grades (grades.py's block: log, window, all, pending, episodes,
+sizes),
 ledger (above), attention (above), nights{nights[], totals, flags, suggest} (above), noteOverlaps{warnings,
 overlaps[{note, runs[{rollout, task}], warnings, first, last}], notes[], rollouts[], none, previous{since, until,
 warnings} | null} | null, masterRuns{repos[{repo, redRuns, breaks, filed, healed, publisherReds, unconfirmed,
@@ -447,7 +453,9 @@ tests) and its weights' measured and kinds (sums over the tasks checked above), 
 row (ledger.py's rows(): its hours, byCause, contributing rollouts' hours and events) report sums with no rows, so tests
 alone pin their windows (reflect-score's (l) and (e2), reflect-weekly's freshReviewLevels test, and reflect-ledger's L1
 for the ledger, whose header clips every interval to [since, until]); a score's escapes block reads its evidence up to
-now by design (score.py's header); grades' window and all are sums; noteOverlaps' warnings, notes and rollouts are its
+now by design (score.py's header); grades' window and all are sums, and its sizes are counts and medians over each
+reading's own window (grades.py's docstring declares the wider unit; reflect-grades' tests pin it); noteOverlaps'
+warnings, notes and rollouts are its
 overlaps' sum and sets, and its previous reads the last Reflection's window by design; masterRuns' counts are sums over
 its held lines, and a green's trailMinutes reaches back to its streak's first push by design; slowTier's suites and
 returns are sums over its breaks, checked above; attention's trails, waits and
@@ -521,11 +529,12 @@ to a closed Reflection (its `reflection` line's until is the horizon H), whose v
 every counting break has at <= H prints `quiet <suite>: [[<slug>]] (<status>) answered its breaks to <H>: nothing filed
 until a new break` and files nothing: Lachy's no (a dropped task) keeps the suite SLOW, and a landed return leaves
 `returns` once the map's RETURNED line makes it not SLOW. A counting break after H is a new break. Then the pre-check,
-before any write: refuse_closed once, and for every remaining suite file_bug's own outcome in its order (a proposal line
-for this Reflection and key is a repeat, nothing to write; an open root note with the key is a cite, or "mine", a line
-only; else the new slug thread-skill-slow-return-<words>-<Melbourne date of until>, words the suite's whole basename
-less .test.sh or .test.mjs, lowercased, each run of other characters `-`, which vault.taken() must not hold and no
-earlier suite of this run may plan), and each proposal line through run_record's check. Any taken slug, shared slug or
+before any write: refuse_closed once, and bug_refusals() (which size-reread shares): for every remaining suite
+file_bug's own outcome in its order (a proposal line for this Reflection and key is a repeat, nothing to write; an open
+root note with the key is a cite, or "mine", a line only; else the new slug
+thread-skill-slow-return-<words>-<Melbourne date of until>, words the suite's whole basename less .test.sh or
+.test.mjs, lowercased, each run of other characters `-`, which vault.taken() must not hold and no earlier suite of this
+run may plan), and each proposal line through run_record's check. Any taken slug, shared slug or
 refusal is exit 2, one `slow-return: <suite>: <why>` line each, then `nothing written`. Then each suite in path order
 goes through file_bug (`filed <slug>`, `cites <slug>`, or a repeat's first outcome). Only a write that fails mid-run
 (exit 1) can leave part done, and a repeat run finishes it: file_bug prints a filed suite's first outcome, and a note
@@ -534,6 +543,28 @@ whose proposal line failed is found as "mine" and gets its line. Its why names t
 the check before the act (confirm the suite on each listed PR's `== slow tier: left out` line, since the reading read
 the selection with today's selector), the act (drop the SLOW entry, add `RETURNED <suite> <date> <reason>`) and that
 dropping the task keeps the suite SLOW and the reading quiet until a new break.
+
+size-reread (p61-4; grades.py's docstring holds the reading's rule). Once, at SKILL step 13, after slow-return. The
+weekly reading never edits SIZE_MINUTES (shipped source pinned to readiness-grade.md's table, never a knob): this files
+the task that re-reads it, one per size span's grades.sizes lists in `rereads` (ready, not held), through bug's path (its
+dedupe, its proposal line and its task shape) with grades.py's fixed SIZE_RULE and the shape SIZE_SHAPE % (size,
+estimate), so each size's bug_key is its `key`, which names the old estimate and never the reading's `to`. In order: a
+span with no grades.sizes (one from before p61-4) is exit 2; an empty bySize (no Grade log, an unreadable one, or a
+fault in the join) prints `no size re-read: the Grade log was not read` and writes nothing; a ready size's rollouts are
+the sorted, distinct, valid slugs (run_record's, not RESERVED, cut to MAX_ROLLOUTS) among its pooled episodes'
+`rollouts`, and one with none is a refusal; then, when any size is to be filed, refuse_closed once and bug_refusals()
+over every one of them (the slug thread-skill-size-reread-<s|m|l>-<Melbourne date of until>). Any refusal is exit 2,
+one `size-reread: <size>: <why>` line each on stderr, then `nothing written`, and nothing on stdout. Only then one
+stdout line per size, S, M, L: `filed <slug>` or `cites <slug>` (through file_bug; a repeat prints its first outcome),
+`held <size>: <text>` (grades.py's hold), `thin <size>: <t> timed in this reading, under 10; thin in <k> of <n>
+readings: not read`, or `reads <size>: <over|under|inside> (median <m> min against <e>), <a> of 3 agreeing`. Its why
+(size_why()) names the estimate and where it lives, each agreeing reading's window, count and median, the pool's count
+and median, that these figures are the evidence and never the number to copy, the build-day re-read (`python3
+skills/reflect/scripts/grades.py --since <pooled since>`, `grades.window.bySize.<size>.slotHours.median` x 60 to the
+nearest 10, used only when it differs from the estimate and sits strictly between the neighbours' estimates, else the
+task closes saying what it read), every place the number lives, and that the bands stay. An open task with the key is
+cited, so a later ready reading with another pooled `to` cites the task whose text names the first reading's figures:
+harmless, since its fixer re-reads on build day. A filed re-read is a bug proposal line, so that reading is not quiet.
 
 ledger (p29-11, ADR 0051). Once, at SKILL step 13a, before step 14's tune.py calls. It refuses a closed Reflection and a
 span with no ledger block (one from before p29-11). Every line is checked first (run_record.check), then only the missing
@@ -704,7 +735,9 @@ closed Reflection, a close before ledger, attention, knobs or decide ran, knobs 
 attention, a ledger whose audit is due and not given, or given and refused, an attention whose owners file is refused or
 missing, a watch naming a circling rule, a run_record refusal, a moot on a done, absent or untagged task, of an unlisted
 trade or with no --why, a slow-return whose span has no slowTier or a null one, whose return names no rollout, or whose
-slug is taken or shared); 3 no tz data, or no tomllib for `rung` over a present ladder file.
+slug is taken or shared, a size-reread whose span has no grades.sizes, whose ready size names no rollout, whose slug is
+taken, whose proposal line run_record refuses, or whose Reflection is closed); 3 no tz data, or no tomllib for `rung`
+over a present ladder file.
 """
 from __future__ import annotations
 
@@ -816,6 +849,9 @@ SLOW_RETURN_RULE = ("a Slow suite red on master twice in 4 weeks, for breaks the
                     "Decided for you 2)")
 SLOW_RETURN_SHAPE = "%s returns to the Fast tier"
 SLOW_RETURN_TITLE = "Thread Skill: %s returns to the Fast tier (a Slow suite red on master twice)"
+# The size re-read (p61-4; grades.py's docstring holds the rule, its SIZE_RULE and SIZE_SHAPE the key): the title names
+# the size and its old estimate, never the reading's `to`, which the fixer re-reads on build day.
+SIZE_REREAD_TITLE = "Thread Skill: re-read SIZE_MINUTES %s from %d minutes (the Grade log reads it a quarter off)"
 TRADE_LEAD = ("Trades for Lachy (ADR 0037 d1: a knob that trades one headline against the other, or a caution, is his "
               "call; a yes runs the by-hand Reflection, a no is recorded when this task is done):")
 # The decision task's Fable ceilings (p46-4, ADR 0079 d9; p46-10): a traded or cautioned ceiling is Lachy's yes or no;
@@ -2545,11 +2581,12 @@ class Span:
 
     # -- grade accuracy (p25-4) ---------------------------------------------------------------------------------------
 
-    def grades(self, records, since, until):
-        """grades.py's block over every record: its flags prefixed `grades: `, its gaps in cannotShow. Never stops the
-        span: a fault in the join is a flag and an empty block."""
+    def grades(self, records, since, until, reflections):
+        """grades.py's block over every record, its size re-read over reflections.jsonl's lines: its flags prefixed
+        `grades: `, its gaps in cannotShow. Never stops the span: a fault in the join is a flag and an empty block."""
         try:
-            out, flags, cannot = GR.accuracy(self.grade_log, records, self.vault.find, date_in, mdate, since, until)
+            out, flags, cannot = GR.accuracy(self.grade_log, records, self.vault.find, date_in, mdate, since, until,
+                                             reflections)
         except Stop:
             raise
         except Exception as e:
@@ -2897,7 +2934,7 @@ class Span:
                 bugs.append({"slug": p.stem, "bug_key": rec.scalar("bug_key"), "status": rec.status})
             if "decisions" in rec.tags and decision is None:
                 decision = {"slug": p.stem, "scheduled": rec.scalar("scheduled") or None, "status": rec.status}
-        grades = self.grades(records, since, until)
+        grades = self.grades(records, since, until, reflections)
         attention = self.attention(ev, records, reflections, since, until, rid)
         nights = SCORE.night_record(records, since, until)
         for f in nights["flags"]:
@@ -3298,6 +3335,42 @@ def slow_why(suite, counting, block):
                suite, suite))
 
 
+def bug_refusals(lines, rid, vault, items):
+    """file_bug's own outcome for each (label, rollouts, rule, shape, new_slug), in order, worked out before any write
+    (slow-return's and size-reread's pre-check): [(label, why)] for a new slug vault.taken() holds, a new slug an earlier
+    item already plans, or a proposal line run_record's check refuses. A proposal line for this Reflection and key is
+    a repeat, nothing to write; an open root note with the key is a cite, or "mine", a line only."""
+    notes, planned, problems = None, {}, []
+    for label, rollouts, rule, shape, new_slug in items:
+        key = RR.watch_id(rule, shape)
+        if any(d.get("kind") == "proposal" and d.get("altitude") == "bug" and d.get("id") == key
+               and d.get("reflection") == rid for d in lines):
+            continue   # a repeat: file_bug prints its first outcome
+        if notes is None:
+            notes = vault.open_root_notes()
+        found = next((p for p, rec in notes if rec.scalar("bug_key") == key), None)
+        if found is not None:
+            n = read_note(found)
+            slug, filed = found.stem, ("Found by Reflection %s" % rid) in (n.section_text(NOTES_SECTION) if n else "")
+        else:
+            slug, filed = new_slug, True
+            held = vault.taken(new_slug)
+            if held is not None:
+                problems.append((label, "path exists: %s (%s)" % (new_slug, status_of(held))))
+            elif new_slug in planned:
+                problems.append((label, "%s is also %s's slug: the two share a basename" % (new_slug, planned[new_slug])))
+            planned.setdefault(new_slug, label)
+        fields = {"id": key, "altitude": "bug", "reflection": rid, "rollouts": rollouts, "rule": rule,
+                  "shape": shape, "vaultTask": slug, "filed": filed}
+        if filed:
+            fields["auto"] = True
+        try:
+            RR.check(None, "proposal", None, fields)
+        except RR.Refused as e:
+            problems.append((label, "the run record refused its proposal line: %s" % e))
+    return problems
+
+
 def cmd_slow_return(a):
     """slow-return (the module docstring's): one dated task per suite span's slowTier returns, through bug's path;
     every refusal is checked before the first write."""
@@ -3364,35 +3437,10 @@ def cmd_slow_return(a):
     refuse_closed(lines, rid)
     zone()
     day = mdate(to_ms(span.get("until"), "the span's until"))
-    notes, planned, problems, todo = None, {}, [], []
-    for suite, rollouts, counting, shape, key in left:
-        new_slug = "thread-skill-slow-return-%s-%s" % (slow_words(suite), day)
-        todo.append((suite, rollouts, counting, shape, new_slug))
-        if any(d.get("kind") == "proposal" and d.get("altitude") == "bug" and d.get("id") == key
-               and d.get("reflection") == rid for d in lines):
-            continue   # a repeat: file_bug prints its first outcome
-        if notes is None:
-            notes = vault.open_root_notes()
-        found = next((p for p, rec in notes if rec.scalar("bug_key") == key), None)
-        if found is not None:
-            n = read_note(found)
-            slug, filed = found.stem, ("Found by Reflection %s" % rid) in (n.section_text(NOTES_SECTION) if n else "")
-        else:
-            slug, filed = new_slug, True
-            held = vault.taken(new_slug)
-            if held is not None:
-                problems.append((suite, "path exists: %s (%s)" % (new_slug, status_of(held))))
-            elif new_slug in planned:
-                problems.append((suite, "%s is also %s's slug: the two share a basename" % (new_slug, planned[new_slug])))
-            planned.setdefault(new_slug, suite)
-        fields = {"id": key, "altitude": "bug", "reflection": rid, "rollouts": rollouts, "rule": SLOW_RETURN_RULE,
-                  "shape": shape, "vaultTask": slug, "filed": filed}
-        if filed:
-            fields["auto"] = True
-        try:
-            RR.check(None, "proposal", None, fields)
-        except RR.Refused as e:
-            problems.append((suite, "the run record refused its proposal line: %s" % e))
+    todo = [(suite, rollouts, counting, shape, "thread-skill-slow-return-%s-%s" % (slow_words(suite), day))
+            for suite, rollouts, counting, shape, _key in left]
+    problems = bug_refusals(lines, rid, vault, [(suite, rollouts, SLOW_RETURN_RULE, shape, new_slug)
+                                                for suite, rollouts, _counting, shape, new_slug in todo])
     if problems:
         for suite, why in problems:
             say("slow-return: %s: %s" % (suite, why))
@@ -3402,6 +3450,108 @@ def cmd_slow_return(a):
                                slow_why(suite, counting, st), None, "cites")
         if filed:
             done(a, "filed %s" % slug)
+    return 0
+
+
+def _minutes(hours):
+    """A median in Slot hours as whole minutes, or `none`."""
+    return "none" if not isinstance(hours, (int, float)) or isinstance(hours, bool) else "%d" % round(hours * 60)
+
+
+def size_why(size, entry, block):
+    """The size re-read's task text: the estimate and where it lives, each agreeing reading's window, count and median,
+    the pool's count and median, the build-day re-read the fixer makes, every place the number lives, and that the
+    bands stay. It never names the reading's `to`: these figures are evidence, and the fixer re-reads on build day."""
+    by = block.get("bySize") if isinstance(block.get("bySize"), dict) else {}
+    est = entry.get("estimateMinutes")
+    i = GR.SIZES.index(size)
+    sides = []
+    if i > 0:
+        sides.append("above %s's %s" % (GR.SIZES[i - 1], (by.get(GR.SIZES[i - 1]) or {}).get("estimateMinutes")))
+    if i + 1 < len(GR.SIZES):
+        sides.append("below %s's %s" % (GR.SIZES[i + 1], (by.get(GR.SIZES[i + 1]) or {}).get("estimateMinutes")))
+    agreeing = [r for r in entry.get("readings") or [] if isinstance(r, dict) and r.get("agrees") is True]
+    pooled = entry.get("pooled") if isinstance(entry.get("pooled"), dict) else {}
+    return ("SIZE_MINUTES[\"%s\"] is %s agent minutes (skills/_shared/scripts/estate-rank.py, pinned to "
+            "skills/_shared/readiness-grade.md § The ranking's table). The Grade log's timed %s episodes read %s it in "
+            "%d readings running (rule: %s): %s; pooled, %s timed, median %s min. These figures are the evidence, never "
+            "the number to copy. On build day run `python3 skills/reflect/scripts/grades.py --since %s`, read "
+            "`grades.window.bySize.%s.slotHours.median` x 60 to the nearest 10, and use it only when it differs from %s "
+            "and sits strictly %s; else change nothing and close this task saying what it read. The number lives in "
+            "skills/_shared/scripts/estate-rank.py's SIZE_MINUTES and its comment, skills/_shared/readiness-grade.md § "
+            "The ranking (the table, and a paragraph for this re-read beside L's and M's), and the tests that pin it: "
+            "tests/contracts/readiness-grade.test.mjs's c3 control strings, tests/estate-rank.test.mjs's agent "
+            "minutes, attention minutes and leverage, and tests/reflect-grades.test.mjs's estimateHours. § Size, "
+            "deadlines and review's bands stay: the fix is the number, never what is graded %s."
+            % (size, est, size, entry.get("direction"), len(agreeing), GR.SIZE_RULE,
+               "; ".join("%s to %s, %s timed, median %s min" % (r.get("since"), r.get("until"), r.get("timed"),
+                                                                _minutes(r.get("medianHours"))) for r in agreeing),
+               pooled.get("timed"), _minutes(pooled.get("medianHours")), pooled.get("since"), size, est,
+               " and ".join(sides), size))
+
+
+def cmd_size_reread(a):
+    """size-reread (the module docstring's): one dated task per size grades.sizes reads ready and holds not, through
+    bug's path; every refusal is worked out before the first write, then one line per size, S, M, L."""
+    span = read_span(a.span)
+    grades = span.get("grades")
+    block = grades.get("sizes") if isinstance(grades, dict) else None
+    if not isinstance(block, dict):
+        raise Stop("--span %s has no grades.sizes (a span from before p61-4): a new span is a new Reflection" % a.span, 2)
+    by = block.get("bySize") if isinstance(block.get("bySize"), dict) else {}
+    if not by:
+        done(a, "no size re-read: the Grade log was not read")
+        return 0
+    rid = span["reflection"]
+    order = [x for x in GR.SIZES if isinstance(by.get(x), dict)]
+    rereads = [x for x in order if x in (block.get("rereads") or [])]
+    plan, problems = {}, []
+    for size in rereads:
+        e = by[size]
+        est = e.get("estimateMinutes")
+        rollouts = sorted({r for r in e.get("rollouts") or [] if isinstance(r, str) and RR.SLUG_RE.fullmatch(r)
+                           and r not in RR.RESERVED})[:RR.MAX_ROLLOUTS]
+        if not isinstance(est, int) or isinstance(est, bool):
+            problems.append((size, "it is ready, but names no estimate: report it, file nothing"))
+        elif not rollouts:
+            problems.append((size, "it is ready (to %s), but no episode it pools names a rollout: report it, file nothing"
+                             % e.get("to")))
+        else:
+            plan[size] = (rollouts, GR.SIZE_SHAPE % (size, est))
+    if rereads:
+        lines = read_reflections()
+        refuse_closed(lines, rid)
+        zone()
+        day = mdate(to_ms(span.get("until"), "the span's until"))
+        plan = {x: (rollouts, shape, "thread-skill-size-reread-%s-%s" % (x.lower(), day))
+                for x, (rollouts, shape) in plan.items()}
+        problems += bug_refusals(lines, rid, Vault(a.tasks_dir), [(x, rollouts, GR.SIZE_RULE, shape, new_slug)
+                                                                  for x, (rollouts, shape, new_slug) in plan.items()])
+    if problems:
+        for size, why in problems:
+            say("size-reread: %s: %s" % (size, why))
+        raise Stop("nothing written", 2)
+    agree = block.get("agree", GR.SIZE_AGREE)
+    for size in order:
+        e = by[size]
+        if size in plan:
+            rollouts, shape, new_slug = plan[size]
+            slug, filed = file_bug(a, span, rollouts, GR.SIZE_RULE, shape, new_slug,
+                                   SIZE_REREAD_TITLE % (size, e["estimateMinutes"]), size_why(size, e, block), None, "cites")
+            if filed:
+                done(a, "filed %s" % slug)
+        elif isinstance(e.get("held"), dict):
+            print("held %s: %s" % (size, e["held"].get("text")))
+        else:
+            readings = [r for r in e.get("readings") or [] if isinstance(r, dict)]
+            now = readings[0] if readings else {}
+            if now.get("reads") == "thin":
+                print("thin %s: %s timed in this reading, under %s; thin in %s of %d readings: not read"
+                      % (size, now.get("timed"), block.get("minTimed", GR.SIZE_MIN_TIMED), e.get("thin"), len(readings)))
+            else:
+                print("reads %s: %s (median %s min against %s), %s of %s agreeing"
+                      % (size, now.get("reads"), _minutes(now.get("medianHours")), e.get("estimateMinutes"),
+                         e.get("agreement"), agree))
     return 0
 
 
@@ -4352,6 +4502,10 @@ def main(argv):
     sr.add_argument("--span", required=True)
     sr.add_argument("--tasks-dir")
     sr.add_argument("--dry-run", action="store_true")
+    sz = sub.add_parser("size-reread")
+    sz.add_argument("--span", required=True)
+    sz.add_argument("--tasks-dir")
+    sz.add_argument("--dry-run", action="store_true")
     k = sub.add_parser("knobs")
     k.add_argument("--span", required=True)
     k.add_argument("--dry-run", action="store_true")
@@ -4391,7 +4545,7 @@ def main(argv):
     sub.add_parser("rung")
     a = p.parse_args(argv)
     verbs = {"span": lambda x: Span(x).run(), "watch": cmd_watch, "raised": cmd_raised, "bug": cmd_bug,
-             "suite-audit": cmd_suite_audit, "slow-return": cmd_slow_return,
+             "suite-audit": cmd_suite_audit, "slow-return": cmd_slow_return, "size-reread": cmd_size_reread,
              "ledger": cmd_ledger, "attention": cmd_attention, "knobs": cmd_knobs, "decide": cmd_decide,
              "close": cmd_close, "moot": cmd_moot, "rung": cmd_rung}
     if a.verb not in verbs:

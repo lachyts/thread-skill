@@ -387,11 +387,23 @@ so L's 180 sits at that mean, inside the spread. The fix was the number, not wha
 an M one (median 1.33 hours) in every week, so § Size, deadlines and review's bands still order the work, and they
 stay the grader's scale while this table holds what each size measures.
 
+`SIZE_MINUTES` M was re-read from the same measure (p61-4, 2026-12-05): 411 timed M episodes over the whole Grade log
+ran a median 1.365 Slot hours (82 minutes) and a mean 1.697, against the 2.0 hours its 120 minutes stood for (58 in the
+week to 22 Nov ran a median 1.371). M takes that median to the nearest 10, 80. The median, not L's mean: it is the
+figure the automatic re-read below reads, and a few long episodes (Slot hours hold the lead's set-up and in-Slot waits,
+so they read high) do not move it. L's whole-log median, 2.48 hours (149 minutes), sits inside a quarter of its 180, so
+the re-read leaves L where p50-5 set it; S sits on its estimate (0.513 hours against 0.5).
+
+Each size now re-reads itself (p61-4): a size whose median Slot minutes sit a quarter off its estimate for three
+readings running (a reading of under 10 timed episodes is not read) is filed as a task by the weekly reading's
+`reflect.py size-reread`, never moved as a knob, and that task changes the number here and in the script together;
+skills/reflect/scripts/grades.py's header holds the rule.
+
 | Constant | Value | What it sets |
 | --- | --- | --- |
 | `GRADES` | `["Ready", "One call", "Grill", "Orient", "Drop"]` | the grades: the raise's order, then Drop |
 | `SHAPES` | `["parallel", "serial", "session"]` | the shapes |
-| `SIZE_MINUTES` | `{"S": 30, "M": 120, "L": 180}` | agent minutes per size |
+| `SIZE_MINUTES` | `{"S": 30, "M": 80, "L": 180}` | agent minutes per size |
 | `DECISION_MINUTES` | `{"One call": 1, "Grill": 2}` | Lachy's minutes per decision |
 | `REVIEW_MINUTES` | `{"pr": 2, "signOff": 1, "eyeCheck": 3}` | Lachy's minutes per review item |
 | `ATTENTION_FLOOR` | `1` | the least attention a task is charged |

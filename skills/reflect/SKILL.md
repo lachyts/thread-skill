@@ -623,15 +623,24 @@ by link. Trace each miss to `${CLAUDE_PLUGIN_ROOT}/skills/_shared/readiness-grad
   foreseen Review load (`foreseenSignOffs`), no miss.
 - A task raised for confidence (`byAgentGrade`, its `raised`) that still went hands-off to readiness-grade.md § The
   raise.
-- A size whose median Slot hours (`bySize`) sits outside its `estimateHours` to readiness-grade.md § The ranking
-  (`SIZE_MINUTES`).
+- A size `held` from its re-read (`grades.sizes`, below) for `order` or `crossed` to readiness-grade.md § Size,
+  deadlines and review: its measure met or crossed a neighbour's, so what is graded that size is in question, never its
+  number. A `same` hold is reported alone.
 - A `mergeHoldOnly` bounce is read as the merge hold it is: a `--gated` run's hold cannot be told from an ask.
 
 Each becomes a sighting (step 12) or, once it recurs, a rule proposal (step 15), never a knob: the grading constants are
-no operator setting. A grade trace's Watch names its episodes' `rollouts` (a `bySize` one, those of that size's timed
-episodes), which `watch` takes whether or not the span read them: a serial chain dispatched by link, or a regraded or
-dropped task whose rollout had no line this week. A trace whose episodes list no rollout (a `bySize` readout seen only
-in `all`) is reported, never made a Watch. An `ask` item's `grade` says what grade its task carried when it asked.
+no operator setting. A grade trace's Watch names its episodes' `rollouts` (a held size's, those of that size's timed
+`episodes` in this window), which `watch` takes whether or not the span read them: a serial chain dispatched by link, or
+a regraded or dropped task whose rollout had no line this week. A trace whose episodes list no rollout is reported,
+never made a Watch. An `ask` item's `grade` says what grade its task carried when it asked.
+
+**Size re-reads.** `grades.sizes` (p61-4) is reported, never traced but for a held size's `order` or `crossed` (above).
+Read each size's `readings` (this window first, then each closed Reflection inside 56 days, with its `timed`,
+`medianHours` and `reads`), its `thin` count, its `agreement` and, once `ready`, its `to` and `held`. A size off its
+estimate is never a sighting, a Watch or a rule proposal of yours: step 13's `size-reread` files its re-read as a task.
+Never open or extend a Watch whose rule names `SIZE_MINUTES`: one opened before p61-4 gets no new line, goes stale under
+the Watch rule (28 days) and is never raised. The record held none open when p61-4 landed: `ce8a0313` (L) was raised on
+2026-11-04 and `283f320b` (M) on 2026-11-26.
 
 **Integration lane time.** Read each read rollout's `laneTime` (p29-13): its Integrations started in the window, from
 its tasks' `## Integration log` lines. The lane's time is `minutes`, each line's active figure (`active=`: the wall less
@@ -750,6 +759,20 @@ It files one dated task per suite `slowTier` returns on Thread Skill's own repo 
 come since; a return on another repo prints its line and is reported in step 17. Exit 2 (no `slowTier`, a null one, a
 return no break names a rollout for, a taken or shared slug) writes nothing: report it in step 17, and never file it by
 hand with `bug`.
+
+Then, once, the size re-reads (p61-4), whatever span's `grades.sizes` holds:
+
+```
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py size-reread --span /tmp/thread-reflect-week-<YYYY-MM-DD>/span.json
+```
+
+It prints one line per size, S, M, L: `filed <slug>` (a size a quarter off its estimate three readings running, its
+dated task re-reading `SIZE_MINUTES` on build day), `cites <slug>` (its task is still open), `held <size>: <why>` (its
+re-read meets or crosses a neighbour's, or rounds to its estimate: step 11), `thin <size>: ...` (under 10 timed episodes
+this week: not read) or `reads <size>: ...` (its direction and how many readings agree). With no Grade log it prints
+`no size re-read: the Grade log was not read`. Exit 2 (no `grades.sizes`, a ready size naming no rollout, a taken slug,
+a refused proposal line, a closed Reflection) writes nothing: report the refusal and each size's `reads` and
+`agreement` from `grades.sizes` in step 17, and never file it by hand with `bug`.
 
 ### 13a. The Time-lost ledger
 
@@ -920,7 +943,8 @@ or `carried: none` when all three are empty; never as done. A non-zero exit repo
 Report first each `window: ` flag `span.json` holds (step 10), quoted whole: that block's numbers are unreliable this
 week, so say so before any of them. Then report the rollouts read (and the escapes-only and repairs-only ones), each
 trace and what it became, the grade
-accuracy (the Ready headline, each grade's rate in `window` and `all`, the `bySize` readout and each grade trace), each
+accuracy (the Ready headline, each grade's rate in `window` and `all`, the `bySize` readout and each grade trace), the
+size re-reads (each `size-reread` line quoted whole, a `thin` size said as not read this week, never left out), each
 /fresh-review landing (`freshReview`: its repo and branch, rounds, findings and blocking per round, filed,
 unconfirmed, rejected, open at the end, reversals, regression, its size, its confirm rate, and what step 11 named, the
 confirm-rate risk included), the precision per level (`freshReviewLevels`), the late /fresh-review rounds' count, the
@@ -1080,7 +1104,8 @@ keeps the task open.
   revert counts only on a rollout whose run ended in the window (reflect.py's header).
 - Lachy's minutes per decision and per review item (`DECISION_MINUTES`, `REVIEW_MINUTES`) and the fortnight constants
   (`DUE_SOON_DAYS`, `SNOOZE_DAYS`) have no measure in the record: the Grade log measures the grades and, through Slot
-  hours per size, `SIZE_MINUTES` alone. Slot hours include the lead's set-up and in-Slot waits, so they read high.
+  hours per size, `SIZE_MINUTES` alone. Slot hours include the lead's set-up and in-Slot waits, so they read high, and a
+  size with under 10 timed episodes in a reading is not read that week.
 - In grade accuracy a serial task is seen as dispatched only through its `rollout:` link or an act line: it has no Slot
   hours, and a halt clear is no act there. A task scheduled into a rollout that closed before it ran reads as
   `regraded` by its link (`dispatchedBy: link`), and a `--gated` rollout's merge holds count as bounces

@@ -436,5 +436,111 @@ test('bySize: a 45-minute Slot and a 10-minute lane against the S estimate; a se
   assert.deepEqual([one(out, 'sz').slotHours, one(out, 'sz').laneHours, one(out, 'ser').slotHours], [0.75, 0.167, null])
   assert.deepEqual(out.grades.window.bySize.S, { timed: 1, untimed: 1, slotHours: { median: 0.75, mean: 0.75 },
     laneHours: { median: 0.167, mean: 0.167 }, estimateHours: 0.5 })
-  assert.deepEqual([out.grades.window.bySize.M.estimateHours, out.grades.window.bySize.L.timed], [2, 0])
+  assert.deepEqual([out.grades.window.bySize.M.estimateHours, out.grades.window.bySize.L.timed], [1.333, 0])
+})
+
+// ---- the size re-read (p61-4) ----------------------------------------------------------------------------------------
+// sizes(): each size's readings against its estimate, the agreement walk, `to` and the holds (grades.py's docstring holds
+// the rules). The table runs sizes() directly over hand-made episodes in one spawn; the CLI case pins the join, each
+// reading's window and the horizon over a real Grade log.
+
+// Four weekly readings as UTC instants (Melbourne midnights): r-1 is [WK[0], WK[1]], r-2 and r-3 follow, and this window
+// is [WK[3], WK[4]]. until - 56 days is 2026-10-03.
+const WK = ['2026-10-31T13:00:00.000Z', '2026-11-07T13:00:00.000Z', '2026-11-14T13:00:00.000Z', '2026-11-21T13:00:00.000Z', '2026-11-28T13:00:00.000Z']
+const refl = (i) => ({ kind: 'reflection', id: `r-${i}`, since: WK[i - 1], until: WK[i] })
+const REFLS = [refl(1), refl(2), refl(3)]
+const ESTS = { S: 30, M: 80, L: 180 }
+const HOUR_MS = 3600000
+// n episodes of `minutes` each, ending a day into reading i (1 to 3, or 4 for this window), one hour apart
+const sized = (size, i, minutes, n = 10) => Array.from({ length: n }, (_, k) =>
+  [size, new Date(Date.parse(WK[i - 1]) + 24 * HOUR_MS + k * HOUR_MS).toISOString(), Math.round(minutes / 60 * 1000) / 1000, `${size.toLowerCase()}-r${i}`])
+const three = (size, minutes) => [...sized(size, 4, minutes), ...sized(size, 3, minutes), ...sized(size, 2, minutes)]
+
+function sizesOf(cases) {
+  const body = ['import importlib.util, json, sys',
+    'spec = importlib.util.spec_from_file_location("g", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
+    'day = lambda ms: m.SCORE.fmt(ms)[:10]', 'out = []', 'for c in json.load(sys.stdin):',
+    '    eps = [{"size": s, "end": {"kind": "landed", "at": at, "date": None}, "dispatchedBy": "record", "slotHours": h, "rollouts": [r]} for s, at, h, r in c["eps"]]',
+    '    for d in c["reflections"]:',
+    '        if "keyFor" in d: d["id"] = m.RR.watch_id(m.SIZE_RULE, m.SIZE_SHAPE % tuple(d.pop("keyFor")))',
+    '    out.append(m.sizes(eps, m.SCORE.to_ms(WK4[0]), m.SCORE.to_ms(WK4[1]), c["reflections"], lambda d, s, u: day(s) <= d < day(u), c.get("estimates") or EST))',
+    'print(json.dumps(out))'].join('\n').replace('WK4[0]', JSON.stringify(WK[3])).replace('WK4[1]', JSON.stringify(WK[4])).replace('EST', JSON.stringify(ESTS))
+  const r = spawnSync('python3', ['-B', '-c', body, GRADES_PY], { encoding: 'utf8', env: { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1' }, input: JSON.stringify(cases) })
+  assert.equal(r.status, 0, r.stderr)
+  return JSON.parse(r.stdout)
+}
+
+test('sizes(): the agreement walk, the thin floor, `to` and the holds, one row per rule', () => {
+  const rows = [
+    ['S over, over, inside, over: an inside reading ends the walk', [...sized('S', 4, 45), ...sized('S', 3, 45), ...sized('S', 2, 30), ...sized('S', 1, 45)]],
+    ['this reading thin at 9 timed: agreement 0', [...sized('S', 4, 45, 9), ...sized('S', 3, 45), ...sized('S', 2, 45)]],
+    ['M over, thin, over, over: the thin one skipped, its episodes out of the pool', [...sized('M', 4, 120), ...sized('M', 3, 120, 5), ...sized('M', 2, 120), ...sized('M', 1, 120)]],
+    ['M 150, L 130: both moving, crossed', [...three('M', 150), ...three('L', 130)]],
+    ['M 200, L 300: M breaks the order, L files', [...three('M', 200), ...three('L', 300)]],
+    ['M 200, L 130: M breaks the order, L crossed by it', [...three('M', 200), ...three('L', 130)]],
+    ['L 60 with M not ready: L breaks the order', three('L', 60)],
+    ['S at 10, measured 14 minutes: to rounds to its estimate', three('S', 14), { S: 10, M: 80, L: 180 }],
+    ['S measured 3 minutes: to is never under 10', three('S', 3)],
+    ['M filed from r-2, closed: the horizon', [...sized('M', 4, 120), ...sized('M', 3, 120, 5), ...sized('M', 2, 120), ...sized('M', 1, 120)], null,
+      [...REFLS, { kind: 'proposal', altitude: 'bug', keyFor: ['M', 80], reflection: 'r-2' }, { kind: 'proposal', altitude: 'bug', keyFor: ['M', 80], reflection: 'r-9' }]],
+  ]
+  const out = sizesOf(rows.map(([, eps, estimates, reflections]) => ({ eps, estimates, reflections: reflections || REFLS })))
+  const by = (i) => out[i].bySize
+  const brief = (e) => [e.agreement, e.ready, e.to, e.held && [e.held.reason, e.held.with]]
+  assert.deepEqual([out[0].margin, out[0].minTimed, out[0].agree, out[0].step, out[0].days], [0.25, 10, 3, 10, 56])
+  assert.deepEqual(by(0).S.readings.map((r) => [r.reflection, r.timed, r.reads, r.agrees]),
+    [[null, 10, 'over', true], ['r-3', 10, 'over', true], ['r-2', 10, 'inside', false], ['r-1', 10, 'over', false]], rows[0][0])
+  assert.deepEqual([...brief(by(0).S), by(0).S.direction], [2, false, null, null, 'over'], rows[0][0])
+  assert.deepEqual([...brief(by(1).S), by(1).S.direction, by(1).S.thin, by(1).S.readings[0].reads], [0, false, null, null, null, 2, 'thin'], rows[1][0])
+  const m = by(2).M
+  assert.deepEqual([...brief(m), m.readings.map((r) => r.agrees), m.pooled, m.rollouts, out[2].rereads],
+    [3, true, 120, null, [true, false, true, true], { timed: 30, medianHours: 2, since: WK[0], until: WK[4] }, ['m-r1', 'm-r2', 'm-r4'], ['M']], rows[2][0])
+  assert.deepEqual([brief(by(3).M), brief(by(3).L), out[3].rereads], [[3, true, 150, ['crossed', 'L']], [3, true, 130, ['crossed', 'M']], []], rows[3][0])
+  assert.deepEqual([brief(by(4).M), brief(by(4).L), out[4].rereads], [[3, true, 200, ['order', 'L']], [3, true, 300, null], ['L']], rows[4][0])
+  assert.deepEqual([brief(by(5).M), brief(by(5).L), out[5].rereads], [[3, true, 200, ['order', 'L']], [3, true, 130, ['crossed', 'M']], []], rows[5][0])
+  assert.deepEqual([brief(by(6).M), brief(by(6).L), out[6].rereads], [[0, false, null, null], [3, true, 60, ['order', 'M']], []], rows[6][0])
+  assert.match(by(6).L.held.text, /60 minutes/)
+  assert.deepEqual([brief(by(7).S), out[7].rereads], [[3, true, 10, ['same', null]], []], rows[7][0])
+  assert.deepEqual([brief(by(8).S), out[8].rereads], [[3, true, 10, null], ['S']], rows[8][0])
+  const hz = by(9).M
+  assert.deepEqual([hz.horizon, hz.readings.map((r) => r.reflection), ...brief(hz)], [WK[2], [null, 'r-3'], 1, false, null, null],
+    `${rows[9][0]}: r-2 and r-1 were its evidence; r-9 is not closed`)
+  assert.equal(by(2).M.horizon, null)
+})
+
+test('sizes through the CLI: three readings agree, each episode in the newest reading that holds it; past 56 days, a gap, a later window or the horizon adds nothing', (t) => {
+  const h = setup(t)
+  const ago = (iso, min) => new Date(Date.parse(iso) - min * 60000).toISOString()
+  const at = (i, k) => new Date(Date.parse(WK[i - 1]) + 24 * HOUR_MS + k * HOUR_MS).toISOString()
+  const landed = (task, size, end, minutes, rollout) => [grade(h, task, ago(end, minutes + 30), { size }), ...run(rollout, task, ago(end, minutes + 10), ago(end, 10), end)]
+  const rows = []
+  for (let k = 0; k < 9; k++) rows.push(...landed(`m-now-${k}`, 'M', at(4, k), 120, 'm-now'))
+  for (const i of [2, 3]) for (let k = 0; k < 10; k++) rows.push(...landed(`m-r${i}-${k}`, 'M', at(i, k), 120, `m-r${i}`))
+  rows.push(...landed('m-old', 'M', '2026-09-22T00:00:00.000Z', 600, 'm-old'), ...landed('m-gap', 'M', '2026-10-15T00:00:00.000Z', 600, 'm-gap'))
+  // landed by a date-only completed: on this window's first Melbourne date, r-3's until date: this reading's, once
+  rows.push(grade(h, 'm-date', '2026-11-21T13:30:00.000Z', { size: 'M' }), ...run('m-now', 'm-date', '2026-11-21T14:00:00.000Z', '2026-11-21T16:00:00.000Z'))
+  for (const [i, n] of [[4, 10], [3, 2], [2, 10], [1, 10]]) for (let k = 0; k < n; k++) rows.push(...landed(`l-r${i}-${k}`, 'L', at(i, k), 130, `l-r${i}`))
+  emitAll(h, rows.sort((x, y) => Date.parse(x[0]) - Date.parse(y[0])))
+  note(h, 'm-date', { status: 'done', completed: '2026-11-22' })
+  // r-0 lies past until - 56 days; the weeks from its until to r-1's since are a gap no Reflection covers
+  const lines = [{ kind: 'reflection', id: 'r-0', since: '2026-09-19T14:00:00.000Z', until: '2026-09-26T14:00:00.000Z' }, ...REFLS]
+  const file = path.join(h.ev, 'reflections.jsonl')
+  fs.writeFileSync(file, lines.map((d) => JSON.stringify({ v: 1, ts: d.until, ...d })).join('\n') + '\n')
+  const read = (o) => grades(h, o).grades.sizes
+  const one1 = read({ since: WK[3], until: WK[4] })
+  const M = one1.bySize.M
+  assert.deepEqual(M.readings.map((r) => [r.reflection, r.timed]), [[null, 10], ['r-3', 10], ['r-2', 10], ['r-1', 0]],
+    'the date-only landing is this reading\'s alone; the episodes past 56 days and in the gap are in none')
+  assert.deepEqual([M.agreement, M.to, M.pooled, M.rollouts], [3, 120, { timed: 30, medianHours: 2, since: WK[1], until: WK[4] }, ['m-now', 'm-r2', 'm-r3']])
+  const L = one1.bySize.L
+  assert.deepEqual([L.readings.map((r) => r.reads), L.agreement, L.to, L.held, one1.rereads], [['under', 'thin', 'under', 'under'], 3, 130, null, ['M', 'L']])
+  assert.deepEqual(one1.bySize.S.readings.map((r) => r.reads), ['thin', 'thin', 'thin', 'thin'])
+  // r-2 filed M's re-read and closed: its readings were that filing's evidence
+  fs.appendFileSync(file, JSON.stringify({ v: 1, ts: WK[2], kind: 'proposal', id: M.key, altitude: 'bug', reflection: 'r-2', rollouts: ['m-r2'], rule: 'x', shape: 'y', vaultTask: 'z', filed: true }) + '\n')
+  const two = read({ since: WK[3], until: WK[4] })
+  assert.deepEqual([two.bySize.M.horizon, two.bySize.M.agreement, two.bySize.L.agreement, two.rereads], [WK[2], 2, 3, ['L']])
+  // r-3's own window: this window's episodes are after its until and add nothing
+  const three3 = read({ since: WK[2], until: WK[3] })
+  assert.deepEqual([three3.bySize.L.readings[0].timed, three3.bySize.L.readings[0].reads, three3.bySize.L.agreement, three3.bySize.M.readings[0].timed],
+    [2, 'thin', 0, 10])
 })
