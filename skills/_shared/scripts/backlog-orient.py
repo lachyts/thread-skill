@@ -104,9 +104,9 @@ today so a run never takes them from the last record's prose:
     of each waitsOn task not landed), once each, as {rollout, shape, status, chain, blockedBy, rows}. A serial note is
     read through `leg.py status` (one subprocess per rollout per sweep, read-only): `chain` its chain state,
     `blockedBy` its restart's, and `rows` each Queue row not done, deferred or other, as {task, state, status, held
-    (leg.py's), setAside (its summary, or null), waitsOn (its dependencies not landed, as above), unsigned,
-    gatesSigned, needsYou}. A parallel note carries its status only (chain and blockedBy null, rows []). A note not
-    found, or a leg.py read that fails, adds `error`.
+    (leg.py's), setAside (its summary, or null), waitsOn (its `depends-on:` and `blocked-by:` entries not landed, as
+    above, each `via` the key it came from), unsigned, gatesSigned, needsYou}. A parallel note carries its status only
+    (chain and blockedBy null, rows []). A note not found, or a leg.py read that fails, adds `error`.
   - `dates`: the note's `scheduled:` and each body date after `no earlier than`, `not before`, `until`, `till`,
     `window closes`, `window ends`, `closes` or `ends`, as {date, words, kind, passed}: kind `from` (`scheduled`, no
     earlier than, not before) has passed once today (read_at's Melbourne date) reaches it, kind `until` once today is
@@ -979,7 +979,12 @@ class Facts:
             if row.get("state") in LEG_IDLE or not isinstance(row.get("slug"), str):
                 continue
             note = self.note(row["slug"])
-            deps = [self.wait(d, "depends-on") for d in (RO._dep_entries(note) if note is not None else [])]
+            deps, seen = [], set()
+            for key in DEP_KEYS if note is not None else ():
+                for slug in filter(None, map(RO._wikilink_slug, note.get_list(key))):
+                    if slug.casefold() not in seen:
+                        seen.add(slug.casefold())
+                        deps.append(self.wait(slug, key))
             out["rows"].append({"task": row["slug"], "state": row.get("state"), "status": row.get("status"),
                                 "held": row.get("held"), "setAside": (row.get("setAside") or {}).get("summary"),
                                 "waitsOn": [d for d in deps if not d["landed"]], **self.evidence(note)})
@@ -1006,7 +1011,7 @@ class Facts:
             else:
                 waits.append(self.wait(name, via))
         own = fm_list(m.lines, "rollout")
-        named = link_names(own[:1]) + [link_key(t) for t in BODY_LINK_RE.findall(body)]
+        named = link_names(own[:1]) + list(filter(None, map(RO._wikilink_slug, BODY_LINK_RE.findall(body))))
         rollouts = [n for n in named if self.is_rollout(n)] + rollouts
         for w in waits:
             dep = None if w["landed"] else self.note(RO._fold_unit(w["task"], self.index)[0])
@@ -1252,7 +1257,8 @@ class Record:
 
 
 def link_key(target):
-    s = target.split("|", 1)[0].split("#", 1)[0].strip().replace("\\", "/").rsplit("/", 1)[-1]
+    """A link's target as a key: its leaf, folded; a table's alias-escaping backslash (`[[x\\|alias]]`) dropped."""
+    s = target.split("|", 1)[0].split("#", 1)[0].strip().rstrip("\\").replace("\\", "/").rsplit("/", 1)[-1]
     return (s[:-3] if s.lower().endswith(".md") else s).strip().casefold()
 
 
