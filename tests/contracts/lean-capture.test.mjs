@@ -62,6 +62,8 @@ test('task-writer § 5 carries the Lean capture rule', () => {
     'never retried', 'the pointer still names the digest',
     // the scope: unlanded research a route that shapes a task holds
     'off the record', 'names no digest', 'A route that shapes no task lands nothing under this rule',
+    // who lands: the exit routes, never another § 4c filer (a follow-up found mid-work, close's Filing task)
+    'The exit routes only: stash, defer and close', 'is no route: it lands nothing under this rule and prints none of its rows',
     // the mark: positional, so findings added below it later are landed too
     '`Landed: <digest path>`', 'lines below it are unlanded research again',
     'never the part of a THREAD.md section above its `Landed:` line', "with § 6's THREAD.md update",
@@ -122,12 +124,10 @@ test('every exit route carries the rule and the Save-line channel', () => {
   assertHas(row, `${CLOSE} § Destinations "Concrete follow-up actions" row`, [
     'task-writer.md', /§§ 1 & 4/, /§ 5\b/, 'Lean capture',
   ])
-  // (b) close step 8 prints the research rows, for unlanded research behind a task it files only.
+  // (b) close step 8 scopes its research rows to unlanded research behind a task it files. The rows' own wording is
+  // close-handoff-chorus-words.test.mjs's (its `close:save` list), so it is not pinned again here.
   const step8 = lineOf(close, /^8\. \*\*Print the "What landed" report/)
   assertHas(step8, `${CLOSE} step 8`, [
-    '`research saved: <what> → [[<note>]] · digest [[<digest>]]`',
-    '`research saved in part: <what> · digest [[<digest>]] · not written: <part> (<why>)`',
-    '`research not saved: <pointer> (<why>)`',
     'estate ADR 0026', 'a close that files no task lands no research under this rule',
     /`task-writer\.md` § 5/, 'unlanded', /never for an already-landed digest/,
   ])
@@ -142,9 +142,13 @@ test('every exit route carries the rule and the Save-line channel', () => {
   ]) {
     const text = readIf(file)
     const write = slice(text, body, /^\d+\. /)
-    assertHas(write, `${file} "Write the capture task" step`, ['skills/_shared/task-writer.md', /§ 5\b/])
+    assertHas(write, `${file} "Write the capture task" step`, ['skills/_shared/task-writer.md', /§ 5\b/,
+      '**Lean capture**, which lands unlanded research first (digest, then the task) and prints the Save line in § 7'])
     const conf = lineOf(text, confirm)
     assert.ok(conf != null, `${file} has no "Confirm per § 7" step`)
+    // The landing writes vault files, so "no close triage" names it as an exception, beside the silent process scan.
+    assertHas(lineOf(text, "- Don't run the full `thread:close` triage"), `${file} "Don't run the full close triage" bullet`,
+      ['two deliberate exceptions', "task-writer § 5's research landing (estate ADR 0026)"])
   }
 })
 

@@ -467,6 +467,14 @@ keeps the line.
   `~/repos/workspaces/_shared/knowledge/add-writers/research-landing.md` (its
   Step 0: research saves without asking, and the agent judges what is worth
   keeping and leans to saving), so the task's pointer names the digest.
+  - **Who lands.** The exit routes only: stash, defer and close, close for a
+    follow-up its step 6 files. Any other § 4c filer (a follow-up an agent
+    finds mid-work, close's landing's **Filing** task) is no route: it lands
+    nothing under this rule and prints none of its rows, and it writes the
+    task with at most the one pointer above. Research such a filer holds is
+    still saved without asking, by research-landing.md on its own account
+    (its Step 0, whose Save line ends that session or rollout), and the
+    pointer then names that digest.
   - **What is landed.** Only research not yet landed is landed: a THREAD.md
     section, or the part of one below its `Landed:` line; research left in
     conversation that this conversation has not already saved; or a
@@ -551,10 +559,10 @@ One compact confirmation, always echoing the concrete outcome:
   match § 2 left untouched.
 
 Render the task link clickable (`obsidian://open?...` per the global link
-rules). When § 5 **Lean capture** landed research (unlanded research the
-route held: a THREAD.md section, research left in conversation, or an
-untouched pre-existing research-family section, never for an
-already-landed digest), add its row after the confirmation, one per landing:
+rules). When § 5 **Lean capture** landed, or tried to land, research
+(unlanded research the route held: a THREAD.md section, research left in
+conversation, or an untouched pre-existing research-family section, never for
+an already-landed digest), add its row after the confirmation, one per landing:
 the Save line `research saved: <what> → [[<note>]] · digest [[<digest>]]`,
 its links clickable like the task link, or § 5's `research saved in part:`
 or `research not saved:` row for a landing that failed; a statement, never a

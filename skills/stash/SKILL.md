@@ -16,7 +16,7 @@ The decisive "I'm done here *for now*, and I don't know when I'll be back" route
    - § 2 dedup (an open marked capture for this thread → update it, don't duplicate; if it had a `scheduled:` date, remove it — stash means dateless. Each unmarked match is left untouched and reported; a fresh marked capture is written only when no open marked capture exists, one at most).
    - § 4 frontmatter with **no `scheduled:` line** — that's what makes it a stash — plus `fixes:` when the set-down work fixes landed work (task-writer § 4).
    - § 4b next action — the set-down, through `next-action.py set-down` (estate ADR 0008).
-   - § 5 body: summary, resume prompt (first instruction closes the capture), THREAD.md link if one exists.
+   - § 5 body: summary, resume prompt (first instruction closes the capture), THREAD.md link if one exists — and § 5 **Lean capture**, which lands unlanded research first (digest, then the task) and prints the Save line in § 7.
    - § 6 THREAD.md upgrade only if the work is thread-worthy — never manufactured.
 2. **Process scan, silent** (ADR 0014, 0015) — run `${CLAUDE_PLUGIN_ROOT}/skills/_shared/process-scan.md` in silent mode on every stash: NOOP prints nothing; a hit adds one line to the confirmation.
 3. **Confirm** per § 7: `→ [[<slug>]] stashed (no date) — resurfaces in /weekly's Stashed threads. <Project>.` — with a clickable task link. Then state plainly that the session is safe to end.
@@ -24,5 +24,5 @@ The decisive "I'm done here *for now*, and I don't know when I'll be back" route
 ## Don't
 
 - Don't ask clarifying questions when the routing is resolvable — stash is invoked at low-energy, end-of-rope moments; be fast and decisive. Ask only if the project is genuinely ambiguous (task-writer § 1.4).
-- Don't run the full `thread:close` triage (memory, knowledge, commits) — stash is the lightweight exit; the silent process scan (§ 2) is the one deliberate exception (ADR 0014). If the conversation obviously also produced durable decisions worth persisting, say so in one line and offer `thread:close` as a follow-up, but never block the stash on it.
+- Don't run the full `thread:close` triage (memory, knowledge, commits) — stash is the lightweight exit, with two deliberate exceptions: the silent process scan (§ 2, ADR 0014), and task-writer § 5's research landing (estate ADR 0026), which saves unlanded research the capture would otherwise point at, without asking: a digest, its `Research.md` index line and a headline, sometimes an item note or an Eagle load. If the conversation obviously also produced durable decisions worth persisting, say so in one line and offer `thread:close` as a follow-up, but never block the stash on it.
 - Don't schedule it. A stash with a date is a defer — dispatch to `thread:defer` if a day is mentioned.
