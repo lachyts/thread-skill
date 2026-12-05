@@ -349,10 +349,16 @@ clear-halt, restarted, copies, land):
   post-items                                 (read-only, no lock)
       The `## Post-rollout` items (the top-level `- ` and numbered `1. ` lines after `Rollout-specific items go
       here:`), indexed from 1, each with its pointer (`→ [[f]]`) or null.
-  file-followup --title <t> --why <w> [--item <k>]
+  file-followup --title <t> --why <w> [--item <k>] [--surface <path or token>]... [--launch-folders <json>]
       A loose open task (follow-on frontmatter: tags, status open, priority, work_depth, projects copied from the
-      rollout, contexts, scheduled, due, captured; never rollout:, phase: or owner:), named
+      rollout, contexts, scheduled, due, captured, then launch: and surfaces:; never rollout:, phase: or owner:), named
       `<project>-followup-<title words>[-<k>]`, and a `## Post-rollout` pointer: item k rewritten, or a new item.
+      Its `surfaces:` are the files it names (each --surface, as canonical tokens), else the surfaces of the rows this
+      Leg claimed or took; its `launch:` is this Leg's alias (none for a bare `claude` or `codex`, so a follow-up from
+      a Leg that worked no row and names no file keeps its project's launch), or, when those surfaces' `repo:`
+      checkouts are one checkout other than the Leg folder's (any one, under a bare alias), the launcher whose folder
+      is in it, else `claude` (followup_where: p62-8, so the next schedule's S2 never opens it from its project's
+      launch, ADR 0074 d3). --launch-folders defaults to serial-chains.py's.
       Logs `follow-on [[f]] (close|post-item <k>)` against the latest Leg, closed or not. After Complete (the note
       read from `Archive/Rollouts/`) it files the task alone: no pointer and no log line, since the archived note's
       committed Completion log is the chain's final record (`pointer: false`); --item there is exit 1.
@@ -3836,14 +3842,54 @@ def _set_pointer(note, item_k, name, title):
     note._set_body_lines(lines[:at] + [new] + lines[at:])
 
 
-def write_followup(ctx, chain, name_base, title, body_lines):
+def write_followup(ctx, chain, name_base, title, body_lines, extra_fm=()):
     name = free_name(chain, name_base)
     path = ctx.tasks / f"{name}.md"
     body = "\n## Notes\n\n" + "\n".join(body_lines).rstrip() + "\n"
-    text = new_task_text(ctx, rr._fm_block(chain.note, "projects"), [], body)
+    text = new_task_text(ctx, rr._fm_block(chain.note, "projects"), list(extra_fm), body)
     if not ctx.dry:
         atomic_write(path, text)
     return name, path
+
+
+def followup_where(ctx, chain, leg, raws, lf_path):
+    """(alias or None, surfaces) a follow-up filed by `leg` carries as `launch:` and `surfaces:` (p62-8), so the next
+    schedule's S2 never reads its project's launch for it (ADR 0074 d3). The surfaces: each --surface (a path, located
+    by serial-chains.py's claim steps, or a token), else every surface of the rows this Leg claimed or took, as
+    canonical tokens. The launch: the Leg's own alias (its `began:` line), but a bare harness alias (`claude` or
+    `codex`, as a Leg that worked no row logs) is none, as file-fix writes, so a follow-up from a Leg that worked no
+    row and names no file keeps its project's launch. When the `repo:` surfaces sit in one checkout that is not its
+    folder's, or in any one checkout under a bare alias, it is the launcher whose folder is in that checkout
+    (launcher_for, from the launch-folders file), else `claude` (which opens there); for two or more, the Leg's alias
+    (none when bare), which S2 refuses with its split."""
+    git, vault_real = sc.Git(), os.path.realpath(ctx.vault)
+    toks = []
+    if raws:
+        for raw in raws:
+            try:
+                t = sc.added_token(raw)
+                toks.append(sc.locate(t[1], "--surface", vault_real, git)[0] if t[0] == "path" else t)
+            except ValueError as e:
+                raise Usage(f"--surface {raw}: {e}")
+    else:
+        for e in chain.log:
+            row = chain.row(e["slug"]) if e["n"] == leg["n"] and e["kind"] in ("claimed", "took") and e["slug"] else None
+            for s in (row.surfaces if row is not None else []):
+                try:
+                    toks.append(sc.parse_token(s))
+                except ValueError:
+                    continue
+    surfaces = sorted({sc.fmt_token(t) for t in toks})
+    alias, folder = leg["alias"], leg["folder"]
+    bare = not alias or alias in ("claude", "codex")
+    commits = sc.works_of([sc.parse_token(s) for s in surfaces], [], git)
+    home = sc.launch_checkout(folder, git) if folder and not bare else None
+    if len(commits) == 1 and not (home and commits[0].casefold() == home.casefold()):
+        hit = sc.launcher_for(commits[0], sc.load_launch_folders(lf_path)[0], git)
+        alias = hit[0] if hit else "claude"
+    elif bare:
+        alias = None
+    return alias, surfaces
 
 
 def cmd_file_followup(ctx, a):
@@ -3861,7 +3907,11 @@ def cmd_file_followup(ctx, a):
                  else " after its Complete (the archived note holds no pointer to it)" if ctx.archived
                  else " at its close")
         body = [f"# {a.title.strip()}", "", a.why.strip(), "", f"Filed by Leg {leg['n']} of [[{ctx.slug}]]{where}."]
-        name, path = write_followup(ctx, chain, f"{project_of(ctx)}-followup-{kebab(a.title)}", a.title, body)
+        alias, surfaces = followup_where(ctx, chain, leg, a.surface,
+                                           os.path.expanduser(a.launch_folders or sc.DEFAULT_LAUNCH_FOLDERS))
+        extra = ([f"launch: {alias}"] if alias else []) + (
+            ["surfaces:"] + [f"  - {json.dumps(s, ensure_ascii=False)}" for s in surfaces] if surfaces else [])
+        name, path = write_followup(ctx, chain, f"{project_of(ctx)}-followup-{kebab(a.title)}", a.title, body, extra)
         if not ctx.archived:
             # The archived note is never written: its committed Completion log is the chain's final record.
             set_pointer(chain.note, a.item, name, reason_text(a.title, 120))
@@ -3869,8 +3919,8 @@ def cmd_file_followup(ctx, a):
             log_line(chain.note, leg_line(ctx, leg["n"], f"follow-on [[{name}]] ({tag})"))
             save(ctx, chain.note)
         return {"verb": "file-followup", "rollout": ctx.slug, "leg": leg["n"], "followup": name, "path": str(path),
-                "item": a.item, "pointer": not ctx.archived, "archived": str(ctx.rollout) if ctx.archived else None,
-                "dryRun": ctx.dry}
+                "launch": alias, "surfaces": surfaces, "item": a.item, "pointer": not ctx.archived,
+                "archived": str(ctx.rollout) if ctx.archived else None, "dryRun": ctx.dry}
 
 
 # ---- land (ADR 0067 d3, d4) -------------------------------------------------------------------------------------------
@@ -6380,6 +6430,8 @@ def parser():
     s.add_argument("--title", required=True)
     s.add_argument("--why", required=True)
     s.add_argument("--item", type=int)
+    s.add_argument("--surface", action="append", default=[])
+    s.add_argument("--launch-folders")
     s = sub.add_parser("close", parents=[common])
     s.add_argument("--outcome", required=True, choices=OUTCOMES)
     s.add_argument("--reason")
