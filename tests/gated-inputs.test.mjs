@@ -552,15 +552,20 @@ test('p51-3: the credential readings still deny only the old irreversible words,
   assert.equal(wipe.why, 'deny word: wipe', 'control: an old irreversible word still denies')
 })
 
-test('the currency amount marker: amounts flag as `$ amount`, code-only bare amounts and shell text do not', () => {
-  const flag = ['about $5 of calls', 'about $ 5', 'US$5', '~A$690', 'AU$ 8.50/mo', 'NZ$5', 'C$5', 'a sub-$5 dust', '`US$5`']
-  const quiet = ['`$5`', 'PATH=$PATH:bin', '$HOME/x']
-  const got = py([...flag, ...quiet].map((text) => ({ op: 'hits', text, list: 'SPEND' })))
+test('the currency amount marker: amounts flag as `$ amount`; code-only bare amounts, zero amounts and shell text do not', () => {
+  const flag = ['about $5 of calls', 'about $ 5', 'US$5', '~A$690', 'AU$ 8.50/mo', 'NZ$5', 'C$5', 'a sub-$5 dust', '`US$5`',
+    '$0.50 a call', '$05', 'US$', 'US$5 then $0']
+  // p63-3: a zero amount names a free thing, never spend to sign.
+  const quiet = ['`$5`', 'PATH=$PATH:bin', '$HOME/x', 'it costs $0', 'US$0 a month', 'US$ 0', '$0.00 on the free tier', 'A$0',
+    'about 0 USD', '$0, nothing paid']
+  const note = '## Notes\n\nThe health check runs on the free tier: $0 a month, nothing to sign.\n'
+  const got = py([...flag, ...quiet].map((text) => ({ op: 'hits', text, list: 'SPEND' })).concat([{ op: 'sweep_text', text: note }]))
   flag.forEach((text, i) => {
     assert.deepEqual(words(got[i]), ['$ amount'], text)
     for (const h of got[i]) assert.equal(h.at, text, `${text}: its at holds the whole match`)
   })
   quiet.forEach((text, i) => assert.deepEqual(got[flag.length + i], [], text))
+  assert.deepEqual(got.at(-1).spend, [], 'a note whose only amount is $0')
 })
 
 test('the sweep CLI prints one JSON line per note, body only, each hit with its word and an `at` holding it', (t) => {

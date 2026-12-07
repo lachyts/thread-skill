@@ -118,8 +118,10 @@ decision carries its `owner` (§ Each decision):
 
 A fork that an orient end line names as `fork for Lachy` and that is still open (orient § 2 Open forks; grill-fit.md
 § How a fork comes back) is his. One that an `orient ruling:` line, a `## Decisions` section, a `## Decided for you`
-section or an ADR has ruled on is not a decision. A plan may overturn a Decided for you bullet on code evidence, and
-says why.
+section or an ADR has ruled on is not a decision. A `## Decisions` answer that defers rather than picks, one that opens
+with `wait`, `hold`, `keep (it) waiting`, `not yet`, `not now`, `later`, `defer` or `after` (estate-dispatch.py's
+`DEFER_RE`: "Wait for the verdict", "After the studio test"), rules nothing: the fork stays his, a decision asked
+again. A plan may overturn a Decided for you bullet on code evidence, and says why.
 
 **Saving research is no fork.** Research is saved without Lachy's yes (estate ADR 0026, which retired research-landing's
 ask-first Step 0): a task that files research in the vault is never raised for the save, and the save is no sign-off

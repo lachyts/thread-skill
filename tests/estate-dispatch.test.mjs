@@ -2057,6 +2057,10 @@ test('D23. big projects: nothing of theirs asked, scheduled or started; one pick
   const typed = ok(ses(['--typed', 'items and bits, bigdue and nope']))
   assert.deepEqual(typed.items.map((x) => [x.kind, x.rollout ?? x.project]), [['execute', IB_RO], ['orient', 'BigDue'], ['orient', 'Items and Bits']])
   assert.deepEqual(typed.unmatched, ['nope'])
+  // p63-3: a piece that names a project after a lead-in opens it by the same rules; the lead-in alone opens nothing.
+  const lead = ok(ses(['--typed', 'Also open BigDue', '--typed', 'and items and bits; open nope too.']))
+  assert.deepEqual([lead.items, lead.unmatched], [typed.items, ['open nope too.']])
+  assert.deepEqual(ok(ses(['--typed', 'open [[bigdue]] too'])).items.map((x) => x.project), ['BigDue'])
   const tNone = ok(ses(['--typed', 'none']))
   assert.deepEqual([tNone.items, tNone.unmatched], [[], []])
   refusal(ses(['--open', 'Nope']), /--open Nope/)
@@ -2742,4 +2746,37 @@ test('D28. rounds asks each doubt with drop: true and no confident Drop; plan sc
   const line = (task) => JSON.parse(lg.stdout.split('\n').find((l) => l.startsWith(`would log grade ${task}: `)).replace(/^[^{]*/, ''))
   assert.deepEqual([line('dp-dup').grade, 'rank' in line('dp-dup'), line('dp-meh').grade, line('dp-meh').raised], ['Drop', false, 'One call', ['doubt']])
   assert.deepEqual(snap(VDR), VDR_BEFORE)
+})
+
+// ---- D29. plan over a deferring answer ---------------------------------------------------------------------------------
+test('D29. plan: a recorded answer that defers (wait, hold, not yet, after) leaves its task out of every run, in waits[] with its why', () => {
+  ranked()
+  const VW = copyVault('d29')
+  // Deferring answers: an offered option, his own words, and wordings past orient-all passes recorded (Keep it waiting,
+  // After the studio test), each an offered and recommended option to a "now, or wait until …?" question.
+  const WAITS = [['act-call', 'Which store?', 'Wait for the verdict', 'sqlite'], ['lab-01', 'Firmware?', 'Wait', REC40],
+    ['lab-02', 'lab-02?', 'not yet', 'left'], ['lab-03', 'lab-03?', 'Hold', 'left'], ['lab-06', 'lab-06?', 'Keep it waiting', 'left'],
+    ['lab-07', 'lab-07?', 'Keep waiting for real work', 'left'], ['lab-08', 'lab-08?', 'After the 4 Feb review', 'left'],
+    ['lab-09', 'lab-09?', 'After the studio test', 'left']]
+  // Decided: a pick, words that only mention a wait, and a Wait that a later pass's pick follows (the latest answer reads).
+  const PICKS = [['lab-04', 'lab-04?', 'left', 'left'], ['lab-05', 'lab-05?', 'right, but wait on the logs first', 'left'],
+    ['lab-10', 'lab-10?', 'Wait', 'left'], ['lab-10', 'lab-10?', 'right', 'left', '2026-10-21']]
+  for (const [slug, q, a, rec, day = TODAY] of [...WAITS, ...PICKS]) {
+    const w = py(['record', '--task', slug, '--question', q, '--answer', a, '--recommended', rec, '--today', day, '--vault', VW])
+    assert.equal(w.status, 0, w.stderr)
+  }
+  const decided = [...new Set([...WAITS, ...PICKS].map(([s]) => s))].flatMap((s) => ['--decided', s])
+  const scanVW = keep('scan-d29.json', JSON.stringify({ ...scanned(), vault: VW }))
+  const p = ok(py(['plan', '--rank', RANK_FILE, '--scan', scanVW, ...decided]))
+  const WHY = (q, a) => `your answer defers it: ${q} → ${a}`
+  assert.deepEqual(p.waits, WAITS.map(([slug, q, a]) => ({ slug, run: slug === 'act-call' ? runId('Act', 'parallel', 'shared')
+    : 'Lab/serial/-', grade: 'One call', why: WHY(q, a) })))
+  for (const [slug] of WAITS) {
+    assert.ok(!p.schedule.some((e) => e.members.includes(slug)), `${slug} is in no run`)
+    for (const k of ['undecided', 'held']) assert.ok(!p[k].some((x) => x.slug === slug), `${slug} is listed once, not in ${k}`)
+  }
+  assert.deepEqual(entryOf(p, 'Lab/serial/-').members, ['lab-04', 'lab-05', 'lab-10'], 'a picked or non-deferring answer is decided')
+  assert.deepEqual(p.held.find((x) => x.slug === 'act-dep')?.blockedBy, [{ slug: 'act-call', why: 'One call' }])
+  // Control: the same --decided over the unanswered vault reads no answer, so nothing waits.
+  assert.deepEqual(ok(plan(decided)).waits, [])
 })
