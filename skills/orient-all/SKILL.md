@@ -67,6 +67,14 @@ The words "dry run" in the request count as `--dry-run`.
 `S` below is the pass's scratch directory (§ 2), and every script runs as
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/<script> …`; the commands name the script and its verb only.
 
+**One command per item (zsh).** The Bash tool's shell on macOS is zsh, which never word-splits a parameter expansion:
+a `for` loop whose list is one unquoted variable runs its body once, with every word in it as one item, and a
+repeated flag fed from one unquoted variable passes one argument. Wherever a step runs a command once per item (§ 6
+step 2's `preflight` per serial entry, § 7 step 4's `stamp-start` per Leg item) or repeats a flag per item, write the
+items out as separate quoted words, read them from a file under `$S` one per line
+(`while IFS= read -r n; do …; done < "$S/notes.txt"`), or hold them in an array set in the same Bash call
+(`for n in "${notes[@]}"`); zsh's own `${=notes}` splits too, in zsh only (bash rejects it).
+
 ### 1. The budget
 
 Unless `--budget` was given, ask one AskUserQuestion: "How many minutes can you give to decisions now?", with the
@@ -263,7 +271,7 @@ to its full option text as a call's label does, and its words under `In my words
   root, never this session's (ADR 0043; `${CLAUDE_PLUGIN_ROOT}/skills/_shared/engine-snapshot.md` § Another rollout's
   commands): first
   `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <the index entry's rollout>`,
-  then, with `<root>` and `<rollout-note>` the `root` and `note` it prints,
+  then, with `<root>` and `<rollout-note>` the `root` and `note` keys of the JSON line it prints,
   `python3 <root>/skills/execute/scripts/reconcile-rollout.py approve-gates --tasks <slug> --rollout <rollout-note>`.
   A non-zero resolve exit (3: that rollout's snapshot is gone, moved or edited) signs nothing: its stderr line, which
   carries the remedy, is reported in § 8 with the answer, unsigned. A non-zero approve-gates exit is reported, except
@@ -407,7 +415,9 @@ of its decisions is answered or recorded moot.
        fork's `orient ruling:` line in its `## Notes` after the latest `orient end:` line that names the fork
        (orient § 2 Open forks), so no planner stops on his question mid-run. Its queue's ruled calls are
        written by its `decided-for-you --write --by orient-all` (schedule § 1.5's orient-all form), and the fork
-       returns their block.
+       returns their block. That write comes before the fork stamps any member's `rollout:` (schedule step 7, or
+       S6), and this session never runs `decided-for-you --write` itself once a fork has returned: a stamped member
+       is in flight, the verb refuses it (`refused[]`), and its ruled calls stay unwritten.
 4. A fork returns schedule's summary verbatim, the path of each note it wrote, its fit disagreements, its Pre-flight's
    left-out members with each one's why, or its stop line, or, at a join, its `Joined [[<X>]]` line, its tasks and its
    hold lines, with no note path. A project whose own rollout is running carries no unfinished-rollout blocker in the
@@ -464,11 +474,12 @@ execute for it, since its own lead, or its `left[]` item, carries it. Exit 1 (`f
 4. **On the Chorus Stage** (the `create_thread` tool answers ToolSearch, searched for as in handoff § Success contract):
    A Leg item is listed, never started (ADR 0076 d4). With Chorus's `list_sessions` answering, each Leg item gets
    `python3 <root>/skills/execute/scripts/reconcile-rollout.py stamp-start --rollout <vault>/<item.note>`, `<root>`
-   what `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <vault>/<item.note>`
-   prints (`item.note` is vault-relative; `<vault>` is `~/repos/obsidian`), whatever its `manual` (step 6 names the
-   one it skips): its chain waits on the Waiting list, and the Stage opens its Leg 1 when there is room. A Leg item
-   gets no candidate search, relay, `create_thread` or raise, so steps 4.2–4.5 name execute items only. Its undo line
-   goes to § 8; a refusal (exit 1) goes to § 8 with its ERROR line and the item's prompt, paste-ready.
+   the `root` key of the JSON line `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <vault>/<item.note>`
+   prints, as at § 4's Sign-off (`item.note` is vault-relative; `<vault>` is `~/repos/obsidian`), whatever its `manual`
+   (step 6 names the one it skips): its chain waits on the Waiting list, and the Stage opens its Leg 1 when there is
+   room. Never the line itself: a `<root>` that is the whole line names no file, so the stamp is never written. A Leg
+   item gets no candidate search, relay, `create_thread` or raise, so steps 4.2–4.5 name execute items only. Its undo
+   line goes to § 8; a refusal (exit 1) goes to § 8 with its ERROR line and the item's prompt, paste-ready.
    1. Call `list_sessions` once. Each Session's state comes from the list, never from a read: running a Turn, waiting
       on the listener, a failed last Turn, or at rest, with its background work.
    2. **Candidates, by item kind.** An orient item's only candidates are Sessions named exactly the item's `title`,

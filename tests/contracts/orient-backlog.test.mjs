@@ -315,7 +315,9 @@ function check(F) {
     "`leg.py status`'s `restart.launch`", 'Never `/thread:repair`', 'Every result is a Rollouts started row',
     // P44-4 (R1): off the Stage nothing is stamped; each serial Leg 1 is a paste-ready prompt, never listed.
     '**Off the Stage** nothing is stamped there, parallel or serial: the parallel stamps wait like Not yet, and each serial note\'s Leg 1 is a paste-ready prompt in the record',
-    'never listed, its one start path'])
+    'never listed, its one start path',
+    // p63-4: the engine root is the `root` key of resolve's JSON line, never the line itself.
+    '`<root>` the `root` key of the JSON line'])
   if (/leads the Rollout <slug>|`create_thread` with the title `Leg 1/.test(C(b8))) flag('start', 'B8 still starts a serial Leg 1 through create_thread')
   need('start', 'B9', b9, ['then § B8 on that note; then its Rollouts started row'])
 
@@ -415,6 +417,7 @@ const CONTROLS = [
   ['departure', [ADR, 'without closing it', 'and closes it']],
   ['wait', [BACK, '  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/backlog-orient.py wait --task <slug> --why "<its why>"` and an\n', '  a note line and an\n']],
   ['start', [BACK, 'then § B8 on that note; then its\n  Rollouts started row', 'then its\n  Rollouts started row']],
+  ['start', [BACK, '`<root>` the `root` key of the JSON line\n  `python3', '`<root>` what\n  `python3']],
   ['gate-answer', [BACK, '  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py record --task <slug> --question \'§ 3.5 gate:', '  `record --task <slug> --question \'§ 3.5 gate:']],
   ['gate-answer', [BACK, 'with no `wait` line and no', 'with a `backlog-orient.py wait` line and no']],
   ['gate-answer', [BACK, 'a match that a recorded `## Decisions` answer settles is dismissed', 'every match is a drop']],
