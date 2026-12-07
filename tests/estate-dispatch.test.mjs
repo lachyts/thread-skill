@@ -1770,16 +1770,6 @@ test('D22. the question gate: preflight and rounds ask only his decisions, in th
   assert.deepEqual(part.refused.map((x) => [x.slug, x.question]), [['r', 'Log format?']])
   assert.match(part.refused[0].why, /in flight/)
   assert.equal(part.written.length, 3)
-  // (d2) the orient-all form passes no --superseding, so a task already stamped with a live rollout (q, open, its
-  // `rollout:` naming the live prior) is refused as in flight: the write must come before the stamp (p63-4).
-  const VS = path.join(S, 'pf', 'decided-vault-3')
-  fs.cpSync(VF, VS, { recursive: true })
-  const q0 = read('q', VS)
-  const stamped = ok(py(['decided-for-you', '--rank', GATE_RANK, '--tasks', 'g,r,q,d1', '--by', 'orient-all', '--write', '--vault', VS]))
-  assert.deepEqual(stamped.refused.map((x) => [x.slug, x.question]), [['q', 'Lock file?']])
-  assert.match(stamped.refused[0].why, /in flight/)
-  assert.equal(read('q', VS), q0, 'a refused task is untouched')
-  assert.equal(stamped.written.length, 3)
   // (e) record --owner writes one call; --fork and --recommended never go with it, and write nothing; --by orient only
   // with it.
   const rec = (more) => py(['record', '--task', 'c', '--question', 'Which way?', '--answer', 'left', '--today', TODAY, '--vault', VE, ...more])

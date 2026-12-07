@@ -591,9 +591,9 @@ returned with its why. Then, when its `queue[]` is non-empty, the fork writes it
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py decided-for-you --rank <R> --tasks <its queue[]> --by orient-all --write`,
 whose `refused[]` the fork returns. It runs here, before step 7 (or S6) stamps any member's `rollout:`, and never
 after: `decided-for-you --write` refuses a task whose `rollout:` names a live rollout note as in flight
-(`_shared/vault-grammar.md` § In flight: its run owns the note), and this form passes no `--superseding`, so a call
-written after the stamp lands in `refused[]` and its `## Decided for you` bullet is never written. The fork passes no `--ask-gates`: it puts no question, so a gate only the grade
-names is still first seen mid-run.
+(`_shared/vault-grammar.md` § In flight: its run owns the note), so a call written after the stamp lands in
+`refused[]` and its `## Decided for you` bullet is never written. The fork passes no `--ask-gates`: it puts no
+question, so a gate only the grade names is still first seen mid-run.
 
 ### 2. Extract file scope per task — best effort
 

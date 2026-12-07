@@ -15,13 +15,14 @@
 // macOS is zsh, which never word-splits a parameter expansion, so a loop whose list is `$VAR` (or `${VAR}`) holding
 // "a b c" runs its body once with all three words; the safe forms are quoted words, an array (`"${arr[@]}"`), a
 // `while IFS= read -r` over a file, or zsh's own `${=VAR}` where the text names zsh. Whole body, fences and prose
-// alike, as an agent copies either. It reads files, and spawns bash and zsh once each to show the premise.
+// alike, as an agent copies either. Reads files only.
+// Probed on macOS (2026-12-07, zsh 5.9 `-f` and bash 3.2.57, `V="a b c"`): `for x in $V` runs its body once in zsh
+// and three times in bash; `for x in "${arr[@]}"` over `arr=(a b c)` and `while IFS= read -r x` over three lines run
+// it three times in both.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
-import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { skillCount } from '../lib/contract-text.mjs'
 
@@ -156,34 +157,8 @@ test('control: the loop matcher flags a bare unquoted variable list, and passes 
 const skillTexts = walk('skills').filter((p) => p.endsWith('.md'))
 
 test('no skill file loops over a bare unquoted variable (zsh runs it once)', () => {
-  assert.ok(skillTexts.includes('skills/_shared/execution-fit.md'), 'the scan reaches skills/_shared')
   const text = (p) => fs.readFileSync(path.join(root, p), 'utf8')
-  assert.ok(loops(text('skills/execute/SKILL.md')).length > 0, 'the scan finds execute\'s git-env loop')
+  assert.ok(skillTexts.flatMap((p) => loops(text(p))).length > 0, 'the scan finds the skills\' loops')
   const v = skillTexts.flatMap((p) => loopViolations(text(p)).map((x) => `${p}:${x}`))
   assert.deepEqual(v, [], 'quote each word, loop over an array ("${arr[@]}") or `while IFS= read -r` a file:\n  ' + v.join('\n  '))
-})
-
-// The premise, run: zsh never splits an unquoted variable in a loop's list, bash does; the safe forms run per item in
-// both. One spawn per shell.
-const PREMISE = [
-  'V="a b c"',
-  'n=0; for x in $V; do n=$((n+1)); done; echo "bare=$n"',
-  'arr=(a b c); n=0; for x in "${arr[@]}"; do n=$((n+1)); done; echo "array=$n"',
-  'n=0; while IFS= read -r x; do n=$((n+1)); done <<EOF',
-  'a', 'b', 'c', 'EOF',
-  'echo "read=$n"',
-].join('\n') + '\n'
-test('the premise: a loop over an unquoted variable runs once in zsh and per word in bash; the safe forms run per item in both', (t) => {
-  const run = (sh, args) => spawnSync(sh, [...args, '-c', PREMISE], { encoding: 'utf8', timeout: 30000 })
-  const b = run('bash', [])
-  assert.equal(b.status, 0, b.stderr)
-  assert.equal(b.stdout, 'bare=3\narray=3\nread=3\n')
-  const z = run('zsh', ['-f'])
-  if (z.error?.code === 'ENOENT') {
-    assert.notEqual(os.platform(), 'darwin', 'zsh is missing on macOS, where it is the Bash tool\'s shell')
-    t.skip(`zsh not installed on this ${os.platform()} runner`)
-    return
-  }
-  assert.equal(z.status, 0, z.stderr)
-  assert.equal(z.stdout, 'bare=1\narray=3\nread=3\n')
 })

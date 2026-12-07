@@ -452,7 +452,7 @@ function check(files, consts) {
 
   // o17: the engine root is the `root` key of resolve's JSON line (p63-4).
   need('o17', '§ 7 step 4', s7, ['`<root>` the `root` key of the JSON line `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <vault>/<item.note>` prints',
-    'never the line itself'])
+    'Never the line itself: a `<root>` that is the whole line names no file'])
   need('o17', '§ 4', s4, ['the `root` and `note` keys of the JSON line it prints'])
   if (/`<root>` what `python3/.test(all)) flag('o17', 'a `<root>` is "what" resolve prints, no key named')
 

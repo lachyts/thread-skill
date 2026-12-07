@@ -475,11 +475,11 @@ execute for it, since its own lead, or its `left[]` item, carries it. Exit 1 (`f
    A Leg item is listed, never started (ADR 0076 d4). With Chorus's `list_sessions` answering, each Leg item gets
    `python3 <root>/skills/execute/scripts/reconcile-rollout.py stamp-start --rollout <vault>/<item.note>`, `<root>`
    the `root` key of the JSON line `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <vault>/<item.note>`
-   prints, as at § 4's Sign-off, never the line itself: a `<root>` that is the whole line names no file, so the stamp
-   is never written (`item.note` is vault-relative; `<vault>` is `~/repos/obsidian`), whatever its `manual` (step 6 names the
-   one it skips): its chain waits on the Waiting list, and the Stage opens its Leg 1 when there is room. A Leg item
-   gets no candidate search, relay, `create_thread` or raise, so steps 4.2–4.5 name execute items only. Its undo line
-   goes to § 8; a refusal (exit 1) goes to § 8 with its ERROR line and the item's prompt, paste-ready.
+   prints, as at § 4's Sign-off (`item.note` is vault-relative; `<vault>` is `~/repos/obsidian`), whatever its `manual`
+   (step 6 names the one it skips): its chain waits on the Waiting list, and the Stage opens its Leg 1 when there is
+   room. Never the line itself: a `<root>` that is the whole line names no file, so the stamp is never written. A Leg
+   item gets no candidate search, relay, `create_thread` or raise, so steps 4.2–4.5 name execute items only. Its undo
+   line goes to § 8; a refusal (exit 1) goes to § 8 with its ERROR line and the item's prompt, paste-ready.
    1. Call `list_sessions` once. Each Session's state comes from the list, never from a read: running a Turn, waiting
       on the listener, a failed last Turn, or at rest, with its background work.
    2. **Candidates, by item kind.** An orient item's only candidates are Sessions named exactly the item's `title`,
