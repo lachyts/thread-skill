@@ -176,10 +176,10 @@ plan --rank R --scan S [--decided SLUG]... [--unparked NOTE]... [--signed SLUG].
   is a past pass's, which a doubt he never reached this pass does not repeat) takes it out of decided; it is never a
   member, undecided or held, and is listed once in dropped[]. A note that cannot be read leaves the row as it is. An
   answer that defers is no decision either (p63-3, Plan.waits_of): a decided task (a big project's aside) whose latest
-  recorded answer to one of its rank decisions opens with a DEFER_RE word (`wait`, `hold`, `not yet`, `not now`,
-  `later`, `defer`), an offered option or his own words alike, is taken out of decided, whatever --decided says, so it
-  is in no run and holds its dependants as an undecided task does; it is never listed undecided, and is listed once in
-  waits[] with WAIT_WHY. A member is scheduled when it is decided and every
+  recorded answer to one of its rank decisions opens with a DEFER_RE word (`wait`, `hold`, `keep (it) waiting`, `not
+  yet`, `not now`, `later`, `defer`, `after`), an offered option or his own words alike, is taken out of decided,
+  whatever --decided says, so it is in no run and holds its dependants as an undecided task does; it is never listed
+  undecided, and is listed once in waits[] with WAIT_WHY. A member is scheduled when it is decided and every
   hold on it clears: a One call or Grill hold when the dependency is decided and clear, a `held` hold when the
   dependency is clear, a `parked` hold when the dependency's home is in --unparked (by name or note) and it is clear;
   no other hold ever clears (memo and cycle guard), nor any hold whose dependency is homed big.
@@ -603,7 +603,7 @@ PICK_NONE = "Not now"
 NONE_WORDS = ("none", "not now", "nothing", "no", "neither", "skip")
 # A typed piece's lead-in and tail around a project's name (p63-3): "Also open X", "and X", "open X too". typed_name cuts
 # them, and a piece is read so only once its whole words named no project.
-TYPED_LEAD = re.compile(r"^(?:(?:and|also|plus|then|please|and also)\s+)*(?:open\s+)?", re.I)
+TYPED_LEAD = re.compile(r"^(?:(?:and|also|plus|then|please)\s+)*(?:open\s+)?", re.I)
 TYPED_TAIL = re.compile(r"\s+(?:too|as well|also)$", re.I)
 PICK_QUESTION = ("Which projects should open their own session now? Each one orients there, asks its own decisions and "
                  "schedules its own rollout; the whole ranked list is printed above, and you can type any project on it.")
@@ -622,10 +622,12 @@ SIGN_OFF_LINE = ("orient-all is starting /thread:repair [[{rollout}]] beside thi
 DECISIONS_HEADING = "## Decisions (asked ahead {date})"
 RULING_LINE = "- {stamp} orient ruling: {fork} → {answer}"
 DECISION_BULLET = "- {question} → {answer} (asked at /thread:{by}; recommended: {recommended})"
-# A recorded answer that defers its task rather than deciding it (p63-3): it opens, in any case, with `wait`, `hold`,
-# `not yet`, `not now`, `later` or `defer` as a whole word, an option the grader offered ("Wait") or his own words
-# ("Wait for the verdict") alike. plan leaves its task out of every run, in waits[] with WAIT_WHY.
-DEFER_RE = re.compile(r"(?:wait(?:ing)?|hold(?:ing)?|not\s+yet|not\s+now|later|defer(?:red|ring)?)(?![A-Za-z0-9_])", re.I)
+# A recorded answer that defers its task rather than deciding it (p63-3): it opens, in any case, with `wait` or `hold`
+# (`keep` or `keep it` before either: "Keep it waiting"), `not yet`, `not now`, `later`, `defer` or `after` ("After the
+# studio test") as a whole word, an option the grader offered ("Wait") or his own words ("Wait for the verdict") alike.
+# plan leaves its task out of every run, in waits[] with WAIT_WHY; readiness-grade.md reads it as ruling no fork.
+DEFER_RE = re.compile(r"(?:(?:keep\s+(?:it\s+)?)?(?:wait(?:ing)?|hold(?:ing)?)|not\s+yet|not\s+now|later"
+                      r"|defer(?:red|ring)?|after)(?![A-Za-z0-9_])", re.I)
 DECISION_TRAIL = re.compile(r" \(asked at /thread:[^;()]*; recommended: .*\)$")
 WAIT_WHY = "your answer defers it: {question} → {answer}"
 RECORD_BY = ("orient-all", "schedule")
@@ -1552,12 +1554,12 @@ class Plan:
     def waits_of(self):
         """{slug: why} for each decided task whose latest recorded answer to one of its rank decisions defers
         (DEFER_RE), why WAIT_WHY over the first such. Only a decided task with decisions[] is read: its note (the vault
-        joined to its rank row's `note`), each decision's latest `- <question> → <answer>` bullet under any `## Decisions
-        (asked ahead <date>)` heading, outside fences and below the frontmatter, the question folded and a leading link
-        to its own task cut as record writes it, the answer with record's ` (asked at …; recommended: …)` trail cut. A
-        note that cannot be read, or a decision with no bullet, defers nothing (Pre-flight's unrecorded check holds the
-        rest). A big project's task is never read: its own session asks and schedules it."""
-        out, asked = {}, DECISIONS_HEADING.split("{date}")[0]
+        joined to its rank row's `note`), each decision's latest `- <question> → <answer>` bullet of decision_bullets,
+        the question folded and a leading link to its own task cut as record writes it, the answer with record's
+        ` (asked at …; recommended: …)` trail cut. A note that cannot be read, or a decision with no bullet, defers
+        nothing (Pre-flight's unrecorded check holds the rest). A big project's task is never read: its own session asks
+        and schedules it."""
+        out = {}
         for slug in sorted(self.decided):
             if self.big_task(slug):  # its own session asks and schedules it (ADR 0061): --decided changes nothing of it
                 continue
@@ -1570,16 +1572,7 @@ class Plan:
                     lines = f.read().splitlines()
             except (OSError, ValueError):
                 continue
-            body, bullets, fence, heading = 0, [], False, ""
-            if lines and lines[0].strip() == "---":
-                body = next((i + 1 for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines))
-            for ln in lines[body:]:
-                if FENCE.match(ln):
-                    fence = not fence
-                elif not fence and ln.startswith("## "):
-                    heading = ln.strip()
-                elif not fence and heading.startswith(asked):
-                    bullets.append(fold(ln))
+            bullets = decision_bullets(lines)[1]
             name = os.path.basename(t["note"])[:-3]
             for d in decisions:
                 q = without_self_link(fold(d["question"]), name, self.M.ER.slug_key)
@@ -2363,6 +2356,28 @@ def section_span(lines, first, heading):
     return None
 
 
+def decision_bullets(lines):
+    """(body, bullets) of a note's lines: body the index of its first line below the frontmatter (0 with none), bullets
+    each line under any `## Decisions (asked ahead <date>)` heading (DECISIONS_HEADING, any date) outside a fence,
+    folded, in note order, so the last bullet for a question is its latest answer (record appends). The one walk of
+    record's bullets: Pre-flight's unrecorded() and plan's waits_of both read them so."""
+    asked = DECISIONS_HEADING.split("{date}")[0]  # `## Decisions (asked ahead `, any date
+    body, bullets, fence, heading = 0, [], False, ""
+    if lines and lines[0].strip() == "---":
+        body = next((i + 1 for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines))
+    for ln in lines[body:]:
+        if FENCE.match(ln):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        if ln.startswith("## "):
+            heading = ln.strip()
+        elif heading.startswith(asked):
+            bullets.append(fold(ln))
+    return body, bullets
+
+
 def insert_last(lines, span, line):
     """`line` placed after the section's last non-blank line (just under its heading, after a blank, when empty)."""
     h, end = span
@@ -2958,20 +2973,7 @@ class Preflight:
                 lines = f.read().splitlines()
         except (OSError, TypeError, ValueError):  # TypeError: no vault or no note; ValueError: not UTF-8
             return UNRECORDED_NOTE
-        asked = DECISIONS_HEADING.split("{date}")[0]  # `## Decisions (asked ahead `, any date
-        body, bullets, fence, heading = 0, [], False, ""
-        if lines and lines[0].strip() == "---":
-            body = next((i + 1 for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines))
-        for ln in lines[body:]:
-            if FENCE.match(ln):
-                fence = not fence
-                continue
-            if fence:
-                continue
-            if ln.startswith("## "):
-                heading = ln.strip()
-            elif heading.startswith(asked):
-                bullets.append(fold(ln))
+        body, bullets = decision_bullets(lines)
         notes = section_span(lines, body, NOTES_HEADING)
         end_at, forks = latest_end_forks(lines, notes) if notes else (None, [])
         name = os.path.basename(rel)[:-3]

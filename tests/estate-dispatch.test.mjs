@@ -2749,27 +2749,34 @@ test('D28. rounds asks each doubt with drop: true and no confident Drop; plan sc
 })
 
 // ---- D29. plan over a deferring answer ---------------------------------------------------------------------------------
-test('D29. plan: a recorded answer that defers (wait, hold, not yet) leaves its task out of every run, in waits[] with its why', () => {
+test('D29. plan: a recorded answer that defers (wait, hold, not yet, after) leaves its task out of every run, in waits[] with its why', () => {
   ranked()
   const VW = copyVault('d29')
-  const ANSWERS = [['act-call', 'Which store?', 'Wait for the verdict', 'sqlite'], ['lab-01', 'Firmware?', 'Wait', REC40],
-    ['lab-02', 'lab-02?', 'not yet', 'left'], ['lab-03', 'lab-03?', 'Hold', 'left'], ['lab-04', 'lab-04?', 'left', 'left'],
-    ['lab-05', 'lab-05?', 'right, but wait on the logs first', 'left']]
-  for (const [slug, q, a, rec] of ANSWERS) {
-    const w = py(['record', '--task', slug, '--question', q, '--answer', a, '--recommended', rec, '--today', TODAY, '--vault', VW])
+  // Deferring answers: an offered option, his own words, and wordings past orient-all passes recorded (Keep it waiting,
+  // After the studio test), each an offered and recommended option to a "now, or wait until …?" question.
+  const WAITS = [['act-call', 'Which store?', 'Wait for the verdict', 'sqlite'], ['lab-01', 'Firmware?', 'Wait', REC40],
+    ['lab-02', 'lab-02?', 'not yet', 'left'], ['lab-03', 'lab-03?', 'Hold', 'left'], ['lab-06', 'lab-06?', 'Keep it waiting', 'left'],
+    ['lab-07', 'lab-07?', 'Keep waiting for real work', 'left'], ['lab-08', 'lab-08?', 'After the 4 Feb review', 'left'],
+    ['lab-09', 'lab-09?', 'After the studio test', 'left']]
+  // Decided: a pick, words that only mention a wait, and a Wait that a later pass's pick follows (the latest answer reads).
+  const PICKS = [['lab-04', 'lab-04?', 'left', 'left'], ['lab-05', 'lab-05?', 'right, but wait on the logs first', 'left'],
+    ['lab-10', 'lab-10?', 'Wait', 'left'], ['lab-10', 'lab-10?', 'right', 'left', '2026-10-21']]
+  for (const [slug, q, a, rec, day = TODAY] of [...WAITS, ...PICKS]) {
+    const w = py(['record', '--task', slug, '--question', q, '--answer', a, '--recommended', rec, '--today', day, '--vault', VW])
     assert.equal(w.status, 0, w.stderr)
   }
+  const decided = [...new Set([...WAITS, ...PICKS].map(([s]) => s))].flatMap((s) => ['--decided', s])
   const scanVW = keep('scan-d29.json', JSON.stringify({ ...scanned(), vault: VW }))
-  const p = ok(py(['plan', '--rank', RANK_FILE, '--scan', scanVW, ...ANSWERS.flatMap(([s]) => ['--decided', s])]))
+  const p = ok(py(['plan', '--rank', RANK_FILE, '--scan', scanVW, ...decided]))
   const WHY = (q, a) => `your answer defers it: ${q} → ${a}`
-  assert.deepEqual(p.waits, ANSWERS.slice(0, 4).map(([slug, q, a]) => ({ slug, run: slug === 'act-call' ? runId('Act', 'parallel', 'shared')
+  assert.deepEqual(p.waits, WAITS.map(([slug, q, a]) => ({ slug, run: slug === 'act-call' ? runId('Act', 'parallel', 'shared')
     : 'Lab/serial/-', grade: 'One call', why: WHY(q, a) })))
-  for (const [slug] of ANSWERS.slice(0, 4)) {
+  for (const [slug] of WAITS) {
     assert.ok(!p.schedule.some((e) => e.members.includes(slug)), `${slug} is in no run`)
     for (const k of ['undecided', 'held']) assert.ok(!p[k].some((x) => x.slug === slug), `${slug} is listed once, not in ${k}`)
   }
-  assert.deepEqual(entryOf(p, 'Lab/serial/-').members, ['lab-04', 'lab-05'], 'a picked or non-deferring answer is decided')
+  assert.deepEqual(entryOf(p, 'Lab/serial/-').members, ['lab-04', 'lab-05', 'lab-10'], 'a picked or non-deferring answer is decided')
   assert.deepEqual(p.held.find((x) => x.slug === 'act-dep')?.blockedBy, [{ slug: 'act-call', why: 'One call' }])
   // Control: the same --decided over the unanswered vault reads no answer, so nothing waits.
-  assert.deepEqual(ok(plan(ANSWERS.flatMap(([s]) => ['--decided', s]))).waits, [])
+  assert.deepEqual(ok(plan(decided)).waits, [])
 })
