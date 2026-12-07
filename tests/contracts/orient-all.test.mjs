@@ -1,7 +1,7 @@
 // The estate pass's lead (p25-3; ADR 0041): skills/orient-all/SKILL.md runs estate-scan.py, the grading and status
 // agents, estate-rank.py and estate-dispatch.py, asks the decision round, forks the schedules and starts the sessions.
 // Its script half is tests/estate-dispatch.test.mjs; this file pins the prose to the scripts, to the siblings it cites,
-// and to the docs that name it. Sixteen rules:
+// and to the docs that name it. Nineteen rules:
 //   o1  the headings, in order, and none of the retired or forbidden words.
 //   o2  § 2 runs estate-scan.py, `estate-dispatch.py slices` and `estate-rank.py rank`, cites readiness-grade.md
 //       § The grading agents, and briefs the status agents to run /thread:status and return the number of the status
@@ -75,6 +75,15 @@
 //       step 1 never names it in `--decided`; § 8 names `plan.dropped[]` once and words the `drop` and `dropped` whys
 //       and the refusal count; § 9 names the verb among those it never runs and prints `would drop:`; the Scope lists
 //       it among the writes.
+//   o17 the engine root is a key (p63-4): § 7 step 4's `<root>` is the `root` key of the JSON line `engine-snapshot.py
+//       resolve` prints, never the line itself, as § 4's Sign-off reads the `root` and `note` keys; no `<root>` is
+//       "what" resolve prints.
+//   o18 the write before the stamp (p63-4): answer 16 puts a fork's `decided-for-you --write` before it stamps any
+//       member's `rollout:` and never has this session run it after a fork returns; schedule's **The orient-all
+//       form.** says the same and why (a stamped member is in flight, so it lands in `refused[]`).
+//   o19 one command per item (p63-4): the `## Process` preamble says zsh never word-splits a parameter expansion and
+//       gives the per-item forms (a `while IFS= read -r` file, an array `"${notes[@]}"`) for § 6 step 2 and § 7
+//       step 4.
 // One pure function, check(files, consts), returns the failing rules; every control mutates one place and fails exactly
 // its rule. Reads files only (the python child imports estate-dispatch.py, which runs nothing at import).
 import { test } from 'node:test'
@@ -441,6 +450,24 @@ function check(files, consts) {
   need('o16', '§ 9', s9, ['`would drop: <N> (see $S/rank.json drop[])`'])
   need('o16', 'the Scope', S(/^## Scope/), ["`estate-dispatch.py drop`, the Drop grade's reversible archive move", 'never on a dry run; ADR 0077 d4'])
 
+  // o17: the engine root is the `root` key of resolve's JSON line (p63-4).
+  need('o17', '§ 7 step 4', s7, ['`<root>` the `root` key of the JSON line `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <vault>/<item.note>` prints',
+    'never the line itself'])
+  need('o17', '§ 4', s4, ['the `root` and `note` keys of the JSON line it prints'])
+  if (/`<root>` what `python3/.test(all)) flag('o17', 'a `<root>` is "what" resolve prints, no key named')
+
+  // o18: the ruled calls are written before the stamp, never after a fork returns (p63-4).
+  need('o18', "§ 6's answer 16", C(answers), ["before the fork stamps any member's `rollout:`",
+    'this session never runs `decided-for-you --write` itself once a fork has returned'])
+  const form = C(schedule.split(/\n\s*\n/).find((p) => p.startsWith('**The orient-all form.**')) ?? '')
+  need('o18', "schedule's **The orient-all form.**", form, ["before step 7 (or S6) stamps any member's `rollout:`", 'as in flight',
+    '`refused[]`'])
+
+  // o19: one command per item under zsh (p63-4).
+  const preamble = C(slice(skill, /^## Process$/, /^### 1\. /) ?? '')
+  need('o19', 'the `## Process` preamble', preamble, ['never word-splits a parameter expansion', '`while IFS= read -r',
+    '"${notes[@]}"', '§ 6 step 2', '§ 7 step 4'])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -457,7 +484,7 @@ const only = (files, consts, rules, what) => {
   assert.deepEqual(r.fails, rules, `${what}: ${r.details.join('\n')}`)
 }
 
-test('the skill, its scripts, schedule, status and the docs agree (o1-o16)', () => {
+test('the skill, its scripts, schedule, status and the docs agree (o1-o19)', () => {
   const r = check(FILES, CONSTS)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
@@ -640,4 +667,21 @@ test('control o16: the drop write with no dry-run guard, or plan.dropped[] gone 
   only(swap(FILES, SKILL, '8. Unless this is a dry run, `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py drop',
     '8. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py drop'), CONSTS, ['o16'], 'guard')
   only(swap(FILES, SKILL, 'with `plan.dropped[]` named once, as "dropped at your answer",', 'with each one named'), CONSTS, ['o16'], 'report')
+})
+
+test('control o17: § 7 step 4\'s `<root>` back to "what" resolve prints, or § 4 naming no keys, fails o17 alone', () => {
+  only(swap(FILES, SKILL, '`<root>`\n   the `root` key of the JSON line `python3', '`<root>`\n   what `python3'), CONSTS, ['o17'], 'step 4')
+  only(swap(FILES, SKILL, 'the `root` and `note` keys of the JSON line it prints', 'the `root` and `note` it prints'), CONSTS, ['o17'], '§ 4')
+})
+
+test('control o18: answer 16 without the order, or schedule\'s orient-all form without it, fails o18 alone', () => {
+  only(swap(FILES, SKILL, "That write comes before the fork stamps any member's `rollout:`", "That write may come after the fork stamps any member's `rollout:`"),
+    CONSTS, ['o18'], 'answer 16')
+  only(swap(FILES, SCHEDULE, "It runs here, before step 7 (or S6) stamps any member's `rollout:`", "It runs here, after step 7 (or S6) stamps each member's `rollout:`"),
+    CONSTS, ['o18'], 'schedule')
+})
+
+test('control o19: the Process preamble without the zsh rule or its array form fails o19 alone', () => {
+  only(swap(FILES, SKILL, 'never word-splits a parameter expansion', 'splits a parameter expansion'), CONSTS, ['o19'], 'zsh')
+  only(swap(FILES, SKILL, '(`for n in "${notes[@]}"`)', '(a loop over it)'), CONSTS, ['o19'], 'array')
 })

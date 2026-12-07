@@ -261,7 +261,7 @@ orient.** paragraph cites this list. A `## Decided for you` bullet is an agent's
   standing after B7, each note B5's forks or B7's fold wrote, less one the fold superseded (`stamp-start` refuses a
   superseded note anyway); then from B9, with each note its post-question round wrote.
 - **A parallel note with no stop line** gets
-  `python3 <root>/skills/execute/scripts/reconcile-rollout.py stamp-start --backlog --rollout <note>`, `<root>` what
+  `python3 <root>/skills/execute/scripts/reconcile-rollout.py stamp-start --backlog --rollout <note>`, `<root>` the `root` key of the JSON line
   `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <note>` prints, exported
   by `${CLAUDE_PLUGIN_ROOT}/skills/_shared/plugin-root.md` rule 2 (this amends ADR 0057's execute handoff: the Chorus
   Stage starts the lead). It prints one undo line for the record. No stamp is written after a "Checklist — ladder
