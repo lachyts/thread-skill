@@ -1,7 +1,7 @@
 ---
 slug: thread-skill
 created: 2026-07-14
-last_touched: 2026-12-03
+last_touched: 2026-12-07
 state: active
 scope: Build + maintain the thread:* plugin — continuity verbs + the rollout queue engine (one system, two lanes)
 ---
@@ -9,6 +9,14 @@ scope: Build + maintain the thread:* plugin — continuity verbs + the rollout q
 # thread-skill — THREAD
 
 ## Where we are
+
+**2026-12-07 (workstream 4, a hand session in `~/repos/workspaces`): its three tasks landed, all done.** [[thread-skill-p36-8-launch-markers-use-repo-relative-paths]] (`88b55f09`: markers and generated AGENTS.md write repo-relative paths; schema, method-pass-check and probe resolve them against the marker folder); [[thread-skill-p36-11-structure-audit-exempts-chain-copies]] (`7c5f8352`, review fixes `7f0b4fd3`, `741c7aae`, `8bf7b3e3`: a live chain's copies are exempt, a dead chain's merged clean copies are swept, any copy holding work is kept and reported); [[obsidian-schema-task-names-ideas-key]] (`cc91df40`). p36-11 ran the full three fresh-review rounds, seven blocking findings fixed with their reproductions. Follow-ups: [[thread-skill-structure-audit-chain-copy-review-follow-ups]], [[thread-skill-launch-markers-review-follow-ups]], and Chorus's [[chorus-sync-the-estates-repo-relative-marker-schema]] (high: Chorus's byte-mirror test of the marker schema is red until it syncs).
+
+**2026-12-06: [[thread-skill-rollout-2026-12-03]] is complete, 24 of 24 landed (#522 to #544, p61-5 read-only), completion verify (`make test`) green at `6c35ec7`, archived; phases 59 to 62 closed. Nothing runs under this thread now.**
+- Three leads in turn: two Lead hand-overs at the compaction count (5 Dec 05:47 and 18:41), and one room stop on 5 Dec at claude-3's week line. The last lead took it at 06:20 on 6 Dec with p62-9 and p62-10 held about 1.5 h on the Away cap's core budget (chorus-rollout-2026-12-04 held up to 11.7 of 12 cores), then p62-10 by the last-starts rule until 09:00.
+- [[thread-skill-p62-10-orient-tends-the-garden-and-offers-ideas]] (ADR 0087, the idea pass in orient) was plan-blocked after 3 rounds while the fauxmuse Login's Fable allowance was spent (it resets 8 Dec 03:00; planning fell back to Opus); one automatic retry's plan approved on round 1, review approved on round 2, merged as #544. Its sibling half, [[idea-pass-hands-orient-its-live-ideas-in-a-few-lines]] (Agent Stable), builds against ADR 0087 § The helper contract.
+- [[thread-skill-p59-2-a-plan-bullet-naming-no-gate-kind-never-pauses-a-task]] has landed, so [[thread-skill-p47-16-the-needs-you-list-and-the-repo-check-read-changed-for-you-rows]] no longer waits on anything.
+- Reflection recorded: `t-20261206T000551Z-aecf38` (close-score, completion).
 
 **2026-12-03 (orient): Thread Skill was reshuffled into Phases 59 to 62, the LC8 red is fixed and proven, and handed [[thread-skill-rollout-2026-12-03]] (24 tasks) to a fresh lead (Stage task_7d5cad5a; launch doc landed by #520, consumed by its lead; a lead entered at 09:08).**
 - **LC8 was never a flake.** `baseline-capture.py` runs the verifier under `engine-snapshot.py`'s `git_env()`, which sets `GIT_TERMINAL_PROMPT=0`; LC8 lists the names `live-checkout.sh` adds to the caller's shell and expected that one to be new, and the test's header scrubbed only `GIT_SSH_COMMAND` and `GIT_SSH`. So it failed every time under the capture and never under `make test`. Reproduced with `GIT_TERMINAL_PROMPT=0 bash tests/run.sh --only tests/live-checkout.test.sh`. Fixed by #519 (one scrub in the test's header, merged at `29099c0`); one `/fresh-review code xhigh` round, clean, its four pre-existing findings filed as [[thread-skill-p59-4-the-baseline-capture-verifies-in-the-leads-environment]]. Proven by the new rollout's own baseline capture: green on clean master at `29099c0`. [[thread-skill-p59-1-live-checkout-lc8-stays-green-in-a-full-fast-tier-run]] is done.
@@ -989,6 +997,8 @@ scheduled 2026-07-15.
 
 ## Known quirks (don't re-derive)
 
+- **structure-audit mirrors leg.py's carry (2026-12-07, p36-11).** `~/repos/workspaces/_shared/scripts/structure-audit.py` copies `CARRY_SKIP`, `CARRY_SKIP_FILES` and the `carry_candidates` walk to decide which ignored files keep a dead chain's copy, and `chain_copy_dir` copies `copy_dir`. A change to any of those in `skills/execute/scripts/leg.py` needs the same change there.
+
 - **A red only under the baseline capture is an environment difference, not a flake (2026-12-03).** `baseline-capture.py` starts the verifier with `env=ES.git_env()` (adds `GIT_TERMINAL_PROMPT=0`); the lead's verify uses lead-integrate's own scrub, which adds nothing, and `make test` by hand adds nothing. Reproduce a capture-only red by exporting that variable and running the one file. Until [[thread-skill-p59-4-the-baseline-capture-verifies-in-the-leads-environment]] lands, any test that reads the environment can diverge the same way.
 - **A signed-gate handle kept on disk survived two compactions and a process respawn (23 Nov 2026).** execute § 3.7 says a compaction or a new session loses the handle. The second lead had written p39-19's runId, script sha and args path to its scratchpad and `/tmp`, and three days later `resumeFromRunId` replayed the plan and its judge from cache (4 of 4 saved results) and went straight to the build on the plan Lachy signed. A handle only in the conversation is lost; one written down is not.
 - **After a compaction a lead may not be able to re-read execute's SKILL.md whole in one turn (23 Nov 2026).** The file is about 110k tokens; a Read of 400 lines was refused as more than the turn had left once repair's own text was loaded. The lead read it by section, each just before the step it governs (§ 2.8, § 3.7, Restart routing, step 3, step 4, step 5). Evidence for [[thread-skill-grill-a-rollout-lead-hands-over-before-compaction-costs]].
@@ -1310,6 +1320,18 @@ scheduled 2026-07-15.
 
 ## Resume instructions
 
+**From 2026-12-07 (orient: Phase 63 written, four hand sessions handed off):** this supersedes the 6 December block's steps 1 and 2; its step 3 still stands.
+1. Read `/Users/lachlants/repos/tools/thread-skill/docs/handoffs/2026-12-07-suite-audit.md` first (the suite audit, its own session).
+2. Read `/Users/lachlants/repos/tools/thread-skill/docs/handoffs/2026-12-07-orient-housekeeping.md` first (prove the carried fixes, p36-12, the voice keys, the leftovers report; its own session).
+3. Done 2026-12-07: p36-8, p36-11 and the schema task landed in `~/repos/workspaces` (see Where we are); its handoff doc is consumed.
+4. Read `/Users/lachlants/repos/workspaces/_shared/docs/handoffs/2026-12-07-thread-skill-agents-tasks.md` first (Fresh Review's two tasks, p30-2, the agents-files task; a session in `~/.agents`).
+5. **Held, not scheduled:** Phase 63's six builds and p47-16. Schedule § 0 refused the parallel rollout: [[chorus-away-rollout-2026-12-06]] and [[event-planner-scheduling-rollout-2026-12-07]] are hand-written serial notes with no `surfaces:`, so each reads as holding every checkout. Once Lachy rules on them, `/thread:orient Thread Skill --steer` schedules the seven, with the suite audit's Speed fixes first.
+
+**From 2026-12-06 (the rollout's completion):** [[thread-skill-rollout-2026-12-03]] is complete and archived. This supersedes the 3 December block's first line and its step 1; its steps 3 to 5 still stand.
+1. **Next:** `/thread:schedule --tasks thread-skill-p47-16-the-needs-you-list-and-the-repo-check-read-changed-for-you-rows` (p59-2, which it waited on, has landed).
+2. waits on [[fresh-review-skill-p2-1-rounds-record-arm-and-model]] (held: on his "start it": [[Fresh Review Skill]] has no `Local:` line, so a schedule stops at § 0) · waits on [[fresh-review-skill-followup-a-landing-overtime-round-past-the-third]] (held: on his "start it": [[Fresh Review Skill]] has no `Local:` line, so a schedule stops at § 0).
+3. `/thread:reflect [[thread-skill-rollout-2026-12-03]]` reads how it ran (the weekly Reflection reads it anyway).
+
 **From 2026-12-03 (orient: Phases 59 to 62 scheduled):** handed [[thread-skill-rollout-2026-12-03]] to a fresh lead (Stage task_7d5cad5a); `/thread:status [[thread-skill-rollout-2026-12-03]]` reads where it is. This supersedes steps 1 and 2 of the 2 December block below; its steps 3 and 4 still stand.
 1. **Once [[thread-skill-p59-2-a-plan-bullet-naming-no-gate-kind-never-pauses-a-task]] lands** (it is in the rollout): schedule [[thread-skill-p47-16-the-needs-you-list-and-the-repo-check-read-changed-for-you-rows]].
 2. **Waits nobody builds.** [[fresh-review-skill-p2-1-rounds-record-arm-and-model]] is filed, not started (p46-9 waits on it), and [[fresh-review-skill-followup-a-landing-overtime-round-past-the-third]] is filed, not started (p39-13 waits on it). [[Fresh Review Skill]] still has no `Local:` line, so a schedule of either stops at its first check. On his "start it": add the line, then `/thread:schedule --tasks` both.
@@ -1402,6 +1424,8 @@ The in-place checkout `~/repos/tools/thread-skill` is still held behind origin/m
 
 ## Session log
 
+- 2026-12-07 (close, workstream 4 in `~/repos/workspaces`): p36-8, p36-11 and the schema task landed and done; p36-11's three review rounds found seven blocking, all fixed; three follow-ups filed.
+- 2026-12-06 (close, rollout lead): led [[thread-skill-rollout-2026-12-03]] from 22 of 24 to complete (#543, #544); p62-10 plan-blocked on a spent Fable allowance, landed on its first automatic retry; completion verify green at `6c35ec7`; phases 59 to 62 closed; archived.
 - 2026-12-03: orient reshuffled the backlog into Phases 59 to 62; LC8 traced to the baseline capture's environment, fixed (#519) and proven; [[thread-skill-rollout-2026-12-03]] (24 tasks) scheduled and handed to a fresh lead.
 - 2026-12-02 (close, rollout lead): led [[thread-skill-rollout-2026-11-24]] from 30 of 45 to complete at 43 of 43 (#504 to #516); his pause and reinstate on 1 Dec; his two answers at `/thread:repair` on 2 Dec (p47-16 taken out, p58-1 closed as fixed by #428); the phantom gate traced onto its bug task; completion verify green at 1f0192a; two follow-ups filed; a one-task schedule of the bug fix stopped twice on the LC8 red on clean master
 
