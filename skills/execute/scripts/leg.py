@@ -36,7 +36,8 @@ a surface another rollout holds or a surface re-check that never answers (begin'
 begin wait, `beginWait`, its status line `waiting`, P41-3), a revert that would conflict or a dirty path to
 revert, a claim the Capacity holds (ADR 0067 d8: *The Capacity*, below); nothing written) · 4 wrong launch (nothing
 written to the Leg log: begin may first remake a missing copy and stamp a newly needed pair) · 5 the
-rollout's lock was held past its timeout (nothing written). A refusal's JSON carries `exit`, `error` and, from
+rollout's lock was held past its timeout (nothing written) · 6 copies left the note without an engine stamp it read
+(stamp_guard, p63-6: its copies and `chain_copies:` written). A refusal's JSON carries `exit`, `error` and, from
 begin, the `status_line` its turn ends on. Every git call runs with git's repo-local env vars removed (`git rev-parse
 --local-env-vars`), so an exported GIT_DIR never redirects it.
 
@@ -441,7 +442,9 @@ clear-halt, restarted, copies, land):
       by anything but P's worktree on chain/<rollout>, that branch checked out in another worktree, and a git failure.
       Prints {verb,
       rollout, copies [{checkout, copy, branch, base, made, linked}], warns, stamped, dryRun}; --dry-run makes and
-      writes nothing.
+      writes nothing. Exit 6 (p63-6), its copies and key written, when the note it leaves, read again under the lock,
+      lacks an `engine_snapshot:` or `engine_sha:` it read (stamp_guard): {exit, error, lost}, the error naming the
+      `engine-snapshot.py adopt` that re-stamps it from the snapshot the note named.
   land [--verified <sha40>]... [--red <why>] [--retire]
       ADR 0067 d3, d4: each finished task of a chain with `chain_copies:` onto its primary's local default branch
       (legs.md § The task loop's Land after every `done`, § Complete's Land first, close § Under a Leg's land). The open
@@ -2281,9 +2284,33 @@ def cmd_copies(ctx, a):
             raise Refuse(1, f"{ctx.slug} is {'dropped' if st == 'dropped' else 'superseded'}: nothing runs it")
         if chain.legs:
             chain_pairs(chain)
+        had = {k: rr._scalar(note.get(k)) for k in ENGINE_STAMPS}
         copies, _pairs, stamped, warns = ensure_copies(ctx, chain)
+        if not ctx.dry:
+            stamp_guard(ctx, had)
         return {"verb": "copies", "rollout": ctx.slug, "copies": copies, "warns": warns, "stamped": stamped,
                 "dryRun": ctx.dry}
+
+
+ENGINE_STAMPS = ("engine_snapshot", "engine_sha")   # engine-snapshot.py adopt's two stamps (ADR 0043)
+
+
+def stamp_guard(ctx, had):
+    """copies' check (p63-6) on the note it leaves, read again from disk under the Leg lock: Refuse(6) naming each
+    ENGINE_STAMPS key `had` (copies' own read) holds a value for that the note now lacks, and the adopt that re-stamps
+    it from the snapshot the note named; its Chain copies and `chain_copies:` stand. A note that cannot be read lost
+    them all. No cause of a lost stamp is known: every write on S5's path goes through Note.save's lock and journal."""
+    try:
+        now = rr.Note(ctx.rollout)
+        lost = [k for k in ENGINE_STAMPS if had.get(k) and not rr._scalar(now.get(k))]
+    except (OSError, ValueError):
+        lost = [k for k in ENGINE_STAMPS if had.get(k)]
+    if not lost:
+        return
+    snap = had.get("engine_snapshot") or "<snapshot>"
+    raise Refuse(6, f"{ctx.rollout} lost its engine stamp ({', '.join(lost)}) while copies ran; its Chain copies and "
+                    f"chain_copies: stand: re-stamp it with `python3 {snap}/skills/_shared/scripts/engine-snapshot.py "
+                    f"adopt --rollout {ctx.rollout}`", lost=lost)
 
 
 def cmd_next(ctx, a):
