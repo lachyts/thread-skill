@@ -275,7 +275,9 @@ to its full option text as a call's label does, and its words under `In my words
   - kill: `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-rank.py kill <note>`.
 
 An answer that defers or drops the work, rather than picking an option, is still recorded, and the task is not
-decided. Sign-offs are always asked, whatever the budget, a big project's aside.
+decided. `plan` reads the record too: a task whose latest recorded answer opens with `wait`, `hold`, `not yet`, `not
+now`, `later` or `defer` (an offered option or his words) is in no run, whatever `--decided` says, and is listed in
+`plan.waits[]` with its why. Sign-offs are always asked, whatever the budget, a big project's aside.
 
 ### 5. Grill rounds
 
@@ -544,7 +546,8 @@ One message of statements, no question:
   never as waiting or held, and each held Grill decision recorded moot (§ 5) with the answer that made it so; and
   those left for the next pass: each undecided One call and Grill (`later[]`, `skipped[]`, a card he skipped or left
   unanswered, a Grill stopped part-way or held on an unanswered decision, `plan.undecided[]`) as "waiting on your
-  answer, so it reaches the next round";
+  answer, so it reaches the next round"; and each `plan.waits[]` task as "held at your answer (<why>): the next round
+  asks it again";
 - each fork's Pre-flight leavers, listed by the `why` the fork returns, as schedule step 8's left-out block lists
   them: `undecided` as "waiting on your answer, so it reaches the next round"; `drop` as "graded Drop, waiting on
   your answer: the next pass asks it or drops it"; `dropped` as "dropped at your answer"; `orient` with its pointer,

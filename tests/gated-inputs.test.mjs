@@ -563,6 +563,16 @@ test('the currency amount marker: amounts flag as `$ amount`, code-only bare amo
   quiet.forEach((text, i) => assert.deepEqual(got[flag.length + i], [], text))
 })
 
+test('p63-3: a zero amount is no spend; a note whose only amount is $0 gets no spend hit, and a non-zero amount still flags', () => {
+  const quiet = ['it costs $0', 'US$0 a month', 'US$ 0', '$0.00 on the free tier', 'A$0', 'about 0 USD', '$0, nothing paid']
+  const flag = ['$0.50 a call', '$05', 'US$', 'US$5 then $0', '$10']
+  const note = '## Notes\n\nThe health check runs on the free tier: $0 a month, nothing to sign.\n'
+  const got = py([...quiet, ...flag].map((text) => ({ op: 'hits', text, list: 'SPEND' })).concat([{ op: 'sweep_text', text: note }]))
+  quiet.forEach((text, i) => assert.deepEqual(got[i], [], text))
+  flag.forEach((text, i) => assert.deepEqual(words(got[quiet.length + i]), ['$ amount'], text))
+  assert.deepEqual(got.at(-1).spend, [], 'the $0 note')
+})
+
 test('the sweep CLI prints one JSON line per note, body only, each hit with its word and an `at` holding it', (t) => {
   // p39-3: every spawn under a temp HOME, so the operator's own rollouts.toml never enters the reading
   const H = fs.mkdtempSync(path.join(os.tmpdir(), 'gated-inputs-home-'))

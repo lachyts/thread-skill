@@ -20,7 +20,10 @@ a reading needs it (part 1), with no git and no bytecode.
      - `US$` at a word start, anywhere in the body (code spans included), with or without a number after it;
      - `A$`, `AU$`, `NZ$`, `C$` or `CA$` at a word start, then at most one space, then a digit, anywhere;
      - a bare `$` with no letter, digit, `_` or `$` before it, then at most one space, then a digit, in prose
-       only: fenced code blocks and inline backtick spans are masked before this one pattern runs.
+       only: fenced code blocks and inline backtick spans are masked before this one pattern runs;
+     - none of the three before a zero amount (ZERO: `0`, `0.00`, never `0.50` or `05`), so `$0`, `US$0` and `A$ 0`
+       never flag (p63-3: a "$0" in a task's wording names a free thing, not spend to sign). A number then `USD` is
+       never a marker, so `0 USD` never flags either.
    So `${CLAUDE_PLUGIN_ROOT}`, `$HOME`, `$WT`, `$?`, `$(…)` and a shell `"$1"` in code never flag, and `sub-$5` does.
    The marker reports as the word `$ amount`. OLD_SPEND is the list before ADR 0034 (literal `$` included), kept for
    the honest controls in tests/gated-inputs.test.mjs. The output is the RECALL FLOOR for schedule § 3.6, never its
@@ -602,11 +605,14 @@ def _word(phrase):
     return (phrase, re.compile(WS + r"\s+".join(re.escape(p) for p in phrase.split(" ")), re.I), False)
 
 
+# A zero amount (p63-3): `0`, `00`, `0.0`, `0.00`, never followed by a digit or a `.`/`,` and a digit, so `$0.50` and
+# `$05` are amounts. A marker before one is no spend: "$0" in a note names a free thing, never a cost to sign.
+ZERO = r"0+(?:\.0+)?(?![0-9]|[.,][0-9])"
 # The currency amount marker: (word, regex, prose_only). The bare `$` runs on prose only (code masked).
 MARKER = (
-    (MARKER_WORD, re.compile(WS + r"US\$"), False),
-    (MARKER_WORD, re.compile(WS + r"(?:AU|NZ|CA|A|C)\$ ?\d"), False),
-    (MARKER_WORD, re.compile(r"(?<![A-Za-z0-9_$])\$ ?\d"), True),
+    (MARKER_WORD, re.compile(WS + r"US\$(?! ?" + ZERO + ")"), False),
+    (MARKER_WORD, re.compile(WS + r"(?:AU|NZ|CA|A|C)\$ ?(?!" + ZERO + r")\d"), False),
+    (MARKER_WORD, re.compile(r"(?<![A-Za-z0-9_$])\$ ?(?!" + ZERO + r")\d"), True),
 )
 SPEND = (
     _word("credits"), _word("paid API"), *MARKER, _word("budget"), _word("billable"), _word("API cost"),

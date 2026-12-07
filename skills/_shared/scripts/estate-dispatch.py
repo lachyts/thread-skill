@@ -174,7 +174,12 @@ plan --rank R --scan S [--decided SLUG]... [--unparked NOTE]... [--signed SLUG].
   --decided says (ADR 0077): each rank row whose raised[] holds why `doubt` has its note (the vault joined to its
   `note`) read through ER.drop_answer, and a recorded Drop it dated the rank's `today` (this pass's answer; an older one
   is a past pass's, which a doubt he never reached this pass does not repeat) takes it out of decided; it is never a
-  member, undecided or held, and is listed once in dropped[]. A note that cannot be read leaves the row as it is. A member is scheduled when it is decided and every
+  member, undecided or held, and is listed once in dropped[]. A note that cannot be read leaves the row as it is. An
+  answer that defers is no decision either (p63-3, Plan.waits_of): a decided task (a big project's aside) whose latest
+  recorded answer to one of its rank decisions opens with a DEFER_RE word (`wait`, `hold`, `not yet`, `not now`,
+  `later`, `defer`), an offered option or his own words alike, is taken out of decided, whatever --decided says, so it
+  is in no run and holds its dependants as an undecided task does; it is never listed undecided, and is listed once in
+  waits[] with WAIT_WHY. A member is scheduled when it is decided and every
   hold on it clears: a One call or Grill hold when the dependency is decided and clear, a `held` hold when the
   dependency is clear, a `parked` hold when the dependency's home is in --unparked (by name or note) and it is clear;
   no other hold ever clears (memo and cycle guard), nor any hold whose dependency is homed big.
@@ -259,7 +264,8 @@ plan --rank R --scan S [--decided SLUG]... [--unparked NOTE]... [--signed SLUG].
   blockedBy (the rank holds that stand, then, for a member the dependencies took, read against the final schedule:
   {slug, why: `dependency not scheduled`} for each needed dependency no entry holds, `dependency dropped` or
   `dependency not found` for each that never lands, or, when none of those is left, {slug, why: `dependency scheduled
-  late`} for each it was held on)}, undecided[] {slug, run, grade}, sessionLane[] {slug, home, grade} (small homes
+  late`} for each it was held on)}, undecided[] {slug, run, grade} (a deferred one left out), waits[] {slug, run,
+  grade, why} (by slug: each task an answer deferred, why WAIT_WHY naming the question and his answer), sessionLane[] {slug, home, grade} (small homes
   only, Drop and dropped rows left out), dropped[] {slug, run} (by slug), pick[] {name, note, own, by, parked, crowned, dueSoon, deadline, ready, decisions, orient, signOffs, heldItems,
   weight, oldest, rollouts[] (its live rollouts' slugs; [] for a small project), signOffRepairs[], link}, pickAsk[],
   pickIndex}.
@@ -290,7 +296,9 @@ sessions --plan P [--wrote PATH]... [--status SLUG=N]... [--open NAME|NOTE|LABEL
   stem; a name two entries share opens both); PICK_NONE or a NONE_WORDS answer opens nothing, and any other that
   matches no entry is exit 2. --typed: his typed words, split on `,`, `;` and line breaks; each piece is tried whole,
   and only then split on " and " (so "Morning and Weekly Commands" still matches); a none word opens nothing, a match
-  opens its project, and the rest are listed in unmatched[], in order, never an exit 2. An opened project's live
+  opens its project, and the rest are listed in unmatched[], in order, never an exit 2. Each piece and part is read
+  as it stands first, then with its lead-in and tail cut (typed_name, p63-3: "Also open Chorus", "and Chorus", "open
+  Chorus too"), matched by the same pick_hits rules a bare name gets. An opened project's live
   rollouts get their allow-list items.
   Orient items: one per opened pick entry, in pick order, prompt `/thread:orient [[<link>]]`, with one more line per
   --wrote note whose `projects:` resolves to that project, naming it, one SIGN_OFF_LINE per repair item of its own
@@ -593,6 +601,10 @@ SMALL = {"own": False, "by": None, "repo": None}
 PICK_MAX = 3
 PICK_NONE = "Not now"
 NONE_WORDS = ("none", "not now", "nothing", "no", "neither", "skip")
+# A typed piece's lead-in and tail around a project's name (p63-3): "Also open X", "and X", "open X too". typed_name cuts
+# them, and a piece is read so only once its whole words named no project.
+TYPED_LEAD = re.compile(r"^(?:(?:and|also|plus|then|please|and also)\s+)*(?:open\s+)?", re.I)
+TYPED_TAIL = re.compile(r"\s+(?:too|as well|also)$", re.I)
 PICK_QUESTION = ("Which projects should open their own session now? Each one orients there, asks its own decisions and "
                  "schedules its own rollout; the whole ranked list is printed above, and you can type any project on it.")
 PICK_NONE_DESCRIPTION = "Opens nothing: each project waits for the next pass's pick list"
@@ -610,6 +622,12 @@ SIGN_OFF_LINE = ("orient-all is starting /thread:repair [[{rollout}]] beside thi
 DECISIONS_HEADING = "## Decisions (asked ahead {date})"
 RULING_LINE = "- {stamp} orient ruling: {fork} → {answer}"
 DECISION_BULLET = "- {question} → {answer} (asked at /thread:{by}; recommended: {recommended})"
+# A recorded answer that defers its task rather than deciding it (p63-3): it opens, in any case, with `wait`, `hold`,
+# `not yet`, `not now`, `later` or `defer` as a whole word, an option the grader offered ("Wait") or his own words
+# ("Wait for the verdict") alike. plan leaves its task out of every run, in waits[] with WAIT_WHY.
+DEFER_RE = re.compile(r"(?:wait(?:ing)?|hold(?:ing)?|not\s+yet|not\s+now|later|defer(?:red|ring)?)(?![A-Za-z0-9_])", re.I)
+DECISION_TRAIL = re.compile(r" \(asked at /thread:[^;()]*; recommended: .*\)$")
+WAIT_WHY = "your answer defers it: {question} → {answer}"
 RECORD_BY = ("orient-all", "schedule")
 # A call made for Lachy, never asked (ADR 0054 d3): its own heading, never `## Decisions`, so no reader of a recorded
 # human decision takes it for one (tests/contracts/question-gate.test.mjs q4).
@@ -990,6 +1008,15 @@ def pick_hits(pick, labels, word):
     if note is not None:
         return [e for e in pick if e["note"] == note]
     return [e for e in pick if pick_match(e, word)]
+
+
+def typed_name(piece):
+    """A typed piece with its lead-in (TYPED_LEAD: `also`, `and`, `plus`, `then`, `please`, then an optional `open`) and
+    its tail (TYPED_TAIL: `too`, `as well`, `also`) cut, trailing sentence marks first, or None when nothing is cut or
+    nothing is left: "Also open Chorus", "and Chorus" and "open Chorus too." each read "Chorus"."""
+    s = str(piece or "").strip().rstrip(".!?").strip()
+    t = TYPED_TAIL.sub("", TYPED_LEAD.sub("", s, count=1), count=1).strip()
+    return t if t and t != s else None
 
 
 def none_word(word):
@@ -1495,6 +1522,9 @@ class Plan:
         for t in self.scan["tasks"]:
             if isinstance(t, dict) and isinstance(t.get("slug"), str):
                 self.open.setdefault(t["slug"].lower(), t)
+        # An answer that defers (p63-3): its task is undecided, listed once in waits[], never in a run.
+        self.waits = self.waits_of()
+        self.decided -= set(self.waits)
 
     def index(self):
         if self._index is None:
@@ -1517,6 +1547,48 @@ class Plan:
                 continue
             if got == (self.M.ER.DROP_OPTIONS[0], today):
                 out.add(slug)
+        return out
+
+    def waits_of(self):
+        """{slug: why} for each decided task whose latest recorded answer to one of its rank decisions defers
+        (DEFER_RE), why WAIT_WHY over the first such. Only a decided task with decisions[] is read: its note (the vault
+        joined to its rank row's `note`), each decision's latest `- <question> → <answer>` bullet under any `## Decisions
+        (asked ahead <date>)` heading, outside fences and below the frontmatter, the question folded and a leading link
+        to its own task cut as record writes it, the answer with record's ` (asked at …; recommended: …)` trail cut. A
+        note that cannot be read, or a decision with no bullet, defers nothing (Pre-flight's unrecorded check holds the
+        rest). A big project's task is never read: its own session asks and schedules it."""
+        out, asked = {}, DECISIONS_HEADING.split("{date}")[0]
+        for slug in sorted(self.decided):
+            if self.big_task(slug):  # its own session asks and schedules it (ADR 0061): --decided changes nothing of it
+                continue
+            t = self.rows.get(slug) or {}
+            decisions = [d for d in t.get("decisions") or [] if isinstance(d, dict) and isinstance(d.get("question"), str)]
+            if not decisions or not isinstance(t.get("note"), str):
+                continue
+            try:
+                with open(os.path.join(self.vroot, *t["note"].split("/")), encoding="utf-8") as f:
+                    lines = f.read().splitlines()
+            except (OSError, ValueError):
+                continue
+            body, bullets, fence, heading = 0, [], False, ""
+            if lines and lines[0].strip() == "---":
+                body = next((i + 1 for i in range(1, len(lines)) if lines[i].strip() == "---"), len(lines))
+            for ln in lines[body:]:
+                if FENCE.match(ln):
+                    fence = not fence
+                elif not fence and ln.startswith("## "):
+                    heading = ln.strip()
+                elif not fence and heading.startswith(asked):
+                    bullets.append(fold(ln))
+            name = os.path.basename(t["note"])[:-3]
+            for d in decisions:
+                q = without_self_link(fold(d["question"]), name, self.M.ER.slug_key)
+                lead = "- %s → " % q
+                got = [b[len(lead):] for b in bullets if b.startswith(lead)]
+                answer = DECISION_TRAIL.sub("", got[-1]).strip() if got else ""
+                if answer and DEFER_RE.match(answer):
+                    out[slug] = WAIT_WHY.format(question=q, answer=answer)
+                    break
         return out
 
     def vault(self):
@@ -1788,7 +1860,9 @@ class Plan:
                                     for h in t.get("blockedBy") or [] if not self.clear_one(h)]
                       + (dep_holds(s) if s in gone else [])} for s, t in sorted(held.items())],
             "undecided": [{"slug": s, "run": run_of.get(s), "grade": t.get("grade")}
-                          for s, t in sorted(undecided.items())],
+                          for s, t in sorted(undecided.items()) if s not in self.waits],
+            "waits": [{"slug": s, "run": run_of.get(s), "grade": self.rows[s].get("grade"), "why": why}
+                      for s, why in sorted(self.waits.items())],
             "sessionLane": [{"slug": t["slug"], "home": t.get("home"), "grade": t.get("grade")}
                             for t in sorted(self.rows.values(), key=lambda t: t["slug"])
                             if t.get("shape") == "session" and t.get("grade") not in ("Orient", "Drop")
@@ -2016,18 +2090,20 @@ def cmd_sessions(args):
         if not got:
             fail(2, "--open %s: no project on the plan's pick list is named so" % raw)
         opened |= {e["note"] for e in got}
+    # A piece names a project whole, or after its lead-in and tail are cut (typed_name), by the same rules either way.
+    named = lambda word: hits(word) or (hits(typed_name(word)) if typed_name(word) else [])  # noqa: E731
     for raw in args.typed or []:  # his typed words: each piece whole first, then split on " and "
         for piece in (x.strip() for x in re.split(r"[,;\r\n]+", raw)):
             if not piece or none_word(piece):
                 continue
-            got = hits(piece)
+            got = named(piece)
             if got:
                 opened |= {e["note"] for e in got}
                 continue
             for part in (x.strip() for x in re.split(r"\s+and\s+", piece, flags=re.I)):
                 if not part or none_word(part):
                     continue
-                got = hits(part)
+                got = named(part)
                 if got:
                     opened |= {e["note"] for e in got}
                 elif part not in unmatched:
