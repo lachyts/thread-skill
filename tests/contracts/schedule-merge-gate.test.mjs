@@ -13,7 +13,10 @@
 //   the run_record and reconcile docstrings (the one cause both readers take, _merge_task_cause), CONTEXT.md's
 //   **Merge gate** entry and the ADR;
 // - merge-gate.py names no tool, and no touched file writes the possessive `giflab's ADR` (refs rule A would resolve
-//   it against this repo's ADR of that number).
+//   it against this repo's ADR of that number);
+// - step 6's *Repo check* (ADR 0080 d6, p47-16): its call reads the tasks dir, it lists every change not yet restored
+//   (a dismissed one's included) before any gh read, and on exit 8 those lines are carried before the not-read line;
+//   schedule's Scope, its Don't on git and step 8's `Repo check:` line say the same.
 //
 // One pure function, check(files), over { key: text }: the real files and the controls run through it, and each
 // control mutates one real entry in memory and must fail with exactly its rule. Reads files only.
@@ -51,6 +54,14 @@ const COVERED = '`merge gate: <compared contexts>, covered by the verifier`'
 const ONLY = '"covered" names only compared contexts'
 const SWITCHED = '`verifier switched: <old> → <new>: the merge gate runs <classes> <old> skips (decided: the repo\'s declared Verifier:, ADR 0068)`'
 const STEPS = 'The switched command is the verifier from here on: steps 2.6, 2.9, 6 and 8'
+// Step 6's repo check (ADR 0080 d6, p47-16): the lines no exit may drop.
+const RC_CALL = "merge-settings.py check --note ~/repos/obsidian/Work/Tasks/<this-slug>.md --repo <§ 0's resolved repo path> --tasks-dir ~/repos/obsidian/Work/Tasks`"
+const RC_LISTS = "It first lists every merge setting changed under ADR 0080 on this repo and not yet restored, a dismissed row's included, " +
+  'read from every task note and rollout note under the tasks dir, `Archive/` included, before any gh read'
+const RC_EXIT8 = 'Exit 8: carry its `repo check: merge setting changed for you on …, not restored` lines first, then `Repo check: not read (<why>)`.'
+const RC_SCOPE = 'which reads `git config --get remote.origin.url` and every task note and rollout note under `Work/Tasks/`, `Archive/` included, read-only'
+const RC_DONT = "whose `git config` read, `gh api` reads and read of every task note under `Work/Tasks/`, `Archive/` included, are read-only"
+const RC_STEP8 = '# or: its not-restored lines, then Repo check: not read (<why>)'
 // The tools a "tool list" would hold: step 2.5 and merge-gate.py name none of them (whole words).
 const TOOLS = /\b(?:ruff|black|flake8|mypy|pyright|eslint|prettier|tsc)\b/i
 // question-gate.test.mjs's PLAIN_ASK: the plain-text ask phrasings.
@@ -132,6 +143,9 @@ function check(f) {
   const v = block.findIndex((l) => l === "Verifier: <detected command, or step 2.5's switched one>")
   need('step8', v >= 0 && (block[v + 1] ?? '').startsWith("Merge gate: <step 2.5's statement>") &&
     (block[v + 1] ?? '').includes('`verifier switched: …`'))
+  const repoCheck = slice(section(f.schedule, /^### 6\. /), /^\*\*Repo check \(ADR 0080 d6\)\.\*\*/, /^\s*$/) ?? ''
+  need('repo-check', all(repoCheck, [RC_CALL, RC_LISTS, RC_EXIT8]) && has(scope, RC_SCOPE) && has(noGit, RC_DONT) &&
+    block.some((l) => l.startsWith("Repo check: <step 6's check lines") && l.includes(RC_STEP8)))
   const reg = section(f.schedule, /^### Merge-gate regression \(step 2\.5\)$/) ?? ''
   need('verification', all(reg, ['1. A repo whose required check runs a lint job, with a tests-only declared `Verifier:`: statement (4)',
     'in the confirm batch and in step 8\'s `Merge gate:` line. Nothing is asked and the run goes on',
@@ -213,6 +227,15 @@ test('control: schedule\'s Scope, Don\'ts, confirm batch, step 6, step 8 and § 
   only(edit('schedule', "Merge gate: <step 2.5's statement>", "Gate: <step 2.5's statement>"), 'step8', 'no Merge gate line')
   only(edit('schedule', '`merge gate: not read (1 required contexts unread: …)`, never covered', '`merge gate: not read (…)`'), 'verification', 'case 5 loosened')
   only(edit('schedule', ' and never say "covered" for a context that is not compared', ''), 'donts', 'covered allowed')
+})
+
+test('control: step 6\'s repo check without the tasks dir, the dismissed rows, the exit-8 carry, or its Scope, Don\'t and step 8 lines fails repo-check', () => {
+  only(edit('schedule', "<§ 0's resolved repo path> --tasks-dir ~/repos/obsidian/Work/Tasks`", "<§ 0's resolved repo path>`"), 'repo-check', 'no tasks dir')
+  only(edit('schedule', ", a dismissed row's included", ''), 'repo-check', 'dismissed rows dropped')
+  only(edit('schedule', RC_EXIT8, 'Exit 8: `Repo check: not read (<why>)`.'), 'repo-check', 'exit 8 drops the not-restored lines')
+  only(edit('schedule', 'every task note and rollout note under `Work/Tasks/`, `Archive/` included, read-only, and ', ''), 'repo-check', 'Scope silent')
+  only(edit('schedule', ' and read of every task note under `Work/Tasks/`, `Archive/` included,', ''), 'repo-check', "the Don't silent")
+  only(edit('schedule', RC_STEP8, '# or: Repo check: not read (<why>)'), 'repo-check', 'step 8 drops them')
 })
 
 test('control: execute, reflect, the records, CONTEXT.md and the ADR each fail their rule', () => {

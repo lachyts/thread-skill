@@ -16443,7 +16443,9 @@ def _same_stop(note) -> bool:
 #   - <stamp> restored <id> and <stamp> dismissed <id>   Lachy's word on a change (/thread:repair 3i).
 # Writers: merge-settings.py writes every row but `re-entered`, which only _hand_back_note writes; both go through
 # _append_settings_rows (Note.apply), never append_line, whose dedupe would drop a second change's identical indented
-# line. Readers: _settings_block (the verdict, `free`'s idempotence, the boundary) and merge-settings.py `rows`.
+# line. Readers: _settings_block (the verdict, `free`'s idempotence, the boundary) and _settings_open_rows, the one list
+# reader (p47-16): merge-settings.py `rows` and `check`'s not-restored listing, and unfinished-rollout.py `needs-you`'s
+# `merge-setting` items, each over the notes _settings_notes picks.
 MERGE_SETTINGS_SECTION = "## Merge settings"
 SETTINGS_ROW_RE = re.compile(r"^- (\S+) (changing|changed|void|cleared|left|tried|re-entered|restored|dismissed)\b ?(.*)$")
 SETTINGS_SUB_RE = re.compile(r"^\s+([0-9a-f]{12}) (before|after|undo): (.*)$")
@@ -16535,6 +16537,65 @@ def _settings_rows(note):
                 row["cause"], row["why"] = cause, text
         rows.append(row)
     return rows
+
+
+def _settings_rollout_note(note):
+    """Whether a note is a rollout note (`protocol_version:` and no `rollout:`), whose own rows are the repo check's."""
+    return note.get("rollout") is None and note.get("protocol_version") is not None
+
+
+def _settings_record_of(path, note):
+    """The Run record a note's rows belong to: a task note's `rollout:`, or a rollout note's own slug (check's rows)."""
+    return path.stem if _settings_rollout_note(note) else _note_rollout(note)
+
+
+def _settings_open_rows(path, note, unrestored=False):
+    """The changed-for-you rows of one note, in note order: each `changing` row with an id that is neither restored nor
+    void, `changed` once its `changed` row is there, else `unconfirmed` (a write never read back); a dismissed one only
+    with `unrestored`. Each row: {task, id, state, stamp, source, repo, branch, ruleset, change, context, newContext,
+    before, after, undo, note (the path, a string), rollout (_settings_record_of, or None)}. `cleared`, `left` and
+    `tried` rows are no change and are never listed."""
+    rows = _settings_rows(note)
+    rollout = _settings_record_of(path, note) or None
+    out = []
+    for r in rows:
+        if r["verb"] != "changing" or not r["id"]:
+            continue
+        verbs = {x["verb"] for x in rows if x["id"] == r["id"] and x["verb"] != "changing"}
+        if "restored" in verbs or "void" in verbs:
+            continue
+        if "dismissed" in verbs:
+            if not unrestored:
+                continue
+            state = "dismissed"
+        else:
+            state = "changed" if "changed" in verbs else "unconfirmed"
+        out.append({"task": path.stem, "id": r["id"], "state": state, "stamp": r["stamp"], "source": r["source"],
+                    "repo": r["repo"], "branch": r["branch"], "ruleset": int(r["ruleset"]) if r["ruleset"] else None,
+                    "change": r["text"].split(": ", 2)[-1] if r["text"] else "", "context": r["context"],
+                    "newContext": r["newContext"], "before": r["before"], "after": r["after"], "undo": r["undo"],
+                    "note": str(path), "rollout": rollout})
+    return out
+
+
+def _settings_notes(paths, tasks_dir):
+    """The notes the changed-for-you rows are read from (p47-16): of `paths` (sorted here), those _note_place puts at
+    `root`, `archive` or `rollouts`, so a row outlives its rollout once its task note or rollout note is archived. One
+    per case-folded stem: the root copy when there is one, else the first in path order. The choice is by path alone, so
+    a root copy shadows an archived one even when it holds no section (the root copy is the live note); a path whose
+    place is None (any other subdirectory) is never read and never shadows. Root notes first, then the rest in path
+    order."""
+    chosen = {}
+    for path in sorted(paths):
+        place = _note_place(path, tasks_dir)
+        if place is None:
+            continue
+        key = Path(path).stem.casefold()
+        prev = chosen.get(key)
+        if prev is None or (prev[1] != "root" and place == "root"):
+            chosen[key] = (path, place)
+    picked = sorted(chosen.values(), key=lambda e: (e[1] != "root", e[0]))
+    return [p for p, _place in picked]
 
 
 def _settings_block(note):

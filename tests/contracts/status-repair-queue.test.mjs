@@ -1622,9 +1622,11 @@ function check({ status, repair, execute, fx }) {
     statusWhy !== allowedStatus || repairWhy !== [...r2intro.matchAll(/autoRetryWhy/g)].length) fails.push('human-fix-cited')
 
   // settings-block (ADR 0080): repair § 2's **settings block** row runs merge-settings.py free with no ask (d5), under no
-  // pause, its exit 3 going to **at Integration**'s ask; § 3i restores or dismisses only on Lachy's word; a Don't keeps
-  // every other change of a merge setting out; status's Set aside line names a pending repair, a change and a clear
-  // (no setting changed), and repair tells Lachy with `free`'s own line, a cleared one naming no undo.
+  // pause, its exit 3 going to **at Integration**'s ask; § 3i restores or dismisses only on Lachy's word, each command
+  // naming the tasks dir (so the guard finds an archived task note's rollout, p47-16), and runs for a done or archived
+  // rollout's row too; a Don't keeps every other change of a merge setting out; status's Set aside line names a pending
+  // repair, a change and a clear (no setting changed), and repair tells Lachy with `free`'s own line, a cleared one
+  // naming no undo.
   const setRow = cls['settings block'] ?? ''
   const rep3i = labelled(r3raw, '3i')
   if (!setRow.includes('`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/merge-settings.py free --note <task note> --repo <repoPath>` with no ask (ADR 0080 d5)') ||
@@ -1633,7 +1635,9 @@ function check({ status, repair, execute, fx }) {
     !setRow.includes("exit 3: it reads H13 (`change the merge setting, hand back or defer`), so **at Integration**'s ask follows") ||
     !setRow.includes("tell Lachy afterwards with `free`'s own line: a change names its undo, and `cleared, no setting changed` names none (nothing changed)") ||
     !rep3i.includes("On Lachy's word only, and never on a guess") ||
-    !rep3i.includes('merge-settings.py restore --note <task note> --id <id>') || !rep3i.includes('merge-settings.py dismiss --note <task note> --id <id>') ||
+    !rep3i.includes('merge-settings.py restore --note <task note> --id <id> --tasks-dir ~/repos/obsidian/Work/Tasks') ||
+    !rep3i.includes('merge-settings.py dismiss --note <task note> --id <id> --tasks-dir ~/repos/obsidian/Work/Tasks') ||
+    !rep3i.includes("Neither re-enters a task, so 3i runs for a done or archived rollout's row too.") ||
     !collapse(raw(repair, /^## Don'ts/)).includes("Don't change a merge or CI setting except through `merge-settings.py`;") ||
     !collapse(sb).includes('`settings repair pending (retries at <autoRetryAfter>)`') ||
     !collapse(sb).includes('`merge setting changed for you on <changedAt>`') ||
@@ -2508,6 +2512,11 @@ test('control: a settings block row that asks first, runs another command or run
 })
 test('control: 3i without his word, or status without its forms, fails settings-block', () => {
   only(rp("On Lachy's word only, and never on a guess:", 'When the lead judges it:'), 'settings-block', '3i not on his word')
+  only(rp('restore --note <task note> --id <id> --tasks-dir ~/repos/obsidian/Work/Tasks', 'restore --note <task note> --id <id>'),
+    'settings-block', '3i restore without the tasks dir')
+  only(rp('dismiss --note <task note> --id <id> --tasks-dir ~/repos/obsidian/Work/Tasks', 'dismiss --note <task note> --id <id>'),
+    'settings-block', '3i dismiss without the tasks dir')
+  only(rp(", so 3i runs for a done or archived rollout's row too.", '.'), 'settings-block', '3i silent on an archived rollout')
   only(rp("- **Don't change a merge or CI setting except through `merge-settings.py`;**", "- **Do change merge settings as needed;**"), 'settings-block', "no Don't")
   only(st('`settings repair pending (retries at <autoRetryAfter>)`', '`pending`'), 'settings-block', 'status pending form')
   only(st('`merge setting changed for you on <changedAt>`', '`changed`'), 'settings-block', 'status changed form')

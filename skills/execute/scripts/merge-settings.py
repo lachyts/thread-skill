@@ -7,6 +7,7 @@
     python3 … merge-settings.py dismiss --note <task note> --id <id> [--now <stamp>] [--tasks-dir <dir>]
     python3 … merge-settings.py rows (--tasks-dir <dir> [--rollout <slug>] | --note <task note>) [--unrestored]
     python3 … merge-settings.py check --note <rollout note> --repo <repoPath> [--gh-bin gh] [--now <stamp>]
+        [--tasks-dir <dir>]
 
 The one script that changes a repo's merge settings (ADR 0080 d4): the lead (execute § 4.5 step 1.2's *Settings
 repair*), /thread:repair's **settings block** row and the Companion's Upkeep (through /thread:repair) run it, and
@@ -150,16 +151,29 @@ and `restored X` appended with a `setting-restored` line (exit 0); any other liv
 printed, nothing written. `dismiss --id X` (guarded): `dismissed X` and a `setting-dismissed` line; the
 `setting-changed` line stays. Both exit 0 when X already is. `rows` (read-only, never guarded): one JSON line, {rows:
 […]}, every open `changed` row (neither restored nor dismissed) and every dangling `changing` row (`unconfirmed`), each
-with its task, change, before, after and undo; --unrestored adds dismissed ones. `cleared` and `void` rows are never
-listed. A note's rows belong to its `rollout:`, or, on a rollout note (`protocol_version:` and no `rollout:`), to the
-rollout itself: `check` writes there, `rows --rollout` lists them, `restore` and `dismiss` record in its Run record, and
-the Engine snapshot guard of every guarded verb reads that rollout note itself (guard_task reads a task note's rollout).
-`rows --tasks-dir` reads every note directly in the dir and every rollout note in its Archive/Rollouts/, where a
-finished rollout's note moves, so a repo check's row outlives its rollout as a task note's does.
+with its task, change, before, after and undo, `note` (the path of the note it is on) and `rollout` (the rollout it
+belongs to, or null); --unrestored adds dismissed ones. `cleared` and `void` rows are never listed. Its one reader is
+reconcile-rollout.py's _settings_open_rows, which unfinished-rollout.py `needs-you` shares. A note's rows belong to its
+`rollout:`, or, on a rollout note (`protocol_version:` and no `rollout:`), to the rollout itself: `check` writes there,
+`rows --rollout` lists them, `restore` and `dismiss` record in its Run record, and the Engine snapshot guard of every
+guarded verb reads that rollout note itself (guard_task reads a task note's rollout; with no --tasks-dir, a note under
+an `Archive` folder is looked up again from the tasks dir that folder sits in, so an archived task note's rollout is
+found). `rows --tasks-dir` reads every note directly in the dir and every note under its Archive/ (Archive/Rollouts/,
+where a finished rollout's note moves, and the archived task notes), one per name, a root copy before an archived one
+(reconcile-rollout.py's _settings_notes), so a row outlives its rollout and its task's archiving. A note that cannot be
+read, is not UTF-8 or has no frontmatter is skipped.
 
 `check` (the repo check, ADR 0080 d6, p51-5): before the first Slot, schedule step 6 runs it on the rollout note it just
 wrote, so a required job that cannot run is freed or listed before any task waits on it at Integration. A note with a
 `rollout:` or no `protocol_version:` is refused (exit 2), and the Engine snapshot guard reads the note itself.
+  0. What is not restored (p47-16), once the origin is read and before any gh read: every row `rows --tasks-dir
+     --unrestored` reads (open, unconfirmed and dismissed) whose repo is the origin's, case folded, from --tasks-dir,
+     else the rollout note's folder (a folder that is not there lists nothing), one line each: `repo check: merge
+     setting changed for you on <o/r>@<branch>, not restored ([[<note>]], <changed|dismissed|unconfirmed>, <stamp>):
+     <source>[ ruleset <id>]: <change>; undo: <undo>`. It runs before `_check_free`, so a change this run makes is
+     printed once, by its own line. Then, in order: gh missing, `repo check: not read (gh not found (…))`; no GitHub
+     origin, `repo check: not read (no GitHub origin in …)`, listing nothing; each exit 8. The listing never changes
+     the exit.
   1. The reads, read-only and needing no admin rights: repos/<o>/<r> (its default branch <b>), branches/<b> and
      rules/branches/<b>?per_page=100 (merge-gate.py's _from_branch and _from_rules; the plan's no-rulesets 403 is an
      empty list, as merge-gate.py's plan_has_no_rulesets reads it), then, when a required context has no app id or
@@ -1387,7 +1401,7 @@ def cmd_check(args):
     except (OSError, ValueError) as e:
         print("ERROR: merge-settings check: cannot read %s: %s" % (path, e), file=sys.stderr)
         return 2
-    if not _rollout_note(note):
+    if not rr._settings_rollout_note(note):
         print("ERROR: merge-settings check: %s is no rollout note (no protocol_version:, or a rollout: of its own)" % path,
               file=sys.stderr)
         return 2
@@ -1395,9 +1409,11 @@ def cmd_check(args):
     def not_read(why):
         print("repo check: not read (%s)" % " ".join(str(why).split()))
         return 8
+    repo = _origin(args.repo)
+    if repo is not None:   # before any gh read and before _check_free, so this run's own change is never listed twice
+        _not_restored(Path(os.path.expanduser(args.tasks_dir)) if args.tasks_dir else path.parent, repo)
     if shutil.which(args.gh_bin) is None:
         return not_read("gh not found (%s)" % args.gh_bin)
-    repo = _origin(args.repo)
     if repo is None:
         return not_read("no GitHub origin in %s" % args.repo)
     try:
@@ -1427,6 +1443,22 @@ def cmd_check(args):
         print("repo check: nothing found on %s@%s (%d required checks against %d recent workflow runs)" % (
             repo, branch, len(required), nruns))
     return rc
+
+
+def _not_restored(d, repo):
+    """Check's first lines (ADR 0080 d6, p47-16): every change under ADR 0080 on `repo` not yet restored, a dismissed
+    and an unconfirmed one included, read by _dir_rows from every note under the tasks dir `d` (a folder that is not
+    there lists nothing). Each row's repo is matched case-folded; a row whose head does not parse names no repo and is
+    skipped. Printing only: the listing never changes check's exit."""
+    if not d.is_dir():
+        return
+    q = lambda v: "?" if v is None or v == "" else v   # noqa: E731
+    for r in _dir_rows(d, None, True):
+        if (r["repo"] or "").casefold() != repo.casefold():
+            continue
+        print("repo check: merge setting changed for you on %s@%s, not restored ([[%s]], %s, %s): %s%s: %s; undo: %s"
+              % (r["repo"], q(r["branch"]), r["task"], r["state"], q(r["stamp"]), q(r["source"]),
+                 " ruleset %d" % r["ruleset"] if r["ruleset"] is not None else "", q(r["change"]), q(r["undo"])))
 
 
 def _check_free(run, labels):
@@ -1472,16 +1504,6 @@ def _check_free(run, labels):
 
 
 # ---- restore, dismiss, rows ------------------------------------------------------------------------------------------
-
-def _rollout_note(note):
-    """Whether a note is a rollout note (`protocol_version:` and no `rollout:`), whose own rows are check's."""
-    return note.get("rollout") is None and note.get("protocol_version") is not None
-
-
-def _record_of(path, note):
-    """The Run record a note's rows belong to: a task note's `rollout:`, or a rollout note's own slug (check's rows)."""
-    return path.stem if _rollout_note(note) else rr._note_rollout(note)
-
 
 def _find(note, rid):
     rows = rr._settings_rows(note)
@@ -1533,7 +1555,7 @@ def cmd_restore(args):
         note = rr.Note(path)
         _row(note, now, "restored %s" % args.id)
         _save(note)
-        rollout = _record_of(path, note)
+        rollout = rr._settings_record_of(path, note)
         if rollout:
             rr._event(rollout, "setting-restored", path.stem.lower(), {"id": args.id}, ts=now.isoformat())
     print("[[%s]]: restored %s" % (path.stem, args.id))
@@ -1557,32 +1579,32 @@ def cmd_dismiss(args):
         return 0
     _row(note, now, "dismissed %s" % args.id)
     _save(note)
-    rollout = _record_of(path, note)
+    rollout = rr._settings_record_of(path, note)
     if rollout:
         rr._event(rollout, "setting-dismissed", path.stem.lower(), {"id": args.id}, ts=now.isoformat())
     print("[[%s]]: dismissed %s: the change stays, its Run record line kept" % (path.stem, args.id))
     return 0
 
 
-def _open_rows(path, note, unrestored):
-    rows = rr._settings_rows(note)
+def _dir_rows(d, want, unrestored):
+    """The changed-for-you rows of every note rr._settings_notes picks under the tasks dir `d` (its root and all of
+    Archive/, a root copy first), `want` (a lower-cased rollout slug, or None) keeping only that rollout's. A note that
+    cannot be read, is not UTF-8 or has no frontmatter is skipped; a cheap text test skips one with no section."""
     out = []
-    for r in rows:
-        if r["verb"] != "changing" or not r["id"]:
+    for path in rr._settings_notes(sorted(d.rglob("*.md")), d):
+        try:
+            text = path.read_text()
+        except (OSError, ValueError):
             continue
-        verbs = {x["verb"] for x in rows if x["id"] == r["id"] and x["verb"] != "changing"}
-        if "restored" in verbs or "void" in verbs:
+        if "\n" + rr.MERGE_SETTINGS_SECTION not in text:
             continue
-        if "dismissed" in verbs:
-            if not unrestored:
-                continue
-            state = "dismissed"
-        else:
-            state = "changed" if "changed" in verbs else "unconfirmed"
-        out.append({"task": path.stem, "id": r["id"], "state": state, "stamp": r["stamp"], "source": r["source"],
-                    "repo": r["repo"], "branch": r["branch"], "ruleset": int(r["ruleset"]) if r["ruleset"] else None,
-                    "change": r["text"].split(": ", 2)[-1] if r["text"] else "", "context": r["context"],
-                    "newContext": r["newContext"], "before": r["before"], "after": r["after"], "undo": r["undo"]})
+        try:
+            note = rr.Note(path, text)
+        except ValueError:
+            continue
+        if want and (rr._settings_record_of(path, note) or "").lower() != want:
+            continue
+        out += rr._settings_open_rows(path, note, unrestored)
     return out
 
 
@@ -1591,7 +1613,7 @@ def cmd_rows(args):
     if args.note:
         path = Path(os.path.expanduser(args.note))
         try:
-            out = _open_rows(path, rr.Note(path), args.unrestored)
+            out = rr._settings_open_rows(path, rr.Note(path), args.unrestored)
         except (OSError, ValueError) as e:
             print("ERROR: merge-settings rows: cannot read %s: %s" % (path, e), file=sys.stderr)
             return 2
@@ -1604,20 +1626,7 @@ def cmd_rows(args):
         if args.rollout:   # a slug, a wikilink or the rollout note's path
             want = (Path(args.rollout).stem if args.rollout.endswith(".md")
                     else rr._wikilink_slug(args.rollout) or args.rollout).lower()
-        for path in sorted(d.glob("*.md")) + sorted((d / "Archive" / "Rollouts").glob("*.md")):
-            try:
-                text = path.read_text()
-            except OSError:
-                continue
-            if "\n" + rr.MERGE_SETTINGS_SECTION not in text:
-                continue
-            try:
-                note = rr.Note(path, text)
-            except ValueError:
-                continue
-            if want and (_record_of(path, note) or "").lower() != want:
-                continue
-            out += _open_rows(path, note, args.unrestored)
+        out = _dir_rows(d, want, args.unrestored)
     print(json.dumps({"rows": out}, ensure_ascii=False))
     return 0
 
@@ -1626,19 +1635,27 @@ def cmd_rows(args):
 
 def _guard(note, tasks_dir):
     """engine-snapshot.py's guard, loaded from this tree: guard() of the note itself when it is a rollout note (the
-    rows check writes there, and restore and dismiss of them, _rollout_note's test as _record_of's), else guard_task()
-    for its rollout. Its refusal, else None."""
+    rows check writes there, and restore and dismiss of them, rr._settings_rollout_note's test as
+    rr._settings_record_of's), else guard_task() for its rollout, and, with no tasks_dir, once more from the tasks dir
+    an archived note's `Archive` ancestor sits in when the first found no rollout note. Its refusal, else None."""
     try:
         es = _load("thread_engine_snapshot_ms", ROOT / "skills" / "_shared" / "scripts" / "engine-snapshot.py")
     except Exception:  # noqa: BLE001 — only positive evidence refuses
         return None
     try:
-        own = _rollout_note(rr.Note(Path(note)))
+        own = rr._settings_rollout_note(rr.Note(Path(note)))
     except Exception:  # noqa: BLE001 — a note that cannot be read is the verb's own error
         own = False
     if own:
         return es.guard(note, es.ROOT, SCRIPT_REL)
-    return es.guard_task(note, es.ROOT, SCRIPT_REL, tasks_dir)
+    refusal = es.guard_task(note, es.ROOT, SCRIPT_REL, tasks_dir)
+    if refusal is None and not tasks_dir:
+        # an archived task note (Archive/<year>/…) with no --tasks-dir: guard_task looked beside it and found no
+        # rollout note, so look again from the tasks dir its nearest `Archive` ancestor sits in (p47-16)
+        up = next((a for a in Path(os.path.abspath(note)).parents if a.name == "Archive"), None)
+        if up is not None:
+            refusal = es.guard_task(note, es.ROOT, SCRIPT_REL, str(up.parent))
+    return refusal
 
 
 def main(argv=None):

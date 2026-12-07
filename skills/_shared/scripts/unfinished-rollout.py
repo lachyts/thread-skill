@@ -683,13 +683,26 @@ archived rollout's too, or null), `text` the row's, act `try it by hand, then re
 the exact command, `python3 -B <this tree's reconcile-rollout.py> felt-check --task <task> --tasks-dir <the tasks dir
 read> --passed|--failed "<what you saw>"`, shell-quoted: felt-check is guard-exempt, so this tree's copy (at p52-2 or
 later by construction) records it, never the rollout's snapshot. Nothing is pushed or notified.
+Then the changed-for-you rows (p47-16, ADR 0080 d5; execute § 6.5 (i)): one item per open or unconfirmed row of a
+`## Merge settings` section (reconcile-rollout.py _settings_open_rows, `merge-settings.py rows`' one reader; never a
+dismissed, restored or void row), read from every note reconcile-rollout.py _settings_notes picks, the tasks dir's root
+and all of Archive/ (a task note's row outlives its rollout and its archiving, a rollout note's repo-check row its
+rollout), one copy per name, the root's first. Source `merge-setting`, kind `hands-on`, rollout the row's (a task note's
+`rollout:`, a rollout note's own slug, or null), project the note's, task the note's name, `text` `merge setting changed
+for you: <change>`; act `restore or dismiss with /thread:repair [[<rollout>]]` when that rollout is one of the live
+rollout notes read above (repair § 3i), else `restore or dismiss with the command in its detail; …`
+(MERGE_SETTING_ACT: its rollout is done, archived, gone or none). `detail`, one line each: `unconfirmed: its write was
+never read back` (an unconfirmed row only), `→ before: …`, `→ after: …`, `→ undo: …`, then `→ restore: python3 -B
+<this tree's merge-settings.py> restore --note <note> --id <id> --tasks-dir <the tasks dir read>` and `→ dismiss: …`
+the same with `dismiss`, every path absolute and shell-quoted, a value the row does not hold `?`. Restored or
+dismissed, it drops out.
 stdout is one JSON line: {"count": n, "items": [{"kind", "source": gate | set-aside | hold | hand-over | left-out |
-take-out | felt-check, "rollout":
+take-out | felt-check | merge-setting, "rollout":
 <slug> | null, "project", "task": <slug> | null, "text", "act", "detail": <str> | null}], "warns": ["WARN: ...", ...]},
 `project` the task's `projects:` names comma-joined (the rollout's when it has none, `no project` with neither). Items
 run in rollout order (case-folded slug); within a rollout, its gates and set-asides by task, then its hold_until holds
 (the rollout's, then its tasks' by task), then its merge holds by task, then its hand-over; the left-out rows come next, by task, then the
-take-out rows, by task, then the Felt checks, by task. `warns`
+take-out rows, by task, then the Felt checks, by task, then the changed-for-you rows, by task. `warns`
 holds every `WARN:` line, each also on stderr, so a list some note kept partial never reads as all clear, even at
 `"count": 0`. A note that cannot be read (an OSError) is one: _scan raises on the first such note anywhere under the
 tasks dir, Archive included, not only on a rollout's own tasks, so one unrelated unreadable note leaves every live
@@ -779,6 +792,7 @@ from types import SimpleNamespace
 
 DEFAULT_TASKS_DIR = Path(os.path.expanduser("~/repos/obsidian/Work/Tasks"))
 RR_SRC = Path(__file__).resolve().parent.parent.parent / "execute/scripts/reconcile-rollout.py"
+MS_SRC = Path(__file__).resolve().parent.parent.parent / "execute/scripts/merge-settings.py"   # named, never loaded
 SC_SRC = Path(__file__).resolve().parent / "serial-chains.py"
 GI_SRC = Path(__file__).resolve().parent / "gated_inputs.py"
 RUN_RECORD_SRC = Path(__file__).resolve().parent / "run_record.py"
@@ -810,7 +824,9 @@ RR_NAMES = ("Note", "_scan", "_queue_state", "_counts", "_project_root", "_wikil
             # the Lead hand-over (p55-5): `waiting`'s leads, needs-you's hand-over item and the check's state line
             "_handing_over", "_hand_over_open", "_hand_over_opened", "HAND_OVER_UNOPENED_MINUTES",
             # spend-ahead's month line (p60-3)
-            "_settings_module", "_settings_limit", "SPEND_APPROVAL_KEY", "UNTAGGED", "_stamp_value")
+            "_settings_module", "_settings_limit", "SPEND_APPROVAL_KEY", "UNTAGGED", "_stamp_value",
+            # needs-you's changed-for-you rows (p47-16): an older reconcile-rollout.py fails to load, loudly
+            "_settings_notes", "_settings_open_rows", "MERGE_SETTINGS_SECTION")
 SC_NAMES = ("parse_token", "fmt_token", "overlaps", "overlap_pairs", "read_surfaces", "norm_origin", "Git", "repo_parts",
             "checkout_of", "checkouts_of", "read_chain_copies", "rank_tokens", "read_estate_rank")
 GI_NAMES = ("sweep", "body_of", "SPEND", "CREDENTIAL", "IRREVERSIBLE")
@@ -2959,6 +2975,10 @@ LEFT_OUT_SECTION = "## Left out at schedule"
 # A Felt check's act (p52-2, ADR 0081 d3): the verb is guard-exempt, so any root at p52-2 or later records it.
 FELT_ACT = ("try it by hand, then record it: reconcile-rollout.py felt-check from any thread-skill root at p52-2 or later "
             "(never the rollout's snapshot)")
+# A changed-for-you row's act when no live rollout's /thread:repair reaches it (p47-16, ADR 0080 d5): its rollout is
+# done, archived, gone or none, so the detail's own restore and dismiss commands are the way.
+MERGE_SETTING_ACT = ("restore or dismiss with the command in its detail; an engine-snapshot: refusal names the root to "
+                     "re-run it from")
 # legs.md § Preflight's set-aside reason, `preflight: <namespace> did not answer`, as leg.py set-aside writes it: the
 # first line of its Blocker diagnosis run, after its `Set aside by Leg <n> of [[<rollout>]]: ` opening.
 PREFLIGHT_SIGN_IN_RE = re.compile(
@@ -3222,11 +3242,42 @@ def cmd_needs_you(args, rr) -> int:
         items.append(needs_you_item("hands-on", "felt-check", row["rollout"] or None,
                                     project_label(rr, note[1]) if note else "no project", row["slug"], row["text"], FELT_ACT,
                                     detail))
+    items += merge_setting_items(rr, walk, tasks_dir, {p.stem.casefold() for p, _n in live})
     warns = list(dict.fromkeys(warns))
     for w in warns:
         print(w, file=sys.stderr)
     print(json.dumps({"count": len(items), "items": items, "warns": warns}, ensure_ascii=False))
     return 0
+
+
+def merge_setting_items(rr, walk, tasks_dir, live):
+    """needs-you's `merge-setting` items (p47-16, ADR 0080 d5): one per open or unconfirmed changed-for-you row
+    (reconcile-rollout.py's _settings_open_rows, never a dismissed, restored or void one) of every note _settings_notes
+    picks from the walk (the root and all of Archive/, a root copy first), sorted by task, case folded, a note's rows in
+    note order. `live` holds the case-folded slugs of the live rollout notes this list already reads."""
+    q, base = shlex.quote, os.path.abspath(str(tasks_dir))
+    found = []
+    for path in rr._settings_notes(walk.paths, walk.tasks_dir):
+        note = walk.notes.get(path)
+        if note is None or not note.has_heading(rr.MERGE_SETTINGS_SECTION):
+            continue
+        found.append((path, note))
+    out = []
+    for path, note in sorted(found, key=lambda e: e[0].stem.casefold()):
+        for row in rr._settings_open_rows(path, note):
+            v = {k: "?" if row[k] is None or row[k] == "" else str(row[k])
+                 for k in ("id", "before", "after", "undo", "change")}
+            tail = f"--note {q(os.path.abspath(str(path)))} --id {q(v['id'])} --tasks-dir {q(base)}"
+            lines = (["unconfirmed: its write was never read back"] if row["state"] == "unconfirmed" else []) + [
+                f"→ before: {v['before']}", f"→ after: {v['after']}", f"→ undo: {v['undo']}",
+                f"→ restore: python3 -B {q(str(MS_SRC))} restore {tail}",
+                f"→ dismiss: python3 -B {q(str(MS_SRC))} dismiss {tail}"]
+            ro = row["rollout"]
+            act = (f"restore or dismiss with /thread:repair [[{ro}]]" if ro and ro.casefold() in live
+                   else MERGE_SETTING_ACT)
+            out.append(needs_you_item("hands-on", "merge-setting", ro or None, project_label(rr, note), path.stem,
+                                      f"merge setting changed for you: {v['change']}", act, "\n".join(lines)))
+    return out
 
 
 # ---- the month line ahead (p60-3) ---------------------------------------------------------------------------------------

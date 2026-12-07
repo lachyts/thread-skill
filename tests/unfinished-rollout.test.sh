@@ -91,7 +91,10 @@
 #           each drops out once signed, handed back, released or taken; an archived or done rollout never read; an
 #           unreadable note's WARN carried in the JSON's warns (NY12); each limit's own month line (NY13, p48-2);
 #           (NY14, p52-2) a Felt check on a landed task, its rollout archived, and a carried fix's try-again, with the
-#           exact command naming this tree's reconcile-rollout.py and the tasks dir read
+#           exact command naming this tree's reconcile-rollout.py and the tasks dir read; (NY15, p47-16) a merge
+#           setting changed for you, on a live rollout's task, an archived rollout note, an archived task note and a
+#           loose note, never one in another folder: the repair act only for a live rollout, else the exact commands
+#           (run verbatim), dropping out once dismissed or restored
 #   W1-W3   one walk of the vault per check process (p41-2): a resume, a serial and a parallel check each walk the
 #           tasks dir once with the CLI's verdict; _scan over the shared walk keeps its read, and off it walks afresh
 #   J1-J10  this project's running rollout is joined (ADR 0078 d6): the check's `join`, the verb's rows, File-sets,
@@ -3560,6 +3563,54 @@ ok "$(rows)" "$(printf '%s\n%s' \
 ok "$(nyj 'd["items"][0]["detail"]')" "python3 -B $RR felt-check --task u1 --tasks-dir $T --passed|--failed \"<what you saw>\"" \
   "NY14: … its detail is the exact command: this tree's reconcile-rollout.py, the tasks dir read"
 ok "$(nyj 'd["items"][0]["project"]')" "Demo" "NY14: … with its project"
+
+# NY15 (p47-16, ADR 0080 d5): every open changed-for-you row, across every rollout, archived ones included, as one item
+# with its before, after, undo and the exact commands; a dismissed, restored or void row never; a note outside the root
+# and Archive/ never read.
+scen ny15
+msec() {  # msec <path under $T> <id> <context> [<closing verb>…]: a `## Merge settings` section, last in the note
+  local f="$T/$1" id="$2" c="$3" v; shift 3
+  printf '\n## Merge settings\n\n- 2026-11-10T10:00:00+00:00 changing %s ffffffffffff: protection demo/repo@main: removed "%s"\n' "$id" "$c" >> "$f"
+  printf '  %s before: {"b":1}\n  %s after: {"a":1}\n  %s undo: true\n' "$id" "$id" "$id" >> "$f"
+  for v in "$@"; do printf -- '- 2026-11-10T10:00:01+00:00 %s %s\n' "$v" "$id" >> "$f"; done
+}
+msadd() {  # msadd <path under $T> <id> [<closing verb>…]: one more change in the note's last section
+  local f="$T/$1" id="$2" v; shift 2
+  printf -- '- 2026-11-10T10:00:00+00:00 changing %s ffffffffffff: protection demo/repo@main: removed "x"\n  %s before: {}\n  %s after: {}\n  %s undo: true\n' \
+    "$id" "$id" "$id" "$id" >> "$f"
+  for v in "$@"; do printf -- '- 2026-11-10T10:00:01+00:00 %s %s\n' "$v" "$id" >> "$f"; done
+}
+mkro ro-live.md "$R" "$DEMO"; mkt t-live.md ro-live done "$DEMO"; msec t-live.md 111111111111 ci changed
+ST=done mkro Archive/Rollouts/ro-old.md "$R" "$DEMO"; msec Archive/Rollouts/ro-old.md 222222222222 arm changed
+mkt Archive/2026/t-old.md ro-old done "$DEMO"; msec Archive/2026/t-old.md 333333333333 dangling
+msadd Archive/2026/t-old.md 444444444444 changed restored; msadd Archive/2026/t-old.md 555555555555 changed dismissed
+msadd Archive/2026/t-old.md 666666666666 void
+mkt "loose one.md" - done "$DEMO"; msec "loose one.md" 777777777777 lint changed
+mkt Sub/x.md - done "$DEMO"; msec Sub/x.md 888888888888 sub changed
+MSA="restore or dismiss with the command in its detail; an engine-snapshot: refusal names the root to re-run it from"
+ms_items() { nyj '"\n".join("|".join(str(i[k]) for k in ("kind","rollout","project","task","text","act")) for i in d["items"] if i["source"] == "merge-setting")'; }
+ny
+ok "$rc|$(ms_items)" "0|$(printf '%s\n' \
+  "hands-on|None|Demo|loose one|merge setting changed for you: removed \"lint\"|$MSA" \
+  "hands-on|ro-old|Demo|ro-old|merge setting changed for you: removed \"arm\"|$MSA" \
+  "hands-on|ro-live|Demo|t-live|merge setting changed for you: removed \"ci\"|restore or dismiss with /thread:repair [[ro-live]]" \
+  "hands-on|ro-old|Demo|t-old|merge setting changed for you: removed \"dangling\"|$MSA")" \
+  "NY15: four open rows in task order: the repair act only for the live rollout's, the commands for an archived or loose one; never Sub/x, a restored, dismissed or void row"
+ok "$(nyj 'd["count"] == len([i for i in d["items"] if i["source"] == "merge-setting"])')" True "NY15: … and nothing else is listed"
+ok "$(nyj '[i["detail"].split(chr(10))[0] for i in d["items"] if i["task"] == "t-old"][0]')" "unconfirmed: its write was never read back" \
+  "NY15: … an unconfirmed row's detail opens with its unconfirmed line"
+qs() { python3 -c 'import shlex,sys; print(shlex.quote(sys.argv[1]))' "$1"; }
+MSPY="$root/skills/execute/scripts/merge-settings.py"
+TAIL="--note $(qs "$T/loose one.md") --id 777777777777 --tasks-dir $(qs "$T")"
+ok "$(nyj '[i["detail"] for i in d["items"] if i["task"] == "loose one"][0]')" "$(printf '%s\n' '→ before: {"b":1}' '→ after: {"a":1}' '→ undo: true' \
+  "→ restore: python3 -B $(qs "$MSPY") restore $TAIL" "→ dismiss: python3 -B $(qs "$MSPY") dismiss $TAIL")" \
+  "NY15: … its detail: the before, after and undo, then the exact restore and dismiss commands, shell-quoted"
+DISMISS=$(nyj '[i["detail"] for i in d["items"] if i["task"] == "loose one"][0]' | sed -n 's/^→ dismiss: //p')
+(cd "$S" && sh -c "$DISMISS") > "$S.dm" 2>&1
+ok "$?|$(grep -c '^- .* dismissed 777777777777$' "$T/loose one.md")" "0|1" "NY15: the dismiss command run verbatim dismisses the row"
+ny; ok "$(nyj 'len([i for i in d["items"] if i["source"] == "merge-setting"])')" 3 "NY15: … and it drops out"
+printf -- '- 2026-11-11T10:00:00+00:00 restored 111111111111\n' >> "$T/t-live.md"
+ny; ok "$(nyj '[i["task"] for i in d["items"] if i["source"] == "merge-setting"]')" "['ro-old', 't-old']" "NY15: a restored row drops out too"
 
 # ── LH4 (p55-5, ADR 0085 d5): a Lead hand-over's state line and the Project root it keeps. The state goes through the
 # engine's own writers: next at a planted count of 2 drains and stamps paused:. (`waiting`'s `leads` row and
