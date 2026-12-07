@@ -382,13 +382,16 @@ function checkNeedsYou(skill, context = realContext, legs = realLegs, close = re
     fails.push('glossary')
   }
   // changed-for-you (ADR 0080 d5): (i) lists, on every turn, every open row `merge-settings.py rows` reads (a read), its
-  // unconfirmed ones included, worded alike in every session, with its before, after and undo on `→` lines; it stays
-  // open until the setting is restored or the row dismissed, and it is never pushed.
+  // unconfirmed ones included, worded alike in every session, with its before, after and undo on `→` lines; `rows` reads
+  // the root and all of Archive/, and needs-you gathers the same rows across every rollout (p47-16); it stays open until
+  // the setting is restored or the row dismissed, and it is never pushed.
   const kindI = kind(items, '- (i) **A merge setting changed for you**')
   if (!kindI.includes('every row of `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/merge-settings.py rows --tasks-dir <dir> --rollout <rollout-note>` (a read)') ||
     !kindI.includes('its `unconfirmed` ones included') ||
     !kindI.includes('`[[<slug>]] merge setting changed for you: <change>: restore or dismiss with /thread:repair [[<rollout>]]`') ||
     !kindI.includes('`→ before: <its before>`, `→ after: <its after>` and `→ undo: <its undo>` lines under it') ||
+    !kindI.includes("`rows` reads the tasks dir's root and all of `Archive/`, so an archived task note's row stays listed") ||
+    !kindI.includes('`unfinished-rollout.py needs-you` gathers the same rows across every rollout, archived ones included, as `merge-setting` items') ||
     !kindI.includes('stays open until the setting is restored or the row dismissed') ||
     !kindI.includes('it is never pushed (ADR 0075 d2)')) {
     fails.push('changed-for-you')
@@ -685,6 +688,9 @@ test('control: (i) without its rows read, its unconfirmed rows, its text, its un
     '`[[<slug>]] a setting changed`'), 'changed-for-you', 'the item text')
   only(edit(real, ' and `→ undo: <its undo>` lines under it', ' lines under it'), 'changed-for-you', 'no undo line')
   only(edit(real, 'so it stays open until the setting is restored or the row dismissed', 'so it shows once'), 'changed-for-you', 'shown once')
+  only(edit(real, "reads the tasks dir's root and all of `Archive/`", 'reads the tasks dir\'s root'), 'changed-for-you', 'archived task notes unread')
+  only(edit(real, 'gathers the same rows across every rollout, archived ones included, as `merge-setting` items', 'lists nothing of them'),
+    'changed-for-you', 'needs-you silent')
   only(edit(real, ', and it is never pushed (ADR 0075 d2).\n', '.\n'), 'changed-for-you', 'no-push dropped')
 })
 

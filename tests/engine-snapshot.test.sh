@@ -570,6 +570,16 @@ py "$P" skills/execute/scripts/merge-settings.py restore --note "$TASKS/g1.md" -
 refused "merge-settings restore of a rollout note's row" g1
 py "$P" skills/execute/scripts/merge-settings.py dismiss --note "$TASKS/g1.md" --id aaaaaaaaaaaa --tasks-dir "$TASKS"
 refused "merge-settings dismiss of a rollout note's row" g1
+# … and on an archived task note (p47-16), with --tasks-dir or without it: the guard finds its rollout from the tasks
+# dir its Archive folder sits in, never only beside the note
+mkdir -p "$TASKS/Archive/2026"; cp "$TASKS/gt1.md" "$TASKS/Archive/2026/gt9.md"; cp "$TASKS/gt1.md" "$T/before.gt9"
+py "$P" skills/execute/scripts/merge-settings.py dismiss --note "$TASKS/Archive/2026/gt9.md" --id aaaaaaaaaaaa --tasks-dir "$TASKS"
+refused "merge-settings dismiss of an archived task note's row" g1
+cmp -s "$TASKS/Archive/2026/gt9.md" "$T/before.gt9"; ok "$?" 0 "G1: … wrote nothing to the archived note"
+py "$P" skills/execute/scripts/merge-settings.py dismiss --note "$TASKS/Archive/2026/gt9.md" --id aaaaaaaaaaaa
+refused "merge-settings dismiss of an archived task note's row, no --tasks-dir" g1
+cmp -s "$TASKS/Archive/2026/gt9.md" "$T/before.gt9"; ok "$?" 0 "G1: … wrote nothing to the archived note"
+rm -f "$TASKS/Archive/2026/gt9.md"; rmdir "$TASKS/Archive/2026"
 rm -f "$T/gh.log"
 out=$(bash "$P/skills/execute/scripts/merge-task.sh" "$T/target" https://github.com/o/r/pull/7 "$(printf 'a%.0s' $(seq 40))" "$(printf 'b%.0s' $(seq 40))" 2>"$T/err"); rc=$?
 err=$(cat "$T/err"); refused "merge-task" gt1 g1
