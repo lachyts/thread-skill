@@ -22,7 +22,9 @@ Verbs:
                                      as one JSON double-quoted string, which YAML reads back as exactly the
                                      text that was there; a value starting with one of '[{|>&*!%@` is never
                                      touched, nor a run-on value, nor a value that scans but will not
-                                     construct (`due: 2026-02-30`). The quoting rule is the estate's
+                                     construct (`x: !!int abc`); a date no calendar holds is no fault (it
+                                     reads as text): alone it reads `parses`, and beside a quoting fault it
+                                     never stops the mend, its line kept. The quoting rule is the estate's
                                      frontmatter_yaml.quote_fix (~/repos/workspaces/_shared/hooks/), ported
                                      because the plugin cannot import from there, and pinned by the same
                                      cases in tests/next-action.test.mjs. Its checks stand in for the
@@ -83,13 +85,24 @@ Work/Tasks; a project must be a `project`-tagged note under Work/Projects, outsi
 
 Links resolve as Obsidian resolves them: an exact-case name first, else any case; an optional `.md`;
 a path-qualified `[[Work/Tasks/x]]`. A link is dead when its target is missing, lives only under an
-Archive/ folder, carries the `archived` tag, or has status done, merged or dropped. An unreadable
-target is never dead.
+Archive/ folder, carries the `archived` tag, has status done, merged or dropped, or is no task (no
+`task` tag: a same-named `Library/Culture/Kitchen.md` never keeps a done `Work/Tasks/Kitchen.md`
+pointer live, and a note with no frontmatter is no task). Its reason is the first task copy's, else
+`not a task`. A target whose frontmatter is broken (unreadable, unclosed or not parsing) is never dead.
 
 A note's frontmatter does not parse when its load raises a YAMLError, or a ValueError or TypeError from
-a constructor (`due: 2026-02-30`); its why then carries where, `frontmatter does not parse (line N,
-<key>)`: N the file's own 1-based line, the key the top-level property it sits in. A note that never
-opens `---` (an empty one included) has no frontmatter: out of scope, never broken.
+a constructor (`x: !!int abc`); its why then carries where, `frontmatter does not parse (line N,
+<key>)`: N the file's own 1-based line, the key the top-level property it sits in. A date no calendar
+holds (`created: 2026-02-30`) is no such fault here: Obsidian still reads that note, so on a ValueError
+each read the verbs make loads the block again with every date in it kept as text (TextDatesLoader,
+culture_lib's text_dates rule, as /weekly's next-action-blanks.py reads it): a note's own read; the
+re-read of a write and of now's placement, each through the loader the note was read with (Note.loader),
+so a write never turns a date into text or back; mend's loop and its check; and where_of, which steps
+past such a date to the real fault. Two stay strict on purpose: `quoted` asks only whether a value scans (a
+YAMLError, which no loader changes), and the compose that finds an edit's key and reads back mend's
+quoted lines constructs no value. Only this script's own Vault reads so (Vault(text_dates=True)); a
+script that imports it keeps the strict read (load_error's and Note's default). A note that never opens
+`---` (an empty one included) has no frontmatter: out of scope, never broken.
 
 Writes change one top-level key, located by the YAML parser itself: the key's lines become one
 `key: "<value>"` line with JSON escaping, or the line is added before the closing `---`. Every edit is
@@ -165,6 +178,15 @@ try:
     # What a load can raise on bad input (frontmatter_yaml.py's own tuple): a YAMLError for the syntax, and a plain
     # ValueError or TypeError from a constructor (`due: 2026-02-30`, `x: !!int abc`), which carries no mark.
     LOAD_ERRORS = (yaml.YAMLError, ValueError, TypeError)
+
+    class TextDatesLoader(LOADER):
+        """LOADER with the implicit timestamp resolver removed, so every date and timestamp reads as the text it is
+        (culture_lib's _TextDatesLoader): the read of a block holding a date no calendar holds."""
+
+    TextDatesLoader.yaml_implicit_resolvers = {
+        first: [r for r in resolvers if r[0] != "tag:yaml.org,2002:timestamp"]
+        for first, resolvers in LOADER.yaml_implicit_resolvers.items()
+    }
 except ImportError:
     yaml = None
     LOAD_ERRORS = (ValueError, TypeError)
@@ -204,10 +226,17 @@ def ending_of(line):
     return line[len(line.rstrip("\r\n")):]
 
 
-def load_error(text):
-    """None when `text` loads as YAML, else the exception the load raised (one of LOAD_ERRORS)."""
+def load_error(text, text_dates=False):
+    """None when `text` loads as YAML, else the exception the load raised (one of LOAD_ERRORS). With text_dates, a
+    ValueError (a date no calendar holds) loads it again through TextDatesLoader, as Note does, and only that load's
+    error counts."""
     try:
-        yaml.load(text, Loader=LOADER)
+        try:
+            yaml.load(text, Loader=LOADER)
+        except ValueError:
+            if not text_dates:
+                raise
+            yaml.load(text, Loader=TextDatesLoader)
     except LOAD_ERRORS as e:
         return e
     return None
@@ -219,33 +248,36 @@ def mark_line(e):
     return mark.line if mark is not None else 0
 
 
-def where_of(body, e):
+def where_of(body, e, text_dates=False):
     """`line N, <key>` (N the file's own 1-based line), `line N`, or None: where a load error sits in a frontmatter
     block, `body` its lines without their endings.
 
     A YAMLError names the first of (mark_line, the line before) that is a KEY_LINE whose value fails on its own, the
     order mend tries, so a flow list that never closes (its mark on the next line, or past the block's end) names its
     own line; else the mark's line, clamped to the block. A mark-less constructor error names the first KEY_LINE whose
-    value fails on its own (frontmatter_yaml._problem's rule), else nothing. The key is the nearest top-level key at
-    or above that line, so a nested or run-on break names the property it belongs to."""
+    value fails on its own (frontmatter_yaml._problem's rule), else nothing; with text_dates a date no calendar holds
+    is no such value (value_error). The key is the nearest top-level key at or above that line, so a nested or run-on
+    break names the property it belongs to."""
     if not body:
         return None
     if isinstance(e, yaml.YAMLError):
         at = mark_line(e)
-        at = next((i for i in (at, at - 1) if 0 <= i < len(body) and isinstance(value_error(body[i]), yaml.YAMLError)),
+        at = next((i for i in (at, at - 1)
+                   if 0 <= i < len(body) and isinstance(value_error(body[i], text_dates), yaml.YAMLError)),
                   min(at, len(body) - 1))
     else:
-        at = next((i for i, ln in enumerate(body) if value_error(ln) is not None), None)
+        at = next((i for i, ln in enumerate(body) if value_error(ln, text_dates) is not None), None)
         if at is None:
             return None
     key = next((m.group("key") for m in (TOP_KEY.match(body[i]) for i in range(at, -1, -1)) if m), None)
     return "line %d, %s" % (at + 2, key) if key else "line %d" % (at + 2)
 
 
-def value_error(line):
-    """The error a KEY_LINE's value raises on its own (`k: <value>`), or None: no KEY_LINE, or a value that loads."""
+def value_error(line, text_dates=False):
+    """The error a KEY_LINE's value raises on its own (`k: <value>`), or None: no KEY_LINE, or a value that loads
+    (load_error's text_dates)."""
     m = KEY_LINE.match(line)
-    return load_error("k: " + m.group("value")) if m else None
+    return load_error("k: " + m.group("value"), text_dates) if m else None
 
 
 def quoted(line):
@@ -292,10 +324,14 @@ class Note:
 
     `fm` is the parsed mapping, or None — `error` then says why (no closed frontmatter, does not
     parse, not a mapping, unreadable), a bare token its readers match on. A load error also sets
-    `where` (`line N, <key>`, or None when nothing can be placed), and `why` is the error with it."""
+    `where` (`line N, <key>`, or None when nothing can be placed), and `why` is the error with it.
+    With text_dates, a load's ValueError (a date no calendar holds) re-reads the block through
+    TextDatesLoader, every date in it then text; a re-read that fails too does not parse. `loader`
+    is the loader whose read `fm` is (None when none read it); given, it is the one loader tried,
+    so a re-read of an edit (edited's check, now's) reads as the note it checks did."""
 
-    def __init__(self, path, text):
-        self.path, self.text = path, text
+    def __init__(self, path, text, text_dates=False, loader=None):
+        self.path, self.text, self.text_dates, self.loader = path, text, text_dates, loader
         self.lines = split_lines(text)
         self.span = find_span(self.lines)
         self.where = None
@@ -314,12 +350,12 @@ class Note:
                                     (bool(self.lines) and self.lines[0].rstrip() == "---"))
 
     @classmethod
-    def load(cls, path):
+    def load(cls, path, text_dates=False):
         try:
             with open(path, encoding="utf-8", newline="") as fh:
-                return cls(path, fh.read())
+                return cls(path, fh.read(), text_dates)
         except (OSError, UnicodeDecodeError):
-            note = cls(path, "")
+            note = cls(path, "", text_dates)
             note.fm, note.error = None, "unreadable"
             return note
 
@@ -329,11 +365,21 @@ class Note:
     def _parse(self):
         if self.span is None:
             return None, "no closed frontmatter"
+        loader = self.loader or LOADER
         try:
-            fm = yaml.load(self.body(), Loader=LOADER)
+            try:
+                fm = yaml.load(self.body(), Loader=loader)
+            except ValueError:  # a date no calendar holds (`created: 2026-02-30`): Obsidian still reads the note
+                if self.loader or not self.text_dates:
+                    raise
+                loader = TextDatesLoader
+                fm = yaml.load(self.body(), Loader=loader)
         except LOAD_ERRORS as e:
-            self.where = where_of([ln.rstrip("\r\n") for ln in self.lines[self.span[0]:self.span[1]]], e)
+            self.loader = None
+            self.where = where_of([ln.rstrip("\r\n") for ln in self.lines[self.span[0]:self.span[1]]], e,
+                                  self.text_dates)
             return None, "frontmatter does not parse"
+        self.loader = loader
         if fm is None:
             return {}, None
         if not isinstance(fm, dict):
@@ -371,7 +417,7 @@ class Note:
             if lines[close - 1] and not ending_of(lines[close - 1]):
                 lines[close - 1] += ending
             lines.insert(close, "%s: %s%s" % (key, json.dumps(value, ensure_ascii=False), ending))
-        check = Note(self.path, "".join(lines))
+        check = Note(self.path, "".join(lines), self.text_dates, self.loader)  # read as this note was
         want = dict(self.fm)
         want[key] = value
         if check.fm != want:
@@ -423,10 +469,12 @@ def text_of(value):
 # ---- The vault --------------------------------------------------------------------------------------
 
 class Vault:
-    def __init__(self, root):
+    def __init__(self, root, text_dates=False):
+        """text_dates: read every note as Note(text_dates=True) does (this script's own verbs)."""
         if not os.path.isdir(root):
             fail(3, "no vault at %s" % root)
         self.root = os.path.realpath(root)
+        self.text_dates = text_dates
         self._index = None
         self._notes = {}
 
@@ -454,7 +502,7 @@ class Vault:
 
     def note(self, rel):
         if rel not in self._notes:
-            self._notes[rel] = Note.load(os.path.join(self.root, rel))
+            self._notes[rel] = Note.load(os.path.join(self.root, rel), self.text_dates)
         return self._notes[rel]
 
     def targets(self, link):
@@ -470,7 +518,9 @@ class Vault:
         return exact or list(hits)  # an exact-case name wins, as in Obsidian
 
     def live_copy(self, link):
-        """(rel of a live copy, None), or (None, why the link is dead)."""
+        """(rel of a live copy, None), or (None, why the link is dead): the first task copy's reason, else
+        `not a task`. A copy is live only when it is a task (`task` in its tags) and not dead_note, or when its
+        frontmatter is broken (never dead on no evidence)."""
         paths = self.targets(link)
         if not paths:
             return None, "missing"
@@ -480,11 +530,14 @@ class Vault:
         reasons = []
         for rel in live:
             note = self.note(rel)
-            why = dead_note(note) if note.fm is not None else None  # unreadable: never dead on no evidence
-            if why is None:
+            if note.broken:
                 return rel, None
-            reasons.append(why)
-        return None, reasons[0]
+            if "task" in tags_of(note):
+                why = dead_note(note)
+                if why is None:
+                    return rel, None
+                reasons.append(why)
+        return None, reasons[0] if reasons else "not a task"
 
     def path_arg(self, arg):
         """The vault-relative path an argument containing a `/` names, or None for a name. A path with no `.md` that
@@ -664,9 +717,10 @@ def mend(vault, task_arg):
     `parses` when the note is not broken (no frontmatter is not broken), and nothing is written; `unmendable:<why>`
     when quoting cannot mend it, and nothing is written; `mended:<key,...>` when it did (each key once, in line order),
     the note saved in place once. Only a note whose frontmatter does not parse is tried, one with no line break but
-    "\n" (a CRLF ending is fine), and only a YAMLError: a value that scans but will not construct (`due: 2026-02-30`)
+    "\n" (a CRLF ending is fine), and only a YAMLError: a value that scans but will not construct (`x: !!int abc`)
     is no quoting fault. Each pass takes the error's line, then the line before (a run-on value's line is never
-    touched), and quotes the first one `quoted` accepts; up to MAX_FIXES passes, re-loading after each. The result is
+    touched), and quotes the first one `quoted` accepts; up to MAX_FIXES passes, re-loading after each (load_error
+    with the note's text_dates, so a date no calendar holds is no fault and stops nothing). The result is
     checked whole before the save, standing in for the estate's PreToolUse frontmatter hook, which sees no script
     write: it loads as a mapping, its top-level keys are the original block's (TOP_KEY, empty values included), and
     each quoted line composes back to a str scalar equal to its original value text."""
@@ -687,9 +741,9 @@ def mend(vault, task_arg):
     original = list(body)
 
     def unmendable(e):
-        where = where_of(body, e)
+        where = where_of(body, e, note.text_dates)
         return row("unmendable:frontmatter does not parse" + (" (%s)" % where if where else ""))
-    e = load_error("\n".join(body))
+    e = load_error("\n".join(body), note.text_dates)
     if not isinstance(e, yaml.YAMLError):
         return unmendable(e)
     tried, mended = set(), []
@@ -705,7 +759,7 @@ def mend(vault, task_arg):
                     break
         else:
             return unmendable(e)
-        e = load_error("\n".join(body))
+        e = load_error("\n".join(body), note.text_dates)
         if e is None:
             break
         if not isinstance(e, yaml.YAMLError):
@@ -713,7 +767,7 @@ def mend(vault, task_arg):
     else:
         return unmendable(e)
     text = "".join(note.lines[:note.span[0]] + [b + ending_of(ln) for b, ln in zip(body, lines)] + note.lines[note.span[1]:])
-    if not mended_whole(Note(note.path, text), original, mended):
+    if not mended_whole(Note(note.path, text, note.text_dates), original, mended):
         return row("unmendable:mending would change other frontmatter")
     note.save(text)
     keys = dict.fromkeys(KEY_LINE.match(original[i]).group("key") for i in sorted(mended))  # a duplicate key once
@@ -922,7 +976,7 @@ def now_edited(note, block, needles):
         _, h, k = where
         lines[h + 1:k] = [ending] + new + [ending]
     text = "".join(lines)
-    check = Note(note.path, text)
+    check = Note(note.path, text, note.text_dates, note.loader)  # read as the note was
     close = note.span[1] + 1 if note.span else 0
     again = locate_now(check, None)
     if (check.lines[:close] != note.lines[:close] or check.fm != note.fm or again[0] != "replace"
@@ -1015,7 +1069,7 @@ def main(argv):
     if yaml is None:
         fail(3, "PyYAML is required: python3 -m pip install pyyaml")
 
-    vault = Vault(os.path.expanduser(args.vault))
+    vault = Vault(os.path.expanduser(args.vault), text_dates=True)
     try:
         if args.verb == "set-down":
             rows = write(vault, args.task, args.action, overwrite=True)

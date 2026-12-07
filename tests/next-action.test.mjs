@@ -195,8 +195,12 @@ test('read: a slot is live, blank, or dead by the shared rule', () => {
     [`${P}/Moved.md`]: task('tags: [project]\nnext_task: "[[moved]]"'),
     [`${P}/Missing.md`]: task('tags: [project]\nnext_task: "[[nowhere]]"'),
     [`${P}/Unquoted.md`]: task('tags: [project]\nnext_task: [[open]]'),
+    // A same-named live note that is no task never keeps a done task's pointer live: the task copy's reason is named.
+    ['Library/Culture/Kitchen.md']: task('tags: [culture]\nstatus: open'),
+    [`${T}/Kitchen.md`]: task('tags: [task]\nstatus: done'),
+    [`${P}/Cook.md`]: task('tags: [project]\nnext_task: "[[Kitchen]]"'),
   })
-  const rows = ok(dir, ['read', 'Live', 'Titled', 'Blank', 'Done', 'Tagged', 'Moved', 'Missing', 'Unquoted'])
+  const rows = ok(dir, ['read', 'Live', 'Titled', 'Blank', 'Done', 'Tagged', 'Moved', 'Missing', 'Unquoted', 'Cook'])
   assert.deepEqual(rows.map((r) => [r[1], r[2], r[4] ?? '']), [
     ['Live', 'live', 'Ring the council'],
     ['Titled', 'live', 'untitled'],
@@ -206,6 +210,7 @@ test('read: a slot is live, blank, or dead by the shared rule', () => {
     ['Moved', 'dead:moved archived', ''],
     ['Missing', 'dead:nowhere missing', ''],
     ['Unquoted', 'live', 'Ring the council'],
+    ['Cook', 'dead:Kitchen done', ''],
   ])
 })
 
@@ -225,8 +230,11 @@ test('read: every way a slot task can be unreadable is named with its cause and 
   const dir = vault({
     // A bare quote inside quotes: the problem mark (line 4), never the context mark (the mapping's start, line 2).
     [`${T}/quote.md`]: task('tags: [task]\nstatus: open\ntitle: "A "B" C"'),
-    // A value that scans but will not construct: a ValueError with no mark, never a traceback.
-    [`${T}/date.md`]: task('tags: [task]\nstatus: open\ndue: 2026-02-30'),
+    // A value that scans but will not construct: a ValueError with no mark, never a traceback. (A date no calendar
+    // holds is no such value: it reads as text, the impossible-date test below.)
+    [`${T}/int.md`]: task('tags: [task]\nstatus: open\nx: !!int abc'),
+    // Both: the fault is placed past the date, which is none.
+    [`${T}/two.md`]: task('tags: [task]\ncreated: 2026-02-30\nx: !!int abc'),
     // A ConstructorError carries its mark.
     [`${T}/tag.md`]: task('tags: [task]\nstatus: open\nx: !foo bar'),
     // A run-on value: the mark sits on the continuation line, named by the top-level key it belongs to.
@@ -239,7 +247,8 @@ test('read: every way a slot task can be unreadable is named with its cause and 
     [`${T}/broken.md`]: task('tags: [task]\nstatus: open\nnext_action: a: b'),
     [`${T}/good.md`]: task('tags: [task]\nstatus: open\nnext_action: Ring the council'),
     [`${P}/Quote.md`]: task('tags: [project]\nnext_task: "[[quote]]"'),
-    [`${P}/Date.md`]: task('tags: [project]\nnext_task: "[[date]]"'),
+    [`${P}/Int.md`]: task('tags: [project]\nnext_task: "[[int]]"'),
+    [`${P}/Two.md`]: task('tags: [project]\nnext_task: "[[two]]"'),
     [`${P}/Tag.md`]: task('tags: [project]\nnext_task: "[[tag]]"'),
     [`${P}/Runon.md`]: task('tags: [project]\nnext_task: "[[runon]]"'),
     [`${P}/Flow.md`]: task('tags: [project]\nnext_task: "[[flow]]"'),
@@ -251,22 +260,49 @@ test('read: every way a slot task can be unreadable is named with its cause and 
     [`${P}/Both.md`]: task('tags: [project]\nnext_task: ["[[broken]]", "[[quote]]"]'),
   })
   fs.symlinkSync(path.join(scratch, 'gone', 'nothing.md'), path.join(dir, T, 'dangling.md'))  // a moved file
-  const names = ['Quote', 'Date', 'Tag', 'Runon', 'Flow', 'Unclosed', 'Gone', 'Plain', 'Empty', 'Pair', 'Both']
+  const names = ['Quote', 'Int', 'Two', 'Tag', 'Runon', 'Flow', 'Unclosed', 'Gone', 'Plain', 'Empty', 'Pair', 'Both']
   assert.deepEqual(ok(dir, ['read', ...names]).map((r) => r.slice(1, 5)), [
     ['Quote', 'unparseable:frontmatter does not parse (line 4, title)', 'quote', 'quote'],
-    ['Date', 'unparseable:frontmatter does not parse (line 4, due)', 'date', 'date'],
+    ['Int', 'unparseable:frontmatter does not parse (line 4, x)', 'int', 'int'],
+    ['Two', 'unparseable:frontmatter does not parse (line 4, x)', 'two', 'two'],
     ['Tag', 'unparseable:frontmatter does not parse (line 4, x)', 'tag', 'tag'],
     ['Runon', 'unparseable:frontmatter does not parse (line 5, next_action)', 'runon', 'runon'],
     ['Flow', 'unparseable:frontmatter does not parse (line 2, tags)', 'flow', 'flow'],
     ['Unclosed', 'unparseable:no closed frontmatter', 'unclosed', 'unclosed'],
     ['Gone', 'unparseable:unreadable', 'dangling', 'dangling'],
-    // No frontmatter at all is out of scope, never broken (an empty Untitled.md included): it reads live.
-    ['Plain', 'live', 'plain', 'plain'],
-    ['Empty', 'live', 'empty', 'empty'],
+    // No frontmatter at all is out of scope, never broken (an empty Untitled.md included): it is no task, so dead.
+    ['Plain', 'dead:plain not a task', 'plain', ''],
+    ['Empty', 'dead:empty not a task', 'empty', ''],
     // A broken link first, a readable one after: the readable one is the slot; all broken, the first one's why.
     ['Pair', 'live', 'good', 'Ring the council'],
     ['Both', 'unparseable:frontmatter does not parse (line 4, next_action)', 'broken', 'broken'],
   ])
+})
+
+test('a note with a date no calendar holds reads as Obsidian reads it, every date kept as text', () => {
+  const thread = threadFile('dated')
+  const now = (run) => `\n## Now\n\n${run}\n\n**Thread:** [THREAD.md](vscode://file${thread})\n`
+  const block = 'As of 2026-12-07, from the thread:\n- **Dates read as text.**'
+  const dir = vault({
+    [`${T}/rec.md`]: task('tags: [task]\nstatus: open\ncreated: 2026-02-30\nprojects: ["[[Odd]]", "[[Stamp]]"]\nnext_action: Mine'),
+    [`${T}/finished.md`]: task('tags: [task]\nstatus: done\ncreated: 2026-02-30'),
+    [`${P}/Odd.md`]: task('tags: [project]\ncreated: 2026-02-30\nnext_task: "[[finished]]"',
+      now('As of 2026-11-01, from the thread:\n- **Old.**')),
+    // The one date no calendar holds sits in the key the edit replaces: the check reads as the note did, dates as text.
+    [`${P}/Stamp.md`]: task('tags: [project]\ncreated: 2026-12-01\nnext_task: 2026-02-30'),
+    [`${P}/Live.md`]: task('tags: [project]\nnext_task: "[[rec]]"'),
+  })
+  // A done task with one is dead, a live one is read with its step, and a project with one is read, never skipped.
+  assert.deepEqual(ok(dir, ['read', 'Odd', 'Live']).map((r) => r.slice(1, 5)),
+    [['Odd', 'dead:finished done', 'finished', ''], ['Live', 'live', 'rec', 'Mine']])
+  assert.deepEqual(ok(dir, ['mend', 'finished']), [['mend', 'finished', 'parses']])
+  // fill fills the dead slot and the blank one, and now places the block: every edit re-parses with the dates as text,
+  // so each date line is kept byte for byte.
+  assert.deepEqual(ok(dir, ['fill', 'rec']).map((r) => [r[1], r[3]]), [['rec', 'kept'], ['Odd', 'written'], ['Stamp', 'written']])
+  assert.deepEqual(ok(dir, ['now', 'rec', '--thread-file', thread, '--text', '-'], { input: `${block}\n` }).map((r) => [r[1], r[3]]),
+    [['Odd', 'written'], ['Stamp', 'absent']])
+  assert.equal(read(dir, `${P}/Odd.md`), task('tags: [project]\ncreated: 2026-02-30\nnext_task: "[[rec]]"', now(block)))
+  assert.equal(read(dir, `${P}/Stamp.md`), task('tags: [project]\ncreated: 2026-12-01\nnext_task: "[[rec]]"'))
 })
 
 // ---- mend: quote the plain value a frontmatter's YAML error names, re-parsed before anything is saved ------------
@@ -294,9 +330,13 @@ test('mend quotes a bare-quoted value whole, and mends two broken lines in one c
   const dir = vault({
     [`${T}/quote.md`]: task('tags: [task]\nstatus: open\ntitle: "A "B" C"'),
     [`${T}/two.md`]: task('tags: [task]\nstatus: open\ntitle: Plan: the first\nnext_action: Ring: the council'),
+    // A date no calendar holds beside the fault is none: the quote is mended and the date line kept.
+    [`${T}/dated.md`]: task('tags: [task]\ncreated: 2026-02-30\ntitle: "A "B" C"'),
   })
   assert.deepEqual(ok(dir, ['mend', 'quote']), [['mend', 'quote', 'mended:title']])
   assert.equal(read(dir, `${T}/quote.md`), task('tags: [task]\nstatus: open\ntitle: "\\"A \\"B\\" C\\""'))
+  assert.deepEqual(ok(dir, ['mend', 'dated']), [['mend', 'dated', 'mended:title']])
+  assert.equal(read(dir, `${T}/dated.md`), task('tags: [task]\ncreated: 2026-02-30\ntitle: "\\"A \\"B\\" C\\""'))
   assert.deepEqual(ok(dir, ['mend', 'two']), [['mend', 'two', 'mended:title,next_action']])
   assert.equal(read(dir, `${T}/two.md`),
     task('tags: [task]\nstatus: open\ntitle: "Plan: the first"\nnext_action: "Ring: the council"'))
@@ -338,8 +378,8 @@ test('mend refuses anything quoting cannot mend, and leaves its bytes alone', ()
   const cases = {
     // A flow list that never closes: quoting `[task` would change what tags holds.
     flow: [task('tags: [task\nstatus: open'), /^unmendable:frontmatter does not parse \(line 2, tags\)$/],
-    // A value that scans but will not construct (step 4): quoting would change a date into text.
-    date: [task('tags: [task]\nstatus: open\ndue: 2026-02-30'), /^unmendable:frontmatter does not parse \(line 4, due\)$/],
+    // A value that scans but will not construct (step 4): quoting would change a number into text.
+    int: [task('tags: [task]\nstatus: open\nx: !!int abc'), /^unmendable:frontmatter does not parse \(line 4, x\)$/],
     // A ConstructorError: its value starts with `!`, which quoting never touches (step 5, NOT_PLAIN).
     tag: [task('tags: [task]\nstatus: open\nx: !foo bar'), /^unmendable:frontmatter does not parse \(line 4, x\)$/],
     // A lone CR is a YAML line break a "\n" split does not see (the cell escapes the why's backslash).
@@ -348,8 +388,8 @@ test('mend refuses anything quoting cannot mend, and leaves its bytes alone', ()
     runon: [task('tags: [task]\nstatus: open\nnext_action: Build A2 from\n  the board: the name first'),
       /^unmendable:frontmatter does not parse \(line 5, next_action\)$/],
     // The first quote mends next_action; a constructor error is left behind it, so nothing is saved.
-    after: [task('tags: [task]\nstatus: open\nnext_action: a: b\ndue: 2026-02-30'),
-      /^unmendable:frontmatter does not parse \(line 5, due\)$/],
+    after: [task('tags: [task]\nstatus: open\nnext_action: a: b\nx: !!int abc'),
+      /^unmendable:frontmatter does not parse \(line 5, x\)$/],
     unclosed: ['---\ntags: [task]\nstatus: open\n', /^unmendable:no closed frontmatter$/],
     list: [task('- task\n- open'), /^unmendable:frontmatter is not a mapping$/],
   }
