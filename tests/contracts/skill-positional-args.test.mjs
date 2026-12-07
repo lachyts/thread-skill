@@ -9,7 +9,16 @@
 // Probed on CLI 2.1.283 (2026-09-26, `/argprobe alpha beta gamma`): `$0` `$1` `$2` → the words, `$$1` →
 // `$beta`, `\$1` → `$1` (the escape is eaten), `${1}` untouched, `$30` untouched (index 30, out of range).
 // The braced form and the escape are banned anyway: neither behaviour is documented, and a script never
-// needs them in a SKILL.md. Reads files only.
+// needs them in a SKILL.md.
+//
+// The second rule (p63-4): no `for` loop in any skill file iterates a bare unquoted variable. The Bash tool's shell on
+// macOS is zsh, which never word-splits a parameter expansion, so a loop whose list is `$VAR` (or `${VAR}`) holding
+// "a b c" runs its body once with all three words; the safe forms are quoted words, an array (`"${arr[@]}"`), a
+// `while IFS= read -r` over a file, or zsh's own `${=VAR}` where the text names zsh. Whole body, fences and prose
+// alike, as an agent copies either. Reads files only.
+// Probed on macOS (2026-12-07, zsh 5.9 `-f` and bash 3.2.57, `V="a b c"`): `for x in $V` runs its body once in zsh
+// and three times in bash; `for x in "${arr[@]}"` over `arr=(a b c)` and `while IFS= read -r x` over three lines run
+// it three times in both.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -63,3 +72,93 @@ for (const p of skills) {
       `in prose write the amount without a dollar-digit pair.\n  ${v.join('\n  ')}`)
   })
 }
+
+// ---- The zsh loop rule (p63-4) ---------------------------------------------------------------------------------
+const FOR = /(?:^|[^A-Za-z0-9_-])for\s+[A-Za-z_][A-Za-z0-9_]*\s+in\s+/g
+const BARE = /^\$(?:[A-Za-z_][A-Za-z0-9_]*|\{[A-Za-z_][A-Za-z0-9_]*\})$/
+const ZSH_SPLIT = /^\$\{=[A-Za-z_][A-Za-z0-9_]*\}$/
+
+// The shell words of a loop's list, from `s` up to an unquoted `;`, `&`, `|`, `)`, a backtick or the end: quotes,
+// `$(…)` and `${…}` nest, so a space or `;` inside them never ends a word.
+function listWords(s) {
+  const words = []
+  const stack = []
+  let w = ''
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]
+    const top = stack[stack.length - 1]
+    if (top === "'") { if (c === "'") stack.pop(); w += c; continue }
+    if (c === '\\') { w += c + (s[i + 1] ?? ''); i++; continue }
+    if (c === '$' && (s[i + 1] === '(' || s[i + 1] === '{') && top !== "'") {
+      stack.push(s[i + 1] === '(' ? ')' : '}'); w += c + s[i + 1]; i++; continue
+    }
+    if (top === '"') { if (c === '"') stack.pop(); w += c; continue }
+    if (top) {
+      if (c === top) stack.pop()
+      else if (c === "'" || c === '"') stack.push(c)
+      w += c
+      continue
+    }
+    if (c === "'" || c === '"') { stack.push(c); w += c; continue }
+    if (/\s/.test(c)) { if (w) words.push(w); w = ''; continue }
+    if (/[;&|)`]/.test(c)) break
+    w += c
+  }
+  if (w) words.push(w)
+  return words
+}
+
+// Every `for NAME in LIST` in `text`: { line (1-based), text, bad: the words zsh would not split as meant }.
+function loops(text) {
+  const lines = text.split('\n')
+  const out = []
+  lines.forEach((line, i) => {
+    for (const m of line.matchAll(FOR)) {
+      const words = listWords(line.slice(m.index + m[0].length))
+      const zshNamed = lines.slice(Math.max(0, i - 2), i + 1).some((l) => /zsh/i.test(l))
+      const bad = words.filter((w) => BARE.test(w) || (ZSH_SPLIT.test(w) && !zshNamed))
+      out.push({ line: i + 1, text: line.trim().slice(0, 120), bad })
+    }
+  })
+  return out
+}
+
+// loopViolations <text> → ['<line> <word>: <line text>', …]; shared by the real scan and the control case.
+const loopViolations = (text) => loops(text).flatMap((l) => l.bad.map((w) => `${l.line} ${w}: ${l.text}`))
+
+test('control: the loop matcher flags a bare unquoted variable list, and passes the safe forms', () => {
+  const bad = [
+    'for d in $DIRS; do ls "$d"; done',
+    'for n in ${NOTES}; do echo "$n"; done',
+    'hits=$(for v in $vars; do printenv "$v"; done)',
+    'for x in "$a" $b; do :; done',
+    'for f in $one $two; do :; done',
+    'for d in ${=DIRS}; do :; done',
+  ]
+  for (const l of bad) assert.ok(loopViolations(l).length > 0, `missed: ${l}`)
+  assert.equal(loopViolations('for f in $one $two; do :; done').length, 2, 'each unquoted variable is named')
+  const good = [
+    'for f in "$db" "$pb"; do [ -f "$f" ] || { echo "pushed-base: $f not found: is CLAUDE_PLUGIN_ROOT set?" >&2; exit 2; }; done',
+    "hits=$(for v in $(git rev-parse --local-env-vars); do printenv \"$v\" >/dev/null && printf '%s ' \"$v\"; done)",
+    '`for f in "$S"/slices/*.json; do n=$(basename "$f"); done`',
+    'for n in "${notes[@]}"; do echo "$n"; done',
+    'for n in ${notes[@]+"${notes[@]}"}; do :; done',
+    'while IFS= read -r n; do echo "$n"; done < "$S/notes.txt"',
+    'for d in ${=DIRS}; do :; done  # zsh only',
+    'for a in "$@"; do :; done',
+    "for x in $(echo 'a; b' \"c d\"); do :; done",
+    '| `for f in "$x"` | a table row |',
+    "- A pickup's gate question follows the round's pickup rule: put for one in step 1.2's `needed[]`",
+  ]
+  for (const l of good) assert.deepEqual(loopViolations(l), [], `false positive: ${l}`)
+  assert.deepEqual(loopViolations('# zsh splits only with ${=}\n\nfor d in ${=DIRS}; do :; done'), [], 'zsh named two lines before')
+})
+
+const skillTexts = walk('skills').filter((p) => p.endsWith('.md'))
+
+test('no skill file loops over a bare unquoted variable (zsh runs it once)', () => {
+  const text = (p) => fs.readFileSync(path.join(root, p), 'utf8')
+  assert.ok(skillTexts.flatMap((p) => loops(text(p))).length > 0, 'the scan finds the skills\' loops')
+  const v = skillTexts.flatMap((p) => loopViolations(text(p)).map((x) => `${p}:${x}`))
+  assert.deepEqual(v, [], 'quote each word, loop over an array ("${arr[@]}") or `while IFS= read -r` a file:\n  ' + v.join('\n  '))
+})
