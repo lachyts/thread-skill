@@ -79,8 +79,9 @@ Each member's surfaces:
      `/seo:impact`, `/morning` and alias spans are skipped); every launch-command path there (below); each
      `` Local: `<path>` `` in the body of its first project note (the first `projects:` wikilink's); its launch
      folder, for a member with an alias; for a member with no `## Launch`, no `launch:` of its own and no
-     declaration, each absolute path its body names that sits in a checkout (body_paths, p63-5: a toplevel is reach,
-     a path below it a prediction, and one in the vault or in no checkout is prose and claims nothing); and each
+     declaration, while it would otherwise open in the vault (no alias, or one whose folder is in the vault), each
+     absolute path its body names that sits in a checkout (body_paths, p63-5: a toplevel is reach, a path below it a
+     prediction, and one in the vault or in no checkout is prose and claims nothing); and each
      frontmatter `touches:` item, a relative one keyed to the member's one checkout in `works` by then (with zero or
      several, the relative items are skipped with one WARN), an absolute or `~` one through claim. Reach adds to
      `works` (above); a prediction gives its token. A derived path that is the vault root is a root hit and claims
@@ -118,8 +119,9 @@ Each member's surfaces:
      other's Legs from beginning until that row lands.
 `source` is `declared` (1 non-empty), else `derived` (2 or 3 kept a token, a root hit was seen, 4 claimed a project's
 place, 5, or 6 claimed a system), else `default`. The guarantee: a member predicts each path its `## Launch` names
-below a checkout's toplevel, each `touches:` item, with no `## Launch` and no `launch:` of its own each body path below
-a checkout's toplevel, each surface added for it and each system its live publish gates name, the vault root,
+below a checkout's toplevel, each `touches:` item, with no `## Launch`, no `launch:` of its own and no project launch
+opening outside the vault each body path below a checkout's toplevel, each surface added for it and each system its
+live publish gates name, the vault root,
 Work/Tasks and the ledgers aside, or exactly what it declares; its launch folder, its launch
 commands' `--add-dir` and `cd` paths, its where-label values, its toplevel spans and its first project's `Local:` paths
 are its `works`.
@@ -158,17 +160,22 @@ Session's cwd; ADR 0059 d4, ADR 0074 d3), so a row commits only to the checkout 
     remedy starts at the split); one task per checkout chained by `depends-on:`; and, for a checkout the row only
     reads, a `surfaces:` declaration without it or the path moved under a **Read...** item.
   - A member with no `## Launch`, no `launch:` of its own and no declared `surfaces:` (p63-5) takes its launch from
-    the checkouts its body (body_paths: each backticked path span and each bare `~/` word outside a fenced block) and
-    its absolute `touches:` items name, read before the rules above: the checkouts it names a file in, or, naming no
-    file in any, the checkouts whose toplevel it names. Naming exactly one, when its project's launch (or
-    none) does not open in it, it takes that checkout's launcher (launcher_for), else `claude` from that checkout,
-    with `WARN: <slug>: it has no ## Launch, and its body or touches: name files in <C>: it launches with `<alias>`
-    from <folder>[, not its project's launch <alias>]; give it a ## Launch to launch it elsewhere`. Naming two or
-    more, it is refused (`<slug>: it has no ## Launch, and its body or touches: name files in the checkouts <A>, <B>:
-    …`). Naming none while it would open in the vault, a body span that reads as a relative file path (REL_FILE_RE,
-    its first segment no entry of the vault root) refuses it (`<slug>: it has no ## Launch and names `<p>` in no
-    checkout it can place, …`), so a code task is never given the vault; one that names no such path is a vault task
-    and keeps the launch the rules above give it. A task's own `launch:` or a `## Launch` keeps its body unread.
+    the checkouts its absolute `touches:` items name and, only while it would otherwise open in the vault (no alias,
+    or an alias whose folder is in the vault), the checkouts its body names (body_paths: each backticked path span and
+    each bare `~/` word outside a fenced block), read before the rules above: the checkouts it names a file in, or,
+    naming no file in any, the checkouts whose toplevel it names. A bookkeeping path (Work/Tasks, a ledger) never
+    decides it. A project launch that opens outside the vault keeps its body unread, as a task's own `launch:` or a
+    `## Launch` does: no relaunch, no body prediction and no refusal comes from its body. Naming exactly one checkout,
+    when its launch does not open in it, it takes that checkout's launcher (launcher_for) only when that launcher's
+    folder is the checkout's toplevel or holds every file it names there (naming only the toplevel, only a toplevel
+    launcher does), else `claude` from that checkout's toplevel, with `WARN: <slug>: it has no ## Launch, and its body
+    or touches: name the checkout <C>: it launches with `<alias>` from <folder>[, not its project's launch <alias>];
+    give it a ## Launch to launch it elsewhere`. Naming two or more, it is refused (`<slug>: it has no ## Launch, and
+    its body or touches: name the checkouts <A>, <B>: …`). Naming none while it would open in the vault, a body span
+    that reads as a relative file path (REL_FILE_RE: its first segment holds no `.`, so a host name or a version is
+    no path, and is no entry of the vault root; a ledger path is skipped) refuses it (`<slug>: it has no ## Launch and
+    names `<p>` in no checkout it can place, …`), so a code task is never given the vault; one that names no such path
+    is a vault task and keeps the launch the rules above give it.
   Reach is never refused by this rule: a launch command's `--add-dir` and `cd` paths, a where-label value, a toplevel
   span and the first project's `Local:` predict nothing, and the read-only reach ADR 0059 d4 named stays allowed. The
   plan cannot tell a commit from a read: a `## Launch` path below another checkout's toplevel outside a **Read...**
@@ -974,15 +981,17 @@ def launch_paths(text: str):
 
 # A body's bare `~/` path (p63-5): a word that starts `~/`, its trailing sentence punctuation dropped.
 BODY_TILDE_RE = re.compile(r"(?<![\w`/~$])~/[^\s`'\"()<>\[\]{}|,;]+")
-# A body span that reads as a relative file path: a `/` in it, no space or `:`, and a last segment with an extension.
-REL_FILE_RE = re.compile(r"^[\w@+-][^\s:]*/[^\s:/]*\.[A-Za-z][A-Za-z0-9]{0,7}$")
+# A body span that reads as a relative file path: a `/` in it, no space or `:`, a first segment with no `.` (a host name
+# such as `example.com` or a version such as `v1.2` is no folder) and a last segment with an extension.
+REL_FILE_RE = re.compile(r"^[\w@+-][^\s:/.]*/(?:[^\s:]*/)?[^\s:/]*\.[A-Za-z][A-Za-z0-9]{0,7}$")
 
 
 def body_paths(text: str, vault_real: str):
     """(absolute, relative) for a member with no `## Launch` (p63-5): each path its body names outside a fenced block,
     in order and once. Absolute: a backticked path span (is_path_span) or a bare `~/` word, its trailing `.`, `:`, `!`
     or `?` dropped. Relative: a backticked span REL_FILE_RE reads as a file path whose first segment is no entry of the
-    vault root, so `Work/Projects/x.md` is the vault's and never counted; `..` paths are skipped."""
+    vault root, so `Work/Projects/x.md` is the vault's and never counted; `..` paths and the ledgers (LEDGERS, a
+    checkout's bookkeeping) are skipped."""
     absolute, relative, fence = [], [], False
     for line in text.split("\n"):
         if FENCE_RE.match(line):
@@ -993,7 +1002,7 @@ def body_paths(text: str, vault_real: str):
         for s in SPAN_RE.findall(line):
             if is_path_span(s):
                 absolute.append(s)
-            elif REL_FILE_RE.match(s) and ".." not in s.split("/") and \
+            elif REL_FILE_RE.match(s) and ".." not in s.split("/") and not ledger_rel(s) and \
                     not os.path.exists(os.path.join(vault_real, s.split("/", 1)[0])):
                 relative.append(s)
         absolute += [w.rstrip(".:!?") for w in BODY_TILDE_RE.findall(SPAN_RE.sub(" ", line))]
@@ -1137,14 +1146,19 @@ BOOKKEEPING = "work/tasks"
 LEDGERS = ("_shared/state/thread-events", "docs/reviews")
 
 
+def ledger_rel(rel) -> bool:
+    """Whether a path relative to its checkout is at or under one of LEDGERS, case-folded."""
+    r = rel.rstrip("/").casefold()
+    return any(r == x or r.startswith(x + "/") for x in LEDGERS)
+
+
 def bookkeeping(tok) -> bool:
     """Whether a token is the engine's own bookkeeping, case-folded: a vault path at or under Work/Tasks (ADR 0059), or
     a keyed `repo:` token whose path in its checkout is at or under one of LEDGERS (ADR 0067 d5)."""
     kind, value = tok
     if kind == "repo":
         rel = repo_parts(value)[1]
-        r = rel.casefold() if rel is not None else None
-        return r is not None and any(r == x or r.startswith(x + "/") for x in LEDGERS)
+        return rel is not None and ledger_rel(rel)
     v = value.casefold()
     return kind == "vault" and (v == BOOKKEEPING or v.startswith(BOOKKEEPING + "/"))
 
@@ -1194,10 +1208,12 @@ def launch_checkout(folder, git):
     return git.primary(top) if top else None
 
 
-def launcher_for(checkout, lf, git):
+def launcher_for(checkout, lf, git, holds=None):
     """(alias, folder) of a launcher whose folder is in `checkout` (a key, case-folded), or None: d3's first remedy.
     by_alias is read before plain_aliases, each in file order, and an alias whose folder is the checkout's toplevel
-    comes before a deeper one; a null or missing folder is skipped."""
+    comes before a deeper one; a null or missing folder is skipped. With `holds` (paths relative to the checkout, ""
+    its toplevel), only a launcher whose folder is the toplevel or holds each of them counts, so a plan that takes a
+    launcher on its own (p63-5) never opens a member in a folder beside the files it names."""
     if lf is None:
         return None
     found = []
@@ -1209,8 +1225,15 @@ def launcher_for(checkout, lf, git):
             if not os.path.isdir(f):
                 continue
             key = launch_checkout(f, git)
-            if key is not None and key.casefold() == checkout.casefold():
-                found.append((os.path.realpath(f).casefold() != key.casefold(), len(found), alias, f))
+            if key is None or key.casefold() != checkout.casefold():
+                continue
+            if holds is not None:
+                real = os.path.realpath(f)
+                top = git.toplevel(real)
+                at = real[len(top.rstrip("/")) + 1:].casefold() if top and real != top else ""
+                if at and not all(h.casefold() == at or h.casefold().startswith(at + "/") for h in holds):
+                    continue
+            found.append((os.path.realpath(f).casefold() != key.casefold(), len(found), alias, f))
     return min(found)[2:] if found else None
 
 
@@ -1375,35 +1398,47 @@ def cmd_plan(args) -> int:
         cw = []
         declared = read_surfaces(note)
         # A member with no `## Launch`, no `launch:` of its own and no declaration takes its launch from the checkouts
-        # its body and `touches:` name (p63-5, the header's Launch): a body path in a checkout is a prediction, one in
-        # the vault or in no checkout is prose, and a relative code path it cannot place is kept for the refusal below.
+        # its `touches:` and, while it would otherwise open in the vault, its body name (p63-5, the header's Launch): a
+        # body path in a checkout is a prediction, one in the vault or in no checkout is prose, a bookkeeping one (Work/
+        # Tasks, a ledger) decides nothing, and a relative code path it cannot place is kept for the refusal below.
         derive = not own and not declared and not note.section_text("## Launch")
         body_named, body_rel, d_tops = [], [], []
         if derive:
-            # The checkouts it names files in decide; a bare toplevel only when it names no file in any.
-            files, tops = {}, {}
-            body_abs, body_rel = body_paths(note._body, vault_real)
-            for p in body_abs:
-                if too_broad(p):
-                    continue
-                tok, key, tw = locate(p, slug, vault_real, git)
-                if key is not None:
-                    body_named.append((p, tok, key, tw))
-                    (tops if tok == ("repo", key) else files).setdefault(key.casefold(), key)
+            # The checkouts it names files in decide; a bare toplevel only when it names no file in any. A project
+            # launch that opens outside the vault keeps the body unread, as a task's own `launch:` does.
+            named = []
+            if not alias or (folder and in_vault(folder, vault_real)):
+                body_abs, body_rel = body_paths(note._body, vault_real)
+                for p in body_abs:
+                    if too_broad(p):
+                        continue
+                    tok, key, tw = locate(p, slug, vault_real, git)
+                    if key is not None and not bookkeeping(tok):
+                        body_named.append((p, tok, key, tw))
+                        named.append((tok, key))
             for item in note.get_list("touches"):
                 v = rr._scalar(item).strip()
                 if v.startswith(("/", "~")):
                     tok, key, _tw = locate(v, slug, vault_real, git)
-                    if key is not None:
-                        (tops if tok == ("repo", key) else files).setdefault(key.casefold(), key)
-            d_tops = sorted((files or tops).values())
+                    if key is not None and not bookkeeping(tok):
+                        named.append((tok, key))
+            files, tops = {}, {}
+            for tok, key in named:
+                if tok == ("repo", key):
+                    tops.setdefault(key.casefold(), key)
+                else:
+                    files.setdefault(key.casefold(), (key, []))[1].append(repo_parts(tok[1])[1])
+            d_tops = sorted(k for k, _rels in files.values()) if files else sorted(tops.values())
             home = launch_checkout(folder, git) if folder and not in_vault(folder, vault_real) else None
             if len(d_tops) == 1 and (home is None or home.casefold() != d_tops[0].casefold()):
-                hit, prev = launcher_for(d_tops[0], lf, git), alias
+                # Its launcher only when that folder holds every file it names there (the toplevel, when it names only
+                # the toplevel), else `claude` from the toplevel.
+                holds = files[d_tops[0].casefold()][1] if files else [""]
+                hit, prev = launcher_for(d_tops[0], lf, git, holds), alias
                 alias, folder, why = (hit[0], hit[1], None) if hit else ("", None, None)
                 took = f"with `{alias}` from {folder}" if alias else f"with `claude` from {d_tops[0]}"
-                cw.append(f"WARN: {slug}: it has no ## Launch, and its body or touches: name files in {d_tops[0]}: it "
-                          f"launches {took}" + (f", not its project's launch {prev}" if prev else "")
+                cw.append(f"WARN: {slug}: it has no ## Launch, and its body or touches: name the checkout {d_tops[0]}: "
+                          f"it launches {took}" + (f", not its project's launch {prev}" if prev else "")
                           + "; give it a ## Launch to launch it elsewhere")
         if why:
             refusals.append(why)
@@ -1606,10 +1641,10 @@ def cmd_plan(args) -> int:
         elif folder and commits:
             pending = cross_checkout_refusal(slug, alias, folder, commits, lf, git)
         # p63-5: a member whose launch its body and `touches:` decide is never given the vault for code work. Naming two
-        # checkouts, no one launch could finish it; naming a code path it cannot place while it would open in the
-        # vault, its Leg could commit nowhere.
+        # checkouts (files in each, or only their toplevels), no one launch could finish it; naming a code path it
+        # cannot place while it would open in the vault, its Leg could commit nowhere.
         if derive and len(d_tops) > 1:
-            pending = (f"{slug}: it has no ## Launch, and its body or touches: name files in the checkouts "
+            pending = (f"{slug}: it has no ## Launch, and its body or touches: name the checkouts "
                        f"{', '.join(d_tops)}: a review cannot leave the Session's cwd, so no one launch could finish it "
                        "(ADR 0074 d3): give it a ## Launch whose **Repo:** names the checkout it commits to (a path it "
                        "only reads then goes under a **Read...** item), split it into one task per checkout chained by "

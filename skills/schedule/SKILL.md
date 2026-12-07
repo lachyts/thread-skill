@@ -1317,10 +1317,13 @@ none, it opens from the one checkout it works, and is refused when it works two 
 refused when its surfaces name a checkout other than its launch folder's, or when its launch opens in the vault while
 it works a checkout. Reach (an `--add-dir`, a `cd`, a where-label value, a project's `Local:`) is never refused; a
 path in another checkout named outside a **Read...** item is a prediction, so it is refused like a commit. A member
-with no `## Launch`, no `launch:` of its own and no `surfaces:` takes its launch from the checkouts its body (each
-backticked path span and bare `~/` path outside a fence) and its `touches:` name (p63-5): one checkout gives that
-checkout's launcher from `launch-folders.json`, else `claude` from it, with a WARN naming the launch it took, and its
-body paths below that checkout's toplevel are predictions; two checkouts refuse it; and a code path it names in no
+with no `## Launch`, no `launch:` of its own and no `surfaces:` takes its launch from the checkouts its `touches:` name
+and, only while it would otherwise open in the vault (no alias, or one whose folder is in the vault), its body (each
+backticked path span and bare `~/` path outside a fence) names (p63-5); a project launch that opens in a checkout keeps
+its body unread, as a task's own `launch:` does, and a bookkeeping path (Work/Tasks, a ledger) never decides a launch.
+One checkout gives that checkout's launcher from `launch-folders.json` only when its folder is the checkout's toplevel
+or holds every file the task names there, else `claude` from the toplevel, with a WARN naming the launch it took, and
+its body paths below that checkout's toplevel are predictions; two checkouts refuse it; and a code path it names in no
 checkout it can place refuses it while it would open in the vault, so a code task is never given the vault. A
 session-lane member is never refused.
 
@@ -1660,7 +1663,7 @@ Then the fresh session the handoff started (or, by hand, a session started in th
 - Two serial-shaped tasks of two projects (or of none) that declare disjoint `surfaces:` give two notes, `<slug>-rollout-<date>` and `-2`, each `shape: serial` with one chain, and no task stamped with a `surfaces:`; two of one project give one note, its rows in dependency order (ADR 0074 d1).
 - Two tasks naming one file give one chain; when their aliases differ, its `## Queue` rows carry two launches, a Leg boundary between them. Two of two projects (or of none) naming different files of one checkout give two notes; a live chain working that checkout in place (no `chain_copies:`) WARNs `works <checkout> in place too` at S3, and one in its own Chain copies never does.
 - Each note written carries `chain_copies:` after `shape:`, one pair per checkout its chain writes, each copy a worktree on `chain/<note>` under `~/.local/state/thread/chains/` cut from the checkout's default branch with its gitignored config linked; a vault-only chain's is `[]`, and `leg.py status` prints Leg 1's `restart.launch` inside the copy.
-- A code task with no `## Launch`, no `launch:` of its own and no `surfaces:` whose body names a file in one checkout gets that checkout's launch at S2, never the vault; naming files in two checkouts, or a code path in none while its launch is the vault, it is refused there; and a chain of a project with a live chain note gets S3's `is this project's live chain` WARN before S5 (p63-5).
+- A code task with no `## Launch`, no `launch:` of its own and no `surfaces:` whose launch would be the vault and whose body names a file in one checkout gets that checkout's launch at S2, never the vault; naming files in two checkouts, or a code path in none while its launch is the vault, it is refused there; and a chain of a project with a live chain note gets S3's `is this project's live chain` WARN before S5 (p63-5).
 - A chain whose surface overlaps a live serial note's is scheduled at S3 with the takes-turns WARN, and its Leg waits its turn at begin; only an unfinished parallel rollout's Project root refuses it, and then nothing is written.
 - A chain on one checkout whose `CLAUDE.md` declares a `Completion verifier:` gives a note with a quoted `completion_verifier:` (ADR 0055), which `verify-timeout` reads cleanly; zero, two or a non-toplevel `checkouts` entry give none.
 - A member whose `## Launch` requires a namespace that does not read signed in from its launch is left out at S3.7 with its `sign in to <server>, then /thread:orient --steer` line, and so is a member depending on it; signed in, both are scheduled (ADR 0074 d2). Every row in the final S2 JSON's `leftOut`, whether S3.7's re-run or a later S4 re-run left it out, carries its line under its `## Left out at schedule`, and `unfinished-rollout.py needs-you` lists it as a `sign-in` item until a live rollout takes it (p48-1).

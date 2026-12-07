@@ -66,10 +66,12 @@
 #        animately.co live claim `ext:webflow` with a WARN, so they share one chain, the second behind the first; a
 #        declared member and a gate that never says live claim nothing new; with no project and no path one claims
 #        `vault` beside `ext:webflow`, its default WARN naming the system
-#   P14  a code task with no ## Launch (p63-5): with no `launch:` of its own and no `surfaces:`, the paths its body names
-#        (a backticked span or a bare ~/ path) and its `touches:` decide its launch: one checkout gives its launcher (or
-#        claude from it) over its project's launch, with a WARN; two checkouts, or a code path in none while it would
-#        open in the vault, refuse it; a vault-only body, a task's own launch: and a ## Launch keep today's reading
+#   P14  a code task with no ## Launch (p63-5): with no `launch:` of its own and no `surfaces:`, its `touches:` and,
+#        while it would otherwise open in the vault, the paths its body names (a backticked span or a bare ~/ path)
+#        decide its launch: one checkout gives its launcher when that folder holds the files named (else claude from
+#        the toplevel), with a WARN; a project launch in a checkout keeps the body unread, and a ledger path decides
+#        nothing; two checkouts, or a code path in none while it would open in the vault, refuse it; a vault-only
+#        body, a version or host name, a task's own launch: and a ## Launch keep today's reading
 #   P6   exit 2, a malformed, folder-less alias-less or cx-* --signed-out included
 # Temp vaults, temp git repos with literal origin URLs (only `git rev-parse` and `git remote get-url` read them).
 # No vault, no network. bash 3.2-compatible (macOS).
@@ -1229,11 +1231,21 @@ ok "$rc|$(mem w5 surfaces)|$(mem w5 source)|$(j 'd["warns"]')" \
 
 # ── P14: a code task with no ## Launch launches in its repo (p63-5) ──────────────────────────────────────
 # The 3-4 Dec estate pass gave such rows the vault (or their project's) launch, and their Legs set them aside, "work
-# lies outside the chain's checkouts". A member with no ## Launch, no `launch:` of its own and no `surfaces:` reads the
-# paths its body names (a backticked path span, or a bare ~/ path, outside a fence) beside its `touches:`.
+# lies outside the chain's checkouts". A member with no ## Launch, no `launch:` of its own and no `surfaces:` reads its
+# `touches:` and, while it would otherwise open in the vault, the paths its body names (a backticked path span, or a
+# bare ~/ path, outside a fence). A ledger path decides nothing, and a launcher is taken only when its folder holds
+# the files named. $M is a monorepo whose only launcher sits in its folder a/.
 scen p14
+M="$TMP/mono"; mkrepo "$M" https://github.com/demo/mono.git; mkdir -p "$M/a" "$M/b"
+LFX="$TMP/lf-p14.json"
+cat > "$LFX" <<EOF
+{"schema_version": 1,
+ "by_alias": {"cc-a-web": "$W/aw/launchers/web", "cc-vault": "$V/Work/X", "cc-ma": "$M/a"},
+ "plain_aliases": {"cc-g": "$G"}}
+EOF
 mkp WebProj 'launch: cc-a-web'
-DW="it has no ## Launch, and its body or touches: name files in"
+mkp VaultProj 'launch: cc-vault'
+DW="it has no ## Launch, and its body or touches: name"
 # p14row <slug> <want launch> <want surfaces> <label> — one plan of that member alone, exit 0
 p14row() {
   plan --tasks "$1"
@@ -1243,17 +1255,26 @@ BODY="Fix the parse in \`$G/sub/file.txt\`." mkt d1
 BODY="Fix the parse in \`$G/sub/file.txt\`." mkt d2 'projects: ["[[WebProj]]"]'
 BODY="The fix lies in ~/h/x.py, see there." mkt d3
 mkt d4 'projects: ["[[WebProj]]"]' "touches: [\"$G/sub/file.txt\"]"
+BODY="Fix the parse in \`$G/sub/file.txt\`." mkt d10 'projects: ["[[VaultProj]]"]'
+BODY="Read the rows of \`$W/_shared/state/thread-events/\`." mkt d11 'projects: ["[[VaultProj]]"]'
+BODY="Fix the parse in \`$M/b/file.txt\`." mkt d12
+BODY="Fix the parse in \`$M/a/file.txt\`." mkt d13
 for r in "d1|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"repo:$G//sub/file.txt\"]|a body path span in a checkout takes that checkout's launcher" \
-         "d2|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"repo:$G//sub/file.txt\"]|… over its project's launch in another checkout" \
+         "d2|{\"alias\":\"cc-a-web\",\"folder\":\"$W/aw/launchers/web\"}|[\"vault:Work/Tasks/d2.md\"]|a project launch in a checkout keeps its body unread" \
          "d3|{\"alias\":\"claude\",\"folder\":\"$H\"}|[\"repo:$H//x.py\"]|a bare ~/ body path in a checkout with no launcher takes claude from it" \
-         "d4|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"repo:$G//sub/file.txt\"]|a touches: path takes its checkout's launcher over its project's launch"; do
+         "d4|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"repo:$G//sub/file.txt\"]|a touches: path takes its checkout's launcher over its project's launch" \
+         "d10|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"repo:$G//sub/file.txt\"]|a body path takes its checkout's launcher over a project launch in the vault" \
+         "d11|{\"alias\":\"cc-vault\",\"folder\":\"$V/Work/X\"}|[\"vault:Work/X\"]|a body naming only a ledger keeps its project's launch" \
+         "d12|{\"alias\":\"claude\",\"folder\":\"$M\"}|[\"repo:$M//b/file.txt\"]|a launcher in a sibling folder of the file is not taken: claude from the toplevel" \
+         "d13|{\"alias\":\"cc-ma\",\"folder\":\"$M/a\"}|[\"repo:$M//a/file.txt\"]|a launcher whose folder holds the file is taken"; do
   IFS='|' read -r m wl wsf lab <<EOF
 $r
 EOF
   HOME="$TMP" p14row "$m" "$wl" "$wsf" "$lab"
 done
-plan --tasks d2
-has "$(j 'd["warns"]')" "WARN: d2: $DW $G: it launches with \`cc-g\` from $G, not its project's launch cc-a-web; give it a ## Launch to launch it elsewhere" "P14: … with a WARN naming the launch it took"
+plan --tasks d2,d4
+has "$(j 'd["warns"]')" "WARN: d4: $DW the checkout $G: it launches with \`cc-g\` from $G, not its project's launch cc-a-web; give it a ## Launch to launch it elsewhere" "P14: … the touches: row with a WARN naming the launch it took"
+hasnt "$(j 'd["warns"]')" "WARN: d2: $DW" "P14: … and the row whose body is unread with none"
 # Two checkouts, or a code path it cannot place while it would open in the vault: refused, never given the vault.
 BODY="Edit \`$G/sub/file.txt\` and \`$H/x.py\`." mkt d5
 plan --tasks d5
@@ -1263,16 +1284,21 @@ BODY="Repair the rows of \`_shared/knowledge/METHOD.md\`." mkt d6
 plan --tasks d6
 ok "$rc|$out" "3|" "P14: a body naming a code path in no checkout it can place, with a vault launch, exits 3"
 has "$err" "REFUSE: d6: it has no ## Launch and names \`_shared/knowledge/METHOD.md\` in no checkout it can place, so its Leg would open in the vault ($V), where it cannot commit them (ADR 0074 d3)" "P14: … naming the path and the vault"
-# Controls: a vault-only body, a task's own launch: and a ## Launch keep today's reading.
+# Controls: a vault-only body, a body of host names, versions and ledgers, a task's own launch: and a ## Launch keep
+# today's reading.
 BODY="Update \`Work/Projects/Area/WebProj.md\` and \`$V/Work/X/n.md\`." mkt d7
 plan --tasks d7
 ok "$rc|$(mem d7 launch)" "0|{\"alias\":\"claude\",\"folder\":\"$V\"}" "P14: control: a body naming only vault paths keeps its vault launch"
+BODY="Pin \`v1.2/3.x\`, cite \`example.com/docs/page.html\` and log to \`docs/reviews/r1.md\`." mkt d7v
+plan --tasks d7v
+ok "$rc|$(mem d7v launch)" "0|{\"alias\":\"claude\",\"folder\":\"$V\"}" "P14: control: a version, a host name and a ledger path are no code path"
 BODY="Fix \`$H/x.py\`." mkt d8 'launch: cc-g'
 BODY="Fix \`$H/x.py\`." LAUNCH="- **Repo:** \`$G\`" mkt d9
 plan --tasks d8,d9
 ok "$rc|$(mem d8 launch)|$(mem d8 surfaces)|$(mem d9 launch)|$(mem d9 surfaces)" \
    "0|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"vault:Work/Tasks/d8.md\"]|{\"alias\":\"claude\",\"folder\":\"$G\"}|[\"vault:Work/Tasks/d9.md\"]" \
    "P14: control: a task with its own launch: or a ## Launch never reads its body"
+LFX=""
 
 # ── P6: exit 2────────────────────────────────────────────────────────────────────────────────────────
 scen p6
