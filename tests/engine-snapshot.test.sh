@@ -6,6 +6,8 @@
 #          git Primary and fetches nothing; a tip without the script; a nested home; a squatter; two cuts at one tip
 #   A1-A3  adopt: the two stamps below protocol_version:, idempotent, ~/-form; refused from the Primary and on an
 #          archived note; a Reinstate move rewrites them in place and logs it under ## Notes
+#   A4     adopt and leg.py copies (schedule S5) keep both stamps in either order and interleaved; copies exits 6
+#          naming the adopt when a stamp it read is gone from the note it leaves (p63-6)
 #   R1-R4  resolve: the hand-over is tied to the rendered text's git `ident` prose id, never a disk hash; no
 #          protocol_version read; a moved Primary changes nothing a stamped note runs; unusable snapshots; the
 #          unstamped root (the Primary, or a cache copy's own realpath); an archived note whose snapshot is gone
@@ -270,6 +272,62 @@ ok "$(sed -n '5,6p' "$TASKS/a1.md" | tr '\n' '|')" "engine_snapshot: \"$S4S\"|en
 ok "$(grep -c '^engine_s' "$TASKS/a1.md")" 2 "A3: … no second stamp line"
 ok "$(grep -c "^- 2026-10-26T10:00.* engine snapshot moved at reinstate: ${V3:0:12} → ${V4:0:12} (ADR 0043)\$" "$TASKS/a1.md")" 1 \
    "A3: … the move logged under ## Notes"
+
+echo "== A4"
+# p63-6: schedule S5's adopt then `leg.py copies` on a never-copied chain note keeps both stamps under each interleaving
+# the code allows (copies takes the Leg lock, adopt does not; each saves through Note.save's lock and journal), and
+# copies exits 6 when the note it leaves has lost a stamp it read. inproc <leg|es> <note> <hook>: that verb run in
+# this process from $S3S, the hook (a shell line) run just before its note save, so it lands between read and save.
+cat > "$T/a4.py" <<'PY'
+import importlib.util, subprocess, sys
+which, root, note, tasks, hook = sys.argv[1:6]
+def load(name, rel):
+    spec = importlib.util.spec_from_file_location(name, root + rel)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+if which == "leg":
+    m = load("leg_a4", "/skills/execute/scripts/leg.py")
+    orig = m.save
+    def save(ctx, n):
+        subprocess.run(hook, shell=True, check=True)
+        return orig(ctx, n)
+    m.save = save
+    sys.exit(m.main(["copies", "--rollout", note, "--tasks-dir", tasks, "--session", "s1"]))
+m = load("es_a4", "/skills/_shared/scripts/engine-snapshot.py")
+load_rr = m._load_rr
+def _load_rr():
+    rr = load_rr()
+    orig = rr.Note.save
+    def save(self, *a, **k):
+        subprocess.run(hook, shell=True, check=True)
+        return orig(self, *a, **k)
+    rr.Note.save = save
+    return rr
+m._load_rr = _load_rr
+sys.exit(m.main(["adopt", "--rollout", note]) or 0)
+PY
+inproc() { (cd "$T/launch" && python3 "$T/a4.py" "$1" "$S3S" "$TASKS/$2.md" "$TASKS" "$3") > "$T/out" 2> "$T/err"; rc=$?
+  out=$(cat "$T/out"); err=$(cat "$T/err"); }
+legc() { (cd "$T/launch" && python3 "$S3S/skills/execute/scripts/leg.py" copies --rollout "$TASKS/$1.md" --tasks-dir "$TASKS" \
+  --session s1) > "$T/out" 2> "$T/err" < /dev/null; rc=$?; out=$(cat "$T/out"); err=$(cat "$T/err"); }
+nocc() { sro "$1"; python3 -c 'import sys; p = sys.argv[1]; t = open(p).read()
+open(p, "w").write(t.replace("chain_copies: []\n", "", 1))' "$TASKS/$1.md"; }   # S5's note: no chain_copies: yet
+stamps() { echo "$(fmv "$TASKS/$1.md" engine_snapshot)|$(fmv "$TASKS/$1.md" engine_sha)|$(fmv "$TASKS/$1.md" chain_copies)"; }
+ADOPT="python3 '$S3S/skills/_shared/scripts/engine-snapshot.py' adopt --rollout"
+nocc a4a; es "$S3S" adopt --rollout "$TASKS/a4a.md"; legc a4a
+ok "$rc|$(stamps a4a)" "0|\"$S3S\"|$V3|[]" "A4: adopt, then copies (S5's order) → both stamps kept, chain_copies: [] stamped"
+nocc a4b; inproc leg a4b "$ADOPT '$TASKS/a4b.md' > /dev/null"
+ok "$rc|$(stamps a4b)" "0|\"$S3S\"|$V3|[]" "A4: adopt lands between copies' read and its save → both stamps kept"
+nocc a4c; inproc es a4c "cd '$T/launch' && python3 '$S3S/skills/execute/scripts/leg.py' copies --rollout '$TASKS/a4c.md' --tasks-dir '$TASKS' > /dev/null"
+ok "$rc|$(stamps a4c)" "0|\"$S3S\"|$V3|[]" "A4: copies lands between adopt's read and its save → both stamps kept"
+# the guard: a writer outside the journal drops the stamps while copies runs
+nocc a4d; es "$S3S" adopt --rollout "$TASKS/a4d.md"
+inproc leg a4d "python3 -c 'import re, sys; p = sys.argv[1]; t = open(p).read(); open(p, \"w\").write(re.sub(r\"(?m)^engine_s\\w+:.*\\n\", \"\", t))' '$TASKS/a4d.md'"
+ok "$rc|$(j 'd["exit"]')|$(j 'd["lost"]')|$(stamps a4d)" '6|6|["engine_snapshot", "engine_sha"]|<none>|<none>|[]' \
+   "A4: a stamp lost while copies ran → exit 6, naming both keys"
+has "$err" "engine-snapshot.py adopt --rollout $TASKS/a4d.md" "A4: … and the adopt that re-stamps it"
+has "$err" "$S3S/skills/_shared/scripts/" "A4: … from the snapshot the note named"
 
 # ════ R1: the hand-over is tied to the rendered text ════════════════════════════════════════════════════════════
 echo "== R1"
