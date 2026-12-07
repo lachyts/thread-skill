@@ -1204,7 +1204,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   the rollout, and stays open until the setting is restored or the row
   dismissed; a dismissal keeps the change and its Run record line (ADR 0080
   d5). A change the **Repo check** made lives on the rollout note it ran
-  for, read in `Archive/Rollouts/` once the rollout is archived.
+  for. Its rows are read from the tasks dir's root and all of `Archive/`
+  (p47-16), so a row is still listed once its task note or rollout note is
+  archived: by `merge-settings.py rows`, by the one needs-you list
+  (`unfinished-rollout.py needs-you`) and by the **Repo check**.
   _Avoid_: settings change notice.
 - **Repo check** — `merge-settings.py check`, run by schedule step 6 on the
   rollout note it just wrote, before the first Slot (ADR 0080 d6): it reads
@@ -1212,8 +1215,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   required check whose every recent job is a self-hosted one no runner
   took and whose labels no registered runner covers, and lists a required
   check with no recent run, one a registered runner covers (busy or
-  offline: it may come back), and any change it could not make. _Avoid_:
-  preflight CI check.
+  offline: it may come back), and any change it could not make. First, before
+  any gh read, it lists every **Changed-for-you row** on its repo not yet
+  restored, a dismissed one's included (p47-16), so none is forgotten.
+  _Avoid_: preflight CI check.
 - **Verify slot** — one of the machine's `verify_slots` places a verifier
   suite runs in, shared by every rollout on the machine (p23-4,
   `scripts/verify-slot.py`): the lead's Integration and RACE verifies and
@@ -1779,8 +1784,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   stop with its rollout, project and kind (`spend`, `irreversible`,
   `credential`, `hands-on`, `sign-in`), a spend gate the Standing approval
   signs never on it, a task **Taken out** three times on it too (p39-21),
-  and a **Lead hand-over** no fresh lead has opened (at once off the Stage,
-  after 45 minutes on it; p55-5). Only a
+  a **Lead hand-over** no fresh lead has opened (at once off the Stage,
+  after 45 minutes on it; p55-5), and each open **Changed-for-you row** as a
+  `merge-setting` item, an archived rollout's included (p47-16). Only a
   halt that stops the whole rollout can lead anywhere, and only through
   Chorus's Companion while he is at the Stage, when Chorus reads it as his
   (d3); a single set-aside stays listed. The rollout note's

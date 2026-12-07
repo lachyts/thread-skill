@@ -331,6 +331,9 @@ ignores unknown keys reads `waiting[]`, `next`, `room` and `running` as before) 
 are the Chorus Stage's, cross-version contracts that only widen. An older reader reads the stamps as a pause: it holds
 nothing of the rollout and never lists it, the hand-over's needs-you line is then its one start path, and the move
 rule (engine-snapshot.py's header) reads `paused_for: hand-over` as the engine's own pause, never a move.
+`needs-you`'s `merge-setting` source and the two keys `merge-settings.py rows` gained, `note` and `rollout` (p47-16),
+only widen too: they read the `## Merge settings` rows every engine at p47-9 or later writes, from the session's own
+root, and a reader that ignores an unknown source or key reads the list as before.
 
 The Run record's p57-4 forms. A resumed call's segment (a Workflow resume keeps its runId and rewrites its journal with
 a new startTime) is one more `call-journal` line, keyed by (runId, startTime): an engine from before p57-4 reads one line

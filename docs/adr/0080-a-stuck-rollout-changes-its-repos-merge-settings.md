@@ -1,7 +1,7 @@
 # 0080 — a stuck rollout changes its repo's merge settings
 
 Date: 2026-11-12
-Status: accepted, built in part 2026-11-12 (p47-9) and 2026-11-28 (p47-15), below (p47-9 grilled with Lachy 2026-11-12, the "rollouts resolve themselves" grill; builds in
+Status: accepted, built in part 2026-11-12 (p47-9), 2026-11-28 (p47-15) and 2026-12-07 (p47-16), below (p47-9 grilled with Lachy 2026-11-12, the "rollouts resolve themselves" grill; builds in
 Phase 47). Amends ADR 0025's by-hand lift of a protection rule, for a rule that cannot be met, and reopens on his
 word the no-bypass ADR 0025 kept because agents act as him; extends ADR 0069 as amended 2026-11-11 (the `no-runner`
 set-aside), ADR 0075 and ADR 0078.
@@ -32,7 +32,7 @@ renamed job aside, a bounded wait while the renamed job still runs, one re-watch
 whose every required context is reported, so GitHub's lazy fold of a changed setting merges instead of stopping at the
 NON-check gate. A rule naming a gone reviewer or app, a stuck infrastructure run, and the contexts this build leaves for
 him (an expression or include matrix, a reusable workflow's `a / b`, a dropped matrix combination) are p47-15's, below;
-the needs-you list's and decision 6's repo check's read of the rows is p47-16.*
+the needs-you list's and decision 6's repo check's read of the rows is p47-16's, below.*
 
 *Decision 6's repo check built 2026-11-13 (p51-5): `merge-settings.py check`, run by schedule step 6 on the rollout note
 it just wrote. It reads the required checks and the last 30 workflow runs, read-only; a required check whose every
@@ -40,7 +40,7 @@ recent job is a self-hosted one no runner took (queued 15 minutes or more, or ca
 whose jobs' labels no runner registered to the repo or its organisation covers, is freed through `free`'s writer and
 lock, its row on the rollout note and its line in that rollout's Run record; a required check with no recent run, one
 a registered runner covers (busy or offline: it may come back, decision 2), and a change it could not make, is listed.
-Listing the changes not yet restored at each rollout's start stays p47-16's.*
+Listing the changes not yet restored at each rollout's start is p47-16's, below.*
 
 *It amends two accepted decisions, on purpose, because it runs before the first Slot, when no task has been set aside
 and no task's block exists. First, decision 4's guard and the Decided list's "a refusal unless the Run record names the
@@ -49,7 +49,7 @@ history (every recent job of the check one no runner took) and the registered ru
 runner read does for a sleeping or busy runner what the settings point's cool-down retry does for `free`: it keeps the
 check (decision 2), so only a runner that is gone frees it. Second, decision 5 and the Decided list's "Where the row lives → the task note whose block it freed": no
 task's block was freed, so the row lives on the rollout note it ran for. It still outlives the rollout (review #10):
-`rows --tasks-dir` reads the rollout notes in `Archive/Rollouts/` too, where a finished rollout's note moves, and
+`rows --tasks-dir` reads every note under `Archive/**` too (a finished rollout's note moves to `Archive/Rollouts/`), and
 `rows --rollout` lists it and `restore` and `dismiss` record it in that rollout's Run record, as for a task's row.*
 
 *Built 2026-11-28 (p47-15), for one more of the kinds and contexts p47-9 left: **a matrix combination a commit in
@@ -88,6 +88,25 @@ reason:*
 - *A required job, or a matrix combination, the task's own PR drops: his call (ADR 0025, decision 2; the task's Decided
   for you, 2026-11-24). Whether a deletion the PR's own approval confirms may go too is his question, listed for him and
   not built.*
+
+*Built 2026-12-07 (p47-16): **the rows are read where Lachy looks, and at each rollout's start.** One reader,
+reconcile-rollout.py's `_settings_open_rows`, lists a note's open rows (a `changed` row, and an `unconfirmed` one whose
+write was never read back; `rows --unrestored` and the repo check add a dismissed one), each naming the note it is on
+and the rollout it belongs to, over the notes `_settings_notes` picks: the tasks dir's root and all of `Archive/`, one
+copy per name, the root's first, so a task note archived after its change keeps its row listed (decision 5, review
+#10). `unfinished-rollout.py needs-you`, the Stage's one needs-you list, gathers every such row across every rollout as a
+`merge-setting` item with its before, after and undo and the exact restore and dismiss commands: its act is
+`/thread:repair [[<rollout>]]` while that rollout is live, and the commands in its detail when the rollout is done,
+archived, gone or none, so an archived rollout's row is never a dead end. `merge-settings.py check` lists first, before
+any gh read and before it frees anything, every change on its origin not yet restored, a dismissed row's included,
+read from every note under the tasks dir; a change it makes in the same run is printed once, by its own line. The
+listing runs when gh is missing too, never when the repo has no GitHub origin, and it never changes check's exits
+(decision 6). Schedule step 6 passes the tasks dir and carries those lines into step 8's report on every exit. The
+Engine snapshot guard of `restore` and `dismiss` on an archived task note finds its rollout from the tasks dir its
+`Archive` folder sits in when no `--tasks-dir` is given, and repair 3i passes it anyway. Decision 6's "at each
+rollout's start" is read as its repo check, which schedule step 6 runs on the parallel path only; a serial chain's start
+lists nothing, and its rows reach him through the needs-you list. Chorus's needs-you board has no row for the new
+source yet: `chorus-the-needs-you-board-lands-a-merge-setting` is its follow-up.*
 
 ## Context
 

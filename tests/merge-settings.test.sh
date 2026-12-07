@@ -15,6 +15,9 @@
 #   M18     check, the repo check before the first Slot: nothing found (a young queue, a quick cancel, a hosted job),
 #           a no-runner check cleared, restored and dismissed, a registered runner listed, no recent run, not
 #           owned, a failed read, the plan's no-rulesets 403 and its text after a prefix
+#   M19     the rows of an archived task note (p47-16): `rows --tasks-dir` reads the root and all of Archive/, one copy
+#           per name, the root's first; check lists every change on its origin not yet restored (changed, dismissed,
+#           unconfirmed) before any gh read, gh missing included, never one from another repo, never this run's own
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
 cd "$(dirname "$0")/.."
@@ -653,6 +656,62 @@ ckro; rj 9 "$CI_OK" "$(jb "$SH" queued - self - "$NEW")"; rj 7
 echo 'gh: Note: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)' > "$MT_STATE/err.rules"; ck
 ok "$rc|$(nwrites)" "8|0" "M18h (prefix): exit 8, nothing written"
 has "$out" "repo check: not read (rules/branches/master: HTTP 403 gh: Note: Upgrade" "M18h (prefix): … not read"
+
+# ════ M19: the rows of an archived task note, and check's not-restored lines (p47-16) ═════════════════════════════════
+# M19a: a task note archived after its change: rows still lists it, with the note's path and its rollout
+use nr; rsc "$RSC_NR"; free
+mkdir -p "$T/tasks/Archive/2026"; mv "$T/tasks/t.md" "$T/tasks/Archive/2026/t.md"
+for sel in "" "--rollout ro"; do
+  ms rows --tasks-dir "$T/tasks" $sel
+  ok "$rc|$(j "$out" '[(r["task"], r["state"], r["note"], r["rollout"]) for r in d["rows"]]')" \
+    "0|[[\"t\",\"changed\",\"$T/tasks/Archive/2026/t.md\",\"ro\"]]" "M19a (rows${sel:+ $sel}): an archived task note's row is listed, its note and rollout named"
+done
+# M19b: one copy per name: the root copy over an archived one; a copy in another folder (Aaa/, before Archive/) never
+# read and never shadowing; a note that is not UTF-8 skipped
+cp "$T/tasks/Archive/2026/t.md" "$T/tasks/t.md"; ms rows --tasks-dir "$T/tasks"
+ok "$(j "$out" '[r["note"] for r in d["rows"]]')" "[\"$T/tasks/t.md\"]" "M19b: a root copy and an archived copy: one row, the root's"
+mkdir -p "$T/tasks/Aaa"; mv "$T/tasks/t.md" "$T/tasks/Aaa/t.md"; ms rows --tasks-dir "$T/tasks"
+ok "$(j "$out" '[r["note"] for r in d["rows"]]')" "[\"$T/tasks/Archive/2026/t.md\"]" "M19b: a copy outside Archive/ is never read: the archived copy's row"
+printf '\377\376\n## Merge settings\n' > "$T/tasks/Archive/2026/bad.md"; ms rows --tasks-dir "$T/tasks"
+ok "$rc|$(j "$out" 'len(d["rows"])')" "0|1" "M19b: a note that is not UTF-8 is skipped, exit 0"
+# M19c: check lists every change on its origin not yet restored, a dismissed and an unconfirmed one's included, before
+# its own reads; a restored one and another repo's are not listed; nothing written
+plant() {  # plant <note under $T/tasks> <id> <o/r> [<closing verb>…]: an archived task note holding one change
+  local f="$T/tasks/$1" id="$2" repo="$3" v; shift 3
+  mkdir -p "$(dirname "$f")"
+  printf -- '---\ntags: [task]\nstatus: done\nrollout: "[[old]]"\n---\n\n## Notes\n\nx\n\n## Merge settings\n\n' > "$f"
+  printf -- '- 2026-10-01T08:00:00+00:00 changing %s %s: protection %s@master: removed "gone"\n  %s before: {}\n  %s after: {}\n  %s undo: true\n' \
+    "$id" "$FP_NR" "$repo" "$id" "$id" "$id" >> "$f"
+  for v in "$@"; do printf -- '- 2026-10-01T08:00:01+00:00 %s %s\n' "$v" "$id" >> "$f"; done
+}
+notes19() { ckro; rj 9 "$CI_OK" "$(jb "$SH" queued - self - "$NEW")"; rj 7
+  plant Archive/2026/a1.md 111111111111 o/r changed; plant Archive/2026/a2.md 222222222222 o/r changed dismissed
+  plant Archive/2026/a3.md 333333333333 o/r; plant Archive/2026/a4.md 444444444444 o/r changed restored
+  plant Archive/2026/a5.md 555555555555 x/y changed; }
+NR19=$(printf '%s\n' \
+  'repo check: merge setting changed for you on o/r@master, not restored ([[a1]], changed, 2026-10-01T08:00:00+00:00): protection: removed "gone"; undo: true' \
+  'repo check: merge setting changed for you on o/r@master, not restored ([[a2]], dismissed, 2026-10-01T08:00:00+00:00): protection: removed "gone"; undo: true' \
+  'repo check: merge setting changed for you on o/r@master, not restored ([[a3]], unconfirmed, 2026-10-01T08:00:00+00:00): protection: removed "gone"; undo: true')
+for sel in "" "--tasks-dir $T/tasks"; do
+  notes19; ck $sel
+  ok "$rc|$(nwrites)|$(rows ro | grep -c .)|$(printf '%s\n' "$out" | grep -c 'not restored')" "0|0|0|3" "M19c (check${sel:+ --tasks-dir}): exit 0, no write, three not-restored lines"
+  ok "$(printf '%s\n' "$out" | sed -n 1,3p)" "$NR19" "M19c (check${sel:+ --tasks-dir}): … changed, dismissed and unconfirmed, in note order, never a4 (restored) or a5 (x/y)"
+  has "$(printf '%s\n' "$out" | sed -n 4p)" "repo check: nothing found on o/r@master" "M19c (check${sel:+ --tasks-dir}): … each before its own finding"
+done
+# M19d: gh missing still lists them, then not read; no GitHub origin lists nothing
+notes19; ck --gh-bin "$tmp/no-gh"
+ok "$rc|$(printf '%s\n' "$out" | sed -n 1,3p)" "8|$NR19" "M19d: gh missing: the three lines, exit 8"
+has "$(printf '%s\n' "$out" | sed -n 4p)" "repo check: not read (gh not found" "M19d: … then not read"
+mkdir -p "$tmp/plain"; notes19; ck --repo "$tmp/plain"
+ok "$rc|$(printf '%s\n' "$out" | grep -c 'not restored')" "8|0" "M19d: no GitHub origin: exit 8, no not-restored line"
+has "$out" "repo check: not read (no GitHub origin" "M19d: … not read"
+# M19e: a change this check makes is printed once, by its own line; the next check lists it as not restored, no write
+ckb
+ok "$(printf '%s\n' "$out" | grep -c '^\[\[ro\]\]: merge setting changed for you (')|$(printf '%s\n' "$out" | grep -c 'not restored')" "1|0" \
+  "M19e: a check that frees: its own changed line, never also not restored"
+ck
+ok "$(nwrites)|$(printf '%s\n' "$out" | grep -c 'not restored')" "0|1" "M19e: a second check: one not-restored line, no second write"
+has "$out" "repo check: merge setting changed for you on o/r@master, not restored ([[ro]], changed, " "M19e: … the rollout note's own row"
 
 echo; [ "$fail" -eq 0 ] && echo "merge-settings: ALL PASS" || echo "merge-settings: SOME FAILED"
 exit "$fail"

@@ -777,15 +777,17 @@ this evidence and notify Lachy, never ack: every lane hold is his.
 undo). On Lachy's word only, and never on a guess:
 
 ```
-python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/merge-settings.py restore --note <task note> --id <id>
-python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/merge-settings.py dismiss --note <task note> --id <id>
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/merge-settings.py restore --note <task note> --id <id> --tasks-dir ~/repos/obsidian/Work/Tasks
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/merge-settings.py dismiss --note <task note> --id <id> --tasks-dir ~/repos/obsidian/Work/Tasks
 ```
 
-`<task note>` is the note the row is on, its `task` in `rows`: a task note, or, for a change schedule step 6's *Repo
-check* made before the first Slot, the rollout note itself (in `Archive/Rollouts/` once the rollout is archived).
-`restore` writes the setting's before back once the live setting still reads as the change left it, and closes the
-row; a live setting that drifted since (exit 3) is reported with its undo, nothing written. `dismiss` is his decision
-to keep the change: the row closes, and the Run record keeps its line. Neither re-enters a task.
+`<task note>` is the note the row is on, its `note` path in `rows`: a task note, in the tasks dir or under `Archive/`
+once archived, or, for a change schedule step 6's *Repo check* made before the first Slot, the rollout note itself (in
+`Archive/Rollouts/` once the rollout is archived). `--tasks-dir` lets the Engine snapshot guard find the row's rollout
+note from an archived task note. `restore` writes the setting's before back once the live setting still reads as the
+change left it, and closes the row; a live setting that drifted since (exit 3) is reported with its undo, nothing
+written. `dismiss` is his decision to keep the change: the row closes, and the Run record keeps its line. Neither
+re-enters a task, so 3i runs for a done or archived rollout's row too.
 
 ### 4. Hand back: re-enter at the stage it stopped
 
