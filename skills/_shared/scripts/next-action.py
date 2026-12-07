@@ -22,7 +22,8 @@ Verbs:
                                      as one JSON double-quoted string, which YAML reads back as exactly the
                                      text that was there; a value starting with one of '[{|>&*!%@` is never
                                      touched, nor a run-on value, nor a value that scans but will not
-                                     construct (`due: 2026-02-30`). The quoting rule is the estate's
+                                     construct (`x: !!int abc`); a date no calendar holds is no fault (it
+                                     reads as text), so it reads `parses`. The quoting rule is the estate's
                                      frontmatter_yaml.quote_fix (~/repos/workspaces/_shared/hooks/), ported
                                      because the plugin cannot import from there, and pinned by the same
                                      cases in tests/next-action.test.mjs. Its checks stand in for the
@@ -83,13 +84,19 @@ Work/Tasks; a project must be a `project`-tagged note under Work/Projects, outsi
 
 Links resolve as Obsidian resolves them: an exact-case name first, else any case; an optional `.md`;
 a path-qualified `[[Work/Tasks/x]]`. A link is dead when its target is missing, lives only under an
-Archive/ folder, carries the `archived` tag, or has status done, merged or dropped. An unreadable
-target is never dead.
+Archive/ folder, carries the `archived` tag, has status done, merged or dropped, or is no task (no
+`task` tag: a same-named `Library/Culture/Kitchen.md` never keeps a done `Work/Tasks/Kitchen.md`
+pointer live, and a note with no frontmatter is no task). Its reason is the first task copy's, else
+`not a task`. A target whose frontmatter is broken (unreadable, unclosed or not parsing) is never dead.
 
 A note's frontmatter does not parse when its load raises a YAMLError, or a ValueError or TypeError from
-a constructor (`due: 2026-02-30`); its why then carries where, `frontmatter does not parse (line N,
-<key>)`: N the file's own 1-based line, the key the top-level property it sits in. A note that never
-opens `---` (an empty one included) has no frontmatter: out of scope, never broken.
+a constructor (`x: !!int abc`); its why then carries where, `frontmatter does not parse (line N,
+<key>)`: N the file's own 1-based line, the key the top-level property it sits in. A date no calendar
+holds (`created: 2026-02-30`) is no such fault here: Obsidian still reads that note, so on a ValueError
+every verb re-reads the block with every date in it kept as text (TextDatesLoader, culture_lib's
+text_dates rule, as /weekly's next-action-blanks.py reads it). Only this script's own Vault reads so
+(Vault(text_dates=True)); a script that imports it keeps the strict read. A note that never opens
+`---` (an empty one included) has no frontmatter: out of scope, never broken.
 
 Writes change one top-level key, located by the YAML parser itself: the key's lines become one
 `key: "<value>"` line with JSON escaping, or the line is added before the closing `---`. Every edit is
@@ -165,6 +172,15 @@ try:
     # What a load can raise on bad input (frontmatter_yaml.py's own tuple): a YAMLError for the syntax, and a plain
     # ValueError or TypeError from a constructor (`due: 2026-02-30`, `x: !!int abc`), which carries no mark.
     LOAD_ERRORS = (yaml.YAMLError, ValueError, TypeError)
+
+    class TextDatesLoader(LOADER):
+        """LOADER with the implicit timestamp resolver removed, so every date and timestamp reads as the text it is
+        (culture_lib's _TextDatesLoader): the read of a block holding a date no calendar holds."""
+
+    TextDatesLoader.yaml_implicit_resolvers = {
+        first: [r for r in resolvers if r[0] != "tag:yaml.org,2002:timestamp"]
+        for first, resolvers in LOADER.yaml_implicit_resolvers.items()
+    }
 except ImportError:
     yaml = None
     LOAD_ERRORS = (ValueError, TypeError)
@@ -292,10 +308,12 @@ class Note:
 
     `fm` is the parsed mapping, or None — `error` then says why (no closed frontmatter, does not
     parse, not a mapping, unreadable), a bare token its readers match on. A load error also sets
-    `where` (`line N, <key>`, or None when nothing can be placed), and `why` is the error with it."""
+    `where` (`line N, <key>`, or None when nothing can be placed), and `why` is the error with it.
+    With text_dates, a load's ValueError (a date no calendar holds) re-reads the block through
+    TextDatesLoader, every date in it then text; a re-read that fails too does not parse."""
 
-    def __init__(self, path, text):
-        self.path, self.text = path, text
+    def __init__(self, path, text, text_dates=False):
+        self.path, self.text, self.text_dates = path, text, text_dates
         self.lines = split_lines(text)
         self.span = find_span(self.lines)
         self.where = None
@@ -314,12 +332,12 @@ class Note:
                                     (bool(self.lines) and self.lines[0].rstrip() == "---"))
 
     @classmethod
-    def load(cls, path):
+    def load(cls, path, text_dates=False):
         try:
             with open(path, encoding="utf-8", newline="") as fh:
-                return cls(path, fh.read())
+                return cls(path, fh.read(), text_dates)
         except (OSError, UnicodeDecodeError):
-            note = cls(path, "")
+            note = cls(path, "", text_dates)
             note.fm, note.error = None, "unreadable"
             return note
 
@@ -330,7 +348,12 @@ class Note:
         if self.span is None:
             return None, "no closed frontmatter"
         try:
-            fm = yaml.load(self.body(), Loader=LOADER)
+            try:
+                fm = yaml.load(self.body(), Loader=LOADER)
+            except ValueError:  # a date no calendar holds (`created: 2026-02-30`): Obsidian still reads the note
+                if not self.text_dates:
+                    raise
+                fm = yaml.load(self.body(), Loader=TextDatesLoader)
         except LOAD_ERRORS as e:
             self.where = where_of([ln.rstrip("\r\n") for ln in self.lines[self.span[0]:self.span[1]]], e)
             return None, "frontmatter does not parse"
@@ -371,7 +394,7 @@ class Note:
             if lines[close - 1] and not ending_of(lines[close - 1]):
                 lines[close - 1] += ending
             lines.insert(close, "%s: %s%s" % (key, json.dumps(value, ensure_ascii=False), ending))
-        check = Note(self.path, "".join(lines))
+        check = Note(self.path, "".join(lines), self.text_dates)
         want = dict(self.fm)
         want[key] = value
         if check.fm != want:
@@ -423,10 +446,12 @@ def text_of(value):
 # ---- The vault --------------------------------------------------------------------------------------
 
 class Vault:
-    def __init__(self, root):
+    def __init__(self, root, text_dates=False):
+        """text_dates: read every note as Note(text_dates=True) does (this script's own verbs)."""
         if not os.path.isdir(root):
             fail(3, "no vault at %s" % root)
         self.root = os.path.realpath(root)
+        self.text_dates = text_dates
         self._index = None
         self._notes = {}
 
@@ -454,7 +479,7 @@ class Vault:
 
     def note(self, rel):
         if rel not in self._notes:
-            self._notes[rel] = Note.load(os.path.join(self.root, rel))
+            self._notes[rel] = Note.load(os.path.join(self.root, rel), self.text_dates)
         return self._notes[rel]
 
     def targets(self, link):
@@ -470,7 +495,9 @@ class Vault:
         return exact or list(hits)  # an exact-case name wins, as in Obsidian
 
     def live_copy(self, link):
-        """(rel of a live copy, None), or (None, why the link is dead)."""
+        """(rel of a live copy, None), or (None, why the link is dead): the first task copy's reason, else
+        `not a task`. A copy is live only when it is a task (`task` in its tags) and not dead_note, or when its
+        frontmatter is broken (never dead on no evidence)."""
         paths = self.targets(link)
         if not paths:
             return None, "missing"
@@ -480,11 +507,14 @@ class Vault:
         reasons = []
         for rel in live:
             note = self.note(rel)
-            why = dead_note(note) if note.fm is not None else None  # unreadable: never dead on no evidence
-            if why is None:
+            if note.broken:
                 return rel, None
-            reasons.append(why)
-        return None, reasons[0]
+            if "task" in tags_of(note):
+                why = dead_note(note)
+                if why is None:
+                    return rel, None
+                reasons.append(why)
+        return None, reasons[0] if reasons else "not a task"
 
     def path_arg(self, arg):
         """The vault-relative path an argument containing a `/` names, or None for a name. A path with no `.md` that
@@ -713,7 +743,7 @@ def mend(vault, task_arg):
     else:
         return unmendable(e)
     text = "".join(note.lines[:note.span[0]] + [b + ending_of(ln) for b, ln in zip(body, lines)] + note.lines[note.span[1]:])
-    if not mended_whole(Note(note.path, text), original, mended):
+    if not mended_whole(Note(note.path, text, note.text_dates), original, mended):
         return row("unmendable:mending would change other frontmatter")
     note.save(text)
     keys = dict.fromkeys(KEY_LINE.match(original[i]).group("key") for i in sorted(mended))  # a duplicate key once
@@ -1015,7 +1045,7 @@ def main(argv):
     if yaml is None:
         fail(3, "PyYAML is required: python3 -m pip install pyyaml")
 
-    vault = Vault(os.path.expanduser(args.vault))
+    vault = Vault(os.path.expanduser(args.vault), text_dates=True)
     try:
         if args.verb == "set-down":
             rows = write(vault, args.task, args.action, overwrite=True)
