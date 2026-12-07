@@ -36,7 +36,8 @@
 #        note; Work/Tasks is bookkeeping; the whole-vault fallbacks; --surface adds; a code row never opens where its
 #        Leg cannot finish it (ruling (c) first, read through `works`; an added surface in another checkout than its
 #        launch's refuses, ADR 0074 d3; a vault launch committing to two checkouts is offered no relaunch); the serial
-#        check schedules every chain, a shared place WARNing that they take turns by rank (ADR 0067 d4, d9)
+#        check schedules every chain, a shared place WARNing that they take turns by rank (ADR 0067 d4, d9), and names
+#        this project's live chain whatever its surfaces (p63-5)
 #   P8   the 2026-11-02 replan fixture (docs/spikes/2026-11-02-replan.py) over a synthetic estate: only the same-file
 #        pair and the declared-bare pairs clash, and no workspaces or Projects pair appears
 #   P9   the Chain copy helpers (ADR 0067 d2, pure): read_chain_copies (absent, [], inline and block lists, quoted
@@ -65,6 +66,10 @@
 #        animately.co live claim `ext:webflow` with a WARN, so they share one chain, the second behind the first; a
 #        declared member and a gate that never says live claim nothing new; with no project and no path one claims
 #        `vault` beside `ext:webflow`, its default WARN naming the system
+#   P14  a code task with no ## Launch (p63-5): with no `launch:` of its own and no `surfaces:`, the paths its body names
+#        (a backticked span or a bare ~/ path) and its `touches:` decide its launch: one checkout gives its launcher (or
+#        claude from it) over its project's launch, with a WARN; two checkouts, or a code path in none while it would
+#        open in the vault, refuse it; a vault-only body, a task's own launch: and a ## Launch keep today's reading
 #   P6   exit 2, a malformed, folder-less alias-less or cx-* --signed-out included
 # Temp vaults, temp git repos with literal origin URLs (only `git rev-parse` and `git remote get-url` read them).
 # No vault, no network. bash 3.2-compatible (macOS).
@@ -115,12 +120,12 @@ EOF
 S=""; V=""; T=""
 # scen <name> — a fresh vault $V (tasks at $T, projects under $V/Work/Projects)
 scen() { S="$TMP/$1"; V="$S/vault"; T="$V/Work/Tasks"; mkdir -p "$T" "$V/Work/Projects/Area" "$V/Work/X"; echo "== $1"; }
-# mkt <slug> [frontmatter lines...] — a task note; $LAUNCH (when set) is its ## Launch body
+# mkt <slug> [frontmatter lines...] — a task note; $BODY (when set) is its ## Notes text, $LAUNCH its ## Launch body
 mkt() {
   local s="$1"; shift
   { printf -- '---\ntags: [task]\nstatus: open\n'
     for l in "$@"; do printf '%s\n' "$l"; done
-    printf -- '---\n\n## Notes\n\nbody\n'
+    printf -- '---\n\n## Notes\n\n%s\n' "${BODY:-body}"
     [ -z "${LAUNCH:-}" ] || printf '\n## Launch\n\n%s\n' "$LAUNCH"; } > "$T/$s.md"
 }
 # mkp <name> [frontmatter lines...] — a project note at Work/Projects/Area/<name>.md; $PBODY is its body
@@ -741,11 +746,19 @@ LFX="$LFX7" plan --tasks b1,b2
 ok "$rc|$(j "$chains")" '0|[["b1","b2"]]' "P7: two Obsidian Vault members form one chain"
 chk7 0 --tasks b1,b2
 ok "$cout|$crc" "none|0" "P7: … and the serial check lets it schedule beside the live Contacts admin chain"
+hasnt "$cerr" "this project's live chain" "P7: … naming another project's chain as no live chain of its own"
 LFX="$LFX7" plan --tasks c1
 chk7 0 --tasks c1
 ok "$cout|$crc" "none|0" "P7: a second chain in the Contacts admin project is scheduled (ADR 0067 d4)"
 has "$cerr" "WARN: [[ca-rollout-2026-10-31]] (Contacts admin; never started) also predicts vault:Work/Projects/Life (area)/Contacts admin" "P7: … with the takes-turns WARN"
 has "$cerr" "they take turns on it by rank (ADR 0067 d4, d9)" "P7: … saying they take turns by rank"
+has "$cerr" "WARN: [[ca-rollout-2026-10-31]] (Contacts admin; never started) is this project's live chain, and this run writes a second one beside it" "P7: … and naming it as this project's live chain (p63-5)"
+mkt c2 'projects: ["[[Contacts admin]]"]' 'surfaces: ["ext:crm"]'
+LFX="$LFX7" plan --tasks c2
+chk7 0 --tasks c2
+ok "$cout|$crc" "none|0" "P7: a second Contacts admin chain on a place the live one never predicts is scheduled"
+has "$cerr" "WARN: [[ca-rollout-2026-10-31]] (Contacts admin; never started) is this project's live chain, and this run writes a second one beside it" "P7: … and the check still names this project's live chain (p63-5)"
+hasnt "$cerr" "also predicts" "P7: … with no takes-turns WARN"
 # 5. The fallbacks: no project and no path, a vault-root path with no project, a project with no note.
 mkt n1
 LFX="$LFX7" plan --tasks n1
@@ -1213,6 +1226,53 @@ plan --tasks w5
 ok "$rc|$(mem w5 surfaces)|$(mem w5 source)|$(j 'd["warns"]')" \
    "0|[\"ext:webflow\",\"vault\"]|\"derived\"|[\"WARN: w5: no file surface declared or derived: it claims the whole vault beside ext:webflow; declare \`surfaces:\` for any repo or other external system it writes\",\"WARN: w5: its gate publishes webflow live $WW\"]" \
    "P13: with no project and no path it claims the vault and ext:webflow, its default WARN naming the system"
+
+# ── P14: a code task with no ## Launch launches in its repo (p63-5) ──────────────────────────────────────
+# The 3-4 Dec estate pass gave such rows the vault (or their project's) launch, and their Legs set them aside, "work
+# lies outside the chain's checkouts". A member with no ## Launch, no `launch:` of its own and no `surfaces:` reads the
+# paths its body names (a backticked path span, or a bare ~/ path, outside a fence) beside its `touches:`.
+scen p14
+mkp WebProj 'launch: cc-a-web'
+DW="it has no ## Launch, and its body or touches: name files in"
+# p14row <slug> <want launch> <want surfaces> <label> — one plan of that member alone, exit 0
+p14row() {
+  plan --tasks "$1"
+  ok "$rc|$(mem "$1" launch)|$(mem "$1" surfaces)" "0|$2|$3" "P14: $4"
+}
+BODY="Fix the parse in \`$G/sub/file.txt\`." mkt d1
+BODY="Fix the parse in \`$G/sub/file.txt\`." mkt d2 'projects: ["[[WebProj]]"]'
+BODY="The fix lies in ~/h/x.py, see there." mkt d3
+mkt d4 'projects: ["[[WebProj]]"]' "touches: [\"$G/sub/file.txt\"]"
+for r in "d1|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"repo:$G//sub/file.txt\"]|a body path span in a checkout takes that checkout's launcher" \
+         "d2|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"repo:$G//sub/file.txt\"]|… over its project's launch in another checkout" \
+         "d3|{\"alias\":\"claude\",\"folder\":\"$H\"}|[\"repo:$H//x.py\"]|a bare ~/ body path in a checkout with no launcher takes claude from it" \
+         "d4|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"repo:$G//sub/file.txt\"]|a touches: path takes its checkout's launcher over its project's launch"; do
+  IFS='|' read -r m wl wsf lab <<EOF
+$r
+EOF
+  HOME="$TMP" p14row "$m" "$wl" "$wsf" "$lab"
+done
+plan --tasks d2
+has "$(j 'd["warns"]')" "WARN: d2: $DW $G: it launches with \`cc-g\` from $G, not its project's launch cc-a-web; give it a ## Launch to launch it elsewhere" "P14: … with a WARN naming the launch it took"
+# Two checkouts, or a code path it cannot place while it would open in the vault: refused, never given the vault.
+BODY="Edit \`$G/sub/file.txt\` and \`$H/x.py\`." mkt d5
+plan --tasks d5
+ok "$rc|$out" "3|" "P14: a body naming files in two checkouts exits 3"
+has "$err" "REFUSE: d5: $DW the checkouts $G, $H: a review cannot leave the Session's cwd, so no one launch could finish it (ADR 0074 d3)" "P14: … naming both"
+BODY="Repair the rows of \`_shared/knowledge/METHOD.md\`." mkt d6
+plan --tasks d6
+ok "$rc|$out" "3|" "P14: a body naming a code path in no checkout it can place, with a vault launch, exits 3"
+has "$err" "REFUSE: d6: it has no ## Launch and names \`_shared/knowledge/METHOD.md\` in no checkout it can place, so its Leg would open in the vault ($V), where it cannot commit them (ADR 0074 d3)" "P14: … naming the path and the vault"
+# Controls: a vault-only body, a task's own launch: and a ## Launch keep today's reading.
+BODY="Update \`Work/Projects/Area/WebProj.md\` and \`$V/Work/X/n.md\`." mkt d7
+plan --tasks d7
+ok "$rc|$(mem d7 launch)" "0|{\"alias\":\"claude\",\"folder\":\"$V\"}" "P14: control: a body naming only vault paths keeps its vault launch"
+BODY="Fix \`$H/x.py\`." mkt d8 'launch: cc-g'
+BODY="Fix \`$H/x.py\`." LAUNCH="- **Repo:** \`$G\`" mkt d9
+plan --tasks d8,d9
+ok "$rc|$(mem d8 launch)|$(mem d8 surfaces)|$(mem d9 launch)|$(mem d9 surfaces)" \
+   "0|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"vault:Work/Tasks/d8.md\"]|{\"alias\":\"claude\",\"folder\":\"$G\"}|[\"vault:Work/Tasks/d9.md\"]" \
+   "P14: control: a task with its own launch: or a ## Launch never reads its body"
 
 # ── P6: exit 2────────────────────────────────────────────────────────────────────────────────────────
 scen p6

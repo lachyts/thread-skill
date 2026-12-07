@@ -78,11 +78,13 @@ Each member's surfaces:
      (a span that starts `~/` or `/`, holds no whitespace or `:`, and, `/`-rooted, has two segments or more, so
      `/seo:impact`, `/morning` and alias spans are skipped); every launch-command path there (below); each
      `` Local: `<path>` `` in the body of its first project note (the first `projects:` wikilink's); its launch
-     folder, for a member with an alias; and each frontmatter `touches:` item, a relative one keyed to the member's
-     one checkout in `works` by then (with zero or several, the relative items are skipped with one WARN), an
-     absolute or `~` one through claim. Reach adds to `works` (above); a prediction gives its token. A derived path
-     that is the vault root is a root hit and claims nothing itself (step 4); a derived bookkeeping token is dropped,
-     with no WARN.
+     folder, for a member with an alias; for a member with no `## Launch`, no `launch:` of its own and no
+     declaration, each absolute path its body names that sits in a checkout (body_paths, p63-5: a toplevel is reach,
+     a path below it a prediction, and one in the vault or in no checkout is prose and claims nothing); and each
+     frontmatter `touches:` item, a relative one keyed to the member's one checkout in `works` by then (with zero or
+     several, the relative items are skipped with one WARN), an absolute or `~` one through claim. Reach adds to
+     `works` (above); a prediction gives its token. A derived path that is the vault root is a root hit and claims
+     nothing itself (step 4); a derived bookkeeping token is dropped, with no WARN.
   3. Added: each `--surface <slug>=<raw>` unions in, declared member or not (a path or `repo:` value through claim,
      any other token through parse_token), and is listed in the member's `added`. An added path that is the vault
      root is a root hit (step 4, with a WARN when it narrows); one under Work/Tasks, or a ledger, is dropped with a
@@ -116,8 +118,9 @@ Each member's surfaces:
      other's Legs from beginning until that row lands.
 `source` is `declared` (1 non-empty), else `derived` (2 or 3 kept a token, a root hit was seen, 4 claimed a project's
 place, 5, or 6 claimed a system), else `default`. The guarantee: a member predicts each path its `## Launch` names
-below a checkout's toplevel, each `touches:` item, each surface added for it and each system its live publish gates
-name, the vault root, Work/Tasks and the ledgers aside, or exactly what it declares; its launch folder, its launch
+below a checkout's toplevel, each `touches:` item, with no `## Launch` and no `launch:` of its own each body path below
+a checkout's toplevel, each surface added for it and each system its live publish gates name, the vault root,
+Work/Tasks and the ledgers aside, or exactly what it declares; its launch folder, its launch
 commands' `--add-dir` and `cd` paths, its where-label values, its toplevel spans and its first project's `Local:` paths
 are its `works`.
 It never claims its launch profile's other Working roots (a workspace launcher's `add_dirs`), another project's
@@ -154,6 +157,18 @@ Session's cwd; ADR 0059 d4, ADR 0074 d3), so a row commits only to the checkout 
     else a launch from that checkout (a row that commits to two checkouts is refused from any one launch, so its
     remedy starts at the split); one task per checkout chained by `depends-on:`; and, for a checkout the row only
     reads, a `surfaces:` declaration without it or the path moved under a **Read...** item.
+  - A member with no `## Launch`, no `launch:` of its own and no declared `surfaces:` (p63-5) takes its launch from
+    the checkouts its body (body_paths: each backticked path span and each bare `~/` word outside a fenced block) and
+    its absolute `touches:` items name, read before the rules above: the checkouts it names a file in, or, naming no
+    file in any, the checkouts whose toplevel it names. Naming exactly one, when its project's launch (or
+    none) does not open in it, it takes that checkout's launcher (launcher_for), else `claude` from that checkout,
+    with `WARN: <slug>: it has no ## Launch, and its body or touches: name files in <C>: it launches with `<alias>`
+    from <folder>[, not its project's launch <alias>]; give it a ## Launch to launch it elsewhere`. Naming two or
+    more, it is refused (`<slug>: it has no ## Launch, and its body or touches: name files in the checkouts <A>, <B>:
+    …`). Naming none while it would open in the vault, a body span that reads as a relative file path (REL_FILE_RE,
+    its first segment no entry of the vault root) refuses it (`<slug>: it has no ## Launch and names `<p>` in no
+    checkout it can place, …`), so a code task is never given the vault; one that names no such path is a vault task
+    and keeps the launch the rules above give it. A task's own `launch:` or a `## Launch` keeps its body unread.
   Reach is never refused by this rule: a launch command's `--add-dir` and `cd` paths, a where-label value, a toplevel
   span and the first project's `Local:` predict nothing, and the read-only reach ADR 0059 d4 named stays allowed. The
   plan cannot tell a commit from a read: a `## Launch` path below another checkout's toplevel outside a **Read...**
@@ -244,7 +259,8 @@ a null folder, a launch folder that is missing, a launch-folders file missing or
 (an unreadable file no alias needs is only a WARN), a dependency cycle, a malformed declared token, a code row whose
 Leg would open outside the checkout it works (an alias-less row whose `repo:` surfaces name two checkouts, or, naming
 none, that works two; a vault launch working one; an aliased row whose `repo:` surfaces name a checkout other than
-its launch folder's; never a session-lane member). Exit 2 prints
+its launch folder's; a row with no `## Launch` whose body and `touches:` name two checkouts, or a code path in none
+while it would open in the vault, p63-5; never a session-lane member). Exit 2 prints
 one `serial-chains:` line: no --tasks, a task note not found, a malformed --surface or --dep, a malformed
 `--signed-out`, an alias-less one with no folder, or a `cx-*` one, an `--unsigned` with no `=`, one whose kind is not
 credential or irreversible (spend included) or whose act is empty, one for a slug outside --tasks (`--unsigned <v>:
@@ -956,6 +972,34 @@ def launch_paths(text: str):
     return out
 
 
+# A body's bare `~/` path (p63-5): a word that starts `~/`, its trailing sentence punctuation dropped.
+BODY_TILDE_RE = re.compile(r"(?<![\w`/~$])~/[^\s`'\"()<>\[\]{}|,;]+")
+# A body span that reads as a relative file path: a `/` in it, no space or `:`, and a last segment with an extension.
+REL_FILE_RE = re.compile(r"^[\w@+-][^\s:]*/[^\s:/]*\.[A-Za-z][A-Za-z0-9]{0,7}$")
+
+
+def body_paths(text: str, vault_real: str):
+    """(absolute, relative) for a member with no `## Launch` (p63-5): each path its body names outside a fenced block,
+    in order and once. Absolute: a backticked path span (is_path_span) or a bare `~/` word, its trailing `.`, `:`, `!`
+    or `?` dropped. Relative: a backticked span REL_FILE_RE reads as a file path whose first segment is no entry of the
+    vault root, so `Work/Projects/x.md` is the vault's and never counted; `..` paths are skipped."""
+    absolute, relative, fence = [], [], False
+    for line in text.split("\n"):
+        if FENCE_RE.match(line):
+            fence = not fence
+            continue
+        if fence:
+            continue
+        for s in SPAN_RE.findall(line):
+            if is_path_span(s):
+                absolute.append(s)
+            elif REL_FILE_RE.match(s) and ".." not in s.split("/") and \
+                    not os.path.exists(os.path.join(vault_real, s.split("/", 1)[0])):
+                relative.append(s)
+        absolute += [w.rstrip(".:!?") for w in BODY_TILDE_RE.findall(SPAN_RE.sub(" ", line))]
+    return list(dict.fromkeys(p for p in absolute if p not in ("~/", ""))), list(dict.fromkeys(relative))
+
+
 def find_task(tasks_dir: Path, slug: str):
     """A task note by name: the root copy, else the first under Archive/ (as unfinished-rollout.py finds one)."""
     root = tasks_dir / f"{slug}.md"
@@ -1318,20 +1362,51 @@ def cmd_plan(args) -> int:
 
     for slug, note in notes.items():
         proj_names = [n for n in (rr._wikilink_slug(rr._scalar(v)) for v in note.get_list("projects")) if n]
-        alias = rr._scalar(note.get("launch"))
+        own = alias = rr._scalar(note.get("launch"))
         if not alias and proj_names:
             pnote, _ = projects.read(proj_names[0])
             alias = rr._scalar(pnote.get("launch")) if pnote is not None else ""
         if alias.lower() == "claude":
             alias = ""
-        folder = None
+        folder, why = None, None
         if alias:
             folder, why = resolve_launch(slug, alias, lf, lf_path, lf_err)
-            if why:
-                refusals.append(why)
 
         cw = []
         declared = read_surfaces(note)
+        # A member with no `## Launch`, no `launch:` of its own and no declaration takes its launch from the checkouts
+        # its body and `touches:` name (p63-5, the header's Launch): a body path in a checkout is a prediction, one in
+        # the vault or in no checkout is prose, and a relative code path it cannot place is kept for the refusal below.
+        derive = not own and not declared and not note.section_text("## Launch")
+        body_named, body_rel, d_tops = [], [], []
+        if derive:
+            # The checkouts it names files in decide; a bare toplevel only when it names no file in any.
+            files, tops = {}, {}
+            body_abs, body_rel = body_paths(note._body, vault_real)
+            for p in body_abs:
+                if too_broad(p):
+                    continue
+                tok, key, tw = locate(p, slug, vault_real, git)
+                if key is not None:
+                    body_named.append((p, tok, key, tw))
+                    (tops if tok == ("repo", key) else files).setdefault(key.casefold(), key)
+            for item in note.get_list("touches"):
+                v = rr._scalar(item).strip()
+                if v.startswith(("/", "~")):
+                    tok, key, _tw = locate(v, slug, vault_real, git)
+                    if key is not None:
+                        (tops if tok == ("repo", key) else files).setdefault(key.casefold(), key)
+            d_tops = sorted((files or tops).values())
+            home = launch_checkout(folder, git) if folder and not in_vault(folder, vault_real) else None
+            if len(d_tops) == 1 and (home is None or home.casefold() != d_tops[0].casefold()):
+                hit, prev = launcher_for(d_tops[0], lf, git), alias
+                alias, folder, why = (hit[0], hit[1], None) if hit else ("", None, None)
+                took = f"with `{alias}` from {folder}" if alias else f"with `claude` from {d_tops[0]}"
+                cw.append(f"WARN: {slug}: it has no ## Launch, and its body or touches: name files in {d_tops[0]}: it "
+                          f"launches {took}" + (f", not its project's launch {prev}" if prev else "")
+                          + "; give it a ## Launch to launch it elsewhere")
+        if why:
+            refusals.append(why)
         # Each `## Launch` path, located once: a launch-command path or a where-label item's value is reach, and so is
         # any other path span that is a checkout's toplevel; the rest are predictions (ADR 0067 d4).
         launch_named = []
@@ -1372,6 +1447,8 @@ def cmd_plan(args) -> int:
                            for loc in LOCAL_RE.findall(projects.read(pname)[1])]
             if folder:
                 places.append(locate(folder, slug, vault_real, git) + (True, f"its launch folder {folder} ({alias})"))
+            # A body path (p63-5): a checkout's toplevel is reach, as in `## Launch`; a path below it, a prediction.
+            places += [(t, key, tw, t == ("repo", key), f"its body path {p}") for p, t, key, tw in body_named]
             for t, key, tw, reach, label in places:
                 if reach and key is not None:
                     reach_tops.append(key)
@@ -1528,6 +1605,20 @@ def cmd_plan(args) -> int:
                        "reads")
         elif folder and commits:
             pending = cross_checkout_refusal(slug, alias, folder, commits, lf, git)
+        # p63-5: a member whose launch its body and `touches:` decide is never given the vault for code work. Naming two
+        # checkouts, no one launch could finish it; naming a code path it cannot place while it would open in the
+        # vault, its Leg could commit nowhere.
+        if derive and len(d_tops) > 1:
+            pending = (f"{slug}: it has no ## Launch, and its body or touches: name files in the checkouts "
+                       f"{', '.join(d_tops)}: a review cannot leave the Session's cwd, so no one launch could finish it "
+                       "(ADR 0074 d3): give it a ## Launch whose **Repo:** names the checkout it commits to (a path it "
+                       "only reads then goes under a **Read...** item), split it into one task per checkout chained by "
+                       "`depends-on:`, or declare `surfaces:` for the files it writes")
+        elif derive and not d_tops and body_rel and folder and in_vault(folder, vault_real):
+            pending = (f"{slug}: it has no ## Launch and names {', '.join(f'`{p}`' for p in body_rel[:3])} in no "
+                       f"checkout it can place, so its Leg would open in the vault ({folder}), where it cannot commit "
+                       "them (ADR 0074 d3): give it a ## Launch whose **Repo:** names its checkout, or `touches:` with "
+                       "each file's absolute path; if it writes only the vault, declare `surfaces:` for what it writes")
         launch = {"alias": alias or "claude", "folder": folder}
 
         # Ruling (c): no serial self-rollouts. A reach path is a source of its own: it leaves no token behind.
@@ -1537,6 +1628,7 @@ def cmd_plan(args) -> int:
                 sources.append((f"its ## Launch {via} {p}", os.path.expanduser(p)))
             elif reach and key is not None:
                 sources.append((f"its ## Launch path {p}", key))
+        sources += [(f"its body path {p}", key) for p, t, key, _tw in body_named if t == ("repo", key)]
         sources += [(f"its surface {t}", checkout_of(t)[1]) for t in canon if t.startswith("repo:")]
         if alias and folder:
             sources.append((f"its launch folder {folder} ({alias})", folder))

@@ -1316,7 +1316,12 @@ opens from the one checkout its surfaces name, whatever else it reaches, and is 
 none, it opens from the one checkout it works, and is refused when it works two (ADR 0059 d4). An aliased row is
 refused when its surfaces name a checkout other than its launch folder's, or when its launch opens in the vault while
 it works a checkout. Reach (an `--add-dir`, a `cd`, a where-label value, a project's `Local:`) is never refused; a
-path in another checkout named outside a **Read...** item is a prediction, so it is refused like a commit. A
+path in another checkout named outside a **Read...** item is a prediction, so it is refused like a commit. A member
+with no `## Launch`, no `launch:` of its own and no `surfaces:` takes its launch from the checkouts its body (each
+backticked path span and bare `~/` path outside a fence) and its `touches:` name (p63-5): one checkout gives that
+checkout's launcher from `launch-folders.json`, else `claude` from it, with a WARN naming the launch it took, and its
+body paths below that checkout's toplevel are predictions; two checkouts refuse it; and a code path it names in no
+checkout it can place refuses it while it would open in the vault, so a code task is never given the vault. A
 session-lane member is never refused.
 
 **S1. Discover.** Step 1's filters and skip rules pick the members (or take the `--tasks` set): a task already
@@ -1345,8 +1350,9 @@ the literal token `vault` claims the whole vault. An added path obeys ADR 0074 d
 does: one in a checkout other than its member's launch folder's refuses that member. Exit 3 (an unknown, null or
 missing launch folder, a missing launch-folders file an alias needs, a dependency cycle, a malformed declared token,
 a code row whose Leg would open outside the checkout it works: an alias-less row whose surfaces name two checkouts or,
-naming none, that works two, a vault launch working one, or a row whose `repo:` surfaces name a checkout other than
-its launch folder's) or exit 2 stops the run before anything is written: print its stderr verbatim. A cross-checkout
+naming none, that works two, a vault launch working one, a row whose `repo:` surfaces name a checkout other than
+its launch folder's, or a row with no `## Launch` whose body and `touches:` name two checkouts, or a code path in none
+while it would open in the vault) or exit 2 stops the run before anything is written: print its stderr verbatim. A cross-checkout
 refusal names its remedies in turn: only when every checkout the row commits to is that one checkout, launch it with
 that checkout's launcher (from `launch-folders.json`), else from that checkout (a row committing to two checkouts is
 refused from any one launch, so its remedies start at the split); split it into one task per checkout chained by
@@ -1397,7 +1403,13 @@ no `chain_copies:`; a stuck one works none) prints `WARN: [[<s>]] … works <che
 the two work it a chain at a time: the one that comes first (by rank: a chain that has begun before one that has not,
 then estate rank, then the first to begin, else by slug) lands every unlanded row it has there before the other begins a
 Leg in it`, while a chain in its own Chain copies shares no index or HEAD and
-gets no such WARN (this chain gets its copies at S5); carry both to S7. `none` → go on. Only
+gets no such WARN (this chain gets its copies at S5); carry both to S7. A live chain of this run's own project is
+named whatever its surfaces (p63-5), since ADR 0074 d1 holds one chain per project only within a run: `WARN: [[<s>]]
+… is this project's live chain, and this run writes a second one beside it: …; to keep one, …`, its remedy a drop of a
+never-started chain (its open tasks then scheduled with these in one run), else a wait for it to finish. It is the
+check's report of a second chain for one project, as § 0's `join` line is the parallel path's: a standalone
+run puts it in S4's batch beside the chains, so he can stop before S5 writes the second note, and every run carries
+it to S7 (a fork returns it with its summary). `none` → go on. Only
 an unfinished parallel rollout whose Project root a token or a `--checkout` meets refuses. Any refusal (`refuse …`, exit 3) or exit 2 stops the whole run before anything is written, and
 every refusal's stderr goes in one report: each line names the unfinished parallel rollout, its project and state,
 the overlapping pair and its remedy, save the last, its `this run would have taken:` line (ADR 0078 d7), which names
@@ -1648,6 +1660,7 @@ Then the fresh session the handoff started (or, by hand, a session started in th
 - Two serial-shaped tasks of two projects (or of none) that declare disjoint `surfaces:` give two notes, `<slug>-rollout-<date>` and `-2`, each `shape: serial` with one chain, and no task stamped with a `surfaces:`; two of one project give one note, its rows in dependency order (ADR 0074 d1).
 - Two tasks naming one file give one chain; when their aliases differ, its `## Queue` rows carry two launches, a Leg boundary between them. Two of two projects (or of none) naming different files of one checkout give two notes; a live chain working that checkout in place (no `chain_copies:`) WARNs `works <checkout> in place too` at S3, and one in its own Chain copies never does.
 - Each note written carries `chain_copies:` after `shape:`, one pair per checkout its chain writes, each copy a worktree on `chain/<note>` under `~/.local/state/thread/chains/` cut from the checkout's default branch with its gitignored config linked; a vault-only chain's is `[]`, and `leg.py status` prints Leg 1's `restart.launch` inside the copy.
+- A code task with no `## Launch`, no `launch:` of its own and no `surfaces:` whose body names a file in one checkout gets that checkout's launch at S2, never the vault; naming files in two checkouts, or a code path in none while its launch is the vault, it is refused there; and a chain of a project with a live chain note gets S3's `is this project's live chain` WARN before S5 (p63-5).
 - A chain whose surface overlaps a live serial note's is scheduled at S3 with the takes-turns WARN, and its Leg waits its turn at begin; only an unfinished parallel rollout's Project root refuses it, and then nothing is written.
 - A chain on one checkout whose `CLAUDE.md` declares a `Completion verifier:` gives a note with a quoted `completion_verifier:` (ADR 0055), which `verify-timeout` reads cleanly; zero, two or a non-toplevel `checkouts` entry give none.
 - A member whose `## Launch` requires a namespace that does not read signed in from its launch is left out at S3.7 with its `sign in to <server>, then /thread:orient --steer` line, and so is a member depending on it; signed in, both are scheduled (ADR 0074 d2). Every row in the final S2 JSON's `leftOut`, whether S3.7's re-run or a later S4 re-run left it out, carries its line under its `## Left out at schedule`, and `unfinished-rollout.py needs-you` lists it as a `sign-in` item until a live rollout takes it (p48-1).

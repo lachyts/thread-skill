@@ -216,8 +216,13 @@ Outcomes (parallel, the default), the first that applies:
 Serial mode (`--shape serial`, one call per chain, its tokens as repeatable `--surface` and its checkouts, serial-
 chains.py's chain `checkouts`, as repeatable `--checkout`): no `file`, `supersede` or `interrupted` outcome; with
 --regenerate, `WARN: a serial run supersedes nothing (ADR 0040, p24-2): --regenerate ignored`. A live serial note is
-never a hit (ADR 0067 d4: predicted claims order and wait, they never refuse a schedule); for each one (any project),
-the first that applies: a --surface token overlapping its hold (above) WARNs `WARN: [[s]] (<label>; <state>) also
+never a hit (ADR 0067 d4: predicted claims order and wait, they never refuse a schedule). One of this run's own project
+(its `projects:` meets the project set, as rule 2c reads it) is named whatever its surfaces (p63-5), since ADR 0074 d1
+holds one chain per project only within a run: `WARN: [[s]] (<label>; <state>) is this project's live chain, and this
+run writes a second one beside it: the two run in their own Legs, taking turns on any place they share (ADR 0074 d1
+holds one chain per project only within a run); to keep one, <then>`, `<then>` `stamp [[s]] `status: dropped` and
+schedule its open tasks with these in one run` for a never-started one, else `schedule these once [[s]] finishes`.
+Then, for each one (any project), the first that applies: a --surface token overlapping its hold (above) WARNs `WARN: [[s]] (<label>; <state>) also
 predicts <b>, which this chain predicts as <a>: they take turns on it by rank (ADR 0067 d4, d9)`
 (a copy chain's done row holds its place until leg.py land puts it on the primary's default branch, so the one that goes
 second begins with that work: ADR 0067 d3); one overlapping only
@@ -1761,6 +1766,14 @@ def check_serial(args, rr, tasks_dir, surfaces, checkouts, vault, warns, warned)
     here = union(turn(surfaces), checkouts)
     hits = {}
     for s in serial_notes(rr, notes, tasks_dir, warns, mine, warned):
+        if s["mine"]:
+            # This project's live chain is named whatever its surfaces (p63-5): ADR 0074 d1 holds one chain per project
+            # only within a run, so a second is written beside it, never unseen.
+            then = (f"stamp [[{s['slug']}]] `status: dropped` and schedule its open tasks with these in one run"
+                    if s["fresh"] else f"schedule these once [[{s['slug']}]] finishes")
+            warns.append(f"WARN: [[{s['slug']}]] ({s['label']}; {s['state']}) is this project's live chain, and this "
+                         "run writes a second one beside it: the two run in their own Legs, taking turns on any place "
+                         f"they share (ADR 0074 d1 holds one chain per project only within a run); to keep one, {then}")
         pairs = SC.overlap_pairs(surfaces, s["tokens"], top)
         if pairs:
             a, b = pairs[0]
