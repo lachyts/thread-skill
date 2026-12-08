@@ -29,7 +29,7 @@ FOREIGN SKILL.md CONTEXT.md README.md THREAD.md CLAUDE.md
 READERS SKILL.md
 
 # ---- FOREIGN-ONLY: tests that never read this repo's copy of the name (a reader stays off: repo-threads reads the real
-# CONTEXT.md, fast-tier-wiring and fast-tier's G8 the real CLAUDE.md, inert-paths proves globs on this tree) ----
+# CONTEXT.md, fast-tier-wiring and fast-tier's G8 the real CLAUDE.md, inert-paths-this-repo proves globs on this tree) ----
 FOREIGN-ONLY THREAD.md tests/leg.test.sh tests/lead-integrate.test.sh tests/git-env-canary.test.sh  # fixture repos' close-outs
 FOREIGN-ONLY THREAD.md tests/leg-land.test.sh tests/leg-security.test.sh  # fixture repos' close-outs
 FOREIGN-ONLY THREAD.md tests/primary-refresh.test.sh tests/land.test.sh tests/pushed-base.test.sh  # fixture repos' close-outs
@@ -255,7 +255,7 @@ skills/open/SKILL.md tests/land-carrier.test.sh
 skills/repair/SKILL.md tests/execution-fit-remote.test.sh tests/pinned-tree.test.sh tests/pushed-base.test.sh
 skills/schedule/SKILL.md tests/execution-fit-remote.test.sh tests/gated-inputs.test.mjs tests/pushed-base.test.sh
 skills/schedule/SKILL.md tests/self-rollout-check.test.sh tests/unfinished-rollout.test.sh
-skills/*/SKILL.md tests/inert-paths.test.mjs  # it proves globs on this tree
+skills/*/SKILL.md tests/inert-paths-this-repo.test.mjs  # it proves globs on this tree
 
 # ---- Fixture dirs: every consumer (check e) ----
 tests/fixtures/away-state/** skills/execute/tests/reconcile-rollout-trickle.test.sh tests/contracts/away-state.test.mjs
