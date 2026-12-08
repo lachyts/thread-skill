@@ -20,12 +20,25 @@
 // stop's) and the Stop hook, hooks/rollout-stop-driver.py (a halt's). ADR 0067 d6 adds the PreToolUse hook,
 // hooks/vault-note-overlap.py, which writes overlaps.jsonl's note-overlap lines. ADR 0080 adds merge-settings.py, whose
 // setting-changed and setting-left lines land in the rollout's record.
-// Pure matchers, so the real tree and the controls run through the same code. Reads files only.
+//
+// p64-1: a node test that builds a python's env from scratch keeps the warmed bytecode cache. tests/run.sh exports
+// PYTHONPYCACHEPREFIX at a prefix it warms before the suites run, so each python start reads compiled bytecode instead
+// of compiling the scripts and the stdlib again (about 0.8 s a start). An env built from scratch (it restates
+// `PATH: process.env.PATH`, or sets PYTHONDONTWRITEBYTECODE without spreading a base first) drops that prefix unless it
+// spreads ...PYC_ENV from tests/lib/pyc-env.mjs. So every such literal that sets PYTHONDONTWRITEBYTECODE spreads
+// ...PYC_ENV, and every one that sets neither is declared in NO_CACHE, a count per file with why it starts no python
+// (or leaves the cache out on purpose). A whole-line comment never counts.
+// Pure matchers, so the real tree and the controls run through the same code. Reads files only, but for one python
+// start (the helper's key is the one python reads).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
+import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { read, walk } from '../lib/contract-text.mjs'
+import { pycEnv } from '../lib/pyc-env.mjs'
 
 const SELF = `tests/contracts/${path.basename(fileURLToPath(import.meta.url))}`
 // A contract test whose only path.join-and-spawn of an engine script is a control string (its own matcher's fixture),
@@ -100,6 +113,111 @@ test('tests/run.sh unsets CLAUDE_CONFIG_DIR, one top-level line (p57-4)', () => 
   // control: a run.sh text with the line gone, or only indented inside a block, fails the pin
   assert.doesNotMatch(read('tests/run.sh').replace(CONFIG_DIR_PIN, ''), CONFIG_DIR_PIN)
   assert.doesNotMatch('if x; then\n  unset CLAUDE_CONFIG_DIR\nfi\n', CONFIG_DIR_PIN)
+})
+
+// ---- the warmed bytecode cache (p64-1) ---------------------------------------------------------------------------
+
+const SCRATCH_TRIGGER = /\bPATH:\s*process\.env\.PATH\b|\bPYTHONDONTWRITEBYTECODE\s*:/g
+const VERBATIM_PATH = /\bPATH:\s*process\.env\.PATH\b/
+const BYTECODE_FLAG = /\bPYTHONDONTWRITEBYTECODE\s*:/
+const CACHE_SPREAD = /\.\.\.PYC_ENV\b/
+
+// Each object literal in `text` built from scratch, once per literal: { line, flag, cached }. The literal is the
+// innermost `{...}` around a trigger key (`PATH: process.env.PATH` or `PYTHONDONTWRITEBYTECODE:`), found by counting
+// braces; it is built from scratch when it holds `PATH: process.env.PATH`, or holds the flag and its first element is
+// not a spread. `line` is its opening brace's, `flag` that it sets PYTHONDONTWRITEBYTECODE, `cached` that it spreads
+// ...PYC_ENV. Whole-line `//` comments are blanked first, keeping offsets.
+export function scratchEnvs(text) {
+  const code = text.replace(/^[ \t]*\/\/.*$/gm, (l) => ' '.repeat(l.length))
+  const seen = new Set()
+  const out = []
+  for (const m of code.matchAll(SCRATCH_TRIGGER)) {
+    let open = -1
+    for (let i = m.index - 1, depth = 0; i >= 0; i--) {
+      if (code[i] === '}') depth++
+      else if (code[i] === '{') { if (depth === 0) { open = i; break } depth-- }
+    }
+    if (open < 0 || seen.has(open)) continue
+    seen.add(open)
+    let close = code.length
+    for (let i = open + 1, depth = 0; i < code.length; i++) {
+      if (code[i] === '{') depth++
+      else if (code[i] === '}') { if (depth === 0) { close = i; break } depth-- }
+    }
+    const body = code.slice(open + 1, close)
+    const flag = BYTECODE_FLAG.test(body)
+    if (!(VERBATIM_PATH.test(body) || (flag && !body.trimStart().startsWith('...')))) continue
+    out.push({ line: code.slice(0, open).split('\n').length, flag, cached: CACHE_SPREAD.test(body) })
+  }
+  return out
+}
+
+// The from-scratch envs that set neither the flag nor the cache, a count per file and why each starts no python or
+// leaves the cache out on purpose. The count must be exact, so a stale entry fails too.
+const NO_CACHE = {
+  'tests/lib/reflect-attention-fixtures.mjs': [1, 'the git helper starts git, never python'],
+  'tests/lib/reflect-ledger-fixtures.mjs': [1, 'the git helper starts git, never python'],
+  'tests/lib/reflect-weekly-fixtures.mjs': [1, 'the git helper starts git, never python'],
+  'tests/reflect-score.test.mjs': [1, 'gitOrigin starts git, never python'],
+  'tests/reflect-tune.test.mjs': [1, 'genv is a git env, never a python one'],
+  'tests/reflect-weekly.test.mjs': [1, 'the git clone starts git, never python'],
+  'tests/rollout-settings-declare.test.mjs': [1, "pluginFixture's git env starts git, never python"],
+  'tests/ci-workflows.test.mjs': [1, "the roll-up step's deployed script runs under bash, as CI runs it"],
+  'tests/sibling-bytecode.test.mjs': [1, 'python on purpose with no bytecode variable and no prefix, per its header'],
+}
+const CACHED_SEEN = ['tests/reflect-grades.test.mjs', 'tests/reflect-score.test.mjs', 'tests/reflect-close-score.test.mjs',
+  'tests/run-record.test.mjs', 'tests/inert-paths.test.mjs', 'tests/lib/reflect-weekly-fixtures.mjs',
+  'tests/lib/reflect-attention-fixtures.mjs', 'tests/lib/reflect-ledger-fixtures.mjs']
+
+test('every python env built from scratch carries the warmed bytecode cache (p64-1)', () => {
+  const uncached = []
+  const bare = {}
+  const cachedIn = new Set()
+  let cached = 0
+  for (const f of nodeFiles()) {
+    for (const e of scratchEnvs(read(f))) {
+      if (e.cached) { cached++; cachedIn.add(f) } else if (e.flag) uncached.push(`${f}:${e.line}`)
+      else bare[f] = (bare[f] ?? 0) + 1
+    }
+  }
+  const hint = 'spread ...PYC_ENV (tests/lib/pyc-env.mjs) into the env, or declare it in NO_CACHE with why it starts no python'
+  assert.deepEqual(uncached, [], hint)
+  assert.deepEqual(bare, Object.fromEntries(Object.entries(NO_CACHE).map(([f, [n]]) => [f, n])), hint)
+  // Not vacuous: the known builders are seen as cached, and the census is whole.
+  for (const f of CACHED_SEEN) assert.ok(cachedIn.has(f), `${f} is seen with a cached env`)
+  assert.ok(cached >= 22, `at least 22 cached envs are seen, got ${cached}`)
+})
+
+test('pycEnv carries the prefix only when it is set, and python reads it (p64-1)', (t) => {
+  assert.deepEqual(pycEnv({ PYTHONPYCACHEPREFIX: '/x' }), { PYTHONPYCACHEPREFIX: '/x' })
+  assert.deepEqual(pycEnv({}), {})
+  assert.deepEqual(pycEnv({ PYTHONPYCACHEPREFIX: '' }), {})
+  const T = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'pyc-env-')))
+  t.after(() => fs.rmSync(T, { recursive: true, force: true }))
+  const r = spawnSync('python3', ['-B', '-c', 'import sys; print(sys.pycache_prefix or "")'],
+    { encoding: 'utf8', env: { PATH: process.env.PATH, ...pycEnv({ PYTHONPYCACHEPREFIX: T }) } })
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(r.stdout.trim(), T)
+})
+
+test('control: the warmed-cache matcher', () => {
+  const one = (s) => scratchEnvs(s).map(({ flag, cached }) => ({ flag, cached }))
+  assert.deepEqual(one("const env = { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV }\n"),
+    [{ flag: true, cached: true }], 'a scratch env with the cache passes')
+  assert.deepEqual(one("const env = { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1' }\n"),
+    [{ flag: true, cached: false }], 'the same without it is flagged')
+  const builder = "const env = (home, extra = {}) => ({\n  PATH: process.env.PATH,\n  HOME: home,\n" +
+    "  PYTHONDONTWRITEBYTECODE: '1',\n  ...PYC_ENV,\n  ...extra,\n})\n"
+  assert.deepEqual(scratchEnvs('x\n' + builder), [{ line: 2, flag: true, cached: true }], 'a multi-line builder is one literal')
+  assert.deepEqual(one("spawnSync('python3', a, { env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } })\n"), [],
+    'a spread of the parent env is not scratch')
+  assert.deepEqual(one("const e = { ...base, PYTHONDONTWRITEBYTECODE: '1' }\n"), [], 'a spread of a base is not scratch')
+  assert.deepEqual(one('run(env(home, { PATH: `${bin}:${process.env.PATH}` }))\n'), [], 'an extra PATH is not scratch')
+  assert.deepEqual(one("  // { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1' }\n"), [], 'a comment line is no literal')
+  assert.deepEqual(one('const g = { PATH: process.env.PATH, HOME: h.home }\n'), [{ flag: false, cached: false }],
+    'a git-only env is scratch, with no flag and no cache')
+  assert.equal(scratchEnvs("{ PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV }").length, 1,
+    'two triggers in one literal count once')
 })
 
 // ---- controls ------------------------------------------------------------------------------------------------

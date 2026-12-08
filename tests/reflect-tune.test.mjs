@@ -15,6 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync, execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { PYC_ENV } from './lib/pyc-env.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TUNE = path.join(root, 'skills', 'reflect', 'scripts', 'tune.py')
@@ -33,7 +34,7 @@ function tmpHome(t) {
 }
 
 const evDir = (home) => path.join(home, 'events')
-const env = (home, extra = {}) => ({ PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', THREAD_EVENTS_DIR: evDir(home), ...extra })
+const env = (home, extra = {}) => ({ PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, THREAD_EVENTS_DIR: evDir(home), ...extra })
 const tomlPath = (home) => path.join(home, '.config', 'thread', 'rollouts.toml')
 const tuningsPath = (home) => path.join(evDir(home), 'tunings.jsonl')
 const lines = (f) => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
@@ -575,7 +576,7 @@ function knobKey(repo, key, rule, direction) {
   const body = ['import importlib.util, sys', 'spec = importlib.util.spec_from_file_location("rr", sys.argv[1])',
     'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
     'print(m.knob_key(sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5])))'].join('\n')
-  return execFileSync('python3', ['-B', '-c', body, RUN_RECORD, repo, key, rule, String(direction)], { encoding: 'utf8', env: { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1' } }).trim()
+  return execFileSync('python3', ['-B', '-c', body, RUN_RECORD, repo, key, rule, String(direction)], { encoding: 'utf8', env: { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV } }).trim()
 }
 const KID = knobKey('o/r', 'parallel_ceiling', 'slot-bound-raise', 1)
 
@@ -1374,7 +1375,7 @@ test('KT7 (b) a pick to 0 or from 0 is refused by the floor, exit 2, rollouts.to
 function armsKey(role, signal) {
   const body = ['import importlib.util, sys', 'spec = importlib.util.spec_from_file_location("rr", sys.argv[1])',
     'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)', 'print(m.arms_key(sys.argv[2], sys.argv[3]))'].join('\n')
-  return execFileSync('python3', ['-B', '-c', body, RUN_RECORD, role, signal], { encoding: 'utf8', env: { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1' } }).trim()
+  return execFileSync('python3', ['-B', '-c', body, RUN_RECORD, role, signal], { encoding: 'utf8', env: { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV } }).trim()
 }
 const CEILING_EFFECT = 'takes effect, read live, at each task\'s first dispatch, each rollout\'s lead draw and each Workflow call\'s doubled-review ' +
   'first reviewer on a p46-10+ engine snapshot (a stamped task keeps its arm; a rollout on an older snapshot keeps drawing on ladder.toml\'s [share] until it ends)'

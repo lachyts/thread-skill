@@ -12,6 +12,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { PYC_ENV } from './lib/pyc-env.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SCRIPT = path.join(root, 'skills', '_shared', 'scripts', 'run_record.py')
@@ -30,7 +31,7 @@ function tmpHome(t, beforeRemove = () => {}) {
   return home
 }
 
-const baseEnv = (home, env = {}) => ({ PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', ...env })
+const baseEnv = (home, env = {}) => ({ PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, ...env })
 
 // run_record.py <args>, with HOME (and cwd) at `home`; `env` adds to the scratch env, never to process.env.
 function cli(home, args, { env = {}, input, py = 'python3' } = {}) {
