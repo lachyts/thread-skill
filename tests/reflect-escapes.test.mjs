@@ -14,6 +14,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { PYC_ENV } from './lib/pyc-env.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SCORE = path.join(root, 'skills', 'reflect', 'scripts', 'score.py')
@@ -29,7 +30,7 @@ function tmpHome(t) {
 }
 
 const baseEnv = (home, extra = {}) => ({
-  PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', TZ: 'UTC', THREAD_EVENTS_DIR: path.join(home, 'events'),
+  PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, TZ: 'UTC', THREAD_EVENTS_DIR: path.join(home, 'events'),
   GIT_CONFIG_GLOBAL: path.join(home, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1', GIT_EDITOR: 'true', GIT_MERGE_AUTOEDIT: 'no',
   GIT_AUTHOR_NAME: 'escapes', GIT_AUTHOR_EMAIL: 'escapes@example.invalid',
   GIT_COMMITTER_NAME: 'escapes', GIT_COMMITTER_EMAIL: 'escapes@example.invalid',

@@ -14,6 +14,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { PYC_ENV } from './lib/pyc-env.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SERIAL = path.join(root, 'skills', 'reflect', 'scripts', 'serial-score.py')
@@ -47,7 +48,7 @@ const MAIN_ROWS = ['t1', 't2', 't3', FIX, 't4', 't5', 't6']
 const UNTIL = at('14:00')
 const tasksOf = (home) => path.join(home, 'repos', 'obsidian', 'Work', 'Tasks')
 const evDir = (home) => path.join(home, 'events')
-const baseEnv = (home) => ({ PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', TZ: 'Australia/Melbourne',
+const baseEnv = (home) => ({ PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, TZ: 'Australia/Melbourne',
   THREAD_EVENTS_DIR: evDir(home), GIT_CONFIG_GLOBAL: path.join(home, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' })
 
 // A task note of the chain; `extra` frontmatter lines go before the closing fence.

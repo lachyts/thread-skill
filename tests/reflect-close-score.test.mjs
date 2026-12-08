@@ -21,6 +21,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn, spawnSync, execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { PYC_ENV } from './lib/pyc-env.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const CLOSE = path.join(root, 'skills', 'reflect', 'scripts', 'close-score.py')
@@ -55,7 +56,7 @@ const evDir = (home) => path.join(home, 'events')
 const tmpDir = (home) => path.join(home, 'tmp')
 const tuningsPath = (home) => path.join(evDir(home), 'tunings.jsonl')
 const baseEnv = (home, extra = {}) => ({
-  PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', THREAD_EVENTS_DIR: evDir(home), TMPDIR: tmpDir(home),
+  PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, THREAD_EVENTS_DIR: evDir(home), TMPDIR: tmpDir(home),
   GIT_CONFIG_GLOBAL: path.join(home, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1', ...extra,
 })
 const lines = (f) => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))

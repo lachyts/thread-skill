@@ -19,6 +19,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawnSync, execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { PYC_ENV } from './pyc-env.mjs'
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const REFLECT = path.join(root, 'skills', 'reflect', 'scripts', 'reflect.py')
@@ -42,7 +43,7 @@ export function setup(t) {
 
 // the env every spawn passes; a key set to null in `extra` is left out
 function env(h, extra = {}) {
-  const e = { PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', TZ: 'Australia/Melbourne', THREAD_EVENTS_DIR: h.ev,
+  const e = { PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, TZ: 'Australia/Melbourne', THREAD_EVENTS_DIR: h.ev,
     GIT_CONFIG_GLOBAL: path.join(h.home, 'gitconfig'), THREAD_TRANSCRIPTS_DIR: h.tx, ...extra }
   for (const k of Object.keys(e)) if (e[k] === null) delete e[k]
   return e

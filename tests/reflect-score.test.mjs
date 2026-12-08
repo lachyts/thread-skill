@@ -15,6 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { PYC_ENV } from './lib/pyc-env.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SCORE = path.join(root, 'skills', 'reflect', 'scripts', 'score.py')
@@ -31,7 +32,7 @@ function tmpHome(t) {
 }
 
 const evDir = (home) => path.join(home, 'events')
-const baseEnv = (home, env = {}) => ({ PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', TZ: 'Australia/Melbourne', THREAD_EVENTS_DIR: evDir(home), ...env })
+const baseEnv = (home, env = {}) => ({ PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, TZ: 'Australia/Melbourne', THREAD_EVENTS_DIR: evDir(home), ...env })
 
 // `2026-10-0<day>T<hh:mm>:00Z`; at('06:30') is Monday.
 const D = (day, hm) => `2026-10-0${day}T${hm}:00Z`
@@ -1825,7 +1826,7 @@ test('weigh(): a trade only when both headlines it names are scored', () => {
     '                  m.weigh("no-such-rule", {"handsOffRate": 0.8, "quality": 0.9}), list(m.GUARDRAILS),',
     '                  m.weigh("plan-rejected-raise", {"handsOffRate": 0.8, "quality": 0.9})]))',
   ].join('\n')
-  const r = spawnSync('python3', ['-B', '-c', body, SCORE], { encoding: 'utf8', env: { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1' } })
+  const r = spawnSync('python3', ['-B', '-c', body, SCORE], { encoding: 'utf8', env: { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV } })
   assert.equal(r.status, 0, r.stderr)
   const [rrNull, rrTrade, slot, slotNull, lower, headlines, undeclared, guardrails, plan] = JSON.parse(r.stdout)
   assert.equal(rrNull.trade, null, 'Quality unscored: no trade')
@@ -1850,7 +1851,7 @@ test('the rules propose() emits are exactly RULE_EFFECTS\' keys', () => {
     'src = inspect.getsource(m.Score.propose)',
     'print(json.dumps([sorted(set(re.findall(r\'"([a-z]+(?:-[a-z]+)*-(?:raise|lower))"\', src))), sorted(m.RULE_EFFECTS)]))',
   ].join('\n')
-  const r = spawnSync('python3', ['-B', '-c', body, SCORE], { encoding: 'utf8', env: { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1' } })
+  const r = spawnSync('python3', ['-B', '-c', body, SCORE], { encoding: 'utf8', env: { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV } })
   assert.equal(r.status, 0, r.stderr)
   const [emitted, declared] = JSON.parse(r.stdout)
   assert.deepEqual(emitted, ['budget-count-raise', 'plan-rejected-raise', 'quota-bound-lower', 'review-rounds-raise', 'slot-bound-raise',

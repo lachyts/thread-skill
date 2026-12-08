@@ -12,6 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { PYC_ENV } from './lib/pyc-env.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const GRADES_PY = path.join(root, 'skills', 'reflect', 'scripts', 'grades.py')
@@ -31,7 +32,7 @@ function setup(t) {
   fs.mkdirSync(h.ev, { recursive: true })
   return h
 }
-const env = (h) => ({ PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', TZ: 'Australia/Melbourne',
+const env = (h) => ({ PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, TZ: 'Australia/Melbourne',
   THREAD_EVENTS_DIR: h.ev })
 
 // Every line through run_record.emit(strict=True): [ts, kind, task, fields, rollout] (a grade's rollout is null).
@@ -465,7 +466,7 @@ function sizesOf(cases) {
     '        if "keyFor" in d: d["id"] = m.RR.watch_id(m.SIZE_RULE, m.SIZE_SHAPE % tuple(d.pop("keyFor")))',
     '    out.append(m.sizes(eps, m.SCORE.to_ms(WK4[0]), m.SCORE.to_ms(WK4[1]), c["reflections"], lambda d, s, u: day(s) <= d < day(u), c.get("estimates") or EST))',
     'print(json.dumps(out))'].join('\n').replace('WK4[0]', JSON.stringify(WK[3])).replace('WK4[1]', JSON.stringify(WK[4])).replace('EST', JSON.stringify(ESTS))
-  const r = spawnSync('python3', ['-B', '-c', body, GRADES_PY], { encoding: 'utf8', env: { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1' }, input: JSON.stringify(cases) })
+  const r = spawnSync('python3', ['-B', '-c', body, GRADES_PY], { encoding: 'utf8', env: { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV }, input: JSON.stringify(cases) })
   assert.equal(r.status, 0, r.stderr)
   return JSON.parse(r.stdout)
 }

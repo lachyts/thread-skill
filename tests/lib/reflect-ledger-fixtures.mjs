@@ -18,6 +18,7 @@ import path from 'node:path'
 import crypto from 'node:crypto'
 import { spawnSync, execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { PYC_ENV } from './pyc-env.mjs'
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 export const LEDGER = path.join(root, 'skills', 'reflect', 'scripts', 'ledger.py')
@@ -41,7 +42,7 @@ export function setup(t) {
   return h
 }
 
-export const env = (h, extra = {}) => ({ PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', TZ: 'Australia/Melbourne',
+export const env = (h, extra = {}) => ({ PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, TZ: 'Australia/Melbourne',
   THREAD_EVENTS_DIR: h.ev, GIT_CONFIG_GLOBAL: path.join(h.home, 'gitconfig'), ...extra })
 const git = (h, args) => execFileSync(REAL_GIT, ['-C', h.repo, ...args], { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: h.home } }).trim()
 

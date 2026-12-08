@@ -17,6 +17,7 @@ import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { loadEngine, enginePath, VERIFY_SLOT } from '../lib/engine.mjs'
 import { root } from '../lib/contract-text.mjs'
+import { PYC_ENV } from '../lib/pyc-env.mjs'
 
 const HOOK = path.join(root, 'hooks', 'vault-note-overlap.py')
 const PREAMBLE = fs.readFileSync(path.join(root, 'tests', 'fixtures', 'note-overlap', 'harness-preamble.txt'), 'utf8').replace(/\n$/, '')
@@ -69,7 +70,7 @@ function openerLinks(texts) {
     // child fails here by name instead of running into node's per-file limit.
     const r = spawnSync('python3', ['-B', '-c', body, HOOK, src], { encoding: 'utf8', cwd: tmp, stdio: ['ignore', 'pipe', 'pipe'],
       timeout: 120_000, killSignal: 'SIGKILL',
-      env: { PATH: process.env.PATH, HOME: tmp, PYTHONDONTWRITEBYTECODE: '1', THREAD_EVENTS_DIR: path.join(tmp, 'events'),
+      env: { PATH: process.env.PATH, HOME: tmp, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, THREAD_EVENTS_DIR: path.join(tmp, 'events'),
         THREAD_NOTE_OVERLAP_DIR: path.join(tmp, 'state') } })
     assert.equal(r.error, undefined, `opener_links did not finish: ${r.error?.message} (signal ${r.signal})`)
     assert.equal(r.status, 0, r.stderr)

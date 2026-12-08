@@ -20,6 +20,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync, execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { PYC_ENV } from './lib/pyc-env.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const BJ = path.join(root, 'skills', '_shared', 'scripts', 'background_job.py')
@@ -33,7 +34,7 @@ function scratch(t) {
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }))
   const s = { dir, home: path.join(dir, 'home'), cwd: path.join(dir, 'cwd') }
   for (const d of [s.home, s.cwd]) fs.mkdirSync(d, { recursive: true })
-  s.env = { PATH: process.env.PATH, HOME: s.home, PYTHONDONTWRITEBYTECODE: '1', PYTHONUSERBASE: USERBASE }
+  s.env = { PATH: process.env.PATH, HOME: s.home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, PYTHONUSERBASE: USERBASE }
   return s
 }
 

@@ -12,6 +12,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync, execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { PYC_ENV } from './lib/pyc-env.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const SCRIPTS = path.join(root, 'skills', '_shared', 'scripts')
@@ -28,7 +29,7 @@ function tmpHome(t) {
 }
 
 const baseEnv = (home, extra = {}) => ({
-  PATH: process.env.PATH, HOME: home, TMPDIR: process.env.TMPDIR || os.tmpdir(), PYTHONDONTWRITEBYTECODE: '1',
+  PATH: process.env.PATH, HOME: home, TMPDIR: process.env.TMPDIR || os.tmpdir(), PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV,
   THREAD_EVENTS_DIR: path.join(home, 'events'), GIT_CONFIG_GLOBAL: path.join(home, '.gitconfig'), GIT_CONFIG_NOSYSTEM: '1',
   ...ID, ...extra,
 })

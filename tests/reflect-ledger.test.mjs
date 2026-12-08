@@ -15,6 +15,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { section } from './lib/contract-text.mjs'
+import { PYC_ENV } from './lib/pyc-env.mjs'
 import { root, LEDGER, RUN_RECORD, setup, reflect, ok, refused, rlines, tl, emitAll, py, rolloutNote, done, ledgerCli,
   S, T, idle, H0, CLASSES, FIXTURE, LSINCE, LUNTIL, SERIAL_LEFT_OUT, fixture, span, stallDay,
   closeLine, suite, SHA } from './lib/reflect-ledger-fixtures.mjs'
@@ -209,7 +210,7 @@ test('ledger.py\'s NOT_LIVE_KINDS is reconcile-rollout.py\'s, the stop model\'s 
   // its own spawn (the py helper's pattern), both scripts in one python: reconcile-rollout.py is an engine script, so the
   // env names its temp THREAD_EVENTS_DIR here (tests/contracts/run-record-hermetic.test.mjs)
   const r = spawnSync('python3', ['-B', '-c', body, LEDGER, RECONCILE], { encoding: 'utf8', cwd: h.home,
-    env: { PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', THREAD_EVENTS_DIR: h.ev } })
+    env: { PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, THREAD_EVENTS_DIR: h.ev } })
   assert.equal(r.status, 0, r.stderr)
   const [ledger, reconcile] = JSON.parse(r.stdout)
   assert.deepEqual(ledger, reconcile)

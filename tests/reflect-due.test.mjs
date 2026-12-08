@@ -13,6 +13,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { PYC_ENV } from './lib/pyc-env.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const DUE = path.join(root, 'skills', 'reflect', 'scripts', 'reflect-due.py')
@@ -25,7 +26,7 @@ function setup(t) {
   fs.mkdirSync(path.join(home, 'events'))
   return { home, ev: path.join(home, 'events') }
 }
-const env = (h) => ({ PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', TZ: 'Australia/Melbourne', THREAD_EVENTS_DIR: h.ev })
+const env = (h) => ({ PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, TZ: 'Australia/Melbourne', THREAD_EVENTS_DIR: h.ev })
 
 function due(h, now, extra = []) {
   const r = spawnSync('python3', ['-B', DUE, ...(now ? ['--now', now] : []), ...extra], { encoding: 'utf8', cwd: h.home, env: env(h) })
