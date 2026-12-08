@@ -1,7 +1,7 @@
 ---
 slug: thread-skill
 created: 2026-07-14
-last_touched: 2026-12-07
+last_touched: 2026-12-09
 state: active
 scope: Build + maintain the thread:* plugin — continuity verbs + the rollout queue engine (one system, two lanes)
 ---
@@ -9,6 +9,8 @@ scope: Build + maintain the thread:* plugin — continuity verbs + the rollout q
 # thread-skill — THREAD
 
 ## Where we are
+
+**2026-12-09: [[thread-skill-rollout-2026-12-09]] is running under its own lead: Phase 64's eight Speed fixes, then p39-13 and p46-9, 10 tasks.** At 10:50 p64-1 had merged (09:50) and p64-2 was building; eight were queued. The orient of 7 to 9 December is finished: its plan's five workstreams all ran (Phase 63's rollout, 7 of 7; the suite audit and Phase 64; housekeeping; the workspaces tasks; the agents tasks), and its four hand sessions closed. Lachy answered p64-8's question on 9 December ("Narrow the Mac's run": the Mac runs only what a change directly needs plus a short smoke list, GitHub keeps the full reach, and a weekly count of misses widens the smoke list by itself), recorded on the task, and confirmed scheduling all ten. All ten graded Ready; the baseline was green on clean master at `5090448`; the Speed fix hold keeps p39-13 and p46-9 back until p64-7 lands. [[thread-skill-suite-audit-2026-11-30]] is done (the audit ran, Phase 64 is its phase); re-timing the two Suite budgets is the rollout's post-rollout item. Not in the rollout: [[thread-skill-suite-audit-2026-12-07-review-follow-ups]] (corrects wrong claims in the audit report itself, docs only; the Phase 64 notes were already corrected from it). The stale 2.3.4 project-scope plugin record was removed on his word (backup beside `installed_plugins.json`); PR #292, six leftover worktrees, the gh upgrade and the GitHub email block were reported only.
 
 **2026-12-07 (late): [[thread-skill-rollout-2026-12-07]] is complete, 7 of 7 landed (#552 to #558), completion verify (`make test`) green at `45c7be8`, archived. Nothing runs under this thread now.** One lead, 6 h 22 m, every Integration green on its first run, no Flakes, RACEs or set-asides; one master run needed a re-run (47756270223, attempt 2). Head-of-line Trickle holds under the Away cap's 12-core budget delayed starts, never failed them. p63-1 (#558) is landed and carried, not yet Live on the in-place checkout (it waits on the Green tip); p63-5 is done; the rest are done. Phases 47 and 63 stay open, since the carried fix is quiet. p63-1's landing lifts the block on [[next-action-one-dead-link-rule]]: filed as [[hand-back-next-action-one-dead-link-rule]] (`/thread:repair [[next-action-rollout-2026-12-04]]`). Phase 64's Speed fixes did not join this rollout: they are filed, not started, for the next orient.
 
@@ -1007,6 +1009,10 @@ scheduled 2026-07-15.
 
 ## Known quirks (don't re-derive)
 
+- **2026-12-07: a serial chain note with no `surfaces:` line holds every checkout, so it refuses every parallel schedule at § 0, whatever its project.** `unfinished-rollout.py check --shape parallel` reads a serial note that names no surface as "any". Two other projects' hand-written chain notes stopped this project's schedule that way. The fix is an accurate `surfaces:` line on each (`- "repo:<abs path>"`), tested first on a scratch copy of the tasks dir; other projects' notes are his to approve, line by line. Never bypass the check.
+- **2026-12-07: a serial schedule of tasks in this repo writes no chain.** `serial-chains.py plan` sends every member whose project's launch folder is the plugin's repo to `sessionLane` (ruling (c), no serial self-rollouts), so they run as hand sessions from handoff docs.
+- **2026-12-09: `estate-rank.py rank` takes one `--grades` flag per file**, and `estate-dispatch.py record --by orient` writes only a call made for him (`--owner`): an answer of his asked ahead of a schedule is recorded `--by schedule`. Recording a conversation-gated task's answer on its note before the Pre-flight is what lets its grade read Ready.
+
 - **structure-audit mirrors leg.py's carry (2026-12-07, p36-11).** `~/repos/workspaces/_shared/scripts/structure-audit.py` copies `CARRY_SKIP`, `CARRY_SKIP_FILES` and the `carry_candidates` walk to decide which ignored files keep a dead chain's copy, and `chain_copy_dir` copies `copy_dir`. A change to any of those in `skills/execute/scripts/leg.py` needs the same change there.
 
 - **A red only under the baseline capture is an environment difference, not a flake (2026-12-03).** `baseline-capture.py` starts the verifier with `env=ES.git_env()` (adds `GIT_TERMINAL_PROMPT=0`); the lead's verify uses lead-integrate's own scrub, which adds nothing, and `make test` by hand adds nothing. Reproduce a capture-only red by exporting that variable and running the one file. Until [[thread-skill-p59-4-the-baseline-capture-verifies-in-the-leads-environment]] lands, any test that reads the environment can diverge the same way.
@@ -1331,6 +1337,11 @@ scheduled 2026-07-15.
 
 ## Resume instructions
 
+**From 2026-12-09 (orient: Phase 64 scheduled and handed off):** this supersedes step 1 of the 7 December completion block below; its steps 2 and 3 still stand.
+1. **Scheduled, and handed [[thread-skill-rollout-2026-12-09]] to a fresh lead:** it holds Phase 64's eight Speed fixes, then p39-13 and p46-9, which the Speed fix hold keeps back until p64-7 lands (10 tasks, all Ready, baseline green at `5090448`). Lachy answered p64-8's question on 2026-12-09 ("Narrow the Mac's run"; on its note under `## Decisions (asked ahead 2026-12-09)`). Its lead's brief is `/Users/lachlants/repos/tools/thread-skill/docs/handoffs/2026-12-09-lead-thread-skill-rollout-12-09.md` (Stage task_bbaed99c). `/thread:status [[thread-skill-rollout-2026-12-09]]` reads where it is.
+2. The four hand sessions of the 7 December orient have all closed. Still open from them, each on its own note: [[thread-skill-prove-phase-45-fixes]] (5 fixes carried, with reasons); [[thread-skill-agents-files-review-follow-ups]] (three AGENTS.md wording questions that are Lachy's); [[thread-skill-suite-audit-2026-12-07-review-follow-ups]]. [[thread-skill-suite-audit-2026-11-30]] is done (2026-12-09: the audit ran and Phase 64 is its phase); re-timing the two Suite budgets is this rollout's post-rollout item.
+3. **His, unasked:** PR #292, six leftover worktrees, the gh upgrade and the GitHub email block were reported only ([[thread-skill-local-leftovers-review-and-report]], archived); only the stale 2.3.4 plugin record was removed, on his word.
+
 **From 2026-12-07 (the rollout's completion):** [[thread-skill-rollout-2026-12-07]] is complete and archived. This supersedes the orient block below's step 5 and the next move in its step 1; its steps 2 and 4 still stand.
 1. **Next:** `/thread:orient Thread Skill --steer` schedules [[thread-skill-p64-the-macs-verify-fits-its-budget]]'s Speed fixes as a new rollout and asks Lachy p64-8's question (how much the Mac's verify may leave to the PR check).
 2. [[hand-back-next-action-one-dead-link-rule]]: `/thread:repair [[next-action-rollout-2026-12-04]]` hands [[next-action-one-dead-link-rule]] back now p63-1 has landed.
@@ -1338,9 +1349,9 @@ scheduled 2026-07-15.
 
 **From 2026-12-07 (orient: Phase 63 written, four hand sessions handed off):** this supersedes the 6 December block's steps 1 and 2; its step 3 still stands.
 1. Done 2026-12-07: the suite audit (see Where we are). Next: `/thread:orient Thread Skill --steer` joins [[thread-skill-p64-the-macs-verify-fits-its-budget]]'s Speed fixes to [[thread-skill-rollout-2026-12-07]] and asks Lachy p64-8's question (how much the Mac's verify may leave to the PR check).
-2. Read `/Users/lachlants/repos/tools/thread-skill/docs/handoffs/2026-12-07-orient-housekeeping.md` first (prove the carried fixes, p36-12, the voice keys, the leftovers report; its own session).
+2. Done 2026-12-07: housekeeping (8 of 13 carried fixes proven, 5 carried with reasons on [[thread-skill-prove-phase-45-fixes]]; p36-12 done with four follow-ups filed; the Chorus voice keys declared; the leftovers reported); its handoff doc is consumed.
 3. Done 2026-12-07: p36-8, p36-11 and the schema task landed in `~/repos/workspaces` (see Where we are); its handoff doc is consumed.
-4. Read `/Users/lachlants/repos/workspaces/_shared/docs/handoffs/2026-12-07-thread-skill-agents-tasks.md` first (Fresh Review's two tasks, p30-2, the agents-files task; a session in `~/.agents`).
+4. Done 2026-12-07: the four agents-repo tasks (half of p30-2 cut and refiled as [[thread-skill-a-decision-record-gets-one-claims-check]]); its handoff doc is consumed and deleted.
 5. **Scheduled and handed off:** [[thread-skill-rollout-2026-12-07]] holds Phase 63's six builds and p47-16 (7 tasks, all Ready, baseline green at `3de1607`); its lead's brief is `/Users/lachlants/repos/tools/thread-skill/docs/handoffs/2026-12-07-lead-thread-skill-rollout-12-07.md`. `/thread:status [[thread-skill-rollout-2026-12-07]]` reads where it is. Once the suite audit files its Speed fixes, `/thread:orient Thread Skill --steer` joins them, first in the queue.
 
 **From 2026-12-06 (the rollout's completion):** [[thread-skill-rollout-2026-12-03]] is complete and archived. This supersedes the 3 December block's first line and its step 1; its steps 3 to 5 still stand.
@@ -1445,6 +1456,7 @@ The in-place checkout `~/repos/tools/thread-skill` is still held behind origin/m
 
 ## Session log
 
+- 2026-12-09 (close, the orient of 7 to 9 Dec): Phase 63 written and its rollout landed; four hand sessions handed off and closed; Phase 64 plus p39-13 and p46-9 scheduled as [[thread-skill-rollout-2026-12-09]] and handed to a fresh lead after Lachy ruled p64-8 and confirmed all ten; two `surfaces:` lines added to other projects' chain notes on his approval; the stale plugin record removed.
 - 2026-12-07 (close, rollout lead): led [[thread-skill-rollout-2026-12-07]] start to finish, 7 of 7 (#552 to #558) in 6 h 22 m, all green on first Integration; completion verify green at `45c7be8`; archived; the p63-1 hand-back filed.
 - 2026-12-07 (close, the suite audit): one timed full run plus three agents; the report is on its own PR; Phase 64 (8 Speed fixes) filed, unscheduled; the run's only red was the tree check, tripped by another session writing this checkout.
 - 2026-12-07 (close, workstream 4 in `~/repos/workspaces`): p36-8, p36-11 and the schema task landed and done; p36-11's three review rounds found seven blocking, all fixed; three follow-ups filed.
