@@ -546,6 +546,7 @@ const GUARD = [
   '(the archive move below, the step before the last)',
   "runs none of these steps but the last, the thread close: the halt guard's `done` route",
   "a ceremony cut off between its archive commit and close's banner reads `done` too",
+  'then up to `overtime_runs` Overtime runs',
 ]
 const STEP8_TAIL = "and a one-line discard note, then, only when a `Needs your call:` row printed, step 9's rule (3) question line as the report's last line, after the discard note."
 const RAISED = 'When `create_thread` on Chorus returned `Raised (task_id: …)` (§ Success contract, step 2), the Stage starts the next Session'
@@ -611,7 +612,7 @@ function check(files) {
   if (!has(hg, DONE_ROUTE) || collapse(hg).includes('run no part of step 5')) fails.push('execute:done')
   const cer = CEREMONY(files.execute)
   const guard = cer.find((b) => b.startsWith('   - **Idempotence guard (p19-14).**')) ?? ''
-  if (!has(guard, GUARD) || guard.includes('(its last step below)')) fails.push('execute:guard')
+  if (!has(guard, GUARD) || guard.includes('(its last step below)') || guard.includes('four code rounds')) fails.push('execute:guard')
   const at = (p) => cer.findIndex(p)
   const iClose = at((b) => b.startsWith(CLOSE_LAST))
   const iMove = at((b) => b.startsWith('   - Move the rollout note'))

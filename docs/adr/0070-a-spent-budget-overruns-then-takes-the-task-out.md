@@ -28,9 +28,28 @@ on the pick list, and skips any other value as `needs you`. `unfinished-rollout.
 holds any value but `rewrite` as one row (source `take-out`) with one entry per take-out (two from one rollout included)
 and a recommendation by the advice its stages share, and his ruling removes the marker. schedule step 1 and its Pickup
 sweep never take a task carrying the marker. The readers read the marker only, never `taken_out` alone, since a
-rewritten task keeps its count.)* The file keeps its first name, which those tasks cite; the term it coins is **Overtime** (it was "Overrun" until the amendment, a word the Night record already uses).
+rewritten task keeps its count.)*
+*(2026-12-10: p39-13 built the landing half in close, on `skills/close/scripts/landing-loop.py`. Its build calls,
+each within the decisions: one bounded watcher, `landing-loop.py wait` (one deadline of at most 560 s, one tool call,
+its gh calls killed by process group at the cut), takes the place of re-run step 3's `gh run watch` and `gh pr checks
+--watch`, which close names nowhere; the same wait runs before a queue whose commits after the reviewed one carry
+`Fixes-finding:` (the H wait), so `--queue` never reads R's failure against H's pending run; the count lives in
+`Landing-round: <n> <next|queue|held> <doc>` trailers on close's consume commits and an `open` marker,
+`Landing-round: 0 open <createdAt>`, that names the PR's createdAt, so clock skew cannot drop it, decision 2's
+`--diff-filter=A` command giving way to `landing-loop.py count`; the legacy reading of consumed docs covers only a PR
+land.sh opened (its body's first line `Own-branch landing for`) created before 2027-01-01T00:00:00Z, until its first
+trailer; the records are `.txt`, force-added (`git add -f`), since fresh-review's `review-round.py --branch-docs` reads
+`.md` docs only; a red Verify run with no cause in the branch is a `verify-re-run` record whose `then:` names where its
+green run goes; a take-out writes its own record, so a resumed close finds it and holds again, never re-queues; each
+Overtime review round runs from loop step 1, so it follows a plain call that printed `land: digest`; a fix's review
+round takes no gate and no record of its own, decision 1's one run; the gate reads `count`'s `overtime:` against
+`allowance:` before every record; a round whose checker was lost twice files its findings `Unchecked:`, a label
+review-round.py does not count, and is consumed and followed by the next round or a standalone review run, never held;
+a resumed round whose doc has findings and no `## Confirm` table gets one checker from close, whose loss makes it
+unconfirmed, and the resume reads the tree line of the plain call before it, where a dirty tree makes the round not
+clean and is never the dirty-tree hold.)* The file keeps its first name, which those tasks cite; the term it coins is **Overtime** (it was "Overrun" until the amendment, a word the Night record already uses).
 
-On acceptance it amends: close § The stop rule and ADR 0065 Decision 6 (no round after the budget), reversing ADR 0065's rejected option "A fourth round to review a CI fix after the budget"; fresh-review's ADR 0001 in `~/.agents` (a chain ends at three code rounds), through a fresh-review task; ADR 0033 d3 (`auto_retries = 0`), d5 (quota and infra blocks past their retries) and d6 (the budget's lifetime); ADR 0035's H9, a spent budget raised on Lachy's word through `record-answer --raise`, and ADR 0004's "repair keeps a spent budget"; repair § 5's "Has dependants → ask" for a take-out; and close's **Don't create tasks unsolicited** exception, whose one task now carries a take-out too. It does not amend ADR 0058, which has no review-blocked route.
+On acceptance it amends: close § The stop rule and ADR 0065 Decision 6 (no round after the budget), ADR 0028 (close's CI waits, now bounded), reversing ADR 0065's rejected option "A fourth round to review a CI fix after the budget"; fresh-review's ADR 0001 in `~/.agents` (a chain ends at three code rounds), through a fresh-review task; ADR 0033 d3 (`auto_retries = 0`), d5 (quota and infra blocks past their retries) and d6 (the budget's lifetime); ADR 0035's H9, a spent budget raised on Lachy's word through `record-answer --raise`, and ADR 0004's "repair keeps a spent budget"; repair § 5's "Has dependants → ask" for a take-out; and close's **Don't create tasks unsolicited** exception, whose one task now carries a take-out too. It does not amend ADR 0058, which has no review-blocked route.
 
 ## Context
 
