@@ -62,7 +62,7 @@ jobs:
       # `--fast --shard K/3` selects as `make test-fast` does (its full-suite fallbacks and the Slow tier's filter
       # included), then runs shard K of that selection by tests/lib/shard.py's split, so the three shards together run
       # it exactly once (p54-10). The 3 in the run line must equal the length of the shard matrix (W2 pins both).
-      # THREAD_TEST_JOBS is 4: tests/run.sh's own cap (p23-4) would give these 4-vCPU runners 2, and on 2026-10-28 8
+      # THREAD_TEST_JOBS is 4: tests/run.sh's own cap (p23-4) would give these 4-vCPU runners 3, and on 2026-10-28 8
       # made the 3-vCPU macOS runner (then in this check) slower (shell suites 16.5 min against 8 at 4), so it stays 4.
       # THREAD_VERIFY_BASE is the PR's base sha. The checkout is the PR's merge ref, so its merge base with the base sha
       # is that sha and the diff is exactly what the PR lands; a base that moved after the event only grows the diff
