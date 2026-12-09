@@ -3,7 +3,7 @@
 # wait_for_room, and (p64-4) slot_others, the verify-slot pool's other runs it shares the cores with), their liveness
 # bound (flat_bound, suite_bounds, bound_or_unweighted, watch_group, end_groups) and (p64-3) each one's own backstop
 # dirs (suite_backstops), and the run.sh lines that use them; and (p54-3, ADR 0084 d4)
-# run.sh's bytecode cache and node's longest-first order.
+# run.sh's bytecode cache and (p64-5) its one pool, shell suites and node files together, longest first.
 # Run under this bash and, when present, under /bin/bash (3.2 on macOS), the shell run.sh is written for. Structural:
 # the peak is counted by marker dirs, never timed; watch_group's bounds and end_groups's grace are 1 s, their checks
 # liveness-bounded at 10 s; watch_group's awake-seconds count reads an injected clock, never a real sleep.
@@ -221,8 +221,13 @@ l=$(lno '^unset VERIFY_SLOT_HELD$'); [ -n "$p" ] && [ -n "$l" ] && [ "$p" -lt "$
 ok "${bad# }" "" "run.sh: the pool's other runs are read before the HOME swap, the scratch slots dir and the marker's unset"
 has "$run" 'echo "== suites: at most $max_jobs at a time"' "run.sh prints the cap"
 ok "$(awk '/^spawn\(\) \{/{on=1} on && /wait_for_room "\$max_jobs"/{print "y"; exit} on && /^\}/{exit}' tests/run.sh)" y "run.sh: spawn() waits for room first"
-has "$run" 'node tests/lib/node-run.mjs --test-concurrency="$max_jobs" --test-timeout=1200000 "${run_node[@]}"' \
-  "run.sh: node runs at the same concurrency, each test file bounded at 20 minutes, through node-run.mjs (it keeps the order)"
+# p64-5: one pool. Each node file is a spawned entry of its own, waiting for room like a shell suite, bounded at 20
+# minutes by node's --test-timeout and watched at NODE_FILE_BOUND; no second set of slots is left.
+has "$run" 'spawn "$t" "$node_bound" node tests/lib/node-run.mjs --test-timeout=1200000 --tally="$scratch/$n.tally" "$t"' \
+  "run.sh: each node file is spawned as one pool entry, bounded at 20 minutes, through node-run.mjs's tally mode"
+ok "$(grep -c -e '--test-concurrency' tests/run.sh)" 0 "run.sh: no --test-concurrency is left, so node has no slots beside the pool's"
+ok "$(grep -c 'node_bound=${flat:-$NODE_FILE_BOUND}' tests/run.sh)" 1 \
+  "run.sh: a node file's watch is NODE_FILE_BOUND, or THREAD_SUITE_BOUND's flat bound when it is set"
 # ---- the real bounds clear macOS CI: PR #373's first CI run (factor 3) killed tests/unfinished-rollout.test.sh at 336 s
 # and tests/leg.test.sh at 1581 s, both healthy. The slowest passing macos-latest times seen, 19 jobs (PR full runs and
 # master's shards, 2026-11-10 to 11), each needing a bound at least 1.5x it from the real tests/shard-weights.tsv; node's
@@ -281,11 +286,16 @@ ok "$([ "${node_n:-0}" -gt 0 ] && echo ok || echo "no .mjs row")" ok "tests/shar
 nt=$(grep -o 'test-timeout=[0-9]*' tests/run.sh | head -1); nt=${nt#test-timeout=}
 ok "$(awk -v nt="${nt:-0}" -v m="${node_max:-0}" 'BEGIN { print (nt + 0 >= m * 1500) ? "ok" : nt " ms" }')" ok \
   "run.sh: node's --test-timeout is at least 1.5x the slowest node file's macOS CI seconds (the largest .mjs row of tests/shard-weights.tsv, $node_max s)"
-# The long pole (p49-3): each of full-suite.yml's shards runs THREAD_TEST_JOBS node files at a time, so its node phase
-# lasts at least its slowest file, however the split balances the sums. That file stays within 1.5x a fair slot, the
-# node seconds over shards x jobs, or no split can bring the shards' node phases within 1.5x of each other: past it,
-# split the file (p49-3 split reflect-weekly, reflect-attention and reflect-ledger). tests/ci-workflows.test.mjs W4 pins
-# both numbers: the run line's N against the shard matrix, and the shard step's THREAD_TEST_JOBS.
+nfb=$(bash -c '. tests/lib/test-jobs.sh; echo "$NODE_FILE_BOUND"')
+ok "$(awk -v nt="${nt:-0}" -v b="${nfb:-0}" 'BEGIN { print (b * 1000 > nt + 0 && nt + 0 > 0) ? "ok" : b " s against " nt " ms" }')" ok \
+  "test-jobs.sh: NODE_FILE_BOUND ($nfb s) is above node's --test-timeout, so the watch never pre-empts node's own cancel"
+# The long pole (p49-3): each of full-suite.yml's shards runs THREAD_TEST_JOBS entries at a time, so it lasts at least
+# its slowest entry, however the split balances the sums. The slowest node file stays within 1.5x a fair slot, the node
+# seconds over shards x jobs, or no split can bring the shards within 1.5x of each other: past it, split the file (p49-3
+# split reflect-weekly, reflect-attention and reflect-ledger). Since p64-5 a shard's shell suites share those slots with
+# its node files, so a fair slot of node's seconds alone is a conservative bound: it is the smaller one, and trips first.
+# tests/ci-workflows.test.mjs W4 pins both numbers: the run line's N against the shard matrix, and the shard step's
+# THREAD_TEST_JOBS.
 shards=$(grep -oE -- '--shard \$\{\{ matrix\.shard \}\}/[0-9]+' .github/workflows/full-suite.yml | head -1 | sed 's|.*/||')
 jobs=$(grep -oE 'THREAD_TEST_JOBS: "[0-9]+"' .github/workflows/full-suite.yml | head -1 | tr -dc 0-9)
 pole=$(awk -v m="${node_max:-0}" -v s="${node_sum:-0}" -v k="${shards:-0}" -v j="${jobs:-0}" 'BEGIN {
@@ -304,7 +314,8 @@ ok "$(awk '/^stop_suites\(\) \{/{on=1} on && /end_groups "\$SUITE_STOP_GRACE"/{p
 has "$run" 'export THREAD_VERIFY_SLOTS_DIR="$scratch/verify-slots"' "run.sh: the verify slots stay in scratch"
 ok "$(awk '/^spawn\(\) \{/{on=1} on && /^    suite_backstops "\$scratch\/suite-\$n"/{a=1} on && a && /set -m; "\$@"/{print "y"; exit} on && /^\}/{exit}' tests/run.sh)" y \
   "run.sh: spawn() gives each suite its own backstop dirs (suite_backstops, in its background block) before it runs it"
-has "$run" 'sh_tests=($(ls -S skills/execute/tests/*.test.sh tests/*.test.sh))' "run.sh: the shell suites spawn largest first"
+has "$run" 'sh_tests=($(ls -S skills/execute/tests/*.test.sh tests/*.test.sh))' \
+  "run.sh: the shell suites are listed largest first (the listing order, and the pool's size fallback)"
 # `ls -S` is word-split into the array, so no suite path may hold whitespace.
 ok "$(ls skills/execute/tests/*.test.sh tests/*.test.sh | grep -c '[[:space:]]')" 0 "no shell suite path holds whitespace (run.sh word-splits ls -S)"
 # CI pins the cap and keeps its job name (ADR 0025).
@@ -320,13 +331,18 @@ has "$run" 'skip_slow=${THREAD_SKIP_SLOW:-}' "run.sh captures THREAD_SKIP_SLOW"
 ok "$(grep -c '^unset THREAD_SKIP_SLOW$' tests/run.sh)" 1 "run.sh unsets THREAD_SKIP_SLOW, so no suite inherits it"
 ok "$(grep -c THREAD_SKIP_SLOW .github/workflows/full-suite.yml)" 0 "master's full-suite.yml never sets THREAD_SKIP_SLOW"
 
-# ---- node's files longest first (p54-3): `node --test` sorts its arguments by path, so run.sh orders them with
-# shard.py --order from tests/shard-weights.tsv's measured seconds and passes them to node-run.mjs, which keeps the order
-# (tests/fast-tier.test.sh F23 runs it on a fixture). From the real weights, the slowest node file goes first.
-has "$run" 'ordered=$(printf '"'"'%s\n'"'"' "${node_tests[@]}" | python3 tests/lib/shard.py --order)' \
-  "run.sh: node's files are ordered by shard.py --order"
-first=$(printf '%s\n' skills/execute/tests/*.test.mjs tests/*.test.mjs tests/contracts/*.test.mjs | python3 tests/lib/shard.py --order | head -1)
-ok "$first" "$node_slowest" "run.sh: from the real weights, node's first file is the slowest, the largest .mjs row ($node_slowest)"
+# ---- one pool, longest first (p54-3, p64-5): run.sh orders the merge-task self-tests, every shell suite and every
+# node file together with shard.py --order from tests/shard-weights.tsv's measured seconds and spawns them in that order
+# (tests/fast-tier.test.sh F23 and F27 run it on a fixture). From the real weights, the largest row among the collected
+# entries goes first, and the first node file is the slowest one.
+collected=$(printf '%s\n' @merge-task-self-tests skills/execute/tests/*.test.sh tests/*.test.sh skills/execute/tests/*.test.mjs tests/*.test.mjs tests/contracts/*.test.mjs)
+merged=$(printf '%s\n' "$collected" | python3 tests/lib/shard.py --order)
+heaviest=$(printf '%s\n' "$collected" | LC_ALL=C awk -F'\t' 'NR == FNR { if (!/^#/ && NF == 2) w[$2] = $1 + 0; next }
+  ($0 in w) && (f == "" || w[$0] > m || (w[$0] == m && $0 < f)) { m = w[$0]; f = $0 } END { print f }' tests/shard-weights.tsv -)
+ok "$(printf '%s\n' "$merged" | head -1)" "${heaviest:-none}" \
+  "run.sh: from the real weights, the pool's first entry is the largest row among the collected entries ($heaviest)"
+ok "$(printf '%s\n' "$merged" | grep -m1 '\.mjs$')" "$node_slowest" \
+  "run.sh: … and its first node file is the slowest, the largest .mjs row ($node_slowest)"
 ok "$(ls skills/execute/tests/*.test.mjs tests/*.test.mjs tests/contracts/*.test.mjs | grep -c '[[:space:]]')" 0 \
   "no node test path holds whitespace (run.sh word-splits shard.py's order)"
 

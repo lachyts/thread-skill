@@ -14,8 +14,8 @@ Input, on stdin, one entry per line in run.sh's order: `@merge-task-self-tests` 
 self-tests), then every collected test file, repo-relative; with --fast, only the entries the fast tier selected (the
 self-tests among them only when it selected them). No input entries is no output, exit 0. Output: one `<k>\t<entry>` line per entry, in input order,
 k in 1..N. `--order` (p54-3) prints the same entries instead, one per line, longest first: by load (below), ties by
-path, the self-tests by their weight. run.sh passes node's files through it, so the slowest node file starts first
-(tests/lib/node-run.mjs keeps the order it is given).
+path, the self-tests by their weight. run.sh passes its whole pool through it (p64-5: the self-tests, every shell
+suite and every node file), and spawns the pool in that order, so the slowest entry of either kind starts first.
 
 Weights. The measured seconds live in `shard-weights.tsv` in this script's parent's parent (tests/shard-weights.tsv,
 beside run.sh), shell suites and node files alike; its own header says where they come from and how to regenerate
@@ -25,10 +25,10 @@ in the input is ignored, so a deleted test never breaks the split.
 
 Rules:
   - `@merge-task-self-tests` always goes to shard 1, and its weight (0 when it has none) seeds shard 1's `.sh` load,
-    since the self-tests run in that shard's shell phase.
-  - The `*.sh` entries and the `*.mjs` entries are split separately, because run.sh runs its two phases one after
-    the other (the shell suites in the background, then one node phase, tests/lib/node-run.mjs), so each phase is
-    balanced on its own.
+    since the self-tests are `.sh`-kind work, weighed in the shell rows' local seconds.
+  - The `*.sh` entries and the `*.mjs` entries are split separately, because the two kinds' weights are in different
+    units (the shell rows local seconds, the node rows macOS CI seconds; tests/shard-weights.tsv's header), so each
+    kind is balanced on its own.
   - An entry's load is its weight. An unweighted entry, in a kind that has weighted input entries, gets its size
     (`os.path.getsize`) times the median seconds-per-byte of that kind's weighted input entries (a new suite added
     after the weights were measured). Otherwise its load is its size, the proxy run.sh's `ls -S` order takes.
