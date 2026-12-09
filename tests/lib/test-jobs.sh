@@ -2,13 +2,30 @@
 # liveness bound. bash 3.2-compatible (macOS). Source it.
 #
 # On 2026-10-17 tests/run.sh, which backgrounded every suite at once, alone drove one 12-core machine to load 66,
-# and several rollouts' verifies ran it side by side. The cap keeps `make test` near a third of the cores:
-#   suite_cap [cores]    print the cap: THREAD_TEST_JOBS when set (a positive integer; anything else returns 2 and
-#                        prints nothing; an empty value is unset), else max(2, ceil(cores / 3)), cores defaulting to
-#                        the machine's (getconf _NPROCESSORS_ONLN, then sysctl -n hw.ncpu, then 3). 12 cores give 4.
+# and several rollouts' verifies ran it side by side. The cap keeps the Mac's slotted runs together near two thirds of
+# its cores (p64-4): the verify slot admits two runs, and at a third of the cores each, a run alone left 8 of 12 cores
+# idle (the 2026-12-07 suite audit's row 3; 4 to 8 on an idle Mac saved 213 s on 2026-11-09), so the share follows how
+# many other runs hold a slot:
+#   suite_cap [cores] [others]
+#                        print the cap: THREAD_TEST_JOBS when set (a positive integer; anything else returns 2 and
+#                        prints nothing; an empty value is unset), else max(2, ceil(2 x cores / (3 x (others + 1)))),
+#                        cores defaulting to the machine's (getconf _NPROCESSORS_ONLN, then sysctl -n hw.ncpu, then 3)
+#                        and <others> the other runs holding a verify slot (slot_others), 1 when empty or not a count.
+#                        12 cores give 8 alone, 4 beside one other run (the old third, also the unknown pool's), 3
+#                        beside two.
+#   slot_others [held]   print how many other runs hold a slot in the machine's verify-slot pool: the slot-<k>.lock
+#                        files verify-slot.py's own slots_dir() and _probe() read as held, less this run's own when
+#                        <held> is 1 (VERIFY_SLOT_HELD, the marker a slotted command sees), so a run nested under the
+#                        slot it holds counts itself, never as another run. A missing pool dir is 0; an unreadable one
+#                        (a relative override, not a directory) returns 1 and prints nothing. run.sh reads it once,
+#                        near its top, before it points HOME and THREAD_VERIFY_SLOTS_DIR at scratch and unsets
+#                        VERIFY_SLOT_HELD: read after those, the pool is always empty. A run that takes a slot later
+#                        reads this one and takes the smaller share itself. Its python runs isolated (-I, so no module
+#                        in the cwd shadows one it imports) and writes no bytecode (-B: -I ignores
+#                        PYTHONDONTWRITEBYTECODE, and run.sh calls it before its tree check's stamp, so that check
+#                        would never see the pyc).
 #   wait_for_room <cap>  block until fewer than <cap> of this shell's background jobs are running.
-# CI pins THREAD_TEST_JOBS (.github/workflows/test.yml and full-suite.yml): its 3- and 4-vCPU runners would get the
-# floor, 2.
+# CI pins THREAD_TEST_JOBS (.github/workflows/test.yml and full-suite.yml): its 3- and 4-vCPU runners would get 2 or 3.
 #
 # Each suite's own backstop dirs (p64-3). run.sh exports one set of backstop dirs to the whole run (the events, the
 # transcripts, the verify slots, the chain copies, the note locks, the note writers), and some hold fixed-name
@@ -100,7 +117,7 @@ _test_cores() {
 }
 
 suite_cap() {
-  local cores="${1:-}" j="${THREAD_TEST_JOBS:-}" c
+  local cores="${1:-}" others="${2:-}" j="${THREAD_TEST_JOBS:-}" c runs
   if [ -n "$j" ]; then
     case "$j" in *[!0-9]*) return 2 ;; esac
     j=$((10#$j))
@@ -109,9 +126,38 @@ suite_cap() {
     return 0
   fi
   [ -n "$cores" ] || cores=$(_test_cores)
-  c=$(( (cores + 2) / 3 ))
+  case "$others" in ''|*[!0-9]*) others=1 ;; esac
+  runs=$((10#$others + 1))
+  c=$(( (2 * cores + 3 * runs - 1) / (3 * runs) ))
   [ "$c" -ge 2 ] || c=2
   echo "$c"
+}
+
+slot_others() {
+  local held="${1:-}" vs n
+  case "${BASH_SOURCE[0]}" in */*) vs="${BASH_SOURCE[0]%/*}" ;; *) vs=. ;; esac
+  vs="$vs/../../skills/execute/scripts/verify-slot.py"
+  # What the hermetic contracts ask of a helper that names verify-slot.py, pinned in the command substitution's subshell
+  # only, so neither reaches run.sh: the heat at nominal (tests/contracts/verify-slot-hermetic.test.mjs) and the Run
+  # record at an unwritable dir (run-record-hermetic.test.mjs; tests/run.sh's THREAD_TEST_EVENTS_DIR knob's form).
+  # slots_dir() and _probe() read no heat and write no record.
+  n=$(
+    export THREAD_HEAT_LEVEL=0 THREAD_EVENTS_DIR=/dev/null/events
+    python3 -I -B -c '
+import importlib.util, os, sys
+spec = importlib.util.spec_from_file_location("verify_slot", sys.argv[1])
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+d = m.slots_dir()
+try:
+    names = os.listdir(d)
+except FileNotFoundError:
+    names = []
+ks = [int(x[5:-5]) for x in names if x.startswith("slot-") and x.endswith(".lock") and x[5:-5].isdigit()]
+print(sum(1 for k in ks if m._probe(d, k)[0] == "held"))' "$vs" 2>/dev/null) || return 1
+  case "$n" in ''|*[!0-9]*) return 1 ;; esac
+  [ "$held" = 1 ] && [ "$n" -ge 1 ] && n=$((n - 1))
+  echo "$n"
 }
 
 wait_for_room() {

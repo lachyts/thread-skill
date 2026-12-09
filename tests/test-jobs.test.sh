@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # p23-4, executed: tests/lib/test-jobs.sh, tests/run.sh's cap on its own background suites (suite_cap,
-# wait_for_room), their liveness bound (flat_bound, suite_bounds, bound_or_unweighted, watch_group, end_groups) and
-# (p64-3) each one's own backstop dirs (suite_backstops), and the run.sh lines that use them; and (p54-3, ADR 0084 d4)
+# wait_for_room, and (p64-4) slot_others, the verify-slot pool's other runs it shares the cores with), their liveness
+# bound (flat_bound, suite_bounds, bound_or_unweighted, watch_group, end_groups) and (p64-3) each one's own backstop
+# dirs (suite_backstops), and the run.sh lines that use them; and (p54-3, ADR 0084 d4)
 # run.sh's bytecode cache and node's longest-first order.
 # Run under this bash and, when present, under /bin/bash (3.2 on macOS), the shell run.sh is written for. Structural:
 # the peak is counted by marker dirs, never timed; watch_group's bounds and end_groups's grace are 1 s, their checks
@@ -11,6 +12,11 @@ cd "$(dirname "$0")/.."
 . tests/lib/assert.sh
 tmp=$(mktemp -d) || { echo 'FAIL - mktemp'; exit 1; }
 trap 'rm -rf "$tmp"' EXIT
+# slot_others loads verify-slot.py (tests/contracts/verify-slot-hermetic.test.mjs), so this suite, even run alone inside
+# a slot, reads a temp pool and the pinned heat and passes no inherited slot marker; each pool row sets its own.
+export THREAD_VERIFY_SLOTS_DIR="$tmp/verify-slots"
+export THREAD_HEAT_LEVEL=0
+unset VERIFY_SLOT_HELD
 
 # atleast2 <s>: ok when <s> is an integer >= 2.
 atleast2() { case "$1" in ''|*[!0-9]*) echo bad ;; *) if [ "$1" -ge 2 ]; then echo ok; else echo bad; fi ;; esac; }
@@ -36,6 +42,43 @@ for sh in "${shells[@]}"; do
   ok "$(capj '' | tr '\n' ' ')" "4 rc=0 " "$n: THREAD_TEST_JOBS='' → the default"
   for bad in 0 abc -1 1.5 ' 2'; do
     ok "$(capj "$bad" | tr '\n' ' ')" "rc=2 " "$n: THREAD_TEST_JOBS='$bad' → return 2, nothing printed"
+  done
+  # ---- the cap shares the Mac with the other slotted runs (p64-4): two thirds of the cores over the runs ----------
+  for pair in 12:0:8 12:1:4 12:2:3 12::4 12:x:4 3:0:2 1:0:2; do
+    c=${pair%%:*}; o=${pair#*:}; o=${o%:*}; want=${pair##*:}
+    ok "$(cap "$c" "$o" | tr '\n' ' ')" "$want rc=0 " "$n: suite_cap $c cores, '$o' other runs → $want"
+  done
+  # pc <files> <held> <VERIFY_SLOT_HELD> <THREAD_TEST_JOBS> [<pool>]: a pool of <files> slot-<k>.lock files (none and
+  # no dir when 0; <pool> a regular file when given as `file`), the first <held> each held by an flock of its own open
+  # file as another run's slot is, and a child printing `<slot_others>/<rc> <suite_cap 12 with it>`.
+  pc() {
+    python3 - "$sh" "$tmp/pool-$k-$1-$2-$3-$4-${5:-}" "$@" <<'PY2'
+import fcntl, os, subprocess, sys
+sh, d, files, held, marker, jobs = sys.argv[1:7]
+kind = sys.argv[7] if len(sys.argv) > 7 else ""
+fds = []
+if kind == "file":
+    open(d, "w").close()
+elif int(files):
+    os.makedirs(d)
+    for i in range(int(files)):
+        fd = os.open(os.path.join(d, f"slot-{i}.lock"), os.O_RDWR | os.O_CREAT, 0o644)
+        if i < int(held):
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fds.append(fd)
+env = dict(os.environ, THREAD_VERIFY_SLOTS_DIR=d, VERIFY_SLOT_HELD=marker, THREAD_TEST_JOBS=jobs)
+cmd = '. tests/lib/test-jobs.sh; o=$(slot_others "$VERIFY_SLOT_HELD"); r=$?; echo "$o/$r $(suite_cap 12 "$o")"'
+print(subprocess.run([sh, "-c", cmd], env=env, capture_output=True, text=True).stdout.strip())
+PY2
+  }
+  # Rows: files:held:marker:jobs[:file] → `<others>/<rc> <cap>`. A free slot file never counts; a run nested under the
+  # slot it holds (VERIFY_SLOT_HELD=1) counts itself, not as another run; THREAD_TEST_JOBS=3 is 3 either way.
+  for row in "2:0:::0/0 8" "2:1:::1/0 4" "2:1:1::0/0 8" "3:2:1::1/0 4" "3:2:::2/0 3" "0:0:::0/0 8" \
+    "2:0::3:0/0 3" "2:1::3:1/0 3" "0:0:::file:/1 4"; do
+    want=${row##*:}; a=${row%:*}
+    IFS=: read -r f h m j x <<< "$a"
+    ok "$(pc "$f" "$h" "$m" "$j" "$x")" "$want" \
+      "$n: slot_others + suite_cap 12: $f slot files, $h held, VERIFY_SLOT_HELD='$m', THREAD_TEST_JOBS='$j'${x:+, the pool a regular file} → $want"
   done
   # ---- wait_for_room: never more than <cap> jobs at once, and every job runs -----------------------------------
   D="$tmp/room-$k"; mkdir -p "$D/in"   # one dir per arm, never shared
@@ -153,10 +196,29 @@ for sh in "${shells[@]}"; do
     "$n: suite_backstops: … under THREAD_TEST_EVENTS_DIR every suite keeps the knob's events dir"
 done
 
+# ---- slot_others writes no bytecode beside verify-slot.py (p64-4) -------------------------------------------------
+# Its python runs isolated (-I), which ignores PYTHONDONTWRITEBYTECODE, and run.sh calls it before its tree check's
+# stamp, so that check never sees a pyc the load writes. A fresh copy of the two files, so no older pyc hides one.
+T="$tmp/bytecode"; mkdir -p "$T/tests/lib" "$T/skills/execute/scripts"
+cp tests/lib/test-jobs.sh "$T/tests/lib/"; cp skills/execute/scripts/verify-slot.py "$T/skills/execute/scripts/"
+got=$(cd "$T" && THREAD_VERIFY_SLOTS_DIR="$tmp/bytecode-pool" bash -c '. tests/lib/test-jobs.sh; slot_others')
+[ -e "$T/skills/execute/scripts/__pycache__" ] && got="$got pycache" || got="$got none"
+ok "$got" "0 none" "slot_others: an empty pool reads 0, and loading verify-slot.py writes no __pycache__ beside it"
+
 # ---- run.sh uses it ----------------------------------------------------------------------------------------
 run=$(cat tests/run.sh)
 has "$run" '. tests/lib/test-jobs.sh' "run.sh sources tests/lib/test-jobs.sh"
-has "$run" 'max_jobs=$(suite_cap) || {' "run.sh: the cap comes from suite_cap, and a bad THREAD_TEST_JOBS stops the run"
+has "$run" 'max_jobs=$(suite_cap "" "$pool_others") || {' \
+  "run.sh: the cap comes from suite_cap with the pool's other runs, and a bad THREAD_TEST_JOBS stops the run"
+# p64-4: the pool is read while it is still the caller's, before run.sh points HOME, XDG_STATE_HOME and the slots dir at
+# scratch and unsets VERIFY_SLOT_HELD; read after any of them it is always empty (an order, so a source check).
+lno() { grep -n${2:-} -- "$1" tests/run.sh | head -1 | cut -d: -f1; }
+p=$(lno 'pool_others=$(slot_others "${VERIFY_SLOT_HELD:-}")' F); bad=""
+for later in 'export HOME="$scratch/home"' 'unset XDG_STATE_HOME' 'export THREAD_VERIFY_SLOTS_DIR="$scratch/verify-slots"'; do
+  l=$(lno "$later" F); [ -n "$p" ] && [ -n "$l" ] && [ "$p" -lt "$l" ] || bad="$bad [$later]"
+done
+l=$(lno '^unset VERIFY_SLOT_HELD$'); [ -n "$p" ] && [ -n "$l" ] && [ "$p" -lt "$l" ] || bad="$bad [unset VERIFY_SLOT_HELD]"
+ok "${bad# }" "" "run.sh: the pool's other runs are read before the HOME swap, the scratch slots dir and the marker's unset"
 has "$run" 'echo "== suites: at most $max_jobs at a time"' "run.sh prints the cap"
 ok "$(awk '/^spawn\(\) \{/{on=1} on && /wait_for_room "\$max_jobs"/{print "y"; exit} on && /^\}/{exit}' tests/run.sh)" y "run.sh: spawn() waits for room first"
 has "$run" 'node tests/lib/node-run.mjs --test-concurrency="$max_jobs" --test-timeout=1200000 "${run_node[@]}"' \

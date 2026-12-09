@@ -199,6 +199,7 @@ skills/execute/scripts/verify-slot.py HUB tests/merge-task-bare-blocked.test.sh 
 skills/execute/scripts/verify-slot.py HUB tests/merge-task-ci-headroom.test.sh tests/merge-task-integrated.test.sh tests/merge-task-no-runner.test.sh tests/needs-human-roundtrip.test.mjs tests/parallel-rollouts-one-repo.test.sh
 skills/execute/scripts/verify-slot.py HUB tests/pinned-tree.test.mjs tests/pinned-tree.test.sh tests/verify-slot-heat.test.sh tests/verify-slot-own.test.sh tests/verify-slot-wait.test.sh
 skills/execute/scripts/verify-slot.py HUB tests/verify-slot.test.sh
+skills/execute/scripts/verify-slot.py HUB tests/test-jobs.test.sh skills/execute/tests/reconcile-rollout-trickle-claim.test.sh skills/execute/tests/reconcile-rollout-trickle-share.test.sh
 skills/_shared/scripts/rollout-settings.py HUB skills/execute/tests/reconcile-rollout-auto-retry.test.sh skills/execute/tests/reconcile-rollout-churn.test.sh
 skills/_shared/scripts/rollout-settings.py HUB skills/execute/tests/reconcile-rollout-completion.test.sh skills/execute/tests/reconcile-rollout-descope.test.sh
 skills/_shared/scripts/rollout-settings.py HUB skills/execute/tests/reconcile-rollout-human-fix.test.sh skills/execute/tests/reconcile-rollout-lead.test.sh
