@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # p23-4, executed: tests/lib/test-jobs.sh, tests/run.sh's cap on its own background suites (suite_cap,
-# wait_for_room) and their liveness bound (flat_bound, suite_bounds, bound_or_unweighted, watch_group, end_groups), and
-# the run.sh lines that use them; and (p54-3, ADR 0084 d4) run.sh's bytecode cache and node's longest-first order.
+# wait_for_room), their liveness bound (flat_bound, suite_bounds, bound_or_unweighted, watch_group, end_groups) and
+# (p64-3) each one's own backstop dirs (suite_backstops), and the run.sh lines that use them; and (p54-3, ADR 0084 d4)
+# run.sh's bytecode cache and node's longest-first order.
 # Run under this bash and, when present, under /bin/bash (3.2 on macOS), the shell run.sh is written for. Structural:
 # the peak is counted by marker dirs, never timed; watch_group's bounds and end_groups's grace are 1 s, their checks
 # liveness-bounded at 10 s; watch_group's awake-seconds count reads an injected clock, never a real sleep.
@@ -127,23 +128,28 @@ for sh in "${shells[@]}"; do
   # ---- suite_backstops (p64-3): two suites spawned at once, as spawn() runs them, each read backstop dirs of their own --
   # Each background block calls it with its own dir, then runs a suite that prints what it reads; the caller's exports
   # stay as they were. Under THREAD_TEST_EVENTS_DIR (the unwritable-record knob) every suite keeps the knob's events dir.
+  # bs <base>: two background blocks, each `suite_backstops <base>/suite-<i>` and then the suite; prints each suite's
+  # line, whether its transcripts/ was made, then the caller's own note-lock and events dirs, `|`-joined.
   bs() {
     "$sh" -c '. tests/lib/test-jobs.sh
-      B=$1
-      for i in 0 1; do { suite_backstops "$B/suite-$i"; bash "$B/suite.sh" > "$B/$i.env"; } & done
+      B=$1; S=$2
+      for i in 0 1; do { suite_backstops "$B/suite-$i"; bash "$S" > "$B/$i.env"; } & done
       wait
       for i in 0 1; do cat "$B/$i.env"; [ -d "$B/suite-$i/transcripts" ] && echo "t$i" || echo "no-t$i"; done
-      echo "outer $THREAD_NOTE_LOCK_DIR $THREAD_EVENTS_DIR"' sh "$1" | tr '\n' '|'
+      echo "outer $THREAD_NOTE_LOCK_DIR $THREAD_EVENTS_DIR"' sh "$1" "$tmp/backstops-suite.sh" | tr '\n' '|'
   }
-  B="$tmp/backstops-$k"; mkdir -p "$B"
   printf '%s\n' 'printf "%s " "$THREAD_NOTE_LOCK_DIR" "$THREAD_EVENTS_DIR" "$THREAD_CHAIN_COPY_DIR" "$THREAD_VERIFY_SLOTS_DIR" \' \
-    '  "$THREAD_TRANSCRIPTS_DIR" "$THREAD_NOTE_OVERLAP_DIR"; echo' > "$B/suite.sh"
-  sub() { local d="$B/suite-$1"; echo "$d/note-locks $2 $d/chains $d/verify-slots $d/transcripts $d/note-writers "; }
-  ok "$(env -u THREAD_TEST_EVENTS_DIR THREAD_NOTE_LOCK_DIR=/zz/locks THREAD_EVENTS_DIR=/zz/events bs "$B")" \
-    "$(sub 0 "$B/suite-0/events")|t0|$(sub 1 "$B/suite-1/events")|t1|outer /zz/locks /zz/events|" \
+    '  "$THREAD_TRANSCRIPTS_DIR" "$THREAD_NOTE_OVERLAP_DIR"; echo' > "$tmp/backstops-suite.sh"
+  # sub <base> <i> <events dir>: the line suite <i> under <base> prints.
+  sub() { local d="$1/suite-$2"; echo "$d/note-locks $3 $d/chains $d/verify-slots $d/transcripts $d/note-writers "; }
+  B="$tmp/backstops-$k"; mkdir -p "$B"
+  # A function cannot run under `env -u`, so the knob is unset in the command substitution's own subshell.
+  ok "$(unset THREAD_TEST_EVENTS_DIR; THREAD_NOTE_LOCK_DIR=/zz/locks THREAD_EVENTS_DIR=/zz/events bs "$B")" \
+    "$(sub "$B" 0 "$B/suite-0/events")|t0|$(sub "$B" 1 "$B/suite-1/events")|t1|outer /zz/locks /zz/events|" \
     "$n: suite_backstops: two concurrent suites read different note-lock, events and chain-copy dirs (and the rest), the caller's untouched"
-  ok "$(THREAD_TEST_EVENTS_DIR=/zz/knob THREAD_NOTE_LOCK_DIR=/zz/locks THREAD_EVENTS_DIR=/zz/knob bs "$B")" \
-    "$(sub 0 /zz/knob)|t0|$(sub 1 /zz/knob)|t1|outer /zz/locks /zz/knob|" \
+  K="$tmp/backstops-knob-$k"; mkdir -p "$K"
+  ok "$(THREAD_TEST_EVENTS_DIR=/zz/knob THREAD_NOTE_LOCK_DIR=/zz/locks THREAD_EVENTS_DIR=/zz/knob bs "$K")" \
+    "$(sub "$K" 0 /zz/knob)|t0|$(sub "$K" 1 /zz/knob)|t1|outer /zz/locks /zz/knob|" \
     "$n: suite_backstops: … under THREAD_TEST_EVENTS_DIR every suite keeps the knob's events dir"
 done
 
