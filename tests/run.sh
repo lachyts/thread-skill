@@ -238,7 +238,8 @@ verify_base=${THREAD_VERIFY_BASE:-}
 unset THREAD_VERIFY_BASE
 # The Slow tier's and the Mac reach's flags, captured above: unset, so no suite and no inner `make test-fast` inherits
 # GitHub's or the Verifier's (CLAUDE.md's `THREAD_SKIP_SLOW=1 THREAD_MAC_REACH=1 make test-fast`).
-unset THREAD_SKIP_SLOW THREAD_MAC_REACH
+unset THREAD_SKIP_SLOW
+unset THREAD_MAC_REACH
 # The warm's stdlib knob, captured above: unset, so no suite's inner run inherits a fixture run's 0.
 unset THREAD_TEST_WARM_STDLIB
 # The Mac's own evidence of a stop (reconcile-rollout.py machine_times: kern.boottime, kern.waketime, `pmset -g log`,
