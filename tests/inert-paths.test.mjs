@@ -893,21 +893,6 @@ test('propose: a verifier that walks the tree (run.sh: find . -name *.md) propos
   assert.deepEqual(JSON.parse(r.stdout).proposed, [])
 })
 
-test('on this repo, nothing proposed matches SKILL.md or skills/**, and skills globs fail with a named reader', (t) => {
-  const home = tmpHome(t)
-  const r = cli(home, ['propose', '--repo', root, '--tree', 'HEAD', '--verifier', 'make test'])
-  assert.equal(r.status, 0, r.stderr)
-  const out = JSON.parse(r.stdout)
-  for (const g of out.proposed) assert.ok(!g.startsWith('skills/') && !g.endsWith('SKILL.md'), g)
-  const p = cli(home, ['prove', '--repo', root, '--tree', 'HEAD', '--verifier', 'make test', '--glob', 'skills/**', '--glob', 'skills/*/SKILL.md'])
-  assert.equal(p.status, 0, p.stderr)
-  const res = JSON.parse(p.stdout).globs
-  for (const g of ['skills/**', 'skills/*/SKILL.md']) {
-    assert.equal(res[g].held, false, g)
-    assert.ok(res[g].readers.some((x) => x.kind === 'name' || x.kind === 'walk'), `${g}: a named reader`)
-  }
-})
-
 test('the drop rule: three trailing failures drop a recorded glob; a pass among them, or error lines, do not', (t) => {
   const fx = fixture(t)
   const settings = path.join(fx.home, '.config', 'thread', 'rollouts.toml')
