@@ -2243,6 +2243,41 @@ test('arms refusals: an unknown role, a negative count, a bad verdict or signal,
   assert.deepEqual(listing(ev(home)), [], 'nothing written')
 })
 
+// p46-9 (workspaces ADR 0014 d3): fresh-review's arms line, and the arm and model a review-round carries (fresh-review p2-1).
+test('review-arms (p46-9) lands in reflections.jsonl and refuses a bad verdict, extra count keys or a kid of another signal; review-round takes arm and model', (t) => {
+  const home = tmpHome(t)
+  const r = api(home, 'print(json.dumps({"kid": m.arms_key("fresh-review", "trade-rounds"), "counts": m.REVIEW_ARMS_COUNT_KEYS, "kinds": m.REFLECTION_KINDS}))')
+  assert.equal(r.status, 0, r.stderr)
+  const { kid, counts, kinds } = JSON.parse(r.stdout)
+  assert.ok(kinds.includes('review-arms'))
+  const zero = Object.fromEntries(counts.map((k) => [k, 0]))
+  const fields = { reflection: RID, since: '2026-11-02T13:00:00.000Z', until: '2026-11-09T13:00:00.000Z', verdict: 'trade',
+    opus: { ...zero, rounds: 12, graded: 12 }, fable: { ...zero, rounds: 12, graded: 11 }, excluded: { fallback: 2, none: 3 },
+    signal: 'trade-rounds', kid, agreement: 1, held: 'agreement 1 of 3' }
+  emitOk(home, ['--kind', 'review-arms', '--json', JSON.stringify(fields)], { env: EV(home) })
+  const [l] = lines(path.join(ev(home), 'reflections.jsonl'))
+  assert.deepEqual([l.rollout, l.task, l.kind, l.kid], [null, null, 'review-arms', kid])
+  for (const [what, f] of [
+    ['a bad verdict', { ...fields, verdict: 'draw' }], ['a bad signal', { ...fields, signal: 'trade-handsOff' }],
+    ['an extra count key', { ...fields, opus: { ...fields.opus, landed: 1 } }], ['a missing excluded key', { ...fields, excluded: { fallback: 2 } }],
+    ['a kid of another signal', { ...fields, signal: 'win' }], ['a kid with no signal', (({ signal, ...o }) => o)(fields)],
+    ['since after until', { ...fields, since: '2026-11-10T13:00:00.000Z' }],
+  ]) {
+    const x = cli(home, ['emit', '--kind', 'review-arms', '--json', JSON.stringify(f)], { env: EV(home) })
+    assert.equal(x.status, 2, `${what}: ${x.stderr}`)
+    assert.match(x.stderr, /^run_record: refused: \S.*\n$/, what)
+  }
+  assert.equal(lines(path.join(ev(home), 'reflections.jsonl')).length, 1, 'no refused line was written')
+  const base = { repo: 'o/r', head: 'abc1234', digest: 'd1', doc: 'docs/reviews/x.md' }
+  for (const arm of ['opus', 'fable', 'fallback']) {
+    emitOk(home, ['--kind', 'review-round', '--json', JSON.stringify({ ...base, arm, model: 'claude-opus-5-5' })], { env: EV(home) })
+  }
+  assert.deepEqual(lines(path.join(ev(home), 'reviews.jsonl')).map((x) => x.arm), ['opus', 'fable', 'fallback'])
+  for (const bad of [{ arm: 'Fable' }, { model: '' }]) {
+    assert.equal(cli(home, ['emit', '--kind', 'review-round', '--json', JSON.stringify({ ...base, ...bad })], { env: EV(home) }).status, 2, JSON.stringify(bad))
+  }
+})
+
 test('call-journal takes startTime as the journal\'s epoch-ms integer, verbatim', (t) => {
   const home = tmpHome(t)
   emitOk(home, ['--rollout', 'r', '--kind', 'call-journal', '--json', '{"runId":"w1","status":"running","startTime":1788422612019}'], { env: EV(home) })

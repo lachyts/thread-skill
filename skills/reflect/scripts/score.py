@@ -774,16 +774,20 @@ def read_lines(path, kinds=None):
     return out, skipped
 
 
+REVIEW_ARMS = ("opus", "fable", "fallback")   # a review-round's arm (fresh-review p2-1, workspaces ADR 0014 d3)
+
+
 def read_review_rounds(lines, since, until):
     """run_record's review-round reader rule, the one copy: Score.fresh_review_rounds, reflect.py's Span.fresh_review and
     attention.py's Review trails all read through it. `lines` is read_lines' [(ms, n, dict)] (time, then file order).
 
     It reads the review-round lines stamped at or before until whose repo is a non-empty string, and dedupes them to the
     latest line per (repo, doc) when doc is a non-empty string, else per (repo, head, digest). Each key's line is a copy
-    of its latest, with its branch (a non-empty string) and reviewedAt (a UTC Z stamp) taken from the key's newest line
-    that carries each when the latest lacks it: a doc's consumed line can lack what its pending line carried. A round's
-    arrival is its key's earliest line's ts; its time `at` is that reviewedAt when it is a UTC Z stamp (when the round
-    was reviewed), else its arrival, never the latest line's own ts.
+    of its latest, with its branch (a non-empty string), reviewedAt (a UTC Z stamp), arm (opus, fable or fallback) and
+    model (a non-empty string) taken from the key's newest line that carries each when the latest lacks it: a doc's
+    consumed line can lack what its pending line carried. A round's arrival is its key's earliest line's ts; its time
+    `at` is that reviewedAt when it is a UTC Z stamp (when the round was reviewed), else its arrival, never the latest
+    line's own ts.
 
     Returns (rounds, late). rounds: the keys whose at is in [since, until], each {"line", "at", "arrival", "n"} (n the
     latest line's file index), sorted by (at, n). late: the keys whose arrival is in [since, until] but whose at is
@@ -798,12 +802,16 @@ def read_review_rounds(lines, since, until):
         key = ("doc", d["repo"], doc) if isinstance(doc, str) and doc else ("head", d["repo"], d.get("head"), d.get("digest"))
         k = keys.get(key)
         if k is None:
-            k = keys[key] = {"arrival": t, "branch": None, "reviewedAt": None}
+            k = keys[key] = {"arrival": t, "branch": None, "reviewedAt": None, "arm": None, "model": None}
         k["d"], k["n"] = d, n
         if not RR._str(d.get("branch")):
             k["branch"] = d["branch"]
         if RR._utcz(d.get("reviewedAt")):
             k["reviewedAt"] = d["reviewedAt"]
+        if d.get("arm") in REVIEW_ARMS:
+            k["arm"] = d["arm"]
+        if not RR._str(d.get("model")):
+            k["model"] = d["model"]
     rounds, late = [], []
     for k in keys.values():
         line = dict(k["d"])
@@ -811,6 +819,10 @@ def read_review_rounds(lines, since, until):
             line["branch"] = k["branch"]
         if not RR._utcz(line.get("reviewedAt")) and k["reviewedAt"] is not None:
             line["reviewedAt"] = k["reviewedAt"]
+        if line.get("arm") not in REVIEW_ARMS and k["arm"] is not None:
+            line["arm"] = k["arm"]
+        if RR._str(line.get("model")) and k["model"] is not None:
+            line["model"] = k["model"]
         at = k["arrival"]
         if RR._utcz(line.get("reviewedAt")):
             try:

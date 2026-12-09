@@ -12,6 +12,8 @@ is span's, passed in as a value or a memoised callable:
     reading(records, since, until, *, read, arm_stamp, lead_stamp, hands_off, escapes, breaches, ceiling,
             ceiling_error, bounds, bounds_error, earlier, canon, built_in, footing, footing_error) -> block
     holds_row(block) -> bool                line(block, rid, since, until) -> the `arms` line's fields
+    review_reading(rounds, *, earlier) -> block (fresh-review's arms, below; span.json's freshReviewArms)
+    review_holds_row(block) -> bool         review_line(block, rid, since, until) -> the `review-arms` line's fields
 
 records is span's whole read ({slug: [(ms, n, line)]}, every record's lines in time then file order, a --fold's role-call
 lines included); since and until are ms; read the slugs span read this week (mode read); arm_stamp(task) a task note's
@@ -186,6 +188,59 @@ ARMS_COUNT_KEYS, and excluded; plans with its counts (no per100 and no note); fa
 
 Output: {roles {<role>: ...}, plans, fableCalls, fellBack, tasks, calls, reviews, escapes, planTasks, rejections, notes
 (the population notes above), bound (the tokens bound read), breaches, flags, cannotShow}.
+
+fresh-review's arms (p46-9, workspaces ADR 0014 d3: fresh-review's Opus and Fable comparison is read here, in Thread's
+weekly Reflection, one reading). review_reading() reads the rounds reflect.py's Span.fresh_review reads: score.py's
+read_review_rounds' in-window rounds ([{line, at, ...}], each round at its reviewedAt, else its doc's earliest line's
+ts; the one copy of the reader rule, which also carries a pending line's arm and model onto a consumed line that lacks
+them). Each round is a row, placed by that `at` and never grouped by landing: a draw gives each round its own arm, so
+one landing may hold both. Only code rounds are read (mode code or absent, freshReview's codeRounds). A round's arm is
+its line's `arm` when that is opus or fable; `fallback` (a drawn Fable round run on Opus for want of allowance) counts
+in excluded.fallback, and no arm or any other value in excluded.none, out of both arms. The model only reports: a round
+whose model contradicts its arm is read by its arm.
+
+Per arm (opus, fable): rounds; graded (the rounds whose blocking is an integer); clean (graded rounds with blocking
+0: fresh-review's Step 3.5, no confirmed blocking finding); roundsPerClean (graded / clean, to 2 places, null at 0 clean:
+over loops that each end in one clean round, the mean rounds to a clean review); classified (the rounds carrying
+integer findings and regression), findings and regression (their sums); regressionShare (Σregression / Σfindings, to 4
+places, null at 0: the share of findings that are bugs in earlier fixes); blocking (Σ over the graded rounds) and
+blockingPerRound (Σblocking / graded, to 2 places, null at 0); models ({model id: rounds}).
+
+Verdict (declared heuristics: REVIEW_MIN_ROUNDS 10 graded rounds per arm, AGREE 3), compared exactly as fractions:
+- thin: an arm has fewer than REVIEW_MIN_ROUNDS graded rounds, or either arm's regressionShare is null;
+- otherwise the two headlines are the clean rate (clean / graded, higher better) and the regression share (lower
+  better), and win, loss, trade and even read them as verdict() reads its two; a trade's signal is trade-rounds or
+  trade-regression, after Fable's better headline. direction +1 for a win or a trade (posed as a widening), -1 for a
+  loss.
+The Guardrail: confirmed blocking findings per round must not fall, compared exactly and strict (no bound): a
+widening is breached when Fable's blockingPerRound is under Opus's, a narrowing when Opus's is under Fable's. A reviewer
+that says clean too easily is what it guards.
+Agreement (run_record's fresh-review arms Agreement rule): 1 for this week, then the earlier `review-arms` lines of
+closed Reflections (never this one's), newest first: a thin line skipped, the same signal adding 1, anything else
+ending the walk. There is no `from`: fresh-review draws no Fable share yet (fresh-review p2-2). kid =
+RR.arms_key("fresh-review", signal).
+Hold order:
+1. thin or even: held says which;
+2. agreement under AGREE: held "agreement <n> of 3";
+3. a trade: held "a trade (gains <h>, costs <q>): Lachy decides", with caution "risks <the Guardrail line>" when the
+   widening's Guardrail is breached;
+4. a widening while its Guardrail is breached: held "a Guardrail is breached (blocking per round: fable x under opus y)";
+5. a narrowing while its Guardrail is breached: caution "risks <the line>: a Guardrail against a Guardrail", held "a
+   caution: Lachy decides";
+6. otherwise agreed true, held REVIEW_AGREED_HELD.
+Nothing lands and no decision-task item is written: with no share to move, every "Lachy decides" hold is named to him in
+step 17's report.
+
+Rows for the window check: rounds[] ({at (a UTC Z stamp), arm (opus | fable | fallback | none)}), the week's rows alone.
+cannotShow is REVIEW_CANNOT_SHOW, promoted into span's only when the block holds a row (review_holds_row: an opus, fable
+or fallback round above 0; an empty week and an all-none week hold none, and close writes no `review-arms` line for
+them).
+
+review_line(): the `review-arms` line close writes (run_record's review-arms kind): reflection, since, until, verdict,
+opus and fable cut to REVIEW_ARMS_COUNT_KEYS, excluded; signal, kid and agreement when set, held cut to 300.
+
+Its output: {opus, fable, excluded {fallback, none}, verdict, signal, direction, kid, agreement, agreedWith, held,
+caution, agreed, breached, rounds, minRounds, cannotShow}.
 """
 from __future__ import annotations
 
@@ -802,6 +857,160 @@ def _plans(calls, lines_of, first_slot, rejections, since, until, built_in):
     plans = {"split": _fmt(split) if split is not None else None, "week": count(week_tasks, week_rej),
              "toDate": count(sorted(sides), rejections), "note": PLANS_NOTE}
     return plans, plan_rows, rejection_rows, flags
+
+
+# ---- fresh-review's arms (p46-9, workspaces ADR 0014 d3) ---------------------------------------------------------------
+
+REVIEW_ARM_VALUES = ("opus", "fable", "fallback")
+REVIEW_MIN_ROUNDS = 10          # a declared heuristic: graded rounds per arm before a verdict reads
+REVIEW_ROLE = RR.REVIEW_ARMS_ROLE
+REVIEW_AGREED_HELD = ("agreed by 3 Reflections (ADR 0037 d5); fresh-review draws no Fable share yet (fresh-review p2-2): "
+                      "Lachy decides")
+REVIEW_CANNOT_SHOW = ("fresh-review's arms: a clean round is one with no confirmed blocking finding; fresh-review's one "
+                      "extra round after a full-cap round with none is not on the line, so such a round reads clean",)
+REVIEW_HEADLINES = {"trade-rounds": ("roundsPerClean", "regressionShare"),
+                    "trade-regression": ("regressionShare", "roundsPerClean")}
+
+
+def _review_new():
+    return {"rounds": 0, "graded": 0, "clean": 0, "classified": 0, "findings": 0, "regression": 0, "blocking": 0,
+            "models": {}}
+
+
+def review_verdict(o, f):
+    """(verdict, signal, direction) of fresh-review's two arms (the docstring's fresh-review Verdict)."""
+    if o["graded"] < REVIEW_MIN_ROUNDS or f["graded"] < REVIEW_MIN_ROUNDS or not o["findings"] or not f["findings"]:
+        return "thin", None, 0
+    o_clean, f_clean = Fraction(o["clean"], o["graded"]), Fraction(f["clean"], f["graded"])
+    o_reg, f_reg = Fraction(o["regression"], o["findings"]), Fraction(f["regression"], f["findings"])
+    rounds = (f_clean > o_clean) - (f_clean < o_clean)    # +1: Fable comes clean more often
+    reg = (f_reg < o_reg) - (f_reg > o_reg)                # +1: fewer of Fable's findings are bugs in earlier fixes
+    if rounds == 0 and reg == 0:
+        return "even", None, 0
+    if rounds >= 0 and reg >= 0:
+        return "win", "win", 1
+    if rounds <= 0 and reg <= 0:
+        return "loss", "loss", -1
+    return "trade", "trade-rounds" if rounds > 0 else "trade-regression", 1
+
+
+def review_agreement(earlier, signal):
+    """(agreement, the agreeing Reflections' ids newest first): run_record's fresh-review arms Agreement rule."""
+    n, rids = 1, []
+    for d in reversed(list(earlier)):
+        if not isinstance(d, dict) or d.get("verdict") == "thin":
+            continue
+        if d.get("signal") != signal:
+            break
+        n += 1
+        rids.append(d.get("reflection"))
+    return n, rids
+
+
+def review_guardrail(direction, o, f):
+    """The blocking-per-round line in a move's risk, or None (the docstring's fresh-review Guardrail; strict, exact)."""
+    if not o["graded"] or not f["graded"]:
+        return None
+    po, pf = Fraction(o["blocking"], o["graded"]), Fraction(f["blocking"], f["graded"])
+    if direction > 0 and pf < po:
+        return "blocking per round: fable %s under opus %s" % (round(float(pf), 2), round(float(po), 2))
+    if direction < 0 and po < pf:
+        return "blocking per round: opus %s under fable %s" % (round(float(po), 2), round(float(pf), 2))
+    return None
+
+
+def review_propose(o, f, earlier):
+    """fresh-review's verdict through the hold order (the docstring's fresh-review Hold order)."""
+    v, signal, direction = review_verdict(o, f)
+    out = {"verdict": v, "signal": signal, "direction": direction, "kid": None, "agreement": None, "agreedWith": [],
+           "held": None, "caution": "", "agreed": False, "breached": []}
+    if v == "thin":
+        out["held"] = "thin: fewer than %d graded rounds on an arm, or no classified finding (opus %d, fable %d)" % (
+            REVIEW_MIN_ROUNDS, o["graded"], f["graded"])
+        return out
+    if v == "even":
+        out["held"] = "even: the two arms read the same on both headlines"
+        return out
+    n, rids = review_agreement(earlier, signal)
+    line = review_guardrail(direction, o, f)
+    out.update(kid=RR.arms_key(REVIEW_ROLE, signal), agreement=n, agreedWith=rids, breached=[line] if line else [])
+    if n < AGREE:
+        out["held"] = "agreement %d of %d" % (n, AGREE)
+    elif v == "trade":
+        gains, costs = REVIEW_HEADLINES[signal]
+        out["held"] = "a trade (gains %s, costs %s): Lachy decides" % (gains, costs)
+        if line:
+            out["caution"] = "risks %s" % line
+    elif direction > 0 and line:
+        out["held"] = ("a Guardrail is breached (%s)" % line)[:RR.ARMS_HELD]
+    elif direction < 0 and line:
+        out.update(caution="risks %s: a Guardrail against a Guardrail" % line, held="a caution: Lachy decides")
+    else:
+        out.update(agreed=True, held=REVIEW_AGREED_HELD)
+    return out
+
+
+def review_reading(rounds, *, earlier=()):
+    """fresh-review's arms block (the docstring's fresh-review arms) over read_review_rounds' in-window rounds."""
+    counts = {a: _review_new() for a in ARMS}
+    excluded = {k: 0 for k in RR.REVIEW_ARMS_EXCLUDED}
+    rows = []
+    for r in rounds or ():
+        d = r.get("line") if isinstance(r, dict) else None
+        if not isinstance(d, dict) or d.get("mode") not in (None, "code"):
+            continue
+        arm = d.get("arm")
+        rows.append({"at": _fmt(r["at"]), "arm": arm if arm in REVIEW_ARM_VALUES else "none"})
+        if arm not in ARMS:
+            excluded["fallback" if arm == "fallback" else "none"] += 1
+            continue
+        s = counts[arm]
+        s["rounds"] += 1
+        if _int0(d.get("blocking")):
+            s["graded"] += 1
+            s["blocking"] += d["blocking"]
+            s["clean"] += d["blocking"] == 0
+        if _int0(d.get("findings")) and _int0(d.get("regression")):
+            s["classified"] += 1
+            s["findings"] += d["findings"]
+            s["regression"] += d["regression"]
+        model = d.get("model")
+        if isinstance(model, str) and model:
+            s["models"][model] = s["models"].get(model, 0) + 1
+    out = {}
+    for a in ARMS:
+        s = counts[a]
+        out[a] = {"rounds": s["rounds"], "graded": s["graded"], "clean": s["clean"],
+                  "roundsPerClean": _rate(s["graded"], s["clean"], 2), "classified": s["classified"],
+                  "findings": s["findings"], "regression": s["regression"],
+                  "regressionShare": _rate(s["regression"], s["findings"], 4), "blocking": s["blocking"],
+                  "blockingPerRound": _rate(s["blocking"], s["graded"], 2), "models": dict(sorted(s["models"].items()))}
+    block = {"opus": out["opus"], "fable": out["fable"], "excluded": excluded}
+    block.update(review_propose(counts["opus"], counts["fable"], earlier))
+    block.update(rounds=rows, minRounds=REVIEW_MIN_ROUNDS, cannotShow=list(REVIEW_CANNOT_SHOW))
+    return block
+
+
+def review_holds_row(block):
+    """Whether fresh-review's arms block holds a row: an opus, fable or fallback round. close writes its line only then."""
+    if not isinstance(block, dict):
+        return False
+    n = [(block.get(a) or {}).get("rounds") for a in ARMS] + [(block.get("excluded") or {}).get("fallback")]
+    return any(_int0(v) and v > 0 for v in n)
+
+
+def review_line(block, rid, since, until):
+    """The `review-arms` line's fields (run_record's review-arms kind) for the Reflection `rid` over [since, until]."""
+    fields = {"reflection": rid, "since": since, "until": until, "verdict": block["verdict"]}
+    for a in ARMS:
+        fields[a] = {k: block[a][k] for k in RR.REVIEW_ARMS_COUNT_KEYS}
+    fields["excluded"] = {k: block["excluded"][k] for k in RR.REVIEW_ARMS_EXCLUDED}
+    for k in ("signal", "kid", "agreement"):
+        if block.get(k) is not None:
+            fields[k] = block[k]
+    if block.get("held"):
+        fields["held"] = str(block["held"])[:RR.ARMS_HELD]
+    return fields
 
 
 # ---- the line close writes, and whether one is due ----------------------------------------------------------------------

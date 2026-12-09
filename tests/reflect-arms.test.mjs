@@ -581,3 +581,173 @@ test('span reads the arms end to end: the stamps from the notes, Hands-off from 
     land: [{ role: 'master-review', from: 50, to: 60, kid: mr.kid, signal: 'win', agreement: 3 }], revert: [], held: [] })
   assert.ok(s.cannotShow.some((c) => c.startsWith('arms: ')), 'a block that holds a row brings its cannotShow')
 })
+
+// ---- fresh-review's arms (p46-9, workspaces ADR 0014 d3) ----------------------------------------------------------------
+//
+// ARMS.review_reading over the rounds score.py's read_review_rounds gives (the reader rule's one copy), in one spawn per
+// list of inputs: {lines: [review-round line], earlier: [review-arms line]} -> {block, holds, line}.
+const SCORE_PY = path.join(root, 'skills', 'reflect', 'scripts', 'score.py')
+const REVIEW_HARNESS = ['import importlib.util, json, sys',
+  'def load(n, p):',
+  '    spec = importlib.util.spec_from_file_location(n, p); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m',
+  'arms, score = load("arms", sys.argv[1]), load("score", sys.argv[2])',
+  'def one(a):',
+  '    lines = [(score.to_ms(d["ts"]), n, d) for n, d in enumerate(a["lines"])]',
+  '    rounds, _late = score.read_review_rounds(lines, score.to_ms(a.get("since", sys.argv[3])), score.to_ms(a.get("until", sys.argv[4])))',
+  '    block = arms.review_reading(rounds, earlier=a.get("earlier") or [])',
+  '    return {"block": block, "holds": arms.review_holds_row(block), "line": arms.review_line(block, "r-20261109T130000Z-aaaaaa", sys.argv[3], sys.argv[4])}',
+  'a = json.load(sys.stdin)',
+  'print(json.dumps([one(x) for x in a]))',
+].join('\n')
+function reviewReading(h, inputs) {
+  const r = spawnSync('python3', ['-B', '-c', REVIEW_HARNESS, ARMS_PY, SCORE_PY, SINCE, UNTIL], { encoding: 'utf8', cwd: h.home, env: env(h),
+    input: JSON.stringify(inputs) })
+  assert.equal(r.status, 0, r.stderr)
+  return JSON.parse(r.stdout)
+}
+const OPUS_ID = 'claude-opus-5-5'
+const FABLE_ID = 'claude-fable-5-2'
+let reviewDoc = 0
+// One review-round line, its doc its own key, reviewed at `at` (a UTC Z stamp) and recorded at `ts`.
+const rround = (arm, f = {}, at = W(4, '01:00'), ts = at) => ({ v: 1, ts, host: 'h', rollout: null, task: null, kind: 'review-round',
+  repo: 'o/r', head: 'abc1234', digest: 'd', doc: `docs/reviews/${f.doc ?? `r${++reviewDoc}`}.md`, branch: 'feat/x', mode: 'code',
+  status: 'consumed', reviewedAt: at, ...(arm ? { arm, model: arm === 'fable' ? FABLE_ID : OPUS_ID } : {}),
+  ...Object.fromEntries(Object.entries(f).filter(([k]) => k !== 'doc')) })
+// An arm's rounds from [blocking, findings, regression] triples (a null leaves the key off).
+const armRounds = (arm, triples) => triples.map(([blocking, findings, regression], i) => rround(arm, Object.fromEntries(
+  Object.entries({ blocking, findings, regression }).filter(([, v]) => v !== null)), W(3 + (i % 5), '01:00')))
+const tri = (blocking, findings, regression) => blocking.map((b) => [b, findings, regression])
+const reviewEarlier = (rid, verdict, signal) => ({ kind: 'review-arms', reflection: rid, verdict, ...(signal ? { signal } : {}) })
+const REVIEW_AGREED = 'agreed by 3 Reflections (ADR 0037 d5); fresh-review draws no Fable share yet (fresh-review p2-2): Lachy decides'
+
+test('fresh-review\'s arms: both arms on the headline and guardrail; fallback and armless rounds excluded and counted; a simplify round unread', (t) => {
+  const h = setup(t)
+  const opus = Array.from({ length: 12 }, (_, i) => [i < 4 ? 0 : i < 8 ? 1 : 2, 5, i === 11 ? null : i < 6 ? 1 : 0])
+  const fable = Array.from({ length: 12 }, (_, i) => [i < 6 ? 0 : 1, 4, i < 2 ? 1 : 0])
+  const lines = [...armRounds('opus', opus), ...armRounds('fable', fable)]
+  lines[lines.length - 1].model = OPUS_ID   // a model that contradicts its arm: read by its arm, reported in models
+  lines.push(rround('fallback', { blocking: 3, findings: 9, regression: 9 }), rround('fallback', { blocking: 3, findings: 9, regression: 9 }),
+    rround(null, { blocking: 3, findings: 9, regression: 9 }), rround(null, { blocking: 0 }), rround('Fable', { blocking: 0 }),
+    rround('opus', { mode: 'simplify', blocking: 7, findings: 7, regression: 7 }))
+  const [{ block }] = reviewReading(h, [{ lines }])
+  const keys = ['rounds', 'graded', 'clean', 'roundsPerClean', 'classified', 'findings', 'regression', 'regressionShare', 'blocking',
+    'blockingPerRound', 'models']
+  assert.deepEqual(pick(block.opus, keys), { rounds: 12, graded: 12, clean: 4, roundsPerClean: 3, classified: 11, findings: 55,
+    regression: 6, regressionShare: 0.1091, blocking: 12, blockingPerRound: 1, models: { [OPUS_ID]: 12 } })
+  assert.deepEqual(pick(block.fable, keys), { rounds: 12, graded: 12, clean: 6, roundsPerClean: 2, classified: 12, findings: 48,
+    regression: 2, regressionShare: 0.0417, blocking: 6, blockingPerRound: 0.5, models: { [OPUS_ID]: 1, [FABLE_ID]: 11 } })
+  assert.deepEqual(block.excluded, { fallback: 2, none: 3 })
+  assert.deepEqual([block.rounds.length, block.rounds.filter((r) => r.arm === 'none').length], [29, 3], 'a row per code round, the simplify one unread')
+  assert.deepEqual(pick(block, ['verdict', 'signal', 'agreement', 'held', 'agreed']),
+    { verdict: 'win', signal: 'win', agreement: 1, held: 'agreement 1 of 3', agreed: false })
+  assert.deepEqual(block.breached, ['blocking per round: fable 0.5 under opus 1.0'], 'the Guardrail read beside the headline')
+})
+
+test('fresh-review\'s arms: the verdict and the hold order (thin, even, agreement walk, a trade, a breached widening, a narrowing caution, agreed)', (t) => {
+  const h = setup(t)
+  const opus = armRounds('opus', tri([0, 0, 1, 1, 1, 1, 1, 1, 1, 1], 5, 2))          // clean 2 of 10, 0.8 per round, share 0.4
+  const winFair = armRounds('fable', tri([0, 0, 0, 0, 0, 2, 2, 2, 2, 2], 5, 1))      // clean 5, 1.0 per round, share 0.2
+  const winLow = armRounds('fable', tri([0, 0, 0, 0, 0, 1, 1, 1, 1, 1], 5, 1))       // clean 5, 0.5 per round: the Guardrail
+  const trade = armRounds('fable', tri([0, 0, 0, 0, 0, 1, 1, 1, 1, 1], 5, 3))        // cleaner, but share 0.6
+  const loss = armRounds('fable', tri([0, 2, 2, 2, 2, 2, 2, 2, 2, 2], 5, 3))         // clean 1, 1.8 per round, share 0.6
+  const two = (sig) => [reviewEarlier(R(1), sig === 'win' ? 'win' : sig === 'loss' ? 'loss' : 'trade', sig), reviewEarlier(R(2), 'thin'),
+    reviewEarlier(R(3), sig === 'win' ? 'win' : sig === 'loss' ? 'loss' : 'trade', sig)]
+  const out = reviewReading(h, [
+    { lines: [...opus, ...winFair.slice(0, 9)] },                                                     // thin: 9 graded
+    { lines: [...opus, ...armRounds('fable', tri([0, 0, 1, 1, 1, 1, 1, 1, 1, 1], 5, 2))] },             // even
+    { lines: [...opus, ...winFair] },                                                                 // a win, agreement 1
+    { lines: [...opus, ...winFair], earlier: [reviewEarlier(R(0), 'loss', 'loss'), ...two('win')] },  // agreed: R3, R2 skipped, R1; R0 ends
+    { lines: [...opus, ...winFair], earlier: [reviewEarlier(R(1), 'win', 'win'), reviewEarlier(R(2), 'loss', 'loss'), reviewEarlier(R(3), 'win', 'win')] },
+    { lines: [...opus, ...trade], earlier: two('trade-rounds') },
+    { lines: [...opus, ...winLow], earlier: two('win') },
+    { lines: [...opus, ...loss], earlier: two('loss') },
+  ])
+  const keys = ['verdict', 'signal', 'agreement', 'agreedWith', 'held', 'caution', 'agreed']
+  const got = out.map(({ block }) => pick(block, keys))
+  assert.match(got[0].held, /^thin: fewer than 10 graded rounds on an arm, or no classified finding \(opus 10, fable 9\)$/)
+  assert.deepEqual(got[1], { verdict: 'even', signal: null, agreement: null, agreedWith: [], held: 'even: the two arms read the same on both headlines', caution: '', agreed: false })
+  assert.deepEqual(got[2], { verdict: 'win', signal: 'win', agreement: 1, agreedWith: [], held: 'agreement 1 of 3', caution: '', agreed: false })
+  assert.deepEqual(got[3], { verdict: 'win', signal: 'win', agreement: 3, agreedWith: [R(3), R(1)], held: REVIEW_AGREED, caution: '', agreed: true })
+  assert.deepEqual([got[4].agreement, got[4].held], [2, 'agreement 2 of 3'], 'a loss line ends the walk')
+  assert.deepEqual(got[5], { verdict: 'trade', signal: 'trade-rounds', agreement: 3, agreedWith: [R(3), R(1)],
+    held: 'a trade (gains roundsPerClean, costs regressionShare): Lachy decides', caution: 'risks blocking per round: fable 0.5 under opus 0.8', agreed: false })
+  assert.deepEqual([got[6].held, got[6].agreed], ['a Guardrail is breached (blocking per round: fable 0.5 under opus 0.8)', false])
+  assert.deepEqual(got[7], { verdict: 'loss', signal: 'loss', agreement: 3, agreedWith: [R(3), R(1)], held: 'a caution: Lachy decides',
+    caution: 'risks blocking per round: opus 0.8 under fable 1.8: a Guardrail against a Guardrail', agreed: false })
+  assert.equal(out[3].block.kid, crypto.createHash('sha1').update('arms\nfresh-review\nwin').digest('hex').slice(0, 8))
+})
+
+test('fresh-review\'s arms: review_holds_row (an empty and an all-none week hold none) and review_line is run_record\'s review-arms kind', (t) => {
+  const h = setup(t)
+  const [empty, allNone, fallback, real] = reviewReading(h, [{ lines: [] }, { lines: [rround(null, { blocking: 0 })] },
+    { lines: [rround('fallback', { blocking: 0 })] },
+    { lines: [...armRounds('opus', tri([0, 0, 1, 1, 1, 1, 1, 1, 1, 1], 5, 2)), ...armRounds('fable', tri([0, 0, 0, 0, 0, 2, 2, 2, 2, 2], 5, 1))] }])
+  assert.deepEqual([empty.holds, allNone.holds, fallback.holds, real.holds], [false, false, true, true])
+  assert.deepEqual(real.line, { reflection: 'r-20261109T130000Z-aaaaaa', since: SINCE, until: UNTIL, verdict: 'win',
+    opus: { rounds: 10, graded: 10, clean: 2, classified: 10, findings: 50, regression: 20, blocking: 8 },
+    fable: { rounds: 10, graded: 10, clean: 5, classified: 10, findings: 50, regression: 10, blocking: 10 },
+    excluded: { fallback: 0, none: 0 }, signal: 'win', kid: real.block.kid, agreement: 1, held: 'agreement 1 of 3' })
+  const r = spawnSync('python3', ['-B', '-c', ['import importlib.util, json, sys',
+    'spec = importlib.util.spec_from_file_location("rr", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
+    'for f in json.load(sys.stdin): m.check(None, "review-arms", None, f)', 'print("ok")'].join('\n'), RUN_RECORD],
+  { encoding: 'utf8', env: env(h), input: JSON.stringify([real.line, empty.line]) })
+  assert.equal(r.stdout, 'ok\n', r.stderr)
+})
+
+test('window_flags holds freshReviewArms.rounds to the window: a planted round flags it; the real reading flags nothing', (t) => {
+  const h = setup(t)
+  const [{ block }] = reviewReading(h, [{ lines: [rround('opus', { blocking: 0 }), rround('fable', { blocking: 1 })] }])
+  const planted = { ...block, rounds: [...block.rounds, { at: BEFORE('01:00'), arm: 'opus' }] }
+  const doc = (b) => ({ since: SINCE, until: UNTIL, rollouts: [], freshReviewArms: b })
+  const r = spawnSync('python3', ['-B', '-c', ['import importlib.util, json, sys',
+    'spec = importlib.util.spec_from_file_location("m", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
+    'print(json.dumps([m.window_flags(d, {}) for d in json.load(sys.stdin)]))'].join('\n'), REFLECT],
+  { encoding: 'utf8', cwd: h.home, env: env(h), input: JSON.stringify([doc(planted), doc(block)]) })
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(JSON.parse(r.stdout), [[`window: freshReviewArms.rounds holds 1 row(s) outside [${SINCE}, ${UNTIL}], the first at ${BEFORE('01:00')}: a reader read past its window`], []])
+})
+
+test('span reads fresh-review\'s arms end to end: a round reviewed before since or after until adds nothing, a pending line\'s arm carries to its consumed line; no window flag', (t) => {
+  const h = setup(t)
+  const rows = [
+    rround('opus', { blocking: 1, findings: 3, regression: 1 }, W(4, '01:00')),
+    rround('fable', { doc: 'p1', status: 'pending', findings: 2 }, W(4, '02:00')),
+    { ...rround(null, { doc: 'p1', blocking: 0, findings: 2, regression: 0 }, W(4, '02:00'), W(4, '03:00')), reviewedAt: undefined },
+    // planted: recorded in the window, reviewed before since (late); recorded in the window, reviewed after until
+    rround('fable', { blocking: 4, findings: 4, regression: 4 }, BEFORE('01:00'), W(5, '01:00')),
+    rround('fable', { blocking: 4, findings: 4, regression: 4 }, AFTER('01:00'), W(5, '02:00')),
+  ].map((d) => JSON.parse(JSON.stringify(d)))
+  const emit = spawnSync('python3', ['-B', '-c', ['import importlib.util, json, sys', 'spec = importlib.util.spec_from_file_location("rr", sys.argv[1])',
+    'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
+    'for d in json.load(sys.stdin):',
+    '    f = {k: v for k, v in d.items() if k not in ("v", "ts", "host", "rollout", "task", "kind")}',
+    '    assert m.emit(None, "review-round", None, f, ts=d["ts"], strict=True), d'].join('\n'), RUN_RECORD],
+  { encoding: 'utf8', env: env(h), input: JSON.stringify(rows) })
+  assert.equal(emit.status, 0, emit.stderr)
+  const out = path.join(h.out, 'span.json')
+  ok(h, ['span', '--tasks-dir', h.tasks, '--since', SINCE, '--until', UNTIL, '--out', out])
+  const s = JSON.parse(fs.readFileSync(out, 'utf8'))
+  assert.deepEqual(s.flags.filter((f) => f.startsWith('window: ')), [], 'the window check holds')
+  const b = s.freshReviewArms
+  assert.deepEqual([b.opus.rounds, b.opus.blocking, b.fable.rounds, b.fable.graded, b.fable.blocking, b.fable.regression, b.excluded],
+    [1, 1, 1, 1, 0, 0, { fallback: 0, none: 0 }], 'the late and the after-until rounds add nothing; p1 reads fable')
+  assert.deepEqual(b.fable.models, { [FABLE_ID]: 1 }, 'the model carries with the arm')
+  assert.ok(s.cannotShow.some((c) => c.startsWith('fresh-review\'s arms: ')), 'a block that holds a row brings its cannotShow')
+})
+
+test('close writes one review-arms line before the reflection line when freshReviewArms holds a row, and none when it holds none', (t) => {
+  const h = setup(t)
+  const [real, allNone] = reviewReading(h, [{ lines: [rround('opus', { blocking: 0 }), rround('fallback', { blocking: 1 })] },
+    { lines: [rround(null, { blocking: 0 })] }])
+  const spanOf = (rid, block, until) => {
+    const p = path.join(h.out, `span-${rid}.json`)
+    fs.writeFileSync(p, JSON.stringify({ reflection: rid, since: SINCE, until, previous: null, knobs: { revert: [], land: [], held: [] },
+      rollouts: [], arms: null, freshReviewArms: block }))
+    return p
+  }
+  assert.match(ok(h, ['close', '--span', spanOf(RID(1), real.block, UNTIL), '--tasks-dir', h.tasks]).stdout, /; review arms written\n$/)
+  ok(h, ['close', '--span', spanOf(RID(2), allNone.block, '2026-11-16T13:00:00.000Z'), '--tasks-dir', h.tasks])
+  const got = rlines(h)
+  assert.deepEqual(got.map((l) => [l.kind, l.reflection ?? l.id]), [['review-arms', RID(1)], ['reflection', RID(1)], ['reflection', RID(2)]])
+  assert.deepEqual([got[0].verdict, got[0].excluded, got[0].opus.rounds], ['thin', { fallback: 1, none: 0 }, 1])
+})
