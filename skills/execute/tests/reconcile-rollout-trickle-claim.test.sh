@@ -11,10 +11,12 @@
 # aside at its run, blocked, with no recorded answer, or running until the note-based count counts it; anything else
 # drops it.
 #
-# Why each scenario pins its own lock dir ($L, R7): tests/run.sh shares one THREAD_NOTE_LOCK_DIR across every suite, and
-# every `next` off --dry-run prunes the claims of other tasks dirs by the real clock, so a claim this suite reads across
-# calls must live in a dir no other suite (and no other scenario here) writes. The suite-wide export below is only the
-# backstop. HOME is pinned per scenario with no away file, so the Trickle is 2. Temp notes only.
+# Why each scenario pins its own lock dir ($L, R7): every `next` off --dry-run prunes the claims of other tasks dirs by
+# the real clock, so a claim this suite reads across calls must live in a dir no other scenario here, and no other
+# suite, writes. tests/run.sh gives each shell suite a THREAD_NOTE_LOCK_DIR of its own (tests/lib/test-jobs.sh's
+# suite_backstops, p64-3); the pin keeps this suite's scenarios apart, and keeps the suite safe when it runs outside
+# run.sh. The suite-wide export below is only the backstop. HOME is pinned per scenario with no away file, so the
+# Trickle is 2. Temp notes only.
 # Usage: bash reconcile-rollout-trickle-claim.test.sh   (exit 0 = pass)
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1

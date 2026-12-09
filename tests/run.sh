@@ -78,6 +78,14 @@
 # THREAD_VERIFY_SLOTS_DIR points into scratch, so a suite that takes a verify slot (verify-slot.py) never waits on
 # the machine's pool, nor an inner `make test` on its outer wrapper's slot.
 #
+# Each suite's own backstops (p64-3). The backstop dirs exported below (THREAD_EVENTS_DIR, THREAD_TRANSCRIPTS_DIR,
+# THREAD_VERIFY_SLOTS_DIR, THREAD_CHAIN_COPY_DIR, THREAD_NOTE_LOCK_DIR, THREAD_NOTE_OVERLAP_DIR) are the run's set, which
+# the steps and node read; spawn gives each spawned suite (the merge-task self-tests and every shell suite) a set of its
+# own under scratch's suite-<n>/ (tests/lib/test-jobs.sh's suite_backstops), so two suites running at once that set no
+# dir of their own never share one: the note-lock dir holds fixed-name Mac-wide state (standing-spend.lock, trickle.lock,
+# trickle-claims.json, origin-lane.lock, trigger.lock). THREAD_TEST_EVENTS_DIR, when set, stays every suite's events dir.
+# Node's files keep the run's one set until p64-5 merges the pools.
+#
 # Bounded (#327 finding 6, estate ADR 0011 d3: a liveness bound, never a tight wall-clock one). Each spawned suite runs
 # as a process group of its own (`set -m` around its spawn), watched by tests/lib/test-jobs.sh's watch_group: past its
 # bound the whole group is TERMed, then KILLed, and the suite ends `<label>: FAILED (<N>s)` plus a `<label>: timed out
@@ -256,6 +264,7 @@ spawn() {  # spawn <label> <bound> <cmd...> — run in background once there is 
   labels[$n]=$label; bounds[$n]=$bound
   {
     s=$SECONDS
+    suite_backstops "$scratch/suite-$n"  # its own backstop dirs (the header's "Each suite's own backstops")
     set -m; "$@" > "$scratch/$n.out" 2>&1 < /dev/null & pid=$!; set +m
     echo "$pid" > "$scratch/$n.pid"
     watch_group "$pid" "$bound" "$scratch/$n.timedout" > /dev/null 2>&1 & wd=$!

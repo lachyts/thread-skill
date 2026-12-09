@@ -8,10 +8,11 @@
 # rollouts: a held row reads `…, <k> kept for [[<rollout>]]` and `trickle.kept` reports them. A record lives 30 minutes
 # from its `at`. The task's Verify: a waiting rollout gets in within the bound, and a start never takes the Mac past N.
 #
-# Each scenario pins its own lock dir ($L), as the claim suite does: tests/run.sh shares one THREAD_NOTE_LOCK_DIR across
-# every suite, and a record this suite reads across calls must live in a dir no other suite writes. HOME is pinned per
-# scenario with no away file (N = 2) unless one is named. Task notes that count carry `owner:` and `started:`. Temp
-# notes only.
+# Each scenario pins its own lock dir ($L), as the claim suite does: a record this suite reads across calls must live in
+# a dir no other scenario here, and no other suite, writes. tests/run.sh gives each shell suite a THREAD_NOTE_LOCK_DIR
+# of its own (tests/lib/test-jobs.sh's suite_backstops, p64-3); the pin keeps this suite's scenarios apart, and keeps
+# the suite safe when it runs outside run.sh. HOME is pinned per scenario with no away file (N = 2) unless one is
+# named. Task notes that count carry `owner:` and `started:`. Temp notes only.
 # Usage: bash reconcile-rollout-trickle-share.test.sh   (exit 0 = pass)
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
