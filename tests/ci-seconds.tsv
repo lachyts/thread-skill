@@ -7,13 +7,13 @@
 # Source (2026-12-09, p64-6): master's full-suite.yml macOS shard jobs since p64-1 (node tests keep the warmed bytecode
 # cache) landed, so the node rows are the cache-fixed ones: runs 48180648588 (e18bf64, p64-1's merge), 48190863993,
 # 48194260364, 48209987124, 48217683141 and 48243367163 (4da5be9), 24 macOS jobs, every job that printed the line,
-# whatever its conclusion (22 passed; two were cancelled, and print no line for a suite they never ended). macOS because
-# it is the slowest runner, so the medians spread most at the cutoff, and master's full-suite.yml keeps running macOS
-# shards that print the same lines. Each value is that test's median:
+# whatever its conclusion (22 passed; a job GitHub never gave a runner prints no line, and 147882372823 and 147918001244
+# never got one). macOS because it is the slowest runner, so the medians spread most at the cutoff, and master's
+# full-suite.yml keeps running macOS shards that print the same lines. Each value is that test's median:
 # - a shell suite's, of its `<label>: ok (<N>s)` and `<label>: FAILED (<N>s)` lines, 5 or 6 per suite;
 # - a node file's (p64-6), of its `<seconds><TAB><file>` lines in the `== node seconds per file` block that
 #   tests/lib/node-run.mjs prints at the end of node's block (each file's top-level tests' duration_ms summed, the lines
-#   tests/shard-weights.tsv's node rows are read from), 4 to 6 per file (a cancelled job prints no block;
+#   tests/shard-weights.tsv's node rows are read from), 4 to 6 per file (a job with no runner prints no block;
 #   tests/inert-paths-this-repo.test.mjs, split off by p64-2, ran in four runs), a file under 0.1 s written as 0.1,
 #   since a row must be positive. Since p64-5 each node file also prints a `<file>: ok (<N>s)` line; those are not read,
 #   so each node row comes from one kind of line.

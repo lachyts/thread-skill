@@ -3,11 +3,12 @@
 # and the spawn order of tests/run.sh's one pool (shard.py --order: run.sh starts its entries, shell suites and node files
 # together, longest first, p54-3, p64-5).
 # tests/run.sh reads it too, for each shell suite's liveness bound (tests/lib/test-jobs.sh's suite_bounds): 12x the weight
-# rounded up, at least 300 s, 1200 s for a suite with none. In master's full-suite.yml macOS shards from
-# 2026-11-16T15:00Z to 2026-11-19, macOS CI ran a suite at up to 9.2x these local seconds in the runs it finished
-# (skills/execute/tests/reconcile-rollout-standing.test.sh, 271 s against its measured 29.5), and at about 12x and 8x in
-# the runs that cut two suites at their bounds (master's shard 3/4, 2026-11-17 to 18), so those three rows hold floors,
-# below. A suite whose seconds grow towards its bound needs this file regenerated, or it is killed as hung.
+# rounded up, at least 300 s, 1200 s for a suite with none. In the runs it finished, macOS CI ran a suite at up to 10.7x
+# these local seconds (skills/execute/tests/reconcile-rollout-standing.test.sh, 317 s against its measured 29.5, in
+# p64-6's 22 macOS shard jobs since p64-1; 9.2x, 271 s, in master's macOS shards from 2026-11-16T15:00Z to
+# 2026-11-19), close to the 12x factor, which leaves that factor little margin; and at about 12x and 8x in the runs that
+# cut two suites at their bounds (master's shard 3/4, 2026-11-17 to 18), so those three rows hold floors, below. A suite
+# whose seconds grow towards its bound needs this file regenerated, or it is killed as hung.
 # Source: the per-suite `<label>: ok (<N>s)` lines of two local `make test` runs (2026-11-19, p49-1, on master at
 # 9dd298d), at the default cap of 4 on a 12-core Mac, load 9 to 15 under other rollouts; each value is the median of
 # the two. @merge-task-self-tests is its two self-tests summed. A suite that ended within its first second (0 s) is
@@ -20,17 +21,16 @@
 # 48217683141 (940ae37) and 48209987124 (3a12b03), the three newest green after p64-1 (e18bf64, node tests keep the
 # warmed bytecode cache) landed, so they hold the cache-fixed seconds: node's macOS CI total was 3,310 s at the
 # 2026-12-07 suite audit (p49-3's rows summed 2,964) and these sum to 1,641 s, and tests/reflect-weekly-watch.test.mjs
-# went from 533 s there to 99 s. (p49-3 read runs 44682208640, 44654220829 and 44638943780, 2026-11-20.) Local rows ran
-# 1.0x to 3.9x under CI's file by file, so they could not balance CI's shards, where node's time is spent. A file split
-# after the runs read is read from the same jobs: each part's row is the median of its tests' top-level duration_ms
-# summed, each test found by its name under `# Subtest:` in the TAP of the job that ran the unsplit file (in each run
-# the parts summed to the file's block value, within 0.1 s). p49-3 split tests/reflect-weekly.test.mjs in four, and
-# reflect-attention and reflect-ledger in two each.
+# went from 533 s there to 99 s. (p49-3 read runs 44682208640, 44654220829 and 44638943780, 2026-11-20.) At p49-3,
+# local rows ran 1.0x to 3.9x under CI's file by file, so they could not balance CI's shards, where node's time is
+# spent; that ratio was not measured again after node's CI total fell by half (above). A file split after the runs
+# read is read from the same jobs: each part's row is the median of its tests' top-level duration_ms summed, each test
+# found by its name under `# Subtest:` in the TAP of the job that ran the unsplit file (in each run the parts summed to
+# the file's block value, within 0.1 s). p49-3 split tests/reflect-weekly.test.mjs in four, and reflect-attention and
+# reflect-ledger in two each.
 # Units: the shell rows are local seconds and the node rows macOS CI seconds. They meet only in run.sh's spawn order
-# (shard.py --order over the whole pool, p64-5), where a node row reads 1.0x to 3.9x its file's local seconds (above),
-# so node files rank early: tests/security-check-scan.test.mjs's 140.2 ranks it ahead of
-# tests/merge-task-integrated.test.sh (140 local seconds). shard.py splits each kind on its own, and suite_bounds reads
-# only shell entries.
+# (shard.py --order over the whole pool, p64-5), where at p49-3 a node row read 1.0x to 3.9x its file's local seconds
+# (above), so node files ranked early. shard.py splits each kind on its own, and suite_bounds reads only shell entries.
 # Regenerate: run `make test` twice and take each suite's median from those lines, summing the two self-tests; take each
 # node file's median from that block in the three newest green master full-suite.yml runs' macOS shard jobs (`gh api
 # repos/{owner}/{repo}/actions/jobs/<id>/logs`, read-only); rewrite this file whole, keeping the three floored rows below
@@ -48,11 +48,14 @@
 #   on 2026-11-18, 24 on 2026-11-09, which gave it the 300 s floor). Jobs 134564415416 and 134575108240 (run
 #   44233636618) cut it at 300 s after its R8 and R10, 36.6 and 40.7 s into an 82.9 s local run, so those runs would
 #   have taken about 680 and 610 s, 8x the 84. 86 gives a 1032 s bound, 1.5x the 680 s; 89 gives 1068 s.
-# - skills/execute/tests/reconcile-rollout-standing.test.sh is 34. Its `make test` lines read 29 and 30. Job
-#   133719463294 (run 43987540320) passed it at 271 s, 9.2x the 29.5 and 4x its 69 s median in that window. 34 gives a
-#   408 s bound, 1.5x the 271 s; 29.5 gives 354 s, 1.31x, and one slower run would be killed as hung.
+# - skills/execute/tests/reconcile-rollout-standing.test.sh is 40. Its `make test` lines read 29 and 30. Job
+#   148000379852 (run 48209987124, 2026-12-09) passed it at 317 s, 10.7x the 29.5 and the slowest of its six passes in
+#   p64-6's 22 macOS shard jobs since p64-1 (119 to 317 s, median 278). 40 gives a 480 s bound, 1.51x the 317 s; 34,
+#   its floor from job 133719463294's 271 s pass (run 43987540320, 2026-11-16 to 19), gives 408 s, 1.29x, and 29.5
+#   gives 354 s, 1.12x, so one slower run would be killed as hung. It is SLOW, so it runs only in master's full suite
+#   and `make test`, where a cut turns master red.
 # A regenerate keeps each at least that high until macOS CI passes them well under their bounds: written back below
-# their floors, they fail tests/test-jobs.test.sh's ci_max guard, which holds the same 535, 680 and 271 s.
+# their floors, they fail tests/test-jobs.test.sh's ci_max guard, which holds the same 535, 680 and 317 s.
 20	@merge-task-self-tests
 1	skills/execute/tests/integration-inputs.test.sh
 4.5	skills/execute/tests/note-save.test.sh
@@ -80,7 +83,7 @@
 75	skills/execute/tests/reconcile-rollout-record.test.sh
 28	skills/execute/tests/reconcile-rollout-runs.test.sh
 34.5	skills/execute/tests/reconcile-rollout-speed-hold.test.sh
-34	skills/execute/tests/reconcile-rollout-standing.test.sh
+40	skills/execute/tests/reconcile-rollout-standing.test.sh
 14	skills/execute/tests/reconcile-rollout-stops.test.sh
 36.5	skills/execute/tests/reconcile-rollout-trickle-claim.test.sh
 27	skills/execute/tests/reconcile-rollout-trickle-share.test.sh
