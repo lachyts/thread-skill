@@ -110,7 +110,8 @@
 # same-repo PR headed <B> (another author's: not landed; closed unmerged: stuck; merged with HEAD in its
 # head: landed) · auto-merge switched off on every call but --queue, and a live queue marker withdrawn (below) ·
 # --queue only: every commit after
-# --reviewed touches docs/reviews/ alone, or with --fixed-at-budget carries its reproduction (below) · push <B>
+# --reviewed touches docs/reviews/ alone, or with --fixed-at-budget carries its reproduction, and every merge after it
+# resolves nothing by hand (below) · push <B>
 # to itself · open and label the `landing` PR · then the action:
 #   plain    point <B>'s upstream at origin/<d> (the review base), print `land: upstream origin/<d> (was …)`
 #            and the tree line, `land: tree dirty: <paths>` or `land: digest <diff6>` (fresh-review's
@@ -140,13 +141,23 @@
 # further review. So a code commit after R is accepted when its message carries a `Fixes-finding: #<n>[, #<m>…]`
 # trailer (any case) and every id it names is a `blocking` row of that round's `## Confirm` table (budget_ids: the
 # row's first cell and its last, nothing in between), and it adds or modifies a path: a commit that only deletes fixes
-# nothing. Close's own close-out paths (closeout_shaped: THREAD.md, a docs/handoffs/ doc) ride like docs/reviews/.
-# The round's doc is every review doc a commit in R..HEAD (^origin/<d>, full history) touched whose latest version there (its
-# last before close's deletion commit) says `mode: code`, `round:` 3 or more and a `head:` R starts with, their rows
-# together (a lost round's doc and its re-dispatch's); none is `stuck: --fixed-at-budget: no round-3 code review doc
-# for <R7> on <B>`, and a code commit outside the rule is `stuck: commits after <R7> name no blocking finding of the
-# budget round (Fixes-finding: #<n>): <subjects>`. Accepted fixes print `land: fixed at the budget: <N> commit(s)
-# after <R7> (<doc>…)`. With no code commit after R the flag changes nothing.
+# nothing. Close's own close-out paths at the top level only (closeout_top: the top-level THREAD.md, a file directly
+# under the top-level docs/handoffs/) ride like docs/reviews/; a nested THREAD.md or handoff doc is code, and fails
+# closed. The round's doc is every review doc a commit in R..HEAD (^origin/<d>, full history) touched whose latest
+# version there (its last before close's deletion commit) says `mode: code`, `round:` 3 or more and a `head:` R starts
+# with (each value read by FM_AWK, quotes and a comment stripped), their rows together (a lost round's doc and its
+# re-dispatch's); none is `stuck: --fixed-at-budget: no round-3 code review doc for <R7> on <B>`. A code commit
+# outside the rule is `stuck: commits after <R7> name no blocking finding of the budget round (Fixes-finding: #<n>):
+# <subjects>`, and with none of those, one whose trailer names blocking rows but which only deletes is `stuck: commits
+# after <R7> only delete paths, which fixes no blocking finding: <subjects>`. Accepted fixes print `land: fixed at the
+# budget: <N> commit(s) after <R7> (<doc>…)`. With no code commit after R the flag still lets close's own close-out
+# commits ride after R, and changes nothing else.
+# Merges after R, with the flag or without: each is read by `git show --remerge-diff --name-only` (git 2.36+), which is
+# empty for a clean automatic merge and names every path a resolution made by hand touched (one side taken, an edit,
+# an evil edit). One naming a path outside docs/reviews/ (and, under the flag, outside closeout_top) is `stuck: merges
+# after <R7> resolve code no round reviewed: <subjects>`, read after the commit rules above (without the flag, after
+# `stuck: unreviewed commits after <R7>: <subjects>`); a merge git cannot read so is `stuck: cannot read merge <m7>
+# (--remerge-diff needs git 2.36+): <git line>`.
 # Every own-branch result but usage errors, preflight errors and the plain call's `pr open` ends by pointing
 # <B>'s upstream back at origin/<B> (`land: upstream origin/<B> (was origin/<d>)`), when it is at origin/<d>.
 # The review rounds (ADR 0058 d5): every --queue and --hold that gets past preflight, never a plain call, runs
@@ -298,6 +309,27 @@ closeout_shaped() {
   return 0
 }
 
+# closeout_top <rel>: a top-level THREAD.md, or a file directly under the top-level docs/handoffs/: the close-out paths
+# O10 lets ride after the reviewed commit under --fixed-at-budget. A nested one (src/THREAD.md, a seat's
+# <home>/docs/handoffs/) is code there, which rides only by a Fixes-finding: trailer, so it fails closed.
+closeout_top() {
+  case $1 in
+    THREAD.md) return 0 ;;
+    docs/handoffs/?*) case ${1#docs/handoffs/} in */*) return 1 ;; esac; return 0 ;;
+  esac
+  return 1
+}
+
+# FM_AWK: the one front-matter reader of consumed() and budget_ids, an awk function. fm_kv(<line>) sets FM_K to the
+# text before the line's first `:` and FM_V to the rest, with its leading blanks, a ` # comment`, trailing blanks and
+# one pair of matching quotes stripped. Run it with `-v sq="'"`.
+FM_AWK='function fm_kv(l,   q, n) {
+  FM_K = l; sub(/:.*/, "", FM_K); FM_V = l; sub(/^[^:]*:[ \t]*/, "", FM_V)
+  sub(/[ \t]+#.*$/, "", FM_V); sub(/[ \t]+$/, "", FM_V)
+  n = length(FM_V); q = substr(FM_V, 1, 1)
+  if (n >= 2 && (q == "\"" || q == sq) && substr(FM_V, n, 1) == q) FM_V = substr(FM_V, 2, n - 2)
+}'
+
 # review_doc <rel>: a file directly under the repo's docs/reviews/ (fresh-review's review docs).
 review_doc() {
   case $1 in docs/reviews/?*) ;; *) return 1 ;; esac
@@ -308,10 +340,11 @@ review_doc() {
 # consumed: stdin's front matter (a first `---` line to the next `---`) holds `status: consumed`. awk reads
 # all of stdin, so a writer piping into it never meets SIGPIPE under pipefail.
 consumed() {
-  awk '{ sub(/\r$/, "") }
+  awk -v sq="'" "$FM_AWK"'
+       { sub(/\r$/, "") }
        NR == 1 { fm = ($0 == "---"); next }
        fm && $0 == "---" { fm = 0; closed = 1; next }
-       fm && /^status:[ \t]*consumed[ \t]*(#.*)?$/ { found = 1 }
+       fm { fm_kv($0); if (FM_K == "status" && FM_V == "consumed") found = 1 }
        END { exit (found && closed) ? 0 : 1 }'
 }
 
@@ -1325,11 +1358,11 @@ budget_ids() {
       git cat-file -e "$c:$p" 2>/dev/null && { v=$c; break; }
     done
     [ -n "$v" ] && git show "$v:$p" > "$tmpd/bdoc" 2>/dev/null || continue
-    R=$r awk '{ sub(/\r$/, "") }
+    R=$r awk -v sq="'" "$FM_AWK"'
+         { sub(/\r$/, "") }
          NR == 1 { if ($0 != "---") { bad = 1; exit } fm = 1; next }
          fm && $0 == "---" { fm = 0; next }
-         fm { k = $0; sub(/:.*/, "", k); v = $0; sub(/^[^:]*:[ \t]*/, "", v); sub(/[ \t]+#.*$/, "", v)
-              sub(/[ \t]+$/, "", v); f[k] = v; next }
+         fm { fm_kv($0); f[FM_K] = FM_V; next }
          /^[ \t]*(```|~~~)/ { fence = !fence; next }
          fence { next }
          /^## / { on = ($0 ~ /^## Confirm[ \t]*$/); next }
@@ -1372,7 +1405,7 @@ subjects() {
 own_main() {
   local B= act= rev= note= fixed= repo top b bref d= slug tmpd out rc m od ob own_restore= own_ref=
   local GREEN_KIND=hold GREEN_SHA= GREEN_WHY=
-  local state n= url= login auto me R H st infra res prot wf fixedn=0
+  local state n= url= login auto me R H R7= H7= st infra res prot wf fixedn=0
   while [ $# -gt 0 ]; do
     case $1 in
       --branch) [ $# -ge 2 ] && [ -n "$2" ] || usage; B=$2; shift 2 ;;
@@ -1568,34 +1601,52 @@ EOF
   fi
 
   # ---- O10. --queue: every commit after the reviewed one touches only docs/reviews/, or carries its reproduction
-  # (--fixed-at-budget, the header) -----------------------------------------------------------------------------
+  # (--fixed-at-budget, the header), and every merge after it resolves nothing by hand ----------------------------
   if [ "$act" = --queue ]; then
     R=$(git rev-parse -q --verify "$rev^{commit}") || own_finish "stuck: reviewed commit $rev not found" 1
-    git merge-base --is-ancestor "$R" HEAD || own_finish "stuck: reviewed commit $(printf '%s' "$R" | cut -c1-7) is not on $B" 1
-    local c f st bad= code add
+    R7=$(printf '%s' "$R" | cut -c1-7)
+    git merge-base --is-ancestor "$R" HEAD || own_finish "stuck: reviewed commit $R7 is not on $B" 1
+    local c f st bad= del= mrg= code add
     BUDGET_DOC=
     for c in $(git rev-list --no-merges "$R..HEAD" "^$od"); do
       code= add=
       while IFS= read -r -d '' st && IFS= read -r -d '' f; do
         case $f in docs/reviews/*) continue ;; esac
-        if [ -n "$fixed" ] && closeout_shaped "$f"; then continue; fi
+        if [ -n "$fixed" ] && closeout_top "$f"; then continue; fi
         code=1
         case $st in A|M|T) add=1 ;; esac
       done < <(git diff-tree --no-commit-id --name-status -r -z --root "$c")
       [ -n "$code" ] || continue
       if [ -n "$fixed" ]; then
         if [ -z "$BUDGET_DOC" ]; then
-          budget_ids "$R" || own_finish "stuck: --fixed-at-budget: no round-3 code review doc for $(printf '%s' "$R" | cut -c1-7) on $B" 1
+          budget_ids "$R" || own_finish "stuck: --fixed-at-budget: no round-3 code review doc for $R7 on $B" 1
         fi
-        if [ -n "$add" ] && budget_fixed "$c"; then fixedn=$((fixedn + 1)); continue; fi
+        if budget_fixed "$c"; then
+          if [ -n "$add" ]; then fixedn=$((fixedn + 1)); else del="$del $c"; fi
+          continue
+        fi
       fi
       bad="$bad $c"
     done
-    if [ -n "$bad" ]; then
-      [ -n "$fixed" ] && own_finish "stuck: commits after $(printf '%s' "$R" | cut -c1-7) name no blocking finding of the budget round (Fixes-finding: #<n>): $(subjects $bad)" 1
-      own_finish "stuck: unreviewed commits after $(printf '%s' "$R" | cut -c1-7): $(subjects $bad)" 1
+    # A merge after R is read by its remerge-diff (git 2.36+): empty for a clean automatic merge, a hunk for every
+    # resolution made by hand (one side taken, an edit, an evil edit), so a resolution no round reviewed never rides.
+    for c in $(git rev-list --merges "$R..HEAD" "^$od"); do
+      git show --remerge-diff --name-only -z --format= "$c" > "$tmpd/rd" 2>"$tmpd/rd.err" \
+        || own_finish "stuck: cannot read merge $(printf '%s' "$c" | cut -c1-7) (--remerge-diff needs git 2.36+): $(first_line "$tmpd/rd.err")" 1
+      while IFS= read -r -d '' f; do
+        case $f in ''|docs/reviews/*) continue ;; esac
+        if [ -n "$fixed" ] && closeout_top "$f"; then continue; fi
+        mrg="$mrg $c"; break
+      done < "$tmpd/rd"
+    done
+    if [ -n "$fixed" ]; then
+      [ -n "$bad" ] && own_finish "stuck: commits after $R7 name no blocking finding of the budget round (Fixes-finding: #<n>): $(subjects $bad)" 1
+      [ -n "$del" ] && own_finish "stuck: commits after $R7 only delete paths, which fixes no blocking finding: $(subjects $del)" 1
+    elif [ -n "$bad" ]; then
+      own_finish "stuck: unreviewed commits after $R7: $(subjects $bad)" 1
     fi
-    [ "$fixedn" = 0 ] || echo "land: fixed at the budget: $fixedn commit(s) after $(printf '%s' "$R" | cut -c1-7) ($BUDGET_DOC)"
+    [ -n "$mrg" ] && own_finish "stuck: merges after $R7 resolve code no round reviewed: $(subjects $mrg)" 1
+    [ "$fixedn" = 0 ] || echo "land: fixed at the budget: $fixedn commit(s) after $R7 ($BUDGET_DOC)"
   fi
 
   # ---- O11. Push <B> to itself: never forced, never setting an upstream -----------------------------------
@@ -1666,7 +1717,8 @@ EOF
     ck_get "$R" r || own_finish "stuck: cannot read checks: $NET_ERR" 1
     rf=$tmpd/r.cr; rs=$tmpd/r.st
   fi
-  echo "land: checks read R $(printf '%s' "$R" | cut -c1-7) H $(printf '%s' "$H" | cut -c1-7)"
+  H7=$(printf '%s' "$H" | cut -c1-7)
+  echo "land: checks read R $R7 H $H7"
   out=$(python3 -c "$LAND_CHECKS_PY" "$tmpd/h.cr" "$tmpd/h.st" "$rf" "$rs" "$fixedn") || own_finish "stuck: cannot read checks: bad JSON" 1
   st=; infra=
   local k v1 v2 v3

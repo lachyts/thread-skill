@@ -346,8 +346,9 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      them and no finding is in both, so filed + unconfirmed <= findings when findings is given (for
                      this write-time check alone, an absent count reads as 0); an unconfirmed candidate still goes to
                      the landing's follow-up task, it is only not counted in filed; a round whose checker was lost
-                     twice (fresh-review Step 3.5) has its findings written under `Unconfirmed:` by close (its stop
-                     rule's Unconfirmed bullet), so they count in unconfirmed though no checker judged them); arm?
+                     twice (fresh-review Step 3.5) has its findings written under `Unchecked:` by close (its stop
+                     rule's Unconfirmed bullet), a label review-round.py does not count, so its line carries none of
+                     the seven counts and no reader takes it for a checked round); arm?
                      (opus | fable | fallback: the round's arm of fresh-review's comparison, workspaces ADR 0014 d3;
                      fallback is a drawn Fable round run on Opus, left out of it); model? (the model id that ran;
                      both fresh-review p2-1, read by the weekly reading's freshReviewArms, p46-9). No rollout, no task;

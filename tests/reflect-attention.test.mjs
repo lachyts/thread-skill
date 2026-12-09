@@ -184,6 +184,25 @@ test('L2: an attention line from before fresh-review ADR 0001 (its stop and simp
   ok(h, ['close', '--span', sp.out])
 })
 
+// a span.json taken before the retirement still writes its line: ledger_line holds the trails to the line's keys (p39-13)
+test('L2: a span taken before fresh-review ADR 0001 (its trails carrying stop and simplify counts) still writes its attention line, and the reading closes', (t) => {
+  const h = setup(t)
+  const [wo, s1] = branchCheckout(h, 'wo')
+  emitAll(h, null, [round(h, T(22, '00:00'), wo, s1, { ...NEW_ROUND, branch: 'feat/o' })])
+  const sp = span(h)
+  const s = JSON.parse(fs.readFileSync(sp.out, 'utf8'))
+  s.attention.trails.counts = { count: 1, rounds: 3, codeRounds: 2, simplifyRounds: 1, stopRounds: 1, stops: 1, stopsHanded: 0, findings: 4,
+    regression: 1, engineStops: 0, docsOnly: { trails: 0, rounds: 0 },
+    longest: [{ label: 'feat/o', rounds: 3, stopRounds: 1, stops: 1, stopsHanded: 0, docsOnly: false, handedAfterStop: [] }] }
+  fs.writeFileSync(sp.out, JSON.stringify(s))
+  ok(h, ['attention', '--span', sp.out])
+  const line = rlines(h).filter((l) => l.kind === 'attention').at(-1)
+  assert.deepEqual(Object.keys(line.trails).sort(), ['codeRounds', 'count', 'docsOnly', 'engineStops', 'findings', 'longest', 'regression', 'rounds'])
+  assert.deepEqual([line.trails.rounds, line.trails.longest], [3, [{ label: 'feat/o', rounds: 3, docsOnly: false }]])
+  ok(h, ['ledger', '--span', sp.out])
+  ok(h, ['close', '--span', sp.out])
+})
+
 // ---- L3: Review trails --------------------------------------------------------------------------------------------------
 
 // verdict null leaves the key out: a line written after fresh-review ADR 0001 retired the ledger's stop rule

@@ -359,6 +359,14 @@ through time, from attention to merged PRs. Terms only — no implementation.
   gets one undated fix task in the landing's project instead, and the stuck
   list leaves out a landing while its open fix task still covers it. It runs from the **Primary refresh**'s job every 15 minutes. _Avoid_:
   daily lander, nightly lander.
+- **Landing round** — one code round of an own-branch landing's review loop
+  at close (ADR 0065 d2): a `/fresh-review code` round over the whole branch,
+  numbered in its doc's `round:` from the landing's own chain, 1 to 3, then
+  4 and on only as an **Overtime** review round. Close consumes each one
+  once, in a commit whose `Landing-round:` trailer is what
+  `landing-loop.py count` reads, from the landing's `open` marker on.
+  _Avoid_: dev-time round (a `/fresh-review` chain run while the work was
+  written, which never counts towards a landing's three).
 - **Own branch** — the feature branch whose work this session did. Close may
   push, review and merge it; a branch close can't prove is its own is only
   reported. _Avoid_: current branch (it may be another session's), my branch.
@@ -1849,7 +1857,7 @@ through time, from attention to merged PRs. Terms only — no implementation.
   (repair § 5), or by itself as a take-out (**Taken out**, ADR 0070:
   `reconcile-rollout.py defer --take-out`).
   _Avoid_: drop, cancel, skip.
-- **Overtime** — ADR 0070: engine half built (p39-14); landing still proposed
+- **Overtime** — ADR 0070: engine half built (p39-14); landing built
   (p39-13). The extra runs a
   landing or a rollout task takes by itself once its normal budget is spent
   (a landing's three code rounds; a task's `auto_retries` and the round cap
@@ -1858,15 +1866,19 @@ through time, from attention to merged PRs. Terms only — no implementation.
   its fix attempts at a blocking finding, draw on it from the first. A run
   is one re-entry from a stop to the next: a re-run, a fix with its review
   round, a fix attempt, a review, plan or verifier round raised by one, or
-  a retry. A decision only he can make still stops it. In the engine the
-  count is the task note's `overtime_used`, which only `defer` clears.
+  a retry; a fix and its review round are one run. A decision only he can
+  make still stops it. In the engine the count is the task note's
+  `overtime_used`, which only `defer` clears; in a landing it is the
+  highest `overtime:` among its records, read by `landing-loop.py count`,
+  which nothing resets.
   _Avoid_: overrun (the Night record's word), extra budget, approval round.
-- **Taken out** — ADR 0070: engine half built (p39-14); landing still
-  proposed (p39-13). What becomes of work
+- **Taken out** — ADR 0070: engine half built (p39-14); landing built
+  (p39-13). What becomes of work
   whose **Overtime** is spent, or at once whose same feedback comes back: a
   rollout task and its dependent closure leave by **Clean defer** (a
   dependant still running finishes first), a landing is held with its
-  evidence in its one follow-up task. Listed in the report, Run record and
+  evidence in its one follow-up task, and a take-out record on its branch
+  (`landing-loop.py takeout`), so a resumed close holds it again. Listed in the report, Run record and
   weekly Reflection, never a **Needs-you item** until a third take-out; a
   second is rewritten by a Shaping session first. A rollout task's take-out
   is `reconcile-rollout.py defer --take-out`, which marks the task

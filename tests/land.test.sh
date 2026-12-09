@@ -1607,7 +1607,7 @@ rstuck() {  # rstuck <label> <want> <path> — refused before any commit, the pa
 echo "== 73. consumed review-doc deletions"
 ghreset; mkrepo c73
 rdoc r1.md consumed; rdoc r2.md pending; rdoc r3.md pending; rdoc r4.md consumed; rdoc r5.md pending
-rdoc sub/n.md consumed; rseed c73
+rdoc sub/n.md consumed; rdoc rq.md '"consumed"'; rseed c73
 edit
 land GH_PROT=false -- "$W" "$W/THREAD.md" "$W/docs/reviews/r1.md"
 res "case 73 committed mark" 0 landed
@@ -1622,6 +1622,9 @@ git -C "$W" rm -qf docs/reviews/r4.md
 land GH_PROT=false -- "$W" "$W/docs/reviews/r4.md"
 res "case 73 already git-rm'd" 0 landed
 ok "$(git -C "$W" show --name-status --format= HEAD | tr '\t\n' ' |')" "D docs/reviews/r4.md|" "case 73 already git-rm'd: committed as D"
+land GH_PROT=false -- "$W" "$W/docs/reviews/rq.md"
+res "case 73 quoted status" 0 landed
+ok "$(git -C "$W" show --name-status --format= HEAD | tr '\t\n' ' |')" "D docs/reviews/rq.md|" 'case 73 quoted status: `status: "consumed"` counts'
 edit
 rdoc new.md consumed
 rstuck "added" "stuck: not a close-out path: docs/reviews/new.md…" docs/reviews/new.md
@@ -1912,9 +1915,11 @@ fsetup c77d 3 code "$BROW"; fixwork "the fix" "#1" tests/repro.test.sh; fixwork 
 own -- --queue --reviewed "$R" --fixed-at-budget
 ores "case 77 one bad" 1 "$(nofix "🐛 fix: and a tidy")"
 # (e) A trailer naming a non-blocking row, or an id the table lacks, is refused; so is one naming a good id and a bad.
+# Each runs on its own repo (a counter names it: ${#ids} gave '#1' and '#7' one name).
+i=0
 for ids in "#1" "#7" "#1, #7"; do
   rows=$FROW; [ "$ids" = "#1" ] || rows=$BROW
-  fsetup "c77e${#ids}" 3 code "$rows"; fixwork "x" "$ids"; fdone
+  i=$((i + 1)); fsetup "c77e$i" 3 code "$rows"; fixwork "x" "$ids"; fdone
   own -- --queue --reviewed "$R" --fixed-at-budget
   ores "case 77 bad id [$ids]" 1 "$(nofix "🐛 fix: x")"
 done
@@ -1968,10 +1973,14 @@ has "$err" "land: fixed at the budget: 1 commit(s) after $(h7 "$R")" "case 77 cl
 qsetup c77n2; echo closed >> "$W/THREAD.md"; git -C "$W" commit -qam "📝 docs(thread): close-out"
 own -- --queue --reviewed "$R"
 ores "case 77 close-out, no flag" 1 "stuck: unreviewed commits after $(h7 "$R"): 📝 docs(thread): close-out"
-# (o) A commit that only deletes is no fix, whatever its trailer.
+# (o) A commit that only deletes is no fix, whatever its trailer: with a good one it gets the deletion message (o), and
+# with none the trailer's (o2).
 fsetup c77o 3 code "$BROW"; git -C "$W" rm -q src/c.txt; git -C "$W" commit -qm "🐛 fix: drop the file" -m "Fixes-finding: #1"; fdone
 own -- --queue --reviewed "$R" --fixed-at-budget
-ores "case 77 deletion" 1 "$(nofix "🐛 fix: drop the file")"
+ores "case 77 deletion" 1 "stuck: commits after $(h7 "$R") only delete paths, which fixes no blocking finding: 🐛 fix: drop the file"
+fsetup c77o2 3 code "$BROW"; git -C "$W" rm -q src/c.txt; git -C "$W" commit -qm "🐛 fix: drop the file"; fdone
+own -- --queue --reviewed "$R" --fixed-at-budget
+ores "case 77 deletion, no trailer" 1 "$(nofix "🐛 fix: drop the file")"
 # (p) A lost round-3 doc (no Confirm table) beside its re-dispatch's: every qualifying doc's rows count.
 ghreset; mkbranch c77p; own --; R=$(tip)
 docscommit 2026-11-01-x.md "$(printf -- '---\nhead: %s\nmode: code\nround: 3\nstatus: pending\nlost: 1\n---\n\nlost\n' "$(h7 "$R")")"
@@ -1989,6 +1998,42 @@ srvcommit c77r docs/reviews/m.md "master's review doc"; fetchsrv c77r
 git -C "$W" merge -q --no-ff --no-edit origin/master; H=$(tip)
 own GH_CHECKS_MAP="$H=pending" -- --queue --reviewed "$R" --fixed-at-budget
 ores "case 77 after a merge" 0 "queued https://github.com/o/c77r/pull/1"
+# (s) Merges after R are read by their remerge-diff: a conflict resolved by an edit (s1, with the flag and without), or
+# by taking one side (s2), and an evil edit in a clean merge (s4) resolve code no round reviewed; a clean merge rides
+# (s3). mmerge <name> <file>: master changes <file> on the server, fetched, and <B> merges it with no commit yet.
+mmerge() { srvcommit "$1" "$2" "master's $2"; fetchsrv "$1"; git -C "$W" merge -q --no-ff --no-commit origin/master >/dev/null 2>&1; }
+mdone() { git -C "$W" add -A; git -C "$W" commit -q --no-edit; H=$(tip); MS=$(git -C "$W" log -1 --format=%s); }
+for fl in --fixed-at-budget ""; do
+  fsetup "c77s1${fl:+f}" 3 code "$BROW"; fdone; mmerge "c77s1${fl:+f}" src/c.txt; echo resolved > "$W/src/c.txt"; mdone
+  own GH_CHECKS_MAP="$H=pending" -- --queue --reviewed "$R" $fl
+  ores "case 77 merge edited [${fl:-no flag}]" 1 "stuck: merges after $(h7 "$R") resolve code no round reviewed: $MS"
+done
+fsetup c77s2 3 code "$BROW"; fdone; mmerge c77s2 src/c.txt; git -C "$W" checkout -q --ours src/c.txt; mdone
+own GH_CHECKS_MAP="$H=pending" -- --queue --reviewed "$R" --fixed-at-budget
+ores "case 77 merge took one side" 1 "stuck: merges after $(h7 "$R") resolve code no round reviewed: $MS"
+fsetup c77s3 3 code "$BROW"; fixwork "the fix" "#1" tests/repro.test.sh; fdone; mmerge c77s3 src/m.txt; mdone
+own GH_CHECKS_MAP="$H=pending" -- --queue --reviewed "$R" --fixed-at-budget
+ores "case 77 clean merge" 0 "queued https://github.com/o/c77s3/pull/1"
+qsetup c77s4; mmerge c77s4 src/m.txt; echo evil >> "$W/a.txt"; mdone
+own GH_CHECKS_MAP="$H=pending" -- --queue --reviewed "$R"
+ores "case 77 evil merge" 1 "stuck: merges after $(h7 "$R") resolve code no round reviewed: $MS"
+# (t) Under the flag only the top-level close-out paths ride: a nested handoff doc or THREAD.md is code, so it needs
+# a trailer ((n) holds the top-level ones riding).
+for np in skills/foo/docs/handoffs/hook.sh src/THREAD.md; do
+  fsetup "c77t$(printf '%s' "$np" | cut -c1-3)" 3 code "$BROW"; fixwork "the fix" "#1" tests/repro.test.sh
+  mkdir -p "$(dirname "$W/$np")"; echo h > "$W/$np"; git -C "$W" add -A; git -C "$W" commit -qm "📝 docs: $np"; fdone
+  own GH_CHECKS_MAP="$H=pending" -- --queue --reviewed "$R" --fixed-at-budget
+  ores "case 77 nested [$np]" 1 "$(nofix "📝 docs: $np")"
+done
+# (v) The budget doc's front matter is read by FM_AWK: quoted head:, mode: and round: values qualify.
+ghreset; mkbranch c77v; own --; R=$(tip)
+bdoc r3.md '"3"' "'$(h7 "$R")'" '"code"' "$BROW"; fixwork "the fix" "#1" tests/repro.test.sh; fdone
+own GH_CHECKS_MAP="$H=pending" -- --queue --reviewed "$R" --fixed-at-budget
+ores "case 77 quoted values" 0 "queued https://github.com/o/c77v/pull/1"
+# (w) An empty commit after R (close's landing marker) touches nothing, so it rides.
+qsetup c77w; git -C "$W" commit -q --allow-empty -m "🔧 chore(review): landing opened" -m "Landing-round: 0 open 2026-12-01T00:00:00Z"; H=$(tip)
+own GH_CHECKS_MAP="$H=pending" -- --queue --reviewed "$R"
+ores "case 77 empty commit" 0 "queued https://github.com/o/c77w/pull/1"
 # (m) Close's snippet carries the flag: budget='1'.
 osnip
 for sh in "${shells[@]}"; do
