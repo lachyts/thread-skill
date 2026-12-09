@@ -129,25 +129,36 @@ else echo "SKIP - zsh arm: zsh not installed on this $(uname) runner"; fi
 # fx <name>: a fresh scenario. Origin (MT_SRV) holds master (base.txt, a.txt) and the task branch $BR (one
 # commit: a.txt line 1 and t.txt — H0, the approved head); p is a pusher clone; R the project checkout; WT the
 # task tree as the engine's setup leaves it; V the vault: ro.md and $SLUG.md (review, pr: #5, ready:, and the
-# integrating: step 3's mark-integrating stamps before every prepare, p26-1).
+# integrating: step 3's mark-integrating stamps before every prepare, p26-1). The repos are built once, in $FXT
+# (fxtpl), and each scenario copies them: the copy points p's and R's origin at its own MT_SRV, points the task tree's
+# .git at R's admin dir and has git worktree repair write R's side, and refreshes each index (a copied file's inode and
+# ctime are new).
+FXT="$tmp/fx-template"
+fxtpl() {
+  local X="$FXT" S="$FXT/srv/github.com/o/r.git"
+  g init -q --bare "$S"
+  g clone -q "$S" "$X/p" 2>/dev/null
+  printf 'base\n' > "$X/p/base.txt"; printf 'a1\na2\na3\na4\na5\n' > "$X/p/a.txt"
+  g -C "$X/p" add . && g -C "$X/p" commit -q -m base && g -C "$X/p" push -q origin master
+  g -C "$X/p" checkout -q -b "$BR"
+  printf 'A1 task\na2\na3\na4\na5\n' > "$X/p/a.txt"; printf 'task\n' > "$X/p/t.txt"
+  g -C "$X/p" add . && g -C "$X/p" commit -q -m "task t5" && g -C "$X/p" push -q origin "$BR"
+  g -C "$X/p" checkout -q master
+  g clone -q "$S" "$X/repo" 2>/dev/null
+  g -C "$X/repo" worktree add -q "$X/repo/.claude/worktrees/$SLUG" -b "$BR" "origin/$BR" >/dev/null 2>&1
+}
 fx() {
   echo "== $1"
   F="$tmp/$1"; mkdir -p "$F"
   export MT_STATE="$F/st" MT_SRV="$F/srv/github.com/o/r.git"
   mkdir -p "$MT_STATE/pr"; echo false > "$MT_STATE/mq"
-  g init -q --bare "$MT_SRV"
-  g clone -q "$MT_SRV" "$F/p" 2>/dev/null
-  printf 'base\n' > "$F/p/base.txt"; printf 'a1\na2\na3\na4\na5\n' > "$F/p/a.txt"
-  g -C "$F/p" add . && g -C "$F/p" commit -q -m base && g -C "$F/p" push -q origin master
-  TB=$(git -C "$F/p" rev-parse HEAD); B=$TB
-  g -C "$F/p" checkout -q -b "$BR"
-  printf 'A1 task\na2\na3\na4\na5\n' > "$F/p/a.txt"; printf 'task\n' > "$F/p/t.txt"
-  g -C "$F/p" add . && g -C "$F/p" commit -q -m "task t5" && g -C "$F/p" push -q origin "$BR"
-  H0=$(git -C "$F/p" rev-parse HEAD)
-  g -C "$F/p" checkout -q master
-  g clone -q "$MT_SRV" "$F/repo" 2>/dev/null; R="$F/repo"
-  WT="$R/.claude/worktrees/$SLUG"
-  g -C "$R" worktree add -q "$WT" -b "$BR" "origin/$BR" >/dev/null 2>&1
+  [ -d "$FXT" ] || fxtpl
+  cp -pR "$FXT/." "$F/"
+  R="$F/repo"; WT="$R/.claude/worktrees/$SLUG"
+  g -C "$F/p" remote set-url origin "$MT_SRV"; g -C "$R" remote set-url origin "$MT_SRV"
+  printf 'gitdir: %s\n' "$R/.git/worktrees/$SLUG" > "$WT/.git"; g -C "$R" worktree repair "$WT" >/dev/null 2>&1
+  for c in "$F/p" "$R" "$WT"; do g -C "$c" update-index -q --refresh; done
+  TB=$(git -C "$F/p" rev-parse master); B=$TB; H0=$(git -C "$F/p" rev-parse "$BR")
   V="$F/vault"; mkdir -p "$V"
   printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nparallel_ceiling: 2\nverifier: "true"\n---\n\nProject root: `%s`\n\n## Queue\n\n- [[%s]]\n' "$R" "$SLUG" > "$V/ro.md"
   printf -- '---\ntags: [task]\nstatus: review\nscope: cross-cutting\nrollout: "[[ro]]"\npr: %s\nready: 2026-10-02T11:00+00:00\nintegrating: 2026-10-02T11:30+00:00\nreview_rounds_used: 1\n---\n\n## Notes\n\nt5\n' "$PR" > "$V/$SLUG.md"
@@ -1337,16 +1348,16 @@ haswaiter() { [ "$(vwaiters)" -ge 1 ]; }
 # alive <pid>: kill -0 succeeds AND ps shows a state that is not Z (an unreaped zombie runs nothing).
 alive() { local s; kill -0 "$1" 2>/dev/null && s=$(ps -o stat= -p "$1" 2>/dev/null | tr -d ' ') && [ -n "$s" ] && [ "${s#Z}" = "$s" ]; }
 vgone() { ! alive "$1"; }
-# C24: the slot wait is excluded from the deadline. The only slot is held; verify --timeout 10 waits behind it. Only
-# once at least 12 s have passed since verify started (a lower bound on time, never an upper one) is the slot freed:
-# had the wait counted, the 10 s deadline would already be gone and the rc would deterministically be 124.
+# C24: the slot wait is excluded from the deadline. The only slot is held; verify --timeout 5 waits behind it. Only
+# once at least 7 s have passed since verify started (a lower bound on time, never an upper one) is the slot freed:
+# had the wait counted, the 5 s deadline would already be gone and the rc would deterministically be 124.
 vhold h24
 t0=$SECONDS
-python3 "$LI" verify --tree "$T" --out "$F/out/c24" --timeout 10 --slots 1 --slot-wait 600 --verifier true > /dev/null 2>&1 &
+python3 "$LI" verify --tree "$T" --out "$F/out/c24" --timeout 5 --slots 1 --slot-wait 600 --verifier true > /dev/null 2>&1 &
 vp=$!; vpids+=($vp)
 within 300 grep -q 'waiting for one of 1' "$F/out/c24.log" && st=waiting || st="no waiting line in 300 s"
 ok "$st" waiting "C24: verify --slots 1 waits behind the held slot (its waiting line in the log)"
-until [ $((SECONDS - t0)) -ge 12 ]; do sleep 0.2; done
+until [ $((SECONDS - t0)) -ge 7 ]; do sleep 0.2; done
 touch "$F/h24.go"
 within 300 test -s "$F/out/c24.rc"; wait "$vp"
 ok "$(cat "$F/out/c24.rc" 2>/dev/null)" 0 "C24: green after a wait longer than --timeout: the wait never counts against the deadline"

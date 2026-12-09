@@ -39,11 +39,12 @@ hasnt() { case "$1" in *"$2"*) echo "FAIL - $3: unexpected [$2] in [$1]"; fail=1
 j() { printf '%s' "$1" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(eval(sys.argv[1]), separators=(",", ":"), ensure_ascii=False))' "$2"; }
 
 D=""
-# scen <name>: a fresh tasks dir $D, its Project root ($D/root, a git repo), its own Run record dir, a stub gh, and a
-# HOME whose fresh Away file lifts the Mac-wide cap (each rollout runs to its own ceiling) unless a case writes its own.
+# scen <name>: a fresh tasks dir $D, its Project root ($D/root, a plain dir: every git read of it here is an origin
+# lookup, which a plain dir answers as an empty repo does, with no origin; the lookup climbs through $TMP's parents, so
+# this holds while mktemp's dir is outside any git checkout), its own Run record dir, a stub gh, and a HOME whose fresh
+# Away file lifts the Mac-wide cap (each rollout runs to its own ceiling) unless a case writes its own.
 scen() {
   D="$TMP/$1"; mkdir -p "$D/root" "$D/bin" "$D/gh" "$D/home"; echo "== $1"
-  git -c init.defaultBranch=master init -q "$D/root"
   export THREAD_EVENTS_DIR="$D/events" THREAD_GIT_ENV_DIR="$D/git-env" GHDIR="$D/gh" HOME="$D/home"
   export THREAD_MACHINE_TIMES='{}' THREAD_HEAT_LEVEL=0
   away_file "$D/home" 2026-10-26T00:00:00Z true 2099-01-01T00:00:00Z 2 09:00 99
