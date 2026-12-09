@@ -61,7 +61,9 @@ FB='Round 1: the plan still misses the rollback path'
 Q='Which migration tool: alembic or yoyo?'
 
 D=""
-scen() { D="$TMP/$1"; mkdir -p "$D/root"; git -c init.defaultBranch=master init -q "$D/root"; echo "== $1"; export THREAD_EVENTS_DIR="$D/events" THREAD_GIT_ENV_DIR="$TMP/git-env/$1"; rm -rf "$HOME/.config"; }
+# scen <name>: a fresh tasks dir $D and its Project root $D/root, a plain dir until a case needs it a git checkout
+# (groot: ms runs it, and so does any case that reads the root through git), so no case builds a repo it never reads.
+scen() { D="$TMP/$1"; mkdir -p "$D/root"; echo "== $1"; export THREAD_EVENTS_DIR="$D/events" THREAD_GIT_ENV_DIR="$TMP/git-env/$1"; rm -rf "$HOME/.config"; }
 mkro() {
   { printf -- '---\ntags: [task, rollout]\nstatus: in_progress\nprotocol_version: 5\nparallel_ceiling: 3\nprojects:\n  - "[[Proj]]"\n'
     for l in "$@"; do printf '%s\n' "$l"; done
@@ -101,13 +103,17 @@ print(json.dumps({"rolloutSlug": "ro", "tasks": [r]}))' "$@"
 }
 rec() { python3 "$SCRIPT" reconcile --result - --tasks-dir "$D" --now "${2:-2026-10-03T08:00:00Z}" <<<"$1" >/dev/null; }
 lead() { printf '%s' "$3" | python3 "$LI" set-aside --note "$D/$1.md" --kind "$2" | python3 "$SCRIPT" reconcile --result - --tasks-dir "$D" --now "${4:-2026-10-03T08:00:00Z}" >/dev/null; }
-inp() { python3 "$LI" inputs --note "$D/$1.md" --now "${INOW:-$NOW}" "${@:2}"; }
+# inp <slug> [args…]: lead-integrate.py inputs; with --repo (which reads the root's origin through git) the root is a checkout.
+inp() { case " ${*:2} " in *" --repo "*) groot;; esac; python3 "$LI" inputs --note "$D/$1.md" --now "${INOW:-$NOW}" "${@:2}"; }
 ar() { out=$(python3 "$SCRIPT" auto-retry --tasks "$1" --rollout "$D/$RO.md" --tasks-dir "$D" --now "${ANOW:-$NOW}" "${@:2}" 2>&1); rc=$?; }
 ra() { out=$(python3 "$SCRIPT" record-answer --tasks "$1" --rollout "$D/$RO.md" --tasks-dir "$D" --now "${RNOW:-$NOW}" "${@:2}" 2>&1); rc=$?; }
 hb() { out=$(python3 "$SCRIPT" hand-back --tasks "$1" --tasks-dir "$D" --now "${HNOW:-$NOW}" "${@:2}" 2>&1); rc=$?; }
-# ms <slug> [now]: the lead's mark-started, which arms the task window (p26-3); a refusal fails loudly.
+# groot: make $D/root a git checkout (on master, no commits), once.
+groot() { [ -d "$D/root/.git" ] || git -c init.defaultBranch=master init -q "$D/root"; }
+# ms <slug> [now]: the lead's mark-started, which arms the task window (p26-3) against $D/root; a refusal fails loudly.
 ms() {
   local o
+  groot
   o=$(python3 "$SCRIPT" mark-started --tasks "$1" --tasks-dir "$D" --now "${2:-$NOW}" --arm-repo "$D/root" --arm-default master 2>&1) \
     || { echo "FAIL - mark-started $1 exited $?: $o"; fail=1; }
 }

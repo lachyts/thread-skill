@@ -36,19 +36,27 @@ g() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=master -c commi
 S=""; O=""; R=""; V=""; RO=""; C2=""
 # scen <name>: a fresh origin ($O, bare, the only remote), the shared checkout $R (a clone on master), a second
 # clone $C2 (another session pushing to origin), the vault $V with the rollout note $RO (Project root: $R) and the
-# records under $S/state.
+# records under $S/state. The three repos are built once, in $SCENT, and each scene copies them (scentpl): the copy
+# points both clones' origin at its own $O and refreshes their indexes (a copied file's inode and ctime are new).
+SCENT="$TMP/scen-template"
+scentpl() {
+  local X="$SCENT" s="$TMP/scen-seed"
+  g init -q --bare "$X/origin.git"
+  g init -q "$s"
+  mkdir -p "$s/docs/handoffs"
+  echo a > "$s/a.txt"; echo t > "$s/THREAD.md"; echo h > "$s/docs/handoffs/x.md"
+  g -C "$s" add -A; g -C "$s" commit -q -m init
+  echo b >> "$s/a.txt"; g -C "$s" commit -q -am second
+  g -C "$s" push -q "$X/origin.git" master
+  g clone -q "$X/origin.git" "$X/repo"; g clone -q "$X/origin.git" "$X/clone2"
+}
 scen() {
   S="$TMP/$1"; O="$S/origin.git"; R="$S/repo"; C2="$S/clone2"; V="$S/vault"; RO="$V/ro.md"
+  [ -d "$SCENT" ] || scentpl
   mkdir -p "$S" "$V"
   export THREAD_GIT_ENV_DIR="$S/state"
-  g init -q --bare "$O"
-  g init -q "$S/seed"
-  mkdir -p "$S/seed/docs/handoffs"
-  echo a > "$S/seed/a.txt"; echo t > "$S/seed/THREAD.md"; echo h > "$S/seed/docs/handoffs/x.md"
-  g -C "$S/seed" add -A; g -C "$S/seed" commit -q -m init
-  echo b >> "$S/seed/a.txt"; g -C "$S/seed" commit -q -am second
-  g -C "$S/seed" push -q "$O" master
-  g clone -q "$O" "$R"; g clone -q "$O" "$C2"
+  cp -pR "$SCENT/." "$S/"
+  for c in "$R" "$C2"; do g -C "$c" remote set-url origin "$O"; g -C "$c" update-index -q --refresh; done
   mkro "$R"
   echo "== $1"
 }
@@ -208,9 +216,11 @@ mkt A in_progress; mkt I review 'pr: https://github.com/o/r/pull/1' 'integrating
 arm A; echo '{not json' > "$(recp A)"
 chk A; ok "$rc|$(trips A)|$(misses A)" "0|0|1" "bm-unread: a task window's unreadable record → 0, one miss line"
 arm I verify; echo '{not json' > "$(recp I verify)"
-chk I verify; ok "$rc|$(trips I)|$(misses I)" "4|0|1" "bm-unread: a verify window's unreadable record → 4 (no verdict), one miss line"
+chk I verify; s0=$(date +%s); ok "$rc|$(trips I)|$(misses I)" "4|0|1" "bm-unread: a verify window's unreadable record → 4 (no verdict), one miss line"
 has "$out" "checked [[I]] verify: no verdict" "bm-unread: … no verdict"
-arm I verify; echo '{x' > "$(recp I verify)"; sleep 1   # a second apart, so this miss line is not the last one's twin
+# The miss line is stamped to the second: wait for the clock to pass the second that check ended in (s0), so the next
+# miss line is not this one's twin.
+arm I verify; echo '{x' > "$(recp I verify)"; while [ "$(date +%s)" -le "$s0" ]; do sleep 0.05; done
 call; ok "$rc|$(misses I)|$(recf I verify missChecked)" "0|2|false" "bm-unread: a check-all logs the window's miss (its tombstone unconsumed)"
 chk I verify; ok "$rc|$(misses I)|$(recf I verify missChecked)" "4|2|true" "bm-unread: … the window's own check consumes it: 4, no second line"
 # bm-unread-late: the window's own check reads the state there and then, never the earlier check-all's: a local

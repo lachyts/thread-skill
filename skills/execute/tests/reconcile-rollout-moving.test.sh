@@ -39,11 +39,11 @@ hasnt() { case "$1" in *"$2"*) echo "FAIL - $3: unexpected [$2] in [$1]"; fail=1
 j() { printf '%s' "$1" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(eval(sys.argv[1]), separators=(",", ":"), ensure_ascii=False))' "$2"; }
 
 D=""
-# scen <name>: a fresh tasks dir $D, its Project root ($D/root, a git repo), its own Run record dir, a stub gh, and a
-# HOME whose fresh Away file lifts the Mac-wide cap (each rollout runs to its own ceiling) unless a case writes its own.
+# scen <name>: a fresh tasks dir $D, its Project root ($D/root, a plain dir: no case here reads it through git), its own
+# Run record dir, a stub gh, and a HOME whose fresh Away file lifts the Mac-wide cap (each rollout runs to its own
+# ceiling) unless a case writes its own.
 scen() {
   D="$TMP/$1"; mkdir -p "$D/root" "$D/bin" "$D/gh" "$D/home"; echo "== $1"
-  git -c init.defaultBranch=master init -q "$D/root"
   export THREAD_EVENTS_DIR="$D/events" THREAD_GIT_ENV_DIR="$D/git-env" GHDIR="$D/gh" HOME="$D/home"
   export THREAD_MACHINE_TIMES='{}' THREAD_HEAT_LEVEL=0
   away_file "$D/home" 2026-10-26T00:00:00Z true 2099-01-01T00:00:00Z 2 09:00 99
@@ -849,6 +849,7 @@ ok "$(j "$(inp q)" '[d["humanFix"]["act"], d["humanFix"]["raise"]]')" '["hand ba
 scen n3b
 QUEUE="q r"; mkro; mkt q open "max_review_rounds: 0"; mkt r open
 lead q own "invalid round budget: max_review_rounds on [[q]] must be an integer >= 1, got '0'" 2026-10-26T11:00:00Z
+git -c init.defaultBranch=master init -q "$D/root"   # the one case here that hands inputs the root (--repo)
 I=$(python3 "$LI" inputs --note "$D/q.md" --repo "$D/root" --now "$NOW"); rc=$?
 ok "$rc|$(j "$I" '[d["autoRevise"], d["humanFix"]["act"]]')" '0|[false,"fix the round budget"]' "N3b: inputs with no flag → exit 0, H12"
 has "$(j "$I" 'd["humanFix"]["detail"]')" "max_review_rounds" "N3b: … naming max_review_rounds"
