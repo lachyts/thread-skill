@@ -131,14 +131,14 @@
 # (DRAFT, HAS_HOOKS, anything else); a definitive not-found (`HTTP 404`, `HTTP 422`, `Could not resolve
 # to a`); the PR's head branch is absent on origin while GitHub's PR head ≠ the integrated head (a
 # cross-repository PR or a deleted branch); the head does not contain the base; DIRTY, or BEHIND after a
-# bounded re-poll, on an unmoved base; a red required check on a genuine step, or on a step cut at its job's time
-# limit again after that job's one re-run by either path (p47-10: the first cut is re-run as infra); required
-# checks that never appeared while something is required, and the wait never sampled CLEAN, nor UNSTABLE when
-# entered from UNSTABLE (the lead sets it aside at Integration and retries it as GitHub-side infra: no code fix
-# clears it, ADR 0069 d3); a required check CANCELLED (a CI timeout or another stop on GitHub's side, no test
-# failed) again after one re-run of its failed jobs (or after the red path re-ran its job as cut at its time
-# limit), or whose re-run cannot start (GitHub-side too, its own
-# reasonClass ci-timeout, ADR 0073 d4; gh exits 0 on it, so a 0 with a red cell is never read as green); a
+# bounded re-poll, on an unmoved base; a red required check on a genuine step (first recorded as one check-red line,
+# lead-integrate.py check-red, best-effort: ADR 0088 d6), or on a step cut at its job's time limit again after that
+# job's one re-run by either path (p47-10: the first cut is re-run as infra); required checks that never appeared while
+# something is required, and the wait never sampled CLEAN, nor UNSTABLE when entered from UNSTABLE (the lead sets it
+# aside at Integration and retries it as GitHub-side infra: no code fix clears it, ADR 0069 d3); a required check
+# CANCELLED (a CI timeout or another stop on GitHub's side, no test failed) again after one re-run of its failed jobs
+# (or after the red path re-ran its job as cut at its time limit), or whose re-run cannot start (GitHub-side too, its
+# own reasonClass ci-timeout, ADR 0073 d4; gh exits 0 on it, so a 0 with a red cell is never read as green); a
 # non-check gate (checks green, still BLOCKED, no review pending, with every required context reported and complete
 # after LAZY_REPOLL_MAX re-polls, or a probe that cannot tell: a 404 or 422 read, a page cut, another app's context, an
 # empty required list, a run held only by no-runner jobs); a merge queue
@@ -1009,7 +1009,8 @@ PR=$PR_NUM
 # before any GitHub call or counter. Any other failure of the guard is a WARN, and the merge goes on.
 ES_PY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/../../_shared/scripts/engine-snapshot.py"
 # Why main moved (p29-10, ADR 0051): record_base_moved's Run-record line, through lead-integrate.py base-moved; and
-# land_and_finish's CI headroom lines (ADR 0073 d5), through lead-integrate.py ci-headroom.
+# land_and_finish's CI headroom lines (ADR 0073 d5), through lead-integrate.py ci-headroom; and the genuine-red path's
+# check-red line (p64-8, ADR 0088 d6), through lead-integrate.py check-red.
 LI_PY="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)/lead-integrate.py"
 ES_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 gp_err=$(python3 "$ES_PY" guard-pr --pr-url "https://github.com/$OWNER/$REPO/pull/$PR" --root "$ES_ROOT" \
@@ -2165,6 +2166,10 @@ wait_required_checks() {  # wait_required_checks <the state machine's mergeState
       sleep "$CHECK_INTERVAL"
       continue
     fi
+    # The escape count's evidence (p64-8, ADR 0088 d6): one check-red line naming the suites the red jobs' logs
+    # name, through lead-integrate.py check-red (bounded reads). Best-effort: its output is dropped and it never
+    # changes this exit.
+    python3 "$LI_PY" check-red --repo "$REPO_PATH" --pr "$PR" --head "$IHEAD" >/dev/null 2>&1 || true
     echo "  Diagnose: gh pr checks $PR -R $OWNER/$REPO — push a fix to the branch, re-integrate, then re-run merge-task.sh." >&2
     return 1
   done

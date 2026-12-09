@@ -41,6 +41,8 @@ State (a missing file takes the default in brackets):
   runs.seq                JSON lines, each a list served as workflow_runs, one per read, the last sticky; read before
                           runs and inflight. err.runs: its text, rc 1, on every actions/runs list read.
   runjobs.<id>            actions/runs/<id>/jobs, served as written (absent ⇒ the 404 form).
+  joblog.<id>             actions/jobs/<id>/logs (lead-integrate.py check-red's read, p64-8): the job's log text, served
+                          as written (absent ⇒ the 404 form).
   checks.seq              JSON lines {"rc","out","err","sleep"} popped per `pr checks --watch`, the last
                           sticky; absent ⇒ rc 0 with one passing row. Each popped entry is kept as checks.cur.
                           Its out is printed before its sleep, as gh prints its first table, then err after.
@@ -698,6 +700,12 @@ if args[:1] == ["api"]:
         if not has("runjobs." + parts[5]):
             not_found()
         print(rd(p("runjobs." + parts[5])))
+        sys.exit(0)
+    if len(parts) == 7 and parts[3:5] == ["actions", "jobs"] and parts[6] == "logs":
+        guard_jq("api actions/jobs/<id>/logs")
+        if not has("joblog." + parts[5]):
+            not_found()
+        sys.stdout.write(rd(p("joblog." + parts[5])))
         sys.exit(0)
     if len(parts) >= 5 and parts[3:5] == ["actions", "runs"]:
         guard_jq("api actions/runs")

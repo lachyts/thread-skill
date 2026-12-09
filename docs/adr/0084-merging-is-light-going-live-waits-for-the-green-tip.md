@@ -259,6 +259,7 @@ Calls made in his place, each overturnable:
    their sum. Why: d1 makes the
    full suite on the default branch the safety, so the Mac's check need not repeat it, but only from the day d1 is
    built.
+   *(The Verifier line also carries `THREAD_MAC_REACH=1` since ADR 0088 d1, p64-8: the Mac runs a narrower reach.)*
 2. **The Slow tier is declared and derived, never a hand list.** A suite joins it on its measured seconds (today the
    ten whose macOS median on CI is 180 s or more). The cutoff is the macOS runner's CI median, checked in as
    `tests/ci-seconds.tsv`: macOS because it is the slowest runner, so the medians spread most at the cutoff, and the

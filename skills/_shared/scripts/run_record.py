@@ -525,7 +525,10 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      or heat), failing? (at most 50 names of at most 200 characters each, read from the run's output on
                      red or timeout), timeout? (seconds >= 0: the deadline, only on timeout), step? (env_bootstrap |
                      verifier: where a deadline, a bootstrap or a heat stop ended it), sha?, waited?, running?,
-                     runningWeight? (as suite-started).
+                     runningWeight? (as suite-started), selection? (p64-8, ADR 0088 d5: the run's own `== selection:`
+                     line, {reach: wide | mac | direct | full | only, files: an int >= 0, predicted: seconds >= 0 or
+                     null, hubs?: at most 8 hub paths of at most 200 characters}, read from the verifier's section of
+                     its output; absent when the run printed none).
   time-lost          id, source, since, until; month?, reflection?, hours?, recorded?, rank?, top?, byCause?, rollouts?,
                      other?, events?, streak?, audit?, ranges?, cites?, model?, effort? (p29-11, ADR 0051: the Time-lost
                      ledger, one line per (Reflection, source), reflect.py `ledger` its one writer;
@@ -603,6 +606,11 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      unread: no workflow file, job or plain number matched); runId? (an int >= 1), workflow? (str),
                      shard? (at most 200 characters: the needed job a roll-up check's line was read from, p54-11).
                      ADR 0073 d5, **CI headroom**: one line per required job of a read run at each merge.
+  check-red       T  repo (owner/name), pr, sha (40 lowercase hex: the PR head the check went red on), failing (at most
+                     50 names of at most 200 characters: the suites the red jobs' logs name FAILED, a roll-up check's
+                     read from the failed jobs it needs, or a job's `<job> (log unreadable: HTTP n)`); runs? (at most
+                     8 ints >= 1: the red checks' runs). p64-8, ADR 0088 d6: the escape count's evidence, one line per
+                     genuine red at merge.
   setting-changed T  id (12 lowercase hex: the change's, its `## Merge settings` row's), repo (owner/name), branch,
                      source (protection | ruleset), rulesetId? (an int >= 1, with source ruleset), block (no-runner |
                      unreported-context), change (removed | replaced), context, newContext? (the name it was replaced
@@ -858,7 +866,10 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   Capacity stop (verify-slot.py contract 7: memory critical), its restart once the stop clears and memory falls below
   warning. Writers: skills/execute/scripts/verify-slot.py `run` (an agent's suite, runner agent, the task read from a
   cwd under `<repo>/.claude/worktrees/<slug>`) and lead-integrate.py `verify --rollout` (the lead's Integration, RACE
-  and completion suites, runner lead). `running` is absent on a stop by signal (no vault scan on that path).
+  and completion suites, runner lead). `running` is absent on a stop by signal (no vault scan on that path). Both
+  record `selection` (ADR 0088 d5) from the run's first `== selection:` line in its last verifier section
+  (reconcile-rollout.py's _selection_from, _failing_ids' bounds), and verify-slot.py the tree's HEAD as `sha` when the
+  tree is clean, so a Mac verify joins its PR check by sha.
 - base-moved: one line per newly counted merge-task exit-3 refusal (merge-task.sh's record_base_moved, through
   lead-integrate.py `base-moved`), its movers the first-parent commits base..main, oldest first: a rollout's merge
   (source record: a `merged` line in any rollout's record names its PR; source note: its task note carries
@@ -872,6 +883,11 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   p54-11) is read from the slowest by seconds of the jobs it needs and itself: when a needed job is that one, the line
   carries its seconds, conclusion and limit, and `shard`, the needed job a roll-up check's line was read from; `job`
   stays the check's name. reflect.py's span reads them on the week's median (its suite block).
+- check-red (p64-8, ADR 0088 d6): one line per genuine red of a PR's required checks at merge (merge-task.sh's
+  genuine-red path, through lead-integrate.py `check-red`, best effort and bounded: at most 6 failed jobs' logs, a
+  roll-up check's the failed jobs it needs, none past its byte cap), its sha the PR head the check ran on; a PR whose
+  task note is not found writes none. A sha red twice writes twice: the reading (reflect.py's smokeEscapes) dedupes by
+  sha.
 - master-run (p54-7): see master-runs.jsonl under Files. Keep the first line per key, (repo, runId, attempt, outcome),
   or (repo, sha, unproven); place a line by its `at`, never its ts; a break is a `red` line with `newSuites`; a
   `<list>Total` says its list was cut, and the followup's `master_red_suites:` holds the whole suite list.
@@ -1846,6 +1862,9 @@ MOVER_SOURCES = ("record", "note")
 MAX_CALLS = 64
 MAX_FAILING = 50
 FAILING_NAME = 200
+SELECTION_REACHES = ("wide", "mac", "direct", "full", "only")   # suite-ended's selection (p64-8, ADR 0088 d5)
+MAX_SELECTION_HUBS = 8
+MAX_CHECK_RED_RUNS = 8   # check-red's runs (p64-8, ADR 0088 d6)
 MAX_MASTER_PRS = 100          # master-run's prs (p54-7)
 MAX_MASTER_FOLLOWUPS = 50     # master-run's followups (p54-7)
 MAX_MOVERS = 20
@@ -1910,6 +1929,17 @@ def _names(n, width):
         ok = isinstance(v, list) and len(v) <= n and all(isinstance(x, str) and x and len(x) <= width for x in v)
         return None if ok else "a list of at most %d non-empty strings of at most %d characters" % (n, width)
     return check
+
+
+def _selection(v):
+    """suite-ended's selection (p64-8): {reach, files, predicted, hubs?}."""
+    ok = isinstance(v, dict) and {"reach", "files", "predicted"} <= set(v) <= {"reach", "files", "predicted", "hubs"} \
+        and v["reach"] in SELECTION_REACHES and _int(0)(v["files"]) is None \
+        and (v["predicted"] is None or _seconds(v["predicted"]) is None) \
+        and ("hubs" not in v or _names(MAX_SELECTION_HUBS, FAILING_NAME)(v["hubs"]) is None)
+    return None if ok else ("an object {reach (%s), files (an int >= 0), predicted (seconds >= 0, or null), hubs? (at "
+                            "most %d names of at most %d characters)}" % (" | ".join(SELECTION_REACHES),
+                                                                         MAX_SELECTION_HUBS, FAILING_NAME))
 
 
 def _movers(v):
@@ -2137,7 +2167,7 @@ KINDS = {
     "suite-ended": (False, dict(SUITE_REQUIRED, outcome=_enum(*SUITE_OUTCOMES), seconds=_seconds),
                     {"load": _load3, "rc": _int(0, 255), "failing": _names(MAX_FAILING, FAILING_NAME),
                      "timeout": _seconds, "step": _enum(*SUITE_STEPS), "sha": _str, "waited": _seconds,
-                     "running": _int(0), "runningWeight": _room(False)}),
+                     "running": _int(0), "runningWeight": _room(False), "selection": _selection}),
     # ADR 0067 d6: hooks/vault-note-overlap.py, one line per warned Note overlap, in overlaps.jsonl.
     "note-overlap": (True, {"note": _short(400), "holderRollout": _slug, "holderTask": _slug},
                      {"holderSince": _stampz, "tool": _enum("Edit", "Write", "MultiEdit"), "via": _enum("agent", "leg")}),
@@ -2159,6 +2189,9 @@ KINDS = {
                            "conclusion": _or_null(_short(40)), "timeoutMinutes": _or_null(_int(1)),
                            "limitSource": _enum(*CI_LIMIT_SOURCES)},
                     {"runId": _int(1), "workflow": _str, "shard": _short(CI_JOB_MAX)}),
+    # p64-8 (ADR 0088 d6), the escape count's evidence: lead-integrate.py check-red (merge-task.sh's genuine-red path).
+    "check-red": (True, {"repo": _str, "pr": _pr, "sha": _hex40, "failing": _names(MAX_FAILING, FAILING_NAME)},
+                  {"runs": _pr_list(MAX_CHECK_RED_RUNS)}),
     # p54-13 (ADR 0084 d4), the Speed fix hold: reconcile-rollout.py `speed-hold`, `join` and `next`, through _event alone.
     "speed-hold": (False, {"act": _enum("made", "released"), "release": _str, "phase": _str},
                    {"by": _enum("schedule", "join"), "held": _int(0),

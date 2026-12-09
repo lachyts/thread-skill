@@ -44,6 +44,9 @@ risk is wider under a Slow tier. A break only a Slow tier suite catches is found
 diff did reach, unless the diff edits that suite itself, by master's own run (where it holds the Green tip back and
 files a red-master fix) or by the completion verifier. This departs from estate ADR 0009 d6, which runs the slow tier
 tests whose covered source the diff touches; a suite the diff edits is still run.)*
+*(Amended by ADR 0088 d1 to d4, p64-8: the Mac's verify runs a narrower reach than the PR check. A hub gives its
+SMOKE list, the walkers run only when the diff adds or deletes a file, and a selection over 240 predicted seconds runs
+the direct tier, so a break only the wider reach catches is found by the PR check one CI round later.)*
 
 - Rejected: the full suite at every merge, made faster (each merge still waits 12 to 20 minutes at best, and
   the suite keeps growing); staging the fast tier behind the speed-up (the merge cost lands now).
@@ -106,3 +109,5 @@ Calls made in his place, each overturnable:
   that reaches one runs the suites listed on its line, and the reach ends there. A suite that drives a hub only
   through another script runs at completion and on master, the risk d1 accepts; check (i) keeps each list holding
   every suite that names its hub, a tests/lib helper's included.
+  *(Amended by ADR 0088 d2, p64-8: on the Mac's verify a hub gives its SMOKE line instead, the few suites that
+  drive it most directly, and check (l) holds one per hub; the PR check, master and completion keep the HUB lists.)*

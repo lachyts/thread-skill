@@ -15,6 +15,7 @@ scripts/companion/reflect.py (span / watch / raised / close) gives the shape: bo
         --title T --why W --rollout S [--rollout S2 ...] [--fixes <landed task>] [--tasks-dir D] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py suite-audit --span F [--tasks-dir D] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py slow-return --span F [--tasks-dir D] [--dry-run]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py smoke-widen --span F [--tasks-dir D] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py size-reread --span F [--tasks-dir D] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py ledger --span F [--audit F [--model ID] \\
         [--effort E]] [--dry-run]
@@ -31,10 +32,11 @@ scripts/companion/reflect.py (span / watch / raised / close) gives the shape: bo
 
 Writes. reflect.py is the only writer of reflections.jsonl (run_record.py's REFLECTIONS file, through run_record.emit:
 the kinds watch, watch-raised, proposal, reflection, time-lost, attention and arms; run_record's docstring holds their
-schema, the Watch rule, the Agreement rule, the arms Agreement rule and the cadence rule) and of five kinds of vault
+schema, the Watch rule, the Agreement rule, the arms Agreement rule and the cadence rule) and of six kinds of vault
 task: a bug task
 (Work/Tasks/thread-skill-bug-<words>.md), the suite audit (Work/Tasks/thread-skill-suite-audit-<date>.md, through bug's
 path), the Slow tier return (Work/Tasks/thread-skill-slow-return-<words>-<date>.md, through bug's path, p54-18), the
+smoke list widen (Work/Tasks/thread-skill-smoke-widen-<words>-<date>.md, through bug's path, p64-8), the
 size re-read (Work/Tasks/thread-skill-size-reread-<s|m|l>-<date>.md, through bug's path, p61-4) and the
 decision task (Work/Tasks/thread-skill-decisions-<date>[-N].md), to which `moot` adds a line at decide time. It
 never writes rollouts.toml or tunings.jsonl (tune.py is the Reflection's one writer of them: step 14 runs `tune.py
@@ -355,6 +357,29 @@ parallel with no note). For each:
   it is not counted) whenever breaks holds a row, and the selector's limit whenever a selection was read. Reported,
   never traced; slow-return files from it, and the reading never edits the map. With --checkout on another repo, span
   runs that repo's own tests/lib/fast-tier.py, only for its SLOW-then, unedited candidate breaks.
+- smokeEscapes (p64-8, ADR 0088 d6): the Mac reach's escapes, each a required PR check red on a sha whose Mac verify
+  was green with reach mac or direct. Its rows are the check-red lines of every record (lead-integrate.py check-red,
+  on merge-task's genuine-red path), each held by its ts in [since, until] and deduped by sha (the first line kept: a
+  sha red twice is one escape). Read wider, as attributes (CLAUDE.md's review rule names it): each is joined to a green
+  suite-ended line of any record at any time whose sha is the red's and whose selection's reach is mac or direct (the
+  newest such line), never one whose paired suite-started (the same suite id in the same record) says dirty true; with
+  none the red is unmatched (+1, no row: a verify stamped before the Mac reach, a red or wide Mac verify, a dirty
+  tree). A red of another repo than the checkout's (slowTier's checkout, its origin through rollout-settings.py's
+  _origin_slug) is dropped. With no red in the window it reads no checkout and the block is empty; with a matched one
+  it runs the checkout's own `tests/lib/fast-tier.py hubs` once (the map as it is now, an attribute) and attributes
+  each failing name T to each hub h the verify's selection.hubs names whose HUB set holds T and whose SMOKE set does
+  not; a T no such hub holds is unattributed (+1 per escape and T), so a direct-tier escape on a hub reached only
+  through a carrier is never pinned on a SMOKE list. A T on the map's `**` ALSO line (a walker, which the Mac reach
+  runs only on a diff that adds or deletes a file, ADR 0088 d3) also counts in walkers (+1 per escape and T, whatever
+  its attribution): a walker is no hub and widens no SMOKE list, so walkers is what d3 costs. {since, until, repo,
+  checkout, escapes[{sha, at, pr, rollout, task, reach, failing, attributed{hub: [T]}}], byReach{mac, direct},
+  hubs[{hub, escapes (its distinct shas), tests, widen (escapes >= SMOKE_WIDEN_ESCAPES (2))}], widen[] (the widening
+  hubs, sorted), unattributed, walkers, unmatched}. A checkout whose origin cannot be read (`smokeEscapes: no checkout
+  to read (<why>)`) or whose hubs cannot be (`smokeEscapes: the checkout's hubs cannot be read (<why>)`) is a null
+  block, read as unread, never as quiet. cannotShow names, whenever escapes holds a row, what attribution cannot see
+  (SMOKE_CANNOT: whether a walker ran, the direct tier's cut, a carrier two deep, a red on ubuntu alone, today's map),
+  and each hub a selection names that today's map holds no HUB line for. Reported, never traced; smoke-widen files
+  from it, and the reading never edits the map.
 - suite (ADR 0073 d5): the Suite budget and CI headroom, each on the week's median, over the window's rows alone (a row
   by its ts in [since, until], and only those: CLAUDE.md's review rule). local: each suite-ended line of every record
   (the ledger's kept lines) whose outcome has a verdict (green, red or timeout: a timeout's seconds are its deadline, a
@@ -417,6 +442,8 @@ overlaps[{note, runs[{rollout, task}], warnings, first, last}], notes[], rollout
 warnings} | null} | null, masterRuns{repos[{repo, redRuns, breaks, filed, healed, publisherReds, unconfirmed,
 rerunPasses, blips, greens, trailMinutes{median, max} | null, trailFloors, unproven, first, last}]} | null (above),
 slowTier{since, until, repo, checkout, selectorAt, breaks[], suites[], returns[], unread} | null (above),
+smokeEscapes{since, until, repo, checkout, escapes[], byReach{mac, direct}, hubs[], widen[], unattributed, walkers,
+unmatched} | null (above),
 suite{budget, local[], ci[], breaches[], retired[], audit} (above), gateMisses{count, items[{rollout, task, at,
 kinds}]} (gate_misses(): one item per in-window ask friction item whose sweepMiss is non-empty, the count the
 Reflection reads; p51-3), arms (arms.py's block, above, or null), ceilings{now, land[], revert[], held[]} (above),
@@ -441,7 +468,8 @@ until]), `attention.questions` (each item's at: attention.py's Question ledger w
 `nights.nights` (each morning), `noteOverlaps.overlaps` (an overlap is one row, as a freshReview entry is: its
 first and last both in [since, until], the one outside printed), `masterRuns.repos` (a repo's group is one row, the
 same way, its first and last the lines' `at`), `slowTier.breaks` (each row's at in [until - 28 days, until], its
-declared wider window, printed with that lower bound), `suite.local` and `suite.ci` (a group is one row, the same way),
+declared wider window, printed with that lower bound), `smokeEscapes.escapes` (each row's at in [since, until]),
+`suite.local` and `suite.ci` (a group is one row, the same way),
 `suite.retired` (each item's date by date_in()), `gateMisses.items` (each item's at), and the arms' rows, each by its
 own unit (arms.py's docstring): `arms.tasks` (landedAt), `arms.calls` (startTime), `arms.reviews`, `arms.planTasks`
 and `arms.rejections` (at), and `arms.escapes` (at, with inWindow true, as a friction escape is). span calls score.py
@@ -458,7 +486,8 @@ reading's own window (grades.py's docstring declares the wider unit; reflect-gra
 warnings, notes and rollouts are its
 overlaps' sum and sets, and its previous reads the last Reflection's window by design; masterRuns' counts are sums over
 its held lines, and a green's trailMinutes reaches back to its streak's first push by design; slowTier's suites and
-returns are sums over its breaks, checked above; attention's trails, waits and
+returns are sums over its breaks, checked above; smokeEscapes' byReach, hubs, widen, unattributed and walkers are sums
+over its escapes, checked above, and unmatched counts reds held the same way; attention's trails, waits and
 circling and the ledger's Monthly audit declare wider units in their own docstrings, and so does each arms attribute
 (a landed task's Hands-off and tokens, a task's arm and exclusion, the plans' sides and toDate: arms.py's
 docstring), whose per-arm sums and plans are sums over the rows checked above (each role's revertGuard reads its
@@ -543,6 +572,27 @@ whose proposal line failed is found as "mine" and gets its line. Its why names t
 the check before the act (confirm the suite on each listed PR's `== slow tier: left out` line, since the reading read
 the selection with today's selector), the act (drop the SLOW entry, add `RETURNED <suite> <date> <reason>`) and that
 dropping the task keeps the suite SLOW and the reading quiet until a new break.
+
+smoke-widen (p64-8, ADR 0088 d6). Once, at SKILL step 13, after slow-return. The weekly reading never edits the map:
+this files the task that widens a hub's SMOKE list, one per hub span's smokeEscapes widen lists, through bug's path
+(its dedupe, its proposal line and its task shape) with the fixed SMOKE_WIDEN_RULE and the shape `<hub> smoke list
+widens`, so each hub's bug_key is watch_id(SMOKE_WIDEN_RULE, shape). In order: a span with no smokeEscapes key (one
+from before p64-8) is exit 2, and a null one (unread) is exit 2 too, nothing filed; no widen prints `no smoke list
+widens on <repo, else the checkout>: nothing filed`; a repo other than THREAD_SKILL_REPO prints `smokeEscapes read
+<repo>, not lachyts/thread-skill: <n> widen(s) reported in step 17, nothing filed` (both exit 0, nothing written); a
+hub's rollouts are the sorted, distinct, valid slugs among its escapes' `rollout`, and a hub with none is exit 2
+(`<hub> widens (escapes <n>), but no escape it counts names a rollout: report the widen, file nothing`). Then
+slow-return's quiet rule, by escape: a hub whose newest proposal line from an earlier Reflection belongs to a closed
+one (its until the horizon H), whose vaultTask is Landed or gone, and whose every attributed escape has at <= H prints
+`quiet <hub>: [[<slug>]] (<status>) answered its escapes to <H>: nothing filed until a new escape` and files nothing.
+Then the pre-check before any write, slow-return's (refuse_closed once, bug_refusals(); the slug
+thread-skill-smoke-widen-<words>-<Melbourne date of until>, words the hub's basename less its extension, lowercased,
+each run of other characters `-`): any refusal is exit 2, one `smoke-widen: <hub>: <why>` line each, then `nothing
+written`. Then each hub in path order goes through file_bug (`filed <slug>`, `cites <slug>`, or a repeat's first
+outcome). Its why names the rule, each escape (sha, PR, at, reach and its tests), the check before the act (each test
+on none of the PR's Mac `== selection` runs, and each PR check's red no ubuntu-only failure, since the reading
+attributed through today's map), the act (add the tests to the hub's SMOKE line, where check (l) holds each to its HUB
+line and off SLOW) and that dropping the task keeps the list, and the reading quiet, until a new escape.
 
 size-reread (p61-4; grades.py's docstring holds the reading's rule). Once, at SKILL step 13, after slow-return. The
 weekly reading never edits SIZE_MINUTES (shipped source pinned to readiness-grade.md's table, never a knob): this files
@@ -739,9 +789,10 @@ closed Reflection, a close before ledger, attention, knobs or decide ran, knobs 
 attention, a ledger whose audit is due and not given, or given and refused, an attention whose owners file is refused or
 missing, a watch naming a circling rule, a run_record refusal, a moot on a done, absent or untagged task, of an unlisted
 trade or with no --why, a slow-return whose span has no slowTier or a null one, whose return names no rollout, or whose
-slug is taken or shared, a size-reread whose span has no grades.sizes, whose ready size names no rollout, whose slug is
-taken, whose proposal line run_record refuses, or whose Reflection is closed); 3 no tz data, or no tomllib for `rung`
-over a present ladder file.
+slug is taken or shared, a smoke-widen whose span has no smokeEscapes or a null one, whose widen names no rollout, or
+whose slug is taken or shared, a size-reread whose span has no grades.sizes, whose ready size names no rollout, whose
+slug is taken, whose proposal line run_record refuses, or whose Reflection is closed); 3 no tz data, or no tomllib for
+`rung` over a present ladder file.
 """
 from __future__ import annotations
 
@@ -853,6 +904,15 @@ SLOW_RETURN_RULE = ("a Slow suite red on master twice in 4 weeks, for breaks the
                     "Decided for you 2)")
 SLOW_RETURN_SHAPE = "%s returns to the Fast tier"
 SLOW_RETURN_TITLE = "Thread Skill: %s returns to the Fast tier (a Slow suite red on master twice)"
+# The smoke escapes (p64-8, ADR 0088 d6; the module docstring's smokeEscapes and smoke-widen): a test a hub's HUB line
+# holds and its SMOKE line does not, red on the PR check of SMOKE_WIDEN_ESCAPES shas in a week whose Mac verify was
+# green with reach mac or direct, widens that hub's SMOKE list.
+SMOKE_REACHES = ("mac", "direct")
+SMOKE_WIDEN_ESCAPES = 2
+SMOKE_WIDEN_RULE = ("a hub's HUB-listed test off its SMOKE list, red on the PR checks of 2 Mac-green shas a week, joins "
+                    "it (ADR 0088 d6)")
+SMOKE_WIDEN_SHAPE = "%s smoke list widens"
+SMOKE_WIDEN_TITLE = "Thread Skill: %s's smoke list widens (PR checks caught what the Mac's verify left out)"
 # The size re-read (p61-4; grades.py's docstring holds the rule, its SIZE_RULE and SIZE_SHAPE the key): the title names
 # the size and its old estimate, never the reading's `to`, which the fixer re-reads on build day.
 SIZE_REREAD_TITLE = "Thread Skill: re-read SIZE_MINUTES %s from %d minutes (the Grade log reads it a quarter off)"
@@ -1595,6 +1655,100 @@ def slow_tier(ev, until, checkout, genv):
     return block, flags, cannot
 
 
+# ---- the smoke escapes (p64-8, ADR 0088 d6) ----------------------------------------------------------------------
+
+SMOKE_CANNOT = (
+    "smokeEscapes: a walker's escape (a `**` ALSO test) is counted in walkers, but the record does not say whether "
+    "the Mac skipped the walker (a content-only diff, ADR 0088 d3's cost) or ran it green (an add) before a red on "
+    "ubuntu alone",
+    "smokeEscapes: a direct-tier escape attributed to an edited hub may instead be the budget's cut: a carrier the "
+    "direct tier dropped may have reached the test too",
+    "smokeEscapes: a hub reached through a carrier two deep is in no selection's hubs: its escapes are unattributed",
+    "smokeEscapes: a red on ubuntu alone, of a test the Mac ran green, reads as an escape: the widen task's check "
+    "before its act tells them apart",
+    "smokeEscapes: attribution reads the checkout's tests/fast-tier.map as it is now, never as it stood at the verify",
+)
+
+
+def smoke_escapes(records, since, until, checkout, genv):
+    """(block, flags, cannot): the smoke escapes (the docstring's smokeEscapes rule): check-red lines held by their ts
+    in [since, until], each joined, as an attribute, to a green Mac verify of its sha from any record at any time. The
+    block is None when the checkout or its hubs cannot be read."""
+    block = {"since": fmt(since), "until": fmt(until), "repo": None, "checkout": checkout, "escapes": [],
+             "byReach": {r: 0 for r in SMOKE_REACHES}, "hubs": [], "widen": [], "unattributed": 0, "walkers": 0,
+             "unmatched": 0}
+    flags, cannot = [], []
+    reds, greens = {}, {}   # sha -> (ms, n, slug, its first check-red line); sha -> (ms, its newest Mac selection)
+    for slug, lines in sorted(records.items()):
+        dirty = {d.get("suite") for _t, _n, d in lines if d.get("kind") == "suite-started" and d.get("dirty") is True}
+        for t, n, d in lines:
+            sha = d.get("sha")
+            if not isinstance(sha, str):
+                continue
+            if d.get("kind") == "check-red" and since <= t <= until and (sha not in reds or (t, n) < reds[sha][:2]):
+                reds[sha] = (t, n, slug, d)
+            sel = d.get("selection")
+            if d.get("kind") == "suite-ended" and d.get("outcome") == "green" and isinstance(sel, dict) \
+                    and sel.get("reach") in SMOKE_REACHES and d.get("suite") not in dirty \
+                    and (sha not in greens or t >= greens[sha][0]):
+                greens[sha] = (t, sel)
+    if not reds:
+        return block, flags, cannot   # no red in the window: no checkout read
+    try:
+        repo = RS._origin_slug(checkout)
+    except RS.SettingsError as e:
+        return None, ["smokeEscapes: no checkout to read (%s)" % e], cannot
+    if not repo:
+        return None, ["smokeEscapes: no checkout to read (%s has no GitHub origin)" % checkout], cannot
+    block["repo"] = repo
+    matched = []
+    for sha, (t, _n, slug, d) in sorted(reds.items(), key=lambda kv: kv[1][:2]):
+        if str(d.get("repo") or "").lower() != repo.lower():
+            continue   # another repo's red: this checkout's map cannot read it
+        if sha not in greens:
+            block["unmatched"] += 1
+            continue
+        matched.append((sha, t, slug, d, greens[sha][1]))
+    if not matched:
+        return block, flags, cannot
+    rc, out, err = run([sys.executable, os.path.join(checkout, SELECTOR), "hubs"], GIT_TIMEOUT, genv)
+    try:
+        got = json.loads(out) if rc == 0 else None
+    except ValueError:
+        got = None
+    if not isinstance(got, dict) or not isinstance(got.get("hubs"), dict) or not isinstance(got.get("walkers"), list):
+        return None, ["smokeEscapes: the checkout's hubs cannot be read (%s)" % first_line(err or out)], cannot
+    hubs = {h: (set(v.get("hub") or []), set(v.get("smoke") or [])) for h, v in got["hubs"].items()
+            if isinstance(v, dict)}
+    walkers = set(got["walkers"])
+    per, gone = {}, set()
+    for sha, t, slug, d, sel in matched:
+        named = [h for h in sel.get("hubs") or [] if isinstance(h, str)]
+        gone.update(h for h in named if h not in hubs)
+        failing = sorted({x for x in d.get("failing") or [] if isinstance(x, str)})
+        attributed = {}
+        for x in failing:
+            owners = [h for h in named if h in hubs and x in hubs[h][0] and x not in hubs[h][1]]
+            for h in owners:
+                attributed.setdefault(h, []).append(x)
+                per.setdefault(h, (set(), set()))[0].add(sha)
+                per[h][1].add(x)
+            block["unattributed"] += 0 if owners else 1
+            block["walkers"] += 1 if x in walkers else 0
+        block["byReach"][sel["reach"]] += 1
+        block["escapes"].append({"sha": sha, "at": fmt(t), "pr": d.get("pr"), "rollout": d.get("rollout") or slug,
+                                 "task": d.get("task"), "reach": sel["reach"], "failing": failing,
+                                 "attributed": attributed})
+    block["hubs"] = [{"hub": h, "escapes": len(shas), "tests": sorted(tests),
+                      "widen": len(shas) >= SMOKE_WIDEN_ESCAPES} for h, (shas, tests) in sorted(per.items())]
+    block["widen"] = [g["hub"] for g in block["hubs"] if g["widen"]]
+    cannot.extend(SMOKE_CANNOT)
+    for h in sorted(gone):
+        cannot.append("smokeEscapes: %s, a hub a verify's selection names, has no HUB line in today's map: the tests "
+                      "it held are unattributed" % h)
+    return block, flags, cannot
+
+
 # ---- span ------------------------------------------------------------------------------------------------------
 
 class Span:
@@ -1711,10 +1865,10 @@ class Span:
         return out
 
     def whole(self, ev, records):
-        """{slug: every line} for the arms, the Time-lost ledger and the attention ledger: each record's lines and its
-        ledger lines, merged back in time then file order; a record --fold folded is read again, so its journals (and
-        the role-call lines the fold wrote) are the fold's. Memoised: read once, after every read rollout's fold, and
-        never changed by a reader."""
+        """{slug: every line} for the arms, the Time-lost ledger, the attention ledger and smokeEscapes (its suite lines
+        are the ledger's kinds): each record's lines and its ledger lines, merged back in time then file order; a record
+        --fold folded is read again, so its journals (and the role-call lines the fold wrote) are the fold's. Memoised:
+        read once, after every read rollout's fold, and never changed by a reader."""
         if self._whole is not None:
             return self._whole
         out = {}
@@ -2955,6 +3109,11 @@ class Span:
             self.flag(f)
         for c in slow_cannot:
             self.cannot_show(c)
+        smoke, smoke_flags, smoke_cannot = smoke_escapes(self.whole(ev, records), since, until, self.checkout, self.genv)
+        for f in smoke_flags:
+            self.flag(f)
+        for c in smoke_cannot:
+            self.cannot_show(c)
         for c in OVERLAP_CANNOT:
             self.cannot_show(c)
         doc = {"reflection": rid, "since": fmt(since), "until": fmt(until), "previous": previous,
@@ -2962,7 +3121,7 @@ class Span:
                "watches": sorted((w for w in ws.values() if w["open"] or w["declinedBefore"]), key=lambda w: w["id"]),
                "knobs": knobs, "bugsOpen": bugs, "decisionTask": decision, "grades": grades, "ledger": led,
                "attention": attention, "nights": nights, "noteOverlaps": overlaps, "masterRuns": masters,
-               "slowTier": slow, "suite": suite,
+               "slowTier": slow, "smokeEscapes": smoke, "suite": suite,
                "gateMisses": gate_misses(entries), "arms": arms, "ceilings": ceilings, "cannotShow": self.cannot,
                "flags": self.flags}
         for f in window_flags(doc, scores):  # the window check: doc["flags"] is self.flags, so each lands in span.json
@@ -3076,6 +3235,8 @@ def window_flags(doc, scores):
     lo28 = U - SLOW_RETURN_DAYS * DAY_MS
     breaks = items(part(doc, "slowTier", "breaks"))
     report("slowTier.breaks", [(_row_in(x.get("at"), lo28, U), x.get("at")) for x in breaks], fmt(lo28), us)
+    escapes = items(part(doc, "smokeEscapes", "escapes"))
+    report("smokeEscapes.escapes", [(_row_in(x.get("at"), S, U), x.get("at")) for x in escapes], ss, us)
     report("suite.local", spans(items(part(doc, "suite", "local"))), ss, us)
     report("suite.ci", spans(items(part(doc, "suite", "ci"))), ss, us)
     retired = items(part(doc, "suite", "retired"))
@@ -3452,6 +3613,113 @@ def cmd_slow_return(a):
     for suite, rollouts, counting, shape, new_slug in todo:
         slug, filed = file_bug(a, span, rollouts, SLOW_RETURN_RULE, shape, new_slug, SLOW_RETURN_TITLE % suite,
                                slow_why(suite, counting, st), None, "cites")
+        if filed:
+            done(a, "filed %s" % slug)
+    return 0
+
+
+def smoke_words(hub):
+    """A widening hub's slug words: its basename less its extension, lowercased, each run of characters outside
+    [a-z0-9] one `-`."""
+    base = os.path.splitext(os.path.basename(hub))[0]
+    return re.sub(r"[^a-z0-9]+", "-", base.lower()).strip("-") or "hub"
+
+
+def smoke_why(hub, row, escapes, block):
+    """The widening hub's task text: the rule, each escape (sha, PR, at, reach, its tests), the check before the act,
+    the act and what a no does."""
+    parts = ["%s (PR #%s, at %s, reach %s): %s" % (str(e.get("sha"))[:12], e.get("pr"), e.get("at"), e.get("reach"),
+                                                    ", ".join(e["attributed"][hub])) for e in escapes]
+    return ("The Mac's verify passed %d shas in the week to %s whose required PR checks then failed a test the "
+            "HUB line of %s holds and its SMOKE line does not (rule: %s). The escapes: %s. Before widening, open "
+            "each listed PR's Mac verify and confirm each test on none of its `== selection` runs, and each PR "
+            "check's red as no ubuntu-only failure; the reading attributed them through the checkout's map as it "
+            "is now (%s), never as it stood at each verify. The act: add %s to the `%s SMOKE` line of "
+            "tests/fast-tier.map, where check (l) holds each to the hub's HUB line and off SLOW. Dropping this task "
+            "keeps the list as it is, and the weekly reading stays quiet on it until a new escape."
+            % (row.get("escapes"), block.get("until"), hub, SMOKE_WIDEN_RULE, "; ".join(parts), block.get("checkout"),
+               ", ".join(row.get("tests") or []), hub))
+
+
+def cmd_smoke_widen(a):
+    """smoke-widen (the module docstring's): one dated task per hub span's smokeEscapes widen lists, through bug's path;
+    every refusal is checked before the first write."""
+    span = read_span(a.span)
+    if "smokeEscapes" not in span:
+        raise Stop("--span %s has no smokeEscapes block (a span from before p64-8): a new span is a new Reflection"
+                   % a.span, 2)
+    se = span["smokeEscapes"]
+    if not isinstance(se, dict):
+        raise Stop("span's smokeEscapes is null: the escapes were not read (its smokeEscapes: flag says why); report "
+                   "it in step 17, file nothing", 2)
+    repo = se.get("repo") if isinstance(se.get("repo"), str) else None
+    widen = sorted({x for x in se.get("widen") or [] if isinstance(x, str)})
+    if not widen:
+        done(a, "no smoke list widens on %s: nothing filed" % (repo or se.get("checkout") or "the checkout"))
+        return 0
+    if (repo or "").lower() != THREAD_SKILL_REPO:
+        done(a, "smokeEscapes read %s, not %s: %d widen(s) reported in step 17, nothing filed"
+             % (repo or "no repo", THREAD_SKILL_REPO, len(widen)))
+        return 0
+    rid = span["reflection"]
+    escapes = [e for e in se.get("escapes") or [] if isinstance(e, dict) and isinstance(e.get("attributed"), dict)]
+    rows = {g.get("hub"): g for g in se.get("hubs") or [] if isinstance(g, dict)}
+    plan, missing = [], []
+    for hub in widen:
+        mine = [e for e in escapes if hub in e["attributed"]]
+        rollouts = sorted({r for r in (e.get("rollout") for e in mine)
+                           if isinstance(r, str) and RR.SLUG_RE.fullmatch(r) and r not in RR.RESERVED})
+        rollouts = rollouts[:RR.MAX_ROLLOUTS]
+        if not rollouts:
+            missing.append("%s widens (escapes %s), but no escape it counts names a rollout: report the widen, file "
+                           "nothing" % (hub, rows.get(hub, {}).get("escapes")))
+        plan.append((hub, rollouts, mine))
+    if missing:
+        for m in missing:
+            say("smoke-widen: %s" % m)
+        raise Stop("nothing written", 2)
+    lines = read_reflections()
+    closes = {d.get("id"): d for d in lines if d.get("kind") == "reflection"}
+    vault = Vault(a.tasks_dir)
+    left = []
+    for hub, rollouts, mine in plan:
+        shape = SMOKE_WIDEN_SHAPE % hub
+        key = RR.watch_id(SMOKE_WIDEN_RULE, shape)
+        # quiet until a new escape (slow-return's rule): the newest earlier Reflection's line for this key, that
+        # Reflection closed, its task Landed or gone, and every attributed escape at or before its close's until
+        earlier = [d for d in lines if d.get("kind") == "proposal" and d.get("altitude") == "bug" and d.get("id") == key
+                   and d.get("reflection") != rid]
+        if earlier:
+            prior = earlier[-1]
+            close = closes.get(prior.get("reflection"))
+            horizon = _ts({"ts": close.get("until")}) if close else None
+            slug = prior.get("vaultTask") if isinstance(prior.get("vaultTask"), str) else None
+            if horizon is not None and slug:
+                note = vault.find(slug)
+                status = "gone" if note is None else status_of(note)
+                ats = [_ts({"ts": e.get("at")}) for e in mine]
+                if (note is None or status in LANDED) and all(t is not None and t <= horizon for t in ats):
+                    print("quiet %s: [[%s]] (%s) answered its escapes to %s: nothing filed until a new escape"
+                          % (hub, slug, status, fmt(horizon)))
+                    continue
+        left.append((hub, rollouts, mine, shape))
+    if not left:
+        return 0
+    # The pre-check: file_bug's outcome for every hub, in its own order, before the first write
+    refuse_closed(lines, rid)
+    zone()
+    day = mdate(to_ms(span.get("until"), "the span's until"))
+    todo = [(hub, rollouts, mine, shape, "thread-skill-smoke-widen-%s-%s" % (smoke_words(hub), day))
+            for hub, rollouts, mine, shape in left]
+    problems = bug_refusals(lines, rid, vault, [(hub, rollouts, SMOKE_WIDEN_RULE, shape, new_slug)
+                                                for hub, rollouts, _mine, shape, new_slug in todo])
+    if problems:
+        for hub, why in problems:
+            say("smoke-widen: %s: %s" % (hub, why))
+        raise Stop("nothing written", 2)
+    for hub, rollouts, mine, shape, new_slug in todo:
+        slug, filed = file_bug(a, span, rollouts, SMOKE_WIDEN_RULE, shape, new_slug, SMOKE_WIDEN_TITLE % hub,
+                               smoke_why(hub, rows.get(hub, {}), mine, se), None, "cites")
         if filed:
             done(a, "filed %s" % slug)
     return 0
@@ -4512,6 +4780,10 @@ def main(argv):
     sr.add_argument("--span", required=True)
     sr.add_argument("--tasks-dir")
     sr.add_argument("--dry-run", action="store_true")
+    sw = sub.add_parser("smoke-widen")
+    sw.add_argument("--span", required=True)
+    sw.add_argument("--tasks-dir")
+    sw.add_argument("--dry-run", action="store_true")
     sz = sub.add_parser("size-reread")
     sz.add_argument("--span", required=True)
     sz.add_argument("--tasks-dir")
@@ -4555,7 +4827,8 @@ def main(argv):
     sub.add_parser("rung")
     a = p.parse_args(argv)
     verbs = {"span": lambda x: Span(x).run(), "watch": cmd_watch, "raised": cmd_raised, "bug": cmd_bug,
-             "suite-audit": cmd_suite_audit, "slow-return": cmd_slow_return, "size-reread": cmd_size_reread,
+             "suite-audit": cmd_suite_audit, "slow-return": cmd_slow_return, "smoke-widen": cmd_smoke_widen,
+             "size-reread": cmd_size_reread,
              "ledger": cmd_ledger, "attention": cmd_attention, "knobs": cmd_knobs, "decide": cmd_decide,
              "close": cmd_close, "moot": cmd_moot, "rung": cmd_rung}
     if a.verb not in verbs:

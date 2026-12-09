@@ -11818,11 +11818,12 @@ def suite_started(rollout, task, suite, by, runner, state, tasks_dir=None, waite
 
 
 def suite_ended(rollout, task, suite, by, runner, outcome, seconds, tasks_dir=None, scan=True, reraise=(), rc=None,
-                failing=None, timeout=None, step=None, sha=None, waited=None):
+                failing=None, timeout=None, step=None, sha=None, waited=None, selection=None):
     """Record one suite's end (suite-ended): load is load_now(); running mac_running(tasks_dir), and runningWeight while
     the budget admits (p53-4, _suite_weight), only with `scan` (a stop by signal passes scan=False: no vault walk on that
     path, so neither is recorded); rc only an int 0-255 and never on noslot or heat;
-    timeout only on outcome timeout; failing cut to 50 names of 200 characters. Best-effort, as suite_started."""
+    timeout only on outcome timeout; failing cut to 50 names of 200 characters; selection, _selection_from's, as read
+    (p64-8). Best-effort, as suite_started."""
     try:
         if not rollout:
             return False
@@ -11843,6 +11844,8 @@ def suite_ended(rollout, task, suite, by, runner, outcome, seconds, tasks_dir=No
             fields["sha"] = sha
         if waited is not None:
             fields["waited"] = _secs(waited)
+        if selection:
+            fields["selection"] = selection
         if scan and tasks_dir is not None:
             n, room = mac_running(tasks_dir, reraise=reraise, weight=True)
             if n is not None:
@@ -21443,6 +21446,40 @@ def _failing_ids(lines, marker="== verifier:"):
             continue
         _failing_id(line, ids)
     return ids
+
+
+SELECTION_RE = re.compile(r"== selection: (wide|mac|direct|full|only), (\d+) test files, "
+                          r"predicted (?:(\d+(?:\.\d+)?)s|-)(?:, hubs (\S+))?\s*$")
+
+
+def _selection_from(lines, marker="== verifier:"):
+    """The run's selection (p64-8, ADR 0088 d5), {reach, files, predicted, hubs?}, from tests/run.sh's first
+    `== selection:` line inside the verify log's last `== verifier:` ... `== verifier rc` section, _failing_ids' bounds:
+    a heat-stopped pass the Heat hold re-queued, and the Flake check's named re-run and confirming run after the first
+    run's `== verifier rc`, are never read. None when the section holds none or its first does not parse. hubs is cut to
+    8 names of 200 characters (run_record.py's bound). marker=None reads from the first line (verify-slot.py's capture
+    head)."""
+    got, reading, found = None, marker is None, False
+    for line in lines:
+        line = line.rstrip("\n")
+        if marker is not None and line.startswith(marker):
+            got, reading, found = None, True, False   # a later pass: only the last one is read
+            continue
+        if not reading:
+            continue
+        if line.startswith("== verifier rc"):
+            reading = False
+            continue
+        if not found and line.startswith("== selection:"):
+            found = True
+            m = SELECTION_RE.match(line)
+            if m:
+                pred = m.group(3)
+                got = {"reach": m.group(1), "files": int(m.group(2)),
+                       "predicted": None if pred is None else (int(pred) if pred.isdigit() else float(pred))}
+                if m.group(4):
+                    got["hubs"] = [h[:200] for h in m.group(4).split(",") if h][:8]
+    return got
 
 
 def _failing_id(line, ids):

@@ -2,7 +2,7 @@
 
 ## Tests
 
-Verifier: `THREAD_SKIP_SLOW=1 make test-fast`
+Verifier: `THREAD_SKIP_SLOW=1 THREAD_MAC_REACH=1 make test-fast`
 Completion verifier: `make test`
 Named re-run: `bash tests/run.sh --only {tests}`
 Tests: one test file, hermetic: `bash tests/run.sh --only <test file>...`
@@ -19,6 +19,8 @@ what is missing:
 - A new test that lists a directory joins the walkers' `** ALSO` line or an OWN-LISTINGS line (check f).
 - A new test that names a hub (a `HUB` line's path) or a tests/lib helper that does joins that hub's HUB line
   (check i).
+- A new `HUB` line needs a `<hub> SMOKE <test>...` line, the few suites the Mac's verify runs for it: exact paths from
+  its HUB lists, none SLOW (check l, ADR 0088 d2).
 - A new test that names `SKILL.md`, or sources a tests/lib helper that does, joins the tests/fast-tier.map line of each
   SKILL.md it reads, or `FOREIGN-ONLY SKILL.md` when it reads none (check k).
 - A suite whose tests/ci-seconds.tsv macOS CI median reaches 180 s joins the Slow tier with a `SLOW` line, unless a
@@ -28,6 +30,11 @@ what is missing:
   The `Verifier:` above sets `THREAD_SKIP_SLOW=1`, as GitHub's PR check does, so the Mac's verify (Integration and an
   agent's Checkpoint) leaves them out too unless the diff edits one; `make test`, the `Completion verifier:`, master's
   full suite and `make test-fast` without the flag still run them (ADR 0084 d3 and its Decided for you 1).
+
+The `Verifier:` also sets `THREAD_MAC_REACH=1`, so the Mac's verify runs the Mac reach (ADR 0088): a hub's SMOKE list,
+the walkers only when the diff adds or deletes a file, and only what the diff directly needs past a 240 predicted-second
+budget. GitHub's PR check, master's full suite and `make test` keep the full reach. A walker reads the contents of the
+files it lists, so on a content-only diff its check moves to the PR check, a CI round later (ADR 0088 d3's trade-off).
 
 tests/fast-tier.map is itself FULL, so a diff that edits it runs the full suite at both Checkpoints and at
 Integration: edit it only when a check names a missing line.
@@ -69,6 +76,9 @@ check, is another thing).
    - the Slow tier return (reflect.py's slowTier) places each break by its `at` in [until - 28 days, until], wider than
      the week by design; it reads as attributes the map at the break's head, the diff since its last green, the
      checkout's selector as it is now and the checkout's current map, and counts a suite's streaks, never its rows;
+   - the smoke escapes (reflect.py's smokeEscapes) place each check-red line by its ts in [since, until], deduped by
+     sha; they read as attributes the green suite-ended line of that sha from any record at any time, its paired
+     suite-started, and the checkout's map as it is now;
    - the size re-read (grades.py's sizes) places each timed landed episode by its end in one reading of [until - 56
      days, until], each in the newest reading that holds it, and reads as attributes the estimate now, the notes as
      they stand and the size's bug proposal lines, a filing's and a cite's alike (the newest closed one is its horizon);

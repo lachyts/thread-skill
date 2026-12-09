@@ -1258,9 +1258,13 @@ through time, from attention to merged PRs. Terms only — no implementation.
   its **Verify base**, plus a small set that always runs, and the full suite
   whenever a change cannot be placed, less the **Slow tier** where a project
   declares one and its checks leave it out (Thread Skill's do: GitHub's check
-  since p54-1, and its `verifier:`, so both **Checkpoints**, since p54-8). The
-  full suite then runs as the **Completion verifier** and on the default
-  branch's own runs, so a break only the slow tests catch, in code the change
+  since p54-1, and its `verifier:`, so both **Checkpoints**, since p54-8).
+  Thread Skill's Mac verify narrows it further (ADR 0088, p64-8): a change's
+  direct tests, each reached hub's short smoke list and, on an add, the
+  walkers, while GitHub's check keeps the whole reach, and a weekly count of
+  what the Mac let through widens a smoke list. The full suite then runs as
+  the **Completion verifier** and on the default branch's own runs, so a break
+  only the slow tests catch, in code the change
   did not reach, is found there and filed, not at its merge (estate ADR 0009
   d6, ADR 0073). Under a Slow tier, a break only a Slow tier suite catches in
   code the change did reach is found there too, unless the change edits that

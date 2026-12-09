@@ -36,6 +36,19 @@
 # suite and the completion verifier run the Slow tier, and so does --fast without it (a bare `make test-fast`).
 # run.sh unsets it, so no suite or inner run inherits it.
 #
+# The Mac reach (p64-8, ADR 0088). THREAD_MAC_REACH=1 (CLAUDE.md's Verifier:, so the Mac's verify: an agent's
+# Checkpoints and the lead's Integration) makes --fast select the Mac reach, `fast-tier.py select --mac` (plus
+# --skip-slow under THREAD_SKIP_SLOW=1, so its cost leaves out what the Slow tier's filter will): a hub's SMOKE list
+# instead of its HUB list, the walkers only when the diff adds or deletes a file, and the direct tier past the
+# selector's budget (its header holds the rules). --fast --shard and --fast --shard-plan (GitHub's check), full mode
+# and --only ignore it, so they keep the full reach. Empty or unset is off; any other value than 1 exits 2 before any
+# step. run.sh unsets it, so no suite or inner run inherits it. Modes fast, full and only print one
+# `== selection: <mac|direct|wide|full|only>, <K> test files, predicted <S>s[, hubs <h>,...]` line once the run's
+# entries are known, the Slow tier's filter applied: the reach (wide is --fast without the flag, full any full suite),
+# K the test files it runs, S `fast-tier.py cost` of those and the self-tests it runs (`predicted -` when the cost model
+# has none), and the hubs a Mac reach names. The verify's writers record it on suite-ended (ADR 0088 d5); --shard and
+# --shard-plan print none.
+#
 # Hermetic by construction: HOME and the global git config point into a temp dir, so any stray default
 # (reconcile-rollout.py's vault Tasks dir, the Stop hook's ~/.claude/rollout-driver, a git identity) lands in
 # temp instead of the real vault or ~/.claude. PYTHONDONTWRITEBYTECODE keeps __pycache__ out of the tree.
@@ -153,6 +166,9 @@ esac
 # The Slow tier's flag (the header's "The Slow tier"): captured here, then unset below with THREAD_VERIFY_BASE.
 skip_slow=${THREAD_SKIP_SLOW:-}
 case "$skip_slow" in ''|1) ;; *) echo "make test: THREAD_SKIP_SLOW must be 1 or empty, got '$skip_slow'"; exit 2 ;; esac
+# The Mac reach's flag (the header's "The Mac reach"): captured here, then unset below with THREAD_SKIP_SLOW.
+mac_reach=${THREAD_MAC_REACH:-}
+case "$mac_reach" in ''|1) ;; *) echo "make test: THREAD_MAC_REACH must be 1 or empty, got '$mac_reach'"; exit 2 ;; esac
 # The warm's stdlib half (the header's "The bytecode cache"): captured here, then unset below with THREAD_SKIP_SLOW.
 warm_stdlib=${THREAD_TEST_WARM_STDLIB:-1}
 case "$warm_stdlib" in 0|1) ;; *) echo "make test: THREAD_TEST_WARM_STDLIB must be 0, 1 or empty, got '$warm_stdlib'"; exit 2 ;; esac
@@ -220,9 +236,10 @@ unset VERIFY_SLOT_HELD
 verify_base=${THREAD_VERIFY_BASE:-}
 # The lead's verify exports its diff base to the suite it runs (ADR 0062): unset, so no inner verify inherits the outer one's.
 unset THREAD_VERIFY_BASE
-# The Slow tier's flag, captured above: unset, so no suite and no inner `make test-fast` inherits GitHub's or the
-# Verifier's (CLAUDE.md's `THREAD_SKIP_SLOW=1 make test-fast`).
+# The Slow tier's and the Mac reach's flags, captured above: unset, so no suite and no inner `make test-fast` inherits
+# GitHub's or the Verifier's (CLAUDE.md's `THREAD_SKIP_SLOW=1 THREAD_MAC_REACH=1 make test-fast`).
 unset THREAD_SKIP_SLOW
+unset THREAD_MAC_REACH
 # The warm's stdlib knob, captured above: unset, so no suite's inner run inherits a fixture run's 0.
 unset THREAD_TEST_WARM_STDLIB
 # The Mac's own evidence of a stop (reconcile-rollout.py machine_times: kern.boottime, kern.waketime, `pmset -g log`,
@@ -367,17 +384,27 @@ run_sh=(${sh_tests[@]+"${sh_tests[@]}"}); run_node=(${node_tests[@]+"${node_test
 # fast_select: the fast tier's selection (the header's "Modes") into run_sh, run_node and self_tests, the full suite on
 # each fallback, then the Slow tier's filter under THREAD_SKIP_SLOW=1 (the header's "The Slow tier"), which drops each
 # SLOW suite `slow` prints OUT from whatever the selection chose, the full-suite fallbacks included, and names the ones
-# it removed. It prints its `== fast tier` and `== slow tier` lines; --fast --shard-plan sends them to stderr.
+# it removed. It prints its `== fast tier` and `== slow tier` lines; --fast --shard-plan sends them to stderr. In mode
+# fast under THREAD_MAC_REACH=1 it selects the Mac reach (the header's "The Mac reach"); sel_reach and sel_hubs keep
+# what the `== selection:` line prints.
+sel_reach=$mode; sel_hubs=-
 fast_select() {
-  sel=$(python3 tests/lib/fast-tier.py select ${verify_base:+--base "$verify_base"}); src=$?
+  mac_args=()
+  if [ "$mode" = fast ] && [ "$mac_reach" = 1 ]; then
+    mac_args=(--mac); [ "$skip_slow" = 1 ] && mac_args+=(--skip-slow)
+  fi
+  sel=$(python3 tests/lib/fast-tier.py select ${verify_base:+--base "$verify_base"} ${mac_args[@]+"${mac_args[@]}"}); src=$?
   head=${sel%%"$nl"*}; picked=""; case "$sel" in *"$nl"*) picked=${sel#*"$nl"} ;; esac
   kind=${head%%"$tab"*}
+  sel_reach=full
   if [ "$src" -ne 0 ]; then
     echo "== fast tier: full suite (selector failed (rc $src))"
   elif [ "$kind" = FULL ] && [ "$head" != FULL ]; then
     echo "== fast tier: full suite (${head#FULL"$tab"})"
   elif [ "$kind" = FAST ]; then
-    IFS=$tab read -r _ fbase fsource fcount <<< "$head"
+    freach=; fhubs=
+    IFS=$tab read -r _ fbase fsource fcount freach _ fhubs <<< "$head"
+    sel_reach=${freach:-wide}; sel_hubs=${fhubs:--}
     keep "$picked"
     case "$nl$picked$nl" in *"$nl@merge-task-self-tests$nl"*) self_tests=1 ;; *) self_tests=0 ;; esac
     k=$(( ${#run_sh[@]} + ${#run_node[@]} ))
@@ -493,6 +520,18 @@ elif [ "$mode" = shard ]; then
     for t in ${run_sh[@]+"${run_sh[@]}"} ${run_node[@]+"${run_node[@]}"}; do echo "   $t"; done
   fi
 fi
+
+# The selection line (the header's "The Mac reach"), in modes fast, full and only: what this run runs, its reach and
+# its predicted seconds, which the verify's writers record (ADR 0088 d5).
+case "$mode" in
+  fast|full|only)
+    sel_self=(); [ "$self_tests" = 1 ] && sel_self=(@merge-task-self-tests)
+    sel_cost=$(printf '%s\n' ${sel_self[@]+"${sel_self[@]}"} ${run_sh[@]+"${run_sh[@]}"} ${run_node[@]+"${run_node[@]}"} \
+      | python3 tests/lib/fast-tier.py cost 2>/dev/null) || sel_cost=-
+    case "$sel_cost" in ''|*[!0-9]*) sel_pred="predicted -" ;; *) sel_pred="predicted ${sel_cost}s" ;; esac
+    sel_tail=""; case "$sel_reach" in mac|direct) [ "$sel_hubs" = - ] || sel_tail=", hubs $sel_hubs" ;; esac
+    echo "== selection: $sel_reach, $(( ${#run_sh[@]} + ${#run_node[@]} )) test files, $sel_pred$sel_tail" ;;
+esac
 
 # One pool (p64-5, the header's "Capped" and "Reporting"): independent entries (the self-tests, each shell suite and each
 # node file, each building under its own mktemp) run concurrently, at most $max_jobs at a time, spawned in the pool's

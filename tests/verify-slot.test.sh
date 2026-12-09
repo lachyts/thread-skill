@@ -24,7 +24,9 @@
 #   VR8 a bounded slot wait that runs out in a task tree (p32-1): 76, never run, no line, never an unslotted run
 #   VR9 a TERM while a task tree's `run` with no --slots resolves its slot count (p34-1): 76, no line, the slot free
 #   VR9b the same TERM landed between the resolver child's fork and its kill-and-reap (p37-6): the child still reaped
-#   VR9c a second TERM run by the kill-and-reap's own block (p37-6): the child still reaped.
+#   VR9c a second TERM run by the kill-and-reap's own block (p37-6): the child still reaped.   VR10 a run's
+#   `== selection:` line on its ended line, green and red (p64-8, ADR 0088 d5); VR1's ended line carries the clean
+#   tree's sha and VR5's dirty one none, so a Mac verify joins its PR check by sha.
 # Structural, never a stopwatch (p22-1): holders hold until a `.go` file appears; every wait is a `within <s>` poll
 # whose bound (60 to 300 s) only slows a real failure; a pid is "alive" only when `kill -0` succeeds AND its `ps`
 # state is not Z (an unreaped zombie runs nothing). Every background pid is recorded and stopped only by that pid.
@@ -450,6 +452,7 @@ ok "$(recq '[L[0]["task"], L[0]["by"], L[0]["runner"], L[0]["sha"], L[0]["dirty"
   "[\"t1\",\"task\",\"agent\",\"$HEAD1\",false,3,true,false]" "VR1: started: task t1, by task, runner agent, the tree's sha, clean, the load, the running count"
 ok "$(recq '[L[1]["suite"] == L[0]["suite"], L[1]["outcome"], L[1]["rc"], L[1]["failing"], isinstance(L[1]["seconds"], (int, float)), len(L[1]["load"]), "running" in L[1]]')" \
   '[true,"red",1,["tests/a.py::t"],true,3,true]' "VR1: ended: the same suite, red, rc 1, the printed failing id, its seconds, the load and the count"
+ok "$(recq '[L[1].get("sha"), "selection" in L[1]]')" "[\"$HEAD1\",false]" "VR1: … the clean tree's sha, and no selection when none was printed"
 
 : > "$VEV/r1.jsonl"
 vrun "$TREE" "$D/vr2.out" "$D/vr2.err" --priority -- sh -c 'exit 0'
@@ -485,11 +488,19 @@ ok "$(recq 'len(L)')" 0 "VR4: neither writes a record"
 printf 'a changed\n' > "$TREE/a.txt"
 vrun "$TREE" "$D/vr5.out" "$D/vr5.err" -- sh -c 'exit 0'
 ok "$(recq '[L[0]["dirty"], len(L[0].get("diff", "")), all(c in "0123456789abcdef" for c in L[0].get("diff", "x"))]')" '[true,12,true]' "VR5: a dirty tree: dirty true and a 12-hex diff"
+ok "$(recq '"sha" in L[1]')" false "VR5: … and its ended line carries no sha"
 git -C "$TREE" checkout -q -- a.txt
 
 : > "$VEV/r1.jsonl"
 vrun "$TREE" "$D/vr6.out" "$D/vr6.err" -- sh -c 'echo "FAILED tests/never.py::x"; exit 0'
 ok "$(recq '[L[1]["outcome"], L[1]["rc"], "failing" in L[1]]')" '["green",0,false]' "VR6: a green run carries no failing"
+
+: > "$VEV/r1.jsonl"
+vrun "$TREE" "$D/vr10.out" "$D/vr10.err" -- sh -c 'echo "== selection: mac, 3 test files, predicted 120s, hubs a.py"; exit 0'
+vrun "$TREE" "$D/vr10b.out" "$D/vr10b.err" -- sh -c 'echo "== selection: direct, 1 test files, predicted -"; echo "FAILED tests/a.py::t"; exit 1'
+ok "$(recq '[[d["outcome"], d["selection"]] for d in L if d["kind"] == "suite-ended"]')" \
+  '[["green",{"reach":"mac","files":3,"predicted":120,"hubs":["a.py"]}],["red",{"reach":"direct","files":1,"predicted":null}]]' \
+  "VR10: the run's selection on its ended line, green and red"
 
 # VR7: the stop lands inside suite-started's vault walk (the running count), with the slot held: a TaskStop or a hard
 # pause there must end the run, never be swallowed by the walk's best-effort count and run the suite green.

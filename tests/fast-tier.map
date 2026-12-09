@@ -2,7 +2,8 @@
 # (its docstring holds the reach rules); `bash tests/run.sh --fast` (`make test-fast`) runs what it selects, and every
 # run checks it (`fast-tier.py check`).
 #
-# A line is `<pattern> [FULL | NONE | HUB <entry>... | ALSO <entry>... | <entry>...]`; `#` starts a comment.
+# A line is `<pattern> [FULL | NONE | HUB <entry>... | SMOKE <test>... | ALSO <entry>... | <entry>...]`; `#` starts a
+# comment.
 #   - A bare pattern places the path and leaves the result to its reach.
 #   - An entry is a collected test path, a glob over collected tests, or @merge-task-self-tests.
 #   - Every line that matches a path counts. A matching line that is not ALSO places the path; any FULL is the full
@@ -10,6 +11,11 @@
 #     never count as reach. A path placed only by NONE lines selects only the ALSO entries of its lines (the walkers).
 #   - A HUB line declares a hub: an exact path, its suites listed on it (several lines add up). A path that reaches it
 #     adds its suites and the reach ends there; check (i) keeps the list whole.
+#   - A SMOKE line gives a hub's smoke list (ADR 0088 d2): exact collected test paths from its HUB lists, none SLOW
+#     (check (l), which also asks one of every hub). The Mac's verify (`--mac`, CLAUDE.md's Verifier:) runs a hub's
+#     SMOKE list where the PR check, master and completion run its HUB list, and runs the ALSO entries (the walkers)
+#     only when the diff adds or deletes a file. A walker reads the contents of what it lists too, so on a
+#     content-only diff its check moves to the PR check (ADR 0088 d3's trade-off). A SMOKE line places nothing.
 #   - The same pattern may repeat on several lines.
 # Patterns are repo-relative and matched segment by segment, fnmatchcase on each segment, so `*`, `?` and `[...]`
 # never cross a `/`; a whole `**` segment matches zero or more segments.
@@ -122,6 +128,12 @@ Makefile FULL
 .gitignore FULL
 
 # ---- HUB: named by most suites, so their reach ends here (rule (3)'s HUB case; check (i) keeps each list whole) ----
+# Each hub's SMOKE line: the few suites the Mac's verify runs for it (ADR 0088 d2; check (l)).
+skills/execute/scripts/reconcile-rollout.py SMOKE skills/execute/tests/reconcile-rollout.test.sh skills/execute/tests/note-save.test.sh tests/contracts/execute-run-record.test.mjs tests/contracts/run-record-writers.test.mjs skills/execute/tests/task-engine.test.mjs
+skills/execute/scripts/lead-integrate.py SMOKE skills/execute/tests/lead-integrate-call.test.sh skills/execute/tests/integration-inputs.test.sh tests/verify-slot-own.test.sh
+skills/_shared/scripts/run_record.py SMOKE tests/run-record.test.mjs tests/contracts/run-record-writers.test.mjs tests/contracts/run-record-hermetic.test.mjs tests/contracts/execute-run-record.test.mjs
+skills/execute/scripts/verify-slot.py SMOKE tests/verify-slot.test.sh tests/verify-slot-wait.test.sh tests/contracts/verify-slot-hermetic.test.mjs
+skills/_shared/scripts/rollout-settings.py SMOKE tests/rollout-settings.test.mjs tests/rollout-settings-declare.test.mjs
 skills/execute/scripts/reconcile-rollout.py HUB skills/execute/tests/reconcile-rollout*.test.sh skills/execute/tests/integration-inputs.test.sh skills/execute/tests/note-save.test.sh
 skills/execute/scripts/reconcile-rollout.py HUB skills/execute/tests/prompt-invariants.test.mjs skills/execute/tests/room-stop.test.mjs skills/execute/tests/task-engine.test.mjs
 skills/execute/scripts/reconcile-rollout.py HUB tests/contracts/approved-queue.test.mjs tests/contracts/away-state.test.mjs tests/contracts/cap-promise.test.mjs tests/contracts/capacity-state.test.mjs

@@ -1446,6 +1446,7 @@ def _parse_run(argv):
 RECONCILE_PY = os.path.join(os.path.dirname(SCRIPT), "reconcile-rollout.py")
 WORKTREES = (".claude", "worktrees")
 CAPTURE_TAIL = 16 * 1024 * 1024   # the bytes of an agent suite's output its failing names are read from
+SELECTION_HEAD = 1024 * 1024      # the bytes of an agent suite's output its `== selection:` line is read from (p64-8)
 DRAIN_FOR = 1.0                   # seconds the pump drains what is ready once the guard exits; never waits for EOF
 
 
@@ -1665,6 +1666,18 @@ def _failing_from(rr, capture):
         return None
 
 
+def _selection_head(rr, capture):
+    """The run's selection (reconcile-rollout.py _selection_from, from the first line) in the first SELECTION_HEAD bytes
+    of an agent suite's captured output: tests/run.sh prints it before any suite's output, which the CAPTURE_TAIL read
+    may start past. None when there is none or nothing could be read."""
+    try:
+        capture.flush()
+        capture.seek(0)
+        return rr._selection_from(capture.read(SELECTION_HEAD).decode("utf-8", "replace").splitlines(), marker=None)
+    except (OSError, ValueError):
+        return None
+
+
 def _heat_run_ended(rr, owner, slot, suite, by, t0, written):
     """A heat-stopped run in a task tree (contract items 7 and 8): its slot released (a close), then, when its started
     line landed, its suite ended heat, no verdict and no rc, so the record never holds a slot. The caller holds stops
@@ -1681,7 +1694,9 @@ def _run_recorded(slots, prio, cmd, owner, wait=RUN_SLOT_WAIT):
     captured through a pump for the failing names. The tree's state is read before the slot wait; the load and the
     running count after it, so suite-started (that vault walk included) is written with the slot held, before the
     command starts. suite-ended is written once the slot is released, so its walk and the failing names never hold one;
-    a stop by signal skips the vault scan and the capture. A heat stop ends its run's suite heat, with stops held for the
+    a run with a verdict (green, red, unrun) also records the run's selection from the capture's head and, on a clean
+    tree, the tree's sha, so the weekly escape count joins it to its PR check (p64-8, ADR 0088 d5 and d6); a stop by
+    signal skips the vault scan and the capture. A heat stop ends its run's suite heat, with stops held for the
     write, and the restart once the Mac cools is a suite of its own. Recording never changes the rc, nor swallows a
     stop: one in that walk, or after the started line and before the spawn, is no verdict (76, as cmd_run's), and the
     latter's suite ends stopped with no rc (the suite never ran). A slot wait that runs out (p32-1) writes no line."""
@@ -1783,7 +1798,10 @@ def _run_recorded(slots, prio, cmd, owner, wait=RUN_SLOT_WAIT):
             else:
                 outcome = "green" if rc == 0 else "unrun" if rc == 127 else "red"
                 failing = _failing_from(rr, capture) if outcome == "red" and capture is not None else None
-                rr.suite_ended(*common, outcome, seconds, tasks_dir=owner["tasks_dir"], rc=rc, failing=failing)
+                selection = _selection_head(rr, capture) if capture is not None else None
+                sha = state.get("sha") if state.get("sha") and not state.get("dirty") else None
+                rr.suite_ended(*common, outcome, seconds, tasks_dir=owner["tasks_dir"], rc=rc, failing=failing,
+                               sha=sha, selection=selection)
     except _Signalled:
         pass   # a stop after the suite ended: the recording is abandoned and the exit stays the suite's rc
     except Exception:

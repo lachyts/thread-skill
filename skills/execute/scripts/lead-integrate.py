@@ -294,6 +294,25 @@ Subcommands:
       taking the already-merged path) is never written twice. Prints one JSON line ({written, why, rollout, task,
       jobs}); exit 0 always (2 on usage). Recording never changes merge-task's exit.
 
+  check-red --repo R --pr N --head SHA [--tasks-dir T] [--gh-bin GH]
+      The escape count's evidence (p64-8, ADR 0088 d6): merge-task.sh calls it on its genuine-red path, just before its
+      exit 1. As ci-headroom, it stops with origin no github.com remote, and finds the task note whose `pr:` names N
+      (none, or one naming no rollout: nothing read or written), through the opening the two share (_required_checks).
+      It reads `gh pr checks N --required` once (the plain table: a row whose state is `fail` and whose link names an
+      Actions job). A red check that is a roll-up at --head (shards' shape, in any workflow file there: it runs no
+      tests, so its own log names no suite) is read through the jobs it needs, as ci-headroom reads one (_check_jobs):
+      its run once, `gh run view <run> --json jobs,workflowName` (at most CI_MAX_RUNS runs), and it stands for the
+      jobs it needs whose conclusion is not success or skipped (the shards that failed, were cut or were cancelled).
+      Any other red check stands for itself, and so does a roll-up whose run was not read, whose needed jobs are not
+      all proven (_stands_for), or none of whose needed jobs failed. Then the logs of the first CHECK_RED_MAX_JOBS of
+      those jobs (each job once, in the table's order), each through `gh api repos/<o>/<r>/actions/jobs/<id>/logs` into
+      an anonymous temp file kept through reconcile's _log_tail (MASTER_LOG_MAX_BYTES) and named through _job_suites,
+      as the master-runs reading names a red job's suites; an unread log gives `<job> (log unreadable: HTTP n)`, and a
+      job past the cap `<job> (log not read)`. Each gh call is cut at CI_GH_TIMEOUT seconds. One check-red line (the
+      module docstring's check-red: repo, pr, sha --head, failing, runs: the red checks' runs) in the task's rollout
+      record; no red Actions row writes none. Prints one JSON line ({written, why, rollout, task, failing}); exit 0
+      always (2 on usage).
+
   shards --repo R --head SHA (--check NAME... | --jobs FILE --job-id ID... [--whole])
       A required check read through the jobs it stands for (p54-11, ADR 0084 Decided for you 12; merge-task.sh's
       reader). A roll-up check is a required check whose workflow job, in a file under .github/workflows/ at --head
@@ -476,7 +495,7 @@ securityCheck.script) first ask
 engine-snapshot.py's guard_task() for the rollout the note's `rollout:` names, loaded from this tree, before any git
 call; a rollout stamped with another usable snapshot than this plugin root, or a live one whose snapshot is
 unusable, prints its `engine-snapshot: ` line and nothing else: re-run from the root it names; inputs, plan, verify,
-mac, push, undo, base-moved, ci-headroom, shards and stamp are exempt), 8 retryable (prepare's fetch failed twice; revert's fetch, push, gh read
+mac, push, undo, base-moved, ci-headroom, check-red, shards and stamp are exempt), 8 retryable (prepare's fetch failed twice; revert's fetch, push, gh read
 or PR create), 75 verify got no verify slot in time (O.rc `noslot`),
 76 verify's Heat hold outlasted the slot wait (O.rc `heat`). Stdlib only; `Note` and `_stamp` come from
 reconcile-rollout.py (importlib), and every git and child process runs with git's repo-local variables
@@ -1425,7 +1444,8 @@ def _suite_end(rec, rc, result, log_path, args):
     ran), with its wait; else only after a started line landed: heat on a heat stop (`ended` heat-stop: no verdict, no
     rc, its step), stopped on a signal (no vault scan, no log read), green on the verifier's rc 0, timeout at the
     deadline (its --timeout and step), unrun when the env_bootstrap failed, red otherwise; failing read from the log
-    (from `== verifier:` on) on red or timeout. Never raises."""
+    (from `== verifier:` on) on red or timeout, and the run's selection (rr._selection_from, the same section, so a
+    Flake check's later runs are never read; p64-8) on all four. Never raises."""
     try:
         ended = result.get("ended")
         common = (rec["rollout"], rec["task"], rec["suite"], rec["by"], "lead")
@@ -1460,6 +1480,11 @@ def _suite_end(rec, rc, result, log_path, args):
                     extra["failing"] = rr._failing_ids(f)
             except OSError:
                 pass
+        try:
+            with open(log_path, encoding="utf-8", errors="replace") as f:
+                extra["selection"] = rr._selection_from(f)
+        except OSError:
+            pass
         rr.suite_ended(*common, outcome, seconds, tasks_dir=rec["tasks_dir"], **extra)
     except Exception:  # noqa: BLE001 — recording never changes verify's result
         pass
@@ -2243,6 +2268,59 @@ def _job_seconds(job):
     return int((b - a).total_seconds())
 
 
+def _required_checks(repo, args, out):
+    """ci-headroom's and check-red's one opening (the module docstring's two commands): the PR's owner/repo from
+    origin, the task note whose `pr:` names --pr and that note's rollout, then one bounded `gh pr checks N --required`
+    read (the plain table off a TTY: name, state, elapsed, link, description). (owner/repo, rollout, task, gh's rc,
+    [(check, state, run id, job id)] of each Actions row, the table's order), or None once out's `why` says why it
+    stopped: no GitHub origin (before the vault walk: with no owner/repo, any repo's PR URL of this number would match),
+    no note, or a note naming no rollout (no gh call)."""
+    url = out_of(git(repo, "remote", "get-url", "origin"))
+    m = re.search(r"github\.com[:/]+([^/\s]+/[^/\s]+?)(?:\.git)?/*$", url)
+    owner_repo = m.group(1) if m else ""
+    if not owner_repo:
+        out["why"] = "no GitHub origin"
+        return None
+    tasks_dir = Path(os.path.expanduser(args.tasks_dir)) if args.tasks_dir else rr.DEFAULT_TASKS_DIR
+    path = _pr_index(tasks_dir, owner_repo).get(str(args.pr))
+    note = rr.Note(Path(path)) if path else None
+    rollout = rr._note_rollout(note) if note is not None else None
+    if not rollout:
+        out["why"] = (f"no task note's pr: names #{args.pr}" if note is None
+                      else f"{Path(path).stem} names no rollout")
+        return None
+    task = Path(path).stem.lower()
+    out.update(rollout=rollout.lower(), task=task)
+    rc, table = _gh(args.gh_bin, "pr", "checks", str(args.pr), "-R", owner_repo, "--required")
+    rows = []
+    for line in table.splitlines():
+        cols = line.split("\t")
+        link = JOB_LINK_RE.search(cols[3]) if len(cols) > 3 else None
+        if cols[0].strip() and link:
+            rows.append((cols[0].strip(), cols[1].strip(), int(link.group(1)), int(link.group(2))))
+    return owner_repo, rollout, task, rc, rows
+
+
+def _check_jobs(workflows, wf_name, check, run_jobs, job_id):
+    """How one required check maps to the jobs that decide it, ci-headroom's and check-red's one reading (p54-11): in
+    the first workflow file the run ran (its workflowName or path; any file when it names none) holding a job that
+    `_job_matches` the check, (that job, pairs, complete). pairs is None when the check is no roll-up there (it stands
+    for itself), else `_stands_for`'s [(run job, workflow job)] of the jobs it needs, and complete whether they are
+    proven. (None, None, True) when no file holds a matching job."""
+    for name, wpath, wjobs in workflows or []:
+        if wf_name and wf_name not in (name, wpath):
+            continue
+        hit = next((j for j in wjobs if _job_matches(j, check)), None)
+        if hit is None:
+            continue
+        roll = _rollup(wjobs, check)
+        if roll is None:
+            return hit, None, True
+        pairs, complete = _stands_for(wjobs, roll, run_jobs, job_id)
+        return hit, pairs, complete
+    return None, None, True
+
+
 def cmd_ci_headroom(args):
     """merge-task.sh's CI headroom record (ADR 0073 d5): one ci-headroom line per required Actions job of a merged PR in
     its task's rollout record (the module docstring's ci-headroom), a roll-up check's read from the slowest of the jobs
@@ -2250,31 +2328,12 @@ def cmd_ci_headroom(args):
     repo = Path(os.path.expanduser(args.repo))
     out = {"written": 0, "why": "", "jobs": []}
     try:
-        url = out_of(git(repo, "remote", "get-url", "origin"))
-        m = re.search(r"github\.com[:/]+([^/\s]+/[^/\s]+?)(?:\.git)?/*$", url)
-        owner_repo = m.group(1) if m else ""
-        if not owner_repo:   # before the vault walk: with no owner/repo, any repo's PR URL of this number would match
-            out["why"] = "no GitHub origin"
+        got = _required_checks(repo, args, out)
+        if got is None:
             print(json.dumps(out))
             return 0
-        tasks_dir = Path(os.path.expanduser(args.tasks_dir)) if args.tasks_dir else rr.DEFAULT_TASKS_DIR
-        path = _pr_index(tasks_dir, owner_repo).get(str(args.pr))
-        note = rr.Note(Path(path)) if path else None
-        rollout = rr._note_rollout(note) if note is not None else None
-        if not rollout:
-            out["why"] = (f"no task note's pr: names #{args.pr}" if note is None
-                          else f"{Path(path).stem} names no rollout")
-            print(json.dumps(out))
-            return 0
-        task = Path(path).stem.lower()
-        out.update(rollout=rollout.lower(), task=task)
-        rc, table = _gh(args.gh_bin, "pr", "checks", str(args.pr), "-R", owner_repo, "--required")
-        rows = []   # (check name, run id, job id): gh's table off a TTY is name, state, elapsed, link, description
-        for line in table.splitlines():
-            cols = line.split("\t")
-            link = JOB_LINK_RE.search(cols[3]) if len(cols) > 3 else None
-            if cols[0].strip() and link:
-                rows.append((cols[0].strip(), int(link.group(1)), int(link.group(2))))
+        owner_repo, rollout, task, rc, checks = got
+        rows = [(c, r, j) for c, _state, r, j in checks]   # (check name, run id, job id)
         if not rows:
             out["why"] = f"no required Actions job read (gh pr checks rc {rc})"
             print(json.dumps(out))
@@ -2317,21 +2376,12 @@ def cmd_ci_headroom(args):
             job = next((j for j in jobs if j.get("databaseId") == job_id), None) or \
                 next((j for j in jobs if j.get("name") == check), None) or {}
             wf_name = run.get("workflowName")
-            limit, source, roll = None, "unread", None
-            for name, wpath, wjobs in workflows or []:
-                if wf_name and wf_name not in (name, wpath):
-                    continue
-                hit = next((j for j in wjobs if _job_matches(j, check)), None)
-                if hit is not None:
-                    limit, source = _job_limit(hit)
-                    rj = _rollup(wjobs, check)
-                    roll = (rj, wjobs) if rj is not None else None
-                    break
+            hit, pairs, complete = _check_jobs(workflows, wf_name, check, jobs, job_id)
+            limit, source = _job_limit(hit) if hit is not None else (None, "unread")
             seconds, conclusion, shard = _job_seconds(job), job.get("conclusion"), None
-            if roll is not None:
+            if pairs is not None:
                 # A roll-up check stands for the jobs it needs (p54-11): its line is the slowest of those jobs and itself,
                 # against that job's own limit; nothing proven of them (one maps to no run job) reads unread.
-                pairs, complete = _stands_for(roll[1], roll[0], jobs, job_id)
                 if not complete:
                     seconds, limit, source = None, None, "unread"
                 else:
@@ -2358,6 +2408,95 @@ def cmd_ci_headroom(args):
         if unread:
             out["why"] = (f"{len(unread)} required job(s) of an unread run not recorded, left for a re-run: "
                           + "; ".join(unread))
+    except Exception as e:  # noqa: BLE001 — recording never changes merge-task's exit
+        out["why"] = f"{type(e).__name__}: {e}"
+    print(json.dumps(out))
+    return 0
+
+
+# ---- check-red: the suites a genuine red at merge names (p64-8, ADR 0088 d6) -----------------------------------------
+
+# failed jobs whose logs one check-red reads: with CI_MAX_RUNS run reads, the worst case is 11 calls of CI_GH_TIMEOUT
+CHECK_RED_MAX_JOBS = 6
+
+
+def _red_job_suites(gh_bin, owner_repo, name, job_id):
+    """The suites one failed job's log names (rr._job_suites over its kept tail), or its one `(log unreadable)` name."""
+    with tempfile.TemporaryFile() as fh:
+        rc, code, _out, _err = rr._master_gh(gh_bin, ["api", f"repos/{owner_repo}/actions/jobs/{job_id}/logs"],
+                                             CI_GH_TIMEOUT, out=fh)
+        if rc != 0:
+            why = f"HTTP {code}" if code else ("gh timed out" if rc == "timeout" else f"gh rc {rc}")
+            return [f"{name} (log unreadable: {why})"]
+        fh.flush()
+        text, _cut = rr._log_tail(fh, rr.MASTER_LOG_MAX_BYTES)
+    return rr._job_suites(text, name)
+
+
+def _red_jobs(gh_bin, repo, owner_repo, head, rows):
+    """[(job name, job id)] whose logs name the red required checks' suites, each job once, in the table's order (the
+    module docstring's check-red). A check that is a roll-up at head (_rollup, any workflow file) has its run read
+    once (`gh run view <run> --json jobs,workflowName`, at most CI_MAX_RUNS runs) and stands, through _check_jobs, for
+    the jobs it needs that did not pass (a conclusion outside SHARDS_NEUTRAL): a roll-up runs no tests, so its own log
+    names none. Any other check stands for itself, and so does a roll-up whose run was not read, whose needed jobs are
+    not proven, or none of whose needed jobs failed."""
+    workflows = _workflows(repo, [head]) or []
+    rolls = {c for c, _r, _j in rows if any(_rollup(wjobs, c) is not None for _n, _p, wjobs in workflows)}
+    runs = {}
+    for run_id in sorted({r for c, r, _j in rows if c in rolls})[:CI_MAX_RUNS]:
+        rc, text = _gh(gh_bin, "run", "view", str(run_id), "-R", owner_repo, "--json", "jobs,workflowName")
+        try:
+            run = json.loads(text) if rc == 0 else None
+        except ValueError:
+            run = None
+        if isinstance(run, dict):
+            runs[run_id] = run
+    out, seen = [], set()
+    for check, run_id, job_id in rows:
+        stands, run = [(check, job_id)], runs.get(run_id) if check in rolls else None
+        if run is not None:
+            jobs = [j for j in run.get("jobs") or [] if isinstance(j, dict)]
+            _hit, pairs, complete = _check_jobs(workflows, run.get("workflowName"), check, jobs, job_id)
+            red = [(str(rj.get("name")), rj["databaseId"]) for rj, _wj in pairs or []
+                   if isinstance(rj.get("databaseId"), int)
+                   and str(rj.get("conclusion") or rj.get("status") or "-").lower() not in SHARDS_NEUTRAL]
+            if complete and red:
+                stands = red
+        for name, jid in stands:
+            if jid not in seen:
+                seen.add(jid)
+                out.append((name, jid))
+    return out
+
+
+def cmd_check_red(args):
+    """merge-task.sh's genuine-red record (the module docstring's check-red): one check-red line naming the suites the
+    PR's failed required Actions jobs name (a roll-up's, the jobs it needs that failed), in its task's rollout record.
+    Prints one JSON line; exit 0 always."""
+    repo = Path(os.path.expanduser(args.repo))
+    out = {"written": 0, "why": "", "failing": []}
+    try:
+        got = _required_checks(repo, args, out)
+        if got is None:
+            print(json.dumps(out))
+            return 0
+        owner_repo, rollout, task, rc, checks = got
+        rows = [(c, r, j) for c, state, r, j in checks if state == "fail"]   # (check name, run id, job id)
+        if not rows:
+            out["why"] = f"no red required Actions job read (gh pr checks rc {rc})"
+            print(json.dumps(out))
+            return 0
+        failing = []
+        for i, (name, job_id) in enumerate(_red_jobs(args.gh_bin, repo, owner_repo, args.head, rows)):
+            failing += (_red_job_suites(args.gh_bin, owner_repo, name, job_id) if i < CHECK_RED_MAX_JOBS
+                        else [f"{name} (log not read)"])
+        run_record = rr._run_record()
+        failing = sorted({f[:run_record.FAILING_NAME] for f in failing})[:run_record.MAX_FAILING]
+        fields = {"repo": owner_repo, "pr": args.pr, "sha": args.head, "failing": failing,
+                  "runs": sorted({r for _n, r, _j in rows})[:run_record.MAX_CHECK_RED_RUNS]}
+        if rr._event(rollout, "check-red", task, fields):
+            out["written"] = 1
+        out["failing"] = failing
     except Exception as e:  # noqa: BLE001 — recording never changes merge-task's exit
         out["why"] = f"{type(e).__name__}: {e}"
     print(json.dumps(out))
@@ -4216,6 +4355,14 @@ def main(argv=None):
     ch.add_argument("--tasks-dir", default=None, help="the vault's task notes (default: reconcile's DEFAULT_TASKS_DIR)")
     ch.add_argument("--gh-bin", default="gh")
 
+    cr = sub.add_parser("check-red", help="record the suites a PR's red required checks name at merge (p64-8, ADR 0088 "
+                        "d6): exit 0 always")
+    cr.add_argument("--repo", required=True)
+    cr.add_argument("--pr", required=True, type=_pr_number, help="the PR whose required checks went red")
+    cr.add_argument("--head", required=True, type=_sha, help="the PR head the checks ran on")
+    cr.add_argument("--tasks-dir", default=None, help="the vault's task notes (default: reconcile's DEFAULT_TASKS_DIR)")
+    cr.add_argument("--gh-bin", default="gh")
+
     sh = sub.add_parser("shards", help="a required check read through the jobs it stands for (p54-11): which checks "
                         "are roll-ups at the head (--check), or what a run's required job ids stand for (--jobs)")
     sh.add_argument("--repo", required=True)
@@ -4314,6 +4461,8 @@ def main(argv=None):
             return cmd_base_moved(args)
         if args.cmd == "ci-headroom":
             return cmd_ci_headroom(args)
+        if args.cmd == "check-red":
+            return cmd_check_red(args)
         if args.cmd == "shards":
             return cmd_shards(args)
         handler = {"prepare": cmd_prepare, "mac": cmd_mac, "push": cmd_push, "undo": cmd_undo, "inputs": cmd_inputs, "call": cmd_call,

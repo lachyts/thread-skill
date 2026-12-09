@@ -500,6 +500,36 @@ test('the human acts (p21-2): answer-recorded, gate-signed, handed-back and race
   assert.deepEqual(all.slice(10).map((l) => [l.mark, l.by]), [['RACE', 'resume'], ['UNVERIFIED', 'hand-back'], ['RACE', 'auto-retry']])
 })
 
+test('p64-8 (ADR 0088 d5, d6): suite-ended carries a selection and check-red lands; each refused out of its shape', (t) => {
+  const home = tmpHome(t)
+  const ENDED = { suite: 's-0123456789abcdef', by: 'task', runner: 'agent', outcome: 'green', seconds: 3 }
+  const SEL = { reach: 'mac', files: 3, predicted: 120.5, hubs: ['skills/a.py'] }
+  const RED = { repo: 'o/r', pr: 5, sha: 'a'.repeat(40), failing: ['tests/a.test.sh'] }
+  const GOOD = [['suite-ended', { ...ENDED, selection: SEL }],
+    ['suite-ended', { ...ENDED, selection: { reach: 'wide', files: 0, predicted: null } }],
+    ['check-red', RED], ['check-red', { ...RED, runs: [7, 8] }]]
+  for (const [kind, fields] of GOOD) {
+    emitOk(home, ['--rollout', 'r', '--task', 'ta', '--kind', kind, '--json', JSON.stringify(fields)], { env: EV(home) })
+  }
+  assert.deepEqual(lines(path.join(ev(home), 'r.jsonl')).map((l) => l.selection ?? [l.sha, l.runs]),
+    [SEL, { reach: 'wide', files: 0, predicted: null }, [RED.sha, undefined], [RED.sha, [7, 8]]], 'each line reads back as written')
+  const { pr: _pr, ...noPr } = RED
+  const BAD = [
+    ['reach wild', 'suite-ended', 'selection', { ...ENDED, selection: { ...SEL, reach: 'wild' } }],
+    ['files negative', 'suite-ended', 'selection', { ...ENDED, selection: { ...SEL, files: -1 } }],
+    ['9 hubs', 'suite-ended', 'selection', { ...ENDED, selection: { ...SEL, hubs: Array.from({ length: 9 }, (_, i) => `h${i}`) } }],
+    ['a short sha', 'check-red', 'sha', { ...RED, sha: 'abcdef0' }],
+    ['51 failing', 'check-red', 'failing', { ...RED, failing: Array.from({ length: 51 }, (_, i) => `t${i}`) }],
+    ['no pr', 'check-red', 'pr', noPr],
+  ]
+  for (const [label, kind, key, fields] of BAD) {
+    const r = cli(home, ['emit', '--rollout', 'r', '--task', 'ta', '--kind', kind, '--json', JSON.stringify(fields)], { env: EV(home) })
+    assert.equal(r.status, 2, `${label}: ${r.stderr}`)
+    assert.match(r.stderr, new RegExp(`^run_record: refused: \\S.*${key}.*\\n$`), label)
+  }
+  assert.equal(lines(path.join(ev(home), 'r.jsonl')).length, GOOD.length, 'no refused line was written')
+})
+
 test('flake and suite-timeout (p29-9, ADR 0050/0051): valid emits, with and without their optional fields', (t) => {
   const home = tmpHome(t)
   const emit = (kind, f) => emitOk(home, ['--rollout', 'r', '--task', 't', '--kind', kind, '--json', JSON.stringify(f)], { env: EV(home) })

@@ -6,7 +6,8 @@
 # none; a re-run on the already-merged path writes no second line, but fills the jobs of a run gh could not read; a PR
 # no task note names writes none and reads no run; recording never changes an exit or a line of output. Driven end to
 # end against the shared fake gh (gh 2.43.1's `run view --json` fields only) and a real bare "GitHub" repo
-# (tests/lib/merge-task-env.sh); the vault and the record live in temp.
+# (tests/lib/merge-task-env.sh); the vault and the record live in temp. Case 14 (p64-8, ADR 0088 d6): the genuine-red
+# path's check-red line, the suites the red jobs' logs name, a roll-up's read through the failed jobs it needs.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 root=$(pwd)
@@ -20,11 +21,11 @@ export HOME="$tmp/home" PYTHONDONTWRITEBYTECODE=1 THREAD_NOTE_LOCK_DIR="$tmp/not
 VT="$HOME/repos/obsidian/Work/Tasks"; mkdir -p "$VT"
 printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nparallel_ceiling: 2\n---\n\n## Queue\n\n- [[t5]]\n' > "$VT/ro.md"
 printf -- '---\ntags: [task]\nstatus: review\nrollout: "[[ro]]"\npr: https://github.com/o/r/pull/5\n---\n\nt5\n' > "$VT/t5.md"
-rec() {  # rec <python expr over L, ro's ci-headroom lines>
-  python3 - "$THREAD_EVENTS_DIR/ro.jsonl" "$1" <<'PY'
+rec() {  # rec <python expr over L, ro's ci-headroom lines> [kind: another kind's lines]
+  python3 - "$THREAD_EVENTS_DIR/ro.jsonl" "$1" "${2:-ci-headroom}" <<'PY'
 import json, sys
 try:
-    L = [d for d in (json.loads(x) for x in open(sys.argv[1]).read().splitlines() if x.strip()) if d["kind"] == "ci-headroom"]
+    L = [d for d in (json.loads(x) for x in open(sys.argv[1]).read().splitlines() if x.strip()) if d["kind"] == sys.argv[3]]
 except (FileNotFoundError, NotADirectoryError):
     L = []
 print(json.dumps(eval(sys.argv[2]), separators=(",", ":")))
@@ -461,6 +462,54 @@ ok "$(shj "$tmp/r4.json" --job-id 4)" "3 R" "13. every needed job success or ski
 runjobs "$tmp/r5.json" A "1|plan|failure" "2|X|failure"; runjobs "$tmp/r6.json" B "1|plan|failure" "2|X|failure"
 ok "$(shj "$tmp/r5.json" --job-id 2)|$(shj "$tmp/r6.json" --job-id 2)" "0 plan|3 X" \
   "13. workflowName picks the file: X a roll-up in A, a plain job in B"
+
+# 14. check-red (p64-8, ADR 0088 d6): a genuine red at merge writes one check-red line, the suites its red jobs' logs
+#     name `make test: FAILED`; a log gh cannot read gives a placeholder; a PR no task note names writes none and reads
+#     no log; merge-task's red path leaves the line and still exits 1.
+row() { printf '%s\t%s\t40m\thttps://github.com/o/r/actions/runs/%s/job/%s\t' "$1" "$2" "$3" "$4"; }
+redchk() {  # PR checks: ci red (run 7 job 8, its log on file), lint red (job 9, no log), docs green
+  chk 0 "$(printf '%s\n%s\n%s' "$(row ci fail 7 8)" "$(row lint fail 7 9)" "$(row docs pass 7 10)")"
+  printf '{"jobs": [{"databaseId": 8, "name": "ci", "status": "completed", "conclusion": "failure", "steps": []}]}\n' \
+    > "$MT_STATE/jobs.7"
+  printf '%s\n' '2026-11-08T01:00:00.0000000Z make test: FAILED (300s)' \
+    '2026-11-08T01:00:00.0000000Z   - tests/a.test.sh (timed out after 90s)' '2026-11-08T01:00:00.0000000Z   - tests/b.test.sh' \
+    > "$MT_STATE/joblog.8"
+}
+cr() {  # cr <pr>: lead-integrate.py check-red straight, its JSON line in $j
+  : > "$MT_STATE/gh.log"
+  j=$(PATH="$tmp/bin:$PATH" python3 "$LI" check-red --repo "$tmp/repo" --pr "$1" --head "$I" --tasks-dir "$VT")
+}
+WANT='[["t5",5,"o/r","'
+fresh; pair; mkpr 5 "$I" BLOCKED; redchk; cp "$MT_STATE/checks.seq" "$MT_STATE/checks.cur"
+rm -f "$THREAD_EVENTS_DIR/ro.jsonl"
+cr 5
+ok "$(rec '[[d["task"], d["pr"], d["repo"], d["sha"], d["failing"], d["runs"]] for d in L]' check-red)" \
+  "$WANT$I\",[\"lint (log unreadable: HTTP 404)\",\"tests/a.test.sh\",\"tests/b.test.sh\"],[7]]]" \
+  "14. one line: ci's FAILED suites (tails dropped), lint's unread log named, the green job never"
+ok "$(jf '[J["written"], J["task"]]')" '[1,"t5"]' "14. … and its JSON line says so"
+ok "$(glog | grep -c '/logs$')" 2 "14. … reading the two red jobs' logs only"
+cr 9
+ok "$(rec 'len(L)' check-red)|$(jf 'J["why"]')|$(glog | grep -c .)" '1|"no task note'"'"'s pr: names #9"|0' \
+  "14. a PR no task note names: no line, no gh call"
+# … a red roll-up (test.yml's shape, case 10's HWF: it runs no tests, so its own log names none) is read through the
+#   jobs it needs, as ci-headroom reads it: its run once, then the failed shard's log alone.
+fresh; pair; wftree test.yml "$HWF"
+chk 0 "$(row "$UB" fail 24 70)"; cp "$MT_STATE/checks.seq" "$MT_STATE/checks.cur"
+runjobs "$MT_STATE/run.24.json" test "71|$S 1/3)|success" "72|$S 2/3)|failure" "73|$S 3/3)|success" "70|$UB|failure"
+printf '%s\n' '2026-11-08T01:00:00.0000000Z make test: FAILED (300s)' '2026-11-08T01:00:00.0000000Z   - tests/c.test.sh' \
+  > "$MT_STATE/joblog.72"
+echo '2026-11-08T01:00:00.0000000Z SHARDS: failure' > "$MT_STATE/joblog.70"
+rm -f "$THREAD_EVENTS_DIR/ro.jsonl"
+cr 5
+ok "$(rec '[[d["failing"], d["runs"]] for d in L]' check-red)|$(glog | grep -E '^run view|/logs$' | cut -d' ' -f1-3 | tr '\n' ';')" \
+  '[[["tests/c.test.sh"],[24]]]|run view 24;api repos/o/r/actions/jobs/72/logs;' \
+  "14. a red roll-up names the suites its failed shard's log names, never reading its own log or a green shard's"
+fresh; pair; mkpr 5 "$I" BLOCKED; redchk
+run 5 "$I" "$B"
+ok "$rc" 1 "14. merge-task's genuine red still exits 1"
+has "$out" "a REQUIRED check FAILED on PR #5" "14. … on the red path"
+ok "$(rec '[[d["sha"], d["failing"][-1]] for d in L[1:]]' check-red)" "[[\"$I\",\"tests/b.test.sh\"]]" \
+  "14. … and leaves one more check-red line on its head"
 
 echo; [ "$fail" -eq 0 ] && echo "merge-task-ci-headroom: ALL PASS" || echo "merge-task-ci-headroom: SOME FAILED"
 exit "$fail"

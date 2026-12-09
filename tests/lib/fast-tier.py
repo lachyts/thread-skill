@@ -7,14 +7,20 @@ Stdlib only: it writes nothing, imports no repo module, and silences SyntaxWarni
 docstring is the one copy of its rules; the map's header holds only the line syntax and the glob rule.
 
 Commands
-  select [--base REV] [--paths P...] [--ignore-full]
+  select [--base REV] [--ignore-full] [--mac [--adds] [--skip-slow] [--budget S]] [--paths P...]
       The first line is `FULL<TAB><reason>`, or `FAST<TAB><base sha><TAB><source><TAB><n changed paths>` followed by
       the selected entries, sorted, one per line (collected test paths and `@merge-task-self-tests`). With --paths
       the changed paths are those given, git is never asked for a diff, and the base and source fields are `-`.
       --ignore-full reads the reach as if no line were FULL (a FULL line then only places its paths); only the tests
-      and the follow-ups pass it, never run.sh. Without --paths, each untracked path Changed paths leaves out gets one
-      stderr line, `fast-tier: <p>: untracked and placed by no map line, left out (CI never sees it)`, and the FAST
-      header counts only the paths it read.
+      and the follow-ups pass it, never run.sh, and never with --mac. Without --paths, each untracked path Changed
+      paths leaves out gets one stderr line, `fast-tier: <p>: untracked and placed by no map line, left out (CI never
+      sees it)`, and the FAST header counts only the paths it read.
+      --mac selects the Mac reach (below; run.sh passes it in mode fast under THREAD_MAC_REACH=1), and its FAST header
+      gains three fields: `<mac|direct><TAB><predicted seconds|-><TAB><hubs|->`, the hubs comma-joined (the direct
+      tier's are only those placed at a changed path itself); a FULL line is unchanged. Without --mac the header is
+      byte-identical to the one above. --adds says the given paths add or delete a file (with --paths only: a diff
+      from git reads its own); --skip-slow costs the run as THREAD_SKIP_SLOW=1 runs it, the SLOW suites the diff does
+      not edit left out; --budget S replaces MAC_BUDGET (the tests and replay's only). All go before --paths.
   check
       `fast-tier map: ok (...)`, exit 0, or one `fast-tier map: <problem>` line per problem, exit 1.
   slow [--base REV | --paths P...]
@@ -24,6 +30,22 @@ Commands
       --paths gives them instead); when they cannot be read (a base that does not resolve, no merge base, a failed
       diff) none counts as changed, so every SLOW suite is OUT, as select's FULL fallback then runs none of them.
       tests/run.sh runs it only in --fast mode under THREAD_SKIP_SLOW=1 (its header holds the filter).
+  cost
+      The predicted seconds (rounded) of a run of the entries on stdin, one per line, or `-` when the cost model has
+      none (The Mac reach's cost). tests/run.sh's `== selection:` line reads it.
+  hubs
+      One JSON line, `{"hubs": {<hub>: {"hub": [...], "smoke": [...]}}, "walkers": [...]}`: each HUB pattern's HUB
+      entries and SMOKE entries, and the `** ALSO` line's entries (the walkers), sorted. The weekly Reflection's
+      smokeEscapes reads it (skills/reflect/scripts/reflect.py).
+  replay [--rev REV] [--count N] [--node-coef C]
+      The audit's replay (docs/audits/test-suite-audit-2026-12-07.md § 1), read-only, with today's map and weights:
+      REV's (default HEAD) last N (default 70) first-parent commits, close-out merges (`Merge pull request #<n> from
+      <owner>/close/...`) left out, each read as `git diff -z --name-status --no-renames <c>^1 <c>`. One line per
+      commit, `<sha12><TAB><wide predicted><TAB><mac|direct|full><TAB><files><TAB><mac predicted><TAB><A|-><TAB>
+      <subject>` (A: the commit adds or deletes a file), then `median<TAB><wide><TAB><mac>`. Both are costed under
+      --skip-slow; a FULL commit costs every collected test less the SLOW ones, plus the self-tests, and has that set's
+      files. --node-coef replaces PREDICT_NODE. For each direct commit it asserts the direct set and its hubs are a
+      subset of the Mac set's at an unbounded budget, and exits 1 naming the commit when not.
   Exit 0 on FAST or FULL, 1 on a check problem, 2 on usage.
 
 Collected tests: the files run.sh runs (COLLECTED, its globs; tests/fast-tier.test.sh C3 pins them to run.sh).
@@ -32,7 +54,7 @@ Base: --base (run.sh passes the THREAD_VERIFY_BASE it captured before unsetting 
 origin/master, else origin/main, each checked with `git rev-parse --verify -q <rev>^{commit}`; the diff base is then
 `git merge-base <base> HEAD`. A base that does not resolve, or a failed merge-base (a shallow clone), is FULL.
 
-Changed paths: `git diff -z --name-only --no-renames <merge base>` (the working tree against it, so staged and
+Changed paths: `git diff -z --name-status --no-renames <merge base>` (the working tree against it, so staged and
 unstaged edits count, and a rename counts both paths), plus the untracked paths, `git ls-files -z --others
 --exclude-standard` less any path the diff lists (one `git rm --cached` left in both counts as tracked), minus
 `.claude/**` (other sessions' worktrees and the harness's state). None left is FULL. Once the index is built, every
@@ -41,7 +63,8 @@ out, each with its stderr note: CI's checkout holds no untracked file, so such a
 `.scratch/x.py`), and rule (2)'s FULL for it would run the full suite for a file no merge carries. An untracked
 collected test, or an untracked path a line places (a new script under skills/**), still counts. None left then is
 FULL too (`no changed paths from <base> once <n> untracked paths no map line places are left out`). --paths never
-leaves a path out.
+leaves a path out. The diff adds when a path's status is A or D (a rename is both) or an untracked path is kept; a
+path left out is no add. Only --mac reads it.
 
 The index, built once per run:
   - Collected tests: the collected files `git ls-files -z -co --exclude-standard` lists that exist on disk and lie
@@ -69,6 +92,8 @@ the path. Lines: `<pattern>` alone places the path and leaves the result to its 
 suite; `<pattern> NONE` places it and selects nothing of its own (a path only NONE lines place selects only the ALSO
 entries of its lines, the walkers); `<pattern> <entry>...` places it and selects the entries;
 `<pattern> HUB <entry>...` declares a hub: its suites, which rule (3) stops at (several lines of one pattern add up);
+`<pattern> SMOKE <test>...` gives the hub's smoke list, which the Mac reach takes instead (check (l)): exact collected
+test paths, no glob and no `@`; it places nothing, and several lines of one pattern add up;
 `<pattern> ALSO <entry>...` selects the entries on top and never places. An entry is a collected test path, a glob
 over collected tests, or `@merge-task-self-tests` (run.sh's two merge-task.sh self-tests, plain lines only).
 `FOREIGN <basename>...` names files the scripts read in other roots (a vault's notes, another repo's docs): such a
@@ -126,10 +151,33 @@ Rules, for each changed path p, in sorted order; the first FULL is the result:
       that runs a selected test (the runner map) is added, until nothing new is. `@merge-task-self-tests` is no file
       and has no runners. --ignore-full applies (5) too.
 
+The Mac reach (--mac, ADR 0088 d1 to d4): the Mac's verify runs less than the PR check, master and completion, which
+keep the reach above. It is rules (1) to (5) with three changes:
+  (a) A HUB line that places q adds that hub's SMOKE entries, never its HUB entries (another line's plain entries
+      still count), and records q among the hubs.
+  (b) ALSO entries (the walkers) count only when the diff adds: in rule (1) and in rule (3) alike; a content-only diff
+      runs none. A walker lists the tree and reads the contents of what it lists (run-record-writers greps every
+      script, refs every ADR citation), so a content-only diff can turn one red: its check moves to the PR check, which
+      runs every walker, one CI round later (ADR 0088 d3's trade-off, which smokeEscapes' walkers count reads back).
+  (c) The budget. A FAST selection whose predicted cost is over MAC_BUDGET (240 s) becomes the direct tier: per path
+      p, rule (1) with (b); else rule (3) evaluated only at q = p, with the Mac branches (FULL; NONE-only; a hub's
+      SMOKE entries; a READERS name's readers lines; else its plain entries plus its namers, less FOREIGN-ONLY), the
+      ALSO entries under (b), and no pushed carrier; then rule (5). An empty reach there is no FULL (rule (4)): the
+      PR check runs what it leaves out. It is a subset of the Mac set, keeps every changed collected test and the
+      walkers on adds, and may cost more than the budget; its hubs are only those placed at q = p, so a hub reached
+      through a pushed carrier, whose SMOKE list the direct tier never ran, is never named. FULL stays FULL.
+  The cost (ADR 0088 Decided for you 3): PREDICT_FIXED + PREDICT_SHELL × the shell seconds + PREDICT_NODE × the node
+  seconds, the suite audit's fit, from SHARD_WEIGHTS's rows (`.sh` and `@merge-task-self-tests` are shell, `.mjs`
+  node). An unweighted file costs its size times the median seconds per byte of its kind's weighted rows whose files
+  exist (shard.py's rule over the whole file, not the input); unweighted self-tests cost 0. A missing weights file, a
+  row that is not `<seconds><TAB><entry>` with positive seconds and one entry once, or an unweighted entry of a kind
+  with no such row gives no prediction (`-`), and no prediction is no cut. Under --skip-slow the SLOW suites the diff
+  does not edit are left out of the cost, as run.sh's filter leaves them out of the run.
+
 check:
   (a) The map parses: known keywords only (FOREIGN, FOREIGN-ONLY, READERS, OWN-LISTINGS, SLOW, RETURNED, FULL, NONE,
-      ALSO, HUB), FULL and NONE stand alone, each SLOW line names at least one entry and each is one exact path (no
-      glob, no `@`), each RETURNED line names one exact path (no glob, no `@`), a YYYY-MM-DD date that parses and at
+      ALSO, HUB, SMOKE), FULL and NONE stand alone, each SLOW and SMOKE line names at least one entry and each is one
+      exact path (no glob, no `@`), each RETURNED line names one exact path (no glob, no `@`), a YYYY-MM-DD date that parses and at
       least one reason word, and no suite has two RETURNED lines, HUB and ALSO list at least one entry,
       `@merge-task-self-tests` is the only `@` entry and sits on plain lines only, each OWN-LISTINGS line names at
       least one test and carries a trailing `# (i) ...` or `# (ii) ...` comment, each FOREIGN-ONLY line names a
@@ -213,12 +261,18 @@ check:
            `orient-all/N` is never a read of `orient/N` or of an `all/N`.
       (k3) A readers line, a plain line whose pattern's last segment is exactly N, holds only tests that name N or
            a tests/lib carrier that does: one that no longer does is stale (drop it).
+  (l) Every HUB pattern has a SMOKE line and every SMOKE pattern a HUB line (ADR 0088 d2), and each SMOKE entry is a
+      collected test on disk, on its hub's HUB lists, and not SLOW: the Mac's smoke list is a Fast-tier part of the
+      list the PR check runs.
 """
 import ast
 import datetime
 import fnmatch
+import json
+import math
 import os
 import re
+import statistics
 import subprocess
 import sys
 import warnings
@@ -238,6 +292,14 @@ SLOW_JOIN = 180    # check (j): a suite measured at or over this is SLOW, unless
 SLOW_LEAVE = 150   # … and a SLOW suite leaves only under this
 LIB = "tests/lib/"
 WALKERS = "**"
+SHARD_WEIGHTS = "tests/shard-weights.tsv"
+# The Mac reach's cost model (ADR 0088 Decided for you 3): the suite audit's fit of 55 tasks' verify times,
+# docs/audits/test-suite-audit-2026-12-07.md § 1, verify ≈ 55 + 0.274 × shell local-s + 0.086 × node CI-s.
+PREDICT_FIXED = 55
+PREDICT_SHELL = 0.274
+PREDICT_NODE = 0.086
+MAC_BUDGET = 240   # predicted seconds: a Mac selection over this runs the direct tier (ADR 0088 d4)
+CLOSE_MERGE = re.compile(r"Merge pull request #\d+ from [^/\s]+/close/")   # replay leaves close-out merges out
 KEYWORD = re.compile(r"[A-Z][A-Z-]*\Z")
 GLOB_CHARS = re.compile(r"[*?\[]")
 TOKEN = re.compile(r"[A-Za-z0-9_.-]+")
@@ -416,7 +478,10 @@ class Repo:
             for t in got:
                 self.ran_by.setdefault(t, set()).add(p)
         (self.map_lines, self.foreign, self.own, self.foreign_only, self.slow, self.readers,
-         self.parse_problems, self.returned) = parse_map(self)
+         self.parse_problems, self.returned, self.smoke_lines) = parse_map(self)
+        self.smoke = {}   # hub pattern -> its SMOKE entries that are collected tests (check (l) reads the rest)
+        for _no, pat, entries in self.smoke_lines:
+            self.smoke.setdefault(pat, set()).update(e for e in entries if e in test_set)
         self.foreign_only_tests = {}   # FOREIGN name -> its FOREIGN-ONLY tests
         for _no, name, t in self.foreign_only:
             self.foreign_only_tests.setdefault(name, set()).add(t)
@@ -455,8 +520,10 @@ class Repo:
         return got
 
     # ---- the rules ----
-    def reach(self, p, ignore_full=False):
-        """Rule (3) from p, one carrier deep: (full reason | None, reach, also, none_only)."""
+    def reach(self, p, ignore_full=False, mac=False, adds=True, direct=False, hubs=None):
+        """Rule (3) from p, one carrier deep: (full reason | None, reach, also, none_only). mac reads the Mac reach's
+        branches (a hub gives its SMOKE entries, ALSO entries only when adds), direct reads only q = p and pushes no
+        carrier, and hubs, when given, gains each hub the reach places."""
         def kind(l):
             return "PLACE" if (ignore_full and l.kind == "FULL") else l.kind
         placing = [l for l in self.matching(p) if l.kind != "ALSO"]
@@ -476,14 +543,20 @@ class Repo:
                 # Every placed item adds its lines' ALSO entries (the walkers), a NONE-only one too: a diff to a NONE
                 # path, tests/e2e/ say, still changes text a walker reads.
                 for l in lines:
-                    if l.kind == "ALSO":
+                    if l.kind == "ALSO" and (adds or not mac):
                         also |= l.entries
                 if all(kind(l) == "NONE" for l in placing):
                     continue
                 if any(l.kind == "HUB" for l in placing):
-                    # The reach ends at a hub: its declared suites, kept whole by check (i).
+                    # The reach ends at a hub: its declared suites, kept whole by check (i); the Mac reach takes its
+                    # SMOKE entries instead, check (l)'s, and records the hub.
                     for l in placing:
-                        reach |= l.entries
+                        if not (mac and l.kind == "HUB"):
+                            reach |= l.entries
+                    if mac:
+                        reach |= self.smoke.get(q, set())
+                        if hubs is not None:
+                            hubs.add(q)
                     continue
                 base = os.path.basename(q)
                 for l in placing:
@@ -498,8 +571,8 @@ class Repo:
                     named_by -= self.foreign_only_tests.get(base, set())
                     pushed = {c for c in pushed if c.startswith(LIB)}
                 reach |= named_by
-                if q != p:
-                    continue   # one carrier deep: a pushed carrier pushes nothing
+                if q != p or direct:
+                    continue   # one carrier deep: a pushed carrier pushes nothing, and the direct tier pushes none
                 for c in pushed:
                     if c not in seen:
                         seen.add(c)
@@ -507,21 +580,23 @@ class Repo:
             level = nxt
         return None, reach, also, none_only
 
-    def select(self, paths, ignore_full=False):
-        """(full reason | None, selected entries)."""
+    def select(self, paths, ignore_full=False, mac=False, adds=True, direct=False, hubs=None):
+        """(full reason | None, selected entries). mac, adds, direct and hubs as reach takes them; the direct tier
+        never reads an empty reach as FULL (rule (4)), since the Mac set it trims was FAST."""
         selected = set()
         for p in sorted(paths):
             if collected(p):
                 if p in self.text:
                     selected.add(p)
                 for l in self.matching(p):
-                    selected |= l.entries
+                    if l.kind != "ALSO" or adds or not mac:
+                        selected |= l.entries
                 selected |= self.namers(os.path.basename(p), "tests")
                 continue
-            full, reach, also, none_only = self.reach(p, ignore_full)
+            full, reach, also, none_only = self.reach(p, ignore_full, mac, adds, direct, hubs)
             if full:
                 return full, set()
-            if not none_only and not reach:
+            if not none_only and not reach and not direct:
                 return f"{p}: reaches no test", set()
             selected |= reach | also
         todo = [t for t in selected if t != SELF_TESTS]
@@ -536,15 +611,15 @@ class Repo:
 
 def parse_map(repo):
     """(lines, FOREIGN names, OWN-LISTINGS (line, test) pairs, FOREIGN-ONLY (line, name, test) triples, SLOW (line, test)
-    pairs, READERS names, problems, RETURNED (line, test, date, reason) tuples) of tests/fast-tier.map, entries
-    resolved."""
+    pairs, READERS names, problems, RETURNED (line, test, date, reason) tuples, SMOKE (line, pattern, entries) triples)
+    of tests/fast-tier.map, entries resolved (a SMOKE line's as written: check (l) holds them)."""
     lines, foreign, own, foreign_only, slow, readers, problems = [], set(), [], [], [], set(), []
-    returned = []
+    returned, smoke = [], []
     try:
         with open(os.path.join(ROOT, MAP), encoding="utf-8") as f:
             raw = f.read().split("\n")
     except OSError:
-        return lines, foreign, own, foreign_only, slow, readers, [f"{MAP} is missing"], returned
+        return lines, foreign, own, foreign_only, slow, readers, [f"{MAP} is missing"], returned, smoke
     fo_names = []   # (line, name) of each FOREIGN-ONLY line, checked once every FOREIGN line is read
     rd_names = []   # (line, name) of each READERS name, checked the same way
     for no, text in enumerate(raw, 1):
@@ -617,6 +692,17 @@ def parse_map(repo):
         if KEYWORD.match(head):
             problems.append(f"{where}: unknown keyword {head} (check a)")
             continue
+        if rest and rest[0] == "SMOKE":
+            if len(rest) < 2:
+                problems.append(f"{where}: SMOKE lists no entry (check a)")
+            entries = []
+            for t in rest[1:]:
+                if t.startswith("@") or GLOB_CHARS.search(t):
+                    problems.append(f"{where}: SMOKE {t}: a SMOKE entry is one exact collected test path (check a)")
+                else:
+                    entries.append(t)
+            smoke.append((no, head, entries))
+            continue
         kind = "PLACE"
         if rest and rest[0] in ("FULL", "NONE"):
             kind = rest[0]
@@ -636,7 +722,8 @@ def parse_map(repo):
         line = Line(no, head, kind)
         for w in rest:
             if KEYWORD.match(w):
-                problems.append(f"{where}: {w} is not an entry; FULL, NONE, ALSO and HUB come first on a line (check a)")
+                problems.append(f"{where}: {w} is not an entry; FULL, NONE, ALSO, HUB and SMOKE come first on a line "
+                                f"(check a)")
             elif w.startswith("@"):
                 if w != SELF_TESTS:
                     problems.append(f"{where}: {w}: {SELF_TESTS} is the only @ entry (check a)")
@@ -661,7 +748,7 @@ def parse_map(repo):
     for no, name in rd_names:
         if name not in foreign:
             problems.append(f"{MAP}:{no}: READERS {name}: {name} is not a FOREIGN name (check a)")
-    return lines, foreign, own, foreign_only, slow, readers, problems, returned
+    return lines, foreign, own, foreign_only, slow, readers, problems, returned, smoke
 
 
 # ---- check (f): directory listings ------------------------------------------------------------------------------
@@ -883,6 +970,8 @@ def check(repo):
                 drivers.setdefault(t, f"names {h}, which names it")
         for t in sorted(set(drivers) - listed):
             problems.append(f"{MAP}:{lines[0].no}: {t} {drivers[t]} but is missing from the HUB line of {pat} (check i)")
+    # (l) each hub has its SMOKE line, the Mac reach's (ADR 0088 d2)
+    problems += check_smoke(repo, hubs, slow)
     # (j) the Slow tier follows measured seconds
     problems += check_slow(repo)
     # (k) a READERS name's readers are declared
@@ -949,6 +1038,32 @@ def check_readers(repo, walkers):
     return problems
 
 
+def check_smoke(repo, hubs, slow):
+    """Check (l)'s problems: each HUB pattern's SMOKE line, and each SMOKE entry against its hub's HUB lists."""
+    problems, seen = [], set()
+    smoked = {pat for _no, pat, _entries in repo.smoke_lines}
+    for pat, lines in sorted(hubs.items()):
+        if pat not in smoked:
+            problems.append(f"{MAP}:{lines[0].no}: the hub {pat} has no SMOKE line; give it `{pat} SMOKE <test>...`, the "
+                            f"suites the Mac's verify runs for it (check l)")
+    for no, pat, entries in repo.smoke_lines:
+        if pat not in hubs:
+            if pat not in seen:
+                problems.append(f"{MAP}:{no}: SMOKE {pat}: {pat} has no HUB line (check l)")
+            seen.add(pat)
+            continue
+        listed = set().union(*(l.entries for l in hubs[pat]))
+        for t in entries:
+            if t not in repo.tests:
+                problems.append(f"{MAP}:{no}: the SMOKE entry {t} is not a collected test (check l)")
+            elif t not in listed:
+                problems.append(f"{MAP}:{no}: the SMOKE entry {t} is not on the HUB line of {pat} (check l)")
+            elif t in slow:
+                problems.append(f"{MAP}:{no}: the SMOKE entry {t} is SLOW; a smoke list holds Fast-tier suites only "
+                                f"(check l)")
+    return problems
+
+
 def check_slow(repo):
     """Check (j)'s problems: the SLOW lines against CI_SECONDS, and the RETURNED lines' exemption."""
     problems, first = [], {}   # first: SLOW test -> its first line
@@ -1004,10 +1119,115 @@ def check_slow(repo):
     return problems
 
 
+# ---- the Mac reach's cost (ADR 0088 d4) -------------------------------------------------------------------------
+
+def read_weights():
+    """{entry: seconds} of SHARD_WEIGHTS, or None when it is missing or a row is not `<seconds><TAB><entry>` with
+    positive seconds and an entry listed once (shard.py's rows; it dies on a bad one, the cost reads none)."""
+    try:
+        with open(os.path.join(ROOT, SHARD_WEIGHTS), encoding="utf-8") as f:
+            raw = f.read().split("\n")
+    except OSError:
+        return None
+    weights = {}
+    for text in raw:
+        if not text.strip() or text.startswith("#"):
+            continue
+        parts = text.split("\t")
+        if len(parts) != 2 or not parts[1] or parts[1] != parts[1].strip() or parts[1] in weights:
+            return None
+        try:
+            secs = float(parts[0])
+        except ValueError:
+            return None
+        if not (math.isfinite(secs) and secs > 0):
+            return None
+        weights[parts[1]] = secs
+    return weights
+
+
+def entry_kind(e):
+    return "shell" if e == SELF_TESTS or e.endswith(".sh") else "node" if e.endswith(".mjs") else None
+
+
+def size(path):
+    try:
+        return os.path.getsize(os.path.join(ROOT, path))
+    except OSError:
+        return 0
+
+
+def predict(entries, weights, node_coef=PREDICT_NODE):
+    """The predicted seconds of a run of `entries`, PREDICT_FIXED + PREDICT_SHELL × shell seconds + node_coef × node
+    seconds, or None (no weights, or an unweighted entry of a kind no weighted row on disk gives a rate for). An
+    unweighted file costs its size times the median seconds per byte of its kind's weighted rows whose files exist;
+    unweighted self-tests cost 0, as shard.py seeds them."""
+    if weights is None:
+        return None
+    secs, rates = {"shell": 0.0, "node": 0.0}, {}
+    for e in sorted(entries):
+        kind = entry_kind(e)
+        if kind is None:
+            return None
+        if e in weights:
+            secs[kind] += weights[e]
+            continue
+        if e == SELF_TESTS:
+            continue
+        if kind not in rates:
+            got = [w / size(x) for x, w in weights.items() if entry_kind(x) == kind and x != SELF_TESTS and size(x) > 0]
+            rates[kind] = statistics.median(got) if got else None
+        if rates[kind] is None:
+            return None
+        secs[kind] += size(e) * rates[kind]
+    return PREDICT_FIXED + PREDICT_SHELL * secs["shell"] + node_coef * secs["node"]
+
+
+def costed(repo, entries, skip_slow, changed):
+    """The entries a run costs: under skip_slow, less the SLOW suites the diff does not edit (run.sh's filter)."""
+    if not skip_slow:
+        return set(entries)
+    slow = {t for _no, t in repo.slow}
+    return {e for e in entries if e not in slow or e in changed}
+
+
+def mac_selection(repo, paths, adds, skip_slow, budget, weights, node_coef=PREDICT_NODE):
+    """The Mac reach (ADR 0088 d1 to d4): (full reason | None, "mac" | "direct", selected, predicted | None, hubs). A
+    FAST Mac set predicted over `budget` becomes the direct tier, costed on its own; no prediction is no cut."""
+    hubs = set()
+    full, selected = repo.select(paths, mac=True, adds=adds, hubs=hubs)
+    if full:
+        return full, None, set(), None, set()
+    changed = set(paths)
+    pred = predict(costed(repo, selected, skip_slow, changed), weights, node_coef)
+    if pred is None or pred <= budget:
+        return None, "mac", selected, pred, hubs
+    hubs = set()
+    _full, selected = repo.select(paths, mac=True, adds=adds, direct=True, hubs=hubs)
+    return None, "direct", selected, predict(costed(repo, selected, skip_slow, changed), weights, node_coef), hubs
+
+
+def fmt_secs(x):
+    return "-" if x is None else str(round(x))
+
+
 # ---- the CLI ----------------------------------------------------------------------------------------------------
 
+def name_status(out):
+    """(paths, adds) of `git diff -z --name-status --no-renames` output: adds is any A or D status."""
+    words = out.decode("utf-8", "replace").split("\0")
+    paths, adds = set(), False
+    for i in range(0, len(words) - 1, 2):
+        status, path = words[i], words[i + 1]
+        if path:
+            paths.add(path)
+            adds = adds or status[:1] in ("A", "D")
+    return paths, adds
+
+
 def changed_paths(base):
-    """(full reason | None, merge base, source, paths, untracked) from git: untracked is the paths no diff lists."""
+    """(full reason | None, merge base, source, paths, untracked, adds) from git: untracked is the paths no diff lists,
+    and adds is whether the diff adds or deletes a path (main adds a kept untracked one)."""
     revs = [("--base", base)] if base is not None else [(r, r) for r in ("origin/HEAD", "origin/master", "origin/main")]
     sha = source = None
     for source_name, rev in revs:
@@ -1017,26 +1237,27 @@ def changed_paths(base):
             break
     if sha is None:
         if base is not None:
-            return f"base {base} does not resolve", None, None, [], set()
-        return "no base: origin/HEAD, origin/master and origin/main do not resolve", None, None, [], set()
+            return f"base {base} does not resolve", None, None, [], set(), False
+        return "no base: origin/HEAD, origin/master and origin/main do not resolve", None, None, [], set(), False
     rc, out = git("merge-base", sha, "HEAD")
     if rc != 0 or not out.strip():
-        return f"no merge base of {sha[:12]} and HEAD (a shallow clone?)", None, None, [], set()
+        return f"no merge base of {sha[:12]} and HEAD (a shallow clone?)", None, None, [], set(), False
     mb = out.decode().strip()
-    rc, diff = git("diff", "-z", "--name-only", "--no-renames", mb)
+    rc, diff = git("diff", "-z", "--name-status", "--no-renames", mb)
     if rc != 0:
-        return f"git diff from {mb[:12]} failed", None, None, [], set()
+        return f"git diff from {mb[:12]} failed", None, None, [], set(), False
     _rc, others = git("ls-files", "-z", "--others", "--exclude-standard")
-    listed = {p for p in diff.decode("utf-8", "replace").split("\0") if p}
+    listed, adds = name_status(diff)
     untracked = {p for p in others.decode("utf-8", "replace").split("\0") if p} - listed
-    return None, mb, source, listed | untracked, untracked
+    return None, mb, source, listed | untracked, untracked, adds
 
 
 def usage(msg=""):
     if msg:
         print(f"fast-tier: {msg}", file=sys.stderr)
-    print("usage: fast-tier.py select [--base REV] [--paths P...] [--ignore-full] | check"
-          " | slow [--base REV | --paths P...]", file=sys.stderr)
+    print("usage: fast-tier.py select [--base REV] [--ignore-full] [--mac [--adds] [--skip-slow] [--budget S]]"
+          " [--paths P...] | check | slow [--base REV | --paths P...] | cost | hubs"
+          " | replay [--rev REV] [--count N] [--node-coef C]", file=sys.stderr)
     return 2
 
 
@@ -1050,7 +1271,7 @@ def slow_cmd(rest):
     elif rest:
         return usage(f"slow takes --base REV or --paths P..., got {' '.join(rest)}")
     if paths is None:
-        full, _mb, _source, paths, _untracked = changed_paths(base)
+        full, _mb, _source, paths, _untracked, _adds = changed_paths(base)
         if full:
             paths = []   # the diff cannot be read: nothing counts as changed, so every SLOW suite is OUT
     changed = set(paths)
@@ -1059,10 +1280,102 @@ def slow_cmd(rest):
     return 0
 
 
+def cost_cmd(rest):
+    """`cost`: the predicted seconds of the entries on stdin, one per line, or `-`."""
+    if rest:
+        return usage("cost takes no arguments")
+    entries = {e for e in sys.stdin.read().split("\n") if e}
+    print(fmt_secs(predict(entries, read_weights())))
+    return 0
+
+
+def hubs_cmd(rest):
+    """`hubs`: each hub's HUB and SMOKE entries and the walkers, one JSON line."""
+    if rest:
+        return usage("hubs takes no arguments")
+    repo = Repo()
+    got, walkers = {}, set()
+    for l in repo.map_lines:
+        if l.kind == "HUB":
+            got.setdefault(l.pattern, {"hub": set(), "smoke": set()})["hub"] |= l.entries
+        elif l.kind == "ALSO" and l.pattern == WALKERS:
+            walkers |= l.entries
+    for pat, entries in repo.smoke.items():
+        got.setdefault(pat, {"hub": set(), "smoke": set()})["smoke"] |= entries
+    print(json.dumps({"hubs": {h: {k: sorted(v) for k, v in d.items()} for h, d in got.items()},
+                      "walkers": sorted(walkers)}, sort_keys=True))
+    return 0
+
+
+def replay_cmd(rest):
+    """`replay`: the wide and Mac selections' predicted seconds over REV's last N first-parent commits (the audit's
+    method, today's map and weights), under THREAD_SKIP_SLOW's costing."""
+    rev, count, node_coef = "HEAD", 70, PREDICT_NODE
+    i = 0
+    while i < len(rest):
+        a, v = rest[i], rest[i + 1] if i + 1 < len(rest) else None
+        try:
+            if a == "--rev" and v:
+                rev = v
+            elif a == "--count" and v and int(v) >= 1:
+                count = int(v)
+            elif a == "--node-coef" and v and float(v) >= 0:
+                node_coef = float(v)
+            else:
+                return usage(f"replay takes --rev REV, --count N and --node-coef C, got {a}")
+        except ValueError:
+            return usage(f"{a} {v}: not a number")
+        i += 2
+    rc, out = git("log", "--first-parent", "--format=%H%x09%P%x09%s", rev)
+    if rc != 0:
+        print(f"fast-tier: replay: git log {rev} failed", file=sys.stderr)
+        return 2
+    commits = []
+    for line in out.decode("utf-8", "replace").split("\n"):
+        sha, _, rest_ = line.partition("\t")
+        parents, _, subject = rest_.partition("\t")
+        if not sha or not parents or CLOSE_MERGE.match(subject):
+            continue
+        commits.append((sha, parents.split()[0], subject))
+        if len(commits) == count:
+            break
+    repo, weights = Repo(), read_weights()
+    everything = set(repo.tests) | {SELF_TESTS}
+    wides, macs = [], []
+    for sha, parent, subject in commits:
+        _rc, diff = git("diff", "-z", "--name-status", "--no-renames", parent, sha)
+        paths, adds = name_status(diff)
+        paths = sorted(p for p in paths if not p.startswith(".claude/"))
+        full, selected = repo.select(paths) if paths else ("no changed paths", set())
+        wide = predict(costed(repo, everything if full else selected, True, set(paths)), weights, node_coef)
+        mfull, reach, msel, mac, hubs = (mac_selection(repo, paths, adds, True, MAC_BUDGET, weights, node_coef)
+                                         if paths else (full, None, set(), None, set()))
+        if mfull:
+            reach, msel, mac = "full", everything, wide
+        if reach == "direct":
+            _f, _r, wider, _p, whubs = mac_selection(repo, paths, adds, True, float("inf"), weights, node_coef)
+            if not (msel <= wider and hubs <= whubs):
+                print(f"fast-tier: replay: {sha[:12]}'s direct tier is no subset of its Mac set: "
+                      f"{', '.join(sorted((msel - wider) | (hubs - whubs)))}", file=sys.stderr)
+                return 1
+        wides.append(wide)
+        macs.append(mac)
+        print(f"{sha[:12]}\t{fmt_secs(wide)}\t{reach}\t{len(msel)}\t{fmt_secs(mac)}\t{'A' if adds else '-'}\t{subject}")
+    med = [None if not xs or None in xs else statistics.median(xs) for xs in (wides, macs)]
+    print(f"median\t{fmt_secs(med[0])}\t{fmt_secs(med[1])}")
+    return 0
+
+
 def main(argv):
     if not argv:
         return usage()
     cmd, rest = argv[0], argv[1:]
+    if cmd == "cost":
+        return cost_cmd(rest)
+    if cmd == "hubs":
+        return hubs_cmd(rest)
+    if cmd == "replay":
+        return replay_cmd(rest)
     if cmd == "check":
         if rest:
             return usage("check takes no arguments")
@@ -1078,6 +1391,8 @@ def main(argv):
     if cmd != "select":
         return usage(f"unknown command {cmd}")
     base, paths, ignore_full = None, None, False
+    mac = adds = skip_slow = False
+    budget = None
     i = 0
     while i < len(rest):
         a = rest[i]
@@ -1085,17 +1400,32 @@ def main(argv):
             base, i = rest[i + 1], i + 2
         elif a == "--ignore-full":
             ignore_full, i = True, i + 1
+        elif a in ("--mac", "--adds", "--skip-slow"):
+            mac, adds, skip_slow = mac or a == "--mac", adds or a == "--adds", skip_slow or a == "--skip-slow"
+            i += 1
+        elif a == "--budget" and i + 1 < len(rest):
+            try:
+                budget = float(rest[i + 1])
+            except ValueError:
+                return usage(f"--budget {rest[i + 1]}: not a number")
+            i += 2
         elif a == "--paths":
             paths, i = rest[i + 1:], len(rest)
         else:
             return usage(f"unknown argument {a}")
+    if (adds or skip_slow or budget is not None) and not mac:
+        return usage("--adds, --skip-slow and --budget go with --mac")
+    if mac and ignore_full:
+        return usage("--ignore-full reads the wide reach only, never --mac")
     untracked = set()   # --paths never leaves a path out
     if paths is not None:
         if base is not None:
             return usage("--paths takes no --base")
         mb = source = "-"
     else:
-        full, mb, source, paths, untracked = changed_paths(base)
+        if adds:
+            return usage("--adds goes with --paths: a diff from git reads its own adds")
+        full, mb, source, paths, untracked, adds = changed_paths(base)
         if full:
             print(f"FULL\t{full}")
             return 0
@@ -1115,11 +1445,19 @@ def main(argv):
             print(f"FULL\tno changed paths from {base if base is not None else mb} once {len(left)} untracked paths "
                   f"no map line places are left out")
             return 0
-    full, selected = repo.select(paths, ignore_full)
+    if not mac:
+        full, selected = repo.select(paths, ignore_full)
+        tail = ""
+    else:
+        # A kept untracked path is an add: CI's checkout holds it as a new file.
+        adds = adds or any(p in untracked for p in paths)
+        full, reach, selected, pred, hubs = mac_selection(repo, paths, adds, skip_slow,
+                                                          MAC_BUDGET if budget is None else budget, read_weights())
+        tail = f"\t{reach}\t{fmt_secs(pred)}\t{','.join(sorted(hubs)) or '-'}"
     if full:
         print(f"FULL\t{full}")
         return 0
-    print(f"FAST\t{mb}\t{source}\t{len(paths)}")
+    print(f"FAST\t{mb}\t{source}\t{len(paths)}{tail}")
     for e in sorted(selected):
         print(e)
     return 0
