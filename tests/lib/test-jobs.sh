@@ -137,10 +137,12 @@ slot_others() {
   local held="${1:-}" vs n
   case "${BASH_SOURCE[0]}" in */*) vs="${BASH_SOURCE[0]%/*}" ;; *) vs=. ;; esac
   vs="$vs/../../skills/execute/scripts/verify-slot.py"
-  # The Heat hold's pin (tests/contracts/verify-slot-hermetic.test.mjs: a helper that names verify-slot.py pins it), in
-  # the command substitution's subshell only, so it never reaches run.sh: slots_dir() and _probe() read no heat.
+  # What the hermetic contracts ask of a helper that names verify-slot.py, pinned in the command substitution's subshell
+  # only, so neither reaches run.sh: the heat at nominal (tests/contracts/verify-slot-hermetic.test.mjs) and the Run
+  # record at an unwritable dir (run-record-hermetic.test.mjs; tests/run.sh's THREAD_TEST_EVENTS_DIR knob's form).
+  # slots_dir() and _probe() read no heat and write no record.
   n=$(
-    export THREAD_HEAT_LEVEL=0
+    export THREAD_HEAT_LEVEL=0 THREAD_EVENTS_DIR=/dev/null/events
     python3 -I -B -c '
 import importlib.util, os, sys
 spec = importlib.util.spec_from_file_location("verify_slot", sys.argv[1])
