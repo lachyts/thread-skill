@@ -1,7 +1,7 @@
 ---
 slug: thread-skill
 created: 2026-07-14
-last_touched: 2026-12-09
+last_touched: 2026-12-10
 state: active
 scope: Build + maintain the thread:* plugin — continuity verbs + the rollout queue engine (one system, two lanes)
 ---
@@ -9,6 +9,8 @@ scope: Build + maintain the thread:* plugin — continuity verbs + the rollout q
 # thread-skill — THREAD
 
 ## Where we are
+
+**2026-12-10: [[thread-skill-rollout-2026-12-09]] is complete, 10 of 10 landed (#561, #563 to #571), completion verify (`make test`) green at `ec215c6`, archived. Nothing runs under this thread now.** 21 h 5 m from first start to last merge. Phase 64 ([[thread-skill-p64-the-macs-verify-fits-its-budget]]) closed: the Mac's verify now runs the Mac reach (`THREAD_MAC_REACH=1`, ADR 0088). p46-9 (#570) and p39-13 (#571) are landed and carried, not yet Live on the in-place checkout (it waits on the Green tip, 2 behind `origin/master`), so phases 39 and 46 stay open. Along the way: a Lead hand-over at its second compaction (20:21, session 1d8c3068 to 17abbe2d), an Engine catch-up onto `da77e7f` (drain 0 min), and p39-13 plan-blocked twice, approved on its second automatic retry. Fable's monthly limit was spent all run, so every Fable step fell back to Opus. The post-rollout re-time of the two Suite budgets is filed as [[thread-skill-re-time-the-macs-suite-budgets-after-p64]] (read on or after 2026-12-17).
 
 **2026-12-09: [[thread-skill-rollout-2026-12-09]] is running under its own lead: Phase 64's eight Speed fixes, then p39-13 and p46-9, 10 tasks.** At 10:50 p64-1 had merged (09:50) and p64-2 was building; eight were queued. The orient of 7 to 9 December is finished: its plan's five workstreams all ran (Phase 63's rollout, 7 of 7; the suite audit and Phase 64; housekeeping; the workspaces tasks; the agents tasks), and its four hand sessions closed. Lachy answered p64-8's question on 9 December ("Narrow the Mac's run": the Mac runs only what a change directly needs plus a short smoke list, GitHub keeps the full reach, and a weekly count of misses widens the smoke list by itself), recorded on the task, and confirmed scheduling all ten. All ten graded Ready; the baseline was green on clean master at `5090448`; the Speed fix hold keeps p39-13 and p46-9 back until p64-7 lands. [[thread-skill-suite-audit-2026-11-30]] is done (the audit ran, Phase 64 is its phase); re-timing the two Suite budgets is the rollout's post-rollout item. Not in the rollout: [[thread-skill-suite-audit-2026-12-07-review-follow-ups]] (corrects wrong claims in the audit report itself, docs only; the Phase 64 notes were already corrected from it). The stale 2.3.4 project-scope plugin record was removed on his word (backup beside `installed_plugins.json`); PR #292, six leftover worktrees, the gh upgrade and the GitHub email block were reported only.
 
@@ -1336,6 +1338,11 @@ scheduled 2026-07-15.
 
 ## Resume instructions
 
+**From 2026-12-10 (the rollout's completion):** [[thread-skill-rollout-2026-12-09]] is complete and archived. This supersedes step 1 of the 9 December block below; its steps 2 and 3 still stand.
+1. **Next:** on or after 2026-12-17, [[thread-skill-re-time-the-macs-suite-budgets-after-p64]] re-times the integration tier (300 s) and the full suite (1,200 s) over the week's verifies; a budget still broken is a new suite audit.
+2. p46-9 and p39-13 are carried: once the in-place checkout reaches the Green tip they read Live, and prove (or the daily sweep's PHASE CLOSE) closes them and then phases 39 and 46.
+3. `/thread:reflect [[thread-skill-rollout-2026-12-09]]` reads how it ran (the weekly Reflection reads it anyway).
+
 **From 2026-12-09 (orient: Phase 64 scheduled and handed off):** this supersedes step 1 of the 7 December completion block below; its steps 2 and 3 still stand.
 1. **Scheduled, and handed [[thread-skill-rollout-2026-12-09]] to a fresh lead:** it holds Phase 64's eight Speed fixes, then p39-13 and p46-9, which the Speed fix hold keeps back until p64-7 lands (10 tasks, all Ready, baseline green at `5090448`). Lachy answered p64-8's question on 2026-12-09 ("Narrow the Mac's run"; on its note under `## Decisions (asked ahead 2026-12-09)`). Its lead's brief is `/Users/lachlants/repos/tools/thread-skill/docs/handoffs/2026-12-09-lead-thread-skill-rollout-12-09.md` (Stage task_bbaed99c). `/thread:status [[thread-skill-rollout-2026-12-09]]` reads where it is.
 2. The four hand sessions of the 7 December orient have all closed. Still open from them, each on its own note: [[thread-skill-prove-phase-45-fixes]] (5 fixes carried, with reasons); [[thread-skill-agents-files-review-follow-ups]] (three AGENTS.md wording questions that are Lachy's); [[thread-skill-suite-audit-2026-12-07-review-follow-ups]]. [[thread-skill-suite-audit-2026-11-30]] is done (2026-12-09: the audit ran and Phase 64 is its phase); re-timing the two Suite budgets is this rollout's post-rollout item.
@@ -1453,6 +1460,7 @@ scheduled 2026-07-15.
 
 ## Session log
 
+- 2026-12-10 (close, rollout lead after the hand-over): led [[thread-skill-rollout-2026-12-09]] to the end, 10 of 10 (#561, #563 to #571); Engine catch-up onto `da77e7f`; p39-13's two automatic retries; completion verify green at `ec215c6`; p64 closed; archived; the re-time follow-on filed.
 - 2026-12-09 (close, the orient of 7 to 9 Dec): Phase 63 written and its rollout landed; four hand sessions handed off and closed; Phase 64 plus p39-13 and p46-9 scheduled as [[thread-skill-rollout-2026-12-09]] and handed to a fresh lead after Lachy ruled p64-8 and confirmed all ten; two `surfaces:` lines added to other projects' chain notes on his approval; the stale plugin record removed.
 - 2026-12-07 (close, rollout lead): led [[thread-skill-rollout-2026-12-07]] start to finish, 7 of 7 (#552 to #558) in 6 h 22 m, all green on first Integration; completion verify green at `45c7be8`; archived; the p63-1 hand-back filed.
 - 2026-12-07 (close, the suite audit): one timed full run plus three agents; the report is on its own PR; Phase 64 (8 Speed fixes) filed, unscheduled; the run's only red was the tree check, tripped by another session writing this checkout.
