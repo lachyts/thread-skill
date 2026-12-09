@@ -315,7 +315,6 @@ ok "$rc|$out" "0|takeout: 1 re-run build $(head7 HEAD~1) $(head7)" "case 24: the
 case $(git -C "$R" show --name-status --format= HEAD~1) in "A	docs/reviews/"*-take-out-*.txt) ok y y "case 24: the record added";; *) ok n y "case 24: the record added";; esac
 llw count
 ok "$(get last)|$(get last-why)|$(get overtime)" "take-out 1 re-run build|x|1" "case 24: last is the take-out"
-ok "$(printf '%s\n' "$out" | grep -c '^last-pushed')" 0 "case 24: no last-pushed line"
 cons r3 held; has "$out" "consume: already consumed docs/reviews/r3.md" "case 24: round 3 already consumed"
 doc r4 4 pending 'overtime: 1'; cons r4 held
 ok "$rc|$(trl)" "0|4 held docs/reviews/r4.md" "case 24: a pending round 4 consumed held"

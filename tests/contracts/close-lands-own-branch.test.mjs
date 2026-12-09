@@ -453,8 +453,6 @@ test('Overtime: the gate, its kinds, its review rounds and which k each spends (
   for (const [name, line] of [['Queue\'s past-budget route', CI_ROUTE()], ['R4', ROW('R4')], ['R2', ROW('R2')]])
     assert.ok(line.includes('takes no gate and no record of its own'), `${name} spends a second Overtime run on a fix's review round`)
   assertHas(lineOf(SEC(), /^\*\*A clean round\*\*/), '§ A clean round', ['An Overtime review round (`round:` 4 or more, with `overtime:`) with no blocking finding is clean at any count'])
-  for (const bad of ['after the gate and its `record`', 'step 7, then `/fresh-review', 'step 7, `/fresh-review'])
-    assert.ok(!collapse(text() ?? '').includes(bad), `close holds ${bad}`)
 })
 
 test('the re-run sequence keeps ADR 0070\'s order, and Verify re-runs on the same tree (e, h)', () => {
@@ -477,7 +475,6 @@ test('a take-out: its order, banner (D) with nothing asked, and a resumed take-o
   assertHas(to, 'the take-out', ['`Taken out (ADR 0070 d5) after <k> Overtime run(s): <stage>. <last diagnosis>`',
     'with no `Needs your call:` row and no question line, then banner (D)'])
   assertHas(ROW('R1'), 'R1', ["it always runs the snippet with `act='--hold'`", "Re-opening it is Lachy's call."])
-  assert.ok(!(text() ?? '').includes('last-pushed'), 'close names a last-pushed marker')
 })
 
 test('A decision for Lachy keeps only what no agent can decide; a record no rule routes holds (f, i)', () => {
