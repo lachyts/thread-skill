@@ -492,7 +492,7 @@ squash merge tags a commit that never reaches master.
 ```sh
 make test            # = bash tests/run.sh — the full suite, and the self-rollout's completion verifier
 make test-fast       # = bash tests/run.sh --fast — the fast tier
-THREAD_SKIP_SLOW=1 make test-fast  # the self-rollout's verifier: the fast tier, the Slow tier left out
+THREAD_SKIP_SLOW=1 THREAD_MAC_REACH=1 make test-fast  # the self-rollout's verifier: the Mac reach, the Slow tier left out
 bash tests/run.sh --shard K/N    # shard K of the full suite split N ways (CI's full-suite.yml on master)
 bash tests/run.sh --shard-plan N # the dry run: prints every test file's shard, runs nothing
 bash tests/run.sh --fast --shard K/N    # shard K of the fast tier's selection split N ways
@@ -535,11 +535,24 @@ strings, broad walkers, rule (1)'s namers) is measured in `thread-skill-followup
 **Slow tier** (ADR 0084 d3), the suites on the map's `SLOW` lines, is left out of the PR check: each shard's
 `bash tests/run.sh --fast --shard K/3` step sets `THREAD_SKIP_SLOW=1`, which drops every SLOW suite the diff does
 not edit itself, a full-suite fallback included. The Mac's verify leaves them out too: `CLAUDE.md`'s `Verifier:` is
-`THREAD_SKIP_SLOW=1 make test-fast` (ADR 0084's Decided for you 1), while `make test`, the completion verifier, and
-master's shards still run them. Check (j) holds the SLOW lines to `tests/ci-seconds.tsv`, each suite's macOS CI
+`THREAD_SKIP_SLOW=1 THREAD_MAC_REACH=1 make test-fast` (ADR 0084's Decided for you 1), while `make test`, the
+completion verifier, and master's shards still run them. Check (j) holds the SLOW lines to `tests/ci-seconds.tsv`, each suite's macOS CI
 median: a suite joins at 180 s and leaves only under 150 s, unless a `RETURNED` line returned it to the Fast tier:
 a SLOW suite red on master twice in four weeks for breaks the PR checks left out (ADR 0084 Decided for you 2), which
 the weekly Reflection files.
+
+**The Mac reach** (ADR 0088). The Mac's verify (both Checkpoints and the lead's Integration) runs less than the PR
+check: the `Verifier:`'s `THREAD_MAC_REACH=1` makes `--fast` select with `fast-tier.py select --mac`. A diff that
+reaches a hub runs the hub's `SMOKE` line (`<hub> SMOKE <test>...`, a few suites from its HUB lists, none SLOW; check
+(l) asks one of every hub) instead of its HUB list; the walkers run only when the diff adds or deletes a file; and a
+selection predicted over 240 s (the suite audit's fit, `55 + 0.274 × shell s + 0.086 × node s`, over
+`tests/shard-weights.tsv`) runs the **direct tier** instead: each changed path's own reach, no carrier pushed, the
+walkers still on adds. FULL stays FULL. The PR check, master's shards and `make test` keep the full reach, so a break
+only the wider reach catches is found one CI round later. Modes fast, full and only print one
+`== selection: <mac|direct|wide|full|only>, <K> test files, predicted <S>s[, hubs ...]` line, which the verify records
+on its `suite-ended` line; the weekly Reflection counts escapes (a PR check red on a sha whose Mac verify was green)
+and files a task to widen a hub's SMOKE list once two shas in a week point at it (`reflect.py smoke-widen`).
+`python3 tests/lib/fast-tier.py replay --count 70` replays the selector over master's last 70 commits.
 
 `tests/run.sh` runs everything hermetically (temp `HOME` and global git config, a temp verify-slot
 pool, no bytecode, and a final check that the run wrote nothing into the tree). It runs at most two thirds

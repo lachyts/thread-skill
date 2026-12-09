@@ -9,7 +9,7 @@
 # --shard-plan in R9-R10, and R11-R12's SKILL.md and docs reach through one index), tests/run.sh's --fast, --only,
 # --shard and --shard-plan modes on a fixture checkout (F1-F22, with F2b's untracked note; p54-3's node order, warm
 # knob and node-run.mjs signals in F23-F25; p54-10's --fast --shard in F26; p64-5's one pool, shell suites and node
-# files together, in F27), and THREAD_SKIP_SLOW's filter on a second
+# files together, in F27; p64-8's THREAD_MAC_REACH and `== selection:` line in F28), and THREAD_SKIP_SLOW's filter on a second
 # one (G1-G7, p54-1, ADR 0084 d3; tests/ci-workflows.test.mjs S1 runs --shard-plan on the real tree), with the real
 # CLAUDE.md's Verifier: and Completion verifier: run there through the real Makefile (G8, p54-8). Each throwaway
 # repo has a local bare origin and a copy of the selector; no network, nothing written outside temp. Fixture basenames all start with zz, which no tracked
@@ -1321,6 +1321,41 @@ tot=$(node "$F/tests/lib/node-run.mjs" --totals "$TMP/f27.none" 2>&1); trc=$?
 ok "$trc|$(printf '%s\n' "$tot" | grep -c '^node-run: ')|$(printf '%s\n' "$tot" | wc -l | tr -d ' ')" "1|1|1" "F27: … and an unreadable tally exits 1 with one node-run: line"
 rm -f "$F/tests/zzp1.test.sh" "$F/tests/zzp2.test.sh" "$F/tests/zzp3.test.mjs" "$F/tests/zzp4.test.mjs"
 
+# F28 (p64-8, ADR 0088 d1 and d5): THREAD_MAC_REACH=1 makes --fast select the Mac reach, and modes fast, full and only
+# print one `== selection:` line. zzb.py becomes a hub whose SMOKE list is zzb's suite, beside a second HUB suite
+# (zzhubw); the weights (untracked, so left out of the diff) price zzb at 20 s, zzhubw at 10, zza at 100, zzc at 5 and
+# zzenv, a suite that prints the flag it sees, at 30.
+git -C "$F" reset -q --hard "$FB"
+put "$F" tests/zzhubw.test.sh 'echo "zzmarker-hubw zzb.py"'
+printf '%s\n' 'skills/x/scripts/zzb.py HUB tests/zzb.test.sh tests/zzhubw.test.sh' 'skills/x/scripts/zzb.py SMOKE tests/zzb.test.sh' \
+  >> "$F/tests/fast-tier.map"
+git -C "$F" add -A; git -C "$F" commit -qm hub; FH=$(git -C "$F" rev-parse HEAD)
+echo 'C = 1' >> "$F/skills/x/scripts/zzb.py"; git -C "$F" commit -qam "b only"
+printf '%s\t%s\n' 100 tests/zza.test.sh 20 tests/zzb.test.sh 10 tests/zzhubw.test.sh 5 tests/contracts/zzc.test.mjs \
+  30 tests/zzenv.test.sh > "$W"
+selline() { printf '%s\n' "$out" | grep '^== selection:' | tr '\n' '/'; }
+THREAD_MAC_REACH=1 THREAD_SKIP_SLOW=1 THREAD_VERIFY_BASE=$FH run bash --fast
+ok "$rc|$(markers)|$(selline)" "0|zzmarker-b |== selection: mac, 1 test files, predicted 60s, hubs skills/x/scripts/zzb.py/" \
+  "F28: with the flag a hub's diff runs its SMOKE suite, never its other HUB suite, and prints the selection line"
+THREAD_VERIFY_BASE=$FH run bash --fast
+ok "$rc|$(markers)|$(selline)" "0|zzmarker-b zzmarker-hubw |== selection: wide, 2 test files, predicted 63s/" \
+  "F28: … without it the line reads wide, over the hub's HUB list"
+THREAD_MAC_REACH=1 THREAD_VERIFY_BASE=$FH run bash --fast --shard 1/1
+ok "$rc|$(markers)|$(selline)" "0|zzmarker-b zzmarker-hubw |" "F28: … --fast --shard ignores the flag and prints no selection line"
+ZZ_C_OK=1 THREAD_MAC_REACH=1 run bash
+ok "$rc|$(selline)" "0|== selection: full, 4 test files, predicted 91s/" "F28: … full mode prints full"
+put "$F" tests/zzenv.test.sh 'echo "zzmarker-env-${THREAD_MAC_REACH:-unset}"'
+THREAD_MAC_REACH=1 run bash --only tests/zzenv.test.sh
+ok "$rc|$(markers)|$(selline)" "0|zzmarker-env-unset |== selection: only, 1 test files, predicted 63s/" \
+  "F28: … --only prints only, and no suite inherits the flag"
+rm -f "$F/tests/zzenv.test.sh" "$W"
+THREAD_MAC_REACH=1 THREAD_VERIFY_BASE=$FH run bash --fast
+ok "$rc|$(selline)" "0|== selection: mac, 1 test files, predicted -, hubs skills/x/scripts/zzb.py/" "F28: … no weights file: predicted -"
+THREAD_MAC_REACH=yes THREAD_VERIFY_BASE=$FH run bash --fast
+ok "$rc|$(markers)|$(lines '^== ')|$(lines "THREAD_MAC_REACH must be 1 or empty, got 'yes'")" "2||0|1" \
+  "F28: THREAD_MAC_REACH=yes exits 2 before any step and runs nothing"
+git -C "$F" reset -q --hard "$FB"
+
 # G1-G6 (p54-1, ADR 0084 d3): THREAD_SKIP_SLOW=1, GitHub's check, leaves the Slow tier out of --fast, the FULL fallbacks
 # included, and keeps a SLOW suite the diff itself edits. A fixture of its own, so F1-F22's marker sets stay as they are:
 # zzs.py is named by zzslow (SLOW, 200 s) and zzsfast; zzslow prints the THREAD_SKIP_SLOW it sees. A workflow script,
@@ -1411,6 +1446,7 @@ gv() { out=$(cd "$G" && env -u MAKELEVEL -u MAKEFLAGS -u MFLAGS THREAD_VERIFY_BA
 gv "$V"
 ok "$rc|$(markers)|$(slowl)" "0|zzmarker-self-test --self-test-base zzmarker-self-test --self-test-classify zzmarker-sfast |$LEFT" \
   "G8: CLAUDE.md's Verifier: ($V) leaves the SLOW suite out and names it"
+ok "$(printf '%s\n' "$out" | grep -cE '^== selection: (mac|direct), ')" 1 "G8: … and runs the Mac reach (ADR 0088 d1)"
 gv "$CV"
 ok "$rc|$(markers)|$(slowl)" \
   "0|zzmarker-self-test --self-test-base zzmarker-self-test --self-test-classify zzmarker-sfast zzmarker-slow |" \

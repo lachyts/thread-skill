@@ -69,7 +69,8 @@ jobs:
       # (slower, never wrong). Each shard selects from the same checkout and base, so the split is the same in all three.
       # THREAD_SKIP_SLOW=1 leaves the Slow tier (tests/fast-tier.map's SLOW lines, ADR 0084 d3) out of this check, a FULL
       # diff's full suite included, unless the PR edits a SLOW suite itself. The Mac's own verify leaves it out too
-      # (CLAUDE.md's Verifier: is `THREAD_SKIP_SLOW=1 make test-fast`, ADR 0084 Decided for you 1), while `make test`
+      # (CLAUDE.md's Verifier: is `THREAD_SKIP_SLOW=1 THREAD_MAC_REACH=1 make test-fast`, ADR 0084 Decided for you 1; its
+      # Mac reach, ADR 0088, is the Mac's alone: this check never sets it and keeps the full reach), while `make test`
       # (the completion verifier) and master's full-suite.yml still run the Slow tier.
       - run: bash tests/run.sh --fast --shard ${{ matrix.shard }}/3
         env:

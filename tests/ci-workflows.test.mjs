@@ -24,6 +24,8 @@
 //   never coalesces), that never cancels a run in flight (Decided for you 4).
 // - W9 (p49-4): every actions/setup-node step in every workflow pins node-version NODE_LINE (24 LTS), and each
 //   workflow's shard job has one, so CI runs one node line (tests/lib/node-run.mjs pins the spec reporter).
+// - W10 (p64-8, ADR 0088 d1): neither test.yml nor full-suite.yml sets THREAD_MAC_REACH, in an env at any level or in a
+//   run line, so the PR check and master's shards keep the full reach; only CLAUDE.md's Verifier: sets it.
 // - G1: that script, run as GitHub's `shell: bash` runs it, against a fixture origin (a bare repo, the run's checkout
 //   and a second clone for other merges): it creates the ref, fetches master and the ref before every check (so a
 //   force-push that took the run's commit off master during a failed push stops the next one), never moves the ref
@@ -307,6 +309,16 @@ test('W9: every setup-node step pins node 24, and each workflow\'s shard job has
 // variable reaches it. The cases are successive states of one origin, in order.
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 const ID = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }
+
+test('W10: no workflow sets THREAD_MAC_REACH, so CI keeps the full reach (ADR 0088 d1)', () => {
+  for (const f of [TEST, FULL]) {
+    const wf = parsed[f]
+    const envs = [wf.env, ...Object.values(wf.jobs).flatMap((j) => [j.env, ...steps(j).map((s) => s.env)])]
+    assert.ok(envs.every((e) => !e || !('THREAD_MAC_REACH' in e)), `${f} sets THREAD_MAC_REACH in no env`)
+    const runs = Object.values(wf.jobs).flatMap((j) => runSteps(j).map((s) => s.run))
+    assert.ok(runs.every((r) => !r.includes('THREAD_MAC_REACH')), `${f} names THREAD_MAC_REACH in no run line`)
+  }
+})
 
 test('G1: the green-tip script moves refs/thread/green only forward, on master, unforced, on a fixture origin', (t) => {
   const job = parsed[FULL].jobs[GREEN]
