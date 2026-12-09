@@ -31,8 +31,9 @@ scripts/companion/reflect.py (span / watch / raised / close) gives the shape: bo
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py rung
 
 Writes. reflect.py is the only writer of reflections.jsonl (run_record.py's REFLECTIONS file, through run_record.emit:
-the kinds watch, watch-raised, proposal, reflection, time-lost, attention and arms; run_record's docstring holds their
-schema, the Watch rule, the Agreement rule, the arms Agreement rule and the cadence rule) and of six kinds of vault
+the kinds watch, watch-raised, proposal, reflection, time-lost, attention, arms and review-arms; run_record's docstring
+holds their schema, the Watch rule, the Agreement rule, the arms Agreement rule, the fresh-review arms Agreement rule
+and the cadence rule) and of six kinds of vault
 task: a bug task
 (Work/Tasks/thread-skill-bug-<words>.md), the suite audit (Work/Tasks/thread-skill-suite-audit-<date>.md, through bug's
 path), the Slow tier return (Work/Tasks/thread-skill-slow-return-<words>-<date>.md, through bug's path, p54-18), the
@@ -292,6 +293,14 @@ parallel with no note). For each:
   from before the checker) and precision ((Σfindings - Σrejected) / Σfindings, to 2 places: the share of the findings
   the code did not disprove; null when Σfindings is 0). Sorted by mode, then effort, a null effort last. Reported,
   never traced.
+- freshReviewArms (p46-9, workspaces ADR 0014 d3: fresh-review's Opus and Fable comparison, read in this one reading):
+  skills/reflect/scripts/arms.py's review block (ARMS.review_reading(); its docstring holds every rule: the arm of a
+  round, the per-arm counts, the verdict, the Guardrail, the agreement and the hold order) over the same in-window
+  rounds freshReview reads (read_review_rounds: each round at its reviewedAt, else its doc's earliest line's ts, never
+  grouped by landing) and earlier, the `review-arms` lines of closed Reflections, never this one's. A missing
+  reviews.jsonl is the empty block; an unreadable one is null, under freshReview's flag. Its cannotShow joins span's
+  only when the block holds a row (ARMS.review_holds_row); a fault is the flag `freshReviewArms: read failed (...)` and
+  a null block, never a stop. It moves nothing: fresh-review draws no Fable share yet (fresh-review p2-2).
 - noteOverlaps (ADR 0067 d6): the week's Note overlaps, from the `note-overlap` lines of run_record's reserved
   overlaps.jsonl (hooks/vault-note-overlap.py its one writer) whose ts falls in [since, until]: warnings (the lines),
   overlaps (one per (note, run pair): note, runs (the editing run and the holder, each {rollout, task}, sorted),
@@ -432,7 +441,8 @@ laneTime, and chain on a read serial one}], freshReview[{repo, branch, rounds, c
 checkedRounds, candidates, findings[], blocking[], filed, recurring, reversal, rejected, unconfirmed, open,
 regression, lines, files, first, last, blockingRate, confirmRate}] (each /fresh-review landing with a round reviewed in the window,
 reported only: reviews.jsonl names no rollout), freshReviewLevels[{mode, effort, rounds, findings, blocking,
-unconfirmed, filed, recurring, reversal, rejected, precision}] (the window's precision per level), watches[]
+unconfirmed, filed, recurring, reversal, rejected, precision}] (the window's precision per level), freshReviewArms
+(arms.py's review block, above, or null), watches[]
 (every open Watch:
 rule, shape, rollouts, count, unit, sightings, ledgerClass, circling, recurring, stale, new, declinedBefore, lastSeen),
 knobs{revert, land, held}, bugsOpen[], decisionTask, grades (grades.py's block: log, window, all, pending, episodes,
@@ -463,8 +473,8 @@ is scored whole): `rollouts[<slug>].score.handsOff` (each act's at in [window.si
 and, on a serial chain, `rollouts[<slug>].score.merges` (each merge's at in [window.since, window.until]: a parallel
 score's merges.tasks carries task names alone), or on a parallel one `rollouts[<slug>].score.weights.tasks` (p53-5:
 each task's at, its latest in-window peak's ts, in [window.since, window.until]); then `freshReview` (an entry is one row: its first and last both in
-[since, until], the one outside printed), `grades.episodes` (inWindow true, and its end.at, else end.date, in [since,
-until]), `attention.questions` (each item's at: attention.py's Question ledger windows by the call's stamp),
+[since, until], the one outside printed), `freshReviewArms.rounds` (each round's at), `grades.episodes` (inWindow
+true, and its end.at, else end.date, in [since, until]), `attention.questions` (each item's at: attention.py's Question ledger windows by the call's stamp),
 `nights.nights` (each morning), `noteOverlaps.overlaps` (an overlap is one row, as a freshReview entry is: its
 first and last both in [since, until], the one outside printed), `masterRuns.repos` (a repo's group is one row, the
 same way, its first and last the lines' `at`), `slowTier.breaks` (each row's at in [until - 28 days, until], its
@@ -491,7 +501,7 @@ over its escapes, checked above, and unmatched counts reds held the same way; at
 circling and the ledger's Monthly audit declare wider units in their own docstrings, and so does each arms attribute
 (a landed task's Hands-off and tokens, a task's arm and exclusion, the plans' sides and toDate: arms.py's
 docstring), whose per-arm sums and plans are sums over the rows checked above (each role's revertGuard reads its
-arms' whole-life tokens, an attribute); knobs, ceilings (p46-10), watches, bugsOpen and decisionTask are state at until;
+arms' whole-life tokens, an attribute); freshReviewArms' per-arm counts are sums over its rounds, checked above; knobs, ceilings (p46-10), watches, bugsOpen and decisionTask are state at until;
 cannotShow and flags are no rows. A `window: ` flag is a Thread Skill bug, never
 friction (SKILL.md step 10).
 
@@ -748,7 +758,11 @@ p29-11, with no ledger key, closes as before. p30-7 adds one more, after ledger'
 p46-4 adds the arms line: when span's arms block holds a row (ARMS.holds_row) and reflections.jsonl holds no `arms` line
 from this Reflection, close writes ARMS.line() (run_record's arms kind) just before the `reflection` line, both checked
 first (run_record.check), so a re-run after a failed reflection write writes no second one, and the outcome line ends
-`; arms written`. A Fable ceiling is a held trade to the check above (held_trades() returns it).
+`; arms written`. A Fable ceiling is a held trade to the check above (held_trades() returns it). p46-9 adds the
+review-arms line by the same rule: when span's freshReviewArms block holds a row (ARMS.review_holds_row) and
+reflections.jsonl holds no `review-arms` line from this Reflection, close writes ARMS.review_line() (run_record's
+review-arms kind) after the arms line and before the `reflection` line, checked first with them, and the outcome line
+ends `; review arms written`. It is never a held trade: with no Fable share to move, its holds are named in the report.
 Only with a held trade or an audit gap does close read the vault: --tasks-dir (default the vault's Work/Tasks), exit 1 when it is no directory. A `knobs` refusal (a
 run_record.check() of any of its lines) therefore blocks close too: it is a fault to fix, never a step to skip. The
 line: since, until, rollouts (read), escapesOnly, counts (sightings: Watch ids with a line from this Reflection;
@@ -2545,17 +2559,21 @@ class Span:
 
     # -- /fresh-review landings (reported only, ADR 0058 d5) ----------------------------------------------------------
 
-    def fresh_review(self, ev, since, until):
-        """span.json's freshReview and freshReviewLevels, from one read: one entry per landing, and one per level (the
-        module docstring's freshReview and freshReviewLevels rules)."""
+    def fresh_review(self, ev, since, until, reflections, rid):
+        """span.json's freshReview, freshReviewLevels and freshReviewArms, from one read: one entry per landing, one per
+        level, and fresh-review's two arms (the module docstring's freshReview, freshReviewLevels and freshReviewArms
+        rules)."""
+        done_ids = {d.get("id") for d in reflections if d.get("kind") == "reflection"}
+        earlier = [d for d in reflections if d.get("kind") == "review-arms" and d.get("reflection") != rid
+                   and d.get("reflection") in done_ids]
         path = os.path.join(ev, RR.REVIEWS + ".jsonl")
         if not os.path.exists(path):
-            return [], []
+            return [], [], self.fresh_review_arms([], earlier)
         try:
             lines, _s = SCORE.read_lines(path)
         except OSError as e:
             self.flag("reviews.jsonl cannot be read (%s): no /fresh-review landings" % e)
-            return [], []
+            return [], [], None
         rounds, late = SCORE.read_review_rounds(lines, since, until)
         groups = {}
         for r in rounds:  # round order: reviewedAt, else arrival; never the line's own ts
@@ -2594,7 +2612,23 @@ class Span:
         if late:
             self.cannot_show("/fresh-review: %d round(s) first recorded in this window but reviewed before it: counted in "
                              "no window" % len(late))
-        return out, self.fresh_review_levels([r["line"] for r in rounds])
+        return out, self.fresh_review_levels([r["line"] for r in rounds]), self.fresh_review_arms(rounds, earlier)
+
+    def fresh_review_arms(self, rounds, earlier):
+        """span.json's freshReviewArms (p46-9): ARMS.review_reading over the window's rounds and the earlier
+        `review-arms` lines of closed Reflections. Its cannotShow joins span's only when the block holds a row
+        (ARMS.review_holds_row); a fault in the reading is a flag and a null block, never a stop."""
+        try:
+            block = ARMS.review_reading(rounds, earlier=earlier)
+        except Stop:
+            raise
+        except Exception as e:
+            self.flag("freshReviewArms: read failed (%s: %s): no fresh-review arms block" % (type(e).__name__, e))
+            return None
+        if ARMS.review_holds_row(block):
+            for c in block["cannotShow"]:
+                self.cannot_show(c)
+        return block
 
     @staticmethod
     def fresh_review_levels(ds):
@@ -3079,7 +3113,7 @@ class Span:
                          "no event is not seen, nor is a repair: line on a rollout with no Run record")
         arms = self.arms(ev, records, read, entries, scores, reflections, since, until, rid)
         ceilings = self.ceilings(arms, read_ceilings(), reflections, rid)
-        fresh, levels = self.fresh_review(ev, since, until)
+        fresh, levels, review_arms = self.fresh_review(ev, since, until, reflections, rid)
         ws = watches(reflections, rid, until)
         led = self.ledger(ev, records, reflections, since, until, rid)
         # the record line `ledger` will write, so span's land and held match tune.py --auto's load hold (ADR 0051)
@@ -3117,7 +3151,7 @@ class Span:
         for c in OVERLAP_CANNOT:
             self.cannot_show(c)
         doc = {"reflection": rid, "since": fmt(since), "until": fmt(until), "previous": previous,
-               "rollouts": entries, "freshReview": fresh, "freshReviewLevels": levels,
+               "rollouts": entries, "freshReview": fresh, "freshReviewLevels": levels, "freshReviewArms": review_arms,
                "watches": sorted((w for w in ws.values() if w["open"] or w["declinedBefore"]), key=lambda w: w["id"]),
                "knobs": knobs, "bugsOpen": bugs, "decisionTask": decision, "grades": grades, "ledger": led,
                "attention": attention, "nights": nights, "noteOverlaps": overlaps, "masterRuns": masters,
@@ -3219,6 +3253,9 @@ def window_flags(doc, scores):
             report("rollouts[%s].score.weights.tasks" % slug, [(_row_in(x.get("at"), lo, hi), x.get("at")) for x in weighed],
                    w["since"], w["until"])
     report("freshReview", spans(items(doc.get("freshReview"))), ss, us)
+    # p46-9: fresh-review's arms, each round by its reviewedAt (read_review_rounds' at), never grouped by landing
+    rounds = items(part(doc, "freshReviewArms", "rounds"))
+    report("freshReviewArms.rounds", [(_row_in(x.get("at"), S, U), x.get("at")) for x in rounds], ss, us)
     rows = []
     for ep in items(part(doc, "grades", "episodes")):
         end = ep.get("end") if isinstance(ep.get("end"), dict) else {}
@@ -4642,14 +4679,27 @@ def cmd_close(a):
         except (KeyError, TypeError, AttributeError) as e:
             raise Stop("--span %s's arms block is not arms.py's (%s: %s): nothing written" % (a.span, type(e).__name__, e), 2)
         check_line("arms", arms_fields)
+    # fresh-review's arms line (p46-9): the same rule, after the arms line
+    review, review_fields = span.get("freshReviewArms"), None
+    if isinstance(review, dict) and ARMS.review_holds_row(review) and \
+            not any(d.get("kind") == "review-arms" and d.get("reflection") == rid for d in lines):
+        try:
+            review_fields = ARMS.review_line(review, rid, fmt(since), fmt(until))
+        except (KeyError, TypeError, AttributeError) as e:
+            raise Stop("--span %s's freshReviewArms block is not arms.py's (%s: %s): nothing written"
+                       % (a.span, type(e).__name__, e), 2)
+        check_line("review-arms", review_fields)
     check_line("reflection", fields)
     if arms_fields is not None:
         write_line("arms", arms_fields, a.dry_run)
+    if review_fields is not None:
+        write_line("review-arms", review_fields, a.dry_run)
     write_line("reflection", fields, a.dry_run)
-    done(a, "closed %s: %s, %s%s%s" % (rid, "quiet" if quiet else "not quiet",
-                                       ", ".join("%s %d" % (k, v) for k, v in counts.items()),
-                                       "; cadence %d -> %d" % (was, fields["cadence"]) if was != fields["cadence"] else "",
-                                       "; arms written" if arms_fields is not None else ""))
+    done(a, "closed %s: %s, %s%s%s%s" % (rid, "quiet" if quiet else "not quiet",
+                                         ", ".join("%s %d" % (k, v) for k, v in counts.items()),
+                                         "; cadence %d -> %d" % (was, fields["cadence"]) if was != fields["cadence"] else "",
+                                         "; arms written" if arms_fields is not None else "",
+                                         "; review arms written" if review_fields is not None else ""))
     return 0
 
 

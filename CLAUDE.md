@@ -85,10 +85,11 @@ check, is another thing).
    - the arms reading (arms.py) places each row by its own unit: a call by its segment's startTime, a review by its
      ts, a task's first verdict by its earliest round-1 line up to until, a landed task by its first merge, an Escape
      by the sweep's evidence date (credited, for the lead, to the task's landing rollout), a plan task by its first
-     slot-taken, a rejection by its ts. It reads wider, as attributes and up to until: a landed task's Hands-off acts
-     and its tokens over its whole life, a task's arm and exclusion from its stamp and every role-call line of it, a
-     rollout's lead arm from its stamp, its record's lead-entry sessions and their lines in Chorus's footing log, a
-     plan task's side and model, and the plans' `toDate`.
+     slot-taken, a rejection by its ts, and a fresh-review round (its freshReviewArms, p46-9) by its reviewedAt
+     (read_review_rounds' at), never grouped by landing. It reads wider, as attributes and up to until: a landed
+     task's Hands-off acts and its tokens over its whole life, a task's arm and exclusion from its stamp and every
+     role-call line of it, a rollout's lead arm from its stamp, its record's lead-entry sessions and their lines in
+     Chorus's footing log, a plan task's side and model, the plans' `toDate`, and the earlier `review-arms` lines.
    A reader that reads wider says so in its docstring, the one copy of its rule, and is named here.
 2. A test pins it: for each windowed reader, plant one row outside the window and assert it is absent, or adds
    nothing to a sum, as tests/reflect-weekly.test.mjs's "freshReview holds only rounds reviewed in the window"

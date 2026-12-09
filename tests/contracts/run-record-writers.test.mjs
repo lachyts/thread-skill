@@ -131,12 +131,30 @@ test('the arms line is written by reflect.py cmd_close alone, before its reflect
 test('control: an arms write outside cmd_close, or after the reflection line, fails', () => {
   const rx = read('skills/reflect/scripts/reflect.py')
   const close = defBody(rx, 'cmd_close')
-  const late = close.replace('        write_line("arms", arms_fields, a.dry_run)\n    write_line("reflection", fields, a.dry_run)\n',
-    '    write_line("reflection", fields, a.dry_run)\n    if arms_fields is not None:\n        write_line("arms", arms_fields, a.dry_run)\n')
+  const at = close.indexOf('    if arms_fields is not None:\n        write_line("arms", arms_fields, a.dry_run)\n')
+  assert.ok(at >= 0, 'the arms write is where the mutation expects it')
+  const write = '    if arms_fields is not None:\n        write_line("arms", arms_fields, a.dry_run)\n'
+  const late = close.replace(write, '').replace('    write_line("reflection", fields, a.dry_run)\n',
+    `    write_line("reflection", fields, a.dry_run)\n${write}`)
   assert.notEqual(late, close, 'the mutation applied')
   assert.equal(armsWriters(rx.replace(close, late)).inClose, false)
   const decide = defBody(rx, 'cmd_decide')
   assert.equal(armsWriters(rx.replace(decide, `${decide}    write_line("arms", {}, False)\n`)).elsewhere, true)
+})
+
+// p46-9 (workspaces ADR 0014 d3): fresh-review's arms line is the Reflection's own too, written once by close before its
+// reflection line.
+export const reviewArmsWriters = (rx) => {
+  const close = defBody(rx, 'cmd_close')
+  const at = close.indexOf('write_line("review-arms"')
+  return { inClose: at >= 0 && at < close.indexOf('write_line("reflection"'), elsewhere: rx.replace(close, '').includes('write_line("review-arms"') }
+}
+
+test('the review-arms line is written by reflect.py cmd_close alone, before its reflection line', () => {
+  const rx = read('skills/reflect/scripts/reflect.py')
+  assert.deepEqual(reviewArmsWriters(rx), { inClose: true, elsewhere: false })
+  const decide = defBody(rx, 'cmd_decide')
+  assert.equal(reviewArmsWriters(rx.replace(decide, `${decide}    write_line("review-arms", {}, False)\n`)).elsewhere, true, 'control')
 })
 
 // p46-6 (ADR 0079 decision 5): session-run work records the model and effort that ran beside the result it already

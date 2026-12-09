@@ -712,6 +712,18 @@ reviewers that asked Fable, outside the draw, and a fell-back one counts in `fel
 when it is there. The reading never edits `ladder.toml`: a Fable ceiling moves only through tune.py, an agreed move at
 step 14 and a trade or a caution on Lachy's yes (§ Deciding the decision task).
 
+**fresh-review's arms** (`span.json`'s `freshReviewArms`, p46-9, workspaces ADR 0014 d3: fresh-review's Opus and Fable
+comparison is read here, one reading) are reported, never traced as friction; `skills/reflect/scripts/arms.py`'s header
+holds every rule. Each code round reviewed in the window is a row by its `reviewedAt`, never grouped by landing. Put
+`opus` beside `fable`, each figure with its count: the headline, `roundsPerClean` (`graded` over `clean`: a clean round
+has no confirmed blocking finding) and `regressionShare` (`regression` over `findings`, over the `classified` rounds:
+the share of findings that are bugs in earlier fixes); beside it the Guardrail, `blockingPerRound` (`blocking` over
+`graded`, which must not fall); and `models`, the model ids that ran. Name the rounds left out of both arms on a line of
+their own (`excluded`: `fallback`, a drawn Fable round run on Opus, and `none`, a round with no arm). Then the
+`verdict` with its `held` reason (its `caution` beside it). fresh-review draws no Fable share yet (fresh-review p2-2),
+so nothing moves and no decision task lists it: name every `Lachy decides` hold (a trade, a caution, an agreed move)
+to him in step 17's report.
+
 **The nights** (`span.json`'s `nights`, p28-7) read as step 5's do, over every record this week: per night, keyed by
 host and Morning, its held starts and its ran-past tasks split fallback / underestimate / unchecked, the `totals`, its
 `flags` and its `suggest` entries. Report them, never traced as friction: a `suggest` entry is Lachy's to act on by
@@ -936,7 +948,8 @@ records what ran; the lock, not this step, says what should (step 9).
 
 When `span.json`'s `arms` block holds a row, `close` first writes its `arms` line, once (a re-run writes none): the next
 reading's agreement walk reads it back. An empty week, an all-`none` week and a plans-only week before the split write
-none.
+none. The same rule writes fresh-review's `review-arms` line when `freshReviewArms` holds a row (an opus, fable or
+fallback round), after the `arms` line, and its outcome line ends `; review arms written`.
 
 Exactly once, quiet weeks included: its line is the Reflection's record, and its `quiet` feeds the cadence (ADR
 0037 d6). Three quiet readings in a row move the reading to fortnightly (`cadence` 14), and any that is not quiet
@@ -988,7 +1001,9 @@ docs-only PRs; the waits to start; each circling item and any Watch it opened; e
 kind; each `dispatch` row), the arms (each role's two arms with
 their counts, its left-out tasks, its verdict and held reason, a widening held behind a breached Guardrail with the
 Guardrail it names, each ceiling step 14 landed, reverted or held with its reason, each ceiling the decision task
-lists, the plans' before and after, the Fable calls by kind and the fell-back line), the carried read's three lists (above), the close line's counts and `quiet`, the `cannotShow` list and every other flag. Then `rm -rf /tmp/thread-reflect-week-<YYYY-MM-DD>`.
+lists, the plans' before and after, the Fable calls by kind and the fell-back line), fresh-review's arms (each arm's
+rounds per clean, regression share and blocking per round with their counts and models, the excluded rounds, the
+verdict and held reason, and each `Lachy decides` hold named to him), the carried read's three lists (above), the close line's counts and `quiet`, the `cannotShow` list and every other flag. Then `rm -rf /tmp/thread-reflect-week-<YYYY-MM-DD>`.
 
 ## Deciding the decision task
 

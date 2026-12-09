@@ -46,7 +46,8 @@ there. THREAD_EVENTS_DIR is for tests and non-default setups. `dir` prints the r
 the same place.
 
 Files: <rollout>.jsonl, one per rollout; review-round always goes to reviews.jsonl, tuning and ceiling to tunings.jsonl, the
-weekly reading's kinds (watch, watch-raised, proposal, reflection, time-lost, attention, arms) to reflections.jsonl, the
+weekly reading's kinds (watch, watch-raised, proposal, reflection, time-lost, attention, arms, review-arms) to
+reflections.jsonl, the
 Grade log's kind (grade) to grades.jsonl, the Note overlap's kind (note-overlap) to overlaps.jsonl, the master-run
 kind to master-runs.jsonl, and the Mac's sleep log's kind (machine-sleep, p57-4) to machine.jsonl. All seven names are
 RESERVED: refused as a rollout slug and as a carried `from`.
@@ -143,7 +144,7 @@ with its newline. The common keys come first, in this order:
              Any other ISO timestamp field a caller adds must be UTC `Z` too; call-journal's and
              role-call's startTime are the one epoch field (the journal's own epoch-ms integer, verbatim).
     host     the hostname up to its first dot
-    rollout  the rollout slug (null only for review-round, grade, ceiling and the seven reflections.jsonl kinds; a
+    rollout  the rollout slug (null only for review-round, grade, ceiling and the eight reflections.jsonl kinds; a
              tuning's is a provenance stamp)
     task     the task slug, or null
     kind     one of the kinds below
@@ -346,8 +347,11 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      this write-time check alone, an absent count reads as 0); an unconfirmed candidate still goes to
                      the landing's follow-up task, it is only not counted in filed; a round whose checker was lost
                      twice (fresh-review Step 3.5) has its findings written under `Unconfirmed:` by close (its stop
-                     rule's Unconfirmed bullet), so they count in unconfirmed though no checker judged them). No
-                     rollout, no task; lands in reviews.jsonl.
+                     rule's Unconfirmed bullet), so they count in unconfirmed though no checker judged them); arm?
+                     (opus | fable | fallback: the round's arm of fresh-review's comparison, workspaces ADR 0014 d3;
+                     fallback is a drawn Fable round run on Opus, left out of it); model? (the model id that ran;
+                     both fresh-review p2-1, read by the weekly reading's freshReviewArms, p46-9). No rollout, no task;
+                     lands in reviews.jsonl.
   review-verdict  T  round (int >= 1), verdict (approve | changes), findings, original, regression (ints >= 0;
                      original + regression <= findings, the rest unclassified), digest (verdict_digest of the
                      verdict and its bullets); head? (the PR head the judge judged, resolved to a full sha in the
@@ -589,6 +593,14 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      null}, its kinds ARMS_FABLE_KINDS, firstReviewer and leads; fellBack {calls (an integer >= 0),
                      byKind {kind: an integer >= 0}, its kinds ARMS_FABLE_KINDS and firstReviewer}). No rollout, no task; lands in
                      reflections.jsonl.
+  review-arms        reflection, since, until, verdict, opus, fable, excluded; signal?, kid?, agreement?, held? (p46-9,
+                     workspaces ADR 0014 d3: fresh-review's Opus and Fable arms, at most one line per Reflection,
+                     reflect.py `close` its one writer; skills/reflect/scripts/arms.py's docstring holds the rules.
+                     reflection an r- id; since and until UTC Z stamps, since <= until; verdict one of ARMS_VERDICTS;
+                     opus and fable each exactly REVIEW_ARMS_COUNT_KEYS, integers >= 0; excluded exactly
+                     REVIEW_ARMS_EXCLUDED, integers >= 0; signal one of REVIEW_ARMS_SIGNALS; kid
+                     arms_key("fresh-review", signal), with signal; agreement an integer >= 1; held at most 300
+                     characters). No rollout, no task; lands in reflections.jsonl.
   note-overlap    T  note (at most 400 characters: the vault-relative path), holderRollout, holderTask (slugs, not
                      reserved: the run already in the note); holderSince? (a UTC Z stamp: the holder's first write),
                      tool? (Edit | Write | MultiEdit), via? (agent | leg: how the editor was identified). ADR 0067 d6:
@@ -809,6 +821,12 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   even week, the opposite signal, the other trade, or another from) ends the walk. A ceiling's id is arms_key(R, S); it
   is ready at 3, and skills/reflect/scripts/arms.py's docstring holds the hold order after it. A moved ceiling gives the
   next reading another from, so its agreement starts again at 1.
+- The fresh-review arms Agreement rule (p46-9, workspaces ADR 0014 d3 and ADR 0037 d5). For fresh-review's reading
+  with a signal S (one of REVIEW_ARMS_SIGNALS), the agreement is 1, for this Reflection, plus the walk over the earlier
+  `review-arms` lines of closed Reflections (this Reflection's own line is never read), newest first in file order: a
+  line whose verdict is thin is skipped; one whose signal is S adds 1; any other ends the walk. There is no `from`:
+  fresh-review draws no Fable share yet (fresh-review p2-2), so an agreed move is Lachy's. Its id is
+  arms_key("fresh-review", S); arms.py's docstring holds the hold order after it.
 - The cadence rule (p21-7 and p21-8, ADR 0037 d6). A `reflection` line's `quiet` is newWatches, rules, bugs and
   breaches all 0. The quiet streak is the number of `reflection` lines at the end of the file, in file order (the
   first line per id), whose quiet is true; the cadence is 14 days (fortnightly) when the streak is 3 or more, else 7
@@ -1160,7 +1178,7 @@ def _applied(v):
 # ---- the weekly reading's kinds (skills/reflect/scripts/reflect.py; p21-7, ADR 0037 d3-d5) --------------------
 
 # The kinds that land in reflections.jsonl: no rollout, no task (the Files rule).
-REFLECTION_KINDS = ("watch", "watch-raised", "proposal", "reflection", "time-lost", "attention", "arms")
+REFLECTION_KINDS = ("watch", "watch-raised", "proposal", "reflection", "time-lost", "attention", "arms", "review-arms")
 RULE_MAX = 120             # a Watch's rule and shape
 MAX_ROLLOUTS = 64          # a watch's or proposal's rollouts
 VIAS = ("recurring", "confirmed", "declined")
@@ -1694,6 +1712,12 @@ ARMS_FABLE_KINDS = ("fableRung", "plans") + ARM_ROLES + ("other",)
 ARMS_HELD = 300
 ARMS_PLAN_SIDES = {"before": ("tasks", "rejected", "leftOut", "onFable"), "after": ("tasks", "rejected", "fellBack", "onOpus")}
 ARMS_KID_RE = re.compile(r"[0-9a-f]{8}\Z")
+# fresh-review's arms (p46-9, workspaces ADR 0014 d3): the review-arms line's per-arm counts, its excluded rounds and its
+# signals (a trade named by Fable's better headline: rounds to a clean review, or the regression share).
+REVIEW_ARMS_COUNT_KEYS = ("rounds", "graded", "clean", "classified", "findings", "regression", "blocking")
+REVIEW_ARMS_EXCLUDED = ("fallback", "none")
+REVIEW_ARMS_SIGNALS = ("win", "loss", "trade-rounds", "trade-regression")
+REVIEW_ARMS_ROLE = "fresh-review"   # the role arms_key reads for fresh-review's id
 
 
 def _exact_counts(v, keys):
@@ -1843,6 +1867,29 @@ def _arms_fell_back(v):
         and set(v["byKind"]) <= set(keys) and all(_count0(n) for n in v["byKind"].values())
     return None if ok else "an object of exactly calls (an integer >= 0) and byKind ({kind: an integer >= 0}, each " \
         "kind among %s)" % ", ".join(keys)
+
+
+def _review_arms_counts(v):
+    return None if _exact_counts(v, REVIEW_ARMS_COUNT_KEYS) else \
+        "an object of exactly %s, integers >= 0" % ", ".join(REVIEW_ARMS_COUNT_KEYS)
+
+
+def _review_arms_excluded(v):
+    return None if _exact_counts(v, REVIEW_ARMS_EXCLUDED) else \
+        "an object of exactly %s, integers >= 0" % ", ".join(REVIEW_ARMS_EXCLUDED)
+
+
+def _arms_kid(v):
+    return None if isinstance(v, str) and ARMS_KID_RE.match(v) else "8 lowercase hex"
+
+
+def _check_review_arms(f):
+    """review-arms' cross-field rules: since <= until, and a kid is arms_key("fresh-review", signal) of its signal."""
+    if _z_time(f["since"]) > _z_time(f["until"]):
+        raise Refused("review-arms: since %s is after until %s" % (f["since"], f["until"]))
+    if "kid" in f and ("signal" not in f or f["kid"] != arms_key(REVIEW_ARMS_ROLE, f["signal"])):
+        raise Refused("review-arms: kid %r is not arms_key(%r, signal) %r" % (
+            f["kid"], REVIEW_ARMS_ROLE, arms_key(REVIEW_ARMS_ROLE, f["signal"]) if "signal" in f else "with no signal"))
 
 
 def _check_arms(f):
@@ -2097,7 +2144,7 @@ KINDS = {
                       "regression": _int(0), "verdict": _str, "status": _enum("pending", "consumed"),
                       "branch": _str, "lines": _int(0), "files": _int(0), "reviewedAt": _stampz, "blocking": _int(0), "open": _int(0),
                       "filed": _int(0), "recurring": _int(0), "reversal": _int(0), "rejected": _int(0),
-                      "unconfirmed": _int(0)}),
+                      "unconfirmed": _int(0), "arm": _enum("opus", "fable", "fallback"), "model": _str}),
     "review-verdict": (True, {"round": _int(1), "verdict": _enum("approve", "changes"), "findings": _int(0),
                               "original": _int(0), "regression": _int(0), "digest": _str},
                        {"head": _str, **CALL_END}),
@@ -2149,6 +2196,11 @@ KINDS = {
     # The arms reading's line (p46-4, ADR 0079 d9): at most one per Reflection, reflect.py `close` its writer.
     "arms": (False, {"reflection": _rid, "since": _stampz, "until": _stampz, "roles": _arms_roles},
              {"plans": _arms_plans, "fableCalls": _arms_fable_calls, "fellBack": _arms_fell_back}),
+    # fresh-review's arms (p46-9, workspaces ADR 0014 d3): at most one per Reflection, reflect.py `close` its writer.
+    "review-arms": (False, {"reflection": _rid, "since": _stampz, "until": _stampz, "verdict": _enum(*ARMS_VERDICTS),
+                            "opus": _review_arms_counts, "fable": _review_arms_counts, "excluded": _review_arms_excluded},
+                    {"signal": _enum(*REVIEW_ARMS_SIGNALS), "kid": _arms_kid, "agreement": _int(1),
+                     "held": _text(ARMS_HELD)}),
     # The time-lost ledger (p29-10, ADR 0051): stops and resumes, suites with the load around them, why main moved.
     "stopped": (False, {"cause": _enum(*STOP_CAUSES), "inferred": _bool, "calls": _calls},
                 {"at": _stampz, "boot": _stampz, "wake": _stampz, "reason": _short(REASON_MAX)}),
@@ -2423,6 +2475,8 @@ def _check_fields(kind, fields):
         _check_attention(fields)
     elif kind == "arms":
         _check_arms(fields)
+    elif kind == "review-arms":
+        _check_review_arms(fields)
     elif kind == "role-call" and "arm" in fields and fields["role"] not in ARM_ROLES:
         raise Refused("role-call: arm is only on a drawn role (%s), not %s" % (", ".join(ARM_ROLES), fields["role"]))
 
