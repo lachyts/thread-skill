@@ -75,6 +75,9 @@ check, is another thing).
    - the Slow tier return (reflect.py's slowTier) places each break by its `at` in [until - 28 days, until], wider than
      the week by design; it reads as attributes the map at the break's head, the diff since its last green, the
      checkout's selector as it is now and the checkout's current map, and counts a suite's streaks, never its rows;
+   - the smoke escapes (reflect.py's smokeEscapes) place each check-red line by its ts in [since, until], deduped by
+     sha; they read as attributes the green suite-ended line of that sha from any record at any time, its paired
+     suite-started, and the checkout's map as it is now;
    - the size re-read (grades.py's sizes) places each timed landed episode by its end in one reading of [until - 56
      days, until], each in the newest reading that holds it, and reads as attributes the estimate now, the notes as
      they stand and the size's bug proposal lines, a filing's and a cite's alike (the newest closed one is its horizon);

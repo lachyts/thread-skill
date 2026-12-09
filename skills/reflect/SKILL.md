@@ -674,6 +674,14 @@ it is now (`selectorAt`), never as each PR ran it, so a return is evidence to co
 out` lines, never proof. A null `slowTier` is unread (its flag says why), never quiet. Never edit the map here: step 13
 files the return.
 
+**Smoke escapes.** Read `span.json`'s `smokeEscapes` (p64-8, ADR 0088 d6) as reported, never traced: each escape is a
+required PR check red this week on a sha whose Mac verify was green with reach `mac` or `direct`, joined through the
+record's `check-red` and `suite-ended` lines, not a run's friction. Name `byReach`, each hub in `hubs` with its
+`escapes` and `tests`, the `widen` hubs, `unattributed` and `unmatched`, and each `smokeEscapes: ` flag. A test is
+attributed through the checkout's map as it is now, so a widen is evidence to confirm on the PRs' Mac `== selection`
+runs, never proof. A null `smokeEscapes` is unread (its flag says why), never quiet. Never edit the map here: step 13
+files the widen.
+
 **The attention ledger** (`span.json`'s `attention`). Label each question's Owner by
 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 1 (with `~/.agents/knowledge/how-lachy-decides.md` when it is there)
 into `/tmp/thread-reflect-week-<YYYY-MM-DD>/owners.json`, `{"<id>": "<owner>"}`, the owner one of `yours`, `priorities`,
@@ -759,6 +767,18 @@ It files one dated task per suite `slowTier` returns on Thread Skill's own repo 
 come since; a return on another repo prints its line and is reported in step 17. Exit 2 (no `slowTier`, a null one, a
 return no break names a rollout for, a taken or shared slug) writes nothing: report it in step 17, and never file it by
 hand with `bug`.
+
+Then, once, the smoke escapes (ADR 0088 d6), whatever span's `smokeEscapes` block holds:
+
+```
+python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py smoke-widen --span /tmp/thread-reflect-week-<YYYY-MM-DD>/span.json
+```
+
+It files one dated task per hub `smokeEscapes` widens on Thread Skill's own repo (two escaping shas this week
+attributed to it: `filed <slug>`), cites an open one (`cites <slug>`), and stays `quiet <hub>` when a closed
+Reflection's task for it was dropped or landed and no escape has come since; a widen on another repo prints its line
+and is reported in step 17. Exit 2 (no `smokeEscapes`, a null one, a widen no escape names a rollout for, a taken or
+shared slug) writes nothing: report it in step 17, and never file it by hand with `bug`.
 
 Then, once, the size re-reads (p61-4), whatever span's `grades.sizes` holds:
 
@@ -956,7 +976,8 @@ unread when the block is null), the gate misses (`gateMisses`: the count and eac
 the rule step 11 traced it to, or none), the Watches written (and any `extended` line), the bugs filed or found, the
 suite block's breaches (each repo's, with the suite audit filed, cited or not due) and its retired line when one is,
 the Slow tier returns (each suite's `reds`, each return filed, cited, quiet or not filed with why, and unread when
-`slowTier` is null), the Time-lost
+`slowTier` is null), the smoke escapes (`byReach`, each hub's escapes and tests, each widen filed, cited, quiet or not
+filed with why, `unattributed` and `unmatched`, and unread when `smokeEscapes` is null), the Time-lost
 ledger (its top class and hours, each class against last week, the trend, any Watch it opened, any ceiling raise it
 held), the Monthly audit's row when one ran (its hours found against the record's, the sources it could not read) and each gap it named, each knob landed,
 reverted or held with its reason, the decision task (or none), with each held trade and gap it lists, found decided or
@@ -1194,6 +1215,10 @@ keeps the task open.
   a run's Tunings on ONE `tuning` line, an `applied` entry per knob, for a by-hand `--pick` of several (step 7) and
   for an `--auto` call that lands several (step 14). Only the weekly reading's `proposal` lines in
   `reflections.jsonl` give one line per knob; a by-hand Reflection's picks have none.
+- A smoke escape (ADR 0088 d6) is read only where a PR's required check went red at merge on a sha a clean Mac verify
+  passed: a red the lead fixed before merge-task ran, or a Mac verify on a tree whose sha the PR never ran, is none.
+  Its attribution reads today's map, and cannot tell a red on ubuntu alone, or a test only a walker, a carrier two deep
+  or the direct tier's cut left out, from a SMOKE list too narrow (`smokeEscapes`' cannotShow lines).
 
 ## Don'ts
 
