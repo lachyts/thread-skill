@@ -1,99 +1,254 @@
-# CI's seconds per shell suite, read by tests/lib/fast-tier.py's check (j), which holds the Slow tier (ADR 0084 d3) to
-# them: a suite at or over SLOW_JOIN (180 s) must be on a `SLOW` line of tests/fast-tier.map, unless a `RETURNED` line
-# there returned it to the Fast tier (ADR 0084 Decided for you 2), and a SLOW suite under SLOW_LEAVE (150 s) must leave
-# it; between the two either is fine, so a suite near the cutoff does not flap as the medians drift. Its docstring
-# holds the format and the rules. Nothing else reads it: the selection reads the SLOW lines, never this file.
-# Source: the per-suite `<label>: ok (<N>s)` and `<label>: FAILED (<N>s)` lines of GitHub's macos-latest jobs from
-# 2026-11-08 to 2026-11-15 (322 jobs on both runners, 161 on macOS: the 2026-11-16 suite audit's jobs-parsed.json,
-# docs/audits/test-suite-audit-2026-11-16.md), every macOS job that printed the line, whatever its conclusion. Each
-# value is that suite's median. macOS because it is the slowest runner, so the medians spread most at the cutoff, and
-# master's full-suite.yml keeps running macOS shards that print the same lines. The merge-task self-tests and node
-# files have no row (node prints no per-file time), so they are never SLOW by this file.
-# Regenerate: from a week's macOS job logs (master's full-suite.yml macOS shards; the PR check runs on ubuntu alone
-# since 2026-11-16, ADR 0084 d3), take each shell suite's median of those lines, and rewrite this file whole, one
-# `<seconds><TAB><suite>` row per collected shell suite. A refresh that moves a suite across the cutoff fails check (j)
-# until the same PR edits its SLOW line; a suite a `RETURNED` line returned crosses 180 s with no SLOW line.
-# The four leg rows (tests/leg.test.sh and its parts leg-land, leg-rank, leg-security, split from it by p54-9) are
-# their own, until the next regenerate: each is that suite's median of the same lines in master's full-suite.yml macOS
-# shards since the split, 2026-11-16T15:00Z to 2026-11-19 (27 runs, 91 macOS jobs with a runner, every attempt's; a job
-# GitHub never gave a runner prints no line, and three jobs of run 44233636618's attempt 2, copies of its attempt 1's
-# with byte-identical logs, are left out): leg.test.sh over 23 lines, leg-land 23, leg-rank 20, leg-security 23.
-2	skills/execute/tests/integration-inputs.test.sh
-11	skills/execute/tests/note-save.test.sh
-50	skills/execute/tests/reconcile-rollout-approved-queue.test.sh
-11	skills/execute/tests/reconcile-rollout-arms.test.sh
-229	skills/execute/tests/reconcile-rollout-auto-retry.test.sh
-27	skills/execute/tests/reconcile-rollout-capacity.test.sh
-17	skills/execute/tests/reconcile-rollout-churn.test.sh
-234.5	skills/execute/tests/reconcile-rollout-completion.test.sh
-69	skills/execute/tests/reconcile-rollout-descope.test.sh
-13	skills/execute/tests/reconcile-rollout-flake.test.sh
-11	skills/execute/tests/reconcile-rollout-fold.test.sh
-10	skills/execute/tests/reconcile-rollout-heat.test.sh
-37	skills/execute/tests/reconcile-rollout-hold.test.sh
-174	skills/execute/tests/reconcile-rollout-human-fix.test.sh
-37	skills/execute/tests/reconcile-rollout-last-starts.test.sh
-32	skills/execute/tests/reconcile-rollout-lead.test.sh
-128	skills/execute/tests/reconcile-rollout-moving.test.sh
-66	skills/execute/tests/reconcile-rollout-origin-lane.test.sh
-56.5	skills/execute/tests/reconcile-rollout-prove.test.sh
-93	skills/execute/tests/reconcile-rollout-queue.test.sh
-39	skills/execute/tests/reconcile-rollout-ready-at.test.sh
-139	skills/execute/tests/reconcile-rollout-record.test.sh
-50	skills/execute/tests/reconcile-rollout-runs.test.sh
-50	skills/execute/tests/reconcile-rollout-standing.test.sh
-24	skills/execute/tests/reconcile-rollout-stops.test.sh
-78	skills/execute/tests/reconcile-rollout-trickle-claim.test.sh
-54	skills/execute/tests/reconcile-rollout-trickle-share.test.sh
-38.5	skills/execute/tests/reconcile-rollout-trickle-wake.test.sh
-63	skills/execute/tests/reconcile-rollout-trickle.test.sh
-38.5	skills/execute/tests/reconcile-rollout-triggers.test.sh
-46.5	skills/execute/tests/reconcile-rollout.test.sh
-7	skills/execute/tests/rollout-stop-driver.test.sh
-3	tests/default-branch.test.sh
-87.5	tests/engine-snapshot.test.sh
-8	tests/execution-fit-remote.test.sh
-88	tests/fast-tier.test.sh
-393	tests/git-env-canary.test.sh
-5	tests/git-env-scrub.test.sh
-4	tests/handoff-home.test.sh
-10	tests/handoff-scan.test.sh
-73	tests/integration-tree.test.sh
-85.5	tests/land-carrier.test.sh
-197	tests/land.test.sh
-643.5	tests/lead-integrate.test.sh
-91	tests/leg-capacity.test.sh
-241	tests/leg-land.test.sh
-183	tests/leg-rank.test.sh
-283	tests/leg-security.test.sh
-274	tests/leg.test.sh
-53	tests/live-checkout.test.sh
-184	tests/merge-settings.test.sh
-6	tests/merge-task-bare-blocked.test.sh
-12	tests/merge-task-base-moved.test.sh
-62	tests/merge-task-base.test.sh
-18	tests/merge-task-cancelled.test.sh
-37	tests/merge-task-ci-headroom.test.sh
-213	tests/merge-task-integrated.test.sh
-115.5	tests/merge-task-no-runner.test.sh
-66	tests/parallel-rollouts-one-repo.test.sh
-3	tests/peer-guard.test.sh
-35.5	tests/pickups.test.sh
-28	tests/pinned-tree.test.sh
-20	tests/primary-commit-guard.test.sh
-364	tests/primary-refresh.test.sh
-123.5	tests/pushed-base.test.sh
-53	tests/reconcile-project.test.sh
-26	tests/release-check.test.sh
-13	tests/repo-state.test.sh
-14	tests/repo-threads.test.sh
-10	tests/schedule-queue.test.sh
-88	tests/self-rollout-check.test.sh
-145	tests/serial-chains.test.sh
-9	tests/test-jobs.test.sh
-546.5	tests/unfinished-rollout.test.sh
-21	tests/vault-note-overlap.test.sh
-113	tests/verify-slot-heat.test.sh
-51	tests/verify-slot-own.test.sh
-16	tests/verify-slot-wait.test.sh
-75	tests/verify-slot.test.sh
+# CI's seconds per collected test, shell suites and node files alike, read by tests/lib/fast-tier.py's check (j), which
+# holds the Slow tier (ADR 0084 d3) to them: a suite at or over SLOW_JOIN (180 s) must be on a `SLOW` line of
+# tests/fast-tier.map, unless a `RETURNED` line there returned it to the Fast tier (ADR 0084 Decided for you 2), and a
+# SLOW suite under SLOW_LEAVE (150 s) must leave it; between the two either is fine, so a suite near the cutoff does not
+# flap as the medians drift. Its docstring holds the format and the rules. Nothing else reads it: the selection reads
+# the SLOW lines, never this file.
+# Source (2026-12-09, p64-6): master's full-suite.yml macOS shard jobs since p64-1 (node tests keep the warmed bytecode
+# cache) landed, so the node rows are the cache-fixed ones: runs 48180648588 (e18bf64, p64-1's merge), 48190863993,
+# 48194260364, 48209987124, 48217683141 and 48243367163 (4da5be9), 24 macOS jobs, every job that printed the line,
+# whatever its conclusion (22 passed; two were cancelled, and print no line for a suite they never ended). macOS because
+# it is the slowest runner, so the medians spread most at the cutoff, and master's full-suite.yml keeps running macOS
+# shards that print the same lines. Each value is that test's median:
+# - a shell suite's, of its `<label>: ok (<N>s)` and `<label>: FAILED (<N>s)` lines, 5 or 6 per suite;
+# - a node file's (p64-6), of its `<seconds><TAB><file>` lines in the `== node seconds per file` block that
+#   tests/lib/node-run.mjs prints at the end of node's block (each file's top-level tests' duration_ms summed, the lines
+#   tests/shard-weights.tsv's node rows are read from), 4 to 6 per file (a cancelled job prints no block;
+#   tests/inert-paths-this-repo.test.mjs, split off by p64-2, ran in four runs), a file under 0.1 s written as 0.1,
+#   since a row must be positive. Since p64-5 each node file also prints a `<file>: ok (<N>s)` line; those are not read,
+#   so each node row comes from one kind of line.
+# The merge-task self-tests have no row, so they are never SLOW by this file.
+# Regenerate: from master's full-suite.yml macOS shard jobs over a window (a week's, or every run since a change that
+# moved the times, as p64-6 read since p64-1; the PR check runs on ubuntu alone since 2026-11-16, ADR 0084 d3), take
+# each shell suite's median of those lines and each node file's median of its block lines, and rewrite this file whole,
+# one `<seconds><TAB><test>` row per collected test the jobs timed, shell suites first, then node files. A refresh that
+# moves a suite across the cutoff fails check (j) until the same PR edits its SLOW line; a suite a `RETURNED` line
+# returned crosses 180 s with no SLOW line.
+5.5	skills/execute/tests/integration-inputs.test.sh
+19.5	skills/execute/tests/lead-integrate-call.test.sh
+23	skills/execute/tests/note-save.test.sh
+62	skills/execute/tests/reconcile-rollout-approved-queue.test.sh
+21.5	skills/execute/tests/reconcile-rollout-arms.test.sh
+268	skills/execute/tests/reconcile-rollout-auto-retry.test.sh
+65	skills/execute/tests/reconcile-rollout-capacity.test.sh
+13	skills/execute/tests/reconcile-rollout-churn.test.sh
+71.5	skills/execute/tests/reconcile-rollout-compactions.test.sh
+157	skills/execute/tests/reconcile-rollout-completion.test.sh
+176	skills/execute/tests/reconcile-rollout-descope.test.sh
+34	skills/execute/tests/reconcile-rollout-flake.test.sh
+36	skills/execute/tests/reconcile-rollout-fold.test.sh
+7	skills/execute/tests/reconcile-rollout-hand-over-leads.test.sh
+59	skills/execute/tests/reconcile-rollout-hand-over.test.sh
+9.5	skills/execute/tests/reconcile-rollout-heat.test.sh
+48	skills/execute/tests/reconcile-rollout-hold.test.sh
+97	skills/execute/tests/reconcile-rollout-human-fix.test.sh
+52	skills/execute/tests/reconcile-rollout-last-starts.test.sh
+30	skills/execute/tests/reconcile-rollout-lead.test.sh
+36	skills/execute/tests/reconcile-rollout-master-runs.test.sh
+164	skills/execute/tests/reconcile-rollout-moving.test.sh
+53.5	skills/execute/tests/reconcile-rollout-origin-lane.test.sh
+58	skills/execute/tests/reconcile-rollout-overtime.test.sh
+91.5	skills/execute/tests/reconcile-rollout-prove.test.sh
+96	skills/execute/tests/reconcile-rollout-queue.test.sh
+41	skills/execute/tests/reconcile-rollout-ready-at.test.sh
+174	skills/execute/tests/reconcile-rollout-record.test.sh
+72	skills/execute/tests/reconcile-rollout-runs.test.sh
+55	skills/execute/tests/reconcile-rollout-speed-hold.test.sh
+278	skills/execute/tests/reconcile-rollout-standing.test.sh
+48	skills/execute/tests/reconcile-rollout-stops.test.sh
+97	skills/execute/tests/reconcile-rollout-trickle-claim.test.sh
+43	skills/execute/tests/reconcile-rollout-trickle-share.test.sh
+46.5	skills/execute/tests/reconcile-rollout-trickle-wake.test.sh
+74	skills/execute/tests/reconcile-rollout-trickle.test.sh
+67	skills/execute/tests/reconcile-rollout-triggers.test.sh
+77.5	skills/execute/tests/reconcile-rollout.test.sh
+13	skills/execute/tests/rollout-stop-driver.test.sh
+17.5	tests/baseline-capture.test.sh
+5	tests/default-branch.test.sh
+105	tests/engine-catch-up.test.sh
+92.5	tests/engine-snapshot.test.sh
+7.5	tests/execution-fit-remote.test.sh
+171	tests/fast-tier.test.sh
+181	tests/git-env-canary.test.sh
+4	tests/git-env-scrub.test.sh
+32	tests/green-tip.test.sh
+3	tests/handoff-home.test.sh
+6	tests/handoff-scan.test.sh
+50	tests/integration-tree.test.sh
+110	tests/land-carrier.test.sh
+239	tests/land.test.sh
+509	tests/lead-integrate.test.sh
+52	tests/leg-capacity.test.sh
+6	tests/leg-followup.test.sh
+196	tests/leg-land.test.sh
+112.5	tests/leg-rank.test.sh
+4.5	tests/leg-scheduled.test.sh
+217.5	tests/leg-security.test.sh
+253	tests/leg.test.sh
+91	tests/live-checkout.test.sh
+150	tests/merge-settings.test.sh
+5.5	tests/merge-task-bare-blocked.test.sh
+11	tests/merge-task-base-moved.test.sh
+48	tests/merge-task-base.test.sh
+98	tests/merge-task-cancelled.test.sh
+27	tests/merge-task-ci-headroom.test.sh
+256.5	tests/merge-task-integrated.test.sh
+141	tests/merge-task-no-runner.test.sh
+47	tests/parallel-rollouts-one-repo.test.sh
+4	tests/peer-guard.test.sh
+21.5	tests/pickups.test.sh
+19	tests/pinned-tree.test.sh
+29	tests/primary-commit-guard.test.sh
+382	tests/primary-refresh.test.sh
+112.5	tests/pushed-base.test.sh
+32	tests/reconcile-project.test.sh
+23	tests/release-check.test.sh
+11	tests/repo-state.test.sh
+17	tests/repo-threads.test.sh
+11	tests/schedule-queue.test.sh
+68	tests/self-rollout-check.test.sh
+148	tests/serial-chains.test.sh
+10.5	tests/test-jobs.test.sh
+429.5	tests/unfinished-rollout.test.sh
+15	tests/vault-note-overlap.test.sh
+177.5	tests/verify-slot-heat.test.sh
+48.5	tests/verify-slot-own.test.sh
+13	tests/verify-slot-wait.test.sh
+70.5	tests/verify-slot.test.sh
+# ---- node files (p64-6): the `== node seconds per file` block ----
+2.1	skills/execute/tests/approved-gates-resume.test.mjs
+0.35	skills/execute/tests/args-refusal.test.mjs
+0.5	skills/execute/tests/integrate.test.mjs
+4.6	skills/execute/tests/prompt-invariants.test.mjs
+14.85	skills/execute/tests/room-stop.test.mjs
+0.25	skills/execute/tests/task-engine.test.mjs
+0.1	skills/execute/tests/unreachable-surface.test.mjs
+11.6	tests/background-job.test.mjs
+37.1	tests/backlog-orient.test.mjs
+10.3	tests/ci-workflows.test.mjs
+0.8	tests/contracts/approved-queue.test.mjs
+3.2	tests/contracts/away-state.test.mjs
+1	tests/contracts/cap-promise.test.mjs
+0.2	tests/contracts/capacity-state.test.mjs
+0.1	tests/contracts/capture-marker.test.mjs
+0.1	tests/contracts/close-flips-finished-task.test.mjs
+1.55	tests/contracts/close-handoff-chorus-words.test.mjs
+0.1	tests/contracts/close-lands-close-out.test.mjs
+0.1	tests/contracts/close-lands-own-branch.test.mjs
+0.1	tests/contracts/continuity-shared.test.mjs
+2.8	tests/contracts/engine-snapshot.test.mjs
+0.2	tests/contracts/escapes-fixes-key.test.mjs
+0.1	tests/contracts/evals-structure.test.mjs
+1.8	tests/contracts/execute-archive-move.test.mjs
+0.8	tests/contracts/execute-args-refusal.test.mjs
+11.5	tests/contracts/execute-handoff.test.mjs
+25.65	tests/contracts/execute-legs.test.mjs
+6.6	tests/contracts/execute-needs-you.test.mjs
+6.9	tests/contracts/execute-phase-close.test.mjs
+50.9	tests/contracts/execute-queue.test.mjs
+16.4	tests/contracts/execute-room-stop.test.mjs
+1.35	tests/contracts/execute-run-record.test.mjs
+0.2	tests/contracts/execute-signed-gate.test.mjs
+17.15	tests/contracts/execute-standing-approval.test.mjs
+19.1	tests/contracts/execution-fit-shapes.test.mjs
+0.4	tests/contracts/flake-rule.test.mjs
+2.9	tests/contracts/git-env-canary.test.mjs
+0.1	tests/contracts/grill-fit.test.mjs
+1.15	tests/contracts/handoff-ends-with-next.test.mjs
+0.1	tests/contracts/handoff-lands-its-doc.test.mjs
+0.1	tests/contracts/handoff-names-its-model.test.mjs
+0.1	tests/contracts/handoff-one-writer.test.mjs
+0.9	tests/contracts/integration-conflict.test.mjs
+0.1	tests/contracts/landings-line.test.mjs
+0.25	tests/contracts/lean-capture.test.mjs
+0.1	tests/contracts/leg-preflight-chrome.test.mjs
+0.1	tests/contracts/manifest.test.mjs
+0.2	tests/contracts/merge-settings-guard.test.mjs
+0.1	tests/contracts/next-action.test.mjs
+0.1	tests/contracts/next-archive-session.test.mjs
+0.1	tests/contracts/next-decides-housekeeping.test.mjs
+0.9	tests/contracts/next-starts-a-prepared-rollout.test.mjs
+0.1	tests/contracts/next-starts-an-awaited-task.test.mjs
+4.25	tests/contracts/no-single-cause.test.mjs
+0.2	tests/contracts/note-overlap-opener.test.mjs
+2.7	tests/contracts/nothing-left-out.test.mjs
+0.95	tests/contracts/orient-all.test.mjs
+3.4	tests/contracts/orient-backlog.test.mjs
+0.1	tests/contracts/orient-declared-check.test.mjs
+0.1	tests/contracts/orient-garden.test.mjs
+0.1	tests/contracts/orient-launch-model.test.mjs
+0.1	tests/contracts/orient-priorities-card.test.mjs
+0.1	tests/contracts/orient-reshuffle.test.mjs
+0.1	tests/contracts/orient-target.test.mjs
+0.1	tests/contracts/plugin-root-rule.test.mjs
+10	tests/contracts/question-gate.test.mjs
+1.5	tests/contracts/queue-only.test.mjs
+0.1	tests/contracts/readiness-grade.test.mjs
+22.2	tests/contracts/reflect.test.mjs
+0.1	tests/contracts/refs.test.mjs
+0.1	tests/contracts/repair-complete-rollout.test.mjs
+0.2	tests/contracts/repair-upkeep-sign.test.mjs
+0.1	tests/contracts/run-record-hermetic.test.mjs
+0.5	tests/contracts/run-record-writers.test.mjs
+0.9	tests/contracts/rung-vocabulary.test.mjs
+2.9	tests/contracts/schedule-merge-gate.test.mjs
+1.3	tests/contracts/schedule-preflight.test.mjs
+1.75	tests/contracts/schedule-queue.test.mjs
+2.35	tests/contracts/schedule-serial.test.mjs
+0.1	tests/contracts/schedule-supersede.test.mjs
+0.45	tests/contracts/security-check.test.mjs
+0.1	tests/contracts/skill-positional-args.test.mjs
+0.1	tests/contracts/start-when-ready.test.mjs
+0.1	tests/contracts/status-primary-refresh.test.mjs
+13.65	tests/contracts/status-repair-queue.test.mjs
+0.6	tests/contracts/status-repair-serial.test.mjs
+1.1	tests/contracts/stuck-release.test.mjs
+0.1	tests/contracts/templates.test.mjs
+0.35	tests/contracts/thread-placement-wiring.test.mjs
+1.9	tests/contracts/vault-grammar.test.mjs
+0.1	tests/contracts/verify-base.test.mjs
+0.2	tests/contracts/verify-slot-hermetic.test.mjs
+14.1	tests/declared-check.test.mjs
+0.1	tests/default-branch.test.mjs
+4.3	tests/engine-ladder.test.mjs
+71.55	tests/estate-dispatch.test.mjs
+24.4	tests/estate-rank.test.mjs
+57	tests/estate-scan.test.mjs
+1.2	tests/fable-pace.test.mjs
+0.5	tests/fast-tier-wiring.test.mjs
+0.8	tests/garden.test.mjs
+34	tests/gated-inputs.test.mjs
+0.1	tests/git-env-scrub.test.mjs
+40.35	tests/inert-paths-this-repo.test.mjs
+91.3	tests/inert-paths.test.mjs
+26.6	tests/integration-marker-roundtrip.test.mjs
+6.7	tests/ladder.test.mjs
+14.95	tests/landing-register.test.mjs
+24.1	tests/merge-gate.test.mjs
+7	tests/needs-human-roundtrip.test.mjs
+9.25	tests/next-action.test.mjs
+0.1	tests/pinned-tree.test.mjs
+6	tests/reflect-arms.test.mjs
+23.05	tests/reflect-attention-watch.test.mjs
+17.7	tests/reflect-attention.test.mjs
+36.4	tests/reflect-close-score.test.mjs
+4.2	tests/reflect-due.test.mjs
+39.1	tests/reflect-escapes.test.mjs
+9	tests/reflect-grades.test.mjs
+37.8	tests/reflect-ledger-audit.test.mjs
+54.9	tests/reflect-ledger.test.mjs
+48.1	tests/reflect-score.test.mjs
+5.7	tests/reflect-serial-score.test.mjs
+63.3	tests/reflect-tune.test.mjs
+37.4	tests/reflect-weekly-decide.test.mjs
+24.4	tests/reflect-weekly-verify.test.mjs
+99	tests/reflect-weekly-watch.test.mjs
+76.85	tests/reflect-weekly.test.mjs
+0.8	tests/resolve-day.test.mjs
+28	tests/resolve-target.test.mjs
+10	tests/rollout-settings-declare.test.mjs
+35.65	tests/rollout-settings.test.mjs
+57.2	tests/run-record.test.mjs
+140.2	tests/security-check-scan.test.mjs
+0.55	tests/sibling-bytecode.test.mjs
+25.5	tests/thread-placement.test.mjs

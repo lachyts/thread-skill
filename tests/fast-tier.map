@@ -97,12 +97,14 @@ OWN-LISTINGS tests/fast-tier.test.sh  # (ii) C1 and R1-R12 read the real tree th
 
 # ---- SLOW: the Slow tier (ADR 0084 d3; check (j) derives it from tests/ci-seconds.tsv's macOS CI medians) ----
 # A suite measured at 180 s or more joins unless a RETURNED line returned it (ADR 0084 Decided for you 2); a SLOW suite
-# leaves only under 150 s. Today's thirteen, 183 s to 643.5 s.
+# leaves only under 150 s. Today's thirteen, 150 s to 509 s; no node file is near the cutoff (p64-6: the largest node row
+# is 140.2 s).
 SLOW tests/leg.test.sh tests/lead-integrate.test.sh tests/unfinished-rollout.test.sh tests/git-env-canary.test.sh
 SLOW tests/primary-refresh.test.sh skills/execute/tests/reconcile-rollout-completion.test.sh
 SLOW skills/execute/tests/reconcile-rollout-auto-retry.test.sh tests/merge-task-integrated.test.sh
 SLOW tests/land.test.sh tests/merge-settings.test.sh
-SLOW tests/leg-land.test.sh tests/leg-rank.test.sh tests/leg-security.test.sh
+SLOW tests/leg-land.test.sh tests/leg-security.test.sh
+SLOW skills/execute/tests/reconcile-rollout-standing.test.sh
 
 # ---- FULL: the harness and the repo's config ----
 tests/run.sh FULL

@@ -499,6 +499,9 @@ ctl "(j) a SLOW line naming a missing file" "the SLOW entry tests/zzgone.test.sh
 ctl "(j) a suite measured at 200 s that is not SLOW" "tests/zzs.test.sh is measured at 200 s, at or over 180 s: add it to a SLOW line (check j)" \
   "$SL; ts 200 tests/zzs.test.sh"
 ctl "(j) … and at exactly 180 s" "tests/zzs.test.sh is measured at 180 s, at or over 180 s" "$SL; ts 180 tests/zzs.test.sh"
+# A node file's row is held alike (p64-6: tests/ci-seconds.tsv holds node rows, from node's `== node seconds per file`).
+ctl "(j) … and a node file at 180 s" "tests/zzn.test.mjs is measured at 180 s, at or over 180 s: add it to a SLOW line (check j)" \
+  "put . tests/zzn.test.mjs '// n'; ts 180 tests/zzn.test.mjs"
 ctl "(j) a SLOW suite measured at 140 s" "the SLOW suite tests/zzs.test.sh is measured at 140 s, under 150 s: drop its SLOW line (check j)" \
   "$SL; ml 'SLOW tests/zzs.test.sh'; ts 140 tests/zzs.test.sh"
 ctl "(j) a SLOW suite with no row" "the SLOW suite tests/zzs.test.sh has no row in tests/ci-seconds.tsv (check j)" \
