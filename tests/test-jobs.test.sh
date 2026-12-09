@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # p23-4, executed: tests/lib/test-jobs.sh, tests/run.sh's cap on its own background suites (suite_cap,
-# wait_for_room, and (p64-4) slot_others, the verify-slot pool's other runs it shares the cores with), their liveness bound (flat_bound, suite_bounds, bound_or_unweighted, watch_group, end_groups) and
-# (p64-3) each one's own backstop dirs (suite_backstops), and the run.sh lines that use them; and (p54-3, ADR 0084 d4)
+# wait_for_room, and (p64-4) slot_others, the verify-slot pool's other runs it shares the cores with), their liveness
+# bound (flat_bound, suite_bounds, bound_or_unweighted, watch_group, end_groups) and (p64-3) each one's own backstop
+# dirs (suite_backstops), and the run.sh lines that use them; and (p54-3, ADR 0084 d4)
 # run.sh's bytecode cache and node's longest-first order.
 # Run under this bash and, when present, under /bin/bash (3.2 on macOS), the shell run.sh is written for. Structural:
 # the peak is counted by marker dirs, never timed; watch_group's bounds and end_groups's grace are 1 s, their checks
@@ -11,6 +12,11 @@ cd "$(dirname "$0")/.."
 . tests/lib/assert.sh
 tmp=$(mktemp -d) || { echo 'FAIL - mktemp'; exit 1; }
 trap 'rm -rf "$tmp"' EXIT
+# slot_others loads verify-slot.py (tests/contracts/verify-slot-hermetic.test.mjs), so this suite, even run alone inside
+# a slot, reads a temp pool and the pinned heat and passes no inherited slot marker; each pool row sets its own.
+export THREAD_VERIFY_SLOTS_DIR="$tmp/verify-slots"
+export THREAD_HEAT_LEVEL=0
+unset VERIFY_SLOT_HELD
 
 # atleast2 <s>: ok when <s> is an integer >= 2.
 atleast2() { case "$1" in ''|*[!0-9]*) echo bad ;; *) if [ "$1" -ge 2 ]; then echo ok; else echo bad; fi ;; esac; }
@@ -189,6 +195,15 @@ PY2
     "$(sub "$K" 0 /zz/knob)|t0|$(sub "$K" 1 /zz/knob)|t1|outer /zz/locks /zz/knob|" \
     "$n: suite_backstops: … under THREAD_TEST_EVENTS_DIR every suite keeps the knob's events dir"
 done
+
+# ---- slot_others writes no bytecode beside verify-slot.py (p64-4) -------------------------------------------------
+# Its python runs isolated (-I), which ignores PYTHONDONTWRITEBYTECODE, and run.sh calls it before its tree check's
+# stamp, so that check never sees a pyc the load writes. A fresh copy of the two files, so no older pyc hides one.
+T="$tmp/bytecode"; mkdir -p "$T/tests/lib" "$T/skills/execute/scripts"
+cp tests/lib/test-jobs.sh "$T/tests/lib/"; cp skills/execute/scripts/verify-slot.py "$T/skills/execute/scripts/"
+got=$(cd "$T" && THREAD_VERIFY_SLOTS_DIR="$tmp/bytecode-pool" bash -c '. tests/lib/test-jobs.sh; slot_others')
+[ -e "$T/skills/execute/scripts/__pycache__" ] && got="$got pycache" || got="$got none"
+ok "$got" "0 none" "slot_others: an empty pool reads 0, and loading verify-slot.py writes no __pycache__ beside it"
 
 # ---- run.sh uses it ----------------------------------------------------------------------------------------
 run=$(cat tests/run.sh)

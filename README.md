@@ -542,8 +542,9 @@ a SLOW suite red on master twice in four weeks for breaks the PR checks left out
 the weekly Reflection files.
 
 `tests/run.sh` runs everything hermetically (temp `HOME` and global git config, a temp verify-slot
-pool, no bytecode, and a final check that the run wrote nothing into the tree). It runs at most a third
-of the cores' worth of background suites at once (at least 2; 4 on 12 cores), largest first, and node
+pool, no bytecode, and a final check that the run wrote nothing into the tree). It runs at most two thirds
+of the cores' worth of background suites at once, shared with the other runs that hold a slot in the Mac's verify-slot
+pool (at least 2; on 12 cores 8 alone, 4 beside one other run), largest first, and node
 at the same concurrency; `THREAD_TEST_JOBS=<n> make test` sets the cap (CI pins 4). A hung suite fails in minutes,
 not at CI's job limit: each shell suite runs under a liveness bound (12x its measured seconds in
 `tests/shard-weights.tsv`, at least 300 s, 1200 s for an unmeasured suite; `THREAD_SUITE_BOUND=<s>` sets one for

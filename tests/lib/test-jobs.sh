@@ -17,9 +17,13 @@
 #                        files verify-slot.py's own slots_dir() and _probe() read as held, less this run's own when
 #                        <held> is 1 (VERIFY_SLOT_HELD, the marker a slotted command sees), so a run nested under the
 #                        slot it holds counts itself, never as another run. A missing pool dir is 0; an unreadable one
-#                        (a relative override, not a directory) returns 1 and prints nothing. run.sh reads it near its
-#                        top, before it points HOME and THREAD_VERIFY_SLOTS_DIR at scratch and unsets VERIFY_SLOT_HELD:
-#                        read there, the pool is always empty.
+#                        (a relative override, not a directory) returns 1 and prints nothing. run.sh reads it once,
+#                        near its top, before it points HOME and THREAD_VERIFY_SLOTS_DIR at scratch and unsets
+#                        VERIFY_SLOT_HELD: read after those, the pool is always empty. A run that takes a slot later
+#                        reads this one and takes the smaller share itself. Its python runs isolated (-I, so no module
+#                        in the cwd shadows one it imports) and writes no bytecode (-B: -I ignores
+#                        PYTHONDONTWRITEBYTECODE, and run.sh calls it before its tree check's stamp, so that check
+#                        would never see the pyc).
 #   wait_for_room <cap>  block until fewer than <cap> of this shell's background jobs are running.
 # CI pins THREAD_TEST_JOBS (.github/workflows/test.yml and full-suite.yml): its 3- and 4-vCPU runners would get 2 or 3.
 #
@@ -133,7 +137,11 @@ slot_others() {
   local held="${1:-}" vs n
   case "${BASH_SOURCE[0]}" in */*) vs="${BASH_SOURCE[0]%/*}" ;; *) vs=. ;; esac
   vs="$vs/../../skills/execute/scripts/verify-slot.py"
-  n=$(PYTHONDONTWRITEBYTECODE=1 python3 -I -c '
+  # The Heat hold's pin (tests/contracts/verify-slot-hermetic.test.mjs: a helper that names verify-slot.py pins it), in
+  # the command substitution's subshell only, so it never reaches run.sh: slots_dir() and _probe() read no heat.
+  n=$(
+    export THREAD_HEAT_LEVEL=0
+    python3 -I -B -c '
 import importlib.util, os, sys
 spec = importlib.util.spec_from_file_location("verify_slot", sys.argv[1])
 m = importlib.util.module_from_spec(spec)
