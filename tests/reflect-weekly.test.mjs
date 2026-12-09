@@ -958,34 +958,37 @@ test('span: freshReview reports each landing: rounds, findings and blocking per 
 })
 
 // fresh-review ADR 0001: a checker gives every finding a verdict, so a line written since carries an unconfirmed count
-// beside the six (the seven written together) and no verdict. A checked round is a code round whose line carries
-// unconfirmed; confirmRate is Σblocking / (Σblocking + Σunconfirmed) over the checked rounds. freshReviewLevels is the
-// precision per level: per (mode, effort), over the window's rounds whose line carries the disposition counts.
+// beside the six (the seven written together) and no verdict. A checked round is a code round, reviewed at or after
+// reflect.py's CHECKER_LIVE, whose line carries unconfirmed; confirmRate is Σblocking / (Σblocking + Σunconfirmed) over
+// the checked rounds. freshReviewLevels is the precision per level: per (mode, effort), over the window's rounds whose line carries the disposition counts.
 test('span: freshReview reads the checker\'s verdicts (unconfirmed, checkedRounds, confirmRate) over old lines and new, and freshReviewLevels reports precision per level; no flag', (t) => {
   const h = setup(t)
+  // A week after the checker went live (reflect.py's CHECKER_LIVE): N(d) is W(d)'s day two months on.
+  const N = (d, hm) => `2026-11-${String(d + 3).padStart(2, '0')}T${hm}:00Z`
+  const NW = { since: '2026-11-05T00:00+11:00', until: '2026-11-12T00:00+11:00' }
   const rr = (ts, doc, fields) => [ts, 'review-round', null, { repo: 'o/r', head: 'abc1234', digest: 'd', doc: `docs/reviews/${doc}.md`, status: 'consumed', ...fields }, null]
   const D = (findings, blocking, filed, { open = 0, recurring = 0, reversal = 0, rejected = 0, unconfirmed } = {}) =>
     ({ findings, blocking, open, filed, recurring, reversal, rejected, ...(unconfirmed === undefined ? {} : { unconfirmed }) })
   const code = (effort) => ({ mode: 'code', ...(effort ? { effort } : {}) })
   emitAll(h, null, [
     // feat/c: new lines alone, 1 of 5 candidates reproduced
-    rr(W(4, '01:00'), 'c1', { branch: 'feat/c', ...code('xhigh'), ...D(8, 1, 4, { recurring: 1, unconfirmed: 3 }) }),
-    rr(W(4, '02:00'), 'c2', { branch: 'feat/c', ...code('xhigh'), ...D(5, 0, 4, { unconfirmed: 1 }) }),
+    rr(N(4, '01:00'), 'c1', { branch: 'feat/c', ...code('xhigh'), ...D(8, 1, 4, { recurring: 1, unconfirmed: 3 }) }),
+    rr(N(4, '02:00'), 'c2', { branch: 'feat/c', ...code('xhigh'), ...D(5, 0, 4, { unconfirmed: 1 }) }),
     // feat/m: an old line (a verdict, no unconfirmed) and a new one: only the new one is checked
-    rr(W(5, '01:00'), 'm1', { branch: 'feat/m', ...code('high'), verdict: 'continue', ...D(6, 2, 4, { reversal: 1 }) }),
-    rr(W(5, '02:00'), 'm2', { branch: 'feat/m', ...code('xhigh'), ...D(3, 1, 2, { open: 1, unconfirmed: 0 }) }),
+    rr(N(5, '01:00'), 'm1', { branch: 'feat/m', ...code('high'), verdict: 'continue', ...D(6, 2, 4, { reversal: 1 }) }),
+    rr(N(5, '02:00'), 'm2', { branch: 'feat/m', ...code('xhigh'), ...D(3, 1, 2, { open: 1, unconfirmed: 0 }) }),
     // feat/z: checked rounds with no candidate at all: a zero denominator
-    rr(W(6, '01:00'), 'z1', { branch: 'feat/z', ...code('xhigh'), ...D(2, 0, 1, { rejected: 1, unconfirmed: 0 }) }),
-    rr(W(6, '02:00'), 'z2', { branch: 'feat/z', ...code('low'), ...D(0, 0, 0, { unconfirmed: 0 }) }),
+    rr(N(6, '01:00'), 'z1', { branch: 'feat/z', ...code('xhigh'), ...D(2, 0, 1, { rejected: 1, unconfirmed: 0 }) }),
+    rr(N(6, '02:00'), 'z2', { branch: 'feat/z', ...code('low'), ...D(0, 0, 0, { unconfirmed: 0 }) }),
     // feat/o: old lines alone (a stop verdict, a simplify round, and a legacy round with no disposition)
-    rr(W(7, '01:00'), 'o1', { branch: 'feat/o', ...code('high'), verdict: 'stop', ...D(4, 1, 1, { rejected: 2 }) }),
-    rr(W(7, '02:00'), 'o2', { branch: 'feat/o', ...code('high'), verdict: 'continue', findings: 9 }),
-    rr(W(7, '03:00'), 's1', { branch: 'feat/o', mode: 'simplify', effort: 'xhigh', verdict: 'continue', ...D(5, 0, 5) }),
+    rr(N(7, '01:00'), 'o1', { branch: 'feat/o', ...code('high'), verdict: 'stop', ...D(4, 1, 1, { rejected: 2 }) }),
+    rr(N(7, '02:00'), 'o2', { branch: 'feat/o', ...code('high'), verdict: 'continue', findings: 9 }),
+    rr(N(7, '03:00'), 's1', { branch: 'feat/o', mode: 'simplify', effort: 'xhigh', verdict: 'continue', ...D(5, 0, 5) }),
     // a branchless round with no mode (a code round) and no effort, and a round reviewed before the window
-    rr(W(8, '01:00'), 'n1', { ...D(4, 0, 3, { rejected: 1, unconfirmed: 0 }) }),
+    rr(N(8, '01:00'), 'n1', { ...D(4, 0, 3, { rejected: 1, unconfirmed: 0 }) }),
     rr('2026-09-01T00:00:00Z', 'p1', { branch: 'feat/c', ...code('xhigh'), ...D(10, 0, 1, { unconfirmed: 9 }) }),
   ])
-  const s = span(h)
+  const s = span(h, [], NW)
   // candidates: Σblocking + Σunconfirmed over the checked rounds alone (feat/m's old round, blocking 2, is none of
   // them), null with no checked round; the confirm-rate check reads it, never the entry's blocking list or unconfirmed
   const pick = (e) => [e.branch, e.codeRounds, e.gradedRounds, e.checkedRounds, e.blocking, e.unconfirmed, e.candidates, e.blockingRate, e.confirmRate]
@@ -1008,7 +1011,28 @@ test('span: freshReview reads the checker\'s verdicts (unconfirmed, checkedRound
   ], JSON.stringify(s.freshReviewLevels))
   // old and new review-round lines read with no flag: the two left are this fixture's (no Grade log, no transcripts)
   assert.deepEqual(s.flags.filter((f) => !/^grades: no grade log$|^attention: no transcripts directory /.test(f)), [], JSON.stringify(s.flags))
-  assert.deepEqual(span(h, [], { since: '2026-09-10T00:00+10:00', until: '2026-09-11T00:00+10:00' }).freshReviewLevels, [], 'no round in the window: no level')
+  assert.deepEqual(span(h, [], { since: NW.until, until: '2026-11-13T00:00+11:00' }).freshReviewLevels, [], 'no round in the window: no level')
+})
+
+// A3 (p39-13): a round counts as checked only when it was reviewed at or after CHECKER_LIVE, the moment ~/.agents took
+// fresh-review's checker. An older round, even one land.sh sweeps late with `unconfirmed: 0`, was judged by no checker.
+// D2: freshReviewLevels' precision reads only the lines that carry findings, so a line with disposition counts and no
+// findings never puts its rejected over no findings.
+test('span: a round reviewed before the checker went live is never checked, and precision reads only lines with findings', (t) => {
+  const h = setup(t)
+  const rr = (ts, doc, fields) => [ts, 'review-round', null, { repo: 'o/r', head: 'abc1234', digest: 'd', doc: `docs/reviews/${doc}.md`, status: 'consumed', mode: 'code', effort: 'xhigh', open: 0, recurring: 0, reversal: 0, ...fields }, null]
+  emitAll(h, null, [
+    rr('2026-11-02T08:00:00Z', 'a', { branch: 'feat/k', findings: 3, blocking: 0, filed: 0, rejected: 0, unconfirmed: 3 }),
+    rr('2026-11-02T09:00:00Z', 'b', { branch: 'feat/k', findings: 2, blocking: 0, filed: 0, rejected: 0, unconfirmed: 2 }),
+    rr('2026-11-04T00:00:00Z', 'c', { branch: 'feat/k', reviewedAt: '2026-11-01T00:00:00.000Z', findings: 1, blocking: 0, filed: 1, rejected: 0, unconfirmed: 0 }),
+    rr('2026-11-03T00:00:00Z', 'd1', { branch: 'feat/d', effort: 'max', findings: 2, blocking: 0, filed: 2, rejected: 0 }),
+    rr('2026-11-03T01:00:00Z', 'd2', { branch: 'feat/d', effort: 'max', blocking: 0, filed: 1, rejected: 3 }),
+  ])
+  const s = span(h, [], { since: '2026-10-31T00:00+11:00', until: '2026-11-07T00:00+11:00' })
+  const k = s.freshReview.find((e) => e.branch === 'feat/k')
+  assert.deepEqual([k.codeRounds, k.checkedRounds, k.candidates, k.confirmRate], [3, 1, 2, 0], JSON.stringify(k))
+  const max = s.freshReviewLevels.find((e) => e.effort === 'max')
+  assert.equal(max.precision, 1, JSON.stringify(s.freshReviewLevels))
 })
 
 // The shape c6f5bb9/ba8597 #6 found: a report that sums over a span wider than its window, which nothing automated

@@ -261,8 +261,11 @@ parallel with no note). For each:
   a worktree is one entry; that identity is the entry's repo. A line with no branch (one from before ADR 0058, say)
   is no landing, and goes to its repo's group with branch null. Each group is an entry: rounds (its rounds),
   codeRounds (those whose mode is code or absent), gradedRounds (the code rounds that carry both blocking and
-  findings, the ones blockingRate reads), checkedRounds (the code rounds whose line carries unconfirmed: the rounds
-  fresh-review's checker judged, fresh-review ADR 0001, the ones confirmRate reads), findings and blocking (one value
+  findings, the ones blockingRate reads), checkedRounds (the code rounds whose line carries unconfirmed and whose round
+  time is at or after CHECKER_LIVE, 2026-11-02T08:19:18Z, when ~/.agents took the checker: the rounds fresh-review's
+  checker judged, fresh-review ADR 0001, the ones confirmRate reads; an older round swept late carries `unconfirmed: 0`
+  with no checker behind it, and a round whose checker was lost twice files its findings `Unchecked:`, a label
+  review-round.py does not count, so its line carries no unconfirmed), findings and blocking (one value
   per code round, in round order, null where the line carries none), filed, recurring, reversal, rejected,
   unconfirmed and regression (sums over the lines that carry each, null when none does: unknown, never 0; a line
   written before the checker carries no unconfirmed), open (the last code round's, or null), lines and files (the
@@ -290,9 +293,10 @@ parallel with no note). For each:
   is the line's, a line with none read as code (freshReview's rule); effort is the line's, null when it has none. Each
   entry: mode, effort, rounds, findings, blocking, unconfirmed, filed, recurring, reversal, rejected (sums over the
   group's rounds, a count a line lacks read as 0, but unconfirmed null when no line of the group carries it: rounds
-  from before the checker) and precision ((Σfindings - Σrejected) / Σfindings, to 2 places: the share of the findings
-  the code did not disprove; null when Σfindings is 0). Sorted by mode, then effort, a null effort last. Reported,
-  never traced.
+  from before the checker) and precision ((Σfindings - Σrejected) / Σfindings over the group's rounds that carry
+  findings alone, to 2 places: the share of the findings the code did not disprove, so a line with disposition counts
+  and no findings adds neither; null when that Σfindings is 0). Sorted by mode, then effort, a null effort last.
+  Reported, never traced.
 - freshReviewArms (p46-9, workspaces ADR 0014 d3: fresh-review's Opus and Fable comparison, read in this one reading):
   skills/reflect/scripts/arms.py's review block (ARMS.review_reading(); its docstring holds every rule: the arm of a
   round, the per-arm counts, the verdict, the Guardrail, the agreement and the hold order) over the same in-window
@@ -1401,6 +1405,11 @@ def _ts(d):
         return SCORE.to_ms(d.get("ts"))
     except Exception:
         return None
+
+
+# The checker went live (p39-13, A3): ~/.agents took fresh-review's checker at 2026-11-02 19:19:18 +11:00 (its reflog,
+# 1a8c088), so a round reviewed before it was judged by no checker, whatever its line carries.
+CHECKER_LIVE = "2026-11-02T08:19:18Z"
 
 
 def _count(v):
@@ -2587,7 +2596,9 @@ class Span:
             rated = [(d["blocking"], d["findings"]) for d in code
                      if _count(d.get("blocking")) is not None and _count(d.get("findings")) is not None]
             found = sum(f for _b, f in rated)
-            checked = [d for d in code if _count(d.get("unconfirmed")) is not None]
+            live = SCORE.to_ms(CHECKER_LIVE)
+            checked = [d for at, d in g if d.get("mode") in (None, "code") and _count(d.get("unconfirmed")) is not None
+                       and at >= live]
             reproduced = sum(_count(d.get("blocking")) or 0 for d in checked)
             candidates = reproduced + sum(d["unconfirmed"] for d in checked)
             out.append({"repo": repo, "branch": branch, "rounds": len(ds), "codeRounds": len(code),
@@ -2647,7 +2658,11 @@ class Span:
             e.update((k, sum(_known(g, k))) for k in keys)
             if not _known(g, "unconfirmed"):
                 e["unconfirmed"] = None
-            e["precision"] = round((e["findings"] - e["rejected"]) / e["findings"], 2) if e["findings"] else None
+            # D2: precision reads only the lines that carry findings, so a line with disposition counts and no
+            # findings (one review-round.py could not classify) never puts its rejected over no findings.
+            pg = [d for d in g if _count(d.get("findings")) is not None]
+            pf, pr = sum(_known(pg, "findings")), sum(_known(pg, "rejected"))
+            e["precision"] = round((pf - pr) / pf, 2) if pf else None
             out.append(e)
         return out
 

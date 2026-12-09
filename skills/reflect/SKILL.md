@@ -577,8 +577,10 @@ landing (a repo identity and branch, so a loop continued in a worktree is one la
 window, only those rounds counted: a landing reviewed across two weeks shows in each, and the default branch's entry
 never grows with the record. For each, its `rounds` (`codeRounds` of them code, `gradedRounds` of those graded: the
 ones carrying both `blocking` and `findings`, which `blockingRate` reads; `checkedRounds` of those judged by
-fresh-review's checker: the ones carrying `unconfirmed`, which `confirmRate` reads), `findings` and `blocking` per code
-round in order, `filed`, `unconfirmed` (the candidates the checker could not reproduce), `rejected` (the ones the code
+fresh-review's checker: the ones carrying `unconfirmed` and reviewed at or after the checker went live,
+2026-11-02T08:19:18Z (reflect.py's `CHECKER_LIVE`), which `confirmRate` reads; an older round swept late carries
+`unconfirmed: 0` with no checker behind it, and a round whose checker was lost twice files its findings `Unchecked:`,
+a label that writes no counts), `findings` and `blocking` per code round in order, `filed`, `unconfirmed` (the candidates the checker could not reproduce), `rejected` (the ones the code
 disproves), `open` at its last code round, `recurring`, `reversal` and `regression`, its size (`lines`, `files`),
 `blockingRate`, `candidates` (its checked rounds' candidates, reproduced or not) and `confirmRate` (the share of them
 the checker reproduced). A null is
@@ -598,8 +600,9 @@ named. The entry with
 `branch` null holds the repo's branchless rounds in the window: no landing. Report `span.json`'s `freshReviewLevels`
 beside them as precision per level, reported only, never traced: one entry per `mode` and `effort` over the week's
 review rounds that carry disposition counts, every branch and the branchless ones included, with its sums and
-`precision` (the share of its `findings` not `rejected`); its `unconfirmed` is null where every round predates the
-checker, and its `precision` null where it has no findings. A `cannotShow` line `/fresh-review: <k> round(s) first
+`precision` (the share of its `findings` not `rejected`, both summed over the rounds that carry `findings`, so a line
+with `rejected` and no `findings` never lowers it); its `unconfirmed` is null where every round predates the checker,
+and its `precision` null where it has no findings. A `cannotShow` line `/fresh-review: <k> round(s) first
 recorded in this window but reviewed before it` counts rounds land.sh swept after their own week closed: they count in
 no week, so report the count and never re-window them.
 

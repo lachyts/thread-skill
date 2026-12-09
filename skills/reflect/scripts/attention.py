@@ -182,7 +182,8 @@ rule, shape, fresh, held}}, trend (up to TREND earlier readings' `attention` lin
 {reflection, since, until, asked, yours, unlabelled, trails, rounds, W1, W2}, read off the line as it stands and never
 through run_record's check, so a line from before a key's retirement, its trails carrying stops and simplifyRounds,
 still reads), flags, cannotShow}. ledger_line(block, owners, rest_unknown, rid, since, until, ran): the `attention` line
-(run_record's schema): reflection, since, until, questions (question_counts with owners), trails (the counts), waits
+(run_record's schema): reflection, since, until, questions (question_counts with owners), trails (the counts, held to
+the line's keys by line_trails(), so a span taken before a key's retirement still writes its line), waits
 (at most WAITS_MAX), circling {W1, W2, dispatch} (at most CIRCLE_MAX each of W1 and W2, and DISPATCH_MAX of
 dispatch, each {slug, sessions, questions}, its slugs held to is_slug as circling_items holds W1's), and ran's model
 and effort, the model and effort the owner labels were made on (p46-6, ADR 0079 decision 5; reflect.py's ran_on(),
@@ -1446,6 +1447,20 @@ def _line_item(rule, x):
     return out
 
 
+def line_trails(counts):
+    """span's trails.counts projected onto the line's keys (run_record's ATT_TRAIL_COUNTS, docsOnly and longest), a
+    missing count read as 0 and each longest trail cut to {label, rounds, docsOnly}: a span taken before a key's
+    retirement (its trails carrying stops and simplifyRounds) still writes its line (p39-13)."""
+    c = counts if isinstance(counts, dict) else {}
+    out = {k: c[k] if isinstance(c.get(k), int) and not isinstance(c.get(k), bool) else 0 for k in RR.ATT_TRAIL_COUNTS}
+    d = c.get("docsOnly") if isinstance(c.get("docsOnly"), dict) else {}
+    out["docsOnly"] = {k: d[k] if isinstance(d.get(k), int) and not isinstance(d.get(k), bool) else 0
+                       for k in ("trails", "rounds")}
+    out["longest"] = [{"label": x.get("label"), "rounds": x.get("rounds"), "docsOnly": x.get("docsOnly")}
+                      for x in (c.get("longest") or []) if isinstance(x, dict)][:RR.ATT_LONGEST]
+    return out
+
+
 def ledger_line(block, owners, rest_unknown, rid, since, until, ran=None):
     """The `attention` line (the module docstring), and its flags. ValueError when the owners file is refused."""
     items = block["questions"]["items"]
@@ -1463,7 +1478,8 @@ def ledger_line(block, owners, rest_unknown, rid, since, until, ran=None):
     rows = [x for x in c.get("dispatch") or [] if isinstance(x, dict) and is_slug(x.get("slug"))]
     rows.sort(key=lambda x: (-(x.get("sessions") or 0), x["slug"]))
     circ["dispatch"] = [_line_item("dispatch", x) for x in rows[:DISPATCH_MAX]]
-    fields = {"reflection": rid, "since": since, "until": until, "questions": q, "trails": block["trails"]["counts"],
+    fields = {"reflection": rid, "since": since, "until": until, "questions": q,
+              "trails": line_trails(block["trails"]["counts"]),
               "waits": [dict(w) for w in (block.get("waits") or [])[:WAITS_MAX]], "circling": circ}
     fields.update(ran or {})  # model and effort (p46-6), in before the trim so it measures them
     flags = []
