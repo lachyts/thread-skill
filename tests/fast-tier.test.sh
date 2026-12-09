@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
 # p43-2 (ADR 0073 d1): the Fast tier. tests/lib/fast-tier.py's `select` (S1-S16: p54-4's docs carriers in S15, the
-# reach one carrier deep in S2 and S6, READERS in S16) and the untracked paths it leaves out (U1-U4), the Mac reach
-# (M1-M8, ADR 0088: SMOKE lists, the walkers only on adds, the budget's direct tier) with `cost`, `hubs` and `replay`,
-# and `check` (C1-C3, the Slow tier's check (j), check (k)'s READERS controls, check (l)'s SMOKE controls and its check
-# (d) case among C2's controls, and the unstaged ones, which check an untracked helper or script as a worktree holds it
-# before `git add`; C4 pins contract-text's skillCount) on throwaway repos, its results on the real tree (R1-R8, the
-# Mac reach's R7m-R7d, the Slow tier's `slow` and
-# --shard-plan in R9-R10, and R11-R12's SKILL.md and docs reach through one index), tests/run.sh's --fast, --only,
-# --shard and --shard-plan modes on a fixture checkout (F1-F22, with F2b's untracked note; p54-3's node order, warm
-# knob and node-run.mjs signals in F23-F25; p54-10's --fast --shard in F26; p64-5's one pool, shell suites and node
-# files together, in F27; p64-8's THREAD_MAC_REACH and `== selection:` line in F28), and THREAD_SKIP_SLOW's filter on a second
-# one (G1-G7, p54-1, ADR 0084 d3; tests/ci-workflows.test.mjs S1 runs --shard-plan on the real tree), with the real
-# CLAUDE.md's Verifier: and Completion verifier: run there through the real Makefile (G8, p54-8). Each throwaway
-# repo has a local bare origin and a copy of the selector; no network, nothing written outside temp. Fixture basenames all start with zz, which no tracked
-# file uses. The fixture runs leave the warm's stdlib half out (THREAD_TEST_WARM_STDLIB=0, exported before F1), all but
-# F24's. bash 3.2-compatible (macOS).
+# reach one carrier deep in S2 and S6, READERS in S16) and the untracked paths it leaves out (U1-U4), and `check`
+# (C1-C3, the Slow tier's check (j), check (k)'s READERS controls, check (l)'s SMOKE controls and its check (d) case
+# among C2's controls, and the unstaged ones, which check an untracked helper or script as a worktree holds it before
+# `git add`; C4 pins contract-text's skillCount) on throwaway repos, its results on the real tree (R1-R8, the Slow
+# tier's `slow` and --shard-plan in R9-R10, and R11-R12's SKILL.md and docs reach through one index), tests/run.sh's
+# --fast, --only, --shard and --shard-plan modes on a fixture checkout (F1-F22, with F2b's untracked note; p54-3's node
+# order, warm knob and node-run.mjs signals in F23-F25; p54-10's --fast --shard in F26; p64-5's one pool, shell suites
+# and node files together, in F27; p64-8's THREAD_MAC_REACH and `== selection:` line in F28), and THREAD_SKIP_SLOW's
+# filter on a second one (G1-G7, p54-1, ADR 0084 d3; tests/ci-workflows.test.mjs S1 runs --shard-plan on the real tree),
+# with the real CLAUDE.md's Verifier: and Completion verifier: run there through the real Makefile (G8, p54-8). The Mac
+# reach's selector (`select --mac`, `cost`, `hubs`, `replay`, ADR 0088) is tests/fast-tier-mac.test.sh's. Each
+# throwaway repo has a local bare origin and a copy of the selector; no network, nothing written outside temp. Fixture
+# basenames all start with zz, which no tracked file uses. The fixture runs leave the warm's stdlib half out
+# (THREAD_TEST_WARM_STDLIB=0, exported before F1), all but F24's. bash 3.2-compatible (macOS).
 set -uo pipefail
 export PYTHONDONTWRITEBYTECODE=1
 cd "$(dirname "$0")/.."
@@ -370,125 +369,6 @@ ok "$(cat "$TMP/selr.err")" "$LEFT_NOTE" "U4: … the note still names it"
 ok "$(selr "$D" --paths .scratch/zzx.py)|$(cat "$TMP/selr.err")" "FULL|.scratch/zzx.py: not in the map|" \
   "U4: --paths never leaves a path out, and writes no note"
 
-# ════ the Mac reach (ADR 0088) ══════════════════════════════════════════════════════════════════════════════════
-echo "== the Mac reach"
-# M1-M8 on S14's hub shape, grown: hub A (zzhuba) with a SMOKE list and a runner of it (zzruna), hub B (zzhubb) whose
-# text names the leaf L (zzleafm), a plain carrier of L (zzcarm), a walker, a SLOW suite on A's HUB line, a READERS
-# name and the fixture's own weights. Cost = 55 + 0.274 x shell s + 0.086 x node s, rounded.
-D="$TMP/m"; mkrepo "$D"
-put "$D" skills/x/scripts/zzhuba.py 'A = 1'
-put "$D" skills/x/scripts/zzhubb.py 'LEAF = "zzleafm.py"'
-put "$D" skills/x/scripts/zzleafm.py 'L = 1'
-put "$D" skills/x/scripts/zzcarm.py 'C = "zzleafm.py"'
-put "$D" skills/x/scripts/zzfullm.py 'F = 1'
-put "$D" skills/x/ZZRD.md 'r'
-put "$D" tests/zzsmokea.test.sh 'python3 skills/x/scripts/zzhuba.py'
-put "$D" tests/zzruna.test.sh 'bash tests/zzsmokea.test.sh'
-put "$D" tests/zzwidea.test.sh 'python3 skills/x/scripts/zzhuba.py wide'
-put "$D" tests/zzslowm.test.sh 'python3 skills/x/scripts/zzhuba.py slow'
-put "$D" tests/zzsmokeb.test.sh 'python3 skills/x/scripts/zzhubb.py'
-put "$D" tests/zzwideb.test.sh 'python3 skills/x/scripts/zzhubb.py wide'
-put "$D" tests/zzleafm.test.sh 'python3 skills/x/scripts/zzleafm.py'
-put "$D" tests/zzcarm.test.sh 'python3 skills/x/scripts/zzcarm.py'
-put "$D" tests/zzrd.test.sh 'cat skills/x/ZZRD.md'
-put "$D" tests/zzw.test.mjs '// a walker'
-printf '%s\t%s\n' 100 tests/zzsmokea.test.sh 60 tests/zzruna.test.sh 1000 tests/zzwidea.test.sh 2000 tests/zzslowm.test.sh \
-  200 tests/zzsmokeb.test.sh 1000 tests/zzwideb.test.sh 100 tests/zzleafm.test.sh 100 tests/zzcarm.test.sh 100 tests/zzrd.test.sh \
-  500 tests/zzw.test.mjs 40 tests/zznewm.test.sh > "$D/tests/shard-weights.tsv"
-map "$D" '** ALSO tests/zzw.test.mjs' 'FOREIGN ZZRD.md' 'READERS ZZRD.md' 'SLOW tests/zzslowm.test.sh' \
-  'skills/x/scripts/zzhuba.py HUB tests/zzsmokea.test.sh tests/zzwidea.test.sh tests/zzslowm.test.sh' \
-  'skills/x/scripts/zzhuba.py SMOKE tests/zzsmokea.test.sh' \
-  'skills/x/scripts/zzhubb.py HUB tests/zzsmokeb.test.sh tests/zzwideb.test.sh' 'skills/x/scripts/zzhubb.py SMOKE tests/zzsmokeb.test.sh' \
-  'skills/x/scripts/zzfullm.py FULL' 'skills/x/ZZRD.md tests/zzrd.test.sh' 'skills/**' 'tests/*.test.*'
-A=skills/x/scripts/zzhuba.py; B=skills/x/scripts/zzhubb.py; L=skills/x/scripts/zzleafm.py
-ok "$(sel "$D" --mac --paths $A)" "FAST|-|-|1|mac|99|$A tests/zzruna.test.sh tests/zzsmokea.test.sh" \
-  "M1: a hub under --mac selects its SMOKE closure (its runner too), never its HUB list or the walkers, and names itself"
-ok "$(sel "$D" --mac --paths $L)" "FAST|-|-|1|mac|165|$B tests/zzcarm.test.sh tests/zzleafm.test.sh tests/zzsmokeb.test.sh" \
-  "M2: a leaf a second hub names adds that hub's SMOKE list, not its HUB list, and the header names that hub"
-ok "$(sel "$D" --mac --adds --paths $L)" "FAST|-|-|1|mac|208|$B tests/zzcarm.test.sh tests/zzleafm.test.sh tests/zzsmokeb.test.sh tests/zzw.test.mjs" \
-  "M3: --adds brings the walkers back"
-m5=$(sel "$D" --mac --budget 10 --paths $A $L)
-m5w=$(sel "$D" --mac --budget 100000 --paths $A $L)
-ok "$m5" "FAST|-|-|2|direct|126|$A tests/zzleafm.test.sh tests/zzruna.test.sh tests/zzsmokea.test.sh" \
-  "M5: over the budget the direct tier keeps A's SMOKE closure and L's own namer, drops B's SMOKE and L's carrier's suite, and names only A"
-ok "$m5w" "FAST|-|-|2|mac|208|$A,$B tests/zzcarm.test.sh tests/zzleafm.test.sh tests/zzruna.test.sh tests/zzsmokea.test.sh tests/zzsmokeb.test.sh" \
-  "M5: … while an unbounded budget runs the Mac set and names both hubs"
-sub=y; for e in ${m5#* }; do case " ${m5w#* } " in *" $e "*) ;; *) sub="$e" ;; esac; done
-ok "$sub|$(( $(wc -w <<< "$m5") < $(wc -w <<< "$m5w") ))" "y|1" "M5h: the direct set is a strict subset of the Mac set"
-ok "$(holds "$m5" zzw.test.mjs walker none)" none "M5c: a content-only diff over the budget runs no walker"
-ok "$(sel "$D" --mac --adds --budget 10 --paths $A $L)" "FAST|-|-|2|direct|169|$A tests/zzleafm.test.sh tests/zzruna.test.sh tests/zzsmokea.test.sh tests/zzw.test.mjs" \
-  "M5a: … and with --adds the direct tier keeps every walker"
-m5r=$(sel "$D" --mac --adds --budget 10 --paths skills/x/ZZRD.md $L)
-ok "$m5r" "FAST|-|-|2|direct|153|- tests/zzleafm.test.sh tests/zzrd.test.sh tests/zzw.test.mjs" \
-  "M5r: a READERS path plus L over the budget: its readers line, L's own namer and the walkers, no hub"
-sub=y; m5rw=$(sel "$D" --mac --adds --budget 100000 --paths skills/x/ZZRD.md $L)
-for e in ${m5r#* }; do case " ${m5rw#* } " in *" $e "*) ;; *) sub="$e" ;; esac; done
-ok "$sub" y "M5r: … a subset of the Mac set"
-ok "$(sel "$D" --mac --skip-slow --paths tests/zzslowm.test.sh)" "FAST|-|-|1|direct|603|- tests/zzslowm.test.sh" \
-  "M5: a SLOW suite the diff edits is costed, and the direct tier keeps it over the budget (it never drops a named test)"
-mv "$D/tests/shard-weights.tsv" "$D/tests/shard-weights.off"
-ok "$(sel "$D" --mac --budget 10 --paths $A $L | cut -d' ' -f1)" "FAST|-|-|2|mac|-|$A,$B" "M6: no weights file: predicted -, and never the direct tier"
-mv "$D/tests/shard-weights.off" "$D/tests/shard-weights.tsv"
-ok "$(sel "$D" --mac --paths skills/x/scripts/zzfullm.py)" "FULL|skills/x/scripts/zzfullm.py: marked FULL" "M7: FULL stays FULL under --mac"
-ok "$(sel "$D" --paths $A)" "FAST|-|-|1 tests/zzruna.test.sh tests/zzslowm.test.sh tests/zzsmokea.test.sh tests/zzw.test.mjs tests/zzwidea.test.sh" \
-  "M8: without --mac the header and the reach are today's: A's HUB list and the walkers"
-ok "$(holds "$(sel "$D" --adds --paths $A)" "fast-tier: --adds, --skip-slow and --budget go with --mac" usage x)" usage \
-  "M8: … and --adds without --mac is a usage error"
-# cost: a weighted pair, a test costed by its size (zzc2 holds 50 bytes; zzc1's 9 bytes at 18 s give 2 s per byte, and
-# zzgone's row has no file, so it gives no rate), and no weights file.
-C="$TMP/mcost"; mkrepo "$C"
-put "$C" tests/zzc1.test.sh 'echo zza'
-put "$C" tests/zzc2.test.sh "echo $(printf 'z%.0s' $(seq 44))"
-put "$C" tests/zzn.test.mjs '// n'
-printf '%s\t%s\n' 18 tests/zzc1.test.sh 1 tests/zzgone.test.sh 100 tests/zzn.test.mjs > "$C/tests/shard-weights.tsv"
-cost() { printf '%s\n' "$@" | python3 "$C/tests/lib/fast-tier.py" cost; }
-ok "$(cost tests/zzc1.test.sh tests/zzn.test.mjs)|$(cost tests/zzc2.test.sh)" "69|82" \
-  "cost: a weighted shell suite and node file, then an unweighted suite by its size at its kind's median rate"
-rm "$C/tests/shard-weights.tsv"
-ok "$(cost tests/zzc1.test.sh)" "-" "cost: … and no weights file is -"
-ok "$(python3 "$D/tests/lib/fast-tier.py" hubs)" \
-  "{\"$A\": {\"hub\": [\"tests/zzslowm.test.sh\", \"tests/zzsmokea.test.sh\", \"tests/zzwidea.test.sh\"], \"smoke\": [\"tests/zzsmokea.test.sh\"]}, \"$B\": {\"hub\": [\"tests/zzsmokeb.test.sh\", \"tests/zzwideb.test.sh\"], \"smoke\": [\"tests/zzsmokeb.test.sh\"]}}" \
-  "hubs: each hub's HUB and SMOKE entries, one JSON line"
-# M4: from git, an add and a delete each bring the walkers; a content edit beside a scratch path left out does not.
-push "$D" base
-echo 'L2 = 2' >> "$D/$L"; put "$D" .scratch/zzx.py 'x'
-ok "$(selr "$D" --mac | cut -d' ' -f1)|$(holds "$(selr "$D" --mac)" zzw.test.mjs walker none)" "FAST|$(git -C "$D" rev-parse HEAD)|origin/HEAD|1|mac|165|$B|none" \
-  "M4: a content-only diff from git runs no walker (a scratch path left out is no add)"
-put "$D" tests/zznewm.test.sh 'echo new'
-ok "$(holds "$(selr "$D" --mac)" zzw.test.mjs walker none)" walker "M4: … an untracked new test is an add"
-rm -f "$D/tests/zznewm.test.sh"; rm "$D/tests/zzcarm.test.sh"
-ok "$(holds "$(selr "$D" --mac)" zzw.test.mjs walker none)" walker "M4: … and so is a deleted file"
-git -C "$D" checkout -q -- . && rm -rf "$D/.scratch"
-# replay: three commits and a close-out merge it leaves out. c1 edits A (its wide reach costs A's HUB list less the SLOW
-# suite, plus the walker), c2 edits L, c3 adds a test (A).
-echo 'A2 = 2' >> "$D/$A"; git -C "$D" commit -qam 'edit A'; c1=$(git -C "$D" rev-parse --short=12 HEAD)
-echo 'L2 = 2' >> "$D/$L"; git -C "$D" commit -qam 'edit L'; c2=$(git -C "$D" rev-parse --short=12 HEAD)
-git -C "$D" checkout -qb side; put "$D" docs/zzside.md s; git -C "$D" add -A; git -C "$D" commit -qm side
-git -C "$D" checkout -q main; git -C "$D" merge -q --no-ff -m 'Merge pull request #9 from o/close/zz' side
-put "$D" tests/zznewm.test.sh 'echo new'; git -C "$D" add -A; git -C "$D" commit -qm 'add a test'
-c3=$(git -C "$D" rev-parse --short=12 HEAD)
-ok "$(python3 "$D/tests/lib/fast-tier.py" replay --count 3 | tr '\t\n' '| ' | sed 's/ $//')" \
-  "$c3|109|mac|2|109|A|add a test $c2|482|mac|3|165|-|edit L $c1|416|mac|2|99|-|edit A median|416|109" \
-  "replay: one line per commit, the merge left out, the add marked A, the SLOW suite left out of the wide cost, then the medians"
-ok "$(python3 "$D/tests/lib/fast-tier.py" replay --count 3 --node-coef 0.2 | tail -1 | tr '\t' '|')" "median|473|165" \
-  "replay: --node-coef reprices the node seconds"
-plant=$(python3 - "$D/tests/lib/fast-tier.py" 2>&1 <<'PY'
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("ft", sys.argv[1]); ft = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(ft)
-ft.MAC_BUDGET = 0
-orig = ft.Repo.select
-def planted(self, paths, *a, **k):
-    full, got = orig(self, paths, *a, **k)
-    return full, (got | {"tests/zzplant.test.sh"}) if k.get("direct") else got
-ft.Repo.select = planted
-sys.stdout.flush()
-print(f"rc {ft.main(['replay', '--count', '1'])}")
-PY
-)
-ok "$(holds "$plant" "fast-tier: replay: $c3's direct tier is no subset of its Mac set: tests/zzplant.test.sh" named "$plant")|${plant##*rc }" "named|1" \
-  "replay: a direct set that is no subset of its Mac set exits 1 and names the commit"
-
 # ════ check ═════════════════════════════════════════════════════════════════════════════════════════════════════
 echo "== check"
 t0=$(python3 -c 'import time; print(time.time())')
@@ -780,36 +660,6 @@ for h in skills/execute/scripts/reconcile-rollout.py skills/execute/scripts/lead
   ok "$(printf '%s\n' "$r7" | head -1 | cut -f1)|$(printf '%s\n' "$r7" | grep -cx 'tests/verify-slot.test.sh')" "FAST|1" \
     "R7: the hub $h is FAST: its declared suites and the walkers (FULL means its HUB line went)"
 done
-# R7m-R7d (ADR 0088): the real tree's Mac reach through one index, as `select --mac --skip-slow` reads it. R7m: each hub
-# alone selects exactly the closure of its SMOKE entries and names only itself. R7d: at a zero budget every hub, and
-# execute's SKILL.md (a READERS name), runs the direct tier, with and without adds, a subset of its unbounded Mac set.
-r7=$(python3 - "$SEL" <<'PY'
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("ft", sys.argv[1]); ft = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(ft)
-R, W = ft.Repo(), ft.read_weights()
-def closure(s):
-    s = set(s); todo = list(s)
-    while todo:
-        for r in R.ran_by.get(todo.pop(), ()):
-            if r not in s:
-                s.add(r); todo.append(r)
-    return s
-for h in sorted(R.smoke):
-    full, _reach, got, _pred, hubs = ft.mac_selection(R, [h], False, True, ft.MAC_BUDGET, W)
-    print(f"{'ok' if not full and got == closure(R.smoke[h]) and hubs == {h} else 'FAIL'}\tR7m: {h} under --mac selects "
-          f"exactly its SMOKE closure ({full or len(got)})")
-for p in sorted(R.smoke) + ["skills/execute/SKILL.md"]:
-    for adds in (False, True):
-        _f, _r, wide, _p, wh = ft.mac_selection(R, [p], adds, True, 100000, W)
-        _f, reach, got, _p, dh = ft.mac_selection(R, [p], adds, True, 0, W)
-        print(f"{'ok' if reach == 'direct' and got <= wide and dh <= wh else 'FAIL'}\tR7d: {p}{' with adds' if adds else ''} "
-              f"at budget 0 is the direct tier, a subset of its Mac set ({reach}, {len(got)} of {len(wide)})")
-PY
-)
-n=0
-while IFS=$tab read -r v msg; do ok "$v" ok "$msg"; n=$((n + 1)); done <<< "$r7"
-ok "$n" 17 "R7m-R7d: the real-tree Mac reach printed its seventeen verdicts"
 r8=$(python3 "$SEL" select --paths THREAD.md)
 ok "$(printf '%s\n' "$r8" | head -1 | cut -f1)|$(printf '%s\n' "$r8" | grep -cxE 'tests/leg(-land|-security)?.test.sh|tests/lead-integrate.test.sh|tests/land.test.sh')" "FAST|0" \
   "R8: a THREAD.md change is FAST and skips the suites that write only fixture repos' THREAD.md (their FOREIGN-ONLY line)"

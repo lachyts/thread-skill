@@ -1905,17 +1905,12 @@ fsq() {  # fsq <python expr over L, the suite record's lines>
 }
 ffx c54
 FEV="$F/events"; mkdir -p "$F/v" "$F/home"; : > "$F/v/ro.md"
-red1 'FAILED tests/test_flaky.py::test_a - AssertionError'
-HOME="$F/home" THREAD_EVENTS_DIR="$FEV" vf --diff-base "$FB" --named-rerun "$NR" --rollout "$F/v/ro.md" --slug t1
-ok "$(rcof)|$(fj 'd["verdict"]')|$(fsq '[[d["kind"], d.get("outcome"), d.get("rc"), "failing" in d] for d in L]')" \
-  '0|flake|[["suite-started",null,null,false],["suite-ended","green",0,false]]' "C54: --rollout: a Flake ends its one suite green, rc 0"
-ffx c54s
-FEV="$F/events"; mkdir -p "$F/v" "$F/home"; : > "$F/v/ro.md"
-red1 '== selection: mac, 3 test files, predicted 120s, hubs src/x.py' 'FAILED tests/test_flaky.py::test_a'
+red1 '== selection: mac, 3 test files, predicted 120s, hubs src/x.py' 'FAILED tests/test_flaky.py::test_a - AssertionError'
 echo '== selection: wide, 9 test files, predicted 300s' > "$F/v.2.out"
 HOME="$F/home" THREAD_EVENTS_DIR="$FEV" vf --diff-base "$FB" --named-rerun "$NR" --rollout "$F/v/ro.md" --slug t1
-ok "$(rcof)|$(fsq '[d.get("selection") for d in L if d["kind"] == "suite-ended"]')" \
-  '0|[{"reach":"mac","files":3,"predicted":120,"hubs":["src/x.py"]}]' "C54: … carrying its first run's selection, never the confirming run's"
+ok "$(rcof)|$(fj 'd["verdict"]')|$(fsq '[[d["kind"], d.get("outcome"), d.get("rc"), "failing" in d, d.get("selection")] for d in L]')" \
+  '0|flake|[["suite-started",null,null,false,null],["suite-ended","green",0,false,{"reach":"mac","files":3,"predicted":120,"hubs":["src/x.py"]}]]' \
+  "C54: --rollout: a Flake ends its one suite green, rc 0, with its first run's selection, never the confirming run's"
 ffx c54b
 FEV="$F/events"; mkdir -p "$F/v" "$F/home"; : > "$F/v/ro.md"
 red1 'FAILED tests/test_flaky.py::test_a'; echo 5 > "$F/v.2.sleep"
