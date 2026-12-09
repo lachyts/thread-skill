@@ -1,5 +1,5 @@
-# tests/run.sh's cap on its own background suites (p23-4) and their liveness bound. bash 3.2-compatible (macOS).
-# Source it.
+# tests/run.sh's cap on its own background suites (p23-4), each suite's own backstop dirs (p64-3) and the suites'
+# liveness bound. bash 3.2-compatible (macOS). Source it.
 #
 # On 2026-10-17 tests/run.sh, which backgrounded every suite at once, alone drove one 12-core machine to load 66,
 # and several rollouts' verifies ran it side by side. The cap keeps `make test` near a third of the cores:
@@ -9,6 +9,17 @@
 #   wait_for_room <cap>  block until fewer than <cap> of this shell's background jobs are running.
 # CI pins THREAD_TEST_JOBS (.github/workflows/test.yml and full-suite.yml): its 3- and 4-vCPU runners would get the
 # floor, 2.
+#
+# Each suite's own backstop dirs (p64-3). run.sh exports one set of backstop dirs to the whole run (the events, the
+# transcripts, the verify slots, the chain copies, the note locks, the note writers), and some hold fixed-name
+# Mac-wide state (the note-lock dir's standing-spend.lock, trickle.lock, trickle-claims.json, origin-lane.lock,
+# trigger.lock), so two suites running at once that set no dir of their own would share it:
+#   suite_backstops <dir>
+#                        export each of those six as a sub-directory of <dir> (creating <dir> and its transcripts/,
+#                        which run.sh also creates, so a reader finds it), in the calling shell. THREAD_EVENTS_DIR
+#                        stays the THREAD_TEST_EVENTS_DIR knob's when it is set (run.sh's header). run.sh's spawn calls
+#                        it inside each suite's background block, so the exports never reach run.sh or node; it returns
+#                        1, exporting nothing, when <dir> cannot be made, and the suite keeps the run's set.
 #
 # The liveness bound (#327 finding 6, estate ADR 0011 d3: a liveness bound, never a tight wall-clock one). Without it a
 # hung suite held a CI job to its timeout-minutes and a local `make test` forever. run.sh runs each spawned suite in a
@@ -46,16 +57,6 @@
 #                        TERM every group at once, wait up to <grace> seconds for all of them to empty, then KILL
 #                        whatever is left. No group is a no-op. run.sh's stop_suites ends every live suite this way.
 #
-# Each suite's own backstop dirs (p64-3). run.sh exports one set of backstop dirs to the whole run (the events, the
-# transcripts, the verify slots, the chain copies, the note locks, the note writers), and some hold fixed-name
-# Mac-wide state (the note-lock dir's standing-spend.lock, trickle.lock, trickle-claims.json, origin-lane.lock,
-# trigger.lock), so two suites running at once that set no dir of their own would share it:
-#   suite_backstops <dir>
-#                        export each of those six as a sub-directory of <dir> (creating <dir> and its transcripts/,
-#                        which run.sh also creates, so a reader finds it), in the calling shell. THREAD_EVENTS_DIR
-#                        stays the THREAD_TEST_EVENTS_DIR knob's when it is set (run.sh's header). run.sh's spawn calls
-#                        it inside each suite's background block, so the exports never reach run.sh or node; it returns
-#                        1, exporting nothing, when <dir> cannot be made, and the suite keeps the run's set.
 # 12x the measured seconds, from macOS CI: the weights are local seconds, and the 3-vCPU macos-latest runner at the cap
 # of 4 ran a suite at up to 9.2x them in the runs it finished in master's full-suite.yml macOS shards from
 # 2026-11-16T15:00Z to 2026-11-19, against tests/shard-weights.tsv's 2026-11-19 regenerate:
