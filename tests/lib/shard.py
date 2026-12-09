@@ -25,7 +25,7 @@ in the input is ignored, so a deleted test never breaks the split.
 
 Rules:
   - `@merge-task-self-tests` always goes to shard 1, and its weight (0 when it has none) seeds shard 1's `.sh` load,
-    since the self-tests run in that shard's shell phase.
+    since the self-tests are `.sh`-kind work, weighed in the shell rows' local seconds.
   - The `*.sh` entries and the `*.mjs` entries are split separately, because the two kinds' weights are in different
     units (the shell rows local seconds, the node rows macOS CI seconds; tests/shard-weights.tsv's header), so each
     kind is balanced on its own.

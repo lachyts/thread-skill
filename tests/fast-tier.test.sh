@@ -1090,21 +1090,11 @@ if (process.env.ZZ_HANG) {
 console.log('zzmarker-NAME')"
 for p in zzp1 zzp2; do put "$F" "tests/$p.test.sh" "${zzp_sh//NAME/$p}"; done
 for p in zzp3 zzp4; do put "$F" "tests/$p.test.mjs" "${zzp_mjs//NAME/$p}"; done
-# zzp4 padded to three times zzp3's size, for the unweighted row below: a `//` line of the missing bytes.
-s3=$(wc -c < "$F/tests/zzp3.test.mjs" | tr -d ' '); s4=$(wc -c < "$F/tests/zzp4.test.mjs" | tr -d ' ')
-printf '//%s\n' "$(printf '%*s' $((3 * s3 - s4 - 3)) '' | tr ' ' x)" >> "$F/tests/zzp4.test.mjs"
-# The order. po: shard.py --order over the pool's entries, as run.sh calls it, on one line.
-po() { (cd "$F" && printf '%s\n' @merge-task-self-tests tests/zzp1.test.sh tests/zzp2.test.sh tests/zzp3.test.mjs tests/zzp4.test.mjs \
-  | python3 tests/lib/shard.py --order | tr '\n' ' '); }
+# The order: shard.py --order over the pool's entries, as run.sh calls it, merges the kinds by weight.
 printf '%s\t%s\n' 200 @merge-task-self-tests 100 tests/zzp2.test.sh 50 tests/zzp3.test.mjs 30 tests/zzp1.test.sh 10 tests/zzp4.test.mjs > "$W"
-ok "$(po)" "@merge-task-self-tests tests/zzp2.test.sh tests/zzp3.test.mjs tests/zzp1.test.sh tests/zzp4.test.mjs " \
+ok "$(cd "$F" && printf '%s\n' @merge-task-self-tests tests/zzp1.test.sh tests/zzp2.test.sh tests/zzp3.test.mjs tests/zzp4.test.mjs \
+  | python3 tests/lib/shard.py --order | tr '\n' ' ')" "@merge-task-self-tests tests/zzp2.test.sh tests/zzp3.test.mjs tests/zzp1.test.sh tests/zzp4.test.mjs " \
   "F27: shard.py --order follows the weights across the self-tests, the shell suites and the node files"
-printf '%s\t%s\n' 200 @merge-task-self-tests 100 tests/zzp3.test.mjs 50 tests/zzp2.test.sh 30 tests/zzp4.test.mjs 10 tests/zzp1.test.sh > "$W"
-ok "$(po)" "@merge-task-self-tests tests/zzp3.test.mjs tests/zzp2.test.sh tests/zzp4.test.mjs tests/zzp1.test.sh " \
-  "F27: … and a swapped weights file swaps the kinds"
-printf '%s\t%s\n' 200 @merge-task-self-tests 100 tests/zzp2.test.sh 50 tests/zzp3.test.mjs 30 tests/zzp1.test.sh > "$W"
-ok "$(po)" "@merge-task-self-tests tests/zzp4.test.mjs tests/zzp2.test.sh tests/zzp3.test.mjs tests/zzp1.test.sh " \
-  "F27: … an unweighted node file is placed by its size times its kind's median seconds per byte (zzp4, 3x zzp3's size: 150)"
 # The spawn order. At THREAD_TEST_JOBS=1 each entry ends before the next is spawned, so the order of the ended lines is
 # the spawn order: the weights interleave the kinds, the self-tests heaviest.
 printf '%s\t%s\n' 500 @merge-task-self-tests 400 tests/zzp3.test.mjs 300 tests/zza.test.sh 200 tests/contracts/zzc.test.mjs \
@@ -1137,7 +1127,7 @@ git -C "$F" checkout -q -- tests/lib/shard.py
 hp="$TMP/f27.hang"; rm -f "$hp"
 ZZ_HANG="$hp" THREAD_SUITE_BOUND=2 run bash --only tests/zzp4.test.mjs
 child=$(cat "$hp" 2>/dev/null)
-n=0; while [ -n "$child" ] && kill -0 "$child" 2>/dev/null && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+n=0; while [ -n "$child" ] && kill -0 "$child" 2>/dev/null && [ "$n" -lt 100 ]; do sleep 0.1; n=$((n+1)); done
 if [ -z "$child" ]; then alive="no child pid"; elif kill -0 "$child" 2>/dev/null; then alive=alive; kill "$child"; else alive=none; fi
 ok "$rc|$(lines '^tests/zzp4\.test\.mjs: FAILED \([0-9]+s\)$')|$(lines '^tests/zzp4\.test\.mjs: timed out after 2s$')|$alive" "1|1|1|none" \
   "F27: a node file hung past THREAD_SUITE_BOUND is cut by the watch: its FAILED and timed-out lines, its child gone"

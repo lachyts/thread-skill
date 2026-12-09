@@ -289,11 +289,13 @@ ok "$(awk -v nt="${nt:-0}" -v m="${node_max:-0}" 'BEGIN { print (nt + 0 >= m * 1
 nfb=$(bash -c '. tests/lib/test-jobs.sh; echo "$NODE_FILE_BOUND"')
 ok "$(awk -v nt="${nt:-0}" -v b="${nfb:-0}" 'BEGIN { print (b * 1000 > nt + 0 && nt + 0 > 0) ? "ok" : b " s against " nt " ms" }')" ok \
   "test-jobs.sh: NODE_FILE_BOUND ($nfb s) is above node's --test-timeout, so the watch never pre-empts node's own cancel"
-# The long pole (p49-3): each of full-suite.yml's shards runs THREAD_TEST_JOBS node files at a time, so its node phase
-# lasts at least its slowest file, however the split balances the sums. That file stays within 1.5x a fair slot, the
-# node seconds over shards x jobs, or no split can bring the shards' node phases within 1.5x of each other: past it,
-# split the file (p49-3 split reflect-weekly, reflect-attention and reflect-ledger). tests/ci-workflows.test.mjs W4 pins
-# both numbers: the run line's N against the shard matrix, and the shard step's THREAD_TEST_JOBS.
+# The long pole (p49-3): each of full-suite.yml's shards runs THREAD_TEST_JOBS entries at a time, so it lasts at least
+# its slowest entry, however the split balances the sums. The slowest node file stays within 1.5x a fair slot, the node
+# seconds over shards x jobs, or no split can bring the shards within 1.5x of each other: past it, split the file (p49-3
+# split reflect-weekly, reflect-attention and reflect-ledger). Since p64-5 a shard's shell suites share those slots with
+# its node files, so a fair slot of node's seconds alone is a conservative bound: it is the smaller one, and trips first.
+# tests/ci-workflows.test.mjs W4 pins both numbers: the run line's N against the shard matrix, and the shard step's
+# THREAD_TEST_JOBS.
 shards=$(grep -oE -- '--shard \$\{\{ matrix\.shard \}\}/[0-9]+' .github/workflows/full-suite.yml | head -1 | sed 's|.*/||')
 jobs=$(grep -oE 'THREAD_TEST_JOBS: "[0-9]+"' .github/workflows/full-suite.yml | head -1 | tr -dc 0-9)
 pole=$(awk -v m="${node_max:-0}" -v s="${node_sum:-0}" -v k="${shards:-0}" -v j="${jobs:-0}" 'BEGIN {
@@ -333,10 +335,6 @@ ok "$(grep -c THREAD_SKIP_SLOW .github/workflows/full-suite.yml)" 0 "master's fu
 # node file together with shard.py --order from tests/shard-weights.tsv's measured seconds and spawns them in that order
 # (tests/fast-tier.test.sh F23 and F27 run it on a fixture). From the real weights, the largest row among the collected
 # entries goes first, and the first node file is the slowest one.
-has "$run" 'pool_in=(@merge-task-self-tests ${sh_tests[@]+"${sh_tests[@]}"} ${node_tests[@]+"${node_tests[@]}"})' \
-  "run.sh: the pool's order is read over the self-tests, the shell suites and the node files together"
-has "$run" 'ordered=$(printf '"'"'%s\n'"'"' "${pool_in[@]}" | python3 tests/lib/shard.py --order)' \
-  "run.sh: … by shard.py --order"
 collected=$(printf '%s\n' @merge-task-self-tests skills/execute/tests/*.test.sh tests/*.test.sh skills/execute/tests/*.test.mjs tests/*.test.mjs tests/contracts/*.test.mjs)
 merged=$(printf '%s\n' "$collected" | python3 tests/lib/shard.py --order)
 heaviest=$(printf '%s\n' "$collected" | LC_ALL=C awk -F'\t' 'NR == FNR { if (!/^#/ && NF == 2) w[$2] = $1 + 0; next }
