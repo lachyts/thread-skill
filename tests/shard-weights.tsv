@@ -24,8 +24,8 @@
 # reflect-ledger in two each.
 # Units: the shell rows are local seconds and the node rows macOS CI seconds. They meet only in run.sh's spawn order
 # (shard.py --order over the whole pool, p64-5), where a node row reads 1.0x to 3.9x its file's local seconds (above),
-# so node files rank early: at p64-5's Checkpoint tests/reflect-attention.test.mjs (197.7) was spawned ahead of
-# tests/leg.test.sh (170 local seconds) and other long shell suites, and ended in 12 s. shard.py splits each kind on its
+# so node files rank early: tests/reflect-attention.test.mjs's 197.7 ranks it ahead of tests/leg.test.sh (170 local
+# seconds), yet at p64-5's Checkpoint it ended in 12 s, the run's first entry to end. shard.py splits each kind on its
 # own, and suite_bounds reads only shell entries.
 # Regenerate: run `make test` twice and take each suite's median from those lines, summing the two self-tests; take each
 # node file's median from that block in the three newest green master full-suite.yml runs' macOS shard jobs (`gh api
