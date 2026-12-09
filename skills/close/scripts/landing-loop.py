@@ -25,10 +25,12 @@ line (a refusal's line is its subcommand's own, `consume: …`, `record: …`), 
 the checks cannot be read: one `landing-loop: <why>` stderr line, or `wait: unreadable <line>` on stdout.
 
 The window. Every subcommand that reads history takes --repo, --base and --since (open takes --pr and reads
---since from the PR). It walks `git log --topo-order <base>..HEAD`, never `--since`, and a commit is in the window
-when its committer time is at or after --since, or it carries a `Landing-round: 0 open <t>` trailer whose <t> is
-the same instant as --since (the open marker, counted whatever its own time). The filter runs here, so an
-out-of-order date never stops the walk. Docs are the files directly under docs/reviews/ that a commit in the window
+--since from the PR). It walks `git log --topo-order <base>..HEAD`, never `--since`. When the walk holds the open
+marker (a commit carrying a `Landing-round: 0 open <t>` trailer whose <t> is the same instant as --since), the window
+is anchored on it: the marker and every commit after it (`<marker>..HEAD`) are in the window, whatever their committer
+times, and no commit before it is, so a clock that runs behind GitHub's drops nothing the landing wrote. With no
+marker (a legacy landing, or open before it marks), a commit is in the window when its committer time is at or after
+--since. The filter runs here, so an out-of-order date never stops the walk. Docs are the files directly under docs/reviews/ that a commit in the window
 added (`--full-history --no-merges --no-renames`), each read at its adding commit and at its newest version in the
 window (its newest touching commit there that is no deletion). Front matter is a first `---` line to the next;
 a value loses a ` # comment`, trailing blanks and one pair of matching quotes.
@@ -279,6 +281,7 @@ class Window:
                   base + "..HEAD")
         self.order, self.pos, self.parents, self.inwin = [], {}, {}, set()
         self.trailers = []  # (pos, sha, n, outcome, doc|None)
+        rows, markers = [], set()  # rows: (pos, sha, newer, parsed)
         for rec in out.split("\x1e"):
             rec = rec.strip("\n")
             if not rec:
@@ -309,8 +312,19 @@ class Window:
                 newer = int(ct) >= self.since
             except ValueError:
                 newer = False
-            if newer or marker:
-                self.inwin.add(sha)
+            if marker:
+                markers.add(sha)
+            rows.append((p, sha, newer, parsed))
+        if markers:
+            # Anchored on the marker: it and every commit after it, whatever their dates. --topo-order shows no parent
+            # before its children, so the walk from the oldest reaches each parent first.
+            for sha in reversed(self.order):
+                if sha in markers or any(q in self.inwin for q in self.parents[sha]):
+                    self.inwin.add(sha)
+        else:
+            self.inwin = {sha for _, sha, newer, _ in rows if newer}
+        for p, sha, _, parsed in rows:
+            if sha in self.inwin:
                 for n, outcome, doc in parsed:
                     self.trailers.append((p, sha, n, outcome, doc))
         self._docs()

@@ -280,6 +280,8 @@ mk c22s; prjson 2026-12-01T00:00:05Z; CLK=$(( $(ep 2026-12-01T00:00:05Z) - 6 ))
 tick; run open --repo "$R" --base origin/master --pr https://github.com/o/r/pull/1
 SINCE=2026-12-01T00:00:05Z llw count
 ok "$(get counting)|$(get last)" "trailers|round 0 open" "case 22 skew: the marker 5 s before createdAt counts"
+SINCE=2026-12-01T00:00:05Z; doc r1 1; cons r1; llw count
+ok "$(get round)|$(get before)" "1|$(git -C "$R" rev-parse HEAD) docs/reviews/r1.md" "case 22 skew: a consume after the marker counts, dated before createdAt"
 mk c22o; tick; git -C "$R" commit -q --allow-empty -m other -m "Landing-round: 0 open 2026-11-15T00:00:00Z"
 llw count; ok "$(get counting)|$(get last)" "none|none" "case 22: another createdAt's marker is ignored"
 

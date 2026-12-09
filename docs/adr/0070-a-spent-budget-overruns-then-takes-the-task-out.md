@@ -35,7 +35,8 @@ its gh calls killed by process group at the cut), takes the place of re-run step
 --watch`, which close names nowhere; the same wait runs before a queue whose commits after the reviewed one carry
 `Fixes-finding:` (the H wait), so `--queue` never reads R's failure against H's pending run; the count lives in
 `Landing-round: <n> <next|queue|held> <doc>` trailers on close's consume commits and an `open` marker,
-`Landing-round: 0 open <createdAt>`, that names the PR's createdAt, so clock skew cannot drop it, decision 2's
+`Landing-round: 0 open <createdAt>`, that names the PR's createdAt and anchors the landing's window (it and every
+commit after it, whatever their dates), so clock skew drops nothing the landing wrote, decision 2's
 `--diff-filter=A` command giving way to `landing-loop.py count`; the legacy reading of consumed docs covers only a PR
 land.sh opened (its body's first line `Own-branch landing for`) created before 2027-01-01T00:00:00Z, until its first
 trailer; the records are `.txt`, force-added (`git add -f`), since fresh-review's `review-round.py --branch-docs` reads
