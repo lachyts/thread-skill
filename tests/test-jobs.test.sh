@@ -233,15 +233,18 @@ ok "$(grep -c 'node_bound=${flat:-$NODE_FILE_BOUND}' tests/run.sh)" 1 \
 # master's shards, 2026-11-10 to 11), each needing a bound at least 1.5x it from the real tests/shard-weights.tsv; node's
 # --test-timeout bounds a whole file (the largest .mjs row of tests/shard-weights.tsv, macOS CI seconds since p49-3,
 # checked below).
-# Six rows are the slowest passes in master's full-suite.yml macOS shards from 2026-11-16T15:00Z (every run after the
+# Five rows are the slowest passes in master's full-suite.yml macOS shards from 2026-11-16T15:00Z (every run after the
 # p54-9 split) to 2026-11-19, 91 jobs with a runner (three jobs of run 44233636618's attempt 2, copies of its attempt
 # 1's with byte-identical logs, left out): tests/leg.test.sh's 346 s is job 133466978593 (run 43915096074),
 # tests/leg-land.test.sh's 311 s job 134635171186 (run 44255215631), tests/leg-rank.test.sh's 228 s job 133442993019
-# (run 43908296469), tests/leg-security.test.sh's 467 s job 134402170137 (run 44185887550),
-# tests/primary-refresh.test.sh's 834 s job 134908870859 (run 44334915422), and
-# skills/execute/tests/reconcile-rollout-standing.test.sh's 271 s job 133719463294 (run 43987540320), 4x its 69 s median
-# there, so tests/shard-weights.tsv floors its weight at 34 (408 s, where its measured 29.5 gives 354 s, 1.31x).
-# Every other row was checked against that window's slowest pass and none is under it: lead-integrate 528,
+# (run 43908296469), tests/leg-security.test.sh's 467 s job 134402170137 (run 44185887550), and
+# tests/primary-refresh.test.sh's 834 s job 134908870859 (run 44334915422).
+# skills/execute/tests/reconcile-rollout-standing.test.sh's 317 s is job 148000379852 (run 48209987124, 2026-12-09), the
+# slowest of its six passes in p64-6's 22 macOS shard jobs since p64-1 (119 to 317 s, median 278; that first window's
+# slowest was 271 s, job 133719463294), so tests/shard-weights.tsv floors its weight at 40 (480 s, 1.51x; 34 gives
+# 408 s, 1.29x, and its measured 29.5 354 s). In those 22 jobs every other suite's bound is at least 2.25x its slowest
+# pass (skills/execute/tests/reconcile-rollout-descope.test.sh, 414 s over 184).
+# The other rows were checked against the first window's slowest pass and none is under it: lead-integrate 528,
 # unfinished-rollout 299, land 280, fast-tier 425, reconcile-rollout-queue 331 and serial-chains 275 s. A FAILED cut
 # line is not a pass, so the two cut-run estimates below stand. Every suite with no row here has a bound from the
 # 2026-11-19 weights at least 2.3x its slowest pass in that window (skills/execute/tests/reconcile-rollout.test.sh,
@@ -267,7 +270,7 @@ tests/primary-refresh.test.sh 834
 tests/land.test.sh 297
 tests/fast-tier.test.sh 680
 skills/execute/tests/reconcile-rollout-queue.test.sh 535
-skills/execute/tests/reconcile-rollout-standing.test.sh 271
+skills/execute/tests/reconcile-rollout-standing.test.sh 317
 tests/serial-chains.test.sh 275"
 bounds=$(printf '%s\n' "$ci_max" | awk '{print $1}' | bash -c '. tests/lib/test-jobs.sh; suite_bounds tests/shard-weights.tsv')
 bad=""
@@ -276,7 +279,7 @@ while read -r t m; do
   [ "$((${b:-0} * 2))" -ge "$((m * 3))" ] || bad="$bad $t=${b:-none}<1.5x$m"
 done <<< "$ci_max"
 ok "${bad# }" "" "run.sh: each suite's bound from the real weights is at least 1.5x its slowest macOS CI time (a pass, or a cut run's estimate)"
-# The node rows of the real tests/shard-weights.tsv (p49-3): macOS CI seconds per file (its header holds the source).
+# The node rows of the real tests/shard-weights.tsv (p64-6): macOS CI seconds per file (its header holds the source).
 # node_n rows, node_sum their seconds, node_max the largest row and node_slowest its file (a tie goes to the first path,
 # as shard.py --order breaks it). The --test-timeout check, the first-file check and the long-pole guard read them.
 read -r node_n node_sum node_max node_slowest < <(LC_ALL=C awk -F'\t' '!/^#/ && NF == 2 && $2 ~ /\.mjs$/ {

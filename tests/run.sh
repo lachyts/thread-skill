@@ -111,9 +111,9 @@
 # shares run.sh's process group any more, a TERM, INT or HUP to run.sh ends every live suite's group before it exits:
 # TERM, then KILL after SUITE_STOP_GRACE (5 s, under a verify slot guard's 10 s). Node bounds each test file at 1200 s
 # (`--test-timeout`, which bounds a whole file as well as each test, from the file's own start: node 22 and 23.9 cancel
-# a file of three 1.5 s tests at a 2 s timeout), a loose liveness bound about 6x the slowest file on macOS CI
-# (tests/reflect-weekly.test.mjs, 201.3 s, its median there and the largest .mjs row of tests/shard-weights.tsv, since
-# p49-3 split the suite in four); tests/test-jobs.test.sh holds it at least 1.5x that row, and NODE_FILE_BOUND above it.
+# a file of three 1.5 s tests at a 2 s timeout), a loose liveness bound about 8.5x the slowest file on macOS CI
+# (tests/security-check-scan.test.mjs, 140.2 s, its median there and the largest .mjs row of tests/shard-weights.tsv,
+# since p64-6's regenerate); tests/test-jobs.test.sh holds it at least 1.5x that row, and NODE_FILE_BOUND above it.
 # node-run.mjs takes the CLI's --test-timeout and hands it to node:test's run(), the runner `node --test` uses.
 set -uo pipefail
 cd "$(dirname "$0")/.."
