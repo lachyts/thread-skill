@@ -7,7 +7,7 @@
 # no task note names writes none and reads no run; recording never changes an exit or a line of output. Driven end to
 # end against the shared fake gh (gh 2.43.1's `run view --json` fields only) and a real bare "GitHub" repo
 # (tests/lib/merge-task-env.sh); the vault and the record live in temp. Case 14 (p64-8, ADR 0088 d6): the genuine-red
-# path's check-red line, the suites the red jobs' logs name.
+# path's check-red line, the suites the red jobs' logs name, a roll-up's read through the failed jobs it needs.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 root=$(pwd)
@@ -491,6 +491,19 @@ ok "$(glog | grep -c '/logs$')" 2 "14. … reading the two red jobs' logs only"
 cr 9
 ok "$(rec 'len(L)' check-red)|$(jf 'J["why"]')|$(glog | grep -c .)" '1|"no task note'"'"'s pr: names #9"|0' \
   "14. a PR no task note names: no line, no gh call"
+# … a red roll-up (test.yml's shape, case 10's HWF: it runs no tests, so its own log names none) is read through the
+#   jobs it needs, as ci-headroom reads it: its run once, then the failed shard's log alone.
+fresh; pair; wftree test.yml "$HWF"
+chk 0 "$(row "$UB" fail 24 70)"; cp "$MT_STATE/checks.seq" "$MT_STATE/checks.cur"
+runjobs "$MT_STATE/run.24.json" test "71|$S 1/3)|success" "72|$S 2/3)|failure" "73|$S 3/3)|success" "70|$UB|failure"
+printf '%s\n' '2026-11-08T01:00:00.0000000Z make test: FAILED (300s)' '2026-11-08T01:00:00.0000000Z   - tests/c.test.sh' \
+  > "$MT_STATE/joblog.72"
+echo '2026-11-08T01:00:00.0000000Z SHARDS: failure' > "$MT_STATE/joblog.70"
+rm -f "$THREAD_EVENTS_DIR/ro.jsonl"
+cr 5
+ok "$(rec '[[d["failing"], d["runs"]] for d in L]' check-red)|$(glog | grep -E '^run view|/logs$' | cut -d' ' -f1-3 | tr '\n' ';')" \
+  '[[["tests/c.test.sh"],[24]]]|run view 24;api repos/o/r/actions/jobs/72/logs;' \
+  "14. a red roll-up names the suites its failed shard's log names, never reading its own log or a green shard's"
 fresh; pair; mkpr 5 "$I" BLOCKED; redchk
 run 5 "$I" "$B"
 ok "$rc" 1 "14. merge-task's genuine red still exits 1"

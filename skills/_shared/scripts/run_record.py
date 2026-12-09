@@ -607,9 +607,10 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      shard? (at most 200 characters: the needed job a roll-up check's line was read from, p54-11).
                      ADR 0073 d5, **CI headroom**: one line per required job of a read run at each merge.
   check-red       T  repo (owner/name), pr, sha (40 lowercase hex: the PR head the check went red on), failing (at most
-                     50 names of at most 200 characters: the suites the red jobs' logs name FAILED, or a job's
-                     `<job> (log unreadable: HTTP n)`); runs? (at most 8 ints >= 1: the runs read). p64-8, ADR 0088
-                     d6: the escape count's evidence, one line per genuine red at merge.
+                     50 names of at most 200 characters: the suites the red jobs' logs name FAILED, a roll-up check's
+                     read from the failed jobs it needs, or a job's `<job> (log unreadable: HTTP n)`); runs? (at most
+                     8 ints >= 1: the red checks' runs). p64-8, ADR 0088 d6: the escape count's evidence, one line per
+                     genuine red at merge.
   setting-changed T  id (12 lowercase hex: the change's, its `## Merge settings` row's), repo (owner/name), branch,
                      source (protection | ruleset), rulesetId? (an int >= 1, with source ruleset), block (no-runner |
                      unreported-context), change (removed | replaced), context, newContext? (the name it was replaced
@@ -883,9 +884,10 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   carries its seconds, conclusion and limit, and `shard`, the needed job a roll-up check's line was read from; `job`
   stays the check's name. reflect.py's span reads them on the week's median (its suite block).
 - check-red (p64-8, ADR 0088 d6): one line per genuine red of a PR's required checks at merge (merge-task.sh's
-  genuine-red path, through lead-integrate.py `check-red`, best effort and bounded: at most 6 failed jobs' logs, none
-  past its byte cap), its sha the PR head the check ran on; a PR whose task note is not found writes none. A sha red
-  twice writes twice: the reading (reflect.py's smokeEscapes) dedupes by sha.
+  genuine-red path, through lead-integrate.py `check-red`, best effort and bounded: at most 6 failed jobs' logs, a
+  roll-up check's the failed jobs it needs, none past its byte cap), its sha the PR head the check ran on; a PR whose
+  task note is not found writes none. A sha red twice writes twice: the reading (reflect.py's smokeEscapes) dedupes by
+  sha.
 - master-run (p54-7): see master-runs.jsonl under Files. Keep the first line per key, (repo, runId, attempt, outcome),
   or (repo, sha, unproven); place a line by its `at`, never its ts; a break is a `red` line with `newSuites`; a
   `<list>Total` says its list was cut, and the followup's `master_red_suites:` holds the whole suite list.
