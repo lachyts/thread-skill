@@ -121,8 +121,8 @@ ok "$(cost tests/zzc1.test.sh tests/zzn.test.mjs)|$(cost tests/zzc2.test.sh)" "6
 rm "$C/tests/shard-weights.tsv"
 ok "$(cost tests/zzc1.test.sh)" "-" "cost: … and no weights file is -"
 ok "$(python3 "$D/tests/lib/fast-tier.py" hubs)" \
-  "{\"$A\": {\"hub\": [\"tests/zzslowm.test.sh\", \"tests/zzsmokea.test.sh\", \"tests/zzwidea.test.sh\"], \"smoke\": [\"tests/zzsmokea.test.sh\"]}, \"$B\": {\"hub\": [\"tests/zzsmokeb.test.sh\", \"tests/zzwideb.test.sh\"], \"smoke\": [\"tests/zzsmokeb.test.sh\"]}}" \
-  "hubs: each hub's HUB and SMOKE entries, one JSON line"
+  "{\"hubs\": {\"$A\": {\"hub\": [\"tests/zzslowm.test.sh\", \"tests/zzsmokea.test.sh\", \"tests/zzwidea.test.sh\"], \"smoke\": [\"tests/zzsmokea.test.sh\"]}, \"$B\": {\"hub\": [\"tests/zzsmokeb.test.sh\", \"tests/zzwideb.test.sh\"], \"smoke\": [\"tests/zzsmokeb.test.sh\"]}}, \"walkers\": [\"tests/zzw.test.mjs\"]}" \
+  "hubs: each hub's HUB and SMOKE entries and the walkers, one JSON line"
 # M4: from git, an add and a delete each bring the walkers; a content edit beside a scratch path left out does not.
 push "$D" base
 echo 'L2 = 2' >> "$D/$L"; put "$D" .scratch/zzx.py 'x'

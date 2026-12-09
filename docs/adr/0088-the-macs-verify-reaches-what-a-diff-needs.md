@@ -34,9 +34,13 @@ list. Check (l) holds the lines: every HUB pattern has a SMOKE line and every SM
 collected test on disk, on its hub's HUB lists, and not SLOW.
 
 **d3. The walkers run only when the diff adds or deletes a file.** The `** ALSO` entries (the tests that list a
-directory) can only change their verdict when the set of files changes, so the Mac reach runs them only when the diff
-adds or deletes a file (a rename is both; a kept untracked path is an add), in the Mac reach and in the direct tier
-alike. A content-only diff runs none.
+directory) list the tree and read the contents of what they list: `tests/contracts/run-record-writers.test.mjs` greps
+every script for its `_event(...)` kinds, `tests/contracts/refs.test.mjs` checks every ADR citation, and
+`tests/test-jobs.test.sh` went red on this task's own content-only edit to `tests/run.sh`. A content-only diff can turn
+a walker red as surely as an add. The ruling's trade-off is taken here: the Mac reach runs the walkers only when the
+diff adds or deletes a file (a rename is both; a kept untracked path is an add), in the Mac reach and in the direct
+tier alike, and on a content-only diff a walker's content check moves to the PR check, which runs every walker, one
+CI round later. The weekly reading counts what that costs (d6's `walkers`).
 
 **d4. The reach budget.** A Mac selection whose predicted cost is over `MAC_BUDGET`, 240 predicted seconds, becomes
 the **direct tier**: per changed path, rule (1) with d3's walkers rule; else rule (3) evaluated only at the path itself
@@ -53,10 +57,15 @@ recorded run and `lead-integrate.py`'s Integration verify) read it from the veri
 **d6. The weekly escape count widens a smoke list.** "A weekly count of misses widens the smoke list by itself." An
 **escape** is a required PR check red on a sha whose Mac verify was green with reach mac or direct.
 `lead-integrate.py check-red` writes a `check-red` line on merge-task's genuine-red path, naming the failing suites
-from the red jobs' logs. The weekly Reflection's `smokeEscapes` block joins each check-red to its green verify and
+from the red jobs' logs. A red roll-up check runs no tests, so its own log names none: it is read through the failed
+jobs it needs, as `ci-headroom` reads one (one helper maps a required check to its jobs for both). Thread Skill's one
+required check, `make test (ubuntu-latest)`, is such a roll-up over its three shards. The weekly Reflection's `smokeEscapes` block joins each check-red to its green verify and
 attributes a failing test T to a hub in that verify's `selection.hubs` when T is on the hub's HUB list and off its
 SMOKE list. Two escaping shas attributed to one hub in a week make `reflect.py smoke-widen` file a task that widens
-that hub's SMOKE list.
+that hub's SMOKE list. A failing test on the `** ALSO` line also counts in the block's `walkers`, whatever its
+attribution: a walker is no hub, so no SMOKE list widens for it, and the count is d3's cost, read each week. The record
+does not say whether the Mac ran that walker (a diff that added a file) and it went red on ubuntu alone, so the count
+is an upper bound.
 
 "By itself" is met with no ask to Lachy at any step: the weekly reading files the widen task unattended (ADR 0077 d1:
 an undated task needs no approval), orient-all's grader folds it in like any filed task, and a rollout lands it
@@ -117,13 +126,14 @@ Calls made in his place, each overturnable:
 
 - The Mac's verify on a narrow diff runs the diff's direct tests, a hub's SMOKE list and, on an add, the walkers.
   `python3 tests/lib/fast-tier.py replay --count 70` over the audit's 70 master commits gives a median predicted cost
-  of 219 s under model A (wide: 566 s) and 258 s under model B (`--node-coef 0.1734`; wide: 652 s), against the
+  of 219 s under model A (wide: 566 s) and 259 s under model B (`--node-coef 0.1734`; wide: 652 s), against the
   Verify's bound of 300 s. 25 of model A's FAST commits went to the direct tier.
 - `tests/fast-tier.map` gains one SMOKE line per hub, and a new HUB line needs one (check (l)).
 - Every Mac verify's `suite-ended` carries its reach, file count and predicted seconds, so the cost model can be
   refit, and each verify-slot run on a clean tree carries its sha, so it can be joined to its PR check.
 - **Accepted risk, widening ADR 0073 d1.** A break is found by the PR check one CI round later (the slowest PR
   shard's p90 is 10.4 minutes) and needs a re-push when only one of these would have caught it on the Mac: a hub's
-  wider HUB list, a walker on a content-only diff, a pushed carrier, or the direct tier's cut. The weekly escape
-  count reads the first of these back into the SMOKE lists; the others are named in the Reflection's cannotShow.
+  wider HUB list, a walker on a content-only diff (d3's trade-off), a pushed carrier, or the direct tier's cut. The
+  weekly escape count reads the first of these back into the SMOKE lists and counts the second (`walkers`); the others
+  are named in the Reflection's cannotShow.
 - The cost model ignores the critical path, so one long suite can be under-predicted.

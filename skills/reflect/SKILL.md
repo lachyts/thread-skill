@@ -677,7 +677,8 @@ files the return.
 **Smoke escapes.** Read `span.json`'s `smokeEscapes` (p64-8, ADR 0088 d6) as reported, never traced: each escape is a
 required PR check red this week on a sha whose Mac verify was green with reach `mac` or `direct`, joined through the
 record's `check-red` and `suite-ended` lines, not a run's friction. Name `byReach`, each hub in `hubs` with its
-`escapes` and `tests`, the `widen` hubs, `unattributed` and `unmatched`, and each `smokeEscapes: ` flag. A test is
+`escapes` and `tests`, the `widen` hubs, `unattributed`, `walkers` (the escapes of walkers, which the Mac runs only on
+a diff that adds or deletes a file: what ADR 0088 d3 costs) and `unmatched`, and each `smokeEscapes: ` flag. A test is
 attributed through the checkout's map as it is now, so a widen is evidence to confirm on the PRs' Mac `== selection`
 runs, never proof. A null `smokeEscapes` is unread (its flag says why), never quiet. Never edit the map here: step 13
 files the widen.
@@ -977,7 +978,7 @@ the rule step 11 traced it to, or none), the Watches written (and any `extended`
 suite block's breaches (each repo's, with the suite audit filed, cited or not due) and its retired line when one is,
 the Slow tier returns (each suite's `reds`, each return filed, cited, quiet or not filed with why, and unread when
 `slowTier` is null), the smoke escapes (`byReach`, each hub's escapes and tests, each widen filed, cited, quiet or not
-filed with why, `unattributed` and `unmatched`, and unread when `smokeEscapes` is null), the Time-lost
+filed with why, `unattributed`, `walkers` and `unmatched`, and unread when `smokeEscapes` is null), the Time-lost
 ledger (its top class and hours, each class against last week, the trend, any Watch it opened, any ceiling raise it
 held), the Monthly audit's row when one ran (its hours found against the record's, the sources it could not read) and each gap it named, each knob landed,
 reverted or held with its reason, the decision task (or none), with each held trade and gap it lists, found decided or
@@ -1217,8 +1218,9 @@ keeps the task open.
   `reflections.jsonl` give one line per knob; a by-hand Reflection's picks have none.
 - A smoke escape (ADR 0088 d6) is read only where a PR's required check went red at merge on a sha a clean Mac verify
   passed: a red the lead fixed before merge-task ran, or a Mac verify on a tree whose sha the PR never ran, is none.
-  Its attribution reads today's map, and cannot tell a red on ubuntu alone, or a test only a walker, a carrier two deep
-  or the direct tier's cut left out, from a SMOKE list too narrow (`smokeEscapes`' cannotShow lines).
+  Its attribution reads today's map, and cannot tell a red on ubuntu alone, or a test only a carrier two deep or the
+  direct tier's cut left out, from a SMOKE list too narrow (`smokeEscapes`' cannotShow lines). A walker's escape is
+  counted in `walkers`, which cannot tell a walker the Mac skipped from one it ran green.
 
 ## Don'ts
 

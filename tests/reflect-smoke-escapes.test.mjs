@@ -12,11 +12,11 @@ import { REFLECT, setup, ok, reflect, reflectionsFile, rlines, emitAll, ids, pyO
 
 const REPO = 'lachyts/thread-skill'
 const H = 'src/h.py'
-// The checkout's map: h holds a, b and c, its SMOKE list a; g holds d and e, its SMOKE list d.
+// The checkout's map: h holds a, b and c, its SMOKE list a; g holds d and e, its SMOKE list d; w is a walker.
 const FILES = {
   'tests/fast-tier.map': [`${H} HUB tests/a.test.sh tests/b.test.sh tests/c.test.sh`, `${H} SMOKE tests/a.test.sh`,
-    'src/g.py HUB tests/d.test.sh tests/e.test.sh', 'src/g.py SMOKE tests/d.test.sh', ''].join('\n'),
-  [H]: 'h\n', 'src/g.py': 'g\n', ...Object.fromEntries('abcde'.split('').map((x) => [`tests/${x}.test.sh`, `echo ${x}\n`])),
+    'src/g.py HUB tests/d.test.sh tests/e.test.sh', 'src/g.py SMOKE tests/d.test.sh', '** ALSO tests/w.test.sh', ''].join('\n'),
+  [H]: 'h\n', 'src/g.py': 'g\n', ...Object.fromEntries('abcdew'.split('').map((x) => [`tests/${x}.test.sh`, `echo ${x}\n`])),
 }
 const T = (x) => `tests/${x}.test.sh`
 // A verify of sha `s` in a task tree: its suite-started and suite-ended pair, the selection run.sh printed.
@@ -42,7 +42,7 @@ test('span: smokeEscapes joins each in-window check-red to a green Mac verify of
   selectorRepo(h, FILES)
   const [A, B, C1, C2, D, E, F, G, O, X] = 'abc1def329'.split('').map(sha)
   emitAll(h, 'ra', [
-    ...verify(A, W(3, '01:00')), red(A, W(4, '01:00'), [T('b'), T('z')]), red(A, W(5, '03:00'), [T('b')]),   // a sha red twice
+    ...verify(A, W(3, '01:00')), red(A, W(4, '01:00'), [T('b'), T('w'), T('z')]), red(A, W(5, '03:00'), [T('b')]),   // a sha red twice
     ...verify(D, '2026-09-01T01:00:00Z'), red(D, '2026-09-01T02:00:00Z', [T('c')]),            // before since: absent
     red(X, W(4, '03:00'), [T('b')], { repo: 'o/other' }),                                      // another repo's: dropped
   ])
@@ -60,14 +60,15 @@ test('span: smokeEscapes joins each in-window check-red to a green Mac verify of
   const se = s.smokeEscapes
   assert.deepEqual([se.repo, se.checkout, se.since, se.until], [REPO, h.repo, '2026-09-02T14:00:00.000Z', '2026-09-09T14:00:00.000Z'])
   assert.deepEqual(se.escapes.map((e) => [e.sha, e.rollout, e.pr, e.reach, e.failing, e.attributed]), [
-    [A, 'ra', 7, 'mac', [T('b'), T('z')], { [H]: [T('b')] }],
+    [A, 'ra', 7, 'mac', [T('b'), T('w'), T('z')], { [H]: [T('b')] }],
     [B, 'rb', 7, 'direct', [T('c')], { [H]: [T('c')] }],
     [C1, 'rb', 7, 'direct', [T('e')], {}], [C2, 'rb', 7, 'direct', [T('e')], {}],
     [O, 'rb', 7, 'mac', [T('b')], {}],
   ])
   assert.equal(se.escapes[0].at, W(4, '01:00').replace(':00Z', ':00.000Z'), 'a sha red twice is its first red')
-  assert.deepEqual([se.byReach, se.hubs, se.widen, se.unattributed, se.unmatched],
-    [{ mac: 2, direct: 3 }, [{ hub: H, escapes: 2, tests: [T('b'), T('c')], widen: true }], [H], 4, 3])
+  assert.deepEqual([se.byReach, se.hubs, se.widen, se.unattributed, se.walkers, se.unmatched],
+    [{ mac: 2, direct: 3 }, [{ hub: H, escapes: 2, tests: [T('b'), T('c')], widen: true }], [H], 5, 1, 3],
+    'the walker w is unattributed and counted in walkers')
   for (const c of ['smokeEscapes: attribution reads the checkout\'s tests/fast-tier.map as it is now',
     'smokeEscapes: src/old.py, a hub a verify\'s selection names, has no HUB line in today\'s map'])
     assert.ok(s.cannotShow.some((x) => x.startsWith(c)), c)

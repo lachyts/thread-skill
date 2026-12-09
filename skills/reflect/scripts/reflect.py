@@ -369,15 +369,17 @@ parallel with no note). For each:
   it runs the checkout's own `tests/lib/fast-tier.py hubs` once (the map as it is now, an attribute) and attributes
   each failing name T to each hub h the verify's selection.hubs names whose HUB set holds T and whose SMOKE set does
   not; a T no such hub holds is unattributed (+1 per escape and T), so a direct-tier escape on a hub reached only
-  through a carrier is never pinned on a SMOKE list. {since, until, repo, checkout, escapes[{sha, at, pr, rollout,
-  task, reach, failing, attributed{hub: [T]}}], byReach{mac, direct}, hubs[{hub, escapes (its distinct shas), tests,
-  widen (escapes >= SMOKE_WIDEN_ESCAPES (2))}], widen[] (the widening hubs, sorted), unattributed, unmatched}. A
-  checkout whose origin cannot be read (`smokeEscapes: no checkout to read (<why>)`) or whose hubs cannot be
-  (`smokeEscapes: the checkout's hubs cannot be read (<why>)`) is a null block, read as unread, never as quiet.
-  cannotShow names, whenever escapes holds a row, what attribution cannot see (SMOKE_CANNOT: a walker on a
-  content-only diff, the direct tier's cut, a carrier two deep, a red on ubuntu alone, today's map), and each hub a
-  selection names that today's map holds no HUB line for. Reported, never traced; smoke-widen files from it, and the
-  reading never edits the map.
+  through a carrier is never pinned on a SMOKE list. A T on the map's `**` ALSO line (a walker, which the Mac reach
+  runs only on a diff that adds or deletes a file, ADR 0088 d3) also counts in walkers (+1 per escape and T, whatever
+  its attribution): a walker is no hub and widens no SMOKE list, so walkers is what d3 costs. {since, until, repo,
+  checkout, escapes[{sha, at, pr, rollout, task, reach, failing, attributed{hub: [T]}}], byReach{mac, direct},
+  hubs[{hub, escapes (its distinct shas), tests, widen (escapes >= SMOKE_WIDEN_ESCAPES (2))}], widen[] (the widening
+  hubs, sorted), unattributed, walkers, unmatched}. A checkout whose origin cannot be read (`smokeEscapes: no checkout
+  to read (<why>)`) or whose hubs cannot be (`smokeEscapes: the checkout's hubs cannot be read (<why>)`) is a null
+  block, read as unread, never as quiet. cannotShow names, whenever escapes holds a row, what attribution cannot see
+  (SMOKE_CANNOT: whether a walker ran, the direct tier's cut, a carrier two deep, a red on ubuntu alone, today's map),
+  and each hub a selection names that today's map holds no HUB line for. Reported, never traced; smoke-widen files
+  from it, and the reading never edits the map.
 - suite (ADR 0073 d5): the Suite budget and CI headroom, each on the week's median, over the window's rows alone (a row
   by its ts in [since, until], and only those: CLAUDE.md's review rule). local: each suite-ended line of every record
   (the ledger's kept lines) whose outcome has a verdict (green, red or timeout: a timeout's seconds are its deadline, a
@@ -440,8 +442,8 @@ overlaps[{note, runs[{rollout, task}], warnings, first, last}], notes[], rollout
 warnings} | null} | null, masterRuns{repos[{repo, redRuns, breaks, filed, healed, publisherReds, unconfirmed,
 rerunPasses, blips, greens, trailMinutes{median, max} | null, trailFloors, unproven, first, last}]} | null (above),
 slowTier{since, until, repo, checkout, selectorAt, breaks[], suites[], returns[], unread} | null (above),
-smokeEscapes{since, until, repo, checkout, escapes[], byReach{mac, direct}, hubs[], widen[], unattributed, unmatched} |
-null (above),
+smokeEscapes{since, until, repo, checkout, escapes[], byReach{mac, direct}, hubs[], widen[], unattributed, walkers,
+unmatched} | null (above),
 suite{budget, local[], ci[], breaches[], retired[], audit} (above), gateMisses{count, items[{rollout, task, at,
 kinds}]} (gate_misses(): one item per in-window ask friction item whose sweepMiss is non-empty, the count the
 Reflection reads; p51-3), arms (arms.py's block, above, or null), ceilings{now, land[], revert[], held[]} (above),
@@ -484,8 +486,8 @@ reading's own window (grades.py's docstring declares the wider unit; reflect-gra
 warnings, notes and rollouts are its
 overlaps' sum and sets, and its previous reads the last Reflection's window by design; masterRuns' counts are sums over
 its held lines, and a green's trailMinutes reaches back to its streak's first push by design; slowTier's suites and
-returns are sums over its breaks, checked above; smokeEscapes' byReach, hubs, widen and unattributed are sums over
-its escapes, checked above, and unmatched counts reds held the same way; attention's trails, waits and
+returns are sums over its breaks, checked above; smokeEscapes' byReach, hubs, widen, unattributed and walkers are sums
+over its escapes, checked above, and unmatched counts reds held the same way; attention's trails, waits and
 circling and the ledger's Monthly audit declare wider units in their own docstrings, and so does each arms attribute
 (a landed task's Hands-off and tokens, a task's arm and exclusion, the plans' sides and toDate: arms.py's
 docstring), whose per-arm sums and plans are sums over the rows checked above (each role's revertGuard reads its
@@ -1656,8 +1658,9 @@ def slow_tier(ev, until, checkout, genv):
 # ---- the smoke escapes (p64-8, ADR 0088 d6) ----------------------------------------------------------------------
 
 SMOKE_CANNOT = (
-    "smokeEscapes: a walker (a `**` ALSO line) the Mac reach skips on a content-only diff is no hub: an escape only it "
-    "would have caught is unattributed",
+    "smokeEscapes: a walker's escape (a `**` ALSO test) is counted in walkers, but the record does not say whether "
+    "the Mac skipped the walker (a content-only diff, ADR 0088 d3's cost) or ran it green (an add) before a red on "
+    "ubuntu alone",
     "smokeEscapes: a direct-tier escape attributed to an edited hub may instead be the budget's cut: a carrier the "
     "direct tier dropped may have reached the test too",
     "smokeEscapes: a hub reached through a carrier two deep is in no selection's hubs: its escapes are unattributed",
@@ -1672,7 +1675,8 @@ def smoke_escapes(records, since, until, checkout, genv):
     in [since, until], each joined, as an attribute, to a green Mac verify of its sha from any record at any time. The
     block is None when the checkout or its hubs cannot be read."""
     block = {"since": fmt(since), "until": fmt(until), "repo": None, "checkout": checkout, "escapes": [],
-             "byReach": {r: 0 for r in SMOKE_REACHES}, "hubs": [], "widen": [], "unattributed": 0, "unmatched": 0}
+             "byReach": {r: 0 for r in SMOKE_REACHES}, "hubs": [], "widen": [], "unattributed": 0, "walkers": 0,
+             "unmatched": 0}
     flags, cannot = [], []
     reds, greens = {}, {}   # sha -> (ms, n, slug, its first check-red line); sha -> (ms, its newest Mac selection)
     for slug, lines in sorted(records.items()):
@@ -1712,9 +1716,11 @@ def smoke_escapes(records, since, until, checkout, genv):
         got = json.loads(out) if rc == 0 else None
     except ValueError:
         got = None
-    if not isinstance(got, dict):
+    if not isinstance(got, dict) or not isinstance(got.get("hubs"), dict) or not isinstance(got.get("walkers"), list):
         return None, ["smokeEscapes: the checkout's hubs cannot be read (%s)" % first_line(err or out)], cannot
-    hubs = {h: (set(v.get("hub") or []), set(v.get("smoke") or [])) for h, v in got.items() if isinstance(v, dict)}
+    hubs = {h: (set(v.get("hub") or []), set(v.get("smoke") or [])) for h, v in got["hubs"].items()
+            if isinstance(v, dict)}
+    walkers = set(got["walkers"])
     per, gone = {}, set()
     for sha, t, slug, d, sel in matched:
         named = [h for h in sel.get("hubs") or [] if isinstance(h, str)]
@@ -1728,6 +1734,7 @@ def smoke_escapes(records, since, until, checkout, genv):
                 per.setdefault(h, (set(), set()))[0].add(sha)
                 per[h][1].add(x)
             block["unattributed"] += 0 if owners else 1
+            block["walkers"] += 1 if x in walkers else 0
         block["byReach"][sel["reach"]] += 1
         block["escapes"].append({"sha": sha, "at": fmt(t), "pr": d.get("pr"), "rollout": d.get("rollout") or slug,
                                  "task": d.get("task"), "reach": sel["reach"], "failing": failing,

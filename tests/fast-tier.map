@@ -14,7 +14,8 @@
 #   - A SMOKE line gives a hub's smoke list (ADR 0088 d2): exact collected test paths from its HUB lists, none SLOW
 #     (check (l), which also asks one of every hub). The Mac's verify (`--mac`, CLAUDE.md's Verifier:) runs a hub's
 #     SMOKE list where the PR check, master and completion run its HUB list, and runs the ALSO entries (the walkers)
-#     only when the diff adds or deletes a file. A SMOKE line places nothing.
+#     only when the diff adds or deletes a file. A walker reads the contents of what it lists too, so on a
+#     content-only diff its check moves to the PR check (ADR 0088 d3's trade-off). A SMOKE line places nothing.
 #   - The same pattern may repeat on several lines.
 # Patterns are repo-relative and matched segment by segment, fnmatchcase on each segment, so `*`, `?` and `[...]`
 # never cross a `/`; a whole `**` segment matches zero or more segments.

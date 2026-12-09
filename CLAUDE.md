@@ -33,7 +33,8 @@ what is missing:
 
 The `Verifier:` also sets `THREAD_MAC_REACH=1`, so the Mac's verify runs the Mac reach (ADR 0088): a hub's SMOKE list,
 the walkers only when the diff adds or deletes a file, and only what the diff directly needs past a 240 predicted-second
-budget. GitHub's PR check, master's full suite and `make test` keep the full reach.
+budget. GitHub's PR check, master's full suite and `make test` keep the full reach. A walker reads the contents of the
+files it lists, so on a content-only diff its check moves to the PR check, a CI round later (ADR 0088 d3's trade-off).
 
 tests/fast-tier.map is itself FULL, so a diff that edits it runs the full suite at both Checkpoints and at
 Integration: edit it only when a check names a missing line.

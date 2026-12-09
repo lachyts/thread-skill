@@ -544,14 +544,16 @@ the weekly Reflection files.
 **The Mac reach** (ADR 0088). The Mac's verify (both Checkpoints and the lead's Integration) runs less than the PR
 check: the `Verifier:`'s `THREAD_MAC_REACH=1` makes `--fast` select with `fast-tier.py select --mac`. A diff that
 reaches a hub runs the hub's `SMOKE` line (`<hub> SMOKE <test>...`, a few suites from its HUB lists, none SLOW; check
-(l) asks one of every hub) instead of its HUB list; the walkers run only when the diff adds or deletes a file; and a
+(l) asks one of every hub) instead of its HUB list; the walkers run only when the diff adds or deletes a file (they
+read file contents too, so a content-only diff leaves their check to the PR check: ADR 0088 d3's trade-off); and a
 selection predicted over 240 s (the suite audit's fit, `55 + 0.274 × shell s + 0.086 × node s`, over
 `tests/shard-weights.tsv`) runs the **direct tier** instead: each changed path's own reach, no carrier pushed, the
 walkers still on adds. FULL stays FULL. The PR check, master's shards and `make test` keep the full reach, so a break
 only the wider reach catches is found one CI round later. Modes fast, full and only print one
 `== selection: <mac|direct|wide|full|only>, <K> test files, predicted <S>s[, hubs ...]` line, which the verify records
 on its `suite-ended` line; the weekly Reflection counts escapes (a PR check red on a sha whose Mac verify was green)
-and files a task to widen a hub's SMOKE list once two shas in a week point at it (`reflect.py smoke-widen`).
+and files a task to widen a hub's SMOKE list once two shas in a week point at it (`reflect.py smoke-widen`), and
+counts the walkers' escapes on their own (`walkers`, what d3 costs).
 `python3 tests/lib/fast-tier.py replay --count 70` replays the selector over master's last 70 commits.
 
 `tests/run.sh` runs everything hermetically (temp `HOME` and global git config, a temp verify-slot

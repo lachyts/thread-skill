@@ -34,8 +34,9 @@ Commands
       The predicted seconds (rounded) of a run of the entries on stdin, one per line, or `-` when the cost model has
       none (The Mac reach's cost). tests/run.sh's `== selection:` line reads it.
   hubs
-      One JSON line, `{<hub>: {"hub": [...], "smoke": [...]}}`: each HUB pattern's HUB entries and SMOKE entries,
-      sorted. The weekly Reflection's smokeEscapes reads it (skills/reflect/scripts/reflect.py).
+      One JSON line, `{"hubs": {<hub>: {"hub": [...], "smoke": [...]}}, "walkers": [...]}`: each HUB pattern's HUB
+      entries and SMOKE entries, and the `** ALSO` line's entries (the walkers), sorted. The weekly Reflection's
+      smokeEscapes reads it (skills/reflect/scripts/reflect.py).
   replay [--rev REV] [--count N] [--node-coef C]
       The audit's replay (docs/audits/test-suite-audit-2026-12-07.md § 1), read-only, with today's map and weights:
       REV's (default HEAD) last N (default 70) first-parent commits, close-out merges (`Merge pull request #<n> from
@@ -154,8 +155,10 @@ The Mac reach (--mac, ADR 0088 d1 to d4): the Mac's verify runs less than the PR
 keep the reach above. It is rules (1) to (5) with three changes:
   (a) A HUB line that places q adds that hub's SMOKE entries, never its HUB entries (another line's plain entries
       still count), and records q among the hubs.
-  (b) ALSO entries (the walkers) count only when the diff adds: in rule (1) and in rule (3) alike. A walker reads the
-      tree's file list, which only an add or a delete changes; a content-only diff runs none.
+  (b) ALSO entries (the walkers) count only when the diff adds: in rule (1) and in rule (3) alike; a content-only diff
+      runs none. A walker lists the tree and reads the contents of what it lists (run-record-writers greps every
+      script, refs every ADR citation), so a content-only diff can turn one red: its check moves to the PR check, which
+      runs every walker, one CI round later (ADR 0088 d3's trade-off, which smokeEscapes' walkers count reads back).
   (c) The budget. A FAST selection whose predicted cost is over MAC_BUDGET (240 s) becomes the direct tier: per path
       p, rule (1) with (b); else rule (3) evaluated only at q = p, with the Mac branches (FULL; NONE-only; a hub's
       SMOKE entries; a READERS name's readers lines; else its plain entries plus its namers, less FOREIGN-ONLY), the
@@ -1287,17 +1290,20 @@ def cost_cmd(rest):
 
 
 def hubs_cmd(rest):
-    """`hubs`: each hub's HUB and SMOKE entries, one JSON line."""
+    """`hubs`: each hub's HUB and SMOKE entries and the walkers, one JSON line."""
     if rest:
         return usage("hubs takes no arguments")
     repo = Repo()
-    got = {}
+    got, walkers = {}, set()
     for l in repo.map_lines:
         if l.kind == "HUB":
             got.setdefault(l.pattern, {"hub": set(), "smoke": set()})["hub"] |= l.entries
+        elif l.kind == "ALSO" and l.pattern == WALKERS:
+            walkers |= l.entries
     for pat, entries in repo.smoke.items():
         got.setdefault(pat, {"hub": set(), "smoke": set()})["smoke"] |= entries
-    print(json.dumps({h: {k: sorted(v) for k, v in d.items()} for h, d in got.items()}, sort_keys=True))
+    print(json.dumps({"hubs": {h: {k: sorted(v) for k, v in d.items()} for h, d in got.items()},
+                      "walkers": sorted(walkers)}, sort_keys=True))
     return 0
 
 
