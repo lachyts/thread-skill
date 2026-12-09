@@ -69,7 +69,9 @@
 # pinned in tests/lib/node-run.mjs), so CI (node 24) and the Mac print alike.
 #
 # Capped (p23-4): at most `suite_cap` background suites run at once (tests/lib/test-jobs.sh: THREAD_TEST_JOBS,
-# else max(2, ceil(cores / 3)), 4 on 12 cores), and node runs that many test files at once. The suites spawn
+# else max(2, ceil(2 x cores / (3 x runs))), runs this one and the other runs holding a slot in the machine's verify-slot
+# pool, read near the top before the pool is pointed at scratch (p64-4): 8 alone on 12 cores, 4 beside one other run),
+# and node runs that many test files at once. The suites spawn
 # roughly longest-first: the two merge-task self-tests, then the shell suites by file size, largest first (`ls -S`;
 # no suite path holds a space, tests/test-jobs.test.sh pins it), so no static list can drift. Node's files go longest
 # first by their measured seconds (p54-3): tests/lib/shard.py --order sorts them from tests/shard-weights.tsv (its node
@@ -145,6 +147,13 @@ case "$skip_slow" in ''|1) ;; *) echo "make test: THREAD_SKIP_SLOW must be 1 or 
 # The warm's stdlib half (the header's "The bytecode cache"): captured here, then unset below with THREAD_SKIP_SLOW.
 warm_stdlib=${THREAD_TEST_WARM_STDLIB:-1}
 case "$warm_stdlib" in 0|1) ;; *) echo "make test: THREAD_TEST_WARM_STDLIB must be 0, 1 or empty, got '$warm_stdlib'"; exit 2 ;; esac
+# The worker cap's reading of the machine's verify-slot pool (p64-4, the header's "Capped"): taken here, while HOME,
+# XDG_STATE_HOME, THREAD_VERIFY_SLOTS_DIR and VERIFY_SLOT_HELD are still the caller's. Below, the run points HOME and
+# the slots dir at scratch and unsets the marker, and a pool read after that is always empty. THREAD_TEST_JOBS, when
+# set, is the cap outright, so the pool goes unread; a failed read leaves it empty, which suite_cap reads as one other.
+. tests/lib/test-jobs.sh
+pool_others=
+[ -n "${THREAD_TEST_JOBS:-}" ] || pool_others=$(slot_others "${VERIFY_SLOT_HELD:-}") || pool_others=
 
 export PYTHONDONTWRITEBYTECODE=1
 scratch=$(mktemp -d); trap 'rm -rf "$scratch"' EXIT
@@ -234,8 +243,7 @@ git config --global init.defaultBranch main
 stamp="$scratch/stamp"; : > "$stamp"
 python3 -c 'import os,sys; sys.exit(os.stat(sys.argv[1]).st_mtime_ns % 10**9 == 0)' "$stamp" || sleep 1
 
-. tests/lib/test-jobs.sh
-max_jobs=$(suite_cap) || { echo "make test: THREAD_TEST_JOBS must be a positive integer, got '${THREAD_TEST_JOBS:-}'"; exit 2; }
+max_jobs=$(suite_cap "" "$pool_others") || { echo "make test: THREAD_TEST_JOBS must be a positive integer, got '${THREAD_TEST_JOBS:-}'"; exit 2; }
 flat=$(flat_bound) || { echo "make test: THREAD_SUITE_BOUND must be a positive integer, got '${THREAD_SUITE_BOUND:-}'"; exit 2; }
 
 fail=0
