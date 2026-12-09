@@ -24,9 +24,12 @@
 #      reconcile-rollout-auto-retry.test.sh's A16)
 # The blocks are built through the real `reconcile` (and `lead-integrate.py set-aside` for the lead's own rows).
 # Hermetic: HOME is an empty dir of its own (rollout-settings.py reads ~/.config/thread/rollouts.toml), each scenario's
-# Project root is a temp git checkout (mark-started arms the task window against it, p26-3, with the canary's records
-# in a temp THREAD_GIT_ENV_DIR outside the scenario dir), and the Run record lands in each scenario's own dir. Temp
-# notes only; no vault, no network.
+# Project root is a plain temp dir that groot makes a git checkout for mark-started (which arms the task window against
+# it, p26-3, with the canary's records in a temp THREAD_GIT_ENV_DIR outside the scenario dir), and the Run record lands
+# in each scenario's own dir. Every other git read of a root is an origin lookup, which on a plain root climbs through
+# $TMP's parents, so the suite is hermetic only while mktemp's dir is outside any git checkout (reconcile-rollout.py
+# drops every GIT_* before it calls git, so GIT_CEILING_DIRECTORIES cannot stop the climb). Temp notes only; no vault,
+# no network.
 # Usage: bash reconcile-rollout-human-fix.test.sh   (exit 0 = pass)
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
@@ -61,8 +64,9 @@ FB='Round 1: the plan still misses the rollback path'
 Q='Which migration tool: alembic or yoyo?'
 
 D=""
-# scen <name>: a fresh tasks dir $D and its Project root $D/root, a plain dir until a case needs it a git checkout
-# (groot: ms runs it, and so does any case that reads the root through git), so no case builds a repo it never reads.
+# scen <name>: a fresh tasks dir $D and its Project root $D/root, a plain dir. groot makes it a checkout for
+# mark-started's --arm-repo (ms), the canary's arm being the one reader that needs one; every other git read of the
+# root is an origin lookup, which a plain dir answers as an empty repo does (no origin).
 scen() { D="$TMP/$1"; mkdir -p "$D/root"; echo "== $1"; export THREAD_EVENTS_DIR="$D/events" THREAD_GIT_ENV_DIR="$TMP/git-env/$1"; rm -rf "$HOME/.config"; }
 mkro() {
   { printf -- '---\ntags: [task, rollout]\nstatus: in_progress\nprotocol_version: 5\nparallel_ceiling: 3\nprojects:\n  - "[[Proj]]"\n'
@@ -103,8 +107,7 @@ print(json.dumps({"rolloutSlug": "ro", "tasks": [r]}))' "$@"
 }
 rec() { python3 "$SCRIPT" reconcile --result - --tasks-dir "$D" --now "${2:-2026-10-03T08:00:00Z}" <<<"$1" >/dev/null; }
 lead() { printf '%s' "$3" | python3 "$LI" set-aside --note "$D/$1.md" --kind "$2" | python3 "$SCRIPT" reconcile --result - --tasks-dir "$D" --now "${4:-2026-10-03T08:00:00Z}" >/dev/null; }
-# inp <slug> [args…]: lead-integrate.py inputs; with --repo (which reads the root's origin through git) the root is a checkout.
-inp() { case " ${*:2} " in *" --repo "*) groot;; esac; python3 "$LI" inputs --note "$D/$1.md" --now "${INOW:-$NOW}" "${@:2}"; }
+inp() { python3 "$LI" inputs --note "$D/$1.md" --now "${INOW:-$NOW}" "${@:2}"; }
 ar() { out=$(python3 "$SCRIPT" auto-retry --tasks "$1" --rollout "$D/$RO.md" --tasks-dir "$D" --now "${ANOW:-$NOW}" "${@:2}" 2>&1); rc=$?; }
 ra() { out=$(python3 "$SCRIPT" record-answer --tasks "$1" --rollout "$D/$RO.md" --tasks-dir "$D" --now "${RNOW:-$NOW}" "${@:2}" 2>&1); rc=$?; }
 hb() { out=$(python3 "$SCRIPT" hand-back --tasks "$1" --tasks-dir "$D" --now "${HNOW:-$NOW}" "${@:2}" 2>&1); rc=$?; }
