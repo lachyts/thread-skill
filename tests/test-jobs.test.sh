@@ -124,6 +124,27 @@ for sh in "${shells[@]}"; do
     end_groups 1; echo "$?|$gone|$((SECONDS - s))"')
   ok "$(within "$got" 10)" "0|y|fast" \
     "$n: end_groups: two groups (one ignores TERM) both gone after a 1 s grace, background children too; no group is a no-op"
+  # ---- suite_backstops (p64-3): two suites spawned at once, as spawn() runs them, each read backstop dirs of their own --
+  # Each background block calls it with its own dir, then runs a suite that prints what it reads; the caller's exports
+  # stay as they were. Under THREAD_TEST_EVENTS_DIR (the unwritable-record knob) every suite keeps the knob's events dir.
+  bs() {
+    "$sh" -c '. tests/lib/test-jobs.sh
+      B=$1
+      for i in 0 1; do { suite_backstops "$B/suite-$i"; bash "$B/suite.sh" > "$B/$i.env"; } & done
+      wait
+      for i in 0 1; do cat "$B/$i.env"; [ -d "$B/suite-$i/transcripts" ] && echo "t$i" || echo "no-t$i"; done
+      echo "outer $THREAD_NOTE_LOCK_DIR $THREAD_EVENTS_DIR"' sh "$1" | tr '\n' '|'
+  }
+  B="$tmp/backstops-$k"; mkdir -p "$B"
+  printf '%s\n' 'printf "%s " "$THREAD_NOTE_LOCK_DIR" "$THREAD_EVENTS_DIR" "$THREAD_CHAIN_COPY_DIR" "$THREAD_VERIFY_SLOTS_DIR" \' \
+    '  "$THREAD_TRANSCRIPTS_DIR" "$THREAD_NOTE_OVERLAP_DIR"; echo' > "$B/suite.sh"
+  sub() { local d="$B/suite-$1"; echo "$d/note-locks $2 $d/chains $d/verify-slots $d/transcripts $d/note-writers "; }
+  ok "$(env -u THREAD_TEST_EVENTS_DIR THREAD_NOTE_LOCK_DIR=/zz/locks THREAD_EVENTS_DIR=/zz/events bs "$B")" \
+    "$(sub 0 "$B/suite-0/events")|t0|$(sub 1 "$B/suite-1/events")|t1|outer /zz/locks /zz/events|" \
+    "$n: suite_backstops: two concurrent suites read different note-lock, events and chain-copy dirs (and the rest), the caller's untouched"
+  ok "$(THREAD_TEST_EVENTS_DIR=/zz/knob THREAD_NOTE_LOCK_DIR=/zz/locks THREAD_EVENTS_DIR=/zz/knob bs "$B")" \
+    "$(sub 0 /zz/knob)|t0|$(sub 1 /zz/knob)|t1|outer /zz/locks /zz/knob|" \
+    "$n: suite_backstops: … under THREAD_TEST_EVENTS_DIR every suite keeps the knob's events dir"
 done
 
 # ---- run.sh uses it ----------------------------------------------------------------------------------------
@@ -213,6 +234,8 @@ ok "$(awk '/^spawn\(\) \{/{on=1} on && /bound=\$\(bound_or_unweighted "\$2"\) \|
 ok "$(awk '/^stop_suites\(\) \{/{on=1} on && /end_groups "\$SUITE_STOP_GRACE"/{print "y"; exit} on && /^\}/{exit}' tests/run.sh)" y \
   "run.sh: stop_suites() ends the live groups through end_groups (TERM, then KILL after the grace)"
 has "$run" 'export THREAD_VERIFY_SLOTS_DIR="$scratch/verify-slots"' "run.sh: the verify slots stay in scratch"
+ok "$(awk '/^spawn\(\) \{/{on=1} on && /^    suite_backstops "\$scratch\/suite-\$n"/{a=1} on && a && /set -m; "\$@"/{print "y"; exit} on && /^\}/{exit}' tests/run.sh)" y \
+  "run.sh: spawn() gives each suite its own backstop dirs (suite_backstops, in its background block) before it runs it"
 has "$run" 'sh_tests=($(ls -S skills/execute/tests/*.test.sh tests/*.test.sh))' "run.sh: the shell suites spawn largest first"
 # `ls -S` is word-split into the array, so no suite path may hold whitespace.
 ok "$(ls skills/execute/tests/*.test.sh tests/*.test.sh | grep -c '[[:space:]]')" 0 "no shell suite path holds whitespace (run.sh word-splits ls -S)"
