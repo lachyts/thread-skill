@@ -301,6 +301,9 @@ ok "$(get open)" "legacy 1" "case 23: a second before the cutoff is legacy"
 mk c23v; prjson 2026-12-01T00:00:00Z; doc r1 1
 tick; run open --repo "$R" --base origin/master --pr https://github.com/o/r/pull/1
 ok "$(get open)" "marked $(head7)" "case 23 variant: a pending round 1 only is marked"
+mk c23t; for f in r1a r1b; do printf -- '---\nmode: code\nround: 1\nstatus: consumed\n---\n' > "$R/docs/reviews/$f.md"; done
+tick; git -C "$R" add -f docs/reviews; git -C "$R" commit -qm "📝 docs(review): two round-1 docs"; llw count
+ok "$rc|$(get counting)|$(get before | cut -d' ' -f1)" "0|legacy 1|$(git -C "$R" rev-parse HEAD)" "case 23 tie: two round-1 docs in one commit"
 
 echo "== 24. take-out: recorded, sticky, and never spends a run"
 mk c24; trail 1 next r1; trail 2 next r2; doc r3 3; cons r3 queue

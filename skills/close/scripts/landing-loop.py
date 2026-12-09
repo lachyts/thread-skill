@@ -388,7 +388,7 @@ class Window:
             n = max(x[0] for x in legacy)
             r["counting"] = "legacy %d" % n
             r["round"] = n
-            top = min((d["ver_pos"], d) for k, d in legacy if k == n)[1]
+            top = min(((d["ver_pos"], d) for k, d in legacy if k == n), key=lambda x: x[0])[1]
             r["before"] = (top["ver_sha"], top["path"])
             r["legacy"] = (top["ver_pos"], top["ver_sha"], n)
             point = min(d["ver_pos"] for k, d in legacy)
