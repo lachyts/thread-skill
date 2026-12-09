@@ -1,5 +1,6 @@
 # tests/run.sh's cap on its own background suites (p23-4), each suite's own backstop dirs (p64-3) and the suites'
-# liveness bound. bash 3.2-compatible (macOS). Source it.
+# liveness bound. A suite here is any entry of run.sh's one pool (p64-5): a merge-task self-test, a shell suite or a
+# node file. bash 3.2-compatible (macOS). Source it.
 #
 # On 2026-10-17 tests/run.sh, which backgrounded every suite at once, alone drove one 12-core machine to load 66,
 # and several rollouts' verifies ran it side by side. The cap keeps the Mac's slotted runs together near two thirds of
@@ -24,7 +25,8 @@
 #                        in the cwd shadows one it imports) and writes no bytecode (-B: -I ignores
 #                        PYTHONDONTWRITEBYTECODE, and run.sh calls it before its tree check's stamp, so that check
 #                        would never see the pyc).
-#   wait_for_room <cap>  block until fewer than <cap> of this shell's background jobs are running.
+#   wait_for_room <cap>  block until fewer than <cap> of this shell's background jobs are running. run.sh's spawn
+#                        calls it for every pool entry, node files included, so the cap is the one set of slots.
 # CI pins THREAD_TEST_JOBS (.github/workflows/test.yml and full-suite.yml): its 3- and 4-vCPU runners would get 2 or 3.
 #
 # Each suite's own backstop dirs (p64-3). run.sh exports one set of backstop dirs to the whole run (the events, the
@@ -35,8 +37,9 @@
 #                        export each of those six as a sub-directory of <dir> (creating <dir> and its transcripts/,
 #                        which run.sh also creates, so a reader finds it), in the calling shell. THREAD_EVENTS_DIR
 #                        stays the THREAD_TEST_EVENTS_DIR knob's when it is set (run.sh's header). run.sh's spawn calls
-#                        it inside each suite's background block, so the exports never reach run.sh or node; it returns
-#                        1, exporting nothing, when <dir> cannot be made, and the suite keeps the run's set.
+#                        it inside each pool entry's background block (node files' included, p64-5), so the exports
+#                        never reach run.sh or another entry; it returns 1, exporting nothing, when <dir> cannot be
+#                        made, and the entry keeps the run's set.
 #
 # The liveness bound (#327 finding 6, estate ADR 0011 d3: a liveness bound, never a tight wall-clock one). Without it a
 # hung suite held a CI job to its timeout-minutes and a local `make test` forever. run.sh runs each spawned suite in a
@@ -51,7 +54,7 @@
 #                        at least SUITE_BOUND_FLOOR; an entry with none (a suite added since the weights were measured,
 #                        or no weights file) gets SUITE_BOUND_UNWEIGHTED. run.sh bounds each merge-task self-test by
 #                        the `@merge-task-self-tests` line. A malformed weights line is skipped here (shard.py refuses
-#                        it).
+#                        it). run.sh passes it no node file: a node file's watch is NODE_FILE_BOUND (below), or <flat>.
 #   bound_or_unweighted <bound>
 #                        print <bound> when it is a positive integer (decimal, so 007 is 7), else print
 #                        SUITE_BOUND_UNWEIGHTED and return 1. run.sh's spawn passes every bound through it, so a suite
@@ -97,6 +100,10 @@
 # still shows red in 5 minutes (the floor); since the leg split (p54-9), 1200 s with no weight clears every suite's
 # macOS time, the slowest being tests/primary-refresh.test.sh at 834 s (2026-11-16 to 19), held in
 # tests/test-jobs.test.sh's ci_max.
+# NODE_FILE_BOUND is a node file's watch (p64-5), never its weight's 12x: node's rows are macOS CI seconds, and node
+# bounds each file itself at 1200 s (run.sh's --test-timeout, which reports the file's tests cancelled and its file
+# FAILED), so the watch sits a minute past that, time for node's cancel to report, and never pre-empts it; it ends only
+# a runner that hangs past its own bound. tests/test-jobs.test.sh holds it above run.sh's --test-timeout.
 # SUITE_POLL_JUMP is a few polls' worth: a loaded machine's
 # `sleep 1` overruns by far less, and a Mac sleep or a suspend by far more. SUITE_STOP_GRACE sits under
 # verify-slot.py's KILL_GRACE (10 s): a guard that ends a run TERMs run.sh's group, and run.sh's own TERM trap then
@@ -104,6 +111,7 @@
 SUITE_BOUND_FACTOR=12
 SUITE_BOUND_FLOOR=300
 SUITE_BOUND_UNWEIGHTED=1200
+NODE_FILE_BOUND=1260
 SUITE_STOP_GRACE=5
 SUITE_POLL=1
 SUITE_POLL_JUMP=5

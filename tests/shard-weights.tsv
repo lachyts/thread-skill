@@ -1,6 +1,7 @@
 # Measured seconds per shell suite and node file, read by tests/lib/shard.py (its docstring holds the format and the
 # rules): each entry's load in the full suite's shard split (ADR 0073 d3), so the shards balance on time, not file size,
-# and node's order (shard.py --order: tests/run.sh starts node's files longest first, p54-3).
+# and the spawn order of tests/run.sh's one pool (shard.py --order: run.sh starts its entries, shell suites and node files
+# together, longest first, p54-3, p64-5).
 # tests/run.sh reads it too, for each shell suite's liveness bound (tests/lib/test-jobs.sh's suite_bounds): 12x the weight
 # rounded up, at least 300 s, 1200 s for a suite with none. In master's full-suite.yml macOS shards from
 # 2026-11-16T15:00Z to 2026-11-19, macOS CI ran a suite at up to 9.2x these local seconds in the runs it finished
@@ -20,8 +21,9 @@
 # jobs: each part's row is the median of its tests' top-level duration_ms summed, each test found by its name under
 # `# Subtest:` in the TAP of the job that ran the unsplit file (in each run the parts summed to the file's block value,
 # within 0.1 s). p49-3 split tests/reflect-weekly.test.mjs in four, and reflect-attention and reflect-ledger in two each.
-# Units: the shell rows are local seconds and the node rows macOS CI seconds. They never meet: shard.py splits each kind
-# on its own, run.sh passes shard.py --order only node files, and suite_bounds only shell entries.
+# Units: the shell rows are local seconds and the node rows macOS CI seconds. They meet only in run.sh's spawn order
+# (shard.py --order over the whole pool, p64-5), where node files rank a little early; shard.py splits each kind on its
+# own, and suite_bounds reads only shell entries.
 # Regenerate: run `make test` twice and take each suite's median from those lines, summing the two self-tests; take each
 # node file's median from that block in the three newest green master full-suite.yml runs' macOS shard jobs (`gh api
 # repos/{owner}/{repo}/actions/jobs/<id>/logs`, read-only); rewrite this file whole, keeping the three floored rows below

@@ -58,44 +58,53 @@
 #
 # Discovery is by explicit globs, not bare `node --test` (which walks the whole tree): node:test files and plain
 # exit-code scripts both run through tests/lib/node-run.mjs, node:test's run() (the runner `node --test` uses, with its
-# exit codes; the "Capped" paragraph says why it is not the CLI); shell suites and the merge-task self-tests run
-# concurrently. New suites join by filename — including the protocol 4 branch's, unchanged.
+# exit codes; tests/lib/node-run.mjs's header says why it is not the CLI), one file per call; the merge-task self-tests,
+# the shell suites and the node files run concurrently, in one pool (the "Capped" paragraph). New suites join by
+# filename — including the protocol 4 branch's, unchanged.
 #
-# Reporting (p43-6, #327 finding 2). Each suite and each step prints one `<label>: ok (<N>s)` or `<label>: FAILED
-# (<N>s)` line the moment it ends, N its own seconds, so a run cut part-way (a CI job at its timeout-minutes) still
-# shows every suite that finished, and its times; a suite with no line was still running. Once every background suite
-# has ended, each one's output prints grouped under `== <label>`, in spawn order, and only then does node run. The
-# verdict line carries the whole run's seconds. Node's phase prints the spec reporter on every node line (p49-4,
-# pinned in tests/lib/node-run.mjs), so CI (node 24) and the Mac print alike.
+# Reporting (p43-6, #327 finding 2). Each pool entry (a merge-task self-test, a shell suite or a node file, p64-5) and
+# each step prints one `<label>: ok (<N>s)` or `<label>: FAILED (<N>s)` line the moment it ends, N its own seconds, so a
+# run cut part-way (a CI job at its timeout-minutes) still shows every entry that finished, and its times; an entry
+# with no line was still running. Once every entry has ended, each self-test's and shell suite's output prints grouped
+# under `== <label>`, in spawn order, then node's one block, last: `== node tests (<N> files)`, each node file's output
+# in spawn order, one footer of the files' summed counts and one `== node seconds per file` table (node-run.mjs's pool
+# mode), then the `node tests (<N> files): ok|FAILED (<N>s)` line, its seconds from the first node file's start to the
+# last one's end. A failed node file fails the run as that one line of the failure list. The verdict line carries the
+# whole run's seconds. Node prints the spec reporter on every node line (p49-4, pinned in tests/lib/node-run.mjs), so
+# CI (node 24) and the Mac print alike.
 #
-# Capped (p23-4): at most `suite_cap` background suites run at once (tests/lib/test-jobs.sh: THREAD_TEST_JOBS,
-# else max(2, ceil(2 x cores / (3 x runs))), runs this one and the other runs holding a slot in the machine's verify-slot
-# pool, read near the top before the pool is pointed at scratch (p64-4): 8 alone on 12 cores, 4 beside one other run),
-# and node runs that many test files at once. The suites spawn
-# roughly longest-first: the two merge-task self-tests, then the shell suites by file size, largest first (`ls -S`;
-# no suite path holds a space, tests/test-jobs.test.sh pins it), so no static list can drift. Node's files go longest
-# first by their measured seconds (p54-3): tests/lib/shard.py --order sorts them from tests/shard-weights.tsv (its node
-# section; a file it has no seconds for is weighed by its size), and tests/lib/node-run.mjs runs them in that order,
-# since `node --test` sorts its arguments by path. A failed --order keeps the glob's order and says so on stderr.
+# Capped (p23-4): at most `suite_cap` pool entries run at once (tests/lib/test-jobs.sh: THREAD_TEST_JOBS, else
+# max(2, ceil(2 x cores / (3 x runs))), runs this one and the other runs holding a slot in the machine's verify-slot
+# pool, read near the top before the pool is pointed at scratch (p64-4): 8 alone on 12 cores, 4 beside one other run).
+# One pool of those slots (p64-5): the two merge-task self-tests, the shell suites and the node files share it, each
+# node file a spawned entry of its own, so node never has slots beside the shell suites' and never waits for the last
+# shell suite to end. The pool spawns longest first by measured seconds (p54-3, p64-5): tests/lib/shard.py --order sorts
+# the whole pool from tests/shard-weights.tsv (an entry it has no seconds for is weighed by its size times its kind's
+# median seconds per byte, the self-tests by their row), so a long suite starts before the cap fills and no static list
+# can drift. An --order that fails, or prints anything but its input reordered, leaves the listing order (the self-tests,
+# the shell suites by file size, largest first (`ls -S`; no suite path holds a space, tests/test-jobs.test.sh pins it),
+# then node's files in glob order) and says so on stderr.
 # THREAD_VERIFY_SLOTS_DIR points into scratch, so a suite that takes a verify slot (verify-slot.py) never waits on
 # the machine's pool, nor an inner `make test` on its outer wrapper's slot.
 #
 # Each suite's own backstops (p64-3). The backstop dirs exported below (THREAD_EVENTS_DIR, THREAD_TRANSCRIPTS_DIR,
 # THREAD_VERIFY_SLOTS_DIR, THREAD_CHAIN_COPY_DIR, THREAD_NOTE_LOCK_DIR, THREAD_NOTE_OVERLAP_DIR) are the run's set, which
-# the steps and node read; spawn gives each spawned suite (the merge-task self-tests and every shell suite) a set of its
-# own under scratch's suite-<n>/ (tests/lib/test-jobs.sh's suite_backstops), so two suites running at once that set no
-# dir of their own never share one: the note-lock dir holds fixed-name Mac-wide state (standing-spend.lock, trickle.lock,
-# trickle-claims.json, origin-lane.lock, trigger.lock). THREAD_TEST_EVENTS_DIR, when set, stays every suite's events dir.
-# Node's files keep the run's one set until p64-5 merges the pools.
+# the steps read; spawn gives each pool entry (the merge-task self-tests, every shell suite and, since p64-5, every node
+# file) a set of its own under scratch's suite-<n>/ (tests/lib/test-jobs.sh's suite_backstops), so two entries running
+# at once that set no dir of their own never share one: the note-lock dir holds fixed-name Mac-wide state
+# (standing-spend.lock, trickle.lock, trickle-claims.json, origin-lane.lock, trigger.lock). THREAD_TEST_EVENTS_DIR, when
+# set, stays every entry's events dir.
 #
-# Bounded (#327 finding 6, estate ADR 0011 d3: a liveness bound, never a tight wall-clock one). Each spawned suite runs
+# Bounded (#327 finding 6, estate ADR 0011 d3: a liveness bound, never a tight wall-clock one). Each pool entry runs
 # as a process group of its own (`set -m` around its spawn), watched by tests/lib/test-jobs.sh's watch_group: past its
-# bound the whole group is TERMed, then KILLed, and the suite ends `<label>: FAILED (<N>s)` plus a `<label>: timed out
-# after <B>s` line, also in its block and its failure-list line; it fails even when it exits 0 on its TERM. Its block
-# also names the fix for a healthy suite that has only grown slower: regenerate tests/shard-weights.tsv, or set
-# THREAD_SUITE_BOUND. The bound is suite_bounds's (12x the suite's measured seconds in tests/shard-weights.tsv rounded
-# up, 300 s floor, 1200 s with no weight; test-jobs.sh says why 12x); THREAD_SUITE_BOUND (seconds) sets one flat bound
-# for every suite instead. A
+# bound the whole group is TERMed, then KILLed, and the entry ends `<label>: FAILED (<N>s)` plus a `<label>: timed out
+# after <B>s` line, also in its block (and, for a self-test or shell suite, its failure-list line; a node file's is
+# node's one line); it fails even when it exits 0 on its TERM. A self-test's or shell suite's block also names the fix
+# for a healthy suite that has only grown slower: regenerate tests/shard-weights.tsv, or set THREAD_SUITE_BOUND. Its
+# bound is suite_bounds's (12x the suite's measured seconds in tests/shard-weights.tsv rounded up, 300 s floor, 1200 s
+# with no weight; test-jobs.sh says why 12x). A node file's is test-jobs.sh's NODE_FILE_BOUND (1260 s), a backstop for
+# a runner that hangs: node's own per-file bound, below, is the one that reports. THREAD_SUITE_BOUND (seconds) sets one
+# flat bound for every pool entry instead, node files included. A
 # bound that is not a positive integer (an entry suite_bounds printed no line for) falls back to the 1200 s, and spawn
 # prints a `run.sh: <label>: no liveness bound` line. The bound counts the suite's awake seconds, not elapsed ones
 # (watch_group's rule), so a Mac asleep through the run or a Ctrl-Z on it does not count against it. Since no suite
@@ -104,8 +113,8 @@
 # (`--test-timeout`, which bounds a whole file as well as each test, from the file's own start: node 22 and 23.9 cancel
 # a file of three 1.5 s tests at a 2 s timeout), a loose liveness bound about 6x the slowest file on macOS CI
 # (tests/reflect-weekly.test.mjs, 201.3 s, its median there and the largest .mjs row of tests/shard-weights.tsv, since
-# p49-3 split the suite in four); tests/test-jobs.test.sh holds it at least 1.5x that row. node-run.mjs takes the CLI's
-# --test-concurrency and --test-timeout and hands them to node:test's run(), the runner `node --test` uses.
+# p49-3 split the suite in four); tests/test-jobs.test.sh holds it at least 1.5x that row, and NODE_FILE_BOUND above it.
+# node-run.mjs takes the CLI's --test-timeout and hands it to node:test's run(), the runner `node --test` uses.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 root=$(pwd)
@@ -281,13 +290,16 @@ spawn() {  # spawn <label> <bound> <cmd...> — run in background once there is 
       wait "$wd"  # the group is gone once the watch ends: TERM, then KILL after its grace
       [ "$rc" != 0 ] || rc=124  # a suite that exits 0 on its TERM still ran out of time: it fails
       { echo "run.sh: timed out after ${bound}s (its liveness bound); its process group was killed"
-        echo "run.sh: a healthy suite that has only grown slower needs tests/shard-weights.tsv regenerated" \
-          "(its header says how), or THREAD_SUITE_BOUND=<seconds>"
+        case "$label" in
+          *.mjs) ;;  # a node file's bound is NODE_FILE_BOUND's or THREAD_SUITE_BOUND's, never the weights'
+          *) echo "run.sh: a healthy suite that has only grown slower needs tests/shard-weights.tsv regenerated" \
+               "(its header says how), or THREAD_SUITE_BOUND=<seconds>" ;;
+        esac
       } >> "$scratch/$n.out"
     else
       kill "$wd" 2>/dev/null
     fi
-    : > "$scratch/$n.pid"
+    : > "$scratch/$n.pid"; echo "$SECONDS" > "$scratch/$n.end"
     echo "$rc" > "$scratch/$n.rc"; ended "$label" "$rc" "$s"
     [ ! -e "$scratch/$n.timedout" ] || echo "$label: timed out after ${bound}s"
   } &
@@ -316,14 +328,22 @@ sh_files=(skills/*/scripts/*.sh hooks/*.sh tests/*.sh tests/lib/*.sh)
 py_files=(skills/*/scripts/*.py hooks/*.py tests/lib/*.py)
 wf_files=(skills/*/*.workflow.js skills/*/diagnostics/*.workflow.js)
 node_tests=(skills/execute/tests/*.test.mjs tests/*.test.mjs tests/contracts/*.test.mjs)
-# Longest first by measured seconds (p54-3, the header's "Capped"); a failed order keeps the glob's.
-if [ "${#node_tests[@]}" -gt 0 ]; then
-  if ordered=$(printf '%s\n' "${node_tests[@]}" | python3 tests/lib/shard.py --order); then node_tests=($ordered)
-  else echo "run.sh: shard.py --order failed, so node takes its files in glob order" >&2; fi
-fi
-# Largest first: a cheap longest-first order (p23-4), so the long suites start before the cap fills.
+# Largest first (p23-4): the shell suites' listing order, and the pool's fallback below when its order fails.
 sh_tests=($(ls -S skills/execute/tests/*.test.sh tests/*.test.sh))
 nl=$'\n'; tab=$'\t'
+# The one pool's spawn order (p54-3, p64-5, the header's "Capped"): the merge-task self-tests, every shell suite and
+# every node file together, longest first by measured seconds. It is taken only when it holds exactly its input, so no
+# test is ever dropped; else the listing order (the self-tests, the shell suites largest first, node's files in glob
+# order), said on stderr. node_tests then takes the pool's order, so node's listings and the shards' input read it too.
+pool_in=(@merge-task-self-tests ${sh_tests[@]+"${sh_tests[@]}"} ${node_tests[@]+"${node_tests[@]}"})
+if ordered=$(printf '%s\n' "${pool_in[@]}" | python3 tests/lib/shard.py --order) &&
+  [ "$(printf '%s\n' $ordered | LC_ALL=C sort)" = "$(printf '%s\n' "${pool_in[@]}" | LC_ALL=C sort)" ]; then
+  pool=($ordered)
+else
+  echo "run.sh: shard.py --order failed, so node takes its files in glob order and the shell suites go largest first" >&2
+  pool=("${pool_in[@]}")
+fi
+node_tests=(); for t in "${pool[@]}"; do case "$t" in *.mjs) node_tests+=("$t") ;; esac; done
 
 # --only: every named file is one run.sh collects.
 if [ "$mode" = only ]; then
@@ -333,7 +353,8 @@ if [ "$mode" = only ]; then
   done
 fi
 
-# What this run runs: run_sh (largest first, as sh_tests), run_node, and the two merge-task self-tests when self_tests=1.
+# What this run runs: run_sh (largest first, as sh_tests), run_node (in the pool's order, as node_tests), and the two
+# merge-task self-tests when self_tests=1. The pool loop below spawns them in the pool's order.
 # keep <list>: the entries of sh_tests and node_tests that the newline-separated <list> names, in their order.
 keep() {
   local t
@@ -392,7 +413,7 @@ fast_select() {
 }
 
 # shard_split <N>: tests/lib/shard.py's `<k><TAB><entry>` line for each entry of what this run would run, in run.sh's
-# order (the self-tests, the shell suites largest first, the node files): every collected test and the merge-task
+# listing order (the self-tests, the shell suites largest first, the node files): every collected test and the merge-task
 # self-tests, or, with --fast, the selection fast_select left in run_sh, run_node and self_tests.
 shard_split() {
   local self=(); [ "$self_tests" = 1 ] && self=(@merge-task-self-tests)
@@ -473,24 +494,64 @@ elif [ "$mode" = shard ]; then
   fi
 fi
 
-# Independent suites run concurrently (each builds under its own mktemp), at most $max_jobs at a time, each printing
-# its line as it ends. Once all have ended, every block (the self-tests', then the shell suites') prints in spawn
-# order, before node, which runs at the same concurrency.
+# One pool (p64-5, the header's "Capped" and "Reporting"): independent entries (the self-tests, each shell suite and each
+# node file, each building under its own mktemp) run concurrently, at most $max_jobs at a time, spawned in the pool's
+# order, each printing its line as it ends. There is one wait, so no kind waits on another. Once all have ended, every
+# self-test's and shell suite's block prints in spawn order, then node's one block (node_report).
 # bound_of <entry>: its seconds in $bound_lines (suite_bounds's `<entry><TAB><seconds>` lines).
 bound_lines="$nl$(printf '%s\n' @merge-task-self-tests ${run_sh[@]+"${run_sh[@]}"} | suite_bounds tests/shard-weights.tsv "$flat")$nl"
 bound_of() { local r=${bound_lines#*"$nl$1$tab"}; echo "${r%%"$nl"*}"; }
+# A node file's watch (the header's "Bounded"): THREAD_SUITE_BOUND's flat bound when it is set, else NODE_FILE_BOUND.
+node_bound=${flat:-$NODE_FILE_BOUND}
+in_run="$nl$(printf '%s\n' ${run_sh[@]+"${run_sh[@]}"} ${run_node[@]+"${run_node[@]}"})$nl"
+# node_at: each node entry's index, in spawn order; node_s: the first node entry's start (bash's SECONDS).
+node_at=(); node_s=
+# node_report: node's one block (the header's "Reporting"): each node entry's output in spawn order, one footer and one
+# seconds table summed from their tallies (node-run.mjs --totals), then node's line, its seconds from the first node
+# file's start to the last one's end. A node entry whose rc is not 0 or missing, a failed --totals, or fewer node
+# entries spawned than run_node holds fails the run, as the one `node tests (N files)` line of the failure list.
+node_report() {
+  local label="node tests (${#run_node[@]} files)" i rc e r=0 last=0 tallies=()
+  echo "== $label"
+  for i in ${node_at[@]+"${node_at[@]}"}; do
+    cat "$scratch/$i.out" 2>/dev/null
+    rc=$(cat "$scratch/$i.rc" 2>/dev/null || echo missing)
+    [ "$rc" = 0 ] || r=1
+    [ ! -e "$scratch/$i.tally" ] || tallies+=("$scratch/$i.tally")
+    e=$(cat "$scratch/$i.end" 2>/dev/null)
+    case "$e" in ''|*[!0-9]*) ;; *) [ "$e" -le "$last" ] || last=$e ;; esac
+  done
+  [ "${#node_at[@]}" -eq "${#run_node[@]}" ] || r=1
+  node tests/lib/node-run.mjs --totals ${tallies[@]+"${tallies[@]}"} || r=1
+  [ -n "$node_s" ] || node_s=$SECONDS
+  [ "$last" -ge "$node_s" ] || last=$node_s
+  ended "$label" "$r" $((SECONDS - (last - node_s)))
+  [ "$r" = 0 ] || { fail=1; failed="$failed
+  - $label"; }
+}
 echo "== suites: at most $max_jobs at a time"
-if [ "$self_tests" = 1 ]; then
-  b=$(bound_of @merge-task-self-tests)
-  spawn "merge-task classifier self-test" "$b" bash skills/execute/scripts/merge-task.sh --self-test-classify
-  spawn "merge-task base self-test"       "$b" bash skills/execute/scripts/merge-task.sh --self-test-base
-fi
-for t in ${run_sh[@]+"${run_sh[@]}"}; do spawn "$t" "$(bound_of "$t")" bash "$t"; done
+for t in ${pool[@]+"${pool[@]}"}; do
+  if [ "$t" = @merge-task-self-tests ]; then
+    [ "$self_tests" = 1 ] || continue
+    b=$(bound_of @merge-task-self-tests)
+    spawn "merge-task classifier self-test" "$b" bash skills/execute/scripts/merge-task.sh --self-test-classify
+    spawn "merge-task base self-test"       "$b" bash skills/execute/scripts/merge-task.sh --self-test-base
+    continue
+  fi
+  case "$in_run" in *"$nl$t$nl"*) ;; *) continue ;; esac
+  case "$t" in
+    *.mjs)
+      node_at+=("$n")
+      spawn "$t" "$node_bound" node tests/lib/node-run.mjs --test-timeout=1200000 --tally="$scratch/$n.tally" "$t"
+      [ -n "$node_s" ] || node_s=$SECONDS ;;
+    *) spawn "$t" "$(bound_of "$t")" bash "$t" ;;
+  esac
+done
 wait
-i=0; while [ "$i" -lt "$n" ]; do report "$i"; i=$((i+1)); done
-# A bare `node --test` walks the whole tree, and node-run.mjs refuses an empty list, so node runs only when a file is selected.
+i=0; while [ "$i" -lt "$n" ]; do case "${labels[$i]}" in *.mjs) ;; *) report "$i" ;; esac; i=$((i+1)); done
+# node-run.mjs refuses an empty list, so node's block prints only when a file is selected.
 if [ "${#run_node[@]}" -gt 0 ]; then
-  step "node tests (${#run_node[@]} files)"    node tests/lib/node-run.mjs --test-concurrency="$max_jobs" --test-timeout=1200000 "${run_node[@]}"
+  node_report
 else
   echo "== node tests: none selected"
 fi

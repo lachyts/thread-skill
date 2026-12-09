@@ -6,7 +6,8 @@
 # contract-text's skillCount) on throwaway repos, its results on the real tree (R1-R8, the Slow tier's `slow` and
 # --shard-plan in R9-R10, and R11-R12's SKILL.md and docs reach through one index), tests/run.sh's --fast, --only,
 # --shard and --shard-plan modes on a fixture checkout (F1-F22, with F2b's untracked note; p54-3's node order, warm
-# knob and node-run.mjs signals in F23-F25; p54-10's --fast --shard in F26), and THREAD_SKIP_SLOW's filter on a second
+# knob and node-run.mjs signals in F23-F25; p54-10's --fast --shard in F26; p64-5's one pool, shell suites and node
+# files together, in F27), and THREAD_SKIP_SLOW's filter on a second
 # one (G1-G7, p54-1, ADR 0084 d3; tests/ci-workflows.test.mjs S1 runs --shard-plan on the real tree), with the real
 # CLAUDE.md's Verifier: and Completion verifier: run there through the real Makefile (G8, p54-8). Each throwaway
 # repo has a local bare origin and a copy of the selector; no network, nothing written outside temp. Fixture basenames all start with zz, which no tracked
@@ -1054,6 +1055,112 @@ else alive=none; fi
 ok "$nrc|$alive|$(grep -c 'cancelled 1' "$TMP/f25.out")" "1|none|1" \
   "F25: a TERM to node-run.mjs cancels the run: exit 1, the running file's child gone with it, its test cancelled"
 rm -f "$F/tests/zzt.test.mjs"
+
+# F27 (p64-5): one pool of the cap's slots, the merge-task self-tests, the shell suites and the node files together,
+# spawned longest first by tests/shard-weights.tsv (shard.py --order merges the kinds), with no barrier between kinds:
+# each node file is a spawned entry of its own, printing its ended line as it ends, and node's block prints last, one
+# block with one summed footer and one seconds table. Four untracked fixture files: two shell suites, two node files.
+# With ZZ_P set each registers in $ZZ_P/in, records how many of the four are registered (the peak, counted by marker
+# dirs, never timed) and holds briefly; zzp1 also holds its slot until a node file has started, giving up at 30 s
+# (F15's sentinel pattern: a regression is a bounded red, never a hang). With ZZ_HANG set a node file hangs 60 s.
+zzp_sh='D=${ZZ_P:-}
+count() { c=0; for x in zzp1 zzp2 zzp3 zzp4; do [ -d "$D/in/$x" ] && c=$((c + 1)); done; echo "$c" >> "$D/peaks"; }
+if [ -n "$D" ]; then
+  mkdir "$D/in/NAME"; count
+  if [ NAME = zzp1 ]; then
+    n=0; while [ ! -e "$D/node-started" ] && [ "$n" -lt 300 ]; do sleep 0.1; n=$((n + 1)); done
+    [ -e "$D/node-started" ] || { echo "zzp1: no node file started in 30 s"; exit 1; }
+    echo "zzmarker-NAME saw a node file start"
+  fi
+  sleep 0.3; count; rmdir "$D/in/NAME"
+fi
+echo "zzmarker-NAME"'
+zzp_mjs="import { appendFileSync, existsSync, mkdirSync, rmdirSync, writeFileSync } from 'node:fs'
+const D = process.env.ZZ_P
+const count = () => appendFileSync(D + '/peaks', ['zzp1', 'zzp2', 'zzp3', 'zzp4'].filter((x) => existsSync(D + '/in/' + x)).length + '\n')
+if (process.env.ZZ_HANG) {
+  writeFileSync(process.env.ZZ_HANG, String(process.pid))
+  setTimeout(() => {}, 60000)
+} else if (D) {
+  writeFileSync(D + '/node-started', '')
+  mkdirSync(D + '/in/NAME'); count()
+  await new Promise((r) => setTimeout(r, 300))
+  count(); rmdirSync(D + '/in/NAME')
+}
+console.log('zzmarker-NAME')"
+for p in zzp1 zzp2; do put "$F" "tests/$p.test.sh" "${zzp_sh//NAME/$p}"; done
+for p in zzp3 zzp4; do put "$F" "tests/$p.test.mjs" "${zzp_mjs//NAME/$p}"; done
+# zzp4 padded to three times zzp3's size, for the unweighted row below: a `//` line of the missing bytes.
+s3=$(wc -c < "$F/tests/zzp3.test.mjs" | tr -d ' '); s4=$(wc -c < "$F/tests/zzp4.test.mjs" | tr -d ' ')
+printf '//%s\n' "$(printf '%*s' $((3 * s3 - s4 - 3)) '' | tr ' ' x)" >> "$F/tests/zzp4.test.mjs"
+# The order. po: shard.py --order over the pool's entries, as run.sh calls it, on one line.
+po() { (cd "$F" && printf '%s\n' @merge-task-self-tests tests/zzp1.test.sh tests/zzp2.test.sh tests/zzp3.test.mjs tests/zzp4.test.mjs \
+  | python3 tests/lib/shard.py --order | tr '\n' ' '); }
+printf '%s\t%s\n' 200 @merge-task-self-tests 100 tests/zzp2.test.sh 50 tests/zzp3.test.mjs 30 tests/zzp1.test.sh 10 tests/zzp4.test.mjs > "$W"
+ok "$(po)" "@merge-task-self-tests tests/zzp2.test.sh tests/zzp3.test.mjs tests/zzp1.test.sh tests/zzp4.test.mjs " \
+  "F27: shard.py --order follows the weights across the self-tests, the shell suites and the node files"
+printf '%s\t%s\n' 200 @merge-task-self-tests 100 tests/zzp3.test.mjs 50 tests/zzp2.test.sh 30 tests/zzp4.test.mjs 10 tests/zzp1.test.sh > "$W"
+ok "$(po)" "@merge-task-self-tests tests/zzp3.test.mjs tests/zzp2.test.sh tests/zzp4.test.mjs tests/zzp1.test.sh " \
+  "F27: … and a swapped weights file swaps the kinds"
+printf '%s\t%s\n' 200 @merge-task-self-tests 100 tests/zzp2.test.sh 50 tests/zzp3.test.mjs 30 tests/zzp1.test.sh > "$W"
+ok "$(po)" "@merge-task-self-tests tests/zzp4.test.mjs tests/zzp2.test.sh tests/zzp3.test.mjs tests/zzp1.test.sh " \
+  "F27: … an unweighted node file is placed by its size times its kind's median seconds per byte (zzp4, 3x zzp3's size: 150)"
+# The spawn order. At THREAD_TEST_JOBS=1 each entry ends before the next is spawned, so the order of the ended lines is
+# the spawn order: the weights interleave the kinds, the self-tests heaviest.
+printf '%s\t%s\n' 500 @merge-task-self-tests 400 tests/zzp3.test.mjs 300 tests/zza.test.sh 200 tests/contracts/zzc.test.mjs \
+  150 tests/zzp1.test.sh 100 tests/zzp4.test.mjs 50 tests/zzb.test.sh 10 tests/zzp2.test.sh > "$W"
+ZZ_C_OK=1 THREAD_TEST_JOBS=1 run bash
+ok "$rc|$(printf '%s\n' "$out" | sed -nE 's/^(merge-task (classifier|base) self-test|tests\/[^ ]+): ok \([0-9]+s\)$/\1/p' | tr '\n' '|')" \
+  "0|merge-task classifier self-test|merge-task base self-test|tests/zzp3.test.mjs|tests/zza.test.sh|tests/contracts/zzc.test.mjs|tests/zzp1.test.sh|tests/zzp4.test.mjs|tests/zzb.test.sh|tests/zzp2.test.sh|" \
+  "F27: at cap 1 the pool spawns in the weights' order across the self-tests, the shell suites and the node files"
+# One pool: a node file starts while a shell suite still runs (zzp1, weighted first, holds its slot until one has), and
+# the two kinds share the cap of 2. Under bash 3.2 when /bin/bash is another shell (F3's shells).
+P="$TMP/f27"; rm -rf "$P"; mkdir -p "$P/in"
+printf '%s\t%s\n' 100 tests/zzp1.test.sh 50 tests/zzp3.test.mjs 10 tests/zzp2.test.sh 5 tests/zzp4.test.mjs > "$W"
+sh32=${shells[${#shells[@]}-1]}
+ZZ_P="$P" THREAD_TEST_JOBS=2 run "$sh32" --only tests/zzp1.test.sh tests/zzp2.test.sh tests/zzp3.test.mjs tests/zzp4.test.mjs
+peak=$(sort -n "$P/peaks" 2>/dev/null | tail -1 | tr -d ' ')
+ok "$rc|$(holds "$out" 'zzmarker-zzp1 saw a node file start' y n)|$([ -n "$peak" ] && [ "$peak" -le 2 ] && echo y || echo "peak ${peak:-none}")" "0|y|y" \
+  "F27 ($sh32): a node file starts while a shell suite still runs, and the two kinds share the cap of 2"
+s1=$(lnum '^== tests/zzp1\.test\.sh$'); nb=$(lnum '^== node tests \(2 files\)$')
+ok "$([ "$s1" -gt 0 ] && [ "$s1" -lt "$nb" ] && echo y || echo "zzp1 block $s1, node block $nb")|$(lines '^tests/zzp3\.test\.mjs: ok \([0-9]+s\)$')" "y|1" \
+  "F27: … the shell blocks still print before node's, and each node file prints its own ended line"
+ok "$(lines '^== node tests \(')|$(lines '^== node seconds per file$')|$(lines '^ℹ tests ')|$(lines '^ℹ tests 2$')|$(lines '^node tests \(2 files\): ok \([0-9]+s\)$')" "1|1|1|1|1" \
+  "F27: … node prints one block, with one summed footer, one seconds table and one node line"
+# The fallback never drops a test: an --order that exits 0 printing one entry is not a permutation of its input.
+put "$F" tests/lib/shard.py 'print("tests/zza.test.sh")'
+ZZ_C_OK=1 run bash --only tests/zza.test.sh tests/contracts/zzc.test.mjs
+ok "$rc|$(markers)|$(lines 'run\.sh: shard\.py --order failed, so node takes its files in glob order')" "0|zzmarker-a zzmarker-c |1" \
+  "F27: an --order that drops an entry falls back to the listing order, runs both and says so"
+git -C "$F" checkout -q -- tests/lib/shard.py
+# The watch reaches node files: zzp4 hangs 60 s past THREAD_SUITE_BOUND's 2 s, so it is cut and its child is gone.
+hp="$TMP/f27.hang"; rm -f "$hp"
+ZZ_HANG="$hp" THREAD_SUITE_BOUND=2 run bash --only tests/zzp4.test.mjs
+child=$(cat "$hp" 2>/dev/null)
+n=0; while [ -n "$child" ] && kill -0 "$child" 2>/dev/null && [ "$n" -lt 50 ]; do sleep 0.1; n=$((n+1)); done
+if [ -z "$child" ]; then alive="no child pid"; elif kill -0 "$child" 2>/dev/null; then alive=alive; kill "$child"; else alive=none; fi
+ok "$rc|$(lines '^tests/zzp4\.test\.mjs: FAILED \([0-9]+s\)$')|$(lines '^tests/zzp4\.test\.mjs: timed out after 2s$')|$alive" "1|1|1|none" \
+  "F27: a node file hung past THREAD_SUITE_BOUND is cut by the watch: its FAILED and timed-out lines, its child gone"
+ok "$(lines '^node tests \(1 files\): FAILED \([0-9]+s\)$')|$(lines '^  - node tests \(1 files\)$')|$(lines '^  - ')" "1|1|1" \
+  "F27: … node's line fails, and node is the failure list's one line"
+rm -f "$W"
+# node-run.mjs's pool mode, called directly: --tally keeps the footer and the table out and writes them to the tally;
+# --totals prints one summed footer and one table, longest first, from the tallies.
+(cd "$F" && node tests/lib/node-run.mjs --tally="$TMP/f27.tally" tests/zzp3.test.mjs > "$TMP/f27.o" 2>&1); trc=$?
+ok "$trc|$(grep -c 'zzmarker-zzp3' "$TMP/f27.o")|$(grep -c '^ℹ ' "$TMP/f27.o")|$(grep -c '^== node seconds per file' "$TMP/f27.o")|$([ -s "$TMP/f27.tally" ] && echo y || echo n)" \
+  "0|1|0|0|y" "F27: node-run.mjs --tally prints the file's own output, no footer and no seconds table, and writes the tally"
+printf '%s\n' '{"seconds":{"tests/zzx.test.mjs":1.5},"summary":{"tests":2,"suites":1,"pass":2,"fail":0,"cancelled":0,"skipped":0,"todo":0}}' > "$TMP/f27.t1"
+printf '%s\n' '{"seconds":{"tests/zzy.test.mjs":3},"summary":{"tests":1,"suites":0,"pass":0,"fail":1,"cancelled":0,"skipped":0,"todo":1}}' > "$TMP/f27.t2"
+printf '%s\n' '{"seconds":{"tests/zzz.test.mjs":0},"summary":null}' > "$TMP/f27.t3"
+tot=$(node "$F/tests/lib/node-run.mjs" --totals "$TMP/f27.t1" "$TMP/f27.t2" "$TMP/f27.t3" 2>&1); trc=$?
+ok "$trc|$(printf '%s' "$tot" | tr '\t\n' ':/')" \
+  "0|ℹ tests 3/ℹ suites 1/ℹ pass 2/ℹ fail 1/ℹ cancelled 0/ℹ skipped 0/ℹ todo 1/== node seconds per file/3.0:tests/zzy.test.mjs/1.5:tests/zzx.test.mjs/0.0:tests/zzz.test.mjs" \
+  "F27: node-run.mjs --totals sums the tallies' counts once (a null summary adds nothing) and prints one table, longest first"
+tot=$(node "$F/tests/lib/node-run.mjs" --totals 2>&1); trc=$?
+ok "$trc|$tot" "0|" "F27: … no tally prints nothing and exits 0"
+tot=$(node "$F/tests/lib/node-run.mjs" --totals "$TMP/f27.none" 2>&1); trc=$?
+ok "$trc|$(printf '%s\n' "$tot" | grep -c '^node-run: ')|$(printf '%s\n' "$tot" | wc -l | tr -d ' ')" "1|1|1" "F27: … and an unreadable tally exits 1 with one node-run: line"
+rm -f "$F/tests/zzp1.test.sh" "$F/tests/zzp2.test.sh" "$F/tests/zzp3.test.mjs" "$F/tests/zzp4.test.mjs"
 
 # G1-G6 (p54-1, ADR 0084 d3): THREAD_SKIP_SLOW=1, GitHub's check, leaves the Slow tier out of --fast, the FULL fallbacks
 # included, and keeps a SLOW suite the diff itself edits. A fixture of its own, so F1-F22's marker sets stay as they are:
