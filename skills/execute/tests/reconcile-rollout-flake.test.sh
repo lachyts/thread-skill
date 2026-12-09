@@ -19,6 +19,8 @@
 #   R10 a test id holding ]], backticks or | is written inside a code span.
 #   R11 _failing_ids reads the last pass's first run (the Heat hold's re-queue, p31-4): a heat-stopped pass's output and
 #       one before a Flake check's re-runs are dropped, the named re-run and the confirming run are never read.
+#   R11s _selection_from (p64-8, ADR 0088 d5) on R11's bounds: the last pass's `== selection:` line, never a
+#       heat-stopped pass's or a Flake check's re-runs'; marker None reads the first; a log with none is None.
 #   R12 tests/lib/node-run.mjs's own spec output (p49-4: it pins the reporter, so CI and the Mac print alike), read end
 #       to end: a failing subtest, its parent, a failing top-level test and a plain script's exit are the ids; spec's
 #       `✖ failing tests:` summary header never is, and no TAP is printed.
@@ -293,6 +295,21 @@ printf '%s\n' '== verifier: make test' 'FAILED tests/a.py::t1 - hot' 'verify: he
 ok "$(fids "$TMP/r11.log")" '["tests/c.py::t3","tests/c.py::t4"]' "R11: _failing_ids reads only the last pass's first run"
 printf '%s\n' '== env_bootstrap: b' 'FAILED tests/z.py::t0' '== env_bootstrap rc 0' '== verifier: make test' 'FAILED tests/c.py::t3 - x' > "$TMP/r11b.log"
 ok "$(fids "$TMP/r11b.log")" '["tests/c.py::t3"]' "R11: … never the env_bootstrap's lines, and a run with no rc line (a deadline) is read to the end"
+sel() { python3 - "$SCRIPT" "$1" "$2" <<'PY'
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("rr", sys.argv[1]); rr = importlib.util.module_from_spec(spec); spec.loader.exec_module(rr)
+print(json.dumps(rr._selection_from(open(sys.argv[2]), **({"marker": None} if sys.argv[3] == "none" else {})),
+                 separators=(",", ":")))
+PY
+}
+printf '%s\n' '== verifier: make test' '== selection: wide, 9 test files, predicted 300s' 'verify: heat stop (trapping) during the verifier' \
+  '== verifier: make test' '== selection: mac, 3 test files, predicted 120s, hubs a.py' 'FAILED tests/c.py::t3 - x' '== verifier rc 1' \
+  '== named re-run: r tests/c.py::t3' '== selection: only, 1 test files, predicted -' '== named re-run rc 0' \
+  '== confirming run: make test' '== selection: wide, 9 test files, predicted 300s' '== confirming run rc 0' > "$TMP/r11s.log"
+ok "$(sel "$TMP/r11s.log" marker)|$(sel "$TMP/r11s.log" none)" \
+  '{"reach":"mac","files":3,"predicted":120,"hubs":["a.py"]}|{"reach":"wide","files":9,"predicted":300}' \
+  "R11s: the last pass's selection, never a re-run's; marker None reads the first"
+ok "$(sel "$TMP/r11b.log" marker)" null "R11s: … and a log with none is None"
 
 # ---- R12 -----------------------------------------------------------------------------------------------------
 # A real node-run.mjs run (node's own bytes, so it follows the node line it runs on) at concurrency 1, in event order.

@@ -39,8 +39,8 @@
 #   RACE form   C49 no --named-rerun, no --diff-base, a green run, an unreadable diff   C50 refusals   C51 ids with
 #   spaces and quotes, paths outside the tree   C52 the SKILL.md verify line with and without named_rerun, under bash
 #   and zsh -f   C53 TERM during the named re-run or the confirming run, unslotted and slotted: rc 143, why `signal`,
-#   the child gone, the slot free.   C54 with --rollout (p29-10): a Flake's suite ends green, a deadline in the confirming
-#   run ends it timeout.   C57 (p34-3, ADR 0062) verify names its diff base to every step as THREAD_VERIFY_BASE: C57a the
+#   the child gone, the slot free.   C54 with --rollout (p29-10): a Flake's suite ends green (with its first run's
+#   `== selection:`, never the confirming run's: p64-8), a deadline in the confirming run ends it timeout.   C57 (p34-3, ADR 0062) verify names its diff base to every step as THREAD_VERIFY_BASE: C57a the
 #   RACE re-verify reaches from the merge commit's first parent though origin/master holds the merge   C57b the
 #   Integration form, every step, a symbolic base resolved   C57c unset without --diff-base (--outcome, --detach-at too)
 #   C57a-c each also run slotted, as both lead call sites do (every step a guarded one)   C57d an unresolvable base:
@@ -1909,6 +1909,13 @@ red1 'FAILED tests/test_flaky.py::test_a - AssertionError'
 HOME="$F/home" THREAD_EVENTS_DIR="$FEV" vf --diff-base "$FB" --named-rerun "$NR" --rollout "$F/v/ro.md" --slug t1
 ok "$(rcof)|$(fj 'd["verdict"]')|$(fsq '[[d["kind"], d.get("outcome"), d.get("rc"), "failing" in d] for d in L]')" \
   '0|flake|[["suite-started",null,null,false],["suite-ended","green",0,false]]' "C54: --rollout: a Flake ends its one suite green, rc 0"
+ffx c54s
+FEV="$F/events"; mkdir -p "$F/v" "$F/home"; : > "$F/v/ro.md"
+red1 '== selection: mac, 3 test files, predicted 120s, hubs src/x.py' 'FAILED tests/test_flaky.py::test_a'
+echo '== selection: wide, 9 test files, predicted 300s' > "$F/v.2.out"
+HOME="$F/home" THREAD_EVENTS_DIR="$FEV" vf --diff-base "$FB" --named-rerun "$NR" --rollout "$F/v/ro.md" --slug t1
+ok "$(rcof)|$(fsq '[d.get("selection") for d in L if d["kind"] == "suite-ended"]')" \
+  '0|[{"reach":"mac","files":3,"predicted":120,"hubs":["src/x.py"]}]' "C54: … carrying its first run's selection, never the confirming run's"
 ffx c54b
 FEV="$F/events"; mkdir -p "$F/v" "$F/home"; : > "$F/v/ro.md"
 red1 'FAILED tests/test_flaky.py::test_a'; echo 5 > "$F/v.2.sleep"
