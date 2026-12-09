@@ -424,7 +424,7 @@ const ordered = (t, parts, name) => {
 
 test('the review docs: each round consumed once, by landing-loop.py, at five points; records are .txt (a)', () => {
   assertHas(collapse(SEC() ?? ''), 'the review docs', [
-    "Every round's doc is consumed exactly once, by `landing-loop.py consume`, whose commit carries its `Landing-round:` trailer, at one of five points: loop step 6; **Queue**'s clean round; a stop's or a take-out's Disposition (`held`); an unconfirmed round (`next`); a `lost: 2` round (`next`).",
+    "Every round's doc is consumed exactly once, by `landing-loop.py consume`, whose commit carries its `Landing-round:` trailer, at one of five points: loop step 6; **Queue**'s clean round (`queue`); a stop's or a take-out's Disposition (`held`); an unconfirmed round (`next`); a `lost: 2` round (`next`).",
     'by `landing-loop.py sweep`',
     'Overtime and take-out records are `.txt`, force-added, and deleted in the push that carries them (ADR 0070 d2)',
     'Counting survives the deletion too, because the trailers and the records live in history.',
@@ -434,7 +434,8 @@ test('the review docs: each round consumed once, by landing-loop.py, at five poi
 
 test('Queue runs in order, reads a done consume and sweep as done, and waits on H after fixes past R (d)', () => {
   const q = collapse(QUEUE())
-  assertHas(q, '**Queue.**', ['`consume: already consumed` reads as done', '`sweep: nothing to delete` reads as done',
+  // a clean round is consumed `queue`, so a session that ends before --queue resumes by R7, never into another round
+  assertHas(q, '**Queue.**', ['consume its doc, `landing-loop.py consume --doc <doc> --outcome queue`', '`consume: already consumed` reads as done', '`sweep: nothing to delete` reads as done',
     'the H wait: its plain call (its result line alone), then `wait --reviewed <R>` with no `--check`', 'whatever the wait printed',
     'every other route says **Queue**'])
   ordered(q, ['consume its doc', 'run loop step 7 first', 'Then `sweep`', 'the H wait', "act='--queue'"], '**Queue.**')
