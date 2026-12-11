@@ -164,6 +164,10 @@ a Leg session whose Leg has closed, never opened, or lost its chain copy is arch
     note, after the baseline's wait (`unfinished-rollout.py check --after-none`, schedule step 6's **Before the
     Write**). It joins a note of its repo and project written in between, running or never started, instead of writing
     a second one (d6's join). A note still incomplete, or an interrupted pair, stops the run with a re-run remedy, never
-    a supersede of a note another run may still be writing. A supersede and the serial path are unchanged. (technical,
-    2026-12-11, p65-3: the 2026-12-10 Chorus orient, an hour into its Pre-flight, would have written a second note
-    beside chorus-rollout-2026-12-10)
+    a supersede of a note another run may still be writing. A supersede and the serial path are unchanged. The read is
+    step 6's prose, never a script's: no script writes the note (the agent writes it from the template, and `adopt`
+    runs only after the Write), so no script can hold the read where it cannot be skipped. That leaves a window: an
+    agent that skips the prose, or two runs whose second reads both land in the seconds before their Writes, still
+    leave two notes, and the next § 0 refuses the two together (its rule 5). (technical, 2026-12-11, p65-3: the
+    2026-12-10 Chorus orient, an hour into its Pre-flight, would have written a second note beside
+    chorus-rollout-2026-12-10)

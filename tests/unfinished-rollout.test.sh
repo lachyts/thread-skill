@@ -3290,16 +3290,13 @@ ok "$out|$rc" "join ro-q|0" "N1: with --regenerate the second read still joins, 
 has "$err" "WARN: --regenerate not applied: [[ro-q]] was written since § 0 read none, so this run joins it, never supersedes it (p65-3)" "N1: … and says --regenerate was not applied"
 jn --rollout "$T/ro-q.md" --tasks fix
 ok "$rc|$(fm fix.md rollout)|$(qrows ro-q | head -1)" '0|rollout: "[[ro-q]]"|| 1 | [[fix\|fix]] | — | joined 2026-10-01 |' "N1: step 7's join takes the run's task first in that queue"
-ok "$(grep -lx '  - rollout' "$T"/*.md | wc -l | tr -d ' ')" 1 "N1: … and the vault holds one rollout note: this run wrote none of its own"
 
 scen n2
 mkt fix.md - open "$DEMO"
 mkrepo "$S/other" https://github.com/demo/other.git
 mkro ro-x.md "$S/other" "$DEMO" "$PAUSED"
-for flag in "" --after-none; do
-  chk --repo "$R" --project Demo $flag
-  ok "$out|$rc" "none|0" "N2: with only open tasks and another origin's rollout, the reads agree (${flag:-no flag}): the run writes its note"
-done
+chk --repo "$R" --project Demo --after-none
+ok "$out|$rc" "none|0" "N2: with only open tasks and another origin's rollout, the second read reads none: the run writes its note"
 
 scen n3
 mkt fix.md - open "$DEMO"

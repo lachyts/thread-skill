@@ -1152,7 +1152,8 @@ kept above it:
 Joined [[<rollout>]] (running): <N> tasks ranked first: [[a]], [[b]]   # (not started) in place of (running) when step 6's second read joined a note that has not started
 [[<rollout>]] was written since § 0 read none, so this run joined it and wrote no note of its own (step 6's second read)   # only on step 6's join
 [[<t>]] left out: taken by [[<R>]] since § 0; [[<d>]] left out with [[<t>]]: schedule it once [[<t>]] lands   # per leaver of step 7's Join (step 6's join only)
---regenerate not applied: [[<rollout>]] is running, so this run joined it (pause it first to supersede it)   # only when this run had --regenerate
+--regenerate not applied: [[<rollout>]] is running, so this run joined it (pause it first to supersede it)   # only on § 0's join, when this run had --regenerate
+--regenerate not applied: [[<rollout>]] was written since § 0 read none, so this run joins it, never supersedes it   # in place of the line above on step 6's join, when this run had --regenerate (the script's own WARN)
 its lead starts them at its next `next` (a task's completion or Integration step, or its heartbeat's re-entry, every 20 minutes): by priority:, then file overlap, then rank; never instantly
 [[s]] is Solo: it holds every row below it in [[<rollout>]] and starts once the started tasks merge   # per joined Solo task
 WARN: join: …                                            # the join's WARN lines, and § 0's
