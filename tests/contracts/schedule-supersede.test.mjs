@@ -445,3 +445,84 @@ test('control: step 7 running the join after the Cross-project waits fails order
   assert.notEqual(moved, schedule, 'control is vacuous')
   assert.deepEqual(checkJoin({ ...JOIN_TEXTS, schedule: moved }), ['order'])
 })
+
+// ---- after-none (p65-3): schedule step 6 reads § 0's check again as its last act before the Write -----------------
+// § 0's rule holds only at the moment it reads, and the Pre-flight, the confirm batch and the baseline's wait can take an
+// hour (the 2026-12-10 Chorus orient, which would have written a second note beside chorus-rollout-2026-12-10). Step 6's
+// **Before the Write** waits for step 2.6's capture first, then, when § 0 read `none`, runs the check again with
+// `--after-none`, above the Location and the adopt; its `join <X>` goes to step 7's **Join** and writes no note, and any
+// other line stops the run. A supersede reads nothing again. Step 7's Join takes a task another rollout took since § 0
+// out with its dependants, and step 8 says the run joined. Pure, like checkSupersede: one control per rule, and two
+// that move the read.
+function checkAfterNone(t) {
+  const fails = []
+  const zero = collapse(sectionUpTo(t.schedule, /^### 0\. /, /^### 1\. /))
+  if (!zero.includes('- `none` → go on. Step 6 reads this check again just before it writes the note')) fails.push('none-bullet')
+  const six = collapse(sectionOf(t.schedule, /^### 6\. /))
+  const span = (six.match(/`[^`]*`/g) ?? []).find((x) => x.includes('unfinished-rollout.py check') && x.includes('--after-none'))
+  const readAt = span ? six.indexOf(span) : -1
+  const waitAt = six.indexOf("Wait for step 2.6's capture")
+  if (waitAt < 0 || !six.includes('a non-null `stop` ends the run here') || readAt < 0 || waitAt > readAt) fails.push('after-wait')
+  const locationAt = six.indexOf('Location:')
+  const adoptAt = six.indexOf('engine-snapshot.py adopt')
+  if (readAt < 0 || locationAt < 0 || adoptAt < 0 || readAt > locationAt || readAt > adoptAt ||
+    !six.includes('the last act before the Write')) fails.push('step6-read')
+  if (!six.includes("goes to step 7's **Join** onto `<X>`") || !six.includes('this run writes no note')) fails.push('step6-join')
+  if (!six.includes('is a stop before the note is written')) fails.push('step6-stop')
+  if (!six.includes('On `supersede <prior>` no second read runs')) fails.push('supersede-kept')
+  const seven = collapse(sectionOf(t.schedule, /^### 7\. /))
+  if (!seven.includes("or step 6's second read's `join <X>` (p65-3;") || !seven.includes('taken by [[<R>]] since § 0') ||
+    !seven.includes('leaves the join list with its dependants')) fails.push('step7-join')
+  const eight = collapse(sectionOf(t.schedule, /^### 8\. /))
+  if (!eight.includes('was written since § 0 read none, so this run joined it and wrote no note of its own')) fails.push('join-report')
+  if (!collapse(t.fit).includes('`--after-none`')) fails.push('fit')
+  return fails
+}
+
+const AFTER_NONE_TEXTS = { schedule, fit: JOIN_TEXTS.fit }
+
+test("schedule step 6 reads § 0's check again after the baseline's wait and before the Write, and joins what it finds", () => {
+  assert.deepEqual(checkAfterNone(AFTER_NONE_TEXTS), [])
+})
+
+const AFTER_NONE_CONTROLS = [
+  ['none-bullet', 'schedule', 'Step 6 reads this check again just before it writes the note', 'Step 6 writes the note'],
+  ['after-wait', 'schedule', "Wait for step 2.6's capture", "Read step 2.6's capture"],
+  ['step6-read', 'schedule', 'the last act before the Write', 'a read before the Write'],
+  ['step6-join', 'schedule', "goes to step 7's **Join** onto `<X>`", 'goes on'],
+  ['step6-stop', 'schedule', 'is a stop before the note is written', 'is reported'],
+  ['supersede-kept', 'schedule', 'On `supersede <prior>` no second read runs', 'On `supersede <prior>` the read runs too'],
+  ['step7-join', 'schedule', "or step 6's second read's `join <X>` (p65-3;", 'or a later read ('],
+  ['join-report', 'schedule', 'was written since § 0 read none, so this run joined it and wrote no note of its own', 'was joined'],
+  ['fit', 'fit', '`--after-none`', 'a second read'],
+]
+for (const [rule, key, from, to] of AFTER_NONE_CONTROLS) {
+  test(`control: ${key} without its after-none wording fails ${rule}`, () => {
+    const cut = AFTER_NONE_TEXTS[key].replace(from, to)
+    assert.notEqual(cut, AFTER_NONE_TEXTS[key], 'control is vacuous')
+    assert.deepEqual(checkAfterNone({ ...AFTER_NONE_TEXTS, [key]: cut }), [rule])
+  })
+}
+
+// Item 2 of step 6's **Before the Write**, from its label up to item 3's.
+const READ_ITEM = (() => {
+  const from = schedule.indexOf('2. **Read again.**')
+  const to = schedule.indexOf('3. **Then write.**')
+  return from < 0 || to < from ? '' : schedule.slice(from, to)
+})()
+
+test('control: the second read ahead of the baseline wait fails after-wait', () => {
+  assert.notEqual(READ_ITEM, '', 'control is vacuous')
+  const wait = schedule.indexOf('1. **The baseline.**')
+  const moved = schedule.replace(READ_ITEM, '').replace('1. **The baseline.**', `${READ_ITEM}1. **The baseline.**`)
+  assert.ok(wait >= 0 && moved !== schedule, 'control is vacuous')
+  assert.deepEqual(checkAfterNone({ ...AFTER_NONE_TEXTS, schedule: moved }), ['after-wait'])
+})
+
+test('control: the second read after the adopt fails step6-read', () => {
+  assert.notEqual(READ_ITEM, '', 'control is vacuous')
+  const stamp = paragraph(schedule, '**Stamp the Engine snapshot (ADR 0043).**')
+  const moved = schedule.replace(READ_ITEM, '').replace(stamp, `${stamp}\n\n${READ_ITEM}`)
+  assert.notEqual(moved, schedule, 'control is vacuous')
+  assert.deepEqual(checkAfterNone({ ...AFTER_NONE_TEXTS, schedule: moved }), ['step6-read'])
+})

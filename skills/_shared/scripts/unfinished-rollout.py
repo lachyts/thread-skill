@@ -5,7 +5,7 @@ ADR 0040, ADR 0060, ADR 0064, ADR 0067); the estate's one Waiting list of ready 
 every open needs-you item (p48-1); and the month line ahead of a run (p60-3).
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py check [--shape parallel] --repo <path>
-        (--project <name> | --tasks <slug,...>) [--regenerate] [--tasks-dir <dir>]
+        (--project <name> | --tasks <slug,...>) [--regenerate] [--after-none] [--tasks-dir <dir>]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py check --shape serial --surface <token>...
         [--checkout <dir>]... (--project <name> | --tasks <slug,...>) [--regenerate] [--tasks-dir <dir>]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py check [--shape parallel|serial]
@@ -163,7 +163,8 @@ nothing) also prints `this run would have taken: [[a]], [[b]]` as its last stder
 --tasks's names, else schedule step 1's open tasks on --project. None to take prints no line. Last, because a reader
 of a refusal's first non-WARN line (estate-scan.py's clone blocker) reads who holds the repo.
 
-Outcomes (parallel, the default), the first that applies:
+Outcomes (parallel, the default), the first that applies (--after-none, schedule step 6's second read, changes some;
+*After none*, below):
   1. A misfiled superseded note -> `file <slug> <path relative to the tasks dir>` (the first by slug), exit 0.
   2. Complete candidates are dropped with `WARN: <slug>: every task merged but its completion ceremony never
      ran (status <s>): run its ## Post-rollout steps — not counted as unfinished`, except a candidate in an
@@ -212,6 +213,31 @@ Outcomes (parallel, the default), the first that applies:
      finish it with /thread:schedule <its project> --regenerate), old_protocol's line for each candidate not at
      protocol 5 (in place of its pair's or its own incomplete line), and /thread:repair for a candidate named
      by the `supersedes:` of a note that has run (which keeps that line and gets no old_protocol line).
+
+After none (`check --after-none`, p65-3; schedule step 6's **Before the Write**, its only caller): the second read of
+the parallel check, run with § 0's arguments as the last act before step 6 writes the note, once § 0 printed `none`.
+§ 0's rule holds only at the moment it reads, and the Pre-flight, the confirm batch and the baseline's wait can take an
+hour, so a note of this repo and project another run wrote in between is joined, never a second one written beside it.
+The outcomes above, with these changes:
+  1. No `file` line: each misfiled note WARNs `WARN: <slug>: superseded but filed at <rel>: the next § 0 files it
+     (--after-none files nothing, p65-3)`, and the rules go on.
+  3. After its not-5 refusal, the pair -> `refuse P,N`, exit 3, never `interrupted`, with or without --regenerate, with
+     after_none_incomplete's line for N naming P.
+  4. After its not-5 refusal (which still comes first), this project's X that is not incomplete, not paused and not
+     pausing (running or never started; an Engine catch-up or a Lead hand-over reads unpaused, as above) -> `join X`,
+     exit 0, with or without --regenerate, with `WARN: [[X]] (<label>; <state>) was written since § 0 read none: this
+     run joins it and writes no note of its own (schedule step 6, p65-3)` and, with --regenerate, `WARN: --regenerate
+     not applied: [[X]] was written since § 0 read none, so this run joins it, never supersedes it (p65-3)`; no
+     would-take line. It never prints `supersede`. An incomplete X (any project's) -> `refuse X`, exit 3, with
+     after_none_incomplete's line in place of the incomplete remedy.
+  5. Each pair's and each other incomplete note's line is after_none_incomplete's.
+after_none_incomplete's line: `[[X]] (<label>; <state>) was written since § 0 read none[ to supersede [[P]]] and is
+incomplete (<why>): another /thread:schedule may still be writing it, so this run writes no second note beside it: re-run
+/thread:schedule <this run's project | --tasks …> once that run has ended (its § 0 joins [[X]] once its lead has
+started, or names the remedy for a note left incomplete); never /thread:execute [[X]] as written`: never finish_with's
+--regenerate, which would supersede a note another run may still be writing. Unchanged: a paused or pausing X's remedy,
+an awaiting-sign-off one's, rules 2, 2b and 2c, old_protocol's line and every would-take line. So stdout is only `none`,
+`join <X>` or `refuse …`. With --shape serial or --resume it is exit 2 before anything loads.
 
 Serial mode (`--shape serial`, one call per chain, its tokens as repeatable `--surface` and its checkouts, serial-
 chains.py's chain `checkouts`, as repeatable `--checkout`): no `file`, `supersede` or `interrupted` outcome; with
@@ -390,7 +416,8 @@ Output (check). stdout is exactly one line on exit 0, 3, 4 and 5: `none` | `supe
 --surface-wait only). Slugs are filename stems; an unfinished
 note is root-only, so `<tasks dir>/<slug>.md` is exact. `WARN:` lines go only to stderr and never change
 stdout or the exit code. Exit 2 prints no stdout and one `unfinished-rollout:` stderr line: a missing or
-non-directory --repo, --repo with serial or --surface or --checkout with parallel, no --surface with serial, a
+non-directory --repo, --repo with serial or --surface or --checkout with parallel, no --surface with serial,
+--after-none with --shape serial or --resume, a
 --surface token parse_token refuses, a relative --checkout, neither or both of --project/--tasks (both, with
 --resume), a --tasks note not found, a --resume naming no note directly in the tasks dir, a serial --resume whose
 chain leg.py cannot read, a missing tasks dir, reconcile-rollout.py, serial-chains.py or (once an unfinished serial
@@ -1597,7 +1624,11 @@ def cmd_check(args, rr) -> int:
                          "already exists: resolve the collision by hand")
             continue
         misfiled.append((path.stem.lower(), 0 if where == "root" else 1, path.stem, rel))
-    if misfiled:
+    if misfiled and args.after_none:   # the second read files nothing (p65-3): the next § 0 does
+        for _, _, slug, rel in sorted(misfiled):
+            warns.append(f"WARN: {slug}: superseded but filed at {rel}: the next § 0 files it (--after-none files "
+                         "nothing, p65-3)")
+    elif misfiled:
         _, _, slug, rel = min(misfiled)
         return finish(warns, f"file {slug} {rel}", 0)
 
@@ -1693,6 +1724,8 @@ def cmd_check(args, rr) -> int:
         old = [old_protocol(c) for c in (p, n) if c["protocol"] != "5"]
         if old:   # no longer migrated (p58-10): never finished as `interrupted`, with or without --regenerate
             return refused(f"refuse {slugs_of(u)}", old)
+        if args.after_none:   # a peer's supersede may still be in flight (p65-3): never finished here
+            return refused(f"refuse {slugs_of(u)}", [after_none_incomplete(n, rerun_of(rr, args), prior=p)])
         if args.regenerate:
             return finish(warns, f"interrupted {p['slug']} {n['slug']}", 0)
         return refused(f"refuse {slugs_of(u)}", [pair_incomplete(p, n)])
@@ -1702,7 +1735,17 @@ def cmd_check(args, rr) -> int:
         x = cands[u[0]]
         if x["protocol"] != "5":   # no longer migrated (p58-10): never superseded or joined
             return refused(f"refuse {x['slug']}", [old_protocol(x)])
-        if x["eligible"] and args.regenerate:
+        # The second read (p65-3): this project's note written since § 0 read none, running or never started, is
+        # joined, never superseded, with or without --regenerate. An Engine catch-up or a Lead hand-over reads `paused`
+        # "" (note_state), so it is joined, as § 0 joins it.
+        if args.after_none and x["mine"] and not x["incomplete"] and not x["paused"] and not x["pauseRequested"]:
+            warns.append(f"WARN: [[{x['slug']}]] ({x['label']}; {x['state']}) was written since § 0 read none: this "
+                         "run joins it and writes no note of its own (schedule step 6, p65-3)")
+            if args.regenerate:
+                warns.append(f"WARN: --regenerate not applied: [[{x['slug']}]] was written since § 0 read none, so "
+                             "this run joins it, never supersedes it (p65-3)")
+            return finish(warns, f"join {x['slug']}", 0)
+        if x["eligible"] and args.regenerate and not args.after_none:
             if x["incomplete"]:
                 warns.append(f"WARN: {x['slug']} is incomplete ({x['incomplete']}): this run supersedes it, "
                              "which finishes it")
@@ -1715,6 +1758,8 @@ def cmd_check(args, rr) -> int:
                              "so this run joins its queue (ADR 0078 d6): to supersede it, pause it first (execute "
                              "§ Pausing), then re-run with --regenerate")
             return finish(warns, f"join {x['slug']}", 0)
+        if args.after_none and x["incomplete"]:   # another run may still be writing it (p65-3): never superseded here
+            return refused(f"refuse {x['slug']}", [after_none_incomplete(x, rerun_of(rr, args))])
         return refused(f"refuse {x['slug']}", [remedy(x)])
 
     # 5. Two or more.
@@ -1724,14 +1769,16 @@ def cmd_check(args, rr) -> int:
     # line (each says to supersede it), except for a note a successor that has run names, whose close-out comes first.
     ran_named = {c["supersedes"] for c in cands.values() if not c["fresh"] and c["supersedes"] in cands}
     old = {k for k in u if cands[k]["protocol"] != "5" and k not in ran_named}
+    # The second read (p65-3) never offers a supersede of a note another run may still be writing.
+    rerun = rerun_of(rr, args)
     for pk, nk in pairs:
         p, n = cands[pk], cands[nk]
         if pk not in old:
-            lines.append(pair_incomplete(p, n))
+            lines.append(after_none_incomplete(n, rerun, prior=p) if args.after_none else pair_incomplete(p, n))
     for k in u:
         c = cands[k]
         if c["incomplete"] and k not in paired and k not in old:
-            lines.append(lone_incomplete(c))
+            lines.append(after_none_incomplete(c, rerun) if args.after_none else lone_incomplete(c))
     lines += [old_protocol(cands[k]) for k in u if k in old]
     for k in u:
         c = cands[k]
@@ -2242,6 +2289,19 @@ def pair_incomplete(p, n) -> str:
     return (f"{n['slug']} is incomplete: an interrupted /thread:schedule wrote it to supersede {p['slug']} and "
             f"died before closing {p['slug']} out, so its tasks may be unstamped: {finish_with(n)}; never "
             f"/thread:execute [[{n['slug']}]] as written")
+
+
+def after_none_incomplete(x, rerun, prior=None) -> str:
+    """The second read's line (p65-3) for an incomplete note x, alone or (prior given) as an interrupted pair's new note:
+    x was written since § 0 read none, so another /thread:schedule may still be writing it. It never names finish_with:
+    a supersede now would supersede a note another run may still be writing. The remedy is a re-run once that run has
+    ended, whose § 0 joins x or names the remedy for a note left incomplete."""
+    to = f" to supersede [[{prior['slug']}]]" if prior is not None else ""
+    return (f"[[{x['slug']}]] ({x['label']}; {x['state']}) was written since § 0 read none{to} and is incomplete "
+            f"({x['incomplete']}): another /thread:schedule may still be writing it, so this run writes no second note "
+            f"beside it: re-run /thread:schedule {rerun} once that run has ended (its § 0 joins [[{x['slug']}]] once "
+            "its lead has started, or names the remedy for a note left incomplete); never /thread:execute "
+            f"[[{x['slug']}]] as written")
 
 
 def lone_incomplete(x) -> str:
@@ -3704,6 +3764,9 @@ def main() -> int:
     c.add_argument("--running", default=None,
                    help="with --surface-wait: the lead's live task-call and seeded-revise slugs, comma-separated "
                         "(\"\" when none)")
+    c.add_argument("--after-none", dest="after_none", action="store_true",
+                   help="schedule step 6's second read, run just before the Write once § 0 read none (p65-3): joins a "
+                        "note of this project written since, never supersedes")
     c.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help="task-note dir (default: the vault's Work/Tasks)")
     h = sub.add_parser("hold", help="what one rollout holds against the others (ADR 0060): one JSON line")
     h.add_argument("--rollout", required=True, help="the rollout note's slug (or [[wikilink]])")
@@ -3759,6 +3822,8 @@ def main() -> int:
             die('--surface-wait needs --running <live slugs, "" when none>')
         if args.running is not None and not args.surface_wait:
             die("--running is --surface-wait's")
+        if args.after_none and (args.shape == "serial" or args.resume is not None):
+            die("--after-none is the parallel schedule's second read (step 6, p65-3): no --shape serial, no --resume")
     rr = load_rr()
     # Every verb here writes no note (but check --surface-wait's marker, no note), so one walk of the tasks dir serves
     # the whole process (p41-2): each serial note's _scan, leg.py's Chain (sharing this rr) and this script's own reads

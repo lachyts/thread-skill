@@ -99,6 +99,8 @@
 #           tasks dir once with the CLI's verdict; _scan over the shared walk keeps its read, and off it walks afresh
 #   J1-J10  this project's running rollout is joined (ADR 0078 d6): the check's `join`, the verb's rows, File-sets,
 #           stamps, re-runs, refusals, WARNs, holds and a concurrent replay; J1b an Engine catch-up (p54-14) is joined
+#   N1-N7   check --after-none (p65-3): schedule step 6's second read joins a note of this project written since § 0
+#           read none, never supersedes, files or finishes
 #   D1-D3   a task taken out of a rollout whose step 7 ended (repair's `defer`, a gate dropped late, with or
 #           without its `## Queue` row) never wedges the queue, started or not.
 #   P1-P13  two projects' parallel rollouts share a repo, each in its own clone (ADR 0064, p33-4): check's step 2c
@@ -3266,6 +3268,108 @@ ok "$(qrows ro)" "| 1 | [[fix-a\|fix-a]] | — | joined 2026-10-01 |
 | 3 | [[r1\|r1]] | single-file | — |
 | 4 | [[r2\|r2]] | single-file | — |" "J10: … each row once, in save order, above the originals, # shifted once"
 ok "$(grep -c '^- fix-a: src/a.py$' "$T/ro.md")|$(grep -c '^- fix-b: src/b.py$' "$T/ro.md")" "1|1" "J10: … one File-sets line each"
+
+# ── N1-N7: check --after-none (p65-3): schedule step 6's second read, once § 0 read none ─────────────────────────────
+# § 0's rule holds only at the moment it reads: another run may write a note of this project before step 6 writes this
+# run's. The second read joins it (running or never started), never supersedes, files or finishes; a note still
+# incomplete, or an interrupted pair, stops the run with a re-run remedy.
+scen n1
+mkt fix.md - open "$DEMO"
+chk --repo "$R" --project Demo
+ok "$out|$rc" "none|0" "N1: § 0's read finds nothing unfinished"
+render ro-q - "$(row 1 q1 —)"; step7end ro-q; mkt q1.md ro-q open "$DEMO"   # a peer's schedule writes its note meanwhile
+before=$(sums)
+chk --repo "$R" --project Demo --after-none
+ok "$out|$rc|$(sums)" "join ro-q|0|$before" "N1: the second read joins a never-started note of this project written since, writing nothing"
+has "$err" "WARN: [[ro-q]] (Demo; never started) was written since § 0 read none: this run joins it and writes no note of its own (schedule step 6, p65-3)" "N1: … and says so"
+hasnt "$err" "this run would have taken" "N1: … a join: no would-take line"
+chk --repo "$R" --project Demo
+ok "$out|$rc" "refuse ro-q|3" "N1 control: without the flag (§ 0's read) the same never-started note refuses"
+chk --repo "$R" --project Demo --regenerate --after-none
+ok "$out|$rc" "join ro-q|0" "N1: with --regenerate the second read still joins, never supersedes"
+has "$err" "WARN: --regenerate not applied: [[ro-q]] was written since § 0 read none, so this run joins it, never supersedes it (p65-3)" "N1: … and says --regenerate was not applied"
+jn --rollout "$T/ro-q.md" --tasks fix
+ok "$rc|$(fm fix.md rollout)|$(qrows ro-q | head -1)" '0|rollout: "[[ro-q]]"|| 1 | [[fix\|fix]] | — | joined 2026-10-01 |' "N1: step 7's join takes the run's task first in that queue"
+ok "$(grep -lx '  - rollout' "$T"/*.md | wc -l | tr -d ' ')" 1 "N1: … and the vault holds one rollout note: this run wrote none of its own"
+
+scen n2
+mkt fix.md - open "$DEMO"
+mkrepo "$S/other" https://github.com/demo/other.git
+mkro ro-x.md "$S/other" "$DEMO" "$PAUSED"
+for flag in "" --after-none; do
+  chk --repo "$R" --project Demo $flag
+  ok "$out|$rc" "none|0" "N2: with only open tasks and another origin's rollout, the reads agree (${flag:-no flag}): the run writes its note"
+done
+
+scen n3
+mkt fix.md - open "$DEMO"
+render ro-q - "$(row 1 q1 —)"; step7end ro-q; mkt q1.md ro-q in_progress 'owner: execute-live' "$DEMO"
+chk --repo "$R" --project Demo --after-none
+ok "$out|$rc" "join ro-q|0" "N3: a running note of this project written since § 0 read none is joined"
+has "$err" "was written since § 0 read none: this run joins it and writes no note of its own" "N3: … with the WARN"
+
+scen n4
+mkt fix.md - open "$DEMO"
+render ro-q - "$(row 1 q1 —)"; mkt q1.md ro-q open "$DEMO"   # a peer mid steps 6-7: still incomplete: true
+for flag in "" --regenerate; do
+  chk --repo "$R" --project Demo $flag --after-none
+  ok "$out|$rc" "refuse ro-q|3" "N4: an incomplete note written since § 0 read none stops the run (${flag:-no flag})"
+  has "$err" "another /thread:schedule may still be writing it, so this run writes no second note beside it" "N4: … another run may still be writing it (${flag:-no flag})"
+  has "$err" "this run would have taken: [[fix]]" "N4: … and names what it would have taken (${flag:-no flag})"
+  hasnt "$err" "--regenerate to supersede" "N4: … never a supersede remedy (${flag:-no flag})"
+  hasnt "$err" "finish it with" "N4: … nor a finish (${flag:-no flag})"
+done
+render ro-r - "$(row 1 r1 —)"; step7end ro-r; mkt r1.md ro-r open "$DEMO"
+chk --repo "$R" --project Demo --after-none
+ok "$out|$rc" "refuse ro-q,ro-r|3" "N4: two notes written since: rule 5 refuses both"
+has "$err" "at most one unfinished rollout per repo and project" "N4: … with rule 5's header"
+has "$err" "[[ro-q]] (Demo; never started) was written since § 0 read none and is incomplete" "N4: … and the after-none line for the incomplete one"
+hasnt "$err" "--regenerate to supersede" "N4: … never a supersede remedy"
+
+scen n4b
+mkro $P.md "$R" "$DEMO" "$PAUSED"; mkt t1.md $P open
+render $N $P "$(row 1 t1 —)"   # a peer's supersede in flight: N incomplete, naming P
+chk --repo "$R" --project Demo --regenerate
+ok "$out|$rc" "interrupted $P $N|0" "N4b control: § 0's read with --regenerate finishes the pair as interrupted"
+for flag in --regenerate ""; do
+  chk --repo "$R" --project Demo $flag --after-none
+  ok "$out|$rc" "refuse $P,$N|3" "N4b: a pair written since § 0 read none stops the run, never interrupted (${flag:-no flag})"
+  has "$err" "to supersede [[$P]] and is incomplete" "N4b: … N was written to supersede P (${flag:-no flag})"
+  has "$err" "may still be writing it" "N4b: … and another run may still be writing it (${flag:-no flag})"
+  hasnt "$err" "--regenerate to supersede" "N4b: … never a supersede remedy (${flag:-no flag})"
+  hasnt "$err" "finish it with" "N4b: … nor a finish (${flag:-no flag})"
+done
+
+scen n5
+mkt fix.md - open "$DEMO"
+mkro ro-q.md "$R" "$DEMO" "$PAUSED"; mkt q1.md ro-q in_progress 'owner: execute-old'
+for flag in "" --regenerate; do
+  chk --repo "$R" --project Demo $flag --after-none
+  ok "$out|$rc" "refuse ro-q|3" "N5: a paused note is refused by the second read, never superseded (${flag:-no flag})"
+done
+BODY="$QB$CUL" mkro ro-q.md "$R" "$DEMO" "$PAUSED" 'paused_for: catch-up'
+chk --repo "$R" --project Demo --after-none
+ok "$out|$rc" "join ro-q|0" "N5: an Engine catch-up (the engine's own pause) is joined"
+
+scen n6
+PV=4 mkro ro-q.md "$R" "$DEMO"; mkt q1.md ro-q in_progress 'owner: execute-live'
+chk --repo "$R" --project Demo --after-none --regenerate
+ok "$out|$rc" "refuse ro-q|3" "N6: a note not at protocol 5 is refused ahead of the second read's join"
+has "$err" "is at protocol_version 4, not the protocol_version 5 queue" "N6: … with old_protocol's line"
+hasnt "$err" "was written since" "N6: … and no join WARN"
+
+scen n7
+ST=done mkro $N.md "$R" "$DEMO" "supersedes: \"[[$P]]\""
+ST=done mkro $P.md "$R" "$DEMO" "superseded_by: \"[[$N]]\""
+chk --repo "$R" --project Demo
+ok "$out|$rc" "file $P $P.md|0" "N7 control: § 0's read files a misfiled superseded note"
+chk --repo "$R" --project Demo --after-none
+ok "$out|$rc" "none|0" "N7: the second read files nothing"
+has "$err" "WARN: $P: superseded but filed at $P.md: the next § 0 files it (--after-none files nothing, p65-3)" "N7: … and leaves it to the next § 0"
+python3 "$CHECK" check --tasks-dir "$T" --shape serial --surface "repo:$R" --project Demo --after-none > "$S.out" 2> "$S.err"
+ok "$?|$(cat "$S.out")|$(grep -c '^unfinished-rollout:' "$S.err")|$(wc -l < "$S.err" | tr -d ' ')" "2||1|1" "N7: --after-none with --shape serial exits 2, no stdout, one stderr line"
+python3 "$CHECK" check --tasks-dir "$T" --repo "$R" --project Demo --resume x --after-none > "$S.out" 2> "$S.err"
+ok "$?|$(cat "$S.out")|$(grep -c '^unfinished-rollout:' "$S.err")|$(wc -l < "$S.err" | tr -d ' ')" "2||1|1" "N7: --after-none with --resume exits 2, no stdout, one stderr line"
 
 # ── NY1-NY11 (p48-1): `needs-you`, every open needs-you item across every rollout as one list ─────────────────────────
 # ny [args...] -> $out, $err, $rc; nyj <python expr over d> — a read of the last ny's JSON

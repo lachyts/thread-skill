@@ -1,7 +1,7 @@
 # 0078 — A fix is done when the stuck work moves, and nothing it needs rests on one session
 
 Date: 2026-11-09
-Status: proposed; d6 built by p45-6; d2 amended 2026-11-29 by p47-20, and Decided 14 added 2026-12-11 by p47-21. Grilled with Lachy on 2026-11-09 (`/grill-with-docs`, thread-skill session), after an audit of why
+Status: proposed; d6 built by p45-6; d2 amended 2026-11-29 by p47-20, Decided 14 added 2026-12-11 by p47-21, and Decided 15 added 2026-12-11 by p65-3. Grilled with Lachy on 2026-11-09 (`/grill-with-docs`, thread-skill session), after an audit of why
 the Waiting list work (ADR 0076) and its fixes did not turn out as he expected. Sharpens the **Landing** ADR 0028 promises
 ("agents own it end to end"), amends ADR 0066 (a diverged Primary checkout is repaired, not only recorded) and ADR 0067
 d7 (a second schedule for a running rollout joins its queue).
@@ -160,3 +160,10 @@ a Leg session whose Leg has closed, never opened, or lost its chain copy is arch
     close-out keeps it waiting, and an own branch is never read so. Where the repo refuses merge commits, a close-out
     merges by squash, else by rebase. (technical, 2026-12-11, p47-21: Animately/compression-engine#149 sat a month with
     no check on its head and nightly checks on its base, in a repo that allows no merge commit)
+15. A parallel schedule whose § 0 read no unfinished rollout reads the check again as its last act before it writes its
+    note, after the baseline's wait (`unfinished-rollout.py check --after-none`, schedule step 6's **Before the
+    Write**). It joins a note of its repo and project written in between, running or never started, instead of writing
+    a second one (d6's join). A note still incomplete, or an interrupted pair, stops the run with a re-run remedy, never
+    a supersede of a note another run may still be writing. A supersede and the serial path are unchanged. (technical,
+    2026-12-11, p65-3: the 2026-12-10 Chorus orient, an hour into its Pre-flight, would have written a second note
+    beside chorus-rollout-2026-12-10)
