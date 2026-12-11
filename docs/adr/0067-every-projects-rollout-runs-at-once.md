@@ -6,6 +6,9 @@ Status: accepted (2026-11-04: d1, d4's tokens and predicted claims, and d5 built
 it, since schedule makes every serial chain's Chain copies; and d4's bare `repo:<toplevel>` token, in a copied
 chain, stands against an in-place peer only, never against another copied chain's begin. 2026-12-01, p58-9: that
 reader is retired too, and leg.py refuses a note without `chain_copies:`: ADR 0075's amendment under its Status.)*
+*(Amended 2026-12-11, p36-21: d2, d4, d6 and d9 reworded to say what the code does. d2 names the one sweep that reads
+Chain copies; d4 says which predicted claims wait and what an overlap at landing does; d6 and d9 keep "nothing waits" to
+a vault edit and to rank, since a vault meeting still waits at begin, Decided for Lachy 12.)*
 
 ## Context
 
@@ -22,7 +25,7 @@ The spike found that the pass ran rules four days old. orient-all loads skills f
 1. **A clash is two runs editing the same file or note.** Sharing a repo, a monorepo or the vault never blocks, in either shape. Every other limit is capacity (decision 8).
 
 2. **A serial chain works each repo it writes in its own Chain copy.**
-   - A Chain copy is a git worktree of the repo's primary checkout, on branch `chain/<rollout-slug>`, at `~/.local/state/thread/chains/<repo-name>-<rollout-slug>/`. It sits outside `~/repos` and `~/Projects`, so no thread walk, rollout-clone prefilter, daily-sweep discovery or worktree reaper ever reads it.
+   - A Chain copy is a git worktree of the repo's primary checkout, on branch `chain/<rollout-slug>`, at `~/.local/state/thread/chains/<repo-name>-<rollout-slug>/`. It sits outside `~/repos` and `~/Projects`, so no thread walk, rollout-clone prefilter, daily-sweep discovery or worktree reaper ever reads it. One sweep does, by design: structure-audit's leftovers check (`~/repos/workspaces/_shared/scripts/structure-audit.py`, p36-11), which finds copies through the repo's own worktree list. It exempts a live chain's copies, removes a dead chain's copy once its branch is merged and the copy is clean, and keeps and reports any copy that still holds work.
    - Schedule makes it when it writes the chain, and records `chain_copies:` on the note. `leg.py begin` remakes a missing copy.
    - The copy links each gitignored config file (`.mcp.json`, `.claude/settings.local.json`) from the primary.
    - A row's launch folder maps to the same relative folder inside the copy, for begin's launch check, the hand-over and repair's restart.
@@ -43,13 +46,17 @@ The spike found that the pass ran rules four days old. orient-all loads skills f
 4. **Claims are files.**
    - **The token.** A surface inside a checkout is `repo:<toplevel>//<path in it>`, the toplevel being the in-place twin's, so the token reads the same from any copy. A trailing `/` makes it a folder. A bare `repo:<toplevel>` stays legal, covers every file under it, and is what a declaration that names a whole checkout gets.
    - **Predicted claims** are made at schedule: declared `surfaces:` and the paths a task's body names. They group, order and wait. They never refuse a schedule. A task that names no paths predicts nothing in a checkout.
+     - The wait is for a turn, taken before a task starts and never during one. A chain waits to begin while a chain that comes before it holds an unlanded row on a place it would write, or while any chain's open Leg writes there (ADR 0060).
+     - Between two Chain copies a code file waits at claim instead, by rank (decision 9), unless its holder has no open Leg. Vault, `ext:` and `any` places keep the begin wait (Decided for Lachy 12).
    - **Actual claims** are the paths of the Leg's `Task:` commits since `leg_base`. They are published to the note at each `done` and checked against other live chains' unlanded files before landing.
+     - On an overlap with a chain that comes before this one, the land stands: the primary does not move, and the task stays done but unlanded. It retries at the next `done` or close, and the overlap clears once the earlier chain has landed. Finished work is never set aside or refused.
+     - A chain that comes later never blocks a land.
    - **The backstop** is git's merge at landing plus the re-run Verify lines. They catch the cross-file clash a file set cannot see.
 
 5. **Bookkeeping is never a claim.** Tracked files every run appends to are no surface, the same as `Work/Tasks` in the vault (ADR 0059 d2). These are the workspaces `_shared/state/thread-events/*.jsonl` and the review ledgers.
 
-6. **The vault: a Note overlap is let through, warned and watched.** Vault runs write the live vault, with no copy. A project's place (ADR 0059) becomes a predicted claim, so two chains of one project may run side by side. Ruled with Lachy on 2026-11-03, after review found the planned wait cannot be built: "I'm happy to be led by you … and for us to track this so that we can see the impact."
-   - **Nothing in the vault waits or is refused.** A hook has to answer within seconds, while a holder's task can run 40 minutes, so a real wait cannot be built. A hook that runs past its limit lets the edit through anyway. A refusal would leave half-done tasks in the live vault, with no copy to roll back. It would also turn a shared note such as the Day note into a queue that every vault run waits in.
+6. **The vault: a Note overlap is let through, warned and watched.** Vault runs write the live vault, with no copy. A project's place (ADR 0059) becomes a predicted claim, so it never refuses a schedule: two chains that predict one place are both scheduled, and take turns at begin (decision 4). Ruled with Lachy on 2026-11-03, after review found the planned wait cannot be built: "I'm happy to be led by you … and for us to track this so that we can see the impact."
+   - **No edit in the vault waits or is refused.** This is about edits once a task is running: before that, a chain still takes its turn at begin on a vault place it is predicted to write (decision 4, Decided for Lachy 12). A hook has to answer within seconds, while a holder's task can run 40 minutes, so a real wait on an edit cannot be built. A hook that runs past its limit lets the edit through anyway. A refusal would leave half-done tasks in the live vault, with no copy to roll back. It would also turn a shared note such as the Day note into a queue that every vault run waits in.
    - **The warning.** The plugin's PreToolUse hook on Edit, Write and MultiEdit records which live run's task has written each vault note. Each record runs from the task's first write until that task is done or set aside, or its Leg is lost. When another run's edit meets such a note (another run is another rollout: Decided for Lachy 9), the hook lets it through and tells its agent which run is in the note, and to re-read it before changing it. Claude Code's own refusal to save over a file changed since it was read keeps the two edits from overwriting each other blindly. A record that outlives its run costs no more than a spurious warning.
    - **What it misses, accepted.** Script and shell writes pass no hook, and neither do Codex Legs, which have no Claude Code hooks. The vault's git backup and Obsidian's version history keep any note those writes muddle recoverable.
    - **Watched.** Every warned overlap goes in the Run record, naming the note and both runs. The weekly Reflection reports the week's overlaps (how many, which notes, which runs) and reports none when there were none.
@@ -69,7 +76,7 @@ The spike found that the pass ran rules four days old. orient-all loads skills f
    - **Failure.** A missing, stale or unreadable reading falls back to today's fixed Trickle and Away cap, never to open.
    - This replaces the fixed day Trickle of 2 (Chorus ADR 0104 d2), so Chorus records the matching change.
 
-9. **Same-file waits go by rank, wait-die.** These are code files only: the vault never waits (decision 6).
+9. **Same-file waits go by rank, wait-die.** These are code files only: the vault never waits by rank. Its edits never wait (decision 6), and its predicted places wait only at begin (Decided for Lachy 12).
    - **The rank.** orient-all stamps its rank on each rollout note it dispatches (`estate_rank:`, with the pass time), and each later pass re-stamps the live ones. A standalone schedule ranks below every stamped rollout, and ties go to the earlier schedule.
    - **A higher-ranked run** that meets a lower-ranked holder waits for the holder's task to finish and land, then goes first among the waiters.
    - **A lower-ranked run** that meets a higher-ranked holder does not wait. It sets that task aside to retry later, keeping its rank, and moves to another claimable row. So no two runs ever wait on each other.
