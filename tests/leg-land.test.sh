@@ -83,6 +83,9 @@ ok "$rc|$(lands)|$ma1|$(git -C "$R" rev-parse master^1)|$(git -C "$R" rev-parse 
    "L17a: A lands a1 by a land merge onto master (p36-18): master first, a1 second, and chain/A's tip is that merge"
 ok "$(q 'd["lands"][0]["landed"]')|$(fm a1 leg_landed)" "['a1']|$NOW" "L17a: … a1 is listed, and leg_landed: stamped"
 ok "$(logn "Leg 1 land: \[\[a1\]\] on master in $R (${ma1:0:12})\$")" 1 "L17a: … and the land: line logged"
+CWD="$C1" leg file-fix --target a1 --cause outside --evidence "red"
+ok "$rc" 1 "L17l: control: a land merge that brought nothing in (master unmoved) is no outside cause for a1"
+has "$err" "no land merge came after it: not an outside cause" "L17l: … refused by the land-merge check"
 RO=$RO2; CWD="$C2/sub/l" leg land
 ok "$rc|$(lands)" "0|verify|None|None" "L17a: B's b1, cut before A's land, asks for a re-verify after the merge"
 ok "$(q 'd["lands"][0]["verify"]')" "[{'task': 'b1', 'line': '**Verify:** \`test -f b1.done\`', 'folder': '$C2/sub/l'}]" \
@@ -211,10 +214,9 @@ has "$(q 'd["retired"][0]["why"]')" "the primary's uncommitted edit on b.txt" "L
 dscen l17d6; pcommit "$C1" b.txt "close-out b" "📝 docs(thread): close-out"; cb=$(git -C "$C1" rev-parse HEAD); m0=$(master)
 rm -rf "$C1"
 CWD="$R" leg land --retire
-ok "$rc|$(q '[(e["landed"], e["branchDeleted"], e["why"]) for e in d["retired"]]')|$(git -C "$R" rev-parse master^1)|$(git -C "$R" rev-parse master^2)" \
-   "0|[(True, True, None)]|$m0|$cb" "L17d6: a gone copy's close-out lands by a land merge, master its first parent"
-ok "$(git -C "$R" rev-list --first-parent master | grep -c "$cb")|$(cat "$R/b.txt")" "0|close-out b" \
-   "L17d6: … master's first-parent line passes through no chain commit, and R holds b.txt"
+ok "$rc|$(q '[(e["landed"], e["branchDeleted"], e["why"]) for e in d["retired"]]')|$(git -C "$R" rev-parse master^1)|$(git -C "$R" rev-parse master^2)|$(cat "$R/b.txt")" \
+   "0|[(True, True, None)]|$m0|$cb|close-out b" \
+   "L17d6: a gone copy's close-out lands by a land merge, master its first parent, and R holds b.txt"
 bad=$(python3 - "$LEG" <<'PY2'
 import ast, sys
 src = open(sys.argv[1]).read()

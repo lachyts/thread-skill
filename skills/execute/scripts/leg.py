@@ -236,8 +236,9 @@ clear-halt, restarted, copies, land):
       L a done chain row other than t with a `Task: [[L]]` commit in t's checkout that touches one of t's paths and
       came after t's last trailered commit there (in `<last>..HEAD`, so L is a later chain task); outside
       needs a commit after t's last trailered commit there that touches t's paths and carries no chain task's
-      trailer, or a `🔀 land: merge ` commit on `<last>..HEAD`'s own line (own_line; a land brought another chain's work
-      in, ADR 0067 d3); drift needs t's paths unchanged since t's last trailered commit (working tree included). A task
+      trailer, or a `🔀 land: merge ` commit on `<last>..HEAD`'s own line (own_line) that brought other work in (ADR
+      0067 d3): its `<d>` side not already in the chain (a land merge onto d, land_onto: its first parent no ancestor of
+      its second; the old form and a hand resolution, `<d> into chain/…`, always); drift needs t's paths unchanged since t's last trailered commit (working tree included). A task
       with no paths (vault-only) passes own or drift only. The note `<project>-followup-fix-<t's descriptive
       tail>[-<k>]` copies t's `projects:` and `**Verify:**` line, takes this Leg's launch alias and `rollout:`; its
       Queue row (this Leg's launch, t's surfaces) goes ahead of the first queued row and every `#` cell is
@@ -2736,10 +2737,16 @@ def commits_for(top, base, slug, exclude=()):
     return mine, bare
 
 
+def land_onto(subj, parents):
+    """Whether a commit is a land merge onto d (`🔀 land: merge chain/<rollout> into <d>`, p36-18): d its first parent,
+    the chain's side its second. The old form and a hand resolution, `🔀 land: merge <d> into chain/<rollout>`, are not."""
+    return subj.startswith(f"{LAND_MERGE}chain/") and len(parents) > 1
+
+
 def own_line(top, base):
-    """[(sha, subject)] of the checkout's own line in base..HEAD, newest first: first parents, except that a land merge
-    onto d (`🔀 land: merge chain/<rollout> into <d>`, p36-18) has d as its first parent and the chain's side as its
-    second, so the walk takes its second. None when the range cannot be read."""
+    """[(sha, subject, parents)] of the checkout's own line in base..HEAD, newest first: first parents, except that a land
+    merge onto d (land_onto) has d as its first parent and the chain's side as its second, so the walk takes its second.
+    None when the range cannot be read."""
     r = git(top, "log", "--format=%H%x1f%P%x1f%s", f"{base}..HEAD")
     if r.returncode != 0:
         return None
@@ -2751,9 +2758,8 @@ def own_line(top, base):
     out, c = [], git_out(top, "rev-parse", "--verify", "HEAD^{commit}")
     while c in rows:
         parents, subj = rows[c]
-        out.append((c, subj))
-        onto = subj.startswith(f"{LAND_MERGE}chain/") and len(parents) > 1
-        c = parents[1] if onto else (parents[0] if parents else None)
+        out.append((c, subj, parents))
+        c = parents[1] if land_onto(subj, parents) else (parents[0] if parents else None)
     return out
 
 
@@ -2783,7 +2789,7 @@ def change_of(note, slug, only_top=None):
                     paths.append(p)
         # Only the checkout's own line warns: what a land merge brought in (d's side) is another chain's or a peer's,
         # already on the primary's default branch (ADR 0067 d3).
-        own = {sha for sha, _subj in own_line(top, base) or []}
+        own = {sha for sha, _subj, _ps in own_line(top, base) or []}
         warns = [f"WARN: {sha[:12]} {subj!r} in {top} carries no Task: line"
                  for sha, subj, ps in bare if sha in own and any(not p.startswith(REVIEWS) for p in ps)]
         tops.append({"top": top, "base": base, "head": head,
@@ -2931,10 +2937,14 @@ def check_cause(chain, target, a):
             for sha in (git_out(t["top"], "rev-list", f"{last}..HEAD", "--", *t["spec"]) or "").split():
                 if not trailered_by_any(t["top"], sha, slugs):
                     return None
-            # A land merge on the copy's own line brought other chains' landed work in (ADR 0067 d3): a red after it
-            # is outside even when that work touched none of t's paths (the cross-file clash d4's backstop exists for).
-            if any(subj.startswith(LAND_MERGE) for _sha, subj in own_line(t["top"], last) or []):
-                return None
+            # A land merge on the copy's own line that brought other chains' landed work in (ADR 0067 d3): a red after
+            # it is outside even when that work touched none of t's paths (the cross-file clash d4's backstop exists
+            # for). A land merge onto d (land_onto, p36-18) is made at every land of new chain commits, so it counts
+            # only when its d side was not already in the chain (its first parent no ancestor of its second); the
+            # old form and a hand resolution (`<d> into chain/…`) are made only when d moved, and always count.
+            for _sha, subj, ps in own_line(t["top"], last) or []:
+                if subj.startswith(LAND_MERGE) and not (land_onto(subj, ps) and is_ancestor(t["top"], ps[0], ps[1])):
+                    return None
         raise Refuse(1, f"no commit after [[{target.slug}]]'s last Task: commit touches its paths without a chain "
                         "task's trailer, and no land merge came after it: not an outside cause")
     if a.cause == "drift":

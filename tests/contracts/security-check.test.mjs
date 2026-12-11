@@ -306,7 +306,7 @@ test('control: the § 3 row without its accept sentence fails s3-row', () => {
   only('execute', " Integration's scan reads Integration's own dependency changes, never what the task or the landed PRs changed: an entry the task's own change or a merged landed PR holds as written is not Integration's, so a resolution that keeps an entry the task never changed over a landed PR's bump is.", '', 's3-row', 'no Integration dependencies sentence')
   only('execute', 'Every task call, seeded revise and integrate call carries it (§ 4):', 'Every task call and seeded revise carries it (§ 4), never an integrate call:', 's3-row', 'never on integrate again')
   only('execute', "A Leg never rewrites a primary checkout's history: a secret there", 'A secret there', 's3-row', 'no primary rule')
-  only('execute', "Not scanned on a serial chain: a Leg's commits between tasks, which are no task's change (`/thread:close`'s close-out commits: THREAD.md, a handoff doc, METHOD.md), and every merge commit (`leg.py land`'s merge of `<d>` into `chain/<rollout>`, a hand-resolved `🔀 land: merge` included): they are on `<d>` at the next land. ", '', 's3-row', 'no serial not-scanned sentence')
+  only('execute', "Not scanned on a serial chain: a Leg's commits between tasks, which are no task's change (`/thread:close`'s close-out commits: THREAD.md, a handoff doc, METHOD.md), and every merge commit (`leg.py land`'s merge of `chain/<rollout>` onto `<d>`, a hand-resolved `🔀 land: merge` included): they are on `<d>` at the next land. ", '', 's3-row', 'no serial not-scanned sentence')
 })
 
 test('control: Exit 5 with the old order sentence fails exit-5', () => {
