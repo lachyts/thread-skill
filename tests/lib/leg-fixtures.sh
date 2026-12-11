@@ -1,8 +1,8 @@
 # tests/lib/leg-fixtures.sh: the helpers shared by the leg.py suites (p54-9): tests/leg.test.sh (L1-L16),
-# tests/leg-land.test.sh (L17), tests/leg-rank.test.sh (L18), tests/leg-security.test.sh (L19-L21) and
-# tests/leg-followup.test.sh (L1f, p62-8). Sourced by each after its own preamble, which sets root, LEG, RR, TMP, NOW
-# and holders (and the env); this file holds definitions only, so it binds no path and exports nothing at source
-# time. bash 3.2-compatible (macOS).
+# tests/leg-land.test.sh (L17), tests/leg-rank.test.sh (L18), tests/leg-security.test.sh (L19-L21),
+# tests/leg-followup.test.sh (L1f, p62-8) and tests/leg-release.test.sh (L1rel, p65-1). Sourced by each after its own
+# preamble, which sets root, LEG, RR, TMP, NOW and holders (and the env); this file holds definitions only, so it binds
+# no path and exports nothing at source time. bash 3.2-compatible (macOS).
 # No serial chain works in place (ADR 0075 d4): scen's notes carry `chain_copies: []` (COPIES_FM), a vault-only chain's
 # key; cscen's carry none until `leg copies` stamps it; hlog and hclaim hand-write the Legs of a note that stays keyless
 # on purpose, which no begin opens any more.
@@ -102,6 +102,21 @@ rcv() {
   out=$(python3 "$RR" completion-verify --rollout "$T/$RO.md" --tasks-dir "$T" --now "$NOW" "$@" 2>"$TMP/err"); rc=$?
   err=$(cat "$TMP/err")
 }
+
+# cvchain <label> [completion_verifier value] [a frontmatter line] — a one-task chain in $R (its one repo: surface),
+# worked to done in its Chain copy $C and landed
+cvchain() {
+  local fm; R="$S/r"; mkrepo "$R" https://github.com/o/rcv.git; C="$S/chains/r-$RO"; export CWD="$C"
+  fm=$(printf '  - "repo:%s"' "$R"); [ -z "${2:-}" ] || fm="$fm"$'\n'"completion_verifier: $2"
+  [ -z "${3:-}" ] || fm="$fm"$'\n'"$3"
+  EXTRA_FM="$fm"$'\n' mkro '' "t9~cc-r~$R~\`repo:$R\`"; mkt t9
+  CWD="$R" leg copies; git -C "$V" add -A; git -C "$V" commit -qm vault
+  leg begin --cwd "$C"; ok "$rc" 0 "$1: begin"
+  work "$C" t9 c.txt "c $1"
+  leg land; ok "$rc|$(q 'd["lands"][0]["state"]')" "0|landed" "$1: land"
+}
+# commit_files — the vault's last commit as `<status> <path>|` per file, in path order
+commit_files() { git -C "$V" show --name-status --no-renames --format= HEAD | sort -k2 | tr '\t\n' ' |'; }
 
 refuse() {  # refuse <label> [stderr fragment] — begin is exit 1 and writes nothing
   snap; leg begin --cwd "$F"; ok "$rc" 1 "L8: $1 is exit 1"; same "L8: $1"
