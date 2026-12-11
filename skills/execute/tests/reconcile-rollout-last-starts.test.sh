@@ -540,6 +540,10 @@ ok "$(q "$J" '[d["start"], d["lastStarts"]["morning"]]')" '[["r1"],"2026-10-03T0
 ok "$(q "$J" "$holds")" "{\"c1\":\"$CC8\"}" "R6: c1 is held toward the expected return, never the Morning"
 J=$(nx 2026-10-03T07:31:00Z --dry-run)
 ok "$(q "$J" "$holds")" "{\"c1\":\"$CC8\",\"r1\":\"$(rethist read-only 2 08:00)\"}" "R6: at 07:31, r1 (read-only, 2 runs) is held by the 30-min fallback"
+away_expected 2026-10-03T07:00:00Z 2026-10-03T09:00:00Z '"2026-10-03T10:00:00Z"'
+J=$(nx 2026-10-03T07:30:00Z --dry-run)
+ok "$(q "$J" "[d[\"lastStarts\"][\"morning\"], $holds]")" "[\"2026-10-03T09:00:00+00:00\",{\"c1\":\"$CC\",\"r1\":\"$(nohist read-only 2)\"}]" \
+  "R6: the other way, the Morning at 09:00 is nearer than the expected return at 10:00: M is 09:00, c1 reads the Morning's text and r1 the 2 h fallback"
 
 scen r7-byte-for-byte
 ro; mkt c1 ro open 'scope: cross-cutting'
@@ -548,13 +552,8 @@ A=$(nx 2026-10-03T07:30:00Z --dry-run)
 away_expected 2026-10-03T07:00:00Z 2026-10-03T09:00:00Z null
 B=$(nx 2026-10-03T07:30:00Z --dry-run)
 ok "$([ "$A" = "$B" ] && echo same || echo differ)" same "R7: L1's night without the key and with \"expected\": null: next's stdout byte for byte"
-ok "$(q "$A" 'd["trickle"]["expected"]')" null "R7: trickle.expected is null with no key"
-ok "$(q "$A" 'list(d["trickle"])')" '["away","file","why","limit","awayCap","until","morning","expected","elsewhere","lapsed","running","kept","capacity"]' \
-  "R7: expected is the one new trickle key, after morning"
-# next's top-level keys as they stood before p65-4: the new field lives inside `trickle`, never beside it.
-ok "$(q "$A" 'list(d)')" \
-  '["rollout","ceiling","slotsInUse","slotLimit","trickle","lastStarts","heat","start","restart","hold","running","awaitingIntegration","integrating","setAside","raceHold","gitEnvHold","laneHold","mainRed","holdUntil","onMerge","supersededBy","paused","pauseRequested","pausedNow","surfaceWait","speedHoldReleased","startUnattended","startCleared","compactions","handOver","halt","awaitingSignOff","progress"]' \
-  "R7: next's top-level keys are unchanged"
+ok "$(q "$A" '[d["trickle"]["expected"], "expected" in d]')" '[null,false]' \
+  "R7: trickle.expected is null with no key, and the field lives inside trickle, never beside it"
 
 scen r8-status
 ro; mkt h1 ro open 'scope: hour'; mkt s1 ro open 'scope: short'

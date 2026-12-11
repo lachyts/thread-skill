@@ -156,10 +156,11 @@ rollout body, i.e. the `## Queue` table; unlisted tasks after). Status reads the
   question (a gate included) also carries `needsHuman`: that question, normalised; the key is absent otherwise.
   Each also carries `lastStart` (p28-7): on a `queued` row with no `waitingOn`, the `last start: …` reason `next`
   would hold its start on (its kind's usual length, or with no history the fallback, two hours toward the Morning and
-  30 minutes toward an expected return, would run it past M), else null. It is null on every row while the rollout is
-  paused, a pause is requested, `mainRed` stands or a `gitEnvHold` of scope `rollout` stands (those hold every row themselves), and while the last starts do not
-  apply. It reads the row once a Slot frees: a row whose ceiling or Away cap is also full, or one the Heat hold
-  holds (a hot Mac's `slotLimit` is 0), still shows it, though `next` names `ceiling:`, `away cap:` or `heat:`
+  30 minutes toward an expected return off the Morning's hour, would run it past M), else null. It is null on every row
+  while the rollout is paused, a pause is requested, `mainRed` stands or a `gitEnvHold` of scope `rollout` stands
+  (those hold every row themselves), and while the last starts do not apply. It reads the row once a Slot frees: a
+  row whose ceiling or Away cap is also full, or one the Heat hold holds (a hot Mac's `slotLimit` is 0), still shows
+  it, though `next` names `ceiling:`, `away cap:` or `heat:`
   first. An older engine's output has no `lastStart` or `lastStarts` key: the row then reads as a plain queued row.
   Each also carries `weight` (p53-3): on a `queued` row, the task's Weight, `{mem_gb, cores, source, history}`, the
   two numbers from its project and kind's measured peaks once 3 tasks have one, else the repo's `weight_mem_gb` and
@@ -500,8 +501,9 @@ Away state). Not Away: `Trickle: not Away · N <limit> · <running>/<limit> task
 <n> in [[<r>]]…]) · away.json <fresh until <until> | missing: the default | stale: <why>, read as not Away, Trickle
 2 | unreadable: <why>, read as not Away, Trickle 2>`. Away: `Trickle: Away until <until> · the Away cap <awayCap>
 holds (N <limit> by day) · <running>/<awayCap> tasks running on this Mac (…) · away.json fresh`, then ` · the last
-starts hold toward the Morning at <trickle.morning>` when `lastStarts.morning` is set (p28-7), or ` · the last starts
-hold toward the expected return at <HH:MM>` when the HH:MM of `lastStarts.morning` is not `trickle.morning` (p65-4).
+starts hold toward the Morning at <trickle.morning>` when the HH:MM of `lastStarts.morning` is `trickle.morning`
+(p28-7), or ` · the last starts hold toward the expected return at <HH:MM>` when it is set and its HH:MM is not
+`trickle.morning` (p65-4).
 When `running` reaches the cap in force (`limit` not Away, `awayCap` Away) the count adds `: full, new starts wait (a meant wait,
 never stalled)`: a row held on `trickle:` or `away cap:` is the cap at work, never a blocker. The lease (p28-4)
 appends, in this order: `· not counted (lease lapsed): <n> in [[<r>]]…` when `lapsed` is non-empty; `· this lead's

@@ -227,11 +227,11 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      free (int >= 0); settings (as slot-taken)
   away-night         morning (a UTC Z stamp, to the second: M, the Morning the last starts looked toward while Away
                      ran to it). p28-2, the night record (execute away.md § The night record): reconcile-rollout.py
-                     `next` writes one per (rollout, M) on a call off --dry-run while the last starts apply, so a
-                     Reflection counts the nights, zero-hold nights included.
+                     `next` writes one per (rollout, M) on a call off --dry-run while the last starts apply toward
+                     the Morning, so a Reflection counts the nights, zero-hold nights included.
   last-start-held T  morning, scope (the task note's kind, `unscoped` with none), history (int >= 0: the kind's
                      past runs); usualMinutes? (int >= 1: the ceiling of their median, only at 3 runs or more). p28-2:
-                     one per (task, M), for each row a call's final holds hold on `last start:`.
+                     one per (task, M), for each row a call's final holds hold on `last start:` toward the Morning.
   ran-past-morning T morning, slotTakenAt (a UTC Z stamp: the open Slot's first slot-taken ts), scope, history;
                      usualMinutes? (both the kind's reading at the write, so a Reflection tells a fallback overrun
                      from an underestimate). p28-2: one per (task, M), for each task whose Slot was open at a marked

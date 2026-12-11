@@ -1022,10 +1022,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   three past runs, nothing of that kind starts in the last two hours (Chorus
   ADR 0104 d4). They apply only while **Away** runs to the Morning, or
   toward an expected return Chorus writes (`expected`: Lunch's end, Chorus
-  ADR 0128), the nearer first, with a 30-minute fallback there; never to a
-  daytime Away with no expected return. Running tasks finish: a restart, a
-  hand-back or a seeded revise is never held, and the hold never halts the
-  rollout. _Avoid_: curfew, cut-off.
+  ADR 0128), the nearer first, with a 30-minute fallback toward one off the
+  Morning's hour; never to a daytime Away with no expected return. Running
+  tasks finish: a restart, a hand-back or a seeded revise is never held, and
+  the hold never halts the rollout. _Avoid_: curfew, cut-off.
 - **Night record** — per Morning, the **Last starts**' held starts and the
   tasks still running at the Morning, written into each rollout's **Run
   record** and keyed by that Morning, so a **Reflection** can tune the

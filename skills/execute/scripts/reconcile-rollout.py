@@ -9267,7 +9267,7 @@ def cmd_next(args) -> int:
     cap_held = next(("away-cap" if why.startswith(AWAY_CAP_PREFIX) else "trickle" for _, why in holds
                      if why.startswith((TRICKLE_PREFIX, AWAY_CAP_PREFIX))), None)
     # Nor does a row the last starts hold: at the Morning the file reads not Away and the Trickle takes over, and past
-    # the expected return (p65-4) the hold lifts.
+    # the expected return (p65-4) the hold toward it lifts, or moves to the Morning when `until` is the Morning.
     last_start_held = any(why.startswith(LAST_START_PREFIX) for _, why in holds)
     # Nor does a row the Heat hold holds: it could start once the Mac cools.
     heat_held = any(why.startswith(HEAT_PREFIX) for _, why in holds)
