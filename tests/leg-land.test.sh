@@ -3,7 +3,10 @@
 #   L17  leg.py land (ADR 0067 d3, d4): two chains land in turn by merge, each a land merge onto master that keeps
 #        master's first-parent line off the chain (p36-18), a stale --verified asks again (L17a), with
 #        change's own-line WARN (L17k), check_cause's land-merge outside (L17l) and a row with no Verify line (L17n);
-#        a conflict stands and Complete waits, then a hand resolution lands (L17b); a peer's edit or an untracked file
+#        a conflict stands and Complete waits, then a hand resolution is reviewed, re-verified and lands (L17b, and
+#        L17u, p36-19: u1 what counts as one and what its review reads, u2 a fix past a verified one and the cause check
+#        it leaves whole, u3 a review that does not converge, u4 --retire's, u5 the flags and the dry run, u6 two of
+#        them and a lost round); a peer's edit or an untracked file
 #        refuses the ff, never a stash (L17c); --retire removes the copy and deletes its branch with -d, kept on any
 #        refusal with a follow-on (L17d; a gone copy's close-out still lands by a land merge, L17d6); both p36-3
 #        interims retired (L17f; L17e's fresh begin that brings in a
@@ -66,6 +69,19 @@ REFL="close-score: demo-rollout-2026-10-20: recorded t-20261020T100000Z-abc123 (
 ohR() { [ -e "$(git -C "$R" rev-parse --path-format=absolute --git-path ORIG_HEAD)" ] && echo written || echo absent; }
 nohR() { rm -f "$(git -C "$R" rev-parse --path-format=absolute --git-path ORIG_HEAD)"; }
 
+# lreview <copy> <rev> <base> [effort] [status] [disposition] — a land review's doc: review's, plus `base:`
+lreview() {
+  local d; d=$(review "$1" "$2" "${4:-xhigh}" "${5:-consumed}")
+  subst "$d" $'\ndiff_digest:' $'\nbase: '"$3"$'\ndiff_digest:'
+  [ -z "${6:-}" ] || printf '\n## Disposition\n\n%s\n' "$6" >> "$d"
+  echo "$d"
+}
+# handres <copy> <chain> <file> <text> — Land's hand resolution of a conflict on <file>, the pinned subject; $M its sha
+handres() {
+  git -C "$1" merge --no-ff -m "🔀 land: merge master into chain/$2" refs/heads/master >/dev/null 2>&1
+  printf '%s\n' "$4" > "$1/$3"; git -C "$1" add "$3"; git -C "$1" commit -q --no-edit; M=$(git -C "$1" rev-parse HEAD)
+}
+
 # ---- L17a: two chains land in turn, by merge ----
 lscen l17a
 mkro '' "a1~cc-r~$R~\`repo:$R//a1.txt\`"; mkt a1
@@ -119,11 +135,14 @@ ok "$rc|$(q 'd["cause"]')" "0|outside" "L17l: outside passes for b1 once a land 
 unset CWD
 
 # ---- L17b: a conflict leaves the task unlanded, and Complete waits ----
-# bscen <name> — A's a1 (cell a1.txt) and B's b1 (cell b1.txt) both write c.txt; A lands it first
+# bscen <name> [two] — A's a1 (cell a1.txt) and B's b1 (cell b1.txt) both write c.txt; A lands it first (with `two`, B
+# has a second row b2 on b2.txt still open)
 bscen() {
   lscen "$1"
   mkro '' "a1~cc-r~$R~\`repo:$R//a1.txt\`"; mkt a1
-  RO=$RO2; mkro '' "b1~cc-r~$R~\`repo:$R//b1.txt\`"; mkt b1; RO=$RO1
+  RO=$RO2
+  if [ -n "${2:-}" ]; then mkro '' "b1~cc-r~$R~\`repo:$R//b1.txt\`" "b2~cc-r~$R~\`repo:$R//b2.txt\`"; mkt b2
+  else mkro '' "b1~cc-r~$R~\`repo:$R//b1.txt\`"; fi; mkt b1; RO=$RO1
   mkcopies; CWD="$C1" leg begin --cwd "$C1"; RO=$RO2; CWD="$C2" leg begin --cwd "$C2"
   CWD="$C2" work "$C2" b1 c.txt "b's c"; b1sha=$(git -C "$C2" rev-parse HEAD); RO=$RO1
   CWD="$C1" work "$C1" a1 c.txt "a's c"; CWD="$C1" leg land; ok "$rc|$(lands)" "0|landed|None|None" "$1: A lands c.txt first"
@@ -140,11 +159,32 @@ snap; CWD="$C2" leg close --outcome complete --cwd "$C2" --reflection "$REFL"
 ok "$rc" 1 "L17b: Complete refuses while b1 is unlanded"
 has "$err" "[[b1]] is not on master in $R: run leg.py land first (legs.md § Complete's Land first); nothing written" "L17b: … naming the land"
 same "L17b: a refused complete"
-# (b2) the hand resolution: the pinned subject, resolve, add, commit --no-edit, then land again
-git -C "$C2" merge --no-ff -m "🔀 land: merge master into chain/$RO2" refs/heads/master >/dev/null 2>&1
-printf 'a and b\n' > "$C2/c.txt"; git -C "$C2" add c.txt; git -C "$C2" commit -q --no-edit
-CWD="$C2" leg land
-ok "$rc|$(lands)" "0|verify|None|None" "L17b2: after the hand resolution, land asks for the re-verify"
+# (b2) the hand resolution: the pinned subject, resolve, add, commit --no-edit, then land again: no round read it, so land
+# asks for its review before the re-verify (p36-19)
+handres "$C2" "$RO2" c.txt "a and b"
+has "$(git -C "$C2" show --remerge-diff --format= HEAD)" "+a and b" "L17b2: the hand resolution has a remerge-diff"
+CWD="$C2" leg land; h=$(git -C "$C2" rev-parse HEAD); B=$(q 'd["lands"][0]["review"]["base"]')
+ok "$rc|$(lands)|$(q 'd["lands"][0]["tasks"]')|$(q '[d["lands"][0]["review"][k] for k in ("merge", "head", "paths", "fixTask")]')" \
+   "0|review|None|None|['b1']|['$M', '$h', ['c.txt'], 'b1']" "L17b2: land asks for the resolution's review, before any re-verify"
+ok "$(master)|$(fm b1 leg_landed)" "$m0|<none>" "L17b2: … with master unmoved and nothing stamped"
+ok "$(git -C "$C2" diff --name-only "$B..$h")|$(git -C "$C2" diff "$B..$h" | grep -c '^-<<<<<<<')|$(git -C "$C2" diff "$B...$h" >/dev/null 2>&1 && echo ranges || echo none)" \
+   "c.txt|1|none" "L17b2: … its base's diff is the resolution alone, conflict markers on its minus side, and three dots fail"
+CWD="$C2" leg land --verified "$h"
+ok "$rc|$(lands)|$(logn 'land verified:')" "0|review|None|None|0" "L17b2: --verified never stands in for the review: not taken, not logged"
+has "$(q 'd["warns"]')" "WARN: --verified ${h:0:12} not recorded in $R: merge ${M:0:12} waits for its review first" "L17b2: … with a WARN"
+CWD="$C2" leg land --reviewed "$(fm b1 reviewed | tr -d '[]"')" --reviewed "$(lreview "$C2" HEAD "$B" xhigh pending)" \
+  --reviewed "$(lreview "$C2" HEAD "$B" high)" --reviewed "$(lreview "$C2" "$b1sha" "$B")" --reviewed "$(review "$C2" HEAD)" \
+  --reviewed "$(lreview "$C2" HEAD "$B" xhigh consumed '- Blocking, fixed: #3 (a: x)
+- Blocking, open: #1 (b: keeps
+  #7; t::x)')"
+ok "$rc|$(q 'd["lands"][0]["state"]')|$(logn 'land reviewed:')" "0|review|0" "L17b2: no unfitting doc is taken"
+w=$(q 'd["lands"][0]["why"]')
+for x in "head ${b1sha:0:12} does not hold merge ${M:0:12}" "status: 'pending', not consumed" "effort: 'high', not xhigh or max" \
+  "base: None is not merge ${M:0:12}'s review base" "a blocking finding is still open (#1)"; do has "$w" "$x" "L17b2: … why names: $x"; done
+ok "$(grep -o "does not hold merge" <<< "$w" | wc -l | tr -d ' ')" 2 "L17b2: … b1's own task review and a head before the merge both"
+d=$(lreview "$C2" HEAD "$B"); CWD="$C2" leg land --reviewed "$d"
+ok "$rc|$(lands)|$(logn "Leg 1 land reviewed: $R at $M head $h ($d)\$")|$(logn 'land reviewed:')" "0|verify|None|None|1|1" \
+   "L17b2: the resolution's own review is logged, and land asks for the re-verify"
 CWD="$C2" leg land --verified "$(q 'd["lands"][0]["head"]')"
 ok "$rc|$(lands)|$(cat "$R/c.txt")" "0|landed|None|None|a and b" "L17b2: … then lands the resolution"
 CWD="$C2" leg change --task b1
@@ -229,6 +269,190 @@ for fn in ("land_retire", "_retire_land"):
 PY2
 )
 ok "$bad" "" "L17d5: land --retire's source holds no -D, --force or -f"
+unset CWD
+
+# ---- L17u: a hand-resolved merge is reviewed before it lands (p36-19) ----
+# (u1) what counts as a hand resolution, and what its review reads: hand_merges and review_base in-process, every commit
+# made by one fast-import. Each row's paths are what `git diff <base>..<tip>` names, at the same base on a second call.
+git init -q "$TMP/u1"
+out=$(python3 - "$LEG" "$TMP/u1" <<'PY2'
+import importlib.util, subprocess, sys
+leg, top = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("legmod", leg); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.rr, m.sc = m._load("reconcile_rollout", m.RR_SRC), m._load("serial_chains", m.SC_SRC)
+stream, names = [], []
+def c(name, files, *parents):   # a commit whose whole tree is `files`
+    names.append(name)
+    stream.append(f"commit refs/heads/{name}\nmark :{len(names)}\ncommitter t <t@t.invalid> {len(names)} +0000\ndata 1\nx\n"
+                  + "".join(f"{'merge' if i else 'from'} :{names.index(q) + 1}\n" for i, q in enumerate(parents)) + "deleteall\n"
+                  + "".join(f"M 100644 inline {k}\ndata {len(v)}\n{v}\n" for k, v in files.items()))
+    return name
+lines = "".join(f"{i}\n" for i in range(9))
+b = {"c": "0\n", "o": "0\n", "t": "0\n", "e": "0\n", "bin": "\0000", "md": "0\n", "old/1": lines, "old/2": lines + "x\n"}
+new = {("new" + k[3:] if k.startswith("old") else k): v for k, v in b.items()}
+no = lambda d, *ks: {k: v for k, v in d.items() if k not in ks}
+c("b", b)
+p1 = c("p1", {**b, "c": "1\n", "o": "1\n", "t": "1\n"}, "b"); p2 = c("p2", {**b, "c": "2\n", "o": "2\n", "t": "2\n"}, "b")
+mixed = {**b, "c": "1 and 2\n", "o": "1\n", "t": "2\n"}
+c("mixed", {**mixed, "e": "evil\n"}, p1, p2)
+c("later", {**mixed, "e": "evil\n", "c": "later\n", "z": "z\n"}, "mixed")
+q1 = c("q1", {**b, "bin": "\0001", "md": "1\n"}, "b"); q2 = c("q2", no({**b, "bin": "\0002"}, "md"), "b")
+c("kept", {**b, "bin": "\0001", "md": "1\n"}, q1, q2)   # both as ours: the automatic tree already reads so
+r1 = c("r1", new, "b"); r2 = c("r2", {**b, "old/x": "x\n"}, "b")
+c("dropped", new, r1, r2)
+s1 = c("s1", {**b, "c": "1\n"}, "b"); s2 = c("s2", {**b, "o": "2\n"}, "b")
+clean = {**b, "c": "1\n", "o": "2\n"}
+c("side", {**clean, "e": "evil\n"}, s1, s2); d = c("d", {**b, "y": "y\n"}, "b"); c("sidetip", {**clean, "e": "evil\n", "y": "y\n"}, d, "side")
+c("undone", clean, "side")
+c("clean", clean, s1, s2)
+l1 = c("l1", {**b, "docs/reviews/r": "1\n"}, "b"); l2 = c("l2", {**b, "docs/reviews/r": "2\n"}, "b")
+c("ledger", {**b, "docs/reviews/r": "both\n"}, l1, l2)
+c("octopus", clean, "b", s1, s2)
+subprocess.run(["git", "-C", top, "fast-import", "--quiet"], input="".join(stream), text=True, check=True)
+g = lambda *a: subprocess.run(["git", "-C", top, *a], capture_output=True, text=True, check=True).stdout.split()
+sha = lambda n: g("rev-parse", n)[0]
+for name, dm, want in (("mixed", p2, ["c", "e", "o", "t"]), ("later", p2, ["c", "e", "o", "t"]), ("kept", q2, ["bin", "md"]),
+                       ("dropped", r2, ["new/x"]), ("sidetip", d, ["e"]), ("undone", s2, []), ("clean", s2, None), ("ledger", l2, None)):
+    got = m.hand_merges(top, sha(dm), sha(name))
+    if want is None:
+        print(name, got == [])
+        continue
+    base, shown = m.review_base(top, got[0], sha(name))
+    print(name, len(got) == 1 and shown == want and (not want and base is None or m.review_base(top, got[0], sha(name))[0] == base
+                and g("diff", "--name-only", "--no-renames", f"{base}..{name}") == want) or (len(got), got[0]["paths"], shown))
+print(m.land_gate("/P", top, sha(d), sha("octopus"), "master", "chain/x", {}).bad.replace(sha("octopus")[:12], "OCT"))
+PY2
+)
+ok "$out" "mixed True
+later True
+kept True
+dropped True
+sidetip True
+undone True
+clean True
+ledger True
+cannot read the resolution of merge OCT in /P: it has 3 parents; merge chain/x into master by hand" \
+  "L17u1: a hand resolution is every path git would not have merged so, and its review's diff names exactly those"
+
+# (u2) a commit past a verified hand merge needs a Verify of its own, and a review fix under b1's trailer never moves the
+# anchor file-fix checks a cause of b1 against
+bscen l17u2 two; handres "$C2" "$RO2" c.txt "a and b"; hlog "Leg 1 land verified: $R at $M"
+CWD="$C2" leg land; ok "$rc|$(lands)" "0|review|None|None" "L17u2: a verified hand merge still waits for its review"
+d=$(lreview "$C2" HEAD "$(q 'd["lands"][0]["review"]["base"]')"); echo "peer's c" > "$R/c.txt"
+edit="0|stood|the primary's uncommitted edit on c.txt|False"
+CWD="$C2" leg land --reviewed "$d"; ok "$rc|$(lands)" "$edit" "L17u2: control: reviewed, with no fix, its Verify counts: only the peer's edit stands it"
+CWD="$C2" work "$C2" b2 c.txt "b2's c"
+CWD="$C2" leg land; ok "$rc|$(lands)" "$edit" "L17u2: b2's own work on top, its Verify run, asks nothing of b1"
+tcommit "$C2" b1 c.txt "b1's fix"; fix=$(git -C "$C2" rev-parse HEAD)
+CWD="$C2" leg land; h=$(q 'd["lands"][0]["head"]')
+ok "$rc|$(lands)|$(q '[v["task"] for v in d["lands"][0]["verify"]]')" \
+   "0|verify|commits past merge ${M:0:12} have no Verify (${fix:0:12})|None|['b1', 'b2']" "L17u2: a fix on top asks for every unlanded row's Verify"
+while IFS='|' read -r want cause label; do
+  CWD="$C2" leg file-fix --dry-run --target b1 --cause $cause --evidence red; ok "$rc" "$want" "L17u2: b1 red after the fix: --cause $cause $label"
+done <<'ROWS'
+0|outside|passes: the merge came after b1's done
+0|chain --culprit b2|passes: b2 wrote c.txt after b1's done
+1|drift|is refused: c.txt changed since b1's done
+0|own|passes
+ROWS
+ok "$(q 'd["fixes"]')" b1 "L17u2: … and own still charges b1"
+git -C "$R" checkout -q -- c.txt; CWD="$C2" leg land --verified "$h"
+ok "$rc|$(lands)|$(cat "$R/c.txt")|$(logn 'land reviewed:')" "0|landed|None|None|b1's fix|1" "L17u2: … the Verify lands it, its one review logged once"
+# close-outs only: no unlanded row, so no re-verify but for a fix
+for n in 1 2; do
+  pcommit "$C2" c.txt "close-out $n" "📝 docs(thread): close-out"; pcommit "$R" c.txt "peer $n" "a peer's c"; handres "$C2" "$RO2" c.txt "both $n"
+  CWD="$C2" leg land
+  ok "$(lands)|$(q '(d["lands"][0]["tasks"], d["lands"][0]["review"]["fixTask"])')" "review|None|None|([], 'b2')" "L17u2: a close-out's hand merge $n is asked for too"
+  d=$(lreview "$C2" HEAD "$(q 'd["lands"][0]["review"]["base"]')")
+  [ "$n" = 1 ] || { pcommit "$C2" c.txt "fixed" "🐛 fix: the land's review"; fix=$(git -C "$C2" rev-parse HEAD); }
+  CWD="$C2" leg land --reviewed "$d"
+  [ "$n" = 2 ] || ok "$rc|$(lands)|$(cat "$R/c.txt")" "0|landed|None|None|both 1" "L17u2: … reviewed with no fix, it lands"
+done
+ok "$rc|$(lands)|$(q 'd["lands"][0]["verify"]')" \
+   "0|verify|commits past merge ${M:0:12} have no Verify (${fix:0:12})|None|[{'task': None, 'line': None, 'folder': '$C2'}]" \
+   "L17u2: … with a fix, one entry with no task asks for its Verify"
+unset CWD
+
+# (u3) a review that does not converge: one stand, kept across lands with no second round, until Lachy's word
+bscen l17u3; handres "$C2" "$RO2" c.txt "a and b"; CWD="$C2" leg land; L=$(git -C "$C2" rev-parse HEAD); refs=$(git -C "$R" for-each-ref)
+snap; CWD="$C2" leg land --review-open "$L=x"; ok "$rc" 1 "L17u3: --review-open on an ordinary merge is exit 1"; same "L17u3: … and"
+open="review of hand-resolved merge ${M:0:12} did not converge: the 'b' line is still lost"
+CWD="$C2" leg land --review-open "$M=the \"b\" line is still lost"
+ok "$rc|$(lands)|$(git -C "$R" for-each-ref)" "0|stood|$open|False|$refs" "L17u3: --review-open stands the copy and moves no ref"
+ok "$(diff "$TMP/snap" "$T/$RO.md" | grep '^>' | sed 's/^> //')" "- $NOW Leg 1 land review open: $R at $M: the 'b' line is still lost
+- $NOW Leg 1 land stood: $R: $open" "L17u3: … logging exactly its two lines"
+snap; CWD="$C2" leg land; ok "$rc|$(lands)" "0|stood|$open|False" "L17u3: the next land stands on it, asking for no review"
+pcommit "$C2" x.txt x "a further commit"; CWD="$C2" leg land
+ok "$rc|$(lands)|$(q 'd["lands"][0]["review"]["paths"]')" "0|stood|$open|False|['c.txt']" "L17u3: … and so does one after a further commit, its review's range with it"
+d=$(lreview "$C2" HEAD "$(q 'd["lands"][0]["review"]["base"]')" xhigh consumed '- Blocking, open: #2 (b: a lost line; t::x)')
+CWD="$C2" leg land --reviewed "$d"; ok "$(lands)" "stood|$open|False" "L17u3: a doc whose blocking finding is open clears nothing"
+has "$(q 'd["warns"]')" "WARN: --reviewed $d fits no merge that waits for a review: $d: a blocking finding is still open (#2)" "L17u3: … with a WARN naming it"
+same "L17u3: three lands on the same stand"
+CWD="$C2" leg land --accept "$M=keep it as it is"; h=$(git -C "$C2" rev-parse HEAD)
+ok "$rc|$(q 'd["lands"][0]["state"]')|$(logn "Leg 1 land reviewed: $R at $M head $h (accepted: keep it as it is)\$")" "0|verify|1" \
+   "L17u3: Lachy's word clears it, and land asks for the Verify"
+CWD="$C2" leg land --verified "$h"; ok "$rc|$(lands)" "0|landed|None|None" "L17u3: … then lands"
+unset CWD
+
+# (u4) --retire: a close-out's hand resolution keeps the copy until its review, and a fix past it until its Verify; the
+# archived note records nothing, so the last call carries both
+# rscen4 <name> — dscen, then a close-out on b.txt resolved by hand against a peer's; ret [args] — land --retire, its
+# entry's flags in $r and its why in $w
+rscen4() { dscen "$1"; pcommit "$C1" b.txt "close-out b" "📝 docs(thread): close-out"; pcommit "$R" b.txt "peer's b" "a peer's b"; handres "$C1" "$RO1" b.txt "both"; }
+ret() { CWD="$R" leg land --retire "$@"; r=$(q '[(e["landed"], e["removed"], e["branchDeleted"]) for e in d["retired"]]'); w=$(q 'd["retired"][0]["why"]'); }
+rscen4 l17u4; ret; B=$(q 'd["retired"][0]["review"]["base"]')
+ok "$rc|$r|$w" "0|[(False, False, False)]|merge ${M:0:12} resolves b.txt by hand with no review: review it from base $B (legs.md § The task loop's Land), then add --reviewed <doc>" \
+   "L17u4: --retire keeps the copy over an unreviewed hand resolution, saying how to finish"
+has "$(cat "$T/$(q 'd["followup"]').md")" "$w" "L17u4: … and so does its follow-on"
+subst "$A" $'## Leg log\n\n' $'## Leg log\n\n'"- $NOW Leg 1 land review open: $R at $M: lost"$'\n'; cp "$A" "$TMP/snapA"; ret
+ok "$r|$w" "[(False, False, False)]|review of hand-resolved merge ${M:0:12} did not converge: lost; once Lachy answers, add --accept $M=\"<his words>\"" \
+   "L17u4: an open review names --accept"
+d=$(lreview "$C1" HEAD "$B"); pcommit "$C1" b.txt "both, fixed" "🐛 fix: the review's finding"; fix=$(git -C "$C1" rev-parse HEAD); ret --reviewed "$d"
+ok "$r|$w" "[(False, False, False)]|commits past merge ${M:0:12} have no Verify (${fix:0:12}): run the review's reproductions in $C1, then add --verified $fix" \
+   "L17u4: reviewed, a fix past the merge waits for its Verify"
+ret --reviewed "$d" --verified "$fix"
+ok "$r|$w|$(cat "$R/b.txt")" "[(True, True, True)]|None|both, fixed" "L17u4: both in one call finish it"
+cmp -s "$A" "$TMP/snapA"; ok "$?" 0 "L17u4: … the archived note byte-identical throughout"
+rscen4 l17u4g; rm -rf "$C1"; m0=$(master); ret; cmd=${w#run }; cmd=${cmd%% first: *}
+ok "$r|$cmd|$(master)" "[(False, False, False)]|git -C $R worktree add $C1 chain/$RO1|$m0" "L17u4: with the copy gone it names the command that brings it back"
+(eval "$cmd") >/dev/null 2>&1; ret --reviewed "$(lreview "$C1" HEAD "$(q 'd["retired"][0]["review"]["base"]')")"
+ok "$r|$w|$(test -e "$C1" && echo y || echo n)" "[(True, True, True)]|None|n" "L17u4: … which works, and the review there retires both"
+cmp -s "$A" "$TMP/snapA"; ok "$?" 0 "L17u4: … the archived note byte-identical"
+
+# (u6) two hand merges in one range: one review each, oldest first, and a lost round's doc commit breaks no doc
+# rbase <merge> — review_base of one of $C2's hand merges at its HEAD, in-process
+rbase() {
+  python3 - "$LEG" "$C2" "$1" <<'PY2'
+import importlib.util, sys
+leg, top, want = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("legmod", leg); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+m.sc = m._load("serial_chains", m.SC_SRC)
+tip = m.git_out(top, "rev-parse", "HEAD")
+print(m.review_base(top, next(x for x in m.hand_merges(top, "refs/heads/master", tip) if x["merge"] == want), tip)[0])
+PY2
+}
+bscen l17u6; handres "$C2" "$RO2" c.txt "a and b"; M1=$M; pcommit "$R" c.txt "peer's c" "a peer's c"; handres "$C2" "$RO2" c.txt "a, b and peer"
+# (u5) the flags, and --dry-run, on this unreviewed chain
+state() { git -C "$R" for-each-ref; cksum "$T/$RO.md" "$(git -C "$C2" rev-parse --path-format=absolute --git-path index)" "$R/.git/index"; }
+for x in "--red x --reviewed d" "--red x --review-open $M=x" "--review-open $M=x --retire" "--review-open $M=x --verified $M" "--review-open $M" "--accept x=y"; do
+  CWD="$C2" leg land $x; ok "$rc|$out" "2|" "L17u5: land $x is usage"
+done
+was=$(state); CWD="$C2" leg land --dry-run
+ok "$rc|$(q '[d["lands"][0]["plan"]["review"][k] for k in ("merge", "paths", "fixTask")]')|$(state)" "0|['$M1', ['c.txt'], 'b1']|$was" \
+   "L17u5: --dry-run lists the review, and no ref, index or note moves"
+CWD="$C2" leg land; B1=$(q 'd["lands"][0]["review"]["base"]'); B2=$(rbase "$M")
+ok "$(lands)|$(q 'd["lands"][0]["review"]["merge"]')" "review|None|None|$M1" "L17u6: land names the oldest hand merge alone"
+pcommit "$C2" docs/reviews/lost.md lost "📝 docs(review): a lost round"; d=$(lreview "$C2" HEAD "$B1"); echo dirty > "$C2/b.txt"
+CWD="$C2" leg land --reviewed "$d"
+ok "$(lands)|$(logn "land reviewed: $R at $M1 head $(git -C "$C2" rev-parse HEAD) ($d)\$")" "stood|its Chain copy $C2 has uncommitted changes|False|1" \
+   "L17u6: a review read past the lost doc's commit fits, and is logged though the land stands on a dirty copy"
+git -C "$C2" checkout -q -- b.txt; tcommit "$C2" b1 other.txt "a fix"
+d=$(lreview "$C2" HEAD "$B2"); CWD="$C2" leg land --reviewed "$d"; B=$(q 'd["lands"][0]["review"]["base"]')
+ok "$(q 'd["lands"][0]["state"]')|$(q 'd["lands"][0]["review"]["merge"]')|$([ "$B" = "$B2" ] && echo old || echo fresh)" "review|$M|fresh" \
+   "L17u6: then the second alone, from a fresh base, the first never again"
+has "$(q 'd["lands"][0]["why"]')" "$d: base: '$B2' is not merge ${M:0:12}'s review base" "L17u6: control: a doc on its old base is refused, naming it"
+CWD="$C2" leg land --reviewed "$(lreview "$C2" HEAD "$B")"
+ok "$(q 'd["lands"][0]["state"]')|$(logn 'land reviewed: ')|$(logn "land reviewed: $R at $M ")" "verify|2|1" "L17u6: … the fresh one's review is taken: two merges, two reviews"
 unset CWD
 
 # ---- L17t: a land, then --retire, carry the copy's ignored outputs into the primary (p36-13) ----
