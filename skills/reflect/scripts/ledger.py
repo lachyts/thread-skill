@@ -872,9 +872,9 @@ def measure(slug, lines, since, until, is_live):
         rest = subtract(rest, run + intersect(rest, wait_span(su)))
     # ADR 0089: the release step's calls and runs left in the remainder are other/release, before any label
     for t, _n, d in lines:
-        start = _ms(d.get("startedAt")) if d.get("kind") == "release" else None
-        if start is not None and start < t:
-            run = intersect(rest, [(start, t)])
+        began = _ms(d.get("startedAt")) if d.get("kind") == "release" else None   # never `start`, the live span's
+        if began is not None and began < t:
+            run = intersect(rest, [(began, t)])
             m.add("other", "release", run)
             rest = subtract(rest, run)
     # p57-4: the lead's own waits a lead-wait records, over the whole record: their part of the remainder is

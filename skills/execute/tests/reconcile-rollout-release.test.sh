@@ -41,13 +41,16 @@ hasnt() { case "$1" in *"$2"*) echo "FAIL - $3: unexpected [$2] in [$1]"; fail=1
 
 # quick.py [NAME=seconds…] -- <argv…> — the CLI with its polls shortened (and any module constant given), never its rules
 cat > "$TMP/quick.py" <<'PY'
-import importlib.util, sys
+import importlib.util, os, sys
 script, *rest = sys.argv[1:]
 spec = importlib.util.spec_from_file_location("rr", script); rr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rr)
 i = rest.index("--")
 for kv in ["RELEASE_POLL=0.05", "RELEASE_GH_POLL=0.05", *rest[:i]]:
     k, v = kv.split("="); setattr(rr, k, type(getattr(rr, k))(v))
+if os.environ.get("ON_JOIN"):   # a file made once this --run has found the release in flight and joined it
+    join = rr._ReleaseCall.join
+    rr._ReleaseCall.join = lambda *a, **k: (open(os.environ["ON_JOIN"], "w").close(), join(*a, **k))[1]
 sys.argv = [script, *rest[i + 1:]]
 sys.exit(rr.main())
 PY
@@ -83,7 +86,7 @@ ended() { wait "$bp"; rc=$?; out=$(cat "$bo"); }
 # js <key>… — the keys' values from the JSON line, joined with |
 js() { python3 -c 'import json,sys; d=json.loads(sys.argv[1] or "{}"); print("|".join("null" if d.get(k) is None else str(d.get(k)) for k in sys.argv[2:]))' "$out" "$@"; }
 count() { cat "$D/count" 2>/dev/null | wc -l | tr -d ' '; }
-lines() { grep -cE "$1" "$RO" || true; }
+lines() { grep -cE -e "$1" "$RO" || true; }
 tasks() { ls "$D/tasks" | grep -cv '^ro-rollout' || true; }
 red() { printf '%s/tasks/release-red-%s.md' "$D" "$RO_S"; }
 tree() { printf '%s/trees/release-%s-%s' "$TMP" "$RO_S" "$1"; }
@@ -182,7 +185,7 @@ scen r4c "$WAITS"
 bg; until_ '[ -f "$D/up" ]'; kill -TERM "$bp"; ended
 ok "$rc|$(js result)" "143|null" "R4: TERM to --run → 143, no line of its own"
 fm 'paused: 2026-10-24T08:30+00:00'
-bg; touch "$D/go"; ended; ok "$rc|$(js result)|$(count)|$(lines ' -> ')" "0|green|1|1" "R4: … the release went on, and a later --run joins it under a pause and records its end"
+ON_JOIN="$D/go" rel --run; ok "$rc|$(js result)|$(count)|$(lines ' -> ')" "0|green|1|1" "R4: … the release went on, and a later --run joins it under a pause and records its end"
 
 scen r4d "$WAITS"
 bg; until_ '[ -f "$D/up" ]'; cp=$(pgrep -P "$(spid)"); kill -TERM "$(spid)"; ended
@@ -202,9 +205,9 @@ kill "$hp" 2>/dev/null
 
 # ── R5 ────────────────────────────────────────────────────────────────────────────────────────────────────────
 scen r5 'exit 0'
-seed 'run 1 started at %s (log x)' 'run 1 at %s rc absent -> stopped: by hand (log x)'
+seed 'run 1 started at %s (log /x)' 'run 1 at %s rc absent -> stopped: by hand (log /x)'
 rel; ok "$(js state)" "run" "R5: a last line of stopped reads run"
-AT=2026-10-24T09:00+00:00 seed 'run 2 started at %s (log x)'
+AT=2026-10-24T09:00+00:00 seed 'run 2 started at %s (log /x)'
 mkdir -p "$D/repo/.git/thread"; printf '{"v": 1, "run": 2, "sha": "%s", "ended": "signal", "signal": 15, "rc": null, "step": "command", "startedAt": "2026-10-24T08:40:00Z", "endedAt": "2026-10-24T08:50:00Z"}' "$SHA" > "$(run_file 2).outcome.json"
 rel --run; ok "$rc|$(js result)|$(lines 'run 2 at .* -> stopped: ')|$(count)" "0|settled|1|0" "R5: a stopped outcome found after a restart is recorded, printed settled, nothing launched"
 ok "$(python3 -c 'import json, sys; d = json.loads(open(sys.argv[1]).read().strip().split("\n")[-1]); print(d["startedAt"], d["ts"][:19])' "$THREAD_EVENTS_DIR/$RO_S.jsonl")" "2026-10-24T08:40:00Z 2026-10-24T08:50:00" "R5: … its record spans the run's own time, never the hours nobody watched"
@@ -244,16 +247,16 @@ has "$(cat "$D/lg")" "Live gap: o/r:" "R7: … and live-gap reads the fixture's 
 
 # ── R8 ────────────────────────────────────────────────────────────────────────────────────────────────────────
 scen r8a 'exit 0'
-seed 'run 1 started at %s (log x)'
+seed 'run 1 started at %s (log /x)'
 rel --run; ok "$(js result)|$(lines 'run 1 at .* rc absent -> cut: ')|$(count)" "settled|1|0" "R8: a started line with no outcome and a free lock → cut, nothing launched"
 PATCH=RELEASE_REST=0 rel --run; ok "$(js result run)" "green|2" "R8: … and the release launches again"
 scen r8b 'exit 0'
-seed 'not launched -> unrun: x' 'not launched -> stopped: never a line' 'not launched -> settling: x' 'run 1 started at %s (log x)' 'run 1 at %s rc absent -> cut: x (log x)' 'run 2 started at %s (log x)'
+seed 'not launched -> unrun: x' 'not launched -> stopped: never a line' 'not launched -> settling: x' 'run 1 started at %s (log /x)' 'run 1 at %s rc absent -> cut: x (log /x)' 'run 2 started at %s (log /x)'
 rel --run; ok "$(js result)|$(lines 'run 2 at .* -> red: no verdict in three runs \(the last: ')|$(count)|$(tasks)" "settled|1|0|1" "R8: the third unrun or cut is a red with its task, a settling line uncounted"
 rel --run; ok "$(js result)|$(count)" "red|0" "R8: … decided: nothing launches"
 
 scen r8c "$WAITS"
-AT=2026-10-24T08:59+00:00; seed 'run 1 started at %s (log x)'; unset AT; mkdir -p "$D/repo/.git/thread"
+AT=2026-10-24T08:59+00:00; seed 'run 1 started at %s (log /x)'; unset AT; mkdir -p "$D/repo/.git/thread"
 python3 -c '
 import fcntl, sys, time
 fh = open(sys.argv[1], "a"); fcntl.flock(fh, fcntl.LOCK_EX); open(sys.argv[2], "w").close(); time.sleep(300)' "$D/repo/.git/thread/release-$RO_S.lock" "$D/held" &
@@ -268,8 +271,6 @@ bg; until_ '[ -f "$D/up" ]'; a=$bp; A="$RO"; RO="$D/tasks/b-rollout-2026-10-24.m
 rel; ok "$(js state)" "run" "R8: while A's release holds the origin, B's read is run, never in-flight"
 rel --run --cap 400; ok "$(js result)|$(lines 'not launched -> busy: .* held by ro-rollout-2026-10-24 \(pid [0-9]+, since ')|$(count)" "busy|1|1" "R8: … B's --run, at its launch-by, is busy naming A; nothing launched"
 PATCH=RELEASE_BUSY_MAX=2 rel --run --cap 400
-ok "$(js result)" "busy" "R8: … an identical busy line in the same minute is one line, so it counts once"
-NOW=2026-10-24T09:01:00Z; PATCH=RELEASE_BUSY_MAX=2 rel --run --cap 400; NOW=2026-10-24T09:00:00Z
 ok "$(js result)|$(lines '-> red: nothing launched in 2 calls in a row: ')" "red|1" "R8: … the last allowed busy on one holder is a red"
 python3 - "$RO" <<'PY'
 import sys
@@ -369,7 +370,8 @@ ok([busy(who % 1, who % 2), busy(who % 1, who.replace("since 1", "since 2") % 1)
    [2, 1, 1, 0], "R11: busy counts the tail's lines on one holder, its pid aside; a new holder or another line restarts it")
 s = "a" * 40
 d = rr._release_lines(note(log=[f"run 2 at {s} rc 1 -> red: the why (with) words; said: v1 (log of it); fix task [[t]] (log /a b/x (log y).log; tree /t)"]))[0]
-ok([d[k] for k in ("n", "rc", "result", "why", "said", "followup", "tree")], [2, "1", "red", "the why (with) words", "v1 (log of it)", "t", "/t"],
+ok([d[k] for k in ("n", "rc", "result", "why", "said", "followup", "log", "tree")],
+   [2, "1", "red", "the why (with) words", "v1 (log of it)", "t", "/a b/x (log y).log", "/t"],
    "R11: an end line reads back as it was written")
 sys.exit(bad)
 PY

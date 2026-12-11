@@ -1004,7 +1004,7 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
       !form.includes('it runs no completion verify and no release: tasks are still unlanded') ||
       !before(form, "`live-gap`, as above, right before this form's log", '- a `## Completion log`, as above') ||
       !hb7.includes('one waiting on `release: stopped` too, and on `release in flight` once no release `--run` this session launched still runs') ||
-      !waitingB.includes("the release step's (`release in flight` while its `--run` runs, `release: stopped` after a stopped one, §4.5 step 5)") ||
+      !waitingB.includes("the release step's (`release in flight` while a run of it goes on, `release: stopped` after a stopped one, §4.5 step 5)") ||
       !reasonL.includes("and on the release step's wait (§4.5 step 5)") ||
       !pause.includes("the release step's `--run`, whose release, once begun, goes on") ||
       !room.includes('**A release** (§ 4.5 step 5) keeps running: its `--run` is TaskStopped at once') ||

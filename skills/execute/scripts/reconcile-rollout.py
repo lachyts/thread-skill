@@ -22440,7 +22440,7 @@ def _release_lines(note):
         d["n"] = int(d["n"]) if d["n"] else None
         rest = d.pop("rest", None)
         if kind == "end":
-            cut = rest.rfind(" (log ")
+            cut = rest.rfind(" (log /")   # always absolute, so a path or a said line may hold ` (log ` itself
             if cut >= 0 and rest.endswith(")"):
                 d["log"], sep, tree = rest[cut + 6:-1].partition("; tree ")
                 d["tree"], rest = tree if sep else None, rest[:cut]

@@ -10,8 +10,9 @@ Status: accepted. Planned and reviewed over three plan rounds for the vault task
 `animately-app-rollout-2026-12-03` closed 3/3 and printed its banner while four things stood between merged and live: the
 production release, a red post-merge staging run nobody had read, three close-out PRs stuck behind a CI fix that had
 never reached origin, and an owed live check. Lachy had to ask whether the last step should not be putting it live. He
-has since ruled that in that repo a release needs no ask (Animately optimizer ADR 0021), and the repo has one command
-that does it, checks the live site and knows its own way back (`yarn release`).
+has since ruled that in that repo a release needs no ask
+(`~/repos/animately/optimizer/docs/adr/0021-go-live-without-asking.md`), and the repo has one command that does it,
+checks the live site and knows its own way back (`yarn release`).
 
 The engine had no place for such a command: its completion ceremony ended at "merged", and "complete" read as if it
 meant live.
