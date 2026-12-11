@@ -362,8 +362,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
 - **Landing round** — one code round of an own-branch landing's review loop
   at close (ADR 0065 d2): a `/fresh-review code` round over the whole branch,
   numbered in its doc's `round:` from the landing's own chain, 1 to 3, then
-  4 and on only as an **Overtime** review round. Close consumes each one
-  once, in a commit whose `Landing-round:` trailer is what
+  4 and on only as an **Overtime** review round; a landing that is only
+  decision records ends on its one round (ADR 0065 d9). Close consumes each
+  one once, in a commit whose `Landing-round:` trailer is what
   `landing-loop.py count` reads, from the landing's `open` marker on.
   _Avoid_: dev-time round (a `/fresh-review` chain run while the work was
   written, which never counts towards a landing's three).
@@ -380,8 +381,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   one with none, unless it returned its cap or more, which earns one more code
   round first. A landing has three code rounds; one still open on the third
   is fixed until its reproduction passes, with no further review (ADR 0058,
-  ADR 0065). _Avoid_: accepted finding, must-fix, high (the reviewer grades no
-  severity).
+  ADR 0065), and so is one on the one round of a landing that is only decision
+  records (ADR 0065 d9). _Avoid_: accepted finding, must-fix, high (the
+  reviewer grades no severity).
 - **Checker** — fresh-review's confirm step (its ADR 0001): a second fresh
   agent that gives each finding of a round its verdict (`blocking`,
   `unconfirmed`, `filed` or `rejected`) and writes a failing test, its

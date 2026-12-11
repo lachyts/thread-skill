@@ -6,7 +6,9 @@
 # --refresh-in-place's diverged remedy reads); case 76 is the own branch's review-round recorder (ADR 0058 d5); case 79 is the
 # scratch commit (ADR 0078 d3); case 80 is the own branch's queue marker and the landing carrier that reads it (ADR 0078 d2);
 # case 81 is the Green tip (ADR 0084 d1, p54-6: S4 stops at it, S11 never follows, THREAD.md kept as the close-out's,
-# the read's derived budget, O9's refusal). Fixture repos talk to bare "servers" under $tmp/srv
+# the read's derived budget, O9's refusal); case 82 is a decision record's single round (ADR 0065 d9, p66-3: the
+# `chain: decision-record` mark, the path test and its read-only mode `--decision-record`, close's command that asks it).
+# Fixture repos talk to bare "servers" under $tmp/srv
 # through a fake ssh that maps git@github.com:<o>/<r>.git and ssh://git@github.com/<o>/<r>.git there; a fake
 # `gh` (tests/fixtures/land/fake-gh.py) logs every call and serves protection, access, PR list/create/merge,
 # labels, update-branch, the user, PR bodies, hold comments and per-SHA check-runs and status. Every handed
@@ -1117,6 +1119,26 @@ qsetup() {
   ghreset; mkbranch "$n"; own "$@" --; R=$(tip)
   docscommit r1.md "status: pending"; docscommit r1.md "status: consumed"; docsdelete; H=$(tip)
 }
+# bdoc <file> <round> <head> <mode> [<confirm row>…]: a docs/reviews/-only commit of a review doc: front matter
+# (no round: line when <round> is empty; a `chain:` line only when BDOC_CHAIN is set), a findings table, then a
+# `## Confirm` table holding the rows given.
+bdoc() {
+  local f=$1 r=$2 h=$3 m=$4 row; shift 4
+  { printf -- '---\nrepo: %s\nhead: %s\ndiff_digest: abc123\nmode: %s\neffort: xhigh\n' "$W" "$h" "$m"
+    [ -n "$r" ] && printf 'round: %s\n' "$r"
+    [ -n "${BDOC_CHAIN:-}" ] && printf 'chain: %s\n' "$BDOC_CHAIN"
+    printf 'status: consumed\n---\n\n| # | file:line | summary | failure scenario |\n|---|---|---|---|\n'
+    printf '| 1 | src/c.txt:1 | loses the save | killed mid-write |\n\n## Confirm\n\n'
+    printf '| # | clause | origin | trigger | reproduction | verdict |\n|---|---|---|---|---|---|\n'
+    for row in "$@"; do printf '%s\n' "$row"; done
+    printf '\n## Disposition\n\n- Blocking, fixed: #1\n'
+  } > "$tmp/bdoc"
+  docscommit "$f" "$(cat "$tmp/bdoc")"
+}
+# fdone: the round's docs deleted, H the new HEAD.
+fdone() { docsdelete; H=$(tip); }
+# nofix <subjects>: the line for a commit whose trailer names no blocking row of the budget round.
+nofix() { printf '%s\n' "stuck: commits after $(h7 "$R") name no blocking finding of the budget round (Fixes-finding: #<n>): $1"; }
 
 shard_5() {
 echo "== 42. own branch: plain, protected, fresh <B>"
@@ -1854,20 +1876,6 @@ ok "$(rrargs)" "$(want c76l)" "case 76 local origin/master: the stub's argv carr
 
 shard_12() {
 echo "== 77. own branch: --fixed-at-budget, the budget round's fixes, each naming its finding (ADR 0065)"
-# bdoc <file> <round> <head> <mode> [<confirm row>…]: a docs/reviews/-only commit of a review doc: front matter
-# (no round: line when <round> is empty), a findings table, then a `## Confirm` table holding the rows given.
-bdoc() {
-  local f=$1 r=$2 h=$3 m=$4 row; shift 4
-  { printf -- '---\nrepo: %s\nhead: %s\ndiff_digest: abc123\nmode: %s\neffort: xhigh\n' "$W" "$h" "$m"
-    [ -n "$r" ] && printf 'round: %s\n' "$r"
-    printf 'status: consumed\n---\n\n| # | file:line | summary | failure scenario |\n|---|---|---|---|\n'
-    printf '| 1 | src/c.txt:1 | loses the save | killed mid-write |\n\n## Confirm\n\n'
-    printf '| # | clause | origin | trigger | reproduction | verdict |\n|---|---|---|---|---|---|\n'
-    for row in "$@"; do printf '%s\n' "$row"; done
-    printf '\n## Disposition\n\n- Blocking, fixed: #1\n'
-  } > "$tmp/bdoc"
-  docscommit "$f" "$(cat "$tmp/bdoc")"
-}
 # fsetup <name> <round> <mode> <confirm row>…: the own branch pushed by a plain call (PR 1), R its reviewed HEAD, then
 # the round's doc pending (findings only) and with its `## Confirm` table, both docs/reviews/ only.
 fsetup() {
@@ -1885,8 +1893,6 @@ fixwork() {
   git -C "$W" add -A
   if [ -n "$ids" ]; then git -C "$W" commit -qm "🐛 fix: $s" -m "Fixes-finding: $ids"; else git -C "$W" commit -qm "🐛 fix: $s"; fi
 }
-fdone() { docsdelete; H=$(tip); }
-nofix() { printf '%s\n' "stuck: commits after $(h7 "$R") name no blocking finding of the budget round (Fixes-finding: #<n>): $1"; }
 BROW='| 1 | b: loses the save | introduced (abc1234) | ordinary: killed mid-write | tests/repro.test.sh: `bash tests/repro.test.sh` → FAIL: save empty | blocking |'
 B2ROW='| 2 | c: wrong count | introduced | — | tests/count.test.sh: `bash tests/count.test.sh` → FAIL | blocking |'
 FROW='| 1 | none | pre-existing | — | — | filed |'
@@ -2468,6 +2474,104 @@ grec o/c81f "$O"; git --git-dir "$SRV/o/c81f.git" update-ref refs/thread/green "
 own --; ores "case 81f at the Green tip" 0 "pr open https://github.com/o/c81f/pull/1"
 ok "$(tip)" "$(srvref c81f "$OB")" "case 81f: … once the Green tip holds them, it fast-forwards as before"
 }  # end shard_15
+
+# ==== A decision record's single round (ADR 0065 d9) =========================================================
+shard_16() {
+echo "== 82. own branch: a branch of decision records alone lands its corrections after its one marked round"
+DROW='| 1 | e: the record says c.txt holds c1 | introduced (abc1234) | ordinary: read as written | src/c.txt:1 reads `c0`; the record says `c1` | blocking |'
+# dput <subject> <ids> <path>…: one commit adding a line to each path, its message ending with a `Fixes-finding: <ids>`
+# trailer (none when <ids> is empty).
+dput() {
+  local s=$1 ids=$2 p; shift 2
+  for p in "$@"; do mkdir -p "$(dirname "$W/$p")"; echo "$s" >> "$W/$p"; done
+  git -C "$W" add -A
+  if [ -n "$ids" ]; then git -C "$W" commit -qm "📝 docs(adr): $s" -m "Fixes-finding: $ids"; else git -C "$W" commit -qm "📝 docs(adr): $s"; fi
+}
+# dround: the own branch pushed by a plain call, R its reviewed HEAD, then that round's doc: round 1, marked.
+dround() { own --; R=$(tip); BDOC_CHAIN=decision-record bdoc r1.md 1 "$(h7 "$R")" code "$DROW"; }
+# dbranch <name>: mkrepo, with the own branch checked out and nothing on it yet.
+dbranch() { ghreset; mkrepo "$1"; git -C "$W" checkout -q -b "$OB"; }
+# dsetup <name> [<path>…]: a branch holding one record plus the paths given, through its marked round.
+dsetup() { local n=$1; shift; dbranch "$n"; dput "the record" "" docs/adr/0001-x.md "$@"; dround; }
+# dfix <subject> <ids> [<path>…]: the record corrected, plus the paths given, in one commit.
+dfix() { local s=$1 ids=$2; shift 2; dput "$s" "$ids" docs/adr/0001-x.md "$@"; }
+dqueue() { own GH_CHECKS_MAP="$H=pending" -- --queue --reviewed "$R" --fixed-at-budget; }
+# drsay <label> <want>: close's own command for the path test, taken from SKILL.md and run on $W, prints <want>.
+drsay() {
+  { printf "top='%s'\n" "$W"
+    sed -n 's/.*`\(git -C "\$top" diff [^`]*--decision-record --\)`.*/\1/p' "$CLOSE" | sed 's/<default>/master/'; } > "$tmp/run.sh"
+  snip bash; ok "$out" "$2" "$1: close's command"
+}
+# drstuck <label> <subjects> <path>: the marked round is refused for <path>, nothing pushed, and close's command agrees.
+drstuck() {
+  dqueue
+  ores "$1" 1 "stuck: unreviewed commits after $(h7 "$R"): $2 (chain: decision-record, but $OB changes $3)"
+  nopush "$1"; drsay "$1" "not decision-record: $3"
+}
+
+# (a) One claim corrected after the branch's one round: queued, at round 1.
+dsetup c82a; dfix "the claim" "#1"; fdone; dqueue
+ores "case 82 corrected" 0 "queued https://github.com/o/c82a/pull/1"
+has "$err" "land: fixed at the budget: 1 commit(s) after $(h7 "$R") (docs/reviews/r1.md)" "case 82 corrected: names the commit and the doc"
+ok "$(srvref c82a "$OB")" "$H" "case 82 corrected: <B> pushed"
+drsay "case 82 corrected" "decision-record"
+# (l) Close's snippet with budget='1' lands it too.
+osnip; ofill "--queue" "$R" 1; snip bash GH_CHECKS_MAP="$H=pending"
+ores "case 82 snippet" 0 "queued https://github.com/o/c82a/pull/1"
+has "$err" "land: fixed at the budget: 1 commit(s) after $(h7 "$R")" "case 82 snippet: --fixed-at-budget arrived"
+# (c) Without the flag the reviewed-commit guard is unchanged.
+own -- --queue --reviewed "$R"
+ores "case 82 no flag" 1 "stuck: unreviewed commits after $(h7 "$R"): 📝 docs(adr): the claim"
+# (b1) The correction also commits a reproduction file; (b2) the reviewed branch already changed a code file.
+dsetup c82b1; dfix "the claim" "#1" tests/repro.test.sh; fdone
+drstuck "case 82 reproduction file" "📝 docs(adr): the claim" tests/repro.test.sh
+dsetup c82b2 src/c.txt; dfix "the claim" "#1"; fdone
+drstuck "case 82 code before R" "📝 docs(adr): the claim" src/c.txt
+# (d) No chain: line, or another value, is no mark (case 77v holds how FM_AWK reads a quoted one).
+i=0
+for v in "" other; do
+  i=$((i + 1)); dsetup "c82d$i"; BDOC_CHAIN=$v bdoc r1.md 1 "$(h7 "$R")" code "$DROW"; dfix "the claim" "#1"; fdone; dqueue
+  ores "case 82 chain: [$v]" 1 "stuck: --fixed-at-budget: no round-3 code review doc for $(h7 "$R") on $OB"; nopush "case 82 chain: [$v]"
+done
+# (e) A correction still names a blocking row, by case 77's budget_fixed: one naming none is refused.
+dsetup c82e; dfix "the claim" ""; fdone; dqueue
+ores "case 82 no trailer" 1 "$(nofix "📝 docs(adr): the claim")"
+# (f) Close's own top-level close-out paths ride on the branch beside the record; (g) a nested one is code.
+dsetup c82f THREAD.md docs/handoffs/x.md; dfix "the claim" "#1"; fdone; dqueue
+ores "case 82 close-out rides" 0 "queued https://github.com/o/c82f/pull/1"; drsay "case 82 close-out rides" "decision-record"
+dbranch c82g; dput "close-out" "" THREAD.md; dround; dput "nested" "#1" src/THREAD.md; fdone
+drstuck "case 82 nested close-out" "📝 docs(adr): nested" src/THREAD.md
+# (h) A code file renamed into docs/adr/: git's default diff shows only its new path, so both readers pass --no-renames.
+dsetup c82h; git -C "$W" mv src/c.txt docs/adr/0002-y.md; git -C "$W" commit -qm "♻️ refactor: move"; dround
+dfix "the claim" "#1"; fdone
+hasnt "$(git -C "$W" diff --name-only origin/master...HEAD)" src/c.txt "case 82 rename: the fixture is a rename"
+drstuck "case 82 rename" "📝 docs(adr): the claim" src/c.txt
+# (j) Master moves on, then is merged cleanly after the fix: master's own files are not the branch's.
+dsetup c82j; dfix "the claim" "#1"; fdone; srvcommit c82j src/m.txt "master's code"; fetchsrv c82j
+drsay "case 82 behind master" "decision-record"
+git -C "$W" merge -q --no-ff --no-edit origin/master; H=$(tip); dqueue
+ores "case 82 after a merge" 0 "queued https://github.com/o/c82j/pull/1"
+
+echo "== 82k. --decision-record, the path test alone: no repo, no network"
+drec() { land -- --decision-record -- "$@"; }
+LAND_SHELL=$BASH32
+for p in docs/adr/0001-x.md skills/x/docs/adr/0001-y.md "docs/adr/a b.md" docs/adr/README.md docs/design/x.md \
+         docs/superpowers/specs/x.md CONTEXT.md a/CONTEXT.md CONTEXT-MAP.md; do
+  drec "$p"; ok "$rc|$out" "0|decision-record" "case 82k: [$p] is a decision record"
+done
+for p in docs/adr/sub/x.md docs/adr/x.sh docs/adr/.md docs/adr mydocs/adr/x.md docs/design/x.html docs/plans/x.md \
+         MYCONTEXT.md tests/fixtures/docs/adr/x.md tests/CONTEXT.md fixtures/docs/adr/x.md SKILL.md README.md src/c.txt; do
+  drec "$p"; ok "$rc|$out" "1|not decision-record: $p" "case 82k: [$p] is not"
+done
+drec THREAD.md; ok "$rc|$out" "1|not decision-record: no decision record" "case 82k: a close-out path alone is no record"
+drec THREAD.md docs/reviews/r.md; ok "$rc|$out" "1|not decision-record: no decision record" "case 82k: nor beside a review doc"
+drec "docs/adr/a b.md" docs/reviews/r.md THREAD.md docs/handoffs/x.md; ok "$rc|$out" "0|decision-record" "case 82k: a record with review docs and close-out paths"
+drec docs/adr/a.md src/c.txt src/d.txt; ok "$rc|$out" "1|not decision-record: src/c.txt" "case 82k: the first path that is none is named"
+nossh "case 82k"; nogh "case 82k"
+drec; ok "$rc|$out" "2|" "case 82k: no path → usage exit 2, stdout empty"
+LAND_SHELL=bash
+tmpempty "case 82k"
+}  # end shard_16
 
 # ---- run this child's shard -------------------------------------------------------------------------------
 declare -F "shard_$shard" >/dev/null || { echo "FAIL - no shard_$shard"; exit 1; }

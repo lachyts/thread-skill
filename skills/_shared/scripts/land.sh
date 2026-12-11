@@ -8,6 +8,7 @@
 #   land.sh [--slug <s>] [-F <msgfile>] [--commit-only] [--] <repo> [<path>…]
 #   land.sh --origin-slug <repo>      prints <owner>/<name> for a GitHub origin, else exit 4, stdout empty
 #   land.sh --route [--] <repo>       the route a landing would take, read-only (below)
+#   land.sh --decision-record [--] <rel>…   whether a branch's changed paths are only decision records (below)
 #
 # <repo> is any path inside the repo, a directory `git rm -f` just removed included: it resolves through
 # its nearest existing ancestor. Each <path> must be THREAD.md, */THREAD.md, or a file directly under
@@ -98,6 +99,17 @@
 # flag, or a path, with it is a usage error (exit 2, stdout empty). It is opt-in and read only after S3, so every
 # other route is unchanged.
 #
+# Decision-record mode (`--decision-record [--] <rel>…`, read-only; ADR 0065 d9): the path test --fixed-at-budget puts
+# to a marked round (below), for a caller to ask rather than restate (close's § The stop rule, fresh-review). <rel>… is
+# every path a branch changes, repo-relative. A decision record is an ADR (`*.md` directly under a docs/adr/), a design
+# note (`*.md` directly under a docs/design/ or docs/superpowers/specs/) or a glossary (a file named CONTEXT.md or
+# CONTEXT-MAP.md), under any parent but a tests/ or fixtures/ one (decision_record). docs/reviews/ and the top-level
+# close-out paths (closeout_top) ride beside one. It prints one line: `decision-record` (exit 0) when every path is one
+# or rides and at least one is a record, else `not decision-record: <the first other path, or: no decision record>`
+# (exit 1). No path, or a flag before `--`, is a usage error (exit 2, stdout empty). It reads no repo and makes no
+# network call. Feed it `git diff --name-only -z --no-renames origin/<d>...HEAD`, through `xargs -0`: without
+# --no-renames a code file renamed into docs/adr/ shows only its new path, and would pass.
+#
 # Own-branch mode (ADR 0028 §§ 1–3, 5; close's § Land the own branch) lands the session's own branch <B>:
 #
 #   land.sh --own-branch --branch <B> [--queue --reviewed <sha> [--fixed-at-budget] | --hold -F <diagnosis>] [--] <repo>
@@ -152,6 +164,11 @@
 # after <R7> only delete paths, which fixes no blocking finding: <subjects>`. Accepted fixes print `land: fixed at the
 # budget: <N> commit(s) after <R7> (<doc>…)`. With no code commit after R the flag still lets close's own close-out
 # commits ride after R, and changes nothing else.
+# A decision record's round (ADR 0065 d9): a doc that also says `chain: decision-record` is the budget round's at any
+# `round:` 1 or more, while every path <B> changes against origin/<d> passes Decision-record mode's test, read here on
+# the real diff. Everything above then holds for it: each correction's trailer, the path it adds or modifies, and the
+# merges after R. When the test fails and no other doc qualifies, the commits after R are unreviewed: `stuck: unreviewed
+# commits after <R7>: <subjects> (chain: decision-record, but <B> changes <that path, or: no decision record>)`.
 # Merges after R, with the flag or without: each is read by `git show --remerge-diff --name-only` (git 2.36+), which is
 # empty for a clean automatic merge and names every path a resolution made by hand touched (one side taken, an edit,
 # an evil edit). One naming a path outside docs/reviews/ (and, under the flag, outside closeout_top) is `stuck: merges
@@ -261,7 +278,7 @@ git_line() {
 
 result() { printf '%s\n' "$1" > "$LAND_RES"; }
 
-usage() { echo "land: usage: land.sh [--slug <s>] [-F <msgfile>] [--commit-only] [--] <repo> [<path>…] | land.sh --origin-slug <repo> | land.sh --route [--] <repo> | land.sh --own-branch --branch <B> [--queue --reviewed <sha> [--fixed-at-budget] | --hold -F <diagnosis>] [--] <repo>"; exit 2; }
+usage() { echo "land: usage: land.sh [--slug <s>] [-F <msgfile>] [--commit-only] [--] <repo> [<path>…] | land.sh --origin-slug <repo> | land.sh --route [--] <repo> | land.sh --decision-record [--] <rel>… | land.sh --own-branch --branch <B> [--queue --reviewed <sha> [--fixed-at-budget] | --hold -F <diagnosis>] [--] <repo>"; exit 2; }
 
 # phys <path>: PHYS_ANC is the nearest existing directory, physical; PHYS_TAIL the missing rest ('' or
 # /a/b). PHYS is both joined. A `.` or `..` in the missing tail cannot be resolved, so it fails.
@@ -318,6 +335,32 @@ closeout_top() {
     docs/handoffs/?*) case ${1#docs/handoffs/} in */*) return 1 ;; esac; return 0 ;;
   esac
   return 1
+}
+
+# decision_record <rel>: the one test of what a decision record is (the header's Decision-record mode): an ADR, a design
+# note or a glossary, never under a tests/ or fixtures/ directory. The list is closed: an unlisted home is no record.
+decision_record() {
+  local f=${1##*/} dir
+  case /$1 in */tests/*|*/fixtures/*) return 1 ;; esac
+  case $f in CONTEXT.md|CONTEXT-MAP.md) return 0 ;; ?*.md) ;; *) return 1 ;; esac
+  dir=/$1; dir=${dir%/*}
+  case $dir in */docs/adr|*/docs/design|*/docs/superpowers/specs) return 0 ;; esac
+  return 1
+}
+
+# decision_only: stdin's NUL-separated paths hold a decision record, and nothing else but docs/reviews/ and closeout_top
+# paths, which ride. On a miss DR_BAD is the first other path, or empty when there is no record. Give it stdin by a
+# redirection, never a pipe: a pipe's subshell would lose DR_BAD.
+decision_only() {
+  local f any=
+  DR_BAD=
+  while IFS= read -r -d '' f; do
+    case $f in docs/reviews/*) continue ;; esac
+    closeout_top "$f" && continue
+    decision_record "$f" || { DR_BAD=$f; return 1; }
+    any=1
+  done
+  [ -n "$any" ]
 }
 
 # FM_AWK: the one front-matter reader of consumed() and budget_ids, an awk function. fm_kv(<line>) sets FM_K to the
@@ -435,6 +478,13 @@ main() {
     phys "$2"; [ $? = 1 ] && exit 4
     slug=$(origin_slug "$(git -C "$PHYS_ANC" remote get-url origin 2>/dev/null)") || exit 4
     result "$slug"; exit 0
+  fi
+  if [ "${1:-}" = --decision-record ]; then
+    shift
+    case ${1:-} in --) shift ;; -*) usage ;; esac
+    [ $# -ge 1 ] || usage
+    if decision_only < <(printf '%s\0' "$@"); then result decision-record; exit 0; fi
+    result "not decision-record: ${DR_BAD:-no decision record}"; exit 1
   fi
   if [ "${1:-}" = --route ]; then
     shift; [ "${1:-}" = -- ] && shift
@@ -1347,10 +1397,13 @@ own_rounds() {
 # parent left docs/reviews/ as it was never hides <B>'s side) touched whose latest version there says
 # `mode: code`, `round:` 3 or more and a `head:` of 7 or more hex characters that <R> starts with, go to
 # $tmpd/blocking, one bare id (`1`, `A1`) a line, a doc's ids only once the whole doc qualifies; those docs' paths to
-# BUDGET_DOC, space-joined. 1 when none qualifies.
+# BUDGET_DOC, space-joined. A doc at such a head that says `chain: decision-record` qualifies at `round:` 1 or more while
+# decision_only passes on every path <B> changes (awk's DR; a git failure fails it). 1 when none qualifies, with
+# BUDGET_NOTDR set when a marked doc would have but for that test, whose miss is in DR_BAD.
 budget_ids() {
-  local r=$1 p c v
-  BUDGET_DOC=; : > "$tmpd/blocking"
+  local r=$1 p c v rc dr=
+  BUDGET_DOC=; BUDGET_NOTDR=; DR_BAD=; : > "$tmpd/blocking"
+  git diff --name-only -z --no-renames "$od...HEAD" > "$tmpd/brpaths" && decision_only < "$tmpd/brpaths" && dr=1
   while IFS= read -r p; do
     review_doc "$p" || continue
     v=
@@ -1358,7 +1411,7 @@ budget_ids() {
       git cat-file -e "$c:$p" 2>/dev/null && { v=$c; break; }
     done
     [ -n "$v" ] && git show "$v:$p" > "$tmpd/bdoc" 2>/dev/null || continue
-    R=$r awk -v sq="'" "$FM_AWK"'
+    R=$r DR=$dr awk -v sq="'" "$FM_AWK"'
          { sub(/\r$/, "") }
          NR == 1 { if ($0 != "---") { bad = 1; exit } fm = 1; next }
          fm && $0 == "---" { fm = 0; next }
@@ -1371,13 +1424,19 @@ budget_ids() {
                               i = a[2]; gsub(/[ \t`*#]/, "", i)
                               if (c == "blocking" && i ~ /^[A-Za-z0-9]+$/) print i }
          END { h = f["head"]
-               if (bad || fm || f["mode"] != "code" || f["round"] !~ /^[0-9]+$/ || f["round"] + 0 < 3) exit 1
-               if (h !~ /^[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]+$/ || index(ENVIRON["R"], h) != 1) exit 1 }' \
-      "$tmpd/bdoc" > "$tmpd/bids" || continue
+               if (bad || fm || f["mode"] != "code" || f["round"] !~ /^[0-9]+$/) exit 1
+               if (h !~ /^[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]+$/ || index(ENVIRON["R"], h) != 1) exit 1
+               if (f["round"] + 0 >= 3) exit 0
+               if (f["chain"] != "decision-record" || f["round"] + 0 < 1) exit 1
+               if (ENVIRON["DR"] != "1") exit 3 }' \
+      "$tmpd/bdoc" > "$tmpd/bids"; rc=$?
+    [ "$rc" = 3 ] && BUDGET_NOTDR=1
+    [ "$rc" = 0 ] || continue
     cat "$tmpd/bids" >> "$tmpd/blocking"
     BUDGET_DOC="$BUDGET_DOC${BUDGET_DOC:+ }$p"
   done < <(git -c core.quotePath=false log --full-history --no-merges --format= --name-only --no-renames "$r..HEAD" "^$od" -- docs/reviews/ | LC_ALL=C sort -u)
-  [ -n "$BUDGET_DOC" ]
+  [ -n "$BUDGET_DOC" ] || return 1
+  BUDGET_NOTDR=
 }
 
 # budget_fixed <commit>: <commit>'s message carries a `Fixes-finding:` trailer (any case) naming one or more `#<id>`,
@@ -1601,13 +1660,14 @@ EOF
   fi
 
   # ---- O10. --queue: every commit after the reviewed one touches only docs/reviews/, or carries its reproduction
-  # (--fixed-at-budget, the header), and every merge after it resolves nothing by hand ----------------------------
+  # (--fixed-at-budget, the header; a decision record's marked round is the budget's while decision_only passes on <B>,
+  # and its commits read as unreviewed once it does not), and every merge after it resolves nothing by hand ---------
   if [ "$act" = --queue ]; then
     R=$(git rev-parse -q --verify "$rev^{commit}") || own_finish "stuck: reviewed commit $rev not found" 1
     R7=$(printf '%s' "$R" | cut -c1-7)
     git merge-base --is-ancestor "$R" HEAD || own_finish "stuck: reviewed commit $R7 is not on $B" 1
     local c f st bad= del= mrg= code add
-    BUDGET_DOC=
+    BUDGET_DOC=; BUDGET_NOTDR=
     for c in $(git rev-list --no-merges "$R..HEAD" "^$od"); do
       code= add=
       while IFS= read -r -d '' st && IFS= read -r -d '' f; do
@@ -1617,11 +1677,12 @@ EOF
         case $st in A|M|T) add=1 ;; esac
       done < <(git diff-tree --no-commit-id --name-status -r -z --root "$c")
       [ -n "$code" ] || continue
-      if [ -n "$fixed" ]; then
+      if [ -n "$fixed" ] && [ -z "$BUDGET_NOTDR" ]; then
         if [ -z "$BUDGET_DOC" ]; then
-          budget_ids "$R" || own_finish "stuck: --fixed-at-budget: no round-3 code review doc for $R7 on $B" 1
+          budget_ids "$R" || [ -n "$BUDGET_NOTDR" ] \
+            || own_finish "stuck: --fixed-at-budget: no round-3 code review doc for $R7 on $B" 1
         fi
-        if budget_fixed "$c"; then
+        if [ -z "$BUDGET_NOTDR" ] && budget_fixed "$c"; then
           if [ -n "$add" ]; then fixedn=$((fixedn + 1)); else del="$del $c"; fi
           continue
         fi
@@ -1639,7 +1700,9 @@ EOF
         mrg="$mrg $c"; break
       done < "$tmpd/rd"
     done
-    if [ -n "$fixed" ]; then
+    if [ -n "$BUDGET_NOTDR" ]; then
+      own_finish "stuck: unreviewed commits after $R7: $(subjects $bad) (chain: decision-record, but $B changes ${DR_BAD:-no decision record})" 1
+    elif [ -n "$fixed" ]; then
       [ -n "$bad" ] && own_finish "stuck: commits after $R7 name no blocking finding of the budget round (Fixes-finding: #<n>): $(subjects $bad)" 1
       [ -n "$del" ] && own_finish "stuck: commits after $R7 only delete paths, which fixes no blocking finding: $(subjects $del)" 1
     elif [ -n "$bad" ]; then
