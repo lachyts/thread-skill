@@ -6,6 +6,9 @@ Status: accepted. Ruled with Lachy on 2026-10-30 (the grill behind `thread-skill
 run on the repo, and `--resume` also meets another project's rollout in its own clone.)*
 *(Amended by ADR 0066's 2026-11-05 amendment, p37-7: decision 1's stuck chain also stops counting as running for ADR
 0031's primary hold, so it holds nothing on the Primary checkout.)*
+*(Amended by ADR 0067, 2026-11-02, d9 and its Decided for Lachy 13: decision 3's yield rule now sits beside rank, and
+comes first. Whoever released a place still yields it, decided at `begin`; rank orders only fresh contention, such as
+two chains in Chain copies that meet on a code file at claim.)*
 *(Amended by P41-3, 2026-11-09: decision 5's exit 3 is now a **Surface wait**, never a halt: the parallel lead's
 Surface re-check that refuses (exit 3) or goes unanswered (exit 4) writes a surface-wait marker
 (`~/.config/thread/leases/<rollout>.surface-wait.json`), and `next` launches nothing while it stands; only the calls
