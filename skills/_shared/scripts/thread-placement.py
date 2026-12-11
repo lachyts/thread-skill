@@ -29,7 +29,9 @@ below ~/repos/workspaces at depth <= 4, `_shared`, `.claude`, `.git`, `node_modu
 A qualifying repo (ADR 0039 d1) is a main checkout (its `.git` a directory; a linked worktree, a submodule or a
 --separate-git-dir checkout has a `.git` file) one to three directories below ~/repos, outside obsidian, workspaces,
 workspaces' rollout clones (`workspaces-rollout`, `workspaces-<project>-rollout`: WORKSPACES_CLONE), `.claude`, `_archive`,
-`node_modules` and dot-dirs. A note's thread home is its first qualifying `repos:` entry.
+`node_modules` and dot-dirs. A note's thread home is its first qualifying `repos:` entry. `qualifying()` and
+`first_qualifying()` are the one copy of both rules. estate-dispatch.py's `sessions` loads this file for them, and they
+run no git (only `Estate` builds `Git()`).
 
 The thread identity of a repo-tier file f is `<home repo>/<f below its git toplevel>`: the home repo is f's main
 checkout (a linked worktree reads as it) when a live note declares it, else the one declared qualifying repo sharing
@@ -270,6 +272,41 @@ class Git:
         return r.returncode, r.stdout
 
 
+# ---- Qualifying repos -------------------------------------------------------------------------------------------
+
+def qualifying(repos):
+    """Every qualifying repo (ADR 0039 d1) below `repos`, the physical ~/repos: a main checkout one to three directories
+    below it. No git runs."""
+    out, stack = set(), [(repos, 0)] if os.path.isdir(repos) else []
+    while stack:
+        d, depth = stack.pop()
+        try:
+            entries = list(os.scandir(d))
+        except OSError:
+            continue
+        for e in entries:
+            if e.name.startswith(".") or e.name in ("_archive", "node_modules"):
+                continue
+            if depth == 0 and (e.name in ("obsidian", "workspaces") or WORKSPACES_CLONE.match(e.name)):
+                continue
+            try:
+                if not e.is_dir(follow_symlinks=False):
+                    continue
+            except OSError:
+                continue
+            g = os.path.join(e.path, ".git")
+            if os.path.isdir(g) and not os.path.islink(g):
+                out.add(e.path)
+            if depth + 1 < 3:
+                stack.append((e.path, depth + 1))
+    return out
+
+
+def first_qualifying(t, qual):
+    """A note's thread home: its first `repos:` entry in `qual` (qualifying()), or None (and None for no note)."""
+    return next((e for e in t.declared if e in qual), None) if t else None
+
+
 # ---- The estate -------------------------------------------------------------------------------------------------
 
 class Estate:
@@ -304,33 +341,11 @@ class Estate:
     def qual(self):
         """Every qualifying repo (ADR 0039 d1): a main checkout one to three directories below ~/repos."""
         if self._qual is None:
-            out, stack = set(), [(self.repos, 0)] if os.path.isdir(self.repos) else []
-            while stack:
-                d, depth = stack.pop()
-                try:
-                    entries = list(os.scandir(d))
-                except OSError:
-                    continue
-                for e in entries:
-                    if e.name.startswith(".") or e.name in ("_archive", "node_modules"):
-                        continue
-                    if depth == 0 and (e.name in ("obsidian", "workspaces") or WORKSPACES_CLONE.match(e.name)):
-                        continue
-                    try:
-                        if not e.is_dir(follow_symlinks=False):
-                            continue
-                    except OSError:
-                        continue
-                    g = os.path.join(e.path, ".git")
-                    if os.path.isdir(g) and not os.path.islink(g):
-                        out.add(e.path)
-                    if depth + 1 < 3:
-                        stack.append((e.path, depth + 1))
-            self._qual = out
+            self._qual = qualifying(self.repos)
         return self._qual
 
     def first_qual(self, t):
-        return next((e for e in t.declared if e in self.qual), None) if t else None
+        return first_qualifying(t, self.qual)
 
     def declarers(self, repo):
         return sorted(self.by_entry.get(repo, []), key=lambda t: t.rel) if repo else []

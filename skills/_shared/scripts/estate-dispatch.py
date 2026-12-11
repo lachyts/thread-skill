@@ -28,7 +28,7 @@ need none). Called as:
         [--decided SLUG]... [--unparked NOTE]... [--signed SLUG]... [--status SLUG=N]...
         [--rounds FILE --assume-answered] [--vault PATH]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py sessions --plan FILE [--wrote PATH]...
-        [--status SLUG=N]... [--open NAME|NOTE|LABEL]... [--typed TEXT]... [--vault PATH]
+        [--status SLUG=N]... [--open NAME|NOTE|LABEL]... [--typed TEXT]... [--launch-folders PATH] [--vault PATH]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py record --task SLUG|PATH --question Q
         --answer A (--recommended R [--fork F] | --owner priorities|technical [--why W]) [--by orient-all|schedule]
         [--superseding PRIOR] [--today YYYY-MM-DD] [--vault PATH]
@@ -46,7 +46,10 @@ need none). Called as:
 
 Defaults: rounds, plan and sessions take the vault from the scan's (or the plan's) `vault`; record takes
 ~/repos/obsidian and the local date, decided-for-you ~/repos/obsidian and the rank's `today`, rank-stamp the plan's
-`vault`, drop --vault, else the rank's `scan.vault`, else ~/repos/obsidian, and the local date. Only `slices` (its own
+`vault`, drop --vault, else the rank's `scan.vault`, else ~/repos/obsidian, and the local date. sessions takes
+resolve-target's launch-folders file (RT.LAUNCH_FOLDERS_DEFAULT, ~/repos/workspaces/_shared/state/launch-folders.json)
+unless --launch-folders names one; a missing or unreadable one fails only an orient item's launch rung, with its
+reason (below). Only `slices` (its own
 files under --dir), `record` (one task note), `decided-for-you --write` (the task notes it names), `log` (grades.jsonl,
 through run_record), `rank-stamp` (the rollout notes it stamps; never with --dry-run) and `drop` (the task notes it
 drops; never with --dry-run) write; rounds, plan, sessions, preflight and decided-for-you without --write write nothing and are
@@ -85,7 +88,10 @@ PROJECT_ROOT_RE, _shape and _start_unattended, the start stamp's reader; _dep_st
 rule a rollout row waits on); and, for `sessions` and `rank-stamp` only, leg.py (LEG:
 split_cells, LAUNCH_RE, LINK_RE and QUEUE, the serial Queue's row grammar, and launch_line, a Leg's launch line;
 order_key and parse_log, the rank's order, for rank-stamp) and serial-chains.py (SC: read_chain_copies and copy_folder,
-a Chain copy's folder, ADR 0067 d2; read_estate_rank, the stamp's one parser, for rank-stamp); and, for `log` only,
+a Chain copy's folder, ADR 0067 d2; read_estate_rank, the stamp's one parser, for rank-stamp; load_launch_folders and
+resolve_launch, an orient item's launch rung); for `sessions` only when it builds an orient item, thread-placement.py
+(TP: qualifying, first_qualifying, strictly_below and PROJECTS_PRUNE; never its Estate, whose Git() runs git) and RT's
+Index, Home and real; and, for `log` only,
 run_record.py (RRec:
 check, emit, events_dir, normalise_slug, title_key, GRADE_LOG and RESERVED: the Grade log's one writer is run_record
 itself).
@@ -306,8 +312,28 @@ sessions --plan P [--wrote PATH]... [--status SLUG=N]... [--open NAME|NOTE|LABEL
   ticked for its Orient tasks). Its title is `Orient: <link>`. Order: the
   written-note items (in --wrote order), the live execute items by slug, the repair items by slug, the orient items
   last. A title over TITLE_MAX is cut to TITLE_MAX - 1 chars plus "…".
-  Output: {schema, today, items[] {kind (execute | leg | repair | orient), rollout | project, note, title, cwd, alias?,
-  launch?, prompt, tldr, manual, why}, left[] {rollout, action, holds[], why, held?}, unmatched[]}.
+  An orient item's folder (p66-1; orient_folder, the one copy of the rule): its cwd is the first of these rungs that
+  answers, and cwdFrom names which, so it opens in its own project and never in the pass's own folder:
+  1. `home`: the note's thread home, TP.first_qualifying over TP.qualifying(realpath ~/repos), as `thread-placement.py
+     home --project` prints it;
+  2. `projects`: ~/Projects/<Area>/<Project> when it is a directory, <Area> the RT Target's `area` and <Project> its
+     `name`;
+  3. `launch`: the folder its project note's `launch:` alias (RR._scalar; empty or `claude`, case aside, is no alias)
+     opens in, SC.resolve_launch over the launch-folders file (by_alias, then plain_aliases), the item's link its slug;
+  4. `repos`: its first `repos:` entry (realpath'd) strictly below realpath ~/Projects, with no path component below it
+     in TP.PROJECTS_PRUNE, that is a directory.
+  A pick entry whose note is no live project note in RT.Index (archived, done or gone since the plan) reads rung 3
+  alone, from its note as it stands (a missing file has no alias). With none, cwd and cwdFrom are null, manual is
+  true, and notStarted is `no folder: ` then the misses joined by `; `, in rung order: `home: no qualifying repo`;
+  `projects: ~/Projects/<Area>/<Project> missing` (the path in tilde form) or `projects: no area`; `launch: no alias`
+  or `launch: ` then resolve_launch's refusal line; `repos: no declared folder below ~/Projects`; for a note that is
+  not live, `<note> is not a live project note` in place of the home, projects and repos misses (`no folder:
+  Work/Projects/X.md is not a live project note; launch: no alias`). orient-all § 7 step 3 never starts such an item.
+  thread-placement.py, RT.Index and the launch-folders file are read only when an orient item is built.
+  Output: {schema, today, items[] {kind (execute | leg | repair | orient), rollout | project, note, title, cwd,
+  cwdFrom? (orient items), alias?, launch?, prompt, tldr, manual, notStarted? (an orient item with no cwd), why},
+  left[] {rollout, action, holds[], why, held?}, unmatched[]}. A repair item with no Project root is manual, as an
+  execute item is.
 
 log --rank R --scan S [--model ID] [--effort E] [--dry-run]: the pass's grades into the Grade log (p25-4; CONTEXT.md
   **Grade log**), at orient-all § 2 step 7 (never on a dry run) and at schedule § 1.5 on every run that grades (all but
@@ -520,6 +546,7 @@ ESTATE_RANK_PY = os.path.join(HERE, "estate-rank.py")
 LEG_PY = os.path.join(SKILLS, "execute", "scripts", "leg.py")
 SERIAL_CHAINS_PY = os.path.join(HERE, "serial-chains.py")
 RUN_RECORD_PY = os.path.join(HERE, "run_record.py")
+THREAD_PLACEMENT_PY = os.path.join(HERE, "thread-placement.py")
 
 SCHEMA = 1
 RANK_SCHEMA = 1
@@ -2063,6 +2090,45 @@ def queue_row1(M, note):
     return None, None
 
 
+def orient_folder(M, TP, index, home, qual, vault, entry, lf):
+    """(cwd, cwdFrom, notStarted) for an opened pick entry's orient item: the header's Orient items rungs, the first that
+    answers; with none, (None, None, the `no folder: ` line). `lf` is (load_launch_folders' data, its path, its error)."""
+    rel = entry["note"]
+    link = entry.get("link") if isinstance(entry.get("link"), str) else entry["name"]
+    t = index.by_rel.get(rel.replace("/", os.sep))  # None: not a live project note (archived, done, gone)
+    misses = []
+    if t is not None:
+        repo = TP.first_qualifying(t, qual)
+        if repo:
+            return repo, "home", None
+        misses.append("home: no qualifying repo")
+        if t.area:
+            folder = os.path.join(home.projects, t.area, t.name)
+            if os.path.isdir(folder):
+                return folder, "projects", None
+            misses.append("projects: %s missing" % home.tilde(folder))
+        else:
+            misses.append("projects: no area")
+    else:
+        misses.append("%s is not a live project note" % rel)
+    alias = M.RR._scalar(vault.note(rel).get("launch"))
+    if not alias or alias.lower() == "claude":
+        misses.append("launch: no alias")
+    else:
+        folder, why = M.SC.resolve_launch(link, alias, *lf)
+        if folder:
+            return folder, "launch", None
+        misses.append("launch: %s" % why)
+    if t is not None:
+        projects = M.RT.real(home.projects)
+        for d in t.declared:
+            pruned = set(os.path.relpath(d, projects).split(os.sep)) & TP.PROJECTS_PRUNE
+            if TP.strictly_below(d, projects) and not pruned and os.path.isdir(d):
+                return d, "repos", None
+        misses.append("repos: no declared folder below ~/Projects")
+    return None, None, "no folder: " + "; ".join(misses)
+
+
 def cmd_sessions(args):
     plan = read_json(args.plan, "plan", PLAN_SCHEMA)
     for key in ("rollouts", "orient", "schedule", "pick"):
@@ -2174,7 +2240,7 @@ def cmd_sessions(args):
                             "title": titled("Repair: %s" % slug), "cwd": root, "prompt": "/thread:repair [[%s]]" % slug,
                             "tldr": "Asks a live rollout's pending sign-offs, held for its project's own session."
                             if only else "Sorts out a live rollout that status says needs repair.",
-                            "manual": False, "why": why})
+                            "manual": root is None, "why": why})
         else:
             left.append({"rollout": slug, "action": n, "holds": r.get("holds") or [], "why": why})
     orients = []
@@ -2185,10 +2251,17 @@ def cmd_sessions(args):
             prel, why = vault.resolve_project(link, link=True)
             if prel:
                 projects.setdefault(prel.replace(os.sep, "/"), []).append(os.path.basename(full)[:-3])
-    for e in pick:  # only the projects ticked on the pick list, in its order
-        if e["note"] not in opened or not isinstance(e.get("name"), str):
-            continue
+    picked = [e for e in pick if e["note"] in opened and isinstance(e.get("name"), str)]
+    if picked:  # the folder rungs' readers, only when an orient item is built
+        TP = load("thread_placement", THREAD_PLACEMENT_PY)
+        home = M.RT.Home()
+        index = M.RT.Index(vault)
+        qual = TP.qualifying(M.RT.real(os.path.join(home.root, "repos")))
+        lf_path = os.path.expanduser(args.launch_folders or M.RT.LAUNCH_FOLDERS_DEFAULT)
+        lf, lf_err = M.SC.load_launch_folders(lf_path)
+    for e in picked:  # only the projects ticked on the pick list, in its order
         link = e.get("link") if isinstance(e.get("link"), str) else e["name"]
+        cwd, cwd_from, not_started = orient_folder(M, TP, index, home, qual, vault, e, (lf, lf_path, lf_err))
         lines = ["/thread:orient [[%s]]" % link]
         for slug in projects.get(e["note"], []):
             lines.append("orient-all wrote [[%s]] for this project on %s and is starting its execute; leave that "
@@ -2201,11 +2274,14 @@ def cmd_sessions(args):
             lines.append(PICK_LINE.format(date=today, counts=counts_text(e)))
         else:
             lines.append(PICK_LINE_SMALL.format(date=today, orient=plural(e.get("orient") or 0, "Orient task")))
-        orients.append({"kind": "orient", "project": e["name"], "note": e["note"],
-                        "title": titled("Orient: %s" % link), "prompt": "\n".join(lines),
-                        "tldr": "Orients this project in its own session: ticked on the pick list, it asks its own "
-                                "decisions and schedules its own rollout.",
-                        "manual": False, "why": "ticked on the pick list"})
+        item = {"kind": "orient", "project": e["name"], "note": e["note"], "title": titled("Orient: %s" % link),
+                "cwd": cwd, "cwdFrom": cwd_from, "prompt": "\n".join(lines),
+                "tldr": "Orients this project in its own session: ticked on the pick list, it asks its own decisions "
+                        "and schedules its own rollout.",
+                "manual": cwd is None, "why": "ticked on the pick list"}
+        if cwd is None:
+            item["notStarted"] = not_started
+        orients.append(item)
     emit({"schema": SCHEMA, "today": today, "items": items + executes + repairs + orients, "left": left,
           "unmatched": unmatched})
 
@@ -3256,6 +3332,7 @@ def parse(argv):
     se.add_argument("--status", action="append", default=[])
     se.add_argument("--open", action="append", default=[])
     se.add_argument("--typed", action="append", default=[])
+    se.add_argument("--launch-folders")
     se.add_argument("--vault")
     rc = sub.add_parser("record", allow_abbrev=False)
     rc.add_argument("--task", required=True)
