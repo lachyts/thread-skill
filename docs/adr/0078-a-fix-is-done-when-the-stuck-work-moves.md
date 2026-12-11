@@ -1,7 +1,7 @@
 # 0078 — A fix is done when the stuck work moves, and nothing it needs rests on one session
 
 Date: 2026-11-09
-Status: proposed; d6 built by p45-6; d2 amended 2026-11-29 by p47-20. Grilled with Lachy on 2026-11-09 (`/grill-with-docs`, thread-skill session), after an audit of why
+Status: proposed; d6 built by p45-6; d2 amended 2026-11-29 by p47-20, and Decided 14 added 2026-12-11 by p47-21. Grilled with Lachy on 2026-11-09 (`/grill-with-docs`, thread-skill session), after an audit of why
 the Waiting list work (ADR 0076) and its fixes did not turn out as he expected. Sharpens the **Landing** ADR 0028 promises
 ("agents own it end to end"), amends ADR 0066 (a diverged Primary checkout is repaired, not only recorded) and ADR 0067
 d7 (a second schedule for a running rollout joins its queue).
@@ -153,3 +153,10 @@ a Leg session whose Leg has closed, never opened, or lost its chain copy is arch
     with no `rollout:`, the carrier sets the task to `dropped`, with a Carrier log line saying why. A task already
     scheduled or in progress is left to land. (technical: nothing else retires it, and orient would otherwise spend a
     rollout on it)
+14. A close-out never waits for a check that will not come. When its head has no check for an hour though its base has
+    some (a nightly scan on the base, or CI whose paths skip docs), the carrier reads it as it reads a repo with no CI,
+    and merges it once GitHub reads the PR clean. A required check that never reported keeps it blocked, so nothing
+    required is skipped. Only when every file it changes is one a close-out may change: a code commit stranded under a
+    close-out keeps it waiting, and an own branch is never read so. Where the repo refuses merge commits, a close-out
+    merges by squash, else by rebase. (technical, 2026-12-11, p47-21: Animately/compression-engine#149 sat a month with
+    no check on its head and nightly checks on its base, in a repo that allows no merge commit)
