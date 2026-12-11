@@ -199,9 +199,10 @@ moved by no rollout key, or, when `short` is count, that capacity_max held it an
 (p57-5): `next` tests the count first, and a `bound: count` marker carries `fits`, whether the held row's Weight fit the
 budget all the same, so the record shows room when it fit for most of the count's held time (_count_room, The budget
 below) and else shows no green Mac and a raise is Lachy's; last-start-bound (p28-7: the same rule over hold-last-start
-at LAST_START_BOUND, the last starts holding starts toward the Morning: flagged that no rollout key moves it, the night
-record's `nights` reading their fallback, and Throughput flagged as read under the last starts; a call holding rows on
-both the Away cap and the last starts records hold-away-cap, so it reads trickle-bound, which is checked first);
+at LAST_START_BOUND, the last starts holding starts toward the Morning or an expected return (p65-4): flagged that no
+rollout key moves it, the night record's `nights` reading the Morning's holds and their fallback (an expected return's
+hold writes no night line), and Throughput flagged as read under the last starts; a call holding rows on both the Away
+cap and the last starts records hold-away-cap, so it reads trickle-bound, which is checked first);
 dependency-bound (idle >= DEPENDENCY_IDLE of Slot capacity, dependency plus solo the largest reason); else none-clear.
 
 The stuck lane (p57-3; stuck_lane(), part of Binding, and this paragraph the one copy of its rule). LANE_ONLY_CAP cuts
@@ -530,14 +531,15 @@ MAC_HOLDS = {
     "hold-trickle": ("hold-trickle", "a row waits on the Trickle, the Mac-wide cap by day: a meant wait, not Lachy's"),
     "hold-away-cap": ("hold-away-cap", "the Away cap holds it while Away (ADR 0049)"),
     "hold-heat": ("hold-heat", "the Heat hold: the Mac is too hot to start anything (estate ADR 0009 d5)"),
-    "hold-last-start": ("hold-last-start", "the last starts hold a start that would run past the Morning (Chorus ADR "
-                                           "0104 d4): a meant wait, not Lachy's"),
+    "hold-last-start": ("hold-last-start", "the last starts hold a start that would run past the Morning or an expected "
+                                           "return (Chorus ADR 0104 d4, 0128): a meant wait, not Lachy's"),
     "hold-quota": ("hold-quota", "the quota hold: the lead's Login is inside its line while the Capacity is in force "
                                  "(ADR 0067 d8): a meant wait, not Lachy's"),
 }
 # The Mac-wide holds that bind as trickle-bound (the one Mac-wide cap, its value by Away state); Heat is transient.
 CAP_HOLDS = ("hold-trickle", "hold-away-cap")
-# The Mac-wide hold that binds as last-start-bound (p28-7): the last starts, toward the Morning.
+# The Mac-wide hold that binds as last-start-bound (p28-7): the last starts, toward the Morning or an expected return
+# (p65-4).
 LAST_START_HOLDS = ("hold-last-start",)
 HOLD_WHY = {"merge": "a merge hold with no Slot open (a --gated or exit-7 hold: a wait on Lachy)",
             "race": "a RACE hold with no Slot open (an undecided RACE or its re-verify: a wait on Lachy)",
@@ -2538,15 +2540,17 @@ class Score:
 
     def _last_start_bound(self):
         """The last-start-bound rule (the header's Binding, p28-7) over LAST_START_HOLDS at LAST_START_BOUND
-        (_mac_bound), or None: the last starts held starts toward the Morning for most of the run."""
+        (_mac_bound), or None: the last starts held starts toward the Morning or an expected return (p65-4) for most
+        of the run."""
         hit = self._mac_bound(LAST_START_HOLDS, LAST_START_BOUND)
         if hit is None:
             return None
         share, held, no_slot = hit
         self.flag("last-start-bound: no rollout key moves this (the last starts hold starts that would run past the "
-                  "Morning; the night record, `nights`, reads their fallback)")
+                  "Morning or an expected return; the night record, `nights`, reads only the Morning's holds and their "
+                  "fallback)")
         self.flag("throughput: read under the last starts (last-start-bound): merges per running hour at the starts "
-                  "the Morning allowed, not at the ceiling %s" % self.slot_metrics["ceiling"])
+                  "the Morning or an expected return allowed, not at the ceiling %s" % self.slot_metrics["ceiling"])
         return {"constraint": "last-start-bound",
                 "why": "the last starts kept Slots free %d%% of the time (running time plus %g h with no Slot open; "
                        "Slot time they held: %g h)"

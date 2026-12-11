@@ -975,7 +975,7 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
     !tr6.includes('A `last start:` hold (*The last starts*) ends the turn `waiting` too') ||
     !tr6.includes('`reason="last start: held until the Morning at <trickle.morning>"`') ||
     !hbPara.includes("It covers a last-starts wait's `waiting` turn (§4.5 step 1.6) too.") ||
-    !hb7.includes('A `last start:` reason is no hold either (the Morning may have come)') ||
+    !hb7.includes('A `last start:` reason is no hold either (the Morning or the expected return may have come)') ||
     !waitingB.includes('or `next` holds a task on the last starts (§4.5 step 1.6)') ||
     !waitingB.includes("a last-starts wait's (`last start: …`)") ||
     !s6all.includes('and on a last-starts wait (§4.5 step 1.6)') ||
@@ -1876,7 +1876,7 @@ test('control: § 4.5 without the last starts at any one site fails last-starts'
     'last-starts', 'no last-starts wait in step 1.6')
   only(sk('`reason="last start: held until the Morning at <trickle.morning>"`', '`reason="last start"`'), 'last-starts', 'no last-starts reason=')
   only(sk(" It covers a last-starts wait's `waiting` turn (§4.5 step 1.6) too.", ''), 'last-starts', 'heartbeat paragraph without it')
-  only(sk(' A `last start:` reason is no hold either (the Morning may have come), so this clause re-enters on it too.', ''),
+  only(sk(' A `last start:` reason is no hold either (the Morning or the expected return may have come), so this clause re-enters on it too.', ''),
     'last-starts', 'clause (7) without it')
   only(sk(', or `next` holds a task on the last starts (§4.5 step 1.6)', ''), 'last-starts', "§ 6's waiting bullet without it")
   only(sk(", a last-starts wait's (`last start: …`)", ''), 'last-starts', "§ 6's reason forms without it")

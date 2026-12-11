@@ -686,7 +686,7 @@ test('last-start-bound: no-Slot-open time the last starts held scores as hold-la
   assert.equal(out.slots.idleHours['hold-last-start'], 12, '3 free Slots x 4 running h')
   assert.equal(out.binding.constraint, 'last-start-bound')
   assert.equal(out.binding.why, 'the last starts kept Slots free 100% of the time (running time plus 1 h with no Slot open; Slot time they held: 16 h)')
-  assert.ok(has(out.flags, /^last-start-bound: no rollout key moves this \(the last starts hold starts that would run past the Morning; the night record, `nights`, reads their fallback\)$/))
+  assert.ok(has(out.flags, /^last-start-bound: no rollout key moves this \(the last starts hold starts that would run past the Morning or an expected return; the night record, `nights`, reads only the Morning's holds and their fallback\)$/))
   assert.ok(has(out.flags, /^throughput: read under the last starts \(last-start-bound\): .* not at the ceiling 4$/))
   assert.ok(!has(out.flags, /^trickle-bound/))
   assert.deepEqual(out.proposals, [], 'no slot-bound raise')
