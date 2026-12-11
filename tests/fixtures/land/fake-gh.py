@@ -7,6 +7,7 @@ created PR's body in body.txt, the runs a rerun asked for in reruns.txt).
 Behaviour per call is chosen by environment variables (default in brackets):
   GH_ACCESS  [true]  true | false | null | empty | 404 | hang        GET repos/<o>/<r>
   GH_AUTOMERGE [true] true | false                                   GET repos/<o>/<r> without --jq: allow_auto_merge
+  GH_METHODS [merge,squash,rebase]  the merge methods the repo allows: its allow_* fields without --jq, and PUT merge
   GH_PROT    [true]  true | false | 404 | hang | holdout             GET repos/<o>/<r>/branches/<b>
   GH_CREATE  [ok]    ok | fail | hang-after-create                   POST repos/<o>/<r>/pulls
   GH_LABELS  [ok]    ok | 404-then-ok | 404 | hang                   POST …/issues/<n>/labels
@@ -239,6 +240,7 @@ if method != "GET":
 parts = ep.split("?")[0].split("/")
 owner, name, rest = parts[1], parts[2], parts[3:]
 SLUG = owner + "/" + name
+METHODS = E("GH_METHODS", "merge,squash,rebase").split(",")
 GIT_DIR = os.path.join(E("SRV", ""), owner, name + ".git")
 
 
@@ -467,7 +469,8 @@ if method == "GET" and not rest:
     else:
         perms = {} if mode == "empty" else {"push": {"true": True, "false": False}.get(mode)}
         print(json.dumps({"full_name": SLUG, "allow_auto_merge": E("GH_AUTOMERGE", "true") == "true",
-                          "permissions": perms}))
+                          "allow_merge_commit": "merge" in METHODS, "allow_squash_merge": "squash" in METHODS,
+                          "allow_rebase_merge": "rebase" in METHODS, "permissions": perms}))
     sys.exit(0)
 
 if method == "GET" and rest[:1] == ["branches"]:
@@ -530,6 +533,16 @@ if method == "GET" and rest[:1] == ["pulls"] and len(rest) == 2:
     }))
     sys.exit(0)
 
+if method == "GET" and rest[:1] == ["pulls"] and rest[2:] == ["files"]:
+    p = find_pr(int(rest[1]))
+    if not p:
+        die("gh: Not Found (HTTP 404)")
+    names = srvgit("diff", "--no-renames", "--name-status",
+                   "refs/heads/%s...%s" % (p.get("base") or "master", head_sha(p))).stdout.splitlines()
+    print(json.dumps([{"filename": x.split("\t")[1],
+                       "status": {"A": "added", "D": "removed"}.get(x[0], "modified")} for x in names]))
+    sys.exit(0)
+
 if method == "PUT" and rest[:1] == ["pulls"] and rest[2:] == ["merge"]:
     if E("GH_PUTMERGE", "ok") == "fail":
         die("gh: Base branch was modified. Review and try the merge again. (HTTP 405)")
@@ -539,6 +552,8 @@ if method == "PUT" and rest[:1] == ["pulls"] and rest[2:] == ["merge"]:
         die("gh: Not Found (HTTP 404)")
     if fields.get("sha") and fields["sha"] != head_sha(p):
         die("gh: Head branch was modified. Review and try the merge again. (HTTP 409)")
+    if fields.get("merge_method", "merge") not in METHODS:
+        die("gh: Merge commits are not allowed on this repository. (HTTP 405)")
     setpr(n, state="MERGED")
     print(json.dumps({"merged": True, "sha": head_sha(p)}))
     sys.exit(0)

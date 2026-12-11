@@ -12,6 +12,7 @@
 #   C16 marker · C17 --dry-run · C18 skipped PRs
 #   C19 C19b C19c C19d C19e C19f C19g C19h C19i the fix task: filed once, noted, covered, read failures, the note lock
 #   C20 C20b C20c C21 C22 a close-out's real red against its base, the hold, (d), the drop
+#   C23 a close-out no check ever reports on, in a repo whose base has checks
 # The cases are grouped into shard_<n>() functions, each self-contained; run bare, this script starts one child per shard
 # (`--shard <n>`), all at once, each with its own temp dir, then prints their output in shard order. Hermetic: HOME,
 # XDG_STATE_HOME, TMPDIR, the global git config and the landing register are temp; the caller's GIT_DIR & co. are unset,
@@ -1036,6 +1037,31 @@ carrier GH_CHECKS=pending -- --vault "$V"
 ok "$(lines "$S" 'the PR merged: nothing left for this landing; dropped: nothing is left for it to fix')|$(lines "$S" '^status: dropped$')|$(keys | tr ' ' '\n' | grep -c "^o/r22#")" \
   "1|1|0" "C22 (ii): merged while its task is open and unscheduled: retired (status: dropped), the entry gone"
 }  # end shard_8
+
+shard_9() {
+echo "== C23. no check on a close-out's head, though its base has some: read as none after an hour, then merged"
+# The compression-engine#149 shape: nightly checks on master, none on the PR, no required check, no merge commits.
+reset; MAP=
+bare() { repo "$1"; MAP="$MAP${MAP:+,}$(srvsha "$1" master)=pass"; }   # bare <repo>: checks on its master, none elsewhere
+bare r23a; put "$(cb r23a)" THREAD.md "- a"; Ha=$C; pr r23a "$(cb r23a)"; Na=$N
+bare r23b; put "$(cb r23b)" a.txt "code"; pr r23b "$(cb r23b)"; Nb=$N
+bare r23c; put "$(cb r23c)" THREAD.md "- c"; pr r23c "$(cb r23c)"; Nc=$N
+bare r23d; put feat/d THREAD.md "- d"; pr r23d feat/d; Nd=$N; mark r23d "$Nd" "$C"
+bare r23e; put "$(cb r23e)" THREAD.md "- e"; pr r23e "$(cb r23e)" 'mergeableState="blocked"'; Ne=$N
+BARE=(GH_AUTOMERGE=false GH_METHODS=squash,rebase "GH_CHECKS_MAP=$MAP")
+carrier "${BARE[@]}"
+ok "$(ef "o/r23a#$Na" outcome)" "auto-merge is off on o/r23a; waiting for its checks" "C23: first seen with no check: it waits, CI may not have registered yet"
+carrier "${BARE[@]}"; W="$tmp/w/r23c"; put "$(cb r23c)" THREAD.md "- c2"; carrier "${BARE[@]}"
+ok "$(writes | grep -c .)|$(prstate "$Na")" "0|OPEN" "C23: … and still does 40 minutes on"
+carrier "${BARE[@]}"
+has "$(writes)" "api --method PUT repos/o/r23a/pulls/$Na/merge -f merge_method=squash -f sha=$Ha" "C23: an hour on: merged, by a method the repo allows"
+ok "$(prstate "$Na")|$(keys | tr ' ' '\n' | grep -c '^o/r23a#')" "MERGED|0" "C23: … and its entry dropped"
+ok "$(writes | grep -c .)" 1 "C23: … the only write of the pass"
+has "$(ef "o/r23b#$Nb" outcome)" "waiting for its checks; none has reported, and a.txt is no close-out path" "C23 (b): a close/ branch that carries code keeps waiting, said why"
+ok "$(ef "o/r23c#$Nc" outcome)" "auto-merge is off on o/r23c; waiting for its checks" "C23 (c): a new head starts the hour again"
+ok "$(ef "o/r23d#$Nd" kind)|$(ef "o/r23d#$Nd" outcome)" "own-marked|waiting for its checks" "C23 (d): an own branch is never read so"
+has "$(ef "o/r23e#$Ne" outcome)" "waiting (mergeable_state blocked, checks none)" "C23 (e): a required check that never reported (GitHub reads blocked): not merged"
+}  # end shard_9
 
 # ---- run this child's shard -------------------------------------------------------------------------------------------
 declare -F "shard_$shard" >/dev/null || { echo "FAIL - no shard_$shard"; exit 1; }
