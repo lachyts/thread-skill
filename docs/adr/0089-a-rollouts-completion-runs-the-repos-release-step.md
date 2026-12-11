@@ -55,8 +55,9 @@ to files, never pipes.
   read prints), or macOS did at a shutdown or restart. Neither is a verdict about the code. At a shutdown the command can
   die of the same TERM a moment before the supervisor's own lands, so on a signal-shaped exit (a negative rc, 129, 130,
   137 or 143) the supervisor waits up to 2 s for its own signal before it writes: one arrives and the run is `stopped`;
-  none does and the rc stands, a red. A verdict reached before any signal always stands. A KILL or a power loss leaves no
-  outcome at all: `cut`.
+  none does and the rc stands, a red. A stop that lands before the command has started, even as the bootstrap ends,
+  means it never starts. A verdict of the command reached before any signal always stands. A KILL or a power loss leaves
+  no outcome at all: `cut`.
 
 **d3. What one `--run` call does.** A decided note is printed and nothing runs. Otherwise the first of these, then it
 exits: **join** a run in flight (wait for it, record its end if nobody has); **settle** a run that ended unrecorded;

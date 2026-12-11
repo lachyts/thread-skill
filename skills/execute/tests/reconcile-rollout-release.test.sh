@@ -6,7 +6,7 @@
 #   R3  a red: one task (its fields, the one re-run rule, nothing a gate sweep reads), never a second; its tree and an
 #       ignored file kept until the task is done and a later release launches; a green's tree removed.
 #   R4  what reaches the release: the KILL of --run (joined or settled later), a TERM to --run, to the supervisor, a
-#       shutdown's order and its control, the deadline, a helper a command leaves behind.
+#       shutdown's order and its control, a TERM before the command starts, the deadline, a helper a command leaves.
 #   R5  an undecided read launches whatever the last line is: none, `stopped`, a `stopped` outcome still on disk.
 #   R6  a pause: nothing launched or written; a run in flight is still joined.
 #   R7  exported git location variables never reach the bootstrap, the command, --run's own git or live-gap.
@@ -193,11 +193,16 @@ bg; until_ '[ -f "$D/up" ]'; cp=$(pgrep -P "$(spid)"); kill -TERM "$(spid)"; end
 ok "$rc|$(js result)|$(tasks)|$(kill -0 -- "-$cp" 2>/dev/null && echo live)|$(test -d "$(tree 1)" && echo tree)" "0|stopped|0||" "R4: TERM to the supervisor → stopped: the command's group ended, no task, no tree"
 
 scen r4e "$WAITS"
-bg; until_ '[ -f "$D/up" ]'; sp=$(spid); kill -TERM -- "-$(pgrep -P "$sp")"; sleep 0.3; kill -TERM "$sp"; ended
+bg; until_ '[ -f "$D/up" ]'; sp=$(spid); cp=$(pgrep -P "$sp"); kill -TERM -- "-$cp"
+until_ '! kill -0 "$cp"'; kill -TERM "$sp"; ended   # a zombie's pid still answers, so it is gone once the supervisor read its exit
 ok "$(js result)|$(tasks)" "stopped|0" "R4: a shutdown's order, the command TERMed just before its supervisor → stopped"
 scen r4f "$WAITS"
 bg; until_ '[ -f "$D/up" ]'; kill -TERM -- "-$(pgrep -P "$(spid)")"; ended
 ok "$(js result rc)|$(tasks)" "red|-15|1" "R4: control: the command TERMed alone → its rc stands, red"
+
+scen r4h 'echo out' 'env_bootstrap: "kill -TERM $PPID"'
+rel --run; log="$(run_file 1).log"
+ok "$(js result)|$(grep -c '^== bootstrap: ' "$log")|$(grep -c '^== release: ' "$log")|$(tasks)" "stopped|1|0|0" "R4: TERM to the supervisor as the bootstrap ends → stopped, the command never started"
 
 scen r4g "python3 -c 'import subprocess as s; print(s.Popen([\"sleep\", \"300\"], start_new_session=True, stdin=s.DEVNULL, stdout=s.DEVNULL, stderr=s.DEVNULL).pid)'"
 rel --run; hp=$(js said)
@@ -308,6 +313,13 @@ rel --run; RULE="- The release of [[$RO_S]] is held on this red. Who runs the re
 ok "$(grep -cF -- "$RULE" "$D/tasks/completion-red-$RO_S.md")|$(tail -1 "$D/tasks/completion-red-$RO_S.md" | cut -c1-26)" "1|- The release of [[ro-roll" "R9: … the open completion-red task gains the rule, once"
 rel; hasnt "$(js summary)" "Who runs the release again" "R9: … so the summary line does not repeat it"
 rm "$D/tasks/completion-red-$RO_S.md"; rel; has "$(js summary)" "Release: held, not launched: the completion verify is red. Who runs the release again" "R9: … and carries it when no open task does"
+if [ "$(id -u)" -eq 0 ]; then echo "ok   - R9: (root ignores a read-only task: skipped)"; else
+  scen r9c 'exit 0' 'completion_verifier: "make all"'; t="$D/tasks/completion-red-$RO_S.md"
+  printf '\n## Completion verify log\n\n- 2026-10-24T08:00+00:00 attempt 2 at %s rc 1 -> red: x (run r; log -)\n' "$SHA" >> "$RO"
+  printf -- '---\nstatus: open\n---\n\n# Fix it\n\n## Notes\n\nRed.\n' > "$t"; chmod 444 "$t"
+  rel --run; has "$(js result)|$err" "held|release: WARN $t not updated" "R9: an open completion-red task that will not save leaves the release held, and says so"
+  rel; has "$(js summary)" "the completion verify is red. Who runs the release again" "R9: … and the summary line carries the rule"
+fi
 
 SERIAL=1 scen r9b 'exit 0'
 echo b > "$D/repo/b.txt"; g -C "$D/repo" add -A; g -C "$D/repo" commit -q -m "feat: a" -m "Task: [[a]]"; HEAD_=$(git -C "$D/repo" rev-parse HEAD)

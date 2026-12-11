@@ -15,11 +15,13 @@ The spec: {run, sha, default, rollout, tree, bootstrap, command, timeout, since,
 gets {run, sha, default, pid, since}; the origin lock's file, written through `originFd`, {rollout, pid, since}.
 
 `outcome`, written whole (a temp file, then a rename) as the last act: {v: 1, run, sha, ended, step, rc, signal,
-startedAt, endedAt}. ended is:
+startedAt, endedAt}. step is `command` once the command was started, `bootstrap` before that. ended is:
   done      the step `step` ended on its own with `rc` (a bootstrap only when its rc is not 0);
-  deadline  `timeout` ran out inside `step`, whose group was stopped (kill_group: TERM, a grace, KILL);
-  signal    this process got TERM, INT or HUP (`signal`), and the step's group was stopped;
+  deadline  `timeout` ran out, and a step still running had its group stopped (kill_group: TERM, a grace, KILL);
+  signal    this process got TERM, INT or HUP (`signal`), and a step still running had its group stopped;
   error     the step could not be started.
+Nothing is started once a signal landed or the bound passed (_over), not even as the bootstrap ends 0: the command would
+be started only to be killed, a half-made release.
 A step that ended before any signal keeps its rc. One exception, for a Mac shutting down, where the step can die of the
 TERM a moment before this process gets its own: on a signal-shaped exit (a negative rc, 129, 130, 137 or 143) it waits up
 to SIGNAL_WAIT seconds for a signal of its own, and one that comes makes the run `signal`. A KILL leaves no outcome."""
@@ -61,6 +63,15 @@ def _on_signal(signum, _frame):
         _got.append(signum)
 
 
+def _over(deadline):
+    """(ended, rc, signal) once this process got its signal or the bound passed, else None."""
+    if _got:
+        return "signal", None, _got[0]
+    if time.monotonic() >= deadline:
+        return "deadline", None, None
+    return None
+
+
 def _step(bj, cmd, tree, out, log, deadline):
     """(ended, rc, signal) of one step."""
     try:
@@ -73,12 +84,10 @@ def _step(bj, cmd, tree, out, log, deadline):
         rc = p.poll()   # read first: a verdict reached before any signal stands
         if rc is not None:
             break
-        if _got:
+        over = _over(deadline)
+        if over:
             bj.kill_group(p, KILL_GRACE, reap=5)
-            return "signal", None, _got[0]
-        if time.monotonic() >= deadline:
-            bj.kill_group(p, KILL_GRACE, reap=5)
-            return "deadline", None, None
+            return over
         time.sleep(POLL)
     if rc < 0 or rc in SIGNAL_SHAPED:
         end = time.monotonic() + SIGNAL_WAIT
@@ -100,14 +109,17 @@ def supervise(bj, spec, ready):
         os.dup2(log.fileno(), 1)
         os.dup2(log.fileno(), 2)   # --run's pipe closes here, and a traceback of this process lands in the log
         ready()
-        step, ended, rc, sig = "bootstrap", "done", 0, None
-        if spec.get("bootstrap"):
+        step, end = "bootstrap", _over(deadline)
+        if spec.get("bootstrap") and not end:
             log.write(f"== bootstrap: {spec['bootstrap']}\n".encode())
-            ended, rc, sig = _step(bj, spec["bootstrap"], spec["tree"], log, log, deadline)
-        if ended == "done" and rc == 0:
+            end = _step(bj, spec["bootstrap"], spec["tree"], log, log, deadline)
+            if end == ("done", 0, None):
+                end = _over(deadline)
+        if not end:
             step = "command"
             log.write(f"== release: {spec['command']}\n".encode())
-            ended, rc, sig = _step(bj, spec["command"], spec["tree"], out, log, deadline)
+            end = _step(bj, spec["command"], spec["tree"], out, log, deadline)
+        ended, rc, sig = end
         log.write(f"== {step} ended: {ended}, rc {rc}\n".encode())
         bj.atomic_write(spec["outcome"], json.dumps(
             {"v": 1, "run": spec["run"], "sha": spec["sha"], "ended": ended, "step": step, "rc": rc, "signal": sig,

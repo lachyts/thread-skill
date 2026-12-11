@@ -22531,6 +22531,13 @@ def _release_root(note):
     return root, None if root else "the note has no `Project root:` line"
 
 
+def _release_home(note, root):
+    """The checkout a red's fix task cleans up from: `root`, or, when root is a chain's Chain copy, the checkout its
+    `chain_copies:` pair was made from, since leg.py land --retire removes the copy as the chain closes."""
+    pairs = _serial_chains().read_chain_copies(note) or []
+    return next((c for c, p in pairs if os.path.realpath(p) == str(root)), root)
+
+
 def _release_verdict(outcome, timeout):
     """(result, why, rc word) of one run, from its supervisor's outcome alone; {} (no readable outcome) is `cut`."""
     ended, step, rc = outcome.get("ended"), outcome.get("step"), outcome.get("rc")
@@ -22603,13 +22610,22 @@ def _release_summary(st, command, followup, carried=True):
     return f"Release: RED{at}{run}: {said}" + (f"; fix task [[{followup}]]" if followup else "")
 
 
-def _release_carried(tasks_dir, ro):
-    """The open completion-red task a held release's rule sits on, or None (done, archived or never filed)."""
+def _release_carrier(tasks_dir, ro):
+    """The open completion-red task a held release's rule goes on, or None (done, archived or never filed)."""
     path = tasks_dir / f"{COMPLETION_RED_PREFIX}{ro}.md"
     try:
         return path if path.exists() and _status(Note(path)) != "done" else None
     except (OSError, ValueError):
         return None
+
+
+def _release_carried(tasks_dir, ro):
+    """True when that task is open and does hold the rule (carry_rule's save may have failed)."""
+    path = _release_carrier(tasks_dir, ro)
+    try:
+        return path is not None and RELEASE_RULE_HEAD in path.read_text()
+    except (OSError, ValueError):
+        return False
 
 
 def _release_read(path, tasks_dir):
@@ -22644,14 +22660,15 @@ def _release_read(path, tasks_dir):
             "pid": holder.get("pid"), "since": holder.get("since"), "log": run.get("log"), "tree": run.get("tree"),
             "said": run.get("said"), "why": why or run.get("why"), "followup": followup,
             "summary": _release_summary(st, command, followup,
-                                        carried=_release_carried(tasks_dir, ro) is not None)}
+                                        carried=_release_carried(tasks_dir, ro))}
 
 
 def _write_release_red(path, note, ro, command, why, rule, now, sha=None, rc=None, said=None, files=None, tree=None,
-                       root=None, recorded=True):
+                       home=None, recorded=True):
     """File the one fix task a red release owes its project, in _new_task_fm's shape. Exclusive: an existing file is
-    never overwritten. The rule (_release_rerun_rule) is the body's one word on who runs the command. recorded False: a
-    chain's close --release-error, whose --run could not say what became of it."""
+    never overwritten. The rule (_release_rerun_rule) is the body's one word on who runs the command. home: the checkout
+    (_release_home) the kept tree is removed from by hand. recorded False: a chain's close --release-error, whose --run
+    could not say what became of it."""
     ran = ("was not recorded" if not recorded else f"was red at `{sha}` (rc {rc})" if sha else
            "was red before anything was launched")
     lines = [*_new_task_fm(note, now, "high", [f'release_red_of: "[[{ro}]]"']), "",
@@ -22663,7 +22680,7 @@ def _write_release_red(path, note, ro, command, why, rule, now, sha=None, rc=Non
         lines.append(f"- Log: `{files.log}`; its stdout: `{files.stdout}`")
     if tree:
         lines.append(f"- Tree: `{tree}`, kept with every file the command left in it. The next release on this repo "
-                     f"removes it once this task is done; by hand: `git -C {root} worktree remove --force {tree}`")
+                     f"removes it once this task is done; by hand: `git -C {home} worktree remove --force {tree}`")
     lines += [""] if lines[-1] else []
     lines += [rule, "", "**Verify:** the cause named above no longer stands."]
     with open(path, "x") as fh:
@@ -22717,7 +22734,7 @@ class _ReleaseCall:
         self.t0, self.begun = time.monotonic(), _now(args)
         self.sig, self.reading = None, None
         self.command, self.bootstrap, self.timeout, self.default = "", "", MAX_RELEASE_TIMEOUT, None
-        self.root = self.common = self.attempt = self.origin = self.li = None
+        self.root = self.home = self.common = self.attempt = self.origin = self.li = None
         self.serial = False
         self.may_run = False   # a run may be in flight beside this call: an unexpected error is then never a red
 
@@ -22822,7 +22839,7 @@ class _ReleaseCall:
                         _write_release_red(target, note, self.ro, self.command, why,
                                            _release_rerun_rule(self.command, self.default), now,
                                            sha=run["sha"] if run else None, rc=rc, said=said, files=files, tree=tree,
-                                           root=self.root)
+                                           home=self.home)
                         filed = target
                     except FileExistsError:
                         pass
@@ -22906,6 +22923,7 @@ class _ReleaseCall:
             refused, self.command = str(e), _release_command(note)[1]   # another key's value refused: name the command
         self.serial = _shape(note) == SHAPES[1]
         self.root, why = _release_root(note)
+        self.home = _release_home(note, self.root) if self.root else None
         self.common = _git_common_dir(self.root) if self.root else None
         if self.common is None:
             refused = why or f"{self.root}'s git dir cannot be read"
@@ -23100,7 +23118,7 @@ class _ReleaseCall:
     def carry_rule(self):
         """Put the re-run rule on the open completion-red task, once: the fix that task makes is what the release waits
         for. Best-effort: with no such task, or one that will not save, the summary line carries the rule."""
-        task = _release_carried(self.tasks_dir, self.ro)
+        task = _release_carrier(self.tasks_dir, self.ro)
         if task is None:
             return
         try:

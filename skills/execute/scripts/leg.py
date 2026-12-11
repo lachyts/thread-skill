@@ -5744,7 +5744,7 @@ def release_of(ctx, chain, error, landing):
     if st is None:
         return state, commit, []
     followup = found.stem if found else None
-    carried = rr._release_carried(ctx.tasks, ctx.slug) is not None
+    carried = rr._release_carried(ctx.tasks, ctx.slug)
     more = ["", f"The release of [[{ctx.slug}]] is held until they are. {rule}"] if (
         st.state == "held" and landing and not carried) else []
     return {"state": st.state, "followup": followup,
