@@ -29,6 +29,7 @@ TMP="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'chmod -R u+w "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT
 export THREAD_EVENTS_DIR="$TMP/events" THREAD_NOTE_LOCK_DIR="$TMP/note-locks" THREAD_GIT_ENV_DIR="$TMP/git-env"
 export THREAD_VERIFY_SLOTS_DIR="$TMP/verify-slots" THREAD_COMPLETION_TREE_DIR="$TMP/trees"
+export THREAD_HEAT_LEVEL=0   # no release reads the Mac's heat; pinned as every suite beside `next` or `--run` is
 export HOME="$TMP/home"; mkdir -p "$HOME"
 NOW=2026-10-24T09:00:00Z
 RO_S=ro-rollout-2026-10-24
