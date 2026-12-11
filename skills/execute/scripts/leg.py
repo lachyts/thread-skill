@@ -234,11 +234,14 @@ clear-halt, restarted, copies, land):
       A done chain task t whose Verify failed gets a fix task: `verifies: "[[t]]"` always; `fixes:` names the
       culprit only for own (`[[t]]`) and chain (`[[L]]`). The cause is checked against git, else exit 1: chain needs
       L a done chain row other than t with a `Task: [[L]]` commit in t's checkout that touches one of t's paths and
-      came after t's last trailered commit there (in `<last>..HEAD`, so L is a later chain task); outside
-      needs a commit after t's last trailered commit there that touches t's paths and carries no chain task's
+      came after the commit t was done at (its leg_head there, `<last>`; so L is a later chain task); outside
+      needs a commit in `<last>..HEAD` that touches t's paths and carries no chain task's
       trailer, or a `🔀 land: merge ` commit on `<last>..HEAD`'s own line (own_line) that brought other work in (ADR
       0067 d3): its `<d>` side not already in the chain (a land merge onto d, land_onto: its first parent no ancestor of
-      its second; the old form and a hand resolution, `<d> into chain/…`, always); drift needs t's paths unchanged since t's last trailered commit (working tree included). A task
+      its second; the old form and a hand resolution, `<d> into chain/…`, always); drift needs t's paths unchanged since
+      `<last>` (working tree included). t's own commits and paths end at `<last>` (change_of's `done`), so a commit made
+      later under t's trailer, a hand-resolved land's review fix (p36-19), is never t's own work and never moves it; a
+      row done before ADR 0055 has no leg_head, and `<last>` is then its last trailered commit. A task
       with no paths (vault-only) passes own or drift only. The note `<project>-followup-fix-<t's descriptive
       tail>[-<k>]` copies t's `projects:` and `**Verify:**` line, takes this Leg's launch alias and `rollout:`; its
       Queue row (this Leg's launch, t's surfaces) goes ahead of the first queued row and every `#` cell is
@@ -446,7 +449,8 @@ clear-halt, restarted, copies, land):
       writes nothing. Exit 6 (p63-6), its copies and key written, when the note it leaves, read again under the lock,
       lacks an `engine_snapshot:` or `engine_sha:` it read (stamp_guard): {exit, error, lost}, the error naming the
       `engine-snapshot.py adopt` that re-stamps it from the snapshot the note named.
-  land [--verified <sha40>]... [--red <why>] [--retire]
+  land [--verified <sha40>]... [--reviewed <abs doc>]... [--accept <merge40>="<words>"]... [--retire]
+       | --red <why> | --review-open <merge40>="<why>"
       ADR 0067 d3, d4: each finished task of a chain with `chain_copies:` onto its primary's local default branch
       (legs.md § The task loop's Land after every `done`, § Complete's Land first, close § Under a Leg's land). The open
       Leg runs it, when it is this session's; with no Leg open, the last Leg, when its session is this one or either is
@@ -454,12 +458,13 @@ clear-halt, restarted, copies, land):
       session: run leg.py begin first`. Refuses (exit 1, nothing written), in this order, a note that is not serial, a
       dropped or superseded one, a malformed `chain_copies:`, a done or archived note without --retire, a not-done one
       with it, and a live note with no `chain_copies:` (no chain works in place, ADR 0075 d4: the Chain copies table);
-      --red with --verified, or --retire with either, is usage (exit 2). A done or archived note with no
+      --red or --review-open with any other of these flags is usage (exit 2). A done or archived note with no
       `chain_copies:` has no Chain copy to retire: `land --retire` is exit 0, `retired: []`, nothing written. A counted
       row in progress stands every copy (`a row is in
       progress: a land never merges mid-task`) with no git and no repo lock. Else per pair P -> C, one at a time, d
       P's local default branch (default_branch):
-        1. stands with no lock: d unresolved, C missing (`leg.py begin remakes it`), C dirty in tracked files;
+        1. stands with no lock: d unresolved, C missing (`leg.py begin remakes it`), C dirty in tracked files (each
+           --reviewed and --accept is matched and logged before this last one, 5b, so no stand loses a review);
         2. P's repo lock (The lock, below): past its timeout the copy stands, `another land held <path> past <t>s`;
         3. unl: the done counted rows with a `leg_head` entry on C that refs/heads/<d> in P does not reach (git is the
            truth: a hand merge counts);
@@ -479,11 +484,27 @@ clear-halt, restarted, copies, land):
            4's merge kept on chain/<rollout> as --red keeps it, so the copy holds the work other chains landed on d and
            the next land asks for its re-verify; a later chain never blocks, and an unreadable note is a WARN (git's
            merge and the re-run Verify lines are the backstop);
+        5b. the review of a hand resolution (p36-19): each merge in dm..tip whose tree is not the one git makes by
+           itself from its two parents (hand_merges: the paths git conflicts on, and the paths the merge's tree differs
+           on, bookkeeping aside) needs one clean-room review before d moves, the oldest first. The oldest with no
+           record stops the copy as `review`, with `tasks` (the unlanded rows) and `review` {merge, parents, base, head
+           (the tip), paths, fixTask}: the review reads `git diff <base>..<head>`, the base a commit with no parent whose
+           tree is the tip's with each resolved path put back to the automatic merge (review_base), so the diff is the
+           resolution alone; fixTask (fix_task) is the slug a fix commit's `Task:` line names, or null. `--reviewed
+           <doc>` takes a doc that fits (land_review_fits: a consumed xhigh or max code review of C, its head between the
+           merge and the tip, its base that merge's at that head, no finding `Blocking, open`) and --accept <merge40>=
+           "<words>" Lachy's own word; each logs `land reviewed:` once. One that fits no merge waiting is a WARN, its
+           misfit the entry's `why`. While a review is due, --verified is neither taken nor logged (a WARN). With none
+           unreviewed left, a merge whose review is open (--review-open, below) stands the copy, `review of
+           hand-resolved merge <sha12> did not converge: <why>`, and asks for no round. A merge git cannot re-run (an
+           octopus) stands it too, `cannot read the resolution of merge <sha12> in <P>: …`;
         6. the verify list: an unl row needs its Verify line run again unless dm is in its `leg_head`, or a verified
            tip V for P (a logged `land verified: <P> at <V>`, or this call's --verified <V> when V is the tip, then
            logged once) holds its head and dm and the tip holds V; a list stops the copy as `verify` with `head`,
            `merged` and `verify` [{task, line (its **Verify:** line or null), folder (its launch folder in C)}], the
-           merge kept on chain/<rollout>;
+           merge kept on chain/<rollout>. Every unl row is on it when a commit past a hand resolution has had no Verify
+           (unproven: a review's fix, say; neither under a verified tip nor a done row's own), `why` naming the commits;
+           with no unl row it is then one entry, {task: null, line: null, folder: C};
         7. d moved to the tip, by where it is checked out: in P, after the in-place peer check (below), P's HEAD read
            again (off d, it stands, `<P> left <d> during the land (its HEAD is now <ref>)`), then d and refs/heads/<br>
            read again, and `merge --ff-only --no-autostash` in P only when d is still dm and strictly behind the
@@ -525,25 +546,32 @@ clear-halt, restarted, copies, land):
       [[t]] in progress): a land never moves a checked-out <d> under another chain's live work`; one that cannot be read
       stands it only when its `surfaces:` names P or reads as any, `[[X]] could not be read (<why>) and may work <P> in
       place: fix its note`, else a WARN. No peer check runs for update-ref: no working tree moves. Prints {verb,
-      rollout, leg, lands [{checkout, copy, branch, default, state (landed, current, verify or stood), head,
-      merged, verify, landed (its tasks landed), why, waits, carried, carryKept}], stamped, warns, dryRun}: `waits` is
+      rollout, leg, lands [{checkout, copy, branch, default, state (landed, current, review, verify or stood), head,
+      merged, verify, landed (its tasks landed), why, waits, review, tasks, carried, carryKept}], stamped, warns, dryRun}: `waits` is
       true on a stand that clears by itself (an earlier chain's claim, another land's lock, an in-place peer, P off d
       mid-land, d kept moving), false on any other stand, null otherwise. --dry-run prints each copy's `plan` {unl,
-      claim, bring, verify, ff, peer} as state `plan`, takes no lock, and merges, moves and writes nothing.
+      claim, bring, review, verify, ff, peer} as state `plan`, takes no lock, and merges, moves and writes nothing (but
+      loose git objects).
       --red <why>: logs `land stood: <P>: Verify red after a land merge: <why>` for each copy whose chain branch holds
       commits its d lacks (every copy when none does), runs no git write and keeps the merge (no verified tip, so the
       next land asks again); a closed Leg may run it, and then writes that one line only.
+      --review-open <merge40>="<why>": the one round of that merge's review did not converge (legs.md § The task loop's
+      Land). Logs `land review open: <P> at <merge40>: <why>` and the stand of 5b, with no git write; every later land
+      stands on it until --accept or a fitting --reviewed. A sha that is no hand resolution waiting to land is exit 1,
+      nothing written.
       --retire, after Complete (the archived note is never written): resolves its paths, primes the git env and moves
       the cwd to the first primary (the copy it removes may be the cwd), then per copy, under its repo lock, lands its
       close-out commits by 4 and 7 (the peer check included; a done row off d, or any stand, keeps the copy and its
-      branch), runs the carry (above, under that lock still: the close-out's outputs too; nothing is logged, the note
+      branch; so does a hand resolution by 5b, or a commit past one with no Verify by 6, read before d or the branch
+      moves: retire_gate, its why the command that finishes it, `review` as 5b's; with nothing logged, that one call
+      carries every --reviewed, --accept and --verified), runs the carry (above, under that lock still: the close-out's outputs too; nothing is logged, the note
       being archived), keeps the copy and its branch when a file cannot be carried for any reason but a newer one in P
       (its why names it, `<rel> cannot be carried into <P> (<why>)`), else removes the copy (`git worktree remove`,
       never --force; a copy already gone gets `worktree prune`, then, when d is an ancestor of the branch, 4's land
       merge moved onto the branch by a compare-and-swap `update-ref`, and 7) and
       deletes the branch (`branch --set-upstream-to=<d>`, then `branch -d`, never -D; a refusal unsets the upstream and
       keeps the branch).
-      Prints `retired` [{checkout, copy, branch, landed, removed, branchDeleted, why, carried, carryKept}]; any WARN
+      Prints `retired` [{checkout, copy, branch, landed, removed, branchDeleted, why, review, carried, carryKept}]; any WARN
       files one loose follow-on, `<project>-followup-retire-chain-<date>` (no pointer), naming each kept copy or branch
       and the `leg.py land --retire` command that finishes it (once [[X]]'s Leg closes, for a peer's stand), printed as
       `followup`.
@@ -615,6 +643,8 @@ by position:
   - <stamp> Leg <N> land: [[t1]], [[t2]] on <d> in <P> (<sha12>) | close-outs on <d> in <P> (<sha12>)
   - <stamp> Leg <N> land stood: <P>: <why>
   - <stamp> Leg <N> land verified: <P> at <sha40>
+  - <stamp> Leg <N> land reviewed: <P> at <merge40> head <head40> (<doc>) | … head <tip40> (accepted: <words>)
+  - <stamp> Leg <N> land review open: <P> at <merge40>: <why>
   - <stamp> Leg <N> carried: <rel>, <rel> into <P> | <n> files (<rel>, …, … and <k> more) into <P>
   - <stamp> Leg <N> carry kept: <P>/<rel>: <why> | <k> more files in <P>: <why> (<n>); …
   - <stamp> Leg <N> rank wait: [[t]] on [[X]] (<token>; ranks above it)
@@ -930,10 +960,11 @@ def _env():
     return _ENV
 
 
-def git(top, *args, input=None, timeout=120):
+def git(top, *args, input=None, timeout=120, env=None):
+    """`env`: variables for this one child, merged over _env() (review_base's temp GIT_INDEX_FILE, never a location)."""
     try:
-        return subprocess.run(["git", "-C", str(top), *args], env=_env(), capture_output=True, text=True,
-                              input=input, timeout=timeout)
+        return subprocess.run(["git", "-C", str(top), *args], env={**_env(), **env} if env else _env(),
+                              capture_output=True, text=True, input=input, timeout=timeout)
     except (OSError, subprocess.SubprocessError) as e:
         return subprocess.CompletedProcess(args, 99, "", str(e))
 
@@ -1333,8 +1364,8 @@ class Chain:
 
 
 KINDS = ("began:", "resumed:", "smoke:", "filed ", "claimed ", "took ", "done ", "set aside ", "reverted ", "closed:",
-         "hand-over:", "follow-on ", "land:", "land stood:", "land verified:", "rank wait:", "rank retry:", "carried:",
-         "carry kept:")
+         "hand-over:", "follow-on ", "land:", "land stood:", "land verified:", "land reviewed:", "land review open:",
+         "rank wait:", "rank retry:", "carried:", "carry kept:")
 
 
 def parse_log(note):
@@ -2715,10 +2746,10 @@ def claim_save(ctx, chain, leg, row, note, fresh):
         lock.__exit__(None, None, None)
 
 
-def commits_for(top, base, slug, exclude=()):
-    """[(sha, subject, paths)] in base..HEAD (minus what each `exclude` ref reaches) carrying `Task: [[slug]]`, oldest
+def commits_for(top, base, slug, exclude=(), tip="HEAD"):
+    """[(sha, subject, paths)] in base..tip (minus what each `exclude` ref reaches) carrying `Task: [[slug]]`, oldest
     first; and the untrailered ones."""
-    r = git(top, "log", "--reverse", "--format=%H%x1f%s%x1f%B%x1e", f"{base}..HEAD", *(["--not", *exclude] if exclude else []))
+    r = git(top, "log", "--reverse", "--format=%H%x1f%s%x1f%B%x1e", f"{base}..{tip}", *(["--not", *exclude] if exclude else []))
     if r.returncode != 0:
         return None, None
     mine, bare = [], []
@@ -2771,13 +2802,19 @@ def trailered_by_any(top, sha, slugs):
     return False
 
 
-def change_of(note, slug, only_top=None):
+def change_of(note, slug, only_top=None, done=False):
+    """Per `leg_base` checkout, the task's change (the module docstring's `change`). `done` (check_cause's) reads it as
+    of the task's done: each range ends at the task's `leg_head` there, so a commit made later under its trailer (a
+    hand-resolved land's review fix) is not its own work; at HEAD when HEAD does not hold that commit, or there is none
+    (a task done before ADR 0055)."""
     tops = []
+    heads = {_fold(top): sha for top, sha in rr._leg_tops(note, "leg_head")} if done else {}
     for top, base in leg_base(note):
         if only_top and os.path.realpath(only_top) != top:
             continue
         head = git_out(top, "rev-parse", "--verify", "HEAD^{commit}")
-        mine, bare = commits_for(top, base, slug)
+        end = heads.get(_fold(top))
+        mine, bare = commits_for(top, base, slug, tip=end if end and is_ancestor(top, end, "HEAD") else "HEAD")
         if mine is None:
             tops.append({"top": top, "base": base, "head": head, "error": f"cannot list {base}..HEAD in {top}",
                          "commits": [], "paths": [], "spec": [], "warns": []})
@@ -2889,14 +2926,11 @@ def new_task_text(ctx, projects_lines, extra_fm, body):
 
 # ---- file-fix -----------------------------------------------------------------------------------------------------
 
-def last_trailered(top, base, slug):
-    mine, _ = commits_for(top, base, slug)
-    return mine[-1][0] if mine else None
-
-
 def check_cause(chain, target, a):
-    """Validate the cause against git; returns the culprit row (chain) or None. Refuse(1) on a misfit."""
-    tops = change_of(target.note, target.slug)
+    """Validate the cause against git; returns the culprit row (chain) or None. Refuse(1) on a misfit. Every cause is
+    anchored on the commit t was done at in each checkout (change_of's `done`), so a commit made later under t's trailer
+    never moves the anchor."""
+    tops = change_of(target.note, target.slug, done=True)
     has_paths = any(t["paths"] for t in tops)
     if a.cause in ("chain", "outside") and not has_paths:
         raise Refuse(1, f"[[{target.slug}]] has no code paths (vault-only work): only own or drift fit")
@@ -2910,7 +2944,7 @@ def check_cause(chain, target, a):
         for t in tops:
             if not t["commits"] or not t["paths"]:
                 continue
-            last = t["commits"][-1]["sha"]  # t's last trailered commit in this checkout
+            last = t["commits"][-1]["sha"]  # the commit t was done at in this checkout
             mine = []
             for top, base in leg_base(cul.note):
                 if top == t["top"]:
@@ -2931,9 +2965,9 @@ def check_cause(chain, target, a):
     if a.cause == "outside":
         slugs = [r.slug for r in chain.rows]
         for t in tops:
-            last = last_trailered(t["top"], t["base"], target.slug)
-            if not last or not t["paths"]:
+            if not t["commits"] or not t["paths"]:
                 continue
+            last = t["commits"][-1]["sha"]
             for sha in (git_out(t["top"], "rev-list", f"{last}..HEAD", "--", *t["spec"]) or "").split():
                 if not trailered_by_any(t["top"], sha, slugs):
                     return None
@@ -2949,8 +2983,7 @@ def check_cause(chain, target, a):
                         "task's trailer, and no land merge came after it: not an outside cause")
     if a.cause == "drift":
         for t in tops:
-            last = last_trailered(t["top"], t["base"], target.slug)
-            if last and t["paths"] and git(t["top"], "diff", "--quiet", last, "--", *t["spec"]).returncode != 0:
+            if t["paths"] and git(t["top"], "diff", "--quiet", t["commits"][-1]["sha"], "--", *t["spec"]).returncode != 0:
                 raise Refuse(1, f"[[{target.slug}]]'s paths changed in {t['top']} since its last Task: commit: not "
                                 "drift; use own, chain or outside")
     return None
@@ -3579,18 +3612,27 @@ def front_matter(path):
     return out
 
 
-def review_fits(doc, t):
+def review_doc(doc, top):
+    """(front matter, None) for a consumed xhigh or max code review of the checkout `top`, else (None, why): done's
+    --review and land's --reviewed both start here."""
     fm = front_matter(doc)
     if fm is None:
-        return f"{doc}: no front matter"
-    if os.path.realpath(os.path.expanduser(fm.get("repo", ""))) != t["top"]:
-        return f"{doc}: repo: {fm.get('repo')!r} is not {t['top']}"
+        return None, f"{doc}: no front matter"
+    if os.path.realpath(os.path.expanduser(fm.get("repo", ""))) != top:
+        return None, f"{doc}: repo: {fm.get('repo')!r} is not {top}"
     if fm.get("mode") != "code":
-        return f"{doc}: mode: {fm.get('mode')!r}, not code"
+        return None, f"{doc}: mode: {fm.get('mode')!r}, not code"
     if fm.get("effort") not in ("xhigh", "max"):
-        return f"{doc}: effort: {fm.get('effort')!r}, not xhigh or max"
+        return None, f"{doc}: effort: {fm.get('effort')!r}, not xhigh or max"
     if fm.get("status") != "consumed":
-        return f"{doc}: status: {fm.get('status')!r}, not consumed"
+        return None, f"{doc}: status: {fm.get('status')!r}, not consumed"
+    return fm, None
+
+
+def review_fits(doc, t):
+    fm, why = review_doc(doc, t["top"])
+    if fm is None:
+        return why
     head = git_out(t["top"], "rev-parse", "--verify", f"{fm.get('head', '')}^{{commit}}") if fm.get("head") else None
     if not head:
         return f"{doc}: head: {fm.get('head')!r} is no commit in {t['top']}"
@@ -3990,6 +4032,10 @@ LAND_MERGE = "🔀 land: merge "   # the land merge's subject: `🔀 land: merge
 LAND_TRIES = 3
 ROW_IN_PROGRESS = "a row is in progress: a land never merges mid-task"
 VERIFIED_RE = re.compile(r"^land verified: (.+) at ([0-9a-f]{40})$")
+REVIEWED_RE = re.compile(r"^land reviewed: (.+) at ([0-9a-f]{40}) head [0-9a-f]{40} \(.*\)$")
+REVIEW_OPEN_RE = re.compile(r"^land review open: (.+) at ([0-9a-f]{40}): (.*)$")
+# review_base's commit: a fixed author and date, so one tip always gives one sha.
+BASE_BY = "leg.py <leg.py@localhost> 0 +0000"
 
 
 class RepoLock:
@@ -4427,9 +4473,304 @@ def needs_verify(P, C, r, dm, tip, tips):
     return False
 
 
+# ---- the review of a hand-resolved merge (p36-19) ----
+
+class Unread(Exception):
+    """A merge whose resolution git cannot re-run (an octopus, a merge-tree that fails): its sha and why."""
+
+    def __init__(self, merge, why):
+        super().__init__(why)
+        self.merge, self.why = merge, why
+
+
+def _read(merge, top, *args, ok=(0,), **kw):
+    """A git read (or an object write) about `merge` in top: its stdout, else Unread with git's first line."""
+    r = git(top, *args, **kw)
+    if r.returncode not in ok:
+        line = next((ln.strip() for ln in (r.stderr or r.stdout or "").split("\n") if ln.strip()), f"exit {r.returncode}")
+        raise Unread(merge, f"git {args[0]}: {reason_text(line, 200)}")
+    return r.stdout
+
+
+def tree_diff(merge, top, a, b):
+    """{path: (mode, oid) in b, or None when b lacks it} for every path the trees of a and b differ on (no renames)."""
+    f = _read(merge, top, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", a, b).split("\0")
+    out = {}
+    for meta, path in zip(f[0::2], f[1::2]):
+        _was, mode, _oid, oid, _st = meta.split()
+        out[path] = (mode, oid) if mode.strip("0") else None
+    return out
+
+
+def hand_merges(top, dm, tip):
+    """[{merge, parents, paths, auto}], oldest first: each merge in dm..tip whose tree is not the one git makes by
+    itself from its two parents. `auto` is that automatic merge's tree (`git merge-tree`, conflict markers included),
+    and `paths` the union of the paths it conflicts on (so a binary kept as ours, or a modify/delete left in the tree,
+    counts: `--remerge-diff` shows neither) and the paths the merge's tree differs on (an evil edit), bookkeeping
+    (sc.ledger_rel) left out; a merge with none left is clean and is not listed. It never asks which parent is on
+    <d>: a side branch's merge counts as a land's does. Run in the Chain copy, so its merge attributes apply (in the
+    primary once the copy is gone). Raises Unread for a merge it cannot re-run."""
+    out = []
+    for sha in _read(tip, top, "rev-list", "--merges", "--topo-order", "--reverse", f"{dm}..{tip}").split():
+        parents = _read(sha, top, "rev-list", "--parents", "-n", "1", sha).split()[1:]
+        if len(parents) != 2:
+            raise Unread(sha, f"it has {len(parents)} parents")
+        auto, *hit = _read(sha, top, "merge-tree", "--write-tree", "--no-messages", "--name-only", "-z", *parents,
+                           ok=(0, 1)).split("\0")
+        paths = {x for x in [*hit, *tree_diff(sha, top, auto, sha)] if x and not sc.ledger_rel(x)}
+        if paths:
+            out.append({"merge": sha, "parents": parents, "paths": sorted(paths), "auto": auto})
+    return out
+
+
+def review_base(top, m, tip):
+    """(base sha, shown paths) for a hand_merges entry: what its review reads, `git diff <base> <tip>`. The base is a
+    commit with no parent whose tree is the tip's, each of m's paths put back to the first of the automatic merge,
+    parent 1 and parent 2 that differs from the tip there, so the diff names every resolved path and nothing else. A
+    path where none differs holds no trace of the resolution any more; with none shown the base is None and nothing is
+    due. The same tip gives the same sha. It has no merge-base with anything, so a reader compares the two trees: never
+    three dots, never a commit list. Written through a temp index: no ref, index or file of the checkout moves."""
+    diffs = [tree_diff(m["merge"], top, tip, src) for src in (m["auto"], *m["parents"])]
+    back = {}
+    for path in m["paths"]:
+        src = next((d for d in diffs if path in d), None)
+        if src is not None:
+            back[path] = src[path]
+    if not back:
+        return None, []
+    info = "".join(f"{e[0]} {e[1]}\t{path}\0" if e else f"0 {'0' * 40}\t{path}\0" for path, e in back.items())
+    with tempfile.TemporaryDirectory(prefix="leg-base-") as tmp:
+        env = {"GIT_INDEX_FILE": os.path.join(tmp, "index")}
+        _read(m["merge"], top, "read-tree", tip, env=env)
+        _read(m["merge"], top, "update-index", "-z", "--index-info", env=env, input=info)
+        tree = _read(m["merge"], top, "write-tree", env=env).strip()
+    body = f"tree {tree}\nauthor {BASE_BY}\ncommitter {BASE_BY}\n\nleg.py land: review base of merge {m['merge']}\n"
+    base = _read(m["merge"], top, "hash-object", "-t", "commit", "-w", "--stdin", input=body).strip()
+    return base, sorted(tree_diff(m["merge"], top, tip, base))
+
+
+def open_blockers(path):
+    """The finding numbers a review doc's `## Disposition` lists under `Blocking, open:`, read as fresh-review's
+    review-round.py reads that section: fenced lines and indented sub-bullets skipped, a wrapped bullet joined, and
+    text in parentheses never counted."""
+    fence, on, bullets, cur = None, False, [], None
+    for ln in Path(path).read_text().split("\n"):
+        m = re.match(r" {0,3}(`{3,}|~{3,})", ln)
+        if m and (fence is None or ln.strip().startswith(fence)):
+            fence = m.group(1) if fence is None else None
+            cur = None
+        elif fence is None and ln.startswith("## "):
+            if on:
+                break
+            on = ln.startswith("## Disposition")
+        elif fence is None and on and ln.startswith("- "):
+            cur = [ln[2:]]
+            bullets.append(cur)
+        elif fence is None and cur is not None and re.match(r"[ \t]+\S", ln) and not re.match(r"[ \t]+([-*+]|\d+[.)])\s", ln):
+            cur.append(ln.strip())
+        else:
+            cur = None
+    out = []
+    for b in bullets:
+        text, was = " ".join(b), None
+        while text != was:   # nested spans, innermost first
+            was, text = text, re.sub(r"\([^()]*\)", " ", text)
+        label, _sep, rest = text.partition(":")
+        if " ".join(re.sub(r"[*_]", "", label).split()).lower() == "blocking, open":
+            out += re.findall(r"(?<![\w/.-])#[A-Z]?\d+(?!\w)", rest)
+    return out
+
+
+def land_review_fits(doc, C, m, tip):
+    """(head sha, None) when the doc is the review of m's resolution, else (None, why): review_doc's front matter
+    against the copy C; a `head:` that holds the merge and that the tip holds; a `base:` that is review_base recomputed
+    at that head (or differs from it only under the ledgers, so a docs/reviews/ commit after the ask never breaks it),
+    which ties the doc to this merge, these paths and this head; and no finding left `Blocking, open`."""
+    fm, why = review_doc(doc, os.path.realpath(C))
+    if fm is None:
+        return None, why
+    m12 = m["merge"][:12]
+    head = git_out(C, "rev-parse", "--verify", f"{fm.get('head', '')}^{{commit}}") if fm.get("head") else None
+    if not head:
+        return None, f"{doc}: head: {fm.get('head')!r} is no commit in {C}"
+    if not is_ancestor(C, m["merge"], head):
+        return None, f"{doc}: head {head[:12]} does not hold merge {m12}"
+    if not is_ancestor(C, head, tip):
+        return None, f"{doc}: head {head[:12]} is not an ancestor of {tip[:12]}"
+    want, shown = review_base(C, m, head)
+    if not shown:
+        return None, f"{doc}: head {head[:12]} shows nothing of merge {m12}"
+    base = git_out(C, "rev-parse", "--verify", f"{fm.get('base', '')}^{{commit}}") if fm.get("base") else None
+    if not base or (base != want and any(not sc.ledger_rel(x) for x in tree_diff(m["merge"], C, want, base))):
+        return None, f"{doc}: base: {fm.get('base')!r} is not merge {m12}'s review base at head {head[:12]} ({want})"
+    opened = open_blockers(doc)
+    if opened:
+        return None, f"{doc}: a blocking finding is still open ({', '.join(opened)})"
+    return head, None
+
+
+def merge_records(chain, P):
+    """What the Leg log records of P's hand-resolved merges, the newest line for a merge winning: {merge: None when it
+    was reviewed (`land reviewed:`, an accepted one included), its why when its review is open (`land review open:`)}."""
+    out = {}
+    for e in chain.log:
+        done, opened = REVIEWED_RE.match(e["rest"]), REVIEW_OPEN_RE.match(e["rest"])
+        m = done or opened
+        if m and _fold(m.group(1)) == _fold(P):
+            out[m.group(2)] = None if done else opened.group(3)
+    return out
+
+
+def take_reviews(chain, P, top, d, br, asks):
+    """This call's --reviewed docs and --accept words matched against the hand-resolved merges of refs/heads/<d>..
+    refs/heads/<br> with no review recorded (none, or one left open). (took, misfits, records): took the Leg log text
+    of each match, misfits why each doc fits none here, records merge_records with the matches in. Run as soon as <d>
+    and the copy resolve, so a match is logged whatever stands the land after. asks keeps each doc's misfits and what
+    was used, for take_warns."""
+    rec, took, misfits = merge_records(chain, P), [], []
+    dm = git_out(P, "rev-parse", "-q", "--verify", f"refs/heads/{d}^{{commit}}")
+    tip = git_out(P, "rev-parse", "-q", "--verify", f"refs/heads/{br}^{{commit}}")
+    if not (asks.reviewed or asks.accept) or not dm or not tip:
+        return took, misfits, rec
+    try:
+        due = [m for m in hand_merges(top, dm, tip) if rec.get(m["merge"], "") is not None]
+    except Unread:
+        due = []   # land_gate names it
+    for doc in asks.reviewed:
+        bad = []
+        for m in due:
+            try:
+                head, why = land_review_fits(doc, top, m, tip)
+            except Unread as x:
+                head, why = None, f"{doc}: {x.why}"
+            if head is None:
+                bad.append(why)
+                continue
+            asks.used.add(doc)
+            rec[m["merge"]] = None
+            took.append(f"land reviewed: {P} at {m['merge']} head {head} ({doc})")
+        if doc not in asks.used:
+            asks.whys.setdefault(doc, []).extend(bad)
+            misfits += bad
+    for sha, words in asks.accept:
+        if any(m["merge"] == sha for m in due):
+            asks.used.add(sha)
+            if rec.get(sha, "") is not None:
+                rec[sha] = None
+                took.append(f"land reviewed: {P} at {sha} head {tip} (accepted: {reason_text(words, 300)})")
+    return took, list(dict.fromkeys(misfits)), rec
+
+
+def take_warns(asks):
+    """A WARN per --reviewed doc and --accept sha that no copy's due merge took."""
+    out = []
+    for doc in asks.reviewed:
+        if doc not in asks.used:
+            whys = "; ".join(dict.fromkeys(asks.whys.get(doc, [])))
+            out.append(f"WARN: --reviewed {doc} fits no merge that waits for a review" + (f": {whys}" if whys else ""))
+    return out + [f"WARN: --accept {sha[:12]} is no merge that waits for a review" for sha, _w in asks.accept
+                  if sha not in asks.used]
+
+
+def land_gate(P, top, dm, tip, d, br, rec):
+    """What the hand-resolved merges of dm..tip still owe before <d> moves, read before every fast-forward of it:
+    {merges (hand_merges), ask (the oldest one with no record, with its `base` and `shown`), more (how many wait after
+    it), open (the oldest one whose review is open, its `why` too), bad (the stand for a merge that cannot be read, or
+    None)}. A merge with nothing shown at the tip owes nothing."""
+    g = SimpleNamespace(merges=[], ask=None, more=0, open=None, bad=None)
+    try:
+        g.merges = hand_merges(top, dm, tip)
+        for m in g.merges:
+            why = rec.get(m["merge"], "")
+            if why is None:
+                continue
+            base, shown = review_base(top, m, tip)
+            if not shown:
+                continue
+            m = {**m, "base": base, "shown": shown, "why": why}
+            if why:
+                g.open = g.open or m
+            elif g.ask is None:
+                g.ask = m
+            else:
+                g.more += 1
+    except Unread as x:
+        g.bad = (f"cannot read the resolution of merge {x.merge[:12]} in {P}: {x.why}; merge {br} into {d} by hand")
+    return g
+
+
+def fix_task(chain, top, C, unl, merge):
+    """The slug a review fix's `Task:` line names: the first unlanded row whose `leg_head` on C does not hold the
+    merge, else the newest done one (by the Leg log) with work on C that does not, else None. So the merge always comes
+    after that task's own done, and file-fix's `outside` stays provable for it."""
+    done = [r for e in reversed(chain.log) if e["kind"] == "done" and e["slug"]
+            for r in [chain.row(e["slug"])] if r is not None and r.state == "done" and r.note is not None]
+    for r in [*unl, *done]:
+        heads = heads_on(r.note, C)
+        if heads and not any(is_ancestor(top, merge, h) for h in heads):
+            return r.slug
+    return None
+
+
+def review_ask(chain, top, C, unl, m, tip):
+    """The `review` an entry carries for a land_gate merge: what one clean-room round reads, and whom a fix names."""
+    return {"merge": m["merge"], "parents": m["parents"], "base": m["base"], "head": tip, "paths": m["shown"],
+            "fixTask": fix_task(chain, top, C, unl, m["merge"])}
+
+
+def verified_waits(warns, P, tip, due):
+    """The WARN of a --verified tip met while a review is due: a Verify counts only on reviewed code, so it is neither
+    taken nor logged, and the next land asks for it again."""
+    w = f"WARN: --verified {tip[:12]} not recorded in {P}: merge {due['merge'][:12]} waits for its review first"
+    if w not in warns:
+        warns.append(w)
+
+
+def unproven(chain, top, C, merges, dm, tip, tips):
+    """(merge, [sha]): the commits made past a hand-resolved merge that no Verify has run on, oldest first, with the
+    merge they sit on: the non-merge commits of <merge>..tip that <d> lacks and that touch more than bookkeeping, but
+    for one a verified tip the tip holds reaches, and a done row's own commit that its `leg_head` holds (its own Verify
+    ran on it). Read from the merge, never from a review's head, so a fix made between two rounds counts too. A git
+    failure counts as unproven; a verified tip clears it."""
+    if not merges or tip in tips:
+        return None, []
+    good = [V for V in tips if is_ancestor(top, V, tip)]
+    rows = [(r.slug, heads_on(r.note, C)) for r in chain.counted() if r.state == "done" and r.note is not None]
+    at, out = None, []
+    for m in merges:
+        r = git(top, "rev-list", "--no-merges", "--reverse", tip, f"^{m['merge']}", f"^{dm}")
+        if r.returncode != 0:
+            return at or m["merge"], [*out, tip]
+        for sha in r.stdout.split():
+            if sha in out:
+                continue
+            p = git(top, "diff-tree", "--no-commit-id", "--name-only", "-r", "--root", "-z", sha)
+            if p.returncode == 0 and all(sc.ledger_rel(x) for x in p.stdout.split("\0") if x):
+                continue
+            if any(is_ancestor(top, sha, V) for V in good) or \
+                    any(trailered_by_any(top, sha, [slug]) and any(is_ancestor(top, sha, h) for h in heads)
+                        for slug, heads in rows):
+                continue
+            at = at or m["merge"]
+            out.append(sha)
+    return at, out
+
+
+def unproven_why(at, shas):
+    """`commits past merge <sha12> have no Verify (<sha12>, …)`, the first five named."""
+    return (f"commits past merge {at[:12]} have no Verify ({', '.join(s[:12] for s in shas[:5])}"
+            f"{', …' if len(shas) > 5 else ''})")
+
+
+def open_why(merge, why):
+    """The stand of a hand-resolved merge whose review is open, as --review-open logs it and every later land says it."""
+    return f"review of hand-resolved merge {merge[:12]} did not converge: {why}"
+
+
 def land_entry(P, C, br):
     return {"checkout": P, "copy": C, "branch": br, "default": None, "state": None, "head": None, "merged": None,
-            "verify": None, "landed": [], "why": None, "waits": None, "carried": [], "carryKept": []}
+            "verify": None, "landed": [], "why": None, "waits": None, "review": None, "tasks": None, "carried": [],
+            "carryKept": []}
 
 
 # ---- the carry: a copy's ignored outputs into its primary (p36-13) ----
@@ -4620,15 +4961,16 @@ def carry_lines(chain, P, carried, kept):
     return lines + [x for x in keeps if x not in have]
 
 
-def land_copy(ctx, chain, P, C, pairs, verified, notes, warns):
-    """Steps 1-8 for one pair P -> C (the module docstring's land). (entry, the verified tip it accepted or None)."""
+def land_copy(ctx, chain, P, C, pairs, asks, notes, warns):
+    """Steps 1-8 for one pair P -> C (the module docstring's land). (entry, the Leg log texts of what it accepted: each
+    review taken, then the verified tip), logged whatever its state."""
     br = f"chain/{ctx.slug}"
     e = land_entry(P, C, br)
-    acc = [None]   # a --verified tip accepted on an earlier try is logged even when a later try stands
+    acc = []   # a review taken, or a --verified tip accepted on an earlier try, is logged even when a later try stands
 
     def stand(why, waits):
         e.update(state="stood", why=why, waits=waits)
-        return e, acc[0]
+        return e, acc
 
     def carry():   # the primary holds the copy's work: its outputs join it, under the repo lock still held
         e["carried"], ck = carry_copy(ctx, chain, P, C, warns)
@@ -4640,6 +4982,8 @@ def land_copy(ctx, chain, P, C, pairs, verified, notes, warns):
         return stand(f"{P} has no default branch resolved (origin/HEAD, main or master)", False)
     if toplevel(C) != os.path.realpath(C):
         return stand(f"its Chain copy {C} is missing: leg.py begin remakes it", False)
+    took, misfits, rec = take_reviews(chain, P, C, d, br, asks)
+    acc += took
     st = git(C, "status", "--porcelain", "--untracked-files=no")
     if st.returncode != 0 or st.stdout.strip():
         return stand(f"its Chain copy {C} has uncommitted changes" if st.returncode == 0
@@ -4661,39 +5005,55 @@ def land_copy(ctx, chain, P, C, pairs, verified, notes, warns):
             if tip == dm:
                 e["state"] = "current"
                 carry()
-                return e, acc[0]
-            if tip in verified and tip not in tips:
-                tips.append(tip)
-                acc[0] = tip
+                return e, acc
+            gate = land_gate(P, C, dm, tip, d, br, rec)
+            if gate.bad:
+                return stand(gate.bad, False)
+            due = gate.ask or gate.open
+            if tip in asks.verified and tip not in tips:
+                if due:
+                    verified_waits(warns, P, tip, due)
+                else:
+                    tips.append(tip)
+                    acc.append(f"land verified: {P} at {tip}")
             # Step 5, after step 4's merge: a claim stand keeps that merge on chain/<rollout> (as --red does), so the
             # copy holds the work other chains landed on d and the next land asks for its re-verify.
             why = claim_stand(ctx, chain, P, d, ours, notes, warns) if _try == 0 else None
             if why:
                 if ctx.dry:
                     e.update(state="plan", plan={"unl": [r.slug for r in unl], "claim": why, "bring": how,
-                                                 "verify": [], "ff": None, "peer": None})
-                    return e, None
+                                                 "review": None, "verify": [], "ff": None, "peer": None})
+                    return e, acc
                 return stand(why, True)
+            ask = review_ask(chain, C, C, unl, due, tip) if due else None
+            if ask and not ctx.dry:   # before the verify list and the fast-forward: no hand resolution lands unread
+                e.update(tasks=[r.slug for r in unl], review=ask)
+                if not gate.ask:
+                    return stand(open_why(due["merge"], due["why"]), False)
+                e.update(state="review", why="; ".join(misfits) or None)
+                return e, acc
+            at, bare = unproven(chain, C, C, gate.merges, dm, tip, tips)
+            need = unl if bare else [r for r in unl if needs_verify(P, C, r, dm, tip, tips)]
             if ctx.dry:   # the plan: nothing merged, moved or written, no lock taken
                 res, got = ff_primary(ctx, P, d, br, tip, dm, notes, warns)
-                e.update(state="plan", plan={"unl": [r.slug for r in unl], "claim": None, "bring": how,
-                                             "verify": [r.slug for r in unl if needs_verify(P, C, r, dm, tip, tips)],
+                e.update(state="plan", plan={"unl": [r.slug for r in unl], "claim": None, "bring": how, "review": ask,
+                                             "verify": [r.slug for r in need] or ([None] if bare else []),
                                              "ff": got if res == "plan" else None,
                                              "peer": got[0] if res == "stood" else None})
-                if res == "plan" and not e["plan"]["verify"]:   # a plan that lands: what it would carry
+                if res == "plan" and not ask and not e["plan"]["verify"]:   # a plan that lands: what it would carry
                     carry()
-                return e, None
-            need = [r for r in unl if needs_verify(P, C, r, dm, tip, tips)]
-            if need:
-                e.update(state="verify", verify=[{"task": r.slug, "line": verify_line(r.note),
-                                                  "folder": sc.copy_folder(r.folder, pairs) if r.folder else None}
-                                                 for r in need])
-                return e, acc[0]
+                return e, acc
+            if need or bare:
+                e.update(state="verify", why=unproven_why(at, bare) if bare else None,
+                         verify=[{"task": r.slug, "line": verify_line(r.note),
+                                  "folder": sc.copy_folder(r.folder, pairs) if r.folder else None} for r in need]
+                         or [{"task": None, "line": None, "folder": C}])
+                return e, acc
             res, s = ff_primary(ctx, P, d, br, tip, dm, notes, warns)
             if res == "landed":
                 e.update(state="landed", landed=[r.slug for r in unl])
                 carry()
-                return e, acc[0]
+                return e, acc
             if res == "stood":
                 return stand(s[0], s[1])
         return stand(f"{d} kept moving", True)
@@ -4740,16 +5100,27 @@ def stood_line(chain, P, why):
     return None if _last_land_line(chain, P) == text else text
 
 
+def _merge_words(flag, text):
+    """(merge sha, words) of a land flag's `<merge40>=<words>`."""
+    m = re.fullmatch(r"([0-9a-f]{40})=(.*\S.*)", text, re.S)
+    if not m:
+        raise Usage(f"{flag} takes <the merge's full sha>=<words>, got {text!r}")
+    return m.group(1), m.group(2).strip()
+
+
 def cmd_land(ctx, a):
-    if a.red is not None and a.verified:
-        raise Usage("--red goes alone: never with --verified")
-    if a.retire and (a.verified or a.red is not None):
-        raise Usage("--retire takes neither --verified nor --red")
+    for flag, given in (("--red", a.red), ("--review-open", a.review_open)):
+        if given is not None and (a.verified or a.reviewed or a.accept or a.retire or
+                                  (a.red is not None and a.review_open is not None)):
+            raise Usage(f"{flag} goes alone: never with another land flag")
     if a.red is not None and not a.red.strip():
         raise Usage("--red needs its why")
     for v in a.verified:
         if not re.fullmatch(r"[0-9a-f]{40}", v):
             raise Usage(f"--verified {v!r} is not a full commit sha (40 hex)")
+    opened = _merge_words("--review-open", a.review_open) if a.review_open is not None else None
+    asks = SimpleNamespace(verified=a.verified, reviewed=[os.path.realpath(os.path.expanduser(x)) for x in a.reviewed],
+                           accept=[_merge_words("--accept", x) for x in a.accept], used=set(), whys={})
     if a.retire:
         # The copy removed may be this process's cwd: resolve every path, prime git's env, and leave the cwd first.
         ctx.rollout = Path(os.path.realpath(ctx.rollout))
@@ -4783,29 +5154,28 @@ def cmd_land(ctx, a):
             out["retired"] = []
             return out
         if a.retire:
-            return land_retire(ctx, chain, leg, pairs, out)
+            return land_retire(ctx, chain, leg, pairs, asks, out)
         leg_lease(ctx, leg)   # p36-7: an open Leg's land renews its lease (a closed one's never does)
         if a.red is not None:
             return land_red(ctx, chain, leg, pairs, a.red, out)
-        return land_all(ctx, chain, leg, pairs, a.verified, out)
+        if opened is not None:
+            return land_review_open(ctx, chain, leg, pairs, *opened, out)
+        return land_all(ctx, chain, leg, pairs, asks, out)
 
 
-def land_all(ctx, chain, leg, pairs, verified, out):
+def land_all(ctx, chain, leg, pairs, asks, out):
     """Every copy, one at a time, then the stamp and the Leg log (the module docstring's land)."""
     running = next((r for r in chain.counted() if r.state == "running"), None)
     notes = other_serial(ctx) if running is None else []
     lines = []
     for P, C in pairs:
         if running is not None:   # no git and no repo lock
-            e, accepted = land_entry(P, C, f"chain/{ctx.slug}"), None
+            e, accepted = land_entry(P, C, f"chain/{ctx.slug}"), []
             e.update(state="stood", why=ROW_IN_PROGRESS, waits=False)
         else:
-            e, accepted = land_copy(ctx, chain, P, C, pairs, verified, notes, out["warns"])
+            e, accepted = land_copy(ctx, chain, P, C, pairs, asks, notes, out["warns"])
         out["lands"].append(e)
-        if accepted:
-            text = f"land verified: {P} at {accepted}"
-            if not any(x["kind"] == "land verified" and x["rest"] == text for x in chain.log):
-                lines.append(text)
+        lines += accepted
         if e["state"] == "landed":
             what = ", ".join(f"[[{s}]]" for s in e["landed"]) or "close-outs"
             lines.append(f"land: {what} on {e['default']} in {P} ({(e['head'] or '')[:12]})")
@@ -4814,6 +5184,7 @@ def land_all(ctx, chain, leg, pairs, verified, out):
             if text:
                 lines.append(text)
         lines += carry_lines(chain, P, e["carried"], e["carryKept"])   # land_copy's carry, run under its repo lock
+    out["warns"] += take_warns(asks)
     if ctx.dry:
         return out
     out["stamped"] = stamp_landed(ctx, chain, pairs)   # the task notes first, the rollout note last
@@ -4847,12 +5218,71 @@ def land_red(ctx, chain, leg, pairs, why, out):
     return out
 
 
-def land_retire(ctx, chain, leg, pairs, out):
+def land_review_open(ctx, chain, leg, pairs, merge, why, out):
+    """--review-open <merge40>="<why>": the one round of a hand-resolved merge's review did not converge (legs.md § The
+    task loop's Land). Two Leg log lines and no git write: `land review open: <P> at <merge40>: <why>`, which every
+    later land reads as a stand that asks for no review until --accept or a fitting --reviewed clears it, and that
+    stand itself. Refuse(1) when no copy's unlanded commits hold such a merge."""
+    br = f"chain/{ctx.slug}"
+    why = reason_text(why, 300)
+    for P, C in pairs:
+        d = default_branch(P)
+        top = C if toplevel(C) == os.path.realpath(C) else P
+        try:
+            found = d and any(m["merge"] == merge for m in hand_merges(top, f"refs/heads/{d}", f"refs/heads/{br}"))
+        except Unread:
+            found = False
+        if not found:
+            continue
+        e = land_entry(P, C, br)
+        e.update(default=d, state="stood", why=open_why(merge, why), waits=False)
+        out["lands"].append(e)
+        if not ctx.dry:
+            for text in (f"land review open: {P} at {merge}: {why}", stood_line(chain, P, e["why"])):
+                if text:
+                    log_line(chain.note, leg_line(ctx, leg["n"], text))
+            save(ctx, chain.note)
+        return out
+    raise Refuse(1, f"merge {merge[:12]} is no hand-resolved merge of {br} that waits to land: nothing written")
+
+
+def retire_gate(ctx, chain, P, C, d, br, exists, asks, rec, warns, ent):
+    """--retire's side of land_gate and unproven, read before <d> or the branch moves: None, or why the copy is kept,
+    with the command that finishes it (`ent["review"]` as a land's entry carries it). The archived note records nothing
+    between calls, so every doc, word and tip goes in the one call that finishes."""
+    top = C if exists else P
+    first = "" if exists else f"run git -C {P} worktree add {C} {br} first: "
+    dm = git_out(P, "rev-parse", "-q", "--verify", f"refs/heads/{d}^{{commit}}")
+    tip = git_out(P, "rev-parse", "-q", "--verify", f"refs/heads/{br}^{{commit}}")
+    if not dm or not tip:
+        return f"cannot read refs/heads/{br} or refs/heads/{d} in {P}"
+    gate = land_gate(P, top, dm, tip, d, br, rec)
+    if gate.bad:
+        return gate.bad
+    due = gate.ask or gate.open
+    if due:
+        ent["review"] = review_ask(chain, top, C, [], due, tip)
+        if tip in asks.verified:
+            verified_waits(warns, P, tip, due)
+    if gate.ask:
+        more = f"; {gate.more} more after it: pass every doc in one call" if gate.more else ""
+        return (f"{first}merge {due['merge'][:12]} resolves {', '.join(due['shown'])} by hand with no review: review it from "
+                f"base {due['base']} (legs.md § The task loop's Land), then add --reviewed <doc>{more}")
+    if gate.open:
+        return (f"{open_why(due['merge'], due['why'])}; once Lachy answers, add --accept {due['merge']}=\"<his words>\"")
+    at, bare = unproven(chain, top, C, gate.merges, dm, tip, verified_tips(chain, P) + asks.verified)
+    if bare:
+        return f"{first}{unproven_why(at, bare)}: run the review's reproductions in {C}, then add --verified {tip}"
+    return None
+
+
+def land_retire(ctx, chain, leg, pairs, asks, out):
     """--retire, after Complete (the archived note is never written): per copy, under its repo lock, land its close-out
     commits (steps 4 and 7, the peer check included) and carry its ignored outputs (carry_copy), then remove the copy
     (`git worktree remove`, never --force) and delete its branch (`--set-upstream-to=<d>`, then `branch -d`, never -D).
-    A done row off d, any stand, or a file the carry would lose keeps both, with a WARN; any WARN files one loose
-    follow-on that names the command that finishes it."""
+    A done row off d, a hand resolution that still owes its review or its fix's Verify (retire_gate), any stand, or a
+    file the carry would lose keeps both, with a WARN; any WARN files one loose follow-on that names the command that
+    finishes it."""
     first = os.path.realpath(pairs[0][0]) if pairs else None
     if first and os.path.isdir(first):
         os.chdir(first)
@@ -4862,7 +5292,7 @@ def land_retire(ctx, chain, leg, pairs, out):
     for P0, C0 in pairs:
         P, C = os.path.realpath(P0), os.path.realpath(C0)
         ent = {"checkout": P, "copy": C, "branch": br, "landed": False, "removed": False, "branchDeleted": False,
-               "why": None, "carried": [], "carryKept": []}
+               "why": None, "review": None, "carried": [], "carryKept": []}
         retired.append(ent)
         d = default_branch(P)
         has_branch = git(P, "show-ref", "--verify", "-q", f"refs/heads/{br}").returncode == 0
@@ -4871,6 +5301,7 @@ def land_retire(ctx, chain, leg, pairs, out):
         if d is None:
             ent["why"] = f"{P} has no default branch resolved (origin/HEAD, main or master)"
         else:
+            rec = take_reviews(chain, P, C if exists else P, d, br, asks)[2]
             with RepoLock(ctx, P) as lk:
                 if not lk.held:
                     ent["why"] = (f"another land held {lk.path} past {lk.timeout:g}s" if lk.path
@@ -4883,7 +5314,7 @@ def land_retire(ctx, chain, leg, pairs, out):
                     elif st.returncode != 0 or st.stdout.strip():
                         ent["why"] = f"its Chain copy {C} has uncommitted changes"
                     else:
-                        ent["why"], peer = _retire_land(ctx, P, C, d, br, notes, out["warns"], ent)
+                        ent["why"], peer = _retire_land(ctx, chain, P, C, d, br, asks, rec, notes, out["warns"], ent)
                 else:
                     git(P, "worktree", "prune")
                     if has_branch:
@@ -4892,8 +5323,9 @@ def land_retire(ctx, chain, leg, pairs, out):
                         if tip and dm and (tip == dm or is_ancestor(P, tip, dm)):
                             ent["landed"] = True
                         elif tip and dm and is_ancestor(P, dm, tip):
-                            s = None
-                            if not ctx.dry and not on_d(P, tip, dm):   # step 4's land merge, with no copy to move
+                            s = retire_gate(ctx, chain, P, C, d, br, False, asks, rec, out["warns"], ent)
+                            s = (s, False) if s else None
+                            if s is None and not ctx.dry and not on_d(P, tip, dm):   # step 4's land merge, with no copy to move
                                 m, s = land_merge(P, dm, tip, d, br)
                                 if s is None and git(P, "update-ref", "-m", f"land: {br}", f"refs/heads/{br}", m,
                                                      tip).returncode == 0:
@@ -4937,6 +5369,7 @@ def land_retire(ctx, chain, leg, pairs, out):
         if ent["why"] is not None:
             out["warns"].append(f"WARN: {C} (chain/{ctx.slug} of {P}) kept: {ent['why']}")
             kept.append((ent, peer))
+    out["warns"] += take_warns(asks)
     out["retired"] = retired
     out["followup"] = None
     if kept:
@@ -4953,10 +5386,13 @@ def land_retire(ctx, chain, leg, pairs, out):
     return out
 
 
-def _retire_land(ctx, P, C, d, br, notes, warns, ent):
-    """--retire's land of the close-out commits: steps 4 and 7 (the peer check included), up to three tries. (why or
-    None, the peer slug when a peer stood it)."""
+def _retire_land(ctx, chain, P, C, d, br, asks, rec, notes, warns, ent):
+    """--retire's land of the close-out commits: retire_gate, then steps 4 and 7 (the peer check included), up to three
+    tries. (why or None, the peer slug when a peer stood it)."""
     for _try in range(LAND_TRIES):
+        why = retire_gate(ctx, chain, P, C, d, br, True, asks, rec, warns, ent)
+        if why is not None:
+            return why, None
         tip, dm, _how, s = bring_in(ctx, P, C, d, br)
         if s is not None:
             return s[0], None
@@ -6547,6 +6983,9 @@ def parser():
     sub.add_parser("copies", parents=[common])
     s = sub.add_parser("land", parents=[common])
     s.add_argument("--verified", action="append", default=[])
+    s.add_argument("--reviewed", action="append", default=[])
+    s.add_argument("--accept", action="append", default=[])
+    s.add_argument("--review-open")
     s.add_argument("--red")
     s.add_argument("--retire", action="store_true")
     s = sub.add_parser("restarted", parents=[common])
