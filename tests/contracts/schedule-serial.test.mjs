@@ -137,7 +137,8 @@ function check(files) {
   for (const k of ['Project root:', 'verifier', 'parallel_ceiling', 'max_', 'plan_approval', 'start:']) {
     if (serialKeys.includes(k)) flag('t1', `${SERIAL} holds ${k}`)
   }
-  for (const re of [/^# completion_verifier: .*ADR 0055/m, /^# env_bootstrap: /m, /^# completion_timeout: .*ADR 0052/m]) {
+  for (const re of [/^# completion_verifier: .*ADR 0055/m, /^# env_bootstrap: /m, /^# completion_timeout: .*ADR 0052/m,
+    /^# release: .*ADR 0089/m, /^# release_timeout: .*1 to 6000/m]) {
     if (!re.test(sfm)) flag('t1', `${SERIAL} frontmatter does not match ${re}`)
   }
   if (!(section(files[SERIAL], /^## Queue$/) ?? '').includes('{{CHAIN_TABLE}}')) flag('t1', `${SERIAL} ## Queue has no {{CHAIN_TABLE}}`)
@@ -182,9 +183,12 @@ function check(files) {
   // The completion verifier (ADR 0055): S4's stamping rule and probe, S5's stamp and check, Scope and the no-git line.
   need('t3', 'S4', para(serialPath, '**S4. '), ["when the chain's `checkouts` (S2's JSON) hold exactly one entry and that entry is a git toplevel",
     '`git -C <entry> rev-parse --show-toplevel` prints the entry itself',
-    'or one that is not a git toplevel stores nothing'])
+    'or one that is not a git toplevel stores nothing',
+    // ADR 0089 d1: the release command by the same rule, so a chain over two checkouts releases nothing
+    "the same one checkout's `Release:` line (step 2.5's, its contract printed with it) is stored for S5 the same way"])
   const s5 = C(slice(serialPath, /^\*\*S5\. /, /^\*\*S6\. /))
   need('t3', 'S5', s5, ['- The `# completion_verifier:` line — when S4 stored', '- The `# env_bootstrap:` line',
+    "- The `# release:` line — when S4 stored the chain checkout's `Release:`", 'a note it stamped `completion_verifier:` or `release:` on gets',
     '`python3 <snapshot>/skills/execute/scripts/reconcile-rollout.py verify-timeout --rollout <the note>`',
     'Any non-zero exit stops the run with its stderr, and the note keeps `incomplete: true`',
     // ADR 0067 d2: the Chain copies, made at S5 after the adopt; a failure keeps the note incomplete.
@@ -194,7 +198,7 @@ function check(files) {
     'Its non-zero exit stops the run with its stderr, and the note keeps `incomplete: true`'])
   const scope = C(section(schedule, /^## Scope$/) ?? '')
   need('t3', `${SCHEDULE} § Scope`, scope, ["a read-only `git -C <entry> rev-parse --show-toplevel` and a read of that checkout's `CLAUDE.md`",
-    'its S5 runs `reconcile-rollout.py verify-timeout` on a note it stamped `completion_verifier:`',
+    'its S5 runs `reconcile-rollout.py verify-timeout` on a note it stamped `completion_verifier:` or `release:` on',
     "S5's `leg.py copies` writes each chain's Chain copies (ADR 0067 d2): per checkout the chain writes, one `git worktree add`"])
   const noGit = schedule.split('\n').find((l) => l.startsWith("- Don't run `git` operations")) ?? ''
   need('t3', `${SCHEDULE} Don't on git`, C(noGit), ["§ Serial path S4's `git -C <entry> rev-parse --show-toplevel`, read-only (listed under Scope)",
@@ -537,6 +541,17 @@ test('control: a serial template without its # completion_verifier: line fails t
   const line = real[SERIAL].split('\n').find((l) => l.startsWith('# completion_verifier:'))
   assert.ok(line, 'control setup: the # completion_verifier: line')
   only(swap(SERIAL, `${line}\n`, ''), ['t1'], 'no completion_verifier line')
+})
+
+test('control: the release step\'s serial stamps (ADR 0089) each fail alone', () => {
+  const line = real[SERIAL].split('\n').find((l) => l.startsWith('# release:'))
+  assert.ok(line, 'control setup: the # release: line')
+  only(swap(SERIAL, `${line}\n`, ''), ['t1'], 'no release line')
+  only(swap(SCHEDULE, "The release command (ADR 0089): the same one checkout's `Release:` line", "The release command (ADR 0089): every checkout's `Release:` line"),
+    ['t3'], 'S4 over several checkouts')
+  const s5 = real[SCHEDULE].split('\n').find((l) => l.startsWith('- The `# release:` line — when S4 stored'))
+  assert.ok(s5, 'control setup: S5\'s release bullet')
+  only(swap(SCHEDULE, `${s5}\n`, ''), ['t3'], 'S5 without it')
 })
 
 test('control: an S4 that stamps any directory, not a git toplevel, fails t3', () => {

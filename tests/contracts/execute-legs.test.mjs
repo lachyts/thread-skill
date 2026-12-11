@@ -46,7 +46,10 @@
 //       its summary line; line 7's `completion-verify --run` exception; the template's `completion_verifier:` preface;
 //       execute § 3's row citing ADR 0055; and no product file still saying the serial chain does not run it; § Complete's
 //       **Land first** (its `review` state run as **Land** says) before the completion verify, its `land waits:` stop and `land stood:` halt, and the template's
-//       land sentence before its `completion_verifier:` sentence (ADR 0067 d3).
+//       land sentence before its `completion_verifier:` sentence (ADR 0067 d3); and the release step (ADR 0089 d6) after the
+//       completion verify and before step 1: the read's four rows (a `run` launches whatever the log's last line is), the
+//       rows for this session's own `--run`'s end (`stopped` in that turn only), step 4's refusal and its live-gap lines,
+//       line 7's `release --run`, the Report row and the template's sentence.
 // Each rule has a mutation control that must fail with exactly that rule. Phrase checks run on collapsed text. Reads
 // files only.
 import { test } from 'node:test'
@@ -132,6 +135,7 @@ const TABLE = [
   '| Mid-Leg, review in flight | `waiting reason="review in flight: [[t]]"` | *nothing yet* | allow |',
   '| Room stop | `waiting reason="room stop: …"` | *nothing yet* | allow |',
   '| Complete, completion verify running | `waiting reason="completion verify in flight"` | *nothing yet* | allow |',
+  '| Complete, release running | `waiting reason="release in flight"` | *nothing yet* | allow |',   // ADR 0089
   '| Capacity or quota wait | `waiting reason="<why>"` | *nothing yet* | allow |',   // p36-7, ADR 0067 d8
   '| Begin wait (begin exit 3 with beginWait) | `waiting reason="begin wait: …"`, no /thread:close | *nothing yet* | allow |',   // P41-3
   '| handoff, successor started | `done reason="handed off to Leg <N+1>"` after the banner | *closed*: reports to the origin, archives | allow |',
@@ -144,6 +148,22 @@ const TABLE = [
   '| stopped | `halted reason="stopped: <reason>"` | demand | allow |',
   '| halt (incl. a second lock timeout) | `halted reason="halt: <reason>"` | demand | allow |',
   '| `begin` refused (exit 1, 3 but a begin wait, or 4) | `halted reason="<refusal>"`, no /thread:close | demand | allow |',
+]
+// ADR 0089 d6: the Leg's two steps, one phrase per row.
+const RELEASE = '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py release --rollout <rollout note>'
+const LEG_RELEASE = [
+  `${RELEASE}\``, '`absent`, `green`, `red` or `held` → Phases (step 1 below)',
+  'when a release `--run` this session launched is still running (its notification has not arrived), launch nothing. Otherwise launch `--run`, as for `run`: it joins the run',
+  '`leg.py next --waiting "release in flight"`\'s `status_line`',
+  `\`run\` → launch \`--run\` at once, **whatever the last \`## Release log\` line is, none and a \`stopped\` one included**: ${RELEASE} --run\` in the background with \`timeout: 7200000\``,
+  "exit 2 → the completion verify's read above runs again first, then this read once more",
+  "this session's own `--run` ended.** Its end is acted on once, **in that turn only**; every later entry, a new Leg's included, takes the read above",
+  'exit 0 with any `result` but the two below → the read above',
+  'no verdict) → launch nothing; § Close `--outcome stopped --reason "release stopped"`',
+  '§ Close `--outcome stopped --reason "release: the note is paused"`',
+  'exit 1 (the note could not be written) → run `--run` once more. A second exit 1 → go on with Phases, and pass its ERROR line to step 4 as `--release-error "<ERROR line>"`',
+  "128+n under § Room stop → nothing until the re-send, whose `begin` leads back to the read above",
+  'The Leg never halts on a release, and never runs a red again',
 ]
 const RETIRED_ASKS = ['never as a question (the banner stays last)', 'Close never asks:', 'Close never calls the question tool',
   'never a question, never a fought hook']
@@ -372,6 +392,9 @@ function check(f, product = tree) {
   const iLand = pre.indexOf('**Land first (ADR 0067 d3).**')
   const iCv = pre.indexOf('**The completion verify (ADR 0055).**')
   if (iLand < 0 || iCv < 0 || iLand > iCv) flag('e10', `§ Complete's Land first is not before the completion verify: ${iLand}, ${iCv}`)
+  const iRel = pre.indexOf('**The release step (ADR 0089).**')
+  if (iRel < 0 || iRel < iCv) flag('e10', `§ Complete's release step is not between the completion verify and step 1: ${iCv}, ${iRel}`)
+  need('e10', "legs.md § Complete's release step", iRel < 0 ? '' : pre.slice(iRel), LEG_RELEASE)
   const pr = C(section(f.template, /^## Post-rollout/) ?? '')
   const tLand = pr.indexOf('`leg.py land`')
   const tCv = pr.indexOf('When this note declares `completion_verifier:`')
@@ -385,12 +408,17 @@ function check(f, product = tree) {
     if (u.includes('"completion verify failed:') && /the read's exit 1\b/.test(u)) flag('e10', "the read's exit 1 is mapped to failed")
   }
   need('e10', 'legs.md § Complete step 4', cp[3] ?? '', ['refuses a completion verify that is not decided ("not decided"',
-    "a decided one's `summary` is a Completion log line", "a red's fix task goes in the vault commit"])
+    "a decided one's `summary` is a Completion log line", "a red's fix task goes in the vault commit",
+    // ADR 0089: live-gap right before the close, the release's refusal and its one way past
+    'reconcile-rollout.py live-gap --rollout <rollout note> --wait 540`', 'pass every `Live gap:` line it prints as a `--log-line`',
+    'it refuses a release that is not decided the same way (the release step above runs first) unless `--release-error "<ERROR line>"`'])
   need('e10', 'legs.md line 7', legs.split('\n').find((l) => l.startsWith('Every vault and git write a Leg makes')) ?? '',
     ["except § Complete's own commands", '`reconcile-rollout.py completion-verify --run` writes the `## Completion verify log` line',
-      'its read and `--wait` write nothing'])
+      'its read and `--wait` write nothing', '`reconcile-rollout.py release --run` writes the `## Release log` line',
+      'its read and `live-gap` write nothing'])
   need('e10', 'the serial template § Post-rollout', section(f.template, /^## Post-rollout/) ?? '',
-    ['When this note declares `completion_verifier:`, the Leg first runs it once on the chain checkout\'s HEAD'])
+    ['When this note declares `completion_verifier:`, the Leg first runs it once on the chain checkout\'s HEAD',
+      'When it declares `release:`, the Leg then runs the repo\'s release command once (ADR 0089)'])
   const cvRow = (f.execute ?? '').split('\n').find((l) => l.startsWith('| `completion_verifier` |')) ?? ''
   need('e10', 'execute § 3\'s completion_verifier row', cvRow, ['`skills/execute/legs.md` § Complete, ADR 0055',
     'with no origin read and no git-env canary'])
@@ -645,6 +673,21 @@ test('control: the in-flight bullet without its --wait launch fails e10', () => 
 test('control: the in-flight-past-its-deadline halt removed fails e10', () => {
   only('legs', 'still `in-flight` → § Close `--outcome halt --reason "completion verify: in flight past its deadline"`',
     'still `in-flight` → launch the wait again', ['e10'], 'past its deadline')
+})
+test('control: each rule of the release step fails e10 alone', () => {
+  only('legs', 'launch `--run` at once, **whatever the last `## Release log` line is, none and a `stopped` one included**',
+    'launch `--run` at once, unless the last line is `stopped`', ['e10'], 'a stopped line holds the next entry')
+  only('legs', 'Its end is acted on once, **in that turn only**; every later entry, a new Leg\'s included, takes the read above',
+    'Its end is acted on at any entry', ['e10'], 'stopped acted on at any entry')
+  only('legs', '  - exit 1 (the note could not be written) → run `--run` once more.', '  - exit 1 → § Close `--outcome halt`.', ['e10'], 'a halt on a release')
+  only('legs', ' --wait 540`', ' --wait 0`', ['e10'], 'live-gap without its wait')
+  const lines = real.legs.split('\n')
+  const i = lines.findIndex((l) => l.startsWith('**The completion verify (ADR 0055).**'))
+  const j = lines.findIndex((l) => l.startsWith('**The release step (ADR 0089).**'))
+  const k = lines.findIndex((l) => l.startsWith('1. **Phases.**'))
+  assert.ok(i >= 0 && j > i && k > j, 'control setup: the completion verify, the release step and step 1')
+  const { fails } = check({ ...real, legs: [...lines.slice(0, i), ...lines.slice(j, k), ...lines.slice(i, j), ...lines.slice(k)].join('\n') })
+  assert.deepEqual(fails, ['e10'], 'the release before the completion verify')
 })
 test('control: § Complete step 4 without the completion verify refusal fails e10', () => {
   only('legs', 'it also refuses a completion verify that is not decided ("not decided": run the block above first) and a value its reader refuses; ',

@@ -7,12 +7,14 @@ A serial rollout (`shape: serial`) runs as a chain of Legs: visible sessions tha
 and hand the rest to a fresh successor. This helper does every vault and git write a Leg makes but a task's own work
 commits, a land conflict's hand resolution (legs.md § The task loop's Land: the merge of the primary's default branch
 into `chain/<rollout>` in the copy, and its commit) and legs.md § Complete's own commands (its phase close,
-`reconcile-project.py --apply`, and its completion verify, `reconcile-rollout.py completion-verify --run`, ADR 0055), so
-a Leg never hand-edits frontmatter. Stdlib only,
+`reconcile-project.py --apply`, its completion verify, `reconcile-rollout.py completion-verify --run`, ADR 0055, and its
+release step, `reconcile-rollout.py release --run`, ADR 0089), so a Leg never hand-edits frontmatter. Stdlib only,
 python >= 3.9, POSIX (fcntl). It loads reconcile-rollout.py as a module (Note, _scan, _queue_state, _dep_status,
 incomplete, _stamp, PHASED_STEM_RE, _norm_gate, _fm_block; _leg_tops, the one parser of `leg_base:` and `leg_head:`;
 the completion verify's _completion_config, _completion_state, _completion_summary, _find_note,
-COMPLETION_DECIDED, COMPLETION_RED_PREFIX and CompletionValueError; and the Security check's _security_check,
+COMPLETION_DECIDED, COMPLETION_RED_PREFIX and CompletionValueError; the release step's _release_command, _release_state,
+_release_running, _release_summary, _release_carried, _release_rerun_rule, _write_release_red and RELEASE_RED_PREFIX; and
+the Security check's _security_check,
 SECURITY_CHECKS_KEY and SECURITY_CHECK_PY), as serial-chains.py and unfinished-rollout.py
 do, and serial-chains.py for norm_origin, the surface grammar and required_mcp. begin and status run unfinished-rollout.py's
 read-only `check --shape serial --resume` (the surface re-check, ADR 0060), and unfinished-rollout.py loads this file
@@ -169,7 +171,7 @@ clear-halt, restarted, copies, land):
       or of kind `quota` (why `quota: <login> is inside its line`), with on and token null, landFirst and lands [],
       stalled false and `capacity` (rr.capacity_gate's block); a stale or unreadable reading's WARN line goes to
       stderr. --waiting adds the turn's `status_line`, `state=waiting reason="<reason>"` (a review in flight, a room
-      stop, a completion verify in flight, a Capacity wait: legs.md § Complete and § Report), and writes the Leg lease
+      stop, a completion verify or a release in flight, a Capacity wait: legs.md § Complete and § Report), and writes the Leg lease
       with `waiting: true`, and `room_stop: true` beside it for a reason that opens `room stop:` (P36-15: waiting_listed
       never takes over the Leg it parked; every later lease write carries the mark until a begin drops it). It renews
       the lease only when this session is the open Leg's own (both ids known and equal), so an `unknown` caller never
@@ -384,7 +386,10 @@ clear-halt, restarted, copies, land):
       pointer nor a --disposition, then (ADR 0055) a `completion_verifier:`, `env_bootstrap:` or `completion_timeout:`
       the completion verify's reader refuses (`completion verify: <why>: fix the note`) and a declared completion
       verify that is not decided (`the completion verify is not decided (<state>, attempt <n>)`: legs.md § Complete
-      runs it first); before that, inside the lock, a done row whose `leg_head` entry on a Chain copy is not on its
+      runs it first), then (ADR 0089) a declared `release:` whose release is not decided (`the release is not decided
+      (<run | in-flight>)`; a decided one passes, a refused value or not). --release-error "<release --run's ERROR
+      line>" is the one way past that, for a release whose run could not write the note twice: it goes with complete
+      only, and is refused once the release is decided, while it is in flight and with no `release:`; before that, inside the lock, a done row whose `leg_head` entry on a Chain copy is not on its
       primary's local default branch (landed_gate: `[[t]] is not on <d> in <P>: run leg.py land first (legs.md §
       Complete's Land first); nothing written`, or the unresolved branch named); before the lock, after my_leg's
       refusals (no Leg open, another session's, a missing or malformed `chain_copies:`), it reads each chain checkout
@@ -404,13 +409,17 @@ clear-halt, restarted, copies, land):
       <d>] → [[f]]`, `all on <d>; not landed: <reason>, nothing filed` or `all on <d>[ and origin/<d>]`. Then
       `status: done`, `completed:`, a `## Completion log` (a line per Leg: launch, begun–closed,
       done and set aside; the decided completion verify's `Completion verify: …` summary when the note declares
-      `completion_verifier:`; each --log-line; `Post-rollout items:` with each disposition; a `Chain commits:` line per
+      `completion_verifier:`; the decided release's `Release: …` summary when it declares `release:`, or `Release: not
+      recorded: <text>` from --release-error, which files `release-red-<rollout>` too or says why it could not; each
+      --log-line; `Post-rollout items:` with each disposition; a `Chain commits:` line per
       checkout or `Chain commits: none`; `Reflection: <--reflection>`), the move to
       `Archive/Rollouts/` (a git move when `git ls-files --error-unmatch` finds the note, else a rename), and one
       vault commit by pathspec (the archived note,
       the follow-ons this Leg filed, a red completion verify's `completion-red-<rollout>.md` when it sits in the tasks
-      root, each --also path, the old path when tracked); with the key declared it prints `completionVerify` {state,
-      summary, followup}, and without it the bytes, the pathspec and the JSON are as before. A failed commit is
+      root, a red release's `release-red-<rollout>.md` the same way, each --also path, the old path when tracked); with
+      the key declared it prints `completionVerify` {state, summary, followup}, with `release:` declared `release` {state,
+      summary, followup}, and without them the bytes, the pathspec and the JSON are as before. A release held because the
+      chain's commits are not on origin puts who releases after them in the land follow-on. A failed commit is
       `committed: false`, exit 0: the daily sweep commits it.
   handed --started <id> | --manual <why> | --listed
       Exactly one form, else usage (exit 2). On this session's Leg closed with a handoff, with no hand-over logged yet,
@@ -5539,6 +5548,8 @@ def cmd_close(ctx, a):
         raise Usage("--outcome complete needs --reflection <close-score.py's line> (legs.md § Complete step 3)")
     if outcome != "complete" and a.reflection is not None:
         raise Usage("--reflection goes with --outcome complete only")
+    if a.release_error is not None and (outcome != "complete" or not a.release_error.strip()):
+        raise Usage("--release-error <release --run's ERROR line> goes with --outcome complete only")
     dispositions = {}
     for d in a.disposition:
         k, sep, text = d.partition("=")
@@ -5593,6 +5604,7 @@ def cmd_close(ctx, a):
                                 "nor a --disposition: nothing written")
             landed_gate(chain)
             completion_gate(chain)
+            release_gate(chain, a.release_error)
             line = "closed: chain complete"
         elif outcome == "stuck":
             k = sum(1 for r in chain.rows if r.state == "set-aside")
@@ -5686,6 +5698,59 @@ def completion_of(ctx, chain):
             "followup": followup}, commit
 
 
+def release_gate(chain, error):
+    """complete's refusal (ADR 0089 d6): a declared `release:` whose release is not decided is exit 1 with nothing
+    written, unless `error` (--release-error) names the --run that could not record it and nothing is in flight. A decided
+    release passes whatever its value reads as now; `error` beside one, or with no release at all, is refused."""
+    declared, _command = rr._release_command(chain.note)
+    st = rr._release_state(chain.note) if declared else None
+    if error is not None and (st is None or st.last):
+        raise Refuse(1, (f"the release is decided ({st.state})" if st else "the note declares no release:")
+                     + ": close without --release-error; nothing written")
+    if st is None or st.last:
+        return
+    running = rr._release_running(chain.note)
+    if error is None or running:
+        raise Refuse(1, f"the release is not decided ({'in-flight' if running else 'run'}): run legs.md § Complete's "
+                        "release first, or remove the note's release: to complete without it"
+                     + ("" if running else "; --release-error is for a `release --run` that exited 1 twice")
+                     + "; nothing written")
+
+
+def release_of(ctx, chain, error, landing):
+    """The release as {state, summary, followup}, its fix task's path to commit (in the tasks root) and the lines the land
+    follow-on gains, or (None, None, []) when the note declares no `release:` (release_gate passed first). `error`: the
+    fix task is filed here, unless a dry run. `landing`: a land follow-on is being filed, so a release held on those
+    commits has its re-run rule there, never in the summary line."""
+    declared, command = rr._release_command(chain.note)
+    if not declared:
+        return None, None, []
+    stem = f"{rr.RELEASE_RED_PREFIX}{ctx.slug}"
+    rule = rr._release_rerun_rule(command)
+    if error is not None:
+        why, summary = reason_text(error, 300), f"Release: not recorded: {reason_text(error, 300)}"
+        try:
+            if rr._find_note(ctx.tasks, stem) is None and not ctx.dry:
+                rr._write_release_red(ctx.tasks / f"{stem}.md", chain.note, ctx.slug, command,
+                                      why, rule, ctx.now, recorded=False)
+            state = {"state": "not-recorded", "summary": f"{summary}; fix task [[{stem}]]", "followup": stem}
+        except OSError as e:
+            state = {"state": "not-recorded", "summary": f"{summary}; no fix task filed: {e}. {rule}", "followup": None}
+        st = None
+    else:
+        st = rr._release_state(chain.note)
+    found = rr._find_note(ctx.tasks, stem) if st is None or st.state == "red" else None
+    commit = found if found is not None and found.parent == ctx.tasks else None
+    if st is None:
+        return state, commit, []
+    followup = found.stem if found else None
+    carried = rr._release_carried(ctx.tasks, ctx.slug) is not None
+    more = ["", f"The release of [[{ctx.slug}]] is held until they are. {rule}"] if (
+        st.state == "held" and landing and not carried) else []
+    return {"state": st.state, "followup": followup,
+            "summary": rr._release_summary(st, command, followup, carried=carried or bool(more))}, commit, more
+
+
 def _complete(ctx, a, chain, leg, plans, dispositions, items, out, line):
     n = leg["n"]
     completion, red_path = completion_of(ctx, chain)
@@ -5694,6 +5759,7 @@ def _complete(ctx, a, chain, leg, plans, dispositions, items, out, line):
     # has put every done task's there before Complete (landed_gate), so a copy files only the origin half, unless a
     # commit is still off that branch (ADR 0067 d3).
     need = [p for p in plans if p[3]]
+    release, release_path, held_lines = release_of(ctx, chain, a.release_error, landing=bool(need))
     land_name = None
     if need:
         body = ["# Land the serial chain's commits", "",
@@ -5712,6 +5778,7 @@ def _complete(ctx, a, chain, leg, plans, dispositions, items, out, line):
             body.append(f"- `{top}` (`{br}` of `{P}`): {merge} {tail}")
             for sha, subj, task in commits:
                 body.append(f"  - `{sha[:12]}` {subj} ([[{task}]])")
+        body += held_lines
         base = f"{project_of(ctx)}-followup-land-chain-{ctx.date}"
         land_name, land_path = write_followup(ctx, chain, base, "Land the serial chain's commits", body)
         written.append(land_path)
@@ -5750,6 +5817,8 @@ def _complete(ctx, a, chain, leg, plans, dispositions, items, out, line):
     content = leg_summary(parse_log(chain.note), n, ctx)
     if completion:
         content.append(f"- {completion['summary']}")
+    if release:
+        content.append(f"- {release['summary']}")
     content += [f"- {l.strip()}" if not l.strip().startswith("- ") else l.strip() for l in a.log_line]
     content.append("- Post-rollout items: " + ("; ".join(disp) if disp else "none"))
     if chain_lines:
@@ -5763,6 +5832,8 @@ def _complete(ctx, a, chain, leg, plans, dispositions, items, out, line):
                status_line=status_line(ctx.slug, prog, "done"), dryRun=ctx.dry)
     if completion:
         out["completionVerify"] = completion
+    if release:
+        out["release"] = release
     if ctx.dry:
         out.update(archived=None, committed=False)
         return out
@@ -5779,7 +5850,7 @@ def _complete(ctx, a, chain, leg, plans, dispositions, items, out, line):
         os.rename(ctx.rollout, dest)
         tracked = False
     paths = [str(dest)] + [str(ctx.tasks / f"{f}.md") for f in followups if (ctx.tasks / f"{f}.md").exists()]
-    paths += [str(red_path)] if red_path is not None and red_path.exists() else []
+    paths += [str(p) for p in (red_path, release_path) if p is not None and p.exists()]
     paths += [str(Path(os.path.expanduser(p)).resolve()) for p in a.also]
     committed = False
     if toplevel(str(vault)):
@@ -6973,6 +7044,7 @@ def parser():
     s.add_argument("--log-line", action="append", default=[])
     s.add_argument("--also", action="append", default=[])
     s.add_argument("--reflection")
+    s.add_argument("--release-error")
     s = sub.add_parser("handed", parents=[common])
     s.add_argument("--started")
     s.add_argument("--manual")

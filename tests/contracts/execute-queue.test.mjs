@@ -14,6 +14,9 @@
 // `lead-integrate.py call` as the one builder (`must`), with the old phrase that may not come back (`gone`). The list is
 // finite: § 3's opening, its `unreachable_paths`, `touched` and `security_checks` rows, its round-budget, verify_timeout
 // (and its mid-entry edit sentence) and ladder paragraphs, § 4's opening and three jsonc comments, § 4.5 steps 1.2, 1.3 and 3, and the Don'ts.
+//
+// `release` (ADR 0089, p65-1) holds RELEASE_ROWS, the rows of step 5's two-step release bullet, and where that bullet,
+// `live-gap` and the two waits sit. What the two verbs do is run in skills/execute/tests/reconcile-rollout-release.test.sh.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -87,6 +90,22 @@ function exitRows(text) {
   }
   return rows
 }
+// ADR 0089 d6: step 5's release bullet, one phrase per row of its two steps (legs.md's column is execute-legs' e10).
+const RELEASE = '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py release --rollout <rollout-note> --run`'
+const LIVE_GAP = '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py live-gap --rollout <rollout-note> --wait 540`'
+const RELEASE_ROWS = [
+  '`absent`, `green`, `red` or `held` → run nothing more, and go on to `fold-journals`', '**The rollout still completes**',
+  'when a release `--run` this session launched still runs (its notification has not arrived), launch nothing and end the turn `waiting` with `reason="release in flight"`. Otherwise',
+  `\`run\` → launch \`--run\` at once, **whatever the last \`## Release log\` line is, none and a \`stopped\` one included** (the verb holds a pause itself): ${RELEASE}, in the background with \`timeout: 7200000\``,
+  "→ the completion verify's read runs again first (the bullet above), then this read once more",
+  "this session's own `--run` ended.** Its end is acted on once, **in that turn only**; every later entry takes step 1",
+  'exit 0 with any `result` but the two below → step 1',
+  'no verdict) → launch nothing in this turn, and end it `waiting` with `reason="release: stopped"`',
+  'launch nothing, and go to § 4.5 step 1, whose `next` reads the pause (`paused`, `catch-up` or `hand-over`)',
+  'exit 1 (the note could not be written) → run `--run` once more. A second exit 1 → its ERROR line goes in the Completion log',
+  '128+n under a hard pause or a room stop → nothing until the resume, which takes step 1',
+  'The ceremony never halts on a release.', 'The lead never runs a red again',
+]
 const before = (hay, a, b) => hay.indexOf(a) >= 0 && hay.indexOf(b) >= 0 && hay.indexOf(a) < hay.indexOf(b)
 
 // The driver's STATUS_RE over candidate lines: [state group or null] per line.
@@ -964,6 +983,37 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
     !drvDoc.includes('or a last-starts wait stands (`next` holds a task on the last starts') ||
     !drvBlock.includes('or a last-starts wait stands (`next` holds a "') || !drvBlock.includes('reason=\\"last start: …\\"')) fails.push('last-starts')
 
+  // release (ADR 0089): step 5's release bullet, after the completion verify and before fold-journals, with each row of
+  // its two steps; live-gap right before the Completion log, whose line carries both; the sign-off form's live-gap before
+  // its own log and its no release; § 5's clause (7) re-enters on both waits, § 6's bullet and reason list name them; a
+  // hard pause and a room stop stop `--run`, never a release that has begun; § 3's two rows, its validation and § 3.7.
+  {
+    const st5r = stepRaw(skill, 5)
+    const s5 = collapse(st5r)
+    const relB = s5.slice(s5.indexOf('**Run the release step (ADR 0089).**'), s5.indexOf('**Fold the Workflow journals into the Run record (ADR 0032).**'))
+    const form = s5.slice(s5.indexOf('**Completion awaiting sign-off (ADR 0034).**'))
+    const reasonL = collapse(s6raw.split('\n').find((l) => l.startsWith('`reason` appears only on')) ?? '')
+    const s3 = S(skill, S3)
+    const pause = S(skill, PAUSE)
+    const room = collapse(section(skill, /^## Room stop/) ?? '')
+    if (!before(s5, '**Run the completion verifier (estate ADR 0009 d6', '**Run the release step (ADR 0089).**') ||
+      !before(s5, '**Run the release step (ADR 0089).**', '**Fold the Workflow journals into the Run record (ADR 0032).**') ||
+      RELEASE_ROWS.some((x) => !relB.includes(x)) ||
+      !before(s5, LIVE_GAP, '- Append a `## Completion log` to the rollout note') ||
+      !arLogLine(skill).includes("the release's `summary` line and its `## Release log` lines (above; none when the note declares no `release:`), the `Live gap:` lines (above)") ||
+      !form.includes('it runs no completion verify and no release: tasks are still unlanded') ||
+      !before(form, "`live-gap`, as above, right before this form's log", '- a `## Completion log`, as above') ||
+      !hb7.includes('one waiting on `release: stopped` too, and on `release in flight` once no release `--run` this session launched still runs') ||
+      !waitingB.includes("the release step's (`release in flight` while its `--run` runs, `release: stopped` after a stopped one, §4.5 step 5)") ||
+      !reasonL.includes("and on the release step's wait (§4.5 step 5)") ||
+      !pause.includes("the release step's `--run`, whose release, once begun, goes on") ||
+      !room.includes('**A release** (§ 4.5 step 5) keeps running: its `--run` is TaskStopped at once') ||
+      !s3.includes('| `release` | none (omit): the completion ceremony runs no release |') || !s3.includes('| `release_timeout` | `6000` |') ||
+      !s3.includes('has that key and `release_timeout:` read the same way (ADR 0089)') ||
+      !S(skill, S37).includes("**The ceremony's release is not a gate (ADR 0089).**") ||
+      !S(skill, DONTS).includes("- Never run a repo's release by hand, derive or compose one, or run a red one again")) fails.push('release')
+  }
+
   // hold (p30-3; vault-grammar § Hold until): `next` reads a PR hold itself, so the lead never asks whether one stands.
   // Step 1.1 prints each cleared hold and makes a hold that waits on Lachy an (f) item; a rollout hold skips step 1.2
   // whole, as a pause does (every part of it launches a call or re-queues a task), Integration carrying on, and a
@@ -1122,7 +1172,7 @@ const RULES = ['protocol-5', 'launch', 'slots', 'auto-revise', 'halt-guard', 'lo
   'heartbeat', 'heartbeat-register', 'no-wave-mechanics', 'driver', 'resume-running', 'lineage', 'race-hold', 'budget',
   'ladder', 'verify-timeout', 'approved-plan', 'descope', 'settings', 'lane-order', 'auto-retry', 'recorded-answer',
   'verify-slots', 'clone-root', 'trickle', 'skip-path', 'last-starts', 'hold', 'heat', 'race-revert', 'main-red', 'surface-wait',
-  'settings-repair', 'mac-verdict', 'call-args', 'catch-up-wait', 'close']
+  'settings-repair', 'mac-verdict', 'call-args', 'catch-up-wait', 'close', 'release']
 const CONTROLLED = new Set()
 
 function edit(text, from, to) {
@@ -1781,6 +1831,23 @@ test("control: the driver's docstring or block reason without the Trickle wait f
   only(drv('or a Trickle wait stands (`next` holds a task on the "', 'or (`next` holds a task on the "'), 'trickle', 'block reason')
 })
 
+// release (ADR 0089)
+test('control: each rule of the release step fails release alone', () => {
+  only(sk('launch `--run` at once, **whatever the last `## Release log` line is, none and a `stopped` one included** (the verb holds a pause itself)',
+    'launch `--run` at once, unless the last line is `stopped`'), 'release', 'a stopped line holds the next entry')
+  only(sk('Its end is acted on once, **in that turn only**; every later entry takes step 1', 'Its end is acted on at every entry'), 'release', 'stopped acted on at any entry')
+  const verify = '   - **Run the completion verifier (estate ADR 0009 d6', fold = '   - **Fold the Workflow journals into the Run record (ADR 0032).**'
+  const from = real.skill.indexOf('   - **Run the release step (ADR 0089).**')
+  const block = real.skill.slice(from, real.skill.indexOf(fold, from))
+  only({ skill: edit(edit(real.skill, block, ''), verify, block + verify) }, 'release', 'a release before the completion verify')
+  only(sk('A second exit 1 → its ERROR line goes in the Completion log', 'A second exit 1 → halt: its ERROR line goes in the Completion log'), 'release', 'a halt on a release')
+  const bullet = real.skill.split('\n').find((l) => l.startsWith('   - **Read what still stands between merged and live'))
+  only(sk(`${bullet}\n`, ''), 'release', 'no live gap')
+  only(sk("   - `live-gap`, as above, right before this form's log: what has merged may still not be live;\n", ''), 'release', "the sign-off form without it")
+  only(sk('it runs no completion verify and no release: tasks', 'it runs no completion verify: tasks'), 'release', 'a sign-off form that may release')
+  only(sk('; one waiting on `release: stopped` too, and on `release in flight` once', '; and on `release in flight` once'), 'release', 'clause (7) holding on a stopped release')
+})
+
 // skip-path (ADR 0045, p29-3)
 test('control: step 3 without the skip bullet, its order, its undo or its why print fails skip-path', () => {
   const bullet = real.skill.split('\n').find((l) => l.startsWith('   - **`skip`**'))
@@ -2006,8 +2073,8 @@ test('control: each CALL_ARGS sentence restored to its old text, or removed, fai
   C.forEach(([from, to], i) => only(sk(from, to), 'call-args', `CALL_ARGS[${i}]`))
 })
 
-test('the rules are all named (48) and each has a control', () => {
-  assert.equal(RULES.length, 48)
+test('the rules are all named (49) and each has a control', () => {
+  assert.equal(RULES.length, 49)
   assert.deepEqual(RULES.filter((r) => !CONTROLLED.has(r)), [])
 })
 

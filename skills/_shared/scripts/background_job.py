@@ -1,7 +1,7 @@
 """background_job.py — the plumbing the background jobs share (p39-6; ADR 0066's 2026-11-06 note): the Primary refresh
 (skills/_shared/scripts/primary-refresh.py) and its landing carrier (land-carrier.py), plus the one TERM-grace-KILL
-stop of a child's process group that lead-integrate.py, declared-check.py, estate-scan.py, close-score.py and
-hooks/primary-commit-guard.py run too.
+stop of a child's process group that lead-integrate.py, declared-check.py, estate-scan.py, close-score.py,
+release-supervisor.py and hooks/primary-commit-guard.py run too.
 
 Loaded by path only (importlib's spec_from_file_location), never imported by name or put on sys.path:
   - primary-refresh.py main(), for `run`, `install` and `stuck` only (never `bundle`), from its own bundle, else the
@@ -11,6 +11,7 @@ Loaded by path only (importlib's spec_from_file_location), never imported by nam
     beside it or the checkout's, never the primary's (land-carrier.py ships as a BUNDLE row too);
   - lead-integrate.py at its module top, declared-check.py and close-score.py inside their broken-install guards, and
     estate-scan.py's load_siblings(), each from this directory;
+  - release-supervisor.py main(), for kill_group and atomic_write, from this directory, before it forks (ADR 0089);
   - hooks/primary-commit-guard.py's ask_origin, for kill_group only, from the hook's own tree, before it starts
     default-branch.sh (p39-22): a load that fails lets the command through, and the script never starts.
 Importing it installs no signal handler, starts no subprocess and no thread, reads no environment variable and writes

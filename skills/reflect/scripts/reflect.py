@@ -1042,7 +1042,8 @@ def brief(body):
                          REC.INTEGRATION_LOG_SECTION, REC.APPROVED_PLAN_SECTION, REC.NEEDS_HUMAN_SECTION,
                          REC.RACE_LOG_SECTION, REC.LANE_LOG_SECTION, REC.FLAKE_LOG_SECTION, REC.FLAKE_TWICE_SECTION,
                          REC.SCOPE_AUTO_SECTION, REC.REPAIR_INPUT_SECTION, REC.DESCOPE_REFUSED_SECTION,
-                         REC.COMPLETION_VERIFY_SECTION, REC.PROOF_LOG_SECTION, REC.GIT_ENV_LOG_SECTION)
+                         REC.COMPLETION_VERIFY_SECTION, REC.RELEASE_LOG_SECTION, REC.PROOF_LOG_SECTION,
+                         REC.GIT_ENV_LOG_SECTION)
     out, skip = [], False
     for line in body.split("\n"):
         if line.startswith("## "):

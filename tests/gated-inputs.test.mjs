@@ -1756,6 +1756,18 @@ test("the credential annotation strips through GATE_ANNOT_RE and the engine's un
   gates.forEach((gate, i) => assert.deepEqual([...T.unapprovedGates([gate], [`${gate} ${anns[i]}`])], [], gate))
 })
 
+// ADR 0089, The gate reading: the ceremony's release step is the repo's ruled act, but a task's plan that declares a
+// production release is a gate as before: the sweep flags it, the engine stops on it, and no reading signs it.
+test('ADR 0089: a plan that declares a production release still gates, and the standing approval never signs it', () => {
+  const gate = 'irreversible: release develop to main, deploying the app to production'
+  const T = loadEngine(['parseGatedInputs', 'unapprovedGates'])
+  const declared = Array.from(T.parseGatedInputs(`### Gated inputs\n- ${gate}\n### Risks / unknowns\n- none`))
+  assert.deepEqual([...T.unapprovedGates(declared, [])], [gate])
+  const [sweep, read] = py([{ op: 'sweep_text', text: gate }, { op: 'standing', gate }])
+  assert.ok(words(sweep.irreversible).includes('to production'), JSON.stringify(sweep))
+  assert.deepEqual([read.usd, read.why], [null, 'not a spend gate'])
+})
+
 // ---- p56-3: an unsigned gate holds its serial row ------------------------------------------------------------
 
 test('p56-3 the unsigned hold: the gate line round trip, no gate word of its own, and unsigned_hold\'s rows', () => {

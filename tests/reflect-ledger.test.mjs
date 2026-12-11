@@ -272,6 +272,26 @@ test('C1 (p57-4): a completion suite\'s slot wait is load/slot-wait and its run 
   assert.deepEqual([bw.row.hours, bw.row.other, bw.row.events], [H0, {}, {}], JSON.stringify(bw.row))
 })
 
+// ADR 0089: x's Slot, lane and merge as above, a heartbeat at 03:00, and the release step's `release` line at 02:20 for a
+// run started at 01:50; null, no release.
+const released = (d, result) => byTs(slot('x', T(d, '00:00'), T(d, '01:00')), holding(T(d, '01:00'), T(d, '01:30')), [beat(T(d, '03:00'))],
+  result ? [[T(d, '02:20'), 'release', null, { result, startedAt: T(d, '01:50') }]] : [])
+
+test('REL (ADR 0089): the release step\'s time is other/release, never stalls/unexplained, whatever its result; one before since adds nothing', (t) => {
+  const h = setup(t)
+  const cases = [
+    ['rel-control', released('06', null), { 'stalls/unexplained': 1.5, 'other/release': 0, ...NONE }, []],
+    ['rel-green', released('06', 'green'), { 'stalls/unexplained': 1, 'other/release': 0.5, ...NONE }, []],
+    ['rel-busy', released('07', 'busy'), { 'stalls/unexplained': 1, 'other/release': 0.5, ...NONE }, []],
+  ]
+  plant(h, cases)
+  priced(ledgerCli(h, LSINCE, LUNTIL), cases)
+  const w = setup(t)
+  plant(w, [['rel-before', released('04', 'green')]])
+  const bw = ledgerCli(w, LSINCE, LUNTIL)
+  assert.deepEqual([bw.row.hours, bw.row.other, bw.row.events], [H0, {}, {}], JSON.stringify(bw.row))
+})
+
 // ---- Q1-Q3 (p57-4, gap 4): the lead's own wait a lead-wait records is stalls/question ---------------------------------
 
 const AUDIT = 'awaiting lint-debt fix on main'
@@ -364,6 +384,7 @@ const WAIT_SENTENCE = [
   ['a last-starts wait (§4.5 step 1.6)', ['last start:']],
   ['a catch-up wait (§4.5 step 1.6)', ['catch-up wait:']],
   ["the completion verify's wait (§4.5 step 5)", ['completion verify']],
+  ["the release step's wait (§4.5 step 5)", ['release in flight', 'release: stopped']],
 ]
 // The reason forms the reverse pins read: § 6's `waiting` bullet's backticked spans from its hold sentence (the three no
 // reason left out, a leading reason=" stripped) and step 1.6's `lane held:` forms.
@@ -402,8 +423,10 @@ test('WAIT_REASONS: each prefix is a reason execute\'s SKILL prints, and every w
     reasons, (x) => x !== 'approved queue wait: …' && engine(x)).filter((b) => b.startsWith('forward')), ['forward: approved queue waits:'])
   assert.ok(waitPins(md.replace("an Away-cap wait's (`away cap: …`)", "an Away-cap wait's (`away cap: …`), a new wait's (`new wait: …`)"), reasons, engine)
     .includes('bullet: new wait: …'), 'a new reason form in the bullet')
-  assert.ok(waitPins(md.replace("and on the completion verify's wait (§4.5 step 5).", "and on the completion verify's wait (§4.5 step 5), and on a new wait (§4.5 step 9)."), reasons, engine)
+  assert.ok(waitPins(md.replace("and on the release step's wait (§4.5 step 5).", "and on the release step's wait (§4.5 step 5), and on a new wait (§4.5 step 9)."), reasons, engine)
     .some((b) => b.startsWith('sentence: ')), 'a new clause in the sentence')
+  assert.ok(waitPins(md.replace(", and on the release step's wait (§4.5 step 5).", '.'), reasons, engine)
+    .some((b) => b.startsWith('sentence: ')), 'the release clause dropped')
 })
 
 test('L1 controls: a sign-off pause re-moded hard moves its 2 h to other; a quota cool-down re-classed infra moves to stalls', (t) => {

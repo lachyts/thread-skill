@@ -59,6 +59,9 @@ for the month line alone.)*
 *(Amended 2026-12-04 by p60-2, § Amendment (2026-12-04, p60-2) below: a sign-off whose effect can be undone may be
 Chorus's Upkeep's to give for Lachy, answering repair's fixed sign-off question; never a spend, irreversible, kind-less,
 bounced or needs-you note.)*
+*(Amended 2026-12-11 by p65-1, ADR 0089's *The gate reading*: the standing approval is unchanged and still never covers
+a release to production in a task's plan. The completion ceremony's release step never reaches it: the repo's `Release:`
+line, its own ruling, is that step's authority, so `gated_inputs.py` and `approve-gates` never read it.)*
 
 ## Context
 

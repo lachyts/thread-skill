@@ -16,7 +16,9 @@ captured: {{DATE}}
 protocol_version: 5
 # engine_snapshot: "<path>" and engine_sha: <sha>   # ADR 0043: stamped by `engine-snapshot.py adopt` just below protocol_version:, never by hand
 # completion_verifier:   # optional (ADR 0055): the chain checkout's full suite, run once on its HEAD by the last Leg's Complete. Uncommented, quoted, by thread:schedule § Serial path S4/S5 with that checkout's CLAUDE.md `Completion verifier:` command
-# env_bootstrap:   # optional, only beside completion_verifier: the detached verify tree's setup. The tree sits outside the checkout, so set up here what the suite finds by walking up from it — thread:schedule § Serial path S4/S5
+# release:   # optional (ADR 0089): the chain checkout's one release command, run once by the last Leg's Complete, after the completion verify. Uncommented, quoted, by thread:schedule § Serial path S4/S5 with that checkout's CLAUDE.md `Release:` command, never derived
+# release_timeout:   # optional (ADR 0089): seconds, 1 to 6000, for the release run, env_bootstrap included; absent: 6000
+# env_bootstrap:   # optional, only beside completion_verifier or release: the detached tree's setup for either. The tree sits outside the checkout, so set up here what the command finds by walking up from it — thread:schedule § Serial path S4/S5
 # completion_timeout:   # optional (ADR 0052): seconds, 1 to 6600, for that run; absent: 3600
 shape: serial
 surfaces:
@@ -51,13 +53,13 @@ The frontmatter's `surfaces:` is the union of the members' predicted claims belo
 
 ## Post-rollout
 
-When every task is done, the last Leg runs the completion ceremony (the Complete section of execute's `legs.md`). Before anything else, a chain with `chain_copies:` lands every finished task on each checkout's default branch (`leg.py land`, ADR 0067 d3), so the completion verify below runs on the landed tip. When this note declares `completion_verifier:`, the Leg first runs it once on the chain checkout's HEAD: its summary goes in the Completion log, and a red files one fix task without stopping the ceremony. Then, in this order:
+When every task is done, the last Leg runs the completion ceremony (the Complete section of execute's `legs.md`). Before anything else, a chain with `chain_copies:` lands every finished task on each checkout's default branch (`leg.py land`, ADR 0067 d3), so the completion verify below runs on the landed tip. When this note declares `completion_verifier:`, the Leg first runs it once on the chain checkout's HEAD: its summary goes in the Completion log, and a red files one fix task without stopping the ceremony. When it declares `release:`, the Leg then runs the repo's release command once (ADR 0089): a chain whose commits are not on origin yet is held, never launched, and a red files one task without stopping the ceremony. Then, in this order:
 
 1. Close the phases this chain touched (`touched-phases`, then `reconcile-project.py --kinds phase --apply`), filing a `phase-close-followup-*` task on a failure.
 2. File each item below that is live work as a new open follow-on task in `Work/Tasks/`, and rewrite the item as a thin pointer to it; give every other item a disposition. The land-chain follow-on joins them when a chain checkout lands on origin and the chain's `Task:` commits are not on it yet. Never leave live work as checklist prose inside a done note.
 3. Score the chain: run `close-score.py --rollout <this note> --close completion`, and keep its one line as the reflection; a failed score never stops the ceremony.
 4. Mark this rollout `status: done` and stamp `completed: <YYYY-MM-DD>` in the frontmatter.
-5. Append a `## Completion log`: each Leg, the tasks it finished and set aside, the disposition of each item below, and the reflection.
+5. Append a `## Completion log`: each Leg, the tasks it finished and set aside, the disposition of each item below, the `Live gap:` lines (`reconcile-rollout.py live-gap`, what is merged and not live), and the reflection.
 6. Move this note to `Work/Tasks/Archive/Rollouts/`, never overwriting a same-named note there, and commit it by pathspec. Then run `engine-snapshot.py retire` (engine-snapshot.md § Retirement). On the Chorus Stage, archive the chain's other Sessions still on the Stage with one Clean-up archive (execute's `legs.md`, its Complete section).
 7. Run `/thread:close`.
 

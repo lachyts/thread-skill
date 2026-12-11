@@ -98,6 +98,8 @@ keyed by the record's own values where one fits:
     the lane), less stops and pauses;
   - the not-running remainder: the live span less running time, the lane holdings, stops, pauses and holds, labelled,
     first match, by score.py's lead-absent and never-finished gaps, then the completion suites' carve (above), then the
+    release step's (ADR 0089: each `release` line's [startedAt, ts] there is other/release; window: only its part inside
+    the live span, so one that ended before since adds nothing), then the
     lead's own waits (p57-4, own_waits(): a `lead-wait` line whose reason is no engine wait, RR.engine_wait, opens one
     at its ts, ending at the first later lead-wait of another reason or none, RR.LEAD_WAIT_ENDS line or stop span start,
     else at the reading's end; its part here is stalls/question, flagged with the reason; window: its bounds come from
@@ -148,7 +150,8 @@ keyed by the record's own values where one fits:
   set-aside: the Slot hours of a plan thrown away. needs-human is no class of its own: a question throws no work away,
   and it holds rollout hours only when nothing else can run, which is exactly when its halt or wait is stalls/question.
 - other (unranked, never a Watch): pause, pause-drain, dependency, solo, queue-tail, hold-last-start (less the absent
-  lead's silences), hold-pr, revise, completion-verify (a completion suite's run, below), hold-surface (a surface wait,
+  lead's silences), hold-pr, revise, completion-verify (a completion suite's run, below), release (the release step's
+  calls and runs, above: a deploy waited for, never a stall), hold-surface (a surface wait,
   P41-3), catch-up and catch-up-drain (an Engine
   catch-up's pause and its drain's idle Slots, p54-14: the engine's own move, never his pause; the catch-up pause is
   subtracted wherever his is, as one `own`, and only its add is split out of `pause`), hand-over and hand-over-drain (a
@@ -867,6 +870,13 @@ def measure(slug, lines, since, until, is_live):
         if su["outcome"] not in ("heat", "timeout"):
             m.add("other", "completion-verify", run)
         rest = subtract(rest, run + intersect(rest, wait_span(su)))
+    # ADR 0089: the release step's calls and runs left in the remainder are other/release, before any label
+    for t, _n, d in lines:
+        start = _ms(d.get("startedAt")) if d.get("kind") == "release" else None
+        if start is not None and start < t:
+            run = intersect(rest, [(start, t)])
+            m.add("other", "release", run)
+            rest = subtract(rest, run)
     # p57-4: the lead's own waits a lead-wait records, over the whole record: their part of the remainder is
     # stalls/question, flagged with the reason, before any marker labels it
     for a, b, reason in own_waits(lines, hi):

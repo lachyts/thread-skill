@@ -357,3 +357,10 @@ line, both true at a turn end, so it is not gated. A `stopped` line of cause `lo
 `awaits` are written only by a rollout's own engine (its `record-entry`, its `record-pause` and `clear-pause`), so a
 rollout on an older snapshot writes neither; an older ledger would read the unknown cause as `halt`, flagged, and the
 optional field as any it does not know.
+
+The release step (ADR 0089) adds the note keys `release:` and `release_timeout:`, the `## Release log` section, the Run
+record's `release` kind, the `release-red-<rollout>` task with its `release_red_of:` key, and the wait reasons `release in
+flight` and `release: stopped`. An older engine ignores each: it reads neither key, never runs the command, and completes
+the rollout at "merged" as it did, so a note stamped by a newer schedule needs an engine at p65-1 or later to release. An
+older ledger skips the kind and reads the two waits as no engine wait it knows. Both locks (the attempt's under the git
+common dir, the origin's in the note-lock dir) are new files no older engine takes, and it has no release to order.

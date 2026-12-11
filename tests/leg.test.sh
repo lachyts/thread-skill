@@ -10,6 +10,8 @@
 #        line, puts a red's fix task in the vault commit, refuses a bare YAML boolean, and leaves a note without the
 #        key byte-for-byte as before (completion-verify's own read of those values is
 #        reconcile-rollout-completion.test.sh's C1 and C11)
+#   L1rel a serial chain's release at Complete (ADR 0089): close refuses it undecided, --release-error's one way past,
+#        a held one's rule on the land follow-on, a red's fix task in the vault commit
 #   L2   a lost Leg: exit 3 for another session, --take-over inherits the claim, five fresh claims beside it, the
 #        same-session resume, CODEX_THREAD_ID, `unknown` never matching, --resume; L4c six smoke entries; L2b a Leg
 #        lost or stopped before its smoke test hands its unsmoked tasks on
@@ -267,11 +269,12 @@ ok "$(fm t2 leg_base)|$(fm t2 leg_head)" "[\"$C@$(git -C "$C" rev-parse HEAD)\"]
 unset CWD
 
 # ════ L1cv: a serial chain's completion verify at Complete (ADR 0055) ═════════════════════════════════════════════════
-# cvchain <label> [completion_verifier value] — a one-task chain in $R (its one repo: surface), worked to done in its
-# Chain copy $C and landed
+# cvchain <label> [completion_verifier value] [a frontmatter line] — a one-task chain in $R (its one repo: surface),
+# worked to done in its Chain copy $C and landed
 cvchain() {
   local fm; R="$S/r"; mkrepo "$R" https://github.com/o/rcv.git; C="$S/chains/r-$RO"; export CWD="$C"
   fm=$(printf '  - "repo:%s"' "$R"); [ -z "${2:-}" ] || fm="$fm"$'\n'"completion_verifier: $2"
+  [ -z "${3:-}" ] || fm="$fm"$'\n'"$3"
   EXTRA_FM="$fm"$'\n' mkro '' "t9~cc-r~$R~\`repo:$R\`"; mkt t9
   CWD="$R" leg copies; git -C "$V" add -A; git -C "$V" commit -qm vault
   leg begin --cwd "$C"; ok "$rc" 0 "$1: begin"
@@ -306,10 +309,11 @@ has "$(commit_files)" "A Work/Tasks/completion-red-$RO.md|" "L1cv (ii): the fix 
 ok "$(ls "$T" | grep -c '^completion-red-')" 1 "L1cv (ii): exactly one fix task"
 cscen l1cv3; cvchain "L1cv (iii)"
 leg close --outcome complete --cwd "$C" --reflection "$REFL"
-ok "$rc|$(q '"completionVerify" in d')" "0|False" "L1cv (iii): complete → exit 0, no completionVerify"
+ok "$rc|$(q '"completionVerify" in d or "release" in d')" "0|False" "L1cv (iii): complete → exit 0, no completionVerify, and with no release: no release"
 fu=$(q '[f for f in d["followups"] if "-land-chain-" in f][0]')
 A="$T/Archive/Rollouts/$RO.md"
 hasnt "$(cat "$A")" "Completion verify" "L1cv (iii): … no Completion verify line and no log section"
+hasnt "$(cat "$A")" "Release" "L1cv (iii): … and none of a release's"
 ok "$(commit_files)" "A Work/Tasks/Archive/Rollouts/$RO.md|A Work/Tasks/$fu.md|D Work/Tasks/$RO.md|" \
    "L1cv (iii): the vault commit holds exactly the archived note, the land follow-on and the old path, as before"
 cscen l1cv4; cvchain "L1cv (iv)" 'true'
@@ -317,6 +321,57 @@ snap; leg close --outcome complete --cwd "$C" --reflection "$REFL"
 ok "$rc" 1 "L1cv (iv): a bare completion_verifier: true → complete exits 1"
 has "$err" "YAML boolean" "L1cv (iv): … naming the YAML boolean"; same "L1cv (iv): the refused complete"
 ok "$(grep -c . "$TMP/net.log")" 0 "L1cv: no gh or ssh call was made"
+unset CWD
+
+# ════ L1rel: a serial chain's release at Complete (ADR 0089) ══════════════════════════════════════════════════════════
+# relchain <label> <the release command> — cvchain with a `release:`; $S/origin.git, a local bare repo at the chain's base,
+# answers for its GitHub origin while rrel (release --run) runs, so land.sh still reads a GitHub url at the close
+relchain() {
+  cvchain "$1" "" "release: \"$2\""
+  git init -q --bare "$S/origin.git"; git -C "$S/origin.git" symbolic-ref HEAD refs/heads/master
+  git -C "$R" push -q "$S/origin.git" refs/remotes/origin/master:refs/heads/master
+}
+rrel() {
+  git -C "$R" config "url.$S/origin.git.insteadOf" https://github.com/o/rcv.git
+  out=$(python3 "$RR" release --run --rollout "$T/$RO.md" --tasks-dir "$T" --gh-bin /usr/bin/false --now "$NOW" 2>"$TMP/err"); rc=$?
+  err=$(cat "$TMP/err"); git -C "$R" config --unset "url.$S/origin.git.insteadOf"
+}
+complete() { leg close --outcome complete --cwd "$C" --reflection "$REFL" "$@"; }
+clog() { sed -n '/^## Completion log/,$p' "$T/Archive/Rollouts/$RO.md"; }
+RULE="Who runs the release again: never this task."
+cscen l1rel; relchain "L1rel (i)" "echo v1"
+snap; complete; ok "$rc" 1 "L1rel (i): complete before the release → exit 1"
+has "$err" "the release is not decided (run): run legs.md § Complete's release first" "L1rel (i): … naming the step"
+leg close --outcome stopped --reason x --cwd "$C" --release-error "x"; ok "$rc" 2 "L1rel (i): --release-error goes with complete only"
+mkdir -p "$R/.git/thread"; python3 -c '
+import fcntl, sys, time
+fh = open(sys.argv[1], "a"); fcntl.flock(fh, fcntl.LOCK_EX); open(sys.argv[2], "w").close(); time.sleep(600)' "$R/.git/thread/release-$RO.lock" "$S/held" &
+hp=$!; holders+=("$hp"); for _ in $(seq 1 200); do [ -f "$S/held" ] && break; sleep 0.05; done
+complete --release-error "x"; ok "$rc" 1 "L1rel (i): --release-error while the release is in flight → exit 1"
+has "$err" "the release is not decided (in-flight)" "L1rel (i): … saying so"; same "L1rel (i): three refusals"
+kill "$hp"; wait "$hp" 2>/dev/null
+rrel; ok "$rc|$(q 'd["result"]')" "0|held" "L1rel (i): commits not on origin → release --run holds"
+snap; complete --release-error "x"; ok "$rc" 1 "L1rel (i): --release-error beside a decided release → exit 1"
+has "$err" "the release is decided (held)" "L1rel (i): … saying so"; same "L1rel (i): that refusal"
+complete; fu=$(q '[f for f in d["followups"] if "-land-chain-" in f][0]')
+ok "$rc|$(q 'd["release"]["state"]')|$(q 'd["release"]["followup"]')" "0|held|None" "L1rel (i): a held release completes the chain"
+has "$(cat "$T/$fu.md")" "The release of [[$RO]] is held until they are. $RULE" "L1rel (i): … its land follow-on says who releases after the merge"
+has "$(clog)" "- Release: held, not launched: origin/master (" "L1rel (i): its summary is a Completion log line"
+hasnt "$(clog)" "$RULE" "L1rel (i): … which leaves the rule to the follow-on"
+cscen l1rel2; relchain "L1rel (ii)" "echo rolled back; exit 1"
+git -C "$R" push -q "$S/origin.git" master; rrel; ok "$rc|$(q 'd["result"]')" "0|red" "L1rel (ii): the chain on origin, its release red"
+complete; ok "$rc|$(q 'd["release"]["state"]')|$(q 'd["release"]["followup"]')" "0|red|release-red-$RO" "L1rel (ii): a red still completes and archives the chain"
+has "$(clog)" "(rc 1, run 1): rolled back; fix task [[release-red-$RO]]" "L1rel (ii): its summary leads with the command's own line"
+has "$(commit_files)" "A Work/Tasks/release-red-$RO.md|" "L1rel (ii): the fix task is in the vault commit"
+if [ "$(id -u)" -eq 0 ]; then echo "ok   - L1rel (iii): (root ignores a read-only note: skipped)"; else
+cscen l1rel3; relchain "L1rel (iii)" "echo v1"
+git -C "$R" push -q "$S/origin.git" master; chmod 444 "$T/$RO.md"; rrel; chmod 644 "$T/$RO.md"
+ok "$rc" 1 "L1rel (iii): a note release --run cannot write → exit 1"
+complete --release-error "$(printf '%s\n' "$err" | grep '^ERROR')"
+ok "$rc|$(q 'd["release"]["state"]')|$(q 'd["release"]["followup"]')" "0|not-recorded|release-red-$RO" "L1rel (iii): complete --release-error closes the chain"
+has "$(clog)" "- Release: not recorded: ERROR: release: " "L1rel (iii): … its Completion log carrying the ERROR line"
+has "$(cat "$T/release-red-$RO.md")" "$RULE" "L1rel (iii): … its fix task filed"; has "$(commit_files)" "A Work/Tasks/release-red-$RO.md|" "L1rel (iii): … and committed"
+fi
 unset CWD
 
 # ════ L2: a lost Leg, take-over, resume ════════════════════════════════════════════════════════════════════════════
