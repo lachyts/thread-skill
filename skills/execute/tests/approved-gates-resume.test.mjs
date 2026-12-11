@@ -5,7 +5,7 @@
 //
 // 1. The Verify test: every prompt the engine renders is byte-identical with and without
 //    task.approvedGates, so adding it to a resumed call's args changes no agent()'s prompt and the replay
-//    cache stays valid. That is the invariant SKILL.md's "one sanctioned exception" rests on.
+//    cache stays valid. That is the invariant SKILL.md's approvedGates exception rests on.
 // 2. The whole-run replay prefix: run A (no approvedGates) stops gate-pending; run B (A's args plus
 //    task.approvedGates = A's gatedInputs, nothing else) must replay A's calls as a byte-identical prefix
 //    (label, prompt, model, effort, schema, phase), make no second plan call, and go on past the sign-off.

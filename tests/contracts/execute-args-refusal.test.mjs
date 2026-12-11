@@ -142,7 +142,7 @@ function check(skill, rr = realRr) {
     !ar.includes("the redo's step 1.4 takes its task through step 3's `prepare`") ||
     !ar.includes("For a refused § 3.7 signed-gate resume, the lead prints § 3.7's fresh-call warning before the redo") ||
     !ar.includes('A fresh call refused again is the next Lead error, and the one at the bound is the halt') ||
-    !ar.includes('`securityCheck`, `unreachablePaths`, `task.arms`, `task.unreachable`, `integration` or `task.resume`')) {
+    !ar.includes('`securityCheck`, `unreachablePaths`, `task.arms`, `task.unreachable`, `task.planSeed`, `integration` or `task.resume`')) {
     fails.push('args-refusal')
   }
 
@@ -300,7 +300,11 @@ test('control: Args refusal without its integrate free-lane fails args-refusal',
 })
 
 test('control: the refused args list without task.unreachable (p52-2) fails args-refusal', () => {
-  only(edit(real, '`task.arms`, `task.unreachable`, `integration`', '`task.arms`, `integration`'), 'args-refusal', 'no task.unreachable')
+  only(edit(real, '`task.arms`, `task.unreachable`, `task.planSeed`, `integration`', '`task.arms`, `task.planSeed`, `integration`'), 'args-refusal', 'no task.unreachable')
+})
+
+test('control: the refused args list without task.planSeed (p65-2) fails args-refusal', () => {
+  only(edit(real, '`task.arms`, `task.unreachable`, `task.planSeed`, `integration`', '`task.arms`, `task.unreachable`, `integration`'), 'args-refusal', 'no task.planSeed')
 })
 
 test('control: a sentinel matched by "starts with" fails args-refusal', () => {

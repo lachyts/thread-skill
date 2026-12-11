@@ -10,10 +10,11 @@
 //   echoed bounded (refusedEcho), so double-encoded args, one string of the whole args JSON, never flood the line the
 //   lead prints, and a bad round budget is shown cut the same way (cutEcho) (a control puts each whole echo back);
 // - a source check on the entry (from the orchestration marker to the integrate branch's first log line): every refusal
-//   head is in it, it holds no plain `throw new Error(` and exactly 16 `throw argsRefused(` (A4: args.securityCheck added
+//   head is in it, it holds no plain `throw new Error(` and exactly 17 `throw argsRefused(` (A4: args.securityCheck added
 //   one, its shape; p39-8 dropped its refusal on mode 'integrate', where Integration now scans; p46-2 added
 //   args.task.arms, its shape, in both modes; p52-1 added args.unreachablePaths, its shape, in both modes; p52-2 added
-//   args.task.unreachable, its shape, in both modes). Its controls swap a late
+//   args.task.unreachable, its shape, in both modes; p65-2 added args.task.planSeed: its shape, a seed with no plan gate
+//   or with task.resume, and any seed in mode 'integrate'). Its controls swap a late
 //   throw back to a plain Error (each must fail both the sentinel and the source check) and cut the end anchor (the
 //   source check must fail, never pass on an empty slice).
 import { test } from 'node:test'
@@ -49,6 +50,9 @@ const taskArgs = (over = {}, taskOver = {}) => ({
 const integrateArgs = (over = {}, iOver = {}, taskOver = {}) => taskArgs({ mode: 'integrate', integration: mkI(iOver), ...over }, taskOver)
 const omit = (o, k) => { const { [k]: _drop, ...rest } = o; return rest }
 const LONG_BUDGET = 'r'.repeat(5000)
+// args.task.planSeed (p65-2): plan-seed.py's `seed`, as a plan-gated task call's resume carries it.
+const SEED = { plan: 'Planned on: abc\n### Gated inputs\nNone', planRoundsUsed: 1, climbed: false, bounces: [], unreachable: { plan: false, judge: false }, from: 'wf_ab12-3' }
+const seeded = (over = {}, taskOver = {}) => taskArgs({}, { planGate: true, planSeed: { ...SEED, ...over }, ...taskOver })
 // args.securityCheck (execute § 3 `security_checks`): this entry's verify-timeout securityCheck; the path is never run.
 const SECURITY = { script: '/plugins/thread/x/skills/execute/scripts/security-check.py' }
 
@@ -139,6 +143,25 @@ const CASES = [
       [`unreachablePaths a range out of order (${m} mode)`, at(['[z-a]']), 'args.unreachablePaths: the glob "[z-a]" cannot be read as a glob'],
     ]
   }),
+  // p65-2: a malformed args.task.planSeed, a seed on a call that is not plan-gated or on a seeded revise, and any seed in
+  // mode 'integrate', before any dispatch. No refusal echoes the plan: a 20,000-character one keeps the line short.
+  ['task.planSeed a string', taskArgs({}, { planGate: true, planSeed: 'seed' }), 'args.task.planSeed: must be one object { plan, planRoundsUsed, climbed, bounces, unreachable, from }, got "seed"'],
+  ['task.planSeed an array', taskArgs({}, { planGate: true, planSeed: [SEED] }), 'args.task.planSeed: must be one object'],
+  ['task.planSeed null', taskArgs({}, { planGate: true, planSeed: null }), 'args.task.planSeed: must be one object { plan, planRoundsUsed, climbed, bounces, unreachable, from }, got null'],
+  ['task.planSeed with an empty plan', seeded({ plan: '' }), 'args.task.planSeed: plan must be a non-empty string, got a blank string'],
+  ['task.planSeed with a numeric plan', seeded({ plan: 5 }), 'args.task.planSeed: plan must be a non-empty string, got number'],
+  ...[0, '1', 1.5].map((v) => [`task.planSeed with planRoundsUsed ${JSON.stringify(v)}`, seeded({ planRoundsUsed: v }), `args.task.planSeed: planRoundsUsed must be an integer >= 1, got ${JSON.stringify(v)}`]),
+  ["task.planSeed with climbed 'no'", seeded({ climbed: 'no' }), 'args.task.planSeed: climbed must be true or false, got "no"'],
+  ['task.planSeed with bounces not an array', seeded({ bounces: {} }), 'args.task.planSeed: bounces must be an array of at most 8 { gateBounce'],
+  ['task.planSeed with a number in a gateBounce', seeded({ bounces: [{ gateBounce: [5], judged: 'p' }] }), 'args.task.planSeed: bounces must be an array of at most 8'],
+  ['task.planSeed with unreachable missing judge', seeded({ unreachable: { plan: false } }), 'args.task.planSeed: unreachable must be exactly { plan: true|false, judge: true|false }, got {"plan":false}'],
+  ["task.planSeed from 'x'", seeded({ from: 'x' }), 'args.task.planSeed: from must be the Workflow runId the seed was read from'],
+  ["task.planSeed from 'wf_../x'", seeded({ from: 'wf_../x' }), 'args.task.planSeed: from must be the Workflow runId the seed was read from'],
+  ['task.planSeed with an unknown key', seeded({ prUrl: PR }), 'args.task.planSeed: unknown key "prUrl"'],
+  ['task.planSeed on a call with planGate false', taskArgs({}, { planGate: false, planSeed: SEED }), 'args.task.planSeed: only on a plan-gated task call (task.planGate true)'],
+  ['task.planSeed with task.resume', seeded({}, { resume: mkResume() }), 'args.task.planSeed: never with task.resume (a seeded revise takes no plan)'],
+  ["a valid task.planSeed in mode 'integrate'", integrateArgs({}, {}, { planGate: true, planSeed: SEED }), "args.task.planSeed: only in a task call, never mode 'integrate'"],
+  ['task.planSeed with a 20,000-character plan and a bad planRoundsUsed', seeded({ plan: 'p'.repeat(20000), planRoundsUsed: -1 }), 'args.task.planSeed: planRoundsUsed must be an integer >= 1, got -1'],
 ]
 
 const never = async () => { throw new Error('agent() must not run') }
@@ -208,7 +231,8 @@ test('the valid args of both modes are not refused (the table is not vacuous; A3
     integrateArgs({ securityCheck: SECURITY }), taskArgs({}, { arms: { 'master-review': 'fable', builder: 'none' } }),
     taskArgs({}, { arms: null }), integrateArgs({}, {}, { arms: { investigator: 'opus' } }),
     taskArgs({ unreachablePaths: ['skills/codex/**'] }), taskArgs({ unreachablePaths: null }), integrateArgs({ unreachablePaths: [] }),
-    taskArgs({}, { unreachable: true }), taskArgs({}, { unreachable: false }), integrateArgs({}, {}, { unreachable: true })]) {
+    taskArgs({}, { unreachable: true }), taskArgs({}, { unreachable: false }), integrateArgs({}, {}, { unreachable: true }),
+    taskArgs({}, { planGate: true, planSeed: SEED })]) {
     const r = await runTask(args, async () => null)
     assert.ok(!(r.error && String(r.error.message).includes(SENTINEL)), String(r.error && r.error.message))
     assert.ok(r.calls.length > 0 || (r.error === undefined && r.logs.length > 0), 'reached the dispatch')
@@ -224,11 +248,11 @@ const HEADS = [
   ["'args: not JSON: '", 1], ["'args must be one object, got '", 1], ['defaultBranch(a)', 1], ['not args.waves', 1],
   ['args.task must be one task object', 1], ['args.mode: ', 1], ["'args.ladder: '", 1], ["'args.verifySlot: '", 1],
   ['args.integration: ', 2], ['args.task.resume: ', 2], ['args.securityCheck: ', 1], ["'args.task.arms: '", 1],
-  ["'args.unreachablePaths: '", 1], ["'args.task.unreachable: '", 1],
+  ["'args.unreachablePaths: '", 1], ["'args.task.unreachable: '", 1], ["'args.task.planSeed: '", 1],
 ]
 const src = fs.readFileSync(enginePath, 'utf8')
 
-// [] when the entry holds every refusal head, no plain throw and exactly 16 argsRefused throws; else what failed.
+// [] when the entry holds every refusal head, no plain throw and exactly 17 argsRefused throws; else what failed.
 function sourceFails(text) {
   const from = text.indexOf(START)
   const to = text.indexOf(END)
@@ -238,11 +262,11 @@ function sourceFails(text) {
   for (const [needle, n] of HEADS) if (entry.split(needle).length - 1 < n) out.push(`head ${needle}`)
   if (entry.includes('throw new Error(')) out.push('a plain throw')
   const k = entry.split('throw argsRefused(').length - 1
-  if (k !== 16) out.push(`${k} argsRefused throws`)
+  if (k !== 17) out.push(`${k} argsRefused throws`)
   return out
 }
 
-test('source: the entry refuses only through argsRefused, 16 sites, every head inside it (A4)', () => {
+test('source: the entry refuses only through argsRefused, 17 sites, every head inside it (A4)', () => {
   assert.deepEqual(sourceFails(src), [])
 })
 
@@ -252,12 +276,12 @@ function swap(text, from, to) {
 }
 const caseOf = (what) => CASES.find(([w]) => w === what)
 
-test('control: the last throw (args.task.resume) back on a plain Error fails the sentinel and the source check', async () => {
+test('control: a late throw (args.task.resume) back on a plain Error fails the sentinel and the source check', async () => {
   const v = swap(src, "throw argsRefused('args.task.resume: ' + bad)", "throw new Error('args.task.resume: ' + bad)")
   const [, args, head] = caseOf('a bad task.resume in task mode')
   const r = await runTask(args, never, { source: v })
   assert.deepEqual(refusalFails(r, head), ['sentinel'])
-  assert.deepEqual(sourceFails(v), ['a plain throw', '15 argsRefused throws'])
+  assert.deepEqual(sourceFails(v), ['a plain throw', '16 argsRefused throws'])
 })
 
 test("control: the else-branch args.integration throw back on a plain Error fails the sentinel and the source check", async () => {
@@ -265,7 +289,7 @@ test("control: the else-branch args.integration throw back on a plain Error fail
   const [, args, head] = caseOf('integration without integrate mode')
   const r = await runTask(args, never, { source: v })
   assert.deepEqual(refusalFails(r, head), ['sentinel'])
-  assert.deepEqual(sourceFails(v), ['a plain throw', '15 argsRefused throws'])
+  assert.deepEqual(sourceFails(v), ['a plain throw', '16 argsRefused throws'])
 })
 
 test('control: the top-level refusal echoing the whole value again fails the length bound', async () => {

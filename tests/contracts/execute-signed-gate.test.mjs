@@ -2,11 +2,14 @@
 // ADR 0008, ADR 0030 decision 4). Pins the prose an LLM lead follows in skills/execute/SKILL.md: approve-gates
 // routes by the stage the gate stopped (Integration rejoins the queue; anything else restarts, with a
 // `gates_signed:` marker), the lead keeps a gate-pending task call's signed-gate handle (its sha taken at
-// launch), Restart routing resumes it with `resumeFromRunId` and only `task.approvedGates` added (the one
-// sanctioned exception to "a resume re-passes the ORIGINAL args"), step 1.3 exempts resumes from the fresh
-// `progress` arg, a call that can no longer resume takes a fresh call behind a printed warning on the restart
-// that directly follows a sign-off only, the docs claim no more than that, and the report says so. The engine half is pinned by
-// skills/execute/tests/approved-gates-resume.test.mjs, approve-gates' routing by reconcile-rollout-lead.test.sh.
+// launch), Restart routing resumes it with `resumeFromRunId` and only `task.approvedGates` added (with the plan
+// seed's `task.planSeed`, p65-2, the two sanctioned exceptions to "a resume re-passes the ORIGINAL args"), step 1.3
+// exempts resumes from the fresh `progress` arg, a call that can no longer resume takes a fresh call behind a printed
+// warning on the restart that directly follows a sign-off only, the docs claim no more than that, and the report says
+// so. p65-2's plan seed: *Lost call* and § 3.7 run plan-seed.py before the resume, for a plan-gated task call only, and
+// claim a replay only up to the first dispatch that died. The engine half is pinned by
+// skills/execute/tests/approved-gates-resume.test.mjs and plan-seed.test.mjs, approve-gates' routing by
+// reconcile-rollout-lead.test.sh.
 //
 // A separate file from execute-queue.test.mjs (p12-9's rule count stays its own). Same shape: every rule
 // lives in one function, checkSignedGate(skill), that returns named failures, so the real text and the
@@ -111,11 +114,11 @@ function checkSignedGate(skill, context = realContext) {
 
   // resume: after step 1.3's restart sequence (named, never repeated), the sha re-check against the handle's,
   // then resumeFromRunId with the handle's scriptPath and args plus task.approvedGates from the note; the
-  // engine goes on past each newly signed gate; the one sanctioned exception, because it never reaches a
-  // prompt; never rebuild args from the note (a climb's rung: stamp, a ladder edit), and the resume keeps its call's
-  // own ladder; § 4's ORIGINAL-args sentence and the Don't name it. Step 1.3
+  // engine goes on past each newly signed gate; the two sanctioned exceptions (task.approvedGates, because it never
+  // reaches a prompt, and p65-2's task.planSeed); never rebuild args from the note (a climb's rung: stamp, a ladder
+  // edit), and the resume keeps its call's own ladder; § 4's ORIGINAL-args sentence and the Don't name both. Step 1.3
   // passes mark-started's progress line to a task's own call only (a seeded revise takes `call --revise`'s args, p55-2):
-  // a resume (Lost call, the signed-gate resume) re-passes the args of the call it resumes.
+  // a resume (Lost call, the signed-gate resume) re-passes the args of the call it resumes, the plan seed only added.
   const call = 'Workflow({ scriptPath: <the handle\'s scriptPath>, args: <the handle\'s args, with task.approvedGates set from the note\'s ## Approved gates>, resumeFromRunId: <the handle\'s runId> })'
   if (!resume.includes(call) || !before(resume, "after §4.5 step 1.3's restart sequence", `${SHA} again`) ||
     !before(resume, `${SHA} again (a sha other than the handle's, or no file, is *Can no longer resume*)`, 'resumeFromRunId') ||
@@ -123,15 +126,27 @@ function checkSignedGate(skill, context = realContext) {
     !resume.includes('Every agent up to the stop replays from cache') || !resume.includes('implements the plan the human signed') ||
     !resume.includes('once for each signed gate it has not yet passed at that site') || /re-dispatches it once/.test(resume) ||
     !sub13.includes("For a task's own call (a start, or a restart's own call) mark-started's `progress:` line becomes the args `progress`") ||
-    !sub13.includes("A resume is exempt: *Lost call* and § 3.7's signed-gate resume re-pass the args of the call they resume (the handle's, for a signed gate), so its `progress:` line is shown to the user, not passed") ||
+    !sub13.includes("A resume is exempt: *Lost call* and § 3.7's signed-gate resume re-pass the args of the call they resume (the handle's, for a signed gate), with only the plan seed's `task.planSeed` added (§ 4.5 *Lost call*), so its `progress:` line is shown to the user, not passed") ||
     /\(its `progress:` line becomes the args `progress`\)/.test(sub13) ||
-    !resume.includes('`task.approvedGates` is the **one sanctioned exception**') || !resume.includes('never reaches a prompt') ||
+    !resume.includes('`task.approvedGates` and the plan seed\'s `task.planSeed` (§ 4.5 *Lost call*) are the **two sanctioned exceptions**') || !resume.includes('never reaches a prompt') ||
     !resume.includes('**Never rebuild** a resumed call\'s args from the note') || !resume.includes("a climb's `rung:` stamp or a ladder edit") ||
     !resume.includes("The resume keeps its call's own `ladder`.") ||
     !s4.includes("re-passes the run's ORIGINAL args unchanged") ||
-    !s4.includes("The one sanctioned exception is § 3.7's signed-gate resume, which adds `task.approvedGates`: it never reaches a prompt.") ||
-    !donts.includes("Never resume a runId whose row was reconciled — except § 3.7's signed-gate resume of a `gate-pending` task call after `approve-gates`, with only `task.approvedGates` added to its args.")) {
+    !s4.includes("The sanctioned exceptions are two: § 3.7's signed-gate resume, which adds `task.approvedGates`: it never reaches a prompt; and the plan seed (§ 4.5 *Lost call*), which adds `task.planSeed` to a plan-gated task call whose plan had passed before a dispatch died, and reaches a prompt only as the approved plan the original call's implementer read.") ||
+    !donts.includes("Never resume a runId whose row was reconciled — except § 3.7's signed-gate resume of a `gate-pending` task call after `approve-gates`, with only `task.approvedGates` (and the plan seed's `task.planSeed`, § 4.5 *Lost call*) added to its args.")) {
     fails.push('resume')
+  }
+
+  // plan-seed (p65-2): the cache replays only up to the first dispatch that died, so *Lost call*'s `Otherwise, once:` runs
+  // plan-seed.py before its `resumeFromRunId`, for a plan-gated task call only (never a seeded revise or an integrate call),
+  // and a null seed or a failed run resumes plain; *After a usage limit* claims no rerun of only the dead dispatches;
+  // § 3.7's signed-gate resume runs the seed before its Workflow call.
+  if (!before(lost, 'plan-seed.py --run-id <runId> --slug <slug>', '`resumeFromRunId` with the same `scriptPath`') ||
+    !lost.includes('never a seeded revise or an integrate call') ||
+    !lost.includes('`seed: null`, or any non-zero exit, resumes with the args unchanged') ||
+    !lost.includes('up to the first dispatch that died') || lost.includes('reruns only the dead dispatches') ||
+    !before(resume, 'plan-seed.py', "Workflow({ scriptPath: <the handle's scriptPath>")) {
+    fails.push('plan-seed')
   }
 
   // fresh-warning: the four ways a call can no longer resume, the fresh call it takes instead (a seeded revise
@@ -173,7 +188,7 @@ test('execute § 3.7, § 4, § 4.5, § 6, § 7, the Don\'ts and CONTEXT.md hold 
 
 // ---- controls: each mutates the real text in one place and must fail with exactly its rule ---------
 
-const RULES = ['approve-routes', 'handle', 'resume', 'fresh-warning', 'report', 'scope']
+const RULES = ['approve-routes', 'handle', 'resume', 'fresh-warning', 'report', 'scope', 'plan-seed']
 const CONTROLLED = new Set()
 
 function edit(text, from, to) {
@@ -220,7 +235,7 @@ test('control: a handle sha taken at reconcile fails handle', () => {
 })
 
 test('control: step 1.3 passing a fresh progress to every call fails resume', () => {
-  only(edit(real, ' A resume is exempt: *Lost call* and § 3.7\'s signed-gate resume re-pass the args of the call they resume (the handle\'s, for a signed gate), so its `progress:` line is shown to the user, not passed.', ''),
+  only(edit(real, ' A resume is exempt: *Lost call* and § 3.7\'s signed-gate resume re-pass the args of the call they resume (the handle\'s, for a signed gate), with only the plan seed\'s `task.planSeed` added (§ 4.5 *Lost call*), so its `progress:` line is shown to the user, not passed.', ''),
     'resume', 'no exemption')
 })
 
@@ -242,7 +257,28 @@ test('control: the report template still restarting the task fails report', () =
     'report', 'old template line')
 })
 
-test('the rules are all named (6) and each has a control', () => {
-  assert.equal(RULES.length, 6)
+const SEED_STEP = ', then, for a task call (never a seeded revise or an integrate call) whose args read `task.planGate: true` and carry no `task.planSeed`, the plan seed: `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/plan-seed.py --run-id <runId> --slug <slug>`.'
+
+test('control: the Lost call seed moved after resumeFromRunId fails plan-seed', () => {
+  const moved = edit(edit(real, SEED_STEP, ', then.'), 'a finished call replays its row from cache.', 'a finished call replays its row from cache' + SEED_STEP)
+  only(moved, 'plan-seed', 'seed after the resume')
+})
+
+test('control: the Lost call seed without its task-call-only clause fails plan-seed', () => {
+  only(edit(real, ' (never a seeded revise or an integrate call)', ''), 'plan-seed', 'any call seeds')
+})
+
+test('control: "reruns only the dead dispatches, Fable first" restored fails plan-seed', () => {
+  only(edit(real, 'the resume replays only the agents before the first dispatch that died and runs that one and every later one again, Fable first: a dead Fable planner would re-plan the whole task, so the plan seed (`Otherwise, once:`) keeps a plan that had passed; a quota retry',
+    'the resume reruns only the dead dispatches, Fable first, where a quota retry'), 'plan-seed', 'old claim')
+})
+
+test("control: § 3.7's signed-gate resume without its seed step fails plan-seed", () => {
+  only(edit(real, ", then, when the handle's args read `task.planGate: true` and carry no `task.planSeed`, the plan seed (§ 4.5 *Lost call*: `plan-seed.py` over the handle's runId), whose `seed` joins the handle's args as `task.planSeed`, then:", ', then:'),
+    'plan-seed', 'no seed at § 3.7')
+})
+
+test('the rules are all named (7) and each has a control', () => {
+  assert.equal(RULES.length, 7)
   assert.deepEqual(RULES.filter((r) => !CONTROLLED.has(r)), [])
 })
