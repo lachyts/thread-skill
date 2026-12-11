@@ -805,7 +805,11 @@ Keep the whole report scannable: it's a glance, not a wall of text.
    from the note's `## Completion verify log` (execute § 4.5 step 5): its last line, or `not run yet` with none.
    A `-> green`, `-> flake` or `-> red` line is decided; any other (`rerun` or a no-verdict one) is the ceremony
    waiting on the suite, which the lead's own `--run` owns while its turn reads `completion verify in flight`; a halt whose reason starts `completion verify` → `/thread:repair [[<rollout>]]`
-   (its § 3f).
+   (its § 3f). When the note declares `release:`, also print a `Release:` line from the note's `## Release log` (execute § 4.5
+   step 5, ADR 0089): its last line, or `not run yet` with none. A `-> green`, `-> red` or `-> held` line is decided
+   (a red names its fix task); a `started` line with no end line is a release in flight, which goes on whatever its lead
+   does, or one whose end nobody has recorded yet; any other is undecided, and the ceremony's next entry runs it again. No state of it needs repair by itself:
+   a release no lead is waiting on → `/thread:execute [[<rollout>]]`.
 7. An open escalation, an undecided RACE / UNVERIFIED or a possible PR-less merge →
    `/thread:repair [[<rollout>]]`, whatever the pause or the queue: repair records Lachy's decision in every
    mode (its § 1). Never reinstate or resume with `/thread:execute` until each RACE / UNVERIFIED task has its
@@ -1073,7 +1077,7 @@ look (`ERROR: moving: <why> (a lost look, never a stall)`: the note, the Run rec
 **A serial note's waiting Leg** (ADR 0075 d5, P41-4). A serial note runs as Legs, which write no Run record, so
 `moving` reads only one thing on it: an open Leg (the `## Leg log`'s latest began Leg with no `closed:` line) whose Leg
 lease (`skills/execute/away.md` § Capacity; `leg.py` writes it) reads `waiting: true`. A Leg's turn end writes that
-when it ends waiting (a review in flight, a Capacity or quota wait, a completion verify in flight, a room stop), and
+when it ends waiting (a review in flight, a Capacity or quota wait, a completion verify or a release in flight, a room stop), and
 a Capacity wait writes it again at its own start and every 10 minutes. Its silence runs from the latest of the lease's write, the Mac's
 wake and its boot: `waiting leg-wait` (`Leg <n> waiting since <write> (session <id>)`, `until` the instant it turns
 `stalled`) while it is within `--stall-after`; `stalled` once it passes `--stall-after` (`silent`, or `mac-restart`
@@ -1127,8 +1131,8 @@ reads `stalled` through silence: a Claude lead idling at `waiting`, a merge hold
 every 20-minute heartbeat tick. Under `halt: regenerate` it reads `regenerating` only while the Approved-queue route's
 single foreground turn ends within 120 min of the last life sign; 120 min is one harness step, not a bound on the
 route. What does not hold: the route past 120 min, a lead blocked on an open question, a Codex session-driven
-`--gated` run (no heartbeat; its verify and merge-task run in the foreground), a waiting Leg whose review or
-completion verify runs past `--stall-after` (its turn end writes the lease once, and nothing renews it until the
+`--gated` run (no heartbeat; its verify and merge-task run in the foreground), a waiting Leg whose review,
+completion verify or release runs past `--stall-after` (its turn end writes the lease once, and nothing renews it until the
 notification), and a Leg's room stop past `--stall-after` (it writes nothing to the note, so it reads `stalled silent`
 while the Stage still owes its resume; the parallel reading holds a room stop to its 6 h bound, execute § Room stop):
 each reads `stalled` against a live session. So `stalled` is a reason to look, never by itself a
@@ -1158,6 +1162,7 @@ reads beside it:
 | `gated: awaiting merge approval for [[slug]] (PR #N)`, `review required: approve PR #N (<url>)` (*Merge hold*'s `<hold reason>`) | `waiting merge-hold`, judged by silence |
 | `room stop: stopping calls at a step boundary`, `room stop: nothing mid-step, awaiting the Stage resume` | `waiting room-stop` |
 | `lane held: the shared checkout changed`, `lane held: RACE undecided: [[slug]]`, `lane held: <cause> on [[<slug>]]` (other work moves, the lead's own RACE re-verify or its landing tail included) | `moving`, judged by silence |
+| `release in flight`, `release: stopped` (execute § 4.5 step 5's release step, ADR 0089: the heartbeat's next tick re-enters) | `moving`, judged by silence |
 | `paused at user request` | `waiting paused` |
 | `lead hand-over: <n> still in flight` (execute § 4.5 step 5's `hand-over` arm waits on a call /workflows still lists) | `waiting hand-over`, judged by silence |
 | `handed over: listed on the Waiting list for a fresh lead` (a `done` line: the session's part is done, the rollout's is not) | `waiting hand-over`, `until` its `paused:` plus 45 minutes, then `waiting you`; opened by a fresh lead, judged by silence |

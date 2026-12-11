@@ -1028,7 +1028,8 @@ Subcommands:
               the harness maximum; slotWait bounds the lead verify's wait for a verify slot, so the wait, the
               verifier and the 600 s margin fit inside it. A bad `verify_timeout`, or no note: one ERROR line on
               stderr, exit 1, no stdout (checked first). When the note declares `completion_verifier:`, a value of
-              it, `env_bootstrap:` or `completion_timeout:` that completion-verify would refuse: its ERROR line,
+              it, `env_bootstrap:` or `completion_timeout:` that completion-verify would refuse (or, with `release:`
+              declared, a value of it or `release_timeout:` that release would record a red for): its ERROR line,
               exit 2, no stdout (argparse's own usage error is exit 2 too; its line names no key). The note's
               `named_rerun:` (p29-9, ADR 0050: the repo's runner for named tests, the lead's Flake check's named
               re-run) is read the same way (_named_rerun: completion_verifier's reader, plus `{tests}` exactly once);
@@ -1158,6 +1159,59 @@ Subcommands:
               check's own exit 4 (an acked trip: recorded `unrun`, exit 0), its stderr passed through and its exit
               in the line's canary_exit; the check's exit 9 (a lane hold, ADR 0046) reads as 3 does: `unrun`, its
               canary_exit 9.
+
+  release     The release step (ADR 0089; execute § 4.5 step 5, legs.md § Complete): a rollout whose note declares
+              `release: <cmd>` (read by completion_verifier's reader; schedule stamps it from the repo's `Release:`
+              line) runs that one command once at its completion, after its completion verify, and records what came
+              back: the engine waits, the command judges. `release_timeout:` is its bound, 1 to 6000 s, absent 6000,
+              shared with the note's `env_bootstrap:`. `--rollout <note> [--run] [--cap S] [--tasks-dir] [--gh-bin]
+              [--now]`. Read mode, read-only: one JSON line, {"command": null, "state": "absent"} with none, else
+              {command, state, timeout, run, sha, pid, since, log, tree, said, why, followup, summary}: state `run`
+              (undecided: --run is wanted, whatever the log's last line is), `in-flight` (this rollout's attempt lock,
+              `<git common dir>/thread/release-<rollout>.lock`, is held: pid the supervisor's, the one `kill <pid>` stops
+              the release by, null before a launch), or the first decided line's `green`, `red` or `held`; summary the
+              Completion log's one line once decided. Exit 2: a declared completion verify is undecided, or a value of
+              it refused, while the release is. A refused `release:` value reads `run`, its words in `why`.
+              --run prints {ran, result, decided, run, sha, rc, why, said, followup, log, tree, line} and does the first
+              of these that applies (ADR 0089 d3). Decided: prints it. Join: the attempt lock is held, so it waits
+              (every 2 s, up to --cap - 200 s) and records the run's end if nobody has; still held then, a red naming the
+              process. Settle: a started line with no end line and a free lock is recorded from its outcome file, or as
+              `cut` with none (result `settled`, whatever was recorded). Then, the completion verify undecided: exit 2,
+              nothing written. Paused (`paused:` or `pause_requested:`): result `paused`, nothing launched, waited for or
+              written. Rest: the last line is an `unrun` or `cut` under 600 s old, so it sleeps that out (result
+              `rested`). Launch: a refused value, no one checkout, an unreadable git dir or a SHA-256 repository is a
+              red; a red completion verify is `held` (the open completion-red task gains the re-run rule, once); the
+              origin lock (`<note-lock dir>/release-<sha256 of norm_origin(url), 12 hex>.lock`, one release per origin,
+              GitHub or not) held to the launch-by is `busy`; origin's default branch and its tip are read (120 s each;
+              unread: `unrun`); a chain whose commits (_chain_holds' anchors) are not in that tip is `held`; push runs
+              still going on the tip are waited for (`waiting` ones are not; gh unreadable or no GitHub origin skips it;
+              five `settling` lines end it), else `settling`; release trees whose fix task is done, archived or gone are
+              removed; a detached tree is added at `<completion-trees dir>/release-<rollout>-<n>`; the note is read again
+              for a pause; the started line is saved (a save that fails: exit 1, nothing launched); release-supervisor.py
+              starts with both locks and _release_env's environment, and --run waits as a joiner does. The launch-by is
+              --cap - 300 - release_timeout; past it nothing launches (`busy`). --cap defaults to 7200.
+              The end, from the supervisor's outcome alone: rc 0 is `green`; any other rc of the command is `red` at
+              once, never re-run, as is a deadline in it (the release may be half made); a failed or timed-out bootstrap
+              is `unrun`; TERM, INT or HUP to the supervisor is `stopped`; no outcome is `cut`. The third `unrun` or
+              `cut` is written as a red, the eighth `busy` in a row on one holder too; `stopped`, `busy` and `settling`
+              never count. The `## Release log` holds three line forms: `- <stamp> run <n> started at <sha> (log
+              <path>)`, `- <stamp> run <n> at <sha> rc <rc|absent> -> <result>: <why>[; said: <the command's last
+              non-empty stdout line>][; fix task [[...]]] (log <path>[; tree <path>])` and `- <stamp> not launched ->
+              <held|busy|settling|unrun|red>: <why>[; fix task [[...]]]`. A red files `<tasks-dir>/release-red-<rollout>.md`
+              (open, priority high, `projects:` copied, `release_red_of:`; never a second one, Archive included), which
+              carries _release_rerun_rule, and keeps its tree; every other end removes its tree. A signal to --run before
+              the launch ends it with no line, 128+n; after it --run exits 128+n and the release goes on. Exit 1: the
+              note could not be written, or no fcntl. Exit 2: refused as above, or no `release:`.
+
+  live-gap    What still stands between merged and live as a rollout completes (ADR 0089 d9), with `release:` or
+              without: read-only, always exit 0, `Live gap: ...` lines for the Completion log and the report. `--rollout
+              <note> [--wait S] [--tasks-dir] [--gh-bin] [--now]`. Per repo (the `Project root:`'s, or each of a chain's
+              checkouts', once per GitHub owner/name): from the newest 100 push runs on the default branch, the newest
+              run per workflow created since the rollout's earliest linked `started:`, printed when it is red or still
+              going (waited for up to --wait S, default 0; `waiting` runs are printed, never waited for); then every open
+              PR labelled `landing` or whose head is a close-out landing branch (land.sh's `close/<date>-<slug>-<12
+              hex>`), whatever its age. Window: only the runs are held to the rollout's time; a landing PR is listed as
+              long as it is open. What cannot be read prints `not read (<why>)`.
 
   clear-pause Reinstate a paused rollout: remove the `paused:` stamp (and any pending
               `pause_requested`, and `paused_for`) from the rollout note. Run by /thread:execute's resume path
@@ -1899,6 +1953,9 @@ integrate call's reconciled `integrated` row and the merge; a hand-back restamps
   await-sign-off    paused mode=sign-off when it stamps, unless the record shows a pause open.
   completion-verify (--run) completion-verify {result, rc, sha, attempt, log, followup?}: one per recorded run, a
                     no-verdict one included (task null), after its log line.
+  release           (--run) release {result, startedAt, rc?, sha?, run?, log?, said?, followup?}: one per end line and
+                    per `not launched` line (task null), after its save. A run another session started is stamped at
+                    its own end, startedAt its own start.
   catch-up          (p54-14) --abort: resumed when it removes the stamps and the record's open paused line is the
                     catch-up's, then, with an open line, catch-up {from, fixes, release?, shape, outcome: not-moved,
                     why}; engine-snapshot.py adopt writes the moved line.
@@ -20966,8 +21023,10 @@ def cmd_verify_timeout(args) -> int:
         return 1
     try:
         # The completion verify's keys, read at every entry, so a value its reader refuses halts before any work
-        # runs, never only at the ceremony after every task merged. `named_rerun:` (p29-9) the same way.
+        # runs, never only at the ceremony after every task merged. `named_rerun:` (p29-9) and the release step's keys
+        # (ADR 0089) the same way.
         _completion_config(note)
+        _release_config(note)
         named = _named_rerun(note)
     except CompletionValueError as e:
         print(f"ERROR: {e}", file=sys.stderr)
@@ -21721,13 +21780,10 @@ def _serial_chains():
 LAUNCH_CELL_RE = re.compile(r"\|\s*`[^`]+`\s+from\s+`([^`]+)`\s*\|")   # a `## Queue` row's Launch cell's folder
 
 
-def _serial_root(note):
-    """(root, None) for a serial note's completion verify: the chain's one checkout, serial-chains.py's checkouts_of
-    over its `surfaces:` and its `## Queue` rows' Launch-cell folders (the vault, the note's tasks dir's grandparent
-    when that dir ends in Work/Tasks, excluded), which must be a git toplevel (`git -C <entry> rev-parse
-    --show-toplevel`, realpath'd, is the entry: the test leg.py's claim stamps a `leg_base` by); else (None, why). In a
-    chain with `chain_copies:` (ADR 0067 d2) the root is that checkout's Chain copy, which must be its own git toplevel
-    (else `its Chain copy <C> is missing: leg.py begin remakes it`); a malformed key is (None, why)."""
+def _chain_tops(note):
+    """(toplevel, checkouts) of a serial note: serial-chains.py's checkouts_of over its `surfaces:` and its `## Queue`
+    rows' Launch-cell folders (the vault, the note's tasks dir's grandparent when that dir ends in Work/Tasks, excluded),
+    and the resolver they were read with, `git -C <dir> rev-parse --show-toplevel`, realpath'd (None: no checkout)."""
     sc = _serial_chains()
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
@@ -21743,7 +21799,17 @@ def _serial_root(note):
     vault = str(tasks.parent.parent) if tasks.parts[-2:] == ("Work", "Tasks") else None
     queue = note.section_text("## Queue")
     folders = [m.group(1) for line in queue.split("\n") for m in [LAUNCH_CELL_RE.search(line)] if m]
-    tops = sc.checkouts_of(sc.read_surfaces(note), folders, toplevel, vault)
+    return toplevel, sc.checkouts_of(sc.read_surfaces(note), folders, toplevel, vault)
+
+
+def _serial_root(note):
+    """(root, None) for a serial note's completion verify: the chain's one checkout, serial-chains.py's checkouts_of
+    over its `surfaces:` and its `## Queue` rows' Launch-cell folders (the vault, the note's tasks dir's grandparent
+    when that dir ends in Work/Tasks, excluded), which must be a git toplevel (`git -C <entry> rev-parse
+    --show-toplevel`, realpath'd, is the entry: the test leg.py's claim stamps a `leg_base` by); else (None, why). In a
+    chain with `chain_copies:` (ADR 0067 d2) the root is that checkout's Chain copy, which must be its own git toplevel
+    (else `its Chain copy <C> is missing: leg.py begin remakes it`); a malformed key is (None, why)."""
+    toplevel, tops = _chain_tops(note)
     if len(tops) != 1:
         return None, (f"a serial chain's completion verify runs on exactly one checkout, and {note.path.stem}'s "
                       f"surfaces: and Queue launch folders name {len(tops)}" + (f" ({', '.join(tops)})" if tops else ""))
@@ -21755,7 +21821,7 @@ def _serial_root(note):
     # A chain that works in Chain copies (ADR 0067 d2) committed in its copy: the verify runs on the copy's HEAD, where
     # its tasks' leg_head anchors are.
     try:
-        pairs = sc.read_chain_copies(note)
+        pairs = _serial_chains().read_chain_copies(note)
     except ValueError as e:
         return None, f"chain_copies: {e}: fix the note"
     copy = next((p for c, p in pairs or [] if c.casefold() == tok.casefold()), None)
@@ -21778,13 +21844,15 @@ def _leg_tops(note, key):
     return out
 
 
-def _chain_holds(li, root, sha, rollout_path, tasks_dir):
+def _chain_holds(li, root, sha, rollout_path, tasks_dir, where=None):
     """None when the commit `sha` holds the serial chain's work in `root`, else why not (ADR 0055). Every done linked
     task (the `rollout:` backlink, Archive included) with a `leg_base` entry for root anchors it: its `leg_head` entry
     there (its own newest trailered commit; none when it committed nothing there, `leg_head: []`), or, with no
     `leg_head:` key at all (a task done before ADR 0055), its `leg_base` entry. Each anchor must resolve and be an
-    ancestor of sha; none at all passes. No such task means root is not one of the chain's checkouts."""
+    ancestor of sha; none at all passes. No such task means root is not one of the chain's checkouts. where: what the
+    refusal calls sha, its checkout's HEAD by default (the release step passes origin's branch: ADR 0089)."""
     root_s = str(root)
+    where = where or f"HEAD of {root} ({sha[:12]})"
     anchors, seen = [], False
     for path, note in _linked_task_notes(rollout_path, tasks_dir):
         if _status(note) != "done":
@@ -21802,7 +21870,7 @@ def _chain_holds(li, root, sha, rollout_path, tasks_dir):
     for task, key, anchor in anchors:
         full = li.rev(root, anchor)
         if not full or li.git(root, "merge-base", "--is-ancestor", full, sha).returncode != 0:
-            return (f"HEAD of {root} ({sha[:12]}) does not hold the chain's commits: [[{task}]]'s {key} {anchor[:12]} "
+            return (f"{where} does not hold the chain's commits: [[{task}]]'s {key} {anchor[:12]} "
                     "is not in it")
     return None
 
@@ -22265,6 +22333,898 @@ def _wait_seconds(v):
     if not 1 <= n <= COMPLETION_WAIT_S:
         raise argparse.ArgumentTypeError(f"--wait takes whole seconds from 1 to {COMPLETION_WAIT_S}, not {v!r}")
     return n
+
+
+# ---- the release step (ADR 0089) ------------------------------------------------------------------------------------
+# One command the repo owns, run once at a completion: the engine waits for it, the command judges. The module
+# docstring's `release` and `live-gap` entries hold the rules; release-supervisor.py owns the running command.
+
+RELEASE_KEY = "release"
+RELEASE_TIMEOUT_KEY = "release_timeout"
+MAX_RELEASE_TIMEOUT = 6000             # seconds, the default too: a run started by its launch-by ends inside a joiner's wait
+RELEASE_LOG_SECTION = "## Release log"
+RELEASE_RED_PREFIX = "release-red-"
+RELEASE_SUPERVISOR_PY = Path(__file__).resolve().with_name("release-supervisor.py")
+RELEASE_DECIDED = ("green", "red", "held")
+RELEASE_ENDS = ("green", "red", "unrun", "cut", "stopped")               # a started run's end line
+RELEASE_IDLE = ("held", "busy", "settling", "unrun", "red")              # a call that launched nothing
+RELEASE_MISSES = ("unrun", "cut")      # no verdict, and counted: the RELEASE_MISSES_MAX-th is a red
+RELEASE_MISSES_MAX = 3
+RELEASE_BUSY_MAX = 8                   # `busy` lines in a row on one holder: longer than any healthy holder lives (d4)
+RELEASE_SETTLING_MAX = 5               # `settling` lines before a launch stops waiting for the sha's own push runs
+RELEASE_JOIN_MARGIN = 200              # a join ends this long before --cap
+RELEASE_LAUNCH_MARGIN = 300            # a launch leaves this and `release_timeout` before --cap
+RELEASE_REST = 600                     # seconds from an `unrun` or `cut` line to the next launch
+RELEASE_POLL = 2.0
+RELEASE_GH_POLL = 15.0                 # between two reads of the going push runs
+RELEASE_SAID_MAX = 300
+RELEASE_HOLDER_BYTES = 512             # release-supervisor.py's HOLDER_BYTES: the origin lock's padded holder
+RELEASE_STARTED_RE = re.compile(r"^- (?P<at>\S+) run (?P<n>\d+) started at (?P<sha>[0-9a-f]{40}) \(log (?P<log>.+)\)$")
+RELEASE_END_RE = re.compile(r"^- (?P<at>\S+) run (?P<n>\d+) at (?P<sha>[0-9a-f]{40}) rc (?P<rc>\S+) -> "
+                            rf"(?P<result>{'|'.join(RELEASE_ENDS)}): (?P<rest>.+)$")
+RELEASE_IDLE_RE = re.compile(rf"^- (?P<at>\S+) not launched -> (?P<result>{'|'.join(RELEASE_IDLE)}): (?P<rest>.+)$")
+RELEASE_FIX_RE = re.compile(r"; fix task \[\[([^\[\]]+)\]\]$")
+RELEASE_TREE_RE = re.compile(r"^release-(?P<ro>.+)-(?P<n>\d+)$")
+LANDING_HEAD_RE = re.compile(r"^close/\d{4}-\d{2}-\d{2}-.+-[0-9a-f]{12}$")   # land.sh's close-out landing branch
+LANDING_LABEL = "landing"
+
+
+def _release_config(note):
+    """(command, env_bootstrap, release_timeout) for the release step, or ('', '', None) when the note declares no
+    `release:` (the other two are then never read). The one reader every caller uses. `release_timeout` is an integer
+    from 1 to MAX_RELEASE_TIMEOUT, absent, empty or a comment alone: MAX_RELEASE_TIMEOUT. CompletionValueError on a
+    value a reader refuses."""
+    command = _command_value(note, RELEASE_KEY)
+    if not command:
+        return "", "", None
+    bootstrap = _command_value(note, ENV_BOOTSTRAP_KEY)
+    raw = note.get(RELEASE_TIMEOUT_KEY)
+    if _continued(note, RELEASE_TIMEOUT_KEY):
+        raise CompletionValueError(f"{RELEASE_TIMEOUT_KEY}: continues on a later line; write the seconds on its own line")
+    if not _valued(raw):
+        return command, bootstrap, MAX_RELEASE_TIMEOUT
+    seconds, err = _verify_timeout(note, RELEASE_TIMEOUT_KEY)
+    if err or seconds > MAX_RELEASE_TIMEOUT:
+        raise CompletionValueError(f"{RELEASE_TIMEOUT_KEY} must be an integer from 1 to {MAX_RELEASE_TIMEOUT}, got "
+                                   f"{raw!r}")
+    return command, bootstrap, seconds
+
+
+def _release_command(note):
+    """(declared, command): whether the note declares a `release:`, and the command as a reader can show it, '' when its
+    own reader refuses the value."""
+    try:
+        command = _command_value(note, RELEASE_KEY)
+        return bool(command), command
+    except CompletionValueError:
+        return True, ""
+
+
+def _release_running(note):
+    """True while this rollout's release is in flight (its attempt lock is held)."""
+    root, _why = _release_root(note)
+    common = _git_common_dir(root) if root else None
+    return bool(common) and _attempt_running(_release_lock(common, note.path.stem))
+
+
+def _release_env():
+    """The release's environment, for the supervisor, its children and every origin read: lead-integrate.py's scrubbed
+    ENV without THREAD_VERIFY_BASE and without any of GIT_LOCAL_VARS."""
+    li = _lead()
+    return {k: v for k, v in li.ENV.items() if k != li.VERIFY_BASE_ENV and k not in GIT_LOCAL_VARS}
+
+
+def _release_flat(text, limit=RELEASE_SAID_MAX):
+    """One line of plain words for the log and a task: ANSI codes and control characters dropped, `|`, backticks and
+    wikilink brackets replaced, clipped to `limit`."""
+    s = re.sub(r"\x1b\[[0-9;?]*[ -/]*[@-~]", "", str(text)).strip()
+    s = " ".join("".join(c if c.isprintable() else " " for c in s).split())
+    s = s.replace("`", "'").replace("|", "/").replace("[[", "[").replace("]]", "]").replace("; said: ", ", said ")
+    return s if len(s) <= limit else s[:limit - 1] + "…"
+
+
+def _release_lines(note):
+    """The `## Release log` as dicts, oldest first: {kind: started|end|idle, at, n, sha, rc, result, why, said,
+    followup, log, tree}, None where a line has none; a line that does not parse is skipped."""
+    out = []
+    for raw in note.section_text(RELEASE_LOG_SECTION).split("\n"):
+        line = raw.strip()
+        d = dict.fromkeys(("n", "sha", "rc", "result", "why", "said", "followup", "log", "tree"))
+        for kind, rx in (("started", RELEASE_STARTED_RE), ("end", RELEASE_END_RE), ("idle", RELEASE_IDLE_RE)):
+            m = rx.match(line)
+            if m:
+                break
+        else:
+            continue
+        d.update(m.groupdict(), kind=kind, line=line)
+        d["n"] = int(d["n"]) if d["n"] else None
+        rest = d.pop("rest", None)
+        if kind == "end":
+            cut = rest.rfind(" (log /")   # always absolute, so a path or a said line may hold ` (log ` itself
+            if cut >= 0 and rest.endswith(")"):
+                d["log"], sep, tree = rest[cut + 6:-1].partition("; tree ")
+                d["tree"], rest = tree if sep else None, rest[:cut]
+        if rest is not None:
+            m = RELEASE_FIX_RE.search(rest)
+            if m:
+                d["followup"], rest = m.group(1), rest[:m.start()]
+            d["why"], sep, said = rest.partition("; said: ")
+            d["said"] = said if sep else None
+        out.append(d)
+    return out
+
+
+def _release_busy_key(why):
+    """Who a `busy` line's words name, the pid aside (the holder's --run and its supervisor are one holder)."""
+    return re.sub(r"pid [^,)]+, ", "", why or "")
+
+
+def _release_state(note):
+    """The log replayed (ADR 0089 d5): state `run` or the first decided line's result (`green`, `red`, `held`); last
+    that line, else None; open the last started line with no end line of its own, else None; next the next run's number;
+    misses the `unrun` and `cut` lines; settling the `settling` lines; busy (holder, how many `busy` lines in a row at
+    the tail name it)."""
+    lines = _release_lines(note)
+    last = next((d for d in lines if d["result"] in RELEASE_DECIDED), None)
+    started = [d for d in lines if d["kind"] == "started"]
+    ended = {d["n"] for d in lines if d["kind"] == "end"}
+    busy, n = None, 0
+    for d in reversed(lines):
+        if d["result"] != "busy" or (busy is not None and _release_busy_key(d["why"]) != busy):
+            break
+        busy, n = _release_busy_key(d["why"]), n + 1
+    return types.SimpleNamespace(
+        state=last["result"] if last else "run", last=last, lines=lines,
+        open=started[-1] if started and started[-1]["n"] not in ended else None,
+        next=max((d["n"] for d in started), default=0) + 1,
+        misses=sum(1 for d in lines if d["result"] in RELEASE_MISSES),
+        settling=sum(1 for d in lines if d["result"] == "settling"), busy=(busy, n))
+
+
+def _release_gate(note):
+    """(why, state) of the completion verify the release waits for: why it is not decided, or None, and its state (None
+    when the note declares none). CompletionValueError on a completion value its own reader refuses."""
+    if not _completion_config(note)[0]:
+        return None, None
+    state = _completion_state(note)[0]
+    return (None if state in COMPLETION_DECIDED else
+            "the completion verify is declared and undecided: the release waits for it"), state
+
+
+def _release_lock(common, ro):
+    """The attempt lock: is THIS rollout's release in flight? Its only question, so the read and leg.py probe it alone,
+    never the origin's."""
+    return common / "thread" / f"release-{ro}.lock"
+
+
+def _release_origin_lock(url):
+    """The origin lock: one release at a time per origin, whichever rollout or clone it runs from."""
+    key = hashlib.sha256(_serial_chains().norm_origin(url).encode()).hexdigest()[:12]
+    return _note_lock_dir() / f"release-{key}.lock"
+
+
+def _release_files(common, ro, n):
+    base = str(common / "thread" / f"release-{ro}-{n}")
+    return types.SimpleNamespace(log=Path(f"{base}.log"), stdout=Path(f"{base}.stdout"),
+                                 holder=Path(f"{base}.holder.json"), outcome=Path(f"{base}.outcome.json"))
+
+
+def _release_tree(ro, n):
+    return _completion_tree_dir() / f"release-{ro}-{n}"
+
+
+def _release_json(path):
+    """A run's holder or outcome file as a dict, {} when it is missing or unreadable."""
+    try:
+        d = json.loads(Path(path).read_text())
+    except (OSError, ValueError):
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
+def _release_root(note):
+    """(root, why): the checkout the release reads its origin from, a parallel rollout's `Project root:` or a chain's one
+    checkout (_serial_root)."""
+    if _shape(note) == SHAPES[1]:
+        return _serial_root(note)
+    root = _project_root(note)
+    return root, None if root else "the note has no `Project root:` line"
+
+
+def _release_home(note, root):
+    """The checkout a red's fix task cleans up from: `root`, or, when root is a chain's Chain copy, the checkout its
+    `chain_copies:` pair was made from, since leg.py land --retire removes the copy as the chain closes."""
+    pairs = _serial_chains().read_chain_copies(note) or []
+    return next((c for c, p in pairs if os.path.realpath(p) == str(root)), root)
+
+
+def _release_verdict(outcome, timeout):
+    """(result, why, rc word) of one run, from its supervisor's outcome alone; {} (no readable outcome) is `cut`."""
+    ended, step, rc = outcome.get("ended"), outcome.get("step"), outcome.get("rc")
+    word = str(rc) if isinstance(rc, int) else "absent"
+    if ended == "signal":
+        return "stopped", f"stopped by signal {outcome.get('signal')} to its supervisor, no verdict", word
+    if ended == "deadline" and step == "command":
+        return "red", (f"it ran past its {timeout} s bound and was stopped: the release may be half made"), word
+    if ended == "deadline":
+        return "unrun", f"the env_bootstrap took the whole {timeout} s bound, so the command never ran", word
+    if ended == "done" and step == "bootstrap":
+        return "unrun", f"the env_bootstrap failed (rc {word}), so the command never ran", word
+    if ended == "done" and rc == 0:
+        return "green", "the release command passed", word
+    if ended == "done":
+        return "red", f"the release command exited {word}", word
+    if ended == "error":
+        return "unrun", f"the {step} could not be started", word
+    return "cut", "its supervisor left no outcome (killed outright, or the power went)", word
+
+
+def _release_said(path):
+    """The command's report line, its last non-empty stdout line, flattened; None when it printed none."""
+    try:
+        with open(path, "rb") as fh:
+            text, _cut = _log_tail(fh, 65536)
+    except OSError:
+        return None
+    for line in reversed(text.split("\n")):
+        said = _release_flat(line.rstrip("\r").rsplit("\r", 1)[-1])
+        if said:
+            return said
+    return None
+
+
+RELEASE_RULE_HEAD = "Who runs the release again: never this task."
+
+
+def _release_code(command):
+    """The command as a code span, exactly as the note holds it; with none readable, the words for it."""
+    if not command:
+        return "the repo's release command"
+    return f"`` {command} ``" if "`" in command else f"`{command}`"
+
+
+def _release_rerun_rule(command, default=None):
+    """The one copy of who runs a release again (ADR 0089 d7): in the red's fix task, on the completion-red task, in a
+    chain's land follow-on, or in the summary line when there is no task to carry it."""
+    return (f"{RELEASE_RULE_HEAD} Worked in a rollout, fix and merge only: that rollout's own completion runs the command "
+            f"next. Worked by hand, the session runs {_release_code(command)} from the repo once the fix is on "
+            + (f"`{default}`" if default else "the default branch")
+            + ", or straight away when the report line asks only for a look or another run. The repo's `Release:` line is "
+              "its authority. A run first settles what this one left.")
+
+
+def _release_summary(st, command, followup, carried=True):
+    """The Completion log's one line for a decided release, None while it is undecided. carried: some task already
+    carries the re-run rule; a held release with none to carry it says the rule here."""
+    last = st.last
+    if last is None:
+        return None
+    at = f" at {last['sha'][:12]}" if last["sha"] else ""
+    said = last["said"] or last["why"]
+    if st.state == "green":
+        return f"Release: green{at} ({_release_code(command)}): {said}"
+    if st.state == "held":
+        rule = "" if carried else f". {_release_rerun_rule(command)}"
+        return f"Release: held, not launched: {last['why']}{rule}"
+    run = f" (rc {last['rc']}, run {last['n']})" if last["kind"] == "end" else ", not launched"
+    return f"Release: RED{at}{run}: {said}" + (f"; fix task [[{followup}]]" if followup else "")
+
+
+def _release_carrier(tasks_dir, ro):
+    """The open completion-red task a held release's rule goes on, or None (done, archived or never filed)."""
+    path = tasks_dir / f"{COMPLETION_RED_PREFIX}{ro}.md"
+    try:
+        return path if path.exists() and _status(Note(path)) != "done" else None
+    except (OSError, ValueError):
+        return None
+
+
+def _release_carried(tasks_dir, ro):
+    """True when that task is open and does hold the rule (carry_rule's save may have failed)."""
+    path = _release_carrier(tasks_dir, ro)
+    try:
+        return path is not None and RELEASE_RULE_HEAD in path.read_text()
+    except (OSError, ValueError):
+        return False
+
+
+def _release_read(path, tasks_dir):
+    """Read mode's one JSON object. The attempt lock is probed before the note is read, so a run that ends between the
+    two shows as its line, never as the state before it. CompletionValueError: the completion verify the release waits
+    for is undecided, or a value of it refused."""
+    note = Note(path)
+    if not _release_command(note)[0]:
+        return {"command": None, "state": "absent"}
+    ro, why, timeout = path.stem, None, None
+    running = _release_running(note)
+    note = Note(path)
+    command = _release_command(note)[1]
+    try:
+        timeout = _release_config(note)[2]
+    except CompletionValueError as e:
+        why = str(e)   # --run records it as a red
+    st = _release_state(note)
+    state, run = st.state, st.last or st.open or {}
+    holder = {}
+    if st.last is None:
+        if running:
+            state = "in-flight"
+            holder = _release_json(Path(run["log"]).with_suffix(".holder.json")) if run else {}
+        else:
+            undecided, _completion = _release_gate(note)
+            if undecided:
+                raise CompletionValueError(undecided)
+    found = _find_note(tasks_dir, f"{RELEASE_RED_PREFIX}{ro}") if state == "red" else None
+    followup = found.stem if found else None
+    return {"command": command or None, "state": state, "timeout": timeout, "run": run.get("n"), "sha": run.get("sha"),
+            "pid": holder.get("pid"), "since": holder.get("since"), "log": run.get("log"), "tree": run.get("tree"),
+            "said": run.get("said"), "why": why or run.get("why"), "followup": followup,
+            "summary": _release_summary(st, command, followup,
+                                        carried=_release_carried(tasks_dir, ro))}
+
+
+def _write_release_red(path, note, ro, command, why, rule, now, sha=None, rc=None, said=None, files=None, tree=None,
+                       home=None, recorded=True):
+    """File the one fix task a red release owes its project, in _new_task_fm's shape. Exclusive: an existing file is
+    never overwritten. The rule (_release_rerun_rule) is the body's one word on who runs the command. home: the checkout
+    (_release_home) the kept tree is removed from by hand. recorded False: a chain's close --release-error, whose --run
+    could not say what became of it."""
+    ran = ("was not recorded" if not recorded else f"was red at `{sha}` (rc {rc})" if sha else
+           "was red before anything was launched")
+    lines = [*_new_task_fm(note, now, "high", [f'release_red_of: "[[{ro}]]"']), "",
+             f"# Fix the red release after [[{ro}]]", "", "## Notes", "",
+             f"The repo's release step, {_release_code(command)}, {ran} when [[{ro}]] completed: {why}.", ""]
+    if said:
+        lines.append(f"- Its report line: `{said}`")
+    if files:
+        lines.append(f"- Log: `{files.log}`; its stdout: `{files.stdout}`")
+    if tree:
+        lines.append(f"- Tree: `{tree}`, kept with every file the command left in it. The next release on this repo "
+                     f"removes it once this task is done; by hand: `git -C {home} worktree remove --force {tree}`")
+    lines += [""] if lines[-1] else []
+    lines += [rule, "", "**Verify:** the cause named above no longer stands."]
+    with open(path, "x") as fh:
+        fh.write("\n".join(lines) + "\n")
+
+
+def _release_pause(seconds, stopped):
+    """Sleep up to `seconds`, in short slices, ending early once stopped() is true."""
+    end = time.monotonic() + seconds
+    while not stopped() and time.monotonic() < end:
+        time.sleep(min(0.25, max(0.0, end - time.monotonic())))
+
+
+def _release_gh(gh_bin, endpoint):
+    """(data, why) of one `gh api` read."""
+    rc, _code, out, err = _master_gh(gh_bin, ["api", endpoint], MASTER_GH_TIMEOUT)
+    if rc != 0:
+        return None, _release_flat(err) or f"gh exit {rc}"
+    try:
+        return json.loads(out), None
+    except ValueError:
+        return None, "gh printed no JSON"
+
+
+def _push_runs(data):
+    """A runs list's entries as [{workflow, name, status, conclusion, created, sha, url, number}]."""
+    out = []
+    for r in (data.get("workflow_runs") or [] if isinstance(data, dict) else []):
+        if isinstance(r, dict):
+            out.append({"workflow": r.get("workflow_id") or r.get("name"), "name": _release_flat(r.get("name") or "a run"),
+                        "status": r.get("status"), "conclusion": r.get("conclusion"),
+                        "created": _parse_ts(r.get("created_at")), "sha": str(r.get("head_sha") or ""),
+                        "url": str(r.get("html_url") or ""), "number": r.get("run_number") or 0})
+    return out
+
+
+def _runs_going(runs):
+    """The runs still going. One that is `waiting` waits for a person's approval, so nothing here waits for it."""
+    return [r for r in runs if r["status"] not in ("completed", "waiting")]
+
+
+class _ReleaseUnwritten(Exception):
+    """A log line that could not be saved: --run's exit 1."""
+
+
+class _ReleaseCall:
+    """One `release --run` call (ADR 0089 d3), the module docstring's `release` entry."""
+
+    def __init__(self, args, path, tasks_dir):
+        self.args, self.path, self.ro, self.tasks_dir = args, path, path.stem, tasks_dir
+        self.t0, self.begun = time.monotonic(), _now(args)
+        self.sig, self.reading = None, None
+        self.command, self.bootstrap, self.timeout, self.default = "", "", MAX_RELEASE_TIMEOUT, None
+        self.root = self.home = self.common = self.attempt = self.origin = self.li = None
+        self.serial = False
+        self.may_run = False   # a run may be in flight beside this call: an unexpected error is then never a red
+
+    # -- plumbing
+
+    def left(self, margin):
+        """Seconds until `margin` before --cap."""
+        return self.args.cap - margin - (time.monotonic() - self.t0)
+
+    def launch_left(self):
+        return self.left(RELEASE_LAUNCH_MARGIN + self.timeout)
+
+    def pause(self, seconds):
+        _release_pause(seconds, lambda: self.sig is not None)
+
+    def on_stop(self, signum, _frame):
+        """A stop of --run never reaches the release: it ends an origin read, and --run leaves at its next checkpoint."""
+        self.sig = signum if self.sig is None else self.sig
+        if self.reading is not None:
+            self.li._kill_group(self.reading)
+
+    def say(self, result, ran=False, line=None):
+        """Print this call's one JSON line; `line` the parsed log line it speaks of."""
+        line = line or {}
+        print(json.dumps(dict(ran=ran, result=result, decided=result in RELEASE_DECIDED, run=line.get("n"),
+                              **{k: line.get(k) for k in ("sha", "rc", "why", "said", "followup", "log", "tree", "line")})))
+        return 0
+
+    def lock(self, path, seconds, poll):
+        """`path` open and exclusively locked, or None once `seconds` passed or a stop landed."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fh = os.fdopen(os.open(path, os.O_RDWR | os.O_CREAT, 0o644), "r+b", buffering=0)
+        end = time.monotonic() + seconds
+        while True:
+            try:
+                fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                return fh
+            except (BlockingIOError, PermissionError):
+                left = end - time.monotonic()
+                if self.sig is not None or left <= 0:
+                    fh.close()
+                    return None
+                self.pause(min(poll, left))
+
+    def read_origin(self, argv):
+        """One origin read in its own process group, ORIGIN_TIMEOUT at most: (rc, stdout, why). Stopped TERM first
+        (li._kill_group), as _completion_run's is, so default-branch.sh ends its own child group and a fetch drops its
+        lockfiles."""
+        p = subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                             env=_release_env(), start_new_session=True)
+        self.reading = p
+        try:
+            out, err = p.communicate(timeout=ORIGIN_TIMEOUT)
+        except subprocess.TimeoutExpired:
+            self.li._kill_group(p)
+            p.stdout.close()
+            p.stderr.close()
+            return 1, "", f"no answer in {ORIGIN_TIMEOUT}s"
+        finally:
+            self.reading = None
+        return p.returncode, out.strip(), _release_flat(err or out)
+
+    def drop_tree(self, tree):
+        """Remove one release tree by its exact path, its worktree entry with it."""
+        if self.li.git(self.root, "worktree", "remove", "--force", "--force", str(tree)).returncode != 0:
+            shutil.rmtree(tree, ignore_errors=True)
+            self.li.git(self.root, "worktree", "prune")
+
+    # -- the record
+
+    def put(self, result, why, run=None, outcome=None):
+        """Append one line, an end line for the started line `run` or a `not launched` one, with a red's fix task and the
+        Run record's event, and return it parsed. The first decided line wins, and a run has one end line: whichever is
+        already there is returned and nothing is written. _ReleaseUnwritten when the note cannot be saved."""
+        now, filed, outcome = _now(self.args), None, outcome or {}
+        try:
+            note = Note(self.path)
+            st = _release_state(note)
+            told = next((d for d in st.lines if run and d["kind"] == "end" and d["n"] == run["n"]), None) or st.last
+            if told:
+                return told
+            why = " ".join(str(why).split()).replace("; said: ", ", said ")
+            if result in RELEASE_MISSES and st.misses + 1 >= RELEASE_MISSES_MAX:
+                result, why = "red", f"no verdict in three runs (the last: {why})"
+            elif result == "busy" and st.busy[0] == _release_busy_key(why) and st.busy[1] + 1 >= RELEASE_BUSY_MAX:
+                result, why = "red", f"nothing launched in {RELEASE_BUSY_MAX} calls in a row: {why}"
+            files = tree = said = None
+            rc = "absent"
+            if run:
+                files = _release_files(self.common, self.ro, run["n"])
+                rc = str(outcome["rc"]) if isinstance(outcome.get("rc"), int) else "absent"
+                if outcome.get("ended") == "done" and outcome.get("step") == "command":
+                    said = _release_said(files.stdout)
+                tree = _release_tree(self.ro, run["n"])
+                tree = tree if result == "red" and tree.is_dir() else None
+            followup = None
+            if result == "red":
+                followup = f"{RELEASE_RED_PREFIX}{self.ro}"
+                if _find_note(self.tasks_dir, followup) is None:
+                    target = self.tasks_dir / f"{followup}.md"
+                    try:
+                        _write_release_red(target, note, self.ro, self.command, why,
+                                           _release_rerun_rule(self.command, self.default), now,
+                                           sha=run["sha"] if run else None, rc=rc, said=said, files=files, tree=tree,
+                                           home=self.home)
+                        filed = target
+                    except FileExistsError:
+                        pass
+                    except OSError as e:
+                        followup, why = None, f"{why} (no fix task filed: {_release_flat(e)})"
+            head = f"run {run['n']} at {run['sha']} rc {rc}" if run else "not launched"
+            line = (f"- {_stamp(now)} {head} -> {result}: {why}" + (f"; said: {said}" if said else "")
+                    + (f"; fix task [[{followup}]]" if followup else "")
+                    + (f" (log {files.log}" + (f"; tree {tree}" if tree else "") + ")" if run else ""))
+            note.append_line(RELEASE_LOG_SECTION, line)
+            note.save()
+        except (OSError, ValueError) as e:
+            if filed is not None:
+                filed.unlink(missing_ok=True)   # a fix task for a red the log never shows would be an orphan
+            raise _ReleaseUnwritten(str(e))
+        # The span a Reflection prices: this call's own, or, for a run another session started, the run's.
+        own = run is None or run.get("own")
+        fields = {"result": result, "startedAt": _master_z(self.begun if own else outcome.get("startedAt") or self.begun)}
+        if run:
+            fields.update(rc=rc, sha=run["sha"], run=run["n"], log=str(files.log))
+        fields.update({k: v for k, v in (("said", said), ("followup", followup)) if v})
+        _event(self.ro, "release", None, fields, self.args, ts=None if own else outcome.get("endedAt"))
+        return _release_lines(note)[-1]
+
+    def idle(self, result, why):
+        """Record a call that launched nothing, and print it."""
+        line = self.put(result, why)
+        return self.say(line["result"], line=line)
+
+    def finish(self, run):
+        """Record the end of the started line `run` from its supervisor's outcome, under the attempt lock, and clear what
+        it leaves: every tree but a red's, the holder and outcome files; the log and the stdout stay."""
+        files = _release_files(self.common, self.ro, run["n"])
+        outcome = _release_json(files.outcome)
+        if outcome.get("run") != run["n"] or outcome.get("sha") != run["sha"]:
+            outcome = {}
+        self.default = self.default or _release_json(files.holder).get("default")
+        result, why, _rc = _release_verdict(outcome, self.timeout)
+        line = self.put(result, why, run=run, outcome=outcome)
+        if (line["result"], line["n"]) != ("red", run["n"]):
+            self.drop_tree(_release_tree(self.ro, run["n"]))
+        for f in (files.holder, files.outcome):
+            f.unlink(missing_ok=True)
+        return line
+
+    # -- the jobs
+
+    def run(self):
+        if fcntl is None:
+            print("ERROR: release: --run needs fcntl (POSIX); nothing run", file=sys.stderr)
+            return 1
+        self.li = _lead()
+        for sig in self.li.SIGNALS:
+            signal.signal(sig, self.on_stop)
+        try:
+            try:
+                return self.steps()
+            except _ReleaseUnwritten:
+                raise
+            except Exception as e:   # noqa: BLE001  a broken launch is a verdict about the release, never a lost one
+                if self.may_run:
+                    print(f"ERROR: release: {type(e).__name__}: {e}; a run may be in flight", file=sys.stderr)
+                    return 1
+                return self.idle("red", f"the engine could not launch it: {type(e).__name__}: {_release_flat(e)}")
+        except _ReleaseUnwritten as e:
+            print(f"ERROR: release: {e}; nothing recorded", file=sys.stderr)
+            return 1
+
+    def steps(self):
+        note = Note(self.path)
+        st = _release_state(note)
+        if st.last:
+            return self.say(st.state, line=st.last)
+        refused = None
+        try:
+            self.command, self.bootstrap, self.timeout = _release_config(note)
+            if not self.command:
+                print(f"ERROR: release: {self.ro} declares no {RELEASE_KEY}:; nothing run", file=sys.stderr)
+                return 2
+        except CompletionValueError as e:
+            refused, self.command = str(e), _release_command(note)[1]   # another key's value refused: name the command
+        self.serial = _shape(note) == SHAPES[1]
+        self.root, why = _release_root(note)
+        self.home = _release_home(note, self.root) if self.root else None
+        self.common = _git_common_dir(self.root) if self.root else None
+        if self.common is None:
+            refused = why or f"{self.root}'s git dir cannot be read"
+        else:
+            self.attempt = self.lock(_release_lock(self.common, self.ro), ATTEMPT_LOCK_WAIT, 0.05)
+            if self.attempt is None:
+                return 128 + self.sig if self.sig is not None else self.join(st)
+            note = Note(self.path)   # another call may have recorded just before it let go
+            st = _release_state(note)
+            if st.last:
+                return self.say(st.state, line=st.last)
+            if st.open:
+                return self.say("settled", line=self.finish(st.open))
+        try:
+            undecided, completion = _release_gate(note)
+        except CompletionValueError as e:
+            undecided = str(e)
+        if undecided:
+            print(f"ERROR: release: {undecided}; nothing run", file=sys.stderr)
+            return 2
+        if _paused(note):
+            return self.say("paused")
+        if refused:
+            return self.idle("red", refused)
+        tail = st.lines[-1] if st.lines else None
+        if tail and tail["result"] in RELEASE_MISSES:
+            at = _parse_ts(tail["at"])
+            age = (_now(self.args) - at).total_seconds() if at else RELEASE_REST
+            if -60 <= age < RELEASE_REST:
+                self.attempt.close()   # a rest is no run in flight
+                self.pause(RELEASE_REST - max(0, age))
+                return 128 + self.sig if self.sig is not None else self.say("rested")
+        return self.launch(st, completion)
+
+    def join(self, before, own=None):
+        """Wait for the attempt lock, then say how the run ended, recording its end when nobody has. `own`: the number of
+        the run this call launched. Still held at the end: a red naming the process to look at."""
+        self.may_run = True
+        self.attempt = self.lock(_release_lock(self.common, self.ro), max(0, self.left(RELEASE_JOIN_MARGIN)), RELEASE_POLL)
+        if self.sig is not None:
+            return 128 + self.sig
+        st = _release_state(Note(self.path))
+        if self.attempt is None:
+            n = (st.open or {}).get("n")
+            holder = _release_json(_release_files(self.common, self.ro, n).holder) if n else {}
+            self.default = self.default or holder.get("default")
+            line = self.put("red", f"run {n or 'unknown'} is in flight past its deadline "
+                                   f"(pid {holder.get('pid') or 'unknown'})")
+            return self.say(line["result"], line=line)
+        if st.open:
+            line = self.finish(dict(st.open, own=st.open["n"] == own))
+        else:
+            # Somebody else recorded it: this call's own run's end line, else the newest line since the wait began.
+            mine = [d for d in st.lines if own is not None and d["kind"] == "end" and d["n"] == own]
+            line = (mine or st.lines[len(before.lines):] or [None])[-1]
+        return self.say(line["result"] if line else "joined", ran=own is not None, line=line)
+
+    def launch(self, st, completion):
+        """D: launch one run, or say why not."""
+        li, root = self.li, self.root
+        if li.out_of(li.git(root, "rev-parse", "--show-object-format")) == "sha256":
+            return self.idle("red", f"{root} is a SHA-256 repository, which the engine does not support")
+        if completion == "red":
+            self.carry_rule()
+            return self.idle("held", "the completion verify is red")
+        name, url = _master_origin(root)
+        if not url:
+            return self.idle("unrun", f"origin unread: {root} has no remote.origin.url")
+        path = _release_origin_lock(url)
+        self.origin = self.lock(path, max(0, self.launch_left()), RELEASE_POLL)
+        if self.sig is not None:
+            return 128 + self.sig
+        if self.origin is None:
+            h = _release_json(path)
+            return self.idle("busy", f"this repo's release is held by {h.get('rollout') or 'another release'} "
+                                     f"(pid {h.get('pid') or 'unknown'}, since {h.get('since') or 'unknown'})")
+        since = _master_z(self.begun)
+        os.pwrite(self.origin.fileno(), json.dumps({"rollout": self.ro, "pid": os.getpid(), "since": since}).encode()
+                  .ljust(RELEASE_HOLDER_BYTES), 0)
+        rc, default, why = self.read_origin(["bash", str(DEFAULT_BRANCH_SH), str(root)])
+        if rc == 0 and default and self.sig is None:
+            self.default = default
+            rc, _o, why = self.read_origin(["git", "-C", str(root), "fetch", "--quiet", "origin",
+                                            f"+refs/heads/{default}:refs/remotes/origin/{default}"])
+        sha = li.rev(root, f"refs/remotes/origin/{default}") if rc == 0 and default else ""
+        if self.sig is not None:
+            return 128 + self.sig
+        if not sha:
+            return self.idle("unrun", f"origin unread: {why or f'no origin/{default}'}")
+        if self.serial:
+            held = _chain_holds(li, root, sha, self.path, self.tasks_dir, where=f"origin/{default} ({sha[:12]})")
+            if held:
+                return self.idle("held", held)
+        going = self.settle_runs(name, sha) if st.settling < RELEASE_SETTLING_MAX else []
+        if self.sig is not None:
+            return 128 + self.sig
+        if going:
+            return self.idle("settling", f"{len(going)} push run(s) still going on {sha[:12]}: "
+                                         + ", ".join(f"{r['name']} {r['url']}" for r in going[:3]))
+        self.clear_trees()
+        n, tree = st.next, _release_tree(self.ro, st.next)
+        self.drop_tree(tree)
+        tree.parent.mkdir(parents=True, exist_ok=True)
+        p = li.git(root, "worktree", "add", "--quiet", "--detach", str(tree), sha)
+        if p.returncode != 0:
+            self.drop_tree(tree)
+            return self.idle("unrun", f"its tree could not be built: {li.why(p)}")
+        note = Note(self.path)   # a pause, or another session's line, may have landed during the waits above
+        now = _release_state(note)
+        if self.sig is not None or now.last or _paused(note) or self.launch_left() <= 0:
+            self.drop_tree(tree)
+            if self.sig is not None:
+                return 128 + self.sig
+            if now.last:
+                return self.say(now.state, line=now.last)
+            return self.say("paused") if _paused(note) else self.idle("busy", "no time left to launch in this call")
+        return self.start(note, n, sha, tree, since)
+
+    def start(self, note, n, sha, tree, since):
+        """Save the started line, hand both locks to the supervisor, then wait for it as a joiner does."""
+        files = _release_files(self.common, self.ro, n)
+        for f in (files.holder, files.outcome):
+            f.unlink(missing_ok=True)   # never a dead run's, read as this run's
+        try:
+            note.append_line(RELEASE_LOG_SECTION, f"- {_stamp(_now(self.args))} run {n} started at {sha} (log {files.log})")
+            note.save()
+        except (OSError, ValueError) as e:
+            self.drop_tree(tree)
+            raise _ReleaseUnwritten(str(e))
+        self.may_run = True
+        spec = dict(run=n, sha=sha, rollout=self.ro, tree=str(tree), bootstrap=self.bootstrap, command=self.command,
+                    timeout=self.timeout, since=since, default=self.default, originFd=self.origin.fileno(),
+                    **{k: str(v) for k, v in vars(files).items()})
+        why = None
+        try:
+            p = subprocess.Popen([sys.executable, "-I", str(RELEASE_SUPERVISOR_PY), json.dumps(spec)], cwd=tree,
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True,
+                                 env=_release_env(), start_new_session=True,
+                                 pass_fds=(self.attempt.fileno(), self.origin.fileno()))
+            said = p.communicate()[1]   # the pipe closes as the supervisor is ready, or dead
+            why = said if p.returncode != 0 else None
+        except OSError as e:
+            why = str(e)
+        if why is not None:
+            line = self.put("unrun", f"its supervisor would not start: {_release_flat(why) or 'it died at once'}",
+                            run={"n": n, "sha": sha, "own": True})
+            if line["result"] != "red":
+                self.drop_tree(tree)
+            return self.say(line["result"], line=line)
+        # The supervisor's descriptors hold both locks now: closing ours never frees them.
+        self.attempt.close()
+        self.origin.close()
+        return self.join(_release_state(note), own=n)
+
+    def settle_runs(self, name, sha):
+        """The push runs on `sha` still going at the launch-by, [] once none is (or none can be read)."""
+        while name:
+            data, why = _release_gh(self.args.gh_bin, f"repos/{name}/actions/runs?head_sha={sha}&event=push&per_page=100")
+            if why:
+                print(f"release: WARN the push runs on {sha[:12]} are unread ({why}): not waited for", file=sys.stderr)
+                return []
+            going = _runs_going(_push_runs(data))
+            left = self.launch_left()
+            if not going or left <= 0 or self.sig is not None:
+                return going
+            self.pause(min(RELEASE_GH_POLL, left))
+        return []
+
+    def clear_trees(self):
+        """Remove the release trees earlier reds left on this repo whose fix task is done, archived or gone. One whose
+        run is in flight or not recorded yet stays."""
+        home = os.path.realpath(_completion_tree_dir())
+        for line in self.li.out_of(self.li.git(self.root, "worktree", "list", "--porcelain")).split("\n"):
+            tree = line[len("worktree "):] if line.startswith("worktree ") else ""
+            m = RELEASE_TREE_RE.match(os.path.basename(tree))
+            if not m or os.path.realpath(os.path.dirname(tree)) != home:
+                continue
+            if m["ro"] != self.ro and _attempt_running(_release_lock(self.common, m["ro"])):
+                continue
+            task = _find_note(self.tasks_dir, f"{RELEASE_RED_PREFIX}{m['ro']}")
+            if task is None:
+                files = _release_files(self.common, m["ro"], m["n"])
+                open_ = files.holder.exists() or files.outcome.exists()
+            else:
+                try:
+                    open_ = task.parent == self.tasks_dir and _status(Note(task)) != "done"
+                except (OSError, ValueError):
+                    open_ = True   # unread: the evidence stays
+            if not open_:
+                self.drop_tree(tree)
+
+    def carry_rule(self):
+        """Put the re-run rule on the open completion-red task, once: the fix that task makes is what the release waits
+        for. Best-effort: with no such task, or one that will not save, the summary line carries the rule."""
+        task = _release_carrier(self.tasks_dir, self.ro)
+        if task is None:
+            return
+        try:
+            note = Note(task)
+            if RELEASE_RULE_HEAD not in note.render():
+                note.append_line("## Notes", f"- The release of [[{self.ro}]] is held on this red. "
+                                             + _release_rerun_rule(self.command, self.default))
+                note.save()
+        except (OSError, ValueError) as e:
+            print(f"release: WARN {task} not updated: {e}", file=sys.stderr)
+
+
+def _paused(note):
+    """True while the rollout is paused, or asked to."""
+    return _valued(note.get("paused")) or _truthy_flag(note.get("pause_requested"))
+
+
+def cmd_release(args) -> int:
+    """The release step (ADR 0089): a rollout whose note declares `release:` runs that one command once at its completion
+    ceremony, after its completion verify (execute § 4.5 step 5, legs.md § Complete). Read mode prints one JSON line;
+    --run joins, settles, rests or launches. The module docstring holds the rules."""
+    path, tasks_dir = Path(os.path.expanduser(args.rollout)), Path(os.path.expanduser(args.tasks_dir))
+    if not path.is_file():
+        print(f"ERROR: release: rollout note not found at {path}", file=sys.stderr)
+        return 1
+    if args.run:
+        return _ReleaseCall(args, path, tasks_dir).run()
+    try:
+        print(json.dumps(_release_read(path, tasks_dir)))
+    except (OSError, ValueError) as e:
+        print(f"ERROR: release: {e}", file=sys.stderr)
+        return 2 if isinstance(e, CompletionValueError) else 1
+    return 0
+
+
+def _live_gap_repo(args, root, name, since, deadline):
+    """One repo's lines of the live gap: its newest push run per workflow on the default branch created since `since` (a
+    datetime; None: not read) that is red or still going, then its open landing PRs, whatever their age."""
+    head, out = f"Live gap: {name}:", []
+    try:
+        p = subprocess.run(["bash", str(DEFAULT_BRANCH_SH), str(root)], capture_output=True, text=True,
+                           stdin=subprocess.DEVNULL, timeout=ORIGIN_TIMEOUT, env=_git_env())
+        default = p.stdout.strip() if p.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        default = ""
+    why = ("no task of it was ever started" if since is None else None) or (None if default else "origin unread")
+    while not why:
+        data, why = _release_gh(args.gh_bin, f"repos/{name}/actions/runs?branch={quote(default, safe='')}"
+                                             "&event=push&per_page=100")
+        if why:
+            break
+        newest = {}
+        for r in _push_runs(data):
+            if r["created"] and r["created"] >= since:
+                old = newest.get(r["workflow"])
+                if old is None or (r["created"], r["number"]) > (old["created"], old["number"]):
+                    newest[r["workflow"]] = r
+        left = deadline - time.monotonic()
+        if _runs_going(newest.values()) and left > 0:
+            _release_pause(min(RELEASE_GH_POLL, left), lambda: False)
+            continue
+        for r in sorted(newest.values(), key=lambda r: r["name"]):
+            at = f"on {default} at {r['sha'][:12]}: {r['url']}"
+            if r["status"] != "completed":
+                out.append(f"{head} {r['name']} is still going ({r['status']}) {at}")
+            elif r["conclusion"] not in ("success", "skipped", "neutral"):
+                out.append(f"{head} {r['name']} is red ({r['conclusion']}) {at}")
+        break
+    if why:
+        out.append(f"{head} push runs not read ({why})")
+    prs, why = _release_gh(args.gh_bin, f"repos/{name}/pulls?state=open&per_page=100")
+    if why or not isinstance(prs, list):
+        out.append(f"{head} open PRs not read ({why or 'gh printed no list'})")
+        prs = []
+    for pr in (p for p in prs if isinstance(p, dict)):
+        labels = [x.get("name") for x in pr.get("labels") or [] if isinstance(x, dict)]
+        if LANDING_LABEL in labels or LANDING_HEAD_RE.match(str((pr.get("head") or {}).get("ref") or "")):
+            opened = _parse_ts(pr.get("created_at"))
+            mins = (_now(args) - opened).total_seconds() / 60 if opened else None
+            age = "" if mins is None else f", open {int(mins // 1440)}d" if mins >= 1440 else f", open {_fmt_min(mins)}"
+            out.append(f"{head} landing PR #{pr.get('number')} not merged{age}: {_release_flat(pr.get('title') or '')} "
+                       f"{pr.get('html_url') or ''}")
+    return out or [f"{head} nothing between merged and live (push runs on {default}, landing PRs)"]
+
+
+def cmd_live_gap(args) -> int:
+    """What still stands between merged and live as a rollout completes (ADR 0089 d9): read-only, always exit 0, one or
+    more `Live gap:` lines for the Completion log and the report. The module docstring holds the rules."""
+    try:
+        path, deadline = Path(os.path.expanduser(args.rollout)), time.monotonic() + args.wait
+        note = Note(path)
+        stamps = [_parse_ts(n.get("started"))
+                  for _p, n in _linked_task_notes(path, Path(os.path.expanduser(args.tasks_dir)))]
+        since = min((s for s in stamps if s), default=None)
+        roots = _chain_tops(note)[1] if _shape(note) == SHAPES[1] else [r for r in [_project_root(note)] if r]
+        repos = {}
+        for root in roots:
+            name, _url = _master_origin(root)
+            if name:
+                repos.setdefault(name, root)
+        lines = [x for name, root in repos.items() for x in _live_gap_repo(args, root, name, since, deadline)]
+        lines = lines or ["Live gap: not read (no checkout with a GitHub origin)"]
+    except Exception as e:   # noqa: BLE001  a reading never stops a ceremony
+        lines = [f"Live gap: not read ({_release_flat(f'{type(e).__name__}: {e}')})"]
+    print("\n".join(lines))
+    return 0
 
 
 # ---- Proven (ADR 0078 d1; vault-grammar § Proven): a fix is done only once Proven ----------------------------------
@@ -26533,6 +27493,28 @@ def _parser():
                          f"{COMPLETION_WAIT_S}), then print the read; a serial Leg's, which has no heartbeat (ADR 0055)")
     cv.add_argument("--now", type=_iso_arg, default=None, help=now_help + " (the log line's stamp)")
     cv.set_defaults(func=cmd_completion_verify)
+
+    rel = sub.add_parser("release", help="the repo's release step (ADR 0089): print its state as JSON (read-only), or "
+                                         "with --run join, settle, rest or launch one run of the note's `release:`")
+    rel.add_argument("--rollout", required=True, help="path to the rollout note")
+    rel.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help=tasks_dir_help + " (the fix task's home)")
+    rel.add_argument("--run", action="store_true", help="own this completion's release: wait for a run in flight, record "
+                                                        "one that ended, or launch the command once")
+    rel.add_argument("--cap", type=int, default=HARNESS_MAX_S, metavar="SECONDS",
+                     help=f"how long this call may live (default {HARNESS_MAX_S}, the background command's own cap)")
+    rel.add_argument("--gh-bin", default="gh", help="the gh executable (tests pass a stub)")
+    rel.add_argument("--now", type=_iso_arg, default=None, help=now_help + " (the log lines' stamp)")
+    rel.set_defaults(func=cmd_release)
+
+    lg = sub.add_parser("live-gap", help="what still stands between merged and live at a completion (ADR 0089): red or "
+                                         "going push runs and open landing PRs, read-only, always exit 0")
+    lg.add_argument("--rollout", required=True, help="path to the rollout note")
+    lg.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help=tasks_dir_help)
+    lg.add_argument("--wait", type=int, default=0, metavar="SECONDS",
+                    help="wait up to SECONDS for push runs still going (default 0)")
+    lg.add_argument("--gh-bin", default="gh", help="the gh executable (tests pass a stub)")
+    lg.add_argument("--now", type=_iso_arg, default=None, help=now_help + " (a landing PR's age)")
+    lg.set_defaults(func=cmd_live_gap)
 
     ag = sub.add_parser("approve-gates", help="record a sign-off for a gate-pending task's gated inputs: Lachy's explicit "
                                               "one, or with --upkeep-note Chorus's Upkeep's for him, or with "

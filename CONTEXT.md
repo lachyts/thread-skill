@@ -573,7 +573,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   `leg.py close --outcome stopped`. status reads it as a chain (`leg.py status`:
   its Legs, its chain state, a **Stalled chain**), repair restarts it, and its
   Complete scores it into one close line (serial-score.py). Its Complete runs
-  a declared `completion_verifier:` on the chain checkout's HEAD (ADR 0055).
+  a declared `completion_verifier:` on the chain checkout's HEAD (ADR 0055),
+  then a declared **Release step** (ADR 0089).
   _Avoid_: relay
   (Chorus's word for sending a command to a session).
 - **Serial chain** — the rows of one serial rollout note, worked in order by
@@ -1180,6 +1181,18 @@ through time, from attention to merged PRs. Terms only — no implementation.
   the checkout, with no origin read and no git-env window (ADR 0055), and
   completes either way too, since each task passed its own Leg verify.
   A note with none completes as before. _Avoid_: final verify, post-merge suite.
+- **Release step** — the one command a repo declares to put its default branch
+  live (``Release: `<cmd>` `` in its `CLAUDE.md`, stamped on the rollout note as
+  `release:`), run once by a rollout's completion after its **Completion
+  verifier** (ADR 0089). The engine waits and records; the command judges,
+  with its own live check and its own way back. Its run outlives whatever
+  launched it, and ends green, red (one fix task, `release-red-<rollout>`,
+  which never runs the command itself) or held (a red suite, or a chain's
+  commits not on origin yet: nothing launched); the rollout completes whichever
+  it is. A repo with no such line releases nothing here. Either way the
+  completion lists its **Live gap**: the default branch's push runs still red
+  or going and the close-out landing PRs still open, so "complete" never reads
+  as live when it is not. _Avoid_: deploy step, publish.
 - **Merge gate** — the checks a PR must pass before GitHub merges it into the
   default branch: the required contexts of branch protection and rulesets
   (ADR 0068, giflab ADR 0012 d4). Schedule step 2.5 reads it through

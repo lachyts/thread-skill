@@ -16,7 +16,10 @@
 //   it against this repo's ADR of that number);
 // - step 6's *Repo check* (ADR 0080 d6, p47-16): its call reads the tasks dir, it lists every change not yet restored
 //   (a dismissed one's included) before any gh read, and on exit 8 those lines are carried before the not-read line;
-//   schedule's Scope, its Don't on git and step 8's `Repo check:` line say the same.
+//   schedule's Scope, its Don't on git and step 8's `Repo check:` line say the same;
+// - step 2.5's release command (ADR 0089): the repo's own declared line or nothing, with its whole contract, stamped by
+//   step 6 over the parallel template's `# release:` line, checked after the adopt and printed by step 8 (the serial
+//   half is schedule-serial.test.mjs's).
 //
 // One pure function, check(files), over { key: text }: the real files and the controls run through it, and each
 // control mutates one real entry in memory and must fail with exactly its rule. Reads files only.
@@ -33,6 +36,7 @@ const FILES = {
   reconcile: 'skills/execute/scripts/reconcile-rollout.py',
   context: 'CONTEXT.md',
   adr: 'docs/adr/0068-schedule-reads-the-merge-gate.md',
+  template: 'skills/schedule/rollout-template.md',
 }
 const real = Object.fromEntries(Object.entries(FILES).map(([k, p]) => [k, readIf(p)]))
 
@@ -62,6 +66,12 @@ const RC_EXIT8 = 'Exit 8: carry its `repo check: merge setting changed for you o
 const RC_SCOPE = 'which reads `git config --get remote.origin.url` and every task note and rollout note under `Work/Tasks/`, `Archive/` included, read-only'
 const RC_DONT = "whose `git config` read, `gh api` reads and read of every task note under `Work/Tasks/`, `Archive/` included, are read-only"
 const RC_STEP8 = '# or: its not-restored lines, then Repo check: not read (<why>)'
+// The release command's contract (ADR 0089 d1), written for a project once, in step 2.5.
+const REL_CONTRACT = ['- exit 0 means what should be live is live (nothing to release counts); any other exit is red;',
+  '- its last non-empty stdout line is its report line;', '- it does its own live check and its own way back;',
+  '- running it again is safe, and settles what an earlier run left;',
+  '- it ends within 6000 s, the install (`env_bootstrap`) included; past that the engine stops it and records a red.']
+const REL_NEVER = 'Never derive, guess or compose one (a `release` script, a deploy workflow or a repo\'s habit of release PRs is no declaration)'
 // The tools a "tool list" would hold: step 2.5 and merge-gate.py name none of them (whole words).
 const TOOLS = /\b(?:ruff|black|flake8|mypy|pyright|eslint|prettier|tsc)\b/i
 // question-gate.test.mjs's PLAIN_ASK: the plain-text ask phrasings.
@@ -156,6 +166,16 @@ function check(f) {
   need('donts', has(donts, "- Never derive a gate command from CI or name a tool in step 2.5: its switch takes only the project's `CLAUDE.md` `Verifier:`. " +
     'A merge-gate gap with no declared cover is a statement, never a question or a stop, and never say "covered" for a context that is not compared.'))
 
+  const relP = slice(s25, /^\*\*The release command \(ADR 0089\)\.\*\*/, /^\*\*The merge gate/) ?? ''
+  const step6 = section(f.schedule, /^### 6\. /) ?? ''
+  const tl = (f.template ?? '').split('\n')
+  const rel = block.findIndex((l) => l.startsWith("Release: <command>, then step 2.5's contract, one line per clause"))
+  need('release', all(relP, ['a ``Release: `<cmd>` `` line', 'None → leave the line commented out', REL_NEVER, 'It asks nothing and is no gated input', ...REL_CONTRACT]) &&
+    has(step6, "- The `# release:` line — when step 2.5 stored the project's `Release:`, replace the whole line (its trailing comment included) with `release: \"<cmd>\"`, on one line, always quoted") &&
+    has(step6, "a stamped `release:` with the release step's") &&
+    tl.some((l) => l.startsWith('# release:') && l.endsWith("`Release:` command, never derived: its contract is thread:schedule step 2.5's")) &&
+    tl.some((l) => l.startsWith('# release_timeout:') && l.includes('1 to 6000')) && rel > 0 && block[rel].includes('# or: Release: none'))
+
   const s3 = section(f.execute, /^### 3\. /) ?? ''
   const row1 = (f.execute ?? '').split('\n').find((l) => l.startsWith('   | 1 | *Set aside* at its own run')) ?? ''
   need('execute', all(s3, ['**The verifier and the merge gate (giflab ADR 0012 d4).**', 'reasonClass `merge-gate`',
@@ -186,6 +206,7 @@ function edit(key, from, to) {
   return { ...real, [key]: text.replace(from, to) }
 }
 const only = (files, rule, label) => assert.deepEqual(check(files), [rule], label)
+const tlLine = (head) => real.template.split('\n').find((l) => l.startsWith(head)) ?? head
 
 test('control: each step 2.5 rule fails alone', () => {
   only(edit('schedule', "with the Bash tool's `timeout: 120000`", 'with the Bash tool'), 'call', 'no timeout')
@@ -236,6 +257,13 @@ test('control: step 6\'s repo check without the tasks dir, the dismissed rows, t
   only(edit('schedule', 'every task note and rollout note under `Work/Tasks/`, `Archive/` included, read-only, and ', ''), 'repo-check', 'Scope silent')
   only(edit('schedule', ' and read of every task note under `Work/Tasks/`, `Archive/` included,', ''), 'repo-check', "the Don't silent")
   only(edit('schedule', RC_STEP8, '# or: Repo check: not read (<why>)'), 'repo-check', 'step 8 drops them')
+})
+
+test('control: a release command guessed, missing a clause of its contract, or stamped nowhere fails release', () => {
+  only(edit('schedule', 'Never derive, guess or compose one (a `release` script', 'Derive one when none is declared (a `release` script'), 'release', 'guessed')
+  for (const c of REL_CONTRACT) only(edit('schedule', `${c}\n`, ''), 'release', c)
+  only(edit('template', tlLine('# release:') + '\n', ''), 'release', 'no template line')
+  only(edit('schedule', "Release: <command>, then step 2.5's contract, one line per clause", 'Release: <command>'), 'release', 'step 8 drops the contract')
 })
 
 test('control: execute, reflect, the records, CONTEXT.md and the ADR each fail their rule', () => {

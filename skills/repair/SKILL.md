@@ -717,6 +717,13 @@ and the next `--run` clears its tree and files itself.
 - `completion verify: rollout note unreadable` → the `completion_verifier:`, `env_bootstrap:` or
   `completion_timeout:` value is Lachy's to fix: escalate with the ERROR line, never guess the command.
 - A git-env trip at the completion verify (`git-env trip: …`, `git-env canary failed`) is § 3e's.
+- **The release step, right after it (ADR 0089),** never halts the ceremony, so there is nothing of it to unblock. Read it
+  the same way when the note declares `release:`: `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py release --rollout <rollout-note>`.
+  Undecided (`run` or `in-flight`) with no lead live → § 4's hand-off: the next entry launches it, or joins a run still
+  going, which no dead lead ever stopped. A `red` filed one task, `release-red-<rollout>`, which holds its report line,
+  its log, the kept tree (the repo's evidence: never remove it while the task is open) and the rule on who runs the
+  release again. Repair never runs the command, never re-runs a red and never writes a `## Release log` line by hand. A
+  `held` one waits for what its `why` names, and the next rollout's completion releases.
 Log each in the rollout's `## Notes` as a dated `repair:` line, which § 6 copies.
 
 **3g — a lane hold → the evidence, then Lachy's ack (ADR 0048; execute § 4.5 *Lane hold*).** Status's Lane hold

@@ -296,7 +296,9 @@ test('span: sweepMiss names a signed gate the sweep could have seen; gateMisses 
     gates('credential: CARTESIA_API_KEY into the Host (approved 2026-09-04)', 'irreversible: drop table x (approved 2026-08-01)'),
   ].join('\n') })
   // its note names nothing; the gate's own words sit only in the sections the run wrote
+  // (a release step's log among them, ADR 0089)
   taskNote(h, 'unseen', { body: ['**Verify:** the rig passes.', '', '## Approved plan', '', '- a scratch GitHub repo, then delete the repo', '',
+    '## Release log', '', '- 2026-09-04T01:00+10:00 run 1 at abc123 rc 1 -> red: rc 1; said: deploying the app to production failed (log /x)', '',
     gates('irreversible: create and delete a scratch GitHub repo (approved 2026-09-04)')].join('\n') })
   // a declared test credential is recorded ahead and signed or asked at the stop by design
   taskNote(h, 'recorded', { body: ['Stripe test mode end to end.', '', '## Decisions (recorded 2026-09-01)', '',

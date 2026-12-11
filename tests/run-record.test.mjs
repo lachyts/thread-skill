@@ -1896,6 +1896,24 @@ test('the Lead hand-over (p55-5): its kind, the paused mode, the idle reason, th
   assert.ok(!listing(ev(home)).includes('r2.jsonl'), 'nothing written for a refused line')
 })
 
+// ADR 0089: the release step's line, one per end and per `not launched` line of a note's ## Release log.
+test('release (ADR 0089): its kind with and without a run\'s fields, and time-lost other; refused out of its shape', (t) => {
+  const home = tmpHome(t)
+  const at = '2026-12-11T03:00:00Z'
+  const good = [{ result: 'red', startedAt: at, rc: '1', sha: 'a'.repeat(40), run: 2, log: '/x/release-r-2.log', said: 's'.repeat(300), followup: 'release-red-r' },
+    { result: 'held', startedAt: at }]
+  for (const f of good) emitOk(home, ['--rollout', 'r', '--kind', 'release', '--json', JSON.stringify(f)], { env: EV(home) })
+  emitOk(home, ['--kind', 'time-lost', '--json', JSON.stringify({ ...TL.record, other: { release: 0.5 } })], { env: EV(home) })
+  assert.deepEqual(lines(path.join(ev(home), 'r.jsonl')).map((l) => [l.kind, l.task, l.result, l.run ?? null]),
+    [['release', null, 'red', 2], ['release', null, 'held', null]])
+  for (const f of [{ result: 'flake', startedAt: at }, { result: 'green' }, { result: 'green', startedAt: at, run: 0 },
+    { result: 'green', startedAt: at, said: 's'.repeat(301) }]) {
+    const r = cli(home, ['emit', '--rollout', 'r2', '--kind', 'release', '--json', JSON.stringify(f)], { env: EV(home) })
+    assert.equal(r.status, 2, `${JSON.stringify(f).slice(0, 80)}: ${r.stderr}`)
+  }
+  assert.ok(!listing(ev(home)).includes('r2.jsonl'), 'nothing written for a refused line')
+})
+
 // ADR 0080 (p47-9): merge-settings.py's four kinds, one line per change of a repo's merge settings and per verdict on it.
 const CHANGED = { id: 'a'.repeat(12), repo: 'o/r', branch: 'master', source: 'ruleset', rulesetId: 42, block: 'unreported-context',
   change: 'replaced', context: 'build', newContext: 'build-and-test', before: '{"rules":[]}', after: '{"rules":[]}',
@@ -2059,14 +2077,14 @@ test('lead-wait (p57-4) lands in <rollout>.jsonl with no reason or one of up to 
   assert.equal(lines(path.join(ev(home), 'r.jsonl')).length, 2, 'nothing refused was written')
   const r = api(home, `
 reasons = [p + " x" for p in m.WAIT_REASONS] + ["quota cool-down: x", "infra cool-down: y", "  trickle: 1/2", "awaiting lint-debt fix on main",
-           "merge-task in flight for PR #5", "", None, "cool-down: x"]
+           "merge-task in flight for PR #5", "", None, "cool-down: x", "release needs your yes", "release: is staging ready?"]
 print(json.dumps({"ends": ["lane-freed" in m.LEAD_WAIT_ENDS, "merged" in m.LEAD_WAIT_ENDS, "lead-entry" in m.LEAD_WAIT_ENDS],
                   "engine": [m.engine_wait(x) for x in reasons], "n": len(m.WAIT_REASONS)}))`)
   assert.equal(r.status, 0, r.stderr)
   const got = JSON.parse(r.stdout)
   assert.deepEqual(got.ends, [true, true, false], 'a lane release and a merge end an own wait; a heartbeat entry does not')
-  assert.deepEqual(got.engine, [...Array(got.n).fill(true), true, true, true, false, false, false, false, false],
-    'each prefix and both cool-downs are the engine\'s; the audit\'s reason and a merge in flight are not')
+  assert.deepEqual(got.engine, [...Array(got.n).fill(true), true, true, true, false, false, false, false, false, false, false],
+    'each prefix and both cool-downs are the engine\'s; the audit\'s reason, a merge in flight and a lead\'s own words on a release are not')
 })
 
 // p57-4 (gap 8): the Mac's sleep log, one file per Mac, outlives pmset's week.

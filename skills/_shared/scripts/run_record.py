@@ -271,6 +271,13 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      suite, the Heat hold, or its memory critical, the Capacity stop) no verdict, the attempt runs
                      again; followup
                      the fix task a final red filed; ADR 0052: completion-verify --run writes it).
+  release            result (green | red | held | unrun | cut | stopped | busy | settling), startedAt (a UTC Z stamp: the
+                     call's start, or for a run another session started that run's own, whose ts is then its end); rc?
+                     (the command's, or absent), sha?, run? (int >= 1), log? (all four on a started run's end line only),
+                     said? (at most 300 characters: the command's report line), followup? (the red's fix task)
+                     (ADR 0089: reconcile-rollout.py release --run, one line per end line and per `not launched` line it
+                     writes in the note's `## Release log`. green, red and held decide; a red that launched nothing
+                     carries no run. The engine's own step, never an act of Lachy's and never a gated input).
   verify-skipped  T  repo (the origin's owner/name, else the repo path), paths (at most 200 paths, the move's first),
                      pathsTotal (int >= 0: every path the move changed); base?, main?, head? (the green run's base, the
                      new main and the merge commit M that merges with no re-run), globs? (at most 64: the globs the
@@ -1310,7 +1317,8 @@ TIME_LOST_CAUSES = {
     "plan-rejected": ("plan-rejected",),
 }
 TIME_LOST_OTHER = ("pause", "pause-drain", "dependency", "solo", "queue-tail", "hold-last-start", "hold-pr", "revise",
-                   "hold-surface", "catch-up", "catch-up-drain", "hand-over", "hand-over-drain", "completion-verify")
+                   "hold-surface", "catch-up", "catch-up-drain", "hand-over", "hand-over-drain", "completion-verify",
+                   "release")
 TIME_LOST_SOURCES = ("record", "audit", "baseline")
 AUDIT_SOURCES = ("transcripts", "suite-logs", "pause-logs", "mac-history")
 MAX_TL_ROLLOUTS = 8        # contributors kept per class on a time-lost line
@@ -1677,10 +1685,11 @@ LEAD_WAIT_ENDS = ("slot-taken", "lane-taken", "lane-freed", "merged", "run-bound
                   "stopped", "paused", "resumed", "answer-recorded", "gate-signed", "handed-back", "race-decided")
 # The engine's own `waiting` reasons, by prefix (execute SKILL § 6's `waiting` bullet, the sentence after it, and step
 # 1.6's `lane held:` forms; tests/reflect-ledger.test.mjs pins both directions): a reason none of them opens is the
-# lead's own wait. A retry cool-down's is WAIT_COOL_RE's `<word> cool-down:` (quota or infra).
+# lead's own wait. A retry cool-down's is WAIT_COOL_RE's `<word> cool-down:` (quota or infra). The release step's two
+# (ADR 0089) are written whole, never as `release`: a lead's own `release needs your yes` is its own wait.
 WAIT_REASONS = ("gated:", "review required:", "room stop", "held until", "approved queue waits:", "trickle:",
                 "away cap:", "last start:", "heat:", "quota:", "surface wait:", "origin lane:", "catch-up wait:",
-                "completion verify", "lead hand-over:", "lane held:")
+                "completion verify", "lead hand-over:", "lane held:", "release in flight", "release: stopped")
 WAIT_COOL_RE = re.compile(r"\w+ cool-down:")
 
 
@@ -2129,6 +2138,10 @@ KINDS = {
     "completion-verify": (False, {"result": _enum("green", "flake", "red", "rerun", "noslot", "unrun", "stopped",
                                                   "heat"),
                                   "rc": _str, "sha": _str, "attempt": _int(1, 2)}, {"log": _str, "followup": _str}),
+    # result: reconcile-rollout.py's RELEASE_ENDS and RELEASE_IDLE (ADR 0089).
+    "release": (False, {"result": _enum("green", "red", "held", "unrun", "cut", "stopped", "busy", "settling"),
+                        "startedAt": _stampz},
+                {"rc": _str, "sha": _str, "run": _int(1), "log": _str, "said": _short(300), "followup": _str}),
     # p29-9 (ADR 0050, ADR 0051): reconcile-rollout.py's _record_flakes and record-verify.
     "flake": (True, {"test": _str, "repo": _str, "sha": _str, "site": _enum("task", "integrate", "integration", "race")},
               {"followup": _str, "count": _int(1)}),

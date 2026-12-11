@@ -88,7 +88,9 @@ check, is another thing).
      round (its freshReviewArms, p46-9) by its reviewedAt (read_review_rounds' at), never grouped by landing. It reads
      wider, as attributes and up to until: a landed task's Hands-off acts and its tokens over its whole life, a task's
      arm and exclusion from its stamp and every role-call line of it, a plan task's side and model, the plans'
-     `toDate`, and the earlier `review-arms` lines.
+     `toDate`, and the earlier `review-arms` lines;
+   - the live gap (reconcile-rollout.py's `live-gap`, ADR 0089 d9) holds only its push runs to the rollout's time, from its
+     earliest linked `started:` to now, each workflow by its newest run; an open landing PR is listed whatever its age.
    A reader that reads wider says so in its docstring, the one copy of its rule, and is named here.
 2. A test pins it: for each windowed reader, plant one row outside the window and assert it is absent, or adds
    nothing to a sum, as tests/reflect-weekly.test.mjs's "freshReview holds only rounds reviewed in the window"

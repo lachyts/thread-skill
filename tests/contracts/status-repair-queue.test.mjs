@@ -976,6 +976,18 @@ function check({ status, repair, execute, fx }) {
   const r5 = collapse(raw(repair, /^### 5\. /))
   const r6 = collapse(raw(repair, /^### 6\. /))
 
+  // ---- both ----
+  // release (ADR 0089): status prints the Release log's last line and reads it; repair § 3f reads it by the read-only
+  // verb, sends an undecided one to the hand-off, and never runs, re-runs or records one.
+  const sRel = s4.slice(Math.max(0, s4.indexOf('When the note declares `release:`, also print a `Release:` line')))
+  const rRel = collapse(r3raw).slice(Math.max(0, collapse(r3raw).indexOf('**The release step, right after it (ADR 0089),**')))
+  if (!['When the note declares `release:`, also print a `Release:` line', 'or `not run yet` with none', 'A `-> green`, `-> red` or `-> held` line is decided',
+    'is a release in flight, which goes on whatever its lead does, or one whose end nobody has recorded yet', "any other is undecided, and the ceremony's next entry runs it again",
+  ].every((x) => sRel.includes(x)) || !collapse(sb).includes('| `release in flight`, `release: stopped` (execute § 4.5 step 5\'s release step') ||
+    !['never halts the ceremony', '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py release --rollout <rollout-note>`', "with no lead live → § 4's hand-off",
+      'which no dead lead ever stopped', 'never remove it while the task is open', 'Repair never runs the command, never re-runs a red and never writes a `## Release log` line by hand',
+    ].every((x) => rRel.includes(x))) fails.push('release')
+
   // ---- status ----
   // states: six queue-state rows, one per in-count state, each with an example group header carrying fixture A's
   // count; folded and other only in the footer; the example headline is fixture A's progress line.
@@ -1719,7 +1731,7 @@ test('status and repair hold every queue rule', () => {
 const RULES = ['states', 'set-aside', 'log-line', 'owner', 'drift', 'actions', 'lineage', 'read-only', 'reverse-lineage', 'integration-only',
   'stages', 'first-match', 'another-base', 'race-hold', 'race-in-flight', 'closed-pr', 'merged', 'live', 'raise', 'defer', 'anchor', 'recut', 'hand-off',
   'signed-gate', 'no-wave', 'rung', 'descope', 'second-block', 'settings', 'queued-solo', 'auto-retry', 'retries', 'needs-you', 'answer-key',
-  'human-fix-cited', 'hold-until', 'settings-block', 'close']
+  'human-fix-cited', 'hold-until', 'settings-block', 'close', 'release']
 const CONTROLLED = new Set()
 
 // Replaces the first match of `from`. Whitespace inside it matches any run of whitespace, so a reflowed line still
@@ -2536,8 +2548,14 @@ test('control: status invoking merge-settings.py free fails read-only', () => {
     'read-only', 'status runs free')
 })
 
-test('the rules are all named (38) and each has a control', () => {
-  assert.equal(RULES.length, 38)
+test('control: status or repair that would run, stop or re-run a release fails release', () => {
+  only(st("does, or one whose end nobody has recorded yet; any other is undecided", 'does; any other is undecided'), 'release', 'a cut owner unread')
+  only(rp(', which no dead lead ever stopped', ''), 'release', 'a live release read as dead')
+  only(rp('Repair never runs the command, never re-runs a red', 'Repair re-runs a red once'), 'release', 'repair re-runs a red')
+})
+
+test('the rules are all named (39) and each has a control', () => {
+  assert.equal(RULES.length, 39)
   assert.deepEqual(RULES.filter((r) => !CONTROLLED.has(r)), [])
 })
 

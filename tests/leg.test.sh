@@ -61,7 +61,8 @@
 #        naming its chain/<X> or the land that brings it in, and claims it once the work is there, or when the commit
 #        is another repository's (L16k). L1-L15's notes carry chain_copies: [] (a vault-only chain's key, the fixture's
 #        default), or run in Chain copies (cscen) when a row works a checkout.
-# L17 is tests/leg-land.test.sh, L18 tests/leg-rank.test.sh, L19-L21 tests/leg-security.test.sh; the shared helpers are tests/lib/leg-fixtures.sh (p54-9).
+# L17 is tests/leg-land.test.sh, L18 tests/leg-rank.test.sh, L19-L21 tests/leg-security.test.sh, L1rel
+# tests/leg-release.test.sh; the shared helpers are tests/lib/leg-fixtures.sh (p54-9).
 # Temp vaults (git repos), temp repos with literal origins and update-ref'd origin refs, so land.sh --route never
 # needs the network; a fake gh and ssh log any call. HOME, LANDING_REGISTER and THREAD_LEG_LOCK_DIR are temp;
 # --now and --session are pinned. bash 3.2-compatible (macOS).
@@ -267,18 +268,6 @@ ok "$(fm t2 leg_base)|$(fm t2 leg_head)" "[\"$C@$(git -C "$C" rev-parse HEAD)\"]
 unset CWD
 
 # ════ L1cv: a serial chain's completion verify at Complete (ADR 0055) ═════════════════════════════════════════════════
-# cvchain <label> [completion_verifier value] — a one-task chain in $R (its one repo: surface), worked to done in its
-# Chain copy $C and landed
-cvchain() {
-  local fm; R="$S/r"; mkrepo "$R" https://github.com/o/rcv.git; C="$S/chains/r-$RO"; export CWD="$C"
-  fm=$(printf '  - "repo:%s"' "$R"); [ -z "${2:-}" ] || fm="$fm"$'\n'"completion_verifier: $2"
-  EXTRA_FM="$fm"$'\n' mkro '' "t9~cc-r~$R~\`repo:$R\`"; mkt t9
-  CWD="$R" leg copies; git -C "$V" add -A; git -C "$V" commit -qm vault
-  leg begin --cwd "$C"; ok "$rc" 0 "$1: begin"
-  work "$C" t9 c.txt "c $1"
-  leg land; ok "$rc|$(q 'd["lands"][0]["state"]')" "0|landed" "$1: land"
-}
-commit_files() { git -C "$V" show --name-status --no-renames --format= HEAD | sort -k2 | tr '\t\n' ' |'; }
 cscen l1cv; cvchain "L1cv (i)" '"true"'
 snap; leg close --outcome complete --cwd "$C" --reflection "$REFL"
 ok "$rc" 1 "L1cv (i): complete before the completion verify → exit 1"
@@ -306,10 +295,11 @@ has "$(commit_files)" "A Work/Tasks/completion-red-$RO.md|" "L1cv (ii): the fix 
 ok "$(ls "$T" | grep -c '^completion-red-')" 1 "L1cv (ii): exactly one fix task"
 cscen l1cv3; cvchain "L1cv (iii)"
 leg close --outcome complete --cwd "$C" --reflection "$REFL"
-ok "$rc|$(q '"completionVerify" in d')" "0|False" "L1cv (iii): complete → exit 0, no completionVerify"
+ok "$rc|$(q '"completionVerify" in d or "release" in d')" "0|False" "L1cv (iii): complete → exit 0, no completionVerify, and with no release: no release"
 fu=$(q '[f for f in d["followups"] if "-land-chain-" in f][0]')
 A="$T/Archive/Rollouts/$RO.md"
 hasnt "$(cat "$A")" "Completion verify" "L1cv (iii): … no Completion verify line and no log section"
+hasnt "$(cat "$A")" "Release" "L1cv (iii): … and none of a release's"
 ok "$(commit_files)" "A Work/Tasks/Archive/Rollouts/$RO.md|A Work/Tasks/$fu.md|D Work/Tasks/$RO.md|" \
    "L1cv (iii): the vault commit holds exactly the archived note, the land follow-on and the old path, as before"
 cscen l1cv4; cvchain "L1cv (iv)" 'true'
