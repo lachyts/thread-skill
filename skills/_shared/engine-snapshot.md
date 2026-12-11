@@ -239,8 +239,11 @@ written only once every live rollout's engine root reads it: for each, `HOME=<tm
 root>/skills/_shared/scripts/ladder.py` with the candidate file at `<tmp>/.config/thread/ladder.toml` exits 0; else wait
 for those rollouts to finish or move (ladder.py's docstring, *Across versions*). An older snapshot's `ladder.py`
 (before p46-10) prints the file's `[share]` as its `share`, never the Rollout settings' resolved ceiling. A task note's `arms:` stamp and a
-rollout note's `arms: lead=…` (p46-2) are note lines an older engine ignores. A `role-call` Run record line (p46-2) is
-not: an engine from before it reads one as a live line, task activity and the record's tail (`record-entry`'s
+rollout note's `arms: lead=…` (p46-2) are note lines an older engine ignores. A snapshot cut before p134-1 still draws
+the lead at its `record-entry`, stamps `arms: lead=…` on its rollout note and writes the lead's `fable-share` line,
+until its rollout ends; a later snapshot does none of the three and reads neither the stamp nor the line (ADR 0079
+amended 2026-12-11). A `role-call` Run record line (p46-2) is not: an engine from before it reads one as a live line,
+task activity and the record's tail (`record-entry`'s
 `NOT_LIVE_KINDS`, `score.py`'s `pair`, `ledger.py`'s `NOT_TAIL`), so a role-call stamped after a heartbeat would move
 the time of a `dead-lead` stop. `fold-journals` runs from any root (every Reflection runs it from the newest), so it
 writes role-call lines into a rollout's record only when that rollout's engine reads the kind
@@ -254,8 +257,9 @@ rollout moves to an engine that reads it or finishes. A `first-reviewer` role-ca
 in the record of a call whose engine dispatches a doubled master review. The allowance refusal's forms (p46-3, ADR 0079
 d7) come only from snapshots that have them: a row's `allowance` and its `ran` entries' `asked` and `fellBack` (an
 engine at p46-3 or later), the note's `fell_back:` stamp (its `reconcile`), a role-call line's `refused` (its
-`fold-journals`) and the `fable-share` Run record lines (its `mark-started` and `record-entry`). An older reader ignores
-each: an unknown row key, an unknown note line, an optional field, a kind it never reads. The fallback itself is
+`fold-journals`) and the `fable-share` Run record lines (its `mark-started`, and its `record-entry` before p134-1). An
+older reader ignores each: an unknown row key, an unknown note line, an optional field, a kind it never reads. The
+fallback itself is
 engine-side, inside one call, and inert while no ladder names Fable (task p46-7 writes the first that does). The classifier
 stop (p47-12) is engine-side too: only an engine at p47-12 or later writes a row opening `classifier stop at <stage>`, and
 only a `reconcile` and an `inputs` at p47-12 or later read it as reasonClass `classifier` and set it aside for him; an

@@ -129,10 +129,10 @@ function check(F) {
   ])
   need('ho-launch-model', P.MODEL, [
     'Under **Rollout launch.** the doc names no model: no `model:` key, no `Model:` line, no `model` argument and no row',
-    "the rollout's `arms:` stamp decides its lead's model (ADR 0079)",
+    "the Stage opens every rollout's lead on Fable (ADR 0079, amended 2026-12-11)",
   ])
   if (!inOrder(C(P.LAUNCH), ['Its front matter adds `launches: <rollout slug>`', 'It names no model (**Model.**)'])) out.add('ho-launch-para')
-  need('ho-launch-para', P.LAUNCH, ["the rollout's `arms:` stamp decides its lead's model (ADR 0079)"])
+  need('ho-launch-para', P.LAUNCH, ["the Stage opens every rollout's lead on Fable (ADR 0079, amended 2026-12-11)"])
   need('ho-shape', P.SHAPE, ['and the `model:` that **Model.** decides (none under **Rollout launch.**)'])
 
   need('ho-call', P.CALL, [
@@ -223,7 +223,7 @@ function controls() {
     ['ho-places', 'call', swap('handoff', "`create_thread`'s `model` (§ Success contract)", 'the task')],
     ['ho-other', 'key', swap('handoff', 'with no `model:` key and no `model` argument', 'and in the front matter')],
     ['ho-launch-model', 'opus', swap('handoff', 'Under **Rollout launch.** the doc names no model', 'Under **Rollout launch.** the doc names `opus`')],
-    ['ho-launch-para', 'gone', swap('handoff', " It names no model (**Model.**): the rollout's `arms:` stamp decides its lead's model (ADR 0079), and a name on the card would open the lead on that model instead.", '')],
+    ['ho-launch-para', 'gone', swap('handoff', " It names no model (**Model.**): the Stage opens every rollout's lead on Fable (ADR 0079, amended 2026-12-11), and a name on the card would open the lead on that model instead.", '')],
     ['ho-shape', 'gone', swap('handoff', ' and the `model:` that **Model.** decides (none under **Rollout launch.**)', '')],
     ['ho-call', 'adr', swap('handoff', 'Chorus ADR 0089 § Amended 2026-11-26', 'Chorus', callLine)],
     // round 1's wording: a `model` argument whenever the field exists, whatever words it takes

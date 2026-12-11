@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # p46-2 (ADR 0079 decisions 3 and 4): arms. A drawn role falls in its Opus or Fable arm by a draw fixed by the task's
-# name (a rollout's lead by the rollout's), compared with the role's Fable share (its resolved Fable ceiling: rollouts.toml's
-# fable_ceiling_<role>, else the ladder's [share] table, p46-10), stamped
-# on the note at the task's first dispatch, so a resume or a later dispatch keeps it whatever the share is by then.
+# name, compared with the role's Fable share (its resolved Fable ceiling: rollouts.toml's fable_ceiling_<role>, else
+# the ladder's [share] table, p46-10), stamped on the note at the task's first dispatch, so a resume or a later dispatch
+# keeps it whatever the share is by then. A rollout's lead is never drawn (p134-1, ADR 0079 amended 2026-12-11).
 #   D  the draw (reconcile-rollout.py loaded by importlib): 1,000 slugs at a share of 0.5 land 45 to 55% in Fable for
 #      each drawn role, two roles' draws are independent (each of the four combinations 20 to 30%), a share of 0 draws
-#      none and 1 draws all, the planner and plan judge are never drawn, hardness picks the builder, and the stamp
+#      none and 1 draws all, the planner, plan judge and lead are never drawn, hardness picks the builder, and the stamp
 #      parses and formats back to itself.
 #   M  mark-started: a first dispatch stamps and prints the arms line; a re-dispatch at another share keeps it; a
 #      resume stamps and prints nothing; a task begun before the draw is stamped all none; hardness is read once; no
 #      [share] leaves the note's bytes as before; --dry-run writes nothing; a stamp that does not parse is kept with
-#      one WARN; a refused ladder stamps nothing.
-#   R  record-entry: the lead's arm on the rollout note, kept at a later share, none for a rollout led before the
-#      draw, nothing with no share; the lead-entry line carries no arm.
+#      one WARN; a refused ladder stamps nothing; a retired `lead` share is left out of the draw and its line (M10).
+#   R  (p134-1) record-entry draws no lead arm: the rollout note's bytes are unchanged at any share, a stamp already
+#      there is kept, a refused rollouts.toml or ladder warns nothing, no fable-share line; the lead-entry carries no arm.
 #   S  status: its ladder keeps source, rungs and error, never the share.
 #   F  (p52-2, ADR 0081 d2) the role-call fold of a doubled master review: its first reviewer is its own role, the
 #      master-review line carries no arm, and a dead Fable first reviewer's rerun on the rung is fellBack.
@@ -20,7 +20,7 @@
 #      skills/execute/scripts/fable_pace.py's pace for the caller's Login (CLAUDE_CONFIG_DIR's basename, login-a here)
 #      in the quota store, and writes one fable-share Run record line; a missing store, or no session, draws Opus with
 #      its why and one WARN, never a stop (every other why, a stale store's included, is tests/fable-pace.test.mjs's);
-#      a spent window draws Opus with no why; the lead's draw is paced too;
+#      a spent window draws Opus with no why; record-entry writes no line at any share (p134-1);
 #      --dry-run and a later dispatch's none stamp write no line. The M and R cases run at pace 1 (Fable 0, general 50).
 #   A  (p46-3, ADR 0079 d7) a row's allowance: a valid one stamps `fell_back:`, a malformed one is an ERROR that stamps
 #      nothing; an allowance block writes `## Blocker diagnosis`, never plan feedback; status shows fellBack only on an
@@ -115,7 +115,7 @@ from pathlib import Path
 spec = importlib.util.spec_from_file_location("rr", sys.argv[1])
 m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 slugs = ["t-%04d" % i for i in range(1000)]
-drawn = ("master-review", "builder", "investigator", "lead")
+drawn = ("master-review", "builder", "investigator")
 draws = {r: [m._draw_arm(r, s, 0.5) for s in slugs] for r in drawn}
 for r in drawn:
     f = draws[r].count("fable") / 1000
@@ -129,7 +129,7 @@ for a, b in (("master-review", "builder"), ("builder", "investigator")):
 print("share-0", sum(m._draw_arm(r, s, 0) == "fable" for r in drawn for s in slugs))
 print("share-1", sum(m._draw_arm(r, s, 1) == "fable" for r in drawn for s in slugs))
 print("fixed", m._draw_arm("builder", "t-0007", 0.5) == m._draw_arm("builder", "t-0007", 0.5))
-for r in ("planner", "plan-judge"):
+for r in ("planner", "plan-judge", "lead"):
     try:
         m._draw_arm(r, "t-0001", 1)
         print("refuses-%s no" % r)
@@ -148,9 +148,8 @@ print("cross", m._task_arms(note("t-a", "scope: cross-cutting", "work_depth: sta
 print("standard", m._task_arms(note("t-a", "scope: single-file", "work_depth: standard"), ALL))
 print("read-only", m._task_arms(note("t-a", "scope: read-only", "work_depth: deep"), ALL))
 print("unshared", m._task_arms(note("t-a", "scope: cross-cutting"), {"lead": 1}))
-for stamp in ("master-review=fable builder=none", "investigator=opus", "lead=fable"):
-    roles = m.ARM_ROLES + (m.LEAD_ROLE,)
-    print("roundtrip", m._format_arms(m._parse_arms(stamp, roles)) == stamp)
+for stamp in ("master-review=fable builder=none", "investigator=opus"):
+    print("roundtrip", m._format_arms(m._parse_arms(stamp)) == stamp)
 print("reorders", m._format_arms(m._parse_arms("builder=opus master-review=fable")))
 print("unparsed", [m._parse_arms(v) for v in ("", "builder", "builder=maybe", "planner=fable", "lead=fable",
                                               "builder=opus builder=fable")])
@@ -162,19 +161,19 @@ while IFS= read -r line; do
     share-*|independent-*) ok "${line#* }" ok "D: ${line%% *} (45 to 55% in Fable; each combination 20 to 30%)" ;;
   esac
 done <<< "$out"
-ok "$(grep -c '^share-[a-z]' <<< "$out")" 4 "D: four drawn roles measured"
+ok "$(grep -c '^share-[a-z]' <<< "$out")" 3 "D: three drawn roles measured"
 ok "$(grep -c '^independent-' <<< "$out")" 2 "D: two pairs measured"
 ok "$(grep '^share-0 ' <<< "$out")" "share-0 0" "D: a share of 0 draws none"
-ok "$(grep '^share-1 ' <<< "$out")" "share-1 4000" "D: a share of 1 draws all"
+ok "$(grep '^share-1 ' <<< "$out")" "share-1 3000" "D: a share of 1 draws all"
 ok "$(grep '^fixed ' <<< "$out")" "fixed True" "D: the draw is fixed by its inputs"
-ok "$(grep '^refuses-' <<< "$out" | tr '\n' ' ')" "refuses-planner yes refuses-plan-judge yes " "D: the planner and the plan judge are never drawn"
+ok "$(grep '^refuses-' <<< "$out" | tr '\n' ' ')" "refuses-planner yes refuses-plan-judge yes refuses-lead yes " "D: the planner, the plan judge and a rollout's lead (p134-1) are never drawn"
 ok "$(grep '^never-planned ' <<< "$out")" "never-planned ['builder', 'investigator', 'master-review']" "D: _task_arms never returns the planner, plan judge or lead"
 ok "$(grep '^deep ' <<< "$out")" "deep {'master-review': 'fable', 'builder': 'fable'}" "D: work_depth deep draws the builder"
 ok "$(grep '^cross ' <<< "$out")" "cross {'master-review': 'fable', 'builder': 'fable'}" "D: scope cross-cutting draws the builder"
 ok "$(grep '^standard ' <<< "$out")" "standard {'master-review': 'fable', 'builder': 'none'}" "D: a standard single-file task's builder sits in no arm"
 ok "$(grep '^read-only ' <<< "$out")" "read-only {'investigator': 'fable'}" "D: a read-only task draws only its investigator"
 ok "$(grep '^unshared ' <<< "$out")" "unshared {'master-review': 'none', 'builder': 'none'}" "D: a role with no share sits in no arm"
-ok "$(grep -c '^roundtrip True' <<< "$out")" 3 "D: a stamp parses and formats back to itself"
+ok "$(grep -c '^roundtrip True' <<< "$out")" 2 "D: a stamp parses and formats back to itself"
 ok "$(grep '^reorders ' <<< "$out")" "reorders master-review=fable builder=opus" "D: the stamp is written in role order"
 ok "$(grep '^unparsed ' <<< "$out")" "unparsed [None, None, None, None, None, None]" "D: an empty, bare, unknown-arm, planner, lead or repeated stamp does not parse"
 
@@ -268,44 +267,70 @@ ok "$(fm m9a arms)$(fm m9b arms)" "<none><none>" "M9: nothing stamped"
 ok "$(grep -c ': arms ' <<< "$out")" 0 "M9: no arms line"
 ok "$(grep -c '^WARN: mark-started: the ladder is refused' "$TMP/err")" 1 "M9: one WARN for the run"
 
-echo "== R. record-entry stamps the lead's arm on the rollout note"
+echo "== M10. (p134-1) a retired [share] lead is left out of the draw: no lead key on the line; a lead-only share draws nothing"
+ladder $'[share]\nmaster-review = 1\nlead = 1'
+mkt m10 "scope: single-file"
+out=$(ms m10); rc=$?
+ok "$rc|$(fm m10 arms)" "0|arms: master-review=fable builder=none" "M10: the drawn roles draw as before"
+ok "$(shares ro | tail -1 | python3 -c 'import json,sys; d=json.load(sys.stdin); print(sorted(d["ceiling"]), sorted(d["share"]), d["task"])')" \
+  "['master-review'] ['master-review'] m10" "M10: its fable-share line names no lead in ceiling or share"
+ladder $'[share]\nlead = 1'
+mkt m10b "scope: single-file"
+n=$(shares ro | wc -l | tr -d ' ')
+out=$(ms m10b); rc=$?
+ok "$rc|$(fm m10b arms)|$(armline m10b <<< "$out")|$(shares ro | wc -l | tr -d ' ')" "0|<none>|<none>|$n" \
+  "M10: a [share] naming only lead stamps nothing, prints no arms line and writes no fable-share line"
+
+echo "== R. (p134-1) record-entry draws no lead arm: the rollout note's bytes as they were, no fable-share line"
 ent() { python3 "$SCRIPT" record-entry --rollout "$V/$1.md" --by stage --session S1 --now "$NOW" "${@:2}" 2>"$TMP/err"; }
 rec() { python3 -c 'import json,sys; L=[json.loads(x) for x in open(sys.argv[1]) if x.strip()]; print(json.dumps([d for d in L if d["kind"]=="lead-entry"]))' "$THREAD_EVENTS_DIR/$1.jsonl"; }
 mkro r1
 ladder $'[share]\nlead = 1'
+before=$(sha "$V/r1.md")
 out=$(ent r1); rc=$?
 ok "$rc" 0 "R1: exit 0"
-ok "$(fm r1 arms)" "arms: lead=fable" "R1: the first entry at share 1 stamps lead=fable"
-ok "$(grep -c '^r1: arms lead=fable (stamped)$' <<< "$out")" 1 "R1: and says so"
+ok "$(sha "$V/r1.md")|$(fm r1 arms)" "$before|<none>" "R1: the first entry at [share] lead = 1 leaves the rollout note's bytes as they were, no arms:"
+ok "$(grep -c 'arms' <<< "$out")" 0 "R1: no arms line"
 ok "$(grep -c '^r1: lead-entry by=stage$' <<< "$out")" 1 "R1: the entry's own line is unchanged"
+ok "$(shares r1 | wc -l | tr -d ' ')" 0 "R1: no fable-share line"
 ok "$(rec r1 | python3 -c 'import json,sys; print(["arm" in d for d in json.load(sys.stdin)])')" "[False]" "R1: the lead-entry line carries no arm"
-ladder $'[share]\nlead = 0'
-out=$(ent r1)
-ok "$(fm r1 arms)" "arms: lead=fable" "R2: a later entry at share 0 keeps the stamp"
-ok "$(grep -c 'arms' <<< "$out")" 0 "R2: and prints no arms line"
+mkro r2
+python3 - "$V/r2.md" <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+open(p, "w").write(t.replace("status: open\n", "status: open\narms: lead=opus\n", 1))
+PY
+before=$(sha "$V/r2.md")
+ent r2 >/dev/null
+ok "$(sha "$V/r2.md")|$(fm r2 arms)" "$before|arms: lead=opus" "R2: a note stamped lead=opus (by hand, Chorus ADR 0052) is byte-identical after an entry"
 mkro r3
+before=$(sha "$V/r3.md")
 noladder
 ent r3 >/dev/null
-before=$(sha "$V/r3.md")
-ok "$(fm r3 arms)" "<none>" "R3: with no ladder file, no stamp"
-ladder ''
-ent r3 >/dev/null
-ok "$(sha "$V/r3.md")" "$before" "R3: with no [share] table, the rollout note is unchanged"
-ladder $'[share]\nlead = 1'
-out=$(ent r3)
-ok "$(fm r3 arms)" "arms: lead=none" "R4: a rollout led before the share stood is stamped lead=none"
-ok "$(grep -c '^r3: arms lead=none (stamped)$' <<< "$out")" 1 "R4: and says so"
-mkro r5
+ok "$(sha "$V/r3.md")" "$before" "R3: with no ladder file, the rollout note is unchanged"
 ladder $'[share]\nmaster-review = 1'
-ent r5 >/dev/null
-ok "$(fm r5 arms)" "arms: lead=none" "R5: a share with no lead role stamps lead=none"
-mkro r6
+ent r3 >/dev/null
+ok "$(sha "$V/r3.md")" "$before" "R3: a share naming no lead stamps no lead=none: the rollout note is unchanged"
+mkro r4
 ladder $'[share]\nlead = 1'
-before=$(sha "$V/r6.md")
-ent r6 --dry-run >/dev/null
-ok "$(sha "$V/r6.md")" "$before" "R6: --dry-run stamps nothing"
+before=$(sha "$V/r4.md")
+ent r4 --dry-run >/dev/null
+ok "$(sha "$V/r4.md")" "$before" "R4: --dry-run leaves the rollout note unchanged"
+mkro r5
+before=$(sha "$V/r5.md")
+printf '[defaults]\nparallel_ceiling = 0\n' > "$HOME/.config/thread/rollouts.toml"
+out=$(ent r5); rc=$?
+ok "$rc|$(grep -c '^r5: lead-entry by=stage$' <<< "$out")|$(grep -c '^WARN: fable ceiling:' "$TMP/err")|$(sha "$V/r5.md")" "0|1|0|$before" \
+  "R5: a refused rollouts.toml: exit 0, the entry's line, no fable ceiling WARN, the note unchanged"
+rm -f "$HOME/.config/thread/rollouts.toml"
+printf '[[rung]]\nname = "x"\n' > "$LADDER"
+out=$(ent r5); rc=$?
+ok "$rc|$(grep -c '^r5: lead-entry by=stage$' <<< "$out")|$(grep -c '^WARN: fable ceiling:' "$TMP/err")|$(sha "$V/r5.md")" "0|1|0|$before" \
+  "R5: a refused ladder: the same"
+ladder $'[share]\nlead = 1'
 
-echo "== S. status reads the ladder as before: its share is mark-started's and record-entry's"
+echo "== S. status reads the ladder as before: its share is mark-started's"
 ladder $'[share]\nmaster-review = 1\nlead = 1'
 ok "$(python3 "$SCRIPT" status --rollout "$V/ro.md" --tasks-dir "$V" --now "$NOW" 2>/dev/null \
   | python3 -c 'import json,sys; print(list(json.load(sys.stdin)["ladder"]))')" "['source', 'rungs', 'error']" \
@@ -380,9 +405,7 @@ ladder $'[share]\nlead = 1'
 quota 40 40
 n=$(shares p6 | wc -l | tr -d ' ')
 python3 "$SCRIPT" record-entry --rollout "$V/p6.md" --by stage --session S1 --now "$NOW" >/dev/null 2>"$TMP/err"
-ok "$(shares p6 | tail -1 | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d.get("task"), d["pace"], d["share"], d["login"])')" \
-  "None 0.5 {'lead': 0.5} login-a" "P6: the lead's draw is paced, and its line has no task"
-ok "$(( $(shares p6 | wc -l) - n ))" 1 "P6: one line"
+ok "$(shares p6 | wc -l | tr -d ' ')" "$n" "P6: record-entry writes no fable-share line at any share (p134-1)"
 ladder $'[share]\nmaster-review = 1'
 mkt p7 "scope: single-file"
 n=$(shares ro | wc -l | tr -d ' ')

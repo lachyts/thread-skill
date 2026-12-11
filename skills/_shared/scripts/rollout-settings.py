@@ -201,7 +201,9 @@ move the weekly reading lands at step 14, its declared-risk revert, and Lachy's 
 `declare` writes one too, which tune.py then reads as a hand edit (a stale `from`). They are never stamped on a rollout
 or a task. A schema-9 reader ignores them under a schema-10 file (the schema rule below), so a rollout on an older
 Engine snapshot keeps drawing on the ladder's `[share]` seed; a schema-9 file that holds one is refused with the raise
-remedy.
+remedy. `fable_ceiling_lead` is a retired key since p134-1 (ADR 0079 amended 2026-12-11: every rollout lead is Fable):
+still accepted and resolved, so an older file and Engine snapshot keep reading, and read by no draw, reading or tune.py
+verb of a later snapshot.
 
 `[notify]` is retired (ADR 0075 d2: no rollout code notifies Lachy, so nothing reads the ntfy topic it held, ADR 0038
 d3). A top-level `notify`, in any form (a table, a scalar, dotted or inline, valid or not), is skipped whole: never
@@ -482,7 +484,8 @@ WEIGHT_BUILT_IN = {"weight_mem_gb": 3, "weight_cores": 2}
 # overtime_runs (p39-14, ADR 0070 d8), which tune.py moves only between values >= 1.
 TUNING_KEYS = KEYS + ("capacity_max",) + WEIGHT_KEYS + ("overtime_runs",)
 # Each drawn role's Fable ceiling in percent (p46-10, ADR 0079 decision 6), one key per role: CEILING_ROLES maps each key
-# to its role, in ladder.py's SHARE_ROLES order (tests/rollout-settings.test.mjs pins the two equal).
+# to its role, in ladder.py's SHARE_ROLES order (tests/rollout-settings.test.mjs pins the two equal). The lead's key is
+# retired since p134-1: accepted, and read by nothing that draws, reads or moves a ceiling.
 CEILING_KEYS = ("fable_ceiling_master_review", "fable_ceiling_builder", "fable_ceiling_investigator", "fable_ceiling_lead")
 CEILING_ROLES = {"fable_ceiling_master_review": "master-review", "fable_ceiling_builder": "builder",
                  "fable_ceiling_investigator": "investigator", "fable_ceiling_lead": "lead"}
@@ -1290,7 +1293,8 @@ def fable_ceilings(part, ladder):
     in SHARE_ROLES order. `part` is resolve()'s `fable_ceiling`; `ladder` is ladder.py's load() (its `share`, the seed,
     and its `roles`). A role this file sets reads source `rollouts`, percent its value and share percent / 100; a role it
     does not set and the ladder's `[share]` names reads source `ladder`, share as written and percent round(100 x
-    share); a role neither names, and one the ladder's `[role]` gives its own model (never drawn), is absent."""
+    share); a role neither names, and one the ladder's `[role]` gives its own model (never drawn), is absent. A `lead`
+    ceiling (a retired key since p134-1) still resolves here; its readers leave it out."""
     part = part if isinstance(part, dict) else {}
     seed = (ladder or {}).get("share") or {}
     own = (ladder or {}).get("roles") or {}

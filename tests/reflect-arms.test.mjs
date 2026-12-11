@@ -84,19 +84,18 @@ const stampOf = (arm, builder = arm) => ({ 'master-review': arm, builder })
 // The resolved Fable ceilings span passes arms.reading() (the seed rule's fable_ceilings()): {role: {percent, ...}}.
 const ceil = (pct) => Object.fromEntries(Object.entries(pct).map(([r, p]) => [r, { percent: p, share: p / 100, source: 'rollouts' }]))
 
-// arms.reading() over `a` (records, stamps, leads, handsOff, escapes, ...), with its holds_row() and line(); a list of
-// inputs reads each in one spawn.
+// arms.reading() over `a` (records, stamps, handsOff, escapes, ...), with its holds_row() and line(); a list of inputs
+// reads each in one spawn.
 const HARNESS = ['import importlib.util, json, sys',
   'spec = importlib.util.spec_from_file_location("arms", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
   'def one(a):',
   '    recs = {k: [tuple(x) for x in v] for k, v in a["records"].items()}',
-  '    stamps, leads = a.get("stamps") or {}, a.get("leads") or {}',
+  '    stamps = a.get("stamps") or {}',
   '    block = m.reading(recs, a["since"], a["until"], read=a.get("read") or sorted(recs), arm_stamp=lambda t: stamps.get(t),',
-  '        lead_stamp=lambda r: leads.get(r), hands_off=a.get("handsOff") or {}, escapes=a.get("escapes") or [],',
+  '        hands_off=a.get("handsOff") or {}, escapes=a.get("escapes") or [],',
   '        breaches=[tuple(x) for x in a.get("breaches") or []], ceiling=a.get("ceiling"), ceiling_error=a.get("ceilingError"),',
   '        bounds=a.get("bounds") or {"tokens_per_merge_pct": 25}, bounds_error=None, earlier=a.get("earlier") or [],',
-  '        canon=lambda v: v.lower() if isinstance(v, str) else "", built_in=a.get("builtIn") or ["opus-high", "opus-xhigh"],',
-  '        footing=a.get("footing", []), footing_error=a.get("footingError"))',
+  '        canon=lambda v: v.lower() if isinstance(v, str) else "", built_in=a.get("builtIn") or ["opus-high", "opus-xhigh"])',
   '    return {"block": block, "holds": m.holds_row(block), "line": m.line(block, a.get("rid", "r-20261109T130000Z-aaaaaa"), a["sinceZ"], a["untilZ"])}',
   'a = json.load(sys.stdin)',
   'print(json.dumps([one(x) for x in a] if isinstance(a, list) else one(a)))',
@@ -112,17 +111,15 @@ function reading(h, a) {
 const handsOff = (byRollout, acts = {}) => Object.fromEntries(Object.entries(byRollout).map(([r, ts]) =>
   [r, Object.fromEntries(ts.map((t) => [t, acts[t] ?? []]))]))
 const pick = (arm, keys) => Object.fromEntries(keys.map((k) => [k, arm[k]]))
-// A lead's entry in its rollout's record (run_record's lead-entry: its CLAUDE_CODE_SESSION_ID), and the Chorus footing
-// lines span reads whole: a `dial` on a word (`fable: the lead`, `no fable room: the lead`) and a claim whose model pin
-// is it, `at` in epoch seconds.
+// A lead's entry in its rollout's record (run_record's lead-entry: its CLAUDE_CODE_SESSION_ID), and a Chorus footing
+// line (a claim whose model pin is a word, `at` in epoch seconds): the lead's old state, which nothing reads since p134-1.
 const entry = (ts, session) => [ts, 'lead-entry', null, { by: 'stage', session }]
-const dial = (session, why, ts = W(3, '00:30')) => ({ v: 1, kind: 'dial', at: Date.parse(ts) / 1000, session, by: 'companion', why })
 const claim = (session, why, ts = W(3, '00:30')) => ({ v: 1, kind: 'dial', at: Date.parse(ts) / 1000, session, by: 'stage', why: 'claim',
   pins: { model: { by: 'companion', why } } })
 
 // ---- the arms per drawn role ----------------------------------------------------------------------------------
 
-test('both arms per drawn role and the lead, each figure with its count; a planted out-of-window row adds nothing', (t) => {
+test('both arms per drawn role, each figure with its count; a planted out-of-window row adds nothing', (t) => {
   const h = setup(t)
   const a = rec('ra', [...build('a1', 3), ...build('a2', 4, { v: 'changes' }), ...build('a3', 5),
     verdict(W(5, '05:00'), 'a2', 2, 'approve'),
@@ -138,11 +135,13 @@ test('both arms per drawn role and the lead, each figure with its count; a plant
     entry(W(3, '00:10'), 's-rb')])
   const stamps = { a1: stampOf('opus'), a2: stampOf('opus'), a3: stampOf('opus'), b1: stampOf('fable'), b2: stampOf('fable'), b3: stampOf('fable'),
     i1: { investigator: 'fable' }, i2: { investigator: 'opus' }, old: stampOf('opus'), late: stampOf('opus') }
-  const { block, holds } = reading(h, { records: { ra: a, rb: b }, stamps, leads: { ra: 'opus', rb: 'fable' }, footing: [dial('s-rb', 'fable: the lead')],
+  const { block, holds, line } = reading(h, { records: { ra: a, rb: b }, stamps,
     handsOff: handsOff({ ra: ['a1', 'a2', 'a3'], rb: ['b1', 'b2', 'b3', 'i1', 'i2'] }, { a2: [{ kind: 'answer' }] }),
     escapes: [{ kind: 'escape', rollout: 'ra', task: 'a3', source: 'fixes', at: '2026-11-06', inWindow: true },
       { kind: 'escape', rollout: 'ra', task: 'a1', source: 'fixes', at: '2026-10-20', inWindow: false }] })
   assert.ok(holds)
+  assert.deepEqual(Object.keys(block.roles), ['master-review', 'builder', 'investigator'], 'the three drawn roles: a rollout\'s lead is in no arm (p134-1)')
+  assert.deepEqual(Object.keys(line.roles), ['master-review', 'builder', 'investigator'])
   const mr = block.roles['master-review']
   assert.deepEqual(pick(mr.opus, ['landed', 'handsOff', 'handsOffUnknown', 'handsOffRate', 'firstApprove', 'firstChanges', 'reviewRounds',
     'reviewedTasks', 'escapes', 'escapesPerLanded', 'calls', 'tokens', 'roleTokens', 'tokenTasks', 'tokensLeftOut', 'tokensPerMerge']),
@@ -153,9 +152,6 @@ test('both arms per drawn role and the lead, each figure with its count; a plant
   assert.deepEqual([block.roles.builder.opus.landed, block.roles.builder.fable.landed, block.roles.builder.opus.roleTokens], [3, 3, 3000])
   const inv = block.roles.investigator
   assert.deepEqual([inv.opus.landed, inv.fable.landed, inv.opus.tokens, inv.fable.tokens, inv.opus.reviewRounds], [1, 1, 400, 500, 0])
-  const lead = block.roles.lead
-  assert.deepEqual([lead.opus.landed, lead.fable.landed, lead.opus.roleTokens, lead.fable.tokens], [3, 5, null, 18900])
-  assert.deepEqual(lead.opus.calls, 6, 'the lead counts every role\'s calls in its rollouts')
   assert.deepEqual(mr.excluded, { fellBack: 0, fableRung: 0, unreachable: 0, none: 0 }, 'an investigator task has no master-review arm, so it is no `none` there')
   assert.deepEqual(block.tasks.map((x) => x.task).sort(), ['a1', 'a2', 'a3', 'b1', 'b2', 'b3', 'i1', 'i2'], 'old and late hold no landed row')
   assert.ok(!block.calls.some((c) => ['old', 'late'].includes(c.task)), 'the planted calls hold no call row')
@@ -163,7 +159,7 @@ test('both arms per drawn role and the lead, each figure with its count; a plant
   assert.deepEqual(block.escapes.map((x) => x.task), ['a3'], 'an Escape the sweep dated outside the window is no row')
 })
 
-test('each row by its own unit: a carried task lands once, at its first merge, its lead Escape with it; a resume\'s earlier segment, a re-merge, an earlier rejection and an earlier round 1 add nothing; a whole-life token line before since counts', (t) => {
+test('each row by its own unit: a carried task lands once, at its first merge, its Escape with it; a resume\'s earlier segment, a re-merge, an earlier rejection and an earlier round 1 add nothing; a whole-life token line before since counts', (t) => {
   const h = setup(t)
   const a = rec('ra', [...build('c1', 4),
     // a resumed call: its first segment before since (climbs 2), its second in the window (climbs 1); one runId
@@ -176,11 +172,8 @@ test('each row by its own unit: a carried task lands once, at its first merge, i
   // the carried task re-merged in rb, and o1 (first merged before since) re-merged in the window
   const b = rec('rb', [merged(W(6, '03:00'), 'c1', 2), merged(W(6, '04:00'), 'o1', 2)])
   const { block } = reading(h, { records: { ra: a, rb: b }, stamps: { c1: stampOf('opus'), k1: stampOf('opus'), o1: stampOf('fable'), v1: stampOf('fable') },
-    leads: { ra: 'opus', rb: 'fable' }, handsOff: handsOff({ ra: ['c1', 'k1'], rb: ['c1', 'o1'] }),
+    handsOff: handsOff({ ra: ['c1', 'k1'], rb: ['c1', 'o1'] }),
     escapes: [{ kind: 'escape', rollout: 'rb', task: 'c1', source: 'fixes', at: '2026-11-07', inWindow: true }] })
-  const lead = block.roles.lead
-  assert.deepEqual([lead.opus.landed, lead.opus.escapes, lead.fable.landed, lead.fable.escapes], [2, 1, 0, 0],
-    'c1 lands once, in ra, and its Escape the sweep credits to rb counts under ra\'s lead')
   assert.deepEqual(block.tasks.map((x) => [x.task, x.rollout]), [['c1', 'ra'], ['k1', 'ra']], 'o1\'s re-merge places no landed row')
   assert.deepEqual(block.escapes.map((x) => [x.task, x.rollout]), [['c1', 'ra']])
   const mr = block.roles['master-review'].opus
@@ -204,42 +197,38 @@ test('exclusions: fellBack leaves one role, fableRung every role; tokensPartial 
     slot(W(5, '05:00'), 'n1'), merged(W(5, '06:00'), 'n1'),
     ...build('d1', 5)])
   const stamps = { f1: stampOf('opus'), g1: stampOf('opus'), t1: stampOf('opus'), s1: stampOf('opus'), d1: stampOf('fable', 'opus') }
-  const { block } = reading(h, { records: { rx: r }, stamps, leads: { rx: 'opus' }, handsOff: handsOff({ rx: ['f1', 'g1', 't1', 's1', 'n1', 'd1'] }) })
+  const { block } = reading(h, { records: { rx: r }, stamps, handsOff: handsOff({ rx: ['f1', 'g1', 't1', 's1', 'n1', 'd1'] }) })
   const mr = block.roles['master-review']
   assert.deepEqual(mr.excluded, { fellBack: 1, fableRung: 1, unreachable: 0, none: 1 })
   assert.deepEqual(block.roles.builder.excluded, { fellBack: 0, fableRung: 1, unreachable: 0, none: 1 }, 'f1 fell back on its master review only')
-  assert.deepEqual(block.roles.lead.excluded, { fellBack: 0, fableRung: 1, unreachable: 0, none: 0 }, 'a Fable-rung climb leaves the lead too')
   assert.deepEqual([block.roles.builder.opus.landed, mr.opus.landed, mr.fable.landed], [4, 3, 0], 'd1\'s master review reads the record\'s opus')
   assert.deepEqual([mr.opus.tokenTasks, mr.opus.tokensLeftOut, mr.opus.tokens], [1, 2, 2000], 't1 (tokensPartial) and s1 (no role-call) are left out')
   assert.ok(block.flags.includes('arms: a stamp the record overrides: [[d1]] master-review: stamp fable, record opus'), JSON.stringify(block.flags))
   assert.equal(block.tasks.find((x) => x.task === 'g1').arms.builder, 'fableRung')
 })
 
-// p46-11 (Chorus ADR 0119 § As built: the lead's arm, ADR 0079 d7): a lead=fable rollout is in the lead's Fable arm only
-// when one of its lead sessions (its record's lead-entry lines) carries a `fable: the lead` pin in Chorus's footing log
-// (a dial on the word, or a claim whose model pin is it) and none carries `no fable room: the lead`; any other leaves the
-// comparison as fellBack. A footing line after until, and a pin under a session that never led the rollout, add nothing.
-test('a lead=fable rollout counts in the lead\'s Fable arm only on its footing log\'s `fable: the lead` pin and no `no fable room: the lead`', (t) => {
+// p134-1 (ADR 0079 amended 2026-12-11): a rollout's lead is in no arm: every lead is Fable, Chorus's to open. The reading
+// holds no lead role and no fableCalls.leads, reads no footing (so flags none), and a week whose only rows were a led
+// rollout's unarmed Opus calls holds no row, so close writes no `arms` line for it.
+test('a rollout\'s lead is in no arm: no lead role, no leads count, no footing flag; a led week of unarmed Opus calls holds no row', (t) => {
   const h = setup(t)
-  const lead = (slug, task, session) => rec(slug, [entry(W(3, '00:10'), session), ...build(task, 4, { arm: 'opus', builder: 'none' })])
-  const records = { rd: lead('rd', 'd1', 's-d'), rc: lead('rc', 'c1', 's-c'), rn: lead('rn', 'n1', 's-n'), rr: lead('rr', 'r1', 's-r'), rx: lead('rx', 'x1', 's-x') }
-  const footing = [
-    dial('s-d', 'fable: the lead'), dial('s-d', 'no fable room: the lead', AFTER('01:00')),     // rd: its fall-back after until
-    claim('s-c', 'fable: the lead'),                                                           // rc: the door's claim
-    dial('s-n', 'fable: the lead'), dial('s-n', 'no fable room: the lead', W(5, '00:00')),      // rn: fell back
-    claim('s-r', 'no fable room: the lead'), dial('s-other', 'fable: the lead'),               // rr: opened on Opus; rx: no line
-    { v: 1, kind: 'turn', at: Date.parse(W(4, '00:00')) / 1000, session: 's-x', set_by: { by: 'companion', why: 'fable: the lead' } }]
-  const leads = Object.fromEntries(Object.keys(records).map((r) => [r, 'fable']))
-  const stamps = Object.fromEntries(['d1', 'c1', 'n1', 'r1', 'x1'].map((x) => [x, stampOf('opus', 'none')]))
-  const { block } = reading(h, { records, stamps, leads, footing, handsOff: handsOff(Object.fromEntries(Object.entries(records).map(([r]) => [r, [`${r[1]}1`]]))) })
-  const l = block.roles.lead
-  assert.deepEqual([l.fable.landed, l.opus.landed, l.excluded.fellBack], [2, 0, 3], 'rd and rc in the Fable arm; rn, rr and rx left out')
-  assert.deepEqual(l.rollouts, ['rc', 'rd'])
-  assert.deepEqual(block.tasks.map((x) => [x.task, x.arms.lead]), [['c1', 'fable'], ['d1', 'fable'], ['n1', 'fellBack'], ['r1', 'fellBack'], ['x1', 'fellBack']])
-  assert.equal(block.fableCalls.leads, 2, 'only a lead on its Fable arm is a Fable lead')
-  const [unread] = reading(h, [{ records: { rd: records.rd }, leads: { rd: 'fable' }, footing: null, footingError: 'permission denied' }])
-  assert.deepEqual([unread.block.roles.lead.fable.landed, unread.block.roles.lead.excluded.fellBack], [0, 1])
-  assert.ok(unread.block.flags.some((f) => f.startsWith('arms: Chorus\'s footing log is not read (permission denied)')), JSON.stringify(unread.block.flags))
+  const led = (slug, task, session) => rec(slug, [entry(W(3, '00:10'), session), ...build(task, 4, { arm: 'opus', builder: 'none' })])
+  const records = { rd: led('rd', 'd1', 's-d'), rc: led('rc', 'c1', 's-c') }
+  const stamps = Object.fromEntries(['d1', 'c1'].map((x) => [x, stampOf('opus', 'none')]))
+  const unarmed = (slug, task, session) => rec(slug, [entry(W(3, '00:10'), session), slot(W(4, '01:00'), task),
+    rc(W(4, '04:00'), task, 'builder', W(4, '01:05')), rc(W(4, '04:00'), task, 'master-review', W(4, '02:00')),
+    verdict(W(4, '02:30'), task, 1, 'approve'), merged(W(4, '03:00'), task)])
+  const [stamped, opusOnly] = reading(h, [{ records, stamps, handsOff: handsOff({ rd: ['d1'], rc: ['c1'] }) },
+    { records: { ru: unarmed('ru', 'u1', 's-u') }, handsOff: handsOff({ ru: ['u1'] }) }])
+  const { block, line } = stamped
+  assert.deepEqual(Object.keys(block.roles), ['master-review', 'builder', 'investigator'], 'no lead role')
+  assert.equal(line.roles.lead, undefined)
+  assert.ok(!('leads' in block.fableCalls), JSON.stringify(block.fableCalls))
+  assert.ok(!block.flags.some((f) => f.includes('footing')), JSON.stringify(block.flags))
+  assert.ok(!block.cannotShow.some((c) => c.includes('lead')), JSON.stringify(block.cannotShow))
+  assert.ok(block.tasks.every((x) => !('lead' in x.arms)), JSON.stringify(block.tasks))
+  assert.deepEqual([block.roles['master-review'].opus.landed, block.roles['master-review'].rollouts], [2, ['rc', 'rd']], 'the drawn roles read as before')
+  assert.deepEqual([opusOnly.holds, opusOnly.block.roles['master-review'].excluded.none], [false, 1], 'a led week of unarmed Opus calls holds no row')
 })
 
 // One week where `fableArm` wins (or loses, or trades) on the master review: three tasks per arm, the builder in no arm.
@@ -300,7 +289,6 @@ test('the hold order: agreement first (a thin week skipped, anything else ends t
   assert.equal(out[1].block.roles['master-review'].kid, out[2].block.roles['master-review'].kid)
   assert.ok(out[15].block.flags.includes('arms: no Fable ceiling is read (ladder.toml is refused: unknown key)'))
   assert.ok(!out[14].block.flags.some((f) => f.includes('ceiling')), 'a ceiling with no role is no flag')
-  assert.equal(out[0].block.roles.lead.verdict, 'thin', 'the lead, in no arm, is thin')
   // the over-bound trade's decision-task line prints its caution and both arms' tokens per merge
   const r = spawnSync('python3', ['-B', '-c', ['import importlib.util, json, sys',
     'spec = importlib.util.spec_from_file_location("m", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)',
@@ -311,6 +299,24 @@ test('the hold order: agreement first (a thin week skipped, anything else ends t
     `(trade-handsOff); a trade (gains handsOffRate, costs quality): Lachy decides; caution risks ${OVER}; evidence opus 3 landed, ` +
     'Hands-off 0.6667, 0 Escape(s), tokens per merge 2000; fable 3 landed, Hands-off 1, 2 Escape(s), tokens per merge 6000; ' +
     `agreed with ${R(2)}, ${R(1)}; rollouts [[rw]]; a yes runs tune.py --ceiling-yes (SKILL.md § Deciding the decision task)`])
+})
+
+// p134-1: an earlier `arms` line written while the lead was measured holds a `lead` role and fableCalls.leads. Both are
+// left unread, and a drawn role's agreement walk reads its own role alone.
+test('an earlier arms line\'s lead role and leads count are left unread; a drawn role\'s agreement is unchanged', (t) => {
+  const h = setup(t)
+  const withLead = (rid, lead, leads) => {
+    const l = earlierLine(rid, 'win', 'win')
+    return { ...l, roles: { ...l.roles, lead }, fableCalls: { leads } }
+  }
+  const [a, b] = reading(h, [
+    { ...week(), earlier: [withLead(R(1), { verdict: 'thin', from: 50 }, 0), withLead(R(2), { verdict: 'loss', signal: 'loss', from: 50, kid: '0a1b2c3d' }, 2)] },
+    { ...week(), earlier: [earlierLine(R(1), 'win', 'win'), earlierLine(R(2), 'win', 'win')] }])
+  assert.ok(!('lead' in a.block.roles), JSON.stringify(Object.keys(a.block.roles)))
+  assert.ok(!('leads' in a.block.fableCalls), JSON.stringify(a.block.fableCalls))
+  assert.equal(a.line.roles.lead, undefined)
+  assert.deepEqual(a.block.roles['master-review'], b.block.roles['master-review'], 'the walk is per role')
+  assert.deepEqual(pick(a.block.roles['master-review'], ['agreement', 'agreedWith', 'ready']), { agreement: 3, agreedWith: [R(2), R(1)], ready: true })
 })
 
 // p46-10: each role's revertGuard is CEILING_RISKS' measured lines, per direction, and nothing else: tune.py
@@ -349,7 +355,7 @@ test('revertGuard: only the role\'s own measured tokens per merge in the move\'s
   { encoding: 'utf8', cwd: h.home, env: env(h), input: JSON.stringify({ line: landing, roles, now: ceil({ 'master-review': 60, builder: 60 }),
     reflections: [{ kind: 'reflection', id: R(1) }], rid: 'r-20261109T130000Z-aaaaaa' }) })
   assert.equal(r.status, 0, r.stderr)
-  assert.deepEqual(JSON.parse(r.stdout), { now: { 'master-review': 60, builder: 60, investigator: null, lead: null }, land: [],
+  assert.deepEqual(JSON.parse(r.stdout), { now: { 'master-review': 60, builder: 60, investigator: null }, land: [],
     revert: [{ tuning: 't-c1', role: 'master-review', from: 60, to: 50, breached: widening }, { tuning: 't-c1', role: 'builder', from: 60, to: 50, breached: ['builder guard'] }],
     held: [{ role: 'master-review', reason: 'a revert of master-review comes first this Reflection' }] })
 })
@@ -396,9 +402,9 @@ test('Fable calls by kind, each call once; a fell-back call only on its own line
     rc(W(4, '04:00'), 'b1', 'integrator', W(4, '02:00'), { model: 'fable', call: 'integrate' }),
     rc(W(5, '04:00'), 'b2', 'master-review', W(5, '01:00'), { arm: 'fable', fellBack: true }),
     rc(W(5, '04:00'), 'b2', 'builder', W(5, '01:10'), { arm: 'opus' })])
-  const [fb, none] = reading(h, [{ records: { rf: [...r, ...rec('rf', [entry(W(3, '00:10'), 's-rf')])] }, leads: { rf: 'fable' },
-    footing: [claim('s-rf', 'fable: the lead')] }, { records: { rf: rec('rf', [rc(W(4, '04:00'), 'b1', 'master-review', W(4, '01:00'), { arm: 'fable' })]) } }])
-  assert.deepEqual(fb.block.fableCalls, { fableRung: 1, plans: 2, 'master-review': 1, builder: 0, investigator: 0, other: 1, firstReviewer: 0, leads: 1 })
+  const [fb, none] = reading(h, [{ records: { rf: [...r, ...rec('rf', [entry(W(3, '00:10'), 's-rf')])] } },
+    { records: { rf: rec('rf', [rc(W(4, '04:00'), 'b1', 'master-review', W(4, '01:00'), { arm: 'fable' })]) } }])
+  assert.deepEqual(fb.block.fableCalls, { fableRung: 1, plans: 2, 'master-review': 1, builder: 0, investigator: 0, other: 1, firstReviewer: 0 })
   assert.deepEqual(fb.block.fellBack, { calls: 1, byKind: { fableRung: 0, plans: 0, 'master-review': 1, builder: 0, investigator: 0, other: 0, firstReviewer: 0 },
     line: '1 Fable call(s) fell back to Opus: another Login with Fable room would have carried them' })
   assert.ok(fb.block.cannotShow.some((c) => c.includes('whether another Login had Fable room')))
@@ -420,7 +426,7 @@ test('a doubled master review: firstReviewer calls, its fell-back rerun, the unr
     ...build('o1', 5),
     rc(BEFORE('04:00'), 'u0', 'first-reviewer', BEFORE('01:30'), { model: 'fable' })])
   const { block, holds, line } = reading(h, { records: { ru: r }, stamps: { u1: stampOf('opus'), u2: stampOf('opus'), o1: stampOf('opus'), u0: stampOf('opus') },
-    leads: { ru: 'opus' }, handsOff: handsOff({ ru: ['u1', 'u2', 'o1'] }) })
+    handsOff: handsOff({ ru: ['u1', 'u2', 'o1'] }) })
   assert.ok(holds)
   assert.equal(block.fableCalls.firstReviewer, 1, 'u1\'s first reviewer; u0\'s started before since')
   assert.equal(block.fableCalls.other, 0, 'never other')
@@ -430,7 +436,6 @@ test('a doubled master review: firstReviewer calls, its fell-back rerun, the unr
   assert.deepEqual([mr.opus.landed, mr.opus.calls], [1, 1], 'only o1 is compared on the master review')
   assert.equal(block.tasks.find((x) => x.task === 'u1').arms['master-review'], 'unreachable')
   assert.equal(block.roles.builder.opus.landed, 3, 'the builder still compares every task')
-  assert.equal(block.roles.lead.opus.calls, 8, 'the lead counts the first reviewers\' calls (3 builders, 3 master reviews, 2 first reviewers)')
   assert.ok(!block.flags.some((f) => f.includes('a stamp the record overrides')), JSON.stringify(block.flags))
   assert.ok(!block.cannotShow.some((c) => c.includes('first reviewer')), 'the first reviewer is a call kind now')
   assert.equal(line.fableCalls.firstReviewer, 1)
@@ -537,7 +542,7 @@ test('decide lists no ready ceiling: an agreed move lands at step 14, never on t
 
 // ---- span, end to end ---------------------------------------------------------------------------------------------
 
-test('span reads the arms end to end: the stamps from the notes, Hands-off from score.py, the ceiling from rollouts.toml over ladder.toml\'s [share] seed, agreement from closed Reflections only, its landing in `ceilings`; no window flag', (t) => {
+test('span reads the arms end to end: the stamps from the notes, Hands-off from score.py, the ceiling from rollouts.toml over ladder.toml\'s [share] seed, agreement from closed Reflections only, its landing in `ceilings`; no window flag; the lead\'s old state unread', (t) => {
   const h = setup(t)
   fs.mkdirSync(path.join(h.home, '.config', 'thread'), { recursive: true })
   fs.writeFileSync(path.join(h.home, '.config', 'thread', 'ladder.toml'),
@@ -547,7 +552,8 @@ test('span reads the arms end to end: the stamps from the notes, Hands-off from 
   // every line through run_record.emit, so each is a line the record would hold; o2's act is a Recorded answer
   const rows = records.rw.map(([_ms, _n, d]) => { const { v, ts, host, rollout, task, kind, ...f } = d; return [ts, kind, task, f, rollout] })
   rows.push([W(4, '02:15'), 'answer-recorded', 'o2', { answerKind: 'decision' }, 'rw'], [W(3, '00:10'), 'lead-entry', null, { by: 'stage', session: 's-rw' }, 'rw'])
-  // the lead's Fable pin in Chorus's footing log, under the scratch HOME's state dir (a line not on the lead's word is skipped)
+  // the lead's old state, read by nothing since p134-1: a `[share] lead` seed, a `lead=fable` stamp on the rollout note,
+  // and its Fable pin in Chorus's footing log, under the scratch HOME's state dir
   const stage = path.join(h.home, '.local', 'state', 'chorus', 'stage')
   fs.mkdirSync(stage, { recursive: true })
   fs.writeFileSync(path.join(stage, 'footing.jsonl'), [JSON.stringify({ v: 1, kind: 'turn', at: 1, session: 's-rw' }), 'not json the lead',
@@ -562,10 +568,15 @@ test('span reads the arms end to end: the stamps from the notes, Hands-off from 
       `arms: master-review=${s['master-review']} builder=${s.builder}`, '---', '', `# ${task}`, ''].join('\n'))
   }
   fs.writeFileSync(path.join(h.tasks, 'rw.md'), ['---', 'tags: [rollout]', 'status: in_progress', 'protocol_version: 5', 'arms: lead=fable', '---', '', '# rw', ''].join('\n'))
-  // two closed Reflections agreed; a newer arms line whose Reflection never closed is no agreement and no break
-  const old = (rid, signal, ts) => [{ v: 1, ts, host: 'h', rollout: null, task: null, kind: 'arms', ...earlierLine(rid, signal, signal) },
-    { v: 1, ts, host: 'h', rollout: null, task: null, kind: 'reflection', id: rid }]
-  const lines = [...old(R(1), 'win', '2026-10-21T00:00:00.000Z'), ...old(R(2), 'win', '2026-10-22T00:00:00.000Z'),
+  // two closed Reflections agreed; a newer arms line whose Reflection never closed is no agreement and no break. The two
+  // closed lines carry a lead role and fableCalls.leads, as the record holds them from before p134-1: left unread.
+  const old = (rid, signal, ts, lead) => {
+    const l = earlierLine(rid, signal, signal)
+    const arms = lead ? { ...l, roles: { ...l.roles, lead: lead[0] }, fableCalls: { leads: lead[1] } } : l
+    return [{ v: 1, ts, host: 'h', rollout: null, task: null, kind: 'arms', ...arms }, { v: 1, ts, host: 'h', rollout: null, task: null, kind: 'reflection', id: rid }]
+  }
+  const lines = [...old(R(1), 'win', '2026-10-21T00:00:00.000Z', [{ verdict: 'thin', from: 20 }, 0]),
+    ...old(R(2), 'win', '2026-10-22T00:00:00.000Z', [{ verdict: 'loss', signal: 'loss', from: 20, kid: '0a1b2c3d' }, 1]),
     old(R(3), 'loss', '2026-10-23T00:00:00.000Z')[0]]
   fs.writeFileSync(path.join(h.ev, 'reflections.jsonl'), lines.map((l) => JSON.stringify(l)).join('\n') + '\n')
   const out = path.join(h.out, 'span.json')
@@ -576,10 +587,17 @@ test('span reads the arms end to end: the stamps from the notes, Hands-off from 
   assert.deepEqual([mr.opus.landed, mr.opus.handsOff, mr.fable.landed, mr.fable.handsOff], [3, 2, 3, 3], 'score.py\'s acts, read whole')
   assert.deepEqual(pick(mr, ['verdict', 'from', 'to', 'agreement', 'agreedWith', 'ready', 'item']),
     { verdict: 'win', from: 50, to: 60, agreement: 3, agreedWith: [R(2), R(1)], ready: true, item: null }, 'rollouts.toml\'s 50 over the seed\'s 30')
-  assert.deepEqual([s.arms.roles.lead.fable.landed, s.arms.roles.builder.excluded.none], [6, 6], 'the lead\'s claim in the footing log')
-  assert.deepEqual(s.ceilings, { now: { 'master-review': 50, builder: null, investigator: null, lead: 20 },
+  assert.equal(s.arms.roles.lead, undefined, 'a rollout\'s lead is in no arm: its stamp, its footing pin and the earlier lead lines add nothing')
+  assert.equal(s.arms.roles.builder.excluded.none, 6)
+  assert.deepEqual(s.ceilings, { now: { 'master-review': 50, builder: null, investigator: null },
     land: [{ role: 'master-review', from: 50, to: 60, kid: mr.kid, signal: 'win', agreement: 3 }], revert: [], held: [] })
   assert.ok(s.cannotShow.some((c) => c.startsWith('arms: ')), 'a block that holds a row brings its cannotShow')
+  // an old stamp that does not parse is no longer flagged: nothing reads it
+  fs.writeFileSync(path.join(h.tasks, 'rw.md'), ['---', 'tags: [rollout]', 'status: in_progress', 'protocol_version: 5', 'arms: lead=maybe', '---', '', '# rw', ''].join('\n'))
+  const out2 = path.join(h.out, 'span-2.json')
+  ok(h, ['span', '--tasks-dir', h.tasks, '--config', path.join(h.home, 'rollouts.toml'), '--since', SINCE, '--until', UNTIL, '--out', out2])
+  const s2 = JSON.parse(fs.readFileSync(out2, 'utf8'))
+  assert.deepEqual([s2.flags.filter((f) => f.includes('does not parse')), s2.arms.roles.lead], [[], undefined])
 })
 
 // ---- fresh-review's arms (p46-9, workspaces ADR 0014 d3) ----------------------------------------------------------------

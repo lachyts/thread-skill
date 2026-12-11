@@ -6,35 +6,34 @@ python >= 3.9, stdlib only. skills/reflect/scripts/reflect.py's `span` loads it 
 into span.json as `arms`; reflect.py's `close` writes its `arms` line (line()), `decide` lists each ceiling it holds for
 Lachy, span's `ceilings` reads each ready role and each revertGuard for tune.py (`--ceilings` and `--ceiling-revert`,
 p46-10), and the next span's agreement walk reads the line back. It is pure: its only I/O is loading run_record.py by path (RR:
-verdict_key, arms_key, ARM_ROLES, ARMS_ROLES, ARMS_COUNT_KEYS), as grades.py does. Every vault, ladder and settings read
+verdict_key, arms_key, ARM_ROLES, ARMS_COUNT_KEYS), as grades.py does. Every vault, ladder and settings read
 is span's, passed in as a value or a memoised callable:
 
-    reading(records, since, until, *, read, arm_stamp, lead_stamp, hands_off, escapes, breaches, ceiling,
-            ceiling_error, bounds, bounds_error, earlier, canon, built_in, footing, footing_error) -> block
+    reading(records, since, until, *, read, arm_stamp, hands_off, escapes, breaches, ceiling, ceiling_error, bounds,
+            bounds_error, earlier, canon, built_in) -> block
     holds_row(block) -> bool                line(block, rid, since, until) -> the `arms` line's fields
     review_reading(rounds, *, earlier) -> block (fresh-review's arms, below; span.json's freshReviewArms)
     review_holds_row(block) -> bool         review_line(block, rid, since, until) -> the `review-arms` line's fields
 
 records is span's whole read ({slug: [(ms, n, line)]}, every record's lines in time then file order, a --fold's role-call
 lines included); since and until are ms; read the slugs span read this week (mode read); arm_stamp(task) a task note's
-`arms:` stamp as {role: opus | fable | none}, or None (no key, or one that does not parse: span flags it);
-lead_stamp(rollout) a rollout note's `arms: lead=` arm, or None; hands_off {rollout: {task: acts}}, each read rollout's
-score.json handsOff.tasks (score.py's rule, read whole); escapes the Escape friction items of every span entry, read and
-escapes-only; breaches the (rollout, Guardrail) pairs close counts (a read rollout whose breachCounts is true); ceiling
-each role's resolved Fable ceiling ({role: {percent, ...}}, rollout-settings.py's fable_ceilings(): rollouts.toml's
-fable_ceiling_<role>, else ladder.toml's [share] seed, p46-10; a role with none absent), or None when the ladder or
-rollouts.toml is refused, whose reason is ceiling_error; bounds the [guardrails] bounds (score.py's guardrail_bounds of rollout-settings.py's resolve with no repo; bounds_error
-names a refused settings file, read as the built-ins); earlier the `arms` lines of closed Reflections in file order,
-never this Reflection's own; canon the slug rule every join goes through (escapes.py's _canon); built_in the built-in
-ladder's rung names (ladder.py's BUILT_IN), bottom first; footing the lines of Chorus's footing log (its state dir's
-`stage/footing.jsonl`, docs/footing-log.md there) span read whole and parsed, only those on the lead's words (it may pass
-only the lines that name `the lead`), or None when the log could not be read, whose reason is footing_error (an absent
-log is no lines, never an error).
+`arms:` stamp as {role: opus | fable | none}, or None (no key, or one that does not parse: span flags it); hands_off
+{rollout: {task: acts}}, each read rollout's score.json handsOff.tasks (score.py's rule, read whole); escapes the
+Escape friction items of every span entry, read and escapes-only; breaches the (rollout, Guardrail) pairs close counts
+(a read rollout whose breachCounts is true); ceiling each role's resolved Fable ceiling ({role: {percent, ...}},
+rollout-settings.py's fable_ceilings(): rollouts.toml's fable_ceiling_<role>, else ladder.toml's [share] seed, p46-10; a
+role with none absent), or None when the ladder or rollouts.toml is refused, whose reason is ceiling_error; bounds the
+[guardrails] bounds (score.py's guardrail_bounds of rollout-settings.py's resolve with no repo; bounds_error names a
+refused settings file, read as the built-ins); earlier the `arms` lines of closed Reflections in file order, never this
+Reflection's own; canon the slug rule every join goes through (escapes.py's _canon); built_in the built-in ladder's rung
+names (ladder.py's BUILT_IN), bottom first.
 
-The roles. ARMS_ROLES: the drawn roles (master-review, builder, investigator: run_record's ARM_ROLES) and a rollout's
-lead. A task has a drawn role when its stamp names it or a role-call line of it carries it; a task with neither (begun
-before the draw, or never dispatched) has every drawn role, in no arm. Planning has no arm: it gets a before and after
-(Plans, below), never a comparison.
+The roles. ROLES: the drawn roles (master-review, builder, investigator: run_record's ARM_ROLES). A rollout's lead is in
+no arm since p134-1 (ADR 0079 amended 2026-12-11: every lead is Fable): an older rollout note's `arms: lead=` stamp, a
+`lead` role on an earlier `arms` line and that line's fableCalls.leads count are left unread. A task has a drawn role
+when its stamp names it or a role-call line of it carries it; a task with neither (begun before the draw, or never
+dispatched) has every drawn role, in no arm. Planning has no arm: it gets a before and after (Plans, below), never a
+comparison.
 
 Row units. Each row is placed by its own time and held to [since, until]:
 - a call: a (runId, role) pair of role-call lines (run_record's role-call; a resume keeps its runId, so a pair holds one
@@ -50,9 +49,7 @@ Row units. Each row is placed by its own time and held to [since, until]:
   task's landing rollout), as score.py's hands_off places a landing, never by score.py's landed_from (the latest line).
   It counts when that line is in the window, and a later re-merge, in its own record or another, never counts again;
 - an Escape: the sweep's item (reflect.py's friction), by its evidence date: only items whose inWindow is true (the
-  sweep's Span.in_window over its `at`) are taken. The task's landing never places one. For the lead an Escape is
-  credited to the task's landing rollout (above), never to the item's `rollout`: the sweep credits a task landed in two
-  records to the later one;
+  sweep's Span.in_window over its `at`) are taken. The task's landing never places one;
 - a plan task: a task, by its first slot-taken across every record up to until;
 - a plan rejection: a set-aside with stage plan and reasonClass plan-rejected, by its ts; each line counts once.
 
@@ -61,28 +58,16 @@ Attributes, read wider. They place no row and add nothing to any other window's 
   until (the latest line carrying one; lines of the role with none read `none`). When the two disagree the record
   wins, and flags names the task;
 - a task's exclusion, read from every role-call line of the task up to until, the window's outside included:
-  fableRung on any line leaves it out of every role, the lead's included (a Fable-rung climb runs every role on Fable);
+  fableRung on any line leaves it out of every role (a Fable-rung climb runs every role on Fable);
   else a first-reviewer line (a doubled master review, p52-2, ADR 0081 d2) leaves it out of the master review only, as
   unreachable: that review sat outside the draw, so its stamp is never set against its record; else fellBack on a line
   leaves it out of that line's role only (roles draw on their own: ADR 0079 decision 3);
-- a rollout's lead arm: its note's `arms: lead=` stamp (none without one), and for a `lead=fable` stamp its lead's
-  footing (p46-11, Chorus ADR 0119 § As built: the lead's arm): the rollout's lead sessions are the `session` of every
-  lead-entry line of its record up to until, and its lead is on its Fable arm only when Chorus's footing log, up to until
-  (a line's `at`, epoch seconds), carries under one of those sessions a `fable: the lead` pin (a `dial` line whose `why`
-  is LEAD_PIN, or a claim, a `dial` whose `why` is `claim` and whose `pins.model.why` is LEAD_PIN) and, under none of
-  them, LEAD_FALLBACK (a `dial` on that word, or a claim whose model pin is it). Any other `lead=fable` rollout (it fell
-  back for want of Fable room, or never ran on Fable: `footing.fable` off, his Model pin, a CLI that cannot run Fable, a
-  Codex lead, a lead that ended inside the first open's window, or a log not read, flagged) leaves the lead's comparison
-  as `fellBack` (ADR 0079 d7: a fallen-back task leaves the comparison). A line of another kind (a `turn` carrying the
-  word in its set_by), or under a session that never entered the rollout, adds nothing. A landed task and an Escape are
-  credited to the lead arm of the task's landing rollout, a review and a call to that of the record that holds the line;
 - a landed task's Hands-off: its acts in its landing rollout's score.json `handsOff.tasks` (score.py's rule: no act
   from the run's start to its first merge in the score's window, read whole). A missing score, or one that does not
   list the task, counts in handsOffUnknown, out of the rate;
 - a landed task's tokens: every role-call segment line of the task up to until, all roles, over its whole life (before
-  since included), summed per (runId, role) by run_record's reader rule. roleTokens is the role's own share (null for
-  the lead). A task with a tokensPartial line, or with no role-call line, is left out of tokens and counted in
-  tokensLeftOut;
+  since included), summed per (runId, role) by run_record's reader rule. roleTokens is the role's own share. A task
+  with a tokensPartial line, or with no role-call line, is left out of tokens and counted in tokensLeftOut;
 - a plan task's side and model (Plans, below);
 - plans.toDate: the plan rows over every record's whole life up to until.
 
@@ -91,17 +76,17 @@ landed tasks, as score.py's Quality is read against the week. The week's per100 
 first Slot fell in an earlier week. tokensPerMerge is the whole-life tokens of the arm's landed tasks with tokens read
 over how many there are (tokenTasks): both sides hold the same tasks.
 
-Per role (ARMS_ROLES): `opus` and `fable` each hold landed, handsOff, handsOffUnknown, handsOffRate (handsOff over
+Per role (ROLES): `opus` and `fable` each hold landed, handsOff, handsOffUnknown, handsOffRate (handsOff over
 landed less handsOffUnknown, to 4 places; null at 0), firstApprove, firstChanges, reviewRounds, reviewedTasks, escapes
 (the distinct tasks with an in-window Escape: escapes.py counts a task with any evidence once), escapesPerLanded
 (escapes over landed, to 4 places; null with nothing landed), climbs (summed over the arm's calls; a Fable arm's are
 recorded no-ops, ADR 0079 decision 4), calls, tokens, roleTokens, tokenTasks, tokensLeftOut and tokensPerMerge (to 1
-place; null with no token task). The lead's calls are every role's calls in its rollouts, a doubled master review's
-first reviewer included (no drawn role's stats hold it). `excluded` {fellBack, fableRung, unreachable, none} counts the
-distinct tasks with an in-window row of the role that sit out of both arms. Then verdict,
-signal, direction, from, to, kid, agreement, agreedWith (the agreeing Reflections' ids), held, caution, item, ready,
-breached (the Guardrails read below), revertGuard ({widening, narrowing}: CEILING_RISKS' lines, below, each [] unless
-measured; computed for every role) and rollouts (the read rollouts whose rows fed an arm, sorted).
+place; null with no token task). A doubled master review's first reviewer's calls are in no role's stats (Fable calls
+by kind, below). `excluded` {fellBack, fableRung, unreachable, none} counts the distinct tasks with an in-window row of
+the role that sit out of both arms. Then verdict, signal, direction, from, to, kid, agreement, agreedWith (the
+agreeing Reflections' ids), held, caution, item, ready, breached (the Guardrails read below), revertGuard ({widening,
+narrowing}: CEILING_RISKS' lines, below, each [] unless measured; computed for every role) and rollouts (the read
+rollouts whose rows fed an arm, sorted).
 
 Verdict, on ADR 0037's two headlines alone (declared heuristics: MIN_LANDED 3 per arm, STEP 10 points (run_record's
 CEILING_STEP), AGREE 3 as in ADR 0037 d5), compared exactly (as fractions, never the rounded rates):
@@ -170,16 +155,15 @@ Fable calls by kind: the in-window calls, each counted once, in this order: fabl
 the Fable rung), plans (a planner or plan-judge call that asked fable), each drawn role (a call whose arm is fable),
 other (any other call that asked fable: an integrator on fable, a role on its own [role] model); then firstReviewer (a
 doubled master review's first reviewer, p52-2, ADR 0081 d2, that asked fable off the Fable rung: never `other`, never
-the master review's), and leads (the read rollouts whose lead is on its Fable arm: stamped lead=fable and its footing
-read as above). A call that fell back counts only in fellBack
-{calls, byKind, line}, by the kind it would have counted under (a first reviewer's rerun on the rung under
-firstReviewer); line is FELL_BACK_LINE, written only when calls is above 0.
+the master review's). A call that fell back counts only in fellBack {calls, byKind, line}, by the kind it would have
+counted under (a first reviewer's rerun on the rung under firstReviewer); line is FELL_BACK_LINE, written only when
+calls is above 0.
 
 Rows for the window check (reflect.py's window_flags): tasks[] (landedAt), calls[] (startTime, a UTC Z stamp),
 reviews[] (at), escapes[] (at, with inWindow), planTasks[] (at) and rejections[] (at), the week's rows alone. flags and
 cannotShow are promoted into span's only when the block holds a row. The block holds a row (holds_row) when a role has
 an opus or fable count above 0, a fellBack, fableRung or unreachable exclusion, a Fable call or a fell-back one
-(fableCalls, leads among them), or a non-null split: an empty week, an all-none week and a plans-before-only week hold none, and close
+(fableCalls), or a non-null split: an empty week, an all-none week and a plans-before-only week hold none, and close
 writes no `arms` line for them.
 
 line(): the `arms` line close writes (run_record's arms kind): reflection, since and until; roles, every role, each with
@@ -267,9 +251,8 @@ def _load(name, path):
 
 RR = _load("thread_run_record", os.path.join(SHARED, "run_record.py"))
 
-ROLES = RR.ARMS_ROLES
+ROLES = RR.ARM_ROLES
 ARM_ROLES = RR.ARM_ROLES
-LEAD = "lead"
 ARMS = ("opus", "fable")
 PLAN_ROLES = ("planner", "plan-judge")
 FIRST_REVIEWER = "first-reviewer"   # a doubled master review's first reviewer (p52-2): no drawn role, its own kind
@@ -283,9 +266,6 @@ TOKENS_BOUND_BUILT_IN = 25      # score.py's GUARDRAILS_BUILT_IN value, read whe
 READY_HELD = "agreed by 3 Reflections (ADR 0037 d5): tune.py --ceilings lands it at step 14"
 PLANS_NOTE = "planning has no Opus arm: a before and after, not a comparison"
 FELL_BACK_LINE = "%d Fable call(s) fell back to Opus: another Login with Fable room would have carried them"
-LEAD_PIN = "fable: the lead"            # Chorus's pin word for a lead on its Fable arm (conductor.gear_why(LEAD))
-LEAD_FALLBACK = "no fable room: the lead"   # Chorus's word for a lead that fell back to Opus at xhigh
-CLAIM = "claim"                         # the `stage` dial that binds the pins made before the CLI id was known
 STAT_KEYS = ("landed", "handsOff", "handsOffUnknown", "handsOffRate", "firstApprove", "firstChanges", "reviewRounds",
              "reviewedTasks", "escapes", "escapesPerLanded", "climbs", "calls", "tokens", "roleTokens", "tokenTasks",
              "tokensLeftOut", "tokensPerMerge")
@@ -296,8 +276,6 @@ NOTES = (
     "the same tasks",
 )
 CANNOT_SHOW = (
-    "arms: the lead's own tokens are in no Run record line (the lead's model is Chorus's to record): the lead arm reads "
-    "its tasks' calls and tokens, and whether its lead ran on Fable from Chorus's footing log",
     "arms: whether another Login had Fable room is no Run record line: the fell-back line counts the calls it would have "
     "carried, never the Login that would have",
 )
@@ -458,13 +436,11 @@ def propose(role, o, f, frm, earlier, breaches, bound):
 
 # ---- the reading ------------------------------------------------------------------------------------------------------
 
-def reading(records, since, until, *, read=(), arm_stamp=None, lead_stamp=None, hands_off=None, escapes=(),
-            breaches=(), ceiling=None, ceiling_error=None, bounds=None, bounds_error=None, earlier=(), canon=None,
-            built_in=(), footing=None, footing_error=None):
+def reading(records, since, until, *, read=(), arm_stamp=None, hands_off=None, escapes=(), breaches=(), ceiling=None,
+            ceiling_error=None, bounds=None, bounds_error=None, earlier=(), canon=None, built_in=()):
     """The arms block (the docstring's Output) over span's records and the values span passes in."""
     canon = canon or _lower
     arm_stamp = arm_stamp or (lambda _t: None)
-    lead_stamp = lead_stamp or (lambda _r: None)
     hands_off = hands_off or {}
     read = set(read)
     flags = []
@@ -472,26 +448,17 @@ def reading(records, since, until, *, read=(), arm_stamp=None, lead_stamp=None, 
         flags.append("arms: no Fable ceiling is read (%s)" % ceiling_error)
     if bounds_error:
         flags.append("arms: rollout-settings refused (%s): the built-in Guardrail bounds are read" % bounds_error)
-    if footing is None and footing_error:
-        flags.append("arms: Chorus's footing log is not read (%s): every lead=fable rollout leaves the lead's comparison"
-                     % footing_error)
     bound = (bounds or {}).get(TOKENS_BOUND, TOKENS_BOUND_BUILT_IN)
     if isinstance(bound, bool) or not isinstance(bound, (int, float)):
         bound = TOKENS_BOUND_BUILT_IN
 
     # one pass over every record up to until: role-call by its startTime, everything else by its ts
     calls, merges, first_slot, verdicts, rejections, segs_seen = {}, {}, {}, {}, [], set()
-    lead_sessions = {}   # rollout -> the sessions its lead-entry lines name up to until
     for slug in sorted(records):
         for t, n, d in records[slug]:
             if not isinstance(d, dict):
                 continue
             kind, task = d.get("kind"), d.get("task")
-            if kind == "lead-entry":
-                sid = d.get("session")
-                if t <= until and isinstance(sid, str) and sid:
-                    lead_sessions.setdefault(slug, set()).add(sid)
-                continue
             if not isinstance(task, str) or not task:
                 continue
             key = canon(task)
@@ -559,47 +526,13 @@ def reading(records, since, until, *, read=(), arm_stamp=None, lead_stamp=None, 
         arm_memo[(task, role)] = arm
         return arm
 
-    pinned, fell_back_leads = set(), set()   # the sessions with a LEAD_PIN, and with a LEAD_FALLBACK, up to until
-    for d in footing or ():
-        if not isinstance(d, dict) or d.get("kind") != "dial":
-            continue
-        sid, at = d.get("session"), d.get("at")
-        if not isinstance(sid, str) or not sid or isinstance(at, bool) or not isinstance(at, (int, float)) \
-                or at * 1000 > until:
-            continue
-        why = d.get("why")
-        if why == CLAIM:
-            pins = d.get("pins")
-            model = pins.get("model") if isinstance(pins, dict) else None
-            why = model.get("why") if isinstance(model, dict) else None
-        if why == LEAD_PIN:
-            pinned.add(sid)
-        elif why == LEAD_FALLBACK:
-            fell_back_leads.add(sid)
-
-    lead_memo = {}
-
-    def lead_arm(rollout):
-        """The rollout's lead arm: its stamp, or fellBack for a lead=fable one whose lead is not on its Fable arm."""
-        if rollout is None:
-            return "none"
-        if rollout not in lead_memo:
-            a = lead_stamp(rollout)
-            a = a if a in ARMS else "none"
-            if a == "fable":
-                mine = lead_sessions.get(rollout, set())
-                if not (mine & pinned) or mine & fell_back_leads:
-                    a = "fellBack"
-            lead_memo[rollout] = a
-        return lead_memo[rollout]
-
     def exclusion(task, role):
         mine = lines_of.get(task, [])
         if any(d.get("fableRung") is True for d in mine):
             return "fableRung"
         if role == "master-review" and any(d.get("role") == FIRST_REVIEWER for d in mine):
             return "unreachable"
-        if role != LEAD and any(d.get("fellBack") is True and d.get("role") == role for d in mine):
+        if any(d.get("fellBack") is True and d.get("role") == role for d in mine):
             return "fellBack"
         return None
 
@@ -609,19 +542,16 @@ def reading(records, since, until, *, read=(), arm_stamp=None, lead_stamp=None, 
     excluded = {r: {k: set() for k in RR.ARMS_EXCLUDED} for r in ROLES}
     fed = {r: set() for r in ROLES}
 
-    def place(role, task, rollout):
-        """The arm a row of `task` feeds under `role` (rollout: the lead's), or None: out of both arms (counted in
-        excluded) or not a row of the role at all."""
-        if role != LEAD and role not in roles_of(task):
+    def place(role, task):
+        """The arm a row of `task` feeds under `role`, or None: out of both arms (counted in excluded) or not a row of
+        the role at all."""
+        if role not in roles_of(task):
             return None
         why = exclusion(task, role)
         if why:
             excluded[role][why].add(task)
             return None
-        arm = lead_arm(rollout) if role == LEAD else arm_of(task, role)
-        if arm == "fellBack":
-            excluded[role]["fellBack"].add(task)
-            return None
+        arm = arm_of(task, role)
         if arm not in ARMS:
             excluded[role]["none"].add(task)
             return None
@@ -649,10 +579,8 @@ def reading(records, since, until, *, read=(), arm_stamp=None, lead_stamp=None, 
         row = {"task": task, "rollout": slug, "landedAt": _fmt(t), "handsOff": hands,
                "tokens": tok[0] if tok else None, "arms": {}}
         for role in ROLES:
-            arm = place(role, task, slug)
-            row["arms"][role] = arm if arm else (exclusion(task, role) or
-                                                 (("fellBack" if lead_arm(slug) == "fellBack" else "none") if role == LEAD
-                                                  else "none" if role in roles_of(task) else None))
+            arm = place(role, task)
+            row["arms"][role] = arm if arm else (exclusion(task, role) or ("none" if role in roles_of(task) else None))
             if arm is None:
                 continue
             s = stats[role][arm]
@@ -698,15 +626,12 @@ def reading(records, since, until, *, read=(), arm_stamp=None, lead_stamp=None, 
         call_rows.append({"runId": run, "role": role, "task": c["task"], "rollout": c["rollout"], "startTime": _fmt(st),
                           "model": model, "arm": arm if arm in ARMS else None, "climbs": climbs, "fellBack": fell_back,
                           "fableRung": rung, "fable": kind})
-        for r in ROLES:
-            if r != LEAD and r != role:
-                continue
-            a = place(r, c["task"], c["rollout"] if r == LEAD else None)
-            if a is None:
-                continue
-            stats[r][a]["calls"] += 1
-            stats[r][a]["climbs"] += climbs
-            fed[r].add(c["rollout"])
+        if role in ROLES:
+            a = place(role, c["task"])
+            if a is not None:
+                stats[role][a]["calls"] += 1
+                stats[role][a]["climbs"] += climbs
+                fed[role].add(c["rollout"])
 
     # reviews: deduped up to until, in the window by ts; a task's first verdict is its earliest round-1 line up to until,
     # counted only when that line is in the window
@@ -719,7 +644,7 @@ def reading(records, since, until, *, read=(), arm_stamp=None, lead_stamp=None, 
         review_rows.append({"task": task, "rollout": slug, "round": d.get("round"), "verdict": d.get("verdict"),
                             "at": _fmt(t)})
         for r in ROLES:
-            a = place(r, task, slug)
+            a = place(r, task)
             if a is None:
                 continue
             stats[r][a]["reviewRounds"] += 1
@@ -729,11 +654,11 @@ def reading(records, since, until, *, read=(), arm_stamp=None, lead_stamp=None, 
         if not since <= t <= until:
             continue
         for r in ROLES:
-            a = place(r, task, slug)
+            a = place(r, task)
             if a is not None and v in ("approve", "changes"):
                 stats[r][a]["firstApprove" if v == "approve" else "firstChanges"] += 1
 
-    # Escapes: the sweep's in-window items; the lead's credited to the task's landing rollout
+    # Escapes: the sweep's in-window items, each with the task's landing rollout
     escape_rows = []
     for x in escapes or ():
         if not isinstance(x, dict) or x.get("kind") != "escape" or x.get("inWindow") is not True:
@@ -743,7 +668,7 @@ def reading(records, since, until, *, read=(), arm_stamp=None, lead_stamp=None, 
         escape_rows.append({"task": task, "rollout": landing, "source": x.get("source"), "at": x.get("at"),
                             "inWindow": True})
         for r in ROLES:
-            a = place(r, task, landing)
+            a = place(r, task)
             if a is None:
                 continue
             escaped[r][a].add(task)
@@ -767,8 +692,6 @@ def reading(records, since, until, *, read=(), arm_stamp=None, lead_stamp=None, 
             out["handsOffRate"] = _rate(s["handsOff"], s["landed"] - s["handsOffUnknown"], 4)
             out["escapesPerLanded"] = _rate(s["escapes"], s["landed"], 4)
             out["tokensPerMerge"] = _rate(s["tokens"], s["tokenTasks"], 1)
-            if r == LEAD:
-                out["roleTokens"] = None
             arms[a] = out
         prop = propose(r, stats[r]["opus"], stats[r]["fable"], pct.get(r), earlier, breaches, bound)
         roles_out[r] = dict({"opus": arms["opus"], "fable": arms["fable"],
@@ -781,11 +704,9 @@ def reading(records, since, until, *, read=(), arm_stamp=None, lead_stamp=None, 
     flags.extend(plan_flags)
     for line in disagree:
         flags.append("arms: a stamp the record overrides: %s" % line)
-    leads = sum(1 for x in sorted(read) if lead_arm(x) == "fable")
-    fable_out = dict(fable_calls, leads=leads)
     fell_n = sum(fell.values())
     return {
-        "roles": roles_out, "plans": plans, "fableCalls": fable_out,
+        "roles": roles_out, "plans": plans, "fableCalls": dict(fable_calls),
         "fellBack": {"calls": fell_n, "byKind": fell, "line": FELL_BACK_LINE % fell_n if fell_n else None},
         "tasks": task_rows, "calls": call_rows, "reviews": review_rows, "escapes": escape_rows,
         "planTasks": plan_rows, "rejections": rejection_rows, "notes": list(NOTES), "bound": bound,
