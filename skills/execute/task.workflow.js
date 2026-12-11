@@ -179,6 +179,17 @@ export const meta = {
 //                                    //   call, and a replayed implementer/reviser stop for gates now all
 //                                    //   approved gets a continuation per gate not yet passed there,
 //                                    //   SIGNED_GATES_RESUME).
+//       planSeed        : object,    // optional (p65-2); the plan a plan-gated task call had passed before a
+//                                    //   dispatch died: { plan, planRoundsUsed, climbed, bounces: [{ gateBounce,
+//                                    //   judged }], unreachable: { plan, judge }, from }, plan-seed.py's `seed`
+//                                    //   over the run's journal. The lead adds it only on a resume of a plan-gated
+//                                    //   task call (execute § 4.5 *Lost call*, § 3.7's signed-gate resume), and the
+//                                    //   call's args carry it from then on. No plan-gate agent runs: seededPlan
+//                                    //   settles the seed's plan as the approval did, replays the plan stage's climb
+//                                    //   (climbed, and each bounce gateBounceOf would not take), then implement
+//                                    //   runs. Absent ⇒ every prompt, opt and row byte-identical. Refused before any
+//                                    //   dispatch (taskPlanSeedError, argsRefused) when malformed, with
+//                                    //   task.resume, without planGate, or in mode 'integrate'.
 //       resume          : object,    // optional (p12-6); the SEEDED REVISE after an Integration rejection:
 //                                    //   { stage: 'revise', prUrl, branch, worktreePath, reviewHistory,
 //                                    //   reviewRoundsUsed }. No plan (p47-17): the reviser reads the task
@@ -1197,7 +1208,8 @@ function bounceNote(round, verdict, already, gates) {
 
 // The signed-gate continuation (p12-14, execute § 3.7). After `approve-gates`, the lead resumes the
 // gate-pending call with resumeFromRunId and task.approvedGates added, so every agent() up to the stop
-// replays from cache — the stopped implementer or reviser included, with its cached
+// replays from cache, up to the first dispatch that died; a plan that had passed rides in as task.planSeed
+// (p65-2, seededPlan) — the stopped implementer or reviser included, with its cached
 // { blocked: true, gatedInputs: [G] }. Every G is now approved, so that block is neither a gate stop nor
 // hardness (a gate stop never climbs, §3.7): the stopped prompt is re-dispatched, on the same rung (its
 // model and effort), schema and phase, with this STATIC block appended. It carries no gate text, so
@@ -2696,6 +2708,45 @@ function taskUnreachableError(v) {
   return `must be true or false, or left out, got ${refusedEcho(v)}`
 }
 
+// args.task.planSeed (p65-2): '' when absent (undefined), else why not, in this order: any seed in mode 'integrate'; not
+// one object (null included); a task call that is not plan-gated; a seeded revise (task.resume); an unknown key; then
+// each field's shape, plan-seed.py's `seed` as it prints it. A bad value is a lead bug, refused before any dispatch
+// (argsRefused). No reason echoes the plan text (plan, a bounce's judged), and every other echo is refusedEcho's, so the
+// refusal stays one short line.
+const PLAN_SEED_KEYS = ['plan', 'planRoundsUsed', 'climbed', 'bounces', 'unreachable', 'from']
+// plan-seed.py's BOUNCES_MAX.
+const PLAN_SEED_BOUNCES_MAX = 8
+// A Workflow runId with no `..` (reconcile-rollout.py BIND_RUN_ID_RE, which plan-seed.py checks its --run-id against).
+const PLAN_SEED_RUN_ID = /^wf_[A-Za-z0-9][A-Za-z0-9_.-]*$/
+function taskPlanSeedError(task, mode) {
+  const s = task.planSeed
+  if (s === undefined) return ''
+  if (mode === 'integrate') return "only in a task call, never mode 'integrate'"
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return `must be one object { ${PLAN_SEED_KEYS.join(', ')} }, got ${refusedEcho(s)}`
+  if (task.planGate !== true) return 'only on a plan-gated task call (task.planGate true)'
+  if (task.resume !== undefined) return 'never with task.resume (a seeded revise takes no plan)'
+  const unknown = Object.keys(s).find((k) => !PLAN_SEED_KEYS.includes(k))
+  if (unknown !== undefined) return `unknown key ${refusedEcho(unknown)} (known: ${PLAN_SEED_KEYS.join(', ')})`
+  if (typeof s.plan !== 'string' || !s.plan.trim()) return `plan must be a non-empty string, got ${typeof s.plan === 'string' ? 'a blank string' : s.plan === null ? 'null' : typeof s.plan}`
+  if (!Number.isInteger(s.planRoundsUsed) || s.planRoundsUsed < 1) return `planRoundsUsed must be an integer >= 1, got ${refusedEcho(s.planRoundsUsed)}`
+  if (typeof s.climbed !== 'boolean') return `climbed must be true or false, got ${refusedEcho(s.climbed)}`
+  const b = s.bounces
+  const bounceOk = (x) => !!x && typeof x === 'object' && !Array.isArray(x) && Object.keys(x).every((k) => k === 'gateBounce' || k === 'judged') &&
+    Array.isArray(x.gateBounce) && x.gateBounce.length > 0 && x.gateBounce.every((g) => typeof g === 'string') && typeof x.judged === 'string'
+  if (!Array.isArray(b) || b.length > PLAN_SEED_BOUNCES_MAX || !b.every(bounceOk)) {
+    return `bounces must be an array of at most ${PLAN_SEED_BOUNCES_MAX} { gateBounce: a non-empty array of strings, judged: the plan text it judged }, got ` +
+      (!Array.isArray(b) ? (b === null ? 'null' : typeof b) : b.length > PLAN_SEED_BOUNCES_MAX ? `${b.length} entries` : `a bad entry at ${b.findIndex((x) => !bounceOk(x))}`)
+  }
+  const u = s.unreachable
+  if (!u || typeof u !== 'object' || Array.isArray(u) || Object.keys(u).length !== 2 || typeof u.plan !== 'boolean' || typeof u.judge !== 'boolean') {
+    return `unreachable must be exactly { plan: true|false, judge: true|false }, got ${refusedEcho(u)}`
+  }
+  if (typeof s.from !== 'string' || !PLAN_SEED_RUN_ID.test(s.from) || s.from.includes('..')) {
+    return `from must be the Workflow runId the seed was read from (wf_[A-Za-z0-9][A-Za-z0-9_.-]*, no ..), got ${refusedEcho(s.from)}`
+  }
+  return ''
+}
+
 // args.unreachablePaths (p52-1, ADR 0081 d1): '' when absent (or null) or usable, else why not. The repo's
 // `unreachable_paths` exactly as rollout-settings.py resolves it: an array of at most UNREACHABLE_GLOBS_MAX globs, each
 // one unreachableGlobProblem passes (rollout-settings.py's glob_problem, ported), none twice. A bad value is a lead bug,
@@ -2981,6 +3032,14 @@ function integrationRungOf(L) {
 // own death is an allowance block (ALLOWANCE_DIAGNOSIS: the Login's general allowance is likely spent too); a redirected
 // dispatch that dies is the plain transient block, most likely a connection drop. Nothing locks: it is never plan
 // feedback and never a stop.
+//
+// A dead dispatch ends a resume's replay (p65-2). The Workflow cache is positional: on a resume the longest unchanged
+// prefix of a call's agent() calls returns cached results, and the first edited, new, failed or never-started call and
+// everything after it runs live. Each attempt is a call of its own (a key hashes the prompt, the opts and the call's
+// occurrence count), so a death, runAgent's in-run retry of it included, sits in the prefix as a failed call, and a
+// Fable planner that died and was redone on Opus leaves every later agent, the approving plan judge included, to run
+// again. So the lead reads a plan that had passed out of the run's journal (plan-seed.py) and resumes with it as
+// task.planSeed: seededPlan settles it, no plan-gate agent runs again, and the call goes on at implement.
 const TRANSIENT_DIAGNOSIS =
   'transient infrastructure failure — the agent process died mid-run on a terminal API/connection error ' +
   '(e.g. "Connection closed mid-response"), NOT a task-authored blocker. Re-dispatch cleanly: the worktree ' +
@@ -3245,6 +3304,47 @@ function reviewBudgetBlock(prev, diag) {
 
 // ---- The three convergence layers -------------------------------------------
 
+// The plan stage's approve path on `plan` (the plan-stage result it settles: { plan, unreachable }), at round `at`:
+// the judge's approve, a gates-only bounce it overrides (ADR 0038, with `note` added to the gate-pending diagnosis),
+// or a plan seed (p65-2, seededPlan, which passes the approving verdict's unreachable as `verdict`). planLoop's settle
+// until p65-2 moved it here, its body unchanged: planLoop's shim reads its current plan at call time.
+function settlePlan(task, st, plan, at, note, verdict) {
+  // p52-1 (ADR 0081 d1): the approved plan's declaration and the approving judge's own reading of its files.
+  st.unreachable.planned = true
+  if (plan.unreachable === true) st.unreachable.plan = true
+  if (verdict && verdict.unreachable === true) st.unreachable.judge = true
+  // Gated inputs (ADR 0008): a declared gate always pauses for a human — regardless of
+  // plan_approval config or continuous mode. Gates already approved on the note
+  // (task.approvedGates) are skipped, so re-dispatches never re-ask those exact gates.
+  // Only a top-level item that starts with its kind is a gate (p59-2): a kindless one an
+  // approval signs is that signed gate; any other is commentary beside an exact "None",
+  // else the declaration fails closed below.
+  const gated = gatedOf(readGatedInputs(plan.plan), task.approvedGates)
+  const declared = gated.declared
+  if (declared === null) {
+    // The judge approved a plan WITHOUT the required section, or with a section carrying no
+    // parseable declaration — no list items, no "None" (its checklist forbids both, ADR 0013),
+    // or a top-level bullet that names no gate kind with no exact "None" beside it (p59-2).
+    // Fail closed — but to plan-blocked, not gate-pending: there is nothing concrete for a
+    // human to sign, and a re-plan under the current prompt self-heals with a declaration.
+    return {
+      task, blocked: true, status: 'plan-blocked', planRoundsUsed: at,
+      blockerDiagnosis: gated.stray.length ? strayGateDiagnosis(gated.stray) : 'plan was approved without a parseable "### Gated inputs" section — gates must be markdown bullets ("- spend/credential/irreversible: …") or exactly "None" (fail-closed, ADR 0008) — re-plan and declare each gate as a bullet or an explicit "None"',
+    }
+  }
+  if (gated.dropped.length) {
+    log(`plan-gate:${task.slug}: ${gated.dropped.length} bullet(s) under "### Gated inputs" name no gate kind beside an exact "None" — read as commentary, never a gate (ADR 0013)`)
+  }
+  const gates = unapprovedGates(declared, task.approvedGates)
+  if (gates.length) {
+    return {
+      task, blocked: true, status: 'gate-pending', gatedInputs: gates,
+      planRoundsUsed: at, blockerDiagnosis: gateDiagnosis(gates) + note,
+    }
+  }
+  return { task, blocked: false, plan: plan.plan, planRoundsUsed: at }
+}
+
 async function planLoop(task, st, a) {
   // Entry guard BEFORE the planner dispatch: an unusable budget must never reach implement() as "no gate".
   const badBudget = roundBudgetDiagnosis(task, ['maxPlanRounds'])
@@ -3284,43 +3384,8 @@ async function planLoop(task, st, a) {
   // A gates-only bounce (ADR 0038) has been sent back once in this call: the next one takes the approve path.
   let gateBounced = false
   // The approve path, on the current plan: the judge's approve, or a gates-only bounce it overrides (ADR 0038, with
-  // `note` added to the gate-pending diagnosis).
-  const settle = (at, note, verdict) => {
-    // p52-1 (ADR 0081 d1): the approved plan's declaration and the approving judge's own reading of its files.
-    st.unreachable.planned = true
-    if (plan.unreachable === true) st.unreachable.plan = true
-    if (verdict && verdict.unreachable === true) st.unreachable.judge = true
-    // Gated inputs (ADR 0008): a declared gate always pauses for a human — regardless of
-    // plan_approval config or continuous mode. Gates already approved on the note
-    // (task.approvedGates) are skipped, so re-dispatches never re-ask those exact gates.
-    // Only a top-level item that starts with its kind is a gate (p59-2): a kindless one an
-    // approval signs is that signed gate; any other is commentary beside an exact "None",
-    // else the declaration fails closed below.
-    const gated = gatedOf(readGatedInputs(plan.plan), task.approvedGates)
-    const declared = gated.declared
-    if (declared === null) {
-      // The judge approved a plan WITHOUT the required section, or with a section carrying no
-      // parseable declaration — no list items, no "None" (its checklist forbids both, ADR 0013),
-      // or a top-level bullet that names no gate kind with no exact "None" beside it (p59-2).
-      // Fail closed — but to plan-blocked, not gate-pending: there is nothing concrete for a
-      // human to sign, and a re-plan under the current prompt self-heals with a declaration.
-      return {
-        task, blocked: true, status: 'plan-blocked', planRoundsUsed: at,
-        blockerDiagnosis: gated.stray.length ? strayGateDiagnosis(gated.stray) : 'plan was approved without a parseable "### Gated inputs" section — gates must be markdown bullets ("- spend/credential/irreversible: …") or exactly "None" (fail-closed, ADR 0008) — re-plan and declare each gate as a bullet or an explicit "None"',
-      }
-    }
-    if (gated.dropped.length) {
-      log(`plan-gate:${task.slug}: ${gated.dropped.length} bullet(s) under "### Gated inputs" name no gate kind beside an exact "None" — read as commentary, never a gate (ADR 0013)`)
-    }
-    const gates = unapprovedGates(declared, task.approvedGates)
-    if (gates.length) {
-      return {
-        task, blocked: true, status: 'gate-pending', gatedInputs: gates,
-        planRoundsUsed: at, blockerDiagnosis: gateDiagnosis(gates) + note,
-      }
-    }
-    return { task, blocked: false, plan: plan.plan, planRoundsUsed: at }
-  }
+  // `note` added to the gate-pending diagnosis). Each call passes settlePlan the plan current at that call.
+  const settle = (at, note, verdict) => settlePlan(task, st, plan, at, note, verdict)
   while (round <= task.maxPlanRounds) {
     const verdict = await runAgent(planJudgePrompt(task, plan.plan, a), {
       label: `plan-judge:${task.slug} r${round}`, phase: 'Plan-gate', schema: pricerOf(a) ? PLAN_JUDGE_PRICED : PLAN_JUDGE, ...runOn(st, 'plan-judge'),
@@ -3391,6 +3456,23 @@ async function planLoop(task, st, a) {
     task, blocked: true, status: 'plan-blocked', planRoundsUsed: round - 1,
     blockerDiagnosis: `plan round budget exhausted without a verdict (max_plan_rounds = ${String(task.maxPlanRounds)}) — fail-closed, ADR 0008`,
   }
+}
+
+// The plan seed (p65-2, the dispatch-resilience section above): a resume of a plan-gated task call whose plan had
+// passed before a dispatch died carries that plan as task.planSeed (plan-seed.py's `seed`, validated before any
+// dispatch by taskPlanSeedError), and no planner or plan judge runs again. planLoop's entry guard first; then the plan
+// stage's climb, replayed: `climbed` (a first-pass retry or a `changes` naming no gate), or a bounce this call's own
+// gateBounceOf would not take (no usable gatePricer, or a gate the plan it judged lacks), each climbs exactly as planLoop
+// did (escalate, once per stage). Then the approval itself, settled on the seeded plan as the judge's approve settled
+// it: its gates against task.approvedGates, its marks of an Unreachable surface.
+function seededPlan(task, st, a, seed) {
+  const badBudget = roundBudgetDiagnosis(task, ['maxPlanRounds'])
+  if (badBudget) return { task, blocked: true, status: 'plan-blocked', blockerDiagnosis: badBudget, planRoundsUsed: 0 }
+  log(`plan seed: ${task.slug} — the plan approved at round ${seed.planRoundsUsed} in run ${seed.from}, read from its journal; no planner or plan judge runs again (p65-2)`)
+  if (seed.climbed || seed.bounces.some((b) => !gateBounceOf(a, { verdict: 'changes', gateBounce: b.gateBounce }, kindedGates(b.judged)))) {
+    escalate(st, task.slug, 'plan')
+  }
+  return settlePlan(task, st, { plan: seed.plan, unreachable: seed.unreachable.plan }, seed.planRoundsUsed, '', { unreachable: seed.unreachable.judge })
 }
 
 async function implement(task, st, prev, a) {
@@ -3662,7 +3744,7 @@ async function converge(task, a, st = rungState(task, a)) {
     // R.plan is never read.
     return wrap({ ...(await reviewLoop(task, st, pr, a, '', { history: R.reviewHistory, roundsUsed: R.reviewRoundsUsed })), plan: null })
   }
-  const planned = task.planGate ? await planLoop(task, st, a) : { task, plan: null, blocked: false }
+  const planned = task.planGate ? await (task.planSeed ? seededPlan(task, st, a, task.planSeed) : planLoop(task, st, a)) : { task, plan: null, blocked: false }
   const impl = await implement(task, st, planned, a)
   // The approved plan rides into the review loop for the step-back round's reference ('' when the
   // task was not plan-gated — the step-back licence then runs against the brief alone).
@@ -4819,6 +4901,11 @@ if (mode === 'task' && a.task.resume !== undefined) {
   const bad = resumeArgsError(a)
   if (bad) throw argsRefused('args.task.resume: ' + bad)
 }
+// args.task.planSeed (p65-2): the plan a resumed plan-gated task call had passed, read from its run's journal. A malformed
+// one, one on a call that is not plan-gated, on a seeded revise or in mode 'integrate' is a lead bug, refused before any
+// dispatch.
+const badSeed = taskPlanSeedError(a.task, mode)
+if (badSeed) throw argsRefused('args.task.planSeed: ' + badSeed)
 
 if (mode === 'integrate') {
   log(`integrate: ${a.rolloutSlug} — ${a.task.slug} (${a.task.scope})`)

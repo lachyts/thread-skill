@@ -135,7 +135,7 @@ skills/_shared/scripts/run_record.py SMOKE tests/run-record.test.mjs tests/contr
 skills/execute/scripts/verify-slot.py SMOKE tests/verify-slot.test.sh tests/verify-slot-wait.test.sh tests/contracts/verify-slot-hermetic.test.mjs
 skills/_shared/scripts/rollout-settings.py SMOKE tests/rollout-settings.test.mjs tests/rollout-settings-declare.test.mjs
 skills/execute/scripts/reconcile-rollout.py HUB skills/execute/tests/reconcile-rollout*.test.sh skills/execute/tests/integration-inputs.test.sh skills/execute/tests/note-save.test.sh
-skills/execute/scripts/reconcile-rollout.py HUB skills/execute/tests/prompt-invariants.test.mjs skills/execute/tests/room-stop.test.mjs skills/execute/tests/task-engine.test.mjs
+skills/execute/scripts/reconcile-rollout.py HUB skills/execute/tests/prompt-invariants.test.mjs skills/execute/tests/room-stop.test.mjs skills/execute/tests/task-engine.test.mjs skills/execute/tests/plan-seed.test.mjs
 skills/execute/scripts/reconcile-rollout.py HUB tests/contracts/approved-queue.test.mjs tests/contracts/away-state.test.mjs tests/contracts/cap-promise.test.mjs tests/contracts/capacity-state.test.mjs
 skills/execute/scripts/reconcile-rollout.py HUB tests/contracts/engine-snapshot.test.mjs tests/contracts/execute-args-refusal.test.mjs tests/contracts/execute-legs.test.mjs
 skills/execute/scripts/reconcile-rollout.py HUB tests/contracts/execute-needs-you.test.mjs tests/contracts/execute-phase-close.test.mjs tests/contracts/execute-queue.test.mjs
@@ -205,7 +205,7 @@ skills/execute/scripts/verify-slot.py HUB skills/execute/tests/reconcile-rollout
 skills/execute/scripts/verify-slot.py HUB skills/execute/tests/task-engine.test.mjs tests/background-job.test.mjs tests/contracts/cap-promise.test.mjs tests/contracts/execute-args-refusal.test.mjs
 skills/execute/scripts/verify-slot.py HUB tests/contracts/execute-legs.test.mjs tests/contracts/execute-queue.test.mjs tests/contracts/note-overlap-opener.test.mjs
 skills/execute/scripts/verify-slot.py HUB tests/contracts/run-record-hermetic.test.mjs tests/contracts/run-record-writers.test.mjs tests/contracts/security-check.test.mjs
-skills/execute/scripts/verify-slot.py HUB tests/merge-settings.test.sh skills/execute/tests/unreachable-surface.test.mjs
+skills/execute/scripts/verify-slot.py HUB tests/merge-settings.test.sh skills/execute/tests/unreachable-surface.test.mjs skills/execute/tests/plan-seed.test.mjs
 skills/execute/scripts/verify-slot.py HUB tests/contracts/status-repair-queue.test.mjs tests/contracts/verify-slot-hermetic.test.mjs tests/default-branch.test.mjs tests/default-branch.test.sh
 skills/execute/scripts/verify-slot.py HUB tests/engine-ladder.test.mjs tests/fast-tier-wiring.test.mjs tests/fast-tier.test.sh tests/gated-inputs.test.mjs tests/git-env-scrub.test.mjs
 skills/execute/scripts/verify-slot.py HUB tests/git-env-scrub.test.sh tests/integration-marker-roundtrip.test.mjs tests/integration-tree.test.sh tests/ladder.test.mjs tests/lead-integrate.test.sh
