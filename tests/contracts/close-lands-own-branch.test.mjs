@@ -508,13 +508,14 @@ test('R5 resumes a pending round: its checker dispatched once by close, its dirt
 
 // ---- A decision record's single round (ADR 0065 d9, p66-3) ------------------------------------------------------------
 // land.sh holds the path test and tests/land.test.sh case 82 runs close's command for it; these pin the prose around it.
-const DR_CMD = 'git -C "$top" diff --name-only -z --no-renames origin/<default>...HEAD | xargs -0 bash "${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/land.sh" --decision-record --'
-
 test('a decision record\'s round: one round, read as the budget\'s while land.sh\'s path test holds', () => {
   const rule = lineOf(STOP(), /^- \*\*A decision record's round\.\*\*/)
   assertHas(rule, "A decision record's round", [
-    '`' + DR_CMD + '`', 'whatever its `round:`', 'close asks it and never judges a path itself',
+    'whatever its `round:`', 'close asks it and never judges a path itself',
     'Only the one line `decision-record` qualifies the round; any other output, or none, leaves it an ordinary round, read by its `round:`.',
+    // recorded `next`, a resume would reach Queue with the corrections still uncommitted, and land.sh queues that
+    'in loop steps 6, 7 (a Verify re-run over its uncommitted corrections is recorded `--then budget`, never `next`) and 8,',
+    "**Resume**'s R2 (that record's `budget` route), R6, R7 and R9",
     // a CI fix on such a branch is no correction, and fresh-review refuses an Overtime round before round 3
     'So an unconfirmed one is followed by the next round, and so is a `ci failed`, or a red Verify run once the corrections are committed, with its cause in `<B>`: that fix is no correction, and never an Overtime review round',
     // a committed reproduction file would fail the path test and end the landing stuck (land.test.sh case 82 b1)
@@ -526,9 +527,12 @@ test('a decision record\'s round: one round, read as the budget\'s while land.sh
   assert.equal(count(text(), '--decision-record --'), 1, "close's command for the path test must occur exactly once")
   assertHas(lineOf(SEC(), /^4\. \*\*Read the doc\.\*\*/), 'loop step 4', ['A doc that also says `chain: decision-record` is put to the path test now'])
   assertHas(lineOf(SEC(), /^6\. \*\*Fix\.\*\*/), 'loop step 6', [
-    "On a decision record's round that qualifies, this step runs as on the budget's round: the corrections are committed only once their reproductions and step 7 both pass, each with its `Fixes-finding:` trailer, and the doc is consumed `--outcome queue`, never `next`",
+    "On a decision record's round that qualifies, this step runs as on the budget's round: the corrections are committed only once their reproductions and step 7 both pass, each with its `Fixes-finding:` trailer and no reproduction file, and the doc is consumed `--outcome queue`, never `next`",
     'When the path test no longer passes just before the consume, the outcome is `next`.'])
-  assertHas(lineOf(SEC(), /^8\. \*\*Next\.\*\*/), 'loop step 8', ["A decision record's round that qualifies ends here as the budget's does: its corrections go to **Queue** with `budget='1'`, and no next round runs."])
+  assertHas(lineOf(SEC(), /^7\. \*\*Verify\.\*\*/), 'loop step 7', ["`budget` (the uncommitted fixes of the budget's, a qualifying decision record's or an Overtime round, then committed)"])
+  // the `ci failed` route and R7 reach step 8 for the next round, and land.sh takes no CI fix as a correction
+  assertHas(lineOf(SEC(), /^8\. \*\*Next\.\*\*/), 'loop step 8', [
+    "A decision record's round that qualifies ends here as the budget's does: its corrections go to **Queue** with `budget='1'`, and no next round runs. That holds for its corrections alone: a `ci failed` fix, or a Verify fix made with no correction left uncommitted, still goes to the next round, from step 1 (§ The stop rule, **A decision record's round**)."])
   assertHas(lineOf(SEC(), /^\*\*A clean round\*\*/), '§ A clean round', ["A decision record's round that qualifies, with no blocking finding, is clean at any count, as the budget's round is."])
   assertHas(QUEUE(), '**Queue.**', ["Every queue after a decision record's round that qualifies sets `budget='1'` too, corrections or none, with `--reviewed` at that round's `head:`."])
   // land.sh reads no open finding, so R9 must never reach Queue with the claim still wrong

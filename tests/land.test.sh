@@ -1139,7 +1139,6 @@ bdoc() {
 fdone() { docsdelete; H=$(tip); }
 # nofix <subjects>: the line for a commit whose trailer names no blocking row of the budget round.
 nofix() { printf '%s\n' "stuck: commits after $(h7 "$R") name no blocking finding of the budget round (Fixes-finding: #<n>): $1"; }
-FROW='| 1 | none | pre-existing | — | — | filed |'
 
 shard_5() {
 echo "== 42. own branch: plain, protected, fresh <B>"
@@ -1896,6 +1895,7 @@ fixwork() {
 }
 BROW='| 1 | b: loses the save | introduced (abc1234) | ordinary: killed mid-write | tests/repro.test.sh: `bash tests/repro.test.sh` → FAIL: save empty | blocking |'
 B2ROW='| 2 | c: wrong count | introduced | — | tests/count.test.sh: `bash tests/count.test.sh` → FAIL | blocking |'
+FROW='| 1 | none | pre-existing | — | — | filed |'
 
 # (a) A fix naming its blocking finding, after the round-3 doc: queued. R's failure is superseded by HEAD's pending
 # run of that check (the fix may be what turns it green), so both are read.
@@ -2527,20 +2527,15 @@ dsetup c82b1; dfix "the claim" "#1" tests/repro.test.sh; fdone
 drstuck "case 82 reproduction file" "📝 docs(adr): the claim" tests/repro.test.sh
 dsetup c82b2 src/c.txt; dfix "the claim" "#1"; fdone
 drstuck "case 82 code before R" "📝 docs(adr): the claim" src/c.txt
-# (d, i) The mark is read by FM_AWK, so a quoted value is the mark; no chain: line, or another value, is none.
+# (d) No chain: line, or another value, is no mark (case 77v holds how FM_AWK reads a quoted one).
 i=0
-for v in "" other '"decision-record"'; do
+for v in "" other; do
   i=$((i + 1)); dsetup "c82d$i"; BDOC_CHAIN=$v bdoc r1.md 1 "$(h7 "$R")" code "$DROW"; dfix "the claim" "#1"; fdone; dqueue
-  case $v in
-    \"*) ores "case 82 chain: [$v]" 0 "queued https://github.com/o/c82d$i/pull/1" ;;
-    *) ores "case 82 chain: [$v]" 1 "stuck: --fixed-at-budget: no round-3 code review doc for $(h7 "$R") on $OB"; nopush "case 82 chain: [$v]" ;;
-  esac
+  ores "case 82 chain: [$v]" 1 "stuck: --fixed-at-budget: no round-3 code review doc for $(h7 "$R") on $OB"; nopush "case 82 chain: [$v]"
 done
-# (e) A correction still names a blocking row: none named, and one whose row is filed.
-dsetup c82e1; dfix "the claim" ""; fdone; dqueue
+# (e) A correction still names a blocking row, by case 77's budget_fixed: one naming none is refused.
+dsetup c82e; dfix "the claim" ""; fdone; dqueue
 ores "case 82 no trailer" 1 "$(nofix "📝 docs(adr): the claim")"
-dsetup c82e2; BDOC_CHAIN=decision-record bdoc r1.md 1 "$(h7 "$R")" code "$FROW"; dfix "the claim" "#1"; fdone; dqueue
-ores "case 82 filed row" 1 "$(nofix "📝 docs(adr): the claim")"
 # (f) Close's own top-level close-out paths ride on the branch beside the record; (g) a nested one is code.
 dsetup c82f THREAD.md docs/handoffs/x.md; dfix "the claim" "#1"; fdone; dqueue
 ores "case 82 close-out rides" 0 "queued https://github.com/o/c82f/pull/1"; drsay "case 82 close-out rides" "decision-record"
@@ -2551,10 +2546,11 @@ dsetup c82h; git -C "$W" mv src/c.txt docs/adr/0002-y.md; git -C "$W" commit -qm
 dfix "the claim" "#1"; fdone
 hasnt "$(git -C "$W" diff --name-only origin/master...HEAD)" src/c.txt "case 82 rename: the fixture is a rename"
 drstuck "case 82 rename" "📝 docs(adr): the claim" src/c.txt
-# (j) A clean merge of master after the fix: master's own files are not the branch's.
+# (j) Master moves on, then is merged cleanly after the fix: master's own files are not the branch's.
 dsetup c82j; dfix "the claim" "#1"; fdone; srvcommit c82j src/m.txt "master's code"; fetchsrv c82j
+drsay "case 82 behind master" "decision-record"
 git -C "$W" merge -q --no-ff --no-edit origin/master; H=$(tip); dqueue
-ores "case 82 after a merge" 0 "queued https://github.com/o/c82j/pull/1"; drsay "case 82 after a merge" "decision-record"
+ores "case 82 after a merge" 0 "queued https://github.com/o/c82j/pull/1"
 
 echo "== 82k. --decision-record, the path test alone: no repo, no network"
 drec() { land -- --decision-record -- "$@"; }
