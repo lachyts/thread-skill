@@ -41,7 +41,7 @@ The same rollout's two-repo row also showed the third path. It opened from the v
    - The refusal is applied only after ruling (c), so a session-lane member is never refused for its launch.
    - An aliased member in checkout A that also claims checkout B (a workspace `--add-dir`, a project `Local:`) is unchanged. Refusing it would match `leg.py done` exactly but would refuse real workspace chains, so that wider rule is left out.
 
-5. *(To be amended by ADR 0067, proposed 2026-11-02: the collision becomes a Note overlap, let through with a warning and recorded for the Reflection, and the project place becomes a prediction.)* **The same-note collision is accepted.** Two chains in different project places can still both write one Day note or one contact. Lachy accepted this risk: it is the one he already lives with when several sessions are open.
+5. *(Amended by ADR 0067, 2026-11-02, d4 and d6 (d6 ruled 2026-11-03): the collision is a Note overlap, let through with a warning and recorded for the weekly Reflection, and decision 1's project place is a predicted claim.)* **The same-note collision is accepted.** Two chains in different project places can still both write one Day note or one contact. Lachy accepted this risk: it is the one he already lives with when several sessions are open.
 
 ## Considered options
 
@@ -52,7 +52,7 @@ The same rollout's two-repo row also showed the third path. It opened from the v
 
 ## Consequences
 
-- Vault chains in different project places no longer overlap, so `unfinished-rollout.py check --shape serial` lets them schedule side by side. Two chains in one project place still refuse.
+- Vault chains in different project places no longer overlap, so `unfinished-rollout.py check --shape serial` lets them schedule side by side. Two chains in one project place still refuse. *(Amended by ADR 0067, 2026-11-02, d4, d6 and its Decided for Lachy 12: they no longer refuse. A place is a predicted claim, so both are scheduled, and the one that comes second waits its turn at its Leg's begin.)*
 - **Limits.**
   - A legacy note (e.g. `contacts-admin-rollout-2026-10-29`, `surfaces: vault`) is not re-derived. It blocks every vault chain until it is done, dropped or narrowed by hand. Amended by ADR 0060 (p33-2): while it is stuck it holds only its unlanded rows' cells, but a legacy row's own cell is `vault`, so its stuck row still holds the whole vault.
   - A project renamed, moved to another area or archived between two schedules gives disjoint tokens, so two chains on it would not meet.
