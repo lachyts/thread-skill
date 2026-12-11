@@ -52,7 +52,7 @@ The same rollout's two-repo row also showed the third path. It opened from the v
 
 ## Consequences
 
-- Vault chains in different project places no longer overlap, so `unfinished-rollout.py check --shape serial` lets them schedule side by side. Two chains in one project place still refuse. *(Amended by ADR 0067, 2026-11-02, d4 and d6: they no longer refuse; a place is a predicted claim, so both are scheduled and take turns on it.)*
+- Vault chains in different project places no longer overlap, so `unfinished-rollout.py check --shape serial` lets them schedule side by side. Two chains in one project place still refuse. *(Amended by ADR 0067, 2026-11-02, d4, d6 and its Decided for Lachy 12: they no longer refuse. A place is a predicted claim, so both are scheduled, and the one that comes second waits its turn at its Leg's begin.)*
 - **Limits.**
   - A legacy note (e.g. `contacts-admin-rollout-2026-10-29`, `surfaces: vault`) is not re-derived. It blocks every vault chain until it is done, dropped or narrowed by hand. Amended by ADR 0060 (p33-2): while it is stuck it holds only its unlanded rows' cells, but a legacy row's own cell is `vault`, so its stuck row still holds the whole vault.
   - A project renamed, moved to another area or archived between two schedules gives disjoint tokens, so two chains on it would not meet.
