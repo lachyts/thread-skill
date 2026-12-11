@@ -413,10 +413,11 @@ reading Sessions it left out: a Session that runs the reading's own scripts is n
 rule's Watch as step 13b would write it (`fresh`, and `held`, the items a closed cycle named); and `trend`.
 
 Its `arms` block is the **arms** reading (ADR 0079 d9; `skills/reflect/scripts/arms.py`'s header holds every rule), each
-row placed by its own time and every wider read declared there: `roles`, the master review's, the builder's, the
-investigator's and the lead's `opus` and `fable` arms with their counts, `excluded` (the tasks out of both arms), the
-`verdict`, and the Fable ceiling it proposes (`from`, `to`, `agreement`, `held`, `item`, `ready`) from the resolved
-ceiling (`rollouts.toml`'s `fable_ceiling_<role>`, else `ladder.toml`'s `[share]` seed), with its `revertGuard`;
+row placed by its own time and every wider read declared there: `roles`, the master review's, the builder's and the
+investigator's `opus` and `fable` arms with their counts (a rollout's lead is in no arm since p134-1), `excluded` (the
+tasks out of both arms), the `verdict`, and the Fable ceiling it proposes (`from`, `to`, `agreement`, `held`, `item`,
+`ready`) from the resolved ceiling (`rollouts.toml`'s `fable_ceiling_<role>`, else `ladder.toml`'s `[share]` seed), with
+its `revertGuard`;
 `plans`, the rejected plans per 100 tasks before and after planning moved to Fable; `fableCalls` and `fellBack`; and the
 rows the window check reads (`tasks`, `calls`, `reviews`, `escapes`, `planTasks`, `rejections`). Its flags and
 `cannotShow` lines join span's only when it holds a row.
@@ -699,8 +700,8 @@ and reasonClass that stopped it), the others at the Sessions that touched it. Na
 `amends` cites it.
 
 **The arms** (`span.json`'s `arms`, ADR 0079 d9) are reported, never traced as friction: a script counts them, so no part
-becomes a sighting, a bug or a knob of yours. For the master review, the builder, the investigator and the lead, put the
-two arms side by side, `opus` beside `fable`, each figure with its count: `landed`; the Hands-off rate (`handsOff`, with
+becomes a sighting, a bug or a knob of yours. For the master review, the builder and the investigator, put the two arms
+side by side, `opus` beside `fable`, each figure with its count: `landed`; the Hands-off rate (`handsOff`, with
 `handsOffUnknown` outside it); the first review's verdict (`firstApprove`, `firstChanges`); `reviewRounds` over
 `reviewedTasks`; `escapes` and `escapesPerLanded`; `climbs` and `calls`; and `tokensPerMerge` over `tokenTasks`, with
 `tokensLeftOut`. Name the tasks left out of both arms on a line of their own (`excluded`: `fellBack`, `fableRung`,
@@ -709,7 +710,7 @@ master review's comparison as `unreachable`), then the role's `verdict` with its
 as a before and after, not a comparison: planning has no Opus arm, so name its `split` (the first Fable planner call off
 the Fable rung, or none yet), each side's rejected plans per 100 tasks for the week and to date, and the tasks each side
 leaves out (`leftOut` and `onFable` before, `fellBack` and `onOpus` after). Report `fableCalls` by kind (`fableRung`,
-`plans`, each drawn role, `other`, `firstReviewer` and `leads`: `firstReviewer` counts a doubled master review's first
+`plans`, each drawn role, `other` and `firstReviewer`: `firstReviewer` counts a doubled master review's first
 reviewers that asked Fable, outside the draw, and a fell-back one counts in `fellBack.byKind.firstReviewer`), and quote
 `fellBack.line` verbatim
 when it is there. The reading never edits `ladder.toml`: a Fable ceiling moves only through tune.py, an agreed move at
@@ -1222,10 +1223,6 @@ keeps the task open.
 - A rollout note with no record is judged by its status now, so one closed after until is never W2's for that week.
 - The ask behind a wait to start is known only to the day: a `captured:` date.
 - A decided circling item never returns on its rule, and a later cycle's first reading leaves the week quiet.
-- The arms read no lead's own tokens: the model a lead ran on is Chorus's to record, so the lead's arm reads its tasks'
-  calls and tokens, never its own. Whether a `lead=fable` lead ran on Fable is read from Chorus's footing log (p46-11):
-  only a lead whose sessions carry a `fable: the lead` pin and no `no fable room: the lead` is in the Fable arm, so a
-  lead on Fable that Chorus never logged (a Stage older than chorus-p104-10) leaves the comparison too.
 - Whether another Login had Fable room is in no Run record line: the fell-back line counts the Fable calls that fell
   back to Opus, never the Login that would have carried them.
 - A task whose first Slot came before the first Fable planner call sits on the plans' before side, so the task that

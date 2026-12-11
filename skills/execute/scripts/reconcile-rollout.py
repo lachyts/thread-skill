@@ -630,9 +630,8 @@ Subcommands:
               [--cause usage-limit|dead-lead|watchdog]
               [--session ID] [--now T] [--dry-run]` (p29-10, ADR 0051; execute § 4.5 *Run record*): the lead's loop
               entry in the Run record, run at every loop entry (right after § 2's lineage, version and shape lines) and
-              by every heartbeat tick that finds no pause or room stop (its clause 2b). It writes only the Run record,
-              the lead's lease (p28-4, renewed before the record is read; Trickle and Away, below) and the lead's arm
-              stamp on the rollout note (below): the stops the
+              by every heartbeat tick that finds no pause or room stop (its clause 2b). It writes only the Run record
+              and the lead's lease (p28-4, renewed before the record is read; Trickle and Away, below): the stops the
               record does not hold yet, as inferred `stopped` lines, then exactly one `lead-entry` {by,
               session?, stop?} (cmd_record_entry holds the rule: the gap stop, first match a standing pause (`stop:
               catch-up` when it is an Engine catch-up's, by the note's `paused_for` or the open `paused` line's mode;
@@ -648,14 +647,9 @@ Subcommands:
               pmset's week) (THREAD_MACHINE_TIMES replaces every read). A pause invocation runs none (it is no loop entry). A
               serial, superseded, done or dropped note prints `[skip] <stem>: <why>: no entry recorded` and writes
               nothing, no lease either. Prints one line naming what it wrote (`(dry-run)`: nothing written, no
-              lease); a lease it cannot write prints one `lease: warning: …` line on stderr. The lead's arm (p46-2,
-              ADR 0079 decision 3): off --dry-run, while a role has a resolved Fable ceiling (p46-10) and the rollout
-              note has no `arms:`, it also stamps `arms: lead=<opus|fable|none>` on the rollout note (drawn by the rollout's slug
-              when `lead` has a share; `none` when it has none, or when the record already held a lead-entry) and prints
-              a second line, `<stem>: arms lead=<arm> (stamped)`. The stamp is kept whatever the share is later. It
-              is the seam Chorus reads: nothing here runs the lead on it, and the lead-entry line carries no arm. Its
-              draw is paced as mark-started's (p46-3: the `lead` ceiling times the caller's Login's pace, one WARN when
-              the reading names why) and writes one `fable-share` line with no task once its stamp lands.
+              lease); a lease it cannot write prints one `lease: warning: …` line on stderr. It never writes the rollout
+              note: a rollout's lead is in no arm (p134-1, ADR 0079 amended 2026-12-11: every lead is Fable, Chorus's
+              to open), so it draws, stamps and paces nothing, and the lead-entry line carries no arm.
               Exit 0 (written, skipped, or a warned write failure); 1 no rollout note (an ERROR line); 2 usage and the
               Engine snapshot guard.
 
@@ -1920,8 +1914,7 @@ integrate call's reconciled `integrated` row and the merge; a hand-back restamps
                     suite-timeout {site, run, seconds, sha?} for a timeout. reconcile writes flake events too, from a
                     row's `flakes` (the row-field mapping below).
   record-entry      (p29-10) stopped {cause, inferred: true, at, calls, boot?, wake?} for each stop the entry finds, in
-                    `at` order, then one lead-entry {by, session?, stop?}; nothing for a skipped note. Then (p46-3)
-                    fable-share (task null) when it draws the lead's arm and the stamp lands.
+                    `at` order, then one lead-entry {by, session?, stop?}; nothing for a skipped note.
   bind-run, free-lane, hold, record-pause   above.
   git-env-canary.py hold-started / hold-ended hold=git-env (task null) on the hold's empty <-> non-empty edge.
 set-aside stage, first match (auto-retry's stage too, when the record holds no set-aside line for the task: the lead
@@ -5104,8 +5097,9 @@ def _ladder():
     """The operator's ladder, read through ladder.py's engine_view() (the CLI's object): {source, rungs: [names, bottom
     first], share, ceilingError, error}. `share` is each drawn role's resolved Fable ceiling ({role: number in [0, 1]},
     p46-10: rollouts.toml's `fable_ceiling_<role>` / 100, else the ladder's [share] seed, p46-2), {} when no role has
-    one. `ceilingError` is engine_view's why, the reason rollouts.toml gave no ceiling (refused, say), else None:
-    _fable_ceiling WARNs it once. `error` is None when the ladder reads. When it cannot be read (a refused file:
+    one; it may still hold the retired `lead` key (p134-1), which _fable_ceiling leaves out. `ceilingError` is
+    engine_view's why, the reason rollouts.toml gave no ceiling (refused, say), else None: _fable_ceiling WARNs it
+    once. `error` is None when the ladder reads. When it cannot be read (a refused file:
     LadderError, exit 2 or 3 from the CLI; or a ladder.py that will not load) `rungs` is [], `share` {}, `ceilingError`
     None, `source` the path load() reads (ladder.py's default_path(), '' when ladder.py itself will not load) and
     `error` the CLI's own words without its `ladder: ` prefix: `<path>:<line>: <reason>`, or `<path>: <reason>` when no
@@ -5140,32 +5134,32 @@ def _ladder_top():
 
 
 # ---- arms (p46-2, ADR 0079 decisions 3 and 4) -----------------------------------------------------------------------
-# A drawn role falls in its Opus or its Fable arm by a draw fixed by the task's name (a rollout's lead by the rollout's),
-# compared with the role's Fable share: its resolved Fable ceiling (_fable_ceiling: the Rollout settings' fable_ceiling_
-# <role>, else the ladder's [share] seed, p46-10) times the pace fable_pace.py reads for the caller's Login (p46-3, ADR 0079 decision 6:
-# the Login's Fable and general weekly windows run down together; a missing or stale reading paces 0, so every role
-# draws Opus, with one `fable-share` Run record line per draw and one WARN, never a stop). The draw is made
-# once, at a task's first dispatch (mark-started), and stamped on its note as `arms:`, as its rung is, so a resume or a
-# later dispatch keeps it whatever the share is by then. A task's builder is drawn only when the task is hard
-# (`work_depth: deep` or `scope: cross-cutting`, read once, at that first stamp); every other role of the task's kind is
-# drawn when it has a share. `none` is a role in no arm: no share, a builder that is not hard, or a task begun before
-# the draw. The engine (task.workflow.js armOf) reads only the stamp, through the lead's args.task.arms. The planner and
-# the plan judge are never drawn: planning takes the rung's plan model. The lead's arm is stamped on the rollout note
-# (record-entry) as the seam Chorus reads (Chorus Phase 104); nothing here makes the lead run on it.
+# A drawn role falls in its Opus or its Fable arm by a draw fixed by the task's name, compared with the role's Fable
+# share: its resolved Fable ceiling (_fable_ceiling: the Rollout settings' fable_ceiling_<role>, else the ladder's
+# [share] seed, p46-10) times the pace fable_pace.py reads for the caller's Login (p46-3, ADR 0079 decision 6: the
+# Login's Fable and general weekly windows run down together; a missing or stale reading paces 0, so every role draws
+# Opus, with one `fable-share` Run record line per draw and one WARN, never a stop). The draw is made once, at a task's
+# first dispatch (mark-started), and stamped on its note as `arms:`, as its rung is, so a resume or a later dispatch
+# keeps it whatever the share is by then. A task's builder is drawn only when the task is hard (`work_depth: deep` or
+# `scope: cross-cutting`, read once, at that first stamp); every other role of the task's kind is drawn when it has a
+# share. `none` is a role in no arm: no share, a builder that is not hard, or a task begun before the draw. The engine
+# (task.workflow.js armOf) reads only the stamp, through the lead's args.task.arms. The planner and the plan judge are
+# never drawn: planning takes the rung's plan model. A rollout's lead is never drawn either (p134-1, ADR 0079 amended
+# 2026-12-11): every lead is Fable, Chorus's to open, so nothing here stamps the rollout note, and a `lead` ceiling the
+# ladder or rollouts.toml still names (a retired key, accepted) is left out of every draw.
 ARMS_KEY = "arms"
 ARM_ROLES = ("master-review", "builder", "investigator")   # a task's stamp: task.workflow.js ARM_ROLES
-LEAD_ROLE = "lead"                                         # the rollout note's stamp
 ARM_VALUES = ("opus", "fable", "none")
-NEVER_DRAWN = ("planner", "plan-judge")
+NEVER_DRAWN = ("planner", "plan-judge", "lead")
 
 
 def _draw_arm(role, name, share) -> str:
-    """`role`'s arm for `name` (a task's slug, a rollout's for the lead) at Fable share `share` (0 to 1): "fable" when
-    u < share, else "opus", u the first 13 hex digits of the sha256 of `role`, a newline and `name`, over 16**13. Pure
-    and fixed by its inputs; the role is in the hash, so each role draws on its own. The planner and plan judge are
-    refused."""
-    if role in NEVER_DRAWN or role not in ARM_ROLES + (LEAD_ROLE,):
-        raise ValueError(f"{role!r} is never drawn (drawn: {', '.join(ARM_ROLES + (LEAD_ROLE,))})")
+    """`role`'s arm for `name` (a task's slug) at Fable share `share` (0 to 1): "fable" when u < share, else "opus", u
+    the first 13 hex digits of the sha256 of `role`, a newline and `name`, over 16**13. Pure and fixed by its inputs;
+    the role is in the hash, so each role draws on its own. The planner, the plan judge and a rollout's lead (p134-1)
+    are refused."""
+    if role in NEVER_DRAWN or role not in ARM_ROLES:
+        raise ValueError(f"{role!r} is never drawn (drawn: {', '.join(ARM_ROLES)})")
     u = int(hashlib.sha256(f"{role}\n{name}".encode()).hexdigest()[:13], 16) / 16 ** 13
     return "fable" if u < share else "opus"
 
@@ -5192,7 +5186,7 @@ def _task_arms(note, share, slug=None) -> dict:
 
 def _format_arms(arms) -> str:
     """The `arms:` stamp, a raw frontmatter scalar as `rung:` is: `role=arm` pairs, space-separated, in role order."""
-    return " ".join(f"{r}={arms[r]}" for r in ARM_ROLES + (LEAD_ROLE,) if r in arms)
+    return " ".join(f"{r}={arms[r]}" for r in ARM_ROLES if r in arms)
 
 
 def _parse_arms(value, roles=ARM_ROLES):
@@ -5240,15 +5234,17 @@ FABLE_CEILING_WARN = "WARN: fable ceiling:"
 
 
 def _fable_ceiling(ladder) -> dict:
-    """Each drawn role's Fable ceiling (ADR 0079 decision 6), {role: number in [0, 1]}: _ladder()'s `share`, the
-    resolved ceiling (p46-10: rollouts.toml's fable_ceiling_<role> / 100, else the ladder's [share] seed), {} with none.
-    A ladder dict whose `ceilingError` is set (rollouts.toml gave no ceiling: its share is {}) prints one
-    `WARN: fable ceiling: rollouts.toml <why>: no role is drawn` line the first time it is read, and is marked so, so a
-    run that reads one dict (mark-started's ladder_once) WARNs once."""
+    """Each drawn role's Fable ceiling (ADR 0079 decision 6), {role: number in [0, 1]}: the ARM_ROLES entries of
+    _ladder()'s `share`, the resolved ceiling (p46-10: rollouts.toml's fable_ceiling_<role> / 100, else the ladder's
+    [share] seed), {} with none. A `lead` ceiling the files still name (a retired key, p134-1) is left out, so it never
+    reaches a `fable-share` line, and a file whose only share is `lead` has no resolved ceiling. A ladder dict whose
+    `ceilingError` is set (rollouts.toml gave no ceiling: its share is {}) prints one `WARN: fable ceiling:
+    rollouts.toml <why>: no role is drawn` line the first time it is read, and is marked so, so a run that reads one
+    dict (mark-started's ladder_once) WARNs once."""
     if ladder.get("ceilingError") and not ladder.get("ceilingWarned"):
         print(f"{FABLE_CEILING_WARN} rollouts.toml {ladder['ceilingError']}: no role is drawn", file=sys.stderr)
         ladder["ceilingWarned"] = True
-    return dict(ladder.get("share") or {})
+    return {r: v for r, v in (ladder.get("share") or {}).items() if r in ARM_ROLES}
 
 
 def _fable_reading(now) -> dict:
@@ -5302,7 +5298,7 @@ def _start_arms(note, slug, first, explicit, ladder_once, pace_once):
     later one stamps them all `none` (the task began outside the draw), reading nothing. No resolved ceiling, a refused
     rollouts.toml (one WARN per run, _fable_ceiling's) or a refused ladder: nothing. Sets ARMS_KEY when it stamps; the
     caller saves the note, then writes drawn's one line for the task, so a
-    save that fails records no draw for a task never stamped (as _lead_arm writes its line once its stamp lands)."""
+    save that fails records no draw for a task never stamped."""
     if explicit == "resume":
         return None, None
     raw = note.get(ARMS_KEY)
@@ -10649,7 +10645,7 @@ def cmd_status(args) -> int:
         "lastStarts": last.output(),
         # {source, rungs, error}: the ladder status read (built-in, or the file's path); error non-null when the
         # file is refused, and then rungs is [] (execute halts `ladder file refused` at each call's start). Never the
-        # share (p46-2): it is mark-started's and record-entry's, so status prints the bytes it printed before.
+        # share (p46-2): it is mark-started's, so status prints the bytes it printed before.
         "ladder": {key: ladder[key] for key in ("source", "rungs", "error")},
         # The unacked git-env trips (_git_env_hold; execute § 4.5 *Git-env canary*), each with its `scope`: [] when
         # none. Vault-only, so status § 3's Git-env trip flag holds offline too.
@@ -11996,11 +11992,9 @@ def cmd_record_entry(args) -> int:
     stopped line, when new, then exactly one lead-entry {by, session?, stop?}. Every stopped line carries the calls in
     flight at its `at`. Before the record is read, once the skip passes and off --dry-run, it renews the lead's lease
     (_lease_write, by "entry"; p28-4), so a lapsed lead counts in the Trickle again from its first entry, naming its
-    Login (_caller_login, p36-7) as `next`'s does. Off --dry-run, it stamps the lead's arm (p46-2, _lead_arm) on the
-    rollout note while a role has a resolved Fable ceiling (p46-10) and the note has no `arms:`: `arms: lead=<arm>`, drawn by the
-    rollout's slug when `lead` has a share (paced, p46-3: its ceiling times the caller's Login's pace, with one
-    fable-share line), `none` when it has none or the record already held a lead-entry (the rollout was led before the
-    draw). The lead-entry line itself carries no arm."""
+    Login (_caller_login, p36-7) as `next`'s does. It writes the Run record and the lease, never the rollout note: a
+    rollout's lead is in no arm (p134-1, ADR 0079 amended 2026-12-11), so the lead-entry line carries no arm and the
+    entry records no draw."""
     rollout_path = Path(os.path.expanduser(args.rollout))
     if not rollout_path.is_file():
         print(f"ERROR: record-entry: rollout note not found at {rollout_path}", file=sys.stderr)
@@ -12085,51 +12079,10 @@ def cmd_record_entry(args) -> int:
         entry["session"] = session
     if gap is not None:
         entry["stop"] = gap["stop"]
-    led = any(d.get("kind") == "lead-entry" for d in lines)   # read before this entry's own line
     _event(ro, "lead-entry", None, entry, args)
     said.append(f"lead-entry by={args.by}" + (f" stop={gap['stop']}" if gap is not None else ""))
     print(f"{ro}: " + "; ".join(said) + (" (dry-run)" if args.dry_run else ""))
-    if not args.dry_run:
-        arm = _lead_arm(note, ro, led, args, now)
-        if arm is not None:
-            print(f"{ro}: arms lead={arm} (stamped)")
     return 0
-
-
-def _lead_arm(note, ro, led, args=None, now=None):
-    """record-entry's stamp of the lead's arm on the rollout note (p46-2): the arm stamped, or None when it stamps
-    nothing (the note has `arms:`, parsed or not; no role has a resolved ceiling, p46-10; rollouts.toml gives none, with
-    _fable_ceiling's one WARN per entry; or the ladder is refused, which the lead's own ladder.py call at each Workflow
-    call names, so a heartbeat tick never repeats it). The arm is
-    drawn by the rollout's slug when `lead` has a Fable ceiling (_fable_ceiling), against that ceiling times the pace of
-    the caller's Login (p46-3, _fable_reading at `now`, read once; one WARN when it names why), else `none`; `none`
-    too when the record already held a lead-entry (`led`), since the rollout was led before the draw. A draw whose stamp
-    lands writes one `fable-share` Run record line with no task; a `none` stamp reads nothing and writes none. Nothing
-    makes the lead run on it: it is the seam Chorus reads (Chorus Phase 104)."""
-    if note.get(ARMS_KEY) is not None:
-        return None
-    ladder = _ladder()
-    ceiling = _fable_ceiling(ladder)
-    if ladder["error"] or not ceiling:
-        return None
-    drawn = None
-    if LEAD_ROLE in ceiling and not led:
-        reading = _fable_reading(now if now is not None else datetime.now().astimezone())
-        _fable_warn(reading)
-        paced = _paced_share(ceiling, reading)
-        arm = _draw_arm(LEAD_ROLE, ro, paced["share"][LEAD_ROLE])
-        drawn = _fable_share_fields(ceiling, paced, reading)
-    else:
-        arm = "none"
-    note.set(ARMS_KEY, _format_arms({LEAD_ROLE: arm}), after=("status",))
-    try:
-        note.save()
-    except OSError as e:  # never fails the entry; the next one stamps `none`, as for a rollout led before the draw
-        print(f"WARN: record-entry: cannot stamp {ARMS_KEY}: on {note.path}: {e}", file=sys.stderr)
-        return None
-    if drawn is not None:
-        _event(ro, "fable-share", None, drawn, args)
-    return arm
 
 
 def _record_sleeps(rollout, note, now, args):

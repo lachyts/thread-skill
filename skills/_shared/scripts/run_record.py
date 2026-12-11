@@ -323,14 +323,15 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      role per journal segment, written only by reconcile-rollout.py fold-journals (its docstring holds
                      when), after the fact, keyed by (runId, startTime, role).
   fable-share        ceiling, share (each {role: a number from 0 to 1}, its roles SHARE_ROLES: the drawn roles and the
-                     lead); pace (a number from 0 to 1); login? (the caller's Chorus Login, the quota store row's
-                     profile); fable?, general? (numbers from 0 to 100: the Login's Fable and general weekly windows'
-                     utilization); fetchedAt? (a UTC Z stamp: the older window's fetch); why? (a non-empty string:
-                     why the reading gave a share of nothing, then neither fable, general nor fetchedAt). p46-3, ADR
-                     0079 decision 6: one line per arms draw, by reconcile-rollout.py mark-started (a task's first
-                     dispatch, its task set) and record-entry (the lead's draw, no task): the ceiling (the resolved
-                     Fable ceiling: rollouts.toml's fable_ceiling_<role>, else ladder.toml's [share] seed, p46-10; as a
-                     fraction) times fable_pace.py's pace for the Login is the share each role was drawn against.
+                     lead, a retired key since p134-1 that an older snapshot's line may carry); pace (a number from 0 to
+                     1); login? (the caller's Chorus Login, the quota store row's profile); fable?, general? (numbers
+                     from 0 to 100: the Login's Fable and general weekly windows' utilization); fetchedAt? (a UTC Z
+                     stamp: the older window's fetch); why? (a non-empty string: why the reading gave a share of
+                     nothing, then neither fable, general nor fetchedAt). p46-3, ADR 0079 decision 6: one line per arms
+                     draw, by reconcile-rollout.py mark-started (a task's first dispatch, its task set); a line with no
+                     task is the lead's draw from a snapshot before p134-1: the ceiling (the resolved Fable ceiling:
+                     rollouts.toml's fable_ceiling_<role>, else ladder.toml's [share] seed, p46-10; as a fraction)
+                     times fable_pace.py's pace for the Login is the share each role was drawn against.
   review-round       repo, head, digest; doc?; mode?; effort?; findings?, original?, regression?
                      (ints >= 0); verdict? (legacy, a string and no enum: stop or continue, written only before
                      fresh-review ADR 0001 and ADR 0065 retired the ledger's STOP rule; review-round.py writes none
@@ -582,7 +583,8 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      reading's line, at most one per Reflection, reflect.py `close` its one writer;
                      skills/reflect/scripts/arms.py's docstring holds the rules. reflection an r- id; since and until UTC
                      Z stamps, since <= until; roles a non-empty object keyed by ARMS_ROLES (the drawn roles and the
-                     lead), each {verdict (one of ARMS_VERDICTS), from (an integer 0 to 100, or null: the role's
+                     lead: a line written since p134-1 holds the drawn roles alone, and an earlier line's lead is
+                     left unread), each {verdict (one of ARMS_VERDICTS), from (an integer 0 to 100, or null: the role's
                      resolved Fable ceiling in percent, rollouts.toml's fable_ceiling_<role>, else ladder.toml's [share]
                      seed, p46-10), opus, fable (each exactly ARMS_COUNT_KEYS, integers >=
                      0), excluded (exactly fellBack, fableRung, unreachable and none, integers >= 0; a line written
@@ -591,9 +593,9 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      >= 1), held? (at most 300 characters), item? (one of ARMS_ITEMS), ready? (true only)}; plans
                      {split (a UTC Z stamp or null), week and toDate, each {before {tasks, rejected, leftOut, onFable},
                      after {tasks, rejected, fellBack, onOpus}}, integers >= 0}; fableCalls {kind: an integer >= 0, or
-                     null}, its kinds ARMS_FABLE_KINDS, firstReviewer and leads; fellBack {calls (an integer >= 0),
-                     byKind {kind: an integer >= 0}, its kinds ARMS_FABLE_KINDS and firstReviewer}). No rollout, no task; lands in
-                     reflections.jsonl.
+                     null}, its kinds ARMS_FABLE_KINDS, firstReviewer and leads (written before p134-1 only);
+                     fellBack {calls (an integer >= 0), byKind {kind: an integer >= 0}, its kinds ARMS_FABLE_KINDS and
+                     firstReviewer}). No rollout, no task; lands in reflections.jsonl.
   review-arms        reflection, since, until, verdict, opus, fable, excluded; signal?, kid?, agreement?, held? (p46-9,
                      workspaces ADR 0014 d3: fresh-review's Opus and Fable arms, at most one line per Reflection,
                      reflect.py `close` its one writer; skills/reflect/scripts/arms.py's docstring holds the rules.
@@ -756,9 +758,10 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   call, a sign of the lead's life or a record's last line. The writer takes the same flock as call-journal and skips a
   line whose (runId, startTime, role) is already there, so two folds at once never duplicate it: write role-call only
   through this module.
-- fable-share (p46-3, ADR 0079 decision 6): a live line, one per arms draw (a task's first dispatch, or the lead's), at
-  the draw's own time. Its `share` is what each role was drawn against: the ceiling times the pace fable_pace.py read for
-  the Login, 0 with a `why`. Nothing reads it yet; it is the record a later reading of the pace reads.
+- fable-share (p46-3, ADR 0079 decision 6): a live line, one per arms draw (a task's first dispatch; the lead's too on a
+  snapshot before p134-1), at the draw's own time. Its `share` is what each role was drawn against: the ceiling times
+  the pace fable_pace.py read for the Login, 0 with a `why`. Nothing reads it yet; it is the record a later reading of
+  the pace reads.
 - Human acts (p21-2; a Reflection's Hands-off rate, skills/reflect/scripts/score.py). Each is recorded by the verb
   that acts on it, never model-written. Acts: `answer-recorded` (a Recorded answer); `gate-signed` standing=false with
   no by (a bare approve-gates sign-off); `handed-back` via=retry (a "retry [[task]]" or repair hand-back that re-enters
@@ -815,7 +818,7 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   seen. The agreement is the agreeing lines plus one when X is not seen; a knob lands at 3. tune.py's auto_check
   computes it.
 - The arms Agreement rule (p46-4, ADR 0079 d9 and ADR 0037 d5: a role's Fable ceiling moves once three Reflections
-  agree). For a drawn role R (ARMS_ROLES) whose reading has a signal S (one of ARMS_SIGNALS) at the Fable ceiling F (its
+  agree). For a drawn role R (ARM_ROLES) whose reading has a signal S (one of ARMS_SIGNALS) at the Fable ceiling F (its
   `from`), the agreement is 1, for this Reflection, plus the walk over the earlier `arms` lines of closed Reflections (a
   `reflection` line carries its id; this Reflection's own line is never read), newest first in file order: a line whose
   roles lack R, or whose R reads verdict thin, is skipped; one whose R carries signal S at from F adds 1; any other (an
@@ -1697,9 +1700,11 @@ ARM_ROLES = ("master-review", "builder", "investigator")
 ROLE_CALL_MODELS_MAX = 8
 
 # ---- the arms reading's line (skills/reflect/scripts/arms.py, reflect.py `close`; p46-4, ADR 0079 d9) -------------------
-# The roles a Reflection reads in two arms: the drawn roles and the rollout's lead (ladder.py's SHARE_ROLES; a test pins
-# the two equal). A role's verdict, its signal (a Fable ceiling's move: a win, a loss or a trade named by Fable's better
-# headline), the decision-task item every listed ceiling is, and the counts each arm carries on the line.
+# The roles an `arms` line may hold: the drawn roles and the rollout's lead (ladder.py's SHARE_ROLES; a test pins the
+# two equal). Since p134-1 the reading holds the drawn roles alone (arms.py's ROLES, ARM_ROLES); `lead` stays accepted,
+# so a line written before it reads back valid. A role's verdict, its signal (a Fable ceiling's move: a win, a loss or a
+# trade named by Fable's better headline), the decision-task item every listed ceiling is, and the counts each arm
+# carries on the line.
 ARMS_ROLES = ARM_ROLES + ("lead",)
 ARMS_VERDICTS = ("thin", "win", "loss", "trade", "even")
 ARMS_SIGNALS = ("win", "loss", "trade-handsOff", "trade-quality")
@@ -1727,7 +1732,8 @@ def _exact_counts(v, keys):
 
 # ---- the paced share's line (reconcile-rollout.py's draws; p46-3, ADR 0079 decision 6) --------------------------------
 # fable-share's ceiling and share: {role: a number from 0 to 1}, its roles the drawn ones and the lead (ladder.py's
-# SHARE_ROLES, which equal ARMS_ROLES); fable and general are a store window's utilization, 0 to 100.
+# SHARE_ROLES, which equal ARMS_ROLES; the lead's is retired since p134-1, accepted on an older snapshot's line); fable
+# and general are a store window's utilization, 0 to 100.
 SHARE_ROLES = ARMS_ROLES
 
 
@@ -2137,7 +2143,8 @@ KINDS = {
                   {"tokens": _int(0), "fresh": _int(0), "replayed": _int(1), "tokensPartial": _true,
                    "models": _model_ids, "arm": _enum("opus", "fable"), "climbs": _int(1), "fellBack": _true,
                    "fableRung": _true, "refused": _true}),
-    # p46-3 (ADR 0079 decision 6): reconcile-rollout.py's two draws (mark-started's _start_arms, record-entry's _lead_arm).
+    # p46-3 (ADR 0079 decision 6): reconcile-rollout.py's one draw, mark-started's _start_arms (and record-entry's on a
+    # snapshot before p134-1).
     "fable-share": (False, {"ceiling": _role_fractions, "share": _role_fractions, "pace": _fraction},
                     {"login": _str, "fable": _utilization, "general": _utilization, "fetchedAt": _stampz, "why": _str}),
     "review-round": (False, {"repo": _str, "head": _str, "digest": _str},

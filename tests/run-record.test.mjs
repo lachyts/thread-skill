@@ -2146,7 +2146,8 @@ test('role-call refusals: its required fields, its closed enums, an arm off a dr
   assert.equal(listing(ev(home)).length, 0, 'nothing written')
 })
 
-// p46-3 (ADR 0079 decision 6): one fable-share line per arms draw, a task's (its task set) or the lead's (none).
+// p46-3 (ADR 0079 decision 6): one fable-share line per arms draw, a task's (its task set); a line with no task is an
+// older snapshot's lead draw (before p134-1), still accepted.
 const SHARE_LINE = { ceiling: { 'master-review': 1, builder: 0.5 }, share: { 'master-review': 0.5, builder: 0.25 }, pace: 0.5 }
 
 test('fable-share validates with or without a task, with the reading or with a why, and refuses each malformed field', (t) => {

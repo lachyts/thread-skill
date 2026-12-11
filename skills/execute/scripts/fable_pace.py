@@ -5,8 +5,8 @@ The share of a drawn role's work its Fable arm takes is its Fable ceiling (its h
 rollouts.toml's `fable_ceiling_<role>` in percent, seeded by the ladder's `[share]` table for a role rollouts.toml does
 not set: ladder.py's engine view) times a pace read per Login from the quota store, so that
 the Login's weekly Fable window and its general weekly window run down together. reconcile-rollout.py loads this file
-at each draw (mark-started's `_start_arms`, record-entry's `_lead_arm`) and writes one `fable-share` Run record line
-per draw; the CLI is for its test.
+at each draw (mark-started's `_start_arms`; a rollout's lead is never drawn since p134-1) and writes one `fable-share`
+Run record line per draw; the CLI is for its test.
 
     read(login, now, path=None) -> {login, fable, general, fetchedAt, why}
     pace(reading) -> float in [0, 1]

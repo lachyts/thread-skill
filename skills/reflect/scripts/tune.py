@@ -91,15 +91,16 @@ capacity_max or Weight landing is found as a round cap's is. A refusal is exit 2
 Void lines (a replace failure, below) in --auto or --revert carry the same `auto` and `reflection`, never `close`.
 
 The Fable ceilings (p46-10, ADR 0079 d6 and d9; ADR 0037 d5's landing). Each drawn role's ceiling is an integer percent
-in rollouts.toml's `[defaults]` (fable_ceiling_master_review, _builder, _investigator, _lead), seeded by ladder.toml's
-`[share]` for a role the file does not set; the ceiling now is ceilings_now(), rollout-settings.py's fable_ceilings()
-over resolve(repo=None, path=--config)'s `fable_ceiling` and ladder.py's load() (a refused ladder or rollouts.toml is
-exit 2, or 3 with no tomllib). A move is one `ceiling` line in tunings.jsonl (run_record.py's catalogue entry), never a
-`tuning` line, so no knob reader counts it; load_ceilings() reads them back. Every move is one STEP (run_record.py's
-CEILING_STEP, 10 points, which arms.py reads too) between 0 and 100. The three verbs:
+in rollouts.toml's `[defaults]` (fable_ceiling_master_review, _builder, _investigator; _lead is a retired key since
+p134-1, accepted and moved by nothing), seeded by ladder.toml's `[share]` for a role the file does not set; the
+ceiling now is ceilings_now(), rollout-settings.py's fable_ceilings() over resolve(repo=None, path=--config)'s
+`fable_ceiling` and ladder.py's load() (a refused ladder or rollouts.toml is exit 2, or 3 with no tomllib). A move is
+one `ceiling` line in tunings.jsonl (run_record.py's catalogue entry), never a `tuning` line, so no knob reader counts
+it; load_ceilings() reads them back. Every move is one STEP (run_record.py's CEILING_STEP, 10 points, which arms.py
+reads too) between 0 and 100. The three verbs:
 - --ceilings --span <span.json> --reflection <id> (the weekly reading's step 14) refuses a span whose `reflection` is
   not --reflection's and a closed Reflection (exit 2, as --auto does). For every role of the span's `arms.roles` (in
-  SHARE_ROLES order) with `ready: true`, ceiling_auto_check() runs these checks in order, the first that fails the
+  ARM_ROLES order) with `ready: true`, ceiling_auto_check() runs these checks in order, the first that fails the
   reason: (1) the role is ready and well formed (from, to, signal, kid, agreement); (2) to is not 0 (a move to 0 is
   Lachy's, a caution) and 0 <= to <= 100; (3) |to - from| is STEP; (4) no non-voided auto `ceiling` line of this
   Reflection has moved the role (`Reflection <id> already moved <role> (<id>)`: so a re-run names its landing); (5) from
@@ -305,9 +306,9 @@ HELD_PARTIAL = "partial window"
 # The Fable ceilings (p46-10): each drawn role's key in rollouts.toml's [defaults], what a landing prints, and where
 # --ceiling-yes reads the decision task by default.
 CEILING_KEY = {role: key for key, role in RS.CEILING_ROLES.items()}
-CEILING_EFFECT = ("takes effect, read live, at each task's first dispatch, each rollout's lead draw and each Workflow "
-                  "call's doubled-review first reviewer on a p46-10+ engine snapshot (a stamped task keeps its arm; a "
-                  "rollout on an older snapshot keeps drawing on ladder.toml's [share] until it ends)")
+CEILING_EFFECT = ("takes effect, read live, at each task's first dispatch and each Workflow call's doubled-review "
+                  "first reviewer on a p46-10+ engine snapshot (a stamped task keeps its arm; a rollout on an older "
+                  "snapshot keeps drawing on ladder.toml's [share] until it ends)")
 TASKS_DIR = "~/repos/obsidian/Work/Tasks"
 
 
@@ -665,8 +666,9 @@ def ceilings_now(config):
 
 
 def _percent_now(ceilings):
-    """{role: the ceiling now in percent, or None} for every drawn role (SHARE_ROLES)."""
-    return {role: (ceilings.get(role) or {}).get("percent") for role in RR.SHARE_ROLES}
+    """{role: the ceiling now in percent, or None} for every drawn role (ARM_ROLES; a retired `lead` ceiling is left
+    out, p134-1)."""
+    return {role: (ceilings.get(role) or {}).get("percent") for role in RR.ARM_ROLES}
 
 
 def arms_evidence(r):
@@ -1318,7 +1320,7 @@ def ceilings(span_path, reflection, config, dry_run, tasks_dir=None):
     _reflection_open(reflection)
     lines = _ceiling_lines()
     roles = _span_roles(span)
-    ready = [role for role in RR.SHARE_ROLES if isinstance(roles.get(role), dict) and roles[role].get("ready") is True]
+    ready = [role for role in RR.ARM_ROLES if isinstance(roles.get(role), dict) and roles[role].get("ready") is True]
     if not ready:
         return 0
     config = _config(config)
@@ -1356,8 +1358,8 @@ def ceiling_revert(tid, span_path, reflection, config, dry_run, tasks_dir=None):
 def ceiling_yes(role, frm, to, kid, task, config, dry_run, tasks_dir=None):
     """--ceiling-yes: Lachy's yes to a decision task's `- ceiling` item, checked against the item's line and the ceiling
     now, written as one line that is not auto, carrying decisionTask."""
-    if role not in RR.SHARE_ROLES:
-        raise Stop("--role %s is no drawn role (%s)" % (role, ", ".join(RR.SHARE_ROLES)), 2)
+    if role not in RR.ARM_ROLES:
+        raise Stop("--role %s is no drawn role (%s)" % (role, ", ".join(RR.ARM_ROLES)), 2)
     if not (0 <= frm <= 100 and 0 <= to <= 100) or abs(to - frm) != STEP:
         raise Stop("a Fable ceiling moves one step of %d points between 0 and 100, not %d -> %d" % (STEP, frm, to), 2)
     signal = next((x for x in RR.ARMS_SIGNALS if RR.arms_key(role, x) == kid), None)
