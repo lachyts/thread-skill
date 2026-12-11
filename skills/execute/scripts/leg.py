@@ -223,9 +223,9 @@ clear-halt, restarted, copies, land):
       or the call's own minutes from its start to its return when longer (p41-7: a Capacity wait has no standing line).
   change --task <t> [--top <toplevel>]       (read-only, no lock)
       Per `leg_base` checkout: the commits in `<sha>..HEAD` whose message has a `Task: [[<t>]]` line, their paths
-      minus `docs/reviews/`, the `:(literal)` pathspecs, and a WARN per commit on the range's first-parent line with no
-      `Task:` line at all, unless it touches only `docs/reviews/` (what a land merge brought in is never this
-      checkout's own). `codeWriting` is any such commit. `stray` is one WARN per commit of
+      minus `docs/reviews/`, the `:(literal)` pathspecs, and a WARN per commit on the range's own line (own_line: first
+      parents, a land merge's second) with no `Task:` line at all, unless it touches only `docs/reviews/` (what a land
+      merge brought in is never this checkout's own). `codeWriting` is any such commit. `stray` is one WARN per commit of
       the task's that went into a Chain copy's primary instead (stray_of: per `leg_primary_base` entry, the trailered
       commits in `<primary base>..HEAD --not refs/heads/chain/<rollout>`, so a hand merge of the chain is never stray).
   smoke --task <t> --result pass|fail|not-run [--why <text>]
@@ -236,7 +236,7 @@ clear-halt, restarted, copies, land):
       L a done chain row other than t with a `Task: [[L]]` commit in t's checkout that touches one of t's paths and
       came after t's last trailered commit there (in `<last>..HEAD`, so L is a later chain task); outside
       needs a commit after t's last trailered commit there that touches t's paths and carries no chain task's
-      trailer, or a `🔀 land: merge ` commit on `<last>..HEAD`'s first-parent line (a land brought another chain's work
+      trailer, or a `🔀 land: merge ` commit on `<last>..HEAD`'s own line (own_line; a land brought another chain's work
       in, ADR 0067 d3); drift needs t's paths unchanged since t's last trailered commit (working tree included). A task
       with no paths (vault-only) passes own or drift only. The note `<project>-followup-fix-<t's descriptive
       tail>[-<k>]` copies t's `projects:` and `**Verify:**` line, takes this Leg's launch alias and `rollout:`; its
@@ -463,9 +463,12 @@ clear-halt, restarted, copies, land):
         3. unl: the done counted rows with a `leg_head` entry on C that refs/heads/<d> in P does not reach (git is the
            truth: a hand merge counts);
         4. d into C, never a rebase (so `leg_head` stays an ancestor), hooks off and never an autostash: `merge
-           --ff-only` when the tip is d or behind it, else `merge --no-ff --no-edit -m "🔀 land: merge <d> into
-           chain/<rollout>"`; a conflict is aborted (`merge --abort`) and stands, `conflict in <paths>`, and an
-           untracked-file refusal stands with git's line; dm is the d sha the tip now holds;
+           --ff-only` when the tip is d or behind it, nothing when the tip is already a merge whose first parent is d,
+           else the land merge (p36-18): the chain tip merged onto d with d as its first parent, `🔀 land: merge
+           chain/<rollout> into <d>`, made in a scratch tree (`git merge-tree --write-tree`, then `commit-tree`), and C
+           fast-forwarded to it, so d's first-parent line never passes through a chain commit (no foxtrot merge); a
+           conflict touches nothing and stands, `conflict in <paths>`, and an untracked-file refusal of C's
+           fast-forward stands with git's line; dm is the d sha the tip now holds;
         5. on the first try, when unl is not empty, the actual-claim check (ADR 0067 d4): unl's `leg_claims:` (a row
            done before them: change's paths as `repo:<P>//<path>`), bookkeeping aside, against every other live
            root-level serial note with a `chain_copies:` pair on P, read as a Chain, whose rows are unlanded_done and
@@ -535,7 +538,8 @@ clear-halt, restarted, copies, land):
       branch), runs the carry (above, under that lock still: the close-out's outputs too; nothing is logged, the note
       being archived), keeps the copy and its branch when a file cannot be carried for any reason but a newer one in P
       (its why names it, `<rel> cannot be carried into <P> (<why>)`), else removes the copy (`git worktree remove`,
-      never --force; a copy already gone gets `worktree prune`, then 7 alone when d is an ancestor of the branch) and
+      never --force; a copy already gone gets `worktree prune`, then, when d is an ancestor of the branch, 4's land
+      merge moved onto the branch by a compare-and-swap `update-ref`, and 7) and
       deletes the branch (`branch --set-upstream-to=<d>`, then `branch -d`, never -D; a refusal unsets the upstream and
       keeps the branch).
       Prints `retired` [{checkout, copy, branch, landed, removed, branchDeleted, why, carried, carryKept}]; any WARN
@@ -2732,6 +2736,27 @@ def commits_for(top, base, slug, exclude=()):
     return mine, bare
 
 
+def own_line(top, base):
+    """[(sha, subject)] of the checkout's own line in base..HEAD, newest first: first parents, except that a land merge
+    onto d (`🔀 land: merge chain/<rollout> into <d>`, p36-18) has d as its first parent and the chain's side as its
+    second, so the walk takes its second. None when the range cannot be read."""
+    r = git(top, "log", "--format=%H%x1f%P%x1f%s", f"{base}..HEAD")
+    if r.returncode != 0:
+        return None
+    rows = {}
+    for ln in r.stdout.split("\n"):
+        if ln:
+            sha, parents, subj = (ln.split("\x1f") + ["", ""])[:3]
+            rows[sha] = (parents.split(), subj)
+    out, c = [], git_out(top, "rev-parse", "--verify", "HEAD^{commit}")
+    while c in rows:
+        parents, subj = rows[c]
+        out.append((c, subj))
+        onto = subj.startswith(f"{LAND_MERGE}chain/") and len(parents) > 1
+        c = parents[1] if onto else (parents[0] if parents else None)
+    return out
+
+
 def trailered_by_any(top, sha, slugs):
     body = git_out(top, "log", "-1", "--format=%B", sha) or ""
     for s in slugs:
@@ -2756,9 +2781,9 @@ def change_of(note, slug, only_top=None):
             for p in ps:
                 if not p.startswith(REVIEWS) and p not in paths:
                     paths.append(p)
-        # Only the checkout's own line warns: what a land merge brought in (its second parent's side) is another
-        # chain's or a peer's, already on the primary's default branch (ADR 0067 d3).
-        own = set((git_out(top, "rev-list", "--first-parent", f"{base}..HEAD") or "").split())
+        # Only the checkout's own line warns: what a land merge brought in (d's side) is another chain's or a peer's,
+        # already on the primary's default branch (ADR 0067 d3).
+        own = {sha for sha, _subj in own_line(top, base) or []}
         warns = [f"WARN: {sha[:12]} {subj!r} in {top} carries no Task: line"
                  for sha, subj, ps in bare if sha in own and any(not p.startswith(REVIEWS) for p in ps)]
         tops.append({"top": top, "base": base, "head": head,
@@ -2908,8 +2933,7 @@ def check_cause(chain, target, a):
                     return None
             # A land merge on the copy's own line brought other chains' landed work in (ADR 0067 d3): a red after it
             # is outside even when that work touched none of t's paths (the cross-file clash d4's backstop exists for).
-            subjects = git_out(t["top"], "log", "--first-parent", "--format=%s", f"{last}..HEAD") or ""
-            if any(s.startswith(LAND_MERGE) for s in subjects.split("\n")):
+            if any(subj.startswith(LAND_MERGE) for _sha, subj in own_line(t["top"], last) or []):
                 return None
         raise Refuse(1, f"no commit after [[{target.slug}]]'s last Task: commit touches its paths without a chain "
                         "task's trailer, and no land merge came after it: not an outside cause")
@@ -3952,7 +3976,7 @@ def cmd_file_followup(ctx, a):
 
 # ---- land (ADR 0067 d3, d4) -------------------------------------------------------------------------------------------
 
-LAND_MERGE = "🔀 land: merge "   # the land merge's subject: `🔀 land: merge <d> into chain/<rollout>` (check_cause reads it)
+LAND_MERGE = "🔀 land: merge "   # the land merge's subject: `🔀 land: merge chain/<rollout> into <d>` (check_cause reads it)
 LAND_TRIES = 3
 ROW_IN_PROGRESS = "a row is in progress: a land never merges mid-task"
 VERIFIED_RE = re.compile(r"^land verified: (.+) at ([0-9a-f]{40})$")
@@ -4222,31 +4246,58 @@ def _git_files(stderr):
     return [ln.strip() for ln in (stderr or "").split("\n") if ln.startswith("\t") and ln.strip()]
 
 
+def on_d(P, tip, dm):
+    """Whether tip is already a land merge onto dm: a merge whose first parent is dm, so a fast-forward of d to it keeps
+    d's first-parent line off the chain (p36-18)."""
+    shas = (git_out(P, "rev-list", "--parents", "-n", "1", tip) or "").split()
+    return len(shas) >= 3 and shas[1] == dm
+
+
+def land_merge(P, dm, tip, d, br):
+    """The land merge (p36-18): a `--no-ff` merge of the chain tip onto dm with dm as its first parent, made in a scratch
+    tree (`git merge-tree --write-tree`, no worktree and no index touched) and written by `commit-tree` (no hooks), so
+    d's first-parent line never passes through a chain commit (no foxtrot merge: Integration's `--first-parent` reads
+    and attention.py's landing read d by it) and every `leg_head` stays an ancestor, through the second parent. (sha,
+    None), or (None, stand): `conflict in <paths>` on a conflict, else git's words."""
+    r = git(P, "merge-tree", "--write-tree", "--no-messages", "--name-only", dm, tip)
+    lines = [ln.strip() for ln in (r.stdout or "").split("\n") if ln.strip()]
+    if r.returncode == 1 and len(lines) > 1:
+        paths = list(dict.fromkeys(lines[1:]))
+        return None, (f"conflict in {', '.join(paths)}", False)
+    if r.returncode != 0 or not lines:
+        line = next((ln.strip() for ln in (r.stderr or r.stdout or "").split("\n") if ln.strip()),
+                    f"exit {r.returncode}")
+        return None, (f"git merge-tree failed in {P}: {reason_text(line, 200)}", False)
+    c = git(P, "commit-tree", lines[0], "-p", dm, "-p", tip, "-m", f"{LAND_MERGE}{br} into {d}")
+    sha = c.stdout.strip() if c.returncode == 0 else ""
+    if not sha:
+        line = next((ln.strip() for ln in (c.stderr or "").split("\n") if ln.strip()), f"exit {c.returncode}")
+        return None, (f"git commit-tree failed in {P}: {reason_text(line, 200)}", False)
+    return sha, None
+
+
 def bring_in(ctx, P, C, d, br):
     """Step 4: d brought into C, never by rebase, so every `leg_head` stays an ancestor: `merge --ff-only` when the tip is
-    d or behind it, nothing when it already holds d, else a `--no-ff` land merge. Hooks off, never an autostash.
-    (tip, dm, how, stand): dm the d sha the tip now holds, how none|ff|merge, stand (why, waits) or None. --dry-run
-    merges nothing and gives the tip it would start from."""
+    d or behind it, nothing when it is already a land merge onto d (on_d), else a land merge (land_merge: the chain
+    merged onto d, d its first parent, made in a scratch tree) that C then fast-forwards to. Hooks off, never an
+    autostash. (tip, dm, how, stand): dm the d sha the tip now holds, how none|ff|merge, stand (why, waits) or None.
+    --dry-run merges nothing and gives the tip it would start from."""
     tip = git_out(P, "rev-parse", "-q", "--verify", f"refs/heads/{br}^{{commit}}")
     dm = git_out(P, "rev-parse", "-q", "--verify", f"refs/heads/{d}^{{commit}}")
     if not tip or not dm:
         return None, dm, None, (f"cannot read refs/heads/{br} or refs/heads/{d} in {P}", False)
-    if tip == dm or is_ancestor(P, dm, tip):
+    if tip == dm or on_d(P, tip, dm):
         return tip, dm, "none", None
     how = "ff" if is_ancestor(P, tip, dm) else "merge"
     if ctx.dry:
         return tip, dm, how, None
-    if how == "ff":
-        r = git(C, "-c", "core.hooksPath=/dev/null", "merge", "--ff-only", "--no-autostash", "-q", f"refs/heads/{d}")
-    else:
-        r = git(C, "-c", "core.hooksPath=/dev/null", "-c", "merge.autoStash=false", "merge", "--no-ff", "--no-edit",
-                "-m", f"{LAND_MERGE}{d} into {br}", f"refs/heads/{d}")
+    to = f"refs/heads/{d}"
+    if how == "merge":
+        to, s = land_merge(P, dm, tip, d, br)
+        if s is not None:
+            return None, dm, how, s
+    r = git(C, "-c", "core.hooksPath=/dev/null", "merge", "--ff-only", "--no-autostash", "-q", to)
     if r.returncode != 0:
-        unmerged = [p for p in (git_out(C, "diff", "--name-only", "--diff-filter=U") or "").split("\n") if p]
-        if git(C, "rev-parse", "-q", "--verify", "MERGE_HEAD").returncode == 0:
-            git(C, "merge", "--abort")
-        if unmerged:
-            return None, dm, how, (f"conflict in {', '.join(unmerged)}", False)
         lines = [ln.strip() for ln in (r.stderr or r.stdout).split("\n") if ln.strip()]
         files = _git_files(r.stderr)
         line = (lines[0] if lines else f"exit {r.returncode}") + (f" {', '.join(files)}" if files else "")
@@ -4831,7 +4882,16 @@ def land_retire(ctx, chain, leg, pairs, out):
                         if tip and dm and (tip == dm or is_ancestor(P, tip, dm)):
                             ent["landed"] = True
                         elif tip and dm and is_ancestor(P, dm, tip):
-                            res, s = ff_primary(ctx, P, d, br, tip, dm, notes, out["warns"])
+                            s = None
+                            if not ctx.dry and not on_d(P, tip, dm):   # step 4's land merge, with no copy to move
+                                m, s = land_merge(P, dm, tip, d, br)
+                                if s is None and git(P, "update-ref", "-m", f"land: {br}", f"refs/heads/{br}", m,
+                                                     tip).returncode == 0:
+                                    tip = m
+                                elif s is None:
+                                    s = (f"refs/heads/{br} moved during the land in {P}", False)
+                            res, s = ("stood", (*s, None)) if s else \
+                                ff_primary(ctx, P, d, br, tip, dm, notes, out["warns"])
                             if res in ("landed", "plan"):
                                 ent["landed"] = res == "landed"
                             else:

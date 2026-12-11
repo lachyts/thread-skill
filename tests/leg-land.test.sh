@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # skills/execute/scripts/leg.py: a serial rollout's Legs, part 2 of 4: land (L17; L1-L16 are tests/leg.test.sh).
-#   L17  leg.py land (ADR 0067 d3, d4): two chains land in turn by merge, a stale --verified asks again (L17a), with
-#        change's first-parent WARN (L17k), check_cause's land-merge outside (L17l) and a row with no Verify line (L17n);
+#   L17  leg.py land (ADR 0067 d3, d4): two chains land in turn by merge, each a land merge onto master that keeps
+#        master's first-parent line off the chain (p36-18), a stale --verified asks again (L17a), with
+#        change's own-line WARN (L17k), check_cause's land-merge outside (L17l) and a row with no Verify line (L17n);
 #        a conflict stands and Complete waits, then a hand resolution lands (L17b); a peer's edit or an untracked file
 #        refuses the ff, never a stash (L17c); --retire removes the copy and deletes its branch with -d, kept on any
-#        refusal with a follow-on (L17d); both p36-3 interims retired (L17f; L17e's fresh begin that brings in a
+#        refusal with a follow-on (L17d; a gone copy's close-out still lands by a land merge, L17d6); both p36-3
+#        interims retired (L17f; L17e's fresh begin that brings in a
 #        dependency another chain landed is L17f1's, the mid-Leg claim's refusal and the land before it L17q's);
 #        actual claims (L17g); the repo lock
 #        (L17h); the stands that run no git, the refusals and the in-place peer (L17i); --red (L17j); the verified tip
@@ -74,23 +76,27 @@ RO=$RO2; CWD="$C2/sub/l" leg begin --cwd "$C2/sub/l"; ok "$rc" 0 "L17a: B's Leg 
 CWD="$C2/sub/l" work "$C2" b1 b1.txt "b1 work"; b1sha=$(git -C "$C2" rev-parse HEAD)
 CWD="$C2/sub/l" leg file-fix --target b1 --cause outside --evidence "red"
 ok "$rc" 1 "L17l: control: before any land merge, outside is refused for b1"; RO=$RO1
-CWD="$C1" work "$C1" a1 a1.txt "a1 work"; a1sha=$(git -C "$C1" rev-parse HEAD)
-CWD="$C1" leg land
-ok "$rc|$(lands)|$(master)" "0|landed|None|None|$a1sha" "L17a: A lands a1: master is chain/A's tip"
+CWD="$C1" work "$C1" a1 a1.txt "a1 work"; a1sha=$(git -C "$C1" rev-parse HEAD); ma=$(master)
+CWD="$C1" leg land; ma1=$(master)
+ok "$rc|$(lands)|$ma1|$(git -C "$R" rev-parse master^1)|$(git -C "$R" rev-parse master^2)" \
+   "0|landed|None|None|$(git -C "$C1" rev-parse HEAD)|$ma|$a1sha" \
+   "L17a: A lands a1 by a land merge onto master (p36-18): master first, a1 second, and chain/A's tip is that merge"
 ok "$(q 'd["lands"][0]["landed"]')|$(fm a1 leg_landed)" "['a1']|$NOW" "L17a: … a1 is listed, and leg_landed: stamped"
-ok "$(logn "Leg 1 land: \[\[a1\]\] on master in $R (${a1sha:0:12})\$")" 1 "L17a: … and the land: line logged"
+ok "$(logn "Leg 1 land: \[\[a1\]\] on master in $R (${ma1:0:12})\$")" 1 "L17a: … and the land: line logged"
 RO=$RO2; CWD="$C2/sub/l" leg land
 ok "$rc|$(lands)" "0|verify|None|None" "L17a: B's b1, cut before A's land, asks for a re-verify after the merge"
 ok "$(q 'd["lands"][0]["verify"]')" "[{'task': 'b1', 'line': '**Verify:** \`test -f b1.done\`', 'folder': '$C2/sub/l'}]" \
    "L17a: … naming b1's Verify line and its folder in the copy"
 head=$(q 'd["lands"][0]["head"]')
-ok "$(git -C "$C2" rev-parse HEAD)|$(git -C "$C2" rev-parse HEAD^1)|$(git -C "$C2" rev-parse HEAD^2)|$(master)" "$head|$b1sha|$a1sha|$a1sha" \
-   "L17a: … chain/B's tip is a merge of b1 and master, and master is unmoved"
-ok "$(git -C "$C2" log -1 --format=%s)" "🔀 land: merge master into chain/$RO2" "L17a: … its subject the land merge's"
+ok "$(git -C "$C2" rev-parse HEAD)|$(git -C "$C2" rev-parse HEAD^1)|$(git -C "$C2" rev-parse HEAD^2)|$(master)" "$head|$ma1|$b1sha|$ma1" \
+   "L17a: … chain/B's tip is a merge of b1 onto master, master its first parent, and master is unmoved"
+ok "$(git -C "$C2" log -1 --format=%s)" "🔀 land: merge chain/$RO2 into master" "L17a: … its subject the land merge's"
 CWD="$C2/sub/l" leg land --verified "$head"
 ok "$rc|$(lands)|$(master)" "0|landed|None|None|$head" "L17a: --verified <head> lands it"
 ok "$(git -C "$R" merge-base --is-ancestor "$b1sha" master && echo y)|$(git -C "$C2" log -1 --format=%H "$b1sha")" "y|$b1sha" \
    "L17a: … b1's sha unchanged, an ancestor of master (never a rebase)"
+ok "$(git -C "$R" rev-list --first-parent master | grep -c -e "$a1sha" -e "$b1sha")" 0 \
+   "L17a: … and master's first-parent line passes through no chain commit (no foxtrot merge, p36-18)"
 ok "$(logn "Leg 1 land verified: $R at $head\$")|$(fm b1 leg_landed)" "1|$NOW" "L17a: … land verified: logged, b1 stamped"
 # control: master moves after the verify, so a stale --verified merges again and asks again
 CWD="$C2/sub/l" work "$C2" b2 b2.txt "b2 work"
@@ -201,6 +207,14 @@ CWD="$R" leg land --retire
 ok "$rc|$(q '[(e["landed"], e["removed"], e["branchDeleted"]) for e in d["retired"]]')|$(cat "$R/b.txt")" "0|[(False, False, False)]|peer's b" \
    "L17d4: a peer's edit on a close-out's file keeps the copy and the branch, the edit intact"
 has "$(q 'd["retired"][0]["why"]')" "the primary's uncommitted edit on b.txt" "L17d4: … naming it"
+# (d6) the copy already gone with a close-out commit unlanded: the land merge onto master is made with no copy (p36-18)
+dscen l17d6; pcommit "$C1" b.txt "close-out b" "📝 docs(thread): close-out"; cb=$(git -C "$C1" rev-parse HEAD); m0=$(master)
+rm -rf "$C1"
+CWD="$R" leg land --retire
+ok "$rc|$(q '[(e["landed"], e["branchDeleted"], e["why"]) for e in d["retired"]]')|$(git -C "$R" rev-parse master^1)|$(git -C "$R" rev-parse master^2)" \
+   "0|[(True, True, None)]|$m0|$cb" "L17d6: a gone copy's close-out lands by a land merge, master its first parent"
+ok "$(git -C "$R" rev-list --first-parent master | grep -c "$cb")|$(cat "$R/b.txt")" "0|close-out b" \
+   "L17d6: … master's first-parent line passes through no chain commit, and R holds b.txt"
 bad=$(python3 - "$LEG" <<'PY2'
 import ast, sys
 src = open(sys.argv[1]).read()
@@ -341,7 +355,7 @@ ok "$rc|$(q 'd["error"]')" "1|[[b2]] depends on [[a1]] (on master, not yet in $C
 CWD="$C2" leg land
 ok "$rc|$(lands)" "0|stood|[[$RO3]] holds repo:$R//f.txt unlanded and began first|True" "L17q: B's land stands on X's claim on f.txt"
 ok "$(cat "$C2/g.txt")|$(git -C "$C2" rev-parse HEAD^1)|$(git -C "$C2" rev-parse HEAD^2)|$(git -C "$C2" log -1 --format=%s)" \
-   "a's g|$b1sha|$m0|🔀 land: merge master into chain/$RO2" "L17q: … yet its merge brought A's landed g.txt into \$C2, kept on chain/B"
+   "a's g|$m0|$b1sha|🔀 land: merge chain/$RO2 into master" "L17q: … yet its merge brought A's landed g.txt into \$C2, kept on chain/B"
 ok "$(q 'd["lands"][0]["head"]')|$(q 'd["lands"][0]["merged"]')|$(master)|$(fm b1 leg_landed)" "$(git -C "$C2" rev-parse HEAD)|$m0|$m0|<none>" \
    "L17q: … the stand names that merge, and master and b1 are unmoved"
 CWD="$C2" leg claim --task b2; ok "$rc" 0 "L17q: … so the claim of b2 that land named passes"
@@ -384,7 +398,7 @@ ok "$rc|$(lands)" "0|stood|$R left master during the land (its HEAD is now refs/
 ok "$(master)|$(git -C "$R" rev-parse w)|$(fm a1 leg_landed)|$(logn 'Leg 1 land: ')" "$m0|$m0|<none>|0" \
    "L17r: … master and w unmoved, nothing stamped, no land: line"
 CWD="$C1" leg land
-ok "$rc|$(lands)|$(master)|$(git -C "$R" rev-parse w)" "0|landed|None|None|$tip|$m0" "L17r: control: the next land, R on w, lands by update-ref"
+ok "$rc|$(lands)|$(master)|$(git -C "$R" rev-parse w)" "0|landed|None|None|$(git -C "$C1" rev-parse HEAD)|$m0" "L17r: control: the next land, R on w, lands by update-ref"
 rscen l17r2
 pland '
 real, fired = m.git, []
@@ -394,9 +408,10 @@ def git(top, *a, **k):   # R switches to w2 between the re-read and the ff
         real(R, "checkout", "-q", "-b", "w2")
     return real(top, *a, **k)
 m.git = git'
-ok "$rc|$(lands)|$(master)" "0|landed|None|None|$tip" \
+hd=$(git -C "$C1" rev-parse HEAD)
+ok "$rc|$(lands)|$(master)" "0|landed|None|None|$hd" \
    "L17r: an ff that moved w2, not master, is moved, never landed: the next try lands master by update-ref"
-ok "$(logn "Leg 1 land: \[\[a1\]\] on master in $R (${tip:0:12})\$")|$(fm a1 leg_landed)" "1|$NOW" "L17r: … logged once, a1 stamped"
+ok "$(logn "Leg 1 land: \[\[a1\]\] on master in $R (${hd:0:12})\$")|$(fm a1 leg_landed)" "1|$NOW" "L17r: … logged once, a1 stamped"
 unset CWD
 
 # ---- L17s: the ff in P runs only when <d> is strictly behind the chain branch, and the overlap first (p39-4) ----
@@ -432,7 +447,7 @@ def peer_stand(*a, **k):
             os.remove(oh)
     return real(*a, **k)
 m.peer_stand = peer_stand'
-ok "$rc|$(lands)|$(master)|$(ohR)" "0|landed|None|None|$tip|absent" \
+ok "$rc|$(lands)|$(master)|$(ohR)" "0|landed|None|None|$(git -C "$C1" rev-parse HEAD)|absent" \
    "L17s3: master already at the chain's tip: landed with no merge run (R's ORIG_HEAD absent)"
 unset CWD
 # s4: the chain branch is moved back to master: d equals it, so moved with no merge, then the next try is current
@@ -466,7 +481,7 @@ unset CWD
 # s6: the overlap mode cannot run: a WARN, and the merge goes on with git's own refusal as its only guard
 rscen l17s6
 pland 'm.LIVE_CHECKOUT_SH = m.Path("/nonexistent/live-checkout.sh")'
-ok "$rc|$(lands)|$(master)" "0|landed|None|None|$tip" "L17s6: live-checkout.sh overlap cannot run: the ff still lands"
+ok "$rc|$(lands)|$(master)" "0|landed|None|None|$(git -C "$C1" rev-parse HEAD)" "L17s6: live-checkout.sh overlap cannot run: the ff still lands"
 has "$(q 'd["warns"]')" "WARN: $R: live-checkout.sh overlap exit 127: the fast-forward ran with git's own refusal as its only guard" \
    "L17s6: … with a WARN naming it"
 unset CWD
@@ -493,7 +508,8 @@ RL2="$(git -C "$R" rev-parse --path-format=absolute --git-common-dir)/thread/cha
 holdlock "$RL2" "$TMP/rl3"
 LEGENV=THREAD_LEG_LOCK_TIMEOUT=1 CWD="$C" leg land
 ok "$rc|$(lands)" "0|stood|another land held $RL2 past 1s|True;landed|None|None" "L17h2: R1 locked: R1 stands, R2 lands"
-ok "$(git -C "$R2" rev-parse master)|$(fm t1 leg_landed)" "$c2|<none>" "L17h2: … t1's R2 entry is on master, yet its stamp waits for R1's"
+ok "$(git -C "$R2" rev-parse master)|$(git -C "$R2" rev-parse master^2)|$(fm t1 leg_landed)" "$(git -C "$C2" rev-parse HEAD)|$c2|<none>" \
+   "L17h2: … t1's R2 entry is on master, yet its stamp waits for R1's"
 kill "$hp"; wait "$hp" 2>/dev/null
 CWD="$C" leg land
 ok "$rc|$(lands)|$(fm t1 leg_landed)" "0|landed|None|None;current|None|None|$NOW" "L17h2: once free, R1 lands and t1 is stamped"
