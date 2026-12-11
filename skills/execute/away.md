@@ -1,6 +1,6 @@
 # Away, the Trickle and the Away cap — how many Rollout tasks the Mac runs at once
 
-By day, while Lachy is at the Mac, at most a few Rollout tasks run across the whole Mac, whatever the number of Rollouts: the **Trickle** (Chorus ADR 0104 d2). While he is **Away**, the **Away cap** bounds them: a larger Mac-wide cap, sized so suites do not contend, where each Rollout once ran to its own `parallel_ceiling`; each Rollout still runs within its own ceiling (ADR 0049, overturning Chorus ADR 0104 d3). Toward the Morning, a task starts only if it will finish by then: the **last starts** (Chorus ADR 0104 d4), and each night's held starts and overruns are recorded (§ The night record). Chorus says whether he is Away; this repo's queue keeps the count (Chorus ADR 0104 d6), so a Rollout run from a terminal obeys it too. Day or night, a hot Mac starts nothing new: the **Heat hold** (§ Heat, estate ADR 0009 d5). While Chorus's Capacity reading is fresh, its **Capacity** C takes the Trickle's and the Away cap's number, Legs count behind a Leg lease, and a lead whose Login is inside its line starts nothing new (§ Capacity, ADR 0067 d8).
+By day, while Lachy is at the Mac, at most a few Rollout tasks run across the whole Mac, whatever the number of Rollouts: the **Trickle** (Chorus ADR 0104 d2). While he is **Away**, the **Away cap** bounds them: a larger Mac-wide cap, sized so suites do not contend, where each Rollout once ran to its own `parallel_ceiling`; each Rollout still runs within its own ceiling (ADR 0049, overturning Chorus ADR 0104 d3). Toward the Morning, or toward an expected return Chorus writes (Chorus ADR 0128), a task starts only if it will finish by then: the **last starts** (Chorus ADR 0104 d4), and each night's held starts and overruns are recorded (§ The night record). Chorus says whether he is Away; this repo's queue keeps the count (Chorus ADR 0104 d6), so a Rollout run from a terminal obeys it too. Day or night, a hot Mac starts nothing new: the **Heat hold** (§ Heat, estate ADR 0009 d5). While Chorus's Capacity reading is fresh, its **Capacity** C takes the Trickle's and the Away cap's number, Legs count behind a Leg lease, and a lead whose Login is inside its line starts nothing new (§ Capacity, ADR 0067 d8).
 
 thread-skill owns the state file below as its one reader: `next` (`skills/execute/scripts/reconcile-rollout.py`, `_away_state`) reads it on every call, `mark-started` reads it once per run for the Run record (§ Away), `status` reads it for its Trickle line and its last starts (§ The last starts: each queued row's `lastStart`, read with the history and never through `next`), and every progress line (`next`'s, `status`'s, and each `--rollout` verb's) reads it for the ETA's width (§ The Trickle). Nothing else here does, all of them read it silently, and only `next` prints the WARN. The lead never reads or writes it. Any writer may write it: Chorus does, and so may a person by hand (§ Without a writer). `next` also keeps one file of its own beside its note locks, the Trickle claims (§ The Trickle, *Trickle claims*), which only `trickle-wait` also reads, never writing. A second file, `~/.config/thread/capacity.json`, has its own readers (§ Capacity): `next`, `status`, every progress line, `mark-started`, `leg.py`, `verify-slot.py` and `lead-integrate.py` (its `verify --rollout` suite lines' `running`, through `mac_running`).
 
@@ -8,18 +8,21 @@ thread-skill owns the state file below as its one reader: `next` (`skills/execut
 
 The file is `~/.config/thread/away.json`, under the home dir as it is at the call (`Path.home()`), so a pinned HOME is the only override, as for `rollouts.toml` and `ladder.toml`. There is no env var and no flag.
 
-It is one JSON object, read as at most 64 KiB of UTF-8. The first five keys are required and `away_cap` is optional. Extra keys are ignored, so a later field stays compatible.
+It is one JSON object, read as at most 64 KiB of UTF-8. The first five keys are required, and `away_cap` and `expected` are optional. Extra keys are ignored, so a later field stays compatible.
 
 | Key | Type | Meaning |
 |---|---|---|
 | `away` | a JSON boolean | True while Lachy is Away (Chorus ADR 0104 d1: the Evening, an Away block or the Lunch restart). |
 | `until` | ISO 8601 with an offset or `Z` (a naive stamp is refused as ambiguous) | When this state is next due to change. Away: the Morning's hour, or the end of the Away block, that ends it. Not Away: the next Evening's hour, or the start of the next Away block. With no change scheduled: any time after the writer's next refresh. In both states a passed `until` reads stale. |
-| `morning` | `"HH:MM"`, 00:00 to 23:59 | The Morning's hour, in local wall-clock time (the Mac's system time zone). `next` checks its shape and reports it, and reads it for the last starts (§ The last starts): an Away `until` on this hour is a night. |
+| `morning` | `"HH:MM"`, 00:00 to 23:59 | The Morning's hour, in local wall-clock time (the Mac's system time zone). `next` checks its shape and reports it, and reads it for the last starts (§ The last starts): an Away `until` on this hour is a night, and so is an `expected` on this hour. |
 | `trickle` | a JSON integer of at least 1 | N, the most Rollout tasks the Mac runs while not Away. A bool, a float, a string or 0 is refused: the Trickle is never 0 (§ The Trickle). |
 | `written_at` | ISO 8601 with an offset or `Z` | When the writer last wrote the file. |
 | `away_cap` | optional; a JSON integer of at least 1, strictly greater than `trickle` | A, the most Rollout tasks the Mac runs while Away (§ Away). A bool, a float, a string, null, 0, or a value at or below `trickle` is refused. Absent, the built-in applies (§ Away). Chorus writes it at every rewrite, Away or not. |
+| `expected` | optional; ISO 8601 with an offset or `Z`, or null | The next time Lachy is expected back (Chorus ADR 0128 *Expected returns*: Lunch's end, the Morning's hour), null with none. The last starts hold toward it (§ The last starts, *Toward an expected return*). Past it nothing is held; the file's staleness is still `until`'s alone, so a writer keeps `until` after it. A number, a bool, any other string or a naive stamp is refused. Chorus writes it at every rewrite, null until its expected returns land. |
 
 `away_cap` came after the other five (p29-8, ADR 0049). An engine snapshot from before it ignores it as an extra key and runs Away to each rollout's own ceiling (ADR 0043), so a writer may write it at any time, while such a rollout is live or paused.
+
+`expected` came after `away_cap` (p65-4). An engine snapshot from before p65-4 ignores `expected` as an extra key, so on its rollouts only the Morning holds the last starts, until its Engine catch-up.
 
 A sample, Away overnight:
 
@@ -38,9 +41,9 @@ The writer's duties:
 
 | `file` | When | Reads |
 |---|---|---|
-| `fresh` | The object is well-formed and no stale test below holds. | `away` and `trickle` from the file, and the Away cap from its `away_cap` (else the built-in, § Away); `trickle.until` and `trickle.morning` are the file's. |
+| `fresh` | The object is well-formed and no stale test below holds. | `away` and `trickle` from the file, and the Away cap from its `away_cap` (else the built-in, § Away); `trickle.until`, `trickle.morning` and `trickle.expected` are the file's. |
 | `missing` | No file, a dangling symlink, or a plain file where `~/.config/thread` should be. | Not Away, Trickle 2. |
-| `unreadable` | Any other read error (a directory at the path included), more than 64 KiB, not UTF-8, not JSON, not an object, a required key missing, or a key ill-typed (an `away_cap` at or below `trickle` included); `why` names the first problem, in the key table's order. | Not Away, Trickle 2. |
+| `unreadable` | Any other read error (a directory at the path included), more than 64 KiB, not UTF-8, not JSON, not an object, a required key missing, or a key ill-typed (an `away_cap` at or below `trickle`, or an `expected` that is neither null nor a stamp with an offset, included); `why` names the first problem, in the key table's order. | Not Away, Trickle 2. |
 | `stale` | Any of the three stale tests. | Not Away, Trickle 2: the file's own `trickle` and `away_cap` are ignored. |
 
 Every reading reports the Away cap as `trickle.awayCap`: the file's, or the built-in for a fresh file without the key, and the built-in 4 for the other three, which read not Away, so it never binds there.
@@ -51,7 +54,7 @@ The three stale tests, each a reader rule:
 2. `written_at` is more than 24 h before now (exactly 24 h is still fresh).
 3. `written_at` is more than 5 minutes after now. A writer whose clock runs ahead could otherwise keep a file fresh past its 24 h, so this one fails safe.
 
-Only a fresh file sets `trickle.until` and `trickle.morning`; otherwise both are null.
+Only a fresh file sets `trickle.until`, `trickle.morning` and `trickle.expected` (null too when the file has none); otherwise all three are null.
 
 A broken writer is loud. On `stale` or `unreadable`, `next` prints one line on stderr, on every call, `--dry-run` included:
 
@@ -75,7 +78,7 @@ While not Away, at most N Rollout tasks run across the whole Mac: N is a fresh f
 
 **It never halts.** A row the Trickle or the Away cap holds could start once the Mac has room, so while any row reads `trickle:` or `away cap:` the rollout is neither `stuck` nor `awaiting-sign-off`: `halt` stays null and the lead waits (execute § 4.5 step 1.6), even with nothing of this rollout in flight. A seeded revise the lead holds for want of `slotLimit` is no row of `next`'s, so `next` may read `stuck` over it; the lead's halt guard turns that `stuck` into the same wait (execute § 4.5 step 1.5). A rollout whose rows wait only on dependencies or gates halts as before, the cap full or not.
 
-**The output.** `next` adds two keys after `slotsInUse`, every other key unchanged (`ceiling` included): `slotLimit`, an int, and `trickle`, `{away, file, why, limit, awayCap, until, morning, elsewhere, lapsed, running, kept}`, where `limit` is N, `awayCap` is A (reported in both states, binding only Away), `lapsed` is the rollouts a lapsed lease leaves out of the count, `{<rollout>: n}` with n > 0, sorted (below), `running` is the count elsewhere (another lead's live Trickle claims included) plus this rollout's `in_progress` tasks, live or stalled, plus this call's starts: the count every lead's cap sees once this call's starts are stamped, and `kept` is `{<rollout>: n}` for the places a fair share keeps for waiting rollouts, n > 0, sorted, `{}` when none (*A fair share*). The Run record's `idle-slots` event reads `hold-trickle` whenever the call holds a row on `trickle:`, and `hold-away-cap` whenever it holds one on `away cap:`; its `free` stays the ceiling's.
+**The output.** `next` adds two keys after `slotsInUse`, every other key unchanged (`ceiling` included): `slotLimit`, an int, and `trickle`, `{away, file, why, limit, awayCap, until, morning, expected, elsewhere, lapsed, running, kept}`, where `limit` is N, `awayCap` is A (reported in both states, binding only Away), `expected` is the file's expected return as written (a fresh file's only, null with none: § The last starts), `lapsed` is the rollouts a lapsed lease leaves out of the count, `{<rollout>: n}` with n > 0, sorted (below), `running` is the count elsewhere (another lead's live Trickle claims included) plus this rollout's `in_progress` tasks, live or stalled, plus this call's starts: the count every lead's cap sees once this call's starts are stamped, and `kept` is `{<rollout>: n}` for the places a fair share keeps for waiting rollouts, n > 0, sorted, `{}` when none (*A fair share*). The Run record's `idle-slots` event reads `hold-trickle` whenever the call holds a row on `trickle:`, and `hold-away-cap` whenever it holds one on `away cap:`; its `free` stays the ceiling's.
 
 **A fair share.** A lead re-runs `next` the moment one of its calls returns, so a rollout already inside the Trickle would refill every place it frees, while a rollout waiting on the Trickle re-checks only at its heartbeat's tick or when its trickle wait returns, never the moment a place frees. So `next` keeps a freed place for the rollout waiting on it, in turn, and every lead keeps it alike.
 
@@ -240,27 +243,32 @@ While Lachy is Away (a fresh file with `away: true`), the **Away cap** A bounds 
 
 **Tuning.** `mark-started` records the cap in force at each Slot start, slot-taken's `cap`, `{away, n, file}` plus `weight`, and `by` and `budget` while the Capacity is in force (§ Capacity), in the Run record, read once per run and silently (`next` prints the WARN). A Reflection reads it against suite times, verify reds and load once the record carries them (p29-10), and tunes A like any knob (ADR 0032, 0049); Throughput is the Guardrail on how low it may go, since a night of many rollouts finishes later per rollout by design.
 
-What is still running at the Morning finishes; nothing new starts above the Trickle until he is Away again (Chorus ADR 0104 d4). The Evening's switch gives more room (the Trickle to the Away cap); the Morning's may leave `slotsInUse` above `slotLimit`, and then nothing new starts until the count falls. While Away runs to the Morning, the last starts hold a start that would not finish by it (§ The last starts).
+What is still running at the Morning finishes; nothing new starts above the Trickle until he is Away again (Chorus ADR 0104 d4). The Evening's switch gives more room (the Trickle to the Away cap); the Morning's may leave `slotsInUse` above `slotLimit`, and then nothing new starts until the count falls. While Away runs to the Morning, or toward an expected return, the last starts hold a start that would not finish by it (§ The last starts).
 
 ## The last starts
 
-Toward the Morning a task starts only if its kind's usual length ends it by the Morning's hour; with no history for its kind, nothing starts in the last two hours. Running tasks finish (Chorus ADR 0104 d4). `next` holds the start; the lead never reads the file or the history.
+Toward the Morning, or toward an expected return (Chorus ADR 0128), a task starts only if its kind's usual length ends it by then; with no history for its kind, nothing starts in the last two hours before the Morning, or the last 30 minutes before an expected return. Running tasks finish (Chorus ADR 0104 d4). `next` holds the start; the lead never reads the file or the history.
 
-**When they apply.** All three must hold:
+**When they apply.** A fresh file reads `away: true`, and at least one of two targets is set:
 
-- a fresh file reads `away: true`;
 - its `until` is the Morning: read in local wall-clock time (the Mac's system time zone, as `morning` is), `until` falls on `morning`'s HH:MM to the minute;
-- M, that `until` with its seconds cut, is after now and at most 24 h ahead (now < M <= now + 24 h).
+- its `expected` is a stamp, not null (*Toward an expected return*, below).
 
-M is the same instant, at the local offset (an `until` written as `2026-10-03T22:00:00Z` under Australia/Melbourne gives M `2026-10-04T09:00:00+11:00`), so a night across a daylight-saving change needs no wall-clock arithmetic. `until` must be the Morning because Chorus writes it as the latest end among what holds now (Chorus ADR 0104 § Built): the Morning's hour for the Evening and its 05:00 to 09:00 tail, the block's end for an Away block, Lunch's end for the Lunch restart. So the Evening, its tail, an Away block ending at the Morning and § Without a writer's hand-written file all apply.
+Each target, its seconds cut, counts only while it is after now and at most 24 h ahead (now < M <= now + 24 h), M being that target. M is the nearer target that counts; with none, the last starts do not apply.
 
-Nothing applies, and nothing is recorded, for any of these:
+M is the same instant, at the local offset (an `until` written as `2026-10-03T22:00:00Z` under Australia/Melbourne gives M `2026-10-04T09:00:00+11:00`), so a night across a daylight-saving change needs no wall-clock arithmetic. `until` must be the Morning because Chorus writes it as the latest end among what holds now (Chorus ADR 0104 § Built): the Morning's hour for the Evening and its 05:00 to 09:00 tail, the block's end for an Away block, Lunch's end for the Lunch restart. So the Evening, its tail, an Away block ending at the Morning and § Without a writer's hand-written file all apply. An `expected` is read the same way: M from it is its instant at the local offset, its seconds cut.
 
-- the Lunch restart, or a daytime Away block (an `until` of 13:00, 17:00 or 22:05);
+Through `until`, nothing applies, and nothing is recorded, for any of these:
+
+- the Lunch restart, or a daytime Away block (an `until` of 13:00, 17:00 or 22:05), with no `expected` ahead (below);
 - an Away block ending before the Morning, or spanning it (until 11:00) while he is still away;
 - Away with `until` on the Morning but more than 24 h out (a weekend block until Monday's 09:00 before Sunday's, a hand-written file far ahead);
 - the 05:00 to 09:00 press of *the Evening, now* (until tomorrow's 09:00) toward today's 09:00: it applies only from today's 09:00, once tomorrow's Morning is 24 h out;
 - not Away: by day, or a missing, stale or unreadable file. The Trickle already bounds the Mac.
+
+**Toward an expected return.** Chorus ADR 0128 (*Expected returns*) names two times Lachy is expected back, the Morning's hour and Lunch's end, and Chorus writes the next one as `expected`. A null `expected`, or one at or before now, holds nothing toward it and leaves the Morning through `until` as it was: Chorus writes null on every rewrite until its expected returns land, the Evening's included. One more than 24 h ahead holds nothing yet. While both targets count, the nearer is M. An `expected` whose local HH:MM is `morning`'s is the Morning in every respect: the 2 h fallback, the Morning's hold texts and the night record. Any other target's fallback is 30 min, half a one-hour Lunch: a kind with no history still starts over Lunch's first half, where two hours would hold it for all of Lunch, and the cost, a task still finishing over his first minutes back, is the one Chorus ADR 0128 d3 accepts.
+
+**A grace is the writer's.** Chorus ADR 0128 resumes starts past an expected return with no Back only after a grace (`away_grace`, in Chorus's `companion.json`). This reader adds no grace of its own: past `expected` it holds nothing toward it, so a past or null `expected` at the expected return frees every start the Away cap allows at once. A writer that wants starts held through a grace does it by its rewrites: it moves `expected` forward (to the grace's end, say), and the last starts hold toward that; or it lets `until` lapse, and the file reads stale (not Away, Trickle 2, with the WARN line). `until` must stay after `expected`: an `until` equal to it makes the file stale at that instant.
 
 **A task's kind and its usual length** (Chorus ADR 0099 d2's reading of past journals):
 
@@ -271,34 +279,41 @@ Nothing applies, and nothing is recorded, for any of these:
 - A rollout with no `projects:` reads no history. An events dir, file or line that cannot be read reads fewer runs, so the fallback holds more, never less.
 - The history is read once per call, and only when a start reaches the check or a ran-past line is due.
 
-**The rule.** A start is held when now + its usual length is past M, so a start that ends exactly at M starts. With no history its length is 2 h: it starts until exactly 2 h before M.
+**The rule.** A start is held when now + its usual length is past M, so a start that ends exactly at M starts. With no history its length is 2 h: it starts until exactly 2 h before M. Toward an expected return off the Morning's hour, with no history its length is 30 min: it starts until exactly 30 min before M.
 
-**What they hold.** A queued task's start and a head Solo task's lone start, checked only once a Slot is found: a row held for want of one keeps its `ceiling:` (or `away cap:`) reason, since the Away cap, never the Trickle, binds while Away. Restarts are exempt: a stalled `in_progress` task, a set-aside task handed back and a seeded revise each re-enter a task already begun, and running tasks finish. The hold reads, quote-free:
+**What they hold.** A queued task's start and a head Solo task's lone start, checked only once a Slot is found: a row held for want of one keeps its `ceiling:` (or `away cap:`) reason, since the Away cap, never the Trickle, binds while Away. Restarts are exempt: a stalled `in_progress` task, a set-aside task handed back and a seeded revise each re-enter a task already begun, and running tasks finish. The hold reads, quote-free, toward the Morning (HH:MM `morning`):
 
 - with history: `last start: <kind> usually takes <N> min (median of <k> past runs), past the Morning at <HH:MM>`, N the median rounded up to a minute;
 - with none: `last start: no history for <kind> (<k> past runs, 3 needed), none starts in the 2 h before the Morning at <HH:MM>`.
 
+Toward an expected return off the Morning's hour (HH:MM M's local time), it reads:
+
+- with history: `last start: <kind> usually takes <N> min (median of <k> past runs), past the expected return at <HH:MM>`;
+- with none: `last start: no history for <kind> (<k> past runs, 3 needed), none starts in the 30 min before the expected return at <HH:MM>`.
+
 A held row is skipped, never a stop: the next best row may still fit, so a short kind starts below a long one. A head Solo task the last starts hold reads `last start:`, and the rows below it read `behind solo [[…]]`. A whole-rollout (bare) git-env hold, or a main-red hold (`next`'s `mainRed`, a RACE revert that did not land), replaces every hold, and a pause holds its rows itself, so none of them ever reads `last start:`. A git-env trip that holds the lane only (ADR 0046) holds no Slot, so the last starts read the rows as usual.
 
-**It never halts.** While any row reads `last start:`, the rollout is neither `stuck` nor `awaiting-sign-off`: `halt` stays null and the lead waits (execute § 4.5 step 1.6). At the Morning the file reads not Away and the Trickle takes over. The Run record's `idle-slots` event reads `hold-last-start` whenever the call holds a row on `last start:` (after `hold-trickle`, which never co-occurs, and after `hold-away-cap`, which can: a call holding rows on both reads `hold-away-cap`).
+**It never halts.** While any row reads `last start:`, the rollout is neither `stuck` nor `awaiting-sign-off`: `halt` stays null and the lead waits (execute § 4.5 step 1.6). At the Morning the file reads not Away and the Trickle takes over, or past the expected return the hold lifts. The Run record's `idle-slots` event reads `hold-last-start` whenever the call holds a row on `last start:` (after `hold-trickle`, which never co-occurs, and after `hold-away-cap`, which can: a call holding rows on both reads `hold-away-cap`).
 
-**The output.** `next` adds one key after `trickle`, every other key unchanged: `lastStarts`, `{morning, kinds}`. `morning` is M as ISO 8601 with its local offset, or null when the last starts do not apply. `kinds` is `{<kind>: {usualMinutes, history}}` for each kind this call's start candidates read, sorted: `usualMinutes` the median rounded up to a minute, or null with no history, and `history` the kind's past runs. It is `{}` when they do not apply, or when no candidate reached the check. `status` (p28-7) reports the same `lastStarts`, read as `next` reads it and silently, with each queued row's `lastStart`: the reason `next` would hold it on once a Slot frees, null with unmet dependencies or under a pause, main red or a whole-rollout git-env hold (status SKILL.md § 2). It writes nothing, so it records no night line.
+**The output.** `next` adds one key after `trickle`, every other key unchanged: `lastStarts`, `{morning, kinds}`. `morning` is M (the Morning or an expected return) as ISO 8601 with its local offset, or null when the last starts do not apply. `kinds` is `{<kind>: {usualMinutes, history}}` for each kind this call's start candidates read, sorted: `usualMinutes` the median rounded up to a minute, or null with no history, and `history` the kind's past runs. It is `{}` when they do not apply, or when no candidate reached the check. `status` (p28-7) reports the same `lastStarts`, read as `next` reads it and silently, with each queued row's `lastStart`: the reason `next` would hold it on once a Slot frees, null with unmet dependencies or under a pause, main red or a whole-rollout git-env hold (status SKILL.md § 2). It writes nothing, so it records no night line.
 
 ## The night record
 
 Per night, the starts the last starts held and the tasks still running at the Morning are recorded in each rollout's own Run record (`<rollout>.jsonl`, `skills/_shared/scripts/run_record.py`), the Reflection's input (ADR 0032), so a Reflection can tune the two-hour fallback and the Trickle's number (Chorus ADR 0104's Consequences). `next` is the one writer: off `--dry-run`, once its refusals pass, after its `idle-slots` event, each line best-effort. It reads this rollout's record once per call, and writes each line once (a missing record is an empty one):
 
-- `away-night` `{morning}`, no task: one per (rollout, M), on any call where the last starts apply. It is the night's denominator, nights with no hold included. A daytime Away block never writes one.
-- `last-start-held` `{morning, scope, history, usualMinutes?}`: one per (task, M), for each row of the call's final holds that reads `last start:`. A whole-rollout git-env, main-red or pause hold writes none.
+- `away-night` `{morning}`, no task: one per (rollout, M), on any call where the last starts apply toward the Morning. It is the night's denominator, nights with no hold included. A daytime Away block never writes one.
+- `last-start-held` `{morning, scope, history, usualMinutes?}`: one per (task, M), for each row of the call's final holds that reads `last start:` toward the Morning. A whole-rollout git-env, main-red or pause hold writes none.
 - `ran-past-morning` `{morning, slotTakenAt, scope, history, usualMinutes?}`: for every `away-night` marker in this record whose M is at or before now, one per (task, M) for each task whose Slot was open at M: its first `slot-taken` before M, and no `slot-freed` (or `carried` in this, its from-file) at or before M, by the record's pairing rules. `slotTakenAt` is that `slot-taken`'s ts.
+
+A hold toward an expected return off the Morning's hour writes no night line: no `away-night`, no `last-start-held`, and no `night record not written` warning. While an expected return is the nearer target the call writes none; the first call that looks toward the Morning writes its marker.
 
 The Slots are read from the record, never from notes, so a Morning the lead missed (down at 09:00), or a file gone stale after it, is still recorded at its next call, whatever the file then says. A dead lead's Slots count here: the record has no lease (§ The Trickle), so a Slot stays open in it until its pair is written; a night whose writer died before the Morning ran at Trickle 2 from then on, so a task the Trickle started that was still open at M ran past it too. `scope` is the task note's kind (`unscoped` with no note); `history` and `usualMinutes` are the kind's reading at the write (`usualMinutes` only with history), so a Reflection tells a fallback overrun from an underestimate.
 
 `morning` and `slotTakenAt` are UTC `Z` stamps. A night is keyed by its `morning`: its record is the union of the three kinds sharing that `morning` across every `<rollout>.jsonl`. A rollout with no `next` call while Away to the Morning (every Slot busy all night with tasks begun by day) writes no marker, so that night has no record for it. Serial rollouts never run `next`, so they are outside the last starts, as they are outside the Trickle.
 
-An unreadable record writes no night line, since its dedupe cannot be checked: while the last starts apply, `next` prints one `run_record: warning: night record not written: <why>` line on stderr; otherwise it is silent.
+An unreadable record writes no night line, since its dedupe cannot be checked: while the last starts apply toward the Morning, `next` prints one `run_record: warning: night record not written: <why>` line on stderr; otherwise it is silent.
 
-**Who reads it.** A Reflection (p28-7): `skills/reflect/scripts/score.py`'s `nights`, for the Mornings the scored rollout marked across every same-host record, and the weekly span's `nights` (`reflect.py`), over every record. Each night shows its held starts and its ran-past tasks, a ran-past task classed a fallback overrun, an underestimate or unchecked, with a suggested longer fallback or higher Trickle for Lachy to act on by hand; score.py's header is the one copy of that classification. `status` and `moving` never read it.
+**Who reads it.** A Reflection (p28-7): `skills/reflect/scripts/score.py`'s `nights`, for the Mornings the scored rollout marked across every same-host record, and the weekly span's `nights` (`reflect.py`), over every record; `nights` holds only the Morning's holds, since a hold toward an expected return writes none. Each night shows its held starts and its ran-past tasks, a ran-past task classed a fallback overrun, an underestimate or unchecked, with a suggested longer fallback or higher Trickle for Lachy to act on by hand; score.py's header is the one copy of that classification. `status` and `moving` never read it.
 
 ## Without a writer
 

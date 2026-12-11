@@ -443,9 +443,10 @@ ok "$(q "$J" '[d["start"], d["restart"], d["slotsInUse"], d["slotLimit"], d["cei
   "A1: Away cap 4 with 4 running elsewhere: nothing starts, slotLimit 0 under the ceiling 4, no halt"
 ok "$(q "$J" "$holds")" "{\"x1\":\"$AC4\",\"x2\":\"$AC4\",\"x3\":\"$AC4\"}" "A1: every row is held on the Away cap"
 ok "$(q "$J" "$tka")" '[true,"fresh",2,4,{"ro-a":2,"ro-c":2},4]' "A1: trickle reports Away, the Trickle's N 2 and the Away cap 4"
-# p28-4: lapsed follows elsewhere; p28-5: the fair share's `kept` follows `running`; p36-7: `capacity` is the block's last key.
-ok "$(q "$J" 'list(d["trickle"])')" '["away","file","why","limit","awayCap","until","morning","elsewhere","lapsed","running","kept","capacity"]' \
-  "A1: awayCap follows limit, lapsed (p28-4) follows elsewhere, every other trickle key unchanged (kept, p28-5, then capacity, p36-7, last)"
+# p28-4: lapsed follows elsewhere; p28-5: the fair share's `kept` follows `running`; p36-7: `capacity` is the block's last
+# key; p65-4: `expected` follows `morning`.
+ok "$(q "$J" 'list(d["trickle"])')" '["away","file","why","limit","awayCap","until","morning","expected","elsewhere","lapsed","running","kept","capacity"]' \
+  "A1: awayCap follows limit, expected (p65-4) follows morning, lapsed (p28-4) follows elsewhere, every other trickle key unchanged (kept, p28-5, then capacity, p36-7, last)"
 ok "$(lines)" 0 "A1: a fresh file prints no WARN"
 
 # ── A2: partial room: starts fill up to the Away cap less the count elsewhere ────────────────────────────────────
@@ -534,6 +535,39 @@ J=$(nx ro-b)
 ok "$(q "$J" '[d["trickle"]["file"], d["trickle"]["why"]]')" '["unreadable","no `written_at`"]' \
   "A7: a missing written_at beside a bad away_cap names written_at first (key-table order)"
 
+# ── A7b (p65-4): a bad `expected` makes the file unreadable, checked after the five keys and away_cap ─────────────────
+scen a7b-bad-expected
+two_rollouts
+badexp() {  # badexp <label> <python statement over d, BASE's copy>
+  away_raw "$(mod "$2")"
+  J=$(nx ro-b)
+  ok "$(q "$J" '[d["start"], d["trickle"]["file"], d["trickle"]["away"], d["trickle"]["limit"], d["trickle"]["expected"]]')" \
+    '[[],"unreadable",false,2,null]' "A7b $1: unreadable, not Away, Trickle 2, nothing starts"
+  starts "$(q "$J" 'd["trickle"]["why"]')" '"`expected` ' "A7b $1: why names expected"
+  ok "$(lines)" 1 "A7b $1: exactly one stderr line"
+  starts "$(err)" "${WARN_UNREADABLE}\`expected\` " "A7b $1: the WARN line names the file, unreadable and expected"
+}
+badexp "expected 5" 'd["expected"] = 5'
+badexp "expected true" 'd["expected"] = True'
+badexp 'expected "soon"' 'd["expected"] = "soon"'
+badexp "expected naive" 'd["expected"] = "2026-10-03T14:00:00"'
+away_raw "$(mod 'del d["written_at"]; d["expected"] = 5')"
+J=$(nx ro-b)
+ok "$(q "$J" '[d["trickle"]["file"], d["trickle"]["why"]]')" '["unreadable","no `written_at`"]' \
+  "A7b: a missing written_at beside a bad expected names written_at first (key-table order)"
+away_raw "$(mod 'd["away_cap"] = 0; d["expected"] = 5')"
+J=$(nx ro-b)
+starts "$(q "$J" 'd["trickle"]["why"]')" '"`away_cap` ' "A7b: a bad away_cap beside a bad expected names away_cap first (key-table order)"
+away_raw "$(mod 'd["expected"] = None')"
+J=$(nx ro-b)
+ok "$(q "$J" '[d["trickle"]["file"], d["trickle"]["expected"]]')" '["fresh",null]' "A7b control: expected null reads fresh, trickle.expected null"
+ok "$(lines)" 0 "A7b control: … with no stderr"
+away_raw "$(mod 'd["expected"] = "2026-10-02T15:00:00Z"')"
+J=$(nx ro-b)
+ok "$(q "$J" '[d["trickle"]["file"], d["trickle"]["expected"]]')" '["fresh","2026-10-02T15:00:00Z"]' \
+  "A7b control: a stamp with Z reads fresh, trickle.expected the file's string"
+ok "$(lines)" 0 "A7b control: … with no stderr"
+
 # ── A8: a restart waits on the ceiling alone under the Away cap ─────────────────────────────────────────────────
 scen a8-restart
 by_two ro-a 2
@@ -613,24 +647,25 @@ ok "$(q "$J" "$holds")" '{"b2":"pause requested: draining","b3":"pause requested
 
 # ── A13: the key written while an older-snapshot rollout, a paused one included, is live ───────────────────────
 # An engine snapshot from before p29-8 (ADR 0043) reads the file with p28-1's reader, frozen in
-# tests/fixtures/away-state/p28-1-reader.py: the Stage's file (the five keys, away_cap, by) reads fresh and Away, and
+# tests/fixtures/away-state/p28-1-reader.py: the Stage's file (the five keys, away_cap, expected null since p65-4, by)
+# reads fresh and Away, and
 # that rollout runs to its own ceiling, as it did. The live reader takes the same file, an unknown later key added, on a
 # paused rollout without a refusal or a WARN.
 scen a13-older-snapshot
-CHORUS='{"away": true, "until": "2026-10-02T22:05:00Z", "morning": "09:00", "trickle": 2, "away_cap": 4, "written_at": "2026-10-02T13:05:00Z", "by": "chorus: the Evening"}'
+CHORUS='{"away": true, "until": "2026-10-02T22:05:00Z", "morning": "09:00", "trickle": 2, "away_cap": 4, "expected": null, "written_at": "2026-10-02T13:05:00Z", "by": "chorus: the Evening"}'
 away_raw "$CHORUS"
 OLD=$(HOME="$D/home" python3 "$HERE/../../../tests/fixtures/away-state/p28-1-reader.py" --now "$NOW" --ceiling 6 --elsewhere 5 2>"$D/err"); rc=$?
 ok "$rc" 0 "A13: the p28-1 reader exits 0 on the Stage's file"
 ok "$(q "$OLD" 'd')" '{"away":true,"file":"fresh","limit":2,"slotLimit":6}' \
-  "A13: the p28-1 reader ignores away_cap: fresh, Away, slotLimit the ceiling 6 with 5 elsewhere"
+  "A13: the p28-1 reader ignores away_cap and expected: fresh, Away, slotLimit the ceiling 6 with 5 elsewhere"
 ok "$(lines)" 0 "A13: … with no stderr"
 away_raw "$(python3 -c 'import json,sys; d = json.loads(sys.argv[1]); d["evening"] = "18:00"; print(json.dumps(d))' "$CHORUS")"
 mkro ro-p 3 'paused: 2026-10-02T10:00+00:00'; mkt p1 ro-p in_progress 'owner: lead-p'; mkt p2 ro-p open
 J=$(nx ro-p --running ""); rc=$?
 ok "$rc" 0 "A13: the live next on a paused rollout exits 0 with the key written"
 ok "$(lines)" 0 "A13: … with empty stderr"
-ok "$(q "$J" '[d["halt"], d["trickle"]["file"], d["trickle"]["away"], d["trickle"]["awayCap"]]')" '["paused","fresh",true,4]' \
-  "A13: halt paused, the file fresh, its away_cap read and the unknown key ignored"
+ok "$(q "$J" '[d["halt"], d["trickle"]["file"], d["trickle"]["away"], d["trickle"]["awayCap"], d["trickle"]["expected"]]')" '["paused","fresh",true,4,null]' \
+  "A13: halt paused, the file fresh, its away_cap and null expected read and the unknown key ignored"
 
 # ── E1: the ETA by day uses the Trickle's limit (p28-6) ─────────────────────────────────────────────────────────
 # ro-a (ceiling 4): two tasks done in 60 min each, one running and two queued (3 pending); ro-b runs one elsewhere. The
@@ -678,7 +713,7 @@ before=$(sums)
 J=$(st ro-b); rc=$?
 ok "$rc" 0 "S1: status exits 0"
 ok "$(q "$J" "$tks")" '[false,"fresh",2,{"ro-a":2},1,3]' "S1: not Away, fresh, Trickle 2, ro-a's 2 elsewhere, 1 here, 3 running"
-ok "$(q "$J" 'sorted(d["trickle"])')" '["away","awayCap","capacity","elsewhere","file","here","lapsed","lease","limit","morning","running","until","why"]' "S1: the trickle block's exact keys (capacity: p36-7)"
+ok "$(q "$J" 'sorted(d["trickle"])')" '["away","awayCap","capacity","elsewhere","expected","file","here","lapsed","lease","limit","morning","running","until","why"]' "S1: the trickle block's exact keys (capacity: p36-7, expected: p65-4)"
 ok "$(lines)" 0 "S1: … with empty stderr"
 away_raw "$BASE"
 J=$(st ro-b)

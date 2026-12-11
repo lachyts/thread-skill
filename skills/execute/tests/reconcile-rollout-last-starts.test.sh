@@ -5,7 +5,9 @@
 # and the hold never halts. Off --dry-run, `next` writes the night record into the rollout's Run record: one
 # away-night marker per Morning, one last-start-held line per held task, and one ran-past-morning line per task whose
 # Slot was open at the Morning (execute away.md § The last starts, § The night record). `status` shows a row the last
-# starts would hold, read-only (p28-7, S1-S5). Every `next` and `status` call pins HOME to its scenario's own dir,
+# starts would hold, read-only (p28-7, S1-S5). An `expected` return in the file (p65-4, Chorus ADR 0128: Lunch's end)
+# holds the last starts toward it too, the nearer target first, with a 30-min fallback and no night line off the
+# Morning's hour (R1-R8). Every `next` and `status` call pins HOME to its scenario's own dir,
 # so the operator's away.json never reaches an assertion. Temp notes only.
 #
 # This suite reads the record (the history and the night record), so it keeps its own THREAD_EVENTS_DIR, one per
@@ -436,6 +438,134 @@ ok "$(grep -c '^run_record: warning: night record not written: ' "$D/err")" 1 "L
 rm -f "$D/home/.config/thread/away.json"
 J=$(nx 2026-10-03T07:30:00Z)
 ok "$(grep -c 'night record' "$D/err")" 0 "L14: not Away, the same record is silent"
+
+# ── R1-R8 (p65-4): an expected return (Chorus ADR 0128) holds the last starts as the Morning does ─────────────────
+# Chorus writes the next time Lachy is expected back as `expected` (Lunch's end, or the Morning's hour). The last starts
+# hold toward the nearer of the Morning (through `until`) and the expected return: with no history, nothing starts in
+# the 30 min before a return off the Morning's hour. `until` 18:00 is off the Morning, as a Lunch Away writes it, so only
+# `expected` applies unless a case says otherwise. A null or past `expected` holds nothing toward it, and a return off
+# the Morning's hour writes no night line.
+# away_expected <written_at> <until> [expected-json]: Away, morning 09:00, Trickle 2, Away cap 99, and `expected` only
+# when given (`null`, or a quoted stamp).
+away_expected() {
+  mkdir -p "$D/home/.config/thread"
+  python3 - "$D/home/.config/thread/away.json" "$@" <<'PY'
+import json, sys
+d = {"away": True, "until": sys.argv[3], "morning": "09:00", "trickle": 2, "away_cap": 99, "written_at": sys.argv[2]}
+if len(sys.argv) > 4:
+    d["expected"] = json.loads(sys.argv[4])
+open(sys.argv[1], "w").write(json.dumps(d) + "\n")
+PY
+}
+# lunch: the history for a Lunch: kind hour 60/60/60 min, kind short 20/20/20.
+lunch() {
+  python3 "$TMP/hist.py" "$RR" "$D" "$(spec old-ro h-hr1 hour 60)" "$(spec old-ro h-hr2 hour 60)" "$(spec old-ro h-hr3 hour 60)" \
+    "$(spec old-ro h-sh1 short 20)" "$(spec old-ro h-sh2 short 20)" "$(spec old-ro h-sh3 short 20)"
+}
+OFF=2026-10-03T18:00:00Z   # an until off the Morning's hour
+HR='last start: hour usually takes 60 min (median of 3 past runs), past the expected return at 14:00'
+rethist() { printf 'last start: no history for %s (%s past runs, 3 needed), none starts in the 30 min before the expected return at %s' "$1" "$2" "$3"; }
+LUNCHLS='{"kinds":{"hour":{"history":3,"usualMinutes":60},"short":{"history":3,"usualMinutes":20}},"morning":"2026-10-03T14:00:00+00:00"}'
+
+scen r1-lunch
+ro; mkt h1 ro open 'scope: hour'; mkt s1 ro open 'scope: short'
+lunch; away_expected 2026-10-03T13:00:00Z "$OFF" '"2026-10-03T14:00:00Z"'
+J=$(nx 2026-10-03T13:20:00Z --dry-run); rc=$?
+ok "$rc" 0 "R1: next exits 0"
+ok "$(q "$J" '[d["start"], d["halt"]]')" '[["s1"],null]' "R1: expected 40 min on: s1 (short, 20 min) starts, and nothing halts"
+ok "$(q "$J" "$holds")" "{\"h1\":\"$HR\"}" "R1: h1 (hour, 60 min) above it is held toward the expected return"
+ok "$(q "$J" 'd["lastStarts"]')" "$LUNCHLS" "R1: lastStarts.morning is the expected return, with each kind's reading"
+ok "$(q "$J" 'd["trickle"]["expected"]')" '"2026-10-03T14:00:00Z"' "R1: trickle.expected is the file's, as written"
+ok "$(lines)" 0 "R1: nothing on stderr"
+J=$(nx 2026-10-03T13:00:00Z --dry-run)
+ok "$(q "$J" '[d["start"], d["hold"]]')" '[["h1","s1"],[]]' "R1b: at 13:00, 13:00 + 60 min is the expected return: h1 starts"
+J=$(nx 2026-10-03T13:01:00Z --dry-run)
+ok "$(q "$J" '[d["start"], [h["slug"] for h in d["hold"]]]')" '[["s1"],["h1"]]' "R1b: at 13:01, one minute later, h1 is held"
+
+scen r2-no-history
+ro; mkt r1 ro open 'scope: read-only'
+lunch; away_expected 2026-10-03T13:00:00Z "$OFF" '"2026-10-03T14:00:00Z"'
+J=$(nx 2026-10-03T13:40:00Z --dry-run)
+ok "$(q "$J" "$holds")" "{\"r1\":\"$(rethist read-only 0 14:00)\"}" "R2: read-only (0 runs) is held by the 30-min fallback at 13:40"
+J=$(nx 2026-10-03T13:30:00Z --dry-run)
+ok "$(q "$J" '[d["start"], d["hold"]]')" '[["r1"],[]]' "R2: exactly 30 min before the expected return, r1 starts"
+J=$(nx 2026-10-03T13:31:00Z --dry-run)
+ok "$(q "$J" '[d["start"], [h["slug"] for h in d["hold"]]]')" '[[],["r1"]]' "R2: at 13:31 it is held"
+
+scen r3-nothing-held
+ro; mkt h1 ro open 'scope: hour'
+lunch
+nothing() {  # nothing <label> <expected-json>: h1 starts, the last starts do not apply, the file fresh, no WARN
+  away_expected 2026-10-03T13:00:00Z "$OFF" "$2"
+  J=$(nx 2026-10-03T13:20:00Z --dry-run)
+  ok "$(q "$J" '[d["start"], d["hold"], d["lastStarts"], d["trickle"]["file"]]')" "[[\"h1\"],[],$NONE,\"fresh\"]" \
+    "R3 $1: h1 starts, lastStarts null, the file fresh"
+  ok "$(lines)" 0 "R3 $1: nothing on stderr"
+}
+nothing "expected null" null
+nothing "expected 13:00, before now" '"2026-10-03T13:00:00Z"'
+nothing "expected 25 h out" '"2026-10-04T14:20:00Z"'
+scen r3b-morning-stands
+ro; mkt c1 ro open 'scope: cross-cutting'
+history; away_expected 2026-10-03T07:00:00Z 2026-10-03T09:00:00Z '"2026-10-03T07:00:00Z"'
+J=$(nx 2026-10-03T07:30:00Z --dry-run)
+ok "$(q "$J" "[$holds, d[\"lastStarts\"][\"morning\"]]")" "[{\"c1\":\"$CC\"},\"2026-10-03T09:00:00+00:00\"]" \
+  "R3b: a past expected cancels only its own target: the Morning through until still holds c1"
+
+scen r4-no-night-line
+ro; mkt h1 ro open 'scope: hour'
+lunch; away_expected 2026-10-03T13:00:00Z "$OFF" '"2026-10-03T14:00:00Z"'
+J=$(nx 2026-10-03T13:20:00Z)
+ok "$(q "$J" '[d["start"], d["halt"], [h["slug"] for h in d["hold"]]]')" '[[],null,["h1"]]' "R4: off --dry-run, h1 is held and nothing halts"
+ok "$(recq '[r["reason"] for r in rows if r["kind"] == "idle-slots"]')" '["hold-last-start"]' "R4: idle-slots reads hold-last-start"
+ok "$(count away-night)" 0 "R4: a return off the Morning's hour writes no away-night marker"
+ok "$(count last-start-held)" 0 "R4: … and no last-start-held line"
+ok "$(lines)" 0 "R4: … and nothing on stderr"
+
+scen r5-morning-by-expected
+ro; mkt c1 ro open 'scope: cross-cutting'
+history; away_expected 2026-10-03T07:00:00Z "$OFF" '"2026-10-03T09:00:00Z"'
+J=$(nx 2026-10-03T07:30:00Z)
+ok "$(q "$J" "$holds")" "{\"c1\":\"$CC\"}" "R5: an expected on the Morning's hour is the Morning: c1 reads the Morning's text"
+ok "$(recq "$NIGHT")" '[["away-night",null,"2026-10-03T09:00:00Z",null,null,null,null],["last-start-held","c1","2026-10-03T09:00:00Z","cross-cutting",3,110,null]]' \
+  "R5: … and the night record: the marker and c1's held line"
+
+scen r6-nearer
+ro; mkt c1 ro open 'scope: cross-cutting'; mkt r1 ro open 'scope: read-only'
+history; away_expected 2026-10-03T07:00:00Z 2026-10-03T09:00:00Z '"2026-10-03T08:00:00Z"'
+CC8='last start: cross-cutting usually takes 110 min (median of 3 past runs), past the expected return at 08:00'
+J=$(nx 2026-10-03T07:30:00Z --dry-run)
+ok "$(q "$J" '[d["start"], d["lastStarts"]["morning"]]')" '[["r1"],"2026-10-03T08:00:00+00:00"]' \
+  "R6: the expected return at 08:00 is nearer than the Morning: M is 08:00, and r1 starts exactly 30 min before it"
+ok "$(q "$J" "$holds")" "{\"c1\":\"$CC8\"}" "R6: c1 is held toward the expected return, never the Morning"
+J=$(nx 2026-10-03T07:31:00Z --dry-run)
+ok "$(q "$J" "$holds")" "{\"c1\":\"$CC8\",\"r1\":\"$(rethist read-only 2 08:00)\"}" "R6: at 07:31, r1 (read-only, 2 runs) is held by the 30-min fallback"
+
+scen r7-byte-for-byte
+ro; mkt c1 ro open 'scope: cross-cutting'
+history; night
+A=$(nx 2026-10-03T07:30:00Z --dry-run)
+away_expected 2026-10-03T07:00:00Z 2026-10-03T09:00:00Z null
+B=$(nx 2026-10-03T07:30:00Z --dry-run)
+ok "$([ "$A" = "$B" ] && echo same || echo differ)" same "R7: L1's night without the key and with \"expected\": null: next's stdout byte for byte"
+ok "$(q "$A" 'd["trickle"]["expected"]')" null "R7: trickle.expected is null with no key"
+ok "$(q "$A" 'list(d["trickle"])')" '["away","file","why","limit","awayCap","until","morning","expected","elsewhere","lapsed","running","kept","capacity"]' \
+  "R7: expected is the one new trickle key, after morning"
+# next's top-level keys as they stood before p65-4: the new field lives inside `trickle`, never beside it.
+ok "$(q "$A" 'list(d)')" \
+  '["rollout","ceiling","slotsInUse","slotLimit","trickle","lastStarts","heat","start","restart","hold","running","awaitingIntegration","integrating","setAside","raceHold","gitEnvHold","laneHold","mainRed","holdUntil","onMerge","supersededBy","paused","pauseRequested","pausedNow","surfaceWait","speedHoldReleased","startUnattended","startCleared","compactions","handOver","halt","awaitingSignOff","progress"]' \
+  "R7: next's top-level keys are unchanged"
+
+scen r8-status
+ro; mkt h1 ro open 'scope: hour'; mkt s1 ro open 'scope: short'
+lunch; away_expected 2026-10-03T13:00:00Z "$OFF" '"2026-10-03T14:00:00Z"'
+S=$(HOME="$D/home" python3 "$SCRIPT" status --rollout "$D/ro.md" --tasks-dir "$D" --now 2026-10-03T13:20:00Z 2>"$D/err")
+ok "$(q "$S" '{t["slug"]: t["lastStart"] for t in d["tasks"]}')" "{\"h1\":\"$HR\",\"s1\":null}" \
+  "R8: status: h1's lastStart is the expected return's reason, and s1 fits"
+ok "$(q "$S" 'd["lastStarts"]')" "$LUNCHLS" "R8: … the same lastStarts as next"
+ok "$(q "$S" 'd["trickle"]["expected"]')" '"2026-10-03T14:00:00Z"' "R8: … and trickle.expected"
+ok "$(ls "$D/events")" "old-ro.jsonl" "R8: no record line written, not even the rollout's own"
+ok "$(lines)" 0 "R8: nothing on stderr"
 
 # ── S1-S5 (p28-7): status reads the last starts as `next` would, silently and read-only ──────────────────────────
 # st <now>: status on $D/ro.md at <now>, HOME pinned to $D/home; stderr lands in $D/err.

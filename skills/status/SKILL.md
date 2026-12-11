@@ -24,9 +24,9 @@ reads the operator's local ladder file (`~/.config/thread/ladder.toml`), and, fo
 `parallel_ceiling:`, the operator's rollout settings (`~/.config/thread/rollouts.toml`), and the Away state file
 (`~/.config/thread/away.json`, a read inside `reconcile-rollout.py status`, for § 4's Trickle line and the ETA's
 width; never through `next`), with the leads' leases (`~/.config/thread/leases/*.json`, the same read, p28-4) and,
-only when a lease would lapse, the Mac's kern.boottime and kern.waketime (a read-only `sysctl`). While Away runs to the
-Morning, the same read also reads the Run record's folded call journals (every `<rollout>.jsonl` in its events dir)
-for the last starts' history (`skills/execute/away.md` § The last starts, p28-7: § 2's `lastStart` and `lastStarts`).
+only when a lease would lapse, the Mac's kern.boottime and kern.waketime (a read-only `sysctl`). While the last starts
+apply (Away to the Morning, or toward an expected return), the same read also reads the Run record's folded call
+journals (every `<rollout>.jsonl` in its events dir) for the last starts' history (`skills/execute/away.md` § The last starts, p28-7: § 2's `lastStart` and `lastStarts`).
 Status itself runs
 `rollout-settings.py` for a task whose `max_review_rounds` is absent at both levels (§ 2), and
 `lead-integrate.py inputs` resolves `auto_retries` the same way, inside its own read, for a set-aside task whose
@@ -144,8 +144,8 @@ rollout body, i.e. the `## Queue` table; unlisted tasks after). Status reads the
   unstamped:** flag), `speedHolds` (the Speed fix holds the note records, `[]` when none: one `{release, phase, by,
   held, standing, ended, released, missing, outOfReach, lettingGo, moved}` per hold, `_shared/vault-grammar.md`
   § Speed fix hold; § 4's Speed fix line), `trickle` (the Mac-wide cap, § 4's Trickle line; below), `lastStarts` (the last starts as `next`
-  reads them, `{morning, kinds}`: `morning` the Morning they look toward, ISO 8601 at the local offset, or null when
-  they do not apply, and `kinds` each kind the rows' checks read, `{usualMinutes, history}`;
+  reads them, `{morning, kinds}`: `morning` M, the Morning or the expected return they look toward, ISO 8601 at the
+  local offset, or null when they do not apply, and `kinds` each kind the rows' checks read, `{usualMinutes, history}`;
   `skills/execute/away.md` § The last starts; § 4's Trickle line and the Queued row), `ceilingError` (why `ceiling` is null: an invalid
   `parallel_ceiling`, or an absent one `rollout-settings.py` could not resolve; null otherwise) and
   `ceilingCause` (what that error needs: `stamp`, `file`, `root` or `resolver`; null otherwise), both for § 3's
@@ -155,9 +155,9 @@ rollout body, i.e. the `## Queue` table; unlisted tasks after). Status reads the
   the same shape as the rollout's, or null, reported whatever the task's state. A set-aside task whose note holds a `## Needs you`
   question (a gate included) also carries `needsHuman`: that question, normalised; the key is absent otherwise.
   Each also carries `lastStart` (p28-7): on a `queued` row with no `waitingOn`, the `last start: …` reason `next`
-  would hold its start on (its kind's usual length, or the two-hour fallback with no history, would run it past the
-  Morning), else null. It is null on every row while the rollout is paused, a pause is requested, `mainRed` stands
-  or a `gitEnvHold` of scope `rollout` stands (those hold every row themselves), and while the last starts do not
+  would hold its start on (its kind's usual length, or with no history the fallback, two hours toward the Morning and
+  30 minutes toward an expected return, would run it past M), else null. It is null on every row while the rollout is
+  paused, a pause is requested, `mainRed` stands or a `gitEnvHold` of scope `rollout` stands (those hold every row themselves), and while the last starts do not
   apply. It reads the row once a Slot frees: a row whose ceiling or Away cap is also full, or one the Heat hold
   holds (a hot Mac's `slotLimit` is 0), still shows it, though `next` names `ceiling:`, `away cap:` or `heat:`
   first. An older engine's output has no `lastStart` or `lastStarts` key: the row then reads as a plain queued row.
@@ -206,9 +206,10 @@ relays, e.g. `progress: 2/6 merged, 1 running, 1 awaiting integration, 1 queued,
 ~45m remaining (rough)`.
 
 `trickle` is the Mac-wide cap read from the notes only (`skills/execute/away.md` § The ETA), read silently (no
-WARN: only `next` prints it): `{away, file, why, limit, awayCap, until, morning, elsewhere, lapsed, here, running,
-lease}`. `file` is `fresh`, `missing`, `stale` or `unreadable` (`why` says how, null only when fresh; anything but
-fresh reads not Away at Trickle 2), `limit` the Trickle N, `awayCap` the Away cap, `until` the file's (fresh only),
+WARN: only `next` prints it): `{away, file, why, limit, awayCap, until, morning, expected, elsewhere, lapsed, here,
+running, lease}`. `file` is `fresh`, `missing`, `stale` or `unreadable` (`why` says how, null only when fresh; anything
+but fresh reads not Away at Trickle 2), `limit` the Trickle N, `awayCap` the Away cap, `until` the file's (fresh only),
+`expected` the file's expected return (fresh only, null with none: p65-4),
 `elsewhere` `{<rollout>: n}` the other open, started, parallel rollouts' running tasks whose lead's lease has not
 lapsed, `lapsed` the same shape for those whose lease has (left out of the count, `skills/execute/away.md` § The
 Trickle), `here` this rollout's own as they count it (0 when paused, closed, never started, not directly in the
@@ -499,8 +500,9 @@ Away state). Not Away: `Trickle: not Away · N <limit> · <running>/<limit> task
 <n> in [[<r>]]…]) · away.json <fresh until <until> | missing: the default | stale: <why>, read as not Away, Trickle
 2 | unreadable: <why>, read as not Away, Trickle 2>`. Away: `Trickle: Away until <until> · the Away cap <awayCap>
 holds (N <limit> by day) · <running>/<awayCap> tasks running on this Mac (…) · away.json fresh`, then ` · the last
-starts hold toward the Morning at <trickle.morning>` when `lastStarts.morning` is set (p28-7). When `running`
-reaches the cap in force (`limit` not Away, `awayCap` Away) the count adds `: full, new starts wait (a meant wait,
+starts hold toward the Morning at <trickle.morning>` when `lastStarts.morning` is set (p28-7), or ` · the last starts
+hold toward the expected return at <HH:MM>` when the HH:MM of `lastStarts.morning` is not `trickle.morning` (p65-4).
+When `running` reaches the cap in force (`limit` not Away, `awayCap` Away) the count adds `: full, new starts wait (a meant wait,
 never stalled)`: a row held on `trickle:` or `away cap:` is the cap at work, never a blocker. The lease (p28-4)
 appends, in this order: `· not counted (lease lapsed): <n> in [[<r>]]…` when `lapsed` is non-empty; `· this lead's
 lease lapsed at <lapsesAt>: its in_progress tasks hold no room` when `lease.state` is `lapsed`; `· lease held by the
@@ -567,7 +569,7 @@ one early, Lachy runs the engine's `speed-hold release` verb, naming the note an
 | `integrating` | **Integrating** | the lane: its PR and live state, the time since `integrating:`, and the outcome of `lastIntegration`, or `RACE re-verify in flight` or `RACE revert in flight (PR #R)` (§ 3); with `originWait`: `waiting on the origin lane (<origin>) since <since>` in place of the time in the lane (another project's Integration holds the origin; ADR 0064) |
 | `awaiting-integration` | **Awaiting Integration** | its PR and `ready:` (`inputs.readyAt`) |
 | `running` | **Running** | the `owner:` tag; no `owner:` means it was handed back and restarts at the lead's next step; no `started` means it is starting; `auto-retry <autoRetriesUsed>` when above 0 (the verdict sets the counters before its first refusal, so `inputs` carries them for a running note too) |
-| `queued` | **Queued** | `held until <pr> merges` while the rollout's `holdUntil` holds (§ 3), else `waitingOn`, else `held until <pr> merges` for its own held `holdUntil`, else "behind solo [[x]]" when a started task x carries `solo`, or when x is the first queued task in rank order that carries `solo` and has no `waitingOn` and ranks above this one (`next` holds every task below such a Solo task, whatever its `priority:`; a Solo task with a `waitingOn` holds nothing), else `lastStart` (`<reason>`: held toward the Morning; it starts once the Morning passes; a shorter row below may start meanwhile) when it is set, else "next free slot"; then `· Weight <mem_gb> GB, <cores> cores (<source>)` from `weight` when the row has one, the source named once when both parts share it, else per part (`(memory measured, cores built-in)`) |
+| `queued` | **Queued** | `held until <pr> merges` while the rollout's `holdUntil` holds (§ 3), else `waitingOn`, else `held until <pr> merges` for its own held `holdUntil`, else "behind solo [[x]]" when a started task x carries `solo`, or when x is the first queued task in rank order that carries `solo` and has no `waitingOn` and ranks above this one (`next` holds every task below such a Solo task, whatever its `priority:`; a Solo task with a `waitingOn` holds nothing), else `lastStart` (`<reason>`: held toward the Morning or an expected return; it starts once that passes; a shorter row below may start meanwhile) when it is set, else "next free slot"; then `· Weight <mem_gb> GB, <cores> cores (<source>)` from `weight` when the row has one, the source named once when both parts share it, else per part (`(memory measured, cores built-in)`) |
 | `set-aside` | **Set aside** | where it re-enters (below), the first line of `blockerSummary`, its automatic retry's count and cool-down (**Automatic retry first**, below), and `answered: …` for an answered one (**Needs you**, below); a task set aside at Integration names its `integrationBlock`: `Integration conflict → …` in place of `at Integration → …` for `conflict`, `at Integration, verifier red → …` for `red` |
 
 **Rungs.** Every task line also shows `rung <name>` when its note has one (§ 2's `rung`).
@@ -1153,6 +1155,7 @@ reads beside it:
 | `trickle: <trickle.running>/<trickle.limit> tasks running on this Mac` | `waiting trickle` |
 | `away cap: <trickle.running>/<trickle.awayCap> tasks running on this Mac` | `waiting away-cap` |
 | `last start: held until the Morning at <trickle.morning>` | `waiting last-start` |
+| `last start: held until the expected return at <HH:MM>` (p65-4: toward an expected return off the Morning's hour) | `waiting last-start`, `until` that return |
 | `scheduled: [[<slug>]] waits for <date>` (p60-5: a task held until its `scheduled:` date) | `waiting scheduled`, `until` that date |
 | `held until <pr> merges` | `waiting pr-hold` |
 | `origin lane: waiting on <owner/name> behind [[<rollout>]]` (another project's Integration on the origin, ADR 0064) | `moving`, judged by silence: its task awaits Integration, lane work |

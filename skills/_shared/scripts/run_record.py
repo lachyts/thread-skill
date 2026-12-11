@@ -213,11 +213,12 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      hand-over-drain: a Lead hand-over's drain, p55-5 | queue-tail | awaiting-hand-back |
                      hold-merge | hold-git-env | hold-race | hold-trickle: a row waits on the machine-wide Trickle,
                      execute away.md | hold-away-cap: a row waits on the machine-wide Away cap, execute away.md |
-                     hold-last-start: a row the last starts hold toward the Morning, p28-2 | hold-pr: a row waits
-                     on a PR's hold_until, vault-grammar § Hold until | hold-heat: a row waits for the Mac to cool,
-                     the Heat hold, execute away.md § Heat | hold-quota: a row waits while the lead's Login is
-                     inside its line, the quota hold, p36-7, execute away.md § Capacity | hold-surface: a surface
-                     wait holds every launch until the rollout's own Surface re-check passes, P41-3, execute § 4.5);
+                     hold-last-start: a row the last starts hold toward the Morning or an expected return, p28-2,
+                     p65-4 | hold-pr: a row waits on a PR's hold_until, vault-grammar § Hold until | hold-heat: a row
+                     waits for the Mac to cool, the Heat hold, execute away.md § Heat | hold-quota: a row waits while
+                     the lead's Login is inside its line, the quota hold, p36-7, execute away.md § Capacity |
+                     hold-surface: a surface wait holds every launch until the rollout's own Surface re-check passes,
+                     P41-3, execute § 4.5);
                      bound? (count | memory | cores | memory and cores: while the budget admits, p53-4, on
                      hold-trickle and hold-away-cap only, which bound held the row: the hard count, else the parts
                      its Weight did not fit); fits? (true | false, p57-5: on a bound: count marker only, whether

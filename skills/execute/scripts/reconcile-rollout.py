@@ -143,8 +143,9 @@ Subcommands:
               UNVERIFIED) stays "stuck". `awaitingSignOff` lists W in rank order, [{slug, why: "gate-pending" |
               "depends on [[<unit>]]"}], and is [] for any other verdict.
               The Trickle and the Away cap (Chorus ADR 0104; ADR 0049; Trickle and Away, below): `slotLimit` (an
-              int) and `trickle` ({away, file, why, limit, awayCap, until, morning, elsewhere, lapsed, running,
-              kept, capacity}, `capacity` the Capacity reading, p36-7: Capacity, below) follow `slotsInUse`; every other key, `ceiling` included, is unchanged. A start stops at the
+              int) and `trickle` ({away, file, why, limit, awayCap, until, morning, expected, elsewhere, lapsed,
+              running, kept, capacity}, `expected` the file's expected return, fresh only, p65-4, `capacity` the
+              Capacity reading, p36-7: Capacity, below) follow `slotsInUse`; every other key, `ceiling` included, is unchanged. A start stops at the
               Mac-wide cap (the Trickle N not Away, the Away cap A Away) less the tasks running in every other open
               Rollout on the Mac whose lead's lease has not lapsed (p28-4; `lapsed` names the others, {<rollout>:
               n}), less the places a fair share keeps for waiting rollouts (p28-5; `trickle.kept`), and less this
@@ -162,9 +163,10 @@ Subcommands:
               cannot take or a write that fails prints one `WARN: trickle claims …` line (TRICKLE_WARN) and never
               fails the call.
               The last starts (Chorus ADR 0104 d4; The last starts and the night record, below): `lastStarts`
-              ({morning, kinds}) follows `trickle`. While Away runs to the Morning, a start whose kind's usual
-              length would end past it reads `last start: …` and is skipped, never a stop; a restart never does;
-              while one is held, `halt` stays null. Off --dry-run, the night record's lines follow idle-slots.
+              ({morning, kinds}) follows `trickle`. While Away runs to the Morning, or toward an expected return
+              (p65-4, the nearer of the two), a start whose kind's usual length would end past it reads `last start:
+              …` and is skipped, never a stop; a restart never does; while one is held, `halt` stays null. Off
+              --dry-run, the night record's lines follow idle-slots, toward the Morning only.
               A scheduled date (p60-5; _scheduled_hold): a queued row whose dependencies are met and whose note's
               `scheduled:` is after today in Melbourne reads `scheduled <YYYY-MM-DD>` and is no candidate, as a
               dependency's hold is not; from that date it starts as any row. It is never set aside, and while one is
@@ -460,7 +462,7 @@ Subcommands:
               pause_requested, pausedFor, incomplete, ceiling, ceilingError, ceilingCause, counts, progress, timeline,
               trickle, lastStarts, ladder, gitEnvHold, laneLog, mainRed, holdUntil, tasks}; `trickle` (p28-6) is `next`'s trickle block read the same
               way, silently (no WARN), plus `here` and `lease`: {away, file, why, limit, awayCap, until, morning,
-              elsewhere, lapsed, here, running, lease, capacity} (`capacity` read without the quota, p36-7: Capacity,
+              expected, elsewhere, lapsed, here, running, lease, capacity} (`capacity` read without the quota, p36-7: Capacity,
               below), `here` this rollout's own count as another lead's count
               elsewhere reads it (0 while its own lease reads lapsed), `running` elsewhere plus here and `lease` its
               own lead's lease, {state: fresh|lapsed|room-stop|none|unreadable, writtenAt, lapsesAt} (p28-4; Trickle
@@ -1576,8 +1578,8 @@ Subcommands:
                   `halt` null is judged by silence at stall-after, else waiting `catch-up` with that reason; (b) the
                   waits judged by their
                   own condition, in execute step 1.6's order: `cool-down` (`until` the earliest), `heat`, `quota`
-                  (p36-7), `away-cap`, `trickle` (`next`'s hold prefixes, or capHeld), `last-start` (`until` the Morning),
-                  `scheduled` (p60-5: a `scheduled <date>` hold with `halt` null, `until` the earliest date's Melbourne
+                  (p36-7), `away-cap`, `trickle` (`next`'s hold prefixes, or capHeld), `last-start` (`until` M,
+                  the Morning or an expected return, p65-4), `scheduled` (p60-5: a `scheduled <date>` hold with `halt` null, `until` the earliest date's Melbourne
                   midnight), `approved-queue`
                   (onMerge `waits`), `pr-hold` (a held `waits: merge` holdUntil entry), and `paused` only when `next`
                   reports `halt: paused` (a drained soft pause: one behind a lane verdict never drains while the note
@@ -1936,12 +1938,13 @@ integrate call's reconciled `integrated` row and the merge; a hand-back restamps
                     settings, bound?, fits?} when free = ceiling - (slotsInUse + starts) > 0 and halt is not complete,
                     done or empty (free stays the ceiling's, never the Trickle's, the Away cap's or the Heat
                     hold's); then the night record (p28-2, _night_record): away-night {morning} once per
-                    (rollout, M) while the last starts apply, last-start-held {morning, scope, history,
-                    usualMinutes?} once per (task, M) for each final `last start:` hold, and ran-past-morning
-                    {morning, slotTakenAt, scope, history, usualMinutes?} once per (task, M) for each task whose
-                    Slot the record shows open at a marked Morning at or before now; an unreadable record writes
-                    none (one `run_record: warning: night record not written: <why>` line while the last starts
-                    apply). Before idle-slots (p29-10, _record_sleeps): a sleep no entry follows, stopped {cause:
+                    (rollout, M) while the last starts apply toward the Morning, last-start-held {morning, scope,
+                    history, usualMinutes?} once per (task, M) for each final `last start:` hold toward it, and
+                    ran-past-morning {morning, slotTakenAt, scope, history, usualMinutes?} once per (task, M) for
+                    each task whose Slot the record shows open at a marked Morning at or before now; an unreadable
+                    record writes none (one `run_record: warning: night record not written: <why>` line while the
+                    last starts apply toward the Morning). A hold toward an expected return off the Morning's hour
+                    (p65-4) writes no night line. Before idle-slots (p29-10, _record_sleeps): a sleep no entry follows, stopped {cause:
                     mac-sleep, inferred: true, at, wake, calls}, only while the record has a lead-entry, no pause
                     stands and no stop is open, and the Mac's last wake is later than the last lead-entry and the
                     latest recorded wake; that read keeps the Mac's sleep log too (p57-4, machine.jsonl's
@@ -2022,7 +2025,7 @@ hold (the same, Away) -> hold-away-cap (p53-4: while the budget admits, either c
 such row reads the count's line, else the parts its Weight did not fit: `memory`, `cores` or `memory and cores`; a
 `count` one also carries `fits`, p57-5, whether the row the start loop stopped on at the count would have fit the
 budget by its Weight, never by one task always fits); any `last start:` hold (p28-2: a queued row or a head Solo the
-last starts hold toward the Morning) -> hold-last-start (after hold-away-cap, with which it can co-occur Away); the
+last starts hold toward the Morning, or toward an expected return, p65-4) -> hold-last-start (after hold-away-cap, with which it can co-occur Away); the
 rollout's own hold_until standing -> hold-pr; the first held queued row's reason: `hold until` (a task's own
 hold_until) -> hold-pr, `depends on` or `scheduled <date>` (p60-5) -> dependency,
 solo or behind solo -> solo, `catch-up wait:` (a Speed fix hold's catch-up wait, p54-19) -> catch-up-drain; any
@@ -2118,9 +2121,10 @@ carry strips `integrating:` and never copies the `## Lane log`.
 
 Trickle and Away (Chorus ADR 0104 d2, d6; ADR 0049, which overturns d3; the spec is skills/execute/away.md): `next`
 reads the Away state file, ~/.config/thread/away.json under the home dir at call time (AWAY_FILE_REL), as one JSON
-object of AWAY_KEYS, all required, and the optional AWAY_CAP_KEY (_away_state). Missing (no file, a dangling symlink, a
-plain file in its directory's place), unreadable (any other OSError, over 64 KiB, not UTF-8, not JSON, not an object, a
-key missing or ill-typed, an `away_cap` not above `trickle`) or stale (`until` <= now, `written_at` over 24 h old or
+object of AWAY_KEYS, all required, and the optional AWAY_CAP_KEY and AWAY_EXPECTED_KEY (p65-4) (_away_state). Missing
+(no file, a dangling symlink, a plain file in its directory's place), unreadable (any other OSError, over 64 KiB, not
+UTF-8, not JSON, not an object, a key missing or ill-typed, an `away_cap` not above `trickle`, an `expected` neither null
+nor a stamp with an offset) or stale (`until` <= now, `written_at` over 24 h old or
 more than 5 minutes ahead) reads not Away at DEFAULT_TRICKLE with the Away cap at AWAY_CAP_DEFAULT, the file's own
 `trickle` and `away_cap` ignored; stale and unreadable print the AWAY_WARN line. Fresh, `away` and `trickle` are the
 file's, and the Away cap is its `away_cap`, else AWAY_CAP_DEFAULT lifted to `trickle` + 1 once the Trickle reaches it.
@@ -2272,22 +2276,27 @@ lines a record-only `runningWeight` (mac_running's room, _suite_weight). With no
 reported.
 
 The last starts and the night record (Chorus ADR 0104 d4 and its Consequences; the spec is skills/execute/away.md § The
-last starts and § The night record): `next` reads M, the Morning (_morning_toward), only while a fresh file reads Away
-with `until == M`: `until` read in local wall-clock time falls on `morning`'s HH:MM to the minute (M is that `until`,
-its seconds cut: the same instant, at the local offset), and now < M <= now + LAST_START_HORIZON. So a Lunch restart, a
-daytime Away block or one ending before or spanning the Morning holds and records nothing. Then a queued task's start,
-and a head Solo task's lone start, each checked only once a Slot is found, is held (`last start: …`, LAST_START_PREFIX)
-when now plus its kind's usual length is past M. Its kind is its note's `scope:` (_kind), its usual length the median of
-the kind's past runs (_past_runs: this project's folded call journals over LAST_START_HISTORY, read lazily once per
-call), and with fewer than LAST_START_MIN_RUNS runs the length is LAST_START_FALLBACK. A held row is skipped and the
-greedy loop goes on; restarts, hand-backs and seeded revises are never held; the hold never halts; a git-env or pause
-hold replaces it. Off --dry-run, _night_record writes the night record into the rollout's own Run record (NIGHT_KINDS),
-each line once, read from the record's Slot intervals (_record_night), never from notes. A Slot reconcile closed
-ends at its slot-freed's ts, its call's end (p29-12), so a call that ended before the Morning never reads as having
-run past it because the lead reconciled it after. `status` (p28-7) reads M and the history the same way
-(_morning_toward, _past_runs, through the same _LastStarts), silently and read-only: its `lastStarts` and each
-unblocked queued row's `lastStart` are what `next` would read, and it writes no night line, no record line and no
-note.
+last starts and § The night record): `next` reads M (_last_starts_toward), the nearer of two targets, only while a
+fresh file reads Away. The Morning (_morning_toward) applies with `until == M`: `until` read in local wall-clock time
+falls on `morning`'s HH:MM to the minute (M is that `until`, its seconds cut: the same instant, at the local offset). An
+expected return (_expected_toward, p65-4, Chorus ADR 0128) applies with a non-null `expected`: M is that stamp, its
+seconds cut, at the local offset. Each counts only while now < M <= now + LAST_START_HORIZON, so a null or past
+`expected` holds nothing toward it and leaves the Morning through `until` as it was, and with neither (a daytime Away
+block with no expected return, or one ending before or spanning the Morning) nothing is held or recorded. Then a queued
+task's start, and a head Solo task's lone start, each checked only once a Slot is found, is held (`last start: …`,
+LAST_START_PREFIX) when now plus its kind's usual length is past M. Its kind is its note's `scope:` (_kind), its usual
+length the median of the kind's past runs (_past_runs: this project's folded call journals over LAST_START_HISTORY,
+read lazily once per call), and with fewer than LAST_START_MIN_RUNS runs the length is LAST_START_FALLBACK toward the
+Morning, or LAST_START_FALLBACK_RETURN toward an expected return off the Morning's hour (an M whose local HH:MM is
+`morning`'s is the Morning, whichever key gave it). A held row is skipped and the greedy loop goes on; restarts,
+hand-backs and seeded revises are never held; the hold never halts; a git-env or pause hold replaces it. Off
+--dry-run, _night_record writes the night record into the rollout's own Run record (NIGHT_KINDS), each line once,
+read from the record's Slot intervals (_record_night), never from notes; a hold toward an expected return off the
+Morning's hour writes no night line. A Slot reconcile closed ends at its slot-freed's ts, its call's end (p29-12), so
+a call that ended before the Morning never reads as having run past it because the lead reconciled it after. `status`
+(p28-7) reads M and the history the same way (_last_starts_toward, _past_runs, through the same _LastStarts),
+silently and read-only: its `lastStarts` and each unblocked queued row's `lastStart` are what `next` would read, and
+it writes no night line, no record line and no note.
 
 Hold until (p30-3; _hold_until, read by `next`, `status` and `carry`; the grammar is skills/_shared/vault-grammar.md §
 Hold until): a hold is frontmatter, never a sentence. A top-level `hold_until: {pr: <owner/repo>#<N>, merged: true}`
@@ -5842,11 +5851,15 @@ AWAY_MAX_BYTES = 64 * 1024
 MORNING_RE = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]\Z", re.ASCII)
 AWAY_WARN = "WARN: ~/.config/thread/away.json"                 # the stale / unreadable stderr line's prefix
 TRICKLE_PREFIX = "trickle:"                                    # a row held for want of a Trickle Slot
-# The Away cap (p29-8, ADR 0049): the Mac-wide cap while Away. Optional, after AWAY_KEYS (the key table's last row),
+# The Away cap (p29-8, ADR 0049): the Mac-wide cap while Away. Optional, after AWAY_KEYS (the key table's sixth row),
 # so a reader from before it (p28-1, ADR 0043) ignores it as an extra key; a present one is an integer above `trickle`.
 AWAY_CAP_KEY = "away_cap"
 AWAY_CAP_DEFAULT = 4      # the key absent, or any reading but fresh: twice the Mac's two Verify slots (verify-slot.py)
 AWAY_CAP_PREFIX = "away cap:"                                  # a row held for want of an Away-cap Slot
+# An expected return (p65-4, Chorus ADR 0128 *Expected returns*): the next time Lachy is expected back (Lunch's end, the
+# Morning's hour), an ISO stamp with an offset or `Z`, or null. Optional, the key table's last row, after AWAY_CAP_KEY,
+# so a reader from before it (ADR 0043) ignores it as an extra key; the last starts hold toward it (_expected_toward).
+AWAY_EXPECTED_KEY = "expected"
 # The Trickle claims (p28-3; execute away.md § The Trickle, *Trickle claims*): `next`'s own file and lock, beside the
 # note locks (_note_lock_dir). The lock is a file of its own: the claims file is replaced whole (no stable inode).
 TRICKLE_LOCK = "trickle.lock"
@@ -5896,8 +5909,11 @@ COMPACTIONS_VERSION = 1
 COMPACTIONS_MAX_BYTES = 4 * 1024
 COMPACTIONS_WARN = "WARN: compactions:"                        # every stderr line of the count's readers starts so
 # The last starts and the night record (Chorus ADR 0104 d4 and its Consequences; execute away.md).
-LAST_START_PREFIX = "last start:"                              # a row held because it would run past the Morning
+LAST_START_PREFIX = "last start:"          # a row held: it would run past the Morning or an expected return (p65-4)
 LAST_START_FALLBACK = timedelta(hours=2)                       # a kind with no history starts nothing this close to it
+# … nor this close to an expected return off the Morning's hour (p65-4): half a one-hour Lunch, so a kind with no
+# history still starts over its first half, where 2 h would hold it for all of Lunch.
+LAST_START_FALLBACK_RETURN = timedelta(minutes=30)
 LAST_START_MIN_RUNS = 3                                        # fewer past runs of a kind than this is no history
 LAST_START_HISTORY = timedelta(days=30)                        # a past run counts when it ended within this window
 LAST_START_HORIZON = timedelta(hours=24)                       # a Morning further out than this holds nothing yet
@@ -6124,18 +6140,27 @@ def _away_read(path: Path):
         why = _away_field(key, data[key])
         if why:
             return "unreadable", f"`{key}` {why}", None
-    if AWAY_CAP_KEY in data:  # optional, and the key table's last row, so it is checked last
+    if AWAY_CAP_KEY in data:  # optional, after the five keys in the key table, so it is checked after them
         why = _away_field(AWAY_CAP_KEY, data[AWAY_CAP_KEY], data["trickle"])
         if why:
             return "unreadable", f"`{AWAY_CAP_KEY}` {why}", None
+    if AWAY_EXPECTED_KEY in data:  # optional, and the key table's last row (p65-4), so it is checked last
+        why = _away_field(AWAY_EXPECTED_KEY, data[AWAY_EXPECTED_KEY])
+        if why:
+            return "unreadable", f"`{AWAY_EXPECTED_KEY}` {why}", None
     return "ok", None, data
 
 
 def _away_field(key, value, trickle=None):
-    """None when one of AWAY_KEYS, or AWAY_CAP_KEY (checked against the file's `trickle`), holds a well-typed value,
-    else what is wrong with it (away.md's key table)."""
+    """None when one of AWAY_KEYS, AWAY_CAP_KEY (checked against the file's `trickle`) or AWAY_EXPECTED_KEY (null, or a
+    stamp as `until` is) holds a well-typed value, else what is wrong with it (away.md's key table)."""
     if key == "away":
         return None if isinstance(value, bool) else "is not a JSON boolean"
+    if key == AWAY_EXPECTED_KEY:
+        if value is None:
+            return None
+        why = _away_stamp(value)[1]
+        return f"is {why}" if why else None
     if key in ("until", "written_at"):
         why = _away_stamp(value)[1]
         return f"is {why}" if why else None
@@ -6151,15 +6176,17 @@ def _away_field(key, value, trickle=None):
 
 
 def _away_state(now) -> dict:
-    """The Away state `next` reads (execute away.md § Reading it): {away, file, why, limit, awayCap, until, morning}.
+    """The Away state `next` reads (execute away.md § Reading it): {away, file, why, limit, awayCap, until, morning,
+    expected}.
     `file` is fresh, missing, stale or unreadable; `why` is null only when fresh. Anything but fresh reads not Away at
     DEFAULT_TRICKLE with the Away cap at AWAY_CAP_DEFAULT, and a stale file's own `trickle` and `away_cap` are ignored.
     Fresh, `awayCap` is the file's `away_cap`, else AWAY_CAP_DEFAULT lifted to `trickle` + 1 when the Trickle reaches
     it (the Away cap is always above the Trickle). Stale is any of: `until` <= now; now - `written_at` over 24 h;
-    `written_at` more than 5 minutes after now. `until` and `morning` are the file's, reported only when fresh. The path
-    is the home dir's at call time (a pinned HOME is the only override)."""
+    `written_at` more than 5 minutes after now. `until`, `morning` and `expected` (p65-4: the string as written, or
+    null, also null with no key) are the file's, reported only when fresh. `expected` never touches staleness, which is
+    `until`'s alone. The path is the home dir's at call time (a pinned HOME is the only override)."""
     out = {"away": False, "file": "missing", "why": None, "limit": DEFAULT_TRICKLE, "awayCap": AWAY_CAP_DEFAULT,
-           "until": None, "morning": None}
+           "until": None, "morning": None, "expected": None}
     file, why, data = _away_read(Path.home() / AWAY_FILE_REL)
     if data is None:
         out.update(file=file, why=why)
@@ -6176,6 +6203,7 @@ def _away_state(now) -> dict:
         out.update(file="stale", why=why)
         return out
     out.update(away=data["away"], file="fresh", limit=data["trickle"], until=data["until"], morning=data["morning"],
+               expected=data.get(AWAY_EXPECTED_KEY),
                awayCap=data.get(AWAY_CAP_KEY, max(AWAY_CAP_DEFAULT, data["trickle"] + 1)))
     return out
 
@@ -7642,7 +7670,8 @@ def _morning_toward(away, now):
     zone, as `morning` is), falls on `morning`'s HH:MM to the minute, and now < M <= now + LAST_START_HORIZON. M is that
     `until` with its seconds cut: the same instant, at the local offset (`until.astimezone()`), so a daylight-saving
     night needs no wall-clock arithmetic. A Lunch restart or a daytime Away block (an `until` off the Morning), a block
-    ending before or spanning it, and a Morning more than 24 h out are no night: None."""
+    ending before or spanning it, and a Morning more than 24 h out are no night: None. An expected return (p65-4) is
+    _expected_toward's, and _last_starts_toward takes the nearer of the two."""
     if not away["away"] or away["file"] != "fresh":
         return None
     until = _away_stamp(away["until"])[0]
@@ -7653,6 +7682,36 @@ def _morning_toward(away, now):
         return None
     m = u.replace(second=0, microsecond=0)
     return m if now < m <= now + LAST_START_HORIZON else None
+
+
+def _expected_toward(away, now):
+    """E, the expected return the last starts look toward (p65-4, Chorus ADR 0128; execute away.md § The last starts,
+    *Toward an expected return*), or None. Only while a fresh file reads Away with a non-null `expected`: E is that
+    stamp with its seconds cut, at the local offset (`astimezone()`: the same instant, so a daylight-saving change
+    needs no wall-clock arithmetic), and it counts only while now < E <= now + LAST_START_HORIZON. A null `expected`,
+    one at or before now, or one more than 24 h out holds nothing toward it, and no grace is added past it (a grace is
+    the writer's)."""
+    if not away["away"] or away["file"] != "fresh" or away.get("expected") is None:
+        return None
+    e = _away_stamp(away["expected"])[0]
+    if e is None:
+        return None
+    e = e.astimezone().replace(second=0, microsecond=0)
+    return e if now < e <= now + LAST_START_HORIZON else None
+
+
+def _last_starts_toward(away, now):
+    """(M, night): the target the last starts look toward this call, the nearer of the Morning (_morning_toward, read
+    through `until`) and an expected return (_expected_toward, p65-4), or None with neither; equal values give one M.
+    night is True when M's local HH:MM is `morning`'s, whichever key gave it: then M is the Morning in every respect
+    (the 2 h fallback, the Morning's hold texts, the night record). Any other M is an expected return: the 30-minute
+    fallback (LAST_START_FALLBACK_RETURN), its own texts and no night line. With no M, night is True and nothing
+    applies."""
+    targets = [t for t in (_morning_toward(away, now), _expected_toward(away, now)) if t is not None]
+    if not targets:
+        return None, True
+    m = min(targets)
+    return m, m.strftime("%H:%M") == away["morning"]
 
 
 def _is_count(v) -> bool:
@@ -7814,13 +7873,22 @@ def _weight(kind_peaks, estimate) -> dict:
     return {**out, "source": {part: estimate[part]["source"] for part in WEIGHT_PARTS}, "history": k}
 
 
-class _LastStarts:
-    """One `next` call's last starts (execute away.md § The last starts): M (`morning`, None when they do not apply),
-    the past runs read lazily once (`runs`, a zero-argument callable: only a start candidate reaching the check or a due
-    ran-past line reads them), and each kind this call's candidates read (`lastStarts.kinds`)."""
+def _span_words(td) -> str:
+    """A fallback window in a hold's words: whole hours as `<h> h`, else `<m> min`."""
+    secs = int(td.total_seconds())
+    return f"{secs // 3600} h" if secs % 3600 == 0 else f"{secs // 60} min"
 
-    def __init__(self, morning, hhmm, now, runs):
+
+class _LastStarts:
+    """One `next` call's last starts (execute away.md § The last starts): M (`morning`, None when they do not apply:
+    the Morning or an expected return, _last_starts_toward), whether M is the Morning (`night`: else an expected return
+    off the Morning's hour, p65-4), the past runs read lazily once (`runs`, a zero-argument callable: only a start
+    candidate reaching the check or a due ran-past line reads them), and each kind this call's candidates read
+    (`lastStarts.kinds`)."""
+
+    def __init__(self, morning, hhmm, now, runs, night=True):
         self.morning, self.hhmm, self.now, self._runs, self._read, self.kinds = morning, hhmm, now, runs, None, {}
+        self.night = night
 
     def reading(self, kind):
         """(median ms or None, k) for `kind`, the past runs read on first use."""
@@ -7838,23 +7906,26 @@ class _LastStarts:
 
     def hold(self, row):
         """The `last start:` reason that holds this start, or None (it ends by M, or the last starts do not apply). A
-        start is held when now + its kind's usual length (with no history, LAST_START_FALLBACK) is past M, so one that
-        ends exactly at M starts. Quote-free, so it can ride a ROLLOUT-STATUS reason."""
+        start is held when now + its kind's usual length (with no history, LAST_START_FALLBACK toward the Morning, or
+        LAST_START_FALLBACK_RETURN toward an expected return off the Morning's hour) is past M, so one that ends exactly
+        at M starts. The reason names `the Morning at <morning>` or `the expected return at <M's HH:MM>`. Quote-free, so
+        it can ride a ROLLOUT-STATUS reason."""
         if self.morning is None:
             return None
         kind = _kind(row["note"])
         median, k = self.reading(kind)
         self.kinds[kind] = {"usualMinutes": None if median is None else math.ceil(median / 60000), "history": k}
+        fallback, target = ((LAST_START_FALLBACK, f"the Morning at {self.hhmm}") if self.night else
+                            (LAST_START_FALLBACK_RETURN, f"the expected return at {self.morning.strftime('%H:%M')}"))
         if median is None:
-            if self.now + LAST_START_FALLBACK <= self.morning:
+            if self.now + fallback <= self.morning:
                 return None
-            hours = int(LAST_START_FALLBACK.total_seconds() // 3600)
             return (f"{LAST_START_PREFIX} no history for {kind} ({k} past runs, {LAST_START_MIN_RUNS} needed), none "
-                    f"starts in the {hours} h before the Morning at {self.hhmm}")
+                    f"starts in the {_span_words(fallback)} before {target}")
         if self.now + timedelta(milliseconds=median) <= self.morning:
             return None
         return (f"{LAST_START_PREFIX} {kind} usually takes {math.ceil(median / 60000)} min (median of {k} past runs), "
-                f"past the Morning at {self.hhmm}")
+                f"past {target}")
 
     def output(self) -> dict:
         return {"morning": None if self.morning is None else self.morning.isoformat(),
@@ -7914,16 +7985,18 @@ def _record_night(rollout):
 def _night_record(rollout, last, holds, index, now, args):
     """The night record's writes for one `next` call off --dry-run, after idle-slots (execute away.md § The night
     record), each best-effort through _event and checked against this rollout's record (_record_night) so a rerun adds
-    nothing: one away-night {morning} per (rollout, M) while the last starts apply; one last-start-held {morning,
-    scope, history, usualMinutes?} per (task, M) for each final hold that reads `last start:` (after the git-env
-    override, so a git-env or pause hold writes none); and, for every marker whose M <= now, one ran-past-morning
+    nothing: one away-night {morning} per (rollout, M) while the last starts apply toward the Morning; one
+    last-start-held {morning, scope, history, usualMinutes?} per (task, M) for each final hold that reads `last start:`
+    toward it (after the git-env override, so a git-env or pause hold writes none); and, for every marker whose M <= now, one ran-past-morning
     {morning, slotTakenAt, scope, history, usualMinutes?} per (task, M) for each task whose Slot was open at M (taken
     before it, not freed at or before it), read from the record's Slot intervals, never from notes, so a Morning the
     lead missed is recorded at its next call. scope is the task note's kind (UNSCOPED_KIND with no note), history and
     usualMinutes its reading now. An unreadable record writes no night line: one `run_record: warning: night record not
-    written: <why>` line while the last starts apply, else silence."""
+    written: <why>` line while the last starts apply toward the Morning, else silence. A call whose M is an expected
+    return off the Morning's hour (`last.night` False, p65-4) writes no away-night, no last-start-held and no warning:
+    the night record holds the Morning's alone. The ran-past lines over stored markers run on every call."""
     st, why = _record_night(rollout)
-    morning = last.morning
+    morning = last.morning if last.night else None
     if st is None:
         if morning is not None:
             print(f"run_record: warning: night record not written: {why}", file=sys.stderr)
@@ -8282,10 +8355,11 @@ def cmd_next(args) -> int:
     slotLimit (the module docstring's "The fair share"), and writes one wake per rollout it keeps places for, its `at`
     never older than that rollout's waiting record, dropping this rollout's own (p28-9; the module docstring's "A
     waiting lead re-checks sooner"). The last starts (Chorus ADR
-    0104 d4; execute away.md): while Away runs to the Morning (_morning_toward), a start or a head Solo's lone start
-    that has its Slot (under the Away cap's `slotLimit`) is held (`last start: …`, skipped, never a stop) when its
-    kind's usual length would end it past the Morning, `lastStarts` reports it, a `last start:` hold never lets the
-    rollout halt either, and off --dry-run the night record follows idle-slots (_night_record). A PR hold (_hold_until;
+    0104 d4; execute away.md): while Away runs to the Morning, or toward an expected return (p65-4, Chorus ADR 0128;
+    the nearer of the two, _last_starts_toward), a start or a head Solo's lone start that has its Slot (under the Away
+    cap's `slotLimit`) is held (`last start: …`, skipped, never a stop) when its kind's usual length would end it past
+    that target, `lastStarts` reports it, a `last start:` hold never lets the rollout halt either, and off --dry-run
+    the night record follows idle-slots (_night_record), toward the Morning only. A PR hold (_hold_until;
     the module docstring's "Hold until") is read through `--gh-bin` (_resolve_holds, memoised for the call): the
     rollout's whenever its note carries one, a task's only while no pause and no rollout hold stands and the task could
     start or re-enter; a merged one is released and, off --dry-run, cleared (_clear_hold, Note.remove_block), and one
@@ -8409,10 +8483,12 @@ def cmd_next(args) -> int:
     # The Heat hold (estate ADR 0009 d5; away.md § Heat), read once right after the Away state: at heavy or worse
     # nothing new starts, Away too (heat overnight is still heat). Restarts still wait on the ceiling alone.
     heat = _heat_state()
-    # The last starts (Chorus ADR 0104 d4; execute away.md § The last starts): only while Away runs to the Morning. The
-    # history is read lazily, once, by the first start candidate that reaches the check or a due ran-past line.
-    last = _LastStarts(_morning_toward(away, now), away["morning"], now,
-                       lambda: _past_runs(_project(rollout_note), rollout_path, rollout_note, index, now))
+    # The last starts (Chorus ADR 0104 d4; execute away.md § The last starts): only while Away runs to the Morning, or
+    # toward an expected return (p65-4, Chorus ADR 0128), the nearer of the two. The history is read lazily, once, by
+    # the first start candidate that reaches the check or a due ran-past line.
+    m, night = _last_starts_toward(away, now)
+    last = _LastStarts(m, away["morning"], now,
+                       lambda: _past_runs(_project(rollout_note), rollout_path, rollout_note, index, now), night=night)
     # The PR hold (p30-3; vault-grammar § Hold until): the rollout's own hold_until, read once the refusals pass,
     # whenever the key is present (gh, memoised for this call). No key anywhere: gh is never called.
     root = _project_root(rollout_note)
@@ -9190,7 +9266,8 @@ def cmd_next(args) -> int:
     # awaiting-sign-off. cap_held names the cap that holds a row: "trickle", "away-cap" or None.
     cap_held = next(("away-cap" if why.startswith(AWAY_CAP_PREFIX) else "trickle" for _, why in holds
                      if why.startswith((TRICKLE_PREFIX, AWAY_CAP_PREFIX))), None)
-    # Nor does a row the last starts hold: at the Morning the file reads not Away and the Trickle takes over.
+    # Nor does a row the last starts hold: at the Morning the file reads not Away and the Trickle takes over, and past
+    # the expected return (p65-4) the hold lifts.
     last_start_held = any(why.startswith(LAST_START_PREFIX) for _, why in holds)
     # Nor does a row the Heat hold holds: it could start once the Mac cools.
     heat_held = any(why.startswith(HEAT_PREFIX) for _, why in holds)
@@ -9313,6 +9390,8 @@ def cmd_next(args) -> int:
                     "limit": _count_cap(away, capacity) if legs else away["limit"],
                     "awayCap": _count_cap(away, capacity) if legs else away["awayCap"],
                     "until": away["until"], "morning": away["morning"],
+                    # p65-4: the file's expected return as written, fresh only (null too with no key).
+                    "expected": away["expected"],
                     "elsewhere": elsewhere,
                     # p28-4: the rollouts left out of the count because their lead's lease has lapsed, {stem: n}.
                     "lapsed": lapsed,
@@ -10555,18 +10634,21 @@ def cmd_status(args) -> int:
     trickle = {"away": away["away"], "file": away["file"], "why": away["why"],
                "limit": _count_cap(away, capacity) if in_force else away["limit"],
                "awayCap": _count_cap(away, capacity) if in_force else away["awayCap"], "until": away["until"],
-               "morning": away["morning"], "elsewhere": elsewhere, "lapsed": lapsed, "here": here,
+               "morning": away["morning"], "expected": away["expected"], "elsewhere": elsewhere, "lapsed": lapsed,
+               "here": here,
                "running": sum(elsewhere.values()) + here, "lease": lease, "capacity": capacity_out}
     timeline = _timeline(rows, counts, ceiling, now, _eta_width(ceiling, away, elsewhere, capacity, weights, task_w))
     root = _project_root(rollout_note)   # a bare hold_until number reads against it (no gh: status is a pure read)
     # The last starts (p28-7; execute away.md § The last starts), read as `next` reads them and silently: M from the
-    # Away state, and the kind's past runs (the Run record's folded call journals), read lazily on the first row
+    # Away state (the Morning or an expected return, p65-4: _last_starts_toward), and the kind's past runs (the Run
+    # record's folded call journals), read lazily on the first row
     # checked. A queued row whose dependencies are met carries `lastStart`, the `last start:` reason `next` would hold
     # it on once a Slot frees (a full ceiling or Away cap, or the Heat hold's slotLimit of 0, still names its own hold
     # first in `next`), unless the rollout's own holds replace every row's (a pause, a pause request, main red, a
     # whole-rollout git-env hold): then null, as on every other row.
-    last = _LastStarts(_morning_toward(away, now), away["morning"], now,
-                       lambda: _past_runs(_project(rollout_note), rollout_path, rollout_note, index, now))
+    m, night = _last_starts_toward(away, now)
+    last = _LastStarts(m, away["morning"], now,
+                       lambda: _past_runs(_project(rollout_note), rollout_path, rollout_note, index, now), night=night)
     git_env = _git_env_hold(rollout_note)
     main_red = _main_red(rollout_note)
     whole_held = bool(_scalar(rollout_note.get("paused")) or _truthy_flag(rollout_note.get("pause_requested"))
@@ -10692,13 +10774,14 @@ def cmd_status(args) -> int:
         # estimate render with no workflow run alive. null when no task has a started: stamp.
         "timeline": timeline,
         # The Trickle and the Away cap as `next` reads them (execute away.md), plus `here`, this rollout's own count,
-        # and `lease`, its own lead's lease (p28-4): {away, file, why, limit, awayCap, until, morning, elsewhere,
-        # lapsed, here, running, lease, capacity}. A pure read of away.json, capacity.json (p36-7) and the leases
-        # (sysctl only when one would lapse).
+        # and `lease`, its own lead's lease (p28-4): {away, file, why, limit, awayCap, until, morning, expected,
+        # elsewhere, lapsed, here, running, lease, capacity}. A pure read of away.json, capacity.json (p36-7) and the
+        # leases (sysctl only when one would lapse).
         "trickle": trickle,
-        # The last starts as `next` reads them (p28-7; execute away.md § The last starts): {morning, kinds}, M as ISO
-        # 8601 at the local offset (null when they do not apply) and each kind the rows' checks read. Status reads the
-        # Run record's folded call journals for the history, silently, and writes nothing.
+        # The last starts as `next` reads them (p28-7; execute away.md § The last starts): {morning, kinds}, M (the
+        # Morning or an expected return, p65-4) as ISO 8601 at the local offset (null when they do not apply) and each
+        # kind the rows' checks read. Status reads the Run record's folded call journals for the history, silently, and
+        # writes nothing.
         "lastStarts": last.output(),
         # {source, rungs, error}: the ladder status read (built-in, or the file's path); error non-null when the
         # file is refused, and then rungs is [] (execute halts `ladder file refused` at each call's start). Never the
