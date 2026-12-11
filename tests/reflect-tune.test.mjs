@@ -1377,7 +1377,7 @@ function armsKey(role, signal) {
     'm = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)', 'print(m.arms_key(sys.argv[2], sys.argv[3]))'].join('\n')
   return execFileSync('python3', ['-B', '-c', body, RUN_RECORD, role, signal], { encoding: 'utf8', env: { PATH: process.env.PATH, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV } }).trim()
 }
-const CEILING_EFFECT = 'takes effect, read live, at each task\'s first dispatch, each rollout\'s lead draw and each Workflow call\'s doubled-review ' +
+const CEILING_EFFECT = 'takes effect, read live, at each task\'s first dispatch and each Workflow call\'s doubled-review ' +
   'first reviewer on a p46-10+ engine snapshot (a stamped task keeps its arm; a rollout on an older snapshot keeps drawing on ladder.toml\'s [share] until it ends)'
 const KB = armsKey('builder', 'win')
 const ARM = { landed: 3, handsOffRate: 0.6667, escapes: 0, tokensPerMerge: 2000 }
@@ -1423,7 +1423,7 @@ test('KT8 (a) --ceilings lands a ready role: schema raised to 10, one [defaults]
 
 test('KT8 (b) --ceilings holds a stale from and leaves a role that is not ready alone; a closed Reflection or another\'s span is refused', (t) => {
   const declared = `schema = 10\n\n${CONFIG.replace('parallel_ceiling = 4\n', 'parallel_ceiling = 4\nfable_ceiling_builder = 40\n')}`
-  const stale = ceilingHome(t, { toml: declared, roles: { builder: ready(), lead: ready({ ready: false, held: 'agreement 1 of 3', kid: armsKey('lead', 'win') }) } })
+  const stale = ceilingHome(t, { toml: declared, roles: { builder: ready(), investigator: ready({ ready: false, held: 'agreement 1 of 3', kid: armsKey('investigator', 'win') }) } })
   held(stale.home, ['--ceilings', '--span', stale.span, '--reflection', RNOW, '--tasks-dir', stale.td],
     /^held ceiling builder: stale from: the ceiling is 40 now \(a hand edit or a declaration since span\)\n$/, declared)
   const closed = ceilingHome(t, { reflections: [closeLine('2026-10-06T01:00:00.000Z', RNOW)] })
@@ -1456,9 +1456,9 @@ const LANDED = `schema = 10\n\n${CONFIG.replace('parallel_ceiling = 4\n', 'paral
 const GUARD = 'tokens per merge: fable 6000.0 over opus 2000.0 by more than 25 %'
 const cline = (id, f, ts = '2026-10-02T03:00:00.000Z') => JSON.stringify({ v: 1, ts, host: 'h', rollout: null, task: null, kind: 'ceiling', id, ...f })
 const LANDING = cline('t-land', { applied: [{ role: 'builder', from: 50, to: 60, rule: 'win', evidence: 'e', kid: KB, agreed: 3 }], auto: true, reflection: R1 })
-function revertHome(t, { tunings = [LANDING], toml = LANDED, guard = [GUARD], reflections = [closeLine('2026-10-02T04:00:00.000Z', R1)] } = {}) {
-  const c = ceilingHome(t, { toml, reflections, roles: { builder: ready({ from: 60, to: 70, ready: false, item: null, held: 'a Guardrail is breached',
-    revertGuard: { widening: guard, narrowing: [] } }) } })
+function revertHome(t, { tunings = [LANDING], toml = LANDED, guard = [GUARD], reflections = [closeLine('2026-10-02T04:00:00.000Z', R1)], share } = {}) {
+  const role = ready({ from: 60, to: 70, ready: false, item: null, held: 'a Guardrail is breached', revertGuard: { widening: guard, narrowing: [] } })
+  const c = ceilingHome(t, { toml, reflections, share, roles: { builder: role, lead: role } })
   fs.writeFileSync(tuningsPath(c.home), tunings.map((x) => `${x}\n`).join(''))
   return { ...c, args: ['--ceiling-revert', 't-land', '--span', c.span, '--reflection', RNOW, '--tasks-dir', c.td] }
 }
@@ -1474,15 +1474,20 @@ test('KT8 (d) --ceiling-revert lands the reverse on a measured widening guard: o
   assert.match(r.stdout, /^applied ceiling builder 60 → 50: /m)
 })
 
-test('KT8 (e) --ceiling-revert refuses, exit 2 and nothing written: no guard, a hand edit, its own Reflection, an unclosed one, reverted, a revert', (t) => {
+test('KT8 (e) --ceiling-revert refuses, exit 2 and nothing written: no guard, a hand edit, its own Reflection, an unclosed one, reverted, a revert, a lead landing', (t) => {
   const REVERTED = cline('t-rev', { applied: [{ role: 'builder', from: 60, to: 50, rule: 'revert:win', evidence: 'e' }], auto: true, reflection: R2, reverts: 't-land' },
     '2026-10-03T03:00:00.000Z')
+  // p134-1: a standing auto landing that moved the lead (none exists; the lead is no drawn role since) is never reverted,
+  // even with [share] lead at its `to` and the span's lead role carrying a widening guard
+  const LEAD_LANDING = cline('t-land', { applied: [{ role: 'lead', from: 50, to: 60, rule: 'win', evidence: 'e', kid: armsKey('lead', 'win'), agreed: 3 }],
+    auto: true, reflection: R1 })
   const cases = [
     ['a rollout breach alone (an empty guard)', { guard: [] }, /no declared risk of a widening is read for builder/],
     ['a hand edit since', { toml: LANDED.replace('= 60', '= 70') }, /rollouts\.toml no longer holds t-land's builder 60 \(it is 70 now\): a hand edit, left alone/],
     ['the landing\'s own Reflection', { tunings: [LANDING.replace(R1, RNOW)] }, /landed in this Reflection/],
     ['an unclosed landing Reflection', { reflections: [] }, new RegExp(`t-land's Reflection ${R1} is not closed`)],
     ['already reverted', { tunings: [LANDING, REVERTED] }, /t-land's builder is already reverted/],
+    ['a lead landing (no drawn role since p134-1)', { tunings: [LEAD_LANDING], share: 'builder = 0.5\nlead = 0.6' }, /t-land's lead/],
   ]
   for (const [name, opts, re] of cases) {
     const { home, args } = revertHome(t, opts)
@@ -1509,7 +1514,7 @@ function yesHome(t, { toml = CONFIG, share = 'builder = 0.5', item } = {}) {
 const yesArgs = (td, role, from, to, kid) => ['--ceiling-yes', '--role', role, '--from', String(from), '--to', String(to), '--kid', kid,
   '--task', 'thread-skill-decisions-2026-11-27', '--tasks-dir', td]
 
-test('KT8 (f) --ceiling-yes lands a listed trade and a listed caution to 0, each one line carrying decisionTask; it refuses a stale from, an unlisted item, a wrong kid and a move that is no step', (t) => {
+test('KT8 (f) --ceiling-yes lands a listed trade and a listed caution to 0, each one line carrying decisionTask; it refuses a stale from, an unlisted item, a wrong kid, a move that is no step and the lead', (t) => {
   const KT = armsKey('builder', 'trade-handsOff')
   const item = `- ceiling ${KT} at 50: Fable ceiling builder 50% -> 60% (trade-handsOff); a trade (gains handsOffRate, costs quality): Lachy decides; evidence e; rollouts [[a]]`
   const { home, td } = yesHome(t, { item })
@@ -1528,15 +1533,16 @@ test('KT8 (f) --ceiling-yes lands a listed trade and a listed caution to 0, each
   assert.equal(fs.readFileSync(tomlPath(home), 'utf8'), toml)
   assert.equal(ceilingLines(home).length, 1)
   // a caution to 0 lands only this way
-  const KL = armsKey('lead', 'loss')
-  const zero = yesHome(t, { share: 'lead = 0.1', item: `- ceiling ${KL} at 10: Fable ceiling lead 10% -> 0% (loss); a caution: Lachy decides; caution turns the lead arm off (0 is set by hand)` })
-  const z = tune(zero.home, yesArgs(zero.td, 'lead', 10, 0, KL))
+  const KL = armsKey('investigator', 'loss')
+  const zero = yesHome(t, { share: 'investigator = 0.1', item: `- ceiling ${KL} at 10: Fable ceiling investigator 10% -> 0% (loss); a caution: Lachy decides; caution turns the investigator arm off (0 is set by hand)` })
+  const z = tune(zero.home, yesArgs(zero.td, 'investigator', 10, 0, KL))
   assert.equal(z.status, 0, z.stderr)
-  assert.match(fs.readFileSync(tomlPath(zero.home), 'utf8'), /^fable_ceiling_lead = 0$/m)
+  assert.match(fs.readFileSync(tomlPath(zero.home), 'utf8'), /^fable_ceiling_investigator = 0$/m)
   for (const [name, args, re] of [
     ['an unlisted item', yesArgs(td, 'builder', 60, 70, KT), /lists no `- ceiling \S+ at 60: Fable ceiling builder 60% -> 70%` line/],
     ['a wrong kid', yesArgs(td, 'builder', 60, 70, KL), /--kid \S+ is no ceiling id of builder/],
     ['a move that is no step', yesArgs(td, 'builder', 60, 80, KT), /one step of 10 points between 0 and 100, not 60 -> 80/],
+    ['the lead, no drawn role since p134-1', yesArgs(td, 'lead', 60, 70, KT), /^tune: --role lead is no drawn role \(master-review, builder, investigator\)\n$/],
   ]) {
     const x = tune(home, args)
     assert.equal(x.status, 2, `${name}: ${x.stderr}`)

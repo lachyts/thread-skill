@@ -29,17 +29,19 @@ with no share. Decision 4: the engine reads the stamp only through `armOf`; a ro
 one `role-call` Run record line per role per journal segment, a resume's segment its own, with `tokensPartial` where
 the earlier segment's tokens are missing, and only into the record of a rollout whose engine reads the kind (an older
 one reads a role-call line as live: engine-snapshot.md § Cross-version state). The lead's arm is stamped on the rollout note only (`record-entry`), the seam
-Chorus Phase 104 reads: the model a lead ran on is Chorus's to record, so no Run record line carries a lead arm. Across
+Chorus Phase 104 reads: the model a lead ran on is Chorus's to record, so no Run record line carries a lead arm.
+(Amended 2026-12-11 by chorus-p134-1: the lead is no longer drawn or stamped; every lead is Fable.) Across
 versions, each rollout reads `ladder.toml` through its own snapshot, which refuses a key added after its cut: task
 p46-7 writes `[share]` (or `[role]`, or `plan`) only once every live rollout's engine root reads the file
 (engine-snapshot.md § Cross-version state). The exclusion of an Unreachable surface from the master review's draw is
 built by p52-2, at `armOf`: a doubled master review takes `[role]`, then the rung, never its arm.)*
 
 *(Amended 2026-11-14 by thread-skill-p46-4: decision 9 is built. `skills/reflect/scripts/arms.py`, loaded by the weekly
-Reflection's `span`, reads each drawn role's two arms and the lead's inside the reading's window, each row by its own
-unit and every wider read declared in its header, with the plans' before and after and the Fable calls by kind; a
-role's Fable ceiling is read from `ladder.toml`'s `[share]` until p46-3, and `close` writes the reading's `arms` line,
-which the next reading's agreement reads back. Four readings are declared, the reading's own:*
+Reflection's `span`, reads each drawn role's two arms and the lead's (the lead's no longer, since chorus-p134-1 on
+2026-12-11) inside the reading's window, each row by its own unit and every wider read declared in its header, with the
+plans' before and after and the Fable calls by kind; a role's Fable ceiling is read from `ladder.toml`'s `[share]` until
+p46-3, and `close` writes the reading's `arms` line, which the next reading's agreement reads back. Four readings are
+declared, the reading's own:*
 
 1. *Agreement: a ceiling moves only once three consecutive closed Reflections read the same signal (a win, a loss, or
    a trade named by Fable's better headline) at the same ceiling, a thin week skipped and any other ending the run. It
@@ -101,7 +103,8 @@ is its Fable ceiling (the ladder's `[share]` value, read as the ceiling) times a
 store by `skills/execute/scripts/fable_pace.py`: half the ceiling when the Login's Fable and general weekly windows are
 even, less when Fable is further used, more when it is behind (the whole ceiling at most), nothing when Fable is spent;
 a missing, stale or ended reading, or no Login, paces 0, so every role draws Opus, never a stop. `reconcile-rollout.py`
-paces both draws (mark-started's, record-entry's) and writes one `fable-share` Run record line per draw. Decision 7: the
+paces both draws (mark-started's, record-entry's; since chorus-p134-1, 2026-12-11, mark-started's alone) and writes
+one `fable-share` Run record line per draw. Decision 7: the
 engine cannot see a refusal's text, so a Fable dispatch still dead after its retry is read as its Login's allowance
 refused: it runs once more on Opus, and every later Fable dispatch of the call runs on Opus at once, each `ran` entry
 marked `asked` and `fellBack`, the row's `allowance` stamped `fell_back:` on the note; only that Opus rerun's death is an
@@ -121,6 +124,17 @@ tokens per merge in the move's direction, never a rollout's breach); `--ceiling-
 caution on the decision task. `ladder.py`'s CLI prints the engine view, its `share` each role's resolved ceiling, so
 reconcile's draws and the engine's doubled-review first reviewer (ADR 0081) read the same value. A rollout on an older
 Engine snapshot ignores the new keys and keeps reading the seed until it finishes.)*
+
+*(Amended 2026-12-11 by chorus-p134-1, on his word of 10 Dec 2026: "Chorus starting with any rollout lead that starts
+with Fable rather than Opus." Asked whether the lead or every part should start on Fable, he picked every lead on
+Fable, the rest still measured. What holds: the lead leaves decision 3's draw and decision 9's reading.
+`reconcile-rollout.py record-entry` draws nothing, stamps nothing on the rollout note and writes no `fable-share`
+line, and `arms.py` reads no lead arm, no lead tokens and no footing log. The master review, the builder of a hard task
+and the investigator stay measured, drawn and read as before. The Session half is Chorus ADR 0052 § Amended 2026-12-10
+(built by chorus-p132-1): the Stage reads a rollout note with no `arms:` stamp as Fable and only `lead=opus` as Opus.
+The ladder's `[share] lead` and the Rollout settings' `fable_ceiling_lead` stay accepted, so an operator file that
+names them still loads, and nothing reads them. The lock's Thread line still lists the lead among the measured arms;
+bringing it into line is chorus-p134-2's.)*
 
 ## Context
 
@@ -199,7 +213,9 @@ His, at this repo's orient:
    once at its first dispatch and stamped with its arm. A reached `rung:` never makes a task hard (review #15). A
    task falls in an arm for a role by a draw fixed by its name, a rollout's lead by a draw fixed by the rollout's
    name, and each role draws on its own. Nothing picks an arm by how hard the work looks. The arm drawn is stamped
-   on the task note, as its rung is, so a resume or a later dispatch keeps it.
+   on the task note, as its rung is, so a resume or a later dispatch keeps it. *(Amended 2026-12-11 by
+   chorus-p134-1, on his word of 10 Dec 2026: three roles are drawn, the master review, the builder of a hard task
+   and the investigator. A rollout's lead is in no arm and draws nothing: every lead is Fable, Chorus's to open.)*
 4. **Both arms run under the same rules:** the same review rule, round budgets, gates and Escalation. Which model a
    role runs on (review #3): on a rung where every role is Fable, the rung's model wins for every role; below it, a
    role's own model wins. A role in its Fable arm has no stronger pass to climb to, so its climbs are recorded as
@@ -229,7 +245,8 @@ His, at this repo's orient:
    a Fable arm) runs on Opus, the Run record says so, and that task is left out of the comparison. An allowance
    refusal is its own outcome, never a transient failure and never a stop. A lead cannot change its own model
    mid-run, so the leading arm opens last, once Chorus restarts a lead whose Login has reached Fable's line (filed
-   there).
+   there). *(Amended 2026-12-11 by chorus-p134-1: there is no leading arm; every lead opens on Fable, and a Login
+   whose Fable allowance is spent is Chorus's to handle.)*
 8. **The Run record carries the measure:** for each role of each task call, the model and effort that ran, its
    tokens, its outcome and, for a drawn role, its arm.
 9. **The weekly Reflection reads each drawn role's two arms** inside its window: rejected plans, the first review's
@@ -238,7 +255,8 @@ His, at this repo's orient:
    first is visible beside the arms (review #4). A change of a role's Fable ceiling is a Tuning and lands by ADR 0037
    decision 5: three Reflections agree and no Guardrail is breached, tokens per merge among them. Pacing's moves
    are no Tuning (review #7). A trade (ADR 0037 decision 1) goes to Lachy's decision task. The same reading says
-   when another Login would have carried Fable work that fell back to Opus.
+   when another Login would have carried Fable work that fell back to Opus. *(Amended 2026-12-11 by chorus-p134-1:
+   the drawn roles it reads are three; the lead is in none, so no lead row, lead tokens or Fable lead count is read.)*
 10. **The built-in ladder is unchanged** (ADR 0029 decision 2): with no operator file, every role runs on Opus.
 
 Considered:
@@ -269,7 +287,9 @@ Considered:
   model to think less.
 - Chorus builds the Session half as its Phase 104 (Chorus ADR 0119): the conductor's Fable gears and the Login pick that
   reads Fable's window. Two things are filed there from this ADR: a lead drawn into the Fable arm opens on Fable,
-  and Chorus ADR 0119 decision 9 and the lock's wording are brought into line with this one.
+  and Chorus ADR 0119 decision 9 and the lock's wording are brought into line with this one. *(Amended 2026-12-11 by
+  chorus-p134-1: every lead now opens on Fable, undrawn, by Chorus ADR 0052 § Amended 2026-12-10; the lock's Thread
+  line is chorus-p134-2's.)*
 - fresh-review draws its own lead and checker Opus or Fable for hand sessions only (workspaces ADR 0014), and
   rollouts keep this ADR's draw, so no change is drawn twice. That comparison is read in the weekly Reflection too
   (task p46-9).
@@ -322,7 +342,13 @@ The wording this ADR proposed, for the record:
 - The share → pacing moves it under a per-role Fable ceiling, and only the Fable ceiling is a Tuning (technical,
   review #7: two mechanisms setting one number would fight).
 - The drawn roles → the engine's names: the master review, the builder of a hard task, the investigator and the
-  lead (technical, review #12).
+  lead (technical, review #12). *(Amended 2026-12-11 by chorus-p134-1: the lead is no longer drawn, on his word.)*
+- Old `arms: lead=` stamps on rollout notes → left in place, and nothing in this repo reads them (technical,
+  chorus-p134-1: a drawn stamp cannot be told from a hand-set `lead=opus`, the one way Chorus ADR 0052 keeps to hold a
+  lead on Opus, and the notes belong to live leads).
+- The `lead` key in `[share]` and `fable_ceiling_lead` → still accepted, read by nothing, until no live rollout runs
+  on an Engine snapshot from before chorus-p134-1 (technical: an older snapshot still draws on it, and a parser that
+  refused it would stop an operator file that names it).
 - Hardness → `work_depth: deep` or `scope: cross-cutting`, read once at first dispatch and stamped with the arm
   (technical, review #15: a reached rung picks tasks by their own failure).
 - The draw → fixed by the task's name, one per role, stamped on the note (technical: choosing by feel flatters

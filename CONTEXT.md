@@ -2233,10 +2233,12 @@ through time, from attention to merged PRs. Terms only — no implementation.
   `spend_approval_usd`, which the execute verbs resolve themselves and
   schedule never stamps, and `verify_slots`, which is machine-wide
   (`[defaults]` only), never stamped, and read by execute's `verify-timeout`
-  at each loop entry, and the four drawn roles' Fable ceilings
+  at each loop entry, and the three drawn roles' Fable ceilings
   (`fable_ceiling_<role>`), machine-wide too, never stamped, read live at
-  each draw. That read validates the whole file, so a refused file
-  halts every rollout on the machine at its next entry; the file carries its
+  each draw (`fable_ceiling_lead` is still accepted and read by nothing:
+  the lead is no longer drawn, ADR 0079 amended 2026-12-11). That read
+  validates the whole file, so a refused file halts every rollout on the
+  machine at its next entry; the file carries its
   schema version, and a snapshot ignores a key newer than itself while still
   refusing a typo (ADR 0043). The `[notify]` table is retired by ADR 0075 d2:
   it is tolerated with one warning, ignored and never refused.
@@ -2257,10 +2259,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   _Avoid_: tier, model level, grade, model (alone).
 - **Role** — one kind of work a model does for a task or a rollout:
   planning, plan judging, building, the master review, investigating (the
-  agent of a `scope: read-only` task), leading. Four are drawn into **Arms**:
-  the master review (every round), the builder of a hard task, the
-  investigator and the lead (ADR 0079). _Avoid_: stage (a stage is when; a
-  role is who), agent, final review (the engine's name is master review).
+  agent of a `scope: read-only` task), leading. Three are drawn into
+  **Arms**: the master review (every round), the builder of a hard task and
+  the investigator (ADR 0079). The lead is always Fable and never drawn
+  (ADR 0079 amended 2026-12-11). _Avoid_: stage (a stage is when; a role is
+  who), agent, final review (the engine's name is master review).
 - **Arm** — one of the two models a Role runs on while it is being measured.
   A task falls in one arm for a role by a draw fixed by its name, never by
   how hard the work looks, and the arm drawn is stamped on its note. A role

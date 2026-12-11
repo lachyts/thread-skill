@@ -77,18 +77,24 @@ test('role-call is emitted by reconcile-rollout.py alone, inside cmd_fold_journa
   assert.deepEqual(md.filter(({ text }) => /run_record\.py["']?\s+emit\b[^\n]*role-call/.test(text)).map(({ file }) => file), [])
 })
 
-// p46-3 (ADR 0079 decision 6): fable-share is written at each arms draw, by its two writers alone (mark-started's, from
-// _start_arms' fields, and record-entry's _lead_arm), each only once the draw's stamp is saved, so a failed save records
-// no draw for a task or rollout never stamped.
-test('fable-share is emitted by reconcile-rollout.py alone, inside cmd_mark_started and _lead_arm after the save, never by prose', () => {
+// p46-3 (ADR 0079 decision 6): fable-share is written at each arms draw, by its one writer alone (mark-started's, from
+// _start_arms' fields), only once the draw's stamp is saved, so a failed save records no draw for a task never stamped.
+// p134-1 (ADR 0079 amended 2026-12-11): a rollout's lead is never drawn, so record-entry writes neither the rollout note
+// nor a fable-share line, and _lead_arm is gone.
+test('fable-share is emitted by reconcile-rollout.py alone, inside cmd_mark_started after the save, never by record-entry or prose', () => {
   const by = scripts().filter(({ text }) => emits(text, 'fable-share')).map(({ file }) => file)
   assert.deepEqual(by, ['skills/execute/scripts/reconcile-rollout.py'])
   const rr = read('skills/execute/scripts/reconcile-rollout.py')
-  const writers = ['cmd_mark_started', '_lead_arm'].map((name) => defBody(rr, name))
-  assert.ok(writers.every((b) => emits(b, 'fable-share')), 'each writer emits it')
-  assert.ok(writers.every((b) => b.indexOf('note.save(') >= 0 && b.indexOf('note.save(') < b.search(/_event\([^)\n]*"fable-share"/)),
-    'each emits it after its note.save')
-  assert.ok(!emits(writers.reduce((t, b) => t.replace(b, ''), rr), 'fable-share'), 'and nowhere else in the file')
+  const writer = defBody(rr, 'cmd_mark_started')
+  assert.ok(emits(writer, 'fable-share'), 'cmd_mark_started emits it')
+  assert.ok(writer.indexOf('note.save(') >= 0 && writer.indexOf('note.save(') < writer.search(/_event\([^)\n]*"fable-share"/),
+    'it emits it after its note.save')
+  assert.ok(!emits(rr.replace(writer, ''), 'fable-share'), 'and nowhere else in the file')
+  assert.equal(defBody(rr, '_lead_arm'), '', 'the file defines no _lead_arm')
+  const entry = defBody(rr, 'cmd_record_entry')
+  assert.ok(entry.length > 0, 'cmd_record_entry is found')
+  assert.deepEqual(['note.set(', 'note.save(', 'fable-share'].filter((s) => entry.includes(s)), [],
+    'record-entry writes no rollout note and no fable-share line')
   const md = [...textFiles('skills'), ...textFiles('docs'), ...textFiles('hooks')].filter(({ file }) => file.endsWith('.md'))
   assert.deepEqual(md.filter(({ text }) => /run_record\.py["']?\s+emit\b[^\n]*fable-share/.test(text)).map(({ file }) => file), [])
 })

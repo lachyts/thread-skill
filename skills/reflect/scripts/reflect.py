@@ -417,19 +417,17 @@ parallel with no note). For each:
 - arms (p46-4, ADR 0079 d9): skills/reflect/scripts/arms.py's block (ARMS.reading(); its docstring holds every rule: the
   row units, the attributes read wider, the verdict, the proposal, the hold order, the Guardrails read, the plans and the
   Fable calls by kind), after the sweep and the escapes-only entries, over whole() (every record read whole, its fold's
-  role-call lines included) and what span passes it: arm_stamp(task) and lead_stamp(rollout) (memoised: the note through
-  Vault.find or rollout_note, its `arms:` through reconcile-rollout.py's _parse_arms, a stamp that does not parse flagged
-  and read as none), hands_off ({rollout: {task: acts}} from each read rollout's score.json handsOff.tasks, keyed by
-  escapes.py's _canon), escapes (every entry's escape friction items, read and escapes-only), breaches (the (rollout,
-  Guardrail) pairs close counts), ceiling (each role's resolved Fable ceiling, p46-10: rollout-settings.py's
-  fable_ceilings() over one resolve(repo=None, path=--config) and ladder.py's load(), rollouts.toml's
-  fable_ceiling_<role> over the ladder's [share] seed; or None with a refused ladder's or rollouts.toml's reason, its
-  ceiling_error), bounds (score.py's guardrail_bounds of that same resolve, else the built-ins, flagged),
-  earlier (the `arms` lines of closed Reflections, never this one's), canon (escapes.py's _canon), built_in
-  (ladder.py's BUILT_IN names) and footing (p46-11: chorus_footing(), the lines of Chorus's footing log,
-  `$CHORUS_STATE_DIR` else ~/.local/state/chorus, then stage/footing.jsonl, that name `the lead`, read whole; an absent
-  log is no lines, an unreadable one None with its reason, footing_error). Its flags and cannotShow join span's only when the block holds a row (ARMS.holds_row); a
-  fault is the flag `arms: read failed (...)` and a null block, never a stop.
+  role-call lines included) and what span passes it: arm_stamp(task) (memoised: the note through Vault.find, its
+  `arms:` through reconcile-rollout.py's _parse_arms, a stamp that does not parse flagged and read as none; a rollout
+  note's `arms: lead=` stamp is read by nothing since p134-1), hands_off ({rollout: {task: acts}} from each read
+  rollout's score.json handsOff.tasks, keyed by escapes.py's _canon), escapes (every entry's escape friction items, read
+  and escapes-only), breaches (the (rollout, Guardrail) pairs close counts), ceiling (each role's resolved Fable
+  ceiling, p46-10: rollout-settings.py's fable_ceilings() over one resolve(repo=None, path=--config) and ladder.py's
+  load(), rollouts.toml's fable_ceiling_<role> over the ladder's [share] seed; or None with a refused ladder's or
+  rollouts.toml's reason, its ceiling_error), bounds (score.py's guardrail_bounds of that same resolve, else the
+  built-ins, flagged), earlier (the `arms` lines of closed Reflections, never this one's), canon (escapes.py's _canon)
+  and built_in (ladder.py's BUILT_IN names). Its flags and cannotShow join span's only when the block holds a row
+  (ARMS.holds_row); a fault is the flag `arms: read failed (...)` and a null block, never a stop.
 - ceilings (p46-10, ADR 0079 d6 and d9): what step 14's tune.py ceiling verbs will do, read through tune.py's own pure
   checks over tune.py's load_ceilings() (tunings.jsonl's `ceiling` lines, read whole, as attributes), the arms block,
   the closed Reflections' ids and the ceiling now (the arms reading's): now {role: percent or null}, revert[] ({tuning,
@@ -1271,31 +1269,6 @@ class Vault:
 def status_of(path):
     rec = RP.Rec(Path(path), "")
     return rec.status if rec.fm is not None else "unreadable"
-
-
-def chorus_footing():
-    """(lines, error): the lines of Chorus's footing log (`$CHORUS_STATE_DIR`, else ~/.local/state/chorus, then
-    `stage/footing.jsonl`) that name `the lead`, parsed, read whole for arms.py's lead footing (p46-11); a line that does
-    not parse is skipped. An absent log is ([], None); one that cannot be read is (None, its reason)."""
-    state = os.environ.get("CHORUS_STATE_DIR") or "~/.local/state/chorus"
-    path = os.path.join(expand(state), "stage", "footing.jsonl")
-    out = []
-    try:
-        with open(path, encoding="utf-8", errors="replace") as f:
-            for raw in f:
-                if "the lead" not in raw:
-                    continue
-                try:
-                    d = json.loads(raw)
-                except ValueError:
-                    continue
-                if isinstance(d, dict):
-                    out.append(d)
-    except FileNotFoundError:
-        return [], None
-    except OSError as e:
-        return None, "%s: %s" % (path, e.strerror or e)
-    return out, None
 
 
 def read_note(path):
@@ -2847,15 +2820,15 @@ class Span:
 
     def arms(self, ev, records, read, entries, scores, reflections, since, until, rid):
         """arms.py's block (its docstring holds every rule) over every record read whole, with what span passes it: the
-        task and rollout notes' `arms:` stamps (memoised; a stamp that does not parse is flagged and reads as none), the
+        task notes' `arms:` stamps (memoised; a stamp that does not parse is flagged and reads as none), the
         read rollouts' score.json Hands-off, the Escape items of every entry, the Guardrail breaches close counts,
         each role's resolved Fable ceiling (rollout-settings.py's fable_ceilings(): rollouts.toml's fable_ceiling_<role>,
         else ladder.toml's [share] seed, p46-10; kept as self.ceiling_now for `ceilings`), the [guardrails] bounds (one
-        resolve(repo=None, path=--config) feeds both), the closed Reflections' earlier `arms` lines and Chorus's footing
-        log's lead lines (chorus_footing(), p46-11). Its flags and
-        cannotShow join span's only when the block holds a row (ARMS.holds_row); a fault in the reading is a flag and a
-        null block, never a stop."""
-        aflags, stamps, leads = [], {}, {}
+        resolve(repo=None, path=--config) feeds both) and the closed Reflections' earlier `arms` lines. A rollout note's
+        `arms: lead=` stamp is read by nothing (p134-1: a rollout's lead is in no arm). Its flags and cannotShow join
+        span's only when the block holds a row (ARMS.holds_row); a fault in the reading is a flag and a null block,
+        never a stop."""
+        aflags, stamps = [], {}
 
         def parsed(path, roles, what):
             note = read_note(path) if path is not None else None
@@ -2871,12 +2844,6 @@ class Span:
             if task not in stamps:
                 stamps[task] = parsed(self.vault.find(task), REC.ARM_ROLES, "[[%s]]" % task)
             return stamps[task]
-
-        def lead_stamp(rollout):
-            if rollout not in leads:
-                got = parsed(self.vault.rollout_note(rollout), (REC.LEAD_ROLE,), "[[%s]]" % rollout)
-                leads[rollout] = (got or {}).get(REC.LEAD_ROLE)
-            return leads[rollout]
 
         hands_off = {}
         for slug, sc in scores.items():
@@ -2902,13 +2869,11 @@ class Span:
         done_ids = {d.get("id") for d in reflections if d.get("kind") == "reflection"}
         earlier = [d for d in reflections if d.get("kind") == "arms" and d.get("reflection") != rid
                    and d.get("reflection") in done_ids]
-        footing, footing_error = chorus_footing()
         try:
             block = ARMS.reading(self.whole(ev, records), since, until, read=sorted(read), arm_stamp=arm_stamp,
-                                 lead_stamp=lead_stamp, hands_off=hands_off, escapes=escapes, breaches=breaches,
-                                 ceiling=ceiling, ceiling_error=ceiling_error, bounds=bounds, bounds_error=bounds_error,
-                                 earlier=earlier, canon=ESC._canon, built_in=[r["name"] for r in LADDER.BUILT_IN],
-                                 footing=footing, footing_error=footing_error)
+                                 hands_off=hands_off, escapes=escapes, breaches=breaches, ceiling=ceiling,
+                                 ceiling_error=ceiling_error, bounds=bounds, bounds_error=bounds_error, earlier=earlier,
+                                 canon=ESC._canon, built_in=[r["name"] for r in LADDER.BUILT_IN])
         except Stop:
             raise
         except Exception as e:
@@ -2950,7 +2915,7 @@ class Span:
                 reverting.add(e["role"])
                 sim = sim + [{"_voided": False, "_t": 0, "kind": "ceiling", "auto": True, "reflection": rid,
                               "reverts": line["id"], "applied": [{"role": e["role"]}]}]
-        for role in RR.SHARE_ROLES:
+        for role in RR.ARM_ROLES:
             r = roles.get(role)
             if not isinstance(r, dict) or r.get("ready") is not True:
                 continue

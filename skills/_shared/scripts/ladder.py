@@ -53,20 +53,21 @@ settings (rollouts.toml's `fable_ceiling_<role>`, in percent; rollout-settings.p
 the seed rule): a role rollouts.toml sets reads that value, and `[share]` is read only for a role it does not set, so a
 `[share]` edit for a role whose ceiling has landed there is never read. reconcile-rollout.py paces the live share under
 the resolved ceiling per Login (p46-3, ADR 0079 decision 6: the ceiling times fable_pace.py's pace for the caller's
-Login), and a task (a rollout, for `lead`) falls in the role's Fable arm with that chance:
+Login), and a task falls in the role's Fable arm with that chance:
 
     [share]
     master-review = 0.5    # an int or a float in [0, 1]; a boolean is refused
     builder = 0.5          # the builder of a hard task (work_depth: deep or scope: cross-cutting)
     investigator = 0.5
-    lead = 0.5             # a rollout's lead, drawn by the rollout's name
 
 Its keys are SHARE_ROLES (ROLES and `lead`), never `planner` or `plan-judge`: planning takes the rung's plan model and
-is never drawn. A role that names its own model in `[role]` runs on that model for every task, so it is never drawn
-and is refused in `[share]`. The inline form `share = { ... }` and dotted keys `share.<role> = ...` are accepted, as
-`[role]`'s are. load() only validates it and returns it as written, the seed. engine_view() (below) resolves each
-role's ceiling over it: reconcile-rollout.py draws each task's arms from that, paced, at the task's first dispatch and
-stamps them on the note (`arms:`), and the engine reads only that stamp for a drawn role.
+is never drawn. `lead` is a retired key (p134-1, ADR 0079 amended 2026-12-11: every rollout lead is Fable): it is still
+accepted, so an older file and an older Engine snapshot keep reading, and nothing draws on it. A role that names its own
+model in `[role]` runs on that model for every task, so it is never drawn and is refused in `[share]`. The inline form
+`share = { ... }` and dotted keys `share.<role> = ...` are accepted, as `[role]`'s are. load() only validates it and
+returns it as written, the seed. engine_view() (below) resolves each role's ceiling over it: reconcile-rollout.py draws
+each task's arms from that, paced, at the task's first dispatch and stamps them on the note (`arms:`), and the engine
+reads only that stamp for a drawn role.
 
 The plan model and the role models. `plan` and each role's value are a model alias, as `model` is. A rung's `plan`
 is the model its planner, plan reviser and plan judge run on, always at `high`: the judge rides with the planner. A
@@ -161,10 +162,11 @@ OPTIONAL_FIELDS = ("plan",)
 EFFORT_FIELDS = ("effort", "judge", "review")
 # The roles a `[role]` table may give their own model (ADR 0079 decision 3, the engine's names). Must equal the
 # engine's LADDER_ROLES; tests/ladder.test.mjs pins it. A rollout's lead is no dispatch the engine makes, so it
-# takes no own model here; it joins only the draw (SHARE_ROLES).
+# takes no own model here.
 ROLES = ("master-review", "builder", "investigator")
-# The roles a `[share]` table may give a Fable share (ADR 0079 decision 3): the drawn roles. Must equal the engine's
-# LADDER_SHARE_ROLES and reconcile-rollout.py's draw; tests/ladder.test.mjs pins it. Never the planner or the plan judge.
+# The roles a `[share]` table may give a Fable share (ADR 0079 decision 3): the drawn roles and `lead`, a retired key
+# since p134-1 (accepted so older files and Engine snapshots keep reading; drawn by nothing). Must equal the engine's
+# LADDER_SHARE_ROLES; tests/ladder.test.mjs pins it. Never the planner or the plan judge.
 SHARE_ROLES = ROLES + ("lead",)
 # The optional one-per-file tables beside [[rung]]: each key's line is kept for its errors.
 _SUB_TABLES = ("role", "share")
