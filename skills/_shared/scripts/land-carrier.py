@@ -69,12 +69,21 @@ run, one pass:
         gh_update_merge(head, entry.head) holds; anything else is an author change, which restarts movedAt and the
         rerun count, and is a clearing verdict (the fix task paragraph's settle rule). A failed read counts as a
         carrier change: a failed read never restarts the clock. Any new head drops `redHeld` (6.4b's hold), and
-        `redBrought` unless the old head is it (kept one hop, for 6.4b to read on the head its update-branch made).
+        `redBrought` unless the old head is it (kept one hop, for 6.4b to read on the head its update-branch made), and
+        `bareSince` (5e).
      e. The checks on head.sha, land.sh LAND_CHECKS_PY's classes (`GET commits/<sha>/check-runs?per_page=100` and
         `/status`, a check run's latest id per name): red (a failure), infra (cancelled, timed_out, startup_failure,
         action_required, stale, a status error), pending, green. No check on the head reads the base tip's (the
         scratch clone paragraph's): any there is pending, none is `none` (green). The class says only whether the head
         is green; 6.4 decides any rerun.
+        A close-out's head with no check while the base tip has some (checks a schedule runs, or CI its paths skip)
+        is pending only for an hour: entry.bareSince is the first pass that read this head so, dropped by a new head
+        or a check, and an hour on it reads `none`, so a landing never waits for a check that will not come. The hour
+        covers CI that has not registered yet. GitHub still holds a required check that never reported: it reads the PR
+        blocked, never clean, so 6.6 is not reached. Only for a diff that is close-out paths (closeout_shaped) and a
+        docs/reviews/ deletion, all land.sh commits in a close-out, read once the hour is up (`GET
+        pulls/<n>/files?per_page=100`, paginated): a commit stranded under a close-out may be code, and then, or when
+        the read fails, it stays pending, the outcome saying which. An own branch is never read so.
      f. The binding, its one copy. Let id be M's comment id and S its sha. A cleared binding stays cleared: when
         entry.markerId is id and entry.cleared, the PR is own-unqueued and nothing is evaluated, even when the head
         returns to S; only a new `--queue` (a new marker id) starts over. B, by one rule: entry.bound when
@@ -101,7 +110,9 @@ run, one pass:
         return is a clearing verdict).
      1. A superseded close-out: supersession (below): a `Superseded (ADR 0078 d2): …` comment, then `PATCH
         pulls/<n> state=closed`.
-     2. A close-out with auto_merge null and allow_auto_merge not false: `gh pr merge <n> -R <slug> --auto --merge`.
+     2. A close-out with auto_merge null and allow_auto_merge not false: `gh pr merge <n> -R <slug> --auto --<method>`,
+        its method merge, or, where the repo's settings refuse a merge commit, the first they allow of squash and
+        rebase (the same `GET repos/<slug>`).
         A refusal, or allow_auto_merge false, is not terminal: the steps below still run.
      3. dirty: the resolver (below), when this repo's bring-current slot is free. An ineligible PR gets no write and
         an outcome naming why; a dirty PR gets nothing else this pass. A close-out under 6.4b's hold (_held, checked
@@ -187,7 +198,8 @@ run, one pass:
         `updatedFrom` records the head it was asked from (named in the outcome, read by no rule). _bring_current is
         this step, shared with 6.4b and (d).
      6. clean or has_hooks, green or none: a close-out whose auto-merge is off gets `PUT pulls/<n>/merge -f
-        merge_method=merge -f sha=<head.sha>`; own-marked the same with sha=<bound> (REST's --match-head-commit);
+        merge_method=<6.2's method> -f sha=<head.sha>`; own-marked the same with sha=<bound> (REST's
+        --match-head-commit) and always merge_method=merge, since a squash would drop its reviewed commits;
         own-auto, or a close-out whose auto-merge is on, no call: GitHub merges it with the method its session chose.
      7. Otherwise nothing: pending, blocked, or waiting its turn.
      The bring-current slot: at most one update-branch or resolver push per repo per pass, to the first PR in order
@@ -368,7 +380,8 @@ State: ${XDG_STATE_HOME:-~/.local/state}/thread/landings.json (or --state), {"v"
 entry, "_pass": {...}}}; an entry holds url, kind, since, movedAt, head, handledAt, outcome, updatedFrom, slotAt,
 pushed, pushedFrom, rerunHead, reruns, markerId, bound, cleared, stuck, supersededBy, closedAt, checked, redHeld (6.4b's
 hold: the head a close-out was read red on while up to date), redBrought (the head a real red was brought current
-from, kept one hop), baseRedSince (when 6.4b first read the base red or infra) and fix ({task, key, open, marker,
+from, kept one hop), baseRedSince (when 6.4b first read the base red or infra), bareSince (when 5e first read a
+close-out's head with no check while its base has some) and fix ({task, key, open, marker,
 current, at}: the fix task paragraph's record; a tombstone carries none). `_pass` is no entry:
 it is the pass record (lastPass, searchFailedSince, searchFailedWhy), in the same map only because BJ.write_state writes
 one key; an entry key always holds `#` and `_pass` never does. landings.json is the carrier's own. A corrupt file is one
@@ -409,6 +422,7 @@ STATE_KEY = "landings"
 STATE_VERSION = 1
 PASS = "_pass"
 STUCK_AFTER = timedelta(hours=24)
+BARE_AFTER = timedelta(hours=1)    # a close-out's head with no check reads none after this (5e)
 LEFTOVER_AGE = 3600
 GH_TIMEOUT = 30
 CLONE_TIMEOUT = 90
@@ -428,10 +442,12 @@ WITHDRAWN = "Landing withdrawn (ADR 0078 d2)"
 HELD = "Landing held (ADR 0028 § 3)"
 MARKERS = (QUEUED, WITHDRAWN, HELD)
 GITHUB_EMAIL = "noreply@github.com"
+MERGE_METHODS = (("merge", "allow_merge_commit"), ("squash", "allow_squash_merge"), ("rebase", "allow_rebase_merge"))
 PASS_CONC = ("success", "neutral", "skipped")
 INFRA_CONC = ("cancelled", "timed_out", "startup_failure", "action_required", "stale")
 JOB_URL = re.compile(r"/actions/runs/([0-9]+)/job/([0-9]+)")
 DATE_LINE = re.compile(r"^last_touched:[ \t]*([0-9]{4}-[0-9]{2}-[0-9]{2})[ \t]*$")
+REVIEW_DOC = re.compile(r"^docs/reviews/[^/]+$")   # land.sh review_doc
 SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+$")   # land.sh origin_slug's form (stuck --slug)
 VAULT_DEFAULT = "~/repos/obsidian"   # run --vault: where the fix task is filed (the fix task paragraph)
 NOTE_LOCK_TIMEOUT = 30.0             # reconcile-rollout.py's, read from THREAD_NOTE_LOCK_TIMEOUT the same way
@@ -833,9 +849,10 @@ class Pass:
                 if not isinstance(r, dict):
                     raise GhError(f"unexpected JSON for {slug}")
                 self.repos[k] = {"push": (r.get("permissions") or {}).get("push") is True,
-                                 "auto": r.get("allow_auto_merge"), "err": None}
+                                 "auto": r.get("allow_auto_merge"), "err": None,
+                                 "method": next((m for m, k in MERGE_METHODS if r.get(k) is not False), "merge")}
             except GhError as e:
-                self.repos[k] = {"push": False, "auto": None, "err": f"cannot read {slug}: {e}"}
+                self.repos[k] = {"push": False, "auto": None, "method": "merge", "err": f"cannot read {slug}: {e}"}
         return self.repos[k]
 
     def clone(self, slug, base_ref):
@@ -1146,6 +1163,7 @@ def pr_pass(ctx, it, e):
     prev = e.get("head")
     if prev and prev != head:
         e.pop("redHeld", None)   # the hold is head-specific
+        e.pop("bareSince", None)   # and so is the wait for its first check
         if e.get("redBrought") != prev:
             e.pop("redBrought", None)   # kept for one hop only: 6.4b reads it on the head its update-branch made
         carrier = head == e.get("pushed") or ctx.gh_update_merge(slug, head, prev, base_ref)[0] is not False
@@ -1187,6 +1205,8 @@ def pr_pass(ctx, it, e):
         checks = read_checks(ctx, slug, head, base_ref)
     except GhError as ex:
         checks = {"cls": "unread", "pending": False, "why": f"cannot read the checks: {ex}"}
+    if kind == "close-out":
+        checks = _bare(ctx, it, e, checks)
     return act(ctx, it, pr, e, kind, checks)
 
 
@@ -1270,9 +1290,43 @@ def read_checks(ctx, slug, sha, base_ref):
             anyb = (bcr.get("total_count") or 0) > 0 or bool(bst.get("statuses"))
         except AttributeError:
             raise GhError("unexpected checks JSON") from None
-        return {"cls": "pending" if anyb else "none", "pending": anyb, "runs": {}, "statuses": {}}
+        return {"cls": "pending" if anyb else "none", "pending": anyb, "bare": anyb, "runs": {}, "statuses": {}}
     cls = "red" if fail else "pending" if pending else "infra" if infra else "green"
     return {"cls": cls, "pending": pending, "runs": runs, "statuses": {k: v for k, v in sts.items() if k not in runs}}
+
+
+def _bare(ctx, it, e, checks):
+    """A close-out's checks, its bare head (no check on it, some on its base tip) read as none once it has stood so for
+    BARE_AFTER and its diff is a close-out's (5e)."""
+    if not checks.get("bare"):
+        if checks["cls"] != "unread":
+            e.pop("bareSince", None)
+        return checks
+    since = _parse_iso(e.get("bareSince"))
+    if since is None or since > ctx.now:
+        e["bareSince"], since = ctx.stamp, ctx.now
+    if ctx.now - since < BARE_AFTER:
+        return checks
+    try:
+        code = _beyond_closeout(api_json(f"repos/{it.slug}/pulls/{it.n}/files?per_page=100", paginate=True))
+    except GhError as ex:
+        return dict(checks, why=f"none has reported, and its files cannot be read ({ex})")
+    if code:
+        return dict(checks, why=f"none has reported, and {code} is no close-out path")
+    return dict(checks, cls="none", pending=False)
+
+
+def _beyond_closeout(files):
+    """The first path of a PR's files that land.sh commits in no close-out (its closeout_change), or None."""
+    for f in files:
+        if not isinstance(f, dict) or not isinstance(f.get("filename"), str):
+            raise GhError("unexpected files JSON")
+        if f.get("status") == "removed" and REVIEW_DOC.match(f["filename"]):
+            continue
+        for rel in (f["filename"], f.get("previous_filename")):
+            if rel and not closeout_shaped(rel):
+                return rel
+    return None
 
 
 def _wait_outcome(pr, checks, settled):
@@ -1281,7 +1335,7 @@ def _wait_outcome(pr, checks, settled):
     if checks["cls"] == "unread":
         return checks["why"]
     if checks["pending"]:
-        return "waiting for its checks"
+        return "waiting for its checks" + (f"; {checks['why']}" if checks.get("why") else "")
     st = pr.get("mergeable_state")
     return f"waiting (mergeable_state {st}, checks {checks['cls']})"
 
@@ -1309,7 +1363,8 @@ def act(ctx, it, pr, e, kind, checks):
             return close_superseded(ctx, it, pr, e, sup)
         if not auto_on:
             if ctx.repo(slug)["auto"] is not False:
-                ok, why = ctx.act(slug, key, "queue auto-merge", ["pr", "merge", str(n), "-R", slug, "--auto", "--merge"])
+                ok, why = ctx.act(slug, key, "queue auto-merge",
+                                  ["pr", "merge", str(n), "-R", slug, "--auto", f"--{ctx.repo(slug)['method']}"])
                 if ok:
                     if not ctx.dry:
                         ctx.say(f"{key}: auto-merge queued")
@@ -1341,13 +1396,13 @@ def act(ctx, it, pr, e, kind, checks):
         return done(_bring_current(ctx, it, e, head))
     if settled and st in ("clean", "has_hooks") and green:
         if kind == "close-out" and not auto_on:
-            sha = head
+            sha, method = head, ctx.repo(slug)["method"]
         elif kind == "own-marked":
-            sha = e.get("bound") or head
+            sha, method = e.get("bound") or head, "merge"   # never squashed: its reviewed commits stay
         else:
             return done("waiting for GitHub's auto-merge")
         ok, why = ctx.act(slug, key, f"merge at {sha[:12]}", ["api", "--method", "PUT", f"repos/{slug}/pulls/{n}/merge",
-                                                              "-f", "merge_method=merge", "-f", f"sha={sha}"])
+                                                              "-f", f"merge_method={method}", "-f", f"sha={sha}"])
         if not ok:
             return done(f"merge failed: {why}")
         if ctx.dry:
