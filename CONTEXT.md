@@ -896,9 +896,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   start's `main`, up to the parallel ceiling, held back only by dependencies
   or a **Solo** task and, by day, the **Trickle**, never a shared file
   (ADR 0030); Away, by the **Away cap** instead of the Trickle (ADR 0049),
-  and, toward the Morning, the **Last starts**; and all of them by a bare
-  checkout's **Git-env hold** (ADR 0046) and a hot Mac's **Heat hold**.
-  _Avoid_: batch (the session lane's).
+  and, toward the Morning or an expected return, the **Last starts**; and
+  all of them by a bare checkout's **Git-env hold** (ADR 0046) and a hot
+  Mac's **Heat hold**. _Avoid_: batch (the session lane's).
 - **Slot** — one task's own run (a start, a restart or a seeded revise) in a
   Queue, held from its launch until its result is reconciled. Integration
   holds none. _Avoid_: worker, agent (a slot's run holds many agents).
@@ -1020,10 +1020,12 @@ through time, from attention to merged PRs. Terms only — no implementation.
   kind's usual length (the median of that kind's past runs in the project,
   its kind its note's `scope:`) ends it by the Morning's hour; with fewer than
   three past runs, nothing of that kind starts in the last two hours (Chorus
-  ADR 0104 d4). They apply only while **Away** runs to the Morning, never to
-  a daytime Away block or the Lunch restart. Running tasks finish: a restart,
-  a hand-back or a seeded revise is never held, and the hold never halts the
-  rollout. _Avoid_: curfew, cut-off.
+  ADR 0104 d4). They apply only while **Away** runs to the Morning, or
+  toward an expected return Chorus writes (`expected`: Lunch's end, Chorus
+  ADR 0128), the nearer first, with a 30-minute fallback toward one off the
+  Morning's hour; never to a daytime Away with no expected return. Running
+  tasks finish: a restart, a hand-back or a seeded revise is never held, and
+  the hold never halts the rollout. _Avoid_: curfew, cut-off.
 - **Night record** — per Morning, the **Last starts**' held starts and the
   tasks still running at the Morning, written into each rollout's **Run
   record** and keyed by that Morning, so a **Reflection** can tune the

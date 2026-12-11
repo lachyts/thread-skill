@@ -213,11 +213,12 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      hand-over-drain: a Lead hand-over's drain, p55-5 | queue-tail | awaiting-hand-back |
                      hold-merge | hold-git-env | hold-race | hold-trickle: a row waits on the machine-wide Trickle,
                      execute away.md | hold-away-cap: a row waits on the machine-wide Away cap, execute away.md |
-                     hold-last-start: a row the last starts hold toward the Morning, p28-2 | hold-pr: a row waits
-                     on a PR's hold_until, vault-grammar § Hold until | hold-heat: a row waits for the Mac to cool,
-                     the Heat hold, execute away.md § Heat | hold-quota: a row waits while the lead's Login is
-                     inside its line, the quota hold, p36-7, execute away.md § Capacity | hold-surface: a surface
-                     wait holds every launch until the rollout's own Surface re-check passes, P41-3, execute § 4.5);
+                     hold-last-start: a row the last starts hold toward the Morning or an expected return, p28-2,
+                     p65-4 | hold-pr: a row waits on a PR's hold_until, vault-grammar § Hold until | hold-heat: a row
+                     waits for the Mac to cool, the Heat hold, execute away.md § Heat | hold-quota: a row waits while
+                     the lead's Login is inside its line, the quota hold, p36-7, execute away.md § Capacity |
+                     hold-surface: a surface wait holds every launch until the rollout's own Surface re-check passes,
+                     P41-3, execute § 4.5);
                      bound? (count | memory | cores | memory and cores: while the budget admits, p53-4, on
                      hold-trickle and hold-away-cap only, which bound held the row: the hard count, else the parts
                      its Weight did not fit); fits? (true | false, p57-5: on a bound: count marker only, whether
@@ -226,11 +227,11 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      free (int >= 0); settings (as slot-taken)
   away-night         morning (a UTC Z stamp, to the second: M, the Morning the last starts looked toward while Away
                      ran to it). p28-2, the night record (execute away.md § The night record): reconcile-rollout.py
-                     `next` writes one per (rollout, M) on a call off --dry-run while the last starts apply, so a
-                     Reflection counts the nights, zero-hold nights included.
+                     `next` writes one per (rollout, M) on a call off --dry-run while the last starts apply toward
+                     the Morning, so a Reflection counts the nights, zero-hold nights included.
   last-start-held T  morning, scope (the task note's kind, `unscoped` with none), history (int >= 0: the kind's
                      past runs); usualMinutes? (int >= 1: the ceiling of their median, only at 3 runs or more). p28-2:
-                     one per (task, M), for each row a call's final holds hold on `last start:`.
+                     one per (task, M), for each row a call's final holds hold on `last start:` toward the Morning.
   ran-past-morning T morning, slotTakenAt (a UTC Z stamp: the open Slot's first slot-taken ts), scope, history;
                      usualMinutes? (both the kind's reading at the write, so a Reflection tells a fallback overrun
                      from an underestimate). p28-2: one per (task, M), for each task whose Slot was open at a marked

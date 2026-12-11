@@ -1,7 +1,8 @@
 // The Away state file is a cross-repo contract (p28-1, Chorus ADR 0104 d6): Chorus writes ~/.config/thread/away.json
 // and reconcile-rollout.py `next` reads it, so skills/execute/away.md (the spec a writer's builder reads) must say what
 // the code does. This guards the drift between the two, and the prose that says what holds a queued task back:
-//   keys        away.md's key table lists exactly AWAY_KEYS, in order, then the optional AWAY_CAP_KEY (p29-8)
+//   keys        away.md's key table lists exactly AWAY_KEYS, in order, then the optional AWAY_CAP_KEY (p29-8) and
+//               AWAY_EXPECTED_KEY (p65-4), the last row
 //   path        away.md names `~/.config/thread/away.json`, the code's AWAY_FILE_REL under the home dir
 //   staleness   away.md's stale tests say 24 h and 5 minutes, the code's AWAY_STALE_AFTER and AWAY_FUTURE_SKEW,
 //               and its size limit 64 KiB, AWAY_MAX_BYTES
@@ -13,7 +14,8 @@
 //   serial      serial rollouts are outside the count, said with its reason
 //   warn        away.md's WARN line is the code's: AWAY_WARN, then `<stale|unreadable>: <why>`, then the reading
 //   hold-back   every "only … holds one back" claim names the Trickle, the Away cap in its place while Away (ADR
-//               0049) and (p28-2) the last starts: the rollout template's, schedule § 5's and CONTEXT.md's **Queue**
+//               0049) and (p28-2) the last starts, toward the Morning or (p65-4) an expected return: the rollout
+//               template's, schedule § 5's and CONTEXT.md's **Queue**
 //   glossary    CONTEXT.md has **Trickle**, **Away** and (p28-2) **Last starts** entries, each citing its Chorus ADR 0104
 //               decision (d2, d3, d4)
 //   restart     § The Trickle says a restart waits on the ceiling alone, never `slotLimit`, and that a new start counts
@@ -28,13 +30,17 @@
 //               lease lapses, p28-4); run_record.py's idle-slots enum holds hold-away-cap
 //   older-reader  an engine snapshot from before p29-8 (ADR 0043) ignores `away_cap`: the live AWAY_KEYS equals the
 //               frozen p28-1 reader's (tests/fixtures/away-state/p28-1-reader.py), AWAY_CAP_KEY is never one of them,
-//               and away.md says an older snapshot ignores the key
+//               and away.md says an older snapshot ignores the key; likewise (p65-4) AWAY_EXPECTED_KEY, which a
+//               snapshot from before p65-4 ignores as an extra key
 //   last-starts (p28-2) § The last starts states the code's numbers (LAST_START_FALLBACK, LAST_START_MIN_RUNS,
 //               LAST_START_HISTORY, LAST_START_HORIZON) and its reason prefix, that `until` must be the Morning, that
 //               restarts and revises are exempt and that the hold never halts; score.py's LAST_START_FALLBACK_MS and
-//               LAST_START_MIN_RUNS copies (p28-7, the nights' classification) equal the code's
+//               LAST_START_MIN_RUNS copies (p28-7, the nights' classification) equal the code's; (p65-4) toward an
+//               expected return, the code's LAST_START_FALLBACK_RETURN, both its hold forms, that a null or past
+//               `expected` holds nothing toward it, that the reader adds no grace, and the `expected` target bullet
 //   night-record (p28-2) § The night record names the code's NIGHT_KINDS, run_record.py's KINDS holds each, and
-//               reflect's score.py skips the same NIGHT_KINDS (a night line is never a task's call activity)
+//               reflect's score.py skips the same NIGHT_KINDS (a night line is never a task's call activity); (p65-4)
+//               a hold toward an expected return off the Morning's hour writes no night line
 //   heat        § Heat (p31-4, estate ADR 0009 d5) names the `heat: the Mac is hot (<name>)` reason the code builds from its
 //               HEAT_PREFIX, `slotLimit` 0 Away too, that it never halts, and the THREAD_HEAT_LEVEL pin; CONTEXT.md's
 //               **Stalled rollout** names the Heat hold among the meant waits, so a hot spell never reads as a stall
@@ -98,6 +104,7 @@ function checkAway({ away, code, runRecord, score, template, schedule, context, 
   const fails = []
   const keys = keysOf(code)
   const capKey = grab(code, /^AWAY_CAP_KEY = "([^"]*)"/m)
+  const expectedKey = grab(code, /^AWAY_EXPECTED_KEY = "([^"]*)"/m)
   const capDefault = grab(code, /^AWAY_CAP_DEFAULT = (\d+)/m)
   const capPrefix = grab(code, /^AWAY_CAP_PREFIX = "([^"]*)"/m)
   const fileRel = grab(code, /^AWAY_FILE_REL = "([^"]*)"/m)
@@ -113,8 +120,8 @@ function checkAway({ away, code, runRecord, score, template, schedule, context, 
   const rows = file.split('\n').filter((l) => /^\| `[^`]+` \|/.test(l))
   const row = (k) => collapse(rows.find((l) => l.startsWith(`| \`${k}\` |`)) ?? '')
 
-  if (!keys.length || !capKey ||
-    JSON.stringify(rows.map((l) => l.match(/^\| `([^`]+)`/)[1])) !== JSON.stringify([...new Set([...keys, capKey])])) fails.push('keys')
+  if (!keys.length || !capKey || !expectedKey ||
+    JSON.stringify(rows.map((l) => l.match(/^\| `([^`]+)`/)[1])) !== JSON.stringify([...new Set([...keys, capKey, expectedKey])])) fails.push('keys')
 
   if (fileRel !== '.config/thread/away.json' || !collapse(file).includes('The file is `~/.config/thread/away.json`, under the home dir')) {
     fails.push('path')
@@ -150,14 +157,14 @@ function checkAway({ away, code, runRecord, score, template, schedule, context, 
   const tmplQueue = collapse(template.split('\n').find((l) => l.startsWith('Tasks run in parallel up to `parallel_ceiling`')) ?? '')
   const sched5 = collapse(schedule.split('\n').find((l) => l.startsWith('The rollout is a queue (ADR 0030 decision 1)')) ?? '')
   const awayClause = "holds one back (while Lachy is Away, the Away cap does in the Trickle's place, ADR 0049"
-  const LAST_BACK = 'toward the Morning while Away, the last starts too)'
+  const LAST_BACK = 'toward the Morning or an expected return while Away, the last starts too)'
   if (!/a Solo task or, by day, the Trickle \(.*Chorus ADR 0104; execute `away\.md`\) holds one back/.test(tmplQueue) ||
     !sched5.includes('only a dependency, a Solo task or, by day, the Trickle (Chorus ADR 0104; execute `away.md`) holds one back') ||
     !entry(context, 'Queue').includes('**Solo** task and, by day, the **Trickle**') ||
     !tmplQueue.includes(awayClause) || !sched5.includes(awayClause) ||
     !entry(context, 'Queue').includes('Away, by the **Away cap** instead of the Trickle (ADR 0049)') ||
     !tmplQueue.includes(LAST_BACK) || !sched5.includes(LAST_BACK) ||
-    !entry(context, 'Queue').includes('and, toward the Morning, the **Last starts**')) fails.push('hold-back')
+    !entry(context, 'Queue').includes('and, toward the Morning or an expected return, the **Last starts**')) fails.push('hold-back')
 
   if (!entry(context, 'Trickle').includes('(Chorus ADR 0104 d2)') || !entry(context, 'Away').includes('(Chorus ADR 0104 d3)') ||
     !entry(context, 'Last starts').includes('(Chorus ADR 0104 d4)') || !entry(context, 'Night record').includes('_Avoid_: night log')) {
@@ -201,19 +208,21 @@ function checkAway({ away, code, runRecord, score, template, schedule, context, 
     !/"hold-away-cap"/.test(idleEnum)) fails.push('away-cap')
 
   const frozen = keysOf(older)
-  if (!frozen.length || JSON.stringify(frozen) !== JSON.stringify(keys) || keys.includes(capKey) ||
+  if (!frozen.length || JSON.stringify(frozen) !== JSON.stringify(keys) || keys.includes(capKey) || keys.includes(expectedKey) ||
     !collapse(file).includes('An engine snapshot from before it ignores it as an extra key and runs Away to each rollout\'s own ceiling (ADR 0043)') ||
-    !collapse(file).includes('The first five keys are required and `away_cap` is optional. Extra keys are ignored')) fails.push('older-reader')
+    !collapse(file).includes('An engine snapshot from before p65-4 ignores `expected` as an extra key') ||
+    !collapse(file).includes('The first five keys are required, and `away_cap` and `expected` are optional. Extra keys are ignored')) fails.push('older-reader')
 
   // last-starts: the numbers and the prefix are the code's, read from it, so a change on either side fails; score.py's
   // copies (p28-7: the nights' classification, LAST_START_FALLBACK_MS and LAST_START_MIN_RUNS) equal them.
   const fallbackH = grab(code, /^LAST_START_FALLBACK = timedelta\(hours=(\d+)\)/m)
+  const retM = grab(code, /^LAST_START_FALLBACK_RETURN = timedelta\(minutes=(\d+)\)/m)   // p65-4: toward an expected return
   const minRuns = grab(code, /^LAST_START_MIN_RUNS = (\d+)/m)
   const historyD = grab(code, /^LAST_START_HISTORY = timedelta\(days=(\d+)\)/m)
   const horizonH = grab(code, /^LAST_START_HORIZON = timedelta\(hours=(\d+)\)/m)
   const prefix = grab(code, /^LAST_START_PREFIX = "([^"]*)"/m)
   const lastS = collapse(h2(away, 'The last starts'))
-  if (!fallbackH || !minRuns || !historyD || !horizonH || !prefix ||
+  if (!fallbackH || !retM || !minRuns || !historyD || !horizonH || !prefix ||
     grab(score ?? '', /^LAST_START_FALLBACK_MS = (\d+) \* HOUR$/m) !== fallbackH ||
     grab(score ?? '', /^LAST_START_MIN_RUNS = (\d+)$/m) !== minRuns ||
     !lastS.includes(`With no history its length is ${fallbackH} h: it starts until exactly ${fallbackH} h before M.`) ||
@@ -223,6 +232,13 @@ function checkAway({ away, code, runRecord, score, template, schedule, context, 
     !lastS.includes(`\`${prefix} <kind> usually takes <N> min (median of <k> past runs), past the Morning at <HH:MM>\``) ||
     !lastS.includes(`\`${prefix} no history for <kind> (<k> past runs, ${minRuns} needed), none starts in the ${fallbackH} h before the Morning at <HH:MM>\``) ||
     !lastS.includes('its `until` is the Morning: read in local wall-clock time') ||
+    // p65-4: toward an expected return (Chorus ADR 0128), its fallback, its two hold forms, a null or past one, the grace
+    !lastS.includes(`Toward an expected return off the Morning's hour, with no history its length is ${retM} min: it starts until exactly ${retM} min before M.`) ||
+    !lastS.includes(`\`${prefix} <kind> usually takes <N> min (median of <k> past runs), past the expected return at <HH:MM>\``) ||
+    !lastS.includes(`\`${prefix} no history for <kind> (<k> past runs, ${minRuns} needed), none starts in the ${retM} min before the expected return at <HH:MM>\``) ||
+    !lastS.includes('A null `expected`, or one at or before now, holds nothing toward it') ||
+    !lastS.includes('This reader adds no grace of its own') ||
+    !lastS.includes('its `expected` is a stamp, not null') ||
     !lastS.includes('Restarts are exempt: a stalled `in_progress` task, a set-aside task handed back and a seeded revise') ||
     !lastS.includes('**It never halts.** While any row reads `last start:`')) fails.push('last-starts')
 
@@ -233,7 +249,8 @@ function checkAway({ away, code, runRecord, score, template, schedule, context, 
   const nightS = h2(away, 'The night record')
   if (JSON.stringify(nightKinds) !== JSON.stringify(['away-night', 'last-start-held', 'ran-past-morning']) ||
     JSON.stringify(kindsOf(score)) !== JSON.stringify(nightKinds) ||
-    nightKinds.some((k) => !nightS.includes(`- \`${k}\` `) || !(runRecord ?? '').includes(`    "${k}": (`))) fails.push('night-record')
+    nightKinds.some((k) => !nightS.includes(`- \`${k}\` `) || !(runRecord ?? '').includes(`    "${k}": (`)) ||
+    !collapse(nightS).includes("A hold toward an expected return off the Morning's hour writes no night line")) fails.push('night-record')
 
   // mac-holds (p28-6): score.py's MAC_HOLDS keys (the Mac-wide holds it scores as their own excluded kinds) hold the
   // Trickle, the Away cap, the Heat hold and the last starts (p28-7), and each is a reason of run_record.py's idle-slots enum (hold-away-cap's
@@ -332,7 +349,12 @@ test('control: a key the code reads that the table lacks, or a reordered table, 
   const c = real.away.split('\n').find((l) => l.startsWith('| `away_cap` |'))
   only('away', `${c}\n`, '', 'keys', 'no away_cap row')
   const w = real.away.split('\n').find((l) => l.startsWith('| `written_at` |'))
-  only('away', `${w}\n${c}`, `${c}\n${w}`, 'keys', 'away_cap not last')
+  only('away', `${w}\n${c}`, `${c}\n${w}`, 'keys', 'away_cap not after the five')
+  // p65-4: the optional `expected`, the table's last row
+  only('code', 'AWAY_EXPECTED_KEY = "expected"', 'AWAY_EXPECTED_KEY = "returning"', 'keys', 'another expected key name')
+  const e = real.away.split('\n').find((l) => l.startsWith('| `expected` |'))
+  only('away', `${e}\n`, '', 'keys', 'no expected row')
+  only('away', `${c}\n${e}`, `${e}\n${c}`, 'keys', 'expected not last')
 })
 test('control: another path fails path', () => {
   only('code', 'AWAY_FILE_REL = ".config/thread/away.json"', 'AWAY_FILE_REL = ".config/chorus/away.json"', 'path', 'code path')
@@ -371,9 +393,10 @@ test('control: a hold-back claim without the Trickle fails hold-back', () => {
   only('schedule', 'only a dependency, a Solo task or, by day, the Trickle (Chorus ADR 0104; execute `away.md`) holds one back',
     'only a dependency or a Solo task holds one back', 'hold-back', 'schedule § 5')
   only('context', '**Solo** task and, by day, the **Trickle**, never a shared file', '**Solo** task, never a shared file', 'hold-back', 'CONTEXT Queue')
-  only('template', '; toward the Morning while Away, the last starts too), never', '), never', 'hold-back', 'template, last starts')
-  only('schedule', '; toward the Morning while Away, the last starts too).', ').', 'hold-back', 'schedule § 5, last starts')
-  only('context', ',\n  and, toward the Morning, the **Last starts**;', ';', 'hold-back', 'CONTEXT Queue, last starts')
+  only('template', '; toward the Morning or an expected return while Away, the last starts too), never', '), never', 'hold-back', 'template, last starts')
+  only('schedule', '; toward the Morning or an expected return while Away, the last starts too).', ').', 'hold-back', 'schedule § 5, last starts')
+  only('context', ',\n  and, toward the Morning or an expected return, the **Last starts**;', ';', 'hold-back', 'CONTEXT Queue, last starts')
+  only('template', 'toward the Morning or an expected return while Away', 'toward the Morning while Away', 'hold-back', 'template, Morning only')
 })
 test('control: a hold-back claim without the Away cap fails hold-back', () => {
   const clause = "while Lachy is Away, the Away cap does in the Trickle's place, ADR 0049; "
@@ -432,7 +455,9 @@ test('control: an older snapshot that would refuse the key fails older-reader', 
   only('older', 'AWAY_KEYS = ("away", "until", "morning", "trickle", "written_at")',
     'AWAY_KEYS = ("away", "until", "morning", "trickle")', 'older-reader', 'the frozen keys drift')
   only('away', 'An engine snapshot from before it ignores it as an extra key', 'An engine snapshot from before it refuses it', 'older-reader', 'refused')
-  only('away', 'The first five keys are required and `away_cap` is optional.', 'All six keys are required.', 'older-reader', 'required')
+  only('away', 'The first five keys are required, and `away_cap` and `expected` are optional.', 'All seven keys are required.', 'older-reader', 'required')
+  only('away', 'An engine snapshot from before p65-4 ignores `expected` as an extra key', 'An engine snapshot from before p65-4 refuses `expected`',
+    'older-reader', 'expected refused by an older snapshot')
 })
 
 test('control: a fallback, a run count or a rule the code and § The last starts disagree on fails last-starts', () => {
@@ -448,6 +473,16 @@ test('control: a fallback, a run count or a rule the code and § The last starts
   only('away', 'Restarts are exempt: a stalled `in_progress` task, a set-aside task handed back and a seeded revise each re-enter a task already begun, and running tasks finish.',
     'Restarts are held too.', 'last-starts', 'no exemption')
   only('away', '**It never halts.** While any row reads `last start:`', '**It halts stuck.** While any row reads `last start:`', 'last-starts', 'it halts')
+  // p65-4: toward an expected return
+  only('code', 'LAST_START_FALLBACK_RETURN = timedelta(minutes=30)', 'LAST_START_FALLBACK_RETURN = timedelta(minutes=45)', 'last-starts',
+    'a 45-minute return fallback in the code')
+  only('away', " Toward an expected return off the Morning's hour, with no history its length is 30 min: it starts until exactly 30 min before M.", '',
+    'last-starts', 'the return fallback dropped')
+  only('away', '`last start: <kind> usually takes <N> min (median of <k> past runs), past the expected return at <HH:MM>`',
+    '`last start: <kind> usually takes <N> min (median of <k> past runs), past Lunch at <HH:MM>`', 'last-starts', 'the return hold with history altered')
+  only('away', 'A null `expected`, or one at or before now, holds nothing toward it', 'A null `expected` holds everything',
+    'last-starts', 'the null sentence dropped')
+  only('away', 'This reader adds no grace of its own', 'This reader adds an hour of grace', 'last-starts', 'the grace sentence dropped')
 })
 test('control: a night kind the doc, the writer or score.py lacks fails night-record', () => {
   only('away', '- `ran-past-morning` `{morning,', '- `ran-past` `{morning,', 'night-record', 'dropped from the doc')
@@ -456,6 +491,8 @@ test('control: a night kind the doc, the writer or score.py lacks fails night-re
     'night-record', 'dropped from NIGHT_KINDS')
   only('score', 'NIGHT_KINDS = ("away-night", "last-start-held", "ran-past-morning")', 'NIGHT_KINDS = ("away-night", "last-start-held")',
     'night-record', 'dropped from score.py\'s NIGHT_KINDS')
+  only('away', "A hold toward an expected return off the Morning's hour writes no night line", "A hold toward an expected return writes a night line",
+    'night-record', 'an expected return writes night lines')
 })
 
 test('control: a Heat hold the doc or the code says another way fails heat', () => {

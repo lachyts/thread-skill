@@ -656,6 +656,18 @@ ok "$(j "$J" '[d["verdict"], d["cause"], d["reason"]]')" \
   '["waiting","last-start","last start: no history for cross-cutting (0 past runs, 3 needed), none starts in the 2 h before the Morning at 13:00"]' \
   "M22: a row the last starts hold → a meant wait naming it, whatever the silence, never stalled"
 ok "$(j "$J" 'd["until"]')" '"2026-10-26T13:00:00+00:00"' "M22: until the Morning"
+# M22e (p65-4): held toward an expected return (Lunch's end, Chorus ADR 0128; `until` off the Morning) → last-start,
+# until that return: `moving` reads `lastStarts.morning`, which is the nearer target.
+scen m22e
+QUEUE="a"; mkro; mkt a open
+printf '{"away": true, "until": "2026-10-27T12:00:00Z", "morning": "09:00", "trickle": 2, "away_cap": 99, "expected": "2026-10-26T12:20:00Z", "written_at": "2026-10-26T11:00:00Z"}\n' \
+  > "$D/home/.config/thread/away.json"
+entry 2026-10-26T08:00:00Z
+J=$(mv)
+ok "$(j "$J" '[d["verdict"], d["cause"], d["reason"]]')" \
+  '["waiting","last-start","last start: no history for cross-cutting (0 past runs, 3 needed), none starts in the 30 min before the expected return at 12:20"]' \
+  "M22e: a row held toward an expected return → a meant wait naming it"
+ok "$(j "$J" 'd["until"]')" '"2026-10-26T12:20:00+00:00"' "M22e: until the expected return"
 
 # ── M22s (p60-5): held only by its scheduled: date → scheduled, until that date's Melbourne midnight, never you ────────
 scen m22s

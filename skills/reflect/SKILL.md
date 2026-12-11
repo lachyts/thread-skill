@@ -214,8 +214,8 @@ headlines first (ADR 0037 d1), then the Guardrails:
   allowance (`allowanceHours` for its `tasks`, `bound`), and whether it is breached; then every excluded span by kind
   (`paused`, `hold-merge` / `hold-race` / `hold-git-env` waits on Lachy, `hold-trickle` / `hold-away-cap` /
   `hold-heat` / `hold-last-start` / `hold-quota` meant Mac-wide waits, never Lachy's (p28-6: the Trickle, the Away cap,
-  the Heat hold; p28-7: the last starts, holding a start that would run past the Morning; p36-7: the quota hold, a
-  lead whose Login is inside its line while the Capacity is in force), `lead-absent`,
+  the Heat hold; p28-7, p65-4: the last starts, holding a start that would run past the Morning or an expected return;
+  p36-7: the quota hold, a lead whose Login is inside its line while the Capacity is in force), `lead-absent`,
   `never-finished`, `lane-only-over-cap`, `idle`) with its why. Say when the window is `partial` (a Slot still running at the
   Reflection). Then tokens per merge, set-aside rate, conflict rate (and the integrator-path share) and quota
   stalls, each against its bound and the baseline, and whether it is breached. With no baseline, say so. Last,
@@ -237,8 +237,9 @@ headlines first (ADR 0037 d1), then the Guardrails:
   trickle-bound one (p28-6: the Mac-wide cap, the Trickle or the Away cap, kept Slots free for at least half the
   time, its no-Slot-open spans counted in, and held as much Slot time as any other idle reason): say "the Trickle
   moves it, not a rollout key", and read Throughput as under the cap, not at the ceiling. Nor does a last-start-bound
-  one (p28-7: the same reading over `hold-last-start`, the last starts holding starts toward the Morning): say "the
-  last starts move it, not a rollout key", read Throughput as under the last starts, and turn to the nights below. A
+  one (p28-7: the same reading over `hold-last-start`, the last starts holding starts toward the Morning or an expected
+  return, p65-4): say "the last starts move it, not a rollout key", read Throughput as under the last starts, and turn
+  to the nights below, which hold only the Morning's holds (a hold toward an expected return writes no night line). A
   budget-bound one (p53-5: the trickle-bound share, held mostly while the budget admitted, its idle-slots markers
   carrying a `bound`) is read from `budget`: say which part was short (`short`: the count, memory, cores, or memory and
   cores, with each part's held hours in `heldHours`; `unboundHeldHours` is the time C or the Trickle held, no part of
