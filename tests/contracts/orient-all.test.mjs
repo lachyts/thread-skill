@@ -34,7 +34,8 @@
 //       paste-ready prompts, orients last with the note line; its cites; a Leg item listed on the Chorus Stage
 //       through `stamp-start`, never started, never stamped off the Stage, and never a manual hand-over on the Stage
 //       but with no launch (P44-4, ADR 0076 d4); and `start: unattended` only in the Don't, which names that
-//       `stamp-start`.
+//       `stamp-start`; orient items' folder rung order, never started without a `cwd`, a misplaced same-titled Session
+//       neither relayed nor started beside, § 8's not-started line (p66-1).
 //   o8  § 9 asks nothing, writes only under $S, runs `plan --rounds --assume-answered` and `sessions` with no --wrote,
 //       runs no `estate-dispatch.py log` and no `decided-for-you --write`, and names every command it never runs
 //       (`stamp-start` among them).
@@ -309,6 +310,15 @@ function check(files, consts) {
     "one whose `why` names `chain_copies:` is stamped and reported unlisted, `blocked by chain_copies: <why>`, fix the note",
     'one with no `cwd` (row 1 names no launch) is never stamped, and stays a labelled manual hand-over'])
   need('o7', '§ 8', s8, ["the chains listed (§ 7 step 4: each Leg item's `stamp-start`), each with its undo line"])
+  // p66-1: an orient item opens in its own project's folder, by the rungs `sessions` walks in order; with none it is
+  // never started, and a Session of its title in another project is misplaced: no candidate, and nothing beside it.
+  need('o7', '§ 7 steps 3 and 4', s7, ["`sessions` sets an orient item's `cwd`, the first of these that answers",
+    'carries `cwd: null`, `manual: true` and `notStarted`', 'is never started, on the Stage or off it',
+    'An orient item with no `cwd` has no candidates', 'A Session named so in another project is misplaced',
+    'the item is neither relayed into it nor started beside it', 'No candidate, and no misplaced Session (step 4.2)'])
+  const rungs = ['(`home`)', '(`projects`)', '(`launch`)', '(`repos`)'].map((r) => s7.indexOf(r))
+  if (rungs.some((i, k) => i < 0 || (k > 0 && i <= rungs[k - 1]))) flag('o7', `§ 7 step 3's folder rungs are out of order: ${rungs}`)
+  need('o7', '§ 8', s8, ['`[[<project>]] not started: <notStarted>`', '(a misplaced Session, § 7 step 4.2)'])
 
   // o8: the dry run.
   need('o8', '§ 9', s9, ['It asks nothing', 'writes only under `$S`', '--rank "$S/rank.json"', '--scan "$S/scan.json"',
@@ -553,6 +563,20 @@ test('control o7: a Leg item stamped off the Stage, a manual Leg item on the Sta
     CONSTS, ['o7'], 'started on the Stage')
   only(swap(FILES, SKILL, "- Write `start: unattended` other than through § 7 step 4's `stamp-start` on a Leg item on the Chorus Stage.",
     '- Write `start: unattended`.'), CONSTS, ['o7'], 'bare Don\'t')
+})
+
+test('control o7: orient folder rungs out of order, a no-cwd orient started, a misplaced Session counted, or § 8\'s not-started line gone fails o7 alone', () => {
+  const raw = FILES[SKILL]
+  const from = raw.indexOf("else the folder its project note's")
+  const span = raw.slice(from, raw.indexOf('(`repos`)') + '(`repos`)'.length)
+  const parts = span.split('; else ')
+  assert.ok(from >= 0 && parts.length === 2, 'control setup: § 7 step 3\'s launch and repos rungs')
+  only(swap(FILES, SKILL, span, `else ${parts[1]}; ${parts[0]}`), CONSTS, ['o7'], 'rungs swapped')
+  only(swap(FILES, SKILL, ', and is never started, on the Stage or off it', ''), CONSTS, ['o7'], 'no-cwd started')
+  only(swap(FILES, SKILL, 'A Session named so in another project is misplaced', 'A Session named so in another project is a candidate too'),
+    CONSTS, ['o7'], 'misplaced counted')
+  const at = raw.indexOf('- each orient item not started')
+  only(swap(FILES, SKILL, raw.slice(at, raw.indexOf('\n- ', at) + 1), ''), CONSTS, ['o7'], 'not-started line gone')
 })
 
 test('control o8: a dry run that relays, or one that logs the grades, fails o8 alone', () => {

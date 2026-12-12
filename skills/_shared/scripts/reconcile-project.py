@@ -36,6 +36,13 @@ starting `<slug>-pN-` (vault grammar § Phase and task filenames: `-p3-` never r
 detection ignores it. --kinds (default all three) selects which kinds are listed and written; a kind
 outside --kinds is never written, even as a dependency.
 
+Unknown slug. A --project that no note under P, T or their archives carries is a usage error (exit 2, one
+stderr line naming it, nothing written), never an empty dry run: an empty result reads as "nothing to
+close". A note carries the slug when its filename starts `<slug>-p<N>-` or `<slug>-rollout`, or starts
+`<slug>-` and is no other slug's phase, task or dated rollout (`narcissus-avp-p1-1-x` is no note of
+`narcissus`). When a project note under Work/Projects has that name (compared as a slug, so `AVP show` and
+`avp-show` both find it), the line adds the slugs the notes linking it in `projects:` use, most used first.
+
 1. FINISHED PHASE. Candidate: a phase note in P named `<slug>-p<N>-*.md` at `status: open`. Its tasks
    are the task notes in T and A whose filename starts with the literal `<slug>-p<N>-` (so `-p1-` never
    reaches `-p10-`); a slug present in both T and A counts twice.
@@ -148,9 +155,9 @@ reviewed_not_applied: [{kind, slug, reason}]. `unambiguous` stays the full recom
 only bound writes.
 
 Exit codes. 0: it ran (drift or none). 1: an --apply write or move failed, or a dependent phase was
-skipped. 2: usage error (missing --project, bad --kinds/--phases/--today, no Work/ under --vault; --only
-without --apply, or an --only file that is unreadable, not JSON or not a dry run of this project and
-vault) or reconcile-rollout.py missing or unloadable.
+skipped. 2: usage error (missing --project, a --project no note carries, bad --kinds/--phases/--today, no
+Work/ under --vault; --only without --apply, or an --only file that is unreadable, not JSON or not a dry
+run of this project and vault) or reconcile-rollout.py missing or unloadable.
 """
 import argparse
 import importlib.util
@@ -160,6 +167,7 @@ import re
 import shutil
 import subprocess
 import sys
+from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 
@@ -189,6 +197,8 @@ PARTIAL_RE = re.compile(r"\bopen here\b|\bstill open\b|\bnot yet \w+|\bpartial(l
 UNCHECKED_RE = re.compile(r"^\s*[-*+]\s+\[ \]", re.M)
 FENCE_RE = re.compile(r"^(```|~~~)[^\n]*\n.*?^\1[^\n]*$", re.M | re.S)
 WIKILINK_RE = re.compile(r"\[\[([^\]|#\\]+)")
+# The slug a phase, task or dated rollout filename carries.
+OWNER_RE = re.compile(rf"^(.+?)-(?:p{PHASE_N}-|rollout-\d{{4}}-)")
 # What the negative-marker scan ignores: link targets and URLs are names, not prose (a task named
 # `…-partial-log` or a `/follow-up` path is no disposition). Aliases stay: they are display text.
 MARKER_BLIND_RE = re.compile(r"\[\[[^\]|#\\]*|https?://\S+")
@@ -328,6 +338,40 @@ def completion_log_lines(body: str):
 def excerpt(line: str, width: int = 120) -> str:
     s = line.strip()
     return s if len(s) <= width else s[: width - 1] + "…"
+
+
+# ---- an unknown slug -----------------------------------------------------------------------------------
+
+def carries(slug: str, stem: str) -> bool:
+    """Whether a note's filename carries the slug (docstring, Unknown slug)."""
+    return bool(re.match(rf"^{re.escape(slug)}-(?:p{PHASE_N}-|rollout)", stem)
+                or (stem.startswith(f"{slug}-") and not OWNER_RE.match(stem)))
+
+
+def refuse_unknown_slug(vault: Path, slug: str):
+    """Exit 2 when no note under Work/Phases, Work/Tasks or their archives carries the slug, naming the slugs the
+    notes of a project note of that name use."""
+    work = vault / "Work"
+    paths = [p for d in ("Phases", "Tasks") for p in (work / d).rglob("*.md")]
+    if any(carries(slug, p.stem) for p in paths):
+        return
+    as_slug = lambda s: re.sub(r"[\W_]+", "-", s.casefold()).strip("-")  # noqa: E731
+    name = next((p.stem for p in sorted((work / "Projects").rglob("*.md"))
+                 if as_slug(p.stem) == as_slug(slug) and "project" in Rec(p, "").tags), None)
+    hint = ""
+    if name is not None:
+        used = Counter()
+        for p in paths:
+            m = OWNER_RE.match(p.stem)
+            links = (Rec(p, "").fm or {}).get("projects") if m else None
+            links = WIKILINK_RE.findall(" ".join(links) if isinstance(links, list) else links or "")
+            if name.casefold() in (x.strip().rsplit("/", 1)[-1].casefold() for x in links):
+                used[m.group(1)] += 1
+        ranked = sorted(used.items(), key=lambda kv: (-kv[1], kv[0]))[:3]
+        hint = f'; the notes of project "{name}" use' + (
+            ": " + ", ".join(f"{s} ({n})" for s, n in ranked) if ranked else " no slug, so it has nothing to reconcile")
+    die(f"--project {slug!r} matches no phase, task or rollout note under Work/Phases, Work/Tasks or their "
+        f"archives{hint}")
 
 
 # ---- detection ----------------------------------------------------------------------------------------
@@ -822,6 +866,7 @@ def main(argv=None) -> int:
     if not (vault / "Work").is_dir():
         die(f"no Work/ under --vault {vault}")
     reviewed = None if args.only is None else load_reviewed(args.only, args.project, vault)
+    refuse_unknown_slug(vault, args.project)
     if args.no_gh:
         gh_mode, gh_path = "disabled", None
     else:

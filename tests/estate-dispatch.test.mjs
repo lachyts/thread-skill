@@ -6,7 +6,8 @@
 // one blocker and two clones' rolloutRoot are injected into a copy of its JSON, as the status probes and repo checks
 // would have found them. The rank is the real `estate-rank.py rank` over that copy. Both run once and are shared.
 // The notes three schedule forks would have written are added to V after the scan, as they land after it in a real
-// pass. record writes only copies of V, and log (D16) only its own events dirs under S. D17-D21 are schedule's
+// pass. record writes only copies of V, and log (D16) only its own events dirs under S. D15c is an orient item's folder
+// (p66-1), over a vault VO and a HOME of its own. D17-D21 are schedule's
 // Pre-flight (schedule § 1.5, ADR 0047), over a vault of their own, VF; D22 is the question gate's (ADR 0054) over VF
 // with a second grades file: his decisions asked in the Framing, the rest written as Decided for you. D25 is the
 // Pre-flight's gate ahead (p56-2): `preflight --ask-gates` reads a gated task's note through
@@ -1188,7 +1189,11 @@ test('D15. acceptance: sessions starts written notes, live rollouts only on the 
   assert.equal(act.prompt, `/thread:orient [[Act]]\norient-all wrote [[wrote-par-rollout-2026-10-20]] for this project on ${TODAY} ` +
     `and is starting its execute; leave that rollout to it, its tasks are in flight.\n${PICKED_SMALL('1 Orient task')}`)
   assert.equal(act.why, 'ticked on the pick list')
-  assert.equal(all.items.find((x) => x.project === 'Bo').prompt, `/thread:orient [[Bo]]\n${PICKED_SMALL('1 Orient task')}`)
+  const bo = all.items.find((x) => x.project === 'Bo')
+  assert.equal(bo.prompt, `/thread:orient [[Bo]]\n${PICKED_SMALL('1 Orient task')}`)
+  // p66-1: no repo, area or alias, and an empty HOME, so no folder: it is manual and names each miss.
+  assert.deepEqual([bo.cwd, bo.cwdFrom, bo.manual, bo.notStarted], [null, null, true,
+    'no folder: home: no qualifying repo; projects: no area; launch: no alias; repos: no declared folder below ~/Projects'])
   assert.equal(ok(sessions(PLAN_FILE(), ['--open', 'Act'])).items.find((x) => x.project === 'Act').prompt,
     `/thread:orient [[Act]]\n${PICKED_SMALL('1 Orient task')}`)
   for (const x of all.items) {
@@ -1218,6 +1223,74 @@ test('D15b. sessions: a serial note in Chain copies opens Leg 1 in row 1\'s fold
   assert.equal(leg.launch, `cd ${path.join(COPY, 'sub')} && cc --add-dir "$HOME/v"`, 'the copy\'s paste line, never the alias itself')
   assert.deepEqual([broken.kind, broken.cwd, broken.manual], ['leg', path.join(W3, 'sub'), true])
   assert.match(broken.why, /^chain_copies: .*: fix the note$/)
+})
+
+// ---- D15c. An orient item opens in its own project's folder (p66-1) ---------------------------------------------------
+// Its own vault VO and HOME HO, a hand-made plan whose pick list holds one small project per rung, a launch-folders file
+// LF, and a fake `git` first on PATH that marks any run: the rungs read no git (thread-placement's Estate is never built).
+test('D15c. sessions: an orient item\'s cwd is the first folder rung that answers (home, projects, launch, repos); with none it is manual and names each miss', () => {
+  const VO = path.join(S, 'vo')
+  const HO = path.join(S, 'home-orient')
+  const LAUNCH = (x) => path.join(S, 'launch', x)
+  const list = (key, items) => `\n${key}:${items.map((x) => `\n  - ${x}`).join('')}`
+  const PO = (name, rest = '', tags = ['project']) => write(path.join(VO, 'Work', 'Projects', `${name}.md`),
+    fm(`${list('tags', tags).slice(1)}\nstatus: active${rest}`))
+  PO('Homed', `\narea: Zone\nlaunch: cc-homed${list('repos', ['~/repos/homed', '~/Projects/HomedDir'])}`)
+  PO('Areaed', `\narea: Zone\nlaunch: cc-areaed${list('repos', ['~/Projects/AreaedDir'])}`)
+  PO('Aliased', `\nlaunch: cc-aliased${list('repos', ['~/Projects/AliasedDir'])}`)
+  PO('Plain', '\nlaunch: cc-plain')
+  PO('Declared', `\narea: Art${list('repos', ['~/.agents/declared', '~/Projects/NotThere', '~/Projects/Declared'])}`)
+  PO('UnknownAlias', '\nlaunch: cc-nope')
+  PO('Folderless', `\narea: Zone\nlaunch: claude${list('repos', ['~/Projects', '~/Projects/_archive/Folderless'])}`)
+  PO('Gone', `\narea: Zone\nlaunch: cc-gone${list('repos', ['~/repos/homed'])}`, ['project', 'archived'])
+  PO('GoneBare', '', ['project', 'archived'])
+  for (const d of [['repos', 'homed', '.git'], ['Projects', 'Zone', 'Homed'], ['Projects', 'HomedDir'], ['Projects', 'Zone', 'Areaed'],
+    ['Projects', 'AreaedDir'], ['Projects', 'AliasedDir'], ['.agents', 'declared'], ['Projects', 'Declared'],
+    ['Projects', '_archive', 'Folderless'], ['Projects', 'Zone', 'Gone']]) mkdir(path.join(HO, ...d))
+  for (const x of ['homed', 'areaed', 'aliased', 'gone', 'plain']) mkdir(LAUNCH(x))
+  const LF = keep('launch-folders.json', JSON.stringify({
+    by_alias: Object.fromEntries(['homed', 'areaed', 'aliased', 'gone'].map((x) => [`cc-${x}`, LAUNCH(x)])),
+    plain_aliases: { 'cc-plain': LAUNCH('plain') } }))
+  const NAMES = ['Homed', 'Areaed', 'Aliased', 'Plain', 'Declared', 'UnknownAlias', 'Folderless', 'Gone', 'GoneBare']
+  const planO = keep('plan-orient.json', JSON.stringify({ schema: 1, vault: VO, today: TODAY, rollouts: [], orient: [], schedule: [],
+    pick: NAMES.map((name) => ({ name, note: `Work/Projects/${name}.md`, link: name, own: false, orient: 1, rollouts: [] })) }))
+  const RAN = path.join(S, 'git-ran')
+  write(path.join(S, 'fakebin', 'git'), `#!/bin/sh\n: > "${RAN}"\n`)
+  fs.chmodSync(path.join(S, 'fakebin', 'git'), 0o755)
+  const run = (more) => ok(py(['sessions', '--plan', planO, ...more], { HOME: HO, PATH: `${path.join(S, 'fakebin')}:${env.PATH}` }))
+  const j = run(['--launch-folders', LF, ...NAMES.flatMap((n) => ['--open', n])])
+  assert.deepEqual(j.items.map((x) => [x.kind, x.project]), NAMES.map((n) => ['orient', n]))
+  const by = Object.fromEntries(j.items.map((x) => [x.project, x]))
+  const FOUND = {
+    Homed: [path.join(HO, 'repos', 'homed'), 'home'], // the thread home beats ~/Projects, the alias and the declared folder
+    Areaed: [path.join(HO, 'Projects', 'Zone', 'Areaed'), 'projects'], // ~/Projects/<Area>/<Project> beats the alias and repos
+    Aliased: [LAUNCH('aliased'), 'launch'], // no thread home, an alias: its folder (the task's Verify), ahead of repos
+    Plain: [LAUNCH('plain'), 'launch'], // an alias in plain_aliases
+    Declared: [path.join(HO, 'Projects', 'Declared'), 'repos'], // past one outside ~/Projects and one missing
+    Gone: [LAUNCH('gone'), 'launch'], // not live: rungs 1 and 2 would answer, and only the alias is read
+  }
+  for (const [n, [cwd, from]] of Object.entries(FOUND)) {
+    assert.deepEqual([by[n].cwd, by[n].cwdFrom, by[n].manual, 'notStarted' in by[n]], [cwd, from, false, false], n)
+  }
+  const none = by.Folderless // the task's Verify: neither a thread home nor an alias, so listed not started
+  assert.deepEqual([none.cwd, none.cwdFrom, none.manual], [null, null, true])
+  assert.equal(none.notStarted, 'no folder: home: no qualifying repo; projects: ~/Projects/Zone/Folderless missing; launch: no alias; ' +
+    'repos: no declared folder below ~/Projects')
+  assert.deepEqual([none.prompt, none.why], [`/thread:orient [[Folderless]]\n${PICKED_SMALL('1 Orient task')}`, 'ticked on the pick list'])
+  assert.deepEqual([by.UnknownAlias.cwd, by.UnknownAlias.manual], [null, true])
+  assert.match(by.UnknownAlias.notStarted, /; launch: UnknownAlias: unknown alias cc-nope: /)
+  assert.deepEqual([by.GoneBare.cwd, by.GoneBare.manual, by.GoneBare.notStarted],
+    [null, true, 'no folder: Work/Projects/GoneBare.md is not a live project note; launch: no alias'])
+  // A launch-folders file that is missing fails the launch rung alone, with resolve_launch's reason.
+  const bare = run(['--open', 'Plain']).items[0]
+  assert.equal(bare.cwd, null)
+  assert.match(bare.notStarted, /^no folder: home: no qualifying repo; projects: no area; launch: Plain: launch alias cc-plain needs .*launch-folders\.json, which is missing or unreadable/)
+  assert.ok(!fs.existsSync(RAN), 'no git ran')
+  // The sibling: a repair item with no Project root is manual, as an execute item is.
+  const pj = JSON.parse(fs.readFileSync(PLAN_FILE(), 'utf8'))
+  pj.rollouts.find((r) => r.slug === 'clean-rollout-2026-10-19').projectRoot = null
+  const repair = ok(sessions(keep('plan-no-root.json', JSON.stringify(pj)), ['--status', 'clean-rollout-2026-10-19=7'])).items[0]
+  assert.deepEqual([repair.kind, repair.cwd, repair.manual], ['repair', null, true])
 })
 
 // ---- D16. log: the Grade log (p25-4) ----------------------------------------------------------------------------------
@@ -2080,7 +2153,11 @@ test('D23. big projects: nothing of theirs asked, scheduled or started; one pick
   assert.deepEqual(first.items.map((x) => [x.kind, x.rollout ?? x.note]), [['execute', SEO_RO], ['orient', 'Work/Projects/SEO.md']])
   assert.deepEqual([first.items[1].prompt.split('\n')[0], first.items[1].title], ['/thread:orient [[Work/Projects/SEO]]', 'Orient: Work/Projects/SEO'])
   assert.deepEqual(first.left.map((x) => [x.rollout, x.held]), [[WEB_RO, 'execute']])
-  assert.deepEqual(twin(['--open', '2. SEO']).items.map((x) => [x.kind, x.rollout ?? x.note]), [['execute', WEB_RO], ['orient', 'Work/Projects/Web/SEO.md']])
+  const second = twin(['--open', '2. SEO'])
+  assert.deepEqual(second.items.map((x) => [x.kind, x.rollout ?? x.note]), [['execute', WEB_RO], ['orient', 'Work/Projects/Web/SEO.md']])
+  // p66-1: each twin's folder is read from its own note: Web/SEO's area is its folder's.
+  assert.ok(first.items[1].notStarted.includes('projects: no area'), first.items[1].notStarted)
+  assert.ok(second.items[1].notStarted.includes('projects: ~/Projects/Web/SEO missing'), second.items[1].notStarted)
   assert.deepEqual(twin(['--typed', 'SEO']).items.map((x) => x.rollout ?? x.note),
     [SEO_RO, WEB_RO, 'Work/Projects/SEO.md', 'Work/Projects/Web/SEO.md'])
   // Reruns are byte-equal, and VB is untouched.

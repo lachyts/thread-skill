@@ -3,7 +3,7 @@
 # Runs against copies of the static fixture vault tests/fixtures/reconcile/vault (project slug `demo`, one
 # note per case; the fixture itself is never written) with a fake `gh` first on PATH, so no network. Pins
 # every detector, the unambiguous/ambiguous split, dry run writing nothing, --apply writing exactly the
-# unambiguous list, idempotence, the gh-less paths, --kinds/--phases scoping, usage errors, the phase's
+# unambiguous list, idempotence, the gh-less paths, --kinds/--phases scoping, usage errors, an unknown slug, the phase's
 # dependency on its task writes, the non-clobbering rollout move with its rollback, and the bound apply
 # (--apply --only <dry-run json>: work landing between the review and the apply is listed, never written).
 # Hermetic: every case works in its own copy under one mktemp dir; the chmod cases restore modes in the
@@ -302,6 +302,38 @@ ok "$?" 2 "a missing reconcile-rollout.py exits 2"
 has "$(cat "$tmp/err")" "cannot load Note" "names the load failure"
 has "$(cat "$tmp/err")" "reconcile-rollout.py" "names reconcile-rollout.py"
 ok "$(manifest "$v")" "$before" "a load failure writes nothing"
+
+# ---- 6b. an unknown slug ------------------------------------------------------------------------------
+# A slug no note under Work/Phases, Work/Tasks or their archives carries is an error, never an empty dry run (an orient
+# that passed the project note's name read it as "nothing to close"). A known slug with no drift keeps its empty lists.
+echo "# 6b. an unknown slug"
+v="$tmp/unknown/vault"; mkdir -p "$v/Work/Phases/Archive" "$v/Work/Tasks/Archive/Rollouts" "$v/Work/Projects/Art/Show"
+# p6note <path under Work> <tag> <status> [project]
+p6note() { printf -- '---\ntags: [%s]\nstatus: %s\nprojects:\n  - "[[%s]]"\n---\n\nbody\n' "$2" "$3" "${4:-Other}" > "$v/Work/$1.md"; }
+p6note "Projects/Art/Show/AVP show" project active; p6note "Projects/Art/Bare" project active
+p6note Tasks/xr-avp-p1-1-a task open "AVP show"; p6note Tasks/Archive/xr-avp-p2-1-b task done "AVP show"
+p6note Tasks/other-p1-1-c task open "AVP show"; p6note Tasks/some-chore task open Bare
+p6note Phases/Archive/filed-p1-x phase done; p6note Tasks/Archive/Rollouts/rolled-rollout-2025-01-01 rollout done
+p6note Tasks/loose-chore task open
+before=$(manifest "$v")
+UNK='matches no phase, task or rollout note under Work/Phases, Work/Tasks or their archives'
+while IFS='|' read -r slug tail label; do
+  for mode in --json --apply; do
+    rp --project "$slug" "$mode"
+    ok "$rc|$out|$err" "2||reconcile-project: --project '$slug' $UNK$tail" "unknown slug $mode: $label"
+  done
+done <<'EOF'
+no-such-project||no project note has that name
+AVP show|; the notes of project "AVP show" use: xr-avp (2), other (1)|a project note's name names the slugs its notes use
+avp-show|; the notes of project "AVP show" use: xr-avp (2), other (1)|so does that name written as a slug
+Bare|; the notes of project "Bare" use no slug, so it has nothing to reconcile|a project with loose tasks only
+xr||a sibling project's phased task (xr-avp-p1-1-a) is no note of xr
+EOF
+for slug in xr-avp filed rolled loose; do
+  rp --project "$slug" --json
+  ok "$rc|$err|$(items unambiguous)$(items ambiguous)$(strs skipped)" "0||" "a known slug with no drift exits 0 with empty lists: $slug"
+done
+ok "$(manifest "$v")" "$before" "an unknown slug writes nothing, --apply included"
 
 # ---- 7. a phase depends on its task writes -----------------------------------------------------------
 echo "# 7. phase depends on its task writes"

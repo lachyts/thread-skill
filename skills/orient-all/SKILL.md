@@ -469,8 +469,13 @@ execute for it, since its own lead, or its `left[]` item, carries it. Exit 1 (`f
    | 13, nothing started | execute, when `plan` holds nothing on it (the Start stamp is a hold: the Stage starts it) |
    | 1–5, 9, 10, 12 | nothing: lineage, version, incomplete, a drain, a live queue or room stop, and a resume status cannot check from here |
 
-3. An orient item's cwd is the home `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/thread-placement.py home --project <note>`
-   prints, else `~/Projects/<Area>/<Project>/` when it exists, else none. Every other item carries its own `cwd`.
+3. `sessions` sets an orient item's `cwd`, the first of these that answers (its `cwdFrom` names which): its thread
+   home, the repo `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/thread-placement.py home --project <note>` prints
+   (`home`); else `~/Projects/<Area>/<Project>/` when it exists (`projects`); else the folder its project note's
+   `launch:` alias opens in, from `~/repos/workspaces/_shared/state/launch-folders.json` (`launch`); else its first
+   declared `repos:` folder below `~/Projects`, outside `_archive` (`repos`); else none. An orient item with none carries
+   `cwd: null`, `manual: true` and `notStarted` (each rung's miss, in order), and is never started, on the Stage or off it:
+   it never opens in this session's own folder. Every other item carries its own `cwd`.
 4. **On the Chorus Stage** (the `create_thread` tool answers ToolSearch, searched for as in handoff § Success contract):
    A Leg item is listed, never started (ADR 0076 d4). With Chorus's `list_sessions` answering, each Leg item gets
    `python3 <root>/skills/execute/scripts/reconcile-rollout.py stamp-start --rollout <vault>/<item.note>`, `<root>`
@@ -485,7 +490,13 @@ execute for it, since its own lead, or its `left[]` item, carries it. Exit 1 (`f
    2. **Candidates, by item kind.** An orient item's only candidates are Sessions named exactly the item's `title`,
       and a repair item's only Sessions named exactly its `title`: the name `create_thread` was given, `Orient: <project>`
       or `Repair: <rollout>` as `sessions` cuts it to 60 characters with `…`, so a long name never matches its uncut
-      form. An execute item's candidates are the Sessions whose `list_sessions` line
+      form. An orient item with no `cwd` has no candidates and is started nowhere (step 3). One with a `cwd` counts a
+      Session named so only when it runs in that folder: its `list_sessions` project is the Stage's short name for the
+      `cwd`, its last component, or the workspace's for a folder inside `~/repos/workspaces/<w>/`, a trailing
+      `-workspace` dropped (`ops` for `~/repos/workspaces/ops-workspace/launchers/full`), case aside.
+      A Session named so in another project is misplaced (the 9 Dec `Orient: Narcissus`, opened in `ops`): it is no
+      candidate, the item is neither relayed into it nor started beside it while it stays on the Stage, and § 8 names
+      it. An execute item's candidates are the Sessions whose `list_sessions` line
       carries `leads the Rollout <rollout>` as one of its ` · `-separated parts, wherever it stands (a relay line may follow it).
       That part's slug, the whole word after `leads the Rollout`, equals the item's `rollout` (the note stem)
       exactly, case aside, never as a prefix or a part. A line naming `demo-rollout-2026-10-26-2` is no candidate for
@@ -511,7 +522,8 @@ execute for it, since its own lead, or its `left[]` item, carries it. Exit 1 (`f
       execute one named exactly the item's title, or one the read confirmed) gets `relay_session` with the
       item's prompt, the Session named by its id: a lead is named `<Project> rollout`, a name the project's other
       leads share.
-   5. No candidate: `create_thread` with the item's `title`, `prompt`, `tldr` and `cwd`, and `report_back: false`.
+   5. No candidate, and no misplaced Session (step 4.2): `create_thread` with the item's `title`, `prompt`, `tldr` and
+      `cwd`, and `report_back: false`.
       A child stays silent when it closes (Lachy's ruling, 2026-11-07): its result lives in its own Session and the
       vault, what needs him it raises itself, and this session closes once it has dispatched everything. With
       report-back on, the Stage sent each child's Close here as a new Prompt, waking this session long after its work
@@ -535,9 +547,11 @@ execute for it, since its own lead, or its `left[]` item, carries it. Exit 1 (`f
    from <folder>` for a row with no Chain copy; for a chain in Chain copies, the copy's paste line, never the alias
    itself, whose `cd` opens the primary), then the prompt, labelled `paste-ready prompt (no session started)`. Off the Stage a Leg item
    is never stamped (ADR 0076 d4): its block is labelled
-   `paste-ready prompt (not listed: off the Stage, this is how Leg 1 starts)`, its one start path.
+   `paste-ready prompt (not listed: off the Stage, this is how Leg 1 starts)`, its one start path. An orient item
+   with no `cwd` gets no `cd` line, and its block is labelled `not started: <notStarted>`.
 6. A `manual: true` item (a `cx-*` row 1, `skills/execute/legs.md` § Hand over, or no Project root) is a labelled
-   manual hand-over off the Chorus Stage, and an execute one on it too. On the Stage a Leg item is never a manual
+   manual hand-over off the Chorus Stage, and an execute or repair one on it too; an orient item's `manual: true` means
+   it has no `cwd`, and it is never started (step 3). On the Stage a Leg item is never a manual
    hand-over: it is listed whatever its `manual` (a `cx-*` row 1 the Stage opens on `waiting`'s harness); one whose
    `why` names `chain_copies:` is stamped and reported unlisted, `blocked by chain_copies: <why>`, fix the note, and
    it joins the list once the note reads (ADR 0076 d6); one with no `cwd` (row 1 names no launch) is never stamped,
@@ -588,6 +602,9 @@ One message of statements, no question:
 - the sessions raised (title → task id: the Stage starts it unless its card says why it waits), relayed (title → the
   Session's name and id), or held (title → the Session's name, id and state; for two or more roster leads, every one
   named by id), or the prompts printed;
+- each orient item not started, with its prompt paste-ready: `[[<project>]] not started: <notStarted>` (no `cwd`,
+  § 7 step 3), or `[[<project>]] not started: "<name>" (<id>) runs in project <its project>, not in <cwd>: archive it,
+  and the next pass that ticks it starts it there` (a misplaced Session, § 7 step 4.2);
 - the chains listed (§ 7 step 4: each Leg item's `stamp-start`), each with its undo line; each listed chain the
   Waiting list would not hold, with its why (`blocked by chain_copies: <why>`: fix the note); and each refusal, with
   its ERROR line and the item's paste-ready prompt;
