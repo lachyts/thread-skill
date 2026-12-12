@@ -182,12 +182,22 @@ Session's cwd; ADR 0059 d4, ADR 0074 d3), so a row commits only to the checkout 
   item is a prediction, so it refuses like a commit.
 Each row keeps its own launch: a launch change between two rows is a Leg boundary (ADR 0040).
 
-Ruling (c), no serial self-rollouts: plugin.json's `repository`, normalised (norm_origin), against the origin of
-each launch-command path in a member's `## Launch` and each reach path span there (its checkout; declared member or
-not), the checkout of each of its `repo:` tokens (checkout_of), its launch folder, every `` Local: `<path>` `` in its
-project notes' bodies and their `repos:` entries. A match sends the member to `sessionLane`, with a `why` naming the
-source (the first match, in that order: a reach span reads `its ## Launch path <p>`). Ruling (c) runs before the
-launch refusals, so a session-lane member is never refused for its launch.
+Ruling (c), no serial self-rollouts: plugin.json's `repository`, normalised (norm_origin), against the origin of the
+checkouts a member itself names: each launch-command path in its `## Launch` and each reach path span there (its
+checkout; declared member or not), each body path the plan reads that is a checkout's toplevel (p63-5), the checkout of
+each of its `repo:` tokens (checkout_of) and its launch folder. Its project notes are the fallback, read only for a
+member that places itself nowhere: every `` Local: `<path>` `` in their bodies and their `repos:` entries count only
+when it has no declared `surfaces:`, no `launch:` of its own whose folder is in a checkout outside the vault (`claude`
+is none, and neither is one that opens in the vault or in no checkout), and names no checkout: no `repo:` token in one
+(derived or added), no `## Launch` reach path in one, no body path the plan reads (p63-5: a `## Launch`, a `launch:` of
+its own or a project launch outside the vault keeps the body unread). So a member filed under the plugin's project
+that places itself in other checkouts only is not ruling (c)'s, and one that names nothing fails closed. Past ruling
+(c) it is held like any other member: its row commits only to the checkout it launches from (ADR 0074 d3), and its
+first project's `Local:` is still its reach (above), so an alias-less row (`launch: claude`) that names another
+checkout only through its `## Launch` works two checkouts and is refused (ADR 0059 d4) until it declares `surfaces:`.
+A match sends the member to `sessionLane`, with a `why` naming the source (the first match, in that order: a reach
+span reads `its ## Launch path <p>`). Ruling (c) runs before the launch refusals, so a session-lane member is never
+refused for its launch.
 
 Sign-ins (ADR 0074 d2; schedule § Serial path S3.7). A member's `mcp` is required_mcp of its `## Launch`: per
 `**MCP:**` line, a body that opens `none` or `optional` (after spaces, `*`, `_` or a backtick) gives nothing, and any
@@ -1656,24 +1666,32 @@ def cmd_plan(args) -> int:
                        "each file's absolute path; if it writes only the vault, declare `surfaces:` for what it writes")
         launch = {"alias": alias or "claude", "folder": folder}
 
-        # Ruling (c): no serial self-rollouts. A reach path is a source of its own: it leaves no token behind.
-        sources = []
+        # Ruling (c): no serial self-rollouts. A reach path is a source of its own: it leaves no token behind. A
+        # launch-command path is compared by its located checkout, so one not made yet still counts. Its project
+        # notes are read only for a member that places itself nowhere (the header's Ruling (c)).
+        sources, own_reach = [], []
         for p, via, reach, _tok, key, _tw in launch_named:
+            if reach and key is not None:
+                own_reach.append(key)
             if via:
-                sources.append((f"its ## Launch {via} {p}", os.path.expanduser(p)))
+                sources.append((f"its ## Launch {via} {p}", key or os.path.expanduser(p)))
             elif reach and key is not None:
                 sources.append((f"its ## Launch path {p}", key))
         sources += [(f"its body path {p}", key) for p, t, key, _tw in body_named if t == ("repo", key)]
         sources += [(f"its surface {t}", checkout_of(t)[1]) for t in canon if t.startswith("repo:")]
         if alias and folder:
             sources.append((f"its launch folder {folder} ({alias})", folder))
-        for pname in proj_names:
-            pnote, text = projects.read(pname)
-            for loc in LOCAL_RE.findall(text):
-                sources.append((f"its project [[{pname}]]'s Local: {loc}", os.path.expanduser(loc.strip())))
-            if pnote is not None:
-                for r in pnote.get_list("repos"):
-                    sources.append((f"its project [[{pname}]]'s repos: {r}", os.path.expanduser(rr._scalar(r))))
+        placed = bool(declared or commits or own_reach or body_named
+                      or (own and alias and folder and not in_vault(folder, vault_real)
+                          and launch_checkout(folder, git) is not None))
+        if not placed:
+            for pname in proj_names:
+                pnote, text = projects.read(pname)
+                for loc in LOCAL_RE.findall(text):
+                    sources.append((f"its project [[{pname}]]'s Local: {loc}", os.path.expanduser(loc.strip())))
+                if pnote is not None:
+                    for r in pnote.get_list("repos"):
+                        sources.append((f"its project [[{pname}]]'s repos: {r}", os.path.expanduser(rr._scalar(r))))
         lane = next((f"{label} is a checkout of {porigin}" for label, d in sources
                      if os.path.isdir(d) and git.origin(d) == porigin), None)
         deps = list(rr._dep_entries(note)) + extra_deps.get(slug.lower(), [])

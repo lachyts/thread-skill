@@ -55,12 +55,22 @@ first outcome that holds wins:
   2026-11-26 amendment). A publish that needs him in the conversation is conversation-gated, so it is
   session lane.
 - (b) A measurement window or delayed verification **waits on a date**, so it is session lane.
-- (c) **No serial self-rollouts.** Serial-shaped work for the plugin's own repo (any checkout of
-  `lachyts/thread-skill`) goes to the session lane. Its clone belongs to the parallel
-  self-rollout (ADR 0031, ADR 0042). Orient § 6 applies this ruling now, before it calls schedule;
-  schedule's serial path enforces it (`serial-chains.py` sends a member whose `## Launch` `--add-dir`
-  or `cd` path, repo surface, launch folder or project `Local:` or `repos:` is a checkout of
-  `lachyts/thread-skill` to the session lane).
+- (c) **No serial self-rollouts.** Serial-shaped work that works a checkout of the plugin's own
+  repo (any checkout of `lachyts/thread-skill`) goes to the session lane. Its clone belongs to the
+  parallel self-rollout (ADR 0031, ADR 0042). The ruling reads where a task works, never the
+  project it is filed under: a task of the plugin's project that places itself in other checkouts
+  only (declared `surfaces:`, a `launch:` of its own in a checkout there, a checkout its
+  `## Launch`, `touches:` or an added surface names) is not this ruling's, and is held like any
+  other serial-shaped task: its row commits only to the checkout it launches from (ADR 0074 d3),
+  and one with no launch alias (`launch: claude`) that names its checkout only in its `## Launch`
+  still reaches its first project's `Local:`, so it is refused for working two checkouts
+  (ADR 0059 d4) until it declares `surfaces:`. Orient § 6 applies this ruling now, before it calls
+  schedule; schedule's serial path enforces it (`serial-chains.py` sends a member whose
+  `## Launch` `--add-dir` or `cd` path or reach path, body path the plan reads, repo surface or
+  launch folder is a checkout of `lachyts/thread-skill` to the session lane; its project's
+  `Local:` and `repos:` decide only for a member that places itself nowhere: no declared
+  `surfaces:`, no `launch:` of its own in a checkout outside the vault, and no checkout named in
+  its `## Launch`, `touches:`, an added surface or a body path the plan reads (p63-5)).
 
 **Mixed sets split.** The parallel-shaped subset becomes a parallel rollout, the serial-shaped
 subset a serial rollout, and session-lane members stay unstamped. Name the split when reporting.
