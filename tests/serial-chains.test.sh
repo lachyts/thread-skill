@@ -22,7 +22,11 @@
 #        its checkout, checkouts_of), symlinks, clones, a checkout nested inside another (p33-3), a comma inside a
 #        token, sibling subdirectories, a malformed token
 #   P4   ruling (c): a member on a checkout of lachyts/thread-skill (a `## Launch` `--add-dir` or `cd` path, declared
-#        or not, its surface, its launch folder, its project's `Local:` or `repos:`) goes to the session lane
+#        or not, one not made yet included, its surface, its launch folder) goes to the session lane; its project's
+#        `Local:` or `repos:` sends it there only when it places itself nowhere (no declared `surfaces:`, no `launch:`
+#        of its own in a checkout outside the vault, no checkout named in its `## Launch`, `touches:`, an added surface
+#        or a body path the plan reads); a member of a thread-skill project placed elsewhere is chained, and an
+#        alias-less one naming another checkout only in its `## Launch` is refused (it still reaches that `Local:`)
 #   P5   launch: by_alias then plain_aliases, the null, missing and unknown refusals, the project's `launch:` (a
 #        task's `launch: claude` overriding it), the alias-less member (from its one repo, its project's `Local:`
 #        included; refused when it writes two checkouts), a missing launch-folders file; a row commits only to the
@@ -513,15 +517,60 @@ ok "$(j '[s["slug"] for s in d["sessionLane"]]')" '["r4"]' "P4: launch: cc-ts wi
 mkt r4b 'launch: cc-ts' 'surfaces: ["ext:z"]'
 plan --tasks r4b
 has "$(j 'd["sessionLane"][0]["why"]')" "its launch folder $TS (cc-ts) is a checkout of github.com/lachyts/thread-skill" "P4: … through its launch folder, even when it declares surfaces"
+# A project whose Local: (mid-line) or repos: is a thread-skill checkout decides only for a member that places itself
+# nowhere: ruling (c) reads where a task works, never the project it is filed under.
 PBODY="Repo: [x](https://github.com/x) · Local: \`$TS\` and more" mkp TSProj
-mkt r5 'projects: ["[[TSProj]]"]' 'surfaces: ["ext:x"]'
-plan --tasks r5
-ok "$(j '[s["slug"] for s in d["sessionLane"]]')" '["r5"]' "P4: a project whose Local: (mid-line) is a thread-skill checkout"
-has "$(j 'd["sessionLane"][0]["why"]')" "its project [[TSProj]]'s Local: $TS" "P4: … named in the why"
 mkp TSRepos 'repos:' "  - $TS2"
+PBODY="Local: \`$TS\`" mkp TSElse 'launch: cc-g'
+PBODY="Local: \`$TS\`" mkp TSHome 'launch: cc-ts'
+PO="is a checkout of github.com/lachyts/thread-skill"
+lane='{s["slug"]: s["why"] for s in d["sessionLane"]}'
+chained='sorted(t for c in d["chains"] for t in c["tasks"])'
+mkt v1 'projects: ["[[TSProj]]"]' 'launch: cc-g' "surfaces: [\"repo:$G//sub/file.txt\"]"
+mkt v2 'projects: ["[[TSProj]]"]'
+mkt v3 'projects: ["[[TSProj]]"]' 'launch: cc-g' "surfaces: [\"repo:$TS//x.py\"]"
+plan --tasks v1,v2,v3
+ok "$rc|$(j "$chains")|$(mem v1 launch)" "0|[[\"v1\"]]|{\"alias\":\"cc-g\",\"folder\":\"$G\"}" "P4: a thread-skill project's member declaring only another repo's surface, launching there, is chained"
+ok "$(j "$lane")" "{\"v2\":\"its project [[TSProj]]'s Local: $TS $PO\",\"v3\":\"its surface repo:$TS//x.py $PO\"}" "P4: … with neither, its project's Local: sends it to the session lane; a thread-skill surface does too"
+# Each way a member places itself ends the fallback: declared surfaces (ext: only too), its own launch in a checkout
+# outside the vault, a ## Launch reach path, a derived or added repo: surface, a body path; the rest still fall back.
+mkt r5 'projects: ["[[TSProj]]"]' 'surfaces: ["ext:x"]'
 mkt r6 'projects: ["[[TSRepos]]"]' 'surfaces: ["ext:y"]'
-plan --tasks r6
-ok "$(j '[s["slug"] for s in d["sessionLane"]]')" '["r6"]' "P4: a project whose repos: names one"
+LAUNCH="- **Repo:** \`$G\`" mkt v4 'projects: ["[[TSProj]]"]' 'launch: cc-g'
+mkt v5 'projects: ["[[TSProj]]"]' 'launch: cc-g'
+LAUNCH="- **Launch:** \`claude\` from \`$G\`" mkt v9b 'projects: ["[[TSProj]]"]' 'launch: claude' "surfaces: [\"repo:$G//sub/file.txt\"]"
+mkt v11 'projects: ["[[TSProj]]"]' "touches: [\"$G/sub/file.txt\"]"
+BODY="It edits \`$G\`." mkt v12 'projects: ["[[TSProj]]"]'
+mkt v13 'projects: ["[[TSProj]]"]'
+LAUNCH="- **Repo:** \`$G\`" mkt v16 'projects: ["[[TSRepos]]"]'
+mkt r6b 'projects: ["[[TSRepos]]"]'
+mkt v6 'projects: ["[[TSHome]]"]' 'surfaces: ["ext:x"]'
+mkt v7 'projects: ["[[TSElse]]"]'
+mkt v8 'projects: ["[[TSProj]]"]' 'launch: claude'
+mkt v14 'projects: ["[[TSProj]]"]' 'touches: [x.py]'
+mkt v15 'projects: ["[[TSProj]]"]' 'launch: cc-n'
+plan --tasks r5,r6,v4,v5,v9b,v11,v12,v13,v16,r6b,v6,v7,v8,v14,v15 --surface "v13=$G/sub/file.txt"
+ok "$rc|$(j "$chained")" '0|["r5","r6","v11","v12","v13","v16","v4","v5","v9b"]' "P4: a thread-skill project's member that places itself (surfaces, its own launch, a ## Launch path, touches:, a body path, --surface) is chained"
+ok "$(mem v4 works)|$(mem v11 surfaces)|$(mem v13 launch)|$(mem v16 launch)" "[\"$G\",\"$TS\"]|[\"repo:$G//sub/file.txt\"]|{\"alias\":\"claude\",\"folder\":\"$G\"}|{\"alias\":\"claude\",\"folder\":\"$G\"}" "P4: … its first project's Local: still reach, its touches: claimed, an alias-less row opening in the checkout it names"
+while IFS='|' read -r t w; do
+  ok "$(j "$lane.get(\"$t\")")" "\"$w $PO\"" "P4: $t goes to the session lane: $w"
+done <<EOF
+r6b|its project [[TSRepos]]'s repos: $TS2
+v6|its launch folder $TS (cc-ts)
+v7|its project [[TSElse]]'s Local: $TS
+v8|its project [[TSProj]]'s Local: $TS
+v14|its surface repo:$TS//x.py
+v15|its project [[TSProj]]'s Local: $TS
+EOF
+# An alias-less row naming another checkout only in its ## Launch still reaches its first project's Local: (ADR 0067 d4),
+# so it works two checkouts and is refused (ADR 0059 d4) until it declares surfaces: (v9b above).
+LAUNCH="- **Launch:** \`claude\` from \`$G\`" mkt v9 'projects: ["[[TSProj]]"]' 'launch: claude'
+plan --tasks v9
+ok "$rc|$out" "3|" "P4: an alias-less thread-skill project member naming another checkout only in its ## Launch exits 3"
+has "$err" "REFUSE: v9: it writes the checkouts $G, $TS and has no launch alias" "P4: … refused for the two checkouts it works, never laned"
+LAUNCH="- **Launch:** \`cd $TS/newdir && claude\`" mkt v10
+plan --tasks v10
+ok "$(j "$lane")" "{\"v10\":\"its ## Launch cd $TS/newdir $PO\"}" "P4: a launch-command path not made yet inside a thread-skill checkout goes to the session lane"
 mkt r7 "surfaces: [\"repo:$G\"]"
 plan --tasks r7
 ok "$(j "$chains")|$(j 'd["sessionLane"]')" '[["r7"]]|[]' "P4 control: another origin gives a chain"
