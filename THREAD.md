@@ -1,7 +1,7 @@
 ---
 slug: thread-skill
 created: 2026-07-14
-last_touched: 2026-12-10
+last_touched: 2026-12-12
 state: active
 scope: Build + maintain the thread:* plugin — continuity verbs + the rollout queue engine (one system, two lanes)
 ---
@@ -9,6 +9,8 @@ scope: Build + maintain the thread:* plugin — continuity verbs + the rollout q
 # thread-skill — THREAD
 
 ## Where we are
+
+**2026-12-12: [[thread-skill-rollout-2026-12-11]] is complete, 14 of 14 landed (#574 to #587), completion verify (`make test`) green at `ad84f78`, archived. Nothing runs under this thread now.** 18 h 2 m from first start to last merge, mean task 55.6 min. It held chorus p134-1 (the lead leaves the Fable draw), p36-18 to p36-21, p47-21, Phase 65's four tasks and four of Phase 66's. Phase 65 ([[thread-skill-p65-a-rollout-ends-live-and-never-doubles-its-own-work]]) closed; chorus p134 and thread-skill p36, p47 and p66 stay open. p66-1, p66-2, p66-3 and p66-6 are landed and carried, not yet Live: the in-place checkout waits on the Green tip, still `89478e4` (4 behind `origin/master`), because master's full-suite runs at `312d490` and `264a3fe` ended with cancelled macOS shards, and `264a3fe` also read `tests/land-carrier.test.sh` red once, unconfirmed (the completion verify ran it green). Four leads in turn (three Lead hand-overs at the compaction line); the engine snapshot moved to `0ee0b0a893c9` at a reinstate; no set-asides, RACEs, retries, descopes or take-outs. Fable's allowance was refused from 11 December afternoon (it resets 13 December, 2pm), so seven tasks fell back to Opus. The rollout note's two post-rollout items are filed: [[chorus-followup-the-room-prompt-says-what-a-resume-replays]] (Chorus: the room prompt's resume line says what a resume replays) is filed, not started; [[thread-skill-followup-refresh-the-room-stop-resume-fixture]] (this repo's room-stop fixture) depends on it.
 
 **2026-12-10: [[thread-skill-rollout-2026-12-09]] is complete, 10 of 10 landed (#561, #563 to #571), completion verify (`make test`) green at `ec215c6`, archived. Nothing runs under this thread now.** 21 h 5 m from first start to last merge. Phase 64 ([[thread-skill-p64-the-macs-verify-fits-its-budget]]) closed: the Mac's verify now runs the Mac reach (`THREAD_MAC_REACH=1`, ADR 0088). p46-9 (#570) and p39-13 (#571) are landed and carried, not yet Live on the in-place checkout (it waits on the Green tip, 2 behind `origin/master`), so phases 39 and 46 stay open. Along the way: a Lead hand-over at its second compaction (20:21, session 1d8c3068 to 17abbe2d), an Engine catch-up onto `da77e7f` (drain 0 min), and p39-13 plan-blocked twice, approved on its second automatic retry. Fable's monthly limit was spent all run, so every Fable step fell back to Opus. The post-rollout re-time of the two Suite budgets is filed as [[thread-skill-re-time-the-macs-suite-budgets-after-p64]] (read on or after 2026-12-17).
 
@@ -1338,6 +1340,12 @@ scheduled 2026-07-15.
 
 ## Resume instructions
 
+**From 2026-12-12 (the rollout's completion):** [[thread-skill-rollout-2026-12-11]] is complete and archived. The 10 December block below still stands.
+1. **Next:** on or after 2026-12-17, [[thread-skill-re-time-the-macs-suite-budgets-after-p64]] (unchanged).
+2. p66-1, p66-2, p66-3 and p66-6 are carried: once master's full suite runs green and the in-place checkout reaches the Green tip, they read Live and prove closes them. Watch master's next full-suite run: `tests/land-carrier.test.sh` read red once at `264a3fe`, unconfirmed.
+3. [[chorus-followup-the-room-prompt-says-what-a-resume-replays]] is filed, not started (Chorus); [[thread-skill-followup-refresh-the-room-stop-resume-fixture]] depends on it.
+4. `/thread:reflect [[thread-skill-rollout-2026-12-11]]` reads how it ran (the weekly Reflection reads it anyway).
+
 **From 2026-12-10 (the rollout's completion):** [[thread-skill-rollout-2026-12-09]] is complete and archived. This supersedes step 1 of the 9 December block below; its steps 2 and 3 still stand.
 1. **Next:** on or after 2026-12-17, [[thread-skill-re-time-the-macs-suite-budgets-after-p64]] re-times the integration tier (300 s) and the full suite (1,200 s) over the week's verifies; a budget still broken is a new suite audit.
 2. p46-9 and p39-13 are carried: once the in-place checkout reaches the Green tip they read Live, and prove (or the daily sweep's PHASE CLOSE) closes them and then phases 39 and 46.
@@ -1460,6 +1468,7 @@ scheduled 2026-07-15.
 
 ## Session log
 
+- 2026-12-12 (close, rollout lead after three hand-overs): led [[thread-skill-rollout-2026-12-11]] to the end, 14 of 14 (#574 to #587); completion verify green at `ad84f78`; p65 closed; archived; both post-rollout follow-ups filed; master's full suite not green since p66-1, so the Green tip holds at `89478e4`.
 - 2026-12-10 (close, rollout lead after the hand-over): led [[thread-skill-rollout-2026-12-09]] to the end, 10 of 10 (#561, #563 to #571); Engine catch-up onto `da77e7f`; p39-13's two automatic retries; completion verify green at `ec215c6`; p64 closed; archived; the re-time follow-on filed.
 - 2026-12-09 (close, the orient of 7 to 9 Dec): Phase 63 written and its rollout landed; four hand sessions handed off and closed; Phase 64 plus p39-13 and p46-9 scheduled as [[thread-skill-rollout-2026-12-09]] and handed to a fresh lead after Lachy ruled p64-8 and confirmed all ten; two `surfaces:` lines added to other projects' chain notes on his approval; the stale plugin record removed.
 - 2026-12-07 (close, rollout lead): led [[thread-skill-rollout-2026-12-07]] start to finish, 7 of 7 (#552 to #558) in 6 h 22 m, all green on first Integration; completion verify green at `45c7be8`; archived; the p63-1 hand-back filed.
