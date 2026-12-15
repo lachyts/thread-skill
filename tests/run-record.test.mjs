@@ -1408,7 +1408,7 @@ print(json.dumps(out))`, { env: EV(home), args: [JSON.stringify([
   assert.ok(!fs.existsSync(ev(path.join(home, 'other'))), 'check never creates the events dir')
 })
 
-test('the tuning keys are rollout-settings.py\'s TUNING_KEYS, and RESERVED holds all seven record files', (t) => {
+test('the tuning keys are rollout-settings.py\'s TUNING_KEYS, and RESERVED holds all eight record files', (t) => {
   const home = tmpHome(t)
   const rs = path.join(root, 'skills', '_shared', 'scripts', 'rollout-settings.py')
   const r = api(home, `
@@ -1419,7 +1419,7 @@ print(json.dumps([list(m.TUNING_KEYS), list(rs.TUNING_KEYS), list(rs.KEYS), list
   assert.deepEqual(mine, theirs)
   assert.deepEqual(mine, [...four, 'capacity_max', 'weight_mem_gb', 'weight_cores', 'overtime_runs'],
     'p53-5: the four a note stamps, then capacity_max and the Weights; p39-14: then overtime_runs')
-  assert.deepEqual(reserved, ['reviews', 'tunings', 'reflections', 'grades', 'overlaps', 'master-runs', 'machine'])
+  assert.deepEqual(reserved, ['reviews', 'tunings', 'reflections', 'grades', 'overlaps', 'master-runs', 'machine', 'cleared'])
   assert.equal(gradeLog, 'grades')
 })
 
@@ -2107,6 +2107,43 @@ test('machine-sleep (p57-4) lands in machine.jsonl alone, with no rollout or tas
   }
   assert.deepEqual(listing(ev(home)), ['machine.jsonl'], 'nothing refused was written')
   assert.equal(lines(path.join(ev(home), 'machine.jsonl')).length, 2)
+})
+
+// p71-4 (ADR 0090 § p71-4): Cleared for you, the Stops pass's ledger, in cleared.jsonl alone with no rollout or task.
+// A closing line carries did and undo; a began carries its `of` and neither; undoes, markedKey and stage hold their forms.
+test('cleared (p71-4) lands in cleared.jsonl alone; a closing line needs did and undo, a began its of; cleared is reserved', (t) => {
+  const home = tmpHome(t)
+  const BASE = { act: 'signed', source: 'gate', key: 'abcdef012345', home: 't-gate', why: 'his ruling answers it' }
+  const CLOSE = { ...BASE, did: 'signed it', undo: 'python3 -B rr sign-ruling --task t-gate --unsign', stage: 'run' }
+  const OVER = { act: 'overturned', source: 'gate', key: 'abcdef012345', home: 't-gate', why: 'his words', did: 'undid it',
+    undo: 'none: his own act', undoes: 'signed', markedKey: '0123456789ab' }
+  const emit = (f) => emitOk(home, ['--kind', 'cleared', '--json', JSON.stringify(f)], { env: EV(home) })
+  emit({ ...BASE, act: 'began', of: 'signed', stage: 'run' })
+  emit(CLOSE)
+  emit({ ...OVER, act: 'began', of: 'overturned', did: undefined, undo: undefined })
+  emit(OVER)
+  emitOk(home, ['--rollout', 'r', '--task', 't', '--kind', 'gate-signed', '--json',
+    JSON.stringify({ standing: false, gates: 1, by: 'stops-pass' })], { env: EV(home) })
+  assert.deepEqual(listing(ev(home)), ['cleared.jsonl', 'r.jsonl'])
+  assert.deepEqual(lines(path.join(ev(home), 'cleared.jsonl')).map((l) => [l.kind, l.rollout, l.task, l.act, l.of, l.undo != null]),
+    [['cleared', null, null, 'began', 'signed', false], ['cleared', null, null, 'signed', undefined, true],
+      ['cleared', null, null, 'began', 'overturned', false], ['cleared', null, null, 'overturned', undefined, true]])
+  assert.equal(lines(path.join(ev(home), 'r.jsonl'))[0].by, 'stops-pass')
+  const J = (f) => ['--kind', 'cleared', '--json', JSON.stringify(f)]
+  for (const [name, args] of [['a rollout', ['--rollout', 'r', ...J(CLOSE)]], ['a task', ['--task', 't', ...J(CLOSE)]],
+    ['a closing line with no undo', J({ ...CLOSE, undo: undefined })], ['a closing line with no did', J({ ...CLOSE, did: undefined })],
+    ['a began with its undo', J({ ...BASE, act: 'began', of: 'signed', undo: 'x' })], ['a began with no of', J({ ...BASE, act: 'began' })],
+    ['a closing line with an of', J({ ...CLOSE, of: 'signed' })], ['undoes outside its enum', J({ ...OVER, undoes: 'left' })],
+    ['undoes on a signed line', J({ ...CLOSE, undoes: 'signed' })], ['an overturned line with no undoes', J({ ...OVER, undoes: undefined })],
+    ['markedKey not 12-hex', J({ ...OVER, markedKey: 'xyz' })], ['stage outside run|integration', J({ ...CLOSE, stage: 'lane' })],
+    ['a key not 12-hex', J({ ...CLOSE, key: 'abc' })], ['an act outside its enum', J({ ...CLOSE, act: 'dropped' })],
+    ['cleared as a rollout', ['--rollout', 'cleared', '--kind', 'resumed']],
+    ['a gate-signed by someone else', ['--rollout', 'r', '--task', 't', '--kind', 'gate-signed', '--json', JSON.stringify({ standing: false, gates: 1, by: 'agent' })]]]) {
+    const r = cli(home, ['emit', ...args], { env: EV(home) })
+    assert.equal(r.status, 2, `${name}: ${r.stderr}`)
+  }
+  assert.equal(lines(path.join(ev(home), 'cleared.jsonl')).length, 4, 'nothing refused was written')
+  assert.equal(lines(path.join(ev(home), 'r.jsonl')).length, 1)
 })
 
 // p46-2 (ADR 0079 decision 8): one role-call line per role per journal segment, keyed by (runId, startTime, role).

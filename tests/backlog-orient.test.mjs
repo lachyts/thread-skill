@@ -73,6 +73,7 @@ write(path.join(V, 'Work', 'Tasks', 't-bom.md'),
   '\ufeff---\r\ntags:\r\n  - task\r\nstatus: open\r\nprojects: ["[[Anim]]"]\r\n---\r\n\r\n# t-bom\r\n\r\n## Notes\r\n\r\nCRLF.\r\n')
 T('t-orient-park', task('parked', '["[[Website]]"]', '\nparked-by: backlog-orient 2026-11-01'))
 T('t-held-park', task('parked', '["[[Website]]"]'))
+T('t-pass-park', task('parked', '["[[Website]]"]', '\nparked-by: stops-pass 2026-12-16'))   // p71-4: the Stops pass's park
 T('t-in-progress', task('in_progress', '["[[Website]]"]'))
 T('t-thread', 'tags:\n  - task\n  - thread\nstatus: open\nprojects: ["[[Website]]"]')
 T('t-decisions', 'tags:\n  - task\n  - decisions\nstatus: open\nprojects: ["[[Website]]"]')
@@ -95,7 +96,7 @@ write(path.join(V, 'Work', 'Tasks', 'Archive', 'Rollouts', 'website-rollout-2026
   fm('tags:\n  - task\n  - rollout\nstatus: done\nprojects: ["[[Website]]"]', '\n## Queue\n\nNothing linked here.\n'))
 
 const MEMBERS = ['gate-one', 'gate-two', 'm-a', 'm-b', 'm-c', 't-area', 't-bare', 't-block', 't-bom', 't-decisions', 't-deep',
-  't-held-park', 't-inline', 't-notask', 't-orient-park', 't-record-link', 't-scalar', 't-thread', 't-unparseable']
+  't-held-park', 't-inline', 't-notask', 't-orient-park', 't-pass-park', 't-record-link', 't-scalar', 't-thread', 't-unparseable']
 
 // ---- running it ----------------------------------------------------------------------------------------------------
 let copies = 0
@@ -167,6 +168,7 @@ test('(a) sweep reads exactly the Backlog, every row field, projects[] and exclu
   assert.equal(rows['t-orient-park'].park, 'orient')
   assert.equal(rows['t-orient-park'].parkedBy, 'backlog-orient 2026-11-01')
   assert.equal(rows['t-held-park'].park, 'held')
+  assert.equal(rows['t-pass-park'].park, 'held', 'p71-4: a Stops pass park (parked-by: stops-pass) is a held park')
   assert.equal(rows['t-inline'].park, null)
   assert.equal(rows['t-thread'].frozen, 'thread')
   assert.equal(rows['t-decisions'].frozen, 'decisions')
@@ -367,6 +369,7 @@ test('(c) reopen opens an orient park and drops parked-by; it refuses a held par
   assert.equal(read(tf(c, 't-orient-park')), old.replace('status: parked\n', 'status: open\n').replace('parked-by: backlog-orient 2026-11-01\n', '')
     .replace('Captured for the fixture.\n', `Captured for the fixture.\n- ${D} reopened by the Backlog orient: joins batch 1, [[website-rollout-2026-11-06]]\n`))
   refused(c, ['reopen', '--task', 't-held-park', '--batch', 'b'], /held park/)
+  refused(c, ['reopen', '--task', 't-pass-park', '--batch', 'b'], /held park/)
   refused(c, ['reopen', '--task', 't-inline', '--batch', 'b'], /not parked/)
   refused(c, ['reopen', '--task', 't-area', '--batch', ' '], /--batch is empty/)
   for (const [slug, re] of SHARED) refused(c, ['reopen', '--task', slug, '--batch', 'b'], re)

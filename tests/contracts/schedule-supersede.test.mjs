@@ -409,7 +409,7 @@ function checkJoin(t) {
   if (!refusal.includes('every verb but `status`, `fold-journals`, `moving`, `join`, `prove` and `felt-check`') || !refusal.includes('`join` (ADR 0078 d6) is run by a newer') ||
     !cross.includes("Schedule's `join` (ADR 0078 d6)") || !cross.includes('joined <YYYY-MM-DD>')) fails.push('snapshot-doc')
   const exempt = (t.rr.match(/^GUARD_EXEMPT = \(([^)]*)\)/m) ?? [])[1] ?? ''
-  const comment = collapse(t.rr.slice(Math.max(0, t.rr.indexOf('# The six verbs any root runs')), t.rr.indexOf('GUARD_EXEMPT = (')))
+  const comment = collapse(t.rr.slice(Math.max(0, t.rr.indexOf('# The eight verbs any root runs')), t.rr.indexOf('GUARD_EXEMPT = (')))
   if (!exempt.includes('"join"') || !comment.includes('change only by migration')) fails.push('guard')
   if (!t.template.includes('`joined <YYYY-MM-DD>` (`joined <YYYY-MM-DD>, solo` for a Solo task)')) fails.push('mode')
   return fails
@@ -427,7 +427,7 @@ const JOIN_CONTROLS = [
   ['regenerate-note', 'schedule', '--regenerate not applied: [[<rollout>]] is running, so this run joined it', 'the flag was ignored'],
   ['callers', 'backlog', 'At `join <X>`', 'At a running rollout'],
   ['snapshot-doc', 'snapshot', 'every verb but `status`, `fold-journals`, `moving`, `join`, `prove` and `felt-check`', 'every verb but `status`, `fold-journals`, `moving`, `prove` and `felt-check`'],
-  ['guard', 'rr', 'GUARD_EXEMPT = ("status", "fold-journals", "moving", "join", "prove", "felt-check")', 'GUARD_EXEMPT = ("status", "fold-journals", "moving", "prove", "felt-check")'],
+  ['guard', 'rr', 'GUARD_EXEMPT = ("status", "fold-journals", "moving", "join", "prove", "felt-check", "stops-record", "sign-ruling")', 'GUARD_EXEMPT = ("status", "fold-journals", "moving", "prove", "felt-check", "stops-record", "sign-ruling")'],
   ['mode', 'template', '`joined <YYYY-MM-DD>` (`joined <YYYY-MM-DD>, solo` for a Solo task)', '`added`'],
 ]
 for (const [rule, key, from, to] of JOIN_CONTROLS) {

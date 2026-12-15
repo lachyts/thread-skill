@@ -290,10 +290,11 @@ test('a chain set-aside\'s act counts through the minute of the Leg-log pick-up 
   // A Leg-log stamp is a minute floor and a record act is ms, so a sign-off 20 s into the minute its re-claim is
   // stamped in came first (legs.md: approve-gates, then the claim): it moved the task, not the claim. An act a full
   // minute after the pick-up came after it, so the pick-up moved the task with no act before it. p60-2: Chorus's
-  // Upkeep signing for him (by=upkeep) moves the task as `gate-signed (upkeep)`, and is no ask of his.
+  // Upkeep signing for him (by=upkeep) moves the task as `gate-signed (upkeep)`, and is no ask of his. p71-4: a Stops
+  // pass's signing (by=stops-pass) moves it as `gate-signed (stops-pass)`, no ask of his either.
   const h = setup(t)
-  for (const s of ['g1', 'g2', 'g3']) chainTask(h, 'chain-c', s)
-  serialNote(h, 'chain-c', ['g1', 'g2', 'g3'], [
+  for (const s of ['g1', 'g2', 'g3', 'g4']) chainTask(h, 'chain-c', s)
+  serialNote(h, 'chain-c', ['g1', 'g2', 'g3', 'g4'], [
     `- ${CAT('10:00')} Leg 1 began: leg-1 session s1 in cc-demo from /work`,
     `- ${CAT('10:01')} Leg 1 claimed [[g1]]`, `- ${CAT('10:02')} Leg 1 set aside [[g1]] (gate-pending): a spend gate`,
     `- ${CAT('10:03')} Leg 1 claimed [[g1]]`, `- ${CAT('10:10')} Leg 1 done [[g1]] (verify pass)`,
@@ -301,17 +302,22 @@ test('a chain set-aside\'s act counts through the minute of the Leg-log pick-up 
     `- ${CAT('10:13')} Leg 1 claimed [[g2]]`, `- ${CAT('10:20')} Leg 1 done [[g2]] (verify pass)`,
     `- ${CAT('10:21')} Leg 1 claimed [[g3]]`, `- ${CAT('10:22')} Leg 1 set aside [[g3]] (gate-pending): an irreversible gate`,
     `- ${CAT('10:23')} Leg 1 claimed [[g3]]`, `- ${CAT('10:30')} Leg 1 done [[g3]] (verify pass)`,
+    `- ${CAT('10:31')} Leg 1 claimed [[g4]]`, `- ${CAT('10:32')} Leg 1 set aside [[g4]] (gate-pending): an irreversible gate`,
+    `- ${CAT('10:33')} Leg 1 claimed [[g4]]`, `- ${CAT('10:40')} Leg 1 done [[g4]] (verify pass)`,
   ])
   const at = (hms) => new Date(`2026-10-12T${hms}+11:00`).toISOString()
   emitAll(h, 'chain-c', [[at('10:03:20'), 'gate-signed', 'g1', { standing: true, gates: 1 }],
     [at('10:14:05'), 'gate-signed', 'g2', { standing: true, gates: 1 }],
-    [at('10:23:20'), 'gate-signed', 'g3', { standing: false, gates: 1, by: 'upkeep' }]])
+    [at('10:23:20'), 'gate-signed', 'g3', { standing: false, gates: 1, by: 'upkeep' }],
+    [at('10:33:20'), 'gate-signed', 'g4', { standing: false, gates: 1, by: 'stops-pass' }]])
   const c = entryOf(span(h, [], { since: KSINCE, until: KUNTIL }), 'chain-c')
   const asides = Object.fromEntries(c.friction.filter((x) => x.kind === 'set-aside').map((x) => [x.task, x]))
   assert.deepEqual([asides.g1.movedBy, asides.g1.mover], ['gate-signed (standing)', null])
   assert.deepEqual([asides.g2.movedBy, asides.g2.mover], ['unrecorded', { kind: 'claimed', at: CZ('10:13'), leg: 1 }])
   assert.deepEqual([asides.g3.movedBy, asides.g3.mover], ['gate-signed (upkeep)', null])
   assert.deepEqual(c.friction.filter((x) => x.kind === 'ask' && x.task === 'g3'), [], 'Upkeep\'s signing is no ask of his')
+  assert.deepEqual([asides.g4.movedBy, asides.g4.mover], ['gate-signed (stops-pass)', null])
+  assert.deepEqual(c.friction.filter((x) => x.kind === 'ask' && x.task === 'g4'), [], 'a Stops pass\'s signing is no ask of his')
 })
 
 test('a chain\'s named wait reads stage wait and moves on as wait-landed, never unrecorded; one set aside before since is absent', (t) => {
