@@ -598,7 +598,7 @@ a reading needs it (part 1), with no git and no bytecode.
      part 5's LOGIN_WORD_RE reads one), `price`, `prices` and `pricing` (a pricing page's copy is a
      publish).
    - The replay (16 Dec 2026): every `irreversible:` line of the vault's tasks (`grep -rh --include='*.md' -E
-     '^\s*(>\s*)*[-*+]\s+irreversible:'` over Work/Tasks), its list marker and suffix stripped, `sort -u`: 29 lines.
+     '^\\s*(>\\s*)*[-*+]\\s+irreversible:'` over Work/Tasks), its list marker and suffix stripped, `sort -u`: 29 lines.
      Two read a class (the Stripe checkout leg's `Money path` line, payment; the staging Supabase user's `signup`,
      sign-in) and 27 read None: 16 Webflow and animately.co live publishes, 2 optimizer releases, 2 branch deletes, a
      scratch GitHub repo, an audio-archive push, a Chorus live-state move, 2 Mac restarts and 2 skill-description
