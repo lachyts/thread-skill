@@ -592,7 +592,33 @@ reshuffle's R5.2 use the same words):
   `SPEED_HOLD_ENGINE` line. join and apply write either only when the rollout's engine has it
   (engine-snapshot.md § Cross-version state); the line forms change only by migration.
 
+## Stops pass
+
+A task note's (else its rollout note's) `## Stops pass` section holds the Stops pass's entries (p71-4, ADR 0090
+§ p71-4 and § p71-3 d5), one per act on one stop, oldest first:
+
+`- <stamp> <act> (<source> <key>): <reason>`
+
+`<stamp>` is `_stamp(now)` (local, to the minute); `<source>` the needs-you item's source (`gate`, `set-aside`,
+`left-out`, `take-out`, `hold`, `hand-over`, `hold-cycle`, or `broken-wait` for a queued row whose dependency never
+lands); `<key>` the sha12 of the source and the item's text joined by a newline (`_pass_mark_key`); `<reason>` one
+line, folded (a `his` entry's is its proposal: `<pick>. What: <...>. Goal: <...>. Options: <...>.`). The acts are
+`rerouted`, `waits`, `set-aside`, `signed`, `answered`, `parked`, `his`, `left` and `overturned`. The latest entry per
+(source, key) decides, and only a `his` entry marks the stop his (`_pass_marks`, its one reader): an undo writes an
+`overturned` entry and then, with the same stamp in the same save, a `his` entry for the stop it puts back, its
+proposal `You overturned the Stops pass's <act> of <date>: <his words>`.
+
+The section's one writer is the Stops pass's recording helper (`reconcile-rollout.py`'s `_stops_act`, through
+`stops-record`, `sign-ruling` and `leg.py wait-on`, and `_stops_finish`, which writes a two-process act's entry); no
+agent writes it by hand. A task the pass parks reads `status: parked` then `parked-by: stops-pass <YYYY-MM-DD>`: a held
+park (ADR 0071 d2), which the Backlog orient freezes and only an orient with him reopens.
+
 ## Readers
+
+- § Stops pass's readers: `skills/_shared/scripts/unfinished-rollout.py` (`needs-you`'s `apply_marks` through
+  reconcile-rollout.py's `_pass_marks`, loaded; `stops`) and reconcile-rollout.py's recording verbs, which read the
+  entries back for their post-conditions (`_stops_has_entry`); `skills/_shared/scripts/backlog-orient.py` reads
+  `parked-by: stops-pass` as a held park.
 
 - § Felt check's readers: `skills/execute/scripts/reconcile-rollout.py` (`reconcile`'s stamp and open line,
   `mark-started`'s line, `felt-check`, `_felt_state`, `_felt_due`, `_felt_checks`, and `prove`'s hold in `_prove_judge`)

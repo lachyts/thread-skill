@@ -263,8 +263,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   takes, **obsolete** it (`status: dropped` once it stops being true, never for size;
   not the phase **retire**, which empties an unstarted phase), **re-home** it onto
   the area's sub-project, or mark it **wait** (answered, but its rollout already
-  runs). A **held park** is any park without `parked-by: backlog-orient` (his own, or
-  older than ADR 0071): frozen, never reopened, scheduled, obsoleted or parked again.
+  runs). A **held park** is any park without `parked-by: backlog-orient` (his own,
+  older than ADR 0071, or `parked-by: stops-pass`, the **Stops pass**'s park of an
+  obsolete task): frozen, never reopened, scheduled, obsoleted or parked again.
 - **Declared check** — a command a project names for orient to run in its
   audit. It prints what is new since its own record, and the record moves on
   only once Lachy has passed those items at the gate, so it says what he has
@@ -1884,10 +1885,30 @@ through time, from attention to merged PRs. Terms only — no implementation.
   (`since`, read from the stop's own standing line, else its block's
   stamp, else null, never a guess) and why, in one fixed plain sentence
   that copies no gate text or reason (`why`). A Stops pass's `his` mark on
-  the stop's note (`## Stops pass`, which p71-4 writes) makes it his with
-  its `proposal`, until the stop clears and comes back: a mark written
-  before the stop's `since` no longer stands.
+  the stop's note (`## Stops pass`, written only by the **Stops pass**'s
+  recording verbs: `stops-record`, `sign-ruling` and `leg.py wait-on`) makes
+  it his with its `proposal`, until the stop clears and comes back: a mark
+  written before the stop's `since` no longer stands.
   _Avoid_: pending question, ask item, open question.
+- **Stops pass** — the unattended run that tries to clear every `system`
+  **Needs-you item** before it is his (p71-4, ADR 0090 § p71-4):
+  `/thread:repair --stops`, its rules in `skills/repair/stops.md`. For each
+  stop, the first of five rules that fits: its work cannot run where it was
+  put (rerouted), it waits on other work (a named wait), a ruling of his
+  already answers it (a gate signed or a question answered, the ruling
+  quoted with where it is written), it is obsolete (parked), else it is
+  marked his with a proposal. It never signs a gate a rollback cannot undo,
+  never acts on a held stop (a paused rollout, an open Leg, a lead
+  working), asks nothing and notifies nobody. The Stage starts it once a
+  day. _Avoid_: auto-clear, triage pass.
+- **Cleared for you** — the Stops pass's ledger
+  (`~/.local/state/thread/events/cleared.jsonl`, run_record.py's `cleared`):
+  one pair of lines per act, a `began` before the act's first note write and
+  a closing line after, with what was done, why, the ruling quoted where one
+  was applied, and how to undo it (`undo`: a command repair runs on his
+  word, or a `none:` sentence). `unfinished-rollout.py cleared --since`
+  prints the closing lines in its window, for the orient and the Stage.
+  _Avoid_: cleared log, pass log.
 - **Agent-fixable block** — a block a re-dispatched agent can resolve alone.
   The live lead re-enters these itself through `reconcile-rollout.py
   auto-retry`, up to `auto_retries` times (default 2; an infra block after a

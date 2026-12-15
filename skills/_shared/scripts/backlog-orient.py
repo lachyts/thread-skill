@@ -77,7 +77,8 @@ or the stem it resolves to, casefolded, starts with a `backlog_excludes:` name (
 Pulse's EXCLUDED_PROJECT_PREFIX: `["[[GifLab]]"]` reads `giflab`).
 
 A row carries `park`: `orient` for a park whose `parked-by:` reads `backlog-orient …`, `held` for any other park (his
-own, or one made before ADR 0071: frozen, never reopened, scheduled, obsoleted or parked again); `areaOnly` (every
+own, one made before ADR 0071, or the Stops pass's `parked-by: stops-pass …`, p71-4: frozen, never reopened, scheduled,
+obsoleted or parked again); `areaOnly` (every
 member project it names is the area note itself); `inFlight` (estate-scan.py's in_flight over link_live, vault-grammar
 § In flight); `frozen`: `thread`, `decisions`, `not a task`, `unparseable:<why>` (next-action.py's Note.why: mend it,
 then sweep again), `needs you` (a task taken out three or more times, `taken_out_next: you`: his needs-you list holds

@@ -89,6 +89,9 @@ check, is another thing).
      wider, as attributes and up to until: a landed task's Hands-off acts and its tokens over its whole life, a task's
      arm and exclusion from its stamp and every role-call line of it, a plan task's side and model, the plans'
      `toDate`, and the earlier `review-arms` lines;
+   - Cleared for you (unfinished-rollout.py's `cleared`, p71-4) holds only closing lines whose `ts` is in [since, until],
+     never a `began`; `stops` reads the whole ledger as attributes (each stop's `last`, `owed[]`, `unrecorded[]`), and
+     score.py's `human_act` reads it whole for the `answered` lines that name a Run-record `answer-recorded` line;
    - the live gap (reconcile-rollout.py's `live-gap`, ADR 0089 d9) holds only its push runs to the rollout's time, from its
      earliest linked `started:` to now, each workflow by its newest run; an open landing PR is listed whatever its age.
    A reader that reads wider says so in its docstring, the one copy of its rule, and is named here.

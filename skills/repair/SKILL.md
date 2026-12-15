@@ -49,7 +49,9 @@ Reads/writes `~/repos/obsidian/Work/Tasks/`, makes `gh`/`git` calls against the 
 note under `Work/Tasks/` (Archive included) and the Project root's git, read-only and never fetched. Merges only
 ever happen through execute's merge step (`merge-task.sh`). On a serial chain (§ 7) it runs `leg.py status`
 (read-only), `leg.py restarted` and, on Lachy's word, `leg.py clear-halt`. These are the only Leg-log writes it makes,
-under leg.py's lock. On a `chain copy missing` restart blocker, or a never-begun note's missing `chain_copies:`, it also
+under leg.py's lock. Under `--stops` (`stops.md`) it also runs `leg.py wait-on`, the Stops pass's no-Leg door, whose
+`set aside` line is that pass's Leg-log write, and `reconcile-rollout.py stops-record` and `sign-ruling`, which write
+each stop's `## Stops pass` entry and its Cleared for you lines (`~/.local/state/thread/events/cleared.jsonl`). On a `chain copy missing` restart blocker, or a never-begun note's missing `chain_copies:`, it also
 runs `leg.py copies`, which remakes the Chain copy (or makes them) and writes at most the note's `chain_copies:` (ADR
 0067 d2, ADR 0075 d4). On the Chorus Stage its restart is
 `leg.py restarted --listed`, which lists the chain on the Waiting list (stamping `start: unattended`) instead of starting it (ADR 0076
@@ -65,9 +67,16 @@ also sends the Chorus Stage's `message_companion` with `want: archive` (§ 7's *
 repair [[giflab-rollout]]            # natural language — same thing
 fix this rollout                     # resolves to the rollout in context
 undo the close of [[task]]           # § 1's Undo an automatic close, on Lachy's word (ADR 0086)
+/thread:repair --stops               # the Stops pass: clear the stops that are not his, across every rollout (p71-4)
 ```
 
 ## Skill flow
+
+**Under `--stops`.** `/thread:repair --stops` names no rollout: it is the Stops pass (p71-4, ADR 0090 § p71-4), and
+`${CLAUDE_PLUGIN_ROOT}/skills/repair/stops.md` holds its only copy of the rules. Read it as a file and follow it from
+S0, instead of § 1 to § 7: it runs with nobody watching and asks nothing, so none of this file's questions, its status
+scan or its hand-off to execute runs under it. Its writes are the eight commands its S0 lists, and its undo lines are
+his, run only by § 3's *Overturning a Cleared-for-you line*.
 
 ### 1. Diagnose
 
@@ -799,6 +808,16 @@ change left it, and closes the row; a live setting that drifted since (exit 3) i
 written. `dismiss` is his decision to keep the change: the row closes, and the Run record keeps its line. Neither
 re-enters a task, so 3i runs for a done or archived rollout's row too.
 
+**Overturning a Cleared-for-you line (p71-4).** On Lachy's word only ("undo what the Stops pass did to [[task]]"), read
+the line with `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py cleared --since <its date>`
+and run its `undo` as written, with his words, in single quotes, in place of `"<his words>"`. A value that starts
+`none:` is never run: read him its sentence instead (an answer handed back, a broken wait's set-aside and a signature
+made at Integration have no undo verb). A repeat of an undo prints `[no-change]` and writes nothing, and an undo cut
+before its line is finished by its own re-run. `sign-ruling --unsign` runs under his own stamped pause or a sign-off
+pause, which § 1's *Pause, drained or stamped* allows, since it leaves the reinstate less to restart; it never runs
+under a drain, a catch-up or a hand-over, and refuses them with its own line. Each undo leaves the stop his, marked
+with his words, so the next Stops pass leaves it to him.
+
 ### 4. Hand back: re-enter at the stage it stopped
 
 Repair hands back only on Lachy's answer (§ 3b), this run's or one recorded for the task's current block (§ 3b's
@@ -1264,16 +1283,18 @@ instead (the defer prints `it reads empty; drop it`), and § 1's `empty` Stop dr
   `list_sessions`, `create_thread` and `message_companion` (`want: archive` only, § 7's **A chain repair drops**). Never `leg.py begin`, `claim`, `done`, `close`, `set-aside`, `smoke`,
   `file-fix`, `handed`, `file-followup` or `land`; no Workflow, `next`, `resume` or hand-off loop; no hand edit of the Leg log
   or the frontmatter, and no `## Notes` line; and never take over a session `list_sessions` shows present, without
-  his word.
+  his word. Under `--stops` alone the Stops pass also runs `leg.py wait-on` (`stops.md`), its no-Leg door: with no Leg
+  open, under leg.py's lock, and its `--withdraw` form only on his word.
 - **Don't loop.** One hand-back per task per run (§ 4's Leash); then surface and let the user decide.
 - **Don't run repair under the built-in `/loop` (and never suggest it).** Repair is input-gated by design: it
   asks the user decisions no agent can make, so an unattended loop would either hang on the question or
   steamroll it. Unattended driving belongs to execute (§8: the Stop-hook driver + heartbeat cron) and status
   (read-only sweeps); repair stays a hands-on verb.
+  `--stops` is the one unattended mode, and the Chorus Stage starts it once a day, never `/loop`.
 
 ## Steps that need no ask
 
 The reads and read-only commands this skill runs (the `/thread:status` scan, `leg.py status`, `gh pr view` and
 `list_sessions`), and a re-run of one that died on a network error, are taken on your own: none of them writes
-anything. Only the *yours* questions this skill names reach Lachy
+anything. Under `--stops` every step is taken on your own: the pass asks nothing (`stops.md` S0). Only the *yours* questions this skill names reach Lachy
 (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 1).

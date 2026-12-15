@@ -74,13 +74,13 @@ the newest prove available reads every rollout's notes, whatever its engine (ADR
 The guarded scripts refuse a wrong root: exit 2, nothing written, and one stderr line starting `engine-snapshot:` that
 names the root to re-run from. They are:
 
-- `reconcile-rollout.py`, every verb but `status`, `fold-journals`, `moving`, `join`, `prove` and `felt-check` (and `triggers`,
-  which names no note): it asks about the note `--rollout` (carry:
+- `reconcile-rollout.py`, every verb but `status`, `fold-journals`, `moving`, `join`, `prove` and `felt-check`, and the
+  Stops pass's `stops-record` and `sign-ruling` (and `triggers`, which names no note): it asks about the note `--rollout` (carry:
   `--from`) names, which `lane-hold` and `lane-ack` always take, and the rollout each `--tasks` slug's note (and, for
   `reconcile`, each result row's) names in its `rollout:`, so a task-keyed verb with `--rollout` left off (`reconcile`,
   `hand-back`, `mark-started`, `mark-integrating`, `origin-wait`, `mark-done`, `log-integration`, `bind-run`, `free-lane`, `hold`,
   `defer`, `approve-gates`) is guarded too;
-- `git-env-canary.py`, `step-boundary.py begin` and `end`, `leg.py` but `status`, `close-score.py`,
+- `git-env-canary.py`, `step-boundary.py begin` and `end`, `leg.py` but `status` and `wait-on`, `close-score.py`,
   `lead-integrate.py prepare`, `set-aside` and `call` (both forms), `merge-settings.py` but `rows` (ADR 0080: `free`, `restore` and
   `dismiss`, on the rollout the task note names), and `merge-task.sh` through `guard-pr`.
 
@@ -97,7 +97,15 @@ so it works across versions by design, like `fold-journals` (ADR 0078 d1; vault-
 `reconcile-rollout.py triggers` names no note (no `--rollout`, no `--tasks`), so the guard finds nothing to ask about
 and it runs from any root, unguarded: `due` writes nothing and `fire` writes only the `fired:` of the one `when:` entry
 it ran; `step-boundary.py stands`, `leg.py status`, and `lead-integrate.py inputs` and `plan` only read; and
-`lead-integrate.py verify`, `push` and `undo` follow a guarded `prepare` in one flow.
+`lead-integrate.py verify`, `push` and `undo` follow a guarded `prepare` in one flow. The Stops pass's three writers
+(p71-4, ADR 0090 § p71-4; `skills/repair/stops.md`) run from the live root on every rollout, whatever its snapshot,
+because the pass reads one list across all of them and each writer must read that same list in-process:
+`stops-record` writes a `## Stops pass` entry, which only `_pass_marks` reads (an older engine's note readers skip the
+section), and a park's `status: parked` with `parked-by:`, forms every engine reads; `sign-ruling` writes
+approve-gates' own signature (an `## Approved gates` line, `_sign_route`'s flip, a `## Notes` line, a `gate-signed` and
+a `ready` line), which every engine reads as approve-gates', and its `--unsign` puts back the `## Gate pending` form
+every engine reads; `leg.py wait-on` writes, under the same Leg lock, a row's `blocked-by:`, `status:` and `## Blocker
+diagnosis` run and one Leg-log line in `set aside`'s grammar, which every live snapshot's `parse_log` reads.
 
 An `engine-snapshot:` line, whatever its exit code, means a wrong root, never the script's own failure: re-run the
 same command once from the root it names. An unstamped note, an archived note whose snapshot is gone, and a task
@@ -359,6 +367,21 @@ line, both true at a turn end, so it is not gated. A `stopped` line of cause `lo
 `awaits` are written only by a rollout's own engine (its `record-entry`, its `record-pause` and `clear-pause`), so a
 rollout on an older snapshot writes neither; an older ledger would read the unknown cause as `halt`, flagged, and the
 optional field as any it does not know.
+
+The Stops pass (p71-4) writes only these forms into a rollout on any snapshot, the undo forms included: a task's
+`## Stops pass` entries (`- <stamp> <act> (<source> <key>): <reason>`, vault-grammar § Stops pass; an older engine's
+`needs-you` before p71-3 ignores the section, so a mark of the pass reaches only a p71-3 or later reader);
+`status: parked` with `parked-by: stops-pass <date>` (an older Backlog orient reads any `parked-by:` but its own as a
+held park, so it freezes it too), and its undo's `status: open` with `parked-by:` removed; `sign-ruling`'s
+`## Approved gates` line `(approved <date>, signed by the Stops pass on his ruling)`, which `GATE_ANNOT_RE` reads as
+approve-gates' annotation, its `gates_signed:`, `status:` and `ready:` as `_sign_route` writes them, and its
+`--unsign`'s `## Gate pending` lines, `status: gate-pending` and `gates_signed:` removed; `gate-signed` with
+`by: stops-pass` (an older `score.py` reads it as his sign-off: an older snapshot's score counts the pass's act as his);
+and `wait-on`'s `blocked-by:` entries, `status:` and `## Blocker diagnosis` runs (`Named by the Stops pass:`, `Set aside
+by the Stops pass:`, `Wait withdrawn on his word:`) and its Leg-log `set aside` line. Cleared for you (`cleared.jsonl`,
+run_record.py's `cleared`) is a reserved record file no older engine reads: an older record reader would list it as a
+record with no engine line, as it lists `machine.jsonl`, and the weekly reading, which runs from the newest root,
+reserves it.
 
 The release step (ADR 0089) adds the note keys `release:` and `release_timeout:`, the `## Release log` section, the Run
 record's `release` kind, the `release-red-<rollout>` task with its `release_red_of:` key, and the wait reasons `release in
