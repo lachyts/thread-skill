@@ -49,7 +49,8 @@
 #        worktree (L16a); begin remakes a deleted copy on its branch, exit 4 naming the copy line, and logs the
 #        primary folder (L16b, L16g); begin fast-forwards a clean copy to the primary's default branch, whatever the
 #        primary has checked out, and its controls, landFirst when the chain branch has commits that branch lacks (L16c); claim stamps the copy and the primary bases, done passes a copy commit and refuses one in the
-#        primary, which --revert reverts there, while a hand merge of the chain branch is never stray (L16d; two chains'
+#        primary, which --revert reverts there, while a hand merge of the chain branch is never stray, nor a retire
+#        task's commit another chain's land merge put on master, though a primary commit that chain merged in is (L16d; two chains'
 #        copies in one repo are tests/leg-land.test.sh's L17a); the hand-over, handed --manual and status's restart
 #        open in the copy, with the alias's paste line (a cd-less alias's whole command) or its prose fallback, and a
 #        missing copy blocks the restart (L16f); done's own-checkout rule across two copies (L16h); Complete refuses a
@@ -1276,7 +1277,7 @@ has "$(q 'd["warns"]')" "WARN: $C: not fast-forwarded: $R has no default branch 
 # ════ L16d: claim stamps the copy and the primary; done passes a copy commit and refuses a primary one ═════════════
 cscen l16d
 R="$S/r"; crepo "$R" https://github.com/o/r16d.git; C="$S/chains/r-$RO"; export CWD="$C/sub/l"
-mkro '' $(rows cc-r "$R/sub/l" "\`repo:$R//a.txt\`" t1 t2 t3 t4); for t in t1 t2 t3 t4; do mkt "$t"; done
+mkro '' $(rows cc-r "$R/sub/l" "\`repo:$R//a.txt\`" t1 t2 t3 t4 t5 t6); for t in t1 t2 t3 t4 t5 t6; do mkt "$t"; done
 CWD="$R" leg copies; leg begin --cwd "$C/sub/l"; ok "$rc" 0 "L16d: begin in the copy"
 leg claim --task t1
 ok "$rc|$(fm t1 leg_base)|$(fm t1 leg_primary_base)" "0|[\"$C@$(git -C "$C" rev-parse HEAD)\"]|[\"$R@$(git -C "$R" rev-parse HEAD)\"]" \
@@ -1303,6 +1304,26 @@ leg claim --task t4; ok "$rc" 0 "L16d: claim t4"
 tcommit "$C" t4 e.txt "t4 work"; git -C "$R" merge -q --no-edit "chain/$RO"
 leg set-aside --task t4 --reason "set aside after a hand merge" --revert
 ok "$rc|$(logn "Leg 1 reverted .* in $R\$")|$(logn "Leg 1 reverted .* in $C\$")" "0|1|1" "L16d: control: --revert finds nothing in \$R, only the copy's commit"
+# p67-3: a retire task resolves a retired chain's land conflict in that chain's copy (a merge of master carrying its
+# Task: line), and land --retire's land merge puts it on master, then deletes the branch: never stray, done passes.
+leg claim --task t5; ok "$rc" 0 "L16d: claim t5"
+git -C "$R" worktree add -q -b chain/old "$S/old" master; pcommit "$S/old" o.txt old "the old chain's close-out"
+pcommit "$R" m5.txt m "master moves on"
+git -C "$S/old" merge -q --no-ff -m "🔀 merge master into chain/old" -m "Task: [[t5]]" master
+git -C "$R" merge -q --no-ff -m "🔀 land: merge chain/old into master" chain/old
+git -C "$R" worktree remove "$S/old"; git -C "$R" branch -q -d chain/old
+leg change --task t5; ok "$(q 'd["stray"]')" "[]" "L16d: a retire task's commit another chain's land merge put on master is never stray"
+leg done --task t5 --verify pass --cwd "$C/sub/l"; ok "$rc" 0 "L16d: … and done passes it"
+# Control: the task's commit in the primary, which that chain merged in before its land, stays stray (the land merge's
+# first parent holds it: only its chain side is excused).
+leg claim --task t6; ok "$rc" 0 "L16d: claim t6"
+git -C "$R" worktree add -q -b chain/old2 "$S/old2" master; pcommit "$S/old2" o2.txt old2 "the old2 chain's close-out"
+tcommit "$R" t6 p6.txt "t6 in the primary"
+git -C "$S/old2" merge -q --no-edit master
+git -C "$R" merge -q --no-ff -m "🔀 land: merge chain/old2 into master" chain/old2
+leg done --task t6 --verify pass --cwd "$C/sub/l"
+ok "$rc" 1 "L16d: control: a primary commit a later land merge's chain side reaches is still refused"
+has "$err" "[[t6]] committed in the primary $R, not its chain copy $C" "L16d: control: … as stray"
 unset CWD
 
 # ════ L16f: the hand-over, handed --manual and status's restart open in the copy ═══════════════════════════════════

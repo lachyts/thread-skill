@@ -234,7 +234,9 @@ clear-halt, restarted, copies, land):
       merge brought in is never this checkout's own), those commits' shas in `bare`. `codeWriting` is any trailered
       commit. `stray` is one WARN per commit of
       the task's that went into a Chain copy's primary instead (stray_of: per `leg_primary_base` entry, the trailered
-      commits in `<primary base>..HEAD --not refs/heads/chain/<rollout>`, so a hand merge of the chain is never stray).
+      commits in `<primary base>..HEAD --not refs/heads/chain/<rollout>`, so a hand merge of the chain is never stray,
+      minus each `🔀 land: merge chain/<X> into <d>` merge's chain side, its `<first parent>..<second parent>`
+      (chain_landed), so a retire task's commit in a retired chain's copy that `land --retire` put on d is never stray).
   smoke --task <t> --result pass|fail|not-run [--why <text>]
       Logs `smoke: [[t]] pass|fail|not run[: <why>]` for a chain task (one on begin's smoke list).
   file-fix --target <t> --cause own|chain|outside|drift [--culprit <L>] --evidence <line> [--excerpt <text>]
@@ -2968,15 +2970,39 @@ def change_of(note, slug, only_top=None, done=False):
     return tops
 
 
+def chain_landed(top, base):
+    """The shas a chain's land merge onto d (land_onto, `🔀 land: merge chain/<X> into <d>`) in base..HEAD brought in
+    from its chain's side, `<first parent>..<second parent>` per merge: commits made in a Chain copy, of this chain or
+    another, that its land put on d, so never the primary checkout's own (p67-3: a retire task resolves a retired
+    chain's land conflict in that chain's copy, and `land --retire` lands it, then deletes the branch). A commit made in
+    the primary before the merge is on its first parent and stays out of the set. Empty when the range cannot be read."""
+    r = git(top, "log", "--merges", "--format=%H%x1f%P%x1f%s", f"{base}..HEAD")
+    out = set()
+    if r.returncode != 0:
+        return out
+    for ln in r.stdout.split("\n"):
+        if not ln:
+            continue
+        _sha, parents, subj = (ln.split("\x1f") + ["", ""])[:3]
+        parents = parents.split()
+        if land_onto(subj, parents):
+            out.update((git_out(top, "rev-list", parents[1], "--not", parents[0]) or "").split())
+    return out
+
+
 def stray_of(ctx, note, slug, pairs):
     """[(primary, copy, [(sha, subject, paths)])]: per `leg_primary_base` entry (a Chain copy's claim), the task's
-    `Task:`-trailered commits in `<primary base>..HEAD` that refs/heads/chain/<rollout> does not reach: work that went
-    into the primary checkout instead of its Chain copy (a hand merge of the chain branch is never stray). [] for a task
-    with no `leg_primary_base`."""
+    `Task:`-trailered commits in `<primary base>..HEAD` that refs/heads/chain/<rollout> does not reach and no chain's
+    land merge brought in (chain_landed): work that went into the primary checkout instead of its Chain copy (a hand
+    merge of the chain branch is never stray, nor a retire task's commit its retired chain's land put on d). [] for a
+    task with no `leg_primary_base`."""
     out, ref = [], f"refs/heads/chain/{ctx.slug}"
     for top, pbase in rr._leg_tops(note, "leg_primary_base"):
         excl = [ref] if git(top, "show-ref", "--verify", "-q", ref).returncode == 0 else []
         mine, _bare = commits_for(top, pbase, slug, exclude=excl)
+        if mine:
+            landed = chain_landed(top, pbase)
+            mine = [m for m in mine if m[0] not in landed]
         if mine:
             hit = _pair(pairs, top)
             out.append((top, hit[1] if hit else "its Chain copy", mine))
@@ -3267,8 +3293,9 @@ def scan_covers(top, sha, slug, primary, exclude=()):
     """Whether a scan recorded at sha still covers the task's commits in top. A Chain copy's (primary false) must be at
     its HEAD exactly: every commit in its window is the chain's own, so any later one is unscanned. A primary's (a
     copy's stray) sha is HEAD or an ancestor of it, and commits_for finds above it no commit of the task's
-    own: no `Task: [[slug]]` commit and no untrailered one touching only docs/reviews/ (its review doc). A peer's later
-    commit is not the task's change (ADR 0040). exclude: refs whose commits never count (_chain_excl)."""
+    own: no `Task: [[slug]]` commit and no untrailered one touching only docs/reviews/ (its review doc), neither one a
+    chain's land merge brought in (chain_landed, as stray_of reads). A peer's later commit is not the task's change (ADR
+    0040). exclude: refs whose commits never count (_chain_excl)."""
     head = git_out(top, "rev-parse", "--verify", "HEAD^{commit}")
     if not head or not sha:
         return False
@@ -3277,7 +3304,13 @@ def scan_covers(top, sha, slug, primary, exclude=()):
     if sha != head and not is_ancestor(top, sha, "HEAD"):
         return False
     mine, bare = commits_for(top, sha, slug, exclude=exclude)
-    if mine is None or mine:
+    if mine is None:
+        return False
+    if mine or bare:
+        landed = chain_landed(top, sha)
+        mine = [m for m in mine if m[0] not in landed]
+        bare = [b for b in bare if b[0] not in landed]
+    if mine:
         return False
     return not any(ps and all(p.startswith(REVIEWS) for p in ps) for _sha, _subj, ps in bare)
 
