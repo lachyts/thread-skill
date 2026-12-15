@@ -41,8 +41,8 @@
 #           released (X1) while its set-aside and held rows' stay held (X2, X6, X7: a takes-turns WARN, never a
 #           refusal), and every other chain state, an empty or malformed unlanded cell, holds the whole claim (X3-X5);
 #           the parallel check's 2b reads the same
-#           hold (X8); a resuming chain waits its turn on the chain scheduled on its released place, never the
-#           reverse (X9); a parallel rollout awaiting sign-off or halted on its set-asides releases its root to serial
+#           hold (X8), and a set-aside row never begun holds nothing (X8n, p71-2); a resuming chain waits its turn on
+#           the chain scheduled on its released place, never the reverse (X9); a parallel rollout awaiting sign-off or halted on its set-asides releases its root to serial
 #           chains only (X10, D5); the `hold` verb (X11); a resuming parallel rollout (X12); a chain whose
 #           `surfaces:` reads as any holds only its unlanded rows' cells against a resume (X13); a resuming chain against a
 #           parallel rollout's root: held while a call is in flight, paused or halted included, never by one idle and
@@ -854,7 +854,9 @@ has "$err" "WARN: [[ser]] (Other; never started) also predicts repo:$S, which th
 # Launch folder), its surfaces: the union of the cells' tokens (or $SURF's list lines), each Launch cell from $LFOLD
 # (default /x), a `## Leg log` ($LOG; default Leg 1 began, then closed `chain stuck: 1 set aside`; `-`: no Leg log, never
 # started), $COPIES as one more frontmatter line when set (`chain_copies: []`: the chain works in Chain copies, ADR 0067
-# d2) and one task note per row (its status, rollout:, and leg: 1 when done)
+# d2) and one task note per row (its status, rollout:, and leg: 1 when done; a set-aside status gets
+# `leg_base: ["/x@0000000"]`, a row begun with no record of what stands, which holds its cell (p71-2); NOBASE=1 leaves it
+# off: a row never begun, which holds nothing)
 mkchain() {
   python3 - "$T" "$@" <<'PY'
 import os, re, sys
@@ -869,6 +871,9 @@ for i, r in enumerate(rows, 1):
     lines.append(f"| {i} | [[{t}\\|{t}]] | `cc-x` from `{folder}` | {cell} |")
     fm = [f"status: {st}", f'rollout: "[[{slug}]]"'] + (["leg: 1"] if st == "done" else [])
     fm += [e.replace("\\n", "\n") for e in extra if not e.startswith("@")]
+    if st in ("blocked", "review-blocked", "plan-blocked", "gate-pending") and os.environ.get("NOBASE") != "1" \
+            and not any(e.startswith("leg_base:") for e in extra):
+        fm.append('leg_base: ["/x@0000000"]')
     open(f"{T}/{t}.md", "w").write("---\ntags: [task]\n" + "\n".join(fm) + "\n---\n\n## Notes\n\nbody\n")
 surf = os.environ.get("SURF")
 surf = surf if surf is not None else "\n".join(f'  - "{x}"' for x in toks)
@@ -958,6 +963,16 @@ has "$err" "WARN: [[ca]] (Demo; chain stuck (1 set aside)" "X8: … with the rel
 chk --repo "$R" --project Other
 ok "$out|$rc" "refuse ca|3" "X8: … on the set-aside row's repo: refuse"
 has "$err" "[[ca]] (Demo; has run: " "X8: … naming the chain"
+# X8n (p71-2): the same set-aside row never begun (no leg_base:, no claimed line) holds nothing of its cell
+scen x8n
+mkrepo "$S/r1" https://github.com/demo/r1.git
+NOBASE=1 mkchain ca "$DEMO" t1~done~"\`repo:$S/r1\`" t5~blocked~"\`repo:$R\`"
+hv() { python3 "$CHECK" hold --tasks-dir "$T" "$@" > "$S.out" 2> "$S.err"; rc=$?; out=$(cat "$S.out"); }
+hv --rollout ca
+ok "$(python3 -c 'import json, sys; d = json.loads(sys.argv[1]); print([d["held"], d["rows"][-1]["holdsWhy"]])' "$out")" \
+   "[[], 'never begun']" "X8n: a set-aside row never begun releases its cell"
+chk --repo "$R" --project Other
+ok "$out|$rc" "none|0" "X8n: … so a parallel run on its repo is no longer refused"
 scen x9
 stuck5 ca
 LOG=- mkchain cb "$OTHER" u1~open~"$VA"
@@ -1015,7 +1030,7 @@ hv --rollout ca
 ok "$rc|$(jv '[d["rollout"], d["shape"], d["scope"], d["held"], d["released"]]')" \
    "0|['ca', 'serial', 'stuck', ['vault:Work/Projects/B'], ['vault:Work/Projects/A']]" "X11: hold: a stuck chain holds its set-aside row's surface and lists what it released"
 has "$(jv 'd["why"]')" "it holds only its unlanded rows' surfaces" "X11: … and why"
-ok "$(jv 'list(d)')" "['rollout', 'shape', 'scope', 'why', 'held', 'released']" "X11: … its keys, in order"
+ok "$(jv 'list(d)')" "['rollout', 'shape', 'scope', 'why', 'held', 'released', 'rows']" "X11: … its keys, in order"
 stuck5 ca in_progress
 hv --rollout "[[ca]]"
 ok "$(jv '[d["scope"], d["held"], d["released"]]')" "['whole', ['vault:Work/Projects/A', 'vault:Work/Projects/B'], []]" "X11: a ready chain holds its whole claim"

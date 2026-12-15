@@ -83,8 +83,11 @@ Rules.
 - What a serial note holds (ADR 0060 d1, d2; leg.py's header, *The hold*): its whole `surfaces:`, but while leg.py
   reads its chain state as `stuck` only its unlanded rows' Queue `Surfaces` cells (set-aside rows, rows held behind
   them, a missing note's row) plus any `surfaces:` token no row's cell names; the rest, done rows on the next Leg's
-  smoke list included, is released. A stuck chain whose Queue has no rows, an unlanded row's cell empty or malformed,
-  or a row in progress, holds its whole claim with `WARN: <slug>: chain stuck, but <why>: it holds its whole claim`; a
+  smoke list included, is released. A set-aside row (and a named wait) holds only what of its work still stands
+  (leg.py's aside_holds: its `leg_standing:`, nothing when it was never begun, its whole cell with no record; ADR 0090
+  § p71-2). A stuck chain whose Queue has no rows, an unlanded row's cell empty or malformed, or a row claimed by an
+  owner in progress (an unowned one, handed back or signed, holds its cell as any unlanded row does), holds its whole
+  claim with `WARN: <slug>: chain stuck, but <why>: it holds its whole claim`; a
   chain leg.py cannot read, `WARN: <slug>: its chain is unreadable (<why>): it holds its whole claim`. Its unlanded
   rows' cells in any state (the whole claim on those same failures) are what a `--resume` compares against.
 - Released (a parallel rollout, ADR 0060 d4, parallel_hold): nothing running, integrating or awaiting Integration, a
@@ -274,7 +277,9 @@ rollout's clone integrates through origin, which that land never reaches, ADR 00
 writes as `<token>` (ADR 0060): [[<slug>]] waits its turn: …`. A serial resume R reads its own chain through leg.py
 first (a chain unreadable there is exit 2, so leg.py's re-check fails closed) and meets each other unfinished serial
 note H by serial_waits: own(C) is a chain's unlanded rows' tokens (its rows not done, and in Chain copies its done
-rows not yet landed: hold_of's `unlanded`), smoke(C) = ws(C) − own(C), the order key is leg.py's order_key, rank-led
+rows not yet landed: hold_of's `unlanded`, a set-aside row only what of its work stands, p71-2), smoke(C) = the
+cells of the done rows on its next Leg's smoke list, R's only those ws(R) names, − own(C) (p71-2: ws(C) − own(C)
+before, which read a set-aside row's released cell as smoke), the order key is leg.py's order_key, rank-led
 (ADR 0067 d9: a chain that has begun before one that has not, a stamp that will not parse reading as never begun; then
 its estate rank, a stamped chain before an unstamped one, a later pass first, the lower n first; then its first
 `began:` stamp, or for a never-begun chain the earlier `captured:`; then the case-folded slug), and contend(X, Y) =
@@ -320,8 +325,10 @@ wait holds nothing against a chain that reads the marker (parallel_hold's releas
 check passes, and its check waits on that chain, so no cycle forms). The legacy reader rule (P41-3): a resuming chain
 stamped with an engine snapshot from before P41-3 (legacy_engine: its snapshot's unfinished-rollout.py lacks the text
 `--surface-wait`, SURFACE_WAIT_PROBE, or will not read) reads each parallel rollout by the old rule (parallel_hold's
-marker=False), as its own begin does, so no reader frees a chain its own begin would refuse. Every line
-keeps `holds `<token>``, which leg.py reads. A parallel resume (ADR 0064, clone_holders) also meets another project's
+marker=False), as its own begin does, so no reader frees a chain its own begin would refuse. The same legacy rule for
+p71-2: a resuming chain stamped with an engine snapshot from before p71-2 (its snapshot's unfinished-rollout.py lacks
+the text `byCell`, ASIDE_HOLD_PROBE) reads every chain's set-aside rows by their whole cells, as its own begin does
+(serial_resume_hits' old_cells). Every line keeps `holds `<token>``, which leg.py reads. A parallel resume (ADR 0064, clone_holders) also meets another project's
 parallel rollout in its own clone: one
 that is unfinished, not complete and has run (not never started), in no `supersedes:` link with this note, whose
 Project root's checkout is --repo's, and that wins the tie (this rollout has not run, or the other's Run record began
@@ -336,7 +343,9 @@ Like the serial check, it runs git only for the nested-checkout rule and the lau
     hold --rollout <slug> [--tasks-dir <dir>]
 
 `hold` (read-only, for /thread:status § 4 and § 5): one JSON line, keys in this order: {"rollout", "shape", "scope",
-"why", "held", "released"}, tokens in canonical text. Serial: scope `whole` or `stuck`, the hold above. Parallel: scope
+"why", "held", "released"}, and a serial note's `rows` last, tokens in canonical text. Serial: scope `whole` or
+`stuck`, the hold above, and `rows` each unlanded row's {slug, state, holds, holdsWhy} (what it holds: a set-aside
+row's standing work with its holdsWhy, p71-2; holdsWhy null for a row that holds its cell). Parallel: scope
 `released` (held [], released [its root's token]) or `whole` (held [its root's token]), why parallel_hold's. A done or
 dropped note, a complete one, or a parallel one with no Project root: scope `none`, held []. WARN lines go to stderr.
 Exit 2 (no stdout, one `unfinished-rollout:` line): no note at `<tasks dir>/<slug>.md`, or a script unloadable.
@@ -601,7 +610,9 @@ ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); defau
   serial_waits (over serial_notes, so a chain whose rows are all merged holds nothing), or a parallel rollout's Project
   root that write set or its checkouts meet (a parallel rollout idle in a surface wait holds none, P41-3, unless the
   chain runs an engine snapshot from before P41-3: serial_resume_hits' legacy reader rule); else null (an empty write
-  set, a Complete Leg's, is never held). A held chain keeps its place and is passed over.
+  set, a Complete Leg's, is never held). A stuck chain's set-aside row holds only what of its work still stands, so a
+  chain on its other files is not held by it (p71-2), unless the listed chain runs an engine snapshot from before
+  p71-2, which reads it by the old rule. A held chain keeps its place and is passed over.
 - Room: the Mac-wide cap in force (reconcile-rollout.py's _capacity_state over capacity.py's read, then _cap_in_force:
   a fresh Capacity's C, else the Trickle, or the Away cap while Away; `cap` {n, by: capacity | trickle | away cap, why:
   the Capacity reading's why when it fell back, or its `maxWhy` when the reading is fresh but capacity_max will not
@@ -913,6 +924,11 @@ SURFACE_WAIT_PROBE = "--surface-wait"
 # yield's free test (leads_back), and no older copy carries this text. A stamped chain whose snapshot lacks it keeps
 # the old free test (serial_resume_hits), as its own begin still does.
 HOLD_CYCLE_PROBE = "def leads_back("
+# The text that marks an engine from p71-2 on (ADR 0090 § p71-2): its leg.py's hold_of narrows a set-aside row to what
+# of its work stands and prints the old reading as `byCell`, which this script reads, and no older copy carries this
+# text. A stamped chain whose snapshot lacks it reads every chain by the old rule (serial_resume_hits), as its own
+# begin still does.
+ASIDE_HOLD_PROBE = "byCell"
 SURFACE_DEADLINE = 240.0   # check --surface-wait's own deadline, seconds ($THREAD_SURFACE_CHECK_DEADLINE)
 
 
@@ -1240,7 +1256,8 @@ def chain_hold(rr, path, tasks_dir):
     """leg.py's hold_of for one serial note, in-process (ADR 0060): (hold, None), or (None, <why>) when leg.py cannot
     read the chain. The hold also carries `ws`, what its next Leg writes (leg.py's write_set for Leg n_next), and
     `wsFolders`, the launch folders of the rows that write set reads (write_rows): ADR 0067 d4's order and interim;
-    and `openWs`, what its open Leg writes (write_set for that Leg; [] with none), which serial_waits' (M) meets; and
+    and `smoke`, what that Leg smokes (smoke_set: its smoke list's done rows' cells, p71-2), serial_waits' smoke(C); and
+    `openWs`, what its open Leg writes (write_set for that Leg; [] with none), which serial_waits' (M) meets; and
     hold_of's own `rank`, `captured` (the rank-led order's inputs) and `holding` ((O)'s holder half, ADR 0067 d9); and
     `engineStamp`, the note's `engine_snapshot:` (None when unstamped), which serial_resume_hits reads for the legacy
     reader rule (legacy_engine, P41-3); and hold_of's `waits` and `onlyWaits` (ADR 0090 d2, d3: what its rows wait on,
@@ -1252,6 +1269,7 @@ def chain_hold(rr, path, tasks_dir):
     try:
         hold = leg.hold_of(chain, read)
         hold["ws"] = leg.write_set(chain, read["n_next"])
+        hold["smoke"] = leg.smoke_set(chain, read["n_next"])
         hold["wsFolders"] = [r.folder for r in leg.write_rows(chain, read["n_next"]) if r.folder]
         hold["openWs"] = leg.write_set(chain, hold["open"]["n"]) if hold["open"] is not None else []
         hold["copied"] = copied_of(chain.note, path.stem, [])
@@ -1298,7 +1316,10 @@ def serial_notes(rr, notes, tasks_dir, warns, mine, warned, skip=None):
     unreadable chain has none of those but `ws`, its whole claim (`readable` False), with `rank` and `captured` read
     from its frontmatter. Each entry, an unreadable one too, carries `engineStamp`, its `engine_snapshot:` (None when
     unstamped: legacy_engine, P41-3), and hold_of's `waits` and `onlyWaits` (ADR 0090 d2, d3; [] and False for an
-    unreadable chain). `skip` names a note left out (a resuming chain's own)."""
+    unreadable chain), and for p71-2 its `smoke` (smoke_set: what its next Leg smokes), `cells` (hold_of's `byCell`,
+    {unlanded, scope}: the reading before p71-2, which the legacy reader reads; its whole claim and `whole` for an
+    unreadable chain) and `rows` (hold_of's, each with its `holds` and `holdsWhy`; [] for an unreadable chain).
+    `skip` names a note left out (a resuming chain's own)."""
     out = []
     for path, note, where in notes:
         if where != "root" or rr._status(note) in CLOSED or shape_of(rr, path.stem, note, warns, warned) != "serial":
@@ -1330,7 +1351,7 @@ def serial_notes(rr, notes, tasks_dir, warns, mine, warned, skip=None):
                  ws=tokens, wsFolders=[], openWs=[], readable=False, copied=copied_of(note, c["slug"], warns),
                  rank=SC.read_estate_rank(note, rr._parse_ts), captured=rr._scalar(note.get("captured")) or None,
                  holding=tokens, engineStamp=rr._scalar(note.get("engine_snapshot")) or None, waits=[],
-                 onlyWaits=False)
+                 onlyWaits=False, smoke=[], cells={"unlanded": tokens, "scope": "whole"}, rows=[])
         # The hold is read even when `surfaces:` reads as any: a schedule still meets `any` (tokens, scope whole), but a
         # --resume compares against the unlanded rows' own cells (hold_of reads them apart from the claim, and falls
         # back to the whole claim, `any` here, only on a bad cell), so one hand-edited note never halts every rollout.
@@ -1347,7 +1368,9 @@ def serial_notes(rr, notes, tasks_dir, warns, mine, warned, skip=None):
                      folders=[r["folder"] for r in hold["rows"] if r.get("folder")], ws=parse(hold["ws"]),
                      wsFolders=hold["wsFolders"], openWs=parse(hold["openWs"]), rank=hold["rank"],
                      captured=hold["captured"], holding=parse(hold["holding"]), waits=list(hold.get("waits") or []),
-                     onlyWaits=bool(hold.get("onlyWaits")))
+                     onlyWaits=bool(hold.get("onlyWaits")), smoke=parse(hold["smoke"]), rows=list(hold["rows"]),
+                     cells={"unlanded": parse(hold["byCell"]["unlanded"]),
+                            "scope": "whole" if bad else hold["byCell"]["scope"]})
             if not bad:
                 c.update(scope=hold["scope"], why=hold["why"])
                 if hold["scope"] == "stuck":
@@ -2082,13 +2105,18 @@ def serial_resume_hits(rr, me, hold, toks, checkouts, notes, tasks_dir, git, vau
     --resume`, leg.py status's restart, the Waiting list) frees a chain that its own begin would refuse. The same rule
     for the later-ward yield (p71-1, ADR 0090 d2): R stamped with an engine snapshot from before p71-1 (legacy_engine
     with HOLD_CYCLE_PROBE) keeps serial_waits' old free test (`old_yield`), since its own begin still reads that one.
+    The same rule for a set-aside row's hold (p71-2, ADR 0090 § p71-2): R stamped with an engine snapshot from before
+    p71-2 (legacy_engine with ASIDE_HOLD_PROBE) reads every chain, R included, by the rule before p71-2 (`old_cells`:
+    each unlanded row its whole cell, a stuck chain widened by any row in progress), since its own begin still reads
+    that one: so no reader frees such a chain while its own begin would refuse it.
     `serials` (serial_notes over `notes`, all of them) and `parallels` (parallel_roots over `notes`) are read once by a
     caller that re-checks many chains; R's own entry is skipped in each."""
     top = git.checkout
     legacy = legacy_engine(hold.get("engineStamp")) is not None
     old_yield = legacy_engine(hold.get("engineStamp"), HOLD_CYCLE_PROBE, "p71-1") is not None
+    old_cells = legacy_engine(hold.get("engineStamp"), ASIDE_HOLD_PROBE, "p71-2") is not None
     hits = serial_waits(rr, me, hold, toks, checkouts, notes, tasks_dir, git, vault, mine, warns, warned, serials,
-                        old_yield=old_yield)
+                        old_yield=old_yield, old_cells=old_cells)
     reach = union(toks, launch_checkouts(hold["wsFolders"], git, vault), turn(toks), checkouts)
     if parallels is None:
         parallels = parallel_roots(rr, notes, tasks_dir, vault, mine, warns, warned)
@@ -2128,10 +2156,11 @@ def parallel_roots(rr, notes, tasks_dir, vault, mine, warns, warned):
 
 
 def serial_waits(rr, me, hold, toks, checkouts, notes, tasks_dir, git, vault, mine, warns, warned,
-                 serials=None, old_yield=False) -> dict:
+                 serials=None, old_yield=False, old_cells=False) -> dict:
     """A resuming chain R against every other unfinished serial note H (ADR 0067 d4), {slug: line}; each line keeps
-    `holds `<token>``, which leg.py's HELD_RE reads. own(C) is a chain's unlanded rows' tokens, ws(R) its write set
-    (--surface), smoke(C) = ws(C) - own(C), U and T the checkouts it has work in and its next Leg works in
+    `holds `<token>``, which leg.py's HELD_RE reads. own(C) is a chain's unlanded rows' tokens (hold_of's `unlanded`: a
+    set-aside row's what of its work stands, p71-2), ws(R) its write set (--surface), smoke(C) = its next Leg's smoke
+    list's done rows' cells (smoke_set; R's, those of ws(R)) - own(C), U and T the checkouts it has work in and its next Leg works in
     (works_in, next_works; R's T also takes --checkout; a stuck chain's U is empty), H < R when order_key(H) <
     order_key(R) (rank-led, ADR 0067 d9), and contend(X, Y) = own(X) meets own(Y) or, unless both work in Chain copies
     (`copied`: they share no index or HEAD), T(X) meets U(Y). Between two copied chains a code file meets at claim, by
@@ -2165,14 +2194,17 @@ def serial_waits(rr, me, hold, toks, checkouts, notes, tasks_dir, git, vault, mi
     over-reads on purpose (X then goes first, the fallback above), only on a path that crosses one, and is skipped
     when no chain's `waits` names another chain. A cycle that still forms (rule (O) is unchanged) is named by
     cycle_read, never broken here. `old_yield` (serial_resume_hits' legacy rule: R on an engine snapshot from before
-    p71-1) keeps the old free test, with no leads_back. `serials`: serial_notes over `notes`, read once by a caller that
-    re-checks many chains (serial_resume_hits); R's own entry is skipped."""
+    p71-1) keeps the old free test, with no leads_back. `old_cells` (the same rule for p71-2: R on an engine snapshot
+    from before p71-2) reads every chain, R included, as that engine's begin does: own(C) its unlanded rows' whole
+    cells (`byCell`'s unlanded), smoke(C) = ws(C) - own(C) and U(C) by `byCell`'s scope. `serials`: serial_notes over
+    `notes`, read once by a caller that re-checks many chains (serial_resume_hits); R's own entry is skipped."""
     top = git.checkout
     meet = lambda a, b: (SC.overlap_pairs(a, b, top) or [None])[0]  # noqa: E731
     parse = lambda xs: [SC.parse_token(x) for x in xs]  # noqa: E731
 
-    def chain_of(slug, readable, own, ws, open_, open_ws, t, u, began, s, copied, rank, captured, holding, waits):
-        out = {"slug": slug, "readable": readable, "own": own, "ws": ws, "smoke": [x for x in ws if x not in own],
+    def chain_of(slug, readable, own, ws, open_, open_ws, t, u, began, s, copied, rank, captured, holding, waits,
+                 smoke):
+        out = {"slug": slug, "readable": readable, "own": own, "ws": ws, "smoke": [x for x in smoke if x not in own],
                "T": t, "U": u, "key": order_key(rr, slug, began, rank, captured), "open": open_, "s": s, "OL": [],
                "OW": [], "copied": copied, "holding": holding,
                "deps": list(dict.fromkeys(w["rollout"].lower() for w in waits or ()
@@ -2181,18 +2213,31 @@ def serial_waits(rr, me, hold, toks, checkouts, notes, tasks_dir, git, vault, mi
             out.update(OL=union(t, launch_checkouts([open_["folder"]], git, vault)), OW=union(open_ws, ws))
         return out
 
-    own_r, ws_r = parse(hold["unlanded"]), list(toks)
-    u_r = [] if hold["scope"] == "stuck" else \
+    # p71-2: own, smoke and U by the rule R's own begin reads (old_cells: before p71-2, every row's whole cell).
+    cells_r = hold.get("byCell") if old_cells else None
+    ws_r = list(toks)
+    own_r = parse(cells_r["unlanded"] if cells_r else hold["unlanded"])
+    smoke_cells = parse(hold["smoke"])
+    smoke_r = ws_r if cells_r else [t for t in ws_r if t in smoke_cells]   # R's: those it writes (--surface)
+    u_r = [] if (cells_r or hold)["scope"] == "stuck" else \
         union(turn(own_r), launch_checkouts([r["folder"] for r in hold["rows"] if r.get("folder")], git, vault))
     t_r = union(turn(ws_r), launch_checkouts(hold["wsFolders"], git, vault), checkouts)
     r = chain_of(me, True, own_r, ws_r, hold["open"], parse(hold["openWs"]), t_r, u_r, hold["began"], None,
                  hold.get("copied", False), hold.get("rank"), hold.get("captured"), parse(hold.get("holding") or []),
-                 hold.get("waits"))
-    others = [chain_of(s["slug"], s["readable"], s["unlanded"], s["ws"], s["open"], s["openWs"],
-                       next_works(s, git, vault), works_in(s, git, vault), s["began"], s, s["copied"], s["rank"],
-                       s["captured"], s["holding"], s.get("waits"))
-              for s in (serial_notes(rr, notes, tasks_dir, warns, mine, warned, skip=me) if serials is None else
-                        [x for x in serials if x["slug"].lower() != me.lower()])]
+                 hold.get("waits"), smoke_r)
+
+    def other(s):
+        if old_cells:   # the rule before p71-2, as R's own begin reads every chain
+            c = {**s, "unlanded": s["cells"]["unlanded"], "scope": s["cells"]["scope"]}
+            return chain_of(s["slug"], s["readable"], c["unlanded"], s["ws"], s["open"], s["openWs"],
+                            next_works(s, git, vault), works_in(c, git, vault), s["began"], s, s["copied"], s["rank"],
+                            s["captured"], s["holding"], s.get("waits"), s["ws"])
+        return chain_of(s["slug"], s["readable"], s["unlanded"], s["ws"], s["open"], s["openWs"],
+                        next_works(s, git, vault), works_in(s, git, vault), s["began"], s, s["copied"], s["rank"],
+                        s["captured"], s["holding"], s.get("waits"), s["smoke"])
+
+    others = [other(s) for s in (serial_notes(rr, notes, tasks_dir, warns, mine, warned, skip=me) if serials is None
+                                 else [x for x in serials if x["slug"].lower() != me.lower()])]
     chains = [r] + others
 
     def meet_off_repo(a, b):
@@ -2454,7 +2499,8 @@ def remedy(x) -> str:
 
 
 def cmd_hold(args, rr) -> int:
-    """What one rollout holds against the others (ADR 0060), for /thread:status: one JSON line."""
+    """What one rollout holds against the others (ADR 0060), for /thread:status: one JSON line; a serial note's also
+    carries `rows`, each unlanded row's {slug, state, holds, holdsWhy} (p71-2: what a set-aside row still holds)."""
     tasks_dir = Path(os.path.expanduser(args.tasks_dir))
     slug = rr._wikilink_slug(args.rollout) or args.rollout.strip()
     path = tasks_dir / f"{slug}.md"
@@ -2467,6 +2513,8 @@ def cmd_hold(args, rr) -> int:
     load_sc()
     warns, shape, status = [], rr._shape(note), rr._status(note)
     out = {"rollout": path.stem, "shape": shape, "scope": "none", "why": "", "held": [], "released": []}
+    if shape == "serial":
+        out["rows"] = []
     fmt = lambda toks: [SC.fmt_token(t) for t in toks]  # noqa: E731
     if status in CLOSED:
         out["why"] = f"{status}: it holds nothing"
@@ -2476,7 +2524,8 @@ def cmd_hold(args, rr) -> int:
             out["why"] = "every task done (its completion ceremony never ran): it holds nothing"
         else:
             c = found[0]
-            out.update(scope=c["scope"], why=c["why"], held=fmt(c["tokens"]), released=fmt(c["released"]))
+            out.update(scope=c["scope"], why=c["why"], held=fmt(c["tokens"]), released=fmt(c["released"]),
+                       rows=[{k: x.get(k) for k in ("slug", "state", "holds", "holdsWhy")} for x in c["rows"]])
     else:
         root = rr._project_root(note)
         linked = rr._scan(path, tasks_dir)[0]

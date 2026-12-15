@@ -989,9 +989,12 @@ dependants. Exit 1 means the note is gone or not serial: report its `error`. Ren
   `standing` line as `<kind> on [[<task>]] since <at>`, and each `contention.held` row with its `why`. No block for a
   note with no `chain_copies:`.
 - **Hold** (ADR 0060), from `hold`. Scope `stuck`: `Holds only <held>` with the `rows` that hold them (each `[[slug]]`
-  with its `state`), then `Released <released>` when it is not empty: other chains and parallel runs may use those
-  places now. On resume the chain reclaims them, and waits its turn for any that another rollout took meanwhile. Scope
-  `whole`: `Holds its whole claim (<held>)`, plus `hold.why` when `hold.warn` is set (a stuck chain that failed closed).
+  with its `state`, and its `holds`: a row whose `holdsWhy` is set reads `holds <holds|nothing> (<holdsWhy>)`, a set-aside
+  row holding only what of its work still stands, ADR 0090 § p71-2), then `Released <released>` when it is not empty:
+  other chains and parallel runs may use those places now. A code file a set-aside row holds binds a chain's smoke
+  list, a parallel run and a new schedule, never a copied chain's own row, which meets it at claim by rank. On resume the
+  chain reclaims them, and waits its turn for any that another rollout took meanwhile. Scope `whole`: `Holds its whole
+  claim (<held>)`, plus `hold.why` when `hold.warn` is set (a stuck chain that failed closed).
   Then one line per `hold.waits` entry (ADR 0090 d1, d2: what each row not done waits on), by its `kind`:
   - `task` with `rollout` set: `[[<row>]] waits on [[<on>]] (<why>), which [[<rollout>]] is building`;
   - `task` with `rollout` null and `why` `open`: `[[<row>]] waits on [[<on>]]: nothing is building it:

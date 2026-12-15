@@ -24,6 +24,9 @@
 //   schedule  schedule § 0's parallel-path prose (a chain's hold, a stuck chain's released place a WARN, not a refusal),
 //             S3's stuck-chain note (a surface wait's idle release included, P41-3) and S7's amended closing line, and
 //             the serial template's legend
+//   p71-2     a set-aside row holds only what of its work still stands (ADR 0090 § p71-2): CONTEXT.md's sentence after
+//             **Unfinished rollout**'s, ADR 0060's p71-2 amendment line, ADR 0090's `## p71-2` section, status § 5's
+//             `holds`, legs.md's `--nothing-stands` and re-entry sentences, and unfinished-rollout.py's legacy sentence
 // check() returns named failures, so the real text and each control run through identical logic. Reads files only.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -36,6 +39,7 @@ const FILES = {
   adr48: read('docs/adr/0048-no-single-cause-holds-the-whole-queue.md'),
   adr59: read('docs/adr/0059-vault-chains-claim-their-own-project-places.md'),
   adr64: read('docs/adr/0064-two-projects-parallel-rollouts-share-a-repo.md'),
+  adr90: read('docs/adr/0090-a-stuck-chain-starts-again-when-what-it-waited-on-clears.md'),
   ur: read('skills/_shared/scripts/unfinished-rollout.py'),
   execute: read('skills/execute/SKILL.md'),
   legs: read('skills/execute/legs.md'),
@@ -150,6 +154,15 @@ function check(f) {
     !sched.includes('awaiting sign-off or halted on its set-asides, or idle in a surface wait (P41-3') ||
     !sched.includes("it holds its surfaces (while it is stuck, only its unlanded rows', ADR 0060)") ||
     !f.template.includes("(while it is stuck, only its unlanded rows' surfaces: ADR 0060)"))
+
+  // p71-2
+  fail('p71-2', !collapse(f.context).includes('A row set aside holds only what of its work still stands') ||
+    !a60.includes('*(Amended by ADR 0090, 2026-12-15, p71-2: decision 2 is narrowed per row') ||
+    !/^## p71-2: /m.test(f.adr90) ||
+    !s5.includes('`holds <holds|nothing> (<holdsWhy>)`') ||
+    !collapse(f.legs).includes('Pass `--nothing-stands` when the task made no vault or `ext:` edit, or undid each one') ||
+    !collapse(f.legs).includes('`git diff --quiet HEAD refs/heads/<d> -- <those paths>` shows the copy holds `<d>`\'s text of them') ||
+    !collapse(f.ur).includes('a resuming chain stamped with an engine snapshot from before p71-2 (its snapshot\'s unfinished-rollout.py lacks the text `byCell`, ASIDE_HOLD_PROBE) reads every chain\'s set-aside rows by their whole cells'))
   return fails
 }
 
@@ -258,4 +271,14 @@ test('control: schedule § 0 refusing on a stuck chain\'s whole claim fails sche
 test('control: schedule S7 claiming the whole surfaces fails schedule', () => {
   only('schedule', " (while it is stuck, only its unlanded rows', ADR 0060)", '', 'schedule')
   only('template', " (while it is stuck, only its unlanded rows' surfaces: ADR 0060)", '', 'schedule')
+})
+
+test('control: a doc without its p71-2 piece fails p71-2 (ADR 0090 § p71-2)', () => {
+  only('context', 'A row set aside holds only what\n  of its work still stands', 'A row set aside holds its\n  cell', 'p71-2')
+  only('adr60', '2026-12-15, p71-2: decision 2', '2026-12-15: decision 2', 'p71-2')
+  only('adr90', '## p71-2: ', '## Later: ', 'p71-2')
+  only('status', '`holds <holds|nothing> (<holdsWhy>)`', '`holds <holds>`', 'p71-2')
+  only('legs', 'Pass `--nothing-stands` when', 'Pass nothing when', 'p71-2')
+  only('legs', '`git diff --quiet HEAD refs/heads/<d> -- <those paths>`', '`git status`', 'p71-2')
+  only('ur', 'reads every chain\'s set-aside rows by their whole cells', 'reads every chain', 'p71-2')
 })

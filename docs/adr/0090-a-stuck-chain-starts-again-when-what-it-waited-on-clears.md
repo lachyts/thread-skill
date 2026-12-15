@@ -145,4 +145,62 @@ and joins neither `WAITING_STATES` nor the terminal states. The defer that empti
   lands, it is broken by hand from the needs-you item's detail, until those chains finish or take a newer snapshot.
 - Chorus's needs-you board has no row for the `hold-cycle` source yet: a Chorus task, named in this task's PR.
 
+## p71-2: a task set aside holds no work that does not depend on it
+
+**Context.** On 15 Dec four chains waited on `website-re-design-rollout-2026-11-18`, whose one row a Leg set aside at a
+preflight before anyone claimed it. That row held its whole cell, a code file and an `ext:` place, for no work. A row
+set aside held its cell because nothing said what of its work still stood (ADR 0060 decision 2).
+
+**d1. The reader.** A set-aside row (and a **Named wait**: queued, held by its dependency, stamped, with no claim since
+its latest `set aside` line) holds what `leg.py`'s `_aside_rule` reads, pure, from its note and the Leg log; the first
+that matches:
+1. a `leg_standing:` key: its tokens; an item `parse_token` refuses, the `cell` sentinel included, reads as the cell;
+2. no stamp and never claimed (no `leg_base:` key, no `claimed` or `took` line for it): nothing (`never begun`);
+3. no stamp, its latest `set aside` line directly preceded in the same Leg by a `reverted` line (an older engine's
+   `--revert`): the cell less its `repo:` tokens under a Chain copy's primary;
+4. else the cell (an empty, damaged or unrecorded `leg_base:`, an older engine's gate set-aside).
+
+`leg_kept: ["<top>@<sha>", …]` names the commits a set-aside could not revert. Uncertainty is written as
+`leg_standing: ["cell"]`, never as a missing key. `hold_of`'s `rows[]` say what each row holds (`holds`, `holdsWhy`),
+and a row that holds its cell by the ordinary rule reads `holdsWhy` null.
+
+**d2. The writer.** `leg.py set-aside` stamps both keys. A *window* is work since the row was last set aside: a
+`claimed` or `took` line since then, a person's own claim, or a `leg_base:` stamp on a row never set aside. In a window a
+plain set-aside reverts what it can (best effort, never exit 3: `--revert` stays the strict, must-revert form). A
+commit already on `<d>`, a dirty path, a revert that conflicts, a scratch worktree that cannot be added, a revert
+commit that fails, a gate set-aside (it reverts nothing) or a `leg_base` top with no `chain_copies:` pair is kept, with a
+`Leg <n> kept <sha> in <top>: <why>` line; a failed revert leaves the checkout as it was. `leg_standing` then names each
+standing kept commit's files and the row's in-place places (vault, `ext:`, a `repo:` token under no Chain copy's
+primary), or no places when the Leg passes `--nothing-stands` or the set-aside is a gate at the row's first claim (gates
+come before any write). With no window the carry rule holds: nobody worked the row, so what it held, it holds (a row
+never begun is stamped `[]`; an older engine's row is stamped with rule 2, 3 or 4's reading). A fresh claim removes
+`leg_standing` and keeps `leg_kept`; a claim of a row set aside before prints `reentry` and `kept`, and the Leg re-reads
+the files before any write (legs.md § The task loop). `land` drops a kept commit that reached `<d>` from both keys.
+
+**d3. Only an owned row is mid-task.** A stuck chain widens to its whole claim only for a row in progress under a
+valued `owner:` (a Leg's, a person's). A row handed back or signed by `approve-gates`, not yet claimed, holds its cell as
+any unlanded row does, and stands neither `land` nor begin's fast-forward, so a re-entry claims on today's files: begin
+fast-forwards a clean copy, or sets `landFirst`, and that land merges `<d>` in before the first claim.
+
+**d4. What it binds.** The narrowed hold binds what the hold already bound: rule (Y)'s smoke rows (now the done rows'
+cells less what the chain holds), rule (O) off a `repo:` pair, the parallel checks and a new schedule. It never holds a
+copied chain's writer off a kept commit's file (`holder_tokens` and the rank are unchanged): they meet at claim by rank,
+and git's merge at land is the backstop.
+
+**d5. The legacy reader.** A chain whose `engine_snapshot:` predates p71-2 (its `unfinished-rollout.py` lacks `byCell`,
+`ASIDE_HOLD_PROBE`) reads every chain by the old rule, from `hold_of`'s `byCell` reading, as its own begin does, so
+`waiting` never lists a chain its begin would refuse. So no live chain was freed the day this landed: the four held on
+15 Dec are stamped from before it. The way out by hand is `/thread:repair [[website-re-design-rollout-2026-11-18]]`,
+deferring its row: a deferred row is outside the count on every engine.
+
+**Left on purpose.** X6 (a row held behind a set-aside row keeps its cell). `holder_tokens`: an unowned row in progress
+still feeds `holding`, so rule (O)'s holder half and the rank still count its cell. `peer_stand` and
+`unfinished-rollout.py`'s `_stuck_chain`: an in-place chain with any row in progress still stands a land and counts as
+running (ADR 0067 d4). A gate-pending or named-wait row set aside by an older engine keeps its cell. (M) and the write set
+are unchanged, and a released row's launch folder stays in U. A row handed back while its Leg is open is claimed as any
+queued row is, on a copy as fresh as that Leg's last land. A commit and a hand-made revert of it in one window, both on
+`<d>`, log two `kept … on <d>` lines, neither standing.
+
+This section is Chorus ADR 0131 decision 4 (decided for Lachy on 2026-12-15, overturnable).
+
 p71-2 to p71-5 add their sections here.
