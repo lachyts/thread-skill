@@ -33,6 +33,10 @@ place is refused by every verb a Leg runs but close's halt, stopped and stuck, a
 scheduled again. A done or archived one reads as before. leg.py's module docstring holds the verb table. The readers
 of another note with no key (land's in-place peer check, the rank's peer read, unfinished-rollout.py's checkout
 halves) stay until their own follow-up.)*
+*(Amended by ADR 0090, 2026-12-15, p71-1: a chain stuck only on work (every row left waits on a task that can land, a
+**Named wait** included) waits too: its stuck close reads `done reason="waiting on [[<task>]]"`, no needs-you item,
+and it is listed again by itself once that task lands. A **Hold cycle**, which no wait ends, is one `hold-cycle`
+needs-you item, never a notification.)*
 
 ## Context
 

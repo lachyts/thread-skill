@@ -91,14 +91,17 @@ parallel with no note). For each:
   exit (2 for an --until before Leg 1 began, say) is flagged and the friction is still read. Its friction is the
   record's (below: its asks, and the note's repair lines) plus the chain's own, from one `leg.py status`
   (serial-score.py's leg_status(); an unreadable status is flagged and adds none), each in the window:
-  set-aside a Leg log `set aside` line: leg, status (leg.py's), stage (gate for gate-pending, plan, review, else
-            block), reasonClass null, setAsideAt `leg`, taskNote, and movedBy: the first record act on the task after
-            it (answer-recorded, gate-signed, `gate-signed (standing)` for a standing one, `gate-signed (upkeep)` for
-            Upkeep's, handed-back with its via, or race-decided) before the end of the minute of the Leg log's next
-            claimed, took or done of it (a Leg-log stamp floors to its minute, so an act in that minute came first:
-            serial-score.py's done + 60 s rule); else `unrecorded`, with mover {kind (claimed | took | done), at, leg}
-            of that pick-up; null while nothing picked it up by until.
-            explainedIn and cannotShow as a parallel unrecorded set-aside's.
+  set-aside a Leg log `set aside` line: leg, status (leg.py's), stage (gate for gate-pending, plan, review, wait for a
+            named wait's `open`, else block), reasonClass null, setAsideAt `leg`, taskNote, and movedBy: the first
+            record act on the task after it (answer-recorded, gate-signed, `gate-signed (standing)` for a standing one,
+            `gate-signed (upkeep)` for Upkeep's, handed-back with its via, or race-decided) before the end of the minute
+            of the Leg log's next claimed, took or done of it (a Leg-log stamp floors to its minute, so an act in that
+            minute came first: serial-score.py's done + 60 s rule); else `unrecorded`, with mover {kind
+            (claimed | took | done), at, leg} of that pick-up; null while nothing picked it up by until. A named wait
+            (status `open`: leg.py set-aside --waits-on, ADR 0090 d1) carries `waitsOn`, the tasks its Leg log line
+            names, and a pick-up with no act before it reads `wait-landed`, with the same mover, never `unrecorded`:
+            what it waited on landed, by design. A record act that came first still wins. Its row is placed by its own
+            Leg log stamp, as any. explainedIn and cannotShow as a parallel unrecorded set-aside's.
   ask       a `halt cleared:` line, act haltCleared (serial-score.py's act: a halt is Lachy's to clear), its task the
             first one a later Leg took from the halted Leg (null when none), detail `Leg <K>'s halt cleared: <reason>`,
             and halted: the reason the halted Leg's `closed: halted: <reason>` line gives (null when none).
@@ -861,7 +864,8 @@ LEG_LOG = "## Leg log"
 LEG_STAMP_RE = re.compile(r"^- (\S+) (?:Leg \d+ |halt cleared: |restart: Leg \d+ )")
 SERIAL_FLAG = "a serial chain (ADR 0040): scored by serial-score.py (no fold, settings or score.py), never a knob candidate"
 # A chain's set-aside (leg.py's statuses) read as the parallel stage it matches, so explained_in() reads a gate's gates
-SERIAL_STAGES = {"gate-pending": "gate", "plan-blocked": "plan", "review-blocked": "review", "blocked": "block"}
+SERIAL_STAGES = {"gate-pending": "gate", "plan-blocked": "plan", "review-blocked": "review", "blocked": "block",
+                 "open": "wait"}   # `open`: a named wait (leg.py set-aside --waits-on, ADR 0090 d1)
 # The record lines that move a chain's set-aside on: the acts a serial chain's verbs write, his, and the standing
 # approval's and Upkeep's signings, each labelled (chain_moved_by)
 SERIAL_MOVERS = ("answer-recorded", "gate-signed", "handed-back", "race-decided")
@@ -2085,10 +2089,16 @@ class Span:
                 if t is None or not since <= t <= until or not e.get("task"):
                     continue
                 moved, mover = self.chain_moved_by(lines, moves, e["task"], t, until)
-                items.append({"kind": "set-aside", "rollout": slug, "task": e["task"], "at": fmt(t), "leg": g.get("n"),
-                              "stage": SERIAL_STAGES.get(e.get("status"), "block"), "status": e.get("status"),
-                              "reasonClass": None, "setAsideAt": "leg", "taskNote": self.task_note(e["task"]),
-                              "movedBy": moved, "mover": mover, "explainedIn": None})
+                wait = e.get("status") == "open" and isinstance(e.get("waitsOn"), list)
+                if wait and moved == "unrecorded":
+                    moved = "wait-landed"   # a named wait moves on when what it waits on lands: the design, no act
+                item = {"kind": "set-aside", "rollout": slug, "task": e["task"], "at": fmt(t), "leg": g.get("n"),
+                        "stage": SERIAL_STAGES.get(e.get("status"), "block"), "status": e.get("status"),
+                        "reasonClass": None, "setAsideAt": "leg", "taskNote": self.task_note(e["task"]),
+                        "movedBy": moved, "mover": mover, "explainedIn": None}
+                if wait:
+                    item["waitsOn"] = list(e["waitsOn"])
+                items.append(item)
         took, halted = {}, {}
         for g in st.get("legs") or []:
             for e in g.get("took") or []:

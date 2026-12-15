@@ -591,7 +591,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   refusals **Serial rollout** names apply. A row whose credential or
   irreversible gate he has not signed is never in a chain: schedule leaves it
   out with its dependants and its `## Left out at schedule` line until a bullet
-  signs it (p56-3, ADR 0034).
+  signs it (p56-3, ADR 0034). A chain whose every row has left it (each
+  deferred out of it, folded or dropped) reads `empty`: it holds nothing, no
+  Leg will ever run it, and repair drops it (ADR 0090 d4). _Avoid_: an empty
+  chain read as stuck.
 - **Leg** — one session's part of a serial rollout (`skills/execute/legs.md`).
   In order: execute's git-env check, `leg.py begin`, the preflight (the
   launch's required tools answer), the smoke test (the Verify line of every
@@ -636,6 +639,31 @@ through time, from attention to merged PRs. Terms only — no implementation.
   so on a stamped chain its lapsed Leg lease is what lists it for the take-over
   (P36-15), and elsewhere (no stamp, or a lease a room stop marked) repair's
   `list_sessions` check is what finds that Session gone. _Avoid_: hung, frozen.
+- **Named wait** — a serial row set aside on the task it waits on (`leg.py
+  set-aside --waits-on <task>`: a follow-up it filed, a task in another
+  project), written as a dependency, never as a set-aside state: the row goes
+  back to `open` with that task in its `blocked-by:`, and its Leg log line
+  reads `set aside [[t]] (open): <reason>; waits on [[f]]`. `next` holds it as
+  it holds any dependency, it is no needs-you item, and the chain is listed
+  again by itself once that task lands (ADR 0090 d1). _Avoid_: cleared
+  set-aside, parked task.
+- **Only waits** — a serial chain whose every row not done is held by a
+  dependency on a task that can land (each `hold.waits` entry `kind: task`;
+  none set aside, `missing`, claimed by an owner, held by its own fix or by a
+  broken dependency), and on which no Leg acts next (`leg.py status`'s
+  `hold.onlyWaits`). Its stuck close reads `done reason="waiting on …"`:
+  nothing is his (ADR 0090 d1, d3). _Avoid_: blocked, stuck (for this
+  meaning).
+- **Hold cycle** — a chain on the **Waiting list** and the chains that only
+  wait on it, which nothing outside can move: a cycle over surface edges (a
+  listed chain passed over as held by a serial chain) and dependency edges (a
+  chain that **Only waits** on a row of another), with at least one surface
+  edge, each dependency edge's source waiting on nothing outside the cycle. No
+  wait ends it, so it is named (its `waiting` rows' `cycle`, a listed member's
+  `restart.cycle`, one `hold-cycle` needs-you item), never shown as a wait
+  with an end, and repair breaks it by deferring its rows and scheduling them
+  as one chain (ADR 0090 d3). _Avoid_: two chains that each still have a row
+  to run, a chain held by an open Leg, deadlock (for a wait that can end).
 - **Surface** — a place a serial chain is predicted to write, written as a
   token in a serial note's `surfaces:` (and in a task's own, optional
   `surfaces:`). Six kinds: `repo:<toplevel>//<path in it>` (a file in a git
@@ -858,8 +886,12 @@ through time, from attention to merged PRs. Terms only — no implementation.
   (against a chain that reads the marker), though it is still its project's one
   unfinished parallel rollout on the repo. Each reclaims its whole claim on resume, and
   waits its turn for a place another rollout took meanwhile: whoever released
-  a place yields it to a chain free to run (ADR 0067 d4's order, rank-led by
-  d9, breaks the rest, so no wait closes a cycle). It is narrower than live: a superseded
+  a place yields it to a chain free to run, one that waits on no chain and
+  holds no dependency that leads back to the yielder (ADR 0090 d2); ADR 0067
+  d4's order, rank-led by d9, breaks the rest. Surfaces alone close no cycle;
+  a cycle a dependency still closes is a **Hold cycle**, named, never shown as
+  a wait with an end (ADR 0090 d3). An `empty` chain holds nothing (ADR 0090
+  d4). It is narrower than live: a superseded
   note stamped done but not yet moved is live but not unfinished, and so is a rollout whose
   every task merged before its completion ceremony ran. `--regenerate`
   supersedes this project's unfinished rollout when it is paused or never
@@ -973,7 +1005,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   over (**Lead hand-over**, p55-5) waits on it too, as its own row kind
   (`waiting`'s `leads`, never a Leg): listed once its lead finished the
   hand-over on the Stage, until a fresh lead opens it; opening that row is
-  the Stage's (ADR 0085 d11). Ruled with Lachy 2026-11-08,
+  the Stage's (ADR 0085 d11). A chain stuck on a **Named wait**, or on any
+  row a dependency holds, is off it and comes back by itself once that task
+  lands (ADR 0090 d1); an `empty` chain is off it; a row whose chain is on a
+  **Hold cycle** carries `cycle`. Ruled with Lachy 2026-11-08,
   after `orient-all` left about 30 chains open as idle or stopped sessions
   with room for 2. _Avoid_:
   begin queue, backlog, queue (a parallel rollout's **Queue** is another

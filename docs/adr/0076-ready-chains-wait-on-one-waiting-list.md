@@ -79,6 +79,10 @@ Chorus design call.
 **d6. A stop that needs him leaves the list.** A chain stopped for a sign-in, a gated input or a wrong checkout is off
 the list and listed in its rollout note for a sitting he chooses (P41: a single set-aside leads nowhere); it rejoins once fixed.
 
+*(Amended by ADR 0090, 2026-12-15, p71-1: a stop that waits on work, not on him (a **Named wait**, or a row a
+dependency holds), rejoins the list by itself once that work lands; an `empty` chain is off it; and a row whose chain
+is on a **Hold cycle** carries `cycle`, so a pair that waits on each other is never shown as two waits with an end.)*
+
 ## Considered options
 
 - **Every chain's session open at once, each waiting by itself** (P41's Begin wait as written): rejected. It is the

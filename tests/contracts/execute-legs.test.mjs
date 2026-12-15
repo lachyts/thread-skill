@@ -144,6 +144,7 @@ const TABLE = [
   '| handoff, not listed | `halted reason="hand-over not listed: <unlisted>"` | demand | allow |',   // P44-4
   '| complete | `done` after the banner | *closed*: the final report | allow |',
   '| stuck | `halted reason="awaiting you: <k> set aside"` | demand | allow |',
+  '| stuck, only waiting on tasks | `done reason="waiting on <tasks>"` after the banner | *closed*: archives | allow |',   // p71-1, ADR 0090 d1
   '| idle | `done reason="idle until <date>"` after the banner | *closed*: archives | allow |',   // p60-5
   '| stopped | `halted reason="stopped: <reason>"` | demand | allow |',
   '| halt (incl. a second lock timeout) | `halted reason="halt: <reason>"` | demand | allow |',
