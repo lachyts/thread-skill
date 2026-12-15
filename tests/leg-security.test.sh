@@ -7,7 +7,8 @@
 #        edits untouched, an unscannable gitleaks, the budget and its floor, a dead run's tree swept, a HEAD moved
 #        mid-scan (L19b); Chain copies: the Leg's documented rewrite, a revert refused over a copy's secret, a rewrite
 #        below the review's head, a config red's --scan-ask summary, a stray in the primary, an unscanned copy's halt,
-#        and the cannot-rewrite halt with his remedy before clear-halt (L19c); done reads the latest scan, a copy's at
+#        and the cannot-rewrite halt with his remedy before clear-halt (L19c); a retire task's merge another chain's
+#        land put on master, scanned in the primary, then done (L19c9); done reads the latest scan, a copy's at
 #        its HEAD (L19d); set-aside's gate, its usage and a primary secret's halt (L19e); the re-entry through repair's
 #        record-answer run from /bin/bash, with its controls (L19f); an unscannable checkout halts with the claim kept
 #        (L19g); in process: shell_safe, security_ask, run_scan's cut and settle_pushed (L19h). A stub gitleaks
@@ -413,6 +414,19 @@ ok "$(git -C "$C" branch -r --contains "$sec" | tr -d ' ')|$(tq verdict)|$(q 'd[
 has "$(cat "$T/a1.md")" "- $C at ${sec:0:12}: secret: github-pat in cfg.py, commit ${sec:0:7}, line 1; no rewrite point: origin already holds ${sec:0:7}" \
    "L19c8: … its section line, for the cannot-rewrite halt"
 nosecret L19c8; nonet L19c8
+unset CWD
+# p67-3: a retire task's Task: merge, made in another chain's copy and put on master by that chain's land, is no stray,
+# but no Chain copy of this chain holds it, so the Security check scans it in the primary
+sscen l19c9; leg begin --cwd "$C"; leg claim --task a1; pb=$(basesha a1 leg_primary_base)
+git -C "$R" worktree add -q -b chain/old "$S/old" master; pcommit "$S/old" o.txt old "the old chain's close-out"
+pcommit "$R" m.txt m "master moves on"
+git -C "$S/old" merge -q --no-ff -m "🔀 merge master into chain/old" -m "Task: [[a1]]" master
+git -C "$R" merge -q --no-ff -m "🔀 land: merge chain/old into master" chain/old
+leg security --task a1
+ok "$rc|$(q 'len(d["tops"])')|$(tq top)|$(tq primary)|$(tq base)|$(tq verdict)" "0|1|$R|True|$pb|clean" \
+   "L19c9: a retire task's merge another chain's land put on master: one primary top, from its leg_primary_base"
+leg done --task a1 --verify pass --cwd "$C"; ok "$rc" 0 "L19c9: … and done passes it, no stray"
+nonet L19c9
 unset CWD
 
 # ---- L19d: done reads the latest scan ----
