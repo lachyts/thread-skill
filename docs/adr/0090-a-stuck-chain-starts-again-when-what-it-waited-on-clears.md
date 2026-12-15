@@ -209,4 +209,164 @@ queued row is, on a copy as fresh as that Leg's last land. A commit and a hand-m
 
 This section is Chorus ADR 0131 decision 4 (decided for Lachy on 2026-12-15, overturnable).
 
+## p71-3: needs-you says whose each stop is, and since when
+
+**Context.** On 15 Dec `needs-you` counted 52 stops and every item read `needs you · hands-on`. Read note by note, most
+were no decision of his: three rows of `bake-off-model-rails-rollout-2026-12-04` were `work elsewhere`, one task waited
+on a fix in another script, and two Website re-design tasks had been signed on 25 Nov. Chorus ADR 0131 d1 and d5: the
+list tells a stop that is his from one the system should clear, and says how long each has stood and why, in plain
+words, so the Stage's line can count his alone (chorus-p137-1).
+
+**d1. The owner rule.** Each item gains `owner`, `his` or `system`, by the first rule that matches (`owner_of`, then
+`apply_marks`):
+1. source `felt-check` or `merge-setting`, kind `sign-in` or `credential`: `his`. Only his hands, his sign-in or his
+   account move them (Chorus ADR 0131 d1). The merge setting is not on that decision's list; it is his because only his
+   pick restores or dismisses it (ADR 0080 d5). p67-2's hands-on row joins this arm when it lands.
+2. kind `spend`, or a gate `gated_inputs.py`'s `cannot_undo` reads a class for (d2): `his`, by his ruling of 9 Dec
+   2026 (a gate whose act a rollback cannot undo). The `irreversible` label decides nothing (the task's Decided for
+   you).
+3. a standing `his` mark of a Stops pass (d5): `his`, with the mark's `proposal`.
+4. anything else: `system`, a stop a pass may clear.
+
+A left-out row's held gates read by rule 2 as a gate's do. The JSON gains `his` and `clearing` (`his + clearing ==
+count`); `count` keeps its meaning, so an older Stage reads as today. Each item keeps its eight keys in order, then
+`owner`, `since`, `why` and `proposal`; the item set and order do not change.
+
+**d2. What a rollback cannot undo.** `cannot_undo(gate)` (`gated_inputs.py` part 10) reads the gate's text after its
+first `:`, its list marker and any `(approved …)` suffix stripped, inline code read. Each entry matches case-insensitively
+as a whole word or phrase (`WS`, its words joined by any run of whitespace, `WE_`); an entry ending `*` runs on in
+letters. It returns the first class that hits, in this order, else none:
+- payment: payment\*, billing, billed, invoice\*, refund\*, subscription\*, paywall, charge, charges, charged, charging,
+  credit card\*, card details, checkout session\*, checkout page\*, checkout flow\*, Stripe, PayPal, Paddle, money
+  path\*, money-ok;
+- sign-in: sign-in\*, sign in, signin, sign-up\*, sign up, signup, auth, authentication, OAuth, SSO, password\*,
+  passkey\*, 2FA, MFA, magic link\*;
+- stored user data: user data, users' data, customer data, personal data, user record\*, user account\*, user table\*,
+  users table\*, production data, database\*, data migration\*, schema migration\*, drop table\*, truncate\*,
+  backfill\*, purge\*, Supabase, and the sweep's `delete the …` narrowed to a user, account, bucket or database;
+- says it cannot be undone: cannot be undone, can't be undone, no rollback, delete production, wipe\*. A gate whose own
+  text says so states the rule's head exactly, so it fails closed to his. No real line holds one today.
+
+Narrowed for this estate, each with a control that reads none: bare `checkout` (a git checkout), bare `schema` (a
+Webflow collection schema), `migrate*` (files and docs migrate), `login` and `log in` (a Claude Login), `price`,
+`prices` and `pricing` (a pricing page's copy is a publish), and `delete the` a repo.
+
+The replay (16 Dec 2026): every `irreversible:` line under `Work/Tasks`, its list marker and `(approved …)` suffix
+stripped, `sort -u`: 29 lines, each in `tests/gated-inputs.test.mjs` with its reading.
+
+| Lines | Reads | Hit |
+|---|---|---|
+| `a Money path change goes live unasked (ADR-0021) …` (the Stripe checkout leg) | `his`, payment | `Money path` |
+| `Verify creates one throwaway staging Supabase user …` | `his`, sign-in | `signup` (also `Supabase`, `deletes the user`) |
+| 16 Webflow and animately.co live publishes, the `collection-schema` test publish included | `system` | none |
+| 2 optimizer releases to production | `system` | none |
+| 2 branch deletes, 1 scratch GitHub repo, 1 audio-archive push | `system` | none |
+| 1 Chorus live-state move (`_migrate()`), 2 Mac restart or `fseventsd` reset | `system` | none |
+| 2 skill-description trim lines | `system` | none |
+
+A miss reads `system`, so a pass may sign the gate; a false hit reads `his`. The replay shows neither.
+
+**d3. Why, bounded.** `why` is one fixed sentence (`WHYS`) filled only from named fields, its first letter upper-cased:
+a plain name (the note body's first `# ` heading outside fenced blocks, cut to 80 characters on a word, else the slug
+with each `-` a space), a rollout name (`the <project> rollout of <date>`), a tool name (a preflight namespace
+`[mcp__][claude_ai_]<name>[__]`, else `a tool it needs`), an integer, or a clause from a fixed table. No part of a gate
+text, a reason, a left-out entry, an act or a detail is copied in: those stay in `text` and `detail`, so a path, a flag
+or a sha never reaches the sentence. The price is a plainer sentence than the reason; p71-4's `proposal` carries the
+full framing for his stops.
+
+| Key | Sentence |
+|---|---|
+| `gate` | `{task} waits for {waits}.` |
+| `gate-none` | `{task} is held for a sign-off, but its note lists nothing to sign.` |
+| `sign-in` | `{task} waits for you to sign in to {tool}.` |
+| `aside` | `{task} stopped {where}{cause}.` |
+| `hold-until` | `{name} is held until a pull request merges, and that hold cannot clear by itself.` |
+| `hold-merge` | `{task} is built and waits for a go-ahead to merge.` |
+| `hand-over` | `{rollout} has no lead: the last one handed over and no new one has started.` |
+| `hold-cycle` | `{task} is in a ring of {n} chains that wait on each other, so none can start.` |
+| `left-out-gate` | `{task} was left out of its chain and waits for {waits}.` |
+| `left-out-row` | `{task} was left out of its chain: {row} comes first and waits for {waits}.` |
+| `left-out-sign-in` | `{task} was left out of its chain and waits for you to sign in.` |
+| `left-out-steer` | `{task} was left out of its chain and waits to be scheduled again.` |
+| `take-out` | `{task} was taken out of its rollout {times} and waits for a ruling.` |
+| `felt-open` | `{task} has landed and waits for you to try it by hand.` |
+| `felt-again` | `{task} waits for you to try it by hand again.` |
+| `merge-setting` | `A merge setting was changed for {task} and waits for you to restore or dismiss it.` |
+
+Each `{waits}` clause says only what the rule that decided the owner knows: a spend `your yes to spend money past what is
+already approved`, a credential `your yes to use an account or a key`, a class `your yes, since its gate names payments
+(sign-in, stored user data), which a rollback cannot undo` or `your yes, since its gate says the act cannot be undone`,
+and a gate with no class `a sign-off its gate does not name as a payment, a sign-in change or stored user data`: never
+that its act can be undone, which nothing read says. `{where}`: `at its plan`, `at its review`, `while merging` (set
+aside at Integration), else `while being built`. `{cause}`, the first that matches: a reason that opens (after leg.py's
+`Set aside by Leg <n> of [[…]]: `) with `work elsewhere`, `wrong launch`, `wrong checkout`, `launch mismatch` or `work
+lies outside` reads `: its work is in a place its chain cannot write to`; a `## Needs you` question reads `: it left a
+question`; else nothing. Replayed over the vault's 40 distinct `Set aside by Leg …` first lines: 14 read the place
+cause, 6 are preflight sign-ins, 20 read none. A miss loses only the clause, never the owner. `{times}`: `<n> times`,
+else `more than once`.
+
+**d4. Since, never a guess.** `since` is an instant as UTC `YYYY-MM-DDTHH:MM:SSZ`, or a bare `YYYY-MM-DD` for a left-out
+row, or null when no stamp is readable.
+
+| Stop | Since |
+|---|---|
+| gate, set-aside | its standing set-aside line, else its block's `### Run <n> (<stamp>)` stamp, else null |
+| merge hold | its open `hold-started` (merge) line |
+| hand-over | the note's `paused:` |
+| take-out | the latest take-out's stamp |
+| Felt check | an open one's line stamp; one to try again, null |
+| merge setting | its row's stamp |
+| left-out row | its earliest dated entry |
+| `hold_until`, hold cycle | null |
+
+A set-aside line is read only while it is that stop. Parallel: the task's latest Run record `set-aside` line by `ts`
+(file order on a tie, names case-folded, a naive or missing `ts` not read), with no `handed-back`, `slot-taken` or
+`lane-taken` line for the task after it, its stage `gate` for a gate and any other for a set-aside. Serial: the task's
+latest Leg log `set aside` line in write order, with no later `claimed` or `took` line naming it, whose bracketed status
+is the note's. A line spent or no longer matching is not that stop, so the read falls to the block stamp. `leg.py` is
+loaded fail soft for this read: one WARN, tried once, then the block stamp.
+
+**d5. The mark, for p71-4.** A Stops pass marks a stop on its home note (its task's note, else its rollout's, found
+through the walk index, so an archived note's too), in a `## Stops pass` section: `- <stamp> <word> (<source> <key>)[:
+<proposal>]`, `<key>` the sha12 of the item's source and text joined by a newline (`reconcile-rollout.py`'s
+`_pass_mark_key`; `_pass_marks` is its one reader). The latest entry per (source, key) decides, and only `his` marks. A
+stop whose text changes drops its mark by design (a set-aside by a later Leg number is one). A mark stands only for the
+stop that stood when it was written: one whose stamp is earlier than the item's `since` (both parsed; a bare date is
+that day's start, local) is not read, and the item reads by rules 1, 2 and 4, `proposal` null, so p71-4 meets it again
+as a `system` stop. An equal stamp, an unparseable one, or a null `since` keeps the mark: a `hold_until`, a hold cycle or
+a gate with no standing line that clears and comes back with the same text keeps an old mark, which p71-4 should know.
+On this base no production writer makes a mark; p71-4 writes it and documents the section with its writer.
+
+**d6. The Waiting list says whose stop holds a row.** A passed-over row (`held_by` set) gains `held_on` (`him` |
+`system`) and `held_since`, directly after `held_by`; a row with `held_by` null carries neither. Each holder H gives
+stops to a pool by the first rule that fits:
+1. H is working (a Leg session, or running Rollout tasks): none. That hold ends when the work lands, and a stop of H's
+   that still stands is read then.
+2. H is a serial chain whose hold reads: the place H's own line names (`holds `<token>``), the rows of H whose `holds`
+   list it, and each row of H one of those waits on (`hold.waits`); their gates and set-asides, and the standing
+   named-wait line of each such row `waits` still names (read as the system's). So a his row that holds nothing (the 15
+   Dec preflight case: never begun, so it holds no work after p71-2) never reaches `held_on`.
+3. H is a parallel rollout: its merge holds and its hand-over item. Never its gates or set-asides: by `parallel_hold` a
+   rollout whose remaining work is all set aside releases its Project root, so those stops never keep that hold.
+4. Anything else: none (an unreadable chain, a line that names no token, or a token no row holds: a checkout's turn, an
+   open Leg's write set, the whole cell a chain on an engine from before p71-2 reads).
+
+`held_on` is `him` when any pooled stop is his, else `system`; `held_since` is the earliest readable `since` of the
+stops that decide it (the his ones when `him`, else all). The stops are `needs-you`'s own pass, run once and only when
+some holder is not working, with no gh: `waiting` reads no `hold_until` stop, so a mark on one never reaches it. It errs
+toward `system`, never toward `him`: a his stop left out here is still an item on `needs-you`, counted under `his`. A
+holder line names only the first place that meets, so a second place held by another row of the same holder is not
+read. A read that raises leaves both keys off every row with one WARN, and the list still prints.
+
+**d7. Where a wait nothing builds lands.** p71-3 adds no item for a task wait nothing is building (`hold.waits`,
+`rollout: null`, `kind: task`) or a `kind: broken` wait. p71-4 reads `hold.waits` itself, from `leg.py status` across the
+unfinished chains, since no needs-you item carries them; a `rollout: null` task wait is what its rule 2 schedules, and a
+broken wait is its to place: it clears it, or sets the row aside with the reason, which makes it a `set-aside` item
+here. On the Waiting list a row held by such a chain reads `held_on: system`.
+
+**Readers.** chorus-p137-1 is the first reader of `owner`, `his`, `clearing`, `since`, `why` and `proposal`; Chorus's
+`machinery.parse_needs` and the needs-you board keep reading the first eight keys, `count` and `warns`, and
+`unattended.parse_waiting` passes the two new keys. p67-2 wires its hands-on row into rule 1. `leg.py`'s own `needsYou`
+strings (its status and close) are plain strings Chorus never parses, and stay out of scope.
+
 p71-2 to p71-5 add their sections here.

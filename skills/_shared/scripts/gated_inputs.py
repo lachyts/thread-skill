@@ -571,6 +571,41 @@ a reading needs it (part 1), with no git and no bytecode.
    it, (`webflow`: animately.co, Webflow) to start: a system that ships everything staged on each publish, so two
    chains that publish it take turns.
 
+10. What a rollback cannot undo (p71-3, ADR 0090 § p71-3; his ruling of 9 Dec 2026). unfinished-rollout.py needs-you
+   reads a gate as his own only when its act cannot be undone by a rollback (a payment, a sign-in change, stored user
+   data), never by its `irreversible` label: a publish inside a concept he has settled is the system's to sign.
+   `cannot_undo(gate)` -> the first class (CANNOT_UNDO, in this order) whose entry the gate's text names, else None.
+   - What is read: the text after the first `:` (the whole text when there is none), once its list marker and any
+     `(approved …)` suffix (APPROVED_SUFFIX_RE) are stripped. Inline code is read. The kind label is never read, so a
+     gate called `billing:` names nothing by its label.
+   - The match (_whole): each entry case-insensitively as a whole word or phrase, WS, its words joined by any run of
+     whitespace, then WE_; an entry ending `*` runs on in letters before WE_ (`refund*` reads `refunds`). So
+     `authorise` is no `auth`, `discharge` no `charge` and `schematic` no `schema`.
+   - payment: payment*, billing, billed, invoice*, refund*, subscription*, paywall, charge, charges, charged, charging,
+     credit card*, card details, checkout session*, checkout page*, checkout flow*, Stripe, PayPal, Paddle, money
+     path*, money-ok.
+   - sign-in: sign-in*, sign in, signin, sign-up*, sign up, signup, auth, authentication, OAuth, SSO, password*,
+     passkey*, 2FA, MFA, magic link*.
+   - stored user data: user data, users' data, customer data, personal data, user record*, user account*, user table*,
+     users table*, production data, database*, data migration*, schema migration*, drop table*, truncate*, backfill*,
+     purge*, Supabase; and the sweep's `delete the` pattern (IRREVERSIBLE_THINGS) narrowed to a user, an account, a
+     bucket or a database, never a repo or a repository.
+   - says it cannot be undone: cannot be undone, can't be undone, no rollback, delete production, wipe*. A gate whose
+     own text says its act cannot be undone states exactly the rule's head; it fails closed to his. No real line held
+     one on 16 Dec.
+   - Narrowed for this estate, each read as nothing: a bare `checkout` (a git checkout), a bare `schema` (a Webflow
+     collection schema), `migrate*` (files and docs migrate), `login` and `log in` (a Claude Login, as
+     part 5's LOGIN_WORD_RE reads one), `price`, `prices` and `pricing` (a pricing page's copy is a
+     publish).
+   - The replay (16 Dec 2026): every `irreversible:` line of the vault's tasks (`grep -rh --include='*.md' -E
+     '^\s*(>\s*)*[-*+]\s+irreversible:'` over Work/Tasks), its list marker and suffix stripped, `sort -u`: 29 lines.
+     Two read a class (the Stripe checkout leg's `Money path` line, payment; the staging Supabase user's `signup`,
+     sign-in) and 27 read None: 16 Webflow and animately.co live publishes, 2 optimizer releases, 2 branch deletes, a
+     scratch GitHub repo, an audio-archive push, a Chorus live-state move, 2 Mac restarts and 2 skill-description
+     trims. tests/gated-inputs.test.mjs holds the 29 verbatim.
+   `entry_date(entry)`: a log entry's leading `YYYY-MM-DD` (part 6's _entry_parts), else None: needs-you's `since` for
+   a row left out at schedule.
+
 Importable (reconcile-rollout.py loads it with importlib, beside rollout-settings.py): sweep, hits, body_of, SPEND,
 OLD_SPEND, CREDENTIAL, IRREVERSIBLE, OLD_CREDENTIAL, OLD_IRREVERSIBLE, IRREVERSIBLE_WORDS, CREDENTIAL_THINGS,
 IRREVERSIBLE_THINGS, SERVICES, UNIT_NOUNS, PERIOD_ADVERBS, RATE_UNITS, RATE_RE, CAP_ONLY_LEFTOVER_RES,
@@ -580,7 +615,8 @@ credential_annotation, MAX_ENV_BYTES, DENY_NOUNS, has_login_phrase, login_readin
 APPROVED_SUFFIX_RE, declared_logins, HOLD_KINDS, GATE_TOKEN, hold_kind, names_kind, gate_line, gate_remedy,
 read_gate_line, dependant_row, approved_date, unsigned_hold, METERED_DENY_NOUNS, NO_METERED_WHY, metered_reading,
 metered_names, metered_proof, approved_spend_gates, metered_spend, metered_spend_part, metered_annotation,
-MONTH_LINE_YES, spend_ahead, month_line_bullet, month_line_record, EXT_SYSTEMS, live_publish_systems.
+MONTH_LINE_YES, spend_ahead, month_line_bullet, month_line_record, EXT_SYSTEMS, live_publish_systems, cannot_undo,
+entry_date.
 """
 import base64
 import binascii
@@ -2369,6 +2405,52 @@ def month_line_record(text):
         if m:
             found = {"usd": int(m.group("stamp")), "asked": heading}
     return found
+
+
+# ---- what a rollback cannot undo (p71-3) -------------------------------------------------------------------------
+
+def _whole(entries):
+    """Each entry as one regex (module docstring, 10): a whole word or phrase in any case, its words joined by any run
+    of whitespace, and an entry ending `*` running on in letters before its word end."""
+    out = []
+    for entry in entries:
+        words = entry.rstrip("*").split(" ")
+        out.append(re.compile(WS + r"\s+".join(re.escape(w) for w in words) + (r"[A-Za-z]*" if entry.endswith("*") else "")
+                              + WE_, re.I))
+    return tuple(out)
+
+
+# The sweep's `delete the` pattern (IRREVERSIBLE_THINGS), narrowed to stored data: a repo or a repository is never one.
+_DELETE_STORED_RE = re.compile(WS + r"delet(?:e|es|ed|ing)\s+(?:(?:a|an|the|its|that)\s+)?(?:[A-Za-z0-9-]+\s+){0,2}"
+                               r"(?:user|account|bucket|database)s?" + WE_, re.I)
+# The classes of an act a rollback cannot undo (module docstring, 10), in the order cannot_undo reads them.
+CANNOT_UNDO = (
+    ("payment", _whole(("payment*", "billing", "billed", "invoice*", "refund*", "subscription*", "paywall", "charge",
+                        "charges", "charged", "charging", "credit card*", "card details", "checkout session*",
+                        "checkout page*", "checkout flow*", "Stripe", "PayPal", "Paddle", "money path*", "money-ok"))),
+    ("sign-in", _whole(("sign-in*", "sign in", "signin", "sign-up*", "sign up", "signup", "auth", "authentication",
+                        "OAuth", "SSO", "password*", "passkey*", "2FA", "MFA", "magic link*"))),
+    ("stored user data", _whole(("user data", "users' data", "customer data", "personal data", "user record*",
+                                 "user account*", "user table*", "users table*", "production data", "database*",
+                                 "data migration*", "schema migration*", "drop table*", "truncate*", "backfill*",
+                                 "purge*", "Supabase")) + (_DELETE_STORED_RE,)),
+    ("says it cannot be undone", _whole(("cannot be undone", "can't be undone", "no rollback", "delete production",
+                                         "wipe*"))),
+)
+
+
+def cannot_undo(gate):
+    """The class of act a rollback cannot undo that the gate names (module docstring, 10), else None: its text after
+    the first `:` (the whole text with none), its list marker and any `(approved …)` suffix stripped, inline code read,
+    each class in CANNOT_UNDO order. The kind label is never read."""
+    text = APPROVED_SUFFIX_RE.sub("", _GATE_LINE_MARK_RE.sub("", str(gate or ""), count=1))
+    text = text.split(":", 1)[1] if ":" in text else text
+    return next((cls for cls, regexes in CANNOT_UNDO if any(r.search(text) for r in regexes)), None)
+
+
+def entry_date(entry):
+    """A log entry's leading `YYYY-MM-DD` (its list marker stripped), else None: _entry_parts' date."""
+    return _entry_parts(entry)[0]
 
 
 # ---- CLI --------------------------------------------------------------------------------------------------------

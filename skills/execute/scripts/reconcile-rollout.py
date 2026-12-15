@@ -16337,6 +16337,32 @@ def _block_stamp(note):
     return _parse_ts(m.group(2)) if m else None
 
 
+# A Stops pass's mark (p71-3, ADR 0090 § p71-3): one entry per stop a pass read, on the stop's home note (its task
+# note, else its rollout note), `- <stamp> <word> (<source> <key>)[: <proposal>]`, <key> _pass_mark_key's. p71-4's pass
+# writes it; unfinished-rollout.py needs-you reads it (its rule 3: a standing `his` mark makes the stop his).
+STOPS_PASS_SECTION = "## Stops pass"
+PASS_MARK_RE = re.compile(r"^[-*+]\s+(?P<at>\S+)\s+(?P<word>[A-Za-z][A-Za-z-]*)\s+\((?P<source>[a-z][a-z-]*)\s+"
+                          r"(?P<key>[0-9a-f]{12})\)(?::\s*(?P<proposal>.*?))?\s*$")
+
+
+def _pass_mark_key(source, text) -> str:
+    """A needs-you stop's mark key: _sha12 of `<source>\\n<text>`, so a stop whose text changes drops its mark."""
+    return _sha12(f"{source}\n{text}")
+
+
+def _pass_marks(note):
+    """The note's `## Stops pass` marks, {(source, key): {word (lower-cased), at (the stamp as written), proposal (None
+    when it names none)}}, the latest entry per (source, key) in note order deciding. An entry that does not parse is
+    ignored."""
+    marks = {}
+    for entry in _log_entries(note.section_text(STOPS_PASS_SECTION)):
+        m = PASS_MARK_RE.match(entry)
+        if m is not None:
+            marks[(m.group("source"), m.group("key"))] = {"word": m.group("word").lower(), "at": m.group("at"),
+                                                          "proposal": m.group("proposal") or None}
+    return marks
+
+
 def _note_reason(note):
     """(kind, reason) of a set-aside note's latest block: _reason_of over _blocker_summary's text (its own status's
     section first), so an engine row and a lead-written one read alike."""

@@ -77,13 +77,16 @@
 #           later-ward yield, while a bare path in no checkout still does (T19f, T19g, ADR 0075 d4); two chains that
 #           each publish webflow live (`ext:webflow`, p60-4) hold one publisher at a time at begin, the holder's Leg
 #           open or not (T19h)
-#   WL1-WL16 `waiting`, the Waiting list (ADR 0076); WL9 an open Leg's lapsed lease frees its place and lists its
+#   WL1-WL18 `waiting`, the Waiting list (ADR 0076); WL9 an open Leg's lapsed lease frees its place and lists its
 #           chain with the take-over prompt (P36-15); WL11 a parallel rollout in a surface wait (P41-3); WL12 what it
 #           reads after a begin wait (P41-3): a successor of a started hand-over still off the list, its place counted;
-#           WL15 LEG_LEASE_LAPSE checked at load (RR_NAMES); WL16 the room and next read the budget (p57-6)
+#           WL15 LEG_LEASE_LAPSE checked at load (RR_NAMES); WL16 the room and next read the budget (p57-6); a
+#           passed-over row's held_on and held_since (p71-3): a holder at work (WL4), an idle one's set-aside and its
+#           fail-soft read when lead-integrate.py will not load (WL17), a merge hold's pool with no gh run, and a
+#           mark (WL18)
 #   LH4     a Lead hand-over (p55-5, ADR 0085 d5): the state line `handing over since`, its Project root kept (the
 #           `leads` row and the needs-you item are skills/execute/tests/reconcile-rollout-hand-over-leads.test.sh's)
-#   NY1-NY12 `needs-you` (p48-1): every open needs-you item as one list: each gate kind verbatim, a spend gate the
+#   NY1-NY16 `needs-you` (p48-1): every open needs-you item as one list: each gate kind verbatim, a spend gate the
 #           standing approval signs never listed (its limit and month line read as approve-gates --standing reads them),
 #           a gate-pending task with no gate listed as one item (fail closed), a set-aside only a person moves on (a
 #           parallel one's Human fix, a chain's every one, a Leg preflight's as a sign-in), a hold_until or merge hold
@@ -94,7 +97,9 @@
 #           exact command naming this tree's reconcile-rollout.py and the tasks dir read; (NY15, p47-16) a merge
 #           setting changed for you, on a live rollout's task, an archived rollout note, an archived task note and a
 #           loose note, never one in another folder: the repair act only for a live rollout, else the exact commands
-#           (run verbatim), dropping out once dismissed or restored
+#           (run verbatim), dropping out once dismissed or restored; each item's owner, since and plain why, and the
+#           his and clearing counts (p71-3, NY4-NY9, NY14, NY15); NY16 a serial set-aside's since from its Leg log
+#           line, and its block stamp, with one WARN, when leg.py will not load
 #   W1-W3   one walk of the vault per check process (p41-2): a resume, a serial and a parallel check each walk the
 #           tasks dir once with the CLI's verdict; _scan over the shared walk keeps its read, and off it walks afresh
 #   J1-J10  this project's running rollout is joined (ADR 0078 d6): the check's `join`, the verb's rows, File-sets,
@@ -2889,6 +2894,9 @@ wl
 ok "$(wj '[(w["slug"], w["held_by"]) for w in d["waiting"]]')|$(wj 'd["next"]')" "[('wa', 'ro-p'), ('wb', None)]|wb" \
   "WL4: a parallel rollout with a call in flight holds its Project root: the chain there is passed over"
 ok "$(wj 'd["running"]')|$(wj 'd["room"]')" "1|2" "WL4: … and its running task holds a place"
+ok "$(wj '[(w["slug"], w.get("held_on", "-"), w.get("held_since", "-")) for w in d["waiting"]]')" \
+  "[('wa', 'system', None), ('wb', '-', '-')]" \
+  "WL4: … a holder at work holds it on the system, since nothing; a row not passed over carries neither key (p71-3)"
 # WL11 (P41-3): ro-p in a surface wait, its marker in $S/home: idle, it holds nothing against a chain that reads the
 # marker, and only its calls in flight hold a place; a chain on an engine snapshot from before P41-3 reads the old rule
 OLDSNAP="$S/old-snap"; mkdir -p "$OLDSNAP/skills/_shared/scripts"
@@ -3083,6 +3091,52 @@ ok "$(wj '[d["room"], d["next"]]')" "[0, None]" "WL16: an 8 GB budget leaves 2 G
 fmset la.md status dropped; fmset lb.md status dropped; capb '{"mem_gb": 2, "cores": 1}'
 THREAD_EVENTS_DIR="$S/events" wl
 ok "$(wj '[d["room"], d["running"], d["next"]]')" "[1, 0, 'wh']" "WL16: with nothing running one always fits: wh, whatever its Weight"
+# WL17 (p71-3): an idle parallel holder with only a set-aside holds the row on the system, since nothing; a skills copy
+# whose lead-integrate.py raises still prints the list (exit 0) as before, held_on and held_since on no row, one WARN.
+tscen wl17
+mkro ro-p.md "$W" "$DEMO"; mkt p1.md ro-p blocked "$DEMO"
+LOG=- LFOLD="$W" mkchain wa "$DEMO$UN"$'\n'"$(rk 1)" a1~open~"\`repo:$W//f.py\`"
+capf 3
+wl
+ok "$rc|$(wj '[(w["slug"], w["held_by"], w["held_on"], w["held_since"]) for w in d["waiting"]]')|$(wj 'd["running"]')" \
+  "0|[('wa', 'ro-p', 'system', None)]|0" "WL17: an idle parallel holder with a set-aside: the system's, since nothing"
+WL17H=$out
+mkdir -p "$S/plug"; cp -R "$root/skills" "$S/plug/skills"
+printf 'raise RuntimeError("boom")\n' > "$S/plug/skills/execute/scripts/lead-integrate.py"
+HOME="$S/home" THREAD_MACHINE_TIMES='{}' python3 "$S/plug/skills/_shared/scripts/unfinished-rollout.py" waiting --tasks-dir "$T" \
+  --now "$WNOW" > "$S.out" 2> "$S.err"; rc=$?; out=$(cat "$S.out"); err=$(cat "$S.err")
+ok "$rc|$(python3 -c 'import json, sys
+h, c = json.loads(sys.argv[1]), json.loads(sys.argv[2])
+for w in h["waiting"]:
+    w.pop("held_on"); w.pop("held_since")
+print(h == c, sorted({k for w in c["waiting"] for k in w if k in ("held_on", "held_since")}))' "$WL17H" "$out")" "0|True []" \
+  "WL17: a copy whose lead-integrate.py raises prints the healthy list less held_on and held_since, on no row"
+ok "$(printf '%s\n' "$err" | grep -c '^WARN: ')" 1 "WL17: … with one WARN"
+has "$err" "WARN: the held-on read failed (" "WL17: … naming the held-on read"
+rm -rf "${S:?}/plug"
+# WL18 (p71-3): a parallel holder's merge hold is its pool: the row reads the system's, since the hold's own since in
+# needs-you, and gh is never run for the rollout's hold_until; a his mark on the hold makes it his.
+tscen wl18
+WU=https://github.com/demo/w/pull/9
+mkro ro-m.md "$W" "$DEMO" 'hold_until: {pr: demo/w#7, merged: true}'
+mkt m1.md ro-m review "$DEMO" "pr: $WU" 'integrating: 2026-11-12T08:00+00:00'
+python3 "$RR" hold --tasks m1 --hold merge --state start --tasks-dir "$T" > /dev/null 2>&1
+LOG=- LFOLD="$W" mkchain wa "$DEMO$UN"$'\n'"$(rk 1)" a1~open~"\`repo:$W//f.py\`"
+capf 3
+mkdir -p "$S/ghstub"; printf '#!/bin/sh\necho called >> "%s"\nexit 1\n' "$S/gh-called" > "$S/ghstub/gh"; chmod +x "$S/ghstub/gh"
+# hsince: the merge hold's since in needs-you's list
+hsince() { HOME="$EH" python3 "$CHECK" needs-you --tasks-dir "$T" --now 2026-11-12T09:00:00Z --gh-bin "$S/no-gh" 2> /dev/null \
+  | python3 -c 'import json, sys; print([i["since"] for i in json.load(sys.stdin)["items"] if i["act"] == "go ahead or decline the merge"][0])'; }
+PATH="$S/ghstub:$PATH" wl
+ok "$rc|$(wj '[(w["slug"], w["held_by"], w["held_on"]) for w in d["waiting"]]')|$([ -e "$S/gh-called" ] && echo gh-run || echo no-gh)" \
+  "0|[('wa', 'ro-m', 'system')]|no-gh" "WL18: a parallel holder's merge hold: the system's, and gh never runs"
+ok "$(wj 'd["waiting"][0]["held_since"]')" "$(hsince)" "WL18: … since the merge hold's since in needs-you"
+K18=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(f"{sys.argv[1]}\n{sys.argv[2]}".encode()).hexdigest()[:12])' \
+  hold "merge hold: awaiting your go-ahead ($WU)")
+printf '\n## Stops pass\n\n- %s his (hold %s): go ahead\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$K18" >> "$T/m1.md"
+PATH="$S/ghstub:$PATH" wl
+ok "$(wj '[(w["slug"], w["held_on"]) for w in d["waiting"]]')|$(wj 'd["waiting"][0]["held_since"]')" "[('wa', 'him')]|$(hsince)" \
+  "WL18: a his mark on the merge hold holds the row on him"
 
 # ── J1-J10: this project's running rollout is joined in place (ADR 0078 d6) ────────────────────────────
 # jn [args...] -> $out, $err, $rc — reconcile-rollout.py join at a fixed --now, whose date is the rows' `joined <date>`
@@ -3386,6 +3440,8 @@ ny() { HOME="$EH" python3 "$CHECK" needs-you --tasks-dir "$T" --now 2026-11-12T0
 nyj() { printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(eval(sys.argv[1]))' "$1"; }
 # rows: one `kind|source|rollout|task|text|act` line per item
 rows() { nyj '"\n".join("|".join(str(i[k]) for k in ("kind","source","rollout","task","text","act")) for i in d["items"])'; }
+# osw: one `task|owner|since|why` line per item (p71-3)
+osw() { nyj '"\n".join("|".join(str(i[k]) for k in ("task","owner","since","why")) for i in d["items"])'; }
 # gatepend <path under $T> <rollout> <gate>... — a gate-pending task with those gates awaiting sign-off
 gatepend() {
   local f="$1" ro="$2"; shift 2
@@ -3401,7 +3457,7 @@ blocked() {
 
 scen ny1
 ny
-ok "$out|$rc" '{"count": 0, "items": [], "warns": []}|0' "NY1: an empty vault lists nothing"
+ok "$out|$rc" '{"count": 0, "his": 0, "clearing": 0, "items": [], "warns": []}|0' "NY1: an empty vault lists nothing"
 
 # NY2: every gate kind, verbatim; a spend gate the standing approval is off for is listed with its ASK why.
 scen ny2
@@ -3440,7 +3496,7 @@ ok "$(fm g1.md status)|$(grep -c 'Needs-you log' "$T/ro-a.md")" "status: gate-pe
 fmset g2.md status open
 fmset g1.md status open
 ny
-ok "$out" '{"count": 0, "items": [], "warns": []}' "NY4: once its gates are signed, nothing is listed"
+ok "$out" '{"count": 0, "his": 0, "clearing": 0, "items": [], "warns": []}' "NY4: once its gates are signed, nothing is listed"
 # … but a gate-pending task whose section lists no gate (blank lines only, or no section) is one item, fail closed:
 # approve-gates refuses it, so only he moves it on.
 gatepend g3.md ro-a
@@ -3450,6 +3506,10 @@ ny
 ok "$(rows)" "irreversible|gate|ro-a|g3|gate-pending, but its ## Gated inputs (awaiting sign-off) lists no gate|sign off gated input
 irreversible|gate|ro-a|g4|gate-pending, but its ## Gated inputs (awaiting sign-off) lists no gate|sign off gated input" \
   "NY4: a gate-pending task with no gate listed is one irreversible item, fail closed"
+ok "$(osw)" "g3|system|None|G3 is held for a sign-off, but its note lists nothing to sign.
+g4|system|None|G4 is held for a sign-off, but its note lists nothing to sign." \
+  "NY4: … the system's, with no stamp, and its plain why (p71-3)"
+ok "$(nyj 'd["his"], d["clearing"]')" "(0, 2)" "NY4: … counted as clearing, none his"
 HOME="$EH" python3 "$RR" approve-gates --tasks g3 --rollout "$T/ro-a.md" --tasks-dir "$T" --dry-run > "$S.ag" 2>&1
 has "$(cat "$S.ag")" "g3: no gates under '## Gated inputs (awaiting sign-off)' — nothing to sign off" \
   "NY4: … (approve-gates refuses it: nothing to sign off)"
@@ -3467,18 +3527,21 @@ ok "$(rows)" "hands-on|set-aside|ro-a|b1|the migration needs a decision on the s
 hands-on|set-aside|ro-a|b2|transient infrastructure failure — the agent died|answer the question" \
   "NY5: each set-aside only he moves on, its reason and its Human fix's act"
 ok "$(nyj 'd["items"][1]["detail"]')" "Which schema should the migration keep?" "NY5: … a ## Needs you question is its detail"
+ok "$(osw)" "b1|system|None|B1 stopped while being built.
+b2|system|None|B2 stopped while being built: it left a question." \
+  "NY5: … each the system's (no sign-in), its why naming where it stopped and the question it left (p71-3)"
 fmset b1.md status open
 fmset b1.md overtime_used -
 fmset b2.md status open
 ny
-ok "$out" '{"count": 0, "items": [], "warns": []}' "NY5: handed back, they drop out"
+ok "$out" '{"count": 0, "his": 0, "clearing": 0, "items": [], "warns": []}' "NY5: handed back, they drop out"
 # a block the lead retries itself (a retry left, a feedback fingerprint) is no item
 python3 "$RR" reconcile --result - --tasks-dir "$T" --now 2026-11-12T08:00:00Z > /dev/null 2>&1 <<'JSON'
 {"rolloutSlug": "ro-a", "tasks": [{"slug": "b1", "scope": "single-file", "status": "blocked", "prUrl": "", "blockerDiagnosis": "the verifier was red on test_x"}]}
 JSON
 ok "$(fm b1.md status)" "status: blocked" "NY5: … (b1 is set aside again, at its run)"
 ny
-ok "$out" '{"count": 0, "items": [], "warns": []}' "NY5: a block the lead's own automatic retry re-enters is no item"
+ok "$out" '{"count": 0, "his": 0, "clearing": 0, "items": [], "warns": []}' "NY5: a block the lead's own automatic retry re-enters is no item"
 
 # NY6: a serial chain's set-aside is always his (no Leg retries one); a Leg preflight's set-aside is a sign-in. Each
 # diagnosis is the first line leg.py set-aside writes (pinned below, with legs.md § Preflight's reason).
@@ -3493,6 +3556,8 @@ hands-on|set-aside|ro-s|s2|Set aside by Leg 2 of [[ro-s]]: the copy needs his vo
   "NY6: a chain's set-asides, a preflight's as a sign-in"
 ok "$(nyj 'd["items"][0]["detail"], d["items"][1]["detail"]')" "(None, 'Which tone should the copy take?')" \
   "NY6: … a ## Needs you question is its detail"
+ok "$(nyj 'd["items"][0]["owner"], d["items"][0]["why"]')" "('his', 'S1 waits for you to sign in to Webflow.')" \
+  "NY6: … the preflight's set-aside is his, its why naming the tool (p71-3)"
 ok "$(grep -cF 'diag = f"Set aside by Leg {n} of [[{ctx.slug}]]: {reason.strip()}"' "$LEGPY")|$(grep -cF -- \
   '--reason "preflight: <namespace> did not answer"' "$root/skills/execute/legs.md")" "1|1" \
   "NY6: … leg.py set-aside writes that first line, and legs.md § Preflight that reason"
@@ -3517,6 +3582,9 @@ ok "$(rows)" "hands-on|hold|ro-h|None|hold until: hold_until unreadable (pr is n
 hands-on|hold|ro-h|h1|hold until demo/repo#7 merges (CLOSED)|remove or fix hold_until on [[h1]]" \
   "NY7: an unreadable rollout hold and a task's closed-PR hold are listed; an open PR's hold waits on the merge"
 ok "$(nyj 'd["items"][1]["detail"]')" "$U7/7" "NY7: … the closed PR's URL is its detail"
+ok "$(osw)" "None|system|None|The Demo rollout is held until a pull request merges, and that hold cannot clear by itself.
+h1|system|None|H1 is held until a pull request merges, and that hold cannot clear by itself." \
+  "NY7: … each the system's, with no stamp, its why naming the rollout or the task (p71-3)"
 
 # NY8: an open merge hold in the Run record (a --gated merge) is his to release; once it ends, gone.
 scen ny8
@@ -3525,9 +3593,15 @@ mkt m1.md ro-m review "$DEMO" "pr: $U7/9" 'integrating: 2026-11-12T08:00+00:00'
 python3 "$RR" hold --tasks m1 --hold merge --state start --tasks-dir "$T" > /dev/null 2>&1
 ny
 ok "$(rows)" "hands-on|hold|ro-m|m1|merge hold: awaiting your go-ahead ($U7/9)|go ahead or decline the merge" "NY8: an open merge hold is listed"
+# hold_ts <rollout>: the ts of its Run record's hold-started line, as UTC `Z` to the second (needs-you's since)
+hold_ts() { python3 -c 'import json, sys
+d = [json.loads(l) for l in open(sys.argv[1]) if "\"hold-started\"" in l][-1]
+print(d["ts"][:19] + "Z")' "$THREAD_EVENTS_DIR/$1.jsonl"; }
+ok "$(osw)" "m1|system|$(hold_ts ro-m)|M1 is built and waits for a go-ahead to merge." \
+  "NY8: … the system's, since its hold-started line (p71-3)"
 python3 "$RR" hold --tasks m1 --hold merge --state end --tasks-dir "$T" > /dev/null 2>&1
 ny
-ok "$out" '{"count": 0, "items": [], "warns": []}' "NY8: … and drops out once it ends"
+ok "$out" '{"count": 0, "his": 0, "clearing": 0, "items": [], "warns": []}' "NY8: … and drops out once it ends"
 
 # NY9: a row schedule left out for a sign-in (its ## Left out at schedule line) is listed until a live rollout takes it.
 scen ny9
@@ -3537,10 +3611,12 @@ mkt l2.md - open "$DEMO"
 ny
 ok "$(rows)" "sign-in|left-out|None|l1|2026-11-10 l1: needs mcp__claude_ai_Webflow, which did not read signed in: sign in to claude.ai Webflow, then /thread:orient --steer|sign in, then /thread:orient --steer" \
   "NY9: the left-out row is listed with its line; a plain open task is not"
+ok "$(osw)" "l1|his|2026-11-10|L1 was left out of its chain and waits for you to sign in." \
+  "NY9: … a sign-in is his, since its entry's date (p71-3)"
 mkro ro-l.md - "$DEMO" 'shape: serial'
 fmset l1.md rollout '"[[ro-l]]"'
 ny
-ok "$out" '{"count": 0, "items": [], "warns": []}' "NY9: … once a live rollout takes it, it drops out"
+ok "$out" '{"count": 0, "his": 0, "clearing": 0, "items": [], "warns": []}' "NY9: … once a live rollout takes it, it drops out"
 # … and its one producer writes what it reads: schedule § Serial path names LEFT_OUT_SECTION, with the line's form, in
 # S3.7 and S4's re-run, and S6 removes it, so a rename on either side fails here.
 LO=$(sed -n 's/^LEFT_OUT_SECTION = "\([^"]*\)".*/\1/p' "$CHECK")
@@ -3581,11 +3657,21 @@ irreversible|left-out|None|u2|u2: unsigned gate: $NG$(nfr u2)|approve the gate: 
 sign-in|left-out|None|u3|2026-11-20 u3: unsigned gate: $NG$(nfr u3); also needs mcp__x__*, which did not read signed in from its launch cc-a from /f: sign in to x, then /thread:orient --steer|sign in, then /thread:orient --steer
 credential|left-out|None|u4|u4: unsigned gate: $NK$(nfr u4)|approve the gate: /thread:schedule --tasks u4 asks it" \
   "NY9: a held row reads the approve act with its gate line, by its own hold (a pending bullet's too), a dependant by its row's; a signed gate line with a sign-in clause reads the sign-in act; a gate entry under a later sign-in entry still lists the gate"
+NW='a sign-off its gate does not name as a payment, a sign-in change or stored user data'
+ok "$(osw)" "d1|system|2026-11-20|D1 was left out of its chain: u1 comes first and waits for $NW.
+u1|system|2026-11-20|U1 was left out of its chain and waits for $NW.
+u2|system|2026-11-20|U2 was left out of its chain and waits for $NW.
+u3|his|2026-11-20|U3 was left out of its chain and waits for you to sign in.
+u4|his|2026-11-18|U4 was left out of its chain and waits for your yes to use an account or a key." \
+  "NY9: … an unclassed gate is the system's, a credential and a sign-in his, each since its earliest entry's date (p71-3)"
 lo u1.md '## Approved gates' "- $NG (approved 2026-11-21, asked ahead at schedule)"
 ny
 ok "$(rows | grep -E '^[^|]*\|[^|]*\|[^|]*\|(d1|u1)\|')" "hands-on|left-out|None|d1|2026-11-20 $DEP|/thread:orient --steer
 hands-on|left-out|None|u1|2026-11-20 u1: unsigned gate: $NG$(nfr u1)|/thread:orient --steer" \
   "NY9: … once the row's bullet is written, its dependant and the signed row read the steer act alone"
+ok "$(osw | grep -E '^(d1|u1)\|')" "d1|system|2026-11-20|D1 was left out of its chain and waits to be scheduled again.
+u1|system|2026-11-20|U1 was left out of its chain and waits to be scheduled again." \
+  "NY9: … the system's, its why the steer's (p71-3)"
 ok "$(sed -n 's/^LEFT_OUT_SECTION = "\([^"]*\)".*/\1/p' "$SC")" "$LO" "NY9: … serial-chains.py's LEFT_OUT_SECTION is this script's"
 GT=$(sed -n 's/^GATE_TOKEN = "\([^"]*\)".*/\1/p' "$GI")
 has "$(skpara '**S4. ' '**S5. ')" "\`<slug>: $GT: <gate>" "NY9: … and schedule S4 names the gate line gated_inputs.py's GATE_TOKEN ($GT) marks"
@@ -3597,7 +3683,7 @@ gatepend g1.md ro-old 'irreversible: delete the old branch'
 ST=done mkro ro-done.md "$R" "$DEMO"
 gatepend g2.md ro-done 'irreversible: delete another branch'
 ny
-ok "$out|$rc" '{"count": 0, "items": [], "warns": []}|0' "NY10: an archived or a done rollout lists nothing"
+ok "$out|$rc" '{"count": 0, "his": 0, "clearing": 0, "items": [], "warns": []}|0' "NY10: an archived or a done rollout lists nothing"
 
 # NY11: usage.
 scen ny11
@@ -3676,6 +3762,9 @@ ok "$(rows)" "$(printf '%s\n%s' \
 ok "$(nyj 'd["items"][0]["detail"]')" "python3 -B $RR felt-check --task u1 --tasks-dir $T --passed|--failed \"<what you saw>\"" \
   "NY14: … its detail is the exact command: this tree's reconcile-rollout.py, the tasks dir read"
 ok "$(nyj 'd["items"][0]["project"]')" "Demo" "NY14: … with its project"
+ok "$(osw)" "u1|his|2026-11-09T23:00:00Z|U1 has landed and waits for you to try it by hand.
+x1|his|None|X1 waits for you to try it by hand again." \
+  "NY14: … each his: the open check since its line's stamp, the try-again with none (p71-3)"
 
 # NY15 (p47-16, ADR 0080 d5): every open changed-for-you row, across every rollout, archived ones included, as one item
 # with its before, after, undo and the exact commands; a dismissed, restored or void row never; a note outside the root
@@ -3710,6 +3799,9 @@ ok "$rc|$(ms_items)" "0|$(printf '%s\n' \
   "hands-on|ro-old|Demo|t-old|merge setting changed for you: removed \"dangling\"|$MSA")" \
   "NY15: four open rows in task order: the repair act only for the live rollout's, the commands for an archived or loose one; never Sub/x, a restored, dismissed or void row"
 ok "$(nyj 'd["count"] == len([i for i in d["items"] if i["source"] == "merge-setting"])')" True "NY15: … and nothing else is listed"
+ok "$(nyj '[i["why"] for i in d["items"] if i["task"] == "t-live"][0]')|$(nyj 'sorted({(i["owner"], i["since"]) for i in d["items"]})')|$(nyj 'd["his"], d["clearing"]')" \
+  "A merge setting was changed for t live and waits for you to restore or dismiss it.|[('his', '2026-11-10T10:00:00Z')]|(4, 0)" \
+  "NY15: … each his, since its row's stamp (p71-3)"
 ok "$(nyj '[i["detail"].split(chr(10))[0] for i in d["items"] if i["task"] == "t-old"][0]')" "unconfirmed: its write was never read back" \
   "NY15: … an unconfirmed row's detail opens with its unconfirmed line"
 qs() { python3 -c 'import shlex,sys; print(shlex.quote(sys.argv[1]))' "$1"; }
@@ -3724,6 +3816,31 @@ ok "$?|$(grep -c '^- .* dismissed 777777777777$' "$T/loose one.md")" "0|1" "NY15
 ny; ok "$(nyj 'len([i for i in d["items"] if i["source"] == "merge-setting"])')" 3 "NY15: … and it drops out"
 printf -- '- 2026-11-11T10:00:00+00:00 restored 111111111111\n' >> "$T/t-live.md"
 ny; ok "$(nyj '[i["task"] for i in d["items"] if i["source"] == "merge-setting"]')" "['ro-old', 't-old']" "NY15: a restored row drops out too"
+
+# NY16 (p71-3): a serial set-aside's since is its standing Leg log `set aside` line, read through leg.py; a skills copy
+# whose leg.py raises still lists it (exit 0), its since the block's `### Run 1 (<stamp>)`, every other key the same,
+# with one WARN.
+scen ny16
+BODY=$'## Leg log\n\n- 2026-11-11T08:00+00:00 Leg 1 began: leg-1 session s in cc-x from /x\n- 2026-11-11T09:00+00:00 Leg 1 set aside [[s1]] (blocked): the copy needs his voice\n- 2026-11-11T09:10+00:00 Leg 1 closed: chain stuck: 1 set aside' \
+  mkro ro-s.md - "$DEMO" 'shape: serial'
+mkt s1.md ro-s blocked "$DEMO"
+printf '\n## Blocker diagnosis\n\n### Run 1 (2026-11-10T07:00+00:00)\n\nSet aside by Leg 1 of [[ro-s]]: the copy needs his voice\nmore detail\n' >> "$T/s1.md"
+ny
+ok "$rc|$(osw)|$err" "0|s1|system|2026-11-11T09:00:00Z|S1 stopped while being built.|" \
+  "NY16: the healthy tree reads since from the Leg log's set aside line, no WARN"
+NY16H=$(nyj 'json.dumps(d["items"])')
+mkdir -p "$S/plug"; cp -R "$root/skills" "$S/plug/skills"; printf 'raise RuntimeError("boom")\n' > "$S/plug/skills/execute/scripts/leg.py"
+HOME="$EH" python3 "$S/plug/skills/_shared/scripts/unfinished-rollout.py" needs-you --tasks-dir "$T" --now 2026-11-12T09:00:00Z \
+  --gh-bin "$S/bin/gh" > "$S.out" 2> "$S.err"; rc=$?; out=$(cat "$S.out"); err=$(cat "$S.err")
+ok "$rc|$(osw)" "0|s1|system|2026-11-10T07:00:00Z|S1 stopped while being built." \
+  "NY16: a copy whose leg.py raises still lists the set-aside, its since the block stamp"
+ok "$(python3 -c 'import json, sys
+h, c = json.loads(sys.argv[1]), json.loads(sys.argv[2])["items"]
+print(len(h) == len(c) and all({k: v for k, v in a.items() if k != "since"} == {k: v for k, v in b.items() if k != "since"} for a, b in zip(h, c)))' "$NY16H" "$out")" \
+  True "NY16: … every other key as the healthy tree prints it"
+ok "$(printf '%s\n' "$err" | grep -c '^WARN: ')" 1 "NY16: … with one WARN on stderr"
+has "$err" "WARN: leg.py will not load (" "NY16: … saying leg.py will not load"
+rm -rf "${S:?}/plug"
 
 # ── LH4 (p55-5, ADR 0085 d5): a Lead hand-over's state line and the Project root it keeps. The state goes through the
 # engine's own writers: next at a planted count of 2 drains and stamps paused:. (`waiting`'s `leads` row and
