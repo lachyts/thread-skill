@@ -872,7 +872,9 @@ SERIAL_STAGES = {"gate-pending": "gate", "plan-blocked": "plan", "review-blocked
 SERIAL_MOVERS = ("answer-recorded", "gate-signed", "handed-back", "race-decided")
 # An `## Approved gates` line's suffix: gated_inputs.annotation()'s (the Standing approval) and approve-gates' bare
 # `(approved <date>)` (Lachy's sign-off, reconcile-rollout.py). Upkeep's `(approved <date>, signed by Upkeep for Lachy)`
-# (approve-gates --upkeep-note, p60-2) matches neither: explained_in's bare label, and never a sweep_miss of his
+# (approve-gates --upkeep-note, p60-2) matches neither: explained_in's bare label, and never a sweep_miss of his. Nor
+# does the Stops pass's `(approved <date>, signed by the Stops pass on his ruling)` (sign-ruling, p71-4), read the same
+# two ways
 STANDING_GATE_RE = re.compile(r"\(approved \d{4}-\d\d-\d\d under the standing approval\b[^)]*\)\s*$")
 SIGNED_GATE_RE = re.compile(r"\(approved \d{4}-\d\d-\d\d\)\s*$")
 SIGNED_ON_RE = re.compile(r"\(approved (\d{4}-\d\d-\d\d)\)\s*$")

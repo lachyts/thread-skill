@@ -970,8 +970,9 @@ points only) does not run; the next `/thread:execute [[<rollout>]]` runs it. Exe
 ceremony** then runs on the (possibly reduced) task set. Ensure the rollout's `## Completion log` records
 every repair action, copied from the dated `## Notes` records this and earlier runs wrote: hand-backs (task +
 stage), decisions injected (task + value), § 3b's answers (task + kind + ask + answer, read from each task's
-`## Repair input` `(block …)` entries, spent and superseded ones included), gates signed (task + signer: his, or Chorus's
-Upkeep's for him by the task note's `gates signed by Chorus (Upkeep) for Lachy` line), raises (task + new budget), automatic
+`## Repair input` `(block …)` entries, spent and superseded ones included), gates signed (task + signer: his, Chorus's
+Upkeep's for him by the task note's `gates signed by Chorus (Upkeep) for Lachy` line, or the Stops pass's on a ruling of
+his it quoted, by the note's `gates signed by the Stops pass on his ruling` line), raises (task + new budget), automatic
 descopes (task + part + follow-up or owner) from the `descope:` lines and automatic closes (task + the work that
 replaces it + run; a `close undone:` line as undone) from the `close:` lines, whoever wrote them (§ 3d or the live lead),
 merged-never-marked tasks flipped by `resume` (task + PR), tasks deferred (task + reason + dependants moved with it), a CLOSED PR or
