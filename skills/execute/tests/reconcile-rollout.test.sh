@@ -273,6 +273,37 @@ refute "defer: rollout cleared" "rollout:"   "$TMP/st-ro.md"
 if python3 "$SCRIPT" defer --tasks "st-foreign" --rollout "$TMP/st-rollout.md" --tasks-dir "$TMP" >/dev/null 2>&1; then
   echo "FAIL - defer accepted a foreign-rollout task"; fail=1
 else echo "ok   - defer refuses cross-rollout"; fi
+# p71-1 (ADR 0090 d4): a defer that leaves a serial chain no task says it reads empty and names the drop; a chain with
+# a task left, a parallel rollout and a --dry-run print none
+mkchainro() {  # mkchainro <rollout> <shape line or ""> <slug>...: one Queue row per slug, each linked and open
+  local ro=$1 sh=$2 s i=0; shift 2
+  { printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\n%schain_copies: []\nsurfaces:\n  - "ext:x"\n---\n\n' "$sh"
+    printf -- '## Queue\n\n| # | Task | Launch | Surfaces |\n|---|---|---|---|\n'
+    for s in "$@"; do i=$((i + 1)); printf '| %d | [[%s]] | `cc-demo` from `/x` | `ext:x` |\n' "$i" "$s"; done; } > "$TMP/$ro.md"
+  for s in "$@"; do printf -- '---\ntags: [task]\nstatus: open\nrollout: "[[%s]]"\n---\n\nbody\n' "$ro" > "$TMP/$s.md"; done
+}
+EMPTIED='no task is left in its chain: it reads empty; drop it: /thread:repair'
+SER=$'shape: serial\n'
+mkchainro se-one "$SER" se1
+python3 "$SCRIPT" defer --tasks se1 --rollout "$TMP/se-one.md" --tasks-dir "$TMP" > "$TMP/defer.out"
+check  "defer: a serial chain's last task: it reads empty, drop it" "se-one: $EMPTIED [[se-one]]" "$TMP/defer.out"
+mkchainro se-bare "$SER" se2
+python3 "$SCRIPT" defer --tasks se2 --tasks-dir "$TMP" > "$TMP/defer.out"
+check  "defer: … with no --rollout too" "se-bare: $EMPTIED [[se-bare]]" "$TMP/defer.out"
+mkchainro se-drop "$SER" se3 se4
+printf -- '---\ntags: [task]\nstatus: dropped\nrollout: "[[se-drop]]"\n---\n\nbody\n' > "$TMP/se4.md"
+python3 "$SCRIPT" defer --tasks se3 --rollout "$TMP/se-drop.md" --tasks-dir "$TMP" > "$TMP/defer.out"
+check  "defer: … and when the only linked note left is dropped" "se-drop: $EMPTIED [[se-drop]]" "$TMP/defer.out"
+mkchainro se-left "$SER" se5 se6
+python3 "$SCRIPT" defer --tasks se5 --rollout "$TMP/se-left.md" --tasks-dir "$TMP" > "$TMP/defer.out"
+check  "defer: control: a chain with a task left defers" "status: open" "$TMP/se5.md"
+refute "defer: … and prints no drop" "$EMPTIED" "$TMP/defer.out"
+mkchainro pe-one "" pe1
+python3 "$SCRIPT" defer --tasks pe1 --rollout "$TMP/pe-one.md" --tasks-dir "$TMP" > "$TMP/defer.out"
+refute "defer: control: a parallel rollout's last task prints no drop" "$EMPTIED" "$TMP/defer.out"
+mkchainro se-dry "$SER" se7
+python3 "$SCRIPT" defer --tasks se7 --rollout "$TMP/se-dry.md" --tasks-dir "$TMP" --dry-run > "$TMP/defer.out"
+refute "defer: control: --dry-run prints no drop" "$EMPTIED" "$TMP/defer.out"
 
 echo "== gated inputs (ADR 0008: gate-pending reconcile + approve-gates sign-off) =="
 mknote task-gated in_progress

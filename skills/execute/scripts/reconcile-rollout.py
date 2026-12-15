@@ -14467,7 +14467,7 @@ def cmd_defer(args) -> int:
     tasks_dir = Path(os.path.expanduser(args.tasks_dir))
     slugs = [s.strip() for s in args.tasks.split(",") if s.strip()]
     expected = Path(os.path.expanduser(args.rollout)).stem.lower() if args.rollout else None
-    errors = []
+    errors, left = [], []
     for slug in slugs:
         path = tasks_dir / f"{slug}.md"
         if not path.exists():
@@ -14478,12 +14478,38 @@ def cmd_defer(args) -> int:
         except ValueError as e:
             errors.append(str(e))
             continue
+        ro = _note_rollout(note)   # read before the save clears it: the chain this defer may empty
         err = _defer_note(args, tasks_dir, slug, note, expected)
         if err:
             errors.append(err)
+        elif ro and ro.lower() not in {x.lower() for x in left}:
+            left.append(ro)
+    if not args.dry_run:
+        for ro in left:
+            line = _emptied_line(tasks_dir, ro)
+            if line:
+                print(line)
     for e in errors:
         print(f"ERROR: {e}", file=sys.stderr)
     return 1 if errors else 0
+
+
+def _emptied_line(tasks_dir, ro):
+    """defer's line for a serial chain it left with no task (ADR 0090 d4): its root note `shape: serial`, and leg.py's
+    chain_emptied over the chain as it now reads (every Queue row deferred, folded or dropped), its one copy, so the
+    chain's `empty` state and this line agree. Fail soft: a note or chain that will not read prints nothing."""
+    path = tasks_dir / f"{ro}.md"
+    try:
+        if not path.is_file() or _shape(Note(path)) != "serial":
+            return None
+        lg = _leg_module()
+        ctx = types.SimpleNamespace(rollout=path, tasks=tasks_dir, vault=tasks_dir.parent.parent, slug=path.stem,
+                                    archived=False, now=datetime.now().astimezone())
+        if not lg.chain_emptied(lg.Chain(ctx)):
+            return None
+    except Exception:  # noqa: BLE001 — a chain that will not read prints no line: the defer itself stands
+        return None
+    return f"{path.stem}: no task is left in its chain: it reads empty; drop it: /thread:repair [[{path.stem}]]"
 
 
 def _defer_note(args, tasks_dir, slug, note, expected, before_save=None):

@@ -300,13 +300,18 @@ Chain copies, until leg.py land puts it on its primary's default branch (ADR 006
 copy: begin's fast-forward brings it, or the land it runs before its first claim); (Y) ADR 0060's yield, smoke(R)
 meets own(H):
 toward an H that sorts first always, toward a later H only when H is free (it waits on no chain, R included, by (M),
-(O), a (Y) toward an earlier chain or an unreadable note): today's line, `… holds `<token>` for an unlanded row, which
+(O), a (Y) toward an earlier chain or an unreadable note) and no path from H back to R crosses a dependency
+(serial_waits' leads_back, ADR 0090 d2; a chain stamped with an engine snapshot from before p71-1, legacy_engine with
+HOLD_CYCLE_PROBE, keeps the old free test): today's line, `… holds `<token>` for an unlanded row, which
 this chain writes as `<token>` (ADR 0060): …`. An unreadable H holds its whole claim against ws(R) and T(R), whatever
-the order (fail closed). No cycle forms, for any number of chains (serial_waits says why): (O) and an earlier-ward (Y)
-point down the order (the holder half included), a later-ward (Y) lands only on a free chain, and (M) only on an open
-Leg. When R does not yield to a later H that is not free, R goes first, and H, once free, waits on R's open Leg by
-(M)'s file half, or, two copied chains on a code file, at claim by rank (ADR 0067 d9). ADR 0060's yield is decided
-here, at begin, ahead of rank: rank orders only the claims after begin.
+the order (fail closed). No surface cycle forms, for any number of chains (serial_waits says why): (O) and an
+earlier-ward (Y) point down the order (the holder half included), a later-ward (Y) lands only on a free chain, and (M)
+only on an open Leg. A dependency can still close one (a chain stuck only on a named wait on a row of a chain that
+waits on it): it is named, never broken, as one more stderr line, `WARN: hold cycle: [[a]] → [[b]] → [[a]]: no wait
+ends it (ADR 0090 d3)` (cycle_read over R's own hits; leg.py status reads it as `restart.cycle`), stdout and the exit
+code unchanged. When R does not yield to a later H that is not free, R goes first, and H, once free, waits on R's open
+Leg by (M)'s file half, or, two copied chains on a code file, at claim by rank (ADR 0067 d9). ADR 0060's yield is
+decided here, at begin, ahead of rank: rank orders only the claims after begin.
 A serial resume then meets every unfinished, not complete parallel rollout's Project root that ws(R) or T(R) meets,
 unless parallel_hold reads it released, or idle (nothing running, integrating or awaiting Integration) and paused
 (`paused:` or `pause_requested`) or with an open halt in its Run record: a call still in flight after a halt or in a
@@ -566,9 +571,10 @@ ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); defau
   serial_notes and left off, as begin's re-check would fail closed on it), and that has no Leg session and no stop
   needing Lachy: its chain state (leg.py's chain_read) is `not-started`, `ready`, `awaiting-successor` or
   `completable` (leg.py's WAITING_STATES), so never `paused`, `halted`, `restarting`, `live`, `stopped`, `stalled`,
-  `stuck`, `idle` (until its earliest `scheduled:` date, p60-5), `incomplete`, `superseded`, `complete` or `dropped`,
-  but `restarting` on repair's `restart: Leg N listed`
-  (P44-4); it has no Leg session (leg.py's leg_session_of: an open Leg, a standing restart `pending` or `started`, a
+  `stuck`, `idle` (until its earliest `scheduled:` date, p60-5), `incomplete`, `empty` (every row deferred out, ADR
+  0090 d4), `superseded`, `complete` or `dropped`, but `restarting` on repair's `restart: Leg N listed`
+  (P44-4); a chain stuck only on named waits (its hold's `onlyWaits`, ADR 0090 d1) is listed again by itself once
+  what they wait on lands and its next Leg's plan is no longer `stuck`; it has no Leg session (leg.py's leg_session_of: an open Leg, a standing restart `pending` or `started`, a
   last Leg closed with a handoff and no hand-over line yet, `closing Leg N`, or a last Leg handed off to a `started`
   session that has not begun, one whose begin waited included, since begin writes nothing on a begin wait: P41-3); it
   has no manual hand-over standing; and leg.py's restart_of, from the contention-free plan for its next Leg, is a
@@ -584,6 +590,12 @@ ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); defau
   `restart: Leg N listed`; a closing Leg is a Leg session, so its successor never opens while its close-outs land.
 - Order: leg.py's order_key (rank-led, ADR 0067 d9: a chain that has begun before one that has not, then the estate
   rank, then the first to begin or the earlier `captured:`, then the slug). `rank` is the chain's 1-based place.
+- Hold cycle (ADR 0090 d3; CONTEXT.md **Hold cycle**): a listed chain on a hold cycle carries `cycle`, the cycle's
+  chains in cycle order (cycle_read over this list's own holders: an edge from each listed chain to each serial chain
+  among its holders, and from each `onlyWaits` chain to each other unfinished serial chain its `waits` name; a cycle
+  needs one edge of each kind and every edge of the second kind's source waiting only on chains of the cycle), so
+  no wait ends it; the key is absent on every other row. A read that fails, or a search past its step budget
+  (CYCLE_STEPS), names none, with one WARN.
 - Held (ADR 0076 d2): `held_by` is the first holder, by case-folded slug, that begin's surface re-check would name for
   its next Leg's write set (leg.py's write_set, as surface_recheck passes it, no --checkout): another serial chain by
   serial_waits (over serial_notes, so a chain whose rows are all merged holds nothing), or a parallel rollout's Project
@@ -622,7 +634,7 @@ ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); defau
   the listing logged it), harness (`claude`), since (its `paused:`)}, in `since` order, then slug. Opening one is the
   Chorus Stage's (ADR 0085 d11): a row it opened must not be opened twice before it drops.
 stdout is one JSON line, keys in this order: {"room": n, "running": n, "cap": {"n", "by", "why"}, "waiting": [{"slug",
-"rank", "held_by", "cwd", "title", "prompt", "harness"}], "next": <slug> | null, "leads": [{"slug", "cwd", "title",
+"rank", "held_by", "cwd", "title", "prompt", "harness", "cycle" (only on a hold cycle)}], "next": <slug> | null, "leads": [{"slug", "cwd", "title",
 "prompt", "harness", "since"}]}; `room`, `running`, `waiting` and `next` read no lead row; cwd, title, prompt and harness are
 restart_of's (the Leg's launch folder, inside its Chain copy in a copy chain), but a Complete Leg's harness, which
 restart_of leaves null (anyLaunch: begin takes any), reads `claude`, so every entry names one the Stage can start.
@@ -680,6 +692,25 @@ only), so an archived rollout, done or not, is never read. In each, its linked t
   (plus ` --gated` when its finish logged it), `detail` `manual`, `listed on the Waiting list, unopened for <m> min`
   or `drained, never handed`. The carrier until the Stage opens `leads` rows (ADR 0085 d11), and after: it drops once
   a fresh lead enters or the stamps go.
+Then the hold cycles (p71-1, ADR 0090 d3; CONTEXT.md **Hold cycle**), across the serial rollouts: only when an unlanded
+task of a live serial rollout depends on (`depends-on:` or `blocked-by:`) a task of another live serial rollout
+(cross_chain_wait, over the notes already read; else no chain is read), one item per cycle `waiting`'s cycle_read names
+(its reads WARN nowhere; a read that fails, or a search past its step budget, is one WARN). Kind `hands-on`, source
+`hold-cycle`, rollout the cycle's first chain passed over on the Waiting list, project its note's, task the first
+dependent row on the cycle, `text` `hold cycle: <its edges in words, `; `-joined>: no wait ends it`, act `break the hold
+cycle: /thread:repair [[<chain>]] (defer [[<row>]] and what it depends on, then schedule them as one chain)` (repair §
+7's **A hold cycle**). That act needs every chain of the cycle on an engine that has that branch and prints
+`hold.waits`. With one stamped from before p71-1 (legacy_engine with HOLD_CYCLE_PROBE: the chains that keep the old free
+test, so the ones that still form cycles), `/thread:repair` would follow that snapshot's own prose, which has neither,
+so the act is the remedy by hand: `break the hold cycle by hand ([[<each such chain>]] runs an engine from before
+p71-1, whose /thread:repair has no hold-cycle branch): run each defer in its detail, from the engine root it names, then
+its /thread:schedule line, which schedules them as one chain`. `detail` works on any engine: the edges one per line,
+then, for each dependency edge's `row` and `on`, each once, `→ defer [[<task>]] from [[<its chain>]]: python3 -B <that
+chain's engine root's reconcile-rollout.py: its `engine_snapshot:`, this tree's when unstamped> defer --tasks
+<task>[,<each dependant>] --rollout <its note> --tasks-dir <the tasks dir read>` (the dependants leg.py's, over the
+chain as this tree reads it; a chain that will not read says so on its line), then `→ then: /thread:schedule --tasks
+<all of them>`, every path absolute and shell-quoted. It drops once the cycle opens (a row lands, is deferred or is
+dropped).
 Then, outside any rollout: each task directly in the tasks dir, tagged `task`, `status: open` and in no live rollout,
 whose `## Left out at schedule` section holds an entry (schedule § Serial path writes one for each row an S2 JSON's
 `leftOut` names, S2.5 the first JSON's, S3.7's re-run or a later S4 re-run the rest; S6 removes it once the row is
@@ -728,12 +759,13 @@ never read back` (an unconfirmed row only), `→ before: …`, `→ after: …`,
 <this tree's merge-settings.py> restore --note <note> --id <id> --tasks-dir <the tasks dir read>` and `→ dismiss: …`
 the same with `dismiss`, every path absolute and shell-quoted, a value the row does not hold `?`. Restored or
 dismissed, it drops out.
-stdout is one JSON line: {"count": n, "items": [{"kind", "source": gate | set-aside | hold | hand-over | left-out |
-take-out | felt-check | merge-setting, "rollout":
+stdout is one JSON line: {"count": n, "items": [{"kind", "source": gate | set-aside | hold | hand-over | hold-cycle |
+left-out | take-out | felt-check | merge-setting, "rollout":
 <slug> | null, "project", "task": <slug> | null, "text", "act", "detail": <str> | null}], "warns": ["WARN: ...", ...]},
 `project` the task's `projects:` names comma-joined (the rollout's when it has none, `no project` with neither). Items
 run in rollout order (case-folded slug); within a rollout, its gates and set-asides by task, then its hold_until holds
-(the rollout's, then its tasks' by task), then its merge holds by task, then its hand-over; the left-out rows come next, by task, then the
+(the rollout's, then its tasks' by task), then its merge holds by task, then its hand-over; the hold cycles come next, in
+cycle_read's order, then the left-out rows, by task, then the
 take-out rows, by task, then the Felt checks, by task, then the changed-for-you rows, by task. `warns`
 holds every `WARN:` line, each also on stderr, so a list some note kept partial never reads as all clear, even at
 `"count": 0`. A note that cannot be read (an OSError) is one: _scan raises on the first such note anywhere under the
@@ -873,10 +905,14 @@ LEG = None  # leg.py, loaded once the first unfinished serial note is read (load
 LI = None   # lead-integrate.py, loaded by needs-you once a parallel set-aside needs its Human fix (load_li)
 LI_NAMES = ("task_inputs", "auto_retry_verdict")
 CHAINS = {}  # chain_read_of's reads: one leg.py read per serial note per process (every verb here writes no note)
-ENGINES = {}  # legacy_engine's reads: one probe read per distinct Engine snapshot per process, keyed by its path
+ENGINES = {}  # legacy_engine's reads: one probe read per distinct Engine snapshot per process, keyed by path and probe
 # The text that marks an engine from P41-3 on (legacy_engine): argparse names this flag in every copy of this script
 # from P41-3 on, and no older copy carries it.
 SURFACE_WAIT_PROBE = "--surface-wait"
+# The text that marks an engine from p71-1 on (ADR 0090 d2): its serial_waits counts a dependency in the later-ward
+# yield's free test (leads_back), and no older copy carries this text. A stamped chain whose snapshot lacks it keeps
+# the old free test (serial_resume_hits), as its own begin still does.
+HOLD_CYCLE_PROBE = "def leads_back("
 SURFACE_DEADLINE = 240.0   # check --surface-wait's own deadline, seconds ($THREAD_SURFACE_CHECK_DEADLINE)
 
 
@@ -1207,7 +1243,8 @@ def chain_hold(rr, path, tasks_dir):
     and `openWs`, what its open Leg writes (write_set for that Leg; [] with none), which serial_waits' (M) meets; and
     hold_of's own `rank`, `captured` (the rank-led order's inputs) and `holding` ((O)'s holder half, ADR 0067 d9); and
     `engineStamp`, the note's `engine_snapshot:` (None when unstamped), which serial_resume_hits reads for the legacy
-    reader rule (legacy_engine, P41-3)."""
+    reader rule (legacy_engine, P41-3); and hold_of's `waits` and `onlyWaits` (ADR 0090 d2, d3: what its rows wait on,
+    and whether the chain only waits), which serial_waits' later-ward yield and cycle_read read."""
     leg = load_leg(rr)
     _ctx, chain, read, why = chain_read_of(rr, path, tasks_dir)
     if why is not None:
@@ -1260,7 +1297,8 @@ def serial_notes(rr, notes, tasks_dir, warns, mine, warned, skip=None):
     0067 d9 its estate `rank`, `captured:` and `holding` (its rows in progress and done rows not yet landed); an
     unreadable chain has none of those but `ws`, its whole claim (`readable` False), with `rank` and `captured` read
     from its frontmatter. Each entry, an unreadable one too, carries `engineStamp`, its `engine_snapshot:` (None when
-    unstamped: legacy_engine, P41-3). `skip` names a note left out (a resuming chain's own)."""
+    unstamped: legacy_engine, P41-3), and hold_of's `waits` and `onlyWaits` (ADR 0090 d2, d3; [] and False for an
+    unreadable chain). `skip` names a note left out (a resuming chain's own)."""
     out = []
     for path, note, where in notes:
         if where != "root" or rr._status(note) in CLOSED or shape_of(rr, path.stem, note, warns, warned) != "serial":
@@ -1291,7 +1329,8 @@ def serial_notes(rr, notes, tasks_dir, warns, mine, warned, skip=None):
                  why=f"{bad}: read as any, it holds everything" if bad else "", began=None, open=None, folders=[],
                  ws=tokens, wsFolders=[], openWs=[], readable=False, copied=copied_of(note, c["slug"], warns),
                  rank=SC.read_estate_rank(note, rr._parse_ts), captured=rr._scalar(note.get("captured")) or None,
-                 holding=tokens, engineStamp=rr._scalar(note.get("engine_snapshot")) or None)
+                 holding=tokens, engineStamp=rr._scalar(note.get("engine_snapshot")) or None, waits=[],
+                 onlyWaits=False)
         # The hold is read even when `surfaces:` reads as any: a schedule still meets `any` (tokens, scope whole), but a
         # --resume compares against the unlanded rows' own cells (hold_of reads them apart from the claim, and falls
         # back to the whole claim, `any` here, only on a bad cell), so one hand-edited note never halts every rollout.
@@ -1307,7 +1346,8 @@ def serial_notes(rr, notes, tasks_dir, warns, mine, warned, skip=None):
                      began=hold["began"], open=hold["open"], readable=True,
                      folders=[r["folder"] for r in hold["rows"] if r.get("folder")], ws=parse(hold["ws"]),
                      wsFolders=hold["wsFolders"], openWs=parse(hold["openWs"]), rank=hold["rank"],
-                     captured=hold["captured"], holding=parse(hold["holding"]))
+                     captured=hold["captured"], holding=parse(hold["holding"]), waits=list(hold.get("waits") or []),
+                     onlyWaits=bool(hold.get("onlyWaits")))
             if not bad:
                 c.update(scope=hold["scope"], why=hold["why"])
                 if hold["scope"] == "stuck":
@@ -1366,26 +1406,27 @@ def next_works(s, git, vault):
     return union(turn(s["ws"]), launch_checkouts(s["wsFolders"], git, vault))
 
 
-def legacy_engine(stamp):
-    """Whether a serial chain stamped `engine_snapshot: <stamp>` runs an engine from before P41-3, which reads no
-    surface-wait marker (ADR 0043: it keeps its snapshot until one of its Legs closes `stopped:`): None (current), or
-    why not. An empty or None stamp reads as current (an unstamped chain runs this tree). Otherwise the snapshot's
-    skills/_shared/scripts/unfinished-rollout.py (the stamp's realpath, as engine-snapshot.py's real(stamp) reads it) is
-    current when the text `--surface-wait` appears anywhere in it (SURFACE_WAIT_PROBE's value: argparse names that flag
-    in every copy from P41-3 on, and no older copy carries it); a copy it cannot read is `its engine snapshot <stamp>
-    cannot be read (<err>)`, and one without the text `its engine snapshot <stamp> is from before P41-3`. Memoised per
-    path in ENGINES."""
+def legacy_engine(stamp, probe=SURFACE_WAIT_PROBE, since="P41-3"):
+    """Whether a serial chain stamped `engine_snapshot: <stamp>` runs an engine from before `since`, which lacks the
+    rule `probe` marks (ADR 0043: it keeps its snapshot until one of its Legs closes `stopped:`): None (current), or why
+    not. The default probe is P41-3's surface-wait marker; serial_resume_hits also asks HOLD_CYCLE_PROBE (p71-1, ADR
+    0090 d2: the later-ward yield that counts a dependency). An empty or None stamp reads as current (an unstamped chain
+    runs this tree). Otherwise the snapshot's skills/_shared/scripts/unfinished-rollout.py (the stamp's realpath, as
+    engine-snapshot.py's real(stamp) reads it) is current when the text `probe` appears anywhere in it (SURFACE_WAIT_PROBE
+    is `--surface-wait`: argparse names that flag in every copy from P41-3 on, and no older copy carries it); a copy it
+    cannot read is `its engine snapshot <stamp> cannot be read (<err>)`, and one without the text `its engine snapshot
+    <stamp> is from before <since>`. Memoised per path and probe in ENGINES."""
     if not stamp:
         return None
     path = Path(os.path.realpath(os.path.expanduser(stamp))) / "skills/_shared/scripts/unfinished-rollout.py"
-    key = str(path)
+    key = (str(path), probe)
     if key not in ENGINES:
         try:
             text = path.read_text(encoding="utf-8", errors="replace")
         except OSError as e:
             ENGINES[key] = f"its engine snapshot {stamp} cannot be read ({e.strerror or type(e).__name__})"
         else:
-            ENGINES[key] = None if SURFACE_WAIT_PROBE in text else f"its engine snapshot {stamp} is from before P41-3"
+            ENGINES[key] = None if probe in text else f"its engine snapshot {stamp} is from before {since}"
     return ENGINES[key]
 
 
@@ -1961,8 +2002,14 @@ def check_resume(args, rr, tasks_dir, toks, checkouts, vault, warns, warned, col
     else by slug; ADR 0067 d9), keeps ADR 0060's yield toward a chain free to run, and waits on any
     chain whose open Leg writes a place R's next Leg writes or, unless both work in Chain copies, works a checkout it
     would work in
-    (serial_waits: no cycle forms); then every unfinished parallel rollout's root its write set or checkouts meet,
-    unless that rollout is released, or idle and paused or halted. Its only git is the nested-checkout read
+    (serial_waits: no surface cycle forms); then every unfinished parallel rollout's root its write set or checkouts
+    meet, unless that rollout is released, or idle and paused or halted. A cycle a dependency still closes through R (a
+    **Hold cycle**, ADR 0090 d3) is named, never broken: a cycle_read pass over R's own serial hits, beside the other
+    chains' `waits` (`serials`, serial_notes without R, read once here for serial_resume_hits and for that pass, and
+    R's own entry read beside it, its WARNs dropped), adds one stderr line per cycle through R, `WARN: hold cycle:
+    [[a]] → [[b]] → [[a]]: no wait ends it (ADR 0090 d3)` (cycle_line; leg.py's surface_recheck reads it as
+    `restart.cycle`), or one WARN and no cycle when that read fails or passes its step budget. stdout and the exit code
+    stay the re-check's own. Its only git is the nested-checkout read
     (serial-chains.py's Git.checkout) and the launch folders' toplevels. `collect` (check --surface-wait's compute,
     P41-3) returns (line, code, errors, firsts, legacy) instead of printing: `firsts` maps each hit to its token (a
     serial hit's held token, a clone holder's `repo:<clone>`), and `legacy` is [(slug, why)] for each other unfinished
@@ -1982,8 +2029,15 @@ def check_resume(args, rr, tasks_dir, toks, checkouts, vault, warns, warned, col
         hold, why = chain_hold(rr, tasks_dir / f"{me}.md", tasks_dir)
         if hold is None:
             die(f"--resume {me}: its chain is unreadable ({why}): the re-check fails closed")
+        serials = serial_notes(rr, notes, tasks_dir, warns, mine, warned, skip=me)   # serial_waits' own read, once
         hits.update(serial_resume_hits(rr, me, hold, toks, checkouts, notes, tasks_dir, git, vault, mine, warns,
-                                       warned))
+                                       warned, serials))
+        # ADR 0090 d3: a hold cycle through this chain is one more stderr line (leg.py status reads it as
+        # restart.cycle); its exit and stdout stay the re-check's. Its own entry's reads WARN nowhere.
+        own = serial_notes(rr, [x for x in notes if x[0].stem.lower() == me.lower()], tasks_dir, [], mine, set())
+        for c in cycle_read(rr, notes, tasks_dir, serials + own, warns, extra=(me, hits)):
+            if me.lower() in {x.lower() for x in c["chains"]}:
+                warns.append(cycle_line(c))
     else:
         serials = serial_notes(rr, notes, tasks_dir, warns, mine, warned, skip=me)
         for s in serials:
@@ -2025,12 +2079,16 @@ def serial_resume_hits(rr, me, hold, toks, checkouts, notes, tasks_dir, git, vau
     (P41-3): R stamped with an engine snapshot from before P41-3 (legacy_engine of the hold's `engineStamp`, a snapshot
     it cannot read included) reads each parallel rollout by the old rule, never the marker's release
     (parallel_hold(..., marker=False)), since its own old begin reads no marker: so no reader (begin's re-check, `check
-    --resume`, leg.py status's restart, the Waiting list) frees a chain that its own begin would refuse. `serials`
-    (serial_notes over `notes`, all of them) and `parallels` (parallel_roots over `notes`) are read once by a caller
-    that re-checks many chains; R's own entry is skipped in each."""
+    --resume`, leg.py status's restart, the Waiting list) frees a chain that its own begin would refuse. The same rule
+    for the later-ward yield (p71-1, ADR 0090 d2): R stamped with an engine snapshot from before p71-1 (legacy_engine
+    with HOLD_CYCLE_PROBE) keeps serial_waits' old free test (`old_yield`), since its own begin still reads that one.
+    `serials` (serial_notes over `notes`, all of them) and `parallels` (parallel_roots over `notes`) are read once by a
+    caller that re-checks many chains; R's own entry is skipped in each."""
     top = git.checkout
     legacy = legacy_engine(hold.get("engineStamp")) is not None
-    hits = serial_waits(rr, me, hold, toks, checkouts, notes, tasks_dir, git, vault, mine, warns, warned, serials)
+    old_yield = legacy_engine(hold.get("engineStamp"), HOLD_CYCLE_PROBE, "p71-1") is not None
+    hits = serial_waits(rr, me, hold, toks, checkouts, notes, tasks_dir, git, vault, mine, warns, warned, serials,
+                        old_yield=old_yield)
     reach = union(toks, launch_checkouts(hold["wsFolders"], git, vault), turn(toks), checkouts)
     if parallels is None:
         parallels = parallel_roots(rr, notes, tasks_dir, vault, mine, warns, warned)
@@ -2070,7 +2128,7 @@ def parallel_roots(rr, notes, tasks_dir, vault, mine, warns, warned):
 
 
 def serial_waits(rr, me, hold, toks, checkouts, notes, tasks_dir, git, vault, mine, warns, warned,
-                 serials=None) -> dict:
+                 serials=None, old_yield=False) -> dict:
     """A resuming chain R against every other unfinished serial note H (ADR 0067 d4), {slug: line}; each line keeps
     `holds `<token>``, which leg.py's HELD_RE reads. own(C) is a chain's unlanded rows' tokens, ws(R) its write set
     (--surface), smoke(C) = ws(C) - own(C), U and T the checkouts it has work in and its next Leg works in
@@ -2087,26 +2145,38 @@ def serial_waits(rr, me, hold, toks, checkouts, notes, tasks_dir, git, vault, mi
       (O) Y < X and contend(X, Y), or, both copied, Y has no open Leg and own(X)'s code tokens meet holding(Y), Y's rows
           in progress and done rows not yet landed (the holder half: Y is not running, so claim never waits on it);
       (Y) ADR 0060's yield, smoke(X) meets own(Y): toward an earlier Y always; toward a later Y only when Y is free,
-          waiting on no chain by (M), (O), a (Y) toward an earlier chain or an unreadable note, so a yield always
-          lands on a chain that can run (R yields to a free H; else R goes first, and H, once free, meets R's open
-          Leg by (M)'s file half). Between two copied chains a `repo:` pair with a bare toplevel on either side never
-          meets here (meet_yield, ADR 0075 d4): a whole-checkout cell stands only an in-place peer.
+          waiting on no chain by (M), (O), a (Y) toward an earlier chain or an unreadable note, and with no path from
+          Y back to X that crosses a dependency (leads_back, ADR 0090 d2: a row of Y's, or of a chain Y reaches, whose
+          depends-on or blocked-by names a row of X's, or of a chain that reaches X), so a yield always lands on a
+          chain that can run (R yields to a free H; else R goes first, and H, once free, meets R's open Leg by (M)'s
+          file half). Between two copied chains a `repo:` pair with a bare toplevel on either side never meets here
+          (meet_yield, ADR 0075 d4): a whole-checkout cell stands only an in-place peer.
     An unreadable Y holds its whole claim against ws(X) and T(X), whatever the order (fail closed), and is a sink: it
-    cannot begin. No cycle forms, for any number of chains: (O) and an earlier-ward (Y) point down the total order;
-    a later-ward (Y) lands only on a free chain, whose own waits can only climb on, so no path that climbs turns
+    cannot begin. No surface cycle forms, for any number of chains: (O) and an earlier-ward (Y) point down the total
+    order; a later-ward (Y) lands only on a free chain, whose own waits can only climb on, so no path that climbs turns
     back down; and (M) lands only on an open Leg, whose chain waits only by (M), and between two open Legs only from
     the one opened first, since the later begin passed (M) against it and a chain's write set and checkouts only
     shrink as its rows land. The holder half is an edge of (O), down the order, so this argument covers it as it
-    stands, and a chain it holds is no free chain to yield to. `serials`: serial_notes over `notes`, read once by a
-    caller that re-checks many chains (serial_resume_hits); R's own entry is skipped."""
+    stands, and a chain it holds is no free chain to yield to. Surfaces alone close no cycle; a dependency can (the
+    15 Dec pair: R yielded to a later H whose one row depended on R's own row), so the later-ward free test also walks
+    leads_back: a seen-set walk over (chain, crossed a dependency), its edges from a chain c the chains c's `waits`
+    entries name (a dependency), each chain c waits on (wait_on) and each later readable chain c may yield to while c
+    has no open Leg (meet_yield, a possible yield, no free test), true on reaching X having crossed a dependency. It
+    over-reads on purpose (X then goes first, the fallback above), only on a path that crosses one, and is skipped
+    when no chain's `waits` names another chain. A cycle that still forms (rule (O) is unchanged) is named by
+    cycle_read, never broken here. `old_yield` (serial_resume_hits' legacy rule: R on an engine snapshot from before
+    p71-1) keeps the old free test, with no leads_back. `serials`: serial_notes over `notes`, read once by a caller that
+    re-checks many chains (serial_resume_hits); R's own entry is skipped."""
     top = git.checkout
     meet = lambda a, b: (SC.overlap_pairs(a, b, top) or [None])[0]  # noqa: E731
     parse = lambda xs: [SC.parse_token(x) for x in xs]  # noqa: E731
 
-    def chain_of(slug, readable, own, ws, open_, open_ws, t, u, began, s, copied, rank, captured, holding):
+    def chain_of(slug, readable, own, ws, open_, open_ws, t, u, began, s, copied, rank, captured, holding, waits):
         out = {"slug": slug, "readable": readable, "own": own, "ws": ws, "smoke": [x for x in ws if x not in own],
                "T": t, "U": u, "key": order_key(rr, slug, began, rank, captured), "open": open_, "s": s, "OL": [],
-               "OW": [], "copied": copied, "holding": holding}
+               "OW": [], "copied": copied, "holding": holding,
+               "deps": list(dict.fromkeys(w["rollout"].lower() for w in waits or ()
+                                          if w.get("rollout") and w["rollout"].lower() != slug.lower()))}
         if open_ is not None:
             out.update(OL=union(t, launch_checkouts([open_["folder"]], git, vault)), OW=union(open_ws, ws))
         return out
@@ -2116,10 +2186,11 @@ def serial_waits(rr, me, hold, toks, checkouts, notes, tasks_dir, git, vault, mi
         union(turn(own_r), launch_checkouts([r["folder"] for r in hold["rows"] if r.get("folder")], git, vault))
     t_r = union(turn(ws_r), launch_checkouts(hold["wsFolders"], git, vault), checkouts)
     r = chain_of(me, True, own_r, ws_r, hold["open"], parse(hold["openWs"]), t_r, u_r, hold["began"], None,
-                 hold.get("copied", False), hold.get("rank"), hold.get("captured"), parse(hold.get("holding") or []))
+                 hold.get("copied", False), hold.get("rank"), hold.get("captured"), parse(hold.get("holding") or []),
+                 hold.get("waits"))
     others = [chain_of(s["slug"], s["readable"], s["unlanded"], s["ws"], s["open"], s["openWs"],
                        next_works(s, git, vault), works_in(s, git, vault), s["began"], s, s["copied"], s["rank"],
-                       s["captured"], s["holding"])
+                       s["captured"], s["holding"], s.get("waits"))
               for s in (serial_notes(rr, notes, tasks_dir, warns, mine, warned, skip=me) if serials is None else
                         [x for x in serials if x["slug"].lower() != me.lower()])]
     chains = [r] + others
@@ -2189,13 +2260,45 @@ def serial_waits(rr, me, hold, toks, checkouts, notes, tasks_dir, git, vault, mi
                 return ("Y", p)
         return None
 
+    by_slug = {c["slug"].lower(): c for c in chains}
+    dependent = not old_yield and any(d in by_slug for c in chains for d in c["deps"])
+
+    def leads_back(h, x):
+        """ADR 0090 d2: whether a path from h back to x crosses a dependency, so h is no free chain for x to yield to.
+        A seen-set walk over (chain, crossed): from a chain c, each chain c's `waits` entries name (a dependency
+        edge), each k with wait_on(c, k), and each later readable k c may yield to while c has no open Leg
+        (meet_yield, a possible yield: no free test, so it over-reads, and x then goes first); true on reaching x
+        having crossed one. x itself is never walked on from."""
+        target = x["slug"].lower()
+        seen, stack = set(), [(h["slug"].lower(), False)]
+        while stack:
+            cur, crossed = stack.pop()
+            if (cur, crossed) in seen:
+                continue
+            seen.add((cur, crossed))
+            c = by_slug.get(cur)
+            if c is None:
+                continue
+            nexts = [(d, True) for d in c["deps"] if d in by_slug]
+            nexts += [(k["slug"].lower(), False) for k in chains if k is not c and wait_on(c, k)]
+            if c["open"] is None:
+                nexts += [(k["slug"].lower(), False) for k in chains if k is not c and k["readable"] and
+                          c["key"] < k["key"] and meet_yield(c, c["smoke"], k, k["own"])]
+            for k, dep in nexts:
+                if k == target:
+                    if crossed or dep:
+                        return True
+                    continue
+                stack.append((k, crossed or dep))
+        return False
+
     hits = {}
     for h in others:
         s = h["s"]
         w = wait_on(r, h)
         if w is None and h["readable"] and r["open"] is None and r["key"] < h["key"]:
             p = meet_yield(r, r["smoke"], h, h["own"])
-            if p and not any(wait_on(h, k) for k in chains if k is not h):
+            if p and not any(wait_on(h, k) for k in chains if k is not h) and not (dependent and leads_back(h, r)):
                 w = ("Y", p)
         if w is None:
             continue
@@ -2417,14 +2520,15 @@ def cmd_running(args, rr) -> int:
 
 def _stuck_chain(rr, path, tasks_dir) -> bool:
     """Whether an unstamped serial note's chain is stuck by ADR 0060 decision 1's test (leg.py's chain_read reads
-    `stuck`, and no Queue row reads `running`), so `running` leaves it out (ADR 0066's 2026-11-05 amendment). A chain
-    leg.py cannot read is counted as running, with a WARN: the hold fails closed."""
+    `stuck`, or `empty`: every row has left it, ADR 0090 d4; and no Queue row reads `running`), so `running` leaves it
+    out (ADR 0066's 2026-11-05 amendment). A chain leg.py cannot read is counted as running, with a WARN: the hold fails
+    closed."""
     ctx = SimpleNamespace(rollout=path, tasks=tasks_dir, vault=tasks_dir.parent.parent, slug=path.stem, archived=False)
     try:
         leg = load_leg(rr)
         chain = leg.Chain(ctx)
         read = leg.chain_read(ctx, chain)
-        return read["state"] == "stuck" and not any(r.state == "running" for r in chain.rows)
+        return read["state"] in ("stuck", "empty") and not any(r.state == "running" for r in chain.rows)
     except (Exception, SystemExit) as e:  # noqa: BLE001 — any unreadable chain fails closed to running
         why = f"{type(e).__name__}: {e}" if not isinstance(e, SystemExit) else f"leg.py would not load (exit {e.code})"
         print(f"WARN: {path.stem}: its chain is unreadable ({why}): counted as running", file=sys.stderr)
@@ -2932,6 +3036,154 @@ def first_leg_fits(rr, ctx, chain, restart, free_w) -> bool:
     return rr._room_fits(rr.WEIGHT_ZERO, need, free_w)
 
 
+def serial_reads(rr, notes, tasks_dir, now):
+    """Every root serial note in `notes` neither done nor dropped whose chain leg.py reads (chain_read_of), as [(path,
+    ctx, chain, read)]: `waiting`'s room and list read them, and cycle_read's own listing (listed_chains)."""
+    chains = []
+    for path, note, where in notes:
+        if where != "root" or rr._status(note) in CLOSED or rr._shape(note) != "serial":
+            continue
+        ctx, chain, read, _why = chain_read_of(rr, path, tasks_dir, now)
+        if read is not None:
+            chains.append((path, ctx, chain, read))
+    return chains
+
+
+def listed_chains(rr, chains, notes, tasks_dir, leases, serials, parallels, git, vault, warns, warned):
+    """`waiting`'s listing loop (ADR 0076 d3), its one copy: each chain of `chains` (serial_reads') that leg.py's
+    waiting_listed lists at `leases` and whose hold reads, with begin's re-check run in-process for its next Leg's write
+    set (serial_resume_hits over `serials` and `parallels`), as [(order key, slug, holders {slug: line}, restart, ctx,
+    chain)] in order_key's order. `waiting` takes its rows from it, and cycle_read its surface edges."""
+    listed = []
+    for path, ctx, chain, read in chains:
+        restart, _why = load_leg(rr).waiting_listed(ctx, chain, read, leases)   # the list's one rule (begin's too)
+        if restart is None:
+            continue
+        hold, _why = chain_hold(rr, path, tasks_dir)
+        if hold is None:
+            continue   # its hold will not read (serial_notes WARNs it): begin's re-check would fail closed on it too
+        toks = [SC.parse_token(t) for t in hold["ws"]]
+        held = serial_resume_hits(rr, ctx.slug, hold, toks, [], notes, tasks_dir, git, vault, set(), warns, warned,
+                                  serials, parallels) if toks else {}
+        listed.append((order_key(rr, ctx.slug, hold["began"], hold["rank"], hold["captured"]), ctx.slug, held, restart,
+                       ctx, chain))
+    listed.sort(key=lambda x: x[0])
+    return listed
+
+
+CYCLE_CAP = 50   # hold_cycles stops after this many cycles: an estate's chains are few, so this is only a guard
+# hold_cycles' step budget, an edge followed being one step: its search walks every simple path, which doubles with each
+# chain on a dense graph (20 chains that each hold the later ones: a million paths, and no cycle), and it runs inside
+# `needs-you` and status's one `check --resume` read. An estate's few chains take hundreds of steps; this many take
+# well under a second.
+CYCLE_STEPS = 100000
+
+
+def hold_cycles(surface, deps, waits_of):
+    """The hold cycles (ADR 0090 d3; CONTEXT.md **Hold cycle**) over two kinds of edge, pure: `surface` {L: {S}} (L on
+    the Waiting list, or the chain a check --resume re-checks, passed over as held by the serial chain S) and `deps` {S:
+    {T}} (S only waits, and a `waits` entry of S names T, another unfinished serial chain); `waits_of` {S: {every
+    rollout S's `waits` entries name, '' for none}}. Keys are case-folded slugs. Each simple cycle once, rotated to its
+    smallest slug, as [(slug, kind of its edge to the next: surface | dep)] (an edge that is both reads surface), kept
+    only when it has at least one surface edge, at least one dependency edge (a hold cycle needs a chain that only
+    waits: surface edges alone are serial_waits' to keep from closing, and a cycle of them would name no row to defer)
+    and every dependency edge's source waits on nothing but chains of the cycle and its own rows: nothing outside the
+    cycle can then move any member, so no wait ends it. Sorted; at most CYCLE_CAP. None, never a partial list, once
+    the search has followed CYCLE_STEPS edges: cycle_read then names no cycle, with one WARN."""
+    nodes = sorted(set(surface) | set(deps) | {t for v in surface.values() for t in v} | {t for v in deps.values() for t in v})
+    adj = {n: sorted(set(surface.get(n, ())) | set(deps.get(n, ()))) for n in nodes}
+    out, steps = [], 0
+    for start in nodes:
+        stack = [(start, [start])]
+        while stack and len(out) < CYCLE_CAP:
+            cur, path = stack.pop()
+            for nx in adj.get(cur, ()):
+                steps += 1
+                if steps > CYCLE_STEPS:
+                    return None
+                if nx == start:
+                    edges = [(a, "surface" if b in surface.get(a, ()) else "dep") for a, b in zip(path, path[1:] + path[:1])]
+                    on = set(path)
+                    if {k for _a, k in edges} == {"surface", "dep"} and \
+                            all(waits_of.get(a, set()) <= on | {a} for a, k in edges if k == "dep"):
+                        out.append(edges)
+                elif nx > start and nx not in path:
+                    stack.append((nx, path + [nx]))
+    return sorted(out)
+
+
+def cycle_read(rr, notes, tasks_dir, serials, warns, now=None, listed=None, extra=None):
+    """The hold cycles (ADR 0090 d3), the one reader `waiting`, `needs-you` and the serial `check --resume` share, so
+    the three agree on every cycle. `serials` is serial_notes over every unfinished serial note (its `waits` and
+    `onlyWaits`, hold_of's). Dependency edges: each `onlyWaits` chain to each other unfinished serial chain its `waits`
+    name. Pre-test: with none, no cycle, and nothing more is read. Surface edges: each chain on the Waiting list to each
+    serial chain among its holders, from `listed` ([(slug, holders)], `waiting`'s own rows), else from listed_chains
+    run here at `now` (its reads' WARNs dropped); plus `extra` (slug, holders), a check --resume's own chain, listed or
+    not. Fail soft: a read that raises, or a search past hold_cycles' step budget (CYCLE_STEPS), is one WARN in `warns`
+    and no cycle. Returns [{chains (as their notes spell them, in cycle order), edges [{from, to, kind, row, on}] (a
+    dependency edge's first `waits` entry on its target; every cycle has one), listed (the chains with a surface edge
+    out, in cycle order)}]."""
+    name = {s["slug"].lower(): s["slug"] for s in serials}
+    deps, waits_of, entry = {}, {}, {}
+    for s in serials:
+        k = s["slug"].lower()
+        waits_of[k] = {(w.get("rollout") or "").lower() for w in s.get("waits") or ()}
+        if not s.get("onlyWaits"):
+            continue
+        for w in s.get("waits") or ():
+            t = (w.get("rollout") or "").lower()
+            if t and t != k and t in name:
+                deps.setdefault(k, set()).add(t)
+                entry.setdefault((k, t), w)
+    if not deps:
+        return []
+    try:
+        if listed is None:
+            scratch, swarned = [], set()
+            when = now or datetime.now().astimezone()
+            chains = serial_reads(rr, notes, tasks_dir, when)
+            listed = [(slug, held) for _k, slug, held, _r, _c, _ch in listed_chains(
+                rr, chains, notes, tasks_dir, rr._Leases(when), serials,
+                parallel_roots(rr, notes, tasks_dir, vault_root(tasks_dir), set(), scratch, swarned),
+                SC.Git(), vault_root(tasks_dir), scratch, swarned)]
+        surface = {}
+        for slug, held in list(listed) + ([extra] if extra is not None else []):
+            hs = {h.lower() for h in held if h.lower() in name and h.lower() != slug.lower()}
+            if hs:
+                surface.setdefault(slug.lower(), set()).update(hs)
+        cycles = hold_cycles(surface, deps, waits_of)
+    except Exception as e:  # noqa: BLE001 — a cycle read that fails names none: one WARN, never a failed verb
+        warns.append(f"WARN: the hold cycle read failed ({type(e).__name__}: {e}): no hold cycle named")
+        return []
+    if cycles is None:
+        warns.append(f"WARN: the hold cycle read passed its step budget ({CYCLE_STEPS} steps): no hold cycle named")
+        return []
+    out = []
+    for edges in cycles:
+        ring = [a for a, _k in edges]
+        rows = []
+        for (a, kind), b in zip(edges, ring[1:] + ring[:1]):
+            w = entry.get((a, b)) if kind == "dep" else None
+            rows.append({"from": name.get(a, a), "to": name.get(b, b), "kind": kind,
+                         "row": w["row"] if w else None, "on": w["on"] if w else None})
+        out.append({"chains": [name.get(a, a) for a in ring], "edges": rows,
+                    "listed": [name.get(a, a) for a, k in edges if k == "surface"]})
+    return out
+
+
+def cycle_words(c):
+    """A hold cycle's edges in words, one per edge: `[[L]] is passed over as held by [[S]]`, `[[S]] only waits on [[T]]:
+    [[row]] depends on [[on]]`."""
+    return [f"[[{e['from']}]] is passed over as held by [[{e['to']}]]" if e["kind"] == "surface" else
+            f"[[{e['from']}]] only waits on [[{e['to']}]]: [[{e['row']}]] depends on [[{e['on']}]]" for e in c["edges"]]
+
+
+def cycle_line(c):
+    """check --resume's stderr line for a hold cycle (leg.py's surface_recheck reads it: CYCLE_WARN)."""
+    ring = c["chains"] + c["chains"][:1]
+    return f"WARN: hold cycle: {' → '.join(f'[[{x}]]' for x in ring)}: no wait ends it (ADR 0090 d3)"
+
+
 def cmd_waiting(args, rr) -> int:
     """`waiting` (ADR 0076 d3): the Waiting list and its room, one JSON line (the module docstring)."""
     tasks_dir = Path(os.path.expanduser(args.tasks_dir))
@@ -2945,13 +3197,7 @@ def cmd_waiting(args, rr) -> int:
     # Every root serial note neither done nor dropped, read once: the room counts their Leg sessions, and the list is
     # taken from them. Never from serial_notes, which drops a chain whose rows are all merged (the ceremony WARN), yet
     # such a chain's Complete Leg still waits for a place (a `completable` chain, or one whose last Leg handed off).
-    chains = []
-    for path, note, where in notes:
-        if where != "root" or rr._status(note) in CLOSED or rr._shape(note) != "serial":
-            continue
-        ctx, chain, read, _why = chain_read_of(rr, path, tasks_dir, now)
-        if read is not None:
-            chains.append((path, ctx, chain, read))
+    chains = serial_reads(rr, notes, tasks_dir, now)
 
     # Room: the cap in force less the Rollout tasks running and every Leg session.
     capacity = rr._capacity_state(now, quota=False)
@@ -2974,23 +3220,18 @@ def cmd_waiting(args, rr) -> int:
     serials = serial_notes(rr, notes, tasks_dir, warns, set(), warned)   # the hold reads only: what may hold a chain
     parallels = parallel_roots(rr, notes, tasks_dir, vault, set(), warns, warned)
     git = SC.Git() if chains else None
-    listed = []
-    for path, ctx, chain, read in chains:
-        restart, _why = load_leg(rr).waiting_listed(ctx, chain, read, leases)   # the list's one rule (begin's too)
-        if restart is None:
-            continue
-        hold, _why = chain_hold(rr, path, tasks_dir)
-        if hold is None:
-            continue   # its hold will not read (serial_notes WARNs it): begin's re-check would fail closed on it too
-        toks = [SC.parse_token(t) for t in hold["ws"]]
-        held = serial_resume_hits(rr, ctx.slug, hold, toks, [], notes, tasks_dir, git, vault, set(), warns, warned,
-                                  serials, parallels) if toks else {}
-        listed.append((order_key(rr, ctx.slug, hold["began"], hold["rank"], hold["captured"]), ctx.slug,
-                       min(held, key=str.lower) if held else None, restart, ctx, chain))
-    listed.sort(key=lambda x: x[0])
+    holders = listed_chains(rr, chains, notes, tasks_dir, leases, serials, parallels, git, vault, warns, warned)
+    listed = [(key, slug, min(held, key=str.lower) if held else None, restart, ctx, chain)
+              for key, slug, held, restart, ctx, chain in holders]
+    # ADR 0090 d3: a hold cycle through a listed chain is named on its row, never shown as a wait with an end.
+    on_cycle = {}
+    for c in cycle_read(rr, notes, tasks_dir, serials, warns, listed=[(slug, held) for _k, slug, held, *_ in holders]):
+        for x in c["chains"]:
+            on_cycle.setdefault(x.lower(), c["chains"])
     # A Complete Leg's restart carries no harness (it works no row, so begin takes any): the Stage starts it on claude.
     waiting = [{"slug": slug, "rank": k, "held_by": held_by, "cwd": r["cwd"], "title": r["title"],
-                "prompt": r["prompt"], "harness": r["harness"] or "claude"}
+                "prompt": r["prompt"], "harness": r["harness"] or "claude",
+                **({"cycle": on_cycle[slug.lower()]} if slug.lower() in on_cycle else {})}
                for k, (_key, slug, held_by, r, _ctx, _chain) in enumerate(listed, 1)]
     # While the budget admits, next also fits its next Leg's Weight (p57-6), but on a Mac with nothing running.
     fits = (lambda ctx, chain, r: True) if free_w is None or running == 0 else \
@@ -3289,6 +3530,7 @@ def cmd_needs_you(args, rr) -> int:
     live = [(p, n) for p, n, _w in rollout_notes(rr, tasks_dir, archive=False) if rr._status(n) not in CLOSED]
     for path, note in sorted(live, key=lambda e: e[0].stem.lower()):
         items += rollout_needs(rr, args, tasks_dir, path, note, now, standing, memo, warns)
+    items += hold_cycle_items(rr, tasks_dir, live, now, warns)
     walk, taken = rr._walk_of(tasks_dir), []
     for path, e in sorted(walk.errors, key=lambda x: x[0].stem.lower()):
         if path.parent == tasks_dir:   # a rollout note (rollout_notes skips it) or a left-out row, either way unread
@@ -3321,6 +3563,92 @@ def cmd_needs_you(args, rr) -> int:
         print(w, file=sys.stderr)
     print(json.dumps({"count": len(items), "items": items, "warns": warns}, ensure_ascii=False))
     return 0
+
+
+def cross_chain_wait(rr, tasks_dir, live):
+    """needs-you's pre-test for a hold cycle (ADR 0090 d3), over the notes it already walked: an unlanded task of a live
+    serial rollout with a `depends-on:` or `blocked-by:` unit (rr._fold_unit) whose note names a different live serial
+    rollout. With none, no chain is read."""
+    serial = {p.stem.lower() for p, n in live if rr._shape(n) == "serial"}
+    if len(serial) < 2:
+        return False
+    walk = rr._walk_of(tasks_dir)
+    for k in serial:
+        for _p, t in walk.by_rollout.get(k, ()):
+            if rr._landed(t) or rr._status(t) in ("merged", "dropped"):
+                continue
+            for dep in rr._dep_entries(t):
+                _unit, entry, _f = rr._fold_unit(dep, walk.index)
+                ro = (rr._wikilink_slug(rr._scalar(entry[1].get("rollout"))) or "").lower() if entry else ""
+                if ro and ro != k and ro in serial:
+                    return True
+    return False
+
+
+def cycle_defers(rr, tasks_dir, c, stamps, now):
+    """A hold cycle's remedy as commands any engine can run (needs-you's `hold-cycle` detail; the module docstring's
+    words): one `→ defer …` line per dependency edge's `row` (of the edge's source chain) and `on` (of its target),
+    each once, run from that chain's own engine root (`stamps` {case-folded slug: its `engine_snapshot:`}; this tree
+    when unstamped), with the task's dependants (leg.py's, over the chain as this tree reads it), then the one
+    `→ then: /thread:schedule --tasks …` line over all of them."""
+    q, base, tree = shlex.quote, os.path.abspath(str(tasks_dir)), Path(__file__).resolve().parents[3]
+    seen, lines, tasks = set(), [], []
+    for e in c["edges"]:
+        for slug, task in ((e["from"], e["row"]), (e["to"], e["on"])) if e["kind"] == "dep" else ():
+            if (slug.lower(), task.lower()) in seen:
+                continue
+            seen.add((slug.lower(), task.lower()))
+            path = tasks_dir / f"{slug}.md"
+            _ctx, chain, _read, _why = chain_read_of(rr, path, tasks_dir, now)
+            row = next((x for x in chain.rows if x.slug.lower() == task.lower()), None) if chain is not None else None
+            group = [task] + ([d["slug"] for d in load_leg(rr).dependants(chain, row)] if row is not None else [])
+            stamp = stamps.get(slug.lower())
+            # A stamped chain's copy sits where this tree's does (RR_SRC), under its own root.
+            src = Path(os.path.realpath(os.path.expanduser(stamp))) / RR_SRC.relative_to(tree) if stamp else RR_SRC
+            lines.append(f"→ defer [[{task}]] from [[{slug}]]: python3 -B {q(str(src))} defer "
+                         f"--tasks {q(','.join(group))} --rollout {q(os.path.abspath(str(path)))} --tasks-dir {q(base)}" + (
+                             "" if row is not None else "; its dependants could not be read: add each `dependants` "
+                             "entry of its row in that chain's leg.py status"))
+            tasks += [t for t in group if t.lower() not in {x.lower() for x in tasks}]
+    return lines + [f"→ then: /thread:schedule --tasks {','.join(tasks)}"]
+
+
+def hold_cycle_items(rr, tasks_dir, live, now, warns):
+    """needs-you's `hold-cycle` items (ADR 0090 d3): one per hold cycle cycle_read names, past cross_chain_wait's
+    pre-test, each on its first listed member: kind `hands-on`, rollout that chain, project its note's, task the first
+    dependent row (its first dependency edge's `row`: hold_cycles keeps no cycle without one), text the edges in
+    words, act `break the hold cycle: /thread:repair [[<that chain>]] (defer [[<row>]] and what it depends on, then
+    schedule them as one chain)`, or, when a chain of the cycle is stamped with an engine from before p71-1, whose
+    /thread:repair follows prose with no hold-cycle branch, the by-hand act that points at the detail; detail the
+    edges one per line, then cycle_defers' commands. Its reads WARN nowhere; a read that fails is one WARN."""
+    if not cross_chain_wait(rr, tasks_dir, live):
+        return []
+    try:
+        load_sc()
+        notes = list(rollout_notes(rr, tasks_dir, archive=False))
+        serials = serial_notes(rr, notes, tasks_dir, [], set(), set())
+        cycles = cycle_read(rr, notes, tasks_dir, serials, warns, now=now)
+    except (Exception, SystemExit) as e:  # noqa: BLE001 — a cycle read that fails names none: one WARN
+        warns.append(f"WARN: the hold cycle read failed ({type(e).__name__}: {e}): no hold cycle named")
+        return []
+    by = {p.stem.lower(): n for p, n in live}
+    stamps = {x["slug"].lower(): x.get("engineStamp") for x in serials}
+    out = []
+    for c in cycles:
+        lm = c["listed"][0]
+        row = next(e["row"] for e in c["edges"] if e["kind"] == "dep")
+        words = cycle_words(c)
+        note = by.get(lm.lower())
+        old = [x for x in c["chains"] if legacy_engine(stamps.get(x.lower()), HOLD_CYCLE_PROBE, "p71-1") is not None]
+        act = (f"break the hold cycle: /thread:repair [[{lm}]] (defer [[{row}]] and what it depends on, then schedule "
+               "them as one chain)") if not old else (
+            f"break the hold cycle by hand ({', '.join(f'[[{x}]]' for x in old)} {'runs' if len(old) == 1 else 'run'} "
+            "an engine from before p71-1, whose /thread:repair has no hold-cycle branch): run each defer in its "
+            "detail, from the engine root it names, then its /thread:schedule line, which schedules them as one chain")
+        out.append(needs_you_item("hands-on", "hold-cycle", lm, project_label(rr, note) if note is not None else
+                                  "no project", row, "hold cycle: " + "; ".join(words) + ": no wait ends it", act,
+                                  "\n".join(words + cycle_defers(rr, tasks_dir, c, stamps, now))))
+    return out
 
 
 def merge_setting_items(rr, walk, tasks_dir, live):

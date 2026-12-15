@@ -314,6 +314,37 @@ test('a chain set-aside\'s act counts through the minute of the Leg-log pick-up 
   assert.deepEqual(c.friction.filter((x) => x.kind === 'ask' && x.task === 'g3'), [], 'Upkeep\'s signing is no ask of his')
 })
 
+test('a chain\'s named wait reads stage wait and moves on as wait-landed, never unrecorded; one set aside before since is absent', (t) => {
+  // p71-1 (ADR 0090 d1): leg.py set-aside --waits-on logs `set aside [[t]] (open): <reason>; waits on [[f]]`, and the
+  // chain claims t again once f lands, with no act of his: the design, so no cannotShow line. A `(blocked)` set-aside
+  // picked up the same way is still unrecorded (the control). w0's wait is stamped before since: last week's friction.
+  const h = setup(t)
+  for (const s of ['w0', 'w1', 'w2']) chainTask(h, 'chain-w', s)
+  serialNote(h, 'chain-w', ['w0', 'w1', 'w2'], [
+    `- 2026-10-08T10:00+11:00 Leg 1 began: leg-1 session s1 in cc-demo from /work`,
+    `- 2026-10-08T10:01+11:00 Leg 1 claimed [[w0]]`,
+    `- 2026-10-08T10:02+11:00 Leg 1 set aside [[w0]] (open): needs the fix; waits on [[fu]]`,
+    `- 2026-10-08T10:03+11:00 Leg 1 closed: chain stuck: 0 set aside`,
+    `- ${CAT('10:00')} Leg 2 began: leg-2 session s2 in cc-demo from /work`,
+    `- ${CAT('10:01')} Leg 2 claimed [[w0]]`, `- ${CAT('10:05')} Leg 2 done [[w0]] (verify pass)`,
+    `- ${CAT('10:06')} Leg 2 claimed [[w1]]`, `- ${CAT('10:07')} Leg 2 set aside [[w1]] (open): needs the fix; waits on [[fu]]`,
+    `- ${CAT('10:08')} Leg 2 claimed [[w2]]`, `- ${CAT('10:09')} Leg 2 set aside [[w2]] (blocked): needs a hand`,
+    `- ${CAT('10:10')} Leg 2 closed: chain stuck: 1 set aside`,
+    `- ${CAT('11:00')} Leg 3 began: leg-3 session s3 in cc-demo from /work`,
+    `- ${CAT('11:01')} Leg 3 claimed [[w1]]`, `- ${CAT('11:10')} Leg 3 done [[w1]] (verify pass)`,
+    `- ${CAT('11:11')} Leg 3 claimed [[w2]]`, `- ${CAT('11:20')} Leg 3 done [[w2]] (verify pass)`,
+  ])
+  const s = span(h, [], { since: KSINCE, until: KUNTIL })
+  const asides = Object.fromEntries(entryOf(s, 'chain-w').friction.filter((x) => x.kind === 'set-aside').map((x) => [x.task, x]))
+  assert.deepEqual(Object.keys(asides).sort(), ['w1', 'w2'], 'w0\'s wait, stamped before since, is absent')
+  assert.deepEqual([asides.w1.stage, asides.w1.status, asides.w1.waitsOn, asides.w1.movedBy, asides.w1.mover],
+    ['wait', 'open', ['fu'], 'wait-landed', { kind: 'claimed', at: CZ('11:01'), leg: 3 }])
+  assert.deepEqual([asides.w2.stage, asides.w2.waitsOn, asides.w2.movedBy, asides.w2.mover],
+    ['block', undefined, 'unrecorded', { kind: 'claimed', at: CZ('11:11'), leg: 3 }], 'the (blocked) control')
+  assert.ok(!s.cannotShow.some((x) => x.startsWith('[[w1]]')), JSON.stringify(s.cannotShow))
+  assert.ok(s.cannotShow.some((x) => x.startsWith('[[w2]] (chain-w) moved on with no recorded act')), JSON.stringify(s.cannotShow))
+})
+
 test('a chain\'s restarts fold per restart: a lone pending reads pending, a --replace re-mark is a second restart, serial-score counts them alike', (t) => {
   // repair § 7 (e) writes step 2's `pending` line, then step 3's `started` or step 4's `manual`: one restart. A pending
   // with nothing after it is a restart marked and never started; a `--replace` re-mark (after a pending, or after an

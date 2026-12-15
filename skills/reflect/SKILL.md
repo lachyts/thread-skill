@@ -544,7 +544,10 @@ For each rollout, read its `friction` items, of ten kinds (`ask`, `set-aside`, `
   *Gates, before any write*, else *Done or set aside*) or to `skills/execute/legs.md` § Preflight (an MCP namespace
   that did not answer), and by its `movedBy` to what moved it on: a record act (`gate-signed (upkeep)` is Chorus's
   Upkeep signing for him, no act of his), or `unrecorded` when a later Leg
-  picked it up (`mover`) with none, read as a parallel unrecorded set-aside is (below). A `restart` is repair § 7
+  picked it up (`mover`) with none, read as a parallel unrecorded set-aside is (below). A `set-aside` whose `stage` is
+  `wait` is a named wait (`leg.py set-aside --waits-on`, ADR 0090 d1): `wait-landed` is the design, what it waited on
+  landed and the chain took it again, and no finding; `movedBy` null means it still waits, so trace whether anything
+  is building what its `waitsOn` names. A `restart` is repair § 7
   starting a Leg that no hand-over started, one item per restart, not per line: its step 2 `pending` line and the
   step 3 `started` or step 4 `manual` line after it read as one, at the `pending` line's stamp, and its `how` is the
   latest line's (a `--replace` re-mark is a second restart). Trace why the last Leg did not hand over. A `how:

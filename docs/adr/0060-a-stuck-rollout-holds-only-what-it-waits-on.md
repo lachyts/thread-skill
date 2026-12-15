@@ -28,6 +28,11 @@ starts one, and one begun by hand halts at begin (`surface held: [[<rollout>]] h
 the rollout ran, until Lachy begins it again. Before P41-3 an unanswered check halted the rollout (exit 2), so such a
 chain skipped it and began; now it waits for the rollout's next answered check, which passes, or refuses and, while
 that chain still reaches the root, halts (exit 5).)*
+*(Amended by ADR 0090, 2026-12-15, p71-1: decision 3's yield lands only on a chain free to run, one that waits on no
+chain and holds no dependency that leads back to the yielder, since surfaces alone close no cycle but a dependency can
+(the 15 Dec pair). A cycle rule (O) still closes is named as a **Hold cycle**, never broken here. Decision 1's stuck
+chain may only wait on work (a **Named wait**, `leg.py set-aside --waits-on`): it is listed again by itself once that
+work lands. A chain whose every row has left it reads `empty` and holds nothing.)*
 
 ## Context
 

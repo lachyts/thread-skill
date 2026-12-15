@@ -47,6 +47,15 @@
 //   r-cleanup    repair § 7's **A chain repair drops** runs that Clean-up archive when § 1's `incomplete` Stop drops a
 //                chain (a defer sends none), § 1 runs it between its stamp and its schedule run, and § Scope and the
 //                serial Don't's allow-list name `message_companion` (`want: archive` only).
+//   s-wait       p71-1 (ADR 0090): status § 5's **Hold** renders each `hold.waits` entry by kind (one nothing is
+//                building, a broken dependency) and the stuck member's pointer to a hold cycle; the Restart reads
+//                `restart.cycle` as a hold cycle; S12 reads `hold.onlyWaits` as nothing of his; S13 sends a cycle to
+//                repair before it waits its turn;
+//   r-empty      repair § 1's Stop drops an `empty` chain (S15) through § 7's **A chain repair drops**, which names it;
+//   r-wait       repair § 7 (b)'s **A wait**: a wait on another chain hops to **A hold cycle** on its `restart.cycle`,
+//                only an `open` task nothing builds is scheduled, and a broken one never is;
+//   r-cycle      repair § 7 (a) goes to **A hold cycle** on `restart.cycle`, whose remedy defers each row and what it
+//                depends on and schedules them as one chain, so the dependency is a row order.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { collapse, read, section, FENCE } from '../lib/contract-text.mjs'
@@ -94,7 +103,7 @@ function item(text, start) {
   return lines.slice(i, j).join('\n')
 }
 const S_STATES = [['complete'], ['dropped', 'superseded'], ['incomplete'], ['paused'], ['halted'], ['restarting'], ['live'],
-  ['awaiting-successor'], ['completable'], ['stopped'], ['stalled'], ['stuck'], ['not-started', 'ready'], ['idle']]
+  ['awaiting-successor'], ['completable'], ['stopped'], ['stalled'], ['stuck'], ['not-started', 'ready'], ['idle'], ['empty']]
 const BLOCKERS = [/^`halt` → never: \(c\) first\.$/, /^`open Leg K \(session <id>\)` → /, /^`handover started <X>` → /,
   /^`closing Leg N \(session <id>\)` → /, /^`restart Leg N \(<how>\)` → /,
   /^`chain_copies: <why>: fix the note` → report it, and stop/, /^`chain copy missing: <C> \(leg\.py copies --rollout <note> remakes it\)` → /,
@@ -145,7 +154,7 @@ function check(f) {
   const s9 = C(acts[8])
   if (!s9.includes('`restart.cwd` (the last Leg\'s folder)') || !s9.includes('any folder but this plugin\'s own checkout') ||
     !s9.includes('a Complete Leg works no row')) flag('s-order', `S9 is ${s9}`)
-  for (const k of [4, 10, 11]) if (!C(acts[k]).includes('`/thread:repair [[<rollout>]]`')) flag('s-order', `S${k + 1} does not route to repair`)
+  for (const k of [4, 10, 11, 14]) if (!C(acts[k]).includes('`/thread:repair [[<rollout>]]`')) flag('s-order', `S${k + 1} does not route to repair`)
   if (!C(acts[6]).includes('check that session first')) flag('s-order', 'S7 does not check the session first')
   // P36-15: a live chain whose Leg lease lapsed is listed, and the Stage takes its open Leg over by itself.
   if (!C(acts[6]).includes('with `listed` true') || !C(acts[6]).includes('"on the Waiting list: the Stage takes Leg `<openLeg>` over')) {
@@ -166,6 +175,19 @@ function check(f) {
   if (!C(s5).includes('a Session that may still be live (a pending or started restart, an open Leg, a closing Leg, a started hand-over)')) {
     flag('s-order', "§ 5's precedence does not check a closing Leg first")
   }
+  // p71-1 (ADR 0090 d1-d3): a wait is rendered by kind, a hold cycle named, and a chain that only waits needs nothing.
+  const hold = item(s5, /^- \*\*Hold\*\* \(ADR 0060\), from `hold`\./)
+  need('s-wait', 'status § 5 **Hold**', hold, ['one line per `hold.waits` entry', '`[[<row>]] waits on [[<on>]]: nothing is building it: /thread:schedule --tasks <on>`',
+    'which no live rollout holds', '`[[<row>]] waits on its fix [[<on>]]`', 'a broken dependency, which never lands',
+    'With `hold.onlyWaits` true and an entry whose `rollout` is another chain', 'the two wait on each other and no wait ends it',
+    '/thread:status [[<that rollout>]] names the hold cycle and its remedy'])
+  need('s-wait', 'status § 5 **Restart**', item(s5, /^- \*\*Restart\.\*\*/), ['With `restart.cycle` set',
+    '"a hold cycle: [[<a>]] and [[<b>]] wait on each other; no wait ends it: `/thread:repair [[<rollout>]]`" instead'])
+  need('s-wait', 'S12', acts[11] ?? '', ['With `hold.onlyWaits` true', 'nothing is yours; it is listed again by itself when they land',
+    "the Hold block's hold-cycle pointer", 'A `broken` entry is a broken dependency: `/thread:repair [[<rollout>]]`'])
+  const s13 = C(acts[12] ?? '')
+  const iCycle = s13.indexOf('with `restart.cycle` set, `/thread:repair [[<rollout>]]` instead')
+  if (iCycle < 0 || iCycle > s13.indexOf('the chain waits its turn')) flag('s-wait', 'S13 does not send a hold cycle to repair before it waits its turn')
 
   // ---- repair ----
   const r1 = section(f.repair, /^### 1\. /) ?? ''
@@ -313,6 +335,28 @@ function check(f) {
 
   if (!C(r7).includes('§ 7 writes no `## Notes` line by hand')) flag('r-notes', '§ 7 does not say it writes no ## Notes line')
   if (/repair: \[\[/.test(r7)) flag('r-notes', '§ 7 holds a dated repair: line')
+
+  // ---- p71-1 (ADR 0090): an empty chain, a wait and a hold cycle ----
+  need('r-empty', "repair § 1's `empty` Stop", item(r1, /^- `chain` `empty` on a `shape: serial` note/), ["status § 5's S15",
+    "stamp it `status: dropped`, run § 7's **A chain repair drops**. Stop. Decided, never asked"])
+  need('r-empty', "repair § 7's **A chain repair drops**", between(r7, /^\*\*A chain repair drops\.\*\*/, /^$/),
+    ["(§ 1's `incomplete` or `empty` Stop)", "§ 1's `empty` Stop drops it"])
+  const wait = C(item(b, /^- \*\*A wait\*\*/))
+  for (const p of ['is no set-aside, and nothing is asked for it', 'For each `hold.waits` entry, by its `kind`',
+    "`task` whose `rollout` is another serial chain → read that chain's `leg.py status`",
+    'When its `restart.cycle` lists this rollout, go to **A hold cycle** below with that chain as the listed one',
+    '`task` with `rollout` null and `why` `open` → nothing is building it: `/thread:schedule --tasks <on>`',
+    '`task` with `rollout` null and any other `why` → report it; nothing is scheduled', 'broken dependency, which never lands',
+    'Never `/thread:schedule` for it']) {
+    if (!wait.includes(p)) flag('r-wait', `the A wait bullet lacks ${p}`)
+  }
+  if ((wait.match(/\/thread:schedule --tasks/g) ?? []).length !== 1) flag('r-wait', 'the A wait bullet schedules more than the open task')
+  need('r-cycle', "repair § 7 (a)", between(r7, /^\*\*\(a\) Diagnose\.\*\*/, /^$/), ['With `restart.cycle` set',
+    'go to **A hold cycle** below first, before (b) to (e)'])
+  need('r-cycle', "repair § 7's **A hold cycle**", between(r7, /^\*\*A hold cycle\.\*\*/, /^$/), ['`restart.cycle`',
+    'reconcile-rollout.py defer --tasks <t>,<each dependant> --rollout <that chain\'s note>', 'defer each `row` and each `on`',
+    'each from its own chain\'s engine root', '`/thread:schedule --tasks <all of them>` to schedule them as one chain',
+    'so the dependency is a row order', 'Decided, never asked'])
 
   // ---- legs.md § Complete and the serial template ----
   const complete = section(f.legs, /^## Complete$/) ?? ''
@@ -592,4 +636,26 @@ test('control: an allow-list without message_companion fails r-cleanup only', ()
 })
 test('control: a template that scores nowhere fails l-score', () => {
   only('template', '3. Score the chain: run `close-score.py --rollout <this note> --close completion`', '3. Score the chain by hand', ['l-score'], 'template')
+})
+
+// p71-1 (ADR 0090): each new rule's control, one row per broken text: [what it does, file, from, to, the one rule that fails].
+const P71_CONTROLS = [
+  ['S15 naming another state', 'status', '- S15 `empty` →', '- S15 `stuck` →', 's-order'],
+  ['a Hold block that schedules no unbuilt wait', 'status', ': nothing is building it:\n    /thread:schedule --tasks <on>`', '`', 's-wait'],
+  ['a Hold block with no cycle pointer', 'status', 'the two\n  wait on each other and no wait ends it', 'the two wait', 's-wait'],
+  ['a Restart that reads a hold cycle as a wait', 'status',
+    '  With `restart.cycle` set (ADR 0090 d3; CONTEXT.md **Hold cycle**), that blocker reads "a hold cycle: [[<a>]] and\n  [[<b>]] wait on each other; no wait ends it: `/thread:repair [[<rollout>]]`" instead, naming each chain it lists.\n',
+    '', 's-wait'],
+  ['S12 asking him about a chain that only waits', 'status', 'nothing is yours; it is listed again by itself when they land', 'repair it', 's-wait'],
+  ['S13 waiting its turn on a hold cycle', 'status', 'with `restart.cycle` set, `/thread:repair [[<rollout>]]` instead:', 'with a cycle, wait:', 's-wait'],
+  ['repair § 1 without the empty Stop', 'repair', '- `chain` `empty` on a `shape: serial` note', '- `chain` `stuck` on a `shape: serial` note', 'r-empty'],
+  ['A wait scheduling a broken dependency', 'repair', 'Never `/thread:schedule` for it.', 'Then `/thread:schedule --tasks <on>`.', 'r-wait'],
+  ['A wait with no hop to the hold cycle', 'repair',
+    'When its `restart.cycle` lists this rollout, go to **A hold cycle** below with that chain as the listed one.\n    ', '', 'r-wait'],
+  ['(a) without the hold-cycle hop', 'repair',
+    ' With `restart.cycle` set (a hold cycle through this chain, ADR 0090 d3), go to\n**A hold cycle** below first, before (b) to (e).', '', 'r-cycle'],
+  ['a hold cycle scheduled again as two chains', 'repair', 'to schedule\nthem as one chain, so the dependency is a row order.', 'for each.', 'r-cycle'],
+]
+test('controls: each broken p71-1 text fails its own rule only', () => {
+  for (const [label, key, from, to, rule] of P71_CONTROLS) only(key, from, to, [rule], label)
 })

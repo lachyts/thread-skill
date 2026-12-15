@@ -144,6 +144,9 @@ be a close-out, and the version stop's `status: dropped` would skip it.
 - any other value except `5` → "unsupported protocol version <N>; the queue reads protocol_version: 5". Stop.
 - `incomplete` → `/thread:schedule <project> --regenerate`; on a `shape: serial` note, which nothing supersedes,
   stamp it `status: dropped`, run § 7's **A chain repair drops**, then `/thread:schedule --tasks <its tasks>`. Stop.
+- `chain` `empty` on a `shape: serial` note (status § 5's S15: every row has left the chain, ADR 0090 d4) → stamp it
+  `status: dropped`, run § 7's **A chain repair drops**. Stop. Decided, never asked: it holds nothing and no Leg
+  will ever run it.
 
 **A serial chain.** After the Stops, a `shape: serial` note (read from the note, as status § 1's **Shape** reads
 it) goes to § 7, instead of the modes below and §§ 2–6.
@@ -978,8 +981,9 @@ Leg as a new Session, or, on the Chorus Stage, lists the chain on the Waiting li
 d4, d6). Every step re-reads `leg.py status` (status § 5's read), whose header defines each key below.
 
 **(a) Diagnose.** Show status § 5's report: the headline, the Legs, the Queue, Needs you, the Stall and the Restart.
-The Stops are § 1's, already passed. Then (b) for every set-aside row, whatever the chain state, and then the first of
-(c), (d) and (e) that applies.
+The Stops are § 1's, already passed. With `restart.cycle` set (a hold cycle through this chain, ADR 0090 d3), go to
+**A hold cycle** below first, before (b) to (e). Then (b) for every set-aside row, whatever the chain state, and then
+the first of (c), (d) and (e) that applies.
 
 **(b) Set-asides, in any state.** For each row with `setAside`:
 
@@ -1021,6 +1025,20 @@ The Stops are § 1's, already passed. Then (b) for every set-aside row, whatever
     one `reconcile-rollout.py defer --tasks <t>,<each dependant> --rollout <rollout-note>`. Keep and fix → the hand
     back above.
   - A dependant a Leg holds (its `state` running, with an `owner`) → ask, and never write it or defer A alone.
+- **A wait** (ADR 0090 d1, d2): a row `next` holds `depends on …` (a named wait included) is no set-aside, and nothing
+  is asked for it. For each `hold.waits` entry, by its `kind`:
+  - `task` whose `rollout` is another serial chain → read that chain's `leg.py status` (from its own engine root).
+    When its `restart.cycle` lists this rollout, go to **A hold cycle** below with that chain as the listed one.
+    Otherwise report the wait, and nothing more: it is listed again by itself once that task lands. A chain stamped
+    with an engine from before p71-1 prints no `restart.cycle`: a hold cycle through it is named only by its
+    `hold-cycle` needs-you item, whose act is the remedy by hand (ADR 0090 d3).
+  - `task` with `rollout` null and `why` `open` → nothing is building it: `/thread:schedule --tasks <on>`, run last,
+    as § 1's `incomplete` Stop runs schedule.
+  - `task` with `rollout` null and any other `why` → report it; nothing is scheduled.
+  - `fix` → report it: the chain's own fix row lands it.
+  - `broken` (its note not found, `dropped`, or a `merged` tombstone with no way on) → report it under Needs you as a
+    broken dependency, which never lands. On his word, Defer (above, dependency-aware), or he removes the entry from
+    the row's `depends-on:` or `blocked-by:`. Never `/thread:schedule` for it.
 
 A serial defer has no retire block (a serial task has no PR, task tree or anchor), deletes no Queue row or File-sets
 line, and writes no note of its own: leg.py reads each deferred row as deferred, skipped and not counted (status
@@ -1152,16 +1170,31 @@ Leg's Session on the Stage, so `list_sessions` alone cannot tell this case. Othe
 § 7 writes no `## Notes` line by hand: the Leg log (through leg.py) and each task note's own records are the chain's
 record, and its Completion log is the last Leg's.
 
-**A chain repair drops.** When repair stamps a serial note `status: dropped` (§ 1's `incomplete` Stop), it runs
-`skills/execute/legs.md` § Complete's **Clean-up archive** for that chain straight after the stamp, before the Stop's
-`/thread:schedule --tasks <its tasks>`: that run can end the turn on a refusal or a question, and the Message would
+**A hold cycle.** (ADR 0090 d3; CONTEXT.md **Hold cycle**.) `restart.cycle` names chains that wait on each other: a
+listed chain passed over as held by a chain that only waits on a row of the cycle, so no wait ends it. For each chain
+of `restart.cycle` that is not the listed one, read its `leg.py status` (from its own engine root): each `hold.waits`
+entry whose `rollout` is on the cycle names the dependent row (`row`) and the row it depends on (`on`). A chain stamped
+with an engine from before p71-1 prints no `hold.waits`: read its `next.held` instead, each entry's `slug` the `row` and
+the task its `why` names (`depends on [[<on>]]`) the `on`, kept when that task's `rollout:` is a chain of the cycle.
+The remedy, as
+the 15 Dec pair was cleared: defer each `row` and each `on`, each from its own chain's engine root, with its
+dependants by (b)'s **Defer** rule (`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py defer
+--tasks <t>,<each dependant> --rollout <that chain's note>`), then `/thread:schedule --tasks <all of them>` to schedule
+them as one chain, so the dependency is a row order. Decided, never asked, and reported. A row a Leg holds (its
+`state` running, with an `owner`) is asked first, and then deferring the dependent row alone is offered. A chain a
+defer leaves with no row reads `empty`, and § 1's Stop drops it.
+
+**A chain repair drops.** When repair stamps a serial note `status: dropped` (§ 1's `incomplete` or `empty` Stop),
+it runs `skills/execute/legs.md` § Complete's **Clean-up archive** for that chain straight after the stamp, before the
+`incomplete` Stop's `/thread:schedule --tasks <its tasks>`: that run can end the turn on a refusal or a question, and the Message would
 then never be sent. It is decided and never asked, with `message` `chain <rollout> dropped`: on the Chorus Stage only,
 one `list_sessions`, the rows whose line carries `leads the Rollout <rollout>` exactly, and one `message_companion`
 with `want: archive` naming each by its `id`. Usually no Session leads such a chain (`begin` refuses an incomplete
 note), and then nothing is sent. Its reply, a new Prompt that starts `[From the Companion, about your Message`, gets
 one statement line, `Clean-up archive of [[<rollout>]]: <each Session archived, held or refused>`, and the Message is
 never sent again. A defer ((b)) sends none, even when it defers every row left: the chain then reads `completable`,
-and the Leg that completes it sends the Clean-up archive.
+and the Leg that completes it sends the Clean-up archive. A chain that defer leaves with no row at all reads `empty`
+instead (the defer prints `it reads empty; drop it`), and § 1's `empty` Stop drops it, sending it then.
 
 ## Don'ts
 

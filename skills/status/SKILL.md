@@ -954,6 +954,8 @@ dependants. Exit 1 means the note is gone or not serial: report its `error`. Ren
   `restart.cwd`" when `restart.anyLaunch`), its `task`, "take-over" when `restart.takeOver`, and "blocked by
   `<restart.blockedBy>`" when set. A `surface held by [[<B>]] (<token>)` blocker (ADR 0060) reads "waits its turn:
   [[<B>]] now holds <token>, which Leg <restart.leg> writes", and `surface re-check failed: <line>` is shown as it is.
+  With `restart.cycle` set (ADR 0090 d3; CONTEXT.md **Hold cycle**), that blocker reads "a hold cycle: [[<a>]] and
+  [[<b>]] wait on each other; no wait ends it: `/thread:repair [[<rollout>]]`" instead, naming each chain it lists.
   A `closing Leg <N> (session <id>)` blocker reads "Leg <N> is still closing (its /thread:close writes the hand-over
   last), or died there" (P44-4).
   `surface re-check unanswered: <why>` is status's own 60 s read, with no retry, on a busy Mac. begin retries longer
@@ -990,6 +992,19 @@ dependants. Exit 1 means the note is gone or not serial: report its `error`. Ren
   with its `state`), then `Released <released>` when it is not empty: other chains and parallel runs may use those
   places now. On resume the chain reclaims them, and waits its turn for any that another rollout took meanwhile. Scope
   `whole`: `Holds its whole claim (<held>)`, plus `hold.why` when `hold.warn` is set (a stuck chain that failed closed).
+  Then one line per `hold.waits` entry (ADR 0090 d1, d2: what each row not done waits on), by its `kind`:
+  - `task` with `rollout` set: `[[<row>]] waits on [[<on>]] (<why>), which [[<rollout>]] is building`;
+  - `task` with `rollout` null and `why` `open`: `[[<row>]] waits on [[<on>]]: nothing is building it:
+    /thread:schedule --tasks <on>`;
+  - `task` with `rollout` null and any other `why`: `[[<row>]] waits on [[<on>]] (<why>), which no live rollout holds`;
+  - `fix`: `[[<row>]] waits on its fix [[<on>]]`;
+  - `broken`: `[[<row>]] depends on [[<on>]] (<why>): a broken dependency, which never lands: fix the row's depends-on
+    or defer it: /thread:repair [[<rollout>]]`.
+  With `hold.onlyWaits` true and an entry whose `rollout` is another chain, one more line (this chain's JSON alone
+  cannot see the other side of a cycle): `If [[<that rollout>]] is itself passed over as held by this chain, the two
+  wait on each other and no wait ends it: /thread:status [[<that rollout>]] names the hold cycle and its remedy`.
+  (A chain stamped with an engine from before p71-1 names it nowhere in its own status: the cycle's `hold-cycle` item
+  on the needs-you list does, with the remedy by hand, ADR 0090 d3.)
   No block for a terminal chain.
 
 A terminal chain (`complete`, `dropped`, `superseded` or `incomplete`: `begin` refuses each) has no Leg to act next,
@@ -1031,9 +1046,14 @@ so leg.py prints it no `restart`, no `next` and an empty `smoke`: its report has
   [[<B>]]'s Leg opens.
 - S11 `stalled` → `/thread:repair [[<rollout>]]`.
 - S12 `stuck` → `/thread:repair [[<rollout>]]`: sign each gate, hand back a block, or defer it with its dependants.
-  Meanwhile it holds only the surfaces its Hold block lists (ADR 0060), so other rollouts carry on beside it.
+  Meanwhile it holds only the surfaces its Hold block lists (ADR 0060), so other rollouts carry on beside it. With
+  `hold.onlyWaits` true (ADR 0090 d1: every row left only waits on tasks that can land), "waiting on <each
+  `hold.waits` `on`>: nothing is yours; it is listed again by itself when they land" instead (a chain not stamped
+  `start: unattended` is begun by `/thread:execute [[<rollout>]]` then), and the Hold block's hold-cycle pointer when
+  it applies. A `broken` entry is a broken dependency: `/thread:repair [[<rollout>]]`.
 - S13 `not-started` or `ready` → `/thread:execute [[<rollout>]]` as `restart.launch` (with `listed` true, "on the
-  Waiting list; nothing to start by hand", P44-4); with `restart.blockedBy`
+  Waiting list; nothing to start by hand", P44-4); with `restart.cycle` set, `/thread:repair [[<rollout>]]` instead:
+  a hold cycle, which no wait ends (ADR 0090 d3), so it never waits its turn; otherwise, with `restart.blockedBy`
   `surface held by [[<B>]] (<token>)`, the chain waits its turn (whichever cause, ADR 0067 d4): wait for [[<B>]] to
   land its rows there, or for its open Leg to close when the line names one (`/thread:status [[<B>]]`), then run it;
   on a code file between two chains in Chain copies held by a [[<B>]] with no open Leg, it clears once [[<B>]]'s Leg
@@ -1041,6 +1061,8 @@ so leg.py prints it no `restart`, no `next` and an empty `smoke`: its report has
 - S14 `idle` → "nothing to run until `next.until`" (p60-5: only rows their `scheduled:` date holds are left, and
   nothing is set aside): off the Waiting list until that date in Melbourne, from which it reads `ready` (S13) by
   itself. Nothing is yours.
+- S15 `empty` → `/thread:repair [[<rollout>]]`: every row has left the chain (each deferred out of it, folded or
+  dropped: ADR 0090 d4), so it holds nothing and no Leg will ever run it; repair's § 1 stamps it `status: dropped`.
 
 The order is the precedence, as § 4's is: a lineage or an incomplete note stops everything, a halt comes before any
 restart, and a Session that may still be live (a pending or started restart, an open Leg, a closing Leg, a started

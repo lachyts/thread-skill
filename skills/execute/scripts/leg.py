@@ -271,7 +271,7 @@ clear-halt, restarted, copies, land):
       paths, bookkeeping aside, a quoted inline list read_list reads back; a path holding `"` or ` #` claims
       `repo:<primary>`), which land checks and hold_of reads. Logs `done`.
   set-aside --task <t> (--reason <text> | --scan-ask) [--kind block|gate] [--status blocked|review-blocked|plan-blocked]
-            [--revert] [--gate <gate>]...
+            [--revert] [--gate <gate>]... [--waits-on <task>]...
       --reason and --scan-ask are one required, exclusive choice; --scan-ask without --revert, or with --kind gate, is
       usage (exit 2). The Security check gate (security_gate) runs after the owner checks, before any write, and only
       for this Leg's own claim (in progress, owned leg-<n>), never a gate set-aside. There a `security_checks:` neither
@@ -295,6 +295,15 @@ clear-halt, restarted, copies, land):
       apply --index` over those paths and commits them by pathspec with `Task: [[t]]` and `Set-aside: <reason>`
       lines. Every scratch tree is removed before the verb returns. The diagnosis and the log name `reverted <sha>
       in <top>`.
+      --waits-on (repeatable; ADR 0090 d1, CONTEXT.md **Named wait**) names the task a block set-aside waits on (a
+      follow-up it filed, a task in another project), written as a dependency, never as a set-aside state (write_wait):
+      `owner:` removed, `status: open`, each named task appended to `blocked-by:` (block-list form, earlier entries
+      kept, none doubled), the diagnosis run's `Waits on [[f]]` line, and the log line's `; waits on [[f]]` tail. next
+      then holds the row as it holds any dependency, the chain reads `stuck` with nothing set aside, and `ready` once
+      the task lands. check_wait refuses first (exit 1, nothing written, before --revert touches git): a note not in
+      the tasks dir, the task itself, one already landed (nothing to wait on), one that never lands (`dropped`, or a
+      `merged` tombstone with no way on) and one that depends on t. With --kind gate, --scan-ask or --status it is usage
+      (exit 2). The JSON gains `waitsOn` and reads `status: open`.
   security --task <t>                        (scans before its lock; writes only the task note, under the lock)
       The Security check on a serial chain (execute § 3 `security_checks`; legs.md § The task loop's **Security
       check.**): its one scanner, run before the task's review and again before done. Before any scan, read-only:
@@ -377,7 +386,9 @@ clear-halt, restarted, copies, land):
       Refuses handoff, complete, stuck and idle while this Leg owns an in_progress task (stopped and halt leave it
       claimed for the next Leg), handoff with nothing to hand over, complete unless every counted row is done, and
       idle unless next reads `idle` (p60-5: its line `chain idle until <date>`, its `until` printed, its status line
-      `done reason="idle until <date>"`: nothing is his, and the chain reads `idle` until that date). Writes the
+      `done reason="idle until <date>"`: nothing is his, and the chain reads `idle` until that date). A stuck close
+      whose chain only waits (only_waits, ADR 0090 d1) keeps its `chain stuck: <k> set aside` line, and prints
+      `waiting_on` (waited_on: what its rows wait on) and a `done reason="waiting on …"` status line. Writes the
       close line and prints `progress`, `commit_only` (the cwd's toplevel and every chain checkout: each `leg_base`
       top), `needs_you`, `handover` {title, prompt, tldr, cwd, harness} (handoff only) and `status_line` (every
       outcome but handoff). In a chain with `chain_copies:` the handover's `cwd` is the next row's folder inside its
@@ -595,7 +606,8 @@ clear-halt, restarted, copies, land):
       `legs` (one per Leg: n, owner, session, alias, folder, began, closed, closedStamp, outcome (handoff, complete,
       stuck, idle, stopped, halted, lost, or null while open), handover, tookOver, lastAt (its own last line's stamp: a
       taker's `closed: lost` line for it is not its own), and its log lines in order, each with its stamp `at`:
-      claimed, done, filed and followOns [{task, at}], took [{task, at, from}], setAside [{task, at, status}], smoke
+      claimed, done, filed and followOns [{task, at}], took [{task, at, from}], setAside [{task, at, status, and on a
+      named wait's `(open)` line waitsOn, the slugs its `; waits on` tail names}], smoke
       [{task, at, result}], reverted [{sha, top, at}]), `rows` (one per Queue row: n, slug,
       state, status, owner, leg, launch, fix (the task its `verifies:` names, a fix task's target), fixes (its
       `fixes:`), held (why next holds it), deps (each depends-on/blocked-by entry resolved through `merged_into:`
@@ -643,7 +655,8 @@ by position:
   - <stamp> Leg <N> claimed [[t]]
   - <stamp> Leg <N> took [[t]] (inherited from Leg <K>)
   - <stamp> Leg <N> done [[t]] (verify pass|none[; reviewed <doc>])
-  - <stamp> Leg <N> set aside [[t]] (<status>): <reason>
+  - <stamp> Leg <N> set aside [[t]] (<status>): <reason>[; waits on [[f]], [[g]]] (the tail only on a named wait's
+    `(open)` line: set-aside --waits-on, ADR 0090 d1)
   - <stamp> Leg <N> reverted <sha> in <top>
   - <stamp> Leg <N> closed: handoff to Leg <N+1> in <alias> from <folder> | chain complete | chain stuck: <k> set
     aside | chain idle until <YYYY-MM-DD> | stopped: <reason> | halted: <reason> | lost (taken over by Leg <M>)
@@ -671,7 +684,10 @@ The chain, as status reads it (repair and serial-score.py read these; this is th
   `paused:` or `pause_requested:` stamp); `halted` (a standing halt); `restarting` (a standing restart, a listed one
   included); `live` (an
   open Leg); `awaiting-successor` (the last Leg closed `handoff to Leg <N+1>`, and no Leg N+1 began); `completable`
-  (every counted row done, no Leg open); `stopped` (the last Leg closed `stopped:`); `stalled` (the stall below);
+  (every counted row done, no Leg open), unless the chain is `empty` (its Queue has rows and none is counted: each
+  deferred out of it, folded or dropped; chain_emptied, ADR 0090 d4: it holds nothing, is off the Waiting list, joins
+  neither WAITING_STATES nor the terminal states, and repair drops it); `stopped` (the last Leg closed `stopped:`);
+  `stalled` (the stall below);
   `idle` (a fresh Leg's next is `idle`, p60-5: off the Waiting list until its date); `not-started` (no Leg began);
   `stuck` (a fresh Leg's next is `stuck`); else `ready`.
 - The stall: {claimed [{task, owner, leg, legOutcome}], why}, the in_progress rows owned `leg-K` by a Leg K that is
@@ -699,7 +715,9 @@ The chain, as status reads it (repair and serial-score.py read these; this is th
   `chain copy missing: <C> (leg.py copies --rollout <note> remakes it)` (a copy chain whose cwd is gone); then,
   only when none of those holds, begin's
   surface re-check run read-only for Leg N: `surface held by [[<B>]] (<token>)` on a hit (its causes include (O)'s
-  holder half, ADR 0067 d9: an earlier copied chain with no open Leg holding a code file), `surface re-check failed:
+  holder half, ADR 0067 d9: an earlier copied chain with no open Leg holding a code file; when the check's stderr names
+  a hold cycle through this chain, `WARN: hold cycle: …`, the restart also carries `cycle`, the chains it names, ADR
+  0090 d3: no wait ends it, so repair breaks it), `surface re-check failed:
   <its line>` when the check fails (ADR 0060), `surface re-check unanswered: <why>` when it times out (status's own
   read runs once, 60 s, with no retry, so it stays inside serial-score's cap; begin retries longer). A manual
   hand-over is null: it waits on Lachy (and, P44-4, keeps the chain off the Waiting list: waiting_listed), as is a
@@ -722,9 +740,10 @@ The chain, as status reads it (repair and serial-score.py read these; this is th
   Leg's session stands till then).
 - The hold (ADR 0060 d1, d2; hold_of, the one copy unfinished-rollout.py loads): what the unfinished chain holds
   against other rollouts, {scope, why, held, released, unlanded, undone, pending, rows, warn, began, open, rank,
-  captured, holding}. In every
-  chain state but `stuck`, scope `whole`: `held` is the note's whole `surfaces:` (`any` when it reads as any),
-  `released` empty.
+  captured, holding, waits, onlyWaits}. In every
+  chain state but `stuck` and `empty`, scope `whole`: `held` is the note's whole `surfaces:` (`any` when it reads as
+  any), `released` empty. `empty` (ADR 0090 d4): scope `stuck`, `held`, `unlanded` and `undone` empty, and `released`
+  the whole claim: every row has left the chain, so it holds nothing.
   `stuck` (no Leg open, no stall, hand-over, restart or halt standing, not completable, nothing claimable: every
   unlanded row is set aside or held behind one), scope `stuck`: `held` is the Surfaces cells of every counted row not
   done (set-aside rows, rows held behind them, a `missing` row) plus any `surfaces:` token that no row's cell names (a
@@ -743,7 +762,16 @@ The chain, as status reads it (repair and serial-score.py read these; this is th
   else null; a malformed stamp also sets `warn`) and `captured` the note's `captured:`, the rank-led order's other
   inputs; `holding` is holder_tokens over the counted rows: each row in progress (its cell, else the note's claim,
   else `any`) and each unlanded_done row (its cell plus its `leg_claims:`, bookkeeping aside), canonical, which
-  unfinished-rollout.py's (O) holder half reads (ADR 0067 d9).
+  unfinished-rollout.py's (O) holder half reads (ADR 0067 d9). `waits` (ADR 0090 d1, d2; waits_of) is what each
+  counted row not done waits on, one {row, on, rollout, why, kind} per dep_holds entry, in Queue order: kind `task` (a
+  dependency not done that can land: `on` the unit rr._fold_unit ends on, `rollout` the live rollout its note names,
+  else null, nothing building it), `fix` (a done dependency's open fix, linked to this chain: `on` the fix, `rollout`
+  this chain, a self edge no walk follows) or `broken` (a note not found, `dropped`, or a `merged` tombstone with no
+  way on: it never lands; `rollout` null); `why` is next's words for it. `onlyWaits` (ADR 0090 d3; CONTEXT.md **Only
+  waits**) is only_waits over the chain (a counted row not done, and every such row queued or unowned, with a note, and
+  held by at least one dependency, every one `kind: task`) while no Leg acts next: the chain state `stuck`,
+  `not-started` or `stopped` and a fresh Leg's next `stuck`. unfinished-rollout.py's later-ward yield (leads_back) and
+  its hold-cycle reader (cycle_read) read both.
 - A row's dependants: the counted, not-done rows D with an entry in D's depends-on or blocked-by that resolves
   (rr._fold_unit, through `merged_into:` tombstones) to the row or to a row already found: transitive,
   cycle-guarded, in Queue order, each {slug, state, owner}. repair § 7 (b) defers a set-aside with them (repair § 5's
@@ -754,8 +782,10 @@ state=<state>[ reason="…"]`, R 1 while this Leg owns an in_progress task. It i
 <r> `waiting reason="<r>"`; handed --started `done reason="handed off to Leg <N+1>"`; handed --manual `halted
 reason="manual handoff: Leg <N+1> in <alias> from <folder>"`; handed --listed `done reason="listed Leg <N+1> on the
 Waiting list"`, or `halted reason="hand-over not listed: <unlisted>"` (P44-4); complete `done`; stuck `halted reason="awaiting you:
-<k> set aside"`; stopped `halted reason="stopped: <r>"`; halt `halted reason="halt: <r>"`; a refused begin `halted
-reason="<refusal>"`.
+<k> set aside"`, or `done reason="waiting on [[<f>]][ and <n> more]"` when the chain only waits (only_waits: every row
+left held only by dependencies that can land, ADR 0090 d1; never with a set-aside row, a `broken` or `fix` hold, a
+missing note, an owned row or one left claimable; the JSON's `waiting_on` lists them, each once, in Queue order);
+stopped `halted reason="stopped: <r>"`; halt `halted reason="halt: <r>"`; a refused begin `halted reason="<refusal>"`.
 
 The lock. Every writing verb holds an exclusive fcntl.flock on `<lock dir>/<rollout stem>.lock` for its whole run,
 git work included: `<lock dir>` is $THREAD_LEG_LOCK_DIR, else ${XDG_STATE_HOME:-~/.local/state}/thread/legs, outside
@@ -1469,23 +1499,68 @@ def verify_line(note):
 
 # ---- next ---------------------------------------------------------------------------------------------------------
 
-def holds_of(chain, r):
-    """Why next holds row r ([] when it is free): a dependency (depends-on/blocked-by) that is not done, or a done one
-    with a not-done fix; then its `scheduled:` date while that date is after today in Melbourne (`scheduled
-    <YYYY-MM-DD>`, rr._scheduled_hold, p60-5), held as a dependency is: claimable from that date on, never set aside."""
-    why = []
+def dep_holds(chain, r):
+    """Row r's dependency holds (ADR 0090 d1, d2), one per rr._dep_entries entry that holds, in declared order:
+    [{dep, on, why, kind}]. Not satisfied (rr._dep_status): `on` the unit rr._fold_unit ends on, `why` _dep_status's
+    text, `kind` `broken` when that unit's note is not found or reads `merged` (a tombstone with no way on) or
+    `dropped` (a dependency that never lands), else `task`. Satisfied, with a not-done fix (chain.open_fix_for, the
+    linked notes only): `on` the fix, `why` `awaiting fix [[f]]`, `kind` `fix`. holds_of builds its strings from it, and
+    hold_of's `waits` and only_waits read it."""
+    out = []
     for dep in rr._dep_entries(r.note):
         ok, w = rr._dep_status(dep, chain.index)
         if not ok:
-            why.append(f"depends on [[{dep}]] ({w})")
+            unit, entry, _folded = rr._fold_unit(dep, chain.index)
+            dead = entry is None or rr._status(entry[1]) in ("merged", "dropped")
+            out.append({"dep": dep, "on": unit, "why": w, "kind": "broken" if dead else "task"})
         else:
             f = chain.open_fix_for(dep)
             if f:
-                why.append(f"depends on [[{dep}]] (awaiting fix [[{f}]])")
+                out.append({"dep": dep, "on": f, "why": f"awaiting fix [[{f}]]", "kind": "fix"})
+    return out
+
+
+def holds_of(chain, r):
+    """Why next holds row r ([] when it is free): a dependency (depends-on/blocked-by) that is not done, or a done one
+    with a not-done fix (dep_holds); then its `scheduled:` date while that date is after today in Melbourne (`scheduled
+    <YYYY-MM-DD>`, rr._scheduled_hold, p60-5), held as a dependency is: claimable from that date on, never set aside."""
+    why = [f"depends on [[{h['dep']}]] ({h['why']})" for h in dep_holds(chain, r)]
     sched = rr._scheduled_hold(r.note, chain_now(chain))
     if sched:
         why.append(sched)
     return why
+
+
+def only_waits(chain):
+    """Whether the chain only waits (ADR 0090 d3; CONTEXT.md **Only waits**): it has a counted row not done, and every
+    such row is neither set aside, `missing` nor claimed by an owner, and is held by at least one dependency (dep_holds),
+    every one of them `kind: task` (one that can land). A `scheduled:` date beside a dependency frees nothing. The stuck
+    close's wording and hold_of's `onlyWaits` read it."""
+    rows = [r for r in chain.counted() if r.state != "done"]
+    if not rows:
+        return False
+    for r in rows:
+        if r.note is None or r.state not in ("queued", "running"):
+            return False
+        if r.state == "running" and rr._valued(r.note.get("owner")):
+            return False
+        holds = dep_holds(chain, r)
+        if not holds or any(h["kind"] != "task" for h in holds):
+            return False
+    return True
+
+
+def waited_on(chain):
+    """The units the chain's counted rows not done wait on (dep_holds' `on`), each once, in Queue order: the stuck
+    close's `waiting on` words."""
+    out = []
+    for r in chain.counted():
+        if r.state == "done" or r.note is None:
+            continue
+        for h in dep_holds(chain, r):
+            if h["on"].lower() not in {x.lower() for x in out}:
+                out.append(h["on"])
+    return out
 
 
 def chain_now(chain):
@@ -3826,10 +3901,93 @@ def security_gate(ctx, chain, n, r, a):
     return f"security check: {ask}"
 
 
+WAITS_ON_LINE = "Waits on "   # a named wait's line in its `## Blocker diagnosis` run (write_wait)
+WAITS_ON_RE = re.compile(r"; waits on ((?:\[\[[^\]]+\]\](?:, )?)+)$")   # a named wait's Leg log tail (legs_json)
+
+
+def check_wait(chain, r, waits):
+    """A named wait's refusal (ADR 0090 d1), before anything is written: each named task's note is in the tasks dir's
+    index, is not row r's own, is not landed (rr._dep_status: nothing to wait on), is no dependency that never lands
+    (rr._fold_unit's unit `dropped`, or a `merged` tombstone with no way on), and does not depend on r (rr._upstream:
+    the wait would close a dependency cycle). Refuse(1), nothing written; returns the slugs as their notes spell them."""
+    out = []
+    for w in waits:
+        f = rr._wikilink_slug(w) or w.strip()
+        entry = chain.index.get(f.lower())
+        if not f or entry is None:
+            raise Refuse(1, f"--waits-on {w}: no task note [[{f}]] in the tasks dir; nothing written")
+        f = entry[0].stem
+        if f.lower() == r.slug.lower():
+            raise Refuse(1, f"--waits-on {f}: a task never waits on itself; nothing written")
+        ok, why = rr._dep_status(f, chain.index)
+        if ok:
+            raise Refuse(1, f"--waits-on {f}: it is already landed ({why}): nothing to wait on; claim [[{r.slug}]] "
+                            "again instead; nothing written")
+        unit, uentry, _folded = rr._fold_unit(f, chain.index)
+        st = rr._status(uentry[1]) if uentry is not None else ""
+        if uentry is None or st in ("merged", "dropped"):
+            raise Refuse(1, f"--waits-on {f}: it never lands ({why}): set [[{r.slug}]] aside without --waits-on, or "
+                            "name the task that lands it; nothing written")
+        if r.slug.lower() in rr._upstream(f, chain.index):
+            raise Refuse(1, f"--waits-on {f}: it depends on [[{r.slug}]], so the wait would never end; nothing written")
+        if f.lower() not in {x.lower() for x in out}:
+            out.append(f)
+    return out
+
+
+def _add_blocked_by(note, slugs):
+    """Append each slug as `- "[[f]]"` to the note's top-level `blocked-by:` (an inline list or scalar becomes a block
+    list, its items kept; the key inserted after `status:` when absent), one already named skipped, so none is doubled:
+    rr._speed_dep_edit's form, on `blocked-by:`. Note.apply journals it."""
+    have = {(rr._wikilink_slug(x) or "").lower() for x in note.get_list("blocked-by")}
+    add = [s for s in slugs if s.lower() not in have]
+    if not add:
+        return
+    entries = [f'"[[{s}]]"' for s in add]
+    i = next((k for k, line in enumerate(note._fm) if re.match(r"^blocked-by:", line)), None)
+    if i is None:
+        at = next((k + 1 for k, line in enumerate(note._fm) if re.match(r"^status:", line)), len(note._fm))
+        note._fm[at:at] = ["blocked-by:", *[f"  - {e}" for e in entries]]
+    else:
+        value = rr._drop_comment(note._fm[i].split(":", 1)[1]).strip()
+        if value:
+            raws, _listed = rr._speed_inline_raw(value)
+            note._fm[i:i + 1] = ["blocked-by:", *[f"  - {rr._speed_quote(x)}" for x in raws], *[f"  - {e}" for e in entries]]
+        else:
+            k, last = i + 1, i
+            while k < len(note._fm):
+                if re.match(r"^\s*-\s*", note._fm[k]):
+                    last = k
+                elif note._fm[k].strip():
+                    break
+                k += 1
+            prefix = re.match(r"^(\s*-\s*)", note._fm[last]).group(1) if last > i else "  - "
+            note._fm[last + 1:last + 1] = [f"{prefix}{e}" for e in entries]
+    note.dirty = True
+
+
+def write_wait(chain, r, note, waits):
+    """A named wait (ADR 0090 d1; CONTEXT.md **Named wait**): row r waits on the tasks `waits` names, written as a
+    dependency, never as a set-aside state. check_wait first (Refuse(1), nothing written); then on `note` (r's, read
+    afresh by the caller): `owner:` removed, `status: open` and each named task appended to `blocked-by:`
+    (_add_blocked_by). The chain then holds the row as next holds any dependency (`depends on [[f]] (<status>)`), reads
+    `stuck` with nothing set aside while that task is open, and `ready` once it lands, so the Waiting list lists it
+    again by itself. Returns the slugs. set-aside --waits-on is its one caller; a no-Leg door for a row already
+    `blocked` (p71-4) is its expected second."""
+    slugs = check_wait(chain, r, waits)
+    note.remove("owner")
+    note.set("status", "open")
+    note.apply(_add_blocked_by, slugs)
+    return slugs
+
+
 def cmd_set_aside(ctx, a):
     if a.scan_ask and (not a.revert or a.kind == "gate"):
         raise Usage("--scan-ask takes --revert and a block set-aside: it sets aside a task the Security check found "
                     "red, reverting its commits")
+    if a.waits_on and (a.kind == "gate" or a.scan_ask or a.status):
+        raise Usage("--waits-on names the task a block set-aside waits on: it takes neither --kind gate, --scan-ask nor "
+                    "--status (the row goes back to open, held by that task)")
     with Lock(ctx):
         chain = Chain(ctx)
         leg = my_leg(ctx, chain)
@@ -3845,6 +4003,7 @@ def cmd_set_aside(ctx, a):
             raise Refuse(2, "--kind gate needs one --gate per pending gate (`None` is no gate)")
         if kind == "gate" and a.revert:
             raise Refuse(2, "a gate set-aside reverts nothing: gates come before any write")
+        waits = check_wait(chain, r, a.waits_on) if a.waits_on else []   # before any write, and before --revert's git
         reason = security_gate(ctx, chain, n, r, a)
         reverted = []
         if a.revert:
@@ -3876,9 +4035,14 @@ def cmd_set_aside(ctx, a):
             note.upsert_section(GATES_PENDING, "\n".join(f"- {g.strip()}" for g in gates))
             status = "gate-pending"
         else:
-            status = a.status or "blocked"
-            note.set("status", status)
+            status = "open" if waits else (a.status or "blocked")
+            if waits:
+                waits = write_wait(chain, r, note, waits)   # ADR 0090 d1: a dependency, never a set-aside state
+            else:
+                note.set("status", status)
             diag = f"Set aside by Leg {n} of [[{ctx.slug}]]: {reason.strip()}"
+            if waits:
+                diag += "\n\n" + WAITS_ON_LINE + ", ".join(f"[[{f}]]" for f in waits)
             if reverted:
                 diag += "\n\n" + "\n".join(f"- reverted {sha} in {top}" for sha, top in reverted)
                 diag += "\n\nA re-entry restores the work with `git revert <sha>` in that checkout, or starts fresh."
@@ -3887,11 +4051,15 @@ def cmd_set_aside(ctx, a):
         if not ctx.dry:
             for sha, top in reverted:
                 log_line(chain.note, leg_line(ctx, n, f"reverted {sha} in {top}"))
-            log_line(chain.note, leg_line(ctx, n, f"set aside [[{r.slug}]] ({status}): {reason_text(reason, 200)}"))
+            tail = ("; waits on " + ", ".join(f"[[{f}]]" for f in waits)) if waits else ""
+            log_line(chain.note, leg_line(ctx, n, f"set aside [[{r.slug}]] ({status}): {reason_text(reason, 200)}{tail}"))
             save(ctx, chain.note)
         leg_lease(ctx, leg)
-        return {"verb": "set-aside", "rollout": ctx.slug, "leg": n, "task": r.slug, "status": status,
-                "reverted": [{"sha": s, "top": t} for s, t in reverted], "dryRun": ctx.dry}
+        out = {"verb": "set-aside", "rollout": ctx.slug, "leg": n, "task": r.slug, "status": status,
+               "reverted": [{"sha": s, "top": t} for s, t in reverted], "dryRun": ctx.dry}
+        if waits:
+            out["waitsOn"] = waits
+        return out
 
 
 # ---- post-items and file-followup ---------------------------------------------------------------------------------------
@@ -5629,7 +5797,14 @@ def cmd_close(ctx, a):
         prog = chain.progress(n)
         out["progress"] = prog
         out["needs_you"] = needs_you(ctx, chain, outcome, a.reason)
-        if outcome == "stuck":
+        if outcome == "stuck" and only_waits(chain):
+            # ADR 0090 d1: every row left waits only on tasks that can land, so nothing is his: the chain reads stuck,
+            # off the Waiting list, and is listed again by itself once they land. Its Leg log line keeps `chain stuck`.
+            ons = waited_on(chain)
+            more = f" and {len(ons) - 1} more" if len(ons) > 1 else ""
+            out["waiting_on"] = ons
+            out["status_line"] = status_line(ctx.slug, prog, "done", f"waiting on [[{ons[0]}]]{more}")
+        elif outcome == "stuck":
             out["status_line"] = status_line(ctx.slug, prog, "halted",
                                              f"awaiting you: {sum(1 for r in chain.rows if r.state == 'set-aside')} set aside")
         elif outcome == "idle":
@@ -6038,7 +6213,11 @@ def legs_json(chain):
         for e in own:
             m = re.match(r"^set aside \[\[[^\]]*\]\] \(([^)]*)\)", e["rest"]) if e["kind"] == "set aside" else None
             if m and e["slug"]:
-                aside.append({"task": e["slug"], "at": e["stamp"], "status": m.group(1)})
+                item = {"task": e["slug"], "at": e["stamp"], "status": m.group(1)}
+                w = WAITS_ON_RE.search(e["rest"]) if m.group(1) == "open" else None
+                if w:   # a named wait (ADR 0090 d1): only on an `(open)` line, so a block's reason never reads as one
+                    item["waitsOn"] = [rr._wikilink_slug(x) for x in LINK_RE.findall(w.group(1))]
+                aside.append(item)
         smoke = [{"task": e["slug"], "at": e["stamp"], "result": e["rest"].split("]]", 1)[-1].strip()}
                  for e in own if e["kind"] == "smoke" and e["slug"]]
         reverted = []
@@ -6138,6 +6317,13 @@ def restart_of(ctx, chain, plan, n, open_leg, halt, restarted, lapsed=False):
     return out
 
 
+def chain_emptied(chain):
+    """Whether every row has left the chain (ADR 0090 d4): its Queue has rows and none is counted (each deferred out of
+    it, folded or dropped). chain_state's `empty` and reconcile-rollout.py defer's emptied-chain line read it, its one
+    copy."""
+    return bool(chain.rows) and not chain.counted()
+
+
 def chain_state(chain, inc, paused, superseded, halt, restarted, open_leg, stall, fresh):
     """The chain state (the module docstring's): the first that matches."""
     st = rr._status(chain.note)
@@ -6161,6 +6347,8 @@ def chain_state(chain, inc, paused, superseded, halt, restarted, open_leg, stall
         return "live"
     if last is not None and leg_outcome(last["closed"]) == "handoff":
         return "awaiting-successor"
+    if chain_emptied(chain):
+        return "empty"   # ADR 0090 d4: every row has left the chain; it holds nothing, and repair drops it
     if counted and all(r.state == "done" for r in counted):
         return "completable"
     if last is not None and leg_outcome(last["closed"]) == "stopped":
@@ -6426,6 +6614,27 @@ def chain_key(chain, began=None):
     return order_key(chain.ctx.slug, first_began(chain) or began, chain_rank(chain), chain.note.get("captured"))
 
 
+def waits_of(chain, rows):
+    """hold_of's `waits` (ADR 0090 d1, d2): one {row, on, rollout, why, kind} per dep_holds entry of each row with a
+    note, in Queue order. `rollout`: for `task`, the rollout the unit's note names while rr._live_rollout reads it live,
+    else null (nothing is building it); for `fix`, this chain (a self edge no walk follows); for `broken`, null."""
+    out = []
+    for r in rows:
+        if r.note is None:
+            continue
+        for h in dep_holds(chain, r):
+            ro = None
+            if h["kind"] == "fix":
+                ro = chain.ctx.slug
+            elif h["kind"] == "task":
+                entry = chain.index.get(h["on"].lower())
+                value = entry[1].get("rollout") if entry is not None else None
+                if value is not None and rr._live_rollout(chain.ctx.tasks, value):
+                    ro = rr._wikilink_slug(rr._scalar(value))
+            out.append({"row": r.slug, "on": h["on"], "rollout": ro, "why": h["why"], "kind": h["kind"]})
+    return out
+
+
 def hold_of(chain, read):
     """What the unfinished chain holds (the module docstring's *The hold*): {scope, why, held, released, unlanded,
     undone, pending, rows, warn, began, open, rank, captured, holding}, tokens in canonical text. Pure: no git, no
@@ -6466,7 +6675,15 @@ def hold_of(chain, read):
            "rows": [{"slug": r.slug, "state": r.state, "surfaces": list(r.surfaces), "folder": r.folder}
                     for r in counted if r in undone_rows or r in pend_rows], "warn": rank_warn(chain),
            "began": began, "open": {"n": ol["n"], "folder": ol["folder"]} if ol is not None else None,
-           "rank": rank, "captured": rr._scalar(chain.note.get("captured")) or None, "holding": fmt(holding)}
+           "rank": rank, "captured": rr._scalar(chain.note.get("captured")) or None, "holding": fmt(holding),
+           "waits": waits_of(chain, undone_rows),
+           "onlyWaits": read["state"] in ("stuck", "not-started", "stopped") and read["fresh"]["action"] == "stuck"
+           and only_waits(chain)}
+    if read["state"] == "empty":
+        # ADR 0090 d4: every row has left the chain, so it holds nothing: its whole claim is released.
+        out.update(scope="stuck", held=[], released=fmt(claim or []), unlanded=[], undone=[],
+                   why="chain empty: every row has left it, so it holds nothing (ADR 0090)")
+        return out
     if read["state"] != "stuck" or claim is None:
         return out
     running = next((r for r in chain.rows if r.state == "running"), None)
@@ -6722,6 +6939,7 @@ def write_set(chain, n):
 
 
 HELD_RE = re.compile(r"^\[\[([^\]]+)\]\] .*? holds `([^`]+)`")
+CYCLE_WARN = "WARN: hold cycle: "   # unfinished-rollout.py check --resume's hold-cycle line (ADR 0090 d3)
 
 
 def _secs(x):
@@ -6760,11 +6978,17 @@ def surface_recheck(ctx, chain, n, retry=True):
     if r.returncode == 0 and out == "none":
         return [], None, None
     if r.returncode == 3 and out.startswith("refuse "):
-        held = []
+        held, cycle = [], None
         for line in r.stderr.splitlines():
             m = HELD_RE.match(line)
             if m:
                 held.append({"rollout": m.group(1), "token": m.group(2)})
+            elif line.startswith(CYCLE_WARN) and cycle is None:
+                # ADR 0090 d3: the check names a hold cycle through this chain; each held entry carries its chains.
+                cycle = list(dict.fromkeys(rr._wikilink_slug(x) for x in LINK_RE.findall(line[len(CYCLE_WARN):])))
+        if cycle:
+            for h in held:
+                h["cycle"] = cycle
         return (held, None, None) if held else (None, f"no holds line beside `{out}`", None)
     line = next((x for x in r.stderr.splitlines() if x.startswith("unfinished-rollout:")), "") or out
     return None, reason_text(line or f"exit {r.returncode}", 160), None
@@ -6849,6 +7073,8 @@ def cmd_status(ctx, a):
             restart["blockedBy"] = f"surface re-check unanswered: {unanswered}"
         elif held:
             restart["blockedBy"] = f"surface held by [[{held[0]['rollout']}]] ({held[0]['token']})"
+            if held[0].get("cycle"):
+                restart["cycle"] = held[0]["cycle"]   # ADR 0090 d3: a hold cycle through this chain, no wait ends it
     items = needs_you(ctx, chain, None, None)
     if halt is not None:
         items.append(f"[[{ctx.slug}]] halted at Leg {halt[1]}: {reason_text(halt[0], 140)}: the halt is yours to "
@@ -7029,6 +7255,7 @@ def parser():
     s.add_argument("--status", choices=("blocked", "review-blocked", "plan-blocked"))
     s.add_argument("--revert", action="store_true")
     s.add_argument("--gate", action="append", default=[])
+    s.add_argument("--waits-on", action="append", default=[])
     sub.add_parser("post-items", parents=[common])
     s = sub.add_parser("file-followup", parents=[common])
     s.add_argument("--title", required=True)

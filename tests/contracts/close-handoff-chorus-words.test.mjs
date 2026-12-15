@@ -824,6 +824,8 @@ test('a Leg\'s turn ends read through the port as legs.md § Report says', () =>
     ['handoff, listed', closing(LISTED_REPORT, `${bB}\n${line(5, 'done', 'listed Leg 2 on the Waiting list')}`), ['closed', '']],
     ['handoff, not listed', closing(`${REPORT}\nLeft for Lachy: Leg 2 not listed`, `${bA}\n${line(5, 'halted', NOT_LISTED)}`),
       ['halted', cutOnAWord(NOT_LISTED, REASON_CHARS)]],
+    // p71-1 (ADR 0090 d1): a stuck close whose every row only waits on tasks that can land needs nothing of him.
+    ['stuck, only waiting on tasks', closing(REPORT, `${bB}\n${line(3, 'done', 'waiting on [[f]]')}`), ['closed', '']],
   ]
   for (const [, text, want] of cases) assert.deepEqual(R(text).statusClose, want, text.slice(-160))
   assert.equal(R(cases[2][1]).asks, false, 'a manual hand-over asks nothing')
