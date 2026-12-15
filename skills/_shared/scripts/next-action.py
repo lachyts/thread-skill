@@ -79,16 +79,27 @@ none), up to the next `#`/`##` heading outside a fence, or the end of the file. 
 
 <task> and <project> are a name, or — when the argument contains a `/` — a path inside the vault
 (absolute, or relative to the vault; never to the working directory). A path with no `.md` that names no
-file resolves as a path-qualified link does (`Work/Tasks/x`, any case), so the task column of a `read`
-slot row (a link's own target) can be passed to `mend` as it is. A task must sit directly under
-Work/Tasks; a project must be a `project`-tagged note under Work/Projects, outside Archive/.
+file resolves as a path-qualified link does (`Work/Tasks/x` or its suffix `Tasks/x`, any case; refused when
+it names two notes), so the task column of a `read` slot row (a link's own target) can be passed to `mend`
+as it is. A task must sit directly under Work/Tasks; a project must be a `project`-tagged note under
+Work/Projects, outside Archive/.
 
 Links resolve as Obsidian resolves them: an exact-case name first, else any case; an optional `.md`;
-a path-qualified `[[Work/Tasks/x]]`. A link is dead when its target is missing, lives only under an
+a path-qualified `[[Work/Tasks/x]]`, and when no note sits at that full vault path, every note whose
+path ends in it at a folder boundary (`[[Tasks/x]]`), an exact-case one first. Tags read as culture_lib's
+tags_of reads them: lower-cased, a leading `#` dropped, a scalar `tags: project, ai` split on commas and
+whitespace. A link is dead when its target is missing, lives only under an
 Archive/ folder, carries the `archived` tag, has status done, merged or dropped, or is no task (no
 `task` tag: a same-named `Library/Culture/Kitchen.md` never keeps a done `Work/Tasks/Kitchen.md`
 pointer live, and a note with no frontmatter is no task). Its reason is the first task copy's, else
 `not a task`. A target whose frontmatter is broken (unreadable, unclosed or not parsing) is never dead.
+
+A note that is not valid UTF-8 is read as culture_lib reads it, each bad byte a U+FFFD, so it is judged
+like any other note; it is never written (a set-down's or fill's project row skips it `frontmatter not
+editable (...)`, a task's own edit is refused, mend reads `unmendable:not valid UTF-8`, now skips it
+`Now not editable (not valid UTF-8)`), since a write would put U+FFFD in place of its bytes. Only this
+script's own Vault reads so (Vault(lossy=True)); a script that imports it keeps the strict read, such a
+note `unreadable`.
 
 A note's frontmatter does not parse when its load raises a YAMLError, or a ValueError or TypeError from
 a constructor (`x: !!int abc`); its why then carries where, `frontmatter does not parse (line N,
@@ -157,6 +168,8 @@ KEY_LINE = re.compile(r"^(?P<indent>[ \t]*)(?P<key>[A-Za-z0-9_][A-Za-z0-9_ .-]*?
 NOT_PLAIN = tuple("'[{|>&*!%@`")
 MAX_FIXES = 50
 # A top-level key line, its value possibly empty (`scheduled: `): the key set mend's result must keep.
+# culture_lib's _TAG_SPLIT: a scalar `tags:` value is split on these.
+TAG_SPLIT = re.compile(r"[,\s]+")
 TOP_KEY = re.compile(r"^(?P<key>[A-Za-z0-9_][A-Za-z0-9_ .-]*?):(?:[ \t]|$)")
 # The Now refresh (`now`): the block's shape, the section's heading and end, and the closing line's markers. NOW_OPENER
 # is both the block's first line and the run's anchor in a section (is_opener): a hand line opening `As of last week`
@@ -332,6 +345,7 @@ class Note:
 
     def __init__(self, path, text, text_dates=False, loader=None):
         self.path, self.text, self.text_dates, self.loader = path, text, text_dates, loader
+        self.lossy = False  # read with U+FFFD for bytes that are not UTF-8 (load's lossy): never written
         self.lines = split_lines(text)
         self.span = find_span(self.lines)
         self.where = None
@@ -350,10 +364,20 @@ class Note:
                                     (bool(self.lines) and self.lines[0].rstrip() == "---"))
 
     @classmethod
-    def load(cls, path, text_dates=False):
+    def load(cls, path, text_dates=False, lossy=False):
+        """The note at `path`. One that is not valid UTF-8 is `unreadable`, or with lossy read as culture_lib reads
+        it, each bad byte a U+FFFD, and marked `lossy` so no write puts that text back."""
         try:
-            with open(path, encoding="utf-8", newline="") as fh:
-                return cls(path, fh.read(), text_dates)
+            try:
+                with open(path, encoding="utf-8", newline="") as fh:
+                    return cls(path, fh.read(), text_dates)
+            except UnicodeDecodeError:
+                if not lossy:
+                    raise
+                with open(path, encoding="utf-8", errors="replace", newline="") as fh:
+                    note = cls(path, fh.read(), text_dates)
+                note.lossy = True
+                return note
         except (OSError, UnicodeDecodeError):
             note = cls(path, "", text_dates)
             note.fm, note.error = None, "unreadable"
@@ -393,6 +417,8 @@ class Note:
         """The note's text with `key: "<value>"` set, checked by re-parsing. Raises Refused."""
         if self.fm is None:
             raise Refused("%s: %s" % (self.path, self.error))
+        if self.lossy:
+            raise Refused("%s: not valid UTF-8; left alone" % self.path)
         body = self.body()
         if ODD_BREAKS.search(body):
             raise Refused("%s: frontmatter has line breaks other than \\n" % self.path)
@@ -425,6 +451,8 @@ class Note:
         return check.text
 
     def save(self, text):
+        if self.lossy:  # every writer checks before its first save; this is the last guard
+            raise Refused("%s: not valid UTF-8; left alone" % self.path)
         with open(self.path, "r+", encoding="utf-8", newline="") as fh:  # in place: keep the inode
             fh.write(text)
             fh.truncate()
@@ -437,7 +465,11 @@ def as_list(value):
 
 
 def tags_of(note):
-    return {str(t).strip().lstrip("#") for t in as_list(note.get("tags")) if str(t).strip()}
+    """A note's tags as culture_lib's tags_of reads them: lower-cased, a leading `#` dropped, a scalar split on commas
+    and whitespace, None and empty items dropped."""
+    value = note.get("tags")
+    items = TAG_SPLIT.split(value) if isinstance(value, str) else as_list(value)
+    return {t for t in (str(x).lstrip("#").strip().lower() for x in items if x is not None) if t}
 
 
 def status_of(note):
@@ -469,12 +501,13 @@ def text_of(value):
 # ---- The vault --------------------------------------------------------------------------------------
 
 class Vault:
-    def __init__(self, root, text_dates=False):
-        """text_dates: read every note as Note(text_dates=True) does (this script's own verbs)."""
+    def __init__(self, root, text_dates=False, lossy=False):
+        """text_dates: read every note as Note(text_dates=True) does; lossy: read a note that is not valid UTF-8 as
+        Note.load(lossy=True) does (both this script's own verbs)."""
         if not os.path.isdir(root):
             fail(3, "no vault at %s" % root)
         self.root = os.path.realpath(root)
-        self.text_dates = text_dates
+        self.text_dates, self.lossy = text_dates, lossy
         self._index = None
         self._notes = {}
 
@@ -502,17 +535,25 @@ class Vault:
 
     def note(self, rel):
         if rel not in self._notes:
-            self._notes[rel] = Note.load(os.path.join(self.root, rel), self.text_dates)
+            self._notes[rel] = Note.load(os.path.join(self.root, rel), self.text_dates, self.lossy)
         return self._notes[rel]
 
     def targets(self, link):
-        """Every note a wikilink target can mean, as Obsidian resolves it."""
+        """Every note a wikilink target can mean, as Obsidian resolves it. A path-qualified one is the note at that
+        full vault path, else every note whose path ends in it at a folder boundary (`Tasks/x` is
+        `Work/Tasks/x`, never `Work/MyTasks/x`), an exact-case one first."""
         by_name, by_path = self.index()
         t = link.strip()
         t = t[:-3] if t.lower().endswith(".md") else t
         if "/" in t:
-            rel = by_path.get(t.strip("/").lower())
-            return [rel] if rel else []
+            t = t.strip("/")
+            rel = by_path.get(t.lower())
+            if rel:
+                return [rel]
+            hits = [p for p in by_name.get(t.rsplit("/", 1)[-1].lower(), [])
+                    if ("/" + p[:-3].replace(os.sep, "/")).lower().endswith("/" + t.lower())]
+            exact = [p for p in hits if ("/" + p[:-3].replace(os.sep, "/")).endswith("/" + t)]
+            return exact or hits
         hits = by_name.get(t.lower(), [])
         exact = [p for p in hits if os.path.basename(p)[:-3] == t]
         return exact or list(hits)  # an exact-case name wins, as in Obsidian
@@ -541,8 +582,10 @@ class Vault:
 
     def path_arg(self, arg):
         """The vault-relative path an argument containing a `/` names, or None for a name. A path with no `.md` that
-        names no file resolves as a path-qualified wikilink does (`Work/Tasks/x`, any case), so the task column of a
-        `read` slot row (a link's own target) can be passed back as it is."""
+        names no file resolves as a path-qualified wikilink does (`Work/Tasks/x` or its folder-boundary suffix
+        `Tasks/x`, any case, an exact-case note first), so the task column of a `read` slot row (a link's own target)
+        can be passed back as it is; one that names two notes is refused. A path whose vault-relative form is one
+        segment (`./x`, `<vault>/x`, `Foo/../x`) is looked up only at the vault's top, never as a bare name."""
         if "/" not in arg and os.sep not in arg:
             return None
         raw = os.path.expanduser(arg)
@@ -552,10 +595,19 @@ class Vault:
         rel = os.path.relpath(full, self.root)
         if os.path.isfile(full):
             return rel
-        linked = None if arg.lower().endswith(".md") else self.index()[1].get(rel.replace(os.sep, "/").lower())
-        if linked is None:
+        t = rel.replace(os.sep, "/")
+        if arg.lower().endswith(".md"):
+            linked = []
+        elif "/" in t:
+            linked = self.targets(t)
+        else:  # targets would read one segment as a bare name, anywhere in the vault
+            top = self.index()[1].get(t.lower())
+            linked = [top] if top else []
+        if not linked:
             raise Refused("no note at %s" % arg)
-        return linked
+        if len(linked) > 1:
+            raise Refused("%s names %d notes: %s" % (arg, len(linked), ", ".join(linked)))
+        return linked[0]
 
     def resolve_task(self, arg):
         rel = self.path_arg(arg)
@@ -734,6 +786,8 @@ def mend(vault, task_arg):
         return row("parses")
     if note.error != "frontmatter does not parse":
         return row("unmendable:" + note.why)
+    if note.lossy:  # quoting would save U+FFFD in place of its bad bytes
+        return row("unmendable:not valid UTF-8")
     lines = note.lines[note.span[0]:note.span[1]]
     if any(ODD_BREAKS.search(ln) for ln in lines):  # a lone CR, NEL, U+2028, U+2029; a CRLF ending is fine
         return row("unmendable:frontmatter has line breaks other than \\n")
@@ -964,6 +1018,8 @@ def now_edited(note, block, needles):
         return ("absent", None)
     if where[0] == "skip":
         return where
+    if note.lossy:  # a write would save U+FFFD in place of its bad bytes
+        return ("skip", "Now not editable (not valid UTF-8)")
     lines = list(note.lines)
     ending = ending_of(lines[where[1]]) or "\n"
     new = [ln + ending for ln in block]
@@ -1069,7 +1125,7 @@ def main(argv):
     if yaml is None:
         fail(3, "PyYAML is required: python3 -m pip install pyyaml")
 
-    vault = Vault(os.path.expanduser(args.vault), text_dates=True)
+    vault = Vault(os.path.expanduser(args.vault), text_dates=True, lossy=True)
     try:
         if args.verb == "set-down":
             rows = write(vault, args.task, args.action, overwrite=True)

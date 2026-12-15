@@ -498,6 +498,25 @@ test('links resolve as Obsidian resolves them: path-qualified, .md, other case â
   assert.deepEqual(ok(dir, ['fill', 'rec']).slice(1).map((r) => [r[0], r[3]]), [['project', 'kept'], ['project', 'kept'], ['project', 'kept']])
 })
 
+test('a path link with no note at its full vault path resolves by its path suffix, at a folder boundary', () => {
+  const dir = vault({
+    [`${T}/pt.md`]: task('tags: [task]\nstatus: open\nnext_action: Go'),
+    // A different-case copy, walked first: the exact-case note wins, as in Obsidian.
+    ['Other/tasks/pt.md']: task('tags: [task]\nstatus: open\nnext_action: Wrong case'),
+    [`${P}/Partial.md`]: task('tags: [project]\nnext_task: "[[Tasks/pt]]"'),
+    [`${P}/Cut.md`]: task('tags: [project]\nnext_task: "[[asks/pt]]"'),
+  })
+  assert.deepEqual(ok(dir, ['read', 'Partial', 'Cut']).map((r) => [r[1], r[2], r[3], r[4] ?? '']),
+    [['Partial', 'live', 'Tasks/pt', 'Go'], ['Cut', 'dead:asks/pt missing', 'asks/pt', '']])
+  // The slot row's task column passes back to mend as it is; a one-segment path is never a bare name.
+  assert.deepEqual(ok(dir, ['mend', 'Tasks/pt']), [['mend', 'pt', 'parses']])
+  refused(dir, ['mend', './pt'], /no note at \.\/pt\n/)
+  // A second note under a Tasks folder: the suffix names two notes, and the path is refused.
+  fs.mkdirSync(path.join(dir, 'Spare', 'Tasks'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'Spare', 'Tasks', 'pt.md'), task('tags: [task]\nstatus: open'))
+  refused(dir, ['mend', 'Tasks/pt'], /Tasks\/pt names 2 notes: Spare\/Tasks\/pt\.md, Work\/Tasks\/pt\.md\n/)
+})
+
 test('mixed line endings: each line keeps its own, and no key is ever duplicated', () => {
   const dir = vault({
     [`${T}/cap.md`]: '---\ntags: [task]\r\nstatus: open\nnext_action: Old\nprojects: ["[[Alpha]]"]\n---\nBody\r\n',
@@ -1028,4 +1047,43 @@ test('set-down then now on one note: next_task and the Now both land, and nothin
   ok(dir, ['set-down', 'cap', '--action', 'Go'])
   ok(dir, nowArgs(OPT), { input: `${BLOCK}\n` })
   assert.equal(read(dir, `${P}/A/Alpha.md`), dash(nowOf(OPT, BLOCK)).replace('next_task: "[[old]]"', 'next_task: "[[cap]]"'))
+})
+
+// ---- Read as culture_lib reads (review a903099/f4441d #1, #3) -------------------------------------------
+
+test('tags read as culture_lib reads them: any case, a leading #, a scalar split on commas and spaces', () => {
+  const dir = vault({
+    [`${T}/open.md`]: task('tags: [Task]\nstatus: open\nnext_action: Go'),
+    [`${T}/shelved.md`]: task('tags: [task, Archived]\nstatus: open'),
+    [`${P}/Cap.md`]: task('tags: [Project]\nnext_task: "[[open]]"'),
+    [`${P}/Comma.md`]: task('tags: project, ai\nnext_task: "[[shelved]]"'),
+    [`${P}/Hash.md`]: task('tags: "#Project ai"'),
+  })
+  assert.deepEqual(ok(dir, ['read', 'Cap', 'Comma', 'Hash']).map((r) => r.slice(1, 3)),
+    [['Cap', 'live'], ['Comma', 'dead:shelved archived'], ['Hash', 'blank']])
+})
+
+test('a note that is not valid UTF-8 is read with U+FFFD for its bad bytes, and never written', () => {
+  const bad = (fm, rest = '') => Buffer.concat([Buffer.from(`---\n${fm}\n---\n`), Buffer.from([0xff, 0xfe]), Buffer.from(` bad\n${rest}`)])
+  const files = {
+    [`${T}/cap.md`]: task('tags: [task]\nstatus: open\nprojects: ["[[Bytes]]", "[[Nowy]]"]'),
+    [`${T}/badtask.md`]: bad('tags: [task]\nstatus: open\nnext_action: Go'),
+    [`${T}/broken.md`]: bad('tags: [task]\nstatus: open\nnext_action: a: b'),
+    [`${P}/Bytes.md`]: bad('tags: [project]\nnext_task: ""'),
+    [`${P}/Live.md`]: task('tags: [project]\nnext_task: "[[badtask]]"'),
+    [`${P}/Nowy.md`]: bad('tags: [project]', `\n## Now\n\n${nowOf(OPT)}\n`),
+  }
+  const dir = vault(files)
+  const bytes = () => Object.keys(files).map((rel) => fs.readFileSync(path.join(dir, rel)).toString('hex'))
+  const before = bytes()
+  assert.deepEqual(ok(dir, ['read', 'Bytes', 'Live']).map((r) => r.slice(1, 5)),
+    [['Bytes', 'blank', '', ''], ['Live', 'live', 'badtask', 'Go']])
+  const down = ok(dir, ['set-down', 'cap', '--action', 'Next'])
+  assert.deepEqual(down.slice(1).map((r) => [r[0], r[1]]), [['skip', 'Bytes'], ['skip', 'Nowy']])
+  assert.match(down[1][2], /^frontmatter not editable \(.*not valid UTF-8; left alone\)$/)
+  assert.deepEqual(ok(dir, ['mend', 'broken']), [['mend', 'broken', 'unmendable:not valid UTF-8']])
+  assert.deepEqual(ok(dir, nowArgs(OPT), { input: `${BLOCK}\n` }).slice(1),
+    [['skip', 'Nowy', 'Now not editable (not valid UTF-8)']])
+  refused(dir, ['set-down', 'badtask', '--action', 'Next'], /badtask\.md: not valid UTF-8; left alone/)
+  assert.deepEqual(bytes().slice(1), before.slice(1), 'no note read with U+FFFD is ever written')
 })
