@@ -5,7 +5,8 @@
 # lead, `next` at a planted count of 2 (it drains and stamps `paused:` in one call: nothing runs), `stamp-start
 # --hand-over` for a listing, `hand-over --manual` for the form off the Stage. One vault: three rollouts of one open
 # task each, on one Project root (a plain directory: nothing here runs git).
-#   LH1 the leads row, and what is never one   LH2 the needs-you item at 44 and 46 minutes
+#   LH1 the leads row, and what is never one   LH2 the needs-you item at 44 and 46 minutes, its owner, since and why,
+#       and a Stops pass mark on the rollout note (p71-3)
 #   LH3 a fresh lead's entry drops both
 # (the key order of `waiting`'s JSON is unfinished-rollout.test.sh's WL1 and the state line `handing over since` its
 # LH4; the engine's side is reconcile-rollout-hand-over.test.sh.)
@@ -104,6 +105,25 @@ ok "$(hrows)" "$(printf '%s\n%s\n%s' \
   "hands-on|hand-over|ro-m|None|start a fresh lead in a new session: /thread:execute [[ro-m]] --gated|manual")" \
   "LH2: at 46 min the listed and the drained ones too, in rollout order"
 ok "$(j 'd["count"]')" 3 "LH2: … counted"
+ok "$(j 'sorted({(i["owner"], i["since"], i["why"], i["proposal"]) for i in d["items"] if i["source"] == "hand-over"})')" \
+  "[('system', '2026-11-08T09:00:00Z', 'The Demo rollout has no lead: the last one handed over and no new one has started.', None)]" \
+  "LH2: … each the system's, since its paused:, with the hand-over why (p71-3)"
+# A Stops pass's his mark on the rollout note (its home: a hand-over item names no task) makes the item his, with its
+# proposal, while stamped at or after its since; one stamped before paused: is stale and reads as no mark.
+dtext=$(j '[i["text"] for i in d["items"] if i["rollout"] == "ro-d"][0]')
+dkey=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(f"{sys.argv[1]}\n{sys.argv[2]}".encode()).hexdigest()[:12])' hand-over "$dtext")
+cp "$T/ro-d.md" "$TMP/ro-d.keep"
+printf '\n## Stops pass\n\n- 2026-11-08T09:30:00Z his (hand-over %s): open its lead from the Stage\n' "$dkey" >> "$T/ro-d.md"
+ny 2026-11-08T09:46:00Z
+ok "$(j '[(i["rollout"], i["owner"], i["proposal"]) for i in d["items"] if i["source"] == "hand-over"]')|$(j 'd["his"], d["clearing"]')" \
+  "[('ro-d', 'his', 'open its lead from the Stage'), ('ro-h', 'system', None), ('ro-m', 'system', None)]|(1, 2)" \
+  "LH2: a his mark on the rollout note, stamped after paused:, makes its item his with its proposal (p71-3)"
+cp "$TMP/ro-d.keep" "$T/ro-d.md"
+printf '\n## Stops pass\n\n- 2026-11-08T08:30:00Z his (hand-over %s): open its lead from the Stage\n' "$dkey" >> "$T/ro-d.md"
+ny 2026-11-08T09:46:00Z
+ok "$(j '[(i["rollout"], i["owner"], i["proposal"]) for i in d["items"] if i["rollout"] == "ro-d"]')|$(j 'd["his"]')" \
+  "[('ro-d', 'system', None)]|0" "LH2: … the same mark stamped before paused: is stale: the system's"
+cp "$TMP/ro-d.keep" "$T/ro-d.md"
 
 echo "== LH3. a fresh lead's entry opens it: off the leads and the needs-you list (the handing session's, LH1, did not)"
 entry ro-h s-b

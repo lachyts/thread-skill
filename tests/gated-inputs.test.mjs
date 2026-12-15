@@ -2096,3 +2096,76 @@ test('p60-4 live_publish_systems: an irreversible gate line that publishes a sys
   rows.forEach(([, want, label], i) => assert.deepEqual(Object.keys(got[i]), want, label))
   assert.equal(got[1].webflow, `> 1. ${CO}`, 'at is the gate line, its outer whitespace stripped')
 })
+
+// ---- p71-3: what a rollback cannot undo (part 10) --------------------------------------------------------------------
+
+// The replay of 16 Dec 2026: every `irreversible:` gate line in the vault's tasks (Work/Tasks, Archive included), its
+// list marker and `(approved …)` suffix stripped, `sort -u`, verbatim, each with the class cannot_undo reads (null: a
+// sign-off its gate does not name as a payment, a sign-in change or stored user data, the system's to sign). The last
+// line's suffix holds a nested `(…)`, so the suffix rule leaves it on, as the replay did.
+const P71_REPLAY = [
+  ["irreversible: Verify creates one throwaway staging Supabase user (p8-3-verify-<ts>@example.com), spends 1 of its 3 staging signup credits, then deletes the user and any leftover credits rows through the admin API and service-role REST; no credit is ever added by hand, and if the signup row is missing or not 3 the run cleans up and stops to report", "sign-in"],
+  ["irreversible: a Money path change goes live unasked (ADR-0021) only if the leg needs a change under the listed paths; reading them does not.", "payment"],
+  ["irreversible: a live Webflow publish of animately.co (no staging); any publish also ships whatever else is staged", null],
+  ["irreversible: commit + safepush of the audio-archive repo, `_ledger.db` only (row #235 filed) — publishes to its private GitHub remote", null],
+  ["irreversible: create a private scratch GitHub repo (lachyts/zz-thread-p33-4-e2e), open and merge two PRs in it with the script-driven live rig (tests/e2e/parallel-rollouts-one-repo.live.sh), then delete it", null],
+  ["irreversible: delete branch `fix/link-venue-clash-keeps-card` locally and on origin, after its review docs are copied to `docs/reviews/` and ADR 0013 cites the copy", null],
+  ["irreversible: delete the local-only unmerged branch worktree-agent-a55bcb824cff1774a in ~/repos/workspaces", null],
+  ["irreversible: live publish of the two false-FAQ fixes only: the video-to-gif formats FAQ's 'Then drop it onto the page as usual.' line corrected, and FAQ 67e2d47d 'Video uploads are limited to 10 seconds' corrected or removed on reduce-frames and crop (\"Fix both now\")", null],
+  ["irreversible: live publish of the video-to-gif body fix only: the 'just drop the file in' line corrected to how a video is actually added (\"fix it\")", null],
+  ["irreversible: live publish of the video-to-gif meta description and closing-text fix only: \"Drop in an MP4\" corrected to how a video is actually added (\"Fix them now under the same approval, since the wording is the same false claim\")", null],
+  ["irreversible: live publish of this title/meta change, after its baseline and review (\"Sign both now\")", null],
+  ["irreversible: merge develop into main on Animately/optimizer, deploying to production (animately.co/app)", null],
+  ["irreversible: one-time move of live state `~/.local/state/chorus/recaps/` (615 surface dirs on 2026-09-05) → `~/.local/state/chorus/summaries/`, performed by `_migrate()` on the first store call after both launchd units restart; idempotent, merge-safe, nothing deleted except same-named duplicate records; verified by the count-equality + absent-dir check above; recovery is the single inverse `mv`.", null],
+  ["irreversible: publish animately.co live after moving meaningful small faint-grey text to the brighter grey (text/tertiary below large size to text/secondary); any publish also ships whatever else is staged", null],
+  ["irreversible: publish animately.co live after turning off the Search Results utility page's sitemap or indexing setting in the Webflow Designer (only if that setting exists)", null],
+  ["irreversible: publish animately.co live to ship the Disable indexing toggle on /search (Webflow has no staging on this site, so any publish is live)", null],
+  ["irreversible: publish animately.co live to ship the footer Icons8 attribution restyle and the .s2-sub mobile gutter fix (Webflow has no staging on this site, so any publish is live)", null],
+  ["irreversible: publish animately.co live to test whether 301 redirects, registered-script applies, variable edits and collection-schema changes move the site's lastUpdated", null],
+  ["irreversible: publish animately.co live to test whether includeInSitemap: false on a throwaway, non-ranking page also renders noindex (no staging: any publish ships every pending edit)", null],
+  ["irreversible: publish animately.co live to test whether sitemap-inclusion writes move the page's, item's or site's lastUpdated", null],
+  ["irreversible: publish the /tools/change-speed-gif copy fix (step 2 and the two speed FAQ answers, visible and FAQPage JSON-LD, slider to Slow Down / Speed Up stepper) live to animately.co via Webflow", null],
+  ["irreversible: publish the /tools/change-speed-gif rewrite for the button screen (/app/speed) live to animately.co via Webflow: drop smart frame removal, the file-size readout, edit history/undo, the desktop runtime readout and side-by-side compare from the visible copy and the FAQPage JSON-LD, and drop 'smart frame removal' from the meta and OG description", null],
+  ["irreversible: publish the refreshed /tools/video-to-gif copy to live animately.co (Tools item 660165df0d24fc1fc944c4ff fields, 2 FAQ edits + 4 new FAQ items, feature card 67ea688c fix), per ~/Projects/Animately/seo/26-11-08_video-to-gif-refresh/ship-plan.md", null],
+  ["irreversible: release develop to main, which deploys to production, with the release command, and revert that release on main when its live check fails; Lachy's ruling in optimizer ADR-0021 decision 2, a release needs no ask", null],
+  ["irreversible: reset `fseventsd`, the macOS file-watcher process, on his Mac through the admin rule he installs himself: \"Also restart the Mac while Away\" (the widest reach offered: a system process at any hour, the whole Mac just before 7:00)", null],
+  ["irreversible: restart his Mac at 06:30 when a Mac fault outlives its reset, politely and never forced: \"Yes to the restart just before morning but I would say that should happen at just before 7:00 rather than 9:00. There are times when I'll start work at 7:00 so let's make it at 7:00.\"", null],
+  ["irreversible: switch the Body (All Pages) font on animately.co from Montserrat to Inter, remove Montserrat from the WebFont.load call, and publish the site live (every publish on this site is live and also ships any other unpublished Designer changes)", null],
+  ["irreversible: trim every skill description over 700 chars and make 700 a hard cap in tests/contracts/manifest.test.mjs — approve only once the pre-trim eval baseline is committed under docs/evals/", null],
+  ["irreversible: trim every skill description over 700 chars and make 700 a hard cap in tests/contracts/manifest.test.mjs — approve only once the pre-trim eval baseline is committed under docs/evals/ (approved 2026-10-16, asked ahead at orient: Lachy approved on condition that the baseline is the release Opus `make evals` record from [[thread-skill-release-3-2-0]], `docs/evals/2026-10-16-release-4-0.md` (the release became 4.0.0); if no such record is committed under docs/evals/ when you plan, stop)", null],
+]
+
+test('p71-3 cannot_undo: the 29 real irreversible lines read 2 his (a payment, a sign-in) and 27 the system\'s', () => {
+  const got = py(P71_REPLAY.map(([gate]) => mcall('cannot_undo', gate)))
+  P71_REPLAY.forEach(([gate, want], i) => assert.equal(got[i], want, gate.slice(0, 90)))
+  assert.deepEqual([P71_REPLAY.length, got.filter((x) => x !== null).length], [29, 2])
+})
+
+test('p71-3 cannot_undo: one made gate per class, whole words only, the estate\'s narrowed words and the kind label read nothing', () => {
+  const rows = [
+    // [gate, class, label]
+    ['irreversible: refund the last invoice to the customer', 'payment', 'a payment word'],
+    ['irreversible: turn on SSO for the team', 'sign-in', 'a sign-in word'],
+    ['irreversible: drop table users on the live database', 'stored user data', 'a stored-data word'],
+    ['irreversible: rotate the signing key; this cannot be undone', 'says it cannot be undone', 'the fourth class: a gate that says so'],
+    ['- irreversible: delete the user accounts older than a year', 'stored user data', "the sweep's `delete the` pattern on accounts, a list marker stripped"],
+    ['irreversible: `stripe` webhook replay', 'payment', 'inline code is read'],
+    ['irreversible: charge the card and reset the password', 'payment', 'two classes: the first in class order'],
+    ['irreversible: authorise the deploy', null, 'whole word: authorise is no auth'],
+    ['irreversible: discharge the queue', null, 'whole word: discharge is no charge'],
+    ['irreversible: redraw the schematic', null, 'whole word: schematic is no schema'],
+    ['irreversible: git checkout the release branch', null, 'narrowed: a bare checkout is a git checkout'],
+    ['irreversible: move the rollout to the other Login', null, 'narrowed: a Login is a Claude Login'],
+    ['irreversible: migrate the docs folder', null, 'narrowed: files and docs migrate'],
+    ['irreversible: change the collection schema in Webflow', null, 'narrowed: a Webflow collection schema'],
+    ['irreversible: publish the pricing page copy live', null, "narrowed: a pricing page's copy is a publish"],
+    ['irreversible: delete the scratch repo', null, "narrowed: the sweep's `delete the` never on a repo"],
+    ['billing: rename the page', null, 'the kind label alone decides nothing'],
+    ['irreversible: publish the page live (approved 2026-12-01, the payment page)', null, 'a class word only inside the (approved …) suffix is not read'],
+  ]
+  const got = py(rows.map(([gate]) => mcall('cannot_undo', gate)))
+  rows.forEach(([, want, label], i) => assert.equal(got[i], want, label))
+  const [dated, undated, bare] = py([mcall('entry_date', '- 2026-11-20 u1: unsigned gate: x'), mcall('entry_date', '- u1: x'),
+    mcall('entry_date', '2026-11-18 u4: y')])
+  assert.deepEqual([dated, undated, bare], ['2026-11-20', null, '2026-11-18'], 'entry_date: a dated entry, an undated one, no marker')
+})

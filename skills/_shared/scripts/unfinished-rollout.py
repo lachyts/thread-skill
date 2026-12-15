@@ -571,7 +571,10 @@ Exit 0 (no lines when nothing is awaited), or 2 (no stdout, one `unfinished-roll
 for the Chorus Stage and a terminal alike. It runs in one process, never a child per chain (begin's per-chain surface
 re-check, a child each, is what timed out under the 2026-11-06 start-up herd): one walk of the tasks dir (p41-2), one
 leg.py read per serial note (chain_read_of), and begin's re-check run in-process per listed chain (serial_resume_hits, the
-one copy `check --resume` runs too). It writes nothing and runs git only as the re-check does. --now (an ISO time; a
+one copy `check --resume` runs too). It writes nothing and runs git only as the re-check does, and as its held-on read
+(below) does: rollout-settings.py's resolve, loaded in-process for a serial spend gate's standing read, reads a Project
+root's origin (one `git remote get-url origin`) when the rollout names one and rollouts.toml holds a repo table; that
+read also loads gated_inputs.py, never lead-integrate.py. --now (an ISO time; a
 naive one reads local) is the clock for the Capacity, Away and lease reads and for each chain's read (chain_read_of's
 ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); default the clock's now.
 - On the list: each root-level serial note neither done nor dropped (one whose rows are all merged too: serial_notes
@@ -613,6 +616,32 @@ ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); defau
   set, a Complete Leg's, is never held). A stuck chain's set-aside row holds only what of its work still stands, so a
   chain on its other files is not held by it (p71-2), unless the listed chain runs an engine snapshot from before
   p71-2, which reads it by the old rule. A held chain keeps its place and is passed over.
+- Held on (p71-3, ADR 0090 § p71-3): a passed-over row (`held_by` set) says whose stop holds it, `held_on` (`him` |
+  `system`), and since when, `held_since` (a `needs-you` since, below, or null); a row with `held_by` null carries
+  neither key. Each holder H of the row gives stops to a pool by the first rule that fits (held_reading):
+  1. H is working, its slug (case-folded) among the Leg sessions or the running Rollout tasks the room counts: none.
+     That hold ends when its work lands, and a stop of H's that still stands is read then.
+  2. H is a serial chain whose hold reads (serial_notes' `rows`): the place H's own line names (`holds `<token>``,
+     HELD_TOKEN_RE), the rows of H whose `holds` list it (both sides through parse_token), and, followed with a seen
+     set, each row of H one of those waits on (hold_of's `waits`); then their `gate` and `set-aside` items, and the
+     standing named-wait line (`set aside [[row]] (open)`, by the serial standing rule below, read as the system's) of
+     each such row `waits` still names. A row of H that holds nothing (a never-begun set-aside) never reaches it,
+     unless the listed chain runs an engine snapshot from before p71-2 (legacy_engine with ASIDE_HOLD_PROBE, as
+     serial_resume_hits' old_cells): that chain reads each row of H by its whole cell, so a row holds the place when its
+     `holds` or its whole cell (hold_of's `surfaces`) lists it, and the hold and its stops are read by one rule.
+  3. H is a parallel rollout: its merge holds and its hand-over item. Never its gates or set-asides: a rollout whose
+     remaining work is all set aside releases its Project root (parallel_hold's `nothing can start` halt, or a
+     sign-off pause), so those stops never keep that hold, and the pass reads none of them.
+  4. Anything else: none (an unreadable chain, a line that names no token, or a token no row holds: a checkout's turn,
+     or an open Leg's write set).
+  The stops are `needs-you`'s own (rollout_items, then apply_marks), read once and only when some holder of a
+  passed-over row is not working, with no gh and no gate or set-aside of a parallel rollout (rollout_needs' `held`):
+  `waiting` reads no `hold_until` stop, so a mark on one never reaches it, and never loads lead-integrate.py. `held_on`
+  is `him` when any pooled stop is his, else `system`; `held_since` the earliest readable since of the
+  stops that decide it (the his ones when `him`, else every pooled stop and line), else null. It errs toward
+  `system`, never toward `him`: a his stop left out here is still an item, counted under `his`, on `needs-you`. A
+  read that raises (a loader's exit included) leaves both keys off every row, with one `WARN: the held-on read failed
+  (<type>: <words>): held_since and held_on are not printed`, exit 0; the pass's own WARNs are dropped.
 - Room: the Mac-wide cap in force (reconcile-rollout.py's _capacity_state over capacity.py's read, then _cap_in_force:
   a fresh Capacity's C, else the Trickle, or the Away cap while Away; `cap` {n, by: capacity | trickle | away cap, why:
   the Capacity reading's why when it fell back, or its `maxWhy` when the reading is fresh but capacity_max will not
@@ -645,8 +674,9 @@ ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); defau
   the listing logged it), harness (`claude`), since (its `paused:`)}, in `since` order, then slug. Opening one is the
   Chorus Stage's (ADR 0085 d11): a row it opened must not be opened twice before it drops.
 stdout is one JSON line, keys in this order: {"room": n, "running": n, "cap": {"n", "by", "why"}, "waiting": [{"slug",
-"rank", "held_by", "cwd", "title", "prompt", "harness", "cycle" (only on a hold cycle)}], "next": <slug> | null, "leads": [{"slug", "cwd", "title",
-"prompt", "harness", "since"}]}; `room`, `running`, `waiting` and `next` read no lead row; cwd, title, prompt and harness are
+"rank", "held_by", "held_since" and "held_on" (only when held_by is set), "cwd", "title", "prompt", "harness",
+"cycle" (only on a hold cycle)}], "next": <slug> | null, "leads": [{"slug", "cwd", "title", "prompt", "harness",
+"since"}]}; `room`, `running`, `waiting` and `next` read no lead row; cwd, title, prompt and harness are
 restart_of's (the Leg's launch folder, inside its Chain copy in a copy chain), but a Complete Leg's harness, which
 restart_of leaves null (anyLaunch: begin takes any), reads `claude`, so every entry names one the Stage can start.
 `next` is the first unheld chain, or null when room is 0 or every chain is held; while the budget admits, the first
@@ -660,8 +690,8 @@ reconcile-rollout.py, serial-chains.py or leg.py unloadable.
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py needs-you [--now <iso>] [--gh-bin <gh>]
         [--tasks-dir <dir>]
 
-`needs-you` (p48-1; CONTEXT.md **Needs-you item**) gathers every open stop that is Lachy's alone, across every rollout,
-into one list the Chorus Stage opens as one board, so he never visits the rollout notes one by one. Read-only, one
+`needs-you` (p48-1; CONTEXT.md **Needs-you item**) gathers every open stop, each with whose it is (p71-3), across every
+rollout, into one list the Chorus Stage opens as one board, so he never visits the rollout notes one by one. Read-only, one
 process like `waiting`: one walk of the tasks dir, reconcile-rollout.py's readers in-process, and lead-integrate.py's
 Human fix (ADR 0035) loaded in-process only once a parallel set-aside needs it. It runs no git but what
 rollout-settings.py's resolve runs and a set-aside's bare-number `pr:` read (below), and gh only for a `hold_until` PR
@@ -770,10 +800,54 @@ never read back` (an unconfirmed row only), `→ before: …`, `→ after: …`,
 <this tree's merge-settings.py> restore --note <note> --id <id> --tasks-dir <the tasks dir read>` and `→ dismiss: …`
 the same with `dismiss`, every path absolute and shell-quoted, a value the row does not hold `?`. Restored or
 dismissed, it drops out.
-stdout is one JSON line: {"count": n, "items": [{"kind", "source": gate | set-aside | hold | hand-over | hold-cycle |
-left-out | take-out | felt-check | merge-setting, "rollout":
-<slug> | null, "project", "task": <slug> | null, "text", "act", "detail": <str> | null}], "warns": ["WARN: ...", ...]},
-`project` the task's `projects:` names comma-joined (the rollout's when it has none, `no project` with neither). Items
+Whose each stop is, since when and why (p71-3, ADR 0090 § p71-3; Chorus ADR 0131 d1, d5):
+- The owner rule, first match (owner_of, then apply_marks): (1) source `felt-check` or `merge-setting`, kind `sign-in`
+  or `credential`: `his`, since only his hands, his sign-in, his account or his pick move it (a merge setting is
+  ADR 0080 d5's: only his pick restores or dismisses it); (2) kind `spend`, or a gate gated_inputs.py's cannot_undo
+  reads a class for (a payment, a sign-in, stored user data, or a gate that says its act cannot be undone; its
+  part 10): `his`; (3) a standing `his` mark of a Stops pass for the stop (*The mark*, below): `his`, with the
+  mark's `proposal`; (4) anything else: `system`, a stop a pass may clear. A left-out row's held gates read by (2)
+  as a gate's do. The kind label decides nothing past (1) and (2): an `irreversible` gate with no class is the
+  system's.
+- *Since*, two forms, never a guess: an instant as UTC `YYYY-MM-DDTHH:MM:SSZ` (rr._parse_ts, then rr._utc_z), or a bare
+  `YYYY-MM-DD` for a left-out row; null when no stamp is readable. Per source: a gate or a set-aside, its standing
+  set-aside line, else its block's `### Run <n> (<stamp>)` stamp (rr._block_stamp), else null. A line stands only
+  while it is that stop: in a parallel rollout the task's latest Run record `set-aside` line by ts (file order on a
+  tie, names case-folded, a naive or missing ts not read) with no `handed-back`, `slot-taken` or `lane-taken` line for
+  the task after it, its stage `gate` for a gate and any other for a set-aside (record_aside); in a serial chain the
+  task's latest Leg log `set aside` line in write order with no later `claimed` or `took` line naming it, whose
+  bracketed status is the note's (leg_aside, over leg.py's parse_log, loaded fail soft: one WARN, tried once, then the
+  block stamp). A merge hold: its open `hold-started` line (merge_hold_since). A hand-over: its `paused:`. A take-out:
+  the latest take-out's stamp. A Felt check: an open one's line stamp; one to try again, null. A changed-for-you row:
+  its row stamp. A left-out row: its earliest dated entry (gated_inputs.py's entry_date). A `hold_until` hold and a
+  hold cycle: null.
+- *Why*, the bound: one fixed sentence (WHYS) filled only from named fields, its first letter upper-cased: a plain name
+  (plain_name: the note body's first `# ` heading outside fenced blocks, as written, cut to NAME_CAP characters on a
+  word, else the slug with each `-` a space), a rollout name (`the <project> rollout of <date>`, the date from the
+  slug's `-rollout-<date>[-N]` tail, none without one; `the rollout …` for `no project`), a tool name (a preflight
+  namespace `[mcp__][claude_ai_]<name>[__]`, its first letter upper-cased, else `a tool it needs`), an integer, or a
+  clause from a fixed table: GATE_WAITS (a gate's {waits}, each saying only what its owner rule knows), ASIDE_WHERE
+  (plan-blocked, review-blocked, Integration, else being built), ASIDE_CAUSE (a reason that opens, after leg.py's
+  `Set aside by Leg <n> of [[…]]: `, with `work elsewhere`, `wrong launch`, `wrong checkout`, `launch mismatch` or
+  `work lies outside`; else a `## Needs you` question, serial needs_human or a parallel Human fix `answer the
+  question`; else none) and {times} (`<n> times`, else `more than once`). No part of a gate text, a reason, a
+  left-out entry, an act or a detail is copied in: those stay in `text` and `detail`. A preflight set-aside reads the
+  `sign-in` sentence, a gate-pending task with no gate `gate-none`, a left-out row by its state `left-out-gate`,
+  `left-out-row`, `left-out-sign-in` or `left-out-steer`.
+- *The mark* (rule 3; reconcile-rollout.py's _pass_marks, its one reader; p71-4's pass writes it): an entry of a
+  `## Stops pass` section on the stop's home note (its task's note, else its rollout's, through the walk index, so
+  an archived note's too), `- <stamp> <word> (<source> <key>)[: <proposal>]`, <key> rr._pass_mark_key (the
+  sha12 of its source and its text joined by a newline, so a stop whose text changes drops its mark). The latest
+  entry per (source, key) decides, and only `his` marks. A mark stands only for the stop that stood when it was written: one whose stamp is
+  earlier than the item's since (both parsed; a bare date is that day's start, local) is not read, and the item
+  reads as rules 1, 2 and 4 read it, `proposal` null. An equal stamp, an unparseable one, or a null since keeps it.
+stdout is one JSON line: {"count": n, "his": n, "clearing": n, "items": [{"kind", "source": gate | set-aside | hold |
+hand-over | hold-cycle | left-out | take-out | felt-check | merge-setting, "rollout": <slug> | null, "project", "task":
+<slug> | null, "text", "act", "detail": <str> | null, "owner": his | system, "since": <str> | null, "why": <str>,
+"proposal": <str> | null}], "warns": ["WARN: ...", ...]}, `count` the items, `his` those whose owner is `his` and
+`clearing` the rest (his + clearing == count); the first eight keys of an item are p48-1's, unchanged, so a reader
+that ignores the rest reads the list as before; `project` the task's `projects:` names comma-joined (the rollout's
+when it has none, `no project` with neither). Items
 run in rollout order (case-folded slug); within a rollout, its gates and set-asides by task, then its hold_until holds
 (the rollout's, then its tasks' by task), then its merge holds by task, then its hand-over; the hold cycles come next, in
 cycle_read's order, then the left-out rows, by task, then the
@@ -901,13 +975,16 @@ RR_NAMES = ("Note", "_scan", "_queue_state", "_counts", "_project_root", "_wikil
             # spend-ahead's month line (p60-3)
             "_settings_module", "_settings_limit", "SPEND_APPROVAL_KEY", "UNTAGGED", "_stamp_value",
             # needs-you's changed-for-you rows (p47-16): an older reconcile-rollout.py fails to load, loudly
-            "_settings_notes", "_settings_open_rows", "MERGE_SETTINGS_SECTION")
+            "_settings_notes", "_settings_open_rows", "MERGE_SETTINGS_SECTION",
+            # needs-you's owner, since and why (p71-3), and a Stops pass's mark
+            "_block_stamp", "_rec_ts", "_utc_z", "_felt_state", "STOPS_PASS_SECTION", "_pass_mark_key", "_pass_marks")
 SC_NAMES = ("parse_token", "fmt_token", "overlaps", "overlap_pairs", "read_surfaces", "norm_origin", "Git", "repo_parts",
             "checkout_of", "checkouts_of", "read_chain_copies", "rank_tokens", "read_estate_rank")
 GI_NAMES = ("sweep", "body_of", "SPEND", "CREDENTIAL", "IRREVERSIBLE")
 RUN_RECORD_NAMES = ("record_path",)
 LEG_NAMES = ("Chain", "chain_read", "hold_of", "write_set", "write_rows", "Refuse", "order_key", "first_by", "restart_of",
-             "leg_outcome", "leg_session_of", "waiting_listed", "open_leg_lapsed", "leg_weight")
+             "leg_outcome", "leg_session_of", "waiting_listed", "open_leg_lapsed", "leg_weight",
+             "parse_log")   # needs-you's since of a serial set-aside (p71-3)
 CLOSED = {"done", "dropped"}
 PICKUP_CAP = 5
 UNLANDED = ("queued", "running", "awaiting-integration", "integrating", "set-aside")  # `branches`: not yet merged
@@ -3278,8 +3355,22 @@ def cmd_waiting(args, rr) -> int:
         for x in c["chains"]:
             on_cycle.setdefault(x.lower(), c["chains"])
     # A Complete Leg's restart carries no harness (it works no row, so begin takes any): the Stage starts it on claude.
-    waiting = [{"slug": slug, "rank": k, "held_by": held_by, "cwd": r["cwd"], "title": r["title"],
-                "prompt": r["prompt"], "harness": r["harness"] or "claude",
+    # p71-3: a passed-over row says whose stop holds it, and since when (held_reading), fail soft.
+    live = [(p, n) for p, n, _w in notes if rr._status(n) not in CLOSED]
+    try:
+        reading = held_reading(rr, tasks_dir, now, holders, serials, legs, tasks, live)
+    except (Exception, SystemExit) as e:  # noqa: BLE001 — a held-on read that fails costs its two keys, never the list
+        reading = None
+        warns.append(f"WARN: the held-on read failed ({type(e).__name__}: {e}): held_since and held_on are not printed")
+
+    def held_keys(slug, held_by):
+        if held_by is None or reading is None:
+            return {}
+        on, since = reading.get(slug.casefold(), ("system", None))
+        return {"held_since": since, "held_on": on}
+
+    waiting = [{"slug": slug, "rank": k, "held_by": held_by, **held_keys(slug, held_by), "cwd": r["cwd"],
+                "title": r["title"], "prompt": r["prompt"], "harness": r["harness"] or "claude",
                 **({"cycle": on_cycle[slug.lower()]} if slug.lower() in on_cycle else {})}
                for k, (_key, slug, held_by, r, _ctx, _chain) in enumerate(listed, 1)]
     # While the budget admits, next also fits its next Leg's Weight (p57-6), but on a Mac with nothing running.
@@ -3345,12 +3436,244 @@ MERGE_SETTING_ACT = ("restore or dismiss with the command in its detail; an engi
 # legs.md § Preflight's set-aside reason, `preflight: <namespace> did not answer`, as leg.py set-aside writes it: the
 # first line of its Blocker diagnosis run, after its `Set aside by Leg <n> of [[<rollout>]]: ` opening.
 PREFLIGHT_SIGN_IN_RE = re.compile(
-    r"^(?:Set aside by Leg \d+ of \[\[[^\]]*\]\]:\s*)?preflight:\s*\S+\s+did not answer\b", re.I)
+    r"^(?:Set aside by Leg \d+ of \[\[[^\]]*\]\]:\s*)?preflight:\s*(?P<ns>\S+)\s+did not answer\b", re.I)
 BLOCKER_SECTION = "## Blocker diagnosis"
 # A task taken out three or more times (p39-21, ADR 0070 d6): his ruling removes `taken_out_next` (it then joins the
 # next rollout as any open task), or drops, parks or rewrites it.
 TAKE_OUT_ACT = ("rule on it: drop it, park it, rewrite it, or remove taken_out_next from its note so the next rollout "
                 "runs it again")
+
+# ---- whose each stop is, since when, and why (p71-3, ADR 0090 § p71-3; the module docstring's `needs-you`) ------------
+
+# `why`: one fixed sentence per key, filled only from named fields (a plain name, a rollout name, a tool name, an integer
+# or a clause from the tables below), its first letter upper-cased (why_of). No part of a gate text, a reason, a
+# left-out entry, an act or a detail is copied in: those stay in `text` and `detail`.
+WHYS = {
+    "gate": "{task} waits for {waits}.",
+    "gate-none": "{task} is held for a sign-off, but its note lists nothing to sign.",
+    "sign-in": "{task} waits for you to sign in to {tool}.",
+    "aside": "{task} stopped {where}{cause}.",
+    "hold-until": "{name} is held until a pull request merges, and that hold cannot clear by itself.",
+    "hold-merge": "{task} is built and waits for a go-ahead to merge.",
+    "hand-over": "{rollout} has no lead: the last one handed over and no new one has started.",
+    "hold-cycle": "{task} is in a ring of {n} chains that wait on each other, so none can start.",
+    "left-out-gate": "{task} was left out of its chain and waits for {waits}.",
+    "left-out-row": "{task} was left out of its chain: {row} comes first and waits for {waits}.",
+    "left-out-sign-in": "{task} was left out of its chain and waits for you to sign in.",
+    "left-out-steer": "{task} was left out of its chain and waits to be scheduled again.",
+    "take-out": "{task} was taken out of its rollout {times} and waits for a ruling.",
+    "felt-open": "{task} has landed and waits for you to try it by hand.",
+    "felt-again": "{task} waits for you to try it by hand again.",
+    "merge-setting": "A merge setting was changed for {task} and waits for you to restore or dismiss it.",
+}
+# A gate's {waits}, by the rule that decides its owner: each says only what that rule knows (a spend or credential kind,
+# gated_inputs.py's cannot_undo class, or no class).
+GATE_WAITS = {
+    "spend": "your yes to spend money past what is already approved",
+    "credential": "your yes to use an account or a key",
+    "payment": "your yes, since its gate names payments, which a rollback cannot undo",
+    "sign-in": "your yes, since its gate names sign-in, which a rollback cannot undo",
+    "stored user data": "your yes, since its gate names stored user data, which a rollback cannot undo",
+    "says it cannot be undone": "your yes, since its gate says the act cannot be undone",
+    None: "a sign-off its gate does not name as a payment, a sign-in change or stored user data",
+}
+# A set-aside's {where}: its status, else where _queue_state sets it aside.
+ASIDE_WHERE = {"plan-blocked": "at its plan", "review-blocked": "at its review", "integration": "while merging",
+               None: "while being built"}
+# A set-aside's {cause}, the first that matches: its work in a place its chain cannot write to, a question it left, none.
+ASIDE_CAUSE = {"elsewhere": ": its work is in a place its chain cannot write to", "question": ": it left a question",
+               None: ""}
+# A reason that says the work lies where the chain cannot write, after leg.py set-aside's opening.
+ELSEWHERE_RE = re.compile(r"^(?:Set aside by Leg \d+ of \[\[[^\]]*\]\]:\s*)?(?:work\s+elsewhere|wrong\s+launch|"
+                          r"wrong\s+checkout|launch\s+mismatch|work\s+lies\s+outside)(?![A-Za-z0-9_])", re.I)
+# A preflight namespace read as a tool's name (`mcp__claude_ai_Webflow`, `mcp__webflow__`, `webflow`); any other token
+# reads `a tool it needs`.
+PREFLIGHT_TOOL_RE = re.compile(r"(?:mcp__)?(?:claude_ai_)?([A-Za-z0-9-]{1,40})(?:__)?")
+ROLLOUT_DATE_RE = re.compile(r"-rollout-(\d{4}-\d{2}-\d{2})(?:-\d+)?$")
+FENCE_LINE_RE = re.compile(r"^\s*(?:```|~~~)")
+NAME_CAP = 80   # plain_name cuts a heading to this many characters, on a word
+# The place a holder's line names (serial_waits' and serial_resume_hits' `holds `<token>``, leg.py's HELD_RE's text).
+HELD_TOKEN_RE = re.compile(r"^\[\[[^\]]+\]\] .*? holds `([^`]+)`")
+OWNER_SOURCES = ("felt-check", "merge-setting")   # rule 1's sources: only his hands or his pick move them
+OWNER_KINDS = ("sign-in", "credential")            # rule 1's kinds: only his sign-in or his account move them
+LEG_ASIDE_RE = re.compile(r"^set aside \[\[[^\]]*\]\] \(([^)]*)\)")
+RECORD_SPENDS = ("handed-back", "slot-taken", "lane-taken")   # a Run record line that spends a task's set-aside line
+LEG_SOFT = []   # needs-you's soft load of leg.py: empty until tried, then [the module, or None]: tried once per run
+
+
+def why_of(key, **fields):
+    """A stop's `why`: WHYS[key] filled from its named fields, its first letter upper-cased."""
+    s = WHYS[key].format(**fields)
+    return s[:1].upper() + s[1:]
+
+
+def plain_name(slug, note):
+    """A task's name in a `why`: its note body's first `# ` heading (below the frontmatter, outside fenced blocks), as
+    written, cut to NAME_CAP characters on a word; else the slug with each `-` a space."""
+    fenced = False
+    for line in (getattr(note, "_body", "") if note is not None else "").split("\n"):
+        if FENCE_LINE_RE.match(line):
+            fenced = not fenced
+        elif not fenced and line.startswith("# ") and line[2:].strip():
+            name = line[2:].strip()
+            if len(name) > NAME_CAP:
+                cut = name[:NAME_CAP + 1]
+                name = cut[:cut.rfind(" ")].rstrip() if " " in cut else name[:NAME_CAP]
+            return name
+    return str(slug).replace("-", " ")
+
+
+def rollout_name(rr, slug, note):
+    """A rollout's name in a `why`: `the <project> rollout of <YYYY-MM-DD>`, the date from the slug's `-rollout-<date>`
+    tail (no date part without one), `the rollout …` when its project is `no project`."""
+    label = project_label(rr, note) if note is not None else "no project"
+    m = ROLLOUT_DATE_RE.search(slug)
+    return ("the rollout" if label == "no project" else f"the {label} rollout") + (f" of {m.group(1)}" if m else "")
+
+
+def tool_name(ns):
+    """A preflight namespace as a tool's name (PREFLIGHT_TOOL_RE), its first letter upper-cased, else `a tool it
+    needs`."""
+    m = PREFLIGHT_TOOL_RE.fullmatch(ns or "")
+    return m.group(1)[:1].upper() + m.group(1)[1:] if m else "a tool it needs"
+
+
+def stamp_z(rr, value):
+    """A stamp (a string rr._parse_ts reads, or an aware datetime) as UTC `YYYY-MM-DDTHH:MM:SSZ`, else None."""
+    ts = value if isinstance(value, datetime) else rr._parse_ts(value) if value else None
+    return rr._utc_z(ts) if ts is not None else None
+
+
+def owner_of(gi, source, kind, gates=()):
+    """(owner, waits) by rules 1, 2 and 4 of the owner rule (the module docstring's `needs-you`; rule 3, a Stops pass's
+    mark, is apply_marks'): his for a Felt check, a sign-in, a credential or a merge setting (rule 1), a spend or a
+    gate gated_inputs.py's cannot_undo reads a class for (rule 2), else the system's. `gates` is the [(kind, text)] a
+    gate item or a left-out row reads; `waits` is the {waits} clause of the gate that decides (its first his gate,
+    else its first), None with no gate."""
+    read = []
+    for k, g in gates:
+        cls = None if k in ("spend", "credential") else gi.cannot_undo(g)
+        read.append((k in ("spend", "credential") or cls is not None, GATE_WAITS[k if k in ("spend", "credential")
+                                                                                 else cls]))
+    waits = next((w for his, w in read if his), read[0][1] if read else None)
+    his = source in OWNER_SOURCES or kind in OWNER_KINDS or kind == "spend" or any(h for h, _w in read)
+    return ("his" if his else "system"), waits
+
+
+def leg_soft(rr, warns):
+    """leg.py for a serial set-aside's since, loaded fail soft and tried once per run: None, with one WARN, when it will
+    not load (load_leg's die included), so the row's since reads its block stamp."""
+    if not LEG_SOFT:
+        try:
+            LEG_SOFT.append(load_leg(rr))
+        except (Exception, SystemExit) as e:  # noqa: BLE001 — an unloadable leg.py costs a since, never the list
+            LEG_SOFT.append(None)
+            warns.append(f"WARN: leg.py will not load ({type(e).__name__}: {e}): a serial set-aside's since reads its "
+                         "block stamp")
+    return LEG_SOFT[0]
+
+
+def leg_aside(rr, log, task, status):
+    """The serial standing rule (the module docstring's *Since*): the stamp, as UTC `Z`, of the task's latest Leg log
+    `set aside` line in write order with no later `claimed` or `took` line naming the task, when its bracketed status
+    is the note's `status`; else None (no such line, one spent, or one that no longer matches the note)."""
+    want, last = str(task).casefold(), None
+    for e in log or ():
+        if (e.get("slug") or "").casefold() != want:
+            continue
+        if e["kind"] == "set aside":
+            last = e
+        elif e["kind"] in ("claimed", "took"):
+            last = None
+    m = LEG_ASIDE_RE.match(last["rest"]) if last is not None else None
+    if m is None or m.group(1).strip().casefold() != str(status or "").casefold():
+        return None
+    return stamp_z(rr, last["stamp"])
+
+
+def record_aside(rr, lines, task, gate):
+    """The parallel standing rule (the module docstring's *Since*): the ts, as UTC `Z`, of the task's latest Run record
+    `set-aside` line by ts (file order on a tie, names case-folded) with no `handed-back`, `slot-taken` or `lane-taken`
+    line for the task after it, whose stage is `gate` for a gate item (`gate` true) and any other for a set-aside;
+    else None. A line whose ts is naive or missing is not read."""
+    want, read = str(task).casefold(), []
+    for i, d in enumerate(lines or ()):
+        t, kind = d.get("task"), d.get("kind")
+        if not isinstance(t, str) or t.casefold() != want or kind not in ("set-aside",) + RECORD_SPENDS:
+            continue
+        ts = rr._rec_ts(d)
+        if ts is not None:
+            read.append((ts, i, d))
+    last = None
+    for _ts, _i, d in sorted(read, key=lambda x: (x[0], x[1])):
+        last = (_ts, d) if d.get("kind") == "set-aside" else None
+    if last is None or (last[1].get("stage") == "gate") != gate:
+        return None
+    return rr._utc_z(last[0])
+
+
+def merge_hold_since(rr, lines, task):
+    """An open merge hold's since: the ts, as UTC `Z`, of the `hold-started` (hold merge) line that opened it, the Run
+    record replayed in file order as _record_state pairs it (a merge `hold-ended`, a `lane-freed` or the task's
+    from-file `carried` line ends it; a second start while it is open is the same hold); else None."""
+    want, start = str(task).casefold(), None
+    for d in lines or ():
+        t, kind = d.get("task"), d.get("kind")
+        if not isinstance(t, str) or t.casefold() != want:
+            continue
+        if kind == "hold-started" and d.get("hold") == "merge":
+            start = start or d
+        elif (kind == "hold-ended" and d.get("hold") == "merge") or kind == "lane-freed" or \
+                (kind == "carried" and d.get("rollout") == d.get("from")):
+            start = None
+    ts = rr._rec_ts(start) if start is not None else None
+    return rr._utc_z(ts) if ts is not None else None
+
+
+class Stamps:
+    """One rollout's stamps for needs-you's `since`, each read once and only when a row needs one: a serial note's Leg
+    log (leg.py's parse_log, fail soft: one WARN, then the block stamp) or a parallel one's Run record
+    (rr._record_read)."""
+    UNREAD = object()
+
+    def __init__(self, rr, path, note, warns):
+        self.rr, self.path, self.note, self.warns = rr, path, note, warns
+        self._log = self._lines = Stamps.UNREAD
+
+    def log(self):
+        if self._log is Stamps.UNREAD:
+            self._log, leg = None, leg_soft(self.rr, self.warns)
+            if leg is not None:
+                try:
+                    self._log = leg.parse_log(self.note)
+                except (Exception, SystemExit) as e:  # noqa: BLE001 — one rollout's log costs its since, never the list
+                    self.warns.append(f"WARN: {self.path.stem}: its Leg log cannot be read ({type(e).__name__}: {e}): "
+                                      "a set-aside's since reads its block stamp")
+        return self._log
+
+    def lines(self):
+        if self._lines is Stamps.UNREAD:
+            self._lines = self.rr._record_read(self.path.stem)
+        return self._lines
+
+    def aside(self, task, note, serial, gate):
+        """A gate's or a set-aside's since: its standing line (leg_aside or record_aside), else its block stamp
+        (rr._block_stamp), else None."""
+        since = leg_aside(self.rr, self.log(), task, self.rr._status(note)) if serial else \
+            record_aside(self.rr, self.lines(), task, gate)
+        return since or stamp_z(self.rr, self.rr._block_stamp(note))
+
+
+def aside_why(rr, note, at, name, reason, pre, question):
+    """A set-aside's `why`: a preflight's sign-in (`pre`, PREFLIGHT_SIGN_IN_RE's match), else where it stopped and the
+    first cause that matches (its work in a place its chain cannot write to, a `question` it left, none)."""
+    if pre is not None:
+        return why_of("sign-in", task=name, tool=tool_name(pre.group("ns")))
+    st = rr._status(note)
+    where = ASIDE_WHERE[st] if st in ("plan-blocked", "review-blocked") else \
+        ASIDE_WHERE["integration" if at == "integration" else None]
+    cause = "elsewhere" if ELSEWHERE_RE.match(reason) else "question" if question else None
+    return why_of("aside", task=name, where=where, cause=ASIDE_CAUSE[cause])
 
 
 class StandingRead:
@@ -3400,14 +3723,21 @@ def set_aside_reason(rr, note) -> str:
     return next((line.strip() for line in text.split("\n") if line.strip()), "")
 
 
-def needs_you_item(kind, source, rollout, project, task, text, act, detail=None):
+def needs_you_item(kind, source, rollout, project, task, text, act, detail=None, *, owner="system", since=None, why):
+    """One needs-you item: the eight keys of p48-1, then p71-3's owner, since, why and proposal (apply_marks sets a
+    standing mark's; None until then)."""
     return {"kind": kind, "source": source, "rollout": rollout, "project": project, "task": task, "text": text,
-            "act": act, "detail": detail or None}
+            "act": act, "detail": detail or None, "owner": owner, "since": since, "why": why, "proposal": None}
 
 
-def rollout_needs(rr, args, tasks_dir, path, note, now, standing, memo, warns):
+MERGE_HOLD_ACT = "go ahead or decline the merge"
+
+
+def rollout_needs(rr, gh_bin, tasks_dir, path, note, now, standing, memo, warns, held=False):
     """One live rollout's needs-you items: its gates, its set-asides only a person moves on, and its holds that wait on
-    him (the module docstring's `needs-you`)."""
+    him (the module docstring's `needs-you`), each with its owner, since and why. `gh_bin` None reads no `hold_until`
+    (no gh call), and `held` no gate or set-aside of a parallel rollout (no standing read, no lead-integrate.py, no git
+    for a bare-number `pr:`): both are `waiting`'s held-on read, whose pool never takes those stops (its rule 3)."""
     try:
         linked, _index = rr._scan(path, tasks_dir)
     except OSError as e:
@@ -3418,39 +3748,50 @@ def rollout_needs(rr, args, tasks_dir, path, note, now, standing, memo, warns):
     slug, serial = path.stem, rr._shape(note) == "serial"
     label, root = project_label(rr, note), rr._project_root(note)
     gi = standing.gi
+    stamps = Stamps(rr, path, note, warns)
     out = []
 
     def project(t):
         return project_label(rr, t) if t.get_list("projects") else label
 
     takes_out = None   # rr._engine_reads_take_out, read once a parallel set-aside needs its Human fix
-    for tp, t in sorted(linked, key=lambda e: e[0].stem.lower()):
+    for tp, t in [] if held and not serial else sorted(linked, key=lambda e: e[0].stem.lower()):
         state, at = rr._queue_state(t)
         if state != "set-aside":
             continue
+        name = plain_name(tp.stem, t)
         if at == "gate":
             # approve-gates' own read of the section: with no gate it refuses (`nothing to sign off`), so only he
             # moves the task on, and it is one item, fail closed
             gates = [re.sub(r"^[-*]\s+", "", line.strip())
                      for line in t.section_text(rr.GATE_PENDING_SECTION).split("\n") if line.strip()]
+            since = stamps.aside(tp.stem, t, serial, True)
             if not gates:
                 out.append(needs_you_item("irreversible", "gate", slug, project(t), tp.stem,
                                           f"gate-pending, but its {rr.GATE_PENDING_SECTION} lists no gate",
                                           "sign off gated input", "approve-gates has nothing to sign off: list its "
-                                          "gates there, or hand it back"))
+                                          "gates there, or hand it back", since=since,
+                                          why=why_of("gate-none", task=name)))
             for gate in gates:
                 kind = gi.gate_kind(gate)
                 why = standing.asks(t, path, note, gate) if kind == "spend" else None
                 if kind == "spend" and why is None:
                     continue   # the standing approval signs it: it never needs him
-                out.append(needs_you_item(kind if kind in GATE_KINDS else "irreversible", "gate", slug, project(t),
-                                          tp.stem, gate, "sign off gated input", why))
+                kind = kind if kind in GATE_KINDS else "irreversible"
+                owner, waits = owner_of(gi, "gate", kind, [(kind, gate)])
+                out.append(needs_you_item(kind, "gate", slug, project(t), tp.stem, gate, "sign off gated input", why,
+                                          owner=owner, since=since, why=why_of("gate", task=name, waits=waits)))
             continue
         reason = set_aside_reason(rr, t)
-        kind = "sign-in" if PREFLIGHT_SIGN_IN_RE.match(reason) else "hands-on"
+        pre = PREFLIGHT_SIGN_IN_RE.match(reason)
+        kind = "sign-in" if pre else "hands-on"
+        owner = owner_of(gi, "set-aside", kind)[0]
         if serial:
+            question = rr.needs_human(t)
             out.append(needs_you_item(kind, "set-aside", slug, project(t), tp.stem, reason or f"set aside "
-                                      f"({rr._status(t)})", "hand back or defer", rr.needs_human(t)))
+                                      f"({rr._status(t)})", "hand back or defer", question, owner=owner,
+                                      since=stamps.aside(tp.stem, t, True, False),
+                                      why=aside_why(rr, t, at, name, reason, pre, bool(question))))
             continue
         li = load_li(rr)
         if takes_out is None:
@@ -3463,25 +3804,30 @@ def rollout_needs(rr, args, tasks_dir, path, note, now, standing, memo, warns):
             continue   # the lead's own re-entry: a retry, a cool-down, a seeded revise, an Overtime run, a take-out
         text = reason or fix["detail"] or f"set aside {fix['label']}"
         out.append(needs_you_item(kind, "set-aside", slug, project(t), tp.stem, text, fix["act"],
-                                  fix["detail"] if fix["detail"] != text else None))
+                                  fix["detail"] if fix["detail"] != text else None, owner=owner,
+                                  since=stamps.aside(tp.stem, t, False, False),
+                                  why=aside_why(rr, t, at, name, reason, pre, fix["act"] == "answer the question")))
     if serial:
         return out
     holds = []
-    ro_hold = rr._hold_until(note, root)
-    if ro_hold is not None:
-        holds.append((slug, "rollout", ro_hold))
-    for tp, t in sorted(linked, key=lambda e: e[0].stem.lower()):
-        if rr._queue_state(t)[0] in UNLANDED:
-            h = rr._hold_until(t, root)
-            if h is not None:
-                holds.append((tp.stem, "task", h))
+    if gh_bin is not None:
+        ro_hold = rr._hold_until(note, root)
+        if ro_hold is not None:
+            holds.append((slug, "rollout", ro_hold))
+        for tp, t in sorted(linked, key=lambda e: e[0].stem.lower()):
+            if rr._queue_state(t)[0] in UNLANDED:
+                h = rr._hold_until(t, root)
+                if h is not None:
+                    holds.append((tp.stem, "task", h))
     notes = {tp.stem: t for tp, t in linked}
-    for entry, reason in rr._resolve_holds(args.gh_bin, holds, memo) if holds else []:
+    for entry, reason in rr._resolve_holds(gh_bin, holds, memo) if holds else []:
         if not entry["held"] or entry["waits"] != "you":
             continue
         task = entry["note"] if entry["scope"] == "task" else None
+        name = plain_name(task, notes[task]) if task else rollout_name(rr, slug, note)
         out.append(needs_you_item("hands-on", "hold", slug, project(notes[task]) if task else label, task, reason,
-                                  f"remove or fix hold_until on [[{entry['note']}]]", entry["url"] or entry["error"]))
+                                  f"remove or fix hold_until on [[{entry['note']}]]", entry["url"] or entry["error"],
+                                  why=why_of("hold-until", name=name)))
     record = rr._record_state(slug)
     for hold, task in sorted((record or {}).get("holds", ()), key=lambda h: (str(h[0]), str(h[1]))):
         if hold != "merge":
@@ -3489,12 +3835,144 @@ def rollout_needs(rr, args, tasks_dir, path, note, now, standing, memo, warns):
         t = rr._walk_of(tasks_dir).index.get(str(task).lower())
         pr = rr._pr(t[1]) if t else ""
         out.append(needs_you_item("hands-on", "hold", slug, project(t[1]) if t else label, t[0].stem if t else task,
-                                  "merge hold: awaiting your go-ahead" + (f" ({pr})" if pr else ""),
-                                  "go ahead or decline the merge"))
+                                  "merge hold: awaiting your go-ahead" + (f" ({pr})" if pr else ""), MERGE_HOLD_ACT,
+                                  since=merge_hold_since(rr, stamps.lines(), task),
+                                  why=why_of("hold-merge", task=plain_name(t[0].stem, t[1]) if t else
+                                             plain_name(task, None))))
     item = hand_over_item(rr, path, note, label, now, warns)
     if item is not None:
         out.append(item)
     return out
+
+
+def rollout_items(rr, tasks_dir, live, now, gh_bin, warns, held=False):
+    """Every live rollout's items (rollout_needs), the rollouts in case-folded slug order, through one StandingRead and
+    one gh memo: `needs-you`'s first part, and (`held`, no gh) the pass `waiting`'s held-on read pools from."""
+    standing, memo, items = StandingRead(rr, tasks_dir, now), {}, []
+    for path, note in sorted(live, key=lambda e: e[0].stem.lower()):
+        items += rollout_needs(rr, gh_bin, tasks_dir, path, note, now, standing, memo, warns, held)
+    return items
+
+
+def apply_marks(rr, items, index):
+    """Rule 3 of the owner rule (the module docstring's *The mark*): each item whose home note (its task's note, else
+    its rollout's, through the walk `index`) holds a standing `his` mark for it ((source, rr._pass_mark_key(source,
+    text)), the latest entry deciding) is his, with the mark's proposal. A mark stamped earlier than the item's since
+    (both parsed; a bare date reads as that day's start, local) stands for an earlier stop and is not read; an equal
+    stamp, an unparseable one or a null since keeps it. In place; returns items."""
+    read = {}
+    for item in items:
+        home = None
+        for slug in (item["task"], item["rollout"]):
+            home = index.get(slug.lower()) if slug else None
+            if home is not None:
+                break
+        if home is None:
+            continue
+        key = str(home[0])
+        if key not in read:
+            read[key] = rr._pass_marks(home[1])
+        mark = read[key].get((item["source"], rr._pass_mark_key(item["source"], item["text"])))
+        if mark is None or mark["word"] != "his":
+            continue
+        at, since = rr._parse_ts(mark["at"]), rr._parse_ts(item["since"]) if item["since"] else None
+        if at is not None and since is not None and at < since:
+            continue   # stale: written for a stop that has since cleared and come back
+        item["owner"], item["proposal"] = "his", mark["proposal"]
+    return items
+
+
+def held_reading(rr, tasks_dir, now, holders, serials, legs, tasks, live):
+    """`waiting`'s held-on read (the module docstring's `waiting` *Held*): {case-folded slug of each passed-over row:
+    (held_on, held_since)}. Each holder H in a row's `holders` (listed_chains') gives stops to a pool by the first rule
+    that fits: H working (in `legs` or `tasks`) gives none; a serial chain whose hold reads gives the stops of the rows
+    that hold the place its line names (serial_pool, by the rule the listed chain reads its holders by: the whole cell
+    for one on an engine from before p71-2, legacy_engine with ASIDE_HOLD_PROBE); a parallel rollout gives its merge
+    holds and its hand-over item; anything else none. The stops are the needs-you pass's own (rollout_items with no gh
+    and `held`, so no parallel gate or set-aside is read; marks applied), run once and only when some holder is not
+    working; its WARNs are dropped (`needs-you` prints them). held_on_of reads the pool."""
+    working = {x.casefold() for x in legs} | {x.casefold() for x in tasks}
+    # each passed-over row's holders, and whether it reads them by the rule before p71-2 (chain_hold's engineStamp)
+    passed = [(slug, held, legacy_engine(rr._scalar(chain.note.get("engine_snapshot")) or None, ASIDE_HOLD_PROBE,
+                                         "p71-2") is not None)
+              for _k, slug, held, _restart, _ctx, chain in holders if held]
+    out = {slug.casefold(): ("system", None) for slug, _held, _old in passed}
+    if all(h.casefold() in working for _slug, held, _old in passed for h in held):
+        return out
+    items = apply_marks(rr, rollout_items(rr, tasks_dir, live, now, None, [], held=True), rr._walk_of(tasks_dir).index)
+    by_serial = {x["slug"].casefold(): x for x in serials}
+    for slug, held, old in passed:
+        pool = []
+        for h, line in held.items():
+            k = h.casefold()
+            if k in working:
+                continue
+            if k in by_serial:
+                pool += serial_pool(rr, tasks_dir, now, by_serial[k], line, items, old)
+                continue
+            pool += [(i["owner"], i["since"]) for i in items if (i["rollout"] or "").casefold() == k and
+                     (i["source"] == "hand-over" or (i["source"] == "hold" and i["act"] == MERGE_HOLD_ACT))]
+        out[slug.casefold()] = held_on_of(rr, pool)
+    return out
+
+
+def serial_pool(rr, tasks_dir, now, s, line, items, old=False):
+    """A serial holder's pool [(owner, since)] for one passed-over row: the place its `line` names (HELD_TOKEN_RE), the
+    rows of `s` (serial_notes' entry) whose `holds` list it (both sides through SC.parse_token), and each row of `s`
+    one of those waits on (its `waits`, followed with a seen set); then their `gate` and `set-aside` items, and the
+    standing named-wait line (leg_aside: `set aside [[row]] (open)`, read as the system's) of each such row `waits`
+    still names. `old` (the listed chain runs an engine from before p71-2, so it reads each row of `s` by its whole
+    cell, serial_waits' old_cells): a row holds the place when its `holds` or its whole cell (`surfaces`) lists it, so
+    a set-aside row that holds nothing now still holds what that reader reads. None for an unreadable chain, a line
+    that names no token, or a token no row holds."""
+    m = HELD_TOKEN_RE.match(line)
+    if m is None or not s.get("rows"):
+        return []
+    try:
+        tok = SC.parse_token(m.group(1))
+    except ValueError:
+        return []
+
+    def holds(r):
+        for x in [*(r.get("holds") or ()), *((r.get("surfaces") or ()) if old else ())]:
+            try:
+                if SC.parse_token(x) == tok:
+                    return True
+            except ValueError:
+                continue
+        return False
+
+    mine = {r["slug"].casefold() for r in s["rows"]}
+    rows = {r["slug"].casefold() for r in s["rows"] if holds(r)}
+    todo = list(rows)
+    while todo:
+        cur = todo.pop()
+        for w in s.get("waits") or ():
+            on = (w.get("on") or "").casefold()
+            if (w.get("row") or "").casefold() == cur and on in mine and on not in rows:
+                rows.add(on)
+                todo.append(on)
+    k = s["slug"].casefold()
+    pool = [(i["owner"], i["since"]) for i in items if (i["rollout"] or "").casefold() == k and
+            i["source"] in ("gate", "set-aside") and (i["task"] or "").casefold() in rows]
+    named = rows & {(w.get("row") or "").casefold() for w in s.get("waits") or ()}
+    if named:
+        _ctx, chain, _read, _why = chain_read_of(rr, tasks_dir / f"{s['slug']}.md", tasks_dir, now)
+        for r in chain.rows if chain is not None else ():
+            if r.slug.casefold() in named and r.note is not None:
+                since = leg_aside(rr, chain.log, r.slug, rr._status(r.note))
+                if since:
+                    pool.append(("system", since))
+    return pool
+
+
+def held_on_of(rr, pool):
+    """(held_on, held_since) of a pool [(owner, since)]: `him` when any stop is his, else `system`; held_since the
+    earliest readable since among the stops that decide it (the his stops when `him`, else all), else None."""
+    his = [since for owner, since in pool if owner == "his"]
+    read = sorted((ts, x) for ts, x in ((rr._parse_ts(x), x) for x in (his if his else [x for _o, x in pool]) if x)
+                  if ts is not None)
+    return ("him" if his else "system"), (read[0][1] if read else None)
 
 
 def hand_over_item(rr, path, note, label, now, warns):
@@ -3515,7 +3993,8 @@ def hand_over_item(rr, path, note, label, now, warns):
     return needs_you_item("hands-on", "hand-over", path.stem, label, None,
                           f"lead handed over at {stamp} ({ho['cause'] if ho is not None else 'its cause unlogged'}): "
                           "no fresh lead yet",
-                          f"start a fresh lead in a new session: /thread:execute [[{path.stem}]]{gated}", detail)
+                          f"start a fresh lead in a new session: /thread:execute [[{path.stem}]]{gated}", detail,
+                          since=stamp_z(rr, t0), why=why_of("hand-over", rollout=rollout_name(rr, path.stem, note)))
 
 
 def taken_out_next(rr, note):
@@ -3533,8 +4012,12 @@ def take_out_item(rr, walk, path, note):
     parts = [f"[[{h['rollout']}]]" + (f" at {h['stage']}" if h["stage"] else "") + f": {h['diagnosis']}"
              for h in history]
     text = f"taken out {times} times: " + ("; ".join(parts) if parts else "no take-out recorded in taken_out_of")
+    ats = [ts for ts in (rr._parse_ts(h["at"]) for h in history if h["at"]) if ts is not None]
     return needs_you_item("hands-on", "take-out", history[-1]["rollout"] if history else None, project_label(rr, note),
-                          path.stem, text, TAKE_OUT_ACT, rr._take_out_recommendation(history))
+                          path.stem, text, TAKE_OUT_ACT, rr._take_out_recommendation(history),
+                          since=stamp_z(rr, max(ats)) if ats else None,
+                          why=why_of("take-out", task=plain_name(path.stem, note),
+                                     times=f"{times} times" if str(times).isdigit() else "more than once"))
 
 
 def unsigned_hold_of(rr, gi, note):
@@ -3546,26 +4029,37 @@ def unsigned_hold_of(rr, gi, note):
 
 def left_out_item(rr, gi, walk, path, note, entries):
     """His row for a task schedule left out (p48-1, p56-3): the first state of the module docstring's left-out rule that
-    holds, read from its own record and, for a dependant's gate line, the record of the row it names."""
+    holds, read from its own record and, for a dependant's gate line, the record of the row it names. Its since is the
+    earliest dated entry (gated_inputs.py's entry_date), a bare date."""
     slug, label = path.stem, project_label(rr, note)
     latest = re.sub(r"^(?:[-*+]|\d+[.)])\s+", "", entries[-1])
+    dates = sorted(d for d in (gi.entry_date(e) for e in entries) if d)
+    name, since = plain_name(slug, note), dates[0] if dates else None
     hold = unsigned_hold_of(rr, gi, note)
     if hold:
+        owner, waits = owner_of(gi, "left-out", hold[0]["kind"], [(r["kind"], r["gate"]) for r in hold])
         return needs_you_item(hold[0]["kind"], "left-out", None, label, slug, gi.gate_line(slug, [r["gate"] for r in hold]),
-                              f"approve the gate: /thread:schedule --tasks {slug} asks it")
+                              f"approve the gate: /thread:schedule --tasks {slug} asks it", owner=owner, since=since,
+                              why=why_of("left-out-gate", task=name, waits=waits))
     row = gi.dependant_row(latest)
     if row is not None:
         entry = walk.index.get(row.lower())
         row_hold = unsigned_hold_of(rr, gi, entry[1]) if entry is not None else []
         if row_hold:
+            owner, waits = owner_of(gi, "left-out", row_hold[0]["kind"], [(r["kind"], r["gate"]) for r in row_hold])
             return needs_you_item(row_hold[0]["kind"], "left-out", None, label, slug, latest,
                                   f"approve [[{row}]]'s gate: /thread:schedule --tasks {row} asks it; then /thread:orient "
-                                  "--steer")
+                                  "--steer", owner=owner, since=since,
+                                  why=why_of("left-out-row", task=name, row=plain_name(row, entry[1]), waits=waits))
+    sign_in = dict(owner="his", since=since, why=why_of("left-out-sign-in", task=name))
     if row is not None or gi.read_gate_line(latest) is not None:
         if "sign in to" in latest:
-            return needs_you_item("sign-in", "left-out", None, label, slug, latest, "sign in, then /thread:orient --steer")
-        return needs_you_item("hands-on", "left-out", None, label, slug, latest, "/thread:orient --steer")
-    return needs_you_item("sign-in", "left-out", None, label, slug, latest, "sign in, then /thread:orient --steer")
+            return needs_you_item("sign-in", "left-out", None, label, slug, latest, "sign in, then /thread:orient --steer",
+                                  **sign_in)
+        return needs_you_item("hands-on", "left-out", None, label, slug, latest, "/thread:orient --steer", since=since,
+                              why=why_of("left-out-steer", task=name))
+    return needs_you_item("sign-in", "left-out", None, label, slug, latest, "sign in, then /thread:orient --steer",
+                          **sign_in)
 
 
 def cmd_needs_you(args, rr) -> int:
@@ -3574,12 +4068,11 @@ def cmd_needs_you(args, rr) -> int:
     if not tasks_dir.is_dir():
         die(f"tasks dir {tasks_dir} not found")
     now = now_of(args)
-    warns, items, memo = [], [], {}
-    standing = StandingRead(rr, tasks_dir, now)
+    warns = []
     live = [(p, n) for p, n, _w in rollout_notes(rr, tasks_dir, archive=False) if rr._status(n) not in CLOSED]
-    for path, note in sorted(live, key=lambda e: e[0].stem.lower()):
-        items += rollout_needs(rr, args, tasks_dir, path, note, now, standing, memo, warns)
+    items = rollout_items(rr, tasks_dir, live, now, args.gh_bin, warns)
     items += hold_cycle_items(rr, tasks_dir, live, now, warns)
+    gi = rr._gated()
     walk, taken = rr._walk_of(tasks_dir), []
     for path, e in sorted(walk.errors, key=lambda x: x[0].stem.lower()):
         if path.parent == tasks_dir:   # a rollout note (rollout_notes skips it) or a left-out row, either way unread
@@ -3592,7 +4085,7 @@ def cmd_needs_you(args, rr) -> int:
             continue
         entries = rr._log_entries(note.section_text(LEFT_OUT_SECTION))
         if entries:
-            items.append(left_out_item(rr, standing.gi, walk, path, note, entries))
+            items.append(left_out_item(rr, gi, walk, path, note, entries))
         if taken_out_next(rr, note) not in (None, rr.TAKEN_OUT_REWRITE):   # the Pickup sweep's and backlog-orient's
             taken.append(take_out_item(rr, walk, path, note))
     items += taken
@@ -3603,14 +4096,21 @@ def cmd_needs_you(args, rr) -> int:
         detail = (f"python3 -B {q(str(RR_SRC))} felt-check --task {q(row['slug'])} --tasks-dir "
                   f"{q(os.path.abspath(str(tasks_dir)))} --passed|--failed \"<what you saw>\"")
         note = walk.index.get(row["slug"].lower())
+        st = rr._felt_state(note[1]) if note and row["state"] == "open" else None
         items.append(needs_you_item("hands-on", "felt-check", row["rollout"] or None,
                                     project_label(rr, note[1]) if note else "no project", row["slug"], row["text"], FELT_ACT,
-                                    detail))
+                                    detail, owner=owner_of(None, "felt-check", "hands-on")[0],
+                                    since=stamp_z(rr, st["stamp"]) if st else None,
+                                    why=why_of("felt-open" if row["state"] == "open" else "felt-again",
+                                               task=plain_name(row["slug"], note[1] if note else None))))
     items += merge_setting_items(rr, walk, tasks_dir, {p.stem.casefold() for p, _n in live})
+    apply_marks(rr, items, walk.index)
+    his = sum(i["owner"] == "his" for i in items)
     warns = list(dict.fromkeys(warns))
     for w in warns:
         print(w, file=sys.stderr)
-    print(json.dumps({"count": len(items), "items": items, "warns": warns}, ensure_ascii=False))
+    print(json.dumps({"count": len(items), "his": his, "clearing": len(items) - his, "items": items, "warns": warns},
+                     ensure_ascii=False))
     return 0
 
 
@@ -3694,9 +4194,12 @@ def hold_cycle_items(rr, tasks_dir, live, now, warns):
             f"break the hold cycle by hand ({', '.join(f'[[{x}]]' for x in old)} {'runs' if len(old) == 1 else 'run'} "
             "an engine from before p71-1, whose /thread:repair has no hold-cycle branch): run each defer in its "
             "detail, from the engine root it names, then its /thread:schedule line, which schedules them as one chain")
+        rn = rr._walk_of(tasks_dir).index.get(row.lower())
         out.append(needs_you_item("hands-on", "hold-cycle", lm, project_label(rr, note) if note is not None else
                                   "no project", row, "hold cycle: " + "; ".join(words) + ": no wait ends it", act,
-                                  "\n".join(words + cycle_defers(rr, tasks_dir, c, stamps, now))))
+                                  "\n".join(words + cycle_defers(rr, tasks_dir, c, stamps, now)),
+                                  why=why_of("hold-cycle", task=plain_name(row, rn[1] if rn else None),
+                                             n=len(c["chains"]))))
     return out
 
 
@@ -3726,7 +4229,10 @@ def merge_setting_items(rr, walk, tasks_dir, live):
             act = (f"restore or dismiss with /thread:repair [[{ro}]]" if ro and ro.casefold() in live
                    else MERGE_SETTING_ACT)
             out.append(needs_you_item("hands-on", "merge-setting", ro or None, project_label(rr, note), path.stem,
-                                      f"merge setting changed for you: {v['change']}", act, "\n".join(lines)))
+                                      f"merge setting changed for you: {v['change']}", act, "\n".join(lines),
+                                      owner=owner_of(None, "merge-setting", "hands-on")[0],
+                                      since=stamp_z(rr, row["stamp"]),
+                                      why=why_of("merge-setting", task=plain_name(path.stem, note))))
     return out
 
 
