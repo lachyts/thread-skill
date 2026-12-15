@@ -582,8 +582,10 @@ class Vault:
 
     def path_arg(self, arg):
         """The vault-relative path an argument containing a `/` names, or None for a name. A path with no `.md` that
-        names no file resolves as a path-qualified wikilink does (`Work/Tasks/x`, any case), so the task column of a
-        `read` slot row (a link's own target) can be passed back as it is."""
+        names no file resolves as a path-qualified wikilink does (`Work/Tasks/x` or its folder-boundary suffix
+        `Tasks/x`, any case, an exact-case note first), so the task column of a `read` slot row (a link's own target)
+        can be passed back as it is; one that names two notes is refused. A path whose vault-relative form is one
+        segment (`./x`, `<vault>/x`, `Foo/../x`) is looked up only at the vault's top, never as a bare name."""
         if "/" not in arg and os.sep not in arg:
             return None
         raw = os.path.expanduser(arg)
@@ -593,7 +595,14 @@ class Vault:
         rel = os.path.relpath(full, self.root)
         if os.path.isfile(full):
             return rel
-        linked = [] if arg.lower().endswith(".md") else self.targets(rel.replace(os.sep, "/"))
+        t = rel.replace(os.sep, "/")
+        if arg.lower().endswith(".md"):
+            linked = []
+        elif "/" in t:
+            linked = self.targets(t)
+        else:  # targets would read one segment as a bare name, anywhere in the vault
+            top = self.index()[1].get(t.lower())
+            linked = [top] if top else []
         if not linked:
             raise Refused("no note at %s" % arg)
         if len(linked) > 1:

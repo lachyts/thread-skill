@@ -501,13 +501,20 @@ test('links resolve as Obsidian resolves them: path-qualified, .md, other case â
 test('a path link with no note at its full vault path resolves by its path suffix, at a folder boundary', () => {
   const dir = vault({
     [`${T}/pt.md`]: task('tags: [task]\nstatus: open\nnext_action: Go'),
+    // A different-case copy, walked first: the exact-case note wins, as in Obsidian.
+    ['Other/tasks/pt.md']: task('tags: [task]\nstatus: open\nnext_action: Wrong case'),
     [`${P}/Partial.md`]: task('tags: [project]\nnext_task: "[[Tasks/pt]]"'),
     [`${P}/Cut.md`]: task('tags: [project]\nnext_task: "[[asks/pt]]"'),
   })
-  assert.deepEqual(ok(dir, ['read', 'Partial', 'Cut']).map((r) => r.slice(1, 4)),
-    [['Partial', 'live', 'Tasks/pt'], ['Cut', 'dead:asks/pt missing', 'asks/pt']])
-  // The slot row's task column passes back to mend as it is.
+  assert.deepEqual(ok(dir, ['read', 'Partial', 'Cut']).map((r) => [r[1], r[2], r[3], r[4] ?? '']),
+    [['Partial', 'live', 'Tasks/pt', 'Go'], ['Cut', 'dead:asks/pt missing', 'asks/pt', '']])
+  // The slot row's task column passes back to mend as it is; a one-segment path is never a bare name.
   assert.deepEqual(ok(dir, ['mend', 'Tasks/pt']), [['mend', 'pt', 'parses']])
+  refused(dir, ['mend', './pt'], /no note at \.\/pt\n/)
+  // A second note under a Tasks folder: the suffix names two notes, and the path is refused.
+  fs.mkdirSync(path.join(dir, 'Spare', 'Tasks'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'Spare', 'Tasks', 'pt.md'), task('tags: [task]\nstatus: open'))
+  refused(dir, ['mend', 'Tasks/pt'], /Tasks\/pt names 2 notes: Spare\/Tasks\/pt\.md, Work\/Tasks\/pt\.md\n/)
 })
 
 test('mixed line endings: each line keeps its own, and no key is ever duplicated', () => {
