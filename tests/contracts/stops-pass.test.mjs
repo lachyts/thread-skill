@@ -5,13 +5,10 @@
 //       leg.py `wait-on`; no other script, and no other verb of theirs in a code span;
 //   s2  stops.md names none of the ways to reach him or to undo: PushNotification, ntfy, message_companion,
 //       AskUserQuestion, show_board, create_thread, relay_session, hands_steps, --unsign, --withdraw, --overturn;
-//   s3  STOPS_UNDO's keys are the `cleared` act enum less `began`, each leaf starts with one of the five prefixes, and
-//       `signed` holds a `run` leaf and an `integration` leaf, the latter `none: signed at Integration`;
-//   s4  _sign_ruling calls _upkeep_refusal( once, cannot_undo( and live_publish_systems(; _upkeep_refusal keeps
-//       gi.hits(g, gi.IRREVERSIBLE_THINGS);
+//   s3  STOPS_UNDO's keys are the `cleared` act enum less `began` (each undo's prefix and the two `signed` leaves are
+//       read from the lines the acts write: tests/stops-pass.test.sh's closing sweep and T11);
 //   s5  --unsign's checks, by source offset in _sign_unsign: the repeat read, the signature, the route, the held
 //       reading, then gates_signed (the spent line);
-//   s6  _ruling_quoted names "decided for you" once;
 //   s7  stops.md's inline Decided-for-you sentence, its parallel-cells sentence, S4's held-by-its-own-act sentence and
 //       S2's `of: overturned` sentence;
 //   s8  S4's five rules, in order, each with its writer;
@@ -21,7 +18,8 @@
 //   s12 ADR 0090's p71-4 section, its three Decided for you items and its three dated amendments;
 //   s13 ADR 0075's and ADR 0071's dated lines;
 //   s14 lockstep: the helper's refused sources equal OWNER_SOURCES, its refused kinds OWNER_KINDS plus spend.
-// One pure check(files) returns the sorted failed rules: the real tree gives [], and each control mutates one string in
+// No s4 or s6: the fence classes sign-ruling refuses and the Decided-for-you refusals are run, one refusal per class,
+// by tests/stops-pass.test.sh's T2. One pure check(files) returns the sorted failed rules: the real tree gives [], and each control mutates one string in
 // memory and must fail exactly its rule. Reads files only.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -39,15 +37,13 @@ const PATHS = {
   adr0075: 'docs/adr/0075-a-rollout-waits-and-never-notifies.md',
   adr0071: 'docs/adr/0071-the-backlog-orient-runs-without-him.md',
 }
-const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's2', 's3', 's4', 's5', 's6', 's7', 's8', 's9']
+const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's2', 's3', 's5', 's7', 's8', 's9']
 
 const ALLOWED = new Set(['unfinished-rollout.py stops', 'engine-snapshot.py resolve', 'reconcile-rollout.py stops-record',
   'reconcile-rollout.py sign-ruling', 'reconcile-rollout.py defer', 'reconcile-rollout.py record-answer',
   'reconcile-rollout.py hand-back', 'leg.py wait-on'])
 const FORBIDDEN = ['PushNotification', 'ntfy', 'message_companion', 'AskUserQuestion', 'show_board', 'create_thread',
   'relay_session', 'hands_steps', '--unsign', '--withdraw', '--overturn']
-const PREFIXES = ['python3 -B {rr} sign-ruling --task ', 'python3 -B {rr} stops-record --overturn ',
-  'python3 -B {leg} wait-on --rollout ', '/thread:schedule --tasks ', 'none: ']
 
 // A top-level Python def's body: from its `def name(` line to the next column-0 line that is not blank or a comment.
 function body(src, name) {
@@ -63,21 +59,16 @@ function tuple(src, name) {
   const m = (src ?? '').match(new RegExp(`^${name} = \\(([^)]*)\\)`, 'm'))
   return m ? [...m[1].matchAll(/"([^"]*)"/g)].map((x) => x[1]) : null
 }
-// STOPS_UNDO's leaves: {act: first literal} or {act: {route: first literal}}, read from the dict's source lines.
-function undoTable(src) {
+// STOPS_UNDO's acts: its top-level keys, read from the dict's source lines, or null.
+function undoActs(src) {
   const lines = (src ?? '').split('\n')
   const i = lines.findIndex((l) => l.startsWith('STOPS_UNDO = {'))
   if (i < 0) return null
-  const out = {}
-  let nest = null
+  const out = []
   for (const l of lines.slice(i + 1)) {
     if (l.startsWith('}')) break
-    let m = l.match(/^ {4}"([a-z-]+)": \{/)
-    if (m) { nest = out[m[1]] = {}; continue }
-    m = l.match(/^ {4}"([a-z-]+)": "([^"]*)/)
-    if (m) { out[m[1]] = m[2]; nest = null; continue }
-    m = l.match(/^ {8}"([a-z-]+)": "([^"]*)/)
-    if (m && nest) nest[m[1]] = m[2]
+    const m = l.match(/^ {4}"([a-z-]+)": /)
+    if (m) out.push(m[1])
   }
   return out
 }
@@ -107,35 +98,15 @@ function check(F) {
 
   // s3
   const acts = tuple(F.record, 'CLEARED_ACTS')
-  const table = undoTable(F.rr)
-  if (!acts || !table) out.add('s3')
-  else {
-    const keys = Object.keys(table).sort()
-    if (JSON.stringify(keys) !== JSON.stringify(acts.filter((a) => a !== 'began').sort())) out.add('s3')
-    const leaves = Object.values(table).flatMap((v) => (typeof v === 'string' ? [v] : Object.values(v)))
-    for (const v of leaves) if (PREFIXES.filter((p) => v.startsWith(p)).length !== 1) out.add('s3')
-    const signed = table.signed
-    if (typeof signed !== 'object' || JSON.stringify(Object.keys(signed).sort()) !== '["integration","run"]' ||
-      !signed.integration.startsWith('none: signed at Integration')) out.add('s3')
-  }
-
-  // s4
-  const sign = body(F.rr, '_sign_ruling')
-  const fence = body(F.rr, '_upkeep_refusal')
-  if (sign == null || sign.split('_upkeep_refusal(').length !== 2 || !sign.includes('cannot_undo(') ||
-    !sign.includes('live_publish_systems(') || fence == null || !fence.includes('gi.hits(g, gi.IRREVERSIBLE_THINGS)')) {
-    out.add('s4')
-  }
+  const undo = undoActs(F.rr)
+  if (!acts || !undo ||
+    JSON.stringify([...undo].sort()) !== JSON.stringify(acts.filter((a) => a !== 'began').sort())) out.add('s3')
 
   // s5
   const un = body(F.rr, '_sign_unsign')
   const at = ['_stops_repeat(', 'nothing the Stops pass signed on', 'was signed at Integration', 'U.held_of(',
     'signature is spent'].map((x) => (un ?? '').indexOf(x))
   if (at.some((x) => x < 0) || at.some((x, k) => k > 0 && x <= at[k - 1])) out.add('s5')
-
-  // s6
-  const rq = body(F.rr, '_ruling_quoted')
-  if (rq == null || rq.split('"decided for you"').length !== 2) out.add('s6')
 
   // s7
   has('s7', stops, [
@@ -237,7 +208,7 @@ function exchange(k, a, b) {
 }
 const only = (files, rules, why) => assert.deepEqual(check(files), rules, why)
 
-test('the real tree keeps every rule (s1-s14)', () => {
+test('the real tree keeps every rule', () => {
   assert.deepEqual(check(REAL), [])
 })
 
@@ -247,17 +218,13 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
   const held = unsign.slice(unsign.indexOf('    # (3) the held reading'), unsign.indexOf('    # (4) the key'))
   const spent = unsign.slice(unsign.indexOf('    # (4) the key'), unsign.indexOf('    acts = '))
   const controls = [
-    ['s1', 'another verb run', swap('stops', '`stops-record --act his --key <key> --home <row> --why',
-      '`approve-gates --tasks <row>` then `stops-record --act his --key <key> --home <row> --why')],
+    ['s1', 'another verb run', swap('stops', '`stops-record --act left --key <key> --home <home> --held`',
+      '`approve-gates --tasks <home>` then `stops-record --act left --key <key> --home <home> --held`')],
     ['s1', 'another script', swap('stops', 'engine-snapshot.py resolve --rollout <the stop', 'engine-snapshot.py guard --rollout <the stop')],
     ['s2', 'a notification', swap('stops', 'asks nothing. Chorus', 'asks nothing, and sends a PushNotification. Chorus')],
-    ['s3', 'a prefix changed', swap('rr', '"his": "python3 -B {rr} stops-record --overturn his', '"his": "python3 {rr} stops-record --overturn his')],
-    ['s3', 'the Integration leaf run', swap('rr', '"integration": "none: signed at Integration', '"integration": "none: at Integration')],
-    ['s4', "Upkeep's fence dropped", swap('rr', '        why = _upkeep_refusal(note, pending, gi)', '        why = None')],
-    ['s4', 'the irreversible words dropped', swap('rr', 'hit = gi.hits(g, gi.IRREVERSIBLE_THINGS)', 'hit = []')],
+    ['s3', 'an act with no undo', swap('rr', '    "left": "none: nothing was changed",\n', '')],
     ['s5', 'route and held swapped', { ...REAL, rr: REAL.rr.replace(route + held, held + route) }],
     ['s5', 'held and gates_signed swapped', { ...REAL, rr: REAL.rr.replace(held + spent, spent + held) }],
-    ['s6', 'the heading rule dropped', swap('rr', 'ok = heading is None or "decided for you" not in heading.casefold()', 'ok = True')],
     ['s7', 'the parallel cells sentence', swap('stops', '**Parallel cells.** In a parallel rollout the pass clears only by rule 3', '**Parallel cells.** In a parallel rollout the pass clears by any rule')],
     ['s7', "S2's overturned sentence", swap('stops', 'and the pass never runs the undo', 'and the pass may run the undo')],
     ['s8', 'rules 2 and 3 swapped', exchange('stops', '2. **It waits on other work.**', '3. **A ruling of his already answers it.**')],
