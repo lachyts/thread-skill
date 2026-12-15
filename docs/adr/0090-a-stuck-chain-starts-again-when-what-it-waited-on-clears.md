@@ -169,13 +169,19 @@ and a row that holds its cell by the ordinary rule reads `holdsWhy` null.
 plain set-aside reverts what it can (best effort, never exit 3: `--revert` stays the strict, must-revert form). A
 commit already on `<d>`, a dirty path, a revert that conflicts, a scratch worktree that cannot be added, a revert
 commit that fails, a gate set-aside (it reverts nothing) or a `leg_base` top with no `chain_copies:` pair is kept, with a
-`Leg <n> kept <sha> in <top>: <why>` line; a failed revert leaves the checkout as it was. `leg_standing` then names each
-standing kept commit's files and the row's in-place places (vault, `ext:`, a `repo:` token under no Chain copy's
-primary), or no places when the Leg passes `--nothing-stands` or the set-aside is a gate at the row's first claim (gates
-come before any write). With no window the carry rule holds: nobody worked the row, so what it held, it holds (a row
+`Leg <n> kept <sha> in <top>: <why>` line; a failed revert leaves the checkout as it was. Work no `Task:` trailer
+names stands too, with or without `--revert`: a commit of the copy's own line with no `Task:` line (the ones `change`
+WARNs about, not yet on `<d>`) is kept, `no Task: line`, never reverted, and uncommitted work is never discarded: each
+`leg_base` top's dirty paths (`git status --porcelain`, tracked and untracked) are left as they are and stand. A Chain
+copy holds only its chain's work, so every dirty path in it reads as the row's. `leg_standing` then names each
+standing kept commit's files, those uncommitted paths, and the row's in-place places (vault, `ext:`, a `repo:` token
+under no Chain copy's primary), or none of the in-place places when the Leg passes `--nothing-stands` (it made no
+vault, `ext:` or in-place edit, or undid each one) or the set-aside is a gate at the row's first claim (gates come
+before any write). A status git cannot read, or uncommitted paths in a top with no pair, is the `cell` sentinel. With no window the carry rule holds: nobody worked the row, so what it held, it holds (a row
 never begun is stamped `[]`; an older engine's row is stamped with rule 2, 3 or 4's reading). A fresh claim removes
 `leg_standing` and keeps `leg_kept`; a claim of a row set aside before prints `reentry` and `kept`, and the Leg re-reads
-the files before any write (legs.md § The task loop). `land` drops a kept commit that reached `<d>` from both keys.
+the files before any write (legs.md § The task loop). `land` drops a kept commit that reached `<d>` from both keys,
+and keeps the paths still uncommitted in the row's copies.
 
 **d3. Only an owned row is mid-task.** A stuck chain widens to its whole claim only for a row in progress under a
 valued `owner:` (a Leg's, a person's). A row handed back or signed by `approve-gates`, not yet claimed, holds its cell as

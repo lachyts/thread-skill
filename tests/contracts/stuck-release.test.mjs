@@ -26,7 +26,8 @@
 //             the serial template's legend
 //   p71-2     a set-aside row holds only what of its work still stands (ADR 0090 § p71-2): CONTEXT.md's sentence after
 //             **Unfinished rollout**'s, ADR 0060's p71-2 amendment line, ADR 0090's `## p71-2` section, status § 5's
-//             `holds`, legs.md's `--nothing-stands` and re-entry sentences, and unfinished-rollout.py's legacy sentence
+//             `holds` and its `Released … less the held files`, legs.md's `--nothing-stands` and re-entry sentences,
+//             and unfinished-rollout.py's legacy sentence
 // check() returns named failures, so the real text and each control run through identical logic. Reads files only.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -160,7 +161,8 @@ function check(f) {
     !a60.includes('*(Amended by ADR 0090, 2026-12-15, p71-2: decision 2 is narrowed per row') ||
     !/^## p71-2: /m.test(f.adr90) ||
     !s5.includes('`holds <holds|nothing> (<holdsWhy>)`') ||
-    !collapse(f.legs).includes('Pass `--nothing-stands` when the task made no vault or `ext:` edit, or undid each one') ||
+    !s5.includes('ending `, less the held files` when a `held` place lies inside a released one') ||
+    !collapse(f.legs).includes('Pass `--nothing-stands` when the task made no vault, `ext:` or in-place edit (a place outside its Chain copies), or undid each one') ||
     !collapse(f.legs).includes('`git diff --quiet HEAD refs/heads/<d> -- <those paths>` shows the copy holds `<d>`\'s text of them') ||
     !collapse(f.ur).includes('a resuming chain stamped with an engine snapshot from before p71-2 (its snapshot\'s unfinished-rollout.py lacks the text `byCell`, ASIDE_HOLD_PROBE) reads every chain\'s set-aside rows by their whole cells'))
   return fails
@@ -278,6 +280,7 @@ test('control: a doc without its p71-2 piece fails p71-2 (ADR 0090 § p71-2)', (
   only('adr60', '2026-12-15, p71-2: decision 2', '2026-12-15: decision 2', 'p71-2')
   only('adr90', '## p71-2: ', '## Later: ', 'p71-2')
   only('status', '`holds <holds|nothing> (<holdsWhy>)`', '`holds <holds>`', 'p71-2')
+  only('status', ', less the held files', '', 'p71-2')
   only('legs', 'Pass `--nothing-stands` when', 'Pass nothing when', 'p71-2')
   only('legs', '`git diff --quiet HEAD refs/heads/<d> -- <those paths>`', '`git status`', 'p71-2')
   only('ur', 'reads every chain\'s set-aside rows by their whole cells', 'reads every chain', 'p71-2')

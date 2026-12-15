@@ -158,6 +158,7 @@ COPIES="[\"$R -> $TMP/chains/h3w\"]" mkc h3w "w1~open~repo:$R//dir/f.py"
 hold h3a
 ok "$(q '[d["held"], d["rows"][0]["holds"], d["rows"][0]["holdsWhy"]]')" \
   "[['repo:$R//dir/f.py'], ['repo:$R//dir/f.py'], 'set aside, standing work']" "H3: the row holds its standing file alone"
+ok "$(q 'd["released"]')" "['repo:$R//dir/']" "H3: … and released names its folder whole (the claim less held, by exact token): status § 5 prints it less the held files"
 waiting
 ok "$(row h3b)|$(row h3g)" "h3a|None" "H3: a smoke row on the standing file yields to it (Y); one on another file of the folder does not"
 ok "$(row h3w)" "None" "H3: writer control: a copied writer of the file is no begin wait (they meet at claim, by rank)"

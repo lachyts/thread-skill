@@ -639,7 +639,8 @@ sone() {
   CWD="$R" leg copies; CWD="$C1" leg begin --cwd "$C1"; ok "$rc" 0 "$1: begin"; export CWD="$C1"
 }
 
-# ---- S1: the writer, five rows: on master, reverted, a conflict, a dirty path, a gate ----
+# ---- S1: the writer, five rows: on master, reverted, a conflict, a dirty path, a gate; then two more in a second chain
+# (a Leg takes five fresh claims), work no trailer names: a commit with no Task: line, a file never committed ----
 sone s1 s1a s1b s1c s1d s1e
 leg claim --task s1a; tcommit "$C1" s1a s1a.txt a; sa=$(git -C "$C1" rev-parse HEAD); git -C "$R" merge -q --ff-only "$sa"
 leg set-aside --task s1a --reason r
@@ -652,11 +653,11 @@ ok "$rc|$(q 'len(d["reverted"])')|$(fm s1b leg_standing)|$(fm s1b leg_kept)|$(te
   "S1: one trailered commit is reverted: nothing stands, nothing kept, the file back to its base"
 ok "$(kh s1b)" "[]|set aside, nothing standing" "S1: … and the row holds nothing"
 leg claim --task s1c; tcommit "$C1" s1c s1c.txt c1; sc=$(git -C "$C1" rev-parse HEAD); pcommit "$C1" s1c.txt c2 "a later edit"
-c0=$(cstate "$C1")
+sp=$(git -C "$C1" rev-parse HEAD); c0=$(cstate "$C1")
 leg set-aside --task s1c --reason r
 ok "$rc|$(q 'd["kept"]')|$(fm s1c leg_kept)|$(fm s1c leg_standing)" \
-  "0|[{'sha': '$sc', 'top': '$C1', 'why': 'its revert conflicts'}]|[\"$C1@$sc\"]|[\"repo:$R//s1c.txt\"]" \
-  "S1: a revert that conflicts is kept, and its file stands"
+  "0|[{'sha': '$sc', 'top': '$C1', 'why': 'its revert conflicts'}, {'sha': '$sp', 'top': '$C1', 'why': 'no Task: line'}]|[\"$C1@$sc\", \"$C1@$sp\"]|[\"repo:$R//s1c.txt\"]" \
+  "S1: a revert that conflicts is kept beside the later edit, and their file stands"
 ok "$(cstate "$C1")|$(logn "kept $sc in $C1: its revert conflicts")" "$c0|1" "S1: … the copy's HEAD and status unchanged, and its kept line"
 ok "$(kh s1c)" "['repo:$R//s1c.txt']|set aside, standing work" "S1: … the row holds that file alone"
 leg claim --task s1d; tcommit "$C1" s1d s1d.txt d1; sd=$(git -C "$C1" rev-parse HEAD); echo dirty >> "$C1/s1d.txt"
@@ -669,21 +670,39 @@ leg set-aside --task s1e --kind gate --gate "Spend: 1 USD on the API" --reason g
 ok "$rc|$(q 'd["kept"][0]["why"]')|$(fm s1e leg_standing)|$(test -f "$C1/s1e.txt"; echo $?)" \
   "0|a gate set-aside reverts nothing|[\"repo:$R//s1e.txt\"]|0" "S1: a gate set-aside reverts nothing, and its path stands"
 unset CWD
+sone s1n s1g s1f
+leg claim --task s1g; pcommit "$C1" s1g.txt g "no trailer"; sg=$(git -C "$C1" rev-parse HEAD); c0=$(cstate "$C1")
+leg set-aside --task s1g --reason r
+ok "$rc|$(q '[d["reverted"], d["kept"]]')|$(fm s1g leg_kept)|$(fm s1g leg_standing)|$(cstate "$C1")" \
+  "0|[[], [{'sha': '$sg', 'top': '$C1', 'why': 'no Task: line'}]]|[\"$C1@$sg\"]|[\"repo:$R//s1g.txt\"]|$c0" \
+  "S1: a commit with no Task: line is kept, never reverted, and its file stands"
+ok "$(kh s1g)" "['repo:$R//s1g.txt']|set aside, standing work" "S1: … the row holds that file"
+leg claim --task s1f; echo f > "$C1/s1f.txt"; c0=$(cstate "$C1")
+leg set-aside --task s1f --reason r
+ok "$rc|$(q '[d["kept"], d["standing"]]')|$(fm s1f leg_standing)|$(cstate "$C1")" \
+  "0|[[], ['repo:$R//s1f.txt']]|[\"repo:$R//s1f.txt\"]|$c0" \
+  "S1: a file written and never committed is left as it was, and stands"
+ok "$(kh s1f)" "['repo:$R//s1f.txt']|set aside, standing work" "S1: … the row holds that file"
+unset CWD
 
 # ---- S2: the carry and the land's refresh ----
 sone s2 s2a
 leg claim --task s2a; tcommit "$C1" s2a s2a.txt c1; s2=$(git -C "$C1" rev-parse HEAD); pcommit "$C1" s2a.txt c2 "a later edit"
-leg set-aside --task s2a --reason r; ok "$rc|$(fm s2a leg_kept)" "0|[\"$C1@$s2\"]" "S2: a kept commit"
+s2p=$(git -C "$C1" rev-parse HEAD)
+leg set-aside --task s2a --reason r; ok "$rc|$(fm s2a leg_kept)" "0|[\"$C1@$s2\", \"$C1@$s2p\"]" "S2: two kept commits"
 python3 "$RR" hand-back --tasks s2a --tasks-dir "$T" > "$TMP/hb" 2>&1
 leg claim --task s2a
 ok "$rc|$(q '[d["reentry"], d["kept"]]')|$(fm s2a leg_standing)|$(fm s2a leg_kept)" \
-  "0|[True, [{'sha': '$s2', 'top': '$C1'}]]|<none>|[\"$C1@$s2\"]" "S2: a re-claim prints reentry and the kept sha, drops the stamp, keeps leg_kept"
+  "0|[True, [{'sha': '$s2', 'top': '$C1'}, {'sha': '$s2p', 'top': '$C1'}]]|<none>|[\"$C1@$s2\", \"$C1@$s2p\"]" \
+  "S2: a re-claim prints reentry and the kept shas, drops the stamp, keeps leg_kept"
+echo u > "$C1/s2u.txt"
 leg set-aside --task s2a --reason r
-ok "$rc|$(q '[k["why"] for k in d["kept"]]')|$(fm s2a leg_standing)" "0|['kept at an earlier set-aside']|[\"repo:$R//s2a.txt\"]" \
-  "S2: set aside again with no new commit: the kept commit still stands"
-leg land; ok "$(q 'd["lands"][0]["state"]')|$(fm s2a leg_kept)|$(fm s2a leg_standing)" "landed|<none>|[]" \
-  "S2: a land puts the commit on master: leg_kept is gone and nothing stands"
-ok "$(kh s2a)" "[]|set aside, nothing standing" "S2: … and the row holds nothing"
+ok "$rc|$(q '[k["why"] for k in d["kept"]]')|$(fm s2a leg_standing)" \
+  "0|['kept at an earlier set-aside', 'kept at an earlier set-aside']|[\"repo:$R//s2a.txt\", \"repo:$R//s2u.txt\"]" \
+  "S2: set aside again with no new commit: the kept commits still stand, beside a file never committed"
+leg land; ok "$(q 'd["lands"][0]["state"]')|$(fm s2a leg_kept)|$(fm s2a leg_standing)" "landed|<none>|[\"repo:$R//s2u.txt\"]" \
+  "S2: a land puts the commits on master: leg_kept is gone, and only the uncommitted file stands"
+ok "$(kh s2a)" "['repo:$R//s2u.txt']|set aside, standing work" "S2: … and the row holds that file alone"
 unset CWD
 
 # ---- S3: fail closed, four rows ----

@@ -231,7 +231,8 @@ clear-halt, restarted, copies, land):
       Per `leg_base` checkout: the commits in `<sha>..HEAD` whose message has a `Task: [[<t>]]` line, their paths
       minus `docs/reviews/`, the `:(literal)` pathspecs, and a WARN per commit on the range's own line (own_line: first
       parents, a land merge's second) with no `Task:` line at all, unless it touches only `docs/reviews/` (what a land
-      merge brought in is never this checkout's own). `codeWriting` is any such commit. `stray` is one WARN per commit of
+      merge brought in is never this checkout's own), those commits' shas in `bare`. `codeWriting` is any trailered
+      commit. `stray` is one WARN per commit of
       the task's that went into a Chain copy's primary instead (stray_of: per `leg_primary_base` entry, the trailered
       commits in `<primary base>..HEAD --not refs/heads/chain/<rollout>`, so a hand merge of the chain is never stray).
   smoke --task <t> --result pass|fail|not-run [--why <text>]
@@ -306,10 +307,15 @@ clear-halt, restarted, copies, land):
       worktree that cannot be added, an apply or a revert commit that fails (the checkout left as it was), a gate
       set-aside's commits (it reverts nothing), a top with no `chain_copies:` pair and a stray in a primary are kept,
       each logged `kept <sha> in <top>: <why>` and listed in the diagnosis, and `leg_kept:` from an earlier set-aside is
-      carried (a sha now on <d> dropped). Then `leg_standing: [...]` (after leg_base) names the kept commits' files that
-      stand (claim_token on the primary, reviews and bookkeeping aside) and the row's in-place cell tokens (no `repo:`
-      token under a Chain copy's primary), these left out with --nothing-stands or for a gate at the row's first claim;
-      `["cell"]` when it cannot say (no or a damaged `leg_base`, a checkout not put back, unlistable paths); and
+      carried (a sha now on <d> dropped). Work no `Task:` trailer names stands too, with or without --revert: a commit
+      of a checkout's own line with no `Task:` line (change's `bare`, not on <d>) is kept, `no Task: line`, never
+      reverted; and uncommitted work is never discarded: each `leg_base` top's dirty paths (`git status --porcelain`,
+      tracked and untracked, read after the reverts) stand as they are. Then `leg_standing: [...]` (after leg_base)
+      names the kept commits' files that stand and those uncommitted paths (claim_token on the primary, reviews and
+      bookkeeping aside), and the row's in-place cell tokens (no `repo:` token under a Chain copy's primary), these
+      last left out with --nothing-stands or for a gate at the row's first claim;
+      `["cell"]` when it cannot say (no or a damaged `leg_base`, a checkout not put back, unlistable paths, a status
+      git cannot read, uncommitted paths in a top with no pair); and
       `leg_kept: ["<top>@<sha40>", …]` the kept commits that stand (removed when none). With no window: a row never set
       aside is stamped `leg_standing: []` (nobody began it); one set aside before keeps both keys as they are (the carry
       rule; an older engine's row, with no key, is stamped with its reading), `carried: true` in the JSON, and no
@@ -502,7 +508,8 @@ clear-halt, restarted, copies, land):
       row in progress (in_mid_task: claimed by an owner; a row handed back or signed, not yet claimed, is none, p71-2)
       stands every copy (`a row is in
       progress: a land never merges mid-task`) with no git and no repo lock. After the stamp, refresh_kept drops each
-      `leg_kept:` commit now on <d> and rewrites `leg_standing:` from what is left (p71-2). Else per pair P -> C, one at a time, d
+      `leg_kept:` commit now on <d> and rewrites `leg_standing:` from what is left, the paths still uncommitted in the
+      row's `leg_base` tops included (p71-2). Else per pair P -> C, one at a time, d
       P's local default branch (default_branch):
         1. stands with no lock: d unresolved, C missing (`leg.py begin remakes it`), C dirty in tracked files (each
            --reviewed and --accept is matched and logged before this last one, 5b, so no stand loses a review);
@@ -770,7 +777,9 @@ The chain, as status reads it (repair and serial-score.py read these; this is th
   unlanded row is set aside or held behind one), scope `stuck`: `held` is the Surfaces cells of every counted row not
   done (set-aside rows, rows held behind them, a `missing` row) plus any `surfaces:` token that no row's cell names (a
   hand edit, kept), and `released` is the rest of `surfaces:`, done rows still on the next Leg's smoke list included;
-  deferred and folded rows are outside the count, so released. A set-aside row, and a named wait (queued, held by
+  deferred and folded rows are outside the count, so released. `released` is the claim less `held` by exact token, so
+  a narrowed row's folder is listed whole beside the file of it that is held (p71-2): a reader takes `held` first, and
+  status § 5 prints it `less the held files`. A set-aside row, and a named wait (queued, held by
   its dependency, stamped `leg_standing:`, no claim since its latest `set aside` line), holds in place of its cell
   only what of its work stands (p71-2, ADR 0090 § p71-2; aside_holds over _aside_rule): its `leg_standing:` tokens
   (the `cell` sentinel or a token parse_token refuses: its cell); with no stamp, nothing when never claimed (no
@@ -2941,7 +2950,7 @@ def change_of(note, slug, only_top=None, done=False):
         mine, bare = commits_for(top, base, slug, tip=end if end and is_ancestor(top, end, "HEAD") else "HEAD")
         if mine is None:
             tops.append({"top": top, "base": base, "head": head, "error": f"cannot list {base}..HEAD in {top}",
-                         "commits": [], "paths": [], "spec": [], "warns": []})
+                         "commits": [], "paths": [], "spec": [], "warns": [], "bare": []})
             continue
         paths = []
         for _sha, _subj, ps in mine:
@@ -2951,11 +2960,11 @@ def change_of(note, slug, only_top=None, done=False):
         # Only the checkout's own line warns: what a land merge brought in (d's side) is another chain's or a peer's,
         # already on the primary's default branch (ADR 0067 d3).
         own = {sha for sha, _subj, _ps in own_line(top, base) or []}
-        warns = [f"WARN: {sha[:12]} {subj!r} in {top} carries no Task: line"
-                 for sha, subj, ps in bare if sha in own and any(not p.startswith(REVIEWS) for p in ps)]
+        bare = [(sha, subj) for sha, subj, ps in bare if sha in own and any(not p.startswith(REVIEWS) for p in ps)]
+        warns = [f"WARN: {sha[:12]} {subj!r} in {top} carries no Task: line" for sha, subj in bare]
         tops.append({"top": top, "base": base, "head": head,
                      "commits": [{"sha": s, "subject": subj} for s, subj, _ in mine], "paths": paths,
-                     "spec": [f":(literal){p}" for p in paths], "warns": warns})
+                     "spec": [f":(literal){p}" for p in paths], "warns": warns, "bare": [sha for sha, _subj in bare]})
     return tops
 
 
@@ -3912,8 +3921,32 @@ def commit_paths(top, sha):
     return None if r.returncode != 0 else [p for p in r.stdout.split("\n") if p]
 
 
-def plan_undo(ctx, chain, r, pairs, gate=False):
-    """set-aside's best-effort revert plan (p71-2; plan_revert is --revert's strict one). Never raises, and reads only.
+def bare_kept(tops, pairs):
+    """A window's commits no trailer names (p71-2), with or without --revert: per `leg_base` top (tops: change_of's),
+    each commit of the checkout's own line with no `Task:` line (its `bare`, the ones `change` WARNs about). Never
+    reverted, since no trailer says it is the task's: kept, `no Task: line`, standing; one already on its primary's
+    local default branch <d> has landed and is left out. (kept, whole): whole on a range git cannot list, or such a
+    commit in a top with no `chain_copies:` pair."""
+    kept, whole = [], False
+    for t in tops:
+        if t.get("error"):
+            whole = True
+            continue
+        hit = _pair(pairs, t["top"], side=1)
+        d = default_branch(hit[0]) if hit is not None and t["bare"] else None
+        for s in t["bare"]:
+            if hit is None:
+                whole = True
+            elif d and is_ancestor(hit[0], s, f"refs/heads/{d}"):
+                continue
+            kept.append({"sha": s, "top": t["top"], "why": "no Task: line", "standing": True,
+                         "primary": hit[0] if hit is not None else t["top"]})
+    return kept, whole
+
+
+def plan_undo(ctx, chain, r, pairs, tops, gate=False):
+    """set-aside's best-effort revert plan (p71-2; plan_revert is --revert's strict one) over tops, change_of's reading
+    of the row. Never raises, and reads only.
     (plans, kept, whole): plans [(top, shas newest first, pathspec, primary)] to revert in each checkout, and kept
     [{sha, top, why, standing, primary}] for each commit it will not revert:
       a `leg_base` range git cannot list: nothing planned there, `whole`;
@@ -3928,7 +3961,7 @@ def plan_undo(ctx, chain, r, pairs, gate=False):
     def keep(sha, top, why, standing, P):
         kept.append({"sha": sha, "top": top, "why": why, "standing": standing, "primary": P})
 
-    for t in change_of(r.note, r.slug):
+    for t in tops:
         top = t["top"]
         if t.get("error"):
             whole = True
@@ -4042,14 +4075,57 @@ def carry_kept(note, pairs):
     return kept, whole
 
 
+def dirty_paths(top):
+    """A checkout's uncommitted paths, tracked and untracked (`status --porcelain -z`: a rename's two sides, an
+    untracked folder as git lists it, `<dir>/`; ignored files never), or None when git cannot read them."""
+    st = git(top, "status", "--porcelain", "-z")
+    if st.returncode != 0:
+        return None
+    out, parts, i = [], st.stdout.split("\0"), 0
+    while i < len(parts):
+        e, i = parts[i], i + 1
+        if len(e) < 4:
+            continue
+        out.append(e[3:])
+        if "R" in e[:2] or "C" in e[:2]:   # a rename or a copy: its source is the next field
+            if i < len(parts) and parts[i]:
+                out.append(parts[i])
+            i += 1
+    return out
+
+
+def dirty_work(note, pairs):
+    """The uncommitted work a set-aside leaves standing (p71-2): per `leg_base` top, its dirty paths (dirty_paths),
+    `docs/reviews/` aside, as [(primary, path)]. A Chain copy holds only its chain's work and no row is mid-task
+    beside this one, so every dirty path in it is read as the row's: none is discarded, and each stands. (those
+    pairs, whole): whole when a top's status cannot be read, or a dirty top is no Chain copy (no `chain_copies:` pair
+    says whose primary its paths are)."""
+    out, whole = [], False
+    for top, _base in leg_base(note):
+        paths = dirty_paths(top)
+        if paths is None:
+            whole = True
+            continue
+        paths = [p for p in paths if not p.startswith(REVIEWS)]
+        if not paths:
+            continue
+        hit = _pair(pairs, top, side=1)
+        if hit is None:
+            whole = True
+            continue
+        out += [(hit[0], p) for p in paths if (hit[0], p) not in out]
+    return out, whole
+
+
 def _inline(toks):
     """An inline one-line list of quoted items, as read_list reads it back."""
     return "[" + ", ".join(f'"{t}"' for t in toks) + "]"
 
 
-def standing_stamp(chain, r, kept, whole, in_place):
+def standing_stamp(chain, r, kept, whole, in_place, dirty=()):
     """A window's `leg_standing:` (p71-2): claim_token(<primary>, path) of each path of the kept commits that stand
-    (`docs/reviews/` and bookkeeping aside), then, when in_place, the row's in-place cell tokens (every non-`repo:`
+    (`docs/reviews/` and bookkeeping aside) and of each uncommitted path (dirty: dirty_work's [(primary, path)]),
+    then, when in_place, the row's in-place cell tokens (every non-`repo:`
     token, and a `repo:` token whose checkout is no Chain copy's primary), canonical text; ["cell"] when it cannot say
     (whole, no `leg_base:` key, a damaged `leg_base` item, a kept commit whose paths cannot be listed, an in-place cell
     that is empty or malformed, or a token holding `"` or ` #`, which no quoted list reads back)."""
@@ -4069,6 +4145,10 @@ def standing_stamp(chain, r, kept, whole, in_place):
             t = claim_token(k["primary"], p)
             if not sc.bookkeeping(t) and t not in toks:
                 toks.append(t)
+    for P, p in dirty:
+        t = claim_token(P, p)
+        if not sc.bookkeeping(t) and t not in toks:
+            toks.append(t)
     if in_place:
         cell = _cell_tokens(r)
         if cell is None:
@@ -4237,13 +4317,17 @@ def cmd_set_aside(ctx, a):
         prior = _aside_rule(chain, r)
         pairs = copies_read(chain)[0] or []
         reverted, kept, whole = [], [], False
+        tops = change_of(r.note, r.slug) if window else []
         if window and not a.revert:
             # The best-effort revert (never exit 3): what it cannot undo is kept, and stands.
-            plans, kept, whole = plan_undo(ctx, chain, r, pairs, gate=kind == "gate")
+            plans, kept, whole = plan_undo(ctx, chain, r, pairs, tops, gate=kind == "gate")
             if not ctx.dry and kind != "gate":
                 reverted, more, w = undo_apply(r, reason, plans)
                 kept, whole = kept + more, whole or w
         if window:
+            # A commit no trailer names is never reverted, by either form: it is kept, and stands.
+            bare, w = bare_kept(tops, pairs)
+            kept, whole = kept + bare, whole or w
             carried, w = carry_kept(r.note, pairs)
             kept += [k for k in carried if k["sha"] not in {x["sha"] for x in kept}]
             whole = whole or w
@@ -4269,6 +4353,9 @@ def cmd_set_aside(ctx, a):
                     if cm.returncode != 0:
                         raise Refuse(3, f"the revert commit failed in {top}: {cm.stderr.strip()[:200]}")
                     reverted.append((git_out(top, "rev-parse", "HEAD"), top))
+        # Uncommitted work in a Chain copy is never discarded: read after the reverts, it stands (p71-2).
+        dirty, w = dirty_work(r.note, pairs) if window else ([], False)
+        whole = whole or w
         note = rr.Note(r.path)
         note.remove("owner")
         if kind == "gate":
@@ -4292,7 +4379,7 @@ def cmd_set_aside(ctx, a):
         if window:
             # A gate at the row's first claim comes before any write, so nothing of it stands in place.
             in_place = not (a.nothing_stands or (kind == "gate" and lg["claims"] == 1 and not foreign))
-            standing = standing_stamp(chain, r, kept, whole, in_place)
+            standing = standing_stamp(chain, r, kept, whole, in_place, dirty)
             stand = [f"{k['top']}@{k['sha']}" for k in kept if k["standing"]]
             note.set(STANDING_KEY, _inline(standing), after=("leg_primary_base", "leg_base"))
             if stand:
@@ -5552,8 +5639,10 @@ def refresh_kept(ctx, chain, pairs):
     no longer stands. Per counted row whose note carries the key (a raw item rr._leg_tops skips, or a top with no
     pair, skips the row): each landed sha is dropped (the key removed when empty), and a `leg_standing:` whose every
     item parses is rewritten as its in-place tokens (those that are no `repo:` token under a Chain copy's primary)
-    plus claim_token(<primary>, path) for each path of the commits left. A sentinel stamp, or a commit whose paths
-    cannot be listed, leaves both keys as they are. It only narrows a stamp to what git reads as landed."""
+    plus claim_token(<primary>, path) for each path of the commits left and each path still uncommitted in its
+    `leg_base` tops (dirty_work, read now: a land moves no uncommitted file). A sentinel stamp, a commit whose paths
+    cannot be listed, or a top whose uncommitted paths cannot be said leaves both keys as they are. It narrows a
+    stamp to what git reads as landed, and never drops a path still uncommitted."""
     prims = {os.path.normpath(c).casefold() for c, _p in pairs}
     for r in chain.counted():
         if r.note is None or sc.read_list(r.note, KEPT_KEY) is None:
@@ -5586,8 +5675,13 @@ def refresh_kept(ctx, chain, pairs):
                     t = claim_token(P, p)
                     if not p.startswith(REVIEWS) and not sc.bookkeeping(t) and t not in toks:
                         toks.append(t)
-            if toks is None:
+            dirty, unsaid = dirty_work(r.note, pairs)
+            if toks is None or unsaid:
                 continue
+            for P, p in dirty:
+                t = claim_token(P, p)
+                if not sc.bookkeeping(t) and t not in toks:
+                    toks.append(t)
             note.set(STANDING_KEY, _inline([sc.fmt_token(t) for t in toks]))
         if left:
             note.set(KEPT_KEY, _inline([f"{top}@{sha}" for top, sha, _P in left]))

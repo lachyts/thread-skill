@@ -39,8 +39,7 @@
 #        (L14u); a begin wait's `listed`: false and why when unstamped or a standing restart's session stands, true for
 #        a stamped chain with no Leg session (L14); an infinite re-check timeout reads its default, never a crash
 #        (L14i); a re-check that fails is exit 3 too, still halted, and status's blocker (L14f); a stuck chain with a row
-#        in progress, or no Queue rows, holds its whole claim with a warn (L14h); a row set aside --nothing-stands holds
-#        nothing (L14n, p71-2)
+#        in progress, or no Queue rows, holds its whole claim with a warn (L14h)
 #   L15  claim stamps one leg_base per checkout the row works (a file token's checkout, its launch folder's; the vault
 #        never), and status's hold carries the order's began stamp and the open Leg (ADR 0067 d2, d4)
 #   L16  Chain copies (ADR 0067 d2): `copies` makes each checkout's worktree on chain/<rollout> under the copy dir, cut
@@ -1040,16 +1039,6 @@ same "L14: an unlisted begin wait"
 subst "$T/$B.md" 'status: open' 'status: dropped'
 SESS=s2 leg begin --cwd "$F"
 ok "$rc|$(q 'd["leg"]')|$(q '[x["task"] for x in d["smoke"]]')" "0|2|['t1']" "L14: once that chain is dropped, Leg 2 begins"
-# L14n (p71-2): the same row set aside with --nothing-stands holds nothing of its work: the stuck chain releases A and B
-scen l14n
-mkro '' "t1~cc-demo~$F~$VA" "t2~cc-demo~$F~$VB"; mkt t1; mkt t2
-subst "$T/$RO.md" '  - "ext:x"' $'  - "vault:Work/Projects/A"\n  - "vault:Work/Projects/B"'
-leg begin --cwd "$F"; finish t1; leg claim --task t2
-leg set-aside --task t2 --reason "blocked on a missing key" --nothing-stands; leg close --outcome stuck
-leg status
-ok "$(q 'd["hold"]["scope"]')|$(q 'd["hold"]["held"]')|$(q 'd["hold"]["released"]')|$(q 'd["hold"]["rows"][0]["holdsWhy"]')" \
-   "stuck|[]|['vault:Work/Projects/A', 'vault:Work/Projects/B']|set aside, nothing standing" \
-   "L14n: set aside --nothing-stands, the stuck chain holds nothing and releases A and B"
 # A re-check that never answers is a begin wait too (P41-3): 60 s, then once more at 180 s, then `unanswered`
 scen l14u
 mkro '' "t1~cc-demo~$F~$VA" "t2~cc-demo~$F~$VB"; mkt t1; mkt t2

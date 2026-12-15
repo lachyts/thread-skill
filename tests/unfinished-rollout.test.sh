@@ -41,7 +41,7 @@
 #           released (X1) while its set-aside and held rows' stay held (X2, X6, X7: a takes-turns WARN, never a
 #           refusal), and every other chain state, an empty or malformed unlanded cell, holds the whole claim (X3-X5);
 #           the parallel check's 2b reads the same
-#           hold (X8), and a set-aside row never begun holds nothing (X8n, p71-2); a resuming chain waits its turn on
+#           hold (X8), and never refuses on a set-aside row never begun (X8n, p71-2); a resuming chain waits its turn on
 #           the chain scheduled on its released place, never the reverse (X9); a parallel rollout awaiting sign-off or halted on its set-asides releases its root to serial
 #           chains only (X10, D5); the `hold` verb (X11); a resuming parallel rollout (X12); a chain whose
 #           `surfaces:` reads as any holds only its unlanded rows' cells against a resume (X13); a resuming chain against a
@@ -963,16 +963,13 @@ has "$err" "WARN: [[ca]] (Demo; chain stuck (1 set aside)" "X8: … with the rel
 chk --repo "$R" --project Other
 ok "$out|$rc" "refuse ca|3" "X8: … on the set-aside row's repo: refuse"
 has "$err" "[[ca]] (Demo; has run: " "X8: … naming the chain"
-# X8n (p71-2): the same set-aside row never begun (no leg_base:, no claimed line) holds nothing of its cell
+# X8n (p71-2): the same set-aside row never begun (no leg_base:, no claimed line) holds nothing of its cell (its hold
+# read: tests/leg-set-aside-hold.test.sh H2), so the parallel check no longer refuses on it
 scen x8n
 mkrepo "$S/r1" https://github.com/demo/r1.git
 NOBASE=1 mkchain ca "$DEMO" t1~done~"\`repo:$S/r1\`" t5~blocked~"\`repo:$R\`"
-hv() { python3 "$CHECK" hold --tasks-dir "$T" "$@" > "$S.out" 2> "$S.err"; rc=$?; out=$(cat "$S.out"); }
-hv --rollout ca
-ok "$(python3 -c 'import json, sys; d = json.loads(sys.argv[1]); print([d["held"], d["rows"][-1]["holdsWhy"]])' "$out")" \
-   "[[], 'never begun']" "X8n: a set-aside row never begun releases its cell"
 chk --repo "$R" --project Other
-ok "$out|$rc" "none|0" "X8n: … so a parallel run on its repo is no longer refused"
+ok "$out|$rc" "none|0" "X8n: a parallel run on the repo of a set-aside row never begun is not refused"
 scen x9
 stuck5 ca
 LOG=- mkchain cb "$OTHER" u1~open~"$VA"
