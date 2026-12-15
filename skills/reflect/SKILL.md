@@ -201,7 +201,8 @@ headlines first (ADR 0037 d1), then the Guardrails:
   decision), the tally by kind, and what was not counted (`notCounted`: Standing approvals, automatic hand-backs, green
   RACE re-verifies, automatic closes: a task the engine closed because landed work replaces it whole, ADR 0086, an
   undone one included; a closed task is no landed task; and Upkeep's signatures, `upkeepSignOff`: a sign-off Chorus's
-  Upkeep gave for him on his standing word, ADR 0034's 2026-12-04 amendment). Show the baseline's rate (`handsOff.baseline`), or "none (a v1 line)" when the flags say the
+  Upkeep gave for him on his standing word, ADR 0034's 2026-12-04 amendment; and a Stops pass's acts, `stopsPass`: a gate it
+  signed or an answer it recorded on a ruling of his it quoted, ADR 0090 § p71-4). Show the baseline's rate (`handsOff.baseline`), or "none (a v1 line)" when the flags say the
   baseline is a v1 line.
 - **Quality**, the second headline: `escapes.count` Escapes of `escapes.landed` landed tasks, `headline.quality`, and
   `escapes.bySource` (fixes, reverts, reviews), with each escaped task's evidence verbatim (the `fixes:` note, the
@@ -543,7 +544,8 @@ For each rollout, read its `friction` items, of ten kinds (`ask`, `set-aside`, `
   `set-aside` (its `leg`, its leg.py `status`) is traced to `skills/execute/legs.md` § The task loop (a gate under
   *Gates, before any write*, else *Done or set aside*) or to `skills/execute/legs.md` § Preflight (an MCP namespace
   that did not answer), and by its `movedBy` to what moved it on: a record act (`gate-signed (upkeep)` is Chorus's
-  Upkeep signing for him, no act of his), or `unrecorded` when a later Leg
+  Upkeep signing for him, and `gate-signed (stops-pass)` and `answer-recorded (stops-pass)` a Stops pass acting on a
+  ruling of his, Cleared for you's line, ADR 0090 § p71-4: no act of his), or `unrecorded` when a later Leg
   picked it up (`mover`) with none, read as a parallel unrecorded set-aside is (below). A `set-aside` whose `stage` is
   `wait` is a named wait (`leg.py set-aside --waits-on`, ADR 0090 d1): `wait-landed` is the design, what it waited on
   landed and the chain took it again, and no finding; `movedBy` null means it still waits, so trace whether anything

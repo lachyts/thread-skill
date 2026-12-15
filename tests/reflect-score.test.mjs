@@ -1486,7 +1486,7 @@ test('hands-off rate: the landed tasks with no act from Lachy, read from the ver
     h01: [], h02: ['mergeHold'], h03: ['answer'], h04: [], h05: [], h06: ['retry'], h07: [], h08: ['signOff'], h09: ['raceDecided'], h10: [],
   }, 'h11 never landed: its answer is outside the denominator')
   assert.deepEqual(h.byKind, { answer: 1, signOff: 1, retry: 1, mergeHold: 1, raceDecided: 1 })
-  assert.deepEqual(h.notCounted, { standingApproval: 1, automaticHandBack: 2, raceReverified: 1, automaticClose: 0, upkeepSignOff: 0 })
+  assert.deepEqual(h.notCounted, { standingApproval: 1, automaticHandBack: 2, raceReverified: 1, automaticClose: 0, upkeepSignOff: 0, stopsPass: 0 })
   const [answer] = h.tasks.find((x) => x.task === 'h03').acts
   assert.equal(answer.at, Z(at('01:30')))
   assert.match(answer.detail, /needs-you/)
@@ -1534,6 +1534,29 @@ test('hands-off rate: an Upkeep signing in [run start, merge] is notCounted.upke
   assert.equal(out.handsOff.notCounted.upkeepSignOff, 1, 'the one before its merge; after the merge or until adds nothing')
   assert.deepEqual({ ...out.handsOff, notCounted: { ...out.handsOff.notCounted, upkeepSignOff: 0 } }, want.handsOff,
     'the rate, landed, every task\'s acts and byKind are unchanged: no signOff')
+})
+
+// p71-4 (ADR 0090 § p71-4): a Stops pass's acts are no act of his. A `gate-signed` by=stops-pass, and an
+// `answer-recorded` line a Cleared for you `answered` line names (its stopRollout, stopTask and recordTs, the same
+// instant in any offset), are counted in notCounted.stopsPass alone. A line naming another instant, or none, leaves the
+// answer his.
+test('hands-off rate: a Stops pass\'s signing and its ledger-named answer are notCounted.stopsPass, never his act', (t) => {
+  const answered = (recordTs) => [at('01:40'), 'cleared', null, { act: 'answered', source: 'set-aside', key: 'a'.repeat(12),
+    home: 'p01', why: 'his ruling answers it', did: 'recorded his ruling', undo: 'none: an answer handed back is not taken back',
+    stopRollout: 'demo', stopTask: 'p01', recordTs }, null]
+  const record = byTs(handedBack('p01', [['gate-signed', { standing: false, gates: 1, by: 'stops-pass' }],
+    ['answer-recorded', { answerKind: 'needs-you', form: 'hand-back', pr: false }]]))
+  for (const [name, ledger, rate, stopsPass, kinds] of [
+    ['the same instant in another offset', [answered('2026-10-05T12:30:00+11:00')], 1, 2, []],
+    ['the same instant in UTC', [answered(at('01:30'))], 1, 2, []],
+    ['control: no ledger line', [], 0, 1, ['answer']],
+    ['control: a ledger line naming another instant', [answered(at('01:31'))], 0, 1, ['answer']],
+  ]) {
+    const home = tmpHome(t)
+    emitAll(home, 'demo', [...record, ...ledger])
+    const h = scored(home, ['--until', at('04:00')]).handsOff
+    assert.deepEqual([h.rate, h.notCounted.stopsPass, h.tasks[0].acts.map((a) => a.kind)], [rate, stopsPass, kinds], name)
+  }
 })
 
 // The header's window: an act counts for a task from the run's start (the record's first slot-taken, 00:00 here) to

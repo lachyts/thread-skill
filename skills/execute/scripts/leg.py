@@ -30,8 +30,9 @@ CODEX_THREAD_ID, else `unknown`) · --harness claude|codex (default: codex under
 
 Output: one JSON line on stdout for every exit but a usage error and the Engine snapshot guard. Exit codes: 0 ok · 1
 refusal (nothing written) · 2 usage (stdout empty, one `leg:` line on stderr), or the Engine snapshot guard (ADR 0043:
-every verb but status first asks engine-snapshot.py's guard(), loaded from this tree; a note stamped with another
-usable snapshot than this plugin root, or a live note whose snapshot is unusable, prints its `engine-snapshot: ` line,
+every verb but status and wait-on (GUARD_EXEMPT) first asks engine-snapshot.py's guard(), loaded from this tree; a note
+stamped with another usable snapshot than this plugin root, or a live note whose snapshot is unusable, prints its
+`engine-snapshot: ` line,
 stdout empty, nothing written: re-run from the root it names; an archived note whose snapshot is gone passes, so
 file-followup after Complete still runs) · 3 a stand (an unclosed Leg of another session, a standing halt,
 a surface another rollout holds or a surface re-check that never answers (begin's surface re-check, ADR 0060: a
@@ -81,8 +82,8 @@ done`. begin checks the key last in its note checks (validate_note), so a refusa
 dropped, done, paused) reads first, and the key before a standing halt; every verb a Leg runs checks it in my_leg, right
 after its open-Leg and session refusals. A malformed key is refused by the same verbs.
 
-Verbs (writing verbs: begin, claim, wait, smoke, file-fix, done, security, set-aside, file-followup, close, handed,
-clear-halt, restarted, copies, land):
+Verbs (writing verbs: begin, claim, wait, smoke, file-fix, done, security, set-aside, file-followup, wait-on, close,
+handed, clear-halt, restarted, copies, land):
   begin [--cwd <dir>] [--take-over | --resume <N>]
       Refuses (exit 1): a note not found, a non-serial note, an incomplete note (`incomplete: true`, or
       reconcile-rollout.py's incomplete), a dropped or superseded note, a done note, a `paused:` or
@@ -406,6 +407,26 @@ clear-halt, restarted, copies, land):
       Logs `follow-on [[f]] (close|post-item <k>)` against the latest Leg, closed or not. After Complete (the note
       read from `Archive/Rollouts/`) it files the task alone: no pointer and no log line, since the archived note's
       committed Completion log is the chain's final record (`pointer: false`); --item there is exit 1.
+  wait-on --task <t> --why <w> (--waits-on <f>... | --title <x> [--surface <s>]... | --broken | --withdraw) [--ran <m>]
+        [--gh-bin gh]
+      The Stops pass's no-Leg door (p71-4, ADR 0090 § p71-4; skills/repair/stops.md), the one write_wait's docstring
+      names: under the Lock with no Leg open (an open one is exit 1), guard-exempt beside status (GUARD_EXEMPT), refused
+      with validate_note's refusals but `chain_copies:` (so a paused note gets begin's own sentence) and on an archived
+      note. Every form finds the row's stop through reconcile-rollout.py's _stops_act (the stops list read at --now and
+      --gh-bin: a key no listed `system` stop carries, a held one, is exit 1) and writes its Cleared for you pair in the
+      same process. --waits-on (act `waits`, a `blocked` row; check_wait's refusals) runs write_wait, then adds a `##
+      Blocker diagnosis` run `Named by the Stops pass: <w>` with its `Waits on [[f]]` line; --title (act `waits`, with
+      `filed`) first files the follow-up through write_followup in the same locked act (free_name's name, body line
+      `Filed by the Stops pass for [[t]] of [[<rollout>]].`, no launch:; a --surface that is no token is exit 1 before
+      the `began` line); --broken (act `set-aside`, a queued row with a
+      dep_holds entry of kind broken) sets `status: blocked` and a run `Set aside by the Stops pass: waits on [[f]],
+      which never lands: <w>`. Each runs the carry stamp (carry_standing, read from _aside_rule before any write) and
+      appends one `set aside` line under the highest Leg (closed: an open one is refused), none on a log with no Leg.
+      --withdraw is his undo (the undo table's `waits`), never the pass's: the repeat path first (reconcile-rollout.py
+      _stops_repeat: `[no-change]`), then refused unless the row is queued and its latest `## Blocker diagnosis` run opens
+      `Named by the Stops pass:`; it drops the `blocked-by:` entries that run's `Waits on` line names (_drop_blocked_by),
+      sets `status: blocked`, appends a run `Wait withdrawn on his word: <w>` and the Leg-log line, and writes the
+      `overturned` and `his` entries, one stamp, one save. A filed follow-up stays in the backlog.
   close --outcome handoff|complete|stuck|idle|stopped|halt [--reason <r>] [--cwd <dir>] [--disposition <k>=<text>]...
         [--log-line <text>]... [--also <path>]... [--reflection <text>]
       --reflection (close-score.py's one line, legs.md § Complete step 3) is required with --outcome complete and
@@ -687,7 +708,7 @@ by position:
   - <stamp> Leg <N> took [[t]] (inherited from Leg <K>)
   - <stamp> Leg <N> done [[t]] (verify pass|none[; reviewed <doc>])
   - <stamp> Leg <N> set aside [[t]] (<status>): <reason>[; waits on [[f]], [[g]]] (the tail only on a named wait's
-    `(open)` line: set-aside --waits-on, ADR 0090 d1)
+    `(open)` line: set-aside --waits-on, ADR 0090 d1; wait-on writes the same line under the highest, closed Leg, p71-4)
   - <stamp> Leg <N> reverted <sha> in <top>
   - <stamp> Leg <N> kept <sha> in <top>: <why> (a commit a set-aside could not or would not revert, p71-2)
   - <stamp> Leg <N> closed: handoff to Leg <N+1> in <alias> from <folder> | chain complete | chain stuck: <k> set
@@ -1849,7 +1870,9 @@ def my_leg(ctx, chain, closed_ok=False, keyless_ok=False):
     return leg
 
 
-def validate_note(ctx, chain):
+def validate_note(ctx, chain, copies=True):
+    """begin's note checks, in order, each Refuse(1): not serial, incomplete, dropped or superseded, done, a pause
+    stamp, then (with `copies`) a missing or malformed `chain_copies:`. wait-on runs them all but the last."""
     note = chain.note
     if rr._shape(note) != "serial":
         raise Refuse(1, f"{ctx.slug} is not a serial rollout (shape: {rr._scalar(note.get('shape')) or 'parallel'}): "
@@ -1869,7 +1892,8 @@ def validate_note(ctx, chain):
     if rr._valued(note.get("paused")) or rr._truthy_flag(note.get("pause_requested")):
         raise Refuse(1, f"a serial note is never paused: delete its paused: (and pause_requested:) line, then "
                         f"/thread:execute [[{ctx.slug}]]", reason="a serial note is never paused")
-    chain_pairs(chain)   # last: a missing or malformed `chain_copies:` never begins (ADR 0075 d4)
+    if copies:
+        chain_pairs(chain)   # last: a missing or malformed `chain_copies:` never begins (ADR 0075 d4)
 
 
 def plugin_origin():
@@ -4421,13 +4445,7 @@ def cmd_set_aside(ctx, a):
             note.set(STANDING_KEY, "[]", after=("leg_primary_base", "leg_base"))
         else:
             # The carry rule: nobody worked the row since it was last set aside, so what it held, it holds.
-            standing = sc.read_list(note, STANDING_KEY)
-            if standing is None:   # set aside by an older engine: its reading, stamped
-                toks, _why, exact = prior
-                standing = [sc.fmt_token(t) for t in toks] if exact and toks is not None else [STANDING_CELL]
-                if any('"' in x or re.search(r"\s#", x) for x in standing):
-                    standing = [STANDING_CELL]
-                note.set(STANDING_KEY, _inline(standing), after=("leg_primary_base", "leg_base"))
+            standing = carry_standing(note, prior)
         kept_lines = [f"kept {k['sha']} in {k['top']}: {k['why']}" for k in kept]
         if kind != "gate":
             if kept_lines:
@@ -4597,6 +4615,229 @@ def cmd_file_followup(ctx, a):
         return {"verb": "file-followup", "rollout": ctx.slug, "leg": leg["n"], "followup": name, "path": str(path),
                 "launch": alias, "surfaces": surfaces, "item": a.item, "pointer": not ctx.archived,
                 "archived": str(ctx.rollout) if ctx.archived else None, "dryRun": ctx.dry}
+
+
+# ---- wait-on: the Stops pass's no-Leg door (p71-4, ADR 0090 § p71-4) -------------------------------------------------
+
+def carry_standing(note, prior):
+    """The carry rule's stamp (p71-2): an existing `leg_standing:` is kept; an absent one is stamped from `prior`
+    (_aside_rule's reading, read before any write): its exact tokens, else the `cell` sentinel. set-aside's carried
+    branch and wait-on run it. Returns the standing tokens."""
+    standing = sc.read_list(note, STANDING_KEY)
+    if standing is None:   # set aside by an older engine (or never stamped): its reading, stamped
+        toks, _why, exact = prior
+        standing = [sc.fmt_token(t) for t in toks] if exact and toks is not None else [STANDING_CELL]
+        if any('"' in x or re.search(r"\s#", x) for x in standing):
+            standing = [STANDING_CELL]
+        note.set(STANDING_KEY, _inline(standing), after=("leg_primary_base", "leg_base"))
+    return standing
+
+
+def _drop_blocked_by(note, slugs):
+    """Remove each slug's `[[f]]` entry from the note's top-level `blocked-by:`, rr._speed_strip_edit's form on
+    `blocked-by:`: an inline list keeps its other items, in its own form; a block list loses only those item lines; and
+    the key goes once its list empties. Note.apply journals it (wait-on --withdraw). True when it removed one."""
+    rl = {s.lower() for s in slugs}
+    i = next((k for k, line in enumerate(note._fm) if re.match(r"^blocked-by:", line)), None)
+    if i is None:
+        return False
+    value = rr._drop_comment(note._fm[i].split(":", 1)[1]).strip()
+    if value:
+        raws, listed = rr._speed_inline_raw(value)
+        keep = [x for x in raws if (rr._wikilink_slug(x.strip("\"'")) or "").lower() not in rl]
+        if len(keep) == len(raws):
+            return False
+        if keep:
+            note._fm[i] = f"blocked-by: [{', '.join(keep)}]" if listed or len(keep) > 1 else f"blocked-by: {keep[0]}"
+        else:
+            del note._fm[i]
+        note.dirty = True
+        return True
+    items, k = [], i + 1
+    while k < len(note._fm):
+        if re.match(r"^\s*-\s*", note._fm[k]):
+            raw = re.sub(r"^\s*-\s*", "", note._fm[k]).strip().strip("\"'")
+            items.append((k, (rr._wikilink_slug(raw) or raw).lower()))
+        elif note._fm[k].strip():
+            break
+        k += 1
+    gone = [n for n, s in items if s in rl]
+    if not gone:
+        return False
+    drop = set(gone) | ({i} if len(gone) == len(items) else set())
+    note._fm = [line for n, line in enumerate(note._fm) if n not in drop]
+    note.dirty = True
+    return True
+
+
+def wait_named(note):
+    """The slugs the latest `## Blocker diagnosis` run's `Waits on` line names, when that run opens NAMED_BY_PASS
+    (a wait the Stops pass named); else None."""
+    text = note.latest_run_text(BLOCKER).strip()
+    if not text.startswith(rr.NAMED_BY_PASS):
+        return None
+    for line in text.split("\n"):
+        if line.startswith(WAITS_ON_LINE):
+            return [m.group(1) for m in LINK_RE.finditer(line)]
+    return []
+
+
+def cmd_wait_on(ctx, a):
+    """`wait-on` (p71-4): the no-Leg door write_wait's docstring names, the Stops pass's writer of a chain row's wait,
+    run under the Leg lock with no Leg open, guard-exempt beside `status`. Every form finds the row's stop through
+    reconcile-rollout.py's _stops_act and writes its Cleared for you pair in the same process; each appends one line in
+    set-aside's grammar under the highest Leg (none on a log with no Leg) and runs the carry stamp. --waits-on names
+    the task a blocked row waits on (act `waits`), --title files that task first, --broken sets aside a queued row whose
+    dependency never lands (act `set-aside`), and --withdraw is his undo of a wait the pass named."""
+    forms = [x for x in (bool(a.waits_on), a.title is not None, a.broken, a.withdraw) if x]
+    if len(forms) != 1:
+        raise Usage("wait-on takes one of --waits-on, --title, --broken or --withdraw")
+    if not (a.why or "").strip():
+        raise Usage("wait-on needs --why")
+    if a.surface and a.title is None:
+        raise Usage("--surface goes with --title")
+    with Lock(ctx):
+        chain = Chain(ctx)
+        validate_note(ctx, chain, copies=False)
+        ol = chain.open_leg()
+        if ol is not None:
+            raise Refuse(1, f"Leg {ol['n']} is open: a row's wait is written by its Leg (set-aside --waits-on), never "
+                            "beside it; nothing written")
+        r = task_note(chain, a.task)
+        if a.withdraw:
+            return wait_withdraw(ctx, chain, r, a)
+        prior = _aside_rule(chain, r)   # before any write
+        st = rr._status(r.note)
+        filed, title_base, surfaces = None, None, []
+        if a.broken:
+            holds = [h for h in dep_holds(chain, r) if h["kind"] == "broken"] if r.note is not None else []
+            if r.state != "queued" or not holds:
+                raise Refuse(1, f"[[{r.slug}]] holds no dependency that never lands (status {st or 'open'}): nothing to "
+                                "set aside; nothing written")
+            act, on, waits = "set-aside", holds[0]["on"], [holds[0]["on"]]
+            key = rr._pass_mark_key("broken-wait", f"{r.slug}\n{on}")
+            keys = [(key, r.slug)]
+        else:
+            if st != "blocked":
+                raise Refuse(1, f"[[{r.slug}]] is {st or 'open'}: wait-on names what a blocked row waits on; nothing "
+                                "written")
+            act = "waits"
+            if a.title is not None:
+                title_base = f"{project_of(ctx)}-followup-{kebab(a.title)}"
+                filed = free_name(chain, title_base)
+                waits = [filed]
+                for raw in a.surface or ():   # before the `began` line: a bad token writes nothing
+                    try:
+                        surfaces.append(sc.fmt_token(sc.added_token(raw)))
+                    except ValueError as e:
+                        raise Refuse(1, f"--surface {raw}: {e}; nothing written")
+            else:
+                waits = check_wait(chain, r, a.waits_on)
+
+            def keys(R):
+                return [(s["key"], s["home"]) for s in R.out["stops"]
+                        if s["source"] == "set-aside" and (s.get("task") or "").lower() == r.slug.lower()]
+        reason = a.why.strip()
+        if a.broken:
+            diag = f"Set aside by the Stops pass: waits on [[{on}]], which never lands: {reason}"
+            status, tail = "blocked", ""
+        else:
+            diag = f"{rr.NAMED_BY_PASS} {reason}\n\n{WAITS_ON_LINE}" + ", ".join(f"[[{f}]]" for f in waits)
+            status, tail = "open", "; waits on " + ", ".join(f"[[{f}]]" for f in waits)
+
+        def extra(R, stop):
+            f = {"waitsOn": list(waits)}
+            if filed:
+                f["filed"] = filed
+            if a.ran:
+                f["ran"] = rr._stops_fold(a.ran, 80)
+            return f
+
+        def write(R, stops, acts):
+            if filed:
+                body = [f"# {a.title.strip()}", "", reason, "", f"Filed by the Stops pass for [[{r.slug}]] of "
+                                                                f"[[{ctx.slug}]]."]
+                fm = (["surfaces:"] + [f"  - {json.dumps(s, ensure_ascii=False)}" for s in surfaces]) if surfaces else []
+                write_followup(ctx, chain, title_base, a.title, body, fm)
+            note = rr.Note(r.path)
+            carry_standing(note, prior)
+            if a.broken:
+                note.remove("owner")
+                note.set("status", "blocked")
+            elif filed:
+                note.remove("owner")
+                note.set("status", "open")
+                note.apply(_add_blocked_by, waits)
+            else:
+                write_wait(chain, r, note, waits)
+            note.append_run(BLOCKER, diag, ctx.now)
+            for x in acts:
+                note.append_line(rr.STOPS_PASS_SECTION, rr._stops_entry(ctx.stamp, act, x["source"], x["key"], x["why"]))
+            save(ctx, note)
+            if chain.last_n():
+                log_line(chain.note, leg_line(ctx, chain.last_n(),
+                                              f"set aside [[{r.slug}]] ({status}): {reason_text(reason, 200)}{tail}"))
+                save(ctx, chain.note)
+
+        if ctx.dry:
+            return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": act, "status": status,
+                    "waitsOn": waits, "filed": filed, "dryRun": True}
+        try:
+            out = rr._stops_act(ctx.tasks, ctx.now, a.gh_bin, act, keys, reason, extra=extra, write=write)
+        except rr._StopsRefused as e:
+            raise Refuse(1, f"wait-on: {e}; nothing written")
+        return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": act, "status": status,
+                "waitsOn": waits, "filed": filed, "noChange": out is None, "dryRun": False}
+
+
+def wait_withdraw(ctx, chain, r, a):
+    """wait-on --withdraw (the undo table's `waits`): his undo of a wait the Stops pass named. The repeat path first,
+    then: the row queued, no Leg open (the caller's check) and its latest `## Blocker diagnosis` run opening
+    NAMED_BY_PASS. It removes the `blocked-by:` entries that run's `Waits on` line names, sets `status: blocked`, appends
+    a run `Wait withdrawn on his word: <words>` and the Leg-log line, and writes the `overturned` entry and the `his`
+    entry for the set-aside it puts back, one stamp, in one save. A filed follow-up stays in the backlog."""
+    words = a.why.strip()
+    try:
+        lines = rr._stops_ledger()
+    except rr._StopsRefused as e:
+        raise Refuse(1, f"wait-on --withdraw: {e}; nothing written")
+    waits_line = next((d for d in reversed(lines) if d.get("act") == "waits"
+                       and str(d.get("home") or "").casefold() == r.slug.casefold()), None)
+    if waits_line is not None:
+        try:
+            if rr._stops_repeat(ctx.tasks, ctx.now, waits_line["key"], waits_line["home"], "waits"):
+                return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": "overturned",
+                        "noChange": True, "dryRun": ctx.dry}
+        except rr._StopsRefused as e:
+            raise Refuse(1, f"wait-on --withdraw: {e}; nothing written")
+    named = wait_named(r.note) if r.note is not None else None
+    if waits_line is None or r.state != "queued" or named is None:
+        raise Refuse(1, f"[[{r.slug}]] holds no wait the Stops pass named (queued, its latest run opening "
+                        f"`{rr.NAMED_BY_PASS}`): nothing to withdraw; nothing written")
+    key, home, source = waits_line["key"], waits_line["home"], waits_line["source"]
+    note = rr.Note(r.path)
+    note.apply(_drop_blocked_by, named)
+    note.set("status", "blocked")
+    note.append_run(BLOCKER, f"{rr.WAIT_WITHDRAWN} {words}", ctx.now)
+    try:
+        marked = rr._stops_marked_key(ctx.tasks, "set-aside", r.path, note)
+        f = rr._stops_overturn_fields(source, key, home, words, "waits", marked, waits_line)
+        if ctx.dry:
+            return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": "overturned", "dryRun": True}
+
+        def write():
+            rr._stops_overturn_entries(note, ctx.stamp, source, key, words, "waits", marked, waits_line)
+            save(ctx, note)
+            if chain.last_n():
+                log_line(chain.note, leg_line(ctx, chain.last_n(), f"set aside [[{r.slug}]] (blocked): "
+                                                                   f"{reason_text(rr.WAIT_WITHDRAWN + ' ' + words, 200)}"))
+                save(ctx, chain.note)
+
+        rr._stops_pair([f], ctx.now, ctx.tasks, write)
+    except rr._StopsRefused as e:
+        raise Refuse(1, f"wait-on --withdraw: {e}; nothing written")
+    return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": "overturned", "status": "blocked",
+            "dropped": named, "noChange": False, "dryRun": False}
 
 
 # ---- land (ADR 0067 d3, d4) -------------------------------------------------------------------------------------------
@@ -7864,6 +8105,16 @@ def parser():
     s.add_argument("--gate", action="append", default=[])
     s.add_argument("--waits-on", action="append", default=[])
     sub.add_parser("post-items", parents=[common])
+    s = sub.add_parser("wait-on", parents=[common])   # p71-4: the Stops pass's no-Leg door; guard-exempt
+    s.add_argument("--task", required=True)
+    s.add_argument("--why")
+    s.add_argument("--waits-on", action="append", default=[])
+    s.add_argument("--title")
+    s.add_argument("--surface", action="append", default=[])
+    s.add_argument("--broken", action="store_true")
+    s.add_argument("--withdraw", action="store_true")
+    s.add_argument("--ran")
+    s.add_argument("--gh-bin", default="gh")
     s = sub.add_parser("file-followup", parents=[common])
     s.add_argument("--title", required=True)
     s.add_argument("--why", required=True)
@@ -7908,11 +8159,17 @@ VERBS = {"begin": cmd_begin, "next": cmd_next, "wait": cmd_wait, "claim": cmd_cl
          "smoke": cmd_smoke, "file-fix": cmd_file_fix, "done": cmd_done, "security": cmd_security,
          "set-aside": cmd_set_aside, "post-items": cmd_post_items,
          "file-followup": cmd_file_followup, "close": cmd_close, "handed": cmd_handed, "clear-halt": cmd_clear_halt,
-         "status": cmd_status, "restarted": cmd_restarted, "copies": cmd_copies, "land": cmd_land}
+         "status": cmd_status, "restarted": cmd_restarted, "copies": cmd_copies, "land": cmd_land,
+         "wait-on": cmd_wait_on}
 # The writing verbs an archived (completed) note refuses up front (land but its --retire); begin refuses it as done,
 # with its status line.
 ARCHIVE_REFUSED = ("claim", "wait", "smoke", "file-fix", "done", "security", "set-aside", "close", "handed",
-                   "clear-halt", "restarted", "copies", "land")
+                   "clear-halt", "restarted", "copies", "land", "wait-on")
+# The verbs any root runs (the Engine snapshot guard, ADR 0043): status writes nothing; wait-on (p71-4) is the Stops
+# pass's, run from the live root on any chain, and writes only forms every live snapshot reads (a row's `blocked-by:`,
+# `status:` and `## Blocker diagnosis` run, a Leg-log line in set-aside's grammar, a `## Stops pass` entry and a filed
+# follow-up), under the same Leg lock (engine-snapshot.md § Cross-version state).
+GUARD_EXEMPT = ("status", "wait-on")
 
 
 def main(argv=None) -> int:
@@ -7926,7 +8183,7 @@ def main(argv=None) -> int:
         rr = _load("reconcile_rollout", RR_SRC)
         sc = _load("serial_chains", SC_SRC)
         ctx = Ctx(args)
-        if verb != "status":
+        if verb not in GUARD_EXEMPT:
             refusal = engine_guard(ctx.rollout)
             if refusal:   # ADR 0043: a stamped chain's Legs run on its Engine snapshot; nothing written
                 print(refusal, file=sys.stderr)

@@ -123,6 +123,18 @@ test('machine-sleep is emitted by reconcile-rollout.py alone, inside _sleep_log_
   assert.deepEqual(md.filter(({ text }) => /run_record\.py["']?\s+emit\b[^\n]*machine-sleep/.test(text)).map(({ file }) => file), [])
 })
 
+// p71-4 (ADR 0090 § p71-4): Cleared for you has one writer, the Stops pass's _stops_emit, and no prose emits it.
+test('cleared is emitted by reconcile-rollout.py alone, inside _stops_emit, never by prose', () => {
+  const by = scripts().filter(({ text }) => emits(text, 'cleared')).map(({ file }) => file)
+  assert.deepEqual(by, ['skills/execute/scripts/reconcile-rollout.py'])
+  const rr = read('skills/execute/scripts/reconcile-rollout.py')
+  const one = defBody(rr, '_stops_emit')
+  assert.ok(emits(one, 'cleared'), 'the emit sits inside _stops_emit')
+  assert.ok(!emits(rr.replace(one, ''), 'cleared'), 'and nowhere else in the file')
+  const md = [...textFiles('skills'), ...textFiles('docs'), ...textFiles('hooks')].filter(({ file }) => file.endsWith('.md'))
+  assert.deepEqual(md.filter(({ text }) => /run_record\.py["']?\s+emit\b[^\n]*cleared/.test(text)).map(({ file }) => file), [])
+})
+
 // p46-4 (ADR 0079 d9): the arms line is the Reflection's own, written once by reflect.py close before its reflection line.
 export const armsWriters = (rx) => {
   const close = defBody(rx, 'cmd_close')

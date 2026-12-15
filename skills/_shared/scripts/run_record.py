@@ -49,8 +49,19 @@ Files: <rollout>.jsonl, one per rollout; review-round always goes to reviews.jso
 weekly reading's kinds (watch, watch-raised, proposal, reflection, time-lost, attention, arms, review-arms) to
 reflections.jsonl, the
 Grade log's kind (grade) to grades.jsonl, the Note overlap's kind (note-overlap) to overlaps.jsonl, the master-run
-kind to master-runs.jsonl, and the Mac's sleep log's kind (machine-sleep, p57-4) to machine.jsonl. All seven names are
-RESERVED: refused as a rollout slug and as a carried `from`.
+kind to master-runs.jsonl, the Mac's sleep log's kind (machine-sleep, p57-4) to machine.jsonl, and the Stops pass's
+ledger kind (cleared, p71-4) to cleared.jsonl. All eight names are RESERVED: refused as a rollout slug and as a carried
+`from`.
+
+cleared.jsonl is *Cleared for you* (p71-4, ADR 0090 § p71-4; CONTEXT.md **Cleared for you**): one pair of `cleared` lines
+per act of a Stops pass, a `began` line written before the act's first note write (its `of` the act it opens, with every
+field its closing line carries but `did` and `undo`) and the closing line once the act is done. Its one writer is
+skills/execute/scripts/reconcile-rollout.py's _stops_emit, called only by _stops_act and _stops_finish
+(`stops-record`, `sign-ruling` and leg.py's `wait-on`, which loads reconcile-rollout.py). The file is one per Mac and
+names no rollout, so no rollout's score or ledger reads it as a record. read_cleared(since, until, began) is its one
+reader helper: unfinished-rollout.py `stops` and `cleared`, the recording verbs and score.py's human_act read through it.
+A (key, home) pair names one stop on one note: its newest line decides (a `began` with no closing line after it is an
+act cut between its writer and its record, which `stops-record --finish` closes).
 
 master-runs.jsonl holds one `master-run` line per decided run of a repo's default-branch `full suite` workflow and per
 unproven Green tip commit (p54-7, ADR 0084 Decided for you 3, 11 and 13; CONTEXT.md **Red-master fix**).
@@ -380,7 +391,8 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      reconcile-rollout.py record-answer, Lachy's Recorded answer.
   gate-signed     T  standing (bool: false for a bare approve-gates sign-off, true for the gates --standing
                      covered); gates (int >= 1: how many it signed); by? (upkeep: --upkeep-note, Chorus's Upkeep
-                     signing for him, p60-2). p21-2: reconcile-rollout.py approve-gates.
+                     signing for him, p60-2; stops-pass: a Stops pass signing on a ruling of his it quotes,
+                     reconcile-rollout.py sign-ruling, p71-4). p21-2: reconcile-rollout.py approve-gates.
   handed-back     T  via (answer | descope | retry: hand-back classifies itself, first match: a standing
                      `descope_armed:`; --answer, a live answer spent or a fresh `(block -)` entry; else retry); arm
                      (run | integration: the stage it re-enters). p21-2: reconcile-rollout.py hand-back, never
@@ -497,6 +509,22 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      whose reason is not engine_wait opens an own wait at its ts; it ends at the first later lead-wait
                      of another reason or none, LEAD_WAIT_ENDS line or stop span start, else at the reading's end.
                      ledger.py prices its part of the not-running remainder as stalls/question.
+  cleared            act (began | rerouted | waits | set-aside | signed | answered | parked | his | left | overturned),
+                     source (the stop's needs-you source, or broken-wait), key (12 hex: _pass_mark_key's), home (the
+                     slug of the note its `## Stops pass` entry sits on), why (the reason, typed once, or composed for a
+                     held or refused `left`); did?, undo? (a closing line's, any act but began, and required there: the
+                     act in words, and how to undo it: a command repair runs on his word, or a value that starts
+                     `none: `, which it never runs; a began line carries neither), of? (a began line's, and required
+                     there: the act it opens), stopKind?, text?, stopTask?, stopRollout?, project?, since? (the stop's
+                     needs-you keys: its kind, text, task, rollout, project and since; `kind` is a common key), held?,
+                     pausedFor? (a held reading), ruling?, where? (a signature's or an answer's quoted ruling and its
+                     file), proposal? (a his mark's), then? (schedule), thenTasks? (what a rule-1 act leaves for
+                     schedule: unfinished-rollout.py `stops`' owed), place?, waitsOn?, filed?, ran? (the model id that
+                     ran the pass), refused? (a writer's line), answerAt? (the instant record-answer --now takes),
+                     recordTs? (its answer-recorded line's ts), undoes? (an overturned line's act: rerouted | waits |
+                     set-aside | signed | answered | parked | his), markedKey? (12 hex: the key of the stop an overturn
+                     marks his), stage? (run | integration: where a signed gate's task went). No rollout, no task; lands
+                     in cleared.jsonl. p71-4: reconcile-rollout.py _stops_emit, its one writer.
   machine-sleep      at, wake (UTC Z stamps, at no later than wake: one closed sleep of the Mac, its Sleep and its full
                      Wake, as `pmset -g log` shows it). No rollout, no task; lands in machine.jsonl. p57-4: pmset keeps
                      about a week, so this log outlives it. Two writers, both reconcile-rollout.py machine_times with
@@ -778,7 +806,9 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   opens it on every merge-task exit 5 and a green re-verify's mark-done ends it with no decision: only the
   `race-decided` a verb records when Lachy's `RACE decided:` line lifts the hold is his act); `gate-signed`
   standing=true (the Standing approval); `gate-signed` by=upkeep (Chorus's Upkeep signing for him on his standing word,
-  approve-gates --upkeep-note, p60-2); `handed-back` via=answer (the answer is the act) and via=descope (an
+  approve-gates --upkeep-note, p60-2); `gate-signed` by=stops-pass and an `answer-recorded` line a `cleared` line of act
+  `answered` names (its rollout and task, and its ts equal to the ledger line's recordTs as parsed instants): a Stops
+  pass's (p71-4), on a ruling of his it quotes; `handed-back` via=answer (the answer is the act) and via=descope (an
   automatic descope's re-entry); `auto-retry`; `auto-close` (p60-1: the engine closed a task landed work replaces whole). via=answer means a live answer of any block spent, `--answer`, or a
   fresh `(block -)` entry, not this block's answer only.
 - verify-skipped and inert-proof-failed (p29-3, ADR 0045): written by execute's lead-integrate.py prepare (through
@@ -982,8 +1012,9 @@ GRADE_LOG = "grades"
 NOTE_OVERLAPS = "overlaps"
 MASTER_RUNS = "master-runs"
 MACHINE = "machine"   # p57-4: the Mac's sleep log (machine-sleep), one per Mac
+CLEARED = "cleared"   # p71-4: Cleared for you, the Stops pass's ledger (cleared), one per Mac
 # record files that are no rollout's: refused as a rollout slug or a carried `from`
-RESERVED = (REVIEWS, TUNINGS, REFLECTIONS, GRADE_LOG, NOTE_OVERLAPS, MASTER_RUNS, MACHINE)
+RESERVED = (REVIEWS, TUNINGS, REFLECTIONS, GRADE_LOG, NOTE_OVERLAPS, MASTER_RUNS, MACHINE, CLEARED)
 SLUG_RE = re.compile(r"[a-z0-9][a-z0-9._-]*")
 # title_key's one separator: every run of characters outside a slug's letters, digits, dots and underscores (p34-6)
 TITLE_SEP_RE = re.compile(r"[^a-z0-9._]+")
@@ -1936,6 +1967,15 @@ MAX_NON_INERT = 20
 REASON_MAX = 200
 SUITE_ID_RE = re.compile(r"s-[0-9a-f]{16}\Z")
 HEX12_RE = re.compile(r"[0-9a-f]{12}\Z")
+# p71-4: Cleared for you's acts (the Stops pass, reconcile-rollout.py _stops_act). `began` opens an act (its `of` one of
+# the rest); an `overturned` line names the act it undoes in `undoes`, never `began`, `left` or `overturned`.
+CLEARED_ACTS = ("began", "rerouted", "waits", "set-aside", "signed", "answered", "parked", "his", "left", "overturned")
+CLEARED_OPENS = CLEARED_ACTS[1:]
+CLEARED_UNDOES = tuple(a for a in CLEARED_OPENS if a not in ("left", "overturned"))
+CLEARED_SOURCE_MAX = 80      # a source, a kind, a held reading, a model id
+CLEARED_SLUG_MAX = 200       # a slug, a project, a stamp
+CLEARED_TEXT_MAX = 2000      # a reason, a stop's text, a ruling, a proposal
+CLEARED_UNDO_MAX = 4000      # an undo: two absolute paths and a tasks dir
 # p55-3 (ADR 0085 d8), the Lead error: execute § 4.5 *Lead error*'s four sites; merge-step alone carries the row's key
 # and the pair (LEAD_ERROR_ROW_FIELDS), the cross-field rule in _check_fields.
 LEAD_ERROR_SITES = ("args-refusal", "pre-check", "merge-step", "command")
@@ -2174,7 +2214,7 @@ KINDS = {
     "answer-recorded": (True, {"answerKind": _enum("needs-you", "decision")},
                         {"form": _enum("hand-back", "awaiting-repair", "left"),
                          "raise": _enum("max_review_rounds", "max_plan_rounds", "max_iterations"), "pr": _bool}),
-    "gate-signed": (True, {"standing": _bool, "gates": _int(1)}, {"by": _enum("upkeep")}),
+    "gate-signed": (True, {"standing": _bool, "gates": _int(1)}, {"by": _enum("upkeep", "stops-pass")}),
     "handed-back": (True, {"via": _enum("answer", "descope", "retry"), "arm": _enum("run", "integration")}, {}),
     "race-decided": (True, {"mark": _enum("RACE", "UNVERIFIED"), "by": _enum("resume", "hand-back", "auto-retry")}, {}),
     "tuning": (False, {"id": _str, "repo": _repo, "window": _window, "scores": _scores, "applied": _applied},
@@ -2230,6 +2270,20 @@ KINDS = {
     "lead-wait": (False, {}, {"reason": _short(REASON_MAX)}),   # p57-4: the Stop hook's own-wait line
     # p57-4: the Mac's sleep log, machine.jsonl (reconcile-rollout.py machine_times, from record-entry and next)
     "machine-sleep": (False, {"at": _stampz, "wake": _stampz}, {}),
+    # p71-4: Cleared for you, cleared.jsonl (reconcile-rollout.py _stops_emit); the cross-field rules in _check_fields.
+    "cleared": (False, {"act": _enum(*CLEARED_ACTS), "source": _short(CLEARED_SOURCE_MAX), "key": _hex12,
+                        "home": _short(CLEARED_SLUG_MAX), "why": _short(CLEARED_TEXT_MAX)},
+                {"did": _short(CLEARED_TEXT_MAX), "undo": _short(CLEARED_UNDO_MAX), "of": _enum(*CLEARED_OPENS),
+                 "stopKind": _short(CLEARED_SOURCE_MAX), "text": _short(CLEARED_TEXT_MAX),
+                 "stopTask": _short(CLEARED_SLUG_MAX), "stopRollout": _short(CLEARED_SLUG_MAX),
+                 "project": _short(CLEARED_SLUG_MAX), "since": _short(CLEARED_SLUG_MAX),
+                 "held": _short(CLEARED_SOURCE_MAX), "pausedFor": _short(CLEARED_SOURCE_MAX),
+                 "ruling": _short(CLEARED_TEXT_MAX), "where": _short(CLEARED_TEXT_MAX),
+                 "proposal": _short(CLEARED_TEXT_MAX), "then": _enum("schedule"), "thenTasks": _strlist,
+                 "place": _short(CLEARED_TEXT_MAX), "waitsOn": _strlist, "filed": _short(CLEARED_SLUG_MAX),
+                 "ran": _short(CLEARED_SOURCE_MAX), "refused": _short(CLEARED_TEXT_MAX),
+                 "answerAt": _short(CLEARED_SLUG_MAX), "recordTs": _short(CLEARED_SLUG_MAX),
+                 "undoes": _enum(*CLEARED_UNDOES), "markedKey": _hex12, "stage": _enum("run", "integration")}),
     # p55-3 (ADR 0085 d8): reconcile-rollout.py `lead-error` and its reconcile; the cross-field rule in _check_fields.
     "lead-error": (False, {"site": _enum(*LEAD_ERROR_SITES), "n": _int(1), "bound": _int(1)},
                    {"over": _true, "session": _str, "call": _enum(*LEAD_ERROR_CALLS),
@@ -2420,6 +2474,29 @@ def _host():
         return "unknown"
 
 
+def _check_cleared(fields):
+    """A `cleared` line's cross-field rules (p71-4): a `began` names the act it opens in `of` and carries no `did` or
+    `undo`; any other act is a closing line, which carries both and no `of`; `undoes` and `markedKey` sit only on an
+    `overturned` line or a `began` of one, and an `overturned` line names `undoes`."""
+    act, of = fields["act"], fields.get("of")
+    opened = of if act == "began" else act
+    if act == "began":
+        if of is None:
+            raise Refused("cleared: a began line names the act it opens in `of`")
+        if "did" in fields or "undo" in fields:
+            raise Refused("cleared: a began line carries no did or undo (its closing line does)")
+    else:
+        if of is not None:
+            raise Refused("cleared: only a began line carries `of`")
+        for k in ("did", "undo"):
+            if k not in fields:
+                raise Refused("cleared: a closing line (act %s) carries %r" % (act, k))
+    if opened != "overturned" and ("undoes" in fields or "markedKey" in fields):
+        raise Refused("cleared: undoes and markedKey sit only on an overturned line or a began of one")
+    if act == "overturned" and "undoes" not in fields:
+        raise Refused("cleared: an overturned line names the act it undoes in `undoes`")
+
+
 def _check_fields(kind, fields):
     _, required, optional = KINDS[kind]
     for k in COMMON:
@@ -2482,6 +2559,8 @@ def _check_fields(kind, fields):
         _check_stopped(fields)
     elif kind == "machine-sleep" and _z_time(fields["at"]) > _z_time(fields["wake"]):
         raise Refused("machine-sleep: at %s is after wake %s" % (fields["at"], fields["wake"]))
+    elif kind == "cleared":
+        _check_cleared(fields)
     elif kind == "paused" and "awaits" in fields and fields["mode"] != "hard":
         raise Refused("paused: awaits is only on mode hard (his pause held until a named task lands, p57-4)")
     elif kind == "suite-ended":
@@ -2747,6 +2826,9 @@ def _prepare(rollout, kind, task, fields, ts):
     elif kind == "machine-sleep":
         if rollout is not None or task is not None:
             raise Refused("machine-sleep has no rollout or task (it lands in %s.jsonl)" % MACHINE)
+    elif kind == "cleared":
+        if rollout is not None or task is not None:
+            raise Refused("cleared has no rollout or task (it lands in %s.jsonl)" % CLEARED)
     else:
         if rollout is None:
             raise Refused("%s: a rollout is required" % kind)
@@ -2785,7 +2867,7 @@ def _prepare(rollout, kind, task, fields, ts):
     out = []
     for r in targets:
         name = REFLECTIONS if kind in REFLECTION_KINDS else GRADE_LOG if kind == "grade" else TUNINGS if kind == "ceiling" \
-            else MACHINE if kind == "machine-sleep" else REVIEWS if r is None \
+            else MACHINE if kind == "machine-sleep" else CLEARED if kind == "cleared" else REVIEWS if r is None \
             else TUNINGS if kind == "tuning" else NOTE_OVERLAPS if kind == "note-overlap" \
             else MASTER_RUNS if kind == "master-run" else r
         out.append((name, _line(stamp, host, r, task, kind, fields)))
@@ -2805,6 +2887,38 @@ def _emit(rollout, kind, task, fields, ts, env):
         new = json.loads(data)
         ok = _write(path, data, new, kind) and ok
     return ok
+
+
+def read_cleared(since=None, until=None, began=False, env=None):
+    """Cleared for you's lines (p71-4; cleared.jsonl, the Files paragraph): every parsed line of kind `cleared` in file
+    order, a closing line only unless `began`, and with `since` or `until` (aware datetimes) only the lines whose `ts`
+    falls in [since, until]. A missing file is []; a file that cannot be read raises OSError, and a line that does not
+    parse is skipped. Pure but for the read: writes nothing."""
+    path = os.path.join(events_dir(env), CLEARED + ".jsonl")
+    try:
+        with open(path, encoding="utf-8") as f:
+            raw = f.read()
+    except FileNotFoundError:
+        return []
+    out = []
+    for line in raw.split("\n"):
+        if not line.strip():
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(d, dict) or d.get("kind") != "cleared" or (d.get("act") == "began" and not began):
+            continue
+        if since is not None or until is not None:
+            try:
+                t = datetime.datetime.fromisoformat(str(d.get("ts")).replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if t.tzinfo is None or (since is not None and t < since) or (until is not None and t > until):
+                continue
+        out.append(d)
+    return out
 
 
 def check(rollout, kind, task=None, fields=None, *, ts=None):
