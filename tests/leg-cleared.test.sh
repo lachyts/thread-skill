@@ -415,6 +415,7 @@ refuse_on 'an archived note' 'complete and archived' vx --task vx1 --waits-on vf
 refuse_on 'a paused note' 'paused' vp --task vp1 --waits-on vfix --why x
 refuse_on '--broken on a row with no broken hold' 'holds no dependency that never lands' v3c --task v3 --broken --why x
 refuse_on '--withdraw of a wait the pass did not name' 'holds no wait the Stops pass named' vw --task vw1 --withdraw --why x
+refuse_on '--title with a --surface that is no token' '--surface not a token !!' vt --task vt1 --title 'Build the exporter' --surface 'not a token !!' --why x
 ok "$(cat "$T"/v*.md "$T/Archive/Rollouts/vx.md" | cksum)|$(wc -l < "$THREAD_EVENTS_DIR/cleared.jsonl")" "$sum0|$n0" "C15: … none of them wrote a byte"
 leg vt wait-on --task vt1 --title 'Build the exporter' --why 'it waits on an exporter nobody has filed'
 FILED=$(q 'd["filed"]')

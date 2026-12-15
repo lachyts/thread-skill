@@ -414,7 +414,8 @@ handed, clear-halt, restarted, copies, land):
       same process. --waits-on (act `waits`, a `blocked` row; check_wait's refusals) runs write_wait, then adds a `##
       Blocker diagnosis` run `Named by the Stops pass: <w>` with its `Waits on [[f]]` line; --title (act `waits`, with
       `filed`) first files the follow-up through write_followup in the same locked act (free_name's name, body line
-      `Filed by the Stops pass for [[t]] of [[<rollout>]].`, no launch:); --broken (act `set-aside`, a queued row with a
+      `Filed by the Stops pass for [[t]] of [[<rollout>]].`, no launch:; a --surface that is no token is exit 1 before
+      the `began` line); --broken (act `set-aside`, a queued row with a
       dep_holds entry of kind broken) sets `status: blocked` and a run `Set aside by the Stops pass: waits on [[f]],
       which never lands: <w>`. Each runs the carry stamp (carry_standing, read from _aside_rule before any write) and
       appends one `set aside` line under the highest Leg (closed: an open one is refused), none on a log with no Leg.
@@ -422,7 +423,8 @@ handed, clear-halt, restarted, copies, land):
       _stops_repeat: `[no-change]`), then refused unless the row is queued and its latest `## Blocker diagnosis` run opens
       `Named by the Stops pass:`; it drops the `blocked-by:` entries that run's `Waits on` line names (_drop_blocked_by),
       sets `status: blocked`, appends a run `Wait withdrawn on his word: <w>` and the Leg-log line, and writes the
-      `overturned` and `his` entries, one stamp, one save. A filed follow-up stays in the backlog. handoff|complete|stuck|idle|stopped|halt [--reason <r>] [--cwd <dir>] [--disposition <k>=<text>]...
+      `overturned` and `his` entries, one stamp, one save. A filed follow-up stays in the backlog.
+  close --outcome handoff|complete|stuck|idle|stopped|halt [--reason <r>] [--cwd <dir>] [--disposition <k>=<text>]...
         [--log-line <text>]... [--also <path>]... [--reflection <text>]
       --reflection (close-score.py's one line, legs.md § Complete step 3) is required with --outcome complete and
       refused with any other outcome (usage, exit 2); it is written as the Completion log's `- Reflection: <text>`
@@ -4676,7 +4678,7 @@ def cmd_wait_on(ctx, a):
             return wait_withdraw(ctx, chain, r, a)
         prior = _aside_rule(chain, r)   # before any write
         st = rr._status(r.note)
-        filed, title_base = None, None
+        filed, title_base, surfaces = None, None, []
         if a.broken:
             holds = [h for h in dep_holds(chain, r) if h["kind"] == "broken"] if r.note is not None else []
             if r.state != "queued" or not holds:
@@ -4694,6 +4696,11 @@ def cmd_wait_on(ctx, a):
                 title_base = f"{project_of(ctx)}-followup-{kebab(a.title)}"
                 filed = free_name(chain, title_base)
                 waits = [filed]
+                for raw in a.surface or ():   # before the `began` line: a bad token writes nothing
+                    try:
+                        surfaces.append(sc.fmt_token(sc.added_token(raw)))
+                    except ValueError as e:
+                        raise Refuse(1, f"--surface {raw}: {e}; nothing written")
             else:
                 waits = check_wait(chain, r, a.waits_on)
 
@@ -4720,13 +4727,6 @@ def cmd_wait_on(ctx, a):
             if filed:
                 body = [f"# {a.title.strip()}", "", reason, "", f"Filed by the Stops pass for [[{r.slug}]] of "
                                                                 f"[[{ctx.slug}]]."]
-                surfaces = []
-                for raw in a.surface or ():
-                    try:
-                        t = sc.added_token(raw)
-                        surfaces.append(sc.fmt_token(t))
-                    except ValueError as e:
-                        raise Refuse(1, f"--surface {raw}: {e}")
                 fm = (["surfaces:"] + [f"  - {json.dumps(s, ensure_ascii=False)}" for s in surfaces]) if surfaces else []
                 write_followup(ctx, chain, title_base, a.title, body, fm)
             note = rr.Note(r.path)
