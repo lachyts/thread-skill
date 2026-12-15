@@ -400,7 +400,7 @@ list in-process, at the same `--now` and `--gh-bin`, so a `hold_until` stop has 
 
 **The rules and their writers, by source.** The first that fits: (1) its work cannot run where it was put: a chain's
 set-aside is deferred with its closure (`stops-record --begin --act rerouted`, `defer`, `--finish`), left `status:
-open` in no rollout with the place it needs; (2) it waits on other work: `leg.py wait-on` names the task, filing it
+open` in no rollout with the place it needs (`--place`, required: the closing line's `place` is its only carrier); (2) it waits on other work: `leg.py wait-on` names the task, filing it
 when none is; (3) a ruling of his already answers it: `sign-ruling` for a gate, the answer path (`--begin --act
 answered`, `record-answer`, `hand-back --answer`, `--finish`) for a `## Needs you` question; (4) it is obsolete: a row
 with no dependant is deferred and parked (`parked-by: stops-pass`, a held park, ADR 0071 d2), and a left-out or
@@ -408,7 +408,9 @@ taken-out task is parked; (5) none of these: `stops-record --act his`, with a pr
 Framing's parts. A parallel rollout's gate and set-aside take rule 3 only: a parallel defer is a retire block plus a
 hand edit of `## Queue` and `## File-sets`, `dependants` reads a chain only, and `write_wait` is a chain's, so each
 other act would be a hand edit or a write into a queue a lead can take up at any moment. `hold`, `hand-over` and
-`hold-cycle` stops are rule 5.
+`hold-cycle` stops are rule 5. A `broken[]` row takes no `his` of its own: needs-you holds no broken-wait item, so a
+mark on one would reach no list he reads, and the helper refuses it. `wait-on --broken` sets the row aside and rule 5
+marks that set-aside; a row whose `--broken` is refused is `left` and stays due.
 
 **Never, and the pause rule.** The pass never acts on a Felt check, a merge setting, a spend, a credential or a
 sign-in (the owner rule's rules 1 and 2; the helper refuses them by name, in lockstep with `OWNER_SOURCES` and

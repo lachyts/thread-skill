@@ -10,12 +10,13 @@
 #   T4  a writer refuses: left --refused, idempotent once whitespace is collapsed; then his.
 #   T5  lead working and the pauses; the pass's own act holds the rest of its parallel rollout for that pass.
 #   T6  the answer path: --begin prints now, record-answer --now takes it, --finish matches it as an instant.
-#   T7  a broken wait: listed in broken[] alone, set aside by wait-on --broken, then marked his.
+#   T7  a broken wait: listed in broken[] alone, never marked his there; set aside by wait-on --broken, then marked his.
 #   T8  owed and unbuilt.
 #   T9  parked: a left-out row parks with status: parked then parked-by: stops-pass.
 #   T10 the window: cleared holds only closing lines in [since, until]; stops' last reads a line of any age.
 #   T11 the undo table: every undo's prefix; --unsign's four checks in order; --withdraw, --overturn; repeats.
-#   T12 keys and cuts: a wrong key or home is refused; a cut began reads stands by its post-condition.
+#   T12 keys and cuts: a wrong key or home is refused; --begin beside another form, or rerouted with no --place, is
+#       usage; a cut began reads stands by its post-condition.
 #   T13 the dash-row sources and home: a hold_until hold, a merge hold whose task has no note, a hand-over.
 # Temp vaults only, each scenario its own vault and events dir; HOME, the lock dirs and the Run record are temp;
 # THREAD_MACHINE_TIMES='{}'; --now pinned on every verb and a stub gh passed as --gh-bin. Fast tier. bash 3.2-compatible.
@@ -188,7 +189,7 @@ RN sign-ruling --task t-gate --ruling "$RULING" --where '~/.agents/knowledge/how
 ok "$rc|$out" "0|t-gate: gates already approved [no-change]" "T1: a second sign-ruling is no change"
 RN stops-record --act his --key "$KD" --home t-odd --why 'again' --pick a --what b --goal c --options d
 ok "$rc|$out" "0|t-odd: his ($KD) [no-change]" "T1: a second his is no change"
-RN stops-record --begin --act rerouted --key "$KE" --home t-else --why 'again'; ok "$rc|$out" "0|t-else: rerouted ($KE) [no-change]" \
+RN stops-record --begin --act rerouted --key "$KE" --home t-else --why 'again' --place 'the export repo'; ok "$rc|$out" "0|t-else: rerouted ($KE) [no-change]" \
   "T1: a second --begin rerouted is no change"
 RN stops-record --begin --act parked --key "$KO" --home t-old --why 'again'; ok "$rc" 0 "T1: a second --begin parked is no change"
 ok "$(snap)" "$BEFORE" "T1: a second pass writes nothing"
@@ -343,7 +344,7 @@ XFM='paused: 2026-12-14T23:00+00:00' LOG="- 2026-12-01T00:00+00:00 Leg 1 began: 
 note s5-row blocked c5 -; diag s5-row 'Set aside by Leg 1 of [[c5]]: it needs the fix' 2026-12-01T01:00+00:00; note f5 open - 'The fix'
 stops; ok "$(k s5-row held)" paused "T5: a serial note with paused: reads paused"
 B=$(snap); L c5 wait-on --task s5-row --waits-on f5 --why x; ok "$rc|$(snap)" "1|$B" "T5: … and wait-on refuses it"
-RN stops-record --begin --act rerouted --key "$(k s5-row key)" --home s5-row --why x; ok "$rc|$(snap)" "1|$B" "T5: --begin on a paused stop is refused"
+RN stops-record --begin --act rerouted --key "$(k s5-row key)" --home s5-row --why x --place p; ok "$rc|$(snap)" "1|$B" "T5: --begin on a paused stop is refused"
 # The pass's own act holds the rest of its parallel rollout for that pass (ADR 0090 § p71-4 2.2).
 use v5b
 par r-two t-a t-b; note t-a gate-pending r-two - 'owner: lead-x'; gates t-a "$GOK"; note t-b gate-pending r-two - 'owner: lead-x'; gates t-b "$GOK"
@@ -393,6 +394,9 @@ stops; KB=$(q "$S" 'd["broken"][0]["key"]')
 ok "$(s '[[(b["row"], b["on"], b["held"]) for b in d["broken"]], d["stops"], d["due"]]')" "[[('b-row', 'f-drop', None)], [], 1]" \
   "T7: the broken wait is in broken[] and due, not in stops[]"
 needs; ok "$(owner b-row)" absent "T7: … and not on needs-you"
+B=$(snap); RN stops-record --act his --key "$KB" --home b-row --why 'he decides' --pick a --what b --goal c --options d
+ok "$rc|$(snap)" "1|$B" "T7: --act his on the broken[] key is refused, nothing written (no list he reads holds it)"
+has "$err" 'a broken wait takes no his' "T7: … naming wait-on --broken as its way to him"
 L c7 wait-on --task b-row --broken --why 'f-drop never lands'; ok "$rc" 0 "T7: wait-on --broken sets it aside"
 needs; ok "$(st b-row 'd.get("status")')|$(owner b-row)" "blocked|('system', '')" "T7: it reads blocked, the system's"
 stops; KS=$(k b-row key)
@@ -543,18 +547,21 @@ LOG="- 2026-12-01T00:00+00:00 Leg 1 began: leg-1 session s0 in cc-demo from /f
 - 2026-12-01T02:00+00:00 Leg 1 closed: chain stuck: 2 set aside" chain c12 k-row k-two
 for t in k-row k-two; do note $t blocked c12 -; diag $t "Set aside by Leg 1 of [[c12]]: work elsewhere: $t's tool lives in another repo" 2026-12-01T01:00+00:00; done
 stops; KK=$(k k-row key); K2=$(k k-two key); B=$(snap)
-for a in "--act his --pick a --what b --goal c --options d" "--begin --act rerouted"; do
+for a in "--act his --pick a --what b --goal c --options d" "--begin --act rerouted --place p"; do
   RN stops-record $a --key 000000000000 --home k-row --why x; ok "$rc|$(snap)" "1|$B" "T12: $a with a key no stop carries is refused"
   RN stops-record $a --key "$KK" --home k-two --why x; ok "$rc|$(snap)" "1|$B" "T12: $a with a wrong home is refused"
 done
 RN stops-record --finish --key "$KK" --home k-row; ok "$rc|$(snap)" "1|$B" "T12: --finish with no line is refused"
-RN stops-record --begin --act rerouted --key "$KK" --home k-row --why 'the tool lives in another repo'; ok "$rc" 0 "T12: --begin rerouted"
+for a in "--begin --act parked --overturn his" "--begin --act parked --finish" "--begin --act rerouted"; do
+  RN stops-record $a --key "$KK" --home k-row --why x; ok "$rc|$(snap)" "2|$B" "T12: $a is usage (exit 2), nothing written"
+done
+RN stops-record --begin --act rerouted --key "$KK" --home k-row --why 'the tool lives in another repo' --place 'the tool repo'; ok "$rc" 0 "T12: --begin rerouted"
 R defer --tasks k-row --rollout "$T/c12.md"; ok "$rc" 0 "T12: … its defer, then a cut"
 stops; ok "$(s '[(u["home"], u["of"], u["stands"]) for u in d["unrecorded"]]')|$(s 'd["due"]')" "[('k-row', 'rerouted', False)]|2" \
   "T12: the cut is unrecorded, stands false, counted in due"
 RN stops-record --finish --key "$KK" --home k-row; ok "$rc|$(last act)|$(last why)" "0|rerouted|the tool lives in another repo" "T12: --finish writes it, the reason typed at --begin"
 stops; D0=$(s 'd["due"]')
-RN stops-record --begin --act rerouted --key "$K2" --home k-two --why 'cut before its writer'; ok "$rc" 0 "T12: --begin rerouted with no writer"
+RN stops-record --begin --act rerouted --key "$K2" --home k-two --why 'cut before its writer' --place 'the tool repo'; ok "$rc" 0 "T12: --begin rerouted with no writer"
 stops; ok "$(s '[(u["home"], u["stands"]) for u in d["unrecorded"]]')|$(s 'd["due"]')" "[('k-two', True)]|$D0" "T12: … stands true, due unchanged"
 B=$(snap); RN stops-record --finish --key "$K2" --home k-two; ok "$rc|$(snap)" "1|$B" "T12: … --finish exits 1, writes nothing"
 # a cut --unsign and a cut --overturn his, on T11's undos

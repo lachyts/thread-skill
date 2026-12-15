@@ -604,9 +604,10 @@ A task note's (else its rollout note's) `## Stops pass` section holds the Stops 
 lands); `<key>` the sha12 of the source and the item's text joined by a newline (`_pass_mark_key`); `<reason>` one
 line, folded (a `his` entry's is its proposal: `<pick>. What: <...>. Goal: <...>. Options: <...>.`). The acts are
 `rerouted`, `waits`, `set-aside`, `signed`, `answered`, `parked`, `his`, `left` and `overturned`. The latest entry per
-(source, key) decides, and only a `his` entry marks the stop his (`_pass_marks`, its one reader): an undo writes an
-`overturned` entry and then, with the same stamp in the same save, a `his` entry for the stop it puts back, its
-proposal `You overturned the Stops pass's <act> of <date>: <his words>`.
+(source, key) decides, and only a `his` entry marks the stop his (`_pass_marks`, its one reader; a `broken-wait`
+entry is never `his`, since no needs-you item carries that source): an undo writes an `overturned` entry and then,
+with the same stamp in the same save, a `his` entry for the stop it puts back, its proposal `You overturned the Stops
+pass's <act> of <date>: <his words>`.
 
 The section's one writer is the Stops pass's recording helper (`reconcile-rollout.py`'s `_stops_act`, through
 `stops-record`, `sign-ruling` and `leg.py wait-on`, and `_stops_finish`, which writes a two-process act's entry); no

@@ -884,9 +884,10 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   (rr._block_fingerprint).
 - `broken[]`: each hold.waits entry of `kind: broken` on a queued row of an unfinished serial chain (serial_notes), as
   {source broken-wait, kind, rollout, project, task, row, on, text, why, key, home, held, pausedFor, last}: its key
-  rr._pass_mark_key("broken-wait", "<row>\\n<on>"), its home the row's note; a row its home's standing `his` mark covers
-  is not listed (broken_rows). A row the pass set aside (leg.py wait-on --broken) reads `blocked`, so it leaves broken[]
-  and is a set-aside stop.
+  rr._pass_mark_key("broken-wait", "<row>\\n<on>"), its home the row's note (broken_rows). No mark makes a broken wait
+  his: needs-you has no broken-wait item, so the recording verbs refuse `his` on one, and it stays listed, and due
+  while not held, until the pass sets it aside or parks it. A row the pass set aside (leg.py wait-on --broken) reads
+  `blocked`, so it leaves broken[] and is a set-aside stop, which takes `his`.
 - `unbuilt[]`: each `kind: task` wait whose `rollout` is null (nothing builds what it waits on), {rollout, row, on,
   why}: read only, never counted.
 - `owed[]`: each closing line with `then: schedule` whose `thenTasks` still read `status: open` in no live rollout (a
@@ -4424,11 +4425,11 @@ def broken_key(rr, row, on):
     return rr._pass_mark_key("broken-wait", f"{row}\n{on}")
 
 
-def broken_rows(rr, tasks_dir, now, warns, marks=True):
+def broken_rows(rr, tasks_dir, now, warns):
     """(broken, unbuilt) across the unfinished serial notes (serial_notes): each hold.waits entry of `kind: broken` on a
     queued row, as {source: broken-wait, kind, rollout, project, task, row, on, text, why, key, home}, its home the
-    row's note (the key broken_key's), less (with `marks`) a row its home's standing `his` mark covers; and each
-    `kind: task` entry whose `rollout` is null (nothing is building what it waits on), as {rollout, row, on, why}."""
+    row's note (the key broken_key's); and each `kind: task` entry whose `rollout` is null (nothing is building what
+    it waits on), as {rollout, row, on, why}."""
     load_sc()
     notes = list(rollout_notes(rr, tasks_dir, archive=False))
     index = rr._walk_of(tasks_dir).index
@@ -4438,9 +4439,6 @@ def broken_rows(rr, tasks_dir, now, warns, marks=True):
         for w in s.get("waits") or ():
             if w.get("kind") == "broken" and (w.get("row") or "").casefold() in queued:
                 key, home = broken_key(rr, w["row"], w["on"]), index.get(w["row"].lower())
-                if marks and home is not None and \
-                        (rr._pass_marks(home[1]).get(("broken-wait", key)) or {}).get("word") == "his":
-                    continue
                 broken.append({"source": "broken-wait", "kind": "hands-on", "rollout": s["slug"],
                                "project": project_label(rr, home[1]) if home else "no project", "task": w["row"],
                                "row": w["row"], "on": w["on"], "text": f"{w['row']}\n{w['on']}", "why": w["why"],

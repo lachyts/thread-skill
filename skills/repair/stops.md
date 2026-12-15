@@ -74,12 +74,15 @@ supersedes it.
 
 For each `broken[]` row whose `held` is null (a queued chain row whose dependency never lands):
 
-- Rule 2: `leg.py wait-on --rollout <its rollout note> --task <row> --broken --why '<why it waits on nothing>'`, which
-  sets the row aside as `blocked`. Its stop is a set-aside the next `stops` read lists.
 - Rule 4, when the row is obsolete and has no dependant: `stops-record --begin --act parked --key <key> --home <row>
   --why '<why>'`, then `defer --tasks <row> --rollout <its rollout note>` from its `root`, then `stops-record --finish
   --key <key> --home <row>`.
-- Else rule 5: `stops-record --act his --key <key> --home <row> --why '<why>'` with the proposal (S4's rule 5).
+- Every other row, rule 2: `leg.py wait-on --rollout <its rollout note> --task <row> --broken --why '<why it waits on
+  nothing>'`, which sets the row aside as `blocked`. Its stop is a set-aside the next `stops` read lists, and S4 takes
+  that set-aside by its own rules: its rule 5 is how a broken wait reaches him.
+- A `broken[]` row itself is never marked his: needs-you holds no broken-wait item, so a mark on one would reach no
+  list he reads, and `stops-record --act his` refuses it. A row whose `wait-on --broken` is refused is recorded `left`
+  (S5) and stays in `broken[]`, due, for the next pass.
 
 A held row goes to S5.
 
@@ -91,7 +94,8 @@ stop goes on to the next rule:
 
 1. **Its work cannot run where it was put** (a `work elsewhere` set-aside, `elsewhere` true; a row outside its chain's
    reach). A chain's set-aside only: `stops-record --begin --act rerouted --key <key> --home <home> --why '<why>' --place
-   '<the place its work needs>'` prints `{rollout, tasks, …}`; then `defer --tasks <its tasks> --rollout <its rollout>`
+   '<the place its work needs>'` prints `{rollout, tasks, …}` (`--place` is required: the closing line's `place` is the
+   only carrier of where its work goes); then `defer --tasks <its tasks> --rollout <its rollout>`
    from the rollout's `root` (the stop and its `dependants`, in one call; `--begin` refuses a dependant that has an
    owner); then `stops-record --finish --key <key> --home <home>`. The tasks read `status: open` in no rollout, and the
    closing line's `then: schedule` keeps them in `owed[]` until a schedule run places them.
@@ -134,7 +138,8 @@ stop goes on to the next rule:
 | a `broken[]` row | — | `wait-on --broken` | — | `--begin`, `defer`, `--finish`, no dependants |
 | `hold`, `hand-over`, `hold-cycle` | — | — | — | — |
 
-A dash is rule 5. Older engines' writers (`defer`, `record-answer`, `hand-back`) run from
+A dash is rule 5, but on a `broken[]` row, which takes no `his` (S3): `wait-on --broken` sets it aside, and rule 5 marks
+that set-aside. Older engines' writers (`defer`, `record-answer`, `hand-back`) run from
 `engine-snapshot.py resolve --rollout <the stop's rollout note>`'s `root`. A `--begin` that prints `[no-change]` ends
 that stop: it was already done.
 
@@ -144,7 +149,8 @@ that stop: it was already done.
   itself, so a repeat under the same hold writes nothing.
 - A writer's refusal whose line reads `the stop reads held:` also gets `--act left --held`. Any other refusal:
   `stops-record --act left --key <key> --home <home> --refused '<its line, verbatim>'`.
-- A stop whose `last` is a `left` with `refused`, refused again for a reason other than held, goes to rule 5.
+- A stop whose `last` is a `left` with `refused`, refused again for a reason other than held, goes to rule 5. A
+  `broken[]` row does not (S3): it is recorded `left` again, which writes nothing for the same refusal, and stays due.
 - A stop whose `last` is an `overturned` with `undoes: his` (he took back a mark, and `last.why` holds his words): try
   the rules again with his words. If none fits, mark it his with a proposal that answers them.
 

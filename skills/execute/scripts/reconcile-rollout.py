@@ -1490,7 +1490,9 @@ Subcommands:
               `stops-record (--act his|parked|left | --begin --act rerouted|parked|answered | --finish | --overturn
               his|parked) --key K --home H [--why W] [--held | --refused LINE] [--pick P --what X --goal G --options O]
               [--place P] [--ruling R --where F] [--ran M] [--tasks-dir D] [--gh-bin gh] [--now T]`. K and H are a stop's
-              key and home as unfinished-rollout.py `stops` prints them. Every form but --finish and --overturn goes
+              key and home as unfinished-rollout.py `stops` prints them. One form per call: --begin with --finish
+              or --overturn is usage (exit 2), as is --begin --act rerouted with no --place (the ledger's `place` is
+              the only carrier of the place its work needs). Every form but --finish and --overturn goes
               through _stops_act, the pass's one helper (stops-record, sign-ruling and leg.py wait-on): it loads
               unfinished-rollout.py in-process (never _share_walks), reads the stops (its `stops` reading, held_of and
               home_of) at --now and --gh-bin, prints `[no-change]` and writes nothing when the newest closing line for
@@ -1499,7 +1501,8 @@ Subcommands:
               (exit 1, `ERROR: stops-record: <why>; nothing written`): a (K, H) no listed `system` stop or broken[] row
               carries; a held stop for any act but `left --held` (`[[H]]: the stop reads held: <held>[, paused for
               <pausedFor>]`), `left --held` on one not held, `left --refused` on a held one; an act its source does not
-              take (STOPS_ALLOWED; a chain's acts on a parallel rollout); a Felt check, a merge setting, a sign-in, a
+              take (STOPS_ALLOWED; a chain's acts on a parallel rollout; `his` on a broken[] row, which no list he
+              reads holds: leg.py wait-on --broken sets it aside first); a Felt check, a merge setting, a sign-in, a
               credential, a spend (STOPS_REFUSED_SOURCES and STOPS_REFUSED_KINDS, lockstep with needs-you's owner rule)
               and a gate gated_inputs.py's cannot_undo reads a class for. It writes the `## Stops pass` entry `- <stamp>
               <act> (<source> <key>): <reason>` on the home note between the pair's two Cleared for you lines (both
@@ -1511,8 +1514,8 @@ Subcommands:
               stops-pass <date>` in the same save; --act left takes --held (reason `held: <held>[, paused for <p>]`) or
               --refused (reason `a writer refused: <line>`, cut to 300; also on an `unrecorded[]` row whose stop is
               gone, which it closes), and no --why (exit 2). --begin writes only the `began` of an act an older
-              engine's writer does (rerouted, then `defer` of its tasks: the stop and its dependants, refused when one
-              has an `owner:`; parked on a chain's row with no dependant, then `defer`; answered, past the quote fence,
+              engine's writer does (rerouted, with --place, then `defer` of its tasks: the stop and its dependants,
+              refused when one has an `owner:`; parked on a chain's row with no dependant, then `defer`; answered, past the quote fence,
               then `record-answer --now <its now>` and `hand-back --answer`), and prints {rollout, tasks, fingerprint,
               question, now}. --finish runs _stops_finish, the one closer: the newest line for (K, H) a `began` whose
               act is done (_stops_post: rerouted, each task open in no live rollout; parked, the same or parked by the
@@ -20497,13 +20500,15 @@ _STOPS_MOD = []   # [unfinished-rollout.py's module], loaded once per process (_
 # his by rule 1 or 2 is never acted on, even when named (tests/contracts/stops-pass.test.mjs pins the lockstep).
 STOPS_REFUSED_SOURCES = ("felt-check", "merge-setting")
 STOPS_REFUSED_KINDS = ("sign-in", "credential", "spend")
-# The acts each source takes (ADR 0090 § p71-4's table, rules 1 to 5); `his` and `left` on any listed stop.
+# The acts each source takes (ADR 0090 § p71-4's table, rules 1 to 5); `his` and `left` on any listed stop. A broken[]
+# row takes no `his`: needs-you has no broken-wait item, so a mark there would reach no list he reads. Its rule 5 is
+# wait-on --broken, then `his` on the set-aside it becomes.
 STOPS_ALLOWED = {
     "gate": ("signed", "parked", "his", "left"),
     "set-aside": ("rerouted", "waits", "answered", "parked", "his", "left"),
     "left-out": ("parked", "his", "left"),
     "take-out": ("parked", "his", "left"),
-    "broken-wait": ("set-aside", "parked", "his", "left"),
+    "broken-wait": ("set-aside", "parked", "left"),
     "hold": ("his", "left"), "hand-over": ("his", "left"), "hold-cycle": ("his", "left"),
 }
 STOPS_CHAIN_ONLY = ("rerouted", "waits", "set-aside")   # a chain's writers only; a parallel cell takes none in v1
@@ -20769,6 +20774,9 @@ def _stops_refuse(R, stop, act, form, key, home):
         raise _StopsRefused(f"[[{home}]]: the stop reads {_stops_held_line(stop)}")
     if act == "left" and form == "held" and not stop.get("held"):
         raise _StopsRefused(f"[[{home}]]: the stop does not read held: record what was done instead")
+    if source == "broken-wait" and act == "his":
+        raise _StopsRefused(f"[[{home}]]: a broken wait takes no his (no list he reads holds it): set the row aside "
+                            "with leg.py wait-on --broken, then mark that set-aside his")
     if act not in STOPS_ALLOWED.get(source, ("his", "left")):
         raise _StopsRefused(f"[[{home}]]: a {source} stop takes no {act} (ADR 0090 § p71-4's table): mark it his")
     serial = False
@@ -21077,11 +21085,9 @@ def _stops_args(args):
 
 def cmd_stops_record(args) -> int:
     """`stops-record` (p71-4): the Stops pass's record of an act on one stop (the module docstring's verb table)."""
-    forms = [x for x in ("act", "begin", "finish", "overturn") if getattr(args, x)]
-    if args.begin and not args.act:
-        forms.remove("begin")
-    if args.begin:
-        forms = ["begin"]
+    forms = [x for x in ("act", "finish", "overturn") if getattr(args, x)]
+    if args.begin:   # --begin takes --act as its act, and no other form beside it
+        forms = ["begin"] + [x for x in forms if x != "act"]
     if len(forms) != 1:
         print("ERROR: stops-record: name one form: --act, --begin --act, --finish or --overturn", file=sys.stderr)
         return 2
@@ -21100,6 +21106,10 @@ def cmd_stops_record(args) -> int:
         return 2
     if form == "begin" and args.act not in STOPS_TWO_PROCESS:
         print("ERROR: stops-record: --begin --act takes rerouted, parked or answered", file=sys.stderr)
+        return 2
+    if form == "begin" and args.act == "rerouted" and not (args.place or "").strip():
+        print("ERROR: stops-record: --begin --act rerouted needs --place (the place its work needs: the ledger's "
+              "`place` is its only carrier)", file=sys.stderr)
         return 2
     if form != "act" and (args.held or args.refused is not None):
         print("ERROR: stops-record: --held and --refused go with --act left", file=sys.stderr)
@@ -21182,9 +21192,8 @@ def _stops_begin(args, tasks_dir, now, gh):
             f["ran"] = _stops_fold(args.ran, 80)
         deps = [d for d in (s.get("dependants") or [])]
         if act == "rerouted":
-            f.update({"then": "schedule", "thenTasks": [s["task"]] + [d["slug"] for d in deps]})
-            if args.place:
-                f["place"] = _stops_fold(args.place, 2000)
+            f.update({"then": "schedule", "thenTasks": [s["task"]] + [d["slug"] for d in deps],
+                      "place": _stops_fold(args.place, 2000)})
         if act == "answered":
             f.update({"ruling": _stops_fold(args.ruling, 2000), "where": _stops_fold(args.where, 2000),
                       "answerAt": now.isoformat()})
@@ -21298,16 +21307,13 @@ def _stops_overturn(args, tasks_dir, now, gh):
     marked, source, line = None, None, closing
     if undoes == "his":
         R = _StopsRead(tasks_dir, now, gh)
-        item = R.item(key, home)
-        broken = next((b for b in R.U.broken_rows(R.rr, tasks_dir, now, [], marks=False)[0]
-                       if b["key"] == key and b["home"].casefold() == home.casefold()), None)
-        stop = item or ({**broken, "source": "broken-wait", "kind": "hands-on"} if broken else None)
+        stop = R.item(key, home)
         if stop is None:
             raise _StopsRefused(f"no stop carrying key {key} stands on [[{home}]]")
         source = stop["source"]
         mark = _pass_marks(note).get((source, key))
         if stop.get("kind") in STOPS_REFUSED_KINDS or source in STOPS_REFUSED_SOURCES or mark is None or \
-                mark["word"] != "his" or (item is not None and item["owner"] != "his"):
+                mark["word"] != "his" or stop["owner"] != "his":
             raise _StopsRefused(f"[[{home}]]: the stop is not his by a Stops pass's mark: nothing to overturn")
         line = line or {"stopKind": stop.get("kind"), "text": stop.get("text"), "stopTask": stop.get("task"),
                         "stopRollout": stop.get("rollout"), "project": stop.get("project")}
@@ -28949,7 +28955,7 @@ def _parser():
     sr.add_argument("--what", default=None, help="--act his: what it is, in plain words")
     sr.add_argument("--goal", default=None, help="--act his: how it ties to the goal")
     sr.add_argument("--options", default=None, help="--act his: what each option costs")
-    sr.add_argument("--place", default=None, help="--begin --act rerouted: the place its work needs")
+    sr.add_argument("--place", default=None, help="--begin --act rerouted: the place its work needs (required)")
     sr.add_argument("--ruling", default=None, help="--begin --act answered: his ruling, quoted verbatim")
     sr.add_argument("--where", default=None, help="--begin --act answered: the file the ruling is written in")
     sr.add_argument("--ran", default=None, help="the model id that ran the pass")
