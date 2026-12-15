@@ -638,40 +638,24 @@ test('control: a template that scores nowhere fails l-score', () => {
   only('template', '3. Score the chain: run `close-score.py --rollout <this note> --close completion`', '3. Score the chain by hand', ['l-score'], 'template')
 })
 
-// p71-1 (ADR 0090): each new rule's control.
-test('control: S15 naming another state fails s-order only', () => {
-  only('status', '- S15 `empty` →', '- S15 `stuck` →', ['s-order'], 's15')
-})
-test('control: a Hold block that schedules no unbuilt wait fails s-wait only', () => {
-  only('status', ': nothing is building it:\n    /thread:schedule --tasks <on>`', '`', ['s-wait'], 'unbuilt')
-})
-test('control: a Hold block with no cycle pointer fails s-wait only', () => {
-  only('status', 'the two\n  wait on each other and no wait ends it', 'the two wait', ['s-wait'], 'pointer')
-})
-test('control: a Restart that reads a hold cycle as a wait fails s-wait only', () => {
-  only('status', '  With `restart.cycle` set (ADR 0090 d3; CONTEXT.md **Hold cycle**), that blocker reads "a hold cycle: [[<a>]] and\n  [[<b>]] wait on each other; no wait ends it: `/thread:repair [[<rollout>]]`" instead, naming each chain it lists.\n',
-    '', ['s-wait'], 'restart cycle')
-})
-test('control: S12 asking him about a chain that only waits fails s-wait only', () => {
-  only('status', 'nothing is yours; it is listed again by itself when they land', 'repair it', ['s-wait'], 's12')
-})
-test('control: S13 waiting its turn on a hold cycle fails s-wait only', () => {
-  only('status', 'with `restart.cycle` set, `/thread:repair [[<rollout>]]` instead:', 'with a cycle, wait:', ['s-wait'], 's13')
-})
-test('control: repair § 1 without the empty Stop fails r-empty only', () => {
-  only('repair', "- `chain` `empty` on a `shape: serial` note", '- `chain` `stuck` on a `shape: serial` note', ['r-empty'], 'empty stop')
-})
-test('control: A wait scheduling a broken dependency fails r-wait only', () => {
-  only('repair', 'Never `/thread:schedule` for it.', 'Then `/thread:schedule --tasks <on>`.', ['r-wait'], 'broken')
-})
-test('control: A wait with no hop to the hold cycle fails r-wait only', () => {
-  only('repair', 'When its `restart.cycle` lists this rollout, go to **A hold cycle** below with that chain as the listed one.\n    ', '',
-    ['r-wait'], 'hop')
-})
-test('control: (a) without the hold-cycle hop fails r-cycle only', () => {
-  only('repair', ' With `restart.cycle` set (a hold cycle through this chain, ADR 0090 d3), go to\n**A hold cycle** below first, before (b) to (e).', '',
-    ['r-cycle'], 'a hop')
-})
-test('control: a hold cycle scheduled again as two chains fails r-cycle only', () => {
-  only('repair', 'to schedule\nthem as one chain, so the dependency is a row order.', 'for each.', ['r-cycle'], 'one chain')
+// p71-1 (ADR 0090): each new rule's control, one row per broken text: [what it does, file, from, to, the one rule that fails].
+const P71_CONTROLS = [
+  ['S15 naming another state', 'status', '- S15 `empty` →', '- S15 `stuck` →', 's-order'],
+  ['a Hold block that schedules no unbuilt wait', 'status', ': nothing is building it:\n    /thread:schedule --tasks <on>`', '`', 's-wait'],
+  ['a Hold block with no cycle pointer', 'status', 'the two\n  wait on each other and no wait ends it', 'the two wait', 's-wait'],
+  ['a Restart that reads a hold cycle as a wait', 'status',
+    '  With `restart.cycle` set (ADR 0090 d3; CONTEXT.md **Hold cycle**), that blocker reads "a hold cycle: [[<a>]] and\n  [[<b>]] wait on each other; no wait ends it: `/thread:repair [[<rollout>]]`" instead, naming each chain it lists.\n',
+    '', 's-wait'],
+  ['S12 asking him about a chain that only waits', 'status', 'nothing is yours; it is listed again by itself when they land', 'repair it', 's-wait'],
+  ['S13 waiting its turn on a hold cycle', 'status', 'with `restart.cycle` set, `/thread:repair [[<rollout>]]` instead:', 'with a cycle, wait:', 's-wait'],
+  ['repair § 1 without the empty Stop', 'repair', '- `chain` `empty` on a `shape: serial` note', '- `chain` `stuck` on a `shape: serial` note', 'r-empty'],
+  ['A wait scheduling a broken dependency', 'repair', 'Never `/thread:schedule` for it.', 'Then `/thread:schedule --tasks <on>`.', 'r-wait'],
+  ['A wait with no hop to the hold cycle', 'repair',
+    'When its `restart.cycle` lists this rollout, go to **A hold cycle** below with that chain as the listed one.\n    ', '', 'r-wait'],
+  ['(a) without the hold-cycle hop', 'repair',
+    ' With `restart.cycle` set (a hold cycle through this chain, ADR 0090 d3), go to\n**A hold cycle** below first, before (b) to (e).', '', 'r-cycle'],
+  ['a hold cycle scheduled again as two chains', 'repair', 'to schedule\nthem as one chain, so the dependency is a row order.', 'for each.', 'r-cycle'],
+]
+test('controls: each broken p71-1 text fails its own rule only', () => {
+  for (const [label, key, from, to, rule] of P71_CONTROLS) only(key, from, to, [rule], label)
 })

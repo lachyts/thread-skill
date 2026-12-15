@@ -593,8 +593,9 @@ ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); defau
 - Hold cycle (ADR 0090 d3; CONTEXT.md **Hold cycle**): a listed chain on a hold cycle carries `cycle`, the cycle's
   chains in cycle order (cycle_read over this list's own holders: an edge from each listed chain to each serial chain
   among its holders, and from each `onlyWaits` chain to each other unfinished serial chain its `waits` name; a cycle
-  needs one edge of the first kind and every edge of the second kind's source waiting only on chains of the cycle), so
-  no wait ends it; the key is absent on every other row. A read that fails names none, with one WARN.
+  needs one edge of each kind and every edge of the second kind's source waiting only on chains of the cycle), so
+  no wait ends it; the key is absent on every other row. A read that fails, or a search past its step budget
+  (CYCLE_STEPS), names none, with one WARN.
 - Held (ADR 0076 d2): `held_by` is the first holder, by case-folded slug, that begin's surface re-check would name for
   its next Leg's write set (leg.py's write_set, as surface_recheck passes it, no --checkout): another serial chain by
   serial_waits (over serial_notes, so a chain whose rows are all merged holds nothing), or a parallel rollout's Project
@@ -694,11 +695,22 @@ only), so an archived rollout, done or not, is never read. In each, its linked t
 Then the hold cycles (p71-1, ADR 0090 d3; CONTEXT.md **Hold cycle**), across the serial rollouts: only when an unlanded
 task of a live serial rollout depends on (`depends-on:` or `blocked-by:`) a task of another live serial rollout
 (cross_chain_wait, over the notes already read; else no chain is read), one item per cycle `waiting`'s cycle_read names
-(its reads WARN nowhere; a read that fails is one WARN). Kind `hands-on`, source `hold-cycle`, rollout the cycle's first
-chain passed over on the Waiting list, project its note's, task the first dependent row on the cycle, `text` `hold
-cycle: <its edges in words, `; `-joined>: no wait ends it`, act `break the hold cycle: /thread:repair [[<chain>]]
-(defer [[<row>]] and what it depends on, then schedule them as one chain)` (repair § 7's **A hold cycle**), `detail`
-the edges one per line. It drops once the cycle opens (a row lands, is deferred or is dropped).
+(its reads WARN nowhere; a read that fails, or a search past its step budget, is one WARN). Kind `hands-on`, source
+`hold-cycle`, rollout the cycle's first chain passed over on the Waiting list, project its note's, task the first
+dependent row on the cycle, `text` `hold cycle: <its edges in words, `; `-joined>: no wait ends it`, act `break the hold
+cycle: /thread:repair [[<chain>]] (defer [[<row>]] and what it depends on, then schedule them as one chain)` (repair §
+7's **A hold cycle**). That act needs every chain of the cycle on an engine that has that branch and prints
+`hold.waits`. With one stamped from before p71-1 (legacy_engine with HOLD_CYCLE_PROBE: the chains that keep the old free
+test, so the ones that still form cycles), `/thread:repair` would follow that snapshot's own prose, which has neither,
+so the act is the remedy by hand: `break the hold cycle by hand ([[<each such chain>]] runs an engine from before
+p71-1, whose /thread:repair has no hold-cycle branch): run each defer in its detail, from the engine root it names, then
+its /thread:schedule line, which schedules them as one chain`. `detail` works on any engine: the edges one per line,
+then, for each dependency edge's `row` and `on`, each once, `→ defer [[<task>]] from [[<its chain>]]: python3 -B <that
+chain's engine root's reconcile-rollout.py: its `engine_snapshot:`, this tree's when unstamped> defer --tasks
+<task>[,<each dependant>] --rollout <its note> --tasks-dir <the tasks dir read>` (the dependants leg.py's, over the
+chain as this tree reads it; a chain that will not read says so on its line), then `→ then: /thread:schedule --tasks
+<all of them>`, every path absolute and shell-quoted. It drops once the cycle opens (a row lands, is deferred or is
+dropped).
 Then, outside any rollout: each task directly in the tasks dir, tagged `task`, `status: open` and in no live rollout,
 whose `## Left out at schedule` section holds an entry (schedule § Serial path writes one for each row an S2 JSON's
 `leftOut` names, S2.5 the first JSON's, S3.7's re-run or a later S4 re-run the rest; S6 removes it once the row is
@@ -1990,8 +2002,14 @@ def check_resume(args, rr, tasks_dir, toks, checkouts, vault, warns, warned, col
     else by slug; ADR 0067 d9), keeps ADR 0060's yield toward a chain free to run, and waits on any
     chain whose open Leg writes a place R's next Leg writes or, unless both work in Chain copies, works a checkout it
     would work in
-    (serial_waits: no cycle forms); then every unfinished parallel rollout's root its write set or checkouts meet,
-    unless that rollout is released, or idle and paused or halted. Its only git is the nested-checkout read
+    (serial_waits: no surface cycle forms); then every unfinished parallel rollout's root its write set or checkouts
+    meet, unless that rollout is released, or idle and paused or halted. A cycle a dependency still closes through R (a
+    **Hold cycle**, ADR 0090 d3) is named, never broken: a cycle_read pass over R's own serial hits, beside the other
+    chains' `waits` (`serials`, serial_notes without R, read once here for serial_resume_hits and for that pass, and
+    R's own entry read beside it, its WARNs dropped), adds one stderr line per cycle through R, `WARN: hold cycle:
+    [[a]] → [[b]] → [[a]]: no wait ends it (ADR 0090 d3)` (cycle_line; leg.py's surface_recheck reads it as
+    `restart.cycle`), or one WARN and no cycle when that read fails or passes its step budget. stdout and the exit code
+    stay the re-check's own. Its only git is the nested-checkout read
     (serial-chains.py's Git.checkout) and the launch folders' toplevels. `collect` (check --surface-wait's compute,
     P41-3) returns (line, code, errors, firsts, legacy) instead of printing: `firsts` maps each hit to its token (a
     serial hit's held token, a clone holder's `repo:<clone>`), and `legacy` is [(slug, why)] for each other unfinished
@@ -3054,6 +3072,11 @@ def listed_chains(rr, chains, notes, tasks_dir, leases, serials, parallels, git,
 
 
 CYCLE_CAP = 50   # hold_cycles stops after this many cycles: an estate's chains are few, so this is only a guard
+# hold_cycles' step budget, an edge followed being one step: its search walks every simple path, which doubles with each
+# chain on a dense graph (20 chains that each hold the later ones: a million paths, and no cycle), and it runs inside
+# `needs-you` and status's one `check --resume` read. An estate's few chains take hundreds of steps; this many take
+# well under a second.
+CYCLE_STEPS = 100000
 
 
 def hold_cycles(surface, deps, waits_of):
@@ -3062,21 +3085,26 @@ def hold_cycles(surface, deps, waits_of):
     {T}} (S only waits, and a `waits` entry of S names T, another unfinished serial chain); `waits_of` {S: {every
     rollout S's `waits` entries name, '' for none}}. Keys are case-folded slugs. Each simple cycle once, rotated to its
     smallest slug, as [(slug, kind of its edge to the next: surface | dep)] (an edge that is both reads surface), kept
-    only when it has at least one surface edge and every dependency edge's source waits on nothing but chains of the
-    cycle and its own rows: nothing outside the cycle can then move any member, so no wait ends it. Sorted; at most
-    CYCLE_CAP."""
+    only when it has at least one surface edge, at least one dependency edge (a hold cycle needs a chain that only
+    waits: surface edges alone are serial_waits' to keep from closing, and a cycle of them would name no row to defer)
+    and every dependency edge's source waits on nothing but chains of the cycle and its own rows: nothing outside the
+    cycle can then move any member, so no wait ends it. Sorted; at most CYCLE_CAP. None, never a partial list, once
+    the search has followed CYCLE_STEPS edges: cycle_read then names no cycle, with one WARN."""
     nodes = sorted(set(surface) | set(deps) | {t for v in surface.values() for t in v} | {t for v in deps.values() for t in v})
     adj = {n: sorted(set(surface.get(n, ())) | set(deps.get(n, ()))) for n in nodes}
-    out = []
+    out, steps = [], 0
     for start in nodes:
         stack = [(start, [start])]
         while stack and len(out) < CYCLE_CAP:
             cur, path = stack.pop()
             for nx in adj.get(cur, ()):
+                steps += 1
+                if steps > CYCLE_STEPS:
+                    return None
                 if nx == start:
                     edges = [(a, "surface" if b in surface.get(a, ()) else "dep") for a, b in zip(path, path[1:] + path[:1])]
                     on = set(path)
-                    if any(k == "surface" for _a, k in edges) and \
+                    if {k for _a, k in edges} == {"surface", "dep"} and \
                             all(waits_of.get(a, set()) <= on | {a} for a, k in edges if k == "dep"):
                         out.append(edges)
                 elif nx > start and nx not in path:
@@ -3091,9 +3119,10 @@ def cycle_read(rr, notes, tasks_dir, serials, warns, now=None, listed=None, extr
     name. Pre-test: with none, no cycle, and nothing more is read. Surface edges: each chain on the Waiting list to each
     serial chain among its holders, from `listed` ([(slug, holders)], `waiting`'s own rows), else from listed_chains
     run here at `now` (its reads' WARNs dropped); plus `extra` (slug, holders), a check --resume's own chain, listed or
-    not. Fail soft: a read that raises is one WARN in `warns` and no cycle. Returns [{chains (as their notes spell them,
-    in cycle order), edges [{from, to, kind, row, on}] (a dependency edge's first `waits` entry on its target),
-    listed (the chains with a surface edge out, in cycle order)}]."""
+    not. Fail soft: a read that raises, or a search past hold_cycles' step budget (CYCLE_STEPS), is one WARN in `warns`
+    and no cycle. Returns [{chains (as their notes spell them, in cycle order), edges [{from, to, kind, row, on}] (a
+    dependency edge's first `waits` entry on its target; every cycle has one), listed (the chains with a surface edge
+    out, in cycle order)}]."""
     name = {s["slug"].lower(): s["slug"] for s in serials}
     deps, waits_of, entry = {}, {}, {}
     for s in serials:
@@ -3125,6 +3154,9 @@ def cycle_read(rr, notes, tasks_dir, serials, warns, now=None, listed=None, extr
         cycles = hold_cycles(surface, deps, waits_of)
     except Exception as e:  # noqa: BLE001 — a cycle read that fails names none: one WARN, never a failed verb
         warns.append(f"WARN: the hold cycle read failed ({type(e).__name__}: {e}): no hold cycle named")
+        return []
+    if cycles is None:
+        warns.append(f"WARN: the hold cycle read passed its step budget ({CYCLE_STEPS} steps): no hold cycle named")
         return []
     out = []
     for edges in cycles:
@@ -3553,12 +3585,42 @@ def cross_chain_wait(rr, tasks_dir, live):
     return False
 
 
+def cycle_defers(rr, tasks_dir, c, stamps, now):
+    """A hold cycle's remedy as commands any engine can run (needs-you's `hold-cycle` detail; the module docstring's
+    words): one `→ defer …` line per dependency edge's `row` (of the edge's source chain) and `on` (of its target),
+    each once, run from that chain's own engine root (`stamps` {case-folded slug: its `engine_snapshot:`}; this tree
+    when unstamped), with the task's dependants (leg.py's, over the chain as this tree reads it), then the one
+    `→ then: /thread:schedule --tasks …` line over all of them."""
+    q, base, tree = shlex.quote, os.path.abspath(str(tasks_dir)), Path(__file__).resolve().parents[3]
+    seen, lines, tasks = set(), [], []
+    for e in c["edges"]:
+        for slug, task in ((e["from"], e["row"]), (e["to"], e["on"])) if e["kind"] == "dep" else ():
+            if (slug.lower(), task.lower()) in seen:
+                continue
+            seen.add((slug.lower(), task.lower()))
+            path = tasks_dir / f"{slug}.md"
+            _ctx, chain, _read, _why = chain_read_of(rr, path, tasks_dir, now)
+            row = next((x for x in chain.rows if x.slug.lower() == task.lower()), None) if chain is not None else None
+            group = [task] + ([d["slug"] for d in load_leg(rr).dependants(chain, row)] if row is not None else [])
+            stamp = stamps.get(slug.lower())
+            # A stamped chain's copy sits where this tree's does (RR_SRC), under its own root.
+            src = Path(os.path.realpath(os.path.expanduser(stamp))) / RR_SRC.relative_to(tree) if stamp else RR_SRC
+            lines.append(f"→ defer [[{task}]] from [[{slug}]]: python3 -B {q(str(src))} defer "
+                         f"--tasks {q(','.join(group))} --rollout {q(os.path.abspath(str(path)))} --tasks-dir {q(base)}" + (
+                             "" if row is not None else "; its dependants could not be read: add each `dependants` "
+                             "entry of its row in that chain's leg.py status"))
+            tasks += [t for t in group if t.lower() not in {x.lower() for x in tasks}]
+    return lines + [f"→ then: /thread:schedule --tasks {','.join(tasks)}"]
+
+
 def hold_cycle_items(rr, tasks_dir, live, now, warns):
     """needs-you's `hold-cycle` items (ADR 0090 d3): one per hold cycle cycle_read names, past cross_chain_wait's
     pre-test, each on its first listed member: kind `hands-on`, rollout that chain, project its note's, task the first
-    dependent row (its first dependency edge's `row`), text the edges in words, act `break the hold cycle:
-    /thread:repair [[<that chain>]] (defer [[<row>]] and what it depends on, then schedule them as one chain)`, detail
-    the edges one per line. Its reads WARN nowhere; a read that fails is one WARN."""
+    dependent row (its first dependency edge's `row`: hold_cycles keeps no cycle without one), text the edges in
+    words, act `break the hold cycle: /thread:repair [[<that chain>]] (defer [[<row>]] and what it depends on, then
+    schedule them as one chain)`, or, when a chain of the cycle is stamped with an engine from before p71-1, whose
+    /thread:repair follows prose with no hold-cycle branch, the by-hand act that points at the detail; detail the
+    edges one per line, then cycle_defers' commands. Its reads WARN nowhere; a read that fails is one WARN."""
     if not cross_chain_wait(rr, tasks_dir, live):
         return []
     try:
@@ -3570,16 +3632,22 @@ def hold_cycle_items(rr, tasks_dir, live, now, warns):
         warns.append(f"WARN: the hold cycle read failed ({type(e).__name__}: {e}): no hold cycle named")
         return []
     by = {p.stem.lower(): n for p, n in live}
+    stamps = {x["slug"].lower(): x.get("engineStamp") for x in serials}
     out = []
     for c in cycles:
         lm = c["listed"][0]
-        row = next((e["row"] for e in c["edges"] if e["kind"] == "dep" and e["row"]), None)
+        row = next(e["row"] for e in c["edges"] if e["kind"] == "dep")
         words = cycle_words(c)
         note = by.get(lm.lower())
+        old = [x for x in c["chains"] if legacy_engine(stamps.get(x.lower()), HOLD_CYCLE_PROBE, "p71-1") is not None]
+        act = (f"break the hold cycle: /thread:repair [[{lm}]] (defer [[{row}]] and what it depends on, then schedule "
+               "them as one chain)") if not old else (
+            f"break the hold cycle by hand ({', '.join(f'[[{x}]]' for x in old)} {'runs' if len(old) == 1 else 'run'} "
+            "an engine from before p71-1, whose /thread:repair has no hold-cycle branch): run each defer in its "
+            "detail, from the engine root it names, then its /thread:schedule line, which schedules them as one chain")
         out.append(needs_you_item("hands-on", "hold-cycle", lm, project_label(rr, note) if note is not None else
-                                  "no project", row, "hold cycle: " + "; ".join(words) + ": no wait ends it",
-                                  f"break the hold cycle: /thread:repair [[{lm}]] (defer [[{row}]] and what it depends "
-                                  "on, then schedule them as one chain)", "\n".join(words)))
+                                  "no project", row, "hold cycle: " + "; ".join(words) + ": no wait ends it", act,
+                                  "\n".join(words + cycle_defers(rr, tasks_dir, c, stamps, now))))
     return out
 
 

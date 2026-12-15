@@ -657,13 +657,15 @@ through time, from attention to merged PRs. Terms only — no implementation.
 - **Hold cycle** — a chain on the **Waiting list** and the chains that only
   wait on it, which nothing outside can move: a cycle over surface edges (a
   listed chain passed over as held by a serial chain) and dependency edges (a
-  chain that **Only waits** on a row of another), with at least one surface
-  edge, each dependency edge's source waiting on nothing outside the cycle. No
-  wait ends it, so it is named (its `waiting` rows' `cycle`, a listed member's
-  `restart.cycle`, one `hold-cycle` needs-you item), never shown as a wait
-  with an end, and repair breaks it by deferring its rows and scheduling them
-  as one chain (ADR 0090 d3). _Avoid_: two chains that each still have a row
-  to run, a chain held by an open Leg, deadlock (for a wait that can end).
+  chain that **Only waits** on a row of another), with at least one edge of
+  each kind, each dependency edge's source waiting on nothing outside the
+  cycle. No wait ends it, so it is named (its `waiting` rows' `cycle`, a
+  listed member's `restart.cycle`, one `hold-cycle` needs-you item), never
+  shown as a wait with an end, and repair breaks it by deferring its rows and
+  scheduling them as one chain; through a chain on an engine from before
+  p71-1 the item's detail names those commands, run by hand (ADR 0090 d3).
+  _Avoid_: two chains that each still have a row to run, a chain held by an
+  open Leg, deadlock (for a wait that can end).
 - **Surface** — a place a serial chain is predicted to write, written as a
   token in a serial note's `surfaces:` (and in a task's own, optional
   `surfaces:`). Six kinds: `repo:<toplevel>//<path in it>` (a file in a git

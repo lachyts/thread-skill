@@ -1003,6 +1003,8 @@ dependants. Exit 1 means the note is gone or not serial: report its `error`. Ren
   With `hold.onlyWaits` true and an entry whose `rollout` is another chain, one more line (this chain's JSON alone
   cannot see the other side of a cycle): `If [[<that rollout>]] is itself passed over as held by this chain, the two
   wait on each other and no wait ends it: /thread:status [[<that rollout>]] names the hold cycle and its remedy`.
+  (A chain stamped with an engine from before p71-1 names it nowhere in its own status: the cycle's `hold-cycle` item
+  on the needs-you list does, with the remedy by hand, ADR 0090 d3.)
   No block for a terminal chain.
 
 A terminal chain (`complete`, `dropped`, `superseded` or `incomplete`: `begin` refuses each) has no Leg to act next,

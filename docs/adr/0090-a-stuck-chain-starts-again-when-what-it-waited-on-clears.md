@@ -96,6 +96,11 @@ construction, each for a false positive:
 - every dependency edge's source waits on nothing outside the cycle and its own rows: a chain that also waits on a
   loose task can still be moved by outside work.
 
+A cycle also needs at least one dependency edge: surface edges alone close none (ADR 0060's argument), and one would
+name no row to defer. The search is bounded (`CYCLE_STEPS` edges followed, since it walks every simple path and runs
+inside `needs-you` and status's one `check --resume` read): past the budget it names no cycle, with one WARN, as when a
+read fails.
+
 `waiting`, `needs-you` and the serial `check --resume` read cycles through one helper (`cycle_read`), so all three
 agree. It is named on its `waiting` rows (`cycle`), in `leg.py status` of a listed member (`restart.cycle`, from the
 check's `WARN: hold cycle: …` line), and as one `hold-cycle` needs-you item on its first listed member, whose act is the
@@ -103,6 +108,17 @@ remedy: `/thread:repair [[<chain>]]` defers the dependent row and what it depend
 then schedules them as one chain, so the dependency is a row order (repair § 7's **A hold cycle**, the way the 15 Dec
 pair was cleared by hand). Status § 5 and repair § 7 (b) say what the stuck member prints: its `hold.waits` line, and a
 pointer to the chain it waits on, whose status names the cycle.
+
+**The remedy on an older engine** (review round 1). A chain stamped before p71-1 keeps the old free test (d2's legacy
+rule), so those chains are the ones that still form cycles. `/thread:repair` on one follows its snapshot's own prose
+and leg.py (ADR 0043), which have no **A hold cycle** branch, no `restart.cycle` and no `hold.waits`, and its status
+reads the chain as one that waits its turn. The needs-you item, which the live engine writes, is therefore the one
+carrier that works on any engine. Its `detail` names each dependency edge's two defers in full
+(`reconcile-rollout.py defer --tasks <task>,<its dependants> --rollout <its note>`, each from that chain's own engine
+root: its `engine_snapshot:`, the live tree when unstamped), then the one `/thread:schedule --tasks <all of them>`. Its
+act is `/thread:repair [[<chain>]]` only when every chain of the cycle runs an engine that has the branch; with one
+stamped before p71-1 the act is the remedy by hand, pointing at that detail. Repair's branch, met from a chain on a
+current engine, reads an older member's rows from its `next.held`, which every engine prints.
 
 **d4. An emptied chain reads `empty`.** A chain whose Queue has rows and none counted (each deferred out of it, folded
 or dropped) reads `empty`, never `stuck` for good. It holds nothing (its whole claim released), is off the Waiting list,
@@ -124,7 +140,9 @@ and joins neither `WAITING_STATES` nor the terminal states. The defer that empti
 - A chain that waits only on work comes back by itself; nothing is asked of him for it.
 - A wait that can never end (a broken dependency) stays visible: the halted close, status's Hold line, and repair's
   **A wait** branch, which never schedules it.
-- A hold cycle is named in three places that agree; it is broken by repair on its own, reported.
+- A hold cycle is named in three places that agree. Repair breaks it on its own, reported, when every chain of the
+  cycle runs an engine from p71-1 on. Through a chain on an older snapshot, which is every live chain on the day this
+  lands, it is broken by hand from the needs-you item's detail, until those chains finish or take a newer snapshot.
 - Chorus's needs-you board has no row for the `hold-cycle` source yet: a Chorus task, named in this task's PR.
 
 p71-2 to p71-5 add their sections here.

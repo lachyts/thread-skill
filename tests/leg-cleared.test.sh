@@ -13,10 +13,12 @@
 #   C6  must not break: a set-aside that names nothing stays blocked, stuck, off the list and on needs-you.
 #   C7  the transitive case: K yields to R, R to H, and H's row depends on K's: neither yield lands.
 #   C8  an `awaiting fix` hold is `kind: fix` on the chain's own rollout, a self edge that moves no yield.
-#   C9  a hold cycle that still forms by rule (O) is named on its rows, in leg.py status and on needs-you; the controls
-#       name none.
-#   C10 the legacy reader: a chain stamped with a snapshot from before p71-1 keeps the old free test.
+#   C9  a hold cycle that still forms by rule (O) is named on its rows, in leg.py status and on needs-you, whose detail
+#       names each defer; the controls name none.
+#   C10 the legacy reader: a chain stamped with a snapshot from before p71-1 keeps the old free test, and its cycle's
+#       needs-you act is the remedy by hand, each defer from its own chain's engine root.
 #   C11 an emptied chain reads `empty`, off the list, holding nothing.
+#   C12 the cycle search, in process: surface edges alone are no hold cycle, and past its step budget it names none.
 # Temp vault only (vault-only chains, `chain_copies: []`; each scenario on its own vault path, so one `waiting` and one
 # `needs-you` read serve several); HOME, the lock dirs and the Run record are temp; --now and --session pinned. Fast
 # tier. bash 3.2-compatible (macOS).
@@ -144,11 +146,12 @@ for x in "" b; do
 done
 mkt ff open 'rollout: "[[fb]]"' 'verifies: "[[fd]]"'
 # C9: X began first and only waits on Y's row; Y never began and holds the same place, so Y waits on X by (O): a hold
-# cycle. cx2/cy2 the same with X never begun. Controls: c1 no dependency; c2 two ready chains whose rows depend
-# crosswise (the reviewer's (i)); c3 an open Leg whose queued row depends on the chain it holds (the reviewer's (ii));
-# c4 X also has a blocked row; c5 X also waits on a loose task; c6 no listed member.
+# cycle. cx2/cy2 the same with X never begun, and a second row of Y that depends on the first. Controls: c1 no
+# dependency; c2 two ready chains whose rows depend crosswise (the reviewer's (i)); c3 an open Leg whose queued row
+# depends on the chain it holds (the reviewer's (ii)); c4 X also has a blocked row; c5 X also waits on a loose task; c6
+# no listed member.
 LOG="$B1"$'\n'"$STUCK" mkc cx xx1~open~C9/S~"$(DEP yy1)"; mkc cy yy1~open~C9/S
-mkc cx2 xx2~open~C9n/S~"$(DEP yy2)"; mkc cy2 yy2~open~C9n/S
+mkc cx2 xx2~open~C9n/S~"$(DEP yy2)"; mkc cy2 yy2~open~C9n/S yy3~open~C9n/T~"$(DEP yy2)"
 LOG="$B1"$'\n'"$STUCK" mkc c1x c1x1~open~C9c1/S; mkc c1y c1y1~open~C9c1/S
 mkc c2a c2a1~open~C9c2/A1 c2a2~open~C9c2/A2~"$(DEP c2b1)"; mkc c2b c2b1~open~C9c2/B1 c2b2~open~C9c2/B2~"$(DEP c2a1)"
 LOG="$B1" mkc c3p c3p1~in_progress~C9c3/P1~'owner: leg-1\nleg: 1' c3p2~open~C9c3/Q~"$(DEP c3q1)"; mkc c3q c3q1~open~C9c3/Q
@@ -259,6 +262,18 @@ ok "$(n '[(x["kind"], x["act"]) for x in d["items"] if x["rollout"] == "cy"]')" 
   "[('hands-on', 'break the hold cycle: /thread:repair [[cy]] (defer [[xx1]] and what it depends on, then schedule them as one chain)')]" \
   "C9: the hold-cycle item is on the listed member, its act the remedy"
 has "$(n '[x["text"] for x in d["items"] if x["rollout"] == "cy"][0]')" "[[cx]] only waits on [[cy]]: [[xx1]] depends on [[yy1]]" "C9: … its text naming each edge"
+# det <rollout>: its hold-cycle item's detail past the two edge lines: each defer as (its words, the engine root its
+# script sits under, the verb and its arguments), then the schedule line
+det() {
+  n '(lambda ls: [(l.split(": python3 -B ")[0], l.split(": python3 -B ")[1].split("/skills/execute/scripts/")[0], l.split(".py ", 1)[1]) for l in ls[2:-1]] + ls[-1:])([x["detail"] for x in d["items"] if x["rollout"] == "'"$1"'"][0].split("\n"))'
+}
+ok "$(det cy2)" "[('→ defer [[xx2]] from [[cx2]]', '$root', 'defer --tasks xx2 --rollout $T/cx2.md --tasks-dir $T'), ('→ defer [[yy2]] from [[cy2]]', '$root', 'defer --tasks yy2,yy3 --rollout $T/cy2.md --tasks-dir $T'), '→ then: /thread:schedule --tasks xx2,yy2,yy3']" \
+  "C9: … and its detail naming each row's defer with its dependants, then the one schedule"
+ok "$(n '[x["act"] for x in d["items"] if x["rollout"] == "la"]')" \
+  "['break the hold cycle by hand ([[la]] runs an engine from before p71-1, whose /thread:repair has no hold-cycle branch): run each defer in its detail, from the engine root it names, then its /thread:schedule line, which schedules them as one chain']" \
+  "C10: a cycle through a chain on an older engine never points at /thread:repair, which that engine cannot break it with"
+ok "$(det la)" "[('→ defer [[lb1]] from [[lb]]', '$root', 'defer --tasks lb1 --rollout $T/lb.md --tasks-dir $T'), ('→ defer [[la2]] from [[la]]', '$SNAP', 'defer --tasks la2 --rollout $T/la.md --tasks-dir $T'), '→ then: /thread:schedule --tasks lb1,la2']" \
+  "C10: … its detail runs each defer from its own chain's engine root: the snapshot's for the stamped chain"
 
 echo "== leg.py status"
 leg cy status
@@ -313,6 +328,25 @@ ok "$(n 'sorted((x["source"], x["rollout"]) for x in d["items"] if x["rollout"] 
   "C2: needs-you still carries U's gate, and nothing for G, B or W"
 leg ga begin --cwd "$F"; ok "$rc|$(q '[d["next"]["action"], d["next"]["task"]]')" "0|['claim', 'g1']" "C2: G's next Leg claims its signed row"
 leg wa begin --cwd "$F"; ok "$rc|$(q '[d["next"]["action"], d["next"]["task"]]')" "0|['claim', 'w1']" "C3: W's next Leg claims the row that waited"
+
+echo "== C12 the cycle search, in process"
+# hold_cycles is pure, and cycle_read reads only its arguments when handed `listed`. No chain's notes can form a cycle
+# of surface edges alone (serial_waits), and none here is large enough to pass the budget, so both are read in process.
+ok "$(python3 -B - "$UR" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("ur_c12", sys.argv[1]); ur = importlib.util.module_from_spec(spec); spec.loader.exec_module(ur)
+dep = {"row": "c1", "on": "d1", "rollout": "d"}
+chains = [{"slug": x, "waits": [dep] if x == "c" else [], "onlyWaits": x == "c"} for x in "abcdefgh"]
+read = lambda listed: (lambda w: ([c["chains"] for c in ur.cycle_read(None, [], None, chains, w, listed=listed)], w))([])
+print(read([("a", {"b": ""}), ("b", {"a": ""})]))                      # a and b hold each other; c waits on d: no cycle
+print(read([("d", {"c": ""})]))                                        # control: d is held by c, which waits on d
+ur.CYCLE_STEPS = 20
+print(read([(x, {y: "" for y in "abcdefgh" if y > x}) for x in "abcdefg"] + [("h", {"c": ""})]))
+PY
+)" "([], [])
+([['c', 'd']], [])
+([], ['WARN: the hold cycle read passed its step budget (20 steps): no hold cycle named'])" \
+  "C12: surface edges alone name no hold cycle; a search past its step budget names none, with one WARN"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "leg-cleared: ALL PASS"; else echo "leg-cleared: FAILED"; fi

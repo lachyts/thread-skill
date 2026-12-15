@@ -1029,7 +1029,9 @@ the first of (c), (d) and (e) that applies.
   is asked for it. For each `hold.waits` entry, by its `kind`:
   - `task` whose `rollout` is another serial chain → read that chain's `leg.py status` (from its own engine root).
     When its `restart.cycle` lists this rollout, go to **A hold cycle** below with that chain as the listed one.
-    Otherwise report the wait, and nothing more: it is listed again by itself once that task lands.
+    Otherwise report the wait, and nothing more: it is listed again by itself once that task lands. A chain stamped
+    with an engine from before p71-1 prints no `restart.cycle`: a hold cycle through it is named only by its
+    `hold-cycle` needs-you item, whose act is the remedy by hand (ADR 0090 d3).
   - `task` with `rollout` null and `why` `open` → nothing is building it: `/thread:schedule --tasks <on>`, run last,
     as § 1's `incomplete` Stop runs schedule.
   - `task` with `rollout` null and any other `why` → report it; nothing is scheduled.
@@ -1171,7 +1173,10 @@ record, and its Completion log is the last Leg's.
 **A hold cycle.** (ADR 0090 d3; CONTEXT.md **Hold cycle**.) `restart.cycle` names chains that wait on each other: a
 listed chain passed over as held by a chain that only waits on a row of the cycle, so no wait ends it. For each chain
 of `restart.cycle` that is not the listed one, read its `leg.py status` (from its own engine root): each `hold.waits`
-entry whose `rollout` is on the cycle names the dependent row (`row`) and the row it depends on (`on`). The remedy, as
+entry whose `rollout` is on the cycle names the dependent row (`row`) and the row it depends on (`on`). A chain stamped
+with an engine from before p71-1 prints no `hold.waits`: read its `next.held` instead, each entry's `slug` the `row` and
+the task its `why` names (`depends on [[<on>]]`) the `on`, kept when that task's `rollout:` is a chain of the cycle.
+The remedy, as
 the 15 Dec pair was cleared: defer each `row` and each `on`, each from its own chain's engine root, with its
 dependants by (b)'s **Defer** rule (`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py defer
 --tasks <t>,<each dependant> --rollout <that chain's note>`), then `/thread:schedule --tasks <all of them>` to schedule
