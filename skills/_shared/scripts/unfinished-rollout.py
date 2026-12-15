@@ -949,8 +949,8 @@ leftOut[], cleared[], leftCount, count, warns}. A card (stop_card) holds:
   verbatim, in `more` too; `more` holds its text, detail, rollout and project.
 - `options[]` {label, description, land, asks_words?}: STOP_CARDS by source (a left-out `sign-in` row has its own),
   each land one orient § 3.7 lands. A `repair` land on a card whose source is not in REPAIR_SOURCES, or whose rollout
-  is not live, lands `reshuffle` (a take-out, a left-out row) or `report`. Hand it back on a set-aside that left a
-  question lands `repair`, which records his answer.
+  is not live, lands `reshuffle` (a take-out, a left-out row, or `As proposed` on a task) or `report`. Hand it back on a
+  set-aside that left a question lands `repair`, which records his answer.
 - `recommended`: a gate card has none, its proposal only a row; a card with no proposal has none. Otherwise the option
   whose label the pick opens with (case folded, up to its first `:`) moves first, else a first `As proposed` option
   (its description the pick, landing `repair`) is added; its description ends ` Recommended: <why>`, the pick's text
@@ -4787,7 +4787,9 @@ def stop_card(rr, tasks_dir, walk, items, now=None):
         opts.insert(0, rec)
     for o in opts:
         if o["land"] == "repair" and (source not in REPAIR_SOURCES or not live):
-            o["land"] = "reshuffle" if source in ("take-out", "left-out") else "report"
+            # `As proposed` on a task goes through § 5 instead (Decided for you 6); other words are only reported.
+            o["land"] = "reshuffle" if source in ("take-out", "left-out") or (o is rec and o["label"] == "As proposed"
+                                                                             and task) else "report"
             if o["words"]:
                 o["description"] = REPAIR_ELSEWHERE[o["land"]]
         o["base"] = o["description"]

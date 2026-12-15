@@ -94,7 +94,7 @@ asks: its budget is `--budget`, else 30. The budget is his (Owner *yours*: his t
    tool's `timeout: 120000`. Exit 2 or 3 stops the pass with its one line. `vaultErrors` and `deadlineHit` become
    caveats for § 8, and the pass goes on. Then
    `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py needs-you > "$S/needs-you.json"`
-   (p71-5, ADR 0090 § p71-5 d5): the needs-you list, whose gate items are the pass's sign-offs. It is read-only, so a
+   (p71-5, ADR 0090 § p71-5, its d5): the needs-you list, whose gate items are the pass's sign-offs. It is read-only, so a
    dry run takes it too. A non-zero exit is a § 8 caveat, and the `rounds` and `plan` lines then run without
    `--needs-you`; its `warns` are a § 8 caveat count.
 3. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py slices --scan "$S/scan.json" --dir "$S/slices" > "$S/slices.json"`:

@@ -434,7 +434,7 @@ nothing and writes no stamp. A card he skips lands its `skip`.
 - `restore` and `dismiss`: the card's Detail names the command; on a live rollout its `merge-settings.py` runs from
   `<root>` with the same arguments, else the Detail's own `→ restore:` or `→ dismiss:` line as written.
 - `repair`: `/thread:repair [[<rollout>]]` with his words (for `As proposed`, the pick), which it records through
-  `record-answer` (repair § 3b); only on a card whose `stop.live` is true, after the writers above, one rollout at a time.
+  `record-answer` (repair § 3); only on a card whose `stop.live` is true, after the writers above, one rollout at a time.
 - `reshuffle`: the task joins § 5 carrying his ruling (`reshuffle.md` R1, **His stop rulings**). `steer`: it rides
   § 6's steer. `report` and `none`: nothing is written, and the report names it.
 

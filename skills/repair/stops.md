@@ -127,7 +127,7 @@ stop goes on to the next rule:
 5. **None of these.** `stops-record --act his --key <key> --home <home> --why '<why it is his>' --pick '<the agent's
    pick>' --what '<what it is, in plain words>' --goal '<how it ties to the goal>' --options '<what each option
    costs>'`, framed by how-lachy-decides § The Framing. `--pick` opens with the label of an option its stop's card
-   offers (orient § 3.7's cards, unfinished-rollout.py `stop-cards`' STOP_CARDS: `Hand it back`, `Defer it`, `Park
+   offers (orient § 3.7's cards, `stop-cards`' STOP_CARDS: `Hand it back`, `Defer it`, `Park
    it`, `Leave it` and the rest), then a colon and why, so the orient that puts the card recommends that option.
 
 | Source | Rule 1 | Rule 2 | Rule 3 | Rule 4 |

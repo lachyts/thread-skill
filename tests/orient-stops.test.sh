@@ -10,7 +10,7 @@
 #   O5  --left-to-repair and --no-gates leave their cards to the repair and the round, named in leftOut[].
 #   O7  no --project: every his card, and no cleared[].
 #   O8  the card builder in-process: a hold, a hand-over and a hold cycle each ask two options; a merge setting and a
-#       left-out sign-in row; a repair on no live rollout reports.
+#       left-out sign-in row; a repair on no live rollout reports, but As proposed on a task goes to the reshuffle.
 #   O9  a question on the set-aside: Hand it back goes to repair with his words, so a skip leaves it set aside.
 #   O6  the cards' writers land: approve-gates and hand-back clear both Demo cards.
 # One temp vault; HOME, the events dir, the seen file and the lock dirs temp; --now pinned. Fast tier. bash 3.2-compatible.
@@ -253,13 +253,16 @@ for src in ("hold", "hand-over", "hold-cycle"):
 for src, kind in (("merge-setting", "hands-on"), ("left-out", "sign-in")):
     c = ur.stop_card(rr, T, walk, [item(src, kind)])
     print(src, [(o["label"], o["land"]) for o in c["options"]], c["skip"], [o["label"] for o in c["ask"]["options"]])
+c = ur.stop_card(rr, T, walk, [item("set-aside", "blocked", "Ask the designer. Goal: one grid ships.")])
+print("set-aside", [(o["label"], o["land"]) for o in c["options"]][:1], c["skip"])
 PY
 )" "hold ['Leave it', 'Needs a change'] ['none', 'report'] Leave it
 hand-over ['Leave it', 'Needs a change'] ['none', 'report'] Leave it
 hold-cycle ['Leave it', 'Needs a change'] ['none', 'report'] Leave it
 merge-setting [('Leave it', 'none'), ('Restore', 'restore'), ('Dismiss (keep the change)', 'dismiss'), ('In my words', 'report')] Leave it ['Leave it', 'Restore', 'Dismiss (keep the change)']
-left-out [('Leave it for after you sign in', 'none'), ('Signed in', 'steer'), ('In my words', 'reshuffle')] Leave it for after you sign in ['Leave it for after you sign in', 'Signed in']" \
-  "O8: a hold, a hand-over and a hold cycle ask two options (a repair on no live rollout reports); a merge setting; a sign-in row"
+left-out [('Leave it for after you sign in', 'none'), ('Signed in', 'steer'), ('In my words', 'reshuffle')] Leave it for after you sign in ['Leave it for after you sign in', 'Signed in']
+set-aside [('As proposed', 'reshuffle')] As proposed" \
+  "O8: a hold, a hand-over and a hold cycle ask two options (a repair on no live rollout reports); a merge setting; a sign-in row; As proposed on no live rollout goes to the reshuffle"
 
 echo "== O9 a set-aside with a question"
 sec d-aside '## Needs you' 'Which copy should ship?'
