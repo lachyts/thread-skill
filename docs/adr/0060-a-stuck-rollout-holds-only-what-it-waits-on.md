@@ -33,6 +33,9 @@ chain and holds no dependency that leads back to the yielder, since surfaces alo
 (the 15 Dec pair). A cycle rule (O) still closes is named as a **Hold cycle**, never broken here. Decision 1's stuck
 chain may only wait on work (a **Named wait**, `leg.py set-aside --waits-on`): it is listed again by itself once that
 work lands. A chain whose every row has left it reads `empty` and holds nothing.)*
+*(Amended by ADR 0090, 2026-12-15, p71-2: decision 2 is narrowed per row: a set-aside row holds only what of its work
+still stands (`leg_standing:`, ADR 0090 § p71-2), nothing when it was never begun; and decision 1's "no Queue row is
+`running`" becomes "no row is claimed by an owner": a row handed back or signed, not yet claimed, holds its cell.)*
 
 ## Context
 

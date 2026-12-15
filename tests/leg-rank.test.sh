@@ -12,6 +12,9 @@
 #        nothing, and a dead holder's die over a live one whatever the peers' order (L18k); land's claim check by rank
 #        (L18l); landFirst (L18m); the (H) land wait and its controls (L18n); a fix row is never waited (L18o); ADR
 #        0060's yield ahead of rank (L18q); one hop (L18u); wait's cleared and --dry-run (L18p).
+#   S    a set-aside holds no work that does not depend on it (p71-2, ADR 0090 § p71-2), in real Chain copies: what
+#        each set-aside reverts or keeps and stamps (S1), the carry and the land's refresh (S2), fail closed (S3), and
+#        the re-entry on today's files (S4).
 # Temp vaults (git repos), temp repos with literal origins and update-ref'd origin refs, so land.sh --route never
 # needs the network; a fake gh and ssh log any call. HOME, LANDING_REGISTER and THREAD_LEG_LOCK_DIR are temp;
 # --now and --session are pinned. bash 3.2-compatible (macOS).
@@ -620,6 +623,132 @@ RO=$RO1; CWD="$C1" leg next
 ok "$(q 'd["action"]')|$(q 'd["task"]')" "claim|f1" "L18u: F claims f1: B's b1 stands behind E, so B, which sorts after F, holds nothing"
 RO=$RO3; CWD="$C3" leg land; ok "$(lands)" "landed|None|None" "L18u: control: E's closed Leg lands e1"
 RO=$RO1; CWD="$C1" leg next; ok "$(nx)" "wait|wait|f1|$RO2" "L18u: … now B's b1 runs, and F waits on it"
+unset CWD
+
+# ════ S: a set-aside holds no work that does not depend on it (p71-2, ADR 0090 § p71-2): the writer in real Chain copies ══
+# One chain ($RO1, copy $C1) in lscen's repo; each row its own file. fm reads a task's stamp, kh the row's hold.
+# kh <slug> — leg.py status's hold row for slug as `holds|holdsWhy`
+kh() { leg status; q "next(('%s|%s' % (x['holds'], x['holdsWhy']) for x in d['hold']['rows'] if x['slug'] == '$1'), 'off')"; }
+# cstate <copy> — its HEAD and status, one line
+cstate() { printf '%s|%s' "$(git -C "$1" rev-parse HEAD)" "$(git -C "$1" status --porcelain | tr '\n' ';')"; }
+# sone <name> <slug>... — lscen with one chain over the rows (row <s> writes <s>.txt), its copy made and Leg 1 begun
+sone() {
+  local s r=(); lscen "$1"; RO=$RO1
+  for s in "${@:2}"; do r+=("$s~cc-r~$R~\`repo:$R//$s.txt\`"); done
+  mkro '' "${r[@]}"; for s in "${@:2}"; do NOVERIFY=1 mkt "$s"; done
+  CWD="$R" leg copies; CWD="$C1" leg begin --cwd "$C1"; ok "$rc" 0 "$1: begin"; export CWD="$C1"
+}
+
+# ---- S1: the writer, five rows: on master, reverted, a conflict, a dirty path, a gate; then two more in a second chain
+# (a Leg takes five fresh claims), work no trailer names: a commit with no Task: line, a file never committed ----
+sone s1 s1a s1b s1c s1d s1e
+leg claim --task s1a; tcommit "$C1" s1a s1a.txt a; sa=$(git -C "$C1" rev-parse HEAD); git -C "$R" merge -q --ff-only "$sa"
+leg set-aside --task s1a --reason r
+ok "$rc|$(q 'd["kept"]')|$(fm s1a leg_standing)|$(fm s1a leg_kept)" "0|[{'sha': '$sa', 'top': '$C1', 'why': 'on master'}]|[]|<none>" \
+  "S1: a commit already on master is kept, landed, and stands nowhere"
+ok "$(logn "kept $sa in $C1: on master")" 1 "S1: … its kept line"
+leg claim --task s1b; tcommit "$C1" s1b s1b.txt b
+leg set-aside --task s1b --reason r
+ok "$rc|$(q 'len(d["reverted"])')|$(fm s1b leg_standing)|$(fm s1b leg_kept)|$(test -e "$C1/s1b.txt"; echo $?)" "0|1|[]|<none>|1" \
+  "S1: one trailered commit is reverted: nothing stands, nothing kept, the file back to its base"
+ok "$(kh s1b)" "[]|set aside, nothing standing" "S1: … and the row holds nothing"
+leg claim --task s1c; tcommit "$C1" s1c s1c.txt c1; sc=$(git -C "$C1" rev-parse HEAD); pcommit "$C1" s1c.txt c2 "a later edit"
+sp=$(git -C "$C1" rev-parse HEAD); c0=$(cstate "$C1")
+leg set-aside --task s1c --reason r
+ok "$rc|$(q 'd["kept"]')|$(fm s1c leg_kept)|$(fm s1c leg_standing)" \
+  "0|[{'sha': '$sc', 'top': '$C1', 'why': 'its revert conflicts'}, {'sha': '$sp', 'top': '$C1', 'why': 'no Task: line'}]|[\"$C1@$sc\", \"$C1@$sp\"]|[\"repo:$R//s1c.txt\"]" \
+  "S1: a revert that conflicts is kept beside the later edit, and their file stands"
+ok "$(cstate "$C1")|$(logn "kept $sc in $C1: its revert conflicts")" "$c0|1" "S1: … the copy's HEAD and status unchanged, and its kept line"
+ok "$(kh s1c)" "['repo:$R//s1c.txt']|set aside, standing work" "S1: … the row holds that file alone"
+leg claim --task s1d; tcommit "$C1" s1d s1d.txt d1; sd=$(git -C "$C1" rev-parse HEAD); echo dirty >> "$C1/s1d.txt"
+snap; leg set-aside --task s1d --reason r --revert; ok "$rc" 3 "S1: control: --revert over a dirty path still exits 3"; same "S1: … --revert"
+leg set-aside --task s1d --reason r
+ok "$rc|$(q 'd["kept"][0]["why"]')|$(fm s1d leg_standing)" "0|a path is uncommitted|[\"repo:$R//s1d.txt\"]" "S1: a dirty path keeps the commit, exit 0"
+git -C "$C1" checkout -q -- s1d.txt
+leg claim --task s1e; tcommit "$C1" s1e s1e.txt e
+leg set-aside --task s1e --kind gate --gate "Spend: 1 USD on the API" --reason gate
+ok "$rc|$(q 'd["kept"][0]["why"]')|$(fm s1e leg_standing)|$(test -f "$C1/s1e.txt"; echo $?)" \
+  "0|a gate set-aside reverts nothing|[\"repo:$R//s1e.txt\"]|0" "S1: a gate set-aside reverts nothing, and its path stands"
+unset CWD
+sone s1n s1g s1f
+leg claim --task s1g; pcommit "$C1" s1g.txt g "no trailer"; sg=$(git -C "$C1" rev-parse HEAD); c0=$(cstate "$C1")
+leg set-aside --task s1g --reason r
+ok "$rc|$(q '[d["reverted"], d["kept"]]')|$(fm s1g leg_kept)|$(fm s1g leg_standing)|$(cstate "$C1")" \
+  "0|[[], [{'sha': '$sg', 'top': '$C1', 'why': 'no Task: line'}]]|[\"$C1@$sg\"]|[\"repo:$R//s1g.txt\"]|$c0" \
+  "S1: a commit with no Task: line is kept, never reverted, and its file stands"
+ok "$(kh s1g)" "['repo:$R//s1g.txt']|set aside, standing work" "S1: … the row holds that file"
+leg claim --task s1f; echo f > "$C1/s1f.txt"; c0=$(cstate "$C1")
+leg set-aside --task s1f --reason r
+ok "$rc|$(q '[d["kept"], d["standing"]]')|$(fm s1f leg_standing)|$(cstate "$C1")" \
+  "0|[[], ['repo:$R//s1f.txt']]|[\"repo:$R//s1f.txt\"]|$c0" \
+  "S1: a file written and never committed is left as it was, and stands"
+ok "$(kh s1f)" "['repo:$R//s1f.txt']|set aside, standing work" "S1: … the row holds that file"
+unset CWD
+
+# ---- S2: the carry and the land's refresh ----
+sone s2 s2a
+leg claim --task s2a; tcommit "$C1" s2a s2a.txt c1; s2=$(git -C "$C1" rev-parse HEAD); pcommit "$C1" s2a.txt c2 "a later edit"
+s2p=$(git -C "$C1" rev-parse HEAD)
+leg set-aside --task s2a --reason r; ok "$rc|$(fm s2a leg_kept)" "0|[\"$C1@$s2\", \"$C1@$s2p\"]" "S2: two kept commits"
+python3 "$RR" hand-back --tasks s2a --tasks-dir "$T" > "$TMP/hb" 2>&1
+leg claim --task s2a
+ok "$rc|$(q '[d["reentry"], d["kept"]]')|$(fm s2a leg_standing)|$(fm s2a leg_kept)" \
+  "0|[True, [{'sha': '$s2', 'top': '$C1'}, {'sha': '$s2p', 'top': '$C1'}]]|<none>|[\"$C1@$s2\", \"$C1@$s2p\"]" \
+  "S2: a re-claim prints reentry and the kept shas, drops the stamp, keeps leg_kept"
+echo u > "$C1/s2u.txt"
+leg set-aside --task s2a --reason r
+ok "$rc|$(q '[k["why"] for k in d["kept"]]')|$(fm s2a leg_standing)" \
+  "0|['kept at an earlier set-aside', 'kept at an earlier set-aside']|[\"repo:$R//s2a.txt\", \"repo:$R//s2u.txt\"]" \
+  "S2: set aside again with no new commit: the kept commits still stand, beside a file never committed"
+leg land; ok "$(q 'd["lands"][0]["state"]')|$(fm s2a leg_kept)|$(fm s2a leg_standing)" "landed|<none>|[\"repo:$R//s2u.txt\"]" \
+  "S2: a land puts the commits on master: leg_kept is gone, and only the uncommitted file stands"
+ok "$(kh s2a)" "['repo:$R//s2u.txt']|set aside, standing work" "S2: … and the row holds that file alone"
+unset CWD
+
+# ---- S3: fail closed, four rows ----
+sone s3 s3a s3b s3c s3d
+leg claim --task s3a; tcommit "$C1" s3a s3a.txt a; c0=$(cstate "$C1")
+git -C "$R" config user.name ""; git -C "$R" config user.email ""
+leg set-aside --task s3a --reason r
+git -C "$R" config --unset user.name; git -C "$R" config --unset user.email
+ok "$rc|$(q 'd["kept"][0]["why"]')|$(cstate "$C1")|$(fm s3a leg_standing)" "0|its revert commit failed|$c0|[\"repo:$R//s3a.txt\"]" \
+  "S3: a revert commit that fails: kept, the copy as it was, its path stands"
+leg claim --task s3b; tcommit "$C1" s3b s3b.txt b; c0=$(cstate "$C1"); wd="$(git -C "$R" rev-parse --path-format=absolute --git-common-dir)/worktrees"
+chmod a-w "$wd"; leg set-aside --task s3b --reason r; chmod u+w "$wd"
+ok "$rc|$(q 'd["kept"][0]["why"]')|$(cstate "$C1")|$(fm s3b leg_standing)" "0|a scratch worktree cannot be added|$c0|[\"repo:$R//s3b.txt\"]" \
+  "S3: a scratch worktree that cannot be added: the same"
+leg claim --task s3c; tcommit "$C1" s3c s3c.txt c
+git -C "$R" branch -m master keep; leg set-aside --task s3c --reason r; git -C "$R" branch -m keep master
+ok "$rc|$(q 'len(d["reverted"])')|$(q 'd["kept"]')|$(fm s3c leg_standing)" "0|1|[]|[]" "S3: a primary with no default branch: the commit is reverted"
+leg claim --task s3d; tcommit "$C1" s3d s3d.txt d; c0=$(cstate "$C1")
+python3 - "$T/$RO.md" <<'PY'
+import re, sys
+p = sys.argv[1]; t = open(p).read(); open(p, "w").write(re.sub(r"(?m)^chain_copies:.*$", "chain_copies: []", t, count=1))
+PY
+leg set-aside --task s3d --reason r
+ok "$rc|$(q 'd["kept"][0]["why"]')|$(fm s3d leg_standing)|$(cstate "$C1")" "0|no Chain copy pair|[\"cell\"]|$c0" \
+  "S3: a pair gone from chain_copies: kept, not reverted, the cell stands"
+ok "$(kh s3d)" "['repo:$R//s3d.txt']|set aside, no standing record: its whole cell" "S3: … and hold reads the cell"
+unset CWD
+
+# ---- S4: the re-entry claims on today's files ----
+lscen s4
+EXTRA_FM=$(rk 1)$'\n' mkro '' "a1~cc-r~$R~\`repo:$R//f.txt\`"; mkt a1
+RO=$RO2; EXTRA_FM=$(rk 2)$'\n' mkro '' "b1~cc-r~$R~\`repo:$R//f.txt\`"; mkt b1; RO=$RO1
+mkcopies; CWD="$C1" leg begin --cwd "$C1"; CWD="$C1" leg claim --task a1; tcommit "$C1" a1 f.txt "a's f"
+CWD="$C1" leg set-aside --task a1 --reason "blocked on a key"; ok "$rc|$(q 'len(d["reverted"])')" "0|1" "S4: A's a1 is reverted"
+CWD="$C1" leg close --outcome stuck --cwd "$C1"
+RO=$RO2; CWD="$C2" leg begin --cwd "$C2"; ok "$rc" 0 "S4: B is not held"
+CWD="$C2" work "$C2" b1 f.txt "b's f"; CWD="$C2" leg land; ok "$(lands)" "landed|None|None" "S4: B lands its f.txt"
+RO=$RO1; python3 "$RR" hand-back --tasks a1 --tasks-dir "$T" > "$TMP/hb" 2>&1
+SESS=s2 CWD="$C1" leg begin --cwd "$C1"; ok "$rc|$(q 'd["landFirst"]')" "0|True" "S4: A's next begin, its row handed back, asks to land first"
+SESS=s2 CWD="$C1" leg land; ok "$(lands)|$(cat "$C1/f.txt")" "landed|None|None|b's f" "S4: … the land is not stood by the handed-back row, and the copy holds B's f.txt"
+SESS=s2 CWD="$C1" leg claim --task a1; ok "$rc|$(q 'd["reentry"]')" "0|True" "S4: … and the claim prints reentry"
+SESS=s2 CWD="$C1" leg set-aside --task a1 --reason "still blocked"; SESS=s2 CWD="$C1" leg close --outcome stuck --cwd "$C1"
+python3 "$RR" hand-back --tasks a1 --tasks-dir "$T" > "$TMP/hb" 2>&1
+pcommit "$R" g.txt g "another change on master"; git -C "$R" update-ref refs/remotes/origin/master HEAD
+SESS=s3 CWD="$C1" leg begin --cwd "$C1"; ok "$rc|$(q '[c["fastForwarded"] for c in d["copies"]]')" "0|[True]" \
+  "S4: with A's pair landed, a begin after another change on master fast-forwards the copy past the handed-back row"
 unset CWD
 
 echo

@@ -645,8 +645,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   back to `open` with that task in its `blocked-by:`, and its Leg log line
   reads `set aside [[t]] (open): <reason>; waits on [[f]]`. `next` holds it as
   it holds any dependency, it is no needs-you item, and the chain is listed
-  again by itself once that task lands (ADR 0090 d1). _Avoid_: cleared
-  set-aside, parked task.
+  again by itself once that task lands (ADR 0090 d1); while it waits it
+  holds only what of its work stands, as a set-aside row does (ADR 0090
+  § p71-2). _Avoid_: cleared set-aside, parked task.
 - **Only waits** — a serial chain whose every row not done is held by a
   dependency on a task that can land (each `hold.waits` entry `kind: task`;
   none set aside, `missing`, claimed by an owner, held by its own fix or by a
@@ -719,7 +720,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   begin, else by slug) lands every unlanded row it has there before the other
   begins a Leg in it (ADR 0067 d4). A stuck chain holds only
   its unlanded rows' surfaces (**Unfinished rollout**, ADR 0060), and works
-  no checkout. The files a Leg actually committed are its actual **Claim**s,
+  no checkout. A row set aside holds only the places its work still stands
+  on (its `leg_standing:`), nothing when it was never begun (ADR 0090
+  § p71-2). The files a Leg actually committed are its actual **Claim**s,
   checked before it lands (ADR 0067 d4); a vault project's place is a
   prediction, and two runs in one note are a **Note overlap**. _Avoid_:
   footprint, file-set.
@@ -882,7 +885,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   waits on Lachy (ADR 0060). A stuck chain (no Leg open, nothing claimable:
   every unlanded row set aside or held behind one) holds only its unlanded
   rows' surfaces, and releases the rest, its done rows' included; it works no
-  checkout, since it uses no index or HEAD. A parallel
+  checkout, since it uses no index or HEAD. A row set aside holds only what
+  of its work still stands (its `leg_standing:`: the files of commits a
+  set-aside could not revert, its vault, `ext:` and in-place places), nothing
+  when it was never begun, so other chains run on its other files meanwhile;
+  only a row claimed by an owner is mid-task (ADR 0090 § p71-2). A parallel
   rollout awaiting sign-off, or halted with nothing able to start, holds no
   Project root against serial chains, nor does one idle in a **Surface wait**
   (against a chain that reads the marker), though it is still its project's one

@@ -994,7 +994,8 @@ leg set-aside --task t2 --reason "blocked on a missing key"; leg close --outcome
 leg status
 ok "$(q 'd["chain"]')|$(q 'd["hold"]["scope"]')|$(q 'd["hold"]["held"]')|$(q 'd["hold"]["released"]')" \
    "stuck|stuck|['vault:Work/Projects/B']|['vault:Work/Projects/A']" "L14: a stuck chain holds only its set-aside row's surface"
-ok "$(q 'd["hold"]["rows"]')" "[{'slug': 't2', 'state': 'set-aside', 'surfaces': ['vault:Work/Projects/B'], 'folder': '$F'}]" "L14: … naming the row and its launch folder"
+ok "$(q 'd["hold"]["rows"]')" "[{'slug': 't2', 'state': 'set-aside', 'surfaces': ['vault:Work/Projects/B'], 'folder': '$F', 'holds': ['vault:Work/Projects/B'], 'holdsWhy': 'set aside, standing work'}]" \
+   "L14: … naming the row, its launch folder and what of its work stands (p71-2)"
 python3 "$RR" hand-back --tasks t2 --tasks-dir "$T" > "$TMP/hb" 2>&1
 leg status
 ok "$(q 'd["chain"]')|$(q 'd["hold"]["scope"]')|$(q 'd["restart"]["blockedBy"]')" "ready|whole|None" \
