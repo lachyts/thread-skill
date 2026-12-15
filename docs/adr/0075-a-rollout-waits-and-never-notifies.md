@@ -37,6 +37,9 @@ halves) stay until their own follow-up.)*
 **Named wait** included) waits too: its stuck close reads `done reason="waiting on [[<task>]]"`, no needs-you item,
 and it is listed again by itself once that task lands. A **Hold cycle**, which no wait ends, is one `hold-cycle`
 needs-you item, never a notification.)*
+*(Amended by ADR 0090, 2026-12-16, p71-4: the Stops pass (`/thread:repair --stops`) never notifies and never raises a
+Call. What it cleared goes to Cleared for you, which he reads where he next sits down, and a stop it cannot clear is
+marked his on the needs-you list, which is already read; nothing is pushed to him.)*
 
 ## Context
 

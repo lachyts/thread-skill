@@ -21,6 +21,11 @@
 #   C12 the cycle search, in process: surface edges alone are no hold cycle, and past its step budget it names none.
 #   C13 (p71-3) whose stop holds a passed-over row: a chain on W's place reads the system's, since W's named-wait line; Y
 #       of the hold cycle reads the system's, since unknown; the hold-cycle item is the system's, with its why.
+#   C14 (p71-4) a hold cycle the Stops pass marks his: stops-record --act his on C9's cy, and needs-you reads it his.
+#   C15 (p71-4) leg.py wait-on: --waits-on writes the row's wait as set-aside --waits-on does, its carry stamp gained or
+#       kept; an open Leg, a row not blocked, a cycle, an archived or paused note, --broken with no broken hold and a
+#       --withdraw of a wait the pass did not name each write nothing; --title files the follow-up; a log with no Leg
+#       gets no line; a stamped chain passes the guard; --broken keeps a reverted row's tokens.
 # Temp vault only (vault-only chains, `chain_copies: []`; each scenario on its own vault path, so one `waiting` and one
 # `needs-you` read serve several); HOME, the lock dirs and the Run record are temp; --now and --session pinned. Fast
 # tier. bash 3.2-compatible (macOS).
@@ -357,6 +362,74 @@ PY
 ([['c', 'd']], [])
 ([], ['WARN: the hold cycle read passed its step budget (20 steps): no hold cycle named'])" \
   "C12: surface edges alone name no hold cycle; a search past its step budget names none, with one WARN"
+
+echo "== C14 a hold cycle marked his (p71-4)"
+RR="$root/skills/execute/scripts/reconcile-rollout.py"
+ur stops --now "$NOW"; S=$out
+KC=$(out=$S q 'next(x["key"] for x in d["stops"] if x["source"] == "hold-cycle" and x["rollout"] == "cy")')
+HC=$(out=$S q 'next(x["home"] for x in d["stops"] if x["source"] == "hold-cycle" and x["rollout"] == "cy")')
+ok "$HC|$(out=$S q 'next(x["held"] for x in d["stops"] if x["key"] == "'"$KC"'")')" "xx1|None" "C14: the cy hold cycle is a system stop, home its task, not held"
+python3 "$RR" stops-record --act his --key "$KC" --home "$HC" --why 'the cycle needs his call' --pick 'Defer one side' \
+  --what 'two chains wait on each other' --goal 'both chains finish' --options 'defer xx1; defer yy1' --tasks-dir "$T" --now "$NOW" \
+  >/dev/null 2>"$TMP/err"; ok "$?" 0 "C14: stops-record --act his marks it"
+needs; ok "$(n '[(x["owner"], x["proposal"][:14]) for x in d["items"] if x["source"] == "hold-cycle" and x["rollout"] == "cy"]')" \
+  "[('his', 'Defer one side')]" "C14: … needs-you reads it his, with its proposal"
+
+echo "== C15 wait-on (p71-4): the Stops pass's writer of a chain row's wait"
+VC="$B1"$'\n'"- 2026-12-01T01:00+00:00 Leg 1 claimed [[v1]]"$'\n'"- 2026-12-01T02:00+00:00 Leg 1 set aside [[v1]] (blocked): needs the fix"
+LOG="$VC"$'\n'"$CLOSED1" mkc va v1~blocked~C15/V1; mkc v3c v3~open~C15/V3
+LOG="$B1"$'\n'"- 2026-12-01T02:00+00:00 Leg 1 set aside [[vk1]] (blocked): r"$'\n'"$CLOSED1" \
+  mkc vk "vk1~blocked~C15/K~leg_standing: [\"vault:Work/C15/K2\"]"
+mkt vfix open; mkt needs-vc1 open "$(printf 'depends-on:\n  - "[[vc1]]"')"
+LOG="$B1"$'\n'"$CLOSED1" mkc vc vc1~blocked~C15/C
+LOG="$B1" mkc vo vo1~blocked~C15/O
+XFM='paused: 2026-12-14T23:00+00:00' LOG="$B1"$'\n'"$CLOSED1" mkc vp vp1~blocked~C15/P
+LOG="$B1"$'\n'"$CLOSED1" mkc vx vx1~blocked~C15/X; mkdir -p "$T/Archive/Rollouts"; mv "$T/vx.md" "$T/Archive/Rollouts/vx.md"
+LOG="$B1"$'\n'"$CLOSED1" mkc vt vt1~blocked~C15/T
+mkc vn vn1~blocked~C15/N
+XFM="engine_snapshot: \"$SNAP\"" LOG="$B1"$'\n'"$CLOSED1" mkc vg vg1~blocked~C15/G
+LOG="$B1"$'\n'"$CLOSED1" mkc vw 'vw1~open~C15/W~blocked-by:\n  - "[[vfix]]"'
+printf '\n## Blocker diagnosis\n\n### Run 1 (2026-12-01T02:00+00:00)\n\nSet aside by Leg 1 of [[vw]]: needs the fix\n\nWaits on [[vfix]]\n' >> "$T/vw1.md"
+RV="$B1"$'\n'"- 2026-12-01T01:00+00:00 Leg 1 claimed [[vr1]]"$'\n'"- 2026-12-01T01:30+00:00 Leg 1 reverted abc1234 in $TMP/x"
+LOG="$RV"$'\n'"- 2026-12-01T02:00+00:00 Leg 1 set aside [[vr1]] (blocked): r"$'\n'"$CLOSED1" mkc vr vr1~open~C15/R~"$(DEP gone)"
+leg va wait-on --task v1 --waits-on vfix --why 'it needs the fix first'
+ok "$rc|$(q '[d["act"], d["status"], d["waitsOn"]]')" "0|['waits', 'open', ['vfix']]" "C15: wait-on --waits-on names vfix"
+ok "$(sed -n '/^status:/p' "$T/v1.md")|$(grep -c '^  - "\[\[vfix\]\]"$' "$T/v1.md")|$(grep -c '^leg_standing: \["cell"\]$' "$T/v1.md")" "status: open|1|1" \
+  "C15: … the row reads open, vfix in blocked-by, and the carry stamp gained (the cell, for want of a record)"
+has "$(cat "$T/v1.md")" $'Named by the Stops pass: it needs the fix first\n\nWaits on [[vfix]]' "C15: … its Blocker diagnosis names the wait"
+ok "$(grep -c 'Leg 1 set aside \[\[v1\]\] (open): it needs the fix first; waits on \[\[vfix\]\]$' "$T/va.md")" 1 "C15: … one Leg-log line in set-aside's grammar"
+leg va status
+ok "$(q '[d["chain"], d["hold"]["waits"], d["hold"]["onlyWaits"]]')" "['stuck', [{'row': 'v1', 'on': 'vfix', 'rollout': None, 'why': 'open', 'kind': 'task'}], True]" \
+  "C15: leg.py status reads the wait as after set-aside --waits-on"
+leg vk wait-on --task vk1 --waits-on vfix --why 'it needs the fix'
+ok "$rc|$(grep -c '^leg_standing: \["vault:Work/C15/K2"\]$' "$T/vk1.md")" "0|1" "C15: a row with a carry stamp keeps it"
+sum0=$(cat "$T"/v*.md "$T/Archive/Rollouts/vx.md" | cksum); n0=$(wc -l < "$THREAD_EVENTS_DIR/cleared.jsonl")
+refuse_on() {  # refuse_on <name> <want in err> <rollout> <wait-on args>...
+  local name=$1 want=$2 ro=$3; shift 3
+  leg "$ro" wait-on "$@"; ok "$rc" 1 "C15: wait-on refuses $name"; has "$(cat "$TMP/err")" "$want" "C15: … naming why"
+}
+refuse_on 'an open Leg' 'Leg 1 is open' vo --task vo1 --waits-on vfix --why x
+refuse_on 'a row not blocked' 'wait-on names what a blocked row waits on' v3c --task v3 --waits-on vfix --why x
+refuse_on 'a cycle' 'nothing written' vc --task vc1 --waits-on needs-vc1 --why x
+refuse_on 'an archived note' 'complete and archived' vx --task vx1 --waits-on vfix --why x
+refuse_on 'a paused note' 'paused' vp --task vp1 --waits-on vfix --why x
+refuse_on '--broken on a row with no broken hold' 'holds no dependency that never lands' v3c --task v3 --broken --why x
+refuse_on '--withdraw of a wait the pass did not name' 'holds no wait the Stops pass named' vw --task vw1 --withdraw --why x
+refuse_on '--title with a --surface that is no token' '--surface not a token !!' vt --task vt1 --title 'Build the exporter' --surface 'not a token !!' --why x
+ok "$(cat "$T"/v*.md "$T/Archive/Rollouts/vx.md" | cksum)|$(wc -l < "$THREAD_EVENTS_DIR/cleared.jsonl")" "$sum0|$n0" "C15: … none of them wrote a byte"
+leg vt wait-on --task vt1 --title 'Build the exporter' --why 'it waits on an exporter nobody has filed'
+FILED=$(q 'd["filed"]')
+ok "$rc|$FILED|$(test -f "$T/$FILED.md" && echo filed)|$(grep -c "^  - \"\[\[$FILED\]\]\"$" "$T/vt1.md")" "0|vt-followup-build-the-exporter|filed|1" \
+  "C15: --title files the follow-up and names it in blocked-by"
+leg vn wait-on --task vn1 --waits-on vfix --why 'it needs the fix'
+ok "$rc|$(grep -c 'Leg log' "$T/vn.md")" "0|0" "C15: a log with no Leg gets no line"
+leg vg begin --cwd "$F"; ok "$rc" 2 "C15: control: a stamped chain's begin is refused by the guard"
+leg vg wait-on --task vg1 --waits-on vfix --why 'it needs the fix'; ok "$rc" 0 "C15: … wait-on, guard-exempt, passes it"
+ur hold --rollout vr; H0=$(q 'd["held"]')
+leg vr wait-on --task vr1 --broken --why 'gone never lands'
+ok "$rc|$(sed -n '/^status:/p' "$T/vr1.md")|$(grep -c '^leg_standing: \["vault:Work/C15/R"\]$' "$T/vr1.md")" "0|status: blocked|1" \
+  "C15: --broken sets a reverted row aside, its stamp the reading an older engine's revert left"
+ur hold --rollout vr; ok "$(q 'd["held"]')" "$H0" "C15: … it holds the same tokens before and after"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "leg-cleared: ALL PASS"; else echo "leg-cleared: FAILED"; fi

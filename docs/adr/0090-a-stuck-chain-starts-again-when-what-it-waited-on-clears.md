@@ -68,7 +68,8 @@ found, `dropped` or a dead tombstone, always null), `hold.onlyWaits` (only waits
   `hold-cycle` item's `held_on` is `system` too.
 - p71-3 and p71-4 must read `hold.waits` entries with `rollout: null` across the unfinished chains: that wait is on no
   needs-you list, and p71-4's rule 2 is what schedules it. A `kind: broken` entry is on no list either, and is theirs
-  to place.
+  to place. *Amended 2026-12-16 (p71-4):* the Stops pass schedules nothing in v1; it lists such a wait in `stops`'
+  `unbuilt[]`, read-only, until a schedule run builds it, and places a broken one itself (§ p71-4).
 - p71-4's door for a row already `blocked` is `write_wait`.
 
 **d2. Rule (Y)'s free test counts dependencies.** A later chain H is free for R to yield to only when it waits on no
@@ -133,7 +134,8 @@ and joins neither `WAITING_STATES` nor the terminal states. The defer that empti
   at once), and an automatic break would pick which chain's work moves without anyone deciding. Naming it, with its
   remedy, is enough while cycles are rare.
 - **A needs-you item for every wait nothing is building.** Left to p71-3 and p71-4 (d1's list): a wait is not his, and
-  p71-4's Stops pass is what schedules such a wait.
+  p71-4's Stops pass is what schedules such a wait. *Amended 2026-12-16 (p71-4):* in v1 it lists it (`unbuilt[]`)
+  and schedules nothing; the schedule run is a follow-up (§ p71-4, *What v1 does not do*).
 
 ## Consequences
 
@@ -366,7 +368,9 @@ read. A read that raises leaves both keys off every row with one WARN, and the l
 `rollout: null`, `kind: task`) or a `kind: broken` wait. p71-4 reads `hold.waits` itself, from `leg.py status` across the
 unfinished chains, since no needs-you item carries them; a `rollout: null` task wait is what its rule 2 schedules, and a
 broken wait is its to place: it clears it, or sets the row aside with the reason, which makes it a `set-aside` item
-here. On the Waiting list a row held by such a chain reads `held_on: system`.
+here. On the Waiting list a row held by such a chain reads `held_on: system`. *Amended 2026-12-16 (p71-4):* the pass
+reads them through `serial_notes()` and `hold_of` (`stops`' `unbuilt[]` and `broken[]`); a `rollout: null` task wait
+stays listed, never scheduled, in v1, and a broken wait is set aside by `leg.py wait-on --broken` (§ p71-4).
 
 **Readers.** chorus-p137-1 is the first reader of `owner`, `his`, `clearing`, `since`, `why` and `proposal`; Chorus's
 `machinery.parse_needs` and the needs-you board keep reading the first eight keys, `count` and `warns`, and
@@ -374,3 +378,115 @@ here. On the Waiting list a row held by such a chain reads `held_on: system`.
 strings (its status and close) are plain strings Chorus never parses, and stay out of scope.
 
 p71-2 to p71-5 add their sections here.
+
+## p71-4: the Stops pass clears what is not his
+
+Date: 2026-12-16. Built by `thread-skill-p71-4-the-stops-pass-clears-what-is-not-his`, on his pick of 15 Dec 2026
+(Chorus ADR 0131 d1): agents clear every stop they can, shown to him afterwards in one list; only acts that cannot be
+undone and questions of concept reach him.
+
+**The entry point.** `/thread:repair --stops`, a mode of repair, its rules in one file, `skills/repair/stops.md`, read
+as a file (the Backlog orient's pattern, ADR 0071). Not a skill of its own: every act is a repair verb, his overturn
+already goes to `/thread:repair`, and a skill would cost a listing, a router entry and routing evals for a command
+only the Stage sends verbatim. It runs with nobody watching and asks nothing. The Stage starts it once a day while
+`unfinished-rollout.py stops` reads `due` above zero (chorus-p137-3).
+
+**One list.** `stops` reads needs-you's own items (`needs_reading`, the body `needs-you` prints) and, for each `system`
+item, its `key` (`_pass_mark_key(source, text)`), its `home` (`home_of`: the first of task and rollout the walk index
+finds, `apply_marks`' own rule; an item neither names is left out with one WARN), its `held` reading and its ledger
+`last`. Beside them: `broken[]` (each queued chain row whose dependency never lands), `unbuilt[]` (each task wait in no
+rollout, read-only), `owed[]` (rule 1's tasks not yet placed) and `unrecorded[]`. Every recording verb reads the same
+list in-process, at the same `--now` and `--gh-bin`, so a `hold_until` stop has the key `stops` printed.
+
+**The rules and their writers, by source.** The first that fits: (1) its work cannot run where it was put: a chain's
+set-aside is deferred with its closure (`stops-record --begin --act rerouted`, `defer`, `--finish`), left `status:
+open` in no rollout with the place it needs (`--place`, required: the closing line's `place` is its only carrier); (2) it waits on other work: `leg.py wait-on` names the task, filing it
+when none is; (3) a ruling of his already answers it: `sign-ruling` for a gate, the answer path (`--begin --act
+answered`, `record-answer`, `hand-back --answer`, `--finish`) for a `## Needs you` question; (4) it is obsolete: a row
+with no dependant is deferred and parked (`parked-by: stops-pass`, a held park, ADR 0071 d2), and a left-out or
+taken-out task is parked; (5) none of these: `stops-record --act his`, with a proposal in how-lachy-decides § The
+Framing's parts. A parallel rollout's gate and set-aside take rule 3 only: a parallel defer is a retire block plus a
+hand edit of `## Queue` and `## File-sets`, `dependants` reads a chain only, and `write_wait` is a chain's, so each
+other act would be a hand edit or a write into a queue a lead can take up at any moment. `hold`, `hand-over` and
+`hold-cycle` stops are rule 5. A `broken[]` row takes no `his` of its own: needs-you holds no broken-wait item, so a
+mark on one would reach no list he reads, and the helper refuses it. `wait-on --broken` sets the row aside and rule 5
+marks that set-aside; a row whose `--broken` is refused is `left` and stays due.
+
+**Never, and the pause rule.** The pass never acts on a Felt check, a merge setting, a spend, a credential or a
+sign-in (the owner rule's rules 1 and 2; the helper refuses them by name, in lockstep with `OWNER_SOURCES` and
+`OWNER_KINDS`), a gate a rollback cannot undo (`cannot_undo`), or a gate Upkeep's fence (`_upkeep_refusal`, its second
+caller) or `live_publish_systems` refuses. It never edits a note by hand, notifies, raises a Call (ADR 0075), starts
+a schedule run, asks a question or runs an undo. A stop is held, and left with one `left` line per hold reading, when
+its rollout is paused (`paused:`, a drain, a catch-up or a hand-over; a gate under a sign-off pause is not held, so the
+pass may sign there), its chain has a Leg open, or its parallel rollout's lead is working (`_running_by_rollout` at
+`--now`, else `moving_verdict` reads `moving`; `lead unread` on a `MovingError`). `held_of` is that one reading.
+
+**The pass's own act holds the rest of a parallel rollout for that pass.** After `sign-ruling`, or the answer path's
+`hand-back`, the task reads `in_progress` on the run route or `review` on the Integration route (`_sign_route` and
+`_hand_back_note` both route by the stage it stopped at). `_running_by_rollout` counts only the `in_progress` one, and
+`moving_verdict` reads the pass's own Run-record lines (`gate-signed`, `ready`, `answer-recorded`, `handed-back`) as
+life signs for 45 minutes, with the task as work on either route. So the rollout's other stops read `held: lead
+working` for the rest of that pass; a later pass reaches them. A serial chain is not affected; under a stamped pause
+neither part reads.
+
+**The pair, and idempotency on readings.** Cleared for you is a Run-record kind `cleared` in its own reserved file,
+`cleared.jsonl` (no rollout, no task). Every act is a pair: a `began` line (its `of` the act, every field the closing
+line will carry) before the first note write, then the closing line, with `did` and `undo`. `_stops_emit` is the
+file's one writer; `_stops_finish` is the one closer of a `began` a cut left open. A repeat reads no typed word: the
+same act on a stop no longer listed, the same held reading, or the same refusal whitespace-collapsed prints
+`[no-change]`. `stands` has one rule: an `unrecorded[]` row reads `stands: false` exactly when `--finish`'s
+post-condition for its act holds, and is counted in `due` until S2 closes it.
+
+**The undo table.** One value per act, composed from fixed tables (`STOPS_UNDO`): `rerouted`, `/thread:schedule --tasks
+<t>,…`; `waits`, `leg.py wait-on --withdraw`; `signed` on the run route, `sign-ruling --unsign`; `parked` and `his`,
+`stops-record --overturn`; `set-aside`, `answered`, `signed` at Integration, `left` and `overturned`, a `none:`
+sentence repair reads him and never runs. Each undo verb takes the repeat path first (a newest `overturned` of that act
+prints `[no-change]`; an open `began` of one whose act is done is closed through `_stops_finish`), then its checks.
+`--unsign`'s are, in order: (1) a Stops-pass signature whose `signed` line is its key's newest; (2) not signed at
+Integration; (3) `held_of`'s reading (a chain refuses `Leg open`; a parallel rollout refuses `lead working`, `lead
+unread`, a drain, a catch-up, a hand-over and an unknown `paused_for`, and passes his own stamped `paused:` and a
+sign-off pause, under which nothing is launched); (4) `status: in_progress` with `gates_signed:`, whose three removers
+(`mark-started`, a Leg's claim, `defer`) spend the signature. Every undo writes an `overturned` pair and, in the same
+save and stamp, a `his` entry for the stop it puts back, its key read by needs-you's own builders over the changed note
+in memory, so the restored stop is his at once and no cut separates the two.
+
+**The quote fence.** `_ruling_quoted`, shared by `sign-ruling` and the answer path: `--where` realpaths to
+how-lachy-decides.md, an ADR under `docs/adr/`, or the stop's own task note; the ruling is at least 12 characters,
+verbatim once whitespace is collapsed, never the stop's own gate, text or question, and counted only where the nearest
+heading above it does not name `decided for you` (and, in the task note, under `## Decisions`). A Decided-for-you
+paragraph is a call made for him, never his ruling.
+
+**The gh rule and `home`.** Every verb that reads the list takes `--gh-bin`, so a `hold_until` stop reads the same in
+`stops` and in the verb that records it; a merge hold whose task has no note has its rollout as its home.
+
+**Guard exemptions.** `stops-record`, `sign-ruling` and `leg.py wait-on` run from the live root on every rollout (ADR
+0043's guard exempts them), since each must read the one list in-process; they write only forms every live snapshot
+reads or ignores (engine-snapshot.md § Cross-version state).
+
+**What p71-5 and Chorus read.** `unfinished-rollout.py cleared --since <iso> [--until <iso>] [--project <name>]`
+prints the closing lines in the window (never a `began`), for p71-5's orient and chorus-p137-4's Thursday sitting;
+`stops`' `due` for the Stage's start (chorus-p137-3). score.py's `human_act` reads a `gate-signed` with `by:
+stops-pass` and an `answer-recorded` line the ledger's `answered` lines name as no act of his (`notCounted.stopsPass`).
+
+**What v1 does not do.** It never starts a schedule run: rule 1 leaves `status: open`, no `rollout:`, and the place in
+the closing line's `place` (`owed[]` keeps it visible), and a task wait in no rollout stays in `unbuilt[]`. It clears
+no parallel cell but rule 3's. Both cuts are [[thread-skill-followup-the-stops-pass-schedules-what-it-hands-back]]: an
+ask-nothing schedule mode, and a parallel defer writer with its closure plus a parallel wait writer.
+
+**The model.** Fable at `high`, or Opus when the allowance is spent, each ledger line naming what ran (`ran`). Not a
+scheduled scan on Opus: each stop takes a judgement no script makes (which rule fits, whether a written ruling answers
+this gate, how to frame a proposal), the pass works across every project's rollouts, and a wrong call signs or parks
+in his name.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. The pass signs no gate that Upkeep's fence or `live_publish_systems` refuses, beside `cannot_undo`: of the replay's
+   29 gate lines, 8 stay signable, 19 go to rule 5, and 2 are his by p71-3. His pick sends acts that cannot be undone
+   to him, and those word lists are the existing reading of such an act.
+2. In a parallel rollout `--unsign` waits until the lead is gone, or runs under his own stamped pause or a sign-off
+   pause, over a second held reading: `mark-started` reads no gate status, so a live lead could start a task the undo
+   had just put back.
+3. A signature made at Integration has no undo verb: its `undo` names repair before the merge and a revert after.
+   Restoring `integrating:` and the old `ready:` was rejected: it would leave a Run-record `ready` line, read by
+   score.py's `readies` and the Time-lost ledger's ROW_LINES, with no lane after it. He can overturn this to have
+   `--unsign` restore it.

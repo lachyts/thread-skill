@@ -71,7 +71,8 @@ R1 and R2 under `--backlog`. The item set is `sweep`'s rows, never a walk of the
 - **Frozen**, listed and never touched: in flight; possibly landed (reshuffle R1); thread; decisions; not a task; an
   unparseable row the mend could not fix; a `needs you` row (a task taken out three times, on his needs-you list).
 - **A held park is frozen context.** Listed under Held parks, and never reopened, scheduled, obsoleted or parked
-  again: he parked it, or it was parked before ADR 0071, and a strategy deferral is his to lift. Its row may say
+  again: he parked it, it was parked before ADR 0071, or the Stops pass parked it as obsolete (`parked-by: stops-pass`,
+  its reason in the note's `## Stops pass` entry; p71-4), and a strategy deferral is his to lift. Its row may say
   `looks no longer true: <why>`, for him to act on.
 - **The dispositions:**
   - **batch** — the members of one schedule call (B5);

@@ -1486,6 +1486,87 @@ Subcommands:
               is due, dropped or not found), --rollout keeping the notes whose `rollout:` names it. Guard-exempt (the
               Engine snapshot guard, below); it writes no Run-record event: a Felt check is no act.
 
+  stops-record  The Stops pass's record of one act on one stop (p71-4, ADR 0090 § p71-4; skills/repair/stops.md):
+              `stops-record (--act his|parked|left | --begin --act rerouted|parked|answered | --finish | --overturn
+              his|parked) --key K --home H [--why W] [--held | --refused LINE] [--pick P --what X --goal G --options O]
+              [--place P] [--ruling R --where F] [--ran M] [--tasks-dir D] [--gh-bin gh] [--now T]`. K and H are a stop's
+              key and home as unfinished-rollout.py `stops` prints them. One form per call: --begin with --finish
+              or --overturn is usage (exit 2), as is --begin --act rerouted with no --place (the ledger's `place` is
+              the only carrier of the place its work needs). Every form but --finish and --overturn goes
+              through _stops_act, the pass's one helper (stops-record, sign-ruling and leg.py wait-on): it loads
+              unfinished-rollout.py in-process (never _share_walks), reads the stops (its `stops` reading, held_of and
+              home_of) at --now and --gh-bin, prints `[no-change]` and writes nothing when the newest closing line for
+              (K, H) is this act and it is spent (`left --held`: the same held reading; `left --refused`: the same
+              refusal, whitespace collapsed; any other act: the stop no longer listed), then refuses, before any write
+              (exit 1, `ERROR: stops-record: <why>; nothing written`): a (K, H) no listed `system` stop or broken[] row
+              carries; a held stop for any act but `left --held` (`[[H]]: the stop reads held: <held>[, paused for
+              <pausedFor>]`), `left --held` on one not held, `left --refused` on a held one; an act its source does not
+              take (STOPS_ALLOWED; a chain's acts on a parallel rollout; `his` on a broken[] row, which no list he
+              reads holds: leg.py wait-on --broken sets it aside first); a Felt check, a merge setting, a sign-in, a
+              credential, a spend (STOPS_REFUSED_SOURCES and STOPS_REFUSED_KINDS, lockstep with needs-you's owner rule)
+              and a gate gated_inputs.py's cannot_undo reads a class for. It writes the `## Stops pass` entry `- <stamp>
+              <act> (<source> <key>): <reason>` on the home note between the pair's two Cleared for you lines (both
+              checked by run_record.check first): a `began` (its `of` the act, with every field the closing line carries
+              but did and undo) before the save, the closing line after; did and undo are STOPS_DID's and STOPS_UNDO's,
+              filled only from named fields. --act his writes the proposal (`<pick>. What: …. Goal: …. Options: ….` from
+              --pick and the rest, else the reason) as the entry's and the line's; --act parked (a left-out or
+              taken-out task in `status: open` in no live rollout only) also writes `status: parked` and `parked-by:
+              stops-pass <date>` in the same save; --act left takes --held (reason `held: <held>[, paused for <p>]`) or
+              --refused (reason `a writer refused: <line>`, cut to 300; also on an `unrecorded[]` row whose stop is
+              gone, which it closes), and no --why (exit 2). --begin writes only the `began` of an act an older
+              engine's writer does (rerouted, with --place, then `defer` of its tasks: the stop and its dependants,
+              refused when one has an `owner:`; parked on a chain's row with no dependant, then `defer`; answered, past the quote fence,
+              then `record-answer --now <its now>` and `hand-back --answer`), and prints {rollout, tasks, fingerprint,
+              question, now}. --finish runs _stops_finish, the one closer: the newest line for (K, H) a `began` whose
+              act is done (_stops_post: rerouted, each task open in no live rollout; parked, the same or parked by the
+              pass, a left-out or taken-out one parked with its entry; answered, an `answer-recorded` line for its task
+              at its `answerAt` and the task no longer set aside; overturned, its `overturned` entry and the `his`
+              entry for its markedKey stamped at the began's minute, and the state `undoes` puts back; any act done in
+              one process, its entry stamped at the began's minute) -> the two-process act's note writes (the entry;
+              a chain row's park) and its closing line, every field from the `began`; `[no-change]` when the newest
+              line is already a closing one; exit 1 with no line, or an act not done. --overturn is his undo, on his
+              words, never run by the pass: `his` (refused unless the stop stands and is his by a pass's mark) writes
+              an `overturned` entry, so the stop reads `system` again with his words in its `last.why`; `parked`
+              (refused unless `status: parked` with `parked-by: stops-pass` and its parked line) writes `status: open`,
+              removes `parked-by:`, and in the same save the `overturned` entry and a `his` entry for the stop it puts
+              back (its key read by needs-you's own builders over the changed note, in memory). Each undo first takes
+              the repeat path (_stops_repeat): (K, H)'s newest closing line an `overturned` of that act -> `[no-change]`;
+              an open `began` of one whose act is done -> _stops_finish, `[no-change]`. Guard-exempt (the Engine
+              snapshot guard, below). Exit 0 written or no change; 1 a refusal; 2 usage.
+
+  sign-ruling The Stops pass signs a task's gates on a ruling of his it quotes (p71-4, ADR 0090 § p71-4): `sign-ruling
+              --task S --ruling R --where F --why W [--ran M] [--tasks-dir D] [--gh-bin gh] [--now T] [--dry-run]`, one
+              task per call. Repeat: no `## Gated inputs (awaiting sign-off)` line, and every Stops-pass line of
+              `## Approved gates` with its `signed` line the newest closing line for (_pass_mark_key("gate", <its gate>),
+              S): `<S>: gates already approved [no-change]`. Through _stops_act, every pending line must be a listed
+              `system` gate stop, none held; then, all or nothing, it refuses in order: gated_inputs.py will not load;
+              _upkeep_refusal's why (a line that names no gate kind, a spend, an IRREVERSIBLE_THINGS word, a bounced
+              note, an open `## Needs you`); a credential line; any cannot_undo class; a live_publish_systems hit; a
+              status other than gate-pending; the quote fence (_ruling_quoted: --where realpaths to how-lachy-decides.md,
+              an ADR under docs/adr/ or S's own note; R at least 12 characters, verbatim once whitespace is collapsed,
+              never the stop's own words, and counted only outside a decided-for-you heading, in S's note under `##
+              Decisions`); any pause on its rollout but a stamped `paused_for: sign-off`. It reads _gate_stage before any
+              write, then writes approve-gates' core: each gate `- <gate> (approved <date>, signed by the Stops pass on
+              his ruling)` under `## Approved gates`, _sign_route's flip, one `## Notes` line quoting R and F, one
+              `signed` entry per gate under `## Stops pass`; Run record gate-signed {standing: false, gates: n, by:
+              stops-pass} and on the Integration route ready {pr}; one `signed` pair per gate with ruling, where and
+              stage. Its undo is `sign-ruling --unsign` on the run route, and on the Integration route a `none:` value
+              (no verb puts back a task gone straight to the Integration queue). `--unsign --task S --why W` is his
+              undo, never the pass's: the repeat path (each signed key of S already overturned, or closed here through
+              _stops_finish -> `[no-change]`), then four checks in order, each exit 1 with nothing written: (1) the
+              signature (a Stops-pass line whose `signed` line is the newest closing line for its key, else `nothing the
+              Stops pass signed on [[S]]`); (2) the route (a `signed` line of stage integration: `was signed at
+              Integration (status review): no verb puts it back`); (3) held_of's reading of its rollout (a serial chain
+              refuses `Leg open` only, since leg.py begin refuses every pause stamp; a parallel rollout refuses a
+              drain, a catch-up, a hand-over and an unknown paused_for, each with its own line, then `lead working` and
+              `lead unread`: his own stamped `paused:` and a sign-off pause pass, since nothing is launched under them);
+              (4) `status: in_progress` with `gates_signed:` (its three removers, mark-started, a Leg's claim and
+              defer, spend the signature: `its signature is spent`). Then the pass's lines go back from `## Approved
+              gates` to `## Gated inputs (awaiting sign-off)`, `status: gate-pending`, `gates_signed:` removed, `owner:`
+              as it reads, one `## Notes` line, and per gate an `overturned` entry then a `his` entry (its proposal `You
+              overturned the Stops pass's signed of <date>: <his words>`), one stamp, one save, one `overturned` pair
+              per gate. Guard-exempt (below). Exit 0 written or no change; 1 a refusal; 2 usage.
+
   moving      The Watchdog's reading (ADR 0048, p29-7; status SKILL.md § The Watchdog's reading, which carries the
               safety wording's one copy): `--rollout <note> [--tasks-dir D] [--now ISO] [--stall-after MIN]
               [--gh-bin gh]`. One compact JSON line, {rollout, verdict, cause, reason, lastEvent, ageMinutes,
@@ -1914,6 +1995,10 @@ integrate call's reconciled `integrated` row and the merge; a hand-back restamps
                     sign-off; with --upkeep-note also by: upkeep, Chorus's Upkeep signing for him, p60-2, never his
                     act), --standing gate-signed {standing: true, gates: the count covered} when it covered any
                     (the Standing approval's, never counted as his act); then the Integration arm records ready pr=.
+  sign-ruling       (p71-4) gate-signed {standing: false, gates: the count signed, by: stops-pass} after the note saves
+                    (a Stops pass signing on a ruling of his it quotes, never his act), then on the Integration arm
+                    ready pr=. Its acts' pairs go to Cleared for you (cleared.jsonl), never the Run record; so do
+                    stops-record's and leg.py wait-on's.
   defer             (read before clearing) slot-freed outcome=stopped for an in_progress note; for a lane
                     holder a merge-hold close and lane-freed release=halt; an open race hold closes. --take-out
                     (p39-14) writes, before each member's defer save, one take-out {cause, fingerprint, stage?,
@@ -2600,7 +2685,7 @@ open or close a run (the sha stays over the content as given). See Note.append_r
 already written is ever deleted.
 
 The Engine snapshot guard (ADR 0043; skills/_shared/engine-snapshot.md). Every verb that names a note, but `status`,
-`fold-journals`, `moving`, `join`, `prove` and `felt-check`, first asks engine-snapshot.py, loaded from this tree, about each rollout
+`fold-journals`, `moving`, `join`, `prove` and `felt-check`, `stops-record` and `sign-ruling`, first asks engine-snapshot.py, loaded from this tree, about each rollout
 the call acts on: guard() on the note its
 --rollout (carry: its --from) names (lane-hold and lane-ack require it), and guard_task() on each --tasks slug's note
 and, for `reconcile`, each result row's task note (the rollout its `rollout:` names), so a task-keyed verb run with
@@ -2608,7 +2693,7 @@ and, for `reconcile`, each result row's task note (the rollout its `rollout:` na
 defer, approve-gates, reconcile) is guarded too. When one names another usable snapshot than this plugin root, or a live
 note's snapshot is unusable, it prints the guard's `engine-snapshot: ` line on stderr, writes nothing and exits 2. Re-run the same
 command from the root the line names. An unstamped note, an archived one whose snapshot is gone, and a task note
-that names no rollout (or one not found), pass from any root. The six exemptions run from any root: `status` writes
+that names no rollout (or one not found), pass from any root. The eight exemptions run from any root: `status` writes
 nothing (/thread:status and the estate scan read every rollout with it), `moving` writes nothing either and is the
 Watchdog's reading of any rollout from any root, `fold-journals` reads the note only for its role-call gate
 and writes only call-journal and role-call lines to the Run record, cross-version state (engine-snapshot.md § Cross-version
@@ -2623,7 +2708,12 @@ _carry_readers (the note's own rollout and the rollouts of its unstarted dependa
 versions by design, like fold-journals (status's Carried line, reflect § 17 and close run it from the session's own
 root). `felt-check` (p52-2) writes only a `## Felt check` line, a Proof log `felt check passed` line that no older reader
 parses (_seen_stamp matches only `seen item`) and a new loose task, so it runs from any root at p52-2 or later, never
-the rollout's snapshot (needs-you's item names this tree's copy). `triggers` names no note (no --rollout, no --tasks), so `_guarded_notes` finds nothing to ask about and it runs
+the rollout's snapshot (needs-you's item names this tree's copy). `stops-record` and `sign-ruling` (p71-4) are the
+Stops pass's, run from the live root on every rollout (skills/repair/stops.md), and write only forms every live snapshot
+reads or ignores: a `## Stops pass` entry, a park's `status: parked` and `parked-by:`, approve-gates' own signature
+(an `## Approved gates` line, _sign_route's flip, a `## Notes` line, a gate-signed and ready line) and its undo, and
+Cleared for you's lines, a store no older engine reads (engine-snapshot.md § Cross-version state); leg.py's `wait-on`
+is exempt for the same reason. `triggers` names no note (no --rollout, no --tasks), so `_guarded_notes` finds nothing to ask about and it runs
 from any root, unguarded. `due` writes nothing; `fire` writes only the `fired:` of the one `when:` entry it ran.
 `catch-up` (p54-14) is guarded: it runs from the rollout's own snapshot, and its `paused_for: catch-up` and
 `## Catch-up log` (the log's grammar is engine-snapshot.py's header) are cross-version state that only an engine
@@ -20285,7 +20375,8 @@ def _upkeep_refusal(note, gates, gi):
     write: a pending line that names no gate kind (gi.names_kind), a spend gate (spent money cannot be undone; the
     standing approval is the one unattended spend path), a line that hits an IRREVERSIBLE_THINGS word, a plan judge's
     bounce (ADR 0038) and a non-empty `## Needs you` each refuse the task, the gate named where one is the cause. A
-    second fence behind Chorus's own classifier, which holds every such gate before it answers."""
+    second fence behind Chorus's own classifier, which holds every such gate before it answers. Its second caller is
+    sign-ruling (p71-4): the Stops pass signs no gate this fence refuses."""
     for g in gates:
         if not gi.names_kind(g):
             return f"a pending line that names no gate kind: {g}"
@@ -20394,6 +20485,1090 @@ def cmd_approve_gates(args) -> int:
     for e in errors:
         print(f"ERROR: {e}", file=sys.stderr)
     return 1 if errors else 0
+
+
+# ---- the Stops pass (p71-4, ADR 0090 § p71-4; skills/repair/stops.md) ------------------------------------------------
+# The pass's three writers are stops-record and sign-ruling (here) and leg.py wait-on (through its loaded rr), each
+# through _stops_act. It reads the stops through unfinished-rollout.py in-process (its `stops` reading, held_of and
+# home_of: one copy each), and records every act as a pair in Cleared for you (cleared.jsonl, run_record.py's `cleared`):
+# a `began` line before the act's first note write, then its closing line. _stops_emit is that file's one writer, and
+# _stops_finish the one closer of a `began` a cut left open (stops-record --finish, and each undo's repeat path).
+
+UNFINISHED_PY = Path(__file__).resolve().parent.parent.parent / "_shared" / "scripts" / "unfinished-rollout.py"
+_STOPS_MOD = []   # [unfinished-rollout.py's module], loaded once per process (_stops_module)
+# Lockstep with unfinished-rollout.py's OWNER_SOURCES and OWNER_KINDS (plus spend, rule 2): a stop the owner rule makes
+# his by rule 1 or 2 is never acted on, even when named (tests/contracts/stops-pass.test.mjs pins the lockstep).
+STOPS_REFUSED_SOURCES = ("felt-check", "merge-setting")
+STOPS_REFUSED_KINDS = ("sign-in", "credential", "spend")
+# The acts each source takes (ADR 0090 § p71-4's table, rules 1 to 5); `his` and `left` on any listed stop. A broken[]
+# row takes no `his`: needs-you has no broken-wait item, so a mark there would reach no list he reads. Its rule 5 is
+# wait-on --broken, then `his` on the set-aside it becomes.
+STOPS_ALLOWED = {
+    "gate": ("signed", "parked", "his", "left"),
+    "set-aside": ("rerouted", "waits", "answered", "parked", "his", "left"),
+    "left-out": ("parked", "his", "left"),
+    "take-out": ("parked", "his", "left"),
+    "broken-wait": ("set-aside", "parked", "left"),
+    "hold": ("his", "left"), "hand-over": ("his", "left"), "hold-cycle": ("his", "left"),
+}
+STOPS_CHAIN_ONLY = ("rerouted", "waits", "set-aside")   # a chain's writers only; a parallel cell takes none in v1
+STOPS_TWO_PROCESS = ("rerouted", "parked", "answered")  # --begin, an older engine's writer, then --finish
+STOPS_PARK = "stops-pass"                                # `parked-by: stops-pass <date>`: a held park (ADR 0071 d2)
+PARKED_BY_KEY = "parked-by"
+STOPS_ANNOT = "signed by the Stops pass on his ruling"   # a gate's `(approved <date>, …)`, read by GATE_ANNOT_RE
+STOPS_REFUSED_MAX = 300                                 # a writer's refusal line, cut
+STOPS_PART_MAX = 300                                    # each part of a his proposal, cut
+STOPS_RULING_MIN = 12                                   # the quote fence's shortest ruling
+HOW_LACHY_DECIDES = "~/.agents/knowledge/how-lachy-decides.md"
+NAMED_BY_PASS = "Named by the Stops pass:"               # leg.py wait-on's run opening; --withdraw reads it
+WAIT_WITHDRAWN = "Wait withdrawn on his word:"           # --withdraw's run opening; the overturned post-condition reads it
+HIS_WORDS = '"<his words>"'                              # the undo values' one placeholder
+# How to undo each act (ADR 0090 § p71-4's undo table): a command repair runs on his word with his words in place of the
+# placeholder, or a value that starts `none: `, which it never runs and reads him instead. `signed` holds one per route.
+STOPS_UNDO = {
+    "rerouted": "/thread:schedule --tasks {tasks}",
+    "waits": "python3 -B {leg} wait-on --rollout {chain} --task {task} --withdraw --why " + HIS_WORDS
+             + " --tasks-dir {tasks_dir}",
+    "set-aside": "none: the row waited on [[{on}]], which never lands, so there is nothing to put back; hand it back or "
+                 "defer it with /thread:repair [[{rollout}]]",
+    "signed": {
+        "run": "python3 -B {rr} sign-ruling --task {task} --unsign --why " + HIS_WORDS + " --tasks-dir {tasks_dir}",
+        "integration": "none: signed at Integration: [[{task}]] went straight back to the Integration queue (status "
+                       "review), which no verb puts back; take it back through /thread:repair [[{rollout}]] before it "
+                       "merges, or revert it after"},
+    "answered": "none: an answer handed back is not taken back once its task runs; its work lands through its own plan "
+                "gate, review and PR; change the ruling at {where}, then set the task aside with /thread:repair "
+                "[[{rollout}]]",
+    "parked": "python3 -B {rr} stops-record --overturn parked --key {key} --home {home} --why " + HIS_WORDS
+              + " --tasks-dir {tasks_dir}",
+    "his": "python3 -B {rr} stops-record --overturn his --key {key} --home {home} --why " + HIS_WORDS
+           + " --tasks-dir {tasks_dir}",
+    "left": "none: nothing was changed",
+    "overturned": "none: his own act",
+}
+# What each act did, in words, filled only from named fields.
+STOPS_DID = {
+    "rerouted": "deferred {tasks} out of [[{rollout}]]: each reads status open in no rollout, for /thread:schedule to "
+                "place again (not scheduled here){place}",
+    "waits": "[[{task}]] waits on {waits} as a dependency (blocked-by:), back to status open{filed}",
+    "set-aside": "set [[{task}]] aside (status blocked): it waits on [[{on}]], which never lands",
+    "signed": "signed [[{task}]]'s gate on his ruling at {where} ({route})",
+    "answered": "recorded his ruling at {where} as [[{task}]]'s answer and handed it back",
+    "parked": "parked [[{task}]] (status: parked, parked-by: stops-pass): it stays in the backlog for a later orient",
+    "his": "marked the stop his, with a proposal",
+    "left": "left the stop as it stands: nothing changed",
+    "overturned": "undid the Stops pass's {undoes} on his word{marked}",
+}
+
+
+class _StopsRefused(Exception):
+    """A recording verb's refusal: one `ERROR: <verb>: <msg>; nothing written` line, exit 1."""
+
+
+def _stops_fold(text, cap=None):
+    """Text on one line: every run of whitespace one space, cut to `cap`."""
+    s = " ".join(str(text or "").split())
+    return s[:cap] if cap else s
+
+
+def _stops_self():
+    """This module as unfinished-rollout.py's `rr` (_leg_module's rule: a namespace of its globals when this module is
+    not the one sys.modules names)."""
+    me = sys.modules.get(__name__)
+    return me if me is not None and getattr(me, "__dict__", None) is globals() else types.SimpleNamespace(**globals())
+
+
+def _stops_module():
+    """unfinished-rollout.py as a module, loaded once per process (raises when it will not load). Never _share_walks:
+    the recording verbs write notes."""
+    if not _STOPS_MOD:
+        sys.dont_write_bytecode = True
+        spec = importlib.util.spec_from_file_location("thread_unfinished_stops", UNFINISHED_PY)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _STOPS_MOD.append(mod)
+    return _STOPS_MOD[0]
+
+
+def _stops_ledger(began=True):
+    """Cleared for you's lines (run_record.read_cleared), `began` ones included by default; _StopsRefused when it cannot
+    be read: no act is recorded against a ledger nobody can read."""
+    try:
+        return _run_record().read_cleared(began=began)
+    except Exception as e:  # noqa: BLE001 — an unreadable ledger (or run_record.py) refuses the act
+        raise _StopsRefused(f"Cleared for you cannot be read ({type(e).__name__}: {e})")
+
+
+def _stops_last(lines, key, home):
+    """(newest line, newest closing line) for (key, home) over the ledger's lines in file order, home case-folded."""
+    newest = closing = None
+    for d in lines:
+        if d.get("key") == key and str(d.get("home") or "").casefold() == str(home).casefold():
+            newest = d
+            if d.get("act") != "began":
+                closing = d
+    return newest, closing
+
+
+class _StopsRead:
+    """One reading of the stops for a recording verb: unfinished-rollout.py's `stops` reading (held_of and home_of with
+    it), at the verb's --now and --gh-bin, with the needs-you items it read and the ledger. _StopsRefused when the module
+    will not load (a SystemExit included) or the ledger cannot be read."""
+
+    def __init__(self, tasks_dir, now, gh_bin):
+        try:
+            self.U = _stops_module()
+        except Exception as e:  # noqa: BLE001 — a module that will not load refuses the act
+            raise _StopsRefused(f"unfinished-rollout.py will not load ({type(e).__name__}: {e})")
+        self.rr, self.tasks_dir, self.now, self.gh_bin, self.warns = _stops_self(), tasks_dir, now, gh_bin, []
+        try:
+            self.out, self.items, self.walk, lines = self.U.stops_reading(self.rr, tasks_dir, now, gh_bin, self.warns,
+                                                                          owed=False)
+        except (Exception, SystemExit) as e:  # noqa: BLE001 — the list that will not read refuses the act
+            raise _StopsRefused(f"the stops cannot be read ({type(e).__name__}: {e})")
+        if lines is None:
+            raise _StopsRefused("Cleared for you cannot be read")
+        self.lines = lines
+
+    def find(self, key, home):
+        """The listed `system` stop or `broken[]` row carrying (key, home), or None."""
+        h = str(home).casefold()
+        for s in self.out["stops"] + self.out["broken"]:
+            if s["key"] == key and str(s["home"]).casefold() == h:
+                return s
+        return None
+
+    def item(self, key, home):
+        """The needs-you item (of any owner) whose key and home are these, or None."""
+        h = str(home).casefold()
+        for it in self.items:
+            got = self.U.home_of(it, self.walk.index)
+            if got is not None and got[0].stem.casefold() == h and \
+                    _pass_mark_key(it["source"], it["text"]) == key:
+                return it
+        return None
+
+    def last(self, key, home):
+        return _stops_last(self.lines, key, home)
+
+
+def _stops_base(stop, act, why):
+    """A stop's closing fields (no did or undo): its needs-you keys, its key and home, its held reading, the reason."""
+    f = {"act": act, "source": stop["source"], "key": stop["key"], "home": stop["home"],
+         "why": _stops_fold(why, 2000) or "-"}
+    for field, src, cap in (("stopKind", "kind", 80), ("text", "text", 2000), ("stopTask", "task", 200),
+                            ("stopRollout", "rollout", 200), ("project", "project", 200), ("since", "since", 200),
+                            ("held", "held", 80), ("pausedFor", "pausedFor", 80)):
+        v = stop.get(src)
+        if v is not None and str(v) != "":
+            f[field] = _stops_fold(v, cap)
+    return f
+
+
+def _stops_did_undo(f, tasks_dir):
+    """(did, undo) of one closing line, composed from STOPS_DID and STOPS_UNDO, filled only from its named fields and
+    this tree's own absolute, shell-quoted script paths."""
+    q = shlex.quote
+    act = f["act"]
+    task, ro = f.get("stopTask") or f["home"], f.get("stopRollout") or "?"
+    names = dict(task=task, rollout=ro, home=f["home"], key=f["key"], where=f.get("where") or "?",
+                 tasks=",".join(f.get("thenTasks") or [task]), on=(f.get("waitsOn") or ["?"])[0],
+                 waits=", ".join(f"[[{w}]]" for w in f.get("waitsOn") or []) or "?",
+                 rr=q(str(Path(__file__).resolve())), leg=q(str(LEG_PY.resolve())),
+                 tasks_dir=q(os.path.abspath(os.path.expanduser(str(tasks_dir)))),
+                 chain=q(os.path.abspath(os.path.expanduser(str(Path(tasks_dir) / f"{ro}.md")))),
+                 undoes=f.get("undoes") or "?",
+                 place=f"; the place it needs: {f['place']}" if f.get("place") else "",
+                 filed=f"; filed [[{f['filed']}]]" if f.get("filed") else "",
+                 marked=", and marked the stop it put back his" if f.get("markedKey") else "",
+                 route="back to the Integration queue, status review" if f.get("stage") == "integration"
+                 else "status in_progress, gates_signed:")
+    undo = STOPS_UNDO[act]
+    if isinstance(undo, dict):
+        undo = undo["integration" if f.get("stage") == "integration" else "run"]
+    return STOPS_DID[act].format(**names), undo.format(**names)
+
+
+def _stops_began(f):
+    """A closing line's `began`: every field it carries but did and undo, its act moved to `of`."""
+    out = {k: v for k, v in f.items() if k not in ("act", "did", "undo")}
+    return {"act": "began", "of": f["act"], **out}
+
+
+def _stops_emit(fields, now):
+    """Cleared for you's one writer (run_record.py's `cleared`, cleared.jsonl): True once the line is written."""
+    try:
+        return bool(_run_record().emit(None, "cleared", None, fields, ts=now.isoformat()))
+    except Exception:  # noqa: BLE001 — a writer that will not load writes nothing
+        return False
+
+
+def _stops_pair(acts, now, tasks_dir, write=None):
+    """Record each act of `acts` (closing fields, no did or undo) as its pair around `write` (the note writes): every
+    line checked first (run_record.check), each `began` emitted, then `write()`, then each closing line. Returns the
+    closing lines. _StopsRefused before any write; a closing line that will not write after the act is exit 1, with
+    the `began` left for stops-record --finish."""
+    rec = _run_record()
+    closes = []
+    for f in acts:
+        did, undo = _stops_did_undo(f, tasks_dir)
+        closes.append({**f, "did": did, "undo": undo})
+    try:
+        for c in closes:
+            rec.check(None, "cleared", None, _stops_began(c), ts=now.isoformat())
+            rec.check(None, "cleared", None, c, ts=now.isoformat())
+    except Exception as e:  # noqa: BLE001 — run_record's Refused, or a writer that will not load
+        raise _StopsRefused(f"Cleared for you refuses the line ({e})")
+    for c in closes:
+        if not _stops_emit(_stops_began(c), now):
+            raise _StopsRefused("Cleared for you could not be written")
+    if write is not None:
+        write()
+    for c in closes:
+        if not _stops_emit(c, now):
+            raise _StopsRefused(f"[[{c['home']}]]: the {c['act']} is done, but its closing line could not be written: "
+                                f"stops-record --finish --key {c['key']} --home {c['home']} records it (the note "
+                                "writes stand)")
+    return closes
+
+
+def _stops_entry(stamp, word, source, key, reason):
+    """A `## Stops pass` entry (vault-grammar § Stops pass), PASS_MARK_RE's form, on one line."""
+    tail = _stops_fold(reason)
+    return f"- {stamp} {word} ({source} {key})" + (f": {tail}" if tail else "")
+
+
+def _stops_has_entry(note, word, source, key, at=None):
+    """Whether the note's `## Stops pass` holds an entry `word` for (source, key), stamped at `at`'s minute when given."""
+    if note is None:
+        return False
+    for e in _log_entries(note.section_text(STOPS_PASS_SECTION)):
+        m = PASS_MARK_RE.match(e)
+        if m is None or m.group("word").lower() != word or m.group("source") != source or m.group("key") != key:
+            continue
+        if at is None or _parse_ts(m.group("at")) == at.replace(second=0, microsecond=0):
+            return True
+    return False
+
+
+def _stops_held_line(stop):
+    held = stop.get("held")
+    pf = stop.get("pausedFor")
+    return f"held: {held}" + (f", paused for {pf}" if pf else "")
+
+
+def _stops_refuse(R, stop, act, form, key, home):
+    """The helper's refusals of one stop (ADR 0090 § p71-4), before any write: _StopsRefused, or None."""
+    if stop is None:
+        item = R.item(key, home)
+        if item is not None and (item["source"] in STOPS_REFUSED_SOURCES or item["kind"] in STOPS_REFUSED_KINDS
+                                 or item["owner"] == "his"):
+            raise _StopsRefused(f"[[{home}]]: the {item['source']} stop ({item['kind']}) is his: no Stops pass acts on it")
+        raise _StopsRefused(f"no listed system stop or broken wait carries key {key} on [[{home}]]")
+    source, kind = stop["source"], stop.get("kind")
+    if source in STOPS_REFUSED_SOURCES or kind in STOPS_REFUSED_KINDS:
+        raise _StopsRefused(f"[[{home}]]: a {source} stop of kind {kind} is his: no Stops pass acts on it")
+    if source == "gate" and _gated().cannot_undo(stop.get("text") or ""):
+        raise _StopsRefused(f"[[{home}]]: a gate a rollback cannot undo is his: no Stops pass acts on it")
+    if stop.get("held") and not (act == "left" and form == "held"):
+        raise _StopsRefused(f"[[{home}]]: the stop reads {_stops_held_line(stop)}")
+    if act == "left" and form == "held" and not stop.get("held"):
+        raise _StopsRefused(f"[[{home}]]: the stop does not read held: record what was done instead")
+    if source == "broken-wait" and act == "his":
+        raise _StopsRefused(f"[[{home}]]: a broken wait takes no his (no list he reads holds it): set the row aside "
+                            "with leg.py wait-on --broken, then mark that set-aside his")
+    if act not in STOPS_ALLOWED.get(source, ("his", "left")):
+        raise _StopsRefused(f"[[{home}]]: a {source} stop takes no {act} (ADR 0090 § p71-4's table): mark it his")
+    serial = False
+    if stop.get("rollout"):
+        entry = R.walk.index.get(str(stop["rollout"]).lower())
+        serial = entry is not None and _shape(entry[1]) == "serial"
+    chained = act in STOPS_CHAIN_ONLY or (act == "parked" and source in ("set-aside", "gate", "broken-wait"))
+    if chained and not serial:
+        raise _StopsRefused(f"[[{home}]]: a parallel rollout's {source} takes no {act} in v1 (a parallel defer or wait "
+                            "has no writer yet): mark it his")
+    if act == "parked":
+        if form == "act" and source not in ("left-out", "take-out"):
+            raise _StopsRefused(f"[[{home}]]: --act parked parks a left-out or taken-out task; a chain's row is parked "
+                                "with --begin, its defer, then --finish")
+        if form == "begin" and source in ("left-out", "take-out"):
+            raise _StopsRefused(f"[[{home}]]: a {source} task is parked with --act parked, in one process")
+    return None
+
+
+def _stops_act(tasks_dir, now, gh_bin, act, keys, why, *, form="act", extra=None, precheck=None, write=None,
+               reading=None):
+    """The Stops pass's one helper (ADR 0090 § p71-4): stops-record, sign-ruling and leg.py wait-on record each act
+    through it. It reads the stops (a _StopsRead at `now` and `gh_bin`, or `reading`), resolves `keys` ([(key, home)],
+    or a callable over the reading), and prints `[no-change]` (returning None) when the newest closing line for each is
+    this act and the act is spent: for `left` the same held reading (form `held`) or the same refusal (form `refused`,
+    `extra(...)['refused']`), for any other act the stop no longer listed. It then refuses (_stops_refuse) before any
+    write, runs `precheck(R, stops)` (a verb's own refusals), builds each closing line (_stops_base, then
+    `extra(R, stop)`'s fields) and records the pairs around `write(R, stops, lines)`. Returns the closing lines."""
+    R = reading or _StopsRead(tasks_dir, now, gh_bin)
+    pairs = keys(R) if callable(keys) else keys
+    if not pairs:
+        raise _StopsRefused("no listed stop to act on")
+    stops = []
+    for key, home in pairs:
+        stop = R.find(key, home)
+        _newest, closing = R.last(key, home)
+        more = extra(R, stop) if extra is not None and stop is not None else {}
+        if closing is not None and closing.get("act") == act:
+            if act != "left" and stop is None:
+                stops.append(None)
+                continue
+            if act == "left" and form == "held" and stop is not None and closing.get("refused") is None and \
+                    closing.get("held") == stop.get("held") and closing.get("pausedFor") == stop.get("pausedFor"):
+                stops.append(None)
+                continue
+            if act == "left" and form == "refused" and closing.get("refused") is not None and \
+                    _stops_fold(closing["refused"]) == _stops_fold(more.get("refused")):
+                stops.append(None)
+                continue
+        if stop is None and act == "left" and form == "refused":
+            stop = _stops_unrecorded(R, key, home)
+            more = extra(R, stop) if extra is not None else {}
+        _stops_refuse(R, stop, act, form, key, home)
+        stops.append((stop, more))
+    if all(s is None for s in stops):
+        return None
+    if any(s is None for s in stops):
+        raise _StopsRefused("some of the stops named are already recorded and some are not: run it again stop by stop")
+    if precheck is not None:
+        precheck(R, [s for s, _m in stops])
+    acts = [{**_stops_base(s, act, why), **m} for s, m in stops]
+    return _stops_pair(acts, now, tasks_dir,
+                       (lambda: write(R, [s for s, _m in stops], acts)) if write is not None else None)
+
+
+def _stops_unrecorded(R, key, home):
+    """A stop gone from the list whose (key, home) holds an open `began` (an `unrecorded[]` row): a stop dict read
+    from that line, held null, so `left --refused` may close it. None when there is no such line."""
+    newest, _closing = R.last(key, home)
+    if newest is None or newest.get("act") != "began":
+        return None
+    return {"source": newest.get("source"), "key": key, "home": newest.get("home"), "kind": newest.get("stopKind"),
+            "text": newest.get("text"), "task": newest.get("stopTask"), "rollout": newest.get("stopRollout"),
+            "project": newest.get("project"), "since": newest.get("since"), "held": None, "pausedFor": None,
+            "unrecorded": True}
+
+
+def _stops_home(tasks_dir, home):
+    """(path, Note) of the home note through the walk index (root first, Archive too), read afresh; _StopsRefused when
+    it is not found."""
+    entry = _note_index(tasks_dir).get(str(home).lower())
+    if entry is None:
+        raise _StopsRefused(f"[[{home}]]: no such note")
+    return entry[0], Note(entry[0])
+
+
+def _stops_proposal(args):
+    """A his mark's proposal (how-lachy-decides § The Framing): `<pick>. What: <…>. Goal: <…>. Options: <…>.`, each
+    part on one line and cut, when --pick is given; else the reason."""
+    if not args.pick:
+        return _stops_fold(args.why, 2000)
+    part = lambda s: _stops_fold(s, STOPS_PART_MAX).rstrip(".")  # noqa: E731
+    out = f"{part(args.pick)}."
+    for label, v in (("What", args.what), ("Goal", args.goal), ("Options", args.options)):
+        if v:
+            out += f" {label}: {part(v)}."
+    return out
+
+
+def _stops_open_free(tasks_dir, note):
+    """Whether a task reads `status: open` in no live rollout (rule 1's and a defer's state)."""
+    return note is not None and _status(note) == "open" and not _live_rollout(tasks_dir, note.get("rollout"))
+
+
+def _stops_parked(note):
+    return note is not None and _status(note) == "parked" and \
+        _scalar(note.get(PARKED_BY_KEY)).startswith(STOPS_PARK)
+
+
+def _stops_post(d, tasks_dir) -> bool:
+    """Whether the act a `began` line `d` opened is done (its --finish post-condition; `stops`' `stands` is its
+    negation): rerouted, each of its tasks open in no live rollout; parked, a chain's row the same (its defer ran) or
+    already parked by the pass, a left-out or taken-out task parked by the pass; answered, its rollout's Run record holds
+    an `answer-recorded` line for its task at `answerAt` (parsed instants) and the task no longer reads set aside;
+    overturned, the home note's `overturned` entry stamped at the began's minute, and its `his` entry for `markedKey`,
+    and the state `undoes` puts back; any act done in one process (signed, waits, set-aside, his, left), its entry on
+    the home note stamped at the began's minute. Reads only; raises when a note will not read."""
+    of, home, source, key = d.get("of"), str(d.get("home") or ""), d.get("source"), d.get("key")
+    index = _note_index(tasks_dir)
+    entry = index.get(home.lower())
+    note = entry[1] if entry else None
+    at = _parse_ts(d.get("ts"))
+    task_entry = index.get(str(d.get("stopTask") or home).lower())
+    task = task_entry[1] if task_entry else None
+    if of == "rerouted":
+        tasks = d.get("thenTasks") or [d.get("stopTask") or home]
+        return all(_stops_open_free(tasks_dir, (index.get(str(t).lower()) or (None, None))[1]) for t in tasks)
+    if of == "parked":
+        if source in ("left-out", "take-out"):
+            return _stops_parked(task) and _stops_has_entry(note, "parked", source, key, at)
+        return _stops_parked(task) or _stops_open_free(tasks_dir, task)
+    if of == "answered":
+        want = _parse_ts(d.get("answerAt"))
+        ro = d.get("stopRollout")
+        if want is None or not ro or task is None:
+            return False
+        try:
+            recs, _bad = _record_lines(_run_record().record_path(ro))
+        except FileNotFoundError:
+            return False
+        hit = any(r.get("kind") == "answer-recorded" and str(r.get("task") or "").casefold() ==
+                  str(d.get("stopTask")).casefold() and _parse_ts(r.get("ts")) == want for r in recs)
+        return hit and _queue_state(task)[0] != "set-aside"
+    if of == "overturned":
+        if not _stops_has_entry(note, "overturned", source, key, at):
+            return False
+        if d.get("markedKey") and not _stops_has_entry(note, "his", source, d["markedKey"], at):
+            return False
+        undoes = d.get("undoes")
+        if undoes == "signed":
+            pending = {_norm_gate(l) for l in note.section_text(GATE_PENDING_SECTION).split("\n") if l.strip()}
+            return _norm_gate(d.get("text") or "") in pending and _status(note) == GATE_PENDING_STATUS and \
+                not _valued(note.get(GATES_SIGNED_KEY))
+        if undoes == "waits":
+            return _status(note) == "blocked" and \
+                note.latest_run_text(BLOCKED_SECTIONS["blocked"]).strip().startswith(WAIT_WITHDRAWN)
+        if undoes == "parked":
+            return _status(note) == "open" and note.get(PARKED_BY_KEY) is None
+        if undoes == "his":
+            mark = _pass_marks(note).get((source, key))
+            return mark is not None and mark["word"] == "overturned"
+        return False
+    return _stops_has_entry(note, of, source, key, at)
+
+
+def _stops_finish(tasks_dir, now, key, home, quiet=False):
+    """The one closer (stops-record --finish, and each undo's repeat path): the newest line for (key, home) is a
+    `began` whose act is done (_stops_post) -> its two-process act's note writes (rerouted, answered: the entry; parked
+    on a chain's row: the park and the entry, in one save), then its closing line, every field read from the `began`.
+    Prints `[no-change]` when the newest line is already a closing line; _StopsRefused with no line at all, or an act
+    not done. Returns 0."""
+    lines = _stops_ledger()
+    newest, closing = _stops_last(lines, key, home)
+    if newest is None:
+        raise _StopsRefused(f"no Cleared for you line carries key {key} on [[{home}]]")
+    if newest.get("act") != "began":
+        if not quiet:
+            print(f"{home}: {newest.get('act')} ({newest.get('source')} {key}) [no-change]")
+        return 0
+    of = newest.get("of")
+    try:
+        done = _stops_post(newest, tasks_dir)
+    except Exception as e:  # noqa: BLE001 — a post-condition that will not read is not met
+        raise _StopsRefused(f"[[{home}]]: the {of} begun at {newest.get('ts')} cannot be read ({e})")
+    if not done:
+        raise _StopsRefused(f"[[{home}]]: the {of} begun at {newest.get('ts')} is not done (its writer has not run, or "
+                            "the task moved since): record a refusal with --act left --refused")
+    allowed = set(_run_record().KINDS["cleared"][1]) | set(_run_record().KINDS["cleared"][2])
+    f = {k: v for k, v in newest.items() if k in allowed and k not in ("act", "of", "did", "undo")}
+    f = {"act": of, **f}
+    write = None
+    if of == "answered":
+        recs, _bad = _record_lines(_run_record().record_path(newest["stopRollout"]))
+        want = _parse_ts(newest.get("answerAt"))
+        hit = next(r for r in recs if r.get("kind") == "answer-recorded" and _parse_ts(r.get("ts")) == want and
+                   str(r.get("task") or "").casefold() == str(newest.get("stopTask")).casefold())
+        f["recordTs"] = str(hit.get("ts"))
+    if of in STOPS_TWO_PROCESS and not (of == "parked" and f["source"] in ("left-out", "take-out")):
+        def write():
+            path, note = _stops_home(tasks_dir, home)
+            if of == "parked":
+                note.set("status", "parked")
+                note.set(PARKED_BY_KEY, f"{STOPS_PARK} {now.astimezone().date().isoformat()}", after=("status",))
+            if not _stops_has_entry(note, of, f["source"], key):
+                note.append_line(STOPS_PASS_SECTION, _stops_entry(_stamp(now), of, f["source"], key, f["why"]))
+            note.save()
+    did, undo = _stops_did_undo(f, tasks_dir)
+    c = {**f, "did": did, "undo": undo}
+    try:
+        _run_record().check(None, "cleared", None, c, ts=now.isoformat())
+    except Exception as e:  # noqa: BLE001
+        raise _StopsRefused(f"Cleared for you refuses the line ({e})")
+    if write is not None:
+        write()
+    if not _stops_emit(c, now):
+        raise _StopsRefused(f"[[{home}]]: the closing line could not be written: run --finish again")
+    if not quiet:
+        print(f"{home}: {of} ({f['source']} {key}) recorded [written]")
+    return 0
+
+
+def _stops_repeat(tasks_dir, now, key, home, undoes):
+    """An undo verb's repeat path (ADR 0090 § p71-4's undo table): True, having printed nothing, when (key, home)'s
+    newest closing line is an `overturned` of this `undoes` (i), or when its newest line is an open `began` of that
+    `overturned` whose act is done, closed here through _stops_finish (ii); else False (iii: its checks run)."""
+    lines = _stops_ledger()
+    newest, closing = _stops_last(lines, key, home)
+    if newest is not None and newest.get("act") == "began" and newest.get("of") == "overturned" and \
+            newest.get("undoes") == undoes:
+        try:
+            done = _stops_post(newest, tasks_dir)
+        except Exception:  # noqa: BLE001 — a post-condition that will not read is not met
+            done = False
+        if done:
+            _stops_finish(tasks_dir, now, key, home, quiet=True)
+            return True
+        return False
+    return closing is not None and closing.get("act") == "overturned" and closing.get("undoes") == undoes
+
+
+def _ruling_quoted(where, ruling, home_note, own_texts):
+    """The quote fence (ADR 0090 § p71-4), shared by sign-ruling and stops-record --begin --act answered: None when
+    `ruling` is a ruling of his written at `where`, else why not. `where` is ~-expanded, its #anchor ignored, and must
+    realpath to how-lachy-decides.md, an existing .md whose parent is `adr` under a `docs` directory, or the stop's own
+    task note (`home_note`). The ruling is at least STOPS_RULING_MIN characters, never (case-folded, whitespace
+    collapsed) inside the stop's own words (`own_texts`: its gate lines, its text, its question), and occurs verbatim
+    once whitespace is collapsed. One heading rule: an occurrence counts only when the nearest heading at or above it
+    (`^#{1,6}\\s`, outside fenced blocks) does not name a decided-for-you heading, and in the task note when the nearest
+    `## ` heading above it also starts `## Decisions`. At least one occurrence must count."""
+    raw = os.path.expanduser(str(where or "").split("#", 1)[0].strip())
+    if not raw:
+        return "--where names no file"
+    real = Path(os.path.realpath(raw))
+    task = os.path.realpath(str(home_note.path)) if home_note is not None else None
+    places = (os.path.realpath(os.path.expanduser(HOW_LACHY_DECIDES)), task)
+    adr = real.suffix == ".md" and real.parent.name == "adr" and real.parent.parent.name == "docs"
+    if str(real) not in places and not adr:
+        return (f"--where {where} is none of the three places his rulings are written (how-lachy-decides.md, an ADR "
+                "under docs/adr/, the task's own note)")
+    if not real.is_file():
+        return f"--where {where}: no such file"
+    want = _stops_fold(ruling)
+    if len(want) < STOPS_RULING_MIN:
+        return f"the ruling is under {STOPS_RULING_MIN} characters"
+    for t in own_texts:
+        if t and want.casefold() in _stops_fold(t).casefold():
+            return "the ruling is the stop's own words quoted back"
+    try:
+        text = real.read_text(encoding="utf-8")
+    except OSError as e:
+        return f"--where {where} cannot be read ({e})"
+    chunks, heading, h2, fenced = [], None, None, False
+    for line in text.split("\n"):
+        if FENCE_RE.match(line):
+            fenced = not fenced
+        elif not fenced and re.match(r"^#{1,6}\s", line):
+            heading = line
+            if line.startswith("## "):
+                h2 = line
+        words = _stops_fold(line)
+        if words:
+            chunks.append((words, heading, h2))
+    flat, starts = "", []
+    for words, heading, h2 in chunks:
+        starts.append((len(flat), heading, h2))
+        flat += words + " "
+    found = False
+    i = flat.find(want)
+    while i >= 0:
+        found = True
+        _s, heading, h2 = next(x for x in reversed(starts) if x[0] <= i)
+        ok = heading is None or "decided for you" not in heading.casefold()
+        if str(real) == task:
+            ok = ok and h2 is not None and h2.startswith("## Decisions")
+        if ok:
+            return None
+        i = flat.find(want, i + 1)
+    if not found:
+        return f"the ruling is not written verbatim at {where}"
+    return f"the ruling is written at {where} only under a decided-for-you heading, or outside the task's ## Decisions"
+
+
+def _stops_args(args):
+    return Path(os.path.expanduser(args.tasks_dir)), _now(args), getattr(args, "gh_bin", "gh") or "gh"
+
+
+def cmd_stops_record(args) -> int:
+    """`stops-record` (p71-4): the Stops pass's record of an act on one stop (the module docstring's verb table)."""
+    forms = [x for x in ("act", "finish", "overturn") if getattr(args, x)]
+    if args.begin:   # --begin takes --act as its act, and no other form beside it
+        forms = ["begin"] + [x for x in forms if x != "act"]
+    if len(forms) != 1:
+        print("ERROR: stops-record: name one form: --act, --begin --act, --finish or --overturn", file=sys.stderr)
+        return 2
+    form = forms[0]
+    if form == "act" and args.act == "left":
+        if args.why is not None or (args.held == (args.refused is not None)):
+            print("ERROR: stops-record: --act left takes --held or --refused \"<line>\", and no --why (its reason is "
+                  "composed)", file=sys.stderr)
+            return 2
+    elif form in ("act", "begin", "overturn") and not (args.why or "").strip():
+        print(f"ERROR: stops-record: --{form} needs --why", file=sys.stderr)
+        return 2
+    if form == "act" and args.act not in ("his", "parked", "left"):
+        print("ERROR: stops-record: --act takes his, parked or left (the other acts have their own writers)",
+              file=sys.stderr)
+        return 2
+    if form == "begin" and args.act not in STOPS_TWO_PROCESS:
+        print("ERROR: stops-record: --begin --act takes rerouted, parked or answered", file=sys.stderr)
+        return 2
+    if form == "begin" and args.act == "rerouted" and not (args.place or "").strip():
+        print("ERROR: stops-record: --begin --act rerouted needs --place (the place its work needs: the ledger's "
+              "`place` is its only carrier)", file=sys.stderr)
+        return 2
+    if form != "act" and (args.held or args.refused is not None):
+        print("ERROR: stops-record: --held and --refused go with --act left", file=sys.stderr)
+        return 2
+    tasks_dir, now, gh = _stops_args(args)
+    try:
+        if form == "finish":
+            return _stops_finish(tasks_dir, now, args.key, args.home)
+        if form == "overturn":
+            return _stops_overturn(args, tasks_dir, now, gh)
+        if form == "begin":
+            return _stops_begin(args, tasks_dir, now, gh)
+        return _stops_record_act(args, tasks_dir, now, gh)
+    except _StopsRefused as e:
+        print(f"ERROR: stops-record: {e}; nothing written", file=sys.stderr)
+        return 1
+
+
+def _stops_record_act(args, tasks_dir, now, gh):
+    """stops-record --act his|parked|left: one act in one process, its entry on the home note."""
+    act, key, home = args.act, args.key, args.home
+    form = "held" if args.held else "refused" if args.refused is not None else "act"
+    refused = _stops_fold(args.refused, STOPS_REFUSED_MAX) if args.refused is not None else None
+
+    def extra(R, stop):
+        if act == "his":
+            return {"proposal": _stops_proposal(args)}
+        if act == "left" and form == "refused":
+            return {"refused": refused}
+        return {}
+
+    def why_of(stop):
+        if form == "held":
+            return _stops_held_line(stop)
+        if form == "refused":
+            return f"a writer refused: {refused}"
+        return args.why
+
+    def precheck(R, stops):
+        if act == "parked":
+            _path, note = _stops_home(tasks_dir, home)
+            if not _stops_open_free(tasks_dir, note):
+                raise _StopsRefused(f"[[{home}]] reads status {_status(note) or 'none'}"
+                                    + (" in a live rollout" if _live_rollout(tasks_dir, note.get("rollout")) else "")
+                                    + ": only an open task in no live rollout is parked")
+
+    def write(R, stops, acts):
+        path, note = _stops_home(tasks_dir, home)
+        a = acts[0]
+        if act == "parked":
+            note.set("status", "parked")
+            note.set(PARKED_BY_KEY, f"{STOPS_PARK} {now.astimezone().date().isoformat()}", after=("status",))
+        reason = a.get("proposal") if act == "his" else a["why"]
+        note.append_line(STOPS_PASS_SECTION, _stops_entry(_stamp(now), act, a["source"], key, reason))
+        note.save()
+
+    R = _StopsRead(tasks_dir, now, gh)
+    stop = R.find(key, home) or (_stops_unrecorded(R, key, home) if form == "refused" else None)
+    why = why_of(stop) if stop is not None else (args.why or "-")
+    out = _stops_act(tasks_dir, now, gh, act, [(key, home)], why, form=form, extra=extra, precheck=precheck,
+                     write=write, reading=R)
+    if out is None:
+        print(f"{home}: {act} ({key}) [no-change]")
+        return 0
+    print(f"{home}: {act} ({out[0]['source']} {key}) [written]")
+    return 0
+
+
+def _stops_begin(args, tasks_dir, now, gh):
+    """stops-record --begin --act rerouted|parked|answered: the `began` of an act whose writer is an older engine's
+    (defer, record-answer and hand-back), its checks first; prints {rollout, tasks, fingerprint, question, now}."""
+    act, key, home = args.act, args.key, args.home
+    R = _StopsRead(tasks_dir, now, gh)
+    stop = R.find(key, home)
+    info = {}
+
+    def extra(R, s):
+        f = {}
+        if args.ran:
+            f["ran"] = _stops_fold(args.ran, 80)
+        deps = [d for d in (s.get("dependants") or [])]
+        if act == "rerouted":
+            f.update({"then": "schedule", "thenTasks": [s["task"]] + [d["slug"] for d in deps],
+                      "place": _stops_fold(args.place, 2000)})
+        if act == "answered":
+            f.update({"ruling": _stops_fold(args.ruling, 2000), "where": _stops_fold(args.where, 2000),
+                      "answerAt": now.isoformat()})
+        return f
+
+    def precheck(R, stops):
+        s = stops[0]
+        deps = s.get("dependants") or []
+        if act == "rerouted":
+            owned = [d for d in deps if d.get("owner")]
+            if owned:
+                raise _StopsRefused(f"[[{owned[0]['slug']}]] depends on [[{s['task']}]] and has an owner "
+                                    f"({owned[0]['owner']}): a rerouted closure never takes a task someone works")
+        if act == "parked" and deps:
+            raise _StopsRefused(f"[[{s['task']}]] has a dependant ([[{deps[0]['slug']}]]): a row with dependants is "
+                                "never parked: mark it his")
+        if act == "answered":
+            if not (args.ruling and args.where):
+                raise _StopsRefused("--act answered needs --ruling and --where (the quote fence)")
+            path, note = _stops_home(tasks_dir, s["task"] or home)
+            question = s.get("question") if "question" in s else needs_human(note)
+            if not question:
+                raise _StopsRefused(f"[[{s['task']}]] holds no ## Needs you question: no ruling answers it")
+            why = _ruling_quoted(args.where, args.ruling, note, [s.get("text"), question])
+            if why:
+                raise _StopsRefused(f"[[{s['task']}]]: {why}")
+            info.update(question=question, fingerprint=s.get("fingerprint") if "fingerprint" in s
+                        else _block_fingerprint(note))
+        info.setdefault("question", s.get("question"))
+        info.setdefault("fingerprint", s.get("fingerprint"))
+
+    if stop is None:
+        _n, closing = R.last(key, home)
+        if closing is not None and closing.get("act") == act:
+            print(f"{home}: {act} ({key}) [no-change]")
+            return 0
+    _stops_refuse(R, stop, act, "begin", key, home)
+    precheck(R, [stop])
+    f = {**_stops_base(stop, act, args.why), **extra(R, stop)}
+    did, undo = _stops_did_undo(f, tasks_dir)
+    b = _stops_began({**f, "did": did, "undo": undo})
+    try:
+        _run_record().check(None, "cleared", None, b, ts=now.isoformat())
+    except Exception as e:  # noqa: BLE001
+        raise _StopsRefused(f"Cleared for you refuses the line ({e})")
+    if not _stops_emit(b, now):
+        raise _StopsRefused("Cleared for you could not be written")
+    ro = stop.get("rollout")
+    print(json.dumps({"rollout": os.path.abspath(str(tasks_dir / f"{ro}.md")) if ro else None,
+                      "tasks": ",".join(f.get("thenTasks") or [stop.get("task") or home]),
+                      "fingerprint": info.get("fingerprint"), "question": info.get("question"),
+                      "now": now.isoformat()}, ensure_ascii=False))
+    return 0
+
+
+def _stops_marked_key(tasks_dir, source, path, note):
+    """The key of the stop an undo puts back, read by the list's own builders over the changed note in memory
+    (unfinished-rollout.py's set_aside_reason, left_out_item, take_out_item; a gate's own line): None when the note
+    holds no such stop. _StopsRefused when a builder will not read (nothing is written)."""
+    try:
+        U, me = _stops_module(), _stops_self()
+        if source == "set-aside":
+            return _pass_mark_key("set-aside", U.set_aside_reason(me, note) or f"set aside ({_status(note)})")
+        walk = _walk_of(tasks_dir)
+        if source == "left-out":
+            entries = _log_entries(note.section_text(U.LEFT_OUT_SECTION))
+            return _pass_mark_key("left-out", U.left_out_item(me, _gated(), walk, path, note, entries)["text"]) \
+                if entries else None
+        if source == "take-out":
+            if U.taken_out_next(me, note) in (None, TAKEN_OUT_REWRITE):
+                return None
+            return _pass_mark_key("take-out", U.take_out_item(me, walk, path, note)["text"])
+    except Exception as e:  # noqa: BLE001 — a key that cannot be computed refuses the undo before any write
+        raise _StopsRefused(f"[[{path.stem}]]: the stop it puts back cannot be read ({type(e).__name__}: {e})")
+    return None
+
+
+def _stops_overturn_fields(source, key, home, why, undoes, marked, line=None):
+    f = {"act": "overturned", "source": source, "key": key, "home": home, "why": _stops_fold(why, 2000),
+         "undoes": undoes}
+    if marked:
+        f["markedKey"] = marked
+    for k in ("stopKind", "text", "stopTask", "stopRollout", "project"):
+        if line is not None and line.get(k) is not None:
+            f[k] = line[k]
+    return f
+
+
+def _stops_overturn_entries(note, stamp, source, key, words, undoes, marked, line):
+    """The undo's entries on its home note, one stamp: `overturned` for (source, key), then, when it puts a stop back,
+    `his` for (source, markedKey) with the overturn's proposal, so the stop it puts back reads his in the same save."""
+    note.append_line(STOPS_PASS_SECTION, _stops_entry(stamp, "overturned", source, key, words))
+    if marked:
+        day = (_parse_ts(line.get("ts")) if line else None)
+        when = day.astimezone().date().isoformat() if day else "?"
+        note.append_line(STOPS_PASS_SECTION, _stops_entry(
+            stamp, "his", source, marked,
+            f"You overturned the Stops pass's {undoes} of {when}: {_stops_fold(words, 2000)}"))
+
+
+def _stops_overturn(args, tasks_dir, now, gh):
+    """stops-record --overturn his|parked: his undo of a pass's `his` mark or park, on his words (repair § 3, never run
+    by the pass). The repeat path first, then its checks, then one `overturned` pair."""
+    undoes, key, home, words = args.overturn, args.key, args.home, args.why
+    if _stops_repeat(tasks_dir, now, key, home, undoes):
+        print(f"{home}: overturned {undoes} ({key}) [no-change]")
+        return 0
+    lines = _stops_ledger()
+    _newest, closing = _stops_last(lines, key, home)
+    path, note = _stops_home(tasks_dir, home)
+    marked, source, line = None, None, closing
+    if undoes == "his":
+        R = _StopsRead(tasks_dir, now, gh)
+        stop = R.item(key, home)
+        if stop is None:
+            raise _StopsRefused(f"no stop carrying key {key} stands on [[{home}]]")
+        source = stop["source"]
+        mark = _pass_marks(note).get((source, key))
+        if stop.get("kind") in STOPS_REFUSED_KINDS or source in STOPS_REFUSED_SOURCES or mark is None or \
+                mark["word"] != "his" or stop["owner"] != "his":
+            raise _StopsRefused(f"[[{home}]]: the stop is not his by a Stops pass's mark: nothing to overturn")
+        line = line or {"stopKind": stop.get("kind"), "text": stop.get("text"), "stopTask": stop.get("task"),
+                        "stopRollout": stop.get("rollout"), "project": stop.get("project")}
+    else:
+        parked = next((d for d in reversed(lines) if d.get("act") == "parked" and d.get("key") == key and
+                       str(d.get("home") or "").casefold() == home.casefold()), None)
+        if parked is None or not _stops_parked(note):
+            raise _StopsRefused(f"[[{home}]] reads no park of the Stops pass (status parked, parked-by: stops-pass, "
+                                "and its parked line): nothing to overturn")
+        source, line = parked["source"], parked
+        note.set("status", "open")
+        note.remove(PARKED_BY_KEY)
+        marked = _stops_marked_key(tasks_dir, source, path, note)
+    f = _stops_overturn_fields(source, key, home, words, undoes, marked,
+                               {k: (line or {}).get(k) for k in ("stopKind", "text", "stopTask", "stopRollout",
+                                                                 "project")})
+
+    def write():
+        _p, fresh = _stops_home(tasks_dir, home)
+        if undoes == "parked":
+            fresh.set("status", "open")
+            fresh.remove(PARKED_BY_KEY)
+        _stops_overturn_entries(fresh, _stamp(now), source, key, words, undoes, marked, line)
+        fresh.save()
+
+    _stops_pair([f], now, tasks_dir, write)
+    print(f"{home}: overturned {undoes} ({source} {key}) [written]")
+    return 0
+
+
+def cmd_sign_ruling(args) -> int:
+    """`sign-ruling` (p71-4): the Stops pass signs a task's gates on a ruling of his it quotes, or with --unsign his
+    undo of that signature (the module docstring's verb table)."""
+    tasks_dir, now, gh = _stops_args(args)
+    try:
+        if args.unsign:
+            if not (args.why or "").strip() or args.ruling or args.where:
+                print("ERROR: sign-ruling --unsign: takes --why \"<his words>\" and no --ruling or --where",
+                      file=sys.stderr)
+                return 2
+            return _sign_unsign(args, tasks_dir, now, gh)
+        missing = [f"--{x}" for x in ("ruling", "where", "why") if not (getattr(args, x) or "").strip()]
+        if missing:
+            print(f"ERROR: sign-ruling: needs {', '.join(missing)}", file=sys.stderr)
+            return 2
+        return _sign_ruling(args, tasks_dir, now, gh)
+    except _StopsRefused as e:
+        print(f"ERROR: sign-ruling{' --unsign' if args.unsign else ''}: {e}; nothing written", file=sys.stderr)
+        return 1
+
+
+def _pass_signed_lines(note):
+    """The note's `## Approved gates` lines the Stops pass signed: [(line, gate text)], the gate its annotation stripped."""
+    out = []
+    for l in note.section_text(APPROVED_GATES_SECTION).split("\n"):
+        if l.strip() and STOPS_ANNOT in l:
+            out.append((l, GATE_ANNOT_RE.sub("", re.sub(r"^[-*]\s+", "", l.strip())).strip()))
+    return out
+
+
+def _sign_ruling(args, tasks_dir, now, gh):
+    slug = args.task.strip()
+    path = tasks_dir / f"{slug}.md"
+    if not path.is_file():
+        raise _StopsRefused(f"{slug}: task note not found at {path}")
+    note = Note(path)
+    pending = [re.sub(r"^[-*]\s+", "", l.strip()) for l in note.section_text(GATE_PENDING_SECTION).split("\n")
+               if l.strip()]
+    lines = _stops_ledger()
+    if not pending:
+        signed = _pass_signed_lines(note)
+        if signed and all((_stops_last(lines, _pass_mark_key("gate", g), slug)[1] or {}).get("act") == "signed"
+                          for _l, g in signed):
+            print(f"{slug}: gates already approved [no-change]")
+            return 0
+        raise _StopsRefused(f"{slug}: no gate under {GATE_PENDING_SECTION}")
+    stage = _gate_stage(note)   # before any write: the stage _sign_route sends the task back by
+    date = now.astimezone().date().isoformat()
+
+    def precheck(R, stops):
+        try:
+            gi = _gated()
+        except Exception as e:  # noqa: BLE001
+            raise _StopsRefused(f"{slug}: gated_inputs.py will not load ({e})")
+        why = _upkeep_refusal(note, pending, gi)
+        if why:
+            raise _StopsRefused(f"{slug}: {why}")
+        for g in pending:
+            if gi.gate_kind(g) == "credential":
+                raise _StopsRefused(f"{slug}: a credential gate: {g}")
+        for g in pending:
+            cls = gi.cannot_undo(g)
+            if cls:
+                raise _StopsRefused(f"{slug}: a gate a rollback cannot undo ({cls}): {g}")
+        for g in pending:
+            hit = gi.live_publish_systems(g)
+            if hit:
+                raise _StopsRefused(f"{slug}: a live publish of {', '.join(hit)}: {g}")
+        if _status(note) != GATE_PENDING_STATUS:
+            raise _StopsRefused(f"{slug}: status is {_status(note)!r}, not {GATE_PENDING_STATUS!r}")
+        why = _ruling_quoted(args.where, args.ruling, note,
+                             pending + [s.get("text") for s in stops] + [needs_human(note)])
+        if why:
+            raise _StopsRefused(f"{slug}: {why}")
+        ro = _note_rollout(note)
+        ro_entry = _note_index(tasks_dir).get(str(ro).lower()) if ro else None
+        kind = R.U.pause_kind(R.rr, ro_entry[1]) if ro_entry else None
+        if kind not in (None, "sign-off"):
+            raise _StopsRefused(f"{slug}: its rollout [[{ro}]] reads a {kind} pause: only a stamped paused_for: "
+                                "sign-off lets the pass sign")
+
+    def extra(R, stop):
+        f = {"ruling": _stops_fold(args.ruling, 2000), "where": _stops_fold(args.where, 2000), "stage": stage}
+        if args.ran:
+            f["ran"] = _stops_fold(args.ran, 80)
+        return f
+
+    signed = {}
+
+    def write(R, stops, acts):
+        fresh = Note(path)
+        existing = [l for l in fresh.section_text(APPROVED_GATES_SECTION).split("\n") if l.strip()]
+        have = {_norm_gate(l) for l in existing}
+        merged = existing + [f"- {g} (approved {date}, {STOPS_ANNOT})" for g in pending if _norm_gate(g) not in have]
+        fresh.upsert_section(APPROVED_GATES_SECTION, "\n".join(merged))
+        _stage, route, ready_pr = _sign_route(fresh, slug, now)
+        fresh.append_line(NOTES_SECTION, f"- {date} gates signed by the Stops pass on his ruling: "
+                                         f"\"{_stops_fold(args.ruling, 600)}\" ({_stops_fold(args.where, 300)})")
+        for a in acts:
+            fresh.append_line(STOPS_PASS_SECTION, _stops_entry(_stamp(now), "signed", "gate", a["key"], a["why"]))
+        fresh.save(dry_run=args.dry_run)
+        _event(_note_rollout(fresh), "gate-signed", slug, {"standing": False, "gates": len(pending), "by": "stops-pass"},
+               args)
+        if _stage == "integration":
+            _event(_note_rollout(fresh), "ready", slug, {"pr": ready_pr}, args)
+        signed.update(route=route)
+
+    if args.dry_run:
+        R = _StopsRead(tasks_dir, now, gh)
+        for g in pending:
+            _stops_refuse(R, R.find(_pass_mark_key("gate", g), slug), "signed", "act", _pass_mark_key("gate", g), slug)
+        precheck(R, [R.find(_pass_mark_key("gate", g), slug) for g in pending])
+        print(f"{slug}: {len(pending)} gate(s) would be signed by the Stops pass (stage {stage}) (dry-run)")
+        return 0
+    out = _stops_act(tasks_dir, now, gh, "signed", [(_pass_mark_key("gate", g), slug) for g in pending], args.why,
+                     extra=extra, precheck=precheck, write=write)
+    if out is None:
+        print(f"{slug}: gates already approved [no-change]")
+        return 0
+    print(f"{slug}: {len(pending)} gate(s) approved (signed {date} by the Stops pass on his ruling) -> "
+          f"{signed.get('route')} [written]")
+    return 0
+
+
+def _sign_unsign(args, tasks_dir, now, gh):
+    """sign-ruling --unsign: his undo of the pass's signature on a task (the undo table's `signed`, stage run). The
+    repeat path, then four checks in order: (1) the signature, (2) the route, (3) the held reading, (4) the key. Then
+    the pass's lines go back from `## Approved gates` to `## Gate pending`, `status: gate-pending`, `gates_signed:`
+    removed (`owner:` as it reads), one `## Notes` line, and per gate an `overturned` entry and a `his` entry, one
+    stamp, in one save."""
+    slug, words = args.task.strip(), args.why
+    path = tasks_dir / f"{slug}.md"
+    if not path.is_file():
+        raise _StopsRefused(f"{slug}: task note not found at {path}")
+    lines = _stops_ledger()
+    keys = []
+    for d in lines:
+        if d.get("act") == "signed" and str(d.get("home") or "").casefold() == slug.casefold() and \
+                d.get("key") not in keys:
+            keys.append(d["key"])
+    # the repeat path: every signature this verb could undo already undone (or a cut undo closed here)
+    if keys and all(_stops_repeat(tasks_dir, now, k, slug, "signed") for k in keys):
+        print(f"{slug}: unsigned [no-change]")
+        return 0
+    lines = _stops_ledger()
+    note = Note(path)
+    # (1) the signature: a Stops pass line whose `signed` line is the newest closing line for its key
+    mine = []
+    for l, g in _pass_signed_lines(note):
+        k = _pass_mark_key("gate", g)
+        closing = _stops_last(lines, k, slug)[1]
+        if closing is not None and closing.get("act") == "signed":
+            mine.append((l, g, k, closing))
+    if not mine:
+        raise _StopsRefused(f"nothing the Stops pass signed on [[{slug}]]")
+    ro = _note_rollout(note) or "?"
+    # (2) the route: an Integration-route signature has no undo verb
+    if any(c.get("stage") == "integration" for _l, _g, _k, c in mine):
+        raise _StopsRefused(f"[[{slug}]] was signed at Integration (status review): no verb puts it back; take it back "
+                            f"through /thread:repair [[{ro}]] before it merges, or revert it after")
+    # (3) the held reading: a serial chain refuses an open Leg only; a parallel rollout a working or unread lead and any
+    # pause but his own stamped one and a sign-off pause
+    try:
+        U = _stops_module()
+    except Exception as e:  # noqa: BLE001
+        raise _StopsRefused(f"unfinished-rollout.py will not load ({type(e).__name__}: {e})")
+    me, warns = _stops_self(), []
+    try:
+        h = U.held_of(me, tasks_dir, now, gh, ro, "gate", warns)
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        raise _StopsRefused(f"[[{slug}]]: its rollout's held reading will not read ({type(e).__name__}: {e})")
+    ro_entry = _note_index(tasks_dir).get(ro.lower())
+    serial = ro_entry is not None and _shape(ro_entry[1]) == "serial"
+    lead = "; run it again once its rollout rests, or once you have paused it"
+    if serial:
+        if "Leg open" in h["reasons"]:
+            raise _StopsRefused(f"[[{slug}]] reads held: Leg open: nothing is undone while a lead or a Leg can take the "
+                                f"task up{lead}")
+    else:
+        pause = h["pause"]
+        if pause == "drain":
+            raise _StopsRefused(f"[[{slug}]]'s rollout [[{ro}]] is draining toward a pause (pause_requested, no paused: "
+                                "yet), and its lead still runs; run it again once paused: is stamped")
+        if pause in ("catch-up", "hand-over"):
+            what = "an Engine catch-up" if pause == "catch-up" else "a Lead hand-over"
+            raise _StopsRefused(f"[[{slug}]]'s rollout [[{ro}]] is in {what}, the lead's own turn; run it again once it "
+                                "ends, or once your own pause takes it over")
+        if pause == "other":
+            raise _StopsRefused(f"[[{slug}]]'s rollout [[{ro}]] reads paused_for: {h['pausedFor']}, a pause this verb "
+                                "does not know")
+        for r in ("lead working", "lead unread"):
+            if r in h["reasons"]:
+                raise _StopsRefused(f"[[{slug}]] reads held: {r}: nothing is undone while a lead or a Leg can take the "
+                                    f"task up{lead}")
+    # (4) the key: the signature is unspent while the task reads in_progress with gates_signed: (mark-started, a Leg's
+    # claim and defer each remove it)
+    if _status(note) != "in_progress" or not _valued(note.get(GATES_SIGNED_KEY)):
+        raise _StopsRefused(f"[[{slug}]]'s signature is spent (status {_status(note) or 'none'}, no gates_signed:): the "
+                            f"gate's act is undone by rolling it back, through /thread:repair [[{ro}]]")
+    acts = [_stops_overturn_fields("gate", k, slug, words, "signed", k, c) for _l, _g, k, c in mine]
+
+    def write():
+        fresh = Note(path)
+        back = {l.strip() for l, _g, _k, _c in mine}
+        kept = [l for l in fresh.section_text(APPROVED_GATES_SECTION).split("\n") if l.strip() and l.strip() not in back]
+        if kept:
+            fresh.upsert_section(APPROVED_GATES_SECTION, "\n".join(kept))
+        else:
+            fresh.remove_section(APPROVED_GATES_SECTION)
+        pend = [l for l in fresh.section_text(GATE_PENDING_SECTION).split("\n") if l.strip()]
+        have = {_norm_gate(l) for l in pend}
+        fresh.upsert_section(GATE_PENDING_SECTION, "\n".join(pend + [f"- {g}" for _l, g, _k, _c in mine
+                                                                     if _norm_gate(g) not in have]))
+        fresh.set("status", GATE_PENDING_STATUS)
+        fresh.remove(GATES_SIGNED_KEY)
+        fresh.append_line(NOTES_SECTION, f"- {now.astimezone().date().isoformat()} the Stops pass's signature undone on "
+                                         f"his word: {_stops_fold(words, 600)}")
+        stamp = _stamp(now)
+        for _l, _g, k, c in mine:
+            _stops_overturn_entries(fresh, stamp, "gate", k, words, "signed", k, c)
+        fresh.save()
+
+    _stops_pair(acts, now, tasks_dir, write)
+    print(f"{slug}: {len(mine)} gate(s) back to {GATE_PENDING_SECTION} on his word (status gate-pending) [written]")
+    return 0
 
 
 def _standing_limit(note, rollout_note):
@@ -27762,6 +28937,47 @@ def _parser():
     fc.add_argument("--json", action="store_true", help="one JSON object: the rows (--list), or the task's outcome")
     fc.set_defaults(func=cmd_felt_check)
 
+    sr = sub.add_parser("stops-record", help="p71-4 (ADR 0090 § p71-4): the Stops pass's record of one act on one stop "
+                                             "(--act his|parked|left, --begin, --finish) or his undo (--overturn); "
+                                             "guard-exempt")
+    sr.add_argument("--act", choices=("rerouted", "waits", "set-aside", "signed", "answered", "parked", "his", "left"),
+                    default=None, help="the act: his, parked or left alone; rerouted, parked or answered with --begin")
+    sr.add_argument("--begin", action="store_true", help="the began line of an act an older engine's writer does")
+    sr.add_argument("--finish", action="store_true", help="close (key, home)'s began once its act is done")
+    sr.add_argument("--overturn", choices=("his", "parked"), default=None, help="his undo of a pass's mark or park")
+    sr.add_argument("--key", required=True, help="the stop's key (unfinished-rollout.py stops)")
+    sr.add_argument("--home", required=True, help="the stop's home note (unfinished-rollout.py stops)")
+    sr.add_argument("--why", default=None, help="the reason, typed once (his words with --overturn)")
+    left = sr.add_mutually_exclusive_group()
+    left.add_argument("--held", action="store_true", help="--act left: the stop reads held (its reading is the reason)")
+    left.add_argument("--refused", default=None, help="--act left: a writer's refusal line, verbatim")
+    sr.add_argument("--pick", default=None, help="--act his: the agent's pick (how-lachy-decides § The Framing)")
+    sr.add_argument("--what", default=None, help="--act his: what it is, in plain words")
+    sr.add_argument("--goal", default=None, help="--act his: how it ties to the goal")
+    sr.add_argument("--options", default=None, help="--act his: what each option costs")
+    sr.add_argument("--place", default=None, help="--begin --act rerouted: the place its work needs (required)")
+    sr.add_argument("--ruling", default=None, help="--begin --act answered: his ruling, quoted verbatim")
+    sr.add_argument("--where", default=None, help="--begin --act answered: the file the ruling is written in")
+    sr.add_argument("--ran", default=None, help="the model id that ran the pass")
+    sr.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help=tasks_dir_help)
+    sr.add_argument("--gh-bin", default="gh", help="the gh executable the list's hold_until reads use (tests stub it)")
+    sr.add_argument("--now", type=_iso_arg, default=None, help=now_help)
+    sr.set_defaults(func=cmd_stops_record)
+
+    sg = sub.add_parser("sign-ruling", help="p71-4 (ADR 0090 § p71-4): the Stops pass signs a task's gates on a ruling "
+                                            "of his it quotes (--ruling, --where), or --unsign: his undo; guard-exempt")
+    sg.add_argument("--task", required=True, help="the gate-pending task's slug")
+    sg.add_argument("--ruling", default=None, help="his ruling, quoted verbatim (at least 12 characters)")
+    sg.add_argument("--where", default=None, help="how-lachy-decides.md, an ADR under docs/adr/, or the task's note")
+    sg.add_argument("--why", default=None, help="the reason (his words with --unsign)")
+    sg.add_argument("--unsign", action="store_true", help="his undo of the pass's signature (the undo table's signed)")
+    sg.add_argument("--ran", default=None, help="the model id that ran the pass")
+    sg.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help=tasks_dir_help)
+    sg.add_argument("--gh-bin", default="gh", help="the gh executable the list's hold_until reads use (tests stub it)")
+    sg.add_argument("--now", type=_iso_arg, default=None, help=now_help)
+    sg.add_argument("--dry-run", action="store_true", help="run every check; write nothing")
+    sg.set_defaults(func=cmd_sign_ruling)
+
     mv = sub.add_parser("moving", help="the Watchdog's reading (ADR 0048; status § The Watchdog's reading): one JSON "
                                        "line, moving | stalled | waiting | skip; read-only, guard-exempt")
     mv.add_argument("--rollout", required=True, help="path to the rollout note")
@@ -27821,7 +29037,7 @@ def main() -> int:
 ENGINE_SNAPSHOT_PY = Path(__file__).resolve().parent.parent.parent / "_shared" / "scripts" / "engine-snapshot.py"
 PLUGIN_ROOT = ENGINE_SNAPSHOT_PY.parent.parent.parent.parent   # the running plugin root (this file's tree)
 GUARD_SCRIPT = "skills/execute/scripts/reconcile-rollout.py"
-# The six verbs any root runs (the module docstring's Engine snapshot guard says why): status and moving write nothing
+# The eight verbs any root runs (the module docstring's Engine snapshot guard says why): status and moving write nothing
 # (moving is the Watchdog's reading, which must read any rollout from any root); fold-journals reads the note only for
 # its role-call gate and writes only the Run record, a cross-version store (a role-call line only for an engine that
 # reads the kind); join (ADR 0078 d6) is run by a newer schedule on a running
@@ -27835,7 +29051,11 @@ GUARD_SCRIPT = "skills/execute/scripts/reconcile-rollout.py"
 # only proof stamps every engine reads as landed, gating each write a queue reads per note on _carry_readers (ADR 0078
 # d1). felt-check (p52-2, ADR 0081 d3) writes only a `## Felt check` line, a Proof log `felt check passed` line no older
 # reader parses (_seen_stamp matches only `seen item`), and a new loose task: it runs from any root at p52-2 or later.
-GUARD_EXEMPT = ("status", "fold-journals", "moving", "join", "prove", "felt-check")
+# stops-record and sign-ruling (p71-4, ADR 0090 § p71-4) are the Stops pass's, run from the live root on every rollout,
+# and write only forms every live snapshot reads or ignores: a `## Stops pass` entry, a park's `status: parked` and
+# `parked-by:`, approve-gates' own signature (an `## Approved gates` line, _sign_route's flip, a `## Notes` line) and its
+# undo, and the Cleared for you line, a store no older engine reads (engine-snapshot.md § Cross-version state).
+GUARD_EXEMPT = ("status", "fold-journals", "moving", "join", "prove", "felt-check", "stops-record", "sign-ruling")
 _ES_MOD = []   # [engine-snapshot.py's module, or None], loaded once per process (_engine_snapshot_mod)
 
 
