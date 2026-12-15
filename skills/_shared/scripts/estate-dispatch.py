@@ -59,7 +59,7 @@ and schedule step 8 report it as a caveat), `rank-stamp` stops at a note it cann
 once; § 8 reports a second as a caveat), or `drop --rank` refuses a task (orient-all § 8's caveat); 2 on a usage error
 or a refusal (one `estate-dispatch:` stderr line,
 nothing written): an unknown verb or flag, a scan, rank or plan that is not JSON or whose `schema` is not 1, a
-negative budget, a bad --status or --wrote, an --open naming no pick entry, an existing slice file, rank-stamp's bad
+--needs-you file that is not unfinished-rollout.py needs-you's JSON (an object with an `items` list), a negative budget, a bad --status or --wrote, an --open naming no pick entry, an existing slice file, rank-stamp's bad
 --at or an --at earlier than a live stamp, every record
 refusal, every `drop --task` refusal, an empty decided-for-you --tasks, a grade line whose field
 run_record refuses (a task whose name has no key is skipped, never refused), and preflight's own refusals (an empty
@@ -73,7 +73,8 @@ home's name, as the ranker maps a home; a row with none reads small), a rollout 
 project keeps its own session: rounds asks none of its One calls, Grills, sign-offs or Unpark offer, plan schedules
 none of its runs, and sessions starts none of its live rollouts' items, unless Lachy ticks it on orient-all § 7's pick
 list (plan's pick[] and pickAsk, sessions' --open and --typed); ticked, a live rollout of its own whose pending
-sign-offs a repair can ask (sign_off_repair) gets that repair even where status gives no item (own_item). Its tasks
+sign-offs a repair can ask (sign_off_repair) gets that repair even where status gives no item (own_item), and its
+orient leaves that rollout's stops to the repair (the orient lines, below). Its tasks
 are still graded and logged, for the pick list's counts and the Grade log, and preflight, record, decided-for-you and
 log are unchanged, so schedule's Pre-flight inside a big project's own session asks its decisions there.
 
@@ -121,9 +122,16 @@ neither flag (orient-all § 2) the output carries no notGradeable[], and its ski
   grading ones in the first message (the cap less agents[], at most the scan's rollouts), and how many wait for an
   earlier agent to return.
 
-rounds --rank R --scan S --budget N [--top K=15] [--vault V]: the decision round, cut to N minutes.
-  Sign-offs: each scan rollout summary's `pendingSignOffs` (with a null summary, the scan's open tasks at status
-  RR.GATE_PENDING_STATUS whose `rollout:` names it), as {slug, rollout, note, gateText, gates[], bounced, bounce, ask,
+rounds --rank R --scan S --budget N [--top K=15] [--needs-you F] [--vault V]: the decision round, cut to N minutes.
+  --needs-you F (p71-5, ADR 0090 § p71-5 d5; rounds and plan alike): F is unfinished-rollout.py needs-you's JSON, and
+  each scan rollout's pending sign-offs are its gate items (source `gate`, his and the system's, by slug_key of their
+  rollout; read_needs_you), [] when it names none: apply_needs_you writes them to the rollout's summary
+  `pendingSignOffs` (a dict summary) and to scan["signOffList"], which pending_slugs reads first. A rollout a WARN says
+  needs-you could not read (NEEDS_YOU_UNREAD: `<slug>: [a note under the tasks dir ]cannot be read`) keeps the scan's.
+  It is the same list orient § 3.7 reads, which puts only his.
+  Sign-offs: each scan rollout's pending sign-offs (pending_slugs: --needs-you's list, else its summary's
+  `pendingSignOffs`, else with a null summary the scan's open tasks at status RR.GATE_PENDING_STATUS whose `rollout:`
+  names it), as {slug, rollout, note, gateText, gates[], bounced, bounce, ask,
   why}: gateText is RR.Note(task).section_text(RR.GATE_PENDING_SECTION), raw; gates[] its non-empty lines, a leading
   bullet mark stripped (the lines `reconcile-rollout.py approve-gates` signs, sub-bullets included); bounced is
   has_heading(RR.GATE_BOUNCE_SECTION) and bounce that section's text. ask is true unless why is `status unread` (a
@@ -172,7 +180,8 @@ rounds --rank R --scan S --budget N [--top K=15] [--vault V]: the decision round
   § 3 and § 8)}.
 
 plan --rank R --scan S [--decided SLUG]... [--unparked NOTE]... [--signed SLUG]... [--status SLUG=N]...
-  [--rounds F --assume-answered]: what the pass schedules and starts once the answers are in. --status is sessions'
+  [--rounds F --assume-answered] [--needs-you F]: what the pass schedules and starts once the answers are in.
+  --needs-you is rounds'. --status is sessions'
   (each status agent's action number, SLUG a scan rollout, N 1 to 13, else exit 2), read only for the pick list's
   held items.
   Decided: a task graded Ready, or named by --decided; with --assume-answered, also every oneCalls[] and grill[] slug
@@ -236,8 +245,9 @@ plan --rank R --scan S [--decided SLUG]... [--unparked NOTE]... [--signed SLUG].
   after the last parallel one, in rank order. Listed by batch, then rank. The root contest is keyed on each run's
   rolloutRoot (its home project's own clone, estate-rank.py), so two projects' runs on one repo in their own clones
   are both scheduled with no after[].
-  rollouts[]: one per scan rollout, {slug, note, project (its home's name, rollout_home, or null), ownSession (its home
-  is big), shape, projectRoot, pausedFor, pendingSignOffs[] (its summary's), owners? (the `owner:` tags of its open
+  rollouts[]: one per scan rollout, {slug, note, project (its home's name, rollout_home, or null), projectNote (its
+  home's note, or null), ownSession (its home is big), shape, projectRoot, pausedFor, pendingSignOffs[] (its summary's,
+  --needs-you's list once applied), owners? (the `owner:` tags of its open
   tasks), holds[], canExecute, canRepair, reinstate}. holds, in this order: superseded (supersededBy), lineage
   (another live rollout's supersedes names it), version (protocol_version not 5), incomplete, serial (status § 5
   reads a chain by its own S rules, which STATUS_ACTIONS never maps), paused, draining (pause_requested), catching up
@@ -307,9 +317,12 @@ sessions --plan P [--wrote PATH]... [--status SLUG=N]... [--open NAME|NOTE|LABEL
   Chorus too"), matched by the same pick_hits rules a bare name gets. An opened project's live
   rollouts get their allow-list items.
   Orient items: one per opened pick entry, in pick order, prompt `/thread:orient [[<link>]]`, with one more line per
-  --wrote note whose `projects:` resolves to that project, naming it, one SIGN_OFF_LINE per repair item of its own
-  that asks pending sign-offs, and last PICK_LINE with its counts (a big project) or PICK_LINE_SMALL (a small one,
-  ticked for its Orient tasks). Its title is `Orient: <link>`. Order: the
+  --wrote note whose `projects:` resolves to that project, naming it, one line per repair item this pass starts on a
+  rollout of its project (a big entry's `rollouts`, a small one's the plan rows whose projectNote is its note): the
+  SIGN_OFF_LINE for a repair that asks pending sign-offs, else the REPAIR_LINE, both opening REPAIR_BESIDE, so its
+  orient § 3.7 leaves that rollout's stops to the repair (`stop-cards --left-to-repair`); and last PICK_LINE with its
+  counts (a big project) or PICK_LINE_SMALL (a small one, ticked for its Orient tasks), whose ROUND_CLAUSE leaves its
+  sign-offs to the pass's own round (`stop-cards --no-gates`). Its title is `Orient: <link>`. Order: the
   written-note items (in --wrote order), the live execute items by slug, the repair items by slug, the orient items
   last. A title over TITLE_MAX is cut to TITLE_MAX - 1 chars plus "…".
   An orient item's folder (p66-1; orient_folder, the one copy of the rule): its cwd is the first of these rungs that
@@ -639,11 +652,20 @@ PICK_NONE_DESCRIPTION = "Opens nothing: each project waits for the next pass's p
 # project's, ticked for its Orient tasks alone (the pass asks and schedules the rest of its work).
 PICK_LINE = ("Ticked on orient-all's pick list on {date} ({counts}): this project keeps its own session, so its One "
              "calls and Grills are asked here and its rollout is scheduled here.")
-PICK_LINE_SMALL = "Ticked on orient-all's pick list on {date} for its {orient}."
-# An opened big project's orient prompt line for each repair item it starts to ask a live rollout's pending sign-offs
-# (own_item): repair § 1 runs approve-gates, which no orient session does.
-SIGN_OFF_LINE = ("orient-all is starting /thread:repair [[{rollout}]] beside this session, which asks its pending "
-                 "sign-offs ({gates}); leave those to it.")
+# A small project's orient leaves its sign-offs to the pass's own round (§ 4), which asks them: ROUND_CLAUSE tells its
+# § 3.7 so (`stop-cards --no-gates`).
+ROUND_CLAUSE = "that pass's own round puts its sign-offs"
+PICK_LINE_SMALL = "Ticked on orient-all's pick list on {date} for its {orient}; " + ROUND_CLAUSE + ", so leave them to it."
+# An orient's prompt line for each repair item the pass starts on a rollout of its own project (p71-5, ADR 0090 § p71-5
+# d6): the repair asks that rollout's stops this pass, so the orient's § 3.7 leaves them to it (`stop-cards
+# --left-to-repair <rollout>`, read off REPAIR_BESIDE). A repair that asks pending sign-offs (own_item) names them.
+REPAIR_BESIDE = "orient-all is starting /thread:repair [[{rollout}]] beside this session"
+SIGN_OFF_LINE = (REPAIR_BESIDE + ", which asks its pending sign-offs ({gates}) and that rollout's other stops; leave "
+                 "them to it.")
+REPAIR_LINE = REPAIR_BESIDE + ", which asks that rollout's stops; leave them to it."
+# `--needs-you`'s unread rollouts: a needs-you WARN that leaves a rollout's items unlisted (unfinished-rollout.py's
+# rollout_needs and needs_reading), so its sign-offs fall back to the scan's.
+NEEDS_YOU_UNREAD = re.compile(r"^WARN: (\S+): (?:a note under the tasks dir )?cannot be read")
 
 # schedule step 7's ask-ahead heading and orient § 5's ruling line (tests/contracts/orient-all.test.mjs o4).
 DECISIONS_HEADING = "## Decisions (asked ahead {date})"
@@ -795,6 +817,51 @@ def read_scan(path):
     return scan
 
 
+def read_needs_you(M, path):
+    """(gates, unread) from unfinished-rollout.py needs-you's JSON (p71-5): gates {slug_key(rollout): sorted unique task
+    slugs} over its items of source `gate` that name a rollout and a task, his and the system's; unread the slug_keys of
+    the rollouts a WARN says it could not read (NEEDS_YOU_UNREAD). Exit 2 on a file that will not read, is not JSON or
+    has no `items` list."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError, UnicodeDecodeError):
+        data = None
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        fail(2, "--needs-you %s: not unfinished-rollout.py needs-you's JSON" % path)
+    key, gates = M.ER.slug_key, {}
+    for i in data["items"]:
+        if isinstance(i, dict) and i.get("source") == "gate" and isinstance(i.get("rollout"), str) and \
+                isinstance(i.get("task"), str) and i["rollout"] and i["task"]:
+            gates.setdefault(key(i["rollout"]), set()).add(i["task"])
+    unread = set()
+    for w in data.get("warns") or []:
+        m = NEEDS_YOU_UNREAD.match(w) if isinstance(w, str) else None
+        if m:
+            unread.add(key(m.group(1)))
+    return {k: sorted(v) for k, v in gates.items()}, unread
+
+
+def apply_needs_you(M, scan, path):
+    """With --needs-you, each scan rollout the list read takes the list's sign-offs (read_needs_you): its summary's
+    `pendingSignOffs`, when the summary is a dict, and scan["signOffList"][slug_key], [] when the list names none, which
+    pending_slugs reads first. An unread rollout keeps the scan's. In place; a None path changes nothing."""
+    if path is None:
+        return scan
+    gates, unread = read_needs_you(M, path)
+    listed = scan.setdefault("signOffList", {})
+    for r in scan["rollouts"]:
+        if not isinstance(r, dict):
+            continue
+        k = M.ER.slug_key(r.get("slug") or "")
+        if k in unread:
+            continue
+        listed[k] = list(gates.get(k, []))
+        if isinstance(r.get("summary"), dict):
+            r["summary"]["pendingSignOffs"] = list(listed[k])
+    return scan
+
+
 def read_rank(path):
     rank = read_json(path, "rank", RANK_SCHEMA)
     for key in ("tasks", "runs", "decisions", "orient", "unpark"):
@@ -880,13 +947,18 @@ def rollout_home(vault, scan, row):
 
 
 def pending_slugs(M, scan, row):
-    """A rollout's pending sign-offs: its scan summary's `pendingSignOffs`, or with a null summary the scan's open tasks
-    at status RR.GATE_PENDING_STATUS whose `rollout:` names it."""
+    """A rollout's pending sign-offs: the needs-you list's (`signOffList`, apply_needs_you), else its scan summary's
+    `pendingSignOffs`, or with a null summary the scan's open tasks at status RR.GATE_PENDING_STATUS whose `rollout:`
+    names it."""
+    ER, RR = M.ER, M.RR
+    key = ER.slug_key(row.get("slug") or "")
+    listed = (scan.get("signOffList") or {}).get(key) if isinstance(scan.get("signOffList"), dict) else None
+    if listed is not None:
+        return list(listed)
     s = row.get("summary")
     if isinstance(s, dict):
         return [x for x in (s.get("pendingSignOffs") or []) if isinstance(x, str)]
-    ER, RR = M.ER, M.RR
-    key, gate = ER.slug_key(row.get("slug") or ""), status_key(RR.GATE_PENDING_STATUS)
+    gate = status_key(RR.GATE_PENDING_STATUS)
     return sorted(t["slug"] for t in scan["tasks"] if isinstance(t, dict) and status_key(t.get("status")) == gate
                   and t.get("rollout") and ER.slug_key(t["rollout"]) == key)
 
@@ -1505,6 +1577,7 @@ class Rounds:
 def cmd_rounds(args):
     rank, scan = read_rank(args.rank), read_scan(args.scan)
     M = Mods()
+    apply_needs_you(M, scan, args.needs_you)
     vroot = vault_root(args.vault, scan)
     emit(Rounds(M, rank, scan, vroot, args.budget, args.top).run())
 
@@ -2044,7 +2117,7 @@ class Plan:
             reinstate = bool(s and s.get("awaitingSignOff") and all(p in self.signed for p in pending))
             home = rollout_home(vault, self.scan, r)
             row = {"slug": r.get("slug"), "note": r.get("note"), "project": (home or {}).get("name"),
-                   "ownSession": is_own(home), "shape": shape, "projectRoot": r.get("projectRoot"),
+                   "projectNote": (home or {}).get("note"), "ownSession": is_own(home), "shape": shape, "projectRoot": r.get("projectRoot"),
                    "pausedFor": (s or {}).get("pausedFor"), "pendingSignOffs": pending}
             mine = owners.get(ER.slug_key(r.get("slug") or ""))
             if mine:
@@ -2068,6 +2141,7 @@ def cmd_plan(args):
                     if isinstance(x, dict) and isinstance(x.get("slug"), str)]
     status = parse_status(args.status, {r.get("slug") for r in scan["rollouts"] if isinstance(r, dict)}, "scan")
     M = Mods()
+    apply_needs_you(M, scan, args.needs_you)
     vroot = vault_root(args.vault, scan)
     emit(Plan(M, rank, scan, vroot, decided, args.unparked or [], args.signed or [], status).run())
 
@@ -2252,6 +2326,7 @@ def cmd_sessions(args):
             if prel:
                 projects.setdefault(prel.replace(os.sep, "/"), []).append(os.path.basename(full)[:-3])
     picked = [e for e in pick if e["note"] in opened and isinstance(e.get("name"), str)]
+    repaired = {x["rollout"] for x in repairs}
     if picked:  # the folder rungs' readers, only when an orient item is built
         TP = load("thread_placement", THREAD_PLACEMENT_PY)
         home = M.RT.Home()
@@ -2266,10 +2341,17 @@ def cmd_sessions(args):
         for slug in projects.get(e["note"], []):
             lines.append("orient-all wrote [[%s]] for this project on %s and is starting its execute; leave that "
                          "rollout to it, its tasks are in flight." % (slug, today))
-        for slug in e.get("rollouts") or []:
+        # One line per repair the pass starts on a rollout of this project (p71-5): that repair asks the rollout's
+        # stops, so the orient's § 3.7 leaves them to it; a big entry's rollouts are its own, a small one's the plan
+        # rows its note homes.
+        mine = (e.get("rollouts") or []) if e.get("own") is True else \
+            [s for s in sorted(rollouts) if rollouts[s].get("projectNote") == e["note"]]
+        for slug in mine:
             if slug in asking:
                 lines.append(SIGN_OFF_LINE.format(rollout=slug, gates=", ".join(
                     "[[%s]]" % g for g in rollouts[slug]["pendingSignOffs"])))
+            elif slug in repaired:
+                lines.append(REPAIR_LINE.format(rollout=slug))
         if e.get("own") is True:
             lines.append(PICK_LINE.format(date=today, counts=counts_text(e)))
         else:
@@ -3315,6 +3397,7 @@ def parse(argv):
     r.add_argument("--scan", required=True)
     r.add_argument("--budget", required=True)
     r.add_argument("--top", default=str(TOP_DEFAULT))
+    r.add_argument("--needs-you", dest="needs_you")
     r.add_argument("--vault")
     pl = sub.add_parser("plan", allow_abbrev=False)
     pl.add_argument("--rank", required=True)
@@ -3325,6 +3408,7 @@ def parse(argv):
     pl.add_argument("--rounds")
     pl.add_argument("--assume-answered", action="store_true")
     pl.add_argument("--status", action="append", default=[])
+    pl.add_argument("--needs-you", dest="needs_you")
     pl.add_argument("--vault")
     se = sub.add_parser("sessions", allow_abbrev=False)
     se.add_argument("--plan", required=True)

@@ -2,8 +2,8 @@
 """unfinished-rollout.py — at most one unfinished parallel rollout per repo and project, each project's in its own
 rollout clone; serial chains ordered by their predicted surfaces (schedule § 0 and § Serial path; ADR 0027, ADR 0030,
 ADR 0040, ADR 0060, ADR 0064, ADR 0067); the estate's one Waiting list of ready chains (ADR 0076); the one list of
-every open needs-you item (p48-1); the Stops pass's list and its ledger, Cleared for you (p71-4); and the month line
-ahead of a run (p60-3).
+every open needs-you item (p48-1); the Stops pass's list and its ledger, Cleared for you (p71-4); an orient's stop
+cards and its seen stamp (p71-5); and the month line ahead of a run (p60-3).
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py check [--shape parallel] --repo <path>
         (--project <name> | --tasks <slug,...>) [--regenerate] [--after-none] [--tasks-dir <dir>]
@@ -28,6 +28,9 @@ ahead of a run (p60-3).
         [--tasks-dir <dir>]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py cleared --since <iso> [--until <iso>]
         [--project <name>]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards [--project <name>]...
+        [--left-to-repair <rollout>]... [--no-gates] [--since <iso>] [--now <iso>] [--gh-bin <gh>] [--tasks-dir <dir>]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project <name> --at <iso>
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py spend-ahead --rank <rank.json>
         --tasks <slug,...> [--repo <Project root> | --rollout <slug>] [--now <iso>] [--tasks-dir <dir>]
 
@@ -928,6 +931,55 @@ names it (norm_project), as one JSON line {since, until, lines}. Its window is t
 `since` (p71-5's orient and Chorus's Thursday sitting read it). Read-only. Exit 0, or 2: a --since or --until that is no
 ISO time, or a ledger that cannot be read.
 
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards [--project <name>]...
+        [--left-to-repair <rollout>]... [--no-gates] [--since <iso>] [--now <iso>] [--gh-bin <gh>] [--tasks-dir <dir>]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project <name> --at <iso>
+
+`stop-cards` (p71-5, ADR 0090 § p71-5; skills/orient/SKILL.md § 3.7, its one caller) puts a project's stops to him as
+cards: read-only, the `needs-you` reading (needs_reading, its one copy) at the same --now, --gh-bin and --tasks-dir.
+It keeps the items whose owner is `his` and whose comma-joined `project` names a --project (norm_project; repeatable;
+none: every project). A `gate` card covers one task and holds all that task's gate items, his and the system's, so
+one sign-off signs its whole section; a task with no his gate has none. Every other item is one card. The cards
+come in needs-you order, ids `s1`, `s2`, …; stdout is one JSON line {projects, since, sinceFrom, until, cards[],
+leftOut[], cleared[], leftCount, count, warns}. A card (stop_card) holds:
+- `item`: the plain name (its task's heading, else its rollout's name); `rows`: Why (role `why`), Since, then, with a
+  his mark's proposal, Proposal, What, Goal and Options (split_proposal, at the last `. What: `, `. Goal: ` and
+  `. Options: `; a reason-only proposal is one Proposal row), then `If you skip it` (`<skip>: <what it does>`), and
+  last `Your Note` (NOTE_INVITE). A gate card's `gateText` is its `## Gated inputs (awaiting sign-off)` section
+  verbatim, in `more` too; `more` holds its text, detail, rollout and project.
+- `options[]` {label, description, land, asks_words?}: STOP_CARDS by source (a left-out `sign-in` row has its own),
+  each land one orient § 3.7 lands. A `repair` land on a card whose source is not in REPAIR_SOURCES, or whose rollout
+  is not live, lands `reshuffle` (a take-out, a left-out row) or `report`. Hand it back on a set-aside that left a
+  question lands `repair`, which records his answer.
+- `recommended`: a gate card has none, its proposal only a row; a card with no proposal has none. Otherwise the option
+  whose label the pick opens with (case folded, up to its first `:`) moves first, else a first `As proposed` option
+  (its description the pick, landing `repair`) is added; its description ends ` Recommended: <why>`, the pick's text
+  after its colon, else the proposal's Goal, else REC_FALLBACK. Labels are never suffixed.
+- `skip` and `action` (`<skip>?`): the recommended option when its land is in SKIP_LANDS (none, defer, hand-back,
+  steer, reshuffle: each writes nothing or can be undone), else the card's do-nothing option, so a gate card holds.
+- `stop` {source, kind, rollout, task, live (rr._live_rollout), keys[] (stop_key per item), question (a serial row's
+  serial_extras, a parallel set-aside's rr.needs_human, else null), dependants (a serial set-aside's or gate's)}.
+- `ask` {question, header (STOP_HEADERS), multiSelect false, options[]}: AskUserQuestion's form. Its question is
+  `<item>: <why>`, then ` Proposed: <pick>.`, a gate card's ` Its gated inputs are printed above.`, ` Or say: <labels
+  past the fourth>.` and NOTE_INVITE; its options the card's in order, less Needs a change and In my words, at most
+  ASK_MAX, and when fewer than two remain the first words option joins.
+--left-to-repair <rollout> (repeatable) leaves out the cards of that rollout whose source is in REPAIR_SOURCES or is
+`merge-setting`, and --no-gates every gate card: each such card is a `leftOut[]` row {rollout, task, source, why}.
+cleared[] (with a --project only): Cleared for you's closing lines on its projects (cleared_lines, `cleared`'s one
+copy) whose `ts` falls in [since, until], less each line a later `overturned` line in the window undoes, and only the
+acts STOP_CLEARED_ACTS names, in ts order: {n, ts, act, did, undo, task (stopTask, else home), rollout (stopRollout)}.
+`leftCount` counts that window's `left` lines. An unreadable ledger reads cleared[] empty, with one WARN. `since` is
+--since (sinceFrom `flag`), else the first --project's seen stamp (`seen`), else now less SEEN_DAYS days (`default`);
+`until` is --now. The window is [since, until] by each line's own `ts`, never the stop's since. Exit 0, or 2 (no
+stdout, one `unfinished-rollout:` line): a missing tasks dir, a --now or --since that is no ISO time, or a script
+unloadable.
+
+`stops-seen` stamps a project's last default orient: ${THREAD_ORIENT_SEEN_FILE:-${XDG_STATE_HOME:-~/.local/state}/
+thread/orient-seen.json}, {"v": 1, "projects": {<normed project>: <UTC stamp>}}, one file per Mac, written under a
+lock beside it through a temp file and a rename, keeping the later of the old and new stamps. Orient § 3.7 runs it with
+the stop-cards read's `until` once his answers land; a stopped or unanswered ask writes none. It prints {project,
+seen}. Exit 0, or 2: an --at that is no ISO time, a --project that names none, or a file that cannot be written.
+
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py spend-ahead --rank <rank.json>
         --tasks <slug,...> [--repo <Project root> | --rollout <slug>] [--now <iso>] [--tasks-dir <dir>]
 
@@ -992,6 +1044,7 @@ stdout is one JSON line, keys in this order: {"schema", "month", "ask", "line": 
 the settings cannot be read; 2 (no stdout, one `unfinished-rollout:` line) on a usage error or an unloadable script.
 """
 import argparse
+import fcntl
 import importlib.util
 import json
 import math
@@ -1001,8 +1054,9 @@ import shlex
 import signal
 import subprocess
 import sys
+import tempfile
 import unicodedata
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import ROUND_CEILING, Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -4563,26 +4617,349 @@ def cmd_stops(args, rr) -> int:
     return 0
 
 
+def iso_of(value, flag):
+    """A flag's ISO time as an aware datetime (a naive one reads local); exit 2 on no ISO time."""
+    try:
+        t = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        die(f"{flag} {value}: not an ISO time")
+    return t if t.tzinfo else t.astimezone()
+
+
+def line_at(d):
+    """A ledger line's `ts` as an aware datetime, else the earliest one (a line read_cleared windowed always parses)."""
+    try:
+        t = datetime.fromisoformat(str(d.get("ts")).replace("Z", "+00:00"))
+    except ValueError:
+        return datetime.min.replace(tzinfo=timezone.utc)
+    return t if t.tzinfo else t.astimezone()
+
+
+def cleared_lines(rr, since, until, projects=(), undone=False):
+    """Cleared for you's closing lines whose `ts` falls in [since, until] (run_record.read_cleared), with `projects`
+    only those whose comma-joined `project` names one of them (norm_project): `cleared`'s and `stop-cards`' one copy.
+    `undone` (stop-cards) leaves out a line a later `overturned` line in the window undoes: the same (key, home case
+    folded), its `undoes` the line's act, later by (ts, file order). Raises OSError on a ledger that cannot be read."""
+    rec = load_module("run_record", RUN_RECORD_SRC, RUN_RECORD_NAMES, "skills/_shared/scripts/run_record.py")
+    lines = rec.read_cleared(since=since, until=until)
+    if undone:
+        def at(n, d):
+            return (line_at(d), n)
+        over = [(at(n, d), d.get("key"), str(d.get("home") or "").casefold(), d.get("undoes"))
+                for n, d in enumerate(lines) if d.get("act") == "overturned"]
+        lines = [d for n, d in enumerate(lines)
+                 if not any(o[0] > at(n, d) and o[1] == d.get("key") and o[2] == str(d.get("home") or "").casefold()
+                            and o[3] == d.get("act") for o in over)]
+    if projects:
+        want = {norm_project(rr, p) for p in projects}
+        lines = [d for d in lines if want & {norm_project(rr, x) for x in str(d.get("project") or "").split(",")}]
+    return lines
+
+
 def cmd_cleared(args, rr) -> int:
     """`cleared` (p71-4): Cleared for you's closing lines whose ts falls in [since, until], one JSON line (the module
     docstring)."""
-    def when(v, flag):
-        try:
-            t = datetime.fromisoformat(v.strip().replace("Z", "+00:00"))
-        except ValueError:
-            die(f"{flag} {v}: not an ISO time")
-        return t if t.tzinfo else t.astimezone()
-    since = when(args.since, "--since")
-    until = when(args.until, "--until") if args.until else None
-    rec = load_module("run_record", RUN_RECORD_SRC, RUN_RECORD_NAMES, "skills/_shared/scripts/run_record.py")
+    since = iso_of(args.since, "--since")
+    until = iso_of(args.until, "--until") if args.until else None
     try:
-        lines = rec.read_cleared(since=since, until=until)
+        lines = cleared_lines(rr, since, until, [args.project] if args.project else ())
     except OSError as e:
         die(f"Cleared for you cannot be read: {e}")
-    if args.project:
-        want = norm_project(rr, args.project)
-        lines = [d for d in lines if want in {norm_project(rr, x) for x in str(d.get("project") or "").split(",")}]
     print(json.dumps({"since": args.since, "until": args.until, "lines": lines}, ensure_ascii=False))
+    return 0
+
+
+# ---- an orient's stop cards (p71-5, ADR 0090 § p71-5; orient § 3.7): `stop-cards` and `stops-seen` -------------------
+
+# The sources a repair beside the session takes (repair § 3's rows): a `repair` land on any other card, or on a card
+# whose rollout is not live, goes to the reshuffle (a take-out, a left-out row) or is only reported.
+REPAIR_SOURCES = ("gate", "set-aside", "hold", "hand-over", "hold-cycle")
+# The lands a skipped card may take: each writes nothing or can be undone (ADR 0090 § p71-5, Decided for you 4).
+SKIP_LANDS = ("none", "defer", "hand-back", "steer", "reshuffle")
+# AskUserQuestion's header per source, at most 12 characters.
+STOP_HEADERS = {"gate": "Sign-off", "set-aside": "Set aside", "hold": "Hold", "hand-over": "Hand-over",
+                "hold-cycle": "Hold cycle", "take-out": "Taken out", "left-out": "Left out", "felt-check": "Felt check",
+                "merge-setting": "Setting"}
+# Each card's options, kind by kind: (label, description, land, asks his words). Orient § 3.7 lands each: approve-gates,
+# defer, hand-back and felt-check through their writers, restore and dismiss through merge-settings.py, repair through
+# /thread:repair with his words, reshuffle through § 5, steer through § 6; none and report write nothing.
+NEEDS_CHANGE = ("Needs a change", "Say what should change: /thread:repair takes your words to its rollout.", "repair",
+                True)
+LEAVE_IT = ("Leave it", "Leaves it as it is. Nothing is written.", "none", False)
+WORDS_RESHUFFLE = ("In my words", "Say what to do with it: the reshuffle carries your words.", "reshuffle", True)
+WORDS_REPORT = ("In my words", "Say anything else: your words are reported, and nothing is written.", "report", True)
+STOP_CARDS = {
+    "gate": (("Sign off", "Signs its gated inputs, printed above, so its rollout can build it.", "approve-gates", False),
+             ("Hold", "Leaves it waiting for your sign-off. Nothing is written.", "none", False),
+             ("Decline (defer it)", "Signs nothing, and takes it and what depends on it out of its rollout for a later "
+                                    "one.", "defer", False),
+             NEEDS_CHANGE),
+    "set-aside": (("Leave it set aside", "Leaves it stopped as it is. Nothing is written.", "none", False),
+                  ("Hand it back", "Hands it back to its rollout, which builds it again from where it stopped.",
+                   "hand-back", False),
+                  ("Defer it", "Takes it and what depends on it out of its rollout for a later one.", "defer", False),
+                  NEEDS_CHANGE),
+    "hold": (LEAVE_IT, NEEDS_CHANGE),
+    "hand-over": (LEAVE_IT, NEEDS_CHANGE),
+    "hold-cycle": (LEAVE_IT, NEEDS_CHANGE),
+    "take-out": (("Run it again", "The next rollout takes it as it is written.", "reshuffle", False),
+                 ("Rewrite it", "The reshuffle rewrites it before any rollout runs it again.", "reshuffle", False),
+                 ("Park it", "Parks it, out of your open work until you pick it up.", "reshuffle", False),
+                 ("Drop it", "Drops it for good, your Note or the proposal its reason.", "reshuffle", False),
+                 ("Leave it for now", "Leaves it waiting for a ruling. Nothing is written.", "none", False),
+                 WORDS_RESHUFFLE),
+    ("left-out", "sign-in"): (("Leave it for after you sign in", "Leaves it out until you have signed in. Nothing is "
+                                                                 "written.", "none", False),
+                              ("Signed in", "You have signed in: the steer schedules it again.", "steer", False),
+                              WORDS_RESHUFFLE),
+    "left-out": (("Leave it", "Leaves it out of its chain for now. Nothing is written.", "none", False),
+                 ("Schedule it", "The steer schedules it again.", "steer", False),
+                 WORDS_RESHUFFLE),
+    "felt-check": (("Leave it open", "Leaves the check open for later. Nothing is written.", "none", False),
+                   ("Passed", "Say what you saw: it records the check as passed.", "felt-passed", True),
+                   ("Failed", "Say what went wrong: it records the check as failed and files a fix.", "felt-failed",
+                    True),
+                   WORDS_REPORT),
+    "merge-setting": (("Leave it", "Leaves the changed setting as it is, still listed. Nothing is written.", "none",
+                       False),
+                      ("Restore", "Puts the setting back as it was before the change.", "restore", False),
+                      ("Dismiss (keep the change)", "Keeps the change and stops listing it.", "dismiss", False),
+                      WORDS_REPORT),
+}
+# Hand it back on a set-aside that left a question: only an answer hands it back, so it goes through the repair.
+HAND_BACK_ANSWER = "Say your answer to its question: /thread:repair records it and hands it back."
+# A words option whose repair cannot run (its rollout is not live): where his words go instead.
+REPAIR_ELSEWHERE = {"reshuffle": "Say what should change: the reshuffle carries your words.",
+                    "report": "Say what should change: its rollout is not live, so your words are reported and nothing "
+                              "is written."}
+WORDS_LABELS = ("Needs a change", "In my words")   # the free-words options an ask leaves off (it has Other)
+ASK_MAX = 4   # AskUserQuestion's options a question
+STOP_CLEARED_ACTS = ("rerouted", "waits", "set-aside", "signed", "answered", "parked")   # cleared[]'s acts
+REPAIR_BESIDE_WHY = "left to the repair beside this session"
+ROUND_WHY = "left to orient-all's round"
+SEEN_DAYS = 7   # since's default: now less this many days
+REC_FALLBACK = "the Stops pass's proposal"   # a recommendation's reason when its pick and Goal give none
+
+
+def split_proposal(text):
+    """(pick, {What, Goal, Options}) of a his mark's proposal (reconcile-rollout.py _stops_proposal's `<pick>. What: ….
+    Goal: …. Options: ….`), each part split at its last `. <label>: ` from the right and its trailing `.` dropped; a
+    reason-only proposal is (the reason, {})."""
+    rest, parts = str(text).strip(), {}
+    for label in ("Options", "Goal", "What"):
+        i = rest.rfind(f". {label}: ")
+        if i >= 0:
+            parts[label] = rest[i + len(label) + 4:].strip().rstrip(".").strip()
+            rest = rest[:i]
+    return rest.strip().rstrip(".").strip(), parts
+
+
+def stop_card(rr, tasks_dir, walk, items, now=None):
+    """One stop card (the module docstring's `stop-cards`) over `items`: a task's gate items, his and the system's, or
+    one other item, the first his one deciding its name, why, since and proposal. Its id is the caller's."""
+    first = next((i for i in items if i["owner"] == "his"), items[0])
+    source, kind, task, ro = first["source"], first["kind"], first["task"], first["rollout"]
+    entry = walk.index.get(task.lower()) if task else None
+    if task:
+        name = plain_name(task, entry[1] if entry else None)
+    else:
+        home = walk.index.get(ro.lower()) if ro else None
+        name = rollout_name(rr, ro, home[1] if home else None) if ro else "A stop"
+    live = bool(ro) and rr._live_rollout(tasks_dir, f"[[{ro}]]")
+    extras = serial_extras(rr, tasks_dir, now, first)
+    question = extras["question"] if "question" in extras else (
+        rr.needs_human(entry[1]) or None if source == "set-aside" and entry else None)
+    pick, parts = split_proposal(first["proposal"]) if first["proposal"] else (None, {})
+    opts = []
+    for label, desc, land, words in STOP_CARDS.get((source, kind)) or STOP_CARDS.get(source) or (LEAVE_IT, NEEDS_CHANGE):
+        o = {"label": label, "description": desc, "land": land, "words": words}
+        if label == "Hand it back" and question:
+            o.update(description=HAND_BACK_ANSWER, land="repair", words=True)
+        opts.append(o)
+    rec = None
+    if source != "gate" and pick:
+        head = (pick.split(":", 1)[0] if ":" in pick else pick).strip().rstrip(".").casefold()
+        rec = next((o for o in opts if o["label"].casefold() == head), None)
+        if rec is None:
+            rec = {"label": "As proposed", "description": f"{pick}.", "land": "repair", "words": False}
+        else:
+            opts.remove(rec)
+        opts.insert(0, rec)
+    for o in opts:
+        if o["land"] == "repair" and (source not in REPAIR_SOURCES or not live):
+            o["land"] = "reshuffle" if source in ("take-out", "left-out") else "report"
+            if o["words"]:
+                o["description"] = REPAIR_ELSEWHERE[o["land"]]
+        o["base"] = o["description"]
+    if rec is not None:
+        tail = pick.split(":", 1)[1].strip().rstrip(".").strip() if ":" in pick else ""
+        rec["description"] += f" Recommended: {tail or parts.get('Goal') or REC_FALLBACK}"
+    skip = rec if rec is not None and rec["land"] in SKIP_LANDS else next(o for o in opts if o["land"] == "none")
+    rows = [{"label": "Why", "text": first["why"], "role": "why"},
+            {"label": "Since", "text": first["since"] or "not recorded"}]
+    if pick:
+        rows.append({"label": "Proposal", "text": pick})
+        rows += [{"label": k, "text": parts[k]} for k in ("What", "Goal", "Options") if parts.get(k)]
+    rows += [{"label": "If you skip it", "text": f"{skip['label']}: {skip['base']}"},
+             {"label": "Your Note", "text": NOTE_INVITE}]
+    gate_text = entry[1].section_text(rr.GATE_PENDING_SECTION) if source == "gate" and entry else None
+    more = [{"label": "Text", "text": "\n".join(i["text"] for i in items)}]
+    details = [i["detail"] for i in items if i["detail"]]
+    if details:
+        more.append({"label": "Detail", "text": "\n".join(details)})
+    if ro:
+        more.append({"label": "Rollout", "text": f"[[{ro}]]"})
+    more.append({"label": "Project", "text": first["project"]})
+    if gate_text is not None:
+        more.append({"label": "Gated inputs", "text": gate_text})
+    asked = [o for o in opts if o["label"] not in WORDS_LABELS]
+    asked, cut = asked[:ASK_MAX], asked[ASK_MAX:]
+    if len(asked) < 2:
+        asked += [o for o in opts if o["words"] and o not in asked][:1]
+    q = f"{name}: {first['why']}" + (f" Proposed: {pick}." if pick else "") + (
+        " Its gated inputs are printed above." if source == "gate" else "") + (
+        f" Or say: {', '.join(o['label'] for o in cut)}." if cut else "") + f" {NOTE_INVITE}"
+    stop = {"source": source, "kind": kind, "rollout": ro, "task": task, "live": live,
+            "keys": [stop_key(rr, i["source"], i["text"]) for i in items], "question": question}
+    if "dependants" in extras:
+        stop["dependants"] = extras["dependants"]
+    card = {"id": None, "item": name, "rows": rows}
+    if gate_text is not None:
+        card["gateText"] = gate_text
+    card.update(more=more, options=[{"label": o["label"], "description": o["description"], "land": o["land"],
+                                     **({"asks_words": True} if o["words"] else {})} for o in opts],
+                recommended=rec["label"] if rec is not None else None, skip=skip["label"],
+                action=f"{skip['label']}?", stop=stop,
+                ask={"question": q, "header": STOP_HEADERS.get(source, "Stop"), "multiSelect": False,
+                     "options": [{"label": o["label"], "description": o["description"]} for o in asked]})
+    return card
+
+
+def seen_path():
+    """The orient's seen stamps: $THREAD_ORIENT_SEEN_FILE, else ${XDG_STATE_HOME:-~/.local/state}/thread/orient-seen.json
+    (background_job.py's state_path rule): one file per Mac."""
+    v = os.environ.get("THREAD_ORIENT_SEEN_FILE")
+    if v:
+        return Path(os.path.expanduser(v))
+    base = os.environ.get("XDG_STATE_HOME") or os.path.join(os.path.expanduser("~"), ".local", "state")
+    return Path(base) / "thread" / "orient-seen.json"
+
+
+def read_seen(path, warns):
+    """The seen stamps {normed project: stamp}: a missing file is {}; one that cannot be read, or is not {"v": 1,
+    "projects": {...}}, is {} with one WARN."""
+    try:
+        raw = Path(path).read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    except (OSError, UnicodeDecodeError) as e:
+        warns.append(f"WARN: the seen stamps {path} cannot be read ({e}): none is read")
+        return {}
+    try:
+        d = json.loads(raw)
+    except ValueError:
+        d = None
+    if not isinstance(d, dict) or d.get("v") != 1 or not isinstance(d.get("projects"), dict):
+        warns.append(f"WARN: the seen stamps {path} are not {{\"v\": 1, \"projects\": {{...}}}}: none is read")
+        return {}
+    return {str(k): v for k, v in d["projects"].items() if isinstance(v, str)}
+
+
+def cmd_stops_seen(args, rr) -> int:
+    """`stops-seen` (p71-5): stamp a project's last default orient, keeping the later stamp (the module docstring)."""
+    at = iso_of(args.at, "--at")
+    project = norm_project(rr, args.project)
+    if not project:
+        die(f"--project {args.project}: names no project")
+    path, warns = seen_path(), []
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path.with_name(path.name + ".lock"), "a") as lock:   # racing orients keep each project's stamp
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            stamps = read_seen(path, warns)
+            old = rr._parse_ts(stamps.get(project)) if stamps.get(project) else None
+            if old is None or at > old:
+                stamps[project] = stamp_z(rr, at)
+                fd, tmp = tempfile.mkstemp(prefix=f".{path.name}-", dir=str(path.parent))
+                try:
+                    with os.fdopen(fd, "w", encoding="utf-8") as f:
+                        f.write(json.dumps({"v": 1, "projects": stamps}, ensure_ascii=False) + "\n")
+                    os.replace(tmp, path)
+                except BaseException:
+                    try:
+                        os.unlink(tmp)
+                    except OSError:
+                        pass
+                    raise
+    except OSError as e:
+        die(f"the seen stamps {path} cannot be written: {e}")
+    for w in warns:
+        print(w, file=sys.stderr)
+    print(json.dumps({"project": project, "seen": stamps[project]}, ensure_ascii=False))
+    return 0
+
+
+def cmd_stop_cards(args, rr) -> int:
+    """`stop-cards` (p71-5): his stops of the named projects as cards, and their Cleared for you lines since the
+    project's last default orient, one JSON line (the module docstring)."""
+    tasks_dir = Path(os.path.expanduser(args.tasks_dir))
+    if not tasks_dir.is_dir():
+        die(f"tasks dir {tasks_dir} not found")
+    now = now_of(args)
+    since_flag = iso_of(args.since, "--since") if args.since else None
+    projects, warns = args.project or [], []
+    wants = {norm_project(rr, p) for p in projects}
+    items, walk = needs_reading(rr, tasks_dir, now, args.gh_bin, warns)
+
+    def ours(i):
+        return not wants or bool(wants & {norm_project(rr, x) for x in str(i["project"] or "").split(",")})
+
+    groups = {}
+    for n, i in enumerate(items):
+        k = ("gate", (i["rollout"] or "").casefold(), i["task"].casefold()) if i["source"] == "gate" and i["task"] \
+            else ("one", n)
+        groups.setdefault(k, []).append(i)
+    beside = {(rr._wikilink_slug(rr._scalar(v)) or "").casefold() for v in args.left_to_repair or ()}
+    cards, left = [], []
+    for g in groups.values():
+        if not any(i["owner"] == "his" and ours(i) for i in g):
+            continue
+        card = stop_card(rr, tasks_dir, walk, g, now)
+        s = card["stop"]
+        why = REPAIR_BESIDE_WHY if (s["rollout"] or "").casefold() in beside and s["source"] in \
+            REPAIR_SOURCES + ("merge-setting",) else ROUND_WHY if args.no_gates and s["source"] == "gate" else None
+        if why:
+            left.append({"rollout": s["rollout"], "task": s["task"], "source": s["source"], "why": why})
+        else:
+            cards.append(card)
+    for n, card in enumerate(cards, 1):
+        card["id"] = f"s{n}"
+    seen = read_seen(seen_path(), warns).get(norm_project(rr, projects[0])) if projects and since_flag is None \
+        else None
+    seen_at = rr._parse_ts(seen) if seen else None
+    if seen and seen_at is None:
+        warns.append(f"WARN: the seen stamp {seen} of {projects[0]} is no time: since reads now less {SEEN_DAYS} days")
+    since, frm = (since_flag, "flag") if since_flag is not None else (seen_at, "seen") if seen_at is not None else (
+        now - timedelta(days=SEEN_DAYS), "default")
+    cleared, left_count = [], 0
+    if projects:
+        try:
+            raw = cleared_lines(rr, since, now, projects, undone=True)
+        except OSError as e:
+            warns.append(f"WARN: Cleared for you cannot be read ({e}): no line is listed")
+            raw = []
+        left_count = sum(d.get("act") == "left" for d in raw)
+        shown = sorted(((n, d) for n, d in enumerate(raw) if d.get("act") in STOP_CLEARED_ACTS),
+                       key=lambda e: (line_at(e[1]), e[0]))
+        cleared = [{"n": n, "ts": d.get("ts"), "act": d.get("act"), "did": d.get("did"), "undo": d.get("undo"),
+                    "task": d.get("stopTask") or d.get("home"), "rollout": d.get("stopRollout")}
+                   for n, (_i, d) in enumerate(shown, 1)]
+    warns = list(dict.fromkeys(warns))
+    for w in warns:
+        print(w, file=sys.stderr)
+    print(json.dumps({"projects": projects, "since": stamp_z(rr, since), "sinceFrom": frm, "until": stamp_z(rr, now),
+                      "cards": cards, "leftOut": left, "cleared": cleared, "leftCount": left_count,
+                      "count": len(cards), "warns": warns}, ensure_ascii=False))
     return 0
 
 
@@ -5046,6 +5423,21 @@ def main() -> int:
     cf.add_argument("--since", required=True, help="the window's start (an ISO time)")
     cf.add_argument("--until", default=None, help="the window's end (an ISO time; default none)")
     cf.add_argument("--project", default=None, help="only the acts on this project's stops")
+    sc = sub.add_parser("stop-cards", help="an orient's stop cards (p71-5): his stops of a project, and Cleared for you "
+                                           "since its last default orient, one JSON line")
+    sc.add_argument("--project", action="append", default=None,
+                    help="a project whose his stops are carded (repeatable; none: every project, and no cleared[])")
+    sc.add_argument("--left-to-repair", dest="left_to_repair", action="append", default=None,
+                    help="a rollout a repair beside this session takes (repeatable): its stops are left out")
+    sc.add_argument("--no-gates", dest="no_gates", action="store_true",
+                    help="leave every sign-off to orient-all's round (a small project's orient)")
+    sc.add_argument("--since", default=None, help="cleared[]'s start (ISO; default the project's seen stamp, else 7 days)")
+    sc.add_argument("--now", default=None, help="the clock for the needs-you reading, and cleared[]'s end (ISO)")
+    sc.add_argument("--gh-bin", default="gh", help="the gh executable needs-you reads through (tests stub it)")
+    sc.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help="task-note dir (default: the vault's Work/Tasks)")
+    ss = sub.add_parser("stops-seen", help="stamp a project's last default orient (p71-5), keeping the later stamp")
+    ss.add_argument("--project", required=True, help="the orient's project (a name or [[wikilink]])")
+    ss.add_argument("--at", required=True, help="the stamp: the stop-cards read's until (an ISO time)")
     sp = sub.add_parser("spend-ahead", help="the month line ahead of a run (p60-3): one JSON line, read-only")
     sp.add_argument("--rank", required=True, help="the Pre-flight's rank.json (each task's grade and its gates)")
     sp.add_argument("--tasks", required=True, help="comma-separated task slugs: the queue the round leaves, less kept")
@@ -5066,14 +5458,14 @@ def main() -> int:
         if args.after_none and (args.shape == "serial" or args.resume is not None):
             die("--after-none is the parallel schedule's second read (step 6, p65-3): no --shape serial, no --resume")
     rr = load_rr()
-    # Every verb here writes no note (but check --surface-wait's marker, no note), so one walk of the tasks dir serves
-    # the whole process (p41-2): each serial note's _scan, leg.py's Chain (sharing this rr) and this script's own reads
-    # share it, and nothing outlives the process.
+    # Every verb here writes no note (but check --surface-wait's marker and stops-seen's seen stamp, neither a note), so
+    # one walk of the tasks dir serves the whole process (p41-2): each serial note's _scan, leg.py's Chain (sharing this
+    # rr) and this script's own reads share it, and nothing outlives the process.
     rr._share_walks()
     verbs = {"running": cmd_running, "check": cmd_check, "pickups": cmd_pickups, "unstarted": cmd_unstarted,
              "hold": cmd_hold, "clone": cmd_clone, "branches": cmd_branches, "waiting": cmd_waiting,
              "awaited": cmd_awaited, "needs-you": cmd_needs_you, "spend-ahead": cmd_spend_ahead, "stops": cmd_stops,
-             "cleared": cmd_cleared}
+             "cleared": cmd_cleared, "stop-cards": cmd_stop_cards, "stops-seen": cmd_stops_seen}
     return verbs[args.cmd](args, rr)
 
 

@@ -490,3 +490,75 @@ in his name.
    Restoring `integrating:` and the old `ready:` was rejected: it would leave a Run-record `ready` line, read by
    score.py's `readies` and the Time-lost ledger's ROW_LINES, with no lane after it. He can overturn this to have
    `--unsign` restore it.
+
+## p71-5: an orient puts its project's stops to him
+
+Date: 2026-12-16. Built by `thread-skill-p71-5-an-orient-puts-its-projects-stops-to-him`, the last of Chorus ADR
+0131's needs-you work: p71-3 says whose each stop is, p71-4 clears the system's, and this puts his to him at the one
+place he already sits for a project, its default orient, with what the pass cleared for him since he last looked.
+
+**d1. One script builds the cards.** `unfinished-rollout.py stop-cards [--project <name>]… [--left-to-repair
+<rollout>]… [--no-gates]` reads the needs-you list (needs_reading, its one copy), keeps the items whose owner is `his`
+on the named projects, and prints each as a card in Board form and in AskUserQuestion's form (`ask`), so orient § 3.7
+passes them as printed and frames nothing by hand. A gate card covers a task and holds all its gate items, his and the
+system's: one sign-off signs the whole `## Gated inputs (awaiting sign-off)` section, so the card shows it whole
+(`gateText`). The options are STOP_CARDS', kind by kind: a gate's Sign off, Hold, Decline (defer it) and Needs a
+change; a set-aside's Leave it set aside, Hand it back, Defer it and Needs a change; a hold's, hand-over's and hold
+cycle's Leave it and Needs a change; a take-out's Run it again, Rewrite it, Park it, Drop it, Leave it for now and In my
+words; a left-out row's Leave it (for after you sign in, on a sign-in row), Schedule it (Signed in) and In my words; a
+Felt check's Leave it open, Passed, Failed and In my words; a merge setting's Leave it, Restore, Dismiss (keep the
+change) and In my words. Each option names the writer that lands it (`land`). This is the stop cards' row of
+`skills/_shared/asking.md` § 6, held here because that file is at its 90-line cap: plain words (the plain name and the
+why p71-3 wrote), the goal and the gains and costs (the Stops pass's proposal, split into What, Goal and Options), a
+pick only as below, and the Note last on every card and question.
+
+**d2. The pick, and the skip.** A his mark's proposal opens with an option's label (stops.md rule 5): that option moves
+first and is recommended, its description ending ` Recommended: <why>`; a pick no option opens is a first `As proposed`
+option. A card with no proposal recommends nothing. Every card ends with the Note (NOTE_INVITE), and a card with no
+Needs a change ends with In my words, which asks his words. A skipped card lands its `skip`: the recommended option when
+its land can be undone or writes nothing (none, defer, hand-back, steer, reshuffle), else the card's do-nothing option,
+and `action` reads it as the review Board's question. On the Stage the stop cards lead § 3.6's `choice` Board, `Your
+stops and ideas`, or with no ideas form a `review` Board, `Your stops`; off it each `ask` goes to AskUserQuestion, four
+a call.
+
+**d3. The seen stamp, per Mac.** `stops-seen --project <name> --at <until>` stamps the project's last default orient in
+`orient-seen.json` under the state dir, keeping the later stamp, after his answers land; a stopped or unanswered ask
+writes none. `stop-cards`' `cleared[]` reads Cleared for you from that stamp (else seven days) to now, the project's
+closing lines by their own `ts`, less any line a later `overturned` undoes, so § 3's **Cleared for you** shows what the
+pass did since he last looked, each with its undo, and `undo <n>` runs it by repair § 3.
+
+**d4. Landing.** Each answer lands through the needs-you writers: `approve-gates`, `defer` and `hand-back` from the
+rollout's engine root (`engine-snapshot.py resolve`, ADR 0043), `felt-check` and the merge-setting restore or dismiss as
+their items name them, and a `repair` on his words through `/thread:repair`, only on a live rollout's gate, set-aside,
+hold, hand-over or hold cycle, which repair § 3 can take. A take-out or left-out ruling goes to the reshuffle (§ 5,
+reshuffle R1's **His stop rulings**) or the steer (§ 6), never to a repair; any other words are reported.
+
+**d5. orient-all reads the same list.** § 2 runs `needs-you` once into the pass's directory, and `rounds` and `plan`
+take it as `--needs-you`: a rollout's pending sign-offs are the list's gate items, his and the system's, in place of the
+scan summary's. Both owners stay: orient § 3.7 puts only his, and orient-all's round asks every pending sign-off,
+his and the system's, as before. A rollout the list could not read keeps the scan's, and a rollout the list read with no gate has none,
+so its sign-off pause reinstates.
+
+**d6. One owner per stop per pass.** A repair orient-all starts beside an orient owns that rollout's stops: its orient
+line opens REPAIR_BESIDE (REPAIR_LINE, or the amended SIGN_OFF_LINE naming the gates), and the orient passes
+`--left-to-repair <rollout>`. A small project's orient leaves its gates to the pass's own round: PICK_LINE_SMALL holds
+ROUND_CLAUSE, and the orient passes `--no-gates`. Each card left so is named in `leftOut[]`.
+
+**d7. Only a default run.** § 3.7 runs on a default project orient, a child orient included; Look only, Steer only, a
+dry run, an area or scoped target and `--backlog` put no card and write no stamp.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. A gate card has no pick and a skipped one holds, though the brief asked for the proposal first: a sign-off is his
+   explicit act (ADR 0008), and asking.md § 6 gives a sign-off no pick.
+2. A stop his by rule 1 or rule 2 carries no Stops pass proposal, so its card recommends nothing and its skip does
+   nothing.
+3. orient-all keeps the system's gates in its round: the Stops pass signs what it can, and what it leaves is still
+   asked there.
+4. A skip lands only none, defer, hand-back, steer or reshuffle. A repair has no undo, so a card whose pick goes to
+   repair holds on a skip.
+5. The seen stamp is per Mac, like Cleared for you: one Mac runs the orients.
+6. `As proposed` goes through repair on a live rollout's stop, and through the reshuffle otherwise.
+7. A take-out ruling lands at the reshuffle's gate, so it is shown in R4's table before any write.
+8. `undo <n>` runs in the orient session that showed the line.
+9. Steer only shows the stops and how many wait, and puts no card.
