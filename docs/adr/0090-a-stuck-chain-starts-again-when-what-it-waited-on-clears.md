@@ -270,9 +270,9 @@ A miss reads `system`, so a pass may sign the gate; a false hit reads `his`. The
 a plain name (the note body's first `# ` heading outside fenced blocks, cut to 80 characters on a word, else the slug
 with each `-` a space), a rollout name (`the <project> rollout of <date>`), a tool name (a preflight namespace
 `[mcp__][claude_ai_]<name>[__]`, else `a tool it needs`), an integer, or a clause from a fixed table. No part of a gate
-text, a reason, a left-out entry, an act or a detail is copied in: those stay in `text` and `detail`, so a path, a flag
-or a sha never reaches the sentence. The price is a plainer sentence than the reason; p71-4's `proposal` carries the
-full framing for his stops.
+text, a reason, a left-out entry, an act or a detail is copied in: those stay in `text` and `detail`. A plain name is
+the note's heading as written, so a heading that holds a path keeps it in the sentence (the vault held one on 16 Dec).
+The price is a plainer sentence than the reason; p71-4's `proposal` carries the full framing for his stops.
 
 | Key | Sentence |
 |---|---|
@@ -337,19 +337,23 @@ as a `system` stop. An equal stamp, an unparseable one, or a null `since` keeps 
 a gate with no standing line that clears and comes back with the same text keeps an old mark, which p71-4 should know.
 On this base no production writer makes a mark; p71-4 writes it and documents the section with its writer.
 
-**d6. The Waiting list says whose stop holds a row.** A passed-over row (`held_by` set) gains `held_on` (`him` |
-`system`) and `held_since`, directly after `held_by`; a row with `held_by` null carries neither. Each holder H gives
-stops to a pool by the first rule that fits:
+**d6. The Waiting list says whose stop holds a row.** A passed-over row (`held_by` set) gains `held_since` and
+`held_on` (`him` | `system`), in that order, directly after `held_by`; a row with `held_by` null carries neither. Each
+holder H gives stops to a pool by the first rule that fits:
 1. H is working (a Leg session, or running Rollout tasks): none. That hold ends when the work lands, and a stop of H's
    that still stands is read then.
 2. H is a serial chain whose hold reads: the place H's own line names (`holds `<token>``), the rows of H whose `holds`
    list it, and each row of H one of those waits on (`hold.waits`); their gates and set-asides, and the standing
-   named-wait line of each such row `waits` still names (read as the system's). So a his row that holds nothing (the 15
-   Dec preflight case: never begun, so it holds no work after p71-2) never reaches `held_on`.
+   named-wait line of each such row `waits` still names (read as the system's). So, for a listed chain on an engine
+   from p71-2 on, a his row that holds nothing (the 15 Dec preflight case: never begun, so it holds no work after
+   p71-2) never reaches `held_on`. A listed chain on an engine snapshot from before p71-2 reads each row of H by its
+   whole cell (the § p71-2 legacy reader), so for it a row holds the place when its `holds` or its whole cell lists
+   it: the hold and its cause are read by one rule, and the 15 Dec case reads `him`, since its sign-in's line.
 3. H is a parallel rollout: its merge holds and its hand-over item. Never its gates or set-asides: by `parallel_hold` a
-   rollout whose remaining work is all set aside releases its Project root, so those stops never keep that hold.
+   rollout whose remaining work is all set aside releases its Project root, so those stops never keep that hold, and
+   the pass reads none of them (no standing read, no `lead-integrate.py`, no git for a bare-number `pr:`).
 4. Anything else: none (an unreadable chain, a line that names no token, or a token no row holds: a checkout's turn, an
-   open Leg's write set, the whole cell a chain on an engine from before p71-2 reads).
+   open Leg's write set).
 
 `held_on` is `him` when any pooled stop is his, else `system`; `held_since` is the earliest readable `since` of the
 stops that decide it (the his ones when `him`, else all). The stops are `needs-you`'s own pass, run once and only when

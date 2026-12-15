@@ -571,7 +571,10 @@ Exit 0 (no lines when nothing is awaited), or 2 (no stdout, one `unfinished-roll
 for the Chorus Stage and a terminal alike. It runs in one process, never a child per chain (begin's per-chain surface
 re-check, a child each, is what timed out under the 2026-11-06 start-up herd): one walk of the tasks dir (p41-2), one
 leg.py read per serial note (chain_read_of), and begin's re-check run in-process per listed chain (serial_resume_hits, the
-one copy `check --resume` runs too). It writes nothing and runs git only as the re-check does. --now (an ISO time; a
+one copy `check --resume` runs too). It writes nothing and runs git only as the re-check does, and as its held-on read
+(below) does: rollout-settings.py's resolve, loaded in-process for a serial spend gate's standing read, reads a Project
+root's origin (one `git remote get-url origin`) when the rollout names one and rollouts.toml holds a repo table; that
+read also loads gated_inputs.py, never lead-integrate.py. --now (an ISO time; a
 naive one reads local) is the clock for the Capacity, Away and lease reads and for each chain's read (chain_read_of's
 ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); default the clock's now.
 - On the list: each root-level serial note neither done nor dropped (one whose rows are all merged too: serial_notes
@@ -622,15 +625,19 @@ ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); defau
      HELD_TOKEN_RE), the rows of H whose `holds` list it (both sides through parse_token), and, followed with a seen
      set, each row of H one of those waits on (hold_of's `waits`); then their `gate` and `set-aside` items, and the
      standing named-wait line (`set aside [[row]] (open)`, by the serial standing rule below, read as the system's) of
-     each such row `waits` still names. A row of H that holds nothing (a never-begun set-aside) never reaches it.
+     each such row `waits` still names. A row of H that holds nothing (a never-begun set-aside) never reaches it,
+     unless the listed chain runs an engine snapshot from before p71-2 (legacy_engine with ASIDE_HOLD_PROBE, as
+     serial_resume_hits' old_cells): that chain reads each row of H by its whole cell, so a row holds the place when its
+     `holds` or its whole cell (hold_of's `surfaces`) lists it, and the hold and its stops are read by one rule.
   3. H is a parallel rollout: its merge holds and its hand-over item. Never its gates or set-asides: a rollout whose
      remaining work is all set aside releases its Project root (parallel_hold's `nothing can start` halt, or a
-     sign-off pause), so those stops never keep that hold.
+     sign-off pause), so those stops never keep that hold, and the pass reads none of them.
   4. Anything else: none (an unreadable chain, a line that names no token, or a token no row holds: a checkout's turn,
-     an open Leg's write set, or the whole cell a chain on an engine from before p71-2 reads).
+     or an open Leg's write set).
   The stops are `needs-you`'s own (rollout_items, then apply_marks), read once and only when some holder of a
-  passed-over row is not working, with no gh: `waiting` reads no `hold_until` stop, so a mark on one never reaches
-  it. `held_on` is `him` when any pooled stop is his, else `system`; `held_since` the earliest readable since of the
+  passed-over row is not working, with no gh and no gate or set-aside of a parallel rollout (rollout_needs' `held`):
+  `waiting` reads no `hold_until` stop, so a mark on one never reaches it, and never loads lead-integrate.py. `held_on`
+  is `him` when any pooled stop is his, else `system`; `held_since` the earliest readable since of the
   stops that decide it (the his ones when `him`, else every pooled stop and line), else null. It errs toward
   `system`, never toward `him`: a his stop left out here is still an item, counted under `his`, on `needs-you`. A
   read that raises (a loader's exit included) leaves both keys off every row, with one `WARN: the held-on read failed
@@ -3726,10 +3733,11 @@ def needs_you_item(kind, source, rollout, project, task, text, act, detail=None,
 MERGE_HOLD_ACT = "go ahead or decline the merge"
 
 
-def rollout_needs(rr, gh_bin, tasks_dir, path, note, now, standing, memo, warns):
+def rollout_needs(rr, gh_bin, tasks_dir, path, note, now, standing, memo, warns, held=False):
     """One live rollout's needs-you items: its gates, its set-asides only a person moves on, and its holds that wait on
     him (the module docstring's `needs-you`), each with its owner, since and why. `gh_bin` None reads no `hold_until`
-    (no gh call: `waiting`'s held-on read)."""
+    (no gh call), and `held` no gate or set-aside of a parallel rollout (no standing read, no lead-integrate.py, no git
+    for a bare-number `pr:`): both are `waiting`'s held-on read, whose pool never takes those stops (its rule 3)."""
     try:
         linked, _index = rr._scan(path, tasks_dir)
     except OSError as e:
@@ -3747,7 +3755,7 @@ def rollout_needs(rr, gh_bin, tasks_dir, path, note, now, standing, memo, warns)
         return project_label(rr, t) if t.get_list("projects") else label
 
     takes_out = None   # rr._engine_reads_take_out, read once a parallel set-aside needs its Human fix
-    for tp, t in sorted(linked, key=lambda e: e[0].stem.lower()):
+    for tp, t in [] if held and not serial else sorted(linked, key=lambda e: e[0].stem.lower()):
         state, at = rr._queue_state(t)
         if state != "set-aside":
             continue
@@ -3837,12 +3845,12 @@ def rollout_needs(rr, gh_bin, tasks_dir, path, note, now, standing, memo, warns)
     return out
 
 
-def rollout_items(rr, tasks_dir, live, now, gh_bin, warns):
+def rollout_items(rr, tasks_dir, live, now, gh_bin, warns, held=False):
     """Every live rollout's items (rollout_needs), the rollouts in case-folded slug order, through one StandingRead and
-    one gh memo: `needs-you`'s first part, and the pass `waiting`'s held-on read pools from."""
+    one gh memo: `needs-you`'s first part, and (`held`, no gh) the pass `waiting`'s held-on read pools from."""
     standing, memo, items = StandingRead(rr, tasks_dir, now), {}, []
     for path, note in sorted(live, key=lambda e: e[0].stem.lower()):
-        items += rollout_needs(rr, gh_bin, tasks_dir, path, note, now, standing, memo, warns)
+        items += rollout_needs(rr, gh_bin, tasks_dir, path, note, now, standing, memo, warns, held)
     return items
 
 
@@ -3878,24 +3886,29 @@ def held_reading(rr, tasks_dir, now, holders, serials, legs, tasks, live):
     """`waiting`'s held-on read (the module docstring's `waiting` *Held*): {case-folded slug of each passed-over row:
     (held_on, held_since)}. Each holder H in a row's `holders` (listed_chains') gives stops to a pool by the first rule
     that fits: H working (in `legs` or `tasks`) gives none; a serial chain whose hold reads gives the stops of the rows
-    that hold the place its line names (serial_pool); a parallel rollout gives its merge holds and its hand-over item;
-    anything else none. The stops are the needs-you pass's own (rollout_items with no gh, marks applied), run once and
-    only when some holder is not working; its WARNs are dropped (`needs-you` prints them). held_on_of reads the pool."""
+    that hold the place its line names (serial_pool, by the rule the listed chain reads its holders by: the whole cell
+    for one on an engine from before p71-2, legacy_engine with ASIDE_HOLD_PROBE); a parallel rollout gives its merge
+    holds and its hand-over item; anything else none. The stops are the needs-you pass's own (rollout_items with no gh
+    and `held`, so no parallel gate or set-aside is read; marks applied), run once and only when some holder is not
+    working; its WARNs are dropped (`needs-you` prints them). held_on_of reads the pool."""
     working = {x.casefold() for x in legs} | {x.casefold() for x in tasks}
-    passed = [(slug, held) for _k, slug, held, *_rest in holders if held]
-    out = {slug.casefold(): ("system", None) for slug, _held in passed}
-    if all(h.casefold() in working for _slug, held in passed for h in held):
+    # each passed-over row's holders, and whether it reads them by the rule before p71-2 (chain_hold's engineStamp)
+    passed = [(slug, held, legacy_engine(rr._scalar(chain.note.get("engine_snapshot")) or None, ASIDE_HOLD_PROBE,
+                                         "p71-2") is not None)
+              for _k, slug, held, _restart, _ctx, chain in holders if held]
+    out = {slug.casefold(): ("system", None) for slug, _held, _old in passed}
+    if all(h.casefold() in working for _slug, held, _old in passed for h in held):
         return out
-    items = apply_marks(rr, rollout_items(rr, tasks_dir, live, now, None, []), rr._walk_of(tasks_dir).index)
+    items = apply_marks(rr, rollout_items(rr, tasks_dir, live, now, None, [], held=True), rr._walk_of(tasks_dir).index)
     by_serial = {x["slug"].casefold(): x for x in serials}
-    for slug, held in passed:
+    for slug, held, old in passed:
         pool = []
         for h, line in held.items():
             k = h.casefold()
             if k in working:
                 continue
             if k in by_serial:
-                pool += serial_pool(rr, tasks_dir, now, by_serial[k], line, items)
+                pool += serial_pool(rr, tasks_dir, now, by_serial[k], line, items, old)
                 continue
             pool += [(i["owner"], i["since"]) for i in items if (i["rollout"] or "").casefold() == k and
                      (i["source"] == "hand-over" or (i["source"] == "hold" and i["act"] == MERGE_HOLD_ACT))]
@@ -3903,12 +3916,15 @@ def held_reading(rr, tasks_dir, now, holders, serials, legs, tasks, live):
     return out
 
 
-def serial_pool(rr, tasks_dir, now, s, line, items):
+def serial_pool(rr, tasks_dir, now, s, line, items, old=False):
     """A serial holder's pool [(owner, since)] for one passed-over row: the place its `line` names (HELD_TOKEN_RE), the
     rows of `s` (serial_notes' entry) whose `holds` list it (both sides through SC.parse_token), and each row of `s`
     one of those waits on (its `waits`, followed with a seen set); then their `gate` and `set-aside` items, and the
     standing named-wait line (leg_aside: `set aside [[row]] (open)`, read as the system's) of each such row `waits`
-    still names. None for an unreadable chain, a line that names no token, or a token no row holds."""
+    still names. `old` (the listed chain runs an engine from before p71-2, so it reads each row of `s` by its whole
+    cell, serial_waits' old_cells): a row holds the place when its `holds` or its whole cell (`surfaces`) lists it, so
+    a set-aside row that holds nothing now still holds what that reader reads. None for an unreadable chain, a line
+    that names no token, or a token no row holds."""
     m = HELD_TOKEN_RE.match(line)
     if m is None or not s.get("rows"):
         return []
@@ -3918,7 +3934,7 @@ def serial_pool(rr, tasks_dir, now, s, line, items):
         return []
 
     def holds(r):
-        for x in r.get("holds") or ():
+        for x in [*(r.get("holds") or ()), *((r.get("surfaces") or ()) if old else ())]:
             try:
                 if SC.parse_token(x) == tok:
                     return True

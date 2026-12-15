@@ -279,7 +279,7 @@ echo "== W8 the bound"
 ok "$(it s-b1 set-aside why)" "$(it s-b2 set-aside why)" "W8: a reason holding a path, a flag and a sha reads the same why as a plain one"
 ok "$(it s-b1 set-aside text)" "$SA /tmp/x/run.py --force failed at 0123456789ab" "W8: … and its text keeps the reason"
 ok "$(n "[i['why'] for i in d['items'] if '/' in i['why'] or '--' in i['why'] or '[[' in i['why']]")" "[]" \
-  "W8: no why copies a path, a flag or a link"
+  "W8: no why copies a part of a reason, gate text, act or detail: none here holds their paths, flags or links"
 
 echo "== W3's control: the stale mark rewritten after the second line"
 mark s-stale 2026-12-04T06:00+00:00 his set-aside "$SA the copy needs a rewrite" 'same instant'

@@ -246,10 +246,11 @@ SNAP="$TMP/snap"; mkdir -p "$SNAP/skills/_shared/scripts"
 printf '# an engine from before p71-2\n# --surface-wait\ndef leads_back(\n' > "$SNAP/skills/_shared/scripts/unfinished-rollout.py"
 LOG="$B1"$'\n'"$(L 'set aside [[h1]] (blocked): preflight')"$'\n'"$STUCK" COPIES="[\"$R -> $TMP/chains/h8h\"]" \
   mkc h8h "h1~blocked~ext:cms,repo:$R//h8/tokens.md"
+printf '\n## Blocker diagnosis\n\nSet aside by Leg 1 of [[h8h]]: preflight: mcp__claude_ai_Webflow did not answer\n' >> "$T/h1.md"
 XFM="engine_snapshot: \"$SNAP\"" COPIES="[\"$R -> $TMP/chains/h8r\"]" LOG="$B2"$'\n'"$STUCK" mkc h8r "r1~done~repo:$R//h8/tokens.md"
 waiting; ok "$(row h8r)" "h8h" "H8: a chain on a snapshot from before p71-2 still reads the holder's whole cell, as its own begin does"
-ok "$(held h8r)" "('h8h', 'system', None)" \
-  "H8 (p71-3): … no row of the holder holds that place now (its one row never began), so no stop of his holds it"
+ok "$(held h8r)" "('h8h', 'him', '2026-12-01T01:00:00Z')" \
+  "H8 (p71-3): … so its stop is read by that rule too: the never-begun row's preflight sign-in, his, since its line"
 chk h8r --surface "repo:$R//h8/tokens.md"; ok "$out|$rc" "refuse h8h|3" "H8: … and check --resume agrees"
 printf 'byCell\n' >> "$SNAP/skills/_shared/scripts/unfinished-rollout.py"
 waiting; ok "$(row h8r)" "None" "H8: a snapshot that carries the new reading reads it: freed"
