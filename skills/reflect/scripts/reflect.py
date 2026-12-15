@@ -94,7 +94,8 @@ parallel with no note). For each:
   set-aside a Leg log `set aside` line: leg, status (leg.py's), stage (gate for gate-pending, plan, review, wait for a
             named wait's `open`, else block), reasonClass null, setAsideAt `leg`, taskNote, and movedBy: the first
             record act on the task after it (answer-recorded, gate-signed, `gate-signed (standing)` for a standing one,
-            `gate-signed (upkeep)` for Upkeep's, handed-back with its via, or race-decided) before the end of the minute
+            `gate-signed (upkeep)` for Upkeep's, `gate-signed (stops-pass)` and `answer-recorded (stops-pass)` for a
+            Stops pass's (p71-4), handed-back with its via, or race-decided) before the end of the minute
             of the Leg log's next claimed, took or done of it (a Leg-log stamp floors to its minute, so an act in that
             minute came first: serial-score.py's done + 60 s rule); else `unrecorded`, with mover {kind
             (claimed | took | done), at, leg} of that pick-up; null while nothing picked it up by until. A named wait
@@ -2156,8 +2157,10 @@ class Span:
     @staticmethod
     def chain_moved_by(lines, moves, task, at, until):
         """(movedBy, mover) of a chain's set-aside at `at` (ms): the first act on the task in the record after it (its
-        kind, a hand-back with its via; `gate-signed (standing)` for the standing approval's and `gate-signed (upkeep)`
-        for Chorus's Upkeep's, neither of them his), when it comes before the end of the minute of the Leg log's next
+        kind, a hand-back with its via; `gate-signed (standing)` for the standing approval's, `gate-signed (upkeep)`
+        for Chorus's Upkeep's, and `gate-signed (stops-pass)` and `answer-recorded (stops-pass)` for a Stops pass's
+        (p71-4: score.py's stops_answer names its answer), none of them his), when it comes before the end of the
+        minute of the Leg log's next
         claim, take or done of the task (a Leg-log stamp floors to its minute and a record act is ms, so an act in that
         minute came first: legs.md signs a gate, then claims, serial-score.py's done + 60 s rule); `unrecorded` with
         mover {kind, at, leg} when a Leg picked the task up with no act before it; else None."""
@@ -2174,6 +2177,10 @@ class Span:
                 return "gate-signed (standing)", None
             if d["kind"] == "gate-signed" and d.get("by") == "upkeep":
                 return "gate-signed (upkeep)", None
+            if d["kind"] == "gate-signed" and d.get("by") == "stops-pass":
+                return "gate-signed (stops-pass)", None
+            if d["kind"] == "answer-recorded" and SCORE.stops_answer(d):
+                return "answer-recorded (stops-pass)", None
             if d["kind"] == "handed-back":
                 return "handed-back (via %s)" % d.get("via"), None
             return d["kind"], None

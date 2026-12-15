@@ -99,11 +99,15 @@ Headlines (ADR 0037 d1: two, and Lachy settles any trade between them; there is 
   with no act from Lachy between the run's start (the record's first slot-taken, else its first line) and the task's
   first `merged` in the window; an act before --since counts for a task that lands inside it. Read only from the Run
   record events the verbs write (run_record.py's "Human acts"), never from task notes. Acts: `answer-recorded`
-  (answer), `gate-signed` standing=false and not by=upkeep (signOff), `handed-back` via=retry (retry), any merge hold, a
+  (answer), `gate-signed` standing=false and by neither upkeep nor stops-pass (signOff), `handed-back` via=retry
+  (retry), any merge hold, a
   paired `hold-started` hold=merge (mergeHold), and `race-decided` (raceDecided). Not counted (`notCounted`):
   `gate-signed` standing=true (standingApproval: the Standing approval), `gate-signed` by=upkeep (upkeepSignOff, p60-2,
   ADR 0034's 2026-12-04 amendment: Chorus's Upkeep signing for him on his standing word, approve-gates --upkeep-note,
-  counted inside the same window as an act), `handed-back` via=descope and `auto-retry`
+  counted inside the same window as an act), a Stops pass's acts (stopsPass, p71-4, ADR 0090 § p71-4: a `gate-signed`
+  by=stops-pass, and an `answer-recorded` line Cleared for you names, its rollout, task and recordTs that line's;
+  stops_answer reads the ledger whole, once, fail soft, so an unreadable one leaves the answer his act; counted inside
+  the same window as an act), `handed-back` via=descope and `auto-retry`
   (automaticHandBack), a landed task with a race hold and no `race-decided` (raceReverified: the RACE procedure
   opens the hold on every merge-task exit 5, and a green re-verify's mark-done ends it with no decision), and each
   `auto-close` from the run's start to until (automaticClose, p60-1, ADR 0086: the engine closed a task landed work
@@ -395,7 +399,7 @@ partial}, runningTime{hours, excluded[{kind, start, end, hours, why}], excludedH
 (escapes.py's block: count, landed, quality, partial, bySource, reviewDocs, reviewTrees, tasks, sources, ref, excluded),
 throughput, handsOff{rate, landed, handsOff, tasks[{task, acts[{kind, at, detail}]}], byKind{answer, signOff,
 retry, mergeHold, raceDecided}, notCounted{standingApproval, automaticHandBack, raceReverified, automaticClose,
-upkeepSignOff},
+upkeepSignOff, stopsPass},
 baseline}, slots,
 lane, guardrails{throughput{value, runningHours, tasks, allowanceHours, bound, baseline, breached}, tokensPerMerge,
 setAsideRate, conflictRate, quotaStalls, reviewChurn{value | "unknown", bound "<=N%", baseline, breached,
@@ -546,15 +550,46 @@ HOLD_WHY = {"merge": "a merge hold with no Slot open (a --gated or exit-7 hold: 
             "git-env": "a git-env hold with no Slot open (an unacked canary trip: a wait on Lachy)"}
 
 
+_STOPS_ANSWERS = []   # [the answer-recorded lines a Stops pass made], read once per process (stops_answer)
+
+
+def stops_answer(d):
+    """Whether an `answer-recorded` line is a Stops pass's (p71-4): a Cleared for you `answered` line names its rollout
+    and task, and its recordTs is the line's ts as parsed instants. The ledger (run_record.read_cleared) is read whole,
+    once per process, as attributes (CLAUDE.md's review rule), fail soft: one that cannot be read names none, so every
+    answer stays his act."""
+    if not _STOPS_ANSWERS:
+        found = set()
+        try:
+            for line in RR.read_cleared():
+                if line.get("act") == "answered" and isinstance(line.get("recordTs"), str):
+                    try:
+                        found.add((str(line.get("stopRollout") or "").lower(), str(line.get("stopTask") or "").lower(),
+                                   to_ms(line["recordTs"])))
+                    except Exception:  # noqa: BLE001 — an unreadable stamp names nothing
+                        continue
+        except Exception:  # noqa: BLE001 — an unreadable ledger names none (fail soft)
+            found = set()
+        _STOPS_ANSWERS.append(found)
+    try:
+        at = to_ms(d.get("ts"))
+    except Exception:  # noqa: BLE001
+        return False
+    return (str(d.get("rollout") or "").lower(), str(d.get("task") or "").lower(), at) in _STOPS_ANSWERS[0]
+
+
 def human_act(kind, d):
     """(name, detail) when a record line of an ACT_KINDS kind is a human act (the header's Acts), else None. A merge
     hold is paired from its hold lines, so it is no single line's act. hands_off() reads it for the window's landed
-    tasks; reflect.py's span reads it for every task, landed or not."""
+    tasks; reflect.py's span reads it for every task, landed or not. A Stops pass's act (p71-4) is none: a `gate-signed`
+    by=stops-pass, and an `answer-recorded` line Cleared for you names (stops_answer)."""
+    if kind == "answer-recorded" and stops_answer(d):
+        return None
     if kind == "answer-recorded":
         how = [x for x in (d.get("form"), "raise %s" % d["raise"] if d.get("raise") else None,
                            "pr" if d.get("pr") is True else None) if x]
         return "answer", "%s answer%s" % (d.get("answerKind"), " (%s)" % "; ".join(how) if how else "")
-    if kind == "gate-signed" and d.get("standing") is not True and d.get("by") != "upkeep":
+    if kind == "gate-signed" and d.get("standing") is not True and d.get("by") not in ("upkeep", "stops-pass"):
         return "signOff", "%s gate(s) signed off" % d.get("gates")
     if kind == "handed-back" and d.get("via") == "retry":
         return "retry", "handed back with no answer (%s arm)" % d.get("arm")
@@ -1904,7 +1939,7 @@ class Score:
         landed = sorted(first)
         acts = {task: [] for task in landed}
         not_counted = {"standingApproval": 0, "automaticHandBack": 0, "raceReverified": 0, "automaticClose": 0,
-                       "upkeepSignOff": 0}
+                       "upkeepSignOff": 0, "stopsPass": 0}
         decided = set()
 
         def inside(task, t):
@@ -1923,6 +1958,9 @@ class Score:
                 not_counted["standingApproval"] += 1
             elif kind == "gate-signed" and d.get("by") == "upkeep":   # p60-2: Upkeep signing for him, no act
                 not_counted["upkeepSignOff"] += 1
+            elif (kind == "gate-signed" and d.get("by") == "stops-pass") or \
+                    (kind == "answer-recorded" and stops_answer(d)):   # p71-4: a Stops pass's act, never his
+                not_counted["stopsPass"] += 1
             elif kind == "auto-retry" or (kind == "handed-back" and d.get("via") == "descope"):
                 not_counted["automaticHandBack"] += 1
             elif kind == "race-decided":

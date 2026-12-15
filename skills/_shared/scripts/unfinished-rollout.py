@@ -2,7 +2,8 @@
 """unfinished-rollout.py — at most one unfinished parallel rollout per repo and project, each project's in its own
 rollout clone; serial chains ordered by their predicted surfaces (schedule § 0 and § Serial path; ADR 0027, ADR 0030,
 ADR 0040, ADR 0060, ADR 0064, ADR 0067); the estate's one Waiting list of ready chains (ADR 0076); the one list of
-every open needs-you item (p48-1); and the month line ahead of a run (p60-3).
+every open needs-you item (p48-1); the Stops pass's list and its ledger, Cleared for you (p71-4); and the month line
+ahead of a run (p60-3).
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py check [--shape parallel] --repo <path>
         (--project <name> | --tasks <slug,...>) [--regenerate] [--after-none] [--tasks-dir <dir>]
@@ -23,12 +24,17 @@ every open needs-you item (p48-1); and the month line ahead of a run (p60-3).
         [--task <slug>]... [--tasks-dir <dir>]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py needs-you [--now <iso>] [--gh-bin <gh>]
         [--tasks-dir <dir>]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops [--now <iso>] [--gh-bin <gh>]
+        [--tasks-dir <dir>]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py cleared --since <iso> [--until <iso>]
+        [--project <name>]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py spend-ahead --rank <rank.json>
         --tasks <slug,...> [--repo <Project root> | --rollout <slug>] [--now <iso>] [--tasks-dir <dir>]
 
 /thread:schedule § 0 runs the parallel check last, after the remote, landing-register, self-rollout and pushed-base
 checks, and acts on the one line it prints; § Serial path S3 runs the serial check once per chain. Stdlib only,
-python >= 3.9. No network but `needs-you`'s gh read of a `hold_until` PR (below). Git runs only as `git rev-parse
+python >= 3.9. No network but `needs-you`'s (and `stops`') gh read of a `hold_until` PR (below), and `stops`' moving
+reading of a parallel rollout (its --gh-bin). Git runs only as `git rev-parse
 --local-env-vars` (to scrub repo-local env vars such as a hook's GIT_DIR, landing-register.py's rule), `git -C <path>
 remote get-url origin` and, in `check` and `clone`, `git -C <dir> rev-parse --show-toplevel` for the nested-checkout
 rule (below), each Project root's checkout and each serial row's launch-folder checkout; plus one child,
@@ -860,6 +866,67 @@ since an item it holds (a rollout note's, or its left-out row) is not listed eit
 `unfinished-rollout:` line): a missing tasks dir, a --now that is no ISO time, or reconcile-rollout.py (or, once a
 parallel set-aside needs it, lead-integrate.py) unloadable.
 
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops [--now <iso>] [--gh-bin <gh>]
+        [--tasks-dir <dir>]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py cleared --since <iso> [--until <iso>]
+        [--project <name>]
+
+`stops` (p71-4, ADR 0090 § p71-4; CONTEXT.md **Stops pass**; skills/repair/stops.md S1 and S4, and the Stage, which
+starts the pass only while `due` > 0) is the Stops pass's list: read-only, one process, the `needs-you` reading
+(needs_reading, its one copy) at the same --now, --gh-bin and --tasks-dir, never _share_walks'd by a writer that loads it
+(reconcile-rollout.py's recording verbs read the same reading in-process, stops_reading). stdout is one JSON line:
+- `stops[]`: every `system` item (owner rule 4) whose home note home_of finds (the first of its task and its rollout
+  the walk index finds: the note its `## Stops pass` mark sits on, apply_marks' and the recording verbs' one copy; an
+  item with none is not listed, with one WARN), each with its needs-you keys plus `key` (rr._pass_mark_key(source,
+  text)), `home` (that note's slug), `held` and `pausedFor` (held_of, below), `elsewhere` (ELSEWHERE_RE on its text:
+  rule 1's reading), `last` (Cleared for you's newest closing line for (key, home), of any age, or null) and, for a
+  serial set-aside or gate, `dependants` (leg.py's, {slug, state, owner}), `question` (rr.needs_human) and `fingerprint`
+  (rr._block_fingerprint).
+- `broken[]`: each hold.waits entry of `kind: broken` on a queued row of an unfinished serial chain (serial_notes), as
+  {source broken-wait, kind, rollout, project, task, row, on, text, why, key, home, held, pausedFor, last}: its key
+  rr._pass_mark_key("broken-wait", "<row>\\n<on>"), its home the row's note; a row its home's standing `his` mark covers
+  is not listed (broken_rows). A row the pass set aside (leg.py wait-on --broken) reads `blocked`, so it leaves broken[]
+  and is a set-aside stop.
+- `unbuilt[]`: each `kind: task` wait whose `rollout` is null (nothing builds what it waits on), {rollout, row, on,
+  why}: read only, never counted.
+- `owed[]`: each closing line with `then: schedule` whose `thenTasks` still read `status: open` in no live rollout (a
+  rule-1 act leaves its tasks for schedule, which the pass never runs), {key, home, act, at, tasks (those still owed),
+  place}: never counted.
+- `unrecorded[]`: each (key, home) whose newest ledger line is a `began`, {key, home, of, undoes (an `overturned`'s),
+  at, stands}. `stands` is one rule for every act: false exactly when stops-record --finish's post-condition for the
+  began's act holds (reconcile-rollout.py's _stops_post, its one copy: a cut after the writer), true otherwise (a cut
+  before it; a post-condition that will not read stands, failing closed).
+- `due`: the `stops[]` and `broken[]` entries whose `held` is null, plus the `unrecorded[]` rows whose `stands` is
+  false. A stop whose `last` is a `left` counts again once `held` is null, so a refused stop stays due until it is
+  cleared, marked his or held. `held`: the entries whose `held` is set. `warns`: every WARN line, each once (also on
+  stderr).
+The held reading (held_of, its one copy; `stops`, reconcile-rollout.py's helper and sign-ruling --unsign read it), each
+rollout read once per process: {held, pausedFor, pause, reasons}. `pause` is the rollout note's pause kind, first match
+(pause_kind): `catch-up` (rr._catching_up), `hand-over` (rr._handing_over), under a `paused:` stamp `sign-off` (its
+`paused_for: sign-off`), `his` (no `paused_for`) or `other`, then `drain` (`pause_requested` with no `paused:`), else
+null; `pausedFor` its `paused_for`, lower-cased, or null. `reasons`, in order: `paused` (rr._paused), `Leg open` (a
+serial chain whose Leg session the room counts, working_sets' leg_session), `lead working` (a parallel rollout the room
+counts a running task for, its leases read at --now, else one rr.moving_verdict reads `moving` through --gh-bin), and
+`lead unread` (a MovingError, or a chain leg.py cannot read, with one WARN). `held` is the first reason after two
+stop-kind rules: `paused` holds only a `gate`, `set-aside`, `hold` or `broken-wait` stop (a hand-over's own pause is its
+stop), and a `gate` under a `sign-off` pause drops it. Only a stop of a source a rollout's work can hold (`gate`,
+`set-aside`, `hold`, `hand-over`, `hold-cycle`, `broken-wait`) with a rollout is ever held; a left-out or taken-out
+row, a Felt check and a changed-for-you row never are. The pass's own acts read as the lead's: once it signs a gate or
+hands an answer back in a parallel rollout, the task reads `in_progress` (its run route) or `review` (its Integration
+route); `_running_by_rollout` counts the `in_progress` one while its lease lives, and moving_verdict reads the pass's
+own Run-record lines (`gate-signed`, `ready`, `answer-recorded`, `handed-back`) as life signs for 45 minutes, so that
+rollout's other stops read `held: lead working` for the rest of that pass. Under a stamped pause neither part reads.
+A serial chain is not affected.
+The ledger is read whole, as attributes (CLAUDE.md's review rule): `last`, `owed` and `unrecorded` read every line of
+any age; an unreadable cleared.jsonl reads `last: null` everywhere, with one WARN. Exit 0, or 2 (no stdout, one
+`unfinished-rollout:` line): a missing tasks dir, a --now that is no ISO time, or a script unloadable.
+
+`cleared` (p71-4; CONTEXT.md **Cleared for you**) prints Cleared for you's closing lines (run_record.read_cleared, never
+a `began`) whose `ts` falls in [--since, --until] (--until default none), with --project only those whose `project`
+names it (norm_project), as one JSON line {since, until, lines}. Its window is the line's own `ts`, never the stop's
+`since` (p71-5's orient and Chorus's Thursday sitting read it). Read-only. Exit 0, or 2: a --since or --until that is no
+ISO time, or a ledger that cannot be read.
+
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py spend-ahead --rank <rank.json>
         --tasks <slug,...> [--repo <Project root> | --rollout <slug>] [--now <iso>] [--tasks-dir <dir>]
 
@@ -977,14 +1044,18 @@ RR_NAMES = ("Note", "_scan", "_queue_state", "_counts", "_project_root", "_wikil
             # needs-you's changed-for-you rows (p47-16): an older reconcile-rollout.py fails to load, loudly
             "_settings_notes", "_settings_open_rows", "MERGE_SETTINGS_SECTION",
             # needs-you's owner, since and why (p71-3), and a Stops pass's mark
-            "_block_stamp", "_rec_ts", "_utc_z", "_felt_state", "STOPS_PASS_SECTION", "_pass_mark_key", "_pass_marks")
+            "_block_stamp", "_rec_ts", "_utc_z", "_felt_state", "STOPS_PASS_SECTION", "_pass_mark_key", "_pass_marks",
+            # the Stops pass (p71-4): `stops`' held reading (held_of), its serial rows' fingerprint, its stands reading
+            "_block_fingerprint", "moving_verdict", "MovingError", "_paused", "_catching_up", "_stops_post",
+            "PAUSED_FOR_KEY", "SIGN_OFF")
 SC_NAMES = ("parse_token", "fmt_token", "overlaps", "overlap_pairs", "read_surfaces", "norm_origin", "Git", "repo_parts",
             "checkout_of", "checkouts_of", "read_chain_copies", "rank_tokens", "read_estate_rank")
 GI_NAMES = ("sweep", "body_of", "SPEND", "CREDENTIAL", "IRREVERSIBLE")
-RUN_RECORD_NAMES = ("record_path",)
+RUN_RECORD_NAMES = ("record_path", "read_cleared")
 LEG_NAMES = ("Chain", "chain_read", "hold_of", "write_set", "write_rows", "Refuse", "order_key", "first_by", "restart_of",
              "leg_outcome", "leg_session_of", "waiting_listed", "open_leg_lapsed", "leg_weight",
-             "parse_log")   # needs-you's since of a serial set-aside (p71-3)
+             "parse_log",   # needs-you's since of a serial set-aside (p71-3)
+             "dependants")  # `stops`' serial rows (p71-4)
 CLOSED = {"done", "dropped"}
 PICKUP_CAP = 5
 UNLANDED = ("queued", "running", "awaiting-integration", "integrating", "set-aside")  # `branches`: not yet merged
@@ -3128,6 +3199,18 @@ def leg_session(leg, ctx, chain, read, leases) -> bool:
     return True
 
 
+def working_sets(rr, tasks_dir, now, chains):
+    """(leases, index, tasks, legs): what the room counts as working at `now`, its one copy. `tasks` is the Mac-wide
+    running Rollout tasks, {<rollout stem>: n} (rr._running_by_rollout, leases read at `now`, Leg claims never); `legs`
+    the stems of the serial chains in `chains` (serial_reads' [(path, ctx, chain, read)]) whose Leg session holds a
+    place (leg_session). `waiting`'s room reads it, and held_of's `lead working` and `Leg open`."""
+    leases = rr._Leases(now)
+    index = rr._note_index(tasks_dir)
+    tasks = rr._running_by_rollout(tasks_dir, index, leases=leases)
+    legs = [path.stem for path, ctx, chain, read in chains if leg_session(load_leg(rr), ctx, chain, read, leases)]
+    return leases, index, tasks, legs
+
+
 def now_of(args):
     """--now as an aware datetime (a naive one reads local), else the clock's now; exit 2 on no ISO time."""
     if not args.now:
@@ -3329,10 +3412,7 @@ def cmd_waiting(args, rr) -> int:
     capacity = rr._capacity_state(now, quota=False)
     cap = rr._cap_in_force(rr._away_state(now), capacity)
     by = "capacity" if cap.get("by") == "capacity" else "away cap" if cap["away"] else "trickle"
-    leases = rr._Leases(now)
-    index = rr._note_index(tasks_dir)
-    tasks = rr._running_by_rollout(tasks_dir, index, leases=leases)
-    legs = [path.stem for path, ctx, chain, read in chains if leg_session(load_leg(rr), ctx, chain, read, leases)]
+    leases, index, tasks, legs = working_sets(rr, tasks_dir, now, chains)
     running = sum(tasks.values()) + len(legs)
     budget = rr._budget_on(capacity)
     free_w = None
@@ -3854,19 +3934,26 @@ def rollout_items(rr, tasks_dir, live, now, gh_bin, warns, held=False):
     return items
 
 
+def home_of(item, index):
+    """A stop's home (the module docstring's *The mark*): the walk entry (path, Note) of the first of its task and its
+    rollout that the walk `index` finds, else None. apply_marks reads a mark there, and `stops` and the Stops pass's
+    recording verbs (reconcile-rollout.py _stops_act) write and read one there: its one copy."""
+    for slug in (item["task"], item["rollout"]):
+        home = index.get(slug.lower()) if slug else None
+        if home is not None:
+            return home
+    return None
+
+
 def apply_marks(rr, items, index):
-    """Rule 3 of the owner rule (the module docstring's *The mark*): each item whose home note (its task's note, else
-    its rollout's, through the walk `index`) holds a standing `his` mark for it ((source, rr._pass_mark_key(source,
-    text)), the latest entry deciding) is his, with the mark's proposal. A mark stamped earlier than the item's since
-    (both parsed; a bare date reads as that day's start, local) stands for an earlier stop and is not read; an equal
-    stamp, an unparseable one or a null since keeps it. In place; returns items."""
+    """Rule 3 of the owner rule (the module docstring's *The mark*): each item whose home note (home_of: its task's
+    note, else its rollout's, through the walk `index`) holds a standing `his` mark for it ((source,
+    rr._pass_mark_key(source, text)), the latest entry deciding) is his, with the mark's proposal. A mark stamped
+    earlier than the item's since (both parsed; a bare date reads as that day's start, local) stands for an earlier
+    stop and is not read; an equal stamp, an unparseable one or a null since keeps it. In place; returns items."""
     read = {}
     for item in items:
-        home = None
-        for slug in (item["task"], item["rollout"]):
-            home = index.get(slug.lower()) if slug else None
-            if home is not None:
-                break
+        home = home_of(item, index)
         if home is None:
             continue
         key = str(home[0])
@@ -4067,10 +4154,23 @@ def cmd_needs_you(args, rr) -> int:
     tasks_dir = Path(os.path.expanduser(args.tasks_dir))
     if not tasks_dir.is_dir():
         die(f"tasks dir {tasks_dir} not found")
-    now = now_of(args)
     warns = []
+    items, _walk = needs_reading(rr, tasks_dir, now_of(args), args.gh_bin, warns)
+    his = sum(i["owner"] == "his" for i in items)
+    warns = list(dict.fromkeys(warns))
+    for w in warns:
+        print(w, file=sys.stderr)
+    print(json.dumps({"count": len(items), "his": his, "clearing": len(items) - his, "items": items, "warns": warns},
+                     ensure_ascii=False))
+    return 0
+
+
+def needs_reading(rr, tasks_dir, now, gh_bin, warns):
+    """The needs-you list (the module docstring's `needs-you`), its one reading: (items, the walk it read), each item
+    with its owner, since, why and proposal, marks applied; `warns` gains its WARN lines. `needs-you` prints it, and
+    the Stops pass reads the same items through it (`stops`, and reconcile-rollout.py's recording verbs in-process)."""
     live = [(p, n) for p, n, _w in rollout_notes(rr, tasks_dir, archive=False) if rr._status(n) not in CLOSED]
-    items = rollout_items(rr, tasks_dir, live, now, args.gh_bin, warns)
+    items = rollout_items(rr, tasks_dir, live, now, gh_bin, warns)
     items += hold_cycle_items(rr, tasks_dir, live, now, warns)
     gi = rr._gated()
     walk, taken = rr._walk_of(tasks_dir), []
@@ -4105,13 +4205,7 @@ def cmd_needs_you(args, rr) -> int:
                                                task=plain_name(row["slug"], note[1] if note else None))))
     items += merge_setting_items(rr, walk, tasks_dir, {p.stem.casefold() for p, _n in live})
     apply_marks(rr, items, walk.index)
-    his = sum(i["owner"] == "his" for i in items)
-    warns = list(dict.fromkeys(warns))
-    for w in warns:
-        print(w, file=sys.stderr)
-    print(json.dumps({"count": len(items), "his": his, "clearing": len(items) - his, "items": items, "warns": warns},
-                     ensure_ascii=False))
-    return 0
+    return items, walk
 
 
 def cross_chain_wait(rr, tasks_dir, live):
@@ -4234,6 +4328,264 @@ def merge_setting_items(rr, walk, tasks_dir, live):
                                       since=stamp_z(rr, row["stamp"]),
                                       why=why_of("merge-setting", task=plain_name(path.stem, note))))
     return out
+
+
+# ---- the Stops pass (p71-4, ADR 0090 § p71-4; skills/repair/stops.md): `stops` and `cleared` --------------------------
+
+# The stops a rollout's work can hold (held_of), and those a pause holds: a hand-over's own pause is its stop, and a
+# hold cycle's chain is never paused by it. A stop of any other source, and one with no rollout, is never held.
+HELD_SOURCES = ("gate", "set-aside", "hold", "hand-over", "hold-cycle", "broken-wait")
+PAUSE_HOLDS = ("gate", "set-aside", "hold", "broken-wait")
+HELD_READS = {}   # held_of's per-process reads: {(tasks dir, rollout, now): the rollout's reading}
+WORKING = {}      # held_of's working tasks, read once per (tasks dir, now) in a process
+
+
+def pause_kind(rr, note):
+    """The rollout note's pause kind, first match: `catch-up` (rr._catching_up), `hand-over` (rr._handing_over); under a
+    `paused:` stamp `sign-off` (paused_for: sign-off), else `his` with no paused_for, else `other`; `drain`
+    (pause_requested with no `paused:`); else None."""
+    pf = rr._scalar(note.get(rr.PAUSED_FOR_KEY)).lower() or None
+    if rr._catching_up(note):
+        return "catch-up"
+    if rr._handing_over(note):
+        return "hand-over"
+    if rr._valued(note.get("paused")):
+        return "sign-off" if pf == rr.SIGN_OFF else "his" if pf is None else "other"
+    if rr._truthy_flag(note.get("pause_requested")):
+        return "drain"
+    return None
+
+
+def rollout_held(rr, tasks_dir, now, gh_bin, rollout, warns):
+    """One live rollout's held reading, read once per process (HELD_READS): {pause, pausedFor, reasons}, or None for a
+    rollout with no live root note. `reasons` in order: `paused` (rr._paused), `Leg open` (a serial chain whose Leg
+    session holds a place, working_sets' leg_session), `lead working` (a parallel rollout the room counts a task for,
+    else one rr.moving_verdict reads `moving`, with `gh_bin`), `lead unread` (a MovingError, or a chain leg.py cannot
+    read, with one WARN)."""
+    k = (os.path.realpath(tasks_dir), rollout.casefold(), now.isoformat())
+    if k in HELD_READS:
+        return HELD_READS[k]
+    path = tasks_dir / f"{rollout}.md"
+    note = None
+    try:
+        note = rr.Note(path) if path.is_file() else None
+    except (OSError, ValueError):
+        note = None
+    if note is None or rr._status(note) in CLOSED or "rollout" not in tags_of(rr, note):
+        HELD_READS[k] = None
+        return None
+    pf = rr._scalar(note.get(rr.PAUSED_FOR_KEY)).lower() or None
+    reasons = ["paused"] if rr._paused(note) else []
+    if rr._shape(note) == "serial":
+        ctx, chain, read, why = chain_read_of(rr, path, tasks_dir, now)
+        if read is None:
+            warns.append(f"WARN: {rollout}: its chain cannot be read ({why}): its stops read held: lead unread")
+            reasons.append("lead unread")
+        elif rollout.casefold() in {x.casefold() for x in working_sets(rr, tasks_dir, now, [(path, ctx, chain, read)])[3]}:
+            reasons.append("Leg open")
+    else:
+        wk = (os.path.realpath(tasks_dir), now.isoformat())
+        if wk not in WORKING:
+            WORKING[wk] = {x.casefold() for x in working_sets(rr, tasks_dir, now, [])[2]}
+        if rollout.casefold() in WORKING[wk]:
+            reasons.append("lead working")
+        else:
+            try:
+                if rr.moving_verdict(path, tasks_dir, now=now, gh_bin=gh_bin)["verdict"] == "moving":
+                    reasons.append("lead working")
+            except rr.MovingError as e:
+                warns.append(f"WARN: {rollout}: its lead cannot be read ({e}): its stops read held: lead unread")
+                reasons.append("lead unread")
+    HELD_READS[k] = {"pause": pause_kind(rr, note), "pausedFor": pf, "reasons": reasons}
+    return HELD_READS[k]
+
+
+def held_of(rr, tasks_dir, now, gh_bin, rollout, source, warns):
+    """The one held reading of a stop (the module docstring's `stops`): {held, pausedFor, pause, reasons}. A stop with
+    no rollout, or of a source outside HELD_SOURCES, is never held. `reasons` is its rollout's reading (rollout_held),
+    `paused` kept only for a source a pause holds (PAUSE_HOLDS); `held` is the first of them, a gate under a sign-off
+    pause passing its `paused`. The Stops pass leaves a held stop alone (`stops` counts it in `held`, never `due`), and
+    sign-ruling --unsign reads `reasons` and `pause` whole."""
+    base = rollout_held(rr, tasks_dir, now, gh_bin, rollout, warns) if rollout and source in HELD_SOURCES else None
+    if base is None:
+        return {"held": None, "pausedFor": None, "pause": None, "reasons": []}
+    reasons = [r for r in base["reasons"] if r != "paused" or source in PAUSE_HOLDS]
+    held = next((r for r in reasons if not (r == "paused" and source == "gate" and base["pause"] == "sign-off")), None)
+    return {"held": held, "pausedFor": base["pausedFor"], "pause": base["pause"], "reasons": reasons}
+
+
+def stop_key(rr, source, text):
+    """A stop's mark key, rr._pass_mark_key's: the one `stops` prints and the recording verbs match."""
+    return rr._pass_mark_key(source, text)
+
+
+def broken_key(rr, row, on):
+    """A broken wait's key: _pass_mark_key("broken-wait", "<row>\\n<on>")."""
+    return rr._pass_mark_key("broken-wait", f"{row}\n{on}")
+
+
+def broken_rows(rr, tasks_dir, now, warns, marks=True):
+    """(broken, unbuilt) across the unfinished serial notes (serial_notes): each hold.waits entry of `kind: broken` on a
+    queued row, as {source: broken-wait, kind, rollout, project, task, row, on, text, why, key, home}, its home the
+    row's note (the key broken_key's), less (with `marks`) a row its home's standing `his` mark covers; and each
+    `kind: task` entry whose `rollout` is null (nothing is building what it waits on), as {rollout, row, on, why}."""
+    load_sc()
+    notes = list(rollout_notes(rr, tasks_dir, archive=False))
+    index = rr._walk_of(tasks_dir).index
+    broken, unbuilt = [], []
+    for s in serial_notes(rr, notes, tasks_dir, warns, set(), set()):
+        queued = {r["slug"].casefold() for r in s.get("rows") or () if r.get("state") == "queued"}
+        for w in s.get("waits") or ():
+            if w.get("kind") == "broken" and (w.get("row") or "").casefold() in queued:
+                key, home = broken_key(rr, w["row"], w["on"]), index.get(w["row"].lower())
+                if marks and home is not None and \
+                        (rr._pass_marks(home[1]).get(("broken-wait", key)) or {}).get("word") == "his":
+                    continue
+                broken.append({"source": "broken-wait", "kind": "hands-on", "rollout": s["slug"],
+                               "project": project_label(rr, home[1]) if home else "no project", "task": w["row"],
+                               "row": w["row"], "on": w["on"], "text": f"{w['row']}\n{w['on']}", "why": w["why"],
+                               "key": key, "home": home[0].stem if home else w["row"]})
+            elif w.get("kind") == "task" and w.get("rollout") is None:
+                unbuilt.append({"rollout": s["slug"], "row": w["row"], "on": w["on"], "why": w["why"]})
+    return broken, unbuilt
+
+
+def ledger_lines(warns):
+    """Cleared for you's lines, `began` ones included (run_record.read_cleared), or None with one WARN when the file
+    cannot be read."""
+    try:
+        return load_module("run_record", RUN_RECORD_SRC, RUN_RECORD_NAMES,
+                           "skills/_shared/scripts/run_record.py").read_cleared(began=True)
+    except OSError as e:
+        warns.append(f"WARN: Cleared for you cannot be read ({e}): every stop's last reads null")
+        return None
+
+
+def ledger_newest(lines):
+    """{(key, home): (newest line, newest closing line)} over the ledger's lines in file order."""
+    out = {}
+    for d in lines or ():
+        k = (d.get("key"), str(d.get("home") or "").casefold())
+        newest, closing = out.get(k, (None, None))
+        out[k] = (d, d if d.get("act") != "began" else closing)
+    return out
+
+
+def serial_extras(rr, tasks_dir, now, item):
+    """A serial set-aside's or gate's `dependants` (leg.py's: {slug, state, owner}), `question` (rr.needs_human) and
+    `fingerprint`
+    (rr._block_fingerprint), read from its chain; {} for any other stop or a chain that will not read."""
+    if item["source"] not in ("set-aside", "gate") or not item["rollout"] or not item["task"]:
+        return {}
+    path = tasks_dir / f"{item['rollout']}.md"
+    try:
+        if not path.is_file() or rr._shape(rr.Note(path)) != "serial":
+            return {}
+    except (OSError, ValueError):
+        return {}
+    _ctx, chain, _read, _why = chain_read_of(rr, path, tasks_dir, now)
+    row = next((r for r in chain.rows if r.slug.casefold() == item["task"].casefold()), None) if chain else None
+    if row is None or row.note is None:
+        return {}
+    return {"dependants": load_leg(rr).dependants(chain, row), "question": rr.needs_human(row.note) or None,
+            "fingerprint": rr._block_fingerprint(row.note)}
+
+
+def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
+    """`stops`' one reading (the module docstring's `stops`): ({stops, broken, unbuilt, owed, unrecorded, due, held},
+    the needs-you items it read, their walk, the ledger's lines or None). reconcile-rollout.py's recording verbs find a
+    stop in it by (key, home)."""
+    items, walk = needs_reading(rr, tasks_dir, now, gh_bin, warns)
+    lines = ledger_lines(warns)
+    newest = ledger_newest(lines)
+    stops = []
+    for item in items:
+        if item["owner"] != "system":
+            continue
+        home = home_of(item, walk.index)
+        if home is None:
+            warns.append(f"WARN: a {item['source']} stop of {item['task'] or item['rollout'] or 'no note'} has no home "
+                         "note: not listed")
+            continue
+        key = stop_key(rr, item["source"], item["text"])
+        h = held_of(rr, tasks_dir, now, gh_bin, item["rollout"], item["source"], warns)
+        stops.append({**item, "key": key, "home": home[0].stem, "held": h["held"], "pausedFor": h["pausedFor"],
+                      "elsewhere": bool(ELSEWHERE_RE.match(item["text"] or "")),
+                      "last": newest.get((key, home[0].stem.casefold()), (None, None))[1],
+                      **serial_extras(rr, tasks_dir, now, item)})
+    broken, unbuilt = broken_rows(rr, tasks_dir, now, warns)
+    for b in broken:
+        h = held_of(rr, tasks_dir, now, gh_bin, b["rollout"], "broken-wait", warns)
+        b.update(held=h["held"], pausedFor=h["pausedFor"], last=newest.get((b["key"], b["home"].casefold()),
+                                                                           (None, None))[1])
+    unrecorded = []
+    for (key, _h), (d, _c) in newest.items():
+        if d.get("act") != "began":
+            continue
+        try:
+            post = rr._stops_post(d, tasks_dir)
+        except Exception as e:  # noqa: BLE001 — a post-condition that will not read stands (fail closed)
+            warns.append(f"WARN: [[{d.get('home')}]]: its unrecorded {d.get('of')} cannot be read ({e}): it stands")
+            post = False
+        unrecorded.append({"key": key, "home": d.get("home"), "of": d.get("of"), "undoes": d.get("undoes"),
+                           "at": d.get("ts"), "stands": not post})
+    owing = []
+    for d in (lines or ()) if owed else ():
+        if d.get("act") == "began" or d.get("then") != "schedule":
+            continue
+        still = [t for t in d.get("thenTasks") or () if owed_task(rr, tasks_dir, walk, t)]
+        if still:
+            owing.append({"key": d.get("key"), "home": d.get("home"), "act": d.get("act"), "at": d.get("ts"),
+                          "tasks": still, "place": d.get("place")})
+    due = sum(x["held"] is None for x in stops) + sum(x["held"] is None for x in broken) + \
+        sum(not x["stands"] for x in unrecorded)
+    held = sum(x["held"] is not None for x in stops) + sum(x["held"] is not None for x in broken)
+    return ({"stops": stops, "broken": broken, "unbuilt": unbuilt, "owed": owing, "unrecorded": unrecorded, "due": due,
+             "held": held}, items, walk, lines)
+
+
+def owed_task(rr, tasks_dir, walk, slug):
+    """Whether a rule-1 act's task still waits for schedule: its note reads `status: open` in no live rollout."""
+    entry = walk.index.get(str(slug).lower())
+    return entry is not None and rr._status(entry[1]) == "open" and not rr._live_rollout(tasks_dir,
+                                                                                          entry[1].get("rollout"))
+
+
+def cmd_stops(args, rr) -> int:
+    """`stops` (p71-4): the Stops pass's list, one JSON line (the module docstring)."""
+    tasks_dir = Path(os.path.expanduser(args.tasks_dir))
+    if not tasks_dir.is_dir():
+        die(f"tasks dir {tasks_dir} not found")
+    warns = []
+    out, _items, _walk, _lines = stops_reading(rr, tasks_dir, now_of(args), args.gh_bin, warns)
+    warns = list(dict.fromkeys(warns))
+    for w in warns:
+        print(w, file=sys.stderr)
+    print(json.dumps({**out, "warns": warns}, ensure_ascii=False))
+    return 0
+
+
+def cmd_cleared(args, rr) -> int:
+    """`cleared` (p71-4): Cleared for you's closing lines whose ts falls in [since, until], one JSON line (the module
+    docstring)."""
+    def when(v, flag):
+        try:
+            t = datetime.fromisoformat(v.strip().replace("Z", "+00:00"))
+        except ValueError:
+            die(f"{flag} {v}: not an ISO time")
+        return t if t.tzinfo else t.astimezone()
+    since = when(args.since, "--since")
+    until = when(args.until, "--until") if args.until else None
+    rec = load_module("run_record", RUN_RECORD_SRC, RUN_RECORD_NAMES, "skills/_shared/scripts/run_record.py")
+    try:
+        lines = rec.read_cleared(since=since, until=until)
+    except OSError as e:
+        die(f"Cleared for you cannot be read: {e}")
+    if args.project:
+        want = norm_project(rr, args.project)
+        lines = [d for d in lines if want in {norm_project(rr, x) for x in str(d.get("project") or "").split(",")}]
+    print(json.dumps({"since": args.since, "until": args.until, "lines": lines}, ensure_ascii=False))
+    return 0
 
 
 # ---- the month line ahead (p60-3) ---------------------------------------------------------------------------------------
@@ -4688,6 +5040,14 @@ def main() -> int:
     ny.add_argument("--now", default=None, help="the clock for a cool-down and the standing approval's month (ISO)")
     ny.add_argument("--gh-bin", default="gh", help="the gh executable a hold_until's PR is read through (tests stub it)")
     ny.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help="task-note dir (default: the vault's Work/Tasks)")
+    st = sub.add_parser("stops", help="the Stops pass's list (p71-4): every system stop, broken wait and unrecorded act")
+    st.add_argument("--now", default=None, help="the clock for the needs-you reading and the held reading (ISO)")
+    st.add_argument("--gh-bin", default="gh", help="the gh executable needs-you and moving read through (tests stub it)")
+    st.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help="task-note dir (default: the vault's Work/Tasks)")
+    cf = sub.add_parser("cleared", help="Cleared for you (p71-4): the Stops pass's acts in a window, one JSON line")
+    cf.add_argument("--since", required=True, help="the window's start (an ISO time)")
+    cf.add_argument("--until", default=None, help="the window's end (an ISO time; default none)")
+    cf.add_argument("--project", default=None, help="only the acts on this project's stops")
     sp = sub.add_parser("spend-ahead", help="the month line ahead of a run (p60-3): one JSON line, read-only")
     sp.add_argument("--rank", required=True, help="the Pre-flight's rank.json (each task's grade and its gates)")
     sp.add_argument("--tasks", required=True, help="comma-separated task slugs: the queue the round leaves, less kept")
@@ -4714,7 +5074,8 @@ def main() -> int:
     rr._share_walks()
     verbs = {"running": cmd_running, "check": cmd_check, "pickups": cmd_pickups, "unstarted": cmd_unstarted,
              "hold": cmd_hold, "clone": cmd_clone, "branches": cmd_branches, "waiting": cmd_waiting,
-             "awaited": cmd_awaited, "needs-you": cmd_needs_you, "spend-ahead": cmd_spend_ahead}
+             "awaited": cmd_awaited, "needs-you": cmd_needs_you, "spend-ahead": cmd_spend_ahead, "stops": cmd_stops,
+             "cleared": cmd_cleared}
     return verbs[args.cmd](args, rr)
 
 
