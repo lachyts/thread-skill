@@ -19,6 +19,8 @@
 #       needs-you act is the remedy by hand, each defer from its own chain's engine root.
 #   C11 an emptied chain reads `empty`, off the list, holding nothing.
 #   C12 the cycle search, in process: surface edges alone are no hold cycle, and past its step budget it names none.
+#   C13 (p71-3) whose stop holds a passed-over row: a chain on W's place reads the system's, since W's named-wait line; Y
+#       of the hold cycle reads the system's, since unknown; the hold-cycle item is the system's, with its why.
 # Temp vault only (vault-only chains, `chain_copies: []`; each scenario on its own vault path, so one `waiting` and one
 # `needs-you` read serve several); HOME, the lock dirs and the Run record are temp; --now and --session pinned. Fast
 # tier. bash 3.2-compatible (macOS).
@@ -111,6 +113,7 @@ ur() { out=$(cd "$F" && python3 "$UR" "$@" --tasks-dir "$T" 2>"$TMP/err"); rc=$?
 waiting() { ur waiting --now "${LNOW:-$NOW}"; W=$out; }
 w() { out=$W q "$1"; }
 row() { out=$W q "next(((x['held_by'], x.get('cycle')) for x in d['waiting'] if x['slug'] == '$1'), 'off')"; }
+held() { out=$W q "next(((x['held_by'], x.get('held_on'), x.get('held_since')) for x in d['waiting'] if x['slug'] == '$1'), 'off')"; }
 needs() { ur needs-you --now "${LNOW:-$NOW}"; N=$out; }
 n() { out=$N q "$1"; }
 
@@ -125,6 +128,7 @@ LOG="$B2"$'\n'"$STUCK" mkc pb b1~open~C1/F~"$(DEP a2)"
 mkc ga g1~open~C2/G; mkc ua u1~open~C2/U
 mkt fu open; mkt old done; mkt needs-w1 open "$(printf 'depends-on:\n  - "[[w1]]"')"; mkt gone dropped
 mkc wa w1~open~C3/W~'blocked-by:\n  - "[[old]]"'
+mkc wz z1~open~C3/W   # C13: a never-begun chain on W's place
 # C4: one row set aside with no wait (C6 too); one whose dependency is dropped; one whose dependency has no note
 mkc xb x1~open~C4/X; mkc dd d1~open~C4/D~"$(DEP gone)"; mkc dm m1~open~C4/M~"$(DEP nosuch)"
 # C6: an open Leg, and a standing restart
@@ -254,6 +258,9 @@ ok "$(row c1y)|$(row c2a)|$(row c2b)|$(row c3q)|$(row c4y)|$(row c5y)|$(row c6a)
 ok "$(row la)" "('lb', ['la', 'lb'])" "C10: a chain on a snapshot from before p71-1 keeps the old free test, so the cycle forms and is named"
 ok "$(w 'sorted(x["slug"] for x in d["waiting"] if "cycle" in x)')" "['cy', 'cy2', 'la']" "C9: … and no other row carries one"
 ok "$(row ea)|$(row eb)|$(row ec)|$(row ed)" "off|off|(None, None)|off" "C11: an emptied chain is off the list; a completable one is on it"
+ok "$(held wz)" "('wa', 'system', '2026-12-15T00:00:00Z')" \
+  "C13: a chain on W's place is held by W's named wait, the system's, since its (open) line"
+ok "$(held cy)" "('cx', 'system', None)" "C13: Y, held by X's row that only waits, reads the system's, since unknown"
 needs; ok "$rc" 0 "needs-you reads"
 ok "$(n 'sorted((x["source"], x["rollout"], x["task"]) for x in d["items"])')" \
   "[('gate', 'ga', 'g1'), ('gate', 'ua', 'u1'), ('hold-cycle', 'cy', 'xx1'), ('hold-cycle', 'cy2', 'xx2'), ('hold-cycle', 'la', 'lb1'), ('set-aside', 'c4x', 'c4x2'), ('set-aside', 'c6a', 'c6a2'), ('set-aside', 'xb', 'x1')]" \
@@ -262,6 +269,9 @@ ok "$(n '[(x["kind"], x["act"]) for x in d["items"] if x["rollout"] == "cy"]')" 
   "[('hands-on', 'break the hold cycle: /thread:repair [[cy]] (defer [[xx1]] and what it depends on, then schedule them as one chain)')]" \
   "C9: the hold-cycle item is on the listed member, its act the remedy"
 has "$(n '[x["text"] for x in d["items"] if x["rollout"] == "cy"][0]')" "[[cx]] only waits on [[cy]]: [[xx1]] depends on [[yy1]]" "C9: … its text naming each edge"
+ok "$(n '[(x["owner"], x["since"], x["why"]) for x in d["items"] if x["rollout"] == "cy"]')" \
+  "[('system', None, 'Xx1 is in a ring of 2 chains that wait on each other, so none can start.')]" \
+  "C13: the hold-cycle item is the system's, since unknown, with its why"
 # det <rollout>: its hold-cycle item's detail past the two edge lines: each defer as (its words, the engine root its
 # script sits under, the verb and its arguments), then the schedule line
 det() {

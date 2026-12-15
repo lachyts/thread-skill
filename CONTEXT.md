@@ -1017,7 +1017,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   the Stage's (ADR 0085 d11). A chain stuck on a **Named wait**, or on any
   row a dependency holds, is off it and comes back by itself once that task
   lands (ADR 0090 d1); an `empty` chain is off it; a row whose chain is on a
-  **Hold cycle** carries `cycle`. Ruled with Lachy 2026-11-08,
+  **Hold cycle** carries `cycle`. A row passed over as held says whose stop
+  holds it (`held_on`, `him` or `system`) and since when (`held_since`),
+  read from the stops of the rows that hold its place, never from a holder
+  still at work (p71-3). Ruled with Lachy 2026-11-08,
   after `orient-all` left about 30 chains open as idle or stopped sessions
   with room for 2. _Avoid_:
   begin queue, backlog, queue (a parallel rollout's **Queue** is another
@@ -1872,6 +1875,18 @@ through time, from attention to merged PRs. Terms only — no implementation.
   one shows it on its detail line. The lead never puts an item through the
   question tool while anything the session launched is in flight, and the
   queue runs on without the answer (execute § 6.5).
+  Each stop says whose it is (p71-3, ADR 0090 § p71-3): `owner` is `his`
+  when only his hands can move it (a **Felt check**, a sign-in, a
+  credential, a **Changed-for-you row**, a spend, or a gate whose act a
+  rollback cannot undo: a payment, a sign-in, stored user data), else
+  `system`, a stop a Stops pass may clear; the list counts both (`his`,
+  `clearing`, which add up to `count`). Each says since when it has stood
+  (`since`, read from the stop's own standing line, else its block's
+  stamp, else null, never a guess) and why, in one fixed plain sentence
+  that copies no gate text or reason (`why`). A Stops pass's `his` mark on
+  the stop's note (`## Stops pass`, which p71-4 writes) makes it his with
+  its `proposal`, until the stop clears and comes back: a mark written
+  before the stop's `since` no longer stands.
   _Avoid_: pending question, ask item, open question.
 - **Agent-fixable block** — a block a re-dispatched agent can resolve alone.
   The live lead re-enters these itself through `reconcile-rollout.py

@@ -14,6 +14,9 @@
 #   H7  must not break: an empty cell fails closed, an open Leg's (M) holds, a ready chain never yields for a released
 #       cell, and a hand-back brings the cell back.
 #   H8  the legacy reader: a chain on an engine snapshot from before p71-2 reads every chain by the old rule.
+#   P1-P2 (p71-3, ADR 0090 § p71-3) the Waiting list says whose stop holds a passed-over row, and since when: a holder at
+#       work gives none; a serial holder gives the stops of the rows that hold the place its line names (and of the
+#       rows those wait on); with two holders the his stop decides. W2, W9 and H8 read it on their own fixtures.
 #   W1-W10  the writer, through leg.py: what each set-aside stamps, the carry rule, the gate at a first claim,
 #       --nothing-stands, a person's row, and claim's re-entry.
 # Temp vaults (one per scenario), a temp git repo for repo: tokens, HOME, the lock dirs and the Run record temp; --now
@@ -119,6 +122,8 @@ ur() { out=$(cd "$F" && python3 "$UR" "$@" --tasks-dir "$T" 2>"$TMP/err"); rc=$?
 waiting() { ur waiting --now "$NOW"; W=$out; }
 w() { out=$W q "$1"; }
 row() { out=$W q "next((x['held_by'] for x in d['waiting'] if x['slug'] == '$1'), 'off')"; }
+# held <slug>: its (held_by, held_on, held_since), `-` for a key it does not carry (p71-3)
+held() { out=$W q "next(((x['held_by'], x.get('held_on', '-'), x.get('held_since', '-')) for x in d['waiting'] if x['slug'] == '$1'), 'off')"; }
 hold() { ur hold --rollout "$1"; }
 chk() { ur check --shape serial --resume "$@"; }
 VERR() { cat "$TMP/err"; }
@@ -241,8 +246,11 @@ SNAP="$TMP/snap"; mkdir -p "$SNAP/skills/_shared/scripts"
 printf '# an engine from before p71-2\n# --surface-wait\ndef leads_back(\n' > "$SNAP/skills/_shared/scripts/unfinished-rollout.py"
 LOG="$B1"$'\n'"$(L 'set aside [[h1]] (blocked): preflight')"$'\n'"$STUCK" COPIES="[\"$R -> $TMP/chains/h8h\"]" \
   mkc h8h "h1~blocked~ext:cms,repo:$R//h8/tokens.md"
+printf '\n## Blocker diagnosis\n\nSet aside by Leg 1 of [[h8h]]: preflight: mcp__claude_ai_Webflow did not answer\n' >> "$T/h1.md"
 XFM="engine_snapshot: \"$SNAP\"" COPIES="[\"$R -> $TMP/chains/h8r\"]" LOG="$B2"$'\n'"$STUCK" mkc h8r "r1~done~repo:$R//h8/tokens.md"
 waiting; ok "$(row h8r)" "h8h" "H8: a chain on a snapshot from before p71-2 still reads the holder's whole cell, as its own begin does"
+ok "$(held h8r)" "('h8h', 'him', '2026-12-01T01:00:00Z')" \
+  "H8 (p71-3): … so its stop is read by that rule too: the never-begun row's preflight sign-in, his, since its line"
 chk h8r --surface "repo:$R//h8/tokens.md"; ok "$out|$rc" "refuse h8h|3" "H8: … and check --resume agrees"
 printf 'byCell\n' >> "$SNAP/skills/_shared/scripts/unfinished-rollout.py"
 waiting; ok "$(row h8r)" "None" "H8: a snapshot that carries the new reading reads it: freed"
@@ -274,6 +282,8 @@ ok "$(q 'd["held"]')|$(q '[(x["slug"], x["holdsWhy"]) for x in d["rows"] if x["h
 mkc wb1 "x1~open~vault:Work/W/1"
 mkc wbx "y2~open~vault:Work/W/2" "y3~open~vault:Work/W/3" "y4~open~vault:Work/W/4" "y6~open~vault:Work/W/6"
 waiting; ok "$(row wb1)|$(row wbx)" "wa|None" "W2: a chain on a place whose work stands waits; one on the released places runs"
+ok "$(held wb1)|$(held wbx)" "('wa', 'system', '2026-12-15T00:00:00Z')|(None, '-', '-')" \
+  "W2 (p71-3): wb1 is held by w1's plain set-aside, the system's, since its line (w4's his spend gate holds nothing of it); wbx carries neither key"
 # W6: the re-entry. w1 handed back; w3 handed back as an older engine's row (no stamp)
 hb w1; fm w3 leg_standing; hb w3
 SESS=s2 leg wa begin --cwd "$F"; ok "$rc|$(q 'd["leg"]')" "0|2" "W6: Leg 2 begins"
@@ -314,7 +324,36 @@ hold wc
 ok "$(q '[(x["slug"], x["holds"]) for x in d["rows"] if x["holds"]]')" \
   "[('c8b', ['vault:Work/C8b']), ('c9b', ['vault:Work/C9b']), ('c10', ['vault:Work/C10'])]" "W10: hold reads the person's row as its cell"
 mkc wd "d1~open~ext:cms" "d2~open~ext:cms2"
+mkc we "e1~open~vault:Work/C9b"; mkc wf "f1~open~vault:Work/C8b"
 waiting; ok "$(row wd)" "None" "W7: a never-started chain over the released ext: places is held by nothing"
+ok "$(held we)|$(held wf)" "('wc', 'him', '2026-12-15T00:00:00Z')|('wc', 'system', '2026-12-15T00:00:00Z')" \
+  "W9 (p71-3): one holder, two readings: the row on C9b's place is held by its spend gate (his), the one on C8b's by a plain set-aside"
+
+# ════ P1-P2 (p71-3): the stop that holds a passed-over row ═════════════════════════════════════════════════════════
+vscen hw
+LOG="$B1"$'\n'"$(L 'claimed [[a1]]')"$'\n'"$(L 'set aside [[a1]] (gate-pending): a credential')" \
+  mkc hwa "a1~gate-pending~vault:Work/HW/A~leg_standing: [\"vault:Work/HW/A\"]" "a2~open~vault:Work/HW/A2~depends-on:\n  - \"[[a1]]\""
+printf '\n## Gated inputs (awaiting sign-off)\n\n- credential: the deploy key\n' >> "$T/a1.md"
+mkc hwb "b1~open~vault:Work/HW/A"; mkc hwc "c1~open~vault:Work/HW/A2"
+waiting
+ok "$(held hwb)|$(held hwc)|$(w 'd["running"]')" "('hwa', 'system', None)|('hwa', 'system', None)|1" \
+  "P1: a holder at work (its Leg open) gives no stop: both rows read the system's, since unknown"
+printf '%s\n' "$STUCK" >> "$T/hwa.md"
+waiting
+ok "$(held hwb)|$(held hwc)" "('hwa', 'him', '2026-12-01T01:00:00Z')|('hwa', 'him', '2026-12-01T01:00:00Z')" \
+  "P1: closed stuck, the row on A is held by a1's credential gate, his, since its line; the row on A2 by a2, which waits on a1"
+vscen th
+LOG="$B1"$'\n'"- 2026-12-01T02:00+00:00 Leg 1 claimed [[ta1]]"$'\n'"- 2026-12-01T03:00+00:00 Leg 1 set aside [[ta1]] (blocked): r"$'\n'"$STUCK" \
+  mkc tha "ta1~blocked~vault:Work/TH/A~leg_standing: [\"vault:Work/TH/A\"]"
+TB="- 2026-12-03T00:00+00:00 Leg 1 began: leg-1 session s0 in cc-demo from $F"$'\n'"- 2026-12-03T02:00+00:00 Leg 1 claimed [[tb1]]"
+TB="$TB"$'\n'"- 2026-12-03T03:00+00:00 Leg 1 set aside [[tb1]] (gate-pending): a credential"
+LOG="$TB"$'\n'"- 2026-12-03T06:00+00:00 Leg 1 closed: chain stuck: 1 set aside" \
+  mkc thb "tb1~gate-pending~vault:Work/TH/B~leg_standing: [\"vault:Work/TH/B\"]"
+printf '\n## Gated inputs (awaiting sign-off)\n\n- credential: the deploy key\n' >> "$T/tb1.md"
+mkc thl "l1~open~vault:Work/TH/A,vault:Work/TH/B"
+waiting
+ok "$(held thl)" "('tha', 'him', '2026-12-03T03:00:00Z')" \
+  "P2: two holders: held_by the first, but held on him by the other's gate, since that his stop's line, not the older plain one"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "leg-set-aside-hold: ALL PASS"; else echo "leg-set-aside-hold: FAILED"; fi
