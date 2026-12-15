@@ -33,7 +33,8 @@ LEG="$root/skills/execute/scripts/leg.py"
 TMP=$(mktemp -d) || { echo 'FAIL - mktemp'; exit 1; }
 TMP=$(cd "$TMP" && pwd -P)
 trap 'rm -rf "$TMP"' EXIT
-export HOME="$TMP/home" THREAD_NOTE_LOCK_DIR="$TMP/note-locks" THREAD_LEG_LOCK_DIR="$TMP/locks" TMPDIR="$TMP/t"
+export HOME="$TMP/home" THREAD_EVENTS_DIR="$TMP/events" THREAD_NOTE_LOCK_DIR="$TMP/note-locks" THREAD_LEG_LOCK_DIR="$TMP/locks"
+export TMPDIR="$TMP/t"
 export THREAD_MACHINE_TIMES='{}' THREAD_HEAT_LEVEL=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 mkdir -p "$HOME/.agents/knowledge" "$TMPDIR"
 GH="$TMP/gh"; BADGH="$TMP/gh-bad"

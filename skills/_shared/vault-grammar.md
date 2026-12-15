@@ -594,8 +594,8 @@ reshuffle's R5.2 use the same words):
 
 ## Stops pass
 
-A task note's (else its rollout note's) `## Stops pass` section holds the Stops pass's entries (p71-4, ADR 0090
-§ p71-4 and § p71-3 d5), one per act on one stop, oldest first:
+A task note's (else its rollout note's) `## Stops pass` section holds the Stops pass's entries (p71-4; ADR 0090
+§ p71-4, and p71-3's d5 in the same ADR), one per act on one stop, oldest first:
 
 `- <stamp> <act> (<source> <key>): <reason>`
 
