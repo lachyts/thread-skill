@@ -253,10 +253,15 @@ const INVITE = 'What would make this wrong for you?'
 const PICKED = (counts) => `Ticked on orient-all's pick list on ${TODAY} (${counts}): this project keeps its own session, so its ` +
   'One calls and Grills are asked here and its rollout is scheduled here.'
 const PICKED_SMALL = (orient) => `Ticked on orient-all's pick list on ${TODAY} for its ${orient}.`
+// A small project's orient prompt line for the sign-offs the pass's own round asks on its rollouts (ROUND_LINE, p71-5).
+const ROUND_ASKS = (gates) => `orient-all's own round asks the sign-offs of ${gates.map((g) => `[[${g}]]`).join(', ')} this pass; ` +
+  'leave those to it.'
 // An opened big project's orient prompt line for the repair that asks a live rollout's pending sign-offs
-// (SIGN_OFF_LINE).
+// (SIGN_OFF_LINE), and for any other repair the pass starts on a rollout of its project (REPAIR_LINE, p71-5).
 const ASKS = (rollout, gates) => `orient-all is starting /thread:repair [[${rollout}]] beside this session, which asks its pending ` +
-  `sign-offs (${gates.map((g) => `[[${g}]]`).join(', ')}); leave those to it.`
+  `sign-offs (${gates.map((g) => `[[${g}]]`).join(', ')}) and that rollout's other stops; leave them to it.`
+const REPAIRS = (rollout) => `orient-all is starting /thread:repair [[${rollout}]] beside this session, which asks that ` +
+  "rollout's stops; leave them to it."
 assert.equal(LONG60.length, 60)
 assert.equal(REC40.length, 40)
 const D = (question, recommendation, options, extra = {}) =>
@@ -490,6 +495,22 @@ test('D2. rounds: sign-offs asked under no pause and the sign-off pause only; ga
   fs.writeFileSync(note, fs.readFileSync(note, 'utf8').replace('## Gated inputs (awaiting sign-off)', '## Gated inputs (awaiting signoff)'))
   const near = ok(rounds(30, ['--vault', VN])).signOffs.find((x) => x.slug === 'gate-two')
   assert.deepEqual([near.gateText, near.gates, near.ask], ['', [], false])
+})
+
+// ---- D2b. --needs-you: the sign-offs are the needs-you list's gate items (p71-5) ------------------------------------
+// needsYou(items, warns): a needs-you JSON file, each item a gate of [rollout, task]
+const needsYou = (name, gates, warns = []) => keep(`needs-you-${name}.json`, JSON.stringify({ count: gates.length, his: 0,
+  clearing: gates.length, items: gates.map(([rollout, task]) => ({ kind: 'irreversible', source: 'gate', rollout, project: 'X',
+    task, text: 'irreversible: x', act: 'sign off gated input', detail: null, owner: 'system', since: null, why: 'x', proposal: null })),
+  warns }))
+test('D2b. rounds --needs-you: only the list\'s gates are asked, each rollout it read taking its reading', () => {
+  const j = ok(rounds(30, ['--needs-you', needsYou('two', [['live-rollout-2026-10-19', 'gate-two']])]))
+  assert.deepEqual(j.signOffs.map((x) => [x.slug, x.ask]), [['gate-two', true]])
+  assert.equal(j.minutes.signOffs, 1)
+  assert.deepEqual(j.live.find((x) => x.slug === 'live-rollout-2026-10-19').pendingSignOffs, ['gate-two'])
+  assert.deepEqual(j.live.find((x) => x.slug === 'signoff-rollout-2026-10-19').pendingSignOffs, [], 'a rollout the list read with no gate has none')
+  refusal(rounds(30, ['--needs-you', keep('needs-you-bad.json', '{"items": 3}')]), /--needs-you .*: not unfinished-rollout\.py needs-you's JSON/)
+  refusal(rounds(30, ['--needs-you', keep('needs-you-text.txt', 'not json')]), /not unfinished-rollout\.py needs-you's JSON/)
 })
 
 // ---- D3. rounds: the cut -------------------------------------------------------------------------------------------
@@ -2107,14 +2128,14 @@ test('D23. big projects: nothing of theirs asked, scheduled or started; one pick
     PICKED('1 pending sign-off, 1 held rollout item')])
   assert.ok(!so.left.some((x) => x.rollout === SO_RO))
   // The repair route of the own-session hold: Items and Bits at action 11 is held `repair` unticked, and repaired once
-  // ticked (its own status, no sign-off line: it has none pending).
+  // ticked (its own status: a repair line, no sign-off line, since it has none pending).
   const r11 = ok(sesAt(11, []))
   assert.deepEqual(r11.left.find((x) => x.rollout === IB_RO), { rollout: IB_RO, action: 11, holds: [], why: OWN_HELD, held: 'repair' })
   assert.deepEqual(r11.items, [])
   const r11o = ok(sesAt(11, ['--open', 'Items and Bits']))
   assert.deepEqual(r11o.items.map((x) => [x.kind, x.rollout ?? x.project]), [['repair', IB_RO], ['orient', 'Items and Bits']])
   assert.deepEqual([r11o.items[0].prompt, r11o.items[0].tldr], [`/thread:repair [[${IB_RO}]]`, 'Sorts out a live rollout that status says needs repair.'])
-  assert.deepEqual(r11o.items[1].prompt.split('\n'), ['/thread:orient [[Items and Bits]]', PICKED('1 held rollout item')])
+  assert.deepEqual(r11o.items[1].prompt.split('\n'), ['/thread:orient [[Items and Bits]]', REPAIRS(IB_RO), PICKED('1 held rollout item')])
   const ib = ok(ses(['--open', 'items and bits']))
   assert.deepEqual(ib.items.map((x) => [x.kind, x.rollout ?? x.project]), [['execute', IB_RO], ['orient', 'Items and Bits']])
   const ibo = ib.items[1]
@@ -2167,6 +2188,56 @@ test('D23. big projects: nothing of theirs asked, scheduled or started; one pick
     assert.equal(run().stdout, a.stdout)
   }
   assert.deepEqual(snap(VB), VB_BEFORE, 'the vault is untouched')
+})
+
+// ---- D23b. --needs-you on the plan, and an orient's repair line (p71-5) ---------------------------------------------
+test('D23b. plan --needs-you: pendingSignOffs are the list\'s; an unread rollout keeps the scan\'s; a small orient names its repair and the round\'s gates', () => {
+  assert.equal(vbRankRun?.status, 0, vbRankRun?.stderr)
+  const STATUS = ['--status', `${IB_RO}=13`, '--status', `${SO_RO}=8`]
+  const vbPlan = (more) => py(['plan', '--rank', VB_RANK, '--scan', VB_SCAN, ...STATUS, ...more])
+  const ses = (pf) => ok(py(['sessions', '--plan', pf, ...STATUS, '--open', 'BigSo']))
+  // The list names SO_RO's gate and one more: both are pending, the repair asks both, and the orient names both.
+  const two = ok(vbPlan(['--needs-you', needsYou('so-two', [[SO_RO, 'bigso-gate'], [SO_RO, 'bigso-two']])]))
+  assert.deepEqual([rolloutOf(two, SO_RO).pendingSignOffs, two.pick.find((e) => e.name === 'BigSo').signOffRepairs], [['bigso-gate', 'bigso-two'], [SO_RO]])
+  assert.deepEqual(rolloutOf(two, SO_RO).projectNote, 'Work/Projects/BigSo.md')
+  const s2 = ses(keep('vb-plan-needs-two.json', JSON.stringify(two)))
+  assert.deepEqual(s2.items.find((x) => x.kind === 'orient').prompt.split('\n')[1], ASKS(SO_RO, ['bigso-gate', 'bigso-two']))
+  // The list names none of SO_RO's: nothing pending, so no repair, the reinstate, and status 8 gives its execute.
+  const none = ok(vbPlan(['--needs-you', needsYou('so-none', [])]))
+  const so = rolloutOf(none, SO_RO)
+  assert.deepEqual([so.pendingSignOffs, so.reinstate, none.pick.find((e) => e.name === 'BigSo')?.signOffRepairs], [[], true, []])
+  const s0 = ses(keep('vb-plan-needs-none.json', JSON.stringify(none)))
+  assert.deepEqual(s0.items.map((x) => [x.kind, x.rollout ?? x.project]), [['execute', SO_RO], ['orient', 'BigSo']])
+  assert.deepEqual(s0.items[1].prompt.split('\n').length, 2, 'no sign-off line and no repair line')
+  // An unread rollout keeps the scan's; a WARN that names its Run record leaves the list's reading.
+  const unread = ok(vbPlan(['--needs-you', needsYou('so-unread', [], [`WARN: ${SO_RO}: a note under the tasks dir cannot be read (x): its items are not listed`])]))
+  assert.deepEqual(rolloutOf(unread, SO_RO).pendingSignOffs, ['bigso-gate'])
+  const rec = ok(vbPlan(['--needs-you', needsYou('so-rec', [], [`WARN: ${SO_RO}: its Run record cannot be read: x`])]))
+  assert.deepEqual(rolloutOf(rec, SO_RO).pendingSignOffs, [])
+  refusal(vbPlan(['--needs-you', keep('needs-you-list.json', '[]')]), /--needs-you .*: not unfinished-rollout\.py needs-you's JSON/)
+  // Every project small: Big, ticked for its Orient task, names the repair status 11 starts on its rollout (projectNote),
+  // and the gate the pass's own round asks there (roundAsks, the rounds' signOffs[] it marks ask).
+  const allSmall = structuredClone(vbInjected(VB_RAW))
+  for (const p of allSmall.projects) p.ownSession = { own: false, by: null, repo: null }
+  const smallScan = keep('vb-scan-small-2.json', JSON.stringify(allSmall))
+  const ps = ok(py(['plan', '--rank', VB_RANK, '--scan', smallScan]))
+  const asked = ok(py(['rounds', '--rank', VB_RANK, '--scan', smallScan, '--budget', '30'])).signOffs.filter((x) => x.ask)
+  assert.deepEqual(asked.map((x) => [x.rollout, x.slug]), [[BIG_RO, 'big-gated'], [SO_RO, 'bigso-gate']])
+  assert.deepEqual([rolloutOf(ps, BIG_RO).roundAsks, rolloutOf(ps, SO_RO).roundAsks, rolloutOf(ps, IB_RO).roundAsks],
+    [['big-gated'], ['bigso-gate'], []], 'roundAsks are what the round asks')
+  const sm = ok(py(['sessions', '--plan', keep('vb-plan-small.json', JSON.stringify(ps)), '--status', `${BIG_RO}=11`, '--open', 'Big']))
+  assert.deepEqual(sm.items.map((x) => [x.kind, x.rollout ?? x.project]), [['repair', BIG_RO], ['orient', 'Big']])
+  assert.deepEqual(sm.items[1].prompt.split('\n'),
+    ['/thread:orient [[Big]]', REPAIRS(BIG_RO), ROUND_ASKS(['big-gated']), PICKED_SMALL('1 Orient task')])
+  // Draining, the round asks none of Big's sign-offs, so no line leaves them: the orient puts them (one owner).
+  const draining = structuredClone(allSmall)
+  draining.rollouts.find((r) => r.slug === BIG_RO).summary.pause_requested = true
+  const drainScan = keep('vb-scan-small-drain.json', JSON.stringify(draining))
+  const pd = ok(py(['plan', '--rank', VB_RANK, '--scan', drainScan]))
+  const drainAsked = ok(py(['rounds', '--rank', VB_RANK, '--scan', drainScan, '--budget', '30'])).signOffs.find((x) => x.slug === 'big-gated')
+  assert.deepEqual([drainAsked.ask, drainAsked.why, rolloutOf(pd, BIG_RO).roundAsks], [false, 'draining', []])
+  const sd = ok(py(['sessions', '--plan', keep('vb-plan-small-drain.json', JSON.stringify(pd)), '--status', `${BIG_RO}=13`, '--open', 'Big']))
+  assert.deepEqual(sd.items.find((x) => x.kind === 'orient').prompt.split('\n'), ['/thread:orient [[Big]]', PICKED_SMALL('1 Orient task')])
 })
 
 // ---- D24. rank-stamp: orient-all § 7's estate rank (ADR 0067 d9) -----------------------------------------------------------

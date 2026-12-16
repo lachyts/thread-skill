@@ -1,7 +1,7 @@
 // The estate pass's lead (p25-3; ADR 0041): skills/orient-all/SKILL.md runs estate-scan.py, the grading and status
 // agents, estate-rank.py and estate-dispatch.py, asks the decision round, forks the schedules and starts the sessions.
 // Its script half is tests/estate-dispatch.test.mjs; this file pins the prose to the scripts, to the siblings it cites,
-// and to the docs that name it. Nineteen rules:
+// and to the docs that name it. Twenty rules:
 //   o1  the headings, in order, and none of the retired or forbidden words.
 //   o2  § 2 runs estate-scan.py, `estate-dispatch.py slices` and `estate-rank.py rank`, cites readiness-grade.md
 //       § The grading agents, and briefs the status agents to run /thread:status and return the number of the status
@@ -85,6 +85,13 @@
 //   o19 one command per item (p63-4): the `## Process` preamble says zsh never word-splits a parameter expansion and
 //       gives the per-item forms (a `while IFS= read -r` file, an array `"${notes[@]}"`) for § 6 step 2 and § 7
 //       step 4.
+//   o20 one needs-you list (p71-5, ADR 0090 § p71-5 d5-d6): § 2 runs `unfinished-rollout.py needs-you` into
+//       `"$S/needs-you.json"`, and its failure runs the lines with no flag; the `rounds` line (§ 3) and the `plan`
+//       lines (§ 6 and § 9) pass `--needs-you "$S/needs-you.json"`; § 4's Sign-off names that list; § 7 leaves a
+//       ticked big project's stops to the repair beside its orient and to § 4's round only the gates it asked of a
+//       small project's rollouts, and "has no sign-off step" is gone; the Scope and the Steps name the read; and
+//       SIGN_OFF_LINE and REPAIR_LINE open with REPAIR_BESIDE and ROUND_LINE with ROUND_CLAUSE, naming its gates, the
+//       openings orient § 2 reads (a python child loads them).
 // One pure function, check(files, consts), returns the failing rules; every control mutates one place and fails exactly
 // its rule. Reads files only (the python child imports estate-dispatch.py, which runs nothing at import).
 import { test } from 'node:test'
@@ -121,7 +128,9 @@ m = importlib.util.module_from_spec(s)
 s.loader.exec_module(m)
 print(json.dumps({"STATUS_ACTIONS": {str(k): list(v) for k, v in m.STATUS_ACTIONS.items()},
                   "DECISIONS_HEADING": m.DECISIONS_HEADING, "RULING_LINE": m.RULING_LINE, "LABEL_MAX": m.LABEL_MAX,
-                  "PICK_MAX": m.PICK_MAX, "PICK_NONE": m.PICK_NONE}))
+                  "PICK_MAX": m.PICK_MAX, "PICK_NONE": m.PICK_NONE, "ROUND_CLAUSE": m.ROUND_CLAUSE,
+                  "ROUND_LINE": m.ROUND_LINE, "REPAIR_BESIDE": m.REPAIR_BESIDE,
+                  "SIGN_OFF_LINE": m.SIGN_OFF_LINE, "REPAIR_LINE": m.REPAIR_LINE}))
 `
 function constants() {
   const r = spawnSync('python3', ['-c', PY, path.join(root, SCRIPT)], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } })
@@ -478,6 +487,31 @@ function check(files, consts) {
   need('o19', 'the `## Process` preamble', preamble, ['never word-splits a parameter expansion', '`while IFS= read -r',
     '"${notes[@]}"', '§ 6 step 2', '§ 7 step 4'])
 
+  // o20: one needs-you list, and one owner per stop per pass (p71-5).
+  const NY = '--needs-you "$S/needs-you.json"'
+  need('o20', '§ 2', s2, ['`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py needs-you > "$S/needs-you.json"`',
+    'the `rounds` and `plan` lines then run without `--needs-you`'])
+  need('o20', '§ 3', s3, [`--budget <N> ${NY} > "$S/rounds.json"`, "a rollout the list could not read keeps the scan's"])
+  need('o20', '§ 4', s4, ["The sign-offs asked here are § 2's needs-you list's gate items, his and the system's"])
+  need('o20', '§ 6', s6, [`--status <rollout>=<N> ${NY} > "$S/plan.json"`])
+  need('o20', '§ 9', s9, [`--assume-answered --status <rollout>=<N> ${NY} > "$S/plan.json"`])
+  need('o20', '§ 7', s7, ["That repair owns the rollout's stops for this pass", "the orient's § 3.7 leaves them to it",
+    "A small project's orient leaves to § 4's round only the sign-offs that round asked of its rollouts",
+    'one the round left unasked (a paused or draining rollout, a Needs-you question) is put by the orient',
+    "naming the sign-offs this pass's own round asked of its rollouts, when it asked any"])
+  if (/has no sign-off step/.test(all)) flag('o20', 'the skill still says the orient has no sign-off step')
+  need('o20', 'the Scope', S(/^## Scope/), ["`unfinished-rollout.py needs-you`, the one needs-you list"])
+  need('o20', 'the Steps', S(/^## Steps that need no ask/), ['`unfinished-rollout.py needs-you`'])
+  const beside = consts.REPAIR_BESIDE ?? ''
+  if (!beside.includes('/thread:repair [[{rollout}]] beside this session') ||
+    !String(consts.SIGN_OFF_LINE ?? '').startsWith(beside) || !String(consts.REPAIR_LINE ?? '').startsWith(beside)) {
+    flag('o20', 'SIGN_OFF_LINE and REPAIR_LINE do not both open with REPAIR_BESIDE')
+  }
+  const roundLine = String(consts.ROUND_LINE ?? '')
+  if (!consts.ROUND_CLAUSE || !roundLine.startsWith(consts.ROUND_CLAUSE) || !roundLine.includes('{gates}')) {
+    flag('o20', 'ROUND_LINE does not open with ROUND_CLAUSE and name its {gates}')
+  }
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -494,7 +528,7 @@ const only = (files, consts, rules, what) => {
   assert.deepEqual(r.fails, rules, `${what}: ${r.details.join('\n')}`)
 }
 
-test('the skill, its scripts, schedule, status and the docs agree (o1-o19)', () => {
+test('the skill, its scripts, schedule, status and the docs agree (o1-o20)', () => {
   const r = check(FILES, CONSTS)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
@@ -708,4 +742,14 @@ test('control o18: answer 16 without the order, or schedule\'s orient-all form w
 test('control o19: the Process preamble without the zsh rule or its array form fails o19 alone', () => {
   only(swap(FILES, SKILL, 'never word-splits a parameter expansion', 'splits a parameter expansion'), CONSTS, ['o19'], 'zsh')
   only(swap(FILES, SKILL, '(`for n in "${notes[@]}"`)', '(a loop over it)'), CONSTS, ['o19'], 'array')
+})
+
+test('control o20: a line without the list, the read gone, the orient back to no sign-off step, or a line that no longer opens with what orient § 2 reads fails o20 alone', () => {
+  const NY = ' --needs-you "$S/needs-you.json"'
+  only(swap(FILES, SKILL, `--budget <N>${NY} > "$S/rounds.json"`, '--budget <N> > "$S/rounds.json"'), CONSTS, ['o20'], 'rounds')
+  only(swap(FILES, SKILL, `--assume-answered --status <rollout>=<N>${NY}`, '--assume-answered --status <rollout>=<N>'), CONSTS, ['o20'], 'dry run')
+  only(swap(FILES, SKILL, 'unfinished-rollout.py needs-you > "$S/needs-you.json"`', 'unfinished-rollout.py needs-you`'), CONSTS, ['o20'], 'read')
+  only(swap(FILES, SKILL, "That repair owns the rollout's stops for this pass", '`/thread:orient` has no sign-off step'), CONSTS, ['o20'], 'owner')
+  only(FILES, { ...CONSTS, REPAIR_LINE: 'Leave that rollout to the repair.' }, ['o20'], 'REPAIR_LINE')
+  only(FILES, { ...CONSTS, ROUND_LINE: 'Leave its sign-offs to the round.' }, ['o20'], 'ROUND_LINE')
 })

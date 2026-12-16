@@ -255,6 +255,15 @@ and Drift and the slots for each swept project.
   supersedes the whole set.
 - **Decisions waiting**: an open task tagged `decisions` (the weekly Reflection's decision task,
   ADR 0037 d5) is Lachy's, decided at Chorus's Thursday Reflection Routine through `/thread:reflect --decide`.
+- **His stops** (p71-5, ADR 0090 § p71-5), for a project target only: run
+  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards --project "<name>" [--project "<swept sub-project>"]… [--left-to-repair <rollout>]… [--left-to-round <task>]…`
+  once, § 1's name first (its seen stamp opens the window), then one `--project` per swept sub-project. Each line of
+  this session's prompt that opens `orient-all is starting /thread:repair [[<rollout>]] beside this session` adds one
+  `--left-to-repair <rollout>`, and a line that opens `orient-all's own round asks the sign-offs of` adds one
+  `--left-to-round <task>` per `[[<task>]]` it names: those stops are another session's this pass, and a sign-off the
+  round did not ask is still put here. It is read-only, the needs-you list's one reading; keep its JSON for § 3's
+  **Cleared for you** and § 3.7. A non-zero exit is one `stop-cards:` line in § 3, with no cards. An area or scoped
+  target runs none, nor does `--backlog`.
 
 **Under `--backlog`.** The task sweep is `backlog-orient.py sweep`'s rows, by the Pulse's line rules, and the slots,
 drift, placement, threads and related projects run over its `projects[]` only; its `unparseable` rows go to § 4's mend
@@ -264,6 +273,13 @@ drift, placement, threads and related projects run over its `projects[]` only; i
 
 A situational report written for Lachy catching up, not a log:
 
+- **Cleared for you** (p71-5; a project target): from § 2's `stop-cards`, each `cleared[]` line, numbered as printed,
+  `<n>. <did> ([[<task>]], <act>, <ts>) · undo: <undo>`, a `none:` undo read as `no undo: <the rest of it>`; then, when
+  `leftCount` is above 0, one line saying how many stops the Stops pass left to him since `since`. His `undo <n>` makes
+  this session run that line's undo by `${CLAUDE_PLUGIN_ROOT}/skills/repair/SKILL.md` § 3's *Overturning a
+  Cleared-for-you line*, his words in single quotes; a `none:` undo is never run. On Look only and a dry run the lines
+  are shown and nothing is run, and the next default orient shows them again. Omitted with no lines. On Look only and
+  Steer only it also says how many of his stops (`count`) wait for the next default orient.
 - **Headline** (1–2 sentences): the state of the project as a whole.
 - **Balls in the air**: per-sub-project one-liners — the slot first
   (`next: <next_action> ([[<task>]])`, `unparseable: <why> ([[<task>]])`
@@ -379,6 +395,58 @@ option's description says what it does. The Note is the Board's `In my words`
 **His words.** Typed words that clearly name a pick count as that pick. Anything else records nothing, so its idea or
 dump is offered again, and § 6 reports it.
 
+**With his stops.** On the Stage, when § 3.7 holds stop cards, they go first on this Board, before the idea cards, and
+the Board is titled `Your stops and ideas`, still `choice`, one Send for both; with no idea cards the stop cards form
+their own `review` Board titled `Your stops`, each card's `action` its `skip`. The Lead-in adds one sentence: "each stop
+card says what a skip does: a card you skip goes ahead as proposed when that can be undone, and otherwise holds; a
+sign-off, a Felt check and a merge setting never move on a skip." Off the Stage the stop cards' calls come first (§ 3.7).
+
+### 3.7. His stops
+
+On a default run on a project target, a child orient that orient-all starts included, the stops of his on the
+project's rollouts are put to him here, after § 3.6 gathers its idea cards and before the reshuffle (p71-5, ADR 0090
+§ p71-5): one card for each card § 2's `stop-cards` printed, in its order. Look only, Steer only, a dry run, an area
+or scoped target and `--backlog` put none, so they land nothing and write no stamp; Steer only shows § 3's **Cleared
+for you** and how many wait. An empty card list puts nothing new, and still writes the seen stamp below.
+
+**Seen before it is signed.** Before the Board or the first call, each gate card's `gateText` is printed verbatim
+under its `item`: no sign-off is ever asked unseen (ADR 0008). A gate card carries no pick, and one he skips holds.
+
+**The ask** (Owner *yours*: whether a stop of his moves, and how, is his own call,
+`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3): the stop cards go as `stop-cards` prints them, each card's rows,
+options and lands as printed. On the Stage they join § 3.6's Board (**With his stops.**), one Send. Off the Stage each
+card's `ask` goes into AskUserQuestion's `questions` verbatim, four a call, one call straight after another, before
+§ 3.6's idea questions. A picked option the card marks `asks_words` (Needs a change, In my words, Passed, Failed, and
+Hand it back on a stop that left a question) takes one plain-text follow-up for his words; other typed words that
+clearly name an option count as that option. A stopped or unanswered call (a Board he does not send, or *Later*) lands
+nothing and writes no stamp. A card he skips lands its `skip`.
+
+**Landing his answers**, in card order, once the Board is sent or the last call answered, by each picked option's
+`land`:
+
+- `approve-gates`, `defer` and `hand-back`: resolve each rollout's root once,
+  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <rollout note>`, then run
+  from `<root>`: `python3 <root>/skills/execute/scripts/reconcile-rollout.py approve-gates --tasks <t> --rollout <rollout note>`,
+  `… defer --tasks <t>[,<each stop.dependants[].slug>] --rollout <rollout note>` or `… hand-back --tasks <t>` (its exit 2
+  naming `/thread:repair` sends the card to `repair`). An `engine-snapshot:` refusal is re-run once from the root it
+  names; a resolve exit 3 leaves that rollout's cards unlanded, reported with its stderr line.
+- `felt-passed` and `felt-failed`: from the plugin root,
+  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py felt-check --task <t> --passed|--failed '<his words>'`.
+- `restore` and `dismiss`: the card's Detail names the command; on a live rollout its `merge-settings.py` runs from
+  `<root>` with the same arguments, else the Detail's own `→ restore:` or `→ dismiss:` line as written.
+- `repair`: `/thread:repair [[<rollout>]]` with his words (for `As proposed`, the pick), which it records through
+  `record-answer` (repair § 3); only on a card whose `stop.live` is true, after the writers above, one rollout at a time.
+- `reshuffle`: the task joins § 5 carrying his ruling (`reshuffle.md` R1, **His stop rulings**). `steer`: it rides
+  § 6's steer. `report` and `none`: nothing is written, and the report names it.
+
+**The seen stamp** is written on every default project run once § 3's report is shown, with cards or without: with
+none, straight away; with cards, once his answers land. Run
+`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project "<name>" --at <the read's until>`,
+§ 1's name and `stop-cards`' `until`, so the next default orient's **Cleared for you** opens there. Only a stopped or
+unanswered call withholds it (and a failed `stop-cards`, which has no `until`). The report names what landed, what
+held, what went to repair or the reshuffle, and each `leftOut[]` group in one line (left to the repair beside this
+session, or to orient-all's round).
+
 ### 4. Reshuffle by default
 
 No question (ADR 0036 d5): Lachy picked Reshuffle at every orient, so the audit flows straight into
@@ -393,7 +461,9 @@ card (§ 3.5), and whose grill he can stop at any question. The opt-outs come wi
   slot write.
 - **An empty shape** (§ 3 Shape: nothing loose, unclear or unphased, no pull-ins, and no idea he picked to build) —
   nothing to reshuffle, so go straight to § 6's steering. A `Build it now` pick on the ideas Board (§ 3.6) is a loose
-  item (reshuffle R1), so a shape that holds one is never empty and § 5 runs; § 6's garden record runs either way.
+  item (reshuffle R1), so a shape that holds one is never empty and § 5 runs; § 6's garden record runs either way. A
+  § 3.7 ruling that lands `reshuffle` is an item too (reshuffle R1, **His stop rulings**), so a shape that holds one is
+  never empty either.
 
 **Drift fixes.** A default run and Steer only authorise them, as choosing Reshuffle did under ADR
 0027; the § 3 Drift line is the notice, and `--look` applies none. Re-run
@@ -581,7 +651,8 @@ record failed is offered again, and its next orient finds it covered again.
   rollout note this orient wrote is printed, none dropped or rolled into a count, under the heading
   `Left out of the rollout:`, one line each, `- [[<task>]]: <reason>`. Its reason is one of: `open fork: <the fork>` (§ 2 Open forks);
   `conversation-gated` (the weekly decision task's `decisions` tag names it; § 7 Exclusions); `in flight` (§ 2);
-  `handed to you (Mixed)`; `Not now`; `Hands-on` (a serial-shaped cluster Hands-on left unstamped); `session lane`;
+  `handed to you (Mixed)`; `Not now`; `held at your stop card (§ 3.7)` (a left-out row he left at its card);
+  `Hands-on` (a serial-shaped cluster Hands-on left unstamped); `session lane`;
   `left out by schedule: <its line>` (a Pre-flight leaver, a gate, a branch collision, a `sessionLane` or `leftOut`
   row, each with schedule's own line); `would have taken: <schedule's refusal>` (schedule stopped at § 0, at § Serial path S3, or on
   uncommitted grill docs, so nothing joined); or one line of what actually held it. A task another project's work
@@ -735,7 +806,8 @@ given). It resolves, asks, reads and writes nothing.
   `repos:` entry (§ 4) and the
   Priorities card with the Notes that correct it (§ 3.5) aside. The gate is where Lachy sees the reshuffle before
   anything lands. The garden's idea pass (§ 1.5) is no orient write: it is the idea pass's own run, inside its garden
-  alone, and the garden's record (§ 6) runs after the gate.
+  alone, and the garden's record (§ 6) runs after the gate. § 3.7's answers land before the gate through their own
+  writers, with the seen stamp: they are his acts on his rollouts' stops, not the reshuffle's.
 - **Don't read an idea, inbox or trail note in this context**, and don't run the idea pass here: § 1.5's helper alone
   reads and writes the garden and hands back its lines (ADR 0087 d3).
 - **Don't recommend more than one focus item**, and don't pad the audit —
@@ -750,7 +822,9 @@ given). It resolves, asks, reads and writes nothing.
   lifecycle**: schedule
   § 0 supersedes only what its unfinished-rollout check allows (this project's, paused or never
   started); this project's running one is joined (§ 6); anything else waits (§ 6). Two would share one clone's
-  worktrees, canary windows and default branch (ADR 0064), and another rollout's lifecycle is its own lead's.
+  worktrees, canary windows and default branch (ADR 0064), and another rollout's lifecycle is its own lead's. § 3.7's
+  acts (a sign-off, a defer, a hand-back, a Felt check, a restore or dismiss, a repair on his words) are his answers
+  landed through the needs-you writers, no lifecycle move: the rollout's own lead still runs it.
 - **Don't use orient for a single live thread** — that's `next`.
 - **Under `--backlog`, don't put a question before the start, or start a serial note**: its questions come last, a
   serial note is listed on the Chorus Stage at B8, never started through `create_thread`, and it never runs
@@ -759,7 +833,8 @@ given). It resolves, asks, reads and writes nothing.
 ## Steps that need no ask
 
 The reads and read-only commands this skill runs (`resolve-target.py` without `--learn`, `next-action.py read`, the
-reconcile dry run, `thread-placement.py audit` and `missing`, a plain `declared-check.py run`, `garden.py find`, `git status`
+reconcile dry run, `thread-placement.py audit` and `missing`, a plain `declared-check.py run`, `garden.py find`,
+`unfinished-rollout.py stop-cards`, `git status`
 and `git log`;
 `backlog.md` and `reshuffle.md` included), and a re-run of one that died on a network error, are taken on your own:
 none of them writes anything. Only the *yours* questions this skill names reach Lachy

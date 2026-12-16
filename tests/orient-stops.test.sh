@@ -1,0 +1,296 @@
+#!/usr/bin/env bash
+# p71-5 (ADR 0090 § p71-5): an orient puts its project's stops to him (skills/_shared/scripts/unfinished-rollout.py
+# `stop-cards` and `stops-seen`; the orient's § 3.7).
+#   O1  `stop-cards --project Demo`: one card per his stop, a gate card holding all its task's gates; each card's rows,
+#       options and lands, its recommendation, its skip and its `ask`; the system's set-aside is absent.
+#   O1b a spend gate his by rule 2: no proposal, no pick, a skip that holds.
+#   O2  cleared[]: only the project's closing lines in [since, until], in ts order, an undone act left out; leftCount.
+#   O3  since: the flag, else the project's seen stamp, else now less 7 days; stops-seen keeps the later stamp.
+#   O4  Edge: a pick no option opens (As proposed), a Felt check, a take-out on no live rollout, a left-out row.
+#   O5  --left-to-repair and --left-to-round leave their cards to the repair and the round, named in leftOut[]; a gate
+#       the round did not ask stays.
+#   O7  no --project: every his card, and no cleared[].
+#   O8  the card builder in-process: a hold, a hand-over and a hold cycle each ask two options; a merge setting and a
+#       left-out sign-in row; a repair on no live rollout reports, but As proposed on a task goes to the reshuffle; a
+#       `Leave it:` pick on a set-aside or a take-out is that card's own leave option; an overturn's mark picks nothing.
+#   O9  a question on the set-aside: Hand it back goes to repair with his words, so a skip leaves it set aside.
+#   O6  the cards' writers land: approve-gates and hand-back clear both Demo cards.
+# One temp vault; HOME, the events dir, the seen file and the lock dirs temp; --now pinned. Fast tier. bash 3.2-compatible.
+set -uo pipefail
+export TZ=UTC PYTHONDONTWRITEBYTECODE=1
+cd "$(dirname "$0")/.."
+. tests/lib/assert.sh
+unset $(git rev-parse --local-env-vars)
+unset XDG_STATE_HOME
+root=$(pwd -P)
+UR="$root/skills/_shared/scripts/unfinished-rollout.py"
+RR="$root/skills/execute/scripts/reconcile-rollout.py"
+
+TMP=$(mktemp -d) || { echo 'FAIL - mktemp'; exit 1; }
+TMP=$(cd "$TMP" && pwd -P)
+trap 'rm -rf "$TMP"' EXIT
+export HOME="$TMP/home" THREAD_EVENTS_DIR="$TMP/events" THREAD_NOTE_LOCK_DIR="$TMP/note-locks"
+export THREAD_LEG_LOCK_DIR="$TMP/locks" THREAD_ORIENT_SEEN_FILE="$TMP/state/orient-seen.json"
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+mkdir -p "$HOME" "$THREAD_EVENTS_DIR"
+T="$TMP/vault/Work/Tasks"; mkdir -p "$T/Archive/Rollouts"
+NOW=2026-12-15T00:00:00Z
+INVITE='What would make this wrong for you?'
+
+# note <slug> <status> <rollout | -> <heading | -> [frontmatter line]...: a task note of project $P
+note() {
+  local s=$1 st=$2 ro=$3 h=$4 l; shift 4
+  { printf -- '---\ntags: [task]\nstatus: %s\nprojects: ["[[%s]]"]\n' "$st" "$P"
+    [ "$ro" = "-" ] || printf 'rollout: "[[%s]]"\n' "$ro"
+    for l in "$@"; do printf '%s\n' "$l"; done
+    printf -- '---\n\n'
+    [ "$h" = "-" ] || printf '# %s\n\n' "$h"
+    printf '## Notes\n\nbody\n'; } > "$T/$s.md"
+}
+sec() { printf '\n%s\n\n%s\n' "$2" "$3" >> "$T/$1.md"; }
+diag() { sec "$1" '## Blocker diagnosis' "### Run 1 ($3)"$'\n\n'"$2"$'\nmore detail'; }
+gates() { local s=$1 g out=""; shift; for g in "$@"; do out="$out- $g"$'\n'; done; sec "$s" '## Gated inputs (awaiting sign-off)' "${out%$'\n'}"; }
+# chain <slug> <log> <task>...: a live serial rollout of project $P, its Leg log <log>
+chain() {
+  local s=$1 log=$2 t i=0; shift 2
+  { printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nprojects: ["[[%s]]"]\n' "$P"
+    printf 'shape: serial\nchain_copies: []\nsurfaces:\n  - "vault:Work/%s"\n---\n\n## Notes\n\n' "$s"
+    printf '## Queue\n\n| # | Task | Launch | Surfaces |\n|---|---|---|---|\n'
+    for t in "$@"; do i=$((i + 1)); printf '| %s | [[%s]] | `cc-demo` | `vault:Work/%s` |\n' "$i" "$t" "$s"; done
+    printf '\n## Leg log\n\n%s\n' "$log"; } > "$T/$s.md"
+}
+key() { python3 -c 'import hashlib, sys; print(hashlib.sha256(f"{sys.argv[1]}\n{sys.argv[2]}".encode()).hexdigest()[:12])' "$1" "$2"; }
+mark() {
+  local line="- $2 $3 ($4 $(key "$4" "$5"))${6:+: $6}"
+  if grep -q '^## Stops pass$' "$T/$1.md"; then printf '%s\n' "$line" >> "$T/$1.md"; else sec "$1" '## Stops pass' "$line"; fi
+}
+q() { python3 -c 'import json, sys; d = json.loads(sys.argv[1]); print(eval(sys.argv[2]))' "$1" "$2" 2>&1; }
+# cards [flag]...: stop-cards at NOW; c <expr> over its JSON as d, K its cards by task
+cards() { C=$(python3 "$UR" stop-cards --tasks-dir "$T" --now "$NOW" --gh-bin "$TMP/no-gh" "$@" 2>"$TMP/err"); rc=$?; }
+c() { python3 -c 'import json, sys
+d = json.loads(sys.argv[1]); K = {x["stop"]["task"]: x for x in d["cards"]}
+L = lambda t, f="label": [o.get(f) for o in K[t]["options"]]
+print(eval(sys.argv[2]))' "$C" "$1" 2>&1; }
+seen() { python3 "$UR" stops-seen "$@" 2>"$TMP/err"; }
+L() { printf -- '- %s Leg 1 %s\n' "$1" "$2"; }
+
+# ---- Demo, the serial chain ro-d: a gate his by a mark (with a second, system gate), a marked set-aside, a system one --
+P=Demo
+SAD='Set aside by Leg 1 of [[ro-d]]:'
+chain ro-d "$(L 2026-12-01T00:00+00:00 'began: leg-1 session s0 in cc-demo from /f'
+L 2026-12-02T01:00+00:00 'set aside [[d-aside]] (blocked): the copy needs a rewrite'
+L 2026-12-03T01:00+00:00 'set aside [[d-gate]] (gate-pending): a sign-off'
+L 2026-12-04T01:00+00:00 'set aside [[d-sys]] (blocked): the copy needs a rewrite')" d-aside d-gate d-sys
+GP='irreversible: publish the post live on animately.co'; GB='irreversible: announce it on the blog'
+note d-gate gate-pending ro-d 'Publish the post'; gates d-gate "$GP" "$GB"
+note d-aside blocked ro-d 'Rewrite the copy'; diag d-aside "$SAD the copy needs a rewrite" 2026-12-02T01:00+00:00
+note d-sys blocked ro-d 'Rewrite the footer'; diag d-sys "$SAD the copy needs a rewrite" 2026-12-04T01:00+00:00
+PG='Sign off: the post is ready. What: the launch post goes live on the site. Goal: the launch lands on Monday. Options: sign off now, or hold it a week.'
+PA='Hand it back: the copy was rewritten by hand. What: the new copy is in the note. Goal: the launch copy is ready. Options: hand it back, or defer it.'
+mark d-gate 2026-12-05T00:00+00:00 his gate "$GP" "$PG"
+mark d-aside 2026-12-05T00:00+00:00 his set-aside "$SAD the copy needs a rewrite" "$PA"
+
+# ---- Other, the serial chain ro-o: a spend gate, his by rule 2 ---------------------------------------------------------
+P=Other
+chain ro-o "$(L 2026-12-01T00:00+00:00 'began: leg-1 session s0 in cc-demo from /f'
+L 2026-12-03T02:00+00:00 'set aside [[o-spend]] (gate-pending): a spend')" o-spend
+note o-spend gate-pending ro-o 'Render the trailer'; gates o-spend 'spend: render farm — cap 50 USD'
+
+# ---- Edge: a marked set-aside whose pick names no option; outside any live rollout a take-out, a left-out row and a
+# Felt check ----------------------------------------------------------------------------------------------------------
+P=Edge
+SAE='Set aside by Leg 1 of [[ro-e]]:'
+chain ro-e "$(L 2026-12-01T00:00+00:00 'began: leg-1 session s0 in cc-demo from /f'
+L 2026-12-02T01:00+00:00 'set aside [[e-aside]] (blocked): the grid needs a call')" e-aside
+note e-aside blocked ro-e 'Pick the grid'; diag e-aside "$SAE the grid needs a call" 2026-12-02T01:00+00:00
+PE='Ask the designer which grid to keep. What: two grids compete. Goal: one grid ships with the launch. Options: ask now, or keep both.'
+mark e-aside 2026-12-05T00:00+00:00 his set-aside "$SAE the grid needs a call" "$PE"
+for r in ro-x1 ro-x2 ro-x3; do
+  { printf -- '---\ntags: [task, rollout]\nstatus: done\n---\n\n## Notes\n\n'
+    printf -- '- 2026-11-0%sT09:00+00:00 take-out: [[e-out]] after 3 Overtime runs (review; it never cleared; no PR; feedback 0123456789ab)\n' "${r#ro-x}"
+  } > "$T/Archive/Rollouts/$r.md"
+done
+note e-out open - 'Split the importer' 'taken_out: 3' 'taken_out_next: you' 'taken_out_of: ["[[ro-x1]]", "[[ro-x2]]", "[[ro-x3]]"]'
+NG='irreversible: publish the page live'
+note e-left open - 'Publish the page'
+sec e-left '## Left out at schedule' "- 2026-11-18 e-left: needs mcp__x__*, which did not read signed in: sign in to x, then /thread:orient --steer
+- 2026-11-20 e-left: unsigned gate: $NG; /thread:schedule --tasks e-left asks you to approve it, and chains it once approved"
+sec e-left '## Approved gates' "- $NG (approved 2026-11-21, asked ahead at schedule)"
+note e-felt done - 'Try the panel' 'merged: 2026-12-09T00:00:00+00:00'
+sec e-felt '## Felt check' '- 2026-12-09T10:00+00:00 open: try [[e-felt]] by hand once it is live'
+# the take-out's and the left-out row's texts, as needs-you reads them, for their marks
+N=$(python3 "$UR" needs-you --tasks-dir "$T" --now "$NOW" --gh-bin "$TMP/no-gh" 2>/dev/null)
+text() { q "$N" "next(i['text'] for i in d['items'] if i['task'] == '$1')"; }
+mark e-out 2026-12-01T00:00+00:00 his take-out "$(text e-out)" \
+  'Park it: nothing reads the importer now. What: it was taken out three times. Goal: the import waits for the new format. Options: park it, or rewrite it.'
+mark e-left 2026-12-01T00:00+00:00 his left-out "$(text e-left)" \
+  'Hold it until the launch. What: the page is ready. Goal: it ships with the launch. Options: steer now, or wait.'
+
+# ---- Cleared for you: three Demo acts in the window, and every control ------------------------------------------------
+# CL <ts> <act> <key> <home> <project> [more json]
+CL() { printf '{"v": 1, "ts": "%s", "host": "h", "rollout": null, "task": null, "kind": "cleared", "act": "%s", "source": "set-aside", "key": "%s", "home": "%s", "why": "w", "project": "%s"%s}\n' \
+  "$1" "$2" "$3" "$4" "$5" "${6:+, $6}" >> "$THREAD_EVENTS_DIR/cleared.jsonl"; }
+DU='"did": "d", "undo": "python3 -B /r/x.py undo"'
+CL 2026-12-12T03:00:00Z waits aaaaaaaaaaa1 c-wait Demo "$DU, \"stopTask\": \"c-wait\", \"stopRollout\": \"ro-d\""
+CL 2026-12-11T01:00:00Z signed aaaaaaaaaaa2 c-sign Demo "$DU, \"stopTask\": \"c-sign\", \"stopRollout\": \"ro-d\""
+CL 2026-12-11T02:00:00Z parked aaaaaaaaaaa3 c-park 'Other, Demo' '"did": "d", "undo": "none: a park is undone by hand"'
+CL 2026-12-01T00:00:00Z signed aaaaaaaaaaa4 c-early Demo "$DU"
+CL 2026-12-16T00:00:00Z signed aaaaaaaaaaa5 c-late Demo "$DU"
+CL 2026-12-11T00:00:00Z signed aaaaaaaaaaa6 c-other Other "$DU"
+CL 2026-12-11T05:00:00Z left aaaaaaaaaaa7 c-left Demo "$DU"
+CL 2026-12-11T06:00:00Z began aaaaaaaaaaa8 c-began Demo '"of": "signed"'
+CL 2026-12-11T07:00:00Z rerouted aaaaaaaaaaa9 c-rr Demo "$DU"
+CL 2026-12-11T08:00:00Z overturned aaaaaaaaaaa9 C-RR Demo "$DU, \"undoes\": \"rerouted\""
+CL 2026-12-12T04:00:00Z overturned aaaaaaaaaaa1 c-wait Demo "$DU, \"undoes\": \"his\""
+
+echo "== O1 the Demo cards"
+cards --project Demo --since 2026-12-10T00:00:00Z
+ok "$rc|$(c 'd["count"], [x["id"] for x in d["cards"]], [(x["stop"]["task"], x["stop"]["source"]) for x in d["cards"]]')" \
+  "0|(2, ['s1', 's2'], [('d-aside', 'set-aside'), ('d-gate', 'gate')])" \
+  "O1: two cards, in needs-you order, the system's set-aside absent"
+ok "$(c '[[r["label"] for r in x["rows"]] for x in d["cards"]]')" \
+  "[['Why', 'Since', 'Proposal', 'What', 'Goal', 'Options', 'If you skip it', 'Your Note'], ['Why', 'Since', 'Proposal', 'What', 'Goal', 'Options', 'If you skip it', 'Your Note']]" \
+  "O1: each card's rows, the proposal split into its four parts"
+ok "$(c '[(x["rows"][0].get("role"), x["rows"][-1]["text"], x["ask"]["question"].endswith(" " + x["rows"][-1]["text"]), x["stop"]["live"]) for x in d["cards"]]')" \
+  "[('why', '$INVITE', True, True), ('why', '$INVITE', True, True)]" "O1: Why is the why row; the Note invites; the ask ends with it; both live"
+ok "$(c 'all(set(o) - {"asks_words"} == {"label", "description", "land"} for x in d["cards"] for o in x["options"])')" "True" \
+  "O1: every option is its label, description and land (and asks_words when it asks his words)"
+ok "$(c 'L("d-gate"), L("d-gate", "land"), L("d-gate", "asks_words")')" \
+  "(['Sign off', 'Hold', 'Decline (defer it)', 'Needs a change'], ['approve-gates', 'none', 'defer', 'repair'], [None, None, None, True])" \
+  "O1: the gate card's options and lands, no In my words"
+ok "$(c 'K["d-gate"]["recommended"], any("Recommended:" in o["description"] for o in K["d-gate"]["options"]), K["d-gate"]["skip"], K["d-gate"]["action"]')" \
+  "(None, False, 'Hold', 'Hold?')" "O1: a gate card picks nothing, even with a proposal, and a skip holds"
+ok "$(c 'K["d-gate"]["rows"][2]["text"], K["d-gate"]["rows"][6]["text"].startswith("Hold: ")')" "('Sign off: the post is ready', True)" \
+  "O1: its proposal is only a row; If you skip it names the hold"
+ok "$(c 'K["d-gate"]["gateText"]')" "- $GP
+- $GB" "O1: gateText is the whole gated-inputs section, verbatim, the system's gate too"
+ok "$(c 'K["d-gate"]["more"][-1]["label"], K["d-gate"]["more"][-1]["text"] == K["d-gate"]["gateText"], len(K["d-gate"]["stop"]["keys"])')" \
+  "('Gated inputs', True, 2)" "O1: … in More too, and the card holds both gates' keys"
+ok "$(c '[o["label"] for o in K["d-gate"]["ask"]["options"]], K["d-gate"]["ask"]["header"], K["d-gate"]["ask"]["multiSelect"], "Its gated inputs are printed above." in K["d-gate"]["ask"]["question"]')" \
+  "(['Sign off', 'Hold', 'Decline (defer it)'], 'Sign-off', False, True)" "O1: the gate's ask: no words option, its header, its gates printed above"
+ok "$(c 'L("d-aside"), L("d-aside", "land"), K["d-aside"]["options"][-1].get("asks_words")')" \
+  "(['Hand it back', 'Leave it set aside', 'Defer it', 'Needs a change'], ['hand-back', 'none', 'defer', 'repair'], True)" \
+  "O1: the set-aside's pick moves first; Needs a change asks his words"
+ok "$(c 'K["d-aside"]["recommended"], K["d-aside"]["options"][0]["description"].endswith(" Recommended: the copy was rewritten by hand"), K["d-aside"]["skip"], K["d-aside"]["action"]')" \
+  "('Hand it back', True, 'Hand it back', 'Hand it back?')" "O1: … recommended with its reason, and a skip hands it back"
+ok "$(c 'K["d-aside"]["ask"]["question"]')" \
+  "Rewrite the copy stopped while being built. Proposed: Hand it back: the copy was rewritten by hand. $INVITE" \
+  "O1: the set-aside's ask question, led by its why, which names it"
+
+echo "== O1b a spend gate"
+cards --project Other --since 2026-12-10T00:00:00Z
+ok "$(c '[(x["stop"]["task"], x["recommended"], x["skip"], [r["label"] for r in x["rows"]]) for x in d["cards"]]')" \
+  "[('o-spend', None, 'Hold', ['Why', 'Since', 'If you skip it', 'Your Note'])]" "O1b: no proposal, no Proposal row, no pick, a skip that holds"
+
+echo "== O2 cleared[]"
+cards --project Demo --since 2026-12-10T00:00:00Z
+ok "$(c '[(l["n"], l["act"], l["task"], l["rollout"], l["undo"]) for l in d["cleared"]], d["leftCount"]')" \
+  "([(1, 'signed', 'c-sign', 'ro-d', 'python3 -B /r/x.py undo'), (2, 'parked', 'c-park', None, 'none: a park is undone by hand'), (3, 'waits', 'c-wait', 'ro-d', 'python3 -B /r/x.py undo')], 1)" \
+  "O2: the window's Demo acts in ts order with their undos; before since, after until, another project, left, began and an undone act are absent"
+ok "$(c 'sorted(d["cleared"][0])')" "['act', 'did', 'n', 'rollout', 'task', 'ts', 'undo']" "O2: a cleared line's keys"
+
+echo "== O3 since"
+cards --project Demo
+ok "$(c 'd["since"], d["sinceFrom"], d["until"]')" "('2026-12-08T00:00:00Z', 'default', '2026-12-15T00:00:00Z')" "O3: no stamp: now less 7 days"
+seen --project Demo --at 2026-12-11T01:30:00Z >/dev/null; ok "$?" 0 "O3: stops-seen writes the stamp"
+seen --project Other --at 2026-12-01T00:00:00Z >/dev/null
+seen --project '[[Demo]]' --at 2026-12-10T00:00:00Z >/dev/null
+cards --project Demo
+ok "$(c 'd["since"], d["sinceFrom"], [l["act"] for l in d["cleared"]]')" "('2026-12-11T01:30:00Z', 'seen', ['parked', 'waits'])" \
+  "O3: the seen stamp is the window's start, and an earlier --at leaves it"
+ok "$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])))' "$THREAD_ORIENT_SEEN_FILE")" \
+  "{'v': 1, 'projects': {'demo': '2026-12-11T01:30:00Z', 'other': '2026-12-01T00:00:00Z'}}" "O3: one stamp per project"
+cards --project Demo --since 2026-12-01T00:00:00Z; ok "$(c 'd["sinceFrom"]')" flag "O3: --since wins"
+seen --project Demo --at nonsense; ok "$?|$(cat "$TMP/err")" "2|unfinished-rollout: --at nonsense: not an ISO time" "O3: a bad --at exits 2"
+cards --project Demo --since nonsense; ok "$rc|$C" "2|" "O3: a bad --since exits 2, no stdout"
+
+echo "== O4 Edge"
+cards --project Edge
+ok "$(c '[x["stop"]["task"] for x in d["cards"]]')" "['e-aside', 'e-left', 'e-out', 'e-felt']" "O4: the Edge cards, in needs-you order"
+ok "$(c 'L("e-aside"), L("e-aside", "land"), K["e-aside"]["recommended"], K["e-aside"]["skip"]')" \
+  "(['As proposed', 'Leave it set aside', 'Hand it back', 'Defer it', 'Needs a change'], ['repair', 'none', 'hand-back', 'defer', 'repair'], 'As proposed', 'Leave it set aside')" \
+  "O4: a pick no option opens is As proposed, through repair, so a skip leaves it set aside"
+ok "$(c 'K["e-aside"]["options"][0]["description"]')" \
+  "Ask the designer which grid to keep. Recommended: one grid ships with the launch" "O4: … its description the pick, its reason the Goal"
+ok "$(c 'L("e-felt"), L("e-felt", "land"), L("e-felt", "asks_words"), K["e-felt"]["recommended"], K["e-felt"]["skip"], [o["label"] for o in K["e-felt"]["ask"]["options"]]')" \
+  "(['Leave it open', 'Passed', 'Failed', 'In my words'], ['none', 'felt-passed', 'felt-failed', 'report'], [None, True, True, True], None, 'Leave it open', ['Leave it open', 'Passed', 'Failed'])" \
+  "O4: a Felt check: no pick, a skip leaves it open, In my words reports"
+ok "$(c 'K["e-out"]["stop"]["live"], L("e-out"), sorted(set(L("e-out", "land"))), K["e-out"]["recommended"], K["e-out"]["skip"]')" \
+  "(False, ['Park it', 'Run it again', 'Rewrite it', 'Drop it', 'Leave it for now', 'In my words'], ['none', 'reshuffle'], 'Park it', 'Park it')" \
+  "O4: a take-out on no live rollout: its pick first, every land the reshuffle's or none"
+ok "$(c '[o["label"] for o in K["e-out"]["ask"]["options"]], "Or say: Leave it for now." in K["e-out"]["ask"]["question"], K["e-out"]["ask"]["header"]')" \
+  "(['Park it', 'Run it again', 'Rewrite it', 'Drop it'], True, 'Taken out')" "O4: … four asked, the fifth named in the question"
+ok "$(c 'L("e-left"), L("e-left", "land"), K["e-left"]["skip"]')" \
+  "(['As proposed', 'Leave it', 'Schedule it', 'In my words'], ['reshuffle', 'none', 'steer', 'reshuffle'], 'As proposed')" \
+  "O4: a left-out row: As proposed and In my words go to the reshuffle, Schedule it to the steer"
+
+echo "== O5 left to the repair, left to the round"
+cards --project Demo --left-to-repair '[[ro-d]]'
+ok "$(c 'd["count"], d["leftOut"]')" \
+  "(0, [{'rollout': 'ro-d', 'task': 'd-aside', 'source': 'set-aside', 'why': 'left to the repair beside this session'}, {'rollout': 'ro-d', 'task': 'd-gate', 'source': 'gate', 'why': 'left to the repair beside this session'}])" \
+  "O5: --left-to-repair leaves that rollout's stops to the repair"
+cards --project Demo --left-to-round '[[d-gate]]'
+ok "$(c '[(x["id"], x["stop"]["task"]) for x in d["cards"]], d["leftOut"]')" \
+  "([('s1', 'd-aside')], [{'rollout': 'ro-d', 'task': 'd-gate', 'source': 'gate', 'why': \"left to orient-all's round\"}])" \
+  "O5: --left-to-round leaves the gate it names to orient-all's round"
+cards --project Demo --left-to-round d-other
+ok "$(c '[x["stop"]["task"] for x in d["cards"]], d["leftOut"]')" "(['d-aside', 'd-gate'], [])" \
+  "O5: … and a gate the round did not ask stays the orient's"
+
+echo "== O7 no --project"
+cards --since 2026-12-10T00:00:00Z
+ok "$(c 'd["count"], d["cleared"], d["leftCount"], d["projects"]')" "(7, [], 0, [])" "O7: every his card, and no cleared[]"
+
+echo "== O8 the card builder in-process"
+ok "$(python3 - "$UR" "$T" <<'PY' 2>&1
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("ur", sys.argv[1]); ur = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ur)
+rr = ur.load_rr(); T = Path(sys.argv[2]); walk = rr._walk_of(T)
+def item(source, kind, proposal=None):
+    i = ur.needs_you_item(kind, source, "ro-gone", "Demo", "h-task", "text", "act", owner="his", why="It waits.")
+    i["proposal"] = proposal
+    return i
+for src in ("hold", "hand-over", "hold-cycle"):
+    c = ur.stop_card(rr, T, walk, [item(src, "hands-on", "Leave it: it clears by itself.")])
+    print(src, [o["label"] for o in c["ask"]["options"]], [o["land"] for o in c["options"]], c["skip"])
+for src, kind in (("merge-setting", "hands-on"), ("left-out", "sign-in")):
+    c = ur.stop_card(rr, T, walk, [item(src, kind)])
+    print(src, [(o["label"], o["land"]) for o in c["options"]], c["skip"], [o["label"] for o in c["ask"]["options"]])
+c = ur.stop_card(rr, T, walk, [item("set-aside", "blocked", "Ask the designer. Goal: one grid ships.")])
+print("set-aside", [(o["label"], o["land"]) for o in c["options"]][:1], c["skip"])
+for src, kind in (("set-aside", "blocked"), ("take-out", "hands-on")):
+    c = ur.stop_card(rr, T, walk, [item(src, kind, "Leave it: it clears by itself.")])
+    print(src, "Leave it:", c["recommended"], c["options"][0]["land"], c["skip"])
+o = "You overturned the Stops pass's his of 2026-12-10: try it once more"
+c = ur.stop_card(rr, T, walk, [item("set-aside", "blocked", o)])
+print("overturn", c["recommended"], c["options"][0]["label"], c["skip"], [r["text"] for r in c["rows"] if r["label"] == "Proposal"] == [o],
+      c["ask"]["question"].startswith(f"It waits. {o}."))
+PY
+)" "hold ['Leave it', 'Needs a change'] ['none', 'report'] Leave it
+hand-over ['Leave it', 'Needs a change'] ['none', 'report'] Leave it
+hold-cycle ['Leave it', 'Needs a change'] ['none', 'report'] Leave it
+merge-setting [('Leave it', 'none'), ('Restore', 'restore'), ('Dismiss (keep the change)', 'dismiss'), ('In my words', 'report')] Leave it ['Leave it', 'Restore', 'Dismiss (keep the change)']
+left-out [('Leave it for after you sign in', 'none'), ('Signed in', 'steer'), ('In my words', 'reshuffle')] Leave it for after you sign in ['Leave it for after you sign in', 'Signed in']
+set-aside [('As proposed', 'reshuffle')] As proposed
+set-aside Leave it: Leave it set aside none Leave it set aside
+take-out Leave it: Leave it for now none Leave it for now
+overturn None Leave it set aside Leave it set aside True True" \
+  "O8: a hold, a hand-over and a hold cycle ask two options (a repair on no live rollout reports); a merge setting; a sign-in row; As proposed on no live rollout goes to the reshuffle; Leave it: is the card's own leave option; an overturn is a Proposal row, no pick"
+
+echo "== O9 a set-aside with a question"
+sec d-aside '## Needs you' 'Which copy should ship?'
+cards --project Demo --since 2026-12-10T00:00:00Z
+ok "$(c 'K["d-aside"]["stop"]["question"], K["d-aside"]["options"][0]["land"], K["d-aside"]["options"][0].get("asks_words"), K["d-aside"]["skip"]')" \
+  "('Which copy should ship?', 'repair', True, 'Leave it set aside')" "O9: Hand it back takes his answer through repair, so a skip leaves it set aside"
+
+echo "== O6 the writers land"
+python3 "$RR" approve-gates --tasks d-gate --rollout "$T/ro-d.md" --tasks-dir "$T" >/dev/null 2>"$TMP/err"; ok "$?" 0 "O6: approve-gates signs the gate card's task"
+python3 "$RR" hand-back --tasks d-aside --tasks-dir "$T" >/dev/null 2>"$TMP/err"; ok "$?" 0 "O6: hand-back hands the set-aside back"
+cards --project Demo --since 2026-12-10T00:00:00Z
+ok "$rc|$(c 'd["count"]')" "0|0" "O6: no Demo card is left"
+
+echo
+if [ "$fail" -eq 0 ]; then echo "orient-stops: ALL PASS"; else echo "orient-stops: FAILED"; fi
+exit "$fail"

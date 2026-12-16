@@ -79,8 +79,8 @@ Each row is one ask unit (a paragraph, list item or table row) in `skills/`, fou
 unit holds. Dispositions: `cited` (the ask stands and its unit cites `_shared/asking.md`), `listed` (a pointer at an
 ask another unit holds, whose Owner it shares: it cites `_shared/asking.md` too), `follow-up` (an ask the gate
 removes, left to the owner task named in Task and put in the Framing until it lands), `no ask` (the unit names an ask
-only to forbid it) and `designed out` (this build removed it, so its anchor appears nowhere). The table holds 75
-rows: 48 cited, 13 follow-up (p30-10 13), 3 listed, 7 no ask, 4 designed out. That is form N1:
+only to forbid it) and `designed out` (this build removed it, so its anchor appears nowhere). The table holds 76
+rows: 49 cited, 13 follow-up (p30-10 13), 3 listed, 7 no ask, 4 designed out. That is form N1:
 p30-5 (PR #226) is on main, its step 4 cited in three units. p30-4 (the approved queue) removed its 14 rows. Orient
 § 3.5's Priorities card (p30-6, Chorus ADR 0110 d5) added one `cited` row. p30-9 (ADR 0057) removed its 2 rows and
 added orient § 9's cited *gate* row: the execute handoff, decided and never asked. p29-7 (ADR 0048) added repair
@@ -95,7 +95,8 @@ schedule § 1.5's cited row: the month line, put once as the round's last questi
 p60-2 (ADR 0034) added repair § 3's cited row: a gate's sign-off question in its fixed shape, one per gate-pending task,
 which Chorus's Upkeep may answer for him. p62-5 (Chorus's shared sitting) moved orient-all § 4's and § 5's anchors:
 their questions and Grill decisions are put as one run, a Board on the Chorus Stage, rows unchanged. p62-10 (ADR 0087)
-added orient § 3.6's cited row: the ideas Board.
+added orient § 3.6's cited row: the ideas Board. p71-5 (ADR 0090) added orient § 3.7's cited row: his stops, put as
+`stop-cards` prints them.
 
 | File | § | Anchor | Owner | Disposition | Task |
 | --- | --- | --- | --- | --- | --- |
@@ -114,6 +115,7 @@ added orient § 3.6's cited row: the ideas Board.
 | skills/orient/SKILL.md | § 1 | `` **`candidates` or `none`** → ask before any § 2 read `` | *yours* | cited | — |
 | skills/orient/SKILL.md | § 3.5 | `` in one `AskUserQuestion` call of four questions `` | *yours* | cited | — |
 | skills/orient/SKILL.md | § 3.6 | `` one `choice` Board titled `Ideas to work` `` | *yours* | cited | — |
+| skills/orient/SKILL.md | § 3.7 | `` the stop cards go as `stop-cards` prints them `` | *yours* | cited | — |
 | skills/orient/SKILL.md | § 6 | `` steer it with `AskUserQuestion` `` | *yours* | cited | — |
 | skills/orient/reshuffle.md | R3 | `` Ask Lachy only the questions he owns `` | *yours* | cited | — |
 | skills/orient/reshuffle.md | R4 | `` Print the final disposition table and get a y/n `` | *yours* (ADR 0036) | cited | — |

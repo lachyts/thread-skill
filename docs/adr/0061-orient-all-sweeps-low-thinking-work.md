@@ -74,7 +74,9 @@ Lachy's, as he settled them on 2026-10-29:
   One calls, Grills, Unpark offers or sign-offs.
 - **Their sign-offs wait**, `ask: false` with why `own session` (after the unread, paused and draining reasons, which
   hold a small project's too), charged no minutes. `/thread:orient` has no sign-off step: repair § 1 runs
-  `approve-gates`. So opening the project also starts `/thread:repair [[<rollout>]]` for each live rollout of its own
+  `approve-gates`. *(Amended by ADR 0090, 2026-12-16, p71-5: an orient now puts its project's stops (orient § 3.7); a
+  repair orient-all starts beside it keeps that rollout's stops, and a small project's orient leaves its gates to the
+  pass's round.)* So opening the project also starts `/thread:repair [[<rollout>]]` for each live rollout of its own
   whose pending sign-offs a repair can ask (no drain, and no pause but the sign-off pause), even where the status
   action gives no item: an unsigned gate under the sign-off pause reads action 8, which the allow-list gives nothing.
   The orient prompt names that repair and leaves the gates to it. Each waiting sign-off is named in the report with its

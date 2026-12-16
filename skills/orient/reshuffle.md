@@ -106,6 +106,14 @@ Give every item its **reach tier** (CONTEXT.md **Reach tiers**):
   proposes it for a **Drop**, since he picked it to build, and R5.2 writes it unless he drops its row at R4 or R2 finds
   a task already covering it, as a loose task when nothing else places it. It has no note until then. Nothing here
   reads the idea note.
+- **His stop rulings — open.** Each orient § 3.7 card that landed `reshuffle` makes its task an item carrying his
+  ruling (the option he picked, and his words), even a task taken out three times, whose freeze his ruling lifts
+  (p71-5, ADR 0090 § p71-5). R2 proposes nothing against it: his ruling is its disposition.
+  - `Run it again`: R5.2 removes `taken_out_next`, its body unchanged.
+  - `Rewrite it`: R2's *A task taken out twice*, rewritten from the take-outs' evidence.
+  - `Park it`: R5.4 parks it.
+  - `Drop it`: R5.4 drops it, his words (else the card's proposal) its one-line reason.
+  - `As proposed`, `In my words` or any other pick: **unclear**, and R3 takes up only what his words leave open.
 
 The target project note itself is an item too when its body holds a plan with no
 `## Build sequence` yet (a design section never decomposed): it is unclear by definition, R2
@@ -143,7 +151,8 @@ disposition for each and render the proposal:
   his intent. R5.2 removes `taken_out_next` in the save that writes the rewrite, so the task joins one more rollout;
   a split's pieces each carry the old task's count and a link back to it (R5.2), so a piece that fails once more
   reaches him, and the old task is dropped with a line naming them. A task taken out three times (`taken_out_next:
-  you`) is frozen context: his needs-you list holds it, and only his ruling removes the marker.
+  you`) is frozen context, unless orient § 3.7's ruling on it lifts that (R1): his needs-you list holds it, and only
+  his ruling removes the marker.
 - **An idea to build** (R1): an idea item is **unclear** whatever its gist says (as a task taken out twice is), since
   a gist is not a body. R3 specs it from his answers and its gist, never from the idea note, which the task's builder
   reads (R5.2). A task whose `## Notes` hold R5.2's line `- unspecced: written from an idea's gist` is **unclear** too,
@@ -348,6 +357,10 @@ Ideas he picked to build (R1) add an **ideas footer**, one entry per `Build it n
 is marked `from idea <idea stem>`. A row he drops here is not written, gets no record and is offered again
 (`not written: offered again`).
 
+His stop rulings (R1) are rows like any other, each marked `ruled at your stop card: <his ruling>`. A gate he
+declines writes none of them, and the report says so: the stop stays his, and the next default orient puts its card
+again.
+
 **Under `--backlog`.** The table is never put to him: it goes into the record's Decided for you section
 (`skills/orient/backlog.md` § B4).
 
@@ -379,6 +392,8 @@ signal (a repo, named MCP servers, live branch state), `add-task.md` § Launch c
      take-out is the third, marks it `you`, and his needs-you row lists every diagnosis, the old task's take-outs
      included (reconcile-rollout.py _take_out_history reads the lines of every task `taken_out_from` names). The
      take-outs' evidence never enters the body (ADR 0033): the rewrite states the narrower work, not its history.
+   - **A take-out he ruled `Run it again`** (R1, **His stop rulings**): `taken_out_next:` is removed, its body,
+     `taken_out` and `taken_out_of` unchanged, so it joins the next rollout and a fourth take-out still reaches him.
    - **What ran** (ADR 0079 decision 5), on each task whose body R5.2 writes (a new, unbundled or decomposed task, or
      one R3 respecced), once its note exists: one `## Notes` line, `- <UTC ISO> orient ran on <model id> at <effort>`,
      this session's own model id as the harness names it and its effort (`$CLAUDE_EFFORT`; ` at <effort>` left off when
@@ -450,7 +465,9 @@ signal (a repo, named MCP servers, live branch state), `add-task.md` § Launch c
    first, it stays open with the unreached ideas in its body, for the next reshuffle. In a merge
    the survivor first takes the union of the merged items' `fixes:`, then each merged-away item
    gets `status: dropped` and `Merged into [[<survivor>]]`; a dropped item gets
-   `status: dropped` and a one-line reason. A re-homed item's `projects:` is switched. A
+   `status: dropped` and a one-line reason. A task he ruled `Park it` at his stop card (R1) gets `status: parked`, no
+   `parked-by:`, and one `## Notes` line `- <date> parked at your stop card (orient § 3.7): <his words or the
+   proposal>`. A re-homed item's `projects:` is switched. A
    pulled-in item is renamed into the target's roadmap, its `projects:` switched to the target,
    and its source phase note gains a pointer line
    (`Moved to [[<new-slug>]] (orient reshuffle, <date>)`); a source phase the move emptied is
