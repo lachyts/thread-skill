@@ -144,6 +144,11 @@ disposition for each and render the proposal:
   a split's pieces each carry the old task's count and a link back to it (R5.2), so a piece that fails once more
   reaches him, and the old task is dropped with a line naming them. A task taken out three times (`taken_out_next:
   you`) is frozen context: his needs-you list holds it, and only his ruling removes the marker.
+- **A task left out for two checkouts** (its latest `## Left out at schedule` entry holds `one task per checkout at the
+  next reshuffle`, serial-chains.py's two-checkout line, p67-1) is cut here by **One checkout per task** (below). Its
+  line names what names each checkout, so a checkout it only reads moves under a **Read...** item instead of becoming a
+  piece. The old task is dropped with a line naming its pieces, and each dependant's `depends-on:` names the piece it
+  needs.
 - **An idea to build** (R1): an idea item is **unclear** whatever its gist says (as a task taken out twice is), since
   a gist is not a body. R3 specs it from his answers and its gist, never from the idea note, which the task's builder
   reads (R5.2). A task whose `## Notes` hold R5.2's line `- unspecced: written from an idea's gist` is **unclear** too,
@@ -201,9 +206,10 @@ count as a second one. For a checkout a task only reads, name it in a **Read...*
 `## Launch`, which the planner skips. It is never a `touches:` entry and never a path in another
 `## Launch` item. A `touches:` entry, or a `## Launch` path below that checkout's toplevel, is a
 predicted write, refused like a commit. A where-label value (**Repo:**, **Launch:**) or a span that
-is that checkout's toplevel is reach: it predicts nothing, but it adds a checkout the task works,
-and an alias-less task that names no `repo:` surface is refused once it works two (the header's
-Reach and prediction rule; ADR 0059 d4). A task's `launch:` alias must open in its checkout (its
+is a checkout's toplevel names the checkout the task works and predicts nothing there; a task
+naming two checkouts (its labels, spans and predictions together) is left out at schedule with its
+line, and an alias-less task opens from the one checkout it names (the header's Two checkouts and
+Launch rules; p67-1). A task's `launch:` alias must open in its checkout (its
 folder in `launch-folders.json`). A task in a repo with no alias in `launch-folders.json`
 (`~/.agents` has none) is written alias-less: no `launch:` (or `launch: claude` when its first
 project note carries a `launch:`, since the planner reads the task's `launch:` before the

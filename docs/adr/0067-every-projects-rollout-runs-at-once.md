@@ -9,6 +9,9 @@ reader is retired too, and leg.py refuses a note without `chain_copies:`: ADR 00
 *(Amended 2026-12-11, p36-21: d2, d4, d6 and d9 reworded to say what the code does. d2 names the one sweep that reads
 Chain copies; d4 says which predicted claims wait and what an overlap at landing does; d6 and d9 keep "nothing waits" to
 a vault edit and to rank, since a vault meeting still waits at begin, Decided for Lachy 12.)*
+*(Amended 2026-12-16, p67-1: d4's last bullet, a row works the one checkout it names. A member that names its checkout
+itself no longer reaches its first project's `Local:`, an aliased row whose where-label names one other checkout is
+routed there, and a row naming two is left out with its line.)*
 
 ## Context
 
@@ -52,6 +55,20 @@ The spike found that the pass ran rules four days old. orient-all loads skills f
      - On an overlap with a chain that comes before this one, the land stands: the primary does not move, and the task stays done but unlanded. It retries at the next `done` or close, and the overlap clears once the earlier chain has landed. Finished work is never set aside or refused.
      - A chain that comes later never blocks a land.
    - **The backstop** is git's merge at landing plus the re-run Verify lines. They catch the cross-file clash a file set cannot see.
+   - *(Amended 2026-12-16, p67-1.)* **A row works the one checkout it names.** The 4 Dec estate pass wrote serial chains whose rows commit in a checkout the chain has no Chain copy of, so Leg 1 set 14 tasks aside as work elsewhere, and two of those chains sat past 48 hours with nothing merged. `serial-chains.py`'s header (Reach and prediction, Launch, Two checkouts) is canonical.
+     - **Reach.** A member that places itself no longer reaches its first project's `Local:`. It places itself with a `launch:` of its own whose folder is in a checkout outside the vault, or by naming a checkout: a `## Launch` reach path or prediction there, a body path the plan reads, an absolute `touches:` item or an added path. Only a member that places itself nowhere still reaches `Local:`. So an alias-less row whose `## Launch` names `~/.agents` plans on that checkout alone, and its relative `touches:` key to it.
+     - **What names a checkout.** A where-label value (`**Repo:**`, `**Launch:**` and their kin), any other `## Launch` span that is a checkout's toplevel, and its commit checkouts (its `repo:` surfaces, declared, derived or added). `--add-dir`, `cd`, the launch folder and `Local:` are reach only and name nothing. An alias-less row opens from the one checkout it names, whatever else it reaches.
+     - **The route.** An aliased row whose where-labels name exactly one checkout other than its launch folder's, while nothing else it names is another, opens in that checkout: with that folder's alias in `launch-folders.json`, else alias-less, `claude` from the checkout. It works that checkout's Chain copy, and the plan prints one WARN naming the route.
+     - **The leave-out.** A row that names two or more checkouts is never refused: it is left out at schedule with its line, which names each checkout, what names it there and the fix that clears it, and its remedy, `cut it one task per checkout at the next reshuffle`. Its dependants leave with it, and the rest of its project's chain is written. Orient's left-out list, orient-all's report and needs-you carry it (ADR 0078 d7), so an unattended estate pass never drops it, and orient's next reshuffle cuts it (its R2). A row whose one commit checkout is not its launch's keeps ADR 0074 d3's refusal.
+     - **Decided for him (overturnable):**
+       - What names a checkout → a where-label value, a toplevel span and a commit checkout; `--add-dir`, `cd`, the launch folder and `Local:` name none (technical: the read-only reach ADR 0059 d4 allows stays allowed).
+       - Routing needs a where-label → a row whose predictions alone name one other checkout keeps ADR 0074 d3's refusal and its relaunch remedy, and a lone unlabelled toplevel span in another checkout routes nothing and stays reach (technical: a prediction may be only a read).
+       - The launch folder's own checkout → its labels and spans decide no route; after a route they restated the launch it replaced, so they leave what the row names and works; without a route they still count, so a row launched in A whose label names A and whose span or prediction names B names two (technical: the brief's "label and body paths name two").
+       - Two checkouts → left out with its line, never exit 3, for every shape: alias-less, aliased, vault-launched and p63-5's body (technical: ADR 0078 d7 leaves nothing out silently, and the rest of the chain still runs).
+       - The vault launch → a vault-launched row whose labels name one checkout, and nothing else, is routed there; one whose prediction or reach names a checkout with no label keeps ADR 0059 d4's refusal (technical: only a label says where it works).
+       - Alias-less → opens from the one checkout it names; naming none, from its one `works` checkout; with two or more, refused as today (technical: one rule for every alias-less row, so an `--add-dir` cannot undo a route).
+       - No gate question while split → a row naming two checkouts is never held for an unsigned gate, so schedule asks no gate for it until it is cut (technical: the cut pieces carry the gates).
+       - Owner → its needs-you item is the system's: an agent cuts it at the reshuffle (technical: the cut is orient's, no sign-off of his).
 
 5. **Bookkeeping is never a claim.** Tracked files every run appends to are no surface, the same as `Work/Tasks` in the vault (ADR 0059 d2). These are the workspaces `_shared/state/thread-events/*.jsonl` and the review ledgers.
 

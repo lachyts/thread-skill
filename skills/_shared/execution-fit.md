@@ -61,10 +61,11 @@ first outcome that holds wins:
   project it is filed under: a task of the plugin's project that places itself in other checkouts
   only (declared `surfaces:`, a `launch:` of its own in a checkout there, a checkout its
   `## Launch`, `touches:` or an added surface names) is not this ruling's, and is held like any
-  other serial-shaped task: its row commits only to the checkout it launches from (ADR 0074 d3),
-  and one with no launch alias (`launch: claude`) that names its checkout only in its `## Launch`
-  still reaches its first project's `Local:`, so it is refused for working two checkouts
-  (ADR 0059 d4) until it declares `surfaces:`. Orient § 6 applies this ruling now, before it calls
+  other serial-shaped task: its row commits only to the checkout it launches from (ADR 0074 d3).
+  One that names its checkout itself no longer reaches its first project's `Local:`, so a
+  `launch: claude` row whose `## Launch` names one checkout opens there (p67-1); an aliased row
+  whose where-label names one other checkout is routed there, and a row naming two is left out
+  with its line. Orient § 6 applies this ruling now, before it calls
   schedule; schedule's serial path enforces it (`serial-chains.py` sends a member whose
   `## Launch` `--add-dir` or `cd` path or reach path, body path the plan reads, repo surface or
   launch folder is a checkout of `lachyts/thread-skill` to the session lane; its project's
