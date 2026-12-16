@@ -62,6 +62,10 @@ bounced or needs-you note.)*
 *(Amended 2026-12-11 by p65-1, ADR 0089's *The gate reading*: the standing approval is unchanged and still never covers
 a release to production in a task's plan. The completion ceremony's release step never reaches it: the repo's `Release:`
 line, its own ruling, is that step's authority, so `gated_inputs.py` and `approve-gates` never read it.)*
+*(Amended 2026-12-16 by p67-2, § Amendment (2026-12-16, p67-2) below: a task that needs a step only his hands can do
+(create an account, add his card, wear a headset) before an agent can finish it is held out of the schedule with its
+dependants, wherever in its work the step falls, and the step reaches him that day as a needs-you row, never mid-run.
+A hands-on step is a hold of its own, never a gate kind, and his Done on its card is the step's only ask.)*
 
 ## Context
 
@@ -771,3 +775,71 @@ Accepted residuals:
   words. A lead may drift from the shape; Chorus then fails closed and the question reaches Lachy.
 - (ii) Chorus logs a signing made without the question (`given`, `asked: false`) but cannot prevent one; the Don't
   in repair, the Prompt's own words and the verb's fences are this side's guard.
+
+## Amendment (2026-12-16, p67-2: a hands-on step reaches him the day a chain is scheduled)
+
+**The reproduction.** GifLab's `giflab-p16-1-rater-panel-spike` says that Lachy creates the crowd-service account and
+adds his card before the panel can run, and its `## Approved gates` signs its spend and its API key. `serial-chains.py
+plan --tasks giflab-p16-1-rater-panel-spike` wrote it a chain with `leftOut` empty: the hold readers read only gate
+kinds, and a signed credential is no done step, so the chain's Leg would have stopped mid-run on a step only his hands
+can do. The sweep's hits on the note were spend and credential words alone; none named the account or the card.
+
+**The rule, on both paths.** A task that needs a step only his hands can do before an agent can finish it, wherever in
+its work the step falls, is held out of that schedule with its dependants, and its line is written at once under its
+`## Left out at schedule`: `<slug>: hands-on step: <step>; say when it is done, and it is scheduled again with what
+waits on it`. `unfinished-rollout.py needs-you` lists it that day as his, and a dependant's line reads `do [[<row>]]'s
+hands-on step`. Nothing is asked at schedule: the step is his hands' to do.
+
+- **Parallel.** Schedule § 1.5's **A hands-on step** reads `gated_inputs.py hands-on` over the candidates less the
+  kept, judges each hit as § 3.6 judges one, and passes each step as `preflight --hands-on`, which puts the task out as
+  `hands-on` and its dependants as `dependency`, unasked. A carried task that has started is never read or held. A
+  carried `queued` held task, and each carried dependant out through it, leaves through step 6's `defer`. An empty
+  graded set's `queue[]` is the candidates less each held task.
+- **Serial.** S2.5 reads the same verb over S1's members and passes each kept hit as `serial-chains.py --hands-on` on
+  the S2 re-run; a later plan reads the row's own record and holds it with no flag.
+
+**Why no gate kind.** A gate is signed; a step is done. A signature is a word he can give from anywhere, which the
+engine reads as a go-ahead, and a done step is a fact about the world that no `## Approved gates` bullet asserts.
+p16-1's shape is exactly that gap: its credential is signed and its account is not made. A gate kind would have let a
+signature clear a step and widened every gate reader, so a step is a hold of its own (`gated_inputs.py`'s part 11),
+read only by the hold readers.
+
+**The done record.** His Done on the step's card at orient § 3.7 writes `- <step>[; <his Note>] (done <YYYY-MM-DD>,
+his word)` under the task's `## Hands-on steps done`. `step_done` binds a bullet to a step by its text (equal after
+case and whitespace, or the step then `;`), with no date rule: a bullet carries no link to any other act, so a date
+rule would let an old or same-day bullet clear a new step.
+
+**The freed schedule and its exit.** A row whose steps are all done reads freed: a `system` item, counted in
+`clearing`, never in the Stops pass's `stops[]`. Its project's next default or Steer-only orient, a child orient
+orient-all starts included, schedules it in § 6's **Freed by his Done** with no second ask about the step, its waiting
+dependants with it; schedule's Pre-flight still asks any decision its grade names. That § 6 copies the freed task's
+step entries verbatim before routing, and removes exactly those once it is done with the task, whatever schedule
+decided; a task no schedule read keeps them, and the next orient takes it as freed again.
+
+**Where a freed row waits.** On the needs-you list, `system`, in stop-cards' `freed[]` and the Stops pass's `freed[]`,
+never on a card and never acted on by the pass. Look only, a dry run, an area or scoped target and `--backlog` read
+none of it.
+
+Accepted residuals:
+
+- (i) A step reworded between its line and his Done holds once more: the text rule misses it, and he says Done again.
+- (ii) An over-hold costs one row and a Done: a hit kept wrongly leaves its task out of one schedule.
+- (iii) The Chorus Stage's own needs-you board offers no Done yet, so his Done lands only at orient § 3.7: a Chorus
+  follow-up is owed.
+
+Decided for him (overturnable):
+
+- A hands-on step is no gate kind: a signed gate is no done step.
+- A task is held whenever it needs the step before an agent can finish it, not only when the step is its first move.
+  The alternative, a split at orient (the step's part one task, the rest another), was weighed and left to the
+  reshuffle.
+- The done record is text-bound, with no date rule.
+- His Done is the step's only ask. Schedule's Pre-flight still asks what the grade names: a held task is never graded
+  while held, and grading on the day it is held was weighed and not taken, since an ungraded answer is never recorded
+  and a later grade may name a new decision.
+- Freed serial rows are written as a new chain, since there is no row-append verb; `dep_holds` and the turns live
+  chains take by rank keep the order (ADR 0067 d4, d9).
+- A dependant in another project gets a card with no schedule option (`Not yet`, `In my words`): its row's own card
+  takes his Done.
+- A freed row stays a `system` item until its project's next orient, whose § 6 takes its step entries off once it is
+  done with the row.

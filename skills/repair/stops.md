@@ -58,8 +58,9 @@ the rest read the clock.
 
 Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops` and read its one JSON line:
 `stops[]` (each `system` stop with its `key`, `home`, `held`, `pausedFor`, `elsewhere` and `last`, and on a chain's row
-its `dependants`, `question` and `fingerprint`), `broken[]`, `unbuilt[]`, `owed[]`, `unrecorded[]`, `due` and `held`.
-`due` 0 ends the pass at S6 with `0 acts`. Any other exit ends it too: print its stderr line, write nothing.
+its `dependants`, `question` and `fingerprint`), `broken[]`, `unbuilt[]`, `owed[]`, `unrecorded[]`, `freed[]`, `due`
+and `held`. `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) is read-only and never counted: the
+pass acts on none of it. `due` 0 ends the pass at S6 with `0 acts`. Any other exit ends it too: print its stderr line, write nothing.
 
 ## S2. Close what a cut left open
 
@@ -134,6 +135,10 @@ stop goes on to the next rule:
    - `hold`, `hand-over`, `hold-cycle`: `Leave it`;
    - `take-out`: `Run it again`, `Rewrite it`, `Park it`, `Drop it`, `Leave it for now`;
    - `left-out`: `Leave it`, `Schedule it`.
+   A `left-out` row a hands-on step holds is never marked: it is his (owner rule 1), so `stops[]` never lists it and
+   the helper refuses it. Once his Done clears it, it is in `freed[]`, never counted or acted on: it waits for its
+   project's next default or Steer-only orient, a child orient orient-all starts included, whose § 6 schedules it with
+   no second ask about the step and then takes its step entries off the record.
 
 | Source | Rule 1 | Rule 2 | Rule 3 | Rule 4 |
 |---|---|---|---|---|

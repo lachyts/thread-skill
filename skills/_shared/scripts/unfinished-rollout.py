@@ -765,8 +765,8 @@ dropped).
 Then, outside any rollout: each task directly in the tasks dir, tagged `task`, `status: open` and in no live rollout,
 whose `## Left out at schedule` section holds an entry (schedule § Serial path writes one for each row an S2 JSON's
 `leftOut` names, S2.5 the first JSON's, S3.7's re-run or a later S4 re-run the rest; S6 removes it once the row is
-stamped). Source `left-out`, rollout null, and the first state that holds (p56-3; gated_inputs.py's part 6 reads the
-records and the line forms):
+stamped). Source `left-out`, rollout null, and the first state that holds (p56-3, p67-2; gated_inputs.py's parts 6 and
+11 read the records and the line forms):
   1. its latest entry holds SPLIT_MARK (serial-chains.py's line for a row that names two checkouts, or its dependant's,
      p67-1): kind `hands-on`, `text` the latest entry, the system's (orient's reshuffle cuts it, R2), act `cut it one
      task per checkout at the next reshuffle (/thread:orient), then /thread:orient --steer`, or, when it is a
@@ -779,10 +779,22 @@ records and the line forms):
   3. its latest entry is a dependant's gate line and the row it names (`<row>`, its note found in the walk index) holds:
      kind that row's first held kind, `text` the latest entry, act `approve [[<row>]]'s gate: /thread:schedule --tasks
      <row> asks it; then /thread:orient --steer` (a `<row>` whose note is gone reads not held);
-  4. its latest entry is a gate line of either form, nothing holds, and it holds `sign in to`: kind `sign-in`, `text`
-     the latest entry, act `sign in, then /thread:orient --steer`;
+  3a. its own hands_on_hold (its `## Left out at schedule` and `## Hands-on steps done`, p67-2) is non-empty: kind
+     `hands-on`, his, `text` step_line built from the held steps, `detail` one `step: <step>` line each, then, when
+     dependants wait on it, `waiting on it: [[<d>]][, …]` (each left-out task whose latest entry names this row by its
+     step remedy), act STEP_ACT (`do it, then say Done on its card at the project's next /thread:orient`). So a gate
+     that also holds it reads state 2 first, and its step card comes only once the gate is signed;
+  3b. its latest entry names a row by its step remedy (`do [[<row>]]'s hands-on step`) and that row's hands_on_hold is
+     non-empty: kind `hands-on`, his, `text` the latest entry, act STEP_ROW_ACT (`do [[<row>]]'s hands-on step, then say
+     Done on its card at its project's next /thread:orient`);
+  4. its latest entry is a gate line of either form, or a step line of any form, nothing holds, and it holds `sign in
+     to`: kind `sign-in`, `text` the latest entry, act `sign in, then /thread:orient --steer`;
   5. its latest entry is a gate line, nothing holds, and no sign-in clause: kind `hands-on`, `text` the latest entry,
-     act `/thread:orient --steer`;
+     act `/thread:orient --steer`; a step line of any form (a direct one, a gate line's `also hands-on step:` clause or
+     a dependant's step remedy) there reads freed instead: kind `hands-on`, the system's, act STEP_DONE_ACT (`the
+     project's next default or Steer-only /thread:orient schedules it without asking about the step again (its § 6, an
+     orient-all child orient included; schedule's Pre-flight still asks any decision its grade names)`), the act naming
+     what clears it: that orient's § 6 schedules it and then takes its step entries off the record;
   6. anything else (a sign-in's line): kind `sign-in`, `text` its latest entry, act `sign in, then /thread:orient
      --steer`.
 Then, from the same tasks (p39-21, ADR 0070 d6: "Rewritten first, then me"), each one whose `taken_out_next` holds any
@@ -817,7 +829,8 @@ the same with `dismiss`, every path absolute and shell-quoted, a value the row d
 dismissed, it drops out.
 Whose each stop is, since when and why (p71-3, ADR 0090 § p71-3; Chorus ADR 0131 d1, d5):
 - The owner rule, first match (owner_of, then apply_marks): (1) source `felt-check` or `merge-setting`, kind `sign-in`
-  or `credential`: `his`, since only his hands, his sign-in, his account or his pick move it (a merge setting is
+  or `credential`, or a left-out row a hands-on step holds, its own or its row's (states 3a and 3b, p67-2): `his`,
+  since only his hands, his sign-in, his account or his pick move it (a merge setting is
   ADR 0080 d5's: only his pick restores or dismisses it); (2) kind `spend`, or a gate gated_inputs.py's cannot_undo
   reads a class for (a payment, a sign-in, stored user data, or a gate that says its act cannot be undone; its
   part 10): `his`; (3) a standing `his` mark of a Stops pass for the stop (*The mark*, below): `his`, with the
@@ -848,8 +861,10 @@ Whose each stop is, since when and why (p71-3, ADR 0090 § p71-3; Chorus ADR 013
   question`; else none) and {times} (`<n> times`, else `more than once`). No part of a gate text, a reason, a
   left-out entry, an act or a detail is copied in: those stay in `text` and `detail`. A preflight set-aside reads the
   `sign-in` sentence, a gate-pending task with no gate `gate-none`, a left-out row by its state `left-out-split`,
-  `left-out-split-row` (its dependant, naming the row to cut), `left-out-gate`, `left-out-row`, `left-out-sign-in` or
-  `left-out-steer`.
+  `left-out-split-row` (its dependant, naming the row to cut), `left-out-gate`, `left-out-row`, `left-out-step` (3a; with
+  dependants `left-out-step-waiting`, `Also waiting on it: <their plain names, at most STEP_WAITING_MAX, then and <n>
+  more>`; no step text), `left-out-step-row` (3b), `left-out-sign-in`, `left-out-steer` or `left-out-step-done` (a freed
+  row).
 - *The mark* (rule 3; reconcile-rollout.py's _pass_marks, its one reader; p71-4's pass writes it): an entry of a
   `## Stops pass` section on the stop's home note (its task's note, else its rollout's, through the walk index, so
   an archived note's too), `- <stamp> <word> (<source> <key>)[: <proposal>]`, <key> rr._pass_mark_key (the
@@ -861,7 +876,8 @@ stdout is one JSON line: {"count": n, "his": n, "clearing": n, "items": [{"kind"
 hand-over | hold-cycle | left-out | take-out | felt-check | merge-setting, "rollout": <slug> | null, "project", "task":
 <slug> | null, "text", "act", "detail": <str> | null, "owner": his | system, "since": <str> | null, "why": <str>,
 "proposal": <str> | null}], "warns": ["WARN: ...", ...]}, `count` the items, `his` those whose owner is `his` and
-`clearing` the rest (his + clearing == count); the first eight keys of an item are p48-1's, unchanged, so a reader
+`clearing` the rest (his + clearing == count; a freed row, p67-2, counts here, its act naming what clears it); the
+first eight keys of an item are p48-1's, unchanged, so a reader
 that ignores the rest reads the list as before; `project` the task's `projects:` names comma-joined (the rollout's
 when it has none, `no project` with neither). Items
 run in rollout order (case-folded slug); within a rollout, its gates and set-asides by task, then its hold_until holds
@@ -885,13 +901,13 @@ parallel set-aside needs it, lead-integrate.py) unloadable.
 starts the pass only while `due` > 0) is the Stops pass's list: read-only, one process, the `needs-you` reading
 (needs_reading, its one copy) at the same --now, --gh-bin and --tasks-dir, never _share_walks'd by a writer that loads it
 (reconcile-rollout.py's recording verbs read the same reading in-process, stops_reading). stdout is one JSON line:
-- `stops[]`: every `system` item (owner rule 4) whose home note home_of finds (the first of its task and its rollout
-  the walk index finds: the note its `## Stops pass` mark sits on, apply_marks' and the recording verbs' one copy; an
-  item with none is not listed, with one WARN), each with its needs-you keys plus `key` (rr._pass_mark_key(source,
-  text)), `home` (that note's slug), `held` and `pausedFor` (held_of, below), `elsewhere` (ELSEWHERE_RE on its text:
-  rule 1's reading), `last` (Cleared for you's newest closing line for (key, home), of any age, or null) and, for a
-  serial set-aside or gate, `dependants` (leg.py's, {slug, state, owner}), `question` (rr.needs_human) and `fingerprint`
-  (rr._block_fingerprint).
+- `stops[]`: every `system` item (owner rule 4) but a freed row (`freed[]`, below) whose home note home_of finds (the
+  first of its task and its rollout the walk index finds: the note its `## Stops pass` mark sits on, apply_marks' and
+  the recording verbs' one copy; an item with none is not listed, with one WARN), each with its needs-you keys plus
+  `key` (rr._pass_mark_key(source, text)), `home` (that note's slug), `held` and `pausedFor` (held_of, below),
+  `elsewhere` (ELSEWHERE_RE on its text: rule 1's reading), `last` (Cleared for you's newest closing line for (key,
+  home), of any age, or null) and, for a serial set-aside or gate, `dependants` (leg.py's, {slug, state, owner}),
+  `question` (rr.needs_human) and `fingerprint` (rr._block_fingerprint).
 - `broken[]`: each hold.waits entry of `kind: broken` on a queued row of an unfinished serial chain (serial_notes), as
   {source broken-wait, kind, rollout, project, task, row, on, text, why, key, home, held, pausedFor, last}: its key
   rr._pass_mark_key("broken-wait", "<row>\\n<on>"), its home the row's note (broken_rows). No mark makes a broken wait
@@ -900,6 +916,9 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   `blocked`, so it leaves broken[] and is a set-aside stop, which takes `his`.
 - `unbuilt[]`: each `kind: task` wait whose `rollout` is null (nothing builds what it waits on), {rollout, row, on,
   why}: read only, never counted.
+- `freed[]` (p67-2): each freed left-out row (needs-you's state 5 with STEP_DONE_ACT: his Done named every step), {task,
+  home, project}: never in `stops[]`, never counted or acted on. It waits for its project's next default or Steer-only
+  orient (a child orient orient-all starts included), whose § 6 schedules it and then takes its step entries off.
 - `owed[]`: each closing line with `then: schedule` whose `thenTasks` still read `status: open` in no live rollout (a
   rule-1 act leaves its tasks for schedule, which the pass never runs), {key, home, act, at, tasks (those still owed),
   place}: never counted.
@@ -949,7 +968,15 @@ It keeps the items whose owner is `his` and whose comma-joined `project` names a
 none: every project). A `gate` card covers one task and holds all that task's gate items, his and the system's, so
 one sign-off signs its whole section; a task with no his gate has none. Every other item is one card. The cards
 come in needs-you order, ids `s1`, `s2`, …; stdout is one JSON line {projects, since, sinceFrom, until, cards[],
-leftOut[], cleared[], leftCount, count, warns}. A card (stop_card) holds:
+leftOut[], cleared[], leftCount, count, freed[], warns}. A hands-on step (p67-2) has two cards: a row's own (state 3a,
+STEP_ACT; STOP_CARDS[("left-out", "step")]: `Not yet`, `Done`, landing `step-done`, and `In my words`), with rows `Your
+step` (each `step:` line of its detail) and `Waiting on it` (the plain names of its `waiting on it:` line), and
+`stop.dependants` [{slug, state `left out`, owner `his`}] for each dependant whose own item reads state 3b on it; and a
+dependant's (state 3b, STEP_ROW_ACT's form; STOP_CARDS[("left-out", "step-row")]: `Not yet` and `In my words`, no
+schedule and no Done), with a `Waits on` row (the row's plain name and its project). A 3b item folds into its row's
+step card when that card is in this call (the row his and of a named project), and gets no card of its own. Neither
+card recommends an option, so a skip is `Not yet`. `freed[]` {task, project}: the named projects' freed rows (state 5
+with STEP_DONE_ACT), never a card: orient § 6 takes them. A card (stop_card) holds:
 - `item`: the plain name (its task's heading, else its rollout's name); `rows`: Why (role `why`), Since, then, with a
   his mark's proposal, Proposal, What, Goal and Options (split_proposal, at the last `. What: `, `. Goal: ` and
   `. Options: `; a reason-only proposal is one Proposal row, and so is an overturn's, OVERTURN_OPEN: his words, never
@@ -3571,7 +3598,8 @@ def lead_rows(rr, notes, warns):
 # ---- the needs-you list (p48-1) ----------------------------------------------------------------------------------------
 
 # schedule § Serial path's line for a row an S2 JSON's `leftOut` names (S2.5 writes the first JSON's, S3.7's re-run or
-# a later S4 re-run the rest): a sign-in's, or an unsigned gate's (gated_inputs.py's gate_line, p56-3). serial-chains.py
+# a later S4 re-run the rest): a sign-in's, an unsigned gate's (gated_inputs.py's gate_line, p56-3) or a hands-on
+# step's (step_line, p67-2; § 1.5 writes it on the parallel path too). serial-chains.py
 # copies it, since it reads the gate lines back (tests/unfinished-rollout.test.sh NY9 holds the two equal).
 LEFT_OUT_SECTION = "## Left out at schedule"
 # serial-chains.py's remedy for a row that names two checkouts (p67-1), copied (tests/serial-chains.test.sh P15's
@@ -3579,6 +3607,16 @@ LEFT_OUT_SECTION = "## Left out at schedule"
 # of that line: `<slug>: depends on [[<via>]][, …], left out: cut [[<row>]] <SPLIT_MARK>, then /thread:orient --steer`.
 SPLIT_MARK = "one task per checkout at the next reshuffle"
 SPLIT_DEPENDANT_RE = re.compile(r"\bleft out: cut \[\[(?P<row>[^\]]+)\]\] " + re.escape(SPLIT_MARK))
+# A hands-on step's acts (p67-2, ADR 0034's 2026-12-16 amendment; the module docstring's left-out states 3a, 3b and 5):
+# the row's own, its dependant's (its row named), and a freed row's, which names what clears it. His Done is the step's
+# only ask: schedule's Pre-flight still asks any decision its grade names, since a held task is never graded.
+STEP_ACT = "do it, then say Done on its card at the project's next /thread:orient"
+STEP_ROW_ACT = "do [[{row}]]'s hands-on step, then say Done on its card at its project's next /thread:orient"
+STEP_ROW_ACT_RE = re.compile(re.escape(STEP_ROW_ACT).replace(re.escape("{row}"), r"(?P<row>[^\]]+)") + r"\Z")
+STEP_DONE_ACT = ("the project's next default or Steer-only /thread:orient schedules it without asking about the step "
+                 "again (its § 6, an orient-all child orient included; schedule's Pre-flight still asks any decision "
+                 "its grade names)")
+STEP_WAITING_MAX = 3   # the plain names a step's why lists of what waits on it, then ` and <n> more`
 # A Felt check's act (p52-2, ADR 0081 d3): the verb is guard-exempt, so any root at p52-2 or later records it.
 FELT_ACT = ("try it by hand, then record it: reconcile-rollout.py felt-check from any thread-skill root at p52-2 or later "
             "(never the rollout's snapshot)")
@@ -3618,6 +3656,12 @@ WHYS = {
                       "task per checkout.",
     "left-out-split-row": "{task} was left out of its chain: {row} comes first and waits to be cut into one task per "
                           "checkout.",
+    "left-out-step": "{task} waits for a step only your hands can do.",
+    "left-out-step-waiting": "{task} waits for a step only your hands can do. Also waiting on it: {waiting}.",
+    "left-out-step-row": "{task} was left out of its chain: {row} comes first and waits for a step only your hands can "
+                         "do.",
+    "left-out-step-done": "{task} was left out for a hands-on step that is now done; your project's next orient "
+                          "schedules it without asking about the step again.",
     "take-out": "{task} was taken out of its rollout {times} and waits for a ruling.",
     "felt-open": "{task} has landed and waits for you to try it by hand.",
     "felt-again": "{task} waits for you to try it by hand again.",
@@ -4191,10 +4235,26 @@ def unsigned_hold_of(rr, gi, note):
                             note.section_text(LEFT_OUT_SECTION), rr._norm_gate)
 
 
-def left_out_item(rr, gi, walk, path, note, entries):
-    """His row for a task schedule left out (p48-1, p56-3): the first state of the module docstring's left-out rule that
-    holds, read from its own record and, for a dependant's gate line, the record of the row it names. Its since is the
-    earliest dated entry (gated_inputs.py's entry_date), a bare date."""
+def hands_on_of(gi, note):
+    """The hands-on steps that still hold a task's row (gated_inputs.py's hands_on_hold over its own note, p67-2): the
+    test serial-chains.py plan applies to its record."""
+    return gi.hands_on_hold(note.section_text(LEFT_OUT_SECTION), note.section_text(gi.DONE_SECTION))
+
+
+def step_waiting(rr, walk, slugs):
+    """The plain names of what waits on a held row (the `left-out-step-waiting` why's {waiting}): at most
+    STEP_WAITING_MAX, then ` and <n> more`; the last two joined by ` and `."""
+    names = [plain_name(d, (walk.index.get(d.lower()) or (None, None))[1]) for d in slugs]
+    if len(names) > STEP_WAITING_MAX:
+        return ", ".join(names[:STEP_WAITING_MAX]) + f" and {len(names) - STEP_WAITING_MAX} more"
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + f" and {names[-1]}"
+
+
+def left_out_item(rr, gi, walk, path, note, entries, waiting=None):
+    """His row for a task schedule left out (p48-1, p56-3, p67-2): the first state of the module docstring's left-out
+    rule that holds, read from its own record and, for a dependant's gate or step line, the record of the row it names.
+    `waiting` is needs_reading's {case-folded row: [the dependants whose latest entry names it by its step remedy]}. Its
+    since is the earliest dated entry (gated_inputs.py's entry_date), a bare date."""
     slug, label = path.stem, project_label(rr, note)
     latest = re.sub(r"^(?:[-*+]|\d+[.)])\s+", "", entries[-1])
     dates = sorted(d for d in (gi.entry_date(e) for e in entries) if d)
@@ -4227,11 +4287,31 @@ def left_out_item(rr, gi, walk, path, note, entries):
                                   f"approve [[{row}]]'s gate: /thread:schedule --tasks {row} asks it; then /thread:orient "
                                   "--steer", owner=owner, since=since,
                                   why=why_of("left-out-row", task=name, row=plain_name(row, entry[1]), waits=waits))
+    steps = hands_on_of(gi, note)
+    if steps:   # (3a) a step only his hands can do holds its own row (p67-2)
+        deps = (waiting or {}).get(slug.lower(), [])
+        detail = "\n".join([f"step: {r['step']}" for r in steps]
+                           + ([f"waiting on it: {', '.join(f'[[{d}]]' for d in deps)}"] if deps else []))
+        return needs_you_item("hands-on", "left-out", None, label, slug, gi.step_line(slug, [r["step"] for r in steps]),
+                              STEP_ACT, detail, owner="his", since=since,
+                              why=why_of("left-out-step-waiting", task=name, waiting=step_waiting(rr, walk, deps))
+                              if deps else why_of("left-out-step", task=name))
+    step_row = gi.step_dependant_row(latest)
+    if step_row is not None:   # (3b) its latest entry names a row a step still holds
+        entry = walk.index.get(step_row.lower())
+        if entry is not None and hands_on_of(gi, entry[1]):
+            return needs_you_item("hands-on", "left-out", None, label, slug, latest,
+                                  STEP_ROW_ACT.format(row=step_row), owner="his", since=since,
+                                  why=why_of("left-out-step-row", task=name, row=plain_name(step_row, entry[1])))
     sign_in = dict(owner="his", since=since, why=why_of("left-out-sign-in", task=name))
-    if row is not None or gi.read_gate_line(latest) is not None:
+    stepped = step_row is not None or gi.read_step_line(latest) is not None
+    if row is not None or gi.read_gate_line(latest) is not None or stepped:
         if "sign in to" in latest:
             return needs_you_item("sign-in", "left-out", None, label, slug, latest, "sign in, then /thread:orient --steer",
                                   **sign_in)
+        if stepped:   # (5) freed: his Done named every step, so his project's next orient schedules it
+            return needs_you_item("hands-on", "left-out", None, label, slug, latest, STEP_DONE_ACT, since=since,
+                                  why=why_of("left-out-step-done", task=name))
         return needs_you_item("hands-on", "left-out", None, label, slug, latest, "/thread:orient --steer", since=since,
                               why=why_of("left-out-steer", task=name))
     return needs_you_item("sign-in", "left-out", None, label, slug, latest, "sign in, then /thread:orient --steer",
@@ -4266,6 +4346,7 @@ def needs_reading(rr, tasks_dir, now, gh_bin, warns):
     for path, e in sorted(walk.errors, key=lambda x: x[0].stem.lower()):
         if path.parent == tasks_dir:   # a rollout note (rollout_notes skips it) or a left-out row, either way unread
             warns.append(f"WARN: {path.stem}: cannot be read ({e}): an item it holds is not listed")
+    rows, waiting = [], {}   # the left-out tasks, then (p67-2) each held row's dependants by their step remedy
     for path, note in sorted(walk.entries, key=lambda e: e[0].stem.lower()):
         if path.parent != tasks_dir or rr._status(note) != "open" or rr._live_rollout(tasks_dir, note.get("rollout")):
             continue
@@ -4273,8 +4354,14 @@ def needs_reading(rr, tasks_dir, now, gh_bin, warns):
         if "task" not in tags or "rollout" in tags:
             continue
         entries = rr._log_entries(note.section_text(LEFT_OUT_SECTION))
+        rows.append((path, note, entries))
+        if entries and any(gi.STEP_TOKEN in e for e in entries):
+            row = gi.step_dependant_row(entries[-1])
+            if row is not None:
+                waiting.setdefault(row.lower(), []).append(path.stem)
+    for path, note, entries in rows:
         if entries:
-            items.append(left_out_item(rr, gi, walk, path, note, entries))
+            items.append(left_out_item(rr, gi, walk, path, note, entries, waiting))
         if taken_out_next(rr, note) not in (None, rr.TAKEN_OUT_REWRITE):   # the Pickup sweep's and backlog-orient's
             taken.append(take_out_item(rr, walk, path, note))
     items += taken
@@ -4584,11 +4671,15 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
     items, walk = needs_reading(rr, tasks_dir, now, gh_bin, warns)
     lines = ledger_lines(warns)
     newest = ledger_newest(lines)
-    stops = []
+    stops, freed = [], []
     for item in items:
         if item["owner"] != "system":
             continue
         home = home_of(item, walk.index)
+        if item["source"] == "left-out" and item["act"] == STEP_DONE_ACT:   # p67-2: its project's orient takes it
+            if home is not None:
+                freed.append({"task": item["task"], "home": home[0].stem, "project": item["project"]})
+            continue
         if home is None:
             warns.append(f"WARN: a {item['source']} stop of {item['task'] or item['rollout'] or 'no note'} has no home "
                          "note: not listed")
@@ -4626,8 +4717,8 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
     due = sum(x["held"] is None for x in stops) + sum(x["held"] is None for x in broken) + \
         sum(not x["stands"] for x in unrecorded)
     held = sum(x["held"] is not None for x in stops) + sum(x["held"] is not None for x in broken)
-    return ({"stops": stops, "broken": broken, "unbuilt": unbuilt, "owed": owing, "unrecorded": unrecorded, "due": due,
-             "held": held}, items, walk, lines)
+    return ({"stops": stops, "broken": broken, "unbuilt": unbuilt, "owed": owing, "unrecorded": unrecorded,
+             "freed": freed, "due": due, "held": held}, items, walk, lines)
 
 
 def owed_task(rr, tasks_dir, walk, slug):
@@ -4749,6 +4840,15 @@ STOP_CARDS = {
     "left-out": (("Leave it", "Leaves it out of its chain for now. Nothing is written.", "none", False),
                  ("Schedule it", "The steer schedules it again.", "steer", False),
                  WORDS_RESHUFFLE),
+    # A hands-on step (p67-2): the row's own card takes his Done; a dependant's offers no schedule and no Done.
+    ("left-out", "step"): (("Not yet", "Leaves it out until you have done the step. Nothing is written.", "none", False),
+                           ("Done", "You have done it: it is recorded, and this orient schedules it and what waits on "
+                                    "it without asking about the step again. Schedule may still ask a decision its "
+                                    "grade names.", "step-done", False),
+                           WORDS_RESHUFFLE),
+    ("left-out", "step-row"): (("Not yet", "It stays out until [[{row}]]'s step is done; that task's own card takes "
+                                           "your Done.", "none", False),
+                               WORDS_RESHUFFLE),
     "felt-check": (("Leave it open", "Leaves the check open for later. Nothing is written.", "none", False),
                    ("Passed", "Say what you saw: it records the check as passed.", "felt-passed", True),
                    ("Failed", "Say what went wrong: it records the check as failed and files a fix.", "felt-failed",
@@ -4791,11 +4891,25 @@ def split_proposal(text):
     return rest.strip().rstrip(".").strip(), parts
 
 
-def stop_card(rr, tasks_dir, walk, items, now=None):
+def step_card_of(item):
+    """(the STOP_CARDS key's second part, the row) for a hands-on step's item (p67-2): `step` for a row's own (STEP_ACT),
+    `step-row` for a dependant's (STEP_ROW_ACT's form, its row named), else (None, None)."""
+    if item["source"] != "left-out":
+        return None, None
+    if item["act"] == STEP_ACT:
+        return "step", item["task"]
+    m = STEP_ROW_ACT_RE.match(item["act"] or "")
+    return ("step-row", m.group("row")) if m else (None, None)
+
+
+def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
     """One stop card (the module docstring's `stop-cards`) over `items`: a task's gate items, his and the system's, or
-    one other item, the first his one deciding its name, why, since and proposal. Its id is the caller's."""
+    one other item, the first his one deciding its name, why, since and proposal. Its id is the caller's.
+    `step_dependants` {case-folded row: [the dependants whose own item reads state 3b on it]} fills a step card's
+    `stop.dependants` (p67-2)."""
     first = next((i for i in items if i["owner"] == "his"), items[0])
     source, kind, task, ro = first["source"], first["kind"], first["task"], first["rollout"]
+    step, step_row = step_card_of(first)
     entry = walk.index.get(task.lower()) if task else None
     if task:
         name = plain_name(task, entry[1] if entry else None)
@@ -4810,8 +4924,10 @@ def stop_card(rr, tasks_dir, walk, items, now=None):
     overturn = proposal if proposal.startswith(OVERTURN_OPEN) else None   # his words: a Proposal row, never a pick
     pick, parts = split_proposal(proposal) if proposal and not overturn else (None, {})
     opts = []
-    for label, desc, land, words in STOP_CARDS.get((source, kind)) or STOP_CARDS.get(source) or (LEAVE_IT, NEEDS_CHANGE):
-        o = {"label": label, "description": desc, "land": land, "words": words}
+    for label, desc, land, words in STOP_CARDS.get((source, step or kind)) or STOP_CARDS.get(source) or (
+            LEAVE_IT, NEEDS_CHANGE):
+        o = {"label": label, "description": desc.replace("{row}", step_row) if step == "step-row" else desc,
+             "land": land, "words": words}
         if label == "Hand it back" and question:
             o.update(description=HAND_BACK_ANSWER, land="repair", words=True)
         opts.append(o)
@@ -4841,6 +4957,16 @@ def stop_card(rr, tasks_dir, walk, items, now=None):
     skip = rec if rec is not None and rec["land"] in SKIP_LANDS else next(o for o in opts if o["land"] == "none")
     rows = [{"label": "Why", "text": first["why"], "role": "why"},
             {"label": "Since", "text": first["since"] or "not recorded"}]
+    lines = str(first["detail"] or "").split("\n")
+    if step == "step":   # the step in his words, and the plain names of what waits on it
+        rows += [{"label": "Your step", "text": line[len("step: "):]} for line in lines if line.startswith("step: ")]
+        waits = [re.findall(r"\[\[([^\]]+)\]\]", line) for line in lines if line.startswith("waiting on it: ")]
+        if waits and waits[0]:
+            rows.append({"label": "Waiting on it", "text": step_waiting(rr, walk, waits[0])})
+    elif step == "step-row":
+        row_entry = walk.index.get(step_row.lower())
+        rows.append({"label": "Waits on", "text": f"{plain_name(step_row, row_entry[1] if row_entry else None)} ("
+                                                  f"{project_label(rr, row_entry[1]) if row_entry else 'no project'})"})
     if pick or overturn:
         rows.append({"label": "Proposal", "text": pick or overturn})
         rows += [{"label": k, "text": parts[k]} for k in ("What", "Goal", "Options") if parts.get(k)]
@@ -4868,6 +4994,9 @@ def stop_card(rr, tasks_dir, walk, items, now=None):
             "keys": [stop_key(rr, i["source"], i["text"]) for i in items], "question": question}
     if "dependants" in extras:
         stop["dependants"] = extras["dependants"]
+    if step == "step":   # serial_extras' shape: what his Done frees beside it (orient § 3.7's `step-done` land)
+        stop["dependants"] = [{"slug": d, "state": "left out", "owner": "his"}
+                              for d in (step_dependants or {}).get(task.lower(), [])]
     card = {"id": None, "item": name, "rows": rows}
     if gate_text is not None:
         card["gateText"] = gate_text
@@ -4959,8 +5088,22 @@ def cmd_stop_cards(args, rr) -> int:
     def ours(i):
         return not wants or bool(wants & {norm_project(rr, x) for x in str(i["project"] or "").split(",")})
 
+    # A hands-on step (p67-2): a dependant's item (state 3b) folds into its row's step card when that card is in this
+    # call, which carries it in `stop.dependants`; a freed row is listed in freed[], never a card.
+    step_dependants, step_rows = {}, set()
+    for i in items:
+        step, row = step_card_of(i)
+        if step == "step-row":
+            step_dependants.setdefault(row.lower(), []).append(i["task"])
+        elif step == "step" and i["owner"] == "his" and ours(i):
+            step_rows.add(row.lower())
+    freed = [{"task": i["task"], "project": i["project"]} for i in items
+             if i["source"] == "left-out" and i["act"] == STEP_DONE_ACT and ours(i)]
     groups = {}
     for n, i in enumerate(items):
+        step, row = step_card_of(i)
+        if step == "step-row" and row.lower() in step_rows:
+            continue
         k = ("gate", (i["rollout"] or "").casefold(), i["task"].casefold()) if i["source"] == "gate" and i["task"] \
             else ("one", n)
         groups.setdefault(k, []).append(i)
@@ -4970,7 +5113,7 @@ def cmd_stop_cards(args, rr) -> int:
     for g in groups.values():
         if not any(i["owner"] == "his" and ours(i) for i in g):
             continue
-        card = stop_card(rr, tasks_dir, walk, g, now)
+        card = stop_card(rr, tasks_dir, walk, g, now, step_dependants)
         s = card["stop"]
         why = REPAIR_BESIDE_WHY if (s["rollout"] or "").casefold() in beside and s["source"] in \
             REPAIR_SOURCES + ("merge-setting",) else ROUND_WHY if s["source"] == "gate" and \
@@ -5006,7 +5149,7 @@ def cmd_stop_cards(args, rr) -> int:
         print(w, file=sys.stderr)
     print(json.dumps({"projects": projects, "since": stamp_z(rr, since), "sinceFrom": frm, "until": stamp_z(rr, now),
                       "cards": cards, "leftOut": left, "cleared": cleared, "leftCount": left_count,
-                      "count": len(cards), "warns": warns}, ensure_ascii=False))
+                      "count": len(cards), "freed": freed, "warns": warns}, ensure_ascii=False))
     return 0
 
 

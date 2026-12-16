@@ -1,7 +1,7 @@
 // Schedule runs a Pre-flight (ADR 0047, p29-5): skills/schedule/SKILL.md § 1.5 grades every task still to start and
 // settles the decisions it hides with Lachy in one round, before anything writes a rollout note, and runs no plan gate.
 // Its script half is tests/estate-dispatch.test.mjs (D17-D21), tests/estate-rank.test.mjs (R6),
-// tests/estate-scan.test.mjs (18) and tests/engine-snapshot.test.sh (G4); this file pins the prose. Fifteen rules:
+// tests/estate-scan.test.mjs (18) and tests/engine-snapshot.test.sh (G4); this file pins the prose. Sixteen rules:
 //   p1  § 1.5 sits between steps 1 and 2 and names its commands: estate-scan.py with --deadline 0, `slices --tasks
 //       <graded set>` with `--superseding <prior>`, estate-rank.py rank, readiness-grade.md § The grading agents,
 //       `estate-dispatch.py preflight` and `record ... --by schedule`; step 5 rewords the rank's `terms[]` rows
@@ -56,6 +56,12 @@
 //       and never leaves one out unseen; **Record each answer at once** runs `drop --task <slug> --why <decision.why>
 //       --by schedule` on a Drop it; **The final call.** names `drop` and `dropped`; step 8's count line has `<d> Drop`;
 //       and ADR 0077 § Build rulings says a Drop at schedule is asked.
+//   p16 a hands-on step holds its task (p67-2, ADR 0034): § 1.5's **A hands-on step** sits after **The sets.** and
+//       before **Grade.**, reads `gated_inputs.py hands-on` (`held[]`, `done[]`, a started carried task never read or
+//       held), passes `--hands-on` on every `preflight` call (out as `hands-on`, its dependants as `dependency`, a
+//       carried `queued` one through step 6's `defer`), writes its line and the step-dependant form at once, puts no
+//       question and does not run on § Serial path; the empty graded set keeps the candidates less each held task;
+//       S3.5, **The final call.**, step 7's line, the orient-all form, step 8 and orient-all § 8 name it.
 // One pure function, check(files), returns the failing rules; every control mutates one place and fails exactly its
 // rule. Reads files only.
 import { test } from 'node:test'
@@ -304,6 +310,33 @@ function check(files) {
   need('p15', 'ADR 0077 § Build rulings', C(sec(files[ADR77], /^## Build rulings$/)), ["At schedule's Pre-flight every Drop is asked",
     'drop --task --by schedule'])
 
+  // p16: a hands-on step holds its task (p67-2).
+  const pfLines = pfRaw.split('\n')
+  const at = (re) => pfLines.findIndex((l) => re.test(l))
+  const [iSets, iHands, iGrade] = [/^\*\*The sets\.\*\*/, /^\*\*A hands-on step \(p67-2/, /^\*\*Grade\.\*\*/].map(at)
+  if (iSets < 0 || iHands < 0 || iGrade < 0 || !(iSets < iHands && iHands < iGrade)) {
+    flag('p16', `**A hands-on step** is not between **The sets.** and **Grade.** (${iSets}, ${iHands}, ${iGrade})`)
+  }
+  need('p16', '§ 1.5 **A hands-on step**', para('**A hands-on step (p67-2'), [
+    '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/gated_inputs.py hands-on <note>…` over the candidates less the kept',
+    'a carried task that has started is never read or held', '`held[]`', '`done[]`',
+    "Every `preflight` call of the run passes `--hands-on '<slug>=<the step>'`",
+    "`preflight` puts it out as `hands-on`, and its dependants as `dependency`, unasked",
+    "leaves through step 6's `defer`", 'Its line is written at once',
+    "`- <YYYY-MM-DD> <slug>: depends on [[<via>]], left out: do [[<row>]]'s hands-on step, then /thread:orient --steer`",
+    'It puts no question', 'On § Serial path it does not run'])
+  need('p16', '§ 1.5 **The sets.**', para('**The sets.**'), ['and `queue[]` is then the candidates less each held task'])
+  need('p16', 'S3.5', s35, ['It runs step 1.5 without its **A hands-on step** paragraph',
+    'its `preflight` calls pass no `--hands-on`'])
+  need('p16', '§ 1.5 **The final call.**', final, ['its `--hands-on`', 'A task out as `hands-on`'])
+  const HELD = "[--hands-on '<each held slug>=<the step>']..."
+  need('p16', "§ 1.5 step 7's line", pfLines.find((l) => l.includes('preflight --rank "$S/rank.json"')) ?? '', [HELD])
+  need('p16', '§ 1.5', pf, ['and the same `--hands-on`'])
+  need('p16', '§ 1.5 **The orient-all form.**', form, [HELD, 'after **A hands-on step** above, which puts no question'])
+  need('p16', 'step 8', s8, ['hands-on step: <reason> (on your needs-you list)', 'with no second ask about the step'])
+  need('p16', 'orient-all § 8', C(sec(oa, /^### 8\. /)), ['`hands-on` (p67-2) as "waits for a step only your hands can do',
+    'scheduled with no second ask about the step'])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -454,4 +487,22 @@ test('control p15: a Drop left out unseen at the round, or the count line withou
 test('control p4 and p5: a drop line gone from step 8, or a dropped why gone from orient-all § 8, fails its rule alone', () => {
   only(swap(FILES, SCHEDULE, '  - [[task-z]] — dropped at your answer', '  - [[task-z]] — dropped', /^### 8\. /), ['p4'], 'drop line')
   only(swap(FILES, ORIENT_ALL, '`dropped` as "dropped at your answer"', '`dropped` named'), ['p5'], 'orient-all why')
+})
+
+test('control p16: a hands-on step out of place, unrun on the empty graded set, or unnamed where it reaches fails p16 alone', () => {
+  only(swap(FILES, SCHEDULE, "**A hands-on step (p67-2, ADR 0034's 2026-12-16 amendment).** A task", '**Held for a step.** A task', PF),
+    ['p16'], 'paragraph')
+  only(swap(FILES, SCHEDULE, 'a carried task that has started is never read or held', 'a carried task is read too', PF), ['p16'], 'started')
+  only(swap(FILES, SCHEDULE, 'It puts no question:', 'It asks him the step:', PF), ['p16'], 'asks')
+  only(swap(FILES, SCHEDULE, 'On § Serial path it does not run', 'On § Serial path it runs too', PF), ['p16'], 'serial')
+  only(swap(FILES, SCHEDULE, "and `queue[]` is then the candidates less each held task (every one left is kept); a kept task\n" +
+    "  that depends on a held one gets step 8's warnings line, and a carried `queued` held task still leaves through step\n" +
+    "  6's `defer`.", 'and `queue[]` is then the candidates.', PF), ['p16'], 'empty graded set')
+  only(swap(FILES, SCHEDULE, 'so its `preflight` calls pass no `--hands-on`', 'so it passes its steps on'), ['p16'], 'S3.5')
+  only(swap(FILES, SCHEDULE, '- A task out as `hands-on` (p67-2', '- A task out as held (p67-2', PF), ['p16'], 'final call')
+  only(swap(FILES, SCHEDULE, " --ask-gates [--hands-on '<each held slug>=<the step>']...", ' --ask-gates', PF), ['p16'], 'step 7')
+  only(swap(FILES, SCHEDULE, " [--hands-on '<each held slug>=<the step>']...`\nonce", '`\nonce', PF), ['p16'], 'orient-all form')
+  only(swap(FILES, SCHEDULE, 'hands-on step: <reason> (on your needs-you list)', 'held: <reason>', /^### 8\. /), ['p16'], 'step 8')
+  only(swap(FILES, ORIENT_ALL, '`hands-on` (p67-2) as "waits for a step', '`hands-on` as "waits on a step', /^### 8\. /), ['p16'],
+    'orient-all § 8')
 })

@@ -71,6 +71,11 @@
 //   line (its `>` and list markers stripped) that holds a publish word, `live` and a system's word, a bracketed gate
 //   whose commas would end the sweep's clause included, never prose, another line, a gate in a fenced block, a
 //   lookalike domain, another gate kind or a publish that never says live.
+// - p67-2 (a hands-on step holds its row, ADR 0034's 2026-12-16 amendment): the recall floor (p16-1's verbatim line
+//   reads its step, the record sections' own words and code read nothing), the step line's build-and-read round trip
+//   (after a gate line, before a sign-in), the dependant's remedy after an ` and ` join, neither form holding a gate
+//   word, § 3.5 phrase or plain ask; hands_on_hold bound to the step by text (an old or same-day bullet for another
+//   step clears nothing); step_done; and the `hands-on` verb's JSON (no verdict key).
 //
 // Hermetic: python3 -I -B (no bytecode next to the module), THREAD_EVENTS_DIR in temp (reconcile-rollout.py is only
 // imported, never run), and every sweep CLI spawn under a temp HOME. It writes only under mktemp dirs; test 7 of p39-3
@@ -1857,6 +1862,102 @@ test('p56-3 the unsigned hold: the gate line round trip, no gate word of its own
   ]
   const got = py(cases.map(([, q]) => ({ op: 'hold', ...q })))
   cases.forEach(([label, , want], i) => assert.deepEqual(got[i], want, label))
+})
+
+// ---- p67-2: a hands-on step holds its row ------------------------------------------------------------------------
+
+test('p67-2 the hands-on step: the recall floor, the line forms\' round trip, no gate word of its own, the text-bound hold and the verb', () => {
+  const call = (fn, ...args) => ({ op: 'call', fn, args })
+  // giflab-p16-1's line 31 (vault 5ed27f418), verbatim: the step that stopped its Leg 1 within minutes.
+  const P16 = '**Account (Lachy, 2026-11-07):** Lachy creates the crowd-service account and adds the card himself; hand him a short ' +
+    'hands-on step (about 10 minutes) once the service is picked, then record where the API keys live. Budget: up to ' +
+    'US$1,500 a month while the panel is built and calibrated; spend inside it without asking.'
+  const S = 'create the crowd-service account and add your card'
+  const FRAME = '; say when it is done, and it is scheduled again with what waits on it'
+  const LINE = `h2: hands-on step: ${S}${FRAME}`
+  const GL = "h2: unsigned gate: irreversible: publish the page live; /thread:schedule --tasks h2 asks you to approve it, and chains it once approved"
+  const SIGN_IN = 'also needs mcp__x__*, which did not read signed in from its launch cc-a from /f: sign in to x, then /thread:orient --steer'
+  const words = (hs) => hs.map((h) => h.word)
+  const [p16, quest, prose, code, sections, line, two, readLine, readClause, readSign, readGate, readDep, remedy, depRow, ownRow,
+    frame, token, gateToken] = py([
+    call('hands_on_hits', P16), call('hands_on_hits', 'plug in the Quest, then wear the headset and turn on Developer Mode.'),
+    call('hands_on_hits', 'a handsome page; Lachy reviews it.'),
+    call('hands_on_hits', 'Run `hands-on step` and\n```\nLachy creates the account\n```\n'),
+    call('hands_on_hits', `body\n\n## Left out at schedule\n\n- 2026-11-20 ${LINE}\n\n## Hands-on steps done\n\n- plug in the headset (done 2026-11-21, his word)\n\n## Notes\n\nplug in the Quest\n`),
+    call('step_line', 'h2', [S]), call('step_line', 'h2', [S, 'plug in the headset']),
+    call('read_step_line', `- 2026-11-20 ${LINE}`), call('read_step_line', `- 2026-11-20 ${GL}; also hands-on step: ${S} | plug in the headset; ${SIGN_IN}`),
+    call('read_step_line', `- 2026-11-20 ${LINE}; ${SIGN_IN}`), call('read_step_line', `- 2026-11-20 ${GL}`),
+    call('read_step_line', "- 2026-11-20 h4: depends on [[h2]], left out: do [[h2]]'s hands-on step, then /thread:orient --steer"),
+    call('step_remedy', 'h2'),
+    call('step_dependant_row', "- 2026-11-20 h4: depends on [[h2]], left out: approve [[h2]]'s unsigned gate (/thread:schedule --tasks h2 asks) and do [[h2]]'s hands-on step, then /thread:orient --steer"),
+    call('step_dependant_row', `- 2026-11-20 ${LINE}`),
+    { op: 'const', name: 'STEP_FRAME' }, { op: 'const', name: 'STEP_TOKEN' }, { op: 'const', name: 'GATE_TOKEN' },
+  ])
+  assert.deepEqual(words(p16), ['Lachy does it', 'an account', 'a card', 'hands-on'], "p16-1's line reads its step four ways")
+  assert.deepEqual(words(quest), ['plug in', 'the headset', 'Developer Mode'])
+  assert.deepEqual([prose, code], [[], []], 'handsome, prose with no step, and code read nothing')
+  assert.deepEqual(words(sections), ['plug in'], "the record sections' own words are no hit; the Notes after them are")
+  assert.equal(line, LINE)
+  assert.equal(two, `h2: hands-on step: ${S} | plug in the headset${FRAME}`)
+  assert.deepEqual(readLine, { date: '2026-11-20', steps: [S] }, 'the direct line reads back')
+  assert.deepEqual(readClause, { date: '2026-11-20', steps: [S, 'plug in the headset'] }, 'the clause after a gate line reads back, its sign-in apart')
+  assert.deepEqual(readSign, { date: '2026-11-20', steps: [S] }, 'a trailing sign-in clause is no step')
+  assert.deepEqual([readGate, readDep], [null, null], 'a gate line alone and a dependant line hold no step')
+  assert.equal(remedy, "do [[h2]]'s hands-on step")
+  assert.deepEqual([depRow, ownRow], ['h2', null], 'the remedy names its row after an ` and ` join; a direct line is no dependant\'s')
+  assert.equal(frame, FRAME)
+  assert.ok(LINE.includes(token) && remedy.includes(token) && !LINE.includes(gateToken) && !remedy.includes(gateToken),
+    'STEP_TOKEN marks both forms, GATE_TOKEN neither')
+  // The frame and the remedy hold no gate word, § 3.5 phrase or plain ask of their own.
+  const SECTION_35 = /\b(?:don't action until|do not action until|hold for|until a release|until the next release|gated on a release|not decide)\b|\bsign(?:s|ed|ing)?[- ]?off\b/i
+  const PLAIN_ASK = /(?<!\b(?:had|used) to )\b(?:and ask|ask (?:which|him|lachy|the user|in plain text|once)|asks? lachy for|confirm with the user|offer to create)\b/i
+  const none = { spend: [], credential: [], irreversible: [] }
+  for (const [text, got] of [FRAME, remedy, `h4: depends on [[h2]], left out: ${remedy}, then /thread:orient --steer`]
+    .map((text) => [text, py([{ op: 'sweep_text', text }])[0]])) {
+    assert.deepEqual(got, none, `no sweep hit: ${text}`)
+    assert.ok(!SECTION_35.test(text) && !PLAIN_ASK.test(text), `no § 3.5 phrase or plain ask: ${text}`)
+  }
+  // hands_on_hold: [label, left, done, the steps still held]. Bound to the step by its text, never a date.
+  const E = (date, steps) => `- ${date} ${'h2: hands-on step: ' + steps.join(' | ') + FRAME}`
+  const B = (text, date) => `- ${text} (done ${date}, his word)`
+  const A = 'plug in the headset'
+  const cases = [
+    ['no bullet holds', E('2026-11-20', [S]), '', [S]],
+    ['an equal bullet clears it (case, space and a full stop aside)', E('2026-11-20', [S]), B('Create the  crowd-service account and add your card.', '2026-11-19'), []],
+    ['a bullet with his Note clears it', E('2026-11-20', [S]), B(`${S}; took ten minutes`, '2026-11-21'), []],
+    ['an old bullet for A and an entry for B: B holds', `${E('2026-11-10', [A])}\n${E('2026-11-20', [S])}`, B(A, '2026-11-12'), [S]],
+    ['a same-day bullet for A: B holds', E('2026-11-20', [S]), B(A, '2026-11-20'), [S]],
+    ['a later bullet naming another step: it holds', E('2026-11-20', [S]), B(A, '2026-11-25'), [S]],
+    ['two steps, one done: the other holds', E('2026-11-20', [S, A]), B(A, '2026-11-21'), [S]],
+    ['two entries of one step: one row, its first date', `${E('2026-11-18', [S])}\n${E('2026-11-20', [S])}`, '', [S]],
+    ['a gate line alone holds no step', `- 2026-11-20 ${GL}`, '', []],
+  ]
+  const got = py(cases.map(([, left, done]) => call('hands_on_hold', left, done)))
+  cases.forEach(([label, , , want], i) => assert.deepEqual(got[i].map((r) => r.step), want, label))
+  assert.deepEqual(got[0], [{ step: S, date: '2026-11-20', from: 'left-out' }])
+  assert.equal(got[7][0].date, '2026-11-18')
+  // step_done: equal text, the Note form; a prefix with no `;` after it is no match.
+  const D = (text) => [{ text, date: null }]
+  assert.deepEqual(py([call('step_done', 'Plug in  the headset', D('plug in the headset')), call('step_done', A, D(`${A}; ten minutes`)),
+    call('step_done', A, D(`${A} and the Quest`)), call('step_done', A, D('plug in'))]).map((r) => r !== null), [true, true, false, false])
+  // The verb: one JSON line, no verdict; bullet A and a hit for B give done A, held empty, handsOn B.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gated-inputs-hands-on-'))
+  try {
+    const note = path.join(dir, 'h2.md')
+    fs.writeFileSync(note, `---\nstatus: open\n---\n\n## Notes\n\nLachy adds the card himself.\n\n## Hands-on steps done\n\n${B(A, '2026-11-20')}\n`)
+    const r = cli(null, ['hands-on', note])
+    assert.equal(r.status, 0, r.stderr)
+    assert.deepEqual(Object.keys(r.out), ['slug', 'handsOn', 'held', 'done'], 'no settled key: the session judges each hit')
+    assert.deepEqual([r.out.slug, words(r.out.handsOn), r.out.held, r.out.done], ['h2', ['Lachy does it', 'a card'], [], [{ text: A, date: '2026-11-20' }]])
+    fs.writeFileSync(note, `---\nstatus: open\n---\n\n## Left out at schedule\n\n${E('2026-11-20', [S])}\n`)
+    assert.deepEqual(cli(null, ['hands-on', note]).out.held, [{ step: S, date: '2026-11-20' }])
+    const bad = cli(null, ['hands-on', path.join(dir, 'gone.md'), note])
+    assert.deepEqual([bad.status, bad.stdout.trim().split('\n').length, /^gated_inputs: .*gone\.md: /.test(bad.stderr)], [1, 1, true],
+      'an unreadable note prints one stderr line, exit 1, the rest still printed')
+    assert.equal(cli(null, ['hands-on']).status, 2, 'usage')
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 // ---- p59-2: a pending line that names no gate kind -----------------------------------------------------------------

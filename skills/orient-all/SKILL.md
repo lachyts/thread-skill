@@ -593,7 +593,9 @@ One message of statements, no question:
   `<project>` the row's `project`, or `no project` when it has none; `unrecorded` as "answered, but its note records
   no answer (<reason>): the next round asks it again"; `ungraded` as "could not be graded (<reason>): the next pass
   grades it again"; `unreadable` as "could not be read (<reason>): fix its
-  frontmatter, and the next pass grades it";
+  frontmatter, and the next pass grades it"; `hands-on` (p67-2) as "waits for a step only your hands can do
+  (<reason>): it is on your needs-you list; say Done on its card at the project's orient, and it is scheduled with no
+  second ask about the step";
 - each task the rank skipped as `unreadable` (its `skipped[]` row in `$S/rank.json`, a task note whose frontmatter the
   scan could not read) as "[[<slug>]] could not be read (<reason>): fix its frontmatter (`next-action.py mend <slug>`
   quotes a plain value), and the next pass grades it". This pass names it and never mends it;
