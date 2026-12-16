@@ -262,7 +262,8 @@ and Drift and the slots for each swept project.
   `--left-to-repair <rollout>`, and a line that opens `orient-all's own round asks the sign-offs of` adds one
   `--left-to-round <task>` per `[[<task>]]` it names: those stops are another session's this pass, and a sign-off the
   round did not ask is still put here. It is read-only, the needs-you list's one reading; keep its JSON for § 3's
-  **Cleared for you** and § 3.7. A non-zero exit is one `stop-cards:` line in § 3, with no cards. An area or scoped
+  **Cleared for you** and § 3.7, and its `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) for
+  § 6's **Freed by his Done**. A non-zero exit is one `stop-cards:` line in § 3, with no cards. An area or scoped
   target runs none, nor does `--backlog`.
 
 **Under `--backlog`.** The task sweep is `backlog-orient.py sweep`'s rows, by the Pulse's line rules, and the slots,
@@ -438,6 +439,11 @@ nothing and writes no stamp. A card he skips lands its `skip`.
   `record-answer` (repair § 3); only on a card whose `stop.live` is true, after the writers above, one rollout at a time.
 - `reshuffle`: the task joins § 5 carrying his ruling (`reshuffle.md` R1, **His stop rulings**). `steer`: it rides
   § 6's steer. `report` and `none`: nothing is written, and the report names it.
+- `step-done` (p67-2, a hands-on step's card): append `- <step>[; <his Note>] (done <YYYY-MM-DD>, his word)` under the
+  task's `## Hands-on steps done` (made at the note's end when absent), one bullet per `step:` line of the card's
+  Detail, each step verbatim, today's date. Then the task and each `stop.dependants[].slug` of a project this orient
+  swept join § 6's **Freed by his Done**; a dependant of another project waits for its own project's orient, which
+  reads it freed from the bullet.
 
 **The seen stamp** is written on every default project run once § 3's report is shown, with cards or without: with
 none, straight away; with cards, once his answers land. Run
@@ -566,6 +572,26 @@ again. Each reply line is reported as it stands. A failed spawn or no reply is o
 not made, never a blocker: a written task's `ideas:` still keeps its idea from a second offer, and a covered idea whose
 record failed is offered again, and its next orient finds it covered again.
 
+**Freed by his Done** (p67-2, ADR 0034's 2026-12-16 amendment). On a default or Steer-only run on a project target,
+before the fit test below, it takes the tasks § 3.7's `step-done` named and each task of § 2's stop-cards `freed[]`
+(a left-out row whose hands-on step his Done cleared, on this orient or an earlier one). Look only and a dry run route
+and remove nothing.
+
+- **They are scheduled with no second ask about the step.** His Done is the go-ahead (Owner *gate*,
+  `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3), and the steer never names them. Schedule's Pre-flight still
+  asks any decision its grade names: a held task was never graded while held, so it is graded as any task schedule
+  takes for the first time.
+- **Routing.** The fit test reads them as any cluster. Parallel-shaped ones join the parallel schedule's `--tasks`.
+  Serial-shaped ones go to § 7 with `--tasks <row>[,<its waiting dependants>]`, decided as Autonomous for them alone,
+  as `--backlog` decides it: the steer's answer, Hands-on or Not now included, never holds them, and under Autonomous
+  or Mixed they join that project's one § 7 call.
+- **The exit.** Before routing, orient copies verbatim each freed task's `## Left out at schedule` entries that hold
+  `hands-on step`. Once § 6 is done with the task, it removes exactly those entries (and the section, when that
+  empties it), whatever schedule decided, a task the fit test sent to the session lane and one § 6 kept out of every
+  `--tasks` included; an entry schedule wrote during the call stays. The one exception is a task no schedule read (a
+  § 0 stop, the uncommitted grill docs hold, or a run that ended before the call returned): its entries stay, and the
+  next orient takes it as freed again. Its `## Hands-on steps done` bullets stay, the record of his Done.
+
 - **Run the execution-fit test**, three-way, on each phase the reshuffle touched and on each other
   open cluster, and name its outcome: parallel-shaped, serial-shaped or session lane. Mixed sets
   split, as the fit-test doc says. Serial-shaped work on the plugin's own repo counts as session
@@ -652,6 +678,7 @@ record failed is offered again, and its next orient finds it covered again.
   `Left out of the rollout:`, one line each, `- [[<task>]]: <reason>`. Its reason is one of: `open fork: <the fork>` (§ 2 Open forks);
   `conversation-gated` (the weekly decision task's `decisions` tag names it; § 7 Exclusions); `in flight` (§ 2);
   `handed to you (Mixed)`; `Not now`; `held at your stop card (§ 3.7)` (a left-out row he left at its card);
+  `hands-on step: <the step> (on your needs-you list)` (a row a hands-on step holds, p67-2);
   `Hands-on` (a serial-shaped cluster Hands-on left unstamped); `session lane`;
   `left out by schedule: <its line>` (a Pre-flight leaver, a gate, a branch collision, a `sessionLane` or `leftOut`
   row, each with schedule's own line); `would have taken: <schedule's refusal>` (schedule stopped at § 0, at § Serial path S3, or on
@@ -669,7 +696,9 @@ decided as Autonomous, with nothing put to him; B7's Left out section stands in 
 
 Under Autonomous or Mixed, run `${CLAUDE_PLUGIN_ROOT}/skills/schedule/SKILL.md` with
 `--tasks <members>` **once per project**: each call's members are exactly that project's
-serial-shaped members of the clusters § 6 named, less Mixed's handed item. Each member goes in
+serial-shaped members of the clusters § 6 named, less Mixed's handed item, plus § 6's **Freed by his Done**
+serial-shaped rows and their waiting dependants (p67-2). Those get this call on any steer answer, his Done its
+authority: under Hands-on or Not now, or with no steer put, the call holds them alone. Each member goes in
 exactly one call, under the first project in its `projects:` that this orient swept, so no call
 spans two projects: schedule's `projects:` filter is strict, and it writes one serial rollout note
 per chain (schedule § Serial path). Never a bare project run: it would also sweep up the parallel-shaped and
@@ -699,7 +728,10 @@ unstamped, with its `unsigned gate` line, and orient reports it the same way (p5
   decided. Also excluded: in-flight tasks (§ 2). A task whose playbook demands sign-off before
   external effects goes in with that gate declared (schedule § 3.5), so it is set aside, never run
   past (ADR 0008, ADR 0034); when that effect is a credential or irreversible gated input no bullet signs, schedule
-  leaves the row out of the chain with its line instead (p56-3).
+  leaves the row out of the chain with its line instead (p56-3). A task whose note names a step only his hands can do
+  (an account, his card, a headset) is held by schedule with its dependants (S2.5, p67-2): its step reaches him that
+  day as a needs-you row, and on his Done it is scheduled with no second ask about the step (§ 6's **Freed by his
+  Done**).
 - **Schedule stopped at § 0, or on its serial path's plan or surface check** (S2, S3) → handled as
   in § 6: report its line and remedy; nothing is stamped.
 - **Surface overlap or session lane.** A chain refused at S3 overlaps an unfinished parallel
@@ -825,6 +857,8 @@ given). It resolves, asks, reads and writes nothing.
   worktrees, canary windows and default branch (ADR 0064), and another rollout's lifecycle is its own lead's. § 3.7's
   acts (a sign-off, a defer, a hand-back, a Felt check, a restore or dismiss, a repair on his words) are his answers
   landed through the needs-you writers, no lifecycle move: the rollout's own lead still runs it.
+- **Don't mark a hands-on step done on anything but his word** (p67-2): a step's Done is his, written as its
+  `## Hands-on steps done` bullet at § 3.7, never inferred from a signed gate, a merged task or a note's prose.
 - **Don't use orient for a single live thread** — that's `next`.
 - **Under `--backlog`, don't put a question before the start, or start a serial note**: its questions come last, a
   serial note is listed on the Chorus Stage at B8, never started through `create_thread`, and it never runs

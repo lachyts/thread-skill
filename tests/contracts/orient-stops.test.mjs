@@ -20,9 +20,14 @@
 //       own writers and are no lifecycle move; the Steps name `stop-cards`.
 //   s8  the docs: ADR 0090 § p71-5 with d1-d7 and its Decided for you (ADR 0008, asking.md § 6); stops.md rule 5 lists,
 //       for each source the Stops pass marks, exactly its STOP_CARDS labels less the words options; reshuffle R1's **His stop rulings** names every take-out ruling and R4,
-//       R5.2 and R5.4 write them; ADR 0061 carries the amendment; CONTEXT.md's three entries.
+//       R5.2 and R5.4 write them; ADR 0061 carries the amendment; CONTEXT.md's three entries. A hands-on step's row
+//       (p67-2): stops.md S1 reads `freed[]`, never counted, and rule 5's sentence never marks the row and leaves a
+//       freed one to its orient's § 6; CONTEXT.md's freed sentence counts it in `clearing`; none of those, nor orient
+//       § 6's **Freed by his Done**, says it is scheduled "with no question" or "with nothing put to him".
 //   s9  every land STOP_CARDS gives has its landing in § 3.7: a repair only on a live card, a reshuffle joins § 5, a
-//       steer rides § 6 (whose left-out reasons name the stop card), report and none write nothing.
+//       steer rides § 6 (whose left-out reasons name the stop card and a hands-on step), report and none write nothing;
+//       `step-done` writes its bullet and frees the task and its dependants of a swept project into § 6's **Freed by
+//       his Done**, which schedules them with no second ask about the step and takes exactly their step entries off.
 // One pure function, check(files, consts), returns the failing rules; every control mutates one place and fails exactly
 // its rule. Reads files only (the python child imports the two scripts, which run nothing at import).
 import { test } from 'node:test'
@@ -69,7 +74,8 @@ const C = (s) => (s == null ? '' : collapse(s))
 const sec = (text, re) => section(text ?? '', re) ?? ''
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six']
 // The sources a Stops pass mark with a pick reaches (stops.md's table; its never-list leaves out a Felt check, a merge
-// setting and a sign-in, and a gate's card recommends nothing).
+// setting and a sign-in, and a gate's card recommends nothing). A hands-on step's rows (`left-out/step` and
+// `left-out/step-row`, p67-2) are never marked either: they are his (owner rule 1), and s9's land loop covers them.
 const MARKED = ['set-aside', 'hold', 'hand-over', 'hold-cycle', 'take-out', 'left-out']
 // `a, b, c or d`: the list as the prose writes it.
 const spoken = (xs) => `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`
@@ -194,13 +200,38 @@ function check(files, consts) {
   need('s8', 'CONTEXT.md **Needs-you item**', entry('Needs-you item'), ['(orient § 3.7, ADR 0090 § p71-5,'])
   need('s8', 'CONTEXT.md **Cleared for you**', entry('Cleared for you'), ['(`stops-seen`\'s stamp, else seven days)'])
   need('s8', 'CONTEXT.md **Big project**', entry('Big project'), ["(the orient leaves that rollout's stops to it)"])
+  // A hands-on step's row (p67-2): never marked, and freed rows only read.
+  need('s8', 'stops.md S1', C(sec(files[STOPS], /^## S1\. /)), ['`freed[]`', 'is read-only and never counted'])
+  const rule5 = C(rule5raw)
+  const stepSentence = rule5.slice(rule5.indexOf('A `left-out` row a hands-on step holds'))
+  need('s8', "stops.md rule 5's hands-on sentence", rule5.includes('A `left-out` row a hands-on step holds') ? stepSentence : '',
+    ['is never marked', 'it is in `freed[]`, never counted or acted on', 'no second ask about the step', 'takes its step entries off'])
+  const needsYou = entry('Needs-you item')
+  const freedCtx = needsYou.includes('A freed row is') ? needsYou.slice(needsYou.indexOf('A freed row is'), needsYou.indexOf('read none.') + 10) : ''
+  need('s8', "CONTEXT.md's freed row", freedCtx, ['counted in `clearing`', 'a child orient orient-all starts included',
+    'Pre-flight still asks'])
+  const freedRaw = slice(sec(orient, /^### 6\. /), /^\*\*Freed by his Done\*\*/, /^- \*\*Run the execution-fit test\*\*/) ?? ''
+  for (const [name, text] of [["§ 6's **Freed by his Done**", C(freedRaw)], ["stops.md rule 5's hands-on sentence", stepSentence],
+    ["CONTEXT.md's freed row", freedCtx]]) {
+    for (const bad of ['with no question', 'with nothing put to him']) if (text.includes(bad)) flag('s8', `${name} says ${bad}`)
+  }
 
   // s9: every land has its landing.
   for (const land of lands) if (!landing.includes(`\`${land}\``)) flag('s9', `§ 3.7 Landing never lands \`${land}\``)
   need('s9', '§ 3.7 Landing', landing, ['only on a card whose `stop.live` is true',
     '`reshuffle`: the task joins § 5 carrying his ruling (`reshuffle.md` R1, **His stop rulings**)',
     "`steer`: it rides § 6's steer", '`report` and `none`: nothing is written'])
-  need('s9', '§ 6', C(sec(orient, /^### 6\. /)), ['`held at your stop card (§ 3.7)`'])
+  need('s9', '§ 6', C(sec(orient, /^### 6\. /)), ['`held at your stop card (§ 3.7)`',
+    '`hands-on step: <the step> (on your needs-you list)`'])
+  need('s9', '§ 3.7 Landing', landing, ['`- <step>[; <his Note>] (done <YYYY-MM-DD>, his word)`',
+    "under the task's `## Hands-on steps done`", 'one bullet per `step:` line', 'each step verbatim',
+    "each `stop.dependants[].slug` of a project this orient swept join § 6's **Freed by his Done**"])
+  const freed = C(slice(sec(orient, /^### 6\. /), /^\*\*Freed by his Done\*\*/, /^- \*\*Run the execution-fit test\*\*/))
+  need('s9', "§ 6's **Freed by his Done**", freed, ['On a default or Steer-only run on a project target', "stop-cards `freed[]`",
+    'They are scheduled with no second ask about the step', 'the steer never names them',
+    "Schedule's Pre-flight still asks any decision its grade names", '`--tasks <row>[,<its waiting dependants>]`',
+    'never holds them', 'copies verbatim', 'removes exactly those entries', 'whatever schedule decided', 'a task no schedule read',
+    'Look only and a dry run route and remove nothing'])
 
   return { fails: [...fails].sort(), details }
 }
@@ -264,4 +295,38 @@ test('each control fails with exactly its rule', () => {
   only(FILES, { ...CONSTS, cards: { ...CONSTS.cards, 'merge-setting': [...CONSTS.cards['merge-setting'], ['Release it', 'release']] } },
     ['s9'], 'new land')
   only(o("`steer`: it rides § 6's steer.", '`steer`: it is reported.'), CONSTS, ['s9'], 'steer')
+})
+
+test('each hands-on step control (p67-2) fails with exactly its rule', () => {
+  const o = (from, to) => swap(FILES, ORIENT, from, to)
+  const st = (from, to) => swap(FILES, STOPS, from, to)
+  const cx = (from, to) => swap(FILES, CONTEXT, from, to)
+  // s9: the landing, the left-out reason and § 6's **Freed by his Done**.
+  only(o('`- <step>[; <his Note>] (done <YYYY-MM-DD>, his word)`', '`- <step> (done)`'), CONSTS, ['s9'], 'bullet form')
+  only(o('one bullet per `step:` line', 'one bullet for the card'), CONSTS, ['s9'], 'one per step')
+  only(o('of a project this orient swept join', 'join'), CONSTS, ['s9'], 'swept project')
+  only(o('`hands-on step: <the step> (on your needs-you list)`', '`hands-on`'), CONSTS, ['s9'], 'left-out reason')
+  only(o('On a default or Steer-only run on a project target', 'On a default run on a project target'), CONSTS, ['s9'], 'steer only')
+  only(o("stop-cards `freed[]`", 'stop-cards'), CONSTS, ['s9'], 'freed')
+  only(o('the steer never names them', 'the steer asks them'), CONSTS, ['s9'], 'steer names')
+  only(o("Schedule's Pre-flight still asks any decision its grade names", 'Schedule asks nothing'), CONSTS, ['s9'], 'pre-flight')
+  only(o('`--tasks <row>[,<its waiting dependants>]`', '`--tasks <row>`'), CONSTS, ['s9'], 'dependants')
+  only(o('never holds them', 'may hold them'), CONSTS, ['s9'], 'holds')
+  only(o('copies verbatim', 'notes'), CONSTS, ['s9'], 'copies')
+  only(o('removes exactly those entries', 'removes the section'), CONSTS, ['s9'], 'exactly')
+  only(o('whatever schedule decided', 'once schedule queued it'), CONSTS, ['s9'], 'whatever')
+  only(o('a task no schedule read', 'a task schedule left out'), CONSTS, ['s9'], 'no schedule read')
+  // s8: stops.md, CONTEXT.md and the negative need.
+  only(st('is read-only and never counted', 'is counted in `due`'), CONSTS, ['s8'], 'S1')
+  only(st('holds is never marked', 'holds is marked'), CONSTS, ['s8'], 'never marked')
+  only(st('it is in `freed[]`, never counted or acted on', 'it is a stop like any other'), CONSTS, ['s8'], 'rule 5 freed')
+  only(st('schedules it with no second ask about the step', 'schedules it'), CONSTS, ['s8'], 'rule 5 no second ask')
+  only(st('takes its step entries off the record', 'keeps its step entries'), CONSTS, ['s8'], 'rule 5 entries')
+  only(cx('counted in `clearing`', 'counted in `his`'), CONSTS, ['s8'], 'clearing')
+  only(cx('a child orient orient-all starts included', 'and no other'), CONSTS, ['s8'], 'child orient')
+  only(cx('Pre-flight still asks', 'Pre-flight asks nothing of'), CONSTS, ['s8'], 'pre-flight still asks')
+  only(o('and the steer never names them.', 'and the steer never names them, with no question.'), CONSTS, ['s8'], 'negative § 6')
+  only(st('takes its step entries off the record.', 'takes its step entries off the record, with nothing put to him.'), CONSTS, ['s8'],
+    'negative rule 5')
+  only(cx('then takes its step entries off.', 'then takes its step entries off, with no question.'), CONSTS, ['s8'], 'negative context')
 })

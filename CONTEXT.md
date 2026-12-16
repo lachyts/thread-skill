@@ -601,7 +601,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   refusals **Serial rollout** names apply. A row whose credential or
   irreversible gate he has not signed is never in a chain: schedule leaves it
   out with its dependants and its `## Left out at schedule` line until a bullet
-  signs it (p56-3, ADR 0034). A row that names two or more checkouts is left
+  signs it (p56-3, ADR 0034). A row that needs a step only his hands can do
+  (an account, his card, a headset) is left out the same way, with its
+  `hands-on step:` line, written the day the chain is scheduled, until his
+  Done at orient writes its `## Hands-on steps done` bullet (p67-2, ADR 0034).
+  A row that names two or more checkouts is left
   out the same way, with its `cut it one task per checkout at the next
   reshuffle` line, and an aliased row whose where-label names one other
   checkout is routed to launch from it (p67-1, ADR 0067 d4). A chain whose every row has left it (each
@@ -1891,10 +1895,17 @@ through time, from attention to merged PRs. Terms only — no implementation.
   queue runs on without the answer (execute § 6.5).
   Each stop says whose it is (p71-3, ADR 0090 § p71-3): `owner` is `his`
   when only his hands can move it (a **Felt check**, a sign-in, a
-  credential, a **Changed-for-you row**, a spend, or a gate whose act a
-  rollback cannot undo: a payment, a sign-in, stored user data), else
-  `system`, a stop a Stops pass may clear; the list counts both (`his`,
-  `clearing`, which add up to `count`). Each says since when it has stood
+  credential, a **Changed-for-you row**, a spend, a hands-on step, or a
+  gate whose act a rollback cannot undo: a payment, a sign-in, stored user
+  data), else `system`, a stop a Stops pass may clear, or a freed row
+  (below); the list counts both (`his`, `clearing`, which add up to
+  `count`). A freed row is a left-out row whose hands-on step his Done has
+  cleared (p67-2, ADR 0034): it is `system` and counted in `clearing`, never
+  in the Stops pass's `stops[]`. It waits for its project's next default or
+  Steer-only orient, a child orient orient-all starts included, whose § 6
+  schedules it with no second ask about the step (schedule's Pre-flight
+  still asks what its grade names) and then takes its step entries off.
+  Look only, a dry run, an area or scoped target and `--backlog` read none. Each says since when it has stood
   (`since`, read from the stop's own standing line, else its block's
   stamp, else null, never a guess) and why, in one fixed plain sentence
   that copies no gate text or reason (`why`). A Stops pass's `his` mark on
