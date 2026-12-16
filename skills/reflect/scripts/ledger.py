@@ -43,8 +43,9 @@ The model. The ledger prices the hours each cause class cost, ranked by cause, n
 - Pauses. Lachy's own pause (`paused` mode soft or hard .. `resumed`) is subtracted from every class and reported in
   `other` as `pause`. A sign-off pause is not his pause: run_record's catalogue and ADR 0034 make it the queue closed with
   only gates left, so it is priced as stalls/gate. A Stage quiet's pause (mode quiet, p69-4: Chorus drained the rollout
-  for a restart or Lunch) is not his either: it is priced after the stops as stalls/quiet, so a stop inside it (a Login
-  refused there) keeps its cause, and it is never a `pause` lead; its drain's quiet-drain marker is stalls/quiet too. A
+  for a restart or Lunch) is not his either, and no wait on him and no fault: a Mac-wide hold by design, it is priced
+  after the stops as held-by-design/quiet, so a stop inside it (a Login refused there, stalls/login-refused) keeps its
+  cause, and it is never a `pause` lead; its drain's quiet-drain marker is held-by-design/quiet too. A
   hard pause whose `paused` line carries `awaits` (p57-4: held until the named tasks land, as its Pause log entry says)
   is subtracted from every class exactly as his pause is, and reported in `other` as `dependency`, never `pause` and
   never a `pause` lead. Window: each pause's part inside the live span alone.
@@ -113,8 +114,6 @@ TIME_LOST_CAUSES, the schema's one copy), keyed by the record's own values where
     `awaiting sign-off:` to gate (a fallback: the driver writes no stop while the sign-off pause stands); any other reason
     (an engine or settings halt, an older snapshot's wording) stays halt;
   - the sign-off pause, less stops: gate;
-  - a Stage quiet's pause (p69-4), less stops and the sign-off pause: quiet; and a quiet-drain marker's stretch in the
-    remainder (below);
   - the holds hold-git-env, hold-merge (a merge hold that is no --gated run's, above) and hold-race, paired by
     Score.pair, priced in full (Slots running or not: they hold the lane), less stops and pauses;
   - the not-running remainder: the live span less running time, the lane holdings, stops, pauses and holds, labelled,
@@ -124,16 +123,16 @@ TIME_LOST_CAUSES, the schema's one copy), keyed by the record's own values where
     `lead-wait` line whose class is question or quiet, p69-4, its `class` or else RR.lead_wait_class of its reason, so
     an engine wait or an engine-class reason opens none, opens one at its ts, ending at the first later lead-wait of
     another reason or none, RR.LEAD_WAIT_ENDS line or stop span start, else at the reading's end; its part here is
-    stalls/question with a question's row, or stalls/quiet with none (a Stage quiet's wait: a restart or Lunch), flagged
-    with the reason; window: its bounds come from the whole record, as a stop span's do, and only its part inside the
-    live span is priced), then by the idle-slots markers on score.py's rule (the first marker in a stretch labels it
-    from its start; a change of reason splits it), a stretch a Mac-wide hold marker (ABSENT_MARKERS) labels less the
-    absent lead's silences, which are stalls/lead-absent: a hold-merge (no --gated run's, above), hold-git-env or
-    hold-race marker no hold pairs is stalls; hold-trickle and hold-away-cap are held-by-design (below);
-    awaiting-hand-back is classed by the wait's mover; hold-heat is load; hold-quota (p36-7, the quota hold) is
-    quota-bound; the rest are `other`; no marker at all is stalls/unexplained: a live rollout with nothing running and
-    no recorded cause, the audit's first lead; an own wait a `lead-wait` records is stalls/question (or stalls/quiet),
-    and one never recorded still shows here.
+    stalls/question with a question's row, or held-by-design/quiet with none (a Stage quiet's wait: a restart or Lunch,
+    below), flagged with the reason; window: its bounds come from the whole record, as a stop span's do, and only its
+    part inside the live span is priced), then by the idle-slots markers on score.py's rule (the first marker in a
+    stretch labels it from its start; a change of reason splits it), a stretch a Mac-wide hold marker (ABSENT_MARKERS)
+    labels less the absent lead's silences, which are stalls/lead-absent: a hold-merge (no --gated run's, above),
+    hold-git-env or hold-race marker no hold pairs is stalls; hold-trickle, hold-away-cap and quiet-drain are
+    held-by-design (below); awaiting-hand-back is classed by the wait's mover; hold-heat is load; hold-quota (p36-7, the
+    quota hold) is quota-bound; the rest are `other`; no marker at all is stalls/unexplained: a live rollout with
+    nothing running and no recorded cause, the audit's first lead; an own wait a `lead-wait` records is stalls/question
+    (or held-by-design/quiet), and one never recorded still shows here.
 - The wait's mover (run_record's idle-slots rule): the first slot-taken after the wait's start whose start is revise,
   hand-back or resume, or (p39-14, ADR 0070 d5) a `take-out` line whose cause is not `dependant`, or (p60-1, ADR 0086) an
   `auto-close` line, whichever comes first up to the reading's end. A take-out ends it as stalls/take-out and an
@@ -176,11 +175,13 @@ TIME_LOST_CAUSES, the schema's one copy), keyed by the record's own values where
   and never a fault: not-running stretches labelled hold-away-cap or hold-trickle (BY_DESIGN_MARKERS), less the absent
   lead's silences (stalls/lead-absent, as before); and a --gated run's merge holds (above, each judged on its own),
   paired or a hold-merge marker no hold pairs, priced as stalls' hold-merge would be (hold-merge: his own run rule
-  holds each merge; a stalls merge hold is priced first, and a by-design one only where none already is). It ranks
-  apart (below), so stalls holds the waits on him (gate, question, hand-back), the Stage's (quiet, p69-4: a Stage
-  quiet's wait, a restart or Lunch) and the faults (dead-lead, watchdog, mac-sleep, halt and the rest). A line from
-  before p69-2 carries the six classes alone, its away-cap and Trickle hours inside stalls, and the trend reads its
-  held-by-design as 0.
+  holds each merge; a stalls merge hold is priced first, and a by-design one only where none already is); and, p69-4,
+  a Stage quiet's (cause quiet: a restart's or Lunch's Mac-wide hold the Stage drains for, by design as the Away cap
+  is): its pause, less stops and the sign-off pause (so a Login refused inside it stays stalls/login-refused), a
+  quiet-drain marker's stretch in the remainder and the lead's own wait of class quiet (above). It ranks apart
+  (below), so stalls holds the waits on him (gate, question, hand-back) and the faults (dead-lead, watchdog, mac-sleep,
+  halt and the rest). A line from before p69-2 carries the six classes alone, its away-cap and Trickle hours inside
+  stalls, and the trend reads its held-by-design as 0.
 - other (unranked, never a Watch): pause, pause-drain, dependency, solo, queue-tail, hold-last-start (less the absent
   lead's silences), hold-pr, revise, completion-verify (a completion suite's run, below), release (the release step's
   calls and runs, above: a deploy waited for, never a stall), hold-surface (a surface wait,
@@ -909,7 +910,8 @@ def measure(slug, lines, since, until, is_live):
     own = win([(p["start"], p["end"]) for p in sc.pauses if p["mode"] not in ("sign-off", "quiet")])
     signoff = win([(p["start"], p["end"]) for p in sc.pauses if p["mode"] == "sign-off"])
     # p69-4 (gap 1): a Stage quiet's pause is the Stage's, never his: out of `own`, priced after the stops (a Login
-    # refused inside it keeps its cause) as stalls/quiet, and never a `pause` lead
+    # refused inside it keeps its cause) as held-by-design/quiet (a Mac-wide hold by design, ADR 0051's p69-2
+    # ranking), and never a `pause` lead
     quiet = win([(p["start"], p["end"]) for p in sc.pauses if p["mode"] == "quiet"])
     # p54-14: an Engine catch-up's pause stays in `own` for every subtraction below; only its add is its own cause. So
     # does a Lead hand-over's (p55-5).
@@ -975,7 +977,7 @@ def measure(slug, lines, since, until, is_live):
     m.add("stalls", "gate", gate)
     taken = union(taken + gate)
     quieted = subtract(quiet, taken)
-    m.add("stalls", "quiet", quieted)
+    m.add(BY_DESIGN, "quiet", quieted)
     taken = union(taken + quieted)
     marks = gated_marks(lines)
     for hold in ("git-env", "merge", "race"):
@@ -1058,15 +1060,16 @@ def measure(slug, lines, since, until, is_live):
             m.add("other", "release", run)
             rest = subtract(rest, run)
     # p57-4: the lead's own waits a lead-wait records, over the whole record: their part of the remainder is
-    # stalls/question (a question's row) or, p69-4, stalls/quiet (a Stage quiet's, no row), flagged with the reason,
-    # before any marker labels it
+    # stalls/question (a question's row) or, p69-4, held-by-design/quiet (a Stage quiet's, no row), flagged with the
+    # reason, before any marker labels it
     for a, b, reason, answered, cls in own_waits(lines, hi):
         iv = intersect(rest, [(a, b)])
         if iv:
-            m.add("stalls", cls, iv)
+            where = BY_DESIGN if cls == "quiet" else "stalls"
+            m.add(where, cls, iv)
             if cls == "question":
                 m.question((None, a, answered), iv, fold(reason, 80))
-            m.flag("the lead's own wait at %s (%s): stalls/%s" % (fmt(a), fold(reason, 80), cls))
+            m.flag("the lead's own wait at %s (%s): %s/%s" % (fmt(a), fold(reason, 80), where, cls))
             rest = subtract(rest, iv)
     markers = sorted(sc.markers, key=lambda x: x[0])
 
@@ -1086,8 +1089,8 @@ def measure(slug, lines, since, until, is_live):
             m.add(BY_DESIGN, reason, [(a, b)])
         elif reason in STALL_MARKERS:
             m.add("stalls", reason, [(a, b)])
-        elif reason == "quiet-drain":   # p69-4: a Stage quiet's drain, the Stage's wait as its pause is
-            m.add("stalls", "quiet", [(a, b)])
+        elif reason == "quiet-drain":   # p69-4: a Stage quiet's drain, held by design as its pause is
+            m.add(BY_DESIGN, "quiet", [(a, b)])
         elif reason == "hold-heat":
             m.add("load", "hold-heat", [(a, b)])
         elif reason == "hold-quota":

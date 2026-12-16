@@ -432,25 +432,25 @@ test('Q3 (p57-4): an own wait ended before since adds nothing; one that starts b
 })
 
 // Q4 (p69-4, gap 5): a lead-wait's class (its `class`, else run_record's lead_wait_class of its reason) prices it: a
-// Stage quiet's wait is stalls/quiet with no question row, an engine-class reason (a line from before p69-4) none
+// Stage quiet's wait is held-by-design/quiet with no question row, an engine-class reason (a line from before p69-4) none
 const QUIET_WHY = 'holding launches until the 13:45 Lunch restart passes'
 const classed = (ts, reason, cls) => [ts, 'lead-wait', null, { reason, class: cls }]
 
-test('Q4 (p69-4): a quiet wait is stalls/quiet with no question row; an engine-class line from before p69-4 prices no own wait; a classed question keeps Q1\'s price; a quiet wait ended before since adds nothing', (t) => {
+test('Q4 (p69-4): a quiet wait is held-by-design/quiet with no question row; an engine-class line from before p69-4 prices no own wait; a classed question keeps Q1\'s price; a quiet wait ended before since adds nothing', (t) => {
   const h = setup(t)
   const cases = [
-    ['q4-quiet', idleTail(classed(D('01:00'), QUIET_WHY, 'quiet')), { 'stalls/quiet': 2, 'stalls/question': 0, 'stalls/unexplained': 0 }, []],
-    ['q4-quiet-old', idleTail(wait(D('01:00'), QUIET_WHY)), { 'stalls/quiet': 2, 'stalls/question': 0 }, []],
-    ['q4-engine-old', idleTail(wait(D('01:00'), 'hand-over: draining (a Lead hand-over)')), { 'stalls/question': 0, 'stalls/quiet': 0, 'stalls/unexplained': 2 }, []],
+    ['q4-quiet', idleTail(classed(D('01:00'), QUIET_WHY, 'quiet')), { 'held-by-design/quiet': 2, 'stalls/question': 0, 'stalls/unexplained': 0 }, []],
+    ['q4-quiet-old', idleTail(wait(D('01:00'), QUIET_WHY)), { 'held-by-design/quiet': 2, 'stalls/question': 0 }, []],
+    ['q4-engine-old', idleTail(wait(D('01:00'), 'hand-over: draining (a Lead hand-over)')), { 'stalls/question': 0, 'held-by-design/quiet': 0, 'stalls/unexplained': 2 }, []],
     ['q4-question', coolDown(classed(D('01:05'), AUDIT, 'question')), { 'stalls/question': 1.917, 'stalls/cool-down': 0.083 }, []],
     ['q4-ended', byTs(slot('x', T('04', '20:00'), T('04', '21:00')), [classed(T('04', '21:00'), QUIET_WHY, 'quiet')], slot('y', T('04', '22:00'), T('04', '23:00')),
-      slot('z', T('05', '01:00'), T('05', '02:00'))), { 'stalls/quiet': 0, 'stalls/unexplained': 1 }, []],
+      slot('z', T('05', '01:00'), T('05', '02:00'))), { 'held-by-design/quiet': 0, 'stalls/unexplained': 1 }, []],
   ]
   plant(h, cases)
   const b = ledgerCli(h, LSINCE, LUNTIL)
   priced(b, cases)
   assert.deepEqual(b.questions.map((q) => q.rollout), ['q4-question'], JSON.stringify(b.questions))
-  assert.ok(b.flags.includes(`[[q4-quiet]]: the lead's own wait at 2026-10-06T01:00:00.000Z (${QUIET_WHY}): stalls/quiet`), b.flags.join('\n'))
+  assert.ok(b.flags.includes(`[[q4-quiet]]: the lead's own wait at 2026-10-06T01:00:00.000Z (${QUIET_WHY}): held-by-design/quiet`), b.flags.join('\n'))
   assert.ok(!b.flags.some((f) => f.startsWith('[[q4-engine-old]]: the lead\'s own wait')), 'an engine-class reason opens no own wait')
 })
 
@@ -670,47 +670,48 @@ test('HO1-HO8 (p69-4): a handed-over pause past its grace with no fresh lead is 
   assert.equal(py(h, RUN_RECORD, 'm.HAND_OVER_GRACE_MINUTES'), py(h, RECONCILE, 'm.HAND_OVER_UNOPENED_MINUTES'))
 })
 
-test('L1 (p69-4): the soft pause re-moded quiet moves its 0.5 h to stalls/quiet, never his pause and never a pause lead; a quiet-drain marker is stalls/quiet', (t) => {
+test('L1 (p69-4): the soft pause re-moded quiet moves its 0.5 h to held-by-design/quiet, never stalls, his pause or a pause lead; a quiet-drain marker is held-by-design/quiet', (t) => {
   const h = setup(t)
   fixture(h, {
     'l-holds': FIXTURE['l-holds'].map((e) => (e[1] === 'paused' ? [e[0], 'paused', null, { mode: 'quiet' }] : e)),
     'l-caps': FIXTURE['l-caps'].map((e) => (e[1] === 'idle-slots' && e[3].reason === 'hold-trickle' ? [e[0], e[1], e[2], idle('quiet-drain')] : e)),
   })
   const b = ledgerCli(h, LSINCE, LUNTIL)
-  assert.deepEqual([b.row.byCause.stalls.quiet, b.row.other.pause ?? 0], [1.5, 0], 'a Stage quiet and its drain are the Stage\'s, never his pause')
+  assert.deepEqual([b.row.byCause['held-by-design'].quiet, b.row.byCause.stalls.quiet ?? 0, b.row.other.pause ?? 0], [1.5, 0, 0],
+    'a Stage quiet and its drain are held by design, never stalls and never his pause')
   assert.deepEqual(b.row.rollouts['lane-bound'], [['l-lane', 2], ['l-holds', 1.5]], 'still out of the lane, as his pause is')
-  assert.deepEqual(b.row.hours, { stalls: 29.75, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1, 'held-by-design': 1 },
-    'stalls gains the pause and the drain marker\'s hour, held-by-design gives up that hour')
+  assert.deepEqual(b.row.hours, { stalls: 28.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1, 'held-by-design': 2.5 },
+    'held-by-design gains the pause, and the drain marker\'s hour stays in it; stalls is unchanged')
   assert.ok(!b.leads.some((l) => l.rollout === 'l-holds' && l.kind === 'pause'), 'no pause lead')
 })
 
 // p69-4 (gap 1, the 11-13 shape): a Stage quiet's pause (`paused mode=quiet` 00:30:49) with x's Slot before it and y's
-// after its `resumed`; `inside` the lines between. Its pause is the Stage's: stalls/quiet, priced after the stops.
+// after its `resumed`; `inside` the lines between. Its pause is the Stage's: held-by-design/quiet, priced after the stops.
 const quietPause = (day, inside, resumed = Z(day, '10:35:20')) => byTs(slot('x', Z(day, '00:00:00'), Z(day, '00:30:49')),
   [[Z(day, '00:29:57'), 'lead-entry', null, { by: 'stage', session: 'S' }], [Z(day, '00:30:49'), 'paused', null, { mode: 'quiet' }]],
   inside, [[resumed, 'resumed', null, {}]], slot('y', resumed, plus1h(resumed)))
 
-test('LQ (p69-4): a Stage quiet\'s pause is stalls/quiet, a Login refused inside it keeps its cause; his takeover is his pause from its line; held to the window', (t) => {
+test('LQ (p69-4): a Stage quiet\'s pause is held-by-design/quiet, a Login refused inside it keeps its cause; his takeover is his pause from its line; held to the window', (t) => {
   const h = setup(t)
   const OAUTH = 'Failed to authenticate: OAuth session expired and could not be refreshed'
   const cases = [
     // L-Q (E16m's record): the stop from the first refusal to the entry; the quiet either side of it
     ['lq-oauth', quietPause('06', [[Z('06', '10:34:52'), 'stopped', null, { cause: 'login-refused', inferred: true, calls: [], at: Z('06', '03:15:18'), reason: OAUTH }],
       [Z('06', '10:34:52'), 'lead-entry', null, { by: 'stage', session: 'S', stop: 'login-refused' }]]),
-    { 'stalls/quiet': 2.749, 'stalls/login-refused': 7.326, 'other/pause': 0 }, []],
+    { 'held-by-design/quiet': 2.749, 'stalls/login-refused': 7.326, 'other/pause': 0 }, []],
     // L-H: record-pause's takeover at 02:00, `resumed` then his `paused mode=hard` at one ts
     ['lq-takeover', quietPause('06', [[Z('06', '02:00:00'), 'resumed', null, {}], [Z('06', '02:00:00'), 'paused', null, { mode: 'hard' }]]),
-      { 'stalls/quiet': 1.486, 'other/pause': 8.589 }, []],
-    // L-R, the stated residual: the quiet's line open until clear-pause's `resumed` is stalls/quiet whole
-    ['lq-residual', quietPause('06', []), { 'stalls/quiet': 10.075, 'other/pause': 0 }, []],
+      { 'held-by-design/quiet': 1.486, 'other/pause': 8.589 }, []],
+    // L-R, the stated residual: the quiet's line open until clear-pause's `resumed` is held-by-design/quiet whole
+    ['lq-residual', quietPause('06', []), { 'held-by-design/quiet': 10.075, 'other/pause': 0 }, []],
     // L-D: a dangling flag leaves no line, so his hard pause after it is his alone
     ['lq-his', byTs(slot('x', Z('07', '00:00:00'), Z('07', '00:30:00')), [[Z('07', '00:30:00'), 'paused', null, { mode: 'hard' }],
-      [Z('07', '02:30:00'), 'resumed', null, {}]], slot('y', Z('07', '02:30:00'), Z('07', '03:30:00'))), { 'stalls/quiet': 0, 'other/pause': 2 }, []],
+      [Z('07', '02:30:00'), 'resumed', null, {}]], slot('y', Z('07', '02:30:00'), Z('07', '03:30:00'))), { 'held-by-design/quiet': 0, 'other/pause': 2 }, []],
     // L-S: one straddling since prices only its part after since; one wholly before it adds nothing
     ['lq-across', byTs(slot('x', Z('04', '21:00:00'), Z('04', '22:00:00')), [[Z('04', '22:00:00'), 'paused', null, { mode: 'quiet' }],
-      [Z('05', '02:00:00'), 'resumed', null, {}]], slot('y', Z('05', '02:00:00'), Z('05', '03:00:00'))), { 'stalls/quiet': 2 }, []],
+      [Z('05', '02:00:00'), 'resumed', null, {}]], slot('y', Z('05', '02:00:00'), Z('05', '03:00:00'))), { 'held-by-design/quiet': 2 }, []],
     ['lq-before', byTs(slot('x', Z('04', '20:00:00'), Z('04', '21:00:00')), [[Z('04', '21:00:00'), 'paused', null, { mode: 'quiet' }],
-      [Z('04', '23:00:00'), 'resumed', null, {}]], slot('y', Z('05', '01:00:00'), Z('05', '02:00:00'))), { 'stalls/quiet': 0, 'stalls/unexplained': 1 }, []],
+      [Z('04', '23:00:00'), 'resumed', null, {}]], slot('y', Z('05', '01:00:00'), Z('05', '02:00:00'))), { 'held-by-design/quiet': 0, 'stalls/unexplained': 1 }, []],
   ]
   plant(h, cases)
   const b = ledgerCli(h, LSINCE, LUNTIL)

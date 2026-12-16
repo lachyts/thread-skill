@@ -1896,17 +1896,21 @@ test('the Lead hand-over (p55-5): its kind, the paused mode, the idle reason, th
   assert.ok(!listing(ev(home)).includes('r2.jsonl'), 'nothing written for a refused line')
 })
 
-// p69-4 (gap 1): a Stage quiet's values, each accepted at its kind; awaits stays mode hard's alone.
-test('a Stage quiet (p69-4): the paused mode, the idle reason, the entry stop and time-lost stalls quiet', (t) => {
+// p69-4 (gap 1): a Stage quiet's values, each accepted at its kind; awaits stays mode hard's alone. Its time-lost cause is
+// held-by-design's, never stalls' (ADR 0051's p69-2 ranking: a Mac-wide hold by design ranks apart).
+test('a Stage quiet (p69-4): the paused mode, the idle reason, the entry stop and time-lost held-by-design quiet, never stalls quiet', (t) => {
   const home = tmpHome(t)
   const good = [['paused', { mode: 'quiet' }], ['idle-slots', { reason: 'quiet-drain', free: 1, settings: { parallel_ceiling: 2 } }],
     ['lead-entry', { by: 'stage', stop: 'quiet' }]]
   for (const [kind, f] of good) emitOk(home, ['--rollout', 'r', '--kind', kind, '--json', JSON.stringify(f)], { env: EV(home) })
-  emitOk(home, ['--kind', 'time-lost', '--json', JSON.stringify({ ...TL.record, byCause: { stalls: { quiet: 1.5 } } })], { env: EV(home) })
+  emitOk(home, ['--kind', 'time-lost', '--json', JSON.stringify({ ...TL.record, byCause: { 'held-by-design': { quiet: 1.5 } } })], { env: EV(home) })
   assert.deepEqual(lines(path.join(ev(home), 'r.jsonl')).map((l) => l.kind), good.map(([k]) => k))
   const r = cli(home, ['emit', '--rollout', 'r2', '--kind', 'paused', '--json', JSON.stringify({ mode: 'quiet', awaits: ['other-fix'] })], { env: EV(home) })
   assert.equal(r.status, 2, r.stderr)
   assert.ok(!listing(ev(home)).includes('r2.jsonl'), 'nothing written for a refused line')
+  const st = cli(home, ['emit', '--kind', 'time-lost', '--json', JSON.stringify({ ...TL.record, id: 'tl-record-q', byCause: { stalls: { quiet: 1.5 } } })], { env: EV(home) })
+  assert.equal(st.status, 2, st.stderr)
+  assert.match(st.stderr, /stalls causes are among .*\(not 'quiet'\)/)
 })
 
 // ADR 0089: the release step's line, one per end and per `not launched` line of a note's ## Release log.

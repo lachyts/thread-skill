@@ -517,7 +517,8 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      before p69-4 re-reads right) is question or quiet opens an own wait at its ts; it ends at the
                      first later lead-wait of another reason or none, LEAD_WAIT_ENDS line or stop span start, else at
                      the reading's end. ledger.py prices its part of the not-running remainder as stalls/question (a
-                     question's row) or stalls/quiet (a Stage quiet's, flagged, no row).
+                     question's row) or held-by-design/quiet (a Stage quiet's, a Mac-wide hold by design, flagged, no
+                     row).
   cleared            act (began | rerouted | waits | set-aside | signed | answered | parked | his | left | overturned),
                      source (the stop's needs-you source, or broken-wait), key (12 hex: _pass_mark_key's), home (the
                      slug of the note its `## Stops pass` entry sits on), why (the reason, typed once, or composed for a
@@ -1353,7 +1354,8 @@ def _direction(v):
 # ---- the Time-lost ledger's line (skills/reflect/scripts/ledger.py's model, reflect.py `ledger`; p29-11, ADR 0051) ------
 # The schema's one copy of its classes and causes: ledger.py imports them. ADR 0051's six classes, in their ranking's
 # tie order, then p69-2's held-by-design (ADR 0051's 2026-12-17 amendment: the Mac-wide holds that are by design, kept
-# apart from stalls, never the top and never a Watch); each class's causes keyed by the record's own value where one
+# apart from stalls, never the top and never a Watch; p69-4's quiet, a Stage quiet's pause, drain and wait, among
+# them); each class's causes keyed by the record's own value where one
 # fits (a stop's cause, a hold, an idle-slots reason); the unranked causes are `other`'s. A line written before p69-2
 # carries the six alone (TIME_LOST_CLASSES_P29), and its stalls causes hold-trickle and hold-away-cap: both still read.
 
@@ -1368,13 +1370,13 @@ TAKE_OUT_WHY_MAX = 200
 TIME_LOST_CAUSES = {
     "stalls": ("dead-lead", "mac-restart", "mac-sleep", "watchdog", "halt", "gate", "question", "hand-back", "cool-down",
                "hold-git-env", "hold-merge", "hold-race", "hold-trickle", "hold-away-cap", "lead-absent",
-               "never-finished", "unexplained", "take-out", "login-refused", "auto-close", "quiet"),
+               "never-finished", "unexplained", "take-out", "login-refused", "auto-close"),
     "quota-bound": ("usage-limit", "cool-down", "hold-quota"),
     "load": ("hold-heat", "slot-wait", "heat", "timeout"),
     "lane-bound": ("lane",),
     "rework": ("integration", "race"),
     "plan-rejected": ("plan-rejected",),
-    "held-by-design": ("hold-away-cap", "hold-trickle", "hold-merge"),
+    "held-by-design": ("hold-away-cap", "hold-trickle", "hold-merge", "quiet"),
 }
 TIME_LOST_OTHER = ("pause", "pause-drain", "dependency", "solo", "queue-tail", "hold-last-start", "hold-pr", "revise",
                    "hold-surface", "catch-up", "catch-up-drain", "hand-over", "hand-over-drain", "completion-verify",

@@ -2067,8 +2067,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   and merge, exit paused; ADR 0030).
   Hard: stop now; worktrees keep the work. A Stage quiet's pause
   (`paused_for: quiet`, p69-4: the Chorus Stage drains the rollout for a
-  restart or Lunch and reinstates it after) is the Stage's, never his: it
-  is priced `stalls/quiet`, and his own pause takes it over.
+  restart or Lunch and reinstates it after) is the Stage's, never his: a
+  Mac-wide hold by design, it is priced `held-by-design/quiet`, and his own
+  pause takes it over.
   _Avoid_: suspend, halt, abort.
 - **Stop** — the run halting for a cause other than Lachy's **Pause**: a
   usage limit, a dead lead, a Mac restart or sleep, a § 7 halt, a Watchdog
@@ -2309,9 +2310,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   aside: its Legs record no Slots or stops) and trended week on
   week; a class that tops it twice running opens a **Watch** on that class,
   and a load-topped ledger holds a Parallel ceiling raise (ADR 0051). The
-  holds that are by design (the Away cap, the Trickle and a `--gated` run's
-  merge holds) are `held-by-design`, ranked apart: never the top and never a
-  Watch. Waits on Lachy (a gate, a question, a hand-back) are priced as
+  holds that are by design (the Away cap, the Trickle, a `--gated` run's
+  merge holds and a Stage quiet's pause) are `held-by-design`, ranked apart:
+  never the top and never a Watch. Waits on Lachy (a gate, a question, a hand-back) are priced as
   stalls, and each reading lists every question a rollout stood on, with
   when it was asked and answered and its hours; only his own pause is
   unranked. A lead that stopped while it held the lane or a Mac-wide hold is

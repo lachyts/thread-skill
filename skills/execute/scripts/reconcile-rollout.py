@@ -2852,7 +2852,7 @@ HAND_OVER_LINE_RE = re.compile(r"^- (?P<ts>\S+) hand-over: (?P<rest>.+)$")
 PAUSE_LOG_SECTION = "## Pause log"
 # A Stage quiet's pause (p69-4; _quieting): Chorus stamps `paused_for: quiet` beside its own `pause_requested` when it
 # drains the rollout for a quiet (a restart, Lunch), and the drain's `paused` line is mode quiet: the Stage's own pause,
-# never his, priced stalls/quiet and moved at a Reinstate as his hard pause is.
+# never his, priced held-by-design/quiet (a Mac-wide hold by design) and moved at a Reinstate as his hard pause is.
 QUIET = "quiet"
 # The rollout start stamp (p23-6; skills/_shared/vault-grammar.md § Rollout start stamp): the execute handoff's
 # Start when ready writes a top-level `start: unattended`, the Chorus Stage reads it (the first `start:` line, scalar

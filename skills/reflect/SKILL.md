@@ -392,19 +392,21 @@ Its `ledger` block is the **Time-lost ledger** (ADR 0051; `skills/reflect/script
 `row`, the hours each cause class cost this week across every rollout but a serial chain (its Legs record no Slots or
 stops, so the ledger leaves it out, flagged) (stalls by cause, usage limits as `quota-bound`,
 machine load, the Integration lane as `lane-bound`, Integration rework, plan blocks as `plan-rejected`, and the Mac-wide
-holds by design as `held-by-design`: the Away cap, the Trickle and a `--gated` run's merge holds, ranked apart, never
-the top), its `top`, `byCause`, each class's top contributing `rollouts`, the unranked `other` (Lachy's own pause among
-them) and the `events`; `ranking`; `questions`, each question a rollout stood on (its rollout, task, when asked and
+holds by design as `held-by-design`: the Away cap, the Trickle, a `--gated` run's merge holds and a Stage quiet's
+pause, ranked apart, never the top), its `top`, `byCause`, each class's top contributing `rollouts`, the unranked
+`other` (Lachy's own pause among them) and the `events`; `ranking`; `questions`, each question a rollout stood on (its rollout, task, when asked and
 answered, and its hours inside the window, the largest first); `previous` and `delta` against the last week's row;
 `weeks`, the trend, the Monthly audits' rows among them;
 the `streak`; `watch`, whether this reading sights a Watch on the top class; the `baseline` (the 2026-10-21 audit); the
 `holds` (a ceiling raise the ledger holds, step 14); and `audit`, whether the Monthly audit is due (step 10a). Waits on
 Lachy are priced as stalls (`gate`, `question`, `hand-back`), read from the record's own evidence; the engine's own
-moves as stalls too (`take-out`, and `auto-close`: a wait an automatic close ended, ADR 0086), and so does a Stage
-quiet's pause (p69-4, `stalls/quiet`: the Stage drained the rollout for a restart or Lunch, `paused_for: quiet`, priced
-after the stops, so a Login refused inside it keeps its own cause); only his own pause is unranked. A Lead hand-over is unranked `other` too, but for its leaderless part (p69-4): handed over and listed, its
-pause past the 45-minute grace with no fresh lead's entry (a manual one from its handed line) is `stalls/lead-absent`,
-a lead for the Monthly audit.
+moves as stalls too (`take-out`, and `auto-close`: a wait an automatic close ended, ADR 0086); only his own pause is
+unranked. A Stage quiet's pause is no wait on him and no fault (p69-4: the Stage drained the rollout for a restart or
+Lunch, `paused_for: quiet`): its pause, its drain and the lead's wait under it are `held-by-design/quiet`, ranked apart
+as the Away cap is, and its pause is priced after the stops, so a Login refused inside it stays
+`stalls/login-refused`. A Lead hand-over is unranked `other` too, but for its leaderless part (p69-4): handed over and
+listed, its pause past the 45-minute grace with no fresh lead's entry (a manual one from its handed line) is
+`stalls/lead-absent`, a lead for the Monthly audit.
 
 Its `attention` block is the **attention ledger** (ADR 0056; `skills/reflect/scripts/attention.py`'s header holds every
 rule), read past the Run record: `questions`, each question put to Lachy in the window, from the session transcripts'
@@ -1239,9 +1241,9 @@ keeps the task open.
   carries a reason none of the engine's, with the lane free and no hold open: a lead that asks with no `reason=` is
   unrecorded and still reads unexplained, and a free-form reason that is no question reads as one, flagged with it.
   p69-4: the reason is classed by a keyword table (run_record.py's `lead_wait_class`), so a Stage quiet's wait (a
-  restart or Lunch) reads `stalls/quiet` with no question row, and one in the engine's words (a hand-over's or a
-  release's drain, a limit, a Login) is no own wait; a reason that names him (`needs you`, `Lachy`) is a question even
-  beside a drain, and one the table does not know still reads as a question.
+  restart or Lunch) reads `held-by-design/quiet` with no question row, and one in the engine's words (a hand-over's or
+  a release's drain, a limit, a Login) is no own wait; a reason that names him (`needs you`, `Lachy`) is a question
+  even beside a drain, and one the table does not know still reads as a question.
 - A refused Login (p57-4) or a spent limit (p69-4) is inferred only from the lead's own transcript, found as exactly
   one file under the config dir, once its last entry is 30 minutes old (a Login refusal after the latest live line,
   beside a Stage's `--cause usage-limit` or `dead-lead`, at any age); only statuses 401, 402, 403 and 429 and the
