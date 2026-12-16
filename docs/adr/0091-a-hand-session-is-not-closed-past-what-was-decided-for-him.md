@@ -38,17 +38,20 @@ the ones he owns (Owner *yours*) go to him as one question, a technical or prior
 confirm step 3 carries goes in the same round, ahead of the points. Each overturn is written back into the record in
 that step, and close never runs in the turn that wrote or showed them, the close-first close included: close comes only
 from his own next word, so the close-first line says `Close waits for your word …` and nothing is dispatched in that
-turn. While another session holds the thread the round still comes first, and the archive line or the close-first line
-follows it. After this session's own handoff the round goes before next's one line, through a tool that returns his
+turn. His word (`/thread:close`, `/thread:next` or "close it") then runs next's close-first dispatch with its settled
+things, never a plain close: sub-step 7.9 still does not run, so the branch the other session may still be building on
+is neither reviewed, pushed nor queued. While another session holds the thread the round still comes first, and the
+archive line or the close-first line follows it. After this session's own handoff the round goes before next's one line, through a tool that returns his
 answers inside the turn, its Decided for you lines printed as statements, so the Turn's last message still asks
 nothing.
 
 **d3. Close refuses, and his next message passes.** Close's **Decided for him, unseen.** runs the same read before
 anything else in its Process. When it finds points unseen, close writes nothing, runs no scan, lands nothing and
-launches nothing: it names the file and each point, says how to go on (rule on any of them, or his word that they
-stand), and ends with step 9's NOT-closed form:
-`Thread NOT closed: <N> point(s) decided for you in <file> are unseen. Resolve before ending.` That reply shows them, so his next message passes: his ruling, "close it", or `/thread:close`
-again. A relayed message passes nothing, and close never runs in the turn that wrote or showed them, the close-first
+launches nothing: it names each file that holds them and each point, says how to go on (rule on any of them, or his
+word that they stand), and ends with step 9's NOT-closed form:
+`Thread NOT closed: <N> point(s) decided for you in <file>[, <file>…] are unseen. Resolve before ending.`, every such
+file named (an ADR and a CONTEXT.md, or ADRs in two repos) and `<N>` summed across them. That reply shows them, so his
+next message passes: his ruling, "close it", or `/thread:close` again. A relayed message passes nothing, and close never runs in the turn that wrote or showed them, the close-first
 close included. Hand Sessions only: a Leg's close, `/thread:open save` and a rollout lead's close skip the read.
 
 **d4. A write-up is one step.** `next` step 4's **Clear** says so: after a round with him (a test on his phone, a walk,

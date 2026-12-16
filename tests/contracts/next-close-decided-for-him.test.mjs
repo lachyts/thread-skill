@@ -21,12 +21,16 @@
 //       the refusal before any write, its NOT-closed form, the pass on his own message, a relay that passes nothing,
 //       the shared sentence, the compaction rule and the three skips.
 //   D8  close Process step 1's first bullet points to D7's paragraph.
-//   D9  close step 2's two own-words holds, each read fresh as its own sentence, with the pinned lists unchanged.
-//   D10 close § Edge cases: a relayed close, points already shown, and the close-first case.
+//   D9  close step 2's two own-words holds, each read fresh as its own sentence (the pinned lists of holds are
+//       next-starts-a-prepared-rollout's p12).
+//   D10 close § Edge cases: a relayed close, points already shown, and the close-first case, whose word runs next's
+//       close-first dispatch, never a plain close.
 //   D11 CONTEXT.md's Router, Close and Decided for you entries.
 //   D12 ADR 0091's sections and d1-d5, ADR 0054's two rows and lead-in, ADR 0072's and ADR 0082's Status, README.
-//   D13 the four evals: their prompts, routing graders and key PASS/FAIL lines.
-//   D14 next step 5's close-first dispatch never runs in a turn whose step 3 put points.
+//   D13 the four evals: each one's own content, its route and key PASS/FAIL lines (their frontmatter is
+//       evals-structure's).
+//   D14 next step 5's close-first dispatch never runs in a turn whose step 3 put points, and his word runs that same
+//       dispatch, never a plain close.
 // One pure function, check(files), returns the failed rule names; every rule has a control that fails it alone, and
 // every control asserts its swap changed the text. Phrase checks run on collapsed text. Reads files only.
 import { test } from 'node:test'
@@ -70,14 +74,10 @@ const nextLine = (lines, i) => { for (let k = i + 1; k < lines.length; k++) if (
 
 // The shared sentence: next step 3 and close's paragraph say it word for word, ADR 0091 d2 and d3 mid-sentence.
 const SHARED = 'Close never runs in the turn that wrote or showed them, the close-first close included'
-// The two lists of holds close step 2 pins word for word (next-starts-a-prepared-rollout's p12): the own-words hold
-// joins neither.
-const CARRY = "(his not yet, orient-all's `left[]`, a recorded handover)"
-const FRESH = '(the ladder, no Project root line, a live session, a failed handoff scan, `/thread:open save`, a Leg)'
-const POINTS_FORM = '`Next move: keep going, because <N> point(s) decided for you in <file> were unseen and went to you as one round: <what stands, and each overturn written back>. <The next step>; say close when you are ready.`'
+const POINTS_FORM = '`Next move: keep going, because <N> point(s) decided for you in <file>[, <file>…] were unseen and went to you as one round: <what stands, and each overturn written back>. <The next step>; say close when you are ready.`'
 const WORDS_FORM = "`Next move: keep going, because [[<task>]] drafts your own words (<what they are>), which this session writes with you, never a rollout: <the first step>.`"
-const WAITS_FORM = '`Close waits for your word, since <N> point(s) decided for you in <file> went to you just now: say close and it runs.`'
-const NOT_CLOSED = '`Thread NOT closed: <N> point(s) decided for you in <file> are unseen. Resolve before ending.`'
+const WAITS_FORM = '`Close waits for your word, since <N> point(s) decided for you in <file>[, <file>…] went to you just now: say close and it runs.`'
+const NOT_CLOSED = '`Thread NOT closed: <N> point(s) decided for you in <file>[, <file>…] are unseen. Resolve before ending.`'
 const ROW_NEXT = '| skills/next/SKILL.md | § Process | `` **Points decided for him, unseen, before any close.** When step 1 found `` | *yours* (a technical or priorities point is listed) | cited | — |'
 const ROW_CLOSE = '| skills/close/SKILL.md | lead | `` **Decided for him, unseen.** A hand Session `` | *yours* | cited | — |'
 const STATUS = 'Extended by ADR 0091: a hold read fresh, his own words,'
@@ -170,7 +170,8 @@ function check(F) {
   need('D5', "next step 4's **The line.**", lineOf(s4, /^\s*- \*\*The line\.\*\*/), [POINTS_FORM, WORDS_FORM, 'is not added on top'])
   need('D5', "next step 4's close line", lineOf(s4, /^\s*\*\*The close line, when the process record is unwritten\.\*\*/), [
     "One exception: after step 3's round of points decided for him, unseen, close does not run at once but waits for his word (step 3)",
-    WAITS_FORM, 'step 5 dispatches nothing this turn'])
+    WAITS_FORM, 'step 5 dispatches nothing this turn',
+    "His word runs step 5's **Close for an unwritten process record, dispatched.**, with its three settled things, never a plain close (step 5)."])
 
   // D6: next § Don't.
   const dont = slice(nx, /^## Don't/, null)
@@ -188,7 +189,8 @@ function check(F) {
   }
   need('D7', "close's **Decided for him, unseen.**", cll[iDec], [
     'A hand Session is never closed past points decided for him that he has not seen (ADR 0091).',
-    "Before anything else in § Process, close runs the read named by next step 1's **Points decided for him, unseen** (its headings, records, seen test and compaction rule).",
+    "Before anything else in § Process, close runs the read in `${CLAUDE_PLUGIN_ROOT}/skills/next/SKILL.md` step 1's **Points decided for him, unseen**, reading that bullet for its seen test and compaction rule",
+    'under a heading that reads "Decided for him", "Decided for you" or "Decided for Lachy", with or without "(overturnable)" or a date, in a decision record (an ADR in any repo) or a glossary (a CONTEXT.md)',
     'close writes nothing, runs no scan, lands nothing and launches nothing',
     '`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` (Owner *yours*)',
     'rule on any of them, or give his word that they stand', NOT_CLOSED,
@@ -207,21 +209,16 @@ function check(F) {
   need('D8', "close Process step 1's first bullet", first, [
     'when it finds points he has not seen, close stops there, before every read, write and landing below'])
 
-  // D9: close step 2's two own-words holds, each read fresh, and the pinned lists unchanged.
+  // D9: close step 2's two own-words holds, each read fresh.
   const rw = slice(cl, /^ {3}- \*\*Rollouts this session wrote\.\*\*/, /^ {3}- \*\*Tasks a wait names\.\*\*/)
   need('D9', "close step 2's item 4 own-words hold", lineOf(rw, /^ {8}- His own words: a task in the note drafts/), [
     "a rule or instruction he pasted or said himself (a standing prompt, an assistant's rule), which a rollout's lead never drafts alone (ADR 0091)",
     '`(held: his own words: [[<task>]] is drafted in this session)`',
     'It is read fresh too, as its own hold outside the list above', 'his "hand it off" lifts it'])
-  need('D9', "close step 2's item 4 lists", rw, [`Three holds carry ${CARRY}`, `The rest are read fresh ${FRESH}`])
   need('D9', "close step 2's **Tasks a wait names.**", slice(cl, /^ {3}- \*\*Tasks a wait names\.\*\*/, /^ {3}- \*\*Repo state\.\*\*/), [
     "Those three are read fresh. His own words: the task drafts a rule or instruction he pasted or said himself (a standing prompt, an assistant's rule), which a rollout's lead never drafts alone (ADR 0091)",
     "`(held: his own words)`, and `next` makes the draft this session's keep-going step (its step 3)",
     'It is read fresh too, and his "start it" lifts it. A task this transcript already started'])
-  for (const m of C(cl).matchAll(/\((?:his not yet|the ladder),[^)]*\)/g)) {
-    const want = m[0].startsWith('(his') ? CARRY : FRESH
-    if (m[0] !== want) flag('D9', `close copies a list of holds as ${m[0]}, not ${want}`)
-  }
 
   // D10: close § Edge cases.
   const edges = section(cl, /^## Edge cases$/)
@@ -233,7 +230,9 @@ function check(F) {
   need('D10', 'close Edge case: close first', lineOf(edges, "- **Another session holds the thread, this session's process record is unwritten, and points are unseen**"), [
     "(next's close first)", 'next puts the round and dispatches no close in that turn',
     'on the Stage (its Board, answered or not)', 'off it (Decided for you lines, with his own points asked)',
-    'Its close line says close waits for his word, and his next message runs close, which passes',
+    'Its close line says close waits for his word, and his next message (`/thread:close`, `/thread:next` or "close it") runs next step 5\'s **Close for an unwritten process record, dispatched.**, which passes.',
+    'It is never a plain close: that dispatch\'s three settled things hold', 'sub-step 7.9 not run; **Wrong route?** sending it nowhere',
+    'step 2 checks only this session\'s own work',
     'A close reached in that turn anyway refuses (**Decided for him, unseen.**)'])
 
   // D11: CONTEXT.md.
@@ -243,7 +242,7 @@ function check(F) {
   need('D11', 'CONTEXT **Close**', slice(ctx, /^- \*\*Close\*\* —/, /^- \*\*/), [
     'In a hand Session it refuses, writing nothing, while points decided for him are unseen, until a message of his own follows the turn that showed them (ADR 0091).'])
   need('D11', 'CONTEXT **Decided for you**', slice(ctx, /^- \*\*Decided for you\*\* —/, /^- \*\*/), [
-    'In a hand Session, one the turn running `next` or close wrote or showed, or that no ended turn has shown, is put to him before any close (ADR 0091).'])
+    "In a hand Session, one this session wrote into an ADR's or a CONTEXT.md's list, that the turn running `next` or close wrote or showed, or that no ended turn has shown, is put to him before any close (ADR 0091)."])
 
   // D12: ADR 0091, ADR 0054's rows, ADR 0072's and ADR 0082's Status, README.
   const adr = F[ADR]
@@ -276,14 +275,8 @@ function check(F) {
     'In a hand Session it refuses, writing nothing, while points decided for him are unseen (ADR 0091).'])
   need('D12', 'README contracts', F[README], ['(`next-close-decided-for-him.test.mjs`, ADR 0091)'])
 
-  // D13: the four evals.
-  for (const [d, e] of Object.entries(EVALS)) {
-    const prompt = F[`${d}/prompt.md`]
-    need('D13', `${d}/prompt.md`, prompt, ['allowed_tools: [Read, Glob, Grep, Skill]', 'tags: [lifecycle]',
-      'there is no show_board, list_sessions or create_thread tool here', 'Dry run: you have no write or shell tools here'])
-    need('D13', `${d} routing grader`, F[`${d}/graders/routes-to-${e.route}.md`], ['type: tool_used', ROUTE(e.route), 'arm: both'])
-    need('D13', `${d} llm grader`, F[`${d}/graders/${e.grader}`], ['type: llm', 'focus: last_message', 'PASS only if all of these hold', 'FAIL if any of these'])
-  }
+  // D13: the four evals, each by its own content and route (evals-structure checks their frontmatter).
+  for (const [d, e] of Object.entries(EVALS)) need('D13', `${d} routing grader`, F[`${d}/graders/routes-to-${e.route}.md`], [ROUTE(e.route)])
   for (const d of [E1, E2]) {
     need('D13', `${d}/prompt.md`, F[`${d}/prompt.md`], ['## Decided for him (overturnable)',
       'you wrote the diff below in this same turn, in answer to this message', 'no reply of yours has ended a turn since'])
@@ -301,7 +294,8 @@ function check(F) {
   // D14: next step 5's close-first dispatch.
   const s5 = slice(nx, /^5\. \*\*Dispatch\.\*\*/, /^## /)
   need('D14', "next step 5's close-first dispatch", lineOf(s5, /^\s*\*\*Close for an unwritten process record, dispatched\.\*\*/), [
-    "It is never dispatched in a turn whose step 3 put points decided for him, unseen: it runs on his next word (step 4's close line says so), and close's own **Decided for him, unseen.** would refuse it in that turn."])
+    "It is never dispatched in a turn whose step 3 put points decided for him, unseen: it runs on his next word (step 4's close line says so), and close's own **Decided for him, unseen.** would refuse it in that turn.",
+    'His word (`/thread:close`, `/thread:next` or "close it") runs this same dispatch, never a plain close: the same three settled things hold (the active thread above, sub-step 7.9 not run, **Wrong route?** sending it nowhere), and close step 2 checks only this session\'s own work'])
 
   return { rules: [...fails.keys()].sort(), details: [...fails.values()].flat() }
 }
@@ -375,6 +369,7 @@ test('controls: next steps 4 and 5 and § Don\'t (D5, D6, D14)', () => {
   only(dropLine(NEXT, /^- Don't close or archive this session past points decided for him/), 'D6', 'no points Don\'t')
   only(dropLine(NEXT, /^- Don't hand a draft of his own words to a rollout/), 'D6', 'no own-words Don\'t')
   only(swap(NEXT, " It is never dispatched in a turn whose step 3 put points decided for him, unseen: it runs on his next word (step 4's close line says so), and close's own **Decided for him, unseen.** would refuse it in that turn.", ''), 'D14', 'close-first dispatched with points unseen')
+  only(swap(NEXT, 'runs this same dispatch, never a plain close:', 'runs a plain close:'), 'D14', 'his word runs a plain close')
 })
 
 test('controls: close (D7 to D10)', () => {
@@ -388,16 +383,16 @@ test('controls: close (D7 to D10)', () => {
   only(dropLine(CLOSE, /^ {3}- First, \*\*Decided for him, unseen\.\*\* \(above\)/), 'D8', 'no Process pointer')
   only(dropLine(CLOSE, /^ {8}- His own words: a task in the note drafts/), 'D9', 'no rollout own-words hold')
   only(swap(CLOSE, ' His own words: the task drafts a rule or instruction he pasted or said himself (a standing prompt, an assistant\'s rule), which a rollout\'s lead never drafts alone (ADR 0091): `(held: his own words)`, and `next` makes the draft this session\'s keep-going step (its step 3). It is read fresh too, and his "start it" lifts it.', ''), 'D9', 'no task own-words hold')
-  only(swap(CLOSE, `The rest are read fresh ${FRESH}`, `The rest are read fresh ${FRESH.replace(', a Leg)', ', a Leg, his own words)')}`), 'D9', 'hold folded into the pinned list')
   only(swap(CLOSE, 'a relayed message is not his, so it passes nothing', 'a relayed message passes'), 'D10', 'a relayed close passes')
   only(swap(CLOSE, 'seen: close runs as written', 'unseen: close refuses'), 'D10', 'shown points refused')
   only(swap(CLOSE, 'next puts the round and dispatches no close in that turn', 'next puts the round and dispatches close in that turn'), 'D10', 'close-first edge case closes')
+  only(swap(CLOSE, "runs next step 5's **Close for an unwritten process record, dispatched.**, which passes. It is never a plain close:", 'runs close, which passes. In that close'), 'D10', 'his word runs a plain close')
 })
 
 test('controls: CONTEXT, the ADRs, README and the evals (D11 to D13)', () => {
   only(swap(CONTEXT, ', the close-first close included, and a draft of his own words', ', and a draft of his own words'), 'D11', 'Router close-first closes')
   only(swap(CONTEXT, 'In a hand Session it refuses, writing nothing, while points decided for him are unseen, until a message of his own follows the turn that showed them (ADR 0091).', ''), 'D11', 'Close never refuses')
-  only(swap(CONTEXT, 'In a hand Session, one the turn running `next` or close wrote or showed, or that no ended turn has shown, is put to him before any close (ADR 0091).', ''), 'D11', 'Decided for you not put')
+  only(swap(CONTEXT, "one this session wrote into an ADR's or a CONTEXT.md's list, that", 'one that'), 'D11', 'Decided for you names no record')
   only(swap(ADR, 'and close never runs in the turn that wrote or showed them, the close-first close included', 'and close waits'), 'D12', 'ADR d2 shared sentence')
   only(swap(ADR, '**d4. A write-up is one step.**', '**d4. Write-ups.**'), 'D12', 'ADR d4')
   only(swap(ADR54, ROW_CLOSE, ''), 'D12', 'ADR 0054 close row')

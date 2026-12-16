@@ -96,8 +96,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   task note's `## Decided for you (<date>)` section (never `## Decisions`,
   which records his own answers), an ADR's Decided for him (overturnable)
   list, or a report. It settles no gate and signs no gated input (ADR 0054).
-  In a hand Session, one the turn running `next` or close wrote or showed, or
-  that no ended turn has shown, is put to him before any close (ADR 0091).
+  In a hand Session, one this session wrote into an ADR's or a CONTEXT.md's
+  list, that the turn running `next` or close wrote or showed, or that no
+  ended turn has shown, is put to him before any close (ADR 0091).
   _Avoid_: assumption, default.
 - **The Framing** — the shape of every question Lachy owns
   (`skills/_shared/asking.md` § 3): plain words, the goal it ties to, what
