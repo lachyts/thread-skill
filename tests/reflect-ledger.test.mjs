@@ -207,6 +207,46 @@ test('R1 (p57-4): a login-refused stop is stalls/login-refused and covers the si
   assert.deepEqual(ledgerCli(w, LSINCE, LUNTIL).row.hours, H0, 'a login-refused stop before since adds nothing')
 })
 
+// p69-4 (gap 2, the 11-19 shape): a mac-sleep the record holds live lines inside (DarkWake kept the lead running) owns
+// only [at, the first) and [the last, wake). x's Slot runs from 06T18:00 to 09T20:00; the sleep at 06T19:00 wakes
+// 72 h later and is written at 09T19:05 with its entry. Inside it, the lead's heartbeats from 06T20:00 to 07T14:00.
+const slept = (d0, d3, inside) => byTs(slot('x', T(d0, '18:00'), T(d3, '20:00')), inside.map((ts) => beat(ts)),
+  sleep(T(d0, '19:00'), T(d3, '19:00'), T(d3, '19:05')))
+const SL_INSIDE = [T('06', '20:00'), T('06', '22:00'), T('07', '08:00'), T('07', '14:00')]
+
+test('SL1 (p69-4): a mac-sleep with live lines inside is priced only up to the first and from the last; with none, or one at its start or wake, whole; one before since adds nothing; reconcile-rollout.py\'s stop_spans agrees', (t) => {
+  const h = setup(t)
+  const cases = [
+    ['sl-cut', slept('06', '09', SL_INSIDE), { 'stalls/mac-sleep': 54, ...NONE }, []],
+    ['sl-whole', slept('06', '09', []), { 'stalls/mac-sleep': 72, ...NONE }, []],
+    ['sl-edges', slept('06', '09', [T('06', '19:00'), T('09', '19:00')]), { 'stalls/mac-sleep': 72, ...NONE }, []],
+  ]
+  plant(h, cases)
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  assert.deepEqual(b.intervals.filter((i) => i.rollout === 'sl-cut' && i.cause === 'mac-sleep').map((i) => [i.from, i.to]),
+    [['2026-10-06T19:00:00.000Z', '2026-10-06T20:00:00.000Z'], ['2026-10-07T14:00:00.000Z', '2026-10-09T19:00:00.000Z']])
+  // the stop model's two readers cut the same sleep the same way (reconcile-rollout.py's for `moving` and active=)
+  const body = ['import importlib.util, json, sys', 'def load(name, script):', '    spec = importlib.util.spec_from_file_location(name, script)',
+    '    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m',
+    'led, rec = load("led", sys.argv[1]), load("rec", sys.argv[2])', 'out = {}',
+    'for slug in sys.argv[4:]:', '    path = "%s/%s.jsonl" % (sys.argv[3], slug)', '    timed = led.SCORE.read_lines(path)[0]',
+    '    raw = [json.loads(x) for x in open(path) if x.strip()]',
+    '    a = [[s["cause"], s["start"], s["end"]] for s in led.stop_spans(timed, 0)]',
+    '    b = [[s["cause"], rec._ms(s["start"]), rec._ms(s["end"])] for s in rec.stop_spans(raw)]',
+    '    out[slug] = [a, b, sorted({s["index"] for s in rec.stop_spans(raw)})]', 'print(json.dumps(out))'].join('\n')
+  const r = spawnSync('python3', ['-B', '-c', body, LEDGER, RECONCILE, h.ev, 'sl-cut', 'sl-whole', 'sl-edges'], { encoding: 'utf8', cwd: h.home,
+    env: { PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, THREAD_EVENTS_DIR: h.ev } })
+  assert.equal(r.status, 0, r.stderr)
+  const got = JSON.parse(r.stdout)
+  for (const slug of ['sl-cut', 'sl-whole', 'sl-edges']) assert.deepEqual(got[slug][0], got[slug][1], slug)
+  assert.deepEqual([got['sl-cut'][0].length, got['sl-cut'][2].length, got['sl-whole'][0].length], [2, 1, 1], 'two spans of one line')
+  // CLAUDE.md's review rule 2: the same cut sleep wholly before since adds nothing
+  const w = setup(t)
+  plant(w, [['sl-before', slept('01', '04', [T('01', '20:00'), T('02', '14:00')])]])
+  assert.deepEqual(ledgerCli(w, LSINCE, LUNTIL).row.hours, H0, 'a sleep before since adds nothing')
+})
+
 // The stop model's sign of the lead's life has one copy, reconcile-rollout.py's NOT_LIVE_KINDS; ledger.py's absent-lead
 // reading keeps its own, and the two must hold the same kinds.
 test('ledger.py\'s NOT_LIVE_KINDS is reconcile-rollout.py\'s, the stop model\'s one copy', (t) => {
@@ -376,6 +416,29 @@ test('Q3 (p57-4): an own wait ended before since adds nothing; one that starts b
   assert.deepEqual(b.intervals.filter((i) => i.rollout === 'q-across' && i.cause === 'question').map((i) => [i.from, i.to]), [[LSINCE, '2026-10-05T01:00:00.000Z']])
 })
 
+// Q4 (p69-4, gap 5): a lead-wait's class (its `class`, else run_record's lead_wait_class of its reason) prices it: a
+// Stage quiet's wait is held-by-design/quiet with no question row, an engine-class reason (a line from before p69-4) none
+const QUIET_WHY = 'holding launches until the 13:45 Lunch restart passes'
+const classed = (ts, reason, cls) => [ts, 'lead-wait', null, { reason, class: cls }]
+
+test('Q4 (p69-4): a quiet wait is held-by-design/quiet with no question row; an engine-class line from before p69-4 prices no own wait; a classed question keeps Q1\'s price; a quiet wait ended before since adds nothing', (t) => {
+  const h = setup(t)
+  const cases = [
+    ['q4-quiet', idleTail(classed(D('01:00'), QUIET_WHY, 'quiet')), { 'held-by-design/quiet': 2, 'stalls/question': 0, 'stalls/unexplained': 0 }, []],
+    ['q4-quiet-old', idleTail(wait(D('01:00'), QUIET_WHY)), { 'held-by-design/quiet': 2, 'stalls/question': 0 }, []],
+    ['q4-engine-old', idleTail(wait(D('01:00'), 'hand-over: draining (a Lead hand-over)')), { 'stalls/question': 0, 'held-by-design/quiet': 0, 'stalls/unexplained': 2 }, []],
+    ['q4-question', coolDown(classed(D('01:05'), AUDIT, 'question')), { 'stalls/question': 1.917, 'stalls/cool-down': 0.083 }, []],
+    ['q4-ended', byTs(slot('x', T('04', '20:00'), T('04', '21:00')), [classed(T('04', '21:00'), QUIET_WHY, 'quiet')], slot('y', T('04', '22:00'), T('04', '23:00')),
+      slot('z', T('05', '01:00'), T('05', '02:00'))), { 'held-by-design/quiet': 0, 'stalls/unexplained': 1 }, []],
+  ]
+  plant(h, cases)
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  assert.deepEqual(b.questions.map((q) => q.rollout), ['q4-question'], JSON.stringify(b.questions))
+  assert.ok(b.flags.includes(`[[q4-quiet]]: the lead's own wait at 2026-10-06T01:00:00.000Z (${QUIET_WHY}): held-by-design/quiet`), b.flags.join('\n'))
+  assert.ok(!b.flags.some((f) => f.startsWith('[[q4-engine-old]]: the lead\'s own wait')), 'an engine-class reason opens no own wait')
+})
+
 // ---- p69-2 (ADR 0051's 2026-12-17 amendment): holds by design rank apart, and each question's wait is listed -----------
 
 test('BD1 (p69-2): the Away cap and a --gated run\'s merge holds are held by design, never stalls and never the top; each merge hold is judged on its own, so one after an unheld merge stays stalls', (t) => {
@@ -542,6 +605,106 @@ test('L1 (p55-5): the soft pause re-moded hand-over moves its 0.5 h to other.han
   emitAll(h2, 'l-early', [[T('04', '00:00'), 'paused', null, { mode: 'hand-over' }], [T('04', '02:00'), 'resumed', null, {}]])
   done(h2, 'l-early')
   assert.equal(ledgerCli(h2, LSINCE, LUNTIL).row.other['hand-over'] ?? 0, 0, 'a hand-over pause before since adds nothing')
+})
+
+// p69-4 (gap 6, the 12-05 shape): a Lead hand-over's pause with no fresh lead past its 45-minute grace is a leaderless
+// wait. x's Slot ends as the pause opens; `handed` is the handed line {at, listed?, session} (null: none), `entries`
+// the lead-entries inside the pause [ts, session], and y's Slot runs the hour after its `resumed`.
+const Z = (d, hms) => `2026-10-${d}T${hms}Z`
+const plus1h = (ts) => new Date(Date.parse(ts) + 3600000).toISOString()
+const handOver = (pause, handed, entries, resumed) => byTs(slot('x', new Date(Date.parse(pause) - 3600000).toISOString(), pause),
+  [[pause, 'paused', null, { mode: 'hand-over' }]],
+  handed ? [[handed.at, 'hand-over', null, { outcome: 'handed', ...(handed.listed === undefined ? {} : { listed: handed.listed }), session: handed.session ?? 'H' }]] : [],
+  entries.map(([ts, session]) => [ts, 'lead-entry', null, { by: 'stage', session }]), [[resumed, 'resumed', null, {}]], slot('y', resumed, plus1h(resumed)))
+
+test('HO1-HO8 (p69-4): a handed-over pause past its grace with no fresh lead is stalls/lead-absent, a lead for the audit; a fresh lead inside the grace, no handed line or the handing session leaves it other/hand-over; held to the window', (t) => {
+  const h = setup(t)
+  const HO = (hms) => Z('06', hms)
+  const cases = [
+    ['ho1-listed', handOver(HO('21:00:00'), { at: HO('21:00:10'), listed: true }, [[Z('07', '22:00:00'), 'F']], Z('07', '22:30:00')),
+      { 'stalls/lead-absent': 24.25, 'other/hand-over': 1.25 }, [24.25]],
+    ['ho2-36h', handOver(HO('08:00:00'), { at: HO('08:00:10') }, [[Z('07', '20:00:00'), 'F']], Z('07', '20:30:00')),
+      { 'stalls/lead-absent': 35.25, 'other/hand-over': 1.25 }, [35.25]],
+    ['ho3-in-grace', handOver(HO('21:00:00'), { at: HO('21:00:10') }, [[HO('21:20:00'), 'F']], HO('23:20:00')),
+      { 'stalls/lead-absent': 0, 'other/hand-over': 2.333 }, []],
+    ['ho4-handing', handOver(HO('21:00:00'), { at: HO('21:00:10') }, [[HO('22:00:00'), 'H'], [Z('07', '02:00:00'), 'F']], Z('07', '02:30:00')),
+      { 'stalls/lead-absent': 4.25, 'other/hand-over': 1.25 }, [4.25]],
+    ['ho5-manual', handOver(HO('21:00:00'), { at: HO('21:30:00'), listed: false }, [[Z('07', '01:30:00'), 'F']], Z('07', '02:00:00')),
+      { 'stalls/lead-absent': 4, 'other/hand-over': 1 }, [4]],
+    ['ho6-unhanded', handOver(HO('21:00:00'), null, [[Z('07', '01:00:00'), 'F']], Z('07', '01:00:00')),
+      { 'stalls/lead-absent': 0, 'other/hand-over': 4 }, []],
+    ['ho7-across', handOver(Z('04', '20:00:00'), { at: Z('04', '20:00:10') }, [[Z('05', '04:00:00'), 'F']], Z('05', '04:30:00')),
+      { 'stalls/lead-absent': 4, 'other/hand-over': 0.5 }, [4]],
+    ['ho8-7min', handOver(HO('21:00:00'), { at: HO('21:00:10') }, [[HO('21:07:00'), 'F']], HO('21:30:00')),
+      { 'stalls/lead-absent': 0, 'other/hand-over': 0.5 }, []],
+  ]
+  plant(h, cases)
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  assert.deepEqual(b.intervals.filter((i) => i.rollout === 'ho1-listed' && i.cause === 'lead-absent').map((i) => [i.from, i.to]),
+    [['2026-10-06T21:45:00.000Z', '2026-10-07T22:00:00.000Z']], 'from the grace\'s end to the fresh lead\'s first entry')
+  assert.deepEqual(b.intervals.filter((i) => i.rollout === 'ho7-across' && i.cause === 'lead-absent').map((i) => [i.from, i.to]),
+    [[LSINCE, '2026-10-05T04:00:00.000Z']], 'from since, never before it')
+  assert.ok(!b.leads.some((l) => /^ho/.test(l.rollout) && l.kind === 'pause'), 'a hand-over is never his pause')
+  // CLAUDE.md's review rule 2: one wholly before since adds nothing
+  const w = setup(t)
+  plant(w, [['ho-before', handOver(Z('02', '21:00:00'), { at: Z('02', '21:00:10') }, [[Z('03', '22:00:00'), 'F']], Z('03', '22:30:00'))]])
+  const bw = ledgerCli(w, LSINCE, LUNTIL)
+  assert.deepEqual([bw.row.hours, bw.row.other], [H0, {}], JSON.stringify(bw.row))
+  // the grace is the lead's own unopened bound (reconcile-rollout.py's HAND_OVER_UNOPENED_MINUTES), one number
+  assert.equal(py(h, RUN_RECORD, 'm.HAND_OVER_GRACE_MINUTES'), py(h, RECONCILE, 'm.HAND_OVER_UNOPENED_MINUTES'))
+})
+
+test('L1 (p69-4): the soft pause re-moded quiet moves its 0.5 h to held-by-design/quiet, never stalls, his pause or a pause lead; a quiet-drain marker is held-by-design/quiet', (t) => {
+  const h = setup(t)
+  fixture(h, {
+    'l-holds': FIXTURE['l-holds'].map((e) => (e[1] === 'paused' ? [e[0], 'paused', null, { mode: 'quiet' }] : e)),
+    'l-caps': FIXTURE['l-caps'].map((e) => (e[1] === 'idle-slots' && e[3].reason === 'hold-trickle' ? [e[0], e[1], e[2], idle('quiet-drain')] : e)),
+  })
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  assert.deepEqual([b.row.byCause['held-by-design'].quiet, b.row.byCause.stalls.quiet ?? 0, b.row.other.pause ?? 0], [1.5, 0, 0],
+    'a Stage quiet and its drain are held by design, never stalls and never his pause')
+  assert.deepEqual(b.row.rollouts['lane-bound'], [['l-lane', 2], ['l-holds', 1.5]], 'still out of the lane, as his pause is')
+  assert.deepEqual(b.row.hours, { stalls: 28.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1, 'held-by-design': 2.5 },
+    'held-by-design gains the pause, and the drain marker\'s hour stays in it; stalls is unchanged')
+  assert.ok(!b.leads.some((l) => l.rollout === 'l-holds' && l.kind === 'pause'), 'no pause lead')
+})
+
+// p69-4 (gap 1, the 11-13 shape): a Stage quiet's pause (`paused mode=quiet` 00:30:49) with x's Slot before it and y's
+// after its `resumed`; `inside` the lines between. Its pause is the Stage's: held-by-design/quiet, priced after the stops.
+const quietPause = (day, inside, resumed = Z(day, '10:35:20')) => byTs(slot('x', Z(day, '00:00:00'), Z(day, '00:30:49')),
+  [[Z(day, '00:29:57'), 'lead-entry', null, { by: 'stage', session: 'S' }], [Z(day, '00:30:49'), 'paused', null, { mode: 'quiet' }]],
+  inside, [[resumed, 'resumed', null, {}]], slot('y', resumed, plus1h(resumed)))
+
+test('LQ (p69-4): a Stage quiet\'s pause is held-by-design/quiet, a Login refused inside it keeps its cause; his takeover is his pause from its line; held to the window', (t) => {
+  const h = setup(t)
+  const OAUTH = 'Failed to authenticate: OAuth session expired and could not be refreshed'
+  const cases = [
+    // L-Q (E16m's record): the stop from the first refusal to the entry; the quiet either side of it
+    ['lq-oauth', quietPause('06', [[Z('06', '10:34:52'), 'stopped', null, { cause: 'login-refused', inferred: true, calls: [], at: Z('06', '03:15:18'), reason: OAUTH }],
+      [Z('06', '10:34:52'), 'lead-entry', null, { by: 'stage', session: 'S', stop: 'login-refused' }]]),
+    { 'held-by-design/quiet': 2.749, 'stalls/login-refused': 7.326, 'other/pause': 0 }, []],
+    // L-H: record-pause's takeover at 02:00, `resumed` then his `paused mode=hard` at one ts
+    ['lq-takeover', quietPause('06', [[Z('06', '02:00:00'), 'resumed', null, {}], [Z('06', '02:00:00'), 'paused', null, { mode: 'hard' }]]),
+      { 'held-by-design/quiet': 1.486, 'other/pause': 8.589 }, []],
+    // L-R, the stated residual: the quiet's line open until clear-pause's `resumed` is held-by-design/quiet whole
+    ['lq-residual', quietPause('06', []), { 'held-by-design/quiet': 10.075, 'other/pause': 0 }, []],
+    // L-D: a dangling flag leaves no line, so his hard pause after it is his alone
+    ['lq-his', byTs(slot('x', Z('07', '00:00:00'), Z('07', '00:30:00')), [[Z('07', '00:30:00'), 'paused', null, { mode: 'hard' }],
+      [Z('07', '02:30:00'), 'resumed', null, {}]], slot('y', Z('07', '02:30:00'), Z('07', '03:30:00'))), { 'held-by-design/quiet': 0, 'other/pause': 2 }, []],
+    // L-S: one straddling since prices only its part after since; one wholly before it adds nothing
+    ['lq-across', byTs(slot('x', Z('04', '21:00:00'), Z('04', '22:00:00')), [[Z('04', '22:00:00'), 'paused', null, { mode: 'quiet' }],
+      [Z('05', '02:00:00'), 'resumed', null, {}]], slot('y', Z('05', '02:00:00'), Z('05', '03:00:00'))), { 'held-by-design/quiet': 2 }, []],
+    ['lq-before', byTs(slot('x', Z('04', '20:00:00'), Z('04', '21:00:00')), [[Z('04', '21:00:00'), 'paused', null, { mode: 'quiet' }],
+      [Z('04', '23:00:00'), 'resumed', null, {}]], slot('y', Z('05', '01:00:00'), Z('05', '02:00:00'))), { 'held-by-design/quiet': 0, 'stalls/unexplained': 1 }, []],
+  ]
+  plant(h, cases)
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  assert.deepEqual(b.leads.filter((l) => /^lq-/.test(l.rollout) && l.kind === 'pause').map((l) => l.rollout).sort(), ['lq-his', 'lq-takeover'],
+    'only his own pause is a pause lead')
+  assert.deepEqual(b.intervals.filter((i) => i.rollout === 'lq-across' && i.cause === 'quiet').map((i) => [i.from, i.to]),
+    [[LSINCE, '2026-10-05T02:00:00.000Z']], 'from since, never before it')
 })
 
 test('L1 (p57-4): the soft pause re-moded hard with awaits moves its 0.5 h from other.pause to other.dependency, every class unchanged and no pause lead; one before since adds nothing', (t) => {

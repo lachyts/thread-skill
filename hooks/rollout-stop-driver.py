@@ -86,13 +86,15 @@ payload's `last_assistant_message`, the hook records the lead's own wait
      or whose latest names none, keeps the rule without this check).
   3. The open wait is the record's last lead-wait line unless a
      run_record.LEAD_WAIT_ENDS line follows it.
-  4. An own wait: the line carries a non-empty reason="…" (cut to 200), it is
-     no engine wait (run_record.engine_wait: WAIT_REASONS by prefix, or a
-     `<word> cool-down:`), and the record shows no lane holder and no open
-     hold (_record_state; unreadable reads as held). It writes
-     `lead-wait {reason}` unless the open wait carries the same reason.
+  4. An own wait: the line carries a non-empty reason="…" (cut to 200) whose
+     run_record.lead_wait_class is question or quiet (p69-4: never an engine
+     wait, by run_record.engine_wait's prefix or the engine class's words, a
+     hand-over's or a release's drain), and the record shows no lane holder
+     and no open hold (_record_state; unreadable reads as held). It writes
+     `lead-wait {reason, class}` unless the open wait carries the same reason.
   5. Any other line (no reason, an engine reason, a held lane or an open hold)
-     writes the closing `lead-wait {}` only when the open wait carries a reason.
+     writes the closing `lead-wait {}` only when the open wait carries a reason
+     (an older line of the engine class, written before p69-4, opens none).
 Recording never changes the hook's stdout or exit; `waiting` with running
 above 0, `running`, `halted` and `done` write no lead-wait. Cross-version: the
 hook runs from the Primary checkout into any snapshot's record; an older engine
@@ -271,16 +273,19 @@ def record_wait(m, session_id):
             open_reason = ""
             for d in lines:
                 if d.get("kind") == "lead-wait":
-                    open_reason = d["reason"].strip() if isinstance(d.get("reason"), str) else ""
+                    text = d["reason"].strip() if isinstance(d.get("reason"), str) else ""
+                    own = d.get("class") if d.get("class") in rr.LEAD_WAIT_OWN else rr.lead_wait_class(text)
+                    open_reason = text if own in rr.LEAD_WAIT_OWN else ""   # an older engine-class line opens none
                 elif d.get("kind") in rr.LEAD_WAIT_ENDS:
                     open_reason = ""
             r = REASON_RE.match(m.string, m.end())
             reason = r.group(1)[:200].strip() if r else ""
+            cls = rr.lead_wait_class(reason)
             state = rc._record_state(stem)
             free = state is not None and state["lane"] is None and not state["holds"]
-            if reason and not rr.engine_wait(reason) and free:
+            if cls in rr.LEAD_WAIT_OWN and free:
                 if open_reason != reason:
-                    rc._event(stem, "lead-wait", None, {"reason": reason})
+                    rc._event(stem, "lead-wait", None, {"reason": reason, "class": cls})
             elif open_reason:
                 rc._event(stem, "lead-wait", None, {})
     except Exception:  # noqa: BLE001 — recording never changes the hook's decision

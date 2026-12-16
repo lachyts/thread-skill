@@ -478,6 +478,11 @@ ro m1ug "paused: 2026-10-26T09:00+00:00" "paused_for: sign-off"
 ok "$(dw m1ug)" "0|false|sign-off pause (ADR 0034): the engine's own pause, never a move" "M1: unstamped, a sign-off pause → not due"
 ro m1ux "paused: 2026-10-26T09:00+00:00" "paused_for: drain"
 ok "$(dw m1ux)" "0|false|the engine's own pause (paused_for: drain), never a move" "M1: unstamped, another paused_for: → not due"
+# p69-4: a Stage quiet's drained pause (paused_for: quiet) moves as his hard pause does, stamped or not
+ro m1q "$STAMP" "$SHA" "paused: 2026-10-26T09:00+00:00" "paused_for: quiet"
+ok "$(dw m1q)" "0|true|a hard pause: this /thread:execute is its Reinstate" "M1: a Stage quiet's paused: → due, as a hard pause"
+ro m1uq "paused: 2026-10-26T09:00+00:00" "paused_for: quiet"
+ok "$(dw m1uq)" "0|true|$PSTAMP" "M1: … unstamped → due, its Reinstate stamps it"
 ro m1us "paused: 2026-10-26T09:00+00:00" 'superseded_by: "[[m1h]]"'
 ok "$(dw m1us)" "0|false|superseded: nothing runs it" "M1: unstamped, hard-paused, superseded → not due"
 ro m1ud "paused: 2026-10-26T09:00+00:00"; sed -i.bak 's/^status: open$/status: done/' "$TASKS/m1ud.md"; rm -f "$TASKS/m1ud.md.bak"

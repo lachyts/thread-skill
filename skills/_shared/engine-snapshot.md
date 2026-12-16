@@ -128,8 +128,8 @@ stamps the note. A cut exit 4 (no git Primary) stamps nothing.
 
 A rollout moves onto a newer snapshot only at its Reinstate, when `resolve` prints `move.due: true`:
 
-- **parallel:** a hard pause (`paused:` with no `paused_for:`, no `superseded_by:`, status neither done nor dropped),
-  then `/thread:execute`;
+- **parallel:** a hard pause (`paused:` with no `paused_for:`, or with `paused_for: quiet`, a Stage quiet's drained
+  pause, p69-4; no `superseded_by:`, status neither done nor dropped), then `/thread:execute`;
 - **serial:** the first Leg begun after a Leg whose close was `stopped` (`skills/execute/legs.md` § Close maps "pause
   the rollout" and "stop the chain" to it); a halted, stuck, lost or handed-off Leg moves nothing for a stamped chain.
 - **unstamped:** (no `engine_snapshot:`, scheduled before P29 or by a cut exit 4): stamped at the parallel moment, and
@@ -363,7 +363,12 @@ not know `machine` is reserved, so its record readers would list the file as a r
 nothing, flagged), and the weekly reading, which runs from the newest root, reserves it. A `lead-wait` line (the
 lead's own wait) is written by the Stop hook, which runs from the Primary checkout, into any snapshot's record: an older
 engine reads it as a sign of the lead's life (its `record-entry`'s live lines) and its `score.py` as a record's last
-line, both true at a turn end, so it is not gated. A `stopped` line of cause `login-refused` and a `paused` line's
+line, both true at a turn end, so it is not gated; its optional `class` (p69-4) is a field an older ledger does not
+know and reads as any it does not know, so a line of class quiet prices there as the question it was before. A
+`paused` line of mode quiet and an `idle-slots` line of reason `quiet-drain` (p69-4, a Stage quiet's) come only from a
+root at p69-4 or later: an older `next` reads `paused_for: quiet` as a value it does not know, drains it as a plain
+soft pause (`paused mode=soft`, `pause-drain`) and leaves the flag for `clear-pause`. A `stopped` line of cause
+`login-refused` and a `paused` line's
 `awaits` are written only by a rollout's own engine (its `record-entry`, its `record-pause` and `clear-pause`), so a
 rollout on an older snapshot writes neither; an older ledger would read the unknown cause as `halt`, flagged, and the
 optional field as any it does not know.

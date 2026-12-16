@@ -73,7 +73,9 @@ check, is another thing).
      after until included, and prices only their part inside [since, until]; it reads whether a merge hold is a --gated
      run's from the record's lines at or before the hold, as an attribute (p69-2), and each of its questions lists only
      its priced part inside [since, until], its asked an attribute that may fall before since and its answered read only
-     up to until, null when the answer came later;
+     up to until, null when the answer came later; a leaderless hand-over (p69-4) reads its T0 from the handed line,
+     which may fall before since, and its E from the first later lead-entry by another session, which may fall after
+     until, and prices only its part inside [since, until];
    - the master-runs reading (reflect.py's masterRuns) places each line by its `at`, never its ts; a green line's
      trailMinutes is computed at its write and reaches back to its streak's first push, before since;
    - the Slow tier return (reflect.py's slowTier) places each break by its `at` in [until - 28 days, until], wider than

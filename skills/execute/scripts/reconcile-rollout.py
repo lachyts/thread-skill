@@ -86,6 +86,11 @@ Subcommands:
               and different) is lifted (`lifted (another session leads)`, outcome not-handed) and the call goes on as
               the caller's own; one with every in-N row merged is lifted too (`lifted (nothing left to hand)`). None of
               it on --dry-run. While the hand-over's `paused:` stands the start stamp is kept (startCleared false).
+              A Stage quiet's drain (`paused_for: quiet` beside Chorus's own `pause_requested`, p69-4, _quieting) is
+              the same drain too: its hold reasons read `quiet: draining (a Stage quiet)`, then `quiet: paused`, and
+              drained it keeps `paused_for` and records `paused` mode quiet (it halts "paused", as his pause does).
+              Before the pause read, a `paused_for: quiet` with neither stamp is removed (a stale flag), with a line
+              on stderr and no Run record line.
               `handOver` follows `compactions` (_hand_over_output). `startUnattended` reports the rollout start stamp
               (`start: unattended`, vault grammar § Rollout start stamp) and every call off --dry-run that gets past
               its refusals removes it (`startCleared`), so a running rollout clears it and the Chorus Stage never
@@ -620,7 +625,9 @@ Subcommands:
               never checks the lane, so it is never refused. The note is not changed.
 
   record-pause  `--rollout <note>` (p15-2): right after a hard pause's hand stamp. Requires `paused:` (else exit
-              1). Skips everything (`[no-change]`) while the record shows a pause open; otherwise records `paused
+              1). Skips everything (`[no-change]`) while the record shows a pause open, unless its open line is a
+              Stage quiet's (mode quiet, p69-4): his hard pause then takes it over, `resumed` then `paused mode=hard`
+              both at the later of the stamp and that line's ts, and the rest as below; otherwise records `paused
               mode=hard` (at the stamp), `slot-freed outcome=stopped` for each linked in_progress note and, for
               each lane holder, a merge-hold close and `lane-freed release=halt`. The paused line carries `awaits`
               (p57-4, _pause_awaits) when a `## Pause log` entry stamped from 15 minutes before `paused:` to 60
@@ -639,10 +646,13 @@ Subcommands:
               catch-up` when it is an Engine catch-up's, by the note's `paused_for` or the open `paused` line's mode;
               `--by catch-up` is the lead's own self-Reinstate at one, p54-14; `stop: hand-over` when it is a Lead
               hand-over's the same way, p55-5: the fresh lead's Reinstate), the open
-              stop, --cause, a boot after the latest live line, a refused Login (p57-4: a run of 2 or more 401, 402
-              or 403 API error lines spanning 15 minutes or more in the lead's transcript since the last lead-entry,
-              read only once that entry is 30 minutes old, on any --by), a session change but on --by heartbeat, --by
-              watchdog; every boot or sleep before it written first). --session defaults to CLAUDE_CODE_SESSION_ID.
+              stop, --cause (p69-4: usage-limit or dead-lead relabelled login-refused when the lead's transcript holds
+              a Login refusal after the latest live line), a boot after the latest live line, a stop the transcript
+              shows (p57-4, p69-4: a run of 2 or more refusals spanning 15 minutes or more in the lead's transcript
+              since the last lead-entry, read only once that entry is 30 minutes old, on any --by: login-refused when
+              any is a Login refusal, a 401, 402 or 403 or an authentication_failed or oauth_org_not_allowed error,
+              else usage-limit, a 429 or rate_limit), a session change but on --by heartbeat, --by watchdog; every
+              boot or sleep before it written first). --session defaults to CLAUDE_CODE_SESSION_ID.
               The Mac's evidence is machine_times: kern.boottime, kern.waketime, and `pmset -g log` at most once per
               wake, merged with the Mac's sleep log (p57-4: `<events dir>/machine.jsonl`, which off --dry-run this
               verb and `next` keep, one machine-sleep line per closed pmset span it lacks, so a sleep outlives
@@ -1591,7 +1601,9 @@ Subcommands:
               2. The Run record (_record_read, _record_state): either unreadable is a MovingError.
               3. Pauses: waiting `sign-off` when `paused_for: sign-off` (checked first: await-sign-off stamps `paused:`
                  with it); then waiting `paused` when _pause_stands (a stamped pause, his whole-rollout act, read as
-                 `paused` even beside an unacked Lane hold: status's LANE HOLD headline carries that ack). Read before
+                 `paused` even beside an unacked Lane hold: status's LANE HOLD headline carries that ack; p69-4: its
+                 reason `paused for a Stage quiet` under a Stage quiet's pause, _quieting, else `paused at user
+                 request`, the cause `paused` either way, so the Stage's recovery reads it as before). Read before
                  both, an Engine catch-up's `paused:` (`paused_for: catch-up`, p54-14: the lead's own turn makes its
                  move) is judged by silence at stall-after, else waiting `catch-up` (`an Engine catch-up: moving onto
                  the Green tip since <stamp>`). Read before all of these, a Lead hand-over's `paused:` (p55-5,
@@ -1664,7 +1676,8 @@ Subcommands:
                   midnight), `approved-queue`
                   (onMerge `waits`), `pr-hold` (a held `waits: merge` holdUntil entry), and `paused` only when `next`
                   reports `halt: paused` (a drained soft pause: one behind a lane verdict never drains while the note
-                  keeps `integrating:`, so it falls to (c) and its ack is never hidden); (c) otherwise waiting `you`,
+                  keeps `integrating:`, so it falls to (c) and its ack is never hidden; its reason as step 3's, `paused
+                  for a Stage quiet` under a Stage quiet's drain, p69-4); (c) otherwise waiting `you`,
                   with H's reason, else `next`'s verdict worded as execute § 7 words it.
               Which waits silence judges (SILENCE_JUDGED, bound to status's list by a contract test; moving_verdict
               returns each through by_silence, which refuses a cause the list leaves out): `merge-hold`,
@@ -2101,6 +2114,7 @@ idle-slots reason, first match ("queued" is queued and not starting this call): 
 bare checkout; a lane trip holds no Slot) -> hold-git-env; mainRed (a RACE revert that did not land) -> hold-race;
 paused or pauseRequested under `paused_for: hand-over` (a Lead hand-over's drain, p55-5) -> hand-over-drain; paused or
 pauseRequested under `paused_for: catch-up` (an Engine catch-up's drain, p54-14) -> catch-up-drain; paused or
+pauseRequested under a Stage quiet's pause (`paused_for: quiet`, _quieting, p69-4) -> quiet-drain; paused or
 pauseRequested -> pause-drain; any `surface wait:` hold (a surface wait, P41-3: `next` launches nothing until
 the rollout's own Surface re-check passes) -> hold-surface; any `heat:` hold (the Heat hold; only ever a queued row) ->
 hold-heat; any
@@ -2836,6 +2850,10 @@ HAND_OVER_DRAIN_MINUTES = 160
 HAND_OVER_UNOPENED_MINUTES = 45
 HAND_OVER_LINE_RE = re.compile(r"^- (?P<ts>\S+) hand-over: (?P<rest>.+)$")
 PAUSE_LOG_SECTION = "## Pause log"
+# A Stage quiet's pause (p69-4; _quieting): Chorus stamps `paused_for: quiet` beside its own `pause_requested` when it
+# drains the rollout for a quiet (a restart, Lunch), and the drain's `paused` line is mode quiet: the Stage's own pause,
+# never his, priced held-by-design/quiet (a Mac-wide hold by design) and moved at a Reinstate as his hard pause is.
+QUIET = "quiet"
 # The rollout start stamp (p23-6; skills/_shared/vault-grammar.md § Rollout start stamp): the execute handoff's
 # Start when ready writes a top-level `start: unattended`, the Chorus Stage reads it (the first `start:` line, scalar
 # lower-cased) and starts one lead once the note is runnable, and `next` reports it and, past its refusals and off
@@ -8756,6 +8774,16 @@ def cmd_next(args) -> int:
             _event(rollout_path.stem, CATCH_UP, None, ev, args)
             catching = False
 
+    # A Stage quiet's stale close (p69-4; _quieting): a `paused_for: quiet` with neither stamp is dangling (his soft
+    # pause's cancel, or a quiet withdrawn after its drain was stamped away), so it goes, with a line on stderr and no
+    # Run record line (in memory only on --dry-run), before the pause read: his later `pause_requested` drains as his.
+    if _scalar(rollout_note.get(PAUSED_FOR_KEY)).lower() == QUIET and not _valued(rollout_note.get("paused")) \
+            and not _truthy_flag(rollout_note.get("pause_requested")):
+        rollout_note.remove(PAUSED_FOR_KEY)
+        rollout_note.save(dry_run=args.dry_run)
+        print(f"{rollout_path.stem}: paused_for: quiet with no pause stamp removed (a Stage quiet's stale flag)",
+              file=sys.stderr)
+    quieting = _quieting(rollout_note)   # read before the drain below stamps `paused:`
     paused = _scalar(rollout_note.get("paused")) or None
     pause_requested = _truthy_flag(rollout_note.get("pause_requested"))
     paused_now = ho_bound_paused   # the hand-over's bound stamped `paused:` in this call
@@ -8965,14 +8993,17 @@ def cmd_next(args) -> int:
             rollout_note.remove("pause_requested")
             rollout_note.save(dry_run=args.dry_run)
             paused_now = True
-            # An Engine catch-up keeps its `paused_for: catch-up` (the lead's own move reads it, § 1.5), and a Lead
-            # hand-over its `paused_for: hand-over` (its finish and the fresh lead's Reinstate read it, p55-5).
+            # An Engine catch-up keeps its `paused_for: catch-up` (the lead's own move reads it, § 1.5), a Lead
+            # hand-over its `paused_for: hand-over` (its finish and the fresh lead's Reinstate read it, p55-5), and a
+            # Stage quiet its `paused_for: quiet` (its mode quiet line is what _quieting reads once `paused:` stands).
             _event(rollout_path.stem, "paused", None,
-                   {"mode": HAND_OVER if handing else CATCH_UP if catching else "soft"}, args)
+                   {"mode": HAND_OVER if handing else CATCH_UP if catching else QUIET if quieting else "soft"}, args)
         if handing:
             reason = "hand-over: waiting for a fresh lead" if paused else "hand-over: draining (a Lead hand-over)"
         elif catching:
             reason = "catch-up: moving" if paused else "catch-up: draining (an Engine catch-up)"
+        elif quieting:
+            reason = "quiet: paused" if paused else "quiet: draining (a Stage quiet)"
         else:
             reason = "paused" if paused else "pause requested: draining"
         holds += [(r, reason) for r in stalled + queued]
@@ -9428,7 +9459,8 @@ def cmd_next(args) -> int:
         reason = _idle_reason(whole, paused, pause_requested, holds, queued, start, race_hold,
                               by_state.get("set-aside", []), cap_held, last_start_held, ro_held, bool(task_held),
                               heat_held=heat_held, main_red=main_red, quota_held=quota_held,
-                              surface_held=bool(sw_held), catching_up=catching, handing_over=handing)
+                              surface_held=bool(sw_held), catching_up=catching, handing_over=handing,
+                              quieting=quieting)
         idle = {"reason": reason, "free": free, "settings": _rollout_settings(rollout_note, ceiling)}
         # p53-4: which bound held a cap-held row while the budget admits (ADR 0083 DfL 13's evidence): `count` when the
         # first such row reads the count's line, else the parts the weight found short. The reasons keep their names.
@@ -11591,11 +11623,22 @@ ENTRY_BYS = ("lachy", "stage", "watchdog", "heartbeat", "repair", "catch-up")   
 ENTRY_CAUSES = ("usage-limit", "dead-lead", "watchdog")                 # record-entry --cause
 OPEN_STOP_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "halt", "watchdog",   # a stop an entry resumes from
                     "login-refused")
-# p57-4: a refused Login (run_record.py's stop model). An API error line of these statuses in the lead's transcript is a
-# refusal; 429 and 5xx are a limit or an outage, never read. record-entry reads the transcript only when the last
-# lead-entry is REFUSED_GATE old or more (more than one heartbeat tick, so a normal tick reads none), and infers the stop
-# only from a run of 2 or more refusals spanning REFUSED_MIN or more (a single blip infers nothing).
+# p57-4, p69-4: a refused Login or a spent limit (run_record.py's stop model). An API error line in the lead's
+# transcript is a Login refusal when its status is in REFUSED_STATUSES or its `error` in REFUSED_ERRORS (a null-status
+# authentication_failed included: an OAuth expiry), and a limit refusal when its status is in LIMIT_STATUSES or its
+# `error` in LIMIT_ERRORS (a Fable spend refusal is 429 rate_limit); a line that is both is a Login refusal. 5xx, 529,
+# server_error and invalid_request are an outage or the request's own fault, never a refusal. record-entry reads the
+# transcript for a run only when the last lead-entry is REFUSED_GATE old or more (more than one heartbeat tick, so a
+# normal tick reads none), and infers the stop only from a run of 2 or more refusals spanning REFUSED_MIN or more (a
+# single blip infers nothing): login-refused when any of the run is a Login refusal, else usage-limit. One Login
+# refusal after the latest live line is enough, with no gate, to relabel a RELABEL_CAUSES --cause, and under a Stage
+# quiet's pause.
 REFUSED_STATUSES = (401, 402, 403)
+REFUSED_ERRORS = ("authentication_failed", "oauth_org_not_allowed")
+LIMIT_STATUSES = (429,)
+LIMIT_ERRORS = ("rate_limit",)
+LOGIN_REFUSAL, LIMIT_REFUSAL = "login", "limit"   # _transcript_refusals' classes
+RELABEL_CAUSES = ("usage-limit", "dead-lead")       # a --cause a Login refusal after the latest live line relabels
 REFUSED_GATE = timedelta(minutes=30)
 REFUSED_MIN = timedelta(minutes=15)
 CALL_KINDS = ("task", "revise", "integrate", "resume")                  # run-bound's `call`
@@ -12142,12 +12185,25 @@ def _stop_fields(cause, at, lines, **more):
     return fields
 
 
+def _refusal_class(status, error):
+    """An API error line's refusal class (the REFUSED_* comment): LOGIN_REFUSAL, LIMIT_REFUSAL, or None for any other
+    error (an outage, the request's own fault). A bool status reads as none."""
+    status = None if isinstance(status, bool) else status
+    error = error if isinstance(error, str) else ""
+    if status in REFUSED_STATUSES or error in REFUSED_ERRORS:
+        return LOGIN_REFUSAL
+    if status in LIMIT_STATUSES or error in LIMIT_ERRORS:
+        return LIMIT_REFUSAL
+    return None
+
+
 def _transcript_refusals(path):
-    """The Login refusals a session transcript holds, in file order: [(ts, text)], ts an aware datetime, or None when
-    the file cannot be read. A refusal is a line that parses to an object with `type` "assistant", `isApiErrorMessage`
-    true, no `isSidechain: true`, an `apiErrorStatus` in REFUSED_STATUSES and a timestamp with an offset or Z; its text
-    the message's text, folded to one line and cut to run_record's 200. A byte prefilter picks the candidate lines
-    (_transcript_marks' pattern), so a quoted line or a torn last line is none."""
+    """The refusals a session transcript holds, in file order: [(ts, text, cls)], ts an aware datetime and cls its
+    _refusal_class (a Login refusal or a limit refusal, p69-4), or None when the file cannot be read. A refusal is a
+    line that parses to an object with `type` "assistant", `isApiErrorMessage` true, no `isSidechain: true`, an
+    `apiErrorStatus` or an `error` _refusal_class reads as a class (a null status is read by its `error`) and a
+    timestamp with an offset or Z; its text the message's text, folded to one line and cut to run_record's 200. A byte
+    prefilter picks the candidate lines (_transcript_marks' pattern), so a quoted line or a torn last line is none."""
     out = []
     try:
         with open(path, "rb") as f:
@@ -12158,10 +12214,11 @@ def _transcript_refusals(path):
                     d = json.loads(raw)
                 except (ValueError, RecursionError):
                     continue
-                status = d.get("apiErrorStatus") if isinstance(d, dict) else None
                 if not (isinstance(d, dict) and d.get("type") == "assistant" and d.get("isApiErrorMessage") is True
-                        and d.get("isSidechain") is not True and not isinstance(status, bool)
-                        and status in REFUSED_STATUSES):
+                        and d.get("isSidechain") is not True):
+                    continue
+                cls = _refusal_class(d.get("apiErrorStatus"), d.get("error"))
+                if cls is None:
                     continue
                 ts = _away_stamp(d.get("timestamp"))[0]
                 if ts is None:
@@ -12175,46 +12232,72 @@ def _transcript_refusals(path):
                 else:
                     parts = []
                 text = " ".join(" ".join(parts).split())[:200] or " ".join(str(d.get("error") or "").split())[:200]
-                out.append((ts, text or "the Login was refused"))
+                out.append((ts, text or ("the Login was refused" if cls == LOGIN_REFUSAL
+                                         else "a limit refused the call"), cls))
     except OSError:
         return None
     return out
 
 
-def _login_refusals(st, session, now):
-    """(at, text) of a refused Login this entry resumes from (run_record.py's stop model, p57-4), else None. Only when
-    the record has a lead-entry and `now` is REFUSED_GATE or more after it, so a normal heartbeat tick opens no
-    transcript. It reads the transcripts of the last lead-entry's session and of the entering `session`, each only when
-    _session_ok holds (a record's session is a free string, never put in a glob unchecked) and _session_transcript
-    finds exactly one file; keeps the refusals after the last lead-entry and at or before now; takes L', the latest
-    live line before the last refusal (else the last lead-entry), and the run as the refusals after L'. A run of 2 or
-    more spanning REFUSED_MIN or more gives its first refusal and that one's text."""
-    entry = st["entry"]
-    if entry is None or now - entry < REFUSED_GATE:
-        return None
+def _transcript_found(st, session, floor, now):
+    """The refusals (_transcript_refusals) of the lead's transcripts after `floor` and at or before `now`, sorted: the
+    transcripts of the last lead-entry's session and of the entering `session`, each only when _session_ok holds (a
+    record's session is a free string, never put in a glob unchecked) and _session_transcript finds exactly one file."""
     found = []
     for sid in dict.fromkeys(x for x in (st["session"], session) if x):
         if not _session_ok(sid):
             continue
         path = _session_transcript(sid)[0]
         found += (_transcript_refusals(path) if path is not None else None) or []
-    found = sorted((t, text) for t, text in found if entry < t <= now)
+    return sorted((r for r in found if floor < r[0] <= now), key=lambda r: r[0])
+
+
+def _transcript_stop(st, session, now):
+    """(cause, at, text) of a stop the lead's transcript shows this entry resumes from (run_record.py's stop model,
+    p57-4 and p69-4), else None. Only when the record has a lead-entry and `now` is REFUSED_GATE or more after it, so a
+    normal heartbeat tick opens no transcript. It keeps the refusals after the last lead-entry and at or before now
+    (_transcript_found), takes L', the latest live line before the last refusal (else the last lead-entry), and the run
+    as the refusals after L'. A run of 2 or more spanning REFUSED_MIN or more is a stop at its first refusal: cause
+    login-refused when any refusal of the run is a Login one (its text the first Login refusal's), else usage-limit
+    (the run's first refusal's text: a spent limit, a Fable spend refusal's 429 among them)."""
+    entry = st["entry"]
+    if entry is None or now - entry < REFUSED_GATE:
+        return None
+    found = _transcript_found(st, session, entry, now)
     if not found:
         return None
     floor = _live_before(st["live"], found[-1][0]) or entry
     run = [r for r in found if r[0] > floor]
     if len(run) < 2 or run[-1][0] - run[0][0] < REFUSED_MIN:
         return None
-    return run[0]
+    login = [r for r in run if r[2] == LOGIN_REFUSAL]
+    return ("login-refused", run[0][0], login[0][1]) if login else ("usage-limit", run[0][0], run[0][1])
+
+
+def _login_refusals_since(st, session, floor, now):
+    """(at, text) of the first Login refusal (_transcript_refusals' class) in the lead's transcripts after `floor` and
+    at or before `now` (_transcript_found), else None: one is enough and no gate applies. Read by record-entry's
+    relabel of a RELABEL_CAUSES --cause (floor L, the latest live line) and under a Stage quiet's pause (floor the later
+    of the latest live line and the pause's start), p69-4: so, as _transcript_stop's run, only a refusal after the
+    lead's last sign of life counts, never a blip it carried on past."""
+    if floor is None:
+        return None
+    found = [r for r in _transcript_found(st, session, floor, now) if r[2] == LOGIN_REFUSAL]
+    return (found[0][0], found[0][1]) if found else None
 
 
 def cmd_record_entry(args) -> int:
     """The lead's entry into its loop (execute § 4.5 *Run record*): every stop the record does not hold yet, then one
     lead-entry (run_record.py's stop model). Step 1, the gap stop G this entry resumes from, first match: a pause that
-    stands (no line; the entry says stop: pause); the open stop; --cause (inferred at L, the latest live line); a boot
-    that passes the window test after L (mac-restart at L); a refused Login (p57-4, _login_refusals: a run of refusals
-    in the lead's transcript since the last lead-entry, on any --by; login-refused at the run's first refusal, with its
-    text as reason); a session other than the last lead-entry's, both known,
+    stands (no line; the entry says stop: pause, or quiet under a Stage quiet's, _quieting, p69-4, where a Login refusal
+    after the later of the latest live line and the pause's start, _login_refusals_since, is a login-refused stopped
+    line at the first one, with its text, the entry saying stop: login-refused); the open stop; --cause (inferred at L,
+    the latest live line; p69-4: a usage-limit or dead-lead cause is relabelled login-refused at L, with its text as
+    reason, when the lead's transcript holds a Login refusal after L, _login_refusals_since, with no gate; a watchdog
+    cause never is); a boot that passes the window test after L (mac-restart at L); a stop the lead's
+    transcript shows (p57-4, p69-4, _transcript_stop: a run of refusals since the last lead-entry, on any --by;
+    login-refused when any of the run is a Login refusal, else usage-limit, at the run's first refusal, with its text as
+    reason); a session other than the last lead-entry's, both known,
     unless --by heartbeat (dead-lead at L: a tick runs in the live lead's own cron, so the session it differs from is
     another session's entry, never a dead lead's); --by watchdog (watchdog at L). Step 2: every boot or sleep that
     passes the window test, that G did not take and that starts before G's start (or with no G) is written first, in
@@ -12261,28 +12344,49 @@ def cmd_record_entry(args) -> int:
     pause, pause_start = _pause_stands(note, lines)
     if pause:
         # An Engine catch-up's pause (p54-14) is the engine's own move, never his: its gap stop is `catch-up`. A Lead
-        # hand-over's (p55-5) is the engine's own too: its gap stop is `hand-over`, the fresh lead's Reinstate.
+        # hand-over's (p55-5) is the engine's own too: its gap stop is `hand-over`, the fresh lead's Reinstate. A Stage
+        # quiet's (p69-4) is the Stage's: its gap stop is `quiet`.
         mode = _open_pause_mode(lines)
-        stop = HAND_OVER if _handing_over(note) or mode == HAND_OVER else \
+        stop = QUIET if _quieting(note, lines) else \
+            HAND_OVER if _handing_over(note) or mode == HAND_OVER else \
             CATCH_UP if _catching_up(note) or mode == CATCH_UP else "pause"
         gap = {"stop": stop, "start": pause_start, "fields": None}
+        if stop == QUIET:
+            # p69-4: a Login refused under the quiet's pause (an OAuth expiry while the Stage held the rollout) is a
+            # stop of its own, from its first refusal after the later of the latest live line and the pause's start
+            # (one the lead carried on past is a blip, as the relabel's is); the gap still starts at the pause, so no
+            # sleep inside it is written
+            floor = max((t for t in (last_live, pause_start) if t is not None), default=None)
+            refused = _login_refusals_since(st, session, floor, now)
+            if refused is not None:
+                fields = _stop_fields("login-refused", refused[0], lines)
+                fields["reason"] = refused[1]
+                gap = {"stop": "login-refused", "start": pause_start, "fields": fields}
     elif st["open"]:
         o = st["open"][-1]
         gap = {"stop": o["cause"], "start": _away_stamp(o.get("at"))[0] or _rec_ts(o), "fields": None}
     elif last_live is not None:
         restart = boot is not None and boot > last_live
-        refused = None if args.cause or restart else _login_refusals(st, session, now)
+        found = None if args.cause or restart else _transcript_stop(st, session, now)
         if args.cause:
-            gap = {"stop": args.cause, "fields": _stop_fields(args.cause, last_live, lines)}
+            # p69-4: a usage limit or a dead lead the Stage names is a refused Login when the transcript shows one after
+            # L, the latest live line (a billing or OAuth refusal reads as "hit its usage limit" on the Stage); one the
+            # lead carried on past, a live line after it, is a blip it recovered from, never this stop's cause
+            relabel = _login_refusals_since(st, session, last_live, now) if args.cause in RELABEL_CAUSES else None
+            cause = "login-refused" if relabel is not None else args.cause
+            gap = {"stop": cause, "fields": _stop_fields(cause, last_live, lines)}
+            if relabel is not None:
+                gap["fields"]["reason"] = relabel[1]
         elif restart:
             gap = {"stop": "mac-restart", "fields": _stop_fields("mac-restart", last_live, lines, boot=boot)}
             boot = None   # G took it
-        elif refused is not None:
-            # p57-4: a refused Login, on any --by (a heartbeat's included: the ticks themselves were the refused calls),
-            # from the run's first refusal
-            fields = _stop_fields("login-refused", refused[0], lines)
-            fields["reason"] = refused[1]
-            gap = {"stop": "login-refused", "start": refused[0], "fields": fields}
+        elif found is not None:
+            # p57-4, p69-4: a refused Login or a spent limit, on any --by (a heartbeat's included: the ticks themselves
+            # were the refused calls), from the run's first refusal
+            cause, at, text = found
+            fields = _stop_fields(cause, at, lines)
+            fields["reason"] = text
+            gap = {"stop": cause, "start": at, "fields": fields}
         elif session and st["session"] and session != st["session"] and args.by != "heartbeat":
             # A tick runs in the live lead's own cron: a session change it sees is another session's entry, no death.
             gap = {"stop": "dead-lead", "fields": _stop_fields("dead-lead", last_live, lines)}
@@ -12354,22 +12458,41 @@ STOP_FALLBACK_ENDS = ("slot-taken", "lane-taken", "run-bound")  # ... with none 
 JOURNAL_GAP_MS = 30 * 60 * 1000
 
 
+def sleep_cut(start, wake, live) -> list:
+    """A mac-sleep's pieces (run_record.py's stop model, p69-4), [(start, end)]: with live lines strictly inside
+    (start, wake), the sleep owns [start, the first of them) and [the last of them, wake) and the stretch between is no
+    sleep (DarkWake kept the lead running there); with none, or with no wake, it is one piece, [start, wake). `live` is
+    the sorted signs of the lead's life by _stop_state's rule (each line at its reconciledAt when that is later), in the
+    caller's own unit (datetimes here, ms in ledger.py's copy)."""
+    if wake is None:
+        return [(start, None)]
+    inside = [x for x in live if start < x < wake]
+    if not inside:
+        return [(start, wake)]
+    return [(start, inside[0]), (inside[-1], wake)]
+
+
 def stop_spans(lines) -> list:
     """Every `stopped` line of a Run record as {cause, start, end} (aware datetimes; end None while open),
     read by run_record.py's stop model, its one copy. The lines are read in ts order, file order breaking ties (an
     inferred line's ts is its write time, and its lead-entry follows it in the same write). A stop starts at its `at`,
-    else its ts. A mac-sleep ends at its `wake`. Any other stop ends at the first later line that is a lead-entry or a
-    paused line, or a stopped line that is no sleep (at that line's start); with none of those (a lead on a pre-p29-10
-    Engine snapshot writes no lead-entry) at the first later slot-taken, lane-taken or run-bound; else it stays open.
-    An end never precedes its start. Overlaps are kept: the sleep owns an overlap only for a reader that splits time by
-    cause, and a union (_span_ms) reads it once either way. Each span also carries its `stopped` line's `reason` (a
-    string, else "") and `index`, the line's position in `lines` (p29-7: `moving` reads an open halt's reason by it)."""
+    else its ts. A mac-sleep ends at its `wake`, cut by the live lines inside it (p69-4, sleep_cut over _stop_state's
+    live rule): one with signs of the lead's life between its start and its wake yields two spans, [start, the first)
+    and [the last, wake), both with its line's index. Any other stop ends at the first later line that is a lead-entry
+    or a paused line, or a stopped line that is no sleep (at that line's start); with none of those (a lead on a
+    pre-p29-10 Engine snapshot writes no lead-entry) at the first later slot-taken, lane-taken or run-bound; else it
+    stays open. An end never precedes its start. Overlaps are kept: the sleep owns an overlap only for a reader that
+    splits time by cause, and a union (_span_ms) reads it once either way. Each span also carries its `stopped` line's
+    `reason` (a string, else "") and `index`, the line's position in `lines` (p29-7: `moving` reads an open halt's
+    reason by it)."""
     seq = []
     for i, d in enumerate(lines or ()):
         ts = _rec_ts(d) if isinstance(d, dict) else None
         if ts is not None:
             seq.append((ts, i, d))
     seq.sort(key=lambda x: (x[0], x[1]))
+    live = _stop_state([d for _t, _i, d in seq])["live"] if any(
+        d.get("cause") == "mac-sleep" for _t, _i, d in seq if d.get("kind") == "stopped") else []
 
     def start_of(ts, d):
         return _away_stamp(d.get("at"))[0] or ts
@@ -12379,27 +12502,29 @@ def stop_spans(lines) -> list:
         if d.get("kind") != "stopped":
             continue
         cause, start = d.get("cause"), start_of(ts, d)
+        reason = d.get("reason")
+        reason = reason if isinstance(reason, str) else ""
         if cause == "mac-sleep":
-            end = _away_stamp(d.get("wake"))[0]
-        else:
-            end = fallback = None
-            for t2, _j, d2 in seq[k + 1:]:
-                kind = d2.get("kind")
-                if kind in STOP_ENDS:
-                    end = t2
-                    break
-                if kind == "stopped" and d2.get("cause") != "mac-sleep":
-                    end = start_of(t2, d2)
-                    break
-                if fallback is None and kind in STOP_FALLBACK_ENDS:
-                    fallback = t2
-            if end is None:
-                end = fallback
+            for a, b in sleep_cut(start, _away_stamp(d.get("wake"))[0], live):
+                out.append({"cause": cause, "start": a, "end": b if b is None or b >= a else a, "reason": reason,
+                            "index": i})
+            continue
+        end = fallback = None
+        for t2, _j, d2 in seq[k + 1:]:
+            kind = d2.get("kind")
+            if kind in STOP_ENDS:
+                end = t2
+                break
+            if kind == "stopped" and d2.get("cause") != "mac-sleep":
+                end = start_of(t2, d2)
+                break
+            if fallback is None and kind in STOP_FALLBACK_ENDS:
+                fallback = t2
+        if end is None:
+            end = fallback
         if end is not None and end < start:
             end = start
-        reason = d.get("reason")
-        out.append({"cause": cause, "start": start, "end": end, "reason": reason if isinstance(reason, str) else "",
-                    "index": i})
+        out.append({"cause": cause, "start": start, "end": end, "reason": reason, "index": i})
     return out
 
 
@@ -13730,7 +13855,8 @@ def _row_flakes(args, rollout, slug, task, note, tasks_dir, errors, warnings):
 
 def _idle_reason(whole, paused, pause_requested, holds, queued, start, race_hold, set_aside, cap_held,
                  last_start_held, pr_held=False, task_pr_held=False, heat_held=False, main_red=(),
-                 quota_held=False, surface_held=False, catching_up=False, handing_over=False) -> str:
+                 quota_held=False, surface_held=False, catching_up=False, handing_over=False,
+                 quieting=False) -> str:
     """The idle-slots reason (the module docstring's table, first match). `whole`: the whole-rollout git-env trips (a bare
     checkout; a lane trip holds no Slot); `main_red`: `next`'s mainRed (a RACE revert that did not land). `cap_held`:
     this call holds a queued row on the Mac-wide cap, "trickle" (`trickle:`) or "away-cap" (`away cap:`), else None (a
@@ -13741,7 +13867,8 @@ def _idle_reason(whole, paused, pause_requested, holds, queued, start, race_hold
     `surface_held`: a row a surface wait holds (`surface wait:`, P41-3), after the pause's drain and ahead of the heat:
     `next` launches nothing while it stands. `catching_up`: the pause is an Engine catch-up's (`paused_for: catch-up`,
     p54-14): catch-up-drain, ahead of pause-drain. `handing_over`: it is a Lead hand-over's (`paused_for: hand-over`,
-    p55-5): hand-over-drain, ahead of both. A first held queued row on a Speed fix hold's catch-up wait (`catch-up
+    p55-5): hand-over-drain, ahead of both. `quieting`: it is a Stage quiet's (_quieting, p69-4): quiet-drain, after
+    those two and ahead of pause-drain. A first held queued row on a Speed fix hold's catch-up wait (`catch-up
     wait:`, p54-19) reads catch-up-drain too: it waits on the same Engine catch-up."""
     if whole:
         return "hold-git-env"
@@ -13751,6 +13878,8 @@ def _idle_reason(whole, paused, pause_requested, holds, queued, start, race_hold
         return "hand-over-drain"
     if (paused or pause_requested) and catching_up:
         return "catch-up-drain"
+    if (paused or pause_requested) and quieting:
+        return "quiet-drain"
     if paused or pause_requested:
         return "pause-drain"
     if surface_held:
@@ -14503,7 +14632,11 @@ def cmd_hold(args) -> int:
 
 
 def cmd_record_pause(args) -> int:
-    """A hard pause's record, right after its hand stamp: paused mode=hard, then each Slot and the lane freed."""
+    """A hard pause's record, right after its hand stamp: paused mode=hard, then each Slot and the lane freed. With a
+    pause already open in the record it writes nothing ([no-change]), unless that open line is a Stage quiet's (mode
+    quiet, p69-4): his hard pause then takes it over, `resumed` then his `paused mode=hard` (with its awaits), both at A,
+    the later of the note's `paused:` stamp and the open line's ts, then the hard stop's record as a fresh one. It never
+    changes the note."""
     rollout_path = Path(os.path.expanduser(args.rollout))
     if not rollout_path.is_file():
         print(f"ERROR: record-pause: rollout note not found at {rollout_path}", file=sys.stderr)
@@ -14516,15 +14649,23 @@ def cmd_record_pause(args) -> int:
         return 1
     ro = rollout_path.stem
     state = None if args.dry_run else _record_state(ro)
-    if state is not None and state["paused"]:
-        print(f"{ro}: pause already recorded [no-change]")
-        return 0
     at = _parse_ts(stamp)
+    over_quiet = False
+    if state is not None and state["paused"]:
+        lines = _record_read(ro) or []
+        if _open_pause_mode(lines) != QUIET:
+            print(f"{ro}: pause already recorded [no-change]")
+            return 0
+        # p69-4: his hard pause over a Stage quiet's drained pause closes the quiet's line and opens his
+        over_quiet, open_at = True, _pause_stands(None, lines)[1]
+        at = max((t for t in (at, open_at) if t is not None), default=None)
     tasks_dir = Path(os.path.expanduser(args.tasks_dir))
     fields = {"mode": "hard"}
     awaits = _pause_awaits(rollout_path, rollout_note, tasks_dir, stamp)  # p57-4: the tasks his pause waits on
     if awaits:
         fields["awaits"] = awaits
+    if over_quiet:
+        _event(ro, "resumed", None, None, args, ts=at.isoformat() if at else None)
     _event(ro, "paused", None, fields, args, ts=at.isoformat() if at else None)
     freed = _record_hard_stop(ro, rollout_path, tasks_dir, args, state)
     print(f"{ro}: hard pause recorded ({', '.join(freed) or 'nothing in flight'})"
@@ -21505,7 +21646,8 @@ def _sign_unsign(args, tasks_dir, now, gh):
         raise _StopsRefused(f"[[{slug}]] was signed at Integration (status review): no verb puts it back; take it back "
                             f"through /thread:repair [[{ro}]] before it merges, or revert it after")
     # (3) the held reading: a serial chain refuses an open Leg only; a parallel rollout a working or unread lead and any
-    # pause but his own stamped one and a sign-off pause
+    # pause but his own stamped one, a Stage quiet's stamped one (p69-4: pause_kind's `quiet` falls through as `his`
+    # does, since nothing runs under either and its Reinstate moves as his does) and a sign-off pause
     try:
         U = _stops_module()
     except Exception as e:  # noqa: BLE001
@@ -22184,7 +22326,10 @@ def cmd_clear_pause(args) -> int:
     With no open line, or a record that cannot be read, it is kept: the failure lands on his side, so a pause is never
     lost. A stated residual: his soft pause and then his hard pause, both typed in the move window (or the wait), still
     re-pause on Reinstate, since the record still reads the engine's mode there (`record-pause` was a no-change), so
-    neither rule can tell those two apart.
+    neither rule can tell those two apart. p69-4: under a Stage quiet's drained pause (_quieting: `paused_for: quiet`
+    beside `paused:` and the record's open line of mode quiet) a `pause_requested` is kept too: Chorus asks no drain once
+    `paused:` stands, so the request is his, typed by hand (his hard pause there runs record-pause, whose takeover
+    closes the quiet's line, so _quieting no longer holds).
 
     Under `paused_for: sign-off` (ADR 0034) it first checks the queue with the pause ignored: while that would still be
     awaiting sign-off (_awaits_sign_off), it writes nothing, prints `STILL-AWAITING: [[<slug>]]: <gate>` per pending
@@ -22235,7 +22380,8 @@ def cmd_clear_pause(args) -> int:
     # beside a catch-up's or a hand-over's `paused:` survives the lead's own Reinstate, unless the Run record's open
     # `paused` line is his hard pause's (then the request is the drain's). Read before the save and the events below.
     his_request = _valued(stamp) and _truthy_flag(note.get("pause_requested")) and \
-        (_catching_up(note) or handing_over) and _open_pause_mode(_record_read(path.stem)) != "hard"
+        ((_catching_up(note) or handing_over) and _open_pause_mode(_record_read(path.stem)) != "hard"
+         or _quieting(note))
     note.remove("paused")
     if not his_request:
         note.remove("pause_requested")
@@ -25930,6 +26076,21 @@ def _open_pause_mode(lines):
     return mode
 
 
+def _quieting(note, lines=None) -> bool:
+    """A Stage quiet's pause stands on the rollout note (p69-4; QUIET): `paused_for: quiet` with its drain
+    (`pause_requested` and no `paused:`), or with its drained pause (`paused:`, and the Run record's open `paused` line
+    of mode quiet, _open_pause_mode). Never the flag alone (a dangling one, which `next` closes, or one beside his
+    `paused:` whose record-pause closed the quiet's line) and never the line alone (his edit removed the flag: his pause,
+    the stated residual). `lines` None reads the record lazily, only when the flag and `paused:` both stand."""
+    if note is None or _scalar(note.get(PAUSED_FOR_KEY)).lower() != QUIET:
+        return False
+    if not _valued(note.get("paused")):
+        return _truthy_flag(note.get("pause_requested"))
+    if lines is None:
+        lines = _record_read(note.path.stem)
+    return _open_pause_mode(lines) == QUIET
+
+
 # ---- hand-over: the Lead hand-over (ADR 0085 d3, d5, d6 and d9, p55-5; the module docstring's `hand-over`) ----------
 # The `## Pause log` lines (vault-grammar § Rollout start stamp, *A Lead hand-over's `## Pause log` lines*), each
 # `- <stamp> hand-over: <rest>`, none holding a wikilink:
@@ -26402,20 +26563,21 @@ def cmd_catch_up(args) -> int:
     It writes nothing, with a why, when the note is done, superseded, archived or unstamped; a live open parallel
     catch-up stands (_catching_up: `paused_for: catch-up` with `pause_requested` or `paused:`; `next` drains it, the
     lead moves it); a pause stands (`paused:` of any kind, or `pause_requested` without `paused_for: catch-up`; a
-    sign-off pause included); a room stop stands; nothing is queued to start; the churn wait holds (after a `not moved
-    at <g12>` line, until the Green tip is a strict descendant of g12); or a parallel take finds work running. A stale
-    parallel open line (both stamps gone, `paused_for: catch-up` with them or left dangling) is closed first, `not moved
-    at <g12>: its stamps were removed`, and a dangling `paused_for: catch-up` removed with it, when no pause of any kind
-    stands, then it decides afresh. A parallel drain or take stamps `pause_requested: true` and `paused_for: catch-up`
-    and appends its line; a serial take appends its line only. An open serial take prints due true and writes nothing
-    new (a lost turn's move is redone); with a Leg open, due is false. `--abort --why W`: under `paused_for: catch-up`
-    it removes `paused`, `pause_requested` and `paused_for` and emits `resumed` when the Run record's open `paused` line
-    is the catch-up's; an open line it closes `not moved at <g12>: W` and emits `catch-up` with outcome not-moved. So
-    once adopt has written `moved` (no open line, the stamps left until clear-pause, a lost turn's state) it removes the
-    stamps and writes no log line, and his pause that follows is his own; with neither an open line nor `paused_for:
-    catch-up` it writes nothing (`[no-change]`).
-    Prints one JSON line {due, kind, release: [{release, phase}], fixes, green12, from12, why, skipped: [{unit, why}]}
-    (the abort one plain line). Exit 0 a reading, 1 an unreadable note or an engine-snapshot.py that will not load, 2
+    sign-off pause included, and a Stage quiet's, _quieting, p69-4, with its own why); a room stop stands; nothing is
+    queued to start; the churn wait holds (after a `not moved at <g12>` line, until the Green tip is a strict descendant
+    of g12); or a parallel take finds work running. A stale parallel open line (both stamps gone, `paused_for: catch-up`
+    with them or left dangling) is closed first, `not moved at <g12>: its stamps were removed`, and a dangling
+    `paused_for: catch-up` removed with it, when no pause of any kind stands, then it decides afresh. A parallel drain
+    or take stamps `pause_requested: true` and `paused_for: catch-up` and appends its line; a serial take appends its
+    line only. An open serial take prints due true and writes nothing new (a lost turn's move is redone); with a Leg
+    open, due is false. `--abort --why W`: under `paused_for: catch-up` it removes `paused`, `pause_requested` and
+    `paused_for` and emits `resumed` when the Run record's open `paused` line is the catch-up's; an open line it closes
+    `not moved at <g12>: W` and emits `catch-up` with outcome not-moved. So once adopt has written `moved` (no open
+    line, the stamps left until clear-pause, a lost turn's state) it removes the stamps and writes no log line, and his
+    pause that follows is his own; with neither an open line nor `paused_for: catch-up` it writes nothing
+    (`[no-change]`). Prints one JSON line {due, kind, release: [{release, phase}], fixes, green12, from12, why, skipped:
+    [{unit, why}]} (the abort one plain line). Exit 0 a reading, 1 an unreadable note or an engine-snapshot.py that will
+    not load, 2
     usage and the guard."""
     path = Path(os.path.expanduser(args.rollout))
     tasks_dir = Path(os.path.expanduser(args.tasks_dir))
@@ -26493,6 +26655,7 @@ def cmd_catch_up(args) -> int:
                        else "a sign-off pause stands (ADR 0034)" if pf == SIGN_OFF
                        else "a Lead hand-over stands: the fresh lead's first loop entry takes the catch-up"
                        if _handing_over(note)
+                       else "a Stage quiet's pause stands: no catch-up while it stands" if _quieting(note)
                        else "a pause stands (his act): no catch-up while it stands")
     elif op is not None:
         if es._leg_open(body):
@@ -26860,7 +27023,7 @@ def moving_verdict(rollout_path, tasks_dir, now=None, stall_after=STALL_AFTER_MI
     if _scalar(note.get(PAUSED_FOR_KEY)).lower() == SIGN_OFF:
         return done("waiting", "sign-off", f"paused for sign-off since {_scalar(note.get('paused')) or '?'}")
     if _pause_stands(note, lines)[0]:
-        return done("waiting", "paused", "paused at user request")
+        return done("waiting", "paused", "paused for a Stage quiet" if _quieting(note, lines) else "paused at user request")
     # 4. A room stop under its bound.
     if _room_stop_stands(note, now):
         room = _last_room_stop(note)
@@ -27038,8 +27201,8 @@ def moving_verdict(rollout_path, tasks_dir, now=None, stall_after=STALL_AFTER_MI
     pr_hold = next((x for x in nx.get("holdUntil") or [] if x.get("held") and x.get("waits") == "merge"), None)
     if pr_hold:
         return done("waiting", "pr-hold", f"held until {pr_hold.get('pr')} merges")
-    if work["halt"] == "paused":
-        return done("waiting", "paused", "paused at user request")
+    if work["halt"] == "paused":   # p69-4: a Stage quiet's drain (no `paused:` yet) says so, its cause still `paused`
+        return done("waiting", "paused", "paused for a Stage quiet" if _quieting(note, lines) else "paused at user request")
     # 12c. Lachy's: the open halt's reason, else `next`'s verdict as § 7 words it.
     return done("waiting", "you", h["reason"] if h is not None and h["reason"] else _next_idle_reason(nx))
 

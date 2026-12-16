@@ -325,6 +325,20 @@ run_driver_msg "$(waiting16 w16e "trickle: 2/2 tasks running on this Mac")" "$T"
 seed16 w16e2
 run_driver_msg "$(waiting16 w16e2 "$AUDIT16")" "$T" S16-any
 [ "$(waits16 w16e2)" = "[\"$AUDIT16\"]" ] && ok "16e: a latest entry naming no session keeps the rule" || fail "16e: no session: $(waits16 w16e2)"
+# 16g (p69-4): a reason's class: an engine-class reason (a hand-over's drain) opens no own wait; a Stage quiet's writes
+# class quiet (16a's audit line class question); an engine-class turn end after it closes the open wait once
+classes16() { python3 -c 'import json,sys
+print(json.dumps([d.get("class", "") for d in (json.loads(x) for x in open(sys.argv[1]) if x.strip()) if d.get("kind") == "lead-wait"]))' "$THREAD_EVENTS_DIR/$1.jsonl"; }
+HAND16="hand-over: draining (a Lead hand-over)"; QUIET16="holding launches until the 13:45 Lunch restart passes"
+seed16 w16g S16
+run_driver_msg "$(waiting16 w16g "$HAND16")" "$T" S16
+[ "$(waits16 w16g)" = "[]" ] && ok "16g: an engine-class reason with no open wait writes nothing" || fail "16g: engine: $(waits16 w16g)"
+run_driver_msg "$(waiting16 w16g "$QUIET16")" "$T" S16
+run_driver_msg "$(waiting16 w16g "$HAND16")" "$T" S16
+run_driver_msg "$(waiting16 w16g "$HAND16")" "$T" S16
+[ "$(waits16 w16g)" = "[\"$QUIET16\", \"\"]" ] && [ "$(classes16 w16g)" = '["quiet", ""]' ] && [ "$(classes16 w16a)" = '["question"]' ] \
+  && ok "16g: a quiet reason writes class quiet, a question class question; an engine-class end closes it once" \
+  || fail "16g: $(waits16 w16g) $(classes16 w16g) $(classes16 w16a)"
 # 16f: running above 0, a transcript-fallback match, a serial note, a standing pause, an open usage-limit stop, an empty
 # record and a missing note: no lead-wait
 seed16 w16f S16

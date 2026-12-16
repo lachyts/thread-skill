@@ -8,7 +8,8 @@
 #   E3c a line stamped at its call's end (p29-12) is the lead's sign of life at its reconciledAt   E4 a session change: dead-lead
 #   E4b (p46-2) a role-call is no sign of life   E5 a boot after the last live line: mac-restart   E5b a sleep with lines after it
 #   E5c a sleep before the first live line   E5d two sleeps, in at order   E6 --cause owns a later boot   E7 a pause
-#   owns a later boot   E7c an Engine catch-up's pause reads stop: catch-up (p54-14)   E7b a boot before the pause is
+#   owns a later boot   E7c an Engine catch-up's pause reads stop: catch-up (p54-14)   E7q a Stage quiet's reads stop:
+#   quiet (p69-4)   E7b a boot before the pause is
 #   written first   E8 an open halt, then a plain entry   E8b the
 #   hook's halt after a boot: both stops   E8c a sleep inside a halt   E9 next's sleep, once   E9b next writes no sleep
 #   with an open stop, a pause or no entry yet   E10 --dry-run   E10b an unwritable record   E11 the guard   E12 the
@@ -16,7 +17,9 @@
 #   E14 another session's entry, then the live lead's heartbeat: one dead-lead, never a
 #   second   E14b a heartbeat in a session other than the last entry's infers no dead-lead   E15 (p28-4) record-entry
 #   renews the lead's lease; --dry-run, a skip and the guard write none, and a lease it cannot write only warns
-#   E16 (p57-4) a refused Login's run of 401, 402 or 403 lines in the lead's transcript: a login-refused stop
+#   E16 (p57-4) a refused Login's run of 401, 402 or 403 lines in the lead's transcript: a login-refused stop; E16j-E16q
+#   (p69-4) the real (status, error) pairs: an OAuth expiry's null status, a 429 rate_limit run's usage-limit, the relabel
+#   of --cause usage-limit and dead-lead, and the errors that are never refusals
 #   P1 sleep_spans on a pmset-shaped log, and machine_times' kern.sleeptime fallback.   P2 (p57-4) the Mac's sleep log.
 # This suite reads the record, so it keeps its own THREAD_EVENTS_DIR and ignores THREAD_TEST_EVENTS_DIR.
 set -uo pipefail
@@ -204,6 +207,13 @@ em e7d paused - '{"mode":"catch-up"}' 2026-10-26T10:30:00Z
 ent e7d --by lachy --session A --now 2026-10-26T10:40:00Z >/dev/null
 ok "$(q e7d '[[d.get("by"), d.get("stop")] for d in L[2:]]')" '[["lachy","catch-up"]]' "E7c: … the record's open paused line of mode catch-up alone → stop: catch-up (E7 his: pause)"
 
+echo "== E7q. (p69-4) a Stage quiet's pause: its gap stop is quiet, by the flag and the open line of mode quiet"
+mkro e7q "paused: 2026-10-26T10:30+00:00" "paused_for: quiet"
+em e7q lead-entry - '{"by":"stage","session":"A"}' 2026-10-26T10:00:00Z
+em e7q paused - '{"mode":"quiet"}' 2026-10-26T10:30:00Z
+ent e7q --by stage --session A --now 2026-10-26T12:00:00Z >/dev/null
+ok "$(seq e7q)" '["lead-entry:-","paused:-","lead-entry:quiet"]' "E7q: under the quiet's flag and its open line: stop=quiet, no stopped line"
+
 echo "== E7b. a boot after the last entry and before the pause's start is written first"
 mkro e7b "paused: 2026-10-26T10:30+00:00"
 em e7b lead-entry - '{"by":"stage","session":"A"}' 2026-10-26T10:00:00Z
@@ -383,16 +393,18 @@ ok "$(seq e15c)" '["lead-entry:-"]' "E15: … in the record"
 echo "== E16. (p57-4) a refused Login: a run of refusals in the lead's transcript is a login-refused stop"
 CFG="$TMP/cfg"   # each case's CLAUDE_CONFIG_DIR: its transcripts under projects/<dir>/<session>.jsonl
 REFUSAL="Claude Code can't use your Claude subscription, usually because a payment is past due · Pay or renew"
-tr16() {  # tr16 <dir> <session> <status> <ts>...: API error lines in that session's transcript, one per ts
-  python3 - "$CFG/projects/$1/$2.jsonl" "$3" "$REFUSAL" "${@:4}" <<'PY'
+tr16() {  # tr16 <dir> <session> <status|null> <error> <ts>...: API error lines in that session's transcript, one per ts,
+  # each the real (status, error) pair this Mac's transcripts hold; the text is $TR16_TEXT, else $REFUSAL
+  python3 - "$CFG/projects/$1/$2.jsonl" "$3" "$4" "${TR16_TEXT:-$REFUSAL}" "${@:5}" <<'PY'
 import json, os, sys
-path, status, text, stamps = sys.argv[1], int(sys.argv[2]), sys.argv[3], sys.argv[4:]
+path, status, error, text, stamps = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:]
+status = None if status == "null" else int(status)
 os.makedirs(os.path.dirname(path), exist_ok=True)
 with open(path, "a") as f:
     f.write(json.dumps({"type": "user", "timestamp": stamps[0], "message": {"content": "isApiErrorMessage quoted"}}) + "\n")
     for ts in stamps:
         f.write(json.dumps({"type": "assistant", "isApiErrorMessage": True, "apiErrorStatus": status, "isSidechain": False,
-                            "error": "oauth_org_not_allowed", "timestamp": ts,
+                            "error": error, "timestamp": ts,
                             "message": {"role": "assistant", "content": [{"type": "text", "text": text}]}}) + "\n")
 PY
 }
@@ -407,7 +419,7 @@ stop16() { q "$1" '[[d["cause"], d["inferred"], d["at"], d.get("reason", "")[:40
 # (a) the 2026-11-07 shape: the lead's every tick refused from 05:57Z to 22:23Z, then an entry at 22:33Z
 for by in stage heartbeat; do
   base16 "e16a-$by" "S16a-$by"
-  tr16 x "S16a-$by" 403 2026-11-07T05:57:12.000Z 2026-11-07T06:17:12.000Z 2026-11-07T14:00:00.000Z 2026-11-07T22:23:00.000Z
+  tr16 x "S16a-$by" 403 oauth_org_not_allowed 2026-11-07T05:57:12.000Z 2026-11-07T06:17:12.000Z 2026-11-07T14:00:00.000Z 2026-11-07T22:23:00.000Z
   out=$(ent16 "e16a-$by" --by "$by" --session "S16a-$by" --now 2026-11-07T22:33:00Z)
   ok "$out" "e16a-$by: stopped login-refused (inferred, at 2026-11-07T05:57:12.000Z); lead-entry by=$by stop=login-refused" \
     "E16a: --by $by: a login-refused stop at the first refusal, then its resume"
@@ -418,7 +430,7 @@ done
 for c in "one 2026-11-07T06:00:00.000Z" "short 2026-11-07T06:00:00.000Z 2026-11-07T06:14:59.000Z" \
          "exact 2026-11-07T06:00:00.000Z 2026-11-07T06:15:00.000Z" "long 2026-11-07T06:00:00.000Z 2026-11-07T06:20:00.080Z"; do
   set -- $c; name=$1; shift
-  base16 "e16b-$name" "S16b-$name"; tr16 x "S16b-$name" 403 "$@"
+  base16 "e16b-$name" "S16b-$name"; tr16 x "S16b-$name" 403 oauth_org_not_allowed "$@"
   ent16 "e16b-$name" --by heartbeat --session "S16b-$name" --now 2026-11-07T07:00:00Z >/dev/null
 done
 ok "$(seq e16b-one)/$(seq e16b-short)" '["lead-entry:-","slot-taken:-","run-bound:-","lead-entry:-"]/["lead-entry:-","slot-taken:-","run-bound:-","lead-entry:-"]' \
@@ -426,25 +438,23 @@ ok "$(seq e16b-one)/$(seq e16b-short)" '["lead-entry:-","slot-taken:-","run-boun
 tail2() { seq "$1" | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)[-2:]))'; }
 ok "$(tail2 e16b-exact)/$(tail2 e16b-long)" '["stopped:login-refused:inf", "lead-entry:login-refused"]/["stopped:login-refused:inf", "lead-entry:login-refused"]' \
   "E16b: a run of exactly 15 minutes, or 20 min 00.08 s: inferred"
-# (c) a 429 or a 529 is a limit or an outage, never a refusal
-for st in 429 529; do
-  base16 "e16c-$st" "S16c-$st"; tr16 x "S16c-$st" "$st" 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
-  ok "$(ent16 "e16c-$st" --by heartbeat --session "S16c-$st" --now 2026-11-07T07:00:00Z)" "e16c-$st: lead-entry by=heartbeat" "E16c: status $st: a plain entry"
-done
+# (c) a 529 server_error is an outage, never a refusal (p69-4: a 429 is a limit refusal now, E16l)
+base16 e16c-529 S16c-529; tr16 x S16c-529 529 server_error 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
+ok "$(ent16 e16c-529 --by heartbeat --session S16c-529 --now 2026-11-07T07:00:00Z)" "e16c-529: lead-entry by=heartbeat" "E16c: status 529 server_error: a plain entry"
 # (d) refusals before the last lead-entry are another entry's
-base16 e16d S16d; tr16 x S16d 403 2026-11-07T05:00:00.000Z 2026-11-07T05:30:00.000Z
+base16 e16d S16d; tr16 x S16d 403 oauth_org_not_allowed 2026-11-07T05:00:00.000Z 2026-11-07T05:30:00.000Z
 ok "$(ent16 e16d --by heartbeat --session S16d --now 2026-11-07T07:00:00Z)" "e16d: lead-entry by=heartbeat" "E16d: refusals before the last lead-entry: a plain entry"
 # (e) a live line inside the run: the stop starts at the first refusal after it
 base16 e16e S16e; em e16e slot-freed a '{"outcome":"ready"}' 2026-11-07T06:30:00Z
-tr16 x S16e 403 2026-11-07T06:00:00.000Z 2026-11-07T06:20:00.000Z 2026-11-07T06:40:00.000Z 2026-11-07T07:00:00.000Z
+tr16 x S16e 403 oauth_org_not_allowed 2026-11-07T06:00:00.000Z 2026-11-07T06:20:00.000Z 2026-11-07T06:40:00.000Z 2026-11-07T07:00:00.000Z
 ent16 e16e --by heartbeat --session S16e --now 2026-11-07T07:30:00Z >/dev/null
 ok "$(q e16e '[d["at"] for d in L if d["kind"] == "stopped"]')" '["2026-11-07T06:40:00.000Z"]' "E16e: at is the first refusal after the live line"
 # (f) a new session entering while the old session's transcript holds the run: login-refused, never dead-lead
-base16 e16f S16f; tr16 x S16f 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
+base16 e16f S16f; tr16 x S16f 403 oauth_org_not_allowed 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
 ok "$(ent16 e16f --by stage --session S16f-new --now 2026-11-07T07:00:00Z)" "e16f: stopped login-refused (inferred, at 2026-11-07T06:00:00.000Z); lead-entry by=stage stop=login-refused" \
   "E16f: the old session's refusals, a new session's entry: login-refused, not dead-lead"
 # (h) the same session id under two project dirs: no one transcript, no inference
-base16 e16h S16h; tr16 x S16h 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z; tr16 y S16h 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
+base16 e16h S16h; tr16 x S16h 403 oauth_org_not_allowed 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z; tr16 y S16h 403 oauth_org_not_allowed 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
 ok "$(ent16 e16h --by heartbeat --session S16h --now 2026-11-07T07:00:00Z)" "e16h: lead-entry by=heartbeat" "E16h: a session matched twice: a plain entry"
 # (i) a session id _session_ok refuses is never put in a glob: the files the unchecked globs would match are not read.
 # Its own config dir with one project dir, so each unchecked glob would match exactly one file and infer the stop
@@ -452,8 +462,8 @@ CFG16="$CFG"; CFG="$TMP/cfg-i"
 for sid in '../x' 'a*b'; do
   base16 "e16i-$([ "$sid" = 'a*b' ] && echo star || echo dots)" "$sid"
 done
-tr16 . x 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z      # projects/x.jsonl: what projects/z/../x.jsonl is
-tr16 z aZZb 403 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z   # what projects/*/a*b.jsonl would match
+tr16 . x 403 oauth_org_not_allowed 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z      # projects/x.jsonl: what projects/z/../x.jsonl is
+tr16 z aZZb 403 oauth_org_not_allowed 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z   # what projects/*/a*b.jsonl would match
 ok "$(ent16 e16i-dots --by heartbeat --session '../x' --now 2026-11-07T07:00:00Z)" "e16i-dots: lead-entry by=heartbeat" "E16i: session ../x: no glob, a plain entry"
 ok "$(ent16 e16i-star --by heartbeat --session 'a*b' --now 2026-11-07T07:00:00Z)" "e16i-star: lead-entry by=heartbeat" "E16i: session a*b: no glob, a plain entry"
 CFG="$CFG16"
@@ -479,6 +489,106 @@ print(",".join(out))
 PY
 )
 ok "$G16" "not read,opened" "E16g: 29 min 59 s after the last entry the transcript is never looked for; at 30 min it is"
+# p69-4 (gaps 3 and 4): each row writes the real (status, error) pair. (j) the 12-03 shape: --cause usage-limit came first,
+# beside a 403 "payment is past due": the stop is relabelled login-refused at L, with the refusal's text
+mk16j() {  # mk16j <ro> <session>: an entry at 02:00:41, a live line at 02:09:01.996, one 403 at 02:20:33
+  mkro "$1"
+  em "$1" lead-entry - "{\"by\":\"stage\",\"session\":\"$2\"}" 2026-12-03T02:00:41Z
+  em "$1" slot-taken a "{\"settings\":$S}" 2026-12-03T02:09:01.996Z
+  tr16 x "$2" 403 oauth_org_not_allowed 2026-12-03T02:20:33.000Z
+}
+mk16j e16j S16j
+ok "$(ent16 e16j --by stage --cause usage-limit --session S16j --now 2026-12-03T02:20:56Z)" \
+  "e16j: stopped login-refused (inferred, at 2026-12-03T02:09:01.996Z); lead-entry by=stage stop=login-refused" \
+  "E16j: --cause usage-limit beside a Login refusal after the latest live line: login-refused at L"
+ok "$(stop16 e16j)" '[["login-refused",true,"2026-12-03T02:09:01.996Z","Claude Code can'"'"'t use your Claude subscr",[{"task":"a"}]]]' \
+  "E16j: the refusal's text as reason, the call in flight at L"
+# (j2) --cause dead-lead is relabelled too; --cause watchdog never is; (j4) a 403 the lead carried on past (a live line
+# after it, the 11-13 blip) is no cause of a later --cause usage-limit, which stays usage-limit
+mk16j e16j2 S16j2; mk16j e16j3 S16j3
+mkro e16j4; em e16j4 lead-entry - '{"by":"stage","session":"S16j4"}' 2026-12-03T02:00:41Z
+tr16 x S16j4 403 oauth_org_not_allowed 2026-12-03T02:05:00.000Z; em e16j4 slot-taken a "{\"settings\":$S}" 2026-12-03T02:09:01.996Z
+ok "$(ent16 e16j2 --by stage --cause dead-lead --session S16j2 --now 2026-12-03T02:20:56Z)|$(ent16 e16j3 --by watchdog --cause watchdog --session S16j3 --now 2026-12-03T02:20:56Z)|$(ent16 e16j4 --by stage --cause usage-limit --session S16j4 --now 2026-12-03T02:20:56Z)" \
+  "e16j2: stopped login-refused (inferred, at 2026-12-03T02:09:01.996Z); lead-entry by=stage stop=login-refused|e16j3: stopped watchdog (inferred, at 2026-12-03T02:09:01.996Z); lead-entry by=watchdog stop=watchdog|e16j4: stopped usage-limit (inferred, at 2026-12-03T02:09:01.996Z); lead-entry by=stage stop=usage-limit" \
+  "E16j2: --cause dead-lead relabels; --cause watchdog never does; a 403 before the latest live line never does"
+# (k) the 11-13 OAuth expiry: null-status authentication_failed lines, read by their error
+base16 e16k S16k
+TR16_TEXT="Failed to authenticate: OAuth session expired and could not be refreshed" \
+  tr16 x S16k null authentication_failed 2026-11-07T06:00:00.000Z 2026-11-07T06:16:00.000Z
+ok "$(ent16 e16k --by heartbeat --session S16k --now 2026-11-07T07:00:00Z)" \
+  "e16k: stopped login-refused (inferred, at 2026-11-07T06:00:00.000Z); lead-entry by=heartbeat stop=login-refused" \
+  "E16k: two null-status authentication_failed lines 16 min apart: login-refused"
+# (l) the 11-26 Fable spend refusal: 429 rate_limit from 10:47:31 to 22:11:33 is an inferred usage-limit at its first,
+# and the two sleeps after it are inside the stop, never lines of their own
+FABLE16="You've hit your monthly spend limit · raise it at https://claude.ai/settings/usage?from=cc_cli_limit_message · your Fable limit resets Dec 1 at 7am (Australia/Melbourne). Switch to another model to continue."
+mkro e16l
+em e16l lead-entry - '{"by":"heartbeat","session":"S16l"}' 2026-11-26T10:27:41Z
+TR16_TEXT="$FABLE16" tr16 x S16l 429 rate_limit 2026-11-26T10:47:31.000Z 2026-11-26T14:00:00.000Z 2026-11-26T22:11:33.000Z
+THREAD_MACHINE_TIMES='{"sleeps":[["2026-11-26T20:30:00Z","2026-11-26T20:50:00Z"],["2026-11-26T21:10:00Z","2026-11-26T21:40:00Z"]]}' \
+  ent16 e16l --by heartbeat --session S16l --now 2026-11-26T22:21:37Z >/dev/null
+ok "$(q e16l '[[d["kind"], d.get("cause") or d.get("stop"), d.get("at"), d.get("reason", "")[:33]] for d in L[1:]]')" \
+  "[[\"stopped\",\"usage-limit\",\"2026-11-26T10:47:31.000Z\",\"You've hit your monthly spend lim\"],[\"lead-entry\",\"usage-limit\",null,\"\"]]" \
+  "E16l: a 429 rate_limit run is an inferred usage-limit at its first refusal, with its text; no sleep line"
+# (o) a run mixing a 403 with 429s is login-refused; (p) --cause usage-limit with only 429s stays usage-limit
+base16 e16o S16o
+tr16 x S16o 429 rate_limit 2026-11-07T06:00:00.000Z 2026-11-07T06:20:00.000Z
+tr16 x S16o 403 authentication_failed 2026-11-07T06:10:00.000Z
+ok "$(ent16 e16o --by heartbeat --session S16o --now 2026-11-07T07:00:00Z)" \
+  "e16o: stopped login-refused (inferred, at 2026-11-07T06:00:00.000Z); lead-entry by=heartbeat stop=login-refused" \
+  "E16o: a 403 among 429s: login-refused, at the run's first refusal"
+ok "$(q e16o '[d["reason"][:24] for d in L if d["kind"] == "stopped"]')" '["Claude Code can'"'"'t use yo"]' "E16o: … with the Login refusal's text"
+mk16p() { mkro e16p; em e16p lead-entry - '{"by":"stage","session":"S16p"}' 2026-12-03T02:00:41Z
+  em e16p slot-taken a "{\"settings\":$S}" 2026-12-03T02:09:01.996Z; TR16_TEXT="$FABLE16" tr16 x S16p 429 rate_limit 2026-12-03T02:20:33.000Z; }
+mk16p
+ok "$(ent16 e16p --by stage --cause usage-limit --session S16p --now 2026-12-03T02:20:56Z)" \
+  "e16p: stopped usage-limit (inferred, at 2026-12-03T02:09:01.996Z); lead-entry by=stage stop=usage-limit" \
+  "E16p: --cause usage-limit beside only 429s: usage-limit, unrelabelled"
+# (q) an invalid_request line whose text names the spend limit is the request's own fault, never a refusal
+base16 e16q S16q
+TR16_TEXT="Prompt is too long · automatic compaction failed: $FABLE16" \
+  tr16 x S16q null invalid_request 2026-11-07T06:00:00.000Z 2026-11-07T06:40:00.000Z
+ok "$(ent16 e16q --by heartbeat --session S16q --now 2026-11-07T07:00:00Z)" "e16q: lead-entry by=heartbeat" "E16q: invalid_request: a plain entry"
+# (n) the 11-13 control, an unpaused lead: three refusals in 16 s are no run, so the sleep after them is written
+base16 e16n S16n
+TR16_TEXT="Not logged in · Please run /login" \
+  tr16 x S16n null authentication_failed 2026-11-07T06:00:09.000Z 2026-11-07T06:00:16.000Z 2026-11-07T06:00:25.000Z
+THREAD_MACHINE_TIMES='{"sleeps":[["2026-11-07T06:10:00Z","2026-11-07T06:40:00Z"]]}' \
+  ent16 e16n --by heartbeat --session S16n --now 2026-11-07T07:00:00Z >/dev/null
+ok "$(seq e16n | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)[-2:]))')" '["stopped:mac-sleep:inf", "lead-entry:-"]' \
+  "E16n: three refusals in 16 s: no stop of their own; the sleep, then a plain entry"
+# (m) the 11-13 OAuth expiry under a Stage quiet's drained pause: S's entry 00:29:57, the quiet's paused line 00:30:49
+# (paused: and paused_for: quiet on the note), null authentication_failed at 03:15:18 and 03:15:25, a sleep inside;
+# mk16m <ro> <session> <paused_for or -> <mode>: that record and transcript
+mk16m() {
+  if [ "$3" = - ]; then mkro "$1" "paused: 2026-11-13T00:30:49+00:00"; else mkro "$1" "paused: 2026-11-13T00:30:49+00:00" "paused_for: $3"; fi
+  em "$1" lead-entry - "{\"by\":\"stage\",\"session\":\"$2\"}" 2026-11-13T00:29:57Z
+  em "$1" paused - "{\"mode\":\"$4\"}" 2026-11-13T00:30:49Z
+  TR16_TEXT="Failed to authenticate: OAuth session expired and could not be refreshed" \
+    tr16 x "$2" null authentication_failed 2026-11-13T03:15:18.000Z 2026-11-13T03:15:25.000Z
+}
+SLEEP16M='{"sleeps":[["2026-11-13T04:00:00Z","2026-11-13T09:00:00Z"]]}'
+ent16m() { THREAD_MACHINE_TIMES="$SLEEP16M" ent16 "$1" --by stage --session "$2" --now 2026-11-13T10:34:52Z; }
+mk16m e16m S16m quiet quiet
+ok "$(ent16m e16m S16m)" "e16m: stopped login-refused (inferred, at 2026-11-13T03:15:18.000Z); lead-entry by=stage stop=login-refused" \
+  "E16m: a Login refused under the quiet's pause: login-refused at the first refusal, no sleep line"
+ok "$(q e16m '[[d["cause"], d["at"], d["reason"][:24]] for d in L if d["kind"] == "stopped"]')" '[["login-refused","2026-11-13T03:15:18.000Z","Failed to authenticate: "]]' \
+  "E16m: … with the refusal's text"
+# (m2) under his soft pause nothing is read; (m4) after record-pause's takeover (his hard line open, flag removed) and
+# (m5) with the flag removed by hand and the quiet's line still open (the stated residual), it is his pause
+mk16m e16m2 S16m2 - soft
+mk16m e16m4 S16m4 - quiet; em e16m4 resumed - '{}' 2026-11-13T02:00:00Z; em e16m4 paused - '{"mode":"hard"}' 2026-11-13T02:00:00Z
+mk16m e16m5 S16m5 - quiet
+ok "$(ent16m e16m2 S16m2)|$(ent16m e16m4 S16m4)|$(ent16m e16m5 S16m5)" \
+  "e16m2: lead-entry by=stage stop=pause|e16m4: lead-entry by=stage stop=pause|e16m5: lead-entry by=stage stop=pause" \
+  "E16m2/m4/m5: his soft pause, his takeover, or the flag removed by hand: stop=pause, no stopped line"
+# (m3) a refusal before the pause's start is not read; (m6) nor one the lead carried on past, a live line after it
+mkro e16m3 "paused: 2026-11-13T00:30:49+00:00" "paused_for: quiet"
+em e16m3 lead-entry - '{"by":"stage","session":"S16m3"}' 2026-11-13T00:10:00Z
+em e16m3 paused - '{"mode":"quiet"}' 2026-11-13T00:30:49Z
+tr16 x S16m3 null authentication_failed 2026-11-13T00:20:00.000Z
+mk16m e16m6 S16m6 quiet quiet; em e16m6 slot-freed a '{"outcome":"ready"}' 2026-11-13T03:30:00Z
+ok "$(ent16m e16m3 S16m3)|$(ent16m e16m6 S16m6)" "e16m3: lead-entry by=stage stop=quiet|e16m6: lead-entry by=stage stop=quiet" \
+  "E16m3/m6: a refusal before the quiet's pause began, or before a later live line: stop=quiet"
 
 echo "== P1. sleep_spans reads a pmset log shaped like this Mac's; machine_times falls back to kern.sleeptime"
 cat > "$TMP/pmset.txt" <<'LOG'

@@ -632,7 +632,8 @@ One message of statements, no question:
   its ERROR line and the item's paste-ready prompt;
 - `left[]`: each rollout with its action, its status line and its hold. For action 12 add "check the owner session
   `<owner tag>`, then `/thread:execute [[<rollout>]]`", the tag from `plan.rollouts[].owners`; for a plain pause,
-  "paused by you: the reinstate is yours";
+  "paused by you: the reinstate is yours"; for a Stage quiet's pause (`pausedFor: quiet`, p69-4), its own why, "paused
+  for a Stage quiet: the Stage reinstates it when the quiet ends, else the reinstate is yours";
 - the waiting runs, each with its why;
 - each cross-project wait (`rounds.waitsOn[]`) as "[[<task>]] in [[<rollout>]] waits on [[<dependency>]] (<project>,
   not scheduled)";

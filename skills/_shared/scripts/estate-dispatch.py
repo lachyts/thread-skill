@@ -1039,6 +1039,11 @@ def live_item(r, n):
         why = "status action 8 (%s): an Engine catch-up: the live lead moves it, nothing to reinstate" % words
     elif kind == "reinstate" and "handing over" in (r.get("holds") or []):
         why = "status action 8 (%s): a Lead hand-over: a fresh lead resumes it, nothing to reinstate here" % words
+    elif kind == "reinstate" and "paused" in (r.get("holds") or []) and r.get("pausedFor") == "quiet":
+        # p69-4: a Stage quiet's drained pause holds as `paused`, so the pass starts nothing and the reinstate stays his
+        # when the Stage's does not land (11-13)
+        why = ("status action 8 (%s): paused for a Stage quiet: the Stage reinstates it when the quiet ends, else the "
+               "reinstate is yours" % words)
     elif kind == "reinstate" and "paused" in (r.get("holds") or []):
         why = "status action 8 (%s): paused by you: the reinstate is yours" % words
     elif kind == "reinstate":

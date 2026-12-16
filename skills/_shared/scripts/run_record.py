@@ -213,7 +213,10 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
   paused             mode (soft | hard | sign-off: reconcile-rollout.py await-sign-off, the queue left only gates for
                      Lachy and closed, ADR 0034 | catch-up: `next` drained an Engine catch-up, p54-14, the engine's own
                      pause, never his | hand-over: `next` drained a Lead hand-over, or stamped its `paused:` at the
-                     drain's bound, p55-5, ADR 0085, the engine's own pause, never his); awaits? (p57-4, on mode
+                     drain's bound, p55-5, ADR 0085, the engine's own pause, never his | quiet: `next` drained a Stage
+                     quiet, `paused_for: quiet` beside Chorus's `pause_requested`, p69-4, the Stage's own pause, never
+                     his, closed by clear-pause's `resumed`, or by record-pause's when his hard pause takes it over:
+                     `resumed`, then his `paused mode=hard`, both at one ts); awaits? (p57-4, on mode
                      hard only: 1 to 8 distinct task slugs, none reserved, the tasks his pause is held until land,
                      read from the rollout's `## Pause log` entry by its wait phrases, `hold until [[x]] lands`;
                      the ledger prices such a pause as other/dependency, never his own pause)
@@ -221,7 +224,8 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
   hold-started       hold (merge | git-env | race)
   hold-ended         hold (merge | git-env | race)
   idle-slots         reason (dependency | solo | pause-drain | catch-up-drain: an Engine catch-up's drain, p54-14 |
-                     hand-over-drain: a Lead hand-over's drain, p55-5 | queue-tail | awaiting-hand-back |
+                     hand-over-drain: a Lead hand-over's drain, p55-5 | quiet-drain: a Stage quiet's drain or drained
+                     pause, p69-4 | queue-tail | awaiting-hand-back |
                      hold-merge | hold-git-env | hold-race | hold-trickle: a row waits on the machine-wide Trickle,
                      execute away.md | hold-away-cap: a row waits on the machine-wide Away cap, execute away.md |
                      hold-last-start: a row the last starts hold toward the Morning or an expected return, p28-2,
@@ -490,25 +494,31 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      in flight at the stop's start); at? (a UTC Z stamp: the stop's start, required when inferred), boot?
                      (a UTC Z stamp: the boot a mac-restart found, only there), wake? (a UTC Z stamp: a mac-sleep's wake,
                      required there and only there, never before at), reason? (at most 200 characters: a halt's reason,
-                     a room stop's line, a Login refusal's text). p29-10, ADR 0051: the run stopped for a cause other than Lachy's pause (the
-                     stop model, below), never a `paused` line.
+                     a room stop's line, a Login refusal's text, or a limit refusal's on an inferred usage-limit,
+                     p69-4). p29-10, ADR 0051: the run stopped for a cause other than Lachy's pause (the stop model,
+                     below), never a `paused` line.
   lead-entry         by (lachy | stage | watchdog | heartbeat | repair | catch-up: what opened the lead's entry,
                      catch-up the lead's own self-Reinstate at an Engine catch-up, p54-14); session? (its
                      CLAUDE_CODE_SESSION_ID), stop? (usage-limit | dead-lead | mac-restart | halt | watchdog | pause |
-                     catch-up | hand-over | login-refused: the stop this entry resumes from, absent when the lead was alive; catch-up an
-                     Engine catch-up's pause; hand-over a Lead hand-over's pause, p55-5, the fresh lead's Reinstate).
+                     catch-up | hand-over | login-refused | quiet: the stop this entry resumes from, absent when the
+                     lead was alive; catch-up an Engine catch-up's pause; hand-over a Lead hand-over's pause, p55-5, the
+                     fresh lead's Reinstate; quiet a Stage quiet's pause, p69-4).
                      p29-10:
                      reconcile-rollout.py record-entry, one per loop entry and per heartbeat tick. ledger.py reads a
                      lead-entry only by its ts (stop_spans), so neither value feeds a sum.
-  lead-wait          reason? (at most 200 characters: the lead's own `waiting` reason; absent, the closing form). No
-                     task. p57-4: written by one writer, the Stop hook (hooks/rollout-stop-driver.py), at a `waiting
-                     running=0` turn end of the lead's own session (the latest lead-entry's) with the lane free and
-                     no hold open, and only when the line's reason is none of the engine's own (engine_wait:
-                     WAIT_REASONS by prefix, or WAIT_COOL_RE); the closing form only when an open own wait stands
-                     and the turn ends on no reason, an engine one, a held lane or an open hold. Reading rule: a line
-                     whose reason is not engine_wait opens an own wait at its ts; it ends at the first later lead-wait
-                     of another reason or none, LEAD_WAIT_ENDS line or stop span start, else at the reading's end.
-                     ledger.py prices its part of the not-running remainder as stalls/question.
+  lead-wait          reason? (at most 200 characters: the lead's own `waiting` reason; absent, the closing form), class?
+                     (question | quiet: the reason's lead_wait_class, p69-4; only beside a reason). No task. p57-4:
+                     written by one writer, the Stop hook (hooks/rollout-stop-driver.py), at a `waiting running=0`
+                     turn end of the lead's own session (the latest lead-entry's) with the lane free and no hold
+                     open, and only when the line's reason is an own wait's (lead_wait_class question or quiet, never
+                     an engine_wait prefix or an engine-class reason, p69-4); the closing form only when an open own
+                     wait stands and the turn ends on no reason, an engine one, a held lane or an open hold. Reading
+                     rule: a line whose class (its `class`, else lead_wait_class of its reason, so a line written
+                     before p69-4 re-reads right) is question or quiet opens an own wait at its ts; it ends at the
+                     first later lead-wait of another reason or none, LEAD_WAIT_ENDS line or stop span start, else at
+                     the reading's end. ledger.py prices its part of the not-running remainder as stalls/question (a
+                     question's row) or held-by-design/quiet (a Stage quiet's, a Mac-wide hold by design, flagged, no
+                     row).
   cleared            act (began | rerouted | waits | set-aside | signed | answered | parked | his | left | overturned),
                      source (the stop's needs-you source, or broken-wait), key (12 hex: _pass_mark_key's), home (the
                      slug of the note its `## Stops pass` entry sits on), why (the reason, typed once, or composed for a
@@ -890,23 +900,37 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   under 16 KiB.
 - The stop model. A stop is the run halting for a cause other than Lachy's pause. It is its own kind, never `paused`:
   every reader reads paused .. resumed as his pause, so a stop written as one would change what existing lines mean
-  (ADR 0043). A stop starts at its `at`, else its ts. A mac-sleep ends at its `wake`. Any other stop ends at the first
-  of the next lead-entry, the next non-sleep stopped line's start and the next paused line; with none of those (a lead
-  on a pre-p29-10 Engine snapshot writes no lead-entry) at the next slot-taken, lane-taken or run-bound, else it stays
-  open and is flagged. Where a sleep overlaps another stop, the sleep owns the overlap. `calls` are those in flight at
-  the stop's start: killed by a usage-limit stop, a dead lead, a restart or a Watchdog recovery, carried on through a
-  halt, suspended through a sleep. A lead-entry with `stop` is a resume and its `by` what restarted the run; one
-  without `stop` marks the lead alive. The heartbeat writes one every tick (20 minutes), so an inferred dead-lead or
-  mac-restart starts at most one tick after the lead's last sign of life (a line stamped at its call's end, p29-12,
-  is one at its reconciledAt, the lead's write). An inferred line's ts is its write time, never backdated; `at`
+  (ADR 0043). A stop starts at its `at`, else its ts. A mac-sleep ends at its `wake`, cut by the lead's live lines
+  inside it (p69-4: DarkWake on AC keeps the work running): a sleep owns [at, the first live line after at) and [the
+  last live line before wake, wake), live lines read by _stop_state's rule (each at its reconciledAt when that is
+  later; an inferred stopped line is none), and the stretch between those two pieces is no sleep; with no live line
+  strictly inside it, the sleep ends at its wake, whole (a line exactly at at or at wake cuts nothing). Any other stop
+  ends at the first of the next lead-entry, the next non-sleep stopped line's start and the next paused line; with none
+  of those (a lead on a pre-p29-10 Engine snapshot writes no lead-entry) at the next slot-taken, lane-taken or
+  run-bound, else it stays open and is flagged. Where a sleep overlaps another stop, the sleep owns the overlap. `calls`
+  are those in flight at the stop's start: killed by a usage-limit stop, a dead lead, a restart or a Watchdog recovery,
+  carried on through a halt, suspended through a sleep. A lead-entry with `stop` is a resume and its `by` what restarted
+  the run; one without `stop` marks the lead alive. The heartbeat writes one every tick (20 minutes), so an inferred
+  dead-lead or mac-restart starts at most one tick after the lead's last sign of life (a line stamped at its call's end,
+  p29-12, is one at its reconciledAt, the lead's write). An inferred line's ts is its write time, never backdated; `at`
   carries the past. A stop no evidence shows (the same session
   resumed hours later with no stated cause and no Mac event) is not inferred: the heartbeat's lead-entries bound it,
-  and ADR 0051's monthly audit covers it. A Login refusal is evidence (p57-4): two or more refusals (an API error line
-  of status 401, 402 or 403) in the lead's transcript (the last lead-entry's session and the entering one) since the
-  last lead-entry, after the latest live line before the last of them, spanning 15 minutes or more, are a
-  `login-refused` stop that starts at the run's first refusal, with its text as `reason`. record-entry reads it after
-  `--cause` and the boot and before the session change, on any `--by` (a heartbeat tick's included: the ticks
-  themselves were the refused calls), and only when the last lead-entry is 30 minutes old or more.
+  and ADR 0051's monthly audit covers it. A refusal is evidence (p57-4, p69-4), read in the lead's transcript (the
+  last lead-entry's session and the entering one). A Login refusal is an API error line of status 401, 402 or 403, or
+  with `error` authentication_failed or oauth_org_not_allowed (a null status read by its error: an OAuth expiry); a
+  limit refusal is one of status 429 or with `error` rate_limit (a Fable spend refusal); a line that is both is a Login
+  refusal, and 5xx, 529, server_error and invalid_request are never refusals. Two or more refusals since the last
+  lead-entry, after the latest live line before the last of them, spanning 15 minutes or more, are a stop that starts
+  at the run's first refusal, with its text as `reason` (the first Login refusal's on a login-refused): `login-refused`
+  when any refusal of the run is a Login one, else `usage-limit`. record-entry reads that run after `--cause` and the
+  boot and before the session change, on any `--by` (a heartbeat tick's included: the ticks themselves were the
+  refused calls), and only when the last lead-entry is 30 minutes old or more. One Login refusal after the latest
+  live line (L), read with no such gate, relabels a `--cause usage-limit` or `--cause dead-lead` stop `login-refused`
+  at L, with its text (the Stage words a billing refusal as a usage limit); one the lead carried on past, a live line
+  after it, is a blip it recovered from and relabels nothing; `--cause watchdog` never relabels. Under a standing pause
+  that reconcile-rollout.py's _quieting reads as a Stage quiet's, any Login refusal after the later of the latest live
+  line and the pause's start writes `stopped login-refused` at the first one, with its text, and the entry says stop:
+  login-refused; under his pause, a catch-up's or a hand-over's, nothing is read.
 - Stop readers: reconcile-rollout.py stop_spans() reads every stop by this model (p29-13), and an Integration log
   line's `active=` is its `duration=` less the union of the stops inside its window whose calls stop with them (all but
   a halt, which carries its calls on), so no reader prices a usage-limit stall as Integration lane work. The line is
@@ -1330,7 +1354,8 @@ def _direction(v):
 # ---- the Time-lost ledger's line (skills/reflect/scripts/ledger.py's model, reflect.py `ledger`; p29-11, ADR 0051) ------
 # The schema's one copy of its classes and causes: ledger.py imports them. ADR 0051's six classes, in their ranking's
 # tie order, then p69-2's held-by-design (ADR 0051's 2026-12-17 amendment: the Mac-wide holds that are by design, kept
-# apart from stalls, never the top and never a Watch); each class's causes keyed by the record's own value where one
+# apart from stalls, never the top and never a Watch; p69-4's quiet, a Stage quiet's pause, drain and wait, among
+# them); each class's causes keyed by the record's own value where one
 # fits (a stop's cause, a hold, an idle-slots reason); the unranked causes are `other`'s. A line written before p69-2
 # carries the six alone (TIME_LOST_CLASSES_P29), and its stalls causes hold-trickle and hold-away-cap: both still read.
 
@@ -1351,7 +1376,7 @@ TIME_LOST_CAUSES = {
     "lane-bound": ("lane",),
     "rework": ("integration", "race"),
     "plan-rejected": ("plan-rejected",),
-    "held-by-design": ("hold-away-cap", "hold-trickle", "hold-merge"),
+    "held-by-design": ("hold-away-cap", "hold-trickle", "hold-merge", "quiet"),
 }
 TIME_LOST_OTHER = ("pause", "pause-drain", "dependency", "solo", "queue-tail", "hold-last-start", "hold-pr", "revise",
                    "hold-surface", "catch-up", "catch-up-drain", "hand-over", "hand-over-drain", "completion-verify",
@@ -1713,9 +1738,14 @@ INERT_OPTIONAL = {"base": _str, "main": _str, "head": _str, "globs": _capped(MAX
 # suite-started and suite-ended (verify-slot.py run, lead-integrate.py verify), base-moved (lead-integrate.py base-moved).
 
 STOP_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "mac-sleep", "halt", "watchdog", "login-refused")
+# p69-4 (gap 6): a handed-over rollout's grace for its fresh lead, from its hand-over pause's start (a listed one; a
+# manual one has none): past it, with no other session's lead-entry, the ledger prices the pause stalls/lead-absent.
+# reconcile-rollout.py's HAND_OVER_UNOPENED_MINUTES, after which `moving` and the Stops pass call it his, is the same
+# number (tests/reflect-ledger.test.mjs pins the two equal).
+HAND_OVER_GRACE_MINUTES = 45
 ENTRY_BYS = ("lachy", "stage", "watchdog", "heartbeat", "repair", "catch-up")
 ENTRY_STOPS = ("usage-limit", "dead-lead", "mac-restart", "halt", "watchdog", "pause", "catch-up", "hand-over",
-               "login-refused")
+               "login-refused", "quiet")
 CALL_KINDS = ("task", "revise", "integrate", "resume")      # run-bound's `call`
 # p57-4: lead-wait (hooks/rollout-stop-driver.py), the lead's own wait at a `waiting` turn end with nothing running: the
 # catalogue entry holds its reading rule. These three are its one copy, read by the hook and by ledger.py alike.
@@ -1739,6 +1769,28 @@ def engine_wait(reason):
         return False
     text = reason.strip()
     return bool(text) and (text.startswith(WAIT_REASONS) or WAIT_COOL_RE.match(text) is not None)
+
+
+# p69-4: a lead-wait reason's class, first match, case-insensitive; a reason none matches is a question. The lead's own
+# wait is a question (his answer ends it: a mixed reason that names him is one), a Stage quiet's (a restart or Lunch:
+# the Stage ends it) or the engine's own in the lead's words (a hand-over, a catch-up, a drain, a release, a room stop,
+# a limit or a Login), which is never an own wait. The one copy, read by the hook and by ledger.py alike.
+LEAD_WAIT_CLASSES = (
+    ("question", re.compile(r"\bneeds? you\b|\byou(r)?\b|\bLachy\b"
+                            r"|\bhis (go-ahead|yes|answer|call|pick|judge?ment|sign-off|review|check)\b", re.I)),
+    ("quiet", re.compile(r"\b(restart|quiet|lunch)\b", re.I)),
+    ("engine", re.compile(r"\b(hand-over|catch-up|drain(ed|ing)?|release|room stop|limit|login)\b", re.I)),
+)
+LEAD_WAIT_OWN = ("question", "quiet")   # the classes a lead-wait line's `class` carries: an own wait's
+
+
+def lead_wait_class(reason):
+    """A `waiting` line's reason's class (p69-4, LEAD_WAIT_CLASSES): question, quiet or engine, first match, else
+    question; None for an empty or non-string reason or an engine_wait one (the engine's own wait by its prefix)."""
+    if not isinstance(reason, str) or not reason.strip() or engine_wait(reason):
+        return None
+    text = reason.strip()
+    return next((cls for cls, rx in LEAD_WAIT_CLASSES if rx.search(text)), "question")
 # role-call's `role` (p46-2): the engine's dispatch roles, from each label's prefix; first-reviewer (p52-2, ADR 0081 d2)
 # is a doubled master review's first reviewer, which sits outside the draw.
 ROLE_CALL_ROLES = ("planner", "plan-judge", "builder", "investigator", "first-reviewer", "master-review", "integrator",
@@ -2146,13 +2198,13 @@ KINDS = {
     "lane-freed": (True, {"release": _enum("merge", "set-aside", "reject", "halt", "origin")},
                    {"path": _str, "triggers": _strlist, "conflict": _bool, "origin": _str}),
     "merged": (True, {}, {"pr": _pr, "readOnly": _bool, **CALL_END}),
-    "paused": (False, {"mode": _enum("soft", "hard", "sign-off", "catch-up", "hand-over")},
+    "paused": (False, {"mode": _enum("soft", "hard", "sign-off", "catch-up", "hand-over", "quiet")},
                {"awaits": _slugs(1, 8, "task")}),
     "resumed": (False, {}, {}),
     "hold-started": (False, {"hold": _enum(*HOLDS)}, {}),
     "hold-ended": (False, {"hold": _enum(*HOLDS)}, {}),
     "idle-slots": (False, {"reason": _enum("dependency", "solo", "pause-drain", "catch-up-drain", "hand-over-drain",
-                                           "queue-tail",
+                                           "quiet-drain", "queue-tail",
                                            "awaiting-hand-back",
                                            "hold-surface",
                                            "hold-merge", "hold-git-env", "hold-race", "hold-pr", "hold-heat", "hold-trickle",
@@ -2274,7 +2326,8 @@ KINDS = {
     "stopped": (False, {"cause": _enum(*STOP_CAUSES), "inferred": _bool, "calls": _calls},
                 {"at": _stampz, "boot": _stampz, "wake": _stampz, "reason": _short(REASON_MAX)}),
     "lead-entry": (False, {"by": _enum(*ENTRY_BYS)}, {"session": _str, "stop": _enum(*ENTRY_STOPS)}),
-    "lead-wait": (False, {}, {"reason": _short(REASON_MAX)}),   # p57-4: the Stop hook's own-wait line
+    "lead-wait": (False, {}, {"reason": _short(REASON_MAX),     # p57-4: the Stop hook's own-wait line
+                              "class": _enum(*LEAD_WAIT_OWN)}),  # p69-4: its reason's class, never on the closing form
     # p57-4: the Mac's sleep log, machine.jsonl (reconcile-rollout.py machine_times, from record-entry and next)
     "machine-sleep": (False, {"at": _stampz, "wake": _stampz}, {}),
     # p71-4: Cleared for you, cleared.jsonl (reconcile-rollout.py _stops_emit); the cross-field rules in _check_fields.
@@ -2538,6 +2591,8 @@ def _check_fields(kind, fields):
             raise Refused("lead-error: only site merge-step carries %s" % ", ".join(LEAD_ERROR_ROW_FIELDS))
         if "handOver" in fields and fields.get("over") is not True:
             raise Refused("lead-error: handOver is carried only beside over: true (p55-5)")
+    if kind == "lead-wait" and "class" in fields and "reason" not in fields:
+        raise Refused("lead-wait: class is carried only beside a reason (the closing form has none, p69-4)")
     if kind == "review-round" and "open" in fields and "blocking" in fields and fields["open"] > fields["blocking"]:
         raise Refused("review-round: open (%d) exceeds blocking (%d)" % (fields["open"], fields["blocking"]))
     if kind == "review-round" and "findings" in fields and ("filed" in fields or "unconfirmed" in fields):

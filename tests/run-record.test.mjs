@@ -1896,6 +1896,23 @@ test('the Lead hand-over (p55-5): its kind, the paused mode, the idle reason, th
   assert.ok(!listing(ev(home)).includes('r2.jsonl'), 'nothing written for a refused line')
 })
 
+// p69-4 (gap 1): a Stage quiet's values, each accepted at its kind; awaits stays mode hard's alone. Its time-lost cause is
+// held-by-design's, never stalls' (ADR 0051's p69-2 ranking: a Mac-wide hold by design ranks apart).
+test('a Stage quiet (p69-4): the paused mode, the idle reason, the entry stop and time-lost held-by-design quiet, never stalls quiet', (t) => {
+  const home = tmpHome(t)
+  const good = [['paused', { mode: 'quiet' }], ['idle-slots', { reason: 'quiet-drain', free: 1, settings: { parallel_ceiling: 2 } }],
+    ['lead-entry', { by: 'stage', stop: 'quiet' }]]
+  for (const [kind, f] of good) emitOk(home, ['--rollout', 'r', '--kind', kind, '--json', JSON.stringify(f)], { env: EV(home) })
+  emitOk(home, ['--kind', 'time-lost', '--json', JSON.stringify({ ...TL.record, byCause: { 'held-by-design': { quiet: 1.5 } } })], { env: EV(home) })
+  assert.deepEqual(lines(path.join(ev(home), 'r.jsonl')).map((l) => l.kind), good.map(([k]) => k))
+  const r = cli(home, ['emit', '--rollout', 'r2', '--kind', 'paused', '--json', JSON.stringify({ mode: 'quiet', awaits: ['other-fix'] })], { env: EV(home) })
+  assert.equal(r.status, 2, r.stderr)
+  assert.ok(!listing(ev(home)).includes('r2.jsonl'), 'nothing written for a refused line')
+  const st = cli(home, ['emit', '--kind', 'time-lost', '--json', JSON.stringify({ ...TL.record, id: 'tl-record-q', byCause: { stalls: { quiet: 1.5 } } })], { env: EV(home) })
+  assert.equal(st.status, 2, st.stderr)
+  assert.match(st.stderr, /stalls causes are among .*\(not 'quiet'\)/)
+})
+
 // ADR 0089: the release step's line, one per end and per `not launched` line of a note's ## Release log.
 test('release (ADR 0089): its kind with and without a run\'s fields, and time-lost other; refused out of its shape', (t) => {
   const home = tmpHome(t)
@@ -2085,6 +2102,41 @@ print(json.dumps({"ends": ["lane-freed" in m.LEAD_WAIT_ENDS, "merged" in m.LEAD_
   assert.deepEqual(got.ends, [true, true, false], 'a lane release and a merge end an own wait; a heartbeat entry does not')
   assert.deepEqual(got.engine, [...Array(got.n).fill(true), true, true, true, false, false, false, false, false, false, false],
     'each prefix and both cool-downs are the engine\'s; the audit\'s reason, a merge in flight and a lead\'s own words on a release are not')
+})
+
+// p69-4 (gap 5): a lead-wait reason's class, on the 14 reasons the Monthly audit read from this Mac's records (in its
+// order), and `class` on the line: question or quiet only, never on the closing form.
+test('lead-wait class (p69-4): lead_wait_class reads the audit\'s 14 reasons as engine, quiet, question or none, an unrecognised one as question; class is question or quiet, beside a reason only', (t) => {
+  const home = tmpHome(t)
+  const REASONS = [
+    ['post-rollout release: staging deploy in flight', 'engine'],
+    ['post-rollout release: yarn release in flight', 'engine'],
+    ['holding launches until the 13:45 Lunch restart passes', 'quiet'],
+    [null, null],
+    ["drained for the weekly limit on this Login; waiting for Chorus's resume on the next Login (p126-3 and p126-4 stopped between steps)", 'engine'],
+    ['hand-over: draining (a Lead hand-over)', 'engine'],
+    ['hand-over: draining (a Lead hand-over)', 'engine'],
+    ['hand-over: draining (a Lead hand-over)', 'engine'],
+    ["8 PRs held for Lachy's picture judgement; soft pause draining", 'question'],
+    ["hand-over: draining (a Lead hand-over); 8 PRs held for Lachy's picture judgement", 'question'],
+    ['needs you: [[chorus-p133-5-p127-3-read-a-marked-relay-as-the-stages-own]] and 8 picture holds', 'question'],
+    ['hand-over: draining (a Lead hand-over)', 'engine'],
+    ["lead hand-over draining: p132-6 lead-held for Lachy's picture check; p130-12 set aside plan-blocked for the fresh lead's retry", 'question'],
+    ['hand-over: draining until the bound at 09:51, then a continuous fresh lead', 'engine'],
+    ['awaiting lint-debt fix on main', 'question'],
+    ['gated: x', null],
+  ]
+  const r = api(home, `print(json.dumps([m.lead_wait_class(x) for x in json.loads(${JSON.stringify(JSON.stringify(REASONS.map(([x]) => x)))})]))`)
+  assert.equal(r.status, 0, r.stderr)
+  assert.deepEqual(JSON.parse(r.stdout), REASONS.map(([, c]) => c))
+  for (const f of [{ reason: 'q', class: 'question' }, { reason: 'q', class: 'quiet' }]) {
+    emitOk(home, ['--rollout', 'r', '--kind', 'lead-wait', '--json', JSON.stringify(f)], { env: EV(home) })
+  }
+  for (const f of [{ reason: 'q', class: 'engine' }, { class: 'quiet' }]) {
+    const x = cli(home, ['emit', '--rollout', 'r', '--kind', 'lead-wait', '--json', JSON.stringify(f)], { env: EV(home) })
+    assert.equal(x.status, 2, `${JSON.stringify(f)}: ${x.stderr}`)
+  }
+  assert.deepEqual(lines(path.join(ev(home), 'r.jsonl')).map((l) => l.class), ['question', 'quiet'], 'nothing refused was written')
 })
 
 // p57-4 (gap 8): the Mac's sleep log, one file per Mac, outlives pmset's week.
