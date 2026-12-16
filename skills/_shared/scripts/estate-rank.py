@@ -20,7 +20,9 @@ nothing and asks nothing. python >= 3.9 with PyYAML. Called as:
 Defaults: rank takes today and the vault from the scan JSON's `today` and `vault`; snooze, unpark and kill take the
 local date and ~/repos/obsidian. `rank` writes nothing: it reads the scan, the grades files, for each parked project
 its note's snooze keys, for each graded task gated `credential` alone its note, for each Drop its note (the doubt's rule
-(d), below), for each home project with a One call or Grill decision of his, the CONTEXT.md at the root of each repo
+(d), below), for each other graded task its note and, when that note's `probe first:` line names a probe that has left
+the scan, the probe's note found by name, Archive/ included (The probe, below), for each home project with a One call
+or Grill decision of his, the CONTEXT.md at the root of each repo
 its row declares (expanduser, absolute only; a plain file read, no git: The term check, below), and, once per run and
 only when one such note's Login reading reaches step 7, rollouts.toml's `[defaults] test_logins` (GI.declared_logins:
 resolve(repo=None), in process, no git). `snooze` writes two frontmatter keys on one project note, or with --clear
@@ -95,7 +97,8 @@ The raise (readiness-grade.md § The raise): a task taken out twice (its `taken_
 Orient whatever its grade (`why: "rewrite"`), so its project's own orient, offered on the pick list, rewrites it; else
 the count of his decisions implies a grade (0 Ready, 1 One call, 2+ Grill) and the task takes the higher of that and the
 agent's grade (`why: "decisions"`); then any `low` decision of his raises it one step (`why: "confidence"`); Orient
-stays Orient. A ruled decision never raises.
+stays Orient. A ruled decision never raises. The probe-first raise (`why: "probe first"`, The probe, below) is the last
+step, after the doubt.
 
 The doubt (ADR 0077 d4; readiness-grade.md § The grade, **Drop's evidence.**): Drop stands outside the raise, after the
 rewrite rule (a Drop taken out twice is Orient). Once every grade is validated, doubt() turns a Drop into a One call
@@ -109,6 +112,24 @@ reads one) records a `Drop this task?` answer (drop_answer()) other than Drop it
 <date>", or cannot be read, fail closed; else Drop it recommended when (a) its confidence is not high. A note with no
 such bullet or line passes (d): it was never asked nor dropped. So a confident Drop never holds a task, and a Drop he
 kept or restored is never dropped unseen again.
+
+The probe (p68-1, ADR 0047's 2026-12-16 amendment; readiness-grade.md § The grade, **Probe first.**): a fork of his
+that rests on a measurement the task has not run yet is asked once the probe has run, never ahead. validate() keeps a
+grade's task-level `probeFirst` (a non-empty string naming the probe) only on a task that is not a Drop and has a
+decision of his or is Orient after the raise steps; else it is warned and ignored. Then probes(), after the doubt, reads
+each graded task's note but a Drop's (as kept_cause() reads one; an unreadable note has no line, unwarned) for its
+latest `## Notes` line `- <UTC stamp> probe first: [[<probe>]]; its fork, after it lands: <fork>` (PROBE_LINE, written
+only by orient's reshuffle on the build it cuts). The line wins: a `probeFirst` beside it is warned ("probeFirst
+ignored") and dropped. With no line, a kept `probeFirst` raises the task to Orient ({to: Orient, why: "probe first"})
+unless it is Orient already, and stays on its row. With one, its link (slug_key) is resolved: the task itself is lost
+(PROBE_SELF); an open scan task or an unreadTasks row is open; else the first note Vault.targets finds by name that is
+tagged task is the probe (none: lost, PROBE_NO_NOTE), lost when its status is DROPPED (PROBE_DROPPED, a result line or
+not) or it carries no `- <stamp> probe result: <result>` line (PROBE_RESULT; PROBE_NO_RESULT), else landed, unless the
+task has no decision of his and no `## Decisions (asked ahead <d>)` bullet with d on or after the line's date
+(answered_since): lost (PROBE_UNASKED). Open, the task waits on the probe (probe_wait) unless it is Orient; landed, each
+decision of his carries `probe` (the note's stem) and `probeResult`; lost, it is raised to Orient as above unless Orient
+already. A held or raised task has no terms[] row. Its row carries `probeLine {probe, fork, state (open | landed |
+lost), result? (landed), why? (lost)}`. A grader's `probe` or `probeResult` on a decision is warned and ignored.
 
 The term check (p60-6; readiness-grade.md § Each decision, **Plain words, whether before how.**, the rule's one copy
 here; its readers are schedule § 1.5 step 5 and orient-all § 2 step 6, which reword before anything logs or drops). At
@@ -143,9 +164,12 @@ Holds (readiness-grade.md § Dependencies): each `dependsOn` entry is cut to its
 open scan task or an unreadTasks[] row by slug, case-insensitively; no match is satisfied (an unread note holds: nobody
 can tell whether it landed). A matched d holds a graded task t that is neither
 Orient nor Drop unless d is in flight, or d is graded Ready, is not held itself and is not in a parked project other than t's
-home. The why (HOLD_WHYS): `cycle` when d reaches t through the dependency edges (d == t included), else d's skip
-reason (`hold`, `unhomed`, `unreadable`), `invalid`, `ungraded`, d's grade, `parked`, or `held`. Holds never change a
-rank.
+home. The why (HOLD_WHYS): `probe` when d is the open probe t waits on (The probe: whatever d's grade, in flight or
+unread included; a probe outside t's `depends-on:` is added after its edges, and one inside keeps one row), else
+`cycle` when d reaches t through the dependency edges (d == t included), else d's skip reason (`hold`, `unhomed`,
+`unreadable`), `invalid`, `ungraded`, `held` when d is probe-bound (a task waiting on a probe, or, to a fixpoint, a
+graded task neither Orient nor Drop with an edge to one, so the hold passes down transitively whatever d's grade), d's
+grade, `parked`, or `held`. Holds never change a rank.
 
 The ranking key (readiness-grade.md § The ranking): parked homes last; dueSoon first, the earliest deadline first;
 crowned homes first; leverage, highest first; ES.STANDING_RANK of the home; home name, home note, slug. `rank` counts
@@ -158,10 +182,12 @@ Output, one JSON object (schema 1; --compact for one line):
           unpark, offers, terms, warnings},
   tasks[]     {slug, note, title, home, projects[], standing, grade, agentGrade, raised[] {from, to, why}, shape, repo,
                root, size, agentMinutes, decisions[] {question, recommendation, options[] (the recommendation first),
-               confidence, why, fork?, goal?, stakes[]?} (his only), decidedForYou[] {question, recommendation,
+               confidence, why, fork?, goal?, stakes[]?, probe?, probeResult? (a landed probe's)} (his only),
+               decidedForYou[] {question, recommendation,
                options[], confidence, why, goal?, stakes[]?, owner (priorities | technical)}, decisionMinutes, review {pr, signOff, eyeCheck, minutes}, attentionMinutes,
                leverage, deadline {date, source: due|grader, why} | null, dueSoon, gates[], eyeCheck, why, dependsOn[],
-               blockedBy[] {slug, why}, rank, run, drop? {reason, of, confidence, why} (a Drop's, and a doubted one's)}:
+               blockedBy[] {slug, why}, rank, run, drop? {reason, of, confidence, why} (a Drop's, and a doubted one's),
+               probeFirst? (a kept mark), probeLine? {probe, fork, state, result?, why?} (The probe)}:
                ranked in rank order, then Orient, then Drop;
   runs[]      {id (<home>/<shape>/<root or ->), project, note, shape, root, rolloutRoot, why (repo unknown | no repo
                declared | null), parked, ready[], waiting[], blocked[] (slugs in rank order), agentMinutes,
@@ -172,7 +198,8 @@ Output, one JSON object (schema 1; --compact for one line):
                best of ready and waiting, null when all are blocked)}, by rank (nulls last) then id. Parallel and
                serial tasks other than Orient only, grouped by (home, shape, root); a serial run's root is null;
   decisions[] {slug, home, round (one-call | grill), grade, minutes, cumulativeMinutes, decisions[], blockedBy[]}: the
-               One calls in rank order, then the Grills, parked homes' tasks left out;
+               One calls in rank order, then the Grills, parked homes' tasks and a task waiting on an open probe left
+               out (its probe-bound dependants stay, held `held`);
   orient[]    {project, note, tasks[]}: the Orient tasks by home, by project name, parked homes left out (their work
                waits on the Unpark offer, as in decisions[]); counts.orient counts every Orient task, parked included;
   unpark[]    {project, note, ready, readyTasks[], offer, why, snooze {until, ready} | null, options[] (unpark, snooze,
@@ -251,7 +278,21 @@ CONFIDENCE = ("high", "medium", "low")
 OWNERS = ("yours", "priorities", "technical", "gate")
 # Every `blockedBy` why, each named in readiness-grade.md § Dependencies.
 HOLD_WHYS = ("One call", "Grill", "Orient", "ungraded", "invalid", "hold", "unhomed", "needs you", "unreadable",
-             "parked", "held", "cycle")
+             "parked", "held", "cycle", "probe")
+# Every raised[] why, in the order the steps run (run_record.py keeps a copy; readiness-grade.test.mjs c9 pins the two).
+# Each step writes its why by one of the names below, unpacked from the tuple, so no raise writes a why it lacks.
+RAISE_WHYS = ("rewrite", "decisions", "confidence", "doubt", "probe first")
+RAISE_REWRITE, RAISE_DECISIONS, RAISE_CONFIDENCE, RAISE_DOUBT, PROBE_RAISE = RAISE_WHYS
+# A fork that rests on a probe (p68-1, ADR 0047's 2026-12-16 amendment; the docstring's The probe): the `## Notes` line
+# orient's reshuffle writes on the build it cuts (its UTC stamp, the probe, the fork), the line the probe's own Verify
+# writes, and why a probe the build still names was lost (the build goes to Orient). Its raise's why is PROBE_RAISE.
+PROBE_LINE = re.compile(r"^- (\S+) probe first: \[\[([^\]]+)\]\]; its fork, after it lands: (.+?)\s*$")
+PROBE_RESULT = re.compile(r"^- (\S+) probe result: (.+?)\s*$")
+PROBE_DROPPED = "was dropped before it ran"
+PROBE_NO_RESULT = "left no `probe result:` line"
+PROBE_NO_NOTE = "is no task note"
+PROBE_SELF = "names the task itself"
+PROBE_UNASKED = "has landed, and no grade puts its fork"
 # reconcile-rollout.py's take-out marker (p39-21, ADR 0070 d6), on the scan's task row: `rewrite` is Orient (the raise),
 # any other value `needs you` (skipped).
 TAKEN_OUT_NEXT = "taken_out_next"
@@ -425,6 +466,44 @@ def dropped_on(text):
             if m:
                 hit = m.group(1)
     return hit
+
+
+def probe_line(text):
+    """(stamp, link, fork) of a note's latest `probe first:` line (PROBE_LINE, the one orient's reshuffle writes on a
+    build it cut from its probe) in its `## Notes` section, outside fences and below the frontmatter, or None."""
+    notes, hit = False, None
+    for ln in body_lines(text):
+        if ln.startswith("## "):
+            notes = ln.rstrip() == DROP_NOTES
+        elif notes:
+            m = PROBE_LINE.match(ln)
+            if m:
+                hit = (m.group(1), m.group(2).strip(), m.group(3))
+    return hit
+
+
+def probe_result(text):
+    """The words of a note's latest `probe result:` line (PROBE_RESULT, the one a probe's Verify writes) in its body,
+    outside fences and below the frontmatter, or None."""
+    hit = None
+    for ln in body_lines(text):
+        m = PROBE_RESULT.match(ln)
+        if m:
+            hit = m.group(2)
+    return hit
+
+
+def answered_since(text, date):
+    """True when a `## Decisions (asked ahead <d>)` heading (DROP_HEADING) with d on or after `date` (YYYY-MM-DD) holds a
+    `- … → …` bullet: an answer recorded since a build's `probe first:` line, so its fork was put."""
+    day = None
+    for ln in body_lines(text):
+        if ln.startswith("## "):
+            m = DROP_HEADING.match(ln)
+            day = m.group(1).strip() if m else None
+        elif day is not None and day >= date and ln.startswith("- ") and " → " in ln:
+            return True
+    return False
 
 
 def body_lines(text):
@@ -602,6 +681,8 @@ class Ranker:
         self._test_logins = None
         self._glossary = {}
         self.term_rows = []
+        self.probe_wait = {}  # a cut build -> the open probe it waits on (probes())
+        self.probe_bound = set()  # every graded task held through a probe, transitively (run())
 
     def warn(self, line):
         self.warnings.append(line)
@@ -756,6 +837,9 @@ class Ranker:
                 errs.append('%s: recommendation "%s" is not one of its options' % (at, rec))
         if errs:
             return None, errs
+        for k in ("probe", "probeResult"):  # the docstring's The probe: the note's line is their only source
+            if k in d:
+                warns.append("%s %s: %s is the ranker's, read from the note's `probe first:` line; ignored" % (slug, at, k))
         conf = d.get("confidence")
         level = conf.strip().lower() if isinstance(conf, str) else None
         if level not in CONFIDENCE:
@@ -897,21 +981,34 @@ class Ranker:
 
         final, raised = grade, []
         if taken_mark(self.tasks[slug]) == TAKEN_OUT_REWRITE and final != "Orient":
-            raised.append({"from": final, "to": "Orient", "why": "rewrite"})
+            raised.append({"from": final, "to": "Orient", "why": RAISE_REWRITE})
             final = "Orient"
         implied = GRADES[min(len(decisions), 2)]
         if GRADE_RANK[implied] > GRADE_RANK[final]:
-            raised.append({"from": final, "to": implied, "why": "decisions"})
+            raised.append({"from": final, "to": implied, "why": RAISE_DECISIONS})
             final = implied
         if final != "Orient" and any(d["confidence"] == "low" for d in decisions):
             up = GRADES[GRADE_RANK[final] + 1]
-            raised.append({"from": final, "to": up, "why": "confidence"})
+            raised.append({"from": final, "to": up, "why": RAISE_CONFIDENCE})
             final = up
         out = {"agentGrade": grade, "grade": final, "raised": raised, "shape": shape, "repo": repo, "size": size,
                "decisions": decisions, "decidedForYou": decided, "graderDeadline": deadline,
                "gates": [k for k in GATE_KINDS if k in kinds], "eyeCheck": eye, "why": text(e.get("why"))}
         if drop is not None:
             out["drop"] = drop
+        # The probe (the docstring's paragraph of that name): the grader's mark on an uncut task, kept only where a fork
+        # of his could rest on it; probes() reads the note and raises.
+        probe = e.get("probeFirst")
+        if probe is not None:
+            name = text(probe)
+            if name is None:
+                warns.append("%s: probeFirst %s is not a line naming the probe; ignored" % (slug, shown(probe)))
+            elif grade == "Drop":
+                warns.append("%s: probeFirst is read only on a task with a fork of his; ignored on a Drop" % slug)
+            elif not his and final != "Orient":
+                warns.append("%s: probeFirst on a task with no fork of his; ignored" % slug)
+            else:
+                out["probeFirst"] = name
         if final in DECISION_MINUTES:  # the term check: his decisions as asked, after the backstop, on a valid task
             vocab = words_of(self.tasks[slug].get("title")) | self.glossary(self.home[slug])
             for d in his:
@@ -1087,7 +1184,7 @@ class Ranker:
                 rec = DROP_OPTIONS[0]
             else:
                 continue
-            g["raised"] = g["raised"] + [{"from": "Drop", "to": "One call", "why": "doubt"}]
+            g["raised"] = g["raised"] + [{"from": "Drop", "to": "One call", "why": RAISE_DOUBT}]
             g["grade"] = "One call"
             g["decisions"] = [drop_decision(drop, cause, rec)]
 
@@ -1108,6 +1205,80 @@ class Ranker:
         if gone is not None:
             return "you restored it after its drop on %s" % gone
         return None
+
+    # ---- the probe (p68-1, ADR 0047's 2026-12-16 amendment) ------------------------------------------------------
+
+    def probes(self, graded):
+        """The docstring's The probe, after the doubt: for each graded task but a Drop, its note's `probe first:` line
+        (probe_line) and the grader's `probeFirst`. The line wins: a `probeFirst` beside it is warned and dropped. With no
+        line, a kept `probeFirst` raises the task to Orient (PROBE_RAISE). With one, the probe it names is open (an open
+        scan task or an unread note: the build waits in probe_wait, unless Orient), landed (a task note found by name,
+        not dropped, with a `probe result:` line: each decision of his carries `probe` and `probeResult`), or lost
+        (dropped, no result line, no task note, the task itself, or landed with no decision of his and no answer
+        recorded since the line): Orient. A held or raised task leaves no terms[] row. Its `probeLine` is set."""
+        for slug in sorted(graded):
+            g = graded[slug]
+            if g["agentGrade"] == "Drop":
+                continue
+            note = self.task_note(slug)
+            line = probe_line(note.text) if note is not None else None
+            if line is not None and "probeFirst" in g:
+                self.warn("%s: probeFirst ignored: its note's `probe first:` line names its probe [[%s]] (it is cut)"
+                          % (slug, line[1]))
+                del g["probeFirst"]
+            if line is None:
+                if "probeFirst" in g and g["grade"] != "Orient":
+                    self.raise_probe(slug, g)
+                continue
+            stamp, link, fork = line
+            base = link.split("|")[0].split("#")[0].strip().replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+            base = base[:-3] if base.lower().endswith(".md") else base
+            key = slug_key(link)
+            probe, state, result, why = base, "lost", None, None
+            if key == slug.lower():
+                probe, why = slug, PROBE_SELF
+            elif key in self.lower:
+                probe, state = self.lower[key], "open"
+            else:
+                found = next((rel for rel in self.vault().targets(base) if "task" in self.NA.tags_of(self.vault().note(rel))),
+                             None)
+                if found is None:
+                    why = PROBE_NO_NOTE
+                else:
+                    pn = self.vault().note(found)
+                    probe = os.path.basename(found)[:-3]
+                    result = probe_result(pn.text)
+                    if self.NA.status_of(pn) == DROPPED:
+                        why = PROBE_DROPPED
+                    elif result is None:
+                        why = PROBE_NO_RESULT
+                    elif g["decisions"] or answered_since(note.text, stamp[:10]):
+                        state = "landed"
+                        for d in g["decisions"]:
+                            d["probe"], d["probeResult"] = probe, result
+                    else:
+                        why = PROBE_UNASKED
+            if state == "open" and g["grade"] != "Orient":
+                self.probe_wait[slug] = probe
+                self.term_rows = [r for r in self.term_rows if r["slug"] != slug]
+            elif state == "lost" and g["grade"] != "Orient":
+                self.raise_probe(slug, g)
+            g["probeLine"] = {"probe": probe, "fork": fork, "state": state,
+                              **({"result": result} if state == "landed" else {}), **({"why": why} if why else {})}
+
+    def raise_probe(self, slug, g):
+        """The probe-first raise, the last step: the task to Orient (`why: "probe first"`), its terms[] rows dropped."""
+        g["raised"] = g["raised"] + [{"from": g["grade"], "to": "Orient", "why": PROBE_RAISE}]
+        g["grade"] = "Orient"
+        self.term_rows = [r for r in self.term_rows if r["slug"] != slug]
+
+    def task_note(self, slug):
+        """A graded task's note, read as kept_cause() reads one, or None when it cannot be read."""
+        rel = self.tasks[slug].get("note")
+        if not isinstance(rel, str) or not rel or os.path.isabs(rel) or ".." in rel.split("/"):
+            return None
+        note = self.vault().note(os.path.join(*rel.split("/")))
+        return None if note.error == "unreadable" else note
 
     # ---- figures ---------------------------------------------------------------------------------------------------
 
@@ -1140,6 +1311,7 @@ class Ranker:
             "dependsOn": list(t.get("dependsOn") or []), "blockedBy": [], "rank": None, "run": None,
             "_leverage": agent / max(ATTENTION_FLOOR, attention), "_deadline": deadline[0] if deadline else None,
             "_homeNote": home.get("note") or "", **({"drop": g["drop"]} if "drop" in g else {}),
+            **{k: g[k] for k in ("probeFirst", "probeLine") if k in g},
         }
 
     # ---- holds ---------------------------------------------------------------------------------------------------
@@ -1164,7 +1336,11 @@ class Ranker:
             return [{"slug": slug, "why": "cycle"}]
         visiting.add(slug)
         out = []
-        for d in self.edges.get(slug, []):
+        deps = list(self.edges.get(slug, []))
+        probe = self.probe_wait.get(slug)
+        if probe is not None and probe not in deps:  # a probe the marker names outside `depends-on:` still holds
+            deps.append(probe)
+        for d in deps:
             why = self.hold_why(slug, d, rows, memo, visiting)
             if why:
                 out.append({"slug": d, "why": why})
@@ -1173,6 +1349,8 @@ class Ranker:
         return out
 
     def hold_why(self, t, d, rows, memo, visiting):
+        if self.probe_wait.get(t) == d:  # an open probe holds whatever its grade, in flight or unread included
+            return "probe"
         if self.inflight[d]:
             return None
         if t in self.reach(d):
@@ -1184,6 +1362,8 @@ class Ranker:
         r = rows.get(d)
         if r is None:
             return "ungraded"
+        if d in self.probe_bound:  # held through a probe, whatever its grade: the hold passes down transitively
+            return "held"
         if r["grade"] != "Ready":
             return r["grade"]
         if r["standing"] == "parked" and r["_homeNote"] != rows[t]["_homeNote"]:
@@ -1334,6 +1514,17 @@ class Ranker:
             self.warnings.extend(warns)
             graded[slug] = g
         self.doubt(graded)
+        self.probes(graded)
+        # Probe-bound: each build an open probe holds, and to a fixpoint each graded task, neither Orient nor Drop, with a
+        # dependency edge into the set (hold_why's `held`).
+        bound = set(self.probe_wait)
+        while True:
+            more = {s for s in graded if s not in bound and graded[s]["grade"] not in ("Orient", "Drop")
+                    and any(d in bound for d in self.edges.get(s, []))}
+            if not more:
+                break
+            bound |= more
+        self.probe_bound = bound
         rows = {slug: self.figures(slug, graded[slug]) for slug in sorted(graded)}
         ungraded = [{"slug": s, "home": self.home[s]["name"], "why": "no grade"}
                     for s in sorted(self.home) if s not in rows and s not in self.invalid]
@@ -1360,8 +1551,8 @@ class Ranker:
         runs = self.runs(ranked)
         decisions, total = [], 0
         for rnd, grade in ROUNDS:
-            for r in ranked:
-                if r["grade"] == grade and r["standing"] != "parked":
+            for r in ranked:  # a build an open probe holds is in no round until the probe lands
+                if r["grade"] == grade and r["standing"] != "parked" and r["slug"] not in self.probe_wait:
                     total += r["decisionMinutes"]
                     decisions.append({"slug": r["slug"], "home": r["home"], "round": rnd, "grade": grade,
                                       "minutes": r["decisionMinutes"], "cumulativeMinutes": total,

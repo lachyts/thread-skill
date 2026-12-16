@@ -80,7 +80,7 @@ autonomy over his time, so a recommendation against either carries its reason in
 
 | Kind | Plain words | Goal | Gains and costs | Pick | Note |
 | --- | --- | --- | --- | --- | --- |
-| One call / Grill | the decision's `question` | its `goal` | each option's `stakes` line | recommended first, with its `why` | yes |
+| One call / Grill | the decision's `question`, then, once its build's probe has landed (p68-1), `The probe ([[<probe>]]) found: <result>.` | its `goal` | each option's `stakes` line | recommended first, with its `why` | yes |
 | Ungraded | fixed text | none: nobody could read the task | fixed descriptions | `Leave it out`, with its reason | yes |
 | Sign-off | its gates, verbatim (ADR 0008); ahead of a rollout (schedule § 1.5), the act its grade's kind means, in one line shown with the question, or the month line's figures as `unfinished-rollout.py spend-ahead` builds its question (p60-3) | none | what each answer signs | none: the authorisation is his (ADR 0008) | yes |
 | Unpark | the project's why | its why | each answer described | none: parking is his standing call (ADR 0041) | yes |

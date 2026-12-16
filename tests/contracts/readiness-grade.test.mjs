@@ -1,6 +1,6 @@
 // The Readiness grade's prose contract (p25-2; ADR 0041): skills/_shared/readiness-grade.md is the grading agents'
 // brief and the ranking's prose, skills/_shared/scripts/estate-rank.py does the deterministic half, and CONTEXT.md
-// words the terms. Twelve rules pin them to each other:
+// words the terms. Thirteen rules pin them to each other:
 //   c1  the doc's twelve `##` headings, in order (orient-all's SKILL.md and this test cite them).
 //   c2  the grade names agree three ways: the doc's § The grade bullets, the script's GRADES and the bold names in
 //       CONTEXT.md **Readiness grade**.
@@ -27,9 +27,9 @@
 //   c7  CONTEXT.md has **Ranked slate**, and **Readiness grade** says low confidence raises the grade (no scan-only
 //       first pass).
 //   c8  § Dependencies names every `blockedBy` why the script can emit, its HOLD_WHYS.
-//   c9  the Grade log's enums (p25-4): run_record.py's GRADE_NAMES, GRADE_SHAPES, GRADE_SIZES and GRADE_GATES equal the
-//       script's GRADES, SHAPES, SIZE_MINUTES keys and GATE_KINDS (run_record stays at python 3.8 and loads no sibling,
-//       so it keeps its own copy).
+//   c9  the Grade log's enums (p25-4): run_record.py's GRADE_NAMES, GRADE_SHAPES, GRADE_SIZES, GRADE_GATES and
+//       RAISE_WHYS equal the script's GRADES, SHAPES, SIZE_MINUTES keys, GATE_KINDS and RAISE_WHYS (run_record stays at
+//       python 3.8 and loads no sibling, so it keeps its own copy).
 //   c10 the Drop grade (p50-3, ADR 0077 d4): § The grade's **Drop's evidence.** names the script's DROP_QUESTION, both
 //       DROP_OPTIONS, both DROP_REASONS, the `doubt` raise and the recorded-answer rule; § Output names `drop`.
 //   c11 plain words (p60-6): § Each decision's **Plain words, whether before how.** says a term is said in full the
@@ -38,6 +38,11 @@
 //       script side).
 //   c12 saving research is no fork (p62-3): § The grade says filing research in the vault is never raised for the
 //       save, which is no sign-off, since research saves without his yes (estate ADR 0026).
+//   c13 a fork that rests on a probe (p68-1, ADR 0047's 2026-12-16 amendment): § The grade's **Probe first.** marks
+//       `probeFirst` and keeps the fork's own grade, and names the `probe result:` line; § Each decision's `probeResult`
+//       is never written by the grader; § The raise names `why: "probe first"`; § Dependencies holds on a probe in
+//       flight or unread; § Output carries `probeFirst` and when to leave it off (tests/estate-rank.test.mjs R12 pins
+//       the script side).
 // One pure function, check(files, consts), returns the failing rules; the script's constants come from a python child
 // that loads estate-rank.py, gated_inputs.py and run_record.py by path (importing each runs no sibling and writes no
 // bytecode).
@@ -74,6 +79,7 @@ er, gi = load("thread_estate_rank", sys.argv[1]), load("thread_gated_inputs", sy
 rr = load("thread_run_record", sys.argv[4])
 out = {n: getattr(er, n) for n in json.loads(sys.argv[3])}
 out["runRecord"] = {n: list(getattr(rr, n)) for n in ("GRADE_NAMES", "GRADE_SHAPES", "GRADE_SIZES", "GRADE_GATES")}
+out["raiseWhys"] = {"er": list(er.RAISE_WHYS), "rr": list(rr.RAISE_WHYS)}
 out["HOLD_WHYS"] = er.HOLD_WHYS
 for n in ("DROP_QUESTION", "DROP_OPTIONS", "DROP_REASONS"):
     out[n] = getattr(er, n)
@@ -202,6 +208,10 @@ function check(files, consts) {
     ['GRADE_SIZES', Object.keys(consts.SIZE_MINUTES ?? {})], ['GRADE_GATES', consts.GATE_KINDS]]) {
     if (JSON.stringify(rr[mine]) !== JSON.stringify(theirs)) flag('c9', `run_record ${mine} ${JSON.stringify(rr[mine])} ≠ ${JSON.stringify(theirs)}`)
   }
+  const raise = consts.raiseWhys ?? {}
+  if (!(raise.er ?? []).length || JSON.stringify(raise.rr) !== JSON.stringify(raise.er)) {
+    flag('c9', `run_record RAISE_WHYS ${JSON.stringify(raise.rr)} ≠ ${JSON.stringify(raise.er)}`)
+  }
 
   // c10: the Drop grade's evidence, in the script's words.
   const evidence = slice(sec(doc, 'The grade') ?? '', /^\*\*Drop's evidence\.\*\*/, /^$/)
@@ -217,6 +227,13 @@ function check(files, consts) {
   // c12: saving research is no fork (p62-3, estate ADR 0026).
   need('c12', '§ The grade', grade, ['Saving research is no fork', 'estate ADR 0026', 'never raised for the save',
     'the save is no sign-off'])
+
+  // c13: a fork that rests on a probe is asked once the probe has run (p68-1, ADR 0047's 2026-12-16 amendment).
+  need('c13', '§ The grade', grade, ['**Probe first.**', '`probeFirst`', "keep the fork's own grade", 'probe result:'])
+  need('c13', '§ Each decision', C(sec(doc, 'Each decision')), ['`probeResult`', 'never written by the grader'])
+  need('c13', '§ The raise', C(sec(doc, 'The raise')), ['`why: "probe first"`'])
+  need('c13', '§ Dependencies', C(deps), ['in flight or unread included'])
+  need('c13', '§ Output', sec(doc, 'Output'), ['"probeFirst":', 'Leave `probeFirst` off'])
 
   return { fails: [...fails].sort(), details }
 }
@@ -239,7 +256,7 @@ const only = (files, consts, rules, what) => {
   assert.deepEqual(r.fails, rules, `${what}: ${r.details.join('\n')}`)
 }
 
-test('the doc, the script, CONTEXT.md and ADR 0041 agree (c1-c12)', () => {
+test('the doc, the script, CONTEXT.md and ADR 0041 agree (c1-c13)', () => {
   const r = check(FILES, CONSTS)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
@@ -293,9 +310,11 @@ test('control c8: a hold why the doc no longer names fails c8 alone', () => {
   only(swap(FILES, DOC, '`cycle`', '`loop`'), CONSTS, ['c8'], 'c8')
 })
 
-test('control c9: a grade size run_record knows and the ranker does not, or a gate kind it lacks, fails c9 alone', () => {
+test('control c9: a grade size run_record knows and the ranker does not, or a gate kind or raise why it lacks, fails c9 alone', () => {
   only(FILES, { ...CONSTS, runRecord: { ...CONSTS.runRecord, GRADE_SIZES: ['S', 'M', 'L', 'XL'] } }, ['c9'], 'c9 sizes')
   only(FILES, { ...CONSTS, runRecord: { ...CONSTS.runRecord, GRADE_GATES: ['spend', 'credential'] } }, ['c9'], 'c9 gates')
+  only(FILES, { ...CONSTS, raiseWhys: { ...CONSTS.raiseWhys, rr: CONSTS.raiseWhys.rr.filter((w) => w !== 'probe first') } },
+    ['c9'], 'c9 raise whys')
 })
 
 test('control c10: the recorded-answer rule dropped from the Drop evidence fails c10 alone', () => {
@@ -310,4 +329,10 @@ test('control c11: a term merely explained, a Grill order without the moot rule,
 
 test('control c12: a task raised for saving its research fails c12 alone', () => {
   only(swap(FILES, DOC, 'never raised for the save', 'raised to One call for the save'), CONSTS, ['c12'], 'c12')
+})
+
+test('control c13: a probe-first task graded Orient by hand, or a grader told to write the result, fails c13 alone', () => {
+  only(swap(FILES, DOC, "keep the fork's own grade", 'grade it Orient yourself'), CONSTS, ['c13'], 'c13 grade')
+  only(swap(FILES, DOC, '`probe` and `probeResult`: never written by the grader', '`probe` and `probeResult`: the grader writes them'),
+    CONSTS, ['c13'], 'c13 result')
 })

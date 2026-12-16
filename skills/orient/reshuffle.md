@@ -163,6 +163,17 @@ disposition for each and render the proposal:
   reads (R5.2). A task whose `## Notes` hold R5.2's line `- unspecced: written from an idea's gist` is **unclear** too,
   whatever its body says, at every later reshuffle: R5.2 wrote it from an idea item the grill never specced, and
   removes the line in the save that writes its grilled body.
+- **A task that opens with a probe-first gate** (p68-1, ADR 0047's 2026-12-16 amendment: its note runs a measurement
+  or spike before its build, and the result can change what a fork of his means; schedule's Pre-flight sends it here
+  with the reason `probe first: its fork is asked after the probe`) is cut in two, shown in R4's table as an unbundle.
+  The **probe** is a new task with no fork of his, whose **Verify:** line writes
+  `- <UTC ISO> probe result: <what it found>` under its own `## Notes` before it lands. The **build** is the old note,
+  kept so its dependants keep their links: it gains `depends-on:` the probe and the `## Notes` line
+  `- <UTC ISO> probe first: [[<probe>]]; its fork, after it lands: <fork>`, and its body's words stay, since the
+  scripts read that line, never the prose. A task whose `## Notes` already carry a `probe first:` line is cut, and
+  R2 never cuts it again, whatever its body's gate prose says, unless its `probeLine` is `lost`. A build whose
+  probe left no result to read (estate-rank's `probeLine` is `lost`) is **unclear**: R3 reads what the probe left,
+  then either cuts a fresh probe (its line replacing the old one) or grills the fork with what was found.
 
 ```
 proposed phase | members | rationale (1 line) | proposed order
@@ -245,7 +256,9 @@ Resolving:
   he can overturn any. The reshuffle never invents a phase silently or force-phases a misfit.
 - **(b) per-item speccing** — every unclear item gets its decisions grilled into a real body (goal,
   runnable prompt, verify line, the shape `add-task.md` prescribes). An unbundled task quotes its
-  slice of the brain dump verbatim as **His words**.
+  slice of the brain dump verbatim as **His words**. A build cut from a probe-first gate (R2) is not grilled while
+  its probe is an open task; once the probe has landed its fork is grilled, opening with
+  `The probe ([[<probe>]]) found: <result>.` from the probe's `probe result:` line.
 - **(c) gates ahead** (ADR 0034) — a task the gated-input sweep flags (a hit of schedule § 3.6's
   `gated_inputs.py sweep` that its dismissal rule keeps, every kind read by its name and by the thing itself, p51-3),
   clear item or not:
@@ -400,6 +413,11 @@ signal (a repo, named MCP servers, live branch state), `add-task.md` § Launch c
      take-outs' evidence never enters the body (ADR 0033): the rewrite states the narrower work, not its history.
    - **A take-out he ruled `Run it again`** (R1, **His stop rulings**): `taken_out_next:` is removed, its body,
      `taken_out` and `taken_out_of` unchanged, so it joins the next rollout and a fourth take-out still reaches him.
+   - **A probe-first cut** (R2, p68-1): the probe is written as a new task (above), its **Verify:** line writing its
+     `probe result:` line, and the build keeps its note and slug, gaining `depends-on:` the probe and its
+     `probe first:` line. A re-cut's fresh probe replaces that line in the same save. Once R3 grills the fork, the
+     `probe first:` line is removed in the same save that writes the grilled ruling, so the build is graded as any
+     other task from then on.
    - **What ran** (ADR 0079 decision 5), on each task whose body R5.2 writes (a new, unbundled or decomposed task, or
      one R3 respecced), once its note exists: one `## Notes` line, `- <UTC ISO> orient ran on <model id> at <effort>`,
      this session's own model id as the harness names it and its effort (`$CLAUDE_EFFORT`; ` at <effort>` left off when
