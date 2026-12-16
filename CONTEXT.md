@@ -96,6 +96,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   task note's `## Decided for you (<date>)` section (never `## Decisions`,
   which records his own answers), an ADR's Decided for him (overturnable)
   list, or a report. It settles no gate and signs no gated input (ADR 0054).
+  In a hand Session, one the turn running `next` or close wrote or showed, or
+  that no ended turn has shown, is put to him before any close (ADR 0091).
   _Avoid_: assumption, default.
 - **The Framing** — the shape of every question Lachy owns
   (`skills/_shared/asking.md` § 3): plain words, the goal it ties to, what
@@ -230,7 +232,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   them. A rollout note written and
   waiting with no lead gets its **execute handoff** first, before the move
   (ADR 0072). A task the work waits on that nothing builds gets its start too,
-  a one-task `/thread:schedule`, decided and never asked (ADR 0082).
+  a one-task `/thread:schedule`, decided and never asked (ADR 0082). It never
+  closes past points decided for him that he has not seen: they go to him as
+  one round first, close waits for his next word, the close-first close
+  included, and a draft of his own words stays this session's keep-going step
+  (ADR 0091).
 - **Orient** — the one shaping verb, at project altitude: audits a whole
   project/area (not one thread), then reshuffles it without asking (ADR 0036),
   unless told to steer it as it stands or just look. It schedules parallel-shaped
@@ -337,7 +343,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   ran green; a task short of that is left open and reported, never asked about
   (ADR 0026, amended by ADR 0077). Close also lands
   what it can: it pushes the close-out and queues its merge, and reviews the
-  session's own branch before queuing its merge.
+  session's own branch before queuing its merge. In a hand Session it refuses,
+  writing nothing, while points decided for him are unseen, until a message of
+  his own follows the turn that showed them (ADR 0091).
 - **Landing** — taking a session's committed work all the way to a merged
   default branch and a clean checkout: push, PR, review, fixes, CI retries,
   merge, cleanup. Agents own it end to end and take as long as it needs;
