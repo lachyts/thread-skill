@@ -280,11 +280,12 @@ OWNERS = ("yours", "priorities", "technical", "gate")
 HOLD_WHYS = ("One call", "Grill", "Orient", "ungraded", "invalid", "hold", "unhomed", "needs you", "unreadable",
              "parked", "held", "cycle", "probe")
 # Every raised[] why, in the order the steps run (run_record.py keeps a copy; readiness-grade.test.mjs c9 pins the two).
+# Each step writes its why by one of the names below, unpacked from the tuple, so no raise writes a why it lacks.
 RAISE_WHYS = ("rewrite", "decisions", "confidence", "doubt", "probe first")
-# A fork that rests on a probe (p68-1, ADR 0047's 2026-12-16 amendment; the docstring's The probe): the raise's why, the
-# `## Notes` line orient's reshuffle writes on the build it cuts (its UTC stamp, the probe, the fork), the line the
-# probe's own Verify writes, and why a probe the build still names was lost (the build goes to Orient).
-PROBE_RAISE = "probe first"
+RAISE_REWRITE, RAISE_DECISIONS, RAISE_CONFIDENCE, RAISE_DOUBT, PROBE_RAISE = RAISE_WHYS
+# A fork that rests on a probe (p68-1, ADR 0047's 2026-12-16 amendment; the docstring's The probe): the `## Notes` line
+# orient's reshuffle writes on the build it cuts (its UTC stamp, the probe, the fork), the line the probe's own Verify
+# writes, and why a probe the build still names was lost (the build goes to Orient). Its raise's why is PROBE_RAISE.
 PROBE_LINE = re.compile(r"^- (\S+) probe first: \[\[([^\]]+)\]\]; its fork, after it lands: (.+?)\s*$")
 PROBE_RESULT = re.compile(r"^- (\S+) probe result: (.+?)\s*$")
 PROBE_DROPPED = "was dropped before it ran"
@@ -980,15 +981,15 @@ class Ranker:
 
         final, raised = grade, []
         if taken_mark(self.tasks[slug]) == TAKEN_OUT_REWRITE and final != "Orient":
-            raised.append({"from": final, "to": "Orient", "why": "rewrite"})
+            raised.append({"from": final, "to": "Orient", "why": RAISE_REWRITE})
             final = "Orient"
         implied = GRADES[min(len(decisions), 2)]
         if GRADE_RANK[implied] > GRADE_RANK[final]:
-            raised.append({"from": final, "to": implied, "why": "decisions"})
+            raised.append({"from": final, "to": implied, "why": RAISE_DECISIONS})
             final = implied
         if final != "Orient" and any(d["confidence"] == "low" for d in decisions):
             up = GRADES[GRADE_RANK[final] + 1]
-            raised.append({"from": final, "to": up, "why": "confidence"})
+            raised.append({"from": final, "to": up, "why": RAISE_CONFIDENCE})
             final = up
         out = {"agentGrade": grade, "grade": final, "raised": raised, "shape": shape, "repo": repo, "size": size,
                "decisions": decisions, "decidedForYou": decided, "graderDeadline": deadline,
@@ -1183,7 +1184,7 @@ class Ranker:
                 rec = DROP_OPTIONS[0]
             else:
                 continue
-            g["raised"] = g["raised"] + [{"from": "Drop", "to": "One call", "why": "doubt"}]
+            g["raised"] = g["raised"] + [{"from": "Drop", "to": "One call", "why": RAISE_DOUBT}]
             g["grade"] = "One call"
             g["decisions"] = [drop_decision(drop, cause, rec)]
 

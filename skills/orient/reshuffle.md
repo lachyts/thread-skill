@@ -170,7 +170,8 @@ disposition for each and render the proposal:
   `- <UTC ISO> probe result: <what it found>` under its own `## Notes` before it lands. The **build** is the old note,
   kept so its dependants keep their links: it gains `depends-on:` the probe and the `## Notes` line
   `- <UTC ISO> probe first: [[<probe>]]; its fork, after it lands: <fork>`, and its body's words stay, since the
-  scripts read that line, never the prose. A build whose
+  scripts read that line, never the prose. A task whose `## Notes` already carry a `probe first:` line is cut, and
+  R2 never cuts it again, whatever its body's gate prose says, unless its `probeLine` is `lost`. A build whose
   probe left no result to read (estate-rank's `probeLine` is `lost`) is **unclear**: R3 reads what the probe left,
   then either cuts a fresh probe (its line replacing the old one) or grills the fork with what was found.
 

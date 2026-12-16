@@ -284,7 +284,8 @@ plan --rank R --scan S [--decided SLUG]... [--unparked NOTE]... [--signed SLUG].
   blockedBy (the rank holds that stand, then, for a member the dependencies took, read against the final schedule:
   {slug, why: `dependency not scheduled`} for each needed dependency no entry holds, `dependency dropped` or
   `dependency not found` for each that never lands, or, when none of those is left, {slug, why: `dependency scheduled
-  late`} for each it was held on), probe? (p68-1: the probe it is bound to, probe_bound; a member not decided that is
+  late`} for each it was held on), probe? (p68-1: on a One call or Grill only, the probe it is bound to, probe_bound;
+  a Ready task held on a probe-bound dependency has no question, so it carries none; a member not decided that is
   bound is held, never undecided, since its question waits on the probe)}, undecided[] {slug, run, grade} (a deferred
   one and a probe-bound one left out), waits[] {slug, run,
   grade, why} (by slug: each task an answer deferred, why WAIT_WHY naming the question and his answer), sessionLane[] {slug, home, grade} (small homes
@@ -468,7 +469,8 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
     Drop it leaves as `dropped`; none, or any other answer, leaves as `unrecorded`, UNRECORDED_ANSWER naming
     `Drop this task?` (UNRECORDED_NOTE when the note cannot be read);
   - Orient: out (`orient`, with its `home`), decided or not; its reason PROBE_LOST when its rank row's `probeLine` state
-    is lost (p68-1: its probe was dropped, left no result, or is no task note, so orient puts its fork), else
+    is lost (p68-1: its probe was dropped, left no result, or is no task note, its line names the task itself, or the
+    probe landed and no grade puts the fork, so orient puts its fork), else
     PROBE_FIRST when the row carries `probeFirst` (an uncut task whose fork rests on a probe: orient's reshuffle cuts
     it), else none;
   - waiting (schedule § 3, ADR 0078 d7): a candidate not kept, not Orient and readable, one of whose dependencies (its
@@ -510,15 +512,17 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
   is read apart from the rest: a bullet signs its own kind alone, and its free words are swept for no kind, so an
   `irreversible:` bullet that names a service never clears `credential`. One still in with an open kind leaves as
   `unsigned`, its reason UNSIGNED_GATE naming the open kinds, or UNSIGNED_NOTE, every named kind open, when the note
-  cannot be read (fail closed); an `undecided` one keeps its why. Kept, Orient, waiting, unreadable, ungraded and
-  unrecorded candidates, and every one already out as `dependency`, are never read. Then a candidate still in leaves,
-  to a fixpoint, when a dependency is out (an `unsigned` one included): `dependency`, via the first such dependency.
+  cannot be read (fail closed); an `undecided` one keeps its why. Kept, Orient, waiting, probe, unreadable, ungraded
+  and unrecorded candidates, and every one already out as `dependency`, are never read. Then a candidate still in
+  leaves, to a fixpoint, when a dependency is out (an `unsigned` one included): `dependency`, via the first such
+  dependency.
   The round: one question per AskUserQuestion call, each candidate still out undecided or ungraded after the closure,
   so never an unreadable task nor one already out through an Orient or unreadable dependency, which leaves whatever the
   answer: the One calls in rank order (`[[slug]] <question>`), then each `drop` candidate in --tasks order, kind
   one-call with `drop: true` (a doubt row's rank decision, a Drop row's ER.drop_decision(drop, None, "Drop it")), then
   each Grill's decisions in rank order (`[[slug]] (k/n) <question>`), each text
-  followed by its `goal` when it has one and NOTE_INVITE (framing(), as rounds), then the ungraded in --tasks order
+  followed by PROBE_FOUND when its decision carries a landed probe's `probe` and `probeResult` (p68-1), its `goal`
+  when it has one and NOTE_INVITE (framing(), as rounds), then the ungraded in --tasks order
   (`[[slug]] could not be graded (<reason>): leave it out of this rollout, or queue it as it stands? <NOTE_INVITE>`,
   UNGRADED_OPTIONS, `Leave it out` recommended, its description and UNGRADED_WHY saying why over his autonomy). With
   --ask-gates the gate questions come between the Grills and the ungraded: one per open kind of each candidate with
@@ -1966,9 +1970,10 @@ class Plan:
             out = [{"slug": d, "why": why} for d, why in self.deps(s) if why != DEP_UNSCHEDULED or d not in scheduled]
             return out or [{"slug": d, "why": DEP_LATE} for d in late.get(s) or []]
 
-        def probe_of(s):
-            """{probe: <slug>} for a held task bound to a probe (probe_bound, p68-1), else {}."""
-            probe = probe_bound(self.rows, s)
+        def probe_of(s, t):
+            """{probe: <slug>} for a held One call or Grill bound to a probe (probe_bound, p68-1), else {}: only a
+            question waits on a probe, so a Ready task held on a probe-bound dependency carries none."""
+            probe = probe_bound(self.rows, s) if t.get("grade") in ("One call", "Grill") else None
             return {"probe": probe} if probe else {}
 
         for w in waiting:
@@ -2023,7 +2028,7 @@ class Plan:
             "held": [dict({"slug": s, "run": run_of.get(s), "grade": t.get("grade"),
                            "blockedBy": [{"slug": h.get("slug"), "why": DEP_DROPPED} if h.get("slug") in self.dropped
                                          else h for h in t.get("blockedBy") or [] if not self.clear_one(h)]
-                           + (dep_holds(s) if s in gone else [])}, **probe_of(s)) for s, t in sorted(held.items())],
+                           + (dep_holds(s) if s in gone else [])}, **probe_of(s, t)) for s, t in sorted(held.items())],
             "undecided": [{"slug": s, "run": run_of.get(s), "grade": t.get("grade")}
                           for s, t in sorted(undecided.items()) if s not in self.waits],
             "waits": [{"slug": s, "run": run_of.get(s), "grade": self.rows[s].get("grade"), "why": why}

@@ -588,7 +588,8 @@ One message of statements, no question:
   those left for the next pass: each undecided One call and Grill (`later[]`, `skipped[]`, a card he skipped or left
   unanswered, a Grill stopped part-way or held on an unanswered decision, `plan.undecided[]`) as "waiting on your
   answer, so it reaches the next round"; and each `plan.waits[]` task as "held (<why>): the next round asks it
-  again". A `plan.held[]` or rounds `skipped[]` row that carries `probe` (p68-1: bound to a probe still open) reads
+  again". A `plan.held[]` or rounds `skipped[]` row that carries `probe` (p68-1: a One call or Grill bound to a probe
+  still open; a Ready row held behind one carries none) reads
   "its question waits on the probe [[<probe>]]: the first pass after it lands asks it, with its result", never
   "waiting on your answer";
 - each fork's Pre-flight leavers, listed by the `why` the fork returns, as schedule step 8's left-out block lists

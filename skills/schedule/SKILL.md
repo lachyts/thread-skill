@@ -439,8 +439,10 @@ fork, answered ahead, was overturned by its task's probe and came back to him mi
 - Once the probe has landed with its `probe result:` line, the fork is put in the first Pre-flight that grades the
   build, in **The round.** as any One call or Grill, its question carrying `The probe ([[<probe>]]) found: <result>.`;
   a sign-off its grade names is then put in **A gate the grade names**' shape (ADR 0008).
-- A probe that was dropped, left no result to read, or is no task note sends the build to Orient, its reason `probe
-  first: [[<probe>]] <why>; its fork goes to orient`: orient's reshuffle reads what the probe left.
+- A probe that was dropped, left no result to read, or is no task note, a `probe first:` line that names the build
+  itself, and a probe that has landed while no grade puts the fork (no decision of his on the build, and no answer
+  recorded since the line) send the build to Orient, its reason `probe first: [[<probe>]] <why>; its fork goes to
+  orient`: orient's reshuffle reads what the probe left.
 
 **Grade.** Every command here runs from this run's root, never a prior's: these scripts are unguarded and write no
 rollout note (ADR 0047 § Build rulings).

@@ -83,8 +83,9 @@ task, the question reaches him once with real facts, and nothing stands still mi
 - **Once the probe has landed with a result**, each decision of his on the build carries `probe` and `probeResult`,
   and its question opens with `The probe ([[<probe>]]) found: <result>.` in the first Pre-flight that grades it, or in
   the reshuffle's grill. The grill's save removes the `probe first:` line.
-- **Any other end** (a dropped probe, one with no result line, a link to no task note, or a landed build with no
-  decision of his) sends the build to Orient with the reason `probe first: [[<probe>]] <why>; its fork goes to orient`.
+- **Any other end** (a dropped probe, one with no result line, a link to no task note, a line that links the build
+  itself, or a landed build with no decision of his) sends the build to Orient with the reason `probe first:
+  [[<probe>]] <why>; its fork goes to orient`.
 
 **Accepted residuals.**
 

@@ -274,6 +274,7 @@ function probeCut(reshuffleText) {
   if (!r2.includes('whose **Verify:** line writes `- <UTC ISO> probe result: <what it found>`')) out.push('verify')
   if (!r2.includes('The **build** is the old note, kept so its dependants keep their links') ||
     !r2.includes('`- <UTC ISO> probe first: [[<probe>]]; its fork, after it lands: <fork>`')) out.push('build')
+  if (!/already carry a `probe first:` line is cut, and R2 never cuts it again[^.]*unless its `probeLine` is `lost`/.test(r2)) out.push('once')
   if (!/probe left no result to read[^.]*is \*\*unclear\*\*/.test(r2)) out.push('unclear')
   if (!r3.includes('is not grilled while its probe is an open task') ||
     !r3.includes('`The probe ([[<probe>]]) found: <result>.`')) out.push('grill')
@@ -291,6 +292,7 @@ test('control: each dropped piece of the probe-first cut fails its own key', () 
   assert.deepEqual(probeCut(drop('**A task that opens with a probe-first gate**')), ['cut'])
   assert.deepEqual(probeCut(drop('`- <UTC ISO> probe result: <what it found>`')), ['verify'])
   assert.deepEqual(probeCut(drop('The **build** is the old note')), ['build'])
+  assert.deepEqual(probeCut(drop('R2 never cuts it again')), ['once'])
   assert.deepEqual(probeCut(drop('is **unclear**: R3 reads what the probe left')), ['unclear'])
   assert.deepEqual(probeCut(drop('(R2) is not grilled while')), ['grill'])
   assert.deepEqual(probeCut(drop('is removed in the same save that writes the grilled ruling')), ['removal'])

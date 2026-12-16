@@ -3023,8 +3023,6 @@ test('D31. probe first: the Pre-flight asks nothing of a fork whose probe has no
   const FIRST = 'probe first: its fork is asked after the probe'
   const WAIT = 'probe first: its fork is asked after [[probe]] lands'
   const base = ranks(VQ, 'vq')
-  assert.ok(base.rank.warnings.includes('build: probeFirst ignored: its note\'s `probe first:` line names its probe [[probe]] (it is cut)'),
-    base.rank.warnings.join('\n'))
 
   // Uncut: Orient with its line, unasked, its dependant out with it; graded Orient by the grader, the same line.
   const u = ok(pf(base, 'c133,c133-dep'))
@@ -3067,6 +3065,8 @@ test('D31. probe first: the Pre-flight asks nothing of a fork whose probe has no
   const pl = plan()
   assert.deepEqual([heldOf(pl, 'build').blockedBy, heldOf(pl, 'build').probe], [[{ slug: 'probe', why: 'probe' }], 'probe'])
   assert.deepEqual([heldOf(pl, 'bcall').blockedBy, heldOf(pl, 'bcall').probe], [[{ slug: 'build', why: 'held' }], 'probe'])
+  // A Ready task held behind the build has no question, so it names no probe.
+  assert.deepEqual([heldOf(pl, 'bdep').blockedBy, 'probe' in heldOf(pl, 'bdep')], [[{ slug: 'build', why: 'held' }], false])
   assert.ok(!pl.undecided.some((x) => ['build', 'bcall'].includes(x.slug)), JSON.stringify(pl.undecided))
   assert.deepEqual([heldOf(pl, 'c133-dep').blockedBy, 'probe' in heldOf(pl, 'c133-dep')], [[{ slug: 'c133', why: 'Orient' }], false])
   assert.deepEqual(heldOf(plan(['--decided', 'bcall']), 'bcall').blockedBy, [{ slug: 'build', why: 'held' }])
