@@ -35,9 +35,12 @@ The audit that preceded ADRs 0048 to 0050 found the merge train (ADR 0044) aimed
 **What happened.** Stalls topped the ledger in every reading of the trend, so the Watch this ADR opens on a class that
 tops two readings running reopened at every reading, and its raise (rule proposal `a6eda638`, Reflection
 `r-20261207T004328Z-74a5d4`, confirmed again in `r-20261214T000256Z-e16106`) named no single rule's cost. In the week to
-7 December stalls held 150.655 h, and 85.093 h of it was `hold-away-cap`, 7.508 h `hold-trickle` and much of 21.648 h
-`hold-merge` the two `--gated` rollouts' merge holds: Mac-wide holds by design, never a wait on Lachy and never a
-fault. In the week to 14 December `question` was the largest wait on him, 18.349 h, and nothing said which questions.
+7 December stalls held 150.655 h, and 85.093 h of it was `hold-away-cap`, 7.508 h `hold-trickle` and 21.648 h
+`hold-merge`, every hour of it the merge holds of the two `--gated` rollouts (`narcissus-avp-rollout-2026-12-05`'s
+13.596 h, and `audio-intake-rollout-2026-12-05`'s 8.052 h, its two holds before it went continuous for its remaining
+tasks): holds by design, never a wait on Lachy and never a fault. ledger.py reads that week again under this amendment
+as 36.407 h of stalls and 114.248 h held by design, all three causes moved whole. In the week to 14 December
+`question` was the largest wait on him, 18.349 h, and nothing said which questions.
 
 **Decision.**
 
@@ -51,10 +54,12 @@ fault. In the week to 14 December `question` was the largest wait on him, 18.349
   tight shows as a rising line beside the classes the Watch reads.
 - **Each question's wait is listed.** Every reading's `ledger` block lists each question a rollout stood on: the
   rollout, the task (none for the lead's own wait, with its reason), when it was asked, when it was answered (none while
-  it stands) and its hours inside the window. The list is the reading's, never the persisted line.
-- **A --gated run is read from the record.** The record carries no reason on a merge hold, so ledger.py reads a run as
-  `--gated` when a `hand-over` line says so, or when every task it merged had a merge hold before its merge.
-  `ledger.py`'s header holds the rule and what it cannot see.
+  it stands at the reading's end) and its hours inside the window. The list is the reading's, never the persisted line.
+- **A --gated run's merge hold is read from the record.** The record carries no reason on a merge hold, so ledger.py
+  judges each merge hold on its own, from the record before it: it is by design when no merge landed with no hold
+  before it, or when a `hand-over` line that says `gated: true` came after the last such merge. So a run switched from
+  `--gated` to continuous partway keeps its earlier holds by design. `ledger.py`'s header holds the rule and what it
+  cannot see.
 - **Older lines read as written.** A line written before this amendment carries the six classes, its Away-cap and
   Trickle hours inside stalls; run_record.py still checks it, and the trend reads its held-by-design as 0.
 
@@ -67,6 +72,8 @@ fault. In the week to 14 December `question` was the largest wait on him, 18.349
   really lost, and stalls topped every reading on holds nobody can fix.
 - How does the reading say where the question hours fell? The ledger lists each question's wait every reading, since a
   one-off read of 18 h would be stale by the next.
-- How is a `--gated` run told apart, with no reason on a merge hold? From the record's shape (every merge held first,
-  or a hand-over that says gated), not a new record field: it reads the weeks already written. A repo whose every merge
-  needs a review reads as `--gated` too, and a field on `hold-started` is the fix if that ever misleads a reading.
+- How is a `--gated` run's merge hold told apart, with no reason on it? From the record before each hold (no merge
+  landed unheld before it, or a hand-over that says gated since the last one), not a new record field: it reads the
+  weeks already written, and a run switched to continuous partway keeps the holds it made while gated. A repo whose
+  every merge needs a review reads as `--gated` too, and a field on `hold-started` is the fix if that ever misleads a
+  reading.

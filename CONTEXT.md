@@ -2304,10 +2304,14 @@ through time, from attention to merged PRs. Terms only — no implementation.
   a script across every rollout a weekly reading reads (a serial chain's
   aside: its Legs record no Slots or stops) and trended week on
   week; a class that tops it twice running opens a **Watch** on that class,
-  and a load-topped ledger holds a Parallel ceiling raise (ADR 0051). Waits
-  on Lachy (a gate, a question, a hand-back) are priced as stalls; only his
-  own pause is unranked. A lead that stopped while it held the lane or a
-  Mac-wide hold is a stall too (`lead-absent`), never lane or Trickle time.
+  and a load-topped ledger holds a Parallel ceiling raise (ADR 0051). The
+  holds that are by design (the Away cap, the Trickle and a `--gated` run's
+  merge holds) are `held-by-design`, ranked apart: never the top and never a
+  Watch. Waits on Lachy (a gate, a question, a hand-back) are priced as
+  stalls, and each reading lists every question a rollout stood on, with
+  when it was asked and answered and its hours; only his own pause is
+  unranked. A lead that stopped while it held the lane or a Mac-wide hold is
+  a stall too (`lead-absent`), never lane or held-by-design time.
   Its lines are `time-lost` lines in
   `reflections.jsonl`, written by `reflect.py ledger`. Ranks causes, never
   rollouts. _Avoid_: time budget, cost report.

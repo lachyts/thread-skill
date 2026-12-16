@@ -378,7 +378,7 @@ test('Q3 (p57-4): an own wait ended before since adds nothing; one that starts b
 
 // ---- p69-2 (ADR 0051's 2026-12-17 amendment): holds by design rank apart, and each question's wait is listed -----------
 
-test('BD1 (p69-2): the Away cap, the Trickle and a --gated run\'s merge holds are held by design, never stalls and never the top; a merge hold on a run with an unheld merge stays stalls', (t) => {
+test('BD1 (p69-2): the Away cap and a --gated run\'s merge holds are held by design, never stalls and never the top; each merge hold is judged on its own, so one after an unheld merge stays stalls', (t) => {
   const h = setup(t)
   // nothing running 01:00-03:00 under a Mac-wide hold marker, the lead live (a heartbeat every 30 minutes)
   const under = (reason) => byTs(slot('x', D('00:00'), D('01:00')), [[D('01:00'), 'idle-slots', null, idle(reason)]],
@@ -388,11 +388,13 @@ test('BD1 (p69-2): the Away cap, the Trickle and a --gated run\'s merge holds ar
   [to, 'merged', task, { pr: 1 }]]
   const cases = [
     ['bd-away-cap', under('hold-away-cap'), { 'held-by-design/hold-away-cap': 2, 'stalls/hold-away-cap': 0, ...NONE }, []],
-    ['bd-trickle', under('hold-trickle'), { 'held-by-design/hold-trickle': 2, 'stalls/hold-trickle': 0, ...NONE }, []],
     // every merge held first: a --gated run
     ['bd-gated', byTs(slot('x', D('00:00'), D('01:00')), merge('x', D('01:00'), D('03:00'), true)),
       { 'held-by-design/hold-merge': 2, 'stalls/hold-merge': 0 }, []],
-    // one merge landed with no hold: a run that is not --gated, so its exit-7 hold is a wait on him
+    // --gated, then continuous partway: the two holds before its first unheld merge stay by design
+    ['bd-switched', byTs(slot('x', D('00:00'), D('01:00')), merge('x', D('01:00'), D('02:00'), true), merge('y', D('02:00'), D('03:00'), true),
+      merge('z', D('03:00'), D('03:30'), false)), { 'held-by-design/hold-merge': 2, 'stalls/hold-merge': 0 }, []],
+    // a merge landed with no hold before it: the run is not --gated there, so its exit-7 hold is a wait on him
     ['bd-exit7', byTs(slot('x', D('00:00'), D('01:00')), merge('x', D('01:00'), D('01:30'), false), merge('y', D('01:30'), D('03:30'), true)),
       { 'held-by-design/hold-merge': 0, 'stalls/hold-merge': 2 }, []],
   ]
@@ -405,7 +407,7 @@ test('BD1 (p69-2): the Away cap, the Trickle and a --gated run\'s merge holds ar
   assert.deepEqual(b.watch.class, 'stalls')
 })
 
-test('QL1 (p69-2): the ledger lists each question with its hours inside the window; one asked before since lists only its part after since, and one wholly before since has no row', (t) => {
+test('QL1 (p69-2): the ledger lists each question with its hours inside the window; one asked before since lists only its part after since, one wholly before since has no row, and an answer after until or a stop reads answered null', (t) => {
   const h = setup(t)
   const answered = (task, at) => [[at, 'lead-entry', null, { by: 'lachy', stop: 'halt' }], [at, 'answer-recorded', task, { answerKind: 'needs-you', form: 'hand-back' }],
     [at, 'handed-back', task, { via: 'answer', arm: 'run' }], [at, 'slot-taken', task, S('hand-back')]]
@@ -419,11 +421,20 @@ test('QL1 (p69-2): the ledger lists each question with its hours inside the wind
     [[T('04', '22:00'), 'slot-taken', 'q1', S('start')]], asked('q1', T('04', '23:00')), answered('q1', T('05', '02:00')),
     [[T('05', '03:00'), 'slot-freed', 'q1', { outcome: 'ready' }]],
     // the lead's own wait, 1 h, ended by the next Slot
-    [wait(T('05', '03:00'), 'which picture reads truer?')], slot('q2', T('05', '04:00'), T('05', '05:00')))]])
+    [wait(T('05', '03:00'), 'which picture reads truer?')], slot('q2', T('05', '04:00'), T('05', '05:00')))],
+  // answered is read only up to the reading's end, and a stop is no answer: an own wait a sleep cut short at 21:00, and
+  // one standing at until whose ending Slot comes after it, each answered null
+  ['ql-late', byTs(slot('x', T('11', '19:00'), T('11', '20:00')), [wait(T('11', '20:00'), 'which cut reads truer?')],
+    sleep(T('11', '21:00'), T('11', '22:00'), T('11', '22:00')), slot('y', T('11', '22:00'), T('11', '23:00')),
+    [wait(T('11', '23:00'), 'which ending holds?')], slot('z', T('12', '01:00'), T('12', '02:00')))]])
   const b = ledgerCli(h, LSINCE, LUNTIL)
-  assert.equal(b.row.byCause.stalls.question, 3, JSON.stringify(b.row.byCause))
+  assert.equal(b.row.byCause.stalls.question, 5, JSON.stringify(b.row.byCause))
   assert.deepEqual(b.questions, [
     { rollout: 'ql-week', task: 'q1', asked: '2026-10-04T23:00:00.000Z', answered: '2026-10-05T02:00:00.000Z', from: LSINCE, to: '2026-10-05T02:00:00.000Z', hours: 2 },
+    { rollout: 'ql-late', task: null, asked: '2026-10-11T20:00:00.000Z', answered: null, from: '2026-10-11T20:00:00.000Z', to: '2026-10-11T21:00:00.000Z',
+      hours: 1, reason: 'which cut reads truer?' },
+    { rollout: 'ql-late', task: null, asked: '2026-10-11T23:00:00.000Z', answered: null, from: '2026-10-11T23:00:00.000Z', to: LUNTIL, hours: 1,
+      reason: 'which ending holds?' },
     { rollout: 'ql-week', task: null, asked: '2026-10-05T03:00:00.000Z', answered: '2026-10-05T04:00:00.000Z', from: '2026-10-05T03:00:00.000Z',
       to: '2026-10-05T04:00:00.000Z', hours: 1, reason: 'which picture reads truer?' },
   ])

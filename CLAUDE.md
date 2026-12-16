@@ -70,9 +70,10 @@ check, is another thing).
      its own [until - `TOUCH_DAYS`, until];
    - the Monthly audit (ledger.py) reads its month;
    - the Time-lost ledger (ledger.py) bounds a stop span and an absent lead's silence from the whole record, lines
-     after until included, and prices only their part inside [since, until]; it reads whether a run is --gated from the
-     whole record, as an attribute (p69-2), and each of its questions lists only its priced part inside [since, until],
-     its asked and answered read from the whole record as attributes;
+     after until included, and prices only their part inside [since, until]; it reads whether a merge hold is a --gated
+     run's from the record's lines at or before the hold, as an attribute (p69-2), and each of its questions lists only
+     its priced part inside [since, until], its asked an attribute that may fall before since and its answered read only
+     up to until, null when the answer came later;
    - the master-runs reading (reflect.py's masterRuns) places each line by its `at`, never its ts; a green line's
      trailMinutes is computed at its write and reaches back to its streak's first push, before since;
    - the Slow tier return (reflect.py's slowTier) places each break by its `at` in [until - 28 days, until], wider than

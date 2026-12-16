@@ -82,12 +82,16 @@ The model. The ledger prices the hours each cause class cost, ranked by cause, n
 - Precedence for rollout hours, first match: stops (a mac-sleep owns its overlap with another stop); the sign-off pause;
   the holds (git-env, then merge, then race); the lane and the not-running remainder's labels, each less the absent
   lead's silences where it prices them (the lane, and a stretch a Mac-wide hold marker labels).
-- A --gated run (p69-2, gated_run()): read from the whole record as an attribute of the rollout, never a row, since the
-  record carries no reason on a merge hold. A record reads --gated when a `hand-over` line says `gated: true`, or when
-  it holds a merge hold and every task a `merged` line names had a merge hold opened at or before it (a --gated run holds
-  every merge). What it cannot see: a run whose every merge met merge-task's exit 7 (`review required:`, a repo that
-  requires a review) reads --gated, and so does one exit-7 hold before the run's first merge; a --gated run with one
-  merge its lead landed with no hold reads as no --gated run.
+- A --gated run's merge hold (p69-2, gated_marks() and by_design_hold()): the record carries no reason on a merge
+  hold, so each one (a paired hold by its start, a hold-merge marker's stretch no hold pairs by the stretch's start) is
+  judged on its own, from the record's lines at or before it, as an attribute, never a row. Two kinds of line mark the
+  run: a bare `merged` line (its task had no merge hold opened at or before it, a merge a --gated run never makes) and
+  a `hand-over` line that says `gated: true`. A merge hold is a --gated run's when the latest mark at or before its
+  start is such a hand-over, or no mark is. So a run switched from --gated to continuous partway keeps
+  the holds before its first bare merge by design, and a hold after it is stalls. What it cannot see: an exit-7 hold
+  (merge-task's `review required:`, a repo that requires a review) with no bare merge before it reads by design, so
+  every hold of a run whose every merge met one does; a --gated run whose lead landed one merge with no hold reads
+  its later holds as stalls, until a gated hand-over.
 
 The classes are ADR 0051's six and p69-2's held-by-design (run_record.py's TIME_LOST_CLASSES and per-class
 TIME_LOST_CAUSES, the schema's one copy), keyed by the record's own values where one fits:
@@ -100,8 +104,8 @@ TIME_LOST_CAUSES, the schema's one copy), keyed by the record's own values where
     `awaiting sign-off:` to gate (a fallback: the driver writes no stop while the sign-off pause stands); any other reason
     (an engine or settings halt, an older snapshot's wording) stays halt;
   - the sign-off pause, less stops: gate;
-  - the holds hold-git-env, hold-merge (on a run that is not --gated) and hold-race, paired by Score.pair, priced in full
-    (Slots running or not: they hold the lane), less stops and pauses;
+  - the holds hold-git-env, hold-merge (a merge hold that is no --gated run's, above) and hold-race, paired by
+    Score.pair, priced in full (Slots running or not: they hold the lane), less stops and pauses;
   - the not-running remainder: the live span less running time, the lane holdings, stops, pauses and holds, labelled,
     first match, by score.py's lead-absent and never-finished gaps, then the completion suites' carve (above), then the
     release step's (ADR 0089: each `release` line's [startedAt, ts] there is other/release; window: only its part inside
@@ -112,8 +116,8 @@ TIME_LOST_CAUSES, the schema's one copy), keyed by the record's own values where
     the whole record, as a stop span's do, and only its part inside the live span is priced), then by the idle-slots
     markers on score.py's rule (the
     first marker in a stretch labels it from its start; a change of reason splits it), a stretch a Mac-wide hold marker
-    (ABSENT_MARKERS) labels less the absent lead's silences, which are stalls/lead-absent: a hold-merge (on a run that
-    is not --gated), hold-git-env or hold-race marker no hold pairs is stalls; hold-trickle and hold-away-cap are
+    (ABSENT_MARKERS) labels less the absent lead's silences, which are stalls/lead-absent: a hold-merge (no --gated
+    run's, above), hold-git-env or hold-race marker no hold pairs is stalls; hold-trickle and hold-away-cap are
     held-by-design (below); awaiting-hand-back is classed by the
     wait's mover; hold-heat is load; hold-quota (p36-7, the quota hold) is quota-bound; the rest are `other`; no marker at all is stalls/unexplained: a live rollout with
     nothing running and no recorded cause, the audit's first lead; an own wait a `lead-wait` records is stalls/question,
@@ -158,8 +162,9 @@ TIME_LOST_CAUSES, the schema's one copy), keyed by the record's own values where
   and it holds rollout hours only when nothing else can run, which is exactly when its halt or wait is stalls/question.
 - held-by-design (p69-2, ADR 0051's 2026-12-17 amendment): the Mac-wide holds that are by design, never a wait on Lachy
   and never a fault: not-running stretches labelled hold-away-cap or hold-trickle (BY_DESIGN_MARKERS), less the absent
-  lead's silences (stalls/lead-absent, as before); and on a --gated run (above) its merge holds, paired or a hold-merge
-  marker no hold pairs, priced as stalls' hold-merge would be (hold-merge: his own run rule holds each merge). It ranks
+  lead's silences (stalls/lead-absent, as before); and a --gated run's merge holds (above, each judged on its own),
+  paired or a hold-merge marker no hold pairs, priced as stalls' hold-merge would be (hold-merge: his own run rule
+  holds each merge; a stalls merge hold is priced first, and a by-design one only where none already is). It ranks
   apart (below), so stalls holds the waits on him (gate, question, hand-back) and the faults (dead-lead, watchdog,
   mac-sleep, halt and the rest). A line from before p69-2 carries the six classes alone, its away-cap and Trickle
   hours inside stalls, and the trend reads its held-by-design as 0.
@@ -190,22 +195,25 @@ top). An audit line's rank follows the same rule.
 
 The questions (p69-2). Each question a rollout stood on, one row per (rollout, task, asked), from every stalls/question
 interval the model prices: a wait whose set-aside its mover or its still-waiting reasonClass reads as a question (task
-that set-aside's, asked its ts, answered its first mover's ts, null while it stands) and the lead's own wait (task
-null, asked its lead-wait's ts, answered the line or stop that ended it, null while it stands, its reason folded to 80
-characters). Window: a row's asked and answered are attributes read from the whole record, as a stop span's bounds
-are; its hours, from and to are only its priced part inside the live span (so a question asked before since lists only
-its hours after since, and one priced wholly outside [since, until] has no row).
+that set-aside's, asked its ts, answered its first mover's ts) and the lead's own wait (task null, asked its
+lead-wait's ts, answered the lead-wait or RR.LEAD_WAIT_ENDS line that ended it, its reason folded to 80 characters).
+Window: a row's asked is an attribute read from the record before its priced part, so it may fall before since; its
+answered is read only up to the reading's end (until on a live rollout, else the earlier of until and its last line),
+both kinds alike: an answer written after that end reads null, as a question still standing does. An own wait a stop
+span cut short reads answered null too: a crash or a sleep is no answer. Its hours, from and to are only its priced
+part inside the live span (so a question asked before since lists only its hours after since, and one priced wholly
+outside [since, until] has no row).
 
 The block (rows()): row (the `time-lost` record line `ledger` writes: hours per class, top, byCause, rollouts (at most 8
 [slug, hours] per class), other, events, streak, month), ranking (above), questions (above: {rollout, task, asked,
-answered, from, to, hours, reason?}, by hours, the largest first; never on the line), previous and delta (against the latest earlier record line only,
-week against week), weeks (up to 8 of the latest record and audit lines, oldest first, this row last: {source,
-reflection, since, until, hours, top} for a record line, {..., rank, recorded, missed} for an audit line, missed per
-class found / (found + recorded)), streak, watch (the preview: class, id, rule, shape, rollouts, sighted), baseline
-(BASELINE) and flags. Audit lines never move the top, the streak, the Watch or tune.py's load hold: those read
-`source: record` lines only, since an audit's window spans weeks and its hours come from intervals the model reconciled
-from evidence, while the Watch and the hold rest on hours a script sums from the record (ADR 0051 d1). What only the
-audit sees reaches Lachy through its row in weeks, its gap line and the task a yes files.
+answered, from, to, hours, reason?}, by hours, the largest first; never on the line), previous and delta (against the
+latest earlier record line only, week against week), weeks (up to 8 of the latest record and audit lines, oldest first,
+this row last: {source, reflection, since, until, hours, top} for a record line, {..., rank, recorded, missed} for an
+audit line, missed per class found / (found + recorded)), streak, watch (the preview: class, id, rule, shape, rollouts,
+sighted), baseline (BASELINE) and flags. Audit lines never move the top, the streak, the Watch or tune.py's load hold:
+those read `source: record` lines only, since an audit's window spans weeks and its hours come from intervals the model
+reconciled from evidence, while the Watch and the hold rest on hours a script sums from the record (ADR 0051 d1). What
+only the audit sees reaches Lachy through its row in weeks, its gap line and the task a yes files.
 
 The Watch (sighted()): a class sighted tops this record row and either topped the previous record row too or already has
 a `watch` line for its id; reflect.py `ledger` then writes one watch line, rule WATCH_RULE, shape `<words> tops the
@@ -288,7 +296,8 @@ HALT_WAITS = (("nothing can start:", None), ("RACE undecided:", "hold-race"), ("
 # The idle-slots reasons a not-running stretch takes as a stall (a hold marker no hold-started pairs included).
 STALL_MARKERS = ("hold-merge", "hold-git-env", "hold-race")
 # p69-2 (ADR 0051's 2026-12-17 amendment): the class of the Mac-wide holds that are by design, apart from stalls, never
-# the top and never a Watch; the idle-slots reasons it always takes, and the one it takes on a --gated run (gated_run()).
+# the top and never a Watch; the idle-slots reasons it always takes (hold-merge it takes only as a --gated run's merge
+# hold, by_design_hold()).
 BY_DESIGN = "held-by-design"
 BY_DESIGN_MARKERS = ("hold-trickle", "hold-away-cap")
 RANKED = tuple(c for c in RR.TIME_LOST_CLASSES if c != BY_DESIGN)
@@ -694,12 +703,14 @@ def not_live(lines, hi):
 
 
 def own_waits(lines, hi):
-    """p57-4: the lead's own waits its `lead-wait` lines record, [(a, b, reason, ended)] in start order, over the whole
-    record and to hi (the module docstring's rule). Each lead-wait whose reason is non-empty and no engine wait opens one
-    at its ts (RR.engine_wait is read again here, though the hook writes no engine wait, so a line written before a
-    prefix joined WAIT_REASONS re-reads right); a later line of the same reason while it stands is the same wait. It
-    ends at the first later lead-wait of another reason or none (the closing form), RR.LEAD_WAIT_ENDS line, or stop span
-    start at or after it (stop_spans), else at hi, where `ended` is False (p69-2: a question still standing)."""
+    """p57-4: the lead's own waits its `lead-wait` lines record, [(a, b, reason, answered)] in start order, over the
+    whole record and to hi (the module docstring's rule). Each lead-wait whose reason is non-empty and no engine wait
+    opens one at its ts (RR.engine_wait is read again here, though the hook writes no engine wait, so a line written
+    before a prefix joined WAIT_REASONS re-reads right); a later line of the same reason while it stands is the same
+    wait. It ends at the first later lead-wait of another reason or none (the closing form), RR.LEAD_WAIT_ENDS line, or
+    stop span start at or after it (stop_spans), else at hi. answered (p69-2, a question's row: the module docstring's
+    "The questions") is the ts of the line that ended it when that line is at or before hi, else None: a wait standing
+    at hi, one ended after it, or one a stop span cut short (a crash or a sleep is no answer)."""
     starts = [x["start"] for x in stop_spans(lines, hi)]
     out = []
     for i, (t, _n, d) in enumerate(lines):
@@ -708,37 +719,48 @@ def own_waits(lines, hi):
         reason = d["reason"].strip() if isinstance(d.get("reason"), str) else ""
         if not reason or RR.engine_wait(reason) or (out and out[-1][2] == reason and out[-1][0] <= t < out[-1][1]):
             continue
-        end, ended = hi, False
+        end, answered = hi, None
         for t2, _n2, d2 in lines[i + 1:]:
             kind = d2.get("kind")
             r2 = d2.get("reason")
             other = kind == "lead-wait" and (r2.strip() if isinstance(r2, str) else "") != reason
             if kind in RR.LEAD_WAIT_ENDS or other:
-                end, ended = t2, True
+                end, answered = t2, (t2 if t2 <= hi else None)
                 break
-        cut = [x for x in starts if x >= t and x < end]
+        cut = [x for x in starts if t <= x <= end]   # a stop at the ending line's own ts (a `stopped` line) cuts it too
         if cut:
-            end, ended = min(cut), True
+            end, answered = min(cut), None
         if end > t:
-            out.append((t, end, reason, ended))
+            out.append((t, end, reason, answered))
     return out
 
 
-def gated_run(lines):
-    """p69-2: whether a record reads as a `--gated` run's, from the whole record (an attribute of the rollout, never a
-    row): a `hand-over` line says `gated: true`, or it holds a merge hold and every `merged` line's task had a merge hold
-    opened at or before it (a --gated run holds every merge; a merge with no hold before it is a run that is not)."""
-    held, merged_bare, any_hold = set(), False, False
-    for _t, _n, d in lines:
+def gated_marks(lines):
+    """p69-2: the record's marks of a --gated run (the module docstring's rule), [(ms, gated)] in time order: (t, True)
+    at each `hand-over` line that says `gated: true`, and (t, False) at each bare `merged` line, one whose task had no
+    merge hold opened at or before it (a merge a --gated run never makes)."""
+    held, out = set(), []
+    for t, _n, d in lines:
         kind = d.get("kind")
         if kind == "hand-over" and d.get("gated") is True:
-            return True
-        if kind == "hold-started" and d.get("hold") == "merge":
+            out.append((t, True))
+        elif kind == "hold-started" and d.get("hold") == "merge":
             held.add(d.get("task"))
-            any_hold = True
         elif kind == "merged" and d.get("task") not in held:
-            merged_bare = True
-    return any_hold and not merged_bare
+            out.append((t, False))
+    return out
+
+
+def by_design_hold(marks, t):
+    """p69-2: whether a merge hold opened at t (ms) is a --gated run's, held by design: the latest of gated_marks()'s
+    `marks` at or before t is a gated hand-over, or none is (no bare merge came before it). An attribute of each hold,
+    never of the run: a run switched to continuous partway keeps the holds before its first bare merge."""
+    gated = True
+    for t2, g in marks:
+        if t2 > t:
+            break
+        gated = g
+    return gated
 
 
 # ---- one rollout ---------------------------------------------------------------------------------------------------
@@ -868,15 +890,22 @@ def measure(slug, lines, since, until, is_live):
         m.add(cls, cause, iv)
         taken += iv
     taken = union(taken)
-    # 2. the sign-off pause; 3. the holds (p69-2: a --gated run's merge holds are by design)
+    # 2. the sign-off pause; 3. the holds (p69-2: a --gated run's merge holds are by design, each judged on its own,
+    # a stalls one priced first)
     gate = subtract(signoff, taken)
     m.add("stalls", "gate", gate)
     taken = union(taken + gate)
-    gated = gated_run(lines)
+    marks = gated_marks(lines)
     for hold in ("git-env", "merge", "race"):
-        iv = subtract(clean([(h["start"], h["end"]) for h in sc.holds if h["hold"] == hold]), taken)
-        m.add(BY_DESIGN if hold == "merge" and gated else "stalls", "hold-" + hold, iv)
-        taken = union(taken + iv)
+        split = {"stalls": [], BY_DESIGN: []}
+        for h in sc.holds:
+            if h["hold"] == hold:
+                split[BY_DESIGN if hold == "merge" and by_design_hold(marks, h["start"]) else "stalls"].append(
+                    (h["start"], h["end"]))
+        for cls in ("stalls", BY_DESIGN):
+            iv = subtract(clean(split[cls]), taken)
+            m.add(cls, "hold-" + hold, iv)
+            taken = union(taken + iv)
     # the suites: rework, then load
     suites = pair_suites(lines)
     rework = []
@@ -948,11 +977,11 @@ def measure(slug, lines, since, until, is_live):
             rest = subtract(rest, run)
     # p57-4: the lead's own waits a lead-wait records, over the whole record: their part of the remainder is
     # stalls/question, flagged with the reason, before any marker labels it
-    for a, b, reason, ended in own_waits(lines, hi):
+    for a, b, reason, answered in own_waits(lines, hi):
         iv = intersect(rest, [(a, b)])
         if iv:
             m.add("stalls", "question", iv)
-            m.question((None, a, b if ended else None), iv, fold(reason, 80))
+            m.question((None, a, answered), iv, fold(reason, 80))
             m.flag("the lead's own wait at %s (%s): stalls/question" % (fmt(a), fold(reason, 80)))
             rest = subtract(rest, iv)
     markers = sorted(sc.markers, key=lambda x: x[0])
@@ -969,7 +998,7 @@ def measure(slug, lines, since, until, is_live):
             mark(reason, x, y)
 
     def mark(reason, a, b):
-        if reason in BY_DESIGN_MARKERS or (reason == "hold-merge" and gated):
+        if reason in BY_DESIGN_MARKERS or (reason == "hold-merge" and by_design_hold(marks, a)):
             m.add(BY_DESIGN, reason, [(a, b)])
         elif reason in STALL_MARKERS:
             m.add("stalls", reason, [(a, b)])

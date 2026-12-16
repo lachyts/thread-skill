@@ -507,10 +507,10 @@ reshuffle's R5.2 use the same words):
 
 - **The mark.** Read as a list (a scalar is a one-item list); the task is marked when any item cites. Anything else is
   refused, its why the first that applies: `empty`, `a flag (<v>), not a citation`, `time-lost <x>: a tl- id (a
-  Time-lost ledger line's)`, `<c> is none of stalls, quota-bound, load, lane-bound, rework, plan-rejected, held-by-design`, `no
-  citation (an ADR decision or prose is no evidence)`. A refused mark makes an ordinary task: held like any other,
-  never stopped, never asked about, its note never edited. A combined note is read per unit: a unit is marked when its
-  own key cites or a task folded into it (`merged_into:`) carries one that does.
+  Time-lost ledger line's)`, `<c> is none of stalls, quota-bound, load, lane-bound, rework, plan-rejected,
+  held-by-design`, `no citation (an ADR decision or prose is no evidence)`. A refused mark makes an ordinary task: held
+  like any other, never stopped, never asked about, its note never edited. A combined note is read per unit: a unit is
+  marked when its own key cites or a task folded into it (`merged_into:`) carries one that does.
 - **The release.** A phase's members are its tasks named with its literal prefix `<slug>-p<N>-` and a task number that
   starts with digits (`2`, and `2b` too), at any status but `dropped` (a unit a member folds into is a member too). A
   phase is a Speed fix phase while any member is marked. Its release is its last task, unless the phase names another

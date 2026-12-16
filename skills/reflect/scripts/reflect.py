@@ -238,7 +238,8 @@ parallel with no note). For each:
   rollout note is not archived and its status none of ledger.py's CLOSED, and left out (flagged) while that note, archived
   or not, reads `shape: serial` (a chain's Legs record no Slots or stops): row (the `time-lost` record line `ledger`
   writes), ranking, questions (p69-2: each question a rollout stood on, its hours inside the window), previous, delta,
-  weeks, streak, watch (the preview), baseline, holds (knobs' held items the load hold held), flags, and audit {due, month, since, until, recorded, sessions, intervalsFile}: recorded is the record's hours
+  weeks, streak, watch (the preview), baseline, holds (knobs' held items the load hold held), flags, and audit {due,
+  month, since, until, recorded, sessions, intervalsFile}: recorded is the record's hours
   over the audit window, sessions the lead sessions its lead-entry lines name ({session, rollouts, first, last}), and
   intervalsFile <dir of F>/ledger-intervals.json, every priced interval in the audit window and the audit's leads (the
   unexplained, lead-absent and pause stretches); the three are null unless the audit is due.
@@ -487,8 +488,9 @@ same way, its first and last the lines' `at`), `slowTier.breaks` (each row's at 
 declared wider window, printed with that lower bound), `smokeEscapes.escapes` (each row's at in [since, until]),
 `suite.local` and `suite.ci` (a group is one row, the same way),
 `suite.retired` (each item's date by date_in()), `gateMisses.items` (each item's at), `ledger.questions` (p69-2: a
-question is one row, its priced part's from and to both in [since, until]; its asked and answered are attributes read
-from the whole record, ledger.py's docstring), and the arms' rows, each by its
+question is one row, its priced part's from and to both in [since, until]; its asked is an attribute that may fall
+before since, and its answered is read only up to until, null when the answer came later, ledger.py's docstring), and
+the arms' rows, each by its
 own unit (arms.py's docstring): `arms.tasks` (landedAt), `arms.calls` (startTime), `arms.reviews`, `arms.planTasks`
 and `arms.rejections` (at), and `arms.escapes` (at, with inWindow true, as a friction escape is). span calls score.py
 with no --since, so a score's
