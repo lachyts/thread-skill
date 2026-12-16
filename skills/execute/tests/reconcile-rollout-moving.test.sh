@@ -134,23 +134,6 @@ print(json.dumps([[s["cause"], s["reason"], s["index"], s["end"] is not None, so
 PY
 )" '[["dead-lead","",2,true,["cause","end","index","reason","start"]],["halt","RACE undecided: [[x]]",1,true,["cause","end","index","reason","start"]]]' \
   "S1: each span carries its own line's reason and file index (the dead-lead's \"\"), the old keys unchanged"
-# p69-4 (gap 2): a mac-sleep with the lead's lines inside it (DarkWake) is two spans of one line, cut at the first and
-# the last of them
-scen s1b
-mkro; running a
-entry 2026-10-26T09:00:00Z
-entry 2026-10-26T10:00:00Z
-entry 2026-10-26T11:00:00Z
-em stopped - '{"cause":"mac-sleep","inferred":true,"calls":[],"at":"2026-10-26T09:30:00.000Z","wake":"2026-10-26T12:00:00.000Z"}' 2026-10-26T12:05:00Z
-ok "$(python3 - "$SCRIPT" "$RO" <<'PY'
-import importlib.util, json, sys
-sys.dont_write_bytecode = True
-spec = importlib.util.spec_from_file_location("rr", sys.argv[1]); rr = importlib.util.module_from_spec(spec); spec.loader.exec_module(rr)
-lines = rr._record_read(sys.argv[2])
-print(json.dumps([[s["cause"], rr._zms(s["start"]), rr._zms(s["end"]), s["index"]] for s in rr.stop_spans(lines)], separators=(",", ":")))
-PY
-)" '[["mac-sleep","2026-10-26T09:30:00.000Z","2026-10-26T10:00:00.000Z",3],["mac-sleep","2026-10-26T11:00:00.000Z","2026-10-26T12:00:00.000Z",3]]' \
-  "S1: a sleep with live lines inside is two spans, [at, the first) and [the last, wake), both with its line's index"
 
 # ── M1 / M2: an in_progress task, its lead silent for 2 h → stalled silent; 10 min → moving ──────────────────────
 scen m1

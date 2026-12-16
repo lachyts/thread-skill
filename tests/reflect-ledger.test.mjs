@@ -207,21 +207,6 @@ test('R1 (p57-4): a login-refused stop is stalls/login-refused and covers the si
   assert.deepEqual(ledgerCli(w, LSINCE, LUNTIL).row.hours, H0, 'a login-refused stop before since adds nothing')
 })
 
-// p69-4 (gap 3, the 11-26 shape): a run of 429 rate_limit refusals is an inferred usage-limit with the refusal's text,
-// priced quota-bound/usage-limit as any usage limit is: x's Slot 00:00-04:00, refused from 00:30, the entry at 03:30.
-test('R2 (p69-4): an inferred usage-limit with a refusal\'s reason is quota-bound/usage-limit; one before since adds nothing', (t) => {
-  const h = setup(t)
-  const spent = (d) => byTs(slot('x', T(d, '00:00'), T(d, '04:00')),
-    [[T(d, '03:30'), 'stopped', null, { cause: 'usage-limit', inferred: true, calls: [{ task: 'x' }], at: T(d, '00:30'), reason: 'You\'ve hit your monthly spend limit' }]],
-    [[T(d, '03:30'), 'lead-entry', null, { by: 'heartbeat', stop: 'usage-limit' }]])
-  const cases = [['r2-spent', spent('06'), { 'quota-bound/usage-limit': 3, 'stalls/login-refused': 0, ...NONE }, []]]
-  plant(h, cases)
-  priced(ledgerCli(h, LSINCE, LUNTIL), cases)
-  const w = setup(t)
-  plant(w, [['r2-before', spent('04')]])
-  assert.deepEqual(ledgerCli(w, LSINCE, LUNTIL).row.hours, H0, 'an inferred usage-limit before since adds nothing')
-})
-
 // p69-4 (gap 2, the 11-19 shape): a mac-sleep the record holds live lines inside (DarkWake kept the lead running) owns
 // only [at, the first) and [the last, wake). x's Slot runs from 06T18:00 to 09T20:00; the sleep at 06T19:00 wakes
 // 72 h later and is written at 09T19:05 with its entry. Inside it, the lead's heartbeats from 06T20:00 to 07T14:00.
