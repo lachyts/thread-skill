@@ -3513,9 +3513,9 @@ def lead_rows(rr, notes, warns):
 # a later S4 re-run the rest): a sign-in's, or an unsigned gate's (gated_inputs.py's gate_line, p56-3). serial-chains.py
 # copies it, since it reads the gate lines back (tests/unfinished-rollout.test.sh NY9 holds the two equal).
 LEFT_OUT_SECTION = "## Left out at schedule"
-# serial-chains.py's remedy for a row that names two checkouts (p67-1), copied (tests/serial-chains.test.sh P15 holds
-# the two equal), and the dependant's form of that line: `<slug>: depends on [[<via>]][, …], left out: cut [[<row>]]
-# <SPLIT_MARK>, then /thread:orient --steer`.
+# serial-chains.py's remedy for a row that names two checkouts (p67-1), copied (tests/serial-chains.test.sh P15's
+# needs-you check reads serial-chains.py's real line through it, so it fails when they differ), and the dependant's form
+# of that line: `<slug>: depends on [[<via>]][, …], left out: cut [[<row>]] <SPLIT_MARK>, then /thread:orient --steer`.
 SPLIT_MARK = "one task per checkout at the next reshuffle"
 SPLIT_DEPENDANT_RE = re.compile(r"\bleft out: cut \[\[(?P<row>[^\]]+)\]\] " + re.escape(SPLIT_MARK))
 # A Felt check's act (p52-2, ADR 0081 d3): the verb is guard-exempt, so any root at p52-2 or later records it.

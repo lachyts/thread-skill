@@ -1371,13 +1371,16 @@ the surface grammar). Nor does it claim a `## Launch` path that is `/` or the ho
 checkout, and its review cannot leave the Session's cwd, so a row commits only to the checkout it launches from (ADR
 0074 d3): the checkouts it commits to are those of its `repo:` surfaces, declared, derived or added. What names a
 checkout is a where-label value, a `## Launch` path that is a checkout's toplevel, or a checkout it commits to; an
-`--add-dir`, a `cd`, its launch folder and a project's `Local:` name none (p67-1). An alias-less row opens from the one
+`--add-dir`, a `cd`, a **Launch:** item whose first span is a launch alias, its launch folder and a project's `Local:`
+name none (p67-1). An alias-less row opens from the one
 checkout it names, whatever else it reaches; naming none, it opens from the one checkout it works, and is refused when
 it works two (ADR 0059 d4). An aliased row whose where-labels name exactly one checkout other than its launch folder's,
 and nothing else it names is another, is routed there (ADR 0067 d4): it opens with that checkout's launcher from
 `launch-folders.json`, else `claude` from the checkout, and works that checkout's Chain copy, with
-`WARN: <slug>: its ## Launch names the checkout <C> as where it works, not its launch <alias>'s (<folder>): …`; a
-label in its launch folder's own checkout routes nothing. A row that names two or more checkouts is never refused: it is left out, in
+`WARN: <slug>: its ## Launch names the checkout <C> as where it works, not its launch <alias>'s (<folder>): …`. A
+label restating its launch folder (its path is that folder or holds it) routes nothing, any other label or toplevel
+span in that folder's checkout stops the route, and a row whose `## Launch` requires MCP servers is never routed: it
+keeps its launch, with a WARN naming the servers. A row that names two or more checkouts is never refused: it is left out, in
 `leftOut`, with its line `<slug>: it names the checkouts <A>, <B>, and a row works only the one checkout it launches
 from (ADR 0074 d3): cut it one task per checkout at the next reshuffle, chained by `depends-on:`, then /thread:orient
 --steer; for a checkout it only reads, clear what names it there: …`, which names what names each checkout and the fix

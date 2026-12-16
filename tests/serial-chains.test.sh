@@ -81,9 +81,12 @@
 #   P15  a row works the one checkout it names (p67-1): a member that names its checkout itself no longer reaches its
 #        first project's `Local:` (the p66-4 shape plans on one checkout, a placed member's relative touches: key to
 #        it); an alias-less row opens from the one checkout it names; an aliased row whose where-label names one
-#        checkout other than its launch's is routed there with a WARN (that checkout's launcher, else claude from it);
-#        a row naming two is left out with its line and its dependants, the rest chained, needs-you listing the cut as
-#        the system's, its line free of gate words; the fix the line names clears it
+#        checkout other than its launch's is routed there with a WARN (that checkout's launcher, else claude from it),
+#        a label restating its launch folder aside; a **Launch:** item naming an alias names nothing, another label or
+#        toplevel span in its launch's checkout stops the route (in either span order), and a row requiring an MCP
+#        namespace keeps its launch; a row naming two is left out with its line and its dependants, the rest chained,
+#        an --unsigned naming it WARNed, needs-you listing the cut as the system's, its line free of gate words; the
+#        fix the line names clears it
 #   P6   exit 2, a malformed, folder-less alias-less or cx-* --signed-out included
 # Temp vaults, temp git repos with literal origin URLs (only `git rev-parse` and `git remote get-url` read them).
 # No vault, no network. bash 3.2-compatible (macOS).
@@ -1404,6 +1407,8 @@ LAUNCH="- **Repo:** \`$G\`" mkt r3 'launch: cc-ts'
 LAUNCH="- **Launch:** \`cc-a-seo\` from \`$W/aw/launchers/seo\`
 - **Repo:** \`$G\`" mkt r4 'launch: cc-a-seo'
 LAUNCH="- **Repo:** \`$G/sub/\`" mkt r5 'launch: cc-a-seo'
+LAUNCH="- **Workspace:** \`$W/aw\`
+- **Repo:** \`$G\`" mkt r6 'launch: cc-a-seo'
 SEO="$W/aw/launchers/seo"
 while IFS='|' read -r t al fo c oa of lab; do
   plan --tasks "$t"
@@ -1414,22 +1419,63 @@ done <<EOF
 r1|cc-g|$G|$G|cc-a-seo|$SEO|a cc-a-seo row whose **Repo:** is \$G is routed to cc-g
 r2|claude|$H|$H|cc-a-seo|$SEO|… one whose **Repo:** checkout has no launcher opens claude from it
 r3|cc-g|$G|$G|cc-ts|$TS|… a cc-ts row routed to \$G is chained, never laned
-r4|cc-g|$G|$G|cc-a-seo|$SEO|… a **Launch:** label restating its launch folder decides no route
+r4|cc-g|$G|$G|cc-a-seo|$SEO|… a **Launch:** item naming its alias names no checkout, and its path restating the launch leaves works
 r5|cc-g|$G|$G|cc-a-seo|$SEO|… a label at depth takes the toplevel's launcher before a deeper one
+r6|cc-g|$G|$G|cc-a-seo|$SEO|… a label restating its launch folder (one holding it) decides no route and leaves works
 EOF
 LAUNCH="- **Repo:** \`$G\`" mkt r0 'launch: cc-g'
 plan --tasks r0
 hasnt "$(j 'd["warns"]')" "$RW" "P15: control: a label in its own launch's checkout routes nothing"
+# A **Launch:** item naming an alias states that launch: its paths are reach only (the audio-intake shape, its --add-dir
+# in prose), so with a label restating the launch folder nothing routes, and it keeps base's works.
+LAUNCH="- **Launch:** \`cc-g\` — repo as cwd, \`$W\` on \`--add-dir\`
+- **Engine:** \`$G/\`" mkt r7 'launch: cc-g'
+plan --tasks r7
+ok "$rc|$(mem r7 launch)|$(mem r7 works)" "0|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"$G\",\"$W\"]" "P15: a **Launch:** item naming its alias gives no label: its --add-dir in prose routes nothing"
+hasnt "$(j 'd["warns"]')" "$RW" "P15: … with no route WARN"
+# A label in the launch folder's checkout that does not restate the launch folder counts, so it stops the route.
+LAUNCH="- **Repo:** \`$G\`
+- **Workspace:** \`$W/aw/docs\`" mkt r8 'launch: cc-a-seo'
+plan --tasks r8
+ok "$rc|$(j "$left")" '0|["r8"]' "P15: a label in its launch's checkout that is not its launch folder stops the route: it names two"
+has "$(why r8)" "$W by its ## Launch path $W/aw/docs (move it under a **Read...** item)" "P15: … its line naming that label"
+# A route never drops a seat's servers: a row whose ## Launch requires an MCP namespace keeps its launch.
+LAUNCH="- **Repo:** \`$G\`
+- **MCP:** required \`mcp__x__*\`" mkt r9 'launch: cc-a-seo'
+plan --tasks r9
+ok "$rc|$(mem r9 launch)|$(mem r9 works)" "0|{\"alias\":\"cc-a-seo\",\"folder\":\"$SEO\"}|[\"$G\",\"$W\"]" "P15: a row requiring an MCP namespace is never routed: it keeps its launch"
+has "$(j 'd["warns"]')" "WARN: r9: $RW $G as where it works, not its launch cc-a-seo's ($SEO), but it requires mcp__x__*, which a route could leave behind: it keeps \`cc-a-seo\`, unrouted (ADR 0067 d4); give it a \`launch:\` whose folder is in $G and that carries them" "P15: … with a WARN naming its namespaces"
+# A toplevel span in the launch folder's checkout is never restated (a/b: the span order changes nothing): beside a
+# label naming another checkout it names two, and in a thread-skill checkout it is ruling (c)'s source.
+while IFS='|' read -r t al l s lab; do
+  LAUNCH="- **Repo:** \`$l\`; \`$s\` too" mkt "$t" "launch: $al"
+  plan --tasks "$t"
+  case "$t" in
+    t*) ok "$rc|$(j "$left")|$(j "$chains")" "0|[\"$t\"]|[]" "P15: $lab is left out, naming two" ;;
+    *)  ok "$rc|$(j '[s["slug"] for s in d["sessionLane"]]')" "0|[\"$t\"]" "P15: $lab goes to the session lane" ;;
+  esac
+done <<EOF
+t1|cc-w|$G|$W|a cc-w row whose label is \$G and whose span is its own \$W
+t2|cc-w|$W|$G|… and one whose label is \$W and whose span is \$G
+u1|cc-ts|$G|$TS|a cc-ts row whose label is \$G and whose span is its own \$TS
+u2|cc-ts|$TS|$G|… and one whose label is \$TS and whose span is \$G
+EOF
 # 3. Two checkouts: the row and its dependant are left out with their lines, the rest of the project chained.
 mkp SP
 LAUNCH="- **Repo:** \`$G\`
-- **Files:** \`$H/x.py\`" mkt s1 'projects: ["[[SP]]"]' 'launch: cc-a-seo'
+- **Files:** \`$H/x.py\`
+- **MCP:** required \`mcp__x__*\`" mkt s1 'projects: ["[[SP]]"]' 'launch: cc-a-seo'
 mkt s2 'projects: ["[[SP]]"]' 'surfaces: ["ext:s2"]'
 mkt s3 'projects: ["[[SP]]"]' 'surfaces: ["ext:s3"]' 'depends-on: ["[[s1]]"]'
-plan --tasks s1,s2,s3
+# An --unsigned and a --signed-out naming it change nothing: it is cut before any gate or sign-in is asked.
+plan --tasks s1,s2,s3 --unsigned 's1=credential: x' --signed-out 'mcp__x__*@cc-a-seo'
 ok "$rc|$(j "$chains")|$(j "$left")|$(j '[x.get("unsigned") for x in d["leftOut"]]')" '0|[["s2"]]|["s1","s3"]|[null,null]' \
-   "P15: a row naming two checkouts is left out with its dependant, no unsigned field, the rest chained, exit 0"
+   "P15: a row naming two checkouts is left out with its dependant, no unsigned field even when --unsigned names it, the rest chained, exit 0"
+has "$(j 'd["warns"]')" "WARN: --unsigned s1=credential: x: s1 names two checkouts and is left out to be cut first, never held for a gate (p67-1)" "P15: … the --unsigned with a WARN"
+hasnt "$(j 'd["warns"]')" "it leaves out no chain member" "P15: … and a --signed-out key it matches still leaves one out"
 L1=$(why s1); L3=$(why s3)
+hasnt "$L1" "unsigned gate" "P15: … its line holds no gate"
+hasnt "$L1" "sign in" "P15: … and no sign-in"
 has "$L1" "s1: it names the checkouts $G, $H, and a row works only the one checkout it launches from (ADR 0074 d3): cut it one task per checkout at the next reshuffle, chained by \`depends-on:\`, then /thread:orient --steer" "P15: … its line names both checkouts and the cut"
 has "$L1" "$H by its ## Launch path $H/x.py (move it under a **Read...** item)" "P15: … and what names each, with the fix that clears it"
 ok "$L3" "s3: depends on [[s1]], left out: cut [[s1]] one task per checkout at the next reshuffle, then /thread:orient --steer" "P15: … its dependant's line names the row to cut"
@@ -1442,9 +1488,6 @@ ok "$(nyi s1 kind source owner act why)" "hands-on|left-out|system|cut it one ta
 ok "$(nyi s3 kind owner act why)" "hands-on|system|cut [[s1]] one task per checkout at the next reshuffle (/thread:orient), then /thread:orient --steer|S3 was left out of its chain: s1 comes first and waits to be cut into one task per checkout." \
    "P15: … and its dependant with the row to cut"
 hasnt "$(nyi s1 act)$(nyi s3 act)" "sign in" "P15: … neither act a sign-in"
-MARK="one task per checkout at the next reshuffle"
-ok "$(sed -n 's/^SPLIT_MARK = "\([^"]*\)".*/\1/p' "$SC")|$(sed -n 's/^SPLIT_MARK = "\([^"]*\)".*/\1/p' "$UR")" "$MARK|$MARK" \
-   "P15: unfinished-rollout.py's SPLIT_MARK is serial-chains.py's"
 sw=$(python3 - "$root/skills/_shared/scripts/gated_inputs.py" "$L1" "$L3" <<'PY'
 import importlib.util, sys
 sys.dont_write_bytecode = True
