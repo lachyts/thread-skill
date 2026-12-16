@@ -9,6 +9,7 @@
 // R9 (p48-3, ADR 0034's 2026-11-20 amendment) ranks a vault of its own, VL, under temp HOMEs holding rollouts.toml.
 // R10 (p50-3, ADR 0077: the Drop grade and its doubt rules) ranks a vault of its own, VD.
 // R11 (p60-6: the term check) ranks V's scan under two temp HOMEs of its own, one holding Act's declared repo's CONTEXT.md.
+// R12 (p68-1, ADR 0047's 2026-12-16 amendment: a fork that rests on a probe) ranks a vault of its own, VR.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -1303,4 +1304,121 @@ test('R11. terms[]: a decision of his using a bare word after "the" or "his" tha
     assert.ok(!j.warnings.some((w) => /"(ring|slate|pile|bar|gap|words)"/.test(w)), j.warnings.join('\n'))
   }
   assert.deepEqual([b.tasks, b.drop, b.warnings], [a.tasks, a.drop, a.warnings], 'the rows change nothing else')
+})
+
+// ---- R12. A fork that rests on a probe is asked once the probe has run (p68-1, ADR 0047's 2026-12-16 amendment) -------
+// Its own vault VR, project Pr. Uncut: c133 (chorus-p133-5's own words), graded One call with probeFirst; c133-orient,
+// graded Orient with it; c133-ready, graded Ready with it. Cut builds carry orient's `probe first:` line under `## Notes`:
+// bd-open, bd-refirst (its grade marks probeFirst again) and bd-noedge (no depends-on) on pr-ready (Ready); bd-call on
+// pr-call (a One call); bd-flight on pr-flight (in progress); bd-unread on pr-unread (its frontmatter does not parse);
+// bd-dep and bd-dep2 chain below bd-open. Landed and lost probes sit in Work/Tasks/Archive: pr-done (done, a result line),
+// pr-drop (dropped, a result line), pr-nores (done, none); bd-nowhere names no note, bd-self itself. dr-mark, a Drop, and
+// plain-call carry no probe rule.
+test('R12. probe first: an uncut fork goes to Orient; a cut build waits on its open probe with its dependants and is asked with the result once it lands; a lost probe sends it to Orient', () => {
+  const VR = path.join(S, 'vr')
+  const TR = path.join(VR, 'Work', 'Tasks')
+  write(path.join(VR, 'Work', 'Projects', 'Pr.md'), fm('tags:\n  - project\nstatus: active'))
+  const task = (slug, rest = '', body = '', dir = TR, status = 'open') => write(path.join(dir, `${slug}.md`),
+    fm(`tags:\n  - task\nstatus: ${status}\nprojects:\n  - "[[Pr]]"${rest}`, `\n# Task ${slug}\n${body}`))
+  const FORK = 'mark only the relays at rest, or every relay'
+  const marker = (probe, at = '2026-10-18T08:00:00Z') => `\n## Notes\n\n- ${at} probe first: [[${probe}]]; its fork, after it lands: ${FORK}\n`
+  const RESULT = 'a checkpoint costs 40 ms a turn'
+  const result = `\n## Notes\n\n- 2026-10-19T09:00:00Z probe result: ${RESULT}\n`
+  const ARCHIVE = path.join(TR, 'Archive')
+  task('c133', '', '\nMeasure the file-checkpoint cost first; it can change what marking at-rest relays means.\n')
+  for (const s of ['c133-orient', 'c133-ready', 'pr-ready', 'pr-call', 'plain-call']) task(s)
+  task('pr-flight', '', '', TR, 'in-progress')
+  write(path.join(TR, 'pr-unread.md'), '---\ntags: [task\nstatus: open\n---\n\n# Task pr-unread\n')
+  task('bd-open', links('depends-on', ['pr-ready']), marker('pr-ready'))
+  task('bd-refirst', links('depends-on', ['pr-ready']), marker('pr-ready'))
+  task('bd-noedge', '', marker('pr-ready'))
+  task('bd-dep', links('depends-on', ['bd-open']))
+  task('bd-dep2', links('depends-on', ['bd-dep']))
+  task('bd-call', links('depends-on', ['pr-call']), marker('pr-call'))
+  task('bd-flight', links('depends-on', ['pr-flight']), marker('pr-flight'))
+  task('bd-unread', links('depends-on', ['pr-unread']), marker('pr-unread'))
+  task('pr-done', '', result, ARCHIVE, 'done')
+  task('pr-drop', '', result, ARCHIVE, 'dropped')
+  task('pr-nores', '', '\n## Notes\n\n- 2026-10-19 landed\n', ARCHIVE, 'done')
+  task('bd-done', '', marker('pr-done'))
+  task('bd-drop', '', marker('pr-drop'))
+  task('bd-nores', '', marker('pr-nores'))
+  task('bd-nowhere', '', marker('pr-nowhere'))
+  task('bd-self', '', marker('bd-self'))
+  task('bd-ready-landed', '', marker('pr-done'))
+  task('bd-answered', '', marker('pr-done', '2026-10-19T08:00:00Z') + '\n## Decisions (asked ahead 2026-10-20)\n\n' +
+    `- [[bd-answered]] Mark only the relays at rest? → Mark only at rest (asked at /thread:schedule; recommended: Mark only at rest)\n`)
+  task('dr-mark', '', marker('pr-ready'))
+  const sc = spawnSync('python3', [SCAN, '--vault', VR, '--today', TODAY, '--deadline', '0'], { encoding: 'utf8', cwd: S, env, timeout: 60000 })
+  assert.equal(sc.status, 0, sc.stderr)
+  const scanVr = path.join(S, 'scan-vr.json')
+  write(scanVr, sc.stdout)
+  const FR = { owner: 'yours', goal: 'Keeps the Stage honest about what it marks.', stakes: ['gains a; costs b', 'gains c; costs d'] }
+  const relays = (extra = {}) => [{ ...D('Mark only the relays at rest?', 'Mark only at rest', ['Mark only at rest', 'Mark every relay']), ...FR, ...extra }]
+  const call = (slug, extra = {}) => G(slug, 'One call', 'serial', { decisions: relays(), ...extra })
+  const PROBE = 'measure the file-checkpoint cost'
+  const grades = gradesFile('probe', { project: 'Pr', tasks: [
+    call('c133', { probeFirst: PROBE }), G('c133-orient', 'Orient', 'serial', { probeFirst: PROBE }),
+    G('c133-ready', 'Ready', 'serial', { probeFirst: PROBE }), R('pr-ready'), call('pr-call'),
+    ...['bd-open', 'bd-noedge', 'bd-dep', 'bd-dep2', 'bd-flight', 'bd-unread', 'bd-done', 'bd-drop', 'bd-nores', 'bd-nowhere',
+      'bd-self'].map((s) => call(s)),
+    call('bd-refirst', { probeFirst: PROBE }), call('bd-call', { decisions: relays({ probe: 'pr-call', probeResult: 'made up' }) }),
+    R('bd-ready-landed'), R('bd-answered'), G('plain-call', 'One call', 'serial', { decisions: one() }),
+    G('dr-mark', 'Drop', 'serial', { drop: { reason: 'stale', confidence: 'high', why: 'fixture: overtaken' } }),
+  ] })
+  const j = ok(py(['rank', '--scan', scanVr, '--today', TODAY, '--grades', grades]))
+  fieldsHold(j)
+  const t = (slug) => row(j, slug)
+  const asked = (slug) => j.decisions.some((d) => d.slug === slug)
+  const oriented = (slug) => j.orient.some((o) => o.tasks.includes(slug))
+  const termed = (slug) => j.terms.some((x) => x.slug === slug)
+  const warned = (re) => assert.ok(j.warnings.some((w) => re.test(w)), j.warnings.join('\n'))
+  // Uncut: the fork rests on a probe the task has not run, so it goes to Orient, unasked, its mark kept on the row.
+  assert.deepEqual([t('c133').grade, t('c133').raised, t('c133').probeFirst, t('c133').decisionMinutes, 'probeLine' in t('c133')],
+    ['Orient', [{ from: 'One call', to: 'Orient', why: 'probe first' }], PROBE, 0, false])
+  assert.deepEqual([oriented('c133'), asked('c133'), termed('c133')], [true, false, false])
+  assert.deepEqual([t('c133-orient').grade, t('c133-orient').raised, t('c133-orient').probeFirst, oriented('c133-orient')],
+    ['Orient', [], PROBE, true])
+  assert.deepEqual([t('c133-ready').grade, 'probeFirst' in t('c133-ready')], ['Ready', false])
+  warned(/^c133-ready: probeFirst on a task with no fork of his; ignored$/)
+  // Cut, its probe open: the build waits on it whatever the probe's grade, in flight or unread included, one row per
+  // slug, and is in no round; a mark on it is ignored; its dependants are held `held`, transitively.
+  for (const [build, probe] of [['bd-open', 'pr-ready'], ['bd-refirst', 'pr-ready'], ['bd-noedge', 'pr-ready'], ['bd-call', 'pr-call'],
+    ['bd-flight', 'pr-flight'], ['bd-unread', 'pr-unread']]) {
+    const r = t(build)
+    assert.deepEqual([r.grade, r.raised, r.blockedBy, r.probeLine, asked(build), oriented(build), termed(build)],
+      ['One call', [], [{ slug: probe, why: 'probe' }], { probe, fork: FORK, state: 'open' }, false, false, false], build)
+  }
+  assert.ok(runOf(j, 'Pr/serial/-').blocked.includes('bd-open'))
+  assert.equal('probeFirst' in t('bd-refirst'), false)
+  warned(/^bd-refirst: probeFirst ignored: its note's `probe first:` line names its probe \[\[pr-ready\]\] \(it is cut\)$/)
+  assert.deepEqual([t('bd-dep').blockedBy, t('bd-dep2').blockedBy], [[{ slug: 'bd-open', why: 'held' }], [{ slug: 'bd-dep', why: 'held' }]])
+  assert.ok(asked('bd-dep') && asked('bd-dep2'), 'a probe-bound dependant stays in decisions[], held')
+  for (const k of ['probe', 'probeResult']) {
+    warned(new RegExp(`^bd-call decision 1: ${k} is the ranker's, read from the note's \`probe first:\` line; ignored$`))
+    assert.equal(k in t('bd-call').decisions[0], false, k)
+  }
+  // Landed: asked like any One call, the probe's result on each decision of his, its words term-checked as usual.
+  const done = t('bd-done')
+  assert.deepEqual([done.grade, done.blockedBy, done.probeLine, asked('bd-done'), termed('bd-done')],
+    ['One call', [], { probe: 'pr-done', fork: FORK, state: 'landed', result: RESULT }, true, true])
+  assert.deepEqual([done.decisions[0].probe, done.decisions[0].probeResult], ['pr-done', RESULT])
+  assert.deepEqual(j.decisions.find((d) => d.slug === 'bd-done').decisions[0].probeResult, RESULT)
+  assert.deepEqual([t('bd-answered').grade, t('bd-answered').probeLine.state], ['Ready', 'landed'])
+  // Lost: Orient, raised probe first, with the why; never invalid or ungraded.
+  for (const [build, probe, why, from] of [['bd-drop', 'pr-drop', 'was dropped before it ran', 'One call'],
+    ['bd-nores', 'pr-nores', 'left no `probe result:` line', 'One call'], ['bd-nowhere', 'pr-nowhere', 'is no task note', 'One call'],
+    ['bd-self', 'bd-self', 'names the task itself', 'One call'],
+    ['bd-ready-landed', 'pr-done', 'has landed, and no grade puts its fork', 'Ready']]) {
+    const r = t(build)
+    assert.deepEqual([r.grade, r.raised, r.probeLine, oriented(build), asked(build)],
+      ['Orient', [{ from, to: 'Orient', why: 'probe first' }], { probe, fork: FORK, state: 'lost', why }, true, false], build)
+  }
+  // Controls: a Drop reads no probe; a plain One call carries nothing new; nothing went invalid or ungraded.
+  assert.deepEqual([t('dr-mark').grade, t('dr-mark').blockedBy, 'probeLine' in t('dr-mark')], ['Drop', [], false])
+  const plain = t('plain-call')
+  assert.deepEqual(['probeFirst' in plain, 'probeLine' in plain, Object.keys(plain.decisions[0]).filter((k) => k.startsWith('probe'))],
+    [false, false, []])
+  assert.deepEqual([j.invalid, j.ungraded], [[], []])
+  assert.equal(j.counts.decisions, j.decisions.length)
 })

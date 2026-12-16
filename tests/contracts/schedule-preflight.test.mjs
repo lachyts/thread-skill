@@ -1,7 +1,7 @@
 // Schedule runs a Pre-flight (ADR 0047, p29-5): skills/schedule/SKILL.md § 1.5 grades every task still to start and
 // settles the decisions it hides with Lachy in one round, before anything writes a rollout note, and runs no plan gate.
 // Its script half is tests/estate-dispatch.test.mjs (D17-D21), tests/estate-rank.test.mjs (R6),
-// tests/estate-scan.test.mjs (18) and tests/engine-snapshot.test.sh (G4); this file pins the prose. Sixteen rules:
+// tests/estate-scan.test.mjs (18) and tests/engine-snapshot.test.sh (G4); this file pins the prose. Seventeen rules:
 //   p1  § 1.5 sits between steps 1 and 2 and names its commands: estate-scan.py with --deadline 0, `slices --tasks
 //       <graded set>` with `--superseding <prior>`, estate-rank.py rank, readiness-grade.md § The grading agents,
 //       `estate-dispatch.py preflight` and `record ... --by schedule`; step 5 rewords the rank's `terms[]` rows
@@ -62,6 +62,13 @@
 //       carried `queued` one through step 6's `defer`), writes its line and the step-dependant form at once, puts no
 //       question and does not run on § Serial path; the empty graded set keeps the candidates less each held task;
 //       S3.5, **The final call.**, step 7's line, the orient-all form, step 8 and orient-all § 8 name it.
+//   p17 a fork that rests on a probe is asked once its probe has run (p68-1, ADR 0047's 2026-12-16 amendment): § 1.5's
+//       **A fork that rests on a probe** sits after **A hands-on step** and before **Grade.**, puts no question, sends
+//       an uncut probe-first task to orient's cut, routes a cut build out as `probe` (no `## Waits on` line; the next
+//       schedule, ADR 0078 d6, or pass takes it) or as `waits` (its line at step 7), and puts the fork in the first
+//       Pre-flight after the probe lands with its result; **The final call.**, step 8's two lines and orient-all § 8
+//       (the `probe` leaver, and a probe-bound row never read as waiting on his answer) name it; ADR 0047's amendment
+//       holds his pick and its Decided for him lines.
 // One pure function, check(files), returns the failing rules; every control mutates one place and fails exactly its
 // rule. Reads files only.
 import { test } from 'node:test'
@@ -181,7 +188,7 @@ function check(files) {
   need('p4', "step 6's defer sentence", deferAt4 < 0 ? '' : s6.slice(s6.lastIndexOf('. ', deferAt4), deferAt4),
     ["§ 1.5's final `out[]` (with § 3's re-runs) or step 5's cycle leavers hold a carried `queued` task"])
   const left = C(slice(sec(sch, /^### 8\. /), /^\*\*Pre-flight's left-out tasks\.\*\*/, /^\*\*Checklist — /) ?? '')
-  need('p4', "step 8's **Pre-flight's left-out tasks.**", left, ['/thread:orient [[<home>]]', 'depends on [[x]]',
+  need('p4', "step 8's **Pre-flight's left-out tasks.**", left, ['graded Orient: /thread:orient [[<home>]]', 'depends on [[x]]',
     'waiting on your answer', 'deferred out of it at step 6', 'unreadable (',
     '[[task-x]] — graded Drop (it duplicates [[task-y]]: <why>), waiting on your answer: the next schedule asks it again',
     '[[task-z]] — dropped at your answer (it looks stale: <why>): the nightly sweep archives it; set its status back to open to undo'])
@@ -337,6 +344,27 @@ function check(files) {
   need('p16', 'orient-all § 8', C(sec(oa, /^### 8\. /)), ['`hands-on` (p67-2) as "waits for a step only your hands can do',
     'scheduled with no second ask about the step'])
 
+  // p17: a fork that rests on a probe is asked once its probe has run (p68-1, ADR 0047's 2026-12-16 amendment).
+  const iProbe = at(/^\*\*A fork that rests on a probe \(p68-1/)
+  if (iProbe < 0 || iGrade < 0 || iProbe > iGrade || (iHands >= 0 && iProbe < iHands)) {
+    flag('p17', `**A fork that rests on a probe** is not between **A hands-on step** and **Grade.** (${iHands}, ${iProbe}, ${iGrade})`)
+  }
+  need('p17', '§ 1.5 **A fork that rests on a probe**', para('**A fork that rests on a probe (p68-1'), [
+    'nothing here is a question', 'is graded Orient', 'cuts it into the probe and the build', 'is out as `probe`, via the probe',
+    'No `## Waits on` line is written', 'the next schedule after it lands (a join while that rollout runs, ADR 0078 d6)',
+    'is out as `waits` via the probe', 'its `## Waits on` line written at step 7 as any other',
+    'the fork is put in the first Pre-flight that grades the build', '`The probe ([[<probe>]]) found: <result>.`'])
+  need('p17', '§ 1.5 **The final call.**', final, ['A task out as `probe` (p68-1', 'with no `## Waits on` line',
+    'the next schedule after the probe lands puts its fork'])
+  need('p17', 'step 8', s8, [
+    '— graded Orient (probe first: its fork is asked after the probe): /thread:orient [[<home>]] cuts it into the probe and the build',
+    "— waits on its probe [[x]] (probe first: its fork is asked after [[x]] lands): the next schedule after it lands puts its fork, with the probe's result"])
+  need('p17', 'orient-all § 8', C(sec(oa, /^### 8\. /)), ['`probe` (p68-1) as "probe first: its fork waits on [[<via>]]',
+    'row that carries `probe` (p68-1', 'the first pass after it lands asks it, with its result", never "waiting on your answer"'])
+  need('p17', 'ADR 0047', C(files[ADR]),
+    ['## Amendment (2026-12-16, p68-1: a fork that rests on a probe is asked once its probe has run)',
+      '"After the probe, at the next schedule"', '**Decided for him (overturnable):**'])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -358,7 +386,7 @@ const only = (files, rules, what) => {
 const PF = /^### 1\.5\. Pre-flight/
 const S6 = /^### 6\. /
 
-test('schedule runs a Pre-flight, and orient-all, the grammar, the brief and the glossary agree (p1-p13)', () => {
+test('schedule runs a Pre-flight, and orient-all, the grammar, the brief and the glossary agree (p1-p17)', () => {
   const r = check(FILES)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
@@ -505,4 +533,25 @@ test('control p16: a hands-on step out of place, unrun on the empty graded set, 
   only(swap(FILES, SCHEDULE, 'hands-on step: <reason> (on your needs-you list)', 'held: <reason>', /^### 8\. /), ['p16'], 'step 8')
   only(swap(FILES, ORIENT_ALL, '`hands-on` (p67-2) as "waits for a step', '`hands-on` as "waits on a step', /^### 8\. /), ['p16'],
     'orient-all § 8')
+})
+
+test('control p17: a probe paragraph out of place or asking, a probe leaver with a Waits-on line, or one unnamed where it reaches fails p17 alone', () => {
+  only(swap(FILES, SCHEDULE, "**A fork that rests on a probe (p68-1, ADR 0047's 2026-12-16 amendment).** A fork",
+    '**Probe forks.** A fork', PF), ['p17'], 'paragraph')
+  only(swap(FILES, SCHEDULE, 'nothing here is a question', 'each fork is put to him ahead', PF), ['p17'], 'asks')
+  only(swap(FILES, SCHEDULE, 'No `## Waits on` line is written:', 'Its `## Waits on` line is written:', PF), ['p17'], 'waits line')
+  only(swap(FILES, SCHEDULE, '(a join while that rollout runs, ADR 0078 d6)', '(mid-run)', PF), ['p17'], 'join')
+  only(swap(FILES, SCHEDULE, 'the fork is put in the first Pre-flight that grades the', 'the fork is put in a later Pre-flight that grades the', PF),
+    ['p17'], 'first pre-flight')
+  only(swap(FILES, SCHEDULE, '- A task out as `probe` (p68-1:', '- A task held for its probe (p68-1:', PF), ['p17'], 'final call')
+  only(swap(FILES, SCHEDULE, '/thread:orient [[<home>]] cuts it into the probe and the build', '/thread:orient [[<home>]]', /^### 8\. /),
+    ['p17'], 'step 8 orient')
+  only(swap(FILES, SCHEDULE, 'the next schedule after it lands puts its fork, with the probe\'s result', 'waiting on your answer', /^### 8\. /),
+    ['p17'], 'step 8 probe')
+  only(swap(FILES, ORIENT_ALL, '`probe` (p68-1)\n  as "probe first: its fork waits on', '`probe` (p68-1)\n  as "waits on', /^### 8\. /),
+    ['p17'], 'orient-all leaver')
+  only(swap(FILES, ORIENT_ALL, 'with its result", never\n  "waiting on your answer"', 'with its result"', /^### 8\. /), ['p17'],
+    'orient-all carve-out')
+  only(swap(FILES, ADR, '"After the probe, at the next schedule"', '"After the probe"'), ['p17'], 'his pick')
+  only(swap(FILES, ADR, '**Decided for him (overturnable):**', '**Decided:**'), ['p17'], 'decided for him')
 })

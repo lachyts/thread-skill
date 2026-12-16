@@ -23,7 +23,8 @@ itself when a router or `sed` reads it instead of the Skill tool rendering it) r
   Stage's session list and `~/.config/thread/rollouts.toml`'s `[defaults] test_logins` (read-only, no git: the grading
   agents' `gated_inputs.py sweep` and § 2's `estate-rank.py rank` each read it only when a `credential:` gate line
   naming a Login needs it), and, through § 2's `estate-rank.py rank`, the CONTEXT.md at the root of each repo a graded
-  task's home project declares (a plain file read), and § 2's read-only `unfinished-rollout.py needs-you`, the one
+  task's home project declares (a plain file read), each graded task's note and, for a cut build whose probe has left
+  the scan, the probe's note found by name (p68-1), and § 2's read-only `unfinished-rollout.py needs-you`, the one
   needs-you list. The sign-in pass (§ 6 step 2) runs `estate-dispatch.py preflight`
   and `serial-chains.py plan` (read-only `git rev-parse` and `git remote get-url`), ToolSearch loads and one read-only
   call per namespace, a `ps` read of this session's command line, the fresh-shell probe and `claude mcp list` once per
@@ -300,7 +301,10 @@ project's aside.
 Each `rounds.grill[]` task's `decisions[]` join § 4's run after its last `rounds.asks[]` question, in order, less the
 held ones (below), each in the Framing (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3): the question, its
 `goal`, then each option with its `stakes`, the recommendation first with its why, and last `What would make this
-wrong for you?`. They are only his decisions: the grade ruled the rest.
+wrong for you?`. They are only his decisions: the grade ruled the rest. A decision that carries `probeResult` (its
+build's probe has landed, p68-1) puts `The probe ([[<decision.probe>]]) found: <decision.probeResult>.` straight after
+its question, as a One call's text carries it: on the card as a row after the Owner row, `{label: "Probe", text: <those
+words>}`, and in conversation after the question.
 
 - **On the Chorus Stage**, each is a card on its run's Board: its `item` `[[<slug>]] <decision.question>`; its `rows`
   the Owner, `{label: "Owner", role: "kind", text: "Yours: your call, the grade ruled the rest"}`, then
@@ -584,11 +588,16 @@ One message of statements, no question:
   those left for the next pass: each undecided One call and Grill (`later[]`, `skipped[]`, a card he skipped or left
   unanswered, a Grill stopped part-way or held on an unanswered decision, `plan.undecided[]`) as "waiting on your
   answer, so it reaches the next round"; and each `plan.waits[]` task as "held (<why>): the next round asks it
-  again";
+  again". A `plan.held[]` or rounds `skipped[]` row that carries `probe` (p68-1: a One call or Grill bound to a probe
+  still open; a Ready row held behind one carries none) reads
+  "its question waits on the probe [[<probe>]]: the first pass after it lands asks it, with its result", never
+  "waiting on your answer";
 - each fork's Pre-flight leavers, listed by the `why` the fork returns, as schedule step 8's left-out block lists
   them: `undecided` as "waiting on your answer, so it reaches the next round"; `drop` as "graded Drop, waiting on
   your answer: the next pass asks it or drops it"; `dropped` as "dropped at your answer"; `orient` with its pointer,
-  `/thread:orient [[<home>]]`; `dependency` as "depends on [[<via>]], which is left out"; `waits` as "waits on
+  `/thread:orient [[<home>]]`, its `reason` before it when it has one (a probe-first task's, p68-1); `probe` (p68-1)
+  as "probe first: its fork waits on [[<via>]]: the first pass after it lands puts it, with its result";
+  `dependency` as "depends on [[<via>]], which is left out"; `waits` as "waits on
   [[<via>]] (<project>; <reason>): nobody is building it; schedule or land it, and the next pass takes this one", its
   `<project>` the row's `project`, or `no project` when it has none; `unrecorded` as "answered, but its note records
   no answer (<reason>): the next round asks it again"; `ungraded` as "could not be graded (<reason>): the next pass

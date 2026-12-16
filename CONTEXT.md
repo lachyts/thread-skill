@@ -125,6 +125,16 @@ through time, from attention to merged PRs. Terms only — no implementation.
   (ADR 0047). Not schedule step 8's "Checklist —" report blocks (called
   "Pre-flight —" before ADR 0047), nor a Leg's preflight.
   _Avoid_: preflight check, dry run.
+- **Probe first** — a task whose note runs a measurement or spike before its
+  build, where the result can change what a fork of his means (p68-1, ADR
+  0047's 2026-12-16 amendment). Uncut, the grader marks it `probeFirst` and
+  the **Pre-flight** leaves it to orient; the reshuffle cuts it into the
+  probe, a task whose Verify writes its `probe result:` line, and the build,
+  the old note, which `depends-on:` the probe and carries a `probe first:`
+  line. While the probe is open the build is held `probe` and in no decision
+  round; once it lands, the build's fork reaches the first Pre-flight that
+  grades it, with the probe's result in its question. _Avoid_: spike gate,
+  conditional answer.
 - **Pickup sweep** — schedule step 1.2, on a standalone parallel `--tasks` run
   only (ADR 0057): before the **Pre-flight** it reads the same repo's other
   open tasks on the named tasks' projects (`unfinished-rollout.py pickups`)

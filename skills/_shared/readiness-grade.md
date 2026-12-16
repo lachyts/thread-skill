@@ -66,7 +66,9 @@ writes nothing but those grades files: no vault edit, no repo or git write, no f
 - The home repo's `docs/adr/` and `CONTEXT.md`, when there is a home repo.
 - The home project note's `## Priorities` card, when it has one: his stated priorities, which settle a `priorities`
   decision, and the details he steers, which stay his.
-- Each task note in full, and the notes its `depends-on:` names.
+- Each task note in full, and the notes its `depends-on:` names. For a task whose `## Notes` carry a `probe first:`
+  line (§ The grade, **Probe first.**), the probe's note too, wherever the vault holds it, Archive/ included: its
+  `probe result:` line is what the build's fork rests on.
 - The code each task names.
 - The gate sweep, `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/gated_inputs.py sweep <note>...`: its hits
   are the recall floor for `gates`, never the verdict. A hit whose context names nothing the task pays for or
@@ -123,6 +125,19 @@ with `wait`, `hold`, `keep (it) waiting`, `not yet`, `not now`, `later`, `defer`
 `DEFER_RE`: "Wait for the verdict", "After the studio test"), rules nothing: the fork stays his, a decision asked
 again. A plan may overturn a Decided for you bullet on code evidence, and says why.
 
+**Probe first.** Some tasks open with a probe: a measurement or spike their note runs before the build, whose result
+can change what a decision of his in them means (p68-1, ADR 0047's 2026-12-16 amendment: on 10 Dec a fork put ahead
+was overturned by its own task's probe and came back to him mid-run, twice). On such a task, not yet cut, mark
+`probeFirst`, one line naming the probe in the note's own words, and keep the fork's own grade (One call or Grill, its
+decision written as any other): the ranker raises the task to Orient (§ The raise), and orient's reshuffle cuts it
+into the probe and the build (reshuffle R2). An Orient grade keeps the mark too, so the Pre-flight's line says why.
+Never mark a cut build, whose `## Notes` carry a `- <stamp> probe first: [[<probe>]]; its fork, after it lands:
+<fork>` line: the ranker reads that line, holds the build on its open probe whatever the grade, and warns on and
+ignores a mark. Once the probe has landed (its note carries its `- <stamp> probe result: <what it found>` line), grade
+the build's fork as a decision of his unless its note records the answer, and read the result to recommend: the
+ranker puts the result into the question. A ruled fork and a session fork (kinds 2 and 3 above) are never marked: no
+question of his rests on the probe.
+
 **Saving research is no fork.** Research is saved without Lachy's yes (estate ADR 0026, which retired research-landing's
 ask-first Step 0): a task that files research in the vault is never raised for the save, and the save is no sign-off
 (§ Each decision). What to research, and what a finding decides, are forks like any other.
@@ -174,6 +189,10 @@ Every decision, in every grade, carries:
   costs (quality, robustness, his time, speed).
 - `fork`: optional. When the decision answers an open fork (§ The grade), the fork worded exactly as its orient end
   line words it, so the answer is recorded as that fork's ruling too. Such a decision is `yours`.
+- `probe` and `probeResult`: never written by the grader: the ranker sets them on each decision of his once the probe
+  a cut build's `probe first:` line names has landed (§ The grade, **Probe first.**), from the probe's own `probe
+  result:` line, and the question carries them as `The probe ([[<probe>]]) found: <result>.`. A grade's own is warned
+  and ignored.
 
 Both `goal` and `stakes` are required with `owner: yours`; a decision with no `owner` reads as yours and is asked
 without them, with a warning.
@@ -214,6 +233,11 @@ from both take-outs' evidence (orient reshuffle R2's **A task taken out twice**)
 
 Drop stands outside the raise. Its one step is the doubt (`why: "doubt"`, § The grade's **Drop's evidence.**), which
 makes it a One call, and the rewrite rule still wins: a Drop taken out twice is Orient.
+
+The last step is the probe's (§ The grade, **Probe first.**): a task marked `probeFirst` with no `probe first:` line,
+and a cut build whose probe was lost (dropped, landed with no `probe result:` line, no task note, the task itself, or
+landed with no decision of his and no answer recorded since the line), is Orient (`why: "probe first"`), unless it is
+Orient already. A Drop is never read for it.
 
 So a Ready task with one `low` decision of his becomes One call, then Grill. A One call or a Grill with no decision of
 his (owner `yours`) is invalid, never lowered: a task whose every decision is ruled is graded Ready. The output keeps the agent's grade (`agentGrade`), the result
@@ -271,6 +295,7 @@ One object per project, holding every gradeable task of the project once:
       "deadline": {"date": "YYYY-MM-DD", "why": "<the event>"},
       "gates": ["spend | credential | irreversible"],
       "eyeCheck": false,
+      "probeFirst": "<an uncut task whose fork rests on a probe: the probe, in the note's own words>",
       "why": "<one line: the evidence for the grade and the shape>"
     }
   ]
@@ -279,7 +304,8 @@ One object per project, holding every gradeable task of the project once:
 
 Leave `repo` off a task that is not parallel, `deadline` off when there is none, `fork` off a decision that
 answers no open fork, and `goal` and `stakes` off a ruled decision (owner `technical` or `priorities`); `decisions` is
-`[]` for a Ready task with nothing to rule. Leave `drop` off every grade but Drop. A Drop carries `decisions: []` and
+`[]` for a Ready task with nothing to rule. Leave `drop` off every grade but Drop. Leave `probeFirst` off a task with
+no probe-first gate, a cut build (its `probe first:` line names its probe) and a Drop. A Drop carries `decisions: []` and
 still its `shape` and `size`, since a doubted Drop is ranked as a One call. Grades are read case-insensitively, with `-` and `_` as spaces (`one-call` is One call), and always written
 back in the canonical spelling.
 
@@ -302,7 +328,11 @@ Each holding dependency is listed in the task's `blockedBy[] {slug, why}`, and t
 - `ungraded` or `invalid`: it has no usable grade;
 - `hold`, `unhomed`, `needs you` or `unreadable`: it is skipped for that reason (§ Gradeable tasks);
 - `parked`: it is Ready, in another project that is parked;
-- `held`: it is Ready but held itself, so holds are transitive;
+- `held`: it is Ready but held itself, or held through a probe (its probe included, transitively, whatever its own
+  grade), so holds are transitive;
+- `probe`: it is the open probe a cut build's `probe first:` line names (§ The grade, **Probe first.**), whatever its
+  grade, in flight or unread included, since the fork needs its result, not just its merge. It replaces that
+  dependency's own row (one row per slug), and a probe outside `depends-on:` still holds;
 - `cycle`: it depends on the task, directly or through others (a task that depends on itself included).
 
 A Drop never holds a task, and is never held: a Drop another task depends on is asked instead (§ The grade's **Drop's
@@ -311,8 +341,9 @@ evidence.**, rule (c)).
 A hold never moves a rank. It changes three things: a held member of a run is listed as `blocked`, outside the run's
 sums, and a run with no member that can start or wait on a decision has no rank; a held task never counts toward an
 Unpark offer; and a held One call or Grill stays in `decisions[]` with its `blockedBy`, since a hold by a One call or
-Grill clears in the same round (the lead may skip one held by anything else). Ordering inside a run stays schedule's
-(`depends-on:` in the queue).
+Grill clears in the same round (the lead may skip one held by anything else). A build held by its open probe is in no
+round, and is left out of `decisions[]` until the probe lands; its probe-bound dependants stay, held `held`, and the
+round skips them. Ordering inside a run stays schedule's (`depends-on:` in the queue).
 
 ## The ranking
 
