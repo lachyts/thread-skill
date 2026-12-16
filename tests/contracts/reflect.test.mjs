@@ -281,13 +281,13 @@ const ATT_CANNOT = ['reads the question tool\'s questions alone', 'The Owner is 
 const ATT_PARA = '**The attention ledger** (`span.json`\'s `attention`).'
 // The decision task goes to the Reflection Routine (w20): step 15 writes it unscheduled and puts no line on a day page,
 // § Deciding puts the items on one `choice` Board prepared before the first card, each item checked against what is built
-// and what he has ruled, a skipped card deciding nothing and a Watch listed twice answered once (p68-3), and task-writer
-// § 3b names no decision task.
+// and what he has ruled and each trade read afresh, a skipped card deciding nothing and a Watch listed twice answered
+// once (p68-3), and task-writer § 3b names no decision task.
 const ROUTINE_S15 = ['written with no `scheduled:` date', 'Reflection Routine']
 const ROUTINE_S15_GONE = 'Put its line on its `scheduled:` day\'s page'
 const ROUTINE_DEC = ['one `choice` Board (`show_board`), prepared whole before the first card', '**Check each item first**',
-  'kind `choice`, never `review`: a card he skips stays open', 'a skipped card decides nothing',
-  'answered once, with the newer section\'s id', '**A kept tick on the Decided for you card**: the same with `--declined`',
+  '**Read each trade afresh**', 'kind `choice`, never `review`: a card he skips stays open', 'a skipped card decides nothing',
+  'is answered once, with the newer Reflection\'s id', '**A kept tick on the Decided for you card**: the same with `--declined`',
   '_shared/asking.md` § 3']
 // The Note overlaps (ADR 0067 d6, w21): step 11 reads `noteOverlaps` as reported, never traced, names `none`, reads a null
 // block as unread and names the two-weeks-running trigger; step 17 reports it.

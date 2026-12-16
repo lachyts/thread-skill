@@ -1028,29 +1028,34 @@ to him again (2026-11-29), all in `~/.agents/knowledge/how-lachy-decides.md`. Ea
 1. **Check each item first**, against the vault and the record: has a task built what it names since the reading (a
    done task under `Work/Tasks/` that lands its rule), and has he answered the same rule before (an earlier
    `watch-raised` line in `reflections.jsonl`, or a grill task that cites the Watch id or the same rule)? Such an item
-   is decided for him: it gets no card of its own.
-2. **Read each trade afresh**: steps 1–4 of the item's by-hand Reflection, which read only, show whether the score
-   still proposes the item's key and rule, so a yes on the Board cannot come back moot. One it no longer proposes gets
-   no card: record it with `moot` (below), which decides nothing, and name it in the words above the Board.
+   is decided for him: it gets no card of its own. An item a `raised` line already answered at an earlier sitting of
+   this task gets no card at all: that line is its answer.
+2. **Read each trade afresh**: steps 1–4 of the item's by-hand Reflection (they apply nothing: tune.py runs only at
+   step 7) show whether the score still proposes the item's key and rule, so a yes on the Board cannot come back moot.
+   One it no longer proposes gets no card of its own: it goes on the Decided for you card as moot.
 3. **Lay out the cards**, kind `choice`, never `review`: a card he skips stays open, never going ahead as proposed.
-   - **Decided for you**: one card holding every item step 1 found, a tick each that arrives ticked (`chosen: true`),
-     the tick saying what built it (the task) or when he ruled (the line's date, the grill task), and the card's why
-     row saying a kept tick closes the item with no new grill. An untick leaves its item open: it gets its own card
-     on a second Board after his Send.
-   - **A rule item or a Watch to confirm**: one card each, the rule in plain words (never a bare Watch id or slug and
-     two options: a decision card that reached him that way at the sitting of 2026-12-10 was a Misstep, "I need more
-     information about what's going on here"), a why row with what it cost and what a yes changes, and the
+   Every card says what its item is in plain words, never a bare Watch id, knob id or slug (a decision card that
+   reached him as a bare slug and two options at the sitting of 2026-12-10 was a Misstep: "I need more information
+   about what's going on here"), and carries a why row: what the item cost and what a yes changes.
+   - **Decided for you**: one card holding every item step 1 found and every trade step 2 found moot, a tick each that
+     arrives ticked (`chosen: true`), the tick saying what built it (the task), when he ruled (the line's date, the
+     grill task) or that the fresh score no longer proposes it, and the card's why row saying a kept tick closes the
+     item with no new grill. An untick leaves its item open: it gets its own card on a second Board after his Send.
+   - **A rule item or a Watch to confirm**: one card each, the rule it would amend and the pattern behind it, and the
      recommended option first, marked, with its why.
-   - **Trades on one key**: one card, a tick per repo whose fresh score still proposes it, and a yes and a no, the
-     recommended first; a yes applies each ticked repo's trade, an untick is a no for its repo.
-   - **A Monthly audit's gaps**: one card, a tick per gap; a yes files one task for every gap ticked, as November's
-     did, and an untick is a no for its gap.
+   - **Trades on one key**: one card, its why row what the trade buys and what it risks, a tick per repo whose fresh
+     score still proposes it, each arriving ticked, and a yes and a no, the recommended first; a yes applies the trade
+     in each repo still ticked, and a repo he unticks is a no for that repo.
+   - **A Monthly audit's gaps**: one card, a tick per gap, each arriving ticked; a yes files one task for every gap
+     still ticked, as November's did, and a gap he unticks is a no for that gap.
    - **A Fable ceiling**: one card each, its role, `from` and `to` and its held reason, in the task's order.
 
 Only his Send answers an item: a skipped card decides nothing, and its items stay open (*Not now* below).
-`reflect.py raised` writes one line per Watch id, since that one line closes the Watch's cycle: an item listed in two
-sections (a `## Still open` line and a newer `## Reflection` section) is answered once, with the newer section's id,
-and a second `raised` for it is refused (`Watch <id> was closed by Reflection <rid>`). Then, for each item:
+`reflect.py raised` writes one line per Watch id, and that one line ends the Watch's cycle: an item two readings list
+(under an earlier `## Reflection` section and again under a newer one, or on a `## Still open` line that names the
+newer Reflection) is answered once, with the newer Reflection's id. A second `raised` for it with another Reflection or
+answer is refused (`Watch <id> was closed by Reflection <rid> (<via>)`); the same one prints `exists <id>`. Then, for
+each item:
 
 ```
 python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py raised --watch <id> --reflection <the section's id> [--confirmed | --declined]
@@ -1065,8 +1070,9 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py raised --watch <
   two later readings find fresh items.
 - **A kept tick on the Decided for you card**: the same with `--declined`, since his answer is no new grill. An item
   already built returns only when two later rollouts (a ledger or circling Watch: two later readings) show it afresh.
-  A trade, gap or ceiling found there needs nothing run: its kept tick is a no, and its line is the record once the
-  task is done.
+  A trade, gap or ceiling step 1 found needs nothing run: its kept tick is a no, and its line is the record once the
+  task is done. A trade step 2 found moot is answered moot by its kept tick: record it with the `moot` command below,
+  its why `the fresh score no longer proposes it`, so the next weekly reading that holds the trade offers it again.
 - **A yes to a trade** (a `- trade` item): run `/thread:reflect [[<rollout>]]`, the item's by-hand Reflection (steps
   1–8). At step 6 his yes is the score's proposal with the item's key and rule, and step 7's `--pick` applies it;
   tune.py's line is the record.
