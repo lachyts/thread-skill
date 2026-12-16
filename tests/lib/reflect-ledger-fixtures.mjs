@@ -112,7 +112,7 @@ const SU = (n) => `s-${String(n).padStart(16, '0')}`
 export const SHA = 'a'.repeat(40)
 export const suite = (n, by, runner = 'lead') => ({ suite: SU(n), by, runner })
 export const idle = (reason) => ({ reason, free: 2, settings: SET })
-export const H0 = { stalls: 0, 'quota-bound': 0, load: 0, 'lane-bound': 0, rework: 0, 'plan-rejected': 0 }
+export const H0 = { stalls: 0, 'quota-bound': 0, load: 0, 'lane-bound': 0, rework: 0, 'plan-rejected': 0, 'held-by-design': 0 }
 export const CLASSES = Object.keys(H0)
 
 // ---- L1: the ledger sums fixture records across rollouts by class and ranks them ------------------------------------

@@ -1141,6 +1141,9 @@ test('window_flags: one flag per block holding a row outside its window; a score
     gateMisses: { count: 1, items: [{ rollout: 'r', task: 'a', at: '2026-09-01T00:00:00.000Z', kinds: ['credential'] }] },
     // until's own Melbourne date is outside under date_in() (the next reading says it)
     suite: { local: [], ci: [], retired: [{ repo: 'o/r', job: 'j', date: '2026-09-10', line: 'x' }] },
+    // p69-2: a question is one row by its priced part's from and to; this one's from falls an hour before since
+    ledger: { questions: [{ rollout: 'r', task: 'a', asked: '2026-09-02T12:00:00.000Z', answered: null, from: '2026-09-02T13:00:00.000Z',
+      to: '2026-09-03T00:00:00.000Z', hours: 11 }] },
   })
   const CS = '2026-09-04T00:00:00.000Z' // chain c's Leg 1 began
   const badScores = {
@@ -1160,6 +1163,8 @@ test('window_flags: one flag per block holding a row outside its window; a score
     noteOverlaps: { overlaps: [{ note: 'n.md', runs: [], warnings: 2, first: S0, last: U0 }] },
     gateMisses: { count: 2, items: [{ rollout: 'r', task: 'a', at: S0, kinds: ['credential'] }, { rollout: 'r', task: 'b', at: U0, kinds: ['irreversible'] }] },
     suite: { local: [], ci: [], retired: [{ repo: 'o/r', job: 'j', date: '2026-09-03', line: 'x' }] },
+    // on the bounds; its asked before since is an attribute, never its row's stamp
+    ledger: { questions: [{ rollout: 'r', task: null, asked: '2026-09-01T00:00:00.000Z', answered: U0, from: S0, to: U0, hours: 168, reason: 'x' }] },
   })
   const goodScores = {
     // scored whole: an act weeks before span's since, inside the score's own window, is no flag
@@ -1186,6 +1191,7 @@ test('window_flags: one flag per block holding a row outside its window; a score
     F('noteOverlaps.overlaps', 1, SPAN, '2026-09-09T14:00:01.000Z'),
     F('suite.retired', 1, SPAN, '2026-09-10'),
     F('gateMisses.items', 1, SPAN, '2026-09-01T00:00:00.000Z'),
+    F('ledger.questions', 1, SPAN, '2026-09-02T13:00:00.000Z'),
   ])
   assert.deepEqual(none, [], 'rows on the boundaries, a stamp in another form and a score read by its own window flag nothing')
   assert.deepEqual(unread, [], 'an unread noteOverlaps (a null block) holds no row')
