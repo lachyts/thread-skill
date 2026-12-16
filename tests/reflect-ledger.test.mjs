@@ -207,6 +207,46 @@ test('R1 (p57-4): a login-refused stop is stalls/login-refused and covers the si
   assert.deepEqual(ledgerCli(w, LSINCE, LUNTIL).row.hours, H0, 'a login-refused stop before since adds nothing')
 })
 
+// p69-4 (gap 2, the 11-19 shape): a mac-sleep the record holds live lines inside (DarkWake kept the lead running) owns
+// only [at, the first) and [the last, wake). x's Slot runs from 06T18:00 to 09T20:00; the sleep at 06T19:00 wakes
+// 72 h later and is written at 09T19:05 with its entry. Inside it, the lead's heartbeats from 06T20:00 to 07T14:00.
+const slept = (d0, d3, inside) => byTs(slot('x', T(d0, '18:00'), T(d3, '20:00')), inside.map((ts) => beat(ts)),
+  sleep(T(d0, '19:00'), T(d3, '19:00'), T(d3, '19:05')))
+const SL_INSIDE = [T('06', '20:00'), T('06', '22:00'), T('07', '08:00'), T('07', '14:00')]
+
+test('SL1 (p69-4): a mac-sleep with live lines inside is priced only up to the first and from the last; with none, or one at its start or wake, whole; one before since adds nothing; reconcile-rollout.py\'s stop_spans agrees', (t) => {
+  const h = setup(t)
+  const cases = [
+    ['sl-cut', slept('06', '09', SL_INSIDE), { 'stalls/mac-sleep': 54, ...NONE }, []],
+    ['sl-whole', slept('06', '09', []), { 'stalls/mac-sleep': 72, ...NONE }, []],
+    ['sl-edges', slept('06', '09', [T('06', '19:00'), T('09', '19:00')]), { 'stalls/mac-sleep': 72, ...NONE }, []],
+  ]
+  plant(h, cases)
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  assert.deepEqual(b.intervals.filter((i) => i.rollout === 'sl-cut' && i.cause === 'mac-sleep').map((i) => [i.from, i.to]),
+    [['2026-10-06T19:00:00.000Z', '2026-10-06T20:00:00.000Z'], ['2026-10-07T14:00:00.000Z', '2026-10-09T19:00:00.000Z']])
+  // the stop model's two readers cut the same sleep the same way (reconcile-rollout.py's for `moving` and active=)
+  const body = ['import importlib.util, json, sys', 'def load(name, script):', '    spec = importlib.util.spec_from_file_location(name, script)',
+    '    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m',
+    'led, rec = load("led", sys.argv[1]), load("rec", sys.argv[2])', 'out = {}',
+    'for slug in sys.argv[4:]:', '    path = "%s/%s.jsonl" % (sys.argv[3], slug)', '    timed = led.SCORE.read_lines(path)[0]',
+    '    raw = [json.loads(x) for x in open(path) if x.strip()]',
+    '    a = [[s["cause"], s["start"], s["end"]] for s in led.stop_spans(timed, 0)]',
+    '    b = [[s["cause"], rec._ms(s["start"]), rec._ms(s["end"])] for s in rec.stop_spans(raw)]',
+    '    out[slug] = [a, b, sorted({s["index"] for s in rec.stop_spans(raw)})]', 'print(json.dumps(out))'].join('\n')
+  const r = spawnSync('python3', ['-B', '-c', body, LEDGER, RECONCILE, h.ev, 'sl-cut', 'sl-whole', 'sl-edges'], { encoding: 'utf8', cwd: h.home,
+    env: { PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, THREAD_EVENTS_DIR: h.ev } })
+  assert.equal(r.status, 0, r.stderr)
+  const got = JSON.parse(r.stdout)
+  for (const slug of ['sl-cut', 'sl-whole', 'sl-edges']) assert.deepEqual(got[slug][0], got[slug][1], slug)
+  assert.deepEqual([got['sl-cut'][0].length, got['sl-cut'][2].length, got['sl-whole'][0].length], [2, 1, 1], 'two spans of one line')
+  // CLAUDE.md's review rule 2: the same cut sleep wholly before since adds nothing
+  const w = setup(t)
+  plant(w, [['sl-before', slept('01', '04', [T('01', '20:00'), T('02', '14:00')])]])
+  assert.deepEqual(ledgerCli(w, LSINCE, LUNTIL).row.hours, H0, 'a sleep before since adds nothing')
+})
+
 // The stop model's sign of the lead's life has one copy, reconcile-rollout.py's NOT_LIVE_KINDS; ledger.py's absent-lead
 // reading keeps its own, and the two must hold the same kinds.
 test('ledger.py\'s NOT_LIVE_KINDS is reconcile-rollout.py\'s, the stop model\'s one copy', (t) => {

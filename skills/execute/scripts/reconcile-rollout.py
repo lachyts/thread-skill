@@ -12354,22 +12354,41 @@ STOP_FALLBACK_ENDS = ("slot-taken", "lane-taken", "run-bound")  # ... with none 
 JOURNAL_GAP_MS = 30 * 60 * 1000
 
 
+def sleep_cut(start, wake, live) -> list:
+    """A mac-sleep's pieces (run_record.py's stop model, p69-4), [(start, end)]: with live lines strictly inside
+    (start, wake), the sleep owns [start, the first of them) and [the last of them, wake) and the stretch between is no
+    sleep (DarkWake kept the lead running there); with none, or with no wake, it is one piece, [start, wake). `live` is
+    the sorted signs of the lead's life by _stop_state's rule (each line at its reconciledAt when that is later), in the
+    caller's own unit (datetimes here, ms in ledger.py's copy)."""
+    if wake is None:
+        return [(start, None)]
+    inside = [x for x in live if start < x < wake]
+    if not inside:
+        return [(start, wake)]
+    return [(start, inside[0]), (inside[-1], wake)]
+
+
 def stop_spans(lines) -> list:
     """Every `stopped` line of a Run record as {cause, start, end} (aware datetimes; end None while open),
     read by run_record.py's stop model, its one copy. The lines are read in ts order, file order breaking ties (an
     inferred line's ts is its write time, and its lead-entry follows it in the same write). A stop starts at its `at`,
-    else its ts. A mac-sleep ends at its `wake`. Any other stop ends at the first later line that is a lead-entry or a
-    paused line, or a stopped line that is no sleep (at that line's start); with none of those (a lead on a pre-p29-10
-    Engine snapshot writes no lead-entry) at the first later slot-taken, lane-taken or run-bound; else it stays open.
-    An end never precedes its start. Overlaps are kept: the sleep owns an overlap only for a reader that splits time by
-    cause, and a union (_span_ms) reads it once either way. Each span also carries its `stopped` line's `reason` (a
-    string, else "") and `index`, the line's position in `lines` (p29-7: `moving` reads an open halt's reason by it)."""
+    else its ts. A mac-sleep ends at its `wake`, cut by the live lines inside it (p69-4, sleep_cut over _stop_state's
+    live rule): one with signs of the lead's life between its start and its wake yields two spans, [start, the first)
+    and [the last, wake), both with its line's index. Any other stop ends at the first later line that is a lead-entry
+    or a paused line, or a stopped line that is no sleep (at that line's start); with none of those (a lead on a
+    pre-p29-10 Engine snapshot writes no lead-entry) at the first later slot-taken, lane-taken or run-bound; else it
+    stays open. An end never precedes its start. Overlaps are kept: the sleep owns an overlap only for a reader that
+    splits time by cause, and a union (_span_ms) reads it once either way. Each span also carries its `stopped` line's
+    `reason` (a string, else "") and `index`, the line's position in `lines` (p29-7: `moving` reads an open halt's
+    reason by it)."""
     seq = []
     for i, d in enumerate(lines or ()):
         ts = _rec_ts(d) if isinstance(d, dict) else None
         if ts is not None:
             seq.append((ts, i, d))
     seq.sort(key=lambda x: (x[0], x[1]))
+    live = _stop_state([d for _t, _i, d in seq])["live"] if any(
+        d.get("cause") == "mac-sleep" for _t, _i, d in seq if d.get("kind") == "stopped") else []
 
     def start_of(ts, d):
         return _away_stamp(d.get("at"))[0] or ts
@@ -12379,27 +12398,29 @@ def stop_spans(lines) -> list:
         if d.get("kind") != "stopped":
             continue
         cause, start = d.get("cause"), start_of(ts, d)
+        reason = d.get("reason")
+        reason = reason if isinstance(reason, str) else ""
         if cause == "mac-sleep":
-            end = _away_stamp(d.get("wake"))[0]
-        else:
-            end = fallback = None
-            for t2, _j, d2 in seq[k + 1:]:
-                kind = d2.get("kind")
-                if kind in STOP_ENDS:
-                    end = t2
-                    break
-                if kind == "stopped" and d2.get("cause") != "mac-sleep":
-                    end = start_of(t2, d2)
-                    break
-                if fallback is None and kind in STOP_FALLBACK_ENDS:
-                    fallback = t2
-            if end is None:
-                end = fallback
+            for a, b in sleep_cut(start, _away_stamp(d.get("wake"))[0], live):
+                out.append({"cause": cause, "start": a, "end": b if b is None or b >= a else a, "reason": reason,
+                            "index": i})
+            continue
+        end = fallback = None
+        for t2, _j, d2 in seq[k + 1:]:
+            kind = d2.get("kind")
+            if kind in STOP_ENDS:
+                end = t2
+                break
+            if kind == "stopped" and d2.get("cause") != "mac-sleep":
+                end = start_of(t2, d2)
+                break
+            if fallback is None and kind in STOP_FALLBACK_ENDS:
+                fallback = t2
+        if end is None:
+            end = fallback
         if end is not None and end < start:
             end = start
-        reason = d.get("reason")
-        out.append({"cause": cause, "start": start, "end": end, "reason": reason if isinstance(reason, str) else "",
-                    "index": i})
+        out.append({"cause": cause, "start": start, "end": end, "reason": reason, "index": i})
     return out
 
 

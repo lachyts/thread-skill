@@ -97,7 +97,9 @@ The classes are ADR 0051's six and p69-2's held-by-design (run_record.py's TIME_
 TIME_LOST_CAUSES, the schema's one copy), keyed by the record's own values where one fits:
 
 - stalls, by cause:
-  - stop spans of dead-lead, mac-restart, mac-sleep, watchdog and login-refused;
+  - stop spans of dead-lead, mac-restart, mac-sleep, watchdog and login-refused (p69-4: a mac-sleep with the lead's
+    live lines inside it is cut by stop_spans() to [at, the first) and [the last, wake): the stretch between, where
+    DarkWake kept the lead running, is no sleep and is priced as whatever else it was);
   - halt spans, split by HALT_WAITS on the halt's reason prefix (execute § 7's wording, which hooks/rollout-stop-driver.py
     writes verbatim): `nothing can start:` is a wait on set-aside tasks, classed by the wait's mover (below); `RACE
     undecided:` and `UNVERIFIED undecided:` go to hold-race; `git-env trip:` and `git-env canary failed` to hold-git-env;
@@ -564,11 +566,25 @@ def halt_cause(reason):
 
 # ---- the stop model and the suites -----------------------------------------------------------------------------------
 
+def sleep_cut(s, wake, live):
+    """A mac-sleep's pieces (run_record's stop model, p69-4; reconcile-rollout.py's sleep_cut, its twin in ms), [(a, b)]:
+    with live lines (live_times) strictly inside (s, wake), [s, the first) and [the last, wake), the stretch between no
+    sleep; with none, or no wake, one piece [s, wake). tests/reflect-ledger.test.mjs pins that the two agree."""
+    if wake is None:
+        return [(s, None)]
+    inside = [x for x in live if s < x < wake]
+    if not inside:
+        return [(s, wake)]
+    return [(s, inside[0]), (inside[-1], wake)]
+
+
 def stop_spans(lines, hi):
     """Every `stopped` line as {cause, start, end, open, reason, inferred} by run_record's stop model: a stop starts at its
-    `at`, else its ts; a mac-sleep ends at its wake; any other at the first of the next lead-entry, the next non-sleep
-    stop's start and the next paused line, else the next slot-taken, lane-taken or run-bound, else it stays open and runs
-    to hi. (A sleep's ownership of its overlap is the caller's.)"""
+    `at`, else its ts; a mac-sleep ends at its wake, cut by the signs of the lead's life inside it (p69-4, sleep_cut over
+    live_times: one with live lines between its start and its wake is two spans, [start, the first) and [the last,
+    wake)); any other at the first of the next lead-entry, the next non-sleep stop's start and the next paused line,
+    else the next slot-taken, lane-taken or run-bound, else it stays open and runs to hi. (A sleep's ownership of its
+    overlap is the caller's.)"""
     entries, pauses, takes, nonsleep, stops = [], [], [], [], []
     for t, _n, d in lines:
         kind = d.get("kind")
@@ -584,15 +600,19 @@ def stop_spans(lines, hi):
             if d.get("cause") != "mac-sleep":
                 nonsleep.append(s)
     out = []
+    live = live_times(lines) if any(d.get("cause") == "mac-sleep" for _s, _t, d in stops) else []
     for s, t, d in sorted(stops, key=lambda x: (x[0], x[1])):
         if d.get("cause") == "mac-sleep":
-            e = _ms(d.get("wake"))
-        else:
-            nxt = [x for x in entries + nonsleep + pauses if x > s]
+            for a, b in sleep_cut(s, _ms(d.get("wake")), live):
+                out.append({"cause": "mac-sleep", "start": a, "end": hi if b is None else max(b, a), "open": b is None,
+                            "reason": d.get("reason") if isinstance(d.get("reason"), str) else "",
+                            "inferred": d.get("inferred") is True})
+            continue
+        nxt = [x for x in entries + nonsleep + pauses if x > s]
+        e = min(nxt) if nxt else None
+        if e is None:
+            nxt = [x for x in takes if x > s]
             e = min(nxt) if nxt else None
-            if e is None:
-                nxt = [x for x in takes if x > s]
-                e = min(nxt) if nxt else None
         out.append({"cause": d.get("cause"), "start": s, "end": hi if e is None else max(e, s), "open": e is None,
                     "reason": d.get("reason") if isinstance(d.get("reason"), str) else "",
                     "inferred": d.get("inferred") is True})

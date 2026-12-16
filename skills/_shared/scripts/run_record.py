@@ -890,7 +890,11 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   under 16 KiB.
 - The stop model. A stop is the run halting for a cause other than Lachy's pause. It is its own kind, never `paused`:
   every reader reads paused .. resumed as his pause, so a stop written as one would change what existing lines mean
-  (ADR 0043). A stop starts at its `at`, else its ts. A mac-sleep ends at its `wake`. Any other stop ends at the first
+  (ADR 0043). A stop starts at its `at`, else its ts. A mac-sleep ends at its `wake`, cut by the lead's live lines
+  inside it (p69-4: DarkWake on AC keeps the work running): a sleep owns [at, the first live line after at) and [the
+  last live line before wake, wake), live lines read by _stop_state's rule (each at its reconciledAt when that is
+  later; an inferred stopped line is none), and the stretch between those two pieces is no sleep; with no live line
+  strictly inside it, the sleep ends at its wake, whole (a line exactly at at or at wake cuts nothing). Any other stop ends at the first
   of the next lead-entry, the next non-sleep stopped line's start and the next paused line; with none of those (a lead
   on a pre-p29-10 Engine snapshot writes no lead-entry) at the next slot-taken, lane-taken or run-bound, else it stays
   open and is flagged. Where a sleep overlaps another stop, the sleep owns the overlap. `calls` are those in flight at
