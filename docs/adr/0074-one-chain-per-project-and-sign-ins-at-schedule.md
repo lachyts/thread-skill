@@ -75,7 +75,9 @@ under a **Read...** item, which derivation skips.
 An alias-less member opens with `claude` from the one checkout its `repo:` surfaces name, whatever else it reaches.
 Naming none, it opens as today: from its one `works` checkout when it has exactly one, refused when it has two or more
 (ADR 0059 d4), and with none from its one path-only `repo:` token, else the vault root. Naming two or more, it is
-refused. So the build changes the launch pick as well as the refusal: today the pick reads `works`, reach included,
+refused. *(Amended 2026-12-16 by p67-1: a row naming two or more checkouts, by its where-labels, toplevel spans and
+`repo:` surfaces together, is left out with its line instead, and an aliased row whose where-label names one other
+checkout is routed there; ADR 0067 d4's last bullet.)* So the build changes the launch pick as well as the refusal: today the pick reads `works`, reach included,
 and opens from the vault when `works` holds two, so a member that commits to checkout A while its first project's
 `Local:` is checkout B would still be refused.
 
@@ -106,7 +108,9 @@ review stays the backstop, as on 11-07.
 ## Decided for him (overturnable)
 
 - A row that commits to a checkout other than its launch's → refused, or relaunched from its own checkout (technical:
-  a review cannot leave the Session's cwd, so such a row can never finish; d3).
+  a review cannot leave the Session's cwd, so such a row can never finish; d3). *(Amended 2026-12-16 by p67-1: a row
+  naming two or more checkouts is left out with its line instead, and an aliased row whose where-label names one other
+  checkout is routed there; ADR 0067 d4's last bullet.)*
 - A path a row names in another checkout only to read it, outside a **Read...** item → refused like a commit, until a
   `surfaces:` declaration leaves that checkout out or the path moves under **Read...** (technical: the plan cannot
   tell a read from a commit, and either remedy is one line; d3).

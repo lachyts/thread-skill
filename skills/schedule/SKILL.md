@@ -1352,7 +1352,9 @@ in its one checkout), each surface added for it and each external system an `irr
 (`animately.co` or `Webflow` claims `ext:webflow`, with a WARN naming the token, p60-4), or exactly what it declares
 in `surfaces:`. Its reach paths name
 the checkout it works and predict nothing there: its launch folder, its launch commands' `--add-dir` and `cd` paths
-(fenced or not), each `Local:` path of its first project, a `## Launch` path that is a checkout's toplevel, and the
+(fenced or not), each `Local:` path of its first project while it names no checkout itself (no `surfaces:`, no
+`launch:` of its own in a checkout outside the vault, no checkout its `## Launch`, `touches:`, an added surface or a
+body path names; p67-1), a `## Launch` path that is a checkout's toplevel, and the
 value of a where-label item (`**Repo:**`, `**Launch:**` and their kin), at any depth, so `**Repo:**
 ~/.agents/skills/` names only its checkout. A member that only reaches a checkout claims its own task note, with a
 WARN to declare `surfaces:` for the files it writes. In the vault, a member whose path is the vault root, or that
@@ -1367,19 +1369,34 @@ why the default's WARN says to declare `surfaces:` for them (`serial-chains.py`'
 the surface grammar). Nor does it claim a `## Launch` path that is `/` or the home directory (a bare `cd ~` or
 `--add-dir ~`), which would contain every repo: a WARN names it. A code row's Leg finishes only commits in its own
 checkout, and its review cannot leave the Session's cwd, so a row commits only to the checkout it launches from (ADR
-0074 d3): the checkouts it commits to are those of its `repo:` surfaces, declared, derived or added. An alias-less row
-opens from the one checkout its surfaces name, whatever else it reaches, and is refused when they name two; naming
-none, it opens from the one checkout it works, and is refused when it works two (ADR 0059 d4). An aliased row is
-refused when its surfaces name a checkout other than its launch folder's, or when its launch opens in the vault while
-it works a checkout. Reach (an `--add-dir`, a `cd`, a where-label value, a project's `Local:`) is never refused; a
-path in another checkout named outside a **Read...** item is a prediction, so it is refused like a commit. A member
+0074 d3): the checkouts it commits to are those of its `repo:` surfaces, declared, derived or added. What names a
+checkout is a where-label value, a `## Launch` path that is a checkout's toplevel, or a checkout it commits to; an
+`--add-dir`, a `cd`, a **Launch:** item whose first span is a launch alias, its launch folder and a project's `Local:`
+name none (p67-1). An alias-less row opens from the one
+checkout it names, whatever else it reaches; naming none, it opens from the one checkout it works, and is refused when
+it works two (ADR 0059 d4). An aliased row whose where-labels name exactly one checkout other than its launch folder's,
+and nothing else it names is another, is routed there (ADR 0067 d4): it opens with that checkout's launcher from
+`launch-folders.json`, else `claude` from the checkout, and works that checkout's Chain copy, with
+`WARN: <slug>: its ## Launch names the checkout <C> as where it works, not its launch <alias>'s (<folder>): …`. A
+label restating its launch folder (its path is that folder or holds it) routes nothing, any other label or toplevel
+span in that folder's checkout stops the route, and a row whose `## Launch` requires MCP servers is never routed: it
+keeps its launch, with a WARN naming the servers. A row that names two or more checkouts is never refused: it is left out, in
+`leftOut`, with its line `<slug>: it names the checkouts <A>, <B>, and a row works only the one checkout it launches
+from (ADR 0074 d3): cut it one task per checkout at the next reshuffle, chained by `depends-on:`, then /thread:orient
+--steer; for a checkout it only reads, clear what names it there: …`, which names what names each checkout and the fix
+that clears it, and every member depending on it leaves with it. The rest of its project's chain is written, and
+orient's next reshuffle cuts it (`skills/orient/reshuffle.md` R2). An aliased row is refused when its surfaces name
+one checkout other than its launch folder's, or when its launch opens in the vault while it works a checkout. Reach
+(an `--add-dir`, a `cd`, a project's `Local:`) is never refused; a path in another checkout named outside a
+**Read...** item is a prediction, so it is refused like a commit. A member
 with no `## Launch`, no `launch:` of its own and no `surfaces:` takes its launch from the checkouts its `touches:` name
 and, only while it would otherwise open in the vault (no alias, or one whose folder is in the vault), its body (each
 backticked path span and bare `~/` path outside a fence) names (p63-5); a project launch that opens in a checkout keeps
 its body unread, as a task's own `launch:` does, and a bookkeeping path (Work/Tasks, a ledger) never decides a launch.
 One checkout gives that checkout's launcher from `launch-folders.json` only when its folder is the checkout's toplevel
 or holds every file the task names there, else `claude` from the toplevel, with a WARN naming the launch it took, and
-its body paths below that checkout's toplevel are predictions; two checkouts refuse it; and a code path it names in no
+its body paths below that checkout's toplevel are predictions; two checkouts leave it out with its line; and a code
+path it names in no
 checkout it can place refuses it while it would open in the vault, so a code task is never given the vault. A
 session-lane member is never refused.
 
@@ -1392,9 +1409,10 @@ or orient-all § 6 nothing is asked.
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/serial-chains.py plan --tasks <serial members> [--surface <slug>=<raw>]… [--dep <slug>=<slug>]… [--signed-out <namespace>@<alias>[:<folder>]]… [--unsigned <slug>=<gate>]…`.
 It prints one JSON line: `chains` (each with its `tasks` in order, its `surfaces`, its `checkouts`, its `members`
 with each one's `surfaces`, `source`, `added`, `launch`, `works` and `mcp`, the required MCP namespaces of its
-`## Launch`, and its `externalDeps`), `sessionLane`, `leftOut` (the rows S3.7's flags leave out, and the rows an unsigned
-credential or irreversible gate holds, from their own records or S4's `--unsigned` (S2.5), each with its line, a held
-row with its `unsigned` gates, and every member depending on one) and `warns`. Every re-run passes every `--signed-out` an earlier run passed (S3.7's), plus each earlier `--surface`
+`## Launch`, and its `externalDeps`), `sessionLane`, `leftOut` (the rows S3.7's flags leave out, the rows an unsigned
+credential or irreversible gate holds, from their own records or S4's `--unsigned` (S2.5), and the rows that name two
+or more checkouts (p67-1), each with its line, a held row with its `unsigned` gates, and every member depending on one)
+and `warns`. Every re-run passes every `--signed-out` an earlier run passed (S3.7's), plus each earlier `--surface`
 or `--dep` whose member (the dependant, for `--dep`) is still in `--tasks`, and each earlier `--unsigned` whose member is
 still in `--tasks`: one whose member left (at S3.5, or at S4's
 final `preflight`) is dropped, since it would exit 2 (`… is not one of --tasks`). A chain's
@@ -1406,29 +1424,31 @@ never a checkout's toplevel, which claims the whole checkout. For a vault write 
 the narrowest vault path it names, never the vault root, `vault` or a path under `Work/Tasks`: an added vault-root
 path narrows to the member's project place with a WARN, an added `Work/Tasks` path is dropped with a WARN, and only
 the literal token `vault` claims the whole vault. An added path obeys ADR 0074 d3 as a declared or derived one
-does: one in a checkout other than its member's launch folder's refuses that member. Exit 3 (an unknown, null or
+does: one in a checkout other than its member's launch folder's refuses that member, or leaves it out when it names
+another checkout too. Exit 3 (an unknown, null or
 missing launch folder, a missing launch-folders file an alias needs, a dependency cycle, a malformed declared token,
-a code row whose Leg would open outside the checkout it works: an alias-less row whose surfaces name two checkouts or,
-naming none, that works two, a vault launch working one, a row whose `repo:` surfaces name a checkout other than
-its launch folder's, or a row with no `## Launch` whose body and `touches:` name two checkouts, or a code path in none
-while it would open in the vault) or exit 2 stops the run before anything is written: print its stderr verbatim. A cross-checkout
-refusal names its remedies in turn: only when every checkout the row commits to is that one checkout, launch it with
-that checkout's launcher (from `launch-folders.json`), else from that checkout (a row committing to two checkouts is
-refused from any one launch, so its remedies start at the split); split it into one task per checkout chained by
+a code row whose Leg would open outside the checkout it works: an alias-less row that names no checkout and works two,
+a vault launch working one, a row whose `repo:` surfaces name a checkout other than its launch folder's, or a row with
+no `## Launch` naming a code path in no checkout while it would open in the vault) or exit 2 stops the run before
+anything is written: print its stderr verbatim. A cross-checkout
+refusal names its remedies in turn: launch it with that checkout's launcher (from `launch-folders.json`), else from
+that checkout; split it into one task per checkout chained by
 `depends-on:` (they stay in the one chain, a Leg boundary between them); or, for a checkout it only reads, declare
 `surfaces:` without that checkout, or move the path under a **Read...** item. Name each `sessionLane` member, with
 its `why`, as ruling (c)'s session lane (no serial self-rollouts, the fit doc's **Rulings**) and leave it unstamped.
-Carry the `warns` to the confirm and to S7.
+Carry the `warns`, a route's among them (`its ## Launch names the checkout …`), to the confirm and to S7.
 
 **S2.5. Held rows.** (p56-3, ADR 0034) A chain is never written on a row whose credential or irreversible gate he has
 not signed: its Leg would set it aside at its first claim and close "chain stuck". S2's `serial-chains.py` leaves out,
 with no flag, a row its own records still hold (a gate line of its `## Left out at schedule` that no `## Approved gates`
 bullet signs, or a bullet of its `## Gated inputs (awaiting sign-off)`, a deferred note's, whose exact gate no bullet
 holds), with every member depending on it; its header's Unsigned gates paragraph is the one statement of the reading.
-S2.5 reads the first S2 JSON, before any flag is passed: its `leftOut` holds only rows their own records hold, and
-their dependants. It writes at once the `## Left out at schedule` line (S3.7's form) of every row that `leftOut` names,
-dependants included, except a direct row whose every `unsigned` row reads `from: left-out`: its record already holds
-it. On a standalone run only, it then puts one AskUserQuestion per row and held gate (Owner *yours*: a sign-off is
+S2.5 reads the first S2 JSON, before any flag is passed: its `leftOut` holds rows their own records hold, rows that
+name two checkouts (p67-1), and their dependants. It writes at once the `## Left out at schedule` line (S3.7's form) of
+every row that `leftOut` names, dependants included, except a direct row whose every `unsigned` row reads `from: left-out`: its record already holds
+it. A row with no `unsigned` field (a row that names two checkouts, or a dependant) is never that exception: it always
+gets its line, and no question is put for it. With every member left out and nothing to ask, the run stops here with
+the `leftOut` lines. On a standalone run only, it then puts one AskUserQuestion per row and held gate (Owner *yours*: a sign-off is
 his, ADR 0008; in the Sign-off Framing of `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 6), after one printed line
 `[[<slug>]] <gate>`, the gate verbatim from the JSON, with the options `Sign it off now` and `Leave it out`, no
 recommendation, and a Note invited. On `Sign it off now`, or typed words that sign the named act, the session writes
@@ -1545,7 +1565,7 @@ a dropped task's. Every row in the final S2 JSON's `leftOut`, whether S3.7's re-
 it out, gets one line under its task note's `## Left out at schedule` (the section made at the note's end when
 absent): `- <YYYY-MM-DD> <its leftOut line>`, written as soon as an S2 re-run's JSON first names the row, once per run
 (a direct row whose every `unsigned` row reads `from: left-out` gets no new line, S2.5's rule: its record already holds
-it), so `unfinished-rollout.py needs-you` lists it for him with every other stop (p48-1) until a live rollout takes it; S6
+it; a row with no `unsigned` field always gets its line), so `unfinished-rollout.py needs-you` lists it for him with every other stop (p48-1) until a live rollout takes it; S6
 removes the section from each member it stamps. S4 then reads every chain-level value from that re-run's JSON. A
 member that a later S4 re-run leaves out (through a dependency, or for an unsigned gate) gets that line too, drops its
 § 3.5 kept gates, a spend limit he named and its month-line row (§ 1.5) unstamped, and keeps a § 3.6 sign-off, whose bullet S4 wrote at once; S7
@@ -1724,7 +1744,8 @@ Then the fresh session the handoff started (or, by hand, a session started in th
 - Two serial-shaped tasks of two projects (or of none) that declare disjoint `surfaces:` give two notes, `<slug>-rollout-<date>` and `-2`, each `shape: serial` with one chain, and no task stamped with a `surfaces:`; two of one project give one note, its rows in dependency order (ADR 0074 d1).
 - Two tasks naming one file give one chain; when their aliases differ, its `## Queue` rows carry two launches, a Leg boundary between them. Two of two projects (or of none) naming different files of one checkout give two notes; a live chain working that checkout in place (no `chain_copies:`) WARNs `works <checkout> in place too` at S3, and one in its own Chain copies never does.
 - Each note written carries `chain_copies:` after `shape:`, one pair per checkout its chain writes, each copy a worktree on `chain/<note>` under `~/.local/state/thread/chains/` cut from the checkout's default branch with its gitignored config linked; a vault-only chain's is `[]`, and `leg.py status` prints Leg 1's `restart.launch` inside the copy.
-- A code task with no `## Launch`, no `launch:` of its own and no `surfaces:` whose launch would be the vault and whose body names a file in one checkout gets that checkout's launch at S2, never the vault; naming files in two checkouts, or a code path in none while its launch is the vault, it is refused there; and a chain of a project with a live chain note gets S3's `is this project's live chain` WARN before S5 (p63-5).
+- A code task with no `## Launch`, no `launch:` of its own and no `surfaces:` whose launch would be the vault and whose body names a file in one checkout gets that checkout's launch at S2, never the vault; naming files in two checkouts it is left out there with its line (p67-1), and naming a code path in none while its launch is the vault it is refused there; and a chain of a project with a live chain note gets S3's `is this project's live chain` WARN before S5 (p63-5).
+- A task with no launch alias whose project's `Local:` is another checkout and whose `## Launch` names one checkout plans on that one checkout; a `cc-work` row whose `**Repo:**` is another checkout is routed to that checkout's launch with S2's route WARN; and a row naming two checkouts is left out with its `cut it one task per checkout at the next reshuffle` line, its dependants with it, the rest of its project's chain written, and `unfinished-rollout.py needs-you` lists it as the system's with the cut act (p67-1).
 - A chain whose surface overlaps a live serial note's is scheduled at S3 with the takes-turns WARN, and its Leg waits its turn at begin; only an unfinished parallel rollout's Project root refuses it, and then nothing is written.
 - A chain on one checkout whose `CLAUDE.md` declares a `Completion verifier:` gives a note with a quoted `completion_verifier:` (ADR 0055), which `verify-timeout` reads cleanly; zero, two or a non-toplevel `checkouts` entry give none. Its `Release:` line gives a quoted `release:` by the same rule, and the same three cases give none (ADR 0089).
 - A member whose `## Launch` requires a namespace that does not read signed in from its launch is left out at S3.7 with its `sign in to <server>, then /thread:orient --steer` line, and so is a member depending on it; signed in, both are scheduled (ADR 0074 d2). Every row in the final S2 JSON's `leftOut`, whether S3.7's re-run or a later S4 re-run left it out, carries its line under its `## Left out at schedule`, and `unfinished-rollout.py needs-you` lists it as a `sign-in` item until a live rollout takes it (p48-1).

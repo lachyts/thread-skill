@@ -767,18 +767,23 @@ whose `## Left out at schedule` section holds an entry (schedule § Serial path 
 `leftOut` names, S2.5 the first JSON's, S3.7's re-run or a later S4 re-run the rest; S6 removes it once the row is
 stamped). Source `left-out`, rollout null, and the first state that holds (p56-3; gated_inputs.py's part 6 reads the
 records and the line forms):
-  1. its own unsigned_hold (its `## Gated inputs (awaiting sign-off)`, `## Approved gates` and `## Left out at
+  1. its latest entry holds SPLIT_MARK (serial-chains.py's line for a row that names two checkouts, or its dependant's,
+     p67-1): kind `hands-on`, `text` the latest entry, the system's (orient's reshuffle cuts it, R2), act `cut it one
+     task per checkout at the next reshuffle (/thread:orient), then /thread:orient --steer`, or, when it is a
+     dependant's (`left out: cut [[<row>]] …`, SPLIT_DEPENDANT_RE), `cut [[<row>]] one task per checkout at the next
+     reshuffle (/thread:orient), then /thread:orient --steer`;
+  2. its own unsigned_hold (its `## Gated inputs (awaiting sign-off)`, `## Approved gates` and `## Left out at
      schedule`) is non-empty, whatever each row's `from`: kind the first held row's, `text` gate_line built from the
      held rows (so it names exactly the gates still unsigned), act `approve the gate: /thread:schedule --tasks <task>
      asks it`. It is serial-chains.py plan's own test, so the steer act is never printed for a row plan leaves out;
-  2. its latest entry is a dependant's gate line and the row it names (`<row>`, its note found in the walk index) holds:
+  3. its latest entry is a dependant's gate line and the row it names (`<row>`, its note found in the walk index) holds:
      kind that row's first held kind, `text` the latest entry, act `approve [[<row>]]'s gate: /thread:schedule --tasks
      <row> asks it; then /thread:orient --steer` (a `<row>` whose note is gone reads not held);
-  3. its latest entry is a gate line of either form, nothing holds, and it holds `sign in to`: kind `sign-in`, `text`
+  4. its latest entry is a gate line of either form, nothing holds, and it holds `sign in to`: kind `sign-in`, `text`
      the latest entry, act `sign in, then /thread:orient --steer`;
-  4. its latest entry is a gate line, nothing holds, and no sign-in clause: kind `hands-on`, `text` the latest entry,
+  5. its latest entry is a gate line, nothing holds, and no sign-in clause: kind `hands-on`, `text` the latest entry,
      act `/thread:orient --steer`;
-  5. anything else (a sign-in's line): kind `sign-in`, `text` its latest entry, act `sign in, then /thread:orient
+  6. anything else (a sign-in's line): kind `sign-in`, `text` its latest entry, act `sign in, then /thread:orient
      --steer`.
 Then, from the same tasks (p39-21, ADR 0070 d6: "Rewritten first, then me"), each one whose `taken_out_next` holds any
 value but `rewrite` (taken_out_next(): its third take-out writes `you`, reconcile-rollout.py defer --take-out; a value
@@ -842,8 +847,9 @@ Whose each stop is, since when and why (p71-3, ADR 0090 § p71-3; Chorus ADR 013
   `work lies outside`; else a `## Needs you` question, serial needs_human or a parallel Human fix `answer the
   question`; else none) and {times} (`<n> times`, else `more than once`). No part of a gate text, a reason, a
   left-out entry, an act or a detail is copied in: those stay in `text` and `detail`. A preflight set-aside reads the
-  `sign-in` sentence, a gate-pending task with no gate `gate-none`, a left-out row by its state `left-out-gate`,
-  `left-out-row`, `left-out-sign-in` or `left-out-steer`.
+  `sign-in` sentence, a gate-pending task with no gate `gate-none`, a left-out row by its state `left-out-split`,
+  `left-out-split-row` (its dependant, naming the row to cut), `left-out-gate`, `left-out-row`, `left-out-sign-in` or
+  `left-out-steer`.
 - *The mark* (rule 3; reconcile-rollout.py's _pass_marks, its one reader; p71-4's pass writes it): an entry of a
   `## Stops pass` section on the stop's home note (its task's note, else its rollout's, through the walk index, so
   an archived note's too), `- <stamp> <word> (<source> <key>)[: <proposal>]`, <key> rr._pass_mark_key (the
@@ -3568,6 +3574,11 @@ def lead_rows(rr, notes, warns):
 # a later S4 re-run the rest): a sign-in's, or an unsigned gate's (gated_inputs.py's gate_line, p56-3). serial-chains.py
 # copies it, since it reads the gate lines back (tests/unfinished-rollout.test.sh NY9 holds the two equal).
 LEFT_OUT_SECTION = "## Left out at schedule"
+# serial-chains.py's remedy for a row that names two checkouts (p67-1), copied (tests/serial-chains.test.sh P15's
+# needs-you check reads serial-chains.py's real line through it, so it fails when they differ), and the dependant's form
+# of that line: `<slug>: depends on [[<via>]][, …], left out: cut [[<row>]] <SPLIT_MARK>, then /thread:orient --steer`.
+SPLIT_MARK = "one task per checkout at the next reshuffle"
+SPLIT_DEPENDANT_RE = re.compile(r"\bleft out: cut \[\[(?P<row>[^\]]+)\]\] " + re.escape(SPLIT_MARK))
 # A Felt check's act (p52-2, ADR 0081 d3): the verb is guard-exempt, so any root at p52-2 or later records it.
 FELT_ACT = ("try it by hand, then record it: reconcile-rollout.py felt-check from any thread-skill root at p52-2 or later "
             "(never the rollout's snapshot)")
@@ -3603,6 +3614,10 @@ WHYS = {
     "left-out-row": "{task} was left out of its chain: {row} comes first and waits for {waits}.",
     "left-out-sign-in": "{task} was left out of its chain and waits for you to sign in.",
     "left-out-steer": "{task} was left out of its chain and waits to be scheduled again.",
+    "left-out-split": "{task} was left out of its chain: it names more than one checkout and waits to be cut into one "
+                      "task per checkout.",
+    "left-out-split-row": "{task} was left out of its chain: {row} comes first and waits to be cut into one task per "
+                          "checkout.",
     "take-out": "{task} was taken out of its rollout {times} and waits for a ruling.",
     "felt-open": "{task} has landed and waits for you to try it by hand.",
     "felt-again": "{task} waits for you to try it by hand again.",
@@ -4184,6 +4199,18 @@ def left_out_item(rr, gi, walk, path, note, entries):
     latest = re.sub(r"^(?:[-*+]|\d+[.)])\s+", "", entries[-1])
     dates = sorted(d for d in (gi.entry_date(e) for e in entries) if d)
     name, since = plain_name(slug, note), dates[0] if dates else None
+    if SPLIT_MARK in latest:   # a row that names two checkouts, or its dependant (p67-1): the reshuffle cuts it
+        m = SPLIT_DEPENDANT_RE.search(latest)
+        if m:
+            row = m.group("row")
+            entry = walk.index.get(row.lower())
+            return needs_you_item("hands-on", "left-out", None, label, slug, latest,
+                                  f"cut [[{row}]] {SPLIT_MARK} (/thread:orient), then /thread:orient --steer",
+                                  since=since, why=why_of("left-out-split-row", task=name,
+                                                          row=plain_name(row, entry[1] if entry else None)))
+        return needs_you_item("hands-on", "left-out", None, label, slug, latest,
+                              f"cut it {SPLIT_MARK} (/thread:orient), then /thread:orient --steer", since=since,
+                              why=why_of("left-out-split", task=name))
     hold = unsigned_hold_of(rr, gi, note)
     if hold:
         owner, waits = owner_of(gi, "left-out", hold[0]["kind"], [(r["kind"], r["gate"]) for r in hold])

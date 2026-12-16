@@ -19,7 +19,8 @@ launcher marker. Defaults:
 
 Surfaces (CONTEXT.md **Surface**; ADR 0067 d4). A surface is a place a chain is predicted to write, as a canonical
 token of one of six kinds. Predicted claims group, order and wait; they never refuse a schedule, save one rule (ADR
-0074 d3, under Launch below): a `repo:` claim in a checkout other than its member's launch folder's refuses that member.
+0074 d3, under Launch below): a `repo:` claim in a checkout other than its member's launch folder's refuses that member,
+and a member that names two checkouts is left out with its line (Two checkouts, below, p67-1).
   repo:<key>//<path>    a file in a git checkout, or a folder with a trailing `/` (`repo:<key>//<dir>/`): <key> is the
                         checkout's in-place twin (Git.primary: a linked worktree's main worktree), so the token reads
                         the same from any copy, and <path> is relative to it (no leading `/`, no `..`; an empty one
@@ -60,10 +61,16 @@ project's `Local:`, a launch folder, a `touches:` item and a --surface path):
 
 Reach and prediction (ADR 0067 d4). A reach path only says where a member works: it names the checkout and predicts
 nothing there. Reach paths are its launch folder, each launch-command `cd` or `--add-dir` path (below), each `Local:` of
-its first project, the first path span of a where-label `## Launch` item (WHERE_LABEL_RE: **Launch:**, **Repo:**,
+its first project while the member places itself nowhere (p67-1: it places itself when it has a `launch:` of its own
+whose folder is in a checkout outside the vault, or a `## Launch` reach path or prediction in a checkout, a body path
+the plan reads, an absolute `touches:` item or an added path in one, bookkeeping aside; so a member that names its
+checkout reaches only what it names, and its relative `touches:` key to that checkout), the first path span of a
+where-label `## Launch` item (WHERE_LABEL_RE: **Launch:**, **Repo:**,
 **Repos:**, **Workspace:**, **Project:**, **Engine:**, **Working tree:**, **Dir:**, **Cwd:**; the item's value, as
-pickups' Repo rule reads it, so `**Repo:** ~/.agents/skills/` is reach at any depth) and any other `## Launch` path span
-that is a checkout's toplevel. A reach path inside a checkout gives no token: it adds that checkout (its key) to the
+pickups' Repo rule reads it, so `**Repo:** ~/.agents/skills/` is reach at any depth), every path span of a **Launch:**
+item whose first span is a launch alias (a key of the launch-folders file; `claude` is none), which states that
+alias's launch and so has no value (p67-1: its paths name no checkout), and any other `## Launch` path span that is a
+checkout's toplevel. A reach path inside a checkout gives no token: it adds that checkout (its key) to the
 member's `works`. One in the vault or in no checkout keeps claim's handling (a vault token or root hit, or path-only
 with its WARN). Every other `## Launch` path span below a toplevel (a **Files:** or **Ledger:** span, a later span on a
 **Repo:** line, an unlabelled line), `touches:`, a declared `surfaces:` and a --surface path are predictions.
@@ -77,7 +84,8 @@ Each member's surfaces:
   2. Derived (no declaration): every backticked path span in its `## Launch` outside a **Read...** or **MCP** item
      (a span that starts `~/` or `/`, holds no whitespace or `:`, and, `/`-rooted, has two segments or more, so
      `/seo:impact`, `/morning` and alias spans are skipped); every launch-command path there (below); each
-     `` Local: `<path>` `` in the body of its first project note (the first `projects:` wikilink's); its launch
+     `` Local: `<path>` `` in the body of its first project note (the first `projects:` wikilink's), while it places
+     itself nowhere (Reach and prediction); its launch
      folder, for a member with an alias; for a member with no `## Launch`, no `launch:` of its own and no
      declaration, while it would otherwise open in the vault (no alias, or one whose folder is in the vault), each
      absolute path its body names that sits in a checkout (body_paths, p63-5: a toplevel is reach, a path below it a
@@ -123,8 +131,8 @@ below a checkout's toplevel, each `touches:` item, with no `## Launch`, no `laun
 opening outside the vault each body path below a checkout's toplevel, each surface added for it and each system its
 live publish gates name, the vault root,
 Work/Tasks and the ledgers aside, or exactly what it declares; its launch folder, its launch
-commands' `--add-dir` and `cd` paths, its where-label values, its toplevel spans and its first project's `Local:` paths
-are its `works`.
+commands' `--add-dir` and `cd` paths, its where-label values, its toplevel spans and, while it places itself nowhere,
+its first project's `Local:` paths are its `works`.
 It never claims its launch profile's other Working roots (a workspace launcher's `add_dirs`), another project's
 `Local:`, a project's `repos:` entries, nor a repo or external system it writes but names nowhere (an external system
 only its prose names, or one off EXT_SYSTEMS's map, included): those are outside schedule's sight.
@@ -146,19 +154,37 @@ bare one that is a git toplevel, and each reach checkout. Its commit checkouts a
 the checkouts of its `repo:` surfaces, declared, derived or added (ADR 0074 d3). A code row never opens where its Leg
 cannot finish it (leg.py done finishes only commits in the Leg's own checkout, and a review cannot leave the
 Session's cwd; ADR 0059 d4, ADR 0074 d3), so a row commits only to the checkout it launches from:
-  - A member with no alias (or `claude`) opens with `claude` from the one checkout its `repo:` surfaces name,
-    whatever else it reaches, and is refused when they name two or more. Naming none, it opens from its one `works`
-    checkout when it has exactly one, is refused when it has two or more (ADR 0059 d4), and with none opens from its
-    one bare `repo:` token in no checkout when it has exactly one, else from the vault root.
+  - A member with no alias (or `claude`) opens with `claude` from the one checkout it names (Two checkouts, below: a
+    where-label value, a toplevel span or a `repo:` surface's checkout), whatever else it reaches. Naming none, it
+    opens from its one `works` checkout when it has exactly one, is refused when it has two or more (ADR 0059 d4), and
+    with none opens from its one bare `repo:` token in no checkout when it has exactly one, else from the vault root.
+    Naming two or more, it is left out (Two checkouts), its folder the vault root.
+  - The route (p67-1, ADR 0067 d4's 2026-12-16 amendment). An aliased member with no launch refusal whose where-labels
+    name a checkout C other than its launch folder's checkout (home0: launch_checkout of a folder outside the vault,
+    else none), when C is the one checkout its labels (one restating its launch folder aside: a label in home0 whose
+    path is that folder or holds it), toplevel spans and predictions name (undeclared: its `## Launch` prediction
+    spans and absolute `touches:` items; declared: its `repo:` surfaces' checkouts; either way, its added paths'
+    checkouts), opens in C: with C's launcher (launcher_for, its holds the path in C of each label, span and
+    prediction, so a label at depth takes the toplevel's launcher first), else alias-less, `claude` from C, with
+    `WARN: <slug>: its ## Launch names the checkout <C> as where it works, not its launch <alias>'s (<folder>): it
+    launches with `<alias>` from <folder> and works that checkout's Chain copy (ADR 0067 d4, ADR 0074 d3)`. So a
+    label or toplevel span in home0 that does not restate the launch folder stops the route. A vault launch routes the
+    same way, by its labels alone. After a route a label, or a **Launch:** alias item's path, restating the launch
+    folder restated the launch it replaced: it leaves its `works`, what it names and ruling (c)'s sources. A
+    prediction alone routes nothing (it may be only a read), nor does a lone unlabelled toplevel span. A member whose
+    `## Launch` requires MCP namespaces (its `mcp`, Sign-ins below) is never routed, since the plan cannot read which
+    servers a launch carries: it keeps its launch, with `WARN: <slug>: its ## Launch names the checkout <C> as where it
+    works, not its launch <alias>'s (<folder>), but it requires <ns>[, ...], which a route could leave behind: it keeps
+    `<alias>`, unrouted (ADR 0067 d4); give it a `launch:` whose folder is in <C> and that carries them`, and the
+    rules below hold it as any aliased member.
   - An aliased member whose launch folder is in the vault (realpaths, case-folded, as claim compares) is refused
-    while it works any checkout, reach included (ADR 0059 d4). Any other aliased member is refused when a checkout
-    its `repo:` surfaces name is not its launch folder's (launch_checkout: the key of the folder's realpath, or none
-    when it is in no checkout), keys compared case-folded, so a launch in a linked worktree commits to its main
-    worktree's checkout. The remedy names, in turn: only when every checkout its `repo:` surfaces name is one
-    checkout, not its launch folder's, that checkout's launcher when the launch-folders file has one (launcher_for),
-    else a launch from that checkout (a row that commits to two checkouts is refused from any one launch, so its
-    remedy starts at the split); one task per checkout chained by `depends-on:`; and, for a checkout the row only
-    reads, a `surfaces:` declaration without it or the path moved under a **Read...** item.
+    while it works any checkout, reach included (ADR 0059 d4). Any other aliased member is refused when the one
+    checkout its `repo:` surfaces name is not its launch folder's (launch_checkout: the key of the folder's realpath,
+    or none when it is in no checkout), keys compared case-folded, so a launch in a linked worktree commits to its
+    main worktree's checkout. The remedy names, in turn: that checkout's launcher when the launch-folders file has one
+    (launcher_for), else a launch from that checkout; one task per checkout chained by `depends-on:`; and, for a
+    checkout the row only reads, a `surfaces:` declaration without it or the path moved under a **Read...** item. A
+    member that names two checkouts is left out instead (Two checkouts), aliased or not.
   - A member with no `## Launch`, no `launch:` of its own and no declared `surfaces:` (p63-5) takes its launch from
     the checkouts its absolute `touches:` items name and, only while it would otherwise open in the vault (no alias,
     or an alias whose folder is in the vault), the checkouts its body names (body_paths: each backticked path span and
@@ -170,16 +196,17 @@ Session's cwd; ADR 0059 d4, ADR 0074 d3), so a row commits only to the checkout 
     folder is the checkout's toplevel or holds every file it names there (naming only the toplevel, only a toplevel
     launcher does), else `claude` from that checkout's toplevel, with `WARN: <slug>: it has no ## Launch, and its body
     or touches: name the checkout <C>: it launches with `<alias>` from <folder>[, not its project's launch <alias>];
-    give it a ## Launch to launch it elsewhere`. Naming two or more, it is refused (`<slug>: it has no ## Launch, and
-    its body or touches: name the checkouts <A>, <B>: …`). Naming none while it would open in the vault, a body span
+    give it a ## Launch to launch it elsewhere`. Naming two or more, it is left out with its line (Two checkouts,
+    below). Naming none while it would open in the vault, a body span
     that reads as a relative file path (REL_FILE_RE: its first segment holds no `.`, so a host name or a version is
     no path, and is no entry of the vault root; a ledger path is skipped) refuses it (`<slug>: it has no ## Launch and
     names `<p>` in no checkout it can place, …`), so a code task is never given the vault; one that names no such path
     is a vault task and keeps the launch the rules above give it.
-  Reach is never refused by this rule: a launch command's `--add-dir` and `cd` paths, a where-label value, a toplevel
-  span and the first project's `Local:` predict nothing, and the read-only reach ADR 0059 d4 named stays allowed. The
-  plan cannot tell a commit from a read: a `## Launch` path below another checkout's toplevel outside a **Read...**
-  item is a prediction, so it refuses like a commit.
+  Reach is never refused by this rule: a launch command's `--add-dir` and `cd` paths and the first project's `Local:`
+  predict nothing and name no checkout, and the read-only reach ADR 0059 d4 named stays allowed. A where-label value
+  and a toplevel span predict nothing either, but each names the checkout the member works (Two checkouts). The plan
+  cannot tell a commit from a read: a `## Launch` path below another checkout's toplevel outside a **Read...** item is
+  a prediction, so it refuses like a commit.
 Each row keeps its own launch: a launch change between two rows is a Leg boundary (ADR 0040).
 
 Ruling (c), no serial self-rollouts: plugin.json's `repository`, normalised (norm_origin), against the origin of the
@@ -192,12 +219,37 @@ is none, and neither is one that opens in the vault or in no checkout), and name
 (derived or added), no `## Launch` reach path in one, no body path the plan reads (p63-5: a `## Launch`, a `launch:` of
 its own or a project launch outside the vault keeps the body unread). So a member filed under the plugin's project
 that places itself in other checkouts only is not ruling (c)'s, and one that names nothing fails closed. Past ruling
-(c) it is held like any other member: its row commits only to the checkout it launches from (ADR 0074 d3), and its
-first project's `Local:` is still its reach (above), so an alias-less row (`launch: claude`) that names another
-checkout only through its `## Launch` works two checkouts and is refused (ADR 0059 d4) until it declares `surfaces:`.
-A match sends the member to `sessionLane`, with a `why` naming the source (the first match, in that order: a reach
-span reads `its ## Launch path <p>`). Ruling (c) runs before the launch refusals, so a session-lane member is never
+(c) it is held like any other member: its row commits only to the checkout it launches from (ADR 0074 d3), and,
+placing itself, it reaches its first project's `Local:` no more (p67-1), so an alias-less row (`launch: claude`) that
+names another checkout only through its `## Launch` opens there. After a route (Launch, above) ruling (c) reads the
+routed launch, and a label or **Launch:** alias item path restating the launch folder it replaced is no source; a
+toplevel span always is, so one in a checkout of the plugin stops the route and sends the member to the lane. A match
+sends the member to `sessionLane`, with a `why` naming the source (the first match, in that order: a reach span reads
+`its ## Launch path <p>`). Ruling (c) runs before the launch refusals, so a session-lane member is never
 refused for its launch.
+
+Two checkouts (p67-1; ADR 0067 d4's 2026-12-16 amendment, ADR 0078 d7; schedule § Serial path S2). What names a
+checkout: a where-label value (launch_paths' "label" spans), any other `## Launch` span that is a checkout's
+toplevel, and its commit checkouts (its `repo:` surfaces' checkouts, declared, derived or added); `--add-dir`, `cd`, a
+**Launch:** item naming an alias, the launch folder and `Local:` are reach only and name nothing, and after a route a
+label restating the launch folder it replaced names nothing. Without a route that label still names its checkout, so a
+row launched in A whose label restates A and whose span or prediction names B names two. A non-lane member that names
+two or more checkouts, or, with no `## Launch`, whose body and `touches:` name two (p63-5), is never refused: it is
+left out, in `leftOut`, with the line `<slug>: it names the
+checkouts <A>, <B>, and a row works only the one checkout it launches from (ADR 0074 d3): cut it one task per checkout
+at the next reshuffle, chained by `depends-on:`, then /thread:orient --steer; for a checkout it only reads, clear what
+names it there: <A> by <sources> (<fixes>); <B> by …`, its checkouts sorted. Each source names its fix: `its ## Launch
+path <p>` (a label, a toplevel span or, undeclared, a prediction span: `move it under a **Read...** item`), `its
+touches: <v>` and `its body path <p>` (`declare `surfaces:` without it`), `its surfaces: <raw>` (`drop it from
+`surfaces:``) and `--surface <raw>` (`drop its `--surface``). SPLIT_MARK holds the cut's words; unfinished-rollout.py
+copies it, and its needs-you reads the line back as the system's, the act the cut at orient's next reshuffle (its R2).
+The line holds no gate-kind word, no `sign in to` and no "token", so the gate sweep finds nothing in it. Its dependants
+leave as a signed-out member's do (Sign-ins, below), their remedy `cut [[<row>]] one task per checkout at the next
+reshuffle`. It is never held for an unsigned gate (Unsigned gates, below: S2.5 asks no gate for it until it is cut),
+so it carries no `unsigned`, and an `--unsigned` naming it adds `WARN: --unsigned <v>: <slug> names two checkouts and
+is left out to be cut first, never held for a gate (p67-1)`; a `--signed-out` key it matches still counts as leaving
+one out, and its line is the cut.
+An alias-less one's folder is the vault root. A later schedule derives it again from the note, never from its line.
 
 Sign-ins (ADR 0074 d2; schedule § Serial path S3.7). A member's `mcp` is required_mcp of its `## Launch`: per
 `**MCP:**` line, a body that opens `none` or `optional` (after spaces, `*`, `_` or a backtick) gives nothing, and any
@@ -227,10 +279,11 @@ member's. A key that leaves out no member adds `WARN: --signed-out <key>: it lea
 
 Unsigned gates (p56-3, ADR 0034's 2026-11-25 amendment; schedule § Serial path S2.5 and S4). A chain is never written
 on a row whose credential or irreversible gate he has not signed: its Leg would set it aside at its first claim and
-close "chain stuck". Before the Sign-ins leave-out, each non-lane member's hold is gated_inputs.py's unsigned_hold over
-its own note (its part 6, the one copy of the reading): a gate line of its `## Left out at schedule` that no `## Approved
-gates` bullet signs, by equal text or by a same-kind bullet of his dated on or after the entry, and a bullet of its `##
-Gated inputs (awaiting sign-off)` whose exact gate no bullet holds. So a row this rule left out once stays out on every
+close "chain stuck". Before the Sign-ins leave-out, each non-lane member's hold, a member that names two checkouts
+aside (Two checkouts), is gated_inputs.py's unsigned_hold over its own note (its part 6, the one copy of the reading):
+a gate line of its `## Left out at schedule` that no `## Approved gates` bullet signs, by equal text or by a same-kind
+bullet of his dated on or after the entry, and a bullet of its `## Gated inputs (awaiting sign-off)` whose exact gate
+no bullet holds. So a row this rule left out once stays out on every
 later run, with no flag, until a bullet signs it. Then each `--unsigned <slug>=<kind>: <the act>` gate the records do
 not already name joins it (`from: flag`): the flag is the session's S4 reading, by act, that no bullet signs it, so it
 holds whatever bullets exist. Spend is never held, by flag or record: it is recorded, never asked (Chorus ADR 0108 d4).
@@ -242,7 +295,8 @@ dependant's line reads `<slug>: depends on [[<via>]][, a session-lane row waitin
 row both rules leave out gets one line, the gate first, `<its gate line>; also needs <ns>[, ...], which did not read
 signed in from its launch <alias> from <folder>: sign in to <server>[, ...], then /thread:orient --steer`, and its
 dependants' remedy joins the two with ` and `. A session-lane member is never held, and an `--unsigned` naming one adds
-`WARN: --unsigned <v>: <slug> is a session-lane member, never left out`. gated_inputs.py loads (reconcile-rollout.py's
+`WARN: --unsigned <v>: <slug> is a session-lane member, never left out`; one naming a member that names two checkouts
+adds its own WARN (Two checkouts). gated_inputs.py loads (reconcile-rollout.py's
 _gated) only when a member's note holds text under `## Gated inputs (awaiting sign-off)` or `## Left out at schedule`,
 an undeclared member's body holds `irreversible:` (step 6 of Each member's surfaces), or an `--unsigned` is passed, so
 a plan over notes with none of them reads nothing new. LEFT_OUT_SECTION is
@@ -263,21 +317,22 @@ Output: one JSON line on stdout, exit 0, nothing on stderr:
    "source": ..., "added": [...], "launch": {"alias": ..., "folder": ...}, "works": [...], "mcp": [...]}},
    "externalDeps": [{"task": ..., "dependsOn": ...}]}], "sessionLane": [{"slug": ..., "why": ...}],
    "leftOut": [{"slug": ..., "why": ...}], "warns": ["WARN: ...", ...]}
-`leftOut` is always present, in notes order (the Sign-ins paragraph above). A row an unsigned gate holds directly also
+`leftOut` is always present, in notes order (the Sign-ins paragraph above), and also holds each member that names two
+checkouts and its dependants (Two checkouts). A row an unsigned gate holds directly also
 carries `"unsigned": [{"kind", "gate", "from", "pending"}]`: each gate that holds it, `kind` credential or irreversible
 (a kindless gate reads irreversible), `from` `left-out` (its record line), `set-aside` (a pending bullet) or `flag`,
 and `pending` true when the same gate is also a pending bullet (S2.5 removes that bullet when he signs it). A dependant,
-or a row left out only for a sign-in, carries no such field.
+a row left out only for a sign-in, or one that names two checkouts carries no such field.
 A chain's `checkouts` is checkouts_of over its `surfaces` and its members' launch folders, the vault excluded: exactly
 what its note records (`surfaces:` and the Queue's Launch cells), so S3's `--checkout`, S4 and reconcile-rollout.py's
 `_serial_root` read the same list. A member's `works` also counts the `--add-dir` and `Local:` reach no Leg commits to.
 Exit 3 prints no stdout and one `REFUSE:` line per refusal, with its remedy: an alias in neither map, an alias with
 a null folder, a launch folder that is missing, a launch-folders file missing or unreadable while an alias needs it
 (an unreadable file no alias needs is only a WARN), a dependency cycle, a malformed declared token, a code row whose
-Leg would open outside the checkout it works (an alias-less row whose `repo:` surfaces name two checkouts, or, naming
-none, that works two; a vault launch working one; an aliased row whose `repo:` surfaces name a checkout other than
-its launch folder's; a row with no `## Launch` whose body and `touches:` name two checkouts, or a code path in none
-while it would open in the vault, p63-5; never a session-lane member). Exit 2 prints
+Leg would open outside the checkout it works (an alias-less row that names no checkout and works two; a vault launch
+working one, its labels routing nothing; an aliased row whose one commit checkout is not its launch folder's; a row
+with no `## Launch` naming a code path in no checkout while it would open in the vault, p63-5; never a session-lane
+member, and never a row that names two checkouts, which is left out). Exit 2 prints
 one `serial-chains:` line: no --tasks, a task note not found, a malformed --surface or --dep, a malformed
 `--signed-out`, an alias-less one with no folder, or a `cx-*` one, an `--unsigned` with no `=`, one whose kind is not
 credential or irreversible (spend included) or whose act is empty, one for a slug outside --tasks (`--unsigned <v>:
@@ -879,6 +934,7 @@ LIST_ITEM_RE = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+(.*)$")
 SKIP_LABEL_RE = re.compile(r"^[*_\s]*(?:read\w*|mcp)\b", re.I)
 # A where-label item names where the row works, never what it writes: its first path span is reach (ADR 0067 d4).
 WHERE_LABEL_RE = re.compile(r"^[*_\s]*(?:launch|repos?|workspace|project|engine|working[ -]tree|dir|cwd)[*_\s]*:", re.I)
+LAUNCH_LABEL_RE = re.compile(r"^[*_\s]*launch[*_\s]*:", re.I)
 PHASE_RE = re.compile(r"(?:^|-)p(\d+(?:\.\d+)?)-(\d+)(?=-|$)", re.I)
 LOCAL_RE = re.compile(r"Local:\s*`(~?/[^`\n]*)`")
 # A note that holds no `irreversible:` holds no live publish gate, so gated_inputs.py need not load for it (step 6).
@@ -949,18 +1005,20 @@ def command_paths(cmd: str):
     return out
 
 
-def launch_paths(text: str):
-    """(path, via, where) for each path a `## Launch` body names, outside a **Read...** or **MCP** item (a list item,
+def launch_paths(text: str, aliases=frozenset()):
+    """(path, via, role) for each path a `## Launch` body names, outside a **Read...** or **MCP** item (a list item,
     an unindented line or an unindented fence starts an item; an indented line continues it; a blank line outside a
     fence ends it): via is None for a backticked path span, else the launch-command path's flag (`--add-dir` or
-    `cd`), read from each fenced line and each backticked span that is not a path span. where is True for the first
+    `cd`), read from each fenced line and each backticked span that is not a path span. role is "label" for the first
     path span of a where-label item (WHERE_LABEL_RE: **Launch:**, **Repo:** and their kin), the item's value as
-    pickups' Repo rule reads it."""
-    out, fence, skip, cont, where, taken = [], False, False, "", False, False
+    pickups' Repo rule reads it, and "reach" for every path span of a **Launch:** item whose first span is a launch
+    alias (`aliases`, case-folded: the launch-folders file's keys), which states that alias's launch and so has no
+    value (p67-1); else None."""
+    out, fence, skip, cont, where, taken = [], False, False, "", None, False
     for line in text.split("\n"):
         if FENCE_RE.match(line):
             if not fence and not line[:1].isspace():
-                skip = where = False
+                skip, where = False, None
             fence, cont = not fence, ""
             continue
         if fence:
@@ -969,23 +1027,27 @@ def launch_paths(text: str):
             if line.rstrip().endswith("\\"):
                 cont += line.rstrip()[:-1] + " "
                 continue
-            out.extend((p, via, False) for p, via in command_paths(cont + line))
+            out.extend((p, via, None) for p, via in command_paths(cont + line))
             cont = ""
             continue
         if not line.strip():
-            skip = where = False
+            skip, where = False, None
             continue
         m = LIST_ITEM_RE.match(line)
         item = m.group(2) if m else (line if not line[:1].isspace() else None)
         if item is not None:
-            skip, where, taken = bool(SKIP_LABEL_RE.match(item)), bool(WHERE_LABEL_RE.match(item)), False
+            skip, where, taken = bool(SKIP_LABEL_RE.match(item)), None, False
+            if WHERE_LABEL_RE.match(item):
+                first = SPAN_RE.search(item)
+                where = ("reach" if LAUNCH_LABEL_RE.match(item) and first and first.group(1).strip().casefold()
+                         in aliases else "label")
         if not skip:
             for s in SPAN_RE.findall(line):
                 if is_path_span(s):
-                    out.append((s, None, where and not taken))
-                    taken = taken or where
+                    out.append((s, None, "reach" if where == "reach" else where if not taken else None))
+                    taken = taken or bool(where)
                 else:
-                    out.extend((p, via, False) for p, via in command_paths(s))
+                    out.extend((p, via, None) for p, via in command_paths(s))
     return out
 
 
@@ -1250,22 +1312,38 @@ def launcher_for(checkout, lf, git, holds=None):
 D3_SPLIT = ("split it into one task per checkout chained by `depends-on:` (they stay in one chain, a Leg boundary "
             "between them), or, for a checkout it only reads, declare `surfaces:` without that checkout or move the "
             "path under a **Read...** item")
+# A row that names two checkouts (p67-1, the header's Two checkouts): the remedy its `leftOut` line names. unfinished-
+# rollout.py copies it to read the line back, so P15's needs-you check (tests/serial-chains.test.sh) fails when they
+# differ.
+SPLIT_MARK = "one task per checkout at the next reshuffle"
+# The fix that clears each source of a checkout a split row only reads (the header's Two checkouts).
+FIX_READ = "move it under a **Read...** item"
+FIX_DECLARE = "declare `surfaces:` without it"
+FIX_DROP = "drop it from `surfaces:`"
+FIX_ADDED = "drop its `--surface`"
+# The `## Launch` paths that name a checkout (cmd_plan's `nm`): a where-label value and another toplevel span.
+NAMING = ("label", "top")
+
+
+def _uniq(keys):
+    """Checkout keys once each, case-folded, in first-seen order."""
+    out = {}
+    for k in keys:
+        out.setdefault(k.casefold(), k)
+    return list(out.values())
 
 
 def cross_checkout_refusal(slug, alias, folder, commits, lf, git):
-    """ADR 0074 d3's refusal line for an aliased member whose `repo:` surfaces' checkouts (`commits`, keys) are not
-    all its launch folder's (launch_checkout, a key or None), or None when they are. Its remedies, in turn: a relaunch
-    only when every commit checkout is one checkout, not the launch folder's (that checkout's launcher, else a launch
-    from it), since from any one launch a row committing to two would still be refused; one task per checkout; and,
-    for a checkout it only reads, a `surfaces:` declaration without it or a **Read...** item (D3_SPLIT)."""
+    """ADR 0074 d3's refusal line for an aliased member whose one commit checkout (`commits`, a key) is not its launch
+    folder's (launch_checkout, a key or None), or None when it is. A member whose checkouts are two never reaches it:
+    it names two, so the plan leaves it out with its line instead (p67-1, the header's Two checkouts). Its remedies, in
+    turn: that checkout's launcher, else a launch from it; one task per checkout; and, for a checkout it only reads, a
+    `surfaces:` declaration without it or a **Read...** item (D3_SPLIT)."""
     home = launch_checkout(folder, git)
     if home is not None and all(c.casefold() == home.casefold() for c in commits):
         return None
     where = f"in the checkout {home}" if home else "in no checkout"
     head = f"{slug}: its launch {alias} opens in {folder}, {where}, "
-    if len(commits) > 1:
-        return (head + f"but it commits to the checkouts {', '.join(commits)}: a review cannot leave the Session's "
-                "cwd, so no one launch could finish it (ADR 0074 d3): " + D3_SPLIT)
     c = commits[0]
     hit = launcher_for(c, lf, git)
     move = f"launch it with `{hit[0]}` (its folder {hit[1]} is in {c})" if hit else f"launch it from {c}"
@@ -1389,9 +1467,10 @@ def cmd_plan(args) -> int:
 
     lf_path = os.path.expanduser(args.launch_folders)
     lf, lf_err = load_launch_folders(lf_path)
+    aliases = frozenset(a.casefold() for amap in (lf or ()) for a in amap)   # a **Launch:** item naming one: no value
     git = Git()
     projects = Projects(rr, vault)
-    warns, refusals, session, info = [], [], [], {}
+    warns, refusals, session, info, splits = [], [], [], {}, {}
 
     for slug, note in notes.items():
         proj_names = [n for n in (rr._wikilink_slug(rr._scalar(v)) for v in note.get_list("projects")) if n]
@@ -1452,10 +1531,14 @@ def cmd_plan(args) -> int:
                           + "; give it a ## Launch to launch it elsewhere")
         if why:
             refusals.append(why)
-        # Each `## Launch` path, located once: a launch-command path or a where-label item's value is reach, and so is
-        # any other path span that is a checkout's toplevel; the rest are predictions (ADR 0067 d4).
+        # Each `## Launch` path, located once: a launch-command path, a where-label item's value and each path of a
+        # **Launch:** item naming an alias are reach, and so is any other path span that is a checkout's toplevel; the
+        # rest are predictions (ADR 0067 d4). `nm` is what the path names (p67-1, the header's Two checkouts): "label"
+        # for a where-label value in a checkout, "top" for another toplevel span (NAMING, each names its checkout);
+        # "launch" for a path in a checkout that a **Launch:** item naming an alias states, which names nothing; else
+        # None (a launch-command path, a prediction, or a path in no checkout).
         launch_named = []
-        for path, via, where in launch_paths(note.section_text("## Launch")):
+        for path, via, role in launch_paths(note.section_text("## Launch"), aliases):
             if too_broad(path):
                 if not declared:
                     cw.append(f"WARN: {slug}: its ## Launch {via or 'path'} {path} is / or the home directory (or "
@@ -1463,9 +1546,43 @@ def cmd_plan(args) -> int:
                               "the task writes there")
                 continue
             tok, key, tw = locate(path, slug, vault_real, git)
-            reach = bool(via or where or (key is not None and tok == ("repo", key)))
-            launch_named.append((path, via, reach, tok, key, tw))
-        tokens, added, reach_tops = [], [], []
+            top = key is not None and tok == ("repo", key)
+            reach = bool(via or role or top)
+            nm = (None if key is None or via else "launch" if role == "reach" else "label" if role == "label"
+                  else "top" if top else None)
+            launch_named.append((path, via, nm, reach, tok, key, tw))
+        # What it names itself (p67-1, the header's Reach and prediction and Two checkouts): each absolute `touches:`
+        # item (undeclared only) and each added path that sits in a checkout and is no bookkeeping, with its key.
+        touch_abs, add_abs = [], []
+        if not declared:
+            for item in note.get_list("touches"):
+                v = rr._scalar(item).strip()
+                if v.startswith(("/", "~")):
+                    try:
+                        t, k, _tw = locate(v, slug, vault_real, git)
+                    except ValueError:
+                        continue
+                    if k is not None and not bookkeeping(t):
+                        touch_abs.append((v, t, k))
+        for raw in adds.get(slug.lower(), []):
+            t = added_token(raw)
+            if t[0] == "path":
+                t, k, _tw = locate(t[1], slug, vault_real, git)
+                if k is not None and not bookkeeping(t):
+                    add_abs.append((raw, t, k))
+        # A member places itself when it has a launch of its own in a checkout outside the vault, or names a checkout:
+        # a `## Launch` reach path in one, a prediction there, a body path the plan reads, an absolute `touches:` item
+        # or an added path. Placed, it no longer reaches its first project's `Local:` (below).
+        placed_self = bool(
+            (own and alias and folder and not in_vault(folder, vault_real) and launch_checkout(folder, git))
+            or any(k is not None and (r or not bookkeeping(t)) for _p, _v, _w, r, t, k, _tw in launch_named)
+            or body_named or touch_abs or add_abs)
+        # What names a checkout: a where-label value (label_keys) and any other `## Launch` span that is a checkout's
+        # toplevel (top_keys); `--add-dir`, `cd`, a **Launch:** item naming an alias, the launch folder and `Local:` are
+        # reach only and name nothing.
+        label_keys = [k for _p, _v, nm, _r, _t, k, _tw in launch_named if nm == "label"]
+        top_keys = [k for _p, _v, nm, _r, _t, k, _tw in launch_named if nm == "top"]
+        tokens, added, reach_tops, decl_named = [], [], [], []
         if declared:
             for raw in declared:
                 try:
@@ -1477,16 +1594,68 @@ def cmd_plan(args) -> int:
                         tokens.append(claim(p, slug, vault_real, git, cw))
                     else:
                         tokens.append(parse_token(r))
+                    decl_named.append((raw, tokens[-1]))
                 except ValueError as e:
                     refusals.append(f"{slug}: surfaces: {raw} is not a surface token ({e}): write one of "
                                     f"{TOKEN_FORMS}")
-        root_src, root_adds, derived = None, [], False
+        # The route (p67-1, the header's Launch rule): an aliased member whose where-labels name exactly one checkout
+        # other than its launch folder's, and nothing else names another, opens in that checkout. A label restating its
+        # launch folder (in its launch folder's own checkout, home0, at that folder or above it) decides no route, and
+        # after one it, and a **Launch:** alias item's path restating that folder, restated the launch it replaced:
+        # they leave its works, what it names and ruling (c)'s sources. Every other label and toplevel span in home0
+        # counts, so it stops the route. A member whose `## Launch` requires MCP namespaces is never routed: the plan
+        # cannot read which servers a launch carries, so it keeps the launch its servers were chosen for.
+        home0 = launch_checkout(folder, git) if alias and folder and not in_vault(folder, vault_real) else None
+        launch_real = os.path.realpath(folder).casefold() if home0 else None
+
+        def restates(path, key):
+            """Whether a `## Launch` path restates the launch folder: in home0, at the folder or above it."""
+            if launch_real is None or key is None or key.casefold() != home0.casefold():
+                return False
+            p = os.path.realpath(os.path.expanduser(path)).casefold().rstrip("/")
+            return launch_real == p or launch_real.startswith(p + "/")
+        if declared:
+            pred = [(t, k) for t in tokens for k in works_of([t], [], git)]
+        else:
+            pred = [(t, k) for _p, _v, _n, r, t, k, _tw in launch_named
+                    if not r and k is not None and not bookkeeping(t)]
+            pred += [(t, k) for _v, t, k in touch_abs]
+        pred += [(t, k) for _r, t, k in add_abs]
+        pre = _uniq([k for p, _v, nm, _r, _t, k, _tw in launch_named if nm == "label" and not restates(p, k)]
+                    + top_keys + [k for _t, k in pred])
+        away = [k for k in label_keys if home0 is None or k.casefold() != home0.casefold()]
+        mcp = required_mcp(note.section_text("## Launch"))
+        routed, c = None, pre[0] if len(pre) == 1 else None
+        routable = bool(alias and folder and not why and away and c)
+        if routable and mcp:
+            cw.append(f"WARN: {slug}: its ## Launch names the checkout {c} as where it works, not its launch "
+                      f"{alias}'s ({folder}), but it requires {', '.join(mcp)}, which a route could leave behind: it "
+                      f"keeps `{alias}`, unrouted (ADR 0067 d4); give it a `launch:` whose folder is in {c} and that "
+                      "carries them")
+        elif routable:
+            # Its launcher only when that folder holds each label, span and prediction path it names there (p63-5's
+            # rule), so a label at depth takes the toplevel's launcher before a deeper one.
+            at = lambda t: (repo_parts(t[1])[1] or "") if t[0] == "repo" else ""  # noqa: E731
+            holds = [at(t) for _p, _v, nm, _r, t, k, _tw in launch_named
+                     if nm in NAMING and k.casefold() == c.casefold()]
+            holds += [at(t) for t, k in pred if k.casefold() == c.casefold()]
+            hit, prev = launcher_for(c, lf, git, holds), (alias, folder)
+            alias, folder = hit if hit else ("", None)
+            routed = c
+            took = f"with `{alias}` from {folder}" if alias else f"with `claude` from {c}"
+            cw.append(f"WARN: {slug}: its ## Launch names the checkout {c} as where it works, not its launch "
+                      f"{prev[0]}'s ({prev[1]}): it launches {took} and works that checkout's Chain copy (ADR 0067 d4, "
+                      "ADR 0074 d3)")
+        # Restated: after a route, a label or a **Launch:** alias item's path restating the launch folder it replaced.
+        restated = lambda p, nm, k: bool(routed and nm in ("label", "launch") and restates(p, k))  # noqa: E731
+        root_src, root_adds, derived, rel_named = None, [], False, []
         if not declared:
             # Derived claims: a reach path in a checkout names only that checkout (works); the vault root narrows below;
             # Work/Tasks paths and the ledgers are bookkeeping, dropped with no WARN (ADR 0059, ADR 0067 d5).
             places = [(tok, key, tw, reach, f"its ## Launch {via or 'path'} {path}")
-                      for path, via, reach, tok, key, tw in launch_named]
-            if proj_names:
+                      for path, via, nm, reach, tok, key, tw in launch_named if not restated(path, nm, key)]
+            # A member that places itself reaches only what it names, never its first project's `Local:` (p67-1).
+            if proj_names and not placed_self:
                 pname = proj_names[0]
                 places += [locate(loc, slug, vault_real, git) + (True, f"its project [[{pname}]]'s Local: {loc}")
                            for loc in LOCAL_RE.findall(projects.read(pname)[1])]
@@ -1536,6 +1705,7 @@ def cmd_plan(args) -> int:
                             continue
                         if t[0] == "repo" and repo_parts(t[1])[1] is not None and not bookkeeping(t):
                             tokens.append(t)
+                            rel_named.append((v, tops[0]))
                             derived = True
                 else:
                     cw.append(f"WARN: {slug}: its touches: {', '.join(rels)} name paths in a checkout, and it works "
@@ -1620,15 +1790,50 @@ def cmd_plan(args) -> int:
         works = works_of(parsed, reach_tops, git)
         pathonly = [v for k, v in parsed
                     if k == "repo" and repo_parts(v)[1] is None and v.casefold() not in {w.casefold() for w in works}]
+        # Two checkouts (p67-1, the header's Two checkouts): what names a checkout is a where-label value (one restating
+        # the launch folder left out after a route), a toplevel span and a commit checkout. A row naming two is left
+        # out with its line, never refused: the rest of its project's chain is written. `named_by` gives, per checkout,
+        # what names it there and the fix that clears that source.
+        named = sorted(_uniq([k for p, _v, nm, _r, _t, k, _tw in launch_named
+                              if nm in NAMING and not restated(p, nm, k)] + commits))
+        listed = named if len(named) > 1 else (d_tops if derive and len(d_tops) > 1 else [])
+        split = None
+        if listed:
+            named_by = {}
+
+            def name(key, src, fix):
+                e = named_by.setdefault(key.casefold(), ([], []))
+                for xs, x in ((e[0], src), (e[1], fix)):
+                    if x not in xs:
+                        xs.append(x)
+            for p, _v, nm, r, t, k, _tw in launch_named:
+                if k is not None and not restated(p, nm, k) and (
+                        nm in NAMING or (not declared and not r and not bookkeeping(t))):
+                    name(k, f"its ## Launch path {p}", FIX_READ)
+            for v, _t, k in touch_abs:
+                name(k, f"its touches: {v}", FIX_DECLARE)
+            for v, k in rel_named:
+                name(k, f"its touches: {v}", FIX_DECLARE)
+            for p, _t, k, _tw in body_named:
+                name(k, f"its body path {p}", FIX_DECLARE)
+            for raw, t in decl_named:
+                for k in works_of([t], [], git):
+                    name(k, f"its surfaces: {raw}", FIX_DROP)
+            for raw, _t, k in add_abs:
+                name(k, f"--surface {raw}", FIX_ADDED)
+            parts = [f"{k} by {', '.join(named_by[k.casefold()][0])} ({'; '.join(named_by[k.casefold()][1])})"
+                     if k.casefold() in named_by else k for k in listed]
+            split = (f"{slug}: it names the checkouts {', '.join(listed)}, and a row works only the one checkout it "
+                     f"launches from (ADR 0074 d3): cut it {SPLIT_MARK}, chained by `depends-on:`, then /thread:orient "
+                     f"--steer; for a checkout it only reads, clear what names it there: {'; '.join(parts)}")
         pending = None
         if not alias:
-            if len(commits) == 1:
-                folder = commits[0]
-            elif commits:
+            # An alias-less row opens from the one checkout it names, whatever else it reaches; naming none, from its
+            # one `works` checkout (ADR 0059 d4).
+            if split:
                 folder = vault_real
-                pending = (f"{slug}: it writes the checkouts {', '.join(commits)} and has no launch alias: a review "
-                           "cannot leave the Session's cwd, so its Leg could finish only one (ADR 0074 d3): "
-                           + D3_SPLIT)
+            elif len(named) == 1:
+                folder = named[0]
             elif len(works) == 1:
                 folder = works[0]
             elif works:
@@ -1639,27 +1844,20 @@ def cmd_plan(args) -> int:
                            "`depends-on:`, or declare `surfaces:` without a checkout it only reads")
             else:
                 folder = pathonly[0] if len(pathonly) == 1 else vault_real
+        elif split:
+            pass
         elif folder and works and in_vault(folder, vault_real):
             which = f"checkout {works[0]}" if len(works) == 1 else f"checkouts {', '.join(works)}"
-            # A relaunch fixes it only while its `repo:` surfaces name one checkout at most: committing to two, it
-            # would be refused from any launch by d3 (cross_checkout_refusal's rule).
-            relaunch = "give it a `launch:` whose folder is in that checkout, " if len(commits) < 2 else ""
             pending = (f"{slug}: its launch {alias} opens in {folder}, inside the vault, but it writes the {which}: "
-                       f"leg.py done finishes only commits in the Leg's own checkout, so {relaunch}split it into one "
-                       "task per checkout chained by `depends-on:`, or declare `surfaces:` without a checkout it only "
-                       "reads")
+                       "leg.py done finishes only commits in the Leg's own checkout, so give it a `launch:` whose "
+                       "folder is in that checkout, split it into one task per checkout chained by `depends-on:`, or "
+                       "declare `surfaces:` without a checkout it only reads")
         elif folder and commits:
             pending = cross_checkout_refusal(slug, alias, folder, commits, lf, git)
-        # p63-5: a member whose launch its body and `touches:` decide is never given the vault for code work. Naming two
-        # checkouts (files in each, or only their toplevels), no one launch could finish it; naming a code path it
-        # cannot place while it would open in the vault, its Leg could commit nowhere.
-        if derive and len(d_tops) > 1:
-            pending = (f"{slug}: it has no ## Launch, and its body or touches: name the checkouts "
-                       f"{', '.join(d_tops)}: a review cannot leave the Session's cwd, so no one launch could finish it "
-                       "(ADR 0074 d3): give it a ## Launch whose **Repo:** names the checkout it commits to (a path it "
-                       "only reads then goes under a **Read...** item), split it into one task per checkout chained by "
-                       "`depends-on:`, or declare `surfaces:` for the files it writes")
-        elif derive and not d_tops and body_rel and folder and in_vault(folder, vault_real):
+        # p63-5: a member whose launch its body and `touches:` decide is never given the vault for code work: naming a
+        # code path it cannot place while it would open in the vault, its Leg could commit nowhere (naming two checkouts
+        # it is left out above).
+        if derive and not split and not d_tops and body_rel and folder and in_vault(folder, vault_real):
             pending = (f"{slug}: it has no ## Launch and names {', '.join(f'`{p}`' for p in body_rel[:3])} in no "
                        f"checkout it can place, so its Leg would open in the vault ({folder}), where it cannot commit "
                        "them (ADR 0074 d3): give it a ## Launch whose **Repo:** names its checkout, or `touches:` with "
@@ -1668,9 +1866,12 @@ def cmd_plan(args) -> int:
 
         # Ruling (c): no serial self-rollouts. A reach path is a source of its own: it leaves no token behind. A
         # launch-command path is compared by its located checkout, so one not made yet still counts. Its project
-        # notes are read only for a member that places itself nowhere (the header's Ruling (c)).
+        # notes are read only for a member that places itself nowhere (the header's Ruling (c)). After a route, a label
+        # restating the launch folder it replaced is no source (p67-1); a toplevel span always is.
         sources, own_reach = [], []
-        for p, via, reach, _tok, key, _tw in launch_named:
+        for p, via, nm, reach, _tok, key, _tw in launch_named:
+            if restated(p, nm, key):
+                continue
             if reach and key is not None:
                 own_reach.append(key)
             if via:
@@ -1697,9 +1898,11 @@ def cmd_plan(args) -> int:
         deps = list(rr._dep_entries(note)) + extra_deps.get(slug.lower(), [])
         info[slug] = {"surfaces": canon, "source": source, "added": sorted(set(added)), "launch": launch,
                       "works": works, "deps": deps, "project": proj_names[0].casefold() if proj_names else None,
-                      "mcp": required_mcp(note.section_text("## Launch"))}
+                      "mcp": mcp}
         if lane:
             session.append({"slug": slug, "why": lane})
+        elif split:
+            splits[slug] = split
         elif pending:
             refusals.append(pending)
 
@@ -1707,11 +1910,14 @@ def cmd_plan(args) -> int:
     for v, slug, _gate in unsigned_pairs:
         if by_key.get(norm(slug)) in lane_slugs:
             warns.append(f"WARN: --unsigned {v}: {slug} is a session-lane member, never left out")
+        elif by_key.get(norm(slug)) in splits:
+            warns.append(f"WARN: --unsigned {v}: {slug} names two checkouts and is left out to be cut first, never "
+                         "held for a gate (p67-1)")
     # Unsigned gates (p56-3, ADR 0034): each non-lane member's own records (gated_inputs.py's unsigned_hold), then each
     # --unsigned gate they do not already name; a member any gate holds is left out (the header's Unsigned gates).
     held = {}
     for s in notes:
-        if s in lane_slugs:
+        if s in lane_slugs or s in splits:   # a row that names two checkouts is cut before any gate is asked (p67-1)
             continue
         note = notes[s]
         pending_text, left_text = note.section_text(rr.GATE_PENDING_SECTION), note.section_text(LEFT_OUT_SECTION)
@@ -1743,6 +1949,9 @@ def cmd_plan(args) -> int:
                 hit.add(v)
                 if ns not in needs:
                     needs.append(ns)
+        if s in splits:   # its line is the cut (p67-1); its dependants name the row to cut
+            left[s] = (f"cut [[{s}]] {SPLIT_MARK}", splits[s])
+            continue
         remedy, line = None, None
         if s in held:
             remedy, line = gi.gate_remedy(s), gi.gate_line(s, [r["gate"] for r in held[s]])
