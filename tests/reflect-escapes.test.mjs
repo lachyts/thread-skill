@@ -474,16 +474,18 @@ test('E8: blame stops at each landing, so a line older than a pr\'s second squas
   assert.ok(has(a.flags, /^escapes: pr #5 of \[\[a1\]\] matches 2 commits on origin\/main: all of them are its commits$/), a.flags.join('\n'))
 })
 
-test('E8: the checker\'s origin decides: a finding the reviewed change introduced or worsened is excluded, a pre-existing one and one with no Confirm table are Escapes', (t) => {
-  // one older task's lines, three later findings on them (p69-1, ADR 0037 d7 as amended 2026-12-16)
+test('E8: the checker\'s origin decides: a finding the reviewed change introduced, worsened or left stale is excluded, a pre-existing one and one with no origin to read are Escapes', (t) => {
+  // one older task's lines, six later findings on them (p69-1, ADR 0037 d7 as amended 2026-12-16)
   const home = tmpHome(t)
   const w = new Repo(home)
   w.commit('init', { 'README.md': 'demo\n' })
-  const s1 = w.commit('a1: add c (#1)', { 'c.txt': 'c1\nc2\nc3\nc4\n' })
+  const s1 = w.commit('a1: add c (#1)', { 'c.txt': 'c1\nc2\nc3\nc4\nc5\nc6\nc7\n' })
   const later = w.commit('later work', { 'e.txt': 'e\n' })
+  const lines = [1, 2, 4, 5, 6, 7].map((l, i) => [i + 1, `c.txt:${l}`, '—'])
   w.commit('review later, checked', {
-    'docs/reviews/2026-10-06-checked.md': reviewDoc(later.slice(0, 7), 'consumed', [[1, 'c.txt:1', '—'], [2, 'c.txt:2', '—'], [3, 'c.txt:4', '—']], null,
-      [[1, `introduced (${later.slice(0, 7)})`], [2, `**pre-existing** (${s1.slice(0, 7)})`], [3, 'worsened (a sibling site left stale)']]),
+    'docs/reviews/2026-10-06-checked.md': reviewDoc(later.slice(0, 7), 'consumed', lines, null,
+      [[1, `introduced (${later.slice(0, 7)})`], [2, `**pre-existing** (${s1.slice(0, 7)})`], [3, 'worsened (a sibling site left stale)'],
+        [4, `pre-existing text left stale by ${later.slice(0, 7)}`], [5, `pre-existing (${s1.slice(0, 7)}; already stale before the diff)`], [6, '—']]),
   })
   w.commit('review later, unchecked', { 'docs/reviews/2026-10-06-unchecked.md': reviewDoc(later.slice(0, 7), 'consumed', [[1, 'c.txt:3', '—']]) })
   w.publish()
@@ -492,14 +494,16 @@ test('E8: the checker\'s origin decides: a finding the reviewed change introduce
   const a = run(home, 'ra', { repo: w.dir })
   assert.equal(a.escapes.count, 1)
   assert.deepEqual(a.escapes.bySource, { fixes: 0, reverts: 0, reviews: 1 })
+  const checked = (row, cite, origin) => ({ source: 'review', doc: 'docs/reviews/2026-10-06-checked.md', head: later, row, cite, status: 'consumed', disposition: null, origin })
   assert.deepEqual(task(a, 'a1').evidence, [
-    { source: 'review', doc: 'docs/reviews/2026-10-06-checked.md', head: later, row: 2, cite: 'c.txt:2', status: 'consumed', disposition: null,
-      origin: `**pre-existing** (${s1.slice(0, 7)})` },
+    checked(2, 'c.txt:2', `**pre-existing** (${s1.slice(0, 7)})`),
+    checked(5, 'c.txt:6', `pre-existing (${s1.slice(0, 7)}; already stale before the diff)`),
+    checked(6, 'c.txt:7', '—'),
     { source: 'review', doc: 'docs/reviews/2026-10-06-unchecked.md', head: later, row: 1, cite: 'c.txt:3', status: 'consumed', disposition: null, origin: null },
-  ], 'the introduced and worsened rows are no Escape of a1')
-  assert.equal(a.escapes.excluded.introducedRows, 2, 'counted, never dropped silently')
+  ], 'the introduced, worsened and left-stale rows are no Escape of a1')
+  assert.equal(a.escapes.excluded.introducedRows, 3, 'counted, never dropped silently')
   assert.equal(a.escapes.partial, false)
-  assert.ok(has(a.flags, /^escapes: 1 review Escape\(s\) rest on git blame alone, their round holding no checker origin \(no `## Confirm` row: a round before ADR 0065, or an `Unchecked:` round\): docs\/reviews\/2026-10-06-unchecked\.md #1; a later change's own finding on an older line can be among them, so Quality can read too low$/), a.flags.join('\n'))
+  assert.ok(has(a.flags, /^escapes: 2 review Escape\(s\) rest on git blame alone, with no checker origin to read \(no `## Confirm` row: a round before ADR 0065, or an `Unchecked:` round; or an origin cell that names neither the reviewed change nor older work\): docs\/reviews\/2026-10-06-checked\.md #6 \(origin names neither\), docs\/reviews\/2026-10-06-unchecked\.md #1 \(no Confirm row\); a later change's own finding on an older line can be among them, so Quality can read too low$/), a.flags.join('\n'))
 })
 
 // ---- E9: degradation ----------------------------------------------------------------------------------------
