@@ -584,6 +584,54 @@ test('L1 (p55-5): the soft pause re-moded hand-over moves its 0.5 h to other.han
   assert.equal(ledgerCli(h2, LSINCE, LUNTIL).row.other['hand-over'] ?? 0, 0, 'a hand-over pause before since adds nothing')
 })
 
+// p69-4 (gap 6, the 12-05 shape): a Lead hand-over's pause with no fresh lead past its 45-minute grace is a leaderless
+// wait. x's Slot ends as the pause opens; `handed` is the handed line {at, listed?, session} (null: none), `entries`
+// the lead-entries inside the pause [ts, session], and y's Slot runs the hour after its `resumed`.
+const Z = (d, hms) => `2026-10-${d}T${hms}Z`
+const plus1h = (ts) => new Date(Date.parse(ts) + 3600000).toISOString()
+const handOver = (pause, handed, entries, resumed) => byTs(slot('x', new Date(Date.parse(pause) - 3600000).toISOString(), pause),
+  [[pause, 'paused', null, { mode: 'hand-over' }]],
+  handed ? [[handed.at, 'hand-over', null, { outcome: 'handed', ...(handed.listed === undefined ? {} : { listed: handed.listed }), session: handed.session ?? 'H' }]] : [],
+  entries.map(([ts, session]) => [ts, 'lead-entry', null, { by: 'stage', session }]), [[resumed, 'resumed', null, {}]], slot('y', resumed, plus1h(resumed)))
+
+test('HO1-HO8 (p69-4): a handed-over pause past its grace with no fresh lead is stalls/lead-absent, a lead for the audit; a fresh lead inside the grace, no handed line or the handing session leaves it other/hand-over; held to the window', (t) => {
+  const h = setup(t)
+  const HO = (hms) => Z('06', hms)
+  const cases = [
+    ['ho1-listed', handOver(HO('21:00:00'), { at: HO('21:00:10'), listed: true }, [[Z('07', '22:00:00'), 'F']], Z('07', '22:30:00')),
+      { 'stalls/lead-absent': 24.25, 'other/hand-over': 1.25 }, [24.25]],
+    ['ho2-36h', handOver(HO('08:00:00'), { at: HO('08:00:10') }, [[Z('07', '20:00:00'), 'F']], Z('07', '20:30:00')),
+      { 'stalls/lead-absent': 35.25, 'other/hand-over': 1.25 }, [35.25]],
+    ['ho3-in-grace', handOver(HO('21:00:00'), { at: HO('21:00:10') }, [[HO('21:20:00'), 'F']], HO('23:20:00')),
+      { 'stalls/lead-absent': 0, 'other/hand-over': 2.333 }, []],
+    ['ho4-handing', handOver(HO('21:00:00'), { at: HO('21:00:10') }, [[HO('22:00:00'), 'H'], [Z('07', '02:00:00'), 'F']], Z('07', '02:30:00')),
+      { 'stalls/lead-absent': 4.25, 'other/hand-over': 1.25 }, [4.25]],
+    ['ho5-manual', handOver(HO('21:00:00'), { at: HO('21:30:00'), listed: false }, [[Z('07', '01:30:00'), 'F']], Z('07', '02:00:00')),
+      { 'stalls/lead-absent': 4, 'other/hand-over': 1 }, [4]],
+    ['ho6-unhanded', handOver(HO('21:00:00'), null, [[Z('07', '01:00:00'), 'F']], Z('07', '01:00:00')),
+      { 'stalls/lead-absent': 0, 'other/hand-over': 4 }, []],
+    ['ho7-across', handOver(Z('04', '20:00:00'), { at: Z('04', '20:00:10') }, [[Z('05', '04:00:00'), 'F']], Z('05', '04:30:00')),
+      { 'stalls/lead-absent': 4, 'other/hand-over': 0.5 }, [4]],
+    ['ho8-7min', handOver(HO('21:00:00'), { at: HO('21:00:10') }, [[HO('21:07:00'), 'F']], HO('21:30:00')),
+      { 'stalls/lead-absent': 0, 'other/hand-over': 0.5 }, []],
+  ]
+  plant(h, cases)
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  assert.deepEqual(b.intervals.filter((i) => i.rollout === 'ho1-listed' && i.cause === 'lead-absent').map((i) => [i.from, i.to]),
+    [['2026-10-06T21:45:00.000Z', '2026-10-07T22:00:00.000Z']], 'from the grace\'s end to the fresh lead\'s first entry')
+  assert.deepEqual(b.intervals.filter((i) => i.rollout === 'ho7-across' && i.cause === 'lead-absent').map((i) => [i.from, i.to]),
+    [[LSINCE, '2026-10-05T04:00:00.000Z']], 'from since, never before it')
+  assert.ok(!b.leads.some((l) => /^ho/.test(l.rollout) && l.kind === 'pause'), 'a hand-over is never his pause')
+  // CLAUDE.md's review rule 2: one wholly before since adds nothing
+  const w = setup(t)
+  plant(w, [['ho-before', handOver(Z('02', '21:00:00'), { at: Z('02', '21:00:10') }, [[Z('03', '22:00:00'), 'F']], Z('03', '22:30:00'))]])
+  const bw = ledgerCli(w, LSINCE, LUNTIL)
+  assert.deepEqual([bw.row.hours, bw.row.other], [H0, {}], JSON.stringify(bw.row))
+  // the grace is the lead's own unopened bound (reconcile-rollout.py's HAND_OVER_UNOPENED_MINUTES), one number
+  assert.equal(py(h, RUN_RECORD, 'm.HAND_OVER_GRACE_MINUTES'), py(h, RECONCILE, 'm.HAND_OVER_UNOPENED_MINUTES'))
+})
+
 test('L1 (p57-4): the soft pause re-moded hard with awaits moves its 0.5 h from other.pause to other.dependency, every class unchanged and no pause lead; one before since adds nothing', (t) => {
   const h = setup(t)
   fixture(h, { 'l-holds': FIXTURE['l-holds'].map((e) => (e[1] === 'paused' ? [e[0], 'paused', null, { mode: 'hard', awaits: ['other-fix'] }] : e)) })

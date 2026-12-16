@@ -1717,6 +1717,11 @@ INERT_OPTIONAL = {"base": _str, "main": _str, "head": _str, "globs": _capped(MAX
 # suite-started and suite-ended (verify-slot.py run, lead-integrate.py verify), base-moved (lead-integrate.py base-moved).
 
 STOP_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "mac-sleep", "halt", "watchdog", "login-refused")
+# p69-4 (gap 6): a handed-over rollout's grace for its fresh lead, from its hand-over pause's start (a listed one; a
+# manual one has none): past it, with no other session's lead-entry, the ledger prices the pause stalls/lead-absent.
+# reconcile-rollout.py's HAND_OVER_UNOPENED_MINUTES, after which `moving` and the Stops pass call it his, is the same
+# number (tests/reflect-ledger.test.mjs pins the two equal).
+HAND_OVER_GRACE_MINUTES = 45
 ENTRY_BYS = ("lachy", "stage", "watchdog", "heartbeat", "repair", "catch-up")
 ENTRY_STOPS = ("usage-limit", "dead-lead", "mac-restart", "halt", "watchdog", "pause", "catch-up", "hand-over",
                "login-refused")

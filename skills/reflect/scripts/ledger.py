@@ -62,7 +62,8 @@ The model. The ledger prices the hours each cause class cost, ranked by cause, n
   What the suite cover cannot see: a suite can outlive its lead (which is why a suite-ended is no sign of life), so a
   lead that died right after launching its own verify has that suite's run and slot wait taken out of its silence. A
   silence is priced stalls/lead-absent, each piece also a `lead-absent` lead, in two places only:
-  the lane (below), and a not-running stretch an ABSENT_MARKERS marker labels. The brief's "an idle-slots marker" is read
+  the lane (below), and a not-running stretch an ABSENT_MARKERS marker labels (a leaderless hand-over, p69-4, is a
+  third stalls/lead-absent, read from the hand-over's own lines, never from silences: `other`'s hand-over entry). The brief's "an idle-slots marker" is read
   as those five Mac-wide holds (score.py's MAC_HOLDS: hold-trickle, hold-away-cap, hold-heat, hold-quota,
   hold-last-start), since execute's away.md says a lead never halts under one; under any other marker a lead may halt,
   and its wait keeps its own cause. Window: a silence's bounds come from the whole record, lines before since and after
@@ -178,7 +179,14 @@ TIME_LOST_CAUSES, the schema's one copy), keyed by the record's own values where
   subtracted wherever his is, as one `own`, and only its add is split out of `pause`), hand-over and hand-over-drain (a
   Lead hand-over's pause, from its `paused` line of mode hand-over to the `resumed` its fresh lead's Reinstate writes,
   and its drain's idle Slots, p55-5: the engine's own, never his pause and never a stall; subtracted wherever his is, as
-  one `own`, its add split out of `pause`, both held to the window as every pause is).
+  one `own`, its add split out of `pause`, both held to the window as every pause is). p69-4 (gap 6), the leaderless
+  hand-over: a hand-over pause with a `hand-over` line of outcome handed inside it (leaderless_hand_overs()) is split.
+  From T0 (its start + RR.HAND_OVER_GRACE_MINUTES when the line is listed, a missing `listed` read as listed, never
+  before the handed line; else, a manual hand-over, the handed line's ts) to E (the first later `lead-entry` whose
+  session is not the handed line's, two matching only when both are non-empty and equal; else the pause's end) it is
+  stalls/lead-absent, each piece a `lead-absent` lead: the fresh lead the Stage should have started never came. The
+  rest stays other/hand-over, and the whole pause stays in `own`. Window: T0 and E come from the whole record, a handed
+  line before since included, and only the part inside the live span is priced.
 
 A suite runs from its suite-started to its suite-ended (or its seconds before a suite-ended with no start); one with no
 end is priced 0 and counted (`suite-unfinished`). A completion suite (p57-4) is priced as any suite is: its verify-slot
@@ -755,6 +763,36 @@ def own_waits(lines, hi):
     return out
 
 
+def _same_session(a, b):
+    """Two sessions match only when both are non-empty strings and equal (reconcile-rollout.py's _same_session rule)."""
+    return isinstance(a, str) and isinstance(b, str) and bool(a) and a == b
+
+
+def leaderless_hand_overs(lines, pauses):
+    """p69-4 (gap 6): the leaderless part of each Lead hand-over pause (`pauses`, score's {start, end} of mode
+    hand-over), [(T0, E)] in ms, over the whole record (the module docstring's hand-over entry). A pause with a
+    `hand-over` line of outcome handed inside it (its first) is split: T0 is its start + RR.HAND_OVER_GRACE_MINUTES when
+    the line is listed (a missing `listed` reads listed), never before the handed line itself, else (a manual hand-over,
+    `listed: false`) the handed line's ts; E is the first later `lead-entry` whose session is not the handed line's
+    (_same_session), else the pause's end. A pause with no handed line, or whose fresh lead entered by T0, gives
+    nothing. The caller holds it to its window."""
+    grace = RR.HAND_OVER_GRACE_MINUTES * 60 * 1000
+    out = []
+    for p in pauses:
+        a, b = p["start"], p["end"]
+        handed = next(((t, d) for t, _n, d in lines
+                       if d.get("kind") == "hand-over" and d.get("outcome") == "handed" and a <= t <= b), None)
+        if handed is None:
+            continue
+        th, dh = handed
+        t0 = max(a + grace, th) if dh.get("listed") is not False else th
+        e = next((t for t, _n, d in lines if th < t <= b and d.get("kind") == "lead-entry"
+                  and not _same_session(d.get("session"), dh.get("session"))), b)
+        if e > t0:
+            out.append((t0, e))
+    return out
+
+
 def gated_marks(lines):
     """p69-2: the record's marks of a --gated run (the module docstring's rule), [(ms, gated)] in time order: (t, True)
     at each `hand-over` line that says `gated: true`, and (t, False) at each bare `merged` line, one whose task had no
@@ -861,14 +899,20 @@ def measure(slug, lines, since, until, is_live):
     # p54-14: an Engine catch-up's pause stays in `own` for every subtraction below; only its add is its own cause. So
     # does a Lead hand-over's (p55-5).
     catchup = win([(p["start"], p["end"]) for p in sc.pauses if p["mode"] == "catch-up"])
-    handover = win([(p["start"], p["end"]) for p in sc.pauses if p["mode"] == "hand-over"])
+    handovers = [p for p in sc.pauses if p["mode"] == "hand-over"]
+    handover = win([(p["start"], p["end"]) for p in handovers])
+    # p69-4 (gap 6): a handed-over pause with no fresh lead past its grace is a leaderless wait, stalls/lead-absent; it
+    # stays in `own` (so nothing else prices it), and only its add leaves other/hand-over
+    leaderless = win(leaderless_hand_overs(lines, handovers))
     # p57-4: a hard pause held until named tasks land (its `awaits`) is a dependency wait; it stays in `own` too
     awaiting = win([(p["start"], p["end"]) for p in sc.pauses if p["mode"] == "hard" and p.get("awaits")])
     his = subtract(subtract(subtract(own, catchup), handover), awaiting)
     m.add("other", "pause", his)
     m.lead("pause", his)
     m.add("other", "catch-up", catchup)
-    m.add("other", "hand-over", handover)
+    m.add("other", "hand-over", subtract(handover, leaderless))
+    m.add("stalls", "lead-absent", leaderless)
+    m.lead("lead-absent", leaderless)
     m.add("other", "dependency", awaiting)
 
     def clean(iv):

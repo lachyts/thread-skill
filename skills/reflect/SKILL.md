@@ -401,7 +401,9 @@ the `streak`; `watch`, whether this reading sights a Watch on the top class; the
 `holds` (a ceiling raise the ledger holds, step 14); and `audit`, whether the Monthly audit is due (step 10a). Waits on
 Lachy are priced as stalls (`gate`, `question`, `hand-back`), read from the record's own evidence; the engine's own
 moves as stalls too (`take-out`, and `auto-close`: a wait an automatic close ended, ADR 0086); only his own pause is
-unranked.
+unranked. A Lead hand-over is unranked `other` too, but for its leaderless part (p69-4): handed over and listed, its
+pause past the 45-minute grace with no fresh lead's entry (a manual one from its handed line) is `stalls/lead-absent`,
+a lead for the Monthly audit.
 
 Its `attention` block is the **attention ledger** (ADR 0056; `skills/reflect/scripts/attention.py`'s header holds every
 rule), read past the Run record: `questions`, each question put to Lachy in the window, from the session transcripts'
