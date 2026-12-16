@@ -10,14 +10,16 @@
 //       sign-off is ever asked unseen.
 //   s4  a gate card has no pick and holds on a skip; a skipped card lands its `skip`, SKIP_LANDS as ADR 0090's Decided
 //       for you 4 lists them; § 3.6's **With his stops.** names the two Boards and the Lead-in's skip sentence.
-//   s5  the landing: resolve's root, the writers run from `<root>`, then `stops-seen` with the read's until; a stopped
-//       or unanswered call lands nothing and writes no stamp.
-//   s6  one owner per stop: § 2's bullet adds `--left-to-repair <rollout>` on REPAIR_BESIDE's line and `--no-gates` on
-//       ROUND_CLAUSE's (estate-dispatch.py), and § 3.7's report names REPAIR_BESIDE_WHY and orient-all's round.
+//   s5  the landing: resolve's root, the writers run from `<root>`, then `stops-seen` with the read's until, written on
+//       every default project run once § 3's report is shown, with cards or without; only a stopped or unanswered call
+//       withholds it, and lands nothing.
+//   s6  one owner per stop: § 2's bullet adds `--left-to-repair <rollout>` on REPAIR_BESIDE's line and one
+//       `--left-to-round <task>` per gate ROUND_CLAUSE's line names (estate-dispatch.py), and § 3.7's report names
+//       REPAIR_BESIDE_WHY and orient-all's round.
 //   s7  § 3.6's paragraph holds no AskUserQuestion; the Don't says § 3.7's answers land before the gate through their
 //       own writers and are no lifecycle move; the Steps name `stop-cards`.
-//   s8  the docs: ADR 0090 § p71-5 with d1-d7 and its Decided for you (ADR 0008, asking.md § 6); stops.md rule 5's
-//       `--pick` names only STOP_CARDS labels; reshuffle R1's **His stop rulings** names every take-out ruling and R4,
+//   s8  the docs: ADR 0090 § p71-5 with d1-d7 and its Decided for you (ADR 0008, asking.md § 6); stops.md rule 5 lists,
+//       for each source the Stops pass marks, exactly its STOP_CARDS labels less the words options; reshuffle R1's **His stop rulings** names every take-out ruling and R4,
 //       R5.2 and R5.4 write them; ADR 0061 carries the amendment; CONTEXT.md's three entries.
 //   s9  every land STOP_CARDS gives has its landing in § 3.7: a repair only on a live card, a reshuffle joins § 5, a
 //       steer rides § 6 (whose left-out reasons name the stop card), report and none write nothing.
@@ -66,6 +68,9 @@ const CONSTS = constants()
 const C = (s) => (s == null ? '' : collapse(s))
 const sec = (text, re) => section(text ?? '', re) ?? ''
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six']
+// The sources a Stops pass mark with a pick reaches (stops.md's table; its never-list leaves out a Felt check, a merge
+// setting and a sign-in, and a gate's card recommends nothing).
+const MARKED = ['set-aside', 'hold', 'hand-over', 'hold-cycle', 'take-out', 'left-out']
 // `a, b, c or d`: the list as the prose writes it.
 const spoken = (xs) => `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`
 
@@ -87,7 +92,7 @@ function check(files, consts) {
   const withStops = C(raw36.split(/\n\s*\n/).find((p) => p.startsWith('**With his stops.**')) ?? '')
   const raw37 = sec(orient, /^### 3\.7\. /)
   const s37 = C(raw37)
-  const landing = C(slice(raw37, /^\*\*Landing his answers\*\*/, /^Then `python3 /))
+  const landing = C(slice(raw37, /^\*\*Landing his answers\*\*/, /^\*\*The seen stamp\*\*/))
   const lands = [...new Set(Object.values(consts.cards).flat().map(([, land]) => land))]
 
   // s1: § 2 reads the cards; § 3 opens with what the pass cleared.
@@ -133,12 +138,16 @@ function check(files, consts) {
     'then run from `<root>`: `python3 <root>/skills/execute/scripts/reconcile-rollout.py approve-gates --tasks <t> --rollout <rollout note>`'])
   const stamp = s37.indexOf("`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project \"<name>\" --at <the read's until>`")
   if (!landing || stamp < 0 || stamp < s37.indexOf('**Landing his answers**')) flag('s5', '§ 3.7 does not run `stops-seen` after its landing')
-  need('s5', '§ 3.7', s37, ['A stopped or unanswered call (a Board he does not send, or *Later*) lands nothing and writes no stamp'])
+  need('s5', '§ 3.7', s37, ['A stopped or unanswered call (a Board he does not send, or *Later*) lands nothing and writes no stamp',
+    'An empty card list puts nothing new, and still writes the seen stamp below',
+    "**The seen stamp** is written on every default project run once § 3's report is shown, with cards or without",
+    'Only a stopped or unanswered call withholds it'])
 
   // s6: one owner per stop per pass.
   need('s6', "§ 2's **His stops**", hisStops, [
     `this session's prompt that opens \`${consts.REPAIR_BESIDE.replace('{rollout}', '<rollout>')}\` adds one \`--left-to-repair <rollout>\``,
-    `a line holding \`${consts.ROUND_CLAUSE}\` adds \`--no-gates\``])
+    `a line that opens \`${consts.ROUND_CLAUSE}\` adds one \`--left-to-round <task>\` per \`[[<task>]]\` it names`,
+    'a sign-off the round did not ask is still put here'])
   need('s6', '§ 3.7', s37, [consts.REPAIR_BESIDE_WHY, consts.ROUND_WHY.replace(/^left to /, 'or to ')])
 
   // s7: no ask on the ideas Board's paragraph; the Don't; the Steps.
@@ -155,11 +164,23 @@ function check(files, consts) {
   if (!p715 || ds !== '1234567') flag('s8', `ADR 0090 § p71-5's decisions are ${ds || 'missing'}`)
   need('s8', 'ADR 0090 § p71-5', p715, ['**Decided for you**',
     'a sign-off is his explicit act (ADR 0008), and asking.md § 6 gives a sign-off no pick'])
-  const labels = new Set(Object.values(consts.cards).flat().map(([label]) => label))
-  const rule5 = C(slice(files[STOPS] ?? '', /^5\. \*\*None of these\.\*\*/, /^$/))
-  const picks = [...(rule5.split('`--pick` opens with')[1] ?? '').matchAll(/`([^`]+)`/g)].map((m) => m[1]).filter((l) => !l.startsWith('stop-cards'))
-  if (!rule5.includes("`--pick` opens with the label of an option its stop's card offers") || !picks.length ||
-    picks.some((l) => !labels.has(l))) flag('s8', `stops.md rule 5 names ${JSON.stringify(picks)}, not all STOP_CARDS labels`)
+  const rule5raw = slice(files[STOPS] ?? '', /^5\. \*\*None of these\.\*\*/, /^$/) ?? ''
+  need('s8', 'stops.md rule 5', C(rule5raw), ["`--pick` opens with the label of an option its stop's card offers, written whole",
+    'a pick that opens with none is put as `As proposed`'])
+  // Each `- \`<source>\`, …: \`<label>\`, …` line: the labels a pick on that source can open with, per source.
+  const ticks = (t) => [...t.matchAll(/`([^`]+)`/g)].map((m) => m[1])
+  const listed = {}
+  for (const l of rule5raw.split('\n').filter((x) => /^\s+- `/.test(x))) {
+    const at = l.indexOf('`: ')
+    for (const src of ticks(l.slice(0, at + 1))) listed[src] = ticks(l.slice(at + 3)).sort()
+  }
+  for (const src of MARKED) {
+    const want = (consts.cards[src] ?? []).map(([l]) => l).filter((l) => !consts.WORDS_LABELS.includes(l)).sort()
+    if (!want.length || JSON.stringify(listed[src]) !== JSON.stringify(want)) {
+      flag('s8', `stops.md rule 5 lists ${JSON.stringify(listed[src] ?? null)} for ${src}, not its STOP_CARDS labels ${JSON.stringify(want)}`)
+    }
+  }
+  for (const src of Object.keys(listed)) if (!MARKED.includes(src)) flag('s8', `stops.md rule 5 lists ${src}, which the Stops pass never marks`)
   const r = files[RESHUFFLE] ?? ''
   const rulings = C(slice(sec(r, /^## R1\. /), /^- \*\*His stop rulings — open\.\*\*/, /^- \*\*|^$/))
   const takeOut = (consts.cards['take-out'] ?? []).filter(([l, land]) => land === 'reshuffle' && !consts.WORDS_LABELS.includes(l))
@@ -226,6 +247,7 @@ test('each control fails with exactly its rule', () => {
   only(o('a sign-off, a Felt check and a merge setting never move on a skip', 'a sign-off moves on a skip'), CONSTS, ['s4'], 'lead-in')
   only(o('A stopped or unanswered call (a Board he does not send, or *Later*) lands nothing and writes no stamp.',
     'A stopped call writes the stamp.'), CONSTS, ['s5'], 'stopped call')
+  only(o("once § 3's report is shown, with cards or without:", 'once his answers land:'), CONSTS, ['s5'], 'stamp with no cards')
   only(o('then run from `<root>`:', 'then run from the plugin root:'), CONSTS, ['s5'], 'root')
   only(FILES, { ...CONSTS, REPAIR_BESIDE: 'orient-all started a repair on [[{rollout}]]' }, ['s6'], 'REPAIR_BESIDE')
   only(FILES, { ...CONSTS, ROUND_CLAUSE: 'the round signs them' }, ['s6'], 'ROUND_CLAUSE')
@@ -233,11 +255,13 @@ test('each control fails with exactly its rule', () => {
     CONSTS, ['s7'], 'ask in § 3.6')
   only(o(', no lifecycle move: the rollout\'s own lead still runs it', ': the rollout\'s own lead still runs it'), CONSTS, ['s7'], 'lifecycle')
   only(swap(FILES, ADR90, 'and asking.md § 6 gives a sign-off no pick', 'and the brief asked for it'), CONSTS, ['s8'], 'adr')
-  only(swap(FILES, STOPS, '`Hand it back`, `Defer it`, `Park it`', '`Hand it back`, `Postpone it`, `Park it`'), CONSTS, ['s8'], 'stops label')
+  only(swap(FILES, STOPS, '`set-aside`: `Leave it set aside`,', '`set-aside`: `Leave it`,'), CONSTS, ['s8'], 'another source\'s label')
+  only(swap(FILES, STOPS, "   - `left-out`: `Leave it`, `Schedule it`.\n", ''), CONSTS, ['s8'], 'a source unlisted')
   only(swap(FILES, RESHUFFLE, "  - `Rewrite it`: R2's", "  - `Redo it`: R2's"), CONSTS, ['s8'], 'reshuffle ruling')
   only(swap(FILES, ADR61, '*(Amended by ADR 0090, 2026-12-16, p71-5:', '*(See ADR 0090:'), CONSTS, ['s8'], 'adr61')
   only(swap(FILES, CONTEXT, "(the orient leaves that rollout's stops to it)", '(orient has no sign-off step)'), CONSTS, ['s8'], 'context')
   only(o('only on a card whose `stop.live` is true', 'on any card'), CONSTS, ['s9'], 'live')
-  only(FILES, { ...CONSTS, cards: { ...CONSTS.cards, hold: [['Leave it', 'none'], ['Release it', 'release']] } }, ['s9'], 'new land')
+  only(FILES, { ...CONSTS, cards: { ...CONSTS.cards, 'merge-setting': [...CONSTS.cards['merge-setting'], ['Release it', 'release']] } },
+    ['s9'], 'new land')
   only(o("`steer`: it rides § 6's steer.", '`steer`: it is reported.'), CONSTS, ['s9'], 'steer')
 })

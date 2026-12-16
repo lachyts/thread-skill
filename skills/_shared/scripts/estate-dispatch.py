@@ -247,7 +247,8 @@ plan --rank R --scan S [--decided SLUG]... [--unparked NOTE]... [--signed SLUG].
   are both scheduled with no after[].
   rollouts[]: one per scan rollout, {slug, note, project (its home's name, rollout_home, or null), projectNote (its
   home's note, or null), ownSession (its home is big), shape, projectRoot, pausedFor, pendingSignOffs[] (its summary's,
-  --needs-you's list once applied), owners? (the `owner:` tags of its open
+  --needs-you's list once applied), roundAsks[] (the pending sign-offs § 4's round asks, those rounds' signOffs[] marks
+  `ask`: Rounds.sign_offs over the same rank and scan), owners? (the `owner:` tags of its open
   tasks), holds[], canExecute, canRepair, reinstate}. holds, in this order: superseded (supersededBy), lineage
   (another live rollout's supersedes names it), version (protocol_version not 5), incomplete, serial (status § 5
   reads a chain by its own S rules, which STATUS_ACTIONS never maps), paused, draining (pause_requested), catching up
@@ -321,8 +322,9 @@ sessions --plan P [--wrote PATH]... [--status SLUG=N]... [--open NAME|NOTE|LABEL
   rollout of its project (a big entry's `rollouts`, a small one's the plan rows whose projectNote is its note): the
   SIGN_OFF_LINE for a repair that asks pending sign-offs, else the REPAIR_LINE, both opening REPAIR_BESIDE, so its
   orient § 3.7 leaves that rollout's stops to the repair (`stop-cards --left-to-repair`); and last PICK_LINE with its
-  counts (a big project) or PICK_LINE_SMALL (a small one, ticked for its Orient tasks), whose ROUND_CLAUSE leaves its
-  sign-offs to the pass's own round (`stop-cards --no-gates`). Its title is `Orient: <link>`. Order: the
+  counts (a big project) or PICK_LINE_SMALL (a small one, ticked for its Orient tasks), after, on a small one whose
+  rollouts' roundAsks name any, one ROUND_LINE naming those gates, so its orient § 3.7 leaves only them to the pass's
+  own round (`stop-cards --left-to-round <task>`). Its title is `Orient: <link>`. Order: the
   written-note items (in --wrote order), the live execute items by slug, the repair items by slug, the orient items
   last. A title over TITLE_MAX is cut to TITLE_MAX - 1 chars plus "…".
   An orient item's folder (p66-1; orient_folder, the one copy of the rule): its cwd is the first of these rungs that
@@ -652,10 +654,13 @@ PICK_NONE_DESCRIPTION = "Opens nothing: each project waits for the next pass's p
 # project's, ticked for its Orient tasks alone (the pass asks and schedules the rest of its work).
 PICK_LINE = ("Ticked on orient-all's pick list on {date} ({counts}): this project keeps its own session, so its One "
              "calls and Grills are asked here and its rollout is scheduled here.")
-# A small project's orient leaves its sign-offs to the pass's own round (§ 4), which asks them: ROUND_CLAUSE tells its
-# § 3.7 so (`stop-cards --no-gates`).
-ROUND_CLAUSE = "that pass's own round puts its sign-offs"
-PICK_LINE_SMALL = "Ticked on orient-all's pick list on {date} for its {orient}; " + ROUND_CLAUSE + ", so leave them to it."
+PICK_LINE_SMALL = "Ticked on orient-all's pick list on {date} for its {orient}."
+# A small project's orient line for the sign-offs the pass's own round (§ 4) asks on its rollouts (plan rollouts[]'s
+# roundAsks, p71-5, ADR 0090 § p71-5 d6): only those leave its § 3.7 (`stop-cards --left-to-round <task>`, one per
+# gate ROUND_CLAUSE's line names). A sign-off the round leaves unasked (a paused, draining, catching-up, handing-over
+# or unread rollout, a Needs-you question, no gates) is named by no line, so the orient puts it.
+ROUND_CLAUSE = "orient-all's own round asks the sign-offs of"
+ROUND_LINE = ROUND_CLAUSE + " {gates} this pass; leave those to it."
 # An orient's prompt line for each repair item the pass starts on a rollout of its own project (p71-5, ADR 0090 § p71-5
 # d6): the repair asks that rollout's stops this pass, so the orient's § 3.7 leaves them to it (`stop-cards
 # --left-to-repair <rollout>`, read off REPAIR_BESIDE). A repair that asks pending sign-offs (own_item) names them.
@@ -2075,6 +2080,10 @@ class Plan:
                 owner = vault.note(os.path.join(*t["note"].split("/"))).get("owner")
                 if isinstance(owner, str) and owner.strip():
                     owners.setdefault(ER.slug_key(t["rollout"]), set()).add(owner.strip())
+        asks = {}   # the sign-offs § 4's round asks, by rollout: Rounds.sign_offs, the one copy of its `ask` rule
+        for so in Rounds(self.M, self.rank, self.scan, self.vroot, 0, TOP_DEFAULT).sign_offs():
+            if so["ask"]:
+                asks.setdefault(so["rollout"], []).append(so["slug"])
         out = []
         for r in sorted(rows, key=lambda x: str(x.get("slug"))):
             s = r.get("summary") if isinstance(r.get("summary"), dict) else None
@@ -2117,8 +2126,9 @@ class Plan:
             reinstate = bool(s and s.get("awaitingSignOff") and all(p in self.signed for p in pending))
             home = rollout_home(vault, self.scan, r)
             row = {"slug": r.get("slug"), "note": r.get("note"), "project": (home or {}).get("name"),
-                   "projectNote": (home or {}).get("note"), "ownSession": is_own(home), "shape": shape, "projectRoot": r.get("projectRoot"),
-                   "pausedFor": (s or {}).get("pausedFor"), "pendingSignOffs": pending}
+                   "projectNote": (home or {}).get("note"), "ownSession": is_own(home), "shape": shape,
+                   "projectRoot": r.get("projectRoot"), "pausedFor": (s or {}).get("pausedFor"),
+                   "pendingSignOffs": pending, "roundAsks": asks.get(r.get("slug"), [])}
             mine = owners.get(ER.slug_key(r.get("slug") or ""))
             if mine:
                 row["owners"] = sorted(mine)
@@ -2355,6 +2365,9 @@ def cmd_sessions(args):
         if e.get("own") is True:
             lines.append(PICK_LINE.format(date=today, counts=counts_text(e)))
         else:
+            gates = [g for slug in mine for g in rollouts[slug].get("roundAsks") or [] if isinstance(g, str)]
+            if gates:
+                lines.append(ROUND_LINE.format(gates=", ".join("[[%s]]" % g for g in gates)))
             lines.append(PICK_LINE_SMALL.format(date=today, orient=plural(e.get("orient") or 0, "Orient task")))
         item = {"kind": "orient", "project": e["name"], "note": e["note"], "title": titled("Orient: %s" % link),
                 "cwd": cwd, "cwdFrom": cwd_from, "prompt": "\n".join(lines),

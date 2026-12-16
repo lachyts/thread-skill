@@ -445,8 +445,10 @@ Each ticked label goes to `sessions` as `--open <label>`, and his typed words go
 ticked big project also starts `/thread:repair [[<rollout>]]` for each live rollout whose pending sign-offs a repair
 can ask (no drain, and no pause but the sign-off pause), even where status gives it no item (an unsigned gate under
 the sign-off pause reads action 8). That repair owns the rollout's stops for this pass: the orient prompt names it, and
-the orient's § 3.7 leaves them to it. A small project's orient leaves its gates to § 4's round. A ticked label opens
-its own option alone; two projects of one name are each linked by the note's path and numbered.
+the orient's § 3.7 leaves them to it. A small project's orient leaves to § 4's round only the sign-offs that round
+asked of its rollouts (`plan.rollouts[].roundAsks`), each named on its prompt; one the round left unasked (a paused or
+draining rollout, a Needs-you question) is put by the orient. A ticked label opens its own option alone; two projects
+of one name are each linked by the note's path and numbered.
 
 **The estate rank (ADR 0067 d9).** Before step 1's `sessions`: unless this is a dry run, `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py rank-stamp --rank "$S/rank.json" --plan "$S/plan.json" --wrote <each note a fork wrote, in plan order> > "$S/rank-stamp.json"`.
 `--wrote` takes absolute paths, here and in step 1, one `--wrote` per note: each note's full path as its fork returned
@@ -570,7 +572,7 @@ see it, and the orient prompt's second line names the note this pass wrote for t
 the pick list gets one, its prompt's last line saying so: a big project's that its One calls and Grills are asked
 there and its rollout scheduled there, after one line per repair started beside it on a rollout of its own (a sign-off
 repair's naming the gates), leaving that rollout's stops to it; a small project's that it was ticked for its Orient
-tasks and that this pass's own round puts its sign-offs.
+tasks, after one line naming the sign-offs this pass's own round asked of its rollouts, when it asked any.
 
 ### 8. Report
 

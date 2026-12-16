@@ -29,7 +29,8 @@ cards and its seen stamp (p71-5); and the month line ahead of a run (p60-3).
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py cleared --since <iso> [--until <iso>]
         [--project <name>]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards [--project <name>]...
-        [--left-to-repair <rollout>]... [--no-gates] [--since <iso>] [--now <iso>] [--gh-bin <gh>] [--tasks-dir <dir>]
+        [--left-to-repair <rollout>]... [--left-to-round <task>]... [--since <iso>] [--now <iso>] [--gh-bin <gh>]
+        [--tasks-dir <dir>]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project <name> --at <iso>
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py spend-ahead --rank <rank.json>
         --tasks <slug,...> [--repo <Project root> | --rollout <slug>] [--now <iso>] [--tasks-dir <dir>]
@@ -932,7 +933,8 @@ names it (norm_project), as one JSON line {since, until, lines}. Its window is t
 ISO time, or a ledger that cannot be read.
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards [--project <name>]...
-        [--left-to-repair <rollout>]... [--no-gates] [--since <iso>] [--now <iso>] [--gh-bin <gh>] [--tasks-dir <dir>]
+        [--left-to-repair <rollout>]... [--left-to-round <task>]... [--since <iso>] [--now <iso>] [--gh-bin <gh>]
+        [--tasks-dir <dir>]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project <name> --at <iso>
 
 `stop-cards` (p71-5, ADR 0090 § p71-5; skills/orient/SKILL.md § 3.7, its one caller) puts a project's stops to him as
@@ -944,15 +946,17 @@ come in needs-you order, ids `s1`, `s2`, …; stdout is one JSON line {projects,
 leftOut[], cleared[], leftCount, count, warns}. A card (stop_card) holds:
 - `item`: the plain name (its task's heading, else its rollout's name); `rows`: Why (role `why`), Since, then, with a
   his mark's proposal, Proposal, What, Goal and Options (split_proposal, at the last `. What: `, `. Goal: ` and
-  `. Options: `; a reason-only proposal is one Proposal row), then `If you skip it` (`<skip>: <what it does>`), and
+  `. Options: `; a reason-only proposal is one Proposal row, and so is an overturn's, OVERTURN_OPEN: his words, never
+  a pick), then `If you skip it` (`<skip>: <what it does>`), and
   last `Your Note` (NOTE_INVITE). A gate card's `gateText` is its `## Gated inputs (awaiting sign-off)` section
   verbatim, in `more` too; `more` holds its text, detail, rollout and project.
 - `options[]` {label, description, land, asks_words?}: STOP_CARDS by source (a left-out `sign-in` row has its own),
   each land one orient § 3.7 lands. A `repair` land on a card whose source is not in REPAIR_SOURCES, or whose rollout
   is not live, lands `reshuffle` (a take-out, a left-out row, or `As proposed` on a task) or `report`. Hand it back on a
   set-aside that left a question lands `repair`, which records his answer.
-- `recommended`: a gate card has none, its proposal only a row; a card with no proposal has none. Otherwise the option
-  whose label the pick opens with (case folded, up to its first `:`) moves first, else a first `As proposed` option
+- `recommended`: a gate card has none, its proposal only a row; a card with no proposal, or an overturn's, has none.
+  Otherwise the option whose label the pick opens with (case folded, up to its first `:`; failing that, the one label
+  that head opens, so `Leave it` on a set-aside is `Leave it set aside`) moves first, else a first `As proposed` option
   (its description the pick, landing `repair`) is added; its description ends ` Recommended: <why>`, the pick's text
   after its colon, else the proposal's Goal, else REC_FALLBACK. Labels are never suffixed.
 - `skip` and `action` (`<skip>?`): the recommended option when its land is in SKIP_LANDS (none, defer, hand-back,
@@ -960,11 +964,13 @@ leftOut[], cleared[], leftCount, count, warns}. A card (stop_card) holds:
 - `stop` {source, kind, rollout, task, live (rr._live_rollout), keys[] (stop_key per item), question (a serial row's
   serial_extras, a parallel set-aside's rr.needs_human, else null), dependants (a serial set-aside's or gate's)}.
 - `ask` {question, header (STOP_HEADERS), multiSelect false, options[]}: AskUserQuestion's form. Its question is
-  `<item>: <why>`, then ` Proposed: <pick>.`, a gate card's ` Its gated inputs are printed above.`, ` Or say: <labels
-  past the fourth>.` and NOTE_INVITE; its options the card's in order, less Needs a change and In my words, at most
-  ASK_MAX, and when fewer than two remain the first words option joins.
+  the `why` (which names the item), then ` Proposed: <pick>.` (an overturn's ` <its words>.`), a gate card's ` Its
+  gated inputs are printed above.`, ` Or say: <labels past the fourth>.` and NOTE_INVITE; its options the card's in
+  order, less Needs a change and In my words, at most ASK_MAX, and when fewer than two remain the first words option
+  joins.
 --left-to-repair <rollout> (repeatable) leaves out the cards of that rollout whose source is in REPAIR_SOURCES or is
-`merge-setting`, and --no-gates every gate card: each such card is a `leftOut[]` row {rollout, task, source, why}.
+`merge-setting`, and --left-to-round <task> (repeatable) that task's gate card, one orient-all's round asks this pass
+(estate-dispatch.py's ROUND_LINE names each): each such card is a `leftOut[]` row {rollout, task, source, why}.
 cleared[] (with a --project only): Cleared for you's closing lines on its projects (cleared_lines, `cleared`'s one
 copy) whose `ts` falls in [since, until], less each line a later `overturned` line in the window undoes, and only the
 acts STOP_CLEARED_ACTS names, in ts order: {n, ts, act, did, undo, task (stopTask, else home), rollout (stopRollout)}.
@@ -977,8 +983,9 @@ unloadable.
 `stops-seen` stamps a project's last default orient: ${THREAD_ORIENT_SEEN_FILE:-${XDG_STATE_HOME:-~/.local/state}/
 thread/orient-seen.json}, {"v": 1, "projects": {<normed project>: <UTC stamp>}}, one file per Mac, written under a
 lock beside it through a temp file and a rename, keeping the later of the old and new stamps. Orient § 3.7 runs it with
-the stop-cards read's `until` once his answers land; a stopped or unanswered ask writes none. It prints {project,
-seen}. Exit 0, or 2: an --at that is no ISO time, a --project that names none, or a file that cannot be written.
+the stop-cards read's `until` on every default project run once § 3's report is shown, with cards or without (with
+cards, once his answers land); a stopped or unanswered ask writes none. It prints {project, seen}. Exit 0, or 2: an
+--at that is no ISO time, a --project that names none, or a file that cannot be written.
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py spend-ahead --rank <rank.json>
         --tasks <slug,...> [--repo <Project root> | --rollout <slug>] [--now <iso>] [--tasks-dir <dir>]
@@ -4728,10 +4735,13 @@ STOP_CARDS = {
 }
 # Hand it back on a set-aside that left a question: only an answer hands it back, so it goes through the repair.
 HAND_BACK_ANSWER = "Say your answer to its question: /thread:repair records it and hands it back."
-# A words option whose repair cannot run (its rollout is not live): where his words go instead.
-REPAIR_ELSEWHERE = {"reshuffle": "Say what should change: the reshuffle carries your words.",
-                    "report": "Say what should change: its rollout is not live, so your words are reported and nothing "
-                              "is written."}
+# A words option whose repair cannot run (Needs a change, or Hand it back on a question, off a live rollout): his words
+# are only reported. A take-out's and a left-out row's words option is In my words, which lands the reshuffle already.
+WORDS_REPORTED = "Say what should change: its rollout is not live, so your words are reported and nothing is written."
+# The proposal of the `his` mark an overturn writes (reconcile-rollout.py _stops_overturn_entries, its text pinned by
+# tests/stops-pass.test.sh T11): `You overturned the Stops pass's <act> of <date>: <his words>`. It is his reason, never
+# a Stops pass pick, so its card shows it as a Proposal row and recommends nothing (ADR 0090 § p71-5 d2).
+OVERTURN_OPEN = "You overturned the Stops pass's "
 WORDS_LABELS = ("Needs a change", "In my words")   # the free-words options an ask leaves off (it has Other)
 ASK_MAX = 4   # AskUserQuestion's options a question
 STOP_CLEARED_ACTS = ("rerouted", "waits", "set-aside", "signed", "answered", "parked")   # cleared[]'s acts
@@ -4769,7 +4779,9 @@ def stop_card(rr, tasks_dir, walk, items, now=None):
     extras = serial_extras(rr, tasks_dir, now, first)
     question = extras["question"] if "question" in extras else (
         rr.needs_human(entry[1]) or None if source == "set-aside" and entry else None)
-    pick, parts = split_proposal(first["proposal"]) if first["proposal"] else (None, {})
+    proposal = (first["proposal"] or "").strip()
+    overturn = proposal if proposal.startswith(OVERTURN_OPEN) else None   # his words: a Proposal row, never a pick
+    pick, parts = split_proposal(proposal) if proposal and not overturn else (None, {})
     opts = []
     for label, desc, land, words in STOP_CARDS.get((source, kind)) or STOP_CARDS.get(source) or (LEAVE_IT, NEEDS_CHANGE):
         o = {"label": label, "description": desc, "land": land, "words": words}
@@ -4780,6 +4792,9 @@ def stop_card(rr, tasks_dir, walk, items, now=None):
     if source != "gate" and pick:
         head = (pick.split(":", 1)[0] if ":" in pick else pick).strip().rstrip(".").casefold()
         rec = next((o for o in opts if o["label"].casefold() == head), None)
+        if rec is None:   # a head that opens one label (`Leave it` on a set-aside is `Leave it set aside`)
+            heads = [o for o in opts if o["label"].casefold().startswith(head + " ")]
+            rec = heads[0] if len(heads) == 1 else None
         if rec is None:
             rec = {"label": "As proposed", "description": f"{pick}.", "land": "repair", "words": False}
         else:
@@ -4791,7 +4806,7 @@ def stop_card(rr, tasks_dir, walk, items, now=None):
             o["land"] = "reshuffle" if source in ("take-out", "left-out") or (o is rec and o["label"] == "As proposed"
                                                                              and task) else "report"
             if o["words"]:
-                o["description"] = REPAIR_ELSEWHERE[o["land"]]
+                o["description"] = WORDS_REPORTED
         o["base"] = o["description"]
     if rec is not None:
         tail = pick.split(":", 1)[1].strip().rstrip(".").strip() if ":" in pick else ""
@@ -4799,8 +4814,8 @@ def stop_card(rr, tasks_dir, walk, items, now=None):
     skip = rec if rec is not None and rec["land"] in SKIP_LANDS else next(o for o in opts if o["land"] == "none")
     rows = [{"label": "Why", "text": first["why"], "role": "why"},
             {"label": "Since", "text": first["since"] or "not recorded"}]
-    if pick:
-        rows.append({"label": "Proposal", "text": pick})
+    if pick or overturn:
+        rows.append({"label": "Proposal", "text": pick or overturn})
         rows += [{"label": k, "text": parts[k]} for k in ("What", "Goal", "Options") if parts.get(k)]
     rows += [{"label": "If you skip it", "text": f"{skip['label']}: {skip['base']}"},
              {"label": "Your Note", "text": NOTE_INVITE}]
@@ -4818,7 +4833,8 @@ def stop_card(rr, tasks_dir, walk, items, now=None):
     asked, cut = asked[:ASK_MAX], asked[ASK_MAX:]
     if len(asked) < 2:
         asked += [o for o in opts if o["words"] and o not in asked][:1]
-    q = f"{name}: {first['why']}" + (f" Proposed: {pick}." if pick else "") + (
+    said = f" Proposed: {pick}." if pick else f" {overturn.rstrip('.')}." if overturn else ""
+    q = f"{first['why'] or name}{said}" + (
         " Its gated inputs are printed above." if source == "gate" else "") + (
         f" Or say: {', '.join(o['label'] for o in cut)}." if cut else "") + f" {NOTE_INVITE}"
     stop = {"source": source, "kind": kind, "rollout": ro, "task": task, "live": live,
@@ -4922,6 +4938,7 @@ def cmd_stop_cards(args, rr) -> int:
             else ("one", n)
         groups.setdefault(k, []).append(i)
     beside = {(rr._wikilink_slug(rr._scalar(v)) or "").casefold() for v in args.left_to_repair or ()}
+    round_gates = {(rr._wikilink_slug(rr._scalar(v)) or "").casefold() for v in args.left_to_round or ()}
     cards, left = [], []
     for g in groups.values():
         if not any(i["owner"] == "his" and ours(i) for i in g):
@@ -4929,7 +4946,8 @@ def cmd_stop_cards(args, rr) -> int:
         card = stop_card(rr, tasks_dir, walk, g, now)
         s = card["stop"]
         why = REPAIR_BESIDE_WHY if (s["rollout"] or "").casefold() in beside and s["source"] in \
-            REPAIR_SOURCES + ("merge-setting",) else ROUND_WHY if args.no_gates and s["source"] == "gate" else None
+            REPAIR_SOURCES + ("merge-setting",) else ROUND_WHY if s["source"] == "gate" and \
+            (s["task"] or "").casefold() in round_gates else None
         if why:
             left.append({"rollout": s["rollout"], "task": s["task"], "source": s["source"], "why": why})
         else:
@@ -5431,8 +5449,8 @@ def main() -> int:
                     help="a project whose his stops are carded (repeatable; none: every project, and no cleared[])")
     sc.add_argument("--left-to-repair", dest="left_to_repair", action="append", default=None,
                     help="a rollout a repair beside this session takes (repeatable): its stops are left out")
-    sc.add_argument("--no-gates", dest="no_gates", action="store_true",
-                    help="leave every sign-off to orient-all's round (a small project's orient)")
+    sc.add_argument("--left-to-round", dest="left_to_round", action="append", default=None,
+                    help="a task whose sign-off orient-all's round asks this pass (repeatable): its gate card is left out")
     sc.add_argument("--since", default=None, help="cleared[]'s start (ISO; default the project's seen stamp, else 7 days)")
     sc.add_argument("--now", default=None, help="the clock for the needs-you reading, and cleared[]'s end (ISO)")
     sc.add_argument("--gh-bin", default="gh", help="the gh executable needs-you reads through (tests stub it)")

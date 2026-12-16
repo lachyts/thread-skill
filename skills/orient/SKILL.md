@@ -256,11 +256,12 @@ and Drift and the slots for each swept project.
 - **Decisions waiting**: an open task tagged `decisions` (the weekly Reflection's decision task,
   ADR 0037 d5) is Lachy's, decided at Chorus's Thursday Reflection Routine through `/thread:reflect --decide`.
 - **His stops** (p71-5, ADR 0090 § p71-5), for a project target only: run
-  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards --project "<name>" [--project "<swept sub-project>"]… [--left-to-repair <rollout>]… [--no-gates]`
+  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards --project "<name>" [--project "<swept sub-project>"]… [--left-to-repair <rollout>]… [--left-to-round <task>]…`
   once, § 1's name first (its seen stamp opens the window), then one `--project` per swept sub-project. Each line of
   this session's prompt that opens `orient-all is starting /thread:repair [[<rollout>]] beside this session` adds one
-  `--left-to-repair <rollout>`, and a line holding `that pass's own round puts its sign-offs` adds `--no-gates`: those
-  stops are another session's this pass. It is read-only, the needs-you list's one reading; keep its JSON for § 3's
+  `--left-to-repair <rollout>`, and a line that opens `orient-all's own round asks the sign-offs of` adds one
+  `--left-to-round <task>` per `[[<task>]]` it names: those stops are another session's this pass, and a sign-off the
+  round did not ask is still put here. It is read-only, the needs-you list's one reading; keep its JSON for § 3's
   **Cleared for you** and § 3.7. A non-zero exit is one `stop-cards:` line in § 3, with no cards. An area or scoped
   target runs none, nor does `--backlog`.
 
@@ -406,7 +407,7 @@ On a default run on a project target, a child orient that orient-all starts incl
 project's rollouts are put to him here, after § 3.6 gathers its idea cards and before the reshuffle (p71-5, ADR 0090
 § p71-5): one card for each card § 2's `stop-cards` printed, in its order. Look only, Steer only, a dry run, an area
 or scoped target and `--backlog` put none, so they land nothing and write no stamp; Steer only shows § 3's **Cleared
-for you** and how many wait. An empty card list puts nothing new.
+for you** and how many wait. An empty card list puts nothing new, and still writes the seen stamp below.
 
 **Seen before it is signed.** Before the Board or the first call, each gate card's `gateText` is printed verbatim
 under its `item`: no sign-off is ever asked unseen (ADR 0008). A gate card carries no pick, and one he skips holds.
@@ -426,7 +427,7 @@ nothing and writes no stamp. A card he skips lands its `skip`.
 - `approve-gates`, `defer` and `hand-back`: resolve each rollout's root once,
   `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <rollout note>`, then run
   from `<root>`: `python3 <root>/skills/execute/scripts/reconcile-rollout.py approve-gates --tasks <t> --rollout <rollout note>`,
-  `… defer --tasks <t>[,<each of stop.dependants>] --rollout <rollout note>` or `… hand-back --tasks <t>` (its exit 2
+  `… defer --tasks <t>[,<each stop.dependants[].slug>] --rollout <rollout note>` or `… hand-back --tasks <t>` (its exit 2
   naming `/thread:repair` sends the card to `repair`). An `engine-snapshot:` refusal is re-run once from the root it
   names; a resolve exit 3 leaves that rollout's cards unlanded, reported with its stderr line.
 - `felt-passed` and `felt-failed`: from the plugin root,
@@ -438,10 +439,13 @@ nothing and writes no stamp. A card he skips lands its `skip`.
 - `reshuffle`: the task joins § 5 carrying his ruling (`reshuffle.md` R1, **His stop rulings**). `steer`: it rides
   § 6's steer. `report` and `none`: nothing is written, and the report names it.
 
-Then `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project "<name>" --at <the read's until>`,
-§ 1's name and `stop-cards`' `until`, so the next default orient's **Cleared for you** opens there. The report names
-what landed, what held, what went to repair or the reshuffle, and each `leftOut[]` group in one line (left to the repair
-beside this session, or to orient-all's round).
+**The seen stamp** is written on every default project run once § 3's report is shown, with cards or without: with
+none, straight away; with cards, once his answers land. Run
+`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project "<name>" --at <the read's until>`,
+§ 1's name and `stop-cards`' `until`, so the next default orient's **Cleared for you** opens there. Only a stopped or
+unanswered call withholds it (and a failed `stop-cards`, which has no `until`). The report names what landed, what
+held, what went to repair or the reshuffle, and each `leftOut[]` group in one line (left to the repair beside this
+session, or to orient-all's round).
 
 ### 4. Reshuffle by default
 

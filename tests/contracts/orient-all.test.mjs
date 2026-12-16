@@ -88,10 +88,10 @@
 //   o20 one needs-you list (p71-5, ADR 0090 § p71-5 d5-d6): § 2 runs `unfinished-rollout.py needs-you` into
 //       `"$S/needs-you.json"`, and its failure runs the lines with no flag; the `rounds` line (§ 3) and the `plan`
 //       lines (§ 6 and § 9) pass `--needs-you "$S/needs-you.json"`; § 4's Sign-off names that list; § 7 leaves a
-//       ticked big project's stops to the repair beside its orient and a small project's gates to § 4's round, and
-//       "has no sign-off step" is gone; the Scope and the Steps name the read; and SIGN_OFF_LINE and REPAIR_LINE open
-//       with REPAIR_BESIDE and PICK_LINE_SMALL holds ROUND_CLAUSE, the openings orient § 2 reads (a python child loads
-//       them).
+//       ticked big project's stops to the repair beside its orient and to § 4's round only the gates it asked of a
+//       small project's rollouts, and "has no sign-off step" is gone; the Scope and the Steps name the read; and
+//       SIGN_OFF_LINE and REPAIR_LINE open with REPAIR_BESIDE and ROUND_LINE with ROUND_CLAUSE, naming its gates, the
+//       openings orient § 2 reads (a python child loads them).
 // One pure function, check(files, consts), returns the failing rules; every control mutates one place and fails exactly
 // its rule. Reads files only (the python child imports estate-dispatch.py, which runs nothing at import).
 import { test } from 'node:test'
@@ -129,7 +129,7 @@ s.loader.exec_module(m)
 print(json.dumps({"STATUS_ACTIONS": {str(k): list(v) for k, v in m.STATUS_ACTIONS.items()},
                   "DECISIONS_HEADING": m.DECISIONS_HEADING, "RULING_LINE": m.RULING_LINE, "LABEL_MAX": m.LABEL_MAX,
                   "PICK_MAX": m.PICK_MAX, "PICK_NONE": m.PICK_NONE, "ROUND_CLAUSE": m.ROUND_CLAUSE,
-                  "PICK_LINE_SMALL": m.PICK_LINE_SMALL, "REPAIR_BESIDE": m.REPAIR_BESIDE,
+                  "ROUND_LINE": m.ROUND_LINE, "REPAIR_BESIDE": m.REPAIR_BESIDE,
                   "SIGN_OFF_LINE": m.SIGN_OFF_LINE, "REPAIR_LINE": m.REPAIR_LINE}))
 `
 function constants() {
@@ -496,7 +496,9 @@ function check(files, consts) {
   need('o20', '§ 6', s6, [`--status <rollout>=<N> ${NY} > "$S/plan.json"`])
   need('o20', '§ 9', s9, [`--assume-answered --status <rollout>=<N> ${NY} > "$S/plan.json"`])
   need('o20', '§ 7', s7, ["That repair owns the rollout's stops for this pass", "the orient's § 3.7 leaves them to it",
-    "A small project's orient leaves its gates to § 4's round", "that this pass's own round puts its sign-offs"])
+    "A small project's orient leaves to § 4's round only the sign-offs that round asked of its rollouts",
+    'one the round left unasked (a paused or draining rollout, a Needs-you question) is put by the orient',
+    "naming the sign-offs this pass's own round asked of its rollouts, when it asked any"])
   if (/has no sign-off step/.test(all)) flag('o20', 'the skill still says the orient has no sign-off step')
   need('o20', 'the Scope', S(/^## Scope/), ["`unfinished-rollout.py needs-you`, the one needs-you list"])
   need('o20', 'the Steps', S(/^## Steps that need no ask/), ['`unfinished-rollout.py needs-you`'])
@@ -505,8 +507,9 @@ function check(files, consts) {
     !String(consts.SIGN_OFF_LINE ?? '').startsWith(beside) || !String(consts.REPAIR_LINE ?? '').startsWith(beside)) {
     flag('o20', 'SIGN_OFF_LINE and REPAIR_LINE do not both open with REPAIR_BESIDE')
   }
-  if (!consts.ROUND_CLAUSE || !String(consts.PICK_LINE_SMALL ?? '').includes(consts.ROUND_CLAUSE)) {
-    flag('o20', 'PICK_LINE_SMALL does not hold ROUND_CLAUSE')
+  const roundLine = String(consts.ROUND_LINE ?? '')
+  if (!consts.ROUND_CLAUSE || !roundLine.startsWith(consts.ROUND_CLAUSE) || !roundLine.includes('{gates}')) {
+    flag('o20', 'ROUND_LINE does not open with ROUND_CLAUSE and name its {gates}')
   }
 
   return { fails: [...fails].sort(), details }
@@ -748,5 +751,5 @@ test('control o20: a line without the list, the read gone, the orient back to no
   only(swap(FILES, SKILL, 'unfinished-rollout.py needs-you > "$S/needs-you.json"`', 'unfinished-rollout.py needs-you`'), CONSTS, ['o20'], 'read')
   only(swap(FILES, SKILL, "That repair owns the rollout's stops for this pass", '`/thread:orient` has no sign-off step'), CONSTS, ['o20'], 'owner')
   only(FILES, { ...CONSTS, REPAIR_LINE: 'Leave that rollout to the repair.' }, ['o20'], 'REPAIR_LINE')
-  only(FILES, { ...CONSTS, PICK_LINE_SMALL: "Ticked on orient-all's pick list on {date} for its {orient}." }, ['o20'], 'PICK_LINE_SMALL')
+  only(FILES, { ...CONSTS, ROUND_LINE: 'Leave its sign-offs to the round.' }, ['o20'], 'ROUND_LINE')
 })

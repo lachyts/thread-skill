@@ -498,7 +498,7 @@ Date: 2026-12-16. Built by `thread-skill-p71-5-an-orient-puts-its-projects-stops
 place he already sits for a project, its default orient, with what the pass cleared for him since he last looked.
 
 **d1. One script builds the cards.** `unfinished-rollout.py stop-cards [--project <name>]… [--left-to-repair
-<rollout>]… [--no-gates]` reads the needs-you list (needs_reading, its one copy), keeps the items whose owner is `his`
+<rollout>]… [--left-to-round <task>]…` reads the needs-you list (needs_reading, its one copy), keeps the items whose owner is `his`
 on the named projects, and prints each as a card in Board form and in AskUserQuestion's form (`ask`), so orient § 3.7
 passes them as printed and frames nothing by hand. A gate card covers a task and holds all its gate items, his and the
 system's: one sign-off signs the whole `## Gated inputs (awaiting sign-off)` section, so the card shows it whole
@@ -512,9 +512,11 @@ change) and In my words. Each option names the writer that lands it (`land`). Th
 why p71-3 wrote), the goal and the gains and costs (the Stops pass's proposal, split into What, Goal and Options), a
 pick only as below, and the Note last on every card and question.
 
-**d2. The pick, and the skip.** A his mark's proposal opens with an option's label (stops.md rule 5): that option moves
-first and is recommended, its description ending ` Recommended: <why>`; a pick no option opens is a first `As proposed`
-option. A card with no proposal recommends nothing. Every card ends with the Note (NOTE_INVITE), and a card with no
+**d2. The pick, and the skip.** A his mark's proposal opens with an option's label (stops.md rule 5, which lists each
+source's labels): that option moves first and is recommended, its description ending ` Recommended: <why>`; a head that
+opens one label reads as it (`Leave it` on a set-aside is `Leave it set aside`), and a pick no option opens is a first
+`As proposed` option. A card with no proposal recommends nothing, nor does one whose mark an overturn wrote (`You
+overturned the Stops pass's …`: his words, shown as its Proposal row, never a pick). Every card ends with the Note (NOTE_INVITE), and a card with no
 Needs a change ends with In my words, which asks his words. A skipped card lands its `skip`: the recommended option when
 its land can be undone or writes nothing (none, defer, hand-back, steer, reshuffle), else the card's do-nothing option,
 and `action` reads it as the review Board's question. On the Stage the stop cards lead § 3.6's `choice` Board, `Your
@@ -522,8 +524,8 @@ stops and ideas`, or with no ideas form a `review` Board, `Your stops`; off it e
 a call.
 
 **d3. The seen stamp, per Mac.** `stops-seen --project <name> --at <until>` stamps the project's last default orient in
-`orient-seen.json` under the state dir, keeping the later stamp, after his answers land; a stopped or unanswered ask
-writes none. `stop-cards`' `cleared[]` reads Cleared for you from that stamp (else seven days) to now, the project's
+`orient-seen.json` under the state dir, keeping the later stamp, on every default project run once § 3's report is
+shown, with cards or without (with cards, after his answers land); only a stopped or unanswered ask withholds it. `stop-cards`' `cleared[]` reads Cleared for you from that stamp (else seven days) to now, the project's
 closing lines by their own `ts`, less any line a later `overturned` undoes, so § 3's **Cleared for you** shows what the
 pass did since he last looked, each with its undo, and `undo <n>` runs it by repair § 3.
 
@@ -541,8 +543,10 @@ so its sign-off pause reinstates.
 
 **d6. One owner per stop per pass.** A repair orient-all starts beside an orient owns that rollout's stops: its orient
 line opens REPAIR_BESIDE (REPAIR_LINE, or the amended SIGN_OFF_LINE naming the gates), and the orient passes
-`--left-to-repair <rollout>`. A small project's orient leaves its gates to the pass's own round: PICK_LINE_SMALL holds
-ROUND_CLAUSE, and the orient passes `--no-gates`. Each card left so is named in `leftOut[]`.
+`--left-to-repair <rollout>`. A small project's orient leaves to the pass's own round only the gates that round asks
+(plan rollouts[]'s `roundAsks`, read by Rounds.sign_offs): ROUND_LINE names each, opening ROUND_CLAUSE, and the orient
+passes `--left-to-round <task>` for it. A gate the round leaves unasked (a paused, draining, catching-up, handing-over
+or unread rollout, a Needs-you question) stays the orient's. Each card left so is named in `leftOut[]`.
 
 **d7. Only a default run.** § 3.7 runs on a default project orient, a child orient included; Look only, Steer only, a
 dry run, an area or scoped target and `--backlog` put no card and write no stamp.

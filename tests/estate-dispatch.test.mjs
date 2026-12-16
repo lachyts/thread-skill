@@ -252,8 +252,10 @@ const INVITE = 'What would make this wrong for you?'
 // counts), and a small project's (PICK_LINE_SMALL), ticked for its Orient tasks alone.
 const PICKED = (counts) => `Ticked on orient-all's pick list on ${TODAY} (${counts}): this project keeps its own session, so its ` +
   'One calls and Grills are asked here and its rollout is scheduled here.'
-const PICKED_SMALL = (orient) => `Ticked on orient-all's pick list on ${TODAY} for its ${orient}; that pass's own round puts ` +
-  'its sign-offs, so leave them to it.'
+const PICKED_SMALL = (orient) => `Ticked on orient-all's pick list on ${TODAY} for its ${orient}.`
+// A small project's orient prompt line for the sign-offs the pass's own round asks on its rollouts (ROUND_LINE, p71-5).
+const ROUND_ASKS = (gates) => `orient-all's own round asks the sign-offs of ${gates.map((g) => `[[${g}]]`).join(', ')} this pass; ` +
+  'leave those to it.'
 // An opened big project's orient prompt line for the repair that asks a live rollout's pending sign-offs
 // (SIGN_OFF_LINE), and for any other repair the pass starts on a rollout of its project (REPAIR_LINE, p71-5).
 const ASKS = (rollout, gates) => `orient-all is starting /thread:repair [[${rollout}]] beside this session, which asks its pending ` +
@@ -2189,7 +2191,7 @@ test('D23. big projects: nothing of theirs asked, scheduled or started; one pick
 })
 
 // ---- D23b. --needs-you on the plan, and an orient's repair line (p71-5) ---------------------------------------------
-test('D23b. plan --needs-you: pendingSignOffs are the list\'s; an unread rollout keeps the scan\'s; a small orient names its repair', () => {
+test('D23b. plan --needs-you: pendingSignOffs are the list\'s; an unread rollout keeps the scan\'s; a small orient names its repair and the round\'s gates', () => {
   assert.equal(vbRankRun?.status, 0, vbRankRun?.stderr)
   const STATUS = ['--status', `${IB_RO}=13`, '--status', `${SO_RO}=8`]
   const vbPlan = (more) => py(['plan', '--rank', VB_RANK, '--scan', VB_SCAN, ...STATUS, ...more])
@@ -2213,13 +2215,29 @@ test('D23b. plan --needs-you: pendingSignOffs are the list\'s; an unread rollout
   const rec = ok(vbPlan(['--needs-you', needsYou('so-rec', [], [`WARN: ${SO_RO}: its Run record cannot be read: x`])]))
   assert.deepEqual(rolloutOf(rec, SO_RO).pendingSignOffs, [])
   refusal(vbPlan(['--needs-you', keep('needs-you-list.json', '[]')]), /--needs-you .*: not unfinished-rollout\.py needs-you's JSON/)
-  // Every project small: Big, ticked for its Orient task, names the repair status 11 starts on its rollout (projectNote).
+  // Every project small: Big, ticked for its Orient task, names the repair status 11 starts on its rollout (projectNote),
+  // and the gate the pass's own round asks there (roundAsks, the rounds' signOffs[] it marks ask).
   const allSmall = structuredClone(vbInjected(VB_RAW))
   for (const p of allSmall.projects) p.ownSession = { own: false, by: null, repo: null }
-  const ps = ok(py(['plan', '--rank', VB_RANK, '--scan', keep('vb-scan-small-2.json', JSON.stringify(allSmall))]))
+  const smallScan = keep('vb-scan-small-2.json', JSON.stringify(allSmall))
+  const ps = ok(py(['plan', '--rank', VB_RANK, '--scan', smallScan]))
+  const asked = ok(py(['rounds', '--rank', VB_RANK, '--scan', smallScan, '--budget', '30'])).signOffs.filter((x) => x.ask)
+  assert.deepEqual(asked.map((x) => [x.rollout, x.slug]), [[BIG_RO, 'big-gated'], [SO_RO, 'bigso-gate']])
+  assert.deepEqual([rolloutOf(ps, BIG_RO).roundAsks, rolloutOf(ps, SO_RO).roundAsks, rolloutOf(ps, IB_RO).roundAsks],
+    [['big-gated'], ['bigso-gate'], []], 'roundAsks are what the round asks')
   const sm = ok(py(['sessions', '--plan', keep('vb-plan-small.json', JSON.stringify(ps)), '--status', `${BIG_RO}=11`, '--open', 'Big']))
   assert.deepEqual(sm.items.map((x) => [x.kind, x.rollout ?? x.project]), [['repair', BIG_RO], ['orient', 'Big']])
-  assert.deepEqual(sm.items[1].prompt.split('\n'), ['/thread:orient [[Big]]', REPAIRS(BIG_RO), PICKED_SMALL('1 Orient task')])
+  assert.deepEqual(sm.items[1].prompt.split('\n'),
+    ['/thread:orient [[Big]]', REPAIRS(BIG_RO), ROUND_ASKS(['big-gated']), PICKED_SMALL('1 Orient task')])
+  // Draining, the round asks none of Big's sign-offs, so no line leaves them: the orient puts them (one owner).
+  const draining = structuredClone(allSmall)
+  draining.rollouts.find((r) => r.slug === BIG_RO).summary.pause_requested = true
+  const drainScan = keep('vb-scan-small-drain.json', JSON.stringify(draining))
+  const pd = ok(py(['plan', '--rank', VB_RANK, '--scan', drainScan]))
+  const drainAsked = ok(py(['rounds', '--rank', VB_RANK, '--scan', drainScan, '--budget', '30'])).signOffs.find((x) => x.slug === 'big-gated')
+  assert.deepEqual([drainAsked.ask, drainAsked.why, rolloutOf(pd, BIG_RO).roundAsks], [false, 'draining', []])
+  const sd = ok(py(['sessions', '--plan', keep('vb-plan-small-drain.json', JSON.stringify(pd)), '--status', `${BIG_RO}=13`, '--open', 'Big']))
+  assert.deepEqual(sd.items.find((x) => x.kind === 'orient').prompt.split('\n'), ['/thread:orient [[Big]]', PICKED_SMALL('1 Orient task')])
 })
 
 // ---- D24. rank-stamp: orient-all § 7's estate rank (ADR 0067 d9) -----------------------------------------------------------

@@ -7,10 +7,12 @@
 #   O2  cleared[]: only the project's closing lines in [since, until], in ts order, an undone act left out; leftCount.
 #   O3  since: the flag, else the project's seen stamp, else now less 7 days; stops-seen keeps the later stamp.
 #   O4  Edge: a pick no option opens (As proposed), a Felt check, a take-out on no live rollout, a left-out row.
-#   O5  --left-to-repair and --no-gates leave their cards to the repair and the round, named in leftOut[].
+#   O5  --left-to-repair and --left-to-round leave their cards to the repair and the round, named in leftOut[]; a gate
+#       the round did not ask stays.
 #   O7  no --project: every his card, and no cleared[].
 #   O8  the card builder in-process: a hold, a hand-over and a hold cycle each ask two options; a merge setting and a
-#       left-out sign-in row; a repair on no live rollout reports, but As proposed on a task goes to the reshuffle.
+#       left-out sign-in row; a repair on no live rollout reports, but As proposed on a task goes to the reshuffle; a
+#       `Leave it:` pick on a set-aside or a take-out is that card's own leave option; an overturn's mark picks nothing.
 #   O9  a question on the set-aside: Hand it back goes to repair with his words, so a skip leaves it set aside.
 #   O6  the cards' writers land: approve-gates and hand-back clear both Demo cards.
 # One temp vault; HOME, the events dir, the seen file and the lock dirs temp; --now pinned. Fast tier. bash 3.2-compatible.
@@ -172,8 +174,8 @@ ok "$(c 'L("d-aside"), L("d-aside", "land"), K["d-aside"]["options"][-1].get("as
 ok "$(c 'K["d-aside"]["recommended"], K["d-aside"]["options"][0]["description"].endswith(" Recommended: the copy was rewritten by hand"), K["d-aside"]["skip"], K["d-aside"]["action"]')" \
   "('Hand it back', True, 'Hand it back', 'Hand it back?')" "O1: … recommended with its reason, and a skip hands it back"
 ok "$(c 'K["d-aside"]["ask"]["question"]')" \
-  "Rewrite the copy: Rewrite the copy stopped while being built. Proposed: Hand it back: the copy was rewritten by hand. $INVITE" \
-  "O1: the set-aside's ask question"
+  "Rewrite the copy stopped while being built. Proposed: Hand it back: the copy was rewritten by hand. $INVITE" \
+  "O1: the set-aside's ask question, led by its why, which names it"
 
 echo "== O1b a spend gate"
 cards --project Other --since 2026-12-10T00:00:00Z
@@ -227,10 +229,13 @@ cards --project Demo --left-to-repair '[[ro-d]]'
 ok "$(c 'd["count"], d["leftOut"]')" \
   "(0, [{'rollout': 'ro-d', 'task': 'd-aside', 'source': 'set-aside', 'why': 'left to the repair beside this session'}, {'rollout': 'ro-d', 'task': 'd-gate', 'source': 'gate', 'why': 'left to the repair beside this session'}])" \
   "O5: --left-to-repair leaves that rollout's stops to the repair"
-cards --project Demo --no-gates
+cards --project Demo --left-to-round '[[d-gate]]'
 ok "$(c '[(x["id"], x["stop"]["task"]) for x in d["cards"]], d["leftOut"]')" \
   "([('s1', 'd-aside')], [{'rollout': 'ro-d', 'task': 'd-gate', 'source': 'gate', 'why': \"left to orient-all's round\"}])" \
-  "O5: --no-gates leaves the gate to orient-all's round"
+  "O5: --left-to-round leaves the gate it names to orient-all's round"
+cards --project Demo --left-to-round d-other
+ok "$(c '[x["stop"]["task"] for x in d["cards"]], d["leftOut"]')" "(['d-aside', 'd-gate'], [])" \
+  "O5: … and a gate the round did not ask stays the orient's"
 
 echo "== O7 no --project"
 cards --since 2026-12-10T00:00:00Z
@@ -255,14 +260,24 @@ for src, kind in (("merge-setting", "hands-on"), ("left-out", "sign-in")):
     print(src, [(o["label"], o["land"]) for o in c["options"]], c["skip"], [o["label"] for o in c["ask"]["options"]])
 c = ur.stop_card(rr, T, walk, [item("set-aside", "blocked", "Ask the designer. Goal: one grid ships.")])
 print("set-aside", [(o["label"], o["land"]) for o in c["options"]][:1], c["skip"])
+for src, kind in (("set-aside", "blocked"), ("take-out", "hands-on")):
+    c = ur.stop_card(rr, T, walk, [item(src, kind, "Leave it: it clears by itself.")])
+    print(src, "Leave it:", c["recommended"], c["options"][0]["land"], c["skip"])
+o = "You overturned the Stops pass's his of 2026-12-10: try it once more"
+c = ur.stop_card(rr, T, walk, [item("set-aside", "blocked", o)])
+print("overturn", c["recommended"], c["options"][0]["label"], c["skip"], [r["text"] for r in c["rows"] if r["label"] == "Proposal"] == [o],
+      c["ask"]["question"].startswith(f"It waits. {o}."))
 PY
 )" "hold ['Leave it', 'Needs a change'] ['none', 'report'] Leave it
 hand-over ['Leave it', 'Needs a change'] ['none', 'report'] Leave it
 hold-cycle ['Leave it', 'Needs a change'] ['none', 'report'] Leave it
 merge-setting [('Leave it', 'none'), ('Restore', 'restore'), ('Dismiss (keep the change)', 'dismiss'), ('In my words', 'report')] Leave it ['Leave it', 'Restore', 'Dismiss (keep the change)']
 left-out [('Leave it for after you sign in', 'none'), ('Signed in', 'steer'), ('In my words', 'reshuffle')] Leave it for after you sign in ['Leave it for after you sign in', 'Signed in']
-set-aside [('As proposed', 'reshuffle')] As proposed" \
-  "O8: a hold, a hand-over and a hold cycle ask two options (a repair on no live rollout reports); a merge setting; a sign-in row; As proposed on no live rollout goes to the reshuffle"
+set-aside [('As proposed', 'reshuffle')] As proposed
+set-aside Leave it: Leave it set aside none Leave it set aside
+take-out Leave it: Leave it for now none Leave it for now
+overturn None Leave it set aside Leave it set aside True True" \
+  "O8: a hold, a hand-over and a hold cycle ask two options (a repair on no live rollout reports); a merge setting; a sign-in row; As proposed on no live rollout goes to the reshuffle; Leave it: is the card's own leave option; an overturn is a Proposal row, no pick"
 
 echo "== O9 a set-aside with a question"
 sec d-aside '## Needs you' 'Which copy should ship?'
