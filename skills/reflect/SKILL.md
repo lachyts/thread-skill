@@ -1020,9 +1020,9 @@ verdict and held reason, and each `Lachy decides` hold named to him), the carrie
 `/thread:reflect --decide [[<slug>]]`, with Lachy, at Chorus's Reflection Routine (its Thread ask's *Decide it now*),
 or by hand; never during a run. Read every `## Reflection <id>` section and `## Still open`. The items reach him on
 one `choice` Board (`show_board`), prepared whole before the first card, so he answers them all in one Send with no
-thinking between cards: things that do not depend on each other come as one prepared run (2026-11-25, event-scanner
-ADR 0020), anything that asks him to act on many things is a Board (2026-12-04), and a ruling he has made is never put
-to him again (2026-11-29), all in `~/.agents/knowledge/how-lachy-decides.md`. Each question on it is his, framed by
+thinking between cards: things that do not depend on each other come as one prepared run (2026-11-25, the event-scanner
+sitting grill), anything that asks him to act on many things is a Board (2026-12-04), and a ruling he has made is never
+put to him again (2026-11-29), all in `~/.agents/knowledge/how-lachy-decides.md`. Each question on it is his, framed by
 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3 and § 4. Prepare it in this order:
 
 1. **Check each item first**, against the vault and the record: has a task built what it names since the reading (a
