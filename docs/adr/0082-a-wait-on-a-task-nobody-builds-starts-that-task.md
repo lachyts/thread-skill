@@ -4,7 +4,8 @@ Date: 2026-11-12
 Status: accepted. Written for the vault task `thread-skill-p47-4-paused-rollout-waits-on-an-unstarted-task` (Phase 47 ·
 Task 4). Its one question (start or only flag) was decided for Lachy at /thread:schedule (ADR 0054): start it. Extends
 ADR 0072 from a waiting rollout note to a waiting task, and narrows ADR 0011's vault-task gate to what it gates: a
-task's creation, never its start.
+task's creation, never its start. Extended by ADR 0091: a hold read fresh, his own words, keeps an awaited task that
+drafts his own words in the hand Session.
 
 ## Context
 
