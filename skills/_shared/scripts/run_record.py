@@ -490,8 +490,9 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      in flight at the stop's start); at? (a UTC Z stamp: the stop's start, required when inferred), boot?
                      (a UTC Z stamp: the boot a mac-restart found, only there), wake? (a UTC Z stamp: a mac-sleep's wake,
                      required there and only there, never before at), reason? (at most 200 characters: a halt's reason,
-                     a room stop's line, a Login refusal's text). p29-10, ADR 0051: the run stopped for a cause other than Lachy's pause (the
-                     stop model, below), never a `paused` line.
+                     a room stop's line, a Login refusal's text, or a limit refusal's on an inferred usage-limit,
+                     p69-4). p29-10, ADR 0051: the run stopped for a cause other than Lachy's pause (the stop model,
+                     below), never a `paused` line.
   lead-entry         by (lachy | stage | watchdog | heartbeat | repair | catch-up: what opened the lead's entry,
                      catch-up the lead's own self-Reinstate at an Engine catch-up, p54-14); session? (its
                      CLAUDE_CODE_SESSION_ID), stop? (usage-limit | dead-lead | mac-restart | halt | watchdog | pause |
@@ -905,12 +906,18 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   is one at its reconciledAt, the lead's write). An inferred line's ts is its write time, never backdated; `at`
   carries the past. A stop no evidence shows (the same session
   resumed hours later with no stated cause and no Mac event) is not inferred: the heartbeat's lead-entries bound it,
-  and ADR 0051's monthly audit covers it. A Login refusal is evidence (p57-4): two or more refusals (an API error line
-  of status 401, 402 or 403) in the lead's transcript (the last lead-entry's session and the entering one) since the
-  last lead-entry, after the latest live line before the last of them, spanning 15 minutes or more, are a
-  `login-refused` stop that starts at the run's first refusal, with its text as `reason`. record-entry reads it after
-  `--cause` and the boot and before the session change, on any `--by` (a heartbeat tick's included: the ticks
-  themselves were the refused calls), and only when the last lead-entry is 30 minutes old or more.
+  and ADR 0051's monthly audit covers it. A refusal is evidence (p57-4, p69-4), read in the lead's transcript (the
+  last lead-entry's session and the entering one). A Login refusal is an API error line of status 401, 402 or 403, or
+  with `error` authentication_failed or oauth_org_not_allowed (a null status read by its error: an OAuth expiry); a
+  limit refusal is one of status 429 or with `error` rate_limit (a Fable spend refusal); a line that is both is a Login
+  refusal, and 5xx, 529, server_error and invalid_request are never refusals. Two or more refusals since the last
+  lead-entry, after the latest live line before the last of them, spanning 15 minutes or more, are a stop that starts
+  at the run's first refusal, with its text as `reason` (the first Login refusal's on a login-refused): `login-refused`
+  when any refusal of the run is a Login one, else `usage-limit`. record-entry reads that run after `--cause` and the
+  boot and before the session change, on any `--by` (a heartbeat tick's included: the ticks themselves were the
+  refused calls), and only when the last lead-entry is 30 minutes old or more. One Login refusal after the last
+  lead-entry, read with no such gate, relabels a `--cause usage-limit` or `--cause dead-lead` stop `login-refused` at
+  its L, with its text (the Stage words a billing refusal as a usage limit); `--cause watchdog` never relabels.
 - Stop readers: reconcile-rollout.py stop_spans() reads every stop by this model (p29-13), and an Integration log
   line's `active=` is its `duration=` less the union of the stops inside its window whose calls stop with them (all but
   a halt, which carries its calls on), so no reader prices a usage-limit stall as Integration lane work. The line is

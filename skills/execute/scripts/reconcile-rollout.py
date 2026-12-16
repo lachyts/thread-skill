@@ -639,10 +639,13 @@ Subcommands:
               catch-up` when it is an Engine catch-up's, by the note's `paused_for` or the open `paused` line's mode;
               `--by catch-up` is the lead's own self-Reinstate at one, p54-14; `stop: hand-over` when it is a Lead
               hand-over's the same way, p55-5: the fresh lead's Reinstate), the open
-              stop, --cause, a boot after the latest live line, a refused Login (p57-4: a run of 2 or more 401, 402
-              or 403 API error lines spanning 15 minutes or more in the lead's transcript since the last lead-entry,
-              read only once that entry is 30 minutes old, on any --by), a session change but on --by heartbeat, --by
-              watchdog; every boot or sleep before it written first). --session defaults to CLAUDE_CODE_SESSION_ID.
+              stop, --cause (p69-4: usage-limit or dead-lead relabelled login-refused when the lead's transcript holds
+              a Login refusal since the last lead-entry), a boot after the latest live line, a stop the transcript
+              shows (p57-4, p69-4: a run of 2 or more refusals spanning 15 minutes or more in the lead's transcript
+              since the last lead-entry, read only once that entry is 30 minutes old, on any --by: login-refused when
+              any is a Login refusal, a 401, 402 or 403 or an authentication_failed or oauth_org_not_allowed error,
+              else usage-limit, a 429 or rate_limit), a session change but on --by heartbeat, --by watchdog; every
+              boot or sleep before it written first). --session defaults to CLAUDE_CODE_SESSION_ID.
               The Mac's evidence is machine_times: kern.boottime, kern.waketime, and `pmset -g log` at most once per
               wake, merged with the Mac's sleep log (p57-4: `<events dir>/machine.jsonl`, which off --dry-run this
               verb and `next` keep, one machine-sleep line per closed pmset span it lacks, so a sleep outlives
@@ -11591,11 +11594,21 @@ ENTRY_BYS = ("lachy", "stage", "watchdog", "heartbeat", "repair", "catch-up")   
 ENTRY_CAUSES = ("usage-limit", "dead-lead", "watchdog")                 # record-entry --cause
 OPEN_STOP_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "halt", "watchdog",   # a stop an entry resumes from
                     "login-refused")
-# p57-4: a refused Login (run_record.py's stop model). An API error line of these statuses in the lead's transcript is a
-# refusal; 429 and 5xx are a limit or an outage, never read. record-entry reads the transcript only when the last
-# lead-entry is REFUSED_GATE old or more (more than one heartbeat tick, so a normal tick reads none), and infers the stop
-# only from a run of 2 or more refusals spanning REFUSED_MIN or more (a single blip infers nothing).
+# p57-4, p69-4: a refused Login or a spent limit (run_record.py's stop model). An API error line in the lead's
+# transcript is a Login refusal when its status is in REFUSED_STATUSES or its `error` in REFUSED_ERRORS (a null-status
+# authentication_failed included: an OAuth expiry), and a limit refusal when its status is in LIMIT_STATUSES or its
+# `error` in LIMIT_ERRORS (a Fable spend refusal is 429 rate_limit); a line that is both is a Login refusal. 5xx, 529,
+# server_error and invalid_request are an outage or the request's own fault, never a refusal. record-entry reads the
+# transcript for a run only when the last lead-entry is REFUSED_GATE old or more (more than one heartbeat tick, so a
+# normal tick reads none), and infers the stop only from a run of 2 or more refusals spanning REFUSED_MIN or more (a
+# single blip infers nothing): login-refused when any of the run is a Login refusal, else usage-limit. One Login
+# refusal is enough, with no gate, to relabel a RELABEL_CAUSES --cause, and under a Stage quiet's pause.
 REFUSED_STATUSES = (401, 402, 403)
+REFUSED_ERRORS = ("authentication_failed", "oauth_org_not_allowed")
+LIMIT_STATUSES = (429,)
+LIMIT_ERRORS = ("rate_limit",)
+LOGIN_REFUSAL, LIMIT_REFUSAL = "login", "limit"   # _transcript_refusals' classes
+RELABEL_CAUSES = ("usage-limit", "dead-lead")       # a --cause a Login refusal after the last lead-entry relabels
 REFUSED_GATE = timedelta(minutes=30)
 REFUSED_MIN = timedelta(minutes=15)
 CALL_KINDS = ("task", "revise", "integrate", "resume")                  # run-bound's `call`
@@ -12142,12 +12155,25 @@ def _stop_fields(cause, at, lines, **more):
     return fields
 
 
+def _refusal_class(status, error):
+    """An API error line's refusal class (the REFUSED_* comment): LOGIN_REFUSAL, LIMIT_REFUSAL, or None for any other
+    error (an outage, the request's own fault). A bool status reads as none."""
+    status = None if isinstance(status, bool) else status
+    error = error if isinstance(error, str) else ""
+    if status in REFUSED_STATUSES or error in REFUSED_ERRORS:
+        return LOGIN_REFUSAL
+    if status in LIMIT_STATUSES or error in LIMIT_ERRORS:
+        return LIMIT_REFUSAL
+    return None
+
+
 def _transcript_refusals(path):
-    """The Login refusals a session transcript holds, in file order: [(ts, text)], ts an aware datetime, or None when
-    the file cannot be read. A refusal is a line that parses to an object with `type` "assistant", `isApiErrorMessage`
-    true, no `isSidechain: true`, an `apiErrorStatus` in REFUSED_STATUSES and a timestamp with an offset or Z; its text
-    the message's text, folded to one line and cut to run_record's 200. A byte prefilter picks the candidate lines
-    (_transcript_marks' pattern), so a quoted line or a torn last line is none."""
+    """The refusals a session transcript holds, in file order: [(ts, text, cls)], ts an aware datetime and cls its
+    _refusal_class (a Login refusal or a limit refusal, p69-4), or None when the file cannot be read. A refusal is a
+    line that parses to an object with `type` "assistant", `isApiErrorMessage` true, no `isSidechain: true`, an
+    `apiErrorStatus` or an `error` _refusal_class reads as a class (a null status is read by its `error`) and a
+    timestamp with an offset or Z; its text the message's text, folded to one line and cut to run_record's 200. A byte
+    prefilter picks the candidate lines (_transcript_marks' pattern), so a quoted line or a torn last line is none."""
     out = []
     try:
         with open(path, "rb") as f:
@@ -12158,10 +12184,11 @@ def _transcript_refusals(path):
                     d = json.loads(raw)
                 except (ValueError, RecursionError):
                     continue
-                status = d.get("apiErrorStatus") if isinstance(d, dict) else None
                 if not (isinstance(d, dict) and d.get("type") == "assistant" and d.get("isApiErrorMessage") is True
-                        and d.get("isSidechain") is not True and not isinstance(status, bool)
-                        and status in REFUSED_STATUSES):
+                        and d.get("isSidechain") is not True):
+                    continue
+                cls = _refusal_class(d.get("apiErrorStatus"), d.get("error"))
+                if cls is None:
                     continue
                 ts = _away_stamp(d.get("timestamp"))[0]
                 if ts is None:
@@ -12175,46 +12202,68 @@ def _transcript_refusals(path):
                 else:
                     parts = []
                 text = " ".join(" ".join(parts).split())[:200] or " ".join(str(d.get("error") or "").split())[:200]
-                out.append((ts, text or "the Login was refused"))
+                out.append((ts, text or ("the Login was refused" if cls == LOGIN_REFUSAL else "a limit refused the call"), cls))
     except OSError:
         return None
     return out
 
 
-def _login_refusals(st, session, now):
-    """(at, text) of a refused Login this entry resumes from (run_record.py's stop model, p57-4), else None. Only when
-    the record has a lead-entry and `now` is REFUSED_GATE or more after it, so a normal heartbeat tick opens no
-    transcript. It reads the transcripts of the last lead-entry's session and of the entering `session`, each only when
-    _session_ok holds (a record's session is a free string, never put in a glob unchecked) and _session_transcript
-    finds exactly one file; keeps the refusals after the last lead-entry and at or before now; takes L', the latest
-    live line before the last refusal (else the last lead-entry), and the run as the refusals after L'. A run of 2 or
-    more spanning REFUSED_MIN or more gives its first refusal and that one's text."""
-    entry = st["entry"]
-    if entry is None or now - entry < REFUSED_GATE:
-        return None
+def _transcript_found(st, session, floor, now):
+    """The refusals (_transcript_refusals) of the lead's transcripts after `floor` and at or before `now`, sorted: the
+    transcripts of the last lead-entry's session and of the entering `session`, each only when _session_ok holds (a
+    record's session is a free string, never put in a glob unchecked) and _session_transcript finds exactly one file."""
     found = []
     for sid in dict.fromkeys(x for x in (st["session"], session) if x):
         if not _session_ok(sid):
             continue
         path = _session_transcript(sid)[0]
         found += (_transcript_refusals(path) if path is not None else None) or []
-    found = sorted((t, text) for t, text in found if entry < t <= now)
+    return sorted((r for r in found if floor < r[0] <= now), key=lambda r: r[0])
+
+
+def _transcript_stop(st, session, now):
+    """(cause, at, text) of a stop the lead's transcript shows this entry resumes from (run_record.py's stop model,
+    p57-4 and p69-4), else None. Only when the record has a lead-entry and `now` is REFUSED_GATE or more after it, so a
+    normal heartbeat tick opens no transcript. It keeps the refusals after the last lead-entry and at or before now
+    (_transcript_found), takes L', the latest live line before the last refusal (else the last lead-entry), and the run
+    as the refusals after L'. A run of 2 or more spanning REFUSED_MIN or more is a stop at its first refusal: cause
+    login-refused when any refusal of the run is a Login one (its text the first Login refusal's), else usage-limit
+    (the run's first refusal's text: a spent limit, a Fable spend refusal's 429 among them)."""
+    entry = st["entry"]
+    if entry is None or now - entry < REFUSED_GATE:
+        return None
+    found = _transcript_found(st, session, entry, now)
     if not found:
         return None
     floor = _live_before(st["live"], found[-1][0]) or entry
     run = [r for r in found if r[0] > floor]
     if len(run) < 2 or run[-1][0] - run[0][0] < REFUSED_MIN:
         return None
-    return run[0]
+    login = [r for r in run if r[2] == LOGIN_REFUSAL]
+    return ("login-refused", run[0][0], login[0][1]) if login else ("usage-limit", run[0][0], run[0][1])
+
+
+def _login_refusals_since(st, session, floor, now):
+    """(at, text) of the first Login refusal (_transcript_refusals' class) in the lead's transcripts after `floor` and
+    at or before `now` (_transcript_found), else None: one is enough and no gate applies. Read by record-entry's
+    relabel of a RELABEL_CAUSES --cause (floor the last lead-entry) and under a Stage quiet's pause (floor the later of
+    the last lead-entry and the pause's start), p69-4."""
+    if floor is None:
+        return None
+    found = [r for r in _transcript_found(st, session, floor, now) if r[2] == LOGIN_REFUSAL]
+    return (found[0][0], found[0][1]) if found else None
 
 
 def cmd_record_entry(args) -> int:
     """The lead's entry into its loop (execute § 4.5 *Run record*): every stop the record does not hold yet, then one
     lead-entry (run_record.py's stop model). Step 1, the gap stop G this entry resumes from, first match: a pause that
-    stands (no line; the entry says stop: pause); the open stop; --cause (inferred at L, the latest live line); a boot
-    that passes the window test after L (mac-restart at L); a refused Login (p57-4, _login_refusals: a run of refusals
-    in the lead's transcript since the last lead-entry, on any --by; login-refused at the run's first refusal, with its
-    text as reason); a session other than the last lead-entry's, both known,
+    stands (no line; the entry says stop: pause); the open stop; --cause (inferred at L, the latest live line; p69-4:
+    a usage-limit or dead-lead cause is relabelled login-refused at L, with its text as reason, when the lead's
+    transcript holds a Login refusal after the last lead-entry, _login_refusals_since, with no gate; a watchdog cause
+    never is); a boot that passes the window test after L (mac-restart at L); a stop the lead's transcript shows (p57-4,
+    p69-4, _transcript_stop: a run of refusals since the last lead-entry, on any --by; login-refused when any of the
+    run is a Login refusal, else usage-limit, at the run's first refusal, with its text as reason); a session other
+    than the last lead-entry's, both known,
     unless --by heartbeat (dead-lead at L: a tick runs in the live lead's own cron, so the session it differs from is
     another session's entry, never a dead lead's); --by watchdog (watchdog at L). Step 2: every boot or sleep that
     passes the window test, that G did not take and that starts before G's start (or with no G) is written first, in
@@ -12271,18 +12320,25 @@ def cmd_record_entry(args) -> int:
         gap = {"stop": o["cause"], "start": _away_stamp(o.get("at"))[0] or _rec_ts(o), "fields": None}
     elif last_live is not None:
         restart = boot is not None and boot > last_live
-        refused = None if args.cause or restart else _login_refusals(st, session, now)
+        found = None if args.cause or restart else _transcript_stop(st, session, now)
         if args.cause:
-            gap = {"stop": args.cause, "fields": _stop_fields(args.cause, last_live, lines)}
+            # p69-4: a usage limit or a dead lead the Stage names is a refused Login when the transcript shows one since
+            # the last lead-entry (a billing or OAuth refusal reads as "hit its usage limit" on the Stage)
+            relabel = _login_refusals_since(st, session, st["entry"], now) if args.cause in RELABEL_CAUSES else None
+            cause = "login-refused" if relabel is not None else args.cause
+            gap = {"stop": cause, "fields": _stop_fields(cause, last_live, lines)}
+            if relabel is not None:
+                gap["fields"]["reason"] = relabel[1]
         elif restart:
             gap = {"stop": "mac-restart", "fields": _stop_fields("mac-restart", last_live, lines, boot=boot)}
             boot = None   # G took it
-        elif refused is not None:
-            # p57-4: a refused Login, on any --by (a heartbeat's included: the ticks themselves were the refused calls),
-            # from the run's first refusal
-            fields = _stop_fields("login-refused", refused[0], lines)
-            fields["reason"] = refused[1]
-            gap = {"stop": "login-refused", "start": refused[0], "fields": fields}
+        elif found is not None:
+            # p57-4, p69-4: a refused Login or a spent limit, on any --by (a heartbeat's included: the ticks themselves
+            # were the refused calls), from the run's first refusal
+            cause, at, text = found
+            fields = _stop_fields(cause, at, lines)
+            fields["reason"] = text
+            gap = {"stop": cause, "start": at, "fields": fields}
         elif session and st["session"] and session != st["session"] and args.by != "heartbeat":
             # A tick runs in the live lead's own cron: a session change it sees is another session's entry, no death.
             gap = {"stop": "dead-lead", "fields": _stop_fields("dead-lead", last_live, lines)}

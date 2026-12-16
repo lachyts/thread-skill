@@ -79,7 +79,9 @@ The model. The ledger prices the hours each cause class cost, ranked by cause, n
   from before p29-10 has no heartbeat lines, so any 40 minutes with no line in a holding reads as an absent lead.
 - Login refusals (p57-4): a `login-refused` stop (record-entry's, inferred from the lead's transcript) is a stop like
   any other, priced stalls/login-refused over its span, which also covers the absent lead's silence there; window: its
-  part inside the live span alone.
+  part inside the live span alone. p69-4: a run of limit refusals (a 429 or rate_limit, a Fable spend refusal among
+  them) is an inferred `usage-limit` stop with the refusal's text, priced quota-bound/usage-limit as any usage limit is;
+  a `--cause usage-limit` or `dead-lead` the transcript shows a Login refusal beside is written login-refused.
 - Precedence for rollout hours, first match: stops (a mac-sleep owns its overlap with another stop); the sign-off pause;
   the holds (git-env, then merge, then race); the lane and the not-running remainder's labels, each less the absent
   lead's silences where it prices them (the lane, and a stretch a Mac-wide hold marker labels).

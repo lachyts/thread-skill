@@ -1237,8 +1237,11 @@ keeps the task open.
 - A lead's own wait reads `stalls/question` (p57-4, the Stop hook's `lead-wait`) only when its `waiting running=0` line
   carries a reason none of the engine's, with the lane free and no hold open: a lead that asks with no `reason=` is
   unrecorded and still reads unexplained, and a free-form reason that is no question reads as one, flagged with it.
-- A refused Login (p57-4) is inferred only from the lead's own transcript, found as exactly one file under the config
-  dir, once its last entry is 30 minutes old; only statuses 401, 402 and 403 are read.
+- A refused Login (p57-4) or a spent limit (p69-4) is inferred only from the lead's own transcript, found as exactly
+  one file under the config dir, once its last entry is 30 minutes old (a Login refusal beside a Stage's `--cause
+  usage-limit` or `dead-lead` at any age); only statuses 401, 402, 403 and 429 and the errors authentication_failed,
+  oauth_org_not_allowed and rate_limit are read, so a refusal worded any other way reads as the stop the Stage named,
+  and a transcript cleaned up before the entry infers nothing.
 - The Mac's sleep log (p57-4, `machine.jsonl`) holds only the sleeps a lead's entry or `next` read within pmset's week:
   a sleep inside another stop or a pause is never a stop line of its own, an inferred sleep is written at the lead's
   next entry, and older Engine snapshots do not know `machine` is reserved.
