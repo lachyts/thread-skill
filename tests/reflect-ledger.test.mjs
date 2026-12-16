@@ -493,13 +493,13 @@ test('L1 controls: a sign-off pause re-moded hard moves its 2 h to other; a quot
   const h = setup(t)
   fixture(h, { 'l-caps': FIXTURE['l-caps'].map((e) => (e[1] === 'paused' ? [e[0], 'paused', null, { mode: 'hard' }] : e)) })
   const b = ledgerCli(h, LSINCE, LUNTIL)
-  assert.deepEqual([b.row.hours.stalls, b.row.byCause.stalls.gate, b.row.other.pause], [28.25, 2, 2.5])
+  assert.deepEqual([b.row.hours.stalls, b.row.byCause.stalls.gate, b.row.other.pause], [26.25, 2, 2.5])
   const h2 = setup(t)
   fixture(h2, { 'l-remainder': FIXTURE['l-remainder'].map((e) => (e[2] === 'f5' && e[1] === 'set-aside' ? [e[0], e[1], e[2], { ...e[3], reasonClass: 'transient' }]
     : e[2] === 'f5' && e[1] === 'auto-retry' ? [e[0], e[1], e[2], { stage: 'implement', setAsideAt: 'run', retryClass: 'infra', used: 1, budget: 2 }] : e)) })
   const c = ledgerCli(h2, LSINCE, LUNTIL)
   assert.deepEqual([c.row.hours['quota-bound'], c.row.byCause['quota-bound'], c.row.byCause.stalls['cool-down'], c.row.hours.stalls],
-    [0.5, { 'usage-limit': 0.5 }, 0.75, 30.75])
+    [0.5, { 'usage-limit': 0.5 }, 0.75, 28.75])
 })
 
 test('L1 (p54-14): the soft pause re-moded catch-up moves its 0.5 h to other.catch-up, every class unchanged; one before since adds nothing', (t) => {
@@ -508,7 +508,7 @@ test('L1 (p54-14): the soft pause re-moded catch-up moves its 0.5 h to other.cat
   const b = ledgerCli(h, LSINCE, LUNTIL)
   assert.deepEqual(b.row.other, { 'catch-up': 0.5, revise: 0.5 }, 'an Engine catch-up is the engine\'s own pause, never his')
   assert.deepEqual(b.row.rollouts['lane-bound'], [['l-lane', 2], ['l-holds', 1.5]], 'still subtracted from the lane, as his pause is')
-  assert.deepEqual(b.row.hours, { stalls: 30.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 })
+  assert.deepEqual(b.row.hours, { stalls: 28.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1, 'held-by-design': 2 })
   const h2 = setup(t)
   emitAll(h2, 'l-early', [[T('04', '00:00'), 'paused', null, { mode: 'catch-up' }], [T('04', '02:00'), 'resumed', null, {}]])
   done(h2, 'l-early')
@@ -525,8 +525,8 @@ test('L1 (p55-5): the soft pause re-moded hand-over moves its 0.5 h to other.han
   assert.deepEqual([b.row.other['hand-over'], b.row.other['hand-over-drain'], b.row.other.pause ?? 0], [0.5, 1, 0],
     'a Lead hand-over and its drain are the engine\'s own, never his pause and never a stall')
   assert.deepEqual(b.row.rollouts['lane-bound'], [['l-lane', 2], ['l-holds', 1.5]], 'still subtracted from the lane, as his pause is')
-  assert.deepEqual(b.row.hours, { stalls: 29.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 },
-    'every class unchanged but the hour the drain marker took out of stalls')
+  assert.deepEqual(b.row.hours, { stalls: 28.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1, 'held-by-design': 1 },
+    'every class unchanged but the hour the drain marker took out of held-by-design')
   const h2 = setup(t)
   emitAll(h2, 'l-early', [[T('04', '00:00'), 'paused', null, { mode: 'hand-over' }], [T('04', '02:00'), 'resumed', null, {}]])
   done(h2, 'l-early')
@@ -539,7 +539,7 @@ test('L1 (p57-4): the soft pause re-moded hard with awaits moves its 0.5 h from 
   const b = ledgerCli(h, LSINCE, LUNTIL)
   assert.deepEqual([b.row.other.dependency, b.row.other.pause ?? 0], [0.5, 0], 'a pause held until another task lands is a dependency wait, never his own pause')
   assert.deepEqual(b.row.rollouts['lane-bound'], [['l-lane', 2], ['l-holds', 1.5]], 'still subtracted from the lane, as his pause is')
-  assert.deepEqual(b.row.hours, { stalls: 30.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 })
+  assert.deepEqual(b.row.hours, { stalls: 28.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1, 'held-by-design': 2 })
   assert.ok(!b.leads.some((l) => l.rollout === 'l-holds' && l.kind === 'pause'), 'no pause lead for the audit')
   const h2 = setup(t)
   emitAll(h2, 'l-early', [[T('04', '00:00'), 'paused', null, { mode: 'hard', awaits: ['other-fix'] }], [T('04', '02:00'), 'resumed', null, {}]])
