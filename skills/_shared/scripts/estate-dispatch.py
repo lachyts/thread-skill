@@ -151,7 +151,8 @@ rounds --rank R --scan S --budget N [--top K=15] [--needs-you F] [--vault V]: th
   big) goes to skipped[] with ownSession {project, slug}, the first such, charged nothing. A decision task whose holds
   this pass can never clear (a `blockedBy` why other than One call, Grill and held, followed through `held`
   dependencies with a memo and a cycle guard; a hold on a big project's task never clears) goes to skipped[], charged
-  nothing.
+  nothing; one bound to an open probe (probe_bound: a `probe` hold, or a `held` one whose dependency is bound, p68-1)
+  carries `probe`, the probe's slug, since the first pass after it lands asks it.
   Payloads: up to QUESTIONS_MAX questions per AskUserQuestion call, sign-offs first, then One calls, then Unpark offers;
   each {question, header (HEADERS, at most 12 chars), multiSelect: false, options[] {label, description}}. Every
   question opens with `[[slug]]` or `[[project]]`, so every text is unique. A label is at most LABEL_MAX chars, "
@@ -159,8 +160,9 @@ rounds --rank R --scan S --budget N [--top K=15] [--needs-you F] [--vault V]: th
   distinct), its description opening with the full text. A One call's options are the decision's, the recommendation
   first and marked " (Recommended)", described by framing(): with the decision's `stakes` (one line per option, ADR
   0054 d8), each option's stakes line, the recommended one's ending " Recommended: <why>"; without, the grader's why
-  on the recommendation and the bare label on the rest. A One call's text is `[[slug]] <question>`, then its `goal`
-  when it has one, then NOTE_INVITE; a sign-off's are `Sign off` (its description lists exactly the gates[] it signs)
+  on the recommendation and the bare label on the rest. A One call's text is `[[slug]] <question>`, then PROBE_FOUND
+  (`The probe ([[<probe>]]) found: <result>.`) when its decision carries a landed probe's `probe` and `probeResult`
+  (p68-1), then its `goal` when it has one, then NOTE_INVITE; a sign-off's are `Sign off` (its description lists exactly the gates[] it signs)
   and `Not now`; an Unpark offer's are unpark, snooze and kill (the kill names the project's open tasks). Every
   question ends with NOTE_INVITE; sign-offs and Unpark offers carry no recommendation (the authorisation is his, ADR
   0008; parking is his standing call, ADR 0041).
@@ -169,12 +171,12 @@ rounds --rank R --scan S --budget N [--top K=15] [--needs-you F] [--vault V]: th
   home is big), shape, progress, paused, pausedFor, pauseRequested, awaitingSignOff, live, pendingSignOffs[], error},
   signOffs[], oneCalls[] {slug, home, minutes, decision, blockedBy}, unpark[] (the rank's rows, offered and in budget),
   grill[] {slug, home, minutes, decisions[], blockedBy}, later[] {kind, slug|project, minutes}, skipped[] {kind, slug,
-  blockedBy, ownSession? {project, slug}}, asks[][] (AskUserQuestion's `questions`, one array per call), index[]
+  blockedBy, ownSession? {project, slug}, probe?}, asks[][] (AskUserQuestion's `questions`, one array per call), index[]
   {question, kind (sign-off | one-call | unpark), slug|project, note, labels[], texts[] (each label's full text),
   recommended (texts[0] for a One call, else null), fork?, bounced?, drop? (true on a One call the ranker doubted out
   of Drop: its `Drop this task?`, ADR 0077; its oneCalls[] entry carries the same)}, minutes {signOffs, oneCalls, unpark, grill, used,
   budget}, ownSession[] {project, note, by, repo, ready (graded Ready, unheld), oneCalls, grills, decisions (his, over
-  its One calls and Grills), orient, signOffs (pending on its live rollouts), unpark (an offered Unpark row held back)}
+  its One calls and Grills, a probe-bound one left out), orient, signOffs (pending on its live rollouts), unpark (an offered Unpark row held back)}
   (one per big project with any of them, in scan order: what waits on its own session), warnings[] (one line per
   project whose `orient:` key is neither own nor sweep, naming what its design record made it), waitsOn[] {rollout,
   task, dependency, project} (each live rollout's scan `waitsOn[]`, in scan order: ADR 0078 d7, listed at orient-all
@@ -282,7 +284,9 @@ plan --rank R --scan S [--decided SLUG]... [--unparked NOTE]... [--signed SLUG].
   blockedBy (the rank holds that stand, then, for a member the dependencies took, read against the final schedule:
   {slug, why: `dependency not scheduled`} for each needed dependency no entry holds, `dependency dropped` or
   `dependency not found` for each that never lands, or, when none of those is left, {slug, why: `dependency scheduled
-  late`} for each it was held on)}, undecided[] {slug, run, grade} (a deferred one left out), waits[] {slug, run,
+  late`} for each it was held on), probe? (p68-1: the probe it is bound to, probe_bound; a member not decided that is
+  bound is held, never undecided, since its question waits on the probe)}, undecided[] {slug, run, grade} (a deferred
+  one and a probe-bound one left out), waits[] {slug, run,
   grade, why} (by slug: each task an answer deferred, why WAIT_WHY naming the question and his answer), sessionLane[] {slug, home, grade} (small homes
   only, Drop and dropped rows left out), dropped[] {slug, run} (by slug), pick[] {name, note, own, by, parked, crowned, dueSoon, deadline, ready, decisions, orient, signOffs, heldItems,
   weight, oldest, rollouts[] (its live rollouts' slugs; [] for a small project), signOffRepairs[], link}, pickAsk[],
@@ -463,14 +467,23 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
     closure step: a doubt row's rank decision through unrecorded() first, then ER.drop_answer: Keep it stays in;
     Drop it leaves as `dropped`; none, or any other answer, leaves as `unrecorded`, UNRECORDED_ANSWER naming
     `Drop this task?` (UNRECORDED_NOTE when the note cannot be read);
-  - Orient: out (`orient`, with its `home`), decided or not;
+  - Orient: out (`orient`, with its `home`), decided or not; its reason PROBE_LOST when its rank row's `probeLine` state
+    is lost (p68-1: its probe was dropped, left no result, or is no task note, so orient puts its fork), else
+    PROBE_FIRST when the row carries `probeFirst` (an uncut task whose fork rests on a probe: orient's reshuffle cuts
+    it), else none;
   - waiting (schedule § 3, ADR 0078 d7): a candidate not kept, not Orient and readable, one of whose dependencies (its
     scan `dependsOn`, then its `bodyDependsOn`, the body's *Depends on* lines and `## Depends on` paragraph) is no
     candidate and is nobody's to build: a scan task not in flight (its `rollout:` links no live rollout, its status
     neither in_progress nor Review), or an unread note. It is out (`waits`, decided or not, never asked), via that
     first dependency as the scan shows it, its reason `<status>, on no live rollout` (WAITS_UNREAD for an unread
     note) and its `project` the dependency's first project when it has one. A dependency the scan lacks (done, merged,
-    dropped, or no task) and one in flight hold nothing: the queue holds the dependant until a rollout lands it;
+    dropped, or no task) and one in flight hold nothing: the queue holds the dependant until a rollout lands it. A
+    cut build's open probe (its rank row's `probe` hold, p68-1) counts as such a dependency too, even outside its
+    `depends-on:`, so `waits` wins whenever the probe is outside the candidates and nobody is building it;
+  - probe (p68-1, ADR 0047's 2026-12-16 amendment): a cut build whose rank row holds a `probe` row, its probe a
+    candidate or in flight: out (`probe`, decided or not, never asked), via the probe as shown, its reason PROBE_WAIT.
+    The probe schedules alone; the next schedule (a join, ADR 0078 d6) or orient-all pass after it lands puts the
+    fork, with its result;
   - not readable (the scan's unreadTasks[], a key no scan task holds): out (`unreadable`, its reason the scan's why
     and its note), decided or not; no schedule can stamp a note that does not parse;
   - hands-on (named --hands-on, p67-2, ADR 0034's 2026-12-16 amendment): out (`hands-on`, its reason its steps joined
@@ -484,7 +497,7 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
   The Dependent closure, in two steps. The edges are each candidate's scan `dependsOn` and `bodyDependsOn`, matched by
   ER.slug_key among the candidates, and each --dep (A depends on B). A kept candidate never leaves; one whose
   dependency is out, or that waits as above, gives one warnings[] line naming it. First what leaves whatever Lachy
-  answers (LEAVES): every candidate that depends on an Orient, unreadable, waiting or hands-on one (directly or not)
+  answers (LEAVES): every candidate that depends on an Orient, unreadable, waiting, hands-on or probe one (directly or not)
   leaves as `dependency` (Ready, decided, undecided or ungraded alike), via its first dependency in that closure. Only
   then is a One call's or Grill's note read, for one still in as `decided`: unrecorded, it leaves as above (so one
   already out through a LEAVES dependency keeps its `dependency` why, its note unread). With --ask-gates (p56-2, ADR
@@ -603,9 +616,17 @@ STATUS_OUTSIDE = "status outside Active"  # an ungraded candidate's reason when 
 # The Pre-flight whys that leave whatever Lachy answers, with their Dependent closure: an Orient task (ADR 0047), a
 # task whose note the scan could not read, which no schedule can stamp, and a task that waits on a task outside the
 # candidates that nobody is building (schedule § 3, ADR 0078 d7), which would only block mid-run, and a task a hands-on
-# step holds (p67-2, ADR 0034's 2026-12-16 amendment: --hands-on), which waits for his hands, not his answer.
-LEAVES = ("orient", "unreadable", "waits", "hands-on")
+# step holds (p67-2, ADR 0034's 2026-12-16 amendment: --hands-on), which waits for his hands, not his answer, and a
+# build that waits on its open probe (p68-1, ADR 0047's 2026-12-16 amendment), whose fork is put once the probe lands.
+LEAVES = ("orient", "unreadable", "waits", "hands-on", "probe")
 WAITS_UNREAD = "its note does not parse"  # a `waits` leaver's reason when its dependency is an unread note
+# A fork that rests on a probe (p68-1, ADR 0047's 2026-12-16 amendment; estate-rank.py's The probe): an uncut task's
+# Orient reason, a cut build's `probe` reason while its probe is open, an Orient reason once its probe was lost, and the
+# words a decision's question carries once its probe has landed (framing()).
+PROBE_FIRST = "probe first: its fork is asked after the probe"
+PROBE_WAIT = "probe first: its fork is asked after [[{probe}]] lands"
+PROBE_LOST = "probe first: [[{probe}]] {why}; its fork goes to orient"
+PROBE_FOUND = "The probe ([[{probe}]]) found: {result}."
 # An `unrecorded` leaver's reasons (p51-4, Watch ae344381): a One call or Grill named --decided whose note holds no
 # record of an answer, so its planner would stop on his question mid-run. The first names the decision with no
 # `## Decisions` bullet, the second a fork with no `orient ruling:` line in `## Notes` after the latest `orient end:`
@@ -1049,8 +1070,10 @@ def waiting_on(M, rank, scan, vault):
     blockedBy), oneCalls, grills, decisions (his, over its One calls and Grills), orient, signOffs (pending on its live
     rollouts, pending_slugs), tasks[] (its rank rows, Drop rows left out: a Drop counts nothing, ADR 0077),
     rollouts[] (its scan rollout rows)}. A task is homed by its rank `home`, the first scan row of that name (the
-    ranker's mapping); a rollout by rollout_home."""
+    ranker's mapping); a rollout by rollout_home. A probe-bound One call or Grill (probe_bound, p68-1) counts in no
+    decision count: its question waits on its probe, never on him."""
     first, out = {}, {}
+    rows = {t["slug"]: t for t in rank["tasks"] if isinstance(t, dict) and isinstance(t.get("slug"), str)}
     for p in scan["projects"]:
         if isinstance(p, dict) and isinstance(p.get("note"), str):
             first.setdefault(p.get("name"), p)
@@ -1066,7 +1089,7 @@ def waiting_on(M, rank, scan, vault):
         w["tasks"].append(t)
         if grade == "Ready" and not t.get("blockedBy"):
             w["ready"] += 1
-        elif grade in ("One call", "Grill"):
+        elif grade in ("One call", "Grill") and probe_bound(rows, t.get("slug")) is None:
             w["oneCalls" if grade == "One call" else "grills"] += 1
             w["decisions"] += len(t.get("decisions") or [])
         elif grade == "Orient":
@@ -1274,7 +1297,9 @@ def label_for(k, full, recommended, numbered=False):
 
 def framing(d):
     """(suffix, descriptions): a rank decision's Framing (asking.md § 3, ADR 0054 d8). The suffix follows the question
-    text: its `goal`, when it has one, then NOTE_INVITE. The descriptions, one per option in the decision's order (the
+    text: PROBE_FOUND when the decision carries a string `probe` and `probeResult` (a landed probe's, p68-1; the result's
+    trailing `.` and spaces cut first), then its `goal`, when it has one, then NOTE_INVITE. The descriptions, one per
+    option in the decision's order (the
     recommendation first): with `stakes` (one non-empty line per option, as estate-rank.py passes it), each option's
     stakes line, the recommended one's ending " Recommended: <why>"; without, the why on the recommendation and nothing
     on the rest (Rounds.options shows a bare label then)."""
@@ -1286,9 +1311,34 @@ def framing(d):
         descs = [stakes[0].strip() + " Recommended: " + why] + [x.strip() for x in stakes[1:]]
     else:
         descs = [why] + ["" for _ in fulls[1:]]
+    probe, result = d.get("probe"), d.get("probeResult")
+    found = result.strip().rstrip(". ") if isinstance(result, str) else ""
+    suffix = ""
+    if isinstance(probe, str) and probe.strip() and found:
+        suffix = " " + PROBE_FOUND.format(probe=probe.strip(), result=found)
     goal = d.get("goal")
-    suffix = (" " + goal.strip() if isinstance(goal, str) and goal.strip() else "") + " " + NOTE_INVITE
+    suffix += (" " + goal.strip() if isinstance(goal, str) and goal.strip() else "") + " " + NOTE_INVITE
     return suffix, descs
+
+
+def probe_bound(rows, slug, seen=None):
+    """The probe a rank task waits on (p68-1), or None: the slug of its `blockedBy` row with why `probe`, else the
+    probe a `held` row's dependency is bound to, followed recursively (seen guards a cycle). rows is the rank's tasks by
+    slug."""
+    seen = set() if seen is None else seen
+    if slug in seen:
+        return None
+    seen.add(slug)
+    for h in (rows.get(slug) or {}).get("blockedBy") or []:
+        if not isinstance(h, dict):
+            continue
+        if h.get("why") == "probe":
+            return h.get("slug")
+        if h.get("why") == "held":
+            got = probe_bound(rows, h.get("slug"), seen)
+            if got:
+                return got
+    return None
 
 
 class Rounds:
@@ -1446,6 +1496,9 @@ class Rounds:
                 continue
             if kind != "unpark" and not self.clears(item["slug"], set()):
                 skipped.append({"kind": kind, "slug": item["slug"], "blockedBy": item.get("blockedBy") or []})
+                probe = probe_bound(self.rows, item["slug"])
+                if probe:  # its question waits on the probe (p68-1): the first pass after it lands asks it
+                    skipped[-1]["probe"] = probe
                 continue
             if stopped or m > left:
                 stopped = True
@@ -1815,10 +1868,10 @@ class Plan:
                 elif parked:
                     if t.get("grade") == "Ready" and not t.get("blockedBy"):
                         members.append(s)
-                    elif unparked:
-                        (undecided if t.get("grade") != "Ready" else held)[s] = t
+                    elif unparked:  # a probe-bound one is held: its question waits on its probe (p68-1)
+                        (undecided if t.get("grade") != "Ready" and not probe_bound(self.rows, s) else held)[s] = t
                 elif s not in self.decided:
-                    undecided[s] = t
+                    (held if probe_bound(self.rows, s) else undecided)[s] = t
                 elif not self.clear(s, set()):
                     held[s] = t
                 else:
@@ -1913,6 +1966,11 @@ class Plan:
             out = [{"slug": d, "why": why} for d, why in self.deps(s) if why != DEP_UNSCHEDULED or d not in scheduled]
             return out or [{"slug": d, "why": DEP_LATE} for d in late.get(s) or []]
 
+        def probe_of(s):
+            """{probe: <slug>} for a held task bound to a probe (probe_bound, p68-1), else {}."""
+            probe = probe_bound(self.rows, s)
+            return {"probe": probe} if probe else {}
+
         for w in waiting:
             lost = w.pop("_lost", None)
             if lost is None:
@@ -1962,10 +2020,10 @@ class Plan:
             "schema": SCHEMA, "vault": self.vroot, "today": self.rank.get("today") or today_of(self.scan),
             "schedule": schedule, "waiting": waiting, "rollouts": rollouts,
             "reinstate": [r["slug"] for r in rollouts if r["reinstate"]], "orient": orient,
-            "held": [{"slug": s, "run": run_of.get(s), "grade": t.get("grade"),
-                      "blockedBy": [{"slug": h.get("slug"), "why": DEP_DROPPED} if h.get("slug") in self.dropped else h
-                                    for h in t.get("blockedBy") or [] if not self.clear_one(h)]
-                      + (dep_holds(s) if s in gone else [])} for s, t in sorted(held.items())],
+            "held": [dict({"slug": s, "run": run_of.get(s), "grade": t.get("grade"),
+                           "blockedBy": [{"slug": h.get("slug"), "why": DEP_DROPPED} if h.get("slug") in self.dropped
+                                         else h for h in t.get("blockedBy") or [] if not self.clear_one(h)]
+                           + (dep_holds(s) if s in gone else [])}, **probe_of(s)) for s, t in sorted(held.items())],
             "undecided": [{"slug": s, "run": run_of.get(s), "grade": t.get("grade")}
                           for s, t in sorted(undecided.items()) if s not in self.waits],
             "waits": [{"slug": s, "run": run_of.get(s), "grade": self.rows[s].get("grade"), "why": why}
@@ -3106,6 +3164,15 @@ class Preflight:
                     held = self.unbuilt(d)
                     if held:
                         self.waits[k] = held
+        # A cut build's open probe (p68-1), which its `probe first:` line may name outside `depends-on:`: read from its
+        # rank row's `probe` hold, so `waits` wins whenever the probe is outside the candidates and nobody builds it.
+        for k in self.order:
+            probe = self.probe_hold(k)
+            d = key(probe) if probe else None
+            if d and d not in self.shown and k not in self.waits:
+                held = self.unbuilt(d)
+                if held:
+                    self.waits[k] = held
         for raw in deps:
             a, sep, b = raw.partition("=")
             if not sep or not a.strip() or not b.strip():
@@ -3132,6 +3199,13 @@ class Preflight:
         if d in self.unread:
             return self.unread[d]["slug"], WAITS_UNREAD, None
         return None
+
+    def probe_hold(self, k):
+        """The open probe a candidate's rank row waits on (its `blockedBy` row with why `probe`, p68-1), as shown: a
+        candidate's slug as --tasks shows it, else the rank's; None when it waits on none."""
+        hold = next((h for h in (self.rows.get(k) or {}).get("blockedBy") or []
+                     if isinstance(h, dict) and h.get("why") == "probe" and isinstance(h.get("slug"), str)), None)
+        return self.shown.get(self.ER.slug_key(hold["slug"]), hold["slug"]) if hold else None
 
     def note_of(self, k):
         row = self.scanned.get(k) or self.rows.get(k) or self.unread.get(k) or {}
@@ -3244,6 +3318,7 @@ class Preflight:
         for k in self.order:
             row = self.rows.get(k)
             grade = row.get("grade") if row else None
+            probe = self.probe_hold(k)
             e = {"slug": self.shown[k], "grade": grade, "decided": k in self.decided}
             if k in self.kept:
                 e.update({"in": True, "why": "kept"})
@@ -3253,11 +3328,18 @@ class Preflight:
                 e.update({"in": False, "why": "hands-on", "reason": " | ".join(self.hands[k])})
             elif grade == "Orient":
                 e.update({"in": False, "why": "orient", "home": row.get("home")})
+                line = row.get("probeLine") if isinstance(row.get("probeLine"), dict) else {}
+                if line.get("state") == "lost":  # p68-1: its probe was lost, so orient puts its fork
+                    e["reason"] = PROBE_LOST.format(probe=line.get("probe"), why=line.get("why"))
+                elif row.get("probeFirst"):  # p68-1: uncut, orient's reshuffle cuts out its probe
+                    e["reason"] = PROBE_FIRST
             elif k in self.waits:  # schedule § 3: held before the first Slot, decided or not, never asked
                 via, reason, project = self.waits[k]
                 e.update({"in": False, "why": "waits", "via": via, "reason": reason})
                 if project:
                     e["project"] = project
+            elif probe:  # p68-1: its probe is a candidate or in flight; its fork waits for the result
+                e.update({"in": False, "why": "probe", "via": probe, "reason": PROBE_WAIT.format(probe=probe)})
             elif grade == "Ready":
                 e.update({"in": True, "why": "ready"})
             elif grade in ("One call", "Grill", "Drop"):  # a decided one's note is read after the first closure step

@@ -14,7 +14,8 @@
 // skills/_shared/scripts/gated_inputs.py's sweep, over a vault of its own. D26-D28 are the Drop grade's (p50-3, ADR 0077):
 // the `drop` verb, preflight's drop and dropped routes, and rounds, plan and log over Drops, over a vault of their own,
 // VDR, each write on its own fresh copy. D30 is the Pre-flight's hands-on step (p67-2): `preflight --hands-on`, over a
-// vault of its own, VH.
+// vault of its own, VH. D31 is a fork that rests on a probe (p68-1, ADR 0047's 2026-12-16 amendment): preflight, rounds,
+// plan and log over a vault of its own, VQ, and two copies of it.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -2971,4 +2972,122 @@ test('D30. preflight --hands-on: a held task leaves as hands-on, never asked or 
   for (const [v, re] of [['h2', /give it as <slug>=<the step>/], ['h2=', /give it as/], ['h2=a | b', /no `\|` and no `;`/],
     ['h2=a; b', /no `\|` and no `;`/], ['zz=a', /zz is not one of --tasks/]]) refusal(pf('h1,h2,h4', ['--hands-on', v]), re)
   refusal(pf('h1,h2,h4', ['--kept', 'h2', '--hands-on', STEP]), /a carried task that has started is never held/)
+})
+
+// ---- D31. A fork that rests on a probe is asked once the probe has run (p68-1, ADR 0047's 2026-12-16 amendment) -------
+// Its own vault VQ, scanned, graded and ranked for real. Pq (small) holds c133 (One call, marked probeFirst: its note in
+// chorus-p133-5's words) with c133-dep (Ready) depending on it, and c133o (Orient, marked); probe (Ready) and build, cut
+// from it by orient's `probe first:` line (One call, graded irreversible, its grade marking probeFirst again), with bdep
+// (Ready) and bcall (One call) depending on build, and bnoedge (Ready) whose line alone names the probe. Pbig (`orient:
+// own`) holds bigprobe (Ready), bigbuild cut from it and bigcall depending on bigbuild. Two copies, rescanned and ranked
+// again: the probe in progress, and the probe landed in Archive/ with its result line.
+test('D31. probe first: the Pre-flight asks nothing of a fork whose probe has not run and leaves it out with its line; the probe schedules alone; once it lands, its fork is asked with the result', () => {
+  const VQ = path.join(S, 'vq')
+  write(path.join(VQ, 'Work', 'Projects', 'Pq.md'), fm('tags:\n  - project\nstatus: active'))
+  write(path.join(VQ, 'Work', 'Projects', 'Pbig.md'), fm('tags:\n  - project\nstatus: active\norient: own'))
+  const task = (dir, slug, project, rest = '', body = '', status = 'open') => write(path.join(dir, 'Work', 'Tasks', `${slug}.md`),
+    fm(`tags:\n  - task\nstatus: ${status}\nprojects:\n  - "[[${project}]]"${rest}`, `\n# Task ${slug}\n${body}`))
+  const marker = (probe) => `\n## Notes\n\n- 2026-10-18T08:00:00Z probe first: [[${probe}]]; its fork, after it lands: mark only ` +
+    'the relays at rest, or every relay\n'
+  task(VQ, 'c133', 'Pq', '', '\nMeasure the file-checkpoint cost first; it can change what marking at-rest relays means.\n')
+  task(VQ, 'c133-dep', 'Pq', links('depends-on', ['c133']))
+  for (const s of ['c133o', 'probe']) task(VQ, s, 'Pq')
+  task(VQ, 'build', 'Pq', links('depends-on', ['probe']), marker('probe'))
+  for (const s of ['bdep', 'bcall']) task(VQ, s, 'Pq', links('depends-on', ['build']))
+  task(VQ, 'bnoedge', 'Pq', '', marker('probe'))
+  task(VQ, 'bigprobe', 'Pbig')
+  task(VQ, 'bigbuild', 'Pbig', links('depends-on', ['bigprobe']), marker('bigprobe'))
+  task(VQ, 'bigcall', 'Pbig', links('depends-on', ['bigbuild']))
+  const Q = 'Mark only the relays at rest?'
+  const GOAL = 'Keeps the Stage honest about what it marks.'
+  const his = (q) => [D(q, 'Mark only at rest', ['Mark only at rest', 'Mark every relay'],
+    { owner: 'yours', goal: GOAL, stakes: ['gains a; costs b', 'gains c; costs d'] })]
+  const PROBE = 'measure the file-checkpoint cost'
+  const grades = keep('vq-grades.json', JSON.stringify([
+    { project: 'Pq', tasks: [G('c133', 'One call', 'serial', { decisions: his(Q), probeFirst: PROBE }), R('c133-dep', 'serial'),
+      G('c133o', 'Orient', 'serial', { probeFirst: PROBE }), R('probe', 'serial'),
+      G('build', 'One call', 'serial', { decisions: his(Q), gates: ['irreversible'], probeFirst: PROBE }), R('bdep', 'serial'),
+      G('bcall', 'One call', 'serial', { decisions: one('Which side?') }), R('bnoedge', 'serial')] },
+    { project: 'Pbig', tasks: [R('bigprobe', 'serial'), G('bigbuild', 'One call', 'serial', { decisions: his('Big relays?') }),
+      G('bigcall', 'One call', 'serial', { decisions: one('Big side?') })] }]))
+  const ranks = (dir, name) => {
+    const sc = spawnSync('python3', [SCAN, '--vault', dir, '--today', TODAY, '--deadline', '0'], { encoding: 'utf8', cwd: S, env, timeout: 60000 })
+    assert.equal(sc.status, 0, sc.stderr)
+    const scanFile = keep(`${name}-scan.json`, sc.stdout)
+    const rk = spawnSync('python3', [RANK, 'rank', '--scan', scanFile, '--today', TODAY, '--grades', grades], { encoding: 'utf8', cwd: S, env, timeout: 60000 })
+    assert.equal(rk.status, 0, rk.stderr)
+    return { scanFile, rankFile: keep(`${name}-rank.json`, rk.stdout), rank: JSON.parse(rk.stdout) }
+  }
+  const pf = (r, tasks, more = []) => preflight(['--tasks', tasks, ...more], r.rankFile, r.scanFile)
+  const note = (slug) => `Work/Tasks/${slug}.md`
+  const FIRST = 'probe first: its fork is asked after the probe'
+  const WAIT = 'probe first: its fork is asked after [[probe]] lands'
+  const base = ranks(VQ, 'vq')
+  assert.ok(base.rank.warnings.includes('build: probeFirst ignored: its note\'s `probe first:` line names its probe [[probe]] (it is cut)'),
+    base.rank.warnings.join('\n'))
+
+  // Uncut: Orient with its line, unasked, its dependant out with it; graded Orient by the grader, the same line.
+  const u = ok(pf(base, 'c133,c133-dep'))
+  assert.deepEqual([u.queue, u.asks, u.index], [[], [], []])
+  assert.deepEqual(u.out, [{ slug: 'c133', grade: 'Orient', why: 'orient', reason: FIRST, home: 'Pq', note: note('c133') },
+    { slug: 'c133-dep', grade: 'Ready', why: 'dependency', via: 'c133', note: note('c133-dep') }])
+  assert.deepEqual(ok(pf(base, 'c133o')).out, [{ slug: 'c133o', grade: 'Orient', why: 'orient', reason: FIRST, home: 'Pq', note: note('c133o') }])
+
+  // Cut, the probe a candidate: it schedules alone; the build leaves as `probe` with its dependants, its gate unasked.
+  for (const more of [[], ['--decided', 'build']]) {
+    const c = ok(pf(base, 'probe,build,bdep,bcall', ['--ask-gates', ...more]))
+    assert.deepEqual([c.queue, c.asks, c.index], [['probe'], [], []], more.join(' '))
+    assert.deepEqual(c.out, [{ slug: 'build', grade: 'One call', why: 'probe', via: 'probe', reason: WAIT, note: note('build') },
+      { slug: 'bdep', grade: 'Ready', why: 'dependency', via: 'build', note: note('bdep') },
+      { slug: 'bcall', grade: 'One call', why: 'dependency', via: 'build', note: note('bcall') }], more.join(' '))
+  }
+  // The probe outside the candidates on no rollout: `waits`, through `depends-on:` or the line alone.
+  const WAITS = (slug) => ({ slug, grade: slug === 'build' ? 'One call' : 'Ready', why: 'waits', via: 'probe',
+    reason: 'open, on no live rollout', project: 'Pq', note: note(slug) })
+  const w = ok(pf(base, 'build,bnoedge'))
+  assert.deepEqual([w.out, w.asks], [[WAITS('build'), WAITS('bnoedge')], []])
+  // The probe in flight: `probe`, no Waits-on line.
+  const VQF = path.join(S, 'vq-flight')
+  fs.cpSync(VQ, VQF, { recursive: true })
+  task(VQF, 'probe', 'Pq', '', '', 'in-progress')
+  const fl = ranks(VQF, 'vq-flight')
+  assert.deepEqual(ok(pf(fl, 'build,bnoedge')).out, ['build', 'bnoedge'].map((slug) =>
+    ({ slug, grade: slug === 'build' ? 'One call' : 'Ready', why: 'probe', via: 'probe', reason: WAIT, note: note(slug) })))
+
+  // rounds asks none of it, naming the probe on a skipped dependant; a big project's own session counts no probe-bound
+  // decision.
+  const r = ok(py(['rounds', '--rank', base.rankFile, '--scan', base.scanFile, '--budget', '30']))
+  assert.deepEqual([r.index, r.oneCalls, r.grill], [[], [], []])
+  assert.deepEqual(r.skipped, [{ kind: 'one-call', slug: 'bcall', blockedBy: [{ slug: 'build', why: 'held' }], probe: 'probe' }])
+  assert.deepEqual(r.ownSession, [{ project: 'Pbig', note: 'Work/Projects/Pbig.md', by: 'key', repo: null, ready: 1, oneCalls: 0,
+    grills: 0, decisions: 0, orient: 0, signOffs: 0, unpark: false }])
+  // plan holds a probe-bound task, decided or not, naming its probe; it is never undecided. An Orient hold names none.
+  const plan = (more = []) => ok(py(['plan', '--rank', base.rankFile, '--scan', base.scanFile, ...more]))
+  const heldOf = (p, slug) => p.held.find((x) => x.slug === slug) ?? {}
+  const pl = plan()
+  assert.deepEqual([heldOf(pl, 'build').blockedBy, heldOf(pl, 'build').probe], [[{ slug: 'probe', why: 'probe' }], 'probe'])
+  assert.deepEqual([heldOf(pl, 'bcall').blockedBy, heldOf(pl, 'bcall').probe], [[{ slug: 'build', why: 'held' }], 'probe'])
+  assert.ok(!pl.undecided.some((x) => ['build', 'bcall'].includes(x.slug)), JSON.stringify(pl.undecided))
+  assert.deepEqual([heldOf(pl, 'c133-dep').blockedBy, 'probe' in heldOf(pl, 'c133-dep')], [[{ slug: 'c133', why: 'Orient' }], false])
+  assert.deepEqual(heldOf(plan(['--decided', 'bcall']), 'bcall').blockedBy, [{ slug: 'build', why: 'held' }])
+  // log keeps the raise.
+  const lg = py(['log', '--rank', base.rankFile, '--scan', base.scanFile, '--dry-run'], { THREAD_EVENTS_DIR: path.join(S, 'vq-events') })
+  assert.equal(lg.status, 0, lg.stderr)
+  const line = JSON.parse(lg.stdout.split('\n').find((l) => l.startsWith('would log grade c133: ')).replace(/^[^{]*/, ''))
+  assert.deepEqual([line.grade, line.raised], ['Orient', ['probe first']])
+
+  // Landed: the fork is put with the probe's result, its sign-off in ADR 0008's shape; recorded, the build queues.
+  const VQL = path.join(S, 'vq-landed')
+  fs.cpSync(VQ, VQL, { recursive: true })
+  fs.rmSync(path.join(VQL, 'Work', 'Tasks', 'probe.md'))
+  write(path.join(VQL, 'Work', 'Tasks', 'Archive', 'probe.md'), fm('tags:\n  - task\nstatus: done\nprojects:\n  - "[[Pq]]"',
+    '\n# Task probe\n\n## Notes\n\n- 2026-10-19T09:00:00Z probe result: a checkpoint costs 40 ms a turn.\n'))
+  const ld = ranks(VQL, 'vq-landed')
+  const TEXT = `[[build]] ${Q} The probe ([[probe]]) found: a checkpoint costs 40 ms a turn. ${GOAL} ${INVITE}`
+  const lp = ok(pf(ld, 'build,bdep', ['--ask-gates']))
+  assert.deepEqual([lp.index.map((x) => x.kind), lp.index[0].question], [['one-call', 'gate'], TEXT])
+  assert.equal(ok(py(['rounds', '--rank', ld.rankFile, '--scan', ld.scanFile, '--budget', '30'])).index
+    .find((x) => x.slug === 'build')?.question, TEXT)
+  const rec = recordedIn('d31', VQL, ld.scanFile, [['build', Q, 'Mark only at rest']])
+  assert.deepEqual(ok(pf({ ...ld, scanFile: rec }, 'build,bdep', ['--decided', 'build'])).queue, ['build', 'bdep'])
 })

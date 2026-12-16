@@ -261,3 +261,37 @@ test('control: each dropped piece fails its own key', () => {
   assert.deepEqual(oneCheckout(drop(reshuffle, 'stays two rows'), adr0074), ['gate'])
   assert.deepEqual(oneCheckout(reshuffle, drop(adr0074, '**d3. A row commits only to the checkout it launches from.**')), ['adr'])
 })
+
+// p68-1 (ADR 0047's 2026-12-16 amendment): a task that opens with a probe-first gate is cut in two by R2, the probe
+// (its Verify writes its `probe result:` line) and the build (the old note, kept, carrying the `probe first:` line the
+// scripts read); R3 never grills the build's fork while its probe is open, and opens with the probe's result once it
+// has landed; R5.2 writes both pieces and removes the line in the save that writes the grilled ruling.
+function probeCut(reshuffleText) {
+  const sec = (n) => collapse(section(reshuffleText, new RegExp(`^## R${n}\\.`)) ?? '')
+  const [r2, r3, r5] = [sec(2), sec(3), sec(5)]
+  const out = []
+  if (!r2.includes('**A task that opens with a probe-first gate**') || !r2.includes('shown in R4\'s table as an unbundle')) out.push('cut')
+  if (!r2.includes('whose **Verify:** line writes `- <UTC ISO> probe result: <what it found>`')) out.push('verify')
+  if (!r2.includes('The **build** is the old note, kept so its dependants keep their links') ||
+    !r2.includes('`- <UTC ISO> probe first: [[<probe>]]; its fork, after it lands: <fork>`')) out.push('build')
+  if (!/probe left no result to read[^.]*is \*\*unclear\*\*/.test(r2)) out.push('unclear')
+  if (!r3.includes('is not grilled while its probe is an open task') ||
+    !r3.includes('`The probe ([[<probe>]]) found: <result>.`')) out.push('grill')
+  if (!r5.includes('**A probe-first cut**') ||
+    !/`probe first:` line is removed in the same save that writes the grilled ruling/.test(r5)) out.push('removal')
+  return out
+}
+
+test('a probe-first task is cut into the probe and the build, and its fork is grilled once the probe has landed (p68-1)', () => {
+  assert.deepEqual(probeCut(reshuffle), [])
+})
+
+test('control: each dropped piece of the probe-first cut fails its own key', () => {
+  const drop = (from) => { assert.ok(reshuffle.includes(from), `control setup: ${from}`); return reshuffle.replaceAll(from, 'x') }
+  assert.deepEqual(probeCut(drop('**A task that opens with a probe-first gate**')), ['cut'])
+  assert.deepEqual(probeCut(drop('`- <UTC ISO> probe result: <what it found>`')), ['verify'])
+  assert.deepEqual(probeCut(drop('The **build** is the old note')), ['build'])
+  assert.deepEqual(probeCut(drop('is **unclear**: R3 reads what the probe left')), ['unclear'])
+  assert.deepEqual(probeCut(drop('(R2) is not grilled while')), ['grill'])
+  assert.deepEqual(probeCut(drop('is removed in the same save that writes the grilled ruling')), ['removal'])
+})

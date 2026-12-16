@@ -5,6 +5,9 @@ Status: accepted. Ruled with Lachy in the 2026-10-21 grill that followed `chorus
 *(Amended by ADR 0054, 2026-10-27: the round asks only his own decisions (owner `yours`), each in the Framing of
 `skills/_shared/asking.md`; after the final call `estate-dispatch.py decided-for-you --write` writes the calls the
 grade ruled for him into the queued tasks' `## Decided for you (<date>)`.)*
+*(Amended 2026-12-16 by p68-1: a fork that rests on a probe is asked once its probe has run. The Pre-flight leaves a
+probe-first task for the reshuffle to cut, holds the build while its probe is open, and puts its fork in the first
+Pre-flight after the probe lands, with the probe's result in the question. See the amendment below.)*
 
 ## Context
 
@@ -50,3 +53,59 @@ Rulings made while P29 is built (the p29-5 plan, 2026-10-26; `skills/schedule/SK
   - *The rule*: a new flag on a prior-root command must exist on the oldest snapshot a live prior can name, or the work runs from this run's root. `tests/contracts/schedule-preflight.test.mjs` p12 pins it.
 - **The Grade log.** Every schedule run that grades logs its grades (a standalone run, and one under orient § 6 or § 7); an orient-all fork logs nothing, since the estate pass logged them. A schedule regrade ends an estate episode as `regraded`.
 - **Under orient-all, the fork's prompt carries the pass's rank and scan and the decided slugs among its members.** The fork runs only `preflight`: its `--tasks` is its step 1's confirmed candidates, and its `--decided` the decided slugs among them, so a slug its step 1 skipped is never passed.
+
+## Amendment (2026-12-16, p68-1: a fork that rests on a probe is asked once its probe has run)
+
+**What happened.** On 10 Dec `chorus-p133-5` (read a marked relay as the Stage's own) had its fork put to him at
+`chorus-rollout-2026-12-10`'s Pre-flight, before the task's own probe-first gate had run. He answered "Mark only
+at-rest relays". The probe then measured the file-checkpoint cost, the facts under his answer changed, the Repair input
+overturned it, and the fork came back to him mid-run, twice, until he answered "Close it unmarked" on 14 Dec. An
+asked-ahead answer that rests on a measurement nobody has taken does not hold.
+
+**His pick (15 Dec).** Asked when such a decision should reach him, he picked "After the probe, at the next schedule"
+(over "Mid-run, when the probe finishes" and "Ahead, one answer per outcome"): the probe runs first as its own small
+task, the question reaches him once with real facts, and nothing stands still mid-run.
+
+**The rule.**
+
+- **An uncut task is left for the reshuffle.** The grader marks a task whose note runs a measurement or spike before
+  its build, where the result can change what a fork of his means, with `probeFirst` (`skills/_shared/readiness-grade.md`
+  § The grade). The ranker raises it to Orient (`why: "probe first"`), and the Pre-flight leaves it out as `orient`
+  with the reason `probe first: its fork is asked after the probe`, its Dependent closure with it. Nothing is asked.
+- **The reshuffle cuts it** (`skills/orient/reshuffle.md` R2): the probe becomes a new task with no fork, whose Verify
+  writes `- <UTC ISO> probe result: <what it found>`; the old note becomes the build, gaining `depends-on:` the probe
+  and the `## Notes` line `- <UTC ISO> probe first: [[<probe>]]; its fork, after it lands: <fork>`.
+- **While the probe is an open task**, the build is held `probe` and stays out of every decision round, and what
+  rests on it is held `held`. The Pre-flight routes it two ways: a probe nobody is building (outside the candidates,
+  not in flight, or unread) leaves the build as `waits`, with its `## Waits on` line (ADR 0078 d7); a probe that is a
+  candidate or in flight leaves it as `probe`, with no line, so the probe schedules alone and the next schedule after
+  it lands (a join while that rollout runs, ADR 0078 d6) or the next orient-all pass takes the build.
+- **Once the probe has landed with a result**, each decision of his on the build carries `probe` and `probeResult`,
+  and its question opens with `The probe ([[<probe>]]) found: <result>.` in the first Pre-flight that grades it, or in
+  the reshuffle's grill. The grill's save removes the `probe first:` line.
+- **Any other end** (a dropped probe, one with no result line, a link to no task note, or a landed build with no
+  decision of his) sends the build to Orient with the reason `probe first: [[<probe>]] <why>; its fork goes to orient`.
+
+**Accepted residuals.**
+
+- The grader's recall for an uncut task: a probe-first gate the grader does not mark is asked ahead as before.
+- A landed build graded with decisions of his that leave out the fork: each carries the result, but the fork itself
+  is missed until a later grade or the reshuffle reaches it.
+- The build waits until the next schedule or orient-all pass after its probe lands, never mid-run.
+
+**Decided for him (overturnable):**
+
+- The cut is the reshuffle's, never the Pre-flight's: the reshuffle is the one verb that writes tasks (ADR 0027).
+- The ranker reads the build's `probe first:` line, never a grade field, and a `probeFirst` on a cut build is warned
+  and ignored; a grader's `probe` or `probeResult` on a decision is warned and ignored.
+- An Orient grade keeps `probeFirst` and its reason.
+- An open probe holds the build whatever its grade, in flight or unread included.
+- One hold row per slug: `probe` replaces the build's dependency row, and `held` is passed down transitively to
+  everything that rests on the build.
+- The result is read from the probe's own latest `probe result:` line and quoted in the question as it stands.
+- A dropped probe, a probe with no result line, or a link to no task note sends the build to Orient, never to
+  ungraded.
+- A landed build with no decision of his and no answer recorded since its `probe first:` line goes to Orient: the date
+  floor, a recall check, never a verdict.
+- A probe nobody is building leaves the build as `waits`, with its Waits-on line (ADR 0078 d7); one that is a
+  candidate or in flight leaves it as `probe`, with no line, for the next schedule (a join, ADR 0078 d6) or pass.

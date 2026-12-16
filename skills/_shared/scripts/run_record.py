@@ -1622,14 +1622,14 @@ def _check_time_lost(f):
 
 
 # ---- the Grade log's kind (skills/_shared/scripts/estate-dispatch.py log; p25-4, ADR 0041) -------------------------
-# estate-rank.py's GRADES, SHAPES, SIZE_MINUTES keys and GATE_KINDS, copied (this module stays at python 3.8 and loads
-# no sibling); tests/contracts/readiness-grade.test.mjs c9 pins the two copies together.
+# estate-rank.py's GRADES, SHAPES, SIZE_MINUTES keys, GATE_KINDS and RAISE_WHYS, copied (this module stays at python 3.8
+# and loads no sibling); tests/contracts/readiness-grade.test.mjs c9 pins the two copies together.
 
 GRADE_NAMES = ("Ready", "One call", "Grill", "Orient", "Drop")
 GRADE_SHAPES = ("parallel", "serial", "session")
 GRADE_SIZES = ("S", "M", "L")
 GRADE_GATES = ("spend", "credential", "irreversible")
-RAISE_WHYS = ("rewrite", "decisions", "confidence", "doubt")   # estate-rank.py's raised[] whys
+RAISE_WHYS = ("rewrite", "decisions", "confidence", "doubt", "probe first")   # estate-rank.py's RAISE_WHYS
 GRADE_PASS_RE = re.compile(r"g-[A-Za-z0-9._-]+\Z")
 GRADE_DIGEST_RE = re.compile(r"[0-9a-f]{12}\Z")
 
