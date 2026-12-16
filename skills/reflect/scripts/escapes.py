@@ -82,10 +82,11 @@ its commits, so one revert counts once for each of them, flagged.
     failed full log or a failed doc log. A doc: front matter `head:` and `status:`; its findings table is the first
     table with numbered rows, ending at the first non-row line; the header gives the `file:line` column (else cell
     2) and the `verdict` column; the first `([\\w./+-]+\\.\\w+):(\\d+)` in the cell is its citation; a later table
-    headed `| # | outcome`, `| # | disposition` or `| # | resolution` gives each row's disposition (a later one
-    wins). A row never counts (excluded.rejectedRows) when its verdict or disposition, `*` and backticks removed,
-    trimmed and lowercased, starts with one of REJECTED; `fixed`, `held`, `deferred`, `moved` and a pending doc's
-    rows count. Heads resolve in one `git cat-file --batch-check`; a missing, ambiguous or non-sha head is
+    headed `| # | outcome`, `| # | disposition` or `| # | resolution` gives each row's disposition, and a later
+    `| # |` table with an `origin` column (the checker's `## Confirm` table, ADR 0065) each row's origin (a later one
+    wins, for each). A row never counts (excluded.rejectedRows) when its verdict or disposition, `*` and backticks
+    removed, trimmed and lowercased, starts with one of REJECTED; `fixed`, `held`, `deferred`, `moved` and a pending
+    doc's rows count. Heads resolve in one `git cat-file --batch-check`; a missing, ambiguous or non-sha head is
     excluded.unresolvedDocs. Only a review of landed work counts: a doc whose resolved head the ref does not reach (not
     in the full log, so not an ancestor of its tip) reviewed work that never landed there, such as a closed PR's rounds
     (PR #107's shape: a later branch's review citing a line the task wrote, about the branch's own change), and is
@@ -95,23 +96,33 @@ its commits, so one revert counts once for each of them, flagged.
     reached head>` and one `git diff-tree -r --name-only P C`; only a row whose doc head is C or descends from it,
     citing a file C changed, is blamed, and only back to the landing (`git blame -L n,n --porcelain P..<head> --
     <file>`: a line older than P is porcelain's `boundary` and names no commit). A blamed sha among the task's commits
-    is evidence {source: review, doc, head, row, cite, status, disposition}. A failed blame (a GIT_TIMEOUT included) is
-    excluded.unresolvedRows: missed evidence inside the bounds, so it makes the block partial, flagged with their count.
-    A review of the task's own PR before it merged never counts: its head does not descend from the landing. Attribution
-    is by blame, so a finding on an old line counts against whichever task last wrote it, and one bias remains: a landed
-    later PR's review can still blame its sibling-site findings (a line it should have changed alongside its own change,
-    such as a stale rule number after its renumbering) on the task that last wrote that line, so Quality can read too
-    low there.
+    is evidence {source: review, doc, head, row, cite, status, disposition, origin}. A failed blame (a GIT_TIMEOUT
+    included) is excluded.unresolvedRows: missed evidence inside the bounds, so it makes the block partial, flagged
+    with their count. A review of the task's own PR before it merged never counts: its head does not descend from the
+    landing. The row's origin, read with its doc before any blame, decides what a row blamed on a task commit is (ADR
+    0037 d7 as amended 2026-12-16, p69-1). Its origin cell, `*` and backticks removed, trimmed and lowercased, names
+    the reviewed change when it starts with one of HEAD_ORIGINS (introduced, worsened) or STALE_RE finds that the
+    change left or made the line stale ("pre-existing text left stale by <sha>"): that is the reviewed change's own
+    finding, which had not landed when it was found, so it is no Escape of the task blame names, and is counted in
+    excluded.introducedRows (the rows whose blame named a landed task), never dropped silently. A cell that starts
+    with one of PRE_EXISTING and says no such thing (a line already stale before the diff) is an Escape of the blamed
+    task. A row with no origin to read is read by blame alone and is an Escape of the blamed task, flagged with each
+    such doc and row: its doc has no Confirm row for it (a round before ADR 0065, or an `Unchecked:` round), or its
+    cell names neither case (`—`, a bare sha). Every review piece carries its origin cell verbatim, null only when
+    there is no Confirm row. What is left of the blame bias is those rows: a landed later PR's sibling-site finding (a
+    line it should have changed alongside its own change, such as a stale rule number after its renumbering) in a
+    round with no checker origin to read still counts against the task that last wrote that line, so Quality can read
+    too low there, and the flag names them.
 
 The block: {count, landed, quality, partial, bySource {fixes, reverts, reviews}, reviewDocs, reviewTrees, tasks [{task,
 pr, commits, evidence}], sources {fixes, reverts, reviews: "read" | "unread: <why>"}, ref, excluded {dropped, selfNamed,
-unreadNotes, rejectedRows, unresolved, unresolvedDocs, unlandedDocs, unresolvedRows}}. Escapes are deduped per
-landed task: count is the landed tasks with any evidence (null when every source is unread), and every piece is
-listed. bySource.<s> counts the landed tasks with evidence from s (null when s is unread); reviewDocs the docs read
-(null when reviews are unread). quality = round(1 - count / landed, 4), null with nothing landed or every source
-unread. partial is true when a source is unread, a landed task that is not read-only has unresolved git evidence, or
-a review row inside the bounds has a failed blame (any of them, even with all three sources read): Quality can then
-only read too high, and a flag says what it misses.
+unreadNotes, rejectedRows, introducedRows, unresolved, unresolvedDocs, unlandedDocs, unresolvedRows}}. Escapes are
+deduped per landed task: count is the landed tasks with any evidence (null when every source is unread), and every
+piece is listed. bySource.<s> counts the landed tasks with evidence from s (null when s is unread); reviewDocs the
+docs read (null when reviews are unread). quality = round(1 - count / landed, 4), null with nothing landed or every
+source unread. partial is true when a source is unread, a landed task that is not read-only has unresolved git
+evidence, or a review row inside the bounds has a failed blame (any of them, even with all three sources read):
+Quality can then only read too high, and a flag says what it misses.
 """
 from __future__ import annotations
 
@@ -147,6 +158,17 @@ BLAME_RE = re.compile(r"^([0-9a-f]{40,64}) \d+ \d+")
 FM_RE = re.compile(r"^(\w+):[ \t]*(.*)$", re.M)
 ROW_RE = re.compile(r"^\s*\|\s*(\d+)\s*\|")
 DISPOSITION_RE = re.compile(r"^\s*\|\s*#\s*\|\s*[*`\s]*(?:outcome|disposition|resolution)\b", re.I)
+NUMBERED_HEAD_RE = re.compile(r"^\s*\|\s*#\s*\|")
+# The checker's origin cell (fresh-review's checker-prompt.md asks for `introduced` | `worsened (<how>)` |
+# `pre-existing`, with the blamed commit), `*` and backticks removed, trimmed and lowercased, says whose finding it is.
+# A HEAD_ORIGINS prefix names the reviewed change. So does a line the reviewed change left stale, though checkers write
+# that one as pre-existing ("pre-existing text left stale by d16436c", "pre-existing docstring, made stale by 42e37b2",
+# "new sub-bullet b6809380 leaves them stale", "pre-existing text, now stale"): STALE_RE is read before the PRE_EXISTING
+# prefix. A line stale before the diff ("already stale before the diff", "stale entry predates the base") stays
+# pre-existing.
+HEAD_ORIGINS = ("introduced", "worsened")
+STALE_RE = re.compile(r"\b(?:left|made|now)\s+stale\b|\bleaves\s+\w+\s+stale\b|\bstale\s+(?:by|when)\b")
+PRE_EXISTING = ("pre-existing", "preexisting", "pre existing")
 CITE_RE = re.compile(r"([\w./+-]+\.\w+):(\d+)")
 
 
@@ -218,7 +240,8 @@ def _rejected(*cells):
 
 
 def _parse_doc(text):
-    """{head, status, rows: [{n, cite, file, line, verdict, disposition}]} of one review doc."""
+    """{head, status, rows: [{n, cite, file, line, verdict, disposition, origin}]} of one review doc; origin is the
+    row's `## Confirm` origin cell, None with no Confirm row."""
     fm, body = {}, text
     if text.startswith("---"):
         end = text.find("\n---", 3)
@@ -243,27 +266,45 @@ def _parse_doc(text):
         verdict = cells[verdict_col] if verdict_col is not None and verdict_col < len(cells) else None
         doc["rows"].append({"n": int(ROW_RE.match(lines[end]).group(1)), "cite": m.group(0) if m else None,
                             "file": m.group(1) if m else None, "line": int(m.group(2)) if m else None,
-                            "verdict": verdict, "disposition": None})
+                            "verdict": verdict, "disposition": None, "origin": None})
         end += 1
-    disposition = {}
+    disposition, origin = {}, {}
     k = end
     while k < len(lines):
-        if not DISPOSITION_RE.match(lines[k]):
+        names = [_plain(c) for c in _cells(lines[k])] if NUMBERED_HEAD_RE.match(lines[k]) else []
+        if DISPOSITION_RE.match(lines[k]):
+            col = next((i for i, x in enumerate(names) if x.startswith(("outcome", "disposition", "resolution"))), 1)
+            into = disposition
+        elif any(x.startswith("origin") for x in names):  # the checker's `## Confirm` table (ADR 0065)
+            col = next(i for i, x in enumerate(names) if x.startswith("origin"))
+            into = origin
+        else:
             k += 1
             continue
-        names = [_plain(c) for c in _cells(lines[k])]
-        col = next((i for i, x in enumerate(names) if x.startswith(("outcome", "disposition", "resolution"))), 1)
         k += 1
         while k < len(lines) and lines[k].lstrip().startswith("|"):
             m = ROW_RE.match(lines[k])
             if m:
                 cells = _cells(lines[k])
                 if col < len(cells):
-                    disposition[int(m.group(1))] = cells[col]
+                    into[int(m.group(1))] = cells[col]
             k += 1
     for row in doc["rows"]:
         row["disposition"] = disposition.get(row["n"])
+        row["origin"] = origin.get(row["n"])
     return doc
+
+
+def _whose(origin):
+    """`head` when the checker's origin cell names the reviewed change (a HEAD_ORIGINS prefix, or STALE_RE: the change
+    left or made the line stale), `pre-existing` when it names older work (a PRE_EXISTING prefix), None when there is
+    no cell or it names neither."""
+    v = _plain(origin)
+    if v.startswith(HEAD_ORIGINS) or STALE_RE.search(v):
+        return "head"
+    if v.startswith(PRE_EXISTING):
+        return "pre-existing"
+    return None
 
 
 def _shown(row):
@@ -284,8 +325,9 @@ class _Escapes:
         self.evidence = {t: [] for t in self.landed}
         self.commits = {}   # task -> its commit shas (squash or merge commit first, then the PR's own commits)
         self.landings = {}  # task -> [(landing commit, its first parent)]
-        self.excluded = {"dropped": [], "selfNamed": [], "unreadNotes": 0, "rejectedRows": 0, "unresolved": [],
-                         "unresolvedDocs": [], "unlandedDocs": [], "unresolvedRows": []}
+        self.excluded = {"dropped": [], "selfNamed": [], "unreadNotes": 0, "rejectedRows": 0, "introducedRows": 0,
+                         "unresolved": [], "unresolvedDocs": [], "unlandedDocs": [], "unresolvedRows": []}
+        self.unchecked = []  # (doc, row, why) of each review Escape read by blame alone, with no checker origin to read
         self.ref = self.top = self.genv = None
         self.log, self.by_sha = [], {}
         self.review_docs = None
@@ -351,6 +393,12 @@ class _Escapes:
         if rows:
             self.flag("Quality misses %d review finding(s) whose git blame failed (excluded.unresolvedRows); "
                       "it can only read too high" % len(rows))
+        if self.unchecked and "reviews" in read:
+            self.flag("%d review Escape(s) rest on git blame alone, with no checker origin to read (no `## Confirm` "
+                      "row: a round before ADR 0065, or an `Unchecked:` round; or an origin cell that names neither "
+                      "the reviewed change nor older work): %s; a later change's own finding on an older line can be "
+                      "among them, so Quality can read too low"
+                      % (len(self.unchecked), ", ".join("%s #%d (%s)" % k for k in self.unchecked)))
         excluded = dict(self.excluded, unresolved=unresolved)
         return {
             "count": count, "landed": n, "quality": quality, "partial": bool(unread or unresolved or rows),
@@ -730,7 +778,7 @@ class _Escapes:
         return res
 
     def _blame_rows(self, live):
-        found, seen, rejected, failed, blamed = [], set(), set(), set(), {}
+        found, seen, rejected, failed, blamed, introduced, unchecked = [], set(), set(), set(), {}, set(), {}
         all_heads = sorted({h for _p, _d, h in live})
         for task in sorted(self.landings):
             for sha, parent in self.landings[task]:
@@ -766,12 +814,22 @@ class _Escapes:
                                 self.excluded["unresolvedRows"].append({"doc": p, "row": row["n"], "cite": row["cite"],
                                                                         "why": why})
                             continue
-                        if who in self.commits[task] and (task, key) not in seen:
+                        if who not in self.commits[task]:
+                            continue
+                        whose = _whose(row["origin"])
+                        if whose == "head":  # the reviewed change's own finding: it had not landed, so no Escape
+                            introduced.add(key)
+                            continue
+                        if (task, key) not in seen:
                             seen.add((task, key))
+                            if whose is None:
+                                unchecked[key] = "no Confirm row" if row["origin"] is None else "origin names neither"
                             found.append((task, {"source": "review", "doc": p, "head": h, "row": row["n"],
                                                  "cite": row["cite"], "status": d["status"],
-                                                 "disposition": _shown(row)}))
+                                                 "disposition": _shown(row), "origin": row["origin"]}))
         self.excluded["rejectedRows"] = len(rejected)
+        self.excluded["introducedRows"] = len(introduced)
+        self.unchecked = sorted(k + (why,) for k, why in unchecked.items())
         return found
 
     def _blame(self, stop, head, path, line):

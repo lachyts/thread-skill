@@ -27,6 +27,30 @@ unchanged.)*
 computed by script and a role's Fable ceiling (ADR 0079 decision 6) changes only by d5, so the reader's model decides
 nothing.)*
 
+*(Amended 2026-12-16 by thread-skill-p69-1, from rule proposal `e335e708` of Reflection `r-20261130T002625Z-d1cefa`,
+raised by Lachy on 2026-12-12: d7's review findings are read with the checker's origin. A later review finding is
+traced to a landed task by `git blame`, so a later change's own finding on a line an older task last wrote counted
+against that older task: 22 review Escapes in the reading of 30 Nov and 6 more in that of 7 Dec. Since ADR 0065 the
+checker writes each finding's origin in the review doc's `## Confirm` table, and `skills/reflect/scripts/escapes.py`
+now reads it before it attributes a row. A finding the checker marks introduced or worsened by the reviewed change, or
+whose origin says that change left or made the line stale (checkers write that case as `pre-existing text left stale
+by <sha>`), is no Escape of the task blame names: that change had not landed when it was found, so it is no Escape at
+all, and it is counted in `escapes.excluded.introducedRows`, never dropped silently. Any other finding marked
+pre-existing, a line already stale before the diff among them, is an Escape of the blamed task, as before. A finding
+with no origin to read (no Confirm row: a round before ADR 0065, or an `Unchecked:` round; or an origin cell that names
+neither case) is read by blame as before, flagged with its doc and row, and named in what the record cannot show; only
+these rows keep the old bias, which can read Quality too low. The window still bounds the landed set, never the
+evidence, and the `fixes:` and revert sources are unchanged.)*
+
+*Decided for him (overturnable, ADR 0054):*
+
+- *A review finding the checker marks as introduced or worsened by the reviewed change, or left stale by it, is
+  nobody's Escape: it is counted as excluded, since the reviewed change had not landed (technical: an Escape is landed
+  work that later needed a fix, CONTEXT.md, and ADR 0065's Confirm table already records the origin).*
+- *A finding with no origin to read (no Confirm row, or a cell that names neither case) is read by blame, as before,
+  flagged and listed as cannot-show (technical: such a round holds no origin to read, and dropping it would hide real
+  Escapes).*
+
 ## Context
 
 ADR 0032 gave rollouts a Run record and a Retro that scored it on Throughput and proposed knob
