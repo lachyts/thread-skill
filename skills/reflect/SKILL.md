@@ -1137,9 +1137,12 @@ keeps the task open.
 - The thresholds (the 30-min grace, the 2-h lane-only cap, the 50 / 80 / 60 % shares) are heuristics, named in
   `score.json`'s `thresholds`.
 - A fix written without `fixes:` is not counted as an Escape (task-writer § 4 sets the key).
-- A review finding is attributed by `git blame`, so a finding on an old line counts against whichever task last
-  wrote that line: a landed later PR's review can still blame its sibling-site findings (a line it should have
-  changed alongside its own change) on the task that last wrote the line, so Quality can read too low.
+- A review finding is attributed by `git blame`, after the checker's origin in its round's `## Confirm` table (ADR
+  0065): one the checker marks introduced, worsened or left stale by the reviewed change is no Escape
+  (`escapes.excluded.introducedRows`). A finding whose round holds no origin (a round before ADR 0065, or an
+  `Unchecked:` round; its evidence's `origin` is null, and a flag names each doc and row) is read by blame alone, so
+  a landed later PR's sibling-site finding there (a line it should have changed alongside its own change) still
+  counts against the task that last wrote the line, and Quality can read too low.
 - Only a review of landed work counts: a review whose head the Project root's ref does not reach (a closed PR's
   rounds, or a branch that landed only by squash) is skipped and listed in `escapes.excluded.unlandedDocs`, so a
   squash-landed later PR's findings are missed too.

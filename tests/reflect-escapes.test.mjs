@@ -356,10 +356,15 @@ test('E7: a pr URL resolves, another repo\'s is unresolved and partial, repeated
 
 // ---- E8: later review findings ------------------------------------------------------------------------------
 
-function reviewDoc(head, status, rows, disposition) {
+// `confirm` ([[n, origin]]) appends the checker's `## Confirm` table (ADR 0065), its origin cell verbatim.
+function reviewDoc(head, status, rows, disposition, confirm) {
   const lines = ['---', 'repo: /somewhere/else', `head: ${head}`, 'engine: code-review', 'mode: code', `status: ${status}`, '---', '',
     'Review, verbatim summaries.', '', '| # | file:line | summary | verdict | category |', '|---|---|---|---|---|',
     ...rows.map(([n, cite, verdict]) => `| ${n} | ${cite} | a finding | ${verdict} | — |`), '']
+  if (confirm) {
+    lines.push('## Confirm', '', '| # | clause | origin | trigger | reproduction | verdict |', '|---|---|---|---|---|---|',
+      ...confirm.map(([n, origin]) => `| ${n} | none | ${origin} | — | — | filed |`), '')
+  }
   if (disposition) lines.push('| # | disposition |', '|---|---|', ...disposition.map(([n, d]) => `| ${n} | ${d} |`), '')
   return lines.join('\n')
 }
@@ -400,7 +405,7 @@ test('E8: a landed later review finding on a landed line counts; the reviewer\'s
   assert.equal(b.escapes.reviewDocs, 4)
   assert.deepEqual(task(b, 'b1').commits, [s3])
   assert.deepEqual(task(b, 'b1').evidence, [{
-    source: 'review', doc: 'docs/reviews/2026-10-06-rev1.md', head: h1, row: 1, cite: 'c.txt:1', status: 'pending', disposition: 'held for later',
+    source: 'review', doc: 'docs/reviews/2026-10-06-rev1.md', head: h1, row: 1, cite: 'c.txt:1', status: 'pending', disposition: 'held for later', origin: null,
   }])
   assert.equal(b.escapes.excluded.rejectedRows, 2, 'the skip verdict and the deliberate disposition')
   assert.deepEqual(b.escapes.excluded.unresolvedDocs.map((d) => [d.doc, d.head]), [['docs/reviews/2026-10-07-gone.md', 'feedface']])
@@ -438,7 +443,7 @@ test('E8: through a merge-commit landing, a later finding counts, the PR\'s own 
   assert.deepEqual(task(a, 'a3').commits.slice(0, 1), [m8])
   assert.ok(task(a, 'a3').commits.includes(x))
   assert.deepEqual(task(a, 'a3').evidence, [{
-    source: 'review', doc: 'docs/reviews/2026-10-06-later.md', head: later, row: 1, cite: 'd.txt:2', status: 'pending', disposition: null,
+    source: 'review', doc: 'docs/reviews/2026-10-06-later.md', head: later, row: 1, cite: 'd.txt:2', status: 'pending', disposition: null, origin: null,
   }])
   assert.deepEqual(a.escapes.excluded.unlandedDocs, [], 'the pre-merge head is on main: the ancestry bound, not reach, leaves it out')
   assert.deepEqual(a.escapes.excluded.unresolvedRows.map((r) => [r.doc, r.row, r.cite]), [['docs/reviews/2026-10-06-later.md', 3, 'd.txt:9']])
@@ -467,6 +472,34 @@ test('E8: blame stops at each landing, so a line older than a pr\'s second squas
   assert.deepEqual(a.escapes.excluded.unresolvedRows, [])
   assert.equal(a.escapes.partial, false)
   assert.ok(has(a.flags, /^escapes: pr #5 of \[\[a1\]\] matches 2 commits on origin\/main: all of them are its commits$/), a.flags.join('\n'))
+})
+
+test('E8: the checker\'s origin decides: a finding the reviewed change introduced or worsened is excluded, a pre-existing one and one with no Confirm table are Escapes', (t) => {
+  // one older task's lines, three later findings on them (p69-1, ADR 0037 d7 as amended 2026-12-16)
+  const home = tmpHome(t)
+  const w = new Repo(home)
+  w.commit('init', { 'README.md': 'demo\n' })
+  const s1 = w.commit('a1: add c (#1)', { 'c.txt': 'c1\nc2\nc3\nc4\n' })
+  const later = w.commit('later work', { 'e.txt': 'e\n' })
+  w.commit('review later, checked', {
+    'docs/reviews/2026-10-06-checked.md': reviewDoc(later.slice(0, 7), 'consumed', [[1, 'c.txt:1', '—'], [2, 'c.txt:2', '—'], [3, 'c.txt:4', '—']], null,
+      [[1, `introduced (${later.slice(0, 7)})`], [2, `**pre-existing** (${s1.slice(0, 7)})`], [3, 'worsened (a sibling site left stale)']]),
+  })
+  w.commit('review later, unchecked', { 'docs/reviews/2026-10-06-unchecked.md': reviewDoc(later.slice(0, 7), 'consumed', [[1, 'c.txt:3', '—']]) })
+  w.publish()
+  note(home, 'a1')
+  emitAll(home, 'ra', [merged(D(5, '01:00'), 'a1', { pr: 1 })])
+  const a = run(home, 'ra', { repo: w.dir })
+  assert.equal(a.escapes.count, 1)
+  assert.deepEqual(a.escapes.bySource, { fixes: 0, reverts: 0, reviews: 1 })
+  assert.deepEqual(task(a, 'a1').evidence, [
+    { source: 'review', doc: 'docs/reviews/2026-10-06-checked.md', head: later, row: 2, cite: 'c.txt:2', status: 'consumed', disposition: null,
+      origin: `**pre-existing** (${s1.slice(0, 7)})` },
+    { source: 'review', doc: 'docs/reviews/2026-10-06-unchecked.md', head: later, row: 1, cite: 'c.txt:3', status: 'consumed', disposition: null, origin: null },
+  ], 'the introduced and worsened rows are no Escape of a1')
+  assert.equal(a.escapes.excluded.introducedRows, 2, 'counted, never dropped silently')
+  assert.equal(a.escapes.partial, false)
+  assert.ok(has(a.flags, /^escapes: 1 review Escape\(s\) rest on git blame alone, their round holding no checker origin \(no `## Confirm` row: a round before ADR 0065, or an `Unchecked:` round\): docs\/reviews\/2026-10-06-unchecked\.md #1; a later change's own finding on an older line can be among them, so Quality can read too low$/), a.flags.join('\n'))
 })
 
 // ---- E9: degradation ----------------------------------------------------------------------------------------
