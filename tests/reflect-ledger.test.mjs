@@ -431,6 +431,29 @@ test('Q3 (p57-4): an own wait ended before since adds nothing; one that starts b
   assert.deepEqual(b.intervals.filter((i) => i.rollout === 'q-across' && i.cause === 'question').map((i) => [i.from, i.to]), [[LSINCE, '2026-10-05T01:00:00.000Z']])
 })
 
+// Q4 (p69-4, gap 5): a lead-wait's class (its `class`, else run_record's lead_wait_class of its reason) prices it: a
+// Stage quiet's wait is stalls/quiet with no question row, an engine-class reason (a line from before p69-4) none
+const QUIET_WHY = 'holding launches until the 13:45 Lunch restart passes'
+const classed = (ts, reason, cls) => [ts, 'lead-wait', null, { reason, class: cls }]
+
+test('Q4 (p69-4): a quiet wait is stalls/quiet with no question row; an engine-class line from before p69-4 prices no own wait; a classed question keeps Q1\'s price; a quiet wait ended before since adds nothing', (t) => {
+  const h = setup(t)
+  const cases = [
+    ['q4-quiet', idleTail(classed(D('01:00'), QUIET_WHY, 'quiet')), { 'stalls/quiet': 2, 'stalls/question': 0, 'stalls/unexplained': 0 }, []],
+    ['q4-quiet-old', idleTail(wait(D('01:00'), QUIET_WHY)), { 'stalls/quiet': 2, 'stalls/question': 0 }, []],
+    ['q4-engine-old', idleTail(wait(D('01:00'), 'hand-over: draining (a Lead hand-over)')), { 'stalls/question': 0, 'stalls/quiet': 0, 'stalls/unexplained': 2 }, []],
+    ['q4-question', coolDown(classed(D('01:05'), AUDIT, 'question')), { 'stalls/question': 1.917, 'stalls/cool-down': 0.083 }, []],
+    ['q4-ended', byTs(slot('x', T('04', '20:00'), T('04', '21:00')), [classed(T('04', '21:00'), QUIET_WHY, 'quiet')], slot('y', T('04', '22:00'), T('04', '23:00')),
+      slot('z', T('05', '01:00'), T('05', '02:00'))), { 'stalls/quiet': 0, 'stalls/unexplained': 1 }, []],
+  ]
+  plant(h, cases)
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  assert.deepEqual(b.questions.map((q) => q.rollout), ['q4-question'], JSON.stringify(b.questions))
+  assert.ok(b.flags.includes(`[[q4-quiet]]: the lead's own wait at 2026-10-06T01:00:00.000Z (${QUIET_WHY}): stalls/quiet`), b.flags.join('\n'))
+  assert.ok(!b.flags.some((f) => f.startsWith('[[q4-engine-old]]: the lead\'s own wait')), 'an engine-class reason opens no own wait')
+})
+
 // ---- p69-2 (ADR 0051's 2026-12-17 amendment): holds by design rank apart, and each question's wait is listed -----------
 
 test('BD1 (p69-2): the Away cap and a --gated run\'s merge holds are held by design, never stalls and never the top; each merge hold is judged on its own, so one after an unheld merge stays stalls', (t) => {

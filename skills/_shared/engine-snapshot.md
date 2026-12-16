@@ -363,7 +363,8 @@ not know `machine` is reserved, so its record readers would list the file as a r
 nothing, flagged), and the weekly reading, which runs from the newest root, reserves it. A `lead-wait` line (the
 lead's own wait) is written by the Stop hook, which runs from the Primary checkout, into any snapshot's record: an older
 engine reads it as a sign of the lead's life (its `record-entry`'s live lines) and its `score.py` as a record's last
-line, both true at a turn end, so it is not gated. A `stopped` line of cause `login-refused` and a `paused` line's
+line, both true at a turn end, so it is not gated; its optional `class` (p69-4) is a field an older ledger does not
+know and reads as any it does not know, so a line of class quiet prices there as the question it was before. A `stopped` line of cause `login-refused` and a `paused` line's
 `awaits` are written only by a rollout's own engine (its `record-entry`, its `record-pause` and `clear-pause`), so a
 rollout on an older snapshot writes neither; an older ledger would read the unknown cause as `halt`, flagged, and the
 optional field as any it does not know.

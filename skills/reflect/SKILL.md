@@ -1237,6 +1237,10 @@ keeps the task open.
 - A lead's own wait reads `stalls/question` (p57-4, the Stop hook's `lead-wait`) only when its `waiting running=0` line
   carries a reason none of the engine's, with the lane free and no hold open: a lead that asks with no `reason=` is
   unrecorded and still reads unexplained, and a free-form reason that is no question reads as one, flagged with it.
+  p69-4: the reason is classed by a keyword table (run_record.py's `lead_wait_class`), so a Stage quiet's wait (a
+  restart or Lunch) reads `stalls/quiet` with no question row, and one in the engine's words (a hand-over's or a
+  release's drain, a limit, a Login) is no own wait; a reason that names him (`needs you`, `Lachy`) is a question even
+  beside a drain, and one the table does not know still reads as a question.
 - A refused Login (p57-4) or a spent limit (p69-4) is inferred only from the lead's own transcript, found as exactly
   one file under the config dir, once its last entry is 30 minutes old (a Login refusal beside a Stage's `--cause
   usage-limit` or `dead-lead` at any age); only statuses 401, 402, 403 and 429 and the errors authentication_failed,

@@ -115,17 +115,19 @@ TIME_LOST_CAUSES, the schema's one copy), keyed by the record's own values where
     first match, by score.py's lead-absent and never-finished gaps, then the completion suites' carve (above), then the
     release step's (ADR 0089: each `release` line's [startedAt, ts] there is other/release; window: only its part inside
     the live span, so one that ended before since adds nothing), then the
-    lead's own waits (p57-4, own_waits(): a `lead-wait` line whose reason is no engine wait, RR.engine_wait, opens one
-    at its ts, ending at the first later lead-wait of another reason or none, RR.LEAD_WAIT_ENDS line or stop span start,
-    else at the reading's end; its part here is stalls/question, flagged with the reason; window: its bounds come from
-    the whole record, as a stop span's do, and only its part inside the live span is priced), then by the idle-slots
+    lead's own waits (p57-4, own_waits(): a `lead-wait` line whose class is question or quiet, p69-4, its `class` or
+    else RR.lead_wait_class of its reason, so an engine wait or an engine-class reason opens none, opens one at its ts,
+    ending at the first later lead-wait of another reason or none, RR.LEAD_WAIT_ENDS line or stop span start, else at
+    the reading's end; its part here is stalls/question with a question's row, or stalls/quiet with none (a Stage
+    quiet's wait: a restart or Lunch), flagged with the reason; window: its bounds come from the whole record, as a
+    stop span's do, and only its part inside the live span is priced), then by the idle-slots
     markers on score.py's rule (the
     first marker in a stretch labels it from its start; a change of reason splits it), a stretch a Mac-wide hold marker
     (ABSENT_MARKERS) labels less the absent lead's silences, which are stalls/lead-absent: a hold-merge (no --gated
     run's, above), hold-git-env or hold-race marker no hold pairs is stalls; hold-trickle and hold-away-cap are
     held-by-design (below); awaiting-hand-back is classed by the
     wait's mover; hold-heat is load; hold-quota (p36-7, the quota hold) is quota-bound; the rest are `other`; no marker at all is stalls/unexplained: a live rollout with
-    nothing running and no recorded cause, the audit's first lead; an own wait a `lead-wait` records is stalls/question,
+    nothing running and no recorded cause, the audit's first lead; an own wait a `lead-wait` records is stalls/question (or stalls/quiet),
     and one never recorded still shows here.
 - The wait's mover (run_record's idle-slots rule): the first slot-taken after the wait's start whose start is revise,
   hand-back or resume, or (p39-14, ADR 0070 d5) a `take-out` line whose cause is not `dependant`, or (p60-1, ADR 0086) an
@@ -170,8 +172,8 @@ TIME_LOST_CAUSES, the schema's one copy), keyed by the record's own values where
   lead's silences (stalls/lead-absent, as before); and a --gated run's merge holds (above, each judged on its own),
   paired or a hold-merge marker no hold pairs, priced as stalls' hold-merge would be (hold-merge: his own run rule
   holds each merge; a stalls merge hold is priced first, and a by-design one only where none already is). It ranks
-  apart (below), so stalls holds the waits on him (gate, question, hand-back) and the faults (dead-lead, watchdog,
-  mac-sleep, halt and the rest). A line from before p69-2 carries the six classes alone, its away-cap and Trickle
+  apart (below), so stalls holds the waits on him (gate, question, hand-back), the Stage's (quiet, p69-4: a Stage
+  quiet's wait, a restart or Lunch) and the faults (dead-lead, watchdog, mac-sleep, halt and the rest). A line from before p69-2 carries the six classes alone, its away-cap and Trickle
   hours inside stalls, and the trend reads its held-by-design as 0.
 - other (unranked, never a Watch): pause, pause-drain, dependency, solo, queue-tail, hold-last-start (less the absent
   lead's silences), hold-pr, revise, completion-verify (a completion suite's run, below), release (the release step's
@@ -733,11 +735,11 @@ def not_live(lines, hi):
 
 
 def own_waits(lines, hi):
-    """p57-4: the lead's own waits its `lead-wait` lines record, [(a, b, reason, answered)] in start order, over the
-    whole record and to hi (the module docstring's rule). Each lead-wait whose reason is non-empty and no engine wait
-    opens one at its ts (RR.engine_wait is read again here, though the hook writes no engine wait, so a line written
-    before a prefix joined WAIT_REASONS re-reads right); a later line of the same reason while it stands is the same
-    wait. It ends at the first later lead-wait of another reason or none (the closing form), RR.LEAD_WAIT_ENDS line, or
+    """p57-4: the lead's own waits its `lead-wait` lines record, [(a, b, reason, answered, cls)] in start order, over
+    the whole record and to hi (the module docstring's rule). Each lead-wait whose class is an own wait's (p69-4: cls
+    its `class`, else RR.lead_wait_class of its reason, question or quiet; read again here, though the hook writes no
+    engine wait, so a line written before p69-4 or before a prefix joined WAIT_REASONS re-reads right, an engine-class
+    one opening none) opens one at its ts; a later line of the same reason while it stands is the same wait. It ends at the first later lead-wait of another reason or none (the closing form), RR.LEAD_WAIT_ENDS line, or
     stop span start at or after it (stop_spans), else at hi. answered (p69-2, a question's row: the module docstring's
     "The questions") is the ts of the line that ended it when that line is at or before hi, else None: a wait standing
     at hi, one ended after it, or one a stop span cut short (a crash or a sleep is no answer)."""
@@ -747,7 +749,8 @@ def own_waits(lines, hi):
         if d.get("kind") != "lead-wait":
             continue
         reason = d["reason"].strip() if isinstance(d.get("reason"), str) else ""
-        if not reason or RR.engine_wait(reason) or (out and out[-1][2] == reason and out[-1][0] <= t < out[-1][1]):
+        cls = d.get("class") if reason and d.get("class") in RR.LEAD_WAIT_OWN else RR.lead_wait_class(reason)
+        if cls not in RR.LEAD_WAIT_OWN or (out and out[-1][2] == reason and out[-1][0] <= t < out[-1][1]):
             continue
         end, answered = hi, None
         for t2, _n2, d2 in lines[i + 1:]:
@@ -761,7 +764,7 @@ def own_waits(lines, hi):
         if cut:
             end, answered = min(cut), None
         if end > t:
-            out.append((t, end, reason, answered))
+            out.append((t, end, reason, answered, cls))
     return out
 
 
@@ -1042,13 +1045,15 @@ def measure(slug, lines, since, until, is_live):
             m.add("other", "release", run)
             rest = subtract(rest, run)
     # p57-4: the lead's own waits a lead-wait records, over the whole record: their part of the remainder is
-    # stalls/question, flagged with the reason, before any marker labels it
-    for a, b, reason, answered in own_waits(lines, hi):
+    # stalls/question (a question's row) or, p69-4, stalls/quiet (a Stage quiet's, no row), flagged with the reason,
+    # before any marker labels it
+    for a, b, reason, answered, cls in own_waits(lines, hi):
         iv = intersect(rest, [(a, b)])
         if iv:
-            m.add("stalls", "question", iv)
-            m.question((None, a, answered), iv, fold(reason, 80))
-            m.flag("the lead's own wait at %s (%s): stalls/question" % (fmt(a), fold(reason, 80)))
+            m.add("stalls", cls, iv)
+            if cls == "question":
+                m.question((None, a, answered), iv, fold(reason, 80))
+            m.flag("the lead's own wait at %s (%s): stalls/%s" % (fmt(a), fold(reason, 80), cls))
             rest = subtract(rest, iv)
     markers = sorted(sc.markers, key=lambda x: x[0])
 

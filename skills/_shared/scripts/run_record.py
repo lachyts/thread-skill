@@ -501,15 +501,18 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      p29-10:
                      reconcile-rollout.py record-entry, one per loop entry and per heartbeat tick. ledger.py reads a
                      lead-entry only by its ts (stop_spans), so neither value feeds a sum.
-  lead-wait          reason? (at most 200 characters: the lead's own `waiting` reason; absent, the closing form). No
-                     task. p57-4: written by one writer, the Stop hook (hooks/rollout-stop-driver.py), at a `waiting
-                     running=0` turn end of the lead's own session (the latest lead-entry's) with the lane free and
-                     no hold open, and only when the line's reason is none of the engine's own (engine_wait:
-                     WAIT_REASONS by prefix, or WAIT_COOL_RE); the closing form only when an open own wait stands
-                     and the turn ends on no reason, an engine one, a held lane or an open hold. Reading rule: a line
-                     whose reason is not engine_wait opens an own wait at its ts; it ends at the first later lead-wait
-                     of another reason or none, LEAD_WAIT_ENDS line or stop span start, else at the reading's end.
-                     ledger.py prices its part of the not-running remainder as stalls/question.
+  lead-wait          reason? (at most 200 characters: the lead's own `waiting` reason; absent, the closing form), class?
+                     (question | quiet: the reason's lead_wait_class, p69-4; only beside a reason). No task. p57-4:
+                     written by one writer, the Stop hook (hooks/rollout-stop-driver.py), at a `waiting running=0`
+                     turn end of the lead's own session (the latest lead-entry's) with the lane free and no hold
+                     open, and only when the line's reason is an own wait's (lead_wait_class question or quiet, never
+                     an engine_wait prefix or an engine-class reason, p69-4); the closing form only when an open own
+                     wait stands and the turn ends on no reason, an engine one, a held lane or an open hold. Reading
+                     rule: a line whose class (its `class`, else lead_wait_class of its reason, so a line written
+                     before p69-4 re-reads right) is question or quiet opens an own wait at its ts; it ends at the
+                     first later lead-wait of another reason or none, LEAD_WAIT_ENDS line or stop span start, else at
+                     the reading's end. ledger.py prices its part of the not-running remainder as stalls/question (a
+                     question's row) or stalls/quiet (a Stage quiet's, flagged, no row).
   cleared            act (began | rerouted | waits | set-aside | signed | answered | parked | his | left | overturned),
                      source (the stop's needs-you source, or broken-wait), key (12 hex: _pass_mark_key's), home (the
                      slug of the note its `## Stops pass` entry sits on), why (the reason, typed once, or composed for a
@@ -1356,7 +1359,7 @@ TAKE_OUT_WHY_MAX = 200
 TIME_LOST_CAUSES = {
     "stalls": ("dead-lead", "mac-restart", "mac-sleep", "watchdog", "halt", "gate", "question", "hand-back", "cool-down",
                "hold-git-env", "hold-merge", "hold-race", "hold-trickle", "hold-away-cap", "lead-absent",
-               "never-finished", "unexplained", "take-out", "login-refused", "auto-close"),
+               "never-finished", "unexplained", "take-out", "login-refused", "auto-close", "quiet"),
     "quota-bound": ("usage-limit", "cool-down", "hold-quota"),
     "load": ("hold-heat", "slot-wait", "heat", "timeout"),
     "lane-bound": ("lane",),
@@ -1755,6 +1758,28 @@ def engine_wait(reason):
         return False
     text = reason.strip()
     return bool(text) and (text.startswith(WAIT_REASONS) or WAIT_COOL_RE.match(text) is not None)
+
+
+# p69-4: a lead-wait reason's class, first match, case-insensitive; a reason none matches is a question. The lead's own
+# wait is a question (his answer ends it: a mixed reason that names him is one), a Stage quiet's (a restart or Lunch:
+# the Stage ends it) or the engine's own in the lead's words (a hand-over, a catch-up, a drain, a release, a room stop,
+# a limit or a Login), which is never an own wait. The one copy, read by the hook and by ledger.py alike.
+LEAD_WAIT_CLASSES = (
+    ("question", re.compile(r"\bneeds? you\b|\byou(r)?\b|\bLachy\b"
+                            r"|\bhis (go-ahead|yes|answer|call|pick|judge?ment|sign-off|review|check)\b", re.I)),
+    ("quiet", re.compile(r"\b(restart|quiet|lunch)\b", re.I)),
+    ("engine", re.compile(r"\b(hand-over|catch-up|drain(ed|ing)?|release|room stop|limit|login)\b", re.I)),
+)
+LEAD_WAIT_OWN = ("question", "quiet")   # the classes a lead-wait line's `class` carries: an own wait's
+
+
+def lead_wait_class(reason):
+    """A `waiting` line's reason's class (p69-4, LEAD_WAIT_CLASSES): question, quiet or engine, first match, else
+    question; None for an empty or non-string reason or an engine_wait one (the engine's own wait by its prefix)."""
+    if not isinstance(reason, str) or not reason.strip() or engine_wait(reason):
+        return None
+    text = reason.strip()
+    return next((cls for cls, rx in LEAD_WAIT_CLASSES if rx.search(text)), "question")
 # role-call's `role` (p46-2): the engine's dispatch roles, from each label's prefix; first-reviewer (p52-2, ADR 0081 d2)
 # is a doubled master review's first reviewer, which sits outside the draw.
 ROLE_CALL_ROLES = ("planner", "plan-judge", "builder", "investigator", "first-reviewer", "master-review", "integrator",
@@ -2290,7 +2315,8 @@ KINDS = {
     "stopped": (False, {"cause": _enum(*STOP_CAUSES), "inferred": _bool, "calls": _calls},
                 {"at": _stampz, "boot": _stampz, "wake": _stampz, "reason": _short(REASON_MAX)}),
     "lead-entry": (False, {"by": _enum(*ENTRY_BYS)}, {"session": _str, "stop": _enum(*ENTRY_STOPS)}),
-    "lead-wait": (False, {}, {"reason": _short(REASON_MAX)}),   # p57-4: the Stop hook's own-wait line
+    "lead-wait": (False, {}, {"reason": _short(REASON_MAX),     # p57-4: the Stop hook's own-wait line
+                              "class": _enum(*LEAD_WAIT_OWN)}),  # p69-4: its reason's class, never on the closing form
     # p57-4: the Mac's sleep log, machine.jsonl (reconcile-rollout.py machine_times, from record-entry and next)
     "machine-sleep": (False, {"at": _stampz, "wake": _stampz}, {}),
     # p71-4: Cleared for you, cleared.jsonl (reconcile-rollout.py _stops_emit); the cross-field rules in _check_fields.
@@ -2554,6 +2580,8 @@ def _check_fields(kind, fields):
             raise Refused("lead-error: only site merge-step carries %s" % ", ".join(LEAD_ERROR_ROW_FIELDS))
         if "handOver" in fields and fields.get("over") is not True:
             raise Refused("lead-error: handOver is carried only beside over: true (p55-5)")
+    if kind == "lead-wait" and "class" in fields and "reason" not in fields:
+        raise Refused("lead-wait: class is carried only beside a reason (the closing form has none, p69-4)")
     if kind == "review-round" and "open" in fields and "blocking" in fields and fields["open"] > fields["blocking"]:
         raise Refused("review-round: open (%d) exceeds blocking (%d)" % (fields["open"], fields["blocking"]))
     if kind == "review-round" and "findings" in fields and ("filed" in fields or "unconfirmed" in fields):

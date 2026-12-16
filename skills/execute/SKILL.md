@@ -570,7 +570,7 @@ Every site but the completion ceremony's runs *Engine catch-up*'s `catch-up` rig
 
   An Upkeep repair writes one entry, since a `Chorus: Upkeep repairs a halt` Prompt is no entry by itself: it runs `/thread:repair`, and repair's § 4 hand-off is the entry, so the halt is closed by one `lead-entry` `by: repair` (its `stop: halt`), with no `--cause`. A repair that stops before its hand-off records nothing, and the halt stays open. A Watchdog recovery that runs `/thread:repair` (its open-halt route) stays `watchdog`.
 
-  The lead adds nothing for a halt or a room stop: the Stop hook records each halt (§ 8), and `step-boundary.py begin` each room stop (§ Room stop). The suites record themselves (*Verify slots*), and so does a merge-task exit 3 (why main moved).
+  The lead adds nothing for a halt or a room stop: the Stop hook records each halt (§ 8), and `step-boundary.py begin` each room stop (§ Room stop). The suites record themselves (*Verify slots*), and so does a merge-task exit 3 (why main moved). The Stop hook also records the lead's own wait (p57-4): a `waiting running=0` turn end whose `reason=` is a question or a Stage quiet's writes a `lead-wait` with that `class` (p69-4, run_record.py's `lead_wait_class`), and a reason in the engine's words (a hand-over's, a catch-up's or a release's drain, a room stop, a limit or a Login) writes none, so word a question to him as one (`needs you: …`, `… for Lachy's …`).
 
 `next` never knows a merge hold: it is the lead's state, recorded only by `hold`.
 
