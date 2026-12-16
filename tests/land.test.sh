@@ -2004,10 +2004,26 @@ srvcommit c77r docs/reviews/m.md "master's review doc"; fetchsrv c77r
 git -C "$W" merge -q --no-ff --no-edit origin/master; H=$(tip)
 own GH_CHECKS_MAP="$H=pending" -- --queue --reviewed "$R" --fixed-at-budget
 ores "case 77 after a merge" 0 "queued https://github.com/o/c77r/pull/1"
-# (s) Merges after R are read by their remerge-diff: a conflict resolved by an edit (s1, with the flag and without), or
-# by taking one side (s2), and an evil edit in a clean merge (s4) resolve code no round reviewed; a clean merge rides
-# (s3). mmerge <name> <file>: master changes <file> on the server, fetched, and <B> merges it with no commit yet.
-mmerge() { srvcommit "$1" "$2" "master's $2"; fetchsrv "$1"; git -C "$W" merge -q --no-ff --no-commit origin/master >/dev/null 2>&1; }
+# (s) Merges after R are read by hand-merges.py (the paths git's automatic merge of the two parents conflicts on, and
+# those the merge's tree differs on): a conflict resolved by an edit (s1, with the flag and without), or by taking one
+# side (s2), an evil edit in a clean merge (s4), a binary kept as ours (s5) and a modify/delete left in the tree (s6),
+# the last two shown by no --remerge-diff, resolve code no round reviewed; a clean merge rides (s3). mmerge <name>
+# <file> [<how>]: master changes <file> on the server (srvcommit, or srvbytes or srvrm as <how>), fetched, and <B>
+# merges it with no commit yet. srvbytes <name> <file>: master writes NUL bytes to <file>; srvrm <name> <file>: master
+# deletes it.
+srvmod() {
+  local n=$1 f=$2 O; shift 2
+  O=$(mktemp -d "$tmp/oc.XXXXXX")
+  git clone -q "$SRV/o/$n.git" "$O/c" 2>/dev/null; (cd "$O/c" && "$@")
+  git -C "$O/c" add -A && git -C "$O/c" commit -qm "origin: $f" && git -C "$O/c" push -q origin HEAD:master 2>/dev/null
+  rm -rf "$O"
+}
+srvbytes() { srvmod "$1" "$2" sh -c "printf 'm\\0x' > '$2'"; }
+srvrm() { srvmod "$1" "$2" git rm -q "$2"; }
+mmerge() {
+  if [ -n "${3:-}" ]; then "$3" "$1" "$2"; else srvcommit "$1" "$2" "master's $2"; fi
+  fetchsrv "$1"; git -C "$W" merge -q --no-ff --no-commit origin/master >/dev/null 2>&1
+}
 mdone() { git -C "$W" add -A; git -C "$W" commit -q --no-edit; H=$(tip); MS=$(git -C "$W" log -1 --format=%s); }
 for fl in --fixed-at-budget ""; do
   fsetup "c77s1${fl:+f}" 3 code "$BROW"; fdone; mmerge "c77s1${fl:+f}" src/c.txt; echo resolved > "$W/src/c.txt"; mdone
@@ -2023,6 +2039,12 @@ ores "case 77 clean merge" 0 "queued https://github.com/o/c77s3/pull/1"
 qsetup c77s4; mmerge c77s4 src/m.txt; echo evil >> "$W/a.txt"; mdone
 own GH_CHECKS_MAP="$H=pending" -- --queue --reviewed "$R"
 ores "case 77 evil merge" 1 "stuck: merges after $(h7 "$R") resolve code no round reviewed: $MS"
+qsetup c77s5; mmerge c77s5 src/c.txt srvbytes; git -C "$W" checkout -q --ours src/c.txt; mdone
+own GH_CHECKS_MAP="$H=pending" -- --queue --reviewed "$R"
+ores "case 77 binary kept as ours" 1 "stuck: merges after $(h7 "$R") resolve code no round reviewed: $MS"
+qsetup c77s6; mmerge c77s6 src/c.txt srvrm; mdone
+own GH_CHECKS_MAP="$H=pending" -- --queue --reviewed "$R"
+ores "case 77 modify/delete kept" 1 "stuck: merges after $(h7 "$R") resolve code no round reviewed: $MS"
 # (t) Under the flag only the top-level close-out paths ride: a nested handoff doc or THREAD.md is code, so it needs
 # a trailer ((n) holds the top-level ones riding).
 for np in skills/foo/docs/handoffs/hook.sh src/THREAD.md; do

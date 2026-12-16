@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # skills/close/scripts/landing-loop.py — close's own-branch landing loop and its count in git (ADR 0065 d2 as amended,
-# ADR 0070; p39-13). Cases 1-13 and 20-31 run it against temp repos, each with a local bare origin; cases 14-19 read
-# canned checks through an inline gh stub on PATH (counter files per endpoint and commit, so a check can appear on a
-# later read). The clock is the case's own: `tick` exports GIT_AUTHOR_DATE and GIT_COMMITTER_DATE as the next second of
-# it (default start 2026-12-01T00:01:00Z) before each commit the fixture or the script makes, every createdAt is a
-# literal, and record files are matched by suffix, so no assertion depends on the date the suite runs. Hermetic: HOME,
-# the global git config and TMPDIR are temp, and the caller's GIT_DIR & co. are unset. bash 3.2-compatible (macOS).
+# ADR 0070; p39-13), and the merge reading it loads, skills/_shared/scripts/hand-merges.py (p70-1: case 32). Cases 1-13
+# and 20-32 run it against temp repos, each with a local bare origin; cases 14-19 read canned checks through an inline
+# gh stub on PATH (counter files per endpoint and commit, so a check can appear on a later read). The clock is the
+# case's own: `tick` exports GIT_AUTHOR_DATE and GIT_COMMITTER_DATE as the next second of it (default start
+# 2026-12-01T00:01:00Z) before each commit the fixture or the script makes, every createdAt is a literal, and record
+# files are matched by suffix, so no assertion depends on the date the suite runs. Hermetic: HOME, the global git config
+# and TMPDIR are temp, and the caller's GIT_DIR & co. are unset. bash 3.2-compatible (macOS).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . tests/lib/assert.sh
@@ -381,6 +382,37 @@ printf '\n## Confirm\n\n| # | verdict |\n|---|---|\n| 1 | filed |\n| 2 | filed |
 h0=$(git -C "$R" rev-parse HEAD); cons r2
 ok "$rc|$(git -C "$R" rev-list --count "$h0..HEAD")" "0|1" "case 31: one commit"
 d=$(git -C "$R" show HEAD:docs/reviews/r2.md); has "$d" "## Confirm" "case 31: the table committed"; has "$d" "status: consumed" "case 31: consumed"
+
+echo "== 32. after: a merge that kept a binary as ours, or left a modify/delete in the tree, counts (p70-1)"
+# (a) both sides change a binary a.txt and the merge keeps ours; (b) master deletes a.txt that feat/x modified and the
+# merge keeps it; --remerge-diff shows neither, hand-merges.py's conflict list does. (c) an octopus reads unknown, the
+# helper's exit 3.
+# omaster <name> <cmd…>: a clone of the server runs <cmd> in its master and pushes; $R fetches it.
+omaster() { local O="$tmp/o$1"; shift; git clone -q "$tmp/s/$(basename "$R").git" "$O"; (cd "$O" && "$@")
+  tick; git -C "$O" add -A; git -C "$O" commit -qm o; git -C "$O" push -q origin master; git -C "$R" fetch -q origin; }
+mmerge() { tick; git -C "$R" merge -q --no-ff --no-edit origin/master >/dev/null 2>&1; }
+mk c32; printf 'r\0x' > "$R/a.txt"; tick; git -C "$R" add -A; git -C "$R" commit -qm bin; trail 1 next r1
+omaster 32 sh -c "printf 'o\\0x' > a.txt"; mmerge; git -C "$R" checkout -q --ours a.txt
+git -C "$R" add a.txt; tick; git -C "$R" commit -q --no-edit
+llw count; ok "$(get after)" "1 1" "case 32 (a): a binary kept as ours"
+mk c32b; code a.txt mine; trail 1 next r1; omaster 32b git rm -q a.txt; mmerge
+git -C "$R" add a.txt; tick; git -C "$R" commit -q --no-edit
+llw count; ok "$(get after)" "1 1" "case 32 (b): a modify/delete left in the tree"
+mk c32c; trail 1 next r1
+for s in s1 s2; do git -C "$R" checkout -q -b "$s" feat/x; echo "$s" > "$R/$s.txt"; tick; git -C "$R" add -A
+  git -C "$R" commit -qm "$s"; done
+git -C "$R" checkout -q feat/x; tick; git -C "$R" merge -q --no-ff --no-edit s1 s2 >/dev/null 2>&1
+ok "$(git -C "$R" rev-list --parents -n 1 HEAD | wc -w | tr -d ' ')" 4 "case 32 (c): the octopus has three parents"
+llw count; ok "$(get after)" unknown "case 32 (c): an octopus merge reads unknown"
+hm() { out=$(python3 "$root/skills/_shared/scripts/hand-merges.py" --repo "$R" HEAD 2>"$tmp/err"); rc=$?
+  err=$(cat "$tmp/err"); }
+hm; ok "$rc|$out" "3|" "case 32 (c): hand-merges.py gives exit 3 and no paths for the octopus"
+has "$err" "hand-merges: it has 3 parents" "case 32 (c): … and says why on stderr"
+# (d) a clean merge of an unrelated history re-runs as it was made (merge-tree --allow-unrelated-histories): no path.
+u=$(printf '100644 blob %s\tu.txt\n' "$(echo u | git -C "$R" hash-object -w --stdin)" | git -C "$R" mktree)
+tick; u=$(git -C "$R" commit-tree "$u" -m u)
+tick; git -C "$R" merge -q --no-edit --allow-unrelated-histories "$u" >/dev/null 2>&1
+hm; ok "$rc|$out|$err" "0||" "case 32 (d): a clean merge of an unrelated history lists no path"
 
 echo
 [ "$fail" = 0 ] && echo "landing-loop.test.sh: ALL PASS" || echo "landing-loop.test.sh: FAILED"

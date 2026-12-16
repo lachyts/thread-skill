@@ -263,9 +263,10 @@ handed, clear-halt, restarted, copies, land):
       set it aside with --revert, which reverts it there, and redo it in <C>`); and, for each `leg_base` checkout with
       trailered commits, that checkout is the cwd's (in a copy chain the copy holding the cwd) and a --review doc
       whose front matter has `repo:` that toplevel, `mode: code`, `effort:` xhigh or max, `status: consumed`, and a
-      `head:` that descends from the leg_base sha, is an ancestor of HEAD and holds a trailered commit. The rollout
-      note's `security_checks:` is read through security_on: a value neither true nor false (nor absent or empty) is
-      exit 1, `security_checks: must be true or false, got '<v>': fix the note`, nothing written, whatever scan the note
+      `head:` that descends from the leg_base sha, is an ancestor of HEAD and holds a trailered commit, and no finding
+      left `Blocking, open` in its `## Disposition` (`a blocking finding is still open (#<n>)`). The rollout note's
+      `security_checks:` is read through security_on: a value neither true nor false (nor absent or empty) is exit 1,
+      `security_checks: must be true or false, got '<v>': fix the note`, nothing written, whatever scan the note
       records. With it true, each security_tops entry (below) needs `security`'s latest `leg_scan` record to be `clean`
       and still cover it (covering), else exit 1, nothing written: `[[t]]: the Security check (security_checks) has no
       clean scan covering <top> (a Chain copy's must be at its HEAD; latest: <verdict> at <sha12> | none): run `leg.py
@@ -3817,6 +3818,9 @@ def review_doc(doc, top):
 
 
 def review_fits(doc, t):
+    """None when the doc reviews task t's commits in its checkout, else why not: review_doc's front matter, a `head:`
+    between leg_base and HEAD that holds a trailered commit, and, as land_review_fits asks, no finding left `Blocking,
+    open` in its `## Disposition` (p70-1)."""
     fm, why = review_doc(doc, t["top"])
     if fm is None:
         return why
@@ -3829,6 +3833,9 @@ def review_fits(doc, t):
         return f"{doc}: head {head[:12]} is not an ancestor of HEAD"
     if not any(is_ancestor(t["top"], c["sha"], head) for c in t["commits"]):
         return f"{doc}: head {head[:12]} holds none of the task's Task: commits"
+    opened = open_blockers(doc)
+    if opened:
+        return f"{doc}: a blocking finding is still open ({', '.join(opened)})"
     return None
 
 
@@ -5318,19 +5325,20 @@ def tree_diff(merge, top, a, b):
 
 def hand_merges(top, dm, tip):
     """[{merge, parents, paths, auto}], oldest first: each merge in dm..tip whose tree is not the one git makes by
-    itself from its two parents. `auto` is that automatic merge's tree (`git merge-tree`, conflict markers included),
-    and `paths` the union of the paths it conflicts on (so a binary kept as ours, or a modify/delete left in the tree,
-    counts: `--remerge-diff` shows neither) and the paths the merge's tree differs on (an evil edit), bookkeeping
-    (sc.ledger_rel) left out; a merge with none left is clean and is not listed. It never asks which parent is on
-    <d>: a side branch's merge counts as a land's does. Run in the Chain copy, so its merge attributes apply (in the
-    primary once the copy is gone). Raises Unread for a merge it cannot re-run."""
+    itself from its two parents. `auto` is that automatic merge's tree (`git merge-tree`, conflict markers included,
+    with --allow-unrelated-histories so a merge made that way re-runs as it was made), and `paths` the union of the
+    paths it conflicts on (so a binary kept as ours, or a modify/delete left in the tree, counts: `--remerge-diff` shows
+    neither) and the paths the merge's tree differs on (an evil edit), bookkeeping (sc.ledger_rel) left out; a merge
+    with none left is clean and is not listed. It never asks which parent is on <d>: a side branch's merge counts as a
+    land's does. Run in the Chain copy, so its merge attributes apply (in the primary once the copy is gone). Raises
+    Unread for a merge it cannot re-run."""
     out = []
     for sha in _read(tip, top, "rev-list", "--merges", "--topo-order", "--reverse", f"{dm}..{tip}").split():
         parents = _read(sha, top, "rev-list", "--parents", "-n", "1", sha).split()[1:]
         if len(parents) != 2:
             raise Unread(sha, f"it has {len(parents)} parents")
-        auto, *hit = _read(sha, top, "merge-tree", "--write-tree", "--no-messages", "--name-only", "-z", *parents,
-                           ok=(0, 1)).split("\0")
+        auto, *hit = _read(sha, top, "merge-tree", "--write-tree", "--allow-unrelated-histories", "--no-messages",
+                           "--name-only", "-z", *parents, ok=(0, 1)).split("\0")
         paths = {x for x in [*hit, *tree_diff(sha, top, auto, sha)] if x and not sc.ledger_rel(x)}
         if paths:
             out.append({"merge": sha, "parents": parents, "paths": sorted(paths), "auto": auto})
