@@ -78,8 +78,10 @@ count prints, in order:
                                               ^base: N touch a path outside docs/reviews/, M of them touch a path
                                               outside the top-level close-out paths too (a top-level THREAD.md, a
                                               file directly under the top-level docs/handoffs/); a merge is read by
-                                              `git show --remerge-diff --name-only` (git 2.36+), and an unreadable
-                                              one gives unknown;
+                                              skills/_shared/scripts/hand-merges.py, land.sh's reading too (the
+                                              paths git's automatic merge of its two parents conflicts on, and those
+                                              its tree differs on; git 2.38+), and an unreadable one (an octopus,
+                                              or the helper failing to load) gives unknown;
   after a record: last-key: <key>, a last-check: <name> line per check, and last-then: <then> on a verify-re-run;
   after a take-out: last-why: <line>.
 
@@ -129,6 +131,7 @@ plus one process-group kill.
 """
 import argparse
 import datetime
+import importlib.util
 import json
 import os
 import re
@@ -143,6 +146,7 @@ sys.dont_write_bytecode = True
 SKILLS = Path(__file__).resolve().parent.parent.parent
 LAND_SH = SKILLS / "_shared" / "scripts" / "land.sh"
 SETTINGS = SKILLS / "_shared" / "scripts" / "rollout-settings.py"
+HAND_MERGES = SKILLS / "_shared" / "scripts" / "hand-merges.py"
 LEGACY_UNTIL = "2027-01-01T00:00:00Z"
 LAND_LINE = "Own-branch landing for `"
 OUTCOMES = ("next", "queue", "held")
@@ -440,7 +444,7 @@ class Window:
         n = m = 0
         for c in git(self.top, "rev-list", *rng).split():
             if len(self.parents.get(c, [])) > 1:
-                out = git(self.top, "show", "--remerge-diff", "--name-only", "-z", "--format=", c, quiet=True)
+                out = hand_merges(self.top, c)
             else:
                 out = git(self.top, "diff-tree", "--no-commit-id", "--name-only", "-r", "-z", "--root", c, quiet=True)
             if out is None:
@@ -452,6 +456,24 @@ class Window:
                 if [p for p in outside if not closeout_top(p)]:
                     m += 1
         return "%d %d" % (n, m)
+
+
+def hand_merges(top, merge):
+    """The merge's hand-resolved paths, NUL-joined, from hand-merges.py's `paths` (loaded by path once), or None when
+    the helper cannot be loaded or cannot read the merge: `after:` then reads unknown, failing closed."""
+    global _HM
+    try:
+        if _HM is None:
+            spec = importlib.util.spec_from_file_location("hand_merges", str(HAND_MERGES))
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            _HM = mod
+        return "\0".join(_HM.paths(top, merge))
+    except Exception:
+        return None
+
+
+_HM = None
 
 
 def allowance(top):

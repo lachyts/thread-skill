@@ -169,12 +169,14 @@
 # the real diff. Everything above then holds for it: each correction's trailer, the path it adds or modifies, and the
 # merges after R. When the test fails and no other doc qualifies, the commits after R are unreviewed: `stuck: unreviewed
 # commits after <R7>: <subjects> (chain: decision-record, but <B> changes <that path, or: no decision record>)`.
-# Merges after R, with the flag or without: each is read by `git show --remerge-diff --name-only` (git 2.36+), which is
-# empty for a clean automatic merge and names every path a resolution made by hand touched (one side taken, an edit,
-# an evil edit). One naming a path outside docs/reviews/ (and, under the flag, outside closeout_top) is `stuck: merges
-# after <R7> resolve code no round reviewed: <subjects>`, read after the commit rules above (without the flag, after
-# `stuck: unreviewed commits after <R7>: <subjects>`); a merge git cannot read so is `stuck: cannot read merge <m7>
-# (--remerge-diff needs git 2.36+): <git line>`.
+# Merges after R, with the flag or without: each is read by hand-merges.py beside this script (git 2.38+), the paths
+# git's automatic merge of its two parents conflicts on plus those the merge's tree differs on: none for a clean
+# automatic merge, and every path a resolution made by hand touched (one side taken, an edit, an evil edit, a binary
+# kept as ours, a modify/delete left in the tree; `--remerge-diff` shows neither of the last two). One naming a path
+# outside docs/reviews/ (and, under the flag, outside closeout_top) is `stuck: merges after <R7> resolve code no round
+# reviewed: <subjects>`, read after the commit rules above (without the flag, after `stuck: unreviewed commits after
+# <R7>: <subjects>`); a merge it cannot read (an octopus, git before 2.38, an object missing) is `stuck: cannot read
+# merge <m7>: <its hand-merges: line>`.
 # Every own-branch result but usage errors, preflight errors and the plain call's `pr open` ends by pointing
 # <B>'s upstream back at origin/<B> (`land: upstream origin/<B> (was origin/<d>)`), when it is at origin/<d>.
 # The review rounds (ADR 0058 d5): every --queue and --hold that gets past preflight, never a plain call, runs
@@ -1689,11 +1691,13 @@ EOF
       fi
       bad="$bad $c"
     done
-    # A merge after R is read by its remerge-diff (git 2.36+): empty for a clean automatic merge, a hunk for every
-    # resolution made by hand (one side taken, an edit, an evil edit), so a resolution no round reviewed never rides.
+    # A merge after R is read by hand-merges.py (git 2.38+): the paths git's automatic merge of its two parents
+    # conflicts on, and those its tree differs on. None for a clean automatic merge; every resolution made by hand
+    # (one side taken, an edit, an evil edit, a binary kept as ours, a modify/delete left in the tree) names its
+    # paths, so a resolution no round reviewed never rides.
     for c in $(git rev-list --merges "$R..HEAD" "^$od"); do
-      git show --remerge-diff --name-only -z --format= "$c" > "$tmpd/rd" 2>"$tmpd/rd.err" \
-        || own_finish "stuck: cannot read merge $(printf '%s' "$c" | cut -c1-7) (--remerge-diff needs git 2.36+): $(first_line "$tmpd/rd.err")" 1
+      python3 "$here/hand-merges.py" --repo "$top" "$c" > "$tmpd/rd" 2>"$tmpd/rd.err" \
+        || own_finish "stuck: cannot read merge $(printf '%s' "$c" | cut -c1-7): $(first_line "$tmpd/rd.err")" 1
       while IFS= read -r -d '' f; do
         case $f in ''|docs/reviews/*) continue ;; esac
         if [ -n "$fixed" ] && closeout_top "$f"; then continue; fi

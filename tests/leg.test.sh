@@ -526,8 +526,9 @@ snap; leg done --task t1 --verify pass --cwd "$C"; ok "$rc" 1 "L5: done without 
 good=$(review "$C" HEAD)
 leg done --task t1 --review "$good" --cwd "$C"; ok "$rc" 1 "L5: done without --verify pass is exit 1"
 side=$(git -C "$C" commit-tree 'HEAD^{tree}' -p HEAD -m side)
+blk=$(review "$C" HEAD); printf '\n## Disposition\n\n- Blocking, open: #1\n' >> "$blk"
 for bad in "$(review "$C" HEAD high)|effort" "$(review "$C" HEAD xhigh pending)|status" "$(review "$C" "$base^")|descend" \
-           "$(review "$C" "$side")|ancestor" "$(review "$C" HEAD xhigh consumed "$S/elsewhere")|repo"; do
+           "$(review "$C" "$side")|ancestor" "$(review "$C" HEAD xhigh consumed "$S/elsewhere")|repo" "$blk|still open"; do
   leg done --task t1 --verify pass --review "${bad%%|*}" --cwd "$C"
   ok "$rc" 1 "L5: a review doc with a bad ${bad##*|} is refused"; has "$err" "${bad##*|}" "L5: … saying ${bad##*|}"
 done
