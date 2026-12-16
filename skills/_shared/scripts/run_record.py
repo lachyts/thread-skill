@@ -923,12 +923,13 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   at the run's first refusal, with its text as `reason` (the first Login refusal's on a login-refused): `login-refused`
   when any refusal of the run is a Login one, else `usage-limit`. record-entry reads that run after `--cause` and the
   boot and before the session change, on any `--by` (a heartbeat tick's included: the ticks themselves were the
-  refused calls), and only when the last lead-entry is 30 minutes old or more. One Login refusal after the last
-  lead-entry, read with no such gate, relabels a `--cause usage-limit` or `--cause dead-lead` stop `login-refused` at
-  its L, with its text (the Stage words a billing refusal as a usage limit); `--cause watchdog` never relabels. Under a
-  standing pause that reconcile-rollout.py's _quieting reads as a Stage quiet's, any Login refusal after the later of
-  the last lead-entry and the pause's start writes `stopped login-refused` at the first one, with its text, and the
-  entry says stop: login-refused; under his pause, a catch-up's or a hand-over's, nothing is read.
+  refused calls), and only when the last lead-entry is 30 minutes old or more. One Login refusal after the latest
+  live line (L), read with no such gate, relabels a `--cause usage-limit` or `--cause dead-lead` stop `login-refused`
+  at L, with its text (the Stage words a billing refusal as a usage limit); one the lead carried on past, a live line
+  after it, is a blip it recovered from and relabels nothing; `--cause watchdog` never relabels. Under a standing pause
+  that reconcile-rollout.py's _quieting reads as a Stage quiet's, any Login refusal after the later of the latest live
+  line and the pause's start writes `stopped login-refused` at the first one, with its text, and the entry says stop:
+  login-refused; under his pause, a catch-up's or a hand-over's, nothing is read.
 - Stop readers: reconcile-rollout.py stop_spans() reads every stop by this model (p29-13), and an Integration log
   line's `active=` is its `duration=` less the union of the stops inside its window whose calls stop with them (all but
   a halt, which carries its calls on), so no reader prices a usage-limit stall as Integration lane work. The line is

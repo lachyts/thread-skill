@@ -500,14 +500,17 @@ mk16j() {  # mk16j <ro> <session>: an entry at 02:00:41, a live line at 02:09:01
 mk16j e16j S16j
 ok "$(ent16 e16j --by stage --cause usage-limit --session S16j --now 2026-12-03T02:20:56Z)" \
   "e16j: stopped login-refused (inferred, at 2026-12-03T02:09:01.996Z); lead-entry by=stage stop=login-refused" \
-  "E16j: --cause usage-limit beside a Login refusal since the last entry: login-refused at L"
+  "E16j: --cause usage-limit beside a Login refusal after the latest live line: login-refused at L"
 ok "$(stop16 e16j)" '[["login-refused",true,"2026-12-03T02:09:01.996Z","Claude Code can'"'"'t use your Claude subscr",[{"task":"a"}]]]' \
   "E16j: the refusal's text as reason, the call in flight at L"
-# (j2) --cause dead-lead is relabelled too; --cause watchdog never is
+# (j2) --cause dead-lead is relabelled too; --cause watchdog never is; (j4) a 403 the lead carried on past (a live line
+# after it, the 11-13 blip) is no cause of a later --cause usage-limit, which stays usage-limit
 mk16j e16j2 S16j2; mk16j e16j3 S16j3
-ok "$(ent16 e16j2 --by stage --cause dead-lead --session S16j2 --now 2026-12-03T02:20:56Z)|$(ent16 e16j3 --by watchdog --cause watchdog --session S16j3 --now 2026-12-03T02:20:56Z)" \
-  "e16j2: stopped login-refused (inferred, at 2026-12-03T02:09:01.996Z); lead-entry by=stage stop=login-refused|e16j3: stopped watchdog (inferred, at 2026-12-03T02:09:01.996Z); lead-entry by=watchdog stop=watchdog" \
-  "E16j2: --cause dead-lead relabels; --cause watchdog never does"
+mkro e16j4; em e16j4 lead-entry - '{"by":"stage","session":"S16j4"}' 2026-12-03T02:00:41Z
+tr16 x S16j4 403 oauth_org_not_allowed 2026-12-03T02:05:00.000Z; em e16j4 slot-taken a "{\"settings\":$S}" 2026-12-03T02:09:01.996Z
+ok "$(ent16 e16j2 --by stage --cause dead-lead --session S16j2 --now 2026-12-03T02:20:56Z)|$(ent16 e16j3 --by watchdog --cause watchdog --session S16j3 --now 2026-12-03T02:20:56Z)|$(ent16 e16j4 --by stage --cause usage-limit --session S16j4 --now 2026-12-03T02:20:56Z)" \
+  "e16j2: stopped login-refused (inferred, at 2026-12-03T02:09:01.996Z); lead-entry by=stage stop=login-refused|e16j3: stopped watchdog (inferred, at 2026-12-03T02:09:01.996Z); lead-entry by=watchdog stop=watchdog|e16j4: stopped usage-limit (inferred, at 2026-12-03T02:09:01.996Z); lead-entry by=stage stop=usage-limit" \
+  "E16j2: --cause dead-lead relabels; --cause watchdog never does; a 403 before the latest live line never does"
 # (k) the 11-13 OAuth expiry: null-status authentication_failed lines, read by their error
 base16 e16k S16k
 TR16_TEXT="Failed to authenticate: OAuth session expired and could not be refreshed" \
@@ -578,12 +581,14 @@ mk16m e16m5 S16m5 - quiet
 ok "$(ent16m e16m2 S16m2)|$(ent16m e16m4 S16m4)|$(ent16m e16m5 S16m5)" \
   "e16m2: lead-entry by=stage stop=pause|e16m4: lead-entry by=stage stop=pause|e16m5: lead-entry by=stage stop=pause" \
   "E16m2/m4/m5: his soft pause, his takeover, or the flag removed by hand: stop=pause, no stopped line"
-# (m3) a refusal before the pause's start is not read
+# (m3) a refusal before the pause's start is not read; (m6) nor one the lead carried on past, a live line after it
 mkro e16m3 "paused: 2026-11-13T00:30:49+00:00" "paused_for: quiet"
 em e16m3 lead-entry - '{"by":"stage","session":"S16m3"}' 2026-11-13T00:10:00Z
 em e16m3 paused - '{"mode":"quiet"}' 2026-11-13T00:30:49Z
 tr16 x S16m3 null authentication_failed 2026-11-13T00:20:00.000Z
-ok "$(ent16m e16m3 S16m3)" "e16m3: lead-entry by=stage stop=quiet" "E16m3: a refusal before the quiet's pause began: stop=quiet"
+mk16m e16m6 S16m6 quiet quiet; em e16m6 slot-freed a '{"outcome":"ready"}' 2026-11-13T03:30:00Z
+ok "$(ent16m e16m3 S16m3)|$(ent16m e16m6 S16m6)" "e16m3: lead-entry by=stage stop=quiet|e16m6: lead-entry by=stage stop=quiet" \
+  "E16m3/m6: a refusal before the quiet's pause began, or before a later live line: stop=quiet"
 
 echo "== P1. sleep_spans reads a pmset log shaped like this Mac's; machine_times falls back to kern.sleeptime"
 cat > "$TMP/pmset.txt" <<'LOG'

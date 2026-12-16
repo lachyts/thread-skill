@@ -647,7 +647,7 @@ Subcommands:
               `--by catch-up` is the lead's own self-Reinstate at one, p54-14; `stop: hand-over` when it is a Lead
               hand-over's the same way, p55-5: the fresh lead's Reinstate), the open
               stop, --cause (p69-4: usage-limit or dead-lead relabelled login-refused when the lead's transcript holds
-              a Login refusal since the last lead-entry), a boot after the latest live line, a stop the transcript
+              a Login refusal after the latest live line), a boot after the latest live line, a stop the transcript
               shows (p57-4, p69-4: a run of 2 or more refusals spanning 15 minutes or more in the lead's transcript
               since the last lead-entry, read only once that entry is 30 minutes old, on any --by: login-refused when
               any is a Login refusal, a 401, 402 or 403 or an authentication_failed or oauth_org_not_allowed error,
@@ -11631,13 +11631,14 @@ OPEN_STOP_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "halt", "watchdog
 # transcript for a run only when the last lead-entry is REFUSED_GATE old or more (more than one heartbeat tick, so a
 # normal tick reads none), and infers the stop only from a run of 2 or more refusals spanning REFUSED_MIN or more (a
 # single blip infers nothing): login-refused when any of the run is a Login refusal, else usage-limit. One Login
-# refusal is enough, with no gate, to relabel a RELABEL_CAUSES --cause, and under a Stage quiet's pause.
+# refusal after the latest live line is enough, with no gate, to relabel a RELABEL_CAUSES --cause, and under a Stage
+# quiet's pause.
 REFUSED_STATUSES = (401, 402, 403)
 REFUSED_ERRORS = ("authentication_failed", "oauth_org_not_allowed")
 LIMIT_STATUSES = (429,)
 LIMIT_ERRORS = ("rate_limit",)
 LOGIN_REFUSAL, LIMIT_REFUSAL = "login", "limit"   # _transcript_refusals' classes
-RELABEL_CAUSES = ("usage-limit", "dead-lead")       # a --cause a Login refusal after the last lead-entry relabels
+RELABEL_CAUSES = ("usage-limit", "dead-lead")       # a --cause a Login refusal after the latest live line relabels
 REFUSED_GATE = timedelta(minutes=30)
 REFUSED_MIN = timedelta(minutes=15)
 CALL_KINDS = ("task", "revise", "integrate", "resume")                  # run-bound's `call`
@@ -12276,8 +12277,9 @@ def _transcript_stop(st, session, now):
 def _login_refusals_since(st, session, floor, now):
     """(at, text) of the first Login refusal (_transcript_refusals' class) in the lead's transcripts after `floor` and
     at or before `now` (_transcript_found), else None: one is enough and no gate applies. Read by record-entry's
-    relabel of a RELABEL_CAUSES --cause (floor the last lead-entry) and under a Stage quiet's pause (floor the later of
-    the last lead-entry and the pause's start), p69-4."""
+    relabel of a RELABEL_CAUSES --cause (floor L, the latest live line) and under a Stage quiet's pause (floor the later
+    of the latest live line and the pause's start), p69-4: so, as _transcript_stop's run, only a refusal after the
+    lead's last sign of life counts, never a blip it carried on past."""
     if floor is None:
         return None
     found = [r for r in _transcript_found(st, session, floor, now) if r[2] == LOGIN_REFUSAL]
@@ -12288,11 +12290,11 @@ def cmd_record_entry(args) -> int:
     """The lead's entry into its loop (execute § 4.5 *Run record*): every stop the record does not hold yet, then one
     lead-entry (run_record.py's stop model). Step 1, the gap stop G this entry resumes from, first match: a pause that
     stands (no line; the entry says stop: pause, or quiet under a Stage quiet's, _quieting, p69-4, where a Login refusal
-    after the later of the last lead-entry and the pause's start, _login_refusals_since, is a login-refused stopped line
-    at the first one, with its text, the entry saying stop: login-refused); the open stop; --cause (inferred at L, the
-    latest live line; p69-4: a usage-limit or dead-lead cause is relabelled login-refused at L, with its text as reason,
-    when the lead's transcript holds a Login refusal after the last lead-entry, _login_refusals_since, with no gate; a
-    watchdog cause never is); a boot that passes the window test after L (mac-restart at L); a stop the lead's
+    after the later of the latest live line and the pause's start, _login_refusals_since, is a login-refused stopped
+    line at the first one, with its text, the entry saying stop: login-refused); the open stop; --cause (inferred at L,
+    the latest live line; p69-4: a usage-limit or dead-lead cause is relabelled login-refused at L, with its text as
+    reason, when the lead's transcript holds a Login refusal after L, _login_refusals_since, with no gate; a watchdog
+    cause never is); a boot that passes the window test after L (mac-restart at L); a stop the lead's
     transcript shows (p57-4, p69-4, _transcript_stop: a run of refusals since the last lead-entry, on any --by;
     login-refused when any of the run is a Login refusal, else usage-limit, at the run's first refusal, with its text as
     reason); a session other than the last lead-entry's, both known,
@@ -12351,9 +12353,10 @@ def cmd_record_entry(args) -> int:
         gap = {"stop": stop, "start": pause_start, "fields": None}
         if stop == QUIET:
             # p69-4: a Login refused under the quiet's pause (an OAuth expiry while the Stage held the rollout) is a
-            # stop of its own, from its first refusal after the later of the last lead-entry and the pause's start;
-            # the gap still starts at the pause, so no sleep inside it is written
-            floor = max((t for t in (st["entry"], pause_start) if t is not None), default=None)
+            # stop of its own, from its first refusal after the later of the latest live line and the pause's start
+            # (one the lead carried on past is a blip, as the relabel's is); the gap still starts at the pause, so no
+            # sleep inside it is written
+            floor = max((t for t in (last_live, pause_start) if t is not None), default=None)
             refused = _login_refusals_since(st, session, floor, now)
             if refused is not None:
                 fields = _stop_fields("login-refused", refused[0], lines)
@@ -12366,9 +12369,10 @@ def cmd_record_entry(args) -> int:
         restart = boot is not None and boot > last_live
         found = None if args.cause or restart else _transcript_stop(st, session, now)
         if args.cause:
-            # p69-4: a usage limit or a dead lead the Stage names is a refused Login when the transcript shows one since
-            # the last lead-entry (a billing or OAuth refusal reads as "hit its usage limit" on the Stage)
-            relabel = _login_refusals_since(st, session, st["entry"], now) if args.cause in RELABEL_CAUSES else None
+            # p69-4: a usage limit or a dead lead the Stage names is a refused Login when the transcript shows one after
+            # L, the latest live line (a billing or OAuth refusal reads as "hit its usage limit" on the Stage); one the
+            # lead carried on past, a live line after it, is a blip it recovered from, never this stop's cause
+            relabel = _login_refusals_since(st, session, last_live, now) if args.cause in RELABEL_CAUSES else None
             cause = "login-refused" if relabel is not None else args.cause
             gap = {"stop": cause, "fields": _stop_fields(cause, last_live, lines)}
             if relabel is not None:

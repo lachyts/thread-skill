@@ -1243,10 +1243,10 @@ keeps the task open.
   release's drain, a limit, a Login) is no own wait; a reason that names him (`needs you`, `Lachy`) is a question even
   beside a drain, and one the table does not know still reads as a question.
 - A refused Login (p57-4) or a spent limit (p69-4) is inferred only from the lead's own transcript, found as exactly
-  one file under the config dir, once its last entry is 30 minutes old (a Login refusal beside a Stage's `--cause
-  usage-limit` or `dead-lead` at any age); only statuses 401, 402, 403 and 429 and the errors authentication_failed,
-  oauth_org_not_allowed and rate_limit are read, so a refusal worded any other way reads as the stop the Stage named,
-  and a transcript cleaned up before the entry infers nothing.
+  one file under the config dir, once its last entry is 30 minutes old (a Login refusal after the latest live line,
+  beside a Stage's `--cause usage-limit` or `dead-lead`, at any age); only statuses 401, 402, 403 and 429 and the
+  errors authentication_failed, oauth_org_not_allowed and rate_limit are read, so a refusal worded any other way reads
+  as the stop the Stage named, and a transcript cleaned up before the entry infers nothing.
 - The Mac's sleep log (p57-4, `machine.jsonl`) holds only the sleeps a lead's entry or `next` read within pmset's week:
   a sleep inside another stop or a pause is never a stop line of its own, an inferred sleep is written at the lead's
   next entry, and older Engine snapshots do not know `machine` is reserved.
