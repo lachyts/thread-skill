@@ -157,6 +157,35 @@ test('L5: a reading\'s own Sessions never count as touches; a grep, rung, a side
   assert.deepEqual(re, [true, true, true, true, false, false, false, true, false, false])
 })
 
+test('L5: an estate pass\'s Session never counts as a touch; a mention of the command or a grep of its script marks nothing', (t) => {
+  // the 7 Dec reading (p69-3): one /thread:orient-all Session named 9 of its 11 circling items while it graded them
+  const h = setup(t)
+  const skillE = (ts, skill) => ({ type: 'assistant', timestamp: ts, isSidechain: false,
+    message: { role: 'assistant', content: [{ type: 'tool_use', id: `toolu_s${skill.length}`, name: 'Skill', input: { skill } }] } })
+  const passes = { 'e-command': [promptE(T(22, '02:00'), '<command-message>thread:orient-all</command-message>\n<command-name>/thread:orient-all</command-name>')],
+    'e-skill': [skillE(T(22, '02:00'), 'thread:orient-all')],
+    'e-dispatch': [bashE(T(22, '02:00'), 'S=/tmp/o; P=/p/skills/_shared/scripts; python3 $P/estate-dispatch.py slices --scan "$S/scan.json" --dir "$S/slices"')] }
+  const controls = { 'c-mention': [promptE(T(22, '02:00'), 'the 3 Dec /thread:orient-all pass named it')],
+    'c-grep': [bashE(T(22, '02:00'), 'grep -n slices skills/_shared/scripts/estate-dispatch.py')] }
+  const all = [...Object.keys(passes), ...Object.keys(controls), 'w-three']
+  for (const s of all) taskNote(h, s, { fm: ['phase: 1', 'rollout: "[[roll-x]]"'] })
+  touch(h, S(1), all)
+  touch(h, S(2), all)
+  touch(h, S(3), ['w-three'])
+  const third = {}
+  let n = 10
+  for (const [slug, entries] of [...Object.entries(passes), ...Object.entries(controls)]) {
+    third[slug] = SID(String.fromCharCode(97 + n++))
+    const named = slug in passes ? `[[${slug}]] and [[w-three]]` : `[[${slug}]]`
+    transcript(h, 'e', third[slug], [promptE(T(22, '01:00'), `grade ${named}`), ...entries])
+  }
+  const c = block(h).attention.circling
+  assert.deepEqual(c.W1.map((x) => [x.slug, x.sessions]), [['c-grep', 3], ['c-mention', 3], ['w-three', 3]],
+    'an item two working Sessions and a pass touched reads two touches; three working Sessions still circle')
+  assert.deepEqual(c.estatePasses, Object.keys(passes).map((s) => third[s].slice(0, 8)).sort())
+  assert.deepEqual(c.readings, [])
+})
+
 const PENDING = (gate) => `## Gated inputs (awaiting sign-off)\n\n- ${gate}\n`
 
 test('L5: the 22 Nov reading\'s eleven W1 items, replayed: his sittings left out, unsigned gates one needs-you row each, the never-queued dispatch rows on the line, one circling row', (t) => {

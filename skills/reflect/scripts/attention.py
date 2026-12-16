@@ -137,6 +137,16 @@ text, so a renumbered ADR changes no id):
   loses its touches, and a reading run through a shell variable keeps its own (cannotShow). circling.readings lists the
   first 8 characters of each such Session that touched any slug in the window (at most READINGS_MAX): span's alone,
   never the line's.
+- An estate pass's Sessions never count either, on either rule (p69-3). A Session runs the estate pass when its main
+  chain carries `/thread:orient-all` as a command (a user prompt's `<command-name>`, ESTATE_PROMPT_RE), a `Skill`
+  tool_use of ESTATE_SKILL, or a `Bash` tool_use whose command matches ESTATE_RE (an interpreter, then any path to
+  `estate-dispatch.py`), read anywhere in its file, whatever the stamp. Why: the pass names every open note while it
+  grades it, so the 7 Dec reading's ten W1 items were mostly one pass's reads (Session a1c56a09 touched 9 of its 11).
+  A Session the pass then opens to work one item is another Session, and counts. A prompt that only mentions the command
+  and a grep of the script mark nothing; a Session that runs estate-dispatch.py for schedule's Pre-flight or orient's
+  `record` is read as a pass too, and one that also worked an item by hand loses that touch (cannotShow).
+  circling.estatePasses lists the first 8 characters of each such Session (a reading's left out) that touched any slug
+  in the window (at most READINGS_MAX): span's alone, as readings is.
 - W1: a slug touched by CIRCLE_SESSIONS or more Sessions whose note (through find) has that exact stem, passes SLUG_RE
   and is not RESERVED, passes RP.Rec.is_task and carries `phase:`, `pr:` or `rollout:` (a work item); any other is
   skipped, and named in cannotShow when its note exists. It must be unmerged at until: no `merged:` stamp at or before
@@ -167,9 +177,9 @@ text, so a renumbered ADR changes no id):
   skipped silently; any other is named, `<relative path>: tagged rollout but not a rollout note (<why>)`. Listed when it
   began at or before until, is open at until by rollout_end(), has run OPEN_HOURS or more, and has no `merged` line at
   or before until (a serial chain: no Leg-log `done` either).
-- Each item carries slug, note, sessions (its touching Sessions, readings left out), sessionIds, questions (asked in
+- Each item carries slug, note, sessions (its touching Sessions, readings and estate passes left out), sessionIds, questions (asked in
   those Sessions in [since, until]), on W1 heldBy, on needsYou kind and gates, and on W2 hours and started. needsYou is
-  span's alone, as readings is: the line carries W1, W2 and dispatch, and the Watches W1 and W2 only.
+  span's alone, as readings and estatePasses are: the line carries W1, W2 and dispatch, and the Watches W1 and W2 only.
 circling_items(block) is the one source of the line's lists and the Watch lines: an item whose slug fails SLUG_RE or is
 RESERVED is dropped there, with its rule, so run_record never refuses the write. fresh_items(lines, rule, items) walks
 the rule's `watch` and `watch-raised` lines by the Watch rule's cycles and returns the items no closed cycle named: a
@@ -177,8 +187,8 @@ decided item (yes or no) never returns on its rule, and a partial overlap writes
 quiet until its second reading. watch_line(rule, items, rid): the rule's id, rule and shape, `circling` the rule, rollouts
 the items by sessions (W2: hours) descending then slug, cut to 64, count their number.
 
-block(): {questions {items, counts}, trails {items, counts}, waits, circling {W1, W2, needsYou, dispatch, readings}, watches {W1, W2: {id,
-rule, shape, fresh, held}}, trend (up to TREND earlier readings' `attention` lines, the last per Reflection, each
+block(): {questions {items, counts}, trails {items, counts}, waits, circling {W1, W2, needsYou, dispatch, readings,
+estatePasses}, watches {W1, W2: {id, rule, shape, fresh, held}}, trend (up to TREND earlier readings' `attention` lines, the last per Reflection, each
 {reflection, since, until, asked, yours, unlabelled, trails, rounds, W1, W2}, read off the line as it stands and never
 through run_record's check, so a line from before a key's retirement, its trails carrying stops and simplifyRounds,
 still reads), flags, cannotShow}. ledger_line(block, owners, rest_unknown, rid, since, until, ran): the `attention` line
@@ -266,6 +276,11 @@ CIRCLING_RULE_TEXTS = {v[0] for v in RULES.values()}
 # A Session that runs one of the Reflection's reading steps (the module docstring's Circling rule).
 READING_RE = re.compile(r"python3?(?:\.\d+)?\s+(?:-\S+\s+)*[\"']?\S*skills/reflect/scripts/(?:(?:reflect|attention)\.py[\"']?\s+(?:span(?![\w-])|[a-z][a-z-]*\s+(?:[^|;&\n]*\s)?--span\b)|(?:serial-)?score\.py\b)")
 READING_HINT = "skills/reflect/scripts/"
+# A Session that runs the estate pass (the module docstring's Circling rule): its command, its skill, or its script.
+ESTATE_PROMPT_RE = re.compile(r"<command-name>/?thread:orient-all</command-name>")
+ESTATE_SKILL = "thread:orient-all"
+ESTATE_RE = re.compile(r"python3?(?:\.\d+)?\s+(?:-\S+\s+)*[\"']?(?:\S*/)?estate-dispatch\.py[\"']?(?:\s|$)")
+ESTATE_HINTS = ("orient-all", "estate-dispatch.py")
 RESULT_MARK = '"type":"tool_result"'
 RESULT_ID_RE = re.compile(r'"tool_use_id":\s*"([^"]+)"')
 WIKI_TOUCH_RE = re.compile(r"\[\[([^\[\]|#\n]+?)(?=[\]|#])")
@@ -492,7 +507,8 @@ def touched_slugs(text):
 
 
 class Transcripts:
-    """One pass over the transcript files: the asks and their results, the touches and the reading Sessions."""
+    """One pass over the transcript files: the asks and their results, the touches, the reading Sessions and the estate
+    pass's Sessions."""
 
     def __init__(self):
         self.asks = {}       # call id -> {t, session, cwd, branch, input}
@@ -500,6 +516,7 @@ class Transcripts:
         self.touches = {}    # slug -> {session: True}
         self.touched_by = {}  # session -> set of slugs (in the touch window)
         self.readings = set()
+        self.estates = set()  # the estate pass's Sessions
         self.sessions = set()
 
     def read(self, files, floor, until, out):
@@ -522,7 +539,8 @@ class Transcripts:
         if RESULT_MARK in raw and ASK_TOOL not in raw:
             if not self.asks or not any(i in self.asks for i in RESULT_ID_RE.findall(raw)):
                 return
-        elif not (ASK_TOOL in raw or "[[" in raw or "Work/Tasks/" in raw or READING_HINT in raw):
+        elif not (ASK_TOOL in raw or "[[" in raw or "Work/Tasks/" in raw or READING_HINT in raw
+                  or any(x in raw for x in ESTATE_HINTS)):
             return
         try:
             d = json.loads(raw)
@@ -550,11 +568,17 @@ class Transcripts:
                 if name == "Bash" and isinstance(inp, dict) and isinstance(inp.get("command"), str) \
                         and READING_RE.search(inp["command"]):
                     self.readings.add(sid)
+                if (name == "Skill" and isinstance(inp, dict) and inp.get("skill") == ESTATE_SKILL) \
+                        or (name == "Bash" and isinstance(inp, dict) and isinstance(inp.get("command"), str)
+                            and ESTATE_RE.search(inp["command"])):
+                    self.estates.add(sid)
                 if touch:
                     for s in _strings(inp):
                         self.touch(touched_slugs(s), sid)
             return
         if isinstance(content, str):
+            if ESTATE_PROMPT_RE.search(content):
+                self.estates.add(sid)
             if touch:
                 self.touch(touched_slugs(content), sid)
             return
@@ -571,8 +595,12 @@ class Transcripts:
                             text = " ".join(x.get("text", "") for x in text if isinstance(x, dict))
                         self.results[cid] = {"t": t, "text": str(text or ""), "error": bool(c.get("is_error")),
                                              "tur": d.get("toolUseResult")}
-            elif c.get("type") == "text" and touch:
-                self.touch(touched_slugs(str(c.get("text") or "")), sid)
+            elif c.get("type") == "text":
+                text = str(c.get("text") or "")
+                if ESTATE_PROMPT_RE.search(text):
+                    self.estates.add(sid)
+                if touch:
+                    self.touch(touched_slugs(text), sid)
 
     def touch(self, slugs, sid):
         if not slugs:
@@ -1237,7 +1265,8 @@ def unsigned_gates(path):
 
 def circling(tx, items, whole, cands, notes, since, until, mdate, close_line, out):
     readings = reading_sessions(tx)
-    sessions = {s: sorted(k for k in by if k not in readings) for s, by in tx.touches.items()}
+    left_out = readings | tx.estates
+    sessions = {s: sorted(k for k in by if k not in left_out) for s, by in tx.touches.items()}
     asked_by = {}
     for x in items:
         if x.get("outcome") != "failed":
@@ -1336,7 +1365,9 @@ def circling(tx, items, whole, cands, notes, since, until, mdate, close_line, ou
         rows.sort(key=lambda x: (-x["sessions"], x["slug"]))
     w2.sort(key=lambda x: (-x["hours"], x["slug"]))
     seen = sorted(s for s in readings if tx.touched_by.get(s))
-    return {"W1": w1, "W2": w2, "needsYou": needs, "dispatch": dispatch, "readings": [s[:8] for s in seen][:READINGS_MAX]}
+    passes = sorted(s for s in tx.estates - readings if tx.touched_by.get(s))
+    return {"W1": w1, "W2": w2, "needsYou": needs, "dispatch": dispatch, "readings": [s[:8] for s in seen][:READINGS_MAX],
+            "estatePasses": [s[:8] for s in passes][:READINGS_MAX]}
 
 
 def circling_items(block):
