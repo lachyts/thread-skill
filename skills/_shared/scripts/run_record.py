@@ -578,9 +578,10 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      week's row, summed by ledger.py from the Run record), audit (a Monthly audit's row) or baseline
                      (the 2026-10-21 audit, written once); since and until UTC Z stamps, since <= until; month YYYY-MM,
                      the Melbourne month of the reading's until, required on an audit or a baseline line; reflection an
-                     r- id, required on a record or an audit line; hours exactly the six TIME_LOST_CLASSES, each a
-                     finite number >= 0, required on a record or an audit line and on no other; recorded, audit only,
-                     the same six; rank, audit only, the six classes each once; top, record only, a class or null;
+                     r- id, required on a record or an audit line; hours exactly the TIME_LOST_CLASSES (a line from
+                     before p69-2: the six before held-by-design), each a finite number >= 0, required on a record or
+                     an audit line and on no other; recorded, audit only, the same keys; rank, audit only, the same
+                     classes each once; top, record only, a class or null (never held-by-design, by ledger.py's rule);
                      byCause {class: {cause: hours}}, each cause in TIME_LOST_CAUSES of its class; rollouts {class: at
                      most 8 [slug, hours]}; other {cause: hours}, each cause in TIME_LOST_OTHER; events {name: an
                      integer >= 0}; streak, record only, an integer >= 0; audit, required on an audit line and only
@@ -1328,10 +1329,13 @@ def _direction(v):
 
 # ---- the Time-lost ledger's line (skills/reflect/scripts/ledger.py's model, reflect.py `ledger`; p29-11, ADR 0051) ------
 # The schema's one copy of its classes and causes: ledger.py imports them. ADR 0051's six classes, in their ranking's
-# tie order; each class's causes keyed by the record's own value where one fits (a stop's cause, a hold, an idle-slots
-# reason); the unranked causes are `other`'s.
+# tie order, then p69-2's held-by-design (ADR 0051's 2026-12-17 amendment: the Mac-wide holds that are by design, kept
+# apart from stalls, never the top and never a Watch); each class's causes keyed by the record's own value where one
+# fits (a stop's cause, a hold, an idle-slots reason); the unranked causes are `other`'s. A line written before p69-2
+# carries the six alone (TIME_LOST_CLASSES_P29), and its stalls causes hold-trickle and hold-away-cap: both still read.
 
-TIME_LOST_CLASSES = ("stalls", "quota-bound", "load", "lane-bound", "rework", "plan-rejected")
+TIME_LOST_CLASSES = ("stalls", "quota-bound", "load", "lane-bound", "rework", "plan-rejected", "held-by-design")
+TIME_LOST_CLASSES_P29 = TIME_LOST_CLASSES[:6]
 # The take-out kind's causes (p39-14, ADR 0070 d5): the Overtime spent, the same feedback again, no Overtime at all
 # (`auto_retries: 0` or `overtime_runs: 0`), and a member of its dependent closure. The three fields only the task's own
 # line carries.
@@ -1347,6 +1351,7 @@ TIME_LOST_CAUSES = {
     "lane-bound": ("lane",),
     "rework": ("integration", "race"),
     "plan-rejected": ("plan-rejected",),
+    "held-by-design": ("hold-away-cap", "hold-trickle", "hold-merge"),
 }
 TIME_LOST_OTHER = ("pause", "pause-drain", "dependency", "solo", "queue-tail", "hold-last-start", "hold-pr", "revise",
                    "hold-surface", "catch-up", "catch-up-drain", "hand-over", "hand-over-drain", "completion-verify",
@@ -1380,8 +1385,10 @@ def _hours_num(v):
 
 
 def _six(v):
-    """Exactly the six classes, each a finite number >= 0 (hours, recorded)."""
-    if not isinstance(v, dict) or set(v) != set(TIME_LOST_CLASSES) or not all(_hours_num(v[k]) for k in v):
+    """Exactly the classes (a line from before p69-2: the six of TIME_LOST_CLASSES_P29), each a finite number >= 0
+    (hours, recorded)."""
+    if not isinstance(v, dict) or set(v) not in (set(TIME_LOST_CLASSES), set(TIME_LOST_CLASSES_P29)) or \
+            not all(_hours_num(v[k]) for k in v):
         return "an object with exactly the keys %s, each a finite number >= 0" % ", ".join(TIME_LOST_CLASSES)
     return None
 
@@ -1391,8 +1398,8 @@ def _class_or_null(v):
 
 
 def _rank(v):
-    ok = isinstance(v, list) and len(v) == len(TIME_LOST_CLASSES) and set(v) == set(TIME_LOST_CLASSES)
-    return None if ok else "a list of the six classes, each once"
+    ok = isinstance(v, list) and len(v) == len(set(v)) and set(v) in (set(TIME_LOST_CLASSES), set(TIME_LOST_CLASSES_P29))
+    return None if ok else "a list of the classes, each once"
 
 
 def _by_cause(v):

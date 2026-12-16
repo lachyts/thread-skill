@@ -1357,7 +1357,7 @@ test('the Time-lost ledger\'s classes and causes are the schema\'s one copy; the
   const r = api(home, 'print(json.dumps({"doc": m.__doc__, "classes": m.TIME_LOST_CLASSES, "causes": m.TIME_LOST_CAUSES, "kinds": m.REFLECTION_KINDS}))')
   assert.equal(r.status, 0, r.stderr)
   const { doc, classes, causes, kinds: rk } = JSON.parse(r.stdout)
-  assert.deepEqual(classes, ['stalls', 'quota-bound', 'load', 'lane-bound', 'rework', 'plan-rejected'])
+  assert.deepEqual(classes, ['stalls', 'quota-bound', 'load', 'lane-bound', 'rework', 'plan-rejected', 'held-by-design'])
   assert.deepEqual(Object.keys(causes), classes)
   assert.ok(causes.stalls.includes('take-out'), 'p39-14: a wait a take-out ends is its own stalls cause')
   assert.ok(rk.includes('time-lost'))

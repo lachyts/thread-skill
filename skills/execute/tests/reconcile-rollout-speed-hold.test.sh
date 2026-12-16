@@ -255,8 +255,8 @@ has "$out" "speed-hold refuse [[r2]]: empty" "S2: an empty value"
 has "$out" "speed-hold refuse [[r3]]: no citation (an ADR decision or prose is no evidence)" "S2: prose"
 has "$out" "speed-hold refuse [[r4]]: no citation (an ADR decision or prose is no evidence)" "S2: an ADR decision"
 has "$out" "speed-hold refuse [[r5]]: time-lost foo: a tl- id (a Time-lost ledger line's)" "S2: a ledger line by no tl- id"
-has "$out" "speed-hold refuse [[r6]]: merges is none of stalls, quota-bound, load, lane-bound, rework, plan-rejected" \
-  "S2: a ledger class that is none of the six"
+has "$out" "speed-hold refuse [[r6]]: merges is none of stalls, quota-bound, load, lane-bound, rework, plan-rejected, held-by-design" \
+  "S2: a ledger class that is none of the seven"
 ok "$(deps r1),$(deps r2),$(deps r3),$(deps r4),$(deps r5),$(deps r6)" "x-p9-2,x-p9-2,x-p9-2,x-p9-2,x-p9-2,x-p9-2" \
   "S2: each refused task is held like any other"
 ok "$(deps k1),$(deps k2),$(deps k3),$(deps k4),$(deps k5)" "-,-,-,-,-" "S2: each cited form marks its task: never held"

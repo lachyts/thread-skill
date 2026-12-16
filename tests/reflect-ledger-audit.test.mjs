@@ -330,7 +330,7 @@ test('L9: a take-out ends a wait as stalls/take-out, unflagged; a taken-out depe
   ]
   const read = (expr, rows) => py(h, LEDGER, expr, { base: rows, a: ms('01:00'), b: ms('03:00'), hi: ms('05:00') })
   const B = '[tuple(r) for r in a["base"]]'
-  assert.deepEqual(read(`m.classify_wait(${B}, a["a"], a["b"], a["hi"])`, base), ['stalls', 'take-out', null], 'the task\'s take-out ends the wait')
+  assert.deepEqual(read(`m.classify_wait(${B}, a["a"], a["b"], a["hi"])`, base), ['stalls', 'take-out', null, null], 'the task\'s take-out ends the wait')
   assert.deepEqual(read(`[m.first_mover(${B}, 1, "y", a["hi"])[0], list(m.mover_cause("take-out", None, None))]`, base),
     ['take-out', ['stalls', 'take-out']], 'the dependant\'s set-aside is moved by its own take-out line')
   const depOnly = base.slice(0, 3)
@@ -349,7 +349,7 @@ test('L9b: an auto-close moves its set-aside and ends a wait as stalls/auto-clos
   ]
   const B = '[tuple(r) for r in a["base"]]'
   assert.deepEqual(py(h, LEDGER, `[m.classify_wait(${B}, a["a"], a["b"], a["hi"]), m.first_mover(${B}, 0, "x", a["hi"])[0], list(m.mover_cause("auto-close", None, None))]`,
-    { base, a: ms('01:00'), b: ms('03:00'), hi: ms('05:00') }), [['stalls', 'auto-close', null], 'auto-close', ['stalls', 'auto-close']])
+    { base, a: ms('01:00'), b: ms('03:00'), hi: ms('05:00') }), [['stalls', 'auto-close', null, null], 'auto-close', ['stalls', 'auto-close']])
 })
 
 // p57-2: a wait a task's slot-freed opens reads the set-aside written with it, even when its line is a millisecond
@@ -374,7 +374,7 @@ test('L10: a wait reads the set-aside its slot-freed opens, a millisecond late, 
   const read = (rows) => py(h, LEDGER, 'm.classify_wait([tuple(r) for r in a["base"]], a["a"], a["b"], a["hi"])',
     { base: rows, a, b: ms('04:02'), hi: ms('05:00') })
   for (const [name, rows] of [['set-aside next', base], ['a ready between', ready]]) {
-    assert.deepEqual(read(rows), ['stalls', 'question', null],
-      `${name}: the needs-human set-aside its slot-freed opens decides`)
+    assert.deepEqual(read(rows), ['stalls', 'question', null, ['x', a + 1, ms('04:00')]],
+      `${name}: the needs-human set-aside its slot-freed opens decides, asked at its line and answered at its mover (p69-2)`)
   }
 })

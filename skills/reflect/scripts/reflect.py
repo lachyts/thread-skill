@@ -237,8 +237,8 @@ parallel with no note). For each:
   whole (its ledger lines merged back; a record --fold folded read again, so its journals are the fold's), live while its
   rollout note is not archived and its status none of ledger.py's CLOSED, and left out (flagged) while that note, archived
   or not, reads `shape: serial` (a chain's Legs record no Slots or stops): row (the `time-lost` record line `ledger`
-  writes), ranking, previous, delta, weeks, streak, watch (the preview), baseline, holds (knobs' held items the load hold
-  held), flags, and audit {due, month, since, until, recorded, sessions, intervalsFile}: recorded is the record's hours
+  writes), ranking, questions (p69-2: each question a rollout stood on, its hours inside the window), previous, delta,
+  weeks, streak, watch (the preview), baseline, holds (knobs' held items the load hold held), flags, and audit {due, month, since, until, recorded, sessions, intervalsFile}: recorded is the record's hours
   over the audit window, sessions the lead sessions its lead-entry lines name ({session, rollouts, first, last}), and
   intervalsFile <dir of F>/ledger-intervals.json, every priced interval in the audit window and the audit's leads (the
   unexplained, lead-absent and pause stretches); the three are null unless the audit is due.
@@ -486,7 +486,9 @@ first and last both in [since, until], the one outside printed), `masterRuns.rep
 same way, its first and last the lines' `at`), `slowTier.breaks` (each row's at in [until - 28 days, until], its
 declared wider window, printed with that lower bound), `smokeEscapes.escapes` (each row's at in [since, until]),
 `suite.local` and `suite.ci` (a group is one row, the same way),
-`suite.retired` (each item's date by date_in()), `gateMisses.items` (each item's at), and the arms' rows, each by its
+`suite.retired` (each item's date by date_in()), `gateMisses.items` (each item's at), `ledger.questions` (p69-2: a
+question is one row, its priced part's from and to both in [since, until]; its asked and answered are attributes read
+from the whole record, ledger.py's docstring), and the arms' rows, each by its
 own unit (arms.py's docstring): `arms.tasks` (landedAt), `arms.calls` (startTime), `arms.reviews`, `arms.planTasks`
 and `arms.rejections` (at), and `arms.escapes` (at, with inWindow true, as a friction escape is). span calls score.py
 with no --since, so a score's
@@ -3280,6 +3282,9 @@ def window_flags(doc, scores):
     report("suite.retired", [(_row_in(x.get("date"), S, U), x.get("date")) for x in retired], ss, us)
     misses = items(part(doc, "gateMisses", "items"))
     report("gateMisses.items", [(_row_in(x.get("at"), S, U), x.get("at")) for x in misses], ss, us)
+    # p69-2: the ledger's questions, each one row by its priced part's from and to (its asked and answered are attributes)
+    report("ledger.questions", spans([{"first": q.get("from"), "last": q.get("to")}
+                                      for q in items(part(doc, "ledger", "questions"))]), ss, us)
     # the arms (arms.py's rows: each placed by its own time; an Escape needs inWindow too)
     for block, stamp in (("tasks", "landedAt"), ("calls", "startTime"), ("reviews", "at"), ("planTasks", "at"),
                          ("rejections", "at")):

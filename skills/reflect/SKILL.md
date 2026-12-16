@@ -391,9 +391,12 @@ span is a new Reflection, with a new id.
 Its `ledger` block is the **Time-lost ledger** (ADR 0051; `skills/reflect/scripts/ledger.py`'s header holds the model):
 `row`, the hours each cause class cost this week across every rollout but a serial chain (its Legs record no Slots or
 stops, so the ledger leaves it out, flagged) (stalls by cause, usage limits as `quota-bound`,
-machine load, the Integration lane as `lane-bound`, Integration rework, plan blocks as `plan-rejected`), its `top`,
-`byCause`, each class's top contributing `rollouts`, the unranked `other` (Lachy's own pause among them) and the
-`events`; `previous` and `delta` against the last week's row; `weeks`, the trend, the Monthly audits' rows among them;
+machine load, the Integration lane as `lane-bound`, Integration rework, plan blocks as `plan-rejected`, and the Mac-wide
+holds by design as `held-by-design`: the Away cap, the Trickle and a `--gated` run's merge holds, ranked apart, never
+the top), its `top`, `byCause`, each class's top contributing `rollouts`, the unranked `other` (Lachy's own pause among
+them) and the `events`; `ranking`; `questions`, each question a rollout stood on (its rollout, task, when asked and
+answered, and its hours inside the window, the largest first); `previous` and `delta` against the last week's row;
+`weeks`, the trend, the Monthly audits' rows among them;
 the `streak`; `watch`, whether this reading sights a Watch on the top class; the `baseline` (the 2026-10-21 audit); the
 `holds` (a ceiling raise the ledger holds, step 14); and `audit`, whether the Monthly audit is due (step 10a). Waits on
 Lachy are priced as stalls (`gate`, `question`, `hand-back`), read from the record's own evidence; the engine's own
@@ -615,9 +618,11 @@ no week, so report the count and never re-window them.
 
 **The Time-lost ledger** (`span.json`'s `ledger`) is reported, never traced as friction: a script sums its hours, so
 no part of it becomes a sighting, a bug or a knob of yours. Read its `row` top class first, then the other classes in
-`ranking` order with their `byCause`, the `delta` against last week, the `weeks` trend (an audit row shows its `missed`
-share per class), its `holds` and its `flags` (a wait classed by the first one moved, an unrecorded mover, a wait still
-open, an open stop). It ranks causes, never rollouts: a class's `rollouts` say where its hours fell, not who to blame.
+`ranking` order with their `byCause` (`held-by-design` last: holds by design, never time lost), the `delta` against
+last week, the `weeks` trend (an audit row shows its `missed` share per class; a rising `held-by-design` line is a cap
+set too tight), its `questions` (where the `question` hours fell: each question's rollout, task, asked, answered and
+hours), its `holds` and its `flags` (a wait classed by the first one moved, an unrecorded mover, a wait still open, an
+open stop). It ranks causes, never rollouts: a class's `rollouts` say where its hours fell, not who to blame.
 
 **Grade accuracy.** Read `span.json`'s `grades`: the Grade log (p25-4, ADR 0041) joined to what followed each grade,
 scored over its own episode, which runs to the task's next grade or its close. Read the Ready headline

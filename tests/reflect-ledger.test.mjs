@@ -35,20 +35,24 @@ test('L1: the ledger sums fixture records across rollouts by class and cause, ra
   fixture(h)
   const b = ledgerCli(h, LSINCE, LUNTIL)
   const row = b.row
-  assert.deepEqual(row.hours, { stalls: 30.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1 }, JSON.stringify(row.byCause))
+  // p69-2: l-caps' Trickle hour and l-holds' merge hold (its one merge held: a --gated run) are held by design
+  assert.deepEqual(row.hours, { stalls: 28.25, 'quota-bound': 1, load: 3.417, 'lane-bound': 3.5, rework: 1.5, 'plan-rejected': 1, 'held-by-design': 2 },
+    JSON.stringify(row.byCause))
   assert.deepEqual(row.byCause, {
-    stalls: { 'cool-down': 0.25, 'dead-lead': 2, gate: 4, halt: 3, 'hand-back': 1, 'hold-git-env': 5, 'hold-merge': 1, 'hold-race': 1,
-      'hold-trickle': 1, 'lead-absent': 1.5, 'mac-sleep': 1, question: 8, unexplained: 1, watchdog: 0.5 },
+    stalls: { 'cool-down': 0.25, 'dead-lead': 2, gate: 4, halt: 3, 'hand-back': 1, 'hold-git-env': 5, 'hold-race': 1,
+      'lead-absent': 1.5, 'mac-sleep': 1, question: 8, unexplained: 1, watchdog: 0.5 },
     'quota-bound': { 'cool-down': 0.5, 'usage-limit': 0.5 },
     load: { heat: 0.667, 'hold-heat': 1, 'slot-wait': 1.25, timeout: 0.5 },
     'lane-bound': { lane: 3.5 },
     rework: { integration: 1, race: 0.5 },
     'plan-rejected': { 'plan-rejected': 1 },
+    'held-by-design': { 'hold-merge': 1, 'hold-trickle': 1 },
   })
   assert.deepEqual(row.other, { pause: 0.5, revise: 0.5 }, 'the soft pause and the revise are reported, never ranked')
   assert.equal(row.top, 'stalls')
-  assert.deepEqual(b.ranking, ['stalls', 'lane-bound', 'load', 'rework', 'quota-bound', 'plan-rejected'], 'a tie below the top keeps the class order')
-  assert.deepEqual(row.rollouts.stalls, [['l-waits', 12], ['l-remainder', 3.75], ['l-caps', 3], ['l-holds', 3], ['l-live', 3], ['l-stops', 3],
+  assert.deepEqual(b.ranking, ['stalls', 'lane-bound', 'load', 'rework', 'quota-bound', 'plan-rejected', 'held-by-design'],
+    'a tie below the top keeps the class order; held by design ranks apart, last')
+  assert.deepEqual(row.rollouts.stalls, [['l-waits', 12], ['l-remainder', 3.75], ['l-live', 3], ['l-stops', 3], ['l-caps', 2], ['l-holds', 2],
     ['l-ledger-only', 2], ['l-lane', 0.5]], 'ranked by hours, then slug, at most 8')
   assert.deepEqual(row.rollouts['lane-bound'], [['l-lane', 2], ['l-holds', 1.5]], 'the stop and the rework leave the lane; the pause does too')
   assert.deepEqual(row.rollouts['quota-bound'], [['l-remainder', 0.5], ['l-stops', 0.5]])
@@ -63,6 +67,9 @@ test('L1: the ledger sums fixture records across rollouts by class and cause, ra
   // the live serial chain is in none of the hours above, and flagged
   assert.ok(b.flags.includes(SERIAL_LEFT_OUT), flags)
   assert.ok(!CLASSES.some((c) => row.rollouts[c].some(([slug]) => slug === 'l-serial')) && !b.intervals.some((i) => i.rollout === 'l-serial'))
+  // p69-2: each question a rollout stood on, its hours the stalls/question above (a halt answered, a wait still standing)
+  assert.deepEqual(b.questions.map((q) => [q.rollout, q.task, q.asked, q.answered, q.hours]), [
+    ['l-waits', 'e1', '2026-10-06T01:00:00.000Z', '2026-10-06T06:00:00.000Z', 5], ['l-live', 'g1', '2026-10-11T21:00:00.000Z', null, 3]])
   // the leads the Monthly audit starts from
   assert.deepEqual(b.leads.filter((l) => l.kind !== 'pause').map((l) => [l.rollout, l.kind, l.hours]), [['l-remainder', 'lead-absent', 1.5], ['l-remainder', 'unexplained', 1]])
   // the record line it would write passes run_record
@@ -168,15 +175,15 @@ test('A1-A3, A6: a lane held 6 h with no line is 6 h of stalls/lead-absent; a he
 test('A4-A6: a not-running stretch under a Mac-wide hold with no line for 6 h is stalls/lead-absent, never the hold\'s class; a ticking marker, any other marker or a sleep keeps its cause', (t) => {
   const h = setup(t)
   const under = (...lines) => byTs(slot('x', D('00:00'), D('01:00')), lines, slot('y', D('07:00'), D('08:00')))
-  const holds = [['hold-trickle', 'stalls/hold-trickle'], ['hold-away-cap', 'stalls/hold-away-cap'], ['hold-heat', 'load/hold-heat'],
+  const holds = [['hold-trickle', 'held-by-design/hold-trickle'], ['hold-away-cap', 'held-by-design/hold-away-cap'], ['hold-heat', 'load/hold-heat'],
     ['hold-quota', 'quota-bound/hold-quota'], ['hold-last-start', 'other/hold-last-start']]
   const cases = [
     ...holds.map(([reason, own]) => [`a4-${reason}`, under([D('01:00'), 'idle-slots', null, idle(reason)]), { 'stalls/lead-absent': 6, [own]: 0 }, [6]]),
     ['a4-ticking', under(...['01:00', '01:40', '02:20', '03:00', '03:40', '04:20', '05:00', '05:40', '06:20'].map((hm) => [D(hm), 'idle-slots', null, idle('hold-trickle')])),
-      { 'stalls/hold-trickle': 6, ...NONE }, []],
+      { 'held-by-design/hold-trickle': 6, ...NONE }, []],
     ['a4-dependency', under([D('01:00'), 'idle-slots', null, idle('dependency')]), { 'other/dependency': 6, ...NONE }, []],
     ['a6-marker-sleep', byTs(slot('x', D('00:00'), D('01:00')), [[D('01:00'), 'idle-slots', null, idle('hold-trickle')]],
-      sleep(D('01:15'), D('03:45'), D('04:00')), slot('y', D('04:00'), D('05:00'))), { 'stalls/mac-sleep': 2.5, 'stalls/hold-trickle': 0.25, ...NONE }, []],
+      sleep(D('01:15'), D('03:45'), D('04:00')), slot('y', D('04:00'), D('05:00'))), { 'stalls/mac-sleep': 2.5, 'held-by-design/hold-trickle': 0.25, ...NONE }, []],
   ]
   plant(h, cases)
   priced(ledgerCli(h, LSINCE, LUNTIL), cases)
@@ -367,6 +374,59 @@ test('Q3 (p57-4): an own wait ended before since adds nothing; one that starts b
   const b = ledgerCli(h, LSINCE, LUNTIL)
   priced(b, cases)
   assert.deepEqual(b.intervals.filter((i) => i.rollout === 'q-across' && i.cause === 'question').map((i) => [i.from, i.to]), [[LSINCE, '2026-10-05T01:00:00.000Z']])
+})
+
+// ---- p69-2 (ADR 0051's 2026-12-17 amendment): holds by design rank apart, and each question's wait is listed -----------
+
+test('BD1 (p69-2): the Away cap, the Trickle and a --gated run\'s merge holds are held by design, never stalls and never the top; a merge hold on a run with an unheld merge stays stalls', (t) => {
+  const h = setup(t)
+  // nothing running 01:00-03:00 under a Mac-wide hold marker, the lead live (a heartbeat every 30 minutes)
+  const under = (reason) => byTs(slot('x', D('00:00'), D('01:00')), [[D('01:00'), 'idle-slots', null, idle(reason)]],
+    ['01:30', '02:00', '02:30'].map((hm) => beat(D(hm))), slot('y', D('03:00'), D('04:00')))
+  const merge = (task, from, to, held) => [[from, 'lane-taken', task, {}], ...(held ? [[from, 'hold-started', task, { hold: 'merge' }],
+    [to, 'hold-ended', task, { hold: 'merge' }]] : []), [to, 'lane-freed', task, { release: 'merge', path: 'lead', triggers: [], conflict: false }],
+  [to, 'merged', task, { pr: 1 }]]
+  const cases = [
+    ['bd-away-cap', under('hold-away-cap'), { 'held-by-design/hold-away-cap': 2, 'stalls/hold-away-cap': 0, ...NONE }, []],
+    ['bd-trickle', under('hold-trickle'), { 'held-by-design/hold-trickle': 2, 'stalls/hold-trickle': 0, ...NONE }, []],
+    // every merge held first: a --gated run
+    ['bd-gated', byTs(slot('x', D('00:00'), D('01:00')), merge('x', D('01:00'), D('03:00'), true)),
+      { 'held-by-design/hold-merge': 2, 'stalls/hold-merge': 0 }, []],
+    // one merge landed with no hold: a run that is not --gated, so its exit-7 hold is a wait on him
+    ['bd-exit7', byTs(slot('x', D('00:00'), D('01:00')), merge('x', D('01:00'), D('01:30'), false), merge('y', D('01:30'), D('03:30'), true)),
+      { 'held-by-design/hold-merge': 0, 'stalls/hold-merge': 2 }, []],
+  ]
+  plant(h, cases)
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  priced(b, cases)
+  assert.deepEqual([b.row.hours.stalls, b.row.hours['held-by-design']], [2, 6], JSON.stringify(b.row.byCause))
+  assert.equal(b.row.top, 'stalls', 'held by design outweighs stalls and still never tops the ledger')
+  assert.equal(b.ranking.at(-1), 'held-by-design')
+  assert.deepEqual(b.watch.class, 'stalls')
+})
+
+test('QL1 (p69-2): the ledger lists each question with its hours inside the window; one asked before since lists only its part after since, and one wholly before since has no row', (t) => {
+  const h = setup(t)
+  const answered = (task, at) => [[at, 'lead-entry', null, { by: 'lachy', stop: 'halt' }], [at, 'answer-recorded', task, { answerKind: 'needs-you', form: 'hand-back' }],
+    [at, 'handed-back', task, { via: 'answer', arm: 'run' }], [at, 'slot-taken', task, S('hand-back')]]
+  const asked = (task, at) => [[at, 'set-aside', task, { stage: 'implement', reasonClass: 'needs-human', setAsideAt: 'run' }],
+    [at, 'slot-freed', task, { outcome: 'set-aside' }], [at, 'stopped', null, { cause: 'halt', inferred: false, calls: [], reason: 'nothing can start: 1 set aside' }]]
+  plant(h, [['ql-week', byTs(
+    // q0: asked and answered the day before since (2 h): no row
+    [[T('04', '09:00'), 'slot-taken', 'q0', S('start')]], asked('q0', T('04', '10:00')), answered('q0', T('04', '12:00')),
+    [[T('04', '13:00'), 'slot-freed', 'q0', { outcome: 'ready' }]],
+    // q1: stood 3 h, 1 h of it before since: 2 h
+    [[T('04', '22:00'), 'slot-taken', 'q1', S('start')]], asked('q1', T('04', '23:00')), answered('q1', T('05', '02:00')),
+    [[T('05', '03:00'), 'slot-freed', 'q1', { outcome: 'ready' }]],
+    // the lead's own wait, 1 h, ended by the next Slot
+    [wait(T('05', '03:00'), 'which picture reads truer?')], slot('q2', T('05', '04:00'), T('05', '05:00')))]])
+  const b = ledgerCli(h, LSINCE, LUNTIL)
+  assert.equal(b.row.byCause.stalls.question, 3, JSON.stringify(b.row.byCause))
+  assert.deepEqual(b.questions, [
+    { rollout: 'ql-week', task: 'q1', asked: '2026-10-04T23:00:00.000Z', answered: '2026-10-05T02:00:00.000Z', from: LSINCE, to: '2026-10-05T02:00:00.000Z', hours: 2 },
+    { rollout: 'ql-week', task: null, asked: '2026-10-05T03:00:00.000Z', answered: '2026-10-05T04:00:00.000Z', from: '2026-10-05T03:00:00.000Z',
+      to: '2026-10-05T04:00:00.000Z', hours: 1, reason: 'which picture reads truer?' },
+  ])
 })
 
 // WAIT_REASONS (run_record.py's one copy) against the prose that names the engine's waiting reasons, both directions:

@@ -82,9 +82,15 @@ The model. The ledger prices the hours each cause class cost, ranked by cause, n
 - Precedence for rollout hours, first match: stops (a mac-sleep owns its overlap with another stop); the sign-off pause;
   the holds (git-env, then merge, then race); the lane and the not-running remainder's labels, each less the absent
   lead's silences where it prices them (the lane, and a stretch a Mac-wide hold marker labels).
+- A --gated run (p69-2, gated_run()): read from the whole record as an attribute of the rollout, never a row, since the
+  record carries no reason on a merge hold. A record reads --gated when a `hand-over` line says `gated: true`, or when
+  it holds a merge hold and every task a `merged` line names had a merge hold opened at or before it (a --gated run holds
+  every merge). What it cannot see: a run whose every merge met merge-task's exit 7 (`review required:`, a repo that
+  requires a review) reads --gated, and so does one exit-7 hold before the run's first merge; a --gated run with one
+  merge its lead landed with no hold reads as no --gated run.
 
-The classes are ADR 0051's six (run_record.py's TIME_LOST_CLASSES and per-class TIME_LOST_CAUSES, the schema's one copy),
-keyed by the record's own values where one fits:
+The classes are ADR 0051's six and p69-2's held-by-design (run_record.py's TIME_LOST_CLASSES and per-class
+TIME_LOST_CAUSES, the schema's one copy), keyed by the record's own values where one fits:
 
 - stalls, by cause:
   - stop spans of dead-lead, mac-restart, mac-sleep, watchdog and login-refused;
@@ -94,8 +100,8 @@ keyed by the record's own values where one fits:
     `awaiting sign-off:` to gate (a fallback: the driver writes no stop while the sign-off pause stands); any other reason
     (an engine or settings halt, an older snapshot's wording) stays halt;
   - the sign-off pause, less stops: gate;
-  - the holds hold-git-env, hold-merge and hold-race, paired by Score.pair, priced in full (Slots running or not: they hold
-    the lane), less stops and pauses;
+  - the holds hold-git-env, hold-merge (on a run that is not --gated) and hold-race, paired by Score.pair, priced in full
+    (Slots running or not: they hold the lane), less stops and pauses;
   - the not-running remainder: the live span less running time, the lane holdings, stops, pauses and holds, labelled,
     first match, by score.py's lead-absent and never-finished gaps, then the completion suites' carve (above), then the
     release step's (ADR 0089: each `release` line's [startedAt, ts] there is other/release; window: only its part inside
@@ -106,8 +112,9 @@ keyed by the record's own values where one fits:
     the whole record, as a stop span's do, and only its part inside the live span is priced), then by the idle-slots
     markers on score.py's rule (the
     first marker in a stretch labels it from its start; a change of reason splits it), a stretch a Mac-wide hold marker
-    (ABSENT_MARKERS) labels less the absent lead's silences, which are stalls/lead-absent: hold-trickle and hold-away-cap
-    (and a hold-merge, hold-git-env or hold-race marker no hold pairs) are stalls; awaiting-hand-back is classed by the
+    (ABSENT_MARKERS) labels less the absent lead's silences, which are stalls/lead-absent: a hold-merge (on a run that
+    is not --gated), hold-git-env or hold-race marker no hold pairs is stalls; hold-trickle and hold-away-cap are
+    held-by-design (below); awaiting-hand-back is classed by the
     wait's mover; hold-heat is load; hold-quota (p36-7, the quota hold) is quota-bound; the rest are `other`; no marker at all is stalls/unexplained: a live rollout with
     nothing running and no recorded cause, the audit's first lead; an own wait a `lead-wait` records is stalls/question,
     and one never recorded still shows here.
@@ -149,6 +156,13 @@ keyed by the record's own values where one fits:
 - plan-rejected: for each plan-rejected set-aside, the time from the task's latest slot-taken at or before it to the
   set-aside: the Slot hours of a plan thrown away. needs-human is no class of its own: a question throws no work away,
   and it holds rollout hours only when nothing else can run, which is exactly when its halt or wait is stalls/question.
+- held-by-design (p69-2, ADR 0051's 2026-12-17 amendment): the Mac-wide holds that are by design, never a wait on Lachy
+  and never a fault: not-running stretches labelled hold-away-cap or hold-trickle (BY_DESIGN_MARKERS), less the absent
+  lead's silences (stalls/lead-absent, as before); and on a --gated run (above) its merge holds, paired or a hold-merge
+  marker no hold pairs, priced as stalls' hold-merge would be (hold-merge: his own run rule holds each merge). It ranks
+  apart (below), so stalls holds the waits on him (gate, question, hand-back) and the faults (dead-lead, watchdog,
+  mac-sleep, halt and the rest). A line from before p69-2 carries the six classes alone, its away-cap and Trickle
+  hours inside stalls, and the trend reads its held-by-design as 0.
 - other (unranked, never a Watch): pause, pause-drain, dependency, solo, queue-tail, hold-last-start (less the absent
   lead's silences), hold-pr, revise, completion-verify (a completion suite's run, below), release (the release step's
   calls and runs, above: a deploy waited for, never a stall), hold-surface (a surface wait,
@@ -168,12 +182,23 @@ last merge is never stalls/unexplained. Window: a suite's run and wait are price
 records are read: every record whose live span reaches the window, a stopped rollout with no line in the window included,
 a serial chain's aside.
 
-Ranking, top and streak. The ranking is by milliseconds, ties broken by TIME_LOST_CLASSES' order (a tie at the top is
-flagged); the top is the first class with hours above zero, else null; the streak is the run of consecutive `record`
-lines, ending with this row, that share its top (0 with no top).
+Ranking, top and streak. The ranking is the six classes of time lost (RANKED) by milliseconds, ties broken by
+TIME_LOST_CLASSES' order (a tie at the top is flagged), then held-by-design last whatever its hours (p69-2: it ranks
+apart); the top is the first ranked class with hours above zero, else null, so held-by-design is never the top and
+never a Watch; the streak is the run of consecutive `record` lines, ending with this row, that share its top (0 with no
+top). An audit line's rank follows the same rule.
+
+The questions (p69-2). Each question a rollout stood on, one row per (rollout, task, asked), from every stalls/question
+interval the model prices: a wait whose set-aside its mover or its still-waiting reasonClass reads as a question (task
+that set-aside's, asked its ts, answered its first mover's ts, null while it stands) and the lead's own wait (task
+null, asked its lead-wait's ts, answered the line or stop that ended it, null while it stands, its reason folded to 80
+characters). Window: a row's asked and answered are attributes read from the whole record, as a stop span's bounds
+are; its hours, from and to are only its priced part inside the live span (so a question asked before since lists only
+its hours after since, and one priced wholly outside [since, until] has no row).
 
 The block (rows()): row (the `time-lost` record line `ledger` writes: hours per class, top, byCause, rollouts (at most 8
-[slug, hours] per class), other, events, streak, month), previous and delta (against the latest earlier record line only,
+[slug, hours] per class), other, events, streak, month), ranking (above), questions (above: {rollout, task, asked,
+answered, from, to, hours, reason?}, by hours, the largest first; never on the line), previous and delta (against the latest earlier record line only,
 week against week), weeks (up to 8 of the latest record and audit lines, oldest first, this row last: {source,
 reflection, since, until, hours, top} for a record line, {..., rank, recorded, missed} for an audit line, missed per
 class found / (found + recorded)), streak, watch (the preview: class, id, rule, shape, rollouts, sighted), baseline
@@ -261,7 +286,12 @@ HALT_WAITS = (("nothing can start:", None), ("RACE undecided:", "hold-race"), ("
               ("git-env trip:", "hold-git-env"), ("git-env canary failed", "hold-git-env"),
               ("awaiting sign-off:", "gate"))
 # The idle-slots reasons a not-running stretch takes as a stall (a hold marker no hold-started pairs included).
-STALL_MARKERS = ("hold-trickle", "hold-away-cap", "hold-merge", "hold-git-env", "hold-race")
+STALL_MARKERS = ("hold-merge", "hold-git-env", "hold-race")
+# p69-2 (ADR 0051's 2026-12-17 amendment): the class of the Mac-wide holds that are by design, apart from stalls, never
+# the top and never a Watch; the idle-slots reasons it always takes, and the one it takes on a --gated run (gated_run()).
+BY_DESIGN = "held-by-design"
+BY_DESIGN_MARKERS = ("hold-trickle", "hold-away-cap")
+RANKED = tuple(c for c in RR.TIME_LOST_CLASSES if c != BY_DESIGN)
 # p57-1, the absent lead. A line that is no sign of the lead's life (reconcile-rollout.py's NOT_LIVE_KINDS, the one copy:
 # tests/reflect-ledger.test.mjs pins that this one agrees); an inferred stopped line is none either (live_times).
 NOT_LIVE_KINDS = SCORE.NIGHT_KINDS + ("suite-ended", "call-journal", "role-call")
@@ -294,7 +324,8 @@ ROW_LINES = ("ready", "hold-ended", "lane-freed")
 
 WATCH_RULE = "ADR 0051: a class that tops the Time-lost ledger two readings running"
 CLASS_WORDS = {"stalls": "stalls", "quota-bound": "usage limits", "load": "machine load",
-               "lane-bound": "the Integration lane", "rework": "Integration rework", "plan-rejected": "plan blocks"}
+               "lane-bound": "the Integration lane", "rework": "Integration rework", "plan-rejected": "plan blocks",
+               BY_DESIGN: "holds by design"}
 WEEKS = 8
 
 _B_SINCE, _B_UNTIL = "2026-08-31T14:00:00.000Z", "2026-10-21T13:00:00.000Z"
@@ -441,9 +472,11 @@ def opened_set_aside(base, j, task, b):
 
 
 def classify_wait(base, a, b, hi):
-    """(class, cause, flag or None) of a wait on set-aside tasks from a to b (ms), read from the record's base lines up to
-    hi: the wait's mover, or with none yet its latest unmoved set-aside (the module docstring's rule). A task's
-    set-aside is its latest at or before a, or the one its latest slot-freed at or before a opens (opened_set_aside())."""
+    """(class, cause, flag or None, who) of a wait on set-aside tasks from a to b (ms), read from the record's base lines
+    up to hi: the wait's mover, or with none yet its latest unmoved set-aside (the module docstring's rule). A task's
+    set-aside is its latest at or before a, or the one its latest slot-freed at or before a opens (opened_set_aside()).
+    who (p69-2, a question's row: the module docstring's "The questions") is the set-aside that decided it as (task,
+    asked, answered) in ms, answered its first mover's time (None while it stands at hi), or None when none decided it."""
     first = None
     for t, _n, d in base:
         if t <= a:
@@ -454,11 +487,11 @@ def classify_wait(base, a, b, hi):
             first = (t, d)
             break
         if d.get("kind") == "take-out" and d.get("cause") != "dependant":
-            return "stalls", "take-out", None   # p39-14: the engine took the task out, the wait's own end
+            return "stalls", "take-out", None, None   # p39-14: the engine took the task out, the wait's own end
         if d.get("kind") == "auto-close":
-            return "stalls", "auto-close", None   # p60-1: the engine closed the task, the wait's own end
+            return "stalls", "auto-close", None, None   # p60-1: the engine closed the task, the wait's own end
     if first is not None and first[1].get("start") == "revise":
-        return "other", "revise", None
+        return "other", "revise", None, None
     standing = {}  # task -> (t, reasonClass) of its latest set-aside at or before a, or the one its slot-freed opens
     #                (p57-2, stamped after a), that nothing moved by a
     latest = {}    # task -> index of its latest set-aside at or before a, or the one its slot-freed opens (p57-2)
@@ -485,8 +518,8 @@ def classify_wait(base, a, b, hi):
         task = first[1].get("task")
         i = latest.get(task)
         if i is None:
-            return "stalls", "hand-back", "no set-aside of [[%s]] at or before the wait: read as a hand-back" % task
-        moved, _mover, _mt, line = first_mover(base, i, task, hi)
+            return "stalls", "hand-back", "no set-aside of [[%s]] at or before the wait: read as a hand-back" % task, None
+        moved, _mover, mt, line = first_mover(base, i, task, hi)
         rc = base[i][2].get("reasonClass")
         cls, cause = mover_cause(moved, line, rc)
         flag = None
@@ -495,7 +528,7 @@ def classify_wait(base, a, b, hi):
         if len(mixed) > 1:
             flag = "a wait over set-asides of different reasonClasses (%s) is classed by the first moved ([[%s]], %s)" % (
                 ", ".join(mixed), task, rc)
-        return cls, cause, flag
+        return cls, cause, flag, (task, base[i][0], mt)
     unmoved = []
     for i, (t, _n, d) in enumerate(base):
         if t > b:
@@ -503,11 +536,12 @@ def classify_wait(base, a, b, hi):
         if d.get("kind") == "set-aside" and isinstance(d.get("task"), str) and first_mover(base, i, d["task"], hi)[0] is None:
             unmoved.append((t, d))
     if not unmoved:
-        return "stalls", "hand-back", "still waiting with no set-aside standing: read as a hand-back"
+        return "stalls", "hand-back", "still waiting with no set-aside standing: read as a hand-back", None
     t, d = unmoved[-1]
     rc = d.get("reasonClass")
     cls, cause = STILL_WAITING.get(rc, ("stalls", "hand-back"))
-    return cls, cause, "still waiting: [[%s]]'s %s set-aside at %s has no mover yet" % (d.get("task"), rc, fmt(t))
+    return cls, cause, "still waiting: [[%s]]'s %s set-aside at %s has no mover yet" % (d.get("task"), rc, fmt(t)), \
+        (d.get("task"), t, None)
 
 
 def halt_cause(reason):
@@ -660,12 +694,12 @@ def not_live(lines, hi):
 
 
 def own_waits(lines, hi):
-    """p57-4: the lead's own waits its `lead-wait` lines record, [(a, b, reason)] in start order, over the whole record
-    and to hi (the module docstring's rule). Each lead-wait whose reason is non-empty and no engine wait opens one at its
-    ts (RR.engine_wait is read again here, though the hook writes no engine wait, so a line written before a prefix
-    joined WAIT_REASONS re-reads right); a later line of the same reason while it stands is the same wait. It ends at
-    the first later lead-wait of another reason or none (the closing form), RR.LEAD_WAIT_ENDS line, or stop span start
-    at or after it (stop_spans), else at hi."""
+    """p57-4: the lead's own waits its `lead-wait` lines record, [(a, b, reason, ended)] in start order, over the whole
+    record and to hi (the module docstring's rule). Each lead-wait whose reason is non-empty and no engine wait opens one
+    at its ts (RR.engine_wait is read again here, though the hook writes no engine wait, so a line written before a
+    prefix joined WAIT_REASONS re-reads right); a later line of the same reason while it stands is the same wait. It
+    ends at the first later lead-wait of another reason or none (the closing form), RR.LEAD_WAIT_ENDS line, or stop span
+    start at or after it (stop_spans), else at hi, where `ended` is False (p69-2: a question still standing)."""
     starts = [x["start"] for x in stop_spans(lines, hi)]
     out = []
     for i, (t, _n, d) in enumerate(lines):
@@ -674,18 +708,37 @@ def own_waits(lines, hi):
         reason = d["reason"].strip() if isinstance(d.get("reason"), str) else ""
         if not reason or RR.engine_wait(reason) or (out and out[-1][2] == reason and out[-1][0] <= t < out[-1][1]):
             continue
-        end = hi
+        end, ended = hi, False
         for t2, _n2, d2 in lines[i + 1:]:
             kind = d2.get("kind")
             r2 = d2.get("reason")
             other = kind == "lead-wait" and (r2.strip() if isinstance(r2, str) else "") != reason
             if kind in RR.LEAD_WAIT_ENDS or other:
-                end = t2
+                end, ended = t2, True
                 break
-        end = min([end] + [x for x in starts if x >= t])
+        cut = [x for x in starts if x >= t and x < end]
+        if cut:
+            end, ended = min(cut), True
         if end > t:
-            out.append((t, end, reason))
+            out.append((t, end, reason, ended))
     return out
+
+
+def gated_run(lines):
+    """p69-2: whether a record reads as a `--gated` run's, from the whole record (an attribute of the rollout, never a
+    row): a `hand-over` line says `gated: true`, or it holds a merge hold and every `merged` line's task had a merge hold
+    opened at or before it (a --gated run holds every merge; a merge with no hold before it is a run that is not)."""
+    held, merged_bare, any_hold = set(), False, False
+    for _t, _n, d in lines:
+        kind = d.get("kind")
+        if kind == "hand-over" and d.get("gated") is True:
+            return True
+        if kind == "hold-started" and d.get("hold") == "merge":
+            held.add(d.get("task"))
+            any_hold = True
+        elif kind == "merged" and d.get("task") not in held:
+            merged_bare = True
+    return any_hold and not merged_bare
 
 
 # ---- one rollout ---------------------------------------------------------------------------------------------------
@@ -696,6 +749,19 @@ class Measure:
     def __init__(self, slug):
         self.slug = slug
         self.iv, self.events, self.flags, self.leads = {}, {}, [], []
+        self.questions = {}   # p69-2: (task, asked) -> {task, asked, answered, reason?, iv}
+
+    def question(self, who, iv, reason=None):
+        """p69-2: a question's priced stalls/question part `iv`, keyed by its task and when it was asked (who is
+        classify_wait()'s (task, asked, answered), or the lead's own wait's)."""
+        iv = [(a, b) for a, b in iv if b > a]
+        if not iv or who is None:
+            return
+        task, asked, answered = who
+        q = self.questions.setdefault((task, asked), {"task": task, "asked": asked, "answered": answered, "iv": []})
+        if reason:
+            q["reason"] = reason
+        q["iv"].extend(iv)
 
     def add(self, cls, cause, iv):
         iv = [(a, b) for a, b in iv if b > a]
@@ -786,9 +852,11 @@ def measure(slug, lines, since, until, is_live):
             cause = halt_cause(s["reason"])
             cls = "stalls"
             if cause is None:
-                cls, cause, flag = classify_wait(base, s["start"], s["end"], hi)
+                cls, cause, flag, who = classify_wait(base, s["start"], s["end"], hi)
                 if flag:
                     m.flag("the halt at %s: %s" % (fmt(s["start"]), flag))
+                if (cls, cause) == ("stalls", "question"):
+                    m.question(who, iv)
             elif cause == "halt" and s["reason"]:
                 m.flag("a halt at %s whose reason no HALT_WAITS prefix matches (%s): halt" % (fmt(s["start"]),
                                                                                             fold(s["reason"], 80)))
@@ -800,13 +868,14 @@ def measure(slug, lines, since, until, is_live):
         m.add(cls, cause, iv)
         taken += iv
     taken = union(taken)
-    # 2. the sign-off pause; 3. the holds
+    # 2. the sign-off pause; 3. the holds (p69-2: a --gated run's merge holds are by design)
     gate = subtract(signoff, taken)
     m.add("stalls", "gate", gate)
     taken = union(taken + gate)
+    gated = gated_run(lines)
     for hold in ("git-env", "merge", "race"):
         iv = subtract(clean([(h["start"], h["end"]) for h in sc.holds if h["hold"] == hold]), taken)
-        m.add("stalls", "hold-" + hold, iv)
+        m.add(BY_DESIGN if hold == "merge" and gated else "stalls", "hold-" + hold, iv)
         taken = union(taken + iv)
     # the suites: rework, then load
     suites = pair_suites(lines)
@@ -879,10 +948,11 @@ def measure(slug, lines, since, until, is_live):
             rest = subtract(rest, run)
     # p57-4: the lead's own waits a lead-wait records, over the whole record: their part of the remainder is
     # stalls/question, flagged with the reason, before any marker labels it
-    for a, b, reason in own_waits(lines, hi):
+    for a, b, reason, ended in own_waits(lines, hi):
         iv = intersect(rest, [(a, b)])
         if iv:
             m.add("stalls", "question", iv)
+            m.question((None, a, b if ended else None), iv, fold(reason, 80))
             m.flag("the lead's own wait at %s (%s): stalls/question" % (fmt(a), fold(reason, 80)))
             rest = subtract(rest, iv)
     markers = sorted(sc.markers, key=lambda x: x[0])
@@ -899,17 +969,21 @@ def measure(slug, lines, since, until, is_live):
             mark(reason, x, y)
 
     def mark(reason, a, b):
-        if reason in STALL_MARKERS:
+        if reason in BY_DESIGN_MARKERS or (reason == "hold-merge" and gated):
+            m.add(BY_DESIGN, reason, [(a, b)])
+        elif reason in STALL_MARKERS:
             m.add("stalls", reason, [(a, b)])
         elif reason == "hold-heat":
             m.add("load", "hold-heat", [(a, b)])
         elif reason == "hold-quota":
             m.add("quota-bound", "hold-quota", [(a, b)])
         elif reason == "awaiting-hand-back":
-            cls, cause, flag = classify_wait(base, a, b, hi)
+            cls, cause, flag, who = classify_wait(base, a, b, hi)
             if flag:
                 m.flag("the wait at %s: %s" % (fmt(a), flag))
             m.add(cls, cause, [(a, b)])
+            if (cls, cause) == ("stalls", "question"):
+                m.question(who, [(a, b)])
         elif reason in OTHER:
             m.add("other", reason, [(a, b)])
         else:
@@ -1063,8 +1137,16 @@ def rows(records, ledger_lines, since, until, live, rid, intervals=False, serial
     ms = {c: 0 for c in CLASSES}
     by = {c: {} for c in CLASSES}
     other, events, contrib, flags = {}, {}, {c: [] for c in CLASSES}, []
-    known, leads = [], []
+    known, leads, questions = [], [], []
     for slug, m in per.items():
+        for q in m.questions.values():
+            iv = union(q["iv"])
+            item = {"rollout": slug, "task": q["task"], "asked": fmt(q["asked"]),
+                    "answered": fmt(q["answered"]) if q["answered"] is not None else None,
+                    "from": fmt(iv[0][0]), "to": fmt(iv[-1][1]), "hours": hours(total(iv))}
+            if q.get("reason"):
+                item["reason"] = q["reason"]
+            questions.append(item)
         for cls in CLASSES:
             civ = union([x for (c, _k), iv in m.iv.items() if c == cls for x in iv])
             if civ:
@@ -1084,7 +1166,8 @@ def rows(records, ledger_lines, since, until, live, rid, intervals=False, serial
             events[k] = events.get(k, 0) + n
         flags.extend(m.flags)
         leads.extend(m.leads)
-    order = sorted(CLASSES, key=lambda c: (-ms[c], CLASSES.index(c)))
+    # p69-2: the held-by-design class ranks apart, after every class of time lost: never the top, never a Watch
+    order = sorted(RANKED, key=lambda c: (-ms[c], CLASSES.index(c))) + [BY_DESIGN]
     top = order[0] if ms[order[0]] > 0 else None
     if top is not None and ms[order[1]] == ms[top]:
         flags.append("a tie at the top (%s and %s, %s h each): the class order decides" % (top, order[1], hours(ms[top])))
@@ -1108,6 +1191,7 @@ def rows(records, ledger_lines, since, until, live, rid, intervals=False, serial
                        "shape": watch_shape(top) if top else None,
                        "rollouts": sorted(s for s, _n in ranked[top][:MAX_WATCH_ROLLOUTS]) if top else [],
                        "sighted": sighted(top, prev, ledger_lines)},
+             "questions": sorted(questions, key=lambda x: (-x["hours"], x["rollout"], x["asked"], str(x["task"]))),
              "baseline": BASELINE, "flags": flags}
     if intervals:
         block["intervals"] = sorted(known, key=lambda x: (x["rollout"], x["from"], x["class"], x["cause"]))
@@ -1244,7 +1328,7 @@ def audit_line(doc, audit, rid, known):
         out_gaps.append({"what": what, "evidence": evidence})
     found = audit_hours(entries)
     recorded = {c: (audit.get("recorded") or {}).get(c, 0) for c in CLASSES}
-    rank = sorted(CLASSES, key=lambda c: (-(found[c] + int(round(recorded[c] * HOUR))), CLASSES.index(c)))
+    rank = sorted(RANKED, key=lambda c: (-(found[c] + int(round(recorded[c] * HOUR))), CLASSES.index(c))) + [BY_DESIGN]
     line = {"id": "tl-audit-%s" % rid[2:], "source": "audit", "reflection": rid, "since": audit["since"],
             "until": audit["until"], "month": audit["month"], "hours": {c: hours(found[c]) for c in CLASSES},
             "recorded": recorded, "rank": rank, "audit": {"sources": sources, "entries": entries, "gaps": out_gaps}}
