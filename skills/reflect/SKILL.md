@@ -1018,8 +1018,44 @@ verdict and held reason, and each `Lachy decides` hold named to him), the carrie
 ## Deciding the decision task
 
 `/thread:reflect --decide [[<slug>]]`, with Lachy, at Chorus's Reflection Routine (its Thread ask's *Decide it now*),
-or by hand; never during a run. Read every `## Reflection <id>` section and `## Still open`. Put each item to him one
-question at a time, saying what it is, what a yes changes and why. For each item:
+or by hand; never during a run. Read every `## Reflection <id>` section and `## Still open`. The items reach him on
+one `choice` Board (`show_board`), prepared whole before the first card, so he answers them all in one Send with no
+thinking between cards: things that do not depend on each other come as one prepared run (2026-11-25, the event-scanner
+sitting grill), anything that asks him to act on many things is a Board (2026-12-04), and a ruling he has made is never
+put to him again (2026-11-29), all in `~/.agents/knowledge/how-lachy-decides.md`. Each question on it is his, framed by
+`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3 and § 4. Prepare it in this order:
+
+1. **Check each item first**, against the vault and the record: has a task built what it names since the reading (a
+   done task under `Work/Tasks/` that lands its rule), and has he answered the same rule before (an earlier
+   `watch-raised` line in `reflections.jsonl`, or a grill task that cites the Watch id or the same rule)? Such an item
+   is decided for him: it gets no card of its own. An item a `raised` line already answered at an earlier sitting of
+   this task gets no card at all: that line is its answer.
+2. **Read each trade afresh**: steps 1–4 of the item's by-hand Reflection (they apply nothing: tune.py runs only at
+   step 7) show whether the score still proposes the item's key and rule, so a yes on the Board cannot come back moot.
+   One it no longer proposes gets no card of its own: it goes on the Decided for you card as moot.
+3. **Lay out the cards**, kind `choice`, never `review`: a card he skips stays open, never going ahead as proposed.
+   Every card says what its item is in plain words, never a bare Watch id, knob id or slug (a decision card that
+   reached him as a bare slug and two options at the sitting of 2026-12-10 was a Misstep: "I need more information
+   about what's going on here"), and carries a why row: what the item cost and what a yes changes.
+   - **Decided for you**: one card holding every item step 1 found and every trade step 2 found moot, a tick each that
+     arrives ticked (`chosen: true`), the tick saying what built it (the task), when he ruled (the line's date, the
+     grill task) or that the fresh score no longer proposes it, and the card's why row saying a kept tick closes the
+     item with no new grill. An untick leaves its item open: it gets its own card on a second Board after his Send.
+   - **A rule item or a Watch to confirm**: one card each, the rule it would amend and the pattern behind it, and the
+     recommended option first, marked, with its why.
+   - **Trades on one key**: one card, its why row what the trade buys and what it risks, a tick per repo whose fresh
+     score still proposes it, each arriving ticked, and a yes and a no, the recommended first; a yes applies the trade
+     in each repo still ticked, and a repo he unticks is a no for that repo.
+   - **A Monthly audit's gaps**: one card, a tick per gap, each arriving ticked; a yes files one task for every gap
+     still ticked, as November's did, and a gap he unticks is a no for that gap.
+   - **A Fable ceiling**: one card each, its role, `from` and `to` and its held reason, in the task's order.
+
+Only his Send answers an item: a skipped card decides nothing, and its items stay open (*Not now* below).
+`reflect.py raised` writes one line per Watch id, and that one line ends the Watch's cycle: an item two readings list
+(under an earlier `## Reflection` section and again under a newer one, or on a `## Still open` line that names the
+newer Reflection) is answered once, with the newer Reflection's id. A second `raised` for it with another Reflection or
+answer is refused (`Watch <id> was closed by Reflection <rid> (<via>)`); the same one prints `exists <id>`. Then, for
+each item:
 
 ```
 python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py raised --watch <id> --reflection <the section's id> [--confirmed | --declined]
@@ -1032,6 +1068,11 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py raised --watch <
   closes the Watch's cycle, so the pattern is proposed again only when two later rollouts show it afresh, never next
   week from the same evidence. A circling Watch's items, once decided, are never listed again: it returns only when
   two later readings find fresh items.
+- **A kept tick on the Decided for you card**: the same with `--declined`, since his answer is no new grill. An item
+  already built returns only when two later rollouts (a ledger or circling Watch: two later readings) show it afresh.
+  A trade, gap or ceiling step 1 found needs nothing run: its kept tick is a no, and its line is the record once the
+  task is done. A trade step 2 found moot is answered moot by its kept tick: record it with the `moot` command below,
+  its why `the fresh score no longer proposes it`, so the next weekly reading that holds the trade offers it again.
 - **A yes to a trade** (a `- trade` item): run `/thread:reflect [[<rollout>]]`, the item's by-hand Reflection (steps
   1–8). At step 6 his yes is the score's proposal with the item's key and rule, and step 7's `--pick` applies it;
   tune.py's line is the record.
@@ -1041,9 +1082,9 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py raised --watch <
   moved, or at the same one.
 - **A no to a trade**: nothing to run. Its `- trade` line is the record once the task is done, and `decide` never
   offers that trade at that `from` again.
-- **A yes to a gap** (a `- gap` item from a Monthly audit): file a task (task-writer § 4) that makes the Run record
-  carry what the gap names, citing ADR 0051 d4 (the record carries what the ledger needs), so the weekly reading needs
-  the audit less each month.
+- **A yes to a gap** (a `- gap` item from a Monthly audit): file one task (task-writer § 4) for every gap ticked on
+  its card, that makes the Run record carry what each gap names, citing ADR 0051 d4 (the record carries what the
+  ledger needs), so the weekly reading needs the audit less each month.
 - **A no to a gap**: nothing to run. Its `- gap` line is the record once the task is done.
 - **A yes to a Fable ceiling** (a `- ceiling` item, whatever its held reason, a ready one an older task lists
   included): run tune.py `--ceiling-yes` with the item's role, `from`, `to` and kid, and the task's slug (below). It
