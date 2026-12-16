@@ -413,8 +413,10 @@ queue's tasks, a carried or joined row's aside) and from its scheduling; `circli
 while no rollout held it, each with its `heldBy`; a `scope: hands-on` sitting of his is left out), `needsYou` (such an item an
 unsigned gate holds, each with its gates: a needs-you row, never circling), `dispatch` (such an item never queued, its
 note carrying no `rollout:` or `pr:`: never circling; the `attention` line carries it, and the Backlog orient's sweep
-marks its row for the orient to batch), `W2` (a rollout open 48 hours with nothing merged) and `readings` (the
-reading Sessions it left out: a Session that runs the reading's own scripts is never a touch); `watches`, each circling
+marks its row for the orient to batch), `W2` (a rollout open 48 hours with nothing merged), `readings` (the
+reading Sessions it left out: a Session that runs the reading's own scripts is never a touch) and `estatePasses` (the
+estate pass's Sessions it left out: a `/thread:orient-all` Session names every note it grades, so it is never a touch
+either); `watches`, each circling
 rule's Watch as step 13b would write it (`fresh`, and `held`, the items a closed cycle named); and `trend`.
 
 Its `arms` block is the **arms** reading (ADR 0079 d9; `skills/reflect/scripts/arms.py`'s header holds every rule), each
@@ -1277,6 +1279,9 @@ keeps the task open.
 - A Session that runs the reading (its span verb, a verb on its span file, or a score) is never a touch, even where it
   also worked on an item, so a by-hand test of those verbs hides that Session's touches; and a reading run through a
   shell variable is not recognised, so it keeps its own.
+- A Session that runs the estate pass (`/thread:orient-all`, or any `estate-dispatch.py` verb) is never a touch, even
+  where it also worked on an item by hand; a `/thread:schedule` Pre-flight or an orient `record`, which run
+  `estate-dispatch.py` too, hides its Session's touches the same way. A Session the pass opens to work one item counts.
 - A rollout note with no record is judged by its status now, so one closed after until is never W2's for that week.
 - The ask behind a wait to start is known only to the day: a `captured:` date.
 - A decided circling item never returns on its rule, and a later cycle's first reading leaves the week quiet.
