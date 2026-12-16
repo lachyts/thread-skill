@@ -26,7 +26,8 @@
 // counts toward `quiet`; § What the record cannot show names what it cannot read, the reading's own Sessions among them;
 // and the word "loop" stays out of it (reflection-loops.md's word); the decision task goes to Chorus's Reflection
 // Routine (w20, ADR 0037 d5 as amended 2026-11-03): step 15 writes it with no `scheduled:` date and puts no line on a day
-// page, § Deciding asks one question at a time, and task-writer § 3b names no writer outside defer; the Note overlaps
+// page, § Deciding puts the items on one prepared `choice` Board, each checked first (p68-3), and task-writer § 3b names
+// no writer outside defer; the Note overlaps
 // (w21, ADR 0067 d6): step 11 reads `noteOverlaps` as reported, never traced, a null block as unread, and step 17
 // reports them; and the decision task stays out of schedule § 1, the reshuffle's R1 and orient § 7's serial rollout,
 // listed by orient § 2 (the `weekly` rule).
@@ -279,10 +280,15 @@ const ATT_CANNOT = ['reads the question tool\'s questions alone', 'The Owner is 
   'A rollout note with no record is judged by its status now', 'A decided circling item never returns on its rule']
 const ATT_PARA = '**The attention ledger** (`span.json`\'s `attention`).'
 // The decision task goes to the Reflection Routine (w20): step 15 writes it unscheduled and puts no line on a day page,
-// § Deciding asks one question at a time, and task-writer § 3b names no decision task.
+// § Deciding puts the items on one `choice` Board prepared before the first card, each item checked against what is built
+// and what he has ruled, a skipped card deciding nothing and a Watch listed twice answered once (p68-3), and task-writer
+// § 3b names no decision task.
 const ROUTINE_S15 = ['written with no `scheduled:` date', 'Reflection Routine']
 const ROUTINE_S15_GONE = 'Put its line on its `scheduled:` day\'s page'
-const ROUTINE_DEC = 'one question at a time'
+const ROUTINE_DEC = ['one `choice` Board (`show_board`), prepared whole before the first card', '**Check each item first**',
+  'kind `choice`, never `review`: a card he skips stays open', 'a skipped card decides nothing',
+  'answered once, with the newer section\'s id', '**A kept tick on the Decided for you card**: the same with `--declined`',
+  '_shared/asking.md` § 3']
 // The Note overlaps (ADR 0067 d6, w21): step 11 reads `noteOverlaps` as reported, never traced, names `none`, reads a null
 // block as unread and names the two-weeks-running trigger; step 17 reports it.
 const NOTE_S11 = ['**Note overlaps.** Read `span.json`\'s `noteOverlaps` (ADR 0067 d6) as reported, never traced',
@@ -355,7 +361,7 @@ function weeklyFails(files) {
     !ATT_S15.every((n) => s15.includes(n)) || !ATT_S16.every((n) => collapse(sectionOf(s, /^### 16\. /)).includes(n)) ||
     !ATT_CANNOT.every((n) => cannot.includes(n)) || !para || /\bloops?\b/i.test(para) || /\bloops?\b/i.test(s13b) ||
     attLines.length !== 1 || !attLines[0].startsWith(PY)) out.push('w19')
-  if (!ROUTINE_S15.every((n) => s15.includes(n)) || s15.includes(ROUTINE_S15_GONE) || !dec.includes(ROUTINE_DEC) ||
+  if (!ROUTINE_S15.every((n) => s15.includes(n)) || s15.includes(ROUTINE_S15_GONE) || !ROUTINE_DEC.every((n) => dec.includes(n)) ||
     /decision task/.test(collapse(sectionOf(files.taskWriter, /^## 3b\. /)))) out.push('w20')
   if (!NOTE_S11.every((n) => s11.includes(n)) || !collapse(sectionOf(s, /^### 17\. /)).includes(NOTE_S17)) out.push('w21')
   return out
@@ -784,10 +790,10 @@ const inSection = (key, re, needle, to) => {
   return real[key].replace(sec, sec.replace(loose(needle), to))
 }
 
-test('control: step 15 scheduling the decision task or putting it on a day page, § Deciding without one question at a time, or task-writer § 3b naming it, fails weekly (w20)', () => {
+test('control: step 15 scheduling the decision task or putting it on a day page, § Deciding without its one Board\'s shape, or task-writer § 3b naming it, fails weekly (w20)', () => {
   for (const n of ROUTINE_S15) weekly(`skill:${n}`, inSection('skill', /^### 15\. /, n, 'x'), 'w20')
   weekly('skill:day-page', inSection('skill', /^### 15\. /, 'Put no line on any day page.', `${ROUTINE_S15_GONE} by task-writer § 3b.`), 'w20')
-  weekly('skill:one-at-a-time', inSection('skill', /^## Deciding the decision task$/, ROUTINE_DEC, 'all at once'), 'w20')
+  for (const n of ROUTINE_DEC) weekly(`skill:dec:${n}`, inSection('skill', /^## Deciding the decision task$/, n, 'x'), 'w20')
   weekly('taskWriter:3b', inSection('taskWriter', /^## 3b\. /, 'Re-deferring moves the line', 'Re-deferring or rescheduling the decision task moves the line'), 'w20')
 })
 
