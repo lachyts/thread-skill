@@ -86,7 +86,7 @@
 #           mark (WL18)
 #   LH4     a Lead hand-over (p55-5, ADR 0085 d5): the state line `handing over since`, its Project root kept (the
 #           `leads` row and the needs-you item are skills/execute/tests/reconcile-rollout-hand-over-leads.test.sh's)
-#   NY1-NY16 `needs-you` (p48-1): every open needs-you item as one list: each gate kind verbatim, a spend gate the
+#   NY1-NY17 `needs-you` (p48-1): every open needs-you item as one list: each gate kind verbatim, a spend gate the
 #           standing approval signs never listed (its limit and month line read as approve-gates --standing reads them),
 #           a gate-pending task with no gate listed as one item (fail closed), a set-aside only a person moves on (a
 #           parallel one's Human fix, a chain's every one, a Leg preflight's as a sign-in), a hold_until or merge hold
@@ -100,7 +100,10 @@
 #           (run verbatim), dropping out once dismissed or restored; the owner, since and why of the stops
 #           tests/needs-you-owner.test.sh's vault holds none of (p71-3): a hold_until (NY7), each left-out reading
 #           (NY9) and a Felt check to try again (NY14); NY16 a serial set-aside's since from its Leg log line, and its
-#           block stamp, with one WARN, when leg.py will not load
+#           block stamp, with one WARN, when leg.py will not load; NY17 (p67-2) a row a hands-on step holds and its
+#           dependants, his the day the line is written, their stop cards (Done on the row's own, a fold, another
+#           project's dependant's card), freed once a done bullet names the step (stop-cards' and stops' freed[]), and
+#           the exit and the text rule
 #   W1-W3   one walk of the vault per check process (p41-2): a resume, a serial and a parallel check each walk the
 #           tasks dir once with the CLI's verdict; _scan over the shared walk keeps its read, and off it walks afresh
 #   J1-J10  this project's running rollout is joined (ADR 0078 d6): the check's `join`, the verb's rows, File-sets,
@@ -3824,6 +3827,85 @@ print(len(h) == len(c) and all({k: v for k, v in a.items() if k != "since"} == {
 ok "$(printf '%s\n' "$err" | grep -c '^WARN: ')" 1 "NY16: … with one WARN on stderr"
 has "$err" "WARN: leg.py will not load (" "NY16: … saying leg.py will not load"
 rm -rf "${S:?}/plug"
+
+# NY17 (p67-2, ADR 0034's 2026-12-16 amendment): a row a hands-on step holds is listed the day its line is written,
+# his, with what waits on it; his Done is its own card's (stop-cards), a dependant's card offers no schedule, and once a
+# done bullet names the step the row is freed: the system's, counted in clearing, in stop-cards' and stops' freed[],
+# never a card or a stop. Bound to the step by text: an old or same-day bullet for another step clears nothing.
+scen ny17
+SFR='; say when it is done, and it is scheduled again with what waits on it'
+STEP_LINE="h2: hands-on step: create the account$SFR"
+SDEP() { printf "%s: depends on [[h2]], left out: do [[h2]]'s hands-on step, then /thread:orient --steer" "$1"; }
+SA="do it, then say Done on its card at the project's next /thread:orient"
+SRA="do [[h2]]'s hands-on step, then say Done on its card at its project's next /thread:orient"
+mkt h2.md - open 'projects: ["[[A]]"]'; lo h2.md '## Left out at schedule' "- 2026-11-20 $STEP_LINE"
+mkt h4.md - open 'projects: ["[[A]]"]'; lo h4.md '## Left out at schedule' "- 2026-11-20 $(SDEP h4)"
+ny
+ok "$(rows)" "hands-on|left-out|None|h2|$STEP_LINE|$SA
+hands-on|left-out|None|h4|2026-11-20 $(SDEP h4)|$SRA" "NY17: the row and its dependant are listed the day the line is written"
+ok "$(osw)" "h2|his|2026-11-20|H2 waits for a step only your hands can do. Also waiting on it: h4.
+h4|his|2026-11-20|H4 was left out of its chain: h2 comes first and waits for a step only your hands can do." \
+  "NY17: … both his, since the line's date, the row's why naming what waits on it"
+ok "$(nyj 'd["items"][0]["detail"]')" "step: create the account
+waiting on it: [[h4]]" "NY17: … its detail the step and what waits on it"
+sc() { HOME="$EH" THREAD_ORIENT_SEEN_FILE="$S/seen.json" python3 "$CHECK" stop-cards --tasks-dir "$T" --now 2026-11-22T09:00:00Z \
+  --gh-bin "$S/bin/gh" "$@" > "$S.out" 2> "$S.err"; rc=$?; out=$(cat "$S.out"); err=$(cat "$S.err"); }
+sc --project A
+ok "$rc|$(nyj '[c["stop"]["task"] for c in d["cards"]]')" "0|['h2']" "NY17: stop-cards --project A gives h2's card alone: h4 folds into it"
+ok "$(nyj '[(o["label"], o["land"]) for o in d["cards"][0]["options"]], d["cards"][0]["skip"], d["cards"][0]["recommended"]')" \
+  "([('Not yet', 'none'), ('Done', 'step-done'), ('In my words', 'reshuffle')], 'Not yet', None)" \
+  "NY17: … Not yet, Done (landing step-done) and In my words; no recommendation, so a skip is Not yet"
+ok "$(nyj '[(r["label"], r["text"]) for r in d["cards"][0]["rows"] if r["label"] in ("Your step", "Waiting on it")]')" \
+  "[('Your step', 'create the account'), ('Waiting on it', 'h4')]" "NY17: … its rows name the step and what waits on it"
+ok "$(nyj 'd["cards"][0]["stop"]["dependants"]')" "[{'slug': 'h4', 'state': 'left out', 'owner': 'his'}]" \
+  "NY17: … and stop.dependants carries h4 for the Done's land"
+# Another project's dependant: its own card offers no schedule and no Done; with both projects named it folds.
+mkt h4b.md - open 'projects: ["[[B]]"]'; lo h4b.md '## Left out at schedule' "- 2026-11-20 $(SDEP h4b)"
+sc --project B
+ok "$(nyj '[c["stop"]["task"] for c in d["cards"]], [o["label"] for o in d["cards"][0]["options"]], d["cards"][0]["skip"]')" \
+  "(['h4b'], ['Not yet', 'In my words'], 'Not yet')" "NY17: another project's dependant gets a card with no Schedule it and no Done"
+ok "$(nyj '[r["text"] for r in d["cards"][0]["rows"] if r["label"] == "Waits on"], d["cards"][0]["options"][0]["description"]')" \
+  "(['h2 (A)'], \"It stays out until [[h2]]'s step is done; that task's own card takes your Done.\")" \
+  "NY17: … its Waits on row names the row and its project"
+sc --project A --project B
+ok "$(nyj '[c["stop"]["task"] for c in d["cards"]], [x["slug"] for x in d["cards"][0]["stop"]["dependants"]]')" \
+  "(['h2'], ['h4', 'h4b'])" "NY17: … with both projects named, it folds into h2's card"
+# The text rule: a bullet for another step, an old one or one dated the same day, clears nothing.
+lo h2.md '## Hands-on steps done' '- plug in the headset (done 2026-11-20, his word)'
+ny
+ok "$(nyj '[(i["task"], i["owner"], i["act"]) for i in d["items"] if i["task"] == "h2"]')" "[('h2', 'his', \"$SA\")]" \
+  "NY17: a same-day bullet that names another step keeps h2 held"
+printf -- '- create the account; it took ten minutes (done 2026-11-21, his word)\n' >> "$T/h2.md"
+ny
+FD="the project's next default or Steer-only /thread:orient schedules it without asking about the step again (its § 6, an orient-all child orient included; schedule's Pre-flight still asks any decision its grade names)"
+ok "$(rows)" "hands-on|left-out|None|h2|2026-11-20 $STEP_LINE|$FD
+hands-on|left-out|None|h4|2026-11-20 $(SDEP h4)|$FD
+hands-on|left-out|None|h4b|2026-11-20 $(SDEP h4b)|$FD" "NY17: once a done bullet (his Note after it) names the step, the row and its dependants are freed"
+ok "$(osw)" "h2|system|2026-11-20|H2 was left out for a hands-on step that is now done; your project's next orient schedules it without asking about the step again.
+h4|system|2026-11-20|H4 was left out for a hands-on step that is now done; your project's next orient schedules it without asking about the step again.
+h4b|system|2026-11-20|H4b was left out for a hands-on step that is now done; your project's next orient schedules it without asking about the step again." \
+  "NY17: … the system's, its why naming what clears it"
+ok "$(nyj 'd["his"], d["clearing"], d["count"], any("with no question" in i["act"] + i["why"] for i in d["items"])')" \
+  "(0, 3, 3, False)" "NY17: … counted in clearing (his + clearing == count), and never promised with no question"
+sc --project A
+ok "$(nyj 'd["cards"], d["freed"]')" "([], [{'task': 'h2', 'project': 'A'}, {'task': 'h4', 'project': 'A'}])" \
+  "NY17: … stop-cards gives no card, and its freed[] names the project's freed rows"
+HOME="$EH" python3 "$CHECK" stops --tasks-dir "$T" --now 2026-11-22T09:00:00Z --gh-bin "$S/bin/gh" > "$S.out" 2> "$S.err"; out=$(cat "$S.out")
+ok "$(nyj '[x["task"] for x in d["freed"]], [x["home"] for x in d["freed"]], d["stops"], d["due"]')" \
+  "(['h2', 'h4', 'h4b'], ['h2', 'h4', 'h4b'], [], 0)" "NY17: … stops lists them in freed[], never in stops[] or due"
+# The exit: § 6 took the step entries off (the done bullet kept), so nothing is listed; a gate line written later reads
+# the gate's state, never freed.
+mkt h4.md - open 'projects: ["[[A]]"]'; mkt h4b.md - open 'projects: ["[[B]]"]'
+mkt h2.md - open 'projects: ["[[A]]"]'; lo h2.md '## Hands-on steps done' '- create the account (done 2026-11-21, his word)'
+ny
+ok "$(nyj 'd["count"]')" 0 "NY17: with the step entries taken off and the done bullet kept, neither is listed"
+NG17='irreversible: publish the page live'
+lo h2.md '## Left out at schedule' "- 2026-11-20 $STEP_LINE
+- 2026-11-22 h2: unsigned gate: $NG17; /thread:schedule --tasks h2 asks you to approve it, and chains it once approved"
+ny
+ok "$(nyj '[(i["kind"], i["why"]) for i in d["items"]]')" \
+  "[('irreversible', 'H2 was left out of its chain and waits for a sign-off its gate does not name as a payment, a sign-in change or stored user data.')]" \
+  "NY17: a fresh gate line after the freed step line reads the gate's state, not freed"
 
 # ── LH4 (p55-5, ADR 0085 d5): a Lead hand-over's state line and the Project root it keeps. The state goes through the
 # engine's own writers: next at a planted count of 2 drains and stamps paused:. (`waiting`'s `leads` row and

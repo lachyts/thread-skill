@@ -63,7 +63,8 @@ nothing written): an unknown verb or flag, a scan, rank or plan that is not JSON
 --at or an --at earlier than a live stamp, every record
 refusal, every `drop --task` refusal, an empty decided-for-you --tasks, a grade line whose field
 run_record refuses (a task whose name has no key is skipped, never refused), and preflight's own refusals (an empty
---tasks; a --kept, --decided or --dep slug outside --tasks; a --dep not given as A=B); 3 when the vault, PyYAML or a
+--tasks; a --kept, --decided or --dep slug outside --tasks; a --dep not given as A=B; a --hands-on with no `=`, an empty
+step, a step holding `|` or `;`, a slug outside --tasks, or a --kept slug); 3 when the vault, PyYAML or a
 sibling script is missing.
 
 Big projects (ADR 0061; CONTEXT.md **Big project**). estate-scan.py's project rows carry ownSession {own, by, repo,
@@ -435,13 +436,17 @@ rank-stamp --rank R --plan P [--wrote NOTE]... [--at ISO] [--vault V] [--dry-run
   why} | null, notReached[], dryRun}, each note vault-relative. Exit 1 when `failed` is set (orient-all § 7 runs the
   line once more; a second exit 1 is § 8's caveat); --dry-run writes nothing.
 
-preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided SLUG]... [--dep A=B]... [--ask-gates]:
+preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided SLUG]... [--dep A=B]... [--ask-gates]
+          [--hands-on SLUG=STEP]...:
   schedule § 1.5's split of its candidates (ADR 0047). It reads the two files and, for each One call or Grill named
   --decided, its task note (the scan's `vault` joined to its row's `note`), and with --ask-gates the note of each
   candidate a gate is read for (below). Schedule § 1.5 passes --ask-gates; an orient-all fork, its sign-in pass and
-  the chain pass none, and without it the output is today's, byte for byte. --tasks is every candidate, deduplicated
-  by ER.slug_key in first-seen order (a scan task is shown by its scan slug); --kept, --decided and --dep (each
-  repeatable, --kept and --decided also comma-joined) must name candidates. Each candidate, in order:
+  the chain pass none, and without it the output is today's, byte for byte. Schedule § 1.5 passes --hands-on for
+  each step its **A hands-on step** paragraph holds (p67-2), repeatable and never comma-split, each step joined with
+  ` | ` into the out row's reason; without --hands-on the output is today's, byte for byte. --tasks is every
+  candidate, deduplicated by ER.slug_key in first-seen order (a scan task is shown by its scan slug); --kept,
+  --decided and --dep (each repeatable, --kept and --decided also comma-joined) must name candidates. Each candidate,
+  in order:
   - kept (a carried task that has started): in, `kept`, never graded or asked;
   - graded Ready (the rank's tasks[]): in, `ready`;
   - One call or Grill: in as `decided` when named --decided and its note records every answer; out as `undecided`
@@ -468,6 +473,9 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
     dropped, or no task) and one in flight hold nothing: the queue holds the dependant until a rollout lands it;
   - not readable (the scan's unreadTasks[], a key no scan task holds): out (`unreadable`, its reason the scan's why
     and its note), decided or not; no schedule can stamp a note that does not parse;
+  - hands-on (named --hands-on, p67-2, ADR 0034's 2026-12-16 amendment): out (`hands-on`, its reason its steps joined
+    with ` | `), decided or not, never graded or asked: it waits for a step only his hands can do, and needs-you lists
+    it, his, from its `## Left out at schedule` line. It counts in `out`, never in `ungraded`;
   - not graded (the rank's invalid[], ungraded[] or skipped[], or no scan row): ungraded, its reason `invalid: <the
     errors>`, the rank's why (`no grade`, a skip reason) or `not in the scan`, with STATUS_OUTSIDE in place of a skip
     reason `in flight` or `hold` when the scan row's statusClass is `hold` (its own status is the cause: a carried
@@ -476,7 +484,7 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
   The Dependent closure, in two steps. The edges are each candidate's scan `dependsOn` and `bodyDependsOn`, matched by
   ER.slug_key among the candidates, and each --dep (A depends on B). A kept candidate never leaves; one whose
   dependency is out, or that waits as above, gives one warnings[] line naming it. First what leaves whatever Lachy
-  answers (LEAVES): every candidate that depends on an Orient, unreadable or waiting one, directly or through others,
+  answers (LEAVES): every candidate that depends on an Orient, unreadable, waiting or hands-on one (directly or not)
   leaves as `dependency` (Ready, decided, undecided or ungraded alike), via its first dependency in that closure. Only
   then is a One call's or Grill's note read, for one still in as `decided`: unrecorded, it leaves as above (so one
   already out through a LEAVES dependency keeps its `dependency` why, its note unread). With --ask-gates (p56-2, ADR
@@ -594,8 +602,9 @@ UNGRADED_WHY = ("nobody could read it for a decision of yours; queued unread it 
 STATUS_OUTSIDE = "status outside Active"  # an ungraded candidate's reason when its own status is the cause
 # The Pre-flight whys that leave whatever Lachy answers, with their Dependent closure: an Orient task (ADR 0047), a
 # task whose note the scan could not read, which no schedule can stamp, and a task that waits on a task outside the
-# candidates that nobody is building (schedule § 3, ADR 0078 d7), which would only block mid-run.
-LEAVES = ("orient", "unreadable", "waits")
+# candidates that nobody is building (schedule § 3, ADR 0078 d7), which would only block mid-run, and a task a hands-on
+# step holds (p67-2, ADR 0034's 2026-12-16 amendment: --hands-on), which waits for his hands, not his answer.
+LEAVES = ("orient", "unreadable", "waits", "hands-on")
 WAITS_UNREAD = "its note does not parse"  # a `waits` leaver's reason when its dependency is an unread note
 # An `unrecorded` leaver's reasons (p51-4, Watch ae344381): a One call or Grill named --decided whose note holds no
 # record of an answer, so its planner would stop on his question mid-run. The first names the decision with no
@@ -3022,7 +3031,7 @@ class Preflight:
     for slug_key alone. With GI (gated_inputs.py, loaded for `--ask-gates` alone) it also reads the note of each
     candidate in or undecided whose grade names a credential or irreversible gate (gates_of)."""
 
-    def __init__(self, ER, rank, scan, tasks, kept, decided, deps, GI=None):
+    def __init__(self, ER, rank, scan, tasks, kept, decided, deps, GI=None, hands=()):
         self.ER, self.rank, self.scan, self.GI = ER, rank, scan, GI
         key = ER.slug_key
         self.rows = {}  # the rank's graded tasks by key, in rank order
@@ -3069,6 +3078,21 @@ class Preflight:
             return k
         self.kept = {inside("--kept", s) for s in kept}
         self.decided = {inside("--decided", s) for s in decided}
+        self.hands = {}  # candidate key -> its hands-on steps, in flag order (p67-2): out as `hands-on`, never asked
+        for raw in hands:
+            slug, sep, step = raw.partition("=")
+            slug, step = slug.strip(), step.strip()
+            if not sep or not slug or not step:
+                fail(2, "--hands-on %s: give it as <slug>=<the step>" % raw)
+            if "|" in step or ";" in step:
+                fail(2, "--hands-on %s: a step holds no `|` and no `;`: pass each step as its own --hands-on" % raw)
+            k = key(slug)
+            if k not in self.shown:
+                fail(2, "--hands-on %s: %s is not one of --tasks" % (raw, slug))
+            if k in self.kept:
+                fail(2, "--hands-on %s: a carried task that has started is never held" % raw)
+            if step not in self.hands.setdefault(k, []):
+                self.hands[k].append(step)
         self.edges = {k: [] for k in self.order}
         self.waits = {}  # candidate key -> (the dependency as shown, its reason, its project or None): schedule § 3
         for k in self.order:
@@ -3225,6 +3249,8 @@ class Preflight:
                 e.update({"in": True, "why": "kept"})
             elif k in self.unread:  # no schedule can stamp a note that does not parse, so it is out, decided or not
                 e.update({"in": False, "why": "unreadable", "reason": self.unread[k]["why"]})
+            elif k in self.hands:  # p67-2: it waits for a step only his hands can do, decided or not, never asked
+                e.update({"in": False, "why": "hands-on", "reason": " | ".join(self.hands[k])})
             elif grade == "Orient":
                 e.update({"in": False, "why": "orient", "home": row.get("home")})
             elif k in self.waits:  # schedule § 3: held before the first Slot, decided or not, never asked
@@ -3242,9 +3268,10 @@ class Preflight:
                 e.update({"in": k in self.decided, "why": "queued as it stands" if k in self.decided else "ungraded",
                           "reason": reason})
             entry[k] = e
-        # The Dependent closure, in two steps. First what leaves whatever Lachy answers: the Orient, unreadable and
-        # waiting candidates (LEAVES) and every task that depends on one, directly or through another, whatever its
-        # grade or answer. Those are out as `dependency` before the round is built, so none of them is asked.
+        # The Dependent closure, in two steps. First what leaves whatever Lachy answers: the Orient, unreadable,
+        # waiting and hands-on candidates (LEAVES) and every task that depends on one, directly or through another,
+        # whatever its grade or answer. Those are out as `dependency` before the round is built, so none of them is
+        # asked.
         fixed = self.closure(k for k in self.order if entry[k]["why"] in LEAVES)
         for k in self.order:
             if k in fixed and entry[k]["why"] not in LEAVES:
@@ -3334,7 +3361,8 @@ class Preflight:
         n = lambda g: sum(1 for k in graded if entry[k]["grade"] == g)  # noqa: E731
         counts = {"candidates": len(self.order), "graded": len(graded), "ready": n("Ready"), "oneCall": n("One call"),
                   "grill": n("Grill"), "orient": n("Orient"), "drop": n("Drop"),
-                  "ungraded": sum(1 for k in self.order if k not in self.kept and not entry[k]["grade"]),
+                  "ungraded": sum(1 for k in self.order if k not in self.kept and k not in self.hands
+                                  and not entry[k]["grade"]),
                   "kept": len(self.kept), "decided": sum(1 for k in self.order if entry[k]["decided"]),
                   "in": len(queue), "out": len(left)}
         return {"schema": SCHEMA, "today": self.rank.get("today") or today_of(self.scan), "counts": counts,
@@ -3390,7 +3418,7 @@ def cmd_preflight(args):
     ER = load("thread_estate_rank", ESTATE_RANK_PY)
     GI = load("thread_gated_inputs", GATED_INPUTS_PY) if args.ask_gates else None
     emit(Preflight(ER, rank, scan, split_slugs(args.tasks), split_slugs(args.kept), split_slugs(args.decided),
-                   [d for d in args.dep or []], GI).run())
+                   [d for d in args.dep or []], GI, args.hands_on).run())
 
 
 # ---- main --------------------------------------------------------------------------------------------------------
@@ -3481,6 +3509,7 @@ def parse(argv):
     pf.add_argument("--decided", action="append", default=[])
     pf.add_argument("--dep", action="append", default=[])
     pf.add_argument("--ask-gates", action="store_true")
+    pf.add_argument("--hands-on", action="append", default=[], dest="hands_on")
     args = p.parse_args(argv)
     if not args.verb:
         fail(2, "a verb is required: slices | rounds | plan | sessions | record | decided-for-you | log | preflight | "

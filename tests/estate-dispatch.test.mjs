@@ -13,7 +13,8 @@
 // Pre-flight's gate ahead (p56-2): `preflight --ask-gates` reads a gated task's note through
 // skills/_shared/scripts/gated_inputs.py's sweep, over a vault of its own. D26-D28 are the Drop grade's (p50-3, ADR 0077):
 // the `drop` verb, preflight's drop and dropped routes, and rounds, plan and log over Drops, over a vault of their own,
-// VDR, each write on its own fresh copy.
+// VDR, each write on its own fresh copy. D30 is the Pre-flight's hands-on step (p67-2): `preflight --hands-on`, over a
+// vault of its own, VH.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -2927,4 +2928,47 @@ test('D29. plan: a recorded answer that defers (wait, hold, not yet, after) leav
   assert.deepEqual(p.held.find((x) => x.slug === 'act-dep')?.blockedBy, [{ slug: 'act-call', why: 'One call' }])
   // Control: the same --decided over the unanswered vault reads no answer, so nothing waits.
   assert.deepEqual(ok(plan(decided)).waits, [])
+})
+
+// ---- D30. a hands-on step holds its task out of the Pre-flight, with its dependants (p67-2, ADR 0034) ---------------
+// Its own vault VH, scanned and ranked for real: h1 Ready; h2 carried (open, linked to a live rollout, so the rank skips
+// it as in flight and nobody else is building it); h4 Ready, depending on h2. schedule § 1.5 names h2's step.
+test('D30. preflight --hands-on: a held task leaves as hands-on, never asked or counted ungraded, and its dependants leave with it', () => {
+  const VH = path.join(S, 'vh')
+  const HT = path.join(VH, 'Work', 'Tasks')
+  write(path.join(VH, 'Work', 'Projects', 'Ph.md'), fm('tags:\n  - project\nstatus: active'))
+  write(path.join(HT, 'ro-live.md'), fm('tags:\n  - rollout\nstatus: open\nprotocol_version: 5\nprojects:\n  - "[[Ph]]"'))
+  const task = (slug, rest = '') => write(path.join(HT, `${slug}.md`),
+    fm(`tags:\n  - task\nstatus: open\nprojects:\n  - "[[Ph]]"${rest}`, `\n# Task ${slug}\n`))
+  task('h1')
+  task('h2', '\nrollout: "[[ro-live]]"')
+  task('h4', links('depends-on', ['h2']))
+  const scanRun = spawnSync('python3', [SCAN, '--vault', VH, '--today', TODAY, '--deadline', '0'], { encoding: 'utf8', cwd: S, env, timeout: 60000 })
+  assert.equal(scanRun.status, 0, scanRun.stderr)
+  const scanFile = keep('vh-scan.json', scanRun.stdout)
+  const grades = keep('vh-grades.json', JSON.stringify({ project: 'Ph', tasks: [R('h1'), R('h4')] }))
+  const rankRun = spawnSync('python3', [RANK, 'rank', '--scan', scanFile, '--today', TODAY, '--grades', grades], { encoding: 'utf8', cwd: S, env, timeout: 60000 })
+  assert.equal(rankRun.status, 0, rankRun.stderr)
+  const rankFile = keep('vh-rank.json', rankRun.stdout)
+  const pf = (tasks, more = []) => preflight(['--tasks', tasks, ...more], rankFile, scanFile)
+  const STEP = 'h2=create the crowd-service account and add your card'
+  const j = ok(pf('h1,h2,h4', ['--hands-on', STEP, '--hands-on', 'h2=plug in the headset']))
+  assert.deepEqual(j.queue, ['h1'])
+  assert.deepEqual(j.out, [
+    { slug: 'h2', grade: null, why: 'hands-on', reason: 'create the crowd-service account and add your card | plug in the headset',
+      note: 'Work/Tasks/h2.md' },
+    { slug: 'h4', grade: 'Ready', why: 'dependency', via: 'h2', note: 'Work/Tasks/h4.md' }])
+  assert.deepEqual([j.asks, j.index], [[], []], 'a held task is never asked')
+  assert.deepEqual([j.counts.ungraded, j.counts.out, j.counts.in], [0, 2, 1], 'it counts in out, never in ungraded')
+  // Without the flag, h2 is today's ungraded row, asked; its dependant leaves through it as before.
+  const bare = ok(pf('h1,h2,h4'))
+  assert.deepEqual(bare.out.map((o) => [o.slug, o.why]), [['h2', 'ungraded'], ['h4', 'dependency']])
+  assert.deepEqual([bare.counts.ungraded, bare.index.map((x) => x.kind)], [1, ['ungraded']])
+  assert.ok(!JSON.stringify(bare).includes('hands-on'))
+  // Control: h2 dropped from the candidates holds h4 nothing (h2 is in flight), so --hands-on must keep h2 a candidate.
+  assert.deepEqual(ok(pf('h1,h4')).queue, ['h1', 'h4'])
+  // Refusals, nothing printed.
+  for (const [v, re] of [['h2', /give it as <slug>=<the step>/], ['h2=', /give it as/], ['h2=a | b', /no `\|` and no `;`/],
+    ['h2=a; b', /no `\|` and no `;`/], ['zz=a', /zz is not one of --tasks/]]) refusal(pf('h1,h2,h4', ['--hands-on', v]), re)
+  refusal(pf('h1,h2,h4', ['--kept', 'h2', '--hands-on', STEP]), /a carried task that has started is never held/)
 })
