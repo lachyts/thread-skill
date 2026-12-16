@@ -720,6 +720,44 @@ plog aw9 "2026-10-05T10:00+00:00 hold until [[other-fix]] lands"
 rrs await-sign-off --rollout "$V/aw9.md" --tasks-dir "$V" --now "$NOW" >/dev/null 2>&1
 ok "$(since aw9 0 '[d["kind"], d.get("mode"), d.get("awaits")]' | tr ' ' '\n' | grep -c '"paused","sign-off",null')" 1 "a sign-off pause: no awaits"
 
+echo "== 14c. (p69-4) a Stage quiet's pause: next drains it as mode quiet; his hard pause takes it over"
+delfm() { sed -i '' "/^$2:/d" "$V/$1.md"; }
+nxq() { rrs next --rollout "$V/$1.md" --tasks-dir "$V" --running "" --now "$NOW" 2>"$TMP/$1.err"; }
+# the quiet's drain (Chorus's pause_requested beside paused_for: quiet), a task queued: quiet-drain, then paused(quiet),
+# the hold reason the quiet's own and the flag kept under the stamp
+mkro qz "parallel_ceiling: 2" "pause_requested: true" "paused_for: quiet"; mkt qa qz open
+J14=$(nxq qz)
+ok "$(since qz 0 '[d["kind"], d.get("mode") or d.get("reason")]')" '["paused","quiet"] ["idle-slots","quiet-drain"]' "the quiet's drain: paused(quiet), then idle-slots quiet-drain"
+ok "$(echo "$J14" | python3 -c 'import json,sys; print([h["reason"] for h in json.load(sys.stdin)["hold"]])')" "['quiet: paused']" "its hold reason: quiet: paused"
+ok "$(fm qz paused_for)|$(fm qz pause_requested)" "paused_for: quiet|<none>" "drained: paused_for kept, pause_requested gone"
+# his hard pause over the drained quiet: step 1 restamps paused: and removes the flag; record-pause closes the quiet's
+# line and opens his, both at his later stamp, resumed first; a second run is a no-change
+setfm qz paused 2026-10-05T11:00+00:00; delfm qz paused_for
+M=$(cnt qz)
+ok "$(rrs record-pause --rollout "$V/qz.md" --tasks-dir "$V")" "qz: hard pause recorded (nothing in flight)" "record-pause over a quiet's line: hard pause recorded"
+ok "$(since qz "$M" '[d["kind"], d.get("mode"), d["ts"][:16]]')" '["resumed",null,"2026-10-05T11:00"] ["paused","hard","2026-10-05T11:00"]' "… resumed, then paused(hard), both at his stamp"
+ok "$(rrs record-pause --rollout "$V/qz.md" --tasks-dir "$V")" "qz: pause already recorded [no-change]" "… a second run is a no-change"
+# control: his soft pause's drained line stays a no-change
+mkro qs "parallel_ceiling: 2" "pause_requested: true"; mkt qb qs open
+nxq qs >/dev/null
+M=$(cnt qs)
+ok "$(rrs record-pause --rollout "$V/qs.md" --tasks-dir "$V")|$(since qs "$M")" "qs: pause already recorded [no-change]|" "control: an open soft line stays a no-change"
+# the quiet's end: clear-pause removes the flag and writes resumed
+mkro qc "parallel_ceiling: 2" "pause_requested: true" "paused_for: quiet"; mkt qd qc open
+nxq qc >/dev/null; M=$(cnt qc)
+rrs clear-pause --rollout "$V/qc.md" >/dev/null
+ok "$(since qc "$M")|$(fm qc paused_for)|$(fm qc paused)" "resumed:-|<none>|<none>" "clear-pause at the quiet's end: resumed, every stamp gone"
+# a dangling flag (neither stamp): next removes it, says so on stderr and writes no line for it; his later
+# pause_requested drains as his soft pause
+mkro qf "parallel_ceiling: 2" "paused_for: quiet"; mkt qg qf open
+nxq qf >/dev/null
+ok "$(fm qf paused_for)" "<none>" "a dangling paused_for: quiet: next removes it"
+has "$(cat "$TMP/qf.err")" "qf: paused_for: quiet with no pause stamp removed" "… with a line on stderr"
+ok "$(since qf 0 'd["kind"]' | grep -c paused)" 0 "… and no paused line"
+setfm qf pause_requested true; M=$(cnt qf)
+nxq qf >/dev/null
+ok "$(since qf "$M" '[d["kind"], d.get("mode") or d.get("reason")]')" '["paused","soft"] ["idle-slots","pause-drain"]' "… his later pause_requested drains as soft"
+
 echo "== 20. a carry frees the stalled Slot in the old record and carries it to the new"
 mkro cr "parallel_ceiling: 2" "pause_requested: true"
 mkt w cr in_progress

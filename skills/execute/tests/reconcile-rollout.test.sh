@@ -393,7 +393,8 @@ refute "reinstate: pending request cleared"  "pause_requested"        "$TMP/pz-p
 # an Engine catch-up's move window (next records mode=catch-up) and a Lead hand-over's wait (no open line: his side)
 # stamp paused: and remove the drain's pause_requested in one save, so one beside them is his soft pause and clear-pause
 # keeps it; his hard pause stamped by hand over a catch-up's drain, record-pause run first (mode=hard), leaves the same
-# note, but there the request is the drain's and goes (the hard-pause-before-honour edge across the exception)
+# note, but there the request is the drain's and goes (the hard-pause-before-honour edge across the exception). p69-4: a
+# Stage quiet's drained pause (its open line mode quiet) asks no drain once paused: stands, so one beside it is his too
 while read -r pf rec want; do
   ro="pz-his-$pf-$rec"
   printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\npaused: 2026-07-18T10:00+10:00\npaused_for: %s\npause_requested: true\n---\n\n## Notes\n' \
@@ -417,6 +418,7 @@ done <<'ROWS'
 catch-up catch-up kept
 hand-over none kept
 catch-up hard removed
+quiet quiet kept
 ROWS
 
 # the retired verbs are gone with no alias (ADR 0030: no stored cursor; resolve and resume-filter lost their

@@ -933,20 +933,21 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
 The held reading (held_of, its one copy; `stops`, reconcile-rollout.py's helper and sign-ruling --unsign read it), each
 rollout read once per process: {held, pausedFor, pause, reasons}. `pause` is the rollout note's pause kind, first match
 (pause_kind): `catch-up` (rr._catching_up), `hand-over` (rr._handing_over), under a `paused:` stamp `sign-off` (its
-`paused_for: sign-off`), `his` (no `paused_for`) or `other`, then `drain` (`pause_requested` with no `paused:`), else
-null; `pausedFor` its `paused_for`, lower-cased, or null. `reasons`, in order: `paused` (rr._paused), `Leg open` (a
-serial chain whose Leg session the room counts, working_sets' leg_session), `lead working` (a parallel rollout the room
-counts a running task for, its leases read at --now, else one rr.moving_verdict reads `moving` through --gh-bin), and
-`lead unread` (a MovingError, or a chain leg.py cannot read, with one WARN). `held` is the first reason after two
-stop-kind rules: `paused` holds only a `gate`, `set-aside`, `hold` or `broken-wait` stop (a hand-over's own pause is its
-stop), and a `gate` under a `sign-off` pause drops it. Only a stop of a source a rollout's work can hold (`gate`,
-`set-aside`, `hold`, `hand-over`, `hold-cycle`, `broken-wait`) with a rollout is ever held; a left-out or taken-out
-row, a Felt check and a changed-for-you row never are. The pass's own acts read as the lead's: once it signs a gate or
-hands an answer back in a parallel rollout, the task reads `in_progress` (its run route) or `review` (its Integration
-route); `_running_by_rollout` counts the `in_progress` one while its lease lives, and moving_verdict reads the pass's
-own Run-record lines (`gate-signed`, `ready`, `answer-recorded`, `handed-back`) as life signs for 45 minutes, so that
-rollout's other stops read `held: lead working` for the rest of that pass. Under a stamped pause neither part reads.
-A serial chain is not affected.
+`paused_for: sign-off`), `his` (no `paused_for`), `quiet` (`paused_for: quiet`, a Stage quiet's drained pause, p69-4:
+the sign refuses it and --unsign goes ahead under it, as under `his`) or `other`, then `drain` (`pause_requested` with
+no `paused:`), else null; `pausedFor` its `paused_for`, lower-cased, or null. `reasons`, in order: `paused`
+(rr._paused), `Leg open` (a serial chain whose Leg session the room counts, working_sets' leg_session), `lead working`
+(a parallel rollout the room counts a running task for, its leases read at --now, else one rr.moving_verdict reads
+`moving` through --gh-bin), and `lead unread` (a MovingError, or a chain leg.py cannot read, with one WARN). `held` is
+the first reason after two stop-kind rules: `paused` holds only a `gate`, `set-aside`, `hold` or `broken-wait` stop (a
+hand-over's own pause is its stop), and a `gate` under a `sign-off` pause drops it. Only a stop of a source a rollout's
+work can hold (`gate`, `set-aside`, `hold`, `hand-over`, `hold-cycle`, `broken-wait`) with a rollout is ever held; a
+left-out or taken-out row, a Felt check and a changed-for-you row never are. The pass's own acts read as the lead's:
+once it signs a gate or hands an answer back in a parallel rollout, the task reads `in_progress` (its run route) or
+`review` (its Integration route); `_running_by_rollout` counts the `in_progress` one while its lease lives, and
+moving_verdict reads the pass's own Run-record lines (`gate-signed`, `ready`, `answer-recorded`, `handed-back`) as life
+signs for 45 minutes, so that rollout's other stops read `held: lead working` for the rest of that pass. Under a stamped
+pause neither part reads. A serial chain is not affected.
 The ledger is read whole, as attributes (CLAUDE.md's review rule): `last`, `owed` and `unrecorded` read every line of
 any age; an unreadable cleared.jsonl reads `last: null` everywhere, with one WARN. Exit 0, or 2 (no stdout, one
 `unfinished-rollout:` line): a missing tasks dir, a --now that is no ISO time, or a script unloadable.
@@ -1142,7 +1143,8 @@ RR_NAMES = ("Note", "_scan", "_queue_state", "_counts", "_project_root", "_wikil
             "_block_stamp", "_rec_ts", "_utc_z", "_felt_state", "STOPS_PASS_SECTION", "_pass_mark_key", "_pass_marks",
             # the Stops pass (p71-4): `stops`' held reading (held_of), its serial rows' fingerprint, its stands reading
             "_block_fingerprint", "moving_verdict", "MovingError", "_paused", "_catching_up", "_stops_post",
-            "PAUSED_FOR_KEY", "SIGN_OFF")
+            "PAUSED_FOR_KEY", "SIGN_OFF",
+            "QUIET")   # pause_kind's `quiet` (p69-4): an older reconcile-rollout.py fails to load, loudly
 SC_NAMES = ("parse_token", "fmt_token", "overlaps", "overlap_pairs", "read_surfaces", "norm_origin", "Git", "repo_parts",
             "checkout_of", "checkouts_of", "read_chain_copies", "rank_tokens", "read_estate_rank")
 GI_NAMES = ("sweep", "body_of", "SPEND", "CREDENTIAL", "IRREVERSIBLE")
@@ -4518,15 +4520,17 @@ WORKING = {}      # held_of's working tasks, read once per (tasks dir, now) in a
 
 def pause_kind(rr, note):
     """The rollout note's pause kind, first match: `catch-up` (rr._catching_up), `hand-over` (rr._handing_over); under a
-    `paused:` stamp `sign-off` (paused_for: sign-off), else `his` with no paused_for, else `other`; `drain`
-    (pause_requested with no `paused:`); else None."""
+    `paused:` stamp `sign-off` (paused_for: sign-off), `his` with no paused_for, `quiet` (paused_for: quiet, p69-4: a
+    Stage quiet's drained pause, its own kind and never his, read from the note alone: the Stops pass's sign refuses
+    it as every pause but sign-off, and --unsign goes ahead under it as under `his`, since nothing runs under either
+    and its Reinstate moves as his does), else `other`; `drain` (pause_requested with no `paused:`); else None."""
     pf = rr._scalar(note.get(rr.PAUSED_FOR_KEY)).lower() or None
     if rr._catching_up(note):
         return "catch-up"
     if rr._handing_over(note):
         return "hand-over"
     if rr._valued(note.get("paused")):
-        return "sign-off" if pf == rr.SIGN_OFF else "his" if pf is None else "other"
+        return "sign-off" if pf == rr.SIGN_OFF else "his" if pf is None else "quiet" if pf == rr.QUIET else "other"
     if rr._truthy_flag(note.get("pause_requested")):
         return "drain"
     return None

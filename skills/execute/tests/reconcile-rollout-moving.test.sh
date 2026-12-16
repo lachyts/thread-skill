@@ -4,7 +4,8 @@
 # `lane` entry and halt), prepare's and merge-task's task-scoped set-asides, the lead's infra set-asides, a task-level
 # invalid round budget (H12, never a halt) and the wait clauses' inputs.
 #   S1 stop_spans' reason and index   M1-M23 the verdicts (M23 a surface wait, P41-3; M20w a revise the budget's weight
-#   holds, p53-4; M3c-M3d an Engine catch-up, p54-14; M3e-M3i a Lead hand-over, p55-5)   N1-N9b the narrowings, each
+#   holds, p53-4; M3q-M3q3 a Stage quiet, p69-4; M3c-M3d an Engine catch-up, p54-14; M3e-M3i a Lead hand-over,
+#   p55-5)   N1-N9b the narrowings, each
 #   through the real verbs   W1-W2 a due settings block (ADR 0080): reentry, or a cool-down until a try's retry
 # Each scenario builds its own tasks dir, Run record (run_record.py emit --ts for the past), HOME and THREAD_MACHINE_TIMES,
 # so nothing reads this machine's history; a stub gh stands in for every PR read. Temp notes only; no vault, no network.
@@ -171,6 +172,21 @@ scen m3
 mkro "paused: 2026-10-26T09:00+00:00"; running a
 entry 2026-10-26T08:00:00Z
 ok "$(vcr)" '["waiting","paused","paused at user request"]' "M3: a stamped pause → waiting paused, never stalled"
+# M3q-M3q3 (p69-4): a Stage quiet's pause keeps cause paused and says so: its drained pause (the flag, paused: and the
+# open quiet line), and its drain with nothing running (step 12(b)); his hard line beside the flag reads his
+scen m3q
+mkro "paused: 2026-10-26T09:00+00:00" "paused_for: quiet"; running a
+entry 2026-10-26T08:00:00Z; em paused - '{"mode":"quiet"}' 2026-10-26T09:00:00Z
+ok "$(vcr)" '["waiting","paused","paused for a Stage quiet"]' "M3q: a Stage quiet's drained pause → waiting paused, its own reason"
+scen m3q2
+mkro "paused: 2026-10-26T09:00+00:00" "paused_for: quiet"; running a
+entry 2026-10-26T08:00:00Z; em paused - '{"mode":"hard"}' 2026-10-26T09:00:00Z
+ok "$(vcr)" '["waiting","paused","paused at user request"]' "M3q2: his hard line beside the flag → his pause"
+scen m3q3
+mkro "pause_requested: true" "paused_for: quiet"; mkt a open "owner: lead"
+entry 2026-10-26T11:40:00Z
+ok "$(j "$(nx)" 'd["halt"]')|$(vcr)" '"paused"|["waiting","paused","paused for a Stage quiet"]' \
+  "M3q3: a quiet's drain with nothing running (next halts paused) → waiting paused, its own reason"
 scen m3b
 QUEUE="g"; mkro; mkt g gate-pending "owner: lead"
 printf '\n## Gated inputs (awaiting sign-off)\n\n- spend: one run — cap 5 USD\n' >> "$D/g.md"

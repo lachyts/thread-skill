@@ -132,7 +132,8 @@ rollout body, i.e. the `## Queue` table; unlisted tasks after). Status reads the
   execute → *Pausing + reinstating a rollout*), `pausedFor` (`sign-off` under execute § 4.5 step 5's sign-off
   pause, ADR 0034: the run finished everything else and only gates wait on Lachy; `catch-up` under an Engine catch-up's
   drain or move, execute § 4.5 *Engine catch-up*, the engine's own pause; `hand-over` under a Lead hand-over's drain or
-  its wait for a fresh lead, execute § 4.5 *Lead hand-over*, the engine's own pause too; null otherwise), `incomplete` (§ 1), `counts` (`setAsideAtIntegration`
+  its wait for a fresh lead, execute § 4.5 *Lead hand-over*, the engine's own pause too; `quiet` under a Stage quiet's
+  drain or drained pause, p69-4, the Stage's own pause, never his; null otherwise), `incomplete` (§ 1), `counts` (`setAsideAtIntegration`
   included), `progress`, `timeline` and `ladder`, plus `gitEnvHold` (the unacked git-env trips, each
   `{slug, kind, line, scope}`, `scope` `rollout` for a bare checkout, else `lane`; § 3's Git-env trip flag), `laneLog`
   (the unacked Lane holds, each `{slug, cause, stamp, line}`, execute § 4.5 *Lane hold*; § 3's Lane hold flag), `mainRed`
@@ -455,8 +456,9 @@ offline too, and so does the Hold until flag, its state unchecked.
 `pausedFor: catch-up`, `CATCHING UP (draining | moving since <stamp>): [[R]] at <green12>`, draining under
 `pause_requested` and moving under `paused:`, `[[R]]` and `<green12>` read off the `## Catch-up log`'s last line, a take
 naming its first fix in R's place; with `pausedFor: hand-over`, `HANDING OVER (draining | waiting for a fresh lead since
-<stamp>)`, draining under `pause_requested` and waiting under `paused:`),
-`pause pending (draining)`, `ROOM STOP since <stamp>: awaiting the Stage's resume` or
+<stamp>)`, draining under `pause_requested` and waiting under `paused:`; with `pausedFor: quiet`, `PAUSED FOR A STAGE
+QUIET since <stamp>`),
+`pause pending (draining)` (with `pausedFor: quiet`, `pause pending (draining for a Stage quiet)`), `ROOM STOP since <stamp>: awaiting the Stage's resume` or
 `room stop since <stamp> lapsed: the owner's heartbeat re-enters` (§ 2's *Room stop*, exit 0 or 4),
 `INCOMPLETE: <reason>`, `GIT-ENV HOLD: [[a]], [[b]]` (each slug `gitEnvHold`
 names, once, then ` — lane only`, or ` — whole rollout` when an entry reads `scope: rollout`), `LANE HOLD: [[a]]
@@ -698,7 +700,10 @@ integrates, the lead's next step stamps `paused:`. With `pausedFor: catch-up` ei
 § 4.5 *Engine catch-up*, ADR 0084 d5): the engine's own drain or move onto the Green tip, never a pause he made, so it
 renders `CATCHING UP` and never `PAUSED` or `pause pending`. With `pausedFor: hand-over` either stamp is a Lead hand-over
 (execute § 4.5 *Lead hand-over*, ADR 0085 d5): the lead drains at its second compaction and hands the queue to a fresh
-lead, never a pause he made, so it renders `HANDING OVER` and never `PAUSED` or `pause pending`.
+lead, never a pause he made, so it renders `HANDING OVER` and never `PAUSED` or `pause pending`. With `pausedFor: quiet`
+either stamp is a Stage quiet's pause (p69-4: the Chorus Stage drained it for a restart or Lunch, and reinstates it when
+the quiet ends), never a pause he made: `PAUSED FOR A STAGE QUIET since <stamp>` under `paused:`, `pause pending
+(draining for a Stage quiet)` under `pause_requested`.
 
 **Room stop.** A standing room stop (§ 2's `stands`, exit 0) renders as a room stop, not a stall: headline
 `ROOM STOP since <stamp>: awaiting the Stage's resume`, what's left listed as usual, and no stalled framing.
@@ -835,10 +840,12 @@ Keep the whole report scannable: it's a glance, not a wall of text.
    finishes the move" (an Engine catch-up: its self-Reinstate cuts, adopts and clears it). With `pausedFor: hand-over`
    → "a fresh lead takes it: the Stage opens one from the Waiting list's `leads`, or start one in a new session with
    `/thread:execute [[<rollout>]]`" (a Lead hand-over: the fresh lead's entry is its Reinstate; the session that handed
-   it over never reinstates it).
+   it over never reinstates it). With `pausedFor: quiet` → "the Stage reinstates it when its quiet ends; if the quiet is
+   over and it still stands, `/thread:execute [[<rollout>]]`" (a Stage quiet's pause, p69-4: its Reinstate moves as his
+   hard pause's does).
 9. `pause_requested` → "the live lead drains it; nothing to do." With `pausedFor: catch-up` → "the live lead drains it
    for an Engine catch-up; nothing to do." With `pausedFor: hand-over` → "the live lead drains it for a Lead
-   hand-over; nothing to do." Repair may only record escalations and
+   hand-over; nothing to do." With `pausedFor: quiet` → "the live lead drains it for a Stage quiet; nothing to do." Repair may only record escalations and
    decisions, or defer. Check `/workflows` in the owner session (`<owner tag>`): if no run shows there, that
    session has ended, or no task carries an `owner:`, nothing is draining it, and
    `/thread:execute [[<rollout>]]` resumes the drain (*Cold resume*: its `next` integrates what awaits,
@@ -1151,7 +1158,8 @@ is **120** minutes from the last life sign instead (the Approved-queue route's o
 - never judged by silence, because it is his act or no lead runs:
   - `paused`: a stamped pause, or a soft pause `next` reads as drained (`halt: paused`). A soft pause behind a lane
     verdict is not drained (the note keeps `integrating:`) and reads `you` with the lane's reason, so the ack owed is
-    never hidden; under a stamped pause the `LANE HOLD` headline carries it;
+    never hidden; under a stamped pause the `LANE HOLD` headline carries it. A Stage quiet's pause (p69-4) is `paused`
+    too, its reason `paused for a Stage quiet` in place of `paused at user request`;
   - `sign-off`;
   - `not-started`;
   - `you` (after a halt the heartbeat is deleted).

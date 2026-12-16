@@ -246,15 +246,16 @@ refuse 'how-lachy-decides'"'"' Decided for you' 'only under a decided-for-you he
 refuse 'a ### Decided for you inside ## Decisions' 'only under a decided-for-you heading' g-ok 'SUB-QUOTE: the merged branch may go, decided for him.' "$T/g-ok.md"
 sign g-ok 'ADR-OK: merged branches on origin may go.' "$ADR"
 ok "$rc|$(grep -c 'signed by the Stops pass on his ruling)$' "$T/g-ok.md")" "0|1" "T2: control: the same ADR's quote under ## Decision signs"
-for pz in his drain catch-up hand-over sign-off; do
+for pz in his drain catch-up hand-over sign-off quiet; do
   case $pz in his) x='paused: 2026-12-14T23:00+00:00';; drain) x='pause_requested: true';;
     *) x="paused: 2026-12-14T23:00+00:00\npaused_for: $pz";; esac
   XFM="$x" par "pz-$pz" "pt-$pz"; note "pt-$pz" gate-pending "pz-$pz" -; gates "pt-$pz" "$GOK"
 done
-for pz in his drain catch-up hand-over; do refuse "a $pz pause" 'the stop reads held: paused' "pt-$pz"; done
+for pz in his drain catch-up hand-over quiet; do refuse "a $pz pause" 'the stop reads held: paused' "pt-$pz"; done
 sign pt-sign-off; ok "$rc" 0 "T2: under a stamped paused_for: sign-off it signs"
 stops; ok "$(s 'sorted((x["task"], x["held"]) for x in d["stops"] if (x["task"] or "").startswith("pt-"))')" \
-  "[('pt-catch-up', 'paused'), ('pt-drain', 'paused'), ('pt-hand-over', 'paused'), ('pt-his', 'paused')]" "T2: each pause reads held: paused"
+  "[('pt-catch-up', 'paused'), ('pt-drain', 'paused'), ('pt-hand-over', 'paused'), ('pt-his', 'paused'), ('pt-quiet', 'paused')]" \
+  "T2: each pause reads held: paused (a Stage quiet's too, p69-4)"
 # a needs-you item's key, as `stops` would print it: ik <task> <source>
 ik() { q "$N" "next(__import__('hashlib').sha256((x['source'] + chr(10) + x['text']).encode()).hexdigest()[:12] for x in d['items'] if x['task'] == '$1' and x['source'] == '$2')"; }
 needs
@@ -502,6 +503,13 @@ B=$(snap); RNOW=2026-12-15T00:10:00Z RN sign-ruling --task t-par2 --unsign --why
 ok "$rc|$(snap)" "1|$B" "T11: a spent parallel signature under a working lead reads held"; has "$err" 'reads held: lead working' "T11: … the held line"
 RNOW=2026-12-15T03:00:00Z RN sign-ruling --task t-par2 --unsign --why w
 ok "$rc|$(snap)" "1|$B" "T11: … three hours on it reads spent"; has "$err" 'signature is spent' "T11: … the spent line"
+# p69-4: a Stage quiet's stamped pause holds nothing runs, so --unsign goes ahead under it as under his own pause
+par r-parq t-parq; note t-parq gate-pending r-parq - 'owner: lead-q'; gates t-parq "$GOK"
+RN sign-ruling --task t-parq --ruling "$RULING" --where "$HLD" --why 'his ruling'; ok "$rc" 0 "T11: r-parq's gate is signed"
+fm r-parq paused '2026-12-15T00:05+00:00'; fm r-parq paused_for quiet
+RNOW=2026-12-15T00:10:00Z RN sign-ruling --task t-parq --unsign --why 'he keeps it'
+ok "$rc|$(st t-parq '[d.get("status"), "gates_signed" in d]')" "0|['gate-pending', False]" \
+  "T11: --unsign under a Stage quiet's paused: goes ahead, the gate pending again"
 # the Integration route
 use v11c
 par r-int t-int t-int-b

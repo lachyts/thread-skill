@@ -406,6 +406,17 @@ rr "$N" moving --rollout "$TASKS/cu11m.md" --tasks-dir "$TASKS" --now 2026-11-18
 ok "$rc|$(j 'd["verdict"]')|$(j 'd["cause"]')" "0|waiting|paused" "CU11d: … his hard pause: moving reads paused, not catch-up"
 rr "$N" status --rollout "$TASKS/cu11m.md" --tasks-dir "$TASKS" --now 2026-11-18T10:25:00Z
 ok "$rc|$(j 'd["paused"]')|$(j 'd["pausedFor"]')" "0|2026-11-18T10:20+00:00|null" "CU11d: … and the status JSON: paused, pausedFor null"
+# CU11q (p69-4): a Stage quiet's drained pause (paused: + paused_for: quiet, its record line mode quiet) is the Stage's,
+# never his act; his plain paused: still reads as his
+for v in "quiet|paused_for: quiet|a Stage quiet's pause stands" "his|verifier: make test|a pause stands (his act)"; do
+  IFS='|' read -r n fm want <<< "$v"
+  pro "cuq$n" "$S" "$V1" "paused: 2026-11-18T10:20+00:00" "$fm"; rows "cuq$n" done
+  python3 "$S/skills/_shared/scripts/run_record.py" emit --rollout "cuq$n" --kind paused \
+    --json "{\"mode\": \"$([ "$n" = quiet ] && echo quiet || echo hard)\"}" --ts 2026-11-18T10:20:00Z > /dev/null
+  cu "$S" "cuq$n" --now 2026-11-18T10:25:00Z
+  ok "$rc|$(j 'd["due"]')" "0|false" "CU11q: $n paused: no catch-up"
+  has "$(j 'd["why"]')" "$want" "CU11q: … the why names it: $want"
+done
 
 # ════ CU13: a Speed fix hold's catch-up wait (p54-19) ═══════════════════════════════════════════════════════════
 echo "== CU13"

@@ -8,7 +8,8 @@
 #   E3c a line stamped at its call's end (p29-12) is the lead's sign of life at its reconciledAt   E4 a session change: dead-lead
 #   E4b (p46-2) a role-call is no sign of life   E5 a boot after the last live line: mac-restart   E5b a sleep with lines after it
 #   E5c a sleep before the first live line   E5d two sleeps, in at order   E6 --cause owns a later boot   E7 a pause
-#   owns a later boot   E7c an Engine catch-up's pause reads stop: catch-up (p54-14)   E7b a boot before the pause is
+#   owns a later boot   E7c an Engine catch-up's pause reads stop: catch-up (p54-14)   E7q a Stage quiet's reads stop:
+#   quiet (p69-4)   E7b a boot before the pause is
 #   written first   E8 an open halt, then a plain entry   E8b the
 #   hook's halt after a boot: both stops   E8c a sleep inside a halt   E9 next's sleep, once   E9b next writes no sleep
 #   with an open stop, a pause or no entry yet   E10 --dry-run   E10b an unwritable record   E11 the guard   E12 the
@@ -205,6 +206,13 @@ em e7d lead-entry - '{"by":"stage","session":"A"}' 2026-10-26T10:00:00Z
 em e7d paused - '{"mode":"catch-up"}' 2026-10-26T10:30:00Z
 ent e7d --by lachy --session A --now 2026-10-26T10:40:00Z >/dev/null
 ok "$(q e7d '[[d.get("by"), d.get("stop")] for d in L[2:]]')" '[["lachy","catch-up"]]' "E7c: … the record's open paused line of mode catch-up alone → stop: catch-up (E7 his: pause)"
+
+echo "== E7q. (p69-4) a Stage quiet's pause: its gap stop is quiet, by the flag and the open line of mode quiet"
+mkro e7q "paused: 2026-10-26T10:30+00:00" "paused_for: quiet"
+em e7q lead-entry - '{"by":"stage","session":"A"}' 2026-10-26T10:00:00Z
+em e7q paused - '{"mode":"quiet"}' 2026-10-26T10:30:00Z
+ent e7q --by stage --session A --now 2026-10-26T12:00:00Z >/dev/null
+ok "$(seq e7q)" '["lead-entry:-","paused:-","lead-entry:quiet"]' "E7q: under the quiet's flag and its open line: stop=quiet, no stopped line"
 
 echo "== E7b. a boot after the last entry and before the pause's start is written first"
 mkro e7b "paused: 2026-10-26T10:30+00:00"
@@ -545,6 +553,37 @@ THREAD_MACHINE_TIMES='{"sleeps":[["2026-11-07T06:10:00Z","2026-11-07T06:40:00Z"]
   ent16 e16n --by heartbeat --session S16n --now 2026-11-07T07:00:00Z >/dev/null
 ok "$(seq e16n | python3 -c 'import json,sys; print(json.dumps(json.load(sys.stdin)[-2:]))')" '["stopped:mac-sleep:inf", "lead-entry:-"]' \
   "E16n: three refusals in 16 s: no stop of their own; the sleep, then a plain entry"
+# (m) the 11-13 OAuth expiry under a Stage quiet's drained pause: S's entry 00:29:57, the quiet's paused line 00:30:49
+# (paused: and paused_for: quiet on the note), null authentication_failed at 03:15:18 and 03:15:25, a sleep inside;
+# mk16m <ro> <session> <paused_for or -> <mode>: that record and transcript
+mk16m() {
+  if [ "$3" = - ]; then mkro "$1" "paused: 2026-11-13T00:30:49+00:00"; else mkro "$1" "paused: 2026-11-13T00:30:49+00:00" "paused_for: $3"; fi
+  em "$1" lead-entry - "{\"by\":\"stage\",\"session\":\"$2\"}" 2026-11-13T00:29:57Z
+  em "$1" paused - "{\"mode\":\"$4\"}" 2026-11-13T00:30:49Z
+  TR16_TEXT="Failed to authenticate: OAuth session expired and could not be refreshed" \
+    tr16 x "$2" null authentication_failed 2026-11-13T03:15:18.000Z 2026-11-13T03:15:25.000Z
+}
+SLEEP16M='{"sleeps":[["2026-11-13T04:00:00Z","2026-11-13T09:00:00Z"]]}'
+ent16m() { THREAD_MACHINE_TIMES="$SLEEP16M" ent16 "$1" --by stage --session "$2" --now 2026-11-13T10:34:52Z; }
+mk16m e16m S16m quiet quiet
+ok "$(ent16m e16m S16m)" "e16m: stopped login-refused (inferred, at 2026-11-13T03:15:18.000Z); lead-entry by=stage stop=login-refused" \
+  "E16m: a Login refused under the quiet's pause: login-refused at the first refusal, no sleep line"
+ok "$(q e16m '[[d["cause"], d["at"], d["reason"][:24]] for d in L if d["kind"] == "stopped"]')" '[["login-refused","2026-11-13T03:15:18.000Z","Failed to authenticate: "]]' \
+  "E16m: … with the refusal's text"
+# (m2) under his soft pause nothing is read; (m4) after record-pause's takeover (his hard line open, flag removed) and
+# (m5) with the flag removed by hand and the quiet's line still open (the stated residual), it is his pause
+mk16m e16m2 S16m2 - soft
+mk16m e16m4 S16m4 - quiet; em e16m4 resumed - '{}' 2026-11-13T02:00:00Z; em e16m4 paused - '{"mode":"hard"}' 2026-11-13T02:00:00Z
+mk16m e16m5 S16m5 - quiet
+ok "$(ent16m e16m2 S16m2)|$(ent16m e16m4 S16m4)|$(ent16m e16m5 S16m5)" \
+  "e16m2: lead-entry by=stage stop=pause|e16m4: lead-entry by=stage stop=pause|e16m5: lead-entry by=stage stop=pause" \
+  "E16m2/m4/m5: his soft pause, his takeover, or the flag removed by hand: stop=pause, no stopped line"
+# (m3) a refusal before the pause's start is not read
+mkro e16m3 "paused: 2026-11-13T00:30:49+00:00" "paused_for: quiet"
+em e16m3 lead-entry - '{"by":"stage","session":"S16m3"}' 2026-11-13T00:10:00Z
+em e16m3 paused - '{"mode":"quiet"}' 2026-11-13T00:30:49Z
+tr16 x S16m3 null authentication_failed 2026-11-13T00:20:00.000Z
+ok "$(ent16m e16m3 S16m3)" "e16m3: lead-entry by=stage stop=quiet" "E16m3: a refusal before the quiet's pause began: stop=quiet"
 
 echo "== P1. sleep_spans reads a pmset log shaped like this Mac's; machine_times falls back to kern.sleeptime"
 cat > "$TMP/pmset.txt" <<'LOG'

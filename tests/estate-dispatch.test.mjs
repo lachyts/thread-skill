@@ -961,6 +961,21 @@ test('D10b. plan: an Engine catch-up holds catching up, a Lead hand-over handing
   }
 })
 
+// p69-4: a Stage quiet's drained pause (pausedFor: quiet) holds `paused` as his does, and status action 8 starts
+// nothing; its why names the Stage's quiet, never "paused by you" (D10's control)
+test('D10c. plan: a Stage quiet\'s pause holds paused, and status action 8 names the quiet, never paused by you', () => {
+  const scan = scanned()
+  const slug = 'paused-rollout-2026-10-19'
+  scan.rollouts.find((r) => r.slug === slug).summary = SUM({ ...SUMMARIES[slug], pausedFor: 'quiet' })
+  const scanPath = keep('scan-quiet.json', JSON.stringify(scan))
+  ranked()
+  const run = py(['plan', '--rank', RANK_FILE, '--scan', scanPath])
+  assert.deepEqual(rolloutOf(ok(run), slug).holds, ['paused'])
+  const s8 = ok(sessions(keep('plan-quiet.json', run.stdout), ['--status', `${slug}=8`]))
+  assert.equal(s8.items.find((x) => x.rollout === slug), undefined)
+  assert.match(s8.left.find((x) => x.rollout === slug).why, /paused for a Stage quiet: the Stage reinstates it when the quiet ends/)
+})
+
 // ---- D11. --assume-answered ----------------------------------------------------------------------------------------------
 test('D11. plan: --assume-answered --rounds F equals passing F\'s slugs as --decided, byte for byte', () => {
   const r = ok(R30())

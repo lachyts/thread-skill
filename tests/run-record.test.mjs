@@ -1896,6 +1896,19 @@ test('the Lead hand-over (p55-5): its kind, the paused mode, the idle reason, th
   assert.ok(!listing(ev(home)).includes('r2.jsonl'), 'nothing written for a refused line')
 })
 
+// p69-4 (gap 1): a Stage quiet's values, each accepted at its kind; awaits stays mode hard's alone.
+test('a Stage quiet (p69-4): the paused mode, the idle reason, the entry stop and time-lost stalls quiet', (t) => {
+  const home = tmpHome(t)
+  const good = [['paused', { mode: 'quiet' }], ['idle-slots', { reason: 'quiet-drain', free: 1, settings: { parallel_ceiling: 2 } }],
+    ['lead-entry', { by: 'stage', stop: 'quiet' }]]
+  for (const [kind, f] of good) emitOk(home, ['--rollout', 'r', '--kind', kind, '--json', JSON.stringify(f)], { env: EV(home) })
+  emitOk(home, ['--kind', 'time-lost', '--json', JSON.stringify({ ...TL.record, byCause: { stalls: { quiet: 1.5 } } })], { env: EV(home) })
+  assert.deepEqual(lines(path.join(ev(home), 'r.jsonl')).map((l) => l.kind), good.map(([k]) => k))
+  const r = cli(home, ['emit', '--rollout', 'r2', '--kind', 'paused', '--json', JSON.stringify({ mode: 'quiet', awaits: ['other-fix'] })], { env: EV(home) })
+  assert.equal(r.status, 2, r.stderr)
+  assert.ok(!listing(ev(home)).includes('r2.jsonl'), 'nothing written for a refused line')
+})
+
 // ADR 0089: the release step's line, one per end and per `not launched` line of a note's ## Release log.
 test('release (ADR 0089): its kind with and without a run\'s fields, and time-lost other; refused out of its shape', (t) => {
   const home = tmpHome(t)

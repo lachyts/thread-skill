@@ -81,8 +81,9 @@ it closed, spends R's drain.
 
 The move rule (resolve's `move: {due, why}`, its one copy; execute § 1.5 acts on it). due is true only for a note
 that is not archived, whose `status` is neither done nor dropped, with no `superseded_by:`, and:
-- parallel (no `shape:` or anything but serial), stamped or not: `paused:` is set and `paused_for:` is empty: a hard
-  pause, so this /thread:execute is its Reinstate. A sign-off pause (`paused_for: sign-off`, ADR 0034) is false, why
+- parallel (no `shape:` or anything but serial), stamped or not: `paused:` is set and `paused_for:` is empty or
+  `quiet` (a Stage quiet's drained pause, p69-4: nothing runs under it, as under his): a hard pause, so this
+  /thread:execute is its Reinstate. A sign-off pause (`paused_for: sign-off`, ADR 0034) is false, why
   "sign-off pause (ADR 0034): the engine's own pause, never a move": its reinstate runs on the note's snapshot and the
   session's signed-gate handles keep their cache replay. `paused_for: catch-up` with an open drain or take line
   (catch_up_open) is due, why "an Engine catch-up drained: the lead's own move (ADR 0084 d5)"; with none (its move made
@@ -620,7 +621,7 @@ def move_rule(fm, body, stamped, archived, primary=False):
             if catch_up_open(body) is None:
                 return False, CATCH_UP_DONE_WHY
             due, why = True, CATCH_UP_WHY
-        elif pf:
+        elif pf and pf.lower() != "quiet":   # p69-4: a Stage quiet's drained pause moves as his hard pause does
             if pf.lower() == "sign-off":
                 return False, SIGN_OFF_WHY
             return False, "the engine's own pause (paused_for: %s), never a move" % pf

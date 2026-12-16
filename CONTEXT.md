@@ -2065,7 +2065,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
 - **Pause** — stopping a rollout run without losing its place. Soft: a
   `pause_requested` flag (start nothing new, let what is running integrate
   and merge, exit paused; ADR 0030).
-  Hard: stop now; worktrees keep the work. _Avoid_: suspend, halt, abort.
+  Hard: stop now; worktrees keep the work. A Stage quiet's pause
+  (`paused_for: quiet`, p69-4: the Chorus Stage drains the rollout for a
+  restart or Lunch and reinstates it after) is the Stage's, never his: it
+  is priced `stalls/quiet`, and his own pause takes it over.
+  _Avoid_: suspend, halt, abort.
 - **Stop** — the run halting for a cause other than Lachy's **Pause**: a
   usage limit, a dead lead, a Mac restart or sleep, a § 7 halt, a Watchdog
   recovery, a Login its billing refused (p57-4). The Run record keeps each as its own kind, never a pause: logged

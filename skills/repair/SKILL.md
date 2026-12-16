@@ -815,7 +815,8 @@ and run its `undo` as written, with his words, in single quotes, in place of `"<
 made at Integration have no undo verb). A repeat of an undo prints `[no-change]` and writes nothing, and an undo cut
 before its line is finished by its own re-run. `sign-ruling --unsign` runs under his own stamped pause or a sign-off
 pause, which § 1's *Pause, drained or stamped* allows, since it leaves the reinstate less to restart; it never runs
-under a drain, a catch-up or a hand-over, and refuses them with its own line. Each undo leaves the stop his, marked
+under a drain, a catch-up or a hand-over, and refuses them with its own line. A Stage quiet's drained pause
+(`paused_for: quiet`, p69-4) is read as his stamped pause there, since nothing runs under either. Each undo leaves the stop his, marked
 with his words, so the next Stops pass leaves it to him.
 
 ### 4. Hand back: re-enter at the stage it stopped

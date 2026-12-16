@@ -213,7 +213,10 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
   paused             mode (soft | hard | sign-off: reconcile-rollout.py await-sign-off, the queue left only gates for
                      Lachy and closed, ADR 0034 | catch-up: `next` drained an Engine catch-up, p54-14, the engine's own
                      pause, never his | hand-over: `next` drained a Lead hand-over, or stamped its `paused:` at the
-                     drain's bound, p55-5, ADR 0085, the engine's own pause, never his); awaits? (p57-4, on mode
+                     drain's bound, p55-5, ADR 0085, the engine's own pause, never his | quiet: `next` drained a Stage
+                     quiet, `paused_for: quiet` beside Chorus's `pause_requested`, p69-4, the Stage's own pause, never
+                     his, closed by clear-pause's `resumed`, or by record-pause's when his hard pause takes it over:
+                     `resumed`, then his `paused mode=hard`, both at one ts); awaits? (p57-4, on mode
                      hard only: 1 to 8 distinct task slugs, none reserved, the tasks his pause is held until land,
                      read from the rollout's `## Pause log` entry by its wait phrases, `hold until [[x]] lands`;
                      the ledger prices such a pause as other/dependency, never his own pause)
@@ -221,7 +224,8 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
   hold-started       hold (merge | git-env | race)
   hold-ended         hold (merge | git-env | race)
   idle-slots         reason (dependency | solo | pause-drain | catch-up-drain: an Engine catch-up's drain, p54-14 |
-                     hand-over-drain: a Lead hand-over's drain, p55-5 | queue-tail | awaiting-hand-back |
+                     hand-over-drain: a Lead hand-over's drain, p55-5 | quiet-drain: a Stage quiet's drain or drained
+                     pause, p69-4 | queue-tail | awaiting-hand-back |
                      hold-merge | hold-git-env | hold-race | hold-trickle: a row waits on the machine-wide Trickle,
                      execute away.md | hold-away-cap: a row waits on the machine-wide Away cap, execute away.md |
                      hold-last-start: a row the last starts hold toward the Morning or an expected return, p28-2,
@@ -496,8 +500,9 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
   lead-entry         by (lachy | stage | watchdog | heartbeat | repair | catch-up: what opened the lead's entry,
                      catch-up the lead's own self-Reinstate at an Engine catch-up, p54-14); session? (its
                      CLAUDE_CODE_SESSION_ID), stop? (usage-limit | dead-lead | mac-restart | halt | watchdog | pause |
-                     catch-up | hand-over | login-refused: the stop this entry resumes from, absent when the lead was alive; catch-up an
-                     Engine catch-up's pause; hand-over a Lead hand-over's pause, p55-5, the fresh lead's Reinstate).
+                     catch-up | hand-over | login-refused | quiet: the stop this entry resumes from, absent when the
+                     lead was alive; catch-up an Engine catch-up's pause; hand-over a Lead hand-over's pause, p55-5, the
+                     fresh lead's Reinstate; quiet a Stage quiet's pause, p69-4).
                      p29-10:
                      reconcile-rollout.py record-entry, one per loop entry and per heartbeat tick. ledger.py reads a
                      lead-entry only by its ts (stop_spans), so neither value feeds a sum.
@@ -898,15 +903,15 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   inside it (p69-4: DarkWake on AC keeps the work running): a sleep owns [at, the first live line after at) and [the
   last live line before wake, wake), live lines read by _stop_state's rule (each at its reconciledAt when that is
   later; an inferred stopped line is none), and the stretch between those two pieces is no sleep; with no live line
-  strictly inside it, the sleep ends at its wake, whole (a line exactly at at or at wake cuts nothing). Any other stop ends at the first
-  of the next lead-entry, the next non-sleep stopped line's start and the next paused line; with none of those (a lead
-  on a pre-p29-10 Engine snapshot writes no lead-entry) at the next slot-taken, lane-taken or run-bound, else it stays
-  open and is flagged. Where a sleep overlaps another stop, the sleep owns the overlap. `calls` are those in flight at
-  the stop's start: killed by a usage-limit stop, a dead lead, a restart or a Watchdog recovery, carried on through a
-  halt, suspended through a sleep. A lead-entry with `stop` is a resume and its `by` what restarted the run; one
-  without `stop` marks the lead alive. The heartbeat writes one every tick (20 minutes), so an inferred dead-lead or
-  mac-restart starts at most one tick after the lead's last sign of life (a line stamped at its call's end, p29-12,
-  is one at its reconciledAt, the lead's write). An inferred line's ts is its write time, never backdated; `at`
+  strictly inside it, the sleep ends at its wake, whole (a line exactly at at or at wake cuts nothing). Any other stop
+  ends at the first of the next lead-entry, the next non-sleep stopped line's start and the next paused line; with none
+  of those (a lead on a pre-p29-10 Engine snapshot writes no lead-entry) at the next slot-taken, lane-taken or
+  run-bound, else it stays open and is flagged. Where a sleep overlaps another stop, the sleep owns the overlap. `calls`
+  are those in flight at the stop's start: killed by a usage-limit stop, a dead lead, a restart or a Watchdog recovery,
+  carried on through a halt, suspended through a sleep. A lead-entry with `stop` is a resume and its `by` what restarted
+  the run; one without `stop` marks the lead alive. The heartbeat writes one every tick (20 minutes), so an inferred
+  dead-lead or mac-restart starts at most one tick after the lead's last sign of life (a line stamped at its call's end,
+  p29-12, is one at its reconciledAt, the lead's write). An inferred line's ts is its write time, never backdated; `at`
   carries the past. A stop no evidence shows (the same session
   resumed hours later with no stated cause and no Mac event) is not inferred: the heartbeat's lead-entries bound it,
   and ADR 0051's monthly audit covers it. A refusal is evidence (p57-4, p69-4), read in the lead's transcript (the
@@ -920,7 +925,10 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   boot and before the session change, on any `--by` (a heartbeat tick's included: the ticks themselves were the
   refused calls), and only when the last lead-entry is 30 minutes old or more. One Login refusal after the last
   lead-entry, read with no such gate, relabels a `--cause usage-limit` or `--cause dead-lead` stop `login-refused` at
-  its L, with its text (the Stage words a billing refusal as a usage limit); `--cause watchdog` never relabels.
+  its L, with its text (the Stage words a billing refusal as a usage limit); `--cause watchdog` never relabels. Under a
+  standing pause that reconcile-rollout.py's _quieting reads as a Stage quiet's, any Login refusal after the later of
+  the last lead-entry and the pause's start writes `stopped login-refused` at the first one, with its text, and the
+  entry says stop: login-refused; under his pause, a catch-up's or a hand-over's, nothing is read.
 - Stop readers: reconcile-rollout.py stop_spans() reads every stop by this model (p29-13), and an Integration log
   line's `active=` is its `duration=` less the union of the stops inside its window whose calls stop with them (all but
   a halt, which carries its calls on), so no reader prices a usage-limit stall as Integration lane work. The line is
@@ -1734,7 +1742,7 @@ STOP_CAUSES = ("usage-limit", "dead-lead", "mac-restart", "mac-sleep", "halt", "
 HAND_OVER_GRACE_MINUTES = 45
 ENTRY_BYS = ("lachy", "stage", "watchdog", "heartbeat", "repair", "catch-up")
 ENTRY_STOPS = ("usage-limit", "dead-lead", "mac-restart", "halt", "watchdog", "pause", "catch-up", "hand-over",
-               "login-refused")
+               "login-refused", "quiet")
 CALL_KINDS = ("task", "revise", "integrate", "resume")      # run-bound's `call`
 # p57-4: lead-wait (hooks/rollout-stop-driver.py), the lead's own wait at a `waiting` turn end with nothing running: the
 # catalogue entry holds its reading rule. These three are its one copy, read by the hook and by ledger.py alike.
@@ -2187,13 +2195,13 @@ KINDS = {
     "lane-freed": (True, {"release": _enum("merge", "set-aside", "reject", "halt", "origin")},
                    {"path": _str, "triggers": _strlist, "conflict": _bool, "origin": _str}),
     "merged": (True, {}, {"pr": _pr, "readOnly": _bool, **CALL_END}),
-    "paused": (False, {"mode": _enum("soft", "hard", "sign-off", "catch-up", "hand-over")},
+    "paused": (False, {"mode": _enum("soft", "hard", "sign-off", "catch-up", "hand-over", "quiet")},
                {"awaits": _slugs(1, 8, "task")}),
     "resumed": (False, {}, {}),
     "hold-started": (False, {"hold": _enum(*HOLDS)}, {}),
     "hold-ended": (False, {"hold": _enum(*HOLDS)}, {}),
     "idle-slots": (False, {"reason": _enum("dependency", "solo", "pause-drain", "catch-up-drain", "hand-over-drain",
-                                           "queue-tail",
+                                           "quiet-drain", "queue-tail",
                                            "awaiting-hand-back",
                                            "hold-surface",
                                            "hold-merge", "hold-git-env", "hold-race", "hold-pr", "hold-heat", "hold-trickle",

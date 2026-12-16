@@ -400,8 +400,9 @@ answered, and its hours inside the window, the largest first); `previous` and `d
 the `streak`; `watch`, whether this reading sights a Watch on the top class; the `baseline` (the 2026-10-21 audit); the
 `holds` (a ceiling raise the ledger holds, step 14); and `audit`, whether the Monthly audit is due (step 10a). Waits on
 Lachy are priced as stalls (`gate`, `question`, `hand-back`), read from the record's own evidence; the engine's own
-moves as stalls too (`take-out`, and `auto-close`: a wait an automatic close ended, ADR 0086); only his own pause is
-unranked. A Lead hand-over is unranked `other` too, but for its leaderless part (p69-4): handed over and listed, its
+moves as stalls too (`take-out`, and `auto-close`: a wait an automatic close ended, ADR 0086), and so does a Stage
+quiet's pause (p69-4, `stalls/quiet`: the Stage drained the rollout for a restart or Lunch, `paused_for: quiet`, priced
+after the stops, so a Login refused inside it keeps its own cause); only his own pause is unranked. A Lead hand-over is unranked `other` too, but for its leaderless part (p69-4): handed over and listed, its
 pause past the 45-minute grace with no fresh lead's entry (a manual one from its handed line) is `stalls/lead-absent`,
 a lead for the Monthly audit.
 

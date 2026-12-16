@@ -101,6 +101,20 @@ no stamp; `started:` and `started_unattended:` are other keys.
   above `## Queue` would reorder the queue), and the wait-phrase reader (`reconcile-rollout.py`'s `_entry_waits`, read
   by `unfinished-rollout.py awaited` and by `record-pause` for a hard pause's `awaits`, p57-4) reads links there.
 
+## A Stage quiet's pause
+
+A rollout note the Chorus Stage drains for a quiet (a restart, Lunch; p69-4) carries `paused_for: quiet` beside the
+Stage's own `pause_requested: true`, and keeps it under the `paused:` the drain stamps. It is the Stage's pause, never
+his: `reconcile-rollout.py`'s `_quieting` reads it only with one of those stamps (with `paused:`, only while the Run
+record's open `paused` line is mode quiet), its drain records `paused mode=quiet` and its Reinstate moves the Engine
+snapshot as his hard pause's does.
+
+- **Writers**: the Chorus Stage, beside its own `pause_requested`, and only that one (a quiet's drain never stamps
+  over a catch-up's or a hand-over's).
+- **Clearers**: `reconcile-rollout.py clear-pause` (the Stage's Reinstate at the quiet's end, or his), and `next`,
+  which removes a `paused_for: quiet` with neither stamp before its pause read (a stale flag). His pause takes it over
+  by removing it (execute § Pausing, *His pause over a Stage quiet*).
+
 ## Hold until
 
 A hold the engine honours is frontmatter, never a sentence in the note: no script reads a sentence, so a lead
