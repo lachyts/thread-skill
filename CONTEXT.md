@@ -601,7 +601,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   refusals **Serial rollout** names apply. A row whose credential or
   irreversible gate he has not signed is never in a chain: schedule leaves it
   out with its dependants and its `## Left out at schedule` line until a bullet
-  signs it (p56-3, ADR 0034). A chain whose every row has left it (each
+  signs it (p56-3, ADR 0034). A row that names two or more checkouts is left
+  out the same way, with its `cut it one task per checkout at the next
+  reshuffle` line, and an aliased row whose where-label names one other
+  checkout is routed to launch from it (p67-1, ADR 0067 d4). A chain whose every row has left it (each
   deferred out of it, folded or dropped) reads `empty`: it holds nothing, no
   Leg will ever run it, and repair drops it (ADR 0090 d4). _Avoid_: an empty
   chain read as stuck.
@@ -695,7 +698,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   checkout claims that file or folder, and its toplevel the bare token; a path
   in no checkout is claimed path-only. Reach is not prediction (ADR 0067 d4):
   a member's launch folder, its launch commands' `--add-dir` and `cd` paths
-  (fenced or not), its first project's `Local:` and the value of a `## Launch`
+  (fenced or not), its first project's `Local:` (only while it names no
+  checkout itself) and the value of a `## Launch`
   where-label such as `**Repo:**`, at any depth, only name the checkout it
   works (its `works`), and predict nothing there; one that only reaches a
   checkout claims its own task note, with a WARN. A member's predictions are

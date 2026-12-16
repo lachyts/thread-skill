@@ -14,8 +14,8 @@
 #        worktree, a second clone and a --separate-git-dir checkout to their own toplevel (their markers are never read)
 #   P2c  the default (the vault only, for a member naming no project and no path) and its stated limit; a declared
 #        `any`
-#   P2d  launch commands (`--add-dir` and a leading `cd`, fenced or in a span) and the first project's `Local:` are
-#        derived claims; a fenced path no such command names, a comment, a Read item, a declared member, a second
+#   P2d  launch commands (`--add-dir` and a leading `cd`, fenced or in a span) and the first project's `Local:` (for a
+#        member that places itself nowhere) are derived claims; a fenced path no such command names, a comment, a Read item, a declared member, a second
 #        project's `Local:` and a backticked `Local:` with no path claim nothing; a `## Launch` path that is `/` or
 #        the home directory is never claimed (a WARN for an undeclared member)
 #   P3   the token grammar and the overlap grammar (pure: keyed `repo:<toplevel>//<path>` tokens, a bare one covering
@@ -25,21 +25,22 @@
 #        or not, one not made yet included, its surface, its launch folder) goes to the session lane; its project's
 #        `Local:` or `repos:` sends it there only when it places itself nowhere (no declared `surfaces:`, no `launch:`
 #        of its own in a checkout outside the vault, no checkout named in its `## Launch`, `touches:`, an added surface
-#        or a body path the plan reads); a member of a thread-skill project placed elsewhere is chained, and an
-#        alias-less one naming another checkout only in its `## Launch` is refused (it still reaches that `Local:`)
+#        or a body path the plan reads); a member of a thread-skill project placed elsewhere is chained, and reaches
+#        that `Local:` no more (p67-1), so an alias-less one naming another checkout only in its `## Launch` opens there
 #   P5   launch: by_alias then plain_aliases, the null, missing and unknown refusals, the project's `launch:` (a
 #        task's `launch: claude` overriding it), the alias-less member (from its one repo, its project's `Local:`
-#        included; refused when it writes two checkouts), a missing launch-folders file; a row commits only to the
-#        checkout it launches from (ADR 0074 d3): a `repo:` surface in another checkout (added, declared, `touches:`,
-#        a **Files:** span) refuses an aliased row with its remedies, a launcher there named first (its toplevel's
-#        before a deeper one's) only when that one checkout is all it commits to, a row committing to two starting at
-#        the split; a **Read...** path, `--add-dir` and `Local:` reach do not; an alias-less row opens from the one
-#        checkout its surfaces name, whatever else it reaches
+#        included while it places itself nowhere; left out with its line when it names two checkouts, p67-1), a
+#        missing launch-folders file; a row commits only to the checkout it launches from (ADR 0074 d3): a `repo:`
+#        surface in another checkout (added, declared, `touches:`, a **Files:** span) refuses an aliased row with its
+#        remedies, a launcher there named first (its toplevel's before a deeper one's), and a row committing to two is
+#        left out with its line, never offered a launch; a **Read...** path, `--add-dir` and `Local:` reach do not; an
+#        alias-less row opens from the one checkout it names, whatever else it reaches
 #   P7   vault chains claim their own project places (ADR 0059): a vault-root launch or path narrows to the first
 #        project's place (a folder note's folder, else the note and its would-be folder) and the member's own task
 #        note; Work/Tasks is bookkeeping; the whole-vault fallbacks; --surface adds; a code row never opens where its
-#        Leg cannot finish it (ruling (c) first, read through `works`; an added surface in another checkout than its
-#        launch's refuses, ADR 0074 d3; a vault launch committing to two checkouts is offered no relaunch); the serial
+#        Leg cannot finish it (ruling (c) first, read through `works`; a vault launch whose prediction names a checkout
+#        refuses, and one whose label names one is routed there; a row naming two checkouts, alias-less, by a label and
+#        an added surface, or from a vault launch, is left out with its line and offered no relaunch, p67-1); the serial
 #        check schedules every chain, a shared place WARNing that they take turns by rank (ADR 0067 d4, d9), and names
 #        this project's live chain whatever its surfaces (p63-5)
 #   P8   the 2026-11-02 replan fixture (docs/spikes/2026-11-02-replan.py) over a synthetic estate: only the same-file
@@ -74,8 +75,18 @@
 #        while it would otherwise open in the vault, the paths its body names (a backticked span or a bare ~/ path)
 #        decide its launch: one checkout gives its launcher when that folder holds the files named (else claude from
 #        the toplevel), with a WARN; a project launch in a checkout keeps the body unread, and a ledger path decides
-#        nothing; two checkouts, or a code path in none while it would open in the vault, refuse it; a vault-only
-#        body, a version or host name, a task's own launch: and a ## Launch keep today's reading
+#        nothing; two checkouts leave it out with its line (p67-1), a code path in none while it would open in the
+#        vault refuses it; a vault-only body, a version or host name, a task's own launch: and a ## Launch keep
+#        today's reading
+#   P15  a row works the one checkout it names (p67-1): a member that names its checkout itself no longer reaches its
+#        first project's `Local:` (the p66-4 shape plans on one checkout, a placed member's relative touches: key to
+#        it); an alias-less row opens from the one checkout it names; an aliased row whose where-label names one
+#        checkout other than its launch's is routed there with a WARN (that checkout's launcher, else claude from it),
+#        a label restating its launch folder aside; a **Launch:** item naming an alias names nothing, another label or
+#        toplevel span in its launch's checkout stops the route (in either span order), and a row requiring an MCP
+#        namespace keeps its launch; a row naming two is left out with its line and its dependants, the rest chained,
+#        an --unsigned naming it WARNed, needs-you listing the cut as the system's, its line free of gate words; the
+#        fix the line names clears it
 #   P6   exit 2, a malformed, folder-less alias-less or cx-* --signed-out included
 # Temp vaults, temp git repos with literal origin URLs (only `git rev-parse` and `git remote get-url` read them).
 # No vault, no network. bash 3.2-compatible (macOS).
@@ -147,6 +158,9 @@ plan() { python3 "$SC" plan --vault "$V" --launch-folders "${LFX:-$LF}" "$@" > "
 j() { printf '%s' "$out" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps(eval(sys.argv[1]), separators=(",", ":"), sort_keys=True, ensure_ascii=False))' "$1"; }
 chains='[c["tasks"] for c in d["chains"]]'
 mem() { j "{m: v[\"$2\"] for c in d[\"chains\"] for m, v in c[\"members\"].items()}[\"$1\"]"; }   # mem <slug> <field>
+left='[x["slug"] for x in d["leftOut"]]'
+# why <slug> — the last plan's leftOut line for it, raw
+why() { printf '%s' "$out" | python3 -c 'import json, sys; d = json.load(sys.stdin); print(next((x["why"] for x in d["leftOut"] if x["slug"] == sys.argv[1]), "<none>"))' "$1"; }
 
 # ── P1: grouping and order ────────────────────────────────────────────────────────────────────────────
 scen p1
@@ -205,7 +219,7 @@ scen p2
 LAUNCH="- **Repo:** \`$G\`" mkt d1
 LAUNCH="- **Repo:** \`$G\` — branch off \`main\`, one PR." mkt d2
 LAUNCH="- **Repos:** \`$G\`,
-  \`$H\`" mkt d3 'launch: cc-g'   # an alias-less row writing two checkouts is refused (P7)
+  \`$H\`" mkt d3 'launch: cc-g'   # a label and a toplevel span name two checkouts: left out (P15)
 LAUNCH="- **Launch:** \`claude\` from \`$G\`" mkt d4
 LAUNCH="\`cc-x\` — cwd \`$G/sub\`" mkt d5
 LAUNCH="- **Repo:** \`$G/sub/file.txt\`" mkt d6
@@ -228,7 +242,8 @@ hasnt "$(j 'd["warns"]')" "does not exist yet" "P2: a **Repo:** value not there 
 plan --tasks d5
 ok "$(mem d5 surfaces)|$(mem d5 works)" "[\"repo:$G//sub/\"]|[\"$G\"]" "P2: d5's unlabelled cwd span is a prediction: a folder token repo:\$G//sub/"
 plan --tasks d3
-ok "$(mem d3 surfaces)|$(mem d3 works)" "[\"vault:Work/Tasks/d3.md\"]|[\"$G\",\"$H\"]" "P2: **Repos:** with a continuation line: both toplevels are reach"
+ok "$rc|$(j "$left")" '0|["d3"]' "P2: **Repos:** with a continuation line: both toplevels name a checkout, so the row is left out (p67-1)"
+has "$(why d3)" "d3: it names the checkouts $G, $H, and a row works only the one checkout it launches from" "P2: … its line naming both"
 LAUNCH="- **Files:** \`$G/sub/new.py\`, \`$G/sub/file.txt\`" mkt d16 'launch: cc-g'
 plan --tasks d16
 ok "$(mem d16 surfaces)|$(mem d16 works)" "[\"repo:$G//sub/file.txt\",\"repo:$G//sub/new.py\"]|[\"$G\"]" "P2: **Files:** spans below the toplevel are file tokens"
@@ -414,7 +429,11 @@ mkp Bare
 PBODY="(not a single repo, so no \`Local:\` marker): scouts in \`$G/sub\`" mkp NoLocal
 mkt k1 'launch: cc-g' 'projects: ["[[HProj]]"]'
 plan --tasks k1
-ok "$(mem k1 surfaces)|$(mem k1 source)|$(mem k1 works)" "[\"vault:Work/Tasks/k1.md\"]|\"derived\"|[\"$G\",\"$H\"]" "P2d: an undeclared member reaches its first project's Local: checkout beside its launch folder"
+ok "$(mem k1 surfaces)|$(mem k1 source)|$(mem k1 works)" "[\"vault:Work/Tasks/k1.md\"]|\"derived\"|[\"$G\"]" "P2d: a member with a launch of its own in a checkout places itself, so it never reaches its first project's Local: (p67-1)"
+PBODY="Local: \`$H/\`" mkp HProjL 'launch: cc-g'
+mkt k1b 'projects: ["[[HProjL]]"]'
+plan --tasks k1b
+ok "$(mem k1b surfaces)|$(mem k1b source)|$(mem k1b works)" "[\"vault:Work/Tasks/k1b.md\"]|\"derived\"|[\"$G\",\"$H\"]" "P2d: a member that places itself nowhere reaches its first project's Local: checkout beside its project's launch folder"
 mkt k2 'projects: ["[[HProj]]"]' 'surfaces: ["ext:k"]'
 plan --tasks k2
 ok "$(mem k2 surfaces)" '["ext:k"]' "P2d control: a declared member never claims its project's Local:"
@@ -428,8 +447,8 @@ mkt k5 'projects: ["[[NoLocal]]"]'
 plan --tasks k5
 ok "$(mem k5 surfaces)" '["vault:Work/Projects/Area/NoLocal","vault:Work/Projects/Area/NoLocal.md","vault:Work/Tasks/k5.md"]' "P2d control: a backticked \`Local:\` that names no path claims nothing (its project's place only, P7)"
 LAUNCH="- **Repo:** \`$H\`" mkt k6
-plan --tasks k6,k1
-ok "$(j "$chains")|$(j '[c["checkouts"] for c in d["chains"]]')" "[[\"k1\"],[\"k6\"]]|[[\"$G\"],[\"$H\"]]" "P2d: a member working \$H and one whose project's Local: is \$H are two chains (reach predicts nothing; a chain's checkouts are its surfaces' and its launch folders', never a Local: reach)"
+plan --tasks k6,k1b
+ok "$(j "$chains")|$(j '[c["checkouts"] for c in d["chains"]]')" "[[\"k1b\"],[\"k6\"]]|[[\"$G\"],[\"$H\"]]" "P2d: a member working \$H and one whose project's Local: is \$H are two chains (reach predicts nothing; a chain's checkouts are its surfaces' and its launch folders', never a Local: reach)"
 
 # ── P3: the overlap grammar ───────────────────────────────────────────────────────────────────────────
 ovl() {
@@ -551,7 +570,7 @@ mkt v14 'projects: ["[[TSProj]]"]' 'touches: [x.py]'
 mkt v15 'projects: ["[[TSProj]]"]' 'launch: cc-n'
 plan --tasks r5,r6,v4,v5,v9b,v11,v12,v13,v16,r6b,v6,v7,v8,v14,v15 --surface "v13=$G/sub/file.txt"
 ok "$rc|$(j "$chained")" '0|["r5","r6","v11","v12","v13","v16","v4","v5","v9b"]' "P4: a thread-skill project's member that places itself (surfaces, its own launch, a ## Launch path, touches:, a body path, --surface) is chained"
-ok "$(mem v4 works)|$(mem v11 surfaces)|$(mem v13 launch)|$(mem v16 launch)" "[\"$G\",\"$TS\"]|[\"repo:$G//sub/file.txt\"]|{\"alias\":\"claude\",\"folder\":\"$G\"}|{\"alias\":\"claude\",\"folder\":\"$G\"}" "P4: … its first project's Local: still reach, its touches: claimed, an alias-less row opening in the checkout it names"
+ok "$(mem v4 works)|$(mem v11 surfaces)|$(mem v13 launch)|$(mem v16 launch)" "[\"$G\"]|[\"repo:$G//sub/file.txt\"]|{\"alias\":\"claude\",\"folder\":\"$G\"}|{\"alias\":\"claude\",\"folder\":\"$G\"}" "P4: … its first project's Local: no reach (p67-1), its touches: claimed, an alias-less row opening in the checkout it names"
 while IFS='|' read -r t w; do
   ok "$(j "$lane.get(\"$t\")")" "\"$w $PO\"" "P4: $t goes to the session lane: $w"
 done <<EOF
@@ -562,12 +581,11 @@ v8|its project [[TSProj]]'s Local: $TS
 v14|its surface repo:$TS//x.py
 v15|its project [[TSProj]]'s Local: $TS
 EOF
-# An alias-less row naming another checkout only in its ## Launch still reaches its first project's Local: (ADR 0067 d4),
-# so it works two checkouts and is refused (ADR 0059 d4) until it declares surfaces: (v9b above).
+# An alias-less row naming another checkout only in its ## Launch places itself there, so it reaches its first
+# project's Local: no more (p67-1, ADR 0067 d4): it opens in the one checkout it names, with no surfaces: (v9b above).
 LAUNCH="- **Launch:** \`claude\` from \`$G\`" mkt v9 'projects: ["[[TSProj]]"]' 'launch: claude'
 plan --tasks v9
-ok "$rc|$out" "3|" "P4: an alias-less thread-skill project member naming another checkout only in its ## Launch exits 3"
-has "$err" "REFUSE: v9: it writes the checkouts $G, $TS and has no launch alias" "P4: … refused for the two checkouts it works, never laned"
+ok "$rc|$(j "$chains")|$(mem v9 launch)|$(j 'd["sessionLane"]')" "0|[[\"v9\"]]|{\"alias\":\"claude\",\"folder\":\"$G\"}|[]" "P4: an alias-less thread-skill project member naming another checkout only in its ## Launch is chained there, never laned"
 LAUNCH="- **Launch:** \`cd $TS/newdir && claude\`" mkt v10
 plan --tasks v10
 ok "$(j "$lane")" "{\"v10\":\"its ## Launch cd $TS/newdir $PO\"}" "P4: a launch-command path not made yet inside a thread-skill checkout goes to the session lane"
@@ -633,11 +651,12 @@ plan --tasks l8,l9
 ok "$(mem l8 launch)" "{\"alias\":\"claude\",\"folder\":\"$G\"}" "P5: an alias-less row opens claude from its single repo"
 ok "$(mem l9 launch)" "{\"alias\":\"claude\",\"folder\":\"$V\"}" "P5: … or from the vault root with zero repos"
 plan --tasks l10
-ok "$rc|$out" "3|" "P5: an alias-less row writing two checkouts exits 3 (its Leg could finish only one)"
-has "$err" "REFUSE: l10: it writes the checkouts $G, $H and has no launch alias" "P5: … naming them, read from its surfaces' checkouts (ADR 0074 d3)"
+ok "$rc|$(j "$chains")|$(j "$left")" '0|[]|["l10"]' "P5: an alias-less row writing two checkouts is left out (its Leg could finish only one; p67-1)"
+has "$(why l10)" "l10: it names the checkouts $G, $H, and a row works only the one checkout it launches from (ADR 0074 d3)" "P5: … naming them, read from its surfaces' checkouts"
+has "$(why l10)" "$G by its surfaces: repo:$G (drop it from \`surfaces:\`)" "P5: … each with its declared source and fix"
 mkt l12 "surfaces: [\"repo:$G//sub/file.txt\", \"repo:$H//x.py\"]"
 plan --tasks l12
-ok "$rc|$out" "3|" "P5: … and so do file tokens in two checkouts, read from the surfaces' checkouts (ADR 0074 d3)"
+ok "$rc|$(j "$left")" '0|["l12"]' "P5: … and so do file tokens in two checkouts, read from the surfaces' checkouts (ADR 0074 d3)"
 PBODY="Local: \`$H\`" mkp HLocal
 mkt l11 'projects: ["[[HLocal]]"]'
 plan --tasks l11
@@ -669,21 +688,21 @@ LFX="$LFD" plan --tasks l14 --surface "l14=$G/sub/file.txt"
 ok "$rc|$out" "3|" "P5: … with a deeper launcher listed first in that checkout"
 has "$err" "; launch it with \`cc-g\` (its folder $G is in $G), split it" "P5: … its remedy names the toplevel's launcher before the deeper one's"
 hasnt "$err" "cc-gdeep" "P5: … and never the deeper one"
-# A relaunch fixes a row only when every checkout it commits to is one checkout (ADR 0074 d3's "that checkout"):
-# a row committing to two is refused from any launch, so its remedies start at the split.
+# A relaunch fixes a row only when it commits to one checkout (ADR 0074 d3's "that checkout"): a row committing to two
+# names two, so it is left out with its line (p67-1), its remedy the cut, never a launch.
 mkt l23 'launch: cc-g' 'touches:' '  - sub/file.txt' "  - $H/x.py"
 plan --tasks l23
-ok "$rc|$out" "3|" "P5: an aliased row committing to its launch's checkout and another exits 3"
-has "$err" "REFUSE: l23: its launch cc-g opens in $G, in the checkout $G, but it commits to the checkouts $G, $H: a review cannot leave the Session's cwd, so no one launch could finish it (ADR 0074 d3): split it into one task per checkout chained by \`depends-on:\`" "P5: … naming both checkouts, its remedy starting at the split"
-has "$err" "or, for a checkout it only reads, declare \`surfaces:\` without that checkout or move the path under a **Read...** item" "P5: … then the read-only remedy"
-hasnt "$err" "launch it with" "P5: … offering no launcher (a launch from $H would still be refused for $G)"
-hasnt "$err" "launch it from" "P5: … nor a launch from either checkout"
+ok "$rc|$(j "$left")" '0|["l23"]' "P5: an aliased row committing to its launch's checkout and another is left out"
+has "$(why l23)" "l23: it names the checkouts $G, $H, and a row works only the one checkout it launches from (ADR 0074 d3): cut it one task per checkout at the next reshuffle, chained by \`depends-on:\`" "P5: … naming both checkouts, its remedy the cut"
+has "$(why l23)" "for a checkout it only reads, clear what names it there: $G by its touches: sub/file.txt (declare \`surfaces:\` without it); $H by its touches: $H/x.py (declare \`surfaces:\` without it)" "P5: … then what names each, a relative touches: item too, with its fix"
+hasnt "$(why l23)" "launch it with" "P5: … offering no launcher (a launch from $H would still be refused for $G)"
+hasnt "$(why l23)" "launch it from" "P5: … nor a launch from either checkout"
 mkt l24 'launch: cc-g' "surfaces: [\"repo:$H//x.py\", \"repo:$W//_shared/x/\"]"
 plan --tasks l24
-ok "$rc|$out" "3|" "P5: an aliased row committing to two other checkouts exits 3"
-has "$err" "REFUSE: l24: its launch cc-g opens in $G, in the checkout $G, but it commits to the checkouts $H, $W: a review cannot leave the Session's cwd, so no one launch could finish it (ADR 0074 d3): split it" "P5: … naming both, its remedy starting at the split"
-hasnt "$err" "launch it with" "P5: … offering no launcher, though $W has one (cc-w)"
-hasnt "$err" "launch it from" "P5: … nor a launch from either checkout"
+ok "$rc|$(j "$left")" '0|["l24"]' "P5: an aliased row committing to two other checkouts is left out"
+has "$(why l24)" "l24: it names the checkouts $H, $W, and a row works only the one checkout it launches from (ADR 0074 d3): cut it" "P5: … naming both, its remedy the cut"
+hasnt "$(why l24)" "launch it with" "P5: … offering no launcher, though $W has one (cc-w)"
+hasnt "$(why l24)" "launch it from" "P5: … nor a launch from either checkout"
 mkt l15 'launch: cc-g' "surfaces: [\"repo:$H//x.py\"]"
 mkt l16 'launch: cc-g' "touches: [\"$H/x.py\"]"
 LAUNCH="- **Files:** \`$H/x.py\`" mkt l17 'launch: cc-g'
@@ -712,10 +731,10 @@ plan --tasks l21 --surface "l21=$TMP/gw/a.txt"
 ok "$rc|$(mem l21 surfaces)" "0|[\"repo:$TMP/gw//a.txt\"]" "P5: a launch in a linked worktree commits to its main worktree's key, so it passes"
 LAUNCH="- **Files:** \`$G/sub/file.txt\`" mkt l22 'projects: ["[[HLocal]]"]'
 plan --tasks l22
-ok "$rc|$(mem l22 launch)|$(mem l22 works)" "0|{\"alias\":\"claude\",\"folder\":\"$G\"}|[\"$G\",\"$H\"]" "P5: an alias-less row opens from the one checkout its surfaces name, whatever else it reaches"
+ok "$rc|$(mem l22 launch)|$(mem l22 works)" "0|{\"alias\":\"claude\",\"folder\":\"$G\"}|[\"$G\"]" "P5: an alias-less row opens from the one checkout its surfaces name, its project's Local: no reach once it names one (p67-1)"
 plan --tasks l12
-has "$err" "REFUSE: l12: it writes the checkouts $G, $H and has no launch alias: a review cannot leave the Session's cwd, so its Leg could finish only one (ADR 0074 d3): split it" "P5: an alias-less row whose surfaces name two checkouts is refused by d3, naming them"
-hasnt "$err" "leg.py done finishes only commits" "P5: … not by ADR 0059 d4's works-based refusal (r1 pins that one)"
+has "$(why l12)" "l12: it names the checkouts $G, $H, and a row works only the one checkout it launches from (ADR 0074 d3)" "P5: an alias-less row whose surfaces name two checkouts is left out by d3, naming them"
+hasnt "$(why l12)" "leg.py done finishes only commits" "P5: … not by ADR 0059 d4's works-based refusal"
 LFX="$TMP/none.json" plan --tasks l2
 ok "$rc|$out" "3|" "P5: a missing launch-folders file while an alias needs it exits 3"
 has "$err" "l2: launch alias cc-g needs $TMP/none.json, which is missing or unreadable" "P5: … naming the path"
@@ -852,24 +871,28 @@ has "$(j 'd["warns"]')" "a1: --surface $V/Work/Tasks is under Work/Tasks: task a
 # 9. A code row never opens where its Leg cannot finish it.
 LAUNCH="- **Repos:** \`$G\`, \`$H\`" mkt r1
 LFX="$LFX7" plan --tasks r1
-ok "$rc|$out" "3|" "P7: an alias-less row writing two checkouts exits 3"
-has "$err" "REFUSE: r1: it writes the checkouts $G, $H and has no launch alias: leg.py done finishes only commits in the Leg's own checkout" "P7: … naming both and why"
-LAUNCH="- **Repo:** \`$G\`" mkt r2 'launch: cc-v'
+ok "$rc|$(j "$left")" '0|["r1"]' "P7: an alias-less row naming two checkouts is left out (p67-1)"
+has "$(why r1)" "r1: it names the checkouts $G, $H, and a row works only the one checkout it launches from (ADR 0074 d3)" "P7: … naming both and why"
+LAUNCH="- **Files:** \`$G/sub/file.txt\`" mkt r2 'launch: cc-v'
 LFX="$LFX7" plan --tasks r2
 ok "$rc|$out" "3|" "P7: a vault launch writing a checkout exits 3"
 has "$err" "REFUSE: r2: its launch cc-v opens in $V, inside the vault, but it writes the checkout $G" "P7: … naming the launch and the checkout"
 has "$err" "so give it a \`launch:\` whose folder is in that checkout, split it" "P7: … its remedy a launch from that checkout first"
+LAUNCH="- **Repo:** \`$G\`" mkt r2b 'launch: cc-v'
+LFX="$LFX7" plan --tasks r2b
+ok "$rc|$(mem r2b launch)|$(mem r2b works)" "0|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"$G\"]" "P7: a vault launch whose label names one checkout is routed there (p67-1)"
+has "$(j 'd["warns"]')" "WARN: r2b: its ## Launch names the checkout $G as where it works, not its launch cc-v's ($V): it launches with \`cc-g\` from $G" "P7: … with the route WARN naming the vault launch"
 mkt r7 'launch: cc-v' "surfaces: [\"repo:$G//sub/file.txt\", \"repo:$H//x.py\"]"
 LFX="$LFX7" plan --tasks r7
-ok "$rc|$out" "3|" "P7: a vault launch committing to two checkouts exits 3"
-has "$err" "REFUSE: r7: its launch cc-v opens in $V, inside the vault, but it writes the checkouts $G, $H: leg.py done finishes only commits in the Leg's own checkout, so split it into one task per checkout" "P7: … its remedy starting at the split (ADR 0074 d3 refuses it from any one launch)"
-hasnt "$err" "give it a \`launch:\`" "P7: … offering no relaunch"
-LAUNCH="- **Repo:** \`$G\`" mkt r3 'launch: cc-vl'
+ok "$rc|$(j "$left")" '0|["r7"]' "P7: a vault launch committing to two checkouts is left out (p67-1)"
+has "$(why r7)" "r7: it names the checkouts $G, $H, and a row works only the one checkout it launches from (ADR 0074 d3): cut it one task per checkout" "P7: … its remedy the cut (ADR 0074 d3 refuses it from any one launch)"
+hasnt "$(why r7)" "give it a \`launch:\`" "P7: … offering no relaunch"
+LAUNCH="- **Files:** \`$G/sub/file.txt\`" mkt r3 'launch: cc-vl'
 LFX="$LFX7" plan --tasks r3
 ok "$rc" 3 "P7: … and so does a symlinked vault launch"
 has "$err" "REFUSE: r3: its launch cc-vl opens in $S/vlink, inside the vault" "P7: … caught through its realpath"
 if [ -d "$S/VAULT" ]; then
-  LAUNCH="- **Repo:** \`$G\`" mkt r5 'launch: cc-vc'
+  LAUNCH="- **Files:** \`$G/sub/file.txt\`" mkt r5 'launch: cc-vc'
   LFX="$LFX7" plan --tasks r5
   ok "$rc" 3 "P7: … and a case-variant vault launch"
 else
@@ -880,9 +903,9 @@ LFX="$LFX7" plan --tasks r4
 ok "$rc|$(mem r4 launch)" "0|{\"alias\":\"claude\",\"folder\":\"$G\"}" "P7: an alias-less row with one checkout and a path-only place opens from the checkout"
 LAUNCH="- **Repo:** \`$G\`" mkt r6 'launch: cc-g'
 LFX="$LFX7" plan --tasks r6 --surface "r6=$H/x.py"
-ok "$rc|$out" "3|" "P7: an aliased row whose added surface sits in another checkout exits 3 (ADR 0074 d3)"
-has "$err" "REFUSE: r6: its launch cc-g opens in $G, in the checkout $G, but it commits to the checkout $H" "P7: … naming its launch and that checkout"
-has "$err" "; launch it from $H, split it into one task per checkout" "P7: … the remedy a launch from that checkout (no launcher there)"
+ok "$rc|$(j "$left")" '0|["r6"]' "P7: an aliased row whose label names its launch's checkout and whose added surface sits in another is left out (p67-1)"
+has "$(why r6)" "r6: it names the checkouts $G, $H, and a row works only the one checkout it launches from (ADR 0074 d3)" "P7: … naming both"
+has "$(why r6)" "$G by its ## Launch path $G (move it under a **Read...** item); $H by --surface $H/x.py (drop its \`--surface\`)" "P7: … the label and the added path, each with its fix"
 LFX="$LFX7" plan --tasks r6 --surface "r6=$G/sub/file.txt"
 ok "$rc|$(mem r6 surfaces)|$(mem r6 launch)" "0|[\"repo:$G//sub/file.txt\"]|{\"alias\":\"cc-g\",\"folder\":\"$G\"}" "P7: a row whose only checkout is its launch's passes"
 # 10. Ruling (c) comes first: a session-lane member is never refused for its launch.
@@ -1078,9 +1101,6 @@ $NEED" mkt sw9
 LAUNCH="$NEED" mkt sw10 'launch: cc-ts' 'surfaces: ["ext:sw10"]'
 LAUNCH="$NEED" mkt sw11 'launch: cc-gone' 'surfaces: ["ext:sw11"]'
 SEVEN=(--tasks sw1,sw2,sw3,sw4,sw5,sw6,sw7 --dep sw5=sw4 --dep sw6=sw2)
-left='[x["slug"] for x in d["leftOut"]]'
-# why <slug> — the last plan's leftOut line for it, raw
-why() { printf '%s' "$out" | python3 -c 'import json, sys; d = json.load(sys.stdin); print(next((x["why"] for x in d["leftOut"] if x["slug"] == sys.argv[1]), "<none>"))' "$1"; }
 plan "${SEVEN[@]}"
 ok "$rc|$(mem sw1 mcp)|$(mem sw7 mcp)|$(mem sw4 mcp)|$(j 'd["leftOut"]')" '0|["mcp__nowhere__*"]|["mcp__nowhere__*","mcp__other__*"]|[]|[]' \
    "P11: each member's mcp is its required list (the optional part dropped), and with no --signed-out nothing is left out"
@@ -1324,11 +1344,13 @@ done
 plan --tasks d2,d4
 has "$(j 'd["warns"]')" "WARN: d4: $DW the checkout $G: it launches with \`cc-g\` from $G, not its project's launch cc-a-web; give it a ## Launch to launch it elsewhere" "P14: … the touches: row with a WARN naming the launch it took"
 hasnt "$(j 'd["warns"]')" "WARN: d2: $DW" "P14: … and the row whose body is unread with none"
-# Two checkouts, or a code path it cannot place while it would open in the vault: refused, never given the vault.
+# Two checkouts: left out with its line (p67-1); a code path it cannot place while it would open in the vault: refused,
+# never given the vault.
 BODY="Edit \`$G/sub/file.txt\` and \`$H/x.py\`." mkt d5
 plan --tasks d5
-ok "$rc|$out" "3|" "P14: a body naming files in two checkouts exits 3"
-has "$err" "REFUSE: d5: $DW the checkouts $G, $H: a review cannot leave the Session's cwd, so no one launch could finish it (ADR 0074 d3)" "P14: … naming both"
+ok "$rc|$(j "$left")" '0|["d5"]' "P14: a body naming files in two checkouts is left out"
+has "$(why d5)" "d5: it names the checkouts $G, $H, and a row works only the one checkout it launches from (ADR 0074 d3)" "P14: … naming both"
+has "$(why d5)" "$G by its body path $G/sub/file.txt (declare \`surfaces:\` without it); $H by its body path $H/x.py (declare \`surfaces:\` without it)" "P14: … each by its body path, with its fix"
 BODY="Repair the rows of \`_shared/knowledge/METHOD.md\`." mkt d6
 plan --tasks d6
 ok "$rc|$out" "3|" "P14: a body naming a code path in no checkout it can place, with a vault launch, exits 3"
@@ -1348,6 +1370,149 @@ ok "$rc|$(mem d8 launch)|$(mem d8 surfaces)|$(mem d9 launch)|$(mem d9 surfaces)"
    "0|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"vault:Work/Tasks/d8.md\"]|{\"alias\":\"claude\",\"folder\":\"$G\"}|[\"vault:Work/Tasks/d9.md\"]" \
    "P14: control: a task with its own launch: or a ## Launch never reads its body"
 LFX=""
+
+# ── P15: a row works the one checkout it names (p67-1) ───────────────────────────────────────────────────
+# The 4 Dec estate pass wrote chains whose rows work a checkout the chain has no Chain copy of, and Leg 1 set 14 aside.
+# A member that names its checkout itself no longer reaches its first project's Local:; an aliased row whose where-label
+# names one checkout other than its launch's is routed there; a row naming two is left out with its line, the rest of
+# the chain written, and needs-you lists it with the cut.
+scen p15
+RW="its ## Launch names the checkout"
+# 1. The p66-4 shape: alias-less, its project's Local: a thread-skill checkout, its ## Launch naming $G.
+PBODY="Local: \`$TS\`" mkp TSP
+LAUNCH="- **Launch:** \`claude\` from \`$G\`
+- **Repo:** \`$G\`
+- **MCP:** none required
+- **Read first:** \`$TS/x.sh\`, read only" mkt a1 'projects: ["[[TSP]]"]' 'launch: claude'
+plan --tasks a1
+ok "$rc|$(j "$chains")|$(mem a1 launch)|$(mem a1 works)|$(j 'd["sessionLane"]')" "0|[[\"a1\"]]|{\"alias\":\"claude\",\"folder\":\"$G\"}|[\"$G\"]|[]" \
+   "P15: a p66-4-shaped member plans on the one checkout its ## Launch names, its project's Local: no reach"
+LAUNCH="- **Repo:** \`$G\`" mkt a2 'projects: ["[[TSP]]"]' 'launch: cc-g' 'touches: [sub/file.txt]'
+plan --tasks a2
+ok "$rc|$(mem a2 surfaces)|$(mem a2 works)" "0|[\"repo:$G//sub/file.txt\"]|[\"$G\"]" "P15: … so a placed member's relative touches: key to its one checkout (p36-22)"
+PBODY="Local: \`$H\`" mkp HL 'launch: cc-g'
+mkt a3 'projects: ["[[HL]]"]'
+plan --tasks a3
+ok "$(mem a3 works)" "[\"$G\",\"$H\"]" "P15: control: a member that places itself nowhere still reaches its project's Local:"
+LAUNCH="- **Repo:** \`$G\`
+\`\`\`bash
+claude --add-dir $H
+\`\`\`" mkt x1
+plan --tasks x1
+ok "$rc|$(mem x1 launch)|$(mem x1 works)" "0|{\"alias\":\"claude\",\"folder\":\"$G\"}|[\"$G\",\"$H\"]" "P15: an alias-less row opens from the one checkout it names, whatever else it reaches"
+# 2. The route: an aliased row whose where-label names one checkout other than its launch's opens there.
+LAUNCH="- **Repo:** \`$G\`" mkt r1 'launch: cc-a-seo'
+LAUNCH="- **Repo:** \`$H\`" mkt r2 'launch: cc-a-seo'
+LAUNCH="- **Repo:** \`$G\`" mkt r3 'launch: cc-ts'
+LAUNCH="- **Launch:** \`cc-a-seo\` from \`$W/aw/launchers/seo\`
+- **Repo:** \`$G\`" mkt r4 'launch: cc-a-seo'
+LAUNCH="- **Repo:** \`$G/sub/\`" mkt r5 'launch: cc-a-seo'
+LAUNCH="- **Workspace:** \`$W/aw\`
+- **Repo:** \`$G\`" mkt r6 'launch: cc-a-seo'
+SEO="$W/aw/launchers/seo"
+while IFS='|' read -r t al fo c oa of lab; do
+  plan --tasks "$t"
+  ok "$rc|$(mem "$t" launch)|$(mem "$t" works)|$(j '[c["checkouts"] for c in d["chains"]]')|$(j 'd["sessionLane"]')|$(j "$left")" \
+     "0|{\"alias\":\"$al\",\"folder\":\"$fo\"}|[\"$c\"]|[[\"$c\"]]|[]|[]" "P15: $lab"
+  has "$(j 'd["warns"]')" "WARN: $t: $RW $c as where it works, not its launch $oa's ($of): it launches with \`$al\` from $fo and works that checkout's Chain copy (ADR 0067 d4, ADR 0074 d3)" "P15: … $t with the route WARN"
+done <<EOF
+r1|cc-g|$G|$G|cc-a-seo|$SEO|a cc-a-seo row whose **Repo:** is \$G is routed to cc-g
+r2|claude|$H|$H|cc-a-seo|$SEO|… one whose **Repo:** checkout has no launcher opens claude from it
+r3|cc-g|$G|$G|cc-ts|$TS|… a cc-ts row routed to \$G is chained, never laned
+r4|cc-g|$G|$G|cc-a-seo|$SEO|… a **Launch:** item naming its alias names no checkout, and its path restating the launch leaves works
+r5|cc-g|$G|$G|cc-a-seo|$SEO|… a label at depth takes the toplevel's launcher before a deeper one
+r6|cc-g|$G|$G|cc-a-seo|$SEO|… a label restating its launch folder (one holding it) decides no route and leaves works
+EOF
+LAUNCH="- **Repo:** \`$G\`" mkt r0 'launch: cc-g'
+plan --tasks r0
+hasnt "$(j 'd["warns"]')" "$RW" "P15: control: a label in its own launch's checkout routes nothing"
+# A **Launch:** item naming an alias states that launch: its paths are reach only (the audio-intake shape, its --add-dir
+# in prose), so with a label restating the launch folder nothing routes, and it keeps base's works.
+LAUNCH="- **Launch:** \`cc-g\` — repo as cwd, \`$W\` on \`--add-dir\`
+- **Engine:** \`$G/\`" mkt r7 'launch: cc-g'
+plan --tasks r7
+ok "$rc|$(mem r7 launch)|$(mem r7 works)" "0|{\"alias\":\"cc-g\",\"folder\":\"$G\"}|[\"$G\",\"$W\"]" "P15: a **Launch:** item naming its alias gives no label: its --add-dir in prose routes nothing"
+hasnt "$(j 'd["warns"]')" "$RW" "P15: … with no route WARN"
+# A label in the launch folder's checkout that does not restate the launch folder counts, so it stops the route.
+LAUNCH="- **Repo:** \`$G\`
+- **Workspace:** \`$W/aw/docs\`" mkt r8 'launch: cc-a-seo'
+plan --tasks r8
+ok "$rc|$(j "$left")" '0|["r8"]' "P15: a label in its launch's checkout that is not its launch folder stops the route: it names two"
+has "$(why r8)" "$W by its ## Launch path $W/aw/docs (move it under a **Read...** item)" "P15: … its line naming that label"
+# A route never drops a seat's servers: a row whose ## Launch requires an MCP namespace keeps its launch.
+LAUNCH="- **Repo:** \`$G\`
+- **MCP:** required \`mcp__x__*\`" mkt r9 'launch: cc-a-seo'
+plan --tasks r9
+ok "$rc|$(mem r9 launch)|$(mem r9 works)" "0|{\"alias\":\"cc-a-seo\",\"folder\":\"$SEO\"}|[\"$G\",\"$W\"]" "P15: a row requiring an MCP namespace is never routed: it keeps its launch"
+has "$(j 'd["warns"]')" "WARN: r9: $RW $G as where it works, not its launch cc-a-seo's ($SEO), but it requires mcp__x__*, which a route could leave behind: it keeps \`cc-a-seo\`, unrouted (ADR 0067 d4); give it a \`launch:\` whose folder is in $G and that carries them" "P15: … with a WARN naming its namespaces"
+# A toplevel span in the launch folder's checkout is never restated (a/b: the span order changes nothing): beside a
+# label naming another checkout it names two, and in a thread-skill checkout it is ruling (c)'s source.
+while IFS='|' read -r t al l s lab; do
+  LAUNCH="- **Repo:** \`$l\`; \`$s\` too" mkt "$t" "launch: $al"
+  plan --tasks "$t"
+  case "$t" in
+    t*) ok "$rc|$(j "$left")|$(j "$chains")" "0|[\"$t\"]|[]" "P15: $lab is left out, naming two" ;;
+    *)  ok "$rc|$(j '[s["slug"] for s in d["sessionLane"]]')" "0|[\"$t\"]" "P15: $lab goes to the session lane" ;;
+  esac
+done <<EOF
+t1|cc-w|$G|$W|a cc-w row whose label is \$G and whose span is its own \$W
+t2|cc-w|$W|$G|… and one whose label is \$W and whose span is \$G
+u1|cc-ts|$G|$TS|a cc-ts row whose label is \$G and whose span is its own \$TS
+u2|cc-ts|$TS|$G|… and one whose label is \$TS and whose span is \$G
+EOF
+# 3. Two checkouts: the row and its dependant are left out with their lines, the rest of the project chained.
+mkp SP
+LAUNCH="- **Repo:** \`$G\`
+- **Files:** \`$H/x.py\`
+- **MCP:** required \`mcp__x__*\`" mkt s1 'projects: ["[[SP]]"]' 'launch: cc-a-seo'
+mkt s2 'projects: ["[[SP]]"]' 'surfaces: ["ext:s2"]'
+mkt s3 'projects: ["[[SP]]"]' 'surfaces: ["ext:s3"]' 'depends-on: ["[[s1]]"]'
+# An --unsigned and a --signed-out naming it change nothing: it is cut before any gate or sign-in is asked.
+plan --tasks s1,s2,s3 --unsigned 's1=credential: x' --signed-out 'mcp__x__*@cc-a-seo'
+ok "$rc|$(j "$chains")|$(j "$left")|$(j '[x.get("unsigned") for x in d["leftOut"]]')" '0|[["s2"]]|["s1","s3"]|[null,null]' \
+   "P15: a row naming two checkouts is left out with its dependant, no unsigned field even when --unsigned names it, the rest chained, exit 0"
+has "$(j 'd["warns"]')" "WARN: --unsigned s1=credential: x: s1 names two checkouts and is left out to be cut first, never held for a gate (p67-1)" "P15: … the --unsigned with a WARN"
+hasnt "$(j 'd["warns"]')" "it leaves out no chain member" "P15: … and a --signed-out key it matches still leaves one out"
+L1=$(why s1); L3=$(why s3)
+hasnt "$L1" "unsigned gate" "P15: … its line holds no gate"
+hasnt "$L1" "sign in" "P15: … and no sign-in"
+has "$L1" "s1: it names the checkouts $G, $H, and a row works only the one checkout it launches from (ADR 0074 d3): cut it one task per checkout at the next reshuffle, chained by \`depends-on:\`, then /thread:orient --steer" "P15: … its line names both checkouts and the cut"
+has "$L1" "$H by its ## Launch path $H/x.py (move it under a **Read...** item)" "P15: … and what names each, with the fix that clears it"
+ok "$L3" "s3: depends on [[s1]], left out: cut [[s1]] one task per checkout at the next reshuffle, then /thread:orient --steer" "P15: … its dependant's line names the row to cut"
+printf '\n## Left out at schedule\n\n- 2026-12-16 %s\n' "$L1" >> "$T/s1.md"
+printf '\n## Left out at schedule\n\n- 2026-12-16 %s\n' "$L3" >> "$T/s3.md"
+HOME="$S" python3 "$UR" needs-you --tasks-dir "$T" --now 2026-12-16T09:00:00Z > "$S.ny" 2> "$S.nyerr"
+nyi() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); i=next((i for i in d["items"] if i["task"]==sys.argv[2]), {}); print("|".join(str(i.get(k)) for k in sys.argv[3:]))' "$S.ny" "$@"; }
+ok "$(nyi s1 kind source owner act why)" "hands-on|left-out|system|cut it one task per checkout at the next reshuffle (/thread:orient), then /thread:orient --steer|S1 was left out of its chain: it names more than one checkout and waits to be cut into one task per checkout." \
+   "P15: needs-you lists the row as the system's, its act the cut at the next reshuffle"
+ok "$(nyi s3 kind owner act why)" "hands-on|system|cut [[s1]] one task per checkout at the next reshuffle (/thread:orient), then /thread:orient --steer|S3 was left out of its chain: s1 comes first and waits to be cut into one task per checkout." \
+   "P15: … and its dependant with the row to cut"
+hasnt "$(nyi s1 act)$(nyi s3 act)" "sign in" "P15: … neither act a sign-in"
+sw=$(python3 - "$root/skills/_shared/scripts/gated_inputs.py" "$L1" "$L3" <<'PY'
+import importlib.util, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("gi", sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+print(sum(len(v) for t in sys.argv[2:] for v in m.sweep(t).values()))
+PY
+)
+ok "$sw" 0 "P15: … and neither line holds a spend, credential or irreversible hit for the gate sweep"
+# 4. The remedy the line names clears it: a checkout it only reads moves under **Read...**, or out of what it predicts.
+LAUNCH="- **Repo:** \`$G\`
+- **Workspace:** \`$H\`" mkt s4
+plan --tasks s4
+ok "$rc|$(j "$left")" '0|["s4"]' "P15: an alias-less row whose labels name two checkouts is left out"
+has "$(why s4)" "$H by its ## Launch path $H (move it under a **Read...** item)" "P15: … its line naming the label and its fix"
+LAUNCH="- **Repo:** \`$G\`
+- **Read first:** \`$H\`" mkt s4
+plan --tasks s4
+ok "$rc|$(j "$chains")|$(mem s4 launch)|$(mem s4 works)" "0|[[\"s4\"]]|{\"alias\":\"claude\",\"folder\":\"$G\"}|[\"$G\"]" "P15: … moved under **Read...**, it is chained on the one checkout"
+LAUNCH="- **Repo:** \`$G\`" mkt s5 'launch: cc-g' "touches: [\"$H/x.py\"]"
+plan --tasks s5
+ok "$rc|$(j "$left")" '0|["s5"]' "P15: an aliased row whose touches: name another checkout is left out"
+has "$(why s5)" "$H by its touches: $H/x.py (declare \`surfaces:\` without it)" "P15: … its line naming the touches: item and its fix"
+LAUNCH="- **Repo:** \`$G\`" mkt s5 'launch: cc-g' "touches: [\"$H/x.py\"]" "surfaces: [\"repo:$G//sub/file.txt\"]"
+plan --tasks s5
+ok "$rc|$(j "$chains")" '0|[["s5"]]' "P15: … with surfaces: declared without it, it is chained"
 
 # ── P6: exit 2────────────────────────────────────────────────────────────────────────────────────────
 scen p6

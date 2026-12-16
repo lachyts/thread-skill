@@ -290,6 +290,8 @@ The price is a plainer sentence than the reason; p71-4's `proposal` carries the 
 | `left-out-row` | `{task} was left out of its chain: {row} comes first and waits for {waits}.` |
 | `left-out-sign-in` | `{task} was left out of its chain and waits for you to sign in.` |
 | `left-out-steer` | `{task} was left out of its chain and waits to be scheduled again.` |
+| `left-out-split` | `{task} was left out of its chain: it names more than one checkout and waits to be cut into one task per checkout.` |
+| `left-out-split-row` | `{task} was left out of its chain: {row} comes first and waits to be cut into one task per checkout.` |
 | `take-out` | `{task} was taken out of its rollout {times} and waits for a ruling.` |
 | `felt-open` | `{task} has landed and waits for you to try it by hand.` |
 | `felt-again` | `{task} waits for you to try it by hand again.` |
@@ -306,6 +308,10 @@ lies outside` reads `: its work is in a place its chain cannot write to`; a `## 
 question`; else nothing. Replayed over the vault's 40 distinct `Set aside by Leg …` first lines: 14 read the place
 cause, 6 are preflight sign-ins, 20 read none. A miss loses only the clause, never the owner. `{times}`: `<n> times`,
 else `more than once`.
+
+*(Amended 2026-12-16 by p67-1: `left-out-split` and `left-out-split-row` read a row serial-chains.py left out for naming
+two checkouts, and its dependant, whose `{row}` is the row to cut. Both are the system's: orient's next reshuffle cuts
+the row, its act `cut it one task per checkout at the next reshuffle (/thread:orient), then /thread:orient --steer`.)*
 
 **d4. Since, never a guess.** `since` is an instant as UTC `YYYY-MM-DDTHH:MM:SSZ`, or a bare `YYYY-MM-DD` for a left-out
 row, or null when no stamp is readable.
