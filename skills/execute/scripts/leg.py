@@ -5325,19 +5325,20 @@ def tree_diff(merge, top, a, b):
 
 def hand_merges(top, dm, tip):
     """[{merge, parents, paths, auto}], oldest first: each merge in dm..tip whose tree is not the one git makes by
-    itself from its two parents. `auto` is that automatic merge's tree (`git merge-tree`, conflict markers included),
-    and `paths` the union of the paths it conflicts on (so a binary kept as ours, or a modify/delete left in the tree,
-    counts: `--remerge-diff` shows neither) and the paths the merge's tree differs on (an evil edit), bookkeeping
-    (sc.ledger_rel) left out; a merge with none left is clean and is not listed. It never asks which parent is on
-    <d>: a side branch's merge counts as a land's does. Run in the Chain copy, so its merge attributes apply (in the
-    primary once the copy is gone). Raises Unread for a merge it cannot re-run."""
+    itself from its two parents. `auto` is that automatic merge's tree (`git merge-tree`, conflict markers included,
+    with --allow-unrelated-histories so a merge made that way re-runs as it was made), and `paths` the union of the
+    paths it conflicts on (so a binary kept as ours, or a modify/delete left in the tree, counts: `--remerge-diff` shows
+    neither) and the paths the merge's tree differs on (an evil edit), bookkeeping (sc.ledger_rel) left out; a merge
+    with none left is clean and is not listed. It never asks which parent is on <d>: a side branch's merge counts as a
+    land's does. Run in the Chain copy, so its merge attributes apply (in the primary once the copy is gone). Raises
+    Unread for a merge it cannot re-run."""
     out = []
     for sha in _read(tip, top, "rev-list", "--merges", "--topo-order", "--reverse", f"{dm}..{tip}").split():
         parents = _read(sha, top, "rev-list", "--parents", "-n", "1", sha).split()[1:]
         if len(parents) != 2:
             raise Unread(sha, f"it has {len(parents)} parents")
-        auto, *hit = _read(sha, top, "merge-tree", "--write-tree", "--no-messages", "--name-only", "-z", *parents,
-                           ok=(0, 1)).split("\0")
+        auto, *hit = _read(sha, top, "merge-tree", "--write-tree", "--allow-unrelated-histories", "--no-messages",
+                           "--name-only", "-z", *parents, ok=(0, 1)).split("\0")
         paths = {x for x in [*hit, *tree_diff(sha, top, auto, sha)] if x and not sc.ledger_rel(x)}
         if paths:
             out.append({"merge": sha, "parents": parents, "paths": sorted(paths), "auto": auto})

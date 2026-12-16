@@ -6,8 +6,9 @@
 It is the reading leg.py's `hand_merges` makes for a serial chain (p36-19, PR #576), shared by land.sh's O10 (the
 merges after R of an own-branch --queue) and landing-loop.py's `count` (its `after:` line), so the two close-path
 readers cannot drift apart. The merge must have exactly two parents. git re-runs their automatic merge
-(`git merge-tree --write-tree --name-only`, git 2.38+, in <top> so its merge attributes apply), and the paths are the
-union of the paths that automatic merge conflicts on and the paths the merge's tree differs from its tree on
+(`git merge-tree --write-tree --name-only`, git 2.38+, in <top> so its merge attributes apply), with
+`--allow-unrelated-histories` so a merge made that way re-runs as it was made (as `--remerge-diff` did), and the paths
+are the union of the paths that automatic merge conflicts on and the paths the merge's tree differs from its tree on
 (`git diff-tree --no-renames`, so a rename names both paths). `git show --remerge-diff` is not enough: it shows
 nothing for a binary kept as ours, or a modify/delete left in the tree, since the automatic tree already holds the
 committed version there; the conflict list names both. A clean automatic merge, committed as git made it, has none.
@@ -16,7 +17,8 @@ No path is filtered: the callers leave out docs/reviews/ and the close-out paths
   exit 0  each path on stdout, NUL-terminated, sorted (nothing for a clean merge)
   exit 2  usage error
   exit 3  the merge cannot be read (not two parents, git too old, an object missing): one `hand-merges: <why>` line
-          on stderr
+          on stderr, git's first line ending ` (needs git 2.38+)` only when merge-tree gave its usage (exit 129 or a
+          `usage:` line), as a git before 2.38 does
 
 Before any git call, main() drops the caller's `git rev-parse --local-env-vars` names (GIT_DIR & co.), as
 landing-loop.py's scrub() does; importing the module (landing-loop.py loads it by path) changes no environment.
@@ -40,8 +42,10 @@ def _git(top, *args, ok=(0,)):
     except (OSError, subprocess.SubprocessError) as e:
         raise Unread("git %s: %s" % (args[0], e))
     if p.returncode not in ok:
-        line = next((x.strip() for x in p.stderr.splitlines() if x.strip()), "exit %d" % p.returncode)
-        raise Unread("git %s: %s" % (args[0], line) + (" (needs git 2.38+)" if args[0] == "merge-tree" else ""))
+        lines = [x.strip() for x in p.stderr.splitlines() if x.strip()]
+        old = args[0] == "merge-tree" and (p.returncode == 129 or any(x.startswith("usage:") for x in lines))
+        raise Unread("git %s: %s" % (args[0], lines[0] if lines else "exit %d" % p.returncode)
+                     + (" (needs git 2.38+)" if old else ""))
     return p.stdout
 
 
@@ -50,8 +54,8 @@ def paths(top, merge):
     parents = _git(top, "rev-list", "--parents", "-n", "1", merge).split()[1:]
     if len(parents) != 2:
         raise Unread("it has %d parents" % len(parents))
-    auto, *hit = _git(top, "merge-tree", "--write-tree", "--no-messages", "--name-only", "-z", *parents,
-                      ok=(0, 1)).split("\0")
+    auto, *hit = _git(top, "merge-tree", "--write-tree", "--allow-unrelated-histories", "--no-messages", "--name-only",
+                      "-z", *parents, ok=(0, 1)).split("\0")
     if not auto.strip():
         raise Unread("git merge-tree: no tree (needs git 2.38+)")
     diff = _git(top, "diff-tree", "-r", "-z", "--name-only", "--no-renames", auto, merge).split("\0")

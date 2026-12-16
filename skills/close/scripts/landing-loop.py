@@ -460,16 +460,20 @@ class Window:
 
 def hand_merges(top, merge):
     """The merge's hand-resolved paths, NUL-joined, from hand-merges.py's `paths` (loaded by path once), or None when
-    the helper cannot be loaded or cannot read the merge: `after:` then reads unknown, failing closed."""
+    the helper cannot be loaded (OSError, ImportError, SyntaxError) or cannot read the merge (its Unread): `after:`
+    then reads unknown, failing closed. Any other error is a bug in the helper and is raised."""
     global _HM
-    try:
-        if _HM is None:
+    if _HM is None:
+        try:
             spec = importlib.util.spec_from_file_location("hand_merges", str(HAND_MERGES))
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
-            _HM = mod
+        except (OSError, ImportError, SyntaxError):
+            return None
+        _HM = mod
+    try:
         return "\0".join(_HM.paths(top, merge))
-    except Exception:
+    except _HM.Unread:
         return None
 
 

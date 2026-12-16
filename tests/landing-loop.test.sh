@@ -385,7 +385,8 @@ d=$(git -C "$R" show HEAD:docs/reviews/r2.md); has "$d" "## Confirm" "case 31: t
 
 echo "== 32. after: a merge that kept a binary as ours, or left a modify/delete in the tree, counts (p70-1)"
 # (a) both sides change a binary a.txt and the merge keeps ours; (b) master deletes a.txt that feat/x modified and the
-# merge keeps it; --remerge-diff shows neither, hand-merges.py's conflict list does. (c) an octopus reads unknown.
+# merge keeps it; --remerge-diff shows neither, hand-merges.py's conflict list does. (c) an octopus reads unknown, the
+# helper's exit 3.
 # omaster <name> <cmd…>: a clone of the server runs <cmd> in its master and pushes; $R fetches it.
 omaster() { local O="$tmp/o$1"; shift; git clone -q "$tmp/s/$(basename "$R").git" "$O"; (cd "$O" && "$@")
   tick; git -C "$O" add -A; git -C "$O" commit -qm o; git -C "$O" push -q origin master; git -C "$R" fetch -q origin; }
@@ -403,6 +404,15 @@ for s in s1 s2; do git -C "$R" checkout -q -b "$s" feat/x; echo "$s" > "$R/$s.tx
 git -C "$R" checkout -q feat/x; tick; git -C "$R" merge -q --no-ff --no-edit s1 s2 >/dev/null 2>&1
 ok "$(git -C "$R" rev-list --parents -n 1 HEAD | wc -w | tr -d ' ')" 4 "case 32 (c): the octopus has three parents"
 llw count; ok "$(get after)" unknown "case 32 (c): an octopus merge reads unknown"
+hm() { out=$(python3 "$root/skills/_shared/scripts/hand-merges.py" --repo "$R" HEAD 2>"$tmp/err"); rc=$?
+  err=$(cat "$tmp/err"); }
+hm; ok "$rc|$out" "3|" "case 32 (c): hand-merges.py gives exit 3 and no paths for the octopus"
+has "$err" "hand-merges: it has 3 parents" "case 32 (c): … and says why on stderr"
+# (d) a clean merge of an unrelated history re-runs as it was made (merge-tree --allow-unrelated-histories): no path.
+u=$(printf '100644 blob %s\tu.txt\n' "$(echo u | git -C "$R" hash-object -w --stdin)" | git -C "$R" mktree)
+tick; u=$(git -C "$R" commit-tree "$u" -m u)
+tick; git -C "$R" merge -q --no-edit --allow-unrelated-histories "$u" >/dev/null 2>&1
+hm; ok "$rc|$out|$err" "0||" "case 32 (d): a clean merge of an unrelated history lists no path"
 
 echo
 [ "$fail" = 0 ] && echo "landing-loop.test.sh: ALL PASS" || echo "landing-loop.test.sh: FAILED"
