@@ -126,7 +126,14 @@ stop goes on to the next rule:
    `stops-record --act parked --key <key> --home <home> --why '<why>'`. A row with any dependant goes to rule 5.
 5. **None of these.** `stops-record --act his --key <key> --home <home> --why '<why it is his>' --pick '<the agent's
    pick>' --what '<what it is, in plain words>' --goal '<how it ties to the goal>' --options '<what each option
-   costs>'`, framed by how-lachy-decides § The Framing.
+   costs>'`, framed by how-lachy-decides § The Framing. `--pick` opens with the label of an option its stop's card
+   offers, written whole, then a colon and why, so the orient that puts the card recommends that option (orient
+   § 3.7's cards, `stop-cards`' STOP_CARDS); a pick that opens with none is put as `As proposed`, which a repair or the
+   reshuffle carries out. The labels by source (a gate's card recommends nothing, so its pick is shown only):
+   - `set-aside`: `Leave it set aside`, `Hand it back`, `Defer it`;
+   - `hold`, `hand-over`, `hold-cycle`: `Leave it`;
+   - `take-out`: `Run it again`, `Rewrite it`, `Park it`, `Drop it`, `Leave it for now`;
+   - `left-out`: `Leave it`, `Schedule it`.
 
 | Source | Rule 1 | Rule 2 | Rule 3 | Rule 4 |
 |---|---|---|---|---|

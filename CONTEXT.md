@@ -46,7 +46,7 @@ through time, from attention to merged PRs. Terms only — no implementation.
   decisions, schedules none of its rollouts and starts none of its work
   unless Lachy ticks it on the **Pick list**; its own orient session asks and
   schedules them, and a repair started beside it asks its pending sign-offs
-  (orient has no sign-off step). The test (`estate-scan.py`'s `ownSession`): the project
+  (the orient leaves that rollout's stops to it). The test (`estate-scan.py`'s `ownSession`): the project
   note's `orient:` key, `own` or `sweep`, wins; else a declared repo holding a
   `CONTEXT.md` file and a `docs/adr/` directory with an ADR in it. A bare
   THREAD.md is no signal. _Avoid_: large project, main project.
@@ -1893,6 +1893,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   recording verbs: `stops-record`, `sign-ruling` and `leg.py wait-on`) makes
   it his with its `proposal`, until the stop clears and comes back: a mark
   written before the stop's `since` no longer stands.
+  A project's own orient puts that project's `his` stops to him on its own
+  Board, a card each (orient § 3.7, ADR 0090 § p71-5,
+  `unfinished-rollout.py stop-cards`), a gate's card showing its gate text
+  verbatim before any sign-off; orient-all's round asks the list's gate
+  items, his and the system's, through `estate-dispatch.py --needs-you`.
   _Avoid_: pending question, ask item, open question.
 - **Stops pass** — the unattended run that tries to clear every `system`
   **Needs-you item** before it is his (p71-4, ADR 0090 § p71-4):
@@ -1911,7 +1916,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   a closing line after, with what was done, why, the ruling quoted where one
   was applied, and how to undo it (`undo`: a command repair runs on his
   word, or a `none:` sentence). `unfinished-rollout.py cleared --since`
-  prints the closing lines in its window, for the orient and the Stage.
+  prints the closing lines in its window, for the orient and the Stage. A
+  project's orient opens its report with that project's lines since its
+  last default orient (`stops-seen`'s stamp, else seven days), undone ones
+  left out (orient § 3, ADR 0090 § p71-5).
   _Avoid_: cleared log, pass log.
 - **Agent-fixable block** — a block a re-dispatched agent can resolve alone.
   The live lead re-enters these itself through `reconcile-rollout.py

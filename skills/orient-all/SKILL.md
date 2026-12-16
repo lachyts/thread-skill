@@ -23,7 +23,8 @@ itself when a router or `sed` reads it instead of the Skill tool rendering it) r
   Stage's session list and `~/.config/thread/rollouts.toml`'s `[defaults] test_logins` (read-only, no git: the grading
   agents' `gated_inputs.py sweep` and § 2's `estate-rank.py rank` each read it only when a `credential:` gate line
   naming a Login needs it), and, through § 2's `estate-rank.py rank`, the CONTEXT.md at the root of each repo a graded
-  task's home project declares (a plain file read). The sign-in pass (§ 6 step 2) runs `estate-dispatch.py preflight`
+  task's home project declares (a plain file read), and § 2's read-only `unfinished-rollout.py needs-you`, the one
+  needs-you list. The sign-in pass (§ 6 step 2) runs `estate-dispatch.py preflight`
   and `serial-chains.py plan` (read-only `git rev-parse` and `git remote get-url`), ToolSearch loads and one read-only
   call per namespace, a `ps` read of this session's command line, the fresh-shell probe and `claude mcp list` once per
   launch folder (schedule § Serial path S3.7), and writes nothing.
@@ -91,7 +92,11 @@ asks: its budget is `--budget`, else 30. The budget is his (Owner *yours*: his t
    last written gets its line); a non-zero exit is a § 8 caveat, and the pass goes on. Then
    `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-scan.py --compact > "$S/scan.json"`, with the Bash
    tool's `timeout: 120000`. Exit 2 or 3 stops the pass with its one line. `vaultErrors` and `deadlineHit` become
-   caveats for § 8, and the pass goes on.
+   caveats for § 8, and the pass goes on. Then
+   `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py needs-you > "$S/needs-you.json"`
+   (p71-5, ADR 0090 § p71-5, its d5): the needs-you list, whose gate items are the pass's sign-offs. It is read-only, so a
+   dry run takes it too. A non-zero exit is a § 8 caveat, and the `rounds` and `plan` lines then run without
+   `--needs-you`; its `warns` are a § 8 caveat count.
 3. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py slices --scan "$S/scan.json" --dir "$S/slices" > "$S/slices.json"`:
    one file per home project with gradeable tasks, and `agents[]`, those files grouped under the session's agent cap
    (`cap`: `CLAUDE_CODE_MAX_CONCURRENT_SUBAGENTS`, else Claude Code's 20). Claude Code refuses a subagent launched
@@ -165,7 +170,9 @@ asks: its budget is `--budget`, else 30. The budget is his (Owner *yours*: his t
 
 ### 3. The Ranked slate
 
-Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py rounds --rank "$S/rank.json" --scan "$S/scan.json" --budget <N> > "$S/rounds.json"`.
+Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py rounds --rank "$S/rank.json" --scan "$S/scan.json" --budget <N> --needs-you "$S/needs-you.json" > "$S/rounds.json"`.
+The sign-offs are the needs-you list's gate items, his and the system's, the same list orient § 3.7 reads (which puts
+only his); a rollout the list could not read keeps the scan's.
 
 Print a glance, short lines, not a wall:
 
@@ -276,7 +283,7 @@ to its full option text as a call's label does, and its words under `In my words
   A non-zero resolve exit (3: that rollout's snapshot is gone, moved or edited) signs nothing: its stderr line, which
   carries the remedy, is reported in § 8 with the answer, unsigned. A non-zero approve-gates exit is reported, except
   that one whose stderr line starts `engine-snapshot:` (a wrong root) is first re-run once from the root it names.
-  `Not now` does nothing.
+  `Not now` does nothing. The sign-offs asked here are § 2's needs-you list's gate items, his and the system's (§ 3).
 - **Unpark offer**:
   - unpark: `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-rank.py unpark <note>`;
   - snooze: `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-rank.py snooze <note> --ready <snoozeWrite.snoozed_ready>`;
@@ -338,7 +345,7 @@ of its decisions is answered or recorded moot.
 
 ### 6. Schedule
 
-1. Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py plan --rank "$S/rank.json" --scan "$S/scan.json" --decided <each decided slug> --unparked <each note unparked> --signed <each slug signed> --status <rollout>=<N> > "$S/plan.json"`,
+1. Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py plan --rank "$S/rank.json" --scan "$S/scan.json" --decided <each decided slug> --unparked <each note unparked> --signed <each slug signed> --status <rollout>=<N> --needs-you "$S/needs-you.json" > "$S/plan.json"`,
    one `--status` per status agent's action number (an unread one left out), as § 7 passes them: the pick list counts
    a big project's live-rollout item it holds. `--decided` never names a slug § 4 dropped at his `Drop it`: `plan`
    drops it anyway, from its note's recorded answer (`plan.dropped[]`). A big project's run waits `own session` (ADR 0061): nothing of it is
@@ -437,8 +444,11 @@ Each ticked label goes to `sessions` as `--open <label>`, and his typed words go
 `unmatched[]` for § 8. Only a ticked project starts: its orient session, and its live rollouts' allow-list items. A
 ticked big project also starts `/thread:repair [[<rollout>]]` for each live rollout whose pending sign-offs a repair
 can ask (no drain, and no pause but the sign-off pause), even where status gives it no item (an unsigned gate under
-the sign-off pause reads action 8): `/thread:orient` has no sign-off step, and repair § 1 runs `approve-gates`. A
-ticked label opens its own option alone; two projects of one name are each linked by the note's path and numbered.
+the sign-off pause reads action 8). That repair owns the rollout's stops for this pass: the orient prompt names it, and
+the orient's § 3.7 leaves them to it. A small project's orient leaves to § 4's round only the sign-offs that round
+asked of its rollouts (`plan.rollouts[].roundAsks`), each named on its prompt; one the round left unasked (a paused or
+draining rollout, a Needs-you question) is put by the orient. A ticked label opens its own option alone; two projects
+of one name are each linked by the note's path and numbered.
 
 **The estate rank (ADR 0067 d9).** Before step 1's `sessions`: unless this is a dry run, `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py rank-stamp --rank "$S/rank.json" --plan "$S/plan.json" --wrote <each note a fork wrote, in plan order> > "$S/rank-stamp.json"`.
 `--wrote` takes absolute paths, here and in step 1, one `--wrote` per note: each note's full path as its fork returned
@@ -560,8 +570,9 @@ execute for it, since its own lead, or its `left[]` item, carries it. Exit 1 (`f
 Child orients start after every execute, so a lead's first `next` has marked its note started before an orient could
 see it, and the orient prompt's second line names the note this pass wrote for that project. Only a project ticked on
 the pick list gets one, its prompt's last line saying so: a big project's that its One calls and Grills are asked
-there and its rollout scheduled there, after one line per sign-off repair started beside it, naming the gates and
-leaving them to it; a small project's only that it was ticked for its Orient tasks.
+there and its rollout scheduled there, after one line per repair started beside it on a rollout of its own (a sign-off
+repair's naming the gates), leaving that rollout's stops to it; a small project's that it was ticked for its Orient
+tasks, after one line naming the sign-offs this pass's own round asked of its rollouts, when it asked any.
 
 ### 8. Report
 
@@ -626,7 +637,9 @@ One message of statements, no question:
   next pass; a `dependency dropped` or `dependency not found` one goes only once its `depends-on:` link changes; an
   `unreadable` one clears once that note is fixed);
 - the session-lane work, listed and never started;
-- the caveats, among them § 2 step 8's `drop --rank` refusals as one count, `<k> drop(s) refused`.
+- the caveats, among them § 2 step 8's `drop --rank` refusals as one count, `<k> drop(s) refused`, and the needs-you
+  read: a non-zero exit with its one `unfinished-rollout:` line ("the sign-offs are the scan's this pass"), or its
+  `warns` as one count, `<k> needs-you warning(s): a rollout it could not read keeps the scan's sign-offs`.
 
 A later Prompt that opens `[Reported back by Chorus from …`, or `[Relayed back by Chorus from …` (a relayed item's
 Close: `relay_session` has no opt-out), gets one statement line, `<title> reported: <outcome>`, with no tool call and
@@ -635,7 +648,7 @@ no question.
 ### 9. Dry run
 
 Runs §§ 2–3 (not § 2 step 7) with the budget, then
-`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py plan --rank "$S/rank.json" --scan "$S/scan.json" --rounds "$S/rounds.json" --assume-answered --status <rollout>=<N> > "$S/plan.json"`
+`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py plan --rank "$S/rank.json" --scan "$S/scan.json" --rounds "$S/rounds.json" --assume-answered --status <rollout>=<N> --needs-you "$S/needs-you.json" > "$S/plan.json"`
 and `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py sessions --plan "$S/plan.json" --status <rollout>=<N>`,
 with no `--wrote`. It assumes every in-budget decision answered, nothing signed, nothing unparked and nothing ticked
 on the pick list, so `sessions` gets no `--open` or `--typed`. Then
@@ -697,7 +710,8 @@ It asks nothing, the pick list included, and writes only under `$S`. It never ru
 
 ## Steps that need no ask
 
-The reads and read-only commands this skill runs (`estate-scan.py`, `estate-dispatch.py slices`, the grading and
+The reads and read-only commands this skill runs (`estate-scan.py`, `unfinished-rollout.py needs-you`,
+`estate-dispatch.py slices`, the grading and
 status agents, which write nothing outside `$S`, `list_sessions` and the sign-in pass's read-only checks), and a
 re-run of one that died on a network error, are taken on your own: none of them writes a note. Only the *yours* questions this skill names reach
 Lachy (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 1).
