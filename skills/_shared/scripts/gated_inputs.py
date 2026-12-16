@@ -3,6 +3,7 @@
 0063).
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/gated_inputs.py sweep <note>...
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/gated_inputs.py hands-on <note>...
     python3 -I ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/gated_inputs.py exposure - <<'EOF'
     <one gate>
     EOF
@@ -606,6 +607,48 @@ a reading needs it (part 1), with no git and no bytecode.
    `entry_date(entry)`: a log entry's leading `YYYY-MM-DD` (part 6's _entry_parts), else None: needs-you's `since` for
    a row left out at schedule.
 
+11. The hands-on step (p67-2, ADR 0034's 2026-12-16 amendment): a step only his hands can do (create an account, add
+   his card, plug in or wear a headset, turn on Developer Mode, pair a device) that a task needs before an agent can
+   finish it, wherever it falls in the work. It is a hold of its own, never a gate kind: the spend, credential and
+   irreversible grammar and ADR 0008's sign-off are unchanged, and a signed gate is no done step. schedule § 1.5 and
+   § Serial path S2.5 read it here (the session judges each hit as § 3.6 judges one, and words the step plainly);
+   serial-chains.py plan and estate-dispatch.py preflight hold the row (`--hands-on <slug>=<step>`), and
+   unfinished-rollout.py needs-you lists it, his, the day the line is written.
+   - HANDS_ON, the recall floor, each (word, regex, prose_only) read on code-masked text, case-insensitive, whole
+     words: `hands-on` or `hands on`, an optional `step`; `Lachy` then creates, adds, plugs, wears, puts on, signs up,
+     buys, installs, pairs or connects; create(s) or sign(s) up for, at most 3 words, then `account`; add(s) a, the,
+     his or your `card`; plug(s|ged) in; wear(s) or put(s) on the `headset`; `Developer Mode`; pair(s) the or a
+     headset, device or phone. A floor, never a verdict: an over-hold costs one needs-you row and a Done.
+   - `hands_on_hits(text)` -> [{word, at}], hits()'s shape: code masked first (_mask_code), and the `## Left out at
+     schedule` and `## Hands-on steps done` sections blanked, offsets kept, so the record's own words are no hit.
+   - The `## Left out at schedule` line forms, built and read here only. The direct line (step_line):
+     `<slug>: hands-on step: <step>[ | <step>]…; say when it is done, and it is scheduled again with what waits on it`
+     (STEP_FRAME), which serial-chains.py may follow with a sign-in's `; also needs …` clause. A row a gate holds too
+     gets one line, gate_line(...) + step_clause(...): `…; also hands-on step: <step>[ | <step>]…`, then any sign-in
+     clause. A dependant's remedy (step_remedy): `do [[<row>]]'s hands-on step`. STEP_TOKEN (`hands-on step`) marks a
+     line of any form. The frame and the remedy give no sweep hit, no GATE_TOKEN, no schedule § 3.5 phrase and no
+     plain-ask phrase (pinned in tests/gated-inputs.test.mjs). A step holds no ` | ` and no `;` (the flags refuse
+     one).
+   - `read_step_line(entry)` -> {date, steps} for a direct line, or for a gate line whose clause (read_gate_line's)
+     starts `also hands-on step: `, its steps up to the next `; `; else None. `step_dependant_row(entry)`: the `<row>`
+     of `do [[<row>]]'s hands-on step` anywhere in the entry, else None.
+   - The done record, `## Hands-on steps done` (DONE_SECTION): one bullet per step, `- <step>[; <his Note>] (done
+     <YYYY-MM-DD>, his word)`, written by orient § 3.7's `step-done` land. `done_bullets(done_text)` -> [{text, date}],
+     each entry's list marker and trailing `(done YYYY-MM-DD…)` stripped (date None without one).
+   - `step_norm(s)`: case-folded, whitespace collapsed, one trailing `.` stripped. `step_done(step, done)`: the first
+     bullet whose step_norm text equals the step's, or starts with it and then `;`, else None. This is the one
+     clearing rule, bound to the step by its text, with no date rule: a bullet carries no link to another act, so a
+     date rule would let an old or same-day bullet clear a new step. The accepted residual: a reworded step holds once
+     more, for one more Done.
+   - `hands_on_hold(left_out_text, done_text)` -> [{step, date, from: "left-out"}]: every step of every step-bearing
+     entry (each list item with its continuation lines), each with its own entry's date, deduped by step_norm (the
+     first kept), less each step step_done names. So a row held once stays held on every later read, with no flag,
+     until a bullet names each of its steps.
+   CLI: `hands-on <note>...` reads only the body below each note's frontmatter and prints one JSON line per note,
+   {"slug", "handsOn": [{"word", "at"}], "held": [{"step", "date"}], "done": [{"text", "date"}]}: read-only, no
+   verdict and no `settled` key; the session judges each hit. A note it cannot read prints one `gated_inputs: <path>:
+   <reason>` line on stderr and the run goes on; the exit is 1 when any was written, else 0; usage 2 (the sweep's).
+
 Importable (reconcile-rollout.py loads it with importlib, beside rollout-settings.py): sweep, hits, body_of, SPEND,
 OLD_SPEND, CREDENTIAL, IRREVERSIBLE, OLD_CREDENTIAL, OLD_IRREVERSIBLE, IRREVERSIBLE_WORDS, CREDENTIAL_THINGS,
 IRREVERSIBLE_THINGS, SERVICES, UNIT_NOUNS, PERIOD_ADVERBS, RATE_UNITS, RATE_RE, CAP_ONLY_LEFTOVER_RES,
@@ -616,7 +659,8 @@ APPROVED_SUFFIX_RE, declared_logins, HOLD_KINDS, GATE_TOKEN, hold_kind, names_ki
 read_gate_line, dependant_row, approved_date, unsigned_hold, METERED_DENY_NOUNS, NO_METERED_WHY, metered_reading,
 metered_names, metered_proof, approved_spend_gates, metered_spend, metered_spend_part, metered_annotation,
 MONTH_LINE_YES, spend_ahead, month_line_bullet, month_line_record, EXT_SYSTEMS, live_publish_systems, cannot_undo,
-entry_date.
+entry_date, STEP_TOKEN, STEP_FRAME, DONE_SECTION, HANDS_ON, hands_on_hits, step_norm, step_line, step_clause,
+step_remedy, read_step_line, step_dependant_row, done_bullets, step_done, hands_on_hold.
 """
 import base64
 import binascii
@@ -2453,9 +2497,152 @@ def entry_date(entry):
     return _entry_parts(entry)[0]
 
 
+# ---- the hands-on step (p67-2, ADR 0034's 2026-12-16 amendment) ------------------------------------------------
+
+STEP_TOKEN = "hands-on step"   # marks a `## Left out at schedule` step line of either form
+STEP_FRAME = "; say when it is done, and it is scheduled again with what waits on it"
+DONE_SECTION = "## Hands-on steps done"
+LEFT_OUT_SECTION = "## Left out at schedule"   # unfinished-rollout.py's, copied (serial-chains.py copies it too)
+# The recall floor (module docstring, 11): (word, regex, prose_only), read on text whose code is already masked.
+HANDS_ON = (
+    ("hands-on", re.compile(WS + r"hands[- ]on(?:\s+steps?)?" + WE_, re.I), False),
+    ("Lachy does it", re.compile(WS + r"Lachy\s+(?:creates|adds|plugs|wears|puts\s+on|signs\s+up|buys|installs|pairs"
+                                 r"|connects)" + WE_, re.I), False),
+    ("an account", re.compile(WS + r"(?:creates?|signs?\s+up\s+for)\s+(?:[A-Za-z0-9-]+\s+){0,3}accounts?" + WE_, re.I),
+     False),
+    ("a card", re.compile(WS + r"adds?\s+(?:a|the|his|your)\s+card" + WE_, re.I), False),
+    ("plug in", re.compile(WS + r"plug(?:s|ged)?\s+in" + WE_, re.I), False),
+    ("the headset", re.compile(WS + r"(?:wears?|puts?\s+on)\s+the\s+headset" + WE_, re.I), False),
+    ("Developer Mode", re.compile(WS + r"Developer\s+Mode" + WE_, re.I), False),
+    ("pair a device", re.compile(WS + r"pairs?\s+(?:the|a)\s+(?:headset|device|phone)" + WE_, re.I), False),
+)
+_STEP_LINE_RE = re.compile(r"(?P<slug>[^\s:]+): " + re.escape(STEP_TOKEN) + r": (?P<steps>.*?)" + re.escape(STEP_FRAME)
+                           + r"(?:; (?P<clause>.*))?\Z", re.S)
+_STEP_CLAUSE = "also " + STEP_TOKEN + ": "
+_STEP_DEPENDANT_RE = re.compile(r"\bdo \[\[(?P<row>[^\]]+)\]\]'s " + re.escape(STEP_TOKEN))
+_DONE_ANNOT_RE = re.compile(r"\s*\(done (?P<date>\d{4}-\d{2}-\d{2})(?![0-9])[^)]*\)\s*$", re.I)
+
+
+def _section_text(body, heading):
+    """The body text under `## heading`, up to the next `## ` heading or EOF, stripped: reconcile-rollout.py's
+    Note.section_text, copied (that module loads this one)."""
+    out, capturing = [], False
+    for line in str(body or "").split("\n"):
+        if line.strip() == heading:
+            capturing = True
+            continue
+        if capturing and line.startswith("## "):
+            break
+        if capturing:
+            out.append(line)
+    return "\n".join(out).strip()
+
+
+def _blank_sections(text, headings):
+    """The text with each `## heading` line and its section, up to the next `## ` heading, blanked to spaces: every
+    offset still points at the same character of the original."""
+    out, blank = [], False
+    for line in text.split("\n"):
+        if line.startswith("## ") or line.strip() in headings:
+            blank = line.strip() in headings
+        out.append(" " * len(line) if blank else line)
+    return "\n".join(out)
+
+
+def hands_on_hits(text):
+    """[{word, at}]: each HANDS_ON hit in the text, in text order, as hits() gives them (module docstring, 11): code
+    masked, and the `## Left out at schedule` and `## Hands-on steps done` sections blanked, so a record's own words
+    are never a hit."""
+    hay = _blank_sections(_mask_code(str(text or "")), (LEFT_OUT_SECTION, DONE_SECTION))
+    return [{"word": w, "at": _context(text, a, b)} for a, w, b in _found(hay, HANDS_ON)]
+
+
+def step_norm(step):
+    """A step as the done record compares it: case-folded, whitespace collapsed, one trailing `.` stripped."""
+    s = re.sub(r"\s+", " ", str(step or "")).strip().casefold()
+    return s[:-1].rstrip() if s.endswith(".") else s
+
+
+def step_line(slug, steps):
+    """The direct `## Left out at schedule` line of a row a hands-on step holds (module docstring, 11)."""
+    return f"{slug}: {STEP_TOKEN}: {' | '.join(steps)}" + STEP_FRAME
+
+
+def step_clause(steps):
+    """A held row's step, written after its gate line's frame (gate_line(...) + step_clause(...))."""
+    return "; " + _STEP_CLAUSE + " | ".join(steps)
+
+
+def step_remedy(row):
+    """A dependant's remedy for a row a hands-on step holds."""
+    return f"do [[{row}]]'s {STEP_TOKEN}"
+
+
+def read_step_line(entry):
+    """{date, steps} for a direct step line, or for a gate line whose clause carries the step (module docstring, 11),
+    else None."""
+    date, line = _entry_parts(entry)
+    m = _STEP_LINE_RE.match(line)
+    if m is not None:
+        raw = m.group("steps")
+    else:
+        gate = read_gate_line(entry)
+        clause = (gate or {}).get("clause") or ""
+        if not clause.startswith(_STEP_CLAUSE):
+            return None
+        raw = clause[len(_STEP_CLAUSE):].split("; ")[0]
+    return {"date": date, "steps": [s.strip() for s in raw.split(" | ") if s.strip()]}
+
+
+def step_dependant_row(entry):
+    """The row a dependant's step remedy names anywhere in the entry, else None."""
+    m = _STEP_DEPENDANT_RE.search(_entry_parts(entry)[1])
+    return m.group("row") if m else None
+
+
+def done_bullets(done_text):
+    """[{text, date}]: each entry of `## Hands-on steps done`, its list marker and its trailing `(done YYYY-MM-DD…)`
+    stripped; date None without one."""
+    out = []
+    for entry in _entries(done_text):
+        s = _ENTRY_RE.sub("", entry, count=1).strip()
+        m = _DONE_ANNOT_RE.search(s)
+        out.append({"text": s[:m.start()].strip() if m else s, "date": m.group("date") if m else None})
+    return out
+
+
+def step_done(step, done):
+    """The first done bullet (done_bullets()) that names the step, else None: its step_norm text equals the step's, or
+    starts with it and then `;` (his Note after the step). The one clearing rule: no date rule."""
+    key = step_norm(step)
+    for bullet in done:
+        text = step_norm(bullet["text"])
+        if text == key or text.startswith(key + ";"):
+            return bullet
+    return None
+
+
+def hands_on_hold(left_out_text, done_text):
+    """[{step, date, from}]: the hands-on steps that still hold a task's row (module docstring, 11), read from its
+    `## Left out at schedule` and `## Hands-on steps done` texts: every step of every step-bearing entry, each with its
+    own entry's date, deduped by step_norm (the first kept), less each step a done bullet names by text."""
+    done = done_bullets(done_text)
+    rows, seen = [], set()
+    for entry in _entries(left_out_text):
+        read = read_step_line(entry)
+        for step in (read or {}).get("steps", []):
+            key = step_norm(step)
+            if key in seen or step_done(step, done) is not None:
+                continue
+            seen.add(key)
+            rows.append({"step": step, "date": read["date"], "from": "left-out"})
+    return rows
+
+
 # ---- CLI --------------------------------------------------------------------------------------------------------
 
 USAGE = ("usage: gated_inputs.py sweep <note>...\n"
+         "       gated_inputs.py hands-on <note>...\n"
          "       gated_inputs.py exposure - <<'EOF'   (one gate on stdin, then EOF on its own line)\n")
 
 
@@ -2537,7 +2724,33 @@ def _sweep_cli(paths):
     return code
 
 
+def _hands_on_cli(paths):
+    """`hands-on <note>...` (module docstring, 11: CLI): one JSON line per readable note, read-only, no verdict; the
+    exit codes are the sweep's."""
+    code = 0
+    for path in paths:
+        try:
+            with open(os.path.expanduser(path), encoding="utf-8") as f:
+                body = body_of(f.read())
+        except (OSError, UnicodeDecodeError) as e:
+            sys.stderr.write(f"gated_inputs: {path}: {e}\n")
+            code = 1
+            continue
+        done_text = _section_text(body, DONE_SECTION)
+        held = hands_on_hold(_section_text(body, LEFT_OUT_SECTION), done_text)
+        slug = os.path.splitext(os.path.basename(path))[0]
+        sys.stdout.write(json.dumps({"slug": slug, "handsOn": hands_on_hits(body),
+                                     "held": [{"step": r["step"], "date": r["date"]} for r in held],
+                                     "done": done_bullets(done_text)}, ensure_ascii=False) + "\n")
+    return code
+
+
 def main(argv):
+    if argv[:1] == ["hands-on"]:
+        if len(argv) < 2:
+            sys.stderr.write(USAGE)
+            return 2
+        return _hands_on_cli(argv[1:])
     if argv[:1] == ["exposure"]:
         if argv != ["exposure", "-"]:
             sys.stderr.write(USAGE)

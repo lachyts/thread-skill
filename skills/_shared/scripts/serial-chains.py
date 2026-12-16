@@ -3,10 +3,10 @@
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/serial-chains.py plan --tasks <a,b,...>
         [--surface <slug>=<raw>]... [--dep <slug>=<slug>]... [--signed-out <namespace>@<alias>[:<folder>]]...
-        [--unsigned <slug>=<gate>]... [--vault <dir>] [--launch-folders <json>]
+        [--unsigned <slug>=<gate>]... [--hands-on <slug>=<step>]... [--vault <dir>] [--launch-folders <json>]
 
 /thread:schedule § Serial path runs it at S2, again at S3.7 with `--signed-out`, and at S4 after a confirmed dependency,
-an added surface or an unsigned gate (`--unsigned`).
+an added surface, an unsigned gate (`--unsigned`) or a hands-on step (`--hands-on`, S2.5).
 Stdlib only, python >= 3.9. No network, and it writes nothing. Git runs only as `git rev-parse --local-env-vars`
 (to scrub repo-local env vars such as a hook's GIT_DIR, landing-register.py's rule), `git -C <dir> rev-parse
 --show-toplevel`, `git -C <toplevel> rev-parse --path-format=absolute --git-common-dir` (a checkout's key, below) and
@@ -302,6 +302,25 @@ an undeclared member's body holds `irreversible:` (step 6 of Each member's surfa
 a plan over notes with none of them reads nothing new. LEFT_OUT_SECTION is
 unfinished-rollout.py's, copied.
 
+Hands-on steps (p67-2, ADR 0034's 2026-12-16 amendment; schedule § Serial path S2.5 and S4). A chain is never written
+on a row that waits for a step only his hands can do (create an account, add his card, plug in a headset), wherever in
+its work the step falls: its Leg would stop on it. Beside its gates, each non-lane member's hold, a member that names
+two checkouts aside, is gated_inputs.py's hands_on_hold over its own `## Left out at schedule` and `## Hands-on steps
+done` (its part 11, the one copy of the reading): every step of a step line that no done bullet names by text. So a
+row this rule left out once stays out on every later run, with no flag, until a bullet names each step. Then each
+`--hands-on <slug>=<the step>` the record does not already name (by step_norm) joins it (`from: flag`), unless a done
+bullet names it: that step is dropped with `WARN: --hands-on <v>: <slug>'s step is marked done under ## Hands-on steps
+done, so it is not held`. A held member is left out, by the line `<slug>: hands-on step: <step>[ | <step>]…; say when
+it is done, and it is scheduled again with what waits on it` (step_line), and its dependants' remedy is `do
+[[<row>]]'s hands-on step` (step_remedy), so a dependant's line reads `<slug>: depends on [[<via>]], left out: do
+[[<row>]]'s hands-on step, then /thread:orient --steer`. A row a gate and a step both hold gets one line, the gate's
+first, then `; also hands-on step: <step>[ | <step>]…` (step_clause), then any sign-in's `; also needs …` tail; its
+dependants' remedies join with ` and `. A session-lane member is never held, and a `--hands-on` naming one adds
+`WARN: --hands-on <v>: <slug> is a session-lane member, never left out`; one naming a member that names two checkouts
+adds `WARN: --hands-on <v>: <slug> names two checkouts and is left out to be cut first, never held for a step (p67-1)`.
+gated_inputs.py also loads when a `--hands-on` is passed or a member's note holds text under `## Hands-on steps done`.
+With no `--hands-on` and no step record the output is today's, byte for byte.
+
 Grouping (ADR 0074 d1): connected components over surface overlap, `depends-on:` / `blocked-by:` / --dep edges inside
 the set, and a shared first project: every member whose first `projects:` wikilink names one project (case-folded) is
 in that project's one chain, whatever its surfaces, so a run gives at most one chain per project. A member with no
@@ -322,7 +341,9 @@ checkouts and its dependants (Two checkouts). A row an unsigned gate holds direc
 carries `"unsigned": [{"kind", "gate", "from", "pending"}]`: each gate that holds it, `kind` credential or irreversible
 (a kindless gate reads irreversible), `from` `left-out` (its record line), `set-aside` (a pending bullet) or `flag`,
 and `pending` true when the same gate is also a pending bullet (S2.5 removes that bullet when he signs it). A dependant,
-a row left out only for a sign-in, or one that names two checkouts carries no such field.
+a row left out only for a sign-in, or one that names two checkouts carries no such field. A row a hands-on step holds
+directly carries `"handsOn": [{"step", "from"}]`, `from` `left-out` (its record line) or `flag` (Hands-on steps); no
+other row carries it.
 A chain's `checkouts` is checkouts_of over its `surfaces` and its members' launch folders, the vault excluded: exactly
 what its note records (`surfaces:` and the Queue's Launch cells), so S3's `--checkout`, S4 and reconcile-rollout.py's
 `_serial_root` read the same list. A member's `works` also counts the `--add-dir` and `Local:` reach no Leg commits to.
@@ -336,7 +357,8 @@ member, and never a row that names two checkouts, which is left out). Exit 2 pri
 one `serial-chains:` line: no --tasks, a task note not found, a malformed --surface or --dep, a malformed
 `--signed-out`, an alias-less one with no folder, or a `cx-*` one, an `--unsigned` with no `=`, one whose kind is not
 credential or irreversible (spend included) or whose act is empty, one for a slug outside --tasks (`--unsigned <v>:
-<slug> is not one of --tasks`, as --surface and --dep say), reconcile-rollout.py or gated_inputs.py unloadable, or
+<slug> is not one of --tasks`, as --surface and --dep say), a `--hands-on` with no `=`, an empty step, a step holding
+`|` or `;`, or one for a slug outside --tasks, reconcile-rollout.py or gated_inputs.py unloadable, or
 plugin.json unreadable (ruling (c) cannot be checked, so the plan fails closed).
 
 Chain copies (ADR 0067 d2). A serial note that carries `chain_copies:` works each git checkout it writes in its own
@@ -388,6 +410,8 @@ RR_NAMES = ("Note", "_scalar", "_wikilink_slug", "_dep_entries", "_parse_ts", "_
 # schedule § Serial path's line for a row left out (S2.5, S3.7, S4): unfinished-rollout.py's LEFT_OUT_SECTION, copied
 # (tests/unfinished-rollout.test.sh NY9 holds the two equal), since that script loads this one.
 LEFT_OUT_SECTION = "## Left out at schedule"
+# A hands-on step's done record (p67-2): gated_inputs.py's DONE_SECTION, copied, read only to know a member has one.
+DONE_SECTION = "## Hands-on steps done"
 DEFAULT_VAULT = "~/repos/obsidian"
 DEFAULT_LAUNCH_FOLDERS = "~/repos/workspaces/_shared/state/launch-folders.json"
 GITHUB_PREFIXES = ("https://github.com/", "git@github.com:", "ssh://git@github.com/")
@@ -791,7 +815,7 @@ def load_rr():
 def load_gated(rr):
     """gated_inputs.py, through reconcile-rollout.py's _gated() (the Unsigned gates paragraph): loaded only when a
     member's note holds a record section, an undeclared member's body holds `irreversible:` (step 6 of Each member's
-    surfaces) or an --unsigned flag is passed; exit 2 when it will not load."""
+    surfaces) or an --unsigned or --hands-on flag is passed; exit 2 when it will not load."""
     try:
         return rr._gated()
     except Exception as e:  # noqa: BLE001 — any failure to load is the same exit-2 condition
@@ -1412,6 +1436,7 @@ def cmd_plan(args) -> int:
     for v in args.dep or []:
         dep_pairs.append((v,) + split_pair("--dep", v))
     unsigned_pairs = [(v,) + split_pair("--unsigned", v) for v in args.unsigned or []]
+    hands_pairs = [(v,) + split_pair("--hands-on", v) for v in args.hands_on or []]
     signed_out = []
     for v in args.signed_out or []:
         ns, sep, rest = v.partition("@")
@@ -1448,6 +1473,14 @@ def cmd_plan(args) -> int:
         if norm(slug) not in members:
             die(f"--unsigned {v}: {slug} is not one of --tasks")
         flag_gates.setdefault(norm(slug), []).append(gate.strip())
+    flag_steps = {}
+    for v, slug, step in hands_pairs:
+        gi = gi or load_gated(rr)
+        if "|" in step or ";" in step:
+            die(f"--hands-on {v}: a step holds no `|` and no `;`: pass each step as its own --hands-on")
+        if norm(slug) not in members:
+            die(f"--hands-on {v}: {slug} is not one of --tasks")
+        flag_steps.setdefault(norm(slug), []).append((v, slug, step))
     porigin = plugin_origin()
 
     vault = Path(os.path.expanduser(args.vault))
@@ -1913,9 +1946,15 @@ def cmd_plan(args) -> int:
         elif by_key.get(norm(slug)) in splits:
             warns.append(f"WARN: --unsigned {v}: {slug} names two checkouts and is left out to be cut first, never "
                          "held for a gate (p67-1)")
+    for v, slug, _step in hands_pairs:
+        if by_key.get(norm(slug)) in lane_slugs:
+            warns.append(f"WARN: --hands-on {v}: {slug} is a session-lane member, never left out")
+        elif by_key.get(norm(slug)) in splits:
+            warns.append(f"WARN: --hands-on {v}: {slug} names two checkouts and is left out to be cut first, never "
+                         "held for a step (p67-1)")
     # Unsigned gates (p56-3, ADR 0034): each non-lane member's own records (gated_inputs.py's unsigned_hold), then each
     # --unsigned gate they do not already name; a member any gate holds is left out (the header's Unsigned gates).
-    held = {}
+    held, hands = {}, {}
     for s in notes:
         if s in lane_slugs or s in splits:   # a row that names two checkouts is cut before any gate is asked (p67-1)
             continue
@@ -1933,6 +1972,24 @@ def cmd_plan(args) -> int:
                 rows.append({"kind": gi.hold_kind(gate), "gate": gate, "from": "flag", "pending": False})
         if rows:
             held[s] = rows
+        # Hands-on steps (p67-2, ADR 0034): its own record (gated_inputs.py's hands_on_hold), then each --hands-on
+        # step the record does not already name and no done bullet names (the header's Hands-on steps).
+        done_text, steps = note.section_text(DONE_SECTION), []
+        if left_text or done_text or flag_steps.get(s.lower()):
+            gi = gi or load_gated(rr)
+            steps = [{"step": r["step"], "from": r["from"]} for r in gi.hands_on_hold(left_text, done_text)]
+            done, have = gi.done_bullets(done_text), {gi.step_norm(r["step"]) for r in steps}
+            for v, slug, step in flag_steps.get(s.lower(), []):
+                if gi.step_norm(step) in have:
+                    continue
+                if gi.step_done(step, done) is not None:
+                    warns.append(f"WARN: --hands-on {v}: {slug}'s step is marked done under {DONE_SECTION}, so it is "
+                                 "not held")
+                    continue
+                have.add(gi.step_norm(step))
+                steps.append({"step": step, "from": "flag"})
+        if steps:
+            hands[s] = steps
     # Sign-ins (ADR 0074 d2): a --signed-out key leaves out each non-lane member needing its namespace from its launch.
     # A held member leaves too, both causes on one line, the gate first. Then each in-set dependant of a left-out member,
     # directly or through a session-lane member that waits on one (never left out itself), leaves, to a fixpoint in notes
@@ -1955,6 +2012,10 @@ def cmd_plan(args) -> int:
         remedy, line = None, None
         if s in held:
             remedy, line = gi.gate_remedy(s), gi.gate_line(s, [r["gate"] for r in held[s]])
+        if s in hands:   # a gate and a step give one line, the gate first; a sign-in goes last
+            steps = [r["step"] for r in hands[s]]
+            remedy = f"{remedy} and {gi.step_remedy(s)}" if remedy else gi.step_remedy(s)
+            line = f"{line}{gi.step_clause(steps)}" if line else gi.step_line(s, steps)
         if needs:
             sign_in = f"sign in to {', '.join(dict.fromkeys(mcp_server(n) for n in needs))}"
             tail = (f"needs {', '.join(needs)}, which did not read signed in from its launch {launch['alias']} from "
@@ -2046,7 +2107,8 @@ def cmd_plan(args) -> int:
                      "none needs it")
     chains.sort(key=lambda c: (phase_key(c["tasks"][0]), c["tasks"][0].lower()))
     out = {"chains": chains, "sessionLane": session,
-           "leftOut": [{"slug": s, "why": left[s][1], **({"unsigned": held[s]} if s in held else {})}
+           "leftOut": [{"slug": s, "why": left[s][1], **({"unsigned": held[s]} if s in held else {}),
+                        **({"handsOn": hands[s]} if s in hands else {})}
                        for s in notes if s in left],
            "warns": list(dict.fromkeys(warns))}
     print(json.dumps(out, ensure_ascii=False, separators=(",", ":")))
@@ -2070,6 +2132,10 @@ def main() -> int:
     c.add_argument("--unsigned", action="append", default=None,
                    help="<slug>=<kind>: <the act>: a credential or irreversible gate S4 read as unsigned; leaves out "
                         "that member and its dependants (repeatable; quote it as one shell word)")
+    c.add_argument("--hands-on", action="append", default=None, dest="hands_on",
+                   help="<slug>=<the step>: a step only his hands can do that S2.5 read in that member's note; leaves "
+                        "out that member and its dependants until a done bullet names it (repeatable; quote it as one "
+                        "shell word; no `|` or `;` in the step)")
     c.add_argument("--vault", default=DEFAULT_VAULT, help="the vault root (tasks at Work/Tasks, projects under "
                                                           "Work/Projects)")
     c.add_argument("--launch-folders", default=DEFAULT_LAUNCH_FOLDERS, help="the launch-folders JSON")

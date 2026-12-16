@@ -87,6 +87,11 @@
 #        namespace keeps its launch; a row naming two is left out with its line and its dependants, the rest chained,
 #        an --unsigned naming it WARNed, needs-you listing the cut as the system's, its line free of gate words; the
 #        fix the line names clears it
+#   P16  a hands-on step holds its row (p67-2, ADR 0034; gated_inputs.py's hands_on_hold): `--hands-on <slug>=<step>`
+#        leaves the row out with its `hands-on step` line, the rest of its project chained; a run with no flag holds it
+#        again from its record until a `## Hands-on steps done` bullet names the step, a flag repeating it then dropped
+#        with a WARN and a new step held; a dependant leaves with the step remedy; a gate, a step and a sign-in give
+#        one line in that order; the exit 2 cases and the lane WARN; with no flag and no record the plan is today's
 #   P6   exit 2, a malformed, folder-less alias-less or cx-* --signed-out included
 # Temp vaults, temp git repos with literal origin URLs (only `git rev-parse` and `git remote get-url` read them).
 # No vault, no network. bash 3.2-compatible (macOS).
@@ -1513,6 +1518,83 @@ has "$(why s5)" "$H by its touches: $H/x.py (declare \`surfaces:\` without it)" 
 LAUNCH="- **Repo:** \`$G\`" mkt s5 'launch: cc-g' "touches: [\"$H/x.py\"]" "surfaces: [\"repo:$G//sub/file.txt\"]"
 plan --tasks s5
 ok "$rc|$(j "$chains")" '0|[["s5"]]' "P15: … with surfaces: declared without it, it is chained"
+
+# ── P16: a hands-on step holds its row (p67-2, ADR 0034's 2026-12-16 amendment) ──────────────────────────
+# The brief's fixture: h1, h2 and h3 of one project, h3 not depending on h2. The step is the session's S2.5 reading
+# (`--hands-on`), then the row's own `## Left out at schedule` line, until a `## Hands-on steps done` bullet names it.
+scen p16
+mkp PH
+HS='create the crowd-service account and add your card'
+SF='; say when it is done, and it is scheduled again with what waits on it'
+HL="h2: hands-on step: $HS$SF"
+# mkh <slug> <left-out lines> <done lines> [frontmatter...] — a member of PH with those sections ('' none)
+mkh() {
+  local s="$1" lo="$2" dn="$3"; shift 3
+  mkt "$s" 'projects: ["[[PH]]"]' "surfaces: [\"ext:$s\"]" "$@"
+  [ -z "$lo" ] || printf '\n## Left out at schedule\n\n%s\n' "$lo" >> "$T/$s.md"
+  [ -z "$dn" ] || printf '\n## Hands-on steps done\n\n%s\n' "$dn" >> "$T/$s.md"
+}
+hon() { j "[x.get(\"handsOn\") for x in d[\"leftOut\"] if x[\"slug\"] == \"$1\"][0]"; }   # hon <slug>: its leftOut row's handsOn
+mkh h1 '' ''; mkh h2 '' ''; mkh h3 '' ''
+plan --tasks h1,h2,h3
+BARE=$out
+mkh h2 '' "- plug in the headset (done 2026-11-20, his word)"
+plan --tasks h1,h2,h3
+ok "$rc|$out" "0|$BARE" "P16: with no flag and no step record the plan is today's, byte for byte (a done bullet alone holds nothing)"
+mkh h2 '' ''
+plan --tasks h1,h2,h3 --hands-on "h2=$HS"
+ok "$rc|$(j "$chains")|$(j "$left")|$(why h2)|$(hon h2)" "0|[[\"h1\",\"h3\"]]|[\"h2\"]|$HL|[{\"from\":\"flag\",\"step\":\"$HS\"}]" \
+   "P16: --hands-on leaves the row out with its step line; the rest of its project stays chained"
+mkh h2 "- 2026-11-20 $HL" ''
+plan --tasks h1,h2,h3
+ok "$rc|$(j "$chains")|$(why h2)|$(hon h2)" "0|[[\"h1\",\"h3\"]]|$HL|[{\"from\":\"left-out\",\"step\":\"$HS\"}]" \
+   "P16: … its line written, a run with no flag holds it again from the record"
+mkh h2 "- 2026-11-20 $HL" "- $HS. (done 2026-11-21, his word)"
+plan --tasks h1,h2,h3
+ok "$rc|$(j "$chains")|$(j "$left")" '0|[["h1","h2","h3"]]|[]' "P16: a done bullet naming the step chains it"
+plan --tasks h1,h2,h3 --hands-on "h2=$HS"
+ok "$rc|$(j "$chains")" '0|[["h1","h2","h3"]]' "P16: … and the same flag after his Done is dropped"
+has "$(j 'd["warns"]')" "WARN: --hands-on h2=$HS: h2's step is marked done under ## Hands-on steps done, so it is not held" \
+   "P16: … with its WARN"
+plan --tasks h1,h2,h3 --hands-on 'h2=plug in the headset'
+ok "$rc|$(j "$left")|$(hon h2)" '0|["h2"]|[{"from":"flag","step":"plug in the headset"}]' \
+   "P16: a new step on an old bullet holds the row again"
+hasnt "$(j 'd["warns"]')" "marked done" "P16: … with no WARN"
+# A dependant leaves with the step remedy, no kind word; after the bullet both chain.
+mkh h2 '' ''
+mkh h4 '' '' 'depends-on: ["[[h2]]"]'
+plan --tasks h2,h4 --hands-on "h2=$HS"
+ok "$rc|$(j "$left")|$(why h4)|$(hon h4)" "0|[\"h2\",\"h4\"]|h4: depends on [[h2]], left out: do [[h2]]'s hands-on step, then /thread:orient --steer|null" \
+   "P16: a dependant leaves with the row, its remedy the step, no handsOn field"
+mkh h2 "- 2026-11-20 $HL" "- $HS (done 2026-11-21, his word)"
+mkh h4 "- 2026-11-20 h4: depends on [[h2]], left out: do [[h2]]'s hands-on step, then /thread:orient --steer" '' 'depends-on: ["[[h2]]"]'
+plan --tasks h2,h4
+ok "$rc|$(j "$chains")|$(j "$left")" '0|[["h2","h4"]]|[]' "P16: … after the bullet, both chain"
+# A gate, a step and a sign-in on one row: one line, in that order; its dependant names all three remedies.
+LAUNCH="$NEED" mkh hs '' '' 'launch: cc-a-seo'
+mkh hd '' '' 'launch: cc-a-seo' 'depends-on: ["[[hs]]"]'
+plan --tasks hs,hd --unsigned "hs=$GT" --hands-on 'hs=plug in the headset' --signed-out 'mcp__nowhere__*@cc-a-seo'
+ok "$rc|$(why hs)" "0|hs: unsigned gate: $GT$(FR hs); also hands-on step: plug in the headset; also needs mcp__nowhere__*, which did not read signed in from its launch cc-a-seo from $W/aw/launchers/seo: sign in to nowhere, then /thread:orient --steer" \
+   "P16: a gate, a step and a sign-in give one line, the gate first and the sign-in last"
+ok "$(why hd)" "hd: depends on [[hs]], left out: approve [[hs]]'s unsigned gate (/thread:schedule --tasks hs asks) and do [[hs]]'s hands-on step and sign in to nowhere, then /thread:orient --steer" \
+   "P16: … its dependant's remedy names all three"
+# Exit 2, and the lane WARN.
+h2u() {  # h2u <label> <plan args...>
+  local label="$1"; shift
+  python3 "$SC" plan --vault "$V" --launch-folders "$LF" "$@" > "$S.out" 2> "$S.err"; rc=$?
+  ok "$rc|$(cat "$S.out")|$(wc -l < "$S.err" | tr -d ' ')" "2||1" "P16: $label exits 2, no stdout, one stderr line"
+}
+h2u "a --hands-on with no =" --tasks h2 --hands-on h2
+h2u "a --hands-on with no step" --tasks h2 --hands-on 'h2=  '
+h2u "a step holding |" --tasks h2 --hands-on 'h2=a | b'
+h2u "a step holding ;" --tasks h2 --hands-on 'h2=a; b'
+has "$(cat "$S.err")" "a step holds no \`|\` and no \`;\`" "P16: … saying why"
+h2u "a --hands-on for a member outside --tasks" --tasks h1 --hands-on "h2=$HS"
+has "$(cat "$S.err")" "serial-chains: --hands-on h2=$HS: h2 is not one of --tasks" "P16: … in --unsigned's words"
+mkh hl '' '' 'launch: cc-ts'
+plan --tasks hl,h1 --hands-on 'hl=plug in the headset'
+ok "$rc|$(j "$lane")|$(j "$left")" '0|["hl"]|[]' "P16: a --hands-on session-lane member is never left out"
+has "$(j 'd["warns"]')" "WARN: --hands-on hl=plug in the headset: hl is a session-lane member, never left out" "P16: … and WARNs"
 
 # ── P6: exit 2────────────────────────────────────────────────────────────────────────────────────────
 scen p6

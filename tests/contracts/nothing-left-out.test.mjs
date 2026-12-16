@@ -55,7 +55,7 @@ test('n1. the prose carries every listing', () => {
   const oa2 = flat(orientAll, /^### 2\. /)
   const rows = [
     ['orient § 6', route, ['**The left-out list', 'that joined no rollout note this orient wrote', 'Left out of the rollout:',
-      'open fork:', 'conversation-gated', 'in flight', 'handed to you (Mixed)', 'Not now', 'would have taken',
+      'open fork:', 'conversation-gated', 'in flight', 'handed to you (Mixed)', 'Not now', 'would have taken', 'hands-on step:',
       'schedule stopped at § 0, at § Serial path S3, or on uncommitted grill docs', '`waits-on.py write`', 'every live rollout note']],
     ['orient § 7', serial, ['§ 6\'s left-out list']],
     ['schedule § 0', s0, ['clone --repo <the Local: path> --project <§ 0\'s project> [--tasks <this run\'s --tasks list>]',

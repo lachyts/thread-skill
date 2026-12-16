@@ -1,6 +1,6 @@
 // Schedule writes serial rollouts (ADR 0040, p24-2): the prose and templates around serial-chains.py and the
 // serial check (their behaviour is pinned by tests/serial-chains.test.sh and tests/unfinished-rollout.test.sh S1-S12).
-// Twelve rules, one pure function, check(files), over { relPath: text }:
+// Thirteen rules, one pure function, check(files), over { relPath: text }:
 //   t1  the templates: the parallel template says `shape: parallel`; the serial one says `shape: serial`,
 //       `protocol_version: 5`, `incomplete: true` and `surfaces:` + `{{SURFACES}}`, holds none of the parallel
 //       engine's keys (the completion verifier's three commented lines aside, ADR 0055, which it must hold), and its
@@ -55,6 +55,11 @@
 //       S2.5's writes; § 3.6's record sentence worded by act; legs.md's declaration in a bullet's words; the Serial
 //       regression bullet; ADR 0034's dated line; and the callers (Backlog item 23 and § B9, orient-all answer 15,
 //       orient § 7, repair's gate bullet).
+//   t13 a hands-on step holds its row (p67-2, ADR 0034): S2's `--hands-on` flag and its carry; S2.5's **A hands-on
+//       step** paragraph names `gated_inputs.py hands-on`, the flag, `done[]`, a line written at once and no question,
+//       and reads no `settled`; ADR 0034's dated line and its amendment, whose Decided for him lines keep the widened
+//       rule, the split at orient, the new chain for want of a row-append verb, the turns by rank and no grading while
+//       held.
 // Each rule has a mutation control that must fail with exactly that rule. Phrase checks run on collapsed text.
 // __pycache__, .DS_Store and any file holding a NUL byte are skipped. Reads files only.
 import { test } from 'node:test'
@@ -301,13 +306,13 @@ function check(files) {
     'Login', '`cx-*`'])
 
   // ---- t12: an unsigned gate holds its row (p56-3, ADR 0034) ----
-  need('t12', 'S2', s2, ['[--unsigned <slug>=<gate>]…', 'and each earlier `--unsigned` whose member is still in `--tasks`'])
+  need('t12', 'S2', s2, ['[--unsigned <slug>=<gate>]…', 'and each earlier `--unsigned` or `--hands-on` whose member is still in `--tasks`'])
   const iS2 = serialPath.indexOf('**S2. Plan.**')
   const iS25 = serialPath.indexOf('**S2.5. Held rows.**')
   const iS3 = serialPath.indexOf('**S3. Live chains.**')
   if (iS2 < 0 || iS25 < 0 || iS3 < 0 || !(iS2 < iS25 && iS25 < iS3)) flag('t12', `S2.5 is not between S2 and S3 (${iS2}, ${iS25}, ${iS3})`)
   need('t12', 'S2.5', para(serialPath, '**S2.5. Held rows.**'), ['reads the first S2 JSON, before any flag is passed',
-    'of every row that `leftOut` names, dependants included, except a direct row whose every `unsigned` row reads `from: left-out`',
+    'of every row that `leftOut` names, dependants included, except a direct row whose every `unsigned` and `handsOn` row reads `from: left-out`',
     'On a standalone run only', 'Owner *yours*', '_shared/asking.md', 'no recommendation', 'at once, before the S2 re-run',
     '`- <gate>[; <his Note>] (approved <YYYY-MM-DD>, asked ahead at schedule)`', '`<gate>` verbatim from the JSON',
     'reads `pending: true`, whatever its `from`', '`approve-gates` refuses a note that is not `gate-pending`',
@@ -345,6 +350,21 @@ function check(files) {
   need('t12', `${ORIENT} § 7`, C(section(files[ORIENT], /^### 7\./)), ["Schedule's S2.5 and S4 put no question here",
     'schedule leaves the row out of the chain with its line instead'])
   need('t12', `${REPAIR} gate bullet`, C(files[REPAIR]), ['schedule chains it again only once that gate is signed'])
+
+  // ---- t13: a hands-on step holds its row (p67-2, ADR 0034) ----
+  need('t13', 'S2', s2, ['[--hands-on <slug>=<step>]…'])
+  const hands = para(serialPath, '**A hands-on step (p67-2')
+  need('t13', "S2.5's **A hands-on step**", hands, [
+    '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/gated_inputs.py hands-on <note>…` over S1\'s members',
+    "`--hands-on '<slug>=<the step>'`", 'a hit whose act a `done[]` bullet names is dismissed as done',
+    'is written at once', 'It puts no question, on any run'])
+  if (!hands || hands.includes('settled')) flag('t13', "S2.5's **A hands-on step** is missing or reads `settled`")
+  const adr34 = files[ADR34] ?? ''
+  need('t13', 'ADR 0034', C(adr34), ['*(Amended 2026-12-16 by p67-2, § Amendment (2026-12-16, p67-2) below:'])
+  const amend = section(adr34, /^## Amendment \(2026-12-16, p67-2: /) ?? ''
+  need('t13', "ADR 0034's p67-2 Decided for him", C(slice(amend, /^Decided for him \(overturnable\):$/, null)), [
+    'not only when the step is its first move', 'a split at orient', 'no row-append verb', 'by rank',
+    'never graded while held'])
 
   return { fails: [...fails].sort(), details }
 }
@@ -666,6 +686,22 @@ test('control: an S2.5 moved after S3 fails t12', () => {
   const k = text.indexOf('**S3.5. Pre-flight.**')
   assert.ok(i >= 0 && j > i && k > j, 'control setup: S2.5, S3 and S3.5 in order')
   only({ [SCHEDULE]: text.slice(0, i) + text.slice(j, k) + text.slice(i, j) + text.slice(k) }, ['t12'], 'S2.5 moved')
+})
+
+// t13 (p67-2): each control changes one place and fails t13 alone.
+test('control: an S2 with no --hands-on flag fails t13', () => {
+  only(swap(SCHEDULE, ' [--hands-on <slug>=<step>]…`', '`'), ['t13'], 'S2 flag')
+})
+
+test("control: an S2.5 hands-on paragraph that asks, or reads `settled`, fails t13", () => {
+  only(swap(SCHEDULE, 'It puts no question, on any run:', 'It asks him each step, on a standalone run:'), ['t13'], 'asks')
+  only(swap(SCHEDULE, 'S2.5 runs\n`python3', 'S2.5 reads `settled` and runs\n`python3'), ['t13'], 'settled')
+})
+
+test("control: an ADR 0034 with no p67-2 line, or a Decided line cut, fails t13", () => {
+  only(swap(ADR34, '*(Amended 2026-12-16 by p67-2,', '*(Amended by p67-2,'), ['t13'], 'header')
+  only(swap(ADR34, 'The alternative, a split at orient (the step', 'The alternative, a later split (the step'), ['t13'], 'split')
+  only(swap(ADR34, 'a held task is never graded\n  while held', 'a held task is graded'), ['t13'], 'graded')
 })
 
 test('control: a Backlog B9 that never leaves a gate row out again fails t12', () => {
