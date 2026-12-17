@@ -244,9 +244,12 @@ message's type is `Auto-merging` or `CONFLICT (contents)` and every conflicted p
 add/add, rename, binary) is not. A clean `Auto-merging` of a code path is accepted on purpose: GitHub's update-branch
 makes that very merge, and the required checks run on the pushed merge before anything merges. Each conflicted path's
 stage 1, 2 and 3 blobs go through `git merge-file -p --diff3 --marker-size=32 -L head -L base -L origin`, and each
-hunk: an empty base section (both sides only add) keeps both sides, the newer side first (`git log -1 --format=%ct
-<mb>..<side> -- <path>`; a tie puts base first); THREAD.md's front matter, each section one `last_touched: YYYY-MM-DD`
-line, takes the later date; anything else is ineligible (`a conflict hunk in <path> rewrites lines`). Then
+hunk: an empty base section (both sides only add) keeps both sides whole, the newer side first (`git log -1
+--format=%ct <mb>..<side> -- <path>`; a tie puts base first), unless one side's lines, past its leading and trailing
+blank lines, stand unbroken in the other side: that other side alone is written, the newer one when each stands in the
+other (p70-2, a block both sides add once). A side of blank lines alone stands in none, and the two sides' lines are
+never interleaved, so every block stays as one side wrote it; THREAD.md's front matter, each section one `last_touched:
+YYYY-MM-DD` line, takes the later date; anything else is ineligible (`a conflict hunk in <path> rewrites lines`). Then
 `hash-object -w`, `read-tree` and `update-index --cacheinfo` in a scratch index, `write-tree --missing-ok`,
 `commit-tree -p <head> -p <base>` (`Merge <base.ref> into <head.ref> (landing carrier, ADR 0078 d2)`, the resolved
 paths in its body; the global git identity), `pushed`/`pushedFrom` written, a register check, and `-c
@@ -1715,6 +1718,21 @@ def _parse_merge_tree(out):
     return tree, conflicts, msgs
 
 
+def _both_add(first, second):
+    """A both-add hunk's lines: first's then second's, each whole, or one side alone when the other's lines, past its
+    leading and trailing blank lines, stand unbroken in it (first when each stands in the other; the module docstring's
+    step 6.3)."""
+    a, b = ([x.rstrip("\r\n") for x in side] for side in (first, second))
+    for whole, part, side in ((a, b, first), (b, a, second)):
+        own = [k for k, x in enumerate(part) if x.strip()]
+        if not own:
+            continue   # a side of blank lines alone stands in none
+        core = part[own[0]:own[-1] + 1]
+        if any(whole[k:k + len(core)] == core for k in range(len(whole) - len(core) + 1)):
+            return list(side)
+    return first + second
+
+
 def _resolve_text(text, path, head_first):
     """The merged file with each hunk resolved (the module docstring's rules), or (None, why)."""
     lines = text.splitlines(keepends=True)
@@ -1745,9 +1763,8 @@ def _resolve_text(text, path, head_first):
             return None, f"a conflict hunk in {path} cannot be read"
         o, b, t = secs["ours"], secs["base"], secs["theirs"]
         if not b:
-            for side in ((o, t) if head_first() else (t, o)):
-                for x in side:
-                    out.append(x if x.endswith("\n") else x + "\n")
+            for x in _both_add(*((o, t) if head_first() else (t, o))):
+                out.append(x if x.endswith("\n") else x + "\n")
         elif (is_thread(path) and len(o) == len(b) == len(t) == 1 and all(_date(x) for x in (o[0], b[0], t[0]))
               and out and out[0].rstrip("\r\n") == "---" and sum(1 for x in out if x.rstrip("\r\n") == "---") == 1):
             out.append(o[0] if _date(o[0]) >= _date(t[0]) else t[0])
@@ -1814,7 +1831,8 @@ def resolver(ctx, it, pr, e):
             cl.git("update-index", "--cacheinfo", f"{mode},{blob},{path}", env=idx)
         new_tree = cl.git("write-tree", "--missing-ok", env=idx)
         msg = (f"Merge {base_ref} into {head_ref} (landing carrier, ADR 0078 d2)\n\n"
-               + "Both sides only added lines; kept both, the newer side first:\n"
+               + "Both sides only added lines; kept both, the newer side first, or one side alone where it held all"
+               + " the other added:\n"
                + "".join(f"- {p}\n" for p in sorted(resolved)))
         commit = cl.git("commit-tree", new_tree, "-p", head, "-p", base, input=msg)
     except CloneError as ex:
