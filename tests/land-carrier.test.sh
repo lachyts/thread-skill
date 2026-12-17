@@ -13,6 +13,7 @@
 #   C19 C19b C19c C19d C19e C19f C19g C19h C19i the fix task: filed once, noted, covered, read failures, the note lock
 #   C20 C20b C20c C21 C22 a close-out's real red against its base, the hold, (d), the drop
 #   C23 a close-out no check ever reports on, in a repo whose base has checks
+#   C24 an own branch where merge commits are refused
 # The cases are grouped into shard_<n>() functions, each self-contained; run bare, this script starts one child per shard
 # (`--shard <n>`), all at once, each with its own temp dir, then prints their output in shard order. Hermetic: HOME,
 # XDG_STATE_HOME, TMPDIR, the global git config and the landing register are temp; the caller's GIT_DIR & co. are unset,
@@ -1095,6 +1096,23 @@ has "$(ef "o/r23b#$Nb" outcome)" "waiting for its checks; none has reported, and
 ok "$(ef "o/r23c#$Nc" outcome)" "auto-merge is off on o/r23c; waiting for its checks" "C23 (c): a new head starts the hour again"
 ok "$(ef "o/r23d#$Nd" kind)|$(ef "o/r23d#$Nd" outcome)" "own-marked|waiting for its checks" "C23 (d): an own branch is never read so"
 has "$(ef "o/r23e#$Ne" outcome)" "waiting (mergeable_state blocked, checks none)" "C23 (e): a required check that never reported (GitHub reads blocked): not merged"
+
+echo "== C24. an own branch where merge commits are refused: rebased and linked to its review, or said once"
+# The compression-engine shape: allow_merge_commit false, squash and rebase allowed.
+reset; repo r24a; put feat/a THREAD.md "- a"; S=$C; pr r24a feat/a; Na=$N; mark r24a "$Na" "$S"
+L=$(printf 'rebased %s' "$S" | shasum | cut -c1-40)   # the sha the fake's rebase PUT returns
+carrier GH_METHODS=squash,rebase GH_CHECKS=pass
+has "$(writes)" "api --method PUT repos/o/r24a/pulls/$Na/merge -f merge_method=rebase -f sha=$S" "C24 (a): rebased, pinned to the reviewed head"
+has "$(writes)" "repos/o/r24a/issues/$Na/comments -f body=Landed by rebase (ADR 0078 d2): reviewed $S, landed $L" "C24 (a): … then one comment links the landed commits to the review"
+ok "$(writes | grep -c .)|$(prstate "$Na")|$out" "2|MERGED|o/r24a#$Na: merged at ${S:0:12} by rebase (landed ${L:0:12})" "C24 (a): … the only writes, and it says so"
+reset; repo r24b; put feat/b THREAD.md "- b"; S=$C; pr r24b feat/b; Nb=$N; mark r24b "$Nb" "$S"
+carrier GH_METHODS=squash GH_CHECKS=pass
+o1=$out; carrier GH_METHODS=squash GH_CHECKS=pass
+ok "$(writes | grep -c .)|$(ef "o/r24b#$Nb" outcome)" "0|not merged: o/r24b allows only squash merges, which would drop its reviewed commits" "C24 (b): squash only: never merged, the reason its outcome"
+ok "$o1|$out" "o/r24b#$Nb: not merged: o/r24b allows only squash merges, which would drop its reviewed commits|" "C24 (b): … said once"
+reset; repo r24c; put feat/c THREAD.md "- c"; S=$C; pr r24c feat/c 'rebaseable=false'; Nc=$N; mark r24c "$Nc" "$S"
+carrier GH_METHODS=squash,rebase GH_CHECKS=pass
+ok "$(writes | grep -c .)|$out" "0|o/r24c#$Nc: not merged: o/r24c refuses merge commits, and GitHub cannot rebase this branch onto master" "C24 (c): a branch GitHub cannot rebase: no merge call, said why"
 }  # end shard_9
 
 # ---- run this child's shard -------------------------------------------------------------------------------------------

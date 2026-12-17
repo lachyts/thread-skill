@@ -25,7 +25,7 @@ Behaviour per call is chosen by environment variables (default in brackets):
   GH_COMMIT  [ok]    ok | fail                                       GET  …/commits/<sha>, …/compare/<a>...<b>
   GH_REF     [ok]    ok | fail                                       GET  …/git/ref/heads/<b> (the server's live tip)
   GH_RERUN   [ok]    ok | fail                                       POST …/actions/runs/<run>/rerun-failed-jobs
-  GH_PUTMERGE [ok]   ok | fail                                       PUT  …/pulls/<n>/merge
+  GH_PUTMERGE [ok]   ok | fail                                       PUT  …/pulls/<n>/merge; a rebase returns a new sha
   GH_PATCH   [ok]    ok | fail                                       PATCH …/pulls/<n>
   GH_LOGS    [ok]    ok | fail (a 502)                               GET  …/actions/jobs/<id>/logs
   GH_LOG             the job log that serves (default: a timestamped `##[group]Run tests`, two plain lines, then
@@ -62,6 +62,7 @@ head: clean when the head's checks kind is pass, neutral or none, else unstable)
 `pr edit` always fails with the projectCards deprecation error. A hang writes its pid to $GH_STATE/hang.pid, then runs
 a non-exec `sleep 120 | cat`. `holdout` prints `false` and leaves a `sleep 120` holding stdout after exiting 0.
 """
+import hashlib
 import json
 import os
 import shutil
@@ -529,7 +530,7 @@ if method == "GET" and rest[:1] == ["pulls"] and len(rest) == 2:
         "head": {"ref": p["headRefName"], "sha": head, "repo": hrepo},
         "base": {"ref": base, "sha": bsha, "repo": {"full_name": SLUG}},
         "auto_merge": {"merge_method": "merge"} if p.get("autoMergeRequest") else None,
-        "mergeable_state": ms, "labels": [{"name": x} for x in (p.get("labels") or [])],
+        "mergeable_state": ms, "rebaseable": p.get("rebaseable"), "labels": [{"name": x} for x in (p.get("labels") or [])],
     }))
     sys.exit(0)
 
@@ -555,7 +556,10 @@ if method == "PUT" and rest[:1] == ["pulls"] and rest[2:] == ["merge"]:
     if fields.get("merge_method", "merge") not in METHODS:
         die("gh: Merge commits are not allowed on this repository. (HTTP 405)")
     setpr(n, state="MERGED")
-    print(json.dumps({"merged": True, "sha": head_sha(p)}))
+    sha = head_sha(p)
+    if fields.get("merge_method") == "rebase":   # a rebase lands the commits under new shas
+        sha = hashlib.sha1(("rebased " + sha).encode()).hexdigest()
+    print(json.dumps({"merged": True, "sha": sha}))
     sys.exit(0)
 
 if method == "PATCH" and rest[:1] == ["pulls"] and len(rest) == 2:
