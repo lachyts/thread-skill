@@ -105,7 +105,7 @@ LANE_LINE=$(grep -m1 '^ORIGIN LANE:' "$tmp/lane.err")
 case "$LANE_LINE" in *"[[proj-a-rollout-e2e]]'s [[proj-a-t1]] integrates on"*) ok y y "… the ORIGIN LANE line names A" ;; *) ok "$LANE_LINE" "the holder line" "… the ORIGIN LANE line names A" ;; esac
 
 # 5. A: prepare routes merge (main unmoved), a real merge-task, mark-done
-J=$(python3 "$LI" prepare --repo "$D" --slug proj-a-t1 --default main --note "$V/proj-a-t1.md" 2>"$tmp/prep.err") || die "A prepare: $(cat "$tmp/prep.err")"
+J=$(python3 "$LI" prepare --repo "$D" --slug proj-a-t1 --default main --note "$V/proj-a-t1.md" --verifier 'make test' 2>"$tmp/prep.err") || die "A prepare: $(cat "$tmp/prep.err")"
 ok "$(j "$J" 'd["route"]')" merge "A: prepare routes merge"
 python3 "$RR" log-integration --tasks proj-a-t1 --tasks-dir "$V" --started "$(python3 "$LI" stamp)" --anchor "$(j "$J" 'd["anchor"]')" \
   --head "$(j "$J" 'd["prHead"]')" --base "$(j "$J" 'd["mainSha"]')" >/dev/null
@@ -115,7 +115,7 @@ git -C "$tmp/seed" fetch -q origin; A1=$(git -C "$tmp/seed" rev-parse origin/mai
 
 # 6. B: its turn; prepare routes verify on A's squash; verify, push, log, prepare (case ii), merge-task, mark-done
 python3 "$RR" mark-integrating --tasks proj-b-t1 --tasks-dir "$V" >/dev/null 2>&1; ok "$?" 0 "B's mark-integrating → 0, its turn"
-J=$(python3 "$LI" prepare --repo "$P" --slug proj-b-t1 --default main --note "$V/proj-b-t1.md" 2>"$tmp/prep.err") || die "B prepare: $(cat "$tmp/prep.err")"
+J=$(python3 "$LI" prepare --repo "$P" --slug proj-b-t1 --default main --note "$V/proj-b-t1.md" --verifier 'make test' 2>"$tmp/prep.err") || die "B prepare: $(cat "$tmp/prep.err")"
 ok "$(j "$J" 'd["route"]')|$(j "$J" 'd["mainSha"]')" "verify|$A1" "B: prepare routes verify, mainSha A's squash"
 M=$(j "$J" 'd["mergeCommit"]'); BASE=$(j "$J" 'd["mainSha"]'); ANCHOR=$(j "$J" 'd["anchor"]')
 VERIFY_LINE="python3 $LI verify --tree $P/.claude/worktrees/proj-b-t1 --out $P/.claude/integration/proj-b-t1 --timeout 600 --verifier 'make test'"
@@ -123,7 +123,7 @@ python3 "$LI" verify --tree "$P/.claude/worktrees/proj-b-t1" --out "$P/.claude/i
 ok "$(cat "$P/.claude/integration/proj-b-t1.rc" 2>/dev/null)" 0 "B: make test green on the merge of A's squash"
 python3 "$LI" push --repo "$P" --slug proj-b-t1 --head "$M" >/dev/null 2>&1; ok "$?" 0 "B: push"
 python3 "$RR" log-integration --tasks proj-b-t1 --tasks-dir "$V" --started "$(python3 "$LI" stamp)" --anchor "$ANCHOR" --head "$M" --base "$BASE" >/dev/null
-J=$(python3 "$LI" prepare --repo "$P" --slug proj-b-t1 --default main --note "$V/proj-b-t1.md" 2>/dev/null)
+J=$(python3 "$LI" prepare --repo "$P" --slug proj-b-t1 --default main --note "$V/proj-b-t1.md" --verifier 'make test' 2>/dev/null)
 ok "$(j "$J" 'd["route"]')|$(j "$J" 'd["case"]')" "merge|ii" "B: prepare again routes merge (case ii)"
 bash "$MT" "$P" "${PRB##*/}" "$M" "$BASE" > "$tmp/mt-b.log" 2>&1; ok "$?" 0 "B: merge-task merges it"
 python3 "$RR" mark-done --tasks proj-b-t1 --tasks-dir "$V" >/dev/null 2>&1

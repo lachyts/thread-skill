@@ -7,6 +7,8 @@
 # A Bookkeeping miss (record missing, unreadable, not armed) runs the state check and trips only when it fails (the
 # bm cases). tests/contracts/git-env-canary.test.mjs pins the prose. The pc
 # cases pin a rollout clone beside its in-place twin (ADR 0042): only the clone is armed, and only its own move trips.
+# arm's and check's own --repo and --default, and a refused flag's `run instead:` (p70-5), are
+# tests/git-env-canary-target.test.sh's, on this suite's scene (tests/lib/git-env-canary-fx.sh).
 #
 # Hermetic: every repo lives under mktemp with a local bare repo as its only remote; the vault (rollout note + task
 # notes) is temp; THREAD_GIT_ENV_DIR points the records into temp; every canary verb gets --tasks-dir explicitly
@@ -31,48 +33,11 @@ EH="$TMP/settings-home"; mkdir -p "$EH"
 export THREAD_EVENTS_DIR="${THREAD_TEST_EVENTS_DIR:-$TMP/events}"  # the Run record (run_record.py, ADR 0032) stays in temp
 export THREAD_NOTE_LOCK_DIR="${TMP}/note-locks"   # the note save lock stays in temp too (reconcile-rollout.py _note_lock_path)
 export THREAD_HEAT_LEVEL=0   # the Heat hold's reading, pinned: a hot Mac never flips an assertion
-g() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=master -c commit.gpgsign=false "$@"; }
+# g, scen (its template), mkro, mkt, can, arm, recp and recf: tests/lib/git-env-canary-fx.sh, shared with
+# tests/git-env-canary-target.test.sh. scen_seed adds this suite's close-out paths to the template's first commit.
+. tests/lib/git-env-canary-fx.sh
+scen_seed() { mkdir -p "$1/docs/handoffs"; echo t > "$1/THREAD.md"; echo h > "$1/docs/handoffs/x.md"; }
 
-S=""; O=""; R=""; V=""; RO=""; C2=""
-# scen <name>: a fresh origin ($O, bare, the only remote), the shared checkout $R (a clone on master), a second
-# clone $C2 (another session pushing to origin), the vault $V with the rollout note $RO (Project root: $R) and the
-# records under $S/state. The three repos are built once, in $SCENT, and each scene copies them (scentpl): the copy
-# points both clones' origin at its own $O and refreshes their indexes (a copied file's inode and ctime are new).
-SCENT="$TMP/scen-template"
-scentpl() {
-  local X="$SCENT" s="$TMP/scen-seed"
-  g init -q --bare "$X/origin.git"
-  g init -q "$s"
-  mkdir -p "$s/docs/handoffs"
-  echo a > "$s/a.txt"; echo t > "$s/THREAD.md"; echo h > "$s/docs/handoffs/x.md"
-  g -C "$s" add -A; g -C "$s" commit -q -m init
-  echo b >> "$s/a.txt"; g -C "$s" commit -q -am second
-  g -C "$s" push -q "$X/origin.git" master
-  g clone -q "$X/origin.git" "$X/repo"; g clone -q "$X/origin.git" "$X/clone2"
-}
-scen() {
-  S="$TMP/$1"; O="$S/origin.git"; R="$S/repo"; C2="$S/clone2"; V="$S/vault"; RO="$V/ro.md"
-  [ -d "$SCENT" ] || scentpl
-  mkdir -p "$S" "$V"
-  export THREAD_GIT_ENV_DIR="$S/state"
-  cp -pR "$SCENT/." "$S/"
-  for c in "$R" "$C2"; do g -C "$c" remote set-url origin "$O"; g -C "$c" update-index -q --refresh; done
-  mkro "$R"
-  echo "== $1"
-}
-# mkro <Project root | -> — the rollout note
-mkro() {
-  { printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\n---\n\n## Notes\n\n'
-    [ "$1" = "-" ] || printf 'Project root: `%s`\n' "$1"
-    printf '\n## Queue\n\n- [[A]]\n'; } > "$RO"
-}
-# mkt <slug> <status> [frontmatter lines...] — a task note linked to the rollout
-mkt() {
-  local s=$1 st=$2; shift 2
-  { printf -- '---\ntags: [task]\nstatus: %s\nrollout: "[[ro]]"\n' "$st"
-    for l in "$@"; do printf '%s\n' "$l"; done
-    printf -- '---\n\nbody\n'; } > "$V/$s.md"
-}
 setst() { python3 - "$V/$1.md" "$2" <<'PY'
 import re, sys
 p, st = sys.argv[1:]
@@ -80,20 +45,10 @@ t = open(p).read()
 open(p, "w").write(re.sub(r"^status: .*$", f"status: {st}", t, count=1, flags=re.M))
 PY
 }
-# can <verb> [args...] -> $rc, $out, $err. --tasks-dir is ${TD:-$V}.
-can() {
-  local verb=$1; shift
-  python3 "$CAN" "$verb" --rollout "$RO" --tasks-dir "${TD:-$V}" "$@" > "$S/out" 2> "$S/err"; rc=$?
-  out=$(cat "$S/out"); err=$(cat "$S/err")
-}
-arm() { can arm --repo "$R" --default master --slug "$1" --kind "${2:-task}"; }
 chk() { can check --repo "$R" --default master --slug "$1" --kind "${2:-task}"; }
 call() { can check-all; }
 ackc() { can ack --repo "$R" --default master --slugs "$1" --ref "$2"; }
 rst() { python3 "$CAN" restore --rollout "$RO" --repo "$R" --default master "$@" > "$S/out" 2> "$S/err"; rc=$?; out=$(cat "$S/out"); err=$(cat "$S/err"); }
-recp() { printf '%s/ro/%s.%s.json' "$THREAD_GIT_ENV_DIR" "$1" "${2:-task}"; }
-# recf <slug> <kind> <field> — one record field as JSON ("<none>" when the record is absent)
-recf() { local p; p=$(recp "$1" "$2"); [ -f "$p" ] || { echo "<none>"; return; }; python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])).get(sys.argv[2])))' "$p" "$3"; }
 trips() { grep -c "git-env trip \[\[$1\]\]" "$RO"; }
 misses() { grep -c "git-env miss \[\[$1\]\]" "$RO"; }
 lacks() { case "$1" in *"$2"*) ok "[$1]" "no '$2'" "$3";; *) ok y y "$3";; esac; }
