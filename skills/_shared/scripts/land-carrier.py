@@ -245,7 +245,10 @@ add/add, rename, binary) is not. A clean `Auto-merging` of a code path is accept
 makes that very merge, and the required checks run on the pushed merge before anything merges. Each conflicted path's
 stage 1, 2 and 3 blobs go through `git merge-file -p --diff3 --marker-size=32 -L head -L base -L origin`, and each
 hunk: an empty base section (both sides only add) keeps both sides, the newer side first (`git log -1 --format=%ct
-<mb>..<side> -- <path>`; a tie puts base first); THREAD.md's front matter, each section one `last_touched: YYYY-MM-DD`
+<mb>..<side> -- <path>`; a tie puts base first), and a line both sides add once (p70-2): the two sides' longest common
+run of lines (difflib, a run of blank lines alone never counts) is written once, and between two such runs the newer
+side's own lines go first, each side keeping its order; a run's leading blank lines go back to both sides when each has
+its own lines before it, so two paragraphs are never joined; THREAD.md's front matter, each section one `last_touched: YYYY-MM-DD`
 line, takes the later date; anything else is ineligible (`a conflict hunk in <path> rewrites lines`). Then
 `hash-object -w`, `read-tree` and `update-index --cacheinfo` in a scratch index, `write-tree --missing-ok`,
 `commit-tree -p <head> -p <base>` (`Merge <base.ref> into <head.ref> (landing carrier, ADR 0078 d2)`, the resolved
@@ -388,6 +391,7 @@ one key; an entry key always holds `#` and `_pass` never does. landings.json is 
 WARN and is rewritten valid; an entry with no readable since is dropped with a WARN.
 """
 import argparse
+import difflib
 import hashlib
 import importlib.util
 import json
@@ -1715,6 +1719,23 @@ def _parse_merge_tree(out):
     return tree, conflicts, msgs
 
 
+def _both_add(first, second):
+    """A both-add hunk's lines: first's and second's, each in its order, a line both add once (the module docstring's
+    step 6.3)."""
+    a, b = ([x.rstrip("\r\n") for x in side] for side in (first, second))
+    out, i, j = [], 0, 0
+    for bi, bj, size in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks():
+        if size and not any(x.strip() for x in a[bi:bi + size]):
+            continue   # blank lines alone are no shared line: each side keeps its own
+        lead = 0
+        if size and i < bi and j < bj:
+            while lead < size and not a[bi + lead].strip():
+                lead += 1
+        out += first[i:bi + lead] + second[j:bj + lead] + first[bi + lead:bi + size]
+        i, j = bi + size, bj + size
+    return out
+
+
 def _resolve_text(text, path, head_first):
     """The merged file with each hunk resolved (the module docstring's rules), or (None, why)."""
     lines = text.splitlines(keepends=True)
@@ -1745,9 +1766,8 @@ def _resolve_text(text, path, head_first):
             return None, f"a conflict hunk in {path} cannot be read"
         o, b, t = secs["ours"], secs["base"], secs["theirs"]
         if not b:
-            for side in ((o, t) if head_first() else (t, o)):
-                for x in side:
-                    out.append(x if x.endswith("\n") else x + "\n")
+            for x in _both_add(*((o, t) if head_first() else (t, o))):
+                out.append(x if x.endswith("\n") else x + "\n")
         elif (is_thread(path) and len(o) == len(b) == len(t) == 1 and all(_date(x) for x in (o[0], b[0], t[0]))
               and out and out[0].rstrip("\r\n") == "---" and sum(1 for x in out if x.rstrip("\r\n") == "---") == 1):
             out.append(o[0] if _date(o[0]) >= _date(t[0]) else t[0])
@@ -1814,7 +1834,7 @@ def resolver(ctx, it, pr, e):
             cl.git("update-index", "--cacheinfo", f"{mode},{blob},{path}", env=idx)
         new_tree = cl.git("write-tree", "--missing-ok", env=idx)
         msg = (f"Merge {base_ref} into {head_ref} (landing carrier, ADR 0078 d2)\n\n"
-               + "Both sides only added lines; kept both, the newer side first:\n"
+               + "Both sides only added lines; kept both, a line both add once, the newer side first:\n"
                + "".join(f"- {p}\n" for p in sorted(resolved)))
         commit = cl.git("commit-tree", new_tree, "-p", head, "-p", base, input=msg)
     except CloneError as ex:

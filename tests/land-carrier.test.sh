@@ -6,7 +6,7 @@
 # logs argv with the three prompt vars and copies the state file at each push ($GIT_SNAP). Every pass runs at a clock
 # 20 minutes on from the last, so each is due.
 #   C0 quiet passes and the rate limit · C1 C1b C1c update-branch, one per repo per pass · C2 an unsettled mergeability
-#   C3 C3b C4 C4d the resolver · C5 C5b C5c C5d C5e C5f the rerun rule · C6 C6g C6h C6i merges and the binding
+#   C3 C3b C3d C4 C4d the resolver · C5 C5b C5c C5d C5e C5f the rerun rule · C6 C6g C6h C6i merges and the binding
 #   C7 C7n supersession and tombstones · C8 the clock · C9 C10 no write · C11 the deadline and a TERM
 #   C12 discovery and scope · C13 a refused auto-merge falls through · C14 the prompt vars · C15 stuck and --slug
 #   C16 marker · C17 --dry-run · C18 skipped PRs
@@ -284,6 +284,9 @@ pr r3c "$B3c" "$AM"; N3c=$N
 repo r3s; B3s=$(cb r3s); put "$B3s" THREAD.md "- head line"; H3s=$C; pr r3s "$B3s" "$AM"; N3s=$N; S3s=$(srvsha r3s master)
 put master THREAD.md "- base line"; M3s=$C
 ok "$(bsha r3s "$N3s")" "$S3s" "C3c: (the PR's base.sha is the tip before master moved)"
+# r3d: two close-outs add one identical paragraph, the head a new one before it (12 Dec, #589)
+repo r3d; B3d=$(cb r3d); put "$B3d" THREAD.md $'\nnew paragraph\n\nshared paragraph'; put master THREAD.md $'\nshared paragraph'
+pr r3d "$B3d" "$AM"; N3d=$N
 carrier PATH="$tmp/gitw:$PATH" GIT_SNAP="$ST" GH_CHECKS=pass
 P=$(srvsha r3h "$B3h")
 has "$out" "o/r3h#$N3h: resolved THREAD.md and pushed ${P:0:12}" "C3: resolved and pushed, and says so"
@@ -314,6 +317,33 @@ echo "== C3c. master moved after the PR's push: the resolver merges the live tip
 P=$(srvsha r3s "$B3s")
 has "$out" "o/r3s#$N3s: resolved THREAD.md and pushed ${P:0:12}" "C3c: resolved and pushed"
 ok "$(git --git-dir "$SRV/o/r3s.git" rev-list --parents -n 1 "$P")" "$P $H3s $M3s" "C3c: … a merge whose second parent is master's live tip"
+echo "== C3d. a line both sides add is taken once"
+P=$(srvsha r3d "$B3d")
+has "$out" "o/r3d#$N3d: resolved THREAD.md and pushed ${P:0:12}" "C3d: resolved and pushed"
+ok "$(git --git-dir "$SRV/o/r3d.git" show "$P:THREAD.md" | tail -n 5 | tr '\n' '|')" "- base entry||new paragraph||shared paragraph|" \
+  "C3d: the shared paragraph once, the head's new one before it"
+# _resolve_text's rows: <ours>|<theirs>|<head first>|<want>, lines split on ',', an empty field a blank line
+while IFS='|' read -r o t hf want; do
+  got=$(python3 - "$CARRIER" "$o" "$t" "$hf" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("lc", sys.argv[1]); lc = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(lc)
+o, t = ([x + "\n" for x in s.split(",")] for s in sys.argv[2:4])
+text = "x\n" + "".join([lc.OURS + "\n"] + o + [lc.BASE + "\n", lc.SEP + "\n"] + t + [lc.THEIRS + "\n"])
+out, why = lc._resolve_text(text, "THREAD.md", lambda: sys.argv[4] == "y")
+print(why or ",".join(out.splitlines()[1:]))
+PY
+)
+  ok "$got" "$want" "C3d: ours [$o] theirs [$t] head first $hf"
+done <<'ROWS'
+a,,b|c|y|a,,b,c
+a,,b|c|n|c,a,,b
+- l1,- l2|- l2|y|- l1,- l2
+n,,p,|p,|y|n,,p,
+n,,p,|p,|n|n,,p,
+a,,p,|b,,p,|y|a,,b,,p,
+a,,p,,z|b,,p,|n|b,,a,,p,,z
+ROWS
 
 echo "== C4. ineligible conflicts: no push, and the outcome says why"
 reset
