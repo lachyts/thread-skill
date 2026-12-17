@@ -99,10 +99,11 @@ run, one pass:
   6. Act (Phase B): the first step that applies is taken. Every write first runs `python3 <dir>/landing-register.py
      check --slug <slug>` and goes ahead only on exit 0 (the decided "re-check the register before each push", for
      every write), and needs the repo's `permissions.push` (one `GET repos/<slug>` per repo per pass, which also gives
-     `allow_auto_merge`): write_block, which says whether a refusal is definite (no push permission read, or the
-     register's exit 3) or a read that failed (the repo read, a register check cut at its bound, any other exit). A
-     definite refusal at any write (an update-branch, a re-run POST, a merge PUT, the auto-merge queue, the
-     supersession close, the resolver's push) is the pass's clearing verdict.
+     `allow_auto_merge` and the merge methods its `allow_*_merge` fields allow): write_block, which says whether a
+     refusal is definite (no push permission read, or the register's exit 3) or a read that failed (the repo read, a
+     register check cut at its bound, any other exit). A definite refusal at any write (an update-branch, a re-run
+     POST, a merge PUT, the auto-merge queue, the supersession close, the resolver's push) is the pass's clearing
+     verdict.
      0. own-unqueued or a draft: no write ("left to its session"). An own PR so unmoved for a day gets the review fix
         task (the fix task paragraph) when its comments were read and its newest marker is no hold; an own draft, whose
         marker 5c never read, has it read once then, after the vault and project are found. Never a held landing (its
@@ -199,8 +200,17 @@ run, one pass:
         this step, shared with 6.4b and (d).
      6. clean or has_hooks, green or none: a close-out whose auto-merge is off gets `PUT pulls/<n>/merge -f
         merge_method=<6.2's method> -f sha=<head.sha>`; own-marked the same with sha=<bound> (REST's
-        --match-head-commit) and always merge_method=merge, since a squash would drop its reviewed commits;
+        --match-head-commit) and merge_method=merge, never squash, since a squash would drop its reviewed commits;
         own-auto, or a close-out whose auto-merge is on, no call: GitHub merges it with the method its session chose.
+        Where the repo's settings refuse a merge commit, an own-marked PR merges with merge_method=rebase, which keeps
+        each reviewed commit under a new sha, and then one comment ties them to the review: `Landed by rebase (ADR
+        0078 d2): reviewed <bound>, landed <sha>`, the sha the merge PUT returned (`unknown` when unreadable); a
+        failed post is named in the merged line, which ends `by rebase (landed <sha12>)`. GitHub keeps the PR's head
+        at the reviewed head. Two own-marked PRs are never merged, each outcome said once, when it becomes the
+        outcome: in a repo that allows squash merges only, `not merged: <slug> allows only squash merges, which would
+        drop its reviewed commits`, taken before 6.3 to 6.6 (a red there files no fix task); and, at this step, one
+        GitHub reads unrebaseable (`rebaseable: false`), `not merged: <slug> refuses merge commits, and GitHub cannot
+        rebase this branch onto <base.ref>`.
      7. Otherwise nothing: pending, blocked, or waiting its turn.
      The bring-current slot: at most one update-branch or resolver push per repo per pass, to the first PR in order
      that needs it. Under a strict up-to-date rule only one can win, so the rest spend no CI run a merge then stales.
@@ -217,9 +227,10 @@ run, one pass:
      so P's). Passed on when L closes, not on P's next read, because L's own entry is dropped once M merges, and P's
      read can come after that. So only a target closed unmerged by someone else reopens a PR.
   9. Output: one stdout line per act or transition only (update-branch requested, resolved and pushed, re-ran,
-     auto-merge queued, merged, closed as superseded, reopened, became stuck, search failed, fix task filed, fix task
-     noted); failures go to the entry's outcome, so a pass that does nothing prints nothing. Exit 0 for a pass, whatever it did; 3 not due (no
-     call, no write); 1 when BJ cannot be loaded; 2 on usage. --dry-run makes reads only, prints `would …` lines and
+     auto-merge queued, merged, an own branch's merge refused (6.6), closed as superseded, reopened, became stuck,
+     search failed, fix task filed, fix task noted); failures go to the entry's outcome, so a pass that does nothing
+     prints nothing. Exit 0 for a pass, whatever it did; 3 not due (no call, no write); 1 when BJ cannot be loaded; 2
+     on usage. --dry-run makes reads only, prints `would …` lines and
      writes no state.
 
 The scratch clone: one bare partial clone per repo per pass, made lazily by the first step that needs it
@@ -444,6 +455,7 @@ QUEUED = "Landing queued (ADR 0078 d2): "
 WITHDRAWN = "Landing withdrawn (ADR 0078 d2)"
 HELD = "Landing held (ADR 0028 § 3)"
 MARKERS = (QUEUED, WITHDRAWN, HELD)
+REBASED = "Landed by rebase (ADR 0078 d2): "   # the review link (step 6.6); no marker, read by no rule
 GITHUB_EMAIL = "noreply@github.com"
 MERGE_METHODS = (("merge", "allow_merge_commit"), ("squash", "allow_squash_merge"), ("rebase", "allow_rebase_merge"))
 PASS_CONC = ("success", "neutral", "skipped")
@@ -853,9 +865,12 @@ class Pass:
                     raise GhError(f"unexpected JSON for {slug}")
                 self.repos[k] = {"push": (r.get("permissions") or {}).get("push") is True,
                                  "auto": r.get("allow_auto_merge"), "err": None,
-                                 "method": next((m for m, k in MERGE_METHODS if r.get(k) is not False), "merge")}
+                                 "method": next((m for m, k in MERGE_METHODS if r.get(k) is not False), "merge"),
+                                 "own": next((m for m, k in MERGE_METHODS if m != "squash" and r.get(k) is not False),
+                                             None)}
             except GhError as e:
-                self.repos[k] = {"push": False, "auto": None, "method": "merge", "err": f"cannot read {slug}: {e}"}
+                self.repos[k] = {"push": False, "auto": None, "method": "merge", "own": "merge",
+                                 "err": f"cannot read {slug}: {e}"}
         return self.repos[k]
 
     def clone(self, slug, base_ref):
@@ -927,8 +942,9 @@ class Pass:
         return None, False
 
     def act(self, slug, key, desc, argv):
-        """One GitHub write, after write_block: (True, None), or (False, why). --dry-run prints `would <desc>`. A
-        definite refusal is this pass's clearing verdict (the fix task paragraph's settle rule)."""
+        """One GitHub write, after write_block: (True, its stdout), or (False, why). --dry-run prints `would <desc>`
+        and is (True, None). A definite refusal is this pass's clearing verdict (the fix task paragraph's settle
+        rule)."""
         why, definite = self.write_block(slug)
         if why:
             if definite:
@@ -939,10 +955,9 @@ class Pass:
             return True, None
         self.wrote = True
         try:
-            gh(*argv)
+            return True, gh(*argv)
         except GhError as e:
             return False, str(e)
-        return True, None
 
 
 def _clean_leftovers():
@@ -1379,6 +1394,14 @@ def act(ctx, it, pr, e, kind, checks):
     def done(outcome):
         return _finish(ctx, it, e, kind, f"{note}; {outcome}" if note else outcome)
 
+    def refused(outcome):
+        """An own-marked PR the repo's merge methods refuse (step 6.6): said once, when it becomes the outcome."""
+        if e.get("outcome") != outcome and not ctx.dry:
+            ctx.say(f"{key}: {outcome}")
+        return done(outcome)
+
+    if kind == "own-marked" and ctx.repo(slug)["own"] is None:
+        return refused(f"not merged: {slug} allows only squash merges, which would drop its reviewed commits")
     if settled and st == "dirty":
         if _held(e, head, checks):
             return done(f"dirty: {_hold_text(e, head)}")
@@ -1401,19 +1424,42 @@ def act(ctx, it, pr, e, kind, checks):
         if kind == "close-out" and not auto_on:
             sha, method = head, ctx.repo(slug)["method"]
         elif kind == "own-marked":
-            sha, method = e.get("bound") or head, "merge"   # never squashed: its reviewed commits stay
+            sha, method = e.get("bound") or head, ctx.repo(slug)["own"]   # never squashed: its reviewed commits stay
+            if method == "rebase" and pr.get("rebaseable") is False:
+                return refused(f"not merged: {slug} refuses merge commits, and GitHub cannot rebase this branch onto "
+                               f"{pr['base']['ref']}")
         else:
             return done("waiting for GitHub's auto-merge")
-        ok, why = ctx.act(slug, key, f"merge at {sha[:12]}", ["api", "--method", "PUT", f"repos/{slug}/pulls/{n}/merge",
-                                                              "-f", f"merge_method={method}", "-f", f"sha={sha}"])
+        by = f" by {method}" if kind == "own-marked" and method != "merge" else ""
+        ok, got = ctx.act(slug, key, f"merge at {sha[:12]}{by}",
+                          ["api", "--method", "PUT", f"repos/{slug}/pulls/{n}/merge",
+                           "-f", f"merge_method={method}", "-f", f"sha={sha}"])
         if not ok:
-            return done(f"merge failed: {why}")
+            return done(f"merge failed: {got}")
         if ctx.dry:
-            return done(f"would merge at {sha[:12]}")
-        ctx.say(f"{key}: merged at {sha[:12]}")
+            return done(f"would merge at {sha[:12]}{by}")
+        if by:
+            by += _review_link(ctx, it, sha, got)
+        ctx.say(f"{key}: merged at {sha[:12]}{by}")
         _drop(ctx, it, e, "the PR merged: nothing left for this landing", head)
         return DROP
     return done(_wait_outcome(pr, checks, settled))
+
+
+def _review_link(ctx, it, reviewed, out):
+    """Step 6.6's rebase of an own-marked PR: the one comment that ties the landed commits to the reviewed head, its
+    landed sha read from the merge PUT's stdout; the merged line's tail."""
+    try:
+        landed = json.loads(out or "").get("sha")
+    except (ValueError, AttributeError):
+        landed = None
+    landed = landed if isinstance(landed, str) and HEX40.match(landed) else "unknown"
+    ok, why = ctx.act(it.slug, it.key, "link the review", [
+        "api", "--method", "POST", f"repos/{it.slug}/issues/{it.n}/comments", "-f",
+        f"body={REBASED}reviewed {reviewed}, landed {landed}\n\n{it.slug} refuses merge commits, so the landing "
+        "carrier rebased the reviewed commits onto the base: each keeps its change under a new sha, and this PR's head "
+        "stays the reviewed head."])
+    return f" (landed {landed[:12]})" if ok else f" (landed {landed[:12]}; the review link not posted: {why})"
 
 
 def _bring_current(ctx, it, e, head, red=False):
