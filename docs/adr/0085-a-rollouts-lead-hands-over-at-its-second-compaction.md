@@ -406,8 +406,12 @@ route's words stay typed.
   rollout note's `verifier:`, `env_bootstrap:`, `verify_timeout` and `named_rerun:` itself, stamps `startedAt`, and
   prints `commands`: `logIntegration`, `verify`, `mac.<state>`, `push`, `undo`, `call.<route>` and `mergeTask`, each
   whole, `shlex`-quoted, with absolute paths, or null when its route never runs it. The lead runs each as printed and
-  appends only `--row` to `call`. `mac` reads the verify's rc itself for `green` and `red`. SKILL.md's
-  `# thread:integration-verify` template goes: `commands.verify` is the one Integration verify command.
+  appends only `--row` to `call`; a *Merge hold*'s release on `prepare`'s routes runs `commands.mergeTask` from the
+  record too, so a hold that lasts hours, a compaction included, retypes no sha or path. `mac` reads the verify's rc
+  itself for `green` and `red`, and each stop is its own command carrying its cause (`stoppedPushRefused`,
+  `stoppedNoslot`, `stoppedBaseMoved`, `stoppedCanary`, `stoppedNoVerdict`, `stoppedMergeTask`), never a bare
+  `stopped`. SKILL.md's `# thread:integration-verify` template goes: `commands.verify` is the one Integration verify
+  command.
 - **`revert`** reads the default branch after its fetch and the verifier and `env_bootstrap` from `--rollout`.
 - **The refusal hint**: `lead-integrate.py`, `reconcile-rollout.py` and `git-env-canary.py` name a flag their verb does
   not take (`usage: unrecognized arguments:`, exit 2, nothing written) and, when the call without it means the same,
@@ -421,7 +425,8 @@ What stays typed, each for its reason (the follow-up task brings what it can und
 - `inputs --max-review-rounds`: its absence means something (no automatic revise), so a self-read needs a new mode.
 - `auto-retry --auto-retries --fingerprint`: echoes of the step's own `inputs` JSON that the verb re-checks.
 - `call --row`: the session's own memory. `set-aside --merge-task <F>`: the harness's output file.
-- merge-task after an integrated row, a cold resume, a *Backoff* re-run and the revert PR; `revert --merge`, an echo
+- merge-task after an integrated row, a cold resume, a *Backoff* re-run and the revert PR (a *Merge hold*'s release
+  on `prepare`'s routes is `commands.mergeTask`, never typed); `revert --merge`, an echo
   its guard checks; the canary's `ack` and `restore`, repair's operator verbs.
 
 Decided for him (overturnable):
@@ -439,6 +444,7 @@ Decided for him (overturnable):
 6. `prepare`'s self-read refuses (exit 2, `call`'s words) rather than run with no verifier, since it prints the verify
    command; `revert`'s stays fail-safe (no Inert proof, the verifier runs).
 7. `prepare` reads the verify values when it runs, not at the loop entry, and `verify` reads `verify_slots` itself.
-8. `mac` reads the rc from `<out>.rc` for `green` and `red`; an explicit `--why` wins.
+8. `mac` reads the rc from `<out>.rc` for `green` and `red`; an explicit `--why` wins. A stop's cause is a printed
+   command's own `--why`, one command per stop, so a lead never appends one and no stop is written without it.
 9. `call` takes `--row` appended to its printed command, and nothing else is added to it.
 10. The kept calls above go to the follow-up task, never to this one.

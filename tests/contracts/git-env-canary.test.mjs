@@ -221,9 +221,9 @@ function check({ execute, status, repair, schedule, context, readme, adr, canary
     !s11.includes('no *Lost call* `resumeFromRunId`') || !s11.includes('no § 3.7 signed-gate resume') || !s11.includes('no merge-task') ||
     !lost.includes('*Lost call* writes nothing and resumes nothing; after the ack the next entry\'s *Restart routing* handles it')) fails.push('step11-halt')
 
-  // lane-free: the lane frees at every lane-holding site; a verify trip writes the verdict stopped and undoes nothing (M is
-  // pushed, p54-15); the RACE path ends undecided.
-  if (!lane.includes("*Lost call*'s `integrate` arm") || !lane.includes('`commands.mac.stopped` (step 3) and TaskStops its merge-task when it runs, with no `undo` (M is pushed') ||
+  // lane-free: the lane frees at every lane-holding site; a verify trip writes the verdict stopped, its cause the canary
+  // (p70-5), and undoes nothing (M is pushed, p54-15); the RACE path ends undecided.
+  if (!lane.includes("*Lost call*'s `integrate` arm") || !lane.includes('`commands.mac.stoppedCanary` (step 3) and TaskStops its merge-task when it runs, with no `undo` (M is pushed') ||
     !lane.includes('`next` reports `halt: race`, `reason="RACE undecided: [[<slug>]]"` (step 1.5)') || !lane.includes('frees the lane') ||
     !lane.includes("the canary's exit 9 included, frees the lane")) fails.push('lane-free')
 
@@ -281,7 +281,7 @@ function check({ execute, status, repair, schedule, context, readme, adr, canary
     !ex.includes('It never halts, needs no ack and overrides the check site\'s non-zero route') ||
     !ex.includes('a task window checks 0 instead, naming the acked trip: a task call\'s work, PR or none, is taken as it stands') ||
     !ex.includes('an integrate call\'s row is reconciled with `--no-verdict`, so an `integrated` row\'s line reads `void` and is not acted on (no step 4)') ||
-    !ex.includes('the lead\'s verify writes `commands.mac.stopped` (step 3), TaskStops its merge-task when it runs') ||
+    !ex.includes('the lead\'s verify writes `commands.mac.stoppedNoVerdict` (step 3), TaskStops its merge-task when it runs') ||
     !ex.includes('re-verify gave no verdict: an acked git-env trip (rc <rc|absent>)` to the `## Race log` and re-runs the re-verify')) fails.push('no-verdict')
 
   // owner-closeout: the owner rule and the close-out rule, stricter than S9, everywhere they are stated.

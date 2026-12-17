@@ -74,16 +74,18 @@ Subcommands:
       comes first, then `<n> commit(s) in <TB>..<B> name no PR …` naming each unlisted commit).
       commands (_commands, p70-5): each next command of the route whole, every value shell-quoted (shlex) and every path
       absolute (this script, reconcile-rollout.py and merge-task.sh beside it, R as given, N absolute), which the lead
-      runs as printed and never rebuilds: {logIntegration, verify, verifyWhy, mac: {pending, green, red, stopped,
-      stoppedPushRefused, stoppedNoslot, stoppedBaseMoved}, push, undo, call: {trouble, red, pushRefused, sharedGreen},
-      mergeTask}, each null where the route has none. logIntegration is `python3 <reconcile-rollout.py> log-integration
+      runs as printed and never rebuilds: {logIntegration, verify, verifyWhy, mac: {pending, green, red,
+      stoppedPushRefused, stoppedNoslot, stoppedBaseMoved, stoppedCanary, stoppedNoVerdict, stoppedMergeTask}, push,
+      undo, call: {trouble, red, pushRefused, sharedGreen}, mergeTask}, each null where the route has none. logIntegration is `python3 <reconcile-rollout.py> log-integration
       --tasks S --tasks-dir <N's dir> --started <startedAt> --anchor <anchor> --head H --base X`, (H, X) = (prHead,
       taskBase) on merge (i) and (M, mainSha) on verify and skip; null on merge (ii). verify (the verify route only, case
       (iii) included) is _verify_command: `python3 <this> verify --tree <worktreePath> --out <R>/.claude/integration/S
       --timeout <verify_timeout> --slot-wait <slot wait> --rollout <the rollout note> --slug S [--bootstrap B] --verifier V
       --diff-base <mainSha> [--named-rerun <named_rerun>]` (no --slots: verify reads verify_slots itself, p34-1);
-      verifyWhy is '' unless verify is null there. mac.* (verify) is `mac --repo R --slug S --head M --state <s>`, the
-      three stopped ones with `--why push-refused|noslot|base-moved`; push (verify, skip) `push --repo R --slug S --head M`;
+      verifyWhy is '' unless verify is null there. mac.* (verify) is `mac --repo R --slug S --head M --state <s>`, each
+      stopped one with the --why of its stop (push-refused, noslot, base-moved, git-env-canary for a verify-arm or
+      verify-check trip, no-verdict for the check's exit 4, merge-task for merge-task's 4, 2, 70 or 5), so no stop is
+      written without its cause; push (verify, skip) `push --repo R --slug S --head M`;
       undo (verify, skip) `undo --repo R --slug S --merge M --to <prHead>`, null when M is prHead; call.trouble (trouble),
       call.red, call.pushRefused and, with a shared file only, call.sharedGreen (verify), call.pushRefused (skip), each
       `call --repo R --slug S --note N` with its --after; mergeTask `<merge-task.sh> R <pr> <head> <base>`: merge (i)
@@ -372,7 +374,8 @@ Subcommands:
       force-pushes and never writes the vault; the lead appends its Race-log lines and runs merge-task. --default,
       --verifier and --bootstrap are an older snapshot's lead's (p70-5): with no --verifier, RN's `verifier:` and
       `env_bootstrap:` (reconcile's command reader, an explicit --bootstrap winning) feed the Inert check, failing safe (a
-      refused one: inert.why `rollout note's verifier refused (<why>): the verifier runs`; none: `no verifier: in [[RN]]:
+      refused one: inert.why `rollout note's <key> refused (<why>): the verifier runs`, <key> the one refused, verifier
+      or env_bootstrap; none: `no verifier: in [[RN]]:
       the verifier runs`; restores false either way); with no --default, origin's default branch is asked after step
       3's fetch (_origin_default: exit 8 when origin does not answer). In order:
       1. the target guard (exit 1, before any fetch, gh call or push): N's stem is S, its `rollout:` names RN, it reads
@@ -1240,10 +1243,12 @@ def _prepare_route(args, repo, note, tasks_dir, br, tree, out):
 HERE = Path(__file__).resolve()
 RR_PY = HERE.parent / "reconcile-rollout.py"
 MERGE_TASK_SH = HERE.parent / "merge-task.sh"
-# commands.mac's keys: the state, and for stopped the --why each stop carries.
-MAC_COMMANDS = (("pending", "pending", None), ("green", "green", None), ("red", "red", None), ("stopped", "stopped", None),
+# commands.mac's keys: the state, and for stopped the --why each stop carries. Every stop has its own key, so a stopped
+# verdict always names its cause (merge-task's exit 11 prints it): none is written bare.
+MAC_COMMANDS = (("pending", "pending", None), ("green", "green", None), ("red", "red", None),
                 ("stoppedPushRefused", "stopped", "push-refused"), ("stoppedNoslot", "stopped", "noslot"),
-                ("stoppedBaseMoved", "stopped", "base-moved"))
+                ("stoppedBaseMoved", "stopped", "base-moved"), ("stoppedCanary", "stopped", "git-env-canary"),
+                ("stoppedNoVerdict", "stopped", "no-verdict"), ("stoppedMergeTask", "stopped", "merge-task"))
 # commands.call's keys and the --after each adds (None: the trouble route's, which takes none).
 CALL_COMMANDS = (("trouble", None), ("red", "red"), ("pushRefused", "push-refused"), ("sharedGreen", "shared-green"))
 
@@ -3047,13 +3052,15 @@ def cmd_revert(args):
     n, ro_note = _revert_guard(args, path, note)   # exit 1 before any fetch, gh call or push
     if args.verifier is None:
         # No --verifier (p70-5): the rollout note's verifier and env_bootstrap, read for the Inert check only, so a refused
-        # or absent one fails safe (restores false), never the revert.
+        # or absent one fails safe (restores false), never the revert. The why names the key the reader refused.
+        key = "verifier"
         try:
-            args.verifier = rr._command_value(ro_note, "verifier")
+            args.verifier = rr._command_value(ro_note, key)
             if args.bootstrap is None:
-                args.bootstrap = rr._command_value(ro_note, rr.ENV_BOOTSTRAP_KEY)
+                key = rr.ENV_BOOTSTRAP_KEY
+                args.bootstrap = rr._command_value(ro_note, key)
         except rr.CompletionValueError as e:
-            args.verifier, args.verifier_why = "", f"rollout note's verifier refused ({e}): the verifier runs"
+            args.verifier, args.verifier_why = "", f"rollout note's {key} refused ({e}): the verifier runs"
         else:
             if not args.verifier:
                 args.verifier_why = f"no verifier: in [[{ro_note.path.stem}]]: the verifier runs"

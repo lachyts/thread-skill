@@ -966,11 +966,17 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
 
   // prepare-commands (p70-5, ADR 0085's amendment): step 3's prepare takes the call's address only and prints
   // `commands`, each run as printed and never rebuilt, read back from its record after a compaction; `call` takes only
-  // an appended `--row`; no stamp, default branch or verifier is typed into step 3.
+  // an appended `--row`; no stamp, default branch or verifier is typed into step 3. A *Merge hold*'s release on
+  // prepare's routes (`--gated`'s first merge-task launch on each) runs `commands.mergeTask` from the record, never a
+  // pair retyped after the hold; and every stop is a printed command with its cause, never a bare `stopped`.
   if (!st3.includes('**`commands`** holds each command this step and step 4 run next, built whole by `prepare`') ||
     !st3.includes('Run it as printed and never rebuild it, retype a value in it or add a flag to it; after a compaction read it from `<repoPath>/.claude/integration/<slug>.prepare.json`') ||
     !st3.includes('When this session holds the approving row, append ` --row <its result file>` to the printed `call` command, or append ` --row -` and pipe the row on stdin; nothing else is added to it.') ||
-    /"\$S"|--default <defaultBranch>|--verifier '<verifier>'/.test(st3)) fails.push('prepare-commands')
+    /"\$S"|--default <defaultBranch>|--verifier '<verifier>'/.test(st3) ||
+    !hold.includes("On `prepare`'s routes (a hold on the launch of step 3's `merge`, `skip` or verify route, its exit 7 included) that is `commands.mergeTask`, read from `<repoPath>/.claude/integration/<slug>.prepare.json` and run as printed") ||
+    !hold.includes("only after an integrated row (its pair this session's, else the `## Integration log`'s last line) or a cold resume") ||
+    !st4.includes("(step 3's `merge`, `skip` and verify launch, and the *Merge hold* release of each) that line is `commands.mergeTask`") ||
+    /`mac … --state stopped`|`commands\.mac\.stopped`/.test(skill)) fails.push('prepare-commands')
 
   // last-starts (p28-2, Chorus ADR 0104 d4): § 4.5's *The last starts* paragraph says `next` holds the start and
   // reports `lastStarts`, the lead never reads the file, the hold never halts and restarts are exempt, pointing at
@@ -1880,6 +1886,14 @@ test('control: step 3 without its commands, typing a looked-up value, or adding 
   only(sk('no `--after` (`commands.call.trouble`).', 'no `--after` (`commands.call.trouble`, after `prepare --default <defaultBranch>`).'), 'prepare-commands', 'default typed')
   only(sk('case (ii) writes nothing (it is null).', 'case (ii) writes nothing (it is null; `--started "$S"`).'), 'prepare-commands', 'the stamp typed')
   only(sk('; nothing else is added to it.', '; add `--after` as the route needs.'), 'prepare-commands', 'call added to')
+})
+
+test('control: a Merge hold release that retypes the pair, or a stop with no cause, fails prepare-commands', () => {
+  only(sk("On `prepare`'s routes (a hold on the launch of step 3's `merge`, `skip` or verify route, its exit 7 included) that is `commands.mergeTask`, read from `<repoPath>/.claude/integration/<slug>.prepare.json` and run as printed",
+    "With the pair this session holds, else the `## Integration log`'s last line, typed"), 'prepare-commands', 'the release retyped')
+  only(sk(', and the *Merge hold* release of each) that line', ') that line'), 'prepare-commands', 'step 4 without the release')
+  only(sk('4, 2, 70 or 5 → `mac … --state stopped --why merge-task`', '4, 2, 70 or 5 → `mac … --state stopped`'), 'prepare-commands', 'a bare stop')
+  only(sk('the lead writes `commands.mac.stoppedCanary` (step 3)', 'the lead writes `commands.mac.stopped` (step 3)'), 'prepare-commands', 'a bare printed stop')
 })
 
 // last-starts (p28-2)
