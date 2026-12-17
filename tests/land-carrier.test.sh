@@ -322,28 +322,32 @@ P=$(srvsha r3d "$B3d")
 has "$out" "o/r3d#$N3d: resolved THREAD.md and pushed ${P:0:12}" "C3d: resolved and pushed"
 ok "$(git --git-dir "$SRV/o/r3d.git" show "$P:THREAD.md" | tail -n 5 | tr '\n' '|')" "- base entry||new paragraph||shared paragraph|" \
   "C3d: the shared paragraph once, the head's new one before it"
-# _resolve_text's rows: <ours>|<theirs>|<head first>|<want>, lines split on ',', an empty field a blank line
-while IFS='|' read -r o t hf want; do
-  got=$(python3 - "$CARRIER" "$o" "$t" "$hf" <<'PY'
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("lc", sys.argv[1]); lc = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(lc)
-o, t = ([x + "\n" for x in s.split(",")] for s in sys.argv[2:4])
-text = "x\n" + "".join([lc.OURS + "\n"] + o + [lc.BASE + "\n", lc.SEP + "\n"] + t + [lc.THEIRS + "\n"])
-out, why = lc._resolve_text(text, "THREAD.md", lambda: sys.argv[4] == "y")
-print(why or ",".join(out.splitlines()[1:]))
-PY
-)
-  ok "$got" "$want" "C3d: ours [$o] theirs [$t] head first $hf"
-done <<'ROWS'
-a,,b|c|y|a,,b,c
+# _resolve_text's rows: <ours>|<theirs>|<head first>|<want>, lines split on ',', an empty field a blank line; one
+# python3 run resolves every row, a line each
+rows='a,,b|c|y|a,,b,c
 a,,b|c|n|c,a,,b
 - l1,- l2|- l2|y|- l1,- l2
 n,,p,|p,|y|n,,p,
 n,,p,|p,|n|n,,p,
-a,,p,|b,,p,|y|a,,b,,p,
-a,,p,,z|b,,p,|n|b,,a,,p,,z
-ROWS
+h,s,a|k,s,b|y|h,s,a,k,s,b
+,S,,A|,S,,B|y|,S,,A,,S,,B
+,|c|y|,,c'
+got=$(python3 - "$CARRIER" "$rows" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("lc", sys.argv[1]); lc = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(lc)
+for row in sys.argv[2].splitlines():
+    o, t, hf, _ = row.split("|")
+    o, t = ([x + "\n" for x in s.split(",")] for s in (o, t))
+    text = "x\n" + "".join([lc.OURS + "\n"] + o + [lc.BASE + "\n", lc.SEP + "\n"] + t + [lc.THEIRS + "\n"])
+    out, why = lc._resolve_text(text, "THREAD.md", lambda: hf == "y")
+    print(why or ",".join(out.splitlines()[1:]))
+PY
+)
+k=0
+while IFS='|' read -r o t hf want; do
+  k=$((k + 1)); ok "$(printf '%s\n' "$got" | sed -n "${k}p")" "$want" "C3d: ours [$o] theirs [$t] head first $hf"
+done <<< "$rows"
 
 echo "== C4. ineligible conflicts: no push, and the outcome says why"
 reset

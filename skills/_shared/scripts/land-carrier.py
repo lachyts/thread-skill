@@ -244,12 +244,12 @@ message's type is `Auto-merging` or `CONFLICT (contents)` and every conflicted p
 add/add, rename, binary) is not. A clean `Auto-merging` of a code path is accepted on purpose: GitHub's update-branch
 makes that very merge, and the required checks run on the pushed merge before anything merges. Each conflicted path's
 stage 1, 2 and 3 blobs go through `git merge-file -p --diff3 --marker-size=32 -L head -L base -L origin`, and each
-hunk: an empty base section (both sides only add) keeps both sides, the newer side first (`git log -1 --format=%ct
-<mb>..<side> -- <path>`; a tie puts base first), and a line both sides add once (p70-2): the two sides' longest common
-run of lines (difflib, a run of blank lines alone never counts) is written once, and between two such runs the newer
-side's own lines go first, each side keeping its order; a run's leading blank lines go back to both sides when each has
-its own lines before it, so two paragraphs are never joined; THREAD.md's front matter, each section one `last_touched: YYYY-MM-DD`
-line, takes the later date; anything else is ineligible (`a conflict hunk in <path> rewrites lines`). Then
+hunk: an empty base section (both sides only add) keeps both sides whole, the newer side first (`git log -1
+--format=%ct <mb>..<side> -- <path>`; a tie puts base first), unless one side's lines, past its leading and trailing
+blank lines, stand unbroken in the other side: that other side alone is written, the newer one when each stands in the
+other (p70-2, a block both sides add once). A side of blank lines alone stands in none, and the two sides' lines are
+never interleaved, so every block stays as one side wrote it; THREAD.md's front matter, each section one `last_touched:
+YYYY-MM-DD` line, takes the later date; anything else is ineligible (`a conflict hunk in <path> rewrites lines`). Then
 `hash-object -w`, `read-tree` and `update-index --cacheinfo` in a scratch index, `write-tree --missing-ok`,
 `commit-tree -p <head> -p <base>` (`Merge <base.ref> into <head.ref> (landing carrier, ADR 0078 d2)`, the resolved
 paths in its body; the global git identity), `pushed`/`pushedFrom` written, a register check, and `-c
@@ -391,7 +391,6 @@ one key; an entry key always holds `#` and `_pass` never does. landings.json is 
 WARN and is rewritten valid; an entry with no readable since is dropped with a WARN.
 """
 import argparse
-import difflib
 import hashlib
 import importlib.util
 import json
@@ -1720,20 +1719,18 @@ def _parse_merge_tree(out):
 
 
 def _both_add(first, second):
-    """A both-add hunk's lines: first's and second's, each in its order, a line both add once (the module docstring's
+    """A both-add hunk's lines: first's then second's, each whole, or one side alone when the other's lines, past its
+    leading and trailing blank lines, stand unbroken in it (first when each stands in the other; the module docstring's
     step 6.3)."""
     a, b = ([x.rstrip("\r\n") for x in side] for side in (first, second))
-    out, i, j = [], 0, 0
-    for bi, bj, size in difflib.SequenceMatcher(None, a, b, autojunk=False).get_matching_blocks():
-        if size and not any(x.strip() for x in a[bi:bi + size]):
-            continue   # blank lines alone are no shared line: each side keeps its own
-        lead = 0
-        if size and i < bi and j < bj:
-            while lead < size and not a[bi + lead].strip():
-                lead += 1
-        out += first[i:bi + lead] + second[j:bj + lead] + first[bi + lead:bi + size]
-        i, j = bi + size, bj + size
-    return out
+    for whole, part, side in ((a, b, first), (b, a, second)):
+        own = [k for k, x in enumerate(part) if x.strip()]
+        if not own:
+            continue   # a side of blank lines alone stands in none
+        core = part[own[0]:own[-1] + 1]
+        if any(whole[k:k + len(core)] == core for k in range(len(whole) - len(core) + 1)):
+            return list(side)
+    return first + second
 
 
 def _resolve_text(text, path, head_first):
@@ -1834,7 +1831,8 @@ def resolver(ctx, it, pr, e):
             cl.git("update-index", "--cacheinfo", f"{mode},{blob},{path}", env=idx)
         new_tree = cl.git("write-tree", "--missing-ok", env=idx)
         msg = (f"Merge {base_ref} into {head_ref} (landing carrier, ADR 0078 d2)\n\n"
-               + "Both sides only added lines; kept both, a line both add once, the newer side first:\n"
+               + "Both sides only added lines; kept both, the newer side first, or one side alone where it held all"
+               + " the other added:\n"
                + "".join(f"- {p}\n" for p in sorted(resolved)))
         commit = cl.git("commit-tree", new_tree, "-p", head, "-p", base, input=msg)
     except CloneError as ex:
