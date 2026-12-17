@@ -1,7 +1,7 @@
 # 0078 — A fix is done when the stuck work moves, and nothing it needs rests on one session
 
 Date: 2026-11-09
-Status: proposed; d6 built by p45-6; d2 amended 2026-11-29 by p47-20, Decided 14 added 2026-12-11 by p47-21, and Decided 15 added 2026-12-11 by p65-3. Grilled with Lachy on 2026-11-09 (`/grill-with-docs`, thread-skill session), after an audit of why
+Status: proposed; d6 built by p45-6; d2 amended 2026-11-29 by p47-20 and 2026-12-17 by p70-3, Decided 14 added 2026-12-11 by p47-21, and Decided 15 added 2026-12-11 by p65-3. Grilled with Lachy on 2026-11-09 (`/grill-with-docs`, thread-skill session), after an audit of why
 the Waiting list work (ADR 0076) and its fixes did not turn out as he expected. Sharpens the **Landing** ADR 0028 promises
 ("agents own it end to end"), amends ADR 0066 (a diverged Primary checkout is repaired, not only recorded) and ADR 0067
 d7 (a second schedule for a running rollout joins its queue).
@@ -55,6 +55,15 @@ review that is not held: the carrier files one undated task in the landing's pro
 schedules it like any other, every code change stays inside a scheduled, reviewed rollout, and the landing reaches him
 only when its fix task has itself been taken out (ADR 0070's marker). The day stop stays for what no fix task covers
 (Decided 11). The carrier's docstring, `skills/_shared/scripts/land-carrier.py`, holds the rules.)*
+
+*(Amended 2026-12-17 by p70-3, from Lachy's pick of 2026-12-15 at the Thread Skill schedule: asked whether a session's
+own reviewed branch, in a repo that refuses merge commits, should land some other way or be stopped with a clear
+reason, he picked "Rebase, linked to the review". The carrier merges an own branch with a merge commit where the repo
+allows one, and never squashes it, since a squash drops the commits its review read. Where the repo refuses merge
+commits it rebases the branch onto its base, pinned to the reviewed head, and then posts one comment naming the
+reviewed head and the landed sha, so the landed commits can be traced back to their review. A repo that allows squash
+merges only, or a branch GitHub cannot rebase, is never merged: the carrier says why once, and a day on the landing is
+listed stuck with that reason.)*
 
 **d3. Nothing commits on the Primary checkout.** `land.sh` commits a close-out on a `close/…` branch cut from origin's
 default branch in a scratch worktree, never on the Primary's default branch, and the Primary only ever fast-forwards. A
