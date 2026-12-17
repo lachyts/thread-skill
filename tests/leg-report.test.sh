@@ -4,7 +4,9 @@
 #   L1rp  a task whose note carries `**Read before deciding:**` is refused done while its round-1 review holds a
 #         confirmed finding (Blocking, fixed / Filed / Recurring) with no `Fixes-finding:` commit after its head, while
 #         that doc has no `## Disposition`, and until a consumed round-2 fixes check (base: round 1's head) whose head
-#         holds each fix is passed beside it; the check's own Filed findings are named in done's Leg log line and JSON.
+#         holds each fix is passed beside it; the check's own Filed, Recurring and Reversal findings are named in done's
+#         Leg log line and JSON. Round 1 is told by its base (leg_base or none), so a check labelled `round: 1` is never
+#         read as round 1, passed first or alone, and two round 1s refuse.
 #         An unmarked task with the same review, and a marked one whose round 1 confirmed nothing, are done with round 1
 #         alone, as before; claim and change print `report`.
 # It runs git and a python subprocess per step, so it is slow by kind; the Slow tier follows tests/ci-seconds.tsv's
@@ -22,7 +24,6 @@ LEG="$root/skills/execute/scripts/leg.py"
 
 TMP=$(mktemp -d) || { echo 'FAIL - mktemp'; exit 1; }
 TMP=$(cd "$TMP" && pwd -P)
-holders=()
 cleanup() { rm -rf "$TMP"; }
 trap cleanup EXIT
 export HOME="$TMP/home"; mkdir -p "$HOME"
@@ -72,7 +73,7 @@ mkt t1; mkt t2; mkt t3
 printf '\n%s\n' "$MARK" >> "$T/t1.md"; printf '\n%s\n' "$MARK" >> "$T/t3.md"
 CWD="$R" leg copies; leg begin --cwd "$C"
 
-TASK=t1; leg claim --task t1
+TASK=t1; leg claim --task t1; lb=$(git -C "$C" rev-parse HEAD)
 ok "$rc|$(q 'd["report"]')" "0|which beat source he picks" "L1rp: claim prints a marked task's report line"
 tcommit "$C" t1 a.txt "t1 report"; r1head=$(git -C "$C" rev-parse HEAD)
 leg change --task t1; ok "$(q 'd["report"]')" "which beat source he picks" "L1rp: … and so does change"
@@ -80,38 +81,52 @@ leg change --task t1; ok "$(q 'd["report"]')" "which beat source he picks" "L1rp
 # R8: a round 1 with no Disposition cannot pass silently
 rdone "a round 1 with no ## Disposition" "$(rdoc "$C" HEAD 1 '' none)"; has "$err" "no ## Disposition" "L1rp: … naming it"
 
-# R1: two confirmed findings, neither fixed; the unconfirmed and rejected ones are not asked for
-r1=$(rdoc "$C" HEAD 1 '' "$(printf -- '- Filed: #1, #2\n- Rejected: #3\n- Unconfirmed: #4')")
-rdone "Filed #1, #2 unfixed" "$r1"
-has "$err" "#1, #2 of $r1 have no fix" "L1rp: … naming both confirmed findings"
-hasnt "$err" "#3" "L1rp: … never the rejected one"; hasnt "$err" "#4" "L1rp: … nor the unconfirmed one"
+# R1: four confirmed findings (Filed, Blocking fixed, Recurring), none fixed; the rejected and unconfirmed ones are not
+# asked for. Round 1's base is the leg_base sha, as its ask writes it.
+r1=$(rdoc "$C" HEAD 1 "$lb" "$(printf -- '- Filed: #1, #2\n- Blocking, fixed: #3\n- Recurring: #4\n- Rejected: #5\n- Unconfirmed: #6')")
+rdone "four confirmed findings unfixed" "$r1"
+has "$err" "#1, #2, #3, #4 of $r1 have no fix" "L1rp: … naming every confirmed finding"
+hasnt "$err" "#5" "L1rp: … never the rejected one"; hasnt "$err" "#6" "L1rp: … nor the unconfirmed one"
 
 # R2: one fixed
 fcommit "$C" t1 a.txt "#1"; f1=$(git -C "$C" rev-parse HEAD)
-rdone "#2 still unfixed" "$r1"; has "$err" "#2 of $r1 have no fix" "L1rp: … naming #2"; hasnt "$err" "#1" "L1rp: … not #1"
+rdone "#2, #3, #4 still unfixed" "$r1"; has "$err" "#2, #3, #4 of $r1 have no fix" "L1rp: … naming the rest"
+hasnt "$err" "#1" "L1rp: … not #1"
 
-# R3: both fixed, no fixes check
-fcommit "$C" t1 b.txt "#2"
+# R3: all fixed (one commit names two), no fixes check
+fcommit "$C" t1 b.txt "#2, #3"; fcommit "$C" t1 b.txt "#4"
 rdone "no fixes check" "$r1"; has "$err" "needs its fixes check" "L1rp: … saying so"
 
-# R4: checks that do not fit; R9: a check with a blocking finding still open
-for bad in "$(RSTATUS=pending rdoc "$C" HEAD 2 "$r1head" '- Filed: #1')|status" \
-           "$(rdoc "$C" HEAD 1 "$r1head" '- Filed: #1')|needs its fixes check" \
-           "$(rdoc "$C" HEAD 2 "$f1" '- Filed: #1')|needs its fixes check" \
-           "$(rdoc "$C" "$r1head" 2 "$r1head" '- Filed: #1')|holds no fix of #1, #2" \
-           "$(rdoc "$C" "$f1" 2 "$r1head" '- Filed: #1')|holds no fix of #2" \
-           "$(rdoc "$C" HEAD 2 "$r1head" '- Blocking, open: #1')|still open"; do
-  rdone "a check with ${bad##*|}" "$r1" "${bad%%|*}"; has "$err" "${bad##*|}" "L1rp: … saying ${bad##*|}"
+# R4: checks that do not fit, each passed after round 1 unless its row says first or alone; R9: a check with a blocking
+# finding still open. A check labelled `round: 1` (base: round 1's head) is neither round 1 nor a check, in any order.
+mis=$(rdoc "$C" HEAD 1 "$r1head" '- Rejected: #9')
+for bad in "$(RSTATUS=pending rdoc "$C" HEAD 2 "$r1head" '- Filed: #1')|not consumed|after" \
+           "$mis|needs its fixes check|after" \
+           "$mis|needs its fixes check|first" \
+           "$mis|is not leg_base|alone" \
+           "$(rdoc "$C" HEAD 1 '' '- Rejected: #1')|are each its round 1|after" \
+           "$(rdoc "$C" HEAD 2 "$f1" '- Filed: #1')|needs its fixes check|after" \
+           "$(rdoc "$C" "$r1head" 2 "$r1head" '- Filed: #1')|holds no fix of #1, #2, #3, #4|after" \
+           "$(rdoc "$C" "$f1" 2 "$r1head" '- Filed: #1')|holds no fix of #2, #3, #4|after" \
+           "$(rdoc "$C" HEAD 2 "$r1head" '- Blocking, open: #1')|still open|after"; do
+  doc=${bad%%|*}; want=${bad#*|}; order=${want##*|}; want=${want%|*}
+  case $order in
+    first) rdone "a check with $want, passed first" "$doc" "$r1" ;;
+    alone) rdone "a check with $want, passed alone" "$doc" ;;
+    *) rdone "a check with $want" "$r1" "$doc" ;;
+  esac
+  has "$err" "$want" "L1rp: … saying $want ($order)"
 done
 
-# R5: a consumed round-2 check at HEAD, its own Filed #1 named in the done line
-chk=$(rdoc "$C" HEAD 2 "$r1head" '- Filed: #1')
+# R5: a consumed round-2 check at HEAD, passed first, its own Filed, Recurring and Reversal ids named in the done line,
+# never its Rejected one
+chk=$(rdoc "$C" HEAD 2 "$r1head" "$(printf -- '- Filed: #1\n- Recurring: #2\n- Reversal: #3\n- Rejected: #4')")
 leg done --task t1 --verify pass --review "$chk" --review "$r1" --cwd "$C"
 ok "$rc|$(fm t1 status)|$(fm t1 reviewed)" "0|done|[\"$r1\", \"$chk\"]" "L1rp: a fitting fixes check: done, both reviews stamped"
-ok "$(q 'd["checkFiled"]')|$(q 'd["fixesCheck"]')|$(q 'd["report"]')" "['#1']|$chk|which beat source he picks" \
+ok "$(q 'd["checkFiled"]')|$(q 'd["fixesCheck"]')|$(q 'd["report"]')" "['#1', '#2', '#3']|$chk|which beat source he picks" \
    "L1rp: … its JSON names the check and what it filed"
-ok "$(logn "done \[\[t1\]\] (verify pass; reviewed $r1, $chk; fixes check filed #1)")" 1 \
-   "L1rp: … and the Leg log line names the check's filed finding"
+ok "$(logn "done \[\[t1\]\] (verify pass; reviewed $r1, $chk; fixes check filed #1, #2, #3)")" 1 \
+   "L1rp: … and the Leg log line names the check's filed findings"
 
 # R6 and R10: the same review on an unmarked task is done with round 1 alone, as before
 TASK=t2; leg claim --task t2; ok "$rc|$(q 'd["report"]')" "0|None" "L1rp: claim prints a null report for an unmarked task"

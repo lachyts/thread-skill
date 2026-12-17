@@ -269,8 +269,9 @@ handed, clear-halt, restarted, copies, land):
       `head:` that descends from the leg_base sha, is an ancestor of HEAD and holds a trailered commit, and no finding
       left `Blocking, open` in its `## Disposition` (`a blocking finding is still open (#<n>)`). A report task (its note
       has a `**Read before deciding:**` line, report_line; p70-4, ADR 0065's 2026-12-17 amendment) is read by
-      report_fit instead: its round 1 is the first such doc whose `round:` is absent or 1, and it must have a `##
-      Disposition`; each finding it lists under `Blocking, fixed`, `Filed` or `Recurring` (its confirmed ones) needs a
+      report_fit instead: its round 1 is the one such doc whose `round:` is absent or 1 and whose `base:` is absent or
+      resolves to the leg_base sha, so a fixes check is never read as round 1 and the --review docs' order does not
+      matter (two such docs refuse), and it must have a `## Disposition`; each finding it lists under `Blocking, fixed`, `Filed` or `Recurring` (its confirmed ones) needs a
       Task: commit of t's that round 1's head does not hold whose `Fixes-finding:` names it (`confirmed finding(s) #1,
       #2 of <doc> have no fix`), and, when there is one, a second such doc, its fixes check: `round: 2`, a `base:` that
       resolves to round 1's head (`needs its fixes check`), and a head that holds a fix of each (`holds no fix of #<n>`);
@@ -3888,23 +3889,37 @@ def report_fit(docs, t, slug):
     """A report task's review (p70-4, legs.md § Review): its round 1 and, when that confirmed a finding, its fixes check.
     (None, whys) when no doc is its round 1 (done's usual refusal); else ([round 1, check?], the check's filed ids), or
     Refuse (exit 1):
-      round 1 is the first doc review_fits takes whose `round:` is absent or 1, and it must have a `## Disposition`;
+      round 1 is the one doc review_fits takes whose `round:` is absent or 1 and whose `base:` is absent or resolves to
+      t's leg_base (round 1's ask is `from base <leg_base sha40>`), so a fixes check, whose base is round 1's head, is
+      never read as round 1 whatever its `round:` says, and the docs' order does not matter (two such docs refuse);
+      it must have a `## Disposition`;
       its confirmed findings are the ids under REPORT_CONFIRMED's labels; with none, round 1 alone is the review;
       each needs a fix: a Task: commit of t's (change's commits) that round 1's head does not hold, whose
       `Fixes-finding:` names it;
       the check is the first other doc review_fits takes with `round: 2` and a `base:` that resolves to round 1's head;
       each confirmed finding needs a fix commit the check's head holds, so only fixes in (round 1's head, the check's
       head] count."""
-    top, whys, r1 = t["top"], [], None
+    top, whys, r1s = t["top"], [], []
+    lbase = git_out(top, "rev-parse", "--verify", f"{t['base']}^{{commit}}")
     for doc in docs:
         why = review_fits(doc, t)
-        if why is None and (front_matter(doc) or {}).get("round", "") in ("", "1"):
-            r1 = doc
-            break
-        whys.append(why or f"{doc}: round: {front_matter(doc).get('round')!r}, not 1")
-    if r1 is None:
+        if why is None:
+            fm = front_matter(doc) or {}
+            if fm.get("round", "") not in ("", "1"):
+                why = f"{doc}: round: {fm.get('round')!r}, not 1"
+            elif fm.get("base") and git_out(top, "rev-parse", "--verify", f"{fm['base']}^{{commit}}") != lbase:
+                why = f"{doc}: base: {fm.get('base')!r} is not leg_base {lbase[:12]}, so it is no round 1"
+        if why is not None:
+            whys.append(why)
+        elif doc not in r1s:
+            r1s.append(doc)
+    if not r1s:
         return None, whys
     tell = f"[[{slug}]] is a report (Read before deciding)"
+    if len(r1s) > 1:
+        raise Refuse(1, f"{tell}: {', '.join(r1s)} are each its round 1 (round: absent or 1, base: leg_base or absent): "
+                        "pass its one round 1 (legs.md § Review)")
+    r1 = r1s[0]
     if not has_disposition(r1):
         raise Refuse(1, f"{tell}: its round-1 review {r1} has no ## Disposition, so its confirmed findings cannot be "
                         "read (legs.md § Review)")
