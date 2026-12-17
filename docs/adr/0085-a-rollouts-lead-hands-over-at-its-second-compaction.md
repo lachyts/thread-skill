@@ -207,6 +207,10 @@ the in-flight context of at most `parallel_ceiling` tasks past 160 minutes; `--g
 (p55-4's residual); a session-less lead has no identity; past 45 minutes a listed hand-over asks him to start a session
 even when the Stage only waits for room.
 
+Built so far: d7's reach, by p70-5 (`thread-skill-p70-5-one-command-builds-the-leads-calls`): the canary's verbs, the
+lead Integration's commands (`prepare`'s `commands`, `commands.verify` included), `revert`, and the refusal hint
+(§ Amendment (2026-12-17, p70-5) below).
+
 ## Context
 
 One lead session (`22a01d17`) led `thread-skill-rollout-2026-11-12` from 12 Nov 11:16 to 17 Nov 22:31 AEDT: five and a
@@ -383,3 +387,64 @@ p55-5 have since built items 3 to 9, and the Status above records what each buil
     the fresh lead, and whether any Session gets a compaction limit. Why: sessions are the Stage's to open and to
     limit, as Legs' sessions already are (ADR 0076 Decided for Lachy 2). *In the code:* nothing in this repo: the
     Stage's opener is Chorus's.
+
+## Amendment (2026-12-17, p70-5: one command builds a lead's calls)
+
+Item 7 built one command for an integrate call's args, and left every other call the lead runs typed by hand: the
+git-env canary's `--repo` and `--default`, `prepare`'s `--default`, `--verifier` and `--bootstrap`, the `"$S"` stamp
+`log-integration` takes, the shas in `push`, `undo` and `mac`, the rc in `mac --why`, the Integration verify's nine
+flags and `revert`'s three looked-up values. Each was a value the lead looked up and retyped, so each could be rebuilt
+wrong from a summary, the same way the incident's launch was. The rule p70-5 builds: a looked-up value (a sha, the
+default branch, a resolved setting, a stamp, an rc, a verify value) goes into a printed command or a self-read, and
+only the call's address (`<rollout-note>`, `<slug>`, `<task note>`, `<repoPath>` and paths built from them) and the
+route's words stay typed.
+
+- **The canary** (`git-env-canary.py`): every call passes `--rollout`, `arm` and `check` add `--slug` and `--kind`,
+  and the canary resolves `--repo` (the rollout's `Project root:`) and `--default` itself, before its lock. An explicit
+  wrong one is still refused, as before.
+- **The lead Integration** (`lead-integrate.py prepare`): `prepare` reads origin's default branch after its fetch, the
+  rollout note's `verifier:`, `env_bootstrap:`, `verify_timeout` and `named_rerun:` itself, stamps `startedAt`, and
+  prints `commands`: `logIntegration`, `verify`, `mac.<state>`, `push`, `undo`, `call.<route>` and `mergeTask`, each
+  whole, `shlex`-quoted, with absolute paths, or null when its route never runs it. The lead runs each as printed and
+  appends only `--row` to `call`; a *Merge hold*'s release on `prepare`'s routes runs `commands.mergeTask` from the
+  record too, so a hold that lasts hours, a compaction included, retypes no sha or path. `mac` reads the verify's rc
+  itself for `green` and `red`, and each stop is its own command carrying its cause (`stoppedPushRefused`,
+  `stoppedNoslot`, `stoppedBaseMoved`, `stoppedCanary`, `stoppedNoVerdict`, `stoppedMergeTask`), never a bare
+  `stopped`. SKILL.md's `# thread:integration-verify` template goes: `commands.verify` is the one Integration verify
+  command.
+- **`revert`** reads the default branch after its fetch and the verifier and `env_bootstrap` from `--rollout`.
+- **The refusal hint**: `lead-integrate.py`, `reconcile-rollout.py` and `git-env-canary.py` name a flag their verb does
+  not take (`usage: unrecognized arguments:`, exit 2, nothing written) and, when the call without it means the same,
+  print `run instead:` and that command. A Lead error (d8's S1) is redone from it.
+
+What stays typed, each for its reason (the follow-up task brings what it can under the rule):
+- `mark-started --arm-repo`/`--arm-default`: the first window has no record, and `<B>` is the call's own
+  `defaultBranch`, already resolved for its args.
+- The RACE re-verify: its merge commit and `^1` come from merge-task's RACE line after `prepare`'s record, on the race
+  tree; no record holds it to print from.
+- `inputs --max-review-rounds`: its absence means something (no automatic revise), so a self-read needs a new mode.
+- `auto-retry --auto-retries --fingerprint`: echoes of the step's own `inputs` JSON that the verb re-checks.
+- `call --row`: the session's own memory. `set-aside --merge-task <F>`: the harness's output file.
+- merge-task after an integrated row, a cold resume, a *Backoff* re-run and the revert PR (a *Merge hold*'s release
+  on `prepare`'s routes is `commands.mergeTask`, never typed); `revert --merge`, an echo
+  its guard checks; the canary's `ack` and `restore`, repair's operator verbs.
+
+Decided for him (overturnable):
+1. The templates go with no fallback: SKILL.md names `commands` and the canary's own resolution, never the old
+   flags, so a lead never has two ways to build one call.
+2. The old flags stay accepted (`--default`, `--verifier`, `--bootstrap`, `--repo`, `--why`) until the follow-up
+   retires them once no live Engine snapshot names them, so an older snapshot's lead runs unchanged.
+3. An unknown flag is named with its command only when the re-parse is safe: the call without it parses, with the
+   same parser, to the same verb and values; otherwise the refusal names the flag alone.
+4. The canary's `<B>`, in order: the task's prepare record's `default` (integrate, verify and RACE windows), the one
+   default the rollout's records agree on, an unacked trip line's, else origin's answer through default-branch.sh,
+   bounded at 12 s and 20 s, before the lock; no answer is exit 2 with nothing written.
+5. `prepare` and `revert` read `<B>` after their fetch, and an unanswered origin is exit 8 (*Backoff*); only a broken
+   install is exit 2.
+6. `prepare`'s self-read refuses (exit 2, `call`'s words) rather than run with no verifier, since it prints the verify
+   command; `revert`'s stays fail-safe (no Inert proof, the verifier runs).
+7. `prepare` reads the verify values when it runs, not at the loop entry, and `verify` reads `verify_slots` itself.
+8. `mac` reads the rc from `<out>.rc` for `green` and `red`; an explicit `--why` wins. A stop's cause is a printed
+   command's own `--why`, one command per stop, so a lead never appends one and no stop is written without it.
+9. `call` takes `--row` appended to its printed command, and nothing else is added to it.
+10. The kept calls above go to the follow-up task, never to this one.

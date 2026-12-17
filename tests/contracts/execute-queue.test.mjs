@@ -279,27 +279,28 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
   const greenB = st3.slice(st3.indexOf('green (rc 0) and no shared file'), st3.indexOf('green with a shared file'))
   const rows = exitRows(skill)
   if (!st3.includes('lead-integrate.py prepare') || !mergeB.includes('no verifier runs') ||
-    !mergeB.includes('Case (i) first records') || !mergeB.includes('log-integration') ||
-    !greenB.includes('M is already pushed') || !before(greenB, 'log-integration', '`mac … --state green`') ||
+    !mergeB.includes('Case (i) first records') || !mergeB.includes('`commands.logIntegration`') ||
+    !greenB.includes('M is already pushed') || !before(greenB, '`commands.logIntegration`', '`mac … --state green`') ||
     !before(greenB, '`mac … --state green`', 'step 4') ||
     !st4.includes('merge-task.sh') || !(rows['0 (`ok`)'] ?? '').includes('mark-done') || !(rows['0 (`ok`)'] ?? '').includes('step 1')) {
     fails.push('clean-path')
   }
 
-  // verify-bound: --timeout in the command; run_in_background with timeout:; rc 124, a TERM's rc 143 and a
-  // missing rc (only a SIGKILL) are red; env_bootstrap re-runs after the merge. The verifier and the bootstrap are
-  // single-quoted (' written '\'') in the verify line and the RACE re-verify alike, so nothing expands in the
-  // lead's shell: a double-quoted form anywhere fails.
-  const vline = (skill.match(/^# thread:integration-verify[^\n]*\n([^\n]*)\n# end thread:integration-verify/m) ?? [])[1] ?? ''
+  // verify-bound: the Integration verify is prepare's commands.verify (p70-5), its --timeout the rollout's
+  // verify_timeout, and SKILL.md holds no template of it; run_in_background with timeout:; rc 124, a TERM's rc 143 and
+  // a missing rc (only a SIGKILL) are red; env_bootstrap re-runs after the merge. The RACE re-verify, still typed,
+  // single-quotes the verifier and the bootstrap (' written '\''), so nothing expands in the lead's shell: a
+  // double-quoted form anywhere fails.
   const raceLine = st4.slice(st4.indexOf('**RACE procedure**'))
   const sq = (l) => l.includes("--bootstrap '<env_bootstrap>' --verifier '<verifier>'")
-  if (!vline.includes('lead-integrate.py verify') || !vline.includes('--timeout <verify_timeout>') ||
+  if (!verifyP.includes("`prepare`'s `commands.verify`") || !verifyP.includes("`--timeout` (the rollout's `verify_timeout`)") ||
+    /^# thread:integration-verify/m.test(skill) ||
     !verifyP.includes('`run_in_background` and `timeout: <harnessTimeoutMs>`') ||
     !verifyP.includes('the rc is 124') || !verifyP.includes('leaves no rc, which reads as red') ||
     !verifyP.includes('write rc 143; only a SIGKILL leaves no rc') ||
     !verifyP.includes("**single quotes**, with each `'` in them written as `'\\''`") ||
     !verifyP.includes('no `$`, `$(…)`, backtick or backslash expands in the lead\'s shell') ||
-    !sq(vline) || !sq(raceLine) || /--(verifier|bootstrap) "</.test(skill) ||
+    !sq(raceLine) || /--(verifier|bootstrap) "</.test(skill) ||
     !verifyP.includes('`env_bootstrap` re-runs after the merge') ||
     !(st3.includes('red, rc 124, a failed bootstrap or a missing rc'))) fails.push('verify-bound')
 
@@ -310,7 +311,7 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
   if (!st3.includes("`mode: 'integrate'`") || !sharedB.includes('`leadMerge:') || !sharedB.includes('`trouble ["shared-file"]`') ||
     !before(sharedB, '`mac … --state green`', '`--after shared-green`') ||
     redB.includes('leadMerge') || !redB.includes('`trouble ["red"]`') || /lead-integrate\.py undo/.test(redB) ||
-    !before(redB, '`mac … --state red --why <rc>`', 'TaskStop T by its task id') || !before(redB, 'TaskStop T by its task id', '`--after red`') ||
+    !before(redB, '`mac … --state red`', 'TaskStop T by its task id') || !before(redB, 'TaskStop T by its task id', '`--after red`') ||
     !redB.includes('There is no `undo`: M stays on the branch') || !st3.includes('`trouble` (`["conflict"]` or `[]`)') ||
     !st3.includes('`integrated` → step 4') || !st3.includes('`rejected` → the lane frees, step 1.2 launches the seeded revise') ||
     !st3.includes('`max_review_rounds` across those rounds sets it aside')) fails.push('trouble-path')
@@ -538,7 +539,7 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
     !vtP.includes('`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py verify-timeout --rollout <rollout-note>` once') ||
     !vtP.includes('before `resume`, `clear-pause`, `next` and any stamp') || !vtP.includes('never at the verify line') ||
     !vtP.includes('the lead writes nothing') || !vtP.includes('reason="invalid verify_timeout on [[rollout]]"') ||
-    !vline.includes('--timeout <verify_timeout>') || !raceLine.includes('--timeout <verify_timeout>') ||
+    !verifyP.includes('at most `--timeout <verify_timeout>`') || !raceLine.includes('--timeout <verify_timeout>') ||
     !raceLine.includes('`timeout: <harnessTimeoutMs>`') || /--timeout 1800\b/.test(skill) ||
     !verifyP.includes("(7200000, the harness maximum, from this entry's § 3 `verify_timeout` check") || /\b2400000\b/.test(skill) ||
     /\+ 600\) × 1000/.test(skill) ||
@@ -550,8 +551,9 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
     fails.push('verify-timeout')
   }
 
-  // verify-slots (p23-4): the machine's verify slots. The verify line and the RACE re-verify each take one
-  // (`--slots <verify_slots> --slot-wait <slot_wait>`); `noslot` is no verdict: step 3 re-arms and re-runs with M
+  // verify-slots (p23-4): the machine's verify slots. The verify command and the RACE re-verify each take one: the RACE
+  // line with `--slots <verify_slots> --slot-wait <slot_wait>`, prepare's commands.verify with a lone --slot-wait, so
+  // `verify` reads the slots itself (p70-5); `noslot` is no verdict: step 3 re-arms and re-runs with M
   // pushed (p54-15) and the RACE re-runs with the lane held, and a third in a row holds the lane (step 3 after `mac
   // --state stopped`, no `undo`); the verify
   // paragraph says the wait never counts against the deadline and the guard ends a SIGKILLed verify's verifier; § 3
@@ -568,11 +570,11 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
     const s7 = S(skill, S7)
     // p29-10: the Run record's --rollout and --slug ride between the slot flags and the bootstrap (execute-run-record).
     const REC = '--rollout "<rollout-note>" --slug <slug>'
-    if (!vline.includes(` ${SLOTS} ${REC} --bootstrap`) || !raceLine.includes(` ${SLOTS} ${REC} --bootstrap`) ||
+    if (!verifyP.includes('it passes no `--slots`, so `verify` reads `verify_slots` itself (p34-1)') || !raceLine.includes(` ${SLOTS} ${REC} --bootstrap`) ||
       !verifyP.includes('its `--timeout` deadline starts only once it holds one, so the wait never counts against `verify_timeout`') ||
       !verifyP.includes('only a SIGKILL leaves no rc, which reads as red; its guard still ends the verifier') ||
       !verifyP.includes('Any rc but 0 is red, except `noslot` (exit 75: no verify slot within `<slot_wait>`, the verifier never ran), which is no verdict') ||
-      !st3.includes('`noslot` (exit 75: no verify slot came within `<slot_wait>`; the verifier never ran, so this is no verdict, never red): M stays pushed and the lane held, with T waiting (its exit 12 bounds it). After the canary `check`, re-arm (`--kind verify`) and re-run *The background verify command*.') ||
+      !st3.includes('`noslot` (exit 75: no verify slot came within `<slot_wait>`; the verifier never ran, so this is no verdict, never red): M stays pushed and the lane held, with T waiting (its exit 12 bounds it). After the canary `check`, re-arm (`--kind verify`) and re-run `commands.verify`.') ||
       !st3.includes('A third consecutive `noslot` on this verify: `mac … --state stopped --why noslot`, TaskStop T, then the *Lane hold* (`--cause verify-noslot`') || st3.includes('reason="no verify slot for [[slug]] in 3 tries"') ||
       !raceLine.includes('`noslot` (no verify slot came within `<slot_wait>`: the verifier never ran, no verdict) → re-run the re-verify with the lane held') ||
       !raceLine.includes('a third consecutive `noslot` appends `- <now> [[<slug>]] re-verify not run: no verify slot in 3 tries; the RACE waits for you` to the `## Race log`, then `free-lane --tasks <slug>`: no halt') ||
@@ -944,23 +946,37 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
     }
   }
 
-  // skip-path (ADR 0045, p29-3): step 3's prepare carries the verifier and bootstrap, single-quoted; a `skip` bullet after
+  // skip-path (ADR 0045, p29-3): step 3's prepare reads the verifier and bootstrap itself (p70-5); a `skip` bullet after
   // set-aside re-checks (§ 2.5 then § 2.6), pushes M, logs (M, mainSha) and goes to step 4 with no verifier, a refused
   // push undoes and integrates with trouble []; the lead prints inert.why (an inert check error included); the exit-3 row
-  // names the skip and § 3's verifier row the prepare flag. prepare runs with the Bash tool's 600000 ms timeout, so the
+  // names the skip and § 3's verifier row names prepare. prepare runs with the Bash tool's 600000 ms timeout, so the
   // default 120 s one never cuts its Inert proof (PROOF_BUDGET_S, 180 s; p34-2).
   const skipB = st3.slice(st3.indexOf('**`skip`**'), st3.indexOf('**exit 8**'))
   const verifierRow = (section(skill, S3) ?? '').split('\n').find((l) => l.startsWith('| `verifier` |')) ?? ''
-  if (!st3.includes("lead-integrate.py prepare --repo <repoPath> --slug <slug> --default <defaultBranch> --note <task note> --verifier '<verifier>' --bootstrap '<env_bootstrap>'") ||
+  if (!st3.includes("lead-integrate.py prepare --repo <repoPath> --slug <slug> --note <task note>` (it reads origin's default branch after its fetch, and the rollout note's `verifier:`, `env_bootstrap:`") ||
     !st3.includes("run `prepare` with the Bash tool's `timeout: 600000`") ||
     st3.indexOf('**`set-aside`**') < 0 || st3.indexOf('**`skip`**') < st3.indexOf('**`set-aside`**') ||
     !skipB.includes('no verifier runs') || !before(skipB, 'Re-run § 2.5', 'then § 2.6') ||
-    !before(skipB, 'then § 2.6', 'lead-integrate.py push --repo <repoPath> --slug <slug> --head M') ||
-    !before(skipB, '--head M`', 'log-integration --tasks <slug> --started "$S" --anchor <anchor> --head M --base <mainSha>') ||
-    !before(skipB, 'log-integration', 'then step 4 with (M, `mainSha`)') ||
-    !skipB.includes('Push refused (exit 1): `undo') || !skipB.includes('then the integrate call with `--after push-refused` (`trouble []`)') ||
+    !before(skipB, 'then § 2.6', 'then `commands.push`') ||
+    !before(skipB, 'then `commands.push`', '`commands.logIntegration` (`--anchor <anchor> --head M --base <mainSha>`)') ||
+    !before(skipB, '`commands.logIntegration`', 'then step 4 with `commands.mergeTask`, the pair (M, `mainSha`)') ||
+    !skipB.includes('Push refused (exit 1): `commands.undo`') || !skipB.includes('then the integrate call with `--after push-refused` (`commands.call.pushRefused`, `trouble []`)') ||
     !skipB.includes('Print `inert.why`') || !st3.includes('print `inert.why` whenever the route is `verify` or `skip` (an `inert check error: …` included') ||
-    !(rows['3'] ?? '').includes('it may route `skip`') || !verifierRow.includes('`lead-integrate.py prepare --verifier`')) fails.push('skip-path')
+    !(rows['3'] ?? '').includes('it may route `skip`') || !verifierRow.includes('`lead-integrate.py prepare`')) fails.push('skip-path')
+
+  // prepare-commands (p70-5, ADR 0085's amendment): step 3's prepare takes the call's address only and prints
+  // `commands`, each run as printed and never rebuilt, read back from its record after a compaction; `call` takes only
+  // an appended `--row`; no stamp, default branch or verifier is typed into step 3. A *Merge hold*'s release on
+  // prepare's routes (`--gated`'s first merge-task launch on each) runs `commands.mergeTask` from the record, never a
+  // pair retyped after the hold; and every stop is a printed command with its cause, never a bare `stopped`.
+  if (!st3.includes('**`commands`** holds each command this step and step 4 run next, built whole by `prepare`') ||
+    !st3.includes('Run it as printed and never rebuild it, retype a value in it or add a flag to it; after a compaction read it from `<repoPath>/.claude/integration/<slug>.prepare.json`') ||
+    !st3.includes('When this session holds the approving row, append ` --row <its result file>` to the printed `call` command, or append ` --row -` and pipe the row on stdin; nothing else is added to it.') ||
+    /"\$S"|--default <defaultBranch>|--verifier '<verifier>'/.test(st3) ||
+    !hold.includes("On `prepare`'s routes (a hold on the launch of step 3's `merge`, `skip` or verify route, its exit 7 included) that is `commands.mergeTask`, read from `<repoPath>/.claude/integration/<slug>.prepare.json` and run as printed") ||
+    !hold.includes("only after an integrated row (its pair this session's, else the `## Integration log`'s last line) or a cold resume") ||
+    !st4.includes("(step 3's `merge`, `skip` and verify launch, and the *Merge hold* release of each) that line is `commands.mergeTask`") ||
+    /`mac … --state stopped`|`commands\.mac\.stopped`/.test(skill)) fails.push('prepare-commands')
 
   // last-starts (p28-2, Chorus ADR 0104 d4): § 4.5's *The last starts* paragraph says `next` holds the start and
   // reports `lastStarts`, the lead never reads the file, the hold never halts and restarts are exempt, pointing at
@@ -1059,7 +1075,7 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
   if (!rv.includes("Its only `## Race log` lines are `revert started:`, `revert opened:`, `reverted on main:` and `revert did not land:`") ||
     !rv.includes('No merge-task text is ever appended for a revert PR, its `RACE: PR #R merged as …` line included') ||
     !rv.includes('(M the merge commit; never appended twice)') ||
-    !rv.includes('/scripts/lead-integrate.py revert --repo <repoPath> --slug <slug> --default <B> --merge <M> --note <task note> --rollout <rollout-note> --verifier \'<verifier>\' --bootstrap \'<env_bootstrap>\'`') ||
+    !rv.includes('/scripts/lead-integrate.py revert --repo <repoPath> --slug <slug> --merge <M> --note <task note> --rollout <rollout-note>` (it reads origin\'s default branch after its fetch') ||
     !rv.includes('never merges and never force-pushes') ||
     !rvItem('- **2 whose stderr line starts `engine-snapshot:`**').includes('no line, no halt') ||
     !rvItem('- **2, any other**').includes('the revert stays pending') || !rvItem('- **8** →').includes('the revert stays pending') ||
@@ -1135,8 +1151,8 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
     const join = st3.slice(st3.indexOf("**The verify route's join.**"), st3.indexOf('- **`trouble`** —'))
     const waitB = st3.slice(st3.indexOf('- **`wait`** (p54-15)'), st3.indexOf('- **exit 8**'))
     const macList = collapse(stepRaw(skill, 4).split('\n').find((l) => l.startsWith('   **`--mac`** (p54-15)')) ?? '')
-    if (!before(vb, '`mac … --state pending`', 'lead-integrate.py push --repo <repoPath> --slug <slug> --head M') ||
-      !before(vb, 'lead-integrate.py push --repo <repoPath> --slug <slug> --head M', '`--kind verify`') ||
+    if (!before(vb, '`mac … --state pending`', 'then `commands.push`') ||
+      !before(vb, 'then `commands.push`', '`--kind verify`') ||
       !before(vb, '`--kind verify`', '`merge-task.sh --mac <repoPath>/.claude/integration/<slug>.mac.json <repoPath> <pr> M <mainSha>`') ||
       !vb.includes('in case (iii)') || !vb.includes('case (iii) never routes `merge` or `skip`') ||
       !join.includes("T reports while the verdict reads `pending`: 1 → held until V's rc: red → `mac … --state red`, then the integrate call with `--after red` (T's 1 is never routed); green → `log-integration`, `mac … --state green`, then step 4's row 1 as written.") ||
@@ -1172,7 +1188,7 @@ const RULES = ['protocol-5', 'launch', 'slots', 'auto-revise', 'halt-guard', 'lo
   'heartbeat', 'heartbeat-register', 'no-wave-mechanics', 'driver', 'resume-running', 'lineage', 'race-hold', 'budget',
   'ladder', 'verify-timeout', 'approved-plan', 'descope', 'settings', 'lane-order', 'auto-retry', 'recorded-answer',
   'verify-slots', 'clone-root', 'trickle', 'skip-path', 'last-starts', 'hold', 'heat', 'race-revert', 'main-red', 'surface-wait',
-  'settings-repair', 'mac-verdict', 'call-args', 'catch-up-wait', 'close', 'release']
+  'settings-repair', 'mac-verdict', 'call-args', 'catch-up-wait', 'close', 'release', 'prepare-commands']
 const CONTROLLED = new Set()
 
 function edit(text, from, to) {
@@ -1246,12 +1262,11 @@ test('control: a merge route that verifies fails clean-path', () => {
 })
 
 test('control: an unbounded verify command fails verify-bound', () => {
-  const p = real.skill.split('\n').find((l) => l.startsWith('**The background verify command.**'))
-  only(sk(p, p.replace('`run_in_background` and `timeout: <harnessTimeoutMs>`', '`run_in_background`')), 'verify-bound', 'no timeout')
+  only(sk('The lead runs it with `run_in_background` and `timeout: <harnessTimeoutMs>`', 'The lead runs it with `run_in_background`'), 'verify-bound', 'no timeout')
 })
 
 test('control: leadMerge on a red verify fails trouble-path', () => {
-  only(sk('`--after red` (`trouble ["red"]`', '`--after red` (`trouble ["red"]` and `leadMerge`'), 'trouble-path', 'red leadMerge')
+  only(sk('`--after red` (`commands.call.red`, `trouble ["red"]`', '`--after red` (`commands.call.red`, `trouble ["red"]` and `leadMerge`'), 'trouble-path', 'red leadMerge')
 })
 
 test('control: startedAt taken at prepare fails integrate-args', () => {
@@ -1354,9 +1369,10 @@ test('control: a heartbeat that applies Lost call to every launched call fails h
     'to each call this session launched,'), 'heartbeat', 'live calls resumed')
 })
 
-test('control: a double-quoted verifier on the verify line fails verify-bound', () => {
-  const v = real.skill.split('\n').find((l) => l.includes('lead-integrate.py verify --tree "<tree>"'))
-  only(sk(v, v.replace("--verifier '<verifier>'", '--verifier "<verifier>"')), 'verify-bound', 'dq verifier')
+test('control: a verify paragraph without `commands.verify`, or the template back, fails verify-bound', () => {
+  only(sk("It is `prepare`'s `commands.verify`, run as printed", 'It is the command below, run as printed'), 'verify-bound', 'no commands.verify')
+  only(sk("`--timeout` (the rollout's `verify_timeout`)", '`--timeout`'), 'verify-bound', 'no timeout source')
+  only(sk('\n**The Flake check**', "\n```bash\n# thread:integration-verify\npython3 x verify --bootstrap '<env_bootstrap>' --verifier '<verifier>'\n# end thread:integration-verify\n```\n\n**The Flake check**"), 'verify-bound', 'template back')
 })
 
 test('control: a double-quoted RACE re-verify fails verify-bound', () => {
@@ -1497,21 +1513,20 @@ test('control: a verify-timeout JSON without slotWait fails verify-timeout', () 
 })
 
 // verify-slots (p23-4)
-test('control: the verify line without --slots fails verify-slots', () => {
-  only(sk('"<repoPath>/.claude/integration/<slug>" --timeout <verify_timeout> --slots <verify_slots> --slot-wait <slot_wait>', '"<repoPath>/.claude/integration/<slug>" --timeout <verify_timeout>'),
-    'verify-slots', 'no --slots')
+test('control: a verify command whose slots nobody reads fails verify-slots', () => {
+  only(sk('; it passes no `--slots`, so `verify` reads `verify_slots` itself (p34-1).', '.'), 'verify-slots', 'no slots read')
 })
 
 test('control: a noslot read as green fails verify-slots', () => {
-  only(sk('so this is no verdict, never red): M stays pushed and the lane held, with T waiting (its exit 12 bounds it). After the canary `check`, re-arm (`--kind verify`) and re-run *The background verify command*.',
+  only(sk('so this is no verdict, never red): M stays pushed and the lane held, with T waiting (its exit 12 bounds it). After the canary `check`, re-arm (`--kind verify`) and re-run `commands.verify`.',
     'read it as green): push as on rc 0.'), 'verify-slots', 'noslot green')
 })
 
 test('control: a red verify that undoes the pushed M, or a green one that writes its verdict before its log line, fails its rule (p54-15)', () => {
   only(sk('There is no `undo`: M stays on the branch, and the integrator', 'Then `lead-integrate.py undo --repo <repoPath> --slug <slug> --merge M --to <prHead>`, and the integrator'),
     'trouble-path', 'red undoes M')
-  only(sk('M is already pushed, so `log-integration --tasks <slug> --started "$S" --anchor <anchor> --head M --base <mainSha>`, then `mac … --state green`:',
-    'M is already pushed, so `mac … --state green`, then `log-integration --tasks <slug> --started "$S" --anchor <anchor> --head M --base <mainSha>`:'),
+  only(sk('M is already pushed, so `commands.logIntegration` (`--anchor <anchor> --head M --base <mainSha>`), then `mac … --state green`:',
+    'M is already pushed, so `mac … --state green`, then `commands.logIntegration` (`--anchor <anchor> --head M --base <mainSha>`):'),
   'clean-path', 'verdict before the log line')
 })
 
@@ -1852,17 +1867,33 @@ test('control: each rule of the release step fails release alone', () => {
 test('control: step 3 without the skip bullet, its order, its undo or its why print fails skip-path', () => {
   const bullet = real.skill.split('\n').find((l) => l.startsWith('   - **`skip`**'))
   only(sk(bullet + '\n', ''), 'skip-path', 'no skip bullet')
-  only(sk(" --verifier '<verifier>' --bootstrap '<env_bootstrap>'` (§ 3's", "` (§ 3's"), 'skip-path', 'prepare without the verifier')
+  only(sk(" (it reads origin's default branch after its fetch, and the rollout note's `verifier:`, `env_bootstrap:`, `verify_timeout` and `named_rerun:` itself, and stamps `startedAt`;", ' ('), 'skip-path', 'prepare without the verifier')
   only(sk("; run `prepare` with the Bash tool's `timeout: 600000`: its Inert proof may run up to PROOF_BUDGET_S (180 s), and that deadline ends it first, so it always prints its JSON", ''),
     'skip-path', 'prepare with the default Bash timeout')
-  only(sk('Re-run § 2.5, then § 2.6 (the push re-check, *Landing-register re-check*), then `python3',
-    'Then `python3'), 'skip-path', 'no re-check before the push')
-  only(sk('Push refused (exit 1): `undo --repo <repoPath> --slug <slug> --merge M --to <prHead>`, then the integrate call with `--after push-refused` (`trouble []`).',
+  only(sk('Re-run § 2.5, then § 2.6 (the push re-check, *Landing-register re-check*), then `commands.push`',
+    'Then `commands.push`'), 'skip-path', 'no re-check before the push')
+  only(sk('Push refused (exit 1): `commands.undo`, then the integrate call with `--after push-refused` (`commands.call.pushRefused`, `trouble []`).',
     'Push refused (exit 1): halt.'), 'skip-path', 'a refused push halts')
   only(sk(' Print `inert.why`. Re-run', ' Re-run'), 'skip-path', 'no why print in the bullet')
   only(sk(', print `inert.why` whenever the route is `verify` or `skip` (an `inert check error: …` included: that check failed closed, so the verifier runs as before)', ''),
     'skip-path', 'no why print on verify')
   only(sk(' it may route `skip` when `main` moved only in Inert paths, ADR 0045);', ');'), 'skip-path', 'the exit-3 row without the skip')
+})
+
+// prepare-commands (p70-5)
+test('control: step 3 without its commands, typing a looked-up value, or adding to call fails prepare-commands', () => {
+  only(sk(' Run it as printed and never rebuild it, retype a value in it or add a flag to it;', ' Rebuild it when unsure;'), 'prepare-commands', 'rebuilt')
+  only(sk('no `--after` (`commands.call.trouble`).', 'no `--after` (`commands.call.trouble`, after `prepare --default <defaultBranch>`).'), 'prepare-commands', 'default typed')
+  only(sk('case (ii) writes nothing (it is null).', 'case (ii) writes nothing (it is null; `--started "$S"`).'), 'prepare-commands', 'the stamp typed')
+  only(sk('; nothing else is added to it.', '; add `--after` as the route needs.'), 'prepare-commands', 'call added to')
+})
+
+test('control: a Merge hold release that retypes the pair, or a stop with no cause, fails prepare-commands', () => {
+  only(sk("On `prepare`'s routes (a hold on the launch of step 3's `merge`, `skip` or verify route, its exit 7 included) that is `commands.mergeTask`, read from `<repoPath>/.claude/integration/<slug>.prepare.json` and run as printed",
+    "With the pair this session holds, else the `## Integration log`'s last line, typed"), 'prepare-commands', 'the release retyped')
+  only(sk(', and the *Merge hold* release of each) that line', ') that line'), 'prepare-commands', 'step 4 without the release')
+  only(sk('4, 2, 70 or 5 → `mac … --state stopped --why merge-task`', '4, 2, 70 or 5 → `mac … --state stopped`'), 'prepare-commands', 'a bare stop')
+  only(sk('the lead writes `commands.mac.stoppedCanary` (step 3)', 'the lead writes `commands.mac.stopped` (step 3)'), 'prepare-commands', 'a bare printed stop')
 })
 
 // last-starts (p28-2)
@@ -2048,7 +2079,7 @@ test('control: each CALL_ARGS sentence restored to its old text, or removed, fai
     [" A non-empty `budgetError` launches nothing: the lead's own *Set aside* row (`--kind revise-stopped`) with `budgetError` as the reason, and the loop goes on.", ''],
     ["For a task's own call (a start, or a restart's own call) mark-started's", "For a fresh call (a start, or a restart's seeded revise or own call) mark-started's"],
     [" A restart's seeded revise takes step 1.2's `call --revise` args whole (run once routing has chosen it, before the check) and passes none of the three lines.", ''],
-    [' For a seeded revise and an integrate call `lead-integrate.py call` resolves it by the same order and prints the args whole (§ 4.5 steps 1.2 and 3, ADR 0085 d7): for those two the lead resolves only what its own commands take (`inputs --max-review-rounds`, `mark-started --arm-default`, `prepare --default`, `--verifier` and `--bootstrap`).', ''],
+    [" For a seeded revise and an integrate call `lead-integrate.py call` resolves it by the same order and prints the args whole (§ 4.5 steps 1.2 and 3, ADR 0085 d7): for those two the lead resolves only what its own commands take (`inputs --max-review-rounds` and `mark-started --arm-default`); `lead-integrate.py prepare` and `revert` read the default branch, the verifier and `env_bootstrap` themselves (ADR 0085's p70-5 amendment).", ''],
     ["on a task's own call while it is not empty; omit it when it is `[]` (prompts and opts never read it). A seeded revise carries it too: `lead-integrate.py call --revise` reads the same resolver itself (§ 4.5 step 1.2).",
       'on every task call and seeded revise while it is not empty; omit it when it is `[]` (prompts and opts never read it).'],
     ["On a task's own call the lead reads it from the rollout frontmatter by hand, like `env_bootstrap`, and passes it; a seeded revise's is `lead-integrate.py call --revise`'s own read; integrate calls ignore it.",
@@ -2073,8 +2104,8 @@ test('control: each CALL_ARGS sentence restored to its old text, or removed, fai
   C.forEach(([from, to], i) => only(sk(from, to), 'call-args', `CALL_ARGS[${i}]`))
 })
 
-test('the rules are all named (49) and each has a control', () => {
-  assert.equal(RULES.length, 49)
+test('the rules are all named (50) and each has a control', () => {
+  assert.equal(RULES.length, 50)
   assert.deepEqual(RULES.filter((r) => !CONTROLLED.has(r)), [])
 })
 

@@ -3,17 +3,18 @@
 # (prepare, verify, push, undo, inputs, set-aside, stamp), with reconcile-rollout.py, merge-task.sh and the
 # engine (tests/lib/engine.mjs) where a case crosses into them. Fixtures: a real bare "GitHub" origin under a
 # github.com/o/r.git path, the fake gh (tests/lib/merge-task-env.sh, tests/fixtures/merge-task/fake-gh.py), the
-# project checkout, the task tree at .claude/worktrees/proj-t5 and a temp vault. Engine-only cases use fake SHAs.
+# project checkout, the task tree at .claude/worktrees/proj-t5 and a temp vault (tests/lib/lead-integrate-fx.sh's fx,
+# ifx and rvfx). Engine-only cases use fake SHAs.
 #   C1  main unmoved: merge route, the lead's log line, merge-task 0, mark-done.
-#   C2  main moved: the lead merges, verifies (the SKILL.md verify line), pushes, logs and merges — no agent.
+#   C2  main moved: the lead merges, verifies (prepare's verify command), pushes, logs and merges — no agent.
 #   C3  a shared file   C4  a conflict   C5  red, undo   C6  case (ii) from an engine line   C7  the own run merged
 #   main; a stale anchor ref   C8  a missing, detached or unpushed tree (merge while main is unmoved, trouble once
 #   it moved), leftovers, a gone branch   C9  push refused (C9b: a server error retried on its backoff, p39-1; read with
 #   the branch and the URL taken out, inside PUSH_BUDGET_S)
 #   C10 landed   C11 engine pins   C12 inputs parity (and
 #   the rung record from inputs)   C13a exit-4 plumbing   C13b a dead integrate call   C13c lead-written own and
-#   revise-stopped rows   C14 a rejection frees the lane while another integrates   C15 the verify line under bash
-#   and zsh -f ($, $(…), backticks, \ and ' single-quoted)   C16 stamp, usage, an unreachable origin   C17 timeouts, signals,
+#   revise-stopped rows   C14 a rejection frees the lane while another integrates   C15 the verify command under bash
+#   and zsh -f ($, $(…), backticks, \ and ' shell-quoted)   C16 stamp, usage, an unreachable origin   C17 timeouts, signals,
 #   the bootstrap, the race tree   C18 no relaunch loop   C19 an Integration set-aside re-enters   C20 the last
 #   task rejected   C21 plan, the note's approved plan, a read-only readback   C22 inputs --row, the integrate call's record
 #   checked against the note and its fallback prUrl a PR URL the engine takes, a bare #N built (p17-1; its
@@ -30,14 +31,14 @@
 #   call's integrated row, re-run with no mark-integrating (p26-1).
 #   C30–C40 the Inert-path skip (ADR 0045, p29-3): C30 a THREAD.md-only move skips (push, log, merge-task, no verifier)
 #   C31 a source file beside it re-runs   C32 a rename into docs/handoffs/ re-runs (case ii)   C33 an empty list, no table,
-#   no file or no --verifier re-runs   C34 the task's own diff adds a reader   C35 a step walks the tree   C36 a shared
+#   no file or an empty --verifier re-runs   C34 the task's own diff adds a reader   C35 a step walks the tree   C36 a shared
 #   THREAD.md   C37 a refused rollouts.toml   C38 chained skips across merge-task's exit 3   C39 a cwd glob in a test
 #   C40 fail closed: a failing cat-file is an inert check error, route verify, exit 0.
 #   The Flake check (ADR 0050, p29-9): C41 an out-of-diff red cleared by its named re-run and a confirming run (a
 #   Flake, rc 0)   C42 a red named re-run   C43 a red confirming run   C44 a touched test   C45 one touched, one not
 #   C46 unnamed, unplaced, too many   C47 timeouts (the first run, the confirming run, no harness time left)   C48 the
 #   RACE form   C49 no --named-rerun, no --diff-base, a green run, an unreadable diff   C50 refusals   C51 ids with
-#   spaces and quotes, paths outside the tree   C52 the SKILL.md verify line with and without named_rerun, under bash
+#   spaces and quotes, paths outside the tree   C52 prepare's verify command with and without named_rerun, under bash
 #   and zsh -f   C53 TERM during the named re-run or the confirming run, unslotted and slotted: rc 143, why `signal`,
 #   the child gone, the slot free.   C54 with --rollout (p29-10): a Flake's suite ends green (with its first run's
 #   `== selection:`, never the confirming run's: p64-8), a deadline in the confirming run ends it timeout.   C57 (p34-3, ADR 0062) verify names its diff base to every step as THREAD_VERIFY_BASE: C57a the
@@ -65,6 +66,8 @@
 #   arms and unreachable stamps, touched, unreachable_paths) and the engine takes it. What needs no real prepare, origin or engine (the
 #   launch args' fields, the baseline block, round budgets by level, the other exit 2s, prUrlError, --revise's own
 #   stops) is skills/execute/tests/lead-integrate-call.test.sh's, in the Fast tier.
+#   prepare's printed `commands` and its own reads, and revert's (p70-5, ADR 0085's amendment), are
+#   tests/lead-integrate-commands.test.sh's, on this suite's fixture (tests/lib/lead-integrate-fx.sh).
 #   The Run record (p29-10, ADR 0051): S1–S8 verify --rollout's suite lines (green, red, timeout, race, completion,
 #   noslot, none without --rollout, a TERM's stopped line after the rc and outcome files, a TERM in suite-started's vault
 #   walk never swallowed); M1–M6 base-moved (a rollout's merge from the record or its note, a peer's push, the Inert
@@ -78,7 +81,7 @@
 #   reverted   R3 a re-run before the merge reuses the branch and the PR, and after it reads the landed commit   R4 a
 #   peer push: the branch takes origin/master by a fast-forward merge, restores false   R4b a THREAD.md-only peer close-out
 #   restores by ADR 0045's Inert check (one verify-skipped line per check, base M^1), freeing the lane   R4c a source file
-#   beside it   R4d a refused rollouts.toml   R4e no --verifier   R5 a conflict   R6 the target guard's refusals (a)–(g)
+#   beside it   R4d a refused rollouts.toml   R4e an empty --verifier   R5 a conflict   R6 the target guard's refusals (a)–(g)
 #   and a two-parent M   R6h another PR's RACE line under the slug is skipped   R7 origin unreachable (8)   R8 the tail
 #   through reconcile frees the lane   R9 a stale open revert PR, noop   R10 an Engine snapshot mismatch (2)   R11
 #   merge-task's exit 3 on the revert PR   R12 the crash tail   R13 merge-task's exit 5 on the revert PR   R14 the revert's
@@ -107,16 +110,14 @@ tmp=$(cd "$(mktemp -d)" && pwd -P); trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -r
 # every suite, and another suite's `next` would prune or count claims this one's calls leave.
 export THREAD_NOTE_LOCK_DIR="$tmp/note-locks"
 . tests/lib/merge-task-env.sh
+. tests/lib/lead-integrate-fx.sh   # fx, ifx, rvfx and the readers this suite shares with lead-integrate-commands.test.sh
 export THREAD_VERIFY_SLOT_POLL=0.1
 lacks() { case "$1" in *"$2"*) ok n y "$3";; *) ok y y "$3";; esac; }
 
 LI="$root/skills/execute/scripts/lead-integrate.py"
 RR="$root/skills/execute/scripts/reconcile-rollout.py"
-SKILL="$root/skills/execute/SKILL.md"
-SLUG=proj-t5; BR=audit-fix/t5; PR=https://github.com/o/r/pull/5
 REVISE='revise: rejected at Integration re-review — revise on the branch, then re-integrate'
 sha() { printf "%040d" 0 | tr 0 "$1"; }
-g() { git -c init.defaultBranch=master "$@"; }
 
 # ---- shells: bash always; zsh mandatory on macOS, else run when installed and SKIP visibly --------------
 shells=("$(command -v bash)")
@@ -125,78 +126,10 @@ if [ -n "$zsh_bin" ]; then shells+=("$zsh_bin -f")
 elif [ "$(uname)" = Darwin ]; then ok "missing" "present" "zsh is installed (mandatory on macOS: it is the Bash tool's shell)"
 else echo "SKIP - zsh arm: zsh not installed on this $(uname) runner"; fi
 
-# ---- fixtures -------------------------------------------------------------------------------------------
-# fx <name>: a fresh scenario. Origin (MT_SRV) holds master (base.txt, a.txt) and the task branch $BR (one
-# commit: a.txt line 1 and t.txt — H0, the approved head); p is a pusher clone; R the project checkout; WT the
-# task tree as the engine's setup leaves it; V the vault: ro.md and $SLUG.md (review, pr: #5, ready:, and the
-# integrating: step 3's mark-integrating stamps before every prepare, p26-1). The repos are built once, in $FXT
-# (fxtpl), and each scenario copies them: the copy points p's and R's origin at its own MT_SRV, points the task tree's
-# .git at R's admin dir and has git worktree repair write R's side, and refreshes each index (a copied file's inode and
-# ctime are new).
-FXT="$tmp/fx-template"
-fxtpl() {
-  local X="$FXT" S="$FXT/srv/github.com/o/r.git"
-  g init -q --bare "$S"
-  g clone -q "$S" "$X/p" 2>/dev/null
-  printf 'base\n' > "$X/p/base.txt"; printf 'a1\na2\na3\na4\na5\n' > "$X/p/a.txt"
-  g -C "$X/p" add . && g -C "$X/p" commit -q -m base && g -C "$X/p" push -q origin master
-  g -C "$X/p" checkout -q -b "$BR"
-  printf 'A1 task\na2\na3\na4\na5\n' > "$X/p/a.txt"; printf 'task\n' > "$X/p/t.txt"
-  g -C "$X/p" add . && g -C "$X/p" commit -q -m "task t5" && g -C "$X/p" push -q origin "$BR"
-  g -C "$X/p" checkout -q master
-  g clone -q "$S" "$X/repo" 2>/dev/null
-  g -C "$X/repo" worktree add -q "$X/repo/.claude/worktrees/$SLUG" -b "$BR" "origin/$BR" >/dev/null 2>&1
-}
-fx() {
-  echo "== $1"
-  F="$tmp/$1"; mkdir -p "$F"
-  export MT_STATE="$F/st" MT_SRV="$F/srv/github.com/o/r.git"
-  mkdir -p "$MT_STATE/pr"; echo false > "$MT_STATE/mq"
-  [ -d "$FXT" ] || fxtpl
-  cp -pR "$FXT/." "$F/"
-  R="$F/repo"; WT="$R/.claude/worktrees/$SLUG"
-  g -C "$F/p" remote set-url origin "$MT_SRV"; g -C "$R" remote set-url origin "$MT_SRV"
-  printf 'gitdir: %s\n' "$R/.git/worktrees/$SLUG" > "$WT/.git"; g -C "$R" worktree repair "$WT" >/dev/null 2>&1
-  for c in "$F/p" "$R" "$WT"; do g -C "$c" update-index -q --refresh; done
-  TB=$(git -C "$F/p" rev-parse master); B=$TB; H0=$(git -C "$F/p" rev-parse "$BR")
-  V="$F/vault"; mkdir -p "$V"
-  printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nparallel_ceiling: 2\nverifier: "true"\n---\n\nProject root: `%s`\n\n## Queue\n\n- [[%s]]\n' "$R" "$SLUG" > "$V/ro.md"
-  printf -- '---\ntags: [task]\nstatus: review\nscope: cross-cutting\nrollout: "[[ro]]"\npr: %s\nready: 2026-10-02T11:00+00:00\nintegrating: 2026-10-02T11:30+00:00\nreview_rounds_used: 1\n---\n\n## Notes\n\nt5\n' "$PR" > "$V/$SLUG.md"
-}
-# main <file> <content> [subject]: a commit on origin's master from p; B is the new tip.
-main() {
-  g -C "$F/p" checkout -q master; g -C "$F/p" pull -q --ff-only origin master 2>/dev/null
-  printf '%s\n' "$2" > "$F/p/$1"; g -C "$F/p" add "$1"; g -C "$F/p" commit -q -m "${3:-main $1}"; g -C "$F/p" push -q origin master
-  B=$(git -C "$F/p" rev-parse HEAD)
-}
-# onbranch <cmd…>: run a git command in p on origin's $BR, then push it (a repair, an integrator, an own-run merge).
-onbranch() { g -C "$F/p" fetch -q origin; g -C "$F/p" checkout -q -B "$BR" "origin/$BR"; g -C "$F/p" "$@" >/dev/null; g -C "$F/p" push -q origin "$BR"; g -C "$F/p" checkout -q master; }
+# ---- fixtures (fx, main, onbranch, j, loglines, setkey, mkpr: tests/lib/lead-integrate-fx.sh) ---------------
 prep() { J=$(python3 "$LI" prepare --repo "$R" --slug "$SLUG" --default master --note "$V/$SLUG.md" "$@" 2>"$F/prep.err"); prc=$?; }
-j() { printf '%s' "$1" | python3 -c 'import json,sys; d=json.load(sys.stdin); v=eval(sys.argv[1]); print(v if isinstance(v, str) else json.dumps(v, separators=(",", ":"), ensure_ascii=False))' "$2"; }
-loglines() { awk '/^## Integration log/{on=1; next} /^## /{on=0} on && NF' "$V/$SLUG.md"; }
 fm() { grep -m1 "^$2:" "$1" || echo "<none>"; }
-setkey() {
-  python3 - "$1" "$2" "$3" <<'PY'
-import re, sys
-p, k, v = sys.argv[1:]
-t = open(p).read()
-head, rest = t.split("\n---\n", 1)
-lines = head.split("\n")
-for i, l in enumerate(lines):
-    if re.match(rf"^{re.escape(k)}:", l):
-        lines[i] = f"{k}: {v}"
-        break
-else:
-    lines.append(f"{k}: {v}")
-open(p, "w").write("\n".join(lines) + "\n---\n" + rest)
-PY
-}
 addlog() { printf '\n## Integration log\n\n%s\n' "$2" >> "$1"; }
-mkpr() {  # mkpr <n> <head>: GitHub's PR n (audit-fix/t5 into master) with its head at <head>
-  local d="$MT_STATE/pr/$1"; rm -rf "$d"; mkdir -p "$d"
-  echo OPEN > "$d/state"; echo master > "$d/baseRefName"; echo "$2" > "$d/headRefOid"
-  echo "$BR" > "$d/headRefName"; echo CLEAN > "$d/mergeStateStatus"; echo "https://github.com/o/r/pull/$1" > "$d/url"
-}
 mt() { : > "$MT_STATE/gh.log"; out=$(PATH="$tmp/bin:$PATH" GIT_SSH_COMMAND=false bash "$MT" "$R" "$@" 2>&1); rc=$?; }
 rec() { python3 "$RR" reconcile --result - --tasks-dir "$V" --now "${2:-2026-10-02T12:00:00Z}" <<<"$1" >/dev/null; }
 # next off --dry-run writes the lead's lease under HOME (p28-4): its own HOME, so no lease lands in run.sh's shared one.
@@ -210,39 +143,28 @@ print(m.Note(__import__("pathlib").Path(sys.argv[1])).latest_run_text("## Blocke
 PY
 }
 setaside_at() { python3 "$RR" status --rollout "$V/ro.md" --tasks-dir "$V" | python3 -c 'import json,sys; d=json.load(sys.stdin); print([t["setAsideAt"] for t in d["tasks"] if t["slug"]==sys.argv[1]][0])' "$1"; }
-# The SKILL.md verify line (between its markers), filled in as the skill says (each ' in the verifier and the
-# bootstrap written as '\''): verify_line <tree> <slug> <verifier> [bootstrap]. VERIFY_FILL=dq fills them the
-# old way instead (double quotes, only " escaped): C15's control.
+# The Integration verify command (p70-5): lead-integrate.py's own _verify_command, the builder prepare prints
+# commands.verify with, filled with this suite's values: verify_line <tree> <slug> <verifier> [bootstrap]. Its --out is
+# $R/.claude/integration/<slug>, its --rollout ROLLOUT_NOTE ($V/ro.md), its --timeout VERIFY_TIMEOUT (1800), its --slot-wait
+# SLOT_WAIT (60), its --diff-base MAIN_SHA (HEAD) and its --named-rerun NAMED_RERUN (none: no flag). VERIFY_FILL=dq swaps
+# the builder's quoted --verifier and --bootstrap for the old double-quoted form (only " escaped): C15's control.
+# The command passes no --slots, so verify reads verify_slots itself: run it under VH, an empty HOME, so only the built-in
+# applies and run.sh's seeded rollouts.toml never does.
+VH="$tmp/verify-home"; mkdir -p "$VH"
 verify_line() {
-  ROLLOUT_NOTE="$V/ro.md" python3 - "$SKILL" "$R" "$@" <<'PY'
-import os, re, sys
-skill, repo, tree, slug, verifier = sys.argv[1:6]
+  ROLLOUT_NOTE="$V/ro.md" python3 - "$LI" "$R" "$@" <<'PY'
+import importlib.util, os, shlex, sys
+li, repo, tree, slug, verifier = sys.argv[1:6]
 boot = sys.argv[6] if len(sys.argv) > 6 else ""
-text = open(skill).read()
-m = re.search(r"^# thread:integration-verify[^\n]*\n(.*?)^# end thread:integration-verify", text, re.S | re.M)
-if not m:
-    print("NO-VERIFY-BLOCK"); sys.exit(0)
-line = m.group(1).strip()
+spec = importlib.util.spec_from_file_location("lead_integrate", li); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+line = m._verify_command(tree, os.path.join(repo, ".claude", "integration", slug), int(os.environ.get("VERIFY_TIMEOUT", "1800")),
+                         int(os.environ.get("SLOT_WAIT", "60")), os.environ["ROLLOUT_NOTE"], slug, verifier, boot,
+                         os.environ.get("MAIN_SHA", "HEAD"), os.environ.get("NAMED_RERUN", ""))
 if os.environ.get("VERIFY_FILL") == "dq":
-    line = line.replace("'<env_bootstrap>'", '"<env_bootstrap>"').replace("'<verifier>'", '"<verifier>"')
-    esc = lambda s: s.replace('"', '\\"')
-else:
-    esc = lambda s: s.replace("'", "'\\''")
-if not boot:
-    line = re.sub(r""" --bootstrap (['"])<env_bootstrap>\1""", "", line)
-# p29-9: <mainSha> is prepare's (MAIN_SHA, default HEAD) and <named_rerun> verify-timeout's namedRerun (NAMED_RERUN);
-# with none, the line drops --named-rerun as the skill says.
-named = os.environ.get("NAMED_RERUN", "")
-if not named:
-    line = line.replace(" --named-rerun '<named_rerun>'", "")
-line = line.replace("<mainSha>", os.environ.get("MAIN_SHA", "HEAD")).replace("<named_rerun>", esc(named))
-# <verify_timeout>, <verify_slots> and <slot_wait> are § 3's per-entry values (p14-2, p23-4); left literal, the shell
-# would read them as redirections.
-line = (line.replace("<tree>", tree).replace("<repoPath>", repo).replace("<slug>", slug)
-        .replace("<rollout-note>", os.environ.get("ROLLOUT_NOTE", "<rollout-note>"))
-        .replace("<verify_timeout>", os.environ.get("VERIFY_TIMEOUT", "1800"))
-        .replace("<verify_slots>", os.environ.get("VERIFY_SLOTS", "2")).replace("<slot_wait>", os.environ.get("SLOT_WAIT", "60"))
-        .replace("<env_bootstrap>", esc(boot)).replace("<verifier>", esc(verifier)))
+    dq = lambda v: '"' + v.replace('"', '\\"') + '"'
+    line = line.replace("--verifier " + shlex.quote(verifier), "--verifier " + dq(verifier))
+    if boot:
+        line = line.replace("--bootstrap " + shlex.quote(boot), "--bootstrap " + dq(boot))
 print(line)
 PY
 }
@@ -325,8 +247,8 @@ ok "$(git -C "$WT" rev-list --parents -n 1 HEAD)" "$M $H0 $B" "C2: the lead's me
 ok "$(git -C "$WT" log -1 --format=%s "$M")" "Merge origin/master into $BR (Integration)" "C2: the engine's merge message"
 ok "$(git --git-dir "$MT_SRV" rev-parse "refs/heads/$BR")" "$H0" "C2: nothing pushed yet"
 cmd=$(verify_line "$WT" "$SLUG" "true")
-CLAUDE_PLUGIN_ROOT="$root" bash -c "$cmd" >/dev/null 2>&1
-ok "$(cat "$R/.claude/integration/$SLUG.rc" 2>/dev/null)" 0 "C2: the SKILL.md verify line, verifier true → rc 0"
+HOME="$VH" bash -c "$cmd" >/dev/null 2>&1
+ok "$(cat "$R/.claude/integration/$SLUG.rc" 2>/dev/null)" 0 "C2: prepare's verify command, verifier true → rc 0"
 ok "$(python3 "$LI" push --repo "$R" --slug "$SLUG" --head "$M" >/dev/null 2>&1; echo $?)" 0 "C2: push exits 0"
 ok "$(git --git-dir "$MT_SRV" rev-parse "refs/heads/$BR")" "$M" "C2: origin's branch is M"
 python3 "$RR" log-integration --tasks "$SLUG" --tasks-dir "$V" --started "$(python3 "$LI" stamp)" --anchor "$H0" --head "$M" --base "$B" >/dev/null
@@ -903,14 +825,13 @@ rec "$(erow "$(p1args proj-d 3)" "$(judge_changes proj-d 2)")"
 NX=$(nxt proj-a)
 ok "$(j "$NX" 'd["slotsInUse"] == d["ceiling"]')|$(j "$(inp proj-d --max-review-rounds 3)" 'd["autoRevise"]')" "true|true" "C14: D rejected while slotsInUse == ceiling: auto-revisable, so it must wait (the contract's slots rule)"
 
-# ======== C15: the verify line under bash and zsh -f =====================================================
+# ======== C15: the verify command under bash and zsh -f ==================================================
 fx c15
 cmd=$(verify_line "$WT" "$SLUG" 'test -f t.txt && test -f .boot' 'test -d . && touch .boot')
-ok "$(printf '%s' "$cmd" | grep -c 'NO-VERIFY-BLOCK')" 0 "C15: SKILL.md carries the thread:integration-verify block"
 for sh in "${shells[@]}"; do
   n=$(basename "${sh%% *}")
   rm -f "$WT/.boot"
-  CLAUDE_PLUGIN_ROOT="$root" $sh -c "$cmd" >/dev/null 2>&1
+  HOME="$VH" $sh -c "$cmd" >/dev/null 2>&1
   ok "$(cat "$R/.claude/integration/$SLUG.rc" 2>/dev/null)" 0 "C15 $n: the verify line runs (a verifier with spaces and &&, a bootstrap) → rc 0"
   has "$(cat "$R/.claude/integration/$SLUG.log")" "== verifier: test -f t.txt && test -f .boot" "C15 $n: the log names the verifier"
 done
@@ -923,13 +844,13 @@ dq=$(VERIFY_FILL=dq verify_line "$WT" "$SLUG" "$SV" "$SB")
 for sh in "${shells[@]}"; do
   n=$(basename "${sh%% *}")
   rm -f "$WT/.boot2" "$WT/.v-out" "$R/.claude/integration/$SLUG.rc"
-  CLAUDE_PLUGIN_ROOT="$root" $sh -c "$cmd" >/dev/null 2>&1
+  HOME="$VH" $sh -c "$cmd" >/dev/null 2>&1
   ok "$(cat "$R/.claude/integration/$SLUG.rc" 2>/dev/null)" 0 "C15 $n: a verifier and a bootstrap with \$, \$(…), backticks, \\ and ' → rc 0"
   ok "$(cat "$WT/.v-out" 2>/dev/null)" "it's \$5 in proj-t5" "C15 $n: … expanded by bash -c in the task tree only"
   has "$(cat "$R/.claude/integration/$SLUG.log")" "== verifier: $SV" "C15 $n: … and the log names the verifier byte for byte"
   has "$(cat "$R/.claude/integration/$SLUG.log")" "== env_bootstrap: $SB" "C15 $n: … and the bootstrap"
   rm -f "$WT/.boot2" "$WT/.v-out" "$R/.claude/integration/$SLUG.rc"
-  CLAUDE_PLUGIN_ROOT="$root" $sh -c "$dq" >/dev/null 2>&1
+  HOME="$VH" $sh -c "$dq" >/dev/null 2>&1
   ok "$(r=$(cat "$R/.claude/integration/$SLUG.rc" 2>/dev/null); [ "$r" = 0 ] && echo green || echo "red")" red "C15 $n control: the old double-quoted form expands them in the lead's shell → red"
 done
 
@@ -954,8 +875,6 @@ u=$(printf %07d $$)
 # verify that waited for them could not return before they did: the bounds below (300 s for verify to return or
 # its children to start, 60 s for a killed child to vanish) are generous, never tight, and still fail a verify
 # that waits for its children, or one that leaves a child alive.
-# within <s> <cmd…>: poll <cmd> every 0.1 s until it succeeds (0) or <s> s of wall clock pass (1).
-within() { local end=$((SECONDS + $1)); shift; until "$@" 2>/dev/null; do [ "$SECONDS" -ge "$end" ] && return 1; sleep 0.1; done; }
 gone() { ! kill -0 "$1"; }
 sleepers() { pgrep -f "$1" | wc -l | tr -d ' '; }
 nosleeper() { [ "$(sleepers "$1")" = 0 ]; }
@@ -1512,18 +1431,10 @@ ok "$prc|$(j "$J" 'd["case"]')|$(j "$J" 'd["route"]')" "0|ii|verify" "C29b: mark
 # ======== C30–C40: the Inert-path skip (ADR 0045, p29-3) ==================================================
 # prepare --verifier: when main moved only in the repo's Inert paths (rollouts.toml, schema 2) and the Inert proof holds
 # on M's tree, route `skip` (push M, log, merge-task; no verifier) and a `verify-skipped` Run-record line; anything else
-# routes `verify` exactly as before, with `inert.why`. These fixtures give the clone a GitHub ssh origin served by the fake
-# ssh (land.sh --origin-slug reads `remote get-url`), HOME a rollouts.toml of their own, and the Run record its own dir
-# (these cases read it, so THREAD_TEST_EVENTS_DIR does not apply).
-cp "$root/tests/fixtures/land/fake-ssh.sh" "$tmp/bin/fake-ssh"; chmod +x "$tmp/bin/fake-ssh"
+# routes `verify` exactly as before, with `inert.why`. Their fixture, ifx (tests/lib/lead-integrate-fx.sh), gives the
+# clone a GitHub ssh origin served by the fake ssh (land.sh --origin-slug reads `remote get-url`), HOME a rollouts.toml
+# of its own, and the Run record its own dir (these cases read it, so THREAD_TEST_EVENTS_DIR does not apply).
 REAL_GIT=$(command -v git)
-ifx() {  # ifx <name> [inert_paths TOML value]: fx with the ssh origin, HOME and the record of its own
-  fx "$1"
-  export SRV="$F/srv/github.com" LOG_SSH="$F/ssh.log" GIT_SSH_COMMAND="$tmp/bin/fake-ssh" GIT_SSH_VARIANT=ssh
-  g -C "$R" remote set-url origin git@github.com:o/r.git
-  IH="$F/home"; IEV="$F/events"; mkdir -p "$IH/.config/thread"
-  if [ -n "${2-}" ]; then printf 'schema = 2\n\n[repo."o/r"]\ninert_paths = %s\n' "$2" > "$IH/.config/thread/rollouts.toml"; fi
-}
 iprep() { J=$(HOME="$IH" THREAD_EVENTS_DIR="$IEV" python3 "$LI" prepare --repo "$R" --slug "$SLUG" --default master --note "$V/$SLUG.md" --verifier "${VER:-true}" "$@" 2>"$F/prep.err"); prc=$?; }
 ikinds() { python3 -c 'import json,sys; print(json.dumps([json.loads(l)["kind"] for l in open(sys.argv[1])], separators=(",", ":")))' "$IEV/ro.jsonl" 2>/dev/null || echo '[]'; }
 iline() { python3 -c 'import json,sys; ls=[json.loads(l) for l in open(sys.argv[1])]; print(json.dumps(eval(sys.argv[2]), separators=(",", ":")))' "$IEV/ro.jsonl" "$1"; }
@@ -1578,7 +1489,7 @@ mainmv s.py docs/handoffs/s.md
 iprep
 ok "$prc|$(j "$J" 'd["case"]')|$(j "$J" 'd["route"]')|$(j "$J" 'd["inert"]["nonInert"]')" '0|ii|verify|["s.py"]' "C32: git mv s.py docs/handoffs/s.md → case (ii), verify, s.py counts at the path it left"
 
-# C33: no inert_paths re-runs: an empty list, no repo table, no file, and no --verifier at all.
+# C33: no inert_paths re-runs: an empty list, no repo table, no file, and an empty --verifier.
 ifx c33 '[]'
 main THREAD.md "close-out"
 iprep
@@ -1592,8 +1503,8 @@ g -C "$WT" reset -q --hard "$H0"; rm -f "$IH/.config/thread/rollouts.toml"
 iprep
 ok "$(j "$J" 'd["route"]')|$(j "$J" 'd["inert"]["skip"]')" "verify|false" "C33: no rollouts.toml → verify"
 g -C "$WT" reset -q --hard "$H0"
-J=$(python3 "$LI" prepare --repo "$R" --slug "$SLUG" --default master --note "$V/$SLUG.md" 2>"$F/prep.err")
-ok "$(j "$J" 'd["route"]')|$(j "$J" 'd["inert"]')" 'verify|{"skip":false,"why":"no --verifier given: the verifier runs","globs":[],"changed":[],"changedTotal":0,"nonInert":[],"readers":[]}' "C33: no --verifier → verify, inert off"
+J=$(python3 "$LI" prepare --repo "$R" --slug "$SLUG" --default master --note "$V/$SLUG.md" --verifier '' 2>"$F/prep.err")
+ok "$(j "$J" 'd["route"]')|$(j "$J" 'd["inert"]')" 'verify|{"skip":false,"why":"no --verifier given: the verifier runs","globs":[],"changed":[],"changedTotal":0,"nonInert":[],"readers":[]}' "C33: an empty --verifier → verify, inert off"
 
 # C34: the task's own diff adds a test reading THREAD.md: the proof on M's tree catches it.
 ifx c34 '["THREAD.md"]'
@@ -1847,8 +1758,8 @@ red1 "FAILED $FR/tests/test_flaky.py::test_a"
 vf --diff-base "$FB" --named-rerun "$NR"
 ok "$(rcof)|$(fj 'd["verdict"]')" "0|flake" "C51: an absolute path inside the tree is made relative and placed"
 
-# C52: the SKILL.md verify line, filled (<mainSha> and <named_rerun>; --named-rerun dropped when there is none), runs
-# under bash and zsh -f.
+# C52: prepare's verify command (its --diff-base and its --named-rerun, none when there is none) runs under bash and
+# zsh -f.
 ffx c52
 R0=${R:-}; R=$FR
 for sh in "${shells[@]}"; do
@@ -1856,12 +1767,12 @@ for sh in "${shells[@]}"; do
   for nr in "$NR" ""; do
     rm -rf "$FR/.claude/integration" "$F"/v.* "$F"/r.*; red1 'FAILED tests/test_flaky.py::test_a'
     cmd=$(MAIN_SHA="$FB" NAMED_RERUN="$nr" verify_line "$FR" "$SLUG" "bash $F/bin/v.sh")
-    CLAUDE_PLUGIN_ROOT="$root" $sh -c "$cmd" >/dev/null 2>&1
+    HOME="$VH" $sh -c "$cmd" >/dev/null 2>&1
     O="$FR/.claude/integration/$SLUG"
     if [ -n "$nr" ]; then
-      ok "$(rcof)|$(fj 'd["verdict"]')|$(cnt r)" "0|flake|1" "C52 $n: the filled verify line with named_rerun → the Flake check clears it"
+      ok "$(rcof)|$(fj 'd["verdict"]')|$(cnt r)" "0|flake|1" "C52 $n: the verify command with named_rerun → the Flake check clears it"
     else
-      ok "$(rcof)|$(fj 'd["why"]')|$(cnt r)" "1|no-named-rerun|0" "C52 $n: … with no named_rerun the line has no --named-rerun, and the red stays red"
+      ok "$(rcof)|$(fj 'd["why"]')|$(cnt r)" "1|no-named-rerun|0" "C52 $n: … with no named_rerun the command has no --named-rerun, and the red stays red"
     fi
   done
 done
@@ -2215,31 +2126,15 @@ ok "$(mq '[ls[2]["inertOnly"], ls[2]["error"][:12], ls[2]["moversTotal"]]')" '[n
 unset SRV LOG_SSH GIT_SSH_COMMAND GIT_SSH_VARIANT
 
 # ======== R1–R14: the RACE revert (lead-integrate.py revert, ADR 0046) ===========================================
-# A RACE red after the Flake check is reverted on main through a revert PR that merges only through merge-task. rvfx is
-# fx (or ifx, for the Inert cases R4b–R4e) plus M, the task's squash merge on origin's master (PR #5 MERGED as M), the
+# A RACE red after the Flake check is reverted on main through a revert PR that merges only through merge-task. rvfx
+# (tests/lib/lead-integrate-fx.sh) is fx (or ifx, for the Inert cases R4b–R4e) plus M, the task's squash merge on origin's master (PR #5 MERGED as M), the
 # rollout's RACE line and `revert started: M`, and a queued proj-t6. srv refuses a non-fast-forward push, the fake gh's
 # squash takes the PR head's tree (squash.tree head) and a PR it opened follows its branch (headRefOid.live).
-RVH="$tmp/rv-home"; mkdir -p "$RVH"
-rvfx() {
-  if [ $# -gt 1 ]; then ifx "$1" "$2"; RVHOME="$IH"; else fx "$1"; RVHOME="$RVH"; fi
-  RVEV="$F/events"; mkdir -p "$RVEV"
-  git --git-dir "$MT_SRV" config receive.denyNonFastForwards true
-  g -C "$F/p" fetch -q origin; g -C "$F/p" checkout -q master
-  g -C "$F/p" merge -q --squash "origin/$BR" >/dev/null 2>&1; g -C "$F/p" commit -q -m "task t5 (#5)"; g -C "$F/p" push -q origin master
-  M=$(git -C "$F/p" rev-parse HEAD); B=$M
-  mkpr 5 "$H0"; echo MERGED > "$MT_STATE/pr/5/state"; echo "$M" > "$MT_STATE/pr/5/mergeCommit"
-  echo head > "$MT_STATE/squash.tree"
-  printf -- '- [[proj-t6]]\n' >> "$V/ro.md"
-  printf -- '---\ntags: [task]\nstatus: open\nrollout: "[[ro]]"\n---\n\nt6\n' > "$V/proj-t6.md"
-  printf '\n## Race log\n\n- 2026-10-02T12:00+00:00 [[%s]] RACE: PR #5 merged as %s on parent %s at head %s, not the integrated pair (head %s, base %s); origin/master holds an unverified combination; re-verify it\n- 2026-10-02T12:10+00:00 [[%s]] revert started: %s (re-verify rc 1, red after the Flake check)\n' \
-    "$SLUG" "$M" "$TB" "$H0" "$H0" "$TB" "$SLUG" "$M" >> "$V/ro.md"
-}
 rlog() { printf '%s\n' "$1" >> "$V/ro.md"; }   # one ## Race log line (the note's last section)
 subro() { python3 -c 'import sys; p, a, b = sys.argv[1:]; t = open(p).read(); open(p, "w").write(t.replace(a, b))' "$V/ro.md" "$1" "$2"; }
 rv() { : > "$MT_STATE/gh.log"; J=$(HOME="$RVHOME" THREAD_EVENTS_DIR="$RVEV" python3 "$LI" revert --repo "$R" --slug "$SLUG" --default master --merge "${RM:-$M}" --note "$V/$SLUG.md" --rollout "$V/ro.md" --gh-bin "$tmp/bin/gh" "$@" 2>"$F/rv.err"); rrc=$?; }
 srvm() { git --git-dir "$MT_SRV" rev-parse refs/heads/master; }
 srvrefs() { git --git-dir "$MT_SRV" for-each-ref --format='%(refname) %(objectname)' | tr '\n' ' '; }
-npc() { grep -c '^pr create' "$MT_STATE/gh.log"; }
 ngh() { grep -c . "$MT_STATE/gh.log"; }
 rmt() {  # rmt [head base]: merge-task on the revert PR, its pair from $J unless given; base.seq is what GitHub's ref read returns
   local h="${1:-$(j "$J" 'd["head"]')}" b="${2:-$(j "$J" 'd["base"]')}"
@@ -2461,8 +2356,8 @@ ok "$rrc|$(j "$J" '[d["restores"], d["restoresBy"]]')" "0|[false,null]" "R4d: a 
 has "$(j "$J" 'd["inert"]["why"]')" "rollout settings refused" "R4d: … inert.why names the refusal"
 rvfx r4e '["THREAD.md"]'
 main THREAD.md "close-out"
-rv
-ok "$(j "$J" '[d["restores"], d["inert"]["why"]]')" '[false,"no --verifier given: the verifier runs"]' "R4e: no --verifier → restores false, inert.why says so"
+rv --verifier ''
+ok "$(j "$J" '[d["restores"], d["inert"]["why"]]')" '[false,"no --verifier given: the verifier runs"]' "R4e: an empty --verifier → restores false, inert.why says so"
 unset SRV LOG_SSH GIT_SSH_COMMAND GIT_SSH_VARIANT
 
 # ======== C55: prepare's task-scoped failures set the task aside, exit 0 (ADR 0048, p29-7) ===================
@@ -2634,19 +2529,17 @@ prep
 ok "$prc|$([ -e "$R/.claude/integration/$SLUG.prepare.json" ] && echo kept || echo gone)" "8|gone" "C58m: an exit-8 prepare removes the old record"
 
 # ======== C59–C65: the Mac's check and GitHub's run at the same time (p54-15, ADR 0084 Decided for you 1) ==========
-# The verify route pushes the lead's merge M first and records the Mac verdict (`mac`), then runs the verify (V, the
-# SKILL.md line) and `merge-task.sh --mac` (T) side by side. Every V here is launched in the background with a verifier
+# The verify route pushes the lead's merge M first and records the Mac verdict (`mac`), then runs the verify (V,
+# prepare's verify command) and `merge-task.sh --mac` (T) side by side. Every V here is launched in the background with a verifier
 # that blocks on a go-file wherever the order matters (bounded at 60 s, a liveness bound), and every wait is a bounded
 # poll (`within`), never a stopwatch.
-MACF() { printf '%s' "$R/.claude/integration/$SLUG.mac.json"; }
 mac() { MJ=$(python3 "$LI" mac --repo "$R" --slug "$SLUG" --state "$1" --head "$2" ${3:+--why "$3"} 2>"$F/mac.err"); mrc=$?; }
-macf() { j "$(cat "$(MACF)" 2>/dev/null || echo '{}')" "$1"; }
 mtm() { : > "$MT_STATE/gh.log"; out=$(PATH="${MTPATH:-$tmp/bin}:$PATH" GIT_SSH_COMMAND=false bash "$MT" --mac "$(MACF)" "$R" "$@" 2>&1); rc=$?; }
 gover() { printf 'i=0; while [ ! -e %s ] && [ "$i" -lt 600 ]; do sleep 0.1; i=$((i+1)); done; [ -e %s ] && %s' "$F/go" "$F/go" "$1"; }
-vlaunch() {  # vlaunch <verifier>: V, the SKILL.md verify line, in the background (vp), its Run record in $F/events
+vlaunch() {  # vlaunch <verifier>: V, prepare's verify command, in the background (vp), its Run record in $F/events
   local cmd; cmd=$(MAIN_SHA="$B" verify_line "$WT" "$SLUG" "$1")
   mkdir -p "$F/home"
-  HOME="$F/home" THREAD_EVENTS_DIR="$F/events" CLAUDE_PLUGIN_ROOT="$root" bash -c "$cmd" >/dev/null 2>&1 &
+  HOME="$F/home" THREAD_EVENTS_DIR="$F/events" bash -c "$cmd" >/dev/null 2>&1 &
   vp=$!
 }
 VO() { printf '%s' "$R/.claude/integration/$SLUG"; }

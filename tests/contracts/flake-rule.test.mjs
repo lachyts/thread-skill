@@ -59,20 +59,20 @@ function check(f) {
   const bad = []
   const need = (name, ok) => { if (!ok) bad.push(name) }
   const skill = f.skill
-  const vline = (skill.match(/^# thread:integration-verify[^\n]*\n([^\n]*)\n# end thread:integration-verify/m) ?? [])[1] ?? ''
   const s45 = collapse(section(skill, /^### 4\.5\. /) ?? '')
+  const verifyP = s45.slice(s45.indexOf('**The background verify command.**'), s45.indexOf('**The Flake check**'))
   const race = s45.slice(s45.indexOf('**RACE procedure**'), s45.indexOf('5. **Completion.**'))
   const verifyRoute = s45.slice(s45.indexOf('- **`verify`** —'), s45.indexOf('- **`trouble`** —'))
   const s3 = collapse(section(skill, /^### 3\. /) ?? '')
   const s6 = collapse(section(skill, /^### 6\. /) ?? '')
   const donts = collapse(section(skill, /^## Don'ts/) ?? '')
 
-  // the verify line and the RACE command
-  need('verify-line', vline.includes("--verifier '<verifier>' --diff-base <mainSha> --named-rerun '<named_rerun>'"))
+  // the verify command (prepare's commands.verify, p70-5) and the RACE command
+  need('verify-line', verifyP.includes('`--diff-base <mainSha>`') && verifyP.includes("`--named-rerun` (the rollout's `named_rerun:`, only when it sets one)"))
   need('race-line', race.includes("--verifier '<verifier>' --diff-base '<the merge commit>^1' --named-rerun '<named_rerun>'") &&
     race.includes('no `--named-rerun` when the entry\'s `verify-timeout` printed no `namedRerun`'))
   need('verify-prose', s45.includes('**The Flake check** (`--diff-base`, ADR 0050, p29-9)') && s45.includes('so `<out>.rc` is its verdict') &&
-    s45.includes('`<out>.flake.json`') && s45.includes('and `--named-rerun \'<named_rerun>\'` when this entry\'s `verify-timeout` printed no `namedRerun`'))
+    s45.includes('`<out>.flake.json`'))
 
   // record-verify after a check that exited 0, before routing on the rc
   const RV = 'reconcile-rollout.py record-verify --rollout <rollout-note> --tasks <slug> --site'
@@ -166,12 +166,12 @@ const sch = (from, to) => {
   return { ...real, schedule: real.schedule.replace(from, to) }
 }
 
-test('control: a verify line without --diff-base fails verify-line', () => {
-  only(sk("--verifier '<verifier>' --diff-base <mainSha> --named-rerun '<named_rerun>'\n", "--verifier '<verifier>'\n"), 'verify-line', 'no diff base')
+test('control: a verify command without --diff-base fails verify-line', () => {
+  only(sk('`--verifier`, `--diff-base <mainSha>` and `--named-rerun`', '`--verifier` and `--named-rerun`'), 'verify-line', 'no diff base')
 })
 
-test('control: a double-quoted --named-rerun fails verify-line', () => {
-  only(sk("--diff-base <mainSha> --named-rerun '<named_rerun>'\n", '--diff-base <mainSha> --named-rerun "<named_rerun>"\n'), 'verify-line', 'dq named')
+test('control: a verify command without the named re-run fails verify-line', () => {
+  only(sk(" and `--named-rerun` (the rollout's `named_rerun:`, only when it sets one), each value", ', each value'), 'verify-line', 'no named re-run')
 })
 
 test('control: a RACE re-verify without its diff base fails race-line', () => {
