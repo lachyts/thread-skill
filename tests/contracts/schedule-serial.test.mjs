@@ -12,7 +12,8 @@
 //       contract helpers' section() read as before), and no product file still holds p24-1's interim stop;
 //   t3  the Serial path's steps name serial-chains.py, the serial check with `--surface` and `--checkout`, ruling (c)'s
 //       session lane, one note per chain from serial-rollout-template.md, rollout-settings.py with its one-checkout
-//       `--repo` rule, the stamps S6 never writes, the stamp it removes last, no execute handoff, S7's `stamp-start`
+//       `--repo` rule, the stamps S6 never writes, a report member's `**Read before deciding:**` line (p70-4), the
+//       stamp it removes last, no execute handoff, S7's `stamp-start`
 //       on a standalone run on the Chorus Stage and no stamp off it (P44-4, ADR 0076 d4), and body-read surfaces only
 //       for members that declare none; the completion verifier (ADR 0055):
 //       S4 stores it only for exactly one `checkouts` entry that is a git toplevel, by its `git -C <entry> rev-parse
@@ -175,7 +176,9 @@ function check(files) {
     flag('t3', 'S3 does not run unfinished-rollout.py check --shape serial --surface --checkout')
   }
   const s6 = para(serialPath, '**S6. Stamp.**')
-  need('t3', 'S6', s6, ['no `scope:`, `plan_approval:`, `rung:` or `solo:`', 'never a derived or added `surfaces:`'])
+  need('t3', 'S6', s6, ['no `scope:`, `plan_approval:`, `rung:` or `solo:`', 'never a derived or added `surfaces:`',
+    // p70-4: a report member is marked from its goal, never a path
+    '`**Read before deciding:** <the decision>`', 'judged from the goal, never from a path or a `scope:`'])
   if (!sentences(s6).some((x) => /\bremove\b/i.test(x) && x.includes('`incomplete: true`') && x.includes('last write'))) {
     flag('t3', 'S6 does not remove incomplete: true as its last write')
   }

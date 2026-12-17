@@ -403,7 +403,9 @@ signal (a repo, named MCP servers, live branch state), `add-task.md` § Launch c
      the cwd (R2's one checkout; an alias-less task's launch written as R2's **One checkout per
      task** says), `Depends on [[...]]` links and the 1–2 line goal; the runnable prompt in the
      `## Resume prompt` block when the task qualifies for launch context, else as a fenced block
-     under `## Notes`; and a closing `**Verify:**` line.
+     under `## Notes`; and a closing `**Verify:**` line, and, when its deliverable is a report Lachy reads before a
+     decision, a `**Read before deciding:** <the decision>` line just above it (p70-4: a Leg then fixes every confirmed
+     review finding of it, ADR 0065's 2026-12-17 amendment). A task R3 respecced gets that line the same way.
    - **A task taken out twice** (R2), once rewritten: `taken_out_next:` is removed in the save that writes its new
      body (or, for a split, in the save that drops it), and `taken_out` and `taken_out_of` stay, so a third take-out
      still reaches Lachy. Each piece of a split is written with the old task's `taken_out` and `taken_out_of`, no

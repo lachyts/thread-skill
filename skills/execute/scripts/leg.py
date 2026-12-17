@@ -197,7 +197,9 @@ handed, clear-halt, restarted, copies, land):
       the copy's HEAD lacks (unlanded_deps: `done on chain/<X>, not yet on <d>: it lands at [[<X>]]'s next done or
       close`, or `on <d>, not yet in <C>: run leg.py land, which brings <d> in`; legs.md § The task loop). Its error
       names one gap, a set-aside one first, and ends by its cause: `run leg.py land, then claim again` on `on <d>`, else
-      `set it aside` with its `leg.py set-aside` line, `until that work is in <C>`. Logs `claimed` or `took`.
+      `set it aside` with its `leg.py set-aside` line, `until that work is in <C>`. Prints `report`: the text of the
+      note's `**Read before deciding:** <decision>` line (report_line: a report task, p70-4), else null. Logs `claimed`
+      or `took`.
       Each --gate is compared with the note's `## Approved gates` (reconcile-rollout.py's _norm_gate): the
       unapproved ones are printed for `set-aside --kind gate`. An exact `None` (execute § 3.7's grammar, bullet,
       case and one trailing `.` aside, as the engine's parseGatedInputs reads it) is no gate, never unapproved.
@@ -238,6 +240,7 @@ handed, clear-halt, restarted, copies, land):
       commits in `<primary base>..HEAD --not refs/heads/chain/<rollout>`, so a hand merge of the chain is never stray,
       minus each `🔀 land: merge chain/<X> into <d>` merge's chain side, its `<first parent>..<second parent>`
       (chain_landed), so a retire task's commit in a retired chain's copy that `land --retire` put on d is never stray).
+      `report` is claim's (a report task's `**Read before deciding:**` text, else null).
   smoke --task <t> --result pass|fail|not-run [--why <text>]
       Logs `smoke: [[t]] pass|fail|not run[: <why>]` for a chain task (one on begin's smoke list).
   file-fix --target <t> --cause own|chain|outside|drift [--culprit <L>] --evidence <line> [--excerpt <text>]
@@ -264,7 +267,16 @@ handed, clear-halt, restarted, copies, land):
       trailered commits, that checkout is the cwd's (in a copy chain the copy holding the cwd) and a --review doc
       whose front matter has `repo:` that toplevel, `mode: code`, `effort:` xhigh or max, `status: consumed`, and a
       `head:` that descends from the leg_base sha, is an ancestor of HEAD and holds a trailered commit, and no finding
-      left `Blocking, open` in its `## Disposition` (`a blocking finding is still open (#<n>)`). The rollout note's
+      left `Blocking, open` in its `## Disposition` (`a blocking finding is still open (#<n>)`). A report task (its note
+      has a `**Read before deciding:**` line, report_line; p70-4, ADR 0065's 2026-12-17 amendment) is read by
+      report_fit instead: its round 1 is the one such doc whose `round:` is absent or 1 and whose `base:` is absent or
+      resolves to the leg_base sha, so a fixes check is never read as round 1 and the --review docs' order does not
+      matter (two such docs refuse), and it must have a `## Disposition`; each finding it lists under `Blocking, fixed`, `Filed` or `Recurring` (its confirmed ones) needs a
+      Task: commit of t's that round 1's head does not hold whose `Fixes-finding:` names it (`confirmed finding(s) #1,
+      #2 of <doc> have no fix`), and, when there is one, a second such doc, its fixes check: `round: 2`, a `base:` that
+      resolves to round 1's head (`needs its fixes check`), and a head that holds a fix of each (`holds no fix of #<n>`);
+      each refusal is exit 1, nothing written. The check's own `Filed`, `Recurring` and `Reversal` ids are its
+      `checkFiled`. The rollout note's
       `security_checks:` is read through security_on: a value neither true nor false (nor absent or empty) is exit 1,
       `security_checks: must be true or false, got '<v>': fix the note`, nothing written, whatever scan the note
       records. With it true, each security_tops entry (below) needs `security`'s latest `leg_scan` record to be `clean`
@@ -278,7 +290,9 @@ handed, clear-halt, restarted, copies, land):
       no `leg_base` entry. A serial chain's completion verify anchors its HEAD guard on it. It then stamps
       `leg_claims: ["repo:<primary>//<path>", …]` after it (ADR 0067 d4's actual claims: change's paths on the primary's
       paths, bookkeeping aside, a quoted inline list read_list reads back; a path holding `"` or ` #` claims
-      `repo:<primary>`), which land checks and hold_of reads. Logs `done`.
+      `repo:<primary>`), which land checks and hold_of reads. Logs `done`. Prints {verb, rollout, leg, task, verify,
+      reviewed, codeWriting, report, fixesCheck, checkFiled, dryRun}: `report` claim's, `fixesCheck` the check's doc
+      (null when none was due) and `checkFiled` its filed ids ([] for a task that is no report).
   set-aside --task <t> (--reason <text> | --scan-ask) [--kind block|gate] [--status blocked|review-blocked|plan-blocked]
             [--revert] [--gate <gate>]... [--waits-on <task>]... [--nothing-stands]
       --reason and --scan-ask are one required, exclusive choice; --scan-ask without --revert, or with --kind gate, is
@@ -707,7 +721,7 @@ by position:
   - <stamp> Leg <N> filed [[f]] (verifies [[t]]; cause own|chain [[L]]|outside|drift)
   - <stamp> Leg <N> claimed [[t]]
   - <stamp> Leg <N> took [[t]] (inherited from Leg <K>)
-  - <stamp> Leg <N> done [[t]] (verify pass|none[; reviewed <doc>])
+  - <stamp> Leg <N> done [[t]] (verify pass|none[; reviewed <doc>[, <doc>]][; fixes check filed #<n>[, #<m>]])
   - <stamp> Leg <N> set aside [[t]] (<status>): <reason>[; waits on [[f]], [[g]]] (the tail only on a named wait's
     `(open)` line: set-aside --waits-on, ADR 0090 d1; wait-on writes the same line under the highest, closed Leg, p71-4)
   - <stamp> Leg <N> reverted <sha> in <top>
@@ -1009,6 +1023,8 @@ REVIEWS = "docs/reviews/"
 SET_ASIDE = {"blocked", "review-blocked", "plan-blocked", "gate-pending"}
 LAUNCH_RE = re.compile(r"^`([^`]+)`\s+from\s+`([^`]+)`$")
 VERIFY_RE = re.compile(r"^\s*\*\*Verify:\*\*.*$", re.M)
+# A report task (p70-4, ADR 0065's 2026-12-17 amendment): its note says what Lachy decides after reading it.
+REPORT_RE = re.compile(r"^\s*\*\*Read before deciding:\*\*[ \t]*(\S.*)$", re.M)
 LOG_RE = re.compile(r"^- (?P<stamp>\S+) Leg (?P<n>\d+) (?P<rest>.*)$")
 CLEARED_RE = re.compile(r"^- (?P<stamp>\S+) halt cleared: (?P<reason>.*)$")
 RESTART_RE = re.compile(r"^- (\S+) restart: Leg (\d+) (pending \(session (\S+)\)|started (\S+)|manual \((.*)\)|listed)$")
@@ -1559,6 +1575,13 @@ def leg_base(note):
 
 def verify_line(note):
     m = VERIFY_RE.findall(note._body) if note is not None else []
+    return m[-1].strip() if m else None
+
+
+def report_line(note):
+    """The text of a report task's last `**Read before deciding:** <decision>` line (p70-4), else None: the task's
+    writer marks it (schedule S6, orient's reshuffle R5); a Leg never guesses it from a path or a `scope:`."""
+    m = REPORT_RE.findall(note._body) if note is not None else []
     return m[-1].strip() if m else None
 
 
@@ -2831,7 +2854,7 @@ def cmd_claim(ctx, a):
             save(ctx, chain.note)
         out = {"verb": "claim", "rollout": ctx.slug, "leg": n, "task": row.slug, "inherit": bool(a.inherit),
                "fix": bool(plan.get("fix")), "leg_base": [f"{t}@{s}" for t, s in leg_base(note)] if bases is None else bases,
-               "verify": verify_line(note), "unapproved": unapproved, "dryRun": ctx.dry}
+               "verify": verify_line(note), "report": report_line(note), "unapproved": unapproved, "dryRun": ctx.dry}
         primary = pbases if bases is not None else (
             [f"{t}@{s}" for t, s in rr._leg_tops(note, "leg_primary_base")] if note.get("leg_primary_base") is not None
             else None)
@@ -3052,7 +3075,7 @@ def cmd_change(ctx, a):
              f"{copy}: done refuses it; set-aside --revert reverts it there"
              for top, copy, mine in stray_of(ctx, r.note, r.slug, copies_read(chain)[0]) for sha, subj, _p in mine]
     return {"verb": "change", "rollout": ctx.slug, "task": r.slug, "tops": tops,
-            "codeWriting": any(t["commits"] for t in tops), "stray": stray}
+            "codeWriting": any(t["commits"] for t in tops), "report": report_line(r.note), "stray": stray}
 
 
 def cmd_smoke(ctx, a):
@@ -3839,6 +3862,109 @@ def review_fits(doc, t):
     return None
 
 
+# A report task's confirmed findings (p70-4): the Disposition labels of the findings its round 1 confirmed and its Leg
+# fixes. `Blocking, open` is refused by review_fits; `Unconfirmed` and `Rejected` are not confirmed; `Reversal` would
+# undo an earlier fix that stands, so it is filed as before.
+REPORT_CONFIRMED = ("blocking, fixed", "filed", "recurring")
+# What a report's fixes check confirmed and the Leg files, named in done's line.
+CHECK_FILED = ("filed", "recurring", "reversal")
+
+
+def fixes_named(top, sha):
+    """The `#<id>`s a commit's `Fixes-finding:` lines name (any case), as land.sh's budget_fixed reads that trailer."""
+    body = git_out(top, "log", "-1", "--format=%B", sha) or ""
+    return [i for line in re.findall(r"^fixes-finding:[ \t]*(.*)$", body, re.M | re.I)
+            for i in re.findall(r"#[A-Za-z0-9]+", line)]
+
+
+def _dedup(ids):
+    out = []
+    for i in ids:
+        if i not in out:
+            out.append(i)
+    return out
+
+
+def report_fit(docs, t, slug):
+    """A report task's review (p70-4, legs.md § Review): its round 1 and, when that confirmed a finding, its fixes check.
+    (None, whys) when no doc is its round 1 (done's usual refusal); else ([round 1, check?], the check's filed ids), or
+    Refuse (exit 1):
+      round 1 is the one doc review_fits takes whose `round:` is absent or 1 and whose `base:` is absent or resolves to
+      t's leg_base (round 1's ask is `from base <leg_base sha40>`), so a fixes check, whose base is round 1's head, is
+      never read as round 1 whatever its `round:` says, and the docs' order does not matter (two such docs refuse);
+      it must have a `## Disposition`;
+      its confirmed findings are the ids under REPORT_CONFIRMED's labels; with none, round 1 alone is the review;
+      each needs a fix: a Task: commit of t's (change's commits) that round 1's head does not hold, whose
+      `Fixes-finding:` names it;
+      the check is the first other doc review_fits takes with `round: 2` and a `base:` that resolves to round 1's head;
+      each confirmed finding needs a fix commit the check's head holds, so only fixes in (round 1's head, the check's
+      head] count."""
+    top, whys, r1s = t["top"], [], []
+    lbase = git_out(top, "rev-parse", "--verify", f"{t['base']}^{{commit}}")
+    for doc in docs:
+        why = review_fits(doc, t)
+        if why is None:
+            fm = front_matter(doc) or {}
+            if fm.get("round", "") not in ("", "1"):
+                why = f"{doc}: round: {fm.get('round')!r}, not 1"
+            elif fm.get("base") and git_out(top, "rev-parse", "--verify", f"{fm['base']}^{{commit}}") != lbase:
+                why = f"{doc}: base: {fm.get('base')!r} is not leg_base {lbase[:12]}, so it is no round 1"
+        if why is not None:
+            whys.append(why)
+        elif doc not in r1s:
+            r1s.append(doc)
+    if not r1s:
+        return None, whys
+    tell = f"[[{slug}]] is a report (Read before deciding)"
+    if len(r1s) > 1:
+        raise Refuse(1, f"{tell}: {', '.join(r1s)} are each its round 1 (round: absent or 1, base: leg_base or absent): "
+                        "pass its one round 1 (legs.md § Review)")
+    r1 = r1s[0]
+    if not has_disposition(r1):
+        raise Refuse(1, f"{tell}: its round-1 review {r1} has no ## Disposition, so its confirmed findings cannot be "
+                        "read (legs.md § Review)")
+    disp = disposition_ids(r1)
+    confirmed = _dedup([i for label, ids in disp.items() if label in REPORT_CONFIRMED for i in ids])
+    if not confirmed:
+        return [r1], []
+    r1head = git_out(top, "rev-parse", "--verify", f"{front_matter(r1).get('head', '')}^{{commit}}")
+    fixes = {}
+    for c in t["commits"]:
+        if not is_ancestor(top, c["sha"], r1head):
+            for i in fixes_named(top, c["sha"]):
+                fixes.setdefault(i, []).append(c["sha"])
+    missing = [i for i in confirmed if i not in fixes]
+    if missing:
+        raise Refuse(1, f"{tell}: confirmed finding(s) {', '.join(missing)} of {r1} have no fix (a Task: commit after "
+                        f"{r1head[:12]} with Fixes-finding: #<n>; legs.md § Review)")
+    whys, check = [], None
+    for doc in docs:
+        if doc == r1:
+            continue
+        why = review_fits(doc, t)
+        if why is None:
+            fm = front_matter(doc)
+            base = git_out(top, "rev-parse", "--verify", f"{fm.get('base', '')}^{{commit}}") if fm.get("base") else None
+            if fm.get("round") != "2":
+                why = f"{doc}: round: {fm.get('round')!r}, not 2"
+            elif base != r1head:
+                why = f"{doc}: base: {fm.get('base')!r} is not round 1's head {r1head[:12]}"
+        if why is None:
+            check = doc
+            break
+        whys.append(why)
+    if check is None:
+        raise Refuse(1, f"{tell} needs its fixes check: a consumed xhigh code review, round: 2, base: {r1head}, whose "
+                        "head holds the fixes (legs.md § Review)" + (": " + "; ".join(whys) if whys else ""))
+    chead = git_out(top, "rev-parse", "--verify", f"{front_matter(check).get('head', '')}^{{commit}}")
+    unheld = [i for i in confirmed if not any(is_ancestor(top, sha, chead) for sha in fixes[i])]
+    if unheld:
+        raise Refuse(1, f"{tell}: its fixes check {check}'s head {chead[:12]} holds no fix of {', '.join(unheld)} "
+                        f"(legs.md § Review)")
+    cdisp = disposition_ids(check)
+    return [r1, check], _dedup([i for label, ids in cdisp.items() if label in CHECK_FILED for i in ids])
+
+
 def cmd_done(ctx, a):
     with Lock(ctx):
         chain = Chain(ctx)
@@ -3858,10 +3984,22 @@ def cmd_done(ctx, a):
         code = [t for t in tops if t["commits"]]
         cwd_top = toplevel(os.path.realpath(os.path.expanduser(a.cwd or os.getcwd())))
         reviewed = []
+        report = report_line(r.note)
+        fixes_check, check_filed = None, []
         for t in code:
             if t["top"] != cwd_top:
                 raise Refuse(1, f"[[{r.slug}]] changed {t['top']}, not this Leg's checkout {cwd_top}: set it aside "
                                 f"with --revert (work it from a Leg launched in {t['top']})")
+            if report:
+                # p70-4: a report task's round 1 and, when it confirmed a finding, its fixes check (report_fit).
+                docs, more = report_fit([os.path.realpath(os.path.expanduser(d)) for d in a.review], t, r.slug)
+                if docs is None:
+                    raise Refuse(1, f"[[{r.slug}]] wrote code in {t['top']}: it needs a consumed xhigh code review of "
+                                    "its change (legs.md § Review) before done" + (": " + "; ".join(more) if more else ""))
+                reviewed += [d for d in docs if d not in reviewed]
+                fixes_check = docs[1] if len(docs) > 1 else fixes_check
+                check_filed += [i for i in more if i not in check_filed]
+                continue
             whys = []
             for doc in a.review:
                 why = review_fits(os.path.realpath(os.path.expanduser(doc)), t)
@@ -3908,12 +4046,14 @@ def cmd_done(ctx, a):
             note.set("leg_claims", "[" + ", ".join(f'"{c}"' for c in claims) + "]", after=("leg_head",))
         save(ctx, note)
         tail = f"; reviewed {', '.join(reviewed)}" if reviewed else ""
+        tail += f"; fixes check filed {', '.join(check_filed)}" if check_filed else ""
         if not ctx.dry:
             log_line(chain.note, leg_line(ctx, n, f"done [[{r.slug}]] (verify {verify}{tail})"))
             save(ctx, chain.note)
         leg_lease(ctx, leg)
         return {"verb": "done", "rollout": ctx.slug, "leg": n, "task": r.slug, "verify": verify, "reviewed": reviewed,
-                "codeWriting": bool(code), "dryRun": ctx.dry}
+                "codeWriting": bool(code), "report": report, "fixesCheck": fixes_check, "checkFiled": check_filed,
+                "dryRun": ctx.dry}
 
 
 # ---- set-aside ------------------------------------------------------------------------------------------------------
@@ -5371,11 +5511,11 @@ def review_base(top, m, tip):
     return base, sorted(tree_diff(m["merge"], top, tip, base))
 
 
-def open_blockers(path):
-    """The finding numbers a review doc's `## Disposition` lists under `Blocking, open:`, read as fresh-review's
-    review-round.py reads that section: fenced lines and indented sub-bullets skipped, a wrapped bullet joined, and
-    text in parentheses never counted."""
-    fence, on, bullets, cur = None, False, [], None
+def _disposition(path):
+    """(found, bullets): whether a review doc has a `## Disposition` heading outside a fence, and that section's
+    bullets, read as fresh-review's review-round.py reads it: fenced lines and indented sub-bullets skipped, a wrapped
+    bullet joined."""
+    fence, on, found, bullets, cur = None, False, False, [], None
     for ln in Path(path).read_text().split("\n"):
         m = re.match(r" {0,3}(`{3,}|~{3,})", ln)
         if m and (fence is None or ln.strip().startswith(fence)):
@@ -5385,6 +5525,7 @@ def open_blockers(path):
             if on:
                 break
             on = ln.startswith("## Disposition")
+            found = found or on
         elif fence is None and on and ln.startswith("- "):
             cur = [ln[2:]]
             bullets.append(cur)
@@ -5392,15 +5533,32 @@ def open_blockers(path):
             cur.append(ln.strip())
         else:
             cur = None
-    out = []
-    for b in bullets:
+    return found, bullets
+
+
+def has_disposition(path):
+    """Whether a review doc has a `## Disposition` heading outside a fence."""
+    return _disposition(path)[0]
+
+
+def disposition_ids(path):
+    """{label: [finding numbers]} of a review doc's `## Disposition` (_disposition's bullets), in the order each label
+    first appears: the label lower-cased, its `*`/`_` dropped and its spaces folded (`blocking, open`, `filed`), text
+    in parentheses never counted, a label listed twice holding both bullets' numbers."""
+    out = {}
+    for b in _disposition(path)[1]:
         text, was = " ".join(b), None
         while text != was:   # nested spans, innermost first
             was, text = text, re.sub(r"\([^()]*\)", " ", text)
         label, _sep, rest = text.partition(":")
-        if " ".join(re.sub(r"[*_]", "", label).split()).lower() == "blocking, open":
-            out += re.findall(r"(?<![\w/.-])#[A-Z]?\d+(?!\w)", rest)
+        out.setdefault(" ".join(re.sub(r"[*_]", "", label).split()).lower(), []).extend(
+            re.findall(r"(?<![\w/.-])#[A-Z]?\d+(?!\w)", rest))
     return out
+
+
+def open_blockers(path):
+    """The finding numbers a review doc's `## Disposition` lists under `Blocking, open:` (disposition_ids)."""
+    return disposition_ids(path).get("blocking, open", [])
 
 
 def land_review_fits(doc, C, m, tip):
