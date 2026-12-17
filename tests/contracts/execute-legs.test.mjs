@@ -8,7 +8,9 @@
 //   e3  the review: the verbatim fresh-review ask (a session range, never a `...` range), § Session range and never §
 //       Ranged scope, the resume point, no review-ledger.py and one round, the checker's verdicts taken and never the
 //       Leg's own (ADR 0065), each kept reproduction committed with its fix or removed, a set-aside on
-//       non-convergence, done --review;
+//       non-convergence, done --review; a report task (p70-4, ADR 0065's 2026-12-17 amendment): its `**Read before
+//       deciding:**` line, every confirmed finding fixed with `Fixes-finding: #<n>`, the verbatim fixes-check ask (round
+//       2), no third round;
 //   e4  set-aside: --revert, the halt and clear-halt, gates before any write, the standing approval, the chain goes on;
 //   e5  fix tasks: `verifies:` on every fix, `fixes:` names the culprit (own: the task; chain: the later chain task;
 //       outside and drift: none), the task stays done, its dependants held through `verifies:`; every cause is anchored
@@ -109,6 +111,10 @@ const entry = (text, name) => C(slice(text, new RegExp(`^- \\*\\*${name}\\*\\* �
 
 const ASK = 'args `code xhigh session range on <top> from base <leg_base sha40>, paths set by hand at the resume point: ' +
   '<p1> <p2> …; Leg review (skills/execute/legs.md § Review): one round, no review-ledger.py, no fix re-dispatch`'
+// A report task's fixes-only check (p70-4): its round 2 ask.
+const REPORT_ASK = 'args `code xhigh session range on <top> from base <round-1 head sha40>, paths set by hand at the resume ' +
+  'point: <p1> <p2> …; Leg fixes check (skills/execute/legs.md § Review): round 2, the fixes of round 1\'s confirmed ' +
+  'findings only, no review-ledger.py, no fix re-dispatch`'
 // A hand-resolved land's round (p36-19): the ask, then what each harness's engine and checker get.
 const LAND_REVIEW = [
   'args `code xhigh session range on <copy> from base <base>, two dots, paths set by hand at the resume point: ' +
@@ -218,6 +224,10 @@ function check(f, product = tree) {
     'until its reproduction passes', 'committed with its fix in a new `Task:` commit, or removed before `leg.py set-aside` runs',
     'never fixed in the Leg', 'its checker lost twice',
     'A review that does not converge sets the task aside', 'leg.py done --task <t> --verify pass --review <abs doc>'])
+  need('e3', 'legs.md § Review (a report task, p70-4)', loop, ['a `**Read before deciding:** <the decision>` line',
+    'a Leg never guesses it from a path', '`Blocking, fixed`, `Filed` and `Recurring`, is fixed in the Leg, blocking or not',
+    '`Fixes-finding: #<n>`', REPORT_ASK, '`round: 2` and `base: <round-1 head sha40>`', 'There is no third round',
+    '`--review <round 1> --review <fixes check>`'])
   for (const bad of ['judges each finding itself', 'annotates it as deliberate'])
     if (C(loop).includes(bad)) flag('e3', `legs.md § Review still has the Leg grade: ${bad}`)
   const ask = C(loop).match(/args `(code xhigh[^`]*)`/)?.[1] ?? ''
@@ -480,6 +490,10 @@ test('control: a review that runs the ledger fails e3', () => {
 })
 test('control: a Leg that judges findings itself fails e3', () => {
   only('legs', "the Leg takes the checker's verdicts and judges none itself (ADR 0065)", 'the Leg judges each finding itself', ['e3'], 'grades')
+})
+test('control: a report task with a third round, or no fixes-only check, fails e3 (p70-4)', () => {
+  for (const [from, to] of [['There is no third round', 'A third round follows'],
+    ['round 2, the fixes of round 1\'s confirmed findings only', 'round 2, the whole change']]) only('legs', from, to, ['e3'], to)
 })
 test('control: a gate that stops the chain fails e4', () => {
   only('legs', 'A gate never stops the chain', 'A gate stops the chain', ['e4'], 'gate')

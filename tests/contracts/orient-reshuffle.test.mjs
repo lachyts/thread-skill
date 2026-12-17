@@ -18,6 +18,7 @@ test('the reshape step carries no inline task template and defers to the writer 
   assert.equal(templated.length, 0, 'a fenced block in reshuffle.md spells out task frontmatter')
   assertHas(R(5), 'R5', ['add-task.md', 'Step 4', 'Launch context', 'add-phase.md', 'add-project.md',
     'phase: N', 'touches:', 'work_depth:', 'Phase N · Task M', '**Verify:**', 'Resume prompt',
+    '`**Read before deciding:** <the decision>`',
     /Don't set `rollout:` or `scope:`/])
   assertHas(donts, "reshuffle Don'ts", ['add-task.md', 'add-phase.md', 'add-project.md'])
 })

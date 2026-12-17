@@ -1730,7 +1730,12 @@ standalone run, § 3.6's ask-ahead writes (step 7's
 its `## Approved gates` bullets are already there, written by S4 at once), on every run that put § 1.5's round (S3.5),
 standalone or under orient § 7, step 7's month-line record (each `record[]` member's stamp and `- Month line:` bullet,
 on his yes), and its `## Left out at schedule` section, when S2.5, S3.7 or S4 wrote one, on this run or an earlier one, is removed; its
-`## Hands-on steps done` bullets stay, the record of his Done (p67-2). Nothing else is
+`## Hands-on steps done` bullets stay, the record of his Done (p67-2). A member whose goal (its Goal, Why or Done
+when) is a report Lachy reads before a decision, and whose note has no `**Read before deciding:**` line, gets one at the
+end of `## Notes`, `**Read before deciding:** <the decision>`, naming the decision he makes after reading it (a
+`[[task]]` link when the note names one): judged from the goal, never from a path or a `scope:`, and a member that
+already has the line keeps it (p70-4, ADR 0065's 2026-12-17 amendment: its Leg fixes every confirmed review finding
+and checks the fixes before it is done). Nothing else is
 stamped: no `scope:`, `plan_approval:`, `rung:` or `solo:`, and never a derived or added `surfaces:`. Then run step
 7's cross-project waits over every live rollout note, `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/waits-on.py write` (each note written has
 its lines in S7's summary, a non-zero exit a `WARN:` there, never a stop): once, or, when S3.5 left tasks out as
@@ -1845,6 +1850,7 @@ Then the fresh session the handoff started (or, by hand, a session started in th
   same line. Once his Done at orient writes its `## Hands-on steps done` bullet, a second run holds nothing, and
   orient § 6's **Freed by his Done** schedules it with no second ask about the step.
 - A leave-out that leaves a chain with one `checkouts` entry that is a git toplevel gives its note that checkout's quoted `completion_verifier:` and `release:`, read again from the re-run's JSON.
+- A member whose Goal is a report Lachy reads before he picks a beat source, with no `**Read before deciding:**` line, gets `**Read before deciding:** which beat source he picks ([[<that task>]])` at the end of its `## Notes` at S6; a member that already has one keeps it unchanged, and a member whose goal is code gets none (p70-4).
 - A standalone run on the Chorus Stage ends S7 with each note stamped `start: unattended` below `status:` (`stamp-start`) and its undo line, and `unfinished-rollout.py waiting` lists the chain; off the Stage, and under orient, orient-all or the Backlog orient, no note is stamped and S7 prints Leg 1's paste line (ADR 0076 d4, P44-4).
 
 ### Merge regression (step 4.5)
