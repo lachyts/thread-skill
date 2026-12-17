@@ -8,8 +8,11 @@ never force-pushes.
 
 Subcommands:
 
-  prepare --repo R --slug S --default D --note N [--tasks-dir T] [--verifier CMD [--bootstrap CMD]]
-      Decide how one approved task integrates. Refuses (exit 1, nothing fetched or merged) a note with no
+  prepare --repo R --slug S --note N [--default D] [--tasks-dir T] [--verifier CMD] [--bootstrap CMD]
+      Decide how one approved task integrates, and print each next command whole (`commands`, below), so the lead types
+      no flag (p70-5, ADR 0085 d7's amendment). --default, --verifier and --bootstrap are an older snapshot's lead's: with
+      none, prepare reads them itself (the verify values and the default branch, below). Refuses (exit 1, nothing
+      fetched or merged) a note with no
       `integrating:`: every route into execute § 4.5 step 3 runs mark-integrating first, so a skipped stamp
       stops here (p26-1). Then the holder check (p54-15): while an earlier verify or merge-task --mac of the slug still
       runs (_live_holders: with <stem> = <repo>/.claude/integration/<slug>, <stem>.pid names a live pid whose
@@ -17,8 +20,16 @@ Subcommands:
       merge-task.sh with `--mac <stem>.mac.json`, each a whole argument; a dead pid, one reused by any other command
       (another task's or another repo's verify or merge-task included), a missing or unparsable file is no holder),
       route `wait` with `an earlier verify (pid P) / merge-task (pid Q) of [[S]] still runs: wait for its
-      notification`: nothing fetched, merged or written, the prepare record kept. In order: fetch origin with --prune (retried once; failing
-      twice is exit 8); H = origin/<branch> (absent: route `set-aside`, reason `origin/<branch> does not
+      notification`: nothing fetched, merged or written, the prepare record kept. The verify values (p70-5), read once the
+      old record is gone and before any fetch (_verify_values): with no --verifier, the rollout note the task's `rollout:`
+      names beside N gives the verifier and env_bootstrap (reconcile's command reader; an explicit --bootstrap wins), its
+      verify_timeout (and so the slot wait, max(60, 7200 - 600 - it)) and its named_rerun:, and each refusal is exit 2
+      (`no rollout note for [[S]] …`, `[[<rollout>]]: <the reader's words>`, `[[<rollout>]] has no verifier: (execute
+      § 3)`, each ending `; nothing fetched or merged`, no record left); an explicit --verifier is used as given and the
+      rest read best-effort (a refusal leaves commands.verify null and commands.verifyWhy its reason). In order: fetch
+      origin with --prune (retried once; failing twice is exit 8); with no --default, origin's default branch through
+      default-branch.sh (_origin_default: an origin that does not answer is exit 8, a broken install exit 2), so every
+      record from here on names it; H = origin/<branch> (absent: route `set-aside`, reason `origin/<branch> does not
       exist — the PR branch is gone`); the anchor A = the engine's ANCHOR_RECIPE (pinned copy) with
       WT=<repo> (a `stale-ref X` is deleted with `update-ref -d <ref> X`, guarded by X, and the recipe
       re-run: `staleRefDeleted`); TB = merge-base(A, origin/<default>); the record = the note's
@@ -40,7 +51,7 @@ Subcommands:
       so main's TB..base was never judged) and `trouble` ["shared-file"] when there is one, else []. Case (iii)'s Inert
       check is off (`inert.why` `case (iii): the lead merge was never verified green, so no green run stands`). The
       Inert-path skip (ADR 0045, p29-3): with
-      --verifier given and no shared file, one inert check runs there, all of it inside one `try/except
+      a verifier (--verifier, or the rollout note's) and no shared file, one inert check runs there, all of it inside one `try/except
       Exception`: the lazy load of skills/_shared/scripts/inert-paths.py (never at module top, so a broken
       inert-paths.py cannot break push, undo or verify), the repo's `inert_paths` (rollout-settings.py resolve()),
       the path test on TB..B (record.base..B in case ii) and, only when every changed path is inert prose, the
@@ -52,14 +63,33 @@ Subcommands:
       stderr WARN line and no traceback, and an `inert-proof-failed` line with `error` and `readers: []`
       (best-effort, through reconcile-rollout.py's _event, which never raises). `inert` is always printed:
       {skip, why, globs, changed (at most 200), changedTotal, nonInert (at most 20), readers (at most 20)}; with
-      no --verifier, no repo table, an empty list or a refused rollouts.toml (a land.sh timeout included) it gives
-      no skip and a `why`. Always prints default (--default, which `call` reads from the record), branch, worktreePath,
-      prHead, anchor, taskBase, mainSha, case, route, trouble, reason, landed (one {prUrl, title,
+      an empty --verifier (`no --verifier given: the verifier runs`), no repo table, an empty list or a refused rollouts.toml (a land.sh timeout included) it gives
+      no skip and a `why`. Always prints default (--default or origin's, which `call` reads from the record), branch,
+      worktreePath, startedAt (a stamp taken at entry: log-integration's --started), prHead, anchor, taskBase, mainSha,
+      case, route, trouble, reason, commands (below), landed (one {prUrl, title,
       files, taskPath} per first-parent commit in TB..B whose subject ends ` (#N)` or starts
       `Merge pull request #N `), unlisted (one {sha, subject, files} per other first-parent commit in
       TB..B: pushed without a PR, skipped from landed, which it never empties) and note ("" or why: when
       origin is not a github.com remote and the task's pr: is not a PR URL, landed is [] and that reason
       comes first, then `<n> commit(s) in <TB>..<B> name no PR …` naming each unlisted commit).
+      commands (_commands, p70-5): each next command of the route whole, every value shell-quoted (shlex) and every path
+      absolute (this script, reconcile-rollout.py and merge-task.sh beside it, R as given, N absolute), which the lead
+      runs as printed and never rebuilds: {logIntegration, verify, verifyWhy, mac: {pending, green, red, stopped,
+      stoppedPushRefused, stoppedNoslot, stoppedBaseMoved}, push, undo, call: {trouble, red, pushRefused, sharedGreen},
+      mergeTask}, each null where the route has none. logIntegration is `python3 <reconcile-rollout.py> log-integration
+      --tasks S --tasks-dir <N's dir> --started <startedAt> --anchor <anchor> --head H --base X`, (H, X) = (prHead,
+      taskBase) on merge (i) and (M, mainSha) on verify and skip; null on merge (ii). verify (the verify route only, case
+      (iii) included) is _verify_command: `python3 <this> verify --tree <worktreePath> --out <R>/.claude/integration/S
+      --timeout <verify_timeout> --slot-wait <slot wait> --rollout <the rollout note> --slug S [--bootstrap B] --verifier V
+      --diff-base <mainSha> [--named-rerun <named_rerun>]` (no --slots: verify reads verify_slots itself, p34-1);
+      verifyWhy is '' unless verify is null there. mac.* (verify) is `mac --repo R --slug S --head M --state <s>`, the
+      three stopped ones with `--why push-refused|noslot|base-moved`; push (verify, skip) `push --repo R --slug S --head M`;
+      undo (verify, skip) `undo --repo R --slug S --merge M --to <prHead>`, null when M is prHead; call.trouble (trouble),
+      call.red, call.pushRefused and, with a shared file only, call.sharedGreen (verify), call.pushRefused (skip), each
+      `call --repo R --slug S --note N` with its --after; mergeTask `<merge-task.sh> R <pr> <head> <base>`: merge (i)
+      (prHead, taskBase), merge (ii) (prHead, record.base), skip (M, mainSha), and verify with no shared file `--mac
+      <R>/.claude/integration/S.mac.json` (M, mainSha), null with one; <pr> the note's pr: as a PR URL where one builds.
+      The wait and set-aside routes carry every command null.
       Exit 2 is usage, the Engine snapshot guard, or the environment (git, the repo, origin/<default>, the task note:
       execute's Lane hold). A failure that threatens only this task (ADR 0048, p29-7: ANCHOR_RECIPE gave no anchor, a
       merge in progress its tree cannot abort, tracked changes it cannot stash, a stale anchor ref it cannot delete or
@@ -69,14 +99,16 @@ Subcommands:
       exit 0, so a prepare that ends on exit 2 or 8 leaves no record; a failed write is one stderr WARN and never
       changes the verdict (`call` then finds no record: its exit 2).
 
-  mac --repo R --slug S --head SHA --state pending|green|red|stopped [--why TEXT]
+  mac --repo R --slug S --head SHA --state pending|green|red|stopped [--why TEXT]     (prepare prints each as commands.mac)
       The Mac verdict (p54-15, ADR 0084 Decided for you 1): the lead's verdict on its Integration verify of one lead
       merge M, which merge-task.sh --mac waits on before it merges that pair. <repo>/.claude/integration/<slug>.mac.json
       = {v: 1, slug, head, base, state, why, at}, written by tmp + rename. `pending` reads prepare's record (route
       verify, mergeCommit == --head), so base is its mainSha and the lead types no base; a fresh pending replaces any
       file. green, red and stopped need a file whose state is pending and whose head (and slug) is --head; anything
       else exits 1 (`mac: refused: the verdict for <head> reads <state>`), so a late green never overwrites a stopped,
-      and an earlier attempt's never lands on a later head's file. Prints the verdict written. Exit 2 (`lead-integrate
+      and an earlier attempt's never lands on a later head's file. `why` is --why's one line; green or red with no --why
+      reads the verify's own <repo>/.claude/integration/<slug>.rc as `rc <value>` (`rc absent` with none, p70-5), so the
+      lead types no rc. Prints the verdict written. Exit 2 (`lead-integrate
       mac: …`): usage and the environment: no record, an unreadable one or another slug's, a route other than verify,
       mergeCommit ≠ --head, an unwritable directory.
 
@@ -333,11 +365,16 @@ Subcommands:
       (no roll-up, each falling back to itself, or --head unreadable: the caller reads as before); 1 when FILE is
       unreadable or no jobs object, or a roll-up is not proven (fail-closed); 2 on usage.
 
-  revert --repo R --slug S --default B --merge M --note N --rollout RN [--verifier CMD] [--bootstrap CMD]
+  revert --repo R --slug S --merge M --note N --rollout RN [--default B] [--verifier CMD] [--bootstrap CMD]
          [--tasks-dir T] [--gh-bin GH]
       The RACE revert (ADR 0046; execute § 4.5 *The RACE revert*): a RACE whose re-verify stayed red after the Flake
       check is reverted on main through a revert PR that merges only through merge-task. It never merges, never
-      force-pushes and never writes the vault; the lead appends its Race-log lines and runs merge-task. In order:
+      force-pushes and never writes the vault; the lead appends its Race-log lines and runs merge-task. --default,
+      --verifier and --bootstrap are an older snapshot's lead's (p70-5): with no --verifier, RN's `verifier:` and
+      `env_bootstrap:` (reconcile's command reader, an explicit --bootstrap winning) feed the Inert check, failing safe (a
+      refused one: inert.why `rollout note's verifier refused (<why>): the verifier runs`; none: `no verifier: in [[RN]]:
+      the verifier runs`; restores false either way); with no --default, origin's default branch is asked after step
+      3's fetch (_origin_default: exit 8 when origin does not answer). In order:
       1. the target guard (exit 1, before any fetch, gh call or push): N's stem is S, its `rollout:` names RN, it reads
          `review` with a `pr:` and `integrating:`, the latest merge-task `RACE: PR #<n> merged as <oid>` line naming
          [[S]] whose PR number is N's `pr:` names M (a RACE line for another PR is skipped), a `revert started: <M>`
@@ -483,7 +520,12 @@ Subcommands:
       escape for `own`; the history is `inputs`' history.
 
   stamp
-      Now, in reconcile's `_stamp` form (log-integration's --started; `call` stamps the integrate call's startedAt).
+      Now, in reconcile's `_stamp` form (an older snapshot's log-integration --started; prepare now prints startedAt and
+      the whole log-integration command, and `call` stamps the integrate call's startedAt).
+
+A flag a verb does not take (p70-5): main() reads the call with parse_known_args and refuses what is left over before the
+engine guard and any git call: `lead-integrate <verb>: usage: unrecognized arguments: <x>`, exit 2, followed by `; run
+instead: <the call without them>` only when reconcile-rollout.py's _run_instead finds that safe.
 
 Exit codes: 0 a verdict (or verify finished; its own exit is the rc; shards --jobs: an id reduced), 1 refused (push,
 undo, prepare without integrating:, revert's guard, mac's refused end of a verdict; shards --jobs: an unreadable FILE or a roll-up not proven), 3 no id
@@ -1009,8 +1051,15 @@ def cmd_mac(args):
         if cur.get("state") != "pending":
             raise Refused(f"the verdict for {args.head} reads {cur.get('state')}")
         base = cur.get("base") or ""
+    said = args.why
+    if said is None and args.state in ("green", "red"):
+        # The verify's own rc (p70-5), so the lead types none: <repo>/.claude/integration/<slug>.rc, `rc absent` with none.
+        try:
+            said = f"rc {(path.parent / f'{args.slug}.rc').read_text().strip() or 'absent'}"
+        except OSError:
+            said = "rc absent"
     verdict = {"v": 1, "slug": args.slug, "head": args.head, "base": base, "state": args.state,
-               "why": " ".join((args.why or "").split()), "at": rr._stamp(datetime.now())}
+               "why": " ".join((said or "").split()), "at": rr._stamp(datetime.now())}
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         _write_atomic(path, json.dumps(verdict, ensure_ascii=False) + "\n")
@@ -1031,12 +1080,14 @@ def cmd_prepare(args):
                       f"{args.slug} first (execute § 4.5 step 3); nothing fetched or merged")
     tasks_dir = Path(os.path.expanduser(args.tasks_dir)) if args.tasks_dir else _path.parent
     br, tree = branch_of(args.slug), worktree_dir(str(repo), args.slug)
-    out = {"slug": args.slug, "default": args.default, "branch": br, "worktreePath": tree, "prHead": None, "anchor": None,
-           "taskBase": None,
+    # The Integration's start (p70-5): log-integration's --started, stamped here so the lead types no stamp.
+    started = rr._stamp(datetime.now())
+    out = {"slug": args.slug, "default": args.default, "branch": br, "worktreePath": tree, "startedAt": started,
+           "prHead": None, "anchor": None, "taskBase": None,
            "mainSha": None, "case": None, "route": None, "trouble": [], "reason": "", "landed": [], "unlisted": [],
            "mergeCommit": "", "sharedFiles": [], "conflictFiles": [], "staleRefDeleted": None,
            "abortedMerge": False, "stashed": "", "record": None, "note": "",
-           "inert": _inert_off("no verify route: no verifier would run, so nothing to skip")}
+           "inert": _inert_off("no verify route: no verifier would run, so nothing to skip"), "commands": _no_commands()}
     # The holder check (p54-15): an earlier verify or merge-task of this task still running (a lost handle) routes
     # `wait`, before the record goes and before the fetch: nothing fetched, merged or written, so the waiting command's
     # own `call --after red` still finds the earlier route's record.
@@ -1054,12 +1105,16 @@ def cmd_prepare(args):
         pass
     except OSError as e:
         raise EnvError(f"could not remove the old prepare record {record}: {e}")
+    # The verify values (p70-5), before any fetch: the verifier and env_bootstrap the Inert proof reads, and the rest of
+    # the Integration verify's command, read from the rollout note now.
+    vv = _verify_values(args, _path, note)
     try:
         out = _prepare_route(args, repo, note, tasks_dir, br, tree, out)
     except TaskScoped as e:
         # A failure that threatens only this task (its anchor, its worktree, its anchor ref): set aside, exit 0, so
         # the lane runs on (ADR 0048). The environment's own failures stay exit 2, the lead's Lane hold.
         out.update(route="set-aside", reason=str(e))
+    out["commands"] = _commands(args, repo, _path, note, out, vv)
     try:
         record.parent.mkdir(parents=True, exist_ok=True)
         _write_atomic(record, json.dumps(out, ensure_ascii=False) + "\n")
@@ -1077,6 +1132,10 @@ def _prepare_route(args, repo, note, tasks_dir, br, tree, out):
             break
         if attempt == 2:
             raise Retryable(f"fetch origin failed twice: {why(p)}")
+    if args.default is None:
+        # No --default (p70-5): origin's answer, read once the fetch reached it, so every record past here names it.
+        args.default = _origin_default(repo)
+        out["default"] = args.default
     h = rev(repo, f"refs/remotes/origin/{br}")
     if not h:
         out.update(route="set-aside", reason=f"origin/{br} does not exist — the PR branch is gone")
@@ -1174,6 +1233,142 @@ def _prepare_route(args, repo, note, tasks_dir, br, tree, out):
     out.update(route="verify", mergeCommit=m, sharedFiles=shared, trouble=["shared-file"] if shared else [], inert=inert,
                reason=reason)
     return out
+
+
+# ---- the commands prepare prints (p70-5, ADR 0085 d7's amendment) ----------------------------------------------------
+
+HERE = Path(__file__).resolve()
+RR_PY = HERE.parent / "reconcile-rollout.py"
+MERGE_TASK_SH = HERE.parent / "merge-task.sh"
+# commands.mac's keys: the state, and for stopped the --why each stop carries.
+MAC_COMMANDS = (("pending", "pending", None), ("green", "green", None), ("red", "red", None), ("stopped", "stopped", None),
+                ("stoppedPushRefused", "stopped", "push-refused"), ("stoppedNoslot", "stopped", "noslot"),
+                ("stoppedBaseMoved", "stopped", "base-moved"))
+# commands.call's keys and the --after each adds (None: the trouble route's, which takes none).
+CALL_COMMANDS = (("trouble", None), ("red", "red"), ("pushRefused", "push-refused"), ("sharedGreen", "shared-green"))
+
+
+def _no_commands():
+    """prepare's `commands` with nothing to run: every command null (the wait and set-aside routes, and the start)."""
+    return {"logIntegration": None, "verify": None, "verifyWhy": "", "mac": {k: None for k, _, _ in MAC_COMMANDS},
+            "push": None, "undo": None, "call": {k: None for k, _ in CALL_COMMANDS}, "mergeTask": None}
+
+
+def _verify_command(tree, out, timeout, slot_wait, rollout, slug, verifier, bootstrap, diff_base, named):
+    """The Integration verify's whole command (*The background verify command*): the RACE re-verify's flags less
+    --slots (verify reads verify_slots itself beside a lone --slot-wait, p34-1), each value shell-quoted, so no `$`,
+    `$(…)`, backtick or backslash expands in the lead's shell. prepare prints it as commands.verify."""
+    return shlex.join(["python3", str(HERE), "verify", "--tree", str(tree), "--out", str(out), "--timeout", str(timeout),
+                       "--slot-wait", str(slot_wait), "--rollout", str(rollout), "--slug", slug,
+                       *(["--bootstrap", bootstrap] if bootstrap else []), "--verifier", verifier, "--diff-base", diff_base,
+                       *(["--named-rerun", named] if named else [])])
+
+
+def _verify_values(args, path, note):
+    """The verify values prepare reads (p70-5), before any fetch: {verifier, bootstrap, rollout, timeout, slotWait,
+    namedRerun, why}. With no --verifier it reads them from the rollout note the task's `rollout:` names (its
+    `verifier:` and `env_bootstrap:` through reconcile's command reader, an explicit --bootstrap winning; its
+    verify_timeout, and so slotWait; its named_rerun:), and any refusal is EnvError ending `nothing fetched or merged`
+    (prepare prints the verify command, which needs them). An explicit --verifier (an older snapshot's lead) is used as
+    given, --bootstrap '' when omitted, and the rest is read best-effort: no rollout note, a refused verify_timeout or
+    named_rerun, or an empty --verifier leaves `why` set, so commands.verify is null and nothing else changes. args.verifier
+    and args.bootstrap then hold the values, so the Inert proof reads them."""
+    ro = _rollout_note_of(path, note)
+    why, timeout, named = "", None, ""
+    if args.verifier is None:
+        if ro is None:
+            raise EnvError(f"no rollout note for [[{args.slug}]]: its rollout: names none beside {path}; nothing fetched "
+                           "or merged")
+        name = ro.path.stem
+        try:
+            verifier = rr._command_value(ro, "verifier")
+            boot = args.bootstrap if args.bootstrap is not None else rr._command_value(ro, rr.ENV_BOOTSTRAP_KEY)
+        except rr.CompletionValueError as e:
+            raise EnvError(f"[[{name}]]: {e}; nothing fetched or merged")
+        if not verifier:
+            raise EnvError(f"[[{name}]] has no verifier: (execute § 3); nothing fetched or merged")
+        timeout, err = rr._verify_timeout(ro)
+        if err:
+            raise EnvError(f"[[{name}]]: {err}; nothing fetched or merged")
+        try:
+            named = rr._named_rerun(ro)
+        except rr.CompletionValueError as e:
+            raise EnvError(f"[[{name}]]: {e}; nothing fetched or merged")
+    else:
+        verifier, boot = args.verifier, args.bootstrap or ""
+        if not verifier:
+            why = "--verifier '' was given: no verifier to print a verify command with"
+        elif ro is None:
+            why = f"no rollout note for [[{args.slug}]] beside {path}: no verify_timeout to print a verify command with"
+        else:
+            timeout, err = rr._verify_timeout(ro)
+            if err:
+                why = f"[[{ro.path.stem}]]: {err}"
+            else:
+                try:
+                    named = rr._named_rerun(ro)
+                except rr.CompletionValueError as e:
+                    why = f"[[{ro.path.stem}]]: {e}"
+    args.verifier, args.bootstrap = verifier, boot
+    return {"verifier": verifier, "bootstrap": boot, "rollout": os.path.abspath(str(ro.path)) if ro is not None else None,
+            "timeout": timeout, "slotWait": rr._slot_wait(timeout) if timeout is not None else None, "namedRerun": named,
+            "why": why}
+
+
+def _commands(args, repo, path, note, out, vv):
+    """prepare's `commands` (p70-5): each next command of its route whole, shell-quoted, with absolute paths, so the lead
+    runs it as printed and types no flag. logIntegration on merge (i) (head prHead, base taskBase), verify and skip (M,
+    mainSha); verify, mac.*, push, undo (null when M is the PR head: nothing to drop), call.red, call.pushRefused and
+    call.sharedGreen (a shared file only) on verify; push, undo and call.pushRefused on skip; call.trouble on trouble;
+    mergeTask on merge (record.base in case (ii)), skip, and verify with no shared file (with --mac). verifyWhy says why
+    verify is null on the verify route ('' otherwise). Every other route's commands are null."""
+    c = _no_commands()
+    route, case, slug = out.get("route"), out.get("case"), args.slug
+    if route not in ("merge", "verify", "skip", "trouble"):
+        return c
+    r, note_path = str(repo), os.path.abspath(str(path))
+    li = ["python3", str(HERE)]
+    call = li + ["call", "--repo", r, "--slug", slug, "--note", note_path]
+    if route == "trouble":
+        c["call"]["trouble"] = shlex.join(call)
+        return c
+    pr = _note_pr_url(rr._pr(note), note, r)[0] or ""
+    h, m, b = out.get("prHead"), out.get("mergeCommit"), out.get("mainSha")
+
+    def log(head, base):
+        return shlex.join(["python3", str(RR_PY), "log-integration", "--tasks", slug, "--tasks-dir",
+                           os.path.dirname(note_path), "--started", out["startedAt"], "--anchor", out["anchor"],
+                           "--head", head, "--base", base])
+
+    if route == "merge":
+        if case == "i":
+            c["logIntegration"] = log(h, out["taskBase"])
+            c["mergeTask"] = shlex.join([str(MERGE_TASK_SH), r, pr, h, out["taskBase"]])
+        else:
+            c["mergeTask"] = shlex.join([str(MERGE_TASK_SH), r, pr, h, (out.get("record") or {}).get("base") or ""])
+        return c
+    c["logIntegration"] = log(m, b)
+    c["push"] = shlex.join(li + ["push", "--repo", r, "--slug", slug, "--head", m])
+    c["undo"] = None if m == h else shlex.join(li + ["undo", "--repo", r, "--slug", slug, "--merge", m, "--to", h])
+    c["call"]["pushRefused"] = shlex.join(call + ["--after", "push-refused"])
+    if route == "skip":
+        c["mergeTask"] = shlex.join([str(MERGE_TASK_SH), r, pr, m, b])
+        return c
+    for key, state, stop in MAC_COMMANDS:
+        c["mac"][key] = shlex.join(li + ["mac", "--repo", r, "--slug", slug, "--head", m, "--state", state]
+                                   + (["--why", stop] if stop else []))
+    c["call"]["red"] = shlex.join(call + ["--after", "red"])
+    if out.get("sharedFiles"):
+        c["call"]["sharedGreen"] = shlex.join(call + ["--after", "shared-green"])
+    else:
+        c["mergeTask"] = shlex.join([str(MERGE_TASK_SH), "--mac", str(mac_path(r, slug)), r, pr, m, b])
+    if vv["why"]:
+        c["verifyWhy"] = vv["why"]
+    else:
+        integ = Path(os.path.expanduser(r)) / ".claude" / "integration" / slug
+        c["verify"] = _verify_command(out["worktreePath"], integ, vv["timeout"], vv["slotWait"], vv["rollout"], slug,
+                                      vv["verifier"], vv["bootstrap"], b, vv["namedRerun"])
+    return c
 
 
 # ---- the Inert-path skip (ADR 0045, p29-3) -------------------------------------------------------------------
@@ -2810,7 +3005,7 @@ def _restores(args, repo, place, merge, x, note):
     if d.returncode != 1:
         raise EnvError(f"git diff {p1[:12]} {x[:12]} failed: {why(d)}")
     if not getattr(args, "verifier", None):
-        return False, None, _inert_off("no --verifier given: the verifier runs")
+        return False, None, _inert_off(getattr(args, "verifier_why", "") or "no --verifier given: the verifier runs")
     inert = _inert(args, repo, place, p1, x, x, note)
     return (True, "inert", inert) if inert["skip"] else (False, None, inert)
 
@@ -2850,7 +3045,19 @@ def cmd_revert(args):
     repo = Path(os.path.expanduser(args.repo))
     path, note = _load_note(args.note)
     n, ro_note = _revert_guard(args, path, note)   # exit 1 before any fetch, gh call or push
-    gh, merge, b_name, slug = args.gh_bin, args.merge, args.default, args.slug
+    if args.verifier is None:
+        # No --verifier (p70-5): the rollout note's verifier and env_bootstrap, read for the Inert check only, so a refused
+        # or absent one fails safe (restores false), never the revert.
+        try:
+            args.verifier = rr._command_value(ro_note, "verifier")
+            if args.bootstrap is None:
+                args.bootstrap = rr._command_value(ro_note, rr.ENV_BOOTSTRAP_KEY)
+        except rr.CompletionValueError as e:
+            args.verifier, args.verifier_why = "", f"rollout note's verifier refused ({e}): the verifier runs"
+        else:
+            if not args.verifier:
+                args.verifier_why = f"no verifier: in [[{ro_note.path.stem}]]: the verifier runs"
+    gh, merge, slug = args.gh_bin, args.merge, args.slug
     if not out_of(git(repo, "rev-parse", "--git-dir")):
         raise EnvError(f"{repo} is not a git repo")
     owner_repo = _owner_repo(repo, note)
@@ -2870,6 +3077,9 @@ def cmd_revert(args):
             break
         if attempt == 2:
             raise Retryable(f"fetch origin failed twice: {why(p)}")
+    if args.default is None:
+        args.default = _origin_default(repo)   # after the fetch (p70-5): an origin that does not answer is exit 8
+    b_name = args.default
     b = rev(repo, f"refs/remotes/origin/{b_name}")
     if not b:
         raise EnvError(f"origin/{b_name} does not exist in {repo}")
@@ -3179,17 +3389,44 @@ def _ladder_json():
         raise EnvError(f"ladder file refused: {where}: {reason}; nothing launched")
 
 
-def _default_branch(repo):
-    """origin's default branch, asked of the remote through execute § 4's default-branch.sh with git's repo-local variables
-    scrubbed; EnvError when the remote does not answer (never a guessed main)."""
+def _run_default_branch(repo):
+    """origin's default branch, asked of the remote through execute § 4's default-branch.sh with git's repo-local
+    variables scrubbed, bounded at rr.ORIGIN_TIMEOUT (the script's own ls-remote bound sits under it): (name, None), or
+    (None, (kind, why)) and never a guessed main. kind "unanswered" is origin's (an exit 1 that is not the script's
+    `default-branch: cannot load`, an empty answer, or the bound reached); "broken" is the install's (an exit 2, any other
+    exit, a `cannot load`, or bash not runnable). The one runner of `call`'s _default_branch and prepare's and revert's
+    _origin_default, which differ only in what they raise."""
     try:
-        p = subprocess.run(["bash", str(rr.DEFAULT_BRANCH_SH), repo], capture_output=True, text=True, env=ENV,
+        p = subprocess.run(["bash", str(rr.DEFAULT_BRANCH_SH), str(repo)], capture_output=True, text=True, env=ENV,
                            timeout=rr.ORIGIN_TIMEOUT)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise EnvError(f"origin's default branch for {repo} did not resolve: {_one_line(e)}; nothing launched")
+    except subprocess.TimeoutExpired as e:
+        return None, ("unanswered", _one_line(e))
+    except OSError as e:
+        return None, ("broken", _one_line(e))
     name = p.stdout.strip()
-    if p.returncode != 0 or not name:
-        raise EnvError(f"origin's default branch for {repo} did not resolve: {why(p)}; nothing launched")
+    if p.returncode == 0 and name:
+        return name, None
+    if p.returncode in (0, 1) and "default-branch: cannot load" not in (p.stderr or ""):
+        return None, ("unanswered", why(p))
+    return None, ("broken", why(p))
+
+
+def _default_branch(repo):
+    """`call`'s default branch when prepare's record has none: EnvError on either kind of failure (its exit 2 is the
+    Lane hold, execute § 4.5 step 3)."""
+    name, err = _run_default_branch(repo)
+    if err:
+        raise EnvError(f"origin's default branch for {repo} did not resolve: {err[1]}; nothing launched")
+    return name
+
+
+def _origin_default(repo):
+    """prepare's and revert's default branch when no --default is given (p70-5), asked once their fetch has reached
+    origin: an origin that does not answer is Retryable (exit 8, their Backoff), a broken install EnvError (exit 2)."""
+    name, err = _run_default_branch(repo)
+    if err:
+        msg = f"origin's default branch for {repo} did not resolve: {err[1]}"
+        raise (Retryable if err[0] == "unanswered" else EnvError)(msg)
     return name
 
 
@@ -4303,12 +4540,14 @@ def main(argv=None):
     pr = sub.add_parser("prepare", help="decide how one approved task integrates: merge, verify, skip, trouble, set-aside or wait")
     pr.add_argument("--repo", required=True)
     pr.add_argument("--slug", required=True)
-    pr.add_argument("--default", required=True, help="the repo's default branch (execute § 4's resolver)")
+    pr.add_argument("--default", default=None, help="the repo's default branch (default: origin's, asked after the fetch)")
     pr.add_argument("--note", required=True, help="the task note's path")
     pr.add_argument("--tasks-dir", default=None, help="where landed PRs' task notes are looked up (default: the note's dir)")
-    pr.add_argument("--verifier", default=None, help="the rollout's verifier: given, prepare may route `skip` when main "
-                    "moved only in the repo's Inert paths and the Inert proof holds (ADR 0045)")
-    pr.add_argument("--bootstrap", default=None, help="the rollout's env_bootstrap, a step of the Inert proof too")
+    pr.add_argument("--verifier", default=None, help="the rollout's verifier (default: the rollout note's `verifier:`): "
+                    "prepare may route `skip` when main moved only in the repo's Inert paths and the Inert proof holds "
+                    "(ADR 0045), and prints the verify command with it")
+    pr.add_argument("--bootstrap", default=None, help="the rollout's env_bootstrap (default: the rollout note's), a step "
+                    "of the Inert proof and the verify command too")
 
     vf = sub.add_parser("verify", help="run the env bootstrap and the verifier, bounded; the rc goes to <out>.rc")
     vf.add_argument("--tree", required=True)
@@ -4383,7 +4622,8 @@ def main(argv=None):
     mc.add_argument("--slug", required=True)
     mc.add_argument("--head", required=True, type=_sha, help="the lead merge M the verdict is on")
     mc.add_argument("--state", required=True, choices=list(MAC_STATES))
-    mc.add_argument("--why", default="", help="one line: the rc, push-refused, base-moved, noslot, …")
+    mc.add_argument("--why", default=None, help="one line: push-refused, base-moved, noslot, … (green and red with none "
+                    "read the verify's own <slug>.rc)")
 
     ud = sub.add_parser("undo", help="drop the lead's unpushed merge commit")
     ud.add_argument("--repo", required=True)
@@ -4426,18 +4666,28 @@ def main(argv=None):
     rv = sub.add_parser("revert", help="the RACE revert (ADR 0046): open, find or land the revert PR of a RACE's merge")
     rv.add_argument("--repo", required=True)
     rv.add_argument("--slug", required=True)
-    rv.add_argument("--default", required=True, help="the repo's default branch")
+    rv.add_argument("--default", default=None, help="the repo's default branch (default: origin's, asked after the fetch)")
     rv.add_argument("--merge", required=True, type=_sha, help="the RACE's merge commit M (its Race-log RACE line's)")
     rv.add_argument("--note", required=True, help="the task note's path")
     rv.add_argument("--rollout", required=True, help="the rollout note's path (its ## Race log)")
-    rv.add_argument("--verifier", default=None, help="the rollout's verifier: `restores` may then hold by the Inert check")
-    rv.add_argument("--bootstrap", default=None, help="the rollout's env_bootstrap, a step of the Inert proof too")
+    rv.add_argument("--verifier", default=None, help="the rollout's verifier (default: the rollout note's): `restores` may "
+                    "then hold by the Inert check")
+    rv.add_argument("--bootstrap", default=None, help="the rollout's env_bootstrap (default: the rollout note's), a step "
+                    "of the Inert proof too")
     rv.add_argument("--tasks-dir", default=None, help="the vault's task notes (the Engine snapshot guard)")
     rv.add_argument("--gh-bin", default="gh")
 
     sub.add_parser("stamp", help="now, in reconcile's _stamp form")
 
-    args = p.parse_args(argv)
+    argv = sys.argv[1:] if argv is None else list(argv)
+    args, extras = p.parse_known_args(argv)
+    if extras:
+        # A flag the verb does not take (p70-5): named, with the one command to run instead when that is safe, before
+        # the engine guard and any git call.
+        hint = rr._run_instead(p, argv, extras, args, __file__)
+        print(f"lead-integrate {args.cmd}: usage: unrecognized arguments: {' '.join(extras)}"
+              + (f"; run instead: {hint}" if hint else ""), file=sys.stderr)
+        return 2
     if args.cmd == "shards" and (bool(args.jobs) != bool(args.job_id) or (args.whole and not args.jobs)):
         sh.error("--job-id and --whole go with --jobs, and --jobs needs at least one --job-id")
     if args.cmd == "call" and args.revise and (args.row is not None or args.after is not None):

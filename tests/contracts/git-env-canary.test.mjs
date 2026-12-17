@@ -161,7 +161,7 @@ function check({ execute, status, repair, schedule, context, readme, adr, canary
     !integ.includes('The canary arm (*Git-env canary*: `--kind integrate`) runs right before its launch') ||
     !before(verifyB, '`--kind verify`', '*The background verify command*') ||
     // p54-15: the verify route pushes M before its arm, so the window opens on the pushed merge.
-    !before(verifyB, 'lead-integrate.py push --repo <repoPath> --slug <slug> --head M', '`--kind verify`') ||
+    !before(verifyB, 'then `commands.push`', '`--kind verify`') ||
     !before(race, "`## Race log`", '`--kind race-verify`') || !before(race, '`--kind race-verify`', 'lead-integrate.py verify')) fails.push('arm-sites')
 
   // check-sites: a check at each return and at the dead-call row.
@@ -223,7 +223,7 @@ function check({ execute, status, repair, schedule, context, readme, adr, canary
 
   // lane-free: the lane frees at every lane-holding site; a verify trip writes the verdict stopped and undoes nothing (M is
   // pushed, p54-15); the RACE path ends undecided.
-  if (!lane.includes("*Lost call*'s `integrate` arm") || !lane.includes('--head M --state stopped` and TaskStops its merge-task when it runs, with no `undo` (M is pushed') ||
+  if (!lane.includes("*Lost call*'s `integrate` arm") || !lane.includes('`commands.mac.stopped` (step 3) and TaskStops its merge-task when it runs, with no `undo` (M is pushed') ||
     !lane.includes('`next` reports `halt: race`, `reason="RACE undecided: [[<slug>]]"` (step 1.5)') || !lane.includes('frees the lane') ||
     !lane.includes("the canary's exit 9 included, frees the lane")) fails.push('lane-free')
 
@@ -281,7 +281,7 @@ function check({ execute, status, repair, schedule, context, readme, adr, canary
     !ex.includes('It never halts, needs no ack and overrides the check site\'s non-zero route') ||
     !ex.includes('a task window checks 0 instead, naming the acked trip: a task call\'s work, PR or none, is taken as it stands') ||
     !ex.includes('an integrate call\'s row is reconciled with `--no-verdict`, so an `integrated` row\'s line reads `void` and is not acted on (no step 4)') ||
-    !ex.includes('the lead\'s verify writes `lead-integrate.py mac --repo <repoPath> --slug <slug> --head M --state stopped`, TaskStops its merge-task when it runs') ||
+    !ex.includes('the lead\'s verify writes `commands.mac.stopped` (step 3), TaskStops its merge-task when it runs') ||
     !ex.includes('re-verify gave no verdict: an acked git-env trip (rc <rc|absent>)` to the `## Race log` and re-runs the re-verify')) fails.push('no-verdict')
 
   // owner-closeout: the owner rule and the close-out rule, stricter than S9, everywhere they are stated.
@@ -396,6 +396,15 @@ function check({ execute, status, repair, schedule, context, readme, adr, canary
     !rDonts.includes('never restore with anything in flight, `--bare-only` included') || /`--bare-only` aside/.test(rDonts) ||
     !tripB.includes('the restore runs once none is in flight')) fails.push('bare-restore')
 
+  // canary-flags (p70-5): the canary resolves --repo and --default itself, so no canary call the lead runs types them:
+  // the block holds one line per call, the paragraph names none, and a refused flag names the command to run instead.
+  const canPara = canRaw.split('\n')[0]
+  const gcLines = snippet(execute, 'git-env-canary').split('\n').filter((l) => l.includes('"$gc" '))
+  if (execute.includes('<its flags:') || /--repo <repoPath>|--default <B>/.test(canPara) || gcLines.some((l) => /--repo|--default/.test(l)) ||
+    !['check-all --rollout <rollout-note>', 'arm --rollout <rollout-note> --slug <slug> --kind <kind>',
+      'check --rollout <rollout-note> --slug <slug> --kind <kind>', 'retire --rollout <rollout-note>'].every((k) => gcLines.some((l) => l.endsWith(`"$gc" ${k}`))) ||
+    !canPara.includes('The canary resolves `--repo` and `--default` itself') || !canPara.includes('`run instead:`')) fails.push('canary-flags')
+
   // context-readme: the four terms and the script's README line.
   if (!['- **Git-env canary** —', '- **Window** —', '- **Git-env hold** —', '- **Git-env ack** —'].every((k) => context.includes(k)) ||
     !collapse(readme).includes("`skills/execute/scripts/git-env-canary.py` is the lead's git-env canary")) fails.push('context-readme')
@@ -410,7 +419,8 @@ test('the git-env canary holds at every site, consumer and record', () => {
 
 const RULES = ['marker-tie', 'arm-sites', 'check-sites', 'check-all-sites', 'integrate-check', 'prepare-cases', 'step11-halt',
   'lane-free', 'race-gitenv', 'race-followon', 'drop-guard', 'merge-result', 'exit-rule', 'no-verdict', 'owner-closeout', 'status', 'schedule',
-  'repair', 'adr', 'context-readme', 'owner-refusal', 'mark-started-arm', 'miss', 'scope', 'no-auto-ack', 'lane-exit', 'bare-restore']
+  'repair', 'adr', 'context-readme', 'owner-refusal', 'mark-started-arm', 'miss', 'scope', 'no-auto-ack', 'lane-exit', 'bare-restore',
+  'canary-flags']
 const CONTROLLED = new Set()
 function edit(text, from, to) {
   assert.ok(text.includes(from), `control setup: ${from.slice(0, 80)} not found`)
@@ -506,8 +516,8 @@ test('control: Lost call without its under-hold sentence fails step11-halt', () 
 
 test('control: the verify route arming before its push, a verify trip back in case (i), or an undo after it fails its rule (p54-15)', () => {
   {   // the push moved after the arm: two edits, one rule
-    const swapped = edit(edit(real.execute, 'then `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/lead-integrate.py push --repo <repoPath> --slug <slug> --head M`. Push refused', 'then the push. Push refused'), '`--default` as passed to `prepare`): a non-zero arm',
-      '`--default` as passed to `prepare`), then `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/lead-integrate.py push --repo <repoPath> --slug <slug> --head M`: a non-zero arm')
+    const swapped = edit(edit(real.execute, 'then `commands.push`. Push refused', 'then the push. Push refused'), '`--kind verify`): a non-zero arm',
+      '`--kind verify`), then `commands.push`: a non-zero arm')
     CONTROLLED.add('arm-sites')
     assert.deepEqual(check({ ...real, execute: swapped }), ['arm-sites'], 'arm before the push')
   }
@@ -592,6 +602,13 @@ test("control: mark-started's arm bullet without 'before any write', or the Wind
   assert.ok(b && b.includes('before any write'), 'control setup: the bullet')
   only('execute', b, b.replace('before any write', 'after its writes'), 'mark-started-arm', 'bullet')
   only('context', 'armed by `mark-started` itself', 'armed before its launch', 'mark-started-arm', 'Window term')
+})
+
+test('control: a canary line typing --repo or --default, the old template, or no run-instead fails canary-flags (p70-5)', () => {
+  only('execute', 'python3 "$gc" arm --rollout <rollout-note> --slug <slug> --kind <kind>', 'python3 "$gc" arm --rollout <rollout-note> --repo <repoPath> --default <B> --slug <slug> --kind <kind>', 'canary-flags', 'block line with flags')
+  only('execute', '# one line per call\n', 'python3 "$gc" <verb> --rollout <rollout-note> <its flags: --repo <repoPath> --default <B>>\n', 'canary-flags', 'old template')
+  only('execute', '`arm` and `check` add `--slug <slug>', '`arm` and `check` add `--repo <repoPath> --default <B> --slug <slug>', 'canary-flags', 'paragraph types them')
+  only('execute', ' and, when the call without it means the same, `run instead:` the one command to run.', '.', 'canary-flags', 'no run instead')
 })
 
 test('control: no README line fails context-readme', () => {

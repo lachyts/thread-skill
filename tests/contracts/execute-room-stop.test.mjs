@@ -214,7 +214,7 @@ function checkRoomStop({ skill, status, handoff, repair, context, legs }) {
   // check there trips `record not armed`); item 4 records nothing for it; Check sites says it is none.
   const sv = bulletOf(skill, 9, 'A stopped verify.')
   if (!sv.includes('gets no `undo` and no canary `check`') || !sv.includes('`prepare` takes case (iii)') ||
-    /lead-integrate\.py undo/.test(sv) || /check --kind verify/.test(sv) || sv.includes('`--kind verify`') ||
+    /lead-integrate\.py undo|commands\.undo/.test(sv) || /check --kind verify/.test(sv) || sv.includes('`--kind verify`') ||
     !sv.includes('never read as a verify result') || !sv.includes('`record not armed`') ||
     !it(4).includes('records nothing for item 9') ||
     !checkSites.includes("A verify the lead stopped (a room stop, a hard pause, or the join's TaskStop) is not a check site")) fails.push('stopped-verify')
@@ -590,9 +590,9 @@ test('control: the lane freed after the mark, a freed integrate lane, step 1.4 w
 
 test('control: a canary check or an undo on a stopped verify, no bullet, a routed rc, or no Check sites sentence fails stopped-verify', () => {
   only(sk('gets no `undo` and no canary `check`:',
-    'gets the canary `check` (`--kind verify`, with `--default` as passed to `prepare`), then no `undo` and no canary `check`:'),
+    'gets the canary `check` (`--kind verify`), then no `undo` and no canary `check`:'),
   'stopped-verify', 'check re-added')
-  only(sk('gets no `undo` and no canary `check`:', 'gets `lead-integrate.py undo --repo <repoPath> --slug <slug> --merge M --to <prHead>`, with no canary `check`:'),
+  only(sk('gets no `undo` and no canary `check`:', 'gets `commands.undo`, with no canary `check`:'),
     'stopped-verify', 'undo re-added')
   const l = rawItem(9).split('\n').find((x) => x.startsWith('   - **A stopped verify.**'))
   only(sk(l + '\n', ''), 'stopped-verify', 'no bullet')

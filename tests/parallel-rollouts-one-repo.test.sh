@@ -77,7 +77,8 @@ mkt() {  # mkt <slug> <rollout> <project> <pr n> [status]
 lease() { mkdir -p "$HOME/.config/thread/leases"; printf '{"rollout": "%s", "written_at": "%s", "by": "next"}\n' "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$HOME/.config/thread/leases/$1.json"; }
 mi() { out=$(python3 "$RR" mark-integrating --tasks "$1" --tasks-dir "$V" 2>"$tmp/err"); rc=$?; err=$(cat "$tmp/err"); }
 md() { python3 "$RR" mark-done --tasks "$1" --tasks-dir "$V" >/dev/null 2>&1; }
-prep() { J=$(python3 "$LI" prepare --repo "$1" --slug "$2" --default master --note "$V/$2.md" 2>"$tmp/prep.err"); prc=$?; }
+# --verifier is vfy's: the rollout notes declare no verifier:, which prepare would read itself (p70-5) and refuse.
+prep() { J=$(python3 "$LI" prepare --repo "$1" --slug "$2" --default master --note "$V/$2.md" --verifier 'make test' 2>"$tmp/prep.err"); prc=$?; }
 logi() { python3 "$RR" log-integration --tasks "$1" --tasks-dir "$V" --started "$(python3 "$LI" stamp)" --anchor "$2" --head "$3" --base "$4" >/dev/null; }
 # mt <root> <pr n> <head> <base>: merge-task, GitHub's ref read returning origin's real master tip
 mt() { srvtip > "$MT_STATE/base.seq"; rm -f "$MT_STATE/base.cur"; out=$(bash "$MT" "$1" "$2" "$3" "$4" 2>&1); rc=$?; }

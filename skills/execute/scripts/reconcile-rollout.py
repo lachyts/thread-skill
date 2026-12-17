@@ -437,7 +437,8 @@ Subcommands:
 
   log-integration  The lead's own clean-path Integration record (p12-9): append one `integrated path=lead`
               line to a `review` note with a `pr:` through _integration_log_line, from --started (the
-              lead's `lead-integrate.py stamp` at the Integration's start), --anchor, --head and --base
+              Integration's start: `lead-integrate.py prepare`'s `startedAt`, which its printed
+              `commands.logIntegration` carries; `stamp` prints the same form), --anchor, --head and --base
               (40 hex each). wait = --started - `ready:`, duration = --now - --started, both in whole
               minutes (_whole_minutes, the engine's wholeMinutes); triggers `-`; active the duration less
               the stalls inside [--started, --now]: the stops the rollout's Run record logs and the Mac's
@@ -2697,6 +2698,10 @@ of blank lines collapsed). The content is written neutralised: a heading at leve
 three levels down and a run-end-shaped line is indented, so feedback text can never end its section or
 open or close a run (the sha stays over the content as given). See Note.append_run for the rules; nothing
 already written is ever deleted.
+
+A flag a verb does not take (p70-5): main() reads the call with parse_known_args and refuses any argument left over
+before the guard, so no stdin is read and nothing is written: `reconcile-rollout.py <verb>: usage: unrecognized
+arguments: <x>`, exit 2, followed by `; run instead: <the call without them>` only when _run_instead finds that safe.
 
 The Engine snapshot guard (ADR 0043; skills/_shared/engine-snapshot.md). Every verb that names a note, but `status`,
 `fold-journals`, `moving`, `join`, `prove` and `felt-check`, `stops-record` and `sign-ruling`, first asks engine-snapshot.py, loaded from this tree, about each rollout
@@ -29186,8 +29191,61 @@ def _parser():
     return p
 
 
+# argparse's own negative-number shape: such a token is a value, never a flag.
+_NEGATIVE_NUMBER_RE = re.compile(r"^-\d+$|^-\d*\.\d+$")
+
+
+def _flag_shaped(tok):
+    return tok.startswith("-") and tok not in ("-", "--") and not _NEGATIVE_NUMBER_RE.match(tok)
+
+
+def _run_instead(parser, argv, extras, ns, script):
+    """The one command to run instead of a call argparse left `extras` from (p70-5), or None when no safe one exists.
+    The extras are matched as an ordered subsequence of argv, and the command is argv without them, printed as
+    `python3 <script, absolute> <argv shell-quoted>`, only when all three hold: (1) every extra is flag-shaped (a
+    negative number never is), or is the value right after a flag-shaped extra written without `=`; (2) no flag-shaped
+    extra without `=` sits directly before a token argparse kept (a positional: dropping the flag would leave its value
+    a different argument); (3) the proposed argv re-parses with the same parser, its own errors silenced, into an equal
+    Namespace with no extras. Shared by reconcile-rollout.py's, lead-integrate.py's and git-env-canary.py's main()."""
+    argv = list(argv)
+    at, idx = 0, []
+    for x in extras:
+        try:
+            i = argv.index(x, at)
+        except ValueError:
+            return None
+        idx.append(i)
+        at = i + 1
+    dropped = set(idx)
+    for i in idx:
+        tok = argv[i]
+        if _flag_shaped(tok):
+            if "=" not in tok and i + 1 < len(argv) and i + 1 not in dropped and not _flag_shaped(argv[i + 1]):
+                return None
+        elif not (i - 1 in dropped and _flag_shaped(argv[i - 1]) and "=" not in argv[i - 1]):
+            return None
+    proposed = [t for i, t in enumerate(argv) if i not in dropped]
+    try:
+        with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+            again, left = parser.parse_known_args(proposed)
+    except (SystemExit, Exception):  # noqa: BLE001 — any refusal of the proposed call means no hint
+        return None
+    if left or again != ns:
+        return None
+    return f"python3 {shlex.quote(str(Path(script).resolve()))} {shlex.join(proposed)}"
+
+
 def main() -> int:
-    args = _parser().parse_args()
+    parser = _parser()
+    argv = sys.argv[1:]
+    args, extras = parser.parse_known_args(argv)
+    if extras:
+        # A flag the verb does not take (p70-5): named with the one command to run instead when that is safe, before the
+        # guard, so no stdin is read and nothing is written.
+        hint = _run_instead(parser, argv, extras, args, __file__)
+        print(f"reconcile-rollout.py {args.cmd}: usage: unrecognized arguments: {' '.join(extras)}"
+              + (f"; run instead: {hint}" if hint else ""), file=sys.stderr)
+        return 2
     refusal = _engine_guard(args)
     if refusal:
         print(refusal, file=sys.stderr)

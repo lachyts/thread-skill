@@ -233,10 +233,12 @@ function checkLedger(md) {
     labelled(md, 'Landing-register re-check.').includes('re-runs § 2.5 before anything else it does, `record-entry` aside (*Run record*)') &&
     collapse(md).includes("**Cold resume.** Its first write is the Run record's `record-entry`, once per entry") &&
     md.includes("with § 2's `record-entry` already run (a standing pause makes its `lead-entry` read `stop: pause`)"))
-  const vline = (md.match(/^# thread:integration-verify[^\n]*\n([^\n]*)\n# end thread:integration-verify/m) ?? [])[1] ?? ''
+  // The Integration verify is prepare's commands.verify (p70-5): its paragraph names the Run record's flags, and the
+  // RACE re-verify, still typed, carries them between the slot flags and the bootstrap.
+  const verifyP = labelled(md, 'The background verify command.')
   const race = (section(md, /^### 4\.5\. /) ?? '').split('\n').find((l) => l.includes('**RACE procedure**')) ?? ''
   const FLAGS = '--slot-wait <slot_wait> --rollout "<rollout-note>" --slug <slug> --bootstrap'
-  need('verify-flags', vline.includes(FLAGS) && race.includes(FLAGS))
+  need('verify-flags', verifyP.includes('`--rollout` and `--slug`') && race.includes(FLAGS))
   // A pause invocation is no loop entry: § 2 and *Pausing* both say it runs no record-entry (from another session it
   // would infer a dead lead, in the lead's own it would close an open halt as a resume), and the Run record bullet
   // says a heartbeat entry never infers a dead lead (reconcile-rollout-stops.test.sh E14 pins the code half).
@@ -279,7 +281,8 @@ const ledgerControls = [
   ['no-hand-writes', (t) => t.replace('The lead adds nothing for a halt or a room stop', 'The lead writes a stop for each halt')],
   ['heartbeat-2b', (t) => t.replace(' (2b) Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py record-entry --rollout <the rollout note\'s path> --by heartbeat || true` once (the tick\'s liveness line, execute § 4.5 *Run record*), then go on to the next clause.', '')],
   ['entry-order', (t) => t.replace(", `record-entry` aside (*Run record*),", ',')],
-  ['verify-flags', (t) => t.replace('--slot-wait <slot_wait> --rollout "<rollout-note>" --slug <slug> --bootstrap \'<env_bootstrap>\' --verifier \'<verifier>\' --diff-base <mainSha>', '--slot-wait <slot_wait> --bootstrap \'<env_bootstrap>\' --verifier \'<verifier>\' --diff-base <mainSha>')],
+  ['verify-flags', (t) => t.replace('--slot-wait <slot_wait> --rollout "<rollout-note>" --slug <slug> --bootstrap \'<env_bootstrap>\' --verifier \'<verifier>\' --diff-base \'<the merge commit>^1\'', '--slot-wait <slot_wait> --bootstrap \'<env_bootstrap>\' --verifier \'<verifier>\' --diff-base \'<the merge commit>^1\'')],
+  ['verify-flags', (t) => t.replace('`--rollout` and `--slug`, `--bootstrap`', '`--bootstrap`')],
   ['pause-exempt', (t) => t.replace(' **Pausing is exempt.** A pause invocation (*Pausing + reinstating a rollout* below) runs no `record-entry`: it is not a loop entry.', '')],
   ['pause-exempt', (t) => t.replace("Nor does a pause invocation run § 2's `record-entry`: it is not a loop entry", 'A pause invocation runs § 2 as any entry')],
   ['pause-exempt', (t) => t.replace("A `--by heartbeat` entry never infers a dead lead from a session change: the tick runs in the live lead's own cron. ", '')],

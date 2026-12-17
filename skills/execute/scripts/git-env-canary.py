@@ -48,7 +48,7 @@ passing, it writes no second line; failing (a change since a `check-all` logged 
 Verbs (every verb takes --rollout <note>; every verb but `restore` takes --tasks-dir <dir>, default
 reconcile-rollout.py's DEFAULT_TASKS_DIR, which must be an existing directory):
 
-  arm --repo R --default B --slug S --kind task|integrate|verify|race-verify|completion-verify [--resume]
+  arm [--repo R] [--default B] --slug S --kind task|integrate|verify|race-verify|completion-verify [--resume]
         Runs the common pass (below), then writes this window's open `armed` record, with the ref of the pass's
         single state read, only when the pass allows it. --resume (a *Lost call* or § 5 resume of the same run)
         keeps the `ackedTrips` of that window's record, open or closed by the check that sent the row to Lost
@@ -62,7 +62,7 @@ reconcile-rollout.py's DEFAULT_TASKS_DIR, which must be an existing directory):
         skipped stamp stops at the arm, never as a later `record not armed` miss (p26-1). A task call's arm is
         run by `reconcile-rollout.py mark-started --arm-repo/--arm-default` (p26-3), as a subprocess before any
         write of its own, which passes this exit code through (a non-zero arm writes nothing for that note).
-  check --repo R --default B --slug S --kind K
+  check [--repo R] [--default B] --slug S --kind K
         Runs the pass, then closes this window's record: `armed` and clean -> a `checked` tombstone; tripped
         (now or by an earlier verb) -> `closed: true`, no second trip line; a closed tripped record -> unchanged.
         A missing record is the Bookkeeping miss `record missing`, a closed `checked` or `acked` tombstone `record
@@ -133,6 +133,15 @@ a path `closeout_shaped` accepts, THREAD.md, */THREAD.md, or a file directly und
 deletion of a review doc, a file directly under docs/reviews/, which land.sh lands only once it is consumed). This
 is stricter than land.sh S9, which also carries an empty non-merge commit and a merge whose other parents are on
 origin: the canary trips on both, which fails closed.
+
+Target resolution (p70-5), `arm` and `check` only, before the lock and only for a flag not given: --repo is the
+rollout's `Project root:` (realpath; none: exit 2); --default is, in order, the task's prepare record's `default`
+(<R>/.claude/integration/<slug>.prepare.json, kinds integrate, verify and race-verify), the one default the rollout's
+readable records agree on (two: exit 2, naming both), an unacked trip line's `refs/heads/<B>`, else origin's answer
+through default-branch.sh (DEFAULT_BRANCH_TIMEOUT 12 s, the call cut at 20 s, the scrubbed env), no answer being exit 2
+with nothing written. A given flag is never replaced: the validation below refuses a wrong one, as before. A flag a
+verb does not take is exit 2 with nothing written, its `usage: unrecognized arguments:` line naming it and, when the
+call without it parses to the same verb and values, `; run instead: <that command>`.
 
 Validation, before any git call or write (after the lock for the locking verbs): --repo must resolve (realpath) to
 the rollout's `Project root:` (none: exit 2), to every record's repo and to every unacked trip line's `repo`;
@@ -862,6 +871,67 @@ def _validate(ctx, repo=None, default=None):
         ctx.repo = real
 
 
+# The default-branch fallback's bounds (p70-5): default-branch.sh's own ls-remote cut, and the whole call's.
+TARGET_LS_REMOTE_S = 12
+TARGET_TIMEOUT_S = 20
+PREPARED_KINDS = ("integrate", "verify", "race-verify")
+
+
+def _prepared_default(repo, slug):
+    """`default` in <repo>/.claude/integration/<slug>.prepare.json (lead-integrate.py prepare's record), or None when the
+    file does not read or the value is not a non-empty string."""
+    try:
+        d = json.loads((Path(repo) / ".claude" / "integration" / f"{slug}.prepare.json").read_text())
+    except (OSError, ValueError):
+        return None
+    b = d.get("default") if isinstance(d, dict) else None
+    return b if isinstance(b, str) and b else None
+
+
+def _resolve_target(ctx, args):
+    """Target resolution for arm and check (p70-5): fill a missing --repo or --default, before the lock. R is the
+    rollout's `Project root:` (realpath); B, in order: the task's prepare record's `default` (kinds integrate, verify and
+    race-verify), the one default the rollout's readable records agree on (two: exit 2), an unacked trip line's
+    `refs/heads/<B>`, else origin's answer through default-branch.sh (DEFAULT_BRANCH_TIMEOUT 12 s, the call cut at 20 s,
+    scrubbed): no answer is exit 2 and nothing written. An explicit flag is never replaced; _validate checks both, as
+    before."""
+    if args.repo is not None and args.default is not None:
+        return
+    if args.verb == "arm" and ctx.retired():
+        return   # cmd_arm refuses it before anything else
+    root = _project_root(ctx.note())
+    if root is None:
+        raise CanaryError(f"ERROR: {ctx.stem} has no `Project root:` line: the canary cannot bind --repo")
+    repo = os.path.realpath(str(root))
+    if args.repo is None:
+        args.repo = repo
+    if args.default is not None:
+        return
+    b = _prepared_default(repo, args.slug) if args.kind in PREPARED_KINDS else None
+    if b is None:
+        found = sorted({r["default"] for r in ctx.records() if not r.get("unreadable") and r.get("default")})
+        if len(found) > 1:
+            raise CanaryError(f"ERROR: the records of {ctx.stem} disagree on the default branch: {', '.join(found)}")
+        b = found[0] if found else None
+    if b is None:
+        b = next((m.group(1) for m in (re.search(r"refs/heads/(\S+) \S+→\S+", t["line"]) for t in ctx.hold()) if m), None)
+    if b is None:
+        try:
+            p = subprocess.run(["bash", str(RR.DEFAULT_BRANCH_SH), repo], capture_output=True, text=True,
+                               env={**_env(), "DEFAULT_BRANCH_TIMEOUT": str(TARGET_LS_REMOTE_S)}, timeout=TARGET_TIMEOUT_S,
+                               stdin=subprocess.DEVNULL)
+            b = p.stdout.strip() if p.returncode == 0 else ""
+            said = _last(p.stderr or p.stdout) or f"exit {p.returncode}"
+        except subprocess.TimeoutExpired:
+            b, said = "", f"default-branch.sh timed out after {TARGET_TIMEOUT_S}s"
+        except OSError as e:
+            b, said = "", str(e)
+        if not b:
+            raise CanaryError(f"ERROR: origin's default branch for {repo} did not resolve: {said}; nothing armed or "
+                              "checked")
+    args.default = b
+
+
 def _slug_arg(s):
     s = s.strip()
     if s.startswith("[[") and s.endswith("]]"):
@@ -1158,7 +1228,11 @@ def main(argv=None):
         p.add_argument("--rollout", required=True)
         if name != "restore":
             p.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR))
-        if name in ("arm", "check", "ack", "restore"):
+        if name in ("arm", "check"):
+            # Resolved by the canary when absent (p70-5, _resolve_target); an explicit one is validated as before.
+            p.add_argument("--repo", default=None)
+            p.add_argument("--default", default=None)
+        if name in ("ack", "restore"):
             p.add_argument("--repo", required=True)
             p.add_argument("--default", required=True)
         if name in ("arm", "check"):
@@ -1173,12 +1247,20 @@ def main(argv=None):
             p.add_argument("--drop-local", default=None)
             p.add_argument("--bare-only", action="store_true")
     try:
-        args = ap.parse_args(argv)
+        argv = sys.argv[1:] if argv is None else list(argv)
+        args, extras = ap.parse_known_args(argv)
+        if extras:
+            # A flag the verb does not take (p70-5): named, with the one command to run instead when that is safe,
+            # before the guard and the lock; nothing written.
+            hint = RR._run_instead(ap, argv, extras, args, __file__)
+            raise CanaryError(f"usage: unrecognized arguments: {' '.join(extras)}" + (f"; run instead: {hint}" if hint else ""))
         ctx = Ctx(args)
         refusal = _engine_guard(ctx.rollout)
         if refusal:   # ADR 0043: a stamped rollout's canary runs on its own Engine snapshot; nothing written
             print(refusal, file=sys.stderr)
             return 2
+        if args.verb in ("arm", "check"):
+            _resolve_target(ctx, args)   # before the lock: its network fallback never holds it
         if args.verb != "restore":
             ctx.lock()
         return VERBS[args.verb](ctx, args)

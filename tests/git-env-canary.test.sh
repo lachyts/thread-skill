@@ -7,6 +7,7 @@
 # A Bookkeeping miss (record missing, unreadable, not armed) runs the state check and trips only when it fails (the
 # bm cases). tests/contracts/git-env-canary.test.mjs pins the prose. The pc
 # cases pin a rollout clone beside its in-place twin (ADR 0042): only the clone is armed, and only its own move trips.
+# The x cases pin arm's and check's own --repo and --default (p70-5), and the y cases a refused flag's `run instead:`.
 #
 # Hermetic: every repo lives under mktemp with a local bare repo as its only remote; the vault (rollout note + task
 # notes) is temp; THREAD_GIT_ENV_DIR points the records into temp; every canary verb gets --tasks-dir explicitly
@@ -1370,6 +1371,80 @@ has "$line" "in-place: $IP fast-forwarded to origin/master" "pc4: --refresh-in-p
 ok "$([ "$(git -C "$IP" rev-parse HEAD)" != "$old" ] && echo moved)" moved "pc4: … IP moved"
 chk A; ok "$rc|$(recf A task state)" '0|"checked"' "pc4: … and R's check is clean"
 unset GIT_SSH_COMMAND GIT_SSH_VARIANT SRV
+
+# ── x: target resolution (p70-5) ─────────────────────────────────────────────────────────────────────────────
+# arm and check given no --repo bind it to the rollout's Project root; given no --default they read it from the task's
+# prepare record (integrate, verify, race-verify), the records the rollout already holds, an unacked trip line, else
+# origin's answer through default-branch.sh. Nothing is armed or written when none answers.
+scen x1
+mkt A in_progress
+can arm --slug A --kind task
+ok "$rc|$(recf A task repo)|$(recf A task default)" "0|\"$R\"|\"master\"" "x1: arm with no --repo and no --default, no record yet → the Project root and origin's master"
+can check --slug A --kind task
+ok "$rc|$(recf A task state)" '0|"checked"' "x1: … and check with no flags → clean"
+scen x2
+mkt A in_progress; mkt B in_progress
+arm A
+g -C "$R" remote set-url origin "$S/nowhere.git"
+can arm --slug B --kind task
+ok "$rc|$(recf B task default)" '0|"master"' "x2: another arm with no --default, origin unreachable → the records' master, origin never asked"
+can check --default other --slug B --kind task
+ok "$rc" 2 "x2: check --default other against records naming master → 2"
+has "$err" "--default other differs from the rollout's recorded default master" "x2: … named"
+scen x3
+mkt A review 'pr: https://github.com/o/r/pull/1' 'integrating: 2026-10-14T10:00+00:00'; mkt B in_progress
+arm B
+mkdir -p "$R/.claude/integration"; printf '{"default": "other"}\n' > "$R/.claude/integration/A.prepare.json"
+can arm --slug A --kind integrate
+ok "$rc|$(recf A integrate state)" '2|<none>' "x3: an integrate window reads prepare's default (other) first, against records naming master → 2, nothing armed"
+has "$err" "--default other differs from the rollout's recorded default master" "x3: … named"
+printf '{"default": null}\n' > "$R/.claude/integration/A.prepare.json"
+can arm --slug A --kind integrate
+ok "$rc|$(recf A integrate default)" '0|"master"' "x3: a prepare record with no default → the records' master"
+scen x4
+mkt A in_progress
+arm A
+HOME="$S/h" python3 "$CAN" check-all --rollout "$RO" > "$S/out" 2> "$S/err"; rc=$?
+ok "$rc" 2 "x4: (control) check-all --rollout alone under a HOME with no tasks dir → 2"
+mkdir -p "$S/h/repos/obsidian/Work"; ln -s "$V" "$S/h/repos/obsidian/Work/Tasks"
+HOME="$S/h" python3 "$CAN" check-all --rollout "$RO" > "$S/out" 2> "$S/err"; rc=$?
+ok "$rc|$(cat "$S/err")" "0|" "x4: check-all --rollout alone, the snippet's line, reads the default tasks dir → 0"
+scen x5
+mkt A in_progress
+mkro -
+can arm --slug A --kind task
+ok "$rc|$(recf A task state)|$(grep -c 'git-env' "$RO")" '2|<none>|0' "x5: no Project root and no --repo → 2, nothing armed or logged"
+has "$err" "has no \`Project root:\` line: the canary cannot bind --repo" "x5: … named"
+scen x6
+mkt A in_progress
+g -C "$R" remote set-url origin "$S/nowhere.git"
+can arm --slug A --kind task
+ok "$rc|$(recf A task state)|$(grep -c 'git-env' "$RO")" '2|<none>|0' "x6: no record and an unreachable origin → 2, nothing armed or logged"
+has "$err" "origin's default branch for $R did not resolve" "x6: … named"
+
+# ── y: a flag a verb does not take names the command to run instead (p70-5) ─────────────────────────────────
+scen y1
+mkt A in_progress
+arm A; cp "$RO" "$S/ro.before"
+can check-all --repo "$R" --default master
+ok "$rc|$(cmp -s "$RO" "$S/ro.before" && echo same || echo changed)" "2|same" "y1: check-all --repo --default → 2, the note unchanged"
+has "$err" "usage: unrecognized arguments: --repo $R --default master; run instead: python3 $CAN check-all --rollout $RO --tasks-dir $V" \
+  "y1: … naming both flags, and the command without them"
+bash -c "$(printf '%s' "$err" | sed -n 's/.*; run instead: //p')" >/dev/null 2>&1
+ok "$?" 0 "y1: the printed command runs → 0"
+scen y2
+mkt A in_progress
+can retire --slug A
+ok "$rc|$(grep -c 'git-env' "$RO")" "2|0" "y2: retire --slug A → 2, nothing written"
+has "$err" "usage: unrecognized arguments: --slug A; run instead: python3 $CAN retire --rollout $RO --tasks-dir $V" "y2: … and the command without it"
+bash -c "$(printf '%s' "$err" | sed -n 's/.*; run instead: //p')" >/dev/null 2>&1
+ok "$?" 0 "y2: the printed command runs → 0"
+scen y3
+mkt A in_progress
+can check-all stray
+ok "$rc" 2 "y3: check-all with a stray positional → 2"
+has "$err" "usage: unrecognized arguments: stray" "y3: … named"
+lacks "$err" "run instead:" "y3: … and no command to run instead (a positional is never dropped)"
 
 # ── p: the snippet's guard ───────────────────────────────────────────────────────────────────────────────────
 awk '/^# thread:git-env-canary/{on=1; next} /^# end thread:git-env-canary/{on=0} on' "$SKILL" > "$TMP/canary.sh"

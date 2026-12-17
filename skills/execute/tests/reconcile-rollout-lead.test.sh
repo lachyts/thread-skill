@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The lead's two reconcile verbs (ADR 0030 decisions 3 and 4, p12-9): `hand-back` (a set-aside task re-enters
 # the queue at the stage it stopped: Integration -> review, its own run -> in_progress) and `log-integration`
-# (the lead's own clean-path Integration record, one `path=lead` line through _integration_log_line). Temp
-# notes only; no vault, no network.
+# (the lead's own clean-path Integration record, one `path=lead` line through _integration_log_line), and a flag a
+# verb does not take, refused with the command to run instead (p70-5). Temp notes only; no vault, no network.
 # Usage: bash reconcile-rollout-lead.test.sh   (exit 0 = pass)
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
@@ -232,6 +232,24 @@ before=$(cat "$D/c.md")
 li c 2026-10-02T12:30+00:00 "${A:0:39}" "$H" "$B"; ok "$rc|$(cat "$D/c.md")" "1|$before" "log-integration refuses a short anchor"
 li c 2026-10-02T12:30+00:00 "$A" "$(printf 'G%.0s' $(seq 40))" "$B"; ok "$rc|$(cat "$D/c.md")" "1|$before" "log-integration refuses a non-hex head"
 li c "yesterday" "$A" "$H" "$B"; ok "$rc|$(cat "$D/c.md")" "1|$before" "log-integration refuses a non-ISO --started"
+# p70-5: a flag the verb does not take is refused (exit 2) before anything is read, naming the one command to run instead
+# when the call without it means the same; a flag before a kept positional (it might have taken it as its value) gets none.
+scen log-flag
+mkro
+mkt a review "pr: $PR" 'ready: 2026-10-02T12:00+00:00'
+before=$(cat "$D/a.md")
+out=$(python3 "$SCRIPT" log-integration --tasks a --tasks-dir "$D" --started 2026-10-02T12:30+00:00 --anchor "$A" --head "$H" --base "$B" --now 2026-10-02T12:47:30+00:00 --rollout "$D/ro.md" 2>&1); rc=$?
+ok "$rc|$(cat "$D/a.md")" "2|$before" "log-integration --rollout (a flag it does not take) → 2, the note unchanged"
+has "$out" "reconcile-rollout.py log-integration: usage: unrecognized arguments: --rollout $D/ro.md; run instead: python3 " "log-integration --rollout: … named, with a command to run instead"
+has "$out" "reconcile-rollout.py log-integration --tasks a --tasks-dir $D --started 2026-10-02T12:30+00:00 --anchor $A --head $H --base $B --now 2026-10-02T12:47:30+00:00" \
+  "log-integration --rollout: … the same call without the flag"
+bash -c "$(printf '%s' "$out" | sed -n 's/.*; run instead: //p')" >/dev/null 2>&1
+ok "$?" 0 "log-integration --rollout: … the printed command runs → 0"
+has "$(awk '/^## Integration log/{on=1; next} on && NF' "$D/a.md")" " integrated path=lead pr=7 anchor=$A head=$H base=$B " "log-integration --rollout: … and logs the line"
+out=$(python3 "$SCRIPT" speed-hold --bogus apply --rollout "$D/ro.md" 2>&1); rc=$?
+ok "$rc" 2 "speed-hold --bogus apply → 2"
+has "$out" "reconcile-rollout.py speed-hold: usage: unrecognized arguments: --bogus" "speed-hold --bogus apply: … named"
+hasnt "$out" "run instead:" "speed-hold --bogus apply: … with no command to run instead (--bogus might take apply)"
 
 # ── approve-gates routes by the stage the gate stopped (p12-14; the p12-16 pairing rule) ─────────────
 # A gate-pending note's stage is the `## Integration log`'s LAST line paired with its status: `set-aside`
