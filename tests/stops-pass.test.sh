@@ -4,8 +4,9 @@
 #   T1  the Verify fixture: one stop of each rule on a serial chain, a Felt check and a payment gate. One scripted pass
 #       clears the first four through their writers and marks the fifth his; the Felt check and the payment gate are
 #       untouched; Cleared for you holds one closing line per act with its undo; a second pass writes nothing.
-#   T2  refusals: sign-ruling refuses every gate needs-you reads his, Upkeep's fence and live_publish_systems, a bounced
-#       or questioned note, the quote fence's every out-of-list place, and every pause but a sign-off pause.
+#   T2  refusals: sign-ruling refuses every gate needs-you reads his, one reading (p72-2's _pass_refusal): Upkeep's fence,
+#       an unsettled live publish, a bounced or questioned note; the quote fence's every out-of-list place, and every
+#       pause but a sign-off pause.
 #   T3  Leg open: a held stop is not due; left --held is idempotent on its reading, never its words.
 #   T4  a writer refuses: left --refused, idempotent once whitespace is collapsed; then his.
 #   T5  lead working and the pauses; the pass's own act holds the rest of its parallel rollout for that pass.
@@ -220,22 +221,22 @@ ADR="$V/repo/docs/adr/0001-x.md"
 printf '# 0001\n\n## Decided for you\n\nADR-DFY: merged branches on origin may go.\n\n## Decision\n\nADR-OK: merged branches on origin may go.\n' > "$ADR"
 printf '# Other\n\n%s\n' "$RULING" > "$T/other.md"
 needs
-ok "$(q "$N" 'sorted(x["task"] for x in d["items"] if x["owner"] == "his" and x["source"] == "gate")')" "['f4', 'g-cred', 'g-pay', 'g-spend']" \
-  "T2: needs-you reads the payment, spend and credential gates his, and one fence word (stored data)"
+ok "$(q "$N" 'sorted({x["task"] for x in d["items"] if x["owner"] == "his" and x["source"] == "gate"})')" \
+  "['f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'g-bounce', 'g-cred', 'g-pay', 'g-q', 'g-spend', 'g-two']" \
+  "T2: needs-you reads his every gate sign-ruling refuses (p72-2: one reading, _pass_refusal): the payment, spend and credential gates, each fence word and the live publish, the bounce, the question, and both of g-two's gates"
 sign() { RN sign-ruling --task "$1" --ruling "${2:-$RULING}" --where "${3:-$HLD}" --why 'his ruling'; }
 refuse() {  # refuse <name> <want in err> <task> [ruling] [where]
   local b; b=$(snap); sign "$3" "${4:-$RULING}" "${5:-$HLD}"
   ok "$rc|$(snap)" "1|$b" "T2: $1 is refused, nothing written"; has "$err" "$2" "T2: … $1 names its cause"
 }
-refuse 'the payment gate' 'the gate stop (irreversible) is his' g-pay
-refuse 'a spend gate' 'the gate stop (spend) is his' g-spend
-refuse 'a credential gate' 'the gate stop (credential) is his' g-cred
+refuse 'the payment gate' 'a gate a rollback cannot undo (payment)' g-pay
+refuse 'a spend gate' 'a spend gate' g-spend
+refuse 'a credential gate' 'a credential gate' g-cred
 refuse 'a bounced note' 'a bounced note' g-bounce
 refuse 'an open ## Needs you' 'open ## Needs you question' g-q
 refuse 'two gates, one refusable' 'force-push' g-two
-for i in 1 2 3 5 6 7; do refuse "fence word $i" 'an irreversible thing (' "f$i"; done
+for i in 1 2 3 4 5 6 7; do refuse "fence word $i" 'an irreversible thing (' "f$i"; done
 refuse 'a live Webflow publish' 'a live publish of webflow' f8
-refuse 'the stored-data gate needs-you reads his' 'is his' f4
 refuse 'a quote not in the file' 'not written verbatim' g-ok 'Merged branches are never kept around anywhere.'
 refuse 'a missing file' 'none of the three places' g-ok "$RULING" '~/nope/missing.md'
 refuse 'another vault note' 'none of the three places' g-ok "$RULING" "$T/other.md"

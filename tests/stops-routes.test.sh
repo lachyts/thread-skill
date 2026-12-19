@@ -9,7 +9,8 @@
 #       beside a dead Leg; an unreadable record or ledger; cuts, and a Leg's claim before --finish at a sub-millisecond
 #       t0; a gone engine snapshot.
 #   R2  routes precedent and read-only: what routes, what does not (each fence, the fourteen second acts, a gate stopped
-#       at Integration), sign-ruling --precedent and the read-only --ruling, their refusals and --unsign.
+#       at Integration, p72-2's Leg and lead lines, which are no signature of his), sign-ruling --precedent and the
+#       read-only --ruling, their refusals and --unsign.
 #   R3  route felt: an open check on a plain task is the system's, never held; checked and its undo; a carried fix's
 #       is his; a check of feel is marked his on its first pass, no fix filed.
 #   R4  an unclosed chain: his, per why (all four); never listed; none while quiet, open, paused or listed.
@@ -351,12 +352,16 @@ use r2
 GP='credential: use the Algolia test key for the search probe'
 GN='credential: use the Mailgun test key for the mail probe'; GS='credential: use the Twilio test key for the sms probe'
 GU='credential: use the Resend test key for the mail probe'; GQ='credential: use the Sentry test key for the error probe'
+# p72-2: neither a Leg's own settled-publish line nor the lead's is his signature (_his_signature's allowlist)
+GL='credential: use the Postmark test key for the mail probe'; GD='credential: use the Segment test key for the event probe'
 note p0 done - 'Earlier work'
 sec p0 '## Approved gates' "- $GP (approved 2026-12-07, Lachy's \"yes, the test key\")
 - $GN
 - $GS (approved 2026-12-07, under the standing approval)
 - $GU (approved 2026-12-07, signed by Upkeep for Lachy)
 - $GQ (approved 2026-12-07, signed by the Stops pass on his ruling)
+- $GL (approved 2026-12-07, settled publish, signed by its Leg on his ruling)
+- $GD (approved 2026-12-07, signed by the lead)
 - spend: 5 USD on the API (approved 2026-12-07, Lachy's \"fine\")
 - irreversible: delete the old mirror repo (approved 2026-12-07, Lachy's \"go\")
 - irreversible: publish the post live (approved 2026-12-07, Lachy's \"go\")
@@ -371,10 +376,10 @@ ACTS=('then reset the cohort' 'and archive the old flags' 'then add a cohort' 'a
       'and push the results' 'and trigger a recompute' 'and toggle the flag' 'and patch the insight'
       'and save a new insight' 'and invite the analyst')
 AROWS=""; i=1; for a in "${ACTS[@]}"; do i=$((i + 1)); AROWS="$AROWS a$i"; done
-ROWS="pr ann std upk stp spd und pub cu lp two tok ro sen w85 wr upd nom env spw mix int$AROWS"
+ROWS="pr ann std upk stp lgp ldr spd und pub cu lp two tok ro sen w85 wr upd nom env spw mix int$AROWS"
 chain c20 $ROWS
 for r in $ROWS; do note "$r" gate-pending c20 "Row $r"; done
-gates pr "$GP"; gates ann "$GN"; gates std "$GS"; gates upk "$GU"; gates stp "$GQ"; gates spd 'spend: 5 USD on the API'
+gates pr "$GP"; gates ann "$GN"; gates std "$GS"; gates upk "$GU"; gates stp "$GQ"; gates lgp "$GL"; gates ldr "$GD"; gates spd 'spend: 5 USD on the API'
 gates und 'irreversible: delete the old mirror repo'; gates pub 'irreversible: publish the post live'
 gates cu 'irreversible: switch the Stripe checkout live'; gates lp 'irreversible: a live Webflow publish of animately.co'
 gates two "$GP" 'credential: use the Algolia admin key for the search probe'
@@ -389,15 +394,15 @@ sec int '## Integration log' '2026-12-14T23:00+00:00 set-aside path=integrator p
 needs; stops
 ok "$(rt pr)|$(rt ro)|$(rt sen)|$(rt int)" "system|precedent|system|read-only|system|read-only|his|None" \
   "R2: a gate he signed in the same words elsewhere routes precedent; the 16 Dec PostHog text and a Sentry read route read-only; the 16 Dec text stopped at Integration carries no route and is his"
-NR="ann std upk stp spd und pub cu lp two tok mix w85 wr upd nom env spw$AROWS"
+NR="ann std upk stp lgp ldr spd und pub cu lp two tok mix w85 wr upd nom env spw$AROWS"
 ok "$(for r in $NR; do v=$(rt $r); printf '%s ' "${v#*|}"; done)" "$(for r in $NR; do printf 'None '; done)" \
-  "R2: none carries a route (each is the owner rule's as before): no annotation, a standing, Upkeep or Stops-pass mark, a spend, two Upkeep fence words, a cannot_undo class, a live publish, one of two without a precedent, one token off, two routes, p8-5's write gate, write or update appended, no 'already on this Mac', two keys, a spend word, and each of the fourteen second acts"
+  "R2: none carries a route (each is the owner rule's as before): no annotation, a standing, Upkeep, Stops-pass, Leg's settled-publish or lead's mark, a spend, two Upkeep fence words, a cannot_undo class, a live publish, one of two without a precedent, one token off, two routes, p8-5's write gate, write or update appended, no 'already on this Mac', two keys, a spend word, and each of the fourteen second acts"
 RN sign-ruling --task pr --precedent p0 --why 'he signed these words on p0'; ok "$rc" 0 "R2: sign-ruling --precedent signs it"
 ok "$(grep -c 'signed by the Stops pass on his ruling)$' "$T/pr.md")|$(tail -1 "$THREAD_EVENTS_DIR/cleared.jsonl" | q "$(cat)" 'd["act"], d["precedent"], d["where"].endswith("p0.md")')" \
   "1|('signed', 'p0', True)" "R2: … with the pass's mark, the ledger naming the precedent and its note"
 RN sign-ruling --task pr --unsign --why 'he keeps it'; ok "$rc|$(st pr 'd.get("status")')" "0|gate-pending" "R2: --unsign puts it back"
 B=$(snap); RN sign-ruling --task ro --precedent p0 --why w; ok "$rc|$(snap)" "1|$B" "R2: --precedent with no such line is refused"
-for r in ann std upk spd und pub cu lp; do
+for r in ann std upk lgp ldr spd und pub cu lp; do
   B=$(snap); RN sign-ruling --task $r --precedent p0 --why w; ok "$rc|$(snap)" "1|$B" "R2: --precedent on [[$r]] is refused, nothing written"
 done
 RN sign-ruling --task ro --ruling "$RULING" --where "$HLD" --why 'his ruling of 18 Dec'; ok "$rc" 0 "R2: --ruling from how-lachy-decides.md signs a read-only gate"

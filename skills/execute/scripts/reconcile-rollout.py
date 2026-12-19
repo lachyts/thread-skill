@@ -1562,41 +1562,57 @@ Subcommands:
               snapshot guard, below). Exit 0 written or no change; 1 a refusal; 2 usage.
 
   sign-ruling The Stops pass signs a task's gates on a ruling of his it quotes (p71-4, ADR 0090 § p71-4): `sign-ruling
-              --task S (--ruling R --where F | --precedent P) --why W [--ran M] [--tasks-dir D] [--gh-bin gh] [--now T]
-              [--dry-run]`, one task per call. --precedent (p72-1, route `precedent`) quotes his own signature of the
-              same gate on task P (_gate_precedent: an `## Approved gates` line of P equal under _norm_gate, with his
-              approval date and no machine mark), each pending gate's own, on the run route only. A credential line on
-              route `read-only` (_read_only_read) passes the credential refusal only with --where realpathing to
-              how-lachy-decides.md on the run route; every other refusal stands. Repeat: no `## Gated inputs (awaiting sign-off)` line, and every Stops-pass line of
-              `## Approved gates` with its `signed` line the newest closing line for (_pass_mark_key("gate", <its gate>),
-              S): `<S>: gates already approved [no-change]`. Through _stops_act, every pending line must be a listed
-              `system` gate stop, none held; then, all or nothing, it refuses in order: gated_inputs.py will not load;
-              _upkeep_refusal's why (a line that names no gate kind, a spend, an IRREVERSIBLE_THINGS word, a bounced
-              note, an open `## Needs you`); a credential line; any cannot_undo class; a live_publish_systems hit; a
-              status other than gate-pending; the quote fence (_ruling_quoted: --where realpaths to how-lachy-decides.md,
-              an ADR under docs/adr/ or S's own note; R at least 12 characters, verbatim once whitespace is collapsed,
-              never the stop's own words, and counted only outside a decided-for-you heading, in S's note under `##
-              Decisions`); any pause on its rollout but a stamped `paused_for: sign-off`. It reads _gate_stage before any
-              write, then writes approve-gates' core: each gate `- <gate> (approved <date>, signed by the Stops pass on
-              his ruling)` under `## Approved gates`, _sign_route's flip, one `## Notes` line quoting R and F, one
-              `signed` entry per gate under `## Stops pass`; Run record gate-signed {standing: false, gates: n, by:
-              stops-pass} and on the Integration route ready {pr}; one `signed` pair per gate with ruling, where and
-              stage. Its undo is `sign-ruling --unsign` on the run route, and on the Integration route a `none:` value
-              (no verb puts back a task gone straight to the Integration queue). `--unsign --task S --why W` is his
-              undo, never the pass's: the repeat path (each signed key of S already overturned, or closed here through
-              _stops_finish -> `[no-change]`), then four checks in order, each exit 1 with nothing written: (1) the
-              signature (a Stops-pass line whose `signed` line is the newest closing line for its key, else `nothing the
-              Stops pass signed on [[S]]`); (2) the route (a `signed` line of stage integration: `was signed at
-              Integration (status review): no verb puts it back`); (3) held_of's reading of its rollout (a serial chain
-              refuses `Leg open` only, since leg.py begin refuses every pause stamp; a parallel rollout refuses a
-              drain, a catch-up, a hand-over and an unknown paused_for, each with its own line, then `lead working` and
-              `lead unread`: his own stamped `paused:` and a sign-off pause pass, since nothing is launched under them);
-              (4) `status: in_progress` with `gates_signed:` (its three removers, mark-started, a Leg's claim and
-              defer, spend the signature: `its signature is spent`). Then the pass's lines go back from `## Approved
-              gates` to `## Gated inputs (awaiting sign-off)`, `status: gate-pending`, `gates_signed:` removed, `owner:`
-              as it reads, one `## Notes` line, and per gate an `overturned` entry then a `his` entry (its proposal `You
-              overturned the Stops pass's signed of <date>: <his words>`), one stamp, one save, one `overturned` pair
-              per gate. Guard-exempt (below). Exit 0 written or no change; 1 a refusal; 2 usage.
+              --task S (--ruling R --where F | --precedent P | --publish G --ruling R --where F) --why W [--ran M]
+              [--tasks-dir D] [--gh-bin gh] [--now T] [--dry-run]`, one task per call. --precedent (p72-1, route
+              `precedent`) quotes his own signature of the same gate on task P (_gate_precedent: an `## Approved gates`
+              line of P equal under _norm_gate, closed by his own signature, _his_signature's three forms), each pending
+              gate's own, on the run route only. A credential line on route `read-only` (_read_only_read) passes the
+              credential refusal only with --where realpathing to how-lachy-decides.md on the run route; every other
+              refusal stands. Repeat: no `## Gated inputs (awaiting sign-off)` line, and every Stops-pass line of `##
+              Approved gates` with its `signed` line the newest closing line for (_pass_mark_key("gate", <its gate>),
+              S): `<S>: gates already approved [no-change]`. Then, all or nothing, it refuses in order: gated_inputs.py
+              will not load; _pass_refusal's why (p72-2, the one reading needs-you's owner reads: per gate, Upkeep's
+              fence through _fence_hit, a line that names no gate kind, a spend or an IRREVERSIBLE_THINGS word, its
+              `live publish` word deferred for a Webflow gate with one publish verb; any cannot_undo class; a live
+              publish of any system but webflow, or a Webflow one with a change not settled on his record,
+              _settled_publish; then a bounced note, an open `## Needs you`, and a credential line unless every gate is
+              a read-only read on the run route, or with --precedent any stop at Integration); through _stops_act, every
+              pending line must be a listed `system` gate stop, none held; then a status other than gate-pending; the
+              quote fence (_ruling_quoted: --where realpaths to how-lachy-decides.md, an ADR under docs/adr/ or S's own
+              note; R at least 12 characters, verbatim once whitespace is collapsed, never the stop's own words, and
+              counted only outside a decided-for-you heading, in S's note under `## Decisions`); any pause on its
+              rollout but a stamped `paused_for: sign-off`. It reads _gate_stage before any write, then writes
+              approve-gates' core: each gate `- <gate> (approved <date>, signed by the Stops pass on his ruling)` under
+              `## Approved gates`, _sign_route's flip, one `## Notes` line quoting R and F, one `signed` entry per gate
+              under `## Stops pass`; Run record gate-signed {standing: false, gates: n, by: stops-pass} and on the
+              Integration route ready {pr}; one `signed` pair per gate with ruling, where and stage, and for a settled
+              publish `settled` and `oldValue` (p72-2; its did names each change and the way back, and a line too long
+              in full takes the compact form, _settled_fit). Its undo is `sign-ruling --unsign` on the run route, and on
+              the Integration route a `none:` value (no verb puts back a task gone straight to the Integration queue).
+              `--publish G --task S --ruling R --where F --why W [--ran M]` (p72-2, _sign_publish) is a serial chain's
+              Leg signing its own widened Webflow gate G at its claim or mid-work at the publish step, with no re-claim:
+              S `in_progress`, owned by `leg-<n>`, no pending gate section, its rollout serial and not paused, G one
+              Webflow `irreversible:` publish, _pass_refusal passing over G, the newest `## Stops pass` word on its key
+              neither his nor overturned, the quote fence; then one save (G under `## Approved gates` as `(approved
+              <date>, settled publish, signed by its Leg on his ruling)`, a `## Notes` line, a `signed` entry) and one
+              pair of stage `leg`, whose undo is `none: put back the old value (…) and publish again`; no gate-signed
+              event. Repeat: a closing `signed` -> `[no-change]`, an open `began` whose act is done -> _stops_finish.
+              With --precedent or --unsign, or without R, F or W: usage. `--unsign --task S --why W` is his undo, never
+              the pass's: the repeat path (each signed key of S already overturned, or closed here through _stops_finish
+              -> `[no-change]`), then four checks in order, each exit 1 with nothing written: (1) the signature (a
+              Stops-pass line whose `signed` line is the newest closing line for its key, else `nothing the Stops pass
+              signed on [[S]]`, or, when a Leg's signed publish is all there is, its `none:` undo); (2) the route (a
+              `signed` line of stage integration: `was signed at Integration (status review): no verb puts it back`);
+              (3) held_of's reading of its rollout (a serial chain refuses `Leg open` only, since leg.py begin refuses
+              every pause stamp; a parallel rollout refuses a drain, a catch-up, a hand-over and an unknown paused_for,
+              each with its own line, then `lead working` and `lead unread`: his own stamped `paused:` and a sign-off
+              pause pass, since nothing is launched under them); (4) `status: in_progress` with `gates_signed:` (its
+              three removers, mark-started, a Leg's claim and defer, spend the signature: `its signature is spent`).
+              Then the pass's lines go back from `## Approved gates` to `## Gated inputs (awaiting sign-off)`, `status:
+              gate-pending`, `gates_signed:` removed, `owner:` as it reads, one `## Notes` line, and per gate an
+              `overturned` entry then a `his` entry (its proposal `You overturned the Stops pass's signed of <date>:
+              <his words>`), one stamp, one save, one `overturned` pair per gate. Guard-exempt (below). Exit 0 written
+              or no change; 1 a refusal; 2 usage.
 
   moving      The Watchdog's reading (ADR 0048, p29-7; status SKILL.md § The Watchdog's reading, which carries the
               safety wording's one copy): `--rollout <note> [--tasks-dir D] [--now ISO] [--stall-after MIN]
@@ -20607,14 +20623,29 @@ def _read_only_read(gi, gate):
 
 
 _PRECEDENTS = {}   # _gate_precedent's index per tasks dir: {its realpath: {normed gate: [(slug, line)]}}
+# His own signature on an `## Approved gates` line (p72-2): an allowlist of three suffix forms, last on the line. Every
+# other suffix (the standing approval's, Upkeep's, the Stops pass's, a Leg's, a lead's) is an agent's, never his.
+HIS_SIGNATURE_RE = re.compile(r"\(approved (\d{4}-\d{2}-\d{2})(?:, asked ahead at (?:orient|schedule)|"
+                              r", Lachy['’]s \"[^\"]*\"(?:, relayed by [^)]*)?)?\)\s*$")
+
+
+def _his_signature(line):
+    """The date of his own signature closing an `## Approved gates` line (p72-2, ADR 0090 § p72-2): `(approved
+    <date>)`, `(approved <date>, asked ahead at orient|schedule)` or `(approved <date>, Lachy's "<words>"[, relayed by
+    …])`; else None. An allowlist: a line an agent signed (gated_inputs.py's STANDING_MARK, UPKEEP_ANNOT, STOPS_ANNOT,
+    LEG_PUBLISH_ANNOT, `signed by the lead`) or one with no suffix is never his. _gate_precedent and _settled_publish
+    read it."""
+    m = HIS_SIGNATURE_RE.search(str(line or "").rstrip())
+    return m.group(1) if m else None
 
 
 def _gate_precedent(tasks_dir, task, gate, on=None):
     """A precedent for `gate` (route `precedent`, p72-1; his "Yes, if it can be undone" of 2026-12-19): (slug, line)
     of the first `## Approved gates` line of another task under `tasks_dir` (root and Archive) equal to it under
-    _norm_gate whose closing annotation (GATE_ANNOT_RE) carries an approval date (gated_inputs.py's approved_date) and
-    none of the machine marks (gated_inputs.py's STANDING_MARK, UPKEEP_ANNOT, STOPS_ANNOT): an allowlist, so a line with
-    no annotation, or one an agent signed, is never his signature. `on` (sign-ruling --precedent) keeps only that
+    _norm_gate whose closing annotation is his own signature (_his_signature, p72-2: one of its three forms, never a
+    machine mark such as gated_inputs.py's STANDING_MARK, UPKEEP_ANNOT, STOPS_ANNOT or LEG_PUBLISH_ANNOT): an allowlist,
+    so a line with no annotation, or one an agent signed, is never his signature. `on` (sign-ruling --precedent) keeps
+    only that
     task's lines. None with none. The lines are indexed once per process per tasks dir (its realpath), from one walk
     (_walk_of) the index does not keep, so a process that reads routes for many tasks walks the vault once: a line of
     his written later in the same process is not seen, which reads no precedent (his, the fail-closed side), and the
@@ -20624,15 +20655,10 @@ def _gate_precedent(tasks_dir, task, gate, on=None):
     key = os.path.realpath(str(tasks_dir))
     idx = _PRECEDENTS.get(key)
     if idx is None:
-        gi = _gated()
-        marks = (gi.STANDING_MARK.lower(), UPKEEP_ANNOT.lower(), STOPS_ANNOT.lower())
         idx = {}
         for path, note in _walk_of(Path(tasks_dir)).entries:
             for line in note.section_text(APPROVED_GATES_SECTION).split("\n"):
-                if not line.strip():
-                    continue
-                m = GATE_ANNOT_RE.search(line.rstrip())
-                if m is None or gi.approved_date(line) is None or any(k in m.group(0).lower() for k in marks):
+                if not line.strip() or _his_signature(line) is None:
                     continue
                 idx.setdefault(_norm_gate(line), []).append((path.stem, line.strip()))
         _PRECEDENTS[key] = idx
@@ -20680,6 +20706,22 @@ def _sign_route(note, slug, now):
     return stage, route, ready_pr
 
 
+def _fence_hit(gi, g, defer_live=False):
+    """Upkeep's fence on one gate, _upkeep_refusal's per-gate checks in order: (cause, why), cause `kindless` (a line
+    that names no gate kind, gi.names_kind), `spend` or `fenced` (its first IRREVERSIBLE_THINGS hit; with `defer_live`,
+    p72-2, a `live publish` hit is passed over, for _gate_refusal to read a Webflow gate with one publish verb); else
+    None."""
+    if not gi.names_kind(g):
+        return "kindless", f"a pending line that names no gate kind: {g}"
+    if gi.gate_kind(g) == "spend":
+        return "spend", f"a spend gate: {g}"
+    hit = next((h for h in gi.hits(g, gi.IRREVERSIBLE_THINGS) if not (defer_live and h["word"] == "live publish")),
+               None)
+    if hit is not None:
+        return "fenced", f"an irreversible thing ({hit['word']}): {g}"
+    return None
+
+
 def _upkeep_refusal(note, gates, gi):
     """Why Chorus's Upkeep may not sign this gate-pending note for Lachy (approve-gates --upkeep-note; p60-2, ADR
     0034's 2026-12-04 amendment: a sign-off whose effect can be undone), else None. All or nothing, read before any
@@ -20689,18 +20731,380 @@ def _upkeep_refusal(note, gates, gi):
     second fence behind Chorus's own classifier, which holds every such gate before it answers. Its second caller is
     sign-ruling (p71-4): the Stops pass signs no gate this fence refuses."""
     for g in gates:
-        if not gi.names_kind(g):
-            return f"a pending line that names no gate kind: {g}"
-        if gi.gate_kind(g) == "spend":
-            return f"a spend gate: {g}"
-        hit = gi.hits(g, gi.IRREVERSIBLE_THINGS)
-        if hit:
-            return f"an irreversible thing ({hit[0]['word']}): {g}"
+        hit = _fence_hit(gi, g)
+        if hit is not None:
+            return hit[1]
     if note.has_heading(GATE_BOUNCE_SECTION):
         return f"a bounced note ({GATE_BOUNCE_SECTION}: the plan judge never approved its plan)"
     if note.section_text(NEEDS_HUMAN_SECTION).strip():
         return f"a note with an open {NEEDS_HUMAN_SECTION} question"
     return None
+
+
+# ---- a settled publish (p72-2, ADR 0090 § p72-2) ---------------------------------------------------------------------
+# A Webflow publish ships everything staged, so it is signed for him (the Stops pass's sign-ruling, a Leg's sign-ruling
+# --publish) only when every change its gate names is settled on his own record. _pass_refusal is the one reading:
+# needs-you's owner (unfinished-rollout.py's owner_of and gate_route) and both writers read it, so they never disagree.
+
+_PUBLISH_IDX = {}   # _settled_publish's index per tasks dir: {realpath: {"ids": {id: [path]}, "stems": {stem: path}}}
+PUBLISH_HEADING_RE = re.compile(r"^## Decisions \((?:(?:asked ahead|signed) (\d{4}-\d{2}-\d{2})|"
+                                r"(\d{4}-\d{2}-\d{2})(?:,[^)]*)? grill)\)\s*$")
+PUBLISH_STAGING_RE = re.compile(r"^\s*(?:[-*+]\s+)?\*\*[^*\n]+\*\*")        # a staging line's opening `**…**` label
+PUBLISH_ITEM_ID_RE = re.compile(r"[A-Za-z]+\s+item\s+`?([0-9a-fA-F]{24})(?![0-9a-fA-F])")   # `<word> item <id>`
+PUBLISH_OLD_RE = re.compile(r"^\s*(?:[-*+]\s+)?\*\*(Old\b[^*\n]*)\*\*", re.M)   # the way back: `**Old …**`
+PUBLISH_LEFT_OUT_RE = re.compile(r"decided for (?:you|lachy)", re.I)
+PUBLISH_LEFT_OUT_OPEN = ("planner:", "month line:")
+
+
+def _publish_index(tasks_dir):
+    """_settled_publish's index of `tasks_dir` (root and Archive), built from one walk (_walk_of) once per process per
+    tasks dir (its realpath), as _PRECEDENTS is: each Webflow id -> the paths of the notes whose body holds it, and each
+    stem -> its path (a root copy before an archived one). Paths only: every note is read fresh by its reader, and a
+    path gone since the walk reads as absent. The writers (sign-ruling, its --publish) drop their entry first."""
+    key = os.path.realpath(str(tasks_dir))
+    idx = _PUBLISH_IDX.get(key)
+    if idx is None:
+        gi = _gated()
+        walk = _walk_of(Path(tasks_dir))
+        ids = {}
+        for path, note in walk.entries:
+            for m in gi.WEBFLOW_ID_RE.finditer(note._body):
+                held = ids.setdefault(m.group(0).lower(), [])
+                if path not in held:
+                    held.append(path)
+        idx = _PUBLISH_IDX[key] = {"ids": ids, "stems": {stem: path for stem, (path, _n) in walk.index.items()}}
+    return idx
+
+
+def _publish_note(path):
+    """A note read fresh for _settled_publish, or None when it is gone or will not read."""
+    try:
+        return Note(Path(path))
+    except (OSError, ValueError):
+        return None
+
+
+def _publish_bullets(text):
+    """A section's top-level list items, each with its continuation lines joined by one space, and the sub-heading it
+    sits under (a `###`-or-deeper heading, or None): [(item, sub-heading)]."""
+    out, sub = [], None
+    for line in text.split("\n"):
+        if re.match(r"^#{3,6}\s", line):
+            sub = line.strip()
+            continue
+        if re.match(r"^[-*+]\s+", line):
+            out.append([line.strip(), sub])
+        elif line.strip() and out and line[:1].isspace():
+            out[-1][0] = f"{out[-1][0]} {line.strip()}"
+    return [(re.sub(r"^[-*+]\s+", "", item), s) for item, s in out]
+
+
+def _publish_part(gi, text, ids=None, links=None):
+    """One sentence or clause as _settled_publish reads it: its text, content words, ids and links (case-folded)."""
+    t = str(text or "")
+    return {"text": t, "words": set(gi.publish_words(t)),
+            "ids": set(ids) if ids is not None else {m.group(0).lower() for m in gi.WEBFLOW_ID_RE.finditer(t)},
+            "links": {str(x).strip().lower() for x in (links if links is not None else
+                                                       (m.group(1) for m in gi.TASK_LINK_RE.finditer(t)))}}
+
+
+def _publish_records(gi, stem, note, done):
+    """His dated records on one note (p72-2): each `## Approved gates` line his signature closes (_his_signature), and
+    each bullet under a `## Decisions (asked ahead <date>)`, `(signed <date>)` or `(<date>[, …] grill)` heading but
+    those under a Decided-for-you sub-heading, those naming `decided for you` or `decided for Lachy`, and `Planner:` and
+    `Month line:` bullets. [{task, date, section, parts, units}]: `parts` are its sentences or clauses in order (a
+    signed line's D1 clauses; a bullet's question, then its answer's sentences), `units` the ones that may settle (a
+    signed `irreversible:` Webflow live publish's clauses but its open ones; an approving answer's units)."""
+    out = []
+    for line in note.section_text(APPROVED_GATES_SECTION).split("\n"):
+        date = _his_signature(line) if line.strip() else None
+        if date is None:
+            continue
+        gate = re.sub(r"^[-*+]\s+", "", line.strip())
+        changes = gi.publish_changes(gate)
+        parts = [_publish_part(gi, c["raw"]) for c in changes]
+        units = []
+        if gi.gate_kind(gate) == "irreversible" and gi.live_publish_systems(gate).get("webflow"):
+            units = [_publish_part(gi, c["raw"]) for c in changes if not c["open"]]
+        out.append({"task": stem, "date": date, "section": APPROVED_GATES_SECTION[3:], "parts": parts, "units": units})
+    for heading in [l.strip() for l in note._body.split("\n") if PUBLISH_HEADING_RE.match(l.strip())]:
+        m = PUBLISH_HEADING_RE.match(heading)
+        date = m.group(1) or m.group(2)
+        for item, sub in _publish_bullets(note.section_text(heading)):
+            if (sub and "decided for you" in sub.lower()) or PUBLISH_LEFT_OUT_RE.search(item) or \
+                    item.lower().startswith(PUBLISH_LEFT_OUT_OPEN):
+                continue
+            if item.count("→") == 1:
+                question, answer = (x.strip() for x in item.split("→"))
+                question = " ".join(question.replace("**", "").split())
+                sentences = gi.publish_sentences(question) + gi.publish_sentences(gi.answer_text(answer))
+                units = [_publish_part(gi, u) for u in gi.approving_units(answer, question, done)]
+            else:
+                sentences, units = gi.publish_sentences(item.replace("**", "")), []
+            out.append({"task": stem, "date": date, "section": heading[3:],
+                        "parts": [_publish_part(gi, x) for x in sentences], "units": units})
+    return out
+
+
+def _publish_shares(part, c):
+    """Whether a sentence or clause shares a change: 2 of its content words, one of its ids, or its link."""
+    return len(part["words"] & set(c["words"])) >= 2 or bool(part["ids"] & set(c["ids"])) or \
+        bool(part["links"] & set(c["links"]))
+
+
+def _publish_held(gi, rec, c, done):
+    """Whether a record holds back a change: one of its parts that shares the change is held (gi.held_unit, the next
+    part its next sentence)."""
+    parts = rec["parts"]
+    return any(_publish_shares(p, c) and gi.held_unit(p["text"], parts[i + 1]["text"] if i + 1 < len(parts) else "",
+                                                         done)
+               for i, p in enumerate(parts))
+
+
+def _settled_publish(gi, tasks_dir, slug, note, gate):
+    """Which changes a Webflow publish gate names are settled on his record (p72-2, ADR 0090 § p72-2's D2): {settled:
+    [{change, task, section, date, old}], unsettled: [{change, why}]}. Reads only. Its scope is a gate
+    gated_inputs.py's live_publish_systems reads as webflow with one publish verb (publish_verb); any other gate, or
+    one naming more changes than a Cleared line holds (run_record.py's CLEARED_SETTLED_MAX), leaves every change
+    unsettled. A change (publish_changes) is refused when it is open-ended, names a second act, has fewer than 3
+    content words and no reference, or says `another` with no reference. One with no reference (Rule A) is settled when
+    every content word sits in one unit of one record of his on this note (_publish_records), a unit with ids or links
+    never settling it; one with a reference (Rule B) when no touching note (one holding an id, or the linked note) waits
+    on him, a candidate (a touching note holding every id, or the linked note, with a staging line or a record of his
+    that shares it) exists, every candidate is done, he never spoke of it on this note, and a done candidate's record
+    settles it (2 of its words and half, every word from the unit, the id label or the slug's digit words; a
+    quantifier only from the unit). In both, his newest dated records that share it must all settle it, none held; and
+    a newest Stops pass `his` entry on this note, with no signature of his dated after it, holds every change."""
+    gate = re.sub(r"^[-*+]\s+", "", str(gate or "").strip())
+    changes = gi.publish_changes(gate)
+    named = [c["text"] for c in changes] or [gi.APPROVED_SUFFIX_RE.sub("", gate)]
+
+    def every(why):
+        return {"settled": [], "unsettled": [{"change": t, "why": why} for t in named]}
+
+    if not gi.live_publish_systems(gate).get("webflow") or gi.publish_verb(gate) is None:
+        return every("not one Webflow publish")
+    if not changes:
+        return every("names no change")
+    if len(changes) > _run_record().CLEARED_SETTLED_MAX:
+        return every("names more changes than a Cleared line holds")
+    idx = _publish_index(tasks_dir)
+    own = slug.lower()
+    notes = {}
+
+    def read(stem):
+        stem = str(stem).strip().lower()
+        if stem not in notes:
+            path = idx["stems"].get(stem)
+            notes[stem] = (path, _publish_note(path)) if path is not None else (None, None)
+        return notes[stem][1]
+
+    def done(task):
+        n = read(task)
+        return n is not None and _status(n) == "done"
+
+    entries = _pass_entries(note)
+    if entries and entries[-1]["word"] == "his":
+        mark = entries[-1]["at"][:10]
+        if not any((r["date"] > mark) for r in _publish_records(gi, slug, note, done)
+                   if r["section"] == APPROVED_GATES_SECTION[3:]):
+            return every(f"a Stops pass mark of his stands on this task ({mark})")
+    own_records = _publish_records(gi, slug, note, done)
+
+    def old_of(stem, n):
+        m = PUBLISH_OLD_RE.search(n._body) if n is not None else None
+        return f"[[{stem}]] {m.group(1).strip()[:60]}" if m else None
+
+    def newest_fails(recs, settles):
+        dated = [r for r in recs if r["date"]]
+        if not dated:
+            return None
+        top = max(r["date"] for r in dated)
+        bad = next((r for r in dated if r["date"] == top and not settles(r)), None)
+        return f"his newest word on it ({top}, {bad['section']}) does not settle it" if bad else None
+
+    settled, unsettled = [], []
+    for c in changes:
+        c = {**c, "links": [x.lower() for x in c["links"] if x.strip().lower() != own]}
+        words = set(c["words"])
+        ref = bool(c["ids"] or c["links"])
+        why, hit = None, None
+        if c["open"]:
+            why = "an open-ended set of changes"
+        elif c["act"]:
+            why = f"names a second act ({c['act']})"
+        elif len(words) < 3 and not ref:
+            why = "too few words to trace"
+        elif re.search(r"(?<![A-Za-z])another(?![A-Za-z])", c["text"], re.I) and not ref:
+            why = "another chain's change names no task or item"
+        elif not ref:   # Rule A: every word in one unit of one record of his on this note
+            def settles_a(r):
+                return any(words <= gi.unit_words(u["text"]) and not u["ids"] and not (u["links"] - {own})
+                           for u in r["units"]) and not _publish_held(gi, r, c, done)
+            good = [r for r in own_records if settles_a(r)]
+            why = newest_fails([r for r in own_records if any(_publish_shares(p, c) for p in r["parts"])], settles_a)
+            if not good:
+                why = "no one clause or sentence of his on this task holds all its words"
+            elif why is None:
+                hit = (max(good, key=lambda r: r["date"]), old_of(slug, note))
+        else:   # Rule B: the notes that touch it
+            touching, missing = [], None
+            for link in c["links"]:
+                if read(link) is None:
+                    missing = link
+                elif link != own and link not in [s for s, _n in touching]:
+                    touching.append((link, read(link)))
+            for i in c["ids"]:
+                for path in idx["ids"].get(i, ()):
+                    stem = path.stem.lower()
+                    n = _publish_note(path)
+                    if stem != own and n is not None and i in n._body.lower() and \
+                            stem not in [s for s, _n in touching]:
+                        touching.append((stem, n))
+            cands, recs, labels = [], {}, {}
+            for stem, n in touching:
+                recs[stem] = _publish_records(gi, stem, n, done)
+                label, staged = set(), False
+                for h in [l.strip() for l in n._body.split("\n") if l.strip().startswith("## Result")]:
+                    for line in n.section_text(h).split("\n"):
+                        if not PUBLISH_STAGING_RE.match(line):
+                            continue
+                        for m in PUBLISH_ITEM_ID_RE.finditer(line):
+                            if m.group(1).lower() in c["ids"]:
+                                staged = True
+                                label |= set(gi.publish_words(line[:m.start(1)]))
+                labels[stem] = label
+                every_id = stem in c["links"] or all(i in n._body.lower() for i in c["ids"])
+                if every_id and (staged or any(_publish_shares(p, c) for r in recs[stem] for p in r["parts"])):
+                    cands.append((stem, n))
+            for stem, n in touching:
+                ask = [l for l in (n.section_text(NEEDS_HUMAN_SECTION), n.section_text(GATE_PENDING_SECTION)) if l]
+                if (stem, n) in cands and ask:
+                    why = f"[[{stem}]] waits on you ({NEEDS_HUMAN_SECTION} or a pending gate)"
+                elif any(_publish_shares(_publish_part(gi, a), c) for a in ask):
+                    why = f"[[{stem}]] has an open question or a pending gate on it"
+                if why:
+                    break
+            if why is None and missing is not None:
+                why = "its task note is missing"
+            elif why is None and not cands:
+                why = "no task stages or records it"
+            elif why is None:
+                late = next((s for s, n in cands if _status(n) != "done"), None)
+                if late is not None:
+                    why = f"[[{late}]] is not done and stages or speaks to it"
+                elif any(_publish_shares(p, c) for r in own_records for p in r["parts"]):
+                    why = "he spoke about it on this task"
+            if why is None:
+                def settles_b(r):
+                    label, digits = labels.get(r["task"], set()), set()
+                    for part in r["task"].split("-"):
+                        if any(ch.isdigit() for ch in part):
+                            digits.add(gi.publish_words(part)[0] if gi.publish_words(part) else part)
+                    for u in r["units"]:
+                        uw = gi.unit_words(u["text"])
+                        shared = words & uw
+                        if len(shared) < 2 or 2 * len(shared) < len(words):
+                            continue
+                        if all(w in uw or (w not in gi.QUANTIFIERS and (w in label or w in digits)) for w in words):
+                            return not _publish_held(gi, r, c, done)
+                    return False
+                pool = [r for stem, _n in touching for r in recs[stem]]
+                good = [r for stem, _n in cands for r in recs[stem] if settles_b(r)]
+                why = newest_fails([r for r in pool if any(_publish_shares(p, c) for p in r["parts"])], settles_b)
+                if not good:
+                    why = "no record of his on a done task that stages it settles it"
+                elif why is None:
+                    r = max(good, key=lambda x: x["date"])
+                    hit = (r, old_of(r["task"], dict(touching).get(r["task"])))
+        if hit is not None and why is None:
+            r, old = hit
+            settled.append({"change": c["text"], "task": r["task"], "section": r["section"], "date": r["date"],
+                            "old": old})
+        else:
+            unsettled.append({"change": c["text"], "why": why or "not settled"})
+    return {"settled": settled, "unsettled": unsettled}
+
+
+GATE_REFUSAL_WAITS = {"kindless": "kindless", "spend": None, "fenced": "fenced"}   # _fence_hit's cause -> its waits
+
+
+def _gate_refusal(gi, gate, settle=None):
+    """Why one pending gate is never signed for him (p72-2, ADR 0090 § p72-2's D3), else None: {gate, why, waits,
+    detail}, `waits` unfinished-rollout.py's GATE_WAITS key. In order: Upkeep's fence (_fence_hit: kind-less, spend,
+    an IRREVERSIBLE_THINGS word, the `live publish` one deferred for a Webflow gate with one publish verb), a
+    cannot_undo class, then a live publish: any system but webflow refuses, and a Webflow one refuses unless `settle(gate)`
+    (_settled_publish) settles every change it names (settle None reads every change unsettled)."""
+    systems = gi.live_publish_systems(gate)
+    hit = _fence_hit(gi, gate, defer_live=bool(systems.get("webflow")) and gi.publish_verb(gate) is not None)
+    if hit is not None:
+        return {"gate": gate, "why": hit[1], "waits": GATE_REFUSAL_WAITS[hit[0]], "detail": hit[1]}
+    cls = gi.cannot_undo(gate)
+    if cls:
+        why = f"a gate a rollback cannot undo ({cls}): {gate}"
+        return {"gate": gate, "why": why, "waits": cls, "detail": why}
+    if not systems:
+        return None
+    if any(s != "webflow" for s in systems):
+        why = f"a live publish of {', '.join(systems)}: {gate}"
+        return {"gate": gate, "why": why, "waits": "fenced", "detail": why}
+    got = settle(gate) if settle is not None else \
+        {"settled": [], "unsettled": [{"change": c["text"], "why": "not read"} for c in gi.publish_changes(gate)]
+         or [{"change": gate, "why": "not read"}]}
+    if not got["unsettled"]:
+        return None
+    first = got["unsettled"][0]
+    why = f"a live publish of webflow: {first['change']} is not settled ({first['why']}): {gate}"
+    return {"gate": gate, "why": why, "waits": "unsettled",
+            "detail": "unsettled: " + "; ".join(f"{u['change']} ({u['why']})" for u in got["unsettled"])}
+
+
+def _pass_refusal(gi, tasks_dir, slug, note, gates, form="ruling"):
+    """Whether the Stops pass (or a Leg's --publish) may sign a gate-pending task's `gates` for him (p72-2, ADR 0090
+    § p72-2's D3): (refusal, settled), refusal None or {gate, why, waits, detail} (`gate` None for the task's own
+    refusals), `settled` {_pass_mark_key("gate", g): [settled change]} for each Webflow publish read before it. In
+    order: each gate's _gate_refusal; a plan judge's bounce and an open `## Needs you` question; then `ruling`
+    refuses a credential gate unless every gate is a read-only read (_read_only_read) on the run route
+    (_gate_stage), and `precedent` refuses any stop at Integration. needs-you's owner (unfinished-rollout.py) and
+    sign-ruling read this one function."""
+    cache, settled = {}, {}
+
+    def settle(g):
+        if g not in cache:
+            cache[g] = _settled_publish(gi, tasks_dir, slug, note, g)
+        return cache[g]
+
+    for g in gates:
+        refusal = _gate_refusal(gi, g, settle)
+        if refusal is not None:
+            return refusal, settled
+        if cache.get(g, {}).get("settled"):
+            settled[_pass_mark_key("gate", g)] = cache[g]["settled"]
+
+    def task(why, waits):
+        return {"gate": None, "why": why, "waits": waits, "detail": why}
+
+    if note.has_heading(GATE_BOUNCE_SECTION):
+        why = f"a bounced note ({GATE_BOUNCE_SECTION}: the plan judge never approved its plan)"
+        return task(why, "bounce"), settled
+    if note.section_text(NEEDS_HUMAN_SECTION).strip():
+        return task(f"a note with an open {NEEDS_HUMAN_SECTION} question", "question"), settled
+    integration = _gate_stage(note) != "run"
+    creds = [g for g in gates if gi.gate_kind(g) == "credential"]
+    if form == "ruling" and creds:
+        bad = next((g for g in creds if _read_only_read(gi, g) is not None), None)
+        if bad is not None:
+            why = f"a credential gate: {bad}"
+        else:
+            bad = next((g for g in gates if gi.gate_kind(g) != "credential"), None)
+            why = f"a credential gate is signed only beside read-only reads: {bad}" if bad is not None else None
+        if why is None and integration:
+            bad, why = creds[0], "stopped at Integration: a precedent or read-only signature is the run route's only"
+        if why is not None:
+            return {"gate": bad, "why": why, "waits": "credential", "detail": why}, settled
+    if form == "precedent" and integration:
+        return task("stopped at Integration: a precedent or read-only signature is the run route's only", None), settled
+    return None, settled
 
 
 def cmd_approve_gates(args) -> int:
@@ -20833,6 +21237,11 @@ STOPS_TWO_PROCESS = ("rerouted", "parked", "answered", "handed-back")  # --begin
 STOPS_PARK = "stops-pass"                                # `parked-by: stops-pass <date>`: a held park (ADR 0071 d2)
 PARKED_BY_KEY = "parked-by"
 STOPS_ANNOT = "signed by the Stops pass on his ruling"   # a gate's `(approved <date>, …)`, read by GATE_ANNOT_RE
+# p72-2: a Leg's own signature of its widened Webflow gate (sign-ruling --publish), never his (_his_signature)
+LEG_PUBLISH_ANNOT = "settled publish, signed by its Leg on his ruling"
+SETTLED_DID_MAX = 2000                                  # a settled publish's did, cut (CLEARED_TEXT_MAX)
+SETTLED_FIT_CHANGE = 24                                 # the compact form's change, cut
+SETTLED_FIT_OLD = 300                                   # the compact form's oldValue, cut
 STOPS_REFUSED_MAX = 300                                 # a writer's refusal line, cut
 STOPS_PART_MAX = 300                                    # each part of a his proposal, cut
 STOPS_RULING_MIN = 12                                   # the quote fence's shortest ruling
@@ -20852,7 +21261,8 @@ STOPS_UNDO = {
         "run": "python3 -B {rr} sign-ruling --task {task} --unsign --why " + HIS_WORDS + " --tasks-dir {tasks_dir}",
         "integration": "none: signed at Integration: [[{task}]] went straight back to the Integration queue (status "
                        "review), which no verb puts back; take it back through /thread:repair [[{rollout}]] before it "
-                       "merges, or revert it after"},
+                       "merges, or revert it after",
+        "leg": "none: put back the old value ({old}) and publish again"},
     "answered": "none: an answer handed back is not taken back once its task runs; its work lands through its own plan "
                 "gate, review and PR; change the ruling at {where}, then set the task aside with /thread:repair "
                 "[[{rollout}]]",
@@ -21008,12 +21418,83 @@ def _stops_did_undo(f, tasks_dir):
                  place=f"; the place it needs: {f['place']}" if f.get("place") else "",
                  filed=f"; filed [[{f['filed']}]]" if f.get("filed") else "",
                  marked=", and marked the stop it put back his" if f.get("markedKey") else "",
-                 route="back to the Integration queue, status review" if f.get("stage") == "integration"
-                 else "status in_progress, gates_signed:")
+                 route={"integration": "back to the Integration queue, status review",
+                        "leg": "published by its Leg"}.get(f.get("stage"), "status in_progress, gates_signed:"),
+                 old=f.get("oldValue") or "none recorded")
     undo = STOPS_UNDO[act]
     if isinstance(undo, dict):
-        undo = undo["integration" if f.get("stage") == "integration" else "run"]
-    return STOPS_DID[act].format(**names), undo.format(**names)
+        undo = undo[f.get("stage") if f.get("stage") in ("integration", "leg") else "run"]
+    did = STOPS_DID[act].format(**names)
+    if act == "signed" and f.get("settled"):
+        did = _settled_did(did, f)
+    return did, undo.format(**names)
+
+
+def _fit_clauses(clauses, room):
+    """Clauses joined with `; `, never longer than `room` (p72-2): all of them when they fit, else the longest prefix
+    of k clauses plus `; … and <n-k> more`, else ""."""
+    clauses = [str(c) for c in clauses]
+    whole = "; ".join(clauses)
+    if len(whole) <= room:
+        return whole
+    for k in range(len(clauses) - 1, 0, -1):
+        cut = "; ".join(clauses[:k]) + f"; … and {len(clauses) - k} more"
+        if len(cut) <= room:
+            return cut
+    return ""
+
+
+def _settled_did(base, f):
+    """A settled publish's did (p72-2), from its own fields only: STOPS_DID's `signed` text, then each settled change
+    and the record that settled it, then its way back (oldValue); with `compact` the changes by count. Never longer
+    than SETTLED_DID_MAX: cut to one character less, plus `…`."""
+    if f.get("compact"):
+        did = (f"{base}; settled: {len(f['settled'])} changes (its settled field); its way back is the old value (its "
+               "oldValue field)")
+    else:
+        head, tail = "; settled: ", "; once published, its way back is the old value: "
+        room = SETTLED_DID_MAX - len(base) - len(head) - len(tail)
+        named = _fit_clauses([f"{x['change']} by [[{x['task']}]] {x['section']} {x['date']}" for x in f["settled"]],
+                             room // 2)
+        did = base + head + named + tail + _fit_clauses(str(f.get("oldValue") or "none recorded").split("; "),
+                                                        room - len(named))
+    return did if len(did) <= SETTLED_DID_MAX else did[:SETTLED_DID_MAX - 1] + "…"
+
+
+def _settled_fields(changes):
+    """A settled publish's signature fields from _settled_publish's settled entries (p72-2): `settled` (each change cut
+    to run_record.py's CLEARED_CHANGE_MAX, its task and section to their caps) and `oldValue` (one clause per change,
+    its old value or `none recorded on [[task]]`, fitted to CLEARED_OLD_MAX). {} with none."""
+    if not changes:
+        return {}
+    rec = _run_record()
+    settled, olds = [], []
+    for x in changes:
+        change = _stops_fold(x["change"], rec.CLEARED_CHANGE_MAX)
+        settled.append({"change": change, "task": _stops_fold(x["task"], rec.CLEARED_SLUG_MAX),
+                        "section": _stops_fold(x["section"], rec.CLEARED_SOURCE_MAX), "date": x["date"]})
+        olds.append(f"{change}: {x['old']}" if x.get("old") else f"{change}: none recorded on [[{x['task']}]]")
+    old = _fit_clauses(olds, rec.CLEARED_OLD_MAX)
+    return {"settled": settled, **({"oldValue": old} if old else {})}
+
+
+def _settled_fit(f, tasks_dir, rec):
+    """A settled publish's closing fields, fitted to one Cleared for you line (p72-2): `f` as it is unless it carries
+    `settled` and no `compact` and its full closing line (did and undo composed, rec.line_bytes) is over rec.MAX_LINE;
+    then each change cut to SETTLED_FIT_CHANGE, oldValue fitted to SETTLED_FIT_OLD and `compact: true`, which its
+    `began` carries too, so a cut run's --finish recomposes the same did."""
+    if not f.get("settled") or f.get("compact"):
+        return f
+    did, undo = _stops_did_undo(f, tasks_dir)
+    if rec.line_bytes("cleared", {**f, "did": did, "undo": undo}) <= rec.MAX_LINE:
+        return f
+    out = {**f, "settled": [{**x, "change": _stops_fold(x["change"], SETTLED_FIT_CHANGE)} for x in f["settled"]],
+           "compact": True}
+    old = _fit_clauses(str(f.get("oldValue") or "").split("; "), SETTLED_FIT_OLD) if f.get("oldValue") else ""
+    out.pop("oldValue", None)
+    if old:
+        out["oldValue"] = old
+    return out
 
 
 def _stops_began(f):
@@ -21038,6 +21519,7 @@ def _stops_pair(acts, now, tasks_dir, write=None):
     rec = _run_record()
     closes = []
     for f in acts:
+        f = _settled_fit(f, tasks_dir, rec)   # p72-2: a settled publish too long for one line takes its compact form
         did, undo = _stops_did_undo(f, tasks_dir)
         closes.append({**f, "did": did, "undo": undo})
     try:
@@ -21829,6 +22311,13 @@ def cmd_sign_ruling(args) -> int:
     undo of that signature (the module docstring's verb table)."""
     tasks_dir, now, gh = _stops_args(args)
     try:
+        if getattr(args, "publish", None) is not None:   # p72-2: a Leg's own widened Webflow gate
+            missing = [f"--{x}" for x in ("ruling", "where", "why") if not (getattr(args, x) or "").strip()]
+            if args.precedent is not None or args.unsign or missing or not args.publish.strip():
+                print("ERROR: sign-ruling --publish: takes the widened gate, --ruling, --where and --why, and no "
+                      "--precedent or --unsign", file=sys.stderr)
+                return 2
+            return _sign_publish(args, tasks_dir, now, gh)
         if args.unsign:
             if not (args.why or "").strip() or args.ruling or args.where:
                 print("ERROR: sign-ruling --unsign: takes --why \"<his words>\" and no --ruling or --where",
@@ -21847,7 +22336,8 @@ def cmd_sign_ruling(args) -> int:
             return 2
         return _sign_ruling(args, tasks_dir, now, gh)
     except _StopsRefused as e:
-        print(f"ERROR: sign-ruling{' --unsign' if args.unsign else ''}: {e}; nothing written", file=sys.stderr)
+        verb = " --publish" if getattr(args, "publish", None) is not None else " --unsign" if args.unsign else ""
+        print(f"ERROR: sign-ruling{verb}: {e}; nothing written", file=sys.stderr)
         return 1
 
 
@@ -21878,44 +22368,32 @@ def _sign_ruling(args, tasks_dir, now, gh):
         raise _StopsRefused(f"{slug}: no gate under {GATE_PENDING_SECTION}")
     stage = _gate_stage(note)   # before any write: the stage _sign_route sends the task back by
     date = now.astimezone().date().isoformat()
+    try:
+        gi = _gated()
+    except Exception as e:  # noqa: BLE001
+        raise _StopsRefused(f"{slug}: gated_inputs.py will not load ({e})")
+    # p72-2: the one reading needs-you's owner reads too (_pass_refusal: Upkeep's fence, a cannot_undo class, a live
+    # publish not settled on his record, a bounce, an open question, a credential), before the stops are read, so a
+    # gate it makes his is refused with its own why; the index is read afresh, so a note written since is seen
+    _PUBLISH_IDX.pop(os.path.realpath(str(tasks_dir)), None)
+    refusal, traces = _pass_refusal(gi, tasks_dir, slug, note, pending,
+                                    form="precedent" if args.precedent else "ruling")
+    if refusal is not None:
+        raise _StopsRefused(f"{slug}: {refusal['why']}")
 
     def precheck(R, stops):
-        try:
-            gi = _gated()
-        except Exception as e:  # noqa: BLE001
-            raise _StopsRefused(f"{slug}: gated_inputs.py will not load ({e})")
-        why = _upkeep_refusal(note, pending, gi)
-        if why:
-            raise _StopsRefused(f"{slug}: {why}")
         # p72-1: a credential gate is signed only on his own signature of the same words (--precedent) or, every gate a
-        # read-only read with a key already on this Mac, on his ruling quoted from how-lachy-decides.md; both on the run
-        # route only
+        # read-only read with a key already on this Mac (_pass_refusal), on his ruling quoted from how-lachy-decides.md
         if args.precedent:
             for g in pending:
-                if gi.gate_kind(g) == "spend":
-                    raise _StopsRefused(f"{slug}: a spend gate is never signed on a precedent: {g}")
                 if _gate_precedent(tasks_dir, slug, g, on=args.precedent) is None:
                     raise _StopsRefused(f"{slug}: [[{args.precedent}]] holds no signature of his for this gate in the "
                                         f"same words (## Approved gates, his dated sign-off, no machine mark): {g}")
         elif any(gi.gate_kind(g) == "credential" for g in pending):
-            bad = next((g for g in pending if _read_only_read(gi, g) is not None), None)
-            if bad is not None:
-                raise _StopsRefused(f"{slug}: a credential gate: {bad}")
             if os.path.realpath(os.path.expanduser(str(args.where or "").split("#", 1)[0].strip())) != \
                     os.path.realpath(os.path.expanduser(HOW_LACHY_DECIDES)):
                 raise _StopsRefused(f"{slug}: a read-only credential gate is signed only on his ruling in "
                                     "how-lachy-decides.md")
-        if (args.precedent or any(gi.gate_kind(g) == "credential" for g in pending)) and stage != "run":
-            raise _StopsRefused(f"{slug}: stopped at Integration: a precedent or read-only signature is the run "
-                                "route's only")
-        for g in pending:
-            cls = gi.cannot_undo(g)
-            if cls:
-                raise _StopsRefused(f"{slug}: a gate a rollback cannot undo ({cls}): {g}")
-        for g in pending:
-            hit = gi.live_publish_systems(g)
-            if hit:
-                raise _StopsRefused(f"{slug}: a live publish of {', '.join(hit)}: {g}")
         if _status(note) != GATE_PENDING_STATUS:
             raise _StopsRefused(f"{slug}: status is {_status(note)!r}, not {GATE_PENDING_STATUS!r}")
         if not args.precedent:
@@ -21945,7 +22423,8 @@ def _sign_ruling(args, tasks_dir, now, gh):
             f = {"ruling": _stops_fold(args.ruling, 2000), "where": _stops_fold(args.where, 2000), "stage": stage}
         if args.ran:
             f["ran"] = _stops_fold(args.ran, 80)
-        return f
+        # p72-2: a settled publish names each change it settled and the way back
+        return {**f, **_settled_fields(traces.get(stop.get("key")))}
 
     signed = {}
 
@@ -21988,6 +22467,91 @@ def _sign_ruling(args, tasks_dir, now, gh):
     return 0
 
 
+def _sign_publish(args, tasks_dir, now, gh):
+    """sign-ruling --publish (p72-2, ADR 0090 § p72-2's D5): a serial chain's Leg signs its own widened Webflow gate, at
+    its claim or mid-work at the publish step, with no re-claim, when every change it names is settled on his record.
+    Every check runs before any write, each a refusal (exit 1, nothing written): the row `in_progress`, owned by a
+    `leg-<n>`, with no pending gate section; its rollout serial and not paused; the gate one Webflow `irreversible:`
+    publish; _pass_refusal (form ruling) over the gate, the index read afresh; the newest `## Stops pass` word on its
+    key neither `his` nor `overturned`; the quote fence (_ruling_quoted). Repeat: the key's newest line a closing
+    `signed` -> `[no-change]`; an open `began` whose act is done -> closed through _stops_finish. Then one pair (stage
+    `leg`, settled, oldValue) around one save: the `## Approved gates` line `(approved <date>, LEG_PUBLISH_ANNOT)`, one
+    `## Notes` line and one `signed` entry under `## Stops pass`; no gate-signed event (the Leg's row was never set
+    aside)."""
+    slug = args.task.strip()
+    path = tasks_dir / f"{slug}.md"
+    if not path.is_file():
+        raise _StopsRefused(f"{slug}: task note not found at {path}")
+    gate = re.sub(r"^[-*+]\s+", "", args.publish.strip())
+    key = _pass_mark_key("gate", gate)
+    newest, closing = _stops_last(_stops_ledger(), key, slug)
+    if newest is not None and newest is closing and closing.get("act") == "signed":
+        print(f"{slug}: publish already signed [no-change]")
+        return 0
+    if newest is not None and newest.get("act") == "began" and newest.get("of") == "signed":
+        try:
+            done = _stops_post(newest, tasks_dir)
+        except Exception:  # noqa: BLE001 — a post-condition that will not read is not met: a fresh pair
+            done = False
+        if done:
+            return _stops_finish(tasks_dir, now, key, slug)
+    note = Note(path)
+    owner = _scalar(note.get("owner")) or ""
+    if _status(note) != "in_progress" or not re.fullmatch(r"leg-\d+", owner) or note.has_heading(GATE_PENDING_SECTION):
+        pend = ", a pending gate" if note.has_heading(GATE_PENDING_SECTION) else ""
+        raise _StopsRefused(f"{slug}: not a Leg's row at work (status {_status(note) or 'none'}, owner "
+                            f"{owner or 'none'}{pend}): only the Leg that claimed it signs its publish")
+    ro = _note_rollout(note)
+    ro_entry = _note_index(tasks_dir).get(str(ro).lower()) if ro else None
+    if ro_entry is None or _shape(ro_entry[1]) != "serial":
+        raise _StopsRefused(f"{slug}: its rollout [[{ro or '?'}]] is no serial chain: only a chain's Leg signs its "
+                            "publish")
+    if _paused(ro_entry[1]):
+        raise _StopsRefused(f"{slug}: its rollout [[{ro}]] is paused")
+    try:
+        gi = _gated()
+    except Exception as e:  # noqa: BLE001
+        raise _StopsRefused(f"{slug}: gated_inputs.py will not load ({e})")
+    if gi.gate_kind(gate) != "irreversible" or not gi.live_publish_systems(gate).get("webflow"):
+        raise _StopsRefused(f"{slug}: not one Webflow irreversible: publish: {gate}")
+    _PUBLISH_IDX.pop(os.path.realpath(str(tasks_dir)), None)
+    refusal, traces = _pass_refusal(gi, tasks_dir, slug, note, [gate], form="ruling")
+    if refusal is not None:
+        raise _StopsRefused(f"{slug}: {refusal['why']}")
+    word = next((e["word"] for e in reversed(_pass_entries(note)) if e["source"] == "gate" and e["key"] == key), None)
+    if word in ("his", "overturned"):
+        raise _StopsRefused(f"{slug}: the newest Stops pass word on this gate is {word}: it is his")
+    why = _ruling_quoted(args.where, args.ruling, note, [gate])
+    if why:
+        raise _StopsRefused(f"{slug}: {why}")
+    stop = {"source": "gate", "key": key, "home": slug, "kind": "irreversible", "text": gate, "task": slug,
+            "rollout": ro, "project": _stops_module().project_label(_stops_self(), note)}
+    f = {**_stops_base(stop, "signed", args.why), "ruling": _stops_fold(args.ruling, 2000),
+         "where": _stops_fold(args.where, 2000), "stage": "leg", **_settled_fields(traces.get(key))}
+    if args.ran:
+        f["ran"] = _stops_fold(args.ran, 80)
+    date = now.astimezone().date().isoformat()
+
+    def write():
+        fresh = Note(path)
+        existing = [l for l in fresh.section_text(APPROVED_GATES_SECTION).split("\n") if l.strip()]
+        if _norm_gate(gate) not in {_norm_gate(l) for l in existing}:
+            existing.append(f"- {gate} (approved {date}, {LEG_PUBLISH_ANNOT})")
+        fresh.upsert_section(APPROVED_GATES_SECTION, "\n".join(existing))
+        fresh.append_line(NOTES_SECTION, f"- {date} Webflow publish signed by its Leg on his ruling: "
+                                         f"\"{_stops_fold(args.ruling, 600)}\" ({_stops_fold(args.where, 300)}); "
+                                         f"{len(f.get('settled') or [])} settled change(s)")
+        fresh.append_line(STOPS_PASS_SECTION, _stops_entry(_stamp(now), "signed", "gate", key, args.why))
+        fresh.save(dry_run=args.dry_run)
+
+    if args.dry_run:
+        print(f"{slug}: its publish would be signed by its Leg (dry-run)")
+        return 0
+    _stops_pair([f], now, tasks_dir, write)
+    print(f"{slug}: publish signed by its Leg on his ruling ({len(f.get('settled') or [])} settled change(s)) "
+          "[written]")
+    return 0
+
 def _sign_unsign(args, tasks_dir, now, gh):
     """sign-ruling --unsign: his undo of the pass's signature on a task (the undo table's `signed`, stage run). The
     repeat path, then four checks in order: (1) the signature, (2) the route, (3) the held reading, (4) the key. Then
@@ -21999,11 +22563,14 @@ def _sign_unsign(args, tasks_dir, now, gh):
     if not path.is_file():
         raise _StopsRefused(f"{slug}: task note not found at {path}")
     lines = _stops_ledger()
-    keys = []
+    keys, legs = [], {}
     for d in lines:
         if d.get("act") == "signed" and str(d.get("home") or "").casefold() == slug.casefold() and \
                 d.get("key") not in keys:
-            keys.append(d["key"])
+            if d.get("stage") == "leg":   # p72-2: a Leg's signed publish has no undo verb (its undo is `none:`)
+                legs[d["key"]] = d
+            else:
+                keys.append(d["key"])
     # the repeat path: every signature this verb could undo already undone (or a cut undo closed here)
     if keys and all(_stops_repeat(tasks_dir, now, k, slug, "signed") for k in keys):
         print(f"{slug}: unsigned [no-change]")
@@ -22018,6 +22585,9 @@ def _sign_unsign(args, tasks_dir, now, gh):
         if closing is not None and closing.get("act") == "signed":
             mine.append((l, g, k, closing))
     if not mine:
+        if legs:
+            undo = next(iter(legs.values())).get("undo") or STOPS_UNDO["signed"]["leg"]
+            raise _StopsRefused(f"[[{slug}]]'s publish was signed by its Leg, which no verb unsigns: {undo}")
         raise _StopsRefused(f"nothing the Stops pass signed on [[{slug}]]")
     ro = _note_rollout(note) or "?"
     # (2) the route: an Integration-route signature has no undo verb
@@ -29522,6 +30092,8 @@ def _parser():
     sg.add_argument("--where", default=None, help="how-lachy-decides.md, an ADR under docs/adr/, or the task's note")
     sg.add_argument("--why", default=None, help="the reason (his words with --unsign)")
     sg.add_argument("--unsign", action="store_true", help="his undo of the pass's signature (the undo table's signed)")
+    sg.add_argument("--publish", default=None, help="p72-2: a Leg's widened Webflow gate, signed when every change it "
+                                                    "names is settled on his record (with --ruling, --where, --why)")
     sg.add_argument("--ran", default=None, help="the model id that ran the pass")
     sg.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help=tasks_dir_help)
     sg.add_argument("--gh-bin", default="gh", help="the gh executable the list's hold_until reads use (tests stub it)")

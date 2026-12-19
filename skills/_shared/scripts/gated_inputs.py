@@ -649,6 +649,40 @@ a reading needs it (part 1), with no git and no bytecode.
    verdict and no `settled` key; the session judges each hit. A note it cannot read prints one `gated_inputs: <path>:
    <reason>` line on stderr and the run goes on; the exit is 1 when any was written, else 0; usage 2 (the sweep's).
 
+12. The changes a live publish names (p72-2, ADR 0090 § p72-2): a Webflow publish ships everything staged, so the
+   Stops pass and a Leg sign one for him only when every change its gate names is settled on his record
+   (reconcile-rollout.py's _settled_publish reads the record; this part reads the words). Pure, no file read.
+   - `publish_hits(gate)` -> [(start, end)]: each IRREVERSIBLE_THINGS `live publish` hit (_found with that one entry),
+     less a hit lying wholly inside a PUBLISH_FACT_RE fact (`any|every publish(es) is|are|goes|go live`, any case), on
+     the gate with its `>` and list markers and any `(approved …)` suffix stripped. `publish_verb(gate)` -> (start,
+     end) of the one ACT_RE word inside the gate's only hit, else None (no hit, two hits, or a hit holding two act
+     words: `publish animately.co copy and push the iOS app live`).
+   - `publish_changes(gate)` -> [{text, raw, words, ids, links, open, act}], one per change, or []. The text after the
+     first `:` is cut into pieces on `;` `,` `(` `)` `&`, a sentence end, `: ` and the whole words and, plus, also and
+     then, once its references are lifted: Webflow ids (WEBFLOW_ID_RE, 24 hex, never a 40-hex sha) and `[[links]]`
+     (TASK_LINK_RE). A piece of only references and REF_LABELS words gives them to the change before it. Each word,
+     lower-cased, split on hyphen and slash, one plural `s` folded, is PUBLISH_FRAME (articles and determiners,
+     prepositions, joiners, auxiliaries, the forms of publish, ship, live and go, animately.co, webflow, site, same,
+     dates and month names), PUBLISH_VAGUE (change, staged, edit, update, chain, task, another, version, unpublished,
+     work) or content (`words`). A piece of frame words only, `no staging` or a PUBLISH_FACT_RE fact is dropped.
+     `text` is the piece, references lifted, its leading frame tokens dropped; `raw` the piece as written; `open`
+     whether PUBLISH_OPEN_RE reads it open-ended (whatever, anything, everything, else, the rest, remaining,
+     any|all|every other|pending|staged|unpublished, `other … changes`, `and more`, `etc`); `act` the first ACT_RE word
+     (publish, deploy, push, release, promote, migrate, launch, ship, any form) in it, read with only publish_verb's
+     span blanked, so with no publish verb the publish word itself is an act.
+   - `publish_words(text)`: its content words, deduped in order; `unit_words(text)`: every word as written and folded,
+     the set a settling unit is read as. QUANTIFIERS are content words a reference's label or slug never covers.
+   - `approving_units(answer, question=None, done=None)`: the units of one `→` answer that may settle a change. Its
+     text (answer_text: the ` (asked at …` suffix and any parenthesis naming `recommend` cut, `**` and a leading
+     `Lachy:` stripped) wholly a BARE_YES form gives the question, when it opens with Publish or Ship, ends at its only
+     `?`, holds no `or` and is not held; else, when its first sentence (publish_sentences: split at `.` `!` `?` outside
+     parentheses) opens with an APPROVING_OPENERS form (yes, go, go ahead, ship, ship it, publish, publish it, approve,
+     approved, do it, fix now, now), each sentence that opens with one; else none.
+   - `held_unit(sentence, next_sentence, done)`: a sentence holding a HOLD_WORDS word or any form of a HOLD_VERBS verb,
+     in parentheses too, is held, but for `after <word>ing`, `no staging` and `once|when|after [[task]] is live|is
+     merged|has landed|lands|ships|merges` with `done(task)` true; so is one whose next sentence opens with one, but
+     for a `Now …` sentence followed by a `Later …` one.
+
 Importable (reconcile-rollout.py loads it with importlib, beside rollout-settings.py): sweep, hits, body_of, SPEND,
 OLD_SPEND, CREDENTIAL, IRREVERSIBLE, OLD_CREDENTIAL, OLD_IRREVERSIBLE, IRREVERSIBLE_WORDS, CREDENTIAL_THINGS,
 IRREVERSIBLE_THINGS, SERVICES, UNIT_NOUNS, PERIOD_ADVERBS, RATE_UNITS, RATE_RE, CAP_ONLY_LEFTOVER_RES,
@@ -660,7 +694,10 @@ read_gate_line, dependant_row, approved_date, unsigned_hold, METERED_DENY_NOUNS,
 metered_names, metered_proof, approved_spend_gates, metered_spend, metered_spend_part, metered_annotation,
 MONTH_LINE_YES, spend_ahead, month_line_bullet, month_line_record, EXT_SYSTEMS, live_publish_systems, cannot_undo,
 entry_date, STEP_TOKEN, STEP_FRAME, DONE_SECTION, HANDS_ON, hands_on_hits, step_norm, step_line, step_clause,
-step_remedy, read_step_line, step_dependant_row, done_bullets, step_done, hands_on_hold.
+step_remedy, read_step_line, step_dependant_row, done_bullets, step_done, hands_on_hold, publish_hits, publish_verb,
+publish_changes, publish_words, unit_words, publish_sentences, answer_text, approving_units, held_unit,
+APPROVING_OPENERS, BARE_YES, HOLD_WORDS, HOLD_VERBS, QUANTIFIERS, WEBFLOW_ID_RE, TASK_LINK_RE, REF_LABELS,
+PUBLISH_FRAME, PUBLISH_VAGUE, PUBLISH_OPEN_RE, PUBLISH_FACT_RE, ACT_RE.
 """
 import base64
 import binascii
@@ -2637,6 +2674,290 @@ def hands_on_hold(left_out_text, done_text):
             seen.add(key)
             rows.append({"step": step, "date": read["date"], "from": "left-out"})
     return rows
+
+
+# ---- the changes a live publish names (p72-2, ADR 0090 § p72-2) ------------------------------------------------------
+
+_NB = r"(?<![A-Za-z0-9_-])"   # part 12's word start: a hyphen joins a word, so `pre-publish` holds no `publish`
+_NE = r"(?![A-Za-z0-9_-])"    # its word end
+_LIVE_PUBLISH = next(t for t in IRREVERSIBLE_THINGS if t[0] == "live publish")   # the sweep's own entry (part 1)
+# A fact about the site, never a change: `any publish is live`, `every publish goes live` (any case)
+PUBLISH_FACT_RE = re.compile(_NB + r"(?:any|every)\s+publish(?:es)?\s+(?:is|are|goes|go)\s+live" + _NE, re.I)
+# A second act a change may name: publish, deploy, push, release, promote, migrate, launch or ship, in any form
+ACT_RE = re.compile(_NB + r"(?:publish|deploy|push|releas|promot|migrat|launch|ship)[a-z]*" + _NE, re.I)
+WEBFLOW_ID_RE = re.compile(r"(?<![0-9a-f])[0-9a-f]{24}(?![0-9a-f])", re.I)   # a Webflow item id (a sha is 40)
+TASK_LINK_RE = re.compile(r"\[\[([^\]|#\n]+)(?:[|#][^\]\n]*)?\]\]")
+REF_LABELS = ("item", "items", "faq", "faqs", "tool", "tools", "cms", "collection", "page", "field")
+_MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august", "september", "october",
+           "november", "december", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec")
+# The words that frame a change and name none: articles and determiners, prepositions and joiners, auxiliaries, the
+# forms of publish, ship, live and go, the site and its words, dates and month names (a date is read by _DATEISH_RE).
+PUBLISH_FRAME = frozenset((
+    "a", "an", "the", "this", "that", "these", "those", "its", "one", "any", "it", "both", "their", "our", "your",
+    "with", "in", "on", "at", "to", "of", "for", "from", "by", "after", "before", "into", "onto", "via", "through",
+    "as", "per", "under", "over", "below", "above", "about", "across", "within", "without", "during", "until",
+    "and", "or", "plus", "also", "then", "so",
+    "is", "are", "was", "were", "be", "been", "being", "has", "have", "had", "do", "does", "did", "will", "would",
+    "can", "could", "should", "may", "might", "must", "shall",
+    "publish", "publishes", "published", "publishing", "ship", "ships", "shipped", "shipping", "live", "go", "goes",
+    "going", "gone", "went",
+    "animately.co", "webflow", "site", "same") + _MONTHS)
+# The words that name a change too loosely to trace it (never frame: a piece of only these is a change, unsettled)
+PUBLISH_VAGUE = frozenset(("change", "staged", "edit", "update", "chain", "task", "another", "version", "unpublished",
+                           "work"))
+# Words of quantity: a content word, but Rule B covers one only from the settling unit (never an id label or a slug)
+QUANTIFIERS = frozenset(("all", "every", "each", "most", "many", "some", "few", "several", "majority", "usually",
+                         "always", "rarely", "often"))
+_DATEISH_RE = re.compile(r"\d{4}-\d{2}-\d{2}|\d{1,2}|(?:19|20)\d{2}|\d{1,2}(?:st|nd|rd|th)")
+# An open-ended set of changes: a rider no record can settle
+PUBLISH_OPEN_RE = re.compile(_NB + r"(?:whatever|anything|everything|else|the\s+rest|remaining|(?:any|all|every)\s+"
+                             r"(?:other|pending|staged|unpublished)|other(?:\s+[A-Za-z-]+){0,3}\s+changes?|and\s+more|"
+                             r"etc)" + _NE, re.I)
+# Where a gate's text is cut into pieces: `;` `,` `(` `)` `&`, a sentence end, `: `, and the words and, plus, also, then
+_PIECE_CUT_RE = re.compile(r"[;,()&]|[.!?](?=\s|$)|:\s|" + _NB + r"(?:and|plus|also|then)" + _NE, re.I)
+_TOKEN_STRIP = "\"'`*_[]{}()<>.,;:!?“”‘’"
+_NO_STAGING = ["no", "staging"]
+
+
+def _fold(w):
+    """A word with one plural `s` folded (part 12): `gifs` -> `gif`, never `this`, `less` or `its`."""
+    return w[:-1] if len(w) > 3 and w.endswith("s") and not w.endswith(("ss", "us", "is")) else w
+
+
+def _word_parts(token):
+    """A whitespace token's lower-cased parts, split on hyphen and slash, each stripped of punctuation, a part with no
+    letter or digit (an arrow, a dash) left out; an ISO date is one part."""
+    t = token.strip(_TOKEN_STRIP).lower()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", t):
+        return [t]
+    return [p for p in (x.strip(_TOKEN_STRIP) for x in re.split(r"[-/]", t)) if any(ch.isalnum() for ch in p)]
+
+
+def _classify(part):
+    """(kind, word) of one part: `frame`, `vague` or `content`, the word plural-folded."""
+    if part in PUBLISH_FRAME or _DATEISH_RE.fullmatch(part):
+        return "frame", part
+    w = _fold(part)
+    if w in PUBLISH_FRAME:
+        return "frame", w
+    return ("vague" if w in PUBLISH_VAGUE else "content"), w
+
+
+def _lift_refs(text):
+    """(text with every Webflow id and `[[link]]` blanked to spaces, offsets kept, [ids], [links]) (part 12)."""
+    ids, links, spans = [], [], []
+    for m in TASK_LINK_RE.finditer(text):
+        links.append((m.start(), m.group(1).strip()))
+        spans.append((m.start(), m.end()))
+    masked = _blank(text, spans)
+    for m in WEBFLOW_ID_RE.finditer(masked):
+        ids.append((m.start(), m.group(0).lower()))
+        spans.append((m.start(), m.end()))
+    return _blank(text, spans), ids, links
+
+
+def publish_words(text):
+    """The content words of a text (part 12), its references lifted: each whitespace token's parts, lower-cased,
+    plural-folded, less PUBLISH_FRAME and PUBLISH_VAGUE, deduped in order."""
+    out = []
+    for token in _lift_refs(str(text or ""))[0].split():
+        for part in _word_parts(token):
+            kind, w = _classify(part)
+            if kind == "content" and w not in out:
+                out.append(w)
+    return out
+
+
+def unit_words(text):
+    """Every word of a text (part 12), frame and vague words too, each plural-folded and as written: the set a
+    settling unit is read as."""
+    out = set()
+    for token in _lift_refs(str(text or ""))[0].split():
+        for part in _word_parts(token):
+            out.update((part, _classify(part)[1]))
+    return out
+
+
+def _publish_gate(gate):
+    """A gate as part 12 reads it: its `>` and list markers and any `(approved …)` suffix stripped."""
+    return APPROVED_SUFFIX_RE.sub("", _GATE_LINE_MARK_RE.sub("", BLOCKQUOTE_RE.sub("", str(gate or "")), count=1))
+
+
+def publish_hits(gate):
+    """[(start, end)] of each IRREVERSIBLE_THINGS `live publish` hit in the gate (_found with that one entry; part 12),
+    less a hit lying wholly inside a PUBLISH_FACT_RE fact (`any publish is live`). Offsets are into _publish_gate's
+    text."""
+    g = _publish_gate(gate)
+    facts = [(m.start(), m.end()) for m in PUBLISH_FACT_RE.finditer(g)]
+    return [(a, b) for a, _w, b in _found(g, (_LIVE_PUBLISH,)) if not any(fa <= a and b <= fb for fa, fb in facts)]
+
+
+def publish_verb(gate):
+    """(start, end) of the gate's one publish verb (part 12): the one ACT_RE word inside its only publish_hits hit;
+    None with no hit, two or more, or a hit whose span holds two or more ACT_RE words."""
+    hits_ = publish_hits(gate)
+    if len(hits_) != 1:
+        return None
+    a, b = hits_[0]
+    words = list(ACT_RE.finditer(_publish_gate(gate), a, b))
+    return (words[0].start(), words[0].end()) if len(words) == 1 else None
+
+
+def _frame_token(token):
+    parts = _word_parts(token)
+    return bool(parts) and all(_classify(p)[0] == "frame" for p in parts)
+
+
+def publish_changes(gate):
+    """[{text, raw, words, ids, links, open, act}]: the changes a live publish gate names (part 12), or []. Pure.
+    `raw` is the whole piece as written, its references kept: the clause a record's held reading reads."""
+    g = _publish_gate(gate)
+    start = g.index(":") + 1 if ":" in g else 0
+    lifted, ids, links = _lift_refs(g)
+    verb = publish_verb(gate)
+    acted = _blank(lifted, [verb] if verb else [])
+    opens = [(m.start(), m.end()) for m in PUBLISH_OPEN_RE.finditer(g)]
+    cuts = [m for m in _PIECE_CUT_RE.finditer(lifted, start)]
+    bounds, at = [], start
+    for m in cuts:
+        bounds.append((at, m.start()))
+        at = m.end()
+    bounds.append((at, len(g)))
+    out = []
+    for a, b in bounds:
+        raw = lifted[a:b]
+        mine_ids = [i for p, i in ids if a <= p < b]
+        mine_links = [s for p, s in links if a <= p < b]
+        if not raw.strip() and not mine_ids and not mine_links:
+            continue
+        parts = [p for t in raw.split() for p in _word_parts(t)]
+        if (mine_ids or mine_links) and all(p in REF_LABELS or _classify(p)[0] == "frame" for p in parts):
+            if out:   # references alone, with their labels: they name the change before them
+                out[-1]["ids"] += [i for i in mine_ids if i not in out[-1]["ids"]]
+                out[-1]["links"] += [s for s in mine_links if s not in out[-1]["links"]]
+                continue
+        facts = PUBLISH_FACT_RE.sub(lambda m: " " * len(m.group(0)), raw)
+        rest = [w for t in facts.split() for k, w in (_classify(p) for p in _word_parts(t)) if k != "frame"]
+        if not rest or rest == _NO_STAGING:
+            continue   # all frame, or a fact about the site (`no staging`, `any publish is live`): no change
+        tokens = raw.split()
+        while tokens and _frame_token(tokens[0]):
+            tokens.pop(0)
+        act = ACT_RE.search(acted, a, b)
+        out.append({"text": " ".join(tokens), "raw": " ".join(g[a:b].split()),
+                    "words": [w for w in publish_words(raw)], "ids": mine_ids, "links": mine_links,
+                    "open": any(oa < b and a < ob for oa, ob in opens), "act": act.group(0).lower() if act else None})
+    return out
+
+
+# The answer forms that approve (part 12): an answer's first sentence opens with one of these, and each sentence that
+# opens with one is a settling unit; a bare yes settles through its question.
+APPROVING_OPENERS = ("go ahead", "ship it", "publish it", "fix now", "do it", "approved", "approve", "publish", "ship",
+                     "yes", "go", "now")
+BARE_YES = ("yes", "yes please", "yep", "ok", "okay", "go", "go ahead", "approved", "do it", "ship it", "publish it",
+            "yes ship it", "yes publish it", "yes do it", "yes go ahead")   # read with its punctuation dropped
+# The words that hold a sentence back: a condition, a negation, a limit, a deferral
+HOLD_WORDS = frozenset(("if", "once", "when", "whenever", "until", "unless", "only", "except", "excluding", "without",
+                        "not", "no", "never", "but", "before", "pending", "after", "don't", "won't", "can't", "cannot",
+                        "later", "none", "nothing", "neither", "nor", "instead", "rather", "yet", "separate",
+                        "undecided"))
+# The verbs that hold a change back, read in any form (_HOLD_FORMS)
+HOLD_VERBS = ("hold", "wait", "defer", "drop", "leave", "skip", "park", "stop", "keep", "remove", "retire", "revert",
+              "reject", "cut", "scrap", "redo", "rework", "postpone", "pause", "delete", "undo", "replace", "hide",
+              "pull", "withdraw", "cancel", "abandon")
+_HOLD_IRREGULAR = {"hold": ("held",), "leave": ("left",), "keep": ("kept",), "cut": ("cut",),
+                   "redo": ("redid", "redone"), "undo": ("undid", "undone"), "hide": ("hid", "hidden"),
+                   "withdraw": ("withdrew", "withdrawn")}
+
+
+def _verb_forms(v):
+    stem = v[:-1] if v.endswith("e") else v
+    double = v + v[-1] if re.fullmatch(r"[^aeiou]*[aeiou][bdgmnprt]", v) else v
+    forms = {v, v + "s", v + "es", stem + "ed", stem + "ing", double + "ed", double + "ing", v + "d"}
+    return forms | set(_HOLD_IRREGULAR.get(v, ()))
+
+
+_HOLD_FORMS = frozenset(f for v in HOLD_VERBS for f in _verb_forms(v))
+_HOLD_EXEMPT_RE = re.compile(_NB + r"after\s+[A-Za-z]+ing" + _NE + r"|" + _NB + r"no\s+staging" + _NE, re.I)
+_HOLD_DONE_RE = re.compile(_NB + r"(?:once|when|after)\s+\[\[([^\]|#\n]+)(?:[|#][^\]\n]*)?\]\]\s+"
+                           r"(?:is\s+live|is\s+merged|has\s+landed|lands|ships|merges)" + _NE, re.I)
+_SENTENCE_WORD_RE = re.compile(r"[A-Za-z][A-Za-z']*")
+
+
+def _hold_words(text):
+    return [w.lower() for w in _SENTENCE_WORD_RE.findall(str(text or "").replace("’", "'"))]
+
+
+def _is_hold(w):
+    return w in HOLD_WORDS or w in _HOLD_FORMS or w.endswith("n't")
+
+
+def publish_sentences(text):
+    """The sentences of a record's answer or question (part 12), each one line: split at a `.`, `!` or `?` before
+    whitespace or the end, never inside parentheses."""
+    s = " ".join(str(text or "").split())
+    out, depth, at = [], 0, 0
+    for i, ch in enumerate(s):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth = max(0, depth - 1)
+        elif ch in ".!?" and depth == 0 and (i + 1 == len(s) or s[i + 1] == " "):
+            out.append(s[at:i + 1].strip())
+            at = i + 1
+    if s[at:].strip():
+        out.append(s[at:].strip())
+    return [x for x in out if x]
+
+
+def answer_text(answer):
+    """An answer as part 12 reads it: its ` (asked at …` suffix and any parenthesis holding `recommend` cut, `**`
+    stripped, and a leading `Lachy:` stripped."""
+    a = re.sub(r"\s*\(asked at .*$", "", str(answer or ""), flags=re.S)
+    a = re.sub(r"\([^()]*recommend[^()]*\)", "", a, flags=re.I).replace("**", "")
+    return re.sub(r"^\s*Lachy:\s*", "", " ".join(a.split()), flags=re.I).strip()
+
+
+def _opens_with(sentence, words):
+    s = sentence.lstrip(" \"'“‘*_-").lower()
+    return next((w for w in words if s.startswith(w) and not re.match(r"[a-z0-9]", s[len(w):len(w) + 1])), None)
+
+
+def approving_units(answer, question=None, done=None):
+    """The settling units of one `→` answer (part 12): when the whole answer (answer_text, its punctuation dropped) is a
+    BARE_YES form, the question, when it opens with Publish or Ship, ends at its only `?`, holds no `or` and is not
+    held (held_unit, `done` its task reading); else, when its first sentence (publish_sentences) opens with an
+    APPROVING_OPENERS form, each sentence that opens with one; else none."""
+    text = answer_text(answer)
+    sentences = publish_sentences(text)
+    if not sentences:
+        return []
+    if " ".join(re.sub(r"[^a-z' ]", " ", text.lower()).split()) in BARE_YES:
+        q = " ".join(str(question or "").replace("**", "").split())
+        if re.match(r"(?:publish|ship)\b", q, re.I) and q.count("?") == 1 and q.endswith("?") and \
+                "or" not in _hold_words(q) and not held_unit(q, text, done or (lambda _s: False)):
+            return [q]
+        return []
+    if _opens_with(sentences[0], APPROVING_OPENERS) is None:
+        return []
+    return [s for s in sentences if _opens_with(s, APPROVING_OPENERS) is not None]
+
+
+def held_unit(sentence, next_sentence, done):
+    """Whether a sentence is held (part 12): it holds a HOLD_WORDS word or any form of a HOLD_VERBS verb, in
+    parentheses too, but for `after <word>ing`, `no staging` and `once|when|after [[task]] is live|is merged|has
+    landed|lands|ships|merges` where `done(task)` holds; or the next sentence opens with one, but for a `Now …` sentence
+    followed by a `Later …` one."""
+    s = str(sentence or "")
+    spans = [(m.start(), m.end()) for m in _HOLD_EXEMPT_RE.finditer(s)]
+    spans += [(m.start(), m.end()) for m in _HOLD_DONE_RE.finditer(s) if done(m.group(1).strip())]
+    if any(_is_hold(w) for w in _hold_words(_blank(s, spans))):
+        return True
+    nxt = _hold_words(next_sentence)
+    if nxt and _is_hold(nxt[0]):
+        mine = _hold_words(s)
+        return not (mine[:1] == ["now"] and nxt[0] == "later")
+    return False
 
 
 # ---- CLI --------------------------------------------------------------------------------------------------------

@@ -2223,6 +2223,37 @@ test('cleared (p72-1): handed-back, taken-back and checked validate with their f
   assert.equal(lines(path.join(ev(home), 'cleared.jsonl')).length, 5, 'nothing refused was written')
 })
 
+// p72-2 (ADR 0090 § p72-2): a settled publish's signature: settled (1 to 8 changes of exactly change, task, section and
+// date), oldValue and compact, only on a signed line or a began of one; stage leg and compact only beside settled.
+test('cleared (p72-2): a settled publish signs with settled, oldValue, compact and stage leg; each misuse is refused', (t) => {
+  const home = tmpHome(t)
+  const ONE = { change: 'brighter-grey text change', task: 't-own', section: 'Approved gates', date: '2026-12-02' }
+  const SIGNED = { act: 'signed', source: 'gate', key: 'abcdef012345', home: 't-own', why: 'his ruling',
+    did: 'signed it; settled: …', undo: 'none: put back the old value (x) and publish again', stage: 'leg',
+    settled: [ONE], oldValue: 'brighter-grey text change: none recorded on [[t-own]]' }
+  const emit = (f) => emitOk(home, ['--kind', 'cleared', '--json', JSON.stringify(f)], { env: EV(home) })
+  emit({ ...SIGNED, act: 'began', of: 'signed', did: undefined, undo: undefined, compact: true })
+  emit(SIGNED)
+  emit({ ...SIGNED, stage: 'run', compact: true })
+  assert.deepEqual(lines(path.join(ev(home), 'cleared.jsonl')).map((l) => [l.act, l.stage, l.compact ?? null, l.settled.length]),
+    [['began', 'leg', true, 1], ['signed', 'leg', null, 1], ['signed', 'run', true, 1]])
+  const J = (f) => ['--kind', 'cleared', '--json', JSON.stringify(f)]
+  const HIS = { act: 'his', source: 'gate', key: 'abcdef012345', home: 't-own', why: 'w', did: 'marked it', undo: 'none: x' }
+  for (const [name, f] of [['a stage outside run|integration|leg', { ...SIGNED, stage: 'lane' }],
+    ['settled not a list', { ...SIGNED, settled: ONE }], ['a settled entry with an extra key', { ...SIGNED, settled: [{ ...ONE, old: 'x' }] }],
+    ['a settled date that is no date', { ...SIGNED, settled: [{ ...ONE, date: '2 Dec' }] }],
+    ['nine settled changes', { ...SIGNED, settled: Array(9).fill(ONE) }],
+    ['an 81-character change', { ...SIGNED, settled: [{ ...ONE, change: 'x'.repeat(81) }] }],
+    ['a 1001-character oldValue', { ...SIGNED, oldValue: 'x'.repeat(1001) }], ['settled on a his line', { ...HIS, settled: [ONE] }],
+    ['stage leg with no settled', { ...SIGNED, settled: undefined, oldValue: undefined }],
+    ['compact with no settled', { ...SIGNED, stage: 'run', settled: undefined, oldValue: undefined, compact: true }],
+    ['compact false', { ...SIGNED, compact: false }]]) {
+    const r = cli(home, ['emit', ...J(f)], { env: EV(home) })
+    assert.equal(r.status, 2, `${name}: ${r.stderr}`)
+  }
+  assert.equal(lines(path.join(ev(home), 'cleared.jsonl')).length, 3, 'nothing refused was written')
+})
+
 // p46-2 (ADR 0079 decision 8): one role-call line per role per journal segment, keyed by (runId, startTime, role).
 const ROLE_CALL = {
   runId: 'wf_a', startTime: 1794522596016, call: 'task', role: 'master-review', model: 'fable', effort: 'high',

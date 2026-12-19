@@ -76,6 +76,10 @@
 //   (after a gate line, before a sign-in), the dependant's remedy after an ` and ` join, neither form holding a gate
 //   word, § 3.5 phrase or plain ask; hands_on_hold bound to the step by text (an old or same-day bullet for another
 //   step clears nothing); step_done; and the `hands-on` verb's JSON (no verdict key).
+// - p72-2 (a publish of settled work is not fenced, ADR 0090 § p72-2): part 12 on the real 18 Dec gate and 2 Dec line
+//   (each change's text, words and references), publish_hits and publish_verb (one verb, never two in one hit, a fact
+//   never a hit), the act a change names, the leading frame dropped, the reference and rider forms, REF_LABELS, and
+//   approving_units and held_unit, each form once.
 //
 // Hermetic: python3 -I -B (no bytecode next to the module), THREAD_EVENTS_DIR in temp (reconcile-rollout.py is only
 // imported, never run), and every sweep CLI spawn under a temp HOME. It writes only under mktemp dirs; test 7 of p39-3
@@ -174,6 +178,10 @@ for req in json.loads(sys.argv[3]):
     elif op == "hold":
         rr = rr or load("rr", sys.argv[2])
         out.append(gi.unsigned_hold(req.get("pending", ""), req.get("approved", ""), req.get("left", ""), rr._norm_gate))
+    elif op == "held":
+        out.append(gi.held_unit(req["sentence"], req["next"], lambda t: t in req["done"]))
+    elif op == "units":
+        out.append(gi.approving_units(req["answer"], req.get("question"), lambda t: t in req.get("done", [])))
     elif op == "spend_ahead":
         r = gi.spend_ahead(req["text"]); out.append({**r, "usd": str(r["usd"])})
 print(json.dumps(out))
@@ -2269,4 +2277,113 @@ test('p71-3 cannot_undo: one made gate per class, whole words only, the estate\'
   const [dated, undated, bare] = py([mcall('entry_date', '- 2026-11-20 u1: unsigned gate: x'), mcall('entry_date', '- u1: x'),
     mcall('entry_date', '2026-11-18 u4: y')])
   assert.deepEqual([dated, undated, bare], ['2026-11-20', null, '2026-11-18'], 'entry_date: a dated entry, an undated one, no marker')
+})
+
+// ---- p72-2: the changes a live publish names (part 12) -----------------------------------------------------------
+const FAQ = '6a6531a0934cb3b910b32d2f'
+const TOOLS = '6a62b9343cf63153b61ae65f'
+const G18 = `irreversible: publish animately.co live with the brighter-grey text change and, in the same publish, the corrected 256KB resize FAQ answer another chain staged on 2026-12-18 (FAQs item ${FAQ}, Tools item ${TOOLS})`
+const G2 = 'irreversible: publish animately.co live after moving meaningful small faint-grey text to the brighter grey (text/tertiary below large size to text/secondary); any publish also ships whatever else is staged (approved 2026-12-02, asked ahead at orient)'
+const PUSH = 'irreversible: publish animately.co copy and push the iOS app live'
+const DEPLOY = 'irreversible: deploy the pricing API and publish animately.co live'
+const pick = (cs, k) => cs.map((c) => c[k])
+
+test('p72-2 publish_changes: the real 18 Dec gate names two changes, the 2 Dec line two clauses and an open rider', () => {
+  const [g18, g2] = py([mcall('publish_changes', G18), mcall('publish_changes', G2)])
+  assert.deepEqual(pick(g18, 'text'), ['brighter-grey text change', 'corrected 256KB resize FAQ answer another chain staged on 2026-12-18'])
+  assert.deepEqual(pick(g18, 'words'), [['brighter', 'grey', 'text'], ['corrected', '256kb', 'resize', 'faq', 'answer']])
+  assert.deepEqual([pick(g18, 'ids'), pick(g18, 'act'), pick(g18, 'open')], [[[], [FAQ, TOOLS]], [null, null], [false, false]],
+    'the ids go to the change before them; `in the same publish` is dropped, never an act')
+  assert.deepEqual(pick(g2, 'raw'), ['publish animately.co live after moving meaningful small faint-grey text to the brighter grey',
+    'text/tertiary below large size to text/secondary', 'ships whatever else is staged'])
+  assert.deepEqual([pick(g2, 'open'), g2.map((c) => c.words.includes('size'))], [[false, false, true], [false, true, false]],
+    '`any publish` is all frame and dropped; the rider is open; `size` sits only in the second clause')
+})
+
+test('p72-2 publish_hits and publish_verb: one publish verb, never two in one hit, and a fact about the site is no hit', () => {
+  const rows = [
+    // [gate, hits, the verb's text or null]
+    [G18, 1, 'publish'],
+    [G2, 1, 'publish'],
+    [PUSH, 1, null],
+    [DEPLOY, 1, null],
+    ['irreversible: publish animately.co live with the pricing copy, and push the iOS app live', 2, null],
+    [`${G18}, and push the pricing tier live`, 2, null],
+    ['irreversible: publish animately.co live (Webflow has no staging on this site, so any publish is live)', 1, 'publish'],
+  ]
+  const got = py(rows.flatMap(([g]) => [mcall('publish_hits', g), mcall('publish_verb', g)]))
+  rows.forEach(([g, n, verb], i) => {
+    const [hits, span] = [got[2 * i], got[2 * i + 1]]
+    const bare = g.replace(/^irreversible:/, 'irreversible:').replace(/\s*\(approved [^)]*\)\s*$/, '')
+    assert.deepEqual([hits.length, span && bare.slice(span[0], span[1])], [n, verb], g.slice(0, 80))
+  })
+})
+
+test('p72-2 publish_changes: each act, and the leading frame dropped from the text only', () => {
+  const rows = [
+    // [gate, texts, acts]
+    [`${G18}, and release the new pricing tier`, ['brighter-grey text change', 'corrected 256KB resize FAQ answer another chain staged on 2026-12-18', 'release the new pricing tier'], [null, null, 'release']],
+    ['irreversible: publish animately.co live with the brighter-grey text change, and deploy the pricing API', ['brighter-grey text change', 'deploy the pricing API'], [null, 'deploy']],
+    [PUSH, ['copy', 'push the iOS app live'], ['publish', 'push']],
+    [DEPLOY, ['deploy the pricing API'], ['deploy']],
+    ['irreversible: publish animately.co live with the this-week banner', ['this-week banner'], [null]],
+    ['irreversible: publish animately.co live; brighter-grey text change', ['brighter-grey text change'], [null]],
+  ]
+  const got = py(rows.map(([g]) => mcall('publish_changes', g)))
+  rows.forEach(([g, texts, acts], i) => assert.deepEqual([pick(got[i], 'text'), pick(got[i], 'act')], [texts, acts], g.slice(-60)))
+  assert.deepEqual(got[4][0].words, ['week', 'banner'], 'its words are read whole: `this` is a frame word wherever it sits')
+  assert.deepEqual(py([mcall('publish_words', 'the →→→ amber — footer gradient -> x/y')])[0], ['amber', 'footer', 'gradient', 'x', 'y'],
+    'a part with no letter or digit (an arrow, a dash) is no word')
+})
+
+test('p72-2 publish_changes: references, the site facts and every rider form', () => {
+  const head = 'irreversible: publish animately.co live with the corrected FAQ answer'
+  const rows = [
+    // [gate, [[ids, links, open] per change]]
+    [`${head} another chain staged`, [[[], [], false]]],
+    [`${head} ([[site-pass-x]])`, [[[], ['site-pass-x'], false]]],
+    [`${head} ([[site-pass-x]], FAQs item ${FAQ})`, [[[FAQ], ['site-pass-x'], false]]],
+    [`${head} (CMS collection field ${TOOLS})`, [[[TOOLS], [], false]]],
+    [`${head} (the site has no staging)`, [[[], [], false]]],
+    [`${head}; any publish is live`, [[[], [], false]]],
+    ...['and whatever else is staged', 'plus anything else', 'and everything staged', 'and the rest', 'and any other pending changes',
+      'and other Designer changes', 'and more', 'etc'].map((r) => [`${head}, ${r}`, [[[], [], false], [[], [], true]]]),
+  ]
+  const got = py(rows.map(([g]) => mcall('publish_changes', g)))
+  rows.forEach(([g, want], i) => assert.deepEqual(got[i].map((c) => [c.ids, c.links, c.open]), want, g.slice(head.length)))
+  assert.deepEqual(py([{ op: 'const', name: 'REF_LABELS' }])[0], ['item', 'items', 'faq', 'faqs', 'tool', 'tools', 'cms', 'collection', 'page', 'field'])
+})
+
+test('p72-2 approving_units and held_unit: the settling forms and the held ones, each once', () => {
+  const units = [
+    // [answer, question, done, units]
+    ['Yes', 'Publish the brighter-grey text change?', [], ['Publish the brighter-grey text change?']],
+    ['Yes, ship it', 'Ship the grey text?', [], ['Ship the grey text?']],
+    ['Lachy: yes, publish it (asked at /thread:schedule; recommended: No)', 'Publish the grey text?', [], ['Publish the grey text?']],
+    ['Yes', 'Publish the grey text or wait?', [], []],
+    ['Yes', 'Should the grey text go out?', [], []],
+    ['Yes', 'Publish the grey text once the audit lands?', [], []],
+    ['Go ahead with the brighter-grey text change', null, [], ['Go ahead with the brighter-grey text change']],
+    ['Approved: the grey text. Publish it with the FAQ. Then rest.', null, [], ['Approved: the grey text.', 'Publish it with the FAQ.']],
+    ['Keep the faint grey (recommended: publish it)', null, [], []],
+    ['**Fix now, promise what\'s proven** (Lachy, x). Now: the FAQ line is corrected. Later, when it ships: more.', 'What may the pages say?', [],
+      ["Fix now, promise what's proven (Lachy, x).", 'Now: the FAQ line is corrected.']],
+  ]
+  const held = [
+    // [sentence, next, done, held]
+    ['Publish animately.co live after moving the grey text', '', [], false],
+    ['Publish it (the site has no staging)', '', [], false],
+    ['Now: the FAQ is corrected (once [[p11]] is live).', 'Later, when it ships: more.', ['p11'], false],
+    ['Now: the FAQ is corrected (once [[p11]] is live).', 'Later, when it ships: more.', [], true],
+    ['Yes, once the audit is done', '', [], true],
+    ['Yes, remove it', '', [], true],
+    ['Yes, kept as it is', '', [], true],
+    ["Ship it, but don't wait", '', [], true],
+    ['Ship the grey text.', 'Not until Monday.', [], true],
+    ['Ship the grey text.', 'Only once the audit is done.', [], true],
+  ]
+  const got = py([...units.map(([answer, question, done]) => ({ op: 'units', answer, question, done })),
+    ...held.map(([sentence, next, done]) => ({ op: 'held', sentence, next, done }))])
+  units.forEach(([a, , , want], i) => assert.deepEqual(got[i], want, a))
+  held.forEach(([s, n, , want], i) => assert.equal(got[units.length + i], want, `${s} | ${n}`))
 })

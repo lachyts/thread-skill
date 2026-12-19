@@ -22,6 +22,8 @@
 #       rows those wait on); with two holders the his stop decides. W2, W9 and H8 read it on their own fixtures.
 #   W1-W10  the writer, through leg.py: what each set-aside stamps, the carry rule, the gate at a first claim,
 #       --nothing-stands, a person's row, and claim's re-entry.
+#   W11 (p72-2) a gate met mid-work: set-aside --mid-work keeps the row's in-place places at its first claim; beside
+#       --nothing-stands, or on a block set-aside, it is usage.
 # Temp vaults (one per scenario), a temp git repo for repo: tokens, HOME, the lock dirs and the Run record temp; --now
 # and --session pinned. Fast tier. bash 3.2-compatible (macOS).
 set -uo pipefail
@@ -364,6 +366,21 @@ mkc we "e1~open~vault:Work/C9b"; mkc wf "f1~open~vault:Work/C8b"
 waiting; ok "$(row wd)" "None" "W7: a never-started chain over the released ext: places is held by nothing"
 ok "$(held we)|$(held wf)" "('wc', 'him', '2026-12-15T00:00:00Z')|('wc', 'system', '2026-12-15T00:00:00Z')" \
   "W9 (p71-3): one holder, two readings: the row on C9b's place is held by its spend gate (his), the one on C8b's by a plain set-aside"
+
+# ════ W11 (p72-2): a gate met mid-work keeps the row's places ═════════════════════════════════════════════════════
+vscen w11
+mkc w11 "m1~open~ext:webflow" "m2~open~ext:webflow" "m3~open~ext:webflow"
+leg w11 begin --cwd "$F"; leg w11 claim --task m1
+leg w11 set-aside --task m1 --kind gate --gate "irreversible: publish animately.co live" --mid-work --reason gate
+ok "$rc|$(fmv m1 leg_standing)" "0|[\"ext:webflow\"]" "W11: a gate met mid-work (--mid-work) at the row's first claim keeps its place"
+leg w11 claim --task m2; B0=$(shasum "$T/m2.md")
+leg w11 set-aside --task m2 --kind gate --gate "irreversible: publish animately.co live" --mid-work --nothing-stands --reason gate
+ok "$rc|$(shasum "$T/m2.md")" "2|$B0" "W11: --mid-work beside --nothing-stands is usage, the note unchanged"
+leg w11 set-aside --task m2 --kind gate --gate "irreversible: publish animately.co live" --reason gate
+leg w11 set-aside --task m3 --reason r --mid-work; ok "$rc" 2 "W11: --mid-work on a block set-aside is usage"
+leg w11 close --outcome stuck --cwd "$F"; ok "$rc" 0 "W11: Leg 1 closes stuck"
+hold w11; ok "$(q '{x["slug"]: x["holds"] for x in d["rows"]}["m1"], {x["slug"]: x["holds"] for x in d["rows"]}["m2"]')" \
+  "(['ext:webflow'], [])" "W11: hold reads m1 holding ext:webflow, and m2, set aside at its first claim with no flag, holding nothing"
 
 # ════ P1-P2 (p71-3): the stop that holds a passed-over row ═════════════════════════════════════════════════════════
 vscen hw

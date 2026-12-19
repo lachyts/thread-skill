@@ -833,7 +833,10 @@ Whose each stop is, since when and why (p71-3, ADR 0090 § p71-3; Chorus ADR 013
   since only his hands, his sign-in, his account or his pick move it (a merge setting is
   ADR 0080 d5's: only his pick restores or dismisses it); (2) kind `spend`, or a gate gated_inputs.py's cannot_undo
   reads a class for (a payment, a sign-in, stored user data, or a gate that says its act cannot be undone; its
-  part 10): `his`; (3) a standing `his` mark of a Stops pass for the stop (*The mark*, below): `his`, with the
+  part 10), or a gate item whose task the Stops pass cannot sign (rr._pass_refusal, p72-2: Upkeep's fence, a live
+  publish of a change not settled on his record, a bounce, an open question, a credential not on the read-only route;
+  its waits the refusal's for the gate it names, `sibling` for the task's other gates): `his`; (3) a standing `his`
+  mark of a Stops pass for the stop (*The mark*, below): `his`, with the
   mark's `proposal`; (4) anything else: `system`, a stop a pass may clear. A left-out row's held gates read by (2)
   as a gate's do. The kind label decides nothing past (1) and (2): an `irreversible` gate with no class is the
   system's. Source `unclosed` is (1)'s too (p72-1).
@@ -1174,6 +1177,8 @@ RR_NAMES = ("Note", "_scan", "_queue_state", "_counts", "_project_root", "_wikil
             # the Stops pass's routes (p72-1): route_of, state B and C, the cards' probe
             "_pass_entries", "_sign_in_server", "_launch_servers", "_launch_items", "_read_only_read", "_gate_precedent",
             "_upkeep_refusal", "_start_unattended", "_carried_fix", "HANDED_BACK_KEY", "_gate_stage",
+            # a settled publish (p72-2): the one reading needs-you's owner and sign-ruling share
+            "_pass_refusal", "_gate_refusal", "_settled_publish", "_his_signature",
             "QUIET")   # pause_kind's `quiet` (p69-4): an older reconcile-rollout.py fails to load, loudly
 SC_NAMES = ("parse_token", "fmt_token", "overlaps", "overlap_pairs", "read_surfaces", "norm_origin", "Git", "repo_parts",
             "checkout_of", "checkouts_of", "read_chain_copies", "rank_tokens", "read_estate_rank")
@@ -3726,6 +3731,13 @@ GATE_WAITS = {
     "stored user data": "your yes, since its gate names stored user data, which a rollback cannot undo",
     "says it cannot be undone": "your yes, since its gate says the act cannot be undone",
     None: "a sign-off its gate does not name as a payment, a sign-in change or stored user data",
+    # p72-2: a gate the Stops pass cannot sign (rr._pass_refusal's waits), and its task's other gates
+    "unsettled": "your yes, since its gate publishes a change you have not settled",
+    "fenced": "your yes, since its gate names an act the Stops pass never signs",
+    "kindless": "a sign-off on a gate line that names no kind",
+    "bounce": "your yes, since its plan was never approved",
+    "question": "your answer to the question its note left",
+    "sibling": "a sign-off taken together with another gate of its task, which the Stops pass cannot sign",
 }
 # A set-aside's {where}: its status, else where _queue_state sets it aside.
 ASIDE_WHERE = {"plan-blocked": "at its plan", "review-blocked": "at its review", "integration": "while merging",
@@ -3807,14 +3819,16 @@ def stamp_z(rr, value):
     return rr._utc_z(ts) if ts is not None else None
 
 
-def owner_of(gi, source, kind, gates=(), route=None):
+def owner_of(gi, source, kind, gates=(), route=None, refusal=None):
     """(owner, waits) by rules 1, 2 and 4 of the owner rule (the module docstring's `needs-you`; rule 3, a Stops pass's
     mark, is apply_marks'): his for a Felt check, a sign-in, a credential, a merge setting or an `unclosed` chain (rule
     1), a spend or a gate gated_inputs.py's cannot_undo reads a class for (rule 2), else the system's; but a stop that
     carries a `route` (route_of, p72-1) is the system's while its route is untried, whatever rules 1 and 2 read. `gates`
     is the [(kind, text)] a gate item or a left-out row reads; `waits` is the {waits} clause of the gate that decides
     (its first his gate, else its first), None with no gate: a route leaves it as it is, so the stop's `why` says what
-    it waits for if no route clears it."""
+    it waits for if no route clears it. p72-2: `refusal`, a gate item's task's rr._pass_refusal (the Stops pass cannot
+    sign it), makes the item his too (rule 2); when only it does, its waits are the refusal's for the gate it names or
+    for a task-level refusal, and `sibling` for any other gate of the task."""
     read = []
     for k, g in gates:
         cls = None if k in ("spend", "credential") else gi.cannot_undo(g)
@@ -3822,6 +3836,10 @@ def owner_of(gi, source, kind, gates=(), route=None):
                                                                                  else cls]))
     waits = next((w for his, w in read if his), read[0][1] if read else None)
     his = source in OWNER_SOURCES or kind in OWNER_KINDS or kind == "spend" or any(h for h, _w in read)
+    if not his and refusal is not None:
+        his = True
+        mine = refusal.get("gate") is None or any(g == refusal["gate"] for _k, g in gates)
+        waits = GATE_WAITS[refusal.get("waits") if mine else "sibling"]
     return ("his" if his and route is None else "system"), waits
 
 
@@ -3834,16 +3852,17 @@ def gate_route(rr, gi, tasks_dir, slug, note, gates):
     (rr._gate_stage reads other than `run`: sign-ruling refuses both signatures there), a spend, a cannot_undo class, a
     live publish, a note Upkeep's fence refuses (rr._upkeep_refusal: an irreversible thing, a bounce, an open question;
     sign-ruling refuses each, so routing one would only delay his ask), or gates of two routes (or one routed and one
-    not)."""
+    not). p72-2: the fence each route's signature meets is rr._pass_refusal's, sign-ruling's own reading, in the form
+    that route signs by (`precedent`, then `ruling` for the read-only route)."""
     if not gates or note is None or rr._gate_stage(note) != "run":
         return None
     if any(gi.gate_kind(g) == "spend" or gi.cannot_undo(g) or gi.live_publish_systems(g) for g in gates):
         return None
-    if rr._upkeep_refusal(note, gates, gi) is not None:
-        return None
-    if all(rr._gate_precedent(tasks_dir, slug, g) is not None for g in gates):
+    if rr._pass_refusal(gi, tasks_dir, slug, note, gates, form="precedent")[0] is None and \
+            all(rr._gate_precedent(tasks_dir, slug, g) is not None for g in gates):
         return "precedent"
-    if all(gi.gate_kind(g) == "credential" and rr._read_only_read(gi, g) is None for g in gates):
+    if rr._pass_refusal(gi, tasks_dir, slug, note, gates, form="ruling")[0] is None and \
+            all(gi.gate_kind(g) == "credential" and rr._read_only_read(gi, g) is None for g in gates):
         return "read-only"
     return None
 
@@ -4148,13 +4167,21 @@ def rollout_needs(rr, gh_bin, tasks_dir, path, note, now, standing, memo, warns,
                                           "gates there, or hand it back", since=since,
                                           why=why_of("gate-none", task=name)))
             route = route_of(rr, gi, "gate", t, slug=tp.stem, gates=gates, tasks_dir=tasks_dir)
+            # p72-2: sign-ruling's own reading of the task, so an item the Stops pass cannot sign is his
+            refusal, settled = rr._pass_refusal(gi, tasks_dir, tp.stem, t, gates) if route is None and gates \
+                else (None, {})
             for gate in gates:
                 kind = gi.gate_kind(gate)
                 why = standing.asks(t, path, note, gate) if kind == "spend" else None
                 if kind == "spend" and why is None:
                     continue   # the standing approval signs it: it never needs him
+                if kind != "spend":
+                    traced = settled.get(rr._pass_mark_key("gate", gate))
+                    why = refusal["detail"] if refusal is not None and refusal["gate"] == gate else \
+                        "settled: " + "; ".join(f"{x['change']} ([[{x['task']}]] {x['section']} {x['date']})"
+                                                for x in traced) if traced else None
                 kind = kind if kind in GATE_KINDS else "irreversible"
-                owner, waits = owner_of(gi, "gate", kind, [(kind, gate)], route=route)
+                owner, waits = owner_of(gi, "gate", kind, [(kind, gate)], route=route, refusal=refusal)
                 item = needs_you_item(kind, "gate", slug, project(t), tp.stem, gate, "sign off gated input", why,
                                       owner=owner, since=since, why=why_of("gate", task=name, waits=waits))
                 if route is not None:
