@@ -688,6 +688,54 @@ a reading needs it (part 1), with no git and no bytecode.
      merged|has landed|lands|ships|merges` with `done(task)` true; so is one whose next sentence opens with one, but
      for a `Now …` sentence followed by a `Later …` one.
 
+13. The read-key reading (p72-3, ADR 0063's 2026-12-20 amendment; his ruling on the stops Board of 18 Dec 2026, "Yes,
+   never ask for read-only reads"): a credential gate the standing approval may sign because it names one act, a
+   read-only read, made with one key the operator declared as a read key (rollout-settings.py's `read_keys`, schema
+   11, `cls` below: {file, keys: [{name, service}]}, or None), the key present in the declared file. It reads no limit,
+   ledger or month line: with nothing to price it signs whatever `spend_approval_usd` is, and each signing is a
+   Cleared for you line (reconcile-rollout.py's _approve_standing). Every why is fixed text that names a key, a token,
+   a service or the file, never a value from the file.
+   - `read_only_why(gate, mac=True)` -> None when a `credential:` gate reads as a read-only read, else why not: p72-1's
+     fence (the Stops pass's route `read-only`; reconcile-rollout.py's _read_only_read delegates here), its one copy.
+     On the text after its first colon, case-insensitive, the first failure wins: the kind is `credential` ("not a
+     credential gate"); it opens with `read` ("it does not open with read"); it holds `read-only` or `read only` ("it
+     does not say read-only"); with `mac`, it holds `already on this Mac` or `the Mac` ("it does not say the key is
+     already on this Mac"); no second act (READ_ONLY_JOIN_RE: no `then` or `;`, and every `and`, `plus`, `also` or `&`
+     followed by a read verb, READ_ONLY_VERBS: read, query, list, count or fetch; "it names a second act (<the
+     join>)"); no deny word (READ_ONLY_DENY_RE: READ_ONLY_DENY's whole words in their present-tense forms, _deny_forms,
+     and `new key`; "it names a write (<word>)"), so a write verb, `create`, `delete`, `update` and `send` keep the ask;
+     no SPEND or MARKER hit ("it names a spend"); at most one env token ("it names more than one key"). `mac=False`,
+     the read-key reading's, skips only the Mac step: a declared key is proved present in its file instead.
+   - `read_key_reading(gate, cls)` -> {"names": [...] | None, "why"}: fail closed, the first failure wins, reading only
+     the text after the first `:`. Steps 1-4 need no `cls`, so a gate no declaration could sign says why without the
+     settings being read:
+       1. The kind is `credential` ("not a credential gate").
+       2. read_only_why(gate, mac=False) is None (its why).
+       3. No READ_KEY_DENY_RES match, the first in text order giving `deny word: <match>` as part 7's does: part 7's
+          METERED_DENY_RES less DENY_LIVE_PROD_RE, so IRREVERSIBLE_WORDS and METERED_DENY_NOUNS (a password, an OAuth
+          or SSH key, a keychain, a cookie: a second credential) stay, and `live` and `prod` pass, since reading
+          production analytics is the point.
+       4. Exactly one upper-snake env token, ENV_TOKEN_RE ("it names no env key"; two are step 2's refusal).
+       5. `cls` is set (NO_READ_KEYS_WHY: "no read keys declared (set read_keys in [defaults] or a
+          [repo."owner/name"] table of ~/.config/thread/rollouts.toml, on his ruling)").
+       6. The token is a declared name ("<T> is not a declared read key").
+       7. The service guard, as part 7's: every SERVICES name in the text, in text order, is the key's declared service
+          (_service_re: a whole word, ignoring case and inner spaces or hyphens) ("<S> is not the declared service of
+          <NAME>", the name as the gate spells it), and the declared service is named ("it does not name <S>, the
+          declared service of <NAME>").
+     names is [the token]. A key that would have to be fetched or made (`new key`), a second key, a write, a spend and
+     another credential keep the ask. The accepted residual: a words-only reading cannot see a key's scope (a PostHog
+     personal key can write); the declaration is his ruling that the key is used to read, and the task's plan gate and
+     review still catch a write.
+   - `read_key_names(gate, cls)`: the reading's names when it passes, else None: the standing approval's routing
+     predicate, read after metered_names (a declared metered key takes part 7).
+   - `read_key_proof(gate, cls)` -> {"ok", "why"}: the reading's names each set in the declared file (_keys_proof,
+     metered_proof's read and whys, their one copy); the reading's why when it names none. No value is ever in a why.
+   - `read_key_annotation(date, names, file, source)`: the `## Approved gates` suffix, `(approved <date> under the
+     standing approval: read key <NAME> present in <file>, read-only, from <source>)`, which holds READ_KEY_MARK
+     (`under the standing approval: read key `), so unsigned_hold and reflect.py's STANDING_GATE_RE read it as an
+     agent's signing, never his; it raises ValueError on a `)` in any part, as annotation() does.
+
 Importable (reconcile-rollout.py loads it with importlib, beside rollout-settings.py): sweep, hits, body_of, SPEND,
 OLD_SPEND, CREDENTIAL, IRREVERSIBLE, OLD_CREDENTIAL, OLD_IRREVERSIBLE, IRREVERSIBLE_WORDS, CREDENTIAL_THINGS,
 IRREVERSIBLE_THINGS, SERVICES, UNIT_NOUNS, PERIOD_ADVERBS, RATE_UNITS, RATE_RE, CAP_ONLY_LEFTOVER_RES,
@@ -702,7 +750,9 @@ entry_date, STEP_TOKEN, STEP_FRAME, DONE_SECTION, HANDS_ON, hands_on_hits, step_
 step_remedy, read_step_line, step_dependant_row, done_bullets, step_done, hands_on_hold, publish_hits, publish_verb,
 publish_changes, publish_words, unit_words, publish_sentences, answer_text, approving_units, held_unit,
 APPROVING_OPENERS, BARE_YES, HOLD_WORDS, HOLD_VERBS, QUANTIFIERS, WEBFLOW_ID_RE, TASK_LINK_RE, REF_LABELS,
-PUBLISH_FRAME, PUBLISH_VAGUE, PUBLISH_OPEN_RE, PUBLISH_FACT_RE, ACT_RE.
+PUBLISH_FRAME, PUBLISH_VAGUE, PUBLISH_OPEN_RE, PUBLISH_FACT_RE, ACT_RE, READ_ONLY_DENY, READ_ONLY_VERBS,
+READ_ONLY_DENY_RE, READ_ONLY_RE, READ_ONLY_MAC_RE, READ_ONLY_JOIN_RE, READ_KEY_DENY_RES, NO_READ_KEYS_WHY,
+READ_KEY_MARK, read_only_why, read_key_reading, read_key_names, read_key_proof, read_key_annotation.
 """
 import base64
 import binascii
@@ -747,7 +797,8 @@ OLD_SPEND = (
     _word("API cost"),
 )
 # The credential and irreversible lists before p51-3: each kind's own names alone. IRREVERSIBLE_WORDS is also the
-# credential, test-Login and metered-key readings' deny lists (parts 4, 5 and 7), which the things below never widen.
+# credential, test-Login, metered-key and read-key readings' deny lists (parts 4, 5, 7 and 13), which the things below
+# never widen.
 OLD_CREDENTIAL = (_word("API key"), _word("token"), _word("secret"), _word("credential"), _word("prod access"))
 IRREVERSIBLE_WORDS = (_word("irreversible"), _word("cannot be undone"), _word("delete production"), _word("wipe"))
 OLD_IRREVERSIBLE = IRREVERSIBLE_WORDS
@@ -2300,8 +2351,9 @@ def metered_names(gate, cls):
     return names
 
 
-def metered_proof(cls, names):
-    """{"ok", "why"}: each named key is set in the class's file (module docstring, 7). No value ever in a why."""
+def _keys_proof(cls, names):
+    """{"ok", "why"}: each named key is set in the declared file (metered_proof's and read_key_proof's one copy, module
+    docstring, 7 and 13). No value ever in a why."""
     env, why = read_env(cls["file"])
     if why:
         return {"ok": False, "why": why}
@@ -2309,6 +2361,11 @@ def metered_proof(cls, names):
     if missing:
         return {"ok": False, "why": "; ".join(f"{n} is not set in {cls['file']}" for n in missing)}
     return {"ok": True, "why": ""}
+
+
+def metered_proof(cls, names):
+    """{"ok", "why"}: each named key is set in the class's file (module docstring, 7). No value ever in a why."""
+    return _keys_proof(cls, names)
 
 
 def approved_spend_gates(approved_text):
@@ -2376,6 +2433,139 @@ def metered_annotation(date, names, file, source, spend_gates):
     <g1>[ | <g2>])`. Raises ValueError on a `)` in any part, as annotation() does."""
     text = (f"(approved {date} under the standing approval: metered key {', '.join(names)} present in {file}, "
             f"class from {source}, with its spend gate: {metered_spend_part(spend_gates)})")
+    if text.count(")") != 1:
+        raise ValueError(f"an annotation part holds a ')': {date!r}, {names!r}, {file!r}, {source!r}")
+    return text
+
+
+# ---- the read-only fence and the read-key reading (p72-1, p72-3) -----------------------------------------------------
+
+# p72-1 (ADR 0090 § p72-1): the read-only fence of a credential gate (route `read-only`), his 18 Dec ruling's class (a
+# read-only read with a key already on this Mac is never asked), moved here whole by p72-3 so the read-key reading
+# (module docstring, 13) reads the same words. It fails closed on a second act: a gate that names one more act than its
+# read is never signed on that ruling. The deny words are whole words, their present-tense forms only (base, -s/-es,
+# -ing, a doubled final consonant's -ing): a past participle (`created`, `sent`) describes the data read and is no
+# write. A joined clause (READ_ONLY_JOIN_RE) is a second act unless it opens with a read verb.
+READ_ONLY_DENY = ("write", "create", "delete", "update", "send", "insert", "upsert", "modify", "publish", "deploy",
+                  "rotate", "grant", "post", "remove", "edit", "change", "reset", "archive", "add", "set", "upload",
+                  "enable", "disable", "drop", "revoke", "push", "trigger", "toggle", "patch", "save", "store", "invite",
+                  "merge", "import", "migrate", "purge", "truncate", "overwrite", "replace", "rename", "move", "restore",
+                  "submit", "approve", "commit", "apply", "assign")
+READ_ONLY_VERBS = ("read", "query", "list", "count", "fetch")   # the acts a joined clause may open with
+
+
+def _deny_forms(verb):
+    forms = {verb, verb + "s", verb + "es", verb + "ing"}
+    if verb.endswith("e"):
+        forms.add(verb[:-1] + "ing")
+    if verb.endswith("y"):
+        forms.add(verb[:-1] + "ies")
+    if len(verb) > 2 and verb[-1] not in "aeiouwxy" and verb[-2] in "aeiou" and verb[-3] not in "aeiou":
+        forms.add(verb + verb[-1] + "ing")   # set -> setting, drop -> dropping
+    return forms
+
+
+READ_ONLY_DENY_RE = re.compile(r"\b(?:" + "|".join(sorted({f for v in READ_ONLY_DENY for f in _deny_forms(v)},
+                                                          key=len, reverse=True)) + r"|new\s+key)\b", re.I)
+READ_ONLY_RE = re.compile(r"\bread[- ]only\b", re.I)
+READ_ONLY_MAC_RE = re.compile(r"\balready on (?:this|the) Mac\b", re.I)
+# a joined clause: `then`, `;`, `&`, or `and`, `plus` or `also`, and the word after it (none when the text ends there)
+READ_ONLY_JOIN_RE = re.compile(r"(\bthen\b|;|&|\b(?:and|plus|also)\b)\s*([A-Za-z]*)", re.I)
+# p72-3: the read-key reading's deny list, METERED_DENY_RES less DENY_LIVE_PROD_RE (module docstring, 13, step 3):
+# reading production analytics is the point of a read key, so `live` and `prod` pass; IRREVERSIBLE_WORDS and
+# METERED_DENY_NOUNS (another kind of credential) stay.
+READ_KEY_DENY_RES = METERED_DENY_RES[1:]
+NO_READ_KEYS_WHY = ('no read keys declared (set read_keys in [defaults] or a [repo."owner/name"] table of '
+                    '~/.config/thread/rollouts.toml, on his ruling)')
+READ_KEY_MARK = "under the standing approval: read key "   # a read key's `## Approved gates` line carries it
+
+
+def read_only_why(gate, mac=True):
+    """None when a `credential:` gate reads as a read-only read (p72-1's fence, module docstring, 13), else why not. On
+    the text after its first colon, case-insensitive: it opens with `read`; it holds `read-only` or `read only`; with
+    `mac`, it holds `already on this Mac` (or `the Mac`); no second act (READ_ONLY_JOIN_RE: no `then` or `;`, and every
+    `and`, `plus`, `also` or `&` is followed by a read verb, READ_ONLY_VERBS, so an `and` the fence cannot tell from a
+    second act is read as one); no deny word (READ_ONLY_DENY_RE: whole words, present-tense forms, and `new key`); no
+    SPEND or MARKER hit; at most one env token (ENV_TOKEN_RE). It reads the gate's words only: it cannot show the key
+    is there. `mac=False` (the read-key reading's) skips only the Mac step: a declared key is proved in its file."""
+    if gate_kind(gate) != "credential":
+        return "not a credential gate"
+    text = re.sub(r"^\s*[-*]\s+", "", str(gate or "")).split(":", 1)[1].strip() if ":" in str(gate or "") else ""
+    if not re.match(r"read\b", text, re.I):
+        return "it does not open with read"
+    if not READ_ONLY_RE.search(text):
+        return "it does not say read-only"
+    if mac and not READ_ONLY_MAC_RE.search(text):
+        return "it does not say the key is already on this Mac"
+    for m in READ_ONLY_JOIN_RE.finditer(text):
+        if m.group(1).lower() in ("then", ";") or m.group(2).lower() not in READ_ONLY_VERBS:
+            return f"it names a second act ({m.group(0).strip()})"
+    m = READ_ONLY_DENY_RE.search(text)
+    if m:
+        return f"it names a write ({m.group(0)})"
+    if hits(text, SPEND):   # SPEND holds MARKER, the currency amount marker
+        return "it names a spend"
+    if len(ENV_TOKEN_RE.findall(text)) > 1:
+        return "it names more than one key"
+    return None
+
+
+def read_key_reading(gate, cls):
+    """{"names": [...] | None, "why"}: the read-key reading of one credential gate (module docstring, 13). Fail closed,
+    the first failure wins; steps 1-4 need no `cls`."""
+    gate = re.sub(r"^\s*[-*]\s+", "", str(gate or "")).strip()
+    if gate_kind(gate) != "credential":
+        return _cred_none("not a credential gate")
+    why = read_only_why(gate, mac=False)
+    if why is not None:
+        return _cred_none(why)
+    text = gate.split(":", 1)[1]
+    found = []
+    for regex in READ_KEY_DENY_RES:
+        found += [(m.start(), -len(m.group(0)), m.group(0)) for m in regex.finditer(text)]
+    if found:
+        word = re.sub(r"\s+", " ", min(found)[2]).lstrip("_")
+        return _cred_none(f"deny word: {word}")
+    tokens = [m.group(0) for m in ENV_TOKEN_RE.finditer(text)]
+    if len(tokens) != 1:   # two are read_only_why's refusal, so none is left here
+        return _cred_none("it names no env key")
+    if not cls:
+        return _cred_none(NO_READ_KEYS_WHY)
+    name = tokens[0]
+    declared = {k["name"]: k["service"] for k in cls["keys"]}
+    if name not in declared:
+        return _cred_none(f"{name} is not a declared read key")
+    own = _service_re(declared[name])   # part 7's match, so the two readings read a service alike
+    named = sorted((m.start(), m.group(0)) for _s, regex in SERVICE_RES for m in regex.finditer(text))
+    for _at, spelled in named:
+        if not own.search(spelled):
+            spelled = re.sub(r"\s+", " ", spelled)
+            return _cred_none(f"{spelled} is not the declared service of {name}")
+    if not own.search(text):
+        return _cred_none(f"it does not name {declared[name]}, the declared service of {name}")
+    return {"names": [name], "why": ""}
+
+
+def read_key_names(gate, cls):
+    """The read-key reading's names when it passes, else None: the standing approval's routing predicate (module
+    docstring, 13)."""
+    return read_key_reading(gate, cls)["names"]
+
+
+def read_key_proof(gate, cls):
+    """{"ok", "why"}: the read key the gate names is set in the declared file (module docstring, 13: _keys_proof,
+    metered_proof's read and whys); the reading's why when it names none. No value ever in a why."""
+    reading = read_key_reading(gate, cls)
+    if reading["names"] is None:
+        return {"ok": False, "why": reading["why"]}
+    return _keys_proof(cls, reading["names"])
+
+
+def read_key_annotation(date, names, file, source):
+    """The standing approval's `## Approved gates` suffix for a declared read key (module docstring, 13): `(approved
+    <date> under the standing approval: read key <NAME> present in <file>, read-only, from <source>)`. Raises
+    ValueError on a `)` in any part, as annotation() does."""
+    text = (f"(approved {date} {READ_KEY_MARK}{', '.join(names)} present in {file}, read-only, from {source})")
     if text.count(")") != 1:
         raise ValueError(f"an annotation part holds a ')': {date!r}, {names!r}, {file!r}, {source!r}")
     return text

@@ -80,6 +80,14 @@
 #          line (and every task skipped), the serial limit ([defaults], as a Leg signs), an amount above the line (a
 #          priced gate raised, prose not), his named ceiling, another shared line, and the two kinds of stamp told
 #          apart. It writes nothing.
+#   S17    a read-only read with a declared read key is never a gate (p72-3, ADR 0063's 2026-12-20 amendment): the 16
+#          Dec PostHog gate, its key declared in `[defaults] read_keys` (schema 11) and present in its file, signs at
+#          the built-in 0 with no ASK and no Needs-you line, its stop's Stops pass key on one Cleared for you pair
+#          (route read-key, his ruling); a cut closing line reads unrecorded and --finish writes it again once, and a
+#          began never signed stands and is refused; a second act, no read keys and a key missing from its file ask
+#          with their whys, another credential keeps the class why; a serial note signs a [defaults] key; a dry run
+#          writes nothing; a refused file asks with the refusal and exits 1; an unwritable Cleared for you exits 1
+#          with the note untouched. No value from the file is ever printed or written.
 #   G1-G4  gate-pricer (ADR 0038): the gated_inputs.py path while the standing approval is on, "" with its why while it
 #          is off (built-in 0, or a task stamp of 0), and exit 1 with an ERROR line and no stdout on a bad stamp or a
 #          refused rollouts.toml. It writes nothing.
@@ -1756,6 +1764,122 @@ mkro 'paused: 2026-10-14T08:00+00:00'; mkt a open
 cpz
 ok "$rc|$(fm ro paused)" "0|<none>" "Q5: a hard pause with no paused_for clears exactly as before"
 has "$out" "pause cleared" "Q5: … with its message"
+
+# ── S17: a read-only read with a declared read key is never a gate (p72-3, ADR 0063's 2026-12-20 amendment) ──────────
+# The Verify: the 16 Dec gate, verbatim from the task note. HRK declares POSTHOG_PERSONAL_API_KEY as a `[defaults]` read
+# key (schema 11) with no spend_approval_usd (the built-in 0: a read key reads no limit); its value is a fake in a temp
+# file and may reach no output or note. The stub gh lets `unfinished-rollout.py stops` read the stop's key.
+RK17='credential: read PostHog project 79817 with the key already on this Mac (POSTHOG_PERSONAL_API_KEY), read-only, aggregate counts only, for this task'
+mkdir -p "$TMP/s17"
+RKF="$TMP/s17/rk.env"; printf 'POSTHOG_PERSONAL_API_KEY=phx_FAKE72posthog\n' > "$RKF"
+RKLINE="read_keys = { file = \"$RKF\", keys = [{ name = \"POSTHOG_PERSONAL_API_KEY\", service = \"PostHog\" }] }"
+HRK="$TMP/home-read"; mkdir -p "$HRK/.config/thread"; printf 'schema = 11\n\n[defaults]\n%s\n' "$RKLINE" > "$HRK/.config/thread/rollouts.toml"
+GH17="$TMP/s17/gh"; printf '#!/bin/sh\necho %s\n' "'{\"state\":\"CLOSED\",\"url\":\"https://github.com/o/r/pull/7\"}'" > "$GH17"; chmod +x "$GH17"
+K17=1e017fc92970   # _pass_mark_key("gate", RK17), as the Stops pass reads it
+RKANN17="(approved $DATE under the standing approval: read key POSTHOG_PERSONAL_API_KEY present in $RKF, read-only, from file:defaults)"
+RKDETAIL17="read key POSTHOG_PERSONAL_API_KEY present in $RKF, read-only, file:defaults"
+CLR="$THREAD_EVENTS_DIR/cleared.jsonl"
+clines() { [ -f "$CLR" ] && wc -l < "$CLR" | tr -d ' ' || echo 0; }
+stops17() { HOME="$HRK" python3 "$UNFINISHED" stops --tasks-dir "$D" --now "$NOW" --gh-bin "$GH17" 2>/dev/null; }
+rr17() { out=$(HOME="$HRK" python3 "$SCRIPT" "$@" --tasks-dir "$D" --now "$NOW" --gh-bin "$GH17" 2>&1); rc=$?; }
+rknovalue() { hasnt "$1" "FAKE" "$2: no read key value printed or written"; }
+
+# S17a: the Verify: the stop's key is the pass's; the standing approval signs it with no ASK, one Cleared for you pair
+scen s17a
+mkro 'projects: ["[[Demo]]"]'; mkt a gate-pending; gate a "$RK17"
+ok "$(q "$(stops17)" '[(x["task"], x["key"]) for x in d["stops"]]')" "[[\"a\",\"$K17\"]]" "S17a: the Stops pass lists the stop under key $K17"
+N0=$(clines)
+HH="$HRK" sa a
+ok "$rc|$(fm a status)" "0|status: in_progress" "S17a: the 16 Dec gate is signed at the built-in 0: exit 0, in_progress"
+ok "$(section a '## Approved gates')" "- $RK17 $RKANN17" "S17a: the Approved gates bullet names the read key, its file and source"
+has "$out" "a: gate approved under the standing approval: $RK17 ($RKDETAIL17) [written]" "S17a: the approval line"
+hasnt "$out" "ASK:" "S17a: nothing asks"
+ok "$(section ro '## Needs-you log')" "" "S17a: no Needs-you log line (no limit, no month line)"
+ok "$(( $(clines) - N0 ))" 2 "S17a: one Cleared for you pair"
+ok "$(tail -2 "$CLR" | python3 -c 'import json,sys
+for l in sys.stdin:
+    d = json.loads(l)
+    print(d["act"], d.get("of"), d["key"], d["home"], d["route"], d["stage"], d["stopKind"], d["stopTask"], d["stopRollout"], d["project"], d["text"] == sys.argv[1], d["ruling"], d["where"], sep="|")' "$RK17")" \
+  "began|signed|$K17|a|read-key|run|credential|a|ro|Demo|True|Yes, never ask for read-only reads|~/.config/thread/rollouts.toml read_keys (file:defaults)
+signed|None|$K17|a|read-key|run|credential|a|ro|Demo|True|Yes, never ask for read-only reads|~/.config/thread/rollouts.toml read_keys (file:defaults)" \
+  "S17a: began (of signed) then signed, each with the key, route, stage, stop, ruling and where"
+has "$(tail -1 "$CLR")" '"undo":"none: ' "S17a: … the closing line's undo is a none: sentence"
+rknovalue "$out$(cat "$D/a.md" "$D/ro.md" "$CLR")" "S17a"
+HH="$HRK" sa a
+ok "$rc|$(echo "$out" | grep -c '\[no-change\]')|$(( $(clines) - N0 ))" "0|1|2" "S17a: a re-run is [no-change], no second pair"
+
+# S17h: a cut after the save: the closing line dropped, the stop reads unrecorded, stands false; --finish writes it again
+S17A=$D
+DUE0=$(q "$(stops17)" 'd["due"]')
+DROP=$(python3 -c 'import sys
+p = sys.argv[1]; ls = open(p).read().splitlines(); print(ls.pop()); open(p, "w").write("\n".join(ls) + "\n")' "$CLR")
+J=$(stops17)
+ok "$(q "$J" '[(u["home"], u["of"], u["stands"]) for u in d["unrecorded"]]')|$(( $(q "$J" 'd["due"]') - DUE0 ))" '[["a","signed",false]]|1' \
+  "S17h: the cut closing line is unrecorded, stands false, counted in due"
+rr17 stops-record --finish --key "$K17" --home a
+ok "$rc|$(python3 -c 'import json, sys; a, b = json.loads(sys.argv[1]), json.loads(open(sys.argv[2]).read().splitlines()[-1]); [x.pop(k) for x in (a, b) for k in ("ts", "host")]; print(a == b)' "$DROP" "$CLR")" \
+  "0|True" "S17h: --finish writes the dropped line again, every field but ts and host"
+before=$(cat "$CLR"); rr17 stops-record --finish --key "$K17" --home a
+ok "$rc|$(cat "$CLR")" "0|$before" "S17h: a second --finish is no change"
+# S17h2: a planted began for a gate no `## Approved gates` line holds stands true, and --finish refuses it
+python3 -c 'import json, sys
+p = sys.argv[1]; b = json.loads(open(p).read().splitlines()[-2])
+b.update(key="aaaaaaaaaaaa", text=b["text"] + " and write the cohort")
+open(p, "a").write(json.dumps(b, separators=(",", ":")) + "\n")' "$CLR"
+ok "$(q "$(stops17)" '[(u["key"], u["stands"]) for u in d["unrecorded"]]')" '[["aaaaaaaaaaaa",true]]' "S17h2: a began whose gate was never signed stands true"
+before=$(cat "$CLR"); rr17 stops-record --finish --key aaaaaaaaaaaa --home a
+ok "$rc|$(cat "$CLR")" "1|$before" "S17h2: … and --finish refuses it, nothing written"
+
+# S17b-d: a second act, no read keys, the key missing from its file: each asks with its why, nothing written
+RKNONE="$TMP/s17/none.env"; printf 'OTHER_KEY=x\n' > "$RKNONE"
+HRK0="$TMP/home-read-missing"; mkdir -p "$HRK0/.config/thread"
+printf 'schema = 11\n\n[defaults]\nread_keys = { file = "%s", keys = [{ name = "POSTHOG_PERSONAL_API_KEY", service = "PostHog" }] }\n' "$RKNONE" > "$HRK0/.config/thread/rollouts.toml"
+NORK='no read keys declared (set read_keys in [defaults] or a [repo."owner/name"] table of ~/.config/thread/rollouts.toml, on his ruling)'
+for row in "b|$HRK|$RK17 and write the cohort|it names a second act (and write)" "c|$HE|$RK17|$NORK" \
+  "d|$HRK0|$RK17|POSTHOG_PERSONAL_API_KEY is not set in $RKNONE"; do
+  lbl="${row%%|*}"; rest="${row#*|}"; home="${rest%%|*}"; rest="${rest#*|}"; g="${rest%%|*}"; why="${rest#*|}"
+  scen "s17$lbl"; mkro; mkt a gate-pending; gate a "$g"
+  before=$(cat "$D/a.md" "$D/ro.md"); N0=$(clines)
+  HH="$home" sa a
+  ok "$rc|$(cat "$D/a.md" "$D/ro.md")|$(( $(clines) - N0 ))" "3|$before|0" "S17$lbl: exit 3, nothing written, no Cleared for you line"
+  ok "$(echo "$out" | grep '^ASK:')" "ASK: a: $g: $why" "S17$lbl: the ASK names its why"
+done
+# S17c2: any other credential keeps the class reading's why, byte-identical, with read keys declared
+scen s17c2; mkro; mkt a gate-pending; gate a "$KEYCRED"
+HH="$HRK" sa a
+ok "$rc|$(echo "$out" | grep '^ASK:')" "3|ASK: a: $KEYCRED: $NOMODE" "S17c2: another credential asks at the class reading's why"
+
+# S17e: a serial note (no Project root): a Leg resolves [defaults], so the [defaults] read key signs
+scen s17e
+printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nshape: serial\n---\n\n## Queue\n\n- [[a]]\n' > "$D/ro.md"
+mkt a gate-pending; gate a "$RK17"
+HH="$HRK" sa a
+ok "$rc|$(fm a status)|$(section a '## Approved gates')" "0|status: in_progress|- $RK17 $RKANN17" "S17e: on a serial note the [defaults] read key signs"
+
+# S17f: --dry-run prints the would-sign line and writes nothing, no Cleared for you line
+scen s17f; mkro; mkt a gate-pending; gate a "$RK17"
+before=$(cat "$D/a.md" "$D/ro.md"); N0=$(clines)
+HH="$HRK" sa a --dry-run
+ok "$rc|$(cat "$D/a.md" "$D/ro.md")|$(( $(clines) - N0 ))" "0|$before|0" "S17f: a dry run exits 0, the note and Cleared for you unchanged"
+has "$out" "a: gate approved under the standing approval: $RK17 ($RKDETAIL17) (dry-run)" "S17f: … with the would-sign line"
+
+# S17g: a refused rollouts.toml (read_keys over two lines): the read gate asks with the refusal, its slug exits 1
+scen s17g; mkro; mkt a gate-pending; gate a "$RK17"
+HRKR="$TMP/home-read-refused"; mkdir -p "$HRKR/.config/thread"
+printf 'schema = 11\n\n[defaults]\nread_keys = { file = "%s", keys = [\n  { name = "POSTHOG_PERSONAL_API_KEY", service = "PostHog" }] }\n' "$RKF" > "$HRKR/.config/thread/rollouts.toml"
+before=$(cat "$D/a.md" "$D/ro.md"); N0=$(clines)
+HH="$HRKR" sa a
+ok "$rc|$(cat "$D/a.md" "$D/ro.md")|$(( $(clines) - N0 ))" "1|$before|0" "S17g: a refused file exits 1, nothing written"
+has "$out" "ASK: a: $RK17: rollout settings refused: " "S17g: … the read gate asks with the refusal"
+has "$out" "ERROR: a: rollout settings refused: " "S17g: … and the ERROR names it"
+
+# S17i: Cleared for you cannot be written (its events dir a plain file): exit 1, the note still gate-pending
+scen s17i; mkro; mkt a gate-pending; gate a "$RK17"
+before=$(cat "$D/a.md"); : > "$TMP/s17/events-file"
+out=$(THREAD_EVENTS_DIR="$TMP/s17/events-file" HOME="$HRK" python3 "$SCRIPT" approve-gates --standing --tasks a --rollout "$D/ro.md" \
+  --tasks-dir "$D" --date "$DATE" --now "$NOW" 2>&1); rc=$?
+ok "$rc|$(cat "$D/a.md")" "1|$before" "S17i: exit 1, the note untouched (still gate-pending)"
+has "$out" "ERROR: a: Cleared for you could not be written; nothing written" "S17i: … the ERROR says Cleared for you could not be written"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "reconcile-rollout-standing: ALL PASS"; else echo "reconcile-rollout-standing: SOME FAILED"; fi

@@ -52,7 +52,8 @@ first outcome that holds wins:
   sign-off while the chain goes on, and never passes the standing approval (ADR 0008, ADR 0034;
   execute § 3.7), whose credential readings, a repo's declared test credential (ADR 0063) and a
   declared test Login (ADR 0034's 2026-11-05 amendment), a publish never uses. Nor a declared metered key (ADR 0063's
-  2026-11-26 amendment). A publish that needs him in the conversation is conversation-gated, so it is
+  2026-11-26 amendment). Nor a declared read key (ADR 0063's 2026-12-20 amendment): a publish is no
+  read. A publish that needs him in the conversation is conversation-gated, so it is
   session lane.
 - (b) A measurement window or delayed verification **waits on a date**, so it is session lane.
 - (c) **No serial self-rollouts.** Serial-shaped work that works a checkout of the plugin's own

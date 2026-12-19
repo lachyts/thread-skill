@@ -449,7 +449,8 @@ neither part reads.
 **The pair, and idempotency on readings.** Cleared for you is a Run-record kind `cleared` in its own reserved file,
 `cleared.jsonl` (no rollout, no task). Every act is a pair: a `began` line (its `of` the act, every field the closing
 line will carry) before the first note write, then the closing line, with `did` and `undo`. `_stops_emit` is the
-file's one writer; `_stops_finish` is the one closer of a `began` a cut left open. A repeat reads no typed word: the
+file's one writer (its callers the pass's `_stops_pair` and, since p72-3, `_approve_standing`'s read-key signing
+through it); `_stops_finish` is the one closer of a `began` a cut left open. A repeat reads no typed word: the
 same act on a stop no longer listed, the same held reading, or the same refusal whitespace-collapsed prints
 `[no-change]`. `stands` has one rule: an `unrecorded[]` row reads `stands: false` exactly when `--finish`'s
 post-condition for its act holds, and is counted in `due` until S2 closes it.
@@ -659,7 +660,8 @@ drop, revoke, push, trigger, toggle, patch, save, store, invite, merge, import, 
 replace, rename, move, restore, submit, approve, commit, apply, assign; and the phrase `new key`. They catch a write
 joined by a comma alone. A past participle (`created`, `sent`) describes the data read and is not denied. `sign-ruling --ruling` lifts its credential refusal only when `--where` realpaths to `how-lachy-decides.md` and
 the stage is `run`; the quote fence, `cannot_undo`, live publish, Upkeep's fence, the status check and the pause check
-all stay.
+all stay. *Amended 2026-12-20 (p72-3):* the fence is `gated_inputs.read_only_why`, its one copy, and a declared read
+key signs at step 1.2's standing approval, so the read-only route sees only an undeclared one.
 
 **d7. Route `felt`.** An `open` Felt check on a task that is not a carried fix is the pass's on its first pass and is
 never held. The pass reads what it names with read-only `gh` and `git` reads; when the read settles it,

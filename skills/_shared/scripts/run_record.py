@@ -56,8 +56,9 @@ ledger kind (cleared, p71-4) to cleared.jsonl. All eight names are RESERVED: ref
 cleared.jsonl is *Cleared for you* (p71-4, ADR 0090 § p71-4; CONTEXT.md **Cleared for you**): one pair of `cleared` lines
 per act of a Stops pass, a `began` line written before the act's first note write (its `of` the act it opens, with every
 field its closing line carries but `did` and `undo`) and the closing line once the act is done. Its one writer is
-skills/execute/scripts/reconcile-rollout.py's _stops_emit, called only by _stops_act and _stops_finish
-(`stops-record`, `sign-ruling` and leg.py's `wait-on`, which loads reconcile-rollout.py). The file is one per Mac and
+skills/execute/scripts/reconcile-rollout.py's _stops_emit, called by _stops_act, _stops_finish and, through _stops_pair,
+_approve_standing's read-key signing (p72-3) (`stops-record`, `sign-ruling`, leg.py's `wait-on`, which loads
+reconcile-rollout.py, and `approve-gates --standing`). The file is one per Mac and
 names no rollout, so no rollout's score or ledger reads it as a record. read_cleared(since, until, began) is its one
 reader helper: unfinished-rollout.py `stops` and `cleared`, the recording verbs and score.py's human_act read through it.
 A (key, home) pair names one stop on one note: its newest line decides (a `began` with no closing line after it is an
