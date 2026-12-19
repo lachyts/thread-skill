@@ -836,7 +836,23 @@ Whose each stop is, since when and why (p71-3, ADR 0090 § p71-3; Chorus ADR 013
   part 10): `his`; (3) a standing `his` mark of a Stops pass for the stop (*The mark*, below): `his`, with the
   mark's `proposal`; (4) anything else: `system`, a stop a pass may clear. A left-out row's held gates read by (2)
   as a gate's do. The kind label decides nothing past (1) and (2): an `irreversible` gate with no class is the
-  system's.
+  system's. Source `unclosed` is (1)'s too (p72-1).
+- *Routes* (p72-1, ADR 0090 § p72-1; route_of, owner_of's `route`): a stop (1) or (2) would make his reads `system`,
+  `route` its last key, while a route is untried: `sign-in`, a serial chain's preflight set-aside, its chain `start:
+  unattended`, the reason's server in its note's `## Launch` set (rr._sign_in_server, rr._launch_servers) and the task
+  never handed back by a pass (sign_in_state's state A), and the row the pass handed back while no Leg has claimed it
+  (state B: act `wait for a Leg`, why `sign-in-handed`); `precedent` or `read-only`, a gate-pending task stopped on
+  the run route (rr._gate_stage: sign-ruling refuses both at Integration) every pending gate of which one route answers
+  (gate_route: rr._gate_precedent, rr._read_only_read), none a spend, a cannot_undo class, a live publish or one
+  Upkeep's fence refuses; `felt`, an `open` Felt check on a task that is not a carried
+  fix. A spent sign-in route (state C) is his at once, why `sign-in-overturned`, `sign-in-untaken` or `sign-in-tried`;
+  a reason whose server its Launch does not declare is his, why `sign-in-undeclared`, its `detail` opening with the
+  Launch line to add (its `## Needs you` question, when it has one, on the next line). A stop's `why` is the same
+  routed or not.
+- *Unclosed* (p72-1; unclosed_items): a serial chain whose every row is done, whose Complete never ran and which the
+  Waiting list does not list, its latest Leg stamp (`began`, `resumed`, `closed`) at least UNCLOSED_QUIET_HOURS old:
+  source `unclosed`, kind `hands-on`, `his`, its why by why the list leaves it off (UNCLOSED_WHY: `unclosed-hand`,
+  `unclosed-hand-over`, `unclosed-silent`, else `unclosed-other`).
 - *Since*, two forms, never a guess: an instant as UTC `YYYY-MM-DDTHH:MM:SSZ` (rr._parse_ts, then rr._utc_z), or a bare
   `YYYY-MM-DD` for a left-out row; null when no stamp is readable. Per source: a gate or a set-aside, its standing
   set-aside line, else its block's `### Run <n> (<stamp>)` stamp (rr._block_stamp), else null. A line stands only
@@ -873,9 +889,9 @@ Whose each stop is, since when and why (p71-3, ADR 0090 § p71-3; Chorus ADR 013
   earlier than the item's since (both parsed; a bare date is that day's start, local) is not read, and the item
   reads as rules 1, 2 and 4 read it, `proposal` null. An equal stamp, an unparseable one, or a null since keeps it.
 stdout is one JSON line: {"count": n, "his": n, "clearing": n, "items": [{"kind", "source": gate | set-aside | hold |
-hand-over | hold-cycle | left-out | take-out | felt-check | merge-setting, "rollout": <slug> | null, "project", "task":
-<slug> | null, "text", "act", "detail": <str> | null, "owner": his | system, "since": <str> | null, "why": <str>,
-"proposal": <str> | null}], "warns": ["WARN: ...", ...]}, `count` the items, `his` those whose owner is `his` and
+hand-over | hold-cycle | left-out | take-out | felt-check | merge-setting | unclosed, "rollout": <slug> | null, "project",
+"task": <slug> | null, "text", "act", "detail": <str> | null, "owner": his | system, "since": <str> | null, "why":
+<str>, "proposal": <str> | null[, "route": sign-in | precedent | read-only | felt]}], "warns": ["WARN: ...", ...]}, `count` the items, `his` those whose owner is `his` and
 `clearing` the rest (his + clearing == count; a freed row, p67-2, counts here, its act naming what clears it); the
 first eight keys of an item are p48-1's, unchanged, so a reader
 that ignores the rest reads the list as before; `project` the task's `projects:` names comma-joined (the rollout's
@@ -907,7 +923,12 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   `key` (rr._pass_mark_key(source, text)), `home` (that note's slug), `held` and `pausedFor` (held_of, below),
   `elsewhere` (ELSEWHERE_RE on its text: rule 1's reading), `last` (Cleared for you's newest closing line for (key,
   home), of any age, or null) and, for a serial set-aside or gate, `dependants` (leg.py's, {slug, state, owner}),
-  `question` (rr.needs_human) and `fingerprint` (rr._block_fingerprint).
+  `question` (rr.needs_human) and `fingerprint` (rr._block_fingerprint). A routed stop (p72-1) also carries `route`
+  and, on a sign-in, `launch` (its row's Launch cell, {alias, folder}, serial_extras). A handed-back row (state B)
+  carries `handed` ({at, hours, seen, waitingSince}), `unseen`, `behind` (the chain ahead of it on the Waiting list, else
+  null) and `unlisted` (why its chain is off the list, else null); its `held` is its reading (handed_reading: held_of's
+  own, `its chain waits behind another`, else `handed back: waits for a Leg`), null once the waiting reading has stood
+  seen HAND_BACK_HOURS from the later of `waitingSince` and the chain's latest Leg stamp (handed_seen, handed_entry).
 - `broken[]`: each hold.waits entry of `kind: broken` on a queued row of an unfinished serial chain (serial_notes), as
   {source broken-wait, kind, rollout, project, task, row, on, text, why, key, home, held, pausedFor, last}: its key
   rr._pass_mark_key("broken-wait", "<row>\\n<on>"), its home the row's note (broken_rows). No mark makes a broken wait
@@ -926,8 +947,9 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   at, stands}. `stands` is one rule for every act: false exactly when stops-record --finish's post-condition for the
   began's act holds (reconcile-rollout.py's _stops_post, its one copy: a cut after the writer), true otherwise (a cut
   before it; a post-condition that will not read stands, failing closed).
-- `due`: the `stops[]` and `broken[]` entries whose `held` is null, plus the `unrecorded[]` rows whose `stands` is
-  false. A stop whose `last` is a `left` counts again once `held` is null, so a refused stop stays due until it is
+- `due`: the `stops[]` and `broken[]` entries whose `held` is null, every `unseen` entry (p72-1: a handed-back row
+  whose reading the ledger has not recorded, so a pass runs to record it), plus the `unrecorded[]` rows whose `stands`
+  is false. A stop whose `last` is a `left` counts again once `held` is null, so a refused stop stays due until it is
   cleared, marked his or held. `held`: the entries whose `held` is set. `warns`: every WARN line, each once (also on
   stderr).
 The held reading (held_of, its one copy; `stops`, reconcile-rollout.py's helper and sign-ruling --unsign read it), each
@@ -987,7 +1009,12 @@ with STEP_DONE_ACT), never a card: orient § 6 takes them. A card (stop_card) ho
 - `options[]` {label, description, land, asks_words?}: STOP_CARDS by source (a left-out `sign-in` row has its own),
   each land one orient § 3.7 lands. A `repair` land on a card whose source is not in REPAIR_SOURCES, or whose rollout
   is not live, lands `reshuffle` (a take-out, a left-out row, or `As proposed` on a task) or `report`. Hand it back on a
-  set-aside that left a question lands `repair`, which records his answer.
+  set-aside that left a question lands `repair`, which records his answer. An `unclosed` chain's card (p72-1) offers
+  `Leave it` and `Needs a change`, and a row the Stops pass handed back, STOP_CARDS[("set-aside", "handed")], the same.
+  A claimed act (p72-1, orient § 3.7's **A claimed act is checked**): `Hand it back` on a serial chain's sign-in
+  set-aside and `Signed in` on a left-out sign-in row carry `claims: "sign-in"` and `probe` [{server, namespace, alias,
+  folder}] (sign_in_probe: the reason's server and Launch namespace, and the row's Launch cell, alias and folder null
+  on a left-out row); no other option carries them.
 - `recommended`: a gate card has none, its proposal only a row; a card with no proposal, or an overturn's, has none.
   Otherwise the option whose label the pick opens with (case folded, up to its first `:`; failing that, the one label
   that head opens, so `Leave it` on a set-aside is `Leave it set aside`) moves first, else a first `As proposed` option
@@ -1144,6 +1171,9 @@ RR_NAMES = ("Note", "_scan", "_queue_state", "_counts", "_project_root", "_wikil
             # the Stops pass (p71-4): `stops`' held reading (held_of), its serial rows' fingerprint, its stands reading
             "_block_fingerprint", "moving_verdict", "MovingError", "_paused", "_catching_up", "_stops_post",
             "PAUSED_FOR_KEY", "SIGN_OFF",
+            # the Stops pass's routes (p72-1): route_of, state B and C, the cards' probe
+            "_pass_entries", "_sign_in_server", "_launch_servers", "_launch_items", "_read_only_read", "_gate_precedent",
+            "_upkeep_refusal", "_start_unattended", "_carried_fix", "HANDED_BACK_KEY", "_gate_stage",
             "QUIET")   # pause_kind's `quiet` (p69-4): an older reconcile-rollout.py fails to load, loudly
 SC_NAMES = ("parse_token", "fmt_token", "overlaps", "overlap_pairs", "read_surfaces", "norm_origin", "Git", "repo_parts",
             "checkout_of", "checkouts_of", "read_chain_copies", "rank_tokens", "read_estate_rank")
@@ -3668,6 +3698,23 @@ WHYS = {
     "felt-open": "{task} has landed and waits for you to try it by hand.",
     "felt-again": "{task} waits for you to try it by hand again.",
     "merge-setting": "A merge setting was changed for {task} and waits for you to restore or dismiss it.",
+    # p72-1 (ADR 0090 § p72-1): a sign-in stop's route, and what it reads when no route is left
+    "sign-in-handed": "{task} was handed back after a sign-in stop and waits for a session signed in to {tool} to "
+                      "take it.",
+    "sign-in-undeclared": "{task} waits for you to sign in to {tool}: its Launch section does not name {tool}, so no "
+                          "session can be matched to it.",
+    "sign-in-untaken": "{task} waits for you to sign in to {tool}: it was handed back and no session took it.",
+    "sign-in-tried": "{task} waits for you to sign in to {tool}: it was handed back and stopped on a sign-in again.",
+    "sign-in-overturned": "{task} waits for you to sign in to {tool}: you undid its hand-back.",
+    # p72-1: a chain with every task done whose Complete never ran, by why the Waiting list leaves it off
+    "unclosed-hand": "{rollout} has every task done, but its Complete never ran: it is run by hand, so its closing Leg "
+                     "is yours to start.",
+    "unclosed-hand-over": "{rollout} has every task done, but its Complete never ran: its last Leg handed over by hand "
+                          "and no Leg has begun since.",
+    "unclosed-silent": "{rollout} has every task done, but its Complete never ran, and nothing will start the Leg that "
+                       "runs it.",
+    "unclosed-other": "{rollout} has every task done, but its Complete never ran: it is off the Waiting list, so no Leg "
+                      "runs it.",
 }
 # A gate's {waits}, by the rule that decides its owner: each says only what that rule knows (a spend or credential kind,
 # gated_inputs.py's cannot_undo class, or no class).
@@ -3697,8 +3744,21 @@ FENCE_LINE_RE = re.compile(r"^\s*(?:```|~~~)")
 NAME_CAP = 80   # plain_name cuts a heading to this many characters, on a word
 # The place a holder's line names (serial_waits' and serial_resume_hits' `holds `<token>``, leg.py's HELD_RE's text).
 HELD_TOKEN_RE = re.compile(r"^\[\[[^\]]+\]\] .*? holds `([^`]+)`")
-OWNER_SOURCES = ("felt-check", "merge-setting")   # rule 1's sources: only his hands or his pick move them
+# rule 1's sources: only his hands or his pick move them (a Felt check an agent can make is routed first, p72-1; an
+# `unclosed` chain, p72-1, is never routed)
+OWNER_SOURCES = ("felt-check", "merge-setting", "unclosed")
 OWNER_KINDS = ("sign-in", "credential")            # rule 1's kinds: only his sign-in or his account move them
+# p72-1 (ADR 0090 § p72-1): the routes a stop rules 1 and 2 call his may take first (route_of; reconcile-rollout.py's
+# STOPS_ROUTE_ACTS names each route's acts, in lockstep). A routed stop is the system's until its route is tried.
+ROUTES = ("sign-in", "precedent", "read-only", "felt")
+HAND_BACK_HOURS = 20        # a handed-back row unclaimed this long on its clock (handed_entry) is taken back
+UNCLOSED_QUIET_HOURS = 24   # an all-done chain's latest Leg stamp is this old before it is an `unclosed` item
+HANDED_ACT = "wait for a Leg"   # a handed-back row's act (state B): a Leg signed in to its server takes it
+# A handed-back row's reading (handed_reading), past held_of's own: its chain behind another, or free and waiting.
+HANDED_BEHIND = "its chain waits behind another"
+HANDED_WAITING = "handed back: waits for a Leg"
+LEG_STAMPS = ("began", "resumed", "closed")   # the Leg-log kinds a handed-back row's clock reads, never another
+UNCLOSED_OUT = ("paused", "incomplete", "superseded", "live")   # an all-done chain in one of these is no item
 LEG_ASIDE_RE = re.compile(r"^set aside \[\[[^\]]*\]\] \(([^)]*)\)")
 RECORD_SPENDS = ("handed-back", "slot-taken", "lane-taken")   # a Run record line that spends a task's set-aside line
 LEG_SOFT = []   # needs-you's soft load of leg.py: empty until tried, then [the module, or None]: tried once per run
@@ -3747,12 +3807,14 @@ def stamp_z(rr, value):
     return rr._utc_z(ts) if ts is not None else None
 
 
-def owner_of(gi, source, kind, gates=()):
+def owner_of(gi, source, kind, gates=(), route=None):
     """(owner, waits) by rules 1, 2 and 4 of the owner rule (the module docstring's `needs-you`; rule 3, a Stops pass's
-    mark, is apply_marks'): his for a Felt check, a sign-in, a credential or a merge setting (rule 1), a spend or a
-    gate gated_inputs.py's cannot_undo reads a class for (rule 2), else the system's. `gates` is the [(kind, text)] a
-    gate item or a left-out row reads; `waits` is the {waits} clause of the gate that decides (its first his gate,
-    else its first), None with no gate."""
+    mark, is apply_marks'): his for a Felt check, a sign-in, a credential, a merge setting or an `unclosed` chain (rule
+    1), a spend or a gate gated_inputs.py's cannot_undo reads a class for (rule 2), else the system's; but a stop that
+    carries a `route` (route_of, p72-1) is the system's while its route is untried, whatever rules 1 and 2 read. `gates`
+    is the [(kind, text)] a gate item or a left-out row reads; `waits` is the {waits} clause of the gate that decides
+    (its first his gate, else its first), None with no gate: a route leaves it as it is, so the stop's `why` says what
+    it waits for if no route clears it."""
     read = []
     for k, g in gates:
         cls = None if k in ("spend", "credential") else gi.cannot_undo(g)
@@ -3760,7 +3822,106 @@ def owner_of(gi, source, kind, gates=()):
                                                                                  else cls]))
     waits = next((w for his, w in read if his), read[0][1] if read else None)
     his = source in OWNER_SOURCES or kind in OWNER_KINDS or kind == "spend" or any(h for h, _w in read)
-    return ("his" if his else "system"), waits
+    return ("his" if his and route is None else "system"), waits
+
+
+# ---- the routes (p72-1, ADR 0090 § p72-1; skills/repair/stops.md § Routes) -------------------------------------------
+
+def gate_route(rr, gi, tasks_dir, slug, note, gates):
+    """A gate-pending task's route over all its pending `gates` (route_of's gate reading): `precedent` when every gate
+    has a precedent (rr._gate_precedent over `tasks_dir`: the same words he signed on another task), else `read-only`
+    when every gate is a `credential:` gate rr._read_only_read passes; None with no gate, a task stopped at Integration
+    (rr._gate_stage reads other than `run`: sign-ruling refuses both signatures there), a spend, a cannot_undo class, a
+    live publish, a note Upkeep's fence refuses (rr._upkeep_refusal: an irreversible thing, a bounce, an open question;
+    sign-ruling refuses each, so routing one would only delay his ask), or gates of two routes (or one routed and one
+    not)."""
+    if not gates or note is None or rr._gate_stage(note) != "run":
+        return None
+    if any(gi.gate_kind(g) == "spend" or gi.cannot_undo(g) or gi.live_publish_systems(g) for g in gates):
+        return None
+    if rr._upkeep_refusal(note, gates, gi) is not None:
+        return None
+    if all(rr._gate_precedent(tasks_dir, slug, g) is not None for g in gates):
+        return "precedent"
+    if all(gi.gate_kind(g) == "credential" and rr._read_only_read(gi, g) is None for g in gates):
+        return "read-only"
+    return None
+
+
+def pass_entries(rr, note, source="set-aside"):
+    """The note's `## Stops pass` entries of `source` in write order (rr._pass_entries)."""
+    return [e for e in rr._pass_entries(note) if e["source"] == source] if note is not None else []
+
+
+def handed_key(rr, note):
+    """State B (ADR 0090 § p72-1): the key K a row reads when the Stops pass handed it back and no Leg has claimed it,
+    else None. `status: in_progress`, no valued `owner`, `handed_back:` valued, and of its `## Stops pass` entries of
+    source `set-aside` whose word is `handed-back` or `taken-back`, the newest is a `handed-back` keyed K, the key of
+    the note's latest Blocker reason (set_aside_reason: the hand-back leaves that section in place)."""
+    if note is None or rr._status(note) != "in_progress" or rr._valued(note.get("owner")) or \
+            not rr._valued(note.get(rr.HANDED_BACK_KEY)):
+        return None
+    last = next((e for e in reversed(pass_entries(rr, note)) if e["word"] in ("handed-back", "taken-back")), None)
+    key = rr._pass_mark_key("set-aside", set_aside_reason(rr, note))
+    return key if last is not None and last["word"] == "handed-back" and last["key"] == key else None
+
+
+def launch_namespace(ns):
+    """A preflight reason's token as a `## Launch` item: the token cleaned (backticks, a trailing `*`, `:`, `,` or
+    `.`), its trailing `*` and `_` stripped, then `__*` appended when it opens `mcp__`, else `mcp__<token>__*`."""
+    tok = str(ns or "").strip().strip("`").rstrip("*:,.").rstrip("*_")
+    return f"{tok}__*" if tok.startswith("mcp__") else f"mcp__{tok}__*"
+
+
+def launch_line(rr, ns):
+    """An undeclared sign-in row's detail line (ADR 0090 § p72-1): the `## Launch` line that would let a session be
+    matched to it."""
+    return (f"Its ## Launch declares no MCP line for {rr._sign_in_server(ns)}: add \"- **MCP:** required "
+            f"`{launch_namespace(ns)}`\", then hand it back.")
+
+
+def sign_in_state(rr, note, rollout_note, reason, pre, serial):
+    """A preflight sign-in set-aside's (route, why key, launch line), the first that fits (ADR 0090 § p72-1): spent (its
+    `## Stops pass` holds a `handed-back` entry of source `set-aside`, any key: one pass hand-back per task) is state C,
+    his, why `sign-in-overturned` (the standing mark for the current key is a `his` whose proposal opens
+    OVERTURN_OPEN + `handed-back of `: he undid it), `sign-in-untaken` (the newest `handed-back` or `taken-back` entry
+    is a `taken-back` keyed the current key) or `sign-in-tried`; a parallel rollout's row or a chain with no `start:
+    unattended`, his, why `sign-in`; a reason whose server (rr._sign_in_server) the note's `## Launch` does not declare
+    (rr._launch_servers), his, why `sign-in-undeclared`, with launch_line; else state A, route `sign-in`, why
+    `sign-in`."""
+    entries = pass_entries(rr, note)
+    key = rr._pass_mark_key("set-aside", reason)
+    if any(e["word"] == "handed-back" for e in entries):
+        mark = rr._pass_marks(note).get(("set-aside", key))
+        if mark is not None and mark["word"] == "his" and \
+                (mark["proposal"] or "").startswith(OVERTURN_OPEN + "handed-back of "):
+            return None, "sign-in-overturned", None
+        last = next((e for e in reversed(entries) if e["word"] in ("handed-back", "taken-back")), None)
+        if last is not None and last["word"] == "taken-back" and last["key"] == key:
+            return None, "sign-in-untaken", None
+        return None, "sign-in-tried", None
+    if not serial or rollout_note is None or not rr._start_unattended(rollout_note):
+        return None, "sign-in", None
+    if rr._sign_in_server(pre.group("ns")) not in rr._launch_servers(note):
+        return None, "sign-in-undeclared", launch_line(rr, pre.group("ns"))
+    return "sign-in", "sign-in", None
+
+
+def route_of(rr, gi, source, note, *, slug=None, gates=(), tasks_dir=None, rollout_note=None, serial=False,
+             felt=None):
+    """p72-1 (ADR 0090 § p72-1): the route a stop rules 1 and 2 call his may take first, else None. A gate item reads
+    its task's (gate_route, over all its pending `gates`); a set-aside reads `sign-in` in state A (sign_in_state: set
+    aside on a preflight sign-in, a chain with `start: unattended`, its server declared in `## Launch`, never spent);
+    a Felt check reads `felt` when `open` (felt) on a note that is not a carried fix. ROUTES holds every route."""
+    if source == "gate":
+        return gate_route(rr, gi, tasks_dir, slug, note, gates)
+    if source == "set-aside":
+        reason = set_aside_reason(rr, note)
+        pre = PREFLIGHT_SIGN_IN_RE.match(reason)
+        return sign_in_state(rr, note, rollout_note, reason, pre, serial)[0] if pre else None
+    if source == "felt-check":
+        return "felt" if felt == "open" and note is not None and not rr._carried_fix(note) else None
+    return None
 
 
 def leg_soft(rr, warns):
@@ -3867,11 +4028,12 @@ class Stamps:
         return since or stamp_z(self.rr, self.rr._block_stamp(note))
 
 
-def aside_why(rr, note, at, name, reason, pre, question):
-    """A set-aside's `why`: a preflight's sign-in (`pre`, PREFLIGHT_SIGN_IN_RE's match), else where it stopped and the
-    first cause that matches (its work in a place its chain cannot write to, a `question` it left, none)."""
+def aside_why(rr, note, at, name, reason, pre, question, sign_why="sign-in"):
+    """A set-aside's `why`: a preflight's sign-in (`pre`, PREFLIGHT_SIGN_IN_RE's match), its sentence `sign_why`
+    (sign_in_state's key, p72-1: `sign-in` by default), else where it stopped and the first cause that matches (its
+    work in a place its chain cannot write to, a `question` it left, none)."""
     if pre is not None:
-        return why_of("sign-in", task=name, tool=tool_name(pre.group("ns")))
+        return why_of(sign_why, task=name, tool=tool_name(pre.group("ns")))
     st = rr._status(note)
     where = ASIDE_WHERE[st] if st in ("plan-blocked", "review-blocked") else \
         ASIDE_WHERE["integration" if at == "integration" else None]
@@ -3961,6 +4123,16 @@ def rollout_needs(rr, gh_bin, tasks_dir, path, note, now, standing, memo, warns,
     for tp, t in [] if held and not serial else sorted(linked, key=lambda e: e[0].stem.lower()):
         state, at = rr._queue_state(t)
         if state != "set-aside":
+            if serial and state == "running" and handed_key(rr, t) is not None:
+                # p72-1 state B: handed back by the Stops pass and unclaimed, still a stop on the sign-in route
+                reason = set_aside_reason(rr, t)
+                pre = PREFLIGHT_SIGN_IN_RE.match(reason)
+                item = needs_you_item("sign-in", "set-aside", slug, project(t), tp.stem, reason, HANDED_ACT,
+                                      since=stamp_z(rr, rr._scalar(t.get(rr.HANDED_BACK_KEY))),
+                                      why=why_of("sign-in-handed", task=plain_name(tp.stem, t),
+                                                 tool=tool_name(pre.group("ns") if pre else "")))
+                item["route"] = "sign-in"
+                out.append(item)
             continue
         name = plain_name(tp.stem, t)
         if at == "gate":
@@ -3975,26 +4147,36 @@ def rollout_needs(rr, gh_bin, tasks_dir, path, note, now, standing, memo, warns,
                                           "sign off gated input", "approve-gates has nothing to sign off: list its "
                                           "gates there, or hand it back", since=since,
                                           why=why_of("gate-none", task=name)))
+            route = route_of(rr, gi, "gate", t, slug=tp.stem, gates=gates, tasks_dir=tasks_dir)
             for gate in gates:
                 kind = gi.gate_kind(gate)
                 why = standing.asks(t, path, note, gate) if kind == "spend" else None
                 if kind == "spend" and why is None:
                     continue   # the standing approval signs it: it never needs him
                 kind = kind if kind in GATE_KINDS else "irreversible"
-                owner, waits = owner_of(gi, "gate", kind, [(kind, gate)])
-                out.append(needs_you_item(kind, "gate", slug, project(t), tp.stem, gate, "sign off gated input", why,
-                                          owner=owner, since=since, why=why_of("gate", task=name, waits=waits)))
+                owner, waits = owner_of(gi, "gate", kind, [(kind, gate)], route=route)
+                item = needs_you_item(kind, "gate", slug, project(t), tp.stem, gate, "sign off gated input", why,
+                                      owner=owner, since=since, why=why_of("gate", task=name, waits=waits))
+                if route is not None:
+                    item["route"] = route
+                out.append(item)
             continue
         reason = set_aside_reason(rr, t)
         pre = PREFLIGHT_SIGN_IN_RE.match(reason)
         kind = "sign-in" if pre else "hands-on"
-        owner = owner_of(gi, "set-aside", kind)[0]
+        route, sign_why, launch = sign_in_state(rr, t, note, reason, pre, serial) if pre else (None, "sign-in", None)
+        owner = owner_of(gi, "set-aside", kind, route=route)[0]
         if serial:
             question = rr.needs_human(t)
-            out.append(needs_you_item(kind, "set-aside", slug, project(t), tp.stem, reason or f"set aside "
-                                      f"({rr._status(t)})", "hand back or defer", question, owner=owner,
-                                      since=stamps.aside(tp.stem, t, True, False),
-                                      why=aside_why(rr, t, at, name, reason, pre, bool(question))))
+            # an undeclared sign-in row's detail opens with the Launch line to add, its question after it (p72-1)
+            detail = "\n".join(x for x in (launch, question) if x) or None
+            item = needs_you_item(kind, "set-aside", slug, project(t), tp.stem, reason or f"set aside "
+                                  f"({rr._status(t)})", "hand back or defer", detail, owner=owner,
+                                  since=stamps.aside(tp.stem, t, True, False),
+                                  why=aside_why(rr, t, at, name, reason, pre, bool(question), sign_why))
+            if route is not None:
+                item["route"] = route
+            out.append(item)
             continue
         li = load_li(rr)
         if takes_out is None:
@@ -4009,7 +4191,8 @@ def rollout_needs(rr, gh_bin, tasks_dir, path, note, now, standing, memo, warns,
         out.append(needs_you_item(kind, "set-aside", slug, project(t), tp.stem, text, fix["act"],
                                   fix["detail"] if fix["detail"] != text else None, owner=owner,
                                   since=stamps.aside(tp.stem, t, False, False),
-                                  why=aside_why(rr, t, at, name, reason, pre, fix["act"] == "answer the question")))
+                                  why=aside_why(rr, t, at, name, reason, pre, fix["act"] == "answer the question",
+                                                sign_why)))
     if serial:
         return out
     holds = []
@@ -4375,15 +4558,78 @@ def needs_reading(rr, tasks_dir, now, gh_bin, warns):
                   f"{q(os.path.abspath(str(tasks_dir)))} --passed|--failed \"<what you saw>\"")
         note = walk.index.get(row["slug"].lower())
         st = rr._felt_state(note[1]) if note and row["state"] == "open" else None
-        items.append(needs_you_item("hands-on", "felt-check", row["rollout"] or None,
-                                    project_label(rr, note[1]) if note else "no project", row["slug"], row["text"], FELT_ACT,
-                                    detail, owner=owner_of(None, "felt-check", "hands-on")[0],
-                                    since=stamp_z(rr, st["stamp"]) if st else None,
-                                    why=why_of("felt-open" if row["state"] == "open" else "felt-again",
-                                               task=plain_name(row["slug"], note[1] if note else None))))
+        route = route_of(rr, gi, "felt-check", note[1] if note else None, felt=row["state"])
+        item = needs_you_item("hands-on", "felt-check", row["rollout"] or None,
+                              project_label(rr, note[1]) if note else "no project", row["slug"], row["text"], FELT_ACT,
+                              detail, owner=owner_of(None, "felt-check", "hands-on", route=route)[0],
+                              since=stamp_z(rr, st["stamp"]) if st else None,
+                              why=why_of("felt-open" if row["state"] == "open" else "felt-again",
+                                         task=plain_name(row["slug"], note[1] if note else None)))
+        if route is not None:
+            item["route"] = route
+        items.append(item)
     items += merge_setting_items(rr, walk, tasks_dir, {p.stem.casefold() for p, _n in live})
+    items += unclosed_items(rr, tasks_dir, walk, live, now, warns)
     apply_marks(rr, items, walk.index)
     return items, walk
+
+
+def latest_leg_stamp(rr, chain):
+    """The chain's latest Leg stamp (p72-1): the latest parsed stamp of a Leg-log line of a LEG_STAMPS kind (`began`,
+    `resumed`, `closed`), never another kind (a `set aside` line wait-on writes is no Leg), else None."""
+    stamps = [rr._parse_ts(e["stamp"]) for e in (chain.log if chain is not None else ()) if e["kind"] in LEG_STAMPS]
+    stamps = [s for s in stamps if s is not None]
+    return max(stamps) if stamps else None
+
+
+# An all-done chain off the Waiting list, by waiting_listed's why: its why key (p72-1)
+UNCLOSED_WHY = (("no start: unattended", "unclosed-hand"), ("a manual hand-over stands", "unclosed-hand-over"),
+                ("no Leg acts next", "unclosed-silent"))
+
+
+def unclosed_items(rr, tasks_dir, walk, live, now, warns):
+    """needs-you's `unclosed` items (p72-1, ADR 0090 § p72-1): one per live serial chain whose counted rows are all
+    `done` and that leg.py's waiting_listed leaves off the Waiting list, so no Leg runs its Complete. Never routed: his
+    by rule 1. Kind `hands-on`, source `unclosed`, rollout the chain, task null, `text` `every task done, its Complete
+    never ran: <waiting_listed's why>`, act `run its Complete: /thread:repair [[<chain>]]`, since its latest Leg stamp
+    (latest_leg_stamp), why by UNCLOSED_WHY (`unclosed-hand`, `unclosed-hand-over`, `unclosed-silent`, else
+    `unclosed-other`). No item while an open Leg or a room-stopped session stands (`its Leg session stands`), while
+    the latest Leg stamp is younger than UNCLOSED_QUIET_HOURS, or when the chain reads paused, incomplete, superseded or
+    live (UNCLOSED_OUT). A chain with an unlanded linked task is never read (no leg.py read); leg.py that will not load
+    names none (leg_soft's one WARN)."""
+    out = []
+    for path, note in sorted(live, key=lambda e: e[0].stem.lower()):
+        if rr._shape(note) != "serial":
+            continue
+        if any(rr._status(t) not in ("done", "merged", "dropped") for _p, t in walk.by_rollout.get(path.stem.lower(), ())):
+            continue   # the cheap pre-test: a linked task not done yet
+        leg = leg_soft(rr, warns)
+        if leg is None:
+            return out
+        ctx, chain, read, _why = chain_read_of(rr, path, tasks_dir, now)
+        if read is None or read["open_leg"] is not None or read["state"] in UNCLOSED_OUT:
+            continue
+        counted = chain.counted()
+        if not counted or not all(r.state == "done" for r in counted):
+            continue
+        last = latest_leg_stamp(rr, chain)
+        if last is not None and now - last < timedelta(hours=UNCLOSED_QUIET_HOURS):
+            continue
+        try:
+            restart, why = leg.waiting_listed(ctx, chain, read, rr._Leases(now))
+        except (Exception, SystemExit) as e:  # noqa: BLE001 — a chain whose listing will not read names no item
+            warns.append(f"WARN: {path.stem}: its Waiting-list reading failed ({type(e).__name__}: {e}): no unclosed "
+                         "item")
+            continue
+        if restart is not None or (why or "").startswith("its Leg session stands"):
+            continue
+        key = next((k for head, k in UNCLOSED_WHY if (why or "").startswith(head)), "unclosed-other")
+        out.append(needs_you_item("hands-on", "unclosed", path.stem, project_label(rr, note), None,
+                                  f"every task done, its Complete never ran: {why}",
+                                  f"run its Complete: /thread:repair [[{path.stem}]]", owner="his",
+                                  since=stamp_z(rr, last) if last is not None else None,
+                                  why=why_of(key, rollout=rollout_name(rr, path.stem, note))))
+    return out
 
 
 def cross_chain_wait(rr, tasks_dir, live):
@@ -4585,7 +4831,8 @@ def held_of(rr, tasks_dir, now, gh_bin, rollout, source, warns):
     no rollout, or of a source outside HELD_SOURCES, is never held. `reasons` is its rollout's reading (rollout_held),
     `paused` kept only for a source a pause holds (PAUSE_HOLDS); `held` is the first of them, a gate under a sign-off
     pause passing its `paused`. The Stops pass leaves a held stop alone (`stops` counts it in `held`, never `due`), and
-    sign-ruling --unsign reads `reasons` and `pause` whole."""
+    sign-ruling --unsign reads `reasons` and `pause` whole. A routed Felt check (p72-1) is never held: `felt-check` is
+    outside HELD_SOURCES. A handed-back row's reading (handed_reading) opens with this one."""
     base = rollout_held(rr, tasks_dir, now, gh_bin, rollout, warns) if rollout and source in HELD_SOURCES else None
     if base is None:
         return {"held": None, "pausedFor": None, "pause": None, "reasons": []}
@@ -4665,13 +4912,126 @@ def serial_extras(rr, tasks_dir, now, item):
     if row is None or row.note is None:
         return {}
     return {"dependants": load_leg(rr).dependants(chain, row), "question": rr.needs_human(row.note) or None,
-            "fingerprint": rr._block_fingerprint(row.note)}
+            "fingerprint": rr._block_fingerprint(row.note), "launch": {"alias": row.alias, "folder": row.folder}}
+
+
+LISTED = {}   # listed_memo's reads: {(tasks dir, now): (leases, {case-folded listed chain: its holders})}
+
+
+def listed_memo(rr, tasks_dir, now):
+    """The Waiting list's listing (listed_chains, `waiting`'s one copy), read once per process per (tasks dir, now):
+    (leases, {case-folded slug of each listed chain: its holders {slug: line}}). Its reads' WARNs are dropped
+    (`waiting` prints them); raises when a read fails (handed_reading reads `lead unread` then)."""
+    k = (os.path.realpath(tasks_dir), now.isoformat())
+    if k not in LISTED:
+        load_sc()
+        scratch, swarned = [], set()
+        notes = list(rollout_notes(rr, tasks_dir, archive=False))
+        chains = serial_reads(rr, notes, tasks_dir, now)
+        leases, vault = rr._Leases(now), vault_root(tasks_dir)
+        serials = serial_notes(rr, notes, tasks_dir, scratch, set(), swarned)
+        parallels = parallel_roots(rr, notes, tasks_dir, vault, set(), scratch, swarned)
+        rows = listed_chains(rr, chains, notes, tasks_dir, leases, serials, parallels, SC.Git() if chains else None,
+                             vault, scratch, swarned)
+        LISTED[k] = (leases, {slug.casefold(): held for _k, slug, held, _r, _c, _ch in rows})
+    return LISTED[k]
+
+
+def handed_reading(rr, tasks_dir, now, gh_bin, rollout, task, warns, index=None):
+    """A handed-back, unclaimed row's current reading (state B, p72-1; ADR 0090 § p72-1), its one copy: {held, behind,
+    unlisted}, or None when the row is not in state B (claimed, done or set aside again: handed_key). `held`, first
+    match, each a fixed string: held_of's own reading when set (`paused`, `Leg open`, `lead unread`); HANDED_BEHIND
+    (`its chain waits behind another`) when the Waiting list lists the chain held by another, `behind` naming the
+    holder (`waiting`'s held_by: the first holder, case-folded order); else HANDED_WAITING (`handed back: waits for a
+    Leg`), listed and free, or off the list with `unlisted` its waiting_listed why. leg.py or the Waiting list that
+    will not read reads `lead unread`, with one WARN. `stops` reads it for each state-B entry, and stops-record --finish
+    for a `handed-back` line's `reading`. `index`: the walk index the caller already holds (stops_reading's), else a
+    walk of its own."""
+    entry = (index if index is not None else rr._walk_of(tasks_dir).index).get(str(task).lower())
+    if entry is None or handed_key(rr, entry[1]) is None:
+        return None
+    h = held_of(rr, tasks_dir, now, gh_bin, rollout, "set-aside", warns)
+    if h["held"]:
+        return {"held": h["held"], "behind": None, "unlisted": None}
+    ctx, chain, read, why = chain_read_of(rr, tasks_dir / f"{rollout}.md", tasks_dir, now)
+    try:
+        if read is None:
+            raise ValueError(why)
+        leases, listed = listed_memo(rr, tasks_dir, now)
+        restart, why = load_leg(rr).waiting_listed(ctx, chain, read, leases)
+    except (Exception, SystemExit) as e:  # noqa: BLE001 — a reading that will not read holds, never frees
+        warns.append(f"WARN: {rollout}: the Waiting list cannot be read ({type(e).__name__}: {e}): its handed-back row "
+                     "reads lead unread")
+        return {"held": "lead unread", "behind": None, "unlisted": None}
+    if restart is None:
+        return {"held": HANDED_WAITING, "behind": None, "unlisted": why}
+    held = listed.get(rollout.casefold())
+    if held:
+        return {"held": HANDED_BEHIND, "behind": min(held, key=str.lower), "unlisted": None}
+    return {"held": HANDED_WAITING, "behind": None, "unlisted": None}
+
+
+def handed_seen(lines, key, home):
+    """(seen, waitingSince) of a handed-back row from Cleared for you's lines (p72-1): its recording lines for (key,
+    home) are the `handed-back` closing line (its `reading`) and each `left` line that carries `held` and no `refused`
+    (its `held`). `seen` is the reading the newest one holds, None with none; `waitingSince` is set only when `seen` is
+    HANDED_WAITING: the ts of the earliest line of the unbroken run of recording lines holding it that ends at the
+    newest."""
+    h = str(home).casefold()
+    rec = []
+    for d in lines or ():
+        if d.get("key") != key or str(d.get("home") or "").casefold() != h:
+            continue
+        if d.get("act") == "handed-back":
+            rec.append((d.get("reading"), d.get("ts")))
+        elif d.get("act") == "left" and d.get("held") and d.get("refused") is None:
+            rec.append((d.get("held"), d.get("ts")))
+    if not rec:
+        return None, None
+    seen = rec[-1][0]
+    if seen != HANDED_WAITING:
+        return seen, None
+    since = rec[-1][1]
+    for reading, ts in reversed(rec):
+        if reading != HANDED_WAITING:
+            break
+        since = ts
+    return seen, since
+
+
+def handed_entry(rr, tasks_dir, now, gh_bin, item, home, lines, warns, index):
+    """A state-B entry's fields (p72-1; the module docstring's `stops`): {held, handed {at, hours, seen,
+    waitingSince}, unseen, behind, unlisted}. `held` is the current reading (handed_reading), but null when the reading
+    is HANDED_WAITING, `seen` (handed_seen) is too, and HAND_BACK_HOURS have passed since T0, the later of
+    `waitingSince` and the chain's latest Leg stamp (latest_leg_stamp); `hours` is the time on that clock, one decimal,
+    else null. `unseen` is true when `held` is set and is not `seen`. `lines` None (an unreadable ledger): `seen` is
+    unknown, so `held` is the reading and `unseen` false. `index` is stops_reading's walk index, so a process that is
+    not _share_walks'd (a recording verb's) reads no walk per entry."""
+    entry = index.get(str(item["task"]).lower())
+    at = stamp_z(rr, rr._scalar(entry[1].get(rr.HANDED_BACK_KEY))) if entry else None
+    cur = handed_reading(rr, tasks_dir, now, gh_bin, item["rollout"], item["task"], warns, index) or \
+        {"held": HANDED_WAITING, "behind": None, "unlisted": None}
+    key = stop_key(rr, item["source"], item["text"])
+    seen, since = handed_seen(lines, key, home) if lines is not None else (None, None)
+    held, hours = cur["held"], None
+    t0 = rr._parse_ts(since) if since else None
+    if t0 is not None:
+        _c, chain, _r, _w = chain_read_of(rr, tasks_dir / f"{item['rollout']}.md", tasks_dir, now)
+        leg_at = latest_leg_stamp(rr, chain)
+        t0 = max(t0, leg_at) if leg_at is not None else t0
+        hours = round((now - t0).total_seconds() / 3600, 1)
+        if lines is not None and held == HANDED_WAITING and now - t0 >= timedelta(hours=HAND_BACK_HOURS):
+            held = None
+    return {"held": held, "handed": {"at": at, "hours": hours, "seen": seen, "waitingSince": since},
+            "unseen": lines is not None and held is not None and held != seen,
+            "behind": cur["behind"], "unlisted": cur["unlisted"]}
 
 
 def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
     """`stops`' one reading (the module docstring's `stops`): ({stops, broken, unbuilt, owed, unrecorded, due, held},
     the needs-you items it read, their walk, the ledger's lines or None). reconcile-rollout.py's recording verbs find a
-    stop in it by (key, home)."""
+    stop in it by (key, home). A routed stop keeps its `route`; a handed-back row (p72-1) takes its handed_entry fields,
+    and `due` counts it while `unseen` as well as once its `held` is null."""
     items, walk = needs_reading(rr, tasks_dir, now, gh_bin, warns)
     lines = ledger_lines(warns)
     newest = ledger_newest(lines)
@@ -4690,10 +5050,13 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
             continue
         key = stop_key(rr, item["source"], item["text"])
         h = held_of(rr, tasks_dir, now, gh_bin, item["rollout"], item["source"], warns)
-        stops.append({**item, "key": key, "home": home[0].stem, "held": h["held"], "pausedFor": h["pausedFor"],
-                      "elsewhere": bool(ELSEWHERE_RE.match(item["text"] or "")),
-                      "last": newest.get((key, home[0].stem.casefold()), (None, None))[1],
-                      **serial_extras(rr, tasks_dir, now, item)})
+        entry = {**item, "route": item.get("route"), "key": key, "home": home[0].stem, "held": h["held"],
+                 "pausedFor": h["pausedFor"], "elsewhere": bool(ELSEWHERE_RE.match(item["text"] or "")),
+                 "last": newest.get((key, home[0].stem.casefold()), (None, None))[1],
+                 **serial_extras(rr, tasks_dir, now, item)}
+        if item["source"] == "set-aside" and item["act"] == HANDED_ACT:   # p72-1 state B: its reading replaces held_of's
+            entry.update(handed_entry(rr, tasks_dir, now, gh_bin, item, home[0].stem, lines, warns, walk.index))
+        stops.append(entry)
     broken, unbuilt = broken_rows(rr, tasks_dir, now, warns)
     for b in broken:
         h = held_of(rr, tasks_dir, now, gh_bin, b["rollout"], "broken-wait", warns)
@@ -4718,8 +5081,9 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
         if still:
             owing.append({"key": d.get("key"), "home": d.get("home"), "act": d.get("act"), "at": d.get("ts"),
                           "tasks": still, "place": d.get("place")})
-    due = sum(x["held"] is None for x in stops) + sum(x["held"] is None for x in broken) + \
-        sum(not x["stands"] for x in unrecorded)
+    # p72-1: a handed-back row whose reading the ledger has not seen counts too, so a pass records it (S5's left --held)
+    due = sum(x["held"] is None for x in stops) + sum(bool(x.get("unseen")) for x in stops) + \
+        sum(x["held"] is None for x in broken) + sum(not x["stands"] for x in unrecorded)
     held = sum(x["held"] is not None for x in stops) + sum(x["held"] is not None for x in broken)
     return ({"stops": stops, "broken": broken, "unbuilt": unbuilt, "owed": owing, "unrecorded": unrecorded,
              "freed": freed, "due": due, "held": held}, items, walk, lines)
@@ -4802,13 +5166,13 @@ def cmd_cleared(args, rr) -> int:
 
 # The sources a repair beside the session takes (repair § 3's rows): a `repair` land on any other card, or on a card
 # whose rollout is not live, goes to the reshuffle (a take-out, a left-out row) or is only reported.
-REPAIR_SOURCES = ("gate", "set-aside", "hold", "hand-over", "hold-cycle")
+REPAIR_SOURCES = ("gate", "set-aside", "hold", "hand-over", "hold-cycle", "unclosed")
 # The lands a skipped card may take: each writes nothing or can be undone (ADR 0090 § p71-5, Decided for you 4).
 SKIP_LANDS = ("none", "defer", "hand-back", "steer", "reshuffle")
 # AskUserQuestion's header per source, at most 12 characters.
 STOP_HEADERS = {"gate": "Sign-off", "set-aside": "Set aside", "hold": "Hold", "hand-over": "Hand-over",
                 "hold-cycle": "Hold cycle", "take-out": "Taken out", "left-out": "Left out", "felt-check": "Felt check",
-                "merge-setting": "Setting"}
+                "merge-setting": "Setting", "unclosed": "Unclosed"}
 # Each card's options, kind by kind: (label, description, land, asks his words). Orient § 3.7 lands each: approve-gates,
 # defer, hand-back and felt-check through their writers, restore and dismiss through merge-settings.py, repair through
 # /thread:repair with his words, reshuffle through § 5, steer through § 6; none and report write nothing.
@@ -4831,6 +5195,9 @@ STOP_CARDS = {
     "hold": (LEAVE_IT, NEEDS_CHANGE),
     "hand-over": (LEAVE_IT, NEEDS_CHANGE),
     "hold-cycle": (LEAVE_IT, NEEDS_CHANGE),
+    "unclosed": (LEAVE_IT, NEEDS_CHANGE),
+    # p72-1: a row the Stops pass handed back, marked his (its take-back refused twice): its pick is As proposed
+    ("set-aside", "handed"): (LEAVE_IT, NEEDS_CHANGE),
     "take-out": (("Run it again", "The next rollout takes it as it is written.", "reshuffle", False),
                  ("Rewrite it", "The reshuffle rewrites it before any rollout runs it again.", "reshuffle", False),
                  ("Park it", "Parks it, out of your open work until you pick it up.", "reshuffle", False),
@@ -4875,11 +5242,26 @@ WORDS_REPORTED = "Say what should change: its rollout is not live, so your words
 OVERTURN_OPEN = "You overturned the Stops pass's "
 WORDS_LABELS = ("Needs a change", "In my words")   # the free-words options an ask leaves off (it has Other)
 ASK_MAX = 4   # AskUserQuestion's options a question
-STOP_CLEARED_ACTS = ("rerouted", "waits", "set-aside", "signed", "answered", "parked")   # cleared[]'s acts
+STOP_CLEARED_ACTS = ("rerouted", "waits", "set-aside", "signed", "answered", "parked", "handed-back", "taken-back",
+                     "checked")   # cleared[]'s acts (p72-1's three included)
 REPAIR_BESIDE_WHY = "left to the repair beside this session"
 ROUND_WHY = "left to orient-all's round"
 SEEN_DAYS = 7   # since's default: now less this many days
 REC_FALLBACK = "the Stops pass's proposal"   # a recommendation's reason when its pick and Goal give none
+
+
+def sign_in_probe(rr, note, reason, launch):
+    """A serial sign-in set-aside's `Hand it back` probe entry (p72-1; orient § 3.7's *A claimed act is checked*):
+    {server (rr._sign_in_server of the reason's token), namespace (the note's `## Launch` item for that server, else
+    launch_namespace's form), alias and folder (the chain row's Launch cell, serial_extras' `launch`)}; None when the
+    reason names no preflight sign-in."""
+    pre = PREFLIGHT_SIGN_IN_RE.match(reason or "")
+    if pre is None:
+        return None
+    server = rr._sign_in_server(pre.group("ns"))
+    declared = next((ns for ns, s in rr._launch_items(note) if s == server), None)
+    return {"server": server, "namespace": declared or launch_namespace(pre.group("ns")), "alias": launch.get("alias"),
+            "folder": launch.get("folder")}
 
 
 def split_proposal(text):
@@ -4928,12 +5310,22 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
     overturn = proposal if proposal.startswith(OVERTURN_OPEN) else None   # his words: a Proposal row, never a pick
     pick, parts = split_proposal(proposal) if proposal and not overturn else (None, {})
     opts = []
-    for label, desc, land, words in STOP_CARDS.get((source, step or kind)) or STOP_CARDS.get(source) or (
+    variant = "handed" if source == "set-aside" and first["act"] == HANDED_ACT else step or kind
+    for label, desc, land, words in STOP_CARDS.get((source, variant)) or STOP_CARDS.get(source) or (
             LEAVE_IT, NEEDS_CHANGE):
         o = {"label": label, "description": desc.replace("{row}", step_row) if step == "step-row" else desc,
              "land": land, "words": words}
         if label == "Hand it back" and question:
             o.update(description=HAND_BACK_ANSWER, land="repair", words=True)
+        # p72-1: an option that says he signed in claims an act no writer here sees: its probe is what orient § 3.7
+        # checks (schedule S3.7's check) before a hand-back lands; a steer's own S3.7 checks the left-out row's
+        if label == "Hand it back" and o["land"] == "hand-back" and kind == "sign-in" and extras.get("launch"):
+            probe = sign_in_probe(rr, entry[1] if entry else None, first["text"], extras["launch"])
+            if probe is not None:
+                o.update(claims="sign-in", probe=[probe])
+        if label == "Signed in" and source == "left-out" and kind == "sign-in":
+            o.update(claims="sign-in", probe=[{"server": server, "namespace": ns, "alias": None, "folder": None}
+                                              for ns, server in rr._launch_items(entry[1] if entry else None)])
         opts.append(o)
     rec = None
     if source != "gate" and pick:
@@ -5005,7 +5397,9 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
     if gate_text is not None:
         card["gateText"] = gate_text
     card.update(more=more, options=[{"label": o["label"], "description": o["description"], "land": o["land"],
-                                     **({"asks_words": True} if o["words"] else {})} for o in opts],
+                                     **({"asks_words": True} if o["words"] else {}),
+                                     **({"claims": o["claims"], "probe": o["probe"]} if o.get("claims") else {})}
+                                    for o in opts],
                 recommended=rec["label"] if rec is not None else None, skip=skip["label"],
                 action=f"{skip['label']}?", stop=stop,
                 ask={"question": q, "header": STOP_HEADERS.get(source, "Stop"), "multiSelect": False,

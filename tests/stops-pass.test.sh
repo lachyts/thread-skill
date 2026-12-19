@@ -131,7 +131,8 @@ note t-gate gate-pending chain 'Clean the branches'; gates t-gate 'irreversible:
 note t-old blocked chain 'Old work'; diag t-old "$SA obsolete: landed another way" 2026-12-01T01:30+00:00
 note t-odd blocked chain 'Odd one'; diag t-odd "$SA something odd happened" 2026-12-01T01:40+00:00
 note t-pay gate-pending chain 'Go live'; gates t-pay 'irreversible: switch the Stripe checkout live'
-note t-felt done chain 'Try it' 'merged: 2026-12-09T00:00+00:00'
+# a carried fix's Felt check (p72-1): his proof, never routed, so it stays his
+note t-felt review chain 'Try it' 'merged: 2026-12-09T00:00+00:00' 'live: 2026-12-09T05:00+00:00'
 sec t-felt '## Felt check' '- 2026-12-09T10:00+00:00 open: try [[t-felt]] by hand once it is live'
 PAY=$(shasum "$T/t-pay.md"); FELT=$(shasum "$T/t-felt.md")
 stops
@@ -203,7 +204,7 @@ chain c2 $ROWS
 note g-pay gate-pending c2 -; gates g-pay 'irreversible: switch the Stripe checkout live'
 note g-dep blocked c2 -; diag g-dep 'Set aside by Leg 1 of [[c2]]: obsolete' 2026-12-01T01:00+00:00
 note g-dep2 open c2 - 'depends-on: ["[[g-dep]]"]'
-note t-felt2 done c2 - 'merged: 2026-12-09T00:00+00:00'; sec t-felt2 '## Felt check' '- 2026-12-09T10:00+00:00 open: try it by hand'
+note t-felt2 review c2 - 'merged: 2026-12-09T00:00+00:00' 'live: 2026-12-09T05:00+00:00'; sec t-felt2 '## Felt check' '- 2026-12-09T10:00+00:00 open: try it by hand'
 note g-spend gate-pending c2 -; gates g-spend 'spend: 5 USD on the API'
 note g-cred gate-pending c2 -; gates g-cred 'credential: the staging API token'
 note g-bounce gate-pending c2 -; gates g-bounce "$GOK"; sec g-bounce '## Gate bounce (awaiting sign-off)' 'the plan judge bounced it'

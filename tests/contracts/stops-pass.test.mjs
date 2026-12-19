@@ -11,13 +11,17 @@
 //       reading, then gates_signed (the spent line);
 //   s7  stops.md's inline Decided-for-you sentence, its parallel-cells sentence, S4's held-by-its-own-act sentence and
 //       S2's `of: overturned` sentence;
-//   s8  S4's five rules, in order, each with its writer;
-//   s9  S0's never-list, its model line and the model's reason;
+//   s8  S4's five rules, in order, each with its writer, and rule 5's `felt-check` labels (p72-1);
+//   s9  S0's never-list (a Felt check, a sign-in or a credential gate only by its named route, p72-1), its model line
+//       and the model's reason;
 //   s10 repair's SKILL.md routes --stops to stops.md, and holds the overturn paragraph with its pause sentence;
 //   s11 engine-snapshot.md's guard clause names the three exempt writers;
 //   s12 ADR 0090's p71-4 section, its three Decided for you items and its three dated amendments;
 //   s13 ADR 0075's and ADR 0071's dated lines;
-//   s14 lockstep: the helper's refused sources equal OWNER_SOURCES, its refused kinds OWNER_KINDS plus spend.
+//   s14 lockstep: the helper's refused sources equal OWNER_SOURCES, its refused kinds OWNER_KINDS plus spend;
+//   s15 lockstep (p72-1): unfinished-rollout.py's ROUTES equal the keys of reconcile-rollout.py's STOPS_ROUTE_ACTS, and
+//       stops.md's Routes block names each route;
+//   s16 stops.md S1 says `due` also counts a handed-back row whose reading is unseen (p72-1).
 // No s4 or s6: the fence classes sign-ruling refuses and the Decided-for-you refusals are run, one refusal per class,
 // by tests/stops-pass.test.sh's T2. One pure check(files) returns the sorted failed rules: the real tree gives [], and each control mutates one string in
 // memory and must fail exactly its rule. Reads files only.
@@ -37,7 +41,7 @@ const PATHS = {
   adr0075: 'docs/adr/0075-a-rollout-waits-and-never-notifies.md',
   adr0071: 'docs/adr/0071-the-backlog-orient-runs-without-him.md',
 }
-const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's2', 's3', 's5', 's7', 's8', 's9']
+const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's15', 's16', 's2', 's3', 's5', 's7', 's8', 's9']
 
 const ALLOWED = new Set(['unfinished-rollout.py stops', 'engine-snapshot.py resolve', 'reconcile-rollout.py stops-record',
   'reconcile-rollout.py sign-ruling', 'reconcile-rollout.py defer', 'reconcile-rollout.py record-answer',
@@ -58,6 +62,11 @@ function body(src, name) {
 function tuple(src, name) {
   const m = (src ?? '').match(new RegExp(`^${name} = \\(([^)]*)\\)`, 'm'))
   return m ? [...m[1].matchAll(/"([^"]*)"/g)].map((x) => x[1]) : null
+}
+// A module-level dict's string keys, NAME = {"a": ..., "b": ...} over any number of lines, or null.
+function dictKeys(src, name) {
+  const m = (src ?? '').match(new RegExp(`^${name} = \\{([\\s\\S]*?)\\}\\n`, 'm'))
+  return m ? [...m[1].matchAll(/"([a-z-]+)": \(/g)].map((x) => x[1]) : null
 }
 // STOPS_UNDO's acts: its top-level keys, read from the dict's source lines, or null.
 function undoActs(src) {
@@ -132,12 +141,15 @@ function check(F) {
     rules.forEach(([, writer], k) => {
       const part = flat.slice(pos[k], k + 1 < pos.length ? pos[k + 1] : flat.indexOf('| Source |'))
       if (!part.includes(writer)) out.add('s8')
+      if (k === 4 && !part.includes('`felt-check`: `Leave it open`, `Passed`, `Failed` (p72-1)')) out.add('s8')
     })
   }
 
   // s9
   has('s9', stops, [
-    '**Never.** The pass never acts on a Felt check, a merge setting, a spend, a credential or a sign-in',
+    '**Never.** The pass acts on a Felt check, a sign-in or a credential gate only by its named route',
+    "it never acts on one that carries no `route`, a merge setting, a spend, an `unclosed` chain, a carried fix's Felt check or a check of feel or look",
+    'It never writes a `## Launch`.',
     'a gate a rollback cannot undo (a `cannot_undo` class), a gate that Upkeep\'s fence or `live_publish_systems` refuses',
     'It never edits a note by hand, sends a notification, raises a Call, starts a schedule run, asks a question or runs an undo',
     '**The model.** The pass runs on Fable at `high`; on a Login whose Fable allowance is spent it runs on Opus, logged, never a stop.',
@@ -189,6 +201,16 @@ function check(F) {
   if (!rs || !rk || !os || !ok || JSON.stringify([...rs].sort()) !== JSON.stringify([...os].sort()) ||
     JSON.stringify([...rk].sort()) !== JSON.stringify([...ok, 'spend'].sort())) out.add('s14')
 
+  // s15
+  const routes = tuple(F.ur, 'ROUTES')
+  const routeActs = dictKeys(F.rr, 'STOPS_ROUTE_ACTS')
+  const block = flat.includes('**Routes** (p72-1') ? flat.slice(flat.indexOf('**Routes** (p72-1'), flat.indexOf('1. **Its work cannot run')) : null
+  if (!routes || !routeActs || !block || JSON.stringify([...routes].sort()) !== JSON.stringify([...routeActs].sort()) ||
+    routes.some((r) => !block.includes(`- **\`${r}\`**:`))) out.add('s15')
+
+  // s16
+  has('s16', stops, ['`due` also counts a handed-back row whose reading is unseen (its `unseen` true), so a pass runs to record it.'])
+
   return [...out].sort()
 }
 
@@ -228,7 +250,9 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s7', 'the parallel cells sentence', swap('stops', '**Parallel cells.** In a parallel rollout the pass clears only by rule 3', '**Parallel cells.** In a parallel rollout the pass clears by any rule')],
     ['s7', "S2's overturned sentence", swap('stops', 'and the pass never runs the undo', 'and the pass may run the undo')],
     ['s8', 'rules 2 and 3 swapped', exchange('stops', '2. **It waits on other work.**', '3. **A ruling of his already answers it.**')],
+    ['s8', "rule 5's felt-check labels", swap('stops', '`Leave it open`, `Passed`, `Failed` (p72-1);', '`Leave it open`, `Passed` (p72-1);')],
     ['s9', 'the model reason', swap('stops', 'scheduled scan that stays on Opus', 'scheduled scan')],
+    ['s9', 'a Felt check by any route', swap('stops', 'a credential gate only by its named route', 'a credential gate by any means')],
     ['s10', 'the routing', swap('repair', '**Under `--stops`.**', '**Under stops.**')],
     ['s10', 'the pause sentence', swap('repair', 'under a drain, a catch-up or a hand-over, and refuses them', 'under a drain, and refuses it')],
     ['s11', 'the clause', swap('snap', "Stops pass's `stops-record` and `sign-ruling` (and", "Stops pass's `stops-record` (and")],
@@ -237,7 +261,10 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s13', "ADR 0075's line", swap('adr0075', '*(Amended by ADR 0090, 2026-12-16, p71-4: the Stops pass', '*(Amended by ADR 0090, p71-4: the Stops pass')],
     ['s13', "ADR 0071's line", swap('adr0071', 'a third origin, `parked-by: stops-pass <date>`', 'a third origin')],
     ['s14', 'spend dropped', swap('rr', 'STOPS_REFUSED_KINDS = ("sign-in", "credential", "spend")', 'STOPS_REFUSED_KINDS = ("sign-in", "credential")')],
-    ['s14', 'an owner source added', swap('ur', 'OWNER_SOURCES = ("felt-check", "merge-setting")', 'OWNER_SOURCES = ("felt-check", "merge-setting", "hold")')],
+    ['s14', 'an owner source added', swap('ur', 'OWNER_SOURCES = ("felt-check", "merge-setting", "unclosed")', 'OWNER_SOURCES = ("felt-check", "merge-setting", "unclosed", "hold")')],
+    ['s15', 'a route with no acts', swap('ur', 'ROUTES = ("sign-in", "precedent", "read-only", "felt")', 'ROUTES = ("sign-in", "precedent", "read-only", "felt", "upkeep")')],
+    ['s15', 'a route stops.md never names', swap('stops', '- **`precedent`**:', '- **precedent**:')],
+    ['s16', "S1's unseen sentence", swap('stops', '`due` also counts a handed-back row whose reading is unseen', '`due` counts a handed-back row')],
   ]
   for (const [rule, why, files] of controls) only(files, [rule], `${rule}: ${why}`)
   assert.deepEqual([...new Set(controls.map(([r]) => r))].sort(), RULES, 'every rule has a control')

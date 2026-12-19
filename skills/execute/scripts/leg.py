@@ -422,8 +422,8 @@ handed, clear-halt, restarted, copies, land):
       Logs `follow-on [[f]] (close|post-item <k>)` against the latest Leg, closed or not. After Complete (the note
       read from `Archive/Rollouts/`) it files the task alone: no pointer and no log line, since the archived note's
       committed Completion log is the chain's final record (`pointer: false`); --item there is exit 1.
-  wait-on --task <t> --why <w> (--waits-on <f>... | --title <x> [--surface <s>]... | --broken | --withdraw) [--ran <m>]
-        [--gh-bin gh]
+  wait-on --task <t> --why <w> (--waits-on <f>... | --title <x> [--surface <s>]... | --broken | --withdraw |
+        --not-taken [--overturn]) [--ran <m>] [--gh-bin gh]
       The Stops pass's no-Leg door (p71-4, ADR 0090 § p71-4; skills/repair/stops.md), the one write_wait's docstring
       names: under the Lock with no Leg open (an open one is exit 1), guard-exempt beside status (GUARD_EXEMPT), refused
       with validate_note's refusals but `chain_copies:` (so a paused note gets begin's own sentence) and on an archived
@@ -442,6 +442,13 @@ handed, clear-halt, restarted, copies, land):
       `Named by the Stops pass:`; it drops the `blocked-by:` entries that run's `Waits on` line names (_drop_blocked_by),
       sets `status: blocked`, appends a run `Wait withdrawn on his word: <w>` and the Leg-log line, and writes the
       `overturned` and `his` entries, one stamp, one save. A filed follow-up stays in the backlog.
+      --not-taken (p72-1, ADR 0090 § p72-1; act `taken-back`) is the pass's take-back of a row it handed back after a
+      sign-in stop that no session took: refused unless the row is the stops list's handed-back entry (state B), and
+      while that entry reads held; it sets the row aside again as it was (`status: blocked`, `handed_back:` removed, a
+      `## Blocker diagnosis` run repeating its reason line, so its key is the same), runs the carry stamp (so it holds
+      what it held before the hand-back) and appends the `set aside` line and the `taken-back` entry. With --overturn it is his undo of the hand-back (the undo table's `handed-back`),
+      never the pass's: on an unclaimed row only (a claimed one is exit 1), the same set-aside, then the `overturned`
+      and `his` entries (`sign-in-overturned`).
   close --outcome handoff|complete|stuck|idle|stopped|halt [--reason <r>] [--cwd <dir>] [--disposition <k>=<text>]...
         [--log-line <text>]... [--also <path>]... [--reflection <text>]
       --reflection (close-score.py's one line, legs.md § Complete step 3) is required with --outcome complete and
@@ -723,7 +730,8 @@ by position:
   - <stamp> Leg <N> took [[t]] (inherited from Leg <K>)
   - <stamp> Leg <N> done [[t]] (verify pass|none[; reviewed <doc>[, <doc>]][; fixes check filed #<n>[, #<m>]])
   - <stamp> Leg <N> set aside [[t]] (<status>): <reason>[; waits on [[f]], [[g]]] (the tail only on a named wait's
-    `(open)` line: set-aside --waits-on, ADR 0090 d1; wait-on writes the same line under the highest, closed Leg, p71-4)
+    `(open)` line: set-aside --waits-on, ADR 0090 d1; wait-on writes the same line under the highest, closed Leg, p71-4,
+    and its --not-taken form the take-back's line, p72-1)
   - <stamp> Leg <N> reverted <sha> in <top>
   - <stamp> Leg <N> kept <sha> in <top>: <why> (a commit a set-aside could not or would not revert, p71-2)
   - <stamp> Leg <N> closed: handoff to Leg <N+1> in <alias> from <folder> | chain complete | chain stuck: <k> set
@@ -4835,14 +4843,18 @@ def cmd_wait_on(ctx, a):
     reconcile-rollout.py's _stops_act and writes its Cleared for you pair in the same process; each appends one line in
     set-aside's grammar under the highest Leg (none on a log with no Leg) and runs the carry stamp. --waits-on names
     the task a blocked row waits on (act `waits`), --title files that task first, --broken sets aside a queued row whose
-    dependency never lands (act `set-aside`), and --withdraw is his undo of a wait the pass named."""
-    forms = [x for x in (bool(a.waits_on), a.title is not None, a.broken, a.withdraw) if x]
+    dependency never lands (act `set-aside`), and --withdraw is his undo of a wait the pass named. --not-taken (p72-1,
+    act `taken-back`) sets aside again a row the pass handed back that no session took (wait_not_taken), and with
+    --overturn is his undo of that hand-back."""
+    forms = [x for x in (bool(a.waits_on), a.title is not None, a.broken, a.withdraw, a.not_taken) if x]
     if len(forms) != 1:
-        raise Usage("wait-on takes one of --waits-on, --title, --broken or --withdraw")
+        raise Usage("wait-on takes one of --waits-on, --title, --broken, --withdraw or --not-taken")
     if not (a.why or "").strip():
         raise Usage("wait-on needs --why")
     if a.surface and a.title is None:
         raise Usage("--surface goes with --title")
+    if a.overturn and not a.not_taken:
+        raise Usage("--overturn goes with --not-taken")
     with Lock(ctx):
         chain = Chain(ctx)
         validate_note(ctx, chain, copies=False)
@@ -4853,6 +4865,8 @@ def cmd_wait_on(ctx, a):
         r = task_note(chain, a.task)
         if a.withdraw:
             return wait_withdraw(ctx, chain, r, a)
+        if a.not_taken:
+            return wait_not_taken(ctx, chain, r, a)
         prior = _aside_rule(chain, r)   # before any write
         st = rr._status(r.note)
         filed, title_base, surfaces = None, None, []
@@ -4985,6 +4999,105 @@ def wait_withdraw(ctx, chain, r, a):
         raise Refuse(1, f"wait-on --withdraw: {e}; nothing written")
     return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": "overturned", "status": "blocked",
             "dropped": named, "noChange": False, "dryRun": False}
+
+
+TAKEN_BACK = "Taken back by the Stops pass:"   # a --not-taken run's second line (its first repeats the reason)
+HANDED_UNDONE = "Hand-back undone on his word:"  # a --not-taken --overturn run's second line
+
+
+def wait_not_taken(ctx, chain, r, a):
+    """wait-on --not-taken (p72-1, ADR 0090 § p72-1): a row the Stops pass handed back after a sign-in stop and no Leg
+    claimed (state B: unfinished-rollout.py's handed_key) is set aside again as it stood. The caller holds the Leg lock
+    and has refused an open Leg. It sets `status: blocked`, removes `handed_back:`, appends a `## Blocker diagnosis` run
+    whose first line repeats the reason line verbatim (so its key is the same) and runs the carry stamp (carry_standing,
+    `prior` read before any write: an existing `leg_standing:` kept, an absent one stamped from _aside_rule's reading,
+    `[]` for a never-begun row), then one `set aside` line under the highest Leg. Without --overturn it is the pass's
+    act `taken-back`, recorded through reconcile-rollout.py's _stops_act (refused while the row's entry reads held);
+    with --overturn it is his undo of the hand-back (the undo table's `handed-back`, never the pass's): the repeat path
+    first, then the `overturned` pair through _stops_overturn_entries, `undoes: handed-back` and the key marked his
+    (its proposal OVERTURN_OPEN + `handed-back of <date>: <his words>`), one stamp, one save."""
+    try:
+        U = rr._stops_module()
+        key = U.handed_key(rr._stops_self(), r.note) if r.note is not None else None
+    except Exception as e:  # noqa: BLE001 — a reading that will not load refuses the act
+        raise Refuse(1, f"wait-on --not-taken: the stops reading will not load ({type(e).__name__}: {e}); nothing "
+                        "written")
+    words = a.why.strip()
+    if a.overturn:
+        try:
+            lines = rr._stops_ledger()
+        except rr._StopsRefused as e:
+            raise Refuse(1, f"wait-on --not-taken --overturn: {e}; nothing written")
+        handed = next((d for d in reversed(lines) if d.get("act") == "handed-back"
+                       and str(d.get("home") or "").casefold() == r.slug.casefold()), None)
+        if handed is not None:
+            try:
+                if rr._stops_repeat(ctx.tasks, ctx.now, handed["key"], handed["home"], "handed-back"):
+                    return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": "overturned",
+                            "noChange": True, "dryRun": ctx.dry}
+            except rr._StopsRefused as e:
+                raise Refuse(1, f"wait-on --not-taken --overturn: {e}; nothing written")
+        if handed is None or key is None or key != handed["key"]:
+            raise Refuse(1, f"[[{r.slug}]] holds no hand-back of the Stops pass that no Leg has claimed: nothing to "
+                            "undo; nothing written")
+    elif key is None:
+        raise Refuse(1, f"[[{r.slug}]] is no row the Stops pass handed back and no Leg claimed (status "
+                        f"{rr._status(r.note) if r.note is not None else 'none'}): nothing to take back; nothing written")
+    prior = _aside_rule(chain, r)   # before any write
+    reason = U.set_aside_reason(rr._stops_self(), r.note)
+    tail = f"{HANDED_UNDONE if a.overturn else TAKEN_BACK} {words}"
+
+    def put_back(note):
+        note.set("status", "blocked")
+        note.remove(rr.HANDED_BACK_KEY)
+        carry_standing(note, prior)
+        note.append_run(BLOCKER, f"{reason}\n\n{tail}", ctx.now)
+
+    def log_it():
+        if chain.last_n():
+            log_line(chain.note, leg_line(ctx, chain.last_n(), f"set aside [[{r.slug}]] (blocked): "
+                                                               f"{reason_text(reason, 200)}"))
+            save(ctx, chain.note)
+
+    if ctx.dry:
+        return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug,
+                "act": "overturned" if a.overturn else "taken-back", "dryRun": True}
+    if a.overturn:
+        try:
+            f = rr._stops_overturn_fields(handed["source"], key, r.slug, words, "handed-back", key, handed)
+
+            def write():
+                note = rr.Note(r.path)
+                put_back(note)
+                rr._stops_overturn_entries(note, ctx.stamp, handed["source"], key, words, "handed-back", key, handed)
+                save(ctx, note)
+                log_it()
+
+            rr._stops_pair([f], ctx.now, ctx.tasks, write)
+        except rr._StopsRefused as e:
+            raise Refuse(1, f"wait-on --not-taken --overturn: {e}; nothing written")
+        return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": "overturned", "status": "blocked",
+                "noChange": False, "dryRun": False}
+
+    def extra(R, stop):
+        return {"ran": rr._stops_fold(a.ran, 80)} if a.ran else {}
+
+    def write(R, stops, acts):
+        note = rr.Note(r.path)
+        put_back(note)
+        for x in acts:
+            note.append_line(rr.STOPS_PASS_SECTION, rr._stops_entry(ctx.stamp, "taken-back", x["source"], x["key"],
+                                                                    x["why"]))
+        save(ctx, note)
+        log_it()
+
+    try:
+        out = rr._stops_act(ctx.tasks, ctx.now, a.gh_bin, "taken-back", [(key, r.slug)], words, extra=extra,
+                            write=write)
+    except rr._StopsRefused as e:
+        raise Refuse(1, f"wait-on --not-taken: {e}; nothing written")
+    return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": "taken-back", "status": "blocked",
+            "noChange": out is None, "dryRun": False}
 
 
 # ---- land (ADR 0067 d3, d4) -------------------------------------------------------------------------------------------
@@ -8279,6 +8392,8 @@ def parser():
     s.add_argument("--surface", action="append", default=[])
     s.add_argument("--broken", action="store_true")
     s.add_argument("--withdraw", action="store_true")
+    s.add_argument("--not-taken", action="store_true")   # p72-1: a pass hand-back no session took is taken back
+    s.add_argument("--overturn", action="store_true")    # p72-1: with --not-taken, his undo of that hand-back
     s.add_argument("--ran")
     s.add_argument("--gh-bin", default="gh")
     s = sub.add_parser("file-followup", parents=[common])

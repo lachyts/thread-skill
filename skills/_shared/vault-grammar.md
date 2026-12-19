@@ -354,6 +354,11 @@ decides (`_felt_state`):
   how an Escape is already counted. The fix is stamped `unreachable: true` at filing: it touches the same surface by
   definition, so its master review is doubled and its approval writes its own open line, whatever its planner, its
   implementer or the repo's `unreachable_paths` say. A failed check closed for good is re-checked through its fix.
+- `- <stamp> passed: <what it saw> (agent)` (p72-1, ADR 0090 § p72-1): the Stops pass's `stops-record --act checked
+  --saw '<what it saw>'`, only on an `open` check of a task that is not a carried fix, when a read-only `gh` or `git`
+  read settles it. It closes the row as his `passed` line does; it never writes `## Proof log` and files no fix (a
+  reading that fails is marked his instead). His undo, `stops-record --overturn checked`, appends
+  `- <stamp> open: <the latest open line's text, verbatim>`, so the reopened check keeps its key and is marked his.
 
 **Due.** A check is due once the work is on his machine: the task is landed (`_landed`), and a carried fix is Live
 (`live:` valued, which prove stamps from the Primary refresh's live file): `_felt_due`. `felt-check` refuses one not due
@@ -367,7 +372,9 @@ line open and the note due. `again`: a carried fix whose latest line failed, onc
 (landed, and Live if carried), was dropped, or is not found; it reads `try [[<slug>]] again: its fix [[F]] landed | was
 dropped | is not found (failed <stamp>)`. While F is open, in flight, on a hold status or carried and not Live there is no
 row, on purpose: the fix has not reached his machine, and a retry would test the same code. Nothing is pushed or
-notified, and a Felt check is no act on the Hands-off rate.
+notified, and a Felt check is no act on the Hands-off rate. An `open` row on a task that is not a carried fix reads
+`system` on `needs-you`, route `felt`, until the Stops pass checks it or marks it his (p72-1); a carried fix's row and
+an `again` row are his.
 
 **The way out** at any time is his word: `felt-check --task <slug> --passed|--failed "<his words>"` (`/thread:repair` 3h).
 Dropping the carried fix is no route: its code is merged, a dropped note reads unlanded (`_landed`), so `_dep_status`
@@ -614,17 +621,22 @@ A task note's (else its rollout note's) `## Stops pass` section holds the Stops 
 `- <stamp> <act> (<source> <key>): <reason>`
 
 `<stamp>` is `_stamp(now)` (local, to the minute); `<source>` the needs-you item's source (`gate`, `set-aside`,
-`left-out`, `take-out`, `hold`, `hand-over`, `hold-cycle`, or `broken-wait` for a queued row whose dependency never
-lands); `<key>` the sha12 of the source and the item's text joined by a newline (`_pass_mark_key`); `<reason>` one
+`left-out`, `take-out`, `hold`, `hand-over`, `hold-cycle`, `felt-check` (p72-1), or `broken-wait` for a queued row
+whose dependency never lands); `<key>` the sha12 of the source and the item's text joined by a newline (`_pass_mark_key`); `<reason>` one
 line, folded (a `his` entry's is its proposal: `<pick>. What: <...>. Goal: <...>. Options: <...>.`). The acts are
-`rerouted`, `waits`, `set-aside`, `signed`, `answered`, `parked`, `his`, `left` and `overturned`. The latest entry per
+`rerouted`, `waits`, `set-aside`, `signed`, `answered`, `parked`, `his`, `left` and `overturned`, and the routes'
+(p72-1): `handed-back` (a chain's sign-in set-aside handed back, its entry written by `--finish`), `taken-back` (that
+row set aside again by `leg.py wait-on --not-taken` when no session took it) and `checked` (a Felt check passed by the
+agent). One `handed-back` entry of source `set-aside` spends the task's sign-in route for good, whatever its key; its
+undo (`wait-on --not-taken --overturn`) writes the `overturned` and `his` pair below. The latest entry per
 (source, key) decides, and only a `his` entry marks the stop his (`_pass_marks`, its one reader; a `broken-wait`
 entry is never `his`, since no needs-you item carries that source): an undo writes an `overturned` entry and then,
 with the same stamp in the same save, a `his` entry for the stop it puts back, its proposal `You overturned the Stops
 pass's <act> of <date>: <his words>`.
 
 The section's one writer is the Stops pass's recording helper (`reconcile-rollout.py`'s `_stops_act`, through
-`stops-record`, `sign-ruling` and `leg.py wait-on`, and `_stops_finish`, which writes a two-process act's entry); no
+`stops-record`, `sign-ruling` and `leg.py wait-on`, its `--not-taken` form included, and `_stops_finish`, which writes
+a two-process act's entry); no
 agent writes it by hand. A task the pass parks reads `status: parked` then `parked-by: stops-pass <YYYY-MM-DD>`: a held
 park (ADR 0071 d2), which the Backlog orient freezes and only an orient with him reopens.
 

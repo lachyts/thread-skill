@@ -1495,12 +1495,15 @@ Subcommands:
               Notes, then appends `- <stamp> failed: <text> (Lachy) -> [[<fix>]]` (a save that fails removes the fix
               it filed). --list prints _felt_checks' rows (`open`, and `again` for a carried fix whose failed check's fix
               is due, dropped or not found), --rollout keeping the notes whose `rollout:` names it. Guard-exempt (the
-              Engine snapshot guard, below); it writes no Run-record event: a Felt check is no act.
+              Engine snapshot guard, below); it writes no Run-record event: a Felt check is no act. An `open` check on a
+              task that is not a carried fix is first the Stops pass's (p72-1, route `felt`): `stops-record --act
+              checked` appends `- <stamp> passed: <what it saw> (agent)` (FELT_AGENT), which closes it like his pass.
 
   stops-record  The Stops pass's record of one act on one stop (p71-4, ADR 0090 § p71-4; skills/repair/stops.md):
-              `stops-record (--act his|parked|left | --begin --act rerouted|parked|answered | --finish | --overturn
-              his|parked) --key K --home H [--why W] [--held | --refused LINE] [--pick P --what X --goal G --options O]
-              [--place P] [--ruling R --where F] [--ran M] [--tasks-dir D] [--gh-bin gh] [--now T]`. K and H are a stop's
+              `stops-record (--act his|parked|left|checked | --begin --act rerouted|parked|answered|handed-back |
+              --finish | --overturn his|parked|checked) --key K --home H [--why W] [--held | --refused LINE] [--saw S]
+              [--pick P --what X --goal G --options O] [--place P] [--ruling R --where F] [--ran M] [--tasks-dir D]
+              [--gh-bin gh] [--now T]`. K and H are a stop's
               key and home as unfinished-rollout.py `stops` prints them. One form per call: --begin with --finish
               or --overturn is usage (exit 2), as is --begin --act rerouted with no --place (the ledger's `place` is
               the only carrier of the place its work needs). Every form but --finish and --overturn goes
@@ -1515,6 +1518,8 @@ Subcommands:
               take (STOPS_ALLOWED; a chain's acts on a parallel rollout; `his` on a broken[] row, which no list he
               reads holds: leg.py wait-on --broken sets it aside first); a Felt check, a merge setting, a sign-in, a
               credential, a spend (STOPS_REFUSED_SOURCES and STOPS_REFUSED_KINDS, lockstep with needs-you's owner rule)
+              that carries no `route`, and on a routed stop any act its route does not take (STOPS_ROUTE_ACTS, plus
+              `left` and `his`, p72-1: `his` refused on a handed-back row unless its take-back was refused before);
               and a gate gated_inputs.py's cannot_undo reads a class for. It writes the `## Stops pass` entry `- <stamp>
               <act> (<source> <key>): <reason>` on the home note between the pair's two Cleared for you lines (both
               checked by run_record.check first): a `began` (its `of` the act, with every field the closing line carries
@@ -1524,14 +1529,23 @@ Subcommands:
               taken-out task in `status: open` in no live rollout only) also writes `status: parked` and `parked-by:
               stops-pass <date>` in the same save; --act left takes --held (reason `held: <held>[, paused for <p>]`) or
               --refused (reason `a writer refused: <line>`, cut to 300; also on an `unrecorded[]` row whose stop is
-              gone, which it closes), and no --why (exit 2). --begin writes only the `began` of an act an older
+              gone, which it closes), and no --why (exit 2); on a handed-back row --held records its reading (the
+              line's `held`), `[no-change]` when the ledger has seen it. --act checked (route `felt`, p72-1) takes
+              --saw, one line of at most SEEN_MAX characters (else exit 2), appends the agent's passed line under `##
+              Felt check` and the entry, and the closing line carries `saw`. --begin writes only the `began` of an act an older
               engine's writer does (rerouted, with --place, then `defer` of its tasks: the stop and its dependants,
               refused when one has an `owner:`; parked on a chain's row with no dependant, then `defer`; answered, past the quote fence,
-              then `record-answer --now <its now>` and `hand-back --answer`), and prints {rollout, tasks, fingerprint,
-              question, now}. --finish runs _stops_finish, the one closer: the newest line for (K, H) a `began` whose
+              then `record-answer --now <its now>` and `hand-back --answer`; handed-back, p72-1, a routed sign-in row
+              not spent, refused when a manual hand-over stands on its chain, then `hand-back --tasks <t> --now <its
+              now>`), and prints {rollout, tasks, fingerprint, question, now}, its now floored to the millisecond (the
+              Run record's precision, so the writer's line matches it as an instant). --finish runs _stops_finish, the one closer: the newest line for (K, H) a `began` whose
               act is done (_stops_post: rerouted, each task open in no live rollout; parked, the same or parked by the
               pass, a left-out or taken-out one parked with its entry; answered, an `answer-recorded` line for its task
-              at its `answerAt` and the task no longer set aside; overturned, its `overturned` entry and the `his`
+              at its `answerAt` and the task no longer set aside; handed-back, the Run record's `handed-back` via=retry
+              line for its task at its `handedAt`, else, with that record unreadable or holding none, the note reads
+              `in_progress`, no valued `owner`, `handed_back:` at that minute; the closing line carries `recordTs` (the
+              record line's ts, when read) and `reading` (handed_reading's, unless a Leg claimed the row first);
+              overturned, its `overturned` entry and the `his`
               entry for its markedKey stamped at the began's minute, and the state `undoes` puts back; any act done in
               one process, its entry stamped at the began's minute) -> the two-process act's note writes (the entry;
               a chain row's park) and its closing line, every field from the `began`; `[no-change]` when the newest
@@ -1540,14 +1554,20 @@ Subcommands:
               an `overturned` entry, so the stop reads `system` again with his words in its `last.why`; `parked`
               (refused unless `status: parked` with `parked-by: stops-pass` and its parked line) writes `status: open`,
               removes `parked-by:`, and in the same save the `overturned` entry and a `his` entry for the stop it puts
-              back (its key read by needs-you's own builders over the changed note, in memory). Each undo first takes
+              back (its key read by needs-you's own builders over the changed note, in memory); `checked` (p72-1,
+              refused unless the latest `## Felt check` line is the agent's pass) appends `- <stamp> open: <the latest
+              open line's text>` and the `overturned` and `his` entries, so the check reopens his. Each undo first takes
               the repeat path (_stops_repeat): (K, H)'s newest closing line an `overturned` of that act -> `[no-change]`;
               an open `began` of one whose act is done -> _stops_finish, `[no-change]`. Guard-exempt (the Engine
               snapshot guard, below). Exit 0 written or no change; 1 a refusal; 2 usage.
 
   sign-ruling The Stops pass signs a task's gates on a ruling of his it quotes (p71-4, ADR 0090 § p71-4): `sign-ruling
-              --task S --ruling R --where F --why W [--ran M] [--tasks-dir D] [--gh-bin gh] [--now T] [--dry-run]`, one
-              task per call. Repeat: no `## Gated inputs (awaiting sign-off)` line, and every Stops-pass line of
+              --task S (--ruling R --where F | --precedent P) --why W [--ran M] [--tasks-dir D] [--gh-bin gh] [--now T]
+              [--dry-run]`, one task per call. --precedent (p72-1, route `precedent`) quotes his own signature of the
+              same gate on task P (_gate_precedent: an `## Approved gates` line of P equal under _norm_gate, with his
+              approval date and no machine mark), each pending gate's own, on the run route only. A credential line on
+              route `read-only` (_read_only_read) passes the credential refusal only with --where realpathing to
+              how-lachy-decides.md on the run route; every other refusal stands. Repeat: no `## Gated inputs (awaiting sign-off)` line, and every Stops-pass line of
               `## Approved gates` with its `signed` line the newest closing line for (_pass_mark_key("gate", <its gate>),
               S): `<S>: gates already approved [no-change]`. Through _stops_act, every pending line must be a listed
               `system` gate stop, none held; then, all or nothing, it refuses in order: gated_inputs.py will not load;
@@ -16599,6 +16619,54 @@ def _pass_marks(note):
     return marks
 
 
+def _pass_entries(note):
+    """Every `## Stops pass` entry of the note in write order (p72-1): [{word (lower-cased), at, source, key,
+    proposal}]. An entry that does not parse is skipped. unfinished-rollout.py's state B and state C read it."""
+    out = []
+    for entry in _log_entries(note.section_text(STOPS_PASS_SECTION)) if note is not None else ():
+        m = PASS_MARK_RE.match(entry)
+        if m is not None:
+            out.append({"word": m.group("word").lower(), "at": m.group("at"), "source": m.group("source"),
+                        "key": m.group("key"), "proposal": m.group("proposal") or None})
+    return out
+
+
+# p72-1 (ADR 0090 § p72-1): the server comparison of a sign-in set-aside, its one copy: the reason's token against
+# the note's `## Launch` MCP lines, read through serial-chains.py's required_mcp and mcp_server (never a third copy).
+LAUNCH_SECTION = "## Launch"
+
+
+def _sign_in_server(ns) -> str:
+    """The server a preflight reason's namespace token names, case-folded: backticks and a trailing `*`, `:`, `,` or
+    `.` stripped; serial-chains.py's mcp_server when it reads a server, else the token less a leading `mcp__` and its
+    trailing `_`. So `webflow`, `mcp__webflow`, `mcp__webflow__` and `mcp__webflow__*` read `webflow`, and
+    `mcp__claude_ai_Webflow[__*]` reads `claude_ai_webflow`."""
+    tok = str(ns or "").strip().strip("`").rstrip("*:,.")
+    sc = _serial_chains()
+    server = sc.mcp_server(tok)
+    if server == tok:
+        server = re.sub(r"^mcp__", "", tok).rstrip("_")
+    return server.casefold()
+
+
+def _launch_items(note):
+    """The note's `## Launch` required MCP namespaces with each one's server (serial-chains.py's required_mcp, then
+    mcp_server case-folded): [(namespace, server)], first-seen order; [] for no note."""
+    if note is None:
+        return []
+    sc = _serial_chains()
+    return [(ns, sc.mcp_server(ns).casefold()) for ns in sc.required_mcp(note.section_text(LAUNCH_SECTION))]
+
+
+def _launch_servers(note):
+    """{server: namespace} of the note's `## Launch` (_launch_items, the first namespace per server): the set a sign-in
+    reason's server (_sign_in_server) must be in for its row to take route `sign-in`."""
+    out = {}
+    for ns, server in _launch_items(note):
+        out.setdefault(server, ns)
+    return out
+
+
 def _note_reason(note):
     """(kind, reason) of a set-aside note's latest block: _reason_of over _blocker_summary's text (its own status's
     section first), so an engine row and a lead-written one read alike."""
@@ -20476,6 +20544,103 @@ def _norm_gate(line: str) -> str:
     return re.sub(r"\s+", " ", s).strip().lower()
 
 
+# p72-1 (ADR 0090 § p72-1): the read-only fence of a credential gate (route `read-only`), his 18 Dec ruling's class (a
+# read-only read with a key already on this Mac is never asked). It fails closed on a second act: a gate that names
+# one more act than its read is never signed on that ruling. The deny words are whole words, their present-tense forms
+# only (base, -s/-es, -ing, a doubled final consonant's -ing): a past participle (`created`, `sent`) describes the data
+# read and is no write. A joined clause (READ_ONLY_JOIN_RE) is a second act unless it opens with a read verb.
+READ_ONLY_DENY = ("write", "create", "delete", "update", "send", "insert", "upsert", "modify", "publish", "deploy",
+                  "rotate", "grant", "post", "remove", "edit", "change", "reset", "archive", "add", "set", "upload",
+                  "enable", "disable", "drop", "revoke", "push", "trigger", "toggle", "patch", "save", "store", "invite",
+                  "merge", "import", "migrate", "purge", "truncate", "overwrite", "replace", "rename", "move", "restore",
+                  "submit", "approve", "commit", "apply", "assign")
+READ_ONLY_VERBS = ("read", "query", "list", "count", "fetch")   # the acts a joined clause may open with
+
+
+def _deny_forms(verb):
+    forms = {verb, verb + "s", verb + "es", verb + "ing"}
+    if verb.endswith("e"):
+        forms.add(verb[:-1] + "ing")
+    if verb.endswith("y"):
+        forms.add(verb[:-1] + "ies")
+    if len(verb) > 2 and verb[-1] not in "aeiouwxy" and verb[-2] in "aeiou" and verb[-3] not in "aeiou":
+        forms.add(verb + verb[-1] + "ing")   # set -> setting, drop -> dropping
+    return forms
+
+
+READ_ONLY_DENY_RE = re.compile(r"\b(?:" + "|".join(sorted({f for v in READ_ONLY_DENY for f in _deny_forms(v)},
+                                                          key=len, reverse=True)) + r"|new\s+key)\b", re.I)
+READ_ONLY_RE = re.compile(r"\bread[- ]only\b", re.I)
+READ_ONLY_MAC_RE = re.compile(r"\balready on (?:this|the) Mac\b", re.I)
+# a joined clause: `then`, `;`, `&`, or `and`, `plus` or `also`, and the word after it (none when the text ends there)
+READ_ONLY_JOIN_RE = re.compile(r"(\bthen\b|;|&|\b(?:and|plus|also)\b)\s*([A-Za-z]*)", re.I)
+
+
+def _read_only_read(gi, gate):
+    """None when a `credential:` gate reads as a read-only read with a key already on this Mac (route `read-only`,
+    p72-1), else why not. On the text after its first colon, case-insensitive: it opens with `read`; it holds
+    `read-only` or `read only`; it holds `already on this Mac` (or `the Mac`); no second act (READ_ONLY_JOIN_RE: no
+    `then` or `;`, and every `and`, `plus`, `also` or `&` is followed by a read verb, READ_ONLY_VERBS, so an `and`
+    the fence cannot tell from a second act is read as one); no deny word (READ_ONLY_DENY_RE: whole words,
+    present-tense forms, and `new key`); no gated_inputs.py SPEND or MARKER hit; at most one env token (ENV_TOKEN_RE).
+    It reads the gate's words only: it cannot show the key is there (the task's own run fails if not)."""
+    if gi.gate_kind(gate) != "credential":
+        return "not a credential gate"
+    text = re.sub(r"^\s*[-*]\s+", "", str(gate or "")).split(":", 1)[1].strip() if ":" in str(gate or "") else ""
+    if not re.match(r"read\b", text, re.I):
+        return "it does not open with read"
+    if not READ_ONLY_RE.search(text):
+        return "it does not say read-only"
+    if not READ_ONLY_MAC_RE.search(text):
+        return "it does not say the key is already on this Mac"
+    for m in READ_ONLY_JOIN_RE.finditer(text):
+        if m.group(1).lower() in ("then", ";") or m.group(2).lower() not in READ_ONLY_VERBS:
+            return f"it names a second act ({m.group(0).strip()})"
+    m = READ_ONLY_DENY_RE.search(text)
+    if m:
+        return f"it names a write ({m.group(0)})"
+    if gi.hits(text, gi.SPEND):   # SPEND holds MARKER, the currency amount marker
+        return "it names a spend"
+    if len(gi.ENV_TOKEN_RE.findall(text)) > 1:
+        return "it names more than one key"
+    return None
+
+
+_PRECEDENTS = {}   # _gate_precedent's index per tasks dir: {its realpath: {normed gate: [(slug, line)]}}
+
+
+def _gate_precedent(tasks_dir, task, gate, on=None):
+    """A precedent for `gate` (route `precedent`, p72-1; his "Yes, if it can be undone" of 2026-12-19): (slug, line)
+    of the first `## Approved gates` line of another task under `tasks_dir` (root and Archive) equal to it under
+    _norm_gate whose closing annotation (GATE_ANNOT_RE) carries an approval date (gated_inputs.py's approved_date) and
+    none of the machine marks (gated_inputs.py's STANDING_MARK, UPKEEP_ANNOT, STOPS_ANNOT): an allowlist, so a line with
+    no annotation, or one an agent signed, is never his signature. `on` (sign-ruling --precedent) keeps only that
+    task's lines. None with none. The lines are indexed once per process per tasks dir (its realpath), from one walk
+    (_walk_of) the index does not keep, so a process that reads routes for many tasks walks the vault once: a line of
+    his written later in the same process is not seen, which reads no precedent (his, the fail-closed side), and the
+    pass's own signatures carry STOPS_ANNOT, which the index never holds."""
+    if tasks_dir is None:
+        return None
+    key = os.path.realpath(str(tasks_dir))
+    idx = _PRECEDENTS.get(key)
+    if idx is None:
+        gi = _gated()
+        marks = (gi.STANDING_MARK.lower(), UPKEEP_ANNOT.lower(), STOPS_ANNOT.lower())
+        idx = {}
+        for path, note in _walk_of(Path(tasks_dir)).entries:
+            for line in note.section_text(APPROVED_GATES_SECTION).split("\n"):
+                if not line.strip():
+                    continue
+                m = GATE_ANNOT_RE.search(line.rstrip())
+                if m is None or gi.approved_date(line) is None or any(k in m.group(0).lower() for k in marks):
+                    continue
+                idx.setdefault(_norm_gate(line), []).append((path.stem, line.strip()))
+        _PRECEDENTS[key] = idx
+    want, only = str(task or "").casefold(), str(on).casefold() if on else None
+    return next(((s, l) for s, l in idx.get(_norm_gate(gate), ())
+                 if s.casefold() != want and (only is None or s.casefold() == only)), None)
+
+
 def _last_log_outcome(note):
     """The outcome token of the Integration log's last line (_last_log_line), or None."""
     toks = (_last_log_line(note) or "").split(" ")
@@ -20643,22 +20808,28 @@ def cmd_approve_gates(args) -> int:
 UNFINISHED_PY = Path(__file__).resolve().parent.parent.parent / "_shared" / "scripts" / "unfinished-rollout.py"
 _STOPS_MOD = []   # [unfinished-rollout.py's module], loaded once per process (_stops_module)
 # Lockstep with unfinished-rollout.py's OWNER_SOURCES and OWNER_KINDS (plus spend, rule 2): a stop the owner rule makes
-# his by rule 1 or 2 is never acted on, even when named (tests/contracts/stops-pass.test.mjs pins the lockstep).
-STOPS_REFUSED_SOURCES = ("felt-check", "merge-setting")
+# his by rule 1 or 2 is never acted on, even when named, unless it carries a `route` (p72-1) and the act is one of its
+# route's (STOPS_ROUTE_ACTS), `left` or `his` (tests/contracts/stops-pass.test.mjs pins the lockstep).
+STOPS_REFUSED_SOURCES = ("felt-check", "merge-setting", "unclosed")
 STOPS_REFUSED_KINDS = ("sign-in", "credential", "spend")
-# The acts each source takes (ADR 0090 § p71-4's table, rules 1 to 5); `his` and `left` on any listed stop. A broken[]
-# row takes no `his`: needs-you has no broken-wait item, so a mark there would reach no list he reads. Its rule 5 is
-# wait-on --broken, then `his` on the set-aside it becomes.
+# p72-1 (ADR 0090 § p72-1): each route's acts, lockstep with unfinished-rollout.py's ROUTES (its keys, in order)
+STOPS_ROUTE_ACTS = {"sign-in": ("handed-back", "taken-back"), "precedent": ("signed",), "read-only": ("signed",),
+                    "felt": ("checked",)}
+# The acts each source takes (ADR 0090 § p71-4's table, rules 1 to 5; p72-1's routes); `his` and `left` on any listed
+# stop. A broken[] row takes no `his`: needs-you has no broken-wait item, so a mark there would reach no list he reads.
+# Its rule 5 is wait-on --broken, then `his` on the set-aside it becomes.
 STOPS_ALLOWED = {
     "gate": ("signed", "parked", "his", "left"),
-    "set-aside": ("rerouted", "waits", "answered", "parked", "his", "left"),
+    "set-aside": ("rerouted", "waits", "answered", "parked", "handed-back", "taken-back", "his", "left"),
     "left-out": ("parked", "his", "left"),
     "take-out": ("parked", "his", "left"),
     "broken-wait": ("set-aside", "parked", "left"),
+    "felt-check": ("checked", "his", "left"),
     "hold": ("his", "left"), "hand-over": ("his", "left"), "hold-cycle": ("his", "left"),
 }
-STOPS_CHAIN_ONLY = ("rerouted", "waits", "set-aside")   # a chain's writers only; a parallel cell takes none in v1
-STOPS_TWO_PROCESS = ("rerouted", "parked", "answered")  # --begin, an older engine's writer, then --finish
+# a chain's writers only; a parallel cell takes none in v1 (a pass hand-back is a chain row's: p72-1)
+STOPS_CHAIN_ONLY = ("rerouted", "waits", "set-aside", "handed-back", "taken-back")
+STOPS_TWO_PROCESS = ("rerouted", "parked", "answered", "handed-back")  # --begin, an older engine's writer, --finish
 STOPS_PARK = "stops-pass"                                # `parked-by: stops-pass <date>`: a held park (ADR 0071 d2)
 PARKED_BY_KEY = "parked-by"
 STOPS_ANNOT = "signed by the Stops pass on his ruling"   # a gate's `(approved <date>, …)`, read by GATE_ANNOT_RE
@@ -20689,6 +20860,12 @@ STOPS_UNDO = {
               + " --tasks-dir {tasks_dir}",
     "his": "python3 -B {rr} stops-record --overturn his --key {key} --home {home} --why " + HIS_WORDS
            + " --tasks-dir {tasks_dir}",
+    "handed-back": "python3 -B {leg} wait-on --rollout {chain} --task {task} --not-taken --overturn --why " + HIS_WORDS
+                   + " --tasks-dir {tasks_dir}",
+    "taken-back": "none: no session took [[{task}]] after the Stops pass handed it back, so it is set aside again as it "
+                  "was; once you have signed in, Hand it back from its card",
+    "checked": "python3 -B {rr} stops-record --overturn checked --key {key} --home {home} --why " + HIS_WORDS
+               + " --tasks-dir {tasks_dir}",
     "left": "none: nothing was changed",
     "overturned": "none: his own act",
 }
@@ -20702,6 +20879,10 @@ STOPS_DID = {
     "answered": "recorded his ruling at {where} as [[{task}]]'s answer and handed it back",
     "parked": "parked [[{task}]] (status: parked, parked-by: stops-pass): it stays in the backlog for a later orient",
     "his": "marked the stop his, with a proposal",
+    "handed-back": "handed [[{task}]] back to [[{rollout}]] after its sign-in stop, for a session signed in to it to "
+                   "take",
+    "taken-back": "set [[{task}]] aside again as it was: no session took it after its hand-back",
+    "checked": "checked [[{task}]]'s Felt check and recorded it passed (agent): {saw}",
     "left": "left the stop as it stands: nothing changed",
     "overturned": "undid the Stops pass's {undoes} on his word{marked}",
 }
@@ -20804,7 +20985,7 @@ def _stops_base(stop, act, why):
          "why": _stops_fold(why, 2000) or "-"}
     for field, src, cap in (("stopKind", "kind", 80), ("text", "text", 2000), ("stopTask", "task", 200),
                             ("stopRollout", "rollout", 200), ("project", "project", 200), ("since", "since", 200),
-                            ("held", "held", 80), ("pausedFor", "pausedFor", 80)):
+                            ("held", "held", 80), ("pausedFor", "pausedFor", 80), ("route", "route", 80)):
         v = stop.get(src)
         if v is not None and str(v) != "":
             f[field] = _stops_fold(v, cap)
@@ -20823,7 +21004,7 @@ def _stops_did_undo(f, tasks_dir):
                  rr=q(str(Path(__file__).resolve())), leg=q(str(LEG_PY.resolve())),
                  tasks_dir=q(os.path.abspath(os.path.expanduser(str(tasks_dir)))),
                  chain=q(os.path.abspath(os.path.expanduser(str(Path(tasks_dir) / f"{ro}.md")))),
-                 undoes=f.get("undoes") or "?",
+                 undoes=f.get("undoes") or "?", saw=f.get("saw") or "?",
                  place=f"; the place it needs: {f['place']}" if f.get("place") else "",
                  filed=f"; filed [[{f['filed']}]]" if f.get("filed") else "",
                  marked=", and marked the stop it put back his" if f.get("markedKey") else "",
@@ -20912,14 +21093,31 @@ def _stops_refuse(R, stop, act, form, key, home):
             raise _StopsRefused(f"[[{home}]]: the {item['source']} stop ({item['kind']}) is his: no Stops pass acts on it")
         raise _StopsRefused(f"no listed system stop or broken wait carries key {key} on [[{home}]]")
     source, kind = stop["source"], stop.get("kind")
-    if source in STOPS_REFUSED_SOURCES or kind in STOPS_REFUSED_KINDS:
+    route = stop.get("route")
+    # p72-1: a routed stop takes its route's acts, `left` and `his`; a stop of rule 1 or 2 with no route is his
+    routed = route is not None and (act in STOPS_ROUTE_ACTS.get(route, ()) or act in ("left", "his"))
+    if (source in STOPS_REFUSED_SOURCES or kind in STOPS_REFUSED_KINDS) and not routed:
         raise _StopsRefused(f"[[{home}]]: a {source} stop of kind {kind} is his: no Stops pass acts on it")
+    if route is not None and act in {a for v in STOPS_ROUTE_ACTS.values() for a in v} and \
+            act not in STOPS_ROUTE_ACTS.get(route, ()):
+        raise _StopsRefused(f"[[{home}]]: a stop on route {route} takes no {act}: its route's acts are "
+                            f"{', '.join(STOPS_ROUTE_ACTS[route])}")
     if source == "gate" and _gated().cannot_undo(stop.get("text") or ""):
         raise _StopsRefused(f"[[{home}]]: a gate a rollback cannot undo is his: no Stops pass acts on it")
     if stop.get("held") and not (act == "left" and form == "held"):
         raise _StopsRefused(f"[[{home}]]: the stop reads {_stops_held_line(stop)}")
     if act == "left" and form == "held" and not stop.get("held"):
         raise _StopsRefused(f"[[{home}]]: the stop does not read held: record what was done instead")
+    handed = stop.get("handed") is not None
+    if handed and act == "his" and not ((stop.get("last") or {}).get("act") == "left" and
+                                         (stop.get("last") or {}).get("refused") is not None):
+        raise _StopsRefused(f"[[{home}]]: a row the Stops pass handed back takes no his while it may still be taken "
+                            "(only a take-back refused twice is marked his)")
+    if act == "handed-back" and (route != "sign-in" or handed):
+        raise _StopsRefused(f"[[{home}]]: only a sign-in set-aside on route sign-in (state A) is handed back by the "
+                            "pass")
+    if act == "taken-back" and not handed:
+        raise _StopsRefused(f"[[{home}]]: only a row the Stops pass handed back, unclaimed, is taken back")
     if source == "broken-wait" and act == "his":
         raise _StopsRefused(f"[[{home}]]: a broken wait takes no his (no list he reads holds it): set the row aside "
                             "with leg.py wait-on --broken, then mark that set-aside his")
@@ -20960,6 +21158,10 @@ def _stops_act(tasks_dir, now, gh_bin, act, keys, why, *, form="act", extra=None
         stop = R.find(key, home)
         _newest, closing = R.last(key, home)
         more = extra(R, stop) if extra is not None and stop is not None else {}
+        if act == "left" and form == "held" and stop is not None and stop.get("handed") is not None and \
+                stop.get("held") is not None and stop["handed"].get("seen") == stop.get("held"):
+            stops.append(None)   # p72-1: a handed-back row's reading the ledger already holds, whatever line holds it
+            continue
         if closing is not None and closing.get("act") == act:
             if act != "left" and stop is None:
                 stops.append(None)
@@ -21066,6 +21268,8 @@ def _stops_post(d, tasks_dir) -> bool:
         hit = any(r.get("kind") == "answer-recorded" and str(r.get("task") or "").casefold() ==
                   str(d.get("stopTask")).casefold() and _parse_ts(r.get("ts")) == want for r in recs)
         return hit and _queue_state(task)[0] != "set-aside"
+    if of == "handed-back":
+        return _stops_handed_line(d) is not None or _stops_handed_note(d, task)
     if of == "overturned":
         if not _stops_has_entry(note, "overturned", source, key, at):
             return False
@@ -21084,8 +21288,39 @@ def _stops_post(d, tasks_dir) -> bool:
         if undoes == "his":
             mark = _pass_marks(note).get((source, key))
             return mark is not None and mark["word"] == "overturned"
+        if undoes == "checked":
+            st = _felt_state(note)
+            return st is not None and st["state"] == "open"
+        if undoes == "handed-back":
+            return _status(note) == "blocked" and not _valued(note.get(HANDED_BACK_KEY))
         return False
     return _stops_has_entry(note, of, source, key, at)
+
+
+def _stops_handed_line(d):
+    """The Run-record line a pass hand-back's `began` (`d`) names (p72-1): its rollout's `handed-back` line for its task
+    (case-folded), via `retry`, its ts equal to the began's `handedAt` as parsed instants; None when the record cannot
+    be read or holds none. The task's present state is not read: a Leg may have claimed it since."""
+    want, ro = _parse_ts(d.get("handedAt")), d.get("stopRollout")
+    if want is None or not ro:
+        return None
+    try:
+        recs, _bad = _record_lines(_run_record().record_path(ro))
+    except Exception:  # noqa: BLE001 — a record that cannot be read names none (the note's half reads then)
+        return None
+    task = str(d.get("stopTask") or d.get("home") or "").casefold()
+    return next((r for r in recs if r.get("kind") == "handed-back" and str(r.get("task") or "").casefold() == task
+                 and r.get("via") == "retry" and _parse_ts(r.get("ts")) == want), None)
+
+
+def _stops_handed_note(d, task):
+    """The note half of a pass hand-back's post-condition (p72-1), read only when the Run record holds no such line or
+    cannot be read: the task reads `in_progress` with no valued `owner` and a `handed_back:` stamp at `handedAt`'s
+    minute."""
+    want = _parse_ts(d.get("handedAt"))
+    got = _parse_ts(_scalar(task.get(HANDED_BACK_KEY))) if task is not None else None
+    return want is not None and got is not None and _status(task) == "in_progress" and \
+        not _valued(task.get("owner")) and got == want.replace(second=0, microsecond=0)
 
 
 def _stops_finish(tasks_dir, now, key, home, quiet=False):
@@ -21114,6 +21349,13 @@ def _stops_finish(tasks_dir, now, key, home, quiet=False):
     f = {k: v for k, v in newest.items() if k in allowed and k not in ("act", "of", "did", "undo")}
     f = {"act": of, **f}
     write = None
+    if of == "handed-back":
+        hit = _stops_handed_line(newest)
+        if hit is not None:
+            f["recordTs"] = str(hit.get("ts"))
+        else:   # the score then reads the hand-back as his act: the fail-soft direction stops_answer takes
+            print(f"WARN: [[{home}]]: no Run-record handed-back line at {newest.get('handedAt')}: its closing line "
+                  "carries no recordTs", file=sys.stderr)
     if of == "answered":
         recs, _bad = _record_lines(_run_record().record_path(newest["stopRollout"]))
         want = _parse_ts(newest.get("answerAt"))
@@ -21129,6 +21371,13 @@ def _stops_finish(tasks_dir, now, key, home, quiet=False):
             if not _stops_has_entry(note, of, f["source"], key):
                 note.append_line(STOPS_PASS_SECTION, _stops_entry(_stamp(now), of, f["source"], key, f["why"]))
             note.save()
+    if of == "handed-back" and write is not None:
+        # p72-1: the entry first (state B reads it), then the row's reading as it now stands
+        write()
+        write = None
+        reading = _stops_handed_reading(tasks_dir, now, f)
+        if reading is not None:
+            f["reading"] = reading
     did, undo = _stops_did_undo(f, tasks_dir)
     c = {**f, "did": did, "undo": undo}
     try:
@@ -21142,6 +21391,20 @@ def _stops_finish(tasks_dir, now, key, home, quiet=False):
     if not quiet:
         print(f"{home}: {of} ({f['source']} {key}) recorded [written]")
     return 0
+
+
+def _stops_handed_reading(tasks_dir, now, f):
+    """A handed-back row's reading at --finish (unfinished-rollout.py's handed_reading, its one copy), or None: a row a
+    Leg claimed or set aside again by then has none, and a reading that will not read is none, with one WARN."""
+    try:
+        U, warns = _stops_module(), []
+        got = U.handed_reading(_stops_self(), tasks_dir, now, "gh", f.get("stopRollout"), f.get("stopTask") or f["home"],
+                               warns)
+    except (Exception, SystemExit) as e:  # noqa: BLE001 — the line closes without its reading
+        print(f"WARN: [[{f['home']}]]: its reading cannot be read ({type(e).__name__}: {e}): no reading stored",
+              file=sys.stderr)
+        return None
+    return got["held"] if got else None
 
 
 def _stops_repeat(tasks_dir, now, key, home, undoes):
@@ -21226,7 +21489,12 @@ def _ruling_quoted(where, ruling, home_note, own_texts):
 
 
 def _stops_args(args):
-    return Path(os.path.expanduser(args.tasks_dir)), _now(args), getattr(args, "gh_bin", "gh") or "gh"
+    """(tasks dir, now, gh) for stops-record and sign-ruling. `now` is floored to the millisecond: the Run record
+    stores a ts to the millisecond (run_record._stamp), so a `handedAt` or `answerAt` the pass stores and prints, and a
+    writer's --now then records, matches its line as an instant only at that precision (p72-1)."""
+    now = _now(args)
+    return (Path(os.path.expanduser(args.tasks_dir)), now.replace(microsecond=now.microsecond // 1000 * 1000),
+            getattr(args, "gh_bin", "gh") or "gh")
 
 
 def cmd_stops_record(args) -> int:
@@ -21246,12 +21514,19 @@ def cmd_stops_record(args) -> int:
     elif form in ("act", "begin", "overturn") and not (args.why or "").strip():
         print(f"ERROR: stops-record: --{form} needs --why", file=sys.stderr)
         return 2
-    if form == "act" and args.act not in ("his", "parked", "left"):
-        print("ERROR: stops-record: --act takes his, parked or left (the other acts have their own writers)",
+    if form == "act" and args.act not in ("his", "parked", "left", "checked"):
+        print("ERROR: stops-record: --act takes his, parked, left or checked (the other acts have their own writers)",
               file=sys.stderr)
         return 2
+    if form == "act" and args.act == "checked" and _felt_text(args.saw) is None:
+        print(f"ERROR: stops-record: --act checked needs --saw \"<what it read>\", one line of at most {SEEN_MAX} "
+              "characters", file=sys.stderr)
+        return 2
+    if args.saw is not None and not (form == "act" and args.act == "checked"):
+        print("ERROR: stops-record: --saw goes with --act checked", file=sys.stderr)
+        return 2
     if form == "begin" and args.act not in STOPS_TWO_PROCESS:
-        print("ERROR: stops-record: --begin --act takes rerouted, parked or answered", file=sys.stderr)
+        print("ERROR: stops-record: --begin --act takes rerouted, parked, answered or handed-back", file=sys.stderr)
         return 2
     if form == "begin" and args.act == "rerouted" and not (args.place or "").strip():
         print("ERROR: stops-record: --begin --act rerouted needs --place (the place its work needs: the ledger's "
@@ -21285,6 +21560,8 @@ def _stops_record_act(args, tasks_dir, now, gh):
             return {"proposal": _stops_proposal(args)}
         if act == "left" and form == "refused":
             return {"refused": refused}
+        if act == "checked":
+            return {"saw": _stops_fold(args.saw, 2000)}
         return {}
 
     def why_of(stop):
@@ -21295,6 +21572,13 @@ def _stops_record_act(args, tasks_dir, now, gh):
         return args.why
 
     def precheck(R, stops):
+        if act == "checked":   # p72-1 route felt: an open check, on a task that is not a carried fix
+            _path, note = _stops_home(tasks_dir, home)
+            st = _felt_state(note)
+            if _carried_fix(note):
+                raise _StopsRefused(f"[[{home}]] is a carried fix: its Felt check is his proof, never the pass's")
+            if st is None or st["state"] != "open":
+                raise _StopsRefused(f"[[{home}]]'s Felt check is not open ({st['state'] if st else 'none'})")
         if act == "parked":
             _path, note = _stops_home(tasks_dir, home)
             if not _stops_open_free(tasks_dir, note):
@@ -21308,6 +21592,8 @@ def _stops_record_act(args, tasks_dir, now, gh):
         if act == "parked":
             note.set("status", "parked")
             note.set(PARKED_BY_KEY, f"{STOPS_PARK} {now.astimezone().date().isoformat()}", after=("status",))
+        if act == "checked":   # the agent's pass line, vault-grammar § Felt check: `(agent)`, never `(Lachy)`
+            note.append_line(FELT_CHECK_SECTION, f"- {_stamp(now)} passed: {_felt_text(args.saw)} {FELT_AGENT}")
         reason = a.get("proposal") if act == "his" else a["why"]
         note.append_line(STOPS_PASS_SECTION, _stops_entry(_stamp(now), act, a["source"], key, reason))
         note.save()
@@ -21343,11 +21629,18 @@ def _stops_begin(args, tasks_dir, now, gh):
         if act == "answered":
             f.update({"ruling": _stops_fold(args.ruling, 2000), "where": _stops_fold(args.where, 2000),
                       "answerAt": now.isoformat()})
+        if act == "handed-back":   # p72-1: the instant hand-back --now takes, so --finish finds its record line
+            f["handedAt"] = now.isoformat()
         return f
 
     def precheck(R, stops):
         s = stops[0]
         deps = s.get("dependants") or []
+        if act == "handed-back":
+            why = _stops_manual_handover(R, s)
+            if why:
+                raise _StopsRefused(f"[[{s['task']}]]: {why}: its chain starts only by that hand-over's own prompt, so a "
+                                    "hand-back would wait on nothing: mark it his")
         if act == "rerouted":
             owned = [d for d in deps if d.get("owner")]
             if owned:
@@ -21395,6 +21688,20 @@ def _stops_begin(args, tasks_dir, now, gh):
     return 0
 
 
+def _stops_manual_handover(R, stop):
+    """leg.py waiting_listed's why when it reads `a manual hand-over stands` on the stop's chain (p72-1: --begin
+    --act handed-back refuses it), else None; a chain leg.py cannot read refuses too (fail closed)."""
+    path = R.tasks_dir / f"{stop.get('rollout')}.md"
+    try:
+        ctx, chain, read, why = R.U.chain_read_of(R.rr, path, R.tasks_dir, R.now)
+        if read is None:
+            return f"its chain cannot be read ({why})"
+        _restart, why = R.U.load_leg(R.rr).waiting_listed(ctx, chain, read, _Leases(R.now))
+    except (Exception, SystemExit) as e:  # noqa: BLE001 — a chain that will not read is no hand-back
+        return f"its chain cannot be read ({type(e).__name__}: {e})"
+    return why if (why or "").startswith("a manual hand-over stands") else None
+
+
 def _stops_marked_key(tasks_dir, source, path, note):
     """The key of the stop an undo puts back, read by the list's own builders over the changed note in memory
     (unfinished-rollout.py's set_aside_reason, left_out_item, take_out_item; a gate's own line): None when the note
@@ -21440,9 +21747,25 @@ def _stops_overturn_entries(note, stamp, source, key, words, undoes, marked, lin
             f"You overturned the Stops pass's {undoes} of {when}: {_stops_fold(words, 2000)}"))
 
 
+FELT_AGENT = "(agent)"   # the pass's Felt check pass line ends so (p72-1); his own ends `(Lachy)`
+
+
+def _felt_open_text(note):
+    """The text of the note's latest `open` Felt check line, verbatim, else None (--overturn checked reopens with it,
+    so the stop it puts back carries the same key)."""
+    last = None
+    for raw in note.section_text(FELT_CHECK_SECTION).split("\n"):
+        m = FELT_LINE_RE.match(raw.strip())
+        if m and m.group(2) == "open":
+            last = m.group(3)
+    return last
+
+
 def _stops_overturn(args, tasks_dir, now, gh):
-    """stops-record --overturn his|parked: his undo of a pass's `his` mark or park, on his words (repair § 3, never run
-    by the pass). The repeat path first, then its checks, then one `overturned` pair."""
+    """stops-record --overturn his|parked|checked: his undo of a pass's `his` mark, park or Felt check pass (p72-1), on
+    his words (repair § 3, never run by the pass). The repeat path first, then its checks, then one `overturned` pair.
+    `checked` appends `- <stamp> open: <the latest open line's text, verbatim>` and marks the reopened check his, same
+    key; it is refused when the latest line is not the agent's pass."""
     undoes, key, home, words = args.overturn, args.key, args.home, args.why
     if _stops_repeat(tasks_dir, now, key, home, undoes):
         print(f"{home}: overturned {undoes} ({key}) [no-change]")
@@ -21463,6 +21786,15 @@ def _stops_overturn(args, tasks_dir, now, gh):
             raise _StopsRefused(f"[[{home}]]: the stop is not his by a Stops pass's mark: nothing to overturn")
         line = line or {"stopKind": stop.get("kind"), "text": stop.get("text"), "stopTask": stop.get("task"),
                         "stopRollout": stop.get("rollout"), "project": stop.get("project")}
+    elif undoes == "checked":   # p72-1: his undo of the pass's Felt check pass, the check reopened in its own words
+        checked = next((d for d in reversed(lines) if d.get("act") == "checked" and d.get("key") == key and
+                        str(d.get("home") or "").casefold() == home.casefold()), None)
+        st = _felt_state(note)
+        opened = _felt_open_text(note)
+        if checked is None or st is None or st["state"] != "passed" or not st["text"].endswith(FELT_AGENT) or \
+                opened is None:
+            raise _StopsRefused(f"[[{home}]]'s latest Felt check line is not the agent's pass: nothing to overturn")
+        source, line, marked = "felt-check", checked, key
     else:
         parked = next((d for d in reversed(lines) if d.get("act") == "parked" and d.get("key") == key and
                        str(d.get("home") or "").casefold() == home.casefold()), None)
@@ -21482,6 +21814,8 @@ def _stops_overturn(args, tasks_dir, now, gh):
         if undoes == "parked":
             fresh.set("status", "open")
             fresh.remove(PARKED_BY_KEY)
+        if undoes == "checked":
+            fresh.append_line(FELT_CHECK_SECTION, f"- {_stamp(now)} open: {_felt_open_text(fresh)}")
         _stops_overturn_entries(fresh, _stamp(now), source, key, words, undoes, marked, line)
         fresh.save()
 
@@ -21501,6 +21835,12 @@ def cmd_sign_ruling(args) -> int:
                       file=sys.stderr)
                 return 2
             return _sign_unsign(args, tasks_dir, now, gh)
+        if args.precedent is not None:   # p72-1: his own earlier signature of the same words, no ruling to quote
+            if args.ruling or args.where or not args.precedent.strip() or not (args.why or "").strip():
+                print("ERROR: sign-ruling --precedent: takes the precedent task's slug and --why, and no --ruling or "
+                      "--where", file=sys.stderr)
+                return 2
+            return _sign_ruling(args, tasks_dir, now, gh)
         missing = [f"--{x}" for x in ("ruling", "where", "why") if not (getattr(args, x) or "").strip()]
         if missing:
             print(f"ERROR: sign-ruling: needs {', '.join(missing)}", file=sys.stderr)
@@ -21547,9 +21887,27 @@ def _sign_ruling(args, tasks_dir, now, gh):
         why = _upkeep_refusal(note, pending, gi)
         if why:
             raise _StopsRefused(f"{slug}: {why}")
-        for g in pending:
-            if gi.gate_kind(g) == "credential":
-                raise _StopsRefused(f"{slug}: a credential gate: {g}")
+        # p72-1: a credential gate is signed only on his own signature of the same words (--precedent) or, every gate a
+        # read-only read with a key already on this Mac, on his ruling quoted from how-lachy-decides.md; both on the run
+        # route only
+        if args.precedent:
+            for g in pending:
+                if gi.gate_kind(g) == "spend":
+                    raise _StopsRefused(f"{slug}: a spend gate is never signed on a precedent: {g}")
+                if _gate_precedent(tasks_dir, slug, g, on=args.precedent) is None:
+                    raise _StopsRefused(f"{slug}: [[{args.precedent}]] holds no signature of his for this gate in the "
+                                        f"same words (## Approved gates, his dated sign-off, no machine mark): {g}")
+        elif any(gi.gate_kind(g) == "credential" for g in pending):
+            bad = next((g for g in pending if _read_only_read(gi, g) is not None), None)
+            if bad is not None:
+                raise _StopsRefused(f"{slug}: a credential gate: {bad}")
+            if os.path.realpath(os.path.expanduser(str(args.where or "").split("#", 1)[0].strip())) != \
+                    os.path.realpath(os.path.expanduser(HOW_LACHY_DECIDES)):
+                raise _StopsRefused(f"{slug}: a read-only credential gate is signed only on his ruling in "
+                                    "how-lachy-decides.md")
+        if (args.precedent or any(gi.gate_kind(g) == "credential" for g in pending)) and stage != "run":
+            raise _StopsRefused(f"{slug}: stopped at Integration: a precedent or read-only signature is the run "
+                                "route's only")
         for g in pending:
             cls = gi.cannot_undo(g)
             if cls:
@@ -21560,10 +21918,11 @@ def _sign_ruling(args, tasks_dir, now, gh):
                 raise _StopsRefused(f"{slug}: a live publish of {', '.join(hit)}: {g}")
         if _status(note) != GATE_PENDING_STATUS:
             raise _StopsRefused(f"{slug}: status is {_status(note)!r}, not {GATE_PENDING_STATUS!r}")
-        why = _ruling_quoted(args.where, args.ruling, note,
-                             pending + [s.get("text") for s in stops] + [needs_human(note)])
-        if why:
-            raise _StopsRefused(f"{slug}: {why}")
+        if not args.precedent:
+            why = _ruling_quoted(args.where, args.ruling, note,
+                                 pending + [s.get("text") for s in stops] + [needs_human(note)])
+            if why:
+                raise _StopsRefused(f"{slug}: {why}")
         ro = _note_rollout(note)
         ro_entry = _note_index(tasks_dir).get(str(ro).lower()) if ro else None
         kind = R.U.pause_kind(R.rr, ro_entry[1]) if ro_entry else None
@@ -21571,8 +21930,19 @@ def _sign_ruling(args, tasks_dir, now, gh):
             raise _StopsRefused(f"{slug}: its rollout [[{ro}]] reads a {kind} pause: only a stamped paused_for: "
                                 "sign-off lets the pass sign")
 
+    def precedent_of(g):
+        hit = _gate_precedent(tasks_dir, slug, g, on=args.precedent)
+        entry = _note_index(tasks_dir).get(hit[0].lower()) if hit else None
+        return hit, entry
+
     def extra(R, stop):
-        f = {"ruling": _stops_fold(args.ruling, 2000), "where": _stops_fold(args.where, 2000), "stage": stage}
+        if args.precedent:   # the ledger's ruling and where: the precedent line and its note (p72-1)
+            hit, entry = precedent_of(stop.get("text") or "")
+            f = {"ruling": _stops_fold(hit[1] if hit else "?", 2000),
+                 "where": _stops_fold(str(entry[0]) if entry else args.precedent, 2000), "stage": stage,
+                 "precedent": _stops_fold(args.precedent, 200)}
+        else:
+            f = {"ruling": _stops_fold(args.ruling, 2000), "where": _stops_fold(args.where, 2000), "stage": stage}
         if args.ran:
             f["ran"] = _stops_fold(args.ran, 80)
         return f
@@ -21586,8 +21956,12 @@ def _sign_ruling(args, tasks_dir, now, gh):
         merged = existing + [f"- {g} (approved {date}, {STOPS_ANNOT})" for g in pending if _norm_gate(g) not in have]
         fresh.upsert_section(APPROVED_GATES_SECTION, "\n".join(merged))
         _stage, route, ready_pr = _sign_route(fresh, slug, now)
-        fresh.append_line(NOTES_SECTION, f"- {date} gates signed by the Stops pass on his ruling: "
-                                         f"\"{_stops_fold(args.ruling, 600)}\" ({_stops_fold(args.where, 300)})")
+        if args.precedent:
+            fresh.append_line(NOTES_SECTION, f"- {date} gates signed by the Stops pass on his own signature of the same "
+                                             f"words on [[{args.precedent}]]")
+        else:
+            fresh.append_line(NOTES_SECTION, f"- {date} gates signed by the Stops pass on his ruling: "
+                                             f"\"{_stops_fold(args.ruling, 600)}\" ({_stops_fold(args.where, 300)})")
         for a in acts:
             fresh.append_line(STOPS_PASS_SECTION, _stops_entry(_stamp(now), "signed", "gate", a["key"], a["why"]))
         fresh.save(dry_run=args.dry_run)
@@ -25915,7 +26289,9 @@ def _write_felt_fix(path, note, slug, text, now):
 
 def cmd_felt_check(args) -> int:
     """`felt-check` (p52-2, ADR 0081 d3; vault-grammar § Felt check): close a task's Felt check on Lachy's word, or list
-    the open ones. Guard-exempt (GUARD_EXEMPT). Writes no Run-record event: a Felt check is no act."""
+    the open ones. Guard-exempt (GUARD_EXEMPT). Writes no Run-record event: a Felt check is no act. The Stops pass's
+    `stops-record --act checked` (p72-1) writes the agent's passed line, which this verb then reads as passed: his way
+    back is `stops-record --overturn checked`, which reopens it."""
     now = _now(args)
     tasks_dir = Path(os.path.expanduser(args.tasks_dir))
 
@@ -29106,13 +29482,16 @@ def _parser():
     fc.set_defaults(func=cmd_felt_check)
 
     sr = sub.add_parser("stops-record", help="p71-4 (ADR 0090 § p71-4): the Stops pass's record of one act on one stop "
-                                             "(--act his|parked|left, --begin, --finish) or his undo (--overturn); "
-                                             "guard-exempt")
-    sr.add_argument("--act", choices=("rerouted", "waits", "set-aside", "signed", "answered", "parked", "his", "left"),
-                    default=None, help="the act: his, parked or left alone; rerouted, parked or answered with --begin")
+                                             "(--act his|parked|left|checked, --begin, --finish) or his undo "
+                                             "(--overturn); guard-exempt")
+    sr.add_argument("--act", choices=("rerouted", "waits", "set-aside", "signed", "answered", "parked", "handed-back",
+                                      "checked", "his", "left"),
+                    default=None, help="the act: his, parked, left or checked (p72-1) alone; rerouted, parked, answered "
+                                       "or handed-back (p72-1) with --begin")
     sr.add_argument("--begin", action="store_true", help="the began line of an act an older engine's writer does")
     sr.add_argument("--finish", action="store_true", help="close (key, home)'s began once its act is done")
-    sr.add_argument("--overturn", choices=("his", "parked"), default=None, help="his undo of a pass's mark or park")
+    sr.add_argument("--overturn", choices=("his", "parked", "checked"), default=None,
+                    help="his undo of a pass's mark, park or Felt check pass (p72-1)")
     sr.add_argument("--key", required=True, help="the stop's key (unfinished-rollout.py stops)")
     sr.add_argument("--home", required=True, help="the stop's home note (unfinished-rollout.py stops)")
     sr.add_argument("--why", default=None, help="the reason, typed once (his words with --overturn)")
@@ -29126,6 +29505,7 @@ def _parser():
     sr.add_argument("--place", default=None, help="--begin --act rerouted: the place its work needs (required)")
     sr.add_argument("--ruling", default=None, help="--begin --act answered: his ruling, quoted verbatim")
     sr.add_argument("--where", default=None, help="--begin --act answered: the file the ruling is written in")
+    sr.add_argument("--saw", default=None, help="--act checked (p72-1): what the agent's read showed, one line")
     sr.add_argument("--ran", default=None, help="the model id that ran the pass")
     sr.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help=tasks_dir_help)
     sr.add_argument("--gh-bin", default="gh", help="the gh executable the list's hold_until reads use (tests stub it)")
@@ -29133,8 +29513,11 @@ def _parser():
     sr.set_defaults(func=cmd_stops_record)
 
     sg = sub.add_parser("sign-ruling", help="p71-4 (ADR 0090 § p71-4): the Stops pass signs a task's gates on a ruling "
-                                            "of his it quotes (--ruling, --where), or --unsign: his undo; guard-exempt")
+                                            "of his it quotes (--ruling, --where), on his own earlier signature of the "
+                                            "same words (--precedent, p72-1), or --unsign: his undo; guard-exempt")
     sg.add_argument("--task", required=True, help="the gate-pending task's slug")
+    sg.add_argument("--precedent", default=None, help="p72-1: the task whose ## Approved gates holds his signature of "
+                                                      "the same words (no --ruling or --where)")
     sg.add_argument("--ruling", default=None, help="his ruling, quoted verbatim (at least 12 characters)")
     sg.add_argument("--where", default=None, help="how-lachy-decides.md, an ADR under docs/adr/, or the task's note")
     sg.add_argument("--why", default=None, help="the reason (his words with --unsign)")

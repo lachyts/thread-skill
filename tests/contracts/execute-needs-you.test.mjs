@@ -398,12 +398,14 @@ function checkNeedsYou(skill, context = realContext, legs = realLegs, close = re
   }
   // felt-check (p52-2, ADR 0081 d3): (j) lists, on every turn, every row `felt-check --list --rollout` reads (a read), an
   // open check and a carried fix's try-again, worded alike in every session; it never holds the merge and is never
-  // pushed; the lead runs the verb only on his answer, and *Answers.* routes his words there.
+  // pushed; the lead runs the verb only on his answer, and *Answers.* routes his words there. An open row on a task that
+  // is not a carried fix is first the Stops pass's (p72-1), and the lead still lists it and never records its own reading.
   const kindJ = kind(items, '- (j) **A Felt check to try**')
   if (!kindJ.includes('every row of `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py felt-check --list --rollout <rollout-note>` (a read)') ||
     !kindJ.includes('`[[<slug>]] felt check open: <text>: try it by hand, then felt-check --task <slug> --passed|--failed "<what you saw>"`') ||
     !kindJ.includes('`[[<slug>]] felt check again: <text>: try it by hand, then felt-check --task <slug> --passed|--failed "<what you saw>"`') ||
     !kindJ.includes('is never pushed (ADR 0075 d2)') || !kindJ.includes('only on his answer, never on its own reading') ||
+    !kindJ.includes('is first the Stops pass\'s (p72-1') || !kindJ.includes('still never records its own reading') ||
     !items.includes('the open Felt checks of its task notes (`felt-check --list`, for (j))') ||
     !answers.includes('his Felt check runs `felt-check --task <slug> --passed|--failed "<his words>"` ((j))')) {
     fails.push('felt-check')
@@ -703,6 +705,8 @@ test('control: (j) without its rows read, its again row, its no-push, his answer
     'felt-check', 'no-push dropped')
   only(edit(real, 'only on his answer, never on its own reading', 'once it has looked'), 'felt-check', 'the lead records its own')
   only(edit(real, ' his Felt check runs `felt-check --task <slug> --passed|--failed "<his words>"` ((j));', ''), 'felt-check', 'no Answers route')
+  only(edit(real, " An `open` row on a task that is not a carried fix is first the Stops pass's (p72-1, `skills/repair/stops.md` § Routes): that pass tries a check an agent can make and records what it saw, or marks it his; until then `needs-you` reads it the system's, and the lead lists it here all the same and still never records its own reading.", ''),
+    'felt-check', 'no Stops pass route')
 })
 
 test('the rules are all named (20) and each has a control', () => {

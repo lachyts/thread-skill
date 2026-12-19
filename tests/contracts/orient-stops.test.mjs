@@ -1,5 +1,5 @@
 // An orient puts its project's stops to him (p71-5, ADR 0090 § p71-5). Its script half is tests/orient-stops.test.sh;
-// this file pins the prose to unfinished-rollout.py's stop cards and estate-dispatch.py's orient lines. Nine rules:
+// this file pins the prose to unfinished-rollout.py's stop cards and estate-dispatch.py's orient lines. Ten rules:
 //   s1  § 2's **His stops** bullet runs `stop-cards` once, read-only, on a project target only; § 3 opens with
 //       **Cleared for you**, before the Headline, from `cleared[]`, `undo <n>` run by repair § 3's paragraph, a `none:`
 //       undo never run, and Look only and a dry run running nothing.
@@ -28,6 +28,9 @@
 //       steer rides § 6 (whose left-out reasons name the stop card and a hands-on step), report and none write nothing;
 //       `step-done` writes its bullet and frees the task and its dependants of a swept project into § 6's **Freed by
 //       his Done**, which schedules them with no second ask about the step and takes exactly their step entries off.
+//   s10 § 3.7's **A claimed act is checked** (p72-1, ADR 0090 § p72-1): a `Hand it back` that carries `claims` runs
+//       schedule § Serial path S3.7's check first; the pair and fresh-shell line read the entry's `folder`; a
+//       signed-out entry stops the land and nothing is written; the check never reads the Stage's other Logins.
 // One pure function, check(files, consts), returns the failing rules; every control mutates one place and fails exactly
 // its rule. Reads files only (the python child imports the two scripts, which run nothing at import).
 import { test } from 'node:test'
@@ -73,10 +76,11 @@ const CONSTS = constants()
 const C = (s) => (s == null ? '' : collapse(s))
 const sec = (text, re) => section(text ?? '', re) ?? ''
 const NUM = ['zero', 'one', 'two', 'three', 'four', 'five', 'six']
-// The sources a Stops pass mark with a pick reaches (stops.md's table; its never-list leaves out a Felt check, a merge
-// setting and a sign-in, and a gate's card recommends nothing). A hands-on step's rows (`left-out/step` and
+// The sources a Stops pass mark with a pick reaches (stops.md's table; its never-list leaves out a merge setting, an
+// unclosed chain and an unrouted sign-in, and a gate's card recommends nothing; a Felt check routed `felt` is marked when
+// no agent can check it, p72-1). A hands-on step's rows (`left-out/step` and
 // `left-out/step-row`, p67-2) are never marked either: they are his (owner rule 1), and s9's land loop covers them.
-const MARKED = ['set-aside', 'hold', 'hand-over', 'hold-cycle', 'take-out', 'left-out']
+const MARKED = ['set-aside', 'hold', 'hand-over', 'hold-cycle', 'take-out', 'left-out', 'felt-check']
 // `a, b, c or d`: the list as the prose writes it.
 const spoken = (xs) => `${xs.slice(0, -1).join(', ')} or ${xs[xs.length - 1]}`
 
@@ -233,6 +237,14 @@ function check(files, consts) {
     'never holds them', 'copies verbatim', 'removes exactly those entries', 'whatever schedule decided', 'a task no schedule read',
     'Look only and a dry run route and remove nothing'])
 
+  // s10: a claimed sign-in is checked before its hand-back lands (p72-1).
+  const claimed = C(slice(raw37, /^\*\*A claimed act is checked\*\*/, /^\*\*Landing his answers\*\*/))
+  need('s10', '§ 3.7 **A claimed act is checked**', claimed, [
+    "the session runs schedule § Serial path S3.7's check, as S3.7 words it, for each `probe` entry",
+    "The pair and fresh-shell line read the entry's `folder`",
+    'a signed-out entry stops the land and nothing is written',
+    "The check never reads the Stage's other Logins"])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -287,7 +299,7 @@ test('each control fails with exactly its rule', () => {
   only(o(', no lifecycle move: the rollout\'s own lead still runs it', ': the rollout\'s own lead still runs it'), CONSTS, ['s7'], 'lifecycle')
   only(swap(FILES, ADR90, 'and asking.md § 6 gives a sign-off no pick', 'and the brief asked for it'), CONSTS, ['s8'], 'adr')
   only(swap(FILES, STOPS, '`set-aside`: `Leave it set aside`,', '`set-aside`: `Leave it`,'), CONSTS, ['s8'], 'another source\'s label')
-  only(swap(FILES, STOPS, "   - `left-out`: `Leave it`, `Schedule it`.\n", ''), CONSTS, ['s8'], 'a source unlisted')
+  only(swap(FILES, STOPS, "   - `left-out`: `Leave it`, `Schedule it`;\n", ''), CONSTS, ['s8'], 'a source unlisted')
   only(swap(FILES, RESHUFFLE, "  - `Rewrite it`: R2's", "  - `Redo it`: R2's"), CONSTS, ['s8'], 'reshuffle ruling')
   only(swap(FILES, ADR61, '*(Amended by ADR 0090, 2026-12-16, p71-5:', '*(See ADR 0090:'), CONSTS, ['s8'], 'adr61')
   only(swap(FILES, CONTEXT, "(the orient leaves that rollout's stops to it)", '(orient has no sign-off step)'), CONSTS, ['s8'], 'context')
@@ -295,6 +307,17 @@ test('each control fails with exactly its rule', () => {
   only(FILES, { ...CONSTS, cards: { ...CONSTS.cards, 'merge-setting': [...CONSTS.cards['merge-setting'], ['Release it', 'release']] } },
     ['s9'], 'new land')
   only(o("`steer`: it rides § 6's steer.", '`steer`: it is reported.'), CONSTS, ['s9'], 'steer')
+})
+
+test('each claimed-act control (p72-1) fails with exactly its rule', () => {
+  const o = (from, to) => swap(FILES, ORIENT, from, to)
+  only(o("runs schedule § Serial path S3.7's check, as S3.7 words it,", 'runs its own check,'), CONSTS, ['s10'], 'S3.7 check')
+  only(o("The pair and fresh-shell line read the entry's `folder`", "The pair and fresh-shell line read this session's folder"),
+    CONSTS, ['s10'], 'folder')
+  only(o('a signed-out entry stops the land and nothing is written', 'a signed-out entry is reported and the land runs'),
+    CONSTS, ['s10'], 'miss stops')
+  only(o("The check never reads the Stage's other Logins", "The check reads each of the Stage's Logins"), CONSTS, ['s10'],
+    'other Logins')
 })
 
 test('each hands-on step control (p67-2) fails with exactly its rule', () => {

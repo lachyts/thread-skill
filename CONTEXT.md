@@ -1908,7 +1908,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   credential, a **Changed-for-you row**, a spend, a hands-on step, or a
   gate whose act a rollback cannot undo: a payment, a sign-in, stored user
   data), else `system`, a stop a Stops pass may clear, or a freed row
-  (below); the list counts both (`his`, `clearing`, which add up to
+  (below). A Felt check that is no **Carried fix**'s, a chain's sign-in
+  set-aside its Launch declares, and a gate his signed words or a read-only
+  key read already answer read `system` with a `route` while that route is
+  untried (p72-1, ADR 0090 § p72-1); an all-done chain whose Complete never
+  ran (`unclosed`) is his. The list counts both (`his`, `clearing`, which add up to
   `count`). A freed row is a left-out row whose hands-on step his Done has
   cleared (p67-2, ADR 0034): it is `system` and counted in `clearing`, never
   in the Stops pass's `stops[]`. It waits for its project's next default or
@@ -1936,7 +1940,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   put (rerouted), it waits on other work (a named wait), a ruling of his
   already answers it (a gate signed or a question answered, the ruling
   quoted with where it is written), it is obsolete (parked), else it is
-  marked his with a proposal. It never signs a gate a rollback cannot undo,
+  marked his with a proposal. A routed stop (p72-1) first takes its route:
+  a sign-in set-aside is handed back once for a session signed in to take,
+  and taken back after 20 hours unclaimed; a gate is signed on his own
+  same-worded signature or a read-only ruling; a Felt check a `gh` or `git`
+  read settles is checked, and any other is his. It never signs a gate a rollback cannot undo,
   never acts on a held stop (a paused rollout, an open Leg, a lead
   working), asks nothing and notifies nobody. The Stage starts it once a
   day. _Avoid_: auto-clear, triage pass.
@@ -1945,7 +1953,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   one pair of lines per act, a `began` before the act's first note write and
   a closing line after, with what was done, why, the ruling quoted where one
   was applied, and how to undo it (`undo`: a command repair runs on his
-  word, or a `none:` sentence). `unfinished-rollout.py cleared --since`
+  word, or a `none:` sentence). The routes' acts (p72-1) are
+  `handed-back`, `taken-back` and `checked`, beside `signed`.
+  `unfinished-rollout.py cleared --since`
   prints the closing lines in its window, for the orient and the Stage. A
   project's orient opens its report with that project's lines since its
   last default orient (`stops-seen`'s stamp, else seven days), undone ones
@@ -2205,7 +2215,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   only a later passed one moves it. A check that fails files a fix of the
   landed task (`fixes:`), as an Escape is counted, marked an **Unreachable
   surface** at filing (the same surface), so it takes a doubled review and a
-  Felt check of its own. _Avoid_: sign-off (that is a gate), QA.
+  Felt check of its own. An open check on a task that is no Carried fix is
+  first the **Stops pass**'s (p72-1): an agent checks it when a read-only
+  `gh` or `git` read settles it, recorded `checked` with what it saw, and
+  any other is marked his. _Avoid_: sign-off (that is a gate), QA.
 
 ## Run record and tuning
 

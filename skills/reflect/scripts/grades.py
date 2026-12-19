@@ -54,7 +54,8 @@ distinct records (each <slug>.jsonl's slug) whose lines name T in the span, plus
 `link`: the rollouts a Watch on the episode's trace names (reflect.py `watch` takes a rollout an in-window episode
 lists, read in the span or not). An undispatched episode lists none.
 
-Acts. score.py's human_act over T's lines in the span, from every record (answer, signOff, retry, raceDecided), and each
+Acts. score.py's human_act over T's lines in the span, from every record (answer, signOff, retry, raceDecided; a Stops
+pass's hand-back is none, p72-1), and each
 merge hold Score.pair pairs for T that opens in the span (mergeHold): ADR 0037's acts. A signOff in an episode whose
 grade line named `gates` is foreseen Review load, whenever it was signed: tallied in byKind and foreseenSignOffs, and
 never counted toward the bounce. Not counted, tallied in notCounted as score.py tallies them: `gate-signed` standing
