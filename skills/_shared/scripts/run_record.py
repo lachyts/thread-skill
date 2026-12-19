@@ -56,8 +56,9 @@ ledger kind (cleared, p71-4) to cleared.jsonl. All eight names are RESERVED: ref
 cleared.jsonl is *Cleared for you* (p71-4, ADR 0090 § p71-4; CONTEXT.md **Cleared for you**): one pair of `cleared` lines
 per act of a Stops pass, a `began` line written before the act's first note write (its `of` the act it opens, with every
 field its closing line carries but `did` and `undo`) and the closing line once the act is done. Its one writer is
-skills/execute/scripts/reconcile-rollout.py's _stops_emit, called only by _stops_act and _stops_finish
-(`stops-record`, `sign-ruling` and leg.py's `wait-on`, which loads reconcile-rollout.py). The file is one per Mac and
+skills/execute/scripts/reconcile-rollout.py's _stops_emit, called by _stops_act, _stops_finish and, through _stops_pair,
+_approve_standing's read-key signing (p72-3) (`stops-record`, `sign-ruling`, leg.py's `wait-on`, which loads
+reconcile-rollout.py, and `approve-gates --standing`). The file is one per Mac and
 names no rollout, so no rollout's score or ledger reads it as a record. read_cleared(since, until, began) is its one
 reader helper: unfinished-rollout.py `stops` and `cleared`, the recording verbs and score.py's human_act read through it.
 A (key, home) pair names one stop on one note: its newest line decides (a `began` with no closing line after it is an
@@ -538,7 +539,10 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      overturn marks his), stage? (run | integration | leg: where a signed gate's task went, leg a
                      Leg's own signature of a settled publish, p72-2), handedAt? (the
                      instant a pass hand-back's --begin stamps and hand-back --now takes, p72-1), reading? (a handed-back
-                     row's reading at --finish), route? (the stop's route: sign-in | precedent | read-only | felt), saw?
+                     row's reading at --finish), route? (the stop's route: sign-in | precedent | read-only | felt, or
+                     read-key: the standing approval's signing of a declared read key, p72-3), gatesLeft? (an int >= 1:
+                     a read-key signing's, how many of its task's gates it left pending, so its did says the task
+                     stays gate-pending), saw?
                      (a checked line's reading), precedent? (the task a precedent signature names), settled? (a
                      settled publish's changes, p72-2: 1 to CLEARED_SETTLED_MAX objects of exactly change, at most
                      CLEARED_CHANGE_MAX characters, task, section and date), oldValue? (its way back: each change's
@@ -2383,6 +2387,7 @@ KINDS = {
                  "handedAt": _short(CLEARED_SLUG_MAX), "reading": _short(CLEARED_SOURCE_MAX),
                  "route": _short(CLEARED_SOURCE_MAX), "saw": _short(CLEARED_TEXT_MAX),
                  "precedent": _short(CLEARED_SLUG_MAX),
+                 "gatesLeft": _int(1),   # p72-3: a read-key signing's gates left pending
                  # p72-2: a settled publish's changes, its way back, and the compact form's marker
                  "settled": _cleared_settled, "oldValue": _short(CLEARED_OLD_MAX), "compact": _true}),
     # p55-3 (ADR 0085 d8): reconcile-rollout.py `lead-error` and its reconcile; the cross-field rule in _check_fields.

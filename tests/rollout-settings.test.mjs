@@ -51,8 +51,9 @@ const TABLES_LINE = 'rollouts.toml holds only a top-level schema and [defaults],
 // The JSON's top-level keys: the repo's Inert paths (p29-3, ADR 0045) and its test-credential class (ADR 0063) follow the
 // two tables, then the schema pair and the ignored keys (ADR 0043, p29-1), then the retired tables (ADR 0075 d2).
 // The machine's declared test Logins (p37-4) follow the class, outside settings too, and the repo's Unreachable surface
-// (p52-1, ADR 0081 d1) follows the Weight. The repo's metered keys (p56-6) sit between the class and the test Logins.
-const OUT_KEYS = ['path', 'file', 'repo', 'settings', 'guardrails', 'inert_paths', 'test_credentials', 'metered_keys', 'test_logins', 'weight', 'unreachable_paths', 'fable_ceiling', 'schema', 'ignored', 'retired']
+// (p52-1, ADR 0081 d1) follows the Weight. The repo's metered keys (p56-6) sit between the class and the test Logins,
+// and the read keys (p72-3) follow the test Logins.
+const OUT_KEYS = ['path', 'file', 'repo', 'settings', 'guardrails', 'inert_paths', 'test_credentials', 'metered_keys', 'test_logins', 'read_keys', 'weight', 'unreachable_paths', 'fable_ceiling', 'schema', 'ignored', 'retired']
 const NO_INERT = { value: [], source: 'built-in' }
 const NO_CREDS = { value: null, source: 'built-in' }
 const NO_METERED = { value: null, source: 'built-in' }
@@ -331,7 +332,7 @@ const REFUSALS = [
     /\[defaults\]: unknown key "paralel_ceiling"/],
   ['an unknown key in a repo table', ['[repo."o/r"]', 'max_rounds = 3'], 2, /\[repo\."o\/r"\]: unknown key "max_rounds"/],
   ['an unknown key names all eight rollout keys', ['[defaults]', 'auto_retry = 1'], 2,
-    /unknown key "auto_retry" \(a rollout table holds parallel_ceiling, max_review_rounds, max_iterations, max_plan_rounds, auto_retries, spend_approval_usd, verify_slots, capacity_max, overtime_runs, inert_paths, test_credentials, weight_mem_gb, weight_cores, unreachable_paths, metered_keys, test_logins, fable_ceiling_master_review, fable_ceiling_builder, fable_ceiling_investigator, fable_ceiling_lead\)/],
+    /unknown key "auto_retry" \(a rollout table holds parallel_ceiling, max_review_rounds, max_iterations, max_plan_rounds, auto_retries, spend_approval_usd, verify_slots, capacity_max, overtime_runs, inert_paths, test_credentials, weight_mem_gb, weight_cores, unreachable_paths, metered_keys, test_logins, fable_ceiling_master_review, fable_ceiling_builder, fable_ceiling_investigator, fable_ceiling_lead, read_keys\)/],
   ['verify_slots = 0', ['[defaults]', 'verify_slots = 0'], 2, /\[defaults\] verify_slots must be an integer >= 1, got 0/],
   ['verify_slots = true', ['[defaults]', 'verify_slots = true'], 2, /verify_slots must be an integer >= 1, got a boolean/],
   ['verify_slots = 1.5', ['[defaults]', 'verify_slots = 1.5'], 2, /verify_slots must be an integer >= 1, got a float/],
@@ -673,14 +674,14 @@ test('K2 an absent schema reads as 1, and an unknown key is refused as ever', (t
   const home = tmpHome(t)
   writeSettings(home, ['[defaults]', 'parallel_ceiling = 2'])
   const out = resolves(home)
-  assert.deepEqual(out.schema, { file: 1, engine: 10 })
+  assert.deepEqual(out.schema, { file: 1, engine: 11 })
   assert.deepEqual(out.ignored, [])
   writeSettings(home, ['[defaults]', 'foo_bar = 2'])
   refused(home, { line: 2, reason: /\[defaults\]: unknown key "foo_bar" \(a rollout table holds/ })
   writeSettings(home, ['schema = 1', '[defaults]', 'foo_bar = 2'])
   refused(home, { line: 3, reason: /\[defaults\]: unknown key "foo_bar"/ })
   const none = resolves(tmpHome(t))
-  assert.deepEqual([none.file, none.schema, none.ignored], [false, { file: 1, engine: 10 }, []], 'no file: schema 1')
+  assert.deepEqual([none.file, none.schema, none.ignored], [false, { file: 1, engine: 11 }, []], 'no file: schema 1')
 })
 
 test('K3 a schema that is not an integer >= 1 is refused, a boolean included', (t) => {
@@ -691,41 +692,41 @@ test('K3 a schema that is not an integer >= 1 is refused, a boolean included', (
   }
 })
 
-// p46-10 raised SCHEMA to 10, so the newer file in K4-K6 and K9 says schema = 11.
+// p72-3 raised SCHEMA to 11, so the newer file in K4-K6 and K9 says schema = 12.
 test('K4 under a schema above SCHEMA an unknown key is ignored and listed, at every scope', (t) => {
   const home = tmpHome(t)
-  writeSettings(home, ['schema = 11', '', '[defaults]', 'merge_train = 3', 'parallel_ceiling = 3', '', '[guardrails]',
+  writeSettings(home, ['schema = 12', '', '[defaults]', 'merge_train = 3', 'parallel_ceiling = 3', '', '[guardrails]',
     'away_hours = 2', '', '[notify]', 'chorus_topic = "x"', '', '[away]', 'cap = 1', '', '[repo."o/r"]', 'merge_train = 1'])
   // [notify] is retired (ADR 0075 d2): skipped whole, so its unknown key is never read, nor listed as ignored.
   const out = tolerated(home)
   assert.deepEqual(out.ignored, ['away', 'defaults.merge_train', 'guardrails.away_hours', 'repo."o/r".merge_train'])
-  assert.deepEqual(out.schema, { file: 11, engine: 10 })
+  assert.deepEqual(out.schema, { file: 12, engine: 11 })
   expectValues(out, { parallel_ceiling: 3 }, { parallel_ceiling: 'file:defaults' })
 })
 
 test('K5 a near-miss by case or _/- is refused even under a newer schema', (t) => {
   for (const [table, key] of [['defaults', 'Parallel_Ceiling'], ['defaults', 'parallel-ceiling'], ['guardrails', 'quotastalls']]) {
     const home = tmpHome(t)
-    writeSettings(home, ['schema = 11', `[${table}]`, `${key} = 1`])
+    writeSettings(home, ['schema = 12', `[${table}]`, `${key} = 1`])
     refused(home, { line: 3, reason: new RegExp(`unknown key "${escapeRe(key)}".*a near-miss of`) })
   }
   const home = tmpHome(t)
-  writeSettings(home, ['schema = 11', '[Defaults]', 'parallel_ceiling = 1'])
+  writeSettings(home, ['schema = 12', '[Defaults]', 'parallel_ceiling = 1'])
   refused(home, { line: 2, reason: /unknown top-level key "Defaults".*a near-miss of "defaults"/ })
   // The retired [notify] stays a known top-level key, so its near-miss is still a typo under a newer schema.
   const home2 = tmpHome(t)
-  writeSettings(home2, ['schema = 11', '[notfy]', 'ntfy_topic = "x"'])
+  writeSettings(home2, ['schema = 12', '[notfy]', 'ntfy_topic = "x"'])
   refused(home2, { line: 2, reason: /unknown top-level key "notfy".*a near-miss of "notify"/ })
 })
 
 test('K6 a near-miss within OSA distance 2 is refused; a key three edits away is ignored', (t) => {
   for (const key of ['paralel_ceiling', 'parallel_cieling', 'max_iteratoins', 'max_review_round', 'verify_slot', 'inert_path', 'test_credential', 'weight_core']) {
     const home = tmpHome(t)
-    writeSettings(home, ['schema = 11', '[defaults]', `${key} = 1`])
+    writeSettings(home, ['schema = 12', '[defaults]', `${key} = 1`])
     refused(home, { line: 3, reason: new RegExp(`unknown key "${key}".*a near-miss of`) })
   }
   const home = tmpHome(t)
-  writeSettings(home, ['schema = 11', '[defaults]', 'max_iter = 1'])
+  writeSettings(home, ['schema = 12', '[defaults]', 'max_iter = 1'])
   assert.deepEqual(resolves(home).ignored, ['defaults.max_iter'])
 })
 
@@ -761,12 +762,12 @@ print(json.dumps(bad))`, SCRIPT], { encoding: 'utf8', env: { ...process.env, PYT
 
 test('K9 the JSON carries schema {file, engine} and ignored, in process too', (t) => {
   const home = tmpHome(t)
-  writeSettings(home, ['schema = 11', '[defaults]', 'later_key = 1'])
+  writeSettings(home, ['schema = 12', '[defaults]', 'later_key = 1'])
   const out = resolves(home)
   assert.deepEqual(Object.keys(out), OUT_KEYS)
-  assert.deepEqual([out.schema, out.ignored], [{ file: 11, engine: 10 }, ['defaults.later_key']])
+  assert.deepEqual([out.schema, out.ignored], [{ file: 12, engine: 11 }, ['defaults.later_key']])
   const inp = resolvedInProcess(home)
-  assert.deepEqual([inp.schema, inp.ignored], [{ file: 11, engine: 10 }, ['defaults.later_key']])
+  assert.deepEqual([inp.schema, inp.ignored], [{ file: 12, engine: 11 }, ['defaults.later_key']])
 })
 
 // K10's failure message is the add-a-key recipe (rollout-settings.py's header), the writer rule included.
@@ -808,7 +809,7 @@ test('K11 inert_paths in a repo table resolves as file:repo, outside settings; a
   assert.deepEqual(Object.keys(out), OUT_KEYS)
   assert.deepEqual(out.inert_paths, { value: ['THREAD.md', 'docs/handoffs/**'], source: 'file:repo' })
   assert.deepEqual(Object.keys(out.settings), SETTING_KEYS, 'inert_paths is never a settings key')
-  assert.deepEqual(out.schema, { file: 2, engine: 10 })
+  assert.deepEqual(out.schema, { file: 2, engine: 11 })
   assert.deepEqual(resolvedInProcess(home, gitRepo(home, 'r2', 'https://github.com/o/r')).inert_paths.value, ['THREAD.md', 'docs/handoffs/**'])
   assert.deepEqual(resolves(home, ['--repo', gitRepo(home, 'other', 'https://github.com/o/other')]).inert_paths, NO_INERT)
   assert.deepEqual(resolves(home).inert_paths, NO_INERT, 'no --repo: built-in []')
@@ -916,7 +917,7 @@ test('K13 the one-line class resolves as file:repo, in file order, outside setti
   assert.deepEqual(Object.keys(out), OUT_KEYS)
   assert.deepEqual(out.test_credentials, { value: CRED_VALUE, source: 'file:repo' })
   assert.deepEqual(Object.keys(out.settings), SETTING_KEYS, 'test_credentials is never a settings key')
-  assert.deepEqual(out.schema, { file: 3, engine: 10 })
+  assert.deepEqual(out.schema, { file: 3, engine: 11 })
   assert.deepEqual(resolvedInProcess(home, gitRepo(home, 'r2', 'https://github.com/o/r')).test_credentials.value, CRED_VALUE)
   assert.deepEqual(resolves(home, ['--repo', gitRepo(home, 'other', 'https://github.com/o/other')]).test_credentials, NO_CREDS)
   assert.deepEqual(resolves(home).test_credentials, NO_CREDS, 'no --repo: no class')
@@ -1026,7 +1027,7 @@ test('K15 test_logins under [defaults] resolves as file:defaults, outside settin
   assert.deepEqual(Object.keys(out), OUT_KEYS)
   assert.deepEqual(out.test_logins, { value: ['dummy', 'Probe-2'], source: 'file:defaults' })
   assert.deepEqual(Object.keys(out.settings), SETTING_KEYS, 'test_logins is never a settings key')
-  assert.deepEqual(out.schema, { file: 5, engine: 10 })
+  assert.deepEqual(out.schema, { file: 5, engine: 11 })
   assert.deepEqual(resolves(home, ['--repo', gitRepo(home, 'r', 'https://github.com/o/r')]).test_logins.value, ['dummy', 'Probe-2'], 'machine-wide: a repo resolves it too')
   assert.deepEqual(resolvedInProcess(home).test_logins.value, ['dummy', 'Probe-2'])
   writeSettings(home, ['schema = 5', '[defaults]', 'parallel_ceiling = 3'])
@@ -1093,7 +1094,7 @@ test('K17 weight resolves from a repo table as file:repo, outside settings; anot
   assert.deepEqual(Object.keys(out), OUT_KEYS)
   assert.deepEqual(out.weight, { mem_gb: { value: 8, source: 'file:repo' }, cores: { value: 4, source: 'file:repo' } })
   assert.deepEqual(Object.keys(out.settings), SETTING_KEYS, 'the weight keys are never settings keys')
-  assert.deepEqual(out.schema, { file: 6, engine: 10 })
+  assert.deepEqual(out.schema, { file: 6, engine: 11 })
   assert.deepEqual(resolvedInProcess(home, gitRepo(home, 'r2', 'https://github.com/o/r')).weight, out.weight, 'in process too')
   assert.deepEqual(resolves(home, ['--repo', gitRepo(home, 'other', 'https://github.com/o/other')]).weight, BUILT_IN_WEIGHT)
   assert.deepEqual(resolves(home).weight, BUILT_IN_WEIGHT, 'no --repo: the built-in')
@@ -1152,7 +1153,7 @@ test('K19 unreachable_paths resolves from a repo table as file:repo, outside set
   assert.deepEqual(out.unreachable_paths, { value: ['skills/codex/**', 'Apps/**/*.swift'], source: 'file:repo' })
   assert.deepEqual(out.inert_paths, { value: ['THREAD.md'], source: 'file:repo' }, 'the two lists stay apart')
   assert.deepEqual(Object.keys(out.settings), SETTING_KEYS, 'unreachable_paths is never a settings key')
-  assert.deepEqual(out.schema, { file: 7, engine: 10 })
+  assert.deepEqual(out.schema, { file: 7, engine: 11 })
   assert.deepEqual(resolvedInProcess(home, gitRepo(home, 'r2', 'https://github.com/o/r')).unreachable_paths, out.unreachable_paths, 'in process too')
   assert.deepEqual(resolves(home, ['--repo', gitRepo(home, 'other', 'https://github.com/o/other')]).unreachable_paths, NO_UNREACHABLE)
   assert.deepEqual(resolves(home).unreachable_paths, NO_UNREACHABLE, 'no --repo: built-in []')
@@ -1226,7 +1227,7 @@ test('K21 metered_keys resolves from a repo table as file:repo, outside settings
   assert.deepEqual(Object.keys(out), OUT_KEYS)
   assert.deepEqual(out.metered_keys, { value: METERED_VALUE, source: 'file:repo' })
   assert.deepEqual(Object.keys(out.settings), SETTING_KEYS, 'metered_keys is never a settings key')
-  assert.deepEqual(out.schema, { file: 9, engine: 10 })
+  assert.deepEqual(out.schema, { file: 9, engine: 11 })
   assert.deepEqual(resolvedInProcess(home, gitRepo(home, 'r2', 'https://github.com/o/r')).metered_keys, out.metered_keys, 'in process too')
   assert.deepEqual(resolves(home, ['--repo', gitRepo(home, 'other', 'https://github.com/o/other')]).metered_keys, NO_METERED)
   assert.deepEqual(resolves(home).metered_keys, NO_METERED, 'no --repo: none')
@@ -1306,7 +1307,7 @@ test('K22 fable_ceiling_<role> resolves from [defaults] as file:defaults, outsid
   assert.deepEqual(Object.keys(out.fable_ceiling), CEILING_ROLES)
   assert.deepEqual(out.fable_ceiling, { ...NO_CEILING, builder: { value: 60, source: 'file:defaults' }, lead: { value: 0, source: 'file:defaults' } })
   assert.ok(!Object.keys(out.settings).some((k) => k.startsWith('fable')), 'never in settings')
-  assert.deepEqual(out.schema, { file: 10, engine: 10 })
+  assert.deepEqual(out.schema, { file: 10, engine: 11 })
 })
 
 test('K22 refused: a value that is no integer from 0 to 100, a repo table, and a schema-9 file', (t) => {
@@ -1357,4 +1358,77 @@ print(json.dumps([m.fable_ceilings(part, seed), m.fable_ceilings({}, {"source": 
   assert.deepEqual(none, {})
   assert.deepEqual(roles, share)
   assert.deepEqual(keys.map((k) => k.replace('fable_ceiling_', '').replace('_', '-')), roles)
+})
+
+// ---- K23: read_keys, the first schema-11 key (p72-3, ADR 0063's 2026-12-20 amendment) --------------------------------
+// The declared read keys: ONE line in [defaults] or a [repo."o/r"] table, each key with the service its read gate names,
+// resolved as its own top-level field (never in `settings`): a repo's line replaces [defaults]' whole, built-in null. A
+// key is in one class, the [defaults] line's across every repo too.
+const RK_ONE = '{ name = "POSTHOG_PERSONAL_API_KEY", service = "PostHog" }'
+const readLine = (keys, file = '~/.config/posthog/env') => `read_keys = { file = "${file}", keys = [${keys}] }`
+const RK_VALUE = { file: '~/.config/posthog/env', keys: [{ name: 'POSTHOG_PERSONAL_API_KEY', service: 'PostHog' }] }
+const NO_READ = { value: null, source: 'built-in' }
+
+test('K23 read_keys resolves from [defaults] (file:defaults), a repo line replaces it whole (file:repo), none is built-in null', (t) => {
+  const home = tmpHome(t)
+  writeSettings(home, ['schema = 11', '', '[defaults]', `${readLine(RK_ONE)}   # his ruling of 18 Dec`, '', '[repo."o/r"]',
+    readLine('{ name = "OTHER_READ_KEY", service = "Stripe" }', '/x/env')])
+  const out = resolves(home)
+  assert.deepEqual(Object.keys(out), OUT_KEYS)
+  assert.deepEqual(out.read_keys, { value: RK_VALUE, source: 'file:defaults' }, 'no --repo: [defaults]')
+  assert.deepEqual(Object.keys(out.settings), SETTING_KEYS, 'read_keys is never a settings key')
+  assert.deepEqual(out.schema, { file: 11, engine: 11 })
+  const repo = gitRepo(home, 'r', 'https://github.com/o/r')
+  assert.deepEqual(resolves(home, ['--repo', repo]).read_keys,
+    { value: { file: '/x/env', keys: [{ name: 'OTHER_READ_KEY', service: 'Stripe' }] }, source: 'file:repo' },
+    'the repo line replaces [defaults] whole: its key alone')
+  assert.deepEqual(resolvedInProcess(home, gitRepo(home, 'other', 'https://github.com/o/other')).read_keys, out.read_keys,
+    'another repo reads [defaults], in process too')
+  writeSettings(home, ['schema = 11', '[defaults]', 'parallel_ceiling = 3'])
+  assert.deepEqual(resolves(home).read_keys, NO_READ, 'none: built-in null')
+})
+
+test('K23 refused: a schema-10 file, any form but one line, each read_keys_problem rule, and a key in two classes', (t) => {
+  const dflt = (line) => ['schema = 11', '[defaults]', line]
+  const rows = [
+    [['schema = 10', '[defaults]', readLine(RK_ONE)], 3,
+      /rollout\.read_keys is a schema-11 key but the file says schema = 10: raise the file's top-level `schema` line to 11 in the same edit/],
+    [['schema = 11', '[defaults]', 'read_keys = { file = "/x", keys = [', `${RK_ONE}] }`], 3,
+      /\[defaults\] read_keys must be one line in that table: read_keys = \{ file = "…", keys = \[ \{ name = "…", service = "…" \}, … \] \}/],
+    [['schema = 11', '[defaults.read_keys]', 'file = "/x"', `keys = [${RK_ONE}]`], 2, /\[defaults\] read_keys must be one line in that table/],
+    [['schema = 11', `defaults.read_keys = { file = "/x", keys = [${RK_ONE}] }`], 2, /\[defaults\] read_keys must be one line in that table/],
+    [['schema = 11', '[repo."o/r"]', 'parallel_ceiling = 3', `read_keys.file = "/x"`], 4, /\[repo\."o\/r"\] read_keys must be one line in that table/],
+    [dflt('read_keys = "/x"'), 3, /read_keys: must be an inline table \{ file = "…", keys = \[ … \] \}, got a string/],
+    [dflt(readLine('{ name = "posthog_key", service = "PostHog" }')), 3, /keys entry 1: name must be an upper-snake env name/],
+    [dflt(readLine('{ name = "POSTHOG_PERSONAL_API_KEY" }')), 3, /read_keys: keys entry 1 has no service/],
+    [dflt(readLine(`${RK_ONE}, ${RK_ONE}`)), 3, /read_keys: keys entry 2: its name is listed twice/],
+    [['schema = 11', '[repo."o/r"]', 'metered_keys = { file = "/y", keys = [{ name = "POSTHOG_PERSONAL_API_KEY", service = "PostHog" }] }', readLine(RK_ONE)], 4,
+      /\[repo\."o\/r"\] read_keys: POSTHOG_PERSONAL_API_KEY is also in metered_keys \(a key is in one class\)/],
+    [['schema = 11', '[repo."o/r"]', 'test_credentials = { file = "/y", keys = [{ name = "POSTHOG_PERSONAL_API_KEY", prefix = "phx_test_" }] }', readLine(RK_ONE)], 4,
+      /\[repo\."o\/r"\] read_keys: POSTHOG_PERSONAL_API_KEY is also in test_credentials \(a key is in one class\)/],
+    [['schema = 11', '[defaults]', readLine(RK_ONE), '[repo."o/r"]', 'metered_keys = { file = "/y", keys = [{ name = "POSTHOG_PERSONAL_API_KEY", service = "PostHog" }] }'], 3,
+      /\[defaults\] read_keys: POSTHOG_PERSONAL_API_KEY is also in \[repo\."o\/r"\] metered_keys \(a key is in one class\)/],
+    [['schema = 11', '[defaults]', readLine(RK_ONE), '[repo."o/r"]', 'test_credentials = { file = "/y", keys = [{ name = "POSTHOG_PERSONAL_API_KEY", prefix = "phx_test_" }] }'], 3,
+      /\[defaults\] read_keys: POSTHOG_PERSONAL_API_KEY is also in \[repo\."o\/r"\] test_credentials \(a key is in one class\)/],
+  ]
+  for (const [lines, line, reason] of rows) {
+    const home = tmpHome(t)
+    writeSettings(home, lines)
+    refused(home, { line, reason })
+  }
+  const home = tmpHome(t)
+  writeSettings(home, dflt(readLine('{ name = "POSTHOG_PROD_READ_KEY", service = "PostHog" }')))
+  assert.equal(resolves(home).read_keys.value.keys[0].name, 'POSTHOG_PROD_READ_KEY', 'a PROD segment is valid: a read of production data is the point')
+})
+
+test('K23 an older reader (schema 10, patched) ignores defaults.read_keys under a schema-11 file and resolves the rest', (t) => {
+  const home = tmpHome(t)
+  writeSettings(home, ['schema = 11', '', '[defaults]', 'max_iterations = 2', readLine(RK_ONE)])
+  const older = 'm.SCHEMA = 10; del m.KEY_SCHEMA[("rollout", "read_keys")]; m.ANY_TABLE = ()'
+  const r = inProcess(home, older)
+  assert.equal(r.status, 0, r.err)
+  assert.deepEqual(r.out.ignored, ['defaults.read_keys'])
+  assert.deepEqual([r.out.schema, r.out.read_keys, r.out.settings.max_iterations.value], [{ file: 11, engine: 10 }, NO_READ, 2],
+    'that rollout asks the read gate, as before')
+  assert.deepEqual(resolves(home).ignored, [], 'control: the schema-11 reader knows the key')
 })

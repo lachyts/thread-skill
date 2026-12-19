@@ -1057,6 +1057,39 @@ test('KT3 (c) the sub-table form is refused with its remedy, nothing written', (
   assert.ok(!fs.existsSync(tuningsPath(home)), 'no tunings.jsonl')
 })
 
+// p72-3: the same for read_keys (schema 11), ONE line in [defaults] or a repo table: a pick beside both keeps them
+// byte-identical, and an edit that rewrites either is refused with nothing written.
+const KT3_READ = (file) => `read_keys = { file = "${file}", keys = [{ name = "POSTHOG_PERSONAL_API_KEY", service = "PostHog" }] }  # his ruling`
+const KT3_READ_CONFIG = `schema = 11\n\n[defaults]\nmax_iterations = 3\n${KT3_READ('/d/env')}\n\n[repo."o/r"]\nmax_iterations = 3\n${KT3_READ('/r/env')}\n`
+
+test('KT3 (d) a pick beside a one-line read_keys in [defaults] and in a repo table keeps both byte-identical', (t) => {
+  const home = tmpHome(t)
+  const repo = gitRepo(home)
+  writeToml(home, KT3_READ_CONFIG)
+  const scores = writeScores(home, { proposals: [P('p1', 'parallel_ceiling', 4, 5)] })
+  const r = tune(home, ['--scores', scores, '--pick', 'p1', '--repo', repo])
+  assert.equal(r.status, 0, r.stderr)
+  assert.equal(fs.readFileSync(tomlPath(home), 'utf8'), `${KT3_READ_CONFIG}parallel_ceiling = 5\n`)
+  assert.deepEqual(resolved(home, repo).read_keys.value.file, '/r/env')
+})
+
+test('KT3 (e) control: an edit that rewrites [defaults]\' or a repo\'s read_keys is refused, nothing written', (t) => {
+  for (const [from, to, why] of [['/d/env', '/e/env', '[defaults] read_keys'], ['/r/env', '/s/env', "a repo's read_keys"]]) {
+    const home = tmpHome(t)
+    const repo = gitRepo(home)
+    writeToml(home, KT3_READ_CONFIG)
+    const scores = writeScores(home, { proposals: [P('p1', 'parallel_ceiling', 4, 5)] })
+    const harness = ['import importlib.util, sys', 'spec = importlib.util.spec_from_file_location("tune", sys.argv[1])',
+      'tune = importlib.util.module_from_spec(spec); spec.loader.exec_module(tune)', 'edit = tune.edit_text',
+      `tune.edit_text = lambda *a: edit(*a).replace(${JSON.stringify(from)}, ${JSON.stringify(to)})`, 'sys.exit(tune.main(sys.argv[2:]))'].join('\n')
+    const r = spawnSync('python3', ['-B', '-c', harness, TUNE, '--scores', scores, '--pick', 'p1', '--repo', repo], { encoding: 'utf8', cwd: home, env: env(home) })
+    assert.equal(r.status, 2, r.stderr)
+    assert.equal(r.stderr, `tune: the edit changes ${why}: nothing written\n`)
+    assert.equal(fs.readFileSync(tomlPath(home), 'utf8'), KT3_READ_CONFIG, 'the config is byte-identical')
+    assert.ok(!fs.existsSync(tuningsPath(home)), 'no tunings.jsonl')
+  }
+})
+
 // ---- KT4: a Tuning never touches the declared test Logins (p37-4) ---------------------------------------------------------
 // test_logins (schema 5) is declared on his ruling only, never a Tuning, one line under [defaults]: an edit of another key keeps that line
 // byte-identical, and an edit whose resolved test_logins differs from before is refused with nothing written (the control

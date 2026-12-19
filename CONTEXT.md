@@ -1798,8 +1798,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   in `## Approved gates` with `(approved <date> under the standing approval:
   total exposure …)`, the task's ceiling, never a target; irreversible gates
   never pass under it (ADR 0034), and a credential gate only as a declared
-  Test credential (ADR 0063), Test Login (p37-4) or Metered key (p56-6), nor
-  does any gate on a plan the plan judge bounced (ADR 0038).
+  Test credential (ADR 0063), Test Login (p37-4), Metered key (p56-6) or
+  Read key (p72-3), nor does any gate on a plan the plan judge bounced (ADR 0038).
   _Avoid_: spend envelope, auto-approve limit.
 - **Test credential** — a test-mode, staging or sandbox key a repo declares in
   its test-credential class: the Rollout settings key `test_credentials`, one
@@ -1841,6 +1841,21 @@ through time, from attention to merged PRs. Terms only — no implementation.
   declaration, or his hand edit). Schedule and orient record such a
   credential, never ask it ahead; a Leg never signs one.
   _Avoid_: paid key, spend key.
+- **Read key** — a key a task uses only to read (a PostHog personal API key
+  for aggregate counts), which Lachy declares in the Rollout settings key
+  `read_keys`: one line in `[defaults]` or a `[repo."owner/name"]` table of
+  `~/.config/thread/rollouts.toml` (schema 11), each key with its service, a
+  key in one class only. A credential Gated input that names one act, a
+  read-only read (it opens with `read` and says read-only; no second act,
+  write, spend or other credential), made with one such key and naming its
+  service, the key present in the declared file, signs under the Standing
+  approval with no stop, on his ruling "Yes, never ask for read-only reads"
+  (p72-3, ADR 0063's 2026-12-20 amendment). It reads no limit: with nothing
+  to price, it signs whatever `spend_approval_usd` is, and each signing is a
+  **Cleared for you** line. It is declared on his ruling only (a Ruled
+  declaration, or his hand edit). Schedule and orient record such a
+  credential, never ask it ahead; a Leg signs only a `[defaults]` one.
+  _Avoid_: analytics key, safe key.
 - **Ruled declaration** — a declaration in the Rollout settings file that
   Lachy has ruled on in his own words, written there by an agent ("Agents make
   any ruled edit", ADR 0063's 2026-11-24 amendment). The agent quotes his
@@ -1954,7 +1969,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   a closing line after, with what was done, why, the ruling quoted where one
   was applied, and how to undo it (`undo`: a command repair runs on his
   word, or a `none:` sentence). The routes' acts (p72-1) are
-  `handed-back`, `taken-back` and `checked`, beside `signed`. A
+  `handed-back`, `taken-back` and `checked`, beside `signed`. The Standing
+  approval writes the one other pair: a `signed` line with route
+  `read-key` for each **Read key** read it signs (p72-3). A
   **Settled publish**'s `signed` line (p72-2) also names each change it
   settled and the record that settled it (`settled`) and the way back
   (`oldValue`); one too long for a line takes its compact form, each change

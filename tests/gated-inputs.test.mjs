@@ -60,6 +60,12 @@
 //   metered_proof and approved_spend_gates; metered_spend's service match in any spelling (never `Cartesian` for
 //   `Cartesia`), one gate for two services named once, and its two whys; the annotation (brackets, the 80-character
 //   cut, stripped like any sign-off); and schedule § 7's metered-key Planner example coupled to the reader.
+// - p72-3 (a read-only read with a declared read key is never a gate, ADR 0063's 2026-12-20 amendment): the read-key
+//   reading's whys in order on the 16 Dec gate and its variants (live and prod pass, a joined read verb passes), with
+//   read_key_names, and read_only_why's one difference without the Mac clause (its whys are the reading's step 2, and
+//   the Mac clause is p72-1's, pinned through the route by tests/stops-routes.test.sh R2); read_key_proof (present,
+//   empty, unreadable, the reading's why) and read_key_annotation (its form, a `)` raising, stripped like any
+//   sign-off); and schedule § 7's read-key Planner example coupled to the reader.
 // - p59-2 (a plan bullet naming no gate kind never pauses a task): names_kind and the engine's GATE_KIND agree on a
 //   pending line with its marker stripped, over a fixed list, and the one place they differ (a leftover marker) is named.
 // - p60-3 (a month set to cross the spend line is asked before the run, ADR 0034's 2026-12-03 amendment): spend_ahead's
@@ -2112,6 +2118,78 @@ test("p56-6 schedule's metered-key Planner example reads its keys (the guidance 
   const [live, other] = py([gate.replace("the probe's", "the live probe's"), gate.replace("the probe's", "the Stripe probe's")]
     .map((g) => mcall('metered_reading', g, MCLS)))
   assert.deepEqual([live.why, other.why], ['deny word: live', 'Stripe is not the declared service of a key it names'])
+})
+
+// ---- p72-3: a read-only read with a declared read key is never a gate (ADR 0063's 2026-12-20 amendment) -----------
+// The 16 Dec gate, verbatim from the task note (thread-skill-p72-3's brief).
+const RK_GATE = 'credential: read PostHog project 79817 with the key already on this Mac (POSTHOG_PERSONAL_API_KEY), read-only, aggregate counts only, for this task'
+const RKCLS = { file: '/x/read.env', keys: [{ name: 'POSTHOG_PERSONAL_API_KEY', service: 'PostHog' }] }
+const NO_READ_KEYS = 'no read keys declared (set read_keys in [defaults] or a [repo."owner/name"] table of ~/.config/thread/rollouts.toml, on his ruling)'
+const POSTHOG = ['POSTHOG_PERSONAL_API_KEY']
+const rkRead = (body) => `credential: read ${body}`
+
+test('p72-3 the read-key reading: the 16 Dec gate signs with a declared key; each refusal names its why, first failure wins; read_only_why differs only by the Mac clause', () => {
+  const cases = [
+    [RK_GATE, RKCLS, ''],
+    [RK_GATE, null, NO_READ_KEYS],
+    [`${RK_GATE} and write the cohort`, RKCLS, 'it names a second act (and write)'],
+    [`${RK_GATE}, then update the dashboard`, RKCLS, 'it names a second act (then update)'],
+    [rkRead('PostHog event counts with POSTHOG_PERSONAL_API_KEY, read-only, last 30 days, for this task'), RKCLS, ''],   // no Mac clause
+    [rkRead('PostHog live event counts and query the prod funnel with POSTHOG_PERSONAL_API_KEY, read-only'), RKCLS, ''],   // live, prod, a read verb joined
+    [rkRead('PostHog counts with OPENAI_API_KEY, read-only'), RKCLS, 'OPENAI_API_KEY is not a declared read key'],
+    [rkRead('Stripe charges with POSTHOG_PERSONAL_API_KEY, read-only'), RKCLS, 'Stripe is not the declared service of POSTHOG_PERSONAL_API_KEY'],
+    [rkRead('the event counts with POSTHOG_PERSONAL_API_KEY, read-only'), RKCLS, 'it does not name PostHog, the declared service of POSTHOG_PERSONAL_API_KEY'],
+    [rkRead('PostHog counts with POSTHOG_PERSONAL_API_KEY or POSTHOG_PROJECT_API_KEY, read-only'), RKCLS, 'it names more than one key'],
+    [rkRead('PostHog counts with the personal API key, read-only'), RKCLS, 'it names no env key'],
+    [rkRead('PostHog counts with POSTHOG_PERSONAL_API_KEY, the password, read-only'), RKCLS, 'deny word: password'],
+    [rkRead('PostHog counts with POSTHOG_PERSONAL_API_KEY, read-only, irreversible'), RKCLS, 'deny word: irreversible'],
+    [rkRead('PostHog counts with POSTHOG_PERSONAL_API_KEY, read-only, US$5'), RKCLS, 'it names a spend'],
+    [rkRead('PostHog counts with a new key, read-only'), RKCLS, 'it names a write (new key)'],
+    ['spend: x — cap US$5 total', RKCLS, 'not a credential gate'],
+  ]
+  const noMac = rkRead('PostHog counts with POSTHOG_PERSONAL_API_KEY, read-only')
+  const got = py([...cases.flatMap(([gate, cls]) => [mcall('read_key_reading', gate, cls), mcall('read_key_names', gate, cls)]),
+    mcall('read_only_why', noMac), mcall('read_only_why', noMac, false)])
+  cases.forEach(([gate, , why], i) => {
+    const names = why ? null : POSTHOG
+    assert.deepEqual([got[2 * i], got[2 * i + 1]], [{ names, why }, names], gate)
+  })
+  assert.deepEqual(got.slice(-2), ['it does not say the key is already on this Mac', null], 'read_only_why: only the Mac clause differs')
+})
+
+test('p72-3 read_key_proof and read_key_annotation: present, missing, unreadable; the form; a `)` raises', (t) => {
+  const d = scratch(t)
+  const f = path.join(d, 'read.env')
+  fs.writeFileSync(f, 'POSTHOG_PERSONAL_API_KEY=phx_FAKE72value\n')
+  const empty = path.join(d, 'empty.env')
+  fs.writeFileSync(empty, 'POSTHOG_PERSONAL_API_KEY=\n')
+  const T = loadEngine(['unapprovedGates'])
+  const [ok, missing, absent, unread, ann, bad] = pyT([mcall('read_key_proof', RK_GATE, { ...RKCLS, file: f }),
+    mcall('read_key_proof', RK_GATE, { ...RKCLS, file: empty }), mcall('read_key_proof', RK_GATE, { ...RKCLS, file: path.join(d, 'none.env') }),
+    mcall('read_key_proof', rkRead('PostHog counts with OPENAI_API_KEY, read-only'), { ...RKCLS, file: f }),
+    mcall('read_key_annotation', '2026-12-20', POSTHOG, f, 'file:defaults'),
+    mcall('read_key_annotation', '2026-12-20', POSTHOG, '/x/(old)', 'file:defaults')])
+  assert.deepEqual(ok, { ok: true, why: '' })
+  assert.deepEqual(missing, { ok: false, why: `POSTHOG_PERSONAL_API_KEY is not set in ${empty}` }, 'an empty value reads as absent')
+  assert.deepEqual(absent, { ok: false, why: `${path.join(d, 'none.env')} is not a regular file` })
+  assert.deepEqual(unread, { ok: false, why: 'OPENAI_API_KEY is not a declared read key' }, "the reading's why when it names no key")
+  assert.ok(!JSON.stringify([ok, missing, absent]).includes('FAKE'), 'no value in any why')
+  assert.equal(ann, `(approved 2026-12-20 under the standing approval: read key POSTHOG_PERSONAL_API_KEY present in ${f}, read-only, from file:defaults)`)
+  assert.match(bad.error, /an annotation part holds a '\)'/, 'a ) in a part raises')
+  assert.deepEqual(pyT([{ op: 'strip', gate: RK_GATE, line: `${RK_GATE} ${ann}` }]), [true], 'GATE_ANNOT_RE strips it')
+  assert.deepEqual([...T.unapprovedGates([RK_GATE], [`${RK_GATE} ${ann}`])], [], 'the engine reads it signed')
+})
+
+test("p72-3 schedule's read-key Planner example reads its key (the guidance is coupled to the reader)", () => {
+  const schedule = fs.readFileSync(path.join(root, 'skills', 'schedule', 'SKILL.md'), 'utf8')
+  const s7 = schedule.slice(schedule.indexOf('### 7. '), schedule.indexOf('### 7.5. '))
+  const line = s7.split('\n').find((l) => l.startsWith('- Planner: word each read-key gate'))
+  assert.ok(line, 'schedule § 7 has the read-key Planner line')
+  const examples = [...line.matchAll(/`(credential: [^`]*<NAME>[^`]*)`/g)].map((m) => m[1])
+  assert.equal(examples.length, 1, 'one backticked example')
+  const gate = examples[0].replace('<service>', 'PostHog').replace('<what>', 'event counts').replace('<NAME>', 'POSTHOG_PERSONAL_API_KEY')
+    .replace('<the scope>', 'aggregate counts only')
+  assert.deepEqual(py([mcall('read_key_reading', gate, RKCLS)]), [{ names: POSTHOG, why: '' }], gate)
 })
 
 // ---- p60-3: a month set to cross the spend line is asked before the run (ADR 0034's 2026-12-03 amendment) ----------

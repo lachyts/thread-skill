@@ -132,7 +132,8 @@ spent or refused.
 - **`read-only`**: a gate-pending task stopped on the run route, every pending gate of which is a `credential:` gate
   that reads as a read-only read with a key already on this Mac and names no second act (a `then`, a `;`, or an `and`
   not followed by a read verb, reads as one). `sign-ruling --task <t> --ruling '<his ruling, verbatim>' --where
-  '~/.agents/knowledge/how-lachy-decides.md' --why '<why>'`.
+  '~/.agents/knowledge/how-lachy-decides.md' --why '<why>'`. A read with a declared read key never reaches the
+  pass: execute's standing approval signs it first and records it in Cleared for you (p72-3).
 - A gate stopped at Integration carries no route (`sign-ruling` refuses both signatures there): the owner rule reads
   it as before, and rule 3 may still sign a gate that is not a credential.
 - **`felt`**: an `open` Felt check on a task that is not a carried fix, settled on its first pass, never held. Read what

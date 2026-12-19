@@ -126,7 +126,7 @@ The write is --pick's (below: one write half for every verb): the key set in `[d
 or inline form refused), the schema raised to 10 with the reader check, and the temp file validated by
 load_tables(): it must read as the file before with exactly each moved `[defaults] fable_ceiling_<role>` at its `to`,
 every other table, key and repo identical (every setting, Weight, Guardrail, inert_paths, test_credentials,
-metered_keys, test_logins and every other ceiling) and `schema` only raised. A void line (a replace failure) keeps
+metered_keys, test_logins, read_keys and every other ceiling) and `schema` only raised. A void line (a replace failure) keeps
 `auto` and `reflection`, never `reverts` or `decisionTask`. On success stdout names the line, then one line per role:
 `applied ceiling <role> <from> → <to>: <CEILING_EFFECT>`.
 
@@ -191,8 +191,8 @@ and Guardrail unchanged, and every
 repo's `inert_paths` (p29-3, ADR 0045: schedule's inert-paths.py `record` and `drop` are its only writers),
 every repo's `test_credentials` (ADR 0063: declared on his ruling only, never a Tuning), every repo's `metered_keys`
 (p56-6: the same rule), the resolved `[defaults] test_logins` (p37-4: the operator's declared test Logins, declared
-on his ruling only, never a Tuning) and the resolved `fable_ceiling` (p46-10: the ceiling verbs alone move it)
-unchanged.
+on his ruling only, never a Tuning), `read_keys` in `[defaults]` and in every repo table (p72-3: the same rule) and the
+resolved `fable_ceiling` (p46-10: the ceiling verbs alone move it) unchanged.
 
 The reader check (rollout-settings.py's header: a writer that raises the schema runs it), only when the edit raises the
 file's `schema`: a capacity_max Tuning raises it to 4, a Weight Tuning to 6, an overtime_runs Tuning to 8 (p39-14) and a
@@ -888,13 +888,24 @@ def edit_text(text, slug, picks, doc):
 
 def _repo_tables(path, key):
     """{repo key (lowered): its `key`} over every repo table of the file at `path` that sets it ({} for no file): a
-    repo-only key no Tuning may touch (inert_paths, test_credentials, metered_keys). The machine-wide `test_logins`
-    (p37-4) is compared on resolve()'s result instead, in _apply."""
+    repo key no Tuning may touch (inert_paths, test_credentials, metered_keys, read_keys). The machine-wide
+    `test_logins` (p37-4) is compared on resolve()'s result instead, in _apply, and `[defaults]`' read_keys (p72-3)
+    through _defaults_value."""
     try:
         tables = RS.load_tables(path)
     except RS.SettingsError as e:
         raise Stop("the edit does not validate (%s): nothing written" % e, 2)
     return {slug: table[key] for slug, table in ((tables or {}).get("repo") or {}).items() if key in table}
+
+
+def _defaults_value(path, key):
+    """`[defaults]`' `key` in the file at `path` (None when unset or no file): a `[defaults]` key no Tuning may touch
+    that resolve() can hide behind a repo's own line (read_keys, p72-3)."""
+    try:
+        tables = RS.load_tables(path)
+    except RS.SettingsError as e:
+        raise Stop("the edit does not validate (%s): nothing written" % e, 2)
+    return ((tables or {}).get("defaults") or {}).get(key)
 
 
 class Created:
@@ -1136,11 +1147,14 @@ def _apply(scores, applied, names, repo, config, before, dry_run, auto=None, tas
                 raise Stop("the edit resolves %s to %s, not %s: nothing written" % (k, after["weight"][part], want), 2)
         if after["guardrails"] != before["guardrails"]:
             raise Stop("the edit changes the Guardrails: nothing written", 2)
-        # p29-3 (ADR 0045), ADR 0063 and p56-6: a Tuning never touches any repo's Inert paths, test-credential class
-        # or metered keys.
-        for key in ("inert_paths", "test_credentials", "metered_keys"):
+        # p29-3 (ADR 0045), ADR 0063, p56-6 and p72-3: a Tuning never touches any repo's Inert paths, test-credential
+        # class, metered keys or read keys.
+        for key in ("inert_paths", "test_credentials", "metered_keys", "read_keys"):
             if _repo_tables(tmp, key) != _repo_tables(config, key):
                 raise Stop("the edit changes a repo's %s: nothing written" % key, 2)
+        # p72-3: nor [defaults]' read keys, declared on his ruling only.
+        if _defaults_value(tmp, "read_keys") != _defaults_value(config, "read_keys"):
+            raise Stop("the edit changes [defaults] read_keys: nothing written", 2)
         # p37-4: the declared test Logins are declared on his ruling only (machine-wide, [defaults]): no Tuning moves
         # them.
         if after.get("test_logins") != before.get("test_logins"):

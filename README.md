@@ -198,6 +198,27 @@ approval signed on this task, earlier or in this pass, so with
 `spend_approval_usd` at 0 it signs only on an earlier signing. Schedule and
 orient write its Planner line ahead, never asking it; a Leg never signs one.
 
+A credential gate that is a read-only read with one declared read key signs
+itself with no stop (p72-3, your ruling "Yes, never ask for read-only
+reads"). It is ONE line, in `[defaults]` for every repo or in a repo's table
+(which then replaces `[defaults]` for that repo), each key with its service,
+with `schema = 11` at the top of the file:
+
+```toml
+[defaults]
+read_keys = { file = "~/.config/thread/read.env", keys = [{ name = "POSTHOG_PERSONAL_API_KEY", service = "PostHog" }] }
+```
+
+It is declared on your ruling only: write it by hand, or rule on it in words
+and an agent writes it with `rollout-settings.py declare --key read_keys
+--value '…'` (no `--repo` for `[defaults]`), quoting your words and their
+date. The gate is signed only when it opens with `read`, says read-only,
+names one act and one key with that key's service (no write, no second act,
+no spend, no other credential) and the key is in the file. It reads no
+limit: with nothing to price, it signs whatever `spend_approval_usd` is, and
+each signing is a Cleared for you line. Schedule and orient write its
+Planner line ahead, never asking it; a Leg signs only a `[defaults]` one.
+
 Needs-you items are listed, never pushed (ADR 0075 d2): each stays in the
 report's `Needs you:` block and in the rollout and task notes, for
 `/thread:status`, `/thread:repair` and orient-all to read when you sit down to
