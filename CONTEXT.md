@@ -1972,9 +1972,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   chain's Leg signs itself (`sign-ruling --publish`) at its publish step,
   on his ruling "Publish, and stop asking for these". Since a Webflow
   publish ships everything staged, its gate names each change, another
-  chain's by its task link or Webflow item id; an open-ended rider, a
-  second act, or a change no record of his traces is unsettled, and its
-  gate is his. Its way back is the old value its task wrote before it
+  chain's by its Webflow item id (a task link alone is never enough); an
+  open-ended rider, a second act, a change the live act publishes with no
+  Webflow site named, or a change no record of his traces is unsettled,
+  and its gate is his. Its way back is the old value its task wrote before it
   staged (`**Old value**`). _Avoid_: approved publish, safe publish.
 - **His record** — what Lachy said himself, read by allowlist: a
   `## Approved gates` line in one of his three signature forms (never a

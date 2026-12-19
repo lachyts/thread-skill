@@ -170,10 +170,11 @@ spent or refused.
    - A Webflow publish of one publish verb, every change of which is settled on his record (p72-2), is the one live
      publish it signs, quoting his ruling "Publish, and stop asking for these" from how-lachy-decides.md. A change is
      settled when one clause or sentence of his signs it on this task, or, for another chain's change named by its
-     Webflow item id or its task link, when a done task that stages it records his yes to it; his newest word on it
-     decides, and a held sentence (`only`, `once`, `not`, `wait`, …) or a note of his still waiting on it makes it his.
-     A change it cannot trace, an open-ended rider (`whatever else is staged`) or a second act (a release, a deploy)
-     stays his, the stop's detail naming the change and why. Its Cleared for you line names each change's record
+     Webflow item id (its task link beside it or not; a link alone stays his), when a done task that stages it records
+     his yes to it; his newest word on it decides, and a held sentence (`only`, `once`, `not`, `wait`, …) or a note of
+     his still waiting on it makes it his. A change it cannot trace, an open-ended rider (`whatever else is staged`), a
+     second act (a release, a deploy) or a change the live act publishes with no Webflow site named (`publish
+     animately.co and the iOS app live`) stays his, the stop's detail naming the change and why. Its Cleared for you line names each change's record
      (`settled`) and its way back (`oldValue`, the task's `**Old value**` line).
    - A set-aside's question (the stop's `question`): `stops-record --begin --act answered --key <key> --home <home>
      --why '<why>' --ruling '<the ruling>' --where '<file>'` prints `{rollout, fingerprint, question, now}`; then, from

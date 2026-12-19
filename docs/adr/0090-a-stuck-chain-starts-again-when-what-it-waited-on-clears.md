@@ -747,23 +747,27 @@ or ship), read with only the gate's one publish verb blanked. `publish_hits` lea
 is|goes live`, and `publish_verb` is the one act word inside the gate's only hit, else None.
 
 **D2. Settled** (`_settled_publish`, reconcile-rollout.py). Only a Webflow gate with a publish verb is read. A gate of
-more than 8 changes is unsettled, and so is a change that is open, names a second act, holds fewer than 3 content words
-and no reference, or says "another …" with no reference. His record is an allowlist: an `## Approved gates` line in one
-of his three signature forms (`_his_signature`: `(approved <date>)`, `(approved <date>, asked ahead at
-orient|schedule)`, `(approved <date>, Lachy's "<words>"…)`), never one an agent signed, and a bullet under a
-`## Decisions` heading that is asked ahead, signed or a grill, never a Decided-for-you one. A settling unit is a clause
-of a signed live-publish line for the same system, a sentence of an approving answer (`→ Yes`, `→ Go ahead`, `→ Ship
-it`, `→ Now: …`), or a bare yes to a one-question `Publish …?` or `Ship …?`. A held sentence (a hold word such as only,
-once, not, until or later, or a hold verb such as wait, keep, drop or revert, in parentheses too, or a next sentence
-that opens with one) never settles, and a record one of whose sentences that share the change is held settles nothing.
+more than 8 changes is unsettled, and so is a change that the live act names with no Webflow site (its piece overlaps
+the `live publish` hit, and neither it nor the act's destination after `live` names animately.co or Webflow: `the iOS
+app live` in `publish animately.co and the iOS app live`), is open, names a second act, holds fewer than 3 content words
+and no reference, says "another …" with no reference, or has a link and no Webflow id. His record is an allowlist: an
+`## Approved gates` line in one of his three signature forms (`_his_signature`: `(approved <date>)`, `(approved <date>,
+asked ahead at orient|schedule)`, `(approved <date>, Lachy's "<words>"…)`), never one an agent signed, and a bullet
+under a `## Decisions` heading that is asked ahead, signed or a grill, never a Decided-for-you one. A settling unit is a
+clause of a signed live-publish line for the same system (never a clause its live act names with no Webflow site), a
+sentence of an approving answer (`→ Yes`, `→ Go ahead`, `→ Ship it`, `→ Now: …`), or a bare yes to a one-question
+`Publish …?` or `Ship …?`. A held sentence (a hold word such as only, once, not, until or later, or a hold verb such as
+wait, keep, drop or revert, in parentheses too, or a next sentence that opens with one) never settles, and a record one
+of whose sentences that share the change is held settles nothing.
 - **Rule A**, a change with no reference: at least 3 content words, every one of them in one unit of his on the own
   note.
-- **Rule B**, a change with references: the touching notes hold one of its ids or are its linked note; candidates hold
-  every id (or are the link) and carry a staging line (a `**…**`-labelled line under `## Result…` naming `<label> item
-  <id>`) or a record of his that shares it. No candidate is unsettled; a candidate not done makes it his; at least one
-  done candidate must settle it, its unit holding at least 2 and at least half of the change's content words, the rest
-  covered by the id label or the slug's digit words. A record of his on the own note that shares a referenced change
-  makes it his.
+- **Rule B**, a change with a Webflow id, its task link beside it or not (a link alone is unsettled: only an id ties the
+  staged item to his record): the touching notes hold one of its ids or are its linked note; candidates hold every id
+  (or are the link beside them) and carry a staging line (a `**…**`-labelled line under `## Result…` naming `<label>
+  item <id>`) or a record of his that shares it. No candidate is unsettled; a candidate not done makes it his; at least
+  one done candidate must settle it, its unit holding at least 2 and at least half of the change's content words, the
+  rest covered by the id label or the slug's digit words. A record of his on the own note that shares a referenced
+  change makes it his.
 - **The newest rule.** Every record of his at the newest date that shares the change, on the own note, a candidate or a
   touching note, must settle it; a same-date disagreement is his.
 - **Waiting states.** A candidate's non-empty `## Needs you` or pending gate, and a touching note's question or pending
@@ -824,10 +828,16 @@ staging line and no record of his) and this task's own note, which quotes the ga
 2. A rider is unsettled. Only `no staging` and an `any publish is live` fact are dropped.
 3. A missing old value never blocks: it reads "none recorded".
 4. Only Webflow is lifted, and only for a gate of one publish verb: exactly one `live publish` hit (a hit inside `any
-   publish is live` not counted) whose span holds one act word, its own verb. A second hit, or a second act word in
-   the one hit (`publish animately.co copy and push the iOS app live`), keeps the fence word; a change naming a second
-   act outside the hit is unsettled.
-5. Another chain's change needs a reference. An id-less quote, or a link with no ids, reads his.
+   publish is live` not counted) whose span holds one act word, its own verb. A second hit, or a second act word in the
+   one hit (`publish animately.co copy and push the iOS app live`), keeps the fence word; a change naming a second act
+   outside the hit is unsettled. A change the live act names (its piece overlaps the hit) names animately.co or Webflow,
+   itself or in the act's destination after `live` (`publish the rewrite (/app/speed) live to animately.co via
+   Webflow`), or it is unsettled: `publish animately.co and the new iOS onboarding app live` and `publish the new iOS
+   onboarding app live, with the cobalt footer gradient on animately.co` publish another product live. Such a clause of
+   a signed line settles nothing. Each of the vault's 10 Webflow gate lines of one publish verb on 19 Dec names the site
+   for its act.
+5. Another chain's change needs a reference, and a link needs a Webflow id beside it. An id-less quote, or a link with
+   no ids, reads his.
 6. Signatures, headings and answer forms are allowlists.
 7. A held sentence beats a settling one. The newest record decides, and a same-date disagreement is his.
 8. A not-done note that stages the change or holds his record of it makes the change his. A note that only quotes the

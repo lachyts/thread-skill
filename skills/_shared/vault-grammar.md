@@ -646,6 +646,11 @@ A Webflow publish ships everything Webflow has staged, so its gate names each ch
 own Leg signs it only when every change is settled on his record (p72-2; ADR 0090 § p72-2; `reconcile-rollout.py`'s
 `_settled_publish`, its one reader). The lines it reads and writes:
 
+- **The gate's changes.** The gate names the site in its live act (`irreversible: publish animately.co live with
+  <change>, <change> …`): a change the act itself publishes live (`the iOS app` in `publish animately.co and the iOS
+  app live`) with no animately.co or Webflow in it or after its `live` is never settled. Another chain's change
+  carries its Webflow item id, its task link beside it: `<change> ([[<its task>]], <label> item <id>)`. A link with no
+  id is never settled, since only the id ties the staged item to his record.
 - **His signature.** An `## Approved gates` line is his only in one of three forms, last on the line: `- <gate>
   (approved <YYYY-MM-DD>)`, `- <gate> (approved <YYYY-MM-DD>, asked ahead at orient)` (or `schedule`), and `- <gate>
   (approved <YYYY-MM-DD>, Lachy's "<his words>")`, which may carry `, relayed by …` before its `)`
