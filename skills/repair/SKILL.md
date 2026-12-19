@@ -54,7 +54,7 @@ under leg.py's lock. Under `--stops` (`stops.md`) it also runs `leg.py wait-on`,
 took, setting the row aside again), and `reconcile-rollout.py stops-record` and `sign-ruling`, which write
 each stop's `## Stops pass` entry and its Cleared for you lines (`~/.local/state/thread/events/cleared.jsonl`); its
 routes (p72-1, `skills/repair/stops.md` § Routes) add `hand-back` of a chain's sign-in set-aside, a `sign-ruling --precedent` and a
-`stops-record --act checked` of a Felt check an agent can make, none of them a new writer. On a `chain copy missing` restart blocker, or a never-begun note's missing `chain_copies:`, it also
+`stops-record --act checked` of a Felt check an agent can make, none of them a new writer, and, through stops.md's S6, schedule's **Under the Stops pass.** runs (p72-4), whose writes are schedule's own. On a `chain copy missing` restart blocker, or a never-begun note's missing `chain_copies:`, it also
 runs `leg.py copies`, which remakes the Chain copy (or makes them) and writes at most the note's `chain_copies:` (ADR
 0067 d2, ADR 0075 d4). On the Chorus Stage its restart is
 `leg.py restarted --listed`, which lists the chain on the Waiting list (stamping `start: unattended`) instead of starting it (ADR 0076
@@ -78,8 +78,8 @@ undo the close of [[task]]           # § 1's Undo an automatic close, on Lachy'
 **Under `--stops`.** `/thread:repair --stops` names no rollout: it is the Stops pass (p71-4, ADR 0090 § p71-4), and
 `${CLAUDE_PLUGIN_ROOT}/skills/repair/stops.md` holds its only copy of the rules. Read it as a file and follow it from
 S0, instead of § 1 to § 7: it runs with nobody watching and asks nothing, so none of this file's questions, its status
-scan or its hand-off to execute runs under it. Its writes are the eight commands its S0 lists, and its undo lines are
-his, run only by § 3's *Overturning a Cleared-for-you line*.
+scan or its hand-off to execute runs under it. Its writes are the eight commands its S0 lists and S6's schedule runs
+(schedule's **Under the Stops pass.**, p72-4), and its undo lines are his, run only by § 3's *Overturning a Cleared-for-you line*.
 
 ### 1. Diagnose
 

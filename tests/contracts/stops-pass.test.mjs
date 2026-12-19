@@ -12,8 +12,8 @@
 //   s7  stops.md's inline Decided-for-you sentence, its parallel-cells sentence, S4's held-by-its-own-act sentence and
 //       S2's `of: overturned` sentence;
 //   s8  S4's five rules, in order, each with its writer, and rule 5's `felt-check` labels (p72-1);
-//   s9  S0's never-list (a Felt check, a sign-in or a credential gate only by its named route, p72-1), its model line
-//       and the model's reason;
+//   s9  S0's never-list (a Felt check, a sign-in or a credential gate only by its named route, p72-1; no schedule run
+//       but S6's, p72-4), its model line and the model's reason;
 //   s10 repair's SKILL.md routes --stops to stops.md, and holds the overturn paragraph with its pause sentence;
 //   s11 engine-snapshot.md's guard clause names the three exempt writers;
 //   s12 ADR 0090's p71-4 section, its three Decided for you items and its three dated amendments;
@@ -25,6 +25,15 @@
 //   s17 (p72-2) S0's never-list lifts a Webflow publish only when every change it names is settled on his record, and
 //       rule 3's gate bullets say its refusal and the owner rule are one reading, which live publish it signs, and
 //       what its Cleared for you line names (`settled`, `oldValue`).
+//   s18 (p72-4) schedule's **Under the Stops pass.** paragraph asks nothing: the prompt line's form, the quoted place,
+//       `stamp-start --stops` at `Stage: on`, S3's live-chain WARN and the serial drop; it names each question site,
+//       numbers its answers 1 to 22 and pairs `--regenerate` only with never or without; § 1.2, the Don'ts start line,
+//       the vault grammar's Writers and ADR 0076's dated line name it;
+//   s19 (p72-4) stops.md's S6 sits between S5 and S7 and holds its rules (only what this pass wrote, never retried,
+//       the `open` filter, no `no project` run, one run per project and place, one at a time, the pass's own model,
+//       the serial drop); the opening paragraph and S0 Scope name S6's runs as the one write Cleared for you does not
+//       record; rule 1 takes a task once, past which only his words take it; ADR 0090 holds § p72-4 and a dated
+//       amendment, and CLAUDE.md's window list names `rerouted`.
 // No s4 or s6: the fence classes sign-ruling refuses and the Decided-for-you refusals are run, one refusal per class,
 // by tests/stops-pass.test.sh's T2. One pure check(files) returns the sorted failed rules: the real tree gives [], and each control mutates one string in
 // memory and must fail exactly its rule. Reads files only.
@@ -43,14 +52,25 @@ const PATHS = {
   adr0090: 'docs/adr/0090-a-stuck-chain-starts-again-when-what-it-waited-on-clears.md',
   adr0075: 'docs/adr/0075-a-rollout-waits-and-never-notifies.md',
   adr0071: 'docs/adr/0071-the-backlog-orient-runs-without-him.md',
+  schedule: 'skills/schedule/SKILL.md',
+  grammar: 'skills/_shared/vault-grammar.md',
+  adr0076: 'docs/adr/0076-ready-chains-wait-on-one-waiting-list.md',
+  claude: 'CLAUDE.md',
 }
-const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's15', 's16', 's17', 's2', 's3', 's5', 's7', 's8', 's9']
+const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's15', 's16', 's17', 's18', 's19', 's2', 's3', 's5', 's7', 's8',
+  's9']
 
 const ALLOWED = new Set(['unfinished-rollout.py stops', 'engine-snapshot.py resolve', 'reconcile-rollout.py stops-record',
   'reconcile-rollout.py sign-ruling', 'reconcile-rollout.py defer', 'reconcile-rollout.py record-answer',
   'reconcile-rollout.py hand-back', 'leg.py wait-on'])
 const FORBIDDEN = ['PushNotification', 'ntfy', 'message_companion', 'AskUserQuestion', 'show_board', 'create_thread',
   'relay_session', 'hands_steps', '--unsign', '--withdraw', '--overturn']
+// tests/contracts/approved-queue.test.mjs's PLAIN_ASK, copied word for word: a plain-text ask.
+const PLAIN_ASK = /(?<!\b(?:had|used) to )\b(?:and ask|ask (?:which|him|lachy|the user|in plain text|once)|asks? lachy for|confirm with the user|offer to create)\b/i
+// p72-4: the question sites schedule's **Under the Stops pass.** answers, and its prompt line's form
+const SITES = ["§ 0's clone question", "§ 0's misfits", "§ 0's unfinished-rollout check", '§ 1.2', '§ 1.5', 'Step 2.5',
+  'Step 2.9', '§ 3.5', '§ 3.6', 'Step 5', 'Step 8', 'S3.7', 'S7']
+const LINE_FORM = "`Under the Stops pass: owed [[<home>]] <key> place '<place>'; wait [[<on>]] for [[<row>]] of [[<rollout>]]; …; Stage: on`"
 
 // A top-level Python def's body: from its `def name(` line to the next column-0 line that is not blank or a comment.
 function body(src, name) {
@@ -60,6 +80,16 @@ function body(src, name) {
   let j = i + 1
   while (j < lines.length && (lines[j] === '' || /^[\s#]/.test(lines[j]) || /^\)/.test(lines[j]))) j++
   return lines.slice(i, j).join('\n')
+}
+// The paragraph (split on blank lines) that starts with `head`, or null.
+const paraOf = (text, head) => (text ?? '').split(/\n\s*\n/).find((p) => p.startsWith(head)) ?? null
+// The lines from the first one matching `start` to the next one matching `stop` (exclusive), or null.
+function span(text, start, stop) {
+  const lines = (text ?? '').split('\n')
+  const i = lines.findIndex((l) => start.test(l))
+  if (i < 0) return null
+  const j = lines.findIndex((l, k) => k > i && stop.test(l))
+  return lines.slice(i, j < 0 ? undefined : j).join('\n')
 }
 // A module-level tuple of string literals, e.g. NAME = ("a", "b"), or null.
 function tuple(src, name) {
@@ -154,7 +184,7 @@ function check(F) {
     "it never acts on one that carries no `route`, a merge setting, a spend, an `unclosed` chain, a carried fix's Felt check or a check of feel or look",
     'It never writes a `## Launch`.',
     'a gate a rollback cannot undo (a `cannot_undo` class), a gate that Upkeep\'s fence or `live_publish_systems` refuses',
-    'It never edits a note by hand, sends a notification, raises a Call, starts a schedule run, asks a question or runs an undo',
+    "It never edits a note by hand, sends a notification, raises a Call, starts a schedule run but S6's (schedule's **Under the Stops pass.**), asks a question or runs an undo",
     '**The model.** The pass runs on Fable at `high`; on a Login whose Fable allowance is spent it runs on Opus, logged, never a stop.',
     'It is not a scheduled scan that stays on Opus: each stop takes a judgement no script makes',
   ])
@@ -223,6 +253,40 @@ function check(F) {
     "Its Cleared for you line names each change's record (`settled`) and its way back (`oldValue`",
   ])
 
+  // s18 (p72-4): schedule's **Under the Stops pass.** asks nothing, and the lists that name the ask-nothing callers name it
+  const usp = paraOf(F.schedule, '**Under the Stops pass.**')
+  has('s18', usp, ['so the run asks nothing', LINE_FORM, "each `'` inside written `'\\''`",
+    'a `;` inside the quotes belongs to the place', '`stamp-start --stops`', '`Stage: on`',
+    "S3's `is this project's live chain` WARN: the run goes on", 'so most rerouted chain members leave here', ...SITES])
+  const nums = (usp ?? '').split('\n').filter((l) => /^\d+\. /.test(l)).map((l) => Number(l.split('.')[0]))
+  if (JSON.stringify(nums) !== JSON.stringify(Array.from({ length: 22 }, (_, k) => k + 1))) out.add('s18')
+  if ((usp ?? '').includes('AskUserQuestion') || PLAIN_ASK.test(collapse(usp ?? ''))) out.add('s18')
+  if ((usp ?? '').split('\n').some((l) => l.includes('--regenerate') && !/\bnever\b|\bwithout\b/.test(l))) out.add('s18')
+  has('s18', span(F.schedule, /^### 1\.2\. /, /^#{1,3} /), ['under the chain, under the Stops pass, under the Backlog orient'])
+  const donts = (F.schedule ?? '').split('\n').find((l) => l.startsWith('- Never write `start: unattended` except')) ?? null
+  has('s18', donts, ["or as step 8's `stamp-start --stops` under the Stops pass (§ 0's **Under the Stops pass.**)",
+    "or its `stamp-start --stops` under the Stops pass when its line reads `Stage: on`"])
+  has('s18', span(span(F.grammar, /^## Rollout start stamp/, /^## /), /^- \*\*Writers\*\*/, /^- \*\*/),
+    ['`reconcile-rollout.py stamp-start --stops`'])
+  has('s18', paraOf(F.adr0076, '*(Amended by ADR 0090, 2026-12-20, p72-4:'), ['`reconcile-rollout.py stamp-start --stops`'])
+
+  // s19 (p72-4): stops.md's S6, its one-write sentences, rule 1's once, ADR 0090 § p72-4 and CLAUDE.md's window list
+  const heads = ['## S5. ', '## S6. Schedule what waits for schedule\n', '## S7. The last line\n'].map((h) => stops.indexOf(`\n${h}`))
+  if (heads.some((x) => x < 0) || heads.some((x, k) => k > 0 && x <= heads[k - 1])) out.add('s19')
+  has('s19', span(stops, /^## S6\. Schedule what waits for schedule$/, /^## /), ['`owed[]`', '`unbuilt[]`', '`project`',
+    '`place`', "`'\\''`", 'a `;` inside the quotes belongs to the place', '`Under the Stops pass:', '`Stage: on`',
+    'one run per project and place', 'one at a time', 'S6 takes only a wait whose `why` reads `open`',
+    'An item whose `project` reads `no project` gets no run', "Each fork runs on the pass's own model",
+    'S6 takes only what this pass wrote', 'An older item is never retried',
+    'so most rerouted chain members are dropped before S5', "S6's runs are the one write Cleared for you does not record."])
+  has('s19', paraOf(stops, 'Repair\'s mode that clears the stops'), ["S6's schedule runs are the one write it does not record there"])
+  has('s19', span(stops, /^- \*\*Scope\.\*\*/, /^- \*\*/), ["nothing else of the pass's reaches a note but S6's runs, the one write Cleared for you does not record"])
+  const r1 = flat.includes('1. **Its work cannot run') ? flat.slice(flat.indexOf('1. **Its work cannot run'), flat.indexOf('2. **It waits on other work.**')) : null
+  has('s19', r1, ['Rule 1 takes a task once (p72-4)', 'his words, never the reading, take it once more'])
+  if (!(F.adr0090 ?? '').includes('\n## p72-4: schedule runs under the Stops pass\n')) out.add('s19')
+  has('s19', F.adr0090, ['*Amended 2026-12-20 (p72-4):*'])
+  has('s19', F.claude, ['`rerouted` (p72-4'])
+
   return [...out].sort()
 }
 
@@ -240,11 +304,22 @@ function exchange(k, a, b) {
   assert.ok(i >= 0 && j > i, `control setup: ${k} holds ${a.slice(0, 40)} before ${b.slice(0, 40)}`)
   return { ...REAL, [k]: s.slice(0, i) + b + s.slice(i + a.length, j) + a + s.slice(j + b.length) }
 }
+// A copy with `from` swapped for `to` in file `k`, at its first occurrence after `anchor` (the paragraph it belongs to).
+function swapIn(k, anchor, from, to) {
+  const s = REAL[k]
+  const a = s.indexOf(anchor)
+  const i = a < 0 ? -1 : s.indexOf(from, a)
+  assert.ok(i >= 0, `control setup: ${k} holds no ${from.slice(0, 60)} after ${anchor.slice(0, 40)}`)
+  return { ...REAL, [k]: s.slice(0, i) + to + s.slice(i + from.length) }
+}
 const only = (files, rules, why) => assert.deepEqual(check(files), rules, why)
 
 test('the real tree keeps every rule', () => {
   assert.deepEqual(check(REAL), [])
 })
+
+const USP = '\n**Under the Stops pass.** A run'   // the paragraph itself: § Scope names it first
+const S6 = '## S6. Schedule what waits for schedule'
 
 test('controls: each mutation fails exactly its rule, and every rule has one', () => {
   const unsign = body(REAL.rr, '_sign_unsign')
@@ -264,6 +339,7 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s8', 'rules 2 and 3 swapped', exchange('stops', '2. **It waits on other work.**', '3. **A ruling of his already answers it.**')],
     ['s8', "rule 5's felt-check labels", swap('stops', '`Leave it open`, `Passed`, `Failed` (p72-1);', '`Leave it open`, `Passed` (p72-1);')],
     ['s9', 'the model reason', swap('stops', 'scheduled scan that stays on Opus', 'scheduled scan')],
+    ['s9', 'the old never-sentence put back', swap('stops', "starts a schedule run but S6's (schedule's\n  **Under the Stops pass.**), asks", 'starts a schedule run, asks')],
     ['s9', 'a Felt check by any route', swap('stops', 'a credential gate only by its named route', 'a credential gate by any means')],
     ['s10', 'the routing', swap('repair', '**Under `--stops`.**', '**Under stops.**')],
     ['s10', 'the pause sentence', swap('repair', 'under a drain, a catch-up or a hand-over, and refuses them', 'under a drain, and refuses it')],
@@ -279,6 +355,20 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s16', "S1's unseen sentence", swap('stops', '`due` also counts a handed-back row whose reading is unseen', '`due` counts a handed-back row')],
     ['s17', 'a live publish lifted with no settled clause', swap('stops', ', unless every change the publish names is settled on his record (p72-2)', '')],
     ['s17', 'two readings', swap('stops', 'Its refusal and the owner rule are one reading', 'Its refusal and the owner rule are two readings')],
+    ['s18', 'a plain ask', swapIn('schedule', USP, 'so the run asks nothing.', 'so the run asks nothing, and ask him which place.')],
+    ['s18', 'an answer number skipped', swapIn('schedule', USP, '\n13. ', '\n14. ')],
+    ['s18', 'the quoted place', swapIn('schedule', USP, 'a `;` inside the quotes belongs to the', 'a `;` inside the quotes ends the item of the')],
+    ['s18', "S3's live-chain WARN", swapIn('schedule', USP, "S3's `is this project's live chain` WARN: the run goes on", "S3's `is this project's live chain` WARN: the run stops")],
+    ['s18', 'the serial drop', swapIn('schedule', USP, 'so most rerouted chain members leave here', 'so each member is placed')],
+    ['s19', 'S5 and S6 exchanged', exchange('stops', '## S5. Held, refused, overturned', '## S6. Schedule what waits for schedule')],
+    ['s19', 'the one-write sentence', swap('stops', "S6's schedule runs are the one", "S6's schedule runs are not the one")],
+    ['s19', 'rule 1 any number of times', swapIn('stops', '1. **Its work cannot run', 'Rule 1 takes a task once', 'Rule 1 takes a task again')],
+    ['s19', 'the reading takes it again', swapIn('stops', '1. **Its work cannot run', 'never the reading, take it once more', 'and the reading, take it once more')],
+    ['s19', 'every wait', swapIn('stops', S6, 'S6 takes only a wait whose `why` reads `open`', 'S6 takes every wait')],
+    ['s19', 'a no-project run', swapIn('stops', S6, 'An item whose `project` reads `no project` gets no run', 'An item whose `project` reads `no project` gets a run')],
+    ['s19', 'every item, every pass', swapIn('stops', S6, 'S6 takes only what this pass wrote', 'S6 takes every item')],
+    ['s19', 'the serial drop', swapIn('stops', S6, 'so most rerouted chain members are dropped before S5', 'so rerouted chain members are placed')],
+    ["s19", "CLAUDE.md's rerouted", swap('claude', '`rerouted` (p72-4', '`rerouted` (p72-x')],
   ]
   for (const [rule, why, files] of controls) only(files, [rule], `${rule}: ${why}`)
   assert.deepEqual([...new Set(controls.map(([r]) => r))].sort(), RULES, 'every rule has a control')

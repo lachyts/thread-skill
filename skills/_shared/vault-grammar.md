@@ -60,11 +60,14 @@ no stamp; `started:` and `started_unattended:` are other keys.
   stamp-start`, schedule step 8's under the chain, on the note an approved queue's regenerate wrote. And
   `reconcile-rollout.py stamp-start --backlog`, the Backlog orient's decided start (`skills/orient/backlog.md` § B8),
   on each parallel note its forks wrote, its post-question round's included, never a held one. And
+  `reconcile-rollout.py stamp-start --stops`, schedule's **Under the Stops pass.** (ADR 0090 § p72-4), on the note a
+  Stops pass's schedule run wrote, never a held one. And
   schedule § 0's **Put back**, which only restores to a prior the exact line its Supersede prep removed,
   when the run stops before step 6 writes its note. On a serial note (P44-4, ADR 0076 d4: the stamp is its chain's
   place on the Waiting list), the writers run only on the Chorus Stage (Chorus's `list_sessions` answers):
   `reconcile-rollout.py stamp-start` on a never-begun chain, from schedule § Serial path S7 (a standalone run),
-  orient § 9, orient-all § 7's Leg item and the Backlog orient B8 (`stamp-start --backlog`); and, on a running chain,
+  orient § 9, orient-all § 7's Leg item and the Backlog orient B8 (`stamp-start --backlog`), or under the Stops pass
+  with `--stops` (its prompt line reading `Stage: on`); and, on a running chain,
   a Leg's `leg.py handed --listed` and repair's `leg.py restarted --listed`.
   Off the Stage nothing stamps a serial note: its Leg 1 is a paste-ready prompt. And, on a parallel note that has run,
   `reconcile-rollout.py stamp-start --hand-over`, a Lead hand-over's finish on the Stage (p55-5, execute § 4.5 step 5's

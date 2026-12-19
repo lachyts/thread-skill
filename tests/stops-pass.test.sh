@@ -19,6 +19,11 @@
 #   T12 keys and cuts: a wrong key or home is refused; --begin beside another form, or rerouted with no --place, is
 #       usage; a cut began reads stands by its post-condition.
 #   T13 the dash-row sources and home: a hold_until hold, a merge hold whose task has no note, a hand-over.
+#   T14 (p72-4) the Verify fixture's owed line and unbuilt wait carry `project` (an `on` note with none reads `no
+#       project`), and a schedule run's writes place both, a join's and a new note's stamp-start --stops: stops then
+#       lists neither.
+#   T15 (p72-4) rule 1 takes a task once: set aside work-elsewhere again after its reroute, it reads `rerouted` and not
+#       `elsewhere`, --begin --act rerouted is refused, rule 5 marks it his; his overturn of that mark lets it through.
 # Temp vaults only, each scenario its own vault and events dir; HOME, the lock dirs and the Run record are temp;
 # THREAD_MACHINE_TIMES='{}'; --now pinned on every verb and a stub gh passed as --gh-bin. Fast tier. bash 3.2-compatible.
 set -uo pipefail
@@ -144,6 +149,7 @@ ok "$(s 'all(len(x["key"]) == 12 and int(x["key"], 16) >= 0 and x["home"] == x["
 ok "$(s '[d["due"], d["held"], d["broken"], d["unbuilt"], d["owed"], d["unrecorded"]]')" "[5, 0, [], [], [], []]" "T1: due 5"
 ok "$(k t-else dependants)" "[{'slug': 't-else-dep', 'state': 'queued', 'owner': None}]" "T1: t-else's dependants name t-else-dep"
 ok "$(k t-else elsewhere)|$(k t-odd elsewhere)" "True|False" "T1: elsewhere reads a work-elsewhere set-aside"
+ok "$(k t-else rerouted)" None "T1: … never rerouted, its rerouted reads null"
 KE=$(k t-else key); KW=$(k t-wait key); KG=$(k t-gate key); KO=$(k t-old key); KD=$(k t-odd key)
 START=2026-12-14T23:59:00Z
 # 1. rerouted: --begin, the older engine's defer of the printed closure, --finish
@@ -414,6 +420,7 @@ ok "$(s '[(u["row"], u["on"]) for u in d["unbuilt"]]')" "[('t-wait', 'f-fix')]" 
 par r-new t-else t-else-dep; fm t-else rollout '"[[r-new]]"'; fm t-else-dep rollout '"[[r-new]]"'
 stops; ok "$(s 'd["owed"]')|$(s 'd["due"]')" "[]|0" "T8: once stamped into a live rollout, they drop"
 fm t-else rollout; fm t-else-dep rollout; rm "$T/r-new.md"
+for c in v14 v15; do cp -R "$TMP/v1" "$TMP/$c"; cp -R "$TMP/v1-events" "$TMP/$c-events"; done   # T14, T15: T8's state
 
 echo "== T9 parked"
 use v9
@@ -616,6 +623,61 @@ for kh in "$KHD r-hold" "$KM r-merge" "$KHO r-ho"; do set -- $kh
 done
 needs; ok "$(q "$N" 'sorted((x["source"], x["owner"]) for x in d["items"])')" "[('hand-over', 'his'), ('hold', 'his'), ('hold', 'his')]" "T13: needs-you reads all three his"
 stops; ok "$(( D0 - $(s 'd["due"]') ))" 3 "T13: due drops by three"
+
+echo "== T14 a schedule run's writes place the owed line and the unbuilt wait (p72-4)"
+use v14
+stops; ok "$(s '[(o["home"], o["tasks"]) for o in d["owed"]]')|$(s '[(u["row"], u["on"]) for u in d["unbuilt"]]')" \
+  "[('t-else', ['t-else', 't-else-dep'])]|[('t-wait', 'f-fix')]" "T14: the fixture holds one owed line and one unbuilt wait"
+fm f-fix projects
+stops; ok "$(s '[d["unbuilt"][0]["project"], d["unbuilt"][0]["why"]]')" "['no project', 'open']" \
+  "T14: a wait whose on note names no project reads no project, its why open"
+fm f-fix projects '["[[Other]]"]'
+stops; ok "$(s '[d["owed"][0]["project"], d["unbuilt"][0]["project"]]')" "['Demo', 'Other']" \
+  "T14: the owed line reads its home's project, the wait its on note's"
+# answer 4's join: Demo's running rollout takes the owed tasks
+par r-demo d-one; note d-one open r-demo -
+R join --rollout "$T/r-demo.md" --tasks t-else,t-else-dep; ok "$rc" 0 "T14: join puts the owed tasks in Demo's running rollout"
+ok "$(st t-else 'd.get("rollout")')|$(st t-else-dep 'd.get("rollout")')" '"[[r-demo]]"|"[[r-demo]]"' "T14: … each reads rollout: [[r-demo]]"
+# answer 4's none: a new note for Other's wait, stamped to start
+printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nprojects: ["[[Other]]"]\n---\n\n## Queue\n\n1. [[f-fix]]\n' > "$T/r-other.md"
+fm f-fix rollout '"[[r-other]]"'
+R stamp-start --stops --rollout "$T/r-other.md"
+ok "$rc|$out" "0|undo: remove start: unattended from [[r-other]] before the Stage starts it, or pause [[r-other]] once it runs; the Stops pass stamped it" \
+  "T14: stamp-start --stops stamps the new note, its undo line naming the Stops pass"
+ok "$(grep -c '^start: unattended$' "$T/r-other.md")" 1 "T14: … start: unattended in the note"
+stops; ok "$(s '[d["owed"], d["unbuilt"], d["due"]]')" "[[], [], 0]" "T14: stops then lists neither, and due is unchanged"
+
+echo "== T15 rule 1 takes a task once (p72-4)"
+use v15
+N15=2026-12-16T00:00:00Z
+fm t-else status blocked; fm t-else rollout '"[[c15]]"'
+LOG="- 2026-12-15T10:00+00:00 Leg 1 began: leg-1 session s0 in cc-demo from /f
+- 2026-12-15T11:00+00:00 Leg 1 set aside [[t-else]] (blocked): work elsewhere
+- 2026-12-15T12:00+00:00 Leg 1 closed: chain stuck: 1 set aside" chain c15 t-else
+python3 - "$T/t-else.md" <<'PY'
+import sys
+p = sys.argv[1]
+t = open(p).read()
+assert "the export lives in another repo" in t
+open(p, "w").write(t.replace("the export lives in another repo", "the export moved to a third repo"))
+PY
+stops "$N15"; ok "$(s 'sorted(x["task"] for x in d["stops"])')" "['t-else']" "T15: stops lists t-else alone, set aside again"
+K15=$(k t-else key); ok "$([ "$K15" != "$KE" ] && echo new)" new "T15: … under a new key"
+ok "$(k t-else elsewhere)|$(k t-else rerouted)" "False|2026-12-15T00:00+00:00" \
+  "T15: its home holds T1's rerouted entry, so it reads rerouted and not elsewhere"
+B=$(snap); RNOW=$N15 RN stops-record --begin --act rerouted --key "$K15" --home t-else --why x --place '~/repos/export'
+ok "$rc|$(snap)" "1|$B" "T15: --begin --act rerouted is refused, nothing written"; has "$err" 'rule 1 takes a task once' "T15: … naming why"
+RNOW=$N15 RN stops-record --act his --key "$K15" --home t-else --why 'the place it was given did not take' \
+  --pick 'Leave it set aside: its work needs a place no reroute found' --what w --goal g --options o; H=$rc
+needs "$N15"; ok "$H|$(owner t-else | cut -c1-7)" "0|('his'," "T15: rule 5 marks it his"
+RNOW=$N15 RN stops-record --overturn his --key "$K15" --home t-else --why 'reroute it to the export repo'; ok "$rc" 0 "T15: he overturns the mark"
+stops "$N15"; ok "$(q "$S" "next([x['last']['act'], x['last']['undoes'], x['elsewhere']] for x in d['stops'] if x['task'] == 't-else')")" \
+  "['overturned', 'his', False]" "T15: … its last reads his overturn of a his mark; elsewhere still reads false"
+RNOW=$N15 RN stops-record --begin --act rerouted --key "$K15" --home t-else --why 'his words: reroute it' --place '~/repos/export'
+ok "$rc|$(q "$out" 'd["tasks"]')" "0|t-else" "T15: on his words --begin --act rerouted passes once more"
+R defer --tasks t-else --rollout "$T/c15.md"; ok "$rc" 0 "T15: … its defer"
+RNOW=$N15 RN stops-record --finish --key "$K15" --home t-else; ok "$rc|$out" "0|t-else: rerouted (set-aside $K15) recorded [written]" "T15: … its --finish"
+stops "$N15"; ok "$(s "[o['tasks'] for o in d['owed'] if o['key'] == '$K15']")" "[['t-else']]" "T15: a second owed line holds t-else"
 
 echo "== the undo table over every closing line written"
 cat "$TMP"/*-events/cleared.jsonl > "$TMP/all.jsonl"

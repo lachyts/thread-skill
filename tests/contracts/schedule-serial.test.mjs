@@ -325,7 +325,7 @@ function check(files) {
     'unless a bullet of its own kind signs that same act', 'never waits for S6', 'is written at once',
     'before any re-run and whether its row stays or leaves', 'no declared test Login', "`--unsigned '<slug>=<kind>: <the act>'`",
     '`<slug>: unsigned gate: <gate>…`', 'no chain is written', 'Spend is never left out',
-    'Where nothing is asked (orient § 7, orient-all § 6, the Backlog orient), every such hit goes as `--unsigned`'])
+    'Where nothing is asked (orient § 7, orient-all § 6, the Backlog orient, the Stops pass), every such hit goes as `--unsigned`'])
   need('t12', "S3.7's leave-out paragraph", para(serialPath, 'Two kinds of pair go as'), [
     'a direct row whose every `unsigned` row reads `from: left-out` gets no new line', 'keeps a § 3.6 sign-off, whose bullet S4 wrote at once',
     'and what S2.5 wrote on his answers'])
