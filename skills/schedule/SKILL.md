@@ -1544,8 +1544,8 @@ session-lane member is never refused.
 
 **S1. Discover.** Step 1's filters and skip rules pick the members (or take the `--tasks` set): a task already
 linked to a live rollout of either shape is skipped and named, and so is a decision task. Session-lane misfits are
-named as such and left unstamped. A standalone run lists the members in S4's batch; under orient § 7,
-orient-all § 6 or the Stops pass nothing is asked.
+named as such and left unstamped. A standalone run lists the members in S4's batch; under orient § 7
+or orient-all § 6, and under the Stops pass, nothing is asked.
 
 **S2. Plan.** Run
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/serial-chains.py plan --tasks <serial members> [--surface <slug>=<raw>]… [--dep <slug>=<slug>]… [--signed-out <namespace>@<alias>[:<folder>]]… [--unsigned <slug>=<gate>]… [--hands-on <slug>=<step>]…`.
@@ -1763,7 +1763,7 @@ them; and § 3's dependencies,
 passed as `--dep <dependant>=<dependency>`. Its only questions are § 3.5's gates and § 3.6's credential and irreversible
 ask-ahead. A dependency, or a surface Lachy adds for any member (passed as `--surface`, which always unions in,
 declared or not), re-runs S2 and S3; a dependency whose dependency left at S3.5 also re-runs
-step 1.5's final `preflight` with `--dep`. Under orient § 7, orient-all § 6 or the Stops pass nothing is asked: the kept gates and § 3.6's
+step 1.5's final `preflight` with `--dep`. Under orient § 7 or orient-all § 6, and under the Stops pass, nothing is asked: the kept gates and § 3.6's
 recorded hits are listed in S7, and each other credential or irreversible hit holds its row (next paragraph). Steps 2, 2.5–2.9, 4, 4.5, 4.7 and Solo are skipped on this path, and `plan_approval:`, `scope:`,
 `rung:` and `solo:` are never proposed.
 
