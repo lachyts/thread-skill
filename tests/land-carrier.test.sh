@@ -908,16 +908,20 @@ ok "$(lines "$S19" 'no longer covers')|$(fx "o/r19#$N" open)|$(fx "o/r19#$N" cur
   "C19g: … one more uncover line; the task open, no longer current"
 
 echo "== C19h. the note lock: a held lock writes no line, and the next pass writes it once"
+# The holder keeps the lock until the case kills it (or its shard is gone), never for a fixed time, so a slow runner's
+# pass still meets the lock held; the wait for it ends early if the holder died before taking it.
 python3 -B - "$CARRIER" "$TK/$S19.md" "$tmp/held" <<'PYH' &   # -B: no bytecode beside the script
-import fcntl, importlib.util, sys, time
+import fcntl, importlib.util, os, sys, time
 spec = importlib.util.spec_from_file_location("lc", sys.argv[1]); lc = importlib.util.module_from_spec(spec); spec.loader.exec_module(lc)
 lp = lc._note_lock_path(sys.argv[2]); lp.parent.mkdir(parents=True, exist_ok=True)
 fh = open(lp, "a"); fcntl.flock(fh, fcntl.LOCK_EX)
 open(sys.argv[3], "w").write("held\n")
-time.sleep(120)
+ppid = os.getppid()
+while os.getppid() == ppid:
+    time.sleep(0.1)
 PYH
 hp=$!; holders+=("$hp")
-i=0; while [ ! -s "$tmp/held" ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done
+i=0; while [ ! -s "$tmp/held" ] && kill -0 "$hp" 2>/dev/null && [ $i -lt 1200 ]; do sleep 0.1; i=$((i+1)); done
 k0=$(fx "o/r19#$N" key); n0=$(lines "$S19" '(red): ')
 put feat THREAD.md "- f4"; H4=$C
 carrier THREAD_NOTE_LOCK_TIMEOUT=1 "${RED[@]}" -- --vault "$V"
