@@ -422,6 +422,37 @@ Hand it back on a stop that left a question) takes one plain-text follow-up for 
 clearly name an option count as that option. A stopped or unanswered call (a Board he does not send, or *Later*) lands
 nothing and writes no stamp. A card he skips lands its `skip`.
 
+**A claimed act is checked** (p72-1, ADR 0090 § p72-1). An option that carries `claims: "sign-in"` says he signed in,
+which no writer here sees. Its `probe` lists what to check, `[{server, namespace, alias, folder}]`, `alias` and
+`folder` the chain row's Launch cell.
+
+- Land `steer` (a left-out row's `Signed in`; its entries' `alias` and `folder` are null): no check at the card. § 6's
+  steer runs schedule, whose S3.7 checks every pair before any note is written and puts its `hands_steps` list and
+  check-again question in this sitting when a server reads signed out. That is the check and the same-sitting miss.
+- Land `hand-back` (`Hand it back` on a sign-in set-aside's card, a serial chain's row): before the land, the session
+  runs schedule § Serial path S3.7's check, as S3.7 words it, for each `probe` entry. The pair is
+  `<namespace>@<alias>`, or `<namespace>@claude:<folder>` when `alias` is `claude` (an alias-less row). The pair and
+  fresh-shell line read the entry's `folder`, the launch folder both of S3.7's branches read: its own check applies
+  only when S3.7's four conditions hold, the second being that this session opened in `folder` (by realpath);
+  otherwise the fresh-shell line
+  `(cd <folder> && env -u CLAUDECODE -u CLAUDE_ACCOUNT_PINNED -u CLAUDE_CONFIG_DIR zsh -c 'claude mcp list')`, once
+  per distinct `folder`. The check reads one account, the one a fresh shell opens. The check never reads the Stage's
+  other Logins, on the Stage or off it.
+  - Every entry reads signed in: the land runs as printed; the report says `<Server>: seen signed in on <account>`.
+  - An entry reads signed out (a miss): a signed-out entry stops the land and nothing is written. He is told in that
+    reply, before the report: "You picked Hand it back for <task>, but <Server> still reads signed out on <account>,
+    the account a new session opens. Nothing was handed back. Sign in at /mcp in a session opened with <alias> from
+    <folder> (claude.ai's connector settings for a claude_ai server), then pick it again. If you signed in on another
+    Login, say 'hand it back anyway': I cannot read the Stage's other Logins from here." His words to hand it back
+    anyway run the land as printed, and the report says the sign-in was not seen.
+  - An entry's check cannot run (S3.7's cases: a `cx-*` alias, a server absent from the list, a failed command; also
+    an entry with no `folder`) and none reads signed out: the land runs, and the report says
+    `<Server>: sign-in not checked (<why>)`.
+- A miss leaves that card's stop as it stood, so it shows again at the next orient. The other cards land and the seen
+  stamp is written as now.
+- A `Hand it back` with no `claims` (a parallel rollout's set-aside, a set-aside that is no sign-in) lands as before,
+  unchecked.
+
 **Landing his answers**, in card order, once the Board is sent or the last call answered, by each picked option's
 `land`:
 
@@ -429,7 +460,8 @@ nothing and writes no stamp. A card he skips lands its `skip`.
   `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <rollout note>`, then run
   from `<root>`: `python3 <root>/skills/execute/scripts/reconcile-rollout.py approve-gates --tasks <t> --rollout <rollout note>`,
   `… defer --tasks <t>[,<each stop.dependants[].slug>] --rollout <rollout note>` or `… hand-back --tasks <t>` (its exit 2
-  naming `/thread:repair` sends the card to `repair`). An `engine-snapshot:` refusal is re-run once from the root it
+  naming `/thread:repair` sends the card to `repair`; a `Hand it back` that carries `claims` lands only after **A claimed
+  act is checked** above). An `engine-snapshot:` refusal is re-run once from the root it
   names; a resolve exit 3 leaves that rollout's cards unlanded, reported with its stderr line.
 - `felt-passed` and `felt-failed`: from the plugin root,
   `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py felt-check --task <t> --passed|--failed '<his words>'`.

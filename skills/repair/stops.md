@@ -18,11 +18,18 @@ the rest read the clock.
 - **Scope.** Every rollout of every project, parallel and serial, read through one list: `unfinished-rollout.py
   stops`. The pass writes only through the eight commands below. Each recording command writes the stop's `## Stops
   pass` entry on its home note and its pair of Cleared for you lines; nothing else of the pass's reaches a note.
-- **Never.** The pass never acts on a Felt check, a merge setting, a spend, a credential or a sign-in (the owner
-  rule's rules 1 and 2: never listed, and refused if named), a gate a rollback cannot undo (a `cannot_undo` class), a
-  gate that Upkeep's fence or `live_publish_systems` refuses, or a stop on a paused rollout (it reads held). It never
-  edits a note by hand, sends a notification, raises a Call, starts a schedule run, asks a question or runs an undo:
-  an undo is his, run by repair on his word (repair § 3, *Overturning a Cleared-for-you line*).
+- **Never.** The pass acts on a Felt check, a sign-in or a credential gate only by its named route (S4 § Routes, the
+  stop's `route`, p72-1); it never acts on one that carries no `route`, a merge setting, a spend, an `unclosed` chain,
+  a carried fix's Felt check or a check of feel or look (the owner rule's rules 1 and 2: never listed, and refused if
+  named), a gate a rollback cannot undo (a `cannot_undo` class), a gate that Upkeep's fence or `live_publish_systems`
+  refuses, or a stop on a paused rollout (it reads held; a routed Felt check is never held). It never writes a
+  `## Launch`. It never edits a note by hand, sends a notification, raises a Call, starts a schedule run, asks a
+  question or runs an undo: an undo is his, run by repair on his word (repair § 3, *Overturning a Cleared-for-you
+  line*).
+- **Reads for route `felt`.** Besides the eight commands, the pass may run read-only `gh` and `git` reads (`gh pr
+  view`, `gh pr checks`, `gh run view`, `git log`, `git show`) to make a Felt check an agent can make; none of them
+  writes. No browser session, no key and no page load: a check that needs one is marked his on its first pass (S4
+  § Routes).
 - **The eight commands.** These, and no other:
   1. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops` (read-only, S1 and S4);
   2. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <note>` (read-only:
@@ -57,9 +64,10 @@ the rest read the clock.
 ## S1. Read the list
 
 Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops` and read its one JSON line:
-`stops[]` (each `system` stop with its `key`, `home`, `held`, `pausedFor`, `elsewhere` and `last`, and on a chain's row
-its `dependants`, `question` and `fingerprint`), `broken[]`, `unbuilt[]`, `owed[]`, `unrecorded[]`, `freed[]`, `due`
-and `held`. `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) is read-only and never counted: the
+`stops[]` (each `system` stop with its `key`, `home`, `held`, `pausedFor`, `elsewhere`, `last` and `route`, on a
+chain's row its `dependants`, `question`, `fingerprint` and `launch`, and on a row the pass handed back its `handed`,
+`unseen`, `behind` and `unlisted`), `broken[]`, `unbuilt[]`, `owed[]`, `unrecorded[]`, `freed[]`, `due` and `held`.
+`due` also counts a handed-back row whose reading is unseen (its `unseen` true), so a pass runs to record it. `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) is read-only and never counted: the
 pass acts on none of it. `due` 0 ends the pass at S6 with `0 acts`. Any other exit ends it too: print its stderr line, write nothing.
 
 ## S2. Close what a cut left open
@@ -93,6 +101,50 @@ When S2 or S3 wrote, run `stops` again first. Then, for each `stops[]` entry who
 fits (the by-source table below names what each source takes); an act its source does not take is refused, and the
 stop goes on to the next rule:
 
+**Routes** (p72-1, ADR 0090 § p72-1). A Felt check, a sign-in or a credential gate, which the owner rule would call
+his, reads `system` while it carries a `route`, and the pass tries that route before any rule; one with no `route` is
+his and never listed. A routed stop takes its route's acts, `left` and `his`, and goes to rule 5 when its route is
+spent or refused.
+
+- **`sign-in`**: a chain's set-aside on a preflight sign-in, its chain `start: unattended`, the reason's server declared
+  in its task's `## Launch`, and never handed back by a pass before (one pass hand-back per task). `stops-record --begin
+  --act handed-back --key <key> --home <home> --why '<why>'` prints `{rollout, tasks, now}`; then `engine-snapshot.py
+  resolve --rollout <rollout>` for the `root`; then, from that root, `hand-back --tasks <t> --now <now>`; then
+  `stops-record --finish --key <key> --home <home>`. `--begin` refuses a chain on which a manual hand-over stands: mark
+  it his (rule 5), its pick naming the hand-over. A `resolve` that prints no `root`: `stops-record --act left --key
+  <key> --home <home> --refused '<its line>'`, and S5's guard on the next pass.
+  - The row it handed back stays a stop (`act` `wait for a Leg`, `handed` set) until a Leg claims it. It reads one of
+    three, first match: held_of's own (`paused`, `Leg open`, `lead unread`); `its chain waits behind another` (`behind`
+    names the chain ahead); else `handed back: waits for a Leg` (`unlisted` names why its chain is off the Waiting list,
+    else null). Its `held` is that reading, but null once the waiting reading has stood seen for 20 hours on its clock,
+    which runs from the later of `waitingSince` and the chain's latest Leg `began`, `resumed` or `closed`.
+  - For each such row: `unseen` true, S5's `left --held` records the reading; `held` null, `leg.py wait-on --rollout
+    <rollout> --task <t> --not-taken --why '<why>'` takes it back, set aside again as it was, and it then reads his. A
+    take-back refused (an open Leg) is recorded `left --refused`; refused again, S5's guard marks it his, its pick
+    `Take over the open Leg: /thread:repair [[<chain>]] takes it over, and the row then runs or is set aside`.
+  - A sign-in row whose `## Launch` does not declare its server carries no `route`: it is his already, its detail naming
+    the Launch line to add. The pass never writes a `## Launch`.
+- **`precedent`**: a gate-pending task every pending gate of which he signed in the same words on another task (its
+  `## Approved gates` line, dated in his sign-off, no machine mark), none a spend, a `cannot_undo` class or a live
+  publish. `sign-ruling --task <t> --precedent <that task> --why '<why>'`, on the run route only.
+- **`read-only`**: a gate-pending task every pending gate of which is a `credential:` gate that reads as a read-only
+  read with a key already on this Mac. `sign-ruling --task <t> --ruling '<his ruling, verbatim>' --where
+  '~/.agents/knowledge/how-lachy-decides.md' --why '<why>'`, on the run route only.
+- **`felt`**: an `open` Felt check on a task that is not a carried fix, settled on its first pass, never held. Read what
+  it names with S0's `gh` and `git` reads; when the read settles it, `stops-record --act checked --key <key> --home
+  <home> --saw '<what it read>' --why '<why that settles it>'`, which records it passed by the agent. Anything else is
+  rule 5 on this pass: a reading that fails it (no fix is filed), and a check that needs a browser session, a key, or
+  how something feels or looks, which is marked his, its pick naming the sitting or task that makes it (`Leave it
+  open: …`).
+- An `unclosed` chain (every row done, its Complete never run, off the Waiting list) is his and never listed:
+
+  | Its why | Off the list because | Whose |
+  |---|---|---|
+  | `unclosed-hand` | no `start: unattended`: it is run by hand | his: its closing Leg is his to start |
+  | `unclosed-hand-over` | a manual hand-over stands | his: that hand-over's prompt starts it |
+  | `unclosed-silent` | no Leg acts next | his: a repair runs its Complete |
+  | `unclosed-other` | anything else that keeps it off | his: a repair reads why |
+
 1. **Its work cannot run where it was put** (a `work elsewhere` set-aside, `elsewhere` true; a row outside its chain's
    reach). A chain's set-aside only: `stops-record --begin --act rerouted --key <key> --home <home> --why '<why>' --place
    '<the place its work needs>'` prints `{rollout, tasks, …}` (`--place` is required: the closing line's `place` is the
@@ -115,6 +167,8 @@ stop goes on to the next rule:
      '<the ruling, verbatim>' --fingerprint <fingerprint> --form hand-back --now <now>`, then `hand-back --tasks <t>
      --answer <the stamp record-answer printed>`, then `stops-record --finish --key <key> --home <home>`. Only a
      `## Needs you` question is answered this way; any other set-aside goes on to rule 4.
+   - A gate on route `precedent` or `read-only` (p72-1): § Routes' `sign-ruling` form, its precedent named or its
+     ruling quoted from how-lachy-decides.md.
    - After the pass signs a gate or hands back an answer in a parallel rollout, that rollout's other stops read
      `held: lead working` for the rest of this pass: the task reads `in_progress` (run route) or `review` (Integration
      route), the pass's own Run-record lines read as the lead's life sign for 45 minutes, and an `in_progress` task also
@@ -134,7 +188,10 @@ stop goes on to the next rule:
    - `set-aside`: `Leave it set aside`, `Hand it back`, `Defer it`;
    - `hold`, `hand-over`, `hold-cycle`: `Leave it`;
    - `take-out`: `Run it again`, `Rewrite it`, `Park it`, `Drop it`, `Leave it for now`;
-   - `left-out`: `Leave it`, `Schedule it`.
+   - `left-out`: `Leave it`, `Schedule it`;
+   - `felt-check`: `Leave it open`, `Passed`, `Failed` (p72-1);
+   - a row the pass handed back (`act` `wait for a Leg`): `Leave it`; its pick for a refused take-back opens with no
+     label, so the card puts it as `As proposed`.
    A `left-out` row a hands-on step holds is never marked: it is his (owner rule 1), so `stops[]` never lists it and
    the helper refuses it. Once his Done clears it, it is in `freed[]`, never counted or acted on: it waits for its
    project's next default or Steer-only orient, a child orient orient-all starts included, whose § 6 schedules it with
@@ -149,6 +206,9 @@ stop goes on to the next rule:
 | `left-out`, `take-out` | — | — | — | `stops-record --act parked` |
 | a `broken[]` row | — | `wait-on --broken` | — | `--begin`, `defer`, `--finish`, no dependants |
 | `hold`, `hand-over`, `hold-cycle` | — | — | — | — |
+| a chain's sign-in `set-aside`, route `sign-in` | — | — | § Routes: `--begin`, `hand-back`, `--finish`, then `wait-on --not-taken` | — |
+| a `gate`, route `precedent` or `read-only` | — | — | `sign-ruling`, § Routes' form | as a chain's `gate` |
+| a `felt-check`, route `felt` | — | — | § Routes: `stops-record --act checked` | — |
 
 A dash is rule 5, but on a `broken[]` row, which takes no `his` (S3): `wait-on --broken` sets it aside, and rule 5 marks
 that set-aside. Older engines' writers (`defer`, `record-answer`, `hand-back`) run from
@@ -159,6 +219,8 @@ that stop: it was already done.
 
 - A stop whose `held` is set: `stops-record --act left --key <key> --home <home> --held`. Its reason is the reading
   itself, so a repeat under the same hold writes nothing.
+- A row the pass handed back (p72-1) has its reading recorded by the same `left --held` whenever its `unseen` is true;
+  a reading the ledger already holds prints `[no-change]`.
 - A writer's refusal whose line reads `the stop reads held:` also gets `--act left --held`. Any other refusal:
   `stops-record --act left --key <key> --home <home> --refused '<its line, verbatim>'`.
 - A stop whose `last` is a `left` with `refused`, refused again for a reason other than held, goes to rule 5. A

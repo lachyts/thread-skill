@@ -184,6 +184,30 @@ test('the done minute counts whole: an act at done + 30 s counts, one at done + 
   assert.equal(before.handsOff.handsOff, 7, 'an act before the chain began is a question before the run')
 })
 
+// p72-1 (ADR 0090 § p72-1): a Stops pass's hand-back of a chain's row after a sign-in stop is no act of his. Its
+// `handed-back via=retry` Run-record line is named by a Cleared for you `handed-back` line (rollout, task, recordTs as
+// the same instant, another offset included); unnamed, named at another instant, or with an unreadable ledger, it is
+// his retry.
+test('a Stops pass hand-back is no act; the same line unnamed, at another instant or with an unreadable ledger is his retry', (t) => {
+  const HB = [[at('13:10'), 'handed-back', 't5', { via: 'retry', arm: 'run' }]]
+  const ledger = (fx, recordTs, { unreadable = false } = {}) => {
+    const p = path.join(evDir(fx.home), 'cleared.jsonl')
+    if (unreadable) { fs.mkdirSync(p); return fx }
+    fs.writeFileSync(p, JSON.stringify({ v: 1, ts: '2026-10-20T02:10:00.000Z', kind: 'cleared', rollout: null, task: null,
+      act: 'handed-back', source: 'set-aside', key: 'abcdef012345', home: 't5', why: 'w', stopRollout: SLUG, stopTask: 't5',
+      recordTs, did: 'd', undo: 'u' }) + '\n')
+    return fx
+  }
+  const named = ok(score(ledger(fixture(t, { events: HB }), '2026-10-20T02:10:00.000Z')))
+  assert.deepEqual([named.handsOff.handsOff, named.handsOff.landed, named.handsOff.tasks], [7, 7, []], 'the pass hand-back is hands-off')
+  for (const [why, fx] of [['no ledger line', fixture(t, { events: HB })],
+    ['a ledger line of another instant', ledger(fixture(t, { events: HB }), '2026-10-20T02:11:00.000Z')],
+    ['an unreadable ledger', ledger(fixture(t, { events: HB }), null, { unreadable: true })]]) {
+    const d = ok(score(fx))
+    assert.deepEqual([d.handsOff.handsOff, d.handsOff.tasks.map((x) => [x.task, x.acts.map((a) => a.kind)])], [6, [['t5', ['retry']]]], why)
+  }
+})
+
 test('a missing record reads no acts, flagged', (t) => {
   const d = ok(score(fixture(t, { events: [] })))
   assert.equal(d.handsOff.rate, 1)

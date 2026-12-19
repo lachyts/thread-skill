@@ -224,6 +224,7 @@ words, so the Stage's line can count his alone (chorus-p137-1).
 1. source `felt-check` or `merge-setting`, kind `sign-in` or `credential`: `his`. Only his hands, his sign-in or his
    account move them (Chorus ADR 0131 d1). The merge setting is not on that decision's list; it is his because only his
    pick restores or dismisses it (ADR 0080 d5). p67-2's hands-on row joins this arm when it lands.
+   *(Amended 2026-12-19 by p72-1, § p72-1 below.)*
 2. kind `spend`, or a gate `gated_inputs.py`'s `cannot_undo` reads a class for (d2): `his`, by his ruling of 9 Dec
    2026 (a gate whose act a rollback cannot undo). The `irreversible` label decides nothing (the task's Decided for
    you).
@@ -395,7 +396,7 @@ undone and questions of concept reach him.
 as a file (the Backlog orient's pattern, ADR 0071). Not a skill of its own: every act is a repair verb, his overturn
 already goes to `/thread:repair`, and a skill would cost a listing, a router entry and routing evals for a command
 only the Stage sends verbatim. It runs with nobody watching and asks nothing. The Stage starts it once a day while
-`unfinished-rollout.py stops` reads `due` above zero (chorus-p137-3).
+`unfinished-rollout.py stops` reads `due` above zero (chorus-p137-3). *(Amended 2026-12-19 by p72-1, § p72-1 below.)*
 
 **One list.** `stops` reads needs-you's own items (`needs_reading`, the body `needs-you` prints) and, for each `system`
 item, its `key` (`_pass_mark_key(source, text)`), its `home` (`home_of`: the first of task and rollout the walk index
@@ -426,6 +427,7 @@ a schedule run, asks a question or runs an undo. A stop is held, and left with o
 its rollout is paused (`paused:`, a drain, a catch-up or a hand-over; a gate under a sign-off pause is not held, so the
 pass may sign there), its chain has a Leg open, or its parallel rollout's lead is working (`_running_by_rollout` at
 `--now`, else `moving_verdict` reads `moving`; `lead unread` on a `MovingError`). `held_of` is that one reading.
+*(Amended 2026-12-19 by p72-1, § p72-1 below.)*
 
 **The pass's own act holds the rest of a parallel rollout for that pass.** After `sign-ruling`, or the answer path's
 `hand-back`, the task reads `in_progress` on the run route or `review` on the Integration route (`_sign_route` and
@@ -572,3 +574,124 @@ dry run, an area or scoped target and `--backlog` put no card and write no stamp
 7. A take-out ruling lands at the reshuffle's gate, so it is shown in R4's table before any write.
 8. `undo <n>` runs in the orient session that showed the line.
 9. Steer only shows the stops and how many wait, and puts no card.
+
+## p72-1: the Stops pass tries another route before a stop is his
+
+Date: 2026-12-19. Task: [[thread-skill-p72-1-the-stops-pass-tries-another-route-before-a-stop-is-his]].
+
+On the morning of 18 Dec the needs-you list read twelve stops his, and the owner rule (d1, rules 1 and 2) had sent
+every one to him at once: two sign-in set-asides, three credential gates and Felt checks of several kinds. Some of
+them an agent could have moved: a sign-in the Leg's own session lacked while a fresh session had it, a gate he had
+already signed in the same words, a read-only key read, a Felt check a `gh` read settles. This section gives the pass
+a route to try before such a stop is his.
+
+**d1. Routes.** A stop the owner rule calls his at once (rule 1's Felt check and sign-in, rule 2's credential gate)
+reads `owner: system` with a `route` on its `stops[]` entry while that route is untried; `his` counts what survives.
+The stop's `why` is unchanged by its route (it says what the stop waits for if no route clears it), so a `his` mark
+never leaves a stale sentence. `ROUTES = ("sign-in", "precedent", "read-only", "felt")` (`unfinished-rollout.py`) and
+`STOPS_ROUTE_ACTS` (`reconcile-rollout.py`): `sign-in` takes `handed-back` and `taken-back`, `precedent` and `read-only`
+take `signed`, `felt` takes `checked`. The eight sanctioned commands stay eight: `hand-back` is already one. A task
+with gates of two routes, or one routed gate and one other, is not routed.
+
+**d2. Route `sign-in`, state A.** A row is routed when all five hold: it is set aside on a serial chain; its chain is
+`start: unattended`; its reason matches `PREFLIGHT_SIGN_IN_RE`; the reason's server is in its note's `## Launch` set;
+and it is not spent. *Spent* is any `handed-back` entry of source `set-aside` in the task's `## Stops pass`, whatever
+its key: one pass hand-back per task. The unrouted cases are his at once, the first that fits: spent (state C); a
+parallel rollout's row or a hand-run chain (why `sign-in`); a reason whose server the Launch does not declare (why
+`sign-in-undeclared`, its `detail` opening with the Launch line to add). The pass hands a state-A row back with
+`stops-record --begin --act handed-back`, `engine-snapshot.py resolve`, `hand-back --tasks <t> --now <now>` from that
+`root`, and `stops-record --finish`; `--begin` refuses a chain on which a manual hand-over stands, and the pass marks
+that row his.
+
+**d3. The server comparison** (`_sign_in_server`, `_launch_servers`, one copy, read by the route and by a card's
+`probe`). The Launch side is `{mcp_server(t).casefold()}` over `required_mcp` of the note's `## Launch`, the call
+`leg.py` begin makes. The reason side takes `PREFLIGHT_SIGN_IN_RE`'s token, strips backticks and a trailing `*`, `:`,
+`,` or `.`, takes `mcp_server` of it when that differs, else strips a leading `mcp__` and trailing `_`, and
+case-folds. So `webflow`, `mcp__webflow` and `mcp__webflow__*` all read `webflow`; a `claude_ai_` server matches only a
+Launch that declares that same server.
+
+**d4. State B, its readings and the bound.** A row the pass handed back and no Leg has claimed stays an item:
+`system`, `route: sign-in`, in `clearing`, `act: wait for a Leg`, why `sign-in-handed`. Its reading, first match:
+`held_of`'s own (`paused`, `Leg open`, `lead unread`); `its chain waits behind another` (`behind` names the chain
+ahead); else `handed back: waits for a Leg` (`unlisted` names why the chain is off the Waiting list, else null). The
+ledger's recording lines (the `handed-back` closing line's `reading`, a `left` line's `held`) give `seen`, the newest
+recorded reading, and `waitingSince`, the start of the unbroken run of recording lines that read the waiting one.
+`unseen` is true when the current reading differs from `seen`, and `due` counts every unseen entry, so every change of
+reading brings a pass, which records it (S5's `left --held`). `held` is null, and the row due, once the waiting reading
+has stood seen for `HAND_BACK_HOURS = 20` hours from the later of `waitingSince` and the chain's latest Leg stamp. A
+Leg stamp is a Leg-log `began`, `resumed` or `closed` line, no other kind: a `set aside` line another row's wait
+writes does not restart the clock. A due row is taken back by `leg.py wait-on --not-taken` and set aside again as it
+was, holding what it held in state A. A take-back refused beside an open Leg is recorded `left --refused` (no reading,
+so it stays due); refused again, S5's guard marks it his, its pick naming the open Leg's take-over. A ledger that
+cannot be read leaves the entry held at its current reading, `unseen` false, with a WARN.
+
+**d5. State C.** A row set aside again with a preflight reason after a spent hand-back is his at once, its why the
+first that fits: `sign-in-overturned` (his own undo of the hand-back stands as a `his` mark), `sign-in-untaken` (the
+pass took it back and no Leg ran since), else `sign-in-tried` (a Leg's preflight failed again).
+
+**d6. Routes `precedent` and `read-only`.** `precedent`: every pending gate of the task is equal, under `_norm_gate`,
+to an `## Approved gates` line of another task that carries his approval date and no machine mark (`_gate_precedent`,
+an allowlist), none a spend, a `cannot_undo` class or a live publish; `sign-ruling --precedent <that task>`, on the run
+route only. `read-only`: every pending gate is a `credential:` gate the read-only fence passes. The fence reads the
+text after the first colon, case-insensitive: it opens with `read`; it holds `read-only` or `read only`; it holds
+`already on this Mac` or `already on the Mac`; it holds no deny word; it hits no `gated_inputs.SPEND` or `MARKER`; and
+it names at most one env token. The deny words are whole words in their present-tense forms (base, `-s`/`-es`,
+`-ing`): write, create, delete, update, send, insert, upsert, modify, publish, deploy, rotate, grant, post, remove,
+edit, change; and the phrase `new key`. A past participle (`created`, `sent`) describes the data read and is not
+denied. `sign-ruling --ruling` lifts its credential refusal only when `--where` realpaths to `how-lachy-decides.md` and
+the stage is `run`; the quote fence, `cannot_undo`, live publish, Upkeep's fence, the status check and the pause check
+all stay.
+
+**d7. Route `felt`.** An `open` Felt check on a task that is not a carried fix is the pass's on its first pass and is
+never held. The pass reads what it names with read-only `gh` and `git` reads; when the read settles it,
+`stops-record --act checked --saw '<what it read>'` records it passed by the agent. Anything else is marked his on
+that pass: a reading that fails it (no fix is filed by the pass), and a check that needs a browser session, a key, or
+how something feels or looks, its pick naming the sitting or task that makes it. A carried fix's Felt check stays his
+(ADR 0081 d3).
+
+**d8. An unclosed chain.** A new needs-you source, `unclosed` (kind `hands-on`): a serial chain whose every row is done,
+whose Complete never ran and which is off the Waiting list, its latest Leg stamp at least `UNCLOSED_QUIET_HOURS = 24`
+old. It is his by rule 1 and never routed.
+
+**d9. A pass hand-back is no act of his.** The Run record's `handed-back` line a pass writes names the Stops pass, and
+score.py's `human_act` and reflect.py's `chain_moved_by` read it as the pass's (`handed-back (stops-pass)`), never his
+retry.
+
+**d10. A claimed act is checked** (orient § 3.7). A `Hand it back` on a sign-in set-aside's card carries
+`claims: "sign-in"` and a `probe` of `[{server, namespace, alias, folder}]`. Before it lands, the orient runs schedule
+S3.7's check for each entry, reading one account, the one a fresh shell opens, never the Stage's other Logins. A
+signed-out entry stops the land and nothing is written; his words "hand it back anyway" land it, reported unseen. A
+check that cannot run lands with the report naming why. Only a serial chain's row carries the claim; a `Signed in` on a
+left-out row is checked by schedule's own S3.7 through the steer.
+
+**The new whys** (`WHYS`, each a fixed sentence from `{task}`, `{tool}` or `{rollout}`):
+
+| Key | Sentence |
+|---|---|
+| `sign-in-handed` | `{task} was handed back after a sign-in stop and waits for a session signed in to {tool} to take it.` |
+| `sign-in-undeclared` | `{task} waits for you to sign in to {tool}: its Launch section does not name {tool}, so no session can be matched to it.` |
+| `sign-in-untaken` | `{task} waits for you to sign in to {tool}: it was handed back and no session took it.` |
+| `sign-in-tried` | `{task} waits for you to sign in to {tool}: it was handed back and stopped on a sign-in again.` |
+| `sign-in-overturned` | `{task} waits for you to sign in to {tool}: you undid its hand-back.` |
+| `unclosed-hand` | `{rollout} has every task done, but its Complete never ran: it is run by hand, so its closing Leg is yours to start.` |
+| `unclosed-hand-over` | `{rollout} has every task done, but its Complete never ran: its last Leg handed over by hand and no Leg has begun since.` |
+| `unclosed-silent` | `{rollout} has every task done, but its Complete never ran, and nothing will start the Leg that runs it.` |
+| `unclosed-other` | `{rollout} has every task done, but its Complete never ran: it is off the Waiting list, so no Leg runs it.` |
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. Only a pass is recorded as `checked`: a Felt check the read fails is marked his, and the pass files no fix, since a
+   failed reading by an agent is not his failure.
+2. The pass makes no browser or keyed read. **The departure:** a Felt check an agent can make only in a browser session
+   or with a key reads `his` after the pass, its pick naming the sitting or task that makes it. Of the recorded twelve
+   of 18 Dec it is four (three browser walks of the live site and one PostHog read), so one pass takes `his` from 12 to
+   8, not to 4. The follow-up "a Felt check an agent can make only in a browser or with a key waits on an agent task,
+   never on him" removes it.
+3. No engine move: a legacy-snapshot chain whose sign-in route fails stays held on him. The follow-up "a held chain
+   moves to the current engine" builds the move.
+4. The pass never writes a `## Launch`: a sign-in row whose Launch does not declare its server is his at once, its
+   detail naming the line to add.
+5. The claimed-act check reads one account and rides a serial chain's row only; the Stage's Logins are read only by
+   Chorus (the follow-up for the needs-you board's probe against `logins.mcp_grants`). With no usable Login his
+   sign-in ask arrives about a day later than before (one hand-back and its 20 hours).
+6. A hold that starts and ends between two passes is never seen, so it does not restart the 20 hours.

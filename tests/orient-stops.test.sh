@@ -15,6 +15,12 @@
 #       `Leave it:` pick on a set-aside or a take-out is that card's own leave option; an overturn's mark picks nothing.
 #   O9  a question on the set-aside: Hand it back goes to repair with his words, so a skip leaves it set aside.
 #   O6  the cards' writers land: approve-gates and hand-back clear both Demo cards.
+#   O10 p72-1's claims (ADR 0090 § p72-1; orient § 3.7's *A claimed act is checked*): Hand it back on a serial chain's
+#       sign-in set-aside carries `claims` and a `probe` of the row's Launch cell, the Launch item's namespace (or, on
+#       an undeclared row, the Launch-line form of the reason's token); none when it lands repair for a question, on
+#       a parallel rollout's sign-in set-aside, or on a set-aside that is no sign-in; Signed in on a left-out sign-in
+#       card probes each Launch item, alias and folder null; no other option claims; the unclosed card; a handed-back
+#       row marked his; the undeclared row's Why and Detail.
 # One temp vault; HOME, the events dir, the seen file and the lock dirs temp; --now pinned. Fast tier. bash 3.2-compatible.
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
@@ -50,13 +56,15 @@ note() {
 sec() { printf '\n%s\n\n%s\n' "$2" "$3" >> "$T/$1.md"; }
 diag() { sec "$1" '## Blocker diagnosis' "### Run 1 ($3)"$'\n\n'"$2"$'\nmore detail'; }
 gates() { local s=$1 g out=""; shift; for g in "$@"; do out="$out- $g"$'\n'; done; sec "$s" '## Gated inputs (awaiting sign-off)' "${out%$'\n'}"; }
-# chain <slug> <log> <task>...: a live serial rollout of project $P, its Leg log <log>
+# chain <slug> <log> <task>...: a live serial rollout of project $P, its Leg log <log>; CELL its Launch cell, XFM a
+# frontmatter line more
 chain() {
   local s=$1 log=$2 t i=0; shift 2
   { printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nprojects: ["[[%s]]"]\n' "$P"
+    [ -n "${XFM:-}" ] && printf '%s\n' "$XFM"
     printf 'shape: serial\nchain_copies: []\nsurfaces:\n  - "vault:Work/%s"\n---\n\n## Notes\n\n' "$s"
     printf '## Queue\n\n| # | Task | Launch | Surfaces |\n|---|---|---|---|\n'
-    for t in "$@"; do i=$((i + 1)); printf '| %s | [[%s]] | `cc-demo` | `vault:Work/%s` |\n' "$i" "$t" "$s"; done
+    for t in "$@"; do i=$((i + 1)); printf '| %s | [[%s]] | %s | `vault:Work/%s` |\n' "$i" "$t" "${CELL:-\`cc-demo\`}" "$s"; done
     printf '\n## Leg log\n\n%s\n' "$log"; } > "$T/$s.md"
 }
 key() { python3 -c 'import hashlib, sys; print(hashlib.sha256(f"{sys.argv[1]}\n{sys.argv[2]}".encode()).hexdigest()[:12])' "$1" "$2"; }
@@ -116,7 +124,8 @@ note e-left open - 'Publish the page'
 sec e-left '## Left out at schedule' "- 2026-11-18 e-left: needs mcp__x__*, which did not read signed in: sign in to x, then /thread:orient --steer
 - 2026-11-20 e-left: unsigned gate: $NG; /thread:schedule --tasks e-left asks you to approve it, and chains it once approved"
 sec e-left '## Approved gates' "- $NG (approved 2026-11-21, asked ahead at schedule)"
-note e-felt done - 'Try the panel' 'merged: 2026-12-09T00:00:00+00:00'
+# a carried fix's Felt check (review, merged, Live): his proof, never routed (p72-1), so it stays his
+note e-felt review - 'Try the panel' 'merged: 2026-12-09T00:00:00+00:00' 'live: 2026-12-09T05:00:00+00:00'
 sec e-felt '## Felt check' '- 2026-12-09T10:00+00:00 open: try [[e-felt]] by hand once it is live'
 # the take-out's and the left-out row's texts, as needs-you reads them, for their marks
 N=$(python3 "$UR" needs-you --tasks-dir "$T" --now "$NOW" --gh-bin "$TMP/no-gh" 2>/dev/null)
@@ -136,6 +145,7 @@ CL 2026-12-11T01:00:00Z signed aaaaaaaaaaa2 c-sign Demo "$DU, \"stopTask\": \"c-
 CL 2026-12-11T02:00:00Z parked aaaaaaaaaaa3 c-park 'Other, Demo' '"did": "d", "undo": "none: a park is undone by hand"'
 CL 2026-12-01T00:00:00Z signed aaaaaaaaaaa4 c-early Demo "$DU"
 CL 2026-12-16T00:00:00Z signed aaaaaaaaaaa5 c-late Demo "$DU"
+CL 2026-12-16T01:00:00Z checked aaaaaaaaaab1 c-checked Demo "$DU, \"saw\": \"the checks read green\""   # p72-1's act, after until
 CL 2026-12-11T00:00:00Z signed aaaaaaaaaaa6 c-other Other "$DU"
 CL 2026-12-11T05:00:00Z left aaaaaaaaaaa7 c-left Demo "$DU"
 CL 2026-12-11T06:00:00Z began aaaaaaaaaaa8 c-began Demo '"of": "signed"'
@@ -186,7 +196,7 @@ echo "== O2 cleared[]"
 cards --project Demo --since 2026-12-10T00:00:00Z
 ok "$(c '[(l["n"], l["act"], l["task"], l["rollout"], l["undo"]) for l in d["cleared"]], d["leftCount"]')" \
   "([(1, 'signed', 'c-sign', 'ro-d', 'python3 -B /r/x.py undo'), (2, 'parked', 'c-park', None, 'none: a park is undone by hand'), (3, 'waits', 'c-wait', 'ro-d', 'python3 -B /r/x.py undo')], 1)" \
-  "O2: the window's Demo acts in ts order with their undos; before since, after until, another project, left, began and an undone act are absent"
+  "O2: the window's Demo acts in ts order with their undos; before since, after until (a p72-1 checked line too), another project, left, began and an undone act are absent"
 ok "$(c 'sorted(d["cleared"][0])')" "['act', 'did', 'n', 'rollout', 'task', 'ts', 'undo']" "O2: a cleared line's keys"
 
 echo "== O3 since"
@@ -290,6 +300,74 @@ python3 "$RR" approve-gates --tasks d-gate --rollout "$T/ro-d.md" --tasks-dir "$
 python3 "$RR" hand-back --tasks d-aside --tasks-dir "$T" >/dev/null 2>"$TMP/err"; ok "$?" 0 "O6: hand-back hands the set-aside back"
 cards --project Demo --since 2026-12-10T00:00:00Z
 ok "$rc|$(c 'd["count"]')" "0|0" "O6: no Demo card is left"
+
+echo "== O10 p72-1: a claimed act carries its probe"
+P=Route
+PRE() { printf 'Set aside by Leg 1 of [[%s]]: preflight: %s did not answer' "$1" "$2"; }
+MCPW='- **MCP:** required `mcp__webflow__*`'
+# ro-h, run by hand from /f: a declared sign-in row, one with a question, and a set-aside that is no sign-in (his by a mark)
+CELL='`cc-demo` from `/f`' chain ro-h "$(L 2026-12-01T00:00+00:00 'began: leg-1 session s0 in cc-demo from /f'
+L 2026-12-02T01:00+00:00 'set aside [[h-in]] (blocked): preflight'
+L 2026-12-02T01:00+00:00 'set aside [[h-q]] (blocked): preflight'
+L 2026-12-02T01:00+00:00 'set aside [[h-plain]] (blocked): the copy')" h-in h-q h-plain
+for x in h-in h-q; do note $x blocked ro-h -; diag $x "$(PRE ro-h webflow)" 2026-12-02T01:00+00:00; sec $x '## Launch' "$MCPW"; done
+sec h-q '## Needs you' 'Which Webflow site?'
+note h-plain blocked ro-h 'Rewrite the hero'; diag h-plain 'Set aside by Leg 1 of [[ro-h]]: the copy needs a rewrite' 2026-12-02T01:00+00:00
+mark h-plain 2026-12-05T00:00+00:00 his set-aside 'Set aside by Leg 1 of [[ro-h]]: the copy needs a rewrite' 'Leave it set aside: the copy waits on the brief'
+# ro-v, started unattended from /g: an undeclared sign-in row, and a row the Stops pass handed back, marked his
+XFM='start: unattended' CELL='`cc-web` from `/g`' chain ro-v "$(L 2026-12-01T00:00+00:00 'began: leg-1 session s0 in cc-web from /g'
+L 2026-12-02T01:00+00:00 'set aside [[v-und]] (blocked): preflight')" v-und v-hb
+note v-und blocked ro-v -; diag v-und "$(PRE ro-v mcp__claude_ai_Webflow)" 2026-12-02T01:00+00:00; sec v-und '## Launch' "$MCPW"
+note v-hb in_progress ro-v - 'handed_back: 2026-12-03T00:00+00:00'; diag v-hb "$(PRE ro-v webflow)" 2026-12-02T01:00+00:00
+sec v-hb '## Launch' "$MCPW"
+mark v-hb 2026-12-03T00:00+00:00 handed-back set-aside "$(PRE ro-v webflow)"
+mark v-hb 2026-12-04T00:00+00:00 his set-aside "$(PRE ro-v webflow)" \
+  'Take over the open Leg: /thread:repair [[ro-v]] takes it over, and the row then runs or is set aside'
+# ro-c, every row done and its Complete never run, run by hand: an unclosed chain
+chain ro-c "$(L 2026-12-01T00:00+00:00 'began: leg-1 session s0 in cc-demo from /f'
+L 2026-12-01T05:00+00:00 'closed: leg-1')" c-done
+note c-done done ro-c 'Done row' 'leg: 1'
+# a parallel rollout's sign-in set-aside, and a left-out sign-in row with two Launch items
+{ printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nprojects: ["[[Route]]"]\n---\n\n## Notes\n\n'
+  printf 'Project root: `%s`\n\n## Queue\n\n| # | Task |\n|---|---|\n| 1 | [[p-in]] |\n' "$TMP"; } > "$T/ro-p.md"
+note p-in blocked ro-p -; diag p-in 'preflight: webflow did not answer' 2026-12-02T01:00+00:00; sec p-in '## Launch' "$MCPW"
+note r-left open - 'Publish the page'
+sec r-left '## Left out at schedule' '- 2026-11-18 r-left: needs mcp__webflow__*, which did not read signed in: sign in to webflow, then /thread:orient --steer'
+sec r-left '## Launch' "$MCPW"$'\n- **MCP:** required `mcp__posthog__*`'
+cards --project Route
+ok "$rc" 0 "O10: stop-cards reads"
+ok "$(c '[(o["claims"], o["probe"]) for o in K["h-in"]["options"] if o["label"] == "Hand it back"][0]')" \
+  "('sign-in', [{'server': 'webflow', 'namespace': 'mcp__webflow__*', 'alias': 'cc-demo', 'folder': '/f'}])" \
+  "O10: Hand it back on a declared sign-in row claims sign-in, its probe the server, the Launch item and the row's alias and folder"
+ok "$(c '[o for o in K["v-und"]["options"] if o["label"] == "Hand it back"][0]["probe"]')" \
+  "[{'server': 'claude_ai_webflow', 'namespace': 'mcp__claude_ai_Webflow__*', 'alias': 'cc-web', 'folder': '/g'}]" \
+  "O10: on an undeclared row the namespace is the Launch-line form of the reason's token"
+ok "$(c '[(o["label"], o["land"], "claims" in o) for o in K["h-q"]["options"] if o["label"] == "Hand it back"], [("claims" in o) for o in K["h-plain"]["options"]]')" \
+  "([('Hand it back', 'repair', False)], [False, False, False, False])" \
+  "O10: none when Hand it back lands repair for a question, nor on a set-aside that is no sign-in"
+ok "$(python3 - "$UR" "$T" <<'PY' 2>&1
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("ur", sys.argv[1]); ur = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ur)
+rr = ur.load_rr(); T = Path(sys.argv[2]); walk = rr._walk_of(T)
+i = ur.needs_you_item("sign-in", "set-aside", "ro-p", "Route", "p-in", "preflight: webflow did not answer", "hand back or defer",
+                      owner="his", why="It waits.")
+print([(o["label"], o["land"], "claims" in o) for o in ur.stop_card(rr, T, walk, [i])["options"] if o["label"] == "Hand it back"])
+PY
+)" "[('Hand it back', 'hand-back', False)]" "O10: none on a parallel rollout's sign-in set-aside (no chain row, so no Launch cell)"
+ok "$(c '[(o["claims"], o["probe"]) for o in K["r-left"]["options"] if o["label"] == "Signed in"]')" \
+  "[('sign-in', [{'server': 'webflow', 'namespace': 'mcp__webflow__*', 'alias': None, 'folder': None}, {'server': 'posthog', 'namespace': 'mcp__posthog__*', 'alias': None, 'folder': None}])]" \
+  "O10: Signed in on a left-out sign-in card probes each Launch item, alias and folder null"
+ok "$(c 'sorted((x["stop"]["task"] or x["stop"]["rollout"], o["label"]) for x in d["cards"] for o in x["options"] if "claims" in o)')" \
+  "[('h-in', 'Hand it back'), ('r-left', 'Signed in'), ('v-und', 'Hand it back')]" "O10: no other option of any card claims"
+ok "$(c '[(x["stop"]["source"], x["stop"]["rollout"], [(o["label"], o["land"]) for o in x["options"]], x["ask"]["header"]) for x in d["cards"] if x["stop"]["source"] == "unclosed"]')" \
+  "[('unclosed', 'ro-c', [('Leave it', 'none'), ('Needs a change', 'repair')], 'Unclosed')]" "O10: the unclosed card: Leave it, or Needs a change through repair"
+ok "$(c 'L("v-hb"), L("v-hb", "land")')" "(['As proposed', 'Leave it', 'Needs a change'], ['repair', 'none', 'repair'])" \
+  "O10: a handed-back row marked his: As proposed through repair, Leave it, Needs a change, none claiming"
+ok "$(c 'K["v-und"]["rows"][0]["text"], [m["text"] for m in K["v-und"]["more"] if m["label"] == "Detail"]')" \
+  "('V und waits for you to sign in to Webflow: its Launch section does not name Webflow, so no session can be matched to it.', ['Its ## Launch declares no MCP line for claude_ai_webflow: add \"- **MCP:** required \`mcp__claude_ai_Webflow__*\`\", then hand it back.'])" \
+  "O10: the undeclared row's Why is its sentence, and More's Detail holds the Launch line"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "orient-stops: ALL PASS"; else echo "orient-stops: FAILED"; fi

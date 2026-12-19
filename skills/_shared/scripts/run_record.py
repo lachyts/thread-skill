@@ -519,7 +519,8 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      the reading's end. ledger.py prices its part of the not-running remainder as stalls/question (a
                      question's row) or held-by-design/quiet (a Stage quiet's, a Mac-wide hold by design, flagged, no
                      row).
-  cleared            act (began | rerouted | waits | set-aside | signed | answered | parked | his | left | overturned),
+  cleared            act (began | rerouted | waits | set-aside | signed | answered | parked | handed-back | taken-back |
+                     checked | his | left | overturned),
                      source (the stop's needs-you source, or broken-wait), key (12 hex: _pass_mark_key's), home (the
                      slug of the note its `## Stops pass` entry sits on), why (the reason, typed once, or composed for a
                      held or refused `left`); did?, undo? (a closing line's, any act but began, and required there: the
@@ -531,10 +532,15 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      file), proposal? (a his mark's), then? (schedule), thenTasks? (what a rule-1 act leaves for
                      schedule: unfinished-rollout.py `stops`' owed), place?, waitsOn?, filed?, ran? (the model id that
                      ran the pass), refused? (a writer's line), answerAt? (the instant record-answer --now takes),
-                     recordTs? (its answer-recorded line's ts), undoes? (an overturned line's act: rerouted | waits |
-                     set-aside | signed | answered | parked | his), markedKey? (12 hex: the key of the stop an overturn
-                     marks his), stage? (run | integration: where a signed gate's task went). No rollout, no task; lands
-                     in cleared.jsonl. p71-4: reconcile-rollout.py _stops_emit, its one writer.
+                     recordTs? (its answer-recorded line's ts; a handed-back line's, its Run-record handed-back
+                     line's, p72-1), undoes? (an overturned line's act: rerouted | waits | set-aside | signed | answered
+                     | parked | handed-back | taken-back | checked | his), markedKey? (12 hex: the key of the stop an
+                     overturn marks his), stage? (run | integration: where a signed gate's task went), handedAt? (the
+                     instant a pass hand-back's --begin stamps and hand-back --now takes, p72-1), reading? (a handed-back
+                     row's reading at --finish), route? (the stop's route: sign-in | precedent | read-only | felt), saw?
+                     (a checked line's reading), precedent? (the task a precedent signature names). Acts: p71-4's, and
+                     p72-1's handed-back, taken-back and checked. No rollout, no task; lands in cleared.jsonl. p71-4:
+                     reconcile-rollout.py _stops_emit, its one writer.
   machine-sleep      at, wake (UTC Z stamps, at no later than wake: one closed sleep of the Mac, its Sleep and its full
                      Wake, as `pmset -g log` shows it). No rollout, no task; lands in machine.jsonl. p57-4: pmset keeps
                      about a week, so this log outlives it. Two writers, both reconcile-rollout.py machine_times with
@@ -819,7 +825,9 @@ docstring lists each verb's events and the stage, reasonClass and idle-reason ta
   standing=true (the Standing approval); `gate-signed` by=upkeep (Chorus's Upkeep signing for him on his standing word,
   approve-gates --upkeep-note, p60-2); `gate-signed` by=stops-pass and an `answer-recorded` line a `cleared` line of act
   `answered` names (its rollout and task, and its ts equal to the ledger line's recordTs as parsed instants): a Stops
-  pass's (p71-4), on a ruling of his it quotes; `handed-back` via=answer (the answer is the act) and via=descope (an
+  pass's (p71-4), on a ruling of his it quotes; a `handed-back` via=retry line that a `cleared` line of act
+  `handed-back` names (its rollout and task, its ts equal to the ledger line's recordTs as parsed instants): a Stops
+  pass's hand-back of a chain's row after a sign-in stop (p72-1); `handed-back` via=answer (the answer is the act) and via=descope (an
   automatic descope's re-entry); `auto-retry`; `auto-close` (p60-1: the engine closed a task landed work replaces whole). via=answer means a live answer of any block spent, `--answer`, or a
   fresh `(block -)` entry, not this block's answer only.
 - verify-skipped and inert-proof-failed (p29-3, ADR 0045): written by execute's lead-integrate.py prepare (through
@@ -2027,8 +2035,10 @@ REASON_MAX = 200
 SUITE_ID_RE = re.compile(r"s-[0-9a-f]{16}\Z")
 HEX12_RE = re.compile(r"[0-9a-f]{12}\Z")
 # p71-4: Cleared for you's acts (the Stops pass, reconcile-rollout.py _stops_act). `began` opens an act (its `of` one of
-# the rest); an `overturned` line names the act it undoes in `undoes`, never `began`, `left` or `overturned`.
-CLEARED_ACTS = ("began", "rerouted", "waits", "set-aside", "signed", "answered", "parked", "his", "left", "overturned")
+# the rest); an `overturned` line names the act it undoes in `undoes`, never `began`, `left` or `overturned`. p72-1's
+# routes add `handed-back`, `taken-back` (route sign-in) and `checked` (route felt).
+CLEARED_ACTS = ("began", "rerouted", "waits", "set-aside", "signed", "answered", "parked", "handed-back", "taken-back",
+                "checked", "his", "left", "overturned")
 CLEARED_OPENS = CLEARED_ACTS[1:]
 CLEARED_UNDOES = tuple(a for a in CLEARED_OPENS if a not in ("left", "overturned"))
 CLEARED_SOURCE_MAX = 80      # a source, a kind, a held reading, a model id
@@ -2343,7 +2353,12 @@ KINDS = {
                  "place": _short(CLEARED_TEXT_MAX), "waitsOn": _strlist, "filed": _short(CLEARED_SLUG_MAX),
                  "ran": _short(CLEARED_SOURCE_MAX), "refused": _short(CLEARED_TEXT_MAX),
                  "answerAt": _short(CLEARED_SLUG_MAX), "recordTs": _short(CLEARED_SLUG_MAX),
-                 "undoes": _enum(*CLEARED_UNDOES), "markedKey": _hex12, "stage": _enum("run", "integration")}),
+                 "undoes": _enum(*CLEARED_UNDOES), "markedKey": _hex12, "stage": _enum("run", "integration"),
+                 # p72-1: a pass hand-back's instant and the row's reading, a stop's route, a Felt check's reading
+                 # and a precedent signature's task
+                 "handedAt": _short(CLEARED_SLUG_MAX), "reading": _short(CLEARED_SOURCE_MAX),
+                 "route": _short(CLEARED_SOURCE_MAX), "saw": _short(CLEARED_TEXT_MAX),
+                 "precedent": _short(CLEARED_SLUG_MAX)}),
     # p55-3 (ADR 0085 d8): reconcile-rollout.py `lead-error` and its reconcile; the cross-field rule in _check_fields.
     "lead-error": (False, {"site": _enum(*LEAD_ERROR_SITES), "n": _int(1), "bound": _int(1)},
                    {"over": _true, "session": _str, "call": _enum(*LEAD_ERROR_CALLS),

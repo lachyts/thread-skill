@@ -56,6 +56,12 @@ should need before it merges, he picked: **a stronger review, then land flagged.
    ADR 0078 says. A fix stays a Carried fix until Proven, as ADR 0078 says, and his Felt check is the evidence that
    proves it (review #13). His check closes the row; a check that fails is filed as a fix of the landed task,
    which is how an Escape is already counted.
+   *Amended 2026-12-19 (p72-1, ADR 0090 § p72-1):* an open Felt check on a task that is not a carried fix is first
+   the Stops pass's. An agent makes the check when a read-only `gh` or `git` read settles it and records what it saw
+   (`stops-record --act checked`, which closes the row as passed by the agent, his undo reopening it); anything
+   else, a failing reading or a check that needs a browser session, a key, or how something feels or looks, is
+   marked his on that pass and stays on his list. A carried fix's Felt check stays his alone: it is the evidence
+   that proves the fix.
 
 Considered: *hold the pull request for his own check* (offered, not picked: every device task and its dependants
 would wait on him); *no special rule* (offered, not picked: October's pattern continues); *a live smoke before

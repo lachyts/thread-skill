@@ -94,8 +94,9 @@ parallel with no note). For each:
   set-aside a Leg log `set aside` line: leg, status (leg.py's), stage (gate for gate-pending, plan, review, wait for a
             named wait's `open`, else block), reasonClass null, setAsideAt `leg`, taskNote, and movedBy: the first
             record act on the task after it (answer-recorded, gate-signed, `gate-signed (standing)` for a standing one,
-            `gate-signed (upkeep)` for Upkeep's, `gate-signed (stops-pass)` and `answer-recorded (stops-pass)` for a
-            Stops pass's (p71-4), handed-back with its via, or race-decided) before the end of the minute
+            `gate-signed (upkeep)` for Upkeep's, `gate-signed (stops-pass)`, `answer-recorded (stops-pass)` and
+            `handed-back (stops-pass)` for a Stops pass's (p71-4, p72-1), handed-back with its via, or race-decided)
+            before the end of the minute
             of the Leg log's next claimed, took or done of it (a Leg-log stamp floors to its minute, so an act in that
             minute came first: serial-score.py's done + 60 s rule); else `unrecorded`, with mover {kind
             (claimed | took | done), at, leg} of that pick-up; null while nothing picked it up by until. A named wait
@@ -129,8 +130,8 @@ parallel with no note). For each:
   ask       each human act in the window, read straight from the record for every task, landed or not (score.py's
             handsOff lists the landed tasks' acts only, so an act on a task still waiting at until, or on one that
             lands after it, would be lost): answer-recorded (answer), gate-signed standing false, not by Upkeep
-            (signOff), handed-back via retry (retry) and race-decided (raceDecided), each with score.py's human_act()
-            detail; and each merge hold (mergeHold) and git-env hold (gitEnvHold, task null), at the hold-started that
+            (signOff), handed-back via retry (retry; a Stops pass's hand-back is no ask, p72-1: human_act reads it
+            none) and race-decided (raceDecided), each with score.py's human_act() detail; and each merge hold (mergeHold) and git-env hold (gitEnvHold, task null), at the hold-started that
             opens it (holds paired as score.py pairs them). Each carries askedAhead (the task note holds a `## Decisions
             (asked ahead` section or an `asked ahead at schedule` gate), needsYou (its `## Needs you`, at most 600
             characters) and grade: the Grade log's line in force for the task at the act (grades.py's Log.at:
@@ -2164,8 +2165,9 @@ class Span:
     def chain_moved_by(lines, moves, task, at, until):
         """(movedBy, mover) of a chain's set-aside at `at` (ms): the first act on the task in the record after it (its
         kind, a hand-back with its via; `gate-signed (standing)` for the standing approval's, `gate-signed (upkeep)`
-        for Chorus's Upkeep's, and `gate-signed (stops-pass)` and `answer-recorded (stops-pass)` for a Stops pass's
-        (p71-4: score.py's stops_answer names its answer), none of them his), when it comes before the end of the
+        for Chorus's Upkeep's, and `gate-signed (stops-pass)`, `answer-recorded (stops-pass)` and `handed-back
+        (stops-pass)` for a Stops pass's (p71-4: score.py's stops_answer names its answer; p72-1: stops_hand_back its
+        hand-back of a sign-in row), none of them his), when it comes before the end of the
         minute of the Leg log's next
         claim, take or done of the task (a Leg-log stamp floors to its minute and a record act is ms, so an act in that
         minute came first: legs.md signs a gate, then claims, serial-score.py's done + 60 s rule); `unrecorded` with
@@ -2187,6 +2189,8 @@ class Span:
                 return "gate-signed (stops-pass)", None
             if d["kind"] == "answer-recorded" and SCORE.stops_answer(d):
                 return "answer-recorded (stops-pass)", None
+            if d["kind"] == "handed-back" and SCORE.stops_hand_back(d):
+                return "handed-back (stops-pass)", None
             if d["kind"] == "handed-back":
                 return "handed-back (via %s)" % d.get("via"), None
             return d["kind"], None

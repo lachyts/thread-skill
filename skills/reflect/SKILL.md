@@ -555,7 +555,8 @@ For each rollout, read its `friction` items, of ten kinds (`ask`, `set-aside`, `
   *Gates, before any write*, else *Done or set aside*) or to `skills/execute/legs.md` § Preflight (an MCP namespace
   that did not answer), and by its `movedBy` to what moved it on: a record act (`gate-signed (upkeep)` is Chorus's
   Upkeep signing for him, and `gate-signed (stops-pass)` and `answer-recorded (stops-pass)` a Stops pass acting on a
-  ruling of his, Cleared for you's line, ADR 0090 § p71-4: no act of his), or `unrecorded` when a later Leg
+  ruling of his, Cleared for you's line, ADR 0090 § p71-4, and `handed-back (stops-pass)` its hand-back of a sign-in
+  row, § p72-1: no act of his), or `unrecorded` when a later Leg
   picked it up (`mover`) with none, read as a parallel unrecorded set-aside is (below). A `set-aside` whose `stage` is
   `wait` is a named wait (`leg.py set-aside --waits-on`, ADR 0090 d1): `wait-landed` is the design, what it waited on
   landed and the chain took it again, and no finding; `movedBy` null means it still waits, so trace whether anything

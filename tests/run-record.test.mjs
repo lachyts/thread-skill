@@ -2198,6 +2198,31 @@ test('cleared (p71-4) lands in cleared.jsonl alone; a closing line needs did and
   assert.equal(lines(path.join(ev(home), 'r.jsonl')).length, 1)
 })
 
+// p72-1 (ADR 0090 § p72-1): the routes' three acts and their fields: handed-back (handedAt, reading, route), taken-back,
+// checked (saw), and a precedent signature's `precedent`. An unknown act still fails; a reading over 80 characters fails.
+test('cleared (p72-1): handed-back, taken-back and checked validate with their fields; a long reading is refused', (t) => {
+  const home = tmpHome(t)
+  const BASE = { source: 'set-aside', key: 'abcdef012345', home: 't-row', why: 'a signed-in session may take it',
+    did: 'handed it back', undo: 'python3 -B leg wait-on --rollout r --task t-row --not-taken --overturn' }
+  const emit = (f) => emitOk(home, ['--kind', 'cleared', '--json', JSON.stringify(f)], { env: EV(home) })
+  emit({ ...BASE, act: 'began', of: 'handed-back', did: undefined, undo: undefined, handedAt: '2026-12-15T00:00:00+00:00' })
+  emit({ ...BASE, act: 'handed-back', route: 'sign-in', handedAt: '2026-12-15T00:00:00+00:00',
+    recordTs: '2026-12-15T00:00:00.000Z', reading: 'handed back: waits for a Leg' })
+  emit({ ...BASE, act: 'taken-back', undo: 'none: his Hand it back is the way on' })
+  emit({ ...BASE, act: 'checked', source: 'felt-check', route: 'felt', saw: 'gh pr checks: all green' })
+  emit({ ...BASE, act: 'signed', source: 'gate', stage: 'run', route: 'precedent', precedent: 't-earlier' })
+  assert.deepEqual(lines(path.join(ev(home), 'cleared.jsonl')).map((l) => [l.act, l.reading ?? l.saw ?? l.precedent ?? null]),
+    [['began', null], ['handed-back', 'handed back: waits for a Leg'], ['taken-back', null],
+      ['checked', 'gh pr checks: all green'], ['signed', 't-earlier']])
+  const J = (f) => ['--kind', 'cleared', '--json', JSON.stringify(f)]
+  for (const [name, args] of [['an act outside its enum', J({ ...BASE, act: 'handed-over' })],
+    ['a reading over 80 characters', J({ ...BASE, act: 'handed-back', reading: 'x'.repeat(81) })]]) {
+    const r = cli(home, ['emit', ...args], { env: EV(home) })
+    assert.equal(r.status, 2, `${name}: ${r.stderr}`)
+  }
+  assert.equal(lines(path.join(ev(home), 'cleared.jsonl')).length, 5, 'nothing refused was written')
+})
+
 // p46-2 (ADR 0079 decision 8): one role-call line per role per journal segment, keyed by (runId, startTime, role).
 const ROLE_CALL = {
   runId: 'wf_a', startTime: 1794522596016, call: 'task', role: 'master-review', model: 'fable', effort: 'high',
