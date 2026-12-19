@@ -669,7 +669,7 @@ B=$(snap); RNOW=$N15 RN stops-record --begin --act rerouted --key "$K15" --home 
 ok "$rc|$(snap)" "1|$B" "T15: --begin --act rerouted is refused, nothing written"; has "$err" 'rule 1 takes a task once' "T15: … naming why"
 RNOW=$N15 RN stops-record --act his --key "$K15" --home t-else --why 'the place it was given did not take' \
   --pick 'Leave it set aside: its work needs a place no reroute found' --what w --goal g --options o; H=$rc
-needs "$N15"; ok "$H|$(owner t-else | cut -c1-7)" "0|('his'," "T15: rule 5 marks it his"
+needs "$N15"; ok "$H|$(owner t-else | command cut -c1-7)" "0|('his'," "T15: rule 5 marks it his"
 RNOW=$N15 RN stops-record --overturn his --key "$K15" --home t-else --why 'reroute it to the export repo'; ok "$rc" 0 "T15: he overturns the mark"
 stops "$N15"; ok "$(q "$S" "next([x['last']['act'], x['last']['undoes'], x['elsewhere']] for x in d['stops'] if x['task'] == 't-else')")" \
   "['overturned', 'his', False]" "T15: … its last reads his overturn of a his mark; elsewhere still reads false"

@@ -61,7 +61,7 @@ no stamp; `started:` and `started_unattended:` are other keys.
   `reconcile-rollout.py stamp-start --backlog`, the Backlog orient's decided start (`skills/orient/backlog.md` § B8),
   on each parallel note its forks wrote, its post-question round's included, never a held one. And
   `reconcile-rollout.py stamp-start --stops`, schedule's **Under the Stops pass.** (ADR 0090 § p72-4), on the note a
-  Stops pass's schedule run wrote, never a held one. And
+  Stops pass's schedule run wrote (a held note it never stamps). And
   schedule § 0's **Put back**, which only restores to a prior the exact line its Supersede prep removed,
   when the run stops before step 6 writes its note. On a serial note (P44-4, ADR 0076 d4: the stamp is its chain's
   place on the Waiting list), the writers run only on the Chorus Stage (Chorus's `list_sessions` answers):
