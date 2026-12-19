@@ -124,12 +124,15 @@ spent or refused.
     `Take over the open Leg: /thread:repair [[<chain>]] takes it over, and the row then runs or is set aside`.
   - A sign-in row whose `## Launch` does not declare its server carries no `route`: it is his already, its detail naming
     the Launch line to add. The pass never writes a `## Launch`.
-- **`precedent`**: a gate-pending task every pending gate of which he signed in the same words on another task (its
-  `## Approved gates` line, dated in his sign-off, no machine mark), none a spend, a `cannot_undo` class or a live
-  publish. `sign-ruling --task <t> --precedent <that task> --why '<why>'`, on the run route only.
-- **`read-only`**: a gate-pending task every pending gate of which is a `credential:` gate that reads as a read-only
-  read with a key already on this Mac. `sign-ruling --task <t> --ruling '<his ruling, verbatim>' --where
-  '~/.agents/knowledge/how-lachy-decides.md' --why '<why>'`, on the run route only.
+- **`precedent`**: a gate-pending task stopped on the run route, every pending gate of which he signed in the same
+  words on another task (its `## Approved gates` line, dated in his sign-off, no machine mark), none a spend, a
+  `cannot_undo` class or a live publish. `sign-ruling --task <t> --precedent <that task> --why '<why>'`.
+- **`read-only`**: a gate-pending task stopped on the run route, every pending gate of which is a `credential:` gate
+  that reads as a read-only read with a key already on this Mac and names no second act (a `then`, a `;`, or an `and`
+  not followed by a read verb, reads as one). `sign-ruling --task <t> --ruling '<his ruling, verbatim>' --where
+  '~/.agents/knowledge/how-lachy-decides.md' --why '<why>'`.
+- A gate stopped at Integration carries no route (`sign-ruling` refuses both signatures there): the owner rule reads
+  it as before, and rule 3 may still sign a gate that is not a credential.
 - **`felt`**: an `open` Felt check on a task that is not a carried fix, settled on its first pass, never held. Read what
   it names with S0's `gh` and `git` reads; when the read settles it, `stops-record --act checked --key <key> --home
   <home> --saw '<what it read>' --why '<why that settles it>'`, which records it passed by the agent. Anything else is

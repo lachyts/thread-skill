@@ -632,13 +632,19 @@ pass took it back and no Leg ran since), else `sign-in-tried` (a Leg's preflight
 **d6. Routes `precedent` and `read-only`.** `precedent`: every pending gate of the task is equal, under `_norm_gate`,
 to an `## Approved gates` line of another task that carries his approval date and no machine mark (`_gate_precedent`,
 an allowlist), none a spend, a `cannot_undo` class or a live publish; `sign-ruling --precedent <that task>`, on the run
-route only. `read-only`: every pending gate is a `credential:` gate the read-only fence passes. The fence reads the
-text after the first colon, case-insensitive: it opens with `read`; it holds `read-only` or `read only`; it holds
-`already on this Mac` or `already on the Mac`; it holds no deny word; it hits no `gated_inputs.SPEND` or `MARKER`; and
-it names at most one env token. The deny words are whole words in their present-tense forms (base, `-s`/`-es`,
-`-ing`): write, create, delete, update, send, insert, upsert, modify, publish, deploy, rotate, grant, post, remove,
-edit, change; and the phrase `new key`. A past participle (`created`, `sent`) describes the data read and is not
-denied. `sign-ruling --ruling` lifts its credential refusal only when `--where` realpaths to `how-lachy-decides.md` and
+route only. `read-only`: every pending gate is a `credential:` gate the read-only fence passes. Both are read only for
+a task stopped on the run route (`_gate_stage` reads `run`): `sign-ruling` refuses either signature at Integration, so
+a gate stopped there carries no route and the owner rule reads it as before. The fence reads the text after the first
+colon, case-insensitive: it opens with `read`; it holds `read-only` or `read only`; it holds `already on this Mac` or
+`already on the Mac`; it names no second act; it holds no deny word; it hits no `gated_inputs.SPEND` or `MARKER`; and
+it names at most one env token. It fails closed on a second act: `then` or `;` is one, and so is an `and`, `plus`,
+`also` or `&` the next word of which is not a read verb (read, query, list, count, fetch), so an `and` it cannot tell
+from a second act reads as one and the gate stays his. The deny words are whole words in their present-tense forms
+(base, `-s`/`-es`, `-ing`, a doubled final consonant's `-ing`): write, create, delete, update, send, insert, upsert,
+modify, publish, deploy, rotate, grant, post, remove, edit, change, reset, archive, add, set, upload, enable, disable,
+drop, revoke, push, trigger, toggle, patch, save, store, invite, merge, import, migrate, purge, truncate, overwrite,
+replace, rename, move, restore, submit, approve, commit, apply, assign; and the phrase `new key`. They catch a write
+joined by a comma alone. A past participle (`created`, `sent`) describes the data read and is not denied. `sign-ruling --ruling` lifts its credential refusal only when `--where` realpaths to `how-lachy-decides.md` and
 the stage is `run`; the quote fence, `cannot_undo`, live publish, Upkeep's fence, the status check and the pause check
 all stay.
 
@@ -692,6 +698,9 @@ left-out row is checked by schedule's own S3.7 through the steer.
 4. The pass never writes a `## Launch`: a sign-in row whose Launch does not declare its server is his at once, its
    detail naming the line to add.
 5. The claimed-act check reads one account and rides a serial chain's row only; the Stage's Logins are read only by
-   Chorus (the follow-up for the needs-you board's probe against `logins.mcp_grants`). With no usable Login his
-   sign-in ask arrives about a day later than before (one hand-back and its 20 hours).
+   Chorus (the follow-up for the needs-you board's probe against `logins.mcp_grants`). A hand-back nobody takes has
+   two costs. His sign-in ask arrives about a day later than before (one hand-back and its 20 hours). And a never-begun
+   row handed back holds its cell again until it is taken back, so every other chain on that cell waits those 20 hours
+   too, a current-engine chain included (the rehearsal's `donecur`: free before the pass, held by the 18 Nov chain
+   after it).
 6. A hold that starts and ends between two passes is never seen, so it does not restart the 20 hours.
