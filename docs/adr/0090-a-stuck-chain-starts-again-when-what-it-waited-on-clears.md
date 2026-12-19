@@ -70,6 +70,9 @@ found, `dropped` or a dead tombstone, always null), `hold.onlyWaits` (only waits
   needs-you list, and p71-4's rule 2 is what schedules it. A `kind: broken` entry is on no list either, and is theirs
   to place. *Amended 2026-12-16 (p71-4):* the Stops pass schedules nothing in v1; it lists such a wait in `stops`'
   `unbuilt[]`, read-only, until a schedule run builds it, and places a broken one itself (§ p71-4).
+  *Amended 2026-12-20 (p72-4):* a wait the pass's rule 2 wrote, its task open and of a project, is handed to
+  schedule's ask-nothing mode once, by that pass's S6; an older one stays listed for its project's next orient
+  (§ p72-4).
 - p71-4's door for a row already `blocked` is `write_wait`.
 
 **d2. Rule (Y)'s free test counts dependencies.** A later chain H is free for R to yield to only when it waits on no
@@ -136,6 +139,8 @@ and joins neither `WAITING_STATES` nor the terminal states. The defer that empti
 - **A needs-you item for every wait nothing is building.** Left to p71-3 and p71-4 (d1's list): a wait is not his, and
   p71-4's Stops pass is what schedules such a wait. *Amended 2026-12-16 (p71-4):* in v1 it lists it (`unbuilt[]`)
   and schedules nothing; the schedule run is a follow-up (§ p71-4, *What v1 does not do*).
+  *Amended 2026-12-20 (p72-4):* that follow-up is § p72-4: the pass's S6 runs schedule's **Under the Stops pass.**
+  once per item, in the pass that wrote it.
 
 ## Consequences
 
@@ -386,6 +391,8 @@ broken wait is its to place: it clears it, or sets the row aside with the reason
 here. On the Waiting list a row held by such a chain reads `held_on: system`. *Amended 2026-12-16 (p71-4):* the pass
 reads them through `serial_notes()` and `hold_of` (`stops`' `unbuilt[]` and `broken[]`); a `rollout: null` task wait
 stays listed, never scheduled, in v1, and a broken wait is set aside by `leg.py wait-on --broken` (§ p71-4).
+*Amended 2026-12-20 (p72-4):* a `rollout: null` task wait the pass's rule 2 wrote is scheduled once, by that pass's
+S6, when its `why` reads `open` and its task names a project; any other stays listed, never scheduled (§ p72-4).
 
 **Readers.** chorus-p137-1 is the first reader of `owner`, `his`, `clearing`, `since`, `why` and `proposal`; Chorus's
 `machinery.parse_needs` and the needs-you board keep reading the first eight keys, `count` and `warns`, and
@@ -432,7 +439,8 @@ sign-in (the owner rule's rules 1 and 2; the helper refuses them by name, in loc
 `OWNER_KINDS`), a gate a rollback cannot undo (`cannot_undo`), or a gate Upkeep's fence (`_upkeep_refusal`, its second
 caller) or `live_publish_systems` refuses. *Amended 2026-12-19 (p72-2):* unless every change a Webflow publish of one
 publish verb names is settled on his record (§ p72-2). It never edits a note by hand, notifies, raises a Call (ADR
-0075), starts a schedule run, asks a question or runs an undo. A stop is held, and left with one `left` line per hold reading, when
+0075), starts a schedule run, asks a question or runs an undo. *Amended 2026-12-20 (p72-4):* but S6's, through
+schedule's **Under the Stops pass.** (§ p72-4). A stop is held, and left with one `left` line per hold reading, when
 its rollout is paused (`paused:`, a drain, a catch-up or a hand-over; a gate under a sign-off pause is not held, so the
 pass may sign there), its chain has a Leg open, or its parallel rollout's lead is working (`_running_by_rollout` at
 `--now`, else `moving_verdict` reads `moving`; `lead unread` on a `MovingError`). `held_of` is that one reading.
@@ -490,6 +498,8 @@ stops-pass` and an `answer-recorded` line the ledger's `answered` lines name as 
 the closing line's `place` (`owed[]` keeps it visible), and a task wait in no rollout stays in `unbuilt[]`. It clears
 no parallel cell but rule 3's. Both cuts are [[thread-skill-followup-the-stops-pass-schedules-what-it-hands-back]]: an
 ask-nothing schedule mode, and a parallel defer writer with its closure plus a parallel wait writer.
+*Amended 2026-12-20 (p72-4):* the ask-nothing schedule mode is § p72-4, run once per item by the pass's S6; the
+parallel writers are [[thread-skill-p72-5-the-stops-pass-defers-and-waits-in-a-parallel-rollout]]'s.
 
 **The model.** Fable at `high`, or Opus when the allowance is spent, each ledger line naming what ran (`ran`). Not a
 scheduled scan on Opus: each stop takes a judgement no script makes (which rule fits, whether a written ruling answers
@@ -861,3 +871,84 @@ staging line and no record of his) and this task's own note, which quotes the ga
     older engine's Leg never takes this path and does not stage before its gate; a hand session's publish is held by
     no place, as today.
 18. A change's `text` drops its leading frame words; its words are untouched.
+
+## p72-4: schedule runs under the Stops pass
+
+Date: 2026-12-20. Task: [[thread-skill-p72-4-schedule-runs-under-the-stops-pass]].
+
+In v1 the Stops pass (§ p71-4) started no schedule run: rule 1 left a rerouted task `status: open` in no rollout, its
+place only in the closing line's `place` (`owed[]`), and rule 2 could name a wait whose task nobody builds
+(`unbuilt[]`). Both waited for an orient. His 15 Dec pick (Chorus ADR 0131 d1) lets agents re-plan and reschedule and
+show him afterwards, and schedule's two unattended modes (the chain's answer 9, the Backlog orient's B8) already start
+what they write, each with an undo line.
+
+**Decision.** Schedule gains an ask-nothing mode, **Under the Stops pass.** (skills/schedule/SKILL.md § 0, answers 1 to
+22), and the pass a step, S6 (skills/repair/stops.md), that runs it once for what that pass wrote. The parallel defer
+and wait writers stay [[thread-skill-p72-5-the-stops-pass-defers-and-waits-in-a-parallel-rollout]]'s.
+
+**d1. How the pass runs schedule.** S6 runs after S5, reading `stops` again when S2 to S5 wrote. It takes d6's items,
+less a wait whose `why` is not `open` and an item whose `project` reads `no project`, and groups the rest by the first
+name of the new `project` field and the checkout their place names: an owed row whose place names a checkout other
+than its project's `Local:` gets its own run, that checkout its target; every other owed row, and every wait, joins the
+project's plain run, since a second run of one project would meet the first's unstarted note at § 0 and be refused.
+Each group is one forked `/thread:schedule --tasks <slugs>` (each owed row's `tasks`, each wait's `on`) whose prompt
+carries `Under the Stops pass: owed [[<home>]] <key> place '<place>'; wait [[<on>]] for [[<row>]] of [[<rollout>]];
+…; Stage: on`, ending in exactly one `Stage: on` or `Stage: off` (the pass's own reading, made once, of whether
+Chorus's `list_sessions` answers). Its values are copied verbatim from `stops`' JSON, the place in single quotes, each
+`'` written `'\''`, a `;` inside them the place's. The forks run one at a time, since step 2.6's baseline runs the
+verifier, and inline in the same order when no fork tool is there. S6 prints one line per run and one `not
+scheduled: …` line per item a run left out or it skipped; S7's last line counts the runs.
+
+**d2. How the place is passed.** A parallel run takes the checkout an owed row's place names as § 0's target repo, as
+the Backlog orient takes its `root`, reading `Local:` only when it names that repo. A serial run plans from each
+member's own `## Launch` (S2), which the pass never writes and which usually set the member aside: it keeps an owed
+member only where S2's `works` is the checkout its place names, and any other leaves `--tasks` with its dependants
+before S5, named `not scheduled: [[<task>]]: S2 puts it in <works>, not its place '<place>'`, and stays owed for its
+project's next orient. So most rerouted chain members are not placed by S6: the parallel path and the waits are where
+it places work.
+
+**d3. How the wait is passed.** A `wait` item is only reported (step 8 names `[[<on>]]` as what `[[<row>]]` of
+`[[<rollout>]]` waits on): placing `<on>` in any live rollout empties `unbuilt[]`, since the wait reads the `on` note's
+`rollout:`. S6 takes only a wait whose `why` reads `open`, repair § 7's own rule for this wait; any other is printed
+and stays listed.
+
+**d4. The start stamp.** A parallel note the run writes is stamped by `reconcile-rollout.py stamp-start --stops`
+after step 7: it need supersede nothing, a rollout-scope `hold_until` refuses it as under `--backlog`, and its undo
+line ends `the Stops pass stamped it`. A serial note is stamped by S7 with `stamp-start --stops` only when the prompt
+line reads `Stage: on`, its undo line ending `; the Stops pass listed it`; at `Stage: off` nothing is stamped and Leg
+1's paste line is returned. A `join` stamps nothing. `--stops` with `--backlog` or `--hand-over` is usage.
+
+**d5. Rule 1 takes a task once, in code.** `stops[]` set-asides carry `rerouted`, the stamp of the newest `rerouted`
+entry of any key on the home's `## Stops pass` (unfinished-rollout.py's `rerouted_at`, reading the entries whole, as an
+attribute), and `elsewhere` reads false once it is set. `stops-record --begin --act rerouted` refuses such a stop,
+unless its `last` is an `overturned` with `undoes: his`: his overturn of the pass's `his` mark is the one way past, so
+each further reroute needs his fresh word. A refused reroute goes to rule 5. The unit is the home note: a dependant an
+earlier reroute carried has no entry of its own and gets its own one reroute.
+
+**d6. One run per item.** S6 takes only what this pass wrote: an `owed[]` row whose `key` and `home` are a `rerouted`
+this pass closed (its `stops-record --finish` printed `[written]`, S2's `--finish` of a cut one included), and an
+`unbuilt[]` wait whose `row` and `on` are a rule-2 `leg.py wait-on` this pass ran that wrote (`noChange` false). An
+older item, one written before p72-4 included, is never retried and stays listed for its project's next orient, so
+each item costs at most one schedule run, a run refused every time (§ 0 beside the project's unstarted note, a § 1.5
+or § 3.5 leaver, step 5's cycle or collision, d2's serial drop) included. This departs from the task note's "for each
+`owed[]` line and each `unbuilt[]` wait": it is the bound on a step that cuts an Engine snapshot and runs a baseline
+verify.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. The run writes no note beyond its own: no `--regenerate`, no clone (§ 0's clone question takes the No), and any
+   `refuse` stops it. The pass never supersedes a note.
+2. `stops` adds `project` to each `owed[]` row (the home note's `project_label`) and each `unbuilt[]` row (the `on`
+   note's, else `no project`). The Stage reads only `due`.
+3. S6's runs are not recorded in Cleared for you here: stops.md names them as the one write it does not record, and
+   [[thread-skill-followup-cleared-for-you-lists-the-stops-pass-schedule-runs]] adds the `scheduled` act.
+4. No `--ask-gates`, as under the chain.
+5. `due`, and S1's `due`-0 end of the pass, are unchanged: a pass that wrote nothing has nothing for S6 (d6).
+6. S3's live-chain WARN does not stop the run: it writes the second chain and returns the WARN, since waiting would
+   leave the tasks in no rollout and dropping a chain is a write the pass never makes; the two chains take turns on
+   any shared place (ADR 0067 d9).
+7. The fork runs on the pass's own model (Fable at `high`, or Opus when the Login's allowance is spent, logged):
+   § 1.5's grades and the gate sweeps are the calls the pass is on Fable for. At most one run per item (d6), and none
+   in a pass with no rule-1 or rule-2 write.
+8. An item whose `project` reads `no project` gets no run: schedule touches no task outside its target project.
+9. S0's **Parallel cells**, its link included, is left to p72-5 unchanged.

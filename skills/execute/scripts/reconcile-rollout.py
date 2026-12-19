@@ -1007,7 +1007,10 @@ Subcommands:
               `--backlog` (ADR 0071): the Backlog orient's decided start (skills/orient/backlog.md § B8) on a parallel
               note its forks wrote. It drops only the `supersedes:` refusal and adds one: a rollout-scope `hold_until`
               (readable or not) is refused, `… carries hold_until <pr>: a held queue starts on Lachy's word`. Its undo
-              line ends `the Backlog orient stamped it`.
+              line ends `the Backlog orient stamped it`. `--stops` (p72-4, ADR 0090 § p72-4): the Stops pass's schedule
+              run's start (schedule's **Under the Stops pass.**, step 8 and S7 at `Stage: on`), read as `--backlog` is,
+              its undo line ending `the Stops pass stamped it`; `--stops` with `--backlog` or `--hand-over` is usage
+              (exit 2, one `ERROR: stamp-start: usage:` line, nothing written).
               A `shape: serial` note (P44-4, ADR 0076 d4: schedule S7's standalone run, orient § 9, orient-all § 7's
               Leg item and the Backlog orient B8, each only on the Chorus Stage) is listed on the Waiting list: the
               same refusals in the same order, not found, incomplete, done or dropped, superseded, paused or
@@ -1019,7 +1022,7 @@ Subcommands:
               § Hold until reads no serial note), with or without --backlog. It stamps `start: unattended` below
               `status:` (no write when it stands) and prints `undo: remove start: unattended from [[<note>]] before the
               Stage opens its Leg 1; it waits on the Waiting list (unfinished-rollout.py waiting)`, ending `; the
-              Backlog orient listed it` under --backlog.
+              Backlog orient listed it` under --backlog and `; the Stops pass listed it` under --stops.
 
   triggers    Durable follow-up triggers (p45-7, ADR 0078 d5; Durable triggers below; skills/_shared/vault-grammar.md
               § When). `triggers due [--tasks-dir D] [--gh-bin G]`, read-only and needing no lead, prints one JSON object
@@ -1558,7 +1561,9 @@ Subcommands:
               --saw, one line of at most SEEN_MAX characters (else exit 2), appends the agent's passed line under `##
               Felt check` and the entry, and the closing line carries `saw`. --begin writes only the `began` of an act an older
               engine's writer does (rerouted, with --place, then `defer` of its tasks: the stop and its dependants,
-              refused when one has an `owner:`; parked on a chain's row with no dependant, then `defer`; answered, past the quote fence,
+              refused when one has an `owner:`, and refused when the stop's `rerouted` is set, unless its `last` is
+              his overturn of a `his` mark (p72-4: one reroute per task, more only on his word); parked on a chain's
+              row with no dependant, then `defer`; answered, past the quote fence,
               then `record-answer --now <its now>` and `hand-back --answer`; handed-back, p72-1, a routed sign-in row
               not spent, refused when a manual hand-over stands on its chain, then `hand-back --tasks <t> --now <its
               now>`), and prints {rollout, tasks, fingerprint, question, now}, its now floored to the millisecond (the
@@ -19915,9 +19920,11 @@ def cmd_stamp_start(args) -> int:
     valued `started_unattended:`) or that supersedes nothing. A stamp already there is not rewritten.
     With `--backlog` (ADR 0071, skills/orient/backlog.md § B8) the note need supersede nothing, and a rollout-scope
     `hold_until` (readable or not) refuses instead: a held queue starts on Lachy's word, never the Backlog orient's.
+    `--stops` (p72-4, ADR 0090 § p72-4: schedule's **Under the Stops pass.**) reads the same way, its undo line naming
+    the Stops pass; with `--backlog` or `--hand-over` it is usage (exit 2, one `ERROR: stamp-start: usage:` line).
     A serial note (P44-4, ADR 0076 d4) is listed on the Waiting list: the same refusals up to the never-started one
     (a chain that has run is refused: its Leg log says whether it rejoins the list), then the stamp, whatever its
-    `started_unattended:`, `supersedes:` or `hold_until`, with or without --backlog.
+    `started_unattended:`, `supersedes:` or `hold_until`, with or without --backlog or --stops.
     With `--hand-over [--gated]` (p55-5, execute § 4.5 step 5's `hand-over` arm) it is a Lead hand-over's listing
     (_hand_over_finish), ahead of every refusal above: a handed-over note is paused and has run, which a plain
     stamp-start still refuses."""
@@ -19925,6 +19932,10 @@ def cmd_stamp_start(args) -> int:
         print(f"ERROR: stamp-start: {msg}", file=sys.stderr)
         return 1
 
+    stops = getattr(args, "stops", False)
+    if stops and (getattr(args, "backlog", False) or getattr(args, "hand_over", False)):
+        print("ERROR: stamp-start: usage: --stops is read alone, never with --backlog or --hand-over", file=sys.stderr)
+        return 2
     if getattr(args, "hand_over", False):
         return _hand_over_finish(args, manual=False)   # a Lead hand-over's listing (p55-5), ahead of every refusal here
     if getattr(args, "gated", False):
@@ -19955,13 +19966,15 @@ def cmd_stamp_start(args) -> int:
     if not fresh:
         return refuse(f"{stem} has run ({why}): a running queue needs no start stamp")
     if serial:
-        return _stamp_serial(note, path, stem, getattr(args, "backlog", False), refuse)
+        tail = ("; the Stops pass listed it" if stops else
+                "; the Backlog orient listed it" if getattr(args, "backlog", False) else "")
+        return _stamp_serial(note, path, stem, tail, refuse)
     if _valued(note.get("started_unattended")):
         return refuse(f"{stem} carries started_unattended: {_scalar(note.get('started_unattended'))}: the Stage "
                       "already started it")
     prior = _link_slug(note, "supersedes")
     backlog = getattr(args, "backlog", False)
-    if backlog:
+    if backlog or stops:   # the Backlog orient's decided start, or the Stops pass's (p72-4): no prior, never a held note
         own = _hold_until(note, None)
         if own is not None:
             return refuse(f"{stem} carries {HOLD_KEY} {own['pr'] or '<unreadable>'}: a held queue starts on Lachy's word")
@@ -19973,9 +19986,9 @@ def cmd_stamp_start(args) -> int:
         note.save()
     except OSError as e:
         return refuse(f"{stem}: cannot write {path}: {e}; nothing written")
-    if backlog:
+    if backlog or stops:
         print(f"undo: remove {START_KEY}: {START_UNATTENDED} from [[{stem}]] before the Stage starts it, or pause "
-              f"[[{stem}]] once it runs; the Backlog orient stamped it")
+              f"[[{stem}]] once it runs; the {'Stops pass' if stops else 'Backlog orient'} stamped it")
         return 0
     entry = index.get(prior)
     hold = (_hold_until(entry[1], None) if entry is not None else None) or _hold_until(note, None)
@@ -19986,18 +19999,18 @@ def cmd_stamp_start(args) -> int:
     return 0
 
 
-def _stamp_serial(note, path: Path, stem: str, backlog: bool, refuse) -> int:
+def _stamp_serial(note, path: Path, stem: str, tail: str, refuse) -> int:
     """stamp-start's serial branch (P44-4, ADR 0076 d4), after its refusals: `start: unattended` below `status:` (no
     write when it stands), which lists the never-begun chain on the Waiting list (unfinished-rollout.py waiting), and
-    the one undo line. A valued `started_unattended:`, no `supersedes:` and a `hold_until` are read by nothing here
-    (vault-grammar § Hold until reads no serial note)."""
+    the one undo line, ending with the caller's `tail` (`; the Backlog orient listed it` under --backlog, `; the Stops
+    pass listed it` under --stops, else none). A valued `started_unattended:`, no `supersedes:` and a `hold_until` are
+    read by nothing here (vault-grammar § Hold until reads no serial note)."""
     if not _start_unattended(note):
         note.set(START_KEY, START_UNATTENDED, after=("status",))
     try:
         note.save()
     except OSError as e:
         return refuse(f"{stem}: cannot write {path}: {e}; nothing written")
-    tail = "; the Backlog orient listed it" if backlog else ""
     print(f"undo: remove {START_KEY}: {START_UNATTENDED} from [[{stem}]] before the Stage opens its Leg 1; it waits on "
           f"the Waiting list (unfinished-rollout.py waiting){tail}")
     return 0
@@ -22154,9 +22167,18 @@ def _stops_record_act(args, tasks_dir, now, gh):
     return 0
 
 
+def _overturned_his(last):
+    """Whether a stop's `last` closing line is his overturn of a `his` mark (`act` overturned, `undoes` his): the one way
+    past rule 1's once-per-task refusal (p72-4)."""
+    return last is not None and last.get("act") == "overturned" and last.get("undoes") == "his"
+
+
 def _stops_begin(args, tasks_dir, now, gh):
     """stops-record --begin --act rerouted|parked|answered: the `began` of an act whose writer is an older engine's
-    (defer, record-answer and hand-back), its checks first; prints {rollout, tasks, fingerprint, question, now}."""
+    (defer, record-answer and hand-back), its checks first; prints {rollout, tasks, fingerprint, question, now}.
+    `rerouted` is refused when the stop's `rerouted` is set (its home's `## Stops pass` already holds a `rerouted`
+    entry, unfinished-rollout.py's rerouted_at), unless its `last` is his overturn of a `his` mark (_overturned_his):
+    p72-4, one reroute per task, more only on his word."""
     act, key, home = args.act, args.key, args.home
     R = _StopsRead(tasks_dir, now, gh)
     stop = R.find(key, home)
@@ -22186,6 +22208,9 @@ def _stops_begin(args, tasks_dir, now, gh):
                 raise _StopsRefused(f"[[{s['task']}]]: {why}: its chain starts only by that hand-over's own prompt, so a "
                                     "hand-back would wait on nothing: mark it his")
         if act == "rerouted":
+            if s.get("rerouted") and not _overturned_his(s.get("last")):
+                raise _StopsRefused(f"[[{home}]] was rerouted once already ({s['rerouted']}): rule 1 takes a task once, "
+                                    "so its stop goes to rule 5")
             owned = [d for d in deps if d.get("owner")]
             if owned:
                 raise _StopsRefused(f"[[{owned[0]['slug']}]] depends on [[{s['task']}]] and has an owner "
@@ -30023,6 +30048,8 @@ def _parser():
                                                      "or a serial note to list")
     ss.add_argument("--backlog", action="store_true", help="the Backlog orient's decided start (ADR 0071): the note "
                                                             "need supersede nothing, and a rollout hold_until refuses")
+    ss.add_argument("--stops", action="store_true", help="p72-4: the Stops pass's schedule run's start (schedule's "
+                                                          "Under the Stops pass.), read as --backlog is; alone")
     ss.add_argument("--hand-over", action="store_true", help="p55-5: a Lead hand-over's listing (execute § 4.5 step 5): "
                                                               "stamp start: unattended on the hand-over's paused note")
     ss.add_argument("--gated", action="store_true", help="--hand-over: the run was --gated (the fresh lead's prompt "

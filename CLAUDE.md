@@ -97,7 +97,8 @@ check, is another thing).
    - Cleared for you (unfinished-rollout.py's `cleared`, p71-4) holds only closing lines whose `ts` is in [since, until],
      never a `began`; `stops` reads the whole ledger as attributes (each stop's `last`, `owed[]`, `unrecorded[]`, and a
      handed-back row's `seen` and `waitingSince`, p72-1), and also a handed-back row's `## Stops pass` entries and its
-     chain's Leg log whole, as attributes; score.py's `human_act` reads the ledger whole for the `answered` and the
+     chain's Leg log whole, and a set-aside's `## Stops pass` entries whole for its `rerouted` (p72-4: the newest
+     `rerouted` entry, of any age or key), as attributes; score.py's `human_act` reads the ledger whole for the `answered` and the
      `handed-back` lines that name a Run-record `answer-recorded` or `handed-back` line;
    - the live gap (reconcile-rollout.py's `live-gap`, ADR 0089 d9) holds only its push runs to the rollout's time, from its
      earliest linked `started:` to now, each workflow by its newest run; an open landing PR is listed whatever its age.

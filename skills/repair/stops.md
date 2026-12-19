@@ -3,28 +3,33 @@
 Repair's mode that clears the stops that are not Lachy's (p71-4, ADR 0090 § p71-4; CONTEXT.md **Stops pass**). The
 owner rule (p71-3) reads every needs-you item `his` or `system`. This pass takes each `system` stop, one at a time,
 clears it through thread-skill's own writers by the first of five rules that fits, and records every act in *Cleared
-for you* (CONTEXT.md **Cleared for you**), the list he reads where he next sits down. It runs with nobody watching and
-asks nothing. Chorus's Stage sends `/thread:repair --stops` verbatim once a day while `stops` reads `due` above zero;
-he can run it by hand too. This file holds the mode's only copy of its rules: repair's SKILL.md points here.
+for you* (CONTEXT.md **Cleared for you**), the list he reads where he next sits down. S6's schedule runs are the one
+write it does not record there: each note they write is stamped to start, its undo line in the pass's output
+([[thread-skill-followup-cleared-for-you-lists-the-stops-pass-schedule-runs]] tracks recording them). It runs with
+nobody watching and asks nothing. Chorus's Stage sends `/thread:repair --stops` verbatim once a day while `stops` reads
+`due` above zero; he can run it by hand too. This file holds the mode's only copy of its rules: repair's SKILL.md
+points here.
 
 **Plugin root.** This file is read as a file, never rendered: run its commands by
 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/plugin-root.md`.
 
-**The order.** S0 → S1 → S2 → S3 → S4 → S5 → S6. Every command below names its own `--now` only where a step says so;
+**The order.** S0 → S1 → S2 → S3 → S4 → S5 → S6 → S7. Every command below names its own `--now` only where a step says so;
 the rest read the clock.
 
 ## S0. Scope, the never-list and the model
 
 - **Scope.** Every rollout of every project, parallel and serial, read through one list: `unfinished-rollout.py
-  stops`. The pass writes only through the eight commands below. Each recording command writes the stop's `## Stops
-  pass` entry on its home note and its pair of Cleared for you lines; nothing else of the pass's reaches a note.
+  stops`. The pass writes only through the eight commands below, and through S6's schedule runs, whose writes are
+  schedule's own (its **Under the Stops pass.**). Each recording command writes the stop's `## Stops pass` entry on
+  its home note and its pair of Cleared for you lines; nothing else of the pass's reaches a note but S6's runs, the one
+  write Cleared for you does not record.
 - **Never.** The pass acts on a Felt check, a sign-in or a credential gate only by its named route (S4 § Routes, the
   stop's `route`, p72-1); it never acts on one that carries no `route`, a merge setting, a spend, an `unclosed` chain,
   a carried fix's Felt check or a check of feel or look (the owner rule's rules 1 and 2: never listed, and refused if
   named), a gate a rollback cannot undo (a `cannot_undo` class), a gate that Upkeep's fence or `live_publish_systems`
   refuses, unless every change the publish names is settled on his record (p72-2), or a stop on a paused rollout (it
-  reads held; a routed Felt check is never held). It never writes a `## Launch`. It never edits a note by hand, sends a notification, raises a Call, starts a schedule run, asks a
-  question or runs an undo: an undo is his, run by repair on his word (repair § 3, *Overturning a Cleared-for-you
+  reads held; a routed Felt check is never held). It never writes a `## Launch`. It never edits a note by hand, sends a notification, raises a Call, starts a schedule run but S6's (schedule's
+  **Under the Stops pass.**), asks a question or runs an undo: an undo is his, run by repair on his word (repair § 3, *Overturning a Cleared-for-you
   line*).
 - **Reads for route `felt`.** Besides the eight commands, the pass may run read-only `gh` and `git` reads (`gh pr
   view`, `gh pr checks`, `gh run view`, `git log`, `git show`) to make a Felt check an agent can make; none of them
@@ -64,11 +69,12 @@ the rest read the clock.
 ## S1. Read the list
 
 Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops` and read its one JSON line:
-`stops[]` (each `system` stop with its `key`, `home`, `held`, `pausedFor`, `elsewhere`, `last` and `route`, on a
-chain's row its `dependants`, `question`, `fingerprint` and `launch`, and on a row the pass handed back its `handed`,
-`unseen`, `behind` and `unlisted`), `broken[]`, `unbuilt[]`, `owed[]`, `unrecorded[]`, `freed[]`, `due` and `held`.
+`stops[]` (each `system` stop with its `key`, `home`, `held`, `pausedFor`, `elsewhere`, `rerouted` (p72-4), `last`
+and `route`, on a chain's row its `dependants`, `question`, `fingerprint` and `launch`, and on a row the pass handed
+back its `handed`, `unseen`, `behind` and `unlisted`), `broken[]`, `unbuilt[]` and `owed[]` (each row with its
+`project`, p72-4), `unrecorded[]`, `freed[]`, `due` and `held`.
 `due` also counts a handed-back row whose reading is unseen (its `unseen` true), so a pass runs to record it. `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) is read-only and never counted: the
-pass acts on none of it. `due` 0 ends the pass at S6 with `0 acts`. Any other exit ends it too: print its stderr line, write nothing.
+pass acts on none of it. `due` 0 ends the pass at S7 with `0 acts`. Any other exit ends it too: print its stderr line, write nothing.
 
 ## S2. Close what a cut left open
 
@@ -153,15 +159,22 @@ spent or refused.
 
 1. **Its work cannot run where it was put** (a `work elsewhere` set-aside, `elsewhere` true; a row outside its chain's
    reach). A chain's set-aside only: `stops-record --begin --act rerouted --key <key> --home <home> --why '<why>' --place
-   '<the place its work needs>'` prints `{rollout, tasks, …}` (`--place` is required: the closing line's `place` is the
-   only carrier of where its work goes); then `defer --tasks <its tasks> --rollout <its rollout>`
+   '<the checkout path, ~/…, or launch the work needs, then why>'` prints `{rollout, tasks, …}` (`--place` is required:
+   the closing line's `place` is the only carrier of where its work goes, so the checkout path (`~/…`) or launch the
+   work needs comes first, then why); then `defer --tasks <its tasks> --rollout <its rollout>`
    from the rollout's `root` (the stop and its `dependants`, in one call; `--begin` refuses a dependant that has an
    owner); then `stops-record --finish --key <key> --home <home>`. The tasks read `status: open` in no rollout, and the
-   closing line's `then: schedule` keeps them in `owed[]` until a schedule run places them.
+   closing line's `then: schedule` keeps them in `owed[]` until S6's schedule run places them, or, if it does not,
+   their project's next orient. Rule 1 takes a task once (p72-4): a stop whose `rerouted` is set (its home's `## Stops
+   pass` already holds a `rerouted` entry, any key) reads `elsewhere` false, and `--begin --act rerouted` refuses it,
+   unless its `last` is an `overturned` with `undoes: his` and his words there ask for the reroute (S5): his words,
+   never the reading, take it once more. A refused reroute goes straight to rule 5, never `left`, its `--why` naming
+   the place that did not take.
 2. **It waits on other work.** A chain's `blocked` set-aside: find the open task filed for that work, else name it:
    `leg.py wait-on --rollout <rollout> --task <t> --waits-on <f> --why '<why>'`, or, when nothing is filed,
    `leg.py wait-on --rollout <rollout> --task <t> --title '<the work it waits on>' [--surface <path>]… --why '<why>'`,
-   which files it. A wait whose task is in no rollout sits in `unbuilt[]` until a schedule run builds it.
+   which files it. A wait whose task is in no rollout sits in `unbuilt[]` until S6's schedule run places it, or, if it
+   does not, its project's next orient.
 3. **A ruling of his already answers it.** Quote it verbatim, with where it is written: `~/.agents/knowledge/how-lachy-
    decides.md`, an ADR under `docs/adr/`, or the task's own `## Decisions`.
    - A gate: `sign-ruling --task <t> --ruling '<the ruling, verbatim>' --where '<file>' --why '<why it answers this
@@ -244,6 +257,55 @@ that stop: it was already done.
 - A stop whose `last` is an `overturned` with `undoes: his` (he took back a mark, and `last.why` holds his words): try
   the rules again with his words. If none fits, mark it his with a proposal that answers them.
 
-## S6. The last line
+## S6. Schedule what waits for schedule
 
-The pass's last line is the count of its acts: `<n> acts: <k> cleared, <h> his, <l> left`.
+(p72-4, ADR 0090 § p72-4.) Rule 1 leaves its tasks `status: open` in no rollout (`owed[]`), and rule 2 can name a
+wait whose task nothing builds (`unbuilt[]`): S6 hands them to schedule's ask-nothing mode, its **Under the Stops
+pass.** When S2 to S5 wrote, run `stops` again first.
+
+- **What it takes.** S6 takes only what this pass wrote: each `owed[]` row whose `key` and `home` are a `rerouted`
+  this pass closed (its `stops-record --finish` printed `[written]`, S2's of a cut `rerouted` included), and each
+  `unbuilt[]` wait whose `row` and `on` are a rule-2 `leg.py wait-on` this pass ran that wrote (its `noChange` false):
+  its `--task`, and its `--waits-on` or the `filed` slug it printed. An older item is never retried: it stays listed
+  for its project's next orient, as before p72-4, so each item costs at most one schedule run. A pass that wrote
+  nothing has nothing here.
+- **What it skips.** S6 takes only a wait whose `why` reads `open` (repair § 7's own rule for this wait, **A wait**:
+  a wait on a parked, running, reviewed or blocked task is only reported), printing each other as `not scheduled:
+  wait [[<on>]] for [[<row>]]: <why>`. An item whose `project` reads `no project` gets no run (schedule touches no
+  task outside its target project), printed `not scheduled: [[<task>]]: no project`. Each stays listed.
+- **The runs.** There is one run per project and place: the rest are grouped by their `project`'s first name and the
+  checkout their `place` names. An owed row whose place names a checkout other than its project's `Local:` gets its
+  own run, that checkout its target repo; every other owed row, and every wait, joins the project's plain run. A second run
+  for one project and place would meet the first one's unstarted note and be refused. Each run is one forked
+  subagent running `/thread:schedule --tasks <slugs>` (each owed row's `tasks` and each wait's `on`, each slug once)
+  with one more line in its prompt: `Under the Stops pass: owed [[<home>]] <key> place '<place>'; wait [[<on>]] for
+  [[<row>]] of [[<rollout>]]; …; Stage: on`, one `owed` item per owed row and one `wait` item per wait, ending with
+  exactly one `Stage: on` or `Stage: off`, the pass's own reading, made once here, of whether Chorus's
+  `list_sessions` answers ToolSearch. `<home>`, `<key>`, `<on>`, `<row>` and `<rollout>` are copied verbatim from
+  `stops`' JSON; `<place>` is in single quotes, each `'` inside written `'\''` (S0 **Values in single quotes.**),
+  and a `;` inside the quotes belongs to the place. The runs go one at a time, since a run's step 2.6 baseline runs
+  the verifier; with no fork tool the same runs go inline, in the same order. A run that returns its serial members'
+  follow-up line (a mixed set) has that line run next, in this S6, its prompt line narrowed to those items.
+- **Its model.** Each fork runs on the pass's own model (S0 **The model.**): no fork picks or switches one, since a
+  run's grades and gate sweeps are judgements of the kind the pass is on Fable for.
+- **The place.** A parallel run takes the checkout an owed row's place names as its target repo. A serial run keeps
+  an owed member only where S2 puts it in the checkout its place names; S2 plans from the member's own `## Launch`,
+  which the pass never writes, so most rerouted chain members are dropped before S5 and stay owed for their project's
+  next orient, each printed `not scheduled: [[<task>]]: S2 puts it in <works>, not its place '<place>'`.
+- **The wait.** A `wait` item is only reported: placing its `on` in any live rollout empties `unbuilt[]`, since the
+  wait reads that note's `rollout:`.
+- **A second chain.** S3's `is this project's live chain` WARN never stops a run: it writes the second chain and
+  returns the WARN, since waiting for that chain would leave the tasks in no rollout and dropping a chain is a write
+  the pass never makes; the two chains take turns on any shared place (ADR 0067 d9).
+- **What it writes.** Only what the run writes: its note, stamped to start (its undo line), or its tasks joined to
+  the project's running rollout (`joined [[<X>]]`, no stamp). The pass never supersedes a note, never makes a clone
+  (the run takes the clone question's No) and never edits what a run wrote. S6's runs are the one write Cleared for
+  you does not record.
+- **What it prints.** One line per run, `schedule [[<project>]] '<place or its Local:>': <the note> | joined [[<X>]]
+  | <its stop line>`, then its undo line and its WARNs; and one `not scheduled: …` line per item it skipped or a run
+  left out, with its why. A run that stops leaves its items listed for their project's next orient.
+
+## S7. The last line
+
+The pass's last line is the count of its acts and runs: `<n> acts: <k> cleared, <h> his, <l> left; <s> schedule runs:
+<p> placed, <t> stopped; <u> not scheduled`.

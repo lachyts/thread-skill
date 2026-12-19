@@ -1625,7 +1625,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   clears the stamp, so no second lead starts (vault grammar § Rollout start
   stamp). Outside a Chorus Stage nothing acts on it, so it waits like not yet.
   The **Backlog orient** stamps each parallel note it wrote this way itself, as its
-  decided start (`stamp-start --backlog`, ADR 0071), never beside a hold.
+  decided start (`stamp-start --backlog`, ADR 0071), never beside a hold, and so does
+  a **Stops pass** schedule run (`stamp-start --stops`, ADR 0090 § p72-4).
   When he names the PR the start waits on, it is an **Approved queue**
   instead. A serial note takes the same stamp as its place on the **Waiting
   list** (P44-4, ADR 0076 d4), written only on the Chorus Stage and never
@@ -1952,7 +1953,7 @@ through time, from attention to merged PRs. Terms only — no implementation.
   **Needs-you item** before it is his (p71-4, ADR 0090 § p71-4):
   `/thread:repair --stops`, its rules in `skills/repair/stops.md`. For each
   stop, the first of five rules that fits: its work cannot run where it was
-  put (rerouted), it waits on other work (a named wait), a ruling of his
+  put (rerouted, once per task), it waits on other work (a named wait), a ruling of his
   already answers it (a gate signed or a question answered, the ruling
   quoted with where it is written), it is obsolete (parked), else it is
   marked his with a proposal. A routed stop (p72-1) first takes its route:
@@ -1961,7 +1962,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   same-worded signature or a read-only ruling; a Felt check a `gh` or `git`
   read settles is checked, and any other is his. It never signs a gate a rollback cannot undo,
   nor a live publish but a **Settled publish** (p72-2), never acts on a held stop (a paused rollout, an open Leg, a lead
-  working), asks nothing and notifies nobody. The Stage starts it once a
+  working), asks nothing and notifies nobody. It hands what it rerouted,
+  and each `open` task a wait it named waits on, to schedule's ask-nothing
+  mode once, in the pass that wrote them, one run per project and place
+  (p72-4, ADR 0090 § p72-4); those runs are the one write **Cleared for
+  you** does not record. The Stage starts it once a
   day. _Avoid_: auto-clear, triage pass.
 - **Cleared for you** — the Stops pass's ledger
   (`~/.local/state/thread/events/cleared.jsonl`, run_record.py's `cleared`):

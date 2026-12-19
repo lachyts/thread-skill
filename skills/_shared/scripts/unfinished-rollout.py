@@ -924,8 +924,11 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   first of its task and its rollout the walk index finds: the note its `## Stops pass` mark sits on, apply_marks' and
   the recording verbs' one copy; an item with none is not listed, with one WARN), each with its needs-you keys plus
   `key` (rr._pass_mark_key(source, text)), `home` (that note's slug), `held` and `pausedFor` (held_of, below),
-  `elsewhere` (ELSEWHERE_RE on its text: rule 1's reading), `last` (Cleared for you's newest closing line for (key,
-  home), of any age, or null) and, for a serial set-aside or gate, `dependants` (leg.py's, {slug, state, owner}),
+  `rerouted` (p72-4, rerouted_at: on a set-aside, the stamp of the newest `rerouted` entry of any source or key on its
+  home's `## Stops pass`, read whole, of any age, as an attribute; else null), `elsewhere` (ELSEWHERE_RE on its text:
+  rule 1's reading; false once `rerouted` is set, since rule 1 takes a task once), `last` (Cleared for you's newest
+  closing line for (key, home), of any age, or null) and, for a serial set-aside or gate, `dependants` (leg.py's,
+  {slug, state, owner}),
   `question` (rr.needs_human) and `fingerprint` (rr._block_fingerprint). A routed stop (p72-1) also carries `route`
   and, on a sign-in, `launch` (its row's Launch cell, {alias, folder}, serial_extras). A handed-back row (state B)
   carries `handed` ({at, hours, seen, waitingSince}), `unseen`, `behind` (the chain ahead of it on the Waiting list, else
@@ -939,13 +942,14 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   while not held, until the pass sets it aside or parks it. A row the pass set aside (leg.py wait-on --broken) reads
   `blocked`, so it leaves broken[] and is a set-aside stop, which takes `his`.
 - `unbuilt[]`: each `kind: task` wait whose `rollout` is null (nothing builds what it waits on), {rollout, row, on,
-  why}: read only, never counted.
+  why, project}: read only, never counted. `project` (p72-4) is the `on` note's project_label, else `no project`.
 - `freed[]` (p67-2): each freed left-out row (needs-you's state 5 with STEP_DONE_ACT: his Done named every step), {task,
   home, project}: never in `stops[]`, never counted or acted on. It waits for its project's next default or Steer-only
   orient (a child orient orient-all starts included), whose § 6 schedules it and then takes its step entries off.
 - `owed[]`: each closing line with `then: schedule` whose `thenTasks` still read `status: open` in no live rollout (a
-  rule-1 act leaves its tasks for schedule, which the pass never runs), {key, home, act, at, tasks (those still owed),
-  place}: never counted.
+  rule-1 act leaves its tasks for schedule, which S6 runs once, in the pass that wrote it), {key, home, act, at, tasks
+  (those still owed), place, project}: never counted. `project` (p72-4) is the home note's project_label, else `no
+  project`.
 - `unrecorded[]`: each (key, home) whose newest ledger line is a `began`, {key, home, of, undoes (an `overturned`'s),
   at, stands}. `stands` is one rule for every act: false exactly when stops-record --finish's post-condition for the
   began's act holds (reconcile-rollout.py's _stops_post, its one copy: a cut after the writer), true otherwise (a cut
@@ -974,7 +978,8 @@ moving_verdict reads the pass's own Run-record lines (`gate-signed`, `ready`, `a
 signs for 45 minutes, so that rollout's other stops read `held: lead working` for the rest of that pass. Under a stamped
 pause neither part reads. A serial chain is not affected.
 The ledger is read whole, as attributes (CLAUDE.md's review rule): `last`, `owed` and `unrecorded` read every line of
-any age; an unreadable cleared.jsonl reads `last: null` everywhere, with one WARN. Exit 0, or 2 (no stdout, one
+any age; an unreadable cleared.jsonl reads `last: null` everywhere, with one WARN. `rerouted` reads a set-aside home's
+`## Stops pass` entries whole, the same way. Exit 0, or 2 (no stdout, one
 `unfinished-rollout:` line): a missing tasks dir, a --now that is no ISO time, or a script unloadable.
 
 `cleared` (p71-4; CONTEXT.md **Cleared for you**) prints Cleared for you's closing lines (run_record.read_cleared, never
@@ -3872,6 +3877,16 @@ def pass_entries(rr, note, source="set-aside"):
     return [e for e in rr._pass_entries(note) if e["source"] == source] if note is not None else []
 
 
+def rerouted_at(rr, note):
+    """Rule 1 takes a task once (p72-4, ADR 0090 § p72-4 d5), its one copy: the `at` of the newest `## Stops pass` entry
+    whose word is `rerouted`, of any source or key, else None. It reads the note's entries whole, of any age, as an
+    attribute (CLAUDE.md's review rule): a reroute an earlier pass made, under an older set-aside's key, still counts.
+    `stops` reads it into a set-aside's `rerouted` and `elsewhere`; reconcile-rollout.py's `--begin --act rerouted`
+    refuses a stop whose `rerouted` is set, unless its `last` is his overturn of a `his` mark."""
+    entries = [e for e in rr._pass_entries(note) if e["word"] == "rerouted"] if note is not None else []
+    return entries[-1]["at"] if entries else None
+
+
 def handed_key(rr, note):
     """State B (ADR 0090 § p72-1): the key K a row reads when the Stops pass handed it back and no Leg has claimed it,
     else None. `status: in_progress`, no valued `owner`, `handed_back:` valued, and of its `## Stops pass` entries of
@@ -4882,7 +4897,8 @@ def broken_rows(rr, tasks_dir, now, warns):
     """(broken, unbuilt) across the unfinished serial notes (serial_notes): each hold.waits entry of `kind: broken` on a
     queued row, as {source: broken-wait, kind, rollout, project, task, row, on, text, why, key, home}, its home the
     row's note (the key broken_key's); and each `kind: task` entry whose `rollout` is null (nothing is building what
-    it waits on), as {rollout, row, on, why}."""
+    it waits on), as {rollout, row, on, why, project}, its `project` the `on` note's project_label, else `no project`
+    (p72-4: the Stops pass's S6 groups its schedule runs by it)."""
     load_sc()
     notes = list(rollout_notes(rr, tasks_dir, archive=False))
     index = rr._walk_of(tasks_dir).index
@@ -4897,7 +4913,9 @@ def broken_rows(rr, tasks_dir, now, warns):
                                "row": w["row"], "on": w["on"], "text": f"{w['row']}\n{w['on']}", "why": w["why"],
                                "key": key, "home": home[0].stem if home else w["row"]})
             elif w.get("kind") == "task" and w.get("rollout") is None:
-                unbuilt.append({"rollout": s["slug"], "row": w["row"], "on": w["on"], "why": w["why"]})
+                on = index.get(str(w["on"]).lower())
+                unbuilt.append({"rollout": s["slug"], "row": w["row"], "on": w["on"], "why": w["why"],
+                                "project": project_label(rr, on[1]) if on else "no project"})
     return broken, unbuilt
 
 
@@ -5077,8 +5095,10 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
             continue
         key = stop_key(rr, item["source"], item["text"])
         h = held_of(rr, tasks_dir, now, gh_bin, item["rollout"], item["source"], warns)
+        rer = rerouted_at(rr, home[1]) if item["source"] == "set-aside" else None   # p72-4: rule 1 takes a task once
         entry = {**item, "route": item.get("route"), "key": key, "home": home[0].stem, "held": h["held"],
-                 "pausedFor": h["pausedFor"], "elsewhere": bool(ELSEWHERE_RE.match(item["text"] or "")),
+                 "pausedFor": h["pausedFor"],
+                 "elsewhere": bool(ELSEWHERE_RE.match(item["text"] or "")) and rer is None, "rerouted": rer,
                  "last": newest.get((key, home[0].stem.casefold()), (None, None))[1],
                  **serial_extras(rr, tasks_dir, now, item)}
         if item["source"] == "set-aside" and item["act"] == HANDED_ACT:   # p72-1 state B: its reading replaces held_of's
@@ -5106,8 +5126,10 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
             continue
         still = [t for t in d.get("thenTasks") or () if owed_task(rr, tasks_dir, walk, t)]
         if still:
+            hn = walk.index.get(str(d.get("home") or "").lower())   # p72-4: S6 groups its runs by the home's project
             owing.append({"key": d.get("key"), "home": d.get("home"), "act": d.get("act"), "at": d.get("ts"),
-                          "tasks": still, "place": d.get("place")})
+                          "tasks": still, "place": d.get("place"),
+                          "project": project_label(rr, hn[1]) if hn else "no project"})
     # p72-1: a handed-back row whose reading the ledger has not seen counts too, so a pass records it (S5's left --held)
     due = sum(x["held"] is None for x in stops) + sum(bool(x.get("unseen")) for x in stops) + \
         sum(x["held"] is None for x in broken) + sum(not x["stands"] for x in unrecorded)
