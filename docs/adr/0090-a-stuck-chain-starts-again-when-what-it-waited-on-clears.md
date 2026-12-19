@@ -429,8 +429,9 @@ with no dependant is deferred and parked (`parked-by: stops-pass`, a held park, 
 taken-out task is parked; (5) none of these: `stops-record --act his`, with a proposal in how-lachy-decides § The
 Framing's parts. A parallel rollout's gate and set-aside take rule 3 only: a parallel defer is a retire block plus a
 hand edit of `## Queue` and `## File-sets`, `dependants` reads a chain only, and `write_wait` is a chain's, so each
-other act would be a hand edit or a write into a queue a lead can take up at any moment. `hold`, `hand-over` and
-`hold-cycle` stops are rule 5. A `broken[]` row takes no `his` of its own: needs-you holds no broken-wait item, so a
+other act would be a hand edit or a write into a queue a lead can take up at any moment. *Amended 2026-12-20 (p72-5):*
+rules 1, 2 and 4 now reach a parallel cell too, through `defer --closure` and `leg.py wait-on`'s parallel form
+(§ p72-5). `hold`, `hand-over` and `hold-cycle` stops are rule 5. A `broken[]` row takes no `his` of its own: needs-you holds no broken-wait item, so a
 mark on one would reach no list he reads, and the helper refuses it. `wait-on --broken` sets the row aside and rule 5
 marks that set-aside; a row whose `--broken` is refused is `left` and stays due.
 
@@ -500,6 +501,8 @@ no parallel cell but rule 3's. Both cuts are [[thread-skill-followup-the-stops-p
 ask-nothing schedule mode, and a parallel defer writer with its closure plus a parallel wait writer.
 *Amended 2026-12-20 (p72-4):* the ask-nothing schedule mode is § p72-4, run once per item by the pass's S6; the
 parallel writers are [[thread-skill-p72-5-the-stops-pass-defers-and-waits-in-a-parallel-rollout]]'s.
+*Amended 2026-12-20 (p72-5):* they are § p72-5's: `defer --closure` for rules 1 and 4, and `leg.py wait-on` on a
+parallel note for rule 2, refused when the wait would leave its rollout only waiting.
 
 **The model.** Fable at `high`, or Opus when the allowance is spent, each ledger line naming what ran (`ran`). Not a
 scheduled scan on Opus: each stop takes a judgement no script makes (which rule fits, whether a written ruling answers
@@ -952,3 +955,81 @@ verify.
    in a pass with no rule-1 or rule-2 write.
 8. An item whose `project` reads `no project` gets no run: schedule touches no task outside its target project.
 9. S0's **Parallel cells**, its link included, is left to p72-5 unchanged.
+
+## p72-5: the Stops pass defers and waits in a parallel rollout
+
+Date: 2026-12-20. Task: [[thread-skill-p72-5-the-stops-pass-defers-and-waits-in-a-parallel-rollout]].
+
+In v1 (§ p71-4) a parallel rollout's gate and set-aside took rule 3 only: a parallel defer was a retire block plus a
+hand edit of `## Queue` and `## File-sets`, `dependants` read a chain only, and `write_wait` was a chain's. Rules 1, 2
+and 4 went to rule 5, so a parallel stop the pass could clear reached him all the same.
+
+**Decision.** Rules 1, 2 and 4 reach a parallel cell, each through a writer that edits no note by hand:
+`reconcile-rollout.py defer --closure` for rules 1 and 4, `leg.py wait-on` on a parallel note for rule 2
+(skills/repair/stops.md S0's **Parallel cells.**).
+
+**d1. The parallel defer.** `defer --closure --tasks <t>[,<d>…] --rollout <note>` (command 6, run from the rollout's
+own `root`) takes a parallel rollout's tasks out with their dependent closure: the union of `_downstream` over each
+named task, a Speed fix hold excluded, each member named in `--tasks`. Leaves first (`_leaves_first`, the take-out's
+order), it runs the take-out's retire block (`_retire_reads`, then `_retire_block`: the task tree removed, an OPEN PR
+closed with `--delete-branch`, the integration anchor dropped), then one save of the rollout note that drops each
+member's `## Queue` row and `## File-sets` line (`_drop_rollout_rows`) and writes `- <stamp> defer: [[t]] left the
+queue with its closure: [[d]], …`, through Note.save's lock and journal so a lead's concurrent line stands, then the
+plain defer of each member. It refuses with nothing written: a serial note (a chain's defer is unchanged), a dependant
+`--tasks` does not name (exit 1), a member running, integrating, awaiting Integration or held by an undecided RACE or
+UNVERIFIED (exit 3), a member's PR merged into the default branch (exit 1: `resume` lands it), a carried fix, and a
+task of another rollout. A task already in no rollout is `[no-change]`, so a re-run finishes a cut one. Rules 1 and 4
+run it after `--begin`, on the `tasks` it prints; its refusal is recorded `left --refused` (S5).
+
+**d2. The dependants.** `stops` and `stop-cards` carry a parallel set-aside's or gate's `dependants` ({slug, state,
+owner}, `_parallel_dependants` over the walk the reading already holds), as a chain's row carries leg.py's. A read that
+fails adds one WARN and carries none, and `_stops_refuse` refuses `rerouted` and `parked` on a parallel stop with no
+`dependants` (fail closed). `--begin`'s refusals of a rerouted closure that takes an owned task and of a park with a
+dependant read them as on a chain.
+
+**d3. The probe.** `defer --closure` runs from the rollout's own root, so `_stops_refuse` also refuses `rerouted` and
+`parked` on a parallel stop whose rollout's `engine_snapshot:` lacks `PARALLEL_DEFER_PROBE` (`def parallel_extras(`,
+read by unfinished-rollout.py's `legacy_engine`): an unstamped note is current, an unreadable snapshot legacy.
+
+**d4. The parallel wait.** `leg.py wait-on` (command 5, guard-exempt, run from the live root) on a parallel note
+dispatches, inside the Leg lock and before any chain read, to `wait_on_parallel`. `--waits-on` and `--title` name what
+a `blocked` task set aside at its run, with no PR, waits on, in the chain's task-note forms (`owner:` removed, `status:
+open`, `blocked-by:`, a `## Blocker diagnosis` run `Named by the Stops pass: …` with its `Waits on [[f]]` line, the `##
+Stops pass` entry), through `_ParallelView`, a shim holding exactly what the reused chain functions read (`check_wait`,
+`write_wait`, `free_name`, `write_followup`, `wait_withdraw`). It writes no Leg-log line and never the rollout note,
+and keeps the task's tree, branch and retry counters; its lead starts it once f lands, as any dependency. `--withdraw`
+stays his undo. `--broken` and `--not-taken` stay a chain's.
+
+**d5. Only waits.** A chain that only waits is listed again by itself (§ Decision d1). A parallel rollout is not: its
+stuck halt ends its heartbeat, Upkeep's one `/thread:repair` per halt finds nothing to start, and orient-all's
+`sessions` gives status action 12 no item. So `wait-on` refuses a parallel wait that would leave its rollout only
+waiting, its precheck run before any write: besides t, no needs-you item on the rollout of source `gate`, `set-aside`,
+`hold` or `hand-over` (`PARALLEL_WAIT_KEEPS`, any owner), and no other unlanded task running, integrating, awaiting
+Integration or queued with every dependency met. That stop goes straight to rule 5, so it stays in his sight. While
+another such item stands the wait is taken: that item keeps the rollout on needs-you, and S6's join of a filed f puts f
+in the same rollout, which its lead then builds.
+
+**d6. `unbuilt[]`.** `stops`' `unbuilt[]` also reads each live parallel note: each queued task's unmet dependency on a
+task in no live rollout is a row `{rollout, row, on, why, project}`, read-only and never counted. S6 takes only the
+waits its own pass wrote (§ p72-4 d6).
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. The parallel wait is `leg.py wait-on`'s, never a new verb: the `waits` undo (`wait-on --withdraw`), contract s1's
+   eight commands, both GUARD_EXEMPT lists and engine-snapshot.md's three writers stay as they are.
+2. The parallel defer runs the retire block: the pass now closes a parallel task's PR with `--delete-branch` and
+   removes its tree, as the take-out and repair § 5 do. The `rerouted` and `parked` undos do not reopen it; GitHub
+   keeps the refs (ADR 0070).
+3. A parallel wait takes only a `blocked` task set aside at its run with no PR: a PR, Integration, a gate, a plan or
+   review block go to rule 5.
+4. A parallel rollout stamped before p72-5 takes rule 3 only for its defers (rules 1 and 4 go to rule 5) until it is
+   rescheduled; rule 2 runs from the live root and takes it at once.
+5. `unbuilt[]` reads a parallel rollout's waits (d6).
+6. A wait that would leave its rollout only waiting is refused (d5). The residual: the rollout's other work finishes
+   before f lands, and the lead halts `nothing can start: 0 set aside` with nothing listing it.
+   [[thread-skill-followup-a-parallel-rollout-that-only-waits-is-listed-again]] closes it through `waiting`'s `leads`,
+   which the Stage already opens (ADR 0085 d11).
+7. `stop_card` fills a parallel card's `dependants`, so orient's Defer takes them along. It is still a plain defer,
+   which leaves their rows, File-sets lines, PR and tree;
+   [[thread-skill-followup-orient-defers-a-parallel-stop-with-its-closure]] moves orient § 3.7's land to `defer
+   --closure`, behind the probe.

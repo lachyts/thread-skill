@@ -749,6 +749,23 @@ Subcommands:
                    marked it, `<slug>: taken out <k> times → taken_out_next: <rewrite|you> (<what follows>) [written]`,
                    then `<dep>: taken out with <slug> → open [written]` per dependant. --dry-run writes, records and
                    closes nothing (a failure line included).
+              The Stops pass's parallel defer (p72-5, ADR 0090 § p72-5; _defer_closure): `defer --closure --tasks
+              <t>[,<d>…] --rollout <a parallel note> [--repo <root>] [--gh-bin gh] [--now ISO] [--dry-run]`, its
+              rules 1 and 4 (skills/repair/stops.md), run from the rollout's own root after `stops-record --begin`.
+              The named tasks leave with their dependent closure (_downstream over each, a Speed fix hold excluded),
+              every member named in --tasks; a named task already in no rollout prints `<s>: in no rollout already
+              [no-change]`. Exit 0 deferred or [no-change], 1 refused or failed, 2 usage (with --take-out), 3 a
+              member it waits on; nothing written on any refusal: a serial note, a dependant --tasks does not name,
+              a member of another rollout, a carried fix or landed member, a member running, integrating, awaiting
+              Integration or held by an undecided RACE or UNVERIFIED (exit 3), a member's PR merged into the default
+              branch (`resume` lands it). Leaves first (_leaves_first): the take-out's PR reads and retire block
+              (_retire_reads, _retire_block: the tree removed, an OPEN PR closed `--delete-branch --comment "deferred
+              out of [[R]] by the Stops pass with its closure: back to the backlog"`, the anchor dropped), then one
+              save of the rollout note (Note.save's lock and journal) holding each root's `- <stamp> defer: [[t]] left
+              the queue[ with its closure: [[d]], …]` line (skipped when one ends so) and every member's `## Queue`
+              row and `## File-sets` line dropped (_drop_rollout_rows), then defer's own save of each member
+              (_defer_note). A failure mid-way is exit 1, and a re-run finishes it. --dry-run prints its lines and
+              writes nothing.
 
   descope     An automatic descope of a plan-blocked task (p14-4), the one verb the live lead (execute § 4.5 step
               1.2) and /thread:repair § 3d share: `--tasks <slug> --rollout <note> --part "<verbatim quote>"
@@ -2085,7 +2102,8 @@ integrate call's reconciled `integrated` row and the merge; a hand-back restamps
                     (p39-14) writes, before each member's defer save, one take-out {cause, fingerprint, stage?,
                     overtimeUsed?, overtimeBudget?, with?, pr?, why?} per member (the task's cause spent | same-feedback
                     | no-overtime with its stage and Overtime counts; a dependant's cause dependant with `with`), once
-                    per (member, feedback), read from the record before it writes.
+                    per (member, feedback), read from the record before it writes. --closure (p72-5) writes defer's
+                    own lines per member, nothing more.
   speed-hold        (p54-13) speed-hold {act: made, release, phase, by, held} per hold apply makes or moves to;
                     speed-hold {act: released, release, phase, cause, removed[, to]} per hold it lets go (cause
                     set-aside | left-queue, the task it let go for as the line's task), releases by hand (by-hand) or
@@ -14775,6 +14793,8 @@ def _record_hard_stop(ro, rollout_path, tasks_dir, args, state):
 # ---- defer ------------------------------------------------------------------
 
 def cmd_defer(args) -> int:
+    if getattr(args, "closure", False):
+        return _defer_closure(args)
     if getattr(args, "take_out", False):
         return _take_out(args)
     tasks_dir = Path(os.path.expanduser(args.tasks_dir))
@@ -14901,20 +14921,41 @@ def _downstream(slug, index, linked, holds=None):
     return {stem: units & members for stem, units in deps.items() if stem.lower() in members}
 
 
-def _take_out_order(slug, down):
-    """The members leaves first, the task last: a member goes once every member that depends on it has gone (ties by
-    slug), so a dependant is always taken out before the task it depends on."""
-    left = {s.lower(): s for s in down}
+def _parallel_dependants(rollout_path, tasks_dir, slug, linked=None, index=None):
+    """A parallel rollout's task's dependants (p72-5, ADR 0090 § p72-5; leg.py's `dependants` is a chain's): the tasks
+    linked to it whose `depends-on:` or `blocked-by:` reaches `slug`, transitive, through tombstones, never a Speed fix
+    hold entry, a landed task or a tombstone (_downstream), as [{slug, state, owner}] in slug order: `state` the queue
+    state (_queue_state's words), `owner` the note's `owner:`, else None. `linked` and `index` are a walk the caller
+    already holds (unfinished-rollout.py's parallel_extras passes its walk's), else _scan reads them. Raises when a note
+    will not read."""
+    if linked is None or index is None:
+        linked, index = _scan(rollout_path, tasks_dir)
+    by = {p.stem.lower(): n for p, n in linked}
+    down = _downstream(slug, index, linked, _speed_holds(Note(rollout_path)))
+    return [{"slug": s, "state": _queue_state(by[s.lower()])[0], "owner": _scalar(by[s.lower()].get("owner")) or None}
+            for s in sorted(down, key=str.lower)]
+
+
+def _leaves_first(deps):
+    """`deps` ({member: set of the members (lowercased) it depends on}) ordered leaves first: a member goes once every
+    member that depends on it has gone (ties by slug), so a dependant always goes before the task it depends on; a
+    cycle takes the rest in slug order. The take-out's order (_take_out_order) and `defer --closure`'s."""
+    left = {s.lower(): s for s in deps}
     order = []
     while left:
         ready = sorted((s for k, s in left.items()
-                        if not any(k in down[o] for ok, o in left.items() if ok != k)), key=str.lower)
+                        if not any(k in deps[o] for ok, o in left.items() if ok != k)), key=str.lower)
         if not ready:          # a cycle: take the rest in slug order
             ready = sorted(left.values(), key=str.lower)
         for s in ready:
             order.append(s)
             left.pop(s.lower())
-    return order + [slug]
+    return order
+
+
+def _take_out_order(slug, down):
+    """The members leaves first, the task last (_leaves_first over its closure, then the task)."""
+    return _leaves_first(down) + [slug]
 
 
 def _take_out_members(rollout_path, rollout_note, tasks_dir, slug):
@@ -14997,6 +15038,95 @@ def _restore_caps(note, caps, warns, slug):
             note.set(field, value)
 
 
+def _retire_reads(args, order, note_of, root, failed, who="the take-out"):
+    """The retire block's PR reads (the take-out's step 4, `defer --closure`'s too), bounded (_gh, PROVE_GH_TIMEOUT), in
+    `order`: each member's `pr:` (`note_of(member)`) state and base, and its repo's default branch once a PR reads
+    MERGED. Returns (prs, merged, rc): `prs` {member lowercased: (ref, cwd, state)} for each member with a `pr:`;
+    `merged` (member, ref, default) for the first PR merged into its repo's default branch (prs then None; one merged
+    into another base reads as closed); `rc` what `failed(why, msg)` returned for the first read that failed (a `pr:`
+    no read can take, named for `who`; gh pr view; the default branch), the others then None. It writes nothing."""
+    prs, defaults = {}, {}
+    for m in order:
+        pr = _pr(note_of(m))
+        if not pr:
+            continue
+        url, num = PR_URL_RE.match(pr), PR_NUM_RE.match(pr)
+        if url:
+            ref, repo, cwd = pr, url.group(1), None
+        elif num and root is not None and root.is_dir():
+            ref, repo, cwd = num.group(1), None, str(root)
+        else:
+            why = f"[[{m}]]'s pr: {pr!r} is no PR {who} can read"
+            return None, None, failed(why, why)
+        raw, err = _gh(args.gh_bin, ["pr", "view", ref, "--json", "state,baseRefName,url"], cwd,
+                       timeout=PROVE_GH_TIMEOUT)
+        info = None
+        if err is None:
+            try:
+                info = json.loads(raw)
+            except ValueError:
+                err = "gh pr view printed no JSON"
+        if err is None and not isinstance(info, dict):
+            err = "gh pr view printed no JSON object"
+        if err is not None:
+            return None, None, failed(f"gh pr view of [[{m}]]'s PR failed: {err}", f"gh pr view {ref} failed: {err}")
+        state = str(info.get("state") or "").upper()
+        base = str(info.get("baseRefName") or "")
+        if state == "MERGED":
+            key = repo or cwd
+            if key not in defaults:
+                out, derr = _gh(args.gh_bin, ["repo", "view", *([repo] if repo else []), "--json", "defaultBranchRef",
+                                              "--jq", ".defaultBranchRef.name"], cwd, timeout=PROVE_GH_TIMEOUT)
+                defaults[key] = (out.strip() or None, derr or ("empty answer" if not out.strip() else None))
+            default, derr = defaults[key]
+            if default is None:
+                return None, None, failed(f"the default branch of {repo or cwd} does not read: {derr}",
+                                          f"cannot resolve the default branch of {repo or cwd}: {derr}")
+            if base == default:
+                return None, (m, ref, default), None
+        prs[m.lower()] = (ref, cwd, state)
+    return prs, None, None
+
+
+def _retire_block(args, order, prs, root, comment, failed):
+    """The retire block (repair § 5's; the take-out's step 5, `defer --closure`'s too), per member in `order` (leaves
+    first), each step idempotent: `git worktree remove -f -f` on an existing task tree, `gh pr close <pr>
+    --delete-branch --comment <comment(member)>` on an OPEN PR (`prs`, _retire_reads'), `git update-ref -d
+    refs/integration-anchor/<branch> <X>` on an existing anchor. None once done, else what `failed(why, msg)` returned
+    for the first step that failed (the steps before it stand: a re-run finishes the block)."""
+    for m in order:
+        br = _lead().branch_of(m)
+        if root is not None and root.is_dir():
+            tree = Path(_lead().worktree_dir(str(root), m))
+            if tree.exists():
+                rc, gerr = _git_rc(root, "worktree", "remove", "-f", "-f", str(tree))
+                if rc != 0:
+                    return failed(f"git worktree remove of [[{m}]]'s tree failed: {gerr}",
+                                  f"git worktree remove {tree} failed: {gerr}")
+        ref_ = prs.get(m.lower())
+        if ref_ is not None and ref_[2] == "OPEN":
+            _out, gerr = _gh(args.gh_bin, ["pr", "close", ref_[0], "--delete-branch", "--comment", comment(m)], ref_[1],
+                             timeout=PROVE_GH_TIMEOUT)
+            if gerr is not None:
+                return failed(f"gh pr close of [[{m}]]'s PR failed: {gerr}", f"gh pr close {ref_[0]} failed: {gerr}")
+        if root is not None and root.is_dir():
+            try:
+                x = subprocess.run(["git", "-C", str(root), "rev-parse", "-q", "--verify",
+                                    f"refs/integration-anchor/{br}"], capture_output=True, text=True,
+                                   timeout=PROVE_GIT_TIMEOUT, stdin=subprocess.DEVNULL,
+                                   env={k: v_ for k, v_ in os.environ.items() if not k.startswith("GIT_")})
+            except (OSError, subprocess.SubprocessError) as gex:
+                return failed(f"git rev-parse of [[{m}]]'s integration anchor failed: {gex}",
+                              f"git rev-parse refs/integration-anchor/{br} failed: {gex}")
+            anchor = x.stdout.strip() if x.returncode == 0 else ""
+            if anchor:
+                rc, gerr = _git_rc(root, "update-ref", "-d", f"refs/integration-anchor/{br}", anchor)
+                if rc != 0:
+                    return failed(f"git update-ref -d of [[{m}]]'s integration anchor failed: {gerr}",
+                                  f"git update-ref -d refs/integration-anchor/{br} failed: {gerr}")
+    return None
+
+
 def _take_out(args) -> int:
     """`defer --take-out` (p39-14, ADR 0070 d5; the module docstring's `defer`): the take-out of one set-aside task and
     its dependent closure. Exit 0 taken out or [no-change], 1 refused or a failure (a failure writes one `take-out
@@ -15073,92 +15203,31 @@ def _take_out(args) -> int:
         return 3
 
     # 4. The PR reads: each member's `pr:` state and base, and the repo's default branch, bounded.
-    prs, defaults = {}, {}
-    for m in order:
-        mnote = note if m.lower() == slug.lower() else by[m.lower()][1]
-        pr = _pr(mnote)
-        if not pr:
-            continue
-        url, num = PR_URL_RE.match(pr), PR_NUM_RE.match(pr)
-        if url:
-            ref, repo, cwd = pr, url.group(1), None
-        elif num and root is not None and root.is_dir():
-            ref, repo, cwd = num.group(1), None, str(root)
-        else:
-            why = f"[[{m}]]'s pr: {pr!r} is no PR the take-out can read"
-            failed(why)
-            return error(f"{slug}: {why}", tail="one take-out failed: line written")
-        raw, err = _gh(args.gh_bin, ["pr", "view", ref, "--json", "state,baseRefName,url"], cwd, timeout=PROVE_GH_TIMEOUT)
-        info = None
-        if err is None:
-            try:
-                info = json.loads(raw)
-            except ValueError:
-                err = "gh pr view printed no JSON"
-        if err is None and not isinstance(info, dict):
-            err = "gh pr view printed no JSON object"
-        if err is not None:
-            failed(f"gh pr view of [[{m}]]'s PR failed: {err}")
-            return error(f"{slug}: gh pr view {ref} failed: {err}", tail="one take-out failed: line written")
-        state = str(info.get("state") or "").upper()
-        base = str(info.get("baseRefName") or "")
-        if state == "MERGED":
-            key = repo or cwd
-            if key not in defaults:
-                out, derr = _gh(args.gh_bin, ["repo", "view", *([repo] if repo else []), "--json", "defaultBranchRef",
-                                              "--jq", ".defaultBranchRef.name"], cwd, timeout=PROVE_GH_TIMEOUT)
-                defaults[key] = (out.strip() or None, derr or ("empty answer" if not out.strip() else None))
-            default, derr = defaults[key]
-            if default is None:
-                failed(f"the default branch of {repo or cwd} does not read: {derr}")
-                return error(f"{slug}: cannot resolve the default branch of {repo or cwd}: {derr}",
-                             tail="one take-out failed: line written")
-            if base == default:
-                # Nothing failed (the lead's `resume` lands it), so never a `take-out failed:` line: no cool-down and no
-                # step toward the failure bound. Written once per member and feedback.
-                note_line(TAKE_OUT_PAUSED_MARK, f"[[{m}]]'s PR merged into {default}: resume lands it", once=True)
-                print(f"{slug}: [[{m}]]'s PR {ref} merged into {default}: run `resume`, which lands it "
-                      "(one take-out paused: line)", file=sys.stderr)
-                return 4
-        prs[m.lower()] = (ref, cwd, state)
+    def read_failed(why, msg):
+        failed(why)
+        return error(f"{slug}: {msg}", tail="one take-out failed: line written")
+
+    prs, merged, rc = _retire_reads(args, order, lambda m: note if m.lower() == slug.lower() else by[m.lower()][1],
+                                    root, read_failed)
+    if rc is not None:
+        return rc
+    if merged is not None:
+        # Nothing failed (the lead's `resume` lands it), so never a `take-out failed:` line: no cool-down and no step
+        # toward the failure bound. Written once per member and feedback.
+        m, ref, default = merged
+        note_line(TAKE_OUT_PAUSED_MARK, f"[[{m}]]'s PR merged into {default}: resume lands it", once=True)
+        print(f"{slug}: [[{m}]]'s PR {ref} merged into {default}: run `resume`, which lands it "
+              "(one take-out paused: line)", file=sys.stderr)
+        return 4
     # 5. The retire block, per member, leaves first: each step idempotent.
     if not args.dry_run:
-        for m in order:
-            br = _lead().branch_of(m)
-            if root is not None and root.is_dir():
-                tree = Path(_lead().worktree_dir(str(root), m))
-                if tree.exists():
-                    rc, gerr = _git_rc(root, "worktree", "remove", "-f", "-f", str(tree))
-                    if rc != 0:
-                        failed(f"git worktree remove of [[{m}]]'s tree failed: {gerr}")
-                        return error(f"{slug}: git worktree remove {tree} failed: {gerr}",
-                                     tail="one take-out failed: line written")
-            ref_ = prs.get(m.lower())
-            if ref_ is not None and ref_[2] == "OPEN":
-                comment = (f"taken out of [[{ro}]] (ADR 0070): back to the backlog" if m.lower() == slug.lower()
-                           else f"taken out of [[{ro}]] with [[{slug}]] (ADR 0070): back to the backlog")
-                _out, gerr = _gh(args.gh_bin, ["pr", "close", ref_[0], "--delete-branch", "--comment", comment], ref_[1],
-                                 timeout=PROVE_GH_TIMEOUT)
-                if gerr is not None:
-                    failed(f"gh pr close of [[{m}]]'s PR failed: {gerr}")
-                    return error(f"{slug}: gh pr close {ref_[0]} failed: {gerr}", tail="one take-out failed: line written")
-            if root is not None and root.is_dir():
-                try:
-                    x = subprocess.run(["git", "-C", str(root), "rev-parse", "-q", "--verify",
-                                        f"refs/integration-anchor/{br}"], capture_output=True, text=True,
-                                       timeout=PROVE_GIT_TIMEOUT, stdin=subprocess.DEVNULL,
-                                       env={k: v_ for k, v_ in os.environ.items() if not k.startswith("GIT_")})
-                except (OSError, subprocess.SubprocessError) as gex:
-                    failed(f"git rev-parse of [[{m}]]'s integration anchor failed: {gex}")
-                    return error(f"{slug}: git rev-parse refs/integration-anchor/{br} failed: {gex}",
-                                 tail="one take-out failed: line written")
-                anchor = x.stdout.strip() if x.returncode == 0 else ""
-                if anchor:
-                    rc, gerr = _git_rc(root, "update-ref", "-d", f"refs/integration-anchor/{br}", anchor)
-                    if rc != 0:
-                        failed(f"git update-ref -d of [[{m}]]'s integration anchor failed: {gerr}")
-                        return error(f"{slug}: git update-ref -d refs/integration-anchor/{br} failed: {gerr}",
-                                     tail="one take-out failed: line written")
+        rc = _retire_block(args, order, prs, root,
+                           lambda m: (f"taken out of [[{ro}]] (ADR 0070): back to the backlog"
+                                      if m.lower() == slug.lower()
+                                      else f"taken out of [[{ro}]] with [[{slug}]] (ADR 0070): back to the backlog"),
+                           read_failed)
+        if rc is not None:
+            return rc
     # 6. The rollout note, one save: the take-out lines (each once per member and feedback) and the rows dropped.
     n_used = to["overtimeUsed"]
     stage = _retry_stage(ro, slug, note)
@@ -15231,6 +15300,137 @@ def _take_out(args) -> int:
               f"{flag}")
     for m in order[:-1]:
         print(f"{m}: taken out with {slug} → open{flag}")
+    return 0
+
+
+# ---- defer --closure (p72-5, ADR 0090 § p72-5) -----------------------------------------------------------------------
+
+def _defer_closure(args) -> int:
+    """`defer --closure` (p72-5, ADR 0090 § p72-5; the module docstring's `defer`): a parallel rollout's tasks leave
+    it with their dependent closure, the Stops pass's parallel defer (skills/repair/stops.md rules 1 and 4). Exit 0
+    deferred or [no-change], 1 refused or failed, 2 usage, 3 a member it waits on; nothing written on any refusal."""
+    def error(msg, code=1, tail="nothing written"):
+        print(f"ERROR: defer --closure: {msg}; {tail}", file=sys.stderr)
+        return code
+
+    if getattr(args, "take_out", False):
+        return error("usage: --closure and --take-out are two forms: name one", 2)
+    named = [s.strip() for s in args.tasks.split(",") if s.strip()]
+    if not args.rollout or not named:
+        return error("--closure takes --tasks and --rollout (a parallel rollout's note)")
+    tasks_dir = Path(os.path.expanduser(args.tasks_dir))
+    rollout_path = Path(os.path.expanduser(args.rollout))
+    if not rollout_path.is_file():
+        return error(f"rollout note not found at {rollout_path}")
+    try:
+        rollout_note = Note(rollout_path)
+    except (OSError, ValueError) as e:
+        return error(str(e))
+    ro = rollout_path.stem
+    if _shape(rollout_note) == "serial":
+        return error(f"[[{ro}]] is a serial chain: its defer is the plain `defer` (--closure is a parallel rollout's)")
+    now = _now(args)
+    try:
+        linked, index = _scan(rollout_path, tasks_dir)
+    except OSError as e:
+        return error(f"the closure does not read: {e}")
+    by = {p.stem.lower(): (p, n) for p, n in linked}
+    # 1. The tasks named: each linked here (a member), or already out of any rollout ([no-change]).
+    members, out_already = [], []
+    for s in named:
+        entry = by.get(s.lower())
+        if entry is None:
+            other = index.get(s.lower())
+            if other is None:
+                return error(f"[[{s}]]: no task note in the tasks dir")
+            cur = _wikilink_slug(other[1].get("rollout"))
+            if cur:
+                return error(f"[[{s}]] belongs to rollout [[{cur}]], not [[{ro}]]")
+            out_already.append(other[0].stem)
+            continue
+        members.append(entry[0].stem)
+    for s in members:
+        n = by[s.lower()][1]
+        if _carried_fix(n) or _landed(n):
+            return error(f"[[{s}]] has landed: a defer would take back a landed task (resume or prove reads it)")
+    # 2. The closure: every named task's dependants (_downstream), each of them named too.
+    holds = _speed_holds(rollout_note)
+    closures = {s: _downstream(s, index, linked, holds) for s in members}
+    down = {}
+    for closure in closures.values():
+        for stem, units in closure.items():
+            down.setdefault(stem, set()).update(units)
+    keys = {s.lower() for s in members}
+    unnamed = sorted((d for d in down if d.lower() not in keys), key=str.lower)
+    if unnamed:
+        return error(f"[[{unnamed[0]}]] depends on what --tasks names: name it in --tasks too (the closure leaves "
+                     "together)")
+    deps = {s: down.get(s, set()) for s in members}
+    order = _leaves_first(deps)
+    # 3. The waits: a member running, integrating, awaiting Integration or under an undecided RACE or UNVERIFIED.
+    race = _race_holds(rollout_note, linked)
+    for m in order:
+        state = _queue_state(by[m.lower()][1])[0]
+        why = state if state in TAKE_OUT_WAIT_STATES else \
+            f"held by an undecided {race[m.lower()][1]}" if m.lower() in race else None
+        if why:
+            print(f"ERROR: defer --closure: [[{m}]] is {why}: finished work is never thrown away; nothing written",
+                  file=sys.stderr)
+            return 3
+    if not order:
+        for s in out_already:
+            print(f"{s}: in no rollout already [no-change]")
+        return 0
+    # 4. The PR reads: a PR merged into the default branch is landed work, which `resume` lands.
+    root = Path(os.path.expanduser(args.repo)) if getattr(args, "repo", None) else _project_root(rollout_note)
+    prs, merged, rc = _retire_reads(args, order, lambda m: by[m.lower()][1], root, lambda _why, msg: error(msg),
+                                    who="the defer")
+    if rc is not None:
+        return rc
+    if merged is not None:
+        m, ref, default = merged
+        return error(f"[[{m}]]'s PR {ref} merged into {default}: run `resume`, which lands it")
+    # Each root (a named task no other named task's closure holds) gets its line; a cycle's members all do.
+    dependant = {d.lower() for d in down}
+    roots = sorted((m for m in members if m.lower() not in dependant), key=str.lower) or sorted(members, key=str.lower)
+    lines = []
+    for t in roots:
+        mine = sorted(closures[t], key=str.lower)
+        lines.append(f"defer: [[{t}]] left the queue" + (" with its closure: " + ", ".join(f"[[{d}]]" for d in mine)
+                                                         if mine else ""))
+    if args.dry_run:
+        for t in lines:
+            print(f"{t} (dry-run)")
+        for m in order:
+            print(f"{m}: deferred->open with its closure (dry-run)")
+        return 0
+    # 5. The retire block, leaves first: each step idempotent, so a re-run finishes it.
+    rc = _retire_block(args, order, prs, root,
+                       lambda m: f"deferred out of [[{ro}]] by the Stops pass with its closure: back to the backlog",
+                       lambda _why, msg: error(msg, tail="a re-run finishes it"))
+    if rc is not None:
+        return rc
+    # 6. The rollout note, one save (Note.save's lock and journal): each root's `## Notes` line, and every member's
+    # `## Queue` row and `## File-sets` line dropped.
+    have = rollout_note.section_text(NOTES_SECTION).split("\n")
+    for body in lines:
+        if not any(l.strip().endswith(body) for l in have):
+            rollout_note.append_line(NOTES_SECTION, f"- {_stamp(now)} {body}")
+    _drop_rollout_rows(rollout_note, order)
+    try:
+        rollout_note.save()
+    except OSError as e:
+        return error(f"cannot write {rollout_path}: {e}")
+    # 7. The members, leaves first: defer's own save each (_defer_note, its events and speed-entry drop included).
+    for m in order:
+        try:
+            err = _defer_note(args, tasks_dir, m, by[m.lower()][1], ro.lower())
+        except OSError as e:
+            err = f"{m}: cannot save its note: {e}"
+        if err:
+            return error(err, tail="a re-run finishes the defer")
+    for s in out_already:
+        print(f"{s}: in no rollout already [no-change]")
     return 0
 
 
@@ -21275,8 +21475,11 @@ STOPS_ALLOWED = {
     "felt-check": ("checked", "his", "left"),
     "hold": ("his", "left"), "hand-over": ("his", "left"), "hold-cycle": ("his", "left"),
 }
-# a chain's writers only; a parallel cell takes none in v1 (a pass hand-back is a chain row's: p72-1)
-STOPS_CHAIN_ONLY = ("rerouted", "waits", "set-aside", "handed-back", "taken-back")
+# A chain's writers only (a broken wait's set-aside and park, a pass hand-back and its take-back: p72-1). Since p72-5
+# (ADR 0090 § p72-5) a parallel set-aside or gate takes `rerouted` and `parked` through `defer --closure` (its stop
+# carries `dependants`, and its rollout's engine reads PARALLEL_DEFER_PROBE), and a parallel set-aside takes `waits`
+# through leg.py wait-on.
+STOPS_CHAIN_ONLY = ("set-aside", "handed-back", "taken-back")
 STOPS_TWO_PROCESS = ("rerouted", "parked", "answered", "handed-back")  # --begin, an older engine's writer, --finish
 STOPS_PARK = "stops-pass"                                # `parked-by: stops-pass <date>`: a held park (ADR 0071 d2)
 PARKED_BY_KEY = "parked-by"
@@ -21672,14 +21875,25 @@ def _stops_refuse(R, stop, act, form, key, home):
                             "with leg.py wait-on --broken, then mark that set-aside his")
     if act not in STOPS_ALLOWED.get(source, ("his", "left")):
         raise _StopsRefused(f"[[{home}]]: a {source} stop takes no {act} (ADR 0090 § p71-4's table): mark it his")
-    serial = False
+    serial, entry = False, None
     if stop.get("rollout"):
         entry = R.walk.index.get(str(stop["rollout"]).lower())
         serial = entry is not None and _shape(entry[1]) == "serial"
-    chained = act in STOPS_CHAIN_ONLY or (act == "parked" and source in ("set-aside", "gate", "broken-wait"))
+    chained = act in STOPS_CHAIN_ONLY or (act == "parked" and source == "broken-wait")
     if chained and not serial:
-        raise _StopsRefused(f"[[{home}]]: a parallel rollout's {source} takes no {act} in v1 (a parallel defer or wait "
-                            "has no writer yet): mark it his")
+        raise _StopsRefused(f"[[{home}]]: a parallel rollout's {source} takes no {act} (a chain's writer only): "
+                            "mark it his")
+    if not serial and act in ("rerouted", "parked") and source in ("set-aside", "gate"):
+        # p72-5: a parallel defer takes its closure (`defer --closure`), so the stop's dependants must have read, and
+        # its rollout's own engine (`defer` runs from its root) must know --closure (PARALLEL_DEFER_PROBE)
+        if not isinstance(stop.get("dependants"), list):
+            raise _StopsRefused(f"[[{home}]]: its dependants did not read, and a parallel defer takes its closure: "
+                                "mark it his")
+        if entry is None:
+            raise _StopsRefused(f"[[{home}]]: its rollout note [[{stop.get('rollout')}]] does not read: mark it his")
+        why = R.U.legacy_engine(_scalar(entry[1].get("engine_snapshot")) or None, R.U.PARALLEL_DEFER_PROBE, "p72-5")
+        if why:
+            raise _StopsRefused(f"[[{home}]]: {why}, whose `defer` takes no --closure: mark it his")
     if act == "parked":
         if form == "act" and source not in ("left-out", "take-out"):
             raise _StopsRefused(f"[[{home}]]: --act parked parks a left-out or taken-out task; a chain's row is parked "
@@ -29953,9 +30167,14 @@ def _parser():
     df.add_argument("--take-out", dest="take_out", action="store_true",
                     help="the take-out of one set-aside task and its dependants (p39-14, ADR 0070 d5): exit 0 taken out "
                          "or [no-change], 1 refused or failed, 3 waits, 4 a PR merged into the default branch (resume)")
-    df.add_argument("--repo", default=None, help="the Project root (default: the rollout's); --take-out only")
-    df.add_argument("--gh-bin", dest="gh_bin", default="gh", help="the gh binary (--take-out only)")
-    df.add_argument("--now", type=_iso_arg, default=None, help=now_help + " (--take-out's stamps and cool-down)")
+    df.add_argument("--closure", action="store_true",
+                    help="a parallel rollout's tasks leave it with their dependent closure (p72-5, ADR 0090 § p72-5): "
+                         "the retire block, their Queue rows and File-sets lines dropped; exit 0 deferred or "
+                         "[no-change], 1 refused or failed, 3 a member it waits on")
+    df.add_argument("--repo", default=None, help="the Project root (default: the rollout's); --take-out and --closure")
+    df.add_argument("--gh-bin", dest="gh_bin", default="gh", help="the gh binary (--take-out and --closure)")
+    df.add_argument("--now", type=_iso_arg, default=None,
+                    help=now_help + " (--take-out's stamps and cool-down, --closure's Notes line)")
     df.set_defaults(func=cmd_defer)
 
     de = sub.add_parser("descope", help="record an automatic descope of a plan-blocked task (p14-4): exit 0 descoped "
