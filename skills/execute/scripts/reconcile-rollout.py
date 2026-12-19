@@ -20814,7 +20814,8 @@ def _publish_records(gi, stem, note, done):
     those under a Decided-for-you sub-heading, those naming `decided for you` or `decided for Lachy`, and `Planner:` and
     `Month line:` bullets. [{task, date, section, parts, units}]: `parts` are its sentences or clauses in order (a
     signed line's D1 clauses; a bullet's question, then its answer's sentences), `units` the ones that may settle (a
-    signed `irreversible:` Webflow live publish's clauses but its open ones; an approving answer's units)."""
+    signed `irreversible:` Webflow live publish's clauses but its open ones and those a live act names that name no
+    Webflow site (_live_elsewhere); an approving answer's units)."""
     out = []
     for line in note.section_text(APPROVED_GATES_SECTION).split("\n"):
         date = _his_signature(line) if line.strip() else None
@@ -20825,7 +20826,7 @@ def _publish_records(gi, stem, note, done):
         parts = [_publish_part(gi, c["raw"]) for c in changes]
         units = []
         if gi.gate_kind(gate) == "irreversible" and gi.live_publish_systems(gate).get("webflow"):
-            units = [_publish_part(gi, c["raw"]) for c in changes if not c["open"]]
+            units = [_publish_part(gi, c["raw"]) for c in changes if not c["open"] and not _live_elsewhere(c)]
         out.append({"task": stem, "date": date, "section": APPROVED_GATES_SECTION[3:], "parts": parts, "units": units})
     for heading in [l.strip() for l in note._body.split("\n") if PUBLISH_HEADING_RE.match(l.strip())]:
         m = PUBLISH_HEADING_RE.match(heading)
@@ -20844,6 +20845,14 @@ def _publish_records(gi, stem, note, done):
             out.append({"task": stem, "date": date, "section": heading[3:],
                         "parts": [_publish_part(gi, x) for x in sentences], "units": units})
     return out
+
+
+def _live_elsewhere(c):
+    """Whether a publish_changes change is the object of a live act and names no Webflow site (p72-2, ADR 0090
+    § p72-2's Decided for you 4): its piece overlaps a `live publish` hit (`the iOS app live` in `publish animately.co
+    and the iOS app live`), and neither the piece nor the act's destination (`live to animately.co`) names animately.co
+    or Webflow (its `systems`), so the live act may publish another product."""
+    return c["hit"] and "webflow" not in c["systems"]
 
 
 def _publish_shares(part, c):
@@ -20866,12 +20875,14 @@ def _settled_publish(gi, tasks_dir, slug, note, gate):
     [{change, task, section, date, old}], unsettled: [{change, why}]}. Reads only. Its scope is a gate
     gated_inputs.py's live_publish_systems reads as webflow with one publish verb (publish_verb); any other gate, or
     one naming more changes than a Cleared line holds (run_record.py's CLEARED_SETTLED_MAX), leaves every change
-    unsettled. A change (publish_changes) is refused when it is open-ended, names a second act, has fewer than 3
-    content words and no reference, or says `another` with no reference. One with no reference (Rule A) is settled when
-    every content word sits in one unit of one record of his on this note (_publish_records), a unit with ids or links
-    never settling it; one with a reference (Rule B) when no touching note (one holding an id, or the linked note) waits
-    on him, a candidate (a touching note holding every id, or the linked note, with a staging line or a record of his
-    that shares it) exists, every candidate is done, he never spoke of it on this note, and a done candidate's record
+    unsettled. A change (publish_changes) is refused when the live act names it and it names no Webflow site
+    (_live_elsewhere), when it is open-ended, names a second act, has fewer than 3 content words and no reference, says
+    `another` with no reference, or has a link and no Webflow id (Decided for you 5: only an id ties a staged item to
+    his record). One with no reference (Rule A) is settled when every content word sits in one unit of one record of
+    his on this note (_publish_records), a unit with ids or links never settling it; one with a Webflow id (Rule B),
+    its link beside it or not, when no touching note (one holding an id, or the linked note) waits on him, a candidate
+    (a touching note holding every id, or the linked note, with a staging line or a record of his that shares it)
+    exists, every candidate is done, he never spoke of it on this note, and a done candidate's record
     settles it (2 of its words and half, every word from the unit, the id label or the slug's digit words; a
     quantifier only from the unit). In both, his newest dated records that share it must all settle it, none held; and
     a newest Stops pass `his` entry on this note, with no signature of his dated after it, holds every change."""
@@ -20929,7 +20940,9 @@ def _settled_publish(gi, tasks_dir, slug, note, gate):
         words = set(c["words"])
         ref = bool(c["ids"] or c["links"])
         why, hit = None, None
-        if c["open"]:
+        if _live_elsewhere(c):
+            why = "the live act names no Webflow site"
+        elif c["open"]:
             why = "an open-ended set of changes"
         elif c["act"]:
             why = f"names a second act ({c['act']})"
@@ -20937,6 +20950,8 @@ def _settled_publish(gi, tasks_dir, slug, note, gate):
             why = "too few words to trace"
         elif re.search(r"(?<![A-Za-z])another(?![A-Za-z])", c["text"], re.I) and not ref:
             why = "another chain's change names no task or item"
+        elif c["links"] and not c["ids"]:
+            why = "a link with no Webflow item id"
         elif not ref:   # Rule A: every word in one unit of one record of his on this note
             def settles_a(r):
                 return any(words <= gi.unit_words(u["text"]) and not u["ids"] and not (u["links"] - {own})
@@ -21419,7 +21434,7 @@ def _stops_did_undo(f, tasks_dir):
                  filed=f"; filed [[{f['filed']}]]" if f.get("filed") else "",
                  marked=", and marked the stop it put back his" if f.get("markedKey") else "",
                  route={"integration": "back to the Integration queue, status review",
-                        "leg": "published by its Leg"}.get(f.get("stage"), "status in_progress, gates_signed:"),
+                        "leg": "for its Leg to publish now"}.get(f.get("stage"), "status in_progress, gates_signed:"),
                  old=f.get("oldValue") or "none recorded")
     undo = STOPS_UNDO[act]
     if isinstance(undo, dict):

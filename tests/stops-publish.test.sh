@@ -4,14 +4,16 @@
 # unfinished-rollout.py needs-you's owner; skills/execute/scripts/leg.py set-aside --mid-work).
 #   P1  the Done-when gate of 18 Dec: needs-you reads it the system's, naming each change's settling record;
 #       sign-ruling signs it, its Cleared line carries settled and oldValue; nothing of his is left.
-#   P2  the changed-gate table: each unsettled change and each fence word reads his, with its waits and detail, and
-#       sign-ruling refuses it, nothing written; four settling controls sign.
+#   P2  the owner/writer table through both CLIs: an unsettled change (a link with no id, a live act naming no Webflow
+#       site) and a fence word read his, with its waits and detail, and sign-ruling refuses them, nothing written; a
+#       settling control signs. Every other reason is read once, in P4.
 #   P3  the agreement table: owner and sign-ruling agree on each mix of gates, the Integration stage included, and a
 #       publish of 8 long changes signs within every field's cap.
-#   P4  the record and note fences, in one python process over _settled_publish: freshness, Rule A, his record's
-#       forms, the newest rule, the candidates, done and waiting states, the publish-verb rule; the compact form.
-#   P5  the Leg form: sign-ruling --publish at a Leg's claim and mid-work, its re-runs and cut runs, its refusals and
-#       --unsign; leg.py set-aside --mid-work keeps the row's places.
+#   P4  the record and note fences, in one python process over _settled_publish and _gate_refusal: freshness, Rule A,
+#       his record's forms, the newest rule, the candidates, done and waiting states, each change's unsettled reason,
+#       the live act's site, the fence words and the publish-verb rule; the compact form.
+#   P5  the Leg form: sign-ruling --publish at a Leg's claim and mid-work, its re-runs and cut runs, its own refusals
+#       and --unsign; leg.py set-aside --mid-work keeps the row's places.
 # Temp vaults only, the base built once and copied per scenario, each with its own events dir; HOME, the lock dirs and
 # the Run record are temp; --now pinned on every verb and a stub gh. Fast tier. bash 3.2-compatible (macOS).
 set -uo pipefail
@@ -144,11 +146,14 @@ EOT
   git init -q "$1"
 }
 mkbase "$TMP/base"
-# P2's vault: the base plus his own-note yes to three second acts (a release, a push and a deploy)
+# P2's vault: the base plus his own-note yes to three second acts (a release, a push and a deploy), and a newer yes to
+# the iOS app, which no Webflow publish settles
 cp -R "$TMP/base" "$TMP/base2"
 printf '\n## Decisions (asked ahead 2026-12-10)\n\n%s\n%s\n%s\n' '- Push the iOS app with it? → Yes, push the iOS app to TestFlight' \
   '- Deploy the pricing API with it? → Yes, deploy the pricing API' \
   '- Release the new pricing tier with it? → Yes, release the new pricing tier' >> "$TMP/base2/Work/Tasks/$OWN.md"
+printf '\n## Decisions (asked ahead 2026-12-12)\n\n- Ship the new iOS onboarding app? → Yes\n' >> "$TMP/base2/Work/Tasks/$OWN.md"
+IOS='irreversible: publish animately.co and the new iOS onboarding app live'
 
 # use <name> [base]: a copy of the base vault ($V, tasks at $T) and its own events dir
 use() {
@@ -224,34 +229,15 @@ needs; ok "$(q "$N" "[x['task'] or x['rollout'] for x in d['items'] if x['owner'
   "P1: a second needs-you lists nothing of his"
 waiting; ok "$W" "['pub']" "P1: and the Waiting list holds the chain again"
 
-echo "== P2 the changed-gate table"
+echo "== P2 the owner/writer table"
 # <name>~<kind>~<gate>~<a>~<b>: kind u (unsettled: a the change, b its why), f (fenced: a the fence word) or s (settles: a
-# the detail). Each row is P2's vault with its own pending gate; each refusal leaves the vault as it was.
+# the detail). Each row is P2's vault with its own pending gate; each refusal leaves the vault as it was. One row of each
+# kind checks that needs-you's owner and sign-ruling agree; P4 reads every other reason once.
 P2=(
-"banner~u~$G18, and the new pricing banner~new pricing banner~no one clause or sentence of his on this task holds all its words"
-"size~u~irreversible: publish animately.co live with the small grey text size change on the pricing page~small grey text size change on the pricing page~no one clause or sentence of his on this task holds all its words"
-"staged~u~irreversible: publish animately.co live with the staged changes~staged changes~too few words to trace"
-"quote~u~irreversible: publish animately.co live with $B~$B~another chain's change names no task or item"
-"link~u~irreversible: publish animately.co live with the corrected 256KB resize FAQ answer ([[$STG]])~corrected 256KB resize FAQ answer~no record of his on a done task that stages it settles it"
-"most~u~irreversible: publish animately.co live with the FAQ answer that most GIFs compress under 256KB $IDS~FAQ answer that most GIFs compress under 256KB~no record of his on a done task that stages it settles it"
-"large~u~irreversible: publish animately.co live with the FAQ answer that most large GIFs fit 256KB $IDS~FAQ answer that most large GIFs fit 256KB~no record of his on a done task that stages it settles it"
-"every~u~irreversible: publish animately.co live with the FAQ answer that every GIF fits 256KB $IDS~FAQ answer that every GIF fits 256KB~no record of his on a done task that stages it settles it"
-"512~u~irreversible: publish animately.co live with the FAQ answer that large GIFs fit under 512KB $IDS~FAQ answer that large GIFs fit under 512KB~no record of his on a done task that stages it settles it"
-"new~u~irreversible: publish animately.co live with a new FAQ item $IDS~new FAQ item~he spoke about it on this task"
-"else~u~$G18, and whatever else is staged~whatever else is staged~an open-ended set of changes"
-"rider~u~$G18; any publish also ships whatever else is staged~whatever else is staged~an open-ended set of changes"
-"release~u~$G18, and release the new pricing tier~release the new pricing tier~names a second act (release)"
-"prod~f~$G18, and deploy the API to production~to production"
-"only~f~irreversible: live publish of the FAQ fix only~live publish"
-"two~f~irreversible: publish animately.co live with the pricing copy, and push the iOS app live~live publish"
+"link~u~irreversible: publish animately.co live with the corrected FAQ line ([[$STG]])~corrected FAQ line~a link with no Webflow item id"
+"ios~u~$IOS~new iOS onboarding app live~the live act names no Webflow site"
 "two18~f~$G18, and push the pricing tier live~live publish"
-"deploy~f~irreversible: deploy and publish animately.co live with the brighter-grey text change~live publish"
-"push~f~irreversible: publish animately.co brighter-grey text and push the iOS app live~live publish"
-"api~f~irreversible: deploy the pricing API and publish animately.co live~live publish"
 "legs~s~irreversible: publish animately.co live with the $A and, in the same publish, the corrected 256KB resize FAQ answer ([[$STG]], FAQs item $FAQ, Tools item $TOOLS)~settled: $SA; corrected 256KB resize FAQ answer ([[$STG]] Decisions (2026-12-02, make-it-fit grill) 2026-12-02)"
-"nostage~s~$G18 (the site has no staging)~settled: $SA; $SB"
-"small~s~irreversible: publish animately.co live with the small grey text change~settled: small grey text change ([[$OWN]] Approved gates 2026-12-02)"
-"live~s~$G18; any publish is live~settled: $SA; $SB"
 )
 for r in "${P2[@]}"; do
   IFS='~' read -r n k g a b <<< "$r"
@@ -268,9 +254,9 @@ for r in "${P2[@]}"; do
 done
 
 echo "== P3 the agreement table"
-# Row a is P1's (a settled publish: the system's, signed). Rows h to j are P2's: a second live publish on the line (two,
-# two18), the release with his own-note yes (release), and one hit holding two verbs, each piece with his yes (deploy,
-# push, api).
+# Row a is P1's (a settled publish: the system's, signed). Rows h to j are read once elsewhere: a second live publish on
+# the line (P2's two18, P4's 2-hit gate), the release with his own-note yes (P4's verb rows), and one hit holding two
+# verbs, each piece with his yes (P4's fence and verb rows).
 HL16='credential: read PostHog project 79817 with the key already on this Mac (POSTHOG_PERSONAL_API_KEY), read-only, aggregate counts only, for this task'
 CRED='credential: use the Algolia admin key for the search probe'
 INTLOG='2026-12-18T23:00+00:00 set-aside path=integrator pr=9 anchor=- head=- base=- wait=- duration=- triggers=-'
@@ -327,7 +313,8 @@ R = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(R)
 gi, base, base2 = R._gated(), Path(sys.argv[2]), Path(sys.argv[3])
 E = os.environ
-OWN, STG, P11, FUP, DEV, FAQ, TOOLS, G18 = (E[k] for k in ("OWN", "STG", "P11", "FUP", "DEV", "FAQ", "TOOLS", "G18"))
+OWN, STG, P11, FUP, DEV, FAQ, TOOLS, G18, B, IOS = (E[k] for k in ("OWN", "STG", "P11", "FUP", "DEV", "FAQ", "TOOLS", "G18",
+                                                                 "B", "IOS"))
 GC = "irreversible: publish animately.co live with the cobalt footer gradient"
 NOONE = "no one clause or sentence of his on this task holds all its words"
 NEWEST = "his newest word on it (2026-12-10, %s) does not settle it"
@@ -368,6 +355,14 @@ def read(t, gate=G18):
     R._PRECEDENTS.clear()
     got = R._settled_publish(gi, t, OWN, R.Note(t / f"{OWN}.md"), gate)
     return "system" if not got["unsettled"] else "; ".join(u["why"] for u in got["unsettled"])
+
+
+def refuse(t, gate):   # _gate_refusal's reading of one gate, as needs-you's owner and sign-ruling read it
+    R._PUBLISH_IDX.clear()
+    R._PRECEDENTS.clear()
+    n = R.Note(t / f"{OWN}.md")
+    got = R._gate_refusal(gi, gate, lambda g: R._settled_publish(gi, t, OWN, n, g))
+    return "system" if got is None else f"{got['waits']} | {got['why']}"
 
 
 def row(label, got, want):
@@ -424,7 +419,9 @@ for label, line in (("a signed conditional line", f"{GC} once the banner lands (
                     ("the Stops pass's line", f"{GC} (approved 2026-12-10, signed by the Stops pass on his ruling)"),
                     ("a Leg's settled-publish line", f"{GC} (approved 2026-12-10, settled publish, signed by its Leg on his ruling)"),
                     ("a standing line", f"{GC} (approved 2026-12-10, under the standing approval)"),
-                    ("an Upkeep line", f"{GC} (approved 2026-12-10, signed by Upkeep for Lachy)")):
+                    ("an Upkeep line", f"{GC} (approved 2026-12-10, signed by Upkeep for Lachy)"),
+                    ("a signed line whose live act names no Webflow site",
+                     "irreversible: publish animately.co and the cobalt footer gradient live (approved 2026-12-10)")):
     t = copy(); approve(t, line)
     row(f"P4 his: {label}", read(t, GC), NOONE)
 for label, text, want in (("a Stops-pass Notes line", "\n## Notes\n\n- 2026-12-10 signed by the Stops pass on his ruling: publish animately.co live with the cobalt footer gradient\n", NOONE),
@@ -475,13 +472,43 @@ G1 = f"irreversible: publish animately.co live with the corrected 256KB resize F
 row("P4 waiting: control: a gate naming only the FAQ id settles", read(copy(), G1), "system")
 t = copy(); (t / "set-aside-row.md").write_text(f"---\ntags: [task]\nstatus: blocked\n---\n\n## Result (2026-12-18, Leg 1): set aside\n\n**Old value** (FAQs item {FAQ}, body): <p>Not usually.</p>\n")
 row("P4 waiting: a set-aside row whose only Result line is its Old value: his", read(t, G1), LATE % "set-aside-row")
-# the publish-verb rule
+# the publish-verb rule: not one Webflow publish, so the live publish stays a fence word (P2's vault)
 ONE = "not one Webflow publish"
 for label, gate, want in (("a 2-hit gate", "irreversible: publish animately.co live with the pricing copy, and push the iOS app live", f"{ONE}; {ONE}"),
                           ("publish … and push … live", "irreversible: publish animately.co brighter-grey text and push the iOS app live", f"{ONE}; {ONE}"),
                           ("deploy … and publish … live", "irreversible: deploy the pricing API and publish animately.co live", ONE)):
-    row(f"P4 verb: {label} is not one Webflow publish, the 12-10 yeses present", read(copy(base2), gate), want)
+    t = copy(base2)
+    row(f"P4 verb: {label} is not one Webflow publish and keeps its fence word, the 12-10 yeses present",
+        (read(t, gate), refuse(t, gate)), (want, f"fenced | an irreversible thing (live publish): {gate}"))
 row("P4 verb: the release gate with its yes names a second act", read(copy(base2), G18 + ", and release the new pricing tier"), "names a second act (release)")
+# the other fence words, each its own
+for label, gate, word in (("a fence word beside a settled publish", G18 + ", and deploy the API to production", "to production"),
+                          ("a live publish of no system", "irreversible: live publish of the FAQ fix only", "live publish"),
+                          ("one hit holding two verbs", "irreversible: deploy and publish animately.co live with the brighter-grey text change", "live publish")):
+    row(f"P4 fence: {label}", refuse(copy(base2), gate), f"fenced | an irreversible thing ({word}): {gate}")
+# each change's unsettled reason, read once (P2's vault)
+IDS, PUB_ = f"(FAQs item {FAQ}, Tools item {TOOLS})", "irreversible: publish animately.co live with "
+NOREC = "no record of his on a done task that stages it settles it"
+for label, gate, want in (("a word in no one clause of the signed line", PUB_ + "the small grey text size change on the pricing page", NOONE),
+                          ("vague words only", PUB_ + "the staged changes", "too few words to trace"),
+                          ("another chain's change with no reference", PUB_ + B, "another chain's change names no task or item"),
+                          ("most, a quantifier no label covers", PUB_ + f"the FAQ answer that most GIFs compress under 256KB {IDS}", NOREC),
+                          ("most large GIFs", PUB_ + f"the FAQ answer that most large GIFs fit 256KB {IDS}", NOREC),
+                          ("every GIF", PUB_ + f"the FAQ answer that every GIF fits 256KB {IDS}", NOREC),
+                          ("a number his record never says", PUB_ + f"the FAQ answer that large GIFs fit under 512KB {IDS}", NOREC),
+                          ("an own-note record of a referenced change", PUB_ + f"a new FAQ item {IDS}", "he spoke about it on this task"),
+                          ("a rider after a comma", G18 + ", and whatever else is staged", "an open-ended set of changes"),
+                          ("a rider after a semicolon", G18 + "; any publish also ships whatever else is staged", "an open-ended set of changes")):
+    row(f"P4 unsettled: {label}", read(copy(base2), gate), want)
+# the live act's site: a change the act publishes live names animately.co or Webflow, itself or after its live
+LIVE = "the live act names no Webflow site"
+row("P4 live act: animately.co and the iOS app live, his newest yes to the iOS app: his", read(copy(base2), IOS), LIVE)
+t = copy(base2); add(t, OWN, YES5)
+row("P4 live act: the iOS app live, then a change on animately.co, each with his yes: his",
+    read(t, "irreversible: publish the new iOS onboarding app live, with the cobalt footer gradient on animately.co"), LIVE)
+t = copy(); add(t, OWN, YES5)
+row("P4 live act control: the act's destination names the site after a cut: settles",
+    read(t, "irreversible: publish the cobalt footer gradient (no staging) live to animately.co"), "system")
 # the compact form: 8 changes of 60 `→` each, too long for one line in full
 rec, HLD, PUB = R._run_record(), E["HLD"], E["PUB"]
 COLS = ("amber", "cobalt", "crimson", "emerald", "indigo", "magenta", "saffron", "teal")
@@ -519,9 +546,9 @@ row("P4 compact: did, composed twice from the fitted fields, is the same, naming
 a = fields(False)
 row("P4 compact: an ASCII line within MAX_LINE comes back unchanged", (R._settled_fit(a, base, rec) == a, "compact" in a), "(True, False)")
 PY
-P4=$(OWN=$OWN STG=$STG P11=$P11 FUP=$FUP DEV=$DEV FAQ=$FAQ TOOLS=$TOOLS G18=$G18 HLD=$HLD PUB=$PUB \
+P4=$(OWN=$OWN STG=$STG P11=$P11 FUP=$FUP DEV=$DEV FAQ=$FAQ TOOLS=$TOOLS G18=$G18 B=$B IOS=$IOS HLD=$HLD PUB=$PUB \
      python3 "$TMP/p4.py" "$RR" "$TMP/base/Work/Tasks" "$TMP/base2/Work/Tasks" 2>&1); p4rc=$?
-ok "$p4rc|$(printf '%s\n' "$P4" | grep -c "$(printf '\t')")" "0|71" "P4: one process reads every row"
+ok "$p4rc|$(printf '%s\n' "$P4" | grep -c "$(printf '\t')")" "0|88" "P4: one process reads every row"
 while IFS="$(printf '\t')" read -r l g w; do [ -n "$w" ] && ok "$g" "$w" "$l"; done <<< "$P4"
 
 echo "== P5 the Leg form"
@@ -570,6 +597,7 @@ ok "$(q "$(began)" '(d["act"], d["of"], d["stage"])')|$(q "$C" '(d["act"], d["st
   "('began', 'signed', 'leg')|('signed', 'leg', 'Demo', 2, '$OLD')" "P5: one pair, stage leg, with settled, oldValue and project"
 ok "$(cat "$THREAD_EVENTS_DIR"/*.jsonl | grep -c '"gate-signed"')" 0 "P5: no gate-signed event: the Leg's row was never set aside"
 has "$(q "$C" 'd["undo"]')" "none: put back the old value ($OLD) and publish again" "P5: its undo is the old value, published again"
+has "$(q "$C" 'd["did"]')" "on his ruling at $HLD (for its Leg to publish now)" "P5: its did is true when it is signed, before the publish"
 B0=$(snap); pub "$G18"; ok "$rc|$out|$(snap)" "0|$OWN: publish already signed [no-change]|$B0" "P5: a second run is no-change"
 R sign-ruling --task $OWN --unsign --why 'he keeps it' --now "$NOW" --gh-bin "$GH"
 ok "$rc|$(snap)" "1|$B0" "P5: --unsign refuses a Leg's publish, nothing written"
@@ -618,21 +646,11 @@ for v in "0 180 False" "1 40 True"; do
     "0|True|True|$3$3$3" "P5 cut run ($([ "$1" = 1 ] && echo '60 → each' || echo ASCII)): --finish writes the line the run would have, compact $3 on all three"
 done
 
-# refusals, each exit 1 with nothing written (P2's vault: his own-note yeses to a push, a deploy and a release)
-luse p5-no base2; cp "$T/$OWN.md" "$TMP/own.md"; cp "$T/legc.md" "$TMP/legc.md"
-REFUSE=(
-"not one Webflow publish~irreversible: publish the post live~not one Webflow irreversible: publish"
-"a 2-hit gate~irreversible: publish animately.co live with the pricing copy, and push the iOS app live~an irreversible thing (live publish)"
-"publish … and push … live~irreversible: publish animately.co brighter-grey text and push the iOS app live~an irreversible thing (live publish)"
-"deploy … and publish … live~irreversible: deploy the pricing API and publish animately.co live~an irreversible thing (live publish)"
-"a third unsettled change~$G3~new pricing banner is not settled"
-"the release, with his yes~$G18, and release the new pricing tier~names a second act (release)"
-"a rider~$G18; any publish also ships whatever else is staged~an open-ended set of changes"
-)
-for r in "${REFUSE[@]}"; do
-  IFS='~' read -r n g w <<< "$r"
-  B0=$(snap); pub "$g"; ok "$rc|$(snap)" "1|$B0" "P5 refused: $n, nothing written"; has "$err" "$w" "P5 refused: $n: $w"
-done
+# --publish's own refusals, each exit 1 with nothing written (mid-work's third change above is its one _pass_refusal
+# refusal: P2, P3 and P4 read the rest)
+luse p5-no; cp "$T/$OWN.md" "$TMP/own.md"; cp "$T/legc.md" "$TMP/legc.md"
+B0=$(snap); pub 'irreversible: publish the post live'; ok "$rc|$(snap)" "1|$B0" "P5 refused: not one Webflow publish, nothing written"
+has "$err" "not one Webflow irreversible: publish" "P5 refused: not one Webflow publish: its why"
 B0=$(snap); PR='Publish whatever is staged, any time.' pub "$G18"; ok "$rc|$(snap)" "1|$B0" "P5 refused: a quote not in --where"
 # each vault edit is refused, then put back
 put() { cp "$TMP/own.md" "$T/$OWN.md"; cp "$TMP/legc.md" "$T/legc.md"; }

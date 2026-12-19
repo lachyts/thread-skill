@@ -657,19 +657,24 @@ a reading needs it (part 1), with no git and no bytecode.
      the gate with its `>` and list markers and any `(approved …)` suffix stripped. `publish_verb(gate)` -> (start,
      end) of the one ACT_RE word inside the gate's only hit, else None (no hit, two hits, or a hit holding two act
      words: `publish animately.co copy and push the iOS app live`).
-   - `publish_changes(gate)` -> [{text, raw, words, ids, links, open, act}], one per change, or []. The text after the
-     first `:` is cut into pieces on `;` `,` `(` `)` `&`, a sentence end, `: ` and the whole words and, plus, also and
-     then, once its references are lifted: Webflow ids (WEBFLOW_ID_RE, 24 hex, never a 40-hex sha) and `[[links]]`
-     (TASK_LINK_RE). A piece of only references and REF_LABELS words gives them to the change before it. Each word,
-     lower-cased, split on hyphen and slash, one plural `s` folded, is PUBLISH_FRAME (articles and determiners,
-     prepositions, joiners, auxiliaries, the forms of publish, ship, live and go, animately.co, webflow, site, same,
-     dates and month names), PUBLISH_VAGUE (change, staged, edit, update, chain, task, another, version, unpublished,
-     work) or content (`words`). A piece of frame words only, `no staging` or a PUBLISH_FACT_RE fact is dropped.
-     `text` is the piece, references lifted, its leading frame tokens dropped; `raw` the piece as written; `open`
-     whether PUBLISH_OPEN_RE reads it open-ended (whatever, anything, everything, else, the rest, remaining,
+   - `publish_changes(gate)` -> [{text, raw, words, ids, links, open, act, hit, systems}], one per change, or []. The
+     text after the first `:` is cut into pieces on `;` `,` `(` `)` `&`, a sentence end, `: ` and the whole words and,
+     plus, also and then, once its references are lifted: Webflow ids (WEBFLOW_ID_RE, 24 hex, never a 40-hex sha) and
+     `[[links]]` (TASK_LINK_RE). A piece of only references and REF_LABELS words gives them to the change before it.
+     Each word, lower-cased, split on hyphen and slash, one plural `s` folded, is PUBLISH_FRAME (articles and
+     determiners, prepositions, joiners, auxiliaries, the forms of publish, ship, live and go, animately.co, webflow,
+     site, same, dates and month names), PUBLISH_VAGUE (change, staged, edit, update, chain, task, another, version,
+     unpublished, work) or content (`words`). A piece of frame words only, `no staging` or a PUBLISH_FACT_RE fact is
+     dropped. `text` is the piece, references lifted, its leading frame tokens dropped; `raw` the piece as written;
+     `open` whether PUBLISH_OPEN_RE reads it open-ended (whatever, anything, everything, else, the rest, remaining,
      any|all|every other|pending|staged|unpublished, `other … changes`, `and more`, `etc`); `act` the first ACT_RE word
      (publish, deploy, push, release, promote, migrate, launch, ship, any form) in it, read with only publish_verb's
-     span blanked, so with no publish verb the publish word itself is an act.
+     span blanked, so with no publish verb the publish word itself is an act; `hit` whether the piece overlaps a
+     publish_hits hit (the object of the live act: `the iOS app live` in `publish animately.co and the iOS app live`);
+     `systems` the EXT_SYSTEMS names, in EXT_SYSTEMS order, whose words (part 9's, whole) the piece holds, or, for a
+     piece a hit overlaps, the hit's destination holds: the words after its `live` up to the end of the piece that
+     holds it (`publish the rewrite (/app/speed) live to animately.co via Webflow`), never the words before `live`
+     (`publish the iOS app and animately.co live` names no site for the iOS app).
    - `publish_words(text)`: its content words, deduped in order; `unit_words(text)`: every word as written and folded,
      the set a settling unit is read as. QUANTIFIERS are content words a reference's label or slug never covers.
    - `approving_units(answer, question=None, done=None)`: the units of one `→` answer that may settle a change. Its
@@ -2809,13 +2814,14 @@ def _frame_token(token):
 
 
 def publish_changes(gate):
-    """[{text, raw, words, ids, links, open, act}]: the changes a live publish gate names (part 12), or []. Pure.
-    `raw` is the whole piece as written, its references kept: the clause a record's held reading reads."""
+    """[{text, raw, words, ids, links, open, act, hit, systems}]: the changes a live publish gate names (part 12), or
+    []. Pure. `raw` is the whole piece as written, its references kept: the clause a record's held reading reads."""
     g = _publish_gate(gate)
     start = g.index(":") + 1 if ":" in g else 0
     lifted, ids, links = _lift_refs(g)
     verb = publish_verb(gate)
     acted = _blank(lifted, [verb] if verb else [])
+    live = publish_hits(gate)
     opens = [(m.start(), m.end()) for m in PUBLISH_OPEN_RE.finditer(g)]
     cuts = [m for m in _PIECE_CUT_RE.finditer(lifted, start)]
     bounds, at = [], start
@@ -2823,6 +2829,12 @@ def publish_changes(gate):
         bounds.append((at, m.start()))
         at = m.end()
     bounds.append((at, len(g)))
+
+    def named(a, b):
+        return {name for name, regex in _EXT_SYSTEM_RES if regex.search(g, a, b)}
+
+    # each hit's destination: the systems named after its `live`, up to the end of the piece that holds it
+    dest = {(ha, hb): named(hb, next((b for a, b in bounds if a < hb <= b), hb)) for ha, hb in live}
     out = []
     for a, b in bounds:
         raw = lifted[a:b]
@@ -2844,9 +2856,12 @@ def publish_changes(gate):
         while tokens and _frame_token(tokens[0]):
             tokens.pop(0)
         act = ACT_RE.search(acted, a, b)
+        mine_hits = [h for h in live if h[0] < b and a < h[1]]
+        names = named(a, b).union(*(dest[h] for h in mine_hits))
         out.append({"text": " ".join(tokens), "raw": " ".join(g[a:b].split()),
                     "words": [w for w in publish_words(raw)], "ids": mine_ids, "links": mine_links,
-                    "open": any(oa < b and a < ob for oa, ob in opens), "act": act.group(0).lower() if act else None})
+                    "open": any(oa < b and a < ob for oa, ob in opens), "act": act.group(0).lower() if act else None,
+                    "hit": bool(mine_hits), "systems": [name for name, _w in EXT_SYSTEMS if name in names]})
     return out
 
 
