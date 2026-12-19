@@ -2,7 +2,8 @@
 # p71-5 (ADR 0090 § p71-5): an orient puts its project's stops to him (skills/_shared/scripts/unfinished-rollout.py
 # `stop-cards` and `stops-seen`; the orient's § 3.7).
 #   O1  `stop-cards --project Demo`: one card per his stop, a gate card holding all its task's gates; each card's rows,
-#       options and lands, its recommendation, its skip and its `ask`; the system's set-aside is absent.
+#       options and lands, its recommendation, its skip and its `ask`; the system's set-aside is absent. p72-2: the
+#       unsettled live publish makes its sibling gate his too (`sibling`).
 #   O1b a spend gate his by rule 2: no proposal, no pick, a skip that holds.
 #   O2  cleared[]: only the project's closing lines in [since, until], in ts order, an undone act left out; leftCount.
 #   O3  since: the flag, else the project's seen stamp, else now less 7 days; stops-seen keeps the later stamp.
@@ -173,7 +174,10 @@ ok "$(c 'K["d-gate"]["recommended"], any("Recommended:" in o["description"] for 
 ok "$(c 'K["d-gate"]["rows"][2]["text"], K["d-gate"]["rows"][6]["text"].startswith("Hold: ")')" "('Sign off: the post is ready', True)" \
   "O1: its proposal is only a row; If you skip it names the hold"
 ok "$(c 'K["d-gate"]["gateText"]')" "- $GP
-- $GB" "O1: gateText is the whole gated-inputs section, verbatim, the system's gate too"
+- $GB" "O1: gateText is the whole gated-inputs section, verbatim, its sibling gate too"
+ok "$(q "$N" "[(i['owner'], i['why'].rsplit(' waits for ', 1)[-1]) for i in d['items'] if i['task'] == 'd-gate']")" \
+  "[('his', 'your yes, since its gate publishes a change you have not settled.'), ('his', 'a sign-off taken together with another gate of its task, which the Stops pass cannot sign.')]" \
+  "O1 (p72-2): the unsettled live publish is his, and its sibling gate reads his too, waiting on the sign-off taken with it"
 ok "$(c 'K["d-gate"]["more"][-1]["label"], K["d-gate"]["more"][-1]["text"] == K["d-gate"]["gateText"], len(K["d-gate"]["stop"]["keys"])')" \
   "('Gated inputs', True, 2)" "O1: … in More too, and the card holds both gates' keys"
 ok "$(c '[o["label"] for o in K["d-gate"]["ask"]["options"]], K["d-gate"]["ask"]["header"], K["d-gate"]["ask"]["multiSelect"], "Its gated inputs are printed above." in K["d-gate"]["ask"]["question"]')" \

@@ -818,7 +818,11 @@ and run its `undo` as written, with his words, in single quotes, in place of `"<
 made at Integration have no undo verb, and so has a take-back of a sign-in hand-back no session took, p72-1). The
 routes' undos (p72-1): a `handed-back` line's is `leg.py wait-on --not-taken --overturn`, which takes the row back and
 marks it his (`sign-in-overturned`); a `checked` line's is `stops-record --overturn checked`, which reopens the Felt check
-and marks it his; a `signed` line's, a precedent's or a read-only ruling's, is `sign-ruling --unsign` as before. A
+and marks it his; a `signed` line's, a precedent's or a read-only ruling's, is `sign-ruling --unsign` as before. A settled
+Webflow publish the pass signed (p72-2) is unsigned the same way, which stops it only before its Leg publishes it; once
+published, its line's `did` names the old value as the way back. A Leg's own signature of one (its line's stage `leg`,
+published at once) has no undo verb: its `undo` reads `none: put back the old value (…) and publish again`, the value
+its `oldValue` field holds (each change's `**Old value**` line), read to him and never run. A
 repeat of an undo prints `[no-change]` and writes nothing, and an undo cut
 before its line is finished by its own re-run. `sign-ruling --unsign` runs under his own stamped pause or a sign-off
 pause, which § 1's *Pause, drained or stamped* allows, since it leaves the reinstate less to restart; it never runs

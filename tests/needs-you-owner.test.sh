@@ -7,8 +7,9 @@
 #   W3  rule 3: a standing his mark makes a stop his with its proposal; a mark keyed to another text, or a later entry
 #       with another word, does not; a mark older than the stop's since (serial and parallel) does not; a null since
 #       keeps it.
-#   W4  rule 4: a live-publish gate, a plain serial set-aside, a merge hold, a left-out row that needs a steer and a
-#       task taken out three times: the system's.
+#   W4  rule 4: a plain serial set-aside, a merge hold, a left-out row that needs a steer and a task taken out three
+#       times: the system's. p72-2: a live publish whose change is settled on no record of his is his (rule 2's
+#       refusal), and a left-out row naming the same publish stays the system's.
 #   W5  counts and shape: his + clearing == count == len(items); every owner his or system; the first eight keys of
 #       every item are p48-1's, in order.
 #   W6  since: a standing line while it stands, else the block stamp, else null; a left-out row's earliest date, a merge
@@ -180,6 +181,9 @@ note lo-steer open - 'Publish the page'
 sec lo-steer '## Left out at schedule' "- 2026-11-18 lo-steer: needs mcp__x__*, which did not read signed in: sign in to x, then /thread:orient --steer
 - 2026-11-20 lo-steer: unsigned gate: $NG; /thread:schedule --tasks lo-steer asks you to approve it, and chains it once approved"
 sec lo-steer '## Approved gates' "- $NG (approved 2026-11-21, asked ahead at schedule)"
+# p72-2: a left-out row whose unsigned gate is s-publish's own live publish
+note lo-pub open - 'Publish the post again'
+sec lo-pub '## Left out at schedule' "- 2026-11-20 lo-pub: unsigned gate: irreversible: publish the post live on animately.co; /thread:schedule --tasks lo-pub asks you to approve it, and chains it once approved"
 for r in ro-x1 ro-x2 ro-x3; do
   { printf -- '---\ntags: [task, rollout]\nstatus: done\n---\n\n## Notes\n\n'
     printf -- '- 2026-11-0%sT09:00+00:00 take-out: [[t-out]] after 3 Overtime runs (review; it never cleared; no PR; feedback 0123456789ab)\n' "${r#ro-x}"
@@ -216,9 +220,11 @@ ok "$(own p-stale p-fresh)" "system|2026-12-04T00:00:00Z|None,his|2026-12-04T00:
 ok "$(own s-none)" "his|None|list its gate" "W3: a stop with no since keeps its mark"
 
 echo "== W4 rule 4: the system's"
-ok "$(own s-publish s-plain p-m lo-steer t-out)" \
-  "system|None|None,system|2026-12-04T01:00:00Z|None,system|2026-12-08T00:00:00Z|None,system|2026-11-18|None,system|2026-11-03T09:00:00Z|None" \
-  "W4: a live-publish gate, a plain set-aside, a merge hold, a left-out row to steer and a take-out are the system's"
+ok "$(own s-plain p-m lo-steer t-out)" \
+  "system|2026-12-04T01:00:00Z|None,system|2026-12-08T00:00:00Z|None,system|2026-11-18|None,system|2026-11-03T09:00:00Z|None" \
+  "W4: a plain set-aside, a merge hold, a left-out row to steer and a take-out are the system's"
+ok "$(own s-publish lo-pub)|$(it s-publish gate detail)" "his|None|None,system|2026-11-20|None|unsettled: post live on animately.co (too few words to trace)" \
+  "W4 (p72-2): a live publish whose change is settled on no record of his is his, with the change and why in its detail; a left-out row naming the same publish stays the system's"
 ok "$(it lo-steer left-out act)|$(it t-out take-out source)" "/thread:orient --steer|take-out" "W4: … the left-out row is the steer one"
 
 echo "== W5 counts and shape"
@@ -265,7 +271,7 @@ s-other: Rewrite the copy stopped while being built.
 s-plain: S plain stopped while being built.
 s-plan: Plan the page stopped at its plan.
 s-pre: S pre waits for you to sign in to Webflow.
-s-publish: Publish the post waits for a sign-off its gate does not name as a payment, a sign-in change or stored user data.
+s-publish: Publish the post waits for your yes, since its gate publishes a change you have not settled.
 s-q: Choose a tone stopped while being built: it left a question.
 s-review: Review the page stopped at its review.
 s-signin: Turn on single sign-on waits for your yes, since its gate names sign-in, which a rollback cannot undo.
@@ -274,6 +280,7 @@ s-stale: Rewrite the copy stopped while being built.
 s-undo: Rotate the signing key waits for your yes, since its gate says the act cannot be undone.
 s-was: Was planned stopped while being built.
 s-word: Rewrite the copy stopped while being built.
+lo-pub: Publish the post again was left out of its chain and waits for a sign-off its gate does not name as a payment, a sign-in change or stored user data.
 lo-steer: Publish the page was left out of its chain and waits to be scheduled again.
 t-out: Split the importer was taken out of its rollout 3 times and waits for a ruling.
 t-out2: T out2 was taken out of its rollout more than once and waits for a ruling.

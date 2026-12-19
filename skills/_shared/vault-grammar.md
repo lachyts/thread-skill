@@ -640,7 +640,41 @@ a two-process act's entry); no
 agent writes it by hand. A task the pass parks reads `status: parked` then `parked-by: stops-pass <YYYY-MM-DD>`: a held
 park (ADR 0071 d2), which the Backlog orient freezes and only an orient with him reopens.
 
+## Settled publish
+
+A Webflow publish ships everything Webflow has staged, so its gate names each change, and the Stops pass or the task's
+own Leg signs it only when every change is settled on his record (p72-2; ADR 0090 § p72-2; `reconcile-rollout.py`'s
+`_settled_publish`, its one reader). The lines it reads and writes:
+
+- **The gate's changes.** The gate names the site in its live act (`irreversible: publish animately.co live with
+  <change>, <change> …`): a change the act itself publishes live (`the iOS app` in `publish animately.co and the iOS
+  app live`) with no animately.co or Webflow in it or after its `live` is never settled. Another chain's change
+  carries its Webflow item id, its task link beside it: `<change> ([[<its task>]], <label> item <id>)`. A link with no
+  id is never settled, since only the id ties the staged item to his record.
+- **His signature.** An `## Approved gates` line is his only in one of three forms, last on the line: `- <gate>
+  (approved <YYYY-MM-DD>)`, `- <gate> (approved <YYYY-MM-DD>, asked ahead at orient)` (or `schedule`), and `- <gate>
+  (approved <YYYY-MM-DD>, Lachy's "<his words>")`, which may carry `, relayed by …` before its `)`
+  (`HIS_SIGNATURE_RE`, read by `_his_signature`, which `_gate_precedent` reads too). Every other suffix is an agent's:
+  the standing approval's, Upkeep's, the Stops pass's `signed by the Stops pass on his ruling`, the lead's `signed by
+  the lead` and a Leg's below.
+- **A Leg's signature.** `- <gate> (approved <YYYY-MM-DD>, settled publish, signed by its Leg on his ruling)`
+  (`LEG_PUBLISH_ANNOT`), written only by `sign-ruling --publish` on the Leg's own `in_progress` row, with one `## Notes`
+  line and one `signed` entry under § Stops pass. `GATE_ANNOT_RE` reads it as an approval; it is never his.
+- **His Decisions.** A bullet under `## Decisions (asked ahead <YYYY-MM-DD>)`, `## Decisions (signed <YYYY-MM-DD>)` or
+  `## Decisions (<YYYY-MM-DD>[, …] grill)`, the heading's date its date; an answered bullet reads `<question> →
+  <answer>`, with one `→`. A bullet under a Decided-for-you heading or sub-heading, one holding "decided for you" or
+  "decided for Lachy", and a `Planner:` or `Month line:` bullet are never his.
+- **The staging line.** A task that stages a Webflow change names it under a `## Result…` heading, on a line that opens
+  with a `**…**` label and names the item's 24-hex id after its label (`<word> item <id>`, backticks allowed).
+- **The old value.** Before it stages, the task writes `**Old value** (<label> item <id>, <field>): <the value as it
+  was>` under `## Result`. The settling note's first `**Old …**` line is the publish's way back: its Cleared for you
+  line's `oldValue`.
+
 ## Readers
+
+- § Settled publish's readers: `skills/execute/scripts/reconcile-rollout.py` (`_settled_publish`, `_his_signature`
+  and `_gate_precedent`, through `sign-ruling` and its `--publish`), and `skills/_shared/scripts/unfinished-rollout.py`
+  (`needs-you`'s owner rule and `stops`, through `_pass_refusal`, loaded).
 
 - § Stops pass's readers: `skills/_shared/scripts/unfinished-rollout.py` (`needs-you`'s `apply_marks` through
   reconcile-rollout.py's `_pass_marks`, loaded; `stops`) and reconcile-rollout.py's recording verbs, which read the

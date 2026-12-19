@@ -294,7 +294,7 @@ handed, clear-halt, restarted, copies, land):
       reviewed, codeWriting, report, fixesCheck, checkFiled, dryRun}: `report` claim's, `fixesCheck` the check's doc
       (null when none was due) and `checkFiled` its filed ids ([] for a task that is no report).
   set-aside --task <t> (--reason <text> | --scan-ask) [--kind block|gate] [--status blocked|review-blocked|plan-blocked]
-            [--revert] [--gate <gate>]... [--waits-on <task>]... [--nothing-stands]
+            [--revert] [--gate <gate>]... [--waits-on <task>]... [--nothing-stands] [--mid-work]
       --reason and --scan-ask are one required, exclusive choice; --scan-ask without --revert, or with --kind gate, is
       usage (exit 2). The Security check gate (security_gate) runs after the owner checks, before any write, and only
       for this Leg's own claim (in progress, owned leg-<n>), never a gate set-aside. There a `security_checks:` neither
@@ -331,7 +331,9 @@ handed, clear-halt, restarted, copies, land):
       tracked and untracked, read after the reverts) stand as they are. Then `leg_standing: [...]` (after leg_base)
       names the kept commits' files that stand and those uncommitted paths (claim_token on the primary, reviews and
       bookkeeping aside), and the row's in-place cell tokens (no `repo:` token under a Chain copy's primary), these
-      last left out with --nothing-stands or for a gate at the row's first claim;
+      last left out with --nothing-stands or for a gate at the row's first claim, unless --mid-work (p72-2: a gate
+      met after a write, such as a staged Webflow change; with --kind block or with --nothing-stands it is usage, exit
+      2);
       `["cell"]` when it cannot say (no or a damaged `leg_base`, a checkout not put back, unlistable paths, a status
       git cannot read, uncommitted paths in a top with no pair); and
       `leg_kept: ["<top>@<sha40>", …]` the kept commits that stand (removed when none). With no window: a row never set
@@ -4515,6 +4517,10 @@ def cmd_set_aside(ctx, a):
             raise Refuse(2, "--kind gate needs one --gate per pending gate (`None` is no gate)")
         if kind == "gate" and a.revert:
             raise Refuse(2, "a gate set-aside reverts nothing: gates come before any write")
+        if a.mid_work and kind != "gate":
+            raise Refuse(2, "--mid-work keeps a gate set-aside's places: a block set-aside keeps them already")
+        if a.mid_work and a.nothing_stands:
+            raise Refuse(2, "--mid-work and --nothing-stands say opposite things")
         waits = check_wait(chain, r, a.waits_on) if a.waits_on else []   # before any write, and before --revert's git
         reason = security_gate(ctx, chain, n, r, a)
         # p71-2 (ADR 0090 § p71-2): what of the row's work stands once it is set aside. Read before any write, from the
@@ -4586,8 +4592,10 @@ def cmd_set_aside(ctx, a):
         # The stamps (p71-2): what the row holds while it is set aside (_aside_rule reads them back).
         carried = not window and lg["prev"]
         if window:
-            # A gate at the row's first claim comes before any write, so nothing of it stands in place.
-            in_place = not (a.nothing_stands or (kind == "gate" and lg["claims"] == 1 and not foreign))
+            # A gate at the row's first claim comes before any write, so nothing of it stands in place; one met mid-work
+            # (p72-2: a staged Webflow change at the publish step) passes --mid-work, and its places stand.
+            in_place = not (a.nothing_stands or
+                            (kind == "gate" and lg["claims"] == 1 and not foreign and not a.mid_work))
             standing = standing_stamp(chain, r, kept, whole, in_place, dirty)
             stand = [f"{k['top']}@{k['sha']}" for k in kept if k["standing"]]
             note.set(STANDING_KEY, _inline(standing), after=("leg_primary_base", "leg_base"))
@@ -8381,6 +8389,7 @@ def parser():
     s.add_argument("--status", choices=("blocked", "review-blocked", "plan-blocked"))
     s.add_argument("--revert", action="store_true")
     s.add_argument("--nothing-stands", action="store_true")   # p71-2: none of the task's in-place edits stand
+    s.add_argument("--mid-work", action="store_true")   # p72-2: a gate met mid-work: the row's in-place places stand
     s.add_argument("--gate", action="append", default=[])
     s.add_argument("--waits-on", action="append", default=[])
     sub.add_parser("post-items", parents=[common])

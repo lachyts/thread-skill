@@ -21,7 +21,10 @@
 //   s14 lockstep: the helper's refused sources equal OWNER_SOURCES, its refused kinds OWNER_KINDS plus spend;
 //   s15 lockstep (p72-1): unfinished-rollout.py's ROUTES equal the keys of reconcile-rollout.py's STOPS_ROUTE_ACTS, and
 //       stops.md's Routes block names each route;
-//   s16 stops.md S1 says `due` also counts a handed-back row whose reading is unseen (p72-1).
+//   s16 stops.md S1 says `due` also counts a handed-back row whose reading is unseen (p72-1);
+//   s17 (p72-2) S0's never-list lifts a Webflow publish only when every change it names is settled on his record, and
+//       rule 3's gate bullets say its refusal and the owner rule are one reading, which live publish it signs, and
+//       what its Cleared for you line names (`settled`, `oldValue`).
 // No s4 or s6: the fence classes sign-ruling refuses and the Decided-for-you refusals are run, one refusal per class,
 // by tests/stops-pass.test.sh's T2. One pure check(files) returns the sorted failed rules: the real tree gives [], and each control mutates one string in
 // memory and must fail exactly its rule. Reads files only.
@@ -41,7 +44,7 @@ const PATHS = {
   adr0075: 'docs/adr/0075-a-rollout-waits-and-never-notifies.md',
   adr0071: 'docs/adr/0071-the-backlog-orient-runs-without-him.md',
 }
-const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's15', 's16', 's2', 's3', 's5', 's7', 's8', 's9']
+const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's15', 's16', 's17', 's2', 's3', 's5', 's7', 's8', 's9']
 
 const ALLOWED = new Set(['unfinished-rollout.py stops', 'engine-snapshot.py resolve', 'reconcile-rollout.py stops-record',
   'reconcile-rollout.py sign-ruling', 'reconcile-rollout.py defer', 'reconcile-rollout.py record-answer',
@@ -211,6 +214,15 @@ function check(F) {
   // s16
   has('s16', stops, ['`due` also counts a handed-back row whose reading is unseen (its `unseen` true), so a pass runs to record it.'])
 
+  // s17 (p72-2)
+  has('s17', stops, [
+    "a gate that Upkeep's fence or `live_publish_systems` refuses, unless every change the publish names is settled on his record (p72-2), or a stop on a paused rollout",
+    'Its refusal and the owner rule are one reading (p72-2): a gate it refuses is his already, and so is every other gate of that task',
+    'A Webflow publish of one publish verb, every change of which is settled on his record (p72-2), is the one live publish it signs',
+    'quoting his ruling "Publish, and stop asking for these" from how-lachy-decides.md',
+    "Its Cleared for you line names each change's record (`settled`) and its way back (`oldValue`",
+  ])
+
   return [...out].sort()
 }
 
@@ -265,6 +277,8 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s15', 'a route with no acts', swap('ur', 'ROUTES = ("sign-in", "precedent", "read-only", "felt")', 'ROUTES = ("sign-in", "precedent", "read-only", "felt", "upkeep")')],
     ['s15', 'a route stops.md never names', swap('stops', '- **`precedent`**:', '- **precedent**:')],
     ['s16', "S1's unseen sentence", swap('stops', '`due` also counts a handed-back row whose reading is unseen', '`due` counts a handed-back row')],
+    ['s17', 'a live publish lifted with no settled clause', swap('stops', ', unless every change the publish names is settled on his record (p72-2)', '')],
+    ['s17', 'two readings', swap('stops', 'Its refusal and the owner rule are one reading', 'Its refusal and the owner rule are two readings')],
   ]
   for (const [rule, why, files] of controls) only(files, [rule], `${rule}: ${why}`)
   assert.deepEqual([...new Set(controls.map(([r]) => r))].sort(), RULES, 'every rule has a control')

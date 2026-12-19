@@ -32,6 +32,9 @@ no amount it can read, or none a cap word governs, still asks.)*
 goes `live`, so a Webflow publish of animately.co is asked ahead when its note names the publish as live; a note that
 names no live publish is still first seen at the plan gate (the accepted residual), and a publish to staging, a preview
 or a draft is no hit.)*
+*(Amended 2026-12-19 by p72-2, ADR 0090 § p72-2: a Webflow publish whose gate names one publish verb and every change
+of which is settled on his record is signed without him, by the Stops pass or by the task's own Leg at its publish
+step, on his ruling "Publish, and stop asking for these"; any other live publish still waits for his yes.)*
 *(Amended 2026-11-25 by p56-2: a `credential` or `irreversible` gate a task's Readiness grade names and the sweep reads
 no hit for is asked ahead in schedule's Pre-flight round (ADR 0047): signed, it is an `## Approved gates` bullet as a
 swept one is, and its task is stamped; unsigned, its task is left out with its line; where the sweep does hit that

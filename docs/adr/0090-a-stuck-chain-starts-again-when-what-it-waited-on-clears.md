@@ -179,7 +179,8 @@ copy holds only its chain's work, so every dirty path in it reads as the row's. 
 standing kept commit's files, those uncommitted paths, and the row's in-place places (vault, `ext:`, a `repo:` token
 under no Chain copy's primary), or none of the in-place places when the Leg passes `--nothing-stands` (it made no
 vault, `ext:` or in-place edit, or undid each one) or the set-aside is a gate at the row's first claim (gates come
-before any write). A status git cannot read, or uncommitted paths in a top with no pair, is the `cell` sentinel. With no window the carry rule holds: nobody worked the row, so what it held, it holds (a row
+before any write). *Amended 2026-12-19 (p72-2):* unless the Leg passes `--mid-work`: a gate met after a write (a staged
+Webflow change) keeps the row's in-place places, its `ext:webflow` among them (§ p72-2 d6). A status git cannot read, or uncommitted paths in a top with no pair, is the `cell` sentinel. With no window the carry rule holds: nobody worked the row, so what it held, it holds (a row
 never begun is stamped `[]`; an older engine's row is stamped with rule 2, 3 or 4's reading). A fresh claim removes
 `leg_standing` and keeps `leg_kept`; a claim of a row set aside before prints `reentry` and `kept`, and the Leg re-reads
 the files before any write (legs.md § The task loop). `land` drops a kept commit that reached `<d>` from both keys,
@@ -227,7 +228,9 @@ words, so the Stage's line can count his alone (chorus-p137-1).
    *(Amended 2026-12-19 by p72-1, § p72-1 below.)*
 2. kind `spend`, or a gate `gated_inputs.py`'s `cannot_undo` reads a class for (d2): `his`, by his ruling of 9 Dec
    2026 (a gate whose act a rollback cannot undo). The `irreversible` label decides nothing (the task's Decided for
-   you).
+   you). *Amended 2026-12-19 (p72-2):* also any gate the Stops pass's `sign-ruling` refuses, read by the one function
+   both share (`_pass_refusal`): Upkeep's fence, a live publish but a settled Webflow one, a bounce or an open
+   question; and every other gate item of that task with it, its `waits` `sibling` (§ p72-2 D3).
 3. a standing `his` mark of a Stops pass (d5): `his`, with the mark's `proposal`.
 4. anything else: `system`, a stop a pass may clear.
 
@@ -268,6 +271,11 @@ stripped, `sort -u`: 29 lines, each in `tests/gated-inputs.test.mjs` with its re
 | 2 skill-description trim lines | `system` | none |
 
 A miss reads `system`, so a pass may sign the gate; a false hit reads `his`. The replay shows neither.
+*Amended 2026-12-19 (p72-2):* a miss of `cannot_undo` reads `system` only when the pass's own fence passes it too
+(rule 2's amendment). Of the rows above, the 16 Webflow and animately.co publishes read `his` unless the gate has one
+publish verb and every change it names is settled on his record (the 4 that name no system are `his` outright: a
+live publish of no named system is never deferred), the 2 optimizer releases to production read `his`, and so does the scratch GitHub repo: 19 of the 29 lines,
+the 19 p71-4's rule 5 took, are now `his` on the list before any pass.
 
 **d3. Why, bounded.** `why` is one fixed sentence (`WHYS`) filled only from named fields, its first letter upper-cased:
 a plain name (the note body's first `# ` heading outside fenced blocks, cut to 80 characters on a word, else the slug
@@ -422,8 +430,9 @@ marks that set-aside; a row whose `--broken` is refused is `left` and stays due.
 **Never, and the pause rule.** The pass never acts on a Felt check, a merge setting, a spend, a credential or a
 sign-in (the owner rule's rules 1 and 2; the helper refuses them by name, in lockstep with `OWNER_SOURCES` and
 `OWNER_KINDS`), a gate a rollback cannot undo (`cannot_undo`), or a gate Upkeep's fence (`_upkeep_refusal`, its second
-caller) or `live_publish_systems` refuses. It never edits a note by hand, notifies, raises a Call (ADR 0075), starts
-a schedule run, asks a question or runs an undo. A stop is held, and left with one `left` line per hold reading, when
+caller) or `live_publish_systems` refuses. *Amended 2026-12-19 (p72-2):* unless every change a Webflow publish of one
+publish verb names is settled on his record (§ p72-2). It never edits a note by hand, notifies, raises a Call (ADR
+0075), starts a schedule run, asks a question or runs an undo. A stop is held, and left with one `left` line per hold reading, when
 its rollout is paused (`paused:`, a drain, a catch-up or a hand-over; a gate under a sign-off pause is not held, so the
 pass may sign there), its chain has a Leg open, or its parallel rollout's lead is working (`_running_by_rollout` at
 `--now`, else `moving_verdict` reads `moving`; `lead unread` on a `MovingError`). `held_of` is that one reading.
@@ -490,7 +499,9 @@ in his name.
 
 1. The pass signs no gate that Upkeep's fence or `live_publish_systems` refuses, beside `cannot_undo`: of the replay's
    29 gate lines, 8 stay signable, 19 go to rule 5, and 2 are his by p71-3. His pick sends acts that cannot be undone
-   to him, and those word lists are the existing reading of such an act.
+   to him, and those word lists are the existing reading of such an act. *Amended 2026-12-19 (p72-2):* a Webflow
+   publish of one publish verb whose every change is settled on his record is signed; the 19 read `his` on the owner
+   rule before any pass, since the owner and the writer share one reading (§ p72-2 D3).
 2. In a parallel rollout `--unsign` waits until the lead is gone, or runs under his own stamped pause or a sign-off
    pause, over a second held reading: `mark-started` reads no gate status, so a live lead could start a task the undo
    had just put back.
@@ -631,7 +642,9 @@ pass took it back and no Leg ran since), else `sign-in-tried` (a Leg's preflight
 
 **d6. Routes `precedent` and `read-only`.** `precedent`: every pending gate of the task is equal, under `_norm_gate`,
 to an `## Approved gates` line of another task that carries his approval date and no machine mark (`_gate_precedent`,
-an allowlist), none a spend, a `cannot_undo` class or a live publish; `sign-ruling --precedent <that task>`, on the run
+an allowlist), none a spend, a `cannot_undo` class or a live publish (*Amended 2026-12-19 (p72-2):* his approval is one
+of three suffix forms only, `_his_signature`, and the spend, class, live-publish and fence checks are `_pass_refusal`'s
+one reading); `sign-ruling --precedent <that task>`, on the run
 route only. `read-only`: every pending gate is a `credential:` gate the read-only fence passes. Both are read only for
 a task stopped on the run route (`_gate_stage` reads `run`): `sign-ruling` refuses either signature at Integration, so
 a gate stopped there carries no route and the owner rule reads it as before. The fence reads the text after the first
@@ -704,3 +717,145 @@ left-out row is checked by schedule's own S3.7 through the steer.
    too, a current-engine chain included (the rehearsal's `donecur`: free before the pass, held by the 18 Nov chain
    after it).
 6. A hold that starts and ends between two passes is never seen, so it does not restart the 20 hours.
+
+## p72-2: a publish of settled work is not fenced
+
+Date: 2026-12-19. Task: [[thread-skill-p72-2-a-publish-of-settled-work-is-not-fenced]].
+
+On the morning of 18 Dec a Website chain stopped at a live Webflow publish of two changes he had already settled: the
+brighter-grey text change (his 2 Dec gate's first clause) and the corrected 256KB resize FAQ answer another chain had
+staged (his `Now:` answer in that task's grill). A Webflow publish ships everything staged, so the gate had to name
+both, and the gate he signed on 2 Dec named only the first. The Stops pass's writer refused the widened gate as "a
+live publish" (§ p71-4 Decided for you 1). Put to him, he took "Publish, and stop asking for these"
+(how-lachy-decides.md, 2026-12-18): a Webflow publish of work he has already settled goes live without a card and is
+listed afterwards; a publish of something he has not settled, or one touching payments, sign-in or stored user data,
+still stops.
+
+**Decision.** The Stops pass, and a serial chain's Leg at its publish step, sign a Webflow `irreversible:` publish whose
+gate names one publish verb and every change of which is settled on his record. Any other live publish stays his. The
+needs-you owner and the writer read a gate through one function, so a gate the writer would refuse is never `system`.
+
+**D1. The changes** (`gated_inputs.py` part 12, pure). `publish_changes(gate)` cuts the text after the first `:` into
+pieces on `;`, `,`, a parenthesis, `&`, a sentence end, `: ` and the words and, plus, also and then. It lifts 24-hex
+Webflow ids and `[[links]]` as references (a piece of only references and labels gives them to the change before it),
+and reads each word, lower-cased, split on hyphen and slash, a plural `s` folded, as frame (articles, prepositions, the
+forms of publish, ship, live and go, animately.co, webflow, site, dates), vague (change, staged, edit, update, …) or
+content; a part with no letter or digit (an arrow, a dash) is no word. An all-frame piece is dropped, and so are two
+facts, `no staging` and `any publish is live`. Each change keeps `open` (an open-ended rider: whatever, everything
+else, the rest, any other, …) and `act` (a second act word: publish, deploy, push, release, promote, migrate, launch
+or ship), read with only the gate's one publish verb blanked. `publish_hits` leaves out a hit inside `any|every publish
+is|goes live`, and `publish_verb` is the one act word inside the gate's only hit, else None.
+
+**D2. Settled** (`_settled_publish`, reconcile-rollout.py). Only a Webflow gate with a publish verb is read. A gate of
+more than 8 changes is unsettled, and so is a change that the live act names with no Webflow site (its piece overlaps
+the `live publish` hit, and neither it nor the act's destination after `live` names animately.co or Webflow: `the iOS
+app live` in `publish animately.co and the iOS app live`), is open, names a second act, holds fewer than 3 content words
+and no reference, says "another …" with no reference, or has a link and no Webflow id. His record is an allowlist: an
+`## Approved gates` line in one of his three signature forms (`_his_signature`: `(approved <date>)`, `(approved <date>,
+asked ahead at orient|schedule)`, `(approved <date>, Lachy's "<words>"…)`), never one an agent signed, and a bullet
+under a `## Decisions` heading that is asked ahead, signed or a grill, never a Decided-for-you one. A settling unit is a
+clause of a signed live-publish line for the same system (never a clause its live act names with no Webflow site), a
+sentence of an approving answer (`→ Yes`, `→ Go ahead`, `→ Ship it`, `→ Now: …`), or a bare yes to a one-question
+`Publish …?` or `Ship …?`. A held sentence (a hold word such as only, once, not, until or later, or a hold verb such as
+wait, keep, drop or revert, in parentheses too, or a next sentence that opens with one) never settles, and a record one
+of whose sentences that share the change is held settles nothing.
+- **Rule A**, a change with no reference: at least 3 content words, every one of them in one unit of his on the own
+  note.
+- **Rule B**, a change with a Webflow id, its task link beside it or not (a link alone is unsettled: only an id ties the
+  staged item to his record): the touching notes hold one of its ids or are its linked note; candidates hold every id
+  (or are the link beside them) and carry a staging line (a `**…**`-labelled line under `## Result…` naming `<label>
+  item <id>`) or a record of his that shares it. No candidate is unsettled; a candidate not done makes it his; at least
+  one done candidate must settle it, its unit holding at least 2 and at least half of the change's content words, the
+  rest covered by the id label or the slug's digit words. A record of his on the own note that shares a referenced
+  change makes it his.
+- **The newest rule.** Every record of his at the newest date that shares the change, on the own note, a candidate or a
+  touching note, must settle it; a same-date disagreement is his.
+- **Waiting states.** A candidate's non-empty `## Needs you` or pending gate, and a touching note's question or pending
+  gate that names the change, make it his; so does a newest `his` Stops-pass mark on the own note no later signature of
+  his follows.
+- `old` is the settling note's first `**Old …**` line.
+
+**D3. One reading.** `_gate_refusal` checks, in order: kind-less, spend, a fence word (`_fence_hit`, Upkeep's checks,
+the live publish deferred only for a Webflow gate of one publish verb, so a second hit or a second verb inside the one
+hit keeps it), a `cannot_undo` class, a live publish of another system, and an unsettled Webflow change.
+`_pass_refusal` adds a bounce, a `## Needs you` question and the credential rule, and is read by `sign-ruling`, by
+`gate_route` and by needs-you's owner (`owner_of`'s refusal arm). The refused gate's item waits on `unsettled`,
+`fenced`, `kindless`, `bounce` or `question` (`GATE_WAITS`), and every other gate item of that task is his too,
+waiting on `sibling`. A settled publish's item stays `system`, its `detail` `settled: <change> ([[task]] <section>
+<date>); …`.
+
+**D4. The signature.** `sign-ruling` quotes "Publish, and stop asking for these" from how-lachy-decides.md. Its Cleared
+for you `signed` line names `settled` (1 to 8 objects of change, cut to 80, task, section and date) and `oldValue`
+(one clause per change, at most 1000 characters), and its `did` names each change's record and the old value as the
+way back. A line over the record's cap takes the compact form, each change cut to 24 and `oldValue` to 300, marked
+`compact: true` on both of its lines, so `stops-record --finish` recomposes the same line.
+
+**D5. The Leg widens its gate.** `sign-ruling --task <t> --publish '<widened gate>' --ruling … --where … --why …`, run
+at the claim or mid-work at the publish step, with no re-claim. Before any write it checks the row is `in_progress`,
+owned by a `leg-<n>` and has no pending gate; the rollout is serial and not paused; the gate is one Webflow
+`irreversible:` publish; `_pass_refusal` passes; the newest Stops-pass word on its key is neither `his` nor
+`overturned`; and the ruling is quoted. In one Cleared for you pair (stage `leg`) it writes the `## Approved gates`
+line `(approved <date>, settled publish, signed by its Leg on his ruling)`, a `## Notes` line and a `## Stops pass`
+entry, and no `gate-signed` line. Its undo is `none: put back the old value (…) and publish again`, and `--unsign`
+leaves it alone. legs.md's **A Webflow publish (p72-2).** has the Leg list what Webflow has staged just before the
+publish step and name each change, another chain's with its task and item id, never an open-ended rider, and has a
+task record its `**Old value**` line before it stages.
+
+**D6. A gate met mid-work keeps its places.** `leg.py set-aside --kind gate --mid-work` (usage, exit 2, with any other
+kind or with `--nothing-stands`) keeps the row's in-place places, its `ext:webflow` among them, at its first claim
+too, so no other chain's Leg claims a Webflow row and publishes the staged change while he is asked. `--revert` is
+never used: it reverts only trailered git commits, and a staged Webflow change is none.
+
+**The replay.** Of § p71-3 d2's 29 gate lines, 8 read `system` and stay signable, 2 are his by class (p71-3), and 19 are
+his by the pass's fence, now on the owner rule before any pass (§ p71-3 d2's amendment). The 15 Webflow `irreversible:`
+gate lines in Work/Tasks, root and Archive: none holds a second act inside one hit; 3 hold two hits, 2 of which count 1
+once the `any publish is live` fact is left out and still read his through `to ship`, and the third (`any publish on
+this site is live`) stays fenced.
+
+**The real-vault check** (19 Dec, read on a copy with his 18 Dec signature of the gate taken out, as it stood at the
+stop): the 18 Dec gate settles. The brighter-grey text change settles by Rule A through the 2 Dec line's first clause.
+The corrected 256KB resize FAQ answer settles by Rule B: its staging note,
+[[site-pass-compress-256kb-most-gifs-fit-claim-unverified]], is a done candidate, its unit the grill bullet's `Now:`
+sentence (its `once … is live` clause exempt, since smart-slider p11-1 is done), `answer` from the id label and `256kb`
+from the slug, its old value that note's `**Old answer**` line. The four other id holders only touch it, and none has
+a waiting state: [[seo-256kb-inbound-links-crawl-fix]] (done, the Tools id), [[smart-slider-p4-2-developer-seo-content]]
+(parked, the Tools id), [[website-re-design-followup-publish-the-corrected-256kb-resize-faq]] (open, both ids, no
+staging line and no record of his) and this task's own note, which quotes the gate.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. Word matching is the fence; `--why` carries the judgement.
+2. A rider is unsettled. Only `no staging` and an `any publish is live` fact are dropped.
+3. A missing old value never blocks: it reads "none recorded".
+4. Only Webflow is lifted, and only for a gate of one publish verb: exactly one `live publish` hit (a hit inside `any
+   publish is live` not counted) whose span holds one act word, its own verb. A second hit, or a second act word in the
+   one hit (`publish animately.co copy and push the iOS app live`), keeps the fence word; a change naming a second act
+   outside the hit is unsettled. A change the live act names (its piece overlaps the hit) names animately.co or Webflow,
+   itself or in the act's destination after `live` (`publish the rewrite (/app/speed) live to animately.co via
+   Webflow`), or it is unsettled: `publish animately.co and the new iOS onboarding app live` and `publish the new iOS
+   onboarding app live, with the cobalt footer gradient on animately.co` publish another product live. Such a clause of
+   a signed line settles nothing. Each of the vault's 10 Webflow gate lines of one publish verb on 19 Dec names the site
+   for its act.
+5. Another chain's change needs a reference, and a link needs a Webflow id beside it. An id-less quote, or a link with
+   no ids, reads his.
+6. Signatures, headings and answer forms are allowlists.
+7. A held sentence beats a settling one. The newest record decides, and a same-date disagreement is his.
+8. A not-done note that stages the change or holds his record of it makes the change his. A note that only quotes the
+   ids counts only through an open question or a pending gate that names them.
+9. Left-out rows keep today's rule.
+10. A gate that becomes his at once loses the pass's proposal and rule 4's park.
+11. At least one done candidate must settle the change.
+12. An own-note record of a referenced change makes it his.
+13. Spend and credential lines that share the change count in the newest rule.
+14. When one gate is refused, every gate item of its task is his, and the others say `sibling`.
+15. A change with no reference needs at least 3 content words, all in one clause or sentence of his.
+16. Cleared for you names a change by its first 80 characters. A publish too long for one line takes the compact form,
+    marked `compact: true` on both of its lines.
+17. A Webflow publish found mid-work is checked at the publish step, with no re-claim. On exit 1 it is set aside
+    `--kind gate --mid-work`, never `--revert`: the staged change stays staged, its old value the way back, and the
+    row's in-place places stay held (`ext:webflow` among them), so no other chain's Leg claims a Webflow row and
+    publishes it while he is asked; § p71-2 d2's first-claim release does not apply, since the gate comes after a write.
+    Second line: D2 reads the set-aside row as a not-done candidate, so a new-engine gate naming that change is his. An
+    older engine's Leg never takes this path and does not stage before its gate; a hand session's publish is held by
+    no place, as today.
+18. A change's `text` drops its leading frame words; its words are untouched.

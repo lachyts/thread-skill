@@ -535,10 +535,16 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      recordTs? (its answer-recorded line's ts; a handed-back line's, its Run-record handed-back
                      line's, p72-1), undoes? (an overturned line's act: rerouted | waits | set-aside | signed | answered
                      | parked | handed-back | taken-back | checked | his), markedKey? (12 hex: the key of the stop an
-                     overturn marks his), stage? (run | integration: where a signed gate's task went), handedAt? (the
+                     overturn marks his), stage? (run | integration | leg: where a signed gate's task went, leg a
+                     Leg's own signature of a settled publish, p72-2), handedAt? (the
                      instant a pass hand-back's --begin stamps and hand-back --now takes, p72-1), reading? (a handed-back
                      row's reading at --finish), route? (the stop's route: sign-in | precedent | read-only | felt), saw?
-                     (a checked line's reading), precedent? (the task a precedent signature names). Acts: p71-4's, and
+                     (a checked line's reading), precedent? (the task a precedent signature names), settled? (a
+                     settled publish's changes, p72-2: 1 to CLEARED_SETTLED_MAX objects of exactly change, at most
+                     CLEARED_CHANGE_MAX characters, task, section and date), oldValue? (its way back: each change's
+                     old value, at most CLEARED_OLD_MAX characters), compact? (true: its did names the changes by
+                     count, the line being too long in full; both lines of its pair carry it; these three sit only on
+                     a signed line or a began of one, compact and stage leg only beside settled). Acts: p71-4's, and
                      p72-1's handed-back, taken-back and checked. No rollout, no task; lands in cleared.jsonl. p71-4:
                      reconcile-rollout.py _stops_emit, its one writer.
   machine-sleep      at, wake (UTC Z stamps, at no later than wake: one closed sleep of the Mac, its Sleep and its full
@@ -2045,6 +2051,24 @@ CLEARED_SOURCE_MAX = 80      # a source, a kind, a held reading, a model id
 CLEARED_SLUG_MAX = 200       # a slug, a project, a stamp
 CLEARED_TEXT_MAX = 2000      # a reason, a stop's text, a ruling, a proposal
 CLEARED_UNDO_MAX = 4000      # an undo: two absolute paths and a tasks dir
+# p72-2 (ADR 0090 § p72-2): a settled publish's signature names each change it settled and the way back
+CLEARED_SETTLED_MAX = 8      # the changes one signed publish names (a gate naming more is never signed for him)
+CLEARED_CHANGE_MAX = 80      # a settled change, named by its first characters
+CLEARED_OLD_MAX = 1000       # a settled publish's old values, joined
+CLEARED_DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
+CLEARED_SETTLED_KEYS = ("change", "task", "section", "date")
+
+
+def _cleared_settled(v):
+    """A signed publish's `settled` (p72-2): 1 to CLEARED_SETTLED_MAX objects, each exactly change (at most
+    CLEARED_CHANGE_MAX characters), task (a slug), section (where his record sits) and date (YYYY-MM-DD)."""
+    ok = isinstance(v, list) and 1 <= len(v) <= CLEARED_SETTLED_MAX and all(
+        isinstance(x, dict) and sorted(x) == sorted(CLEARED_SETTLED_KEYS)
+        and _short(CLEARED_CHANGE_MAX)(x["change"]) is None and _short(CLEARED_SLUG_MAX)(x["task"]) is None
+        and _short(CLEARED_SOURCE_MAX)(x["section"]) is None
+        and isinstance(x["date"], str) and CLEARED_DATE_RE.match(x["date"]) for x in v)
+    return None if ok else ("a list of 1 to %d objects, each exactly change (at most %d characters), task, section and "
+                            "date (YYYY-MM-DD)" % (CLEARED_SETTLED_MAX, CLEARED_CHANGE_MAX))
 # p55-3 (ADR 0085 d8), the Lead error: execute § 4.5 *Lead error*'s four sites; merge-step alone carries the row's key
 # and the pair (LEAD_ERROR_ROW_FIELDS), the cross-field rule in _check_fields.
 LEAD_ERROR_SITES = ("args-refusal", "pre-check", "merge-step", "command")
@@ -2353,12 +2377,14 @@ KINDS = {
                  "place": _short(CLEARED_TEXT_MAX), "waitsOn": _strlist, "filed": _short(CLEARED_SLUG_MAX),
                  "ran": _short(CLEARED_SOURCE_MAX), "refused": _short(CLEARED_TEXT_MAX),
                  "answerAt": _short(CLEARED_SLUG_MAX), "recordTs": _short(CLEARED_SLUG_MAX),
-                 "undoes": _enum(*CLEARED_UNDOES), "markedKey": _hex12, "stage": _enum("run", "integration"),
+                 "undoes": _enum(*CLEARED_UNDOES), "markedKey": _hex12, "stage": _enum("run", "integration", "leg"),
                  # p72-1: a pass hand-back's instant and the row's reading, a stop's route, a Felt check's reading
                  # and a precedent signature's task
                  "handedAt": _short(CLEARED_SLUG_MAX), "reading": _short(CLEARED_SOURCE_MAX),
                  "route": _short(CLEARED_SOURCE_MAX), "saw": _short(CLEARED_TEXT_MAX),
-                 "precedent": _short(CLEARED_SLUG_MAX)}),
+                 "precedent": _short(CLEARED_SLUG_MAX),
+                 # p72-2: a settled publish's changes, its way back, and the compact form's marker
+                 "settled": _cleared_settled, "oldValue": _short(CLEARED_OLD_MAX), "compact": _true}),
     # p55-3 (ADR 0085 d8): reconcile-rollout.py `lead-error` and its reconcile; the cross-field rule in _check_fields.
     "lead-error": (False, {"site": _enum(*LEAD_ERROR_SITES), "n": _int(1), "bound": _int(1)},
                    {"over": _true, "session": _str, "call": _enum(*LEAD_ERROR_CALLS),
@@ -2552,7 +2578,8 @@ def _host():
 def _check_cleared(fields):
     """A `cleared` line's cross-field rules (p71-4): a `began` names the act it opens in `of` and carries no `did` or
     `undo`; any other act is a closing line, which carries both and no `of`; `undoes` and `markedKey` sit only on an
-    `overturned` line or a `began` of one, and an `overturned` line names `undoes`."""
+    `overturned` line or a `began` of one, and an `overturned` line names `undoes`; `settled`, `oldValue` and `compact`
+    sit only on a `signed` line or a `began` of one, and `compact` and stage `leg` only beside `settled` (p72-2)."""
     act, of = fields["act"], fields.get("of")
     opened = of if act == "began" else act
     if act == "began":
@@ -2570,6 +2597,10 @@ def _check_cleared(fields):
         raise Refused("cleared: undoes and markedKey sit only on an overturned line or a began of one")
     if act == "overturned" and "undoes" not in fields:
         raise Refused("cleared: an overturned line names the act it undoes in `undoes`")
+    if opened != "signed" and any(k in fields for k in ("settled", "oldValue", "compact")):
+        raise Refused("cleared: settled, oldValue and compact sit only on a signed line or a began of one")
+    if "settled" not in fields and ("compact" in fields or fields.get("stage") == "leg"):
+        raise Refused("cleared: compact and stage leg sit only beside settled (a settled publish's signature)")
 
 
 def _check_fields(kind, fields):
