@@ -691,9 +691,29 @@ shard_6() {
 echo "== C11. the deadline cuts a pass between PRs; a TERM stops the live child and keeps the written entries"
 reset; repo r11; put "$(cb r11a)" THREAD.md "- a"; pr r11 "$(cb r11a)" "$AM" 'hang="pull"'; N1=$N
 put "$(cb r11b)" THREAD.md "- b"; pr r11 "$(cb r11b)" "$AM"; N2=$N
-carrier GH_CHECKS=pending -- --deadline 3
+# The pass runs on a virtual clock, so the runner's speed never moves the deadline: the clock stands still until PR 1's
+# read starts, 2 s before the deadline, then moves on only by the bound of a call that ran past it.
+cat > "$tmp/clocked.py" <<'PYD'
+import importlib.util, os, sys, time, types
+spec = importlib.util.spec_from_file_location("lc", os.environ["LC"]); lc = importlib.util.module_from_spec(spec); spec.loader.exec_module(lc)
+now, gh, run = [0.0], lc.gh, lc._run
+def clocked_gh(*a, **kw):
+    if a[-1] == os.environ["CUT_READ"]:
+        now[0] = lc.DEADLINE_AT - 2
+    return gh(*a, **kw)
+def clocked_run(argv, timeout, **kw):
+    res = run(argv, timeout, **kw)
+    now[0] += timeout if res[3] else 0
+    return res
+lc.gh, lc._run = clocked_gh, clocked_run
+lc.time = types.SimpleNamespace(**dict(vars(time), monotonic=lambda: now[0]))
+sys.exit(lc.main())
+PYD
+real=$CARRIER; CARRIER="$tmp/clocked.py"
+carrier LC="$real" CUT_READ="repos/o/r11/pulls/$N1" GH_CHECKS=pending PYTHONDONTWRITEBYTECODE=1
+CARRIER=$real
 ok "$rc" 0 "C11 (a): exit 0"
-has "$(ef "o/r11#$N1" outcome)" "cannot read the PR: gh ran past" "C11 (a): PR 1's entry is written (its read stopped at the deadline)"
+has "$(ef "o/r11#$N1" outcome)" "cannot read the PR: gh ran past 2 s" "C11 (a): PR 1's entry is written (its read stopped at the deadline)"
 ok "$(keys | tr ' ' '\n' | grep -c "^o/r11#$N2\$")|$(ghlog | grep -c "pulls/$N2\$")" "0|0" "C11 (a): PR 2 untouched"
 setf "$N1" 'hang=null'
 carrier GH_CHECKS=pending
@@ -702,12 +722,12 @@ reset; repo r11t; put feat/a THREAD.md "- a"; pr r11t feat/a; N1=$N   # an own b
 put "$(cb r11tb)" THREAD.md "- b"; pr r11t "$(cb r11tb)" "$AM" 'hang="pull"'; N2=$N
 CLK=$((CLK + 20)); rm -f "$GH_STATE/hang.pid"
 GH_CHECKS=pending python3 "$CARRIER" run --settle-wait 0 --now "$(at $CLK)" > "$tmp/c11.out" 2>&1 & cpid=$!
-i=0; while [ ! -s "$GH_STATE/hang.pid" ] && [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done
+i=0; while [ ! -s "$GH_STATE/hang.pid" ] && kill -0 "$cpid" 2>/dev/null && [ $i -lt 1200 ]; do sleep 0.1; i=$((i+1)); done
 hp=$(cat "$GH_STATE/hang.pid" 2>/dev/null); holders+=("$hp")
 kill -TERM "$cpid"; wait "$cpid"; rc=$?
 ok "$rc" 143 "C11 (b): a TERM during PR 2's hung read: exit 143"
 ok "$(ef "o/r11t#$N1" kind)" own-unqueued "C11 (b): PR 1's entry persists"
-sleep 0.5
+i=0; while kill -0 -- "-$hp" 2>/dev/null && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
 ok "$(kill -0 -- "-$hp" 2>/dev/null && echo alive || echo gone)" gone "C11 (b): the hung child's process group is gone"
 
 echo "== C12. discovery and scope"
