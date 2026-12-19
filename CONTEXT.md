@@ -2227,23 +2227,29 @@ through time, from attention to merged PRs. Terms only — no implementation.
   it on the note (`unreachable: true`, sticky), so every later call reads it.
   A task on one takes a doubled master review (two independent reviewers,
   both must approve; the first on Fable when the operator's file names it)
-  and lands with a **Felt check** open (ADR 0081, built by p52-2).
+  and, on public work, lands with a **Felt check** open (ADR 0081, built by
+  p52-2).
   _Avoid_: untestable (some of it is testable by hand), risky code.
 - **Felt check** — Lachy's own try of landed work on an **Unreachable
   surface**, at a sitting he chooses: one row on his needs-you list, written
   on the task's note (`## Felt check`), which his check closes through
-  `reconcile-rollout.py felt-check` (p52-2). It never holds a merge, is due
-  once the work is on his machine (landed, and Live for a fix), and is never
-  pushed. A task that fixes nothing is done once live; a fix stays a
+  `reconcile-rollout.py felt-check` (p52-2). It is opened only on public
+  work: a task one of whose projects' notes reads `public: true` (today
+  Animately's, ADR 0081 as amended by p73-1); his own tools and internal
+  projects land with none. It never holds a merge, is due once the work is
+  on his machine (landed, and Live for a fix), and is never pushed. A task
+  that fixes nothing is done once live; a fix of public work stays a
   **Carried fix** until his Felt check, the evidence that proves it, makes it
   **Proven** (ADR 0078, ADR 0081): an open or failed check holds the fix, and
-  only a later passed one moves it. A check that fails files a fix of the
-  landed task (`fixes:`), as an Escape is counted, marked an **Unreachable
-  surface** at filing (the same surface), so it takes a doubled review and a
-  Felt check of its own. An open check on a task that is no Carried fix is
-  first the **Stops pass**'s (p72-1): an agent checks it when a read-only
-  `gh` or `git` read settles it, recorded `checked` with what it saw, and
-  any other is marked his. _Avoid_: sign-off (that is a gate), QA.
+  only a later passed one moves it. A fix of internal work opens no check and
+  is proven by its `clears:` items, as ADR 0078 proves any fix. A check that
+  fails files a fix of the landed task (`fixes:`), as an Escape is counted,
+  marked an **Unreachable surface** at filing (the same surface), so it
+  takes a doubled review and, on public work, a Felt check of its own. An
+  open check on a task that is no Carried fix is first the **Stops pass**'s
+  (p72-1): an agent checks it when a read-only `gh` or `git` read settles
+  it, recorded `checked` with what it saw, and any other is marked his.
+  _Avoid_: sign-off (that is a gate), QA.
 
 ## Run record and tuning
 

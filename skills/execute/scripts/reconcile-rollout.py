@@ -36,10 +36,11 @@ Subcommands:
               integrate row) whose `unreachable` is `{marked: true, …}` stamps `unreachable: true` on the note, sticky,
               never removed; a `review` row of a note that reads `unreachable: true` (this row's stamp or an earlier
               call's) writes one open line under `## Felt check`, `- <stamp> open: try [[<slug>]] by hand once it is
-              live (an Unreachable surface: <what marked it>)`, only while the section holds no line, so a rejection, a
-              revise and a re-approval keep one. An `unreachable` that is neither null nor an object with a boolean
-              `marked` is one ERROR (exit 1) that skips only the stamp: the rest of the row lands, and the Felt check
-              line still reads the note's own earlier stamp.
+              live (an Unreachable surface: <what marked it>)`, when one of the note's projects is marked public
+              (`public: true` on its project note, p73-1: _project_public; the stamp stays on every project), only
+              while the section holds no line, so a rejection, a revise and a re-approval keep one. An `unreachable`
+              that is neither null nor an object with a boolean `marked` is one ERROR (exit 1) that skips only the
+              stamp: the rest of the row lands, and the Felt check line still reads the note's own earlier stamp.
               A Lead error (p55-3, ADR 0085 d8; execute § 4.5 *Lead error*, site merge-step): a `blocked` integrate row
               set aside because its merge step STOPped on a value the lead passed while naming another
               (LEAD_ERROR_STOPS: `anchor mismatch: recorded X, passed A`, `anchor A carries a merge — ANCHOR_RECIPE
@@ -5563,8 +5564,9 @@ def _legacy_climb(task) -> str:
 # ---- the Unreachable surface and the Felt check (p52-2, ADR 0081 d2 and d3; vault-grammar § Felt check) ---------------
 # reconcile stamps a task-mode row's mark on its note (`unreachable: true`, sticky, never removed), which mark-started
 # prints for the lead to pass as args.task.unreachable, and writes one open `## Felt check` line when a stamped note
-# approves. The latest line decides (_felt_state); felt-check closes it on Lachy's word; prove holds a fix while its
-# check is open or failed (_prove_judge). Nothing here writes a Run-record event or notifies anyone.
+# of public work approves (p73-1: one of its projects' notes reads `public: true`, _project_public). The latest line
+# decides (_felt_state); felt-check closes it on Lachy's word; prove holds a fix while its check is open or failed
+# (_prove_judge). Nothing here writes a Run-record event or notifies anyone.
 UNREACHABLE_KEY = "unreachable"
 FELT_CHECK_SECTION = "## Felt check"
 UNREACHABLE_EARLIER = "marked by an earlier call of this task"   # task.workflow.js unreachableWhy's fallback, verbatim
@@ -5664,7 +5666,9 @@ def _felt_checks(walk, rollout=None):
     whose latest line failed, once the fix F it filed is due itself (landed, and Live if carried), was dropped, or is
     not found in the walk index; while F is open, in flight, on a hold status or carried and not Live, no row: the fix
     has not reached his machine, and a retry would test the same code. rollout (a slug) keeps only the notes whose
-    `rollout:` names it."""
+    `rollout:` names it. Only public work opens a line (p73-1: reconcile's _project_public gate), so the list holds only
+    public work's checks with no filter here; the reader stays whole on purpose, so prove's hold of a carried fix and
+    his `stops-record --overturn checked` reopen stay listed whatever the project."""
     want = rollout.lower() if rollout else None
     rows = []
     for path, note in walk.entries:
@@ -5717,6 +5721,9 @@ def cmd_reconcile(args) -> int:
         if walk is None:
             walk = _walk_of(tasks_dir)
         return walk
+
+    # p73-1: one project-note index per call, built only when an approving row of a stamped note asks _project_public
+    projects = _ProjectNotes(tasks_dir)
 
     for task in tasks:
         integ = task.get("integration")
@@ -5932,9 +5939,11 @@ def cmd_reconcile(args) -> int:
                           f"{NEEDS_HUMAN_SECTION} left untouched")
 
         # p52-2 (ADR 0081 d2, d3): a task-mode row (no integrate row) stamps its mark, sticky, and an approving row of a
-        # stamped note writes its one open Felt check line. A malformed `unreachable` skips only this row's stamp, an
-        # ERROR as for integration, plan and needsHuman above, so a shape bug never wedges the row; the Felt check write
-        # still reads the note's own stamp (an earlier call's), which never touches the malformed field.
+        # stamped note of public work (p73-1: one of its projects' notes reads `public: true`, _project_public) writes
+        # its one open Felt check line; the stamp, and so the doubled review, stays on every project. A malformed
+        # `unreachable` skips only this row's stamp, an ERROR as for integration, plan and needsHuman above, so a shape
+        # bug never wedges the row; the Felt check write still reads the note's own stamp (an earlier call's), which
+        # never touches the malformed field.
         if not isinstance(task.get("integration"), dict):
             unr = task.get("unreachable")
             shape = _unreachable_shape(unr)
@@ -5956,7 +5965,7 @@ def cmd_reconcile(args) -> int:
             claim_line = _reconcile_claim(note, task, status, row_content, judged_before, slug, errors)
             if claim_line:
                 claim_lines.append(claim_line)
-            if status == "review" and _truthy_flag(note.get(UNREACHABLE_KEY)):
+            if status == "review" and _truthy_flag(note.get(UNREACHABLE_KEY)) and _project_public(projects, note):
                 note.apply(_felt_open, f"- {_stamp(at)} open: try [[{slug}]] by hand once it is live (an Unreachable "
                                        f"surface: {_unreachable_why(task)})")
 
@@ -20248,15 +20257,15 @@ def _mark_fired(note, tid, stamp) -> bool:
     return True
 
 
-class _TriggerScan:
-    """One reading of the triggers under a tasks dir: its _Walk, gh's memo (one PR read once, whatever names it) and the
-    project notes under <vault>/Work/Projects (vault: the tasks dir's grandparent), indexed on first need."""
+class _ProjectNotes:
+    """The project notes under <vault>/Work/Projects (vault: the tasks dir's grandparent), indexed on first need: the
+    one index `Local:` (_project_local, through _TriggerScan) and `public:` (_project_public, p73-1) are read
+    through."""
 
-    def __init__(self, tasks_dir: Path, gh_bin):
-        self.walk, self.gh_bin, self.memo = _Walk(tasks_dir), gh_bin, {}
+    def __init__(self, tasks_dir: Path):
         self.projects_root, self._projects = tasks_dir.parent.parent / "Work" / "Projects", None
 
-    def project_note(self, name):
+    def note(self, name):
         """The project note named `name` (case-folded), a match outside Archive/ first, as serial-chains.py's Projects
         reads it; None when absent."""
         if self._projects is None:
@@ -20267,6 +20276,19 @@ class _TriggerScan:
                 paths.sort(key=lambda f: ("Archive" in f.relative_to(self.projects_root).parts, str(f)))
         hits = self._projects.get(name.casefold())
         return hits[0] if hits else None
+
+
+class _TriggerScan:
+    """One reading of the triggers under a tasks dir: its _Walk, gh's memo (one PR read once, whatever names it) and the
+    project notes under <vault>/Work/Projects (_ProjectNotes), indexed on first need."""
+
+    def __init__(self, tasks_dir: Path, gh_bin):
+        self.walk, self.gh_bin, self.memo = _Walk(tasks_dir), gh_bin, {}
+        self.projects = _ProjectNotes(tasks_dir)
+
+    def project_note(self, name):
+        """The project note named `name` (_ProjectNotes.note); None when absent."""
+        return self.projects.note(name)
 
 
 def _trigger_notes(walk):
@@ -20327,6 +20349,26 @@ def _project_local(scan, note):
         if m:
             return Path(os.path.expanduser(m.group(1)))
     return None
+
+
+PUBLIC_KEY = "public"   # p73-1 (ADR 0081 d3 as amended): a project note's `public: true` marks work the public meets
+
+
+def _project_public(projects, note) -> bool:
+    """Whether the task note is public work (p73-1, ADR 0081 d3 as amended; vault-grammar § Felt check's **Public.**):
+    True when any wikilink in its `projects:` names a project note (projects: a _ProjectNotes, the index `Local:` is
+    read through, Archive/ included, a match outside it first) whose frontmatter `public:` is truthy (_truthy_flag). A
+    project note that is unmarked, absent or unreadable (OSError, or no frontmatter block: ValueError) reads as not
+    public, and so does a task with no `projects:`; it never raises. The Animately area note counts only when marked,
+    and the vault leaves it unmarked: a task on the bare area is business admin."""
+    for name in (s for s in (_wikilink_slug(v) for v in note.get_list("projects")) if s):
+        try:
+            found = projects.note(name)
+            if found is not None and _truthy_flag(Note(found).get(PUBLIC_KEY)):
+                return True
+        except (OSError, ValueError):
+            continue
+    return False
 
 
 def _trigger_root(scan, note):
@@ -26860,8 +26902,9 @@ def _felt_text(raw):
 def _write_felt_fix(path, note, slug, text, now):
     """File a failed Felt check's fix: _new_task_fm's shape (projects copied, priority high), `fixes:` naming the
     task, `unreachable: true` (it touches the same surface by definition, so mark-started passes the stamp, its master
-    review is doubled and its approval writes its own open Felt check, whatever its planner or the repo's path list
-    says), his words quoted under ## Notes. Exclusive: an existing file is never overwritten (FileExistsError)."""
+    review is doubled and its approval writes its own open Felt check on public work, whatever its planner or the
+    repo's path list says: its projects are copied, so a public task's fix opens one, p73-1), his words quoted under
+    ## Notes. Exclusive: an existing file is never overwritten (FileExistsError)."""
     lines = [*_new_task_fm(note, now, "high", [f'fixes: ["[[{slug}]]"]', f"{UNREACHABLE_KEY}: true"]), "",
              f"# Fix [[{slug}]]: its Felt check failed", "", "## Notes", "",
              f"Lachy tried [[{slug}]] by hand on {now.astimezone().date().isoformat()} (its Felt check, ADR 0081) and it "
