@@ -22972,7 +22972,7 @@ def _read_key_project(note, rollout_note):
 
 
 def _read_key_act(g, names, slug, note, rollout_note, rollout_stem, stage, source):
-    """A read-key signing's Cleared for you closing fields (p72-3; no did or undo, _stops_pair composes them): act
+    r"""A read-key signing's Cleared for you closing fields (p72-3; no did or undo, _stops_pair composes them): act
     `signed` from source `gate`, its key _pass_mark_key("gate", g). `g` is the pending line stripped as
     `re.sub(r"^[-*]\s+", "", l.strip())`, the strip unfinished-rollout.py's rollout_needs gives the Stops pass's own gate
     stop, so the key equals the one `stops` lists for that stop. home and stopTask are the task, stopRollout the
