@@ -15,6 +15,13 @@
 #       left-out sign-in row; a repair on no live rollout reports, but As proposed on a task goes to the reshuffle; a
 #       `Leave it:` pick on a set-aside or a take-out is that card's own leave option; an overturn's mark picks nothing.
 #   O9  a question on the set-aside: Hand it back goes to repair with his words, so a skip leaves it set aside.
+#   O11 p72-7 (ADR 0090 § p72-7; orient § 3.7's **His rulings from the needs-you board**): `--board-ruling` lines from
+#       the orient's prompt, each one `ruled[]` row. A ruling landing reshuffle or steer takes its card out (`taken`);
+#       an option the card no longer offers, a land outside BOARD_LANDS (a repair, Demo's sign-off), a stale skip or
+#       askKey, or a words option with no words is `put` and its card stays; a card gone, already taken or of another
+#       rollout is `gone`; a line that does not read is `unread`, with one WARN. The parser in-process, and askKey
+#       folding the proposal in. No step-done case: the step fixtures live in the SLOW tests/unfinished-rollout.test.sh,
+#       and step-done takes the same `taken` path as reshuffle and steer. It runs before O6, which signs d-gate.
 #   O6  the cards' writers land: approve-gates and hand-back clear both Demo cards.
 #   O10 p72-1's claims (ADR 0090 § p72-1; orient § 3.7's *A claimed act is checked*): Hand it back on a serial chain's
 #       sign-in set-aside carries `claims` and a `probe` of the row's Launch cell, the Launch item's namespace (or, on
@@ -298,6 +305,74 @@ sec d-aside '## Needs you' 'Which copy should ship?'
 cards --project Demo --since 2026-12-10T00:00:00Z
 ok "$(c 'K["d-aside"]["stop"]["question"], K["d-aside"]["options"][0]["land"], K["d-aside"]["options"][0].get("asks_words"), K["d-aside"]["skip"]')" \
   "('Which copy should ship?', 'repair', True, 'Leave it set aside')" "O9: Hand it back takes his answer through repair, so a skip leaves it set aside"
+
+echo "== O11 p72-7: a needs-you ruling from the orient's prompt"
+BRL='The needs-you board took his ruling on'
+cards --project Edge
+AK=$(c 'K["e-left"]["stop"]["askKey"]')
+ok "$rc|$(c 'd["ruled"]')|$(c 'all(len(x["stop"]["askKey"]) == 12 and set(x["stop"]["askKey"]) <= set("0123456789abcdef") for x in d["cards"])')" \
+  "0|[]|True" "O11: no --board-ruling: ruled[] is empty, and each card's stop carries a 12-hex askKey"
+cards --project Edge --board-ruling "$BRL [[e-aside]] in [[ro-zz]]: Leave it set aside." \
+  --board-ruling "$BRL [[e-out]] in [[ro-x3]]: Park it; his words: not this year." --board-ruling "$BRL [[e-out]]: Run it again." \
+  --board-ruling "$BRL [[e-left]]: Schedule it." --board-ruling "$BRL [[e-aside]] in [[ro-e]]: As proposed." \
+  --board-ruling "$BRL [[e-felt]]: Run it again." --board-ruling "$BRL [[e-none]]: Park it." --board-ruling "$BRL nothing"
+ok "$rc|$(c '[(r["task"], r["status"]) for r in d["ruled"]]')" \
+  "0|[('e-aside', 'gone'), ('e-out', 'taken'), ('e-out', 'gone'), ('e-left', 'taken'), ('e-aside', 'put'), ('e-felt', 'put'), ('e-none', 'gone'), (None, 'unread')]" \
+  "O11: one ruled[] row per line, in order"
+ok "$(c '[r["why"] for r in d["ruled"] if r["status"] in ("gone", "unread")]')" \
+  "['no stop card of his on it now', 'an earlier line took its card', 'no stop card of his on it now', 'the line does not read']" \
+  "O11: gone names another rollout's line, an earlier take and no card; unread names the line"
+ok "$(c '[(r["option"], r["land"], r["words"], r["rollout"], r["card"]["stop"]["task"], r["why"]) for r in d["ruled"] if r["status"] == "taken"]')" \
+  "[('Park it', 'reshuffle', 'not this year', 'ro-x3', 'e-out', None), ('Schedule it', 'steer', None, None, 'e-left', None)]" \
+  "O11: a take-out's Park it with his words lands reshuffle, and a left-out row's Schedule it the steer, each card riding whole"
+ok "$(c '[(r["why"], r["cardIds"], r["card"]) for r in d["ruled"] if r["status"] == "put"]')" \
+  "[('As proposed lands repair, which this orient takes only from its own card', ['s1'], None), ('its card no longer offers Run it again', ['s2'], None)]" \
+  "O11: As proposed on a live rollout's set-aside lands repair, and an option the card does not offer: each put, its card kept"
+ok "$(c '[x["stop"]["task"] for x in d["cards"]], [x["id"] for x in d["cards"]], d["count"], sum(w.startswith("WARN: --board-ruling") for w in d["warns"])')|$(grep -c '^WARN: --board-ruling' "$TMP/err")" \
+  "(['e-aside', 'e-felt'], ['s1', 's2'], 2, 1)|1" "O11: the taken cards leave cards[] and count; the unread line warns once"
+cards --project Edge --board-ruling "$BRL [[e-out]]: Drop it (his skip)." --board-ruling "$BRL [[e-out]] (asked 000000000000): Park it." \
+  --board-ruling "$BRL [[e-out]]: In my words." \
+  --board-ruling "$BRL [[e-left]] (asked $AK): As proposed (his skip). Context only: its card is put again at § 3.7."
+ok "$rc|$(c '[(r["status"], r["why"]) for r in d["ruled"]]')" \
+  "0|[('put', 'the proposal changed since you skipped it'), ('put', 'the stop or its proposal changed since you ruled on it'), ('put', 'In my words takes your words, and the line carries none'), ('taken', None)]" \
+  "O11: a skip of what is no longer the card's skip, an askKey that is not the card's and a words option with no words are put"
+ok "$(c 'd["ruled"][3]["skip"], d["ruled"][3]["option"], d["ruled"][3]["asked"], d["ruled"][3]["land"], d["ruled"][3]["words"]')" \
+  "(True, 'As proposed', '$AK', 'reshuffle', None)" "O11: his skip of the card's own skip, its askKey matching, lands; the old tail is dropped"
+ok "$(c '[x["stop"]["task"] for x in d["cards"]], d["count"]')" "(['e-aside', 'e-out', 'e-felt'], 3)" "O11: only the taken card leaves"
+cards --project Demo --board-ruling "$BRL [[d-gate]] in [[ro-d]]: Sign off."
+ok "$rc|$(c '[(r["status"], "approve-gates" in r["why"], r["cardIds"]) for r in d["ruled"]], [x["stop"]["task"] for x in d["cards"]], d["count"]')" \
+  "0|([('put', True, ['s2'])], ['d-aside', 'd-gate'], 2)" "O11: a sign-off on a prompt is never taken: put, the gate card kept (ADR 0008)"
+ok "$(python3 - "$UR" "$T" "$BRL" <<'PY' 2>&1
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("ur", sys.argv[1]); ur = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ur)
+rr = ur.load_rr(); T = Path(sys.argv[2]); walk = rr._walk_of(T); B = sys.argv[3]
+print(ur.BOARD_RULING == B)
+def show(line):
+    r = ur.parse_board_ruling(rr, line)
+    return None if r is None else (r["task"], r["rollout"], r["asked"], r["option"], r["skip"], r["words"])
+for rest in ("[[t-a]]: Park it; his words: drop it; then. Later: maybe.", "[[t-a]] in [[ro-a]] (asked 0123456789ab): Park it.",
+             "[[t-a]]: Park it (his skip).", "[[t-a]]: Park it",
+             "[[t-a]]: In my words; his words: soon. Context only: its card is put again at § 3.7."):
+    print(show(f"{B} {rest}"))
+print(show("The board took his ruling on [[t-a]]: Park it."))
+def item(proposal):
+    i = ur.needs_you_item("blocked", "set-aside", "ro-gone", "Demo", "h-task", "text", "act", owner="his", why="It waits.")
+    i["proposal"] = proposal
+    return i
+k = lambda p: ur.stop_card(rr, T, walk, [item(p)])["stop"]["askKey"]
+print(k("Leave it set aside: a.") != k("Hand it back: a."), k("Leave it set aside: a.") == k("Leave it set aside: a."))
+PY
+)" "True
+('t-a', None, None, 'Park it', False, 'drop it; then. Later: maybe')
+('t-a', 'ro-a', '0123456789ab', 'Park it', False, None)
+('t-a', None, None, 'Park it', True, None)
+('t-a', None, None, 'Park it', False, None)
+('t-a', None, None, 'In my words', False, 'soon')
+None
+True True" \
+  "O11: the parser splits at the first '; his words: ', strips one dot, a skip and the old tail; askKey folds the proposal in"
 
 echo "== O6 the writers land"
 python3 "$RR" approve-gates --tasks d-gate --rollout "$T/ro-d.md" --tasks-dir "$T" >/dev/null 2>"$TMP/err"; ok "$?" 0 "O6: approve-gates signs the gate card's task"

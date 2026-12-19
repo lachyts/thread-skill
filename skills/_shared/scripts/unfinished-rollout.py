@@ -29,8 +29,8 @@ cards and its seen stamp (p71-5); and the month line ahead of a run (p60-3).
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py cleared --since <iso> [--until <iso>]
         [--project <name>]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards [--project <name>]...
-        [--left-to-repair <rollout>]... [--left-to-round <task>]... [--since <iso>] [--now <iso>] [--gh-bin <gh>]
-        [--tasks-dir <dir>]
+        [--left-to-repair <rollout>]... [--left-to-round <task>]... [--board-ruling <line>]... [--since <iso>]
+        [--now <iso>] [--gh-bin <gh>] [--tasks-dir <dir>]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project <name> --at <iso>
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py spend-ahead --rank <rank.json>
         --tasks <slug,...> [--repo <Project root> | --rollout <slug>] [--now <iso>] [--tasks-dir <dir>]
@@ -994,8 +994,8 @@ names it (norm_project), as one JSON line {since, until, lines}. Its window is t
 ISO time, or a ledger that cannot be read.
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards [--project <name>]...
-        [--left-to-repair <rollout>]... [--left-to-round <task>]... [--since <iso>] [--now <iso>] [--gh-bin <gh>]
-        [--tasks-dir <dir>]
+        [--left-to-repair <rollout>]... [--left-to-round <task>]... [--board-ruling <line>]... [--since <iso>]
+        [--now <iso>] [--gh-bin <gh>] [--tasks-dir <dir>]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project <name> --at <iso>
 
 `stop-cards` (p71-5, ADR 0090 § p71-5; skills/orient/SKILL.md § 3.7, its one caller) puts a project's stops to him as
@@ -1004,15 +1004,15 @@ It keeps the items whose owner is `his` and whose comma-joined `project` names a
 none: every project). A `gate` card covers one task and holds all that task's gate items, his and the system's, so
 one sign-off signs its whole section; a task with no his gate has none. Every other item is one card. The cards
 come in needs-you order, ids `s1`, `s2`, …; stdout is one JSON line {projects, since, sinceFrom, until, cards[],
-leftOut[], cleared[], leftCount, count, freed[], warns}. A hands-on step (p67-2) has two cards: a row's own (state 3a,
-STEP_ACT; STOP_CARDS[("left-out", "step")]: `Not yet`, `Done`, landing `step-done`, and `In my words`), with rows `Your
-step` (each `step:` line of its detail) and `Waiting on it` (the plain names of its `waiting on it:` line), and
-`stop.dependants` [{slug, state `left out`, owner `his`}] for each dependant whose own item reads state 3b on it; and a
-dependant's (state 3b, STEP_ROW_ACT's form; STOP_CARDS[("left-out", "step-row")]: `Not yet` and `In my words`, no
-schedule and no Done), with a `Waits on` row (the row's plain name and its project). A 3b item folds into its row's
-step card when that card is in this call (the row his and of a named project), and gets no card of its own. Neither
-card recommends an option, so a skip is `Not yet`. `freed[]` {task, project}: the named projects' freed rows (state 5
-with STEP_DONE_ACT), never a card: orient § 6 takes them. A card (stop_card) holds:
+leftOut[], ruled[], cleared[], leftCount, count, freed[], warns}. A hands-on step (p67-2) has two cards: a row's own
+(state 3a, STEP_ACT; STOP_CARDS[("left-out", "step")]: `Not yet`, `Done`, landing `step-done`, and `In my words`),
+with rows `Your step` (each `step:` line of its detail) and `Waiting on it` (the plain names of its `waiting on it:`
+line), and `stop.dependants` [{slug, state `left out`, owner `his`}] for each dependant whose own item reads state 3b
+on it; and a dependant's (state 3b, STEP_ROW_ACT's form; STOP_CARDS[("left-out", "step-row")]: `Not yet` and `In my
+words`, no schedule and no Done), with a `Waits on` row (the row's plain name and its project). A 3b item folds into
+its row's step card when that card is in this call (the row his and of a named project), and gets no card of its own.
+Neither card recommends an option, so a skip is `Not yet`. `freed[]` {task, project}: the named projects' freed rows
+(state 5 with STEP_DONE_ACT), never a card: orient § 6 takes them. A card (stop_card) holds:
 - `item`: the plain name (its task's heading, else its rollout's name); `rows`: Why (role `why`), Since, then, with a
   his mark's proposal, Proposal, What, Goal and Options (split_proposal, at the last `. What: `, `. Goal: ` and
   `. Options: `; a reason-only proposal is one Proposal row, and so is an overturn's, OVERTURN_OPEN: his words, never
@@ -1035,9 +1035,10 @@ with STEP_DONE_ACT), never a card: orient § 6 takes them. A card (stop_card) ho
   after its colon, else the proposal's Goal, else REC_FALLBACK. Labels are never suffixed.
 - `skip` and `action` (`<skip>?`): the recommended option when its land is in SKIP_LANDS (none, defer, hand-back,
   steer, reshuffle: each writes nothing or can be undone), else the card's do-nothing option, so a gate card holds.
-- `stop` {source, kind, rollout, task, live (rr._live_rollout), keys[] (stop_key per item), question (a serial row's
-  serial_extras, a parallel set-aside's rr.needs_human, else null), dependants (a set-aside's or gate's, serial or
-  parallel: serial_extras, parallel_extras (p72-5))}.
+- `stop` {source, kind, rollout, task, live (rr._live_rollout), keys[] (stop_key per item), askKey (p72-7:
+  rr._pass_mark_key("asked", its keys and its mark's proposal, newline-joined), so a re-mark with a new proposal
+  changes it), question (a serial row's serial_extras, a parallel set-aside's rr.needs_human, else null), dependants (a
+  set-aside's or gate's, serial or parallel: serial_extras, parallel_extras (p72-5))}.
 - `ask` {question, header (STOP_HEADERS), multiSelect false, options[]}: AskUserQuestion's form. Its question is
   the `why` (which names the item), then ` Proposed: <pick>.` (an overturn's ` <its words>.`), a gate card's ` Its
   gated inputs are printed above.`, ` Or say: <labels past the fourth>.` and NOTE_INVITE; its options the card's in
@@ -1046,6 +1047,19 @@ with STEP_DONE_ACT), never a card: orient § 6 takes them. A card (stop_card) ho
 --left-to-repair <rollout> (repeatable) leaves out the cards of that rollout whose source is in REPAIR_SOURCES or is
 `merge-setting`, and --left-to-round <task> (repeatable) that task's gate card, one orient-all's round asks this pass
 (estate-dispatch.py's ROUND_LINE names each): each such card is a `leftOut[]` row {rollout, task, source, why}.
+--board-ruling <line> (repeatable; p72-7, ADR 0090 § p72-7; orient § 2 passes each, on a default run only) is a ruling
+he gave on Chorus's needs-you board, `<BOARD_RULING> [[<task>]][ in [[<rollout>]]][ (asked <askKey>)]: <option>[; his
+words: <words>].` (parse_board_ruling: Chorus's BOARD_TAIL is dropped, the closing `.` is optional, an option ending
+` (his skip)` is his skip). Each line, in order, is one `ruled[]` row {line, task, rollout, asked, option, skip, words,
+status, why, land, card, cardIds} (board_rulings), matched against the cards left after --left-to-*, by task and, when
+the line names one, rollout (case folded): `unread` when the line does not read (one WARN); `gone` when no card is
+left on it (its why a `leftOut[]` row's, else `an earlier line took its card`, else `no stop card of his on it now`);
+`put`, its card kept and its ids in cardIds, when no card or two cards offer the option, its `(asked …)` is not the
+card's `stop.askKey`, a skip names what is no longer the card's `skip`, the option lands outside BOARD_LANDS, or it
+asks his words and the line carries none (RULED_WHY); else `taken`: the card leaves cards[] (and `count`) and rides
+whole in `card`, `land` its option's. Only BOARD_LANDS (reshuffle, steer, step-done) are taken, the lands Chorus's
+board leaves to an orient: it lands the rest itself, and a sign-off is his act on its card (ADR 0008). `ruled[]` is
+[] without the flag. Still read-only.
 cleared[] (with a --project only): Cleared for you's closing lines on its projects (cleared_lines, `cleared`'s one
 copy) whose `ts` falls in [since, until], less each line a later `overturned` line in the window undoes, and only the
 acts STOP_CLEARED_ACTS names, in ts order: {n, ts, act, did, undo, task (stopTask, else home), rollout (stopRollout)}.
@@ -5356,6 +5370,25 @@ STOP_CLEARED_ACTS = ("rerouted", "waits", "set-aside", "signed", "answered", "pa
                      "checked")   # cleared[]'s acts (p72-1's three included)
 REPAIR_BESIDE_WHY = "left to the repair beside this session"
 ROUND_WHY = "left to orient-all's round"
+# A needs-you board ruling on an orient's prompt (p72-7, ADR 0090 § p72-7), `stop-cards --board-ruling`:
+# estate-dispatch.py's BOARD_RULING, copied, so this script loads no estate script
+# (tests/contracts/orient-stops.test.mjs s11 pins the two equal).
+BOARD_RULING = "The needs-you board took his ruling on"
+BOARD_TAIL = " Context only: its card is put again at § 3.7."   # the tail Chorus writes until its follow-up drops it
+BOARD_SKIP = " (his skip)"
+# The lands a ruling from the board is taken for: the ones Chorus's board leaves to an orient (ADR 0090 § p72-7 d3).
+# Any other land is put: the board lands it itself, and a sign-off is his act on its card (ADR 0008).
+BOARD_LANDS = ("reshuffle", "steer", "step-done")
+# The line after BOARD_RULING and a space: `[[<task>]][ in [[<rollout>]]][ (asked <askKey>)]: <option>…`.
+BOARD_LINE_RE = re.compile(r"\[\[(?P<task>[^\]]+)\]\](?: in \[\[(?P<rollout>[^\]]+)\]\])?"
+                           r"(?: \(asked (?P<asked>[0-9a-f]{12})\))?: (?P<rest>.+)$")
+BOARD_WORDS = "; his words: "
+RULED_WHY = {"gone": "no stop card of his on it now", "taken-before": "an earlier line took its card",
+             "offered": "its card no longer offers {option}", "twice": "two of its cards offer {option}",
+             "land": "{option} lands {land}, which this orient takes only from its own card",
+             "skip": "the proposal changed since you skipped it",
+             "asked": "the stop or its proposal changed since you ruled on it",
+             "words": "{option} takes your words, and the line carries none", "unread": "the line does not read"}
 SEEN_DAYS = 7   # since's default: now less this many days
 REC_FALLBACK = "the Stops pass's proposal"   # a recommendation's reason when its pick and Goal give none
 
@@ -5396,6 +5429,35 @@ def step_card_of(item):
         return "step", item["task"]
     m = STEP_ROW_ACT_RE.match(item["act"] or "")
     return ("step-row", m.group("row")) if m else (None, None)
+
+
+def parse_board_ruling(rr, line):
+    """A needs-you board ruling line (p72-7, ADR 0090 § p72-7 d1 and d4): `BOARD_RULING [[<task>]][ in [[<rollout>]]][
+    (asked <askKey>)]: <option>[; his words: <words>].`, as {task, rollout, asked, option, skip, words}, or None when it
+    does not read. Its BOARD_TAIL (Chorus's until its follow-up) is dropped, then one closing `.` when there is one; the
+    option and his words split at the first `; his words: `; an option ending BOARD_SKIP is his skip of it."""
+    head = BOARD_RULING + " "
+    line = str(line or "").strip()
+    if not line.startswith(head):
+        return None
+    m = BOARD_LINE_RE.match(line[len(head):])
+    if m is None:
+        return None
+    rest = m.group("rest")
+    if rest.endswith(BOARD_TAIL):
+        rest = rest[:-len(BOARD_TAIL)]
+    if rest.endswith("."):
+        rest = rest[:-1]
+    option, sep, words = rest.partition(BOARD_WORDS)
+    option, words = option.strip(), (words.strip() or None) if sep else None
+    skip = option.endswith(BOARD_SKIP)
+    if skip:
+        option = option[:-len(BOARD_SKIP)].strip()
+    task = rr._wikilink_slug(f"[[{m.group('task')}]]")
+    if not option or not task:
+        return None
+    return {"task": task, "rollout": rr._wikilink_slug(f"[[{m.group('rollout')}]]") if m.group("rollout") else None,
+            "asked": m.group("asked"), "option": option, "skip": skip, "words": words}
 
 
 def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
@@ -5496,8 +5558,10 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
     q = f"{first['why'] or name}{said}" + (
         " Its gated inputs are printed above." if source == "gate" else "") + (
         f" Or say: {', '.join(o['label'] for o in cut)}." if cut else "") + f" {NOTE_INVITE}"
-    stop = {"source": source, "kind": kind, "rollout": ro, "task": task, "live": live,
-            "keys": [stop_key(rr, i["source"], i["text"]) for i in items], "question": question}
+    keys = [stop_key(rr, i["source"], i["text"]) for i in items]
+    # p72-7: what a board ruling was asked on, its stop keys and its proposal (a re-mark keeps the keys)
+    stop = {"source": source, "kind": kind, "rollout": ro, "task": task, "live": live, "keys": keys,
+            "askKey": rr._pass_mark_key("asked", "\n".join(keys) + "\n" + proposal), "question": question}
     if "dependants" in extras:
         stop["dependants"] = extras["dependants"]
     if step == "step":   # serial_extras' shape: what his Done frees beside it (orient § 3.7's `step-done` land)
@@ -5581,6 +5645,55 @@ def cmd_stops_seen(args, rr) -> int:
     return 0
 
 
+def board_rulings(rr, lines, cards, left, warns):
+    """`stop-cards --board-ruling` (p72-7, ADR 0090 § p72-7 d2 and d3): one `ruled[]` row per line, in order, {line,
+    task, rollout, asked, option, skip, words, status, why, land, card, cardIds}, and beside it the cards a `put` row
+    keeps (their ids are set once the ids are). A `taken` row's card leaves `cards` (mutated) and rides whole in `card`.
+    A line that does not read is `unread` with one WARN; a line no card of `cards` matches (its task, and its rollout
+    when it names one, case folded) is `gone`, its why a `left` row's, else an earlier take's, else none."""
+    ruled, putting, taken = [], [], []
+
+    def fold(v):
+        return (v or "").casefold()
+
+    def names(r, task, ro):
+        return fold(task) == fold(r["task"]) and (r["rollout"] is None or fold(ro) == fold(r["rollout"]))
+
+    for line in lines:
+        r = parse_board_ruling(rr, line)
+        row = {"line": line, **(r or dict.fromkeys(("task", "rollout", "asked", "option", "words"))),
+               "skip": bool(r and r["skip"]), "status": None, "why": None, "land": None, "card": None, "cardIds": []}
+        held = []
+        if r is None:
+            row.update(status="unread", why=RULED_WHY["unread"])
+            warns.append(f"WARN: --board-ruling {line}: the line does not read; nothing is taken from it")
+        else:
+            cands = [c for c in cards if names(r, c["stop"]["task"], c["stop"]["rollout"])]
+            if not cands:
+                out = next((x["why"] for x in left if names(r, x["task"], x["rollout"])), None)
+                before = any(names(r, t["stop"]["task"], t["stop"]["rollout"]) for t in taken)
+                row.update(status="gone", why=out or RULED_WHY["taken-before" if before else "gone"])
+            else:
+                offering = [(c, o) for c in cands for o in c["options"] if fold(o["label"]) == fold(r["option"])]
+                card, o = offering[0] if len(offering) == 1 else (None, None)
+                why = RULED_WHY["offered"] if not offering else RULED_WHY["twice"] if card is None else \
+                    RULED_WHY["asked"] if r["asked"] and r["asked"] != card["stop"]["askKey"] else \
+                    RULED_WHY["skip"] if r["skip"] and fold(r["option"]) != fold(card["skip"]) else \
+                    RULED_WHY["land"] if o["land"] not in BOARD_LANDS else \
+                    RULED_WHY["words"] if o.get("asks_words") and not r["words"] else None
+                if why is None:
+                    cards.remove(card)
+                    taken.append(card)
+                    row.update(status="taken", land=o["land"], card=card)
+                else:
+                    held = cands
+                    row.update(status="put", why=why.format(option=o["label"] if o else r["option"],
+                                                            land=o["land"] if o else None))
+        ruled.append(row)
+        putting.append(held)
+    return ruled, putting
+
+
 def cmd_stop_cards(args, rr) -> int:
     """`stop-cards` (p71-5): his stops of the named projects as cards, and their Cleared for you lines since the
     project's last default orient, one JSON line (the module docstring)."""
@@ -5630,8 +5743,11 @@ def cmd_stop_cards(args, rr) -> int:
             left.append({"rollout": s["rollout"], "task": s["task"], "source": s["source"], "why": why})
         else:
             cards.append(card)
+    ruled, putting = board_rulings(rr, args.board_ruling or (), cards, left, warns)
     for n, card in enumerate(cards, 1):
         card["id"] = f"s{n}"
+    for row, held in zip(ruled, putting):
+        row["cardIds"] = [c["id"] for c in held]
     seen = read_seen(seen_path(), warns).get(norm_project(rr, projects[0])) if projects and since_flag is None \
         else None
     seen_at = rr._parse_ts(seen) if seen else None
@@ -5656,7 +5772,7 @@ def cmd_stop_cards(args, rr) -> int:
     for w in warns:
         print(w, file=sys.stderr)
     print(json.dumps({"projects": projects, "since": stamp_z(rr, since), "sinceFrom": frm, "until": stamp_z(rr, now),
-                      "cards": cards, "leftOut": left, "cleared": cleared, "leftCount": left_count,
+                      "cards": cards, "leftOut": left, "ruled": ruled, "cleared": cleared, "leftCount": left_count,
                       "count": len(cards), "freed": freed, "warns": warns}, ensure_ascii=False))
     return 0
 
@@ -6129,6 +6245,9 @@ def main() -> int:
                     help="a rollout a repair beside this session takes (repeatable): its stops are left out")
     sc.add_argument("--left-to-round", dest="left_to_round", action="append", default=None,
                     help="a task whose sign-off orient-all's round asks this pass (repeatable): its gate card is left out")
+    sc.add_argument("--board-ruling", dest="board_ruling", action="append", default=None,
+                    help="a needs-you board ruling line from the orient's prompt (repeatable, p72-7): a ruling landing "
+                         "reshuffle, steer or step-done takes its card out (ruled[])")
     sc.add_argument("--since", default=None, help="cleared[]'s start (ISO; default the project's seen stamp, else 7 days)")
     sc.add_argument("--now", default=None, help="the clock for the needs-you reading, and cleared[]'s end (ISO)")
     sc.add_argument("--gh-bin", default="gh", help="the gh executable needs-you reads through (tests stub it)")

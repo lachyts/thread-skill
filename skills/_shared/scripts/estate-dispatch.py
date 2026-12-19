@@ -702,6 +702,11 @@ REPAIR_BESIDE = "orient-all is starting /thread:repair [[{rollout}]] beside this
 SIGN_OFF_LINE = (REPAIR_BESIDE + ", which asks its pending sign-offs ({gates}) and that rollout's other stops; leave "
                  "them to it.")
 REPAIR_LINE = REPAIR_BESIDE + ", which asks that rollout's stops; leave them to it."
+# A child orient's prompt line for each ruling he gave on Chorus's needs-you board (p72-7, ADR 0090 § p72-7), one per
+# ruling under its first line: orient § 2 passes each such line, on a default run only, as `stop-cards --board-ruling`
+# (unfinished-rollout.py parses it, from its own copy). No line is built here: the constant is named here so Chorus's
+# skill quotes one copy.
+BOARD_RULING = "The needs-you board took his ruling on"
 # `--needs-you`'s unread rollouts: a needs-you WARN that leaves a rollout's items unlisted (unfinished-rollout.py's
 # rollout_needs and needs_reading), so its sign-offs fall back to the scan's.
 NEEDS_YOU_UNREAD = re.compile(r"^WARN: (\S+): (?:a note under the tasks dir )?cannot be read")

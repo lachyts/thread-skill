@@ -107,9 +107,10 @@ Give every item its **reach tier** (CONTEXT.md **Reach tiers**):
   proposes it for a **Drop**, since he picked it to build, and R5.2 writes it unless he drops its row at R4 or R2 finds
   a task already covering it, as a loose task when nothing else places it. It has no note until then. Nothing here
   reads the idea note.
-- **His stop rulings — open.** Each orient § 3.7 card that landed `reshuffle` makes its task an item carrying his
-  ruling (the option he picked, and his words), even a task taken out three times, whose freeze his ruling lifts
-  (p71-5, ADR 0090 § p71-5). R2 proposes nothing against it: his ruling is its disposition.
+- **His stop rulings — open.** Each orient § 3.7 card that landed `reshuffle`, and each `taken` ruling from the
+  needs-you board (§ 3.7's `ruled[]`) that did, makes its task an item carrying his ruling (the option he picked, and
+  his words), even a task taken out three times, whose freeze his ruling lifts (p71-5, ADR 0090 § p71-5). R2 proposes
+  nothing against it: his ruling is its disposition.
   - `Run it again`: R5.2 removes `taken_out_next`, its body unchanged.
   - `Rewrite it`: R2's *A task taken out twice*, rewritten from the take-outs' evidence.
   - `Park it`: R5.4 parks it.
@@ -386,9 +387,9 @@ Ideas he picked to build (R1) add an **ideas footer**, one entry per `Build it n
 is marked `from idea <idea stem>`. A row he drops here is not written, gets no record and is offered again
 (`not written: offered again`).
 
-His stop rulings (R1) are rows like any other, each marked `ruled at your stop card: <his ruling>`. A gate he
-declines writes none of them, and the report says so: the stop stays his, and the next default orient puts its card
-again.
+His stop rulings (R1) are rows like any other, each marked `ruled at your stop card: <his ruling>`
+(`ruled at the needs-you board: <his ruling>` for a `taken` one). A gate he declines writes none of them, and the report
+says so: the stop stays his, and the next default orient puts its card again.
 
 **Under `--backlog`.** The table is never put to him: it goes into the record's Decided for you section
 (`skills/orient/backlog.md` § B4).

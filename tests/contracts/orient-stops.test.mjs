@@ -1,5 +1,5 @@
 // An orient puts its project's stops to him (p71-5, ADR 0090 § p71-5). Its script half is tests/orient-stops.test.sh;
-// this file pins the prose to unfinished-rollout.py's stop cards and estate-dispatch.py's orient lines. Ten rules:
+// this file pins the prose to unfinished-rollout.py's stop cards and estate-dispatch.py's orient lines. Eleven rules:
 //   s1  § 2's **His stops** bullet runs `stop-cards` once, read-only, on a project target only; § 3 opens with
 //       **Cleared for you**, before the Headline, from `cleared[]`, `undo <n>` run by repair § 3's paragraph, a `none:`
 //       undo never run, and Look only and a dry run running nothing.
@@ -31,6 +31,13 @@
 //   s10 § 3.7's **A claimed act is checked** (p72-1, ADR 0090 § p72-1): a `Hand it back` that carries `claims` runs
 //       schedule § Serial path S3.7's check first; the pair and fresh-shell line read the entry's `folder`; a
 //       signed-out entry stops the land and nothing is written; the check never reads the Stage's other Logins.
+//   s11 a needs-you ruling from the orient's prompt (p72-7, ADR 0090 § p72-7): estate-dispatch.py's BOARD_RULING and
+//       unfinished-rollout.py's copy are equal; § 2 passes each such line as `--board-ruling` on a default run only;
+//       § 3.7's **His rulings from the needs-you board** takes a ruling only when its option lands a BOARD_LANDS land,
+//       lands a `taken` row in place of putting its card, puts a `put` row's card, lands at once when no card is left,
+//       lands none on a stopped call, and names Look only, Steer only and a dry run; reshuffle R1 and R4 carry the
+//       `taken` rows; ADR 0090 § p72-7 has d1-d6, its Decided for you and the BOARD_LANDS sentence, and § p71-5's d4
+//       its amendment line.
 // One pure function, check(files, consts), returns the failing rules; every control mutates one place and fails exactly
 // its rule. Reads files only (the python child imports the two scripts, which run nothing at import).
 import { test } from 'node:test'
@@ -63,7 +70,8 @@ e = load("thread_estate_dispatch", sys.argv[2])
 cards = {(k if isinstance(k, str) else "/".join(k)): [[o[0], o[2]] for o in v] for k, v in u.STOP_CARDS.items()}
 print(json.dumps({"cards": cards, "ASK_MAX": u.ASK_MAX, "SKIP_LANDS": list(u.SKIP_LANDS),
                   "WORDS_LABELS": list(u.WORDS_LABELS), "REPAIR_BESIDE_WHY": u.REPAIR_BESIDE_WHY, "ROUND_WHY": u.ROUND_WHY,
-                  "REPAIR_BESIDE": e.REPAIR_BESIDE, "ROUND_CLAUSE": e.ROUND_CLAUSE}))
+                  "REPAIR_BESIDE": e.REPAIR_BESIDE, "ROUND_CLAUSE": e.ROUND_CLAUSE, "BOARD_RULING": e.BOARD_RULING,
+                  "BOARD_RULING_COPY": u.BOARD_RULING, "BOARD_LANDS": list(u.BOARD_LANDS)}))
 `
 function constants() {
   const r = spawnSync('python3', ['-c', PY, path.join(root, UR), path.join(root, ED)],
@@ -245,6 +253,26 @@ function check(files, consts) {
     'a signed-out entry stops the land and nothing is written',
     "The check never reads the Stage's other Logins"])
 
+  // s11: a needs-you ruling from the orient's prompt (p72-7).
+  const rulingsPara = C(slice(raw37, /^\*\*His rulings from the needs-you board\*\*/, /^\*\*A claimed act is checked\*\*/))
+  const exact = `A ruling is taken only when its option lands ${spoken(consts.BOARD_LANDS.map((l) => `\`${l}\``))}`
+  if (!consts.BOARD_RULING || consts.BOARD_RULING !== consts.BOARD_RULING_COPY) {
+    flag('s11', `BOARD_RULING ${JSON.stringify(consts.BOARD_RULING)} is not unfinished-rollout.py's copy ${JSON.stringify(consts.BOARD_RULING_COPY)}`)
+  }
+  need('s11', "§ 2's **His stops**", hisStops, [
+    `On a default run only, never Look only, Steer only or a dry run, each line of this session's prompt that opens \`${consts.BOARD_RULING}\` adds one \`--board-ruling '<that line, whole>'\``])
+  need('s11', '§ 3.7 **His rulings from the needs-you board**', rulingsPara, [exact,
+    'lands by its `land` in place of putting its card', 'is put as any other card, and the report names it',
+    'when no stop card is left to put, they land at once', 'A stopped or unanswered call lands none of them and withholds the stamp',
+    'On Look only, Steer only and a dry run, § 2 passes no `--board-ruling`', '`ruled[]`'])
+  need('s11', "reshuffle R1's **His stop rulings**", rulings, ['`taken` ruling from the needs-you board'])
+  need('s11', 'reshuffle R4', C(sec(r, /^## R4\. /)), ['`ruled at the needs-you board: <his ruling>`'])
+  const p727 = C(sec(adr, /^## p72-7: an orient takes a needs-you ruling from its prompt$/))
+  const ds727 = [...(sec(adr, /^## p72-7: /)).matchAll(/^\*\*d(\d)\. /gm)].map((m) => m[1]).join('')
+  if (!p727 || ds727 !== '123456') flag('s11', `ADR 0090 § p72-7's decisions are ${ds727 || 'missing'}`)
+  need('s11', 'ADR 0090 § p72-7', p727, ['**Decided for you**', exact])
+  need('s11', 'ADR 0090 § p71-5', p715, ['by p72-7, § p72-7 below.)*'])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -318,6 +346,26 @@ test('each claimed-act control (p72-1) fails with exactly its rule', () => {
     CONSTS, ['s10'], 'miss stops')
   only(o("The check never reads the Stage's other Logins", "The check reads each of the Stage's Logins"), CONSTS, ['s10'],
     'other Logins')
+})
+
+test('each needs-you ruling control (p72-7) fails with exactly its rule', () => {
+  const o = (from, to) => swap(FILES, ORIENT, from, to)
+  only(FILES, { ...CONSTS, BOARD_RULING: 'The board took his ruling on' }, ['s11'], 'BOARD_RULING')
+  only(FILES, { ...CONSTS, BOARD_LANDS: [...CONSTS.BOARD_LANDS, 'repair'] }, ['s11'], '+repair')
+  only(FILES, { ...CONSTS, BOARD_LANDS: [...CONSTS.BOARD_LANDS, 'approve-gates'] }, ['s11'], '+approve-gates')
+  only(o('On a default run only, never Look only, Steer only or a dry run, each line', 'Each line'), CONSTS, ['s11'], 'default run only')
+  only(o('lands by its `land` in place of putting its card', 'lands by its `land` after its card is put'), CONSTS, ['s11'],
+    'in place of the card')
+  only(o('they land at once', 'they wait for the next orient'), CONSTS, ['s11'], 'at once')
+  only(o('A stopped or unanswered call lands none of them', 'A stopped or unanswered call lands them all'), CONSTS, ['s11'],
+    'stopped call')
+  only(o('On Look only, Steer only and a dry run, § 2 passes no `--board-ruling`', 'On Look only, § 2 passes no `--board-ruling`'),
+    CONSTS, ['s11'], 'run modes')
+  only(swap(FILES, RESHUFFLE, '`taken` ruling from the needs-you board', '`taken` ruling'), CONSTS, ['s11'], 'R1')
+  only(swap(FILES, RESHUFFLE, '`ruled at the needs-you board: <his ruling>`', '`ruled at the board`'), CONSTS, ['s11'], 'R4')
+  only(swap(FILES, ADR90, '## p72-7: an orient takes a needs-you ruling from its prompt', '## p72-7: prompt rulings'), CONSTS, ['s11'],
+    'adr section')
+  only(swap(FILES, ADR90, 'by p72-7, § p72-7 below.)*', ')*'), CONSTS, ['s11'], 'adr amendment')
 })
 
 test('each hands-on step control (p67-2) fails with exactly its rule', () => {
