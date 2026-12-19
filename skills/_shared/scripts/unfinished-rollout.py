@@ -4913,7 +4913,8 @@ def broken_rows(rr, tasks_dir, now, warns):
     (parallel_unbuilt): a parallel rollout has no broken[] row."""
     load_sc()
     notes = list(rollout_notes(rr, tasks_dir, archive=False))
-    index = rr._walk_of(tasks_dir).index
+    walk = rr._walk_of(tasks_dir)
+    index = walk.index
     broken, unbuilt = [], []
     for s in serial_notes(rr, notes, tasks_dir, warns, set(), set()):
         queued = {r["slug"].casefold() for r in s.get("rows") or () if r.get("state") == "queued"}
@@ -4928,18 +4929,19 @@ def broken_rows(rr, tasks_dir, now, warns):
                 on = index.get(str(w["on"]).lower())
                 unbuilt.append({"rollout": s["slug"], "row": w["row"], "on": w["on"], "why": w["why"],
                                 "project": project_label(rr, on[1]) if on else "no project"})
-    return broken, unbuilt + parallel_unbuilt(rr, tasks_dir, notes)
+    return broken, unbuilt + parallel_unbuilt(rr, tasks_dir, notes, walk)
 
 
-def parallel_unbuilt(rr, tasks_dir, notes):
+def parallel_unbuilt(rr, tasks_dir, notes, walk):
     """`unbuilt[]`'s parallel rows (p72-5, ADR 0090 § p72-5): for each live parallel rollout note of `notes`
-    (rollout_notes' triples; status not done or dropped, shape not serial), each linked `queued` task's unmet
+    (rollout_notes' triples; status not done or dropped, shape not serial), read from `walk` (broken_rows' own, so a
+    writer's stops reading walks the Tasks dir no more often), each linked `queued` task's unmet
     dependency (rr._dep_entries, resolved through rr._fold_unit as rr._dep_status resolves it) whose unit's note is
     found, is neither landed, `dropped` nor a `merged` tombstone (a dependency that never lands), and names no live
     rollout (rr._live_rollout): nothing builds what it waits on. {rollout, row, on (the unit), why (_dep_status's
     text), project (the `on` note's project_label, else `no project`)}, in note then task then declared order. A wait
     the Stops pass names on a parallel task (leg.py wait-on) is one; so is any other such dependency, read only."""
-    walk, out = rr._walk_of(tasks_dir), []
+    out = []
     for path, note, _w in notes:
         if rr._status(note) in CLOSED or rr._shape(note) == "serial":
             continue
@@ -5010,7 +5012,7 @@ def parallel_extras(rr, tasks_dir, item, walk, warns=None):
     if entry is None or rr._shape(entry[1]) == "serial":
         return {}
     try:
-        return {"dependants": rr._parallel_dependants(entry[0], tasks_dir, item["task"],
+        return {"dependants": rr._parallel_dependants(entry[0], item["task"],
                                                       walk.by_rollout.get(entry[0].stem.lower(), []), walk.index)}
     except Exception as e:  # noqa: BLE001 — dependants that will not read refuse the defer, never guess it
         if warns is not None:

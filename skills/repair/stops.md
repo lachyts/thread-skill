@@ -176,7 +176,8 @@ spent or refused.
    `rerouted` is set (its home's `## Stops pass` already holds a `rerouted` entry, any key) reads `elsewhere` false,
    and `--begin --act rerouted` refuses it, unless its `last` is an `overturned` with `undoes: his` and his words there
    ask for the reroute (S5): his words, never the reading, take it once more. A refused reroute goes straight to rule
-   5, never `left`, its `--why` naming the place that did not take.
+   5, never `left`, its `--why` naming the place that did not take. So does a parallel `--begin` refused for leaving a
+   wait the pass named as all its rollout holds (rule 2).
 2. **It waits on other work.** A chain's `blocked` set-aside, or a parallel rollout's `blocked` task set aside at its
    run with no PR (p72-5): find the open task filed for that work, else name it: `leg.py wait-on --rollout <rollout>
    --task <t> --waits-on <f> --why '<why>'`, or, when nothing is filed, `leg.py wait-on --rollout <rollout> --task <t>
@@ -185,7 +186,11 @@ spent or refused.
    parallel rollout the task reads `status: open` with f in its `blocked-by:`, and its lead starts it once f lands;
    `wait-on` refuses a wait that would leave its rollout only waiting (nothing else of it on needs-you or able to run),
    since a parallel lead never comes back by itself when f lands: that refusal goes straight to rule 5, never `left`,
-   its pick `Leave it set aside: …` naming f. Its other refusals, a PR and Integration included, follow S5.
+   its pick `Leave it set aside: …` naming f. Its other refusals, a PR and Integration included, follow S5. The
+   rule is read again at each later parallel defer: once a wait is taken because another set-aside or gate keeps the
+   rollout on needs-you, `--begin` of rule 1 or 4 refuses to take that keeper out (`[[w]] waits on work the Stops pass
+   named, and this defer would leave [[R]] only waiting`), in this pass or a later one, and that stop goes straight to
+   rule 5 too.
 3. **A ruling of his already answers it.** Quote it verbatim, with where it is written: `~/.agents/knowledge/how-lachy-
    decides.md`, an ADR under `docs/adr/`, or the task's own `## Decisions`.
    - A gate: `sign-ruling --task <t> --ruling '<the ruling, verbatim>' --where '<file>' --why '<why it answers this
@@ -219,7 +224,8 @@ spent or refused.
    --home <home> --why '<why>'`, then `defer --tasks <t> --rollout <rollout>` from its `root` (in a parallel rollout
    `defer --closure --tasks <t> --rollout <rollout>`, which also drops its rows and retires it; a gate keeps its `##
    Gated inputs`), then `stops-record --finish --key <key> --home <home>`, which parks it (`parked-by: stops-pass`, a
-   held park the next orient reads with its reason). A refused `defer --closure` is recorded `left --refused` (S5). A
+   held park the next orient reads with its reason). A refused `defer --closure` is recorded `left --refused` (S5); a
+   parallel `--begin` refused for leaving a wait the pass named as all its rollout holds (rule 2) goes to rule 5. A
    `left-out` or `take-out` task: `stops-record --act parked --key <key> --home <home> --why '<why>'`. A row with any
    dependant goes to rule 5.
 5. **None of these.** `stops-record --act his --key <key> --home <home> --why '<why it is his>' --pick '<the agent's

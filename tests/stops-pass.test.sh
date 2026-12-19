@@ -26,14 +26,16 @@
 #       `elsewhere`, --begin --act rerouted is refused, rule 5 marks it his; his overturn of that mark lets it through.
 #   T16 (p72-5) the parallel defer: a parallel work-elsewhere set-aside carries its dependants (stops and its card),
 #       --begin rerouted prints its closure, defer --closure retires it (rows, File-sets lines, tree, PR) and --finish
-#       closes it, once; rule 4 parks an obsolete row and a gate the same way; a row with a dependant, or one whose
-#       dependants did not read, is refused.
+#       closes it, once, its did naming the retire block; rule 4 parks an obsolete row and a gate the same way; a row
+#       with a dependant, or one whose dependants did not read, is refused.
 #   T17 (p72-5) the parallel wait: refused when it would leave its rollout only waiting (rule 5 then), taken while
-#       another set-aside keeps it on needs-you (r-par's note untouched; next, stops' unbuilt[] and status read it);
-#       the residual halt; --withdraw, --title, and the refusals (a PR, review-blocked, Integration, not linked, a
+#       another set-aside keeps it on needs-you (r-par's note untouched; next, stops' unbuilt[] and status read it), and
+#       then that set-aside's park refused at --begin; the residual halt; --withdraw, refused under a lead's claim
+#       made before its save; --title, and one table of refusals (a PR, review-blocked, Integration, not linked, a
 #       chain's forms, a lead working).
-#   T18 (p72-5) defer --closure's refusals (a chain, an unnamed dependant, a running one, a merged PR), a plain defer
-#       on a parallel note, the probe (a snapshot from before p72-5), and the journal (a lead's concurrent line stands).
+#   T18 (p72-5) one table of defer --closure's refusals (a chain, an unnamed dependant, a running one, a merged PR), a
+#       plain defer on a parallel note, the probe (a snapshot from before p72-5), the journal (a lead's concurrent line
+#       stands), and a second defer of a task that joined again (its own Notes line).
 # Temp vaults only, each scenario its own vault and events dir; HOME, the lock dirs and the Run record are temp;
 # THREAD_MACHINE_TIMES='{}'; --now pinned on every verb and a stub gh passed as --gh-bin. Fast tier. bash 3.2-compatible.
 set -uo pipefail
@@ -126,6 +128,11 @@ snap() { (cd "$TMP" && find "$(basename "$V")" "$(basename "$THREAD_EVENTS_DIR")
 cleared() { C=$(python3 "$UR" cleared --since "${1:-2026-01-01T00:00:00Z}" ${2:+--until "$2"} 2>"$TMP/err"); }
 lines() { [ -f "$THREAD_EVENTS_DIR/cleared.jsonl" ] && wc -l < "$THREAD_EVENTS_DIR/cleared.jsonl" | tr -d ' ' || echo 0; }
 entry() { grep -c "^- [0-9T:+-]* $2 ($3 " "$T/$1.md"; }
+# refused <label>: one table of refusals on stdin, a row `<rc>|<what its stderr names>|<command>`: each command runs
+# (eval, stdin closed) against the snapshot $B, exits <rc>, names its words and writes nothing
+refused() { local label=$1 want words cmd; while IFS='|' read -r want words cmd; do eval "$cmd" </dev/null
+  ok "$rc|$(snap)" "$want|$B" "$label: $cmd is refused, nothing written"
+  has "$err" "$words" "$label: … naming $words"; done; }
 SA='Set aside by Leg 1 of [[chain]]:'
 STUCK='- 2026-12-01T02:00+00:00 Leg 1 closed: chain stuck: 5 set aside'
 
@@ -733,6 +740,8 @@ ok "$([ -e "$REPO/.claude/worktrees/t-stuck" ] && echo kept || echo removed)|$(g
   "removed|1" "T16: t-stuck's tree is removed and its PR closed with --delete-branch"
 cleared; ok "$(q "$C" '[(l["act"], l["thenTasks"]) for l in d["lines"]]')" "[('rerouted', ['t-stuck', 't-dep'])]" \
   "T16: Cleared for you holds one rerouted line, its thenTasks both"
+has "$(q "$C" 'd["lines"][0]["did"]')" "(not scheduled here); each task's tree removed and any open PR closed with its branch deleted, which the undo does not reopen; the place it needs: ~/repos/export" \
+  "T16: … its did names the retire block, which the undo does not reopen"
 stops; ok "$(s '[o["tasks"] for o in d["owed"]]')" "[['t-stuck', 't-dep']]" "T16: owed lists both"
 B=$(snap); R defer --closure --tasks t-stuck,t-dep --rollout "$T/r-par.md" --repo "$REPO" --gh-bin "$LGH" --now "$NOW"
 ok "$rc|$(snap)" "0|$B" "T16: a second defer --closure changes nothing"; has "$out" 't-stuck: in no rollout already [no-change]' "T16: … naming why"
@@ -826,6 +835,10 @@ ok "$(q "$out" '[(t["queueState"], t["waitingOn"]) for t in d["tasks"] if t["slu
 U17=$(python3 -c 'import json, sys
 print(next(d["undo"] for d in reversed([json.loads(l) for l in open(sys.argv[1]) if l.strip()]) if d.get("act") == "waits"))' "$THREAD_EVENTS_DIR/cleared.jsonl")
 has "$U17" "wait-on --rollout $T/r-par.md --task t-wait --withdraw" "T17: the waits undo is wait-on --withdraw on r-par"
+# the defer side of the rule: parking t-other, all that keeps t-wait's wait in his sight, is refused at --begin (rule 5)
+stops; B=$(snap); RN stops-record --begin --act parked --key "$(k t-other key)" --home t-other --why 'it is obsolete'
+ok "$rc|$(snap)" "1|$B" "T17: --begin parked on t-other, r-par's last item on needs-you beside t-wait's wait, is refused"
+has "$err" '[[t-wait]] waits on work the Stops pass named, and this defer would leave [[r-par]] only waiting' "T17: … naming the wait it would strand"
 # (c) the residual (Decided for you 6): t-other done, r-par halts with nothing set aside and leaves needs-you
 fm t-other status done
 R next --rollout "$T/r-par.md" --dry-run; ok "$(q "$out" '[d["halt"], d["setAside"]]')" "['stuck', []]" "T17: the residual halt reads stuck, 0 set aside"
@@ -835,6 +848,29 @@ FIX=$(shasum "$T/f-fix.md"); N0=$(lines); undo t-wait waits 'set it aside instea
 ok "$rc|$(( $(lines) - N0 ))|$(st t-wait 'd.get("status")')|$(grep -c '^ *- "\[\[f-fix\]\]"$' "$T/t-wait.md")|$(shasum "$T/f-fix.md")|$(entry t-wait his set-aside)" \
   "0|2|blocked|0|$FIX|1" "T17: --withdraw sets t-wait aside again, f-fix gone from blocked-by, his entry written"
 needs; ok "$(owner t-wait | command cut -c1-7)" "('his'," "T17: … needs-you reads it his"
+# --withdraw under a lead's claim: the lead claims t-wr (f-fix landed) between the withdraw's read and its save
+XFM='parallel_ceiling: 2' par r-wr t-wr t-wr-keep
+aside t-wr r-wr 'Wr' 'it needs the fix first'; aside t-wr-keep r-wr 'Keep' 'something odd'
+L r-wr wait-on --task t-wr --waits-on f-fix --why 'it needs the fix first'
+ok "$rc|$(python3 - "$LEG" "$T" "$V" "$NOW" "$GH" <<'PY' 2>&1
+import contextlib, importlib.util, io, sys
+leg_py, T, V, now, gh = sys.argv[1:6]
+spec = importlib.util.spec_from_file_location("leg17", leg_py); leg = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(leg)
+save = leg.save
+def lead_claims(ctx, note):
+    text = open(note.path).read()
+    open(note.path, "w").write(text.replace("\nstatus: open\n", "\nstatus: in_progress\n", 1))
+    return save(ctx, note)
+leg.save = lead_claims
+err = io.StringIO()
+with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+    rc = leg.main(["wait-on", "--rollout", f"{T}/r-wr.md", "--task", "t-wr", "--withdraw", "--why", "set it aside",
+                   "--tasks-dir", T, "--vault", V, "--now", now, "--session", "s9", "--gh-bin", gh])
+print(rc, "[[t-wr]] reads status in_progress now" in err.getvalue())
+PY
+)|$(st t-wr 'd.get("status")')|$(grep -c '^ *- "\[\[f-fix\]\]"$' "$T/t-wr.md")" "0|1 True|in_progress|1" \
+  "T17: a --withdraw whose task a lead claimed before its save is refused, the claim and the wait standing"
 # --title: the follow-up takes the rollout's projects
 XFM='parallel_ceiling: 2' par r-ti t-ti t-ti-keep; fm r-ti projects '["[[Other]]"]'
 aside t-ti r-ti 'Title' 'it needs an export first'; aside t-ti-keep r-ti 'Keep' 'something odd'
@@ -846,34 +882,34 @@ XFM='parallel_ceiling: 2' par r-ref x-pr x-rev x-int x-keep
 aside x-pr r-ref 'PR' 'it needs the fix first' 'pr: https://github.com/o/r/pull/9'
 note x-rev review-blocked r-ref 'Rev'; note x-int blocked r-ref 'Int'; diag x-int 'integration: the merge did not take' 2026-12-14T01:00+00:00
 aside x-keep r-ref 'Keep' 'something odd'
-B=$(snap)
-L r-ref wait-on --task x-pr --waits-on f-fix --why x; ok "$rc|$(snap)" "1|$B" "T17: a wait on a task with a PR is refused"; has "$err" 'its PR stands' "T17: … naming its PR"
-L r-ref wait-on --task x-rev --waits-on f-fix --why x; ok "$rc|$(snap)" "1|$B" "T17: … review-blocked is refused"; has "$err" 'it is review-blocked' "T17: … naming it"
-L r-ref wait-on --task x-int --waits-on f-fix --why x; ok "$rc|$(snap)" "1|$B" "T17: … at Integration is refused"; has "$err" 'it is at Integration' "T17: … naming it"
-L r-ref wait-on --task f-fix --waits-on t-wait --why x; ok "$rc|$(snap)" "1|$B" "T17: … a task not linked is refused"; has "$err" 'not a task linked to [[r-ref]]' "T17: … naming it"
-for f in --broken --not-taken; do L r-ref wait-on --task x-keep $f --why x
-  ok "$rc|$(snap)" "1|$B" "T17: … $f is refused"; has "$err" "--broken and --not-taken are a chain's forms" "T17: … a chain's form"; done
 XFM='parallel_ceiling: 2' par r-lw x-run x-lw; note x-run in_progress r-lw - 'owner: lead-r'; aside x-lw r-lw 'Lw' 'it needs the fix first'
-B=$(snap); L r-lw wait-on --task x-lw --waits-on f-fix --why x; ok "$rc|$(snap)" "1|$B" "T17: … a lead working holds it"
-has "$err" 'lead working' "T17: … naming the hold"
+B=$(snap)
+refused T17 <<'ROWS'
+1|its PR stands|L r-ref wait-on --task x-pr --waits-on f-fix --why x
+1|it is review-blocked|L r-ref wait-on --task x-rev --waits-on f-fix --why x
+1|it is at Integration|L r-ref wait-on --task x-int --waits-on f-fix --why x
+1|not a task linked to [[r-ref]]|L r-ref wait-on --task f-fix --waits-on t-wait --why x
+1|--broken and --not-taken are a chain's forms|L r-ref wait-on --task x-keep --broken --why x
+1|--broken and --not-taken are a chain's forms|L r-ref wait-on --task x-keep --not-taken --why x
+1|lead working|L r-lw wait-on --task x-lw --waits-on f-fix --why x
+ROWS
 echo "== T18 defer --closure's refusals, the probe and the journal (p72-5)"
 use v18
 LOG="- 2026-12-14T00:00+00:00 Leg 1 began: leg-1 session s0 in cc-demo from /f" chain c18 s-row
 note s-row blocked c18 'Serial row'; diag s-row 'Set aside by Leg 1 of [[c18]]: obsolete' 2026-12-14T01:00+00:00
-B=$(snap); R defer --closure --tasks s-row --rollout "$T/c18.md"; ok "$rc|$(snap)" "1|$B" "T18: defer --closure on a chain is refused, nothing written"
-has "$err" 'is a serial chain' "T18: … naming why"
 XFM='parallel_ceiling: 2' par r18 u-a u-b u-c; printf '\n## File-sets\n\n- u-a: a.py\n- u-b: b.py\n' >> "$T/r18.md"
 note u-a blocked r18 'A'; note u-b open r18 'B' 'depends-on: ["[[u-a]]"]'; note u-c open r18 'C'
-B=$(snap); R defer --closure --tasks u-a --rollout "$T/r18.md"; ok "$rc|$(snap)" "1|$B" "T18: … an unnamed dependant is refused"
-has "$err" '[[u-b]] depends on what --tasks names' "T18: … naming it"
 XFM='parallel_ceiling: 2' par r18b v-a v-b; note v-a blocked r18b 'A'; note v-b in_progress r18b 'B' 'depends-on: ["[[v-a]]"]' 'owner: lead-v'
-B=$(snap); R defer --closure --tasks v-a,v-b --rollout "$T/r18b.md"; ok "$rc|$(snap)" "3|$B" "T18: … a running dependant waits (exit 3)"
-has "$err" '[[v-b]] is running' "T18: … naming it"
 XFM='parallel_ceiling: 2' par r18c w-a; note w-a blocked r18c 'A' 'pr: https://github.com/o/r/pull/8'
 MGH="$TMP/gh18"; printf '#!/bin/sh\ncase "$1 $2" in "pr view") echo %s;; "repo view") echo main;; esac\nexit 0\n' \
   "'{\"state\":\"MERGED\",\"baseRefName\":\"main\",\"url\":\"https://github.com/o/r/pull/8\"}'" > "$MGH"; chmod +x "$MGH"
-B=$(snap); R defer --closure --tasks w-a --rollout "$T/r18c.md" --gh-bin "$MGH"; ok "$rc|$(snap)" "1|$B" "T18: … a merged PR is refused"
-has "$err" 'merged into main: run `resume`' "T18: … naming resume"
+B=$(snap)
+refused T18 <<'ROWS'
+1|is a serial chain|R defer --closure --tasks s-row --rollout "$T/c18.md"
+1|[[u-b]] depends on what --tasks names|R defer --closure --tasks u-a --rollout "$T/r18.md"
+3|[[v-b]] is running|R defer --closure --tasks v-a,v-b --rollout "$T/r18b.md"
+1|merged into main: run `resume`|R defer --closure --tasks w-a --rollout "$T/r18c.md" --gh-bin "$MGH"
+ROWS
 R defer --tasks u-a,u-b --rollout "$T/r18.md"
 ok "$rc|$(grep -cE '^([0-9]+\. \[\[u-(a|b)\]\]|- u-(a|b): )' "$T/r18.md")" "0|4" "T18: a plain defer on a parallel note leaves its rows"
 # the probe: a parallel note stamped with a snapshot from before p72-5 takes no rerouted; with the probe text it does
@@ -909,6 +945,11 @@ PY
 )" 0 "T18: defer --closure under a lead's concurrent write"
 ok "$(grep -cE '^- 2026-12-14T23:00\+00:00 lead: a line of its own$|^- 2026-12-15T00:00\+00:00 defer: \[\[j-a\]\] left the queue$' "$T/r18j.md")|$(grep -cE '^([0-9]+\. \[\[j-a\]\]|- j-a: )' "$T/r18j.md")|$(grep -cE '^([0-9]+\. \[\[j-b\]\]|- j-b: b\.py)$' "$T/r18j.md")" \
   "2|0|2" "T18: … the lead's line and the defer's both stand, j-a's rows dropped, j-b's kept"
+# j-a joins r18j again and is deferred again a day on: a row dropped is a new defer, so it gets a Notes line of its own
+python3 -c 'import sys; p = sys.argv[1]; t = open(p).read(); open(p, "w").write(t.replace("2. [[j-b]]\n", "2. [[j-b]]\n3. [[j-a]]\n", 1))' "$T/r18j.md"
+fm j-a rollout '"[[r18j]]"'; fm j-a status blocked
+R defer --closure --tasks j-a --rollout "$T/r18j.md" --now 2026-12-16T00:00:00Z
+ok "$rc|$(grep -c 'defer: \[\[j-a\]\] left the queue$' "$T/r18j.md")" "0|2" "T18: a task that joined again and is deferred again gets a second Notes line"
 
 echo "== the undo table over every closing line written"
 cat "$TMP"/*-events/cleared.jsonl > "$TMP/all.jsonl"

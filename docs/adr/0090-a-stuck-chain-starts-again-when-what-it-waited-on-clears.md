@@ -1007,7 +1007,12 @@ waiting, its precheck run before any write: besides t, no needs-you item on the 
 `hold` or `hand-over` (`PARALLEL_WAIT_KEEPS`, any owner), and no other unlanded task running, integrating, awaiting
 Integration or queued with every dependency met. That stop goes straight to rule 5, so it stays in his sight. While
 another such item stands the wait is taken: that item keeps the rollout on needs-you, and S6's join of a filed f puts f
-in the same rollout, which its lead then builds.
+in the same rollout, which its lead then builds. The rule has one copy, `_parallel_kept`, read the other way round too:
+a later parallel defer (rules 1 and 4) that would take out the last such item while a wait the pass named
+(`_parallel_named_waits`: queued, its latest `## Blocker diagnosis` run opening `Named by the Stops pass:`) stands on
+the rollout is refused at `--begin` (`_stops_refuse`, nothing written), and goes to rule 5 too. A wait is checked when
+it is written, so without this a pass that took the wait first, while that item kept the rollout listed, and then parked
+or rerouted the item would leave the rollout only waiting all the same.
 
 **d6. `unbuilt[]`.** `stops`' `unbuilt[]` also reads each live parallel note: each queued task's unmet dependency on a
 task in no live rollout is a row `{rollout, row, on, why, project}`, read-only and never counted. S6 takes only the
@@ -1019,14 +1024,19 @@ waits its own pass wrote (§ p72-4 d6).
    eight commands, both GUARD_EXEMPT lists and engine-snapshot.md's three writers stay as they are.
 2. The parallel defer runs the retire block: the pass now closes a parallel task's PR with `--delete-branch` and
    removes its tree, as the take-out and repair § 5 do. The `rerouted` and `parked` undos do not reopen it; GitHub
-   keeps the refs (ADR 0070).
+   keeps the refs (ADR 0070). Its Cleared for you line says so: `--begin` stamps a parallel `rerouted` or `parked`
+   `retired: true`, and its did names the tree removed and the PR closed with its branch, which the undo does not
+   reopen.
 3. A parallel wait takes only a `blocked` task set aside at its run with no PR: a PR, Integration, a gate, a plan or
    review block go to rule 5.
 4. A parallel rollout stamped before p72-5 takes rule 3 only for its defers (rules 1 and 4 go to rule 5) until it is
    rescheduled; rule 2 runs from the live root and takes it at once.
 5. `unbuilt[]` reads a parallel rollout's waits (d6).
-6. A wait that would leave its rollout only waiting is refused (d5). The residual: the rollout's other work finishes
-   before f lands, and the lead halts `nothing can start: 0 set aside` with nothing listing it.
+6. A wait that would leave its rollout only waiting is refused (d5). So is a later parallel defer of the pass that
+   would take out the last thing keeping such a wait listed (d5's `--begin` refusal: the pass waits on f for one task
+   while another set-aside keeps the rollout on needs-you, then parks or reroutes that set-aside). The residual: the
+   rollout's other work finishes, or he clears its last other item himself, before f lands, and the lead halts
+   `nothing can start: 0 set aside` with nothing listing it.
    [[thread-skill-followup-a-parallel-rollout-that-only-waits-is-listed-again]] closes it through `waiting`'s `leads`,
    which the Stage already opens (ADR 0085 d11).
 7. `stop_card` fills a parallel card's `dependants`, so orient's Defer takes them along. It is still a plain defer,

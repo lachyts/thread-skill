@@ -762,10 +762,10 @@ Subcommands:
               (_retire_reads, _retire_block: the tree removed, an OPEN PR closed `--delete-branch --comment "deferred
               out of [[R]] by the Stops pass with its closure: back to the backlog"`, the anchor dropped), then one
               save of the rollout note (Note.save's lock and journal) holding each root's `- <stamp> defer: [[t]] left
-              the queue[ with its closure: [[d]], …]` line (skipped when one ends so) and every member's `## Queue`
-              row and `## File-sets` line dropped (_drop_rollout_rows), then defer's own save of each member
-              (_defer_note). A failure mid-way is exit 1, and a re-run finishes it. --dry-run prints its lines and
-              writes nothing.
+              the queue[ with its closure: [[d]], …]` line (skipped when no row is left to drop and one ends so: a
+              re-run's) and every member's `## Queue` row and `## File-sets` line dropped (_drop_rollout_rows), then
+              defer's own save of each member (_defer_note). A failure mid-way is exit 1, and a re-run finishes it.
+              --dry-run prints its lines and writes nothing.
 
   descope     An automatic descope of a plan-blocked task (p14-4), the one verb the live lead (execute § 4.5 step
               1.2) and /thread:repair § 3d share: `--tasks <slug> --rollout <note> --part "<verbatim quote>"
@@ -1580,11 +1580,14 @@ Subcommands:
               engine's writer does (rerouted, with --place, then `defer` of its tasks: the stop and its dependants,
               refused when one has an `owner:`, and refused when the stop's `rerouted` is set, unless its `last` is
               his overturn of a `his` mark (p72-4: one reroute per task, more only on his word); parked on a chain's
-              row with no dependant, then `defer`; answered, past the quote fence,
-              then `record-answer --now <its now>` and `hand-back --answer`; handed-back, p72-1, a routed sign-in row
-              not spent, refused when a manual hand-over stands on its chain, then `hand-back --tasks <t> --now <its
-              now>`), and prints {rollout, tasks, fingerprint, question, now}, its now floored to the millisecond (the
-              Run record's precision, so the writer's line matches it as an instant). --finish runs _stops_finish, the one closer: the newest line for (K, H) a `began` whose
+              row with no dependant, then `defer`; on a parallel set-aside or gate (p72-5) rerouted and parked carry
+              `retired: true` (their did names the retire block), then `defer --closure`, and are refused when the
+              stop's dependants did not read, when its rollout's engine snapshot predates p72-5, and when the defer
+              would leave a wait the pass named as all its rollout holds (_parallel_kept); answered, past the quote
+              fence, then `record-answer --now <its now>` and `hand-back --answer`; handed-back, p72-1, a routed
+              sign-in row not spent, refused when a manual hand-over stands on its chain, then `hand-back --tasks <t>
+              --now <its now>`), and prints {rollout, tasks, fingerprint, question, now}, its now floored to the
+              millisecond (the Run record's precision, so the writer's line matches it as an instant). --finish runs _stops_finish, the one closer: the newest line for (K, H) a `began` whose
               act is done (_stops_post: rerouted, each task open in no live rollout; parked, the same or parked by the
               pass, a left-out or taken-out one parked with its entry; answered, an `answer-recorded` line for its task
               at its `answerAt` and the task no longer set aside; handed-back, the Run record's `handed-back` via=retry
@@ -14921,19 +14924,49 @@ def _downstream(slug, index, linked, holds=None):
     return {stem: units & members for stem, units in deps.items() if stem.lower() in members}
 
 
-def _parallel_dependants(rollout_path, tasks_dir, slug, linked=None, index=None):
+def _parallel_dependants(rollout_path, slug, linked, index):
     """A parallel rollout's task's dependants (p72-5, ADR 0090 § p72-5; leg.py's `dependants` is a chain's): the tasks
     linked to it whose `depends-on:` or `blocked-by:` reaches `slug`, transitive, through tombstones, never a Speed fix
     hold entry, a landed task or a tombstone (_downstream), as [{slug, state, owner}] in slug order: `state` the queue
-    state (_queue_state's words), `owner` the note's `owner:`, else None. `linked` and `index` are a walk the caller
-    already holds (unfinished-rollout.py's parallel_extras passes its walk's), else _scan reads them. Raises when a note
-    will not read."""
-    if linked is None or index is None:
-        linked, index = _scan(rollout_path, tasks_dir)
+    state (_queue_state's words), `owner` the note's `owner:`, else None. `linked` and `index` are the walk the caller
+    already holds (unfinished-rollout.py's parallel_extras passes its walk's). Raises when a note will not read."""
     by = {p.stem.lower(): n for p, n in linked}
     down = _downstream(slug, index, linked, _speed_holds(Note(rollout_path)))
     return [{"slug": s, "state": _queue_state(by[s.lower()])[0], "owner": _scalar(by[s.lower()].get("owner")) or None}
             for s in sorted(down, key=str.lower)]
+
+
+# The needs-you sources that keep a parallel rollout listed while one of its tasks waits (p72-5, ADR 0090 § p72-5 d5):
+# any of these on it, of any owner, on a task that stays, keeps it on needs-you, so a hand or a repair comes back to it.
+PARALLEL_WAIT_KEEPS = ("gate", "set-aside", "hold", "hand-over")
+
+
+def _parallel_kept(items, ro, linked, index, gone):
+    """Whether parallel rollout `ro` (its lowercased slug) stays on needs-you or able to run with the tasks `gone`
+    (lowercased slugs) out of the count (p72-5, ADR 0090 § p72-5 d5): a needs-you item of `items` on it, of a
+    PARALLEL_WAIT_KEEPS source and any owner, whose task is not in `gone`, or a task of `linked` (its linked notes) not
+    in `gone` that is running, integrating, awaiting Integration, or queued with every dependency met (_dep_status over
+    `index`). The one copy of the only-waiting rule: leg.py's wait_on_parallel refuses a wait when it is False with
+    `gone` the task that would wait, and _stops_refuse a parallel defer when it is False with `gone` the defer's tasks
+    while a wait the pass named stands there (_parallel_named_waits)."""
+    if any((i.get("rollout") or "").lower() == ro and i["source"] in PARALLEL_WAIT_KEEPS
+           and (i.get("task") or "").lower() not in gone for i in items):
+        return True
+    for p, n in linked:
+        if p.stem.lower() in gone:
+            continue
+        state = _queue_state(n)[0]
+        if state in ("running", "integrating", "awaiting-integration") or (
+                state == "queued" and all(_dep_status(d, index)[0] for d in _dep_entries(n))):
+            return True
+    return False
+
+
+def _parallel_named_waits(linked, gone):
+    """The tasks of `linked` not in `gone` (lowercased slugs) that hold a wait the Stops pass named (p72-5): queued, the
+    latest `## Blocker diagnosis` run opening NAMED_BY_PASS (leg.py wait-on's parallel form wrote it), in walk order."""
+    return [p.stem for p, n in linked if p.stem.lower() not in gone and _queue_state(n)[0] == "queued"
+            and n.latest_run_text(BLOCKED_SECTIONS["blocked"]).strip().startswith(NAMED_BY_PASS)]
 
 
 def _leaves_first(deps):
@@ -15410,13 +15443,16 @@ def _defer_closure(args) -> int:
                        lambda _why, msg: error(msg, tail="a re-run finishes it"))
     if rc is not None:
         return rc
-    # 6. The rollout note, one save (Note.save's lock and journal): each root's `## Notes` line, and every member's
-    # `## Queue` row and `## File-sets` line dropped.
+    # 6. The rollout note, one save (Note.save's lock and journal): every member's `## Queue` row and `## File-sets`
+    # line dropped, and each root's `## Notes` line. A re-run after that save finds no row to drop and the line already
+    # there, so it writes none; a task that joined again and is deferred again has a row to drop, so it gets its line.
+    before = rollout_note.render()
+    _drop_rollout_rows(rollout_note, order)
+    dropped = rollout_note.render() != before
     have = rollout_note.section_text(NOTES_SECTION).split("\n")
     for body in lines:
-        if not any(l.strip().endswith(body) for l in have):
+        if dropped or not any(l.strip().endswith(body) for l in have):
             rollout_note.append_line(NOTES_SECTION, f"- {_stamp(now)} {body}")
-    _drop_rollout_rows(rollout_note, order)
     try:
         rollout_note.save()
     except OSError as e:
@@ -21532,12 +21568,13 @@ STOPS_UNDO = {
 # What each act did, in words, filled only from named fields.
 STOPS_DID = {
     "rerouted": "deferred {tasks} out of [[{rollout}]]: each reads status open in no rollout, for /thread:schedule to "
-                "place again (not scheduled here){place}",
+                "place again (not scheduled here){retired}{place}",
     "waits": "[[{task}]] waits on {waits} as a dependency (blocked-by:), back to status open{filed}",
     "set-aside": "set [[{task}]] aside (status blocked): it waits on [[{on}]], which never lands",
     "signed": "signed [[{task}]]'s gate on his ruling at {where} ({route})",
     "answered": "recorded his ruling at {where} as [[{task}]]'s answer and handed it back",
-    "parked": "parked [[{task}]] (status: parked, parked-by: stops-pass): it stays in the backlog for a later orient",
+    "parked": "parked [[{task}]] (status: parked, parked-by: stops-pass): it stays in the backlog for a later "
+              "orient{retired}",
     "his": "marked the stop his, with a proposal",
     "handed-back": "handed [[{task}]] back to [[{rollout}]] after its sign-in stop, for a session signed in to it to "
                    "take",
@@ -21545,6 +21582,13 @@ STOPS_DID = {
     "checked": "checked [[{task}]]'s Felt check and recorded it passed (agent): {saw}",
     "left": "left the stop as it stands: nothing changed",
     "overturned": "undid the Stops pass's {undoes} on his word{marked}",
+}
+# p72-5: what a parallel rerouted or parked (`retired`: its `defer --closure` ran the retire block) also did, which its
+# undo does not put back (ADR 0090 § p72-5, Decided for you 2)
+STOPS_DID_RETIRED = {
+    "rerouted": "; each task's tree removed and any open PR closed with its branch deleted, which the undo does not "
+                "reopen",
+    "parked": "; its tree removed and any open PR closed with its branch deleted, which the undo does not reopen",
 }
 # p72-3: what the standing approval's read-key signing did (a `signed` line on route `read-key`, whatever the stage),
 # its tail the stage's route once every gate is signed, else STOPS_LEFT_READ_KEY: the task stays gate-pending
@@ -21673,6 +21717,7 @@ def _stops_did_undo(f, tasks_dir):
                  chain=q(os.path.abspath(os.path.expanduser(str(Path(tasks_dir) / f"{ro}.md")))),
                  undoes=f.get("undoes") or "?", saw=f.get("saw") or "?",
                  place=f"; the place it needs: {f['place']}" if f.get("place") else "",
+                 retired=STOPS_DID_RETIRED.get(act, "") if f.get("retired") else "",
                  filed=f"; filed [[{f['filed']}]]" if f.get("filed") else "",
                  marked=", and marked the stop it put back his" if f.get("markedKey") else "",
                  route={"integration": "back to the Integration queue, status review",
@@ -21836,6 +21881,12 @@ def _stops_held_line(stop):
     return f"held: {held}" + (f", paused for {pf}" if pf else "")
 
 
+def _stops_parallel(R, stop):
+    """Whether the stop's rollout reads, in the reading's walk, as a parallel note (any shape but serial)."""
+    entry = R.walk.index.get(str(stop["rollout"]).lower()) if stop.get("rollout") else None
+    return entry is not None and _shape(entry[1]) != "serial"
+
+
 def _stops_refuse(R, stop, act, form, key, home):
     """The helper's refusals of one stop (ADR 0090 § p71-4), before any write: _StopsRefused, or None."""
     if stop is None:
@@ -21894,6 +21945,16 @@ def _stops_refuse(R, stop, act, form, key, home):
         why = R.U.legacy_engine(_scalar(entry[1].get("engine_snapshot")) or None, R.U.PARALLEL_DEFER_PROBE, "p72-5")
         if why:
             raise _StopsRefused(f"[[{home}]]: {why}, whose `defer` takes no --closure: mark it his")
+        # p72-5 d5: a defer that takes out the last thing keeping a wait the pass named in his sight (_parallel_kept,
+        # the wait's own rule) would leave its rollout only waiting, which a parallel lead never wakes from
+        ro = entry[0].stem
+        linked = R.walk.by_rollout.get(ro.lower(), [])
+        gone = {str(stop.get("task") or home).lower()} | {str(d["slug"]).lower() for d in stop["dependants"]}
+        waits = _parallel_named_waits(linked, gone)
+        if waits and not _parallel_kept(R.items, ro.lower(), linked, R.walk.index, gone):
+            raise _StopsRefused(f"[[{home}]]: [[{waits[0]}]] waits on work the Stops pass named, and this defer would "
+                                f"leave [[{ro}]] only waiting (nothing else of it on needs-you or able to run), and a "
+                                "parallel lead never comes back by itself when that work lands: mark it his")
     if act == "parked":
         if form == "act" and source not in ("left-out", "take-out"):
             raise _StopsRefused(f"[[{home}]]: --act parked parks a left-out or taken-out task; a chain's row is parked "
@@ -22406,6 +22467,8 @@ def _stops_begin(args, tasks_dir, now, gh):
         if act == "rerouted":
             f.update({"then": "schedule", "thenTasks": [s["task"]] + [d["slug"] for d in deps],
                       "place": _stops_fold(args.place, 2000)})
+        if act in ("rerouted", "parked") and s["source"] in ("set-aside", "gate") and _stops_parallel(R, s):
+            f["retired"] = True   # p72-5: its defer is `defer --closure`, which runs the retire block (its did says so)
         if act == "answered":
             f.update({"ruling": _stops_fold(args.ruling, 2000), "where": _stops_fold(args.where, 2000),
                       "answerAt": now.isoformat()})

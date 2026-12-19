@@ -37,8 +37,8 @@
 //   s20 (p72-5) a parallel cell takes rules 1, 2 and 4: stops.md's rules 1 and 4 name `defer --closure`, rule 2 names
 //       a parallel rollout's set-aside and sends its only-waiting refusal straight to rule 5, the by-source table's
 //       parallel rows hold those cells; ADR 0090 holds § p72-5 and its dated amendments; unfinished-rollout.py's
-//       PARALLEL_DEFER_PROBE is the text of its own parallel_extras def, and reconcile-rollout.py's _stops_refuse
-//       reads it.
+//       PARALLEL_DEFER_PROBE is the text of its own parallel_extras def (T18 of tests/stops-pass.test.sh runs the
+//       probe's refusal).
 // No s4 or s6: the fence classes sign-ruling refuses and the Decided-for-you refusals are run, one refusal per class,
 // by tests/stops-pass.test.sh's T2. One pure check(files) returns the sorted failed rules: the real tree gives [], and each control mutates one string in
 // memory and must fail exactly its rule. Reads files only.
@@ -314,8 +314,9 @@ function check(F) {
   has('s20', p725, ['**d1. The parallel defer.**', '**d4. The parallel wait.**', '**d5. Only waits.**',
     '6. A wait that would leave its rollout only waiting is refused (d5).'])
   if (adr.split('*Amended 2026-12-20 (p72-5):*').length !== 3) out.add('s20')
-  if (!/^PARALLEL_DEFER_PROBE = "def parallel_extras\("/m.test(F.ur ?? '') || !/^def parallel_extras\(/m.test(F.ur ?? '') ||
-    !(body(F.rr, '_stops_refuse') ?? '').includes('R.U.PARALLEL_DEFER_PROBE')) out.add('s20')
+  if (!/^PARALLEL_DEFER_PROBE = "def parallel_extras\("/m.test(F.ur ?? '') || !/^def parallel_extras\(/m.test(F.ur ?? '')) {
+    out.add('s20')
+  }
 
   return [...out].sort()
 }
