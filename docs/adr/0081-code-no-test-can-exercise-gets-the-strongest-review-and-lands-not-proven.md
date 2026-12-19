@@ -75,7 +75,10 @@ should need before it merges, he picked: **a stronger review, then land flagged.
    he does not use daily: today Animately's (the app and animately.co). Such a project's note reads `public: true`
    (vault-grammar § Felt check's **Public.**), and reconcile writes the open line only on a task one of whose
    projects is so marked. An unmarked project's Unreachable task keeps its doubled master review (decision 2) but
-   lands with no check: he uses that work, and files a task when something is wrong.
+   lands with no check: he uses that work, and files a task when something is wrong. So "a fix stays a Carried fix
+   until his Felt check proves it" above now holds on public work only: an internal Unreachable carried fix opens no
+   check, so `prove` (`_prove_judge`) reads no Felt check on it and proves it by its `clears:` items, as ADR 0078
+   proves any fix.
 
 Considered: *hold the pull request for his own check* (offered, not picked: every device task and its dependants
 would wait on him); *no special rule* (offered, not picked: October's pattern continues); *a live smoke before
@@ -93,8 +96,10 @@ would take the Mac's screen while he works).
 - The felt check → one row per task on the needs-you list, written on the task note, never a gate, and never
   counted against the Hands-off rate (priorities: only real decisions reach him, at a sitting he chooses; the task
   had already landed; technical, review #10: a task note outlives its rollout).
-- Done → once live for a task that fixes nothing; a fix stays Carried until his Felt check proves it (technical,
-  review #13: ADR 0078's **Proven** is unchanged, and his check is the only evidence an unreachable surface has).
+- Done → once live for a task that fixes nothing; a fix of public work stays Carried until his Felt check proves it
+  (technical, review #13: ADR 0078's **Proven** is unchanged, and on public work his check is the only evidence an
+  unreachable surface has). A fix of internal work opens no check since p73-1 and is proven by its `clears:` items, as
+  ADR 0078 proves any fix.
 - Names → the master review, never "the final review" (technical, review #12: the engine's name).
 - Which work is public (p73-1) → a `public: true` key on the project note, read through the same project-note index as
   `Local:`, and a task is public work when any project in its `projects:` is marked (technical: one reader and one

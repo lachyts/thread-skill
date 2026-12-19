@@ -2238,17 +2238,18 @@ through time, from attention to merged PRs. Terms only — no implementation.
   Animately's, ADR 0081 as amended by p73-1); his own tools and internal
   projects land with none. It never holds a merge, is due once the work is
   on his machine (landed, and Live for a fix), and is never pushed. A task
-  that fixes nothing is done once live; a fix stays a
+  that fixes nothing is done once live; a fix of public work stays a
   **Carried fix** until his Felt check, the evidence that proves it, makes it
   **Proven** (ADR 0078, ADR 0081): an open or failed check holds the fix, and
-  only a later passed one moves it. A check that fails files a fix of the
-  landed task (`fixes:`), as an Escape is counted, marked an **Unreachable
-  surface** at filing (the same surface), so it takes a doubled review and,
-  on public work, a Felt check of its own. An open check on a task that is
-  no Carried fix is first the **Stops pass**'s (p72-1): an agent checks it
-  when a read-only `gh` or `git` read settles it, recorded `checked` with
-  what it saw, and any other is marked his. _Avoid_: sign-off (that is a
-  gate), QA.
+  only a later passed one moves it. A fix of internal work opens no check and
+  is proven by its `clears:` items, as ADR 0078 proves any fix. A check that
+  fails files a fix of the landed task (`fixes:`), as an Escape is counted,
+  marked an **Unreachable surface** at filing (the same surface), so it
+  takes a doubled review and, on public work, a Felt check of its own. An
+  open check on a task that is no Carried fix is first the **Stops pass**'s
+  (p72-1): an agent checks it when a read-only `gh` or `git` read settles
+  it, recorded `checked` with what it saw, and any other is marked his.
+  _Avoid_: sign-off (that is a gate), QA.
 
 ## Run record and tuning
 

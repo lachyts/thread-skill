@@ -262,7 +262,8 @@ its latest line open, the fix waits `felt check open: his Felt check is the evid
 `felt check failed <stamp>: [[<fix>]] filed; a later passed check proves it (felt-check on his word, /thread:repair 3h)`,
 whatever else moved, and a `--seen` line (`--on-his-word` included) does not clear it; passed, every item not yet moved
 is moved, its why `felt check passed <stamp>`. A note with no `clears:` item is proven at Live, as above, whatever its
-Felt check says.
+Felt check says. A fix whose section holds no line (internal work, which opens none since p73-1) is judged by its items
+alone, as above.
 
 **The three landing outcomes**, one verdict for every landing caller (`_land_outcome`: mark-done, resume,
 reconcile's read-only approval (no code, so never watched), `prove --land`, and reconcile-project's apply, whose dry

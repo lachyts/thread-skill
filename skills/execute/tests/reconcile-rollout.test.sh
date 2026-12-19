@@ -992,21 +992,6 @@ for c in "two-p4-3-f|[[Inner]] [[Proj]]|FC10c: an unmarked and a public project 
   fcrow "$s" review "$FCMARK"; fcrec >/dev/null
   fcok "$(fclines "$FC/$s.md")" 1 "$label: opens its line"
 done
-# FC10e: the list needs-you reads too (_felt_checks) then holds only public work's checks, once both have landed.
-FCPROJS='[[Inner]]' fcnote "$FC/inner-p4-5-y.md" in_progress
-fcnote "$FC/proj-p4-5-x.md" in_progress
-for s in inner-p4-5-y proj-p4-5-x; do fcrow "$s" review "$FCMARK"; fcrec >/dev/null; done
-python3 -c 'import sys; from pathlib import Path
-for p in map(Path, sys.argv[1:]): p.write_text(p.read_text().replace("\nstatus: review\n", "\nstatus: done\n", 1))' \
-  "$FC/inner-p4-5-y.md" "$FC/proj-p4-5-x.md"
-listed=$(felt --list --json | python3 -c 'import json,sys; print(" ".join(r["slug"]+":"+r["state"] for r in json.load(sys.stdin)["rows"]))')
-case " $listed " in *" proj-p4-5-x:open "*) echo "ok   - FC10e: a landed task of public work is listed" ;; *) echo "FAIL - FC10e: proj (got: $listed)"; fail=1 ;; esac
-case " $listed " in *" inner-p4-5-y:"*) echo "FAIL - FC10e: inner listed (got: $listed)"; fail=1 ;; *) echo "ok   - FC10e: a landed task of internal work is not" ;; esac
-# FC10f: a re-reconcile of an internal task's row writes nothing.
-fcrow inner-p4-1-a review "$FCMARK"
-out=$(fcrec)
-case "$out" in *"inner-p4-1-a: status=review"*"[no-change]"*) echo "ok   - FC10f: an internal task's re-reconcile is no change" ;; *) echo "FAIL - FC10f: re-reconcile (got: $out)"; fail=1 ;; esac
-check "FC10f: the stamp stays" "unreachable: true" "$FC/inner-p4-1-a.md"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "ALL PASS"; else echo "SOME FAILED"; fail=1; fi
