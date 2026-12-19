@@ -179,7 +179,7 @@ for req in json.loads(sys.argv[3]):
         rr = rr or load("rr", sys.argv[2])
         out.append(gi.unsigned_hold(req.get("pending", ""), req.get("approved", ""), req.get("left", ""), rr._norm_gate))
     elif op == "held":
-        out.append(gi.held_unit(req["sentence"], req["next"], lambda t: t in req["done"]))
+        out.append(gi.held_unit(req["sentence"], req["after"], lambda t: t in req["done"]))
     elif op == "units":
         out.append(gi.approving_units(req["answer"], req.get("question"), lambda t: t in req.get("done", [])))
     elif op == "spend_ahead":
@@ -2370,7 +2370,7 @@ test('p72-2 approving_units and held_unit: the settling forms and the held ones,
       ["Fix now, promise what's proven (Lachy, x).", 'Now: the FAQ line is corrected.']],
   ]
   const held = [
-    // [sentence, next, done, held]
+    // [sentence, the sentence after it, done, held]
     ['Publish animately.co live after moving the grey text', '', [], false],
     ['Publish it (the site has no staging)', '', [], false],
     ['Now: the FAQ is corrected (once [[p11]] is live).', 'Later, when it ships: more.', ['p11'], false],
@@ -2383,7 +2383,7 @@ test('p72-2 approving_units and held_unit: the settling forms and the held ones,
     ['Ship the grey text.', 'Only once the audit is done.', [], true],
   ]
   const got = py([...units.map(([answer, question, done]) => ({ op: 'units', answer, question, done })),
-    ...held.map(([sentence, next, done]) => ({ op: 'held', sentence, next, done }))])
+    ...held.map(([sentence, after, done]) => ({ op: 'held', sentence, after, done }))])
   units.forEach(([a, , , want], i) => assert.deepEqual(got[i], want, a))
   held.forEach(([s, n, , want], i) => assert.equal(got[units.length + i], want, `${s} | ${n}`))
 })
