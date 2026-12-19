@@ -20,7 +20,7 @@
 #       an undeclared row, the Launch-line form of the reason's token); none when it lands repair for a question, on
 #       a parallel rollout's sign-in set-aside, or on a set-aside that is no sign-in; Signed in on a left-out sign-in
 #       card probes each Launch item, alias and folder null; no other option claims; the unclosed card; a handed-back
-#       row marked his; the undeclared row's Why and Detail.
+#       row marked his.
 # One temp vault; HOME, the events dir, the seen file and the lock dirs temp; --now pinned. Fast tier. bash 3.2-compatible.
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
@@ -365,9 +365,6 @@ ok "$(c '[(x["stop"]["source"], x["stop"]["rollout"], [(o["label"], o["land"]) f
   "[('unclosed', 'ro-c', [('Leave it', 'none'), ('Needs a change', 'repair')], 'Unclosed')]" "O10: the unclosed card: Leave it, or Needs a change through repair"
 ok "$(c 'L("v-hb"), L("v-hb", "land")')" "(['As proposed', 'Leave it', 'Needs a change'], ['repair', 'none', 'repair'])" \
   "O10: a handed-back row marked his: As proposed through repair, Leave it, Needs a change, none claiming"
-ok "$(c 'K["v-und"]["rows"][0]["text"], [m["text"] for m in K["v-und"]["more"] if m["label"] == "Detail"]')" \
-  "('V und waits for you to sign in to Webflow: its Launch section does not name Webflow, so no session can be matched to it.', ['Its ## Launch declares no MCP line for claude_ai_webflow: add \"- **MCP:** required \`mcp__claude_ai_Webflow__*\`\", then hand it back.'])" \
-  "O10: the undeclared row's Why is its sentence, and More's Detail holds the Launch line"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "orient-stops: ALL PASS"; else echo "orient-stops: FAILED"; fi

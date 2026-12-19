@@ -18,7 +18,7 @@
 #       with no heading is named by its slug in words, a long heading cut on a word.
 #   W9  p72-1's routes (ADR 0090 § p72-1): a routed stop is the system's and carries its `route`, an unrouted one his
 #       and carries none, per route (sign-in, read-only, felt); a his mark on a routed stop wins and leaves its why; a
-#       stale one does not; each of the five new sign-in whys reads its sentence once.
+#       stale one does not; each of the five new sign-in whys reads its sentence once; the undeclared row's detail.
 # One temp vault, every stop on its own note, one needs-you read (and one more for W3's control); HOME, the lock dirs
 # and the Run record temp; --now pinned. Fast tier. bash 3.2-compatible (macOS).
 set -uo pipefail
@@ -308,6 +308,7 @@ note u-hand in_progress ro-u - 'handed_back: 2026-12-11T00:00+00:00'
 for s in u-a u-und u-hand u-untaken u-over u-mark u-stale; do diag $s "$PRE" 2026-12-10T01:00+00:00; done
 diag u-tried "$PRE2" 2026-12-12T01:00+00:00
 for s in u-a u-hand u-untaken u-tried u-over u-mark u-stale; do sec $s '## Launch' "$MCP"; done
+sec u-und '## Needs you' 'Which site?'
 mark u-hand 2026-12-11T00:00+00:00 handed-back set-aside "$PRE"
 mark u-untaken 2026-12-11T00:00+00:00 handed-back set-aside "$PRE"
 mark u-untaken 2026-12-12T00:00+00:00 taken-back set-aside "$PRE"
@@ -340,8 +341,8 @@ u-tried: U tried waits for you to sign in to Webflow: it was handed back and sto
 u-und: U und waits for you to sign in to Webflow: its Launch section does not name Webflow, so no session can be matched to it.
 u-untaken: U untaken waits for you to sign in to Webflow: it was handed back and no session took it." \
   "W9: each of the five new sign-in whys reads its sentence"
-ok "$(it u-und set-aside detail)" 'Its ## Launch declares no MCP line for webflow: add "- **MCP:** required `mcp__webflow__*`", then hand it back.' \
-  "W9: the undeclared row's detail names the Launch line to add"
+ok "$(it u-und set-aside detail)" 'Its ## Launch declares no MCP line for webflow: add "- **MCP:** required `mcp__webflow__*`", then hand it back.
+Which site?' "W9: the undeclared row's detail names the Launch line to add, its question on the next line"
 ok "$(n 'd["his"] + d["clearing"] == d["count"] == len(d["items"]), {tuple(i)[8:] for i in d["items"] if "route" in i}')" \
   "(True, {('owner', 'since', 'why', 'proposal', 'route')})" "W9: counts still add up, and a route is the last key of a routed item"
 

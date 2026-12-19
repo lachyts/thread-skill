@@ -162,6 +162,7 @@ skills/execute/scripts/reconcile-rollout.py HUB tests/reconcile-project.test.sh 
 skills/execute/scripts/reconcile-rollout.py HUB tests/unfinished-rollout.test.sh tests/vault-note-overlap.test.sh tests/verify-slot-wait.test.sh tests/verify-slot.test.sh tests/test-jobs.test.sh
 skills/execute/scripts/reconcile-rollout.py HUB tests/leg-cleared.test.sh tests/stops-pass.test.sh tests/contracts/stops-pass.test.mjs
 skills/execute/scripts/reconcile-rollout.py HUB tests/orient-stops.test.sh tests/contracts/orient-stops.test.mjs tests/leg-set-aside-hold.test.sh
+skills/execute/scripts/reconcile-rollout.py HUB tests/stops-routes.test.sh
 skills/execute/scripts/lead-integrate.py HUB skills/execute/tests/integration-inputs.test.sh skills/execute/tests/reconcile-rollout-auto-retry.test.sh
 skills/execute/scripts/lead-integrate.py HUB skills/execute/tests/reconcile-rollout-completion.test.sh skills/execute/tests/reconcile-rollout-descope.test.sh
 skills/execute/scripts/lead-integrate.py HUB skills/execute/tests/reconcile-rollout-flake.test.sh skills/execute/tests/reconcile-rollout-human-fix.test.sh
