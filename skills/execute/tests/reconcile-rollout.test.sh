@@ -838,11 +838,16 @@ want="5|ERROR: security_checks: $TMP/vt5-absent/security-check.py not found||sam
   || { echo "FAIL - verify-timeout: V12: expected [$want] got [$got]"; fail=1; }
 
 echo "== FC. (p52-2, ADR 0081 d2, d3) the Unreachable stamp, the Felt check line and the felt-check verb =="
-FC="$TMP/fc"; mkdir -p "$FC/Archive/Rollouts" "$FC/Archive/2026"
+# The tasks dir sits in a vault's shape (p73-1): reconcile reads the project notes at <vault>/Work/Projects, and
+# [[Proj]] is marked public, so FC1-FC9 hold the open line as before.
+FCV="$TMP/fcv"; FC="$FCV/Work/Tasks"; mkdir -p "$FC/Archive/Rollouts" "$FC/Archive/2026" "$FCV/Work/Projects/Archive"
+printf -- '---\ntags: project\npublic: true\n---\n\n# Proj\n' > "$FCV/Work/Projects/Proj.md"
 NOWFC=2026-11-18T09:00:00+11:00   # the suite runs at TZ=UTC, so _stamp writes this as 2026-11-17T22:00+00:00
-fcnote() {  # fcnote <path> <status> [frontmatter lines...]: a task note of project [[Proj]]
-  local p=$1 st=$2; shift 2
-  { printf -- '---\ntags:\n  - task\nstatus: %s\npriority: normal\nprojects:\n  - "[[Proj]]"\n' "$st"
+fcnote() {  # fcnote <path> <status> [frontmatter lines...]: a task note of project [[Proj]], or of the space-separated
+  # wikilinks FCPROJS names (FCPROJS= set empty writes no projects: key)
+  local p=$1 st=$2 projs="${FCPROJS-[[Proj]]}"; shift 2
+  { printf -- '---\ntags:\n  - task\nstatus: %s\npriority: normal\n' "$st"
+    [ -n "$projs" ] && { printf 'projects:\n'; printf '%s\n' "$projs" | tr ' ' '\n' | sed 's/^/  - "/; s/$/"/'; }
     for l in "$@"; do printf '%s\n' "$l"; done
     printf -- '---\n\n## Notes\n\nBody.\n'; } > "$p"
 }
@@ -962,6 +967,46 @@ before=$(fsha "$FC/proj-p3-3-n.md")
 felt --task proj-p3-3-n --passed "x" >/dev/null; rc=$?
 fcok "$rc|$(fsha "$FC/proj-p3-3-n.md")" "1|$before" "FC9: an unlanded note's --passed exits 1, unchanged"
 grep -q "not due: not landed" "$FC/err" && echo "ok   - FC9: says not landed" || { echo "FAIL - FC9: why (got: $(cat "$FC/err"))"; fail=1; }
+
+# FC10 (p73-1, ADR 0081 d3 as amended): reconcile opens the line only on public work, a task one of whose projects'
+# notes reads `public: true` (_project_public); the stamp, and so the doubled master review, stays on every project.
+printf -- '---\ntags: project\n---\n\n# Inner\n' > "$FCV/Work/Projects/Inner.md"
+printf -- '---\ntags: project\npublic: false\n---\n' > "$FCV/Work/Projects/Off.md"
+printf -- '# Bare\n\nNo frontmatter block.\n' > "$FCV/Work/Projects/Bare.md"
+printf -- '---\ntags: project\npublic: true\n---\n' > "$FCV/Work/Projects/Archive/Old.md"
+FCMARK='{"marked":true,"by":["plan"],"paths":[]}'
+for c in "inner-p4-1-a|[[Inner]]|FC10a: an unmarked project" "off-p4-2-b|[[Off]]|FC10b: a project reading public: false" \
+    "ghost-p4-2-c|[[Ghost]]|FC10b: a project with no note" "none-p4-2-d||FC10b: no projects: key" \
+    "bare-p4-2-e|[[Bare]]|FC10b: a project note with no frontmatter"; do
+  IFS='|' read -r s projs label <<< "$c"
+  FCPROJS="$projs" fcnote "$FC/$s.md" in_progress
+  fcrow "$s" review "$FCMARK"; fcrec >/dev/null; rc=$?
+  fcok "$rc" 0 "$label: the row lands"
+  check "$label: still stamped (the doubled review stays)" "unreachable: true" "$FC/$s.md"
+  refute "$label: opens no Felt check" "## Felt check" "$FC/$s.md"
+done
+for c in "two-p4-3-f|[[Inner]] [[Proj]]|FC10c: an unmarked and a public project (any project marked)" \
+    "old-p4-4-g|[[Old]]|FC10d: a public project note found only under Projects/Archive/"; do
+  IFS='|' read -r s projs label <<< "$c"
+  FCPROJS="$projs" fcnote "$FC/$s.md" in_progress
+  fcrow "$s" review "$FCMARK"; fcrec >/dev/null
+  fcok "$(fclines "$FC/$s.md")" 1 "$label: opens its line"
+done
+# FC10e: the list needs-you reads too (_felt_checks) then holds only public work's checks, once both have landed.
+FCPROJS='[[Inner]]' fcnote "$FC/inner-p4-5-y.md" in_progress
+fcnote "$FC/proj-p4-5-x.md" in_progress
+for s in inner-p4-5-y proj-p4-5-x; do fcrow "$s" review "$FCMARK"; fcrec >/dev/null; done
+python3 -c 'import sys; from pathlib import Path
+for p in map(Path, sys.argv[1:]): p.write_text(p.read_text().replace("\nstatus: review\n", "\nstatus: done\n", 1))' \
+  "$FC/inner-p4-5-y.md" "$FC/proj-p4-5-x.md"
+listed=$(felt --list --json | python3 -c 'import json,sys; print(" ".join(r["slug"]+":"+r["state"] for r in json.load(sys.stdin)["rows"]))')
+case " $listed " in *" proj-p4-5-x:open "*) echo "ok   - FC10e: a landed task of public work is listed" ;; *) echo "FAIL - FC10e: proj (got: $listed)"; fail=1 ;; esac
+case " $listed " in *" inner-p4-5-y:"*) echo "FAIL - FC10e: inner listed (got: $listed)"; fail=1 ;; *) echo "ok   - FC10e: a landed task of internal work is not" ;; esac
+# FC10f: a re-reconcile of an internal task's row writes nothing.
+fcrow inner-p4-1-a review "$FCMARK"
+out=$(fcrec)
+case "$out" in *"inner-p4-1-a: status=review"*"[no-change]"*) echo "ok   - FC10f: an internal task's re-reconcile is no change" ;; *) echo "FAIL - FC10f: re-reconcile (got: $out)"; fail=1 ;; esac
+check "FC10f: the stamp stays" "unreachable: true" "$FC/inner-p4-1-a.md"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "ALL PASS"; else echo "SOME FAILED"; fail=1; fi

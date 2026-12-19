@@ -1,4 +1,4 @@
-# 0081 — code no test can exercise gets the strongest review, and lands with a felt check open
+# 0081 — code no test can exercise gets the strongest review, and lands with a felt check open (on public work, amended by p73-1)
 
 Date: 2026-11-12
 Status: accepted, built (grilled with Lachy 2026-11-12, from the weekly Reflection's rule proposal `5e0d1301`
@@ -10,14 +10,15 @@ implementer's for a task with no plan, and the repo's `unreachable_paths` in `ro
 `unreachable` mark. Decisions 2 and 3 built by p52-2: reconcile stamps the mark on the note, `unreachable: true`, so
 every later call doubles its master review (`task.unreachable`); each doubled round runs a first reviewer, on Fable at
 `high` when the operator's file names Fable for the master review, and a second on the task's rung, and approves only
-when both do; reconcile writes one open `## Felt check` line at approval, which `reconcile-rollout.py felt-check`
-closes on his word and `unfinished-rollout.py needs-you` lists from the task note, Archive included. Its departures,
-each in the spirit of the decision: a first reviewer on Fable that dies reruns once on the task's rung, a fell-back
-call, standing in for the Login's room the engine cannot read; the first reviewer is its own role-call role
-(`first-reviewer`), so the master-review line stays the draw's; a check is due only once the work is on his machine
-(landed, and Live for a carried fix: rule (b)); and a check that is open or failed holds a fix with `clears:` items
-whatever else moved, `prove --seen --on-his-word` included, until a later passed check, with a try-again row once the
-fix it filed is due, dropped or gone, and his word through `felt-check` as the way out at any time (/thread:repair 3h).)*
+when both do; reconcile writes one open `## Felt check` line at approval (on public work only since p73-1: decision 3's
+amendment), which `reconcile-rollout.py felt-check` closes on his word and `unfinished-rollout.py needs-you` lists from
+the task note, Archive included. Its departures, each in the spirit of the decision: a first reviewer on Fable that
+dies reruns once on the task's rung, a fell-back call, standing in for the Login's room the engine cannot read; the
+first reviewer is its own role-call role (`first-reviewer`), so the master-review line stays the draw's; a check is due
+only once the work is on his machine (landed, and Live for a carried fix: rule (b)); and a check that is open or failed
+holds a fix with `clears:` items whatever else moved, `prove --seen --on-his-word` included, until a later passed check,
+with a try-again row once the fix it filed is due, dropped or gone, and his word through `felt-check` as the way out at
+any time (/thread:repair 3h).)*
 
 *(Amended 2026-11-12 by thread-skill-p46-8: findings 6, 9, 10, 12 and 13 of review round 45adf20/cdf93d are settled
 in the decisions and the Decided list, each marked "review #N".)*
@@ -31,6 +32,8 @@ included, runs on Opus, so both reviewers run on Opus for the rest of that call.
 `[role]` `master-review = "fable"`, or the master review's resolved Fable ceiling above 0: `rollouts.toml`'s
 `fable_ceiling_master_review` over the ladder's `[share]` seed (ADR 0079's p46-10 amendment), which reaches the engine as
 `args.ladder.share` through `ladder.py`'s engine view. A ceiling tuned to 0 puts the first reviewer on the task's rung.)*
+
+*(Amended 2026-12-19 by thread-skill-p73-1: decision 3's Felt check opens only on public work.)*
 
 ## Context
 
@@ -62,6 +65,17 @@ should need before it merges, he picked: **a stronger review, then land flagged.
    else, a failing reading or a check that needs a browser session, a key, or how something feels or looks, is
    marked his on that pass and stays on his list. A carried fix's Felt check stays his alone: it is the evidence
    that proves the fix.
+   *Amended 2026-12-19 (p73-1):* on the Stops Board of 15 Dec 2026, shown 34 open Felt checks across four projects,
+   Lachy said of the Chorus ones: "It's almost like it's this river where I'm dropping in changes and then seeing but
+   it's just too much work if I keep on intentionally seeing every single change that happens. I will just let you
+   know if things are wrong or not." And of the Live Visuals Lab ones: "Again for this one, like for basically all
+   projects, the felt test, we can just drop, except for Animately, where it's public and I'm not actually using it
+   very often. You should push me to it to have a look at it. [...] For things that are kind of internal I will test
+   them when I want to test them and see how they go." So a Felt check is opened only for work the public meets and
+   he does not use daily: today Animately's (the app and animately.co). Such a project's note reads `public: true`
+   (vault-grammar § Felt check's **Public.**), and reconcile writes the open line only on a task one of whose
+   projects is so marked. An unmarked project's Unreachable task keeps its doubled master review (decision 2) but
+   lands with no check: he uses that work, and files a task when something is wrong.
 
 Considered: *hold the pull request for his own check* (offered, not picked: every device task and its dependants
 would wait on him); *no special rule* (offered, not picked: October's pattern continues); *a live smoke before
@@ -82,3 +96,11 @@ would take the Mac's screen while he works).
 - Done → once live for a task that fixes nothing; a fix stays Carried until his Felt check proves it (technical,
   review #13: ADR 0078's **Proven** is unchanged, and his check is the only evidence an unreachable surface has).
 - Names → the master review, never "the final review" (technical, review #12: the engine's name).
+- Which work is public (p73-1) → a `public: true` key on the project note, read through the same project-note index as
+  `Local:`, and a task is public work when any project in its `projects:` is marked (technical: one reader and one
+  reading of the key; a task that lists a public project beside an internal one changes something the public
+  meets). The marked notes are Animately App, Website re-design, SEO and Compression Engine (the engine ships inside
+  the app), a vault write made when the fix goes live; GifLab and Pulse stay unmarked. The Animately area note stays
+  unmarked: a task on the bare area is business admin by the vault's 2026-11-04 rule, and marking it would spill onto
+  every GifLab and Pulse task that lists the area. The readers (`felt-check --list`, `needs-you`) are left whole: only
+  the writer is gated, so a carried fix's hold under `prove` and his `--overturn checked` reopen stay listed.

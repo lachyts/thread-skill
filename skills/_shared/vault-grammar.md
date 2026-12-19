@@ -326,14 +326,25 @@ reconcile-rollout.py would spend its budget.
 ## Felt check
 
 ADR 0081 d2 and d3 (p52-2): code no check in its rollout's verifier exercises (an **Unreachable surface**) takes a doubled
-master review and lands with a **Felt check** open, Lachy's own try at a sitting he chooses. CONTEXT.md's **Unreachable
-surface** and **Felt check** are the terms.
+master review and, on public work (a task one of whose projects' notes reads `public: true`, p73-1), lands with a **Felt
+check** open, Lachy's own try at a sitting he chooses. CONTEXT.md's **Unreachable surface** and **Felt check** are the
+terms.
 
 **`unreachable: true`** marks the task. `reconcile-rollout.py reconcile` stamps it from a task-mode row whose
 `unreachable` is `{marked: true, …}` (the engine's mark: the plan, its plan judge, the implementer, or the repo's
 `unreachable_paths`), after `arms:` or `rung:`; it is sticky and never removed, so a seeded revise, which never sees the
 plan its first call approved, is still doubled: `mark-started` prints `<slug>: unreachable true` on every fresh call, and
 the lead passes `task.unreachable: true`.
+
+**Public.** (p73-1, ADR 0081 d3 as amended) A Felt check is opened only for work the public meets and he does not use
+daily. `public: true` in the frontmatter of a project note under `Work/Projects/`, one the task's `projects:` names,
+marks that project's work public; a task is public work when any of its projects is so marked. `_project_public` reads
+it through the same project-note index as `Local:` (`_ProjectNotes`: the note's stem case-folded, `Archive/` included, a
+match outside it first). A project note that is unmarked, unreadable or absent, and a task with no `projects:`, read as
+not public: the task is still stamped and its master review still doubled, and it lands with no check. His ruling of 15
+Dec 2026 (ADR 0081 as amended): his own tools and internal projects he tries when he wants to, and files a task when
+something is wrong. The Animately area note is left unmarked: a task on the bare area is business admin, by the vault's
+area-only rule.
 
 **`fell_back: <stamp>`** (p46-3, ADR 0079 d7) records that a call of the task read an allowance refusal and ran Fable's
 dispatches on Opus. `reconcile-rollout.py reconcile` writes it from a task-mode row whose `allowance` is `{refused,
@@ -345,15 +356,17 @@ keeps it. `reconcile-rollout.py status` reads it, as an unlanded task's `fellBac
 decides (`_felt_state`):
 
 - `- <stamp> open: try [[<slug>]] by hand once it is live (an Unreachable surface: <what marked it>)`: written by
-  reconcile when a `review` row lands on a note that reads `unreachable: true`, only while the section holds no line, so
-  an Integration rejection, a revise and a re-approval keep one;
+  reconcile when a `review` row lands on a note that reads `unreachable: true` and one of its projects is marked public
+  (**Public.** above), only while the section holds no line, so an Integration rejection, a revise and a re-approval
+  keep one;
 - `- <stamp> passed: <his words> (Lachy)`: `felt-check --passed`; on a carried fix it also logs `- <stamp> felt check
   passed: <his words> (Lachy)` under `## Proof log`;
 - `- <stamp> failed: <his words> (Lachy) -> [[<fix>]]`: `felt-check --failed`, after it files the fix
   (`<project>-followup-felt-check`, then `-2`, `-3`…, priority high, `fixes: ["[[<slug>]]"]`, his words under `## Notes`):
   how an Escape is already counted. The fix is stamped `unreachable: true` at filing: it touches the same surface by
-  definition, so its master review is doubled and its approval writes its own open line, whatever its planner, its
-  implementer or the repo's `unreachable_paths` say. A failed check closed for good is re-checked through its fix.
+  definition, so its master review is doubled and its approval writes its own open line (its projects are copied, so a
+  public task's fix opens one, p73-1), whatever its planner, its implementer or the repo's `unreachable_paths` say. A
+  failed check closed for good is re-checked through its fix.
 - `- <stamp> passed: <what it saw> (agent)` (p72-1, ADR 0090 § p72-1): the Stops pass's `stops-record --act checked
   --saw '<what it saw>'`, only on an `open` check of a task that is not a carried fix, when a read-only `gh` or `git`
   read settles it. It closes the row as his `passed` line does; it never writes `## Proof log` and files no fix (a
@@ -681,8 +694,9 @@ own Leg signs it only when every change is settled on his record (p72-2; ADR 009
   entries back for their post-conditions (`_stops_has_entry`); `skills/_shared/scripts/backlog-orient.py` reads
   `parked-by: stops-pass` as a held park.
 
-- § Felt check's readers: `skills/execute/scripts/reconcile-rollout.py` (`reconcile`'s stamp and open line,
-  `mark-started`'s line, `felt-check`, `_felt_state`, `_felt_due`, `_felt_checks`, and `prove`'s hold in `_prove_judge`)
+- § Felt check's readers: `skills/execute/scripts/reconcile-rollout.py` (`reconcile`'s stamp and open line, its
+  `public:` read in `_project_public`, `mark-started`'s line, `felt-check`, `_felt_state`, `_felt_due`, `_felt_checks`,
+  and `prove`'s hold in `_prove_judge`)
   and `skills/_shared/scripts/unfinished-rollout.py` `needs-you` (`_felt_checks`, loaded).
 
 - `skills/_shared/scripts/reconcile-project.py`: `PHASE_N`, `LANDED`, `ACTIVE`, `phase_key` and
