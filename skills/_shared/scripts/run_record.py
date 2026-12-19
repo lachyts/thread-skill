@@ -539,7 +539,10 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      overturn marks his), stage? (run | integration | leg: where a signed gate's task went, leg a
                      Leg's own signature of a settled publish, p72-2), handedAt? (the
                      instant a pass hand-back's --begin stamps and hand-back --now takes, p72-1), reading? (a handed-back
-                     row's reading at --finish), route? (the stop's route: sign-in | precedent | read-only | felt), saw?
+                     row's reading at --finish), route? (the stop's route: sign-in | precedent | read-only | felt, or
+                     read-key: the standing approval's signing of a declared read key, p72-3), gatesLeft? (an int >= 1:
+                     a read-key signing's, how many of its task's gates it left pending, so its did says the task
+                     stays gate-pending), saw?
                      (a checked line's reading), precedent? (the task a precedent signature names), settled? (a
                      settled publish's changes, p72-2: 1 to CLEARED_SETTLED_MAX objects of exactly change, at most
                      CLEARED_CHANGE_MAX characters, task, section and date), oldValue? (its way back: each change's
@@ -2384,6 +2387,7 @@ KINDS = {
                  "handedAt": _short(CLEARED_SLUG_MAX), "reading": _short(CLEARED_SOURCE_MAX),
                  "route": _short(CLEARED_SOURCE_MAX), "saw": _short(CLEARED_TEXT_MAX),
                  "precedent": _short(CLEARED_SLUG_MAX),
+                 "gatesLeft": _int(1),   # p72-3: a read-key signing's gates left pending
                  # p72-2: a settled publish's changes, its way back, and the compact form's marker
                  "settled": _cleared_settled, "oldValue": _short(CLEARED_OLD_MAX), "compact": _true}),
     # p55-3 (ADR 0085 d8): reconcile-rollout.py `lead-error` and its reconcile; the cross-field rule in _check_fields.

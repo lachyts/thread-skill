@@ -332,4 +332,7 @@ f. **No overlap.** A read key is never also a metered key or a test credential.
 g. **A Leg signs only `[defaults]`.** A Leg resolves `[defaults]` only, so a serial note signs a `[defaults]` read key
    and asks a repo one.
 h. **The ask's why.** A credential gate whose text after the colon opens with `read` asks with the read-key reading's
-   why; any other keeps the class reading's, byte-identical.
+   why, but where another reading claims it: a gate naming a declared metered key asks with the metered-key reading's
+   why (or its rider's), one the class reading names keys in keeps the class why, a refused `rollouts.toml` asks a
+   gate the read keys could sign with its refusal, and a signing Cleared for you cannot record asks with that. Any
+   other keeps the class reading's, byte-identical.

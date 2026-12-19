@@ -1361,16 +1361,21 @@ Subcommands:
               (the read), no write, spend or other credential, and read_key_proof() finds the key in the declared
               file. It reads no limit: with nothing to price it signs whatever `spend_approval_usd` is, and gets no
               ledger, month line, Needs-you line or spend lock. Each gate it newly writes is one Cleared for you
-              pair (_stops_pair: route `read-key`, his ruling "Yes, never ask for read-only reads"), composed and
-              checked before anything is written for the slug (one that cannot be recorded asks instead), its
-              `began` before the note's save and its closing line after it; a `began` that will not write is exit
-              1 with the note unwritten, a closing line that will not write is exit 1 naming `stops-record
-              --finish`; a dry run writes none. A gate whose text after the colon opens with `read` and is left asks
-              with the read-key reading's why; any other keeps the class reading's. Its annotation is
-              gated_inputs.read_key_annotation()'s `(approved <date> under the standing approval: read key <NAME>
-              present in <file>, read-only, from <source>)`, and its line prints `<slug>: gate approved under the
-              standing approval: <gate> (read key <NAME> present in <file>, read-only, <source>)`. The approved and
-              pending bullets and the printed lines keep the gates' declared order. A spend gate is covered iff
+              pair (_stops_pair: route `read-key`, his ruling "Yes, never ask for read-only reads"; with other gates
+              left, its `gatesLeft` and a did saying they still wait), composed and checked before anything is
+              written for the slug (one that cannot be recorded asks instead), its `began` before the note's save
+              and its closing line after it; a `began` that will not write is exit 1 with the task note unwritten (a
+              spend gate's Needs-you line may be logged already: fails closed), a closing line that will not write is
+              exit 1 naming `stops-record --finish`; a dry run writes none. A gate whose text after the colon opens
+              with `read` and is left asks with the read-key reading's why, but where another reading claims it: a
+              declared metered key asks with the metered-key reading's why (or its rider's), a gate the class reading
+              names keys in keeps the class why, a refused file asks a gate the read keys could sign with its refusal,
+              and a signing Cleared for you cannot record asks with that. Any other keeps the class reading's. Its
+              annotation is gated_inputs.read_key_annotation()'s `(approved <date> under the standing approval: read
+              key <NAME> present in <file>, read-only, from <source>)`, and its line prints `<slug>: gate approved
+              under the standing approval: <gate> (read key <NAME> present in <file>, read-only, <source>)`. The
+              approved and pending bullets and the printed lines keep the gates' declared order. A spend gate is
+              covered iff
               the limit is > 0, its total exposure is at most the limit, and (p30-8, ADR 0034's 2026-10-27
               amendment: spend is never asked ahead) this calendar month's standing-approved spend with it stays
               within the same limit, the month line, inclusive. Each limit keeps its own month line (p48-2, ADR
@@ -21290,8 +21295,8 @@ STOPS_UNDO = {
                        "merges, or revert it after",
         "leg": "none: put back the old value ({old}) and publish again",
         # p72-3: the standing approval's signing of a declared read key's read-only read, whatever the stage
-        "read-key": "none: the read is made once [[{task}]] runs; to stop the next one, take its key out of read_keys "
-                    "at {where} on his words (rollout-settings.py declare)"},
+        "read-key": "none: the read is made once [[{task}]] runs; to stop the next one, take its key out of {where} on "
+                    "his words (rollout-settings.py declare)"},
     "answered": "none: an answer handed back is not taken back once its task runs; its work lands through its own plan "
                 "gate, review and PR; change the ruling at {where}, then set the task aside with /thread:repair "
                 "[[{rollout}]]",
@@ -21325,9 +21330,11 @@ STOPS_DID = {
     "left": "left the stop as it stands: nothing changed",
     "overturned": "undid the Stops pass's {undoes} on his word{marked}",
 }
-# p72-3: what the standing approval's read-key signing did (a `signed` line on route `read-key`, whatever the stage)
+# p72-3: what the standing approval's read-key signing did (a `signed` line on route `read-key`, whatever the stage),
+# its tail the stage's route once every gate is signed, else STOPS_LEFT_READ_KEY: the task stays gate-pending
 STOPS_DID_READ_KEY = ("signed [[{task}]]'s read-only read under the standing approval: a declared read key ({where}), "
-                      "{route}")
+                      "{tail}")
+STOPS_LEFT_READ_KEY = "its other gates still wait for sign-off ({left} left, status gate-pending)"
 READ_KEY_ROUTE = "read-key"                                    # a read-key signing's `route` on its Cleared for you line
 READ_KEY_RULING = "Yes, never ask for read-only reads"           # his words on the stops Board, 18 Dec 2026 (p72-3)
 
@@ -21459,7 +21466,11 @@ def _stops_did_undo(f, tasks_dir):
     read_key = act == "signed" and f.get("route") == READ_KEY_ROUTE   # p72-3: its own leaf, whatever the stage
     if isinstance(undo, dict):
         undo = undo[READ_KEY_ROUTE if read_key else f.get("stage") if f.get("stage") in ("integration", "leg") else "run"]
-    did = (STOPS_DID_READ_KEY if read_key else STOPS_DID[act]).format(**names)
+    if read_key:   # p72-3: a signing that left other gates pending moved the task nowhere (its gatesLeft)
+        tail = STOPS_LEFT_READ_KEY.format(left=f["gatesLeft"]) if f.get("gatesLeft") else names["route"]
+        did = STOPS_DID_READ_KEY.format(tail=tail, **names)
+    else:
+        did = STOPS_DID[act].format(**names)
     if act == "signed" and f.get("settled"):
         did = _settled_did(did, f)
     return did, undo.format(**names)
@@ -22606,7 +22617,9 @@ def _sign_publish(args, tasks_dir, now, gh):
 
 def _sign_unsign(args, tasks_dir, now, gh):
     """sign-ruling --unsign: his undo of the pass's signature on a task (the undo table's `signed`, stage run). The
-    repeat path, then four checks in order: (1) the signature, (2) the route, (3) the held reading, (4) the key. Then
+    repeat path (over the task's `signed` lines but a Leg's, stage leg, and the standing approval's, route read-key,
+    p72-3: neither is the pass's to undo), then four checks in order: (1) the signature, (2) the route, (3) the held
+    reading, (4) the key. Then
     the pass's lines go back from `## Approved gates` to `## Gate pending`, `status: gate-pending`, `gates_signed:`
     removed (`owner:` as it reads), one `## Notes` line, and per gate an `overturned` entry and a `his` entry, one
     stamp, in one save."""
@@ -22619,6 +22632,8 @@ def _sign_unsign(args, tasks_dir, now, gh):
     for d in lines:
         if d.get("act") == "signed" and str(d.get("home") or "").casefold() == slug.casefold() and \
                 d.get("key") not in keys:
+            if d.get("route") == READ_KEY_ROUTE:   # p72-3: the standing approval's, never the pass's (undo `none:`)
+                continue
             if d.get("stage") == "leg":   # p72-2: a Leg's signed publish has no undo verb (its undo is `none:`)
                 legs[d["key"]] = d
             else:
@@ -23152,7 +23167,8 @@ def _approve_standing(args) -> int:
                     # line or spend lock), its Cleared for you pair written around the note's save. Under a refused
                     # file such a gate asks with the file's error and its slug exits 1. A gate whose text after the
                     # colon opens with `read` asks with the read-key reading's why (after the settings when they were
-                    # read), any other with the class reading's, as before.
+                    # read), but a declared metered key's asks with its own reading's or rider's why and one the class
+                    # reading names keys in with the class why; any other with the class reading's, as before.
                     pre = gi.credential_reading(g, None)
                     mpre = gi.metered_reading(g, None)
                     rpre = gi.read_key_reading(g, None)
@@ -23290,7 +23306,8 @@ def _approve_standing(args) -> int:
                                                                 ride["gates"]), detail))
             # p72-3: each read-key gate newly written to `## Approved gates` by this call is recorded in Cleared for you, its
             # pair composed and checked before anything is written for the slug (the Needs-you log included); one that
-            # cannot be recorded asks instead, and the slug's other gates go on. A dry run writes no pair.
+            # cannot be recorded asks instead, and the slug's other gates go on. A dry run writes no pair. While any
+            # gate is left the task stays gate-pending, so each act carries gatesLeft and its did says so.
             read_acts = []
             if read_signed and not args.dry_run:
                 stage_before = _gate_stage(note)   # read before signing, as sign-ruling reads it
@@ -23303,6 +23320,8 @@ def _approve_standing(args) -> int:
                     fresh.add(norm)
                     act = _read_key_act(g, names, slug, note, rollout_note, rollout_path.stem, stage_before,
                                         ctx["read_source"])
+                    if left:
+                        act["gatesLeft"] = len(left)
                     try:
                         _stops_compose([act], now, tasks_dir)
                     except Exception as e:  # noqa: BLE001 — _StopsRefused, or a writer that will not load
@@ -23311,6 +23330,9 @@ def _approve_standing(args) -> int:
                         covered = [c for c in covered if _norm_gate(c[1]) != norm]
                         continue
                     read_acts.append(act)
+                for act in read_acts:   # a gate that could not be recorded is left too (_stops_pair checks again)
+                    if left:
+                        act["gatesLeft"] = len(left)
             covered.sort(key=lambda c: c[0])   # the gates' declared order, whatever order they were judged in
             left.sort(key=lambda c: c[0])
             if logged:
@@ -23352,8 +23374,10 @@ def _approve_standing(args) -> int:
                     try:
                         _stops_pair(read_acts, now, tasks_dir, write=save)
                     except _StopsRefused as e:
-                        if not saved:   # a began that will not write: the note stays unwritten
-                            errors.append(f"{slug}: {e}; nothing written")
+                        # a began that will not write: the task note stays unwritten (a spend gate's Needs-you line
+                        # may already be logged above, which over-counts: fails closed)
+                        if not saved:
+                            errors.append(f"{slug}: {e}; the task note unwritten")
                             continue
                         pair_err = f"{slug}: {e}"
                 else:

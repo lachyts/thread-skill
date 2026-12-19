@@ -10,7 +10,7 @@
 #       t0; a gone engine snapshot.
 #   R2  routes precedent and read-only: what routes, what does not (each fence, the fourteen second acts, a gate stopped
 #       at Integration, p72-2's Leg and lead lines, which are no signature of his), sign-ruling --precedent and the
-#       read-only --ruling, their refusals and --unsign.
+#       read-only --ruling, their refusals and --unsign, whose repeat skips the standing approval's read-key signing.
 #   R3  route felt: an open check on a plain task is the system's, never held; checked and its undo; a carried fix's
 #       is his; a check of feel is marked his on its first pass, no fix filed.
 #   R4  an unclosed chain: his, per why (all four); never listed; none while quiet, open, paused or listed.
@@ -397,10 +397,14 @@ ok "$(rt pr)|$(rt ro)|$(rt sen)|$(rt int)" "system|precedent|system|read-only|sy
 NR="ann std upk stp lgp ldr spd und pub cu lp two tok mix w85 wr upd nom env spw$AROWS"
 ok "$(for r in $NR; do v=$(rt $r); printf '%s ' "${v#*|}"; done)" "$(for r in $NR; do printf 'None '; done)" \
   "R2: none carries a route (each is the owner rule's as before): no annotation, a standing, Upkeep, Stops-pass, Leg's settled-publish or lead's mark, a spend, two Upkeep fence words, a cannot_undo class, a live publish, one of two without a precedent, one token off, two routes, p8-5's write gate, write or update appended, no 'already on this Mac', two keys, a spend word, and each of the fourteen second acts"
+# p72-3: the standing approval's read-key signing of another gate on [[pr]], written first (no undo verb: `none:`)
+printf '%s\n' '{"v": 1, "ts": "2026-12-14T12:00:00Z", "host": "h", "rollout": null, "task": null, "kind": "cleared", "act": "signed", "source": "gate", "key": "0123456789ab", "home": "pr", "why": "a read-only read with a declared read key", "did": "d", "undo": "none: u", "route": "read-key", "stage": "run"}' >> "$THREAD_EVENTS_DIR/cleared.jsonl"
 RN sign-ruling --task pr --precedent p0 --why 'he signed these words on p0'; ok "$rc" 0 "R2: sign-ruling --precedent signs it"
 ok "$(grep -c 'signed by the Stops pass on his ruling)$' "$T/pr.md")|$(tail -1 "$THREAD_EVENTS_DIR/cleared.jsonl" | q "$(cat)" 'd["act"], d["precedent"], d["where"].endswith("p0.md")')" \
   "1|('signed', 'p0', True)" "R2: … with the pass's mark, the ledger naming the precedent and its note"
 RN sign-ruling --task pr --unsign --why 'he keeps it'; ok "$rc|$(st pr 'd.get("status")')" "0|gate-pending" "R2: --unsign puts it back"
+RN sign-ruling --task pr --unsign --why 'he keeps it'; ok "$rc|$out" "0|pr: unsigned [no-change]" \
+  "R2: … a repeat is [no-change]: the standing approval's read-key signing on it is no signature of the pass's (p72-3)"
 B=$(snap); RN sign-ruling --task ro --precedent p0 --why w; ok "$rc|$(snap)" "1|$B" "R2: --precedent with no such line is refused"
 for r in ann std upk lgp ldr spd und pub cu lp; do
   B=$(snap); RN sign-ruling --task $r --precedent p0 --why w; ok "$rc|$(snap)" "1|$B" "R2: --precedent on [[$r]] is refused, nothing written"

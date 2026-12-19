@@ -87,7 +87,8 @@
 #          began never signed stands and is refused; a second act, no read keys and a key missing from its file ask
 #          with their whys, another credential keeps the class why; a serial note signs a [defaults] key; a dry run
 #          writes nothing; a refused file asks with the refusal and exits 1; an unwritable Cleared for you exits 1
-#          with the note untouched. No value from the file is ever printed or written.
+#          with the note untouched; a signing that leaves another gate pending keeps the task gate-pending, and its
+#          did says so. No value from the file is ever printed or written.
 #   G1-G4  gate-pricer (ADR 0038): the gated_inputs.py path while the standing approval is on, "" with its why while it
 #          is off (built-in 0, or a task stamp of 0), and exit 1 with an ERROR line and no stdout on a bad stamp or a
 #          refused rollouts.toml. It writes nothing.
@@ -1879,7 +1880,18 @@ before=$(cat "$D/a.md"); : > "$TMP/s17/events-file"
 out=$(THREAD_EVENTS_DIR="$TMP/s17/events-file" HOME="$HRK" python3 "$SCRIPT" approve-gates --standing --tasks a --rollout "$D/ro.md" \
   --tasks-dir "$D" --date "$DATE" --now "$NOW" 2>&1); rc=$?
 ok "$rc|$(cat "$D/a.md")" "1|$before" "S17i: exit 1, the note untouched (still gate-pending)"
-has "$out" "ERROR: a: Cleared for you could not be written; nothing written" "S17i: … the ERROR says Cleared for you could not be written"
+has "$out" "ERROR: a: Cleared for you could not be written; the task note unwritten" "S17i: … the ERROR says Cleared for you could not be written"
+
+# S17j: a partial signing: an irreversible gate left pending keeps the task gate-pending, and the did says so, no move
+scen s17j; mkro 'projects: ["[[Demo]]"]'; mkt a gate-pending; IRR17='irreversible: drop the production analytics table'
+gate a "$RK17" "$IRR17"
+N0=$(clines)
+HH="$HRK" sa a
+ok "$rc|$(fm a status)|$(section a '## Gated inputs (awaiting sign-off)')|$(( $(clines) - N0 ))" "3|status: gate-pending|- $IRR17|2" \
+  "S17j: exit 3, still gate-pending with the irreversible gate pending, one Cleared for you pair"
+ok "$(tail -1 "$CLR" | python3 -c 'import json, sys; d = json.load(sys.stdin); print(d["gatesLeft"], d["did"], d["undo"], sep="|")')" \
+  "1|signed [[a]]'s read-only read under the standing approval: a declared read key (~/.config/thread/rollouts.toml read_keys (file:defaults)), its other gates still wait for sign-off (1 left, status gate-pending)|none: the read is made once [[a]] runs; to stop the next one, take its key out of ~/.config/thread/rollouts.toml read_keys (file:defaults) on his words (rollout-settings.py declare)" \
+  "S17j: the did names the gate left and the status kept, never a move; the undo names the declaration once"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "reconcile-rollout-standing: ALL PASS"; else echo "reconcile-rollout-standing: SOME FAILED"; fi
