@@ -256,13 +256,16 @@ and Drift and the slots for each swept project.
 - **Decisions waiting**: an open task tagged `decisions` (the weekly Reflection's decision task,
   ADR 0037 d5) is Lachy's, decided at Chorus's Thursday Reflection Routine through `/thread:reflect --decide`.
 - **His stops** (p71-5, ADR 0090 § p71-5), for a project target only: run
-  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards --project "<name>" [--project "<swept sub-project>"]… [--left-to-repair <rollout>]… [--left-to-round <task>]…`
+  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards --project "<name>" [--project "<swept sub-project>"]… [--left-to-repair <rollout>]… [--left-to-round <task>]… [--board-ruling '<line>']…`
   once, § 1's name first (its seen stamp opens the window), then one `--project` per swept sub-project. Each line of
   this session's prompt that opens `orient-all is starting /thread:repair [[<rollout>]] beside this session` adds one
   `--left-to-repair <rollout>`, and a line that opens `orient-all's own round asks the sign-offs of` adds one
   `--left-to-round <task>` per `[[<task>]]` it names: those stops are another session's this pass, and a sign-off the
-  round did not ask is still put here. It is read-only, the needs-you list's one reading; keep its JSON for § 3's
-  **Cleared for you** and § 3.7, and its `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) for
+  round did not ask is still put here. On a default run only, never Look only, Steer only or a dry run, each line of
+  this session's prompt that opens `The needs-you board took his ruling on` adds one
+  `--board-ruling '<that line, whole>'` (a `'` in it written `'\''`): his ruling there is his answer, landed at § 3.7
+  (`ruled[]`). It is read-only, the needs-you list's one reading; keep its JSON for § 3's **Cleared for you** and
+  § 3.7, and its `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) for
   § 6's **Freed by his Done**. A non-zero exit is one `stop-cards:` line in § 3, with no cards. An area or scoped
   target runs none, nor does `--backlog`.
 
@@ -422,6 +425,20 @@ Hand it back on a stop that left a question) takes one plain-text follow-up for 
 clearly name an option count as that option. A stopped or unanswered call (a Board he does not send, or *Later*) lands
 nothing and writes no stamp. A card he skips lands its `skip`.
 
+**His rulings from the needs-you board** (p72-7, ADR 0090 § p72-7). Each `ruled[]` row is a ruling he gave on Chorus's
+needs-you board, which § 2 passed from this session's prompt. A ruling is taken only when its option lands
+`reshuffle`, `steer` or `step-done`: a sign-off, a defer, a hand-back, a Felt check, a restore or dismiss and a repair
+are his acts on the card itself (ADR 0008). A `taken` row lands by its `land` in place of putting its card, through
+**Landing his answers** as if he had picked its `option` on its `card`: his `words` are that option's words, a `skip`
+row is his skip, and `step-done` reads the row's `card` Detail and `stop.dependants`. A taken `Signed in` rides § 6's
+steer, whose schedule S3.7 is its check. A `put` row's card is put as any other card, and the report names it: "you
+ruled <option> on the needs-you board; <why>, so it is put to you again". A `gone` or `unread` row lands nothing, and
+the report names it with its why. The `taken` rows land with the other answers, once the Board is sent or the last
+call answered; when no stop card is left to put, they land at once, and the seen stamp follows them. A stopped or
+unanswered call lands none of them and withholds the stamp. On Look only, Steer only and a dry run, § 2 passes no
+`--board-ruling`, so the report names each such prompt line as not landed, and its card is put at the next default
+orient.
+
 **A claimed act is checked** (p72-1, ADR 0090 § p72-1). An option that carries `claims: "sign-in"` says he signed in,
 which no writer here sees. Its `probe` lists what to check, `[{server, namespace, alias, folder}]`, `alias` and
 `folder` the chain row's Launch cell.
@@ -482,8 +499,8 @@ none, straight away; with cards, once his answers land. Run
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project "<name>" --at <the read's until>`,
 § 1's name and `stop-cards`' `until`, so the next default orient's **Cleared for you** opens there. Only a stopped or
 unanswered call withholds it (and a failed `stop-cards`, which has no `until`). The report names what landed, what
-held, what went to repair or the reshuffle, and each `leftOut[]` group in one line (left to the repair beside this
-session, or to orient-all's round).
+held, what went to repair or the reshuffle, each `ruled[]` row (landed, put again, gone or unread), and each `leftOut[]`
+group in one line (left to the repair beside this session, or to orient-all's round).
 
 ### 4. Reshuffle by default
 

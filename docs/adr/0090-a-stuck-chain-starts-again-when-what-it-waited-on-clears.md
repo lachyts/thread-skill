@@ -567,6 +567,7 @@ rollout's engine root (`engine-snapshot.py resolve`, ADR 0043), `felt-check` and
 their items name them, and a `repair` on his words through `/thread:repair`, only on a live rollout's gate, set-aside,
 hold, hand-over or hold cycle, which repair § 3 can take. A take-out or left-out ruling goes to the reshuffle (§ 5,
 reshuffle R1's **His stop rulings**) or the steer (§ 6), never to a repair; any other words are reported.
+*(Amended 2026-12-20 by p72-7, § p72-7 below.)*
 
 **d5. orient-all reads the same list.** § 2 runs `needs-you` once into the pass's directory, and `rounds` and `plan`
 take it as `--needs-you`: a rollout's pending sign-offs are the list's gate items, his and the system's, in place of the
@@ -1043,3 +1044,65 @@ waits its own pass wrote (§ p72-4 d6).
    which leaves their rows, File-sets lines, PR and tree;
    [[thread-skill-followup-orient-defers-a-parallel-stop-with-its-closure]] moves orient § 3.7's land to `defer
    --closure`, behind the probe.
+
+## p72-7: an orient takes a needs-you ruling from its prompt
+
+Date: 2026-12-20. Task: [[thread-skill-p72-7-orient-takes-a-needs-you-ruling-from-its-prompt]].
+
+Chorus's needs-you board (Chorus `skills/needs-you-board/SKILL.md` § 3) puts every stop card of his on one Board. A
+card whose answer lands `reshuffle`, `steer` or `step-done` is only an orient's to land, so the board starts
+`/thread:orient [[<project>]]` with one line per such ruling under the orient line, each opening
+`The needs-you board took his ruling on [[<task>]]`. Until now orient § 2 ran `stop-cards` and § 3.7 put the same card
+again: the line was context only, he was asked a second time, and a skip there landed the card's own `skip`, never the
+answer he gave on the board.
+
+**Decision.** An orient reads each such line from its prompt, the way it reads REPAIR_BESIDE's and ROUND_CLAUSE's
+lines (§ p71-5 d6): § 2 passes it to `stop-cards` as `--board-ruling`, which matches it to the card printed for that
+task, and § 3.7 lands the named option in place of putting the card
+(orient § 3.7's **His rulings from the needs-you board**).
+
+**d1. The line and its constant.** The line opens `BOARD_RULING`, named in `estate-dispatch.py` beside ROUND_CLAUSE so
+Chorus's skill quotes one copy, and copied into `unfinished-rollout.py`, which loads no estate script (the NOTE_INVITE
+precedent); tests/contracts/orient-stops.test.mjs s11 pins the two equal. Its form is
+`BOARD_RULING [[<task>]][ in [[<rollout>]]][ (asked <askKey>)]: <option>[; his words: <words>].`, `<option>` the label
+he picked, or a skipped card's `skip` followed by ` (his skip)`. `stop-cards [--board-ruling <line>]…` (repeatable)
+takes one line each, and prints one `ruled[]` row per line, in order, `[]` without the flag. The command is still
+read-only.
+
+**d2. The match and its four statuses.** A line is matched against the cards left after `--left-to-repair` and
+`--left-to-round`, by its task and, when it names one, its rollout (case folded). `unread`: the line does not read
+(one WARN). `gone`: no card is left on it, its why a `leftOut[]` row's, else an earlier line's take, else none of his.
+`put`: no card or two cards offer the option, the line's `(asked …)` is not the card's, a skip names what is no longer
+the card's `skip`, the option lands outside d3's set, or the option asks his words and the line carries none; the card
+stays in `cards[]`, its ids in `cardIds`, and § 3.7 puts it. `taken`: the card leaves `cards[]` (and `count`) and
+rides whole in the row's `card`, which § 3.7 lands by its option's `land`.
+
+**d3. Only BOARD_LANDS are taken.** A ruling is taken only when its option lands `reshuffle`, `steer` or `step-done`,
+the lands Chorus's board leaves to an orient. Any other land is `put`.
+
+**d4. The line's form.** Chorus's tail today, ` Context only: its card is put again at § 3.7.` (BOARD_TAIL), is
+dropped while it still writes it; then one closing `.` is stripped when there is one. His words split off at the first
+`; his words: `, so words holding `.`, `;` or `:` stay whole.
+
+**d5. askKey.** Each card's `stop.askKey` is `_pass_mark_key("asked", …)` of its stop keys and its mark's proposal,
+newline-joined. A line whose `(asked <k>)` differs from the card's is `put`: the stop or its proposal changed since he
+ruled on it.
+
+**d6. A default run only, and when the rulings land.** § 2 passes `--board-ruling` on a default run only; Look only,
+Steer only and a dry run pass none, and the report names each such prompt line as not landed, its card put at the next
+default orient. The `taken` rows land with the other answers, once the Board is sent or the last call answered, and at
+once when no stop card is left to put; the seen stamp follows them. A stopped or unanswered call lands none of them and
+withholds the stamp.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. A line naming a gate, defer, hand-back, Felt check, restore, dismiss or repair land is never taken from a prompt; it
+   is `put`. The board lands those itself, and a sign-off is his act, seen in the session that signs it (ADR 0008).
+2. A `(his skip)` line lands only while it names the card's current skip.
+3. askKey folds the proposal in, because `stop.keys` does not change on a re-mark.
+4. Until Chorus writes `(asked …)`, an `As proposed` line is matched by its label only: the residual risk, should the
+   Stops pass re-mark the stop with another pick between the board and the orient. Reshuffle R1 reads `As proposed` as
+   unclear, so R3 grills it against the proposal the card holds now, and R4 shows the row before any write. A Chorus
+   follow-up writes the askKey into the line and drops its tail.
+5. The lines go as CLI arguments, the felt-check precedent.
+6. A `gone` line is reported and never put, since it has no card.

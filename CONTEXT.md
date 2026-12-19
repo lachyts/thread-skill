@@ -1952,6 +1952,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   `unfinished-rollout.py stop-cards`), a gate's card showing its gate text
   verbatim before any sign-off; orient-all's round asks the list's gate
   items, his and the system's, through `estate-dispatch.py --needs-you`.
+  A ruling he gave on Chorus's needs-you board, for a stop only an orient
+  lands (`reshuffle`, `steer`, `step-done`), reaches that orient on its
+  prompt (`--board-ruling`, p72-7, ADR 0090 § p72-7) and lands there without
+  its card being put again, unless the card has changed since.
   _Avoid_: pending question, ask item, open question.
 - **Stops pass** — the unattended run that tries to clear every `system`
   **Needs-you item** before it is his (p71-4, ADR 0090 § p71-4):
