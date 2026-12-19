@@ -1537,7 +1537,8 @@ Subcommands:
               refused when one has an `owner:`; parked on a chain's row with no dependant, then `defer`; answered, past the quote fence,
               then `record-answer --now <its now>` and `hand-back --answer`; handed-back, p72-1, a routed sign-in row
               not spent, refused when a manual hand-over stands on its chain, then `hand-back --tasks <t> --now <its
-              now>`), and prints {rollout, tasks, fingerprint, question, now}. --finish runs _stops_finish, the one closer: the newest line for (K, H) a `began` whose
+              now>`), and prints {rollout, tasks, fingerprint, question, now}, its now floored to the millisecond (the
+              Run record's precision, so the writer's line matches it as an instant). --finish runs _stops_finish, the one closer: the newest line for (K, H) a `began` whose
               act is done (_stops_post: rerouted, each task open in no live rollout; parked, the same or parked by the
               pass, a left-out or taken-out one parked with its entry; answered, an `answer-recorded` line for its task
               at its `answerAt` and the task no longer set aside; handed-back, the Run record's `handed-back` via=retry
@@ -20544,10 +20545,16 @@ def _norm_gate(line: str) -> str:
 
 
 # p72-1 (ADR 0090 § p72-1): the read-only fence of a credential gate (route `read-only`), his 18 Dec ruling's class (a
-# read-only read with a key already on this Mac is never asked). The deny words are whole words, their present-tense
-# forms only (base, -s/-es, -ing): a past participle (`created`, `sent`) describes the data read and is no write.
+# read-only read with a key already on this Mac is never asked). It fails closed on a second act: a gate that names
+# one more act than its read is never signed on that ruling. The deny words are whole words, their present-tense forms
+# only (base, -s/-es, -ing, a doubled final consonant's -ing): a past participle (`created`, `sent`) describes the data
+# read and is no write. A joined clause (READ_ONLY_JOIN_RE) is a second act unless it opens with a read verb.
 READ_ONLY_DENY = ("write", "create", "delete", "update", "send", "insert", "upsert", "modify", "publish", "deploy",
-                  "rotate", "grant", "post", "remove", "edit", "change")
+                  "rotate", "grant", "post", "remove", "edit", "change", "reset", "archive", "add", "set", "upload",
+                  "enable", "disable", "drop", "revoke", "push", "trigger", "toggle", "patch", "save", "store", "invite",
+                  "merge", "import", "migrate", "purge", "truncate", "overwrite", "replace", "rename", "move", "restore",
+                  "submit", "approve", "commit", "apply", "assign")
+READ_ONLY_VERBS = ("read", "query", "list", "count", "fetch")   # the acts a joined clause may open with
 
 
 def _deny_forms(verb):
@@ -20556,6 +20563,8 @@ def _deny_forms(verb):
         forms.add(verb[:-1] + "ing")
     if verb.endswith("y"):
         forms.add(verb[:-1] + "ies")
+    if len(verb) > 2 and verb[-1] not in "aeiouwxy" and verb[-2] in "aeiou" and verb[-3] not in "aeiou":
+        forms.add(verb + verb[-1] + "ing")   # set -> setting, drop -> dropping
     return forms
 
 
@@ -20563,14 +20572,18 @@ READ_ONLY_DENY_RE = re.compile(r"\b(?:" + "|".join(sorted({f for v in READ_ONLY_
                                                           key=len, reverse=True)) + r"|new\s+key)\b", re.I)
 READ_ONLY_RE = re.compile(r"\bread[- ]only\b", re.I)
 READ_ONLY_MAC_RE = re.compile(r"\balready on (?:this|the) Mac\b", re.I)
+# a joined clause: `then`, `;`, `&`, or `and`, `plus` or `also`, and the word after it (none when the text ends there)
+READ_ONLY_JOIN_RE = re.compile(r"(\bthen\b|;|&|\b(?:and|plus|also)\b)\s*([A-Za-z]*)", re.I)
 
 
 def _read_only_read(gi, gate):
     """None when a `credential:` gate reads as a read-only read with a key already on this Mac (route `read-only`,
     p72-1), else why not. On the text after its first colon, case-insensitive: it opens with `read`; it holds
-    `read-only` or `read only`; it holds `already on this Mac` (or `the Mac`); no deny word (READ_ONLY_DENY_RE: whole
-    words, present-tense forms, and `new key`); no gated_inputs.py SPEND or MARKER hit; at most one env token
-    (ENV_TOKEN_RE). It reads the gate's words only: it cannot show the key is there (the task's own run fails if not)."""
+    `read-only` or `read only`; it holds `already on this Mac` (or `the Mac`); no second act (READ_ONLY_JOIN_RE: no
+    `then` or `;`, and every `and`, `plus`, `also` or `&` is followed by a read verb, READ_ONLY_VERBS, so an `and`
+    the fence cannot tell from a second act is read as one); no deny word (READ_ONLY_DENY_RE: whole words,
+    present-tense forms, and `new key`); no gated_inputs.py SPEND or MARKER hit; at most one env token (ENV_TOKEN_RE).
+    It reads the gate's words only: it cannot show the key is there (the task's own run fails if not)."""
     if gi.gate_kind(gate) != "credential":
         return "not a credential gate"
     text = re.sub(r"^\s*[-*]\s+", "", str(gate or "")).split(":", 1)[1].strip() if ":" in str(gate or "") else ""
@@ -20580,6 +20593,9 @@ def _read_only_read(gi, gate):
         return "it does not say read-only"
     if not READ_ONLY_MAC_RE.search(text):
         return "it does not say the key is already on this Mac"
+    for m in READ_ONLY_JOIN_RE.finditer(text):
+        if m.group(1).lower() in ("then", ";") or m.group(2).lower() not in READ_ONLY_VERBS:
+            return f"it names a second act ({m.group(0).strip()})"
     m = READ_ONLY_DENY_RE.search(text)
     if m:
         return f"it names a write ({m.group(0)})"
@@ -20590,25 +20606,28 @@ def _read_only_read(gi, gate):
     return None
 
 
-_PRECEDENTS = {}   # _gate_precedent's index per walk: {id(walk): (walk, {normed gate: [(slug, line)]})}
+_PRECEDENTS = {}   # _gate_precedent's index per tasks dir: {its realpath: {normed gate: [(slug, line)]}}
 
 
-def _gate_precedent(walk, task, gate, on=None):
+def _gate_precedent(tasks_dir, task, gate, on=None):
     """A precedent for `gate` (route `precedent`, p72-1; his "Yes, if it can be undone" of 2026-12-19): (slug, line)
-    of the first `## Approved gates` line of another task in the walk (root and Archive) equal to it under _norm_gate
-    whose closing annotation (GATE_ANNOT_RE) carries an approval date (gated_inputs.py's approved_date) and none of the
-    machine marks (gated_inputs.py's STANDING_MARK, UPKEEP_ANNOT, STOPS_ANNOT): an allowlist, so a line with no
-    annotation, or one an agent signed, is never his signature. `on` (sign-ruling --precedent) keeps only that task's
-    lines. None with none. The walk's lines are indexed once."""
-    if walk is None:
+    of the first `## Approved gates` line of another task under `tasks_dir` (root and Archive) equal to it under
+    _norm_gate whose closing annotation (GATE_ANNOT_RE) carries an approval date (gated_inputs.py's approved_date) and
+    none of the machine marks (gated_inputs.py's STANDING_MARK, UPKEEP_ANNOT, STOPS_ANNOT): an allowlist, so a line with
+    no annotation, or one an agent signed, is never his signature. `on` (sign-ruling --precedent) keeps only that
+    task's lines. None with none. The lines are indexed once per process per tasks dir (its realpath), from one walk
+    (_walk_of) the index does not keep, so a process that reads routes for many tasks walks the vault once: a line of
+    his written later in the same process is not seen, which reads no precedent (his, the fail-closed side), and the
+    pass's own signatures carry STOPS_ANNOT, which the index never holds."""
+    if tasks_dir is None:
         return None
-    got = _PRECEDENTS.get(id(walk))
-    idx = got[1] if got is not None and got[0] is walk else None
+    key = os.path.realpath(str(tasks_dir))
+    idx = _PRECEDENTS.get(key)
     if idx is None:
         gi = _gated()
         marks = (gi.STANDING_MARK.lower(), UPKEEP_ANNOT.lower(), STOPS_ANNOT.lower())
         idx = {}
-        for path, note in walk.entries:
+        for path, note in _walk_of(Path(tasks_dir)).entries:
             for line in note.section_text(APPROVED_GATES_SECTION).split("\n"):
                 if not line.strip():
                     continue
@@ -20616,7 +20635,7 @@ def _gate_precedent(walk, task, gate, on=None):
                 if m is None or gi.approved_date(line) is None or any(k in m.group(0).lower() for k in marks):
                     continue
                 idx.setdefault(_norm_gate(line), []).append((path.stem, line.strip()))
-        _PRECEDENTS[id(walk)] = (walk, idx)
+        _PRECEDENTS[key] = idx
     want, only = str(task or "").casefold(), str(on).casefold() if on else None
     return next(((s, l) for s, l in idx.get(_norm_gate(gate), ())
                  if s.casefold() != want and (only is None or s.casefold() == only)), None)
@@ -21470,7 +21489,12 @@ def _ruling_quoted(where, ruling, home_note, own_texts):
 
 
 def _stops_args(args):
-    return Path(os.path.expanduser(args.tasks_dir)), _now(args), getattr(args, "gh_bin", "gh") or "gh"
+    """(tasks dir, now, gh) for stops-record and sign-ruling. `now` is floored to the millisecond: the Run record
+    stores a ts to the millisecond (run_record._stamp), so a `handedAt` or `answerAt` the pass stores and prints, and a
+    writer's --now then records, matches its line as an instant only at that precision (p72-1)."""
+    now = _now(args)
+    return (Path(os.path.expanduser(args.tasks_dir)), now.replace(microsecond=now.microsecond // 1000 * 1000),
+            getattr(args, "gh_bin", "gh") or "gh")
 
 
 def cmd_stops_record(args) -> int:
@@ -21870,7 +21894,7 @@ def _sign_ruling(args, tasks_dir, now, gh):
             for g in pending:
                 if gi.gate_kind(g) == "spend":
                     raise _StopsRefused(f"{slug}: a spend gate is never signed on a precedent: {g}")
-                if _gate_precedent(_walk_of(tasks_dir), slug, g, on=args.precedent) is None:
+                if _gate_precedent(tasks_dir, slug, g, on=args.precedent) is None:
                     raise _StopsRefused(f"{slug}: [[{args.precedent}]] holds no signature of his for this gate in the "
                                         f"same words (## Approved gates, his dated sign-off, no machine mark): {g}")
         elif any(gi.gate_kind(g) == "credential" for g in pending):
@@ -21907,7 +21931,7 @@ def _sign_ruling(args, tasks_dir, now, gh):
                                 "sign-off lets the pass sign")
 
     def precedent_of(g):
-        hit = _gate_precedent(_walk_of(tasks_dir), slug, g, on=args.precedent)
+        hit = _gate_precedent(tasks_dir, slug, g, on=args.precedent)
         entry = _note_index(tasks_dir).get(hit[0].lower()) if hit else None
         return hit, entry
 
