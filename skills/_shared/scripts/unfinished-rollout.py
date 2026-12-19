@@ -929,7 +929,9 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   rule 1's reading; false once `rerouted` is set, since rule 1 takes a task once), `last` (Cleared for you's newest
   closing line for (key, home), of any age, or null) and, for a serial set-aside or gate, `dependants` (leg.py's,
   {slug, state, owner}),
-  `question` (rr.needs_human) and `fingerprint` (rr._block_fingerprint). A routed stop (p72-1) also carries `route`
+  `question` (rr.needs_human) and `fingerprint` (rr._block_fingerprint); for a parallel set-aside or gate, `dependants`
+  (p72-5, parallel_extras: rr._parallel_dependants over the walk, {slug, state, owner}; a read that fails carries
+  none, with one WARN, and the Stops pass's parallel defer of it is refused). A routed stop (p72-1) also carries `route`
   and, on a sign-in, `launch` (its row's Launch cell, {alias, folder}, serial_extras). A handed-back row (state B)
   carries `handed` ({at, hours, seen, waitingSince}), `unseen`, `behind` (the chain ahead of it on the Waiting list, else
   null) and `unlisted` (why its chain is off the list, else null); its `held` is its reading (handed_reading: held_of's
@@ -942,7 +944,10 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   while not held, until the pass sets it aside or parks it. A row the pass set aside (leg.py wait-on --broken) reads
   `blocked`, so it leaves broken[] and is a set-aside stop, which takes `his`.
 - `unbuilt[]`: each `kind: task` wait whose `rollout` is null (nothing builds what it waits on), {rollout, row, on,
-  why, project}: read only, never counted. `project` (p72-4) is the `on` note's project_label, else `no project`.
+  why, project}: read only, never counted. `project` (p72-4) is the `on` note's project_label, else `no project`. A
+  live parallel note's waits are listed too (p72-5, parallel_unbuilt): each queued linked task's unmet dependency
+  (rr._dep_status, resolved through rr._fold_unit) on a note neither landed, merged nor dropped that names no live
+  rollout.
 - `freed[]` (p67-2): each freed left-out row (needs-you's state 5 with STEP_DONE_ACT: his Done named every step), {task,
   home, project}: never in `stops[]`, never counted or acted on. It waits for its project's next default or Steer-only
   orient (a child orient orient-all starts included), whose § 6 schedules it and then takes its step entries off.
@@ -1031,7 +1036,8 @@ with STEP_DONE_ACT), never a card: orient § 6 takes them. A card (stop_card) ho
 - `skip` and `action` (`<skip>?`): the recommended option when its land is in SKIP_LANDS (none, defer, hand-back,
   steer, reshuffle: each writes nothing or can be undone), else the card's do-nothing option, so a gate card holds.
 - `stop` {source, kind, rollout, task, live (rr._live_rollout), keys[] (stop_key per item), question (a serial row's
-  serial_extras, a parallel set-aside's rr.needs_human, else null), dependants (a serial set-aside's or gate's)}.
+  serial_extras, a parallel set-aside's rr.needs_human, else null), dependants (a set-aside's or gate's, serial or
+  parallel: serial_extras, parallel_extras (p72-5))}.
 - `ask` {question, header (STOP_HEADERS), multiSelect false, options[]}: AskUserQuestion's form. Its question is
   the `why` (which names the item), then ` Proposed: <pick>.` (an overturn's ` <its words>.`), a gate card's ` Its
   gated inputs are printed above.`, ` Or say: <labels past the fourth>.` and NOTE_INVITE; its options the card's in
@@ -1214,6 +1220,11 @@ HOLD_CYCLE_PROBE = "def leads_back("
 # text. A stamped chain whose snapshot lacks it reads every chain by the old rule (serial_resume_hits), as its own
 # begin still does.
 ASIDE_HOLD_PROBE = "byCell"
+# The text that marks an engine from p72-5 on (ADR 0090 § p72-5): its `stops` reads a parallel set-aside's or gate's
+# dependants (parallel_extras) and its reconcile-rollout.py `defer` takes --closure, and no older copy carries this
+# text. A parallel rollout stamped on a snapshot that lacks it keeps rule 5 for the Stops pass's rules 1 and 4 (its
+# `defer` runs from that root), as reconcile-rollout.py's _stops_refuse reads it.
+PARALLEL_DEFER_PROBE = "def parallel_extras("
 SURFACE_DEADLINE = 240.0   # check --surface-wait's own deadline, seconds ($THREAD_SURFACE_CHECK_DEADLINE)
 
 
@@ -4898,10 +4909,12 @@ def broken_rows(rr, tasks_dir, now, warns):
     queued row, as {source: broken-wait, kind, rollout, project, task, row, on, text, why, key, home}, its home the
     row's note (the key broken_key's); and each `kind: task` entry whose `rollout` is null (nothing is building what
     it waits on), as {rollout, row, on, why, project}, its `project` the `on` note's project_label, else `no project`
-    (p72-4: the Stops pass's S6 groups its schedule runs by it)."""
+    (p72-4: the Stops pass's S6 groups its schedule runs by it). Then (p72-5) each live parallel note's waits
+    (parallel_unbuilt): a parallel rollout has no broken[] row."""
     load_sc()
     notes = list(rollout_notes(rr, tasks_dir, archive=False))
-    index = rr._walk_of(tasks_dir).index
+    walk = rr._walk_of(tasks_dir)
+    index = walk.index
     broken, unbuilt = [], []
     for s in serial_notes(rr, notes, tasks_dir, warns, set(), set()):
         queued = {r["slug"].casefold() for r in s.get("rows") or () if r.get("state") == "queued"}
@@ -4916,7 +4929,35 @@ def broken_rows(rr, tasks_dir, now, warns):
                 on = index.get(str(w["on"]).lower())
                 unbuilt.append({"rollout": s["slug"], "row": w["row"], "on": w["on"], "why": w["why"],
                                 "project": project_label(rr, on[1]) if on else "no project"})
-    return broken, unbuilt
+    return broken, unbuilt + parallel_unbuilt(rr, tasks_dir, notes, walk)
+
+
+def parallel_unbuilt(rr, tasks_dir, notes, walk):
+    """`unbuilt[]`'s parallel rows (p72-5, ADR 0090 § p72-5): for each live parallel rollout note of `notes`
+    (rollout_notes' triples; status not done or dropped, shape not serial), read from `walk` (broken_rows' own, so a
+    writer's stops reading walks the Tasks dir no more often), each linked `queued` task's unmet
+    dependency (rr._dep_entries, resolved through rr._fold_unit as rr._dep_status resolves it) whose unit's note is
+    found, is neither landed, `dropped` nor a `merged` tombstone (a dependency that never lands), and names no live
+    rollout (rr._live_rollout): nothing builds what it waits on. {rollout, row, on (the unit), why (_dep_status's
+    text), project (the `on` note's project_label, else `no project`)}, in note then task then declared order. A wait
+    the Stops pass names on a parallel task (leg.py wait-on) is one; so is any other such dependency, read only."""
+    out = []
+    for path, note, _w in notes:
+        if rr._status(note) in CLOSED or rr._shape(note) == "serial":
+            continue
+        for tp, t in sorted(walk.by_rollout.get(path.stem.lower(), ()), key=lambda e: e[0].stem.lower()):
+            if rr._queue_state(t)[0] != "queued":
+                continue
+            for dep in rr._dep_entries(t):
+                ok, why = rr._dep_status(dep, walk.index)
+                unit, entry, _folded = rr._fold_unit(dep, walk.index)
+                if ok or entry is None or rr._status(entry[1]) in ("merged", "dropped") or rr._landed(entry[1]):
+                    continue
+                if rr._live_rollout(tasks_dir, entry[1].get("rollout")):
+                    continue
+                out.append({"rollout": path.stem, "row": tp.stem, "on": unit, "why": why,
+                            "project": project_label(rr, entry[1])})
+    return out
 
 
 def ledger_lines(warns):
@@ -4958,6 +4999,26 @@ def serial_extras(rr, tasks_dir, now, item):
         return {}
     return {"dependants": load_leg(rr).dependants(chain, row), "question": rr.needs_human(row.note) or None,
             "fingerprint": rr._block_fingerprint(row.note), "launch": {"alias": row.alias, "folder": row.folder}}
+
+
+def parallel_extras(rr, tasks_dir, item, walk, warns=None):
+    """A parallel set-aside's or gate's `dependants` (p72-5, ADR 0090 § p72-5: rr._parallel_dependants, {slug, state,
+    owner}), read from `walk` (its by_rollout and index, so no recording verb walks again per stop); {} for any other
+    stop. A read that raises adds one WARN to `warns` and gives {}, so the Stops pass's defer of it is refused (fail
+    closed: reconcile-rollout.py's _stops_refuse reads no `dependants`)."""
+    if item["source"] not in ("set-aside", "gate") or not item["rollout"] or not item["task"]:
+        return {}
+    entry = walk.index.get(str(item["rollout"]).lower())
+    if entry is None or rr._shape(entry[1]) == "serial":
+        return {}
+    try:
+        return {"dependants": rr._parallel_dependants(entry[0], item["task"],
+                                                      walk.by_rollout.get(entry[0].stem.lower(), []), walk.index)}
+    except Exception as e:  # noqa: BLE001 — dependants that will not read refuse the defer, never guess it
+        if warns is not None:
+            warns.append(f"WARN: [[{item['task']}]]: its dependants in [[{item['rollout']}]] cannot be read "
+                         f"({type(e).__name__}: {e}): the Stops pass defers none of it")
+        return {}
 
 
 LISTED = {}   # listed_memo's reads: {(tasks dir, now): (leases, {case-folded listed chain: its holders})}
@@ -5100,7 +5161,7 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
                  "pausedFor": h["pausedFor"],
                  "elsewhere": bool(ELSEWHERE_RE.match(item["text"] or "")) and rer is None, "rerouted": rer,
                  "last": newest.get((key, home[0].stem.casefold()), (None, None))[1],
-                 **serial_extras(rr, tasks_dir, now, item)}
+                 **serial_extras(rr, tasks_dir, now, item), **parallel_extras(rr, tasks_dir, item, walk, warns)}
         if item["source"] == "set-aside" and item["act"] == HANDED_ACT:   # p72-1 state B: its reading replaces held_of's
             entry.update(handed_entry(rr, tasks_dir, now, gh_bin, item, home[0].stem, lines, warns, walk.index))
         stops.append(entry)
@@ -5352,7 +5413,7 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
         home = walk.index.get(ro.lower()) if ro else None
         name = rollout_name(rr, ro, home[1] if home else None) if ro else "A stop"
     live = bool(ro) and rr._live_rollout(tasks_dir, f"[[{ro}]]")
-    extras = serial_extras(rr, tasks_dir, now, first)
+    extras = {**serial_extras(rr, tasks_dir, now, first), **parallel_extras(rr, tasks_dir, first, walk)}
     question = extras["question"] if "question" in extras else (
         rr.needs_human(entry[1]) or None if source == "set-aside" and entry else None)
     proposal = (first["proposal"] or "").strip()

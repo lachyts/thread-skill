@@ -54,11 +54,14 @@ the rest read the clock.
   scheduled scan that stays on Opus: each stop takes a judgement no script makes (which rule fits, whether a written
   ruling answers this gate, how to frame a proposal by how-lachy-decides § The Framing), the pass works across every
   project's rollouts, and a wrong call signs or parks in his name.
-- **Parallel cells.** In a parallel rollout the pass clears only by rule 3 (a gate's `sign-ruling`, a set-aside's
-  answer path), and rules 1, 2 and 4 go to rule 5: a parallel defer is a retire block plus a hand edit of `## Queue`
-  and `## File-sets`, `dependants` reads a chain only, and `write_wait` is a chain's, so each would be a hand edit or a
-  write into a queue a lead can take up at any moment
-  ([[thread-skill-followup-the-stops-pass-schedules-what-it-hands-back]] tracks the writers).
+- **Parallel cells.** In a parallel rollout rules 1 to 4 reach a parallel cell too (p72-5, ADR 0090 § p72-5). Rules 1
+  and 4 defer through `defer --closure`, which takes the stop and its `dependants` out together and retires each (its
+  `## Queue` row and `## File-sets` line, its tree, its open PR closed with its branch) in one call; rule 2 names the
+  wait through `wait-on`, which refuses a wait that would leave the rollout only waiting (nothing else of it on
+  needs-you or able to run), since a parallel lead never comes back by itself when the work it waits on lands. A
+  parallel rollout stamped with an engine snapshot from before p72-5 takes rule 3 only for its defers: `--begin`
+  refuses its rules 1 and 4, naming p72-5, so they go to rule 5; rule 2 runs from this plugin root and takes it at
+  once.
 - **Decided for you is never his ruling.** An inline Decided-for-you paragraph (a `**Decided for you**` line, a
   Decided for you list in an ADR or a task note) is a call an agent made for him, never his ruling: it is never quoted
   as one. The quote fence refuses a quote under a `Decided for you` heading; the inline form is this sentence's.
@@ -70,9 +73,10 @@ the rest read the clock.
 
 Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops` and read its one JSON line:
 `stops[]` (each `system` stop with its `key`, `home`, `held`, `pausedFor`, `elsewhere`, `rerouted` (p72-4), `last`
-and `route`, on a chain's row its `dependants`, `question`, `fingerprint` and `launch`, and on a row the pass handed
-back its `handed`, `unseen`, `behind` and `unlisted`), `broken[]`, `unbuilt[]` and `owed[]` (each row with its
-`project`, p72-4), `unrecorded[]`, `freed[]`, `due` and `held`.
+and `route`, on a chain's row its `dependants`, `question`, `fingerprint` and `launch`, on a parallel set-aside or
+gate its `dependants` (p72-5), and on a row the pass handed back its `handed`, `unseen`, `behind` and `unlisted`),
+`broken[]`, `unbuilt[]` (a parallel rollout's waits too, p72-5) and `owed[]` (each row with its `project`, p72-4),
+`unrecorded[]`, `freed[]`, `due` and `held`.
 `due` also counts a handed-back row whose reading is unseen (its `unseen` true), so a pass runs to record it. `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) is read-only and never counted: the
 pass acts on none of it. `due` 0 ends the pass at S7 with `0 acts`. Any other exit ends it too: print its stderr line, write nothing.
 
@@ -158,23 +162,35 @@ spent or refused.
   | `unclosed-other` | anything else that keeps it off | his: a repair reads why |
 
 1. **Its work cannot run where it was put** (a `work elsewhere` set-aside, `elsewhere` true; a row outside its chain's
-   reach). A chain's set-aside only: `stops-record --begin --act rerouted --key <key> --home <home> --why '<why>' --place
-   '<the checkout path, ~/…, or launch the work needs, then why>'` prints `{rollout, tasks, …}` (`--place` is required:
-   the closing line's `place` is the only carrier of where its work goes, so the checkout path (`~/…`) or launch the
-   work needs comes first, then why); then `defer --tasks <its tasks> --rollout <its rollout>`
+   reach). A chain's or a parallel rollout's set-aside: `stops-record --begin --act rerouted --key <key> --home <home>
+   --why '<why>' --place '<the checkout path, ~/…, or launch the work needs, then why>'` prints `{rollout, tasks, …}`
+   (`--place` is required: the closing line's `place` is the only carrier of where its work goes, so the checkout path
+   (`~/…`) or launch the work needs comes first, then why); then `defer --tasks <its tasks> --rollout <its rollout>`
    from the rollout's `root` (the stop and its `dependants`, in one call; `--begin` refuses a dependant that has an
-   owner); then `stops-record --finish --key <key> --home <home>`. The tasks read `status: open` in no rollout, and the
-   closing line's `then: schedule` keeps them in `owed[]` until S6's schedule run places them, or, if it does not,
-   their project's next orient. Rule 1 takes a task once (p72-4): a stop whose `rerouted` is set (its home's `## Stops
-   pass` already holds a `rerouted` entry, any key) reads `elsewhere` false, and `--begin --act rerouted` refuses it,
-   unless its `last` is an `overturned` with `undoes: his` and his words there ask for the reroute (S5): his words,
-   never the reading, take it once more. A refused reroute goes straight to rule 5, never `left`, its `--why` naming
-   the place that did not take.
-2. **It waits on other work.** A chain's `blocked` set-aside: find the open task filed for that work, else name it:
-   `leg.py wait-on --rollout <rollout> --task <t> --waits-on <f> --why '<why>'`, or, when nothing is filed,
-   `leg.py wait-on --rollout <rollout> --task <t> --title '<the work it waits on>' [--surface <path>]… --why '<why>'`,
-   which files it. A wait whose task is in no rollout sits in `unbuilt[]` until S6's schedule run places it, or, if it
-   does not, its project's next orient.
+   owner), or in a parallel rollout `defer --closure --tasks <its tasks> --rollout <its rollout>` (p72-5), which also
+   drops their `## Queue` rows and `## File-sets` lines and retires each (its tree, its open PR); then `stops-record
+   --finish --key <key> --home <home>`. A refused `defer --closure` (a member running or at Integration, a dependant
+   `--tasks` does not name, a merged PR, which `resume` lands) is recorded `left --refused` (S5). The tasks read
+   `status: open` in no rollout, and the closing line's `then: schedule` keeps them in `owed[]` until S6's schedule run
+   places them, or, if it does not, their project's next orient. Rule 1 takes a task once (p72-4): a stop whose
+   `rerouted` is set (its home's `## Stops pass` already holds a `rerouted` entry, any key) reads `elsewhere` false,
+   and `--begin --act rerouted` refuses it, unless its `last` is an `overturned` with `undoes: his` and his words there
+   ask for the reroute (S5): his words, never the reading, take it once more. A refused reroute goes straight to rule
+   5, never `left`, its `--why` naming the place that did not take. So does a parallel `--begin` refused for leaving a
+   wait the pass named as all its rollout holds (rule 2).
+2. **It waits on other work.** A chain's `blocked` set-aside, or a parallel rollout's `blocked` task set aside at its
+   run with no PR (p72-5): find the open task filed for that work, else name it: `leg.py wait-on --rollout <rollout>
+   --task <t> --waits-on <f> --why '<why>'`, or, when nothing is filed, `leg.py wait-on --rollout <rollout> --task <t>
+   --title '<the work it waits on>' [--surface <path>]… --why '<why>'`, which files it. A wait whose task is in no
+   rollout sits in `unbuilt[]` until S6's schedule run places it, or, if it does not, its project's next orient. In a
+   parallel rollout the task reads `status: open` with f in its `blocked-by:`, and its lead starts it once f lands;
+   `wait-on` refuses a wait that would leave its rollout only waiting (nothing else of it on needs-you or able to run),
+   since a parallel lead never comes back by itself when f lands: that refusal goes straight to rule 5, never `left`,
+   its pick `Leave it set aside: …` naming f. Its other refusals, a PR and Integration included, follow S5. The
+   rule is read again at each later parallel defer: once a wait is taken because another set-aside or gate keeps the
+   rollout on needs-you, `--begin` of rule 1 or 4 refuses to take that keeper out (`[[w]] waits on work the Stops pass
+   named, and this defer would leave [[R]] only waiting`), in this pass or a later one, and that stop goes straight to
+   rule 5 too.
 3. **A ruling of his already answers it.** Quote it verbatim, with where it is written: `~/.agents/knowledge/how-lachy-
    decides.md`, an ADR under `docs/adr/`, or the task's own `## Decisions`.
    - A gate: `sign-ruling --task <t> --ruling '<the ruling, verbatim>' --where '<file>' --why '<why it answers this
@@ -203,11 +219,15 @@ spent or refused.
      route), the pass's own Run-record lines read as the lead's life sign for 45 minutes, and an `in_progress` task also
      counts while the lead's lease lives. Their writers refuse them with a `held:` line (S5), and a later pass reaches
      them. Under a sign-off pause the pass can sign every gate.
-4. **It is obsolete** (its work landed another way, its target is gone, a later task replaced it). A chain's row with
-   no `dependants`: `stops-record --begin --act parked --key <key> --home <home> --why '<why>'`, then `defer --tasks <t>
-   --rollout <rollout>` from its `root`, then `stops-record --finish --key <key> --home <home>`, which parks it
-   (`parked-by: stops-pass`, a held park the next orient reads with its reason). A `left-out` or `take-out` task:
-   `stops-record --act parked --key <key> --home <home> --why '<why>'`. A row with any dependant goes to rule 5.
+4. **It is obsolete** (its work landed another way, its target is gone, a later task replaced it). A chain's row, or a
+   parallel rollout's set-aside or gate (p72-5), with no `dependants`: `stops-record --begin --act parked --key <key>
+   --home <home> --why '<why>'`, then `defer --tasks <t> --rollout <rollout>` from its `root` (in a parallel rollout
+   `defer --closure --tasks <t> --rollout <rollout>`, which also drops its rows and retires it; a gate keeps its `##
+   Gated inputs`), then `stops-record --finish --key <key> --home <home>`, which parks it (`parked-by: stops-pass`, a
+   held park the next orient reads with its reason). A refused `defer --closure` is recorded `left --refused` (S5); a
+   parallel `--begin` refused for leaving a wait the pass named as all its rollout holds (rule 2) goes to rule 5. A
+   `left-out` or `take-out` task: `stops-record --act parked --key <key> --home <home> --why '<why>'`. A row with any
+   dependant goes to rule 5.
 5. **None of these.** `stops-record --act his --key <key> --home <home> --why '<why it is his>' --pick '<the agent's
    pick>' --what '<what it is, in plain words>' --goal '<how it ties to the goal>' --options '<what each option
    costs>'`, framed by how-lachy-decides § The Framing. `--pick` opens with the label of an option its stop's card
@@ -230,8 +250,8 @@ spent or refused.
 |---|---|---|---|---|
 | a chain's `set-aside` | `--begin`, `defer` the closure, `--finish` | `wait-on` | the answer path, on a `question` | `--begin`, `defer`, `--finish` (parks), no dependants |
 | a chain's `gate` | — | — | `sign-ruling` (a settled Webflow publish too, p72-2) | as above |
-| a parallel `gate` | — | — | `sign-ruling` | — |
-| a parallel `set-aside` | — | — | the answer path | — |
+| a parallel `gate` | — | — | `sign-ruling` | `--begin`, `defer --closure`, `--finish` (parks), no dependants |
+| a parallel `set-aside` | `--begin`, `defer --closure` the closure, `--finish` | `wait-on`, refused when it would leave its rollout only waiting | the answer path | `--begin`, `defer --closure`, `--finish` (parks), no dependants |
 | `left-out`, `take-out` | — | — | — | `stops-record --act parked` |
 | a `broken[]` row | — | `wait-on --broken` | — | `--begin`, `defer`, `--finish`, no dependants |
 | `hold`, `hand-over`, `hold-cycle` | — | — | — | — |

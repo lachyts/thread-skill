@@ -548,9 +548,11 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      CLEARED_CHANGE_MAX characters, task, section and date), oldValue? (its way back: each change's
                      old value, at most CLEARED_OLD_MAX characters), compact? (true: its did names the changes by
                      count, the line being too long in full; both lines of its pair carry it; these three sit only on
-                     a signed line or a began of one, compact and stage leg only beside settled). Acts: p71-4's, and
-                     p72-1's handed-back, taken-back and checked. No rollout, no task; lands in cleared.jsonl. p71-4:
-                     reconcile-rollout.py _stops_emit, its one writer.
+                     a signed line or a began of one, compact and stage leg only beside settled), retired? (true: a
+                     parallel rerouted's or parked's, p72-5: its defer --closure removed each task's tree and closed
+                     any open PR with its branch deleted, which its did says and its undo does not reopen). Acts:
+                     p71-4's, and p72-1's handed-back, taken-back and checked. No rollout, no task; lands in
+                     cleared.jsonl. p71-4: reconcile-rollout.py _stops_emit, its one writer.
   machine-sleep      at, wake (UTC Z stamps, at no later than wake: one closed sleep of the Mac, its Sleep and its full
                      Wake, as `pmset -g log` shows it). No rollout, no task; lands in machine.jsonl. p57-4: pmset keeps
                      about a week, so this log outlives it. Two writers, both reconcile-rollout.py machine_times with
@@ -2389,7 +2391,8 @@ KINDS = {
                  "precedent": _short(CLEARED_SLUG_MAX),
                  "gatesLeft": _int(1),   # p72-3: a read-key signing's gates left pending
                  # p72-2: a settled publish's changes, its way back, and the compact form's marker
-                 "settled": _cleared_settled, "oldValue": _short(CLEARED_OLD_MAX), "compact": _true}),
+                 "settled": _cleared_settled, "oldValue": _short(CLEARED_OLD_MAX), "compact": _true,
+                 "retired": _true}),   # p72-5: a parallel rerouted's or parked's retire block
     # p55-3 (ADR 0085 d8): reconcile-rollout.py `lead-error` and its reconcile; the cross-field rule in _check_fields.
     "lead-error": (False, {"site": _enum(*LEAD_ERROR_SITES), "n": _int(1), "bound": _int(1)},
                    {"over": _true, "session": _str, "call": _enum(*LEAD_ERROR_CALLS),

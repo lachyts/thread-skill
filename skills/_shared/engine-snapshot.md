@@ -107,7 +107,10 @@ a `ready` line), which every engine reads as approve-gates', and its `--unsign` 
 every engine reads; its `--publish` (p72-2, ADR 0090 § p72-2), run by a Leg on its own `in_progress` row, writes an
 `## Approved gates` line `(approved <date>, settled publish, signed by its Leg on his ruling)`, which `GATE_ANNOT_RE`
 reads as approve-gates' annotation, a `## Notes` line and a `## Stops pass` entry, and no `gate-signed` line; `leg.py wait-on` writes, under the same Leg lock, a row's `blocked-by:`, `status:` and `## Blocker
-diagnosis` run and one Leg-log line in `set aside`'s grammar, which every live snapshot's `parse_log` reads.
+diagnosis` run and one Leg-log line in `set aside`'s grammar, which every live snapshot's `parse_log` reads, and on a
+parallel note (p72-5, ADR 0090 § p72-5) a task's `blocked-by:`, `status: open` and `## Blocker diagnosis` run with its
+`owner:` removed, and no Leg-log line and nothing in the rollout note, forms every engine's `next` reads as it reads
+any `blocked-by:` dependency.
 
 An `engine-snapshot:` line, whatever its exit code, means a wrong root, never the script's own failure: re-run the
 same command once from the root it names. An unstamped note, an archived note whose snapshot is gone, and a task
@@ -389,7 +392,8 @@ approve-gates' annotation, its `gates_signed:`, `status:` and `ready:` as `_sign
 `--unsign`'s `## Gate pending` lines, `status: gate-pending` and `gates_signed:` removed; `gate-signed` with
 `by: stops-pass` (an older `score.py` reads it as his sign-off: an older snapshot's score counts the pass's act as his);
 and `wait-on`'s `blocked-by:` entries, `status:` and `## Blocker diagnosis` runs (`Named by the Stops pass:`, `Set aside
-by the Stops pass:`, `Wait withdrawn on his word:`) and its Leg-log `set aside` line. Cleared for you (`cleared.jsonl`,
+by the Stops pass:`, `Wait withdrawn on his word:`) and its Leg-log `set aside` line, on a parallel task (p72-5) the
+same entries, `status:` and runs with its `owner:` removed and no Leg-log line. Cleared for you (`cleared.jsonl`,
 run_record.py's `cleared`) is a reserved record file no older engine reads: an older record reader would list it as a
 record with no engine line, as it lists `machine.jsonl`, and the weekly reading, which runs from the newest root,
 reserves it.

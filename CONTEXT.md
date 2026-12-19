@@ -674,7 +674,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   it holds any dependency, it is no needs-you item, and the chain is listed
   again by itself once that task lands (ADR 0090 d1); while it waits it
   holds only what of its work stands, as a set-aside row does (ADR 0090
-  § p71-2). _Avoid_: cleared set-aside, parked task.
+  § p71-2). Or a parallel task the Stops pass names (p72-5, `leg.py wait-on`
+  on a parallel note: `status: open`, that task in its `blocked-by:`), which
+  does not come back by itself: a wait that would leave its rollout only
+  waiting is refused (ADR 0090 § p72-5). _Avoid_: cleared set-aside, parked
+  task.
 - **Only waits** — a serial chain whose every row not done is held by a
   dependency on a task that can land (each `hold.waits` entry `kind: task`;
   none set aside, `missing`, claimed by an owner, held by its own fix or by a

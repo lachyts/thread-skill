@@ -34,6 +34,11 @@
 //       the serial drop); the opening paragraph and S0 Scope name S6's runs as the one write Cleared for you does not
 //       record; rule 1 takes a task once, past which only his words take it; ADR 0090 holds § p72-4 and a dated
 //       amendment, and CLAUDE.md's window list names `rerouted`.
+//   s20 (p72-5) a parallel cell takes rules 1, 2 and 4: stops.md's rules 1 and 4 name `defer --closure`, rule 2 names
+//       a parallel rollout's set-aside and sends its only-waiting refusal straight to rule 5, the by-source table's
+//       parallel rows hold those cells; ADR 0090 holds § p72-5 and its dated amendments; unfinished-rollout.py's
+//       PARALLEL_DEFER_PROBE is the text of its own parallel_extras def (T18 of tests/stops-pass.test.sh runs the
+//       probe's refusal).
 // No s4 or s6: the fence classes sign-ruling refuses and the Decided-for-you refusals are run, one refusal per class,
 // by tests/stops-pass.test.sh's T2. One pure check(files) returns the sorted failed rules: the real tree gives [], and each control mutates one string in
 // memory and must fail exactly its rule. Reads files only.
@@ -57,8 +62,8 @@ const PATHS = {
   adr0076: 'docs/adr/0076-ready-chains-wait-on-one-waiting-list.md',
   claude: 'CLAUDE.md',
 }
-const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's15', 's16', 's17', 's18', 's19', 's2', 's3', 's5', 's7', 's8',
-  's9']
+const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's15', 's16', 's17', 's18', 's19', 's2', 's20', 's3', 's5', 's7',
+  's8', 's9']
 
 const ALLOWED = new Set(['unfinished-rollout.py stops', 'engine-snapshot.py resolve', 'reconcile-rollout.py stops-record',
   'reconcile-rollout.py sign-ruling', 'reconcile-rollout.py defer', 'reconcile-rollout.py record-answer',
@@ -154,7 +159,7 @@ function check(F) {
   has('s7', stops, [
     '**Decided for you is never his ruling.** An inline Decided-for-you paragraph',
     'is a call an agent made for him, never his ruling: it is never quoted as one.',
-    '**Parallel cells.** In a parallel rollout the pass clears only by rule 3',
+    '**Parallel cells.** In a parallel rollout rules 1 to 4 reach a parallel cell too (p72-5',
     "After the pass signs a gate or hands back an answer in a parallel rollout, that rollout's other stops read `held: lead working` for the rest of this pass",
     'A row of `of: overturned` is his undo, cut between its note write and its line: `--finish` records it with his words from its `began`, and the pass never runs the undo itself.',
   ])
@@ -287,6 +292,32 @@ function check(F) {
   has('s19', F.adr0090, ['*Amended 2026-12-20 (p72-4):*'])
   has('s19', F.claude, ['`rerouted` (p72-4'])
 
+  // s20 (p72-5): the parallel cells' writers, the table's parallel rows, ADR 0090 § p72-5 and the probe
+  // (each rule's span, read only while s8 holds the five rules in order: s8 alone fails a swap of them)
+  const part = (from, to) => (out.has('s8') ? '' : flat.includes(from) && flat.includes(to) ? flat.slice(flat.indexOf(from), flat.indexOf(to)) : null)
+  const hasIn = (text, phrases) => { if (text !== '') has('s20', text, phrases) }
+  hasIn(part('1. **Its work cannot run', '2. **It waits on other work.**'), ["A chain's or a parallel rollout's set-aside",
+    'in a parallel rollout `defer --closure --tasks <its tasks> --rollout <its rollout>` (p72-5)',
+    'A refused `defer --closure`', 'is recorded `left --refused` (S5)'])
+  hasIn(part('2. **It waits on other work.**', '3. **A ruling of his already answers it.**'), [
+    "or a parallel rollout's `blocked` task set aside at its run with no PR (p72-5)",
+    '`wait-on` refuses a wait that would leave its rollout only waiting',
+    'that refusal goes straight to rule 5, never `left`, its pick `Leave it set aside: …` naming f',
+    'Its other refusals, a PR and Integration included, follow S5.'])
+  hasIn(part('4. **It is obsolete**', '5. **None of these.**'), ["or a parallel rollout's set-aside or gate (p72-5), with no `dependants`",
+    '(in a parallel rollout `defer --closure --tasks <t> --rollout <rollout>`'])
+  const row = (head) => (stops.split('\n').find((l) => l.startsWith(head)) ?? null)
+  has('s20', row('| a parallel `gate` |'), ['| — | — | `sign-ruling` | `--begin`, `defer --closure`, `--finish` (parks), no dependants |'])
+  has('s20', row('| a parallel `set-aside` |'), ['| `--begin`, `defer --closure` the closure, `--finish` | `wait-on`, refused when it would leave its rollout only waiting | the answer path | `--begin`, `defer --closure`, `--finish` (parks), no dependants |'])
+  const p725 = adr.includes('\n## p72-5: the Stops pass defers and waits in a parallel rollout\n')
+    ? adr.slice(adr.indexOf('\n## p72-5: the Stops pass defers and waits in a parallel rollout\n')) : null
+  has('s20', p725, ['**d1. The parallel defer.**', '**d4. The parallel wait.**', '**d5. Only waits.**',
+    '6. A wait that would leave its rollout only waiting is refused (d5).'])
+  if (adr.split('*Amended 2026-12-20 (p72-5):*').length !== 3) out.add('s20')
+  if (!/^PARALLEL_DEFER_PROBE = "def parallel_extras\("/m.test(F.ur ?? '') || !/^def parallel_extras\(/m.test(F.ur ?? '')) {
+    out.add('s20')
+  }
+
   return [...out].sort()
 }
 
@@ -334,7 +365,7 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s3', 'an act with no undo', swap('rr', '    "left": "none: nothing was changed",\n', '')],
     ['s5', 'route and held swapped', { ...REAL, rr: REAL.rr.replace(route + held, held + route) }],
     ['s5', 'held and gates_signed swapped', { ...REAL, rr: REAL.rr.replace(held + spent, spent + held) }],
-    ['s7', 'the parallel cells sentence', swap('stops', '**Parallel cells.** In a parallel rollout the pass clears only by rule 3', '**Parallel cells.** In a parallel rollout the pass clears by any rule')],
+    ['s7', 'the parallel cells sentence', swap('stops', '**Parallel cells.** In a parallel rollout rules 1 to 4 reach a parallel cell too (p72-5', '**Parallel cells.** In a parallel rollout the pass clears only by rule 3 (p72-5')],
     ['s7', "S2's overturned sentence", swap('stops', 'and the pass never runs the undo', 'and the pass may run the undo')],
     ['s8', 'rules 2 and 3 swapped', exchange('stops', '2. **It waits on other work.**', '3. **A ruling of his already answers it.**')],
     ['s8', "rule 5's felt-check labels", swap('stops', '`Leave it open`, `Passed`, `Failed` (p72-1);', '`Leave it open`, `Passed` (p72-1);')],
@@ -369,6 +400,11 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s19', 'every item, every pass', swapIn('stops', S6, 'S6 takes only what this pass wrote', 'S6 takes every item')],
     ['s19', 'the serial drop', swapIn('stops', S6, 'so most rerouted chain members are dropped before S5', 'so rerouted chain members are placed')],
     ["s19", "CLAUDE.md's rerouted", swap('claude', '`rerouted` (p72-4', '`rerouted` (p72-x')],
+    ['s20', "rule 1's chain-only defer", swapIn('stops', '1. **Its work cannot run', 'in a parallel rollout `defer --closure --tasks <its tasks>', 'in a parallel rollout `defer --tasks <its tasks>')],
+    ['s20', "rule 2's refusal left", swapIn('stops', '2. **It waits on other work.**', 'goes straight to rule 5, never `left`', 'is recorded `left`')],
+    ['s20', 'the parallel gate row', swap('stops', '| a parallel `gate` | — | — | `sign-ruling` | `--begin`, `defer --closure`, `--finish` (parks), no dependants |', '| a parallel `gate` | — | — | `sign-ruling` | — |')],
+    ['s20', 'an amendment dropped', swap('adr0090', '*Amended 2026-12-20 (p72-5):* they are', 'They are')],
+    ['s20', 'the probe off its def', swap('ur', 'PARALLEL_DEFER_PROBE = "def parallel_extras("', 'PARALLEL_DEFER_PROBE = "def parallel_extra("')],
   ]
   for (const [rule, why, files] of controls) only(files, [rule], `${rule}: ${why}`)
   assert.deepEqual([...new Set(controls.map(([r]) => r))].sort(), RULES, 'every rule has a control')
