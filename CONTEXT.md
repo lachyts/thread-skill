@@ -1945,7 +1945,7 @@ through time, from attention to merged PRs. Terms only — no implementation.
   and taken back after 20 hours unclaimed; a gate is signed on his own
   same-worded signature or a read-only ruling; a Felt check a `gh` or `git`
   read settles is checked, and any other is his. It never signs a gate a rollback cannot undo,
-  never acts on a held stop (a paused rollout, an open Leg, a lead
+  nor a live publish but a **Settled publish** (p72-2), never acts on a held stop (a paused rollout, an open Leg, a lead
   working), asks nothing and notifies nobody. The Stage starts it once a
   day. _Avoid_: auto-clear, triage pass.
 - **Cleared for you** — the Stops pass's ledger
@@ -1954,13 +1954,37 @@ through time, from attention to merged PRs. Terms only — no implementation.
   a closing line after, with what was done, why, the ruling quoted where one
   was applied, and how to undo it (`undo`: a command repair runs on his
   word, or a `none:` sentence). The routes' acts (p72-1) are
-  `handed-back`, `taken-back` and `checked`, beside `signed`.
+  `handed-back`, `taken-back` and `checked`, beside `signed`. A
+  **Settled publish**'s `signed` line (p72-2) also names each change it
+  settled and the record that settled it (`settled`) and the way back
+  (`oldValue`); one too long for a line takes its compact form, each change
+  cut and marked `compact: true` on both lines, and a Leg's own signature
+  of one reads stage `leg`, its undo a `none:` sentence naming the old value.
   `unfinished-rollout.py cleared --since`
   prints the closing lines in its window, for the orient and the Stage. A
   project's orient opens its report with that project's lines since its
   last default orient (`stops-seen`'s stamp, else seven days), undone ones
   left out (orient § 3, ADR 0090 § p71-5).
   _Avoid_: cleared log, pass log.
+- **Settled publish** — a Webflow publish (one publish verb on its gate)
+  every change of which is settled on **His record** (p72-2, ADR 0090
+  § p72-2): the one live publish the **Stops pass** signs, and the one a
+  chain's Leg signs itself (`sign-ruling --publish`) at its publish step,
+  on his ruling "Publish, and stop asking for these". Since a Webflow
+  publish ships everything staged, its gate names each change, another
+  chain's by its task link or Webflow item id; an open-ended rider, a
+  second act, or a change no record of his traces is unsettled, and its
+  gate is his. Its way back is the old value its task wrote before it
+  staged (`**Old value**`). _Avoid_: approved publish, safe publish.
+- **His record** — what Lachy said himself, read by allowlist: a
+  `## Approved gates` line in one of his three signature forms (never a
+  line an agent signed: the standing approval, Upkeep, the Stops pass, a
+  Leg, the lead), and his answers under a `## Decisions` heading he gave
+  (asked ahead, signed or a grill), never a Decided-for-you call. A
+  **Settled publish** reads it: one of his clauses or sentences that holds
+  the change and holds nothing back (`only`, `once`, `not`, `wait`, …), on
+  this task or on a done task that staged it, his newest word deciding.
+  _Avoid_: his approval, sign-off history.
 - **Agent-fixable block** — a block a re-dispatched agent can resolve alone.
   The live lead re-enters these itself through `reconcile-rollout.py
   auto-retry`, up to `auto_retries` times (default 2; an infra block after a

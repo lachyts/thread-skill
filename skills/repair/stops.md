@@ -22,8 +22,8 @@ the rest read the clock.
   stop's `route`, p72-1); it never acts on one that carries no `route`, a merge setting, a spend, an `unclosed` chain,
   a carried fix's Felt check or a check of feel or look (the owner rule's rules 1 and 2: never listed, and refused if
   named), a gate a rollback cannot undo (a `cannot_undo` class), a gate that Upkeep's fence or `live_publish_systems`
-  refuses, or a stop on a paused rollout (it reads held; a routed Felt check is never held). It never writes a
-  `## Launch`. It never edits a note by hand, sends a notification, raises a Call, starts a schedule run, asks a
+  refuses, unless every change the publish names is settled on his record (p72-2), or a stop on a paused rollout (it
+  reads held; a routed Felt check is never held). It never writes a `## Launch`. It never edits a note by hand, sends a notification, raises a Call, starts a schedule run, asks a
   question or runs an undo: an undo is his, run by repair on his word (repair § 3, *Overturning a Cleared-for-you
   line*).
 - **Reads for route `felt`.** Besides the eight commands, the pass may run read-only `gh` and `git` reads (`gh pr
@@ -126,7 +126,9 @@ spent or refused.
     the Launch line to add. The pass never writes a `## Launch`.
 - **`precedent`**: a gate-pending task stopped on the run route, every pending gate of which he signed in the same
   words on another task (its `## Approved gates` line, dated in his sign-off, no machine mark), none a spend, a
-  `cannot_undo` class or a live publish. `sign-ruling --task <t> --precedent <that task> --why '<why>'`.
+  `cannot_undo` class or a live publish. His sign-off is one of three forms only (p72-2): `(approved <date>)`,
+  `(approved <date>, asked ahead at orient|schedule)` or `(approved <date>, Lachy's "<words>"…)`; a line the Stops
+  pass, Upkeep, a standing approval, a Leg or the lead signed is never his precedent. `sign-ruling --task <t> --precedent <that task> --why '<why>'`.
 - **`read-only`**: a gate-pending task stopped on the run route, every pending gate of which is a `credential:` gate
   that reads as a read-only read with a key already on this Mac and names no second act (a `then`, a `;`, or an `and`
   not followed by a read verb, reads as one). `sign-ruling --task <t> --ruling '<his ruling, verbatim>' --where
@@ -163,7 +165,16 @@ spent or refused.
    decides.md`, an ADR under `docs/adr/`, or the task's own `## Decisions`.
    - A gate: `sign-ruling --task <t> --ruling '<the ruling, verbatim>' --where '<file>' --why '<why it answers this
      gate>'`. It refuses a gate a rollback cannot undo, a gate Upkeep's fence or `live_publish_systems` refuses, and
-     any pause but a stamped sign-off pause: that gate goes to rule 5.
+     any pause but a stamped sign-off pause: that gate goes to rule 5. Its refusal and the owner rule are one reading
+     (p72-2): a gate it refuses is his already, and so is every other gate of that task, its `waits` `sibling`.
+   - A Webflow publish of one publish verb, every change of which is settled on his record (p72-2), is the one live
+     publish it signs, quoting his ruling "Publish, and stop asking for these" from how-lachy-decides.md. A change is
+     settled when one clause or sentence of his signs it on this task, or, for another chain's change named by its
+     Webflow item id or its task link, when a done task that stages it records his yes to it; his newest word on it
+     decides, and a held sentence (`only`, `once`, `not`, `wait`, …) or a note of his still waiting on it makes it his.
+     A change it cannot trace, an open-ended rider (`whatever else is staged`) or a second act (a release, a deploy)
+     stays his, the stop's detail naming the change and why. Its Cleared for you line names each change's record
+     (`settled`) and its way back (`oldValue`, the task's `**Old value**` line).
    - A set-aside's question (the stop's `question`): `stops-record --begin --act answered --key <key> --home <home>
      --why '<why>' --ruling '<the ruling>' --where '<file>'` prints `{rollout, fingerprint, question, now}`; then, from
      the rollout's `root`, `record-answer --tasks <t> --rollout <rollout> --kind needs-you --ask '<question>' --answer
@@ -203,7 +214,7 @@ spent or refused.
 | Source | Rule 1 | Rule 2 | Rule 3 | Rule 4 |
 |---|---|---|---|---|
 | a chain's `set-aside` | `--begin`, `defer` the closure, `--finish` | `wait-on` | the answer path, on a `question` | `--begin`, `defer`, `--finish` (parks), no dependants |
-| a chain's `gate` | — | — | `sign-ruling` | as above |
+| a chain's `gate` | — | — | `sign-ruling` (a settled Webflow publish too, p72-2) | as above |
 | a parallel `gate` | — | — | `sign-ruling` | — |
 | a parallel `set-aside` | — | — | the answer path | — |
 | `left-out`, `take-out` | — | — | — | `stops-record --act parked` |

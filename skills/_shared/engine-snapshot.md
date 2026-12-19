@@ -104,7 +104,9 @@ because the pass reads one list across all of them and each writer must read tha
 section), and a park's `status: parked` with `parked-by:`, forms every engine reads; `sign-ruling` writes
 approve-gates' own signature (an `## Approved gates` line, `_sign_route`'s flip, a `## Notes` line, a `gate-signed` and
 a `ready` line), which every engine reads as approve-gates', and its `--unsign` puts back the `## Gate pending` form
-every engine reads; `leg.py wait-on` writes, under the same Leg lock, a row's `blocked-by:`, `status:` and `## Blocker
+every engine reads; its `--publish` (p72-2, ADR 0090 § p72-2), run by a Leg on its own `in_progress` row, writes an
+`## Approved gates` line `(approved <date>, settled publish, signed by its Leg on his ruling)`, which `GATE_ANNOT_RE`
+reads as approve-gates' annotation, a `## Notes` line and a `## Stops pass` entry, and no `gate-signed` line; `leg.py wait-on` writes, under the same Leg lock, a row's `blocked-by:`, `status:` and `## Blocker
 diagnosis` run and one Leg-log line in `set aside`'s grammar, which every live snapshot's `parse_log` reads.
 
 An `engine-snapshot:` line, whatever its exit code, means a wrong root, never the script's own failure: re-run the
