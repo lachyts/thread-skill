@@ -367,7 +367,8 @@ decides (`_felt_state`):
   passed: <his words> (Lachy)` under `## Proof log`;
 - `- <stamp> passed: <what it saw> (agent)`: `felt-check --passed --by agent` (p73-2, ADR 0081 d3 as amended
   2026-12-20), a check an agent made, recorded as the agent's and never in his name. It is refused on a carried fix,
-  nothing written: a carried fix's check is his proof;
+  nothing written: a carried fix's check is his proof. It has no undo: felt-check writes no Stops-ledger `checked`
+  line, so the Stops pass's undo below (`stops-record --overturn checked`) refuses it, as it refuses his own pass;
 - `- <stamp> failed: <his words> (Lachy) -> [[<fix>]]`: `felt-check --failed`, after it files the fix
   (`<project>-followup-felt-check`, then `-2`, `-3`…, priority high, `fixes: ["[[<slug>]]"]`, his words under `## Notes`):
   how an Escape is already counted. The fix is stamped `unreachable: true` at filing: it touches the same surface by

@@ -1609,8 +1609,9 @@ Subcommands:
               (refused unless `status: parked` with `parked-by: stops-pass` and its parked line) writes `status: open`,
               removes `parked-by:`, and in the same save the `overturned` entry and a `his` entry for the stop it puts
               back (its key read by needs-you's own builders over the changed note, in memory); `checked` (p72-1,
-              refused unless the latest `## Felt check` line is the agent's pass) appends `- <stamp> open: <the latest
-              open line's text>` and the `overturned` and `his` entries, so the check reopens his. Each undo first takes
+              refused unless the latest `## Felt check` line is the agent's pass and a ledger `checked` line names it,
+              so never felt-check --by agent's, p73-2) appends `- <stamp> open: <the latest open line's text>` and the
+              `overturned` and `his` entries, so the check reopens his. Each undo first takes
               the repeat path (_stops_repeat): (K, H)'s newest closing line an `overturned` of that act -> `[no-change]`;
               an open `began` of one whose act is done -> _stops_finish, `[no-change]`. Guard-exempt (the Engine
               snapshot guard, below). Exit 0 written or no change; 1 a refusal; 2 usage.
@@ -22618,7 +22619,8 @@ def _stops_overturn(args, tasks_dir, now, gh):
     """stops-record --overturn his|parked|checked: his undo of a pass's `his` mark, park or Felt check pass (p72-1), on
     his words (repair § 3, never run by the pass). The repeat path first, then its checks, then one `overturned` pair.
     `checked` appends `- <stamp> open: <the latest open line's text, verbatim>` and marks the reopened check his, same
-    key; it is refused when the latest line is not the agent's pass."""
+    key; it is refused when the latest line is not the agent's pass, or is an agent's pass no ledger `checked` line
+    names (felt-check --by agent's, p73-2: that pass has no overturn)."""
     undoes, key, home, words = args.overturn, args.key, args.home, args.why
     if _stops_repeat(tasks_dir, now, key, home, undoes):
         print(f"{home}: overturned {undoes} ({key}) [no-change]")
@@ -22644,6 +22646,9 @@ def _stops_overturn(args, tasks_dir, now, gh):
                         str(d.get("home") or "").casefold() == home.casefold()), None)
         st = _felt_state(note)
         opened = _felt_open_text(note)
+        if checked is None and st is not None and st["state"] == "passed" and st["text"].endswith(FELT_AGENT):
+            raise _StopsRefused(f"[[{home}]]'s latest Felt check line is an agent's pass that felt-check --by agent "
+                                "recorded, not the Stops pass: nothing to overturn")
         if checked is None or st is None or st["state"] != "passed" or not st["text"].endswith(FELT_AGENT) or \
                 opened is None:
             raise _StopsRefused(f"[[{home}]]'s latest Felt check line is not the agent's pass: nothing to overturn")
@@ -27377,7 +27382,8 @@ def cmd_felt_check(args) -> int:
     `--passed --by agent` on one is refused, nothing written, while `--failed --by agent` files the fix. Guard-exempt
     (GUARD_EXEMPT). Writes no Run-record event: a Felt check is no act. The Stops pass's `stops-record --act checked`
     (p72-1) writes the agent's passed line, which this verb then reads as passed: his way back is
-    `stops-record --overturn checked`, which reopens it."""
+    `stops-record --overturn checked`, which reopens it. A `--passed --by agent` pass has no overturn: this verb writes
+    no Stops-ledger `checked` line, so `--overturn checked` refuses it (_stops_overturn), as it refuses his own pass."""
     now = _now(args)
     tasks_dir = Path(os.path.expanduser(args.tasks_dir))
 
