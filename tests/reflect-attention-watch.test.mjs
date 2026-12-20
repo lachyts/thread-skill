@@ -243,6 +243,26 @@ test('L5: a gate left out at schedule holds as needs-you; a signed gate holds no
   assert.ok(![...c.W1, ...c.needsYou, ...c.dispatch].some((x) => x.slug === 'w-out'), 'two Sessions in the window: never listed')
 })
 
+test('L5: a hands-on step left out at schedule holds as needs-you, and its step dependant while the row stays held; a step his Done names frees both to dispatch', (t) => {
+  // p72-8: the hold is read from each note as it stands (gated_inputs.py's hands_on_hold), never as it stood at until
+  const h = setup(t)
+  const step = 'create the Stripe test account'
+  const frame = '; say when it is done, and it is scheduled again with what waits on it'
+  const stepLine = (slug) => `## Left out at schedule\n\n- 2026-10-20 ${slug}: hands-on step: ${step}${frame}\n`
+  const depLine = (slug, row) => `## Left out at schedule\n\n- 2026-10-20 ${slug}: depends on [[${row}]], left out: do [[${row}]]'s hands-on step, then /thread:orient --steer\n`
+  taskNote(h, 'h-held', { body: stepLine('h-held') })
+  taskNote(h, 'h-dep', { body: depLine('h-dep', 'h-held') })
+  taskNote(h, 'h-done', { body: `${stepLine('h-done')}\n## Hands-on steps done\n\n- ${step} (done 2026-10-22, his word)\n` })
+  taskNote(h, 'h-dep-free', { body: depLine('h-dep-free', 'h-done') })
+  const all = ['h-held', 'h-dep', 'h-done', 'h-dep-free']
+  for (const n of [1, 2, 3]) touch(h, S(n), all)
+  const c = block(h).attention.circling
+  assert.deepEqual(c.needsYou.map((x) => [x.slug, x.sessions, x.kind, x.steps, x.row]),
+    [['h-dep', 3, 'hands-on', [step], 'h-held'], ['h-held', 3, 'hands-on', [step], null]])
+  assert.deepEqual(c.dispatch.map((x) => x.slug), ['h-dep-free', 'h-done'], 'his Done frees the row and its dependant')
+  assert.deepEqual(c.W1, [])
+})
+
 // ---- L6: W2, a rollout open 48 hours with nothing merged ------------------------------------------------------------------
 
 test('L6: W2 lists an open rollout 48 hours in with no merge, a real rollout note with no record from its captured day; closed, young, merged or not-rollout notes are not listed', (t) => {
