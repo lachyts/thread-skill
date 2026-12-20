@@ -1523,25 +1523,30 @@ Subcommands:
               failed <stamp>: [[<fix>]] filed; …` whatever moved, a --seen line included; passed, every item not yet
               moved is moved (`felt check passed <stamp>`). A note with no clears: item is proven at Live, as before.
 
-  felt-check  Close a task's Felt check on Lachy's word, or list the open ones (p52-2, ADR 0081 d3; vault-grammar §
-              Felt check): `felt-check (--task S (--passed TEXT | --failed TEXT) | --list [--rollout N]) [--tasks-dir D]
-              [--now T] [--dry-run] [--json]`. TEXT is one line of at most SEEN_MAX characters with no control
-              character, else exit 2. The note is the walk index's (root or Archive/, never Archive/Rollouts/); its
-              latest `## Felt check` line decides (_felt_state). It acts when that line is open, or failed on a carried
-              fix (a retry, whatever the filed fix's state), and the note is due (_felt_due: landed, and Live for a
-              carried fix). Exit 1, nothing written: no note, no Felt check line, not due (`not landed`, or `a carried
-              fix not live yet: try it once prove stamps live:`), the latest line passed, or failed on a task that is
-              not a carried fix. --passed appends `- <stamp> passed: <text> (Lachy)`, and on a carried fix the Proof log
-              line `- <stamp> felt check passed: <text> (Lachy)`, which prove reads on its next run. --failed first files
-              the fix, `<project>-followup-felt-check` (then `-2`, `-3`… until the stem is free in the walk index, an
-              exclusive create) in _new_task_fm's shape, priority high, `fixes: ["[[<slug>]]"]`, `unreachable: true`
-              (the same surface: its review is doubled and its approval opens its own Felt check), his words under ##
-              Notes, then appends `- <stamp> failed: <text> (Lachy) -> [[<fix>]]` (a save that fails removes the fix
-              it filed). --list prints _felt_checks' rows (`open`, and `again` for a carried fix whose failed check's fix
-              is due, dropped or not found), --rollout keeping the notes whose `rollout:` names it. Guard-exempt (the
-              Engine snapshot guard, below); it writes no Run-record event: a Felt check is no act. An `open` check on a
-              task that is not a carried fix is first the Stops pass's (p72-1, route `felt`): `stops-record --act
-              checked` appends `- <stamp> passed: <what it saw> (agent)` (FELT_AGENT), which closes it like his pass.
+  felt-check  Close a task's Felt check on Lachy's word, or an agent's (--by agent, p73-2), or list the open ones
+              (p52-2, ADR 0081 d3; vault-grammar § Felt check): `felt-check (--task S (--passed TEXT | --failed TEXT)
+              [--by lachy|agent] | --list [--rollout N]) [--tasks-dir D] [--now T] [--dry-run] [--json]`. TEXT is one
+              line of at most SEEN_MAX characters with no control character, else exit 2. The note is the walk index's
+              (root or Archive/, never Archive/Rollouts/); its latest `## Felt check` line decides (_felt_state). It
+              acts when that line is open, or failed on a carried fix (a retry, whatever the filed fix's state), and the
+              note is due (_felt_due: landed, and Live for a carried fix). Exit 1, nothing written: no note, no Felt
+              check line, not due (`not landed`, or `a carried fix not live yet: try it once prove stamps live:`), the
+              latest line passed, or failed on a task that is not a carried fix. The mark M is `(Lachy)` (FELT_HIS)
+              with no --by or --by lachy, and `(agent)` (FELT_AGENT) with --by agent: a check an agent made is the
+              agent's, never his (ADR 0081 d3 as amended 2026-12-20). --passed appends `- <stamp> passed: <text> M`,
+              and on a carried fix the Proof log line `- <stamp> felt check passed: <text> M`, which prove reads on its
+              next run; --passed --by agent on a carried fix exits 1, nothing written (its check is his proof, as the
+              Stops pass's precheck holds). --failed first files the fix, `<project>-followup-felt-check` (then `-2`,
+              `-3`… until the stem is free in the walk index, an exclusive create) in _new_task_fm's shape, priority
+              high, `fixes: ["[[<slug>]]"]`, `unreachable: true` (the same surface: its review is doubled and its
+              approval opens its own Felt check), his words under ## Notes (with --by agent, `An agent tried … What it
+              saw:`, never his words), then appends `- <stamp> failed: <text> M -> [[<fix>]]` (a save that fails
+              removes the fix it filed). --list prints _felt_checks' rows (`open`, and `again` for a carried fix whose
+              failed check's fix is due, dropped or not found), --rollout keeping the notes whose `rollout:` names it;
+              --by with --list exits 2. Guard-exempt (the Engine snapshot guard, below); it writes no Run-record event:
+              a Felt check is no act. An `open` check on a task that is not a carried fix is first the Stops pass's
+              (p72-1, route `felt`): `stops-record --act checked` appends `- <stamp> passed: <what it saw> (agent)`
+              (FELT_AGENT), which closes it like his pass.
 
   stops-record  The Stops pass's record of one act on one stop (p71-4, ADR 0090 § p71-4; skills/repair/stops.md):
               `stops-record (--act his|parked|left|checked | --begin --act rerouted|parked|answered|handed-back |
@@ -1604,8 +1609,9 @@ Subcommands:
               (refused unless `status: parked` with `parked-by: stops-pass` and its parked line) writes `status: open`,
               removes `parked-by:`, and in the same save the `overturned` entry and a `his` entry for the stop it puts
               back (its key read by needs-you's own builders over the changed note, in memory); `checked` (p72-1,
-              refused unless the latest `## Felt check` line is the agent's pass) appends `- <stamp> open: <the latest
-              open line's text>` and the `overturned` and `his` entries, so the check reopens his. Each undo first takes
+              refused unless the latest `## Felt check` line is the agent's pass and a ledger `checked` line names it,
+              so never felt-check --by agent's, p73-2) appends `- <stamp> open: <the latest open line's text>` and the
+              `overturned` and `his` entries, so the check reopens his. Each undo first takes
               the repeat path (_stops_repeat): (K, H)'s newest closing line an `overturned` of that act -> `[no-change]`;
               an open `began` of one whose act is done -> _stops_finish, `[no-change]`. Guard-exempt (the Engine
               snapshot guard, below). Exit 0 written or no change; 1 a refusal; 2 usage.
@@ -5618,8 +5624,9 @@ def _legacy_climb(task) -> str:
 # reconcile stamps a task-mode row's mark on its note (`unreachable: true`, sticky, never removed), which mark-started
 # prints for the lead to pass as args.task.unreachable, and writes one open `## Felt check` line when a stamped note
 # of public work approves (p73-1: one of its projects' notes reads `public: true`, _project_public). The latest line
-# decides (_felt_state); felt-check closes it on Lachy's word; prove holds a fix while its check is open or failed
-# (_prove_judge). Nothing here writes a Run-record event or notifies anyone.
+# decides (_felt_state); felt-check closes it on Lachy's word, or with --by agent on an agent's, marked `(agent)`
+# (p73-2); prove holds a fix while its check is open or failed (_prove_judge). Nothing here writes a Run-record event
+# or notifies anyone.
 UNREACHABLE_KEY = "unreachable"
 FELT_CHECK_SECTION = "## Felt check"
 UNREACHABLE_EARLIER = "marked by an earlier call of this task"   # task.workflow.js unreachableWhy's fallback, verbatim
@@ -22593,7 +22600,8 @@ def _stops_overturn_entries(note, stamp, source, key, words, undoes, marked, lin
             f"You overturned the Stops pass's {undoes} of {when}: {_stops_fold(words, 2000)}"))
 
 
-FELT_AGENT = "(agent)"   # the pass's Felt check pass line ends so (p72-1); his own ends `(Lachy)`
+FELT_AGENT = "(agent)"   # the pass's Felt check pass line ends so (p72-1), and felt-check --by agent's (p73-2)
+FELT_HIS = "(Lachy)"     # his own: felt-check's lines with no --by, or --by lachy
 
 
 def _felt_open_text(note):
@@ -22611,7 +22619,8 @@ def _stops_overturn(args, tasks_dir, now, gh):
     """stops-record --overturn his|parked|checked: his undo of a pass's `his` mark, park or Felt check pass (p72-1), on
     his words (repair § 3, never run by the pass). The repeat path first, then its checks, then one `overturned` pair.
     `checked` appends `- <stamp> open: <the latest open line's text, verbatim>` and marks the reopened check his, same
-    key; it is refused when the latest line is not the agent's pass."""
+    key; it is refused when the latest line is not the agent's pass, or is an agent's pass no ledger `checked` line
+    names (felt-check --by agent's, p73-2: that pass has no overturn)."""
     undoes, key, home, words = args.overturn, args.key, args.home, args.why
     if _stops_repeat(tasks_dir, now, key, home, undoes):
         print(f"{home}: overturned {undoes} ({key}) [no-change]")
@@ -22637,6 +22646,9 @@ def _stops_overturn(args, tasks_dir, now, gh):
                         str(d.get("home") or "").casefold() == home.casefold()), None)
         st = _felt_state(note)
         opened = _felt_open_text(note)
+        if checked is None and st is not None and st["state"] == "passed" and st["text"].endswith(FELT_AGENT):
+            raise _StopsRefused(f"[[{home}]]'s latest Felt check line is an agent's pass that felt-check --by agent "
+                                "recorded, not the Stops pass: nothing to overturn")
         if checked is None or st is None or st["state"] != "passed" or not st["text"].endswith(FELT_AGENT) or \
                 opened is None:
             raise _StopsRefused(f"[[{home}]]'s latest Felt check line is not the agent's pass: nothing to overturn")
@@ -27338,27 +27350,40 @@ def _felt_text(raw):
     return text if text and len(raw) <= SEEN_MAX and not FLAKE_CTRL_RE.search(raw) else None
 
 
-def _write_felt_fix(path, note, slug, text, now):
+def _write_felt_fix(path, note, slug, text, now, by=None):
     """File a failed Felt check's fix: _new_task_fm's shape (projects copied, priority high), `fixes:` naming the
     task, `unreachable: true` (it touches the same surface by definition, so mark-started passes the stamp, its master
     review is doubled and its approval writes its own open Felt check on public work, whatever its planner or the
-    repo's path list says: its projects are copied, so a public task's fix opens one, p73-1), his words quoted under
-    ## Notes. Exclusive: an existing file is never overwritten (FileExistsError)."""
+    repo's path list says: its projects are copied, so a public task's fix opens one, p73-1), the words quoted under
+    ## Notes: his (by None or `lachy`), or with by `agent` (p73-2) what the agent saw, said to be the agent's and never
+    his. Exclusive: an existing file is never overwritten (FileExistsError)."""
+    day = now.astimezone().date().isoformat()
+    if by == "agent":
+        said = [f"An agent tried [[{slug}]] on the live site on {day} (its Felt check, ADR 0081) and it failed. What "
+                "it saw:", "", f"> {text}", "",
+                "It landed on an Unreachable surface: no check in its rollout's verifier exercises it, so this check "
+                "is the evidence. Fix what it saw; `fixes:` counts it as an Escape of the landed task. These are the "
+                "agent's words, not Lachy's."]
+    else:
+        said = [f"Lachy tried [[{slug}]] by hand on {day} (its Felt check, ADR 0081) and it failed. His words:", "",
+                f"> {text}", "",
+                f"It landed on an Unreachable surface: no check in its rollout's verifier exercises it, so his check "
+                "is the evidence. Fix what he saw; `fixes:` counts it as an Escape of the landed task."]
     lines = [*_new_task_fm(note, now, "high", [f'fixes: ["[[{slug}]]"]', f"{UNREACHABLE_KEY}: true"]), "",
-             f"# Fix [[{slug}]]: its Felt check failed", "", "## Notes", "",
-             f"Lachy tried [[{slug}]] by hand on {now.astimezone().date().isoformat()} (its Felt check, ADR 0081) and it "
-             "failed. His words:", "", f"> {text}", "",
-             f"It landed on an Unreachable surface: no check in its rollout's verifier exercises it, so his check is the "
-             "evidence. Fix what he saw; `fixes:` counts it as an Escape of the landed task."]
+             f"# Fix [[{slug}]]: its Felt check failed", "", "## Notes", "", *said]
     with open(path, "x") as fh:
         fh.write("\n".join(lines) + "\n")
 
 
 def cmd_felt_check(args) -> int:
-    """`felt-check` (p52-2, ADR 0081 d3; vault-grammar § Felt check): close a task's Felt check on Lachy's word, or list
-    the open ones. Guard-exempt (GUARD_EXEMPT). Writes no Run-record event: a Felt check is no act. The Stops pass's
-    `stops-record --act checked` (p72-1) writes the agent's passed line, which this verb then reads as passed: his way
-    back is `stops-record --overturn checked`, which reopens it."""
+    """`felt-check` (p52-2, ADR 0081 d3; vault-grammar § Felt check): close a task's Felt check on Lachy's word, or
+    with `--by agent` (p73-2, ADR 0081 d3 as amended 2026-12-20) on an agent's check, recorded as the agent's
+    (`(agent)`, FELT_AGENT) and never in his name; or list the open ones. A carried fix's pass stays his:
+    `--passed --by agent` on one is refused, nothing written, while `--failed --by agent` files the fix. Guard-exempt
+    (GUARD_EXEMPT). Writes no Run-record event: a Felt check is no act. The Stops pass's `stops-record --act checked`
+    (p72-1) writes the agent's passed line, which this verb then reads as passed: his way back is
+    `stops-record --overturn checked`, which reopens it. A `--passed --by agent` pass has no overturn: this verb writes
+    no Stops-ledger `checked` line, so `--overturn checked` refuses it (_stops_overturn), as it refuses his own pass."""
     now = _now(args)
     tasks_dir = Path(os.path.expanduser(args.tasks_dir))
 
@@ -27369,6 +27394,8 @@ def cmd_felt_check(args) -> int:
     if args.list:
         if args.task or args.passed is not None or args.failed is not None:
             return usage("--list takes no --task, --passed or --failed")
+        if args.by is not None:
+            return usage("--by goes with --task")
         rollout = None
         if args.rollout:
             raw = args.rollout.strip()
@@ -27389,9 +27416,11 @@ def cmd_felt_check(args) -> int:
         return usage("--task takes one of --passed TEXT or --failed TEXT")
     text = _felt_text(args.passed if args.passed is not None else args.failed)
     if text is None:
-        return usage(f"--passed and --failed take one line of his words, at most {SEEN_MAX} characters, no control "
-                     "characters")
+        return usage(f"--passed and --failed take one line of his words (or with --by agent what the agent saw), at "
+                     f"most {SEEN_MAX} characters, no control characters")
     passed = args.passed is not None
+    agent = args.by == "agent"
+    mark = FELT_AGENT if agent else FELT_HIS
     slug = _wikilink_slug(args.task.strip()) if args.task.strip().startswith("[[") else args.task.strip()
 
     def refuse(why):
@@ -27418,11 +27447,14 @@ def cmd_felt_check(args) -> int:
         fix = f" (its fix [[{st['fix']}]] is the way on)" if st["fix"] else ""
         return refuse(f"its Felt check failed {st['stamp']} and it is not a carried fix: closed for good{fix}")
     stamp, carried = _stamp(now), _carried_fix(note)
+    if passed and agent and carried:   # ADR 0081 d3 (p72-1): the Stops pass's precheck refuses the same
+        return refuse("a carried fix's Felt check is his proof: an agent's pass never proves it; record what it saw "
+                      "only if it failed")
     would = "would write " if args.dry_run else ""
     if passed:
-        note.append_line(FELT_CHECK_SECTION, f"- {stamp} passed: {text} (Lachy)")
+        note.append_line(FELT_CHECK_SECTION, f"- {stamp} passed: {text} {mark}")
         if carried:
-            note.append_line(PROOF_LOG_SECTION, f"- {stamp} felt check passed: {text} (Lachy)")
+            note.append_line(PROOF_LOG_SECTION, f"- {stamp} felt check passed: {text} {mark}")
         try:
             note.save(dry_run=args.dry_run)
         except OSError as e:
@@ -27444,14 +27476,14 @@ def cmd_felt_check(args) -> int:
         if args.dry_run:
             break
         try:
-            _write_felt_fix(tasks_dir / f"{name}.md", note, slug, text, now)
+            _write_felt_fix(tasks_dir / f"{name}.md", note, slug, text, now, args.by)
         except FileExistsError:
             continue
         except OSError as e:
             return refuse(f"cannot file its fix {name}: {e}")
         fix_path = tasks_dir / f"{name}.md"
         break
-    note.append_line(FELT_CHECK_SECTION, f"- {stamp} failed: {text} (Lachy) -> [[{name}]]")
+    note.append_line(FELT_CHECK_SECTION, f"- {stamp} failed: {text} {mark} -> [[{name}]]")
     try:
         note.save(dry_run=args.dry_run)
     except OSError as e:
@@ -30542,14 +30574,21 @@ def _parser():
     pv.add_argument("--on-his-word", action="store_true", help="with --seen: Lachy's word (required for a link item)")
     pv.set_defaults(func=cmd_prove)
 
-    fc = sub.add_parser("felt-check", help="p52-2 (ADR 0081 d3): close a task's Felt check on Lachy's word (--passed or "
-                                           "--failed files a fix), or --list the open ones; guard-exempt")
+    fc = sub.add_parser("felt-check", help="p52-2 (ADR 0081 d3): close a task's Felt check on Lachy's word, or an "
+                                           "agent's with --by agent (--passed or --failed files a fix), or --list the "
+                                           "open ones; guard-exempt")
     which = fc.add_mutually_exclusive_group(required=True)
-    which.add_argument("--task", default=None, help="the task whose Felt check his words close")
+    which.add_argument("--task", default=None, help="the task whose Felt check his words, or with --by agent what the "
+                                                    "agent saw, close")
     which.add_argument("--list", action="store_true", help="the open Felt checks, Archive included (never "
                                                          "Archive/Rollouts/)")
-    fc.add_argument("--passed", default=None, help="with --task: his words, one line (at most 300 characters)")
-    fc.add_argument("--failed", default=None, help="with --task: his words, one line; files a fix with fixes:")
+    fc.add_argument("--passed", default=None, help="with --task: his words, or with --by agent what the agent saw, one "
+                                                   "line (at most 300 characters)")
+    fc.add_argument("--failed", default=None, help="with --task: his words, or with --by agent what the agent saw, one "
+                                                   "line; files a fix with fixes:")
+    fc.add_argument("--by", choices=("lachy", "agent"), default=None,
+                    help="with --task (p73-2): who made the check; agent marks the line (agent), never (Lachy), and "
+                         "refuses --passed on a carried fix; absent reads as lachy")
     fc.add_argument("--rollout", default=None, help="with --list: only the notes whose rollout: names it (path or slug)")
     fc.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help=tasks_dir_help)
     fc.add_argument("--now", type=_iso_arg, default=None, help=now_help)

@@ -2278,7 +2278,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   takes a doubled review and, on public work, a Felt check of its own. An
   open check on a task that is no Carried fix is first the **Stops pass**'s
   (p72-1): an agent checks it when a read-only `gh` or `git` read settles
-  it, recorded `checked` with what it saw, and any other is marked his.
+  it, recorded `checked` with what it saw, and any other is marked his. An
+  agent's check made on his ruling (Animately's live walk) is recorded
+  through `felt-check --by agent` and marked `(agent)`, never as his words
+  (p73-2).
   _Avoid_: sign-off (that is a gate), QA.
 
 ## Run record and tuning

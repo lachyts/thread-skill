@@ -365,12 +365,19 @@ decides (`_felt_state`):
   keep one;
 - `- <stamp> passed: <his words> (Lachy)`: `felt-check --passed`; on a carried fix it also logs `- <stamp> felt check
   passed: <his words> (Lachy)` under `## Proof log`;
+- `- <stamp> passed: <what it saw> (agent)`: `felt-check --passed --by agent` (p73-2, ADR 0081 d3 as amended
+  2026-12-20), a check an agent made, recorded as the agent's and never in his name. It is refused on a carried fix,
+  nothing written: a carried fix's check is his proof. It has no undo: felt-check writes no Stops-ledger `checked`
+  line, so the Stops pass's undo below (`stops-record --overturn checked`) refuses it, as it refuses his own pass;
 - `- <stamp> failed: <his words> (Lachy) -> [[<fix>]]`: `felt-check --failed`, after it files the fix
   (`<project>-followup-felt-check`, then `-2`, `-3`…, priority high, `fixes: ["[[<slug>]]"]`, his words under `## Notes`):
   how an Escape is already counted. The fix is stamped `unreachable: true` at filing: it touches the same surface by
   definition, so its master review is doubled and its approval writes its own open line (its projects are copied, so a
   public task's fix opens one, p73-1), whatever its planner, its implementer or the repo's `unreachable_paths` say. A
   failed check closed for good is re-checked through its fix.
+- `- <stamp> failed: <what it saw> (agent) -> [[<fix>]]`: `felt-check --failed --by agent` (p73-2), on any due check a
+  `--failed` takes, a carried fix's included. It files the same fix, whose `## Notes` read `An agent tried [[<slug>]] on
+  the live site on <date> … What it saw:` over the quote and say the words are the agent's, never "His words".
 - `- <stamp> passed: <what it saw> (agent)` (p72-1, ADR 0090 § p72-1): the Stops pass's `stops-record --act checked
   --saw '<what it saw>'`, only on an `open` check of a task that is not a carried fix, when a read-only `gh` or `git`
   read settles it. It closes the row as his `passed` line does; it never writes `## Proof log` and files no fix (a
@@ -394,6 +401,8 @@ notified, and a Felt check is no act on the Hands-off rate. An `open` row on a t
 an `again` row are his.
 
 **The way out** at any time is his word: `felt-check --task <slug> --passed|--failed "<his words>"` (`/thread:repair` 3h).
+A check an agent made on his ruling (Animately's live walk) goes through the same verb with `--by agent`, so its line
+reads `(agent)`.
 Dropping the carried fix is no route: its code is merged, a dropped note reads unlanded (`_landed`), so `_dep_status`
 holds every task that depends on it, and his check is the only evidence.
 
