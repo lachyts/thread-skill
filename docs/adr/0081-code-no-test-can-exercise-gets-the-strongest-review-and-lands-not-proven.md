@@ -35,6 +35,9 @@ included, runs on Opus, so both reviewers run on Opus for the rest of that call.
 
 *(Amended 2026-12-19 by thread-skill-p73-1: decision 3's Felt check opens only on public work.)*
 
+*(Amended 2026-12-20 by thread-skill-p73-2: decision 3's check an agent made is recorded as the agent's, `felt-check
+--by agent`.)*
+
 ## Context
 
 The master review approves a task on reading alone when no check in its rollout's verifier exercises its code:
@@ -79,6 +82,11 @@ should need before it merges, he picked: **a stronger review, then land flagged.
    until his Felt check proves it" above now holds on public work only: an internal Unreachable carried fix opens no
    check, so `prove` (`_prove_judge`) reads no Felt check on it and proves it by its `clears:` items, as ADR 0078
    proves any fix.
+   *Amended 2026-12-20 (p73-2):* on 18 Dec 2026 Lachy ruled that Animately's checks go "Agent first, I see what's
+   left", so an agent now makes most of them on the live site. An agent's check is recorded as the agent's,
+   `felt-check --by agent`, its line marked `(agent)` and a failure's fix worded "An agent tried … What it saw:",
+   never in his name or as his words; with no `--by` the verb records his word, as before. A carried fix's pass stays
+   his: `--passed --by agent` on one is refused, while an agent's failure on one still files its fix.
 
 Considered: *hold the pull request for his own check* (offered, not picked: every device task and its dependants
 would wait on him); *no special rule* (offered, not picked: October's pattern continues); *a live smoke before
