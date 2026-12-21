@@ -336,9 +336,10 @@ the in-place checkout coexist as peers (ADR 0042); the one exception, a separate
 another by path, never meets the outer one either (p33-3). schedule § 0 runs
 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py check` against the resolved repo path last,
 after the pushed-base check, and its one stdout line decides: see schedule § 0 for each outcome (`none`,
-`supersede`, `file`, `interrupted`, `join`, `refuse`) and its remedy. This project's running rollout on the repo is
-joined in place (`join`, ADR 0078 d6); one paused or never started without --regenerate, or another project's on
-this run's own clone, is a stop, never a second rollout beside it. Schedule step 6 runs the check again with
+`supersede`, `file`, `interrupted`, `join`, `refuse`) and its remedy. This project's running rollout on the repo, or
+its never-started one a lead holds (p74-4), is joined in place (`join`, ADR 0078 d6); one paused, or never started
+with no lead holding it, without --regenerate, or another project's on this run's own clone, is a stop, never a
+second rollout beside it. Schedule step 6 runs the check again with
 `--after-none` when § 0 read `none`, as its last act before it writes the note: a note of this project written in
 between is joined, running or not yet started, never a second one written beside it (p65-3). Serial chains take turns on shared surfaces instead, by rank (ADR 0067 d4, d9); only a parallel root refuses one: schedule
 § Serial path runs the same script with `--shape serial`, once per chain. Beside it sits orient § 6's

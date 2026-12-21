@@ -456,7 +456,10 @@ neither: a hold blocks starts, and an approved queue's verdict has outcomes a tr
   one written since; a done or dropped anchor waits; one neither paused (an Engine catch-up's `paused:` reads running, and
   so does a Lead hand-over's, p55-5)
   nor never started (`approved_unrun`) waits, since schedule regenerates no running rollout: it joins its queue,
-  `--regenerate` not applied (ADR 0078 d6). So a successor
+  `--regenerate` not applied (ADR 0078 d6); and a never-started anchor, not incomplete, that a lead holds (a Run
+  record `lead-entry` or a valued `started_unattended:`, never an approved queue: reconcile-rollout.py's
+  `lead_holds`, p74-4) waits too, since schedule joins it; an incomplete one fires, as schedule supersedes it. So a
+  successor
   is never touched by the prior's merge, whether the entry sits on the prior or on a carried task, and one written on a
   successor's own rollout note fires as any other. A `regenerate` written against a rollout that runs to its end lapses
   at its close, listed under `waiting`. `fire` runs the same reading.
