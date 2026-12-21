@@ -1914,27 +1914,30 @@ Subcommands:
               ledger holds its re-run of (R, 1) made under MASTER_RERUN_GRACE (10 min) ago, not listed yet. A run whose
               latest read is green is final. A run R whose latest read is red is final when (f1) run_attempt >= 2 (its
               one re-run was made, whatever came of it; one that ended with no verdict leaves R's latest read at attempt
-              1); (f2) a newer run is listed, so R is decided on its one read and its suites are confirmed by the next
-              read; (f3) R is newest at run_attempt 1, W is red and F(R's read) ⊆ F(W): every suite is already confirmed,
-              so a re-run could add nothing (a repeated red files a run sooner, and a publisher red that returns on the
-              next run is never re-run, Decided for you 13); (f4) the ledger holds GitHub's refusal of R's re-run; (f5)
-              the ledger holds R's re-run made MASTER_RERUN_GRACE ago or more and the list still shows R completed at
-              attempt 1 (never seen: R is decided on its one read). Otherwise R, newest, completed, red, at attempt 1,
-              not covered and in no ledger entry, gets its one re-run and nothing is filed for it meanwhile; no re-run is
-              ever planned for a (run, attempt) the ledger holds. retest names what re-tested R's verdict read, apart
-              from finality, the first that holds: `rerun` (R's own re-run attempt has a verdict), `refused` (f4),
-              `covered` (f3), `next-run` (a newer run is pending or has a read: a re-run a newer push cancelled
-              included), `none` (every newer run completed with no verdict, R's re-run ended with no verdict and no
-              newer run, or f5). A suite is confirmed at read X when it is in F(X) and F(W(X)); confirmed(R) is the union
-              over R's reads, so (F(attempt 1) ∩ F(attempt 2)) ∪ (F(R's first read) ∩ F(W of it)), and a suite red on
-              attempt 2 alone waits for the next read. Decided for you 13's publisher red as run sequences: newest after
-              a green, one re-run, and a pass is a blip (`rerun-pass`, publisherOnly, no task); red with a newer run
-              already pending, final and `unconfirmed`, and the next run's publisher red is covered: a publisher task, no
-              re-run ("on the next default-branch run's publisher" read so); red straight after a blip, a first red with
-              its own one re-run (a publisher-only `--failed` re-run re-runs just that job). G is the newest run older
-              than R whose last read is green, from the listed history, never a rollout's merges, so every lead derives
-              the same G, trail, keys and stems; with none listed, since is null, trailFloor true, and the trail runs
-              from the oldest listed run.
+              1; since p74-1 that re-run may be the Primary refresh's infra re-run (green-tip.py's master run) of an
+              attempt 1 with no verdict: R's first read is then its attempt 2, final on that one read and confirmed only
+              against W, the previous run's read, so after a green W it is `unconfirmed` (retest `rerun`), with no task
+              and no re-run, and the next run's read confirms it); (f2) a newer run is listed, so R is decided on its
+              one read and its suites are confirmed by the next read; (f3) R is newest at run_attempt 1, W is red and
+              F(R's read) ⊆ F(W): every suite is already confirmed, so a re-run could add nothing (a repeated red files
+              a run sooner, and a publisher red that returns on the next run is never re-run, Decided for you 13); (f4)
+              the ledger holds GitHub's refusal of R's re-run; (f5) the ledger holds R's re-run made MASTER_RERUN_GRACE
+              ago or more and the list still shows R completed at attempt 1 (never seen: R is decided on its one read).
+              Otherwise R, newest, completed, red, at attempt 1, not covered and in no ledger entry, gets its one re-run
+              and nothing is filed for it meanwhile; no re-run is ever planned for a (run, attempt) the ledger holds.
+              retest names what re-tested R's verdict read, apart from finality, the first that holds: `rerun` (R's own
+              re-run attempt has a verdict), `refused` (f4), `covered` (f3), `next-run` (a newer run is pending or has a
+              read: a re-run a newer push cancelled included), `none` (every newer run completed with no verdict, R's
+              re-run ended with no verdict and no newer run, or f5). A suite is confirmed at read X when it is in F(X)
+              and F(W(X)); confirmed(R) is the union over R's reads, so (F(attempt 1) ∩ F(attempt 2)) ∪ (F(R's first
+              read) ∩ F(W of it)), and a suite red on attempt 2 alone waits for the next read. Decided for you 13's
+              publisher red as run sequences: newest after a green, one re-run, and a pass is a blip (`rerun-pass`,
+              publisherOnly, no task); red with a newer run already pending, final and `unconfirmed`, and the next run's
+              publisher red is covered: a publisher task, no re-run ("on the next default-branch run's publisher" read
+              so); red straight after a blip, a first red with its own one re-run (a publisher-only `--failed` re-run
+              re-runs just that job). G is the newest run older than R whose last read is green, from the listed
+              history, never a rollout's merges, so every lead derives the same G, trail, keys and stems; with none
+              listed, since is null, trailFloor true, and the trail runs from the oldest listed run.
               Decisions: each final R's lines, keyed (repo, runId, attempt, outcome) in master-runs.jsonl, a held key
               skipped. Latest read green after a red read of R itself: `rerun-pass` (publisherOnly when every red read
               of R was the publisher alone), no task, never a Flake. Latest read green and W(R's first read) red:

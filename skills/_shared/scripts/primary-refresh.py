@@ -26,10 +26,10 @@ run, one pass, in this order:
      busy line and stops here.
   1. --log F: a log over 1 MiB moves to F.1 first, one generation kept (a pass whose stdout or stderr is that file
      carries on in a fresh F); never under --dry-run, and a missing log directory skips it.
-  2. The state is read. 3. Each checkout's pass (below). 3a. The live file (below). 3b. The prove step (below), on the
-     installed copy or under --prove. 4. The self-update and 5. the job check, on the installed copy only. 6. The state
-     is written, when it changed or read as corrupt, never under --dry-run. 7. The landing carrier, on the installed
-     copy only, never under --dry-run (below).
+  2. The state is read. 3. Each checkout's pass (below), then the master run (below), on a real pass only. 3a. The
+     live file (below). 3b. The prove step (below), on the installed copy or under --prove. 4. The self-update and 5.
+     the job check, on the installed copy only. 6. The state is written, when it changed or read as corrupt, never
+     under --dry-run. 7. The landing carrier, on the installed copy only, never under --dry-run (below).
 
 The run lock (ADR 0066's amendment of 2026-12-05, p61-3): one real pass at a time per state file. A real pass (never
 --dry-run) takes an exclusive flock on the lock file beside its state file, _lock_file's: the state file's `.json`
@@ -191,17 +191,36 @@ either copy, with other targets or with --also left off, never drops the job's s
 checkout the job does not watch stands until a pass on that checkout clears it or the next install drops it (below).
 
 The waits file (ADR 0084 d1 and Decided for you 9), beside the state file: primary-green.json, {"v": 1, "green":
-{<checkout path>: {since, green, origin, behind, branch, outcome}}}, through background_job.py's read_state and
-write_state, written only when it changes, never under --dry-run; a corrupt file is one WARN. An entry is opened or kept
-after a pass that leaves the checkout at a Green tip behind origin's tip (current at it, moved to it, repaired to it),
-`since` reset whenever the Green tip moves; dropped once the repo reads origin's tip (no Green tip, or the Green tip at
-origin's tip) or the checkout stands past it; left as it is on a hold, a failed fetch or any other stuck outcome. A wait
-is no spell: it never enters primary-refresh.json, so `_due` and every older copy's `stuck` never see it, and Chorus
-reads only its FILES (carried-fixes.json, primary-live.json, primary-refresh.json) and `stuck` rows.
+{<checkout path>: {since, green, origin, behind, branch, outcome, cause?, causeKind?}}}, through background_job.py's
+read_state and write_state, written only when it changes, never under --dry-run; a corrupt file is one WARN. An entry
+is opened or kept after a pass that leaves the checkout at a Green tip behind origin's tip (current at it, moved to it,
+repaired to it), `since` reset whenever the Green tip moves; dropped once the repo reads origin's tip (no Green tip, or
+the Green tip at origin's tip) or the checkout stands past it; left as it is on a hold, a failed fetch or any other
+stuck outcome. `cause` and `causeKind` are the master run's (below), kept while the Green tip and origin's tip both
+stand, dropped when either moves. A wait is no spell: it never enters primary-refresh.json, so `_due` and every older
+copy's `stuck` never see it, and Chorus reads only its FILES (carried-fixes.json, primary-live.json,
+primary-refresh.json) and `stuck` rows.
+
+The master run (p74-1), after every checkout's pass on a real pass (never under --dry-run, so never in the smoke, and
+never from `stuck`): when the primary's own reading (c2) is a Green tip behind origin's tip, whatever the primary read
+(at it, past it, ahead, diverged, busy, held, refused) and whether or not it has a wait, green-tip.py (the bundle's
+copy, else the primary's; one with no master_run, or none, is skipped with no line) runs master_run(<primary>, <d>,
+<origin's tip as c2 read it>, act=True, budget MASTER_BUDGET (60 s), now=the pass's time) in process through this
+pass's child runner; its docstring holds the rules. It reads master's newest `full suite` run and asks GitHub to re-run
+it when its only non-passing jobs never got a runner (cancelled with no steps), at most twice a run, its ledger in
+green-tip.json, so a runner that never arrives no longer leaves the Green tip trailing until the next push. An --also
+checkout is never asked. A pass that asked prints one line after the checkout lines (so the first line, which the smoke
+and the reset-primary trigger read, is unchanged): `master run: re-ran run <n> (id <id>; <k> jobs cancelled; <a> of
+2)`, `master run: GitHub refused the re-run of run <n> (id <id>): <why>`, or `master run: the re-run of run <n> (id
+<id>) failed (<why>): asked again after 1 h`. The primary's wait, when it has one, takes the reading's cause and
+causeKind (infra, running, red or stopped); `none` drops both; `unread` leaves them as they are. An exception is one
+stderr line, `WARN: primary-refresh: master run: <Type>: <msg>`, and changes no outcome, spell or write; a signal
+stops it as any child. It adds up to about 62 s to a pass, inside launchd's 300 s interval.
 
 stuck, a read that writes nothing (no rotation, no prune, no fetch, no temp file): the spells due now, for
 /thread:status's Primary refresh line. It prints one JSON line, {"state": <path>, "stuck": [{key, name, kind, since,
-outcome}], "waits": [{key, name, since, green, origin, behind, branch, outcome}], "line": <str or null>}: waits holds
+outcome}], "waits": [{key, name, since, green, origin, behind, branch, outcome, cause, causeKind}] (cause and causeKind
+null when the master run set none), "line": <str or null>}: waits holds
 every entry of the waits file beside the state file, sorted by key. A spell is due once it is 24 h old from `since` (STUCK_AFTER, ADR 0066's first
 notice), or at once when its kind is timed-out (a merge stopped mid-checkout may have left the live-loaded tree half
 updated); a `since` in the future is never due. Due spells are ordered oldest first. A path key is named by its
@@ -211,7 +230,8 @@ joined with ` · `, each `<name>: <outcome> (stuck since <since16>[; git -C <key
 due (no file included). An entry with no kind (before p37-7) reads the outcome `stuck (kind not yet read)`. It is a
 point-in-time read with no window, only --now, and no freshness check. `line` also joins, after the spells, every wait
 at least GREEN_WAIT_SHOW (2 h) old from its since and not in the future, `<name>: waits on the Green tip <g12>, <n>
-behind origin/<d> (since <since16>)` (a Green tip trailing origin for 2 hours, never the minutes of a normal full-suite
+behind origin/<d> (since <since16>)`, then `: <cause>` when the master run set one (a Green tip trailing origin for 2
+hours, never the minutes of a normal full-suite
 run; a merge burst moves the Green tip, so its since resets and the wait never shows). It is a
 point-in-time read: a spell stands as the job's last pass wrote it
 until a pass clears it, so with the job unloaded or dead it can be old, and a pass writes the file only when the map
@@ -427,6 +447,7 @@ GREEN_NAME = "primary-green.json"      # the waits file (a checkout waiting on t
 GREEN_WAIT_SHOW = timedelta(hours=2)   # a wait joins the stuck line this long from its since (ADR 0084 Decided 9)
 GREEN_BUDGET = 150                     # green-tip.py's budget on a real pass (gh asked, the record written)
 GREEN_DRY_BUDGET = 30                  # … under --dry-run, the smoke's (no gh, nothing written)
+MASTER_BUDGET = 60                     # green-tip.py's master run's budget (p74-1), a real pass only
 PROVE_TIMEOUT = 120
 GIT_TIMEOUT = 60
 HOLD_TIMEOUT = 120
@@ -1461,8 +1482,45 @@ def _wait(waits, d, gr, kind, outcome, branch, stamp):
     prev = waits.get(key)
     since = prev["since"] if isinstance(prev, dict) and prev.get("green") == target and \
         isinstance(prev.get("since"), str) else stamp
-    waits[key] = {"since": since, "green": target, "origin": gr.get("origin"), "behind": behind, "branch": branch,
-                  "outcome": outcome}
+    w = {"since": since, "green": target, "origin": gr.get("origin"), "behind": behind, "branch": branch,
+         "outcome": outcome}
+    if isinstance(prev, dict) and prev.get("green") == target and prev.get("origin") == gr.get("origin"):
+        w.update({f: prev[f] for f in ("cause", "causeKind") if f in prev})   # the master run's, while both stand
+    waits[key] = w
+
+
+def _master_step(primary, branch, gp, waits, now):
+    """The master run (the module docstring's, p74-1): green-tip.py's master_run on the primary, whenever its own
+    reading is a Green tip behind origin's tip; one line when it asked; the primary's wait takes its cause."""
+    if gp.get("kind") != "green" or not gp.get("origin"):
+        return
+    gt, _ = _load_green(primary)
+    fn = getattr(gt, "master_run", None)
+    if fn is None:   # no resolver, or one older than p74-1
+        return
+    try:
+        m = fn(primary, branch, gp["origin"], act=True, budget=MASTER_BUDGET, now=now, run=_run)
+    except Exception as e:  # noqa: BLE001 — the master run changes no outcome, spell or write
+        print(f"WARN: primary-refresh: master run: {type(e).__name__}: {_flat(e)[:160]}", file=sys.stderr)
+        return
+    rr, run = m.get("rerun") or {}, m.get("run") or {}
+    said = f"run {run.get('number')} (id {run.get('id')}"
+    if rr.get("result") == "made":
+        n = len(m.get("jobs") or [])
+        _line(primary, f"master run: re-ran {said}; {n} job{'' if n == 1 else 's'} cancelled; {rr.get('attempt')} of "
+                       f"{getattr(gt, 'RERUN_MAX', 2)})")
+    elif rr.get("result") == "refused":
+        _line(primary, f"master run: GitHub refused the re-run of {said}): {rr.get('why')}")
+    elif rr.get("result") == "failed":
+        _line(primary, f"master run: the re-run of {said}) failed ({rr.get('why')}): asked again after 1 h")
+    w = waits.get(str(primary))
+    if not isinstance(w, dict) or m.get("state") == "unread":
+        return
+    if m.get("state") == "none":
+        w.pop("cause", None)
+        w.pop("causeKind", None)
+    elif m.get("cause"):
+        w.update(cause=m["cause"], causeKind=m.get("causeKind"))
 
 
 def _wait_rows(waits):
@@ -1474,14 +1532,15 @@ def _wait_rows(waits):
             continue
         rows.append({"key": k, "name": _stuck_name(k)[0], "since": e.get("since"), "green": e.get("green"),
                      "origin": e.get("origin"), "behind": e.get("behind"), "branch": e.get("branch"),
-                     "outcome": e.get("outcome")})
+                     "outcome": e.get("outcome"), "cause": e.get("cause"), "causeKind": e.get("causeKind")})
     return rows
 
 
 def _wait_text(w):
-    """`<name>: waits on the Green tip <g12>, <n> behind origin/<d> (since <since16>)`."""
+    """`<name>: waits on the Green tip <g12>, <n> behind origin/<d> (since <since16>)[: <cause>]`."""
+    cause = f": {w['cause']}" if w.get("cause") else ""
     return (f"{w['name']}: waits on the Green tip {str(w.get('green') or '')[:12]}, {w.get('behind')} behind "
-            f"origin/{w.get('branch')} (since {str(w.get('since') or '')[:16]})")
+            f"origin/{w.get('branch')} (since {str(w.get('since') or '')[:16]}){cause}")
 
 
 def _wait_due(w, now):
@@ -1556,6 +1615,8 @@ def _pass(args, now, stamp, primary, state_path):
             stuck.pop(str(d), None)
         elif kind != "dry":
             _spell(stuck, str(d), kind, outcome, stamp, **extra)
+    if not args.dry_run:
+        _master_step(primary, branch, gp, waits, now)
     if not args.dry_run and (live_dirty or json.dumps(live, sort_keys=True) != live_before):
         try:
             BJ.write_state(live_path, "live", live, STATE_VERSION)
