@@ -653,9 +653,10 @@ and remove nothing.
   scoped target routes only the tasks its own reshuffle wrote. **At most one
   unfinished rollout per repo and project**, each project's in its own rollout clone (ADR 0064), and schedule
   § 0's unfinished-rollout check enforces it.
-  `--regenerate` is orient's supersede policy: the check allows a supersede only for a paused or
-  never-started rollout of this project (its unlanded tasks carry into the new one), and joins this
-  project's running one, and schedule § 0 finishes an interrupted supersede on its own.
+  `--regenerate` is orient's supersede policy: the check allows a supersede only for a paused rollout of
+  this project, or a never-started one no lead holds (its unlanded tasks carry into the new one), and joins
+  this project's running one, or one a lead holds (p74-4), and schedule § 0 finishes an interrupted supersede on
+  its own.
   - **Schedule joined a running rollout** (`join`, ADR 0078 d6) → schedule added the tasks to this project's
     running rollout in place (schedule step 7's **Join**): orient writes no rollout, hands nothing off (§ 9) and
     starts nothing for it; it reports the Joined line and its holds, and the `--regenerate not applied` line its
@@ -901,8 +902,9 @@ given). It resolves, asks, reads and writes nothing.
   the execution-fit test decides the shape, hard, and a bare run sweeps up every shape at once (§ 6).
 - **Never a second unfinished parallel rollout per repo and project, and never another rollout's
   lifecycle**: schedule
-  § 0 supersedes only what its unfinished-rollout check allows (this project's, paused or never
-  started); this project's running one is joined (§ 6); anything else waits (§ 6). Two would share one clone's
+  § 0 supersedes only what its unfinished-rollout check allows (this project's, paused, or never
+  started with no lead holding it); this project's running one, or one a lead holds, is joined (§ 6); anything
+  else waits (§ 6). Two would share one clone's
   worktrees, canary windows and default branch (ADR 0064), and another rollout's lifecycle is its own lead's. § 3.7's
   acts (a sign-off, a defer, a hand-back, a Felt check, a restore or dismiss, a repair on his words) are his answers
   landed through the needs-you writers, no lifecycle move: the rollout's own lead still runs it.

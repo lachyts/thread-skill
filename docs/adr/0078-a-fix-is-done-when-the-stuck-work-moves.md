@@ -1,7 +1,7 @@
 # 0078 — A fix is done when the stuck work moves, and nothing it needs rests on one session
 
 Date: 2026-11-09
-Status: proposed; d6 built by p45-6; d2 amended 2026-11-29 by p47-20 and 2026-12-17 by p70-3, Decided 14 added 2026-12-11 by p47-21, and Decided 15 added 2026-12-11 by p65-3. Grilled with Lachy on 2026-11-09 (`/grill-with-docs`, thread-skill session), after an audit of why
+Status: proposed; d6 built by p45-6; d2 amended 2026-11-29 by p47-20 and 2026-12-17 by p70-3, Decided 14 added 2026-12-11 by p47-21, Decided 15 added 2026-12-11 by p65-3, and Decided 16 added 2026-12-21 by p74-4. Grilled with Lachy on 2026-11-09 (`/grill-with-docs`, thread-skill session), after an audit of why
 the Waiting list work (ADR 0076) and its fixes did not turn out as he expected. Sharpens the **Landing** ADR 0028 promises
 ("agents own it end to end"), amends ADR 0066 (a diverged Primary checkout is repaired, not only recorded) and ADR 0067
 d7 (a second schedule for a running rollout joins its queue).
@@ -180,3 +180,22 @@ a Leg session whose Leg has closed, never opened, or lost its chain copy is arch
     leave two notes, and the next § 0 refuses the two together (its rule 5). (technical, 2026-12-11, p65-3: the
     2026-12-10 Chorus orient, an hour into its Pre-flight, would have written a second note beside
     chorus-rollout-2026-12-10)
+16. A never-started parallel note of this repo and project that a lead holds is joined (d6), with or without
+    `--regenerate`, never superseded or refused: its Run record has a `lead-entry` line (a lead entered; `record-entry`
+    is that line's only writer), or it carries a valued `started_unattended:` (the Stage started its lead).
+    `start: unattended` alone is no hold (nothing has started it: orient backlog B6 supersedes that state), an approved
+    queue never is (its own waiting lead runs the queue's `--regenerate`), and an incomplete note is never read as held
+    (it is superseded, or refused, as before). reconcile-rollout.py's `lead_holds` is the rule's one copy:
+    `unfinished-rollout.py check` reads it, and a `when:` regenerate's gate waits on the same note, since schedule
+    would join it. Its reach: a run with `--regenerate` goes from `supersede` to `join` (orient § 6, backlog B6's
+    re-fork, a hand `--regenerate`; a `when:` regenerate's gate now waits instead of firing); a run without it goes
+    from `refuse` (exit 3) to `join` (a hand schedule, close step 11's and next's one-task schedules, orient-all's
+    forks, which pass no `--regenerate`, and B6's first forks). A handoff doc that launched a lead (`unstarted`'s
+    `launched`) is not read: `check` cannot see the handoff homes, and the gate in reconcile-rollout.py cannot either;
+    on the Stage a launched lead enters within a minute, so it reads held anyway, and a manual handoff nobody opened is
+    held by no one. A lead that entered and then died before its first start leaves the note joined, not superseded,
+    until someone pauses it (execute § Pausing): the safe direction, since a supersede under a live lead is the bug.
+    (technical, 2026-12-21, p74-4: on 2026-12-15 six tasks had to join thread-skill-rollout-2026-12-15 an hour after it
+    was handed to a fresh lead that had entered and was held by the Trickle before its first start; § 0 printed
+    `refuse` with a `--regenerate` remedy, which would have superseded a note a live lead held, and the session ran
+    `reconcile-rollout.py join` by hand instead: #598 to #602, and #604)
