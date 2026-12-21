@@ -1,7 +1,8 @@
 // skills/_shared/scripts/landing-register.py — the landing register reader (ADR 0028 § 8).
 //
-// Every agent push asks it one question: may agents land in this repo? The register is a deny-list, so
-// the reader fails closed wherever the file is ambiguous (a mention anywhere lists, a bad file is exit 2)
+// Every agent push asks it one question: may agents land in this repo? The register is a deny-list, plus
+// an optional front-matter `owners:` line that lists every origin whose owner it leaves out, so the reader
+// fails closed wherever the file is ambiguous (a mention anywhere lists, a bad file is exit 2)
 // and fails open only where the task mandates it (no register file at all). Hermetic: fixture repos are
 // `git init` plus `git remote add` in a temp dir (no commits, no network), git config is /dev/null, and
 // the caller's repo-local git env (a hook's GIT_DIR) is scrubbed before anything is layered back on.
@@ -398,4 +399,71 @@ test('an inherited GIT_DIR is scrubbed: the path argument wins', () => {
   const listed = repo('git@github.com:Animately/imgproxy.git')
   const unlisted = repo('git@github.com:Animately/giflab.git')
   assertResult(check(unlisted, { env: { GIT_DIR: path.join(listed, '.git'), GIT_WORK_TREE: listed } }), 0, 'land\n')
+})
+
+// ---- The owners line (ADR 0028 as amended by p74-3): front matter `owners:` names the GitHub owners agents
+// land for; any other owner is listed. No `owners:` key, no owner rule.
+
+function ownersReg(name, front, bodyText = '') {
+  const reg = path.join(tmp, name)
+  fs.writeFileSync(reg, `---\n${front}\n---\n${bodyText}`)
+  return reg
+}
+const STRANGER = 'listed bradautomates/claude-video: bradautomates is not an owner agents land for (owners: lachyts, Animately)\n'
+
+test('owners: a stranger\'s origin is listed; the two owners land', () => {
+  const reg = ownersReg('owners.md', 'owners: lachyts, Animately')
+  assertResult(check(repo('https://github.com/bradautomates/claude-video.git'), { reg }), 3, STRANGER)
+  assertResult(check(repo('git@github.com:lachyts/x.git'), { reg }), 0, 'land\n', 'lachyts')
+  assertResult(check(repo('https://github.com/Animately/giflab.git'), { reg }), 0, 'land\n', 'Animately')
+})
+
+test('owners: matching is case-insensitive; output keeps the origin spelling', () => {
+  const reg = ownersReg('owners-case.md', 'owners: lachyts, Animately')
+  assertResult(check(['--slug', 'LachyTS/x'], { reg }), 0, 'land\n', 'LachyTS')
+  assertResult(check(['--slug', 'animately/y'], { reg }), 0, 'land\n', 'animately')
+  assertResult(check(['--slug', 'Brad/X'], { reg }), 3,
+    'listed Brad/X: Brad is not an owner agents land for (owners: lachyts, Animately)\n')
+})
+
+test('owners: the comma, flow-list and block-list forms read alike, quotes allowed', () => {
+  for (const [label, front] of [
+    ['comma', 'owners: lachyts, Animately'],
+    ['flow', 'owners: [lachyts, "Animately"]'],
+    ['block', "tags:\n- knowledge\nowners:\n  - 'lachyts'\n  - Animately\nnote: after"],
+  ]) {
+    const reg = ownersReg(`owners-${label}.md`, front)
+    assertResult(check(['--slug', 'lachyts/x'], { reg }), 0, 'land\n', label)
+    assertResult(check(['--slug', 'bradautomates/claude-video'], { reg }), 3, STRANGER, label)
+  }
+})
+
+test('owners: a repo the register names keeps its own reason', () => {
+  const reg = ownersReg('owners-named.md', 'owners: lachyts, Animately', '- Animately/imgproxy — reason A\n')
+  assertResult(check(['--slug', 'Animately/imgproxy'], { reg }), 3, 'listed Animately/imgproxy: reason A\n')
+})
+
+test('owners: no owners key, no owner rule (every other register lands a stranger)', () => {
+  assertResult(check(['--slug', 'stranger/x']), 0, 'land\n')
+})
+
+test('owners: a bad owners line fails closed for every repo', () => {
+  for (const [label, front] of [
+    ['empty', 'owners:'],
+    ['empty flow', 'owners: []'],
+    ['a slug', 'owners: lachyts/*'],
+    ['a space', 'owners: a b'],
+    ['twice', 'owners: lachyts\nowners: Animately'],
+  ]) {
+    const reg = ownersReg(`owners-bad-${label.replace(/ /g, '-')}.md`, front)
+    for (const slug of ['lachyts/x', 'stranger/x']) {
+      assertError(check(['--slug', slug], { reg }), /^landing-register: .*:\d+: owners/)
+    }
+  }
+})
+
+test('owners: no-origin is still exit 4 and the register is not read', () => {
+  // A bad owners line (exit 2 when read) proves the register is never read.
+  const reg = ownersReg('owners-noorigin.md', 'owners: a b')
+  assertResult(check(repo('https://gitlab.com/Intenvix/x.git'), { reg }), 4, 'no-origin\n')
 })

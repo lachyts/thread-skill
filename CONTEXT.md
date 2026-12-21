@@ -363,8 +363,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   Lachy is asked only for a decision no agent can make. _Avoid_: shipping
   (a release), publishing, admin.
 - **Landing register** — the one estate-wide list of repos agents must never
-  push to on their own. Any repo Lachy can push to lands unless the register
-  names it. _Avoid_: allow-list (it is a deny-list), push list.
+  push to on their own. Its front matter's `owners:` line names the only GitHub
+  owners whose repos may land, lachyts and Animately (his pick of 2026-12-19,
+  ADR 0028 as amended by p74-3); a repo of one of them lands unless the
+  register names it. _Avoid_: allow-list (repos are deny-listed; only owners
+  are allowed), push list.
 - **Landing carrier** — the background pass that carries every open landing PR
   to its merge with no one touching it (ADR 0078 d2): every `landing` PR, and
   every PR on a land.sh-named `close/` branch. It brings them current, resolves
