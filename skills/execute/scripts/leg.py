@@ -232,10 +232,10 @@ handed, clear-halt, restarted, copies, land):
       or the call's own minutes from its start to its return when longer (p41-7: a Capacity wait has no standing line).
   change --task <t> [--top <toplevel>]       (read-only, no lock)
       Per `leg_base` checkout: the commits in `<sha>..HEAD` whose message has a `Task: [[<t>]]` line, their paths
-      minus `docs/reviews/`, the `:(literal)` pathspecs, and a WARN per commit on the range's own line (own_line: first
-      parents, a land merge's second) with no `Task:` line at all, unless it touches only `docs/reviews/` (what a land
-      merge brought in is never this checkout's own), those commits' shas in `bare`. `codeWriting` is any trailered
-      commit. `stray` is one WARN per commit of
+      minus `docs/reviews/`, the `:(top,literal)` pathspecs (top: they resolve from the toplevel whatever the cwd), and
+      a WARN per commit on the range's own line (own_line: first parents, a land merge's second) with no `Task:` line
+      at all, unless it touches only `docs/reviews/` (what a land merge brought in is never this checkout's own), those
+      commits' shas in `bare`. `codeWriting` is any trailered commit. `stray` is one WARN per commit of
       the task's that went into a Chain copy's primary instead (stray_of: per `leg_primary_base` entry, the trailered
       commits in `<primary base>..HEAD --not refs/heads/chain/<rollout>`, so a hand merge of the chain is never stray,
       minus each `🔀 land: merge chain/<X> into <d>` merge's chain side, its `<first parent>..<second parent>`
@@ -3036,7 +3036,7 @@ def change_of(note, slug, only_top=None, done=False):
         warns = [f"WARN: {sha[:12]} {subj!r} in {top} carries no Task: line" for sha, subj in bare]
         tops.append({"top": top, "base": base, "head": head,
                      "commits": [{"sha": s, "subject": subj} for s, subj, _ in mine], "paths": paths,
-                     "spec": [f":(literal){p}" for p in paths], "warns": warns, "bare": [sha for sha, _subj in bare]})
+                     "spec": [f":(top,literal){p}" for p in paths], "warns": warns, "bare": [sha for sha, _subj in bare]})
     return tops
 
 
