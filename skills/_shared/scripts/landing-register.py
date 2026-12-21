@@ -51,8 +51,9 @@ When the key is present, a repo whose owner it leaves out (matched case-insensit
 `listed <owner/name>: <owner> is not an owner agents land for (owners: <as written>)`. That rule runs
 last, so a repo the register names keeps its own reason. No key, no owner rule; and the rule needs
 the register, so a missing register file still lands. It fails closed: a key that names no owner, a
-value that is not a GitHub owner (`lachyts/*`, `a b`) or a second `owners:` key is exit 2 for every
-repo (`<path>:<line>: owners …`). A prose
+value that is not a GitHub owner (`lachyts/*`, `a b`), a second `owners:` key, or a top-level key that
+reads `owners` once its quotes and spaces are dropped but is not written `owners:` (`owners : lachyts`,
+`"owners": [lachyts]`) is exit 2 for every repo (`<path>:<line>: owners …`). A prose
 header line is fine if it does not open with a bullet marker; headings, prose and blank lines are not
 entries. The grammar is relaxed: the bullet marker may be `-`, `*`, `+` or `1.`/`1)` at any indent,
 then whitespace; the slug may be wrapped in backticks, `**`, `_` or `[[ ]]`, and may end `.git`; the
@@ -197,6 +198,7 @@ def front_matter_end(lines, path):
 
 OWNERS_KEY_RE = re.compile(r"owners:(.*)")
 OWNERS_ITEM_RE = re.compile(r"\s*-(?:\s+(.*)|\s*)")
+TOP_KEY_RE = re.compile(r"([^\s:][^:]*):")  # a top-level front-matter key, up to its first colon
 
 
 def owner_value(raw, path, lineno):
@@ -211,12 +213,16 @@ def owner_value(raw, path, lineno):
 
 def front_matter_owners(lines, end, path):
     """The front matter's `owners:` (lines 1..end-1) as a tuple of owners as written, or None when the
-    key is absent. Exit 2 on an empty key, a bad value or a second key."""
+    key is absent. Exit 2 on an empty key, a bad value, a second key, or a top-level key that is owners once
+    its quotes and spaces are dropped but is not written `owners:` (`owners : x`, `"owners": [x]`)."""
     owners, seen = None, None
     i = 1
     while i < end - 1:
         m = OWNERS_KEY_RE.fullmatch(lines[i])
         if not m:
+            k = TOP_KEY_RE.match(lines[i])
+            if k and re.sub(r"[\s'\"]", "", k.group(1)) == "owners":
+                fail("%s:%d: owners key not written `owners:`: %s" % (path, i + 1, lines[i]))
             i += 1
             continue
         if seen is not None:

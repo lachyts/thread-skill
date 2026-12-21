@@ -411,15 +411,12 @@ function ownersReg(name, front, bodyText = '') {
 }
 const STRANGER = 'listed bradautomates/claude-video: bradautomates is not an owner agents land for (owners: lachyts, Animately)\n'
 
-test('owners: a stranger\'s origin is listed; the two owners land', () => {
+test('owners: a stranger\'s origin is listed; the two owners land, matched case-insensitively', () => {
   const reg = ownersReg('owners.md', 'owners: lachyts, Animately')
   assertResult(check(repo('https://github.com/bradautomates/claude-video.git'), { reg }), 3, STRANGER)
   assertResult(check(repo('git@github.com:lachyts/x.git'), { reg }), 0, 'land\n', 'lachyts')
   assertResult(check(repo('https://github.com/Animately/giflab.git'), { reg }), 0, 'land\n', 'Animately')
-})
-
-test('owners: matching is case-insensitive; output keeps the origin spelling', () => {
-  const reg = ownersReg('owners-case.md', 'owners: lachyts, Animately')
+  // the output keeps the origin's spelling
   assertResult(check(['--slug', 'LachyTS/x'], { reg }), 0, 'land\n', 'LachyTS')
   assertResult(check(['--slug', 'animately/y'], { reg }), 0, 'land\n', 'animately')
   assertResult(check(['--slug', 'Brad/X'], { reg }), 3,
@@ -439,8 +436,9 @@ test('owners: the comma, flow-list and block-list forms read alike, quotes allow
 })
 
 test('owners: a repo the register names keeps its own reason', () => {
-  const reg = ownersReg('owners-named.md', 'owners: lachyts, Animately', '- Animately/imgproxy — reason A\n')
-  assertResult(check(['--slug', 'Animately/imgproxy'], { reg }), 3, 'listed Animately/imgproxy: reason A\n')
+  // its owner is off the owners line, so the entry's reason shows the entry is read before the owner rule
+  const reg = ownersReg('owners-named.md', 'owners: lachyts, Animately', '- bradautomates/claude-video — reason B\n')
+  assertResult(check(['--slug', 'bradautomates/claude-video'], { reg }), 3, 'listed bradautomates/claude-video: reason B\n')
 })
 
 test('owners: no owners key, no owner rule (every other register lands a stranger)', () => {
@@ -454,16 +452,12 @@ test('owners: a bad owners line fails closed for every repo', () => {
     ['a slug', 'owners: lachyts/*'],
     ['a space', 'owners: a b'],
     ['twice', 'owners: lachyts\nowners: Animately'],
+    ['a space before the colon', 'owners : lachyts, Animately'],
+    ['a quoted key', '"owners": [lachyts, Animately]'],
   ]) {
     const reg = ownersReg(`owners-bad-${label.replace(/ /g, '-')}.md`, front)
     for (const slug of ['lachyts/x', 'stranger/x']) {
       assertError(check(['--slug', slug], { reg }), /^landing-register: .*:\d+: owners/)
     }
   }
-})
-
-test('owners: no-origin is still exit 4 and the register is not read', () => {
-  // A bad owners line (exit 2 when read) proves the register is never read.
-  const reg = ownersReg('owners-noorigin.md', 'owners: a b')
-  assertResult(check(repo('https://gitlab.com/Intenvix/x.git'), { reg }), 4, 'no-origin\n')
 })

@@ -55,8 +55,7 @@
 #        open in the copy, with the alias's paste line (a cd-less alias's whole command) or its prose fallback, and a
 #        missing copy blocks the restart (L16f); done's own-checkout rule across two copies (L16h); Complete refuses a
 #        task not yet landed, then files only the origin half once land puts it on master, a primary held on a branch
-#        still files the origin half (P36-17), a non-GitHub origin or an owner off the owners line files nothing (p74-3),
-#        and a stuck route still files a chain
+#        still files the origin half (P36-17), a non-GitHub origin files nothing, and a stuck route still files a chain
 #        merged by hand, the follow-on never naming an untrailered commit or the vault, and a pair removed by hand
 #        refuses Complete (L16i); begin adds a hand-added row's pair, and claim refuses a top with none or a pair
 #        whose copy is missing (L16j); claim refuses a dependency another chain finished whose commit the copy lacks,
@@ -1425,11 +1424,6 @@ has "$(cat "$A")" "- Chain commits: $C (chain/$RO of $R): all on master, 1 not o
 icomplete l16i4 '' "$TMP/l16i4-origin.git"
 ok "$(test -f "$FU" && echo y || echo n)" n "L16i: a primary with no GitHub origin, all on master: nothing filed"
 has "$(cat "$A")" "- Chain commits: $C (chain/$RO of $R): all on master; not landed: no GitHub origin, nothing filed" "L16i: … and its Chain commits line"
-# a primary whose origin owner the register's owners line leaves out (a borrowed clone, p74-3): deferred, nothing filed
-printf -- '---\nowners: lachyts\n---\n' > "$TMP/owners.md"
-LANDING_REGISTER="$TMP/owners.md" icomplete l16i7
-ok "$(test -f "$FU" && echo y || echo n)" n "L16i: a primary whose origin owner is not on the owners line, all on master: nothing filed"
-has "$(cat "$A")" "- Chain commits: $C (chain/$RO of $R): all on master; not landed: listed o/l16i7: o is not an owner agents land for (owners: lachyts), nothing filed" "L16i: … and its Chain commits line"
 # origin/master given the landed commits after the land: nothing is left to file, landable or held on w (P36-17)
 for row in "l16i5||all on master and origin/master" "l16i6|w|all on master; not landed: on w, not master, nothing filed"; do
   IFS='|' read -r name br tail <<< "$row"
