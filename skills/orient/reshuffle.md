@@ -247,8 +247,10 @@ applies unchanged.
 
 ## R3. Grill the unclear
 
-An interview of Lachy's questions only (Owner *yours*, `_shared/asking.md` § 5), one at a time, each in the Framing,
-recommendation first, inviting a Note. For (b), an item's goal and intent are his; its runnable prompt, verify line and
+An interview of Lachy's questions only (Owner *yours*, `_shared/asking.md` § 5), in rounds: every question that waits
+on no answer goes out together, the one that could moot the rest first, each in the Framing, recommendation first,
+inviting a Note; a round larger than one question-tool ask holds goes whole on one Board on the Chorus Stage, or its
+asks go back to back off it, and each round's answers decide what is askable next. For (b), an item's goal and intent are his; its runnable prompt, verify line and
 mechanics are written by the reshuffle and shown as Decided for you. An open fork stays his whatever its kind.
 Resolving:
 
@@ -342,9 +344,11 @@ Note of his in the grill that corrects the card is written back into it at once,
 the one write the reshuffle makes before R4's gate, and it stands if he stops the grill or declines the gate.
 
 > Ask Lachy only the questions he owns: intent, how important, how robust, who it is for, how it feels, and a
-> credential or irreversible sign-off R3 (c) names (Owner yours). Ask each one at a time, in plain words, tied to the
-> goal, with what each option gains and costs and your pick against his priorities, and end it with: what would make
-> this wrong for you? Read the `## Priorities` card in <project note> first, when it has one: a call it answers is
+> credential or irreversible sign-off R3 (c) names (Owner yours). Ask them in rounds: every question that waits on no
+> answer goes out together, the one that could moot the rest first, and a round larger than one question-tool ask
+> holds goes whole on one Board on the Chorus Stage, or its asks go back to back off it. Put each in plain words, tied
+> to the goal, with what each option gains and costs and your pick against his priorities, recommended answer first,
+> and end it with: what would make this wrong for you? Read the `## Priorities` card in <project note> first, when it has one: a call it answers is
 > priorities, and a detail it says he steers is his. Walk every technical branch yourself from the repo's code, ADRs
 > and CONTEXT.md, and never ask it: show it in the grill as
 > `Decided for you: <the fork> → <the call> (technical|priorities: <one reason>)`, which he can overturn there. An
