@@ -24,7 +24,8 @@
 #   green     GR0-GR7, GR-W, GR-T1-GR-T4, GR-B, GR-R (ADR 0084 d1, p54-6: the fast-forward, the repair and the
 #             self-update stop at the Green tip; the waits file and its 2 h line; holds that move nothing, never to
 #             origin's tip; an untested ref never followed, gh once per 15 min; past; a kept THREAD.md; the transition
-#             across p54-6; a fetch that moves origin/<d> mid-pass never followed)
+#             across p54-6; a fetch that moves origin/<d> mid-pass never followed), GR-M (p74-1: the master run's
+#             re-run, its cause in the wait and the line, a red never re-run, past and caught up)
 #   run lock  LK1-LK3 (p61-3, woven into S6h's round: a held lock makes a real pass print one busy line and touch
 #             nothing; a dry run takes no lock; the smoke's --dry-run child runs while its parent holds it), LK5-LK7 (the
 #             lock's name and its fail-open, the bounded wait, the (state, fd) pair)
@@ -1489,6 +1490,87 @@ for c in primary agents; do g -C "$tmp/$c" update-ref -d refs/gr/n; done
 real; commit "real again (gr-r)"; green_at "$(tip)"; job >/dev/null
 ok "$(head_of "$tmp/primary")|$(same "$pr" "$tmp/bin/primary-refresh.py")|$(same "$root/skills/_shared/scripts/green-tip.py" "$GB")" "$(tip)|same|same" \
    "GR-R: (healed: the primary at the Green tip, the copy and its resolver this tree's)"
+
+# GR-M (p74-1): the master run. The primary's origin is git@github.com:o/origin.git over the fake ssh; V, the recorded
+# Green tip, trails origin's tip. An inline gh serves master's newest `full suite` run per endpoint from $GHM (the first
+# repos/ argument, / mapped to _; <file>.rc an exit) and logs each argv. Every pass is run(), the checkout copy: no
+# prove, self-update, job check or carrier, so the gh sees only the master run's calls.
+mkdir -p "$tmp/ghm" "$tmp/ghmd" "$tmp/grm"; export GHM="$tmp/ghmd" LOG_GHM="$tmp/ghm.log"; : > "$LOG_GHM"
+cat > "$tmp/ghm/gh" <<'EOF'
+#!/usr/bin/env bash
+( IFS='|'; printf '%s\n' "$*" ) >> "$LOG_GHM"
+ep=; for a in "$@"; do case $a in repos/*) ep=$a; break ;; esac; done
+f="$GHM/${ep//\//_}"
+[ -f "$f.rc" ] && exit "$(cat "$f.rc")"
+[ -f "$f" ] && { cat "$f"; exit 0; }
+echo "gh: Not Found (HTTP 404)" >&2; exit 1
+EOF
+chmod +x "$tmp/ghm/gh"
+# ghm <id> <number> <head> <attempt> <failed shard|->: run <number> (concluded failure) as its list, its attempt's jobs
+# and its re-run's empty reply: the eight shards passed but two macOS ones cancelled with no steps, or <failed shard>
+# failed alone; the publisher skipped
+ghm() {
+  rm -f "${GHM:?}"/*
+  python3 - "$GHM" "$@" <<'PY'
+import json, os, sys
+d, rid, num, head, attempt, failed = sys.argv[1:7]
+rid, num, attempt = int(rid), int(num), int(attempt)
+def ep(p):
+    return os.path.join(d, ("repos/o/origin/" + p).replace("/", "_"))
+json.dump({"total_count": 1, "workflow_runs": [{"id": rid, "run_number": num, "run_attempt": attempt, "status": "completed",
+           "conclusion": "failure", "head_sha": head, "html_url": "https://github.com/o/origin/actions/runs/%d" % rid}]},
+          open(ep("actions/workflows/full-suite.yml/runs"), "w"))
+jobs = []
+for i, (o, k) in enumerate((o, k) for o in ("ubuntu-latest", "macos-latest") for k in (1, 2, 3, 4)):
+    shard = "%s, shard %d/4" % (o, k)
+    c = ("cancelled" if o == "macos-latest" and k in (2, 3) else "success") if failed == "-" else \
+        ("failure" if shard == failed else "success")
+    jobs.append({"id": 7000 + i, "name": "full suite (%s)" % shard, "status": "completed", "conclusion": c,
+                 "steps": [] if c == "cancelled" else [{"name": "Run tests", "conclusion": c}]})
+jobs.append({"id": 7008, "name": "publish the Green tip", "status": "completed", "conclusion": "skipped", "steps": []})
+json.dump({"total_count": len(jobs), "jobs": jobs}, open(ep("actions/runs/%d/attempts/%d/jobs" % (rid, attempt)), "w"))
+open(ep("actions/runs/%d/rerun-failed-jobs" % rid), "w").close()
+PY
+}
+mrp() { PATH="$tmp/ghm:$PATH" run --state "$tmp/grm/s.json" "$@"; }
+gwait() { python3 -c 'import json,sys; e=json.load(open(sys.argv[1]))["green"].get(sys.argv[2], {}); print(e.get("causeKind"), e.get("cause"))' "$tmp/grm/primary-green.json" "$tmp/primary" 2>&1; }
+greruns() { python3 -c 'import json,sys; print([(x["run"], x["attempt"], x["result"]) for x in json.load(open(sys.argv[1]))["repos"]["o/origin"].get("reruns", [])])' "$THREAD_GREEN_TIP_FILE" 2>&1; }
+posts() { grep -c '|POST|' "$LOG_GHM"; }
+INFRA="suite never ran to the end (2 jobs cancelled, run again)"
+g -C "$tmp/primary" remote set-url origin git@github.com:o/origin.git; V=$(tip); land grm.txt m; OM=$(tip)
+setgreen "$V"; grec o/origin "$V"; ghm 50013076445 272 "$OM" 1 -
+out=$(mrp --now "$(at 0)")
+has "$out" "primary: current at the Green tip $(c12 "$V") (1 behind origin/master: waits on the Green tip)" "GR-M (a): the primary waits at the Green tip"
+has "$out" "primary-refresh $tmp/primary: master run: re-ran run 272 (id 50013076445; 2 jobs cancelled; 1 of 2)" \
+   "GR-M (a): … master's newest run, two shards never given a runner: re-run, one line"
+ok "$(posts)|$(gwait)|$(greruns)" "1|infra $INFRA|[(50013076445, 1, 'made')]" \
+   "GR-M (a): … one POST; the wait names its cause; the ledger, in green-tip.json, holds the ask"
+mrp --now "$(at 5)" >/dev/null
+ok "$(posts)|$(gwait)" "1|infra $INFRA" "GR-M (a): 5 min on, not listed yet: no second POST"
+has "$(sline --state "$tmp/grm/s.json" --now "$(at 130)")" "(since $(at 0 | cut -c1-16)): $INFRA" "GR-M (a): stuck's 2 h line appends the cause"
+ok "$(stk --state "$tmp/grm/s.json" --now "$(at 130)" | python3 -c 'import json,sys; w=json.load(sys.stdin)["waits"][0]; print(w["causeKind"], w["cause"])')" \
+   "infra $INFRA" "GR-M (a): … and its waits row carries cause and causeKind"
+: > "$LOG_GHM"; mrp --now "$(at 10)" --dry-run >/dev/null
+ok "$(grep -c . "$LOG_GHM")" 0 "GR-M (a): a --dry-run pass asks no gh"
+echo 1 > "$GHM/repos_o_origin_actions_workflows_full-suite.yml_runs.rc"; mrp --now "$(at 15)" >/dev/null
+ok "$(gwait)" "infra $INFRA" "GR-M (a): a list read that fails leaves the cause as it was"
+ghm 50013076445 272 "$OM" 2 "macos-latest, shard 3/4"; : > "$LOG_GHM"; mrp --now "$(at 20)" >/dev/null
+ok "$(posts)|$(gwait)" "0|red suite red (run 272, attempt 2: full suite (macos-latest, shard 3/4))" \
+   "GR-M (b): its re-run meets a real failure: red, never re-run, the wait says so"
+land grm2.txt p; OP=$(tip); ghm 50013076446 273 "$OP" 1 -
+g -C "$tmp/primary" fetch -q origin; g -C "$tmp/primary" merge -q --ff-only origin/master; : > "$LOG_GHM"
+out=$(mrp --now "$(at 30)")
+has "$out" "primary: past the Green tip $(c12 "$V") by 2 (on origin/master): waits on the Green tip" "GR-M (c): pulled by hand past the Green tip"
+ok "$(grep -c '|POST|repos/o/origin/actions/runs/50013076446/rerun-failed-jobs' "$LOG_GHM")|$(posts)" "1|1" \
+   "GR-M (c): … the Green tip still trails origin: the newest run is re-run all the same"
+ok "$(stk --state "$tmp/grm/s.json" --now "$(at 30)" | python3 -c 'import json,sys; print(json.load(sys.stdin)["waits"])')" "[]" \
+   "GR-M (c): … with no waits entry (a primary past the Green tip waits on nothing)"
+mrp --now "$(at 35)" >/dev/null
+ok "$(posts)" 1 "GR-M (c): a second past pass asks nothing: the ledger lives in green-tip.json, not the wait"
+setgreen "$OP"; grec o/origin "$OP"; : > "$LOG_GHM"
+has "$(mrp --now "$(at 40)")" "primary: current" "GR-M (d): the Green tip catches up"
+ok "$(grep -c . "$LOG_GHM")" 0 "GR-M (d): … no gh call"
+g -C "$tmp/primary" remote set-url origin "$OK"; green_at "$(tip)"; job >/dev/null
 
 ok "$(ls -a "$tmp/bin" | grep -c '^\.stage-')" 0 "no stage is left beside the copy"
 exit $fail
