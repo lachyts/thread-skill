@@ -16,7 +16,7 @@
 #   R10 the wait for the sha's own push runs.
 #   R11 in process: the sums, the values refused, the lines' grammar, a supervisor that will not start.
 #   R12 a note that cannot be written: exit 1, nothing launched.
-#   R13 live-gap.
+#   R13 live-gap; a repo the landing register lists is never read.
 # Waits poll for a file or a pid's end (a 10 s liveness bound); retry ages come from seeded stamps and --now, never from a
 # sleep. Temp repos and notes only; no vault, no network. bash 3.2-compatible (macOS).
 set -uo pipefail
@@ -429,6 +429,16 @@ Live gap: o/r: landing PR #1 not merged, open 4d: t1 https://x/pr1
 Live gap: o/r: landing PR #2 not merged, open 45m: t2 https://x/pr2" "R13: the newest run per workflow since the first started:, red or going, and the landing PRs; a red a newer green replaced, a run from before the rollout and other PRs left out"
 runs "e2e,completed,success,$T" > "$D/runs.json"; runs "e2e,in_progress,,$T" > "$D/runs.$(($(wc -l < "$D/runs.n") + 1)).json"; echo '[]' > "$D/pulls.json"
 lg --wait 60; ok "$rc|$(cat "$D/lg")" "0|Live gap: o/r: nothing between merged and live (push runs on master, landing PRs)" "R13: --wait waits for a going run, then finds nothing in the way"
+# A repo the landing register lists, here by an origin owner its owners line leaves out (p74-3): one line, gh never asked.
+# The register reads origin as git reports it, so the fixture's insteadOf comes off; GIT_ALLOW_PROTOCOL=file keeps any
+# read of the GitHub url off the network.
+printf -- '---\nowners: lachyts\n---\n' > "$D/owners.md"; printf -- '---\nowners: lachyts, O\n---\n' > "$D/owners-o.md"
+g -C "$D/repo" config --unset "url.$D/origin.git.insteadOf"; export GIT_ALLOW_PROTOCOL=file
+asked=$(wc -l < "$D/asked" | tr -d " "); LANDING_REGISTER="$D/owners.md" lg
+ok "$rc|$(cat "$D/lg")|$(wc -l < "$D/asked" | tr -d " ")" "0|Live gap: o/r: not landed: listed O/R: O is not an owner agents land for (owners: lachyts); push runs and landing PRs not read|$asked" "R13: a repo the landing register lists → one not landed line, gh never asked"
+LANDING_REGISTER="$D/owners-o.md" lg
+ok "$rc|$(cat "$D/lg")|$(wc -l < "$D/asked" | tr -d " ")" "0|Live gap: o/r: push runs not read (origin unread)|$((asked + 1))" "R13: … its owner on the owners line → read as before"
+unset GIT_ALLOW_PROTOCOL
 
 if [ "$fail" = 0 ]; then echo "ALL PASS"; else echo "FAILED"; fi
 exit "$fail"

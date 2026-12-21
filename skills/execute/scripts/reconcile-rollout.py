@@ -1245,7 +1245,10 @@ Subcommands:
               going (waited for up to --wait S, default 0; `waiting` runs are printed, never waited for); then every open
               PR labelled `landing` or whose head is a close-out landing branch (land.sh's `close/<date>-<slug>-<12
               hex>`), whatever its age. Window: only the runs are held to the rollout's time; a landing PR is listed as
-              long as it is open. What cannot be read prints `not read (<why>)`.
+              long as it is open. What cannot be read prints `not read (<why>)`. A repo the landing register lists, by
+              name or by an origin owner its `owners:` line leaves out (ADR 0028 as amended by p74-3), prints one
+              `Live gap: <name>: not landed: <listed line>; push runs and landing PRs not read` line and is never read,
+              since agents never push there; a register check that errors or will not run reads the repo as before.
 
   clear-pause Reinstate a paused rollout: remove the `paused:` stamp (and any pending
               `pause_requested`, and `paused_for`) from the rollout note. Run by /thread:execute's resume path
@@ -5013,6 +5016,8 @@ def _queue_links(rollout_note):
 ROLLOUT_SETTINGS_PY = Path(__file__).resolve().parent.parent.parent / "_shared" / "scripts" / "rollout-settings.py"
 # gated_inputs.py, beside it: the standing approval's exposure reading and annotation (ADR 0034).
 GATED_INPUTS_PY = ROLLOUT_SETTINGS_PY.parent / "gated_inputs.py"
+# landing-register.py, beside it: may agents land (push) in this repo (ADR 0028 § 8, owners line p74-3).
+LANDING_REGISTER_PY = ROLLOUT_SETTINGS_PY.parent / "landing-register.py"
 _GATED = None
 
 
@@ -26117,6 +26122,17 @@ def _live_gap_repo(args, root, name, since, deadline):
     return out or [f"{head} nothing between merged and live (push runs on {default}, landing PRs)"]
 
 
+def _live_gap_listed(root):
+    """The landing register's `listed ...` line for a repo agents never push to (its exit 3), else None: any other exit,
+    an error or a timeout reads the repo as before, since a reading never stops a ceremony."""
+    try:
+        p = subprocess.run([sys.executable, str(LANDING_REGISTER_PY), "check", str(root)], capture_output=True,
+                           text=True, stdin=subprocess.DEVNULL, timeout=ORIGIN_TIMEOUT, env=_git_env())
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return (p.stdout.strip() or None) if p.returncode == 3 else None
+
+
 def cmd_live_gap(args) -> int:
     """What still stands between merged and live as a rollout completes (ADR 0089 d9): read-only, always exit 0, one or
     more `Live gap:` lines for the Completion log and the report. The module docstring holds the rules."""
@@ -26132,7 +26148,13 @@ def cmd_live_gap(args) -> int:
             name, _url = _master_origin(root)
             if name:
                 repos.setdefault(name, root)
-        lines = [x for name, root in repos.items() for x in _live_gap_repo(args, root, name, since, deadline)]
+        lines = []
+        for name, root in repos.items():
+            listed = _live_gap_listed(root)
+            if listed:
+                lines.append(f"Live gap: {name}: not landed: {listed}; push runs and landing PRs not read")
+            else:
+                lines.extend(_live_gap_repo(args, root, name, since, deadline))
         lines = lines or ["Live gap: not read (no checkout with a GitHub origin)"]
     except Exception as e:   # noqa: BLE001  a reading never stops a ceremony
         lines = [f"Live gap: not read ({_release_flat(f'{type(e).__name__}: {e}')})"]
