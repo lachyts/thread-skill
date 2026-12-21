@@ -21,23 +21,27 @@ links. Read it there and follow it; where a line here words it differently,
 task-home's holds. § 1.1–1.5 below name its items (1)–(5), in its order:
 
 1. **Repo match**: a `repos:` entry that is the current path or a folder
-   above it, read from task-home's two globs (`Work/Projects/*/*.md`,
-   `Work/Projects/*/*/*.md`) with `Work/Projects/Archive/` skipped; the
-   longest entry wins, so a cwd inside an umbrella's experiment folder
-   resolves to the experiment, not the umbrella.
-2. **Active THREAD.md**, on no match or a tie.
-3. **Conversation scope.**
-4. **Two or three likely notes**: the likeliest, its pick named.
-5. **Umbrella, then area**: `[[Obsidian Vault]]` for vault and agent-system
-   work, `[[Personal admin]]` for life admin, the rest as task-home lists
-   them.
+   above it (`~` expanded to `$HOME`), read from task-home's two globs with
+   `Work/Projects/Archive/` skipped. When several match, the longest entry
+   wins, so a cwd inside an umbrella's experiment folder resolves to the
+   experiment, not the umbrella.
+2. **Active THREAD.md**: on no match, or a tie (two notes naming the same
+   entry), the project the active THREAD.md names.
+3. **Conversation scope**: else the project the conversation is clearly
+   scoped to.
+4. **Two or three likely notes**: else the likeliest, its pick named (its
+   one question below).
+5. **Umbrella, then area**: with no likely note, the umbrella that fits
+   (`[[Obsidian Vault]]` for vault and agent-system work, `[[Personal admin]]`
+   for life admin, the rest as task-home lists them), and only when none
+   fits, the area note.
 
 What is task-writer's own:
 
 - **Item 4's question.** Owner *yours*, by
-  `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`: `AskUserQuestion`,
-  offering the likely notes, only when they differ in what he would want;
-  else decided and the pick named.
+  `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`: `AskUserQuestion`
+  offering the likely notes, put only when they differ in what he would
+  want; else decided and the pick named.
 - **A follow-up never asks.** A follow-up filed under § 4c never stops on
   item 4's question: § 4c decides it and names the pick.
 - **The shape.** `projects: ["[[<Project>]]", "[[<Area>]]"]`, project first,
@@ -345,9 +349,9 @@ agent finds mid-work.
   means no file: the filer's report names it `already tracked: [[<task>]]`.
   Under a Leg, `leg.py file-followup` is called only for a candidate that
   passed this read.
-- **The project, decided.** Resolve it by § 1. Where § 1 would stop on its
-  question (item 4: a tie or two or three likely notes, with no THREAD.md or
-  conversation scope to pick one), decide instead, in this order: the session's own
+- **The project, decided.** Resolve it by § 1. Where § 1 would stop on item
+  4's question (two or three likely notes, such as a `repos:` tie, with no
+  THREAD.md or conversation scope to pick one), decide instead, in this order: the session's own
   project (the worked task's, or the active thread's) when it is a
   candidate; else the candidate closest to the follow-up's subject (its
   title, scope line or `repos:`); else the first candidate by note path. The
@@ -556,8 +560,8 @@ One compact confirmation, always echoing the concrete outcome:
 - defer: `→ [[<slug>]] scheduled **Mon 20 Jul** — on that day page's To do list. <Project>.`
 - stash: `→ [[<slug>]] stashed (no date) — resurfaces in /weekly's Stashed threads. <Project>.`
 - then, for both: `Next action: <the § 4b line> — next task on <Project>, …` naming each
-  project note § 4b's `set-down` wrote (§ 1.5's umbrellas are project notes, so
-  among them), then every `skip` row with its reason, except an `area note` — or
+  project note § 4b's `set-down` wrote (§ 1.5's umbrellas among them: each is a
+  project note), then every `skip` row with its reason, except an `area note` — or
   `Next action not written: <stderr>` when the script refused.
 - and one `capture left open (unmarked): [[<slug>]]` line for each unmarked
   match § 2 left untouched.

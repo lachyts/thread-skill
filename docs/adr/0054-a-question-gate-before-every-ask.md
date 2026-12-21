@@ -80,7 +80,7 @@ unit holds. Dispositions: `cited` (the ask stands and its unit cites `_shared/as
 ask another unit holds, whose Owner it shares: it cites `_shared/asking.md` too), `follow-up` (an ask the gate
 removes, left to the owner task named in Task and put in the Framing until it lands), `no ask` (the unit names an ask
 only to forbid it) and `designed out` (this build removed it, so its anchor appears nowhere). The table holds 78
-rows: 51 cited, 13 follow-up (p30-10 13), 3 listed, 7 no ask, 4 designed out. That is form N1:
+rows: 50 cited, 13 follow-up (p30-10 13), 3 listed, 7 no ask, 5 designed out. That is form N1:
 p30-5 (PR #226) is on main, its step 4 cited in three units. p30-4 (the approved queue) removed its 14 rows. Orient
 § 3.5's Priorities card (p30-6, Chorus ADR 0110 d5) added one `cited` row. p30-9 (ADR 0057) removed its 2 rows and
 added orient § 9's cited *gate* row: the execute handoff, decided and never asked. p29-7 (ADR 0048) added repair
@@ -97,14 +97,16 @@ which Chorus's Upkeep may answer for him. p62-5 (Chorus's shared sitting) moved 
 their questions and Grill decisions are put as one run, a Board on the Chorus Stage, rows unchanged. p62-10 (ADR 0087)
 added orient § 3.6's cited row: the ideas Board. p71-5 (ADR 0090) added orient § 3.7's cited row: his stops, put as
 `stop-cards` prints them. p68-2 (ADR 0091) added next step 3's points round and close's refusal before any close: two
-cited *yours* rows.
+cited *yours* rows. p75-2 designed out task-writer § 1's item 1 ask: § 1 follows task-home's Linking rule, where the
+longest `repos:` entry wins (a *technical* call) and a tie falls through to items 2 to 4, so item 4's cited row, its
+anchor moved to its own bullet, holds § 1's one ask.
 
 | File | § | Anchor | Owner | Disposition | Task |
 | --- | --- | --- | --- | --- | --- |
 | skills/orient/backlog.md | § B9 | `` puts each of his questions through AskUserQuestion, one at a time `` | *yours* | cited | — |
 | skills/_shared/readiness-grade.md | § Each decision | `` orient-all asks the One calls (only his) through AskUserQuestion `` | *yours* | cited | — |
-| skills/_shared/task-writer.md | § 1 | `` else `AskUserQuestion` offering those matches `` | *yours* | cited | — |
-| skills/_shared/task-writer.md | § 1 | `` **Still ambiguous** → ask via `AskUserQuestion` `` | *yours* | cited | — |
+| skills/_shared/task-writer.md | § 1 | `` else `AskUserQuestion` offering those matches `` | *technical* | designed out | — |
+| skills/_shared/task-writer.md | § 1 | `` `AskUserQuestion` offering the likely notes `` | *yours* | cited | — |
 | skills/close/SKILL.md | § Identify the active thread | `` **Conversation explicitly references a thread by slug** `` | *yours* | cited | — |
 | skills/close/SKILL.md | § Process | `` collect approval via `AskUserQuestion` `` | *gate* (ADR 0077) | designed out | — |
 | skills/execute/SKILL.md | § 1 | `` **list the matches and ask which** (the question tool only with nothing live `` | *yours* | cited | — |
