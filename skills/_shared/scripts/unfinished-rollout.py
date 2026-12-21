@@ -80,7 +80,13 @@ Rules.
 - Never started: reconcile-rollout.py's never_started (only execute's own marks), widened for an approved queue whose
   only marks are the Stage's ended room stops and an ended Lead hand-over's lines (reconcile-rollout.py's
   approved_unrun; vault-grammar § Approved queue).
-- Eligible: this project's, and paused (`paused:`) or never started.
+- Held (p74-4, ADR 0078 Decided 16): this project's never-started note, not incomplete, that a lead holds before its
+  first start: its Run record has a `lead-entry` line (a lead entered; `record-entry` is its only writer), or it carries
+  a valued `started_unattended:` (the Stage started its lead). `start: unattended` alone is no hold (nothing has started
+  it yet), an approved queue never is (its own waiting lead runs its --regenerate), and an incomplete note is never
+  read as held. `check` reads this project's never-started candidates' Run records through reconcile-rollout.py's
+  lead_holds, the rule's one copy (an unreadable record reads as no hold); every other verb pays no such read.
+- Eligible: this project's, and paused (`paused:`), or never started and not held.
 - Catching up (p54-14, ADR 0084 d5): `paused_for: catch-up` on the note with one of its stamps (`pause_requested` or
   `paused:`), an Engine catch-up's drain or move, the engine's own pause (rr._catching_up; a dangling one is none). It
   is never paused or pausing here: never eligible, never refused as pausing, its state `catching up since <its stamp,
@@ -207,12 +213,16 @@ Outcomes (parallel, the default), the first that applies (--after-none, schedule
      --regenerate `interrupted P N`, exit 0; without, `refuse P,N`, exit 3, and stderr says N is incomplete.
   4. U is one note X: not at protocol 5 -> `refuse X`, exit 3, old_protocol's line, ahead of every branch below.
      Eligible with --regenerate -> `supersede X`, exit 0 (an incomplete X WARNs that this
-     run finishes it). This project's, not eligible (it has run and is not paused), not incomplete and not
-     pausing (`pause_requested`) -> `join X`, exit 0, with or without --regenerate
+     run finishes it). This project's, not eligible (it has run and is not paused, or it is held), not incomplete
+     and not pausing (`pause_requested`) -> `join X`, exit 0, with or without --regenerate
      (ADR 0078 d6: this run adds its tasks to X's queue in place, reconcile-rollout.py join; a join is no
      refusal, so it prints no `this run would have taken` line); with --regenerate it first WARNs `WARN:
      --regenerate not applied: [[X]] has run and is not paused (<why>), so this run joins its queue (ADR 0078
-     d6): to supersede it, pause it first (execute § Pausing), then re-run with --regenerate`. Otherwise
+     d6): to supersede it, pause it first (execute § Pausing), then re-run with --regenerate`. A held X (p74-4)
+     WARNs `WARN: [[X]] (<label>) has not started, but a lead holds it (<held>): this run joins its queue, and its
+     lead starts the joined tasks (ADR 0078 d6, p74-4)` instead, and with --regenerate also `WARN: --regenerate not
+     applied: [[X]] has not started, but a lead holds it (<held>), so this run joins its queue (ADR 0078 d6, p74-4):
+     to supersede it, pause it first (execute § Pausing), then re-run with --regenerate`. Otherwise
      `refuse X`, exit 3, with the remedy for its case (incomplete: the
      incomplete line; eligible: re-run with --regenerate, and for one awaiting sign-off (below) the
      waiting tasks carry still gate-pending, or sign off, then /thread:execute; this project's, pausing: let
@@ -1168,7 +1178,7 @@ LI_SRC = Path(__file__).resolve().parent.parent.parent / "execute/scripts/lead-i
 TEMPLATE = Path(__file__).resolve().parent.parent.parent / "schedule/rollout-template.md"
 SELF_ROLLOUT_SH = Path(__file__).resolve().parent.parent.parent / "execute/scripts/self-rollout-check.sh"
 RR_NAMES = ("Note", "_scan", "_queue_state", "_counts", "_project_root", "_wikilink_slug", "_scalar", "_status",
-            "_valued", "never_started", "approved_unrun", "incomplete", "_shape", "SHAPES", "_priority",
+            "_valued", "never_started", "approved_unrun", "incomplete", "_shape", "SHAPES", "_priority", "lead_holds",
             "PRIORITY_WEIGHTS", "_dep_entries", "_fold_unit", "_dep_status", "_live_rollout", "_start_unattended",
             "_record_read", "_stop_state", "_truthy_flag", "_parse_ts", "_share_walks", "_walk_of", "_note_index",
             "_capacity_state", "_cap_in_force", "_away_state", "_running_by_rollout", "_Leases", "_surface_wait_read",
@@ -2012,10 +2022,13 @@ def cmd_check(args, rr) -> int:
         if where != "root" or rr._status(note) in CLOSED or shape_of(rr, path.stem, note, warns, warned) == "serial" \
                 or not same_repo(path.stem, note):
             continue
-        cands[path.stem.lower()] = note_state(rr, path, note, tasks_dir, mine)
+        c = cands[path.stem.lower()] = note_state(rr, path, note, tasks_dir, mine)
+        # Held (p74-4): this project's never-started note, not incomplete, that a lead holds is joined, never superseded
+        # or refused (rule 4); only those pay the Run record read.
+        c["held"] = rr.lead_holds(note, path.stem) if c["mine"] and c["fresh"] and not c["incomplete"] else ""
         roots[path.stem.lower()] = rr._project_root(note)
     for c in cands.values():
-        c["eligible"] = c["mine"] and (bool(c["paused"]) or c["fresh"])
+        c["eligible"] = c["mine"] and (bool(c["paused"]) or (c["fresh"] and not c["held"]))
         c["state"] = state_line(c)
 
     pairs = []  # (P key, N key)
@@ -2125,9 +2138,18 @@ def cmd_check(args, rr) -> int:
                              "which finishes it")
             return finish(warns, f"supersede {x['slug']}", 0)
         # This project's running rollout (it has run and is not paused, nor draining a pause; at protocol 5, as above) is
-        # joined in place (ADR 0078 d6): no pause, no regenerate. --regenerate is not applied to it, and says so.
+        # joined in place (ADR 0078 d6): no pause, no regenerate. --regenerate is not applied to it, and says so. So is
+        # its never-started one a lead holds (p74-4: Held), whose lead starts the joined tasks.
         if x["mine"] and not x["eligible"] and not x["incomplete"] and not x["pauseRequested"]:
-            if args.regenerate:
+            if x["held"]:
+                warns.append(f"WARN: [[{x['slug']}]] ({x['label']}) has not started, but a lead holds it "
+                             f"({x['held']}): this run joins its queue, and its lead starts the joined tasks (ADR 0078 "
+                             "d6, p74-4)")
+                if args.regenerate:
+                    warns.append(f"WARN: --regenerate not applied: [[{x['slug']}]] has not started, but a lead holds "
+                                 f"it ({x['held']}), so this run joins its queue (ADR 0078 d6, p74-4): to supersede "
+                                 "it, pause it first (execute § Pausing), then re-run with --regenerate")
+            elif args.regenerate:
                 warns.append(f"WARN: --regenerate not applied: [[{x['slug']}]] has run and is not paused ({x['why']}), "
                              "so this run joins its queue (ADR 0078 d6): to supersede it, pause it first (execute "
                              "§ Pausing), then re-run with --regenerate")

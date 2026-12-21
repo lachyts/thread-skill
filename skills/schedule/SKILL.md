@@ -1,6 +1,6 @@
 ---
 name: schedule
-description: 'Use when planning a rollout (parallel or serial) of Obsidian tasks under one project — produces a thin rollout note that `/thread:execute` runs as a queue. Reads tasks from ~/repos/obsidian/Work/Tasks/, orders the queue (dependencies in frontmatter, Solo for sweeping changes), folds affine same-file clusters into one unit, refuses a second unfinished parallel rollout per repo and project (joins this project''s running one; --regenerate supersedes its paused or unstarted one, carrying its unlanded tasks), writes one `shape: serial` note per serial chain, and always dates <project-slug>-rollout-<YYYY-MM-DD>.md, with `protocol_version: 5`. Scope: Obsidian, plus § 0''s rollout-clone setup.'
+description: 'Use when planning a rollout (parallel or serial) of Obsidian tasks under one project — produces a thin rollout note that `/thread:execute` runs as a queue. Reads tasks from ~/repos/obsidian/Work/Tasks/, orders the queue (dependencies in frontmatter, Solo for sweeping changes), folds affine same-file clusters into one unit, refuses a second unfinished parallel rollout per repo and project (joins this project''s running or lead-held one; --regenerate supersedes its paused or unstarted one, carrying its unlanded tasks), writes one `shape: serial` note per serial chain, and always dates <project-slug>-rollout-<YYYY-MM-DD>.md, with `protocol_version: 5`. Scope: Obsidian, plus § 0''s clone setup.'
 ---
 
 # /thread:schedule — turn a backlog of Obsidian tasks into a rollout note
@@ -20,7 +20,7 @@ This skill is the **planner**. The rollout note it produces is a data artefact �
 ```
 /thread:schedule GifLab                       # default: all open tasks linked to [[GifLab]]
 /thread:schedule [[GifLab]]                   # explicit wikilink form
-/thread:schedule GifLab --regenerate          # supersede this project's unfinished rollout on the repo (paused or never started), carrying its unlanded tasks
+/thread:schedule GifLab --regenerate          # supersede this project's unfinished rollout on the repo (paused, or never started with no lead holding it), carrying its unlanded tasks
 /thread:schedule --tasks task-a,task-b,task-c # explicit set instead of project filter
 ```
 
@@ -252,6 +252,9 @@ checkout (its clone, or that clone's in-place twin, a rollout rooted in place be
 refused: its remedy is this run's own `/thread:schedule`, whose `clone` resolves this project's own clone.
 This project's own running one (it has run, is not paused, is at `protocol_version: 5` and is not draining a
 `pause_requested`) is joined, never refused (ADR 0078 d6): this run adds its tasks to that queue in place.
+So is its never-started one that a lead holds (p74-4: a Run record `lead-entry`, or a valued `started_unattended:`;
+never `start: unattended` alone, an approved queue or an incomplete note), with a `has not started, but a lead holds
+it` WARN.
 A rollout note not at `protocol_version: 5` is refused, never superseded, joined or finished as `interrupted`: the
 migration is retired (ADR 0030, amended 2026-12-01), and its line names `status: dropped`, which frees its open tasks.
 A `--tasks` run whose tasks share no project keeps the old rule, one per repo. None runs on a place a live
@@ -273,12 +276,13 @@ this project's rollout carries them forward still gate-pending. The check prints
 - `none` → go on. Step 6 reads this check again just before it writes the note (step 6's **Before the Write**,
   p65-3).
 - `supersede <prior>` → this run supersedes `<prior>`: run the **Supersede prep** below.
-- `join <rollout>` (ADR 0078 d6) → this project's rollout is running, so this run adds its tasks to that queue
+- `join <rollout>` (ADR 0078 d6) → this project's rollout is running, or has not started but a lead holds it (p74-4),
+  so this run adds its tasks to that queue
   (step 7's **Join**), writes no rollout note and asks nothing more. A join skips steps 2.5, 2.6, 2.7 and 2.9, § 4.5,
   step 6 and step 7.5: the running rollout keeps its own verifier, baseline, env bootstrap and Inert paths, and a join
   folds nothing. Step 2.8 still resolves, since § 3.6 reads its standing approval, test credentials, metered keys and read keys; step 1.2,
   § 1.5, steps 2, 3, 3.5, 3.6, 4, 4.7 and 5 (its Branch check included) run as usual. With `--regenerate` the check
-  also prints a `WARN: --regenerate not applied: …` line: the running rollout is joined, never superseded (pause it
+  also prints a `WARN: --regenerate not applied: …` line: the rollout is joined, never superseded (pause it
   first to supersede it). Its stderr WARNs go to step 8.
 - `file <slug> <path>` → an earlier supersede stamped `<slug>` but died before its move. Run step
   7.5's score and move for it now: first
@@ -1287,11 +1291,12 @@ of the summary above, its other blocks (Pre-flight's left-out tasks, Decided for
 kept above it:
 
 ```
-Joined [[<rollout>]] (running): <N> tasks ranked first: [[a]], [[b]]   # (not started) in place of (running) when step 6's second read joined a note that has not started
+Joined [[<rollout>]] (running): <N> tasks ranked first: [[a]], [[b]]   # (not started) in place of (running) when step 6's second read joined a note that has not started, or § 0 joined one a lead holds (its `has not started, but a lead holds it` WARN)
 [[<rollout>]] was written since § 0 read none, so this run joined it and wrote no note of its own (step 6's second read)   # only on step 6's join
 [[<t>]] left out: taken by [[<R>]] since § 0; [[<d>]] left out with [[<t>]]: schedule it once [[<t>]] lands   # per leaver of step 7's Join (step 6's join only)
 --regenerate not applied: [[<rollout>]] is running, so this run joined it (pause it first to supersede it)   # only on § 0's join, when this run had --regenerate
 --regenerate not applied: [[<rollout>]] was written since § 0 read none, so this run joins it, never supersedes it   # in place of the line above on step 6's join, when this run had --regenerate (the script's own WARN)
+--regenerate not applied: [[<rollout>]] has not started, but a lead holds it, so this run joined it (pause it first to supersede it)   # in place of the `is running` line on § 0's join of a note a lead holds, when this run had --regenerate
 its lead starts them at its next `next` (a task's completion or Integration step, or its heartbeat's re-entry, every 20 minutes): by priority:, then file overlap, then rank; never instantly
 [[s]] is Solo: it holds every row below it in [[<rollout>]] and starts once the started tasks merge   # per joined Solo task
 WARN: join: …                                            # the join's WARN lines, and § 0's
@@ -1868,7 +1873,7 @@ This skill does not execute anything. The rollout note it produces is read by th
 - Don't touch tasks outside the target project (the `projects:` filter is strict).
 - Don't fill in `touches:` on tasks where you regex-detected files — that promotes a guess into authoritative metadata. Only the user does that. The **one** exception is the combined note authored in step 4.5: when every member has its own `touches:`, its `touches:` is their union, so it's a derivation, not a fresh guess. (Separately, the `## File-sets` block in the **rollout note** — step 6 — records the best-effort file-sets, but that's rollout-note data the executor reads, never task frontmatter, so it doesn't touch this rule.)
 - Don't run `git` operations or open PRs from the planner — the planner only reads/writes vault files, except the Engine snapshot's cut and its sweep (listed under Scope), § 0's probes (listed under Scope) and its rollout-clone setup (the `git clone`, the empty-directory probe, and the fetch plus `--ff-only` merge of the clone, listed there too), a supersede's `reconcile-rollout.py resume`, whose `gh pr view` / `gh repo view` calls are read-only, a supersede's `git-env-canary.py check-all` and `retire`, whose git calls are read-only but for a Bookkeeping miss's state check, which fetches origin's default branch into the prior's root (its tracking ref only, ADR 0046), step 2.5's `merge-gate.py` and its `git show origin/<default>:<path>` reads, read-only (listed under Scope), step 2.6's `baseline-capture.py`, whose one `git fetch` of origin's default branch moves only its remote-tracking ref and whose verify adds a detached worktree of it under `.claude/baseline/` and removes it (listed under Scope), step 6's *Repo check*, whose `git config` read, `gh api` reads and read of every task note under `Work/Tasks/`, `Archive/` included, are read-only and whose one change, a required check no runner will take, is ADR 0080's (listed under Scope), step 2.8's `rollout-settings.py`, whose `land.sh --origin-slug` runs a read-only `git remote get-url origin` (only when `rollouts.toml` holds a repo table), § 3.6's `rollout-settings.py declare` of a declaration he has ruled on, whose git calls are read-only (with `--repo` that same `git remote get-url origin`, and on every write its reader check's `git rev-parse` (`--local-env-vars`, `--show-toplevel`, `--path-format=absolute --git-common-dir`, `--verify -q HEAD`), `git symbolic-ref -q HEAD` and `git status --porcelain --untracked-files=no` in the plugin root, its Primary checkout and each live rollout's snapshot) and whose writes are the settings file's one line and its log's (listed under Scope), `close-score.py` (step 7.5, § 0's `file` finish), whose git calls are read-only and whose only writes are its events-directory lines (both listed under Scope), § Serial path's `serial-chains.py`, whose `git rev-parse --show-toplevel`, `git rev-parse --path-format=absolute --git-common-dir` and `git remote get-url origin` calls are read-only (listed under Scope), its S3 check's `git rev-parse --show-toplevel`, read-only (listed under Scope), § Serial path S4's `git -C <entry> rev-parse --show-toplevel`, read-only (listed under Scope), § Serial path S5's `leg.py copies`, whose `git worktree add` and `prune` make only the chain's Chain copies outside `~/repos` (listed under Scope), step 1.2's `unfinished-rollout.py pickups`, whose `git remote get-url origin` calls are read-only (listed under Scope), § 1.5's `unfinished-rollout.py spend-ahead`, whose `rollout-settings.py` read runs that same read-only `git remote get-url origin` (listed under Scope), step 8's **Execute handoff.**, whose doc handoff lands itself (handoff § Commit it), and § 1.5's grading agents, which only read (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/readiness-grade.md` § What the agent reads).
-- Never write a second unfinished parallel rollout of one project on a repo (step 6 reads § 0's check again as its last act before the Write, p65-3), or a parallel rollout on another project's clone (§ 0's `clone` names this project's own, ADR 0064), and never supersede one that § 0 did not print as `supersede`: this project's running one is joined in place (§ 0's `join`, step 7's **Join**, ADR 0078 d6).
+- Never write a second unfinished parallel rollout of one project on a repo (step 6 reads § 0's check again as its last act before the Write, p65-3), or a parallel rollout on another project's clone (§ 0's `clone` names this project's own, ADR 0064), and never supersede one that § 0 did not print as `supersede`: this project's running one, or its never-started one a lead holds, is joined in place (§ 0's `join`, step 7's **Join**, ADR 0078 d6).
 - Never supersede across shapes: a serial run supersedes nothing, and a parallel run never takes a serial note, since a serial chain's Legs and a parallel rollout's engine run by different rules (ADR 0040).
 - Never stamp a derived or added `surfaces:` on a task: a task's `surfaces:` is its own declaration.
 - Never derive a gate command from CI or name a tool in step 2.5: its switch takes only the project's `CLAUDE.md` `Verifier:`. A merge-gate gap with no declared cover is a statement, never a question or a stop, and never say "covered" for a context that is not compared.

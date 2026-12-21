@@ -4388,6 +4388,29 @@ def approved_unrun(rollout_note, linked):
     return False, detail
 
 
+def lead_holds(note, slug) -> str:
+    """Why a lead holds this never-started parallel note, else '' (p74-4, ADR 0078 Decided 16): the one copy of the rule
+    that turns unfinished-rollout.py check's `refuse`/`supersede` of such a note into `join`, and the one
+    _regenerate_gate waits on. The first that applies: '' for an approved queue (_approved_queue: its own waiting lead
+    runs the queue's `--regenerate`, which must still supersede it); `a lead entered <ts>` for the first `kind:
+    lead-entry` line of the rollout's Run record (_record_read; `record-entry` is its only writer, so it is always a
+    lead's own entry; `?` for a line with no ts); `started_unattended: <value>` for a valued `started_unattended:` (the
+    Stage started its lead); else ''. `start: unattended` alone is no hold (the Stage has not started it yet: orient
+    backlog B6 supersedes exactly that state), and neither is a handoff doc (`launched`), which this reads nothing of. A
+    missing record ([]) or an unreadable one (None: an OSError, or run_record.py failing to load) reads as no hold, so
+    an unreadable record fails toward the supersede and refusal of before. Callers judge never-started and incomplete
+    first (an incomplete note is never read as held): unfinished-rollout.py's cmd_check and _regenerate_gate."""
+    if _approved_queue(note):
+        return ""
+    for d in _record_read(slug) or ():
+        if d.get("kind") == "lead-entry":
+            ts = d.get("ts")
+            return f"a lead entered {ts if isinstance(ts, str) and ts else '?'}"
+    if _valued(note.get("started_unattended")):
+        return f"started_unattended: {_scalar(note.get('started_unattended'))}"
+    return ""
+
+
 def _norm_project(value) -> str:
     """A `projects:` entry as unfinished-rollout.py's norm_project reads it: the wikilink's note name, lower-cased, every
     run of non-alphanumerics turned into `-`, trimmed."""
@@ -20606,9 +20629,11 @@ def _regenerate_gate(walk, anchor, trigger_path):
     acts on whatever is unfinished for the project now, so it is held to the rollout it was written against. In order: a
     serial anchor is unreadable; no anchor, a superseded one, a successor read from a task note (carry moves a task's
     `rollout:` and leaves its `when:`, and an entry written against the prior cannot be told from one written since), a
-    closed one and one neither paused (an Engine catch-up's `paused:` reads running, p54-14) nor approved_unrun wait
-    (unfinished-rollout.py's `eligible`, its two facts, so a
-    merge during a run never spends `fired:` on schedule's join, which regenerates nothing: ADR 0078 d6)."""
+    closed one, one neither paused (an Engine catch-up's `paused:` reads running, p54-14) nor approved_unrun, and one
+    not paused and not incomplete that a lead holds (lead_holds, p74-4) wait (unfinished-rollout.py's `eligible`, its
+    three facts: paused; approved_unrun; and, for an anchor that is not incomplete, no lead holding it), so a merge
+    during a run, or before a held note's first start, never spends `fired:` on schedule's join, which regenerates
+    nothing: ADR 0078 d6. An incomplete held anchor fires, as schedule supersedes it."""
     if anchor is not None and _shape(anchor[1]) == SHAPES[1]:
         return "unreadable", "a serial rollout supersedes nothing"
     if anchor is None:
@@ -20623,9 +20648,13 @@ def _regenerate_gate(walk, anchor, trigger_path):
         return "waiting", "closed: nothing to regenerate"
     linked = [(p, n) for p, n in walk.by_rollout.get(path.stem.lower(), ()) if p != path]
     # An Engine catch-up's `paused:` (p54-14) is the engine's own move, read as running; so is a Lead hand-over's (p55-5).
-    if not ((_valued(note.get("paused")) and not _catching_up(note) and not _handing_over(note))
-            or approved_unrun(note, linked)[0]):
+    paused = _valued(note.get("paused")) and not _catching_up(note) and not _handing_over(note)
+    if not (paused or approved_unrun(note, linked)[0]):
         return "waiting", "running: schedule joins a running rollout, regenerating nothing, until it is paused or finished"
+    held = "" if paused or incomplete(path, note, linked, walk.index) else lead_holds(note, path.stem)
+    if held:
+        return "waiting", (f"a lead holds it ({held}): schedule joins it, regenerating nothing, until it is paused or "
+                           "finished")
     return None, None
 
 

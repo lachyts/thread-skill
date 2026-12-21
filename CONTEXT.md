@@ -938,9 +938,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   d4). It is narrower than live: a superseded
   note stamped done but not yet moved is live but not unfinished, and so is a rollout whose
   every task merged before its completion ceremony ran. `--regenerate`
-  supersedes this project's unfinished rollout when it is paused or never
-  started, and a schedule run for the project while it runs joins its queue
-  (**Join**). _Avoid_: live (for this meaning), active, open.
+  supersedes this project's unfinished rollout when it is paused, or never
+  started with no lead holding it, and a schedule run for the project while
+  it runs, or once a lead holds it, joins its queue (**Join**). _Avoid_: live (for this meaning), active, open.
 - **Supersede** — a new rollout taking over an unfinished one: every unlanded
   task carries over (a `review` task with an open PR awaits Integration, an
   open one is queued, a running or set-aside one keeps its state), and merged
@@ -952,7 +952,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   (p24-2), and a parallel run never takes a serial note. _Avoid_: migrate
   (alone), replace.
 - **Join** — a schedule run adding its tasks to this project's running
-  parallel rollout in place (`reconcile-rollout.py join`): rows ranked first
+  parallel rollout, or a never-started one a lead holds (p74-4), in place
+  (`reconcile-rollout.py join`): rows ranked first
   in its `## Queue`, Mode `joined <date>`, `rollout:` stamped, no pause, no
   regenerate, no new note (ADR 0078 d6). _Avoid_: append; not a **Pickup
   sweep**'s join of the candidate set.

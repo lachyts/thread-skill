@@ -3,7 +3,8 @@
 # lists what is due with no lead and writes nothing, and `triggers fire <id>` runs one and records it, once, as `fired:`
 # on the entry itself. Temp notes, a stub gh and a stub refresh; no vault, no network.
 #   T1 the first case: a MERGED `{on: merged, do: regenerate}` on an unrun note, no lead      T2 on      T3 do
-#   T4 regenerate's gate      T5 where a command runs      T6 no lead: due writes nothing      T7 fire
+#   T4 regenerate's gate (a never-started note a lead holds waits, an incomplete one fires: p74-4)
+#   T5 where a command runs      T6 no lead: due writes nothing      T7 fire
 #   T8 reset-primary, one row per outcome      T9 the forms and the record, read back through PyYAML
 #   T10 unreadable, and a good sibling kept      T11 the scan: dropped, archived, the root copy
 #   T12 the installed copy: fire runs install's bundle copy with its job's argv, else its own
@@ -193,11 +194,24 @@ tk t-done g-paused done "$(two)"
 tk t-none - open "$(two)"
 tk t-carried g-new open "$(two)"
 RO_STATUS=done ro g-nogh "$(wh "merged o/r#5" regenerate)"
+# p74-4: a never-started note a lead holds waits, as schedule joins it (a Run record lead-entry, or a valued
+# started_unattended:); an incomplete one fires, as schedule supersedes it. Their Run records live under $D/events.
+EV0=$THREAD_EVENTS_DIR; export THREAD_EVENTS_DIR="$D/events"; mkdir -p "$D/events"
+ro g-held "$(two)"
+ro g-stamp "started_unattended: 2026-10-01T09:00+00:00\n$(two)"
+ro g-heldinc "incomplete: true\n$(two)"
+for n in g-held g-heldinc; do
+  printf '{"v":1,"ts":"2026-10-01T09:00:00.000Z","host":"h","rollout":"%s","task":null,"kind":"lead-entry","by":"stage"}\n' "$n" >> "$D/events/$n.jsonl"
+done
 rows
 ok "$(grep -c 'pull/5 ' "$GHLOG")" 0 "an entry that cannot fire makes no gh call"
 table <<EOF
 g-paused|due|/thread:schedule [[X]] --regenerate|regenerate
 g-unrun|due|/thread:schedule [[X]] --regenerate|regenerate
+g-held|waiting|a lead holds it (a lead entered|regenerate
+g-held|due|/thread:schedule --tasks u|schedule [[u]]
+g-stamp|waiting|a lead holds it (started_unattended: 2026-10-01T09:00+00:00)|regenerate
+g-heldinc|due|/thread:schedule [[X]] --regenerate|regenerate
 g-run|waiting|running: schedule joins a running rollout|regenerate
 g-catch|waiting|running: schedule joins a running rollout|regenerate
 g-hand|waiting|running: schedule joins a running rollout|regenerate
@@ -219,6 +233,7 @@ before="$(cat "$T/g-sup.md" "$T/g-new.md" | shasum -a 256)"
 out="$(fire "$(idof g-sup regenerate)" 2>&1)"; ok "$?" 1 "fire on a superseded note exits 1"
 has "$out" "superseded by [[g-new]]" "and says why"
 ok "$(cat "$T/g-sup.md" "$T/g-new.md" | shasum -a 256)" "$before" "the superseded note and its successor are byte-identical"
+export THREAD_EVENTS_DIR="$EV0"
 
 # ---- T5: where a command runs --------------------------------------------------------------------------------------
 scen root; prj 1 MERGED; mkdir -p "$D/repo2" "$D/repo3" "$D/repoU" "$P/Archive"
