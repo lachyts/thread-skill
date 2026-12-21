@@ -12,11 +12,13 @@ Exactly one of <repo-path> and --slug. --slug is for callers holding a GitHub ow
 checkout (the landing carrier, from gh's nameWithOwner); it never calls git. Stdlib only, python >= 3.9.
 
   exit 0  stdout `land`                          unlisted, or no register file (one stderr warning)
-  exit 3  stdout `listed <owner/name>: <reason>`  on the register (or named anywhere in it)
+  exit 3  stdout `listed <owner/name>: <reason>`  on the register (or named anywhere in it), or its owner
+                                                 is not on the register's `owners:` line
   exit 4  stdout `no-origin`                     origin missing or not GitHub; the register is not read
   exit 2  stdout empty                           error: bad arguments, not a git repo, git missing, bad
                                                  --slug, register unreadable / not UTF-8 / unterminated
-                                                 front matter. One `landing-register: ` line on stderr.
+                                                 front matter, bad `owners:` line. One
+                                                 `landing-register: ` line on stderr.
 
 stdout is exactly one line on exit 0, 3 or 4. stderr carries warnings and errors only. <owner/name> in
 output is the origin-derived (or --slug) spelling, a trailing `.git` dropped; matching is
@@ -34,11 +36,24 @@ an empty <repo-path> (an unset variable) is exit 2, never the current directory.
 Register. `$LANDING_REGISTER` (`~` expanded) if set and non-empty, else
 `~/repos/workspaces/_shared/knowledge/landing-register.md`. Only a path where nothing exists, not even
 a symlink, is "no register" (warn, land); a path that exists but will not open, a dangling symlink
-included, is exit 2. A deny-list: an unlisted repo lands. The format is one bullet per listed repo:
+included, is exit 2. A deny-list, plus an optional owners line: an unlisted repo lands unless the
+owners line leaves its owner out. The format is one bullet per listed repo:
 
     - <owner>/<name> — <reason>
 
-Optional front matter (line 1 `---`, closed by `---` or `...`) is never parsed for entries. A prose
+Optional front matter (line 1 `---`, closed by `---` or `...`) is never parsed for entries. It may hold
+one `owners:` key (ADR 0028 as amended by p74-3: the GitHub owners agents land for, lachyts and
+Animately by Lachy's pick of 2026-12-19; a third is added only on his word, quoted with its date). It
+takes three forms, read alike: `owners: lachyts, Animately`, `owners: [lachyts, Animately]`, or
+`owners:` followed by `- lachyts` lines at any indent (the form Obsidian writes), which end at the
+first line that is not a list item. A value may be wrapped in `'` or `"`, and must be a GitHub owner.
+When the key is present, a repo whose owner it leaves out (matched case-insensitively) is listed:
+`listed <owner/name>: <owner> is not an owner agents land for (owners: <as written>)`. That rule runs
+last, so a repo the register names keeps its own reason. No key, no owner rule; and the rule needs
+the register, so a missing register file still lands. It fails closed: a key that names no owner, a
+value that is not a GitHub owner (`lachyts/*`, `a b`), a second `owners:` key, or a top-level key that
+reads `owners` once its quotes and spaces are dropped but is not written `owners:` (`owners : lachyts`,
+`"owners": [lachyts]`) is exit 2 for every repo (`<path>:<line>: owners …`). A prose
 header line is fine if it does not open with a bullet marker; headings, prose and blank lines are not
 entries. The grammar is relaxed: the bullet marker may be `-`, `*`, `+` or `1.`/`1)` at any indent,
 then whitespace; the slug may be wrapped in backticks, `**`, `_` or `[[ ]]`, and may end `.git`; the
@@ -181,6 +196,57 @@ def front_matter_end(lines, path):
     fail("%s: unterminated front matter (line 1 '---' never closed)" % path)
 
 
+OWNERS_KEY_RE = re.compile(r"owners:(.*)")
+OWNERS_ITEM_RE = re.compile(r"\s*-(?:\s+(.*)|\s*)")
+TOP_KEY_RE = re.compile(r"([^\s:][^:]*):")  # a top-level front-matter key, up to its first colon
+
+
+def owner_value(raw, path, lineno):
+    """One owners value, its quotes dropped; exit 2 when it is not a GitHub owner."""
+    value = raw.strip()
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+        value = value[1:-1].strip()
+    if not re.fullmatch(OWNER, value):
+        fail("%s:%d: owners value is not a GitHub owner: %r" % (path, lineno, raw.strip()))
+    return value
+
+
+def front_matter_owners(lines, end, path):
+    """The front matter's `owners:` (lines 1..end-1) as a tuple of owners as written, or None when the
+    key is absent. Exit 2 on an empty key, a bad value, a second key, or a top-level key that is owners once
+    its quotes and spaces are dropped but is not written `owners:` (`owners : x`, `"owners": [x]`)."""
+    owners, seen = None, None
+    i = 1
+    while i < end - 1:
+        m = OWNERS_KEY_RE.fullmatch(lines[i])
+        if not m:
+            k = TOP_KEY_RE.match(lines[i])
+            if k and re.sub(r"[\s'\"]", "", k.group(1)) == "owners":
+                fail("%s:%d: owners key not written `owners:`: %s" % (path, i + 1, lines[i]))
+            i += 1
+            continue
+        if seen is not None:
+            fail("%s:%d: owners key given twice (first at line %d)" % (path, i + 1, seen))
+        seen, value, found = i + 1, m.group(1).strip(), []
+        if value.startswith("[") and value.endswith("]"):
+            inner = value[1:-1].strip()
+            found = [owner_value(v, path, i + 1) for v in inner.split(",")] if inner else []
+        elif value:
+            found = [owner_value(v, path, i + 1) for v in value.split(",")]
+        i += 1
+        if not value:  # a block list: `- owner` lines up to the first line that is not a list item
+            while i < end - 1:
+                item = OWNERS_ITEM_RE.fullmatch(lines[i])
+                if not item:
+                    break
+                found.append(owner_value(item.group(1) or "", path, i + 1))
+                i += 1
+        if not found:
+            fail("%s:%d: owners names no owner" % (path, seen))
+        owners = tuple(found)
+    return owners
+
+
 def parse_entry(body):
     """(slug, reason) for a bullet body in entry grammar, else None."""
     m = ENTRY_RE.match(body)
@@ -217,6 +283,7 @@ def check(owner, name):
         warn("no register at %s; unlisted by default, landing" % path)
         done("land", 0)
     body_start = front_matter_end(lines, path)
+    owners = front_matter_owners(lines, body_start, path)
 
     entries, malformed = [], []  # (lineno, slug, reason) / (lineno, line)
     for i in range(body_start, len(lines)):
@@ -247,6 +314,8 @@ def check(owner, name):
     for lineno, line in malformed:
         if mentioned(re.escape(name), line):
             done("listed %s: malformed register entry at line %d" % (slug, lineno), 3)
+    if owners is not None and owner.lower() not in {o.lower() for o in owners}:
+        done("listed %s: %s is not an owner agents land for (owners: %s)" % (slug, owner, ", ".join(owners)), 3)
     done("land", 0)
 
 
