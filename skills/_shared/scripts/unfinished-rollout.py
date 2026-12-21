@@ -1178,7 +1178,7 @@ LI_SRC = Path(__file__).resolve().parent.parent.parent / "execute/scripts/lead-i
 TEMPLATE = Path(__file__).resolve().parent.parent.parent / "schedule/rollout-template.md"
 SELF_ROLLOUT_SH = Path(__file__).resolve().parent.parent.parent / "execute/scripts/self-rollout-check.sh"
 RR_NAMES = ("Note", "_scan", "_queue_state", "_counts", "_project_root", "_wikilink_slug", "_scalar", "_status",
-            "_valued", "never_started", "approved_unrun", "lead_holds", "incomplete", "_shape", "SHAPES", "_priority",
+            "_valued", "never_started", "approved_unrun", "incomplete", "_shape", "SHAPES", "_priority", "lead_holds",
             "PRIORITY_WEIGHTS", "_dep_entries", "_fold_unit", "_dep_status", "_live_rollout", "_start_unattended",
             "_record_read", "_stop_state", "_truthy_flag", "_parse_ts", "_share_walks", "_walk_of", "_note_index",
             "_capacity_state", "_cap_in_force", "_away_state", "_running_by_rollout", "_Leases", "_surface_wait_read",
