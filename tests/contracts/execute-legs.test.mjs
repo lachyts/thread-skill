@@ -126,7 +126,7 @@ const LAND_REVIEW = [
     '<p1> <p2> …; Leg land review (skills/execute/legs.md § The task loop\'s Land): one round, no review-ledger.py, no fix re-dispatch`',
   'before any other commit in the copy', '`b` is the entry\'s `base` and `h` its `head`, never read from HEAD',
   'the engine\'s target takes `$b..$h`, two dots',
-  '`xhigh <base>..<head> -- <each path, a quoted :(literal) pathspec>; do not read anything under docs/reviews/; this diff is ' +
+  '`xhigh <base>..<head> -- <each path, a quoted :(top,literal) pathspec>; do not read anything under docs/reviews/; this diff is ' +
     'the hand resolution of merge <merge> of <p1> and <p2>, its base their automatic merge with conflict markers ' +
     '(git show --remerge-diff <merge>); the base has no parent, so keep the two dots`',
   '`{SCOPE}` is `the diff git diff <base> <head> (two trees: the hand resolution of merge <merge> of <p1> and <p2>; <base> has ' +
