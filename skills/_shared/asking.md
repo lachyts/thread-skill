@@ -60,7 +60,7 @@ autonomy over his time, so a recommendation against either carries its reason in
 
 ## 5. In a grill
 
-- Ask only *yours*, one question at a time, each in the Framing, with a Note invited: first the one that could moot the rest.
+- Ask only *yours*, in rounds: every question that waits on no answer goes out together, each in the Framing with its recommended answer first and a Note invited, in an order that puts first the one that could moot the rest (an order inside the round, never a wait between questions). A round larger than one question-tool ask holds goes whole on one Board (`show_board`) on the Chorus Stage, or its asks go back to back off it; each round's answers decide what is askable in the next.
 - Walk every *technical* and *priorities* branch yourself, from the code, the ADRs and CONTEXT.md, and show each in
   the grill as `Decided for you: <fork> → <call> (<owner>: <reason>)`, where he can overturn it.
 - End with the full Decided for you list, his overturns applied; an ADR the grill writes ends with its Decided for
