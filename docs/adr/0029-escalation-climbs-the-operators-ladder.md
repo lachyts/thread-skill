@@ -90,6 +90,10 @@ Considered:
   `built-in`) when it launches the call.
 - AGENTS.md § Model tier is locked to Lachy's hand edits. The pointer text to the ladder is proposed
   to him, never written.
+  *(Superseded 2026-12-11 by `_shared` ADR 0034, Lachy's ruling at the `/thread:orient Thread Skill` reshuffle: agents
+  keep `~/.agents/AGENTS.md` true, the Model tier section included, by that record's decision 1 test (the edit matches
+  something already decided, or a plain fact), and name each change in one line where their turn ends. A brand-new
+  rule is still put to him as a question about the rule, never edited in first. The lock above held until then.)*
 - Schedule offers a starting rung for a task it judges hard, in place of `model: fable` and
   `effort:` stamps; regenerating a rollout maps a `model: fable` stamp to the top rung and strips
   `effort:`.
