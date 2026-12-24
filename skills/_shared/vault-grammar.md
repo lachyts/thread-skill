@@ -397,8 +397,19 @@ line open and the note due. `again`: a carried fix whose latest line failed, onc
 dropped | is not found (failed <stamp>)`. While F is open, in flight, on a hold status or carried and not Live there is no
 row, on purpose: the fix has not reached his machine, and a retry would test the same code. Nothing is pushed or
 notified, and a Felt check is no act on the Hands-off rate. An `open` row on a task that is not a carried fix reads
-`system` on `needs-you`, route `felt`, until the Stops pass checks it or marks it his (p72-1); a carried fix's row and
-an `again` row are his.
+`system` on `needs-you`, route `felt`, until the Stops pass checks it or marks it his (p72-1), or while an agent's task
+has it (p72-9, below); a carried fix's row and an `again` row are his.
+
+**Waiting on an agent's task** (p72-9, ADR 0090 § p72-9). A check an agent can make only in a browser session, or with a
+key already on this Mac, the pass leaves to one task F, filed or named: a `tasked` entry under the task note's `## Stops
+pass` (§ Stops pass), never a line here. `needs-you` reads F live (`agentTask`; `agent_task` is the one rule): `system`
+while F is `open`, `in_progress`, in review or gate-pending, and his once F has ended with the check still open (not
+found, dropped, landed, blocked, parked, or taken out for a ruling). `felt-check --list` reads it by the same rule: while
+F is open the row carries `agentTask` and prints `felt check waits on [[F]]`, which is no needs-you item of a rollout's
+lead (execute § 6.5 (j)); once F has ended it prints `felt check open`, as before. F records the check itself,
+`felt-check --by agent`, passed or failed; when only Lachy can judge it F records nothing here, and its own `## Notes`
+gain a line that starts `Only Lachy can judge it:`. An `open` line written after the entry is a new check, which the
+entry does not answer.
 
 **The way out** at any time is his word: `felt-check --task <slug> --passed|--failed "<his words>"` (`/thread:repair` 3h).
 A check an agent made on his ruling (Animately's live walk) goes through the same verb with `--by agent`, so its line
@@ -655,11 +666,14 @@ whose dependency never lands); `<key>` the sha12 of the source and the item's te
 line, folded (a `his` entry's is its proposal: `<pick>. What: <...>. Goal: <...>. Options: <...>.`). The acts are
 `rerouted`, `waits`, `set-aside`, `signed`, `answered`, `parked`, `his`, `left` and `overturned`, and the routes'
 (p72-1): `handed-back` (a chain's sign-in set-aside handed back, its entry written by `--finish`), `taken-back` (that
-row set aside again by `leg.py wait-on --not-taken` when no session took it) and `checked` (a Felt check passed by the
-agent). One `handed-back` entry of source `set-aside` spends the task's sign-in route for good, whatever its key; its
+row set aside again by `leg.py wait-on --not-taken` when no session took it), `checked` (a Felt check passed by the
+agent) and `tasked` (p72-9: a Felt check left to a task an agent makes it in, its reason `[[<that task>]] makes it:
+<why>`). One `handed-back` entry of source `set-aside` spends the task's sign-in route for good, whatever its key; its
 undo (`wait-on --not-taken --overturn`) writes the `overturned` and `his` pair below. The latest entry per
 (source, key) decides, and only a `his` entry marks the stop his (`_pass_marks`, its one reader; a `broken-wait`
-entry is never `his`, since no needs-you item carries that source): an undo writes an `overturned` entry and then,
+entry is never `his`, since no needs-you item carries that source). A `tasked` entry marks nothing: `felt_task`
+(unfinished-rollout.py) reads the task it names, from the newest `tasked`, `his` or `overturned` entry for the check's
+key, so a later `left` never hides it. An undo writes an `overturned` entry and then,
 with the same stamp in the same save, a `his` entry for the stop it puts back, its proposal `You overturned the Stops
 pass's <act> of <date>: <his words>`.
 

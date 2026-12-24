@@ -1940,7 +1940,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   (below). A Felt check that is no **Carried fix**'s, a chain's sign-in
   set-aside its Launch declares, and a gate his signed words or a read-only
   key read already answer read `system` with a `route` while that route is
-  untried (p72-1, ADR 0090 § p72-1); an all-done chain whose Complete never
+  untried (p72-1, ADR 0090 § p72-1), and so does a Felt check while the
+  agent's task the pass left it to is open (`agentTask`, p72-9, ADR 0090
+  § p72-9); an all-done chain whose Complete never
   ran (`unclosed`) is his. A chain the Stage holds for an MCP sign-in is on
   the list too (`sign-in-hold`, p72-6, ADR 0090 § p72-6): `sign-in`, no Login
   signed in, is his; `sign-in-room`, a signed-in Login with no room now, is
@@ -1981,12 +1983,14 @@ through time, from attention to merged PRs. Terms only — no implementation.
   a sign-in set-aside is handed back once for a session signed in to take,
   and taken back after 20 hours unclaimed; a gate is signed on his own
   same-worded signature or a read-only ruling; a Felt check a `gh` or `git`
-  read settles is checked, and any other is his. It never signs a gate a rollback cannot undo,
+  read settles is checked, one an agent can make only in a browser or with a
+  key already on this Mac waits on a task that makes it, filed or named
+  (p72-9), and any other is his. It never signs a gate a rollback cannot undo,
   nor a live publish but a **Settled publish** (p72-2), never acts on a held stop (a paused rollout, an open Leg, a lead
   working), asks nothing and notifies nobody. It hands what it rerouted,
-  and each `open` task a wait it named waits on, to schedule's ask-nothing
-  mode once, in the pass that wrote them, one run per project and place
-  (p72-4, ADR 0090 § p72-4). First of all it moves each held or all-done
+  and each `open` task a wait it named waits on, a Felt check's included,
+  to schedule's ask-nothing mode once, in the pass that wrote them, one run
+  per project and place (p72-4, ADR 0090 § p72-4). First of all it moves each held or all-done
   chain still read by an older engine's rule onto a current **Engine
   snapshot** (p72-13, ADR 0090 § p72-13). Those runs and those moves are the
   two writes **Cleared for you** does not record. The Stage starts it once a
@@ -1997,7 +2001,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   a closing line after, with what was done, why, the ruling quoted where one
   was applied, and how to undo it (`undo`: a command repair runs on his
   word, or a `none:` sentence). The routes' acts (p72-1) are
-  `handed-back`, `taken-back` and `checked`, beside `signed`. The Standing
+  `handed-back`, `taken-back`, `checked` and `tasked` (p72-9, whose
+  `waitsOn` names the task it left a Felt check to and whose `filed` the one
+  it filed), beside `signed`. The Standing
   approval writes the one other pair: a `signed` line with route
   `read-key` for each **Read key** read it signs (p72-3). A
   **Settled publish**'s `signed` line (p72-2) also names each change it
@@ -2293,10 +2299,12 @@ through time, from attention to merged PRs. Terms only — no implementation.
   takes a doubled review and, on public work, a Felt check of its own. An
   open check on a task that is no Carried fix is first the **Stops pass**'s
   (p72-1): an agent checks it when a read-only `gh` or `git` read settles
-  it, recorded `checked` with what it saw, and any other is marked his. An
-  agent's check made on his ruling (Animately's live walk) is recorded
-  through `felt-check --by agent` and marked `(agent)`, never as his words
-  (p73-2).
+  it, recorded `checked` with what it saw; one that needs a browser session,
+  or a key already on this Mac, waits on a task an agent makes it in, and is
+  his only once that task has ended with the check still open (p72-9, ADR
+  0090 § p72-9); any other is marked his. An agent's check made on his
+  ruling (Animately's live walk) is recorded through `felt-check --by
+  agent` and marked `(agent)`, never as his words (p73-2).
   _Avoid_: sign-off (that is a gate), QA.
 
 ## Run record and tuning

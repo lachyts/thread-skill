@@ -14,6 +14,9 @@
 #   R3  route felt: an open check on a plain task is the system's, never held; checked and its undo; a carried fix's
 #       is his; a check of feel is marked his on its first pass, no fix filed.
 #   R4  an unclosed chain: his, per why (all four); never listed; none while quiet, open, paused or listed.
+#   R5  route felt's second act, tasked (p72-9): a check that needs a browser or a key waits on an agent task, filed or
+#       named, and is the system's while that task is open and his once it has ended; the task's placement, its two
+#       commands, a repeat and each cut.
 #   R18 the rehearsal: the recorded twelve of 18 Dec, one pass played by its commands, and its two endings.
 # Temp vaults only, each scenario its own vault and events dir; HOME, the lock dirs and the Run record are temp;
 # THREAD_MACHINE_TIMES='{}'; --now pinned on every verb and a stub gh passed as --gh-bin. Fast tier. bash 3.2-compatible.
@@ -495,6 +498,136 @@ ok "$(s '[x for x in d["stops"] if x["source"] == "unclosed"]')" "[]" "R4: never
 KU=$(q "$N" 'next(__import__("hashlib").sha256(("unclosed" + chr(10) + x["text"]).encode()).hexdigest()[:12] for x in d["items"] if x["rollout"] == "u-hand")')
 B=$(snap); RN stops-record --act his --key "$KU" --home u-hand --why x --pick a --what b --goal c --options d
 ok "$rc|$(snap)" "1|$B" "R4: stops-record refuses any act on it, nothing written"
+echo "== R5 a Felt check an agent makes in a browser or with a key waits on its own task (p72-9)"
+use r5
+# its project opens in a checkout of the plugin's own repo, so a task that inherits that launch goes to ruling (c)'s lane
+PLUG="$TMP/plug"; mkdir -p "$PLUG" "$V/Work/Projects"; git -c init.defaultBranch=main init -q "$PLUG"
+git -C "$PLUG" remote add origin "$(python3 -c 'import json; print(json.load(open(".claude-plugin/plugin.json"))["repository"])')"
+printf -- '---\nlaunch: cc-plug\n---\n\n# Demo\n' > "$V/Work/Projects/Demo.md"
+printf '{"by_alias": {}, "plain_aliases": {"cc-plug": "%s"}}\n' "$PLUG" > "$TMP/folders.json"
+# fc <slug> <title> <the open line's text> [rollout]: a landed task with an open Felt check
+fc() { note "$1" done "${4:-r50}" "$2" 'merged: 2026-12-09T00:00+00:00'; sec "$1" '## Felt check' "- 2026-12-09T10:00+00:00 open: $3"; }
+# tk <home> <needs> <what> <why> [flag]...: the pass's tasked act; who <task>: its item's owner|route|agentTask; fl: r50's
+# `felt-check --list` lines, which its lead reads every turn (execute § 6.5 (j)), less each check's own text
+tk() { local h=$1 n=$2 w=$3 y=$4; shift 4; RN stops-record --act tasked --key "$(k "$h" key)" --home "$h" --needs "$n" --what "$w" --why "$y" "$@"; }
+who() { q "$N" "next((f\"{x['owner']}|{x.get('route')}|{x.get('agentTask')}\" for x in d['items'] if x['task'] == '$1'), 'absent')"; }
+fl() { R felt-check --list --rollout r50; cut -d: -f1,2 <<< "$out" | LC_ALL=C sort | paste -sd'|' -; }
+WHATK='read PostHog project 79817 analyzer errors with POSTHOG_PERSONAL_API_KEY, read-only'
+XFM='paused: 2026-12-14T00:00+00:00' par r50 x-web x-key x-feel
+fc x-web 'Publish the hero live' 'the hero loads on animately.co in a browser'
+fc x-key 'Analyzer errors' 'the analyzer error rate in PostHog stays under 1 percent'
+fc x-feel 'Slider feel' 'the slider feels right on a phone'
+note x-key-followup-agent-check open - 'Another task by that name'
+stops
+tk x-web browser 'animately.co: the hero image shows, with no broken image' 'only a browser session shows it'
+ok "$rc|$out" "0|x-web: tasked (felt-check $(k x-web key)) -> [[x-web-followup-agent-check]] [written]" "R5 (1): tasked files a check task for a browser check"
+tk x-key key "$WHATK" 'a read with a key already on this Mac shows it'
+ok "$rc|${out##*-> }" "0|[[x-key-followup-agent-check-2]] [written]" "R5 (1): … and one for a key read, past a name already taken"
+RN stops-record --act his --key "$(k x-feel key)" --home x-feel --why 'how it feels is his' --pick 'Leave it open: his to judge' --what w --goal g --options o
+FW1=x-web-followup-agent-check; FK1=x-key-followup-agent-check-2; KW=$(k x-web key)
+needs; stops
+ok "$(q "$N" 'd["his"], d["clearing"]')|$(who x-web)|$(who x-key)|$(who x-feel)" "(1, 2)|system|felt|$FW1|system|felt|$FK1|his|felt|None" \
+  "R5 (1): needs-you counts the two an agent makes as the system's, each naming its task, and the feel check as his"
+ok "$(s 'len(d["stops"]), d["due"], d["held"]')|$(s '[(u["rollout"], u["row"], u["on"], u["why"], u["project"]) for u in d["unbuilt"]]')" \
+  "(0, 0, 0)|[('r50', 'x-key', '$FK1', 'open', 'Demo'), ('r50', 'x-web', '$FW1', 'open', 'Demo')]" \
+  "R5 (1): neither is listed, due or held; unbuilt[] holds each one's task, its why reading open"
+ok "$(python3 -c 'import json, sys
+print([(d["home"], d["waitsOn"], d.get("filed"), d["route"], d["undo"][:12]) for d in map(json.loads, open(sys.argv[1])) if d["act"] == "tasked"])' "$THREAD_EVENTS_DIR/cleared.jsonl")" \
+  "[('x-web', ['$FW1'], '$FW1', 'felt', 'none: drop ['), ('x-key', ['$FK1'], '$FK1', 'felt', 'none: drop [')]" \
+  "R5 (1): each closing line names the task it waits on and filed, its undo a none: sentence"
+for x in blocked:his in_progress:system dropped:his; do
+  fm "$FW1" status "${x%%:*}"; needs
+  ok "$(who x-web)|$(who x-feel | cut -d'|' -f1)|$(q "$N" 'd["his"]')" "$([ "${x#*:}" = his ] && echo "his|None|$FW1|his|2" || echo "system|felt|$FW1|his|1")" \
+    "R5 (2): the check task ${x%%:*}: the browser check's owner reads ${x#*:}, the feel check his throughout"
+  ok "$(fl)" "felt-check: $([ "${x#*:}" = his ] && echo '2 to try, 1' || echo '1 to try, 2') waiting on an agent's task|x-feel: felt check open|x-key: felt check waits on [[$FK1]]|x-web: felt check $([ "${x#*:}" = his ] && echo open || echo "waits on [[$FW1]]")" \
+    "R5 (2): … and so does the list its rollout's lead reads: his to try only once that task has ended"
+done
+stops; ok "$(s '[(x["task"]) for x in d["stops"]]')|$(s '[u["row"] for u in d["unbuilt"]]')" "[]|['x-key']" "R5 (2): its task dropped, no pass is listed the check again: it is his at once"
+RN stops-record --act tasked --key "$KW" --home x-web --needs browser --what w --why y; ok "$rc|${out##* }|$(ls "$T" | grep -c '^x-web-followup')" "0|[no-change]|1" "R5 (2): … and a repeat files no second task"
+fm "$FW1" status open
+# every other state of the check task, and the entry's own forms, in one process
+ok "$(python3 - "$UR" "$T" "$NOW" "$FW1" "$KW" "$GH" <<'PY' 2>&1
+import importlib.util, sys
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("ur", sys.argv[1]); ur = importlib.util.module_from_spec(spec); spec.loader.exec_module(ur)
+rr, T, now, F, K, gh = ur.load_rr(), Path(sys.argv[2]), None, sys.argv[4], sys.argv[5], sys.argv[6]
+now = rr._parse_ts(sys.argv[3]); f, x = T / f"{F}.md", T / "x-web.md"; f0, x0 = f.read_text(), x.read_text()
+def read():
+    it = next(i for i in ur.needs_reading(rr, T, now, gh, [])[0] if i["task"] == "x-web")
+    assert len(it["why"]) <= 300 and it.get("agentTask") in (F, None), it
+    return it["owner"] + ("+" if it.get("agentTask") else "-")
+def st(text):
+    f.write_text(f0.replace("status: open", text, 1)); return read()
+out = [st(s) for s in ("status: gate-pending", "status: review\npr: https://github.com/o/r/pull/1", "status: open\ntaken_out_next: rewrite",
+                       "status: done", "status: parked", "status: plan-blocked", "status: review-blocked", "status: open\ntaken_out_next: you",
+                       "status: merged")]
+(T / "unit.md").write_text(f0); out.append(st('status: merged\nmerged_into: "[[unit]]"'))
+f.unlink(); out.append(read()); f.write_text(f0)
+line = "\n- 2026-12-15T01:00+00:00 {} (felt-check %s): {}" % K
+for word, tail in (("left", "held: paused"), ("tasked", "no link")):
+    x.write_text(x0.rstrip("\n") + line.format(word, tail) + "\n"); out.append(read())
+x.write_text(x0.replace("## Stops pass", "- 2026-12-15T02:00+00:00 open: the hero loads on animately.co in a browser\n\n## Stops pass")); out.append(read())
+x.write_text(x0); print(" ".join(out)); (T / "unit.md").unlink()
+PY
+)" "system+ system+ system+ his+ his+ his+ his+ his+ his+ system+ his+ system+ his- system-" \
+  "R5 (3): gate-pending, in review, taken out for a rewrite, or folded into an open task: the system's; landed with the check open, parked, plan- or review-blocked, taken out for a ruling, a dead tombstone or missing: his; a later left never hides the task; an entry naming none is his; one older than a re-opened line does not count (R5 (8))"
+echo "== R5 (4) to (6) a task named, a repeat, the cuts and the refusals"
+fc x-nam 'Live footer' 'the footer links resolve on the live site' -; note walk open - 'The Animately walk'; note walk-dead dropped - 'Dropped'
+note x-car review r50 'A carried fix' 'merged: 2026-12-09T00:00+00:00' 'live: 2026-12-09T05:00+00:00'; sec x-car '## Felt check' '- 2026-12-09T10:00+00:00 open: try it by hand'
+stops; B=$(snap)
+for w in x-nam gone walk-dead; do tk x-nam browser w y --waits-on "$w"; ok "$rc|$(snap)" "1|$B" "R5 (4): --waits-on [[$w]] is refused, nothing written"; done
+has "$err" 'was dropped' "R5 (4): … saying why"
+RN stops-record --act tasked --key "$KW" --home x-nam --needs browser --what w --why y; ok "$rc|$(snap)" "1|$B" "R5 (6): a key no stop of it carries is refused"
+RN stops-record --act tasked --key "$(python3 -c 'import hashlib; print(hashlib.sha256(b"felt-check\ntry it by hand").hexdigest()[:12])')" --home x-car --needs browser --what w --why y
+ok "$rc|$(snap)" "1|$B" "R5 (6): a carried fix is refused, nothing written"
+KN=$(k x-nam key); RCS=""
+for a in "--what w --why y" "--needs browser --why y" "--needs browser --what w"; do RN stops-record --act tasked --key "$KN" --home x-nam $a; RCS="$RCS$rc"; done
+RN stops-record --act his --key "$KN" --home x-nam --why y --needs browser; RCS="$RCS$rc"; RN stops-record --act his --key "$KN" --home x-nam --why y --waits-on walk
+ok "$RCS$rc|$(snap)" "22222|$B" "R5 (6): no --needs, no --what, no --why, or --needs or --waits-on with another act is usage, nothing written"
+B=$(ls "$T" | wc -l); tk x-nam browser 'the footer links' 'the walk opens the same page' --waits-on walk --ran m1
+ok "$rc|${out##*-> }|$(($(ls "$T" | wc -l) - B))|$(tail -1 "$THREAD_EVENTS_DIR/cleared.jsonl" | q "$(cat)" 'd["waitsOn"], d.get("filed"), d["ran"]')" "0|[[walk]] [written]|0|(['walk'], None, 'm1')" \
+  "R5 (4): --waits-on an open task that makes the check names it and files nothing"
+needs; stops; ok "$(who x-nam)|$(s 'next((u["rollout"], u["on"]) for u in d["unbuilt"] if u["row"] == "x-nam")')" "system|felt|walk|(None, 'walk')" \
+  "R5 (4): the check waits on it, its unbuilt row naming no rollout"
+B=$(snap); tk x-nam browser w y --waits-on walk 2>/dev/null; RN stops-record --act tasked --key "$KN" --home x-nam --needs browser --what w --why y
+ok "$rc|${out##* }|$(snap)" "0|[no-change]|$B" "R5 (5): a repeat writes nothing and files nothing"
+RN stops-record --act checked --key "$KN" --home x-nam --saw s --why y; ok "$rc|$(snap)" "1|$B" "R5 (6): another act on it is refused"
+has "$err" 'already waits on [[walk]]' "R5 (6): … naming the task it waits on"
+fc x-cut 'Live pricing' 'the pricing page shows the new plans' -; note x-cut-followup-agent-check open - 'Taken'; cp "$T/x-cut.md" "$TMP/x-cut.0"
+FC=x-cut-followup-agent-check-2; LG5="$THREAD_EVENTS_DIR/cleared.jsonl"; uncl() { sed '$d' "$LG5" > "$TMP/lg" && cp "$TMP/lg" "$LG5"; }
+stops; KC5=$(k x-cut key); tk x-cut browser w y; ok "$rc|${out##*-> }" "0|[[$FC]] [written]" "R5 (5): the task it files, before the cuts"
+uncl; cp "$TMP/x-cut.0" "$T/x-cut.md"; rm "$T/$FC.md" "$T/x-cut-followup-agent-check.md"
+stops; ok "$(s '[(u["home"], u["stands"]) for u in d["unrecorded"]]')|$(k x-cut route)" "[('x-cut', True)]|felt" "R5 (5): a cut after its began: it stands, the check still listed"
+tk x-cut browser w y; ok "$rc|${out##*-> }|$(ls "$T" | grep -c '^x-cut-')" "0|[[$FC]] [written]|1" "R5 (5): … the repeat files it under the name its began carries"
+uncl; cp "$TMP/x-cut.0" "$T/x-cut.md"; B=$(shasum < "$T/$FC.md"); stops; tk x-cut browser other y
+ok "$rc|${out##*-> }|$(ls "$T" | grep -c '^x-cut-')|$(shasum < "$T/$FC.md")" "0|[[$FC]] [written]|1|$B" "R5 (5): a cut after its task was filed: the repeat reuses it, as it is"
+uncl; stops; ok "$(s '[(u["home"], u["stands"]) for u in d["unrecorded"]]')|$(s 'd["due"]')" "[('x-cut', False)]|1" "R5 (5): a cut after its entry: stands false, due"
+RN stops-record --finish --key "$KC5" --home x-cut
+ok "$rc|$out|$(tail -1 "$LG5" | q "$(cat)" 'd["act"], d["waitsOn"], d["filed"]')" \
+  "0|x-cut: tasked (felt-check $KC5) -> [[$FC]] recorded [written]|('tasked', ['$FC'], '$FC')" "R5 (5): … and --finish closes it, printing the task S6 takes"
+uncl; cp "$TMP/x-cut.0" "$T/x-cut.md"; note "$FC" open - 'Not the one the cut act filed'; stops; tk x-cut browser w y
+ok "$rc|${out##*-> }" "0|[[x-cut-followup-agent-check]] [written]" "R5 (5): a note of that name the act did not file is never taken for it"
+echo "== R5 (7), (9) to (11) the check task runs"
+# cmd <task> <passed|failed>: the command its note gives, its root and what it saw filled in, run on this vault
+cmd() { local c; c=$(grep -- "--$2 " "$T/$1.md"); c=${c//'<what you saw>'/it reads right}
+  out=$(CLAUDE_PLUGIN_ROOT=$root; eval "$c --tasks-dir \"$T\" --now $NOW" 2>"$TMP/err"); rc=$?; }
+VFY=$(grep -c '^\*\*Verify:\*\*.*`passed` or `failed`.*`Only Lachy can judge it:`' "$T/$FW1.md")
+ok "$VFY|$(grep -c '^Only Lachy can judge it:' "$T/$FW1.md")|$(grep -c "$root" "$T/$FW1.md")" "1|0|0" \
+  "R5 (10): its Verify passes on a recorded result or a line saying only he can judge it, none written yet; it names no checkout"
+plan5() { python3 "$root/skills/_shared/scripts/serial-chains.py" plan --tasks "$1" --vault "$V" --launch-folders "$TMP/folders.json" 2>"$TMP/err"; }
+where5() { q "$(plan5 "$1")" '[c["tasks"] for c in d["chains"]], [x["slug"] for x in d["sessionLane"]], [x["slug"] for x in d["leftOut"]]'; }
+ok "$(where5 $FW1)|$(where5 $FK1)" "([['$FW1']], [], [])|([['$FK1']], [], [])" "R5 (9): serial-chains.py plan puts each filed task in a chain"
+ok "$(q "$(plan5 $FW1)" 'next(iter(d["chains"][0]["members"].values()))["mcp"]')|$(q "$(plan5 $FK1)" 'next(iter(d["chains"][0]["members"].values()))["mcp"]')" \
+  "['mcp__claude-in-chrome__*']|[]" "R5 (9): the browser one declares the browser extension, the key one nothing"
+sweep5() { q "$(python3 "$root/skills/_shared/scripts/gated_inputs.py" sweep "$T/$1.md")" 'sorted({h["word"] for k in ("spend", "credential", "irreversible") for h in d[k]})'; }
+ok "$(sweep5 $FW1)|$(sweep5 $FK1)" "[]|['PostHog', 'env key']" "R5 (9): the gate sweep finds nothing in the browser one, and only its declared read in the key one"
+cp "$T/$FW1.md" "$TMP/fw1"; fm "$FW1" launch; ok "$(where5 $FW1)" "([], ['$FW1'], [])" "R5 (9): control: without its launch: line it goes to the session lane"; cp "$TMP/fw1" "$T/$FW1.md"
+note r51 in_progress - 'A live rollout' 'shape: serial'; fm r51 tags '[task, rollout]'; fm "$FW1" rollout '"[[r51]]"'
+needs; stops; ok "$(who x-web)|$(s '"x-web" in [u["row"] for u in d["unbuilt"]]')" "system|felt|$FW1|False" "R5 (11): placed in a live rollout, its unbuilt row goes and the check still waits on it"
+cmd "$FW1" passed; ok "$rc|$(grep -c 'passed: it reads right (agent)$' "$T/x-web.md")" "0|1" "R5 (7): its own passed command records the check as the agent's"
+cmd "$FK1" failed; ok "$rc|$(grep -c 'failed: it reads right (agent) -> \[\[x-key-followup-felt-check\]\]$' "$T/x-key.md")|$(ls "$T" | grep -c '^x-key-followup-felt-check')" "0|1|1" \
+  "R5 (7): … and its failed command, with the fix it files"
+needs; ok "$(who x-web)|$(who x-key)|$(q "$N" 'd["his"]')" "absent|absent|2" "R5 (7): both items go (the feel check and the carried fix are his)"
 echo "== R18 the rehearsal: the recorded twelve of 18 Dec (p72-1)"
 use r18
 FW="$TMP/fw"; mkdir -p "$FW"
@@ -553,6 +686,7 @@ felt site-p11-1 'Live hero' 'the hero loads on animately.co in a browser'
 felt site-p11-4 'Live pricing' 'the pricing page shows the new plans in a browser'
 felt site-p11-11 'Live footer' 'the footer links resolve on the live site'
 felt analyzer-err 'Analyzer errors' 'the analyzer error rate in PostHog stays under 1 percent'
+note animately-read-analyzer-errors open - 'Read the analyzer errors'   # the open task that already makes row 12's check
 needs; stops
 ok "$(q "$N" 'd["count"], d["his"], d["clearing"]')" "(12, 2, 10)" "R18: before the pass: 12 stops, 2 his (rows 4 and 5), 10 clearing"
 ok "$(k "$R1T" route)|$(k "$R2T" route)|$(k an-ph route)" "sign-in|sign-in|read-only" "R18: rows 1 and 2 read route sign-in, row 3 read-only"
@@ -572,21 +706,22 @@ stops; RN stops-record --act checked --key "$(k money-path-pr key)" --home money
 ok "$rc" 0 "R18: row 6 checked"
 his() { RN stops-record --act his --key "$(k "$1" key)" --home "$1" --why "$2" --pick "$3" --what 'a Felt check' --goal 'the work is proven' --options 'make it, or leave it open'; }
 for x in slider-p10-6 slider-p10-7; do his $x 'how it feels is his to judge' 'Leave it open: the Smart Slider walk makes it'; ok "$rc" 0 "R18: $x his (feel)"; done
-for x in site-p11-1 site-p11-4 site-p11-11; do his $x 'it needs a browser on the live site' 'Leave it open: the Animately walk makes it, agent first'; ok "$rc" 0 "R18: $x his (a browser)"; done
-his analyzer-err 'it needs the PostHog key' 'Leave it open: [[animately-read-analyzer-errors]] makes it'; ok "$rc" 0 "R18: row 12 his (a key)"
+for x in 1: 4:-2 11:-3; do tk "site-p11-${x%%:*}" browser 'the live site, signed out' 'it needs a browser on the live site'
+  ok "$rc|${out##*-> }" "0|[[site-followup-agent-check${x#*:}]] [written]" "R18: site-p11-${x%%:*} waits on its own check task (a browser)"; done
+tk analyzer-err key "$WHATK" 'that read makes it' --waits-on animately-read-analyzer-errors; ok "$rc" 0 "R18: row 12 waits on the open task that reads it (a key)"
 needs; stops
-ok "$(q "$N" 'd["his"], d["clearing"]')|$(s 'd["due"]')" "(8, 2)|0" "R18: after one pass: 8 his, 2 clearing, nothing due"
+ok "$(q "$N" 'd["his"], d["clearing"]')|$(s 'd["due"]')" "(4, 6)|0" "R18: after one pass: 4 his, 6 clearing, nothing due"
 ok "$(k "$R1T" held)|$(k "$R1T" unseen)|$(k "$R2T" held)|$(k "$R2T" unseen)" "handed back: waits for a Leg|False|handed back: waits for a Leg|False" \
   "R18: rows 1 and 2 held by the waiting reading, seen"
 ok "$(python3 -c 'import json, sys
 L = [json.loads(l) for l in open(sys.argv[1]) if l.strip()]
 c = [d for d in L if d["act"] != "began"]
 print(sorted(d["act"] for d in c), all(d.get("undo") for d in c), [bool(d.get("recordTs")) and bool(d.get("reading")) for d in c if d["act"] == "handed-back"])' "$THREAD_EVENTS_DIR/cleared.jsonl")" \
-  "['checked', 'handed-back', 'handed-back', 'his', 'his', 'his', 'his', 'his', 'his', 'signed'] True [True, True]" \
-  "R18: the closing lines: signed, checked, two handed-back (each with recordTs and reading), six his, every one with an undo"
-ok "$(q "$N" 'sorted((x.get("proposal") or "")[:56] for x in d["items"] if x["task"] in ("site-p11-1", "site-p11-4", "site-p11-11", "analyzer-err"))')" \
-  "['Leave it open: [[animately-read-analyzer-errors]] makes ', 'Leave it open: the Animately walk makes it, agent first.', 'Leave it open: the Animately walk makes it, agent first.', 'Leave it open: the Animately walk makes it, agent first.']" \
-  "R18: rows 9 to 12 name the sitting or task that makes them"
+  "['checked', 'handed-back', 'handed-back', 'his', 'his', 'signed', 'tasked', 'tasked', 'tasked', 'tasked'] True [True, True]" \
+  "R18: the closing lines: signed, checked, two handed-back (each with recordTs and reading), two his, four tasked, every one with an undo"
+ok "$(q "$N" 'sorted(x["agentTask"] for x in d["items"] if x["task"] in ("site-p11-1", "site-p11-4", "site-p11-11", "analyzer-err"))')|$(s 'len([u for u in d["unbuilt"] if u["why"] == "open"])')" \
+  "['animately-read-analyzer-errors', 'site-followup-agent-check', 'site-followup-agent-check-2', 'site-followup-agent-check-3']|4" \
+  "R18: rows 9 to 12 each name the task an agent makes them in, all four on unbuilt[] for the pass to schedule"
 U waiting --now "$NOW"; WT=$out
 ok "$(wt done16)|$(wt done17)|$(wt donecur)|$(q "$N" '[x for x in d["items"] if x["source"] == "unclosed"]')" \
   "('$W18', 'system')|('$W18', 'system')|('$W18', 'system')|[]" \
@@ -596,15 +731,15 @@ cp -R "$V" "$V-i"; cp -R "$THREAD_EVENTS_DIR" "$THREAD_EVENTS_DIR-i"
 TS=$T; ES=$THREAD_EVENTS_DIR; T="$V-i/Work/Tasks"; export THREAD_EVENTS_DIR="$ES-i"
 for x in "$R1T" "$R2T"; do fm "$x" status done; fm "$x" handed_back; fm "$x" leg 2; done
 needs; U waiting --now "$NOW"; WT=$out
-ok "$(wt done16)|$(wt done17)|$(wt donecur)|$(q "$N" 'd["his"]')" "(None, '-')|(None, '-')|(None, '-')|8" "R18: ending (i): the rows land, all three chains are free, 8 his"
+ok "$(wt done16)|$(wt done17)|$(wt donecur)|$(q "$N" 'd["his"]')" "(None, '-')|(None, '-')|(None, '-')|4" "R18: ending (i): the rows land, all three chains are free, 4 his"
 T=$TS; export THREAD_EVENTS_DIR=$ES
 # ending (ii): no Login signed in, so no Leg takes them
 stops "$(hr 21)"; ok "$(s 'd["due"]')" 2 "R18: ending (ii): t0 + 21 h, both rows due"
 for x in "$R1T" "$R2T"; do c=$W18; [ "$x" = "$R2T" ] && c=$W04
   RNOW=$(hr 21) L "$c" wait-on --task "$x" --not-taken --why 'no signed-in session took it'; ok "$rc" 0 "R18: ending (ii): $x taken back"; done
 needs "$(hr 21)"; U waiting --now "$(hr 21)"; WT=$out
-ok "$(q "$N" 'd["his"]')|$(wt donecur)|$(wt done16)|$(wt done17)" "10|(None, '-')|('$W18', 'him')|('$W18', 'him')" \
-  "R18: ending (ii): 10 his; the current chain free; the legacy two held by the 18 Nov chain, on him"
+ok "$(q "$N" 'd["his"]')|$(wt donecur)|$(wt done16)|$(wt done17)" "6|(None, '-')|('$W18', 'him')|('$W18', 'him')" \
+  "R18: ending (ii): 6 his; the current chain free; the legacy two held by the 18 Nov chain, on him"
 
 echo "== the undo table over every closing line written"
 cat "$TMP"/*-events/cleared.jsonl > "$TMP/all.jsonl"
@@ -615,8 +750,8 @@ pre = (f"python3 -B {rr} sign-ruling --task ", f"python3 -B {rr} stops-record --
 closing = [d for d in (json.loads(l) for l in open(p) if l.strip()) if d["act"] != "began"]
 bad = [(d["act"], d["undo"][:40]) for d in closing if sum(d["undo"].startswith(x) for x in pre) != 1]
 print(bad, sorted({d["act"] for d in closing}))' "$TMP/all.jsonl" "$RR" "$LEG")" \
-  "[] ['checked', 'handed-back', 'his', 'left', 'overturned', 'signed', 'taken-back']" \
-  "every closing line's undo starts with one of the five prefixes, the routes' three acts included"
+  "[] ['checked', 'handed-back', 'his', 'left', 'overturned', 'signed', 'taken-back', 'tasked']" \
+  "every closing line's undo starts with one of the five prefixes, the routes' four acts included"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "stops-routes: ALL PASS"; else echo "stops-routes: FAILED"; fi

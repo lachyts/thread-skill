@@ -29,13 +29,14 @@ the rest read the clock.
   a carried fix's Felt check or a check of feel or look (the owner rule's rules 1 and 2: never listed, and refused if
   named), a gate a rollback cannot undo (a `cannot_undo` class), a gate that Upkeep's fence or `live_publish_systems`
   refuses, unless every change the publish names is settled on his record (p72-2), or a stop on a paused rollout (it
-  reads held; a routed Felt check is never held). It never writes a `## Launch`. It never edits a note by hand, sends a notification, raises a Call, starts a schedule run but S6's (schedule's
-  **Under the Stops pass.**), asks a question or runs an undo: an undo is his, run by repair on his word (repair § 3, *Overturning a Cleared-for-you
-  line*).
+  reads held; a routed Felt check is never held). It never writes a `## Launch`. (A browser check's task, which route
+  `felt` files, carries its own: p72-9.) It never edits a note by hand, sends a notification, raises a Call, starts a
+  schedule run but S6's (schedule's **Under the Stops pass.**), asks a question or runs an undo: an undo is his, run by
+  repair on his word (repair § 3, *Overturning a Cleared-for-you line*).
 - **Reads for route `felt`.** Besides the nine commands, the pass may run read-only `gh` and `git` reads (`gh pr
   view`, `gh pr checks`, `gh run view`, `git log`, `git show`) to make a Felt check an agent can make; none of them
-  writes. No browser session, no key and no page load: a check that needs one is marked his on its first pass (S4
-  § Routes).
+  writes. No browser session, no key and no page load: a check that needs a browser session, or a key already on this
+  Mac, is left to a task an agent makes it in, on its first pass (p72-9, S4 § Routes).
 - **The nine commands.** These, and no other:
   1. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops` (read-only, S1 and S4);
   2. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <note>` (read-only:
@@ -77,11 +78,13 @@ Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py 
 `stops[]` (each `system` stop with its `key`, `home`, `held`, `pausedFor`, `elsewhere`, `rerouted` (p72-4), `last`
 and `route`, on a chain's row its `dependants`, `question`, `fingerprint` and `launch`, on a parallel set-aside or
 gate its `dependants` (p72-5), and on a row the pass handed back its `handed`, `unseen`, `behind` and `unlisted`),
-`broken[]`, `unbuilt[]` (a parallel rollout's waits too, p72-5) and `owed[]` (each row with its `project`, p72-4),
+`broken[]`, `unbuilt[]` (a parallel rollout's waits too, p72-5, and each Felt check waiting on an agent's task that
+nothing runs yet, p72-9) and `owed[]` (each row with its `project`, p72-4),
 `unrecorded[]`, `freed[]`, `engines[]` (p72-13: each serial chain still read by an older engine's rule that may move
 while it is held, with its `engine`, `old` and `why`), `due` and `held`.
 A `sign-in-room` hold (needs-you source `sign-in-hold`, p72-6) is the system's and is never in `stops[]` or `due`: it
-lifts by itself, so the pass has nothing to clear.
+lifts by itself, so the pass has nothing to clear. A Felt check that waits on an agent's open task (p72-9, § Routes
+`felt`) is the system's and is never in `stops[]` or `due` either: that task makes it.
 `due` also counts a handed-back row whose reading is unseen (its `unseen` true), so a pass runs to record it.
 It counts every `engines[]` row too, so a pass runs to move it. `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) is read-only and never counted: the
 pass acts on none of it. `due` 0 ends the pass at S7 with `0 acts`. Any other exit ends it too: print its stderr line, write nothing.
@@ -115,7 +118,8 @@ closing line from the row's own `began`, every field as typed there. A row of `o
 its note write and its line: `--finish` records it with his words from its `began`, and the pass never runs the undo
 itself. A refusal (the task moved since) is recorded with `stops-record --act left --key <key> --home <home> --refused
 '<its line>'`. A row whose `stands` is true is left: its writer never ran, and the next `--begin` or a `left`
-supersedes it.
+supersedes it. One `of: tasked` (p72-9) is still a listed stop: S4 gives it `--act tasked` again, which takes up the task
+the cut act filed, or files it under the name its `began` carries, never a second one.
 
 ## S3. Broken waits
 
@@ -174,12 +178,23 @@ spent or refused.
   pass: execute's standing approval signs it first and records it in Cleared for you (p72-3).
 - A gate stopped at Integration carries no route (`sign-ruling` refuses both signatures there): the owner rule reads
   it as before, and rule 3 may still sign a gate that is not a credential.
-- **`felt`**: an `open` Felt check on a task that is not a carried fix, settled on its first pass, never held. Read what
-  it names with S0's `gh` and `git` reads; when the read settles it, `stops-record --act checked --key <key> --home
-  <home> --saw '<what it read>' --why '<why that settles it>'`, which records it passed by the agent. Anything else is
-  rule 5 on this pass: a reading that fails it (no fix is filed), and a check that needs a browser session, a key, or
-  how something feels or looks, which is marked his, its pick naming the sitting or task that makes it (`Leave it
-  open: …`).
+- **`felt`**: an `open` Felt check on a task that is not a carried fix, settled on its first pass, never held, by the
+  first of three that fits:
+  - *A read settles it.* Read what it names with S0's `gh` and `git` reads; when the read settles it, `stops-record --act
+    checked --key <key> --home <home> --saw '<what it read>' --why '<why that settles it>'`, which records it passed by
+    the agent.
+  - *An agent can make it, but only in a browser session or with a key already on this Mac* (p72-9). `stops-record --act
+    tasked --key <key> --home <home> --needs browser|key --what '<what to open or read, and what should be seen>' --why
+    '<why>'` files one task an agent makes the check in, which records its result itself, and prints its name. The check
+    then waits on that task: it is the system's while the task is open, and his once the task has ended with the check
+    still open (landed, blocked, parked, dropped, not found, or taken out for a ruling), with no second pass and no
+    second task. S6 schedules it. With `--waits-on <f>` it names an open task that already makes the check and files
+    nothing. Name only an open task an agent can finish unattended that already makes this check, never a sitting or a
+    conversation-gated task; otherwise file its own. With `--needs key`, word `--what` as a declared read key's line is
+    worded, `read <service> <what> with <NAME>, read-only`, so execute's standing approval signs the read.
+  - *Anything else is his*, rule 5 on this pass: a reading that fails it (no fix is filed), a key that is not on this
+    Mac or a read that needs his sign-in, and a check any part of which is how something feels or looks. Its pick names
+    the sitting or task that makes it (`Leave it open: …`).
 - An `unclosed` chain (every row done, its Complete never run, off the Waiting list) is his and never listed:
 
   | Its why | Off the list because | Whose |
@@ -285,7 +300,7 @@ spent or refused.
 | `hold`, `hand-over`, `hold-cycle` | — | — | — | — |
 | a chain's sign-in `set-aside`, route `sign-in` | — | — | § Routes: `--begin`, `hand-back`, `--finish`, then `wait-on --not-taken` | — |
 | a `gate`, route `precedent` or `read-only` | — | — | `sign-ruling`, § Routes' form | as a chain's `gate` |
-| a `felt-check`, route `felt` | — | — | § Routes: `stops-record --act checked` | — |
+| a `felt-check`, route `felt` | — | § Routes: `stops-record --act tasked` (a browser session, or a key on this Mac) | § Routes: `stops-record --act checked` | — |
 
 A dash is rule 5, but on a `broken[]` row, which takes no `his` (S3): `wait-on --broken` sets it aside, and rule 5 marks
 that set-aside. Older engines' writers (`defer`, `record-answer`, `hand-back`) run from
@@ -307,16 +322,17 @@ that stop: it was already done.
 
 ## S6. Schedule what waits for schedule
 
-(p72-4, ADR 0090 § p72-4.) Rule 1 leaves its tasks `status: open` in no rollout (`owed[]`), and rule 2 can name a
-wait whose task nothing builds (`unbuilt[]`): S6 hands them to schedule's ask-nothing mode, its **Under the Stops
-pass.** When S2 to S5 wrote, run `stops` again first.
+(p72-4, ADR 0090 § p72-4.) Rule 1 leaves its tasks `status: open` in no rollout (`owed[]`), and rule 2, or route
+`felt`'s `tasked` (p72-9), can name a wait whose task nothing builds (`unbuilt[]`): S6 hands them to schedule's
+ask-nothing mode, its **Under the Stops pass.** When S2 to S5 wrote, run `stops` again first.
 
 - **What it takes.** S6 takes only what this pass wrote: each `owed[]` row whose `key` and `home` are a `rerouted`
   this pass closed (its `stops-record --finish` printed `[written]`, S2's of a cut `rerouted` included), and each
   `unbuilt[]` wait whose `row` and `on` are a rule-2 `leg.py wait-on` this pass ran that wrote (its `noChange` false):
-  its `--task`, and its `--waits-on` or the `filed` slug it printed. An older item is never retried: it stays listed
-  for its project's next orient, as before p72-4, so each item costs at most one schedule run. A pass that wrote
-  nothing has nothing here.
+  its `--task`, and its `--waits-on` or the `filed` slug it printed; and each `unbuilt[]` wait whose `row` and `on` are a
+  `tasked` this pass wrote, or one S2 finished (p72-9): its `--home`, and the task it printed after `->`. An older item
+  is never retried: it stays listed for its project's next orient, as before p72-4, so each item costs at most one
+  schedule run. A pass that wrote nothing has nothing here.
 - **What it skips.** S6 takes only a wait whose `why` reads `open` (repair § 7's own rule for this wait, **A wait**:
   a wait on a parked, running, reviewed or blocked task is only reported), printing each other as `not scheduled:
   wait [[<on>]] for [[<row>]]: <why>`. An item whose `project` reads `no project` gets no run (schedule touches no
@@ -328,7 +344,8 @@ pass.** When S2 to S5 wrote, run `stops` again first.
   subagent running `/thread:schedule --tasks <slugs>` (each owed row's `tasks` and each wait's `on`, each slug once)
   with one more line in its prompt: `Under the Stops pass: owed [[<home>]] <key> place '<place>'; wait [[<on>]] for
   [[<row>]] of [[<rollout>]]; …; Stage: on`, one `owed` item per owed row and one `wait` item per wait, ending with
-  exactly one `Stage: on` or `Stage: off`, the pass's own reading, made once here, of whether Chorus's
+  exactly one `Stage: on` or `Stage: off`. A wait whose `rollout` is null (a Felt check's, its task in none: p72-9)
+  leaves out its ` of [[<rollout>]]`. The `Stage:` word is the pass's own reading, made once here, of whether Chorus's
   `list_sessions` answers ToolSearch. `<home>`, `<key>`, `<on>`, `<row>` and `<rollout>` are copied verbatim from
   `stops`' JSON; `<place>` is in single quotes, each `'` inside written `'\''` (S0 **Values in single quotes.**),
   and a `;` inside the quotes belongs to the place. The runs go one at a time, since a run's step 2.6 baseline runs
@@ -341,7 +358,7 @@ pass.** When S2 to S5 wrote, run `stops` again first.
   which the pass never writes, so most rerouted chain members are dropped before S5 and stay owed for their project's
   next orient, each printed `not scheduled: [[<task>]]: S2 puts it in <works>, not its place '<place>'`.
 - **The wait.** A `wait` item is only reported: placing its `on` in any live rollout empties `unbuilt[]`, since the
-  wait reads that note's `rollout:`.
+  wait reads that note's `rollout:`. A Felt check's does too, and the check goes on waiting on its task (p72-9).
 - **A second chain.** S3's `is this project's live chain` WARN never stops a run: it writes the second chain and
   returns the WARN, since waiting for that chain would leave the tasks in no rollout and dropping a chain is a write
   the pass never makes; the two chains take turns on any shared place (ADR 0067 d9).
@@ -357,4 +374,5 @@ pass.** When S2 to S5 wrote, run `stops` again first.
 
 The pass's last line is the count of its acts, moves and runs: `<n> acts: <k> cleared, <h> his, <l> left; <e> engines:
 <m> moved, <r> refused; <s> schedule runs: <p> placed, <t> stopped; <u> not scheduled`. `refused` counts every S1a call
-that did not move its chain, one that printed `changed: false` included, so `<m>` and `<r>` add up to `<e>`.
+that did not move its chain, one that printed `changed: false` included, so `<m>` and `<r>` add up to `<e>`. `cleared`
+counts a `tasked` check (p72-9): it is not his while its task is open.

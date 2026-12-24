@@ -375,7 +375,7 @@ of its decisions is answered or recorded moot.
    then `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/serial-chains.py plan --tasks <its queue[]>`, both
    read-only; a non-zero exit or an empty `queue[]` skips the entry. Then schedule § Serial path S3.7's check, its one
    `hands_steps` list and its check-again question (Owner *yours*, `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`)
-   run once over every entry's pairs, `cx-*` launches aside. Each serial entry's prompt line then ends
+   run once over every entry's pairs, `cx-*` launches and the browser extension aside. Each serial entry's prompt line then ends
    `; signed in <each of its pairs that read signed in, in backticks, comma-separated, or none>.` in place of its
    closing `.`. A dry run runs none of it.
 3. **Schedule's questions, answered.** The list schedule's **Under orient-all.** paragraph cites. A fork asks

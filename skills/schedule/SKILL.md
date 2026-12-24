@@ -118,8 +118,9 @@ step 8 starts nothing: the orient stamps or starts each note it wrote, then puts
 **Under the Stops pass.** A run whose prompt carries the line `Under the Stops pass: owed [[<home>]] <key> place
 '<place>'; wait [[<on>]] for [[<row>]] of [[<rollout>]]; …; Stage: on` is a fork of the Stops pass's S6
 (`skills/repair/stops.md`, ADR 0090 § p72-4): it places what the pass rerouted (rule 1) and the open task a wait it
-named waits on (rule 2), with nobody watching, so the run asks nothing. The line holds one `owed` item per owed row
-and one `wait` item per wait, then exactly one `Stage: on` or `Stage: off`, the pass's own reading of whether
+named waits on (rule 2, and route `felt`'s task an agent makes a Felt check in, p72-9), with nobody watching,
+so the run asks nothing. The line holds one `owed` item per owed row and one `wait` item per wait (a Felt check's may
+lack its ` of [[<rollout>]]`, its task in none), then exactly one `Stage: on` or `Stage: off`, the pass's own reading of whether
 Chorus's `list_sessions` answers ToolSearch; its `--tasks` are each owed row's tasks and each wait's `on`, each slug
 once. `<home>`, `<key>`, `<on>`, `<row>` and `<rollout>` are copied verbatim from `stops`' JSON, and `<place>` is in
 single quotes, each `'` inside written `'\''`, as the pass types every value: a `;` inside the quotes belongs to the
@@ -172,7 +173,7 @@ leavers, each named with its why, for S6 to print:
       and returned; dropping either chain is never this run's.
     - S3.5 takes answer 7.
     - S3.7 checks each pair, raises no list and puts no question: every pair not read as signed in goes as
-      `--signed-out`, returned with S2's `leftOut`.
+      `--signed-out`, returned with S2's `leftOut` (a `cx-*` launch and the browser extension are no pair: S3.7).
     - S4's gates take answers 14 and 15: every unsigned credential or irreversible hit goes as `--unsigned`.
     - S7 takes the prompt line's `Stage:` part, never its own reading: at `Stage: on` it runs `stamp-start --stops`;
       at `Stage: off` nothing is stamped and Leg 1's paste line is returned.
@@ -1683,7 +1684,10 @@ signed in. Its pairs are every distinct pair, in the last S2 JSON, of a namespac
 `## Launch` `**MCP:**` items, as serial-chains.py's `required_mcp` reads them) and that member's launch:
 `<namespace>@<alias>`, or `<namespace>@claude:<folder>` for an alias-less row. A launch whose alias is `cx-*` (a
 Codex Leg, leg.py's harness rule) gives no pair: it is not checked, never goes as `--signed-out`, and S7 names it
-`not checked: Codex launch`; `skills/execute/legs.md` § Preflight is its check. Every server that reads signed out goes in one
+`not checked: Codex launch`; `skills/execute/legs.md` § Preflight is its check. A namespace whose server is
+`claude-in-chrome` (the browser extension, which `claude mcp list` never names) gives no pair either, whatever its
+launch: it is not checked, never goes as `--signed-out`, and S7 names it `not checked: browser extension`;
+`skills/execute/legs.md` § Preflight is its check. The row's other namespaces are still checked. Every server that reads signed out goes in one
 `hands_steps` list, one step per server (`mcp_server`'s name), at most eight steps, the tool's cap, the rest named in
 the question alone. Each step's do is `Sign in to <server>` on the account the check read, at `/mcp` in a session
 opened with its launch, or in claude.ai's connector settings for a `claude_ai_*` server, and its evidence is that the
@@ -1741,7 +1745,8 @@ its prompt line's `signed in` part does not name goes as `--signed-out`, and a l
 no list and puts no question: every pair that does not read signed in goes as `--signed-out`, and the fork returns
 those pairs as `signIns`, with S2's `leftOut`, for the list in `skills/orient/backlog.md` § B9. Under the Stops pass
 (§ 0's **Under the Stops pass.**, answer 22) it checks each pair, raises no list and puts no question: every pair not
-read as signed in goes as `--signed-out`, and the fork returns it with S2's `leftOut`.
+read as signed in goes as `--signed-out`, and the fork returns it with S2's `leftOut`. Under all three a `cx-*` launch
+and the browser extension are no pair, so neither ever goes as `--signed-out`.
 
 **S4. Gates.** § 3's dependency extraction, § 3.5's gate sweep and § 3.6's gated-input sweep run over
 the members. § 3.6's `<t>` comes from
@@ -1839,7 +1844,7 @@ first → `waits on [[x]]`), its Decided for you block, the session-lane members
 credential or irreversible ask-ahead and dismissals, as step 8 lists them). Then the Sign-ins line (S3.7): each pair
 it checked, with its launch, the account (the config dir's basename, or `dummy`), how it was read (this session's
 ToolSearch and call, or `claude mcp list` from the folder) and what it read; each `cx-*` pair as
-`not checked: Codex launch`; under orient-all, the prompt's `signed in` part, and each pair it did not name as "not
+`not checked: Codex launch`, and each browser extension namespace as `not checked: browser extension`; under orient-all, the prompt's `signed in` part, and each pair it did not name as "not
 named signed in by the orient-all pass" (the parent's own readings are in orient-all § 8's report); each `leftOut` row with its line, an unsigned gate's rows
 and a hands-on step's (S2.5) among them, S2.5's answers with his words, each sign-off S2.5 or S4 wrote on a row that stayed out, and any § 3.5 answer or named spend limit dropped unstamped, and any month-line row (§ 1.5) dropped unstamped; then step 8's `Month line:` line whole, its `not counted at the month line` clause included;
 and the unmatched `--signed-out` WARNs. Then the start (ADR 0076 d4, P44-4). On a standalone run on the Chorus Stage
@@ -1927,7 +1932,7 @@ Then the fresh session the handoff started (or, by hand, a session started in th
 - A task with no launch alias whose project's `Local:` is another checkout and whose `## Launch` names one checkout plans on that one checkout; a `cc-work` row whose `**Repo:**` is another checkout is routed to that checkout's launch with S2's route WARN; and a row naming two checkouts is left out with its `cut it one task per checkout at the next reshuffle` line, its dependants with it, the rest of its project's chain written, and `unfinished-rollout.py needs-you` lists it as the system's with the cut act (p67-1).
 - A chain whose surface overlaps a live serial note's is scheduled at S3 with the takes-turns WARN, and its Leg waits its turn at begin; only an unfinished parallel rollout's Project root refuses it, and then nothing is written.
 - A chain on one checkout whose `CLAUDE.md` declares a `Completion verifier:` gives a note with a quoted `completion_verifier:` (ADR 0055), which `verify-timeout` reads cleanly; zero, two or a non-toplevel `checkouts` entry give none. Its `Release:` line gives a quoted `release:` by the same rule, and the same three cases give none (ADR 0089).
-- A member whose `## Launch` requires a namespace that does not read signed in from its launch is left out at S3.7 with its `sign in to <server>, then /thread:orient --steer` line, and so is a member depending on it; signed in, both are scheduled (ADR 0074 d2). Every row in the final S2 JSON's `leftOut`, whether S3.7's re-run or a later S4 re-run left it out, carries its line under its `## Left out at schedule`, and `unfinished-rollout.py needs-you` lists it as a `sign-in` item until a live rollout takes it (p48-1).
+- A member whose `## Launch` requires a namespace that does not read signed in from its launch is left out at S3.7 with its `sign in to <server>, then /thread:orient --steer` line, and so is a member depending on it; signed in, both are scheduled (ADR 0074 d2). A member whose `## Launch` requires only `mcp__claude-in-chrome__*` is scheduled with no sign-in check: the browser extension gives no pair (p72-9). Every row in the final S2 JSON's `leftOut`, whether S3.7's re-run or a later S4 re-run left it out, carries its line under its `## Left out at schedule`, and `unfinished-rollout.py needs-you` lists it as a `sign-in` item until a live rollout takes it (p48-1).
 - A one-task cluster with an unsigned irreversible gate writes no chain: S4 passes it as `--unsigned`, its row is left out with its `<slug>: unsigned gate: <gate>…` line, and `unfinished-rollout.py needs-you` lists it with the approve act; a second schedule run writes none either, the row held by its own record with no flag; once the gate is signed in `## Approved gates`, the chain is written (p56-3).
 - Hands-on regression (p67-2): a one-task cluster whose note says a step only his hands can do comes first (GifLab's
   `giflab-p16-1-rater-panel-spike`: he creates the crowd-service account and adds his card) writes no chain: S2.5's

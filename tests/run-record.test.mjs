@@ -2199,8 +2199,8 @@ test('cleared (p71-4) lands in cleared.jsonl alone; a closing line needs did and
 })
 
 // p72-1 (ADR 0090 § p72-1): the routes' three acts and their fields: handed-back (handedAt, reading, route), taken-back,
-// checked (saw), and a precedent signature's `precedent`. An unknown act still fails; a reading over 80 characters fails.
-test('cleared (p72-1): handed-back, taken-back and checked validate with their fields; a long reading is refused', (t) => {
+// checked (saw), and a precedent signature's `precedent`; and p72-9's tasked (waitsOn, filed). An unknown act still fails; a reading over 80 characters fails.
+test('cleared (p72-1, p72-9): handed-back, taken-back, checked and tasked validate with their fields; a long reading is refused', (t) => {
   const home = tmpHome(t)
   const BASE = { source: 'set-aside', key: 'abcdef012345', home: 't-row', why: 'a signed-in session may take it',
     did: 'handed it back', undo: 'python3 -B leg wait-on --rollout r --task t-row --not-taken --overturn' }
@@ -2211,16 +2211,17 @@ test('cleared (p72-1): handed-back, taken-back and checked validate with their f
   emit({ ...BASE, act: 'taken-back', undo: 'none: his Hand it back is the way on' })
   emit({ ...BASE, act: 'checked', source: 'felt-check', route: 'felt', saw: 'gh pr checks: all green' })
   emit({ ...BASE, act: 'signed', source: 'gate', stage: 'run', route: 'precedent', precedent: 't-earlier' })
-  assert.deepEqual(lines(path.join(ev(home), 'cleared.jsonl')).map((l) => [l.act, l.reading ?? l.saw ?? l.precedent ?? null]),
+  emit({ ...BASE, act: 'tasked', source: 'felt-check', route: 'felt', waitsOn: ['t-check'], filed: 't-check', undo: 'none: drop [[t-check]]' })
+  assert.deepEqual(lines(path.join(ev(home), 'cleared.jsonl')).map((l) => [l.act, l.reading ?? l.saw ?? l.precedent ?? l.filed ?? null]),
     [['began', null], ['handed-back', 'handed back: waits for a Leg'], ['taken-back', null],
-      ['checked', 'gh pr checks: all green'], ['signed', 't-earlier']])
+      ['checked', 'gh pr checks: all green'], ['signed', 't-earlier'], ['tasked', 't-check']])
   const J = (f) => ['--kind', 'cleared', '--json', JSON.stringify(f)]
   for (const [name, args] of [['an act outside its enum', J({ ...BASE, act: 'handed-over' })],
     ['a reading over 80 characters', J({ ...BASE, act: 'handed-back', reading: 'x'.repeat(81) })]]) {
     const r = cli(home, ['emit', ...args], { env: EV(home) })
     assert.equal(r.status, 2, `${name}: ${r.stderr}`)
   }
-  assert.equal(lines(path.join(ev(home), 'cleared.jsonl')).length, 5, 'nothing refused was written')
+  assert.equal(lines(path.join(ev(home), 'cleared.jsonl')).length, 6, 'nothing refused was written')
 })
 
 // p72-2 (ADR 0090 § p72-2): a settled publish's signature: settled (1 to 8 changes of exactly change, task, section and

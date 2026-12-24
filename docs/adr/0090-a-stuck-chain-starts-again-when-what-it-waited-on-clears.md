@@ -685,7 +685,8 @@ never held. The pass reads what it names with read-only `gh` and `git` reads; wh
 `stops-record --act checked --saw '<what it read>'` records it passed by the agent. Anything else is marked his on
 that pass: a reading that fails it (no fix is filed by the pass), and a check that needs a browser session, a key, or
 how something feels or looks, its pick naming the sitting or task that makes it. A carried fix's Felt check stays his
-(ADR 0081 d3).
+(ADR 0081 d3). *Amended 2026-12-24 (p72-9):* a check that needs a browser session, or a key already on this Mac, waits
+on a task an agent makes it in, the route's second act, `tasked` (§ p72-9).
 
 **d8. An unclosed chain.** A new needs-you source, `unclosed` (kind `hands-on`): a serial chain whose every row is done,
 whose Complete never ran and which is off the Waiting list, its latest Leg stamp at least `UNCLOSED_QUIET_HOURS = 24`
@@ -724,7 +725,8 @@ left-out row is checked by schedule's own S3.7 through the steer.
    or with a key reads `his` after the pass, its pick naming the sitting or task that makes it. Of the recorded twelve
    of 18 Dec it is four (three browser walks of the live site and one PostHog read), so one pass takes `his` from 12 to
    8, not to 4. The follow-up "a Felt check an agent can make only in a browser or with a key waits on an agent task,
-   never on him" removes it.
+   never on him" removes it. *Amended 2026-12-24 (p72-9):* removed: the pass still makes no such read, but files or
+   names the task that does, so the same twelve go from 12 to 4 (§ p72-9).
 3. No engine move: a legacy-snapshot chain whose sign-in route fails stays held on him. The follow-up "a held chain
    moves to the current engine" builds the move. *Amended 2026-12-24 (p72-13):* built: the pass moves such a chain
    before it tries a route (§ p72-13).
@@ -938,7 +940,9 @@ this pass closed (its `stops-record --finish` printed `[written]`, S2's `--finis
 `unbuilt[]` wait whose `row` and `on` are a rule-2 `leg.py wait-on` this pass ran that wrote (`noChange` false). An
 older item, one written before p72-4 included, is never retried and stays listed for its project's next orient, so
 each item costs at most one schedule run, a run refused every time (§ 0 beside the project's unstarted note, a § 1.5
-or § 3.5 leaver, step 5's cycle or collision, d2's serial drop) included. This departs from the task note's "for each
+or § 3.5 leaver, step 5's cycle or collision, d2's serial drop) included. *Amended 2026-12-24 (p72-9):* an `unbuilt[]`
+wait whose `row` and `on` are a `tasked` this pass wrote, or one S2 finished, is taken too, by the same bound
+(§ p72-9 d4). This departs from the task note's "for each
 `owed[]` line and each `unbuilt[]` wait": it is the bound on a step that cuts an Engine snapshot and runs a baseline
 verify.
 
@@ -1226,3 +1230,60 @@ and reads `stops` again. A refused row stays listed and due for the next pass. T
 3. A move writes no `catch-up` line in the Run record: the Time-lost ledger counts those as Engine catch-ups.
 4. A second `move-held` on a chain its move freed exits 5, never 0: the rule is read first, and a free chain is no
    held one.
+
+## p72-9: a Felt check only an agent's browser or key can make waits on its task
+
+Date: 2026-12-24. Task: [[thread-skill-p72-9-a-browser-or-key-check-waits-on-an-agent-task]].
+
+The Stops pass makes a Felt check itself only with read-only `gh` and `git` reads (§ p72-1 d7). One an agent could make
+in a browser session on the live site, or with a key already on this Mac, was marked his on its first pass, though
+nothing about it needs him. Of the recorded twelve of 18 Dec that was four, so one pass took his count to 8, not to 4.
+
+**Decision.** Such a check waits on a task an agent makes it in, which the pass files or names, and it is his only once
+that task has ended with the check still open.
+
+**d1. A second act on route `felt`.** `stops-record --act tasked --needs browser|key --what '<what to open or read, and
+what should be seen>' --why '<why>' [--waits-on <F>]`, through the pass's third command, so its commands stay nine. It
+refuses what `checked` refuses (a carried fix, a check that is not open). With `--waits-on` it names an open task F that
+already makes the check; without it, it files one. It writes `- <stamp> tasked (felt-check <key>): [[F]] makes it:
+<why>` under the checked task's `## Stops pass`, and the Cleared for you pair carries `waitsOn: [F]`, and `filed` when it
+filed F. The `began` line carries F's name before F exists, so a cut act run again takes up the same F and never files a
+second.
+
+**d2. F is read live.** `needs-you` reads the entry and then F (`felt_task` and `agent_task`, unfinished-rollout.py, the
+one copy of the rule). Open is `open`, `in_progress`, in review or gate-pending: the item is `system`, route `felt`, with
+F as its `agentTask`, and no pass is due for it. Ended is anything else: not found, dropped or a dead tombstone, landed
+while the check is still open, blocked (at its plan, its review or its run), parked, or taken out for a ruling. Then the
+item is his at once, its why saying how F ended, with no second pass. A blocked F that is handed back makes the check the
+system's again. An `open` line written after the entry is a new check, which the pass may route again. `felt-check
+--list`, which a live rollout's lead reads every turn (execute § 6.5 (j)), reads F by the same rule: while F is open its
+row says it waits on F and is no needs-you item, so no lead puts it to him to try.
+
+**d3. What F says.** F is a loose task of the checked task's projects. It holds the check, what to look at, and two
+commands, `felt-check --by agent` (ADR 0081 d3) with `--passed` or `--failed`, so F records the result itself. When only
+Lachy can judge it F records nothing, says so in its own notes and finishes, and the check is his by d2. F carries
+`launch: claude` and the checked note as its one `surfaces:` entry: without a launch of its own, one of this plugin's
+own project goes to the session lane, which no chain runs. A browser F declares the browser extension in its own
+`## Launch`; the pass still never writes one on a task it did not file (§ p72-1, Decided for you 4).
+
+**d4. S6 schedules F.** A waiting check whose F names no live rollout is an `unbuilt[]` row, and S6 takes the ones this
+pass wrote, or S2 finished (§ p72-4 d6). One S6 cannot place stays listed for its project's next orient.
+
+**d5. The browser extension gives no sign-in pair.** Schedule's S3.7 read `claude-in-chrome` as a check that cannot run,
+since `claude mcp list` never names it, and left out every row that declares it, so S6 would have left out each browser
+F. It is now no pair, as a Codex launch is none (ADR 0074 d2, amended). The Leg's own preflight is its check: with no
+browser F is set aside, blocked, and the check is his until F is handed back.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. `tasked` has no overturn verb. Its undo names his two ways: drop F and the check reads his at once, or try it himself
+   and record it with `felt-check`.
+2. The pass never files a second task for a check whose task ended: that check is his.
+3. A check that is part agent work and part how it feels or looks stays his whole.
+4. A blocked F counts as ended although a repair may hand it back: the check reads his for a while, then corrects itself.
+5. An F left open and unplaced keeps its check the system's however long it waits. It stays in `unbuilt[]` and on its
+   project's next orient; no age limit is added.
+6. Whether an open task is a sitting is the pass's judgement (stops.md § Routes `felt`): the writer refuses only an F
+   that is missing, ended or the checked task itself.
+7. `serial-chains.py plan` takes a browser extension key passed as `--signed-out` as before: nothing sends one now, and
+   a refusal would stop a whole unattended run.

@@ -40,7 +40,7 @@
 //   t11 the sign-ins (ADR 0074 d2): S3.7 sits between S3.5 and S4 and reads each member's `mcp` (`required_mcp`),
 //       checks on the fresh shell's account (this session's tools only when its MCP config matches, else `claude mcp
 //       list`, also when ToolSearch loads no tool), raises one `hands_steps` list and its question (the gate's cite),
-//       never checks a `cx-*` launch, and leaves out with `--signed-out` keyed by alias or `claude` plus folder, each
+//       never checks a `cx-*` launch or the browser extension (p72-9: no pair, under every caller), and leaves out with `--signed-out` keyed by alias or `claude` plus folder, each
 //       row in `leftOut` with its line (only `✓ Connected` reads signed in), legs.md § Preflight its backstop; S2
 //       names `mcp` and `leftOut` and carries every `--signed-out`, but a `--surface` or `--dep` only while its member
 //       is in `--tasks`; S4 reads its chain-level values from the last S2 JSON and asks nothing again; S7's Sign-ins line;
@@ -289,7 +289,9 @@ function check(files) {
     '`claude mcp list`', 'env -u CLAUDECODE -u CLAUDE_ACCOUNT_PINNED', '--strict-mcp-config', 'loads no tool',
     '--signed-out <namespace>@<alias>', '<namespace>@claude:<folder>', '`cx-*`', 'not checked: Codex launch', '`leftOut`',
     '`sign in to <server>, then /thread:orient --steer`', '`skills/execute/legs.md` § Preflight', 'Chain copy', 'nothing is written',
-    '_shared/asking.md', 'only `✓ Connected` reads signed in'])
+    '_shared/asking.md', 'only `✓ Connected` reads signed in',
+    'A namespace whose server is `claude-in-chrome` (the browser extension, which `claude mcp list` never names) gives no pair either, whatever its launch: it is not checked, never goes as `--signed-out`, and S7 names it `not checked: browser extension`',
+    'Under all three a `cx-*` launch and the browser extension are no pair, so neither ever goes as `--signed-out`.'])
   need('t11', 'S2', s2, ['`mcp`', '`leftOut`', 'every `--signed-out` an earlier run passed',
     'whose member (the dependant, for `--dep`) is still in `--tasks`'])
   need('t11', 'S4', para(serialPath, '**S4. '), ['from the last S2 JSON', 'asks nothing again'])
@@ -613,6 +615,11 @@ test('control: an S3.7 whose alias-less key carries no folder fails t11', () => 
 
 test('control: an S3.7 that checks a Codex launch fails t11', () => {
   only(swap(SCHEDULE, 'S7 names it\n`not checked: Codex launch`', 'S7 names it'), ['t11'], 'codex')
+})
+
+test('control: an S3.7 that checks the browser extension, or whose callers send it as signed out, fails t11 (p72-9)', () => {
+  only(swap(SCHEDULE, 'gives no pair either, whatever its\nlaunch: it is not checked, never goes', 'gives a pair, whatever its\nlaunch: it goes'), ['t11'], 'no pair')
+  only(swap(SCHEDULE, ' Under all three a `cx-*` launch\nand the browser extension are no pair', ' Under all three a `cx-*` launch\nis no pair'), ['t11'], 'callers')
 })
 
 test('control: an S3.7 that never falls back when ToolSearch loads no tool fails t11', () => {
