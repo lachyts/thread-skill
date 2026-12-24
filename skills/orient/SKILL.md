@@ -283,7 +283,8 @@ A situational report written for Lachy catching up, not a log:
   this session run that line's undo by `${CLAUDE_PLUGIN_ROOT}/skills/repair/SKILL.md` § 3's *Overturning a
   Cleared-for-you line*, his words in single quotes; a `none:` undo is never run. On Look only and a dry run the lines
   are shown and nothing is run, and the next default orient shows them again. Omitted with no lines. On Look only and
-  Steer only it also says how many of his stops (`count`) wait for the next default orient.
+  Steer only it also says how many of his stops (`count` less each card whose `stop.once` is true, the system's: § 3.7)
+  wait for the next default orient.
 - **Headline** (1–2 sentences): the state of the project as a whole.
 - **Balls in the air**: per-sub-project one-liners — the slot first
   (`next: <next_action> ([[<task>]])`, `unparseable: <why> ([[<task>]])`
@@ -411,7 +412,9 @@ On a default run on a project target, a child orient that orient-all starts incl
 project's rollouts are put to him here, after § 3.6 gathers its idea cards and before the reshuffle (p71-5, ADR 0090
 § p71-5): one card for each card § 2's `stop-cards` printed, in its order. Look only, Steer only, a dry run, an area
 or scoped target and `--backlog` put none, so they land nothing and write no stamp; Steer only shows § 3's **Cleared
-for you** and how many wait. An empty card list puts nothing new, and still writes the seen stamp below.
+for you**, its count of his stops included. An empty card list puts nothing new, and still writes the seen stamp below. A card whose
+`stop.once` is true (a `sign-in-room` hold, p72-6) is the system's stop, not his: it is shown once, as the sign-in that
+would end the chain's wait sooner.
 
 **Seen before it is signed.** Before the Board or the first call, each gate card's `gateText` is printed verbatim
 under its `item`: no sign-off is ever asked unseen (ADR 0008). A gate card carries no pick, and one he skips holds.
@@ -497,10 +500,12 @@ which no writer here sees. Its `probe` lists what to check, `[{server, namespace
 **The seen stamp** is written on every default project run once § 3's report is shown, with cards or without: with
 none, straight away; with cards, once his answers land. Run
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project "<name>" --at <the read's until>`,
-§ 1's name and `stop-cards`' `until`, so the next default orient's **Cleared for you** opens there. Only a stopped or
-unanswered call withholds it (and a failed `stop-cards`, which has no `until`). The report names what landed, what
-held, what went to repair or the reshuffle, each `ruled[]` row (landed, put again, gone or unread), and each `leftOut[]`
-group in one line (left to the repair beside this session, or to orient-all's round).
+§ 1's name and `stop-cards`' `until`, so the next default orient's **Cleared for you** opens there. Each card put with
+`stop.once` true adds `--put <its stop.keys[0]>` to that command, so it is never put again (p72-6); a stopped or
+unanswered call records none. Only a stopped or unanswered call withholds it (and a failed `stop-cards`,
+which has no `until`). The report names what landed, what held, what went to repair or the reshuffle, each `ruled[]` row
+(landed, put again, gone or unread), and each `leftOut[]` group in one line (left to the repair beside this session, or
+to orient-all's round).
 
 ### 4. Reshuffle by default
 
