@@ -942,7 +942,8 @@ older item, one written before p72-4 included, is never retried and stays listed
 each item costs at most one schedule run, a run refused every time (§ 0 beside the project's unstarted note, a § 1.5
 or § 3.5 leaver, step 5's cycle or collision, d2's serial drop) included. *Amended 2026-12-24 (p72-9):* an `unbuilt[]`
 wait whose `row` and `on` are a `tasked` this pass wrote, or one S2 finished, is taken too, by the same bound
-(§ p72-9 d4). This departs from the task note's "for each
+(§ p72-9 d4). *Amended 2026-12-24 (p72-10):* `stops-record --begin --act scheduled` now holds the one-run bound in code
+(§ p72-10 d4); "what this pass wrote" stays S6's own rule. This departs from the task note's "for each
 `owed[]` line and each `unbuilt[]` wait": it is the bound on a step that cuts an Engine snapshot and runs a baseline
 verify.
 
@@ -955,6 +956,8 @@ verify.
 3. S6's runs are not recorded in Cleared for you here: stops.md names them as the one write it does not record, and
    [[thread-skill-followup-cleared-for-you-lists-the-stops-pass-schedule-runs]] adds the `scheduled` act.
    *Amended 2026-12-24 (p72-13):* the pass's engine moves are a second such write (§ p72-13, its Decided for you 2).
+   *Amended 2026-12-24 (p72-10):* they are recorded now, one `scheduled` pair per item (§ p72-10), by
+   [[thread-skill-p72-10-cleared-for-you-lists-the-stops-pass-schedule-runs]], the follow-up named here.
 4. No `--ask-gates`, as under the chain.
 5. `due`, and S1's `due`-0 end of the pass, are unchanged: a pass that wrote nothing has nothing for S6 (d6).
 6. S3's live-chain WARN does not stop the run: it writes the second chain and returns the WARN, since waiting would
@@ -1227,6 +1230,7 @@ and reads `stops` again. A refused row stays listed and due for the next pass. T
    all-done one whose Complete never ran, listed or not. Each is read by its old engine's rule until it moves.
 2. A move is not recorded in Cleared for you: it clears no stop and has no undo. Its `## Notes` line, the pass's printed
    line and S7's count are its record, so stops.md and CONTEXT.md name two writes that ledger does not hold.
+   *Amended 2026-12-24 (p72-10):* S6's runs are recorded there now, so a move is the one write it does not hold.
 3. A move writes no `catch-up` line in the Run record: the Time-lost ledger counts those as Engine catch-ups.
 4. A second `move-held` on a chain its move freed exits 5, never 0: the rule is read first, and a free chain is no
    held one.
@@ -1287,3 +1291,63 @@ browser F is set aside, blocked, and the check is his until F is handed back.
    that is missing, ended or the checked task itself.
 7. `serial-chains.py plan` takes a browser extension key passed as `--signed-out` as before: nothing sends one now, and
    a refusal would stop a whole unattended run.
+
+## p72-10: Cleared for you lists the schedule runs
+
+Date: 2026-12-24. Task: [[thread-skill-p72-10-cleared-for-you-lists-the-stops-pass-schedule-runs]].
+
+S6 (§ p72-4) runs schedule for what the pass rerouted and for each wait it named, and each run writes a rollout note
+stamped to start. Cleared for you held no line for it, so his 15 Dec pick ("shown to you afterwards in one list", Chorus
+ADR 0131 d1) held for every act of the pass but these: a new note reached him only through the pass's output and the note.
+
+**Decision.** Each item a run takes is one act, `scheduled`, recorded as a pair like every other.
+
+**d1. Two processes, like `rerouted`.** Before a run, `stops-record --begin --act scheduled --key K --home H --why '…'`
+once per item it takes; after it, `stops-record --finish --key K --home H` once per item. An item nothing placed is
+closed `stops-record --act left --refused '<the run's stop line, or why it left>'`. All three are the pass's third
+command, so its commands stay nine.
+
+**d2. Keys and homes.** An `owed[]` row keeps its rerouted line's key, home and source. An `unbuilt[]` wait gains a key,
+`_pass_mark_key("task-wait", "<row>\n<on>")` (`wait_key`, beside `broken_key`), its home the row's note and its source
+`task-wait`.
+
+**d3. No listed stop.** Neither item is a stop, so `--begin --act scheduled` finds it in `owed[]` or `unbuilt[]`
+(`_stops_begin_scheduled`) and `_stops_act` and `_stops_refuse` are not bent. `left --refused` goes through `_stops_act`
+unchanged, by the open `began`.
+
+**d4. One run per item, in code.** `stops` prints `tried` on each `owed[]` and `unbuilt[]` row: the ts of the newest
+`scheduled` line, or `began` of one, for its key and home, written after the line that made the item. That line is an owed
+row's own rerouted line, and for a wait the newest `waits` or `tasked` line of the row that names what it waits on, whose
+ts is the wait's `named`. `--begin` refuses an item already tried, a wait no pass named (a dependency he or a schedule run
+declared), a wait whose `why` is not `open`, and an item that reads `no project`. The ledger knows no pass by name, so "S6
+takes only what this pass wrote" stays the pass's own rule.
+
+**d5. Done.** The act is done once at least one of its tasks names a live rollout (`_stops_placed`), a folded task read
+through its combined note. Asking for all of them would leave a partly placed closure with no line although a note was
+written. The line's `placed` holds {rollout, tasks} per note, required on a `scheduled` line and refused on any other.
+A task the run did not place is named in `did` and stays in `owed[]`, tried.
+
+**d6. The words.** `did` names the note first, so a cut never loses it, then the task that waits, then what was not
+placed. `undo` is one `none:` sentence, since no verb takes a start stamp off: take the stamp off before the note starts,
+pause it once it runs, or repair the rollout to take only these tasks out or to reach a chain, which is never paused.
+
+**d7. A `scheduled` line is never owed.** It carries `thenTasks` and no `then`, which `owed[]` is read from.
+
+**d8. A cut run.** Its `began` stays open, and `tried` lets no later `--begin` supersede it. An orient that placed the
+task days later would then read as the pass's run at `--finish`. So an open `began` of `scheduled` counts in `due`
+whether or not it stands, and the next pass's S2 closes it: `--finish` when a task was placed, else `left`.
+
+**d9. The entry.** `--finish` writes `- <stamp> scheduled (<source> <key>): placed in [[R]]: <why>` on the home note, as
+every two-process act does, so S0's "each recording command writes the stop's entry and its pair" has no exception.
+
+**d10. The project.** The line's `project` is the item's: the home's for an owed row, the awaited task's for a wait. So
+it shows on the orient of the project whose rollout note was written.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. A cut run costs at most one more daily pass (d8). An orient that places the same task in the day between the cut and
+   that pass is still credited to the pass.
+2. S6's own `left` lines count in the orient's "how many stops the Stops pass left to him": each is work that orient
+   then sees.
+3. A run's item is one line, not one per task: he reads what he had stopped, and where it went.
+4. S7's last line counts S6's lines in its runs and its not-scheduled items, never in `cleared` or `left`.

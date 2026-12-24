@@ -661,14 +661,17 @@ A task note's (else its rollout note's) `## Stops pass` section holds the Stops 
 `- <stamp> <act> (<source> <key>): <reason>`
 
 `<stamp>` is `_stamp(now)` (local, to the minute); `<source>` the needs-you item's source (`gate`, `set-aside`,
-`left-out`, `take-out`, `hold`, `hand-over`, `hold-cycle`, `felt-check` (p72-1), or `broken-wait` for a queued row
-whose dependency never lands); `<key>` the sha12 of the source and the item's text joined by a newline (`_pass_mark_key`); `<reason>` one
+`left-out`, `take-out`, `hold`, `hand-over`, `hold-cycle`, `felt-check` (p72-1), `broken-wait` for a queued row
+whose dependency never lands, or `task-wait` for a wait nothing builds yet (p72-10)); `<key>` the sha12 of the source and
+the item's text joined by a newline (`_pass_mark_key`; a `task-wait`'s text is `<row>` and `<on>`, one per line, the task
+that waits and the one it waits on, `wait_key`); `<reason>` one
 line, folded (a `his` entry's is its proposal: `<pick>. What: <...>. Goal: <...>. Options: <...>.`). The acts are
 `rerouted`, `waits`, `set-aside`, `signed`, `answered`, `parked`, `his`, `left` and `overturned`, and the routes'
 (p72-1): `handed-back` (a chain's sign-in set-aside handed back, its entry written by `--finish`), `taken-back` (that
 row set aside again by `leg.py wait-on --not-taken` when no session took it), `checked` (a Felt check passed by the
 agent) and `tasked` (p72-9: a Felt check left to a task an agent makes it in, its reason `[[<that task>]] makes it:
-<why>`). One `handed-back` entry of source `set-aside` spends the task's sign-in route for good, whatever its key; its
+<why>`), and S6's `scheduled` (p72-10: a schedule run placed an owed row's tasks, or the task a wait names, its entry
+written by `--finish`, its reason `placed in [[<rollout>]]: <why>`; it never marks a stop his). One `handed-back` entry of source `set-aside` spends the task's sign-in route for good, whatever its key; its
 undo (`wait-on --not-taken --overturn`) writes the `overturned` and `his` pair below. The latest entry per
 (source, key) decides, and only a `his` entry marks the stop his (`_pass_marks`, its one reader; a `broken-wait`
 entry is never `his`, since no needs-you item carries that source). A `tasked` entry marks nothing: `felt_task`

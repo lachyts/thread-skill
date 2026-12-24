@@ -159,6 +159,9 @@ CL 2026-12-11T02:00:00Z parked aaaaaaaaaaa3 c-park 'Other, Demo' '"did": "d", "u
 CL 2026-12-01T00:00:00Z signed aaaaaaaaaaa4 c-early Demo "$DU"
 CL 2026-12-16T00:00:00Z signed aaaaaaaaaaa5 c-late Demo "$DU"
 CL 2026-12-16T01:00:00Z checked aaaaaaaaaab1 c-checked Demo "$DU, \"saw\": \"the checks read green\""   # p72-1's act, after until
+SCH="\"did\": \"d\", \"undo\": \"none: take the stamp off [[ro-d]]\", \"placed\": [{\"rollout\": \"ro-d\", \"tasks\": [\"c-run\"]}]"   # p72-10
+CL 2026-12-11T03:00:00Z scheduled aaaaaaaaaab2 c-run Demo "$SCH, \"stopTask\": \"c-run\""
+CL 2026-12-16T02:00:00Z scheduled aaaaaaaaaab3 c-run-late Demo "$SCH"
 CL 2026-12-11T00:00:00Z signed aaaaaaaaaaa6 c-other Other "$DU"
 CL 2026-12-11T05:00:00Z left aaaaaaaaaaa7 c-left Demo "$DU"
 CL 2026-12-11T06:00:00Z began aaaaaaaaaaa8 c-began Demo '"of": "signed"'
@@ -211,8 +214,8 @@ ok "$(c '[(x["stop"]["task"], x["recommended"], x["skip"], [r["label"] for r in 
 echo "== O2 cleared[]"
 cards --project Demo --since 2026-12-10T00:00:00Z
 ok "$(c '[(l["n"], l["act"], l["task"], l["rollout"], l["undo"]) for l in d["cleared"]], d["leftCount"]')" \
-  "([(1, 'signed', 'c-sign', 'ro-d', 'python3 -B /r/x.py undo'), (2, 'parked', 'c-park', None, 'none: a park is undone by hand'), (3, 'waits', 'c-wait', 'ro-d', 'python3 -B /r/x.py undo')], 1)" \
-  "O2: the window's Demo acts in ts order with their undos; before since, after until (a p72-1 checked line too), another project, left, began and an undone act are absent"
+  "([(1, 'signed', 'c-sign', 'ro-d', 'python3 -B /r/x.py undo'), (2, 'parked', 'c-park', None, 'none: a park is undone by hand'), (3, 'scheduled', 'c-run', None, 'none: take the stamp off [[ro-d]]'), (4, 'waits', 'c-wait', 'ro-d', 'python3 -B /r/x.py undo')], 1)" \
+  "O2: the window's Demo acts in ts order with their undos; before since, after until (a p72-1 checked line and a p72-10 scheduled one too), another project, left, began and an undone act are absent"
 ok "$(c 'sorted(d["cleared"][0])')" "['act', 'did', 'n', 'rollout', 'task', 'ts', 'undo']" "O2: a cleared line's keys"
 
 echo "== O3 since"
@@ -222,7 +225,7 @@ seen --project Demo --at 2026-12-11T01:30:00Z >/dev/null; ok "$?" 0 "O3: stops-s
 seen --project Other --at 2026-12-01T00:00:00Z >/dev/null
 seen --project '[[Demo]]' --at 2026-12-10T00:00:00Z >/dev/null
 cards --project Demo
-ok "$(c 'd["since"], d["sinceFrom"], [l["act"] for l in d["cleared"]]')" "('2026-12-11T01:30:00Z', 'seen', ['parked', 'waits'])" \
+ok "$(c 'd["since"], d["sinceFrom"], [l["act"] for l in d["cleared"]]')" "('2026-12-11T01:30:00Z', 'seen', ['parked', 'scheduled', 'waits'])" \
   "O3: the seen stamp is the window's start, and an earlier --at leaves it"
 ok "$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])))' "$THREAD_ORIENT_SEEN_FILE")" \
   "{'v': 1, 'projects': {'demo': '2026-12-11T01:30:00Z', 'other': '2026-12-01T00:00:00Z'}}" "O3: one stamp per project"
