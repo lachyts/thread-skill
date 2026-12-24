@@ -12,7 +12,7 @@
 //       for you 4 lists them; § 3.6's **With his stops.** names the two Boards and the Lead-in's skip sentence.
 //   s5  the landing: resolve's root, the writers run from `<root>`, then `stops-seen` with the read's until, written on
 //       every default project run once § 3's report is shown, with cards or without; only a stopped or unanswered call
-//       withholds it, and lands nothing.
+//       withholds it, and lands nothing; each card put with `stop.once` true is recorded with `--put` (p72-6).
 //   s6  one owner per stop: § 2's bullet adds `--left-to-repair <rollout>` on REPAIR_BESIDE's line and one
 //       `--left-to-round <task>` per gate ROUND_CLAUSE's line names (estate-dispatch.py), and § 3.7's report names
 //       REPAIR_BESIDE_WHY and orient-all's round.
@@ -159,7 +159,9 @@ function check(files, consts) {
   need('s5', '§ 3.7', s37, ['A stopped or unanswered call (a Board he does not send, or *Later*) lands nothing and writes no stamp',
     'An empty card list puts nothing new, and still writes the seen stamp below',
     "**The seen stamp** is written on every default project run once § 3's report is shown, with cards or without",
-    'Only a stopped or unanswered call withholds it'])
+    'Only a stopped or unanswered call withholds it',
+    'Each card put with `stop.once` true adds `--put <its stop.keys[0]>` to that command',
+    'a stopped or unanswered call records none'])
 
   // s6: one owner per stop per pass.
   need('s6', "§ 2's **His stops**", hisStops, [
@@ -320,6 +322,7 @@ test('each control fails with exactly its rule', () => {
     'A stopped call writes the stamp.'), CONSTS, ['s5'], 'stopped call')
   only(o("once § 3's report is shown, with cards or without:", 'once his answers land:'), CONSTS, ['s5'], 'stamp with no cards')
   only(o('then run from `<root>`:', 'then run from the plugin root:'), CONSTS, ['s5'], 'root')
+  only(o('adds `--put <its stop.keys[0]>` to that command', 'is put again'), CONSTS, ['s5'], 'a once-only card unrecorded')
   only(FILES, { ...CONSTS, REPAIR_BESIDE: 'orient-all started a repair on [[{rollout}]]' }, ['s6'], 'REPAIR_BESIDE')
   only(FILES, { ...CONSTS, ROUND_CLAUSE: 'the round signs them' }, ['s6'], 'ROUND_CLAUSE')
   only(o('Off the Stage the stop cards\' calls come first (§ 3.7).', 'Off the Stage they go to AskUserQuestion first (§ 3.7).'),
