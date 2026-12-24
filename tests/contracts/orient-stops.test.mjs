@@ -39,8 +39,9 @@
 //       `taken` rows; ADR 0090 § p72-7 has d1-d6, its Decided for you and the BOARD_LANDS sentence, and § p71-5's d4
 //       its amendment line.
 //   s12 a parallel stop's Defer (p72-12, ADR 0090 § p72-12): `defer --closure` only on a card whose `stop.closure` is
-//       true, the plain form on false or absent, never by the session's judgement; exits 3 and 1 write nothing, and no
-//       exit falls back to the plain defer; what it closes is said before the Board or the first call.
+//       true, the plain form on false or absent, never by the session's judgement; exits 3 and 1 write nothing, but for
+//       a line that says `a re-run finishes` (reconcile-rollout.py's words, tests/stops-pass.test.sh T18), run once more;
+//       no exit falls back to the plain defer; what it closes is said before the Board or the first call.
 // One pure function, check(files, consts), returns the failing rules; every control mutates one place and fails exactly
 // its rule. Reads files only (the python child imports the two scripts, which run nothing at import).
 import { test } from 'node:test'
@@ -285,7 +286,9 @@ function check(files, consts) {
     'On a card whose `stop.closure` is true (p72-12, ADR 0090 § p72-12), `defer` is `… defer --closure --tasks <t>[,<each stop.dependants[].slug>] --rollout <rollout note>`',
     'A card with `stop.closure` false (an engine from before p72-5) or absent (a chain) takes the plain form above; never add `--closure` by your own judgement',
     '3 is a member running, integrating, awaiting Integration or held by an undecided RACE or UNVERIFIED: nothing is written, the stop stands',
-    "1 writes nothing, and the report gives its `ERROR:` line", 'No exit falls back to the plain defer'])
+    "1 writes nothing, and the report gives its `ERROR:` line",
+    'The one exception is a line that says `a re-run finishes`: run the same command once more',
+    'No exit falls back to the plain defer'])
   need('s12', '§ 3.7', s37, ['Before the Board or the first call, name too each card whose `stop.closure` is true, and say that its Defer'])
   if (!sec(adr, /^## p72-12: an orient defers a parallel stop with its closure$/)) flag('s12', 'ADR 0090 § p72-12 is missing')
 
@@ -392,6 +395,8 @@ test('each closure defer control (p72-12) fails with exactly its rule', () => {
   only(o('On a card whose `stop.closure` is true (p72-12, ADR 0090 § p72-12), `defer` is', '`defer` is'), CONSTS, ['s12'],
     'unconditional')
   only(o('No exit falls back to the plain defer', 'Exit 3 falls back to the plain defer'), CONSTS, ['s12'], 'fallback')
+  only(o('The one exception is a line that says `a re-run finishes`: run the same command once more.', ''), CONSTS, ['s12'],
+    'no re-run')
   only(o('name too each card whose `stop.closure` is true', 'name nothing more'), CONSTS, ['s12'], 'unsaid')
 })
 

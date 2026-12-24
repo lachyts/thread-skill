@@ -494,8 +494,9 @@ which no writer here sees. Its `probe` lists what to check, `[{server, namespace
     undecided RACE or UNVERIFIED: nothing is written, the stop stands and the report names the member. 1 writes nothing,
     and the report gives its `ERROR:` line: a merged PR is landed by the rollout's own `resume`, never by this orient,
     and a dependant not named is on the card at the next orient. The one exception is a line that says
-    `a re-run finishes`: run the same command once more, and report a second failure. No exit falls back to the plain
-    defer.
+    `a re-run finishes`: run the same command once more. On a second failure the report gives its line and says that the
+    PR may already be closed, with its branch, and the tree removed, since both go first. No exit falls back to the
+    plain defer.
 - `felt-passed` and `felt-failed`: from the plugin root,
   `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py felt-check --task <t> --passed|--failed '<his words>'`.
 - `restore` and `dismiss`: the card's Detail names the command; on a live rollout its `merge-settings.py` runs from

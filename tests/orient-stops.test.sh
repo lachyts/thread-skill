@@ -36,8 +36,8 @@
 #       stamp and a new since; and the file's edges: none, torn, a wrong shape, CHORUS_STATE_DIR.
 #   O14 p72-12 (ADR 0090 § p72-12): a parallel set-aside's or gate's card carries `stop.closure`, whether its rollout's
 #       engine takes `defer --closure`, and a skip never lands that form. The land, as orient § 3.7 words it from the
-#       card: the closure defer drops the task's and its dependant's rows, tree and PR; exit 3 writes nothing; on an
-#       engine from before p72-5 the plain defer leaves them. A serial card carries no `closure` (O1).
+#       card: the closure defer drops the task's and its dependant's rows, tree and PR; on an engine from before p72-5
+#       the plain defer leaves them. Its refusals are stops-pass T18's. A serial card carries no `closure` (O1).
 # One temp vault; HOME, the events dir, the seen file and the lock dirs temp; --now pinned. Fast tier. bash 3.2-compatible.
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
@@ -589,11 +589,6 @@ left() {
     "$(cat "$T/$2-stuck.md" "$T/$2-dep.md" | grep -cE '^(status: open|rollout: .*)$')" \
     "$([ -e "$REPO/.claude/worktrees/$2-stuck" ] && echo tree || echo none)" "$(grep -c '^pr close .* --delete-branch' "$GHLOG")"
 }
-notes() { cat "$T"/*.md | shasum; }
-cp "$T/n-dep.md" "$TMP/n-dep.md"; sed -e 's/^status: open$/status: in_progress/' "$TMP/n-dep.md" > "$T/n-dep.md"; B=$(notes)
-land n-stuck "$root"; ok "$rc|$(notes)|$(left ro-new n)" "3|$B|4|4|2|tree|0" "O14: a dependant that runs: exit 3, nothing written"
-has "$(cat "$TMP/err")" '[[n-dep]] is running' "O14: … naming it"
-cp "$TMP/n-dep.md" "$T/n-dep.md"
 land o-stuck "$OLD"; ok "$rc|$(left ro-old o)" "0|4|4|2|tree|0" \
   "O14: the plain defer on the old engine: both open in no rollout, the rows, the tree and the PR standing"
 land n-stuck "$root"; ok "$rc|$(left ro-new n)" "0|0|4|2|none|1" \

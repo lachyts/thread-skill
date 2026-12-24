@@ -1423,8 +1423,9 @@ the probe, never the session, since orient lands a card as printed.
 **d2. The land and its exits.** True lands `defer --closure --tasks <t>[,<each stop.dependants[].slug>] --rollout
 <note>` from the rollout's own root; false or absent keeps the plain form. Exit 3 (a running member) and exit 1 (a merged
 PR, a dependant not named) write nothing, so the stop stands and the report names why. A line that says `a re-run
-finishes` is run once more. No exit falls back to the plain defer. Before the Board or the first call, orient names each
-such card and says that its Defer closes the PR.
+finishes` (exit 1 once the trees and PRs are being retired) is run once more, and a second failure is reported as one
+that may have closed the PR and removed the tree. No exit falls back to the plain defer. Before the Board or the first
+call, orient names each such card and says that its Defer closes the PR.
 
 **d3. The skip.** A card whose recommended option is a defer that lands with its closure holds on a skip: closing a PR
 and deleting its branch is not undone by taking the task back (§ p72-5, Decided for you 2). A plain defer still lands on

@@ -15525,8 +15525,8 @@ def _defer_closure(args) -> int:
             rollout_note.append_line(NOTES_SECTION, f"- {_stamp(now)} {body}")
     try:
         rollout_note.save()
-    except OSError as e:
-        return error(f"cannot write {rollout_path}: {e}")
+    except OSError as e:   # the retire block has run: a tree may be gone and a PR closed
+        return error(f"cannot write {rollout_path}: {e}", tail="a re-run finishes it")
     # 7. The members, leaves first: defer's own save each (_defer_note, its events and speed-entry drop included).
     for m in order:
         try:
