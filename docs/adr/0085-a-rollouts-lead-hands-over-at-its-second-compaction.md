@@ -417,7 +417,8 @@ route's words stay typed.
   not take (`usage: unrecognized arguments:`, exit 2, nothing written) and, when the call without it means the same,
   print `run instead:` and that command. A Lead error (d8's S1) is redone from it.
 
-What stays typed, each for its reason (the follow-up task brings what it can under the rule):
+What stays typed, each for its reason (the follow-up task brings what it can under the rule: the p77-2 amendment below
+moves `mark-started`'s and settles the rest):
 - `mark-started --arm-repo`/`--arm-default`: the first window has no record, and `<B>` is the call's own
   `defaultBranch`, already resolved for its args.
 - The RACE re-verify: its merge commit and `^1` come from merge-task's RACE line after `prepare`'s record, on the race
@@ -433,7 +434,8 @@ Decided for him (overturnable):
 1. The templates go with no fallback: SKILL.md names `commands` and the canary's own resolution, never the old
    flags, so a lead never has two ways to build one call.
 2. The old flags stay accepted (`--default`, `--verifier`, `--bootstrap`, `--repo`, `--why`) until the follow-up
-   retires them once no live Engine snapshot names them, so an older snapshot's lead runs unchanged.
+   retires them once no live Engine snapshot names them, so an older snapshot's lead runs unchanged. *(Retired 2026-12-25
+   by p77-2, below; an explicit `mac --why` stays.)*
 3. An unknown flag is named with its command only when the re-parse is safe: the call without it parses, with the
    same parser, to the same verb and values; otherwise the refusal names the flag alone.
 4. The canary's `<B>`, in order: the task's prepare record's `default` (integrate, verify and RACE windows), the one
@@ -447,4 +449,59 @@ Decided for him (overturnable):
 8. `mac` reads the rc from `<out>.rc` for `green` and `red`; an explicit `--why` wins. A stop's cause is a printed
    command's own `--why`, one command per stop, so a lead never appends one and no stop is written without it.
 9. `call` takes `--row` appended to its printed command, and nothing else is added to it.
-10. The kept calls above go to the follow-up task, never to this one.
+10. The kept calls above go to the follow-up task, never to this one. *(Settled by p77-2, below.)*
+
+## Amendment (2026-12-25, p77-2: the old flags go, and every kept call has its reason)
+
+p70-5 left two things open: the flags the scripts now read for themselves stayed accepted (its *Decided for him* 2),
+and the calls under *What stays typed* waited for a follow-up (its *Decided for him* 10). This closes both.
+
+**The snapshot check, first.** *Decided for him* 2 keeps the flags until no live Engine snapshot names them. Read on
+2026-12-25: p70-5 (`c945865`, #618) is an ancestor of both open parallel rollouts' snapshots,
+`thread-skill-rollout-2026-12-24` (`1d5320a436e0`) and `chorus-rollout-2026-12-24` (`328949212145`), so neither lead
+types a `prepare`, `revert`, `arm` or `check` flag that goes here. Their prose still types `mark-started`'s two, and each
+runs its own frozen `mark-started` (ADR 0043), so this change reaches no running lead. Two open serial chains are older,
+`giflab-rollout-2026-11-10` (`c6b300474de6`) and `quote-videos-rollout-2026-12-04` (`01b7c1494680`), and run their own
+frozen scripts too. `contacts-admin-rollout-2026-12-06` and `event-scanner-rollout-2026-12-06` are open and parallel,
+supervised rehearsals with no snapshot and no `Project root:` line: `mark-started`'s refusal below would stop either at
+its first start.
+
+**What goes**, each now an unknown flag (exit 2, nothing written, `run instead:` naming the command without it):
+- `prepare` and `revert`: `--default`, `--verifier`, `--bootstrap`. `prepare`'s JSON loses `verifyWhy`, which only said
+  that an empty `--verifier` was passed.
+- The canary's `arm` and `check`: `--repo` and `--default`. `ack` and `restore` keep both, now required.
+- `mark-started`: `--arm-repo` and `--arm-default`.
+
+**`mark-started` arms or refuses.** With no flag to say an arm is wanted, a rollout note it could not arm against would
+start its task unwatched. So it refuses (exit 2, nothing written for that note, `--dry-run` included), its stderr naming
+the cause, when: there is no rollout note at the path it looks for; the rollout note cannot be read; the note has no
+`Project root:` line; that root is not a directory, or cannot be stat'ed; or `--rollout` is given for a task note with no
+`rollout:`. Only a call with neither a `rollout:` nor a `--rollout` arms nothing and goes on. Before this, a missing root
+or rollout note started the task with no window.
+
+**The kept calls**, each with its disposition:
+
+| Call | Disposition | Why |
+|---|---|---|
+| `mark-started --arm-repo`/`--arm-default` | moved under the rule | Keeping them needs a private way to hand `<B>` to an arm that refuses the flag. The canary falls back to origin through the same `default-branch.sh` § 4 has just run, so a rollout's first window costs one more `ls-remote`. |
+| The RACE re-verify | stays | Its merge commit and `^1` come from merge-task's RACE line, after `prepare`'s record, on the race tree. |
+| `inputs --max-review-rounds` | stays | Its absence means no automatic revise; a self-read needs a new mode. |
+| `auto-retry --auto-retries --fingerprint` | stays | Echoes of the step's own `inputs` JSON; the verb re-runs the verdict and refuses a mismatch. |
+| `call --row` | stays | The session's own memory. |
+| `set-aside --merge-task <F>` | stays | The harness's output file. |
+| *Backoff*'s `<the same four args>` | stays | A re-run of a launch already built. |
+| merge-task after an integrated row, a cold resume, the revert PR | stays | The pair is the row's, the log's last line's or `revert`'s JSON; merge-task pins the head and re-reads the base, so a wrong pair is refused, never merged. |
+| `revert --merge <M>` | stays | An echo its target guard checks. |
+| `mac --why` | stays | `prepare`'s own printed `commands.mac.stopped*` carry it. |
+| The canary's `ack` and `restore`, `--repo` and `--default` | stays | Repair's operator verbs, run on his word and checked against the records and the trip lines. |
+
+Decided for him (overturnable):
+1. `mark-started` fails closed. A note with no `Project root:` line is put right by adding the line, never by a flag that
+   starts the task unwatched.
+2. A default branch renamed on origin mid-rollout is caught later than before. `mark-started --arm-default develop`
+   against records naming `master` was exit 2 at the start; now the start arms `refs/heads/master` and exits 0. The next
+   integrate, verify and RACE arms each still exit 2, `--default develop differs from the rollout's recorded default
+   master`, because they read `prepare`'s record first. So a rename first stops at the next Integration window, before
+   that launch; until then a local move of `refs/heads/develop` goes unseen, and `completion-verify`'s arm no longer
+   refuses the mismatch either. Catching it at the start would need the flag back, or an extra read of origin on every
+   arm.
