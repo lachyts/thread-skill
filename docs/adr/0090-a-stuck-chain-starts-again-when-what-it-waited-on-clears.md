@@ -1025,7 +1025,9 @@ a later parallel defer (rules 1 and 4) that would take out the last such item wh
 (`_parallel_named_waits`: queued, its latest `## Blocker diagnosis` run opening `Named by the Stops pass:`) stands on
 the rollout is refused at `--begin` (`_stops_refuse`, nothing written), and goes to rule 5 too. A wait is checked when
 it is written, so without this a pass that took the wait first, while that item kept the rollout listed, and then parked
-or rerouted the item would leave the rollout only waiting all the same.
+or rerouted the item would leave the rollout only waiting all the same. *Amended 2026-12-24 (p72-11):* `waiting`'s
+`leads` can now list such a rollout again (§ p72-11), but nothing stamps one yet and the Stage does not open the row, so
+both refusals stand.
 
 **d6. `unbuilt[]`.** `stops`' `unbuilt[]` also reads each live parallel note: each queued task's unmet dependency on a
 task in no live rollout is a row `{rollout, row, on, why, project}`, read-only and never counted. S6 takes only the
@@ -1050,8 +1052,10 @@ waits its own pass wrote (§ p72-4 d6).
    while another set-aside keeps the rollout on needs-you, then parks or reroutes that set-aside). The residual: the
    rollout's other work finishes, or he clears its last other item himself, before f lands, and the lead halts
    `nothing can start: 0 set aside` with nothing listing it.
-   [[thread-skill-followup-a-parallel-rollout-that-only-waits-is-listed-again]] closes it through `waiting`'s `leads`,
-   which the Stage already opens (ADR 0085 d11).
+   [[thread-skill-p72-11-a-parallel-rollout-that-only-waits-is-listed-again]] closes it through `waiting`'s `leads`,
+   which the Stage already opens (ADR 0085 d11). *Amended 2026-12-24 (p72-11):* it closes the listing half only. The
+   Stage opens a Lead hand-over's `leads` row and passes a halted rollout's over, so the residual stands until its two
+   follow-ups land (§ p72-11).
 7. `stop_card` fills a parallel card's `dependants`, so orient's Defer takes them along. It is still a plain defer,
    which leaves their rows, File-sets lines, PR and tree;
    [[thread-skill-followup-orient-defers-a-parallel-stop-with-its-closure]] moves orient § 3.7's land to `defer
@@ -1355,3 +1359,47 @@ it shows on the orient of the project whose rollout note was written.
    then sees.
 3. A run's item is one line, not one per task: he reads what he had stopped, and where it went.
 4. S7's last line counts S6's lines in its runs and its not-scheduled items, never in `cleared` or `left`.
+
+## p72-11: a parallel rollout that only waits is listed again
+
+Date: 2026-12-24. Task: [[thread-skill-p72-11-a-parallel-rollout-that-only-waits-is-listed-again]].
+
+A chain that only waits is listed again once its wait lands (§ Decision d1). A parallel rollout that halted `nothing can
+start: 0 set aside` was not: nothing read its halt again (§ p72-5, Decided for you 6).
+
+**Decision.** `unfinished-rollout.py waiting`'s `leads` holds a second kind of row: a halted parallel rollout, stamped to
+start, with a task a fresh lead can start now.
+
+**d1. The rule** (`halted_startable`). A root parallel note is listed when it is not done, dropped or superseded; it
+carries `start: unattended` and a Project root; it has no `paused:`, `pause_requested` or `hold_until`; its Run record's
+last open stop is a `halt` whose reason starts `nothing can start`, the reading `parallel_hold` takes; and one of its
+queued tasks has every dependency landed, no future `scheduled:` and no `hold_until`. A RACE, UNVERIFIED, lane, git-env
+or sign-off halt waits on a decision, so it is never listed. A Lead hand-over always carries a pause stamp, so no note is
+both kinds of row. A `lead-entry` after the halt drops the row. An unreadable record lists nothing, with a WARN.
+
+**d2. The row** is a hand-over's six keys, its title `Halted rollout: <slug>` and its `since` the halt line's ts, and one
+more, `kind: "halt"`, so the Stage never has to infer a halt from a missing `paused:`. A hand-over row is unchanged.
+
+**d3. It lists nothing in production yet.** No writer leaves the stamp on a rollout that has run: `next` clears `start:
+unattended` on its first call, and `stamp-start` refuses a rollout that has run. So a row appears only for a note stamped
+again after its halt. The writer is left out on purpose. The Stage passes over a row whose note reads as no hand-over, so
+a stamp would start nothing by that route, and its ordinary Start when ready route could start the rollout too early: it
+reads neither the Run record nor a dependency, and `wait-on` removes the `owner:` that would tell it the rollout has run.
+
+**d4. The two refusals stay.** `wait_on_parallel`'s and the parallel defer's in `_stops_refuse` (§ p72-5 d5) keep such a
+rollout in his sight until something starts it. Two follow-ups finish the job, in this order:
+
+1. [[chorus-followup-the-stage-opens-a-halted-rollouts-lead]]: the Stage opens a `kind: halt` row, its identity the
+   halt's `since`, and its Start when ready route never starts a stamped rollout with an open halt.
+2. [[thread-skill-followup-a-parallel-wait-is-taken-once-the-stage-opens-its-rollout]]: a writer stamps the rollout at
+   its stuck halt, and both refusals come off for a rollout so stamped.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. The refusals stay until the Stage opens the row (d4): lifting them now would leave a rollout waiting with nothing
+   starting it.
+2. The row's prompt is the plain `/thread:execute [[<slug>]]`. The Run record does not say whether the halted run was
+   `--gated`, and a plain start of a gated run could merge without his go-ahead, so follow-up 2's writer must log it
+   before any such row is opened.
+3. A task held on a PR (`hold_until`) or a later date never lists its rollout, although `_parallel_kept` counts such a
+   task as able to run: a fresh lead could not start it.
