@@ -384,7 +384,8 @@ wikilink), the Run record's `hand-over` kind (outcome drain, bound, handed or no
 idle reason `hand-over-drain`, `lead-entry` stop `hand-over`, `lead-error`'s `handOver`, and the Time-lost ledger's
 `hand-over` and `hand-over-drain` causes. Cross-rollout readers run from the session's own root: `unfinished-rollout.py
 waiting`'s top-level `leads` (each row {slug, cwd, title, prompt, harness, since}, after `next`, so a reader that
-ignores unknown keys reads `waiting[]`, `next`, `room` and `running` as before) and `needs-you`'s `hand-over` source
+ignores unknown keys reads `waiting[]`, `next`, `room` and `running` as before; a halted rollout's row adds `kind`,
+`halt`, p72-11, which only widens it) and `needs-you`'s `hand-over` source
 are the Chorus Stage's, cross-version contracts that only widen. An older reader reads the stamps as a pause: it holds
 nothing of the rollout and never lists it, the hand-over's needs-you line is then its one start path, and the move
 rule (engine-snapshot.py's header) reads `paused_for: hand-over` as the engine's own pause, never a move.

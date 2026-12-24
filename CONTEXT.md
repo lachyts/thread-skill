@@ -1053,10 +1053,14 @@ through time, from attention to merged PRs. Terms only — no implementation.
   over (**Lead hand-over**, p55-5) waits on it too, as its own row kind
   (`waiting`'s `leads`, never a Leg): listed once its lead finished the
   hand-over on the Stage, until a fresh lead opens it; opening that row is
-  the Stage's (ADR 0085 d11). A chain stuck on a **Named wait**, or on any
-  row a dependency holds, is off it and comes back by itself once that task
-  lands (ADR 0090 d1); an `empty` chain is off it; a row whose chain is on a
-  **Hold cycle** carries `cycle`. A row passed over as held says whose stop
+  the Stage's (ADR 0085 d11). A parallel rollout stamped to start that
+  halted with nothing it could start is such a row too, marked `kind: halt`,
+  once one of its queued tasks can start (ADR 0090 § p72-11); nothing stamps
+  one yet, and the Stage does not open it yet. A chain stuck on a **Named
+  wait**, or on any row a dependency holds, is off it and comes back by
+  itself once that task lands (ADR 0090 d1); an `empty` chain is off it; a
+  row whose chain is on a **Hold cycle** carries `cycle`.
+  A row passed over as held says whose stop
   holds it (`held_on`, `him` or `system`) and since when (`held_since`),
   read from the stops of the rows that hold its place, never from a holder
   still at work (p71-3). Ruled with Lachy 2026-11-08,

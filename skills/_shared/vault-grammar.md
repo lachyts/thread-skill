@@ -84,7 +84,9 @@ no stamp; `started:` and `started_unattended:` are other keys.
   Stage starts it). And, on a serial note, `unfinished-rollout.py waiting` (leg.py's `waiting_listed`, the Waiting
   list's one rule), which lists the chain, and the Stage's start of that list's `next` (Chorus ADR 0115). And, on a
   parallel note under a Lead hand-over's `paused:`, `unfinished-rollout.py waiting`'s `leads` and `needs-you`'s
-  `hand-over` item, until a fresh lead's `lead-entry` follows its `paused` line (p55-5).
+  `hand-over` item, until a fresh lead's `lead-entry` follows its `paused` line (p55-5). And, on a parallel note whose
+  Run record's open stop is a `nothing can start` halt, the same `leads`, once a queued task can start (ADR 0090
+  § p72-11): no writer above stamps such a note yet, and the Stage does not open that row yet.
 - **Clearers**: `reconcile-rollout.py next`, on every call off `--dry-run` that exits 0 (the lead's,
   execute § 4.5 step 1), which removes every top-level `start:` line reading `unattended` and reports
   `startCleared`, so a running rollout clears it; a refused `next` (exit 1) writes nothing, so the stamp

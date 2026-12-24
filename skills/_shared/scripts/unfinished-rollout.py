@@ -694,10 +694,20 @@ ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); defau
   (the Project root), title (`Lead hand-over: <slug>`), prompt (`/thread:execute [[<slug>]]`, plus ` --gated` when
   the listing logged it), harness (`claude`), since (its `paused:`)}, in `since` order, then slug. Opening one is the
   Chorus Stage's (ADR 0085 d11): a row it opened must not be opened twice before it drops.
+  Listed too (p72-11, ADR 0090 § p72-11; halted_startable): each root parallel note neither done, dropped nor
+  superseded, stamped `start: unattended`, with a Project root, that halted with nothing it could start and now has a
+  task a fresh lead can start: no `paused:` or `pause_requested` (so it is never a hand-over row as well), no rollout
+  `hold_until`, its Run record's last open stop a `halt` whose reason starts `nothing can start` (parallel_hold's
+  reading), and a queued linked task with every dependency landed (_dep_status), no future `scheduled:` at --now and
+  no `hold_until` (its gh is never asked: a hold keeps the row off). Its row has title `Halted rollout: <slug>`, the
+  plain prompt, since the halt line's ts, and one more key, `kind` (`halt`), which no hand-over row carries. A
+  `lead-entry` after the halt drops it. An unreadable record lists nothing, with a WARN: the halt is only there. No
+  verb of this repo stamps a note that has halted, and the Stage passes such a row over until its half is built.
 stdout is one JSON line, keys in this order: {"room": n, "running": n, "cap": {"n", "by", "why"}, "waiting": [{"slug",
 "rank", "held_by", "held_since" and "held_on" (only when held_by is set), "cwd", "title", "prompt", "harness",
 "cycle" (only on a hold cycle)}], "next": <slug> | null, "leads": [{"slug", "cwd", "title", "prompt", "harness",
-"since"}]}; `room`, `running`, `waiting` and `next` read no lead row; cwd, title, prompt and harness are
+"since", "kind" (only on a halted rollout, `halt`)}]}; `room`, `running`, `waiting` and `next` read no lead row; cwd,
+title, prompt and harness are
 restart_of's (the Leg's launch folder, inside its Chain copy in a copy chain), but a Complete Leg's harness, which
 restart_of leaves null (anyLaunch: begin takes any), reads `claude`, so every entry names one the Stage can start.
 `next` is the first unheld chain, or null when room is 0 or every chain is held; while the budget admits, the first
@@ -1237,7 +1247,8 @@ SELF_ROLLOUT_SH = Path(__file__).resolve().parent.parent.parent / "execute/scrip
 RR_NAMES = ("Note", "_scan", "_queue_state", "_counts", "_project_root", "_wikilink_slug", "_scalar", "_status",
             "_valued", "never_started", "approved_unrun", "incomplete", "_shape", "SHAPES", "_priority", "lead_holds",
             "PRIORITY_WEIGHTS", "_dep_entries", "_fold_unit", "_dep_status", "_live_rollout", "_start_unattended",
-            "_record_read", "_stop_state", "_truthy_flag", "_parse_ts", "_share_walks", "_walk_of", "_note_index",
+            "_record_read", "_stop_state", "_truthy_flag", "_scheduled_hold", "_parse_ts", "_share_walks",
+            "_walk_of", "_note_index",
             "_capacity_state", "_cap_in_force", "_away_state", "_running_by_rollout", "_Leases", "_surface_wait_read",
             "_surface_wait_write", "_surface_wait_drop", "_surface_wait_path", "_surface_wait_live",
             "LEG_LEASE_LAPSE",   # leg_session's closing-Leg clock (P44-4), read through LEG.rr
@@ -1283,6 +1294,7 @@ LEG_NAMES = ("Chain", "chain_read", "hold_of", "write_set", "write_rows", "Refus
              "Lock", "chain_emptied")   # the held move (p72-13): engine-snapshot.py's lock, held_move's empty chain
 CLOSED = {"done", "dropped"}
 PICKUP_CAP = 5
+STUCK_HALT = "nothing can start"   # execute § 7's stuck halt, as its reason opens (parallel_hold, halted_startable)
 UNLANDED = ("queued", "running", "awaiting-integration", "integrating", "set-aside")  # `branches`: not yet merged
 SC = None   # serial-chains.py, loaded by cmd_check and cmd_pickups (load_sc)
 LEG = None  # leg.py, loaded once the first unfinished serial note is read (load_leg)
@@ -1918,7 +1930,7 @@ def parallel_hold(rr, path, note, linked, marker=True):
         out["why"] = "paused"
     elif lines is None:
         out["why"] = "its Run record is unreadable"
-    elif halt is not None and halt.startswith("nothing can start"):
+    elif halt is not None and halt.startswith(STUCK_HALT):
         out.update(released=True, why=f"halted: {halt}")
     else:
         out["why"] = "not halted on its set-asides"
@@ -3711,7 +3723,7 @@ def cmd_waiting(args, rr) -> int:
         (lambda ctx, chain, r: first_leg_fits(rr, ctx, chain, r, free_w))
     nxt = next((slug for _key, slug, held_by, r, ctx, chain in listed if held_by is None and fits(ctx, chain, r)),
                None) if room > 0 else None
-    leads = lead_rows(rr, notes, warns)
+    leads = lead_rows(rr, notes, tasks_dir, now, warns)
     for w in dict.fromkeys(warns):
         print(w, file=sys.stderr)
     why = None if by == "capacity" else capacity["why"] or capacity["maxWhy"]
@@ -3734,21 +3746,50 @@ def handed_over_unopened(rr, path, note, warns):
     return rr._hand_over_open(note), not opened
 
 
-def lead_rows(rr, notes, warns):
-    """`waiting`'s `leads` (p55-5, ADR 0085 d5): each handed-over parallel note listed for a fresh lead (the module
-    docstring's *Leads* rule), in `since` order, then slug."""
+def halted_startable(rr, path, note, tasks_dir, now, warns):
+    """The open halt (its `stopped` line) of a root parallel note stamped to start that halted with nothing it could
+    start and now has a queued task a fresh lead can start (p72-11; the module docstring's *Leads* rule), else None. An
+    unreadable Run record reads None, with a WARN. Never asks gh: a `hold_until` on the note or the task holds."""
+    if rr._status(note) in CLOSED or rr._shape(note) == "serial" or rr._valued(note.get("superseded_by")):
+        return None
+    if rr._valued(note.get("paused")) or rr._truthy_flag(note.get("pause_requested")) or \
+            rr._hold_until(note, None) is not None:
+        return None
+    lines = rr._record_read(path.stem)
+    if lines is None:
+        warns.append(f"WARN: {path.stem}: its Run record cannot be read: a halt in it is not listed")
+        return None
+    stops = rr._stop_state(lines)["open"]
+    if not stops or stops[-1].get("cause") != "halt" or not str(stops[-1].get("reason") or "").startswith(STUCK_HALT):
+        return None
+    linked, index = rr._scan(path, tasks_dir)
+    ready = any(rr._queue_state(t)[0] == "queued" and all(rr._dep_status(d, index)[0] for d in rr._dep_entries(t))
+                and rr._scheduled_hold(t, now) is None and rr._hold_until(t, None) is None for _p, t in linked)
+    return stops[-1] if ready else None
+
+
+def lead_rows(rr, notes, tasks_dir, now, warns):
+    """`waiting`'s `leads` (the module docstring's *Leads* rule), in `since` order, then slug: each handed-over parallel
+    note listed for a fresh lead (p55-5, ADR 0085 d5), and each halted one with a task that can start again (p72-11)."""
     rows = []
     for path, note, where in notes:
         if where != "root" or not rr._start_unattended(note):
             continue
         ho, unopened = handed_over_unopened(rr, path, note, warns)
         root = rr._project_root(note)
-        if not unopened or root is None:
+        if root is None:
             continue
-        gated = " --gated" if ho is not None and ho["gated"] else ""
-        rows.append({"slug": path.stem, "cwd": str(root), "title": f"Lead hand-over: {path.stem}",
-                     "prompt": f"/thread:execute [[{path.stem}]]{gated}", "harness": "claude",
-                     "since": rr._scalar(note.get("paused"))})
+        row = {"slug": path.stem, "cwd": str(root), "title": f"Lead hand-over: {path.stem}",
+               "prompt": f"/thread:execute [[{path.stem}]]", "harness": "claude", "since": rr._scalar(note.get("paused"))}
+        if unopened:
+            if ho is not None and ho["gated"]:
+                row["prompt"] += " --gated"
+            rows.append(row)
+            continue
+        halt = halted_startable(rr, path, note, tasks_dir, now, warns)
+        if halt is not None:
+            rows.append({**row, "title": f"Halted rollout: {path.stem}", "since": str(halt.get("ts") or ""),
+                         "kind": "halt"})
     return sorted(rows, key=lambda r: (rr._parse_ts(r["since"]) or datetime.max.replace(tzinfo=timezone.utc),
                                        r["slug"].lower()))
 

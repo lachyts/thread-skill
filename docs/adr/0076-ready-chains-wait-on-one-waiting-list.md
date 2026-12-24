@@ -54,6 +54,10 @@ hand-over` and `start: unattended`, a Project root, and no fresh lead's `lead-en
 list too, as its own row kind: `unfinished-rollout.py waiting`'s `leads`, never a `waiting` row, since the Stage starts
 every `waiting` row as a Leg. Opening a `leads` row is the Stage's (ADR 0085 d11).)*
 
+*(Amended by ADR 0090 § p72-11, 2026-12-24: a parallel note stamped `start: unattended` that halted `nothing can start`
+is a `leads` row too, with `kind: halt`, once one of its queued tasks can start. Nothing stamps such a note yet, and the
+Stage does not open the row yet.)*
+
 **d4. Orient and orient-all list chains; they never launch a Leg.** Schedule's serial path writes `start: unattended`
 on each chain note it writes for a run Lachy approved. orient-all's Leg items, and a Leg's handoff to the next Leg,
 stamp the note instead of calling `create_thread`. Parallel rollouts keep one lead each, started as today.
@@ -113,6 +117,7 @@ is on a **Hold cycle** carries `cycle`, so a pair that waits on each other is ne
 3. A held front chain is passed over, never waited on. (priorities: get as much running as possible)
 4. Parallel rollouts stay out of the list: each is one lead, which already starts tasks only as Capacity allows.
    (technical) *(Amended by ADR 0085 d5, 2026-11-25, p55-5: a parallel rollout whose lead handed over waits on the
-   list for its fresh lead, as `waiting`'s `leads`; a running one still stays out of it.)*
+   list for its fresh lead, as `waiting`'s `leads`; a running one still stays out of it.)* *(Amended by ADR 0090
+   § p72-11, 2026-12-24: so does a halted one stamped to start, once one of its queued tasks can start.)*
 5. Today's stuck chains wait for this build rather than being restarted by hand now, since a manual restart opens the
    same herd of sessions; the idle Leg sessions are closed first, which frees memory and lets Capacity rise. (technical)

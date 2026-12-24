@@ -31,9 +31,9 @@
 #       with a dependant, or one whose dependants did not read, is refused.
 #   T17 (p72-5) the parallel wait: refused when it would leave its rollout only waiting (rule 5 then), taken while
 #       another set-aside keeps it on needs-you (r-par's note untouched; next, stops' unbuilt[] and status read it), and
-#       then that set-aside's park refused at --begin; the residual halt; --withdraw, refused under a lead's claim
-#       made before its save; --title, and one table of refusals (a PR, review-blocked, Integration, not linked, a
-#       chain's forms, a lead working).
+#       then that set-aside's park refused at --begin; the residual halt, listed in waiting's leads once its wait lands
+#       (p72-11); --withdraw, refused under a lead's claim made before its save; --title, and
+#       one table of refusals (a PR, review-blocked, Integration, not linked, a chain's forms, a lead working).
 #   T18 (p72-5) one table of defer --closure's refusals (a chain, an unnamed dependant, a running one, a merged PR), a
 #       plain defer on a parallel note, the probe (a snapshot from before p72-5), the journal (a lead's concurrent line
 #       stands), and a second defer of a task that joined again (its own Notes line).
@@ -876,6 +876,18 @@ has "$err" '[[t-wait]] waits on work the Stops pass named, and this defer would 
 fm t-other status done
 R next --rollout "$T/r-par.md" --dry-run; ok "$(q "$out" '[d["halt"], d["setAside"]]')" "['stuck', []]" "T17: the residual halt reads stuck, 0 set aside"
 needs; ok "$(q "$N" '[x["task"] for x in d["items"] if x["rollout"] == "r-par"]')" "[]" "T17: … and needs-you lists nothing of r-par"
+# … and stamped to start (p72-11), `waiting` lists it in `leads` once f-fix lands (in a copy, so v17 stays as it is)
+cp -R "$TMP/v17" "$TMP/v17c"; cp -R "$TMP/v17-events" "$TMP/v17c-events"; use v17c
+mkdir -p "$TMP/r17c"; printf '\nProject root: `%s`\n' "$TMP/r17c" >> "$T/r-par.md"; fm r-par start unattended
+RUNREC="$root/skills/_shared/scripts/run_record.py"
+python3 "$RUNREC" emit --rollout r-par --kind lead-entry --ts 2026-12-14T20:00:00Z --json '{"by": "stage", "session": "s-p"}'
+python3 "$RUNREC" emit --rollout r-par --kind stopped --ts 2026-12-14T21:00:00Z \
+  --json '{"cause": "halt", "inferred": false, "calls": [], "reason": "nothing can start: 0 set aside"}'
+U waiting --now "$NOW"; ok "$rc|$(q "$out" 'd["leads"]')" "0|[]" "T17: stamped to start, the halted r-par is no leads row while f-fix is open"
+fm f-fix status done
+U waiting --now "$NOW"; ok "$rc|$(q "$out" '[(r["slug"], r["prompt"]) for r in d["leads"]]')" "0|[('r-par', '/thread:execute [[r-par]]')]" \
+  "T17: … and once f-fix is done, waiting lists it in leads"
+use v17
 # his --withdraw: t-wait back to blocked, marked his
 FIX=$(shasum "$T/f-fix.md"); N0=$(lines); undo t-wait waits 'set it aside instead' --vault "$V" --session s9
 ok "$rc|$(( $(lines) - N0 ))|$(st t-wait 'd.get("status")')|$(grep -c '^ *- "\[\[f-fix\]\]"$' "$T/t-wait.md")|$(shasum "$T/f-fix.md")|$(entry t-wait his set-aside)" \

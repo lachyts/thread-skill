@@ -206,6 +206,7 @@ skills/_shared/scripts/run_record.py HUB tests/merge-settings.test.sh tests/engi
 skills/_shared/scripts/run_record.py HUB tests/lead-integrate-commands.test.sh tests/git-env-canary-target.test.sh
 skills/_shared/scripts/run_record.py HUB tests/sibling-bytecode.test.mjs
 skills/_shared/scripts/run_record.py HUB tests/contracts/stops-pass.test.mjs
+skills/_shared/scripts/run_record.py HUB skills/execute/tests/reconcile-rollout-hand-over-leads.test.sh tests/stops-pass.test.sh
 skills/execute/scripts/verify-slot.py HUB skills/execute/tests/approved-gates-resume.test.mjs skills/execute/tests/args-refusal.test.mjs skills/execute/tests/integrate.test.mjs
 skills/execute/scripts/verify-slot.py HUB skills/execute/tests/prompt-invariants.test.mjs skills/execute/tests/reconcile-rollout-auto-retry.test.sh skills/execute/tests/reconcile-rollout-heat.test.sh
 skills/execute/scripts/verify-slot.py HUB skills/execute/tests/reconcile-rollout-standing.test.sh skills/execute/tests/reconcile-rollout.test.sh skills/execute/tests/room-stop.test.mjs

@@ -8,6 +8,9 @@
 #   LH1 the leads row, and what is never one   LH2 the needs-you item at 44 and 46 minutes, its owner, since and why,
 #       and a Stops pass mark on the rollout note (p71-3)
 #   LH3 a fresh lead's entry drops both
+#   LH4 (p72-11, ADR 0090 § p72-11) the other leads row: a rollout stamped to start that halted `nothing can start` and
+#       has a task that can start again: its exact shape, one table of what is never listed, an unreadable record, and a
+#       lead-entry dropping it
 # (the key order of `waiting`'s JSON is unfinished-rollout.test.sh's WL1 and the state line `handing over since` its
 # LH4; the engine's side is reconcile-rollout-hand-over.test.sh.)
 # This suite reads the record, so it keeps its own THREAD_EVENTS_DIR and ignores THREAD_TEST_EVENTS_DIR.
@@ -17,6 +20,7 @@ unset $(git rev-parse --local-env-vars 2>/dev/null)
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 RR="$HERE/../scripts/reconcile-rollout.py"
+RUNREC="$HERE/../../_shared/scripts/run_record.py"
 UR="$HERE/../../_shared/scripts/unfinished-rollout.py"
 TMP="$(mktemp -d)"
 TMP="$(cd "$TMP" && pwd -P)"
@@ -131,5 +135,59 @@ wl
 ok "$(j 'd["leads"]')" "[]" "LH3: a fresh lead's entry drops the leads row"
 ny 2026-11-08T09:46:00Z
 ok "$(j '[i["rollout"] for i in d["items"] if i["source"] == "hand-over"]')" "['ro-d', 'ro-m']" "LH3: … and its needs-you item"
+
+echo "== LH4. a halted rollout whose wait has landed (p72-11)"
+# halted <slug> [reason]: a rollout stamped to start, its one task waiting on a landed dep-done, its record a lead-entry
+# and then a halt; reason `-` writes no record
+halted() {
+  local ro=$1 why=${2:-nothing can start: 0 set aside}
+  printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nstart: unattended\nprojects: ["[[Demo]]"]\n---\n\n## Notes\n\nProject root: `%s`\n\n## Queue\n\n- [[%s-t]]\n' \
+    "$R" "$ro" > "$T/$ro.md"
+  printf -- '---\ntags: [task]\nstatus: open\nrollout: "[[%s]]"\nprojects: ["[[Demo]]"]\ndepends-on: ["[[dep-done]]"]\n---\n\n## Notes\n\nA task.\n' "$ro" > "$T/$ro-t.md"
+  [ "$why" = "-" ] && return
+  python3 "$RUNREC" emit --rollout "$ro" --kind lead-entry --ts 2026-11-08T07:00:00Z --json '{"by": "stage", "session": "s-x"}'
+  python3 "$RUNREC" emit --rollout "$ro" --kind stopped --ts 2026-11-08T07:30:00Z \
+    --json "{\"cause\": \"halt\", \"inferred\": false, \"calls\": [], \"reason\": \"$why\"}"
+}
+for d in "dep-done done" "dep-open open"; do
+  printf -- '---\ntags: [task]\nstatus: %s\nprojects: ["[[Demo]]"]\n---\n\n## Notes\n\nA task.\n' "${d#* }" > "$T/${d% *}.md"
+done
+wl; without=$(j '{k: v for k, v in d.items() if k != "leads"}')
+halted ro-w
+HALT_TS=$(python3 -c 'import json, sys; print([d["ts"] for d in map(json.loads, open(sys.argv[1])) if d["kind"] == "stopped"][-1])' "$THREAD_EVENTS_DIR/ro-w.jsonl")
+wl
+ok "$(j 'd["leads"]')" "[{'slug': 'ro-w', 'cwd': '$R', 'title': 'Halted rollout: ro-w', 'prompt': '/thread:execute [[ro-w]]', 'harness': 'claude', 'since': '$HALT_TS', 'kind': 'halt'}]" \
+  "LH4: a halted rollout is a leads row: its Project root, title, prompt, harness, the halt's ts and kind halt"
+ok "$(j '{k: v for k, v in d.items() if k != "leads"}')" "$without" "LH4: room, running, cap, waiting and next equal the same vault without it"
+cp "$T/ro-w.md" "$TMP/ro-w.keep"; cp "$T/ro-w-t.md" "$TMP/ro-w-t.keep"
+while IFS='|' read -r note key value what; do   # each row sets (or drops, `-`) one frontmatter line of the listed fixture
+  setfm "$note" "$key" "$value"; wl
+  ok "$(j 'd["leads"]')" "[]" "LH4: not listed: $what"
+  cp "$TMP/ro-w.keep" "$T/ro-w.md"; cp "$TMP/ro-w-t.keep" "$T/ro-w-t.md"
+done <<'ROWS'
+ro-w|start|-|no start stamp
+ro-w|paused|2026-11-08T08:00+00:00|paused
+ro-w|pause_requested|true|a pause requested
+ro-w|superseded_by|"[[ro-x]]"|superseded
+ro-w|status|done|done
+ro-w|shape|serial|a serial note
+ro-w|hold_until|{pr: 7, merged: true}|the rollout held on a PR
+ro-w-t|hold_until|{pr: 7, merged: true}|its one task held on a PR
+ro-w-t|scheduled|2026-11-20|its one task scheduled later
+ro-w-t|depends-on|["[[dep-open]]"]|its one task's dependency not landed
+ro-w-t|status|blocked|its one task set aside
+ROWS
+sed '/^Project root:/d' "$TMP/ro-w.keep" > "$T/ro-w.md"; wl
+ok "$(j 'd["leads"]')" "[]" "LH4: not listed: no Project root"
+cp "$TMP/ro-w.keep" "$T/ro-w.md"
+halted ro-q -; halted ro-r 'RACE undecided: [[ro-r-t]]'
+wl
+ok "$(j '[r["slug"] for r in d["leads"]]')" "['ro-w']" "LH4: a stamped queue that never halted and a RACE halt are no leads row"
+mv "$THREAD_EVENTS_DIR/ro-w.jsonl" "$TMP/ro-w.rec"; mkdir "$THREAD_EVENTS_DIR/ro-w.jsonl"; wl
+ok "$(j 'd["leads"]')|$(grep -c '^WARN: ro-w: its Run record cannot be read' "$TMP/err")" "[]|1" "LH4: an unreadable Run record lists nothing, with one WARN"
+rmdir "$THREAD_EVENTS_DIR/ro-w.jsonl"; mv "$TMP/ro-w.rec" "$THREAD_EVENTS_DIR/ro-w.jsonl"
+entry ro-w s-y
+wl
+ok "$(j 'd["leads"]')" "[]" "LH4: a lead's entry after the halt drops the row"
 
 [ "$fail" -eq 0 ] && echo "ALL PASS" || { echo "SOME FAILED"; exit 1; }
