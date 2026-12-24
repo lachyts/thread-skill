@@ -590,9 +590,9 @@ cp "$P/$URF" "$W/$URF"; git -C "$W" commit -qam "the current engine"; git -C "$W
 OLDST="engine_snapshot: \"$OLD\""$'\n'"engine_sha: $MO"
 # mc <chain> <task>~<status>~<token>[~<frontmatter line>]...: a chain in $MV, `chain_copies: []` (without the key it
 # would read blocked, and move for the wrong reason), `start: unattended` (UN=0 leaves it off), stamped on $OLD (ST:
-# other stamp lines, empty for none); LOG: its Leg log; FM: one more frontmatter line
+# other stamp lines, empty for none); LEGS: its Leg log (never M1's LOG); FM: one more frontmatter line
 mc() {
-  ST="${ST-$OLDST}" UN="${UN:-1}" LOG="${LOG:-}" FM="${FM:-}" SHAPE="${SHAPE-shape: serial}" python3 - "$MV" "$T/launch" "$@" <<'PY'
+  ST="${ST-$OLDST}" UN="${UN:-1}" LEGS="${LEGS:-}" FM="${FM:-}" SHAPE="${SHAPE-shape: serial}" python3 - "$MV" "$T/launch" "$@" <<'PY'
 import os, sys
 T, F, slug, *rows = sys.argv[1:]
 E = os.environ
@@ -607,7 +607,7 @@ fm = ["status: open", "projects:", '  - "[[Demo]]"', "captured: 2026-10-01", "pr
 fm += [x for x in (E["ST"], E["SHAPE"], "chain_copies: []", "" if E["UN"] == "0" else "start: unattended", E["FM"]) if x]
 text = "---\ntags: [task, rollout]\n" + "\n".join(fm) + "\nsurfaces:\n" + "".join(f'  - "{x}"\n' for x in dict.fromkeys(toks))
 text += "---\n\n## Notes\n\nA chain.\n\n## Queue\n\n| # | Task | Launch | Surfaces |\n|---|---|---|---|\n" + "\n".join(lines) + "\n"
-open(f"{T}/{slug}.md", "w").write(text + (f"\n## Leg log\n\n{E['LOG']}\n" if E["LOG"] else ""))
+open(f"{T}/{slug}.md", "w").write(text + (f"\n## Leg log\n\n{E['LEGS']}\n" if E["LEGS"] else ""))
 PY
 }
 lb() { echo "- 2026-10-${1}T08:00+00:00 Leg 1 began: leg-1 session s1 in cc-demo from $T/launch"; }   # lb <day>
@@ -616,21 +616,21 @@ HOFF="handoff to Leg 2 in cc-demo from $T/launch"; LOST=$(lc 'lost (its session 
 RL=$'\n- 2026-10-21T10:00+00:00 restart: Leg 2'; HOM=$'\n- 2026-10-21T09:05+00:00 Leg 1 hand-over: manual (no thread tool)'
 AS=$'\n- 2026-10-20T08:10+00:00 Leg 1 set aside [['
 # hh holds two cells by the whole-cell reading alone: rows set aside, never begun (p71-2 d1's rule 2 reads them empty)
-ST="" LOG="$(lb 20)${AS}hh1]] (blocked): preflight${AS}hh2]] (blocked): preflight$(lc 'chain stuck: 2 set aside')" \
+ST="" LEGS="$(lb 20)${AS}hh1]] (blocked): preflight${AS}hh2]] (blocked): preflight$(lc 'chain stuck: 2 set aside')" \
   mc hh "hh1~blocked~ext:m2a" "hh2~blocked~ext:m2b"
-ST="" LOG="$(lb 20)$LOST" mc hq "hq1~open~ext:m2c"                                       # holds ext:m2c on every engine
+ST="" LEGS="$(lb 20)$LOST" mc hq "hq1~open~ext:m2c"                                       # holds ext:m2c on every engine
 mc hr "hr1~open~ext:m2a"                                                                 # held by hh, never begun
-LOG="$(lb 21)$(lc "$HOFF")$HOM$RL listed" mc hs "hs1~done~ext:m2s" "hs2~open~ext:m2b"    # held, its restart listed
-LOG="$(lb 21)$(lc 'chain stuck: 1 set aside')" mc dd "dd1~done~ext:m2d"                  # all done, no Complete
-LOG="$(lb 21)$(lc 'chain stuck: 1 set aside')$RL listed" mc de "de1~done~ext:m2e"        # … its restart listed
-LOG="$(lb 21)$(lc "$HOFF")$HOM" mc df "df1~done~ext:m2f"                                 # … awaiting its successor
-LOG="$(lb 21)$(lc 'chain stuck: 0 set aside')" mc ks "ks1~done~ext:m2g" 'ks2~open~ext:m2g~blocked-by: "[[m2-outside]]"'
+LEGS="$(lb 21)$(lc "$HOFF")$HOM$RL listed" mc hs "hs1~done~ext:m2s" "hs2~open~ext:m2b"    # held, its restart listed
+LEGS="$(lb 21)$(lc 'chain stuck: 1 set aside')" mc dd "dd1~done~ext:m2d"                  # all done, no Complete
+LEGS="$(lb 21)$(lc 'chain stuck: 1 set aside')$RL listed" mc de "de1~done~ext:m2e"        # … its restart listed
+LEGS="$(lb 21)$(lc "$HOFF")$HOM" mc df "df1~done~ext:m2f"                                 # … awaiting its successor
+LEGS="$(lb 21)$(lc 'chain stuck: 0 set aside')" mc ks "ks1~done~ext:m2g" 'ks2~open~ext:m2g~blocked-by: "[[m2-outside]]"'
 UN=0 mc kn "kn1~open~ext:m2h"                                                            # the two live shapes: ks, kn
 printf -- '---\ntags: [task]\nstatus: open\nprojects:\n  - "[[Demo]]"\n---\n\n## Notes\n\nOutside.\n' > "$MV/m2-outside.md"
-LOG="$(lb 21)" mc lv "lv1~in_progress~ext:m2i~owner: leg-1"                              # a Leg open
-LOG="$(lb 21)$LOST$RL pending (session s2)" mc lp "lp1~open~ext:m2j"
-LOG="$(lb 21)$LOST$RL started s2" mc lt "lt1~open~ext:m2k"
-LOG="$(lb 21)$(lc "$HOFF")" mc lw "lw1~done~ext:m2l"                                     # all done, its last Leg closing
+LEGS="$(lb 21)" mc lv "lv1~in_progress~ext:m2i~owner: leg-1"                              # a Leg open
+LEGS="$(lb 21)$LOST$RL pending (session s2)" mc lp "lp1~open~ext:m2j"
+LEGS="$(lb 21)$LOST$RL started s2" mc lt "lt1~open~ext:m2k"
+LEGS="$(lb 21)$(lc "$HOFF")" mc lw "lw1~done~ext:m2l"                                     # all done, its last Leg closing
 FM="paused: 2026-10-26T09:00+00:00" UN=0 mc pa "pa1~open~ext:m2m"
 ST="$STAMP"$'\n'"$SHA" mc bd "bd1~open~ext:m2c"                                          # held, on an engine with every probe
 UN=0 mc lk "lk1~open~ext:m2n"                                                            # movable, for the lock
@@ -670,15 +670,15 @@ ok "$(snaps)|$([ -e "$H/.cut/${MN:0:12}" ] && echo cut || echo none)" "$before|n
 SHAPE="" mc xp "xp1~open~ext:x1"
 ST="" mc xu "xu1~open~ext:x2"
 FM='superseded_by: "[[hr]]"' mc xs "xs1~open~ext:x3"
-LOG="$(lb 21)$LOST"$'\n\n## Catch-up log\n\n- 2026-10-21T10:00+00:00 take at 0123456789ab from 0123456789ab: [[f]]' UN=0 mc xt "xt1~open~ext:x4"
-LOG="$(lb 21)$(lc 'halted: a red verify')" mc xh "xh1~open~ext:x5"
-FM="paused: 2026-10-26T09:00+00:00" LOG="$(lb 21)$LOST" mc xd "xd1~done~ext:x6"
-LOG="$(lb 21)$(lc 'stopped: out of time')" UN=0 mc xo "xo1~open~ext:x7"
+LEGS="$(lb 21)$LOST"$'\n\n## Catch-up log\n\n- 2026-10-21T10:00+00:00 take at 0123456789ab from 0123456789ab: [[f]]' UN=0 mc xt "xt1~open~ext:x4"
+LEGS="$(lb 21)$(lc 'halted: a red verify')" mc xh "xh1~open~ext:x5"
+FM="paused: 2026-10-26T09:00+00:00" LEGS="$(lb 21)$LOST" mc xd "xd1~done~ext:x6"
+LEGS="$(lb 21)$(lc 'stopped: out of time')" UN=0 mc xo "xo1~open~ext:x7"
 mc xf "xf1~open~ext:x8"
-LOG="$(lb 21)$LOST$RL listed" mc xr "xr1~open~ext:x9"
-LOG="$(lb 21)$LOST$RL listed" mc xi "xi1~open~ext:x10~scheduled: 2099-01-01"
-LOG="$(lb 21)$LOST$RL listed" mc xe "xe1~dropped~ext:x11"
-LOG="$(lb 21)$LOST$RL manual (no thread tool)" mc xm "xm1~open~ext:x12"
+LEGS="$(lb 21)$LOST$RL listed" mc xr "xr1~open~ext:x9"
+LEGS="$(lb 21)$LOST$RL listed" mc xi "xi1~open~ext:x10~scheduled: 2099-01-01"
+LEGS="$(lb 21)$LOST$RL listed" mc xe "xe1~dropped~ext:x11"
+LEGS="$(lb 21)$LOST$RL manual (no thread tool)" mc xm "xm1~open~ext:x12"
 mc xb "xb1~open~ext:x13"; echo 'no frontmatter' > "$MV/xg.md"   # xb's hold will not read (below), nor xg's note
 python3 - "$P" "$MV" > "$T/m2.table" 2> "$T/err" <<'PY'
 import importlib.util, sys

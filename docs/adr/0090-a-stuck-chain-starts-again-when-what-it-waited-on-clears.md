@@ -205,7 +205,9 @@ and git's merge at land is the backstop.
 `ASIDE_HOLD_PROBE`) reads every chain by the old rule, from `hold_of`'s `byCell` reading, as its own begin does, so
 `waiting` never lists a chain its begin would refuse. So no live chain was freed the day this landed: the four held on
 15 Dec are stamped from before it. The way out by hand is `/thread:repair [[website-re-design-rollout-2026-11-18]]`,
-deferring its row: a deferred row is outside the count on every engine.
+deferring its row: a deferred row is outside the count on every engine. *Amended 2026-12-24 (p72-13):* a chain no Leg
+can begin by itself is moved to the current engine by the Stops pass, and is then read by this section's rule
+(§ p72-13).
 
 **Left on purpose.** X6 (a row held behind a set-aside row keeps its cell). `holder_tokens`: an unowned row in progress
 still feeds `holding`, so rule (O)'s holder half and the rank still count its cell. `peer_stand` and
@@ -616,7 +618,8 @@ reads `owner: system` with a `route` on its `stops[]` entry while that route is 
 The stop's `why` is unchanged by its route (it says what the stop waits for if no route clears it), so a `his` mark
 never leaves a stale sentence. `ROUTES = ("sign-in", "precedent", "read-only", "felt")` (`unfinished-rollout.py`) and
 `STOPS_ROUTE_ACTS` (`reconcile-rollout.py`): `sign-in` takes `handed-back` and `taken-back`, `precedent` and `read-only`
-take `signed`, `felt` takes `checked`. The eight sanctioned commands stay eight: `hand-back` is already one. A task
+take `signed`, `felt` takes `checked`. The eight sanctioned commands stay eight: `hand-back` is already one.
+*Amended 2026-12-24 (p72-13):* they are nine, `engine-snapshot.py move-held` the ninth (§ p72-13 d4). A task
 with gates of two routes, or one routed gate and one other, is not routed.
 
 **d2. Route `sign-in`, state A.** A row is routed when all five hold: it is set aside on a serial chain; its chain is
@@ -723,7 +726,8 @@ left-out row is checked by schedule's own S3.7 through the steer.
    8, not to 4. The follow-up "a Felt check an agent can make only in a browser or with a key waits on an agent task,
    never on him" removes it.
 3. No engine move: a legacy-snapshot chain whose sign-in route fails stays held on him. The follow-up "a held chain
-   moves to the current engine" builds the move.
+   moves to the current engine" builds the move. *Amended 2026-12-24 (p72-13):* built: the pass moves such a chain
+   before it tries a route (§ p72-13).
 4. The pass never writes a `## Launch`: a sign-in row whose Launch does not declare its server is his at once, its
    detail naming the line to add.
 5. The claimed-act check reads one account and rides a serial chain's row only; the Stage's Logins are read only by
@@ -946,6 +950,7 @@ verify.
    note's, else `no project`). The Stage reads only `due`.
 3. S6's runs are not recorded in Cleared for you here: stops.md names them as the one write it does not record, and
    [[thread-skill-followup-cleared-for-you-lists-the-stops-pass-schedule-runs]] adds the `scheduled` act.
+   *Amended 2026-12-24 (p72-13):* the pass's engine moves are a second such write (§ p72-13, its Decided for you 2).
 4. No `--ask-gates`, as under the chain.
 5. `due`, and S1's `due`-0 end of the pass, are unchanged: a pass that wrote nothing has nothing for S6 (d6).
 6. S3's live-chain WARN does not stop the run: it writes the second chain and returns the WARN, since waiting would
@@ -1106,3 +1111,57 @@ withholds the stamp.
    follow-up writes the askKey into the line and drops its tail.
 5. The lines go as CLI arguments, the felt-check precedent.
 6. A `gone` line is reported and never put, since it has no card.
+
+## p72-13: a held chain moves to the current engine
+
+Date: 2026-12-24. Task: [[thread-skill-p72-13-a-held-chain-moves-to-the-current-engine]].
+
+A serial chain keeps its engine snapshot until one of its Legs closes `stopped:` (ADR 0043), and three readers read a
+stamped chain by the rule its own engine holds (d3). A chain no Leg can begin by itself never reaches that close, so it
+stayed on its old engine for good and what p71-1 and p71-2 changed never reached it. On 24 Dec there were two:
+`giflab-rollout-2026-11-10`, stuck, and `quote-videos-rollout-2026-12-04`, run by hand.
+
+**Decision.** The Stops pass moves such a chain to the current engine while it is held: one new verb,
+`engine-snapshot.py move-held --rollout <note>`, run from the live root at stops.md S1a.
+
+**d1. The rule.** `held_move` (unfinished-rollout.py) is its one copy. The first row that fits:
+
+| # | The chain | Moves |
+|---|---|---|
+| 1 | not serial; done, dropped or superseded; no `engine_snapshot:`, or an `engine_sha:` that names no commit | no |
+| 2 | a Leg session stands: an open Leg (its lease lapsed or not), a restart, a closing Leg, a started hand-over | no |
+| 3 | an Engine catch-up's line is open: its next Leg begin moves it | no |
+| 4 | reads `paused`, `halted` or `incomplete`, or every row has left it | no |
+| 5 | every counted row is done and its Complete never ran | yes |
+| 6 | idle to a `scheduled:` date, `stopped` (its next begin moves it) or `stalled` (repair restarts it) | no |
+| 7 | the Waiting list leaves it off | yes |
+| 8 | listed, and another rollout holds what its next Leg writes | yes |
+| 9 | listed and free | no |
+
+A read that fails (the note, the chain, the Waiting list, a hold) is no answer: the verb refuses, and `stops` WARNs.
+Rows 2 to 6 read the chain's parts, never its state alone, since `restarting` or `awaiting-successor` can hide one.
+Row 7 is what makes the move safe as well as needed: a chain off the Waiting list is one nothing starts, so nothing
+races the move, and a Leg begun by hand meets the lock (d2).
+
+**d2. The move.** `move-held` reads the rule, runs the ordinary `cut` (the Green tip's), and runs the new snapshot's own
+`adopt --held`, which takes the chain's Leg lock, reads the rule again and moves forward only. It writes the two stamps,
+the MIGRATIONS and one `## Notes` line, `engine snapshot moved while held: <old12> → <new12> (ADR 0090 § p72-13)`.
+Between Legs a chain's note is its whole state, so no runId or handle is lost. A refusal writes nothing.
+
+**d3. Which chains.** The ones a legacy reader still reads by its old rule: `ENGINE_READERS` names each probe and its
+task (`--surface-wait` P41-3, `def leads_back(` p71-1, `byCell` p71-2), and `old_engine` asks each in turn. The pass
+leaves a chain past all three where it is, whatever its age: a move is made to be read by today's rule, never to be new.
+
+**d4. The list and the pass.** `stops` prints `engines[]`, {rollout, project, engine, old, why}, and counts each row in
+`due`, so the Stage's daily start runs a pass for one. S1a runs the verb once per row, before S2, prints one line each
+and reads `stops` again. A refused row stays listed and due for the next pass. The sanctioned commands are nine.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. "Held" is wide: any chain no Leg can begin by itself (rows 5, 7 and 8), one run by hand and one whose Complete never
+   ran included, never only a chain behind another. Each of them waits on its old engine's rule in the same way.
+2. A move is not recorded in Cleared for you: it clears no stop and has no undo. Its `## Notes` line, the pass's printed
+   line and S7's count are its record, so stops.md and CONTEXT.md name two writes that ledger does not hold.
+3. A move writes no `catch-up` line in the Run record: the Time-lost ledger counts those as Engine catch-ups.
+4. A second `move-held` on a chain its move freed exits 5, never 0: the rule is read first, and a free chain is no
+   held one.

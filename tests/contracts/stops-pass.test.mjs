@@ -1,7 +1,7 @@
 // The Stops pass clears what is not his (thread-skill-p71-4, ADR 0090 § p71-4): its rules live in one file,
 // skills/repair/stops.md, its writers in reconcile-rollout.py and leg.py, and nothing here may drift apart.
-//   s1  every runnable command stops.md names is one of its eight: unfinished-rollout.py `stops`, engine-snapshot.py
-//       `resolve`, reconcile-rollout.py's `stops-record`, `sign-ruling`, `defer`, `record-answer` and `hand-back`, and
+//   s1  every runnable command stops.md names is one of its nine: unfinished-rollout.py `stops`, engine-snapshot.py
+//       `resolve` and `move-held` (p72-13), reconcile-rollout.py's `stops-record`, `sign-ruling`, `defer`, `record-answer` and `hand-back`, and
 //       leg.py `wait-on`; no other script, and no other verb of theirs in a code span;
 //   s2  stops.md names none of the ways to reach him or to undo: PushNotification, ntfy, message_companion,
 //       AskUserQuestion, show_board, create_thread, relay_session, hands_steps, --unsign, --withdraw, --overturn;
@@ -31,14 +31,17 @@
 //       the vault grammar's Writers and ADR 0076's dated line name it;
 //   s19 (p72-4) stops.md's S6 sits between S5 and S7 and holds its rules (only what this pass wrote, never retried,
 //       the `open` filter, no `no project` run, one run per project and place, one at a time, the pass's own model,
-//       the serial drop); the opening paragraph and S0 Scope name S6's runs as the one write Cleared for you does not
-//       record; rule 1 takes a task once, past which only his words take it; ADR 0090 holds § p72-4 and a dated
+//       the serial drop); the opening paragraph, S0 Scope and S6 name S6's runs and S1a's moves (p72-13) as the two
+//       writes Cleared for you does not record; rule 1 takes a task once, past which only his words take it; ADR 0090 holds § p72-4 and a dated
 //       amendment, and CLAUDE.md's window list names `rerouted`.
 //   s20 (p72-5) a parallel cell takes rules 1, 2 and 4: stops.md's rules 1 and 4 name `defer --closure`, rule 2 names
 //       a parallel rollout's set-aside and sends its only-waiting refusal straight to rule 5, the by-source table's
 //       parallel rows hold those cells; ADR 0090 holds § p72-5 and its dated amendments; unfinished-rollout.py's
 //       PARALLEL_DEFER_PROBE is the text of its own parallel_extras def (T18 of tests/stops-pass.test.sh runs the
 //       probe's refusal).
+//   s21 (p72-13) S1a sits between S1 and S2, in the order line too, and moves each `engines[]` row by `move-held`: one
+//       at a time, a refusal printed and left for the next pass, a call its tool cut off read by `stops`; S1 names
+//       `engines[]` and its share of `due`, S0's command 9 the verb, and S7's last line counts the moves and refusals.
 // No s4 or s6: the fence classes sign-ruling refuses and the Decided-for-you refusals are run, one refusal per class,
 // by tests/stops-pass.test.sh's T2. One pure check(files) returns the sorted failed rules: the real tree gives [], and each control mutates one string in
 // memory and must fail exactly its rule. Reads files only.
@@ -62,10 +65,11 @@ const PATHS = {
   adr0076: 'docs/adr/0076-ready-chains-wait-on-one-waiting-list.md',
   claude: 'CLAUDE.md',
 }
-const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's15', 's16', 's17', 's18', 's19', 's2', 's20', 's3', 's5', 's7',
-  's8', 's9']
+const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's15', 's16', 's17', 's18', 's19', 's2', 's20', 's21', 's3', 's5',
+  's7', 's8', 's9']
 
-const ALLOWED = new Set(['unfinished-rollout.py stops', 'engine-snapshot.py resolve', 'reconcile-rollout.py stops-record',
+const ALLOWED = new Set(['unfinished-rollout.py stops', 'engine-snapshot.py resolve', 'engine-snapshot.py move-held',
+  'reconcile-rollout.py stops-record',
   'reconcile-rollout.py sign-ruling', 'reconcile-rollout.py defer', 'reconcile-rollout.py record-answer',
   'reconcile-rollout.py hand-back', 'leg.py wait-on'])
 const FORBIDDEN = ['PushNotification', 'ntfy', 'message_companion', 'AskUserQuestion', 'show_board', 'create_thread',
@@ -275,7 +279,7 @@ function check(F) {
     ['`reconcile-rollout.py stamp-start --stops`'])
   has('s18', paraOf(F.adr0076, '*(Amended by ADR 0090, 2026-12-20, p72-4:'), ['`reconcile-rollout.py stamp-start --stops`'])
 
-  // s19 (p72-4): stops.md's S6, its one-write sentences, rule 1's once, ADR 0090 § p72-4 and CLAUDE.md's window list
+  // s19 (p72-4): stops.md's S6, its two-writes sentences, rule 1's once, ADR 0090 § p72-4 and CLAUDE.md's window list
   const heads = ['## S5. ', '## S6. Schedule what waits for schedule\n', '## S7. The last line\n'].map((h) => stops.indexOf(`\n${h}`))
   if (heads.some((x) => x < 0) || heads.some((x, k) => k > 0 && x <= heads[k - 1])) out.add('s19')
   has('s19', span(stops, /^## S6\. Schedule what waits for schedule$/, /^## /), ['`owed[]`', '`unbuilt[]`', '`project`',
@@ -283,9 +287,9 @@ function check(F) {
     'one run per project and place', 'one at a time', 'S6 takes only a wait whose `why` reads `open`',
     'An item whose `project` reads `no project` gets no run', "Each fork runs on the pass's own model",
     'S6 takes only what this pass wrote', 'An older item is never retried',
-    'so most rerouted chain members are dropped before S5', "S6's runs are the one write Cleared for you does not record."])
-  has('s19', paraOf(stops, 'Repair\'s mode that clears the stops'), ["S6's schedule runs are the one write it does not record there"])
-  has('s19', span(stops, /^- \*\*Scope\.\*\*/, /^- \*\*/), ["nothing else of the pass's reaches a note but S6's runs, the one write Cleared for you does not record"])
+    'so most rerouted chain members are dropped before S5', "S6's runs and S1a's moves are the two writes Cleared for you does not record."])
+  has('s19', paraOf(stops, 'Repair\'s mode that clears the stops'), ["S6's schedule runs and S1a's engine moves are the two writes it does not record there"])
+  has('s19', span(stops, /^- \*\*Scope\.\*\*/, /^- \*\*/), ["nothing else of the pass's reaches a note but S6's runs and S1a's moves, the two writes Cleared for you does not record"])
   const r1 = flat.includes('1. **Its work cannot run') ? flat.slice(flat.indexOf('1. **Its work cannot run'), flat.indexOf('2. **It waits on other work.**')) : null
   has('s19', r1, ['Rule 1 takes a task once (p72-4)', 'his words, never the reading, take it once more'])
   if (!(F.adr0090 ?? '').includes('\n## p72-4: schedule runs under the Stops pass\n')) out.add('s19')
@@ -317,6 +321,22 @@ function check(F) {
   if (!/^PARALLEL_DEFER_PROBE = "def parallel_extras\("/m.test(F.ur ?? '') || !/^def parallel_extras\(/m.test(F.ur ?? '')) {
     out.add('s20')
   }
+
+  // s21 (p72-13): the held move's step, its list, its command and its count
+  const at21 = ['## S1. Read the list\n', '## S1a. Move an old engine\n', '## S2. Close what a cut left open\n'].map((h) => stops.indexOf(`\n${h}`))
+  if (at21.some((x) => x < 0) || at21.some((x, k) => k > 0 && x <= at21[k - 1])) out.add('s21')
+  has('s21', paraOf(stops, '**The order.**'), ['S0 → S1 → S1a → S2 →'])
+  has('s21', span(stops, /^- \*\*The nine commands\.\*\*/, /^- \*\*The model\.\*\*/), [
+    '9. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py move-held --rollout <note>` (S1a).',
+    'Commands 1 to 5 and 9 run from this plugin root'])
+  has('s21', span(stops, /^## S1\. Read the list$/, /^## /), ['`engines[]` (p72-13: each serial chain still read by an older engine\'s rule',
+    'It counts every `engines[]` row too, so a pass runs to move it.'])
+  has('s21', span(stops, /^## S1a\. Move an old engine$/, /^## /), ['For each `engines[]` row, one at a time:',
+    '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py move-held --rollout <its rollout note>`',
+    '`timeout: 600000`', 'The row is left for the next pass: never marked his, never tried twice in one pass',
+    'A chain gone from `engines[]` moved; one still in it is counted refused.', 'Then run `stops` again: S2 to S5 read that list.'])
+  has('s21', span(stops, /^## S7\. The last line$/, /^## /), ['<l> left; <e> engines: <m> moved, <r> refused; <s> schedule runs:',
+    'one that printed `changed: false` included'])
 
   return [...out].sort()
 }
@@ -392,7 +412,9 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s18', "S3's live-chain WARN", swapIn('schedule', USP, "S3's `is this project's live chain` WARN: the run goes on", "S3's `is this project's live chain` WARN: the run stops")],
     ['s18', 'the serial drop', swapIn('schedule', USP, 'so most rerouted chain members leave here', 'so each member is placed')],
     ['s19', 'S5 and S6 exchanged', exchange('stops', '## S5. Held, refused, overturned', '## S6. Schedule what waits for schedule')],
-    ['s19', 'the one-write sentence', swap('stops', "S6's schedule runs are the one", "S6's schedule runs are not the one")],
+    ['s19', 'the opening two-writes sentence', swap('stops', 'are the two writes it does not record there', 'are two writes it records there')],
+    ['s19', "Scope's one write", swap('stops', "but S6's runs and\n  S1a's moves, the two writes", "but S6's runs, the one write")],
+    ['s19', "S6's one write", swapIn('stops', S6, "S6's runs and S1a's moves are the two\n  writes", "S6's runs are the one write")],
     ['s19', 'rule 1 any number of times', swapIn('stops', '1. **Its work cannot run', 'Rule 1 takes a task once', 'Rule 1 takes a task again')],
     ['s19', 'the reading takes it again', swapIn('stops', '1. **Its work cannot run', 'never the reading, take it once more', 'and the reading, take it once more')],
     ['s19', 'every wait', swapIn('stops', S6, 'S6 takes only a wait whose `why` reads `open`', 'S6 takes every wait')],
@@ -405,6 +427,13 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s20', 'the parallel gate row', swap('stops', '| a parallel `gate` | — | — | `sign-ruling` | `--begin`, `defer --closure`, `--finish` (parks), no dependants |', '| a parallel `gate` | — | — | `sign-ruling` | — |')],
     ['s20', 'an amendment dropped', swap('adr0090', '*Amended 2026-12-20 (p72-5):* they are', 'They are')],
     ['s20', 'the probe off its def', swap('ur', 'PARALLEL_DEFER_PROBE = "def parallel_extras("', 'PARALLEL_DEFER_PROBE = "def parallel_extra("')],
+    ['s21', 'S1a after S2', exchange('stops', '## S1a. Move an old engine\n', '## S2. Close what a cut left open\n')],
+    ['s21', 'the order line', swap('stops', 'S1 → S1a → S2', 'S1 → S2')],
+    ['s21', 'command 9 from the old root', swap('stops', 'Commands 1 to 5 and 9 run from this', 'Commands 1 to 5 run from this')],
+    ['s21', "S1's list", swap('stops', '`engines[]` (p72-13: each serial chain', '`engines[]` (each chain')],
+    ['s21', "S1's due", swap('stops', 'It counts every `engines[]` row too', 'It counts no `engines[]` row')],
+    ['s21', 'a refused move marked his', swap('stops', 'never marked his, never tried twice in', 'marked his, never tried twice in')],
+    ['s21', "S7's moves uncounted", swap('stops', '; <e> engines:\n<m> moved, <r> refused', '')],
   ]
   for (const [rule, why, files] of controls) only(files, [rule], `${rule}: ${why}`)
   assert.deepEqual([...new Set(controls.map(([r]) => r))].sort(), RULES, 'every rule has a control')

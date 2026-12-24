@@ -131,7 +131,8 @@ stamps the note. A cut exit 4 (no git Primary) stamps nothing.
 
 ## The Reinstate's move
 
-A rollout moves onto a newer snapshot only at its Reinstate, when `resolve` prints `move.due: true`:
+A rollout moves onto a newer snapshot only at its Reinstate, when `resolve` prints `move.due: true` (but for the two
+moves below, § The Engine catch-up's move and § The held move):
 
 - **parallel:** a hard pause (`paused:` with no `paused_for:`, or with `paused_for: quiet`, a Stage quiet's drained
   pause, p69-4; no `superseded_by:`, status neither done nor dropped), then `/thread:execute`;
@@ -147,10 +148,10 @@ never moves: `paused_for: sign-off` (ADR 0034) is the engine's own pause, not La
 and its reinstate keeps the signed-gate handles and their cache replay. To move a rollout that awaits sign-off, sign
 or defer its gates and reinstate it; the next hard pause, then `/thread:execute`, is its move point. On a move or a
 first stamp (adopt's `changed: true`), the lead drops its runIds and signed-gate handles from the old snapshot's calls
-(a first stamp's are the Primary checkout's): they restart fresh. Nothing else moves a rollout: no launch, heartbeat,
-cold resume, Stage re-send or repair hand-off, and never the lead's own judgement, since a move drops the old
-snapshot's runIds and signed-gate handles (above); the Leg a launch or hand-off starts
-resolves at its own § 1 entry, so the stamp is that Leg's.
+(a first stamp's are the Primary checkout's): they restart fresh. Nothing else moves a rollout but the
+two moves below: no launch, heartbeat, cold resume, Stage re-send or repair hand-off, and never the lead's own
+judgement, since a move drops the old snapshot's runIds and signed-gate handles (above); the Leg a launch or hand-off
+starts resolves at its own § 1 entry, so the stamp is that Leg's.
 
 ## The Engine catch-up's move
 
@@ -179,6 +180,33 @@ catch-up: § Pausing's `--abort` first (which removes the stamps even once adopt
 Reinstate's `clear-pause` does. A `paused_for: catch-up` with neither stamp (his soft-pause cancel, say) is no catch-up:
 the verb closes its line and removes it. Every move, a Reinstate's included, restamps a parallel note's `verifier:`
 from the Project root's CLAUDE.md.
+
+## The held move
+
+The one move no Leg and no lead makes (p72-13, ADR 0090 § p72-13). A serial chain moves at a Leg begin, so one no Leg
+can begin by itself (held behind another chain, stuck, run by hand, or all done with its Complete never run) never
+reaches its move, and every reader keyed by its stamp keeps reading it by its old engine's rule. The Stops pass moves
+such a chain while it is held (`skills/repair/stops.md` S1a), by one command from the live root:
+
+`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py move-held --rollout <note>`
+
+- **The rule** is `held_move` in unfinished-rollout.py, its one copy, whose docstring lists it: a stamped serial chain,
+  no Leg session standing, no open Engine catch-up line, not paused, halted, stopped, stalled or idle, that is all done
+  with its Complete never run, or off the Waiting list, or on it and held by another rollout. A chain that is listed
+  and free moves nothing: its next Leg begins by itself.
+- **Read twice.** `move-held` reads the rule before it fetches or cuts anything, then runs the ordinary `cut`, then the
+  new snapshot's own `adopt --held`, which reads it again under the chain's Leg lock, the one `leg.py begin` takes: a
+  Leg that began meanwhile refuses the move, and one that begins next resolves the new root at its own § 1.
+- **Forward only.** A cut that lands at the chain's own sha prints `changed: false`; one that is not past it is exit 5.
+  Each writes nothing. A Green tip from before p72-13 does not know `--held`: exit 2, nothing written.
+- **What it writes.** `adopt`'s two stamps and `MIGRATIONS`, and one `## Notes` line, `engine snapshot moved while held:
+  <old12> → <new12> (ADR 0090 § p72-13)`: no Catch-up log line and no Run record line. It drops no handle: no Leg
+  session stands, and between Legs a chain's note is its whole state.
+- **Which chains.** `unfinished-rollout.py stops` lists them as `engines[]` and counts them in `due`: those whose
+  snapshot lacks one of `ENGINE_READERS`' probes (P41-3, p71-1, p71-2). The pass leaves a chain past them where it is.
+
+`engine-snapshot.py` is unguarded, so the verb runs from the live root on a chain of any engine. `move.due` never reads
+this rule, and execute, a Leg and a repair hand-off never run the verb.
 
 ## Retirement
 
