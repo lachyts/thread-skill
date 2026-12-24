@@ -1,7 +1,7 @@
 # 0078 — A fix is done when the stuck work moves, and nothing it needs rests on one session
 
 Date: 2026-11-09
-Status: proposed; d6 built by p45-6; d2 amended 2026-11-29 by p47-20 and 2026-12-17 by p70-3, Decided 14 added 2026-12-11 by p47-21, Decided 15 added 2026-12-11 by p65-3, and Decided 16 added 2026-12-21 by p74-4. Grilled with Lachy on 2026-11-09 (`/grill-with-docs`, thread-skill session), after an audit of why
+Status: proposed; d6 built by p45-6; d2 amended 2026-11-29 by p47-20 and 2026-12-17 by p70-3, Decided 14 added 2026-12-11 by p47-21, Decided 15 added 2026-12-11 by p65-3, Decided 16 added 2026-12-21 by p74-4, and Decided 17 added 2026-12-24 by p74-5. Grilled with Lachy on 2026-11-09 (`/grill-with-docs`, thread-skill session), after an audit of why
 the Waiting list work (ADR 0076) and its fixes did not turn out as he expected. Sharpens the **Landing** ADR 0028 promises
 ("agents own it end to end"), amends ADR 0066 (a diverged Primary checkout is repaired, not only recorded) and ADR 0067
 d7 (a second schedule for a running rollout joins its queue).
@@ -148,9 +148,9 @@ a Leg session whose Leg has closed, never opened, or lost its chain copy is arch
 10. A red is real only when the next pass would read it the same way. A failed or cut read, a missing roll-up reader,
     or a re-run in flight files nothing. (technical)
 11. The day stop stays for what no fix task covers: a read failing for a day; a roll-up red while the bundle lacks
-    lead-integrate.py; a conflict the resolver leaves; no push permission, or a register hold, at any write; a
-    mergeability GitHub never settles on a green head; a draft close-out; no declaring project; a fix task whose
-    frontmatter the carrier cannot read; a held landing, whose one close follow-up task carries it (ADR 0070 d5).
+    lead-integrate.py; an own branch's conflict the resolver leaves (a close-out's gets a fix task: 17); no push
+    permission, or a register hold, at any write; a mergeability GitHub never settles on a green head; a draft
+    close-out; no declaring project; a fix task whose frontmatter the carrier cannot read; a held landing, whose one close follow-up task carries it (ADR 0070 d5).
     (technical; the held landing per ADR 0070's one unsolicited task per landing)
 12. The carrier's fix task carries no `clears:`, so it is done at Live (vault-grammar § Proven) whether or not its
     landing moved. The carrier is the check: once the task closes, it brings the landing current once; a landing that
@@ -199,3 +199,9 @@ a Leg session whose Leg has closed, never opened, or lost its chain copy is arch
     was handed to a fresh lead that had entered and was held by the Trickle before its first start; § 0 printed
     `refuse` with a `--regenerate` remedy, which would have superseded a note a live lead held, and the session ran
     `reconcile-rollout.py join` by hand instead: #598 to #602, and #604)
+17. A close-out conflict is resolved to one side whole when that side already holds everything the other changed, a line
+    whose link was repointed to a task an orient phased counting as held. The rename is told from the two names, never
+    from the vault, so one that also reworded the name is not recognised. A close-out conflict the resolver still leaves
+    files the landing's fix task (8), once per head and base tip, and covers the landing as a red does (9). The
+    carrier's docstring holds the rules. (technical, 2026-12-24, p74-5: close-out #641 only repointed four links in lines
+    master also held, stood three days in conflict with nothing filed, and kept 18 merged tasks from going live)

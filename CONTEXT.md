@@ -371,16 +371,16 @@ through time, from attention to merged PRs. Terms only — no implementation.
 - **Landing carrier** — the background pass that carries every open landing PR
   to its merge with no one touching it (ADR 0078 d2): every `landing` PR, and
   every PR on a land.sh-named `close/` branch. It brings them current, resolves
-  THREAD.md and handoff conflicts where both sides only add, re-runs CI that
-  GitHub stopped when nothing failed for real, merges a close-out whose repo
+  THREAD.md and handoff conflicts where both sides only add or one side already
+  holds the other's change, re-runs CI that GitHub stopped when nothing failed for real, merges a close-out whose repo
   will not queue auto-merge, and closes one a later close-out carries. An own
   branch's `queued: needs merge` leaves a `Landing queued` marker the carrier
   merges at the queued head once green and clean. A PR unmoved for a day is
   listed as stuck (`land-carrier.py stuck`), which the Stage's quiet line,
   /thread:status's Landings line and open's briefing of a thread in that repo
-  read. A real CI failure, or an own branch unqueued for a day and not held,
-  gets one undated fix task in the landing's project instead, and the stuck
-  list leaves out a landing while its open fix task still covers it. It runs from the **Primary refresh**'s job every 15 minutes. _Avoid_:
+  read. A real CI failure, a close-out conflict it cannot resolve, or an own
+  branch unqueued for a day and not held, gets one undated fix task in the
+  landing's project instead, and the stuck list leaves out a landing while its open fix task still covers it. It runs from the **Primary refresh**'s job every 15 minutes. _Avoid_:
   daily lander, nightly lander.
 - **Landing round** — one code round of an own-branch landing's review loop
   at close (ADR 0065 d2): a `/fresh-review code` round over the whole branch,

@@ -6,7 +6,7 @@
 # logs argv with the three prompt vars and copies the state file at each push ($GIT_SNAP). Every pass runs at a clock
 # 20 minutes on from the last, so each is due.
 #   C0 quiet passes and the rate limit · C1 C1b C1c update-branch, one per repo per pass · C2 an unsettled mergeability
-#   C3 C3b C3d C4 C4d the resolver · C5 C5b C5c C5d C5e C5f the rerun rule · C6 C6g C6h C6i merges and the binding
+#   C3 C3b C3d C3e C4 C4d the resolver · C5 C5b C5c C5d C5e C5f the rerun rule · C6 C6g C6h C6i merges and the binding
 #   C7 C7n supersession and tombstones · C8 the clock · C9 C10 no write · C11 the deadline and a TERM
 #   C12 discovery and scope · C13 a refused auto-merge falls through · C14 the prompt vars · C15 stuck and --slug
 #   C16 marker · C17 --dry-run · C18 skipped PRs
@@ -14,6 +14,7 @@
 #   C20 C20b C20c C21 C22 a close-out's real red against its base, the hold, (d), the drop
 #   C23 a close-out no check ever reports on, in a repo whose base has checks
 #   C24 an own branch where merge commits are refused
+#   C25 a close-out conflict the resolver leaves: its fix task
 # The cases are grouped into shard_<n>() functions, each self-contained; run bare, this script starts one child per shard
 # (`--shard <n>`), all at once, each with its own temp dir, then prints their output in shard order. Hermetic: HOME,
 # XDG_STATE_HOME, TMPDIR, the global git config and the landing register are temp; the caller's GIT_DIR & co. are unset,
@@ -350,6 +351,59 @@ while IFS='|' read -r o t hf want; do
   k=$((k + 1)); ok "$(printf '%s\n' "$got" | sed -n "${k}p")" "$want" "C3d: ours [$o] theirs [$t] head first $hf"
 done <<< "$rows"
 
+echo "== C3e. a side that already holds every line the other added is taken whole, its links repointed to a renamed task (#641)"
+reset; repo r3e; B=$(cb r3e)
+fm() { printf -- '---\nlast_touched: %s\n---\n# T\n\n' "$1"; }   # then the sections, by the caller
+co master; { fm 2026-11-01; printf '%s\n' '**orient** filed [[x-followup-a-b]].' '' '1. [[r1]] runs.' '' '## Log' '' '- base entry'; } > "$W/THREAD.md"; ci "the merge base"
+co "$B"; { fm 2026-11-04; printf '%s\n' '**r2 done**' '' '**r1 done**' '' '**orient** filed [[x-p7-4-a-b]].' '' '1. [[r1]] is done.' '' '## Log' '' '- r2 closed' '- r1 closed' '- base entry'; } > "$W/THREAD.md"; ci head; H=$C
+co master; { fm 2026-11-01; printf '%s\n' '**r1 done**' '' '**orient** filed [[x-followup-a-b]].' '' '1. [[r1]] is done.' '' '## Log' '' '- r1 closed' '- base entry'; } > "$W/THREAD.md"; ci master
+pr r3e "$B" "$AM"
+carrier GH_CHECKS=pass
+P=$(srvsha r3e "$B")
+has "$out" "o/r3e#$N: resolved THREAD.md and pushed ${P:0:12}" "C3e: resolved and pushed"
+ok "$(git --git-dir "$SRV/o/r3e.git" rev-parse "$P:THREAD.md")" "$(git -C "$W" rev-parse "$H:THREAD.md")" "C3e: … to the head's own THREAD.md"
+# _side_whole's rows: <base>|<head>|<origin>|<want>, lines split on ',', `d<N>` THREAD.md's last_touched on day N; want is
+# the side taken (`-` none: left to the hunk rules), a `d<N>` after it the date it then carries
+rows='a|n,b,a|b,a|head
+a|b,a|n,b,a|origin
+a|n,b,a|c,a|-
+a,z|n,a,z|a|-
+a,z|n,a|a|head
+a,[[x-followup-t]]|n,a,[[x-p1-2-t]]|a|-
+a|n,[[x-p1-2-t]],a|[[x-followup-t]],a|head
+a|n,[[x-p1-2-t|s]],a|[[x-t|s]],a|head
+a|n,[[x-p1-2-t|s]],a|[[x-t|q]],a|-
+a|n,[[x-followup-t]],a|[[x-p1-2-t]],a|-
+a|n,[[x-p1-2-t]],a|[[x-p3-4-t]],a|-
+a|n,[[x-p1-2-u]],a|[[x-followup-t]],a|-
+a,b|n,c,b,a|c,b,a|head
+a,b|n,a,b|b,a|-
+d1,a|d2,n,b,a|d3,b,a|head d3
+d1,a|e,n,b,a|d3,b,a|-'
+got=$(python3 -B - "$CARRIER" "$rows" <<'PY'
+import importlib.util, re, sys
+spec = importlib.util.spec_from_file_location("lc", sys.argv[1]); lc = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(lc)
+day = re.compile(r"^d(\d)$")
+def text(s):
+    ls = s.split(",")
+    head = ["---", "last_touched: 2026-11-0" + ls.pop(0)[1], "---"] if day.match(ls[0]) else []
+    return "\n".join(head + ls) + "\n"
+for row in sys.argv[2].splitlines():
+    b, o, t, _ = re.split(r"\|(?![a-z]\]\])", row)
+    b, o, t = map(text, (b, o, t))
+    got = lc._side_whole(b, o, t, "THREAD.md", lambda: True)
+    undated = lambda s: s and re.sub("last_touched: .*", "", s)
+    name = "-" if got is None else "head" if undated(got) == undated(o) else "origin" if undated(got) == undated(t) else "?"
+    d = re.search(r"last_touched: 2026-11-0(\d)", got or "")
+    print(name + (" d" + d.group(1) if d else ""))
+PY
+)
+k=0
+while IFS= read -r row; do
+  k=$((k + 1)); ok "$(printf '%s\n' "$got" | sed -n "${k}p")" "${row##*|}" "C3e: $row"
+done <<< "$rows"
+
 echo "== C4. ineligible conflicts: no push, and the outcome says why"
 reset
 repo r4a; B=$(cb r4a); sub "$B" THREAD.md "- base entry" "- base entry (head)"; sub master THREAD.md "- base entry" "- base entry (base)"; pr r4a "$B" "$AM"; N4a=$N
@@ -359,10 +413,10 @@ repo r4e; B=$(cb r4e); sub "$B" THREAD.md "last_touched: 2026-11-01" "last_touch
 pr r4e "$B" "$AM"; N4e=$N
 carrier PATH="$tmp/gitw:$PATH" GH_CHECKS=pass
 ok "$(gitlog | grep -c ' push ')" 0 "C4: nothing pushed"
-ok "$(ef "o/r4a#$N4a" outcome)" "not resolved: a conflict hunk in THREAD.md rewrites lines" "C4 (a): a rewrite hunk"
-ok "$(ef "o/r4b#$N4b" outcome)" "not resolved: src/c.txt conflicts, and it is no close-out path" "C4 (b): a code path conflicts"
-ok "$(ef "o/r4c#$N4c" outcome)" "not resolved: a CONFLICT (modify/delete) conflict on docs/handoffs/h.md" "C4 (c): modify/delete on a handoff doc"
-ok "$(ef "o/r4e#$N4e" outcome)" "not resolved: a conflict hunk in THREAD.md rewrites lines" "C4 (e): a last_touched that is no date"
+has "$(ef "o/r4a#$N4a" outcome)" "not resolved: a conflict hunk in THREAD.md rewrites lines" "C4 (a): a rewrite hunk"
+has "$(ef "o/r4b#$N4b" outcome)" "not resolved: src/c.txt conflicts, and it is no close-out path" "C4 (b): a code path conflicts"
+has "$(ef "o/r4c#$N4c" outcome)" "not resolved: a CONFLICT (modify/delete) conflict on docs/handoffs/h.md" "C4 (c): modify/delete on a handoff doc"
+has "$(ef "o/r4e#$N4e" outcome)" "not resolved: a conflict hunk in THREAD.md rewrites lines" "C4 (e): a last_touched that is no date"
 
 echo "== C4d. a clean auto-merge of a code path beside a THREAD.md both-add is resolved"
 reset; repo r4d; B=$(cb r4d)
@@ -1095,6 +1149,29 @@ setf "$N" 'state="MERGED"'
 carrier GH_CHECKS=pending -- --vault "$V"
 ok "$(lines "$S" 'the PR merged: nothing left for this landing; dropped: nothing is left for it to fix')|$(lines "$S" '^status: dropped$')|$(keys | tr ' ' '\n' | grep -c "^o/r22#")" \
   "1|1|0" "C22 (ii): merged while its task is open and unscheduled: retired (status: dropped), the entry gone"
+
+echo "== C25. a close-out conflict the resolver leaves files one fix task per head and base tip, dropped at the merge"
+reset; vreset; repo r25; origin r25; proj P25 "$W"; B=$(cb r25); S="landing-fix-o-r25-1"
+sub "$B" THREAD.md "- base entry" "- base entry (head)"; H=$C; sub master THREAD.md "- base entry" "- base entry (base)"; M=$C
+pr r25 "$B" "$AM"
+carrier GH_CHECKS=pending -- --vault "$V"
+has "$(note "$S")" " ${H:0:12} (conflict): filed: not resolved: a conflict hunk in THREAD.md rewrites lines, against master at ${M:0:12}" "C25: one conflict task"
+has "$(note "$S")" "**What to do:** merge \`master\` into \`$B\` by hand" "C25: … its What to do"
+cp "$TK/$S.md" "$tmp/c25.md"; CLK=$((CLK + 1440)); carrier GH_CHECKS=pending -- --vault "$V"
+ok "$(cmp -s "$TK/$S.md" "$tmp/c25.md" && echo same)|$(nfiles landing-fix-)|$out|$(stk --now "$(at $CLK)" | grep -c "o/r25#$N")" "same|1||0" \
+  "C25: a day on: the note byte-identical, no second task, nothing printed, and covered, so not listed"
+put master a.txt moved; M=$C; carrier GH_CHECKS=pending -- --vault "$V"
+ok "$(nfiles landing-fix-)|$(lines "$S" "(conflict): not resolved: .* at ${M:0:12}")|$(lines "$S" 'what to do now:')" "1|1|0" "C25: the base moves, still conflicting: one new line on the same task"
+sub master THREAD.md "- base entry (base)" "- base entry"; carrier GH_CHECKS=pending -- --vault "$V"
+ok "$(lines "$S" 'no longer covers')|$(fx "o/r25#$N" current)" "1|False" "C25: the conflict gone: the task no longer covers it, one line"
+setf "$N" 'state="MERGED"'; carrier GH_CHECKS=pending -- --vault "$V"
+ok "$(lines "$S" '^status: dropped$')" 1 "C25: merged: the task is dropped"
+ok "$(python3 -B - "$CARRIER" <<'PY'
+import importlib.util, sys
+spec = importlib.util.spec_from_file_location("lc", sys.argv[1]); lc = importlib.util.module_from_spec(spec); spec.loader.exec_module(lc)
+print(*(lc._held({"redHeld": "h", "fix": {"open": True, "key": k}}, "h", {"cls": "red"}) for k in ("red:h:build", "conflict:h:t")))
+PY
+)" "True False" "C25: an open conflict task is no hold on a head once read red: the resolver still runs"
 }  # end shard_8
 
 shard_9() {

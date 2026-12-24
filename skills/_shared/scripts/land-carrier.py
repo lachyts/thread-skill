@@ -122,7 +122,8 @@ run, one pass:
         `… the merge is clean: left to update-branch` clean; every `not resolved: …` but a clone failure conflict; a
         clone failure unread; `not pushed: no write (<why>)` nowrite when write_block's refusal is definite, else
         unread; `would resolve …` and `resolved … and pushed …` pushed; `… but the push failed` failed. conflict and
-        nowrite are clearing verdicts.
+        nowrite are clearing verdicts, and so is every verdict but unread when fix.key is a conflict key. A close-out's
+        conflict files the conflict fix task.
      4. red or infra, nothing pending, fewer than 2 reruns for this head: the rerun rule (ADR 0069 and 0073 d4, as
         merge-task.sh applies them). Every non-pass completed check (pass: success, neutral, skipped) must be proven
         re-runnable, or nothing on the head is re-run. Each GitHub Actions run a check run names (app.slug
@@ -167,10 +168,10 @@ run, one pass:
         or to the red fix task at once (own-auto, own-marked: _own_red); an unread one files nothing.
      4b. A close-out's real red (_closeout_red), read against its base, the first rule that applies:
         - Held (_held: entry.redHeld is this head, its checks read neither green nor none, and its fix task is open,
-          unreadable or absent): no GitHub write; the red key is computed again for the fix task (the same key on an
-          open task writes nothing; no task, it is tried again). `<prev>; held for its fix task [[<stem>]]: red while
-          up to date at <head12>, brought current again only once that task closes or its checks read green`, or with
-          `; no fix task (<why>)` after it.
+          unreadable or absent, and no conflict one): no GitHub write; the red key is computed again for the fix task
+          (the same key on an open task writes nothing; no task, it is tried again). `<prev>; held for its fix task
+          [[<stem>]]: red while up to date at <head12>, brought current again only once that task closes or its checks
+          read green`, or with `; no fix task (<why>)` after it.
         - redHeld is this head and its task is closed (a carried fix counts): the same key is (d); a new key files the
           next numbered task, and the hold stays.
         - Brought current for its red: entry.redBrought (the head a red bring-current, here or (d), was asked from;
@@ -254,16 +255,26 @@ message's type is `Auto-merging` or `CONFLICT (contents)` and every conflicted p
 */THREAD.md, a file directly under (*/)docs/handoffs/: land.sh closeout_shaped); any other type (modify/delete,
 add/add, rename, binary) is not. A clean `Auto-merging` of a code path is accepted on purpose: GitHub's update-branch
 makes that very merge, and the required checks run on the pushed merge before anything merges. Each conflicted path's
-stage 1, 2 and 3 blobs go through `git merge-file -p --diff3 --marker-size=32 -L head -L base -L origin`, and each
-hunk: an empty base section (both sides only add) keeps both sides whole, the newer side first (`git log -1
---format=%ct <mb>..<side> -- <path>`; a tie puts base first), unless one side's lines, past its leading and trailing
-blank lines, stand unbroken in the other side: that other side alone is written, the newer one when each stands in the
-other (p70-2, a block both sides add once). A side of blank lines alone stands in none, and the two sides' lines are
-never interleaved, so every block stays as one side wrote it; THREAD.md's front matter, each section one `last_touched:
-YYYY-MM-DD` line, takes the later date; anything else is ineligible (`a conflict hunk in <path> rewrites lines`). Then
-`hash-object -w`, `read-tree` and `update-index --cacheinfo` in a scratch index, `write-tree --missing-ok`,
-`commit-tree -p <head> -p <base>` (`Merge <base.ref> into <head.ref> (landing carrier, ADR 0078 d2)`, the resolved
-paths in its body; the global git identity), `pushed`/`pushedFrom` written, a register check, and `-c
+stage 1, 2 and 3 blobs are first read whole, base, head and origin: a side that already holds the other's whole change
+from the merge base is taken as it stands (p74-5; the newer one when each holds the other), THREAD.md's front-matter
+`last_touched:` taking the later date. Blank lines aside, it holds that change when, by a line diff from the base, every
+line the other side adds is among the lines it adds itself, in the same order; every line the other side removes it
+removes too; and no line it alone adds is a removed one brought back, compared with every link target left out. An added
+line is held when it is the same, or the same but for its `[[link]]` targets (a link's `|alias` and `#heading` count as
+text) where the taken side's target is the other's note renamed. A rename is told from the two names alone, never from
+the vault: orient's reshuffle phases a task as `<project>-pN-M-<rest>`, so that name is the renamed `<project>-<rest>`,
+`<project>-followup-<rest>` or `<rest>`. Never the other way round, and never between two phased names, which do not
+say which is the newer; a rename that also reworded the rest is not recognised. Such a line is not held, and the
+conflict goes on to the hunk rules. With no side taken, the blobs go through `git merge-file -p --diff3 --marker-size=32
+-L head -L base -L origin`, and each hunk: an empty base section (both sides only add) keeps both sides whole, the newer
+side first (`git log -1 --format=%ct <mb>..<side> -- <path>`; a tie puts base first), unless one side's lines, past its
+leading and trailing blank lines, stand unbroken in the other side: that other side alone is written, the newer one when
+each stands in the other (p70-2, a block both sides add once). A side of blank lines alone stands in none, and the two
+sides' lines are never interleaved, so every block stays as one side wrote it; THREAD.md's front matter, each section
+one `last_touched: YYYY-MM-DD` line, takes the later date; anything else is ineligible (`a conflict hunk in <path>
+rewrites lines`). Then `hash-object -w`, `read-tree` and `update-index --cacheinfo` in a scratch index, `write-tree
+--missing-ok`, `commit-tree -p <head> -p <base>` (`Merge <base.ref> into <head.ref> (landing carrier, ADR 0078 d2)`, the
+resolved paths in its body; the global git identity), `pushed`/`pushedFrom` written, a register check, and `-c
 core.hooksPath=/dev/null push origin <commit>:refs/heads/<head.ref>`, never forced.
 
 Supersession (step 6.1): both P and L close-outs by the grammar (an own branch is session work, never closed). base is
@@ -283,10 +294,13 @@ The fix task (ADR 0078 d2 as amended by p47-20: Lachy's ruling of 2026-11-24, "F
 cannot move for a reason a task can carry gets one undated fix task in its project (ADR 0077: no approval), which the
 Backlog orient grades and schedules like any other; every code change stays inside a scheduled, reviewed rollout.
   - Filed: a real red (6.4) on own-auto or own-marked, the red variant at once (_own_red); a close-out's real red, the
-    red or base variant by 6.4b; the review variant, key `review:<head>`, for an own PR own-unqueued a day (6.0). A
-    landing once held and queued again is own-marked, its newest marker a queued one, so no longer held. Never a held
-    landing (it stays on the day stop, its close follow-up task carrying it: ADR 0070 d5), never a draft close-out,
-    never a foreign PR, and never from a read that failed (a failed log read still files, without the excerpt).
+    red or base variant by 6.4b; a close-out's conflict the resolver leaves (6.3, a verdict, never a read that failed),
+    the conflict variant at once (_conflict_fix), key `conflict:<head>:<base tip>`, so once per head and base tip (an
+    own branch's conflict files none and stays on the day stop); the review variant, key `review:<head>`, for an own PR
+    own-unqueued a day (6.0). A landing once held and queued again is own-marked, its newest marker a queued one, so no
+    longer held. Never a held landing (it stays on the day stop, its close follow-up task carrying it: ADR 0070 d5),
+    never a draft close-out, never a foreign PR, and never from a read that failed (a failed log read still files,
+    without the excerpt).
   - Where: `run --vault DIR` (VAULT_DEFAULT, ~/repos/obsidian; primary-refresh's `run --now <stamp>` passes none). With
     no Work/Tasks/ there: `; no fix task (no vault at <dir>)`. The project (_project_for, read only when a task is to be
     filed, cached per pass): the live project notes under Work/Projects/** (Archive/ left out; `tags:` holding
@@ -330,8 +344,9 @@ Backlog orient grades and schedules like any other; every code change stays insi
     line) and `## Carrier log`, its first line `- <stamp> <head12> (<variant>): filed: <reason>`. What to do, one line
     per variant (_fix_line): red on an own branch, fix the failing check on head_ref and queue it again, or fix it on
     base_ref; red on a close-out, its diff is THREAD.md and handoff docs only and it is up to date with a green
-    base_ref, so fix it there or re-run it, then mark the task done; base, make base_ref green; review, finish its
-    landing (/fresh-review, the fixes, `land.sh --queue`; a draft marked ready first) or close the PR.
+    base_ref, so fix it there or re-run it, then mark the task done; base, make base_ref green; conflict, merge
+    base_ref into head_ref by hand, or close the PR when a later close-out holds its lines; review, finish its landing
+    (/fresh-review, the fixes, `land.sh --queue`; a draft marked ready first) or close the PR.
   - The record, entry.fix {task, key, open, marker, current, at}, open true, false or null: a live task with the same
     key writes nothing; a new key on a live task adds one line, `- <stamp> <head12> (<variant>): <reason>`, with `;
     what to do now: <What to do>` when its variant differs from the note's last tagged line (or it has none) and the
@@ -354,9 +369,11 @@ Backlog orient grades and schedules like any other; every code change stays insi
     resolver's conflict or nowrite; a definite no-write at any other write; a draft close-out; a hold (5c's held
     marker); an author change at 5d (which records the verdict and writes nothing itself); 6.4b's green base read when
     fix.key is a base key (`base:`), the base task's stop being gone (a red key the same pass computes still wins, and
-    a red key is never cleared by it). Kept: unread results, pending checks, waiting for the base, a re-run or
-    bring-current just asked for, the resolver's pushed, clean, failed, unread and held, a no-write that is a read
-    failure, a held close-out, an unreadable task, a refused vault write.
+    a red key is never cleared by it); and, when fix.key is a conflict key (`conflict:`), its stop being gone: a settled
+    PR no longer dirty, or any resolver verdict but unread (the conflict key the same pass computes still wins). Kept:
+    unread results, pending checks, waiting for the base, a re-run or bring-current just asked for, the resolver's
+    pushed, clean, failed, unread and held, a no-write that is a read failure, a held close-out, an unreadable task, a
+    refused vault write.
   - The drop rule (_drop): every drop of an entry whose fix task is open (the PR merged, at 5a or 6.6: `the PR merged:
     nothing left for this landing`; closed: `the PR was closed`; out of scope: `the PR is no longer a landing`;
     supersession's close once it succeeds: `closed as superseded: <by>`, the tombstone case then dropping its fix
@@ -402,6 +419,7 @@ one key; an entry key always holds `#` and `_pass` never does. landings.json is 
 WARN and is rewritten valid; an entry with no readable since is dropped with a WARN.
 """
 import argparse
+import difflib
 import hashlib
 import importlib.util
 import json
@@ -475,10 +493,12 @@ FAILING_SHOWN = 3
 STEM_TRIES = 1000
 HELD_WHY = "held (ADR 0028 § 3): left to its session; its close follow-up task carries it"
 UNSTABLE_MARK = "GitHub reads it unstable:"
-TAGGED = re.compile(r"^- \S+ [0-9a-f]{12} \((red|base|review)\):")
+TAGGED = re.compile(r"^- \S+ [0-9a-f]{12} \((red|base|review|conflict)\):")
 FM_KEY = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*):(?:[ \t]+(.*))?$")
 FM_ITEM = re.compile(r"^[ \t]*-(?:[ \t]+(.*))?$")
 LINK = re.compile(r"\[\[(.*)\]\]", re.S)
+LINK_TO = re.compile(r"\[\[([^\[\]|#\\]+)")   # a wikilink's target, its alias and heading left out
+PHASED = re.compile(r"(.+?)-p[0-9]+-[0-9]+-(.+)")   # a phased task's name: <project>-pN-M-<rest>
 LOG_TS = re.compile(r"^\ufeff?[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z ?")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 MARK = 32
@@ -1406,9 +1426,13 @@ def act(ctx, it, pr, e, kind, checks):
         if _held(e, head, checks):
             return done(f"dirty: {_hold_text(e, head)}")
         outcome, verdict = resolver(ctx, it, pr, e)
-        if verdict in ("conflict", "nowrite"):
+        if verdict in ("conflict", "nowrite") or (_conflicted(e) and verdict != "unread"):
             ctx.fx["clear"] = outcome
+        if verdict == "conflict" and kind == "close-out":
+            outcome = _conflict_fix(ctx, it, pr, e, outcome)
         return done(outcome)
+    if settled and _conflicted(e):
+        ctx.fx["clear"] = "the conflict is gone"
     if checks["cls"] in ("red", "infra") and not checks["pending"]:
         reruns = (e.get("reruns") or 0) if e.get("rerunHead") == head else 0
         if reruns >= RERUN_MAX:
@@ -1499,10 +1523,16 @@ def _red_key(head, checks):
     return f"red:{head}:{','.join(_failing(checks))}"
 
 
+def _conflicted(e):
+    """The entry's fix key is a conflict key (6.3)."""
+    fx = e.get("fix")
+    return isinstance(fx, dict) and str(fx.get("key") or "").startswith("conflict:")
+
+
 def _held(e, head, checks):
     """The hold (6.4b): a close-out read red while up to date on this head, its checks reading neither green nor none,
-    and its fix task open, unreadable or absent. 6.3 and 6.4b read it; nothing else reads redHeld."""
-    if e.get("redHeld") != head or checks["cls"] in ("green", "none"):
+    and its fix task open, unreadable or absent, and no conflict one. 6.3 and 6.4b read it; nothing else reads redHeld."""
+    if e.get("redHeld") != head or checks["cls"] in ("green", "none") or _conflicted(e):
         return False
     fx = e.get("fix")
     return not isinstance(fx, dict) or fx.get("open") is not False
@@ -1550,6 +1580,15 @@ def _own_red(ctx, it, pr, e, checks, prev):
     if state == "closed":
         return _rule_d(ctx, it, pr, e, prev, text)
     return f"{prev}; {text}"
+
+
+def _conflict_fix(ctx, it, pr, e, prev):
+    """A close-out's conflict the resolver leaves: the conflict variant, once per head and base tip."""
+    head, base_ref = pr["head"]["sha"], pr["base"]["ref"]
+    tip = ctx.base_tip(it.slug, base_ref)   # the clone's, which the resolver has just read
+    state, text = _file_fix(ctx, it, pr, e, "conflict", f"conflict:{head}:{tip}",
+                            f"{prev}, against {base_ref} at {tip[:12]}", None)
+    return f"{prev}; {_closed_text(text) if state == 'closed' else text}"
 
 
 def _closeout_red(ctx, it, pr, e, checks, prev):
@@ -1779,6 +1818,77 @@ def _both_add(first, second):
     return first + second
 
 
+def _renamed(old, new):
+    """new is old's note after an orient phased it, told by the two names alone (the module docstring's step 6.3)."""
+    m = PHASED.fullmatch(new)
+    return bool(m) and old in (m.group(2), f"{m.group(1)}-{m.group(2)}", f"{m.group(1)}-followup-{m.group(2)}")
+
+
+def _holds(mine, theirs):
+    """The taken side's line holds the other side's: the same but for link targets, each the same or renamed."""
+    if mine == theirs:
+        return True
+    return (LINK_TO.sub("[[", mine) == LINK_TO.sub("[[", theirs)
+            and all(a == b or _renamed(b, a) for a, b in zip(LINK_TO.findall(mine), LINK_TO.findall(theirs))))
+
+
+def _front_date(lines):
+    """The index of the front matter's `last_touched: YYYY-MM-DD` line, or None."""
+    if lines and lines[0].rstrip("\r\n") == "---":
+        for i, x in enumerate(lines[1:], 1):
+            if x.rstrip("\r\n") == "---":
+                break
+            if _date(x):
+                return i
+    return None
+
+
+def _edits(old, new):
+    """(added, removed): the lines new adds to old and the ones it removes, each in order."""
+    added, removed = [], []
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if tag != "equal":
+            removed += old[i1:i2]
+            added += new[j1:j2]
+    return added, removed
+
+
+def _holds_all(base, mine, other):
+    """mine already holds other's whole change from base (the module docstring's step 6.3)."""
+    (madd, mrem), (oadd, orem) = _edits(base, mine), _edits(base, other)
+    extra, k = [], 0   # extra: the lines mine alone adds
+    for x in madd:
+        if k < len(oadd) and _holds(x, oadd[k]):
+            k += 1
+        else:
+            extra.append(x)
+    if k < len(oadd):
+        return False
+    own = iter(mrem)
+    if not all(x in own for x in orem):   # in order: `in` moves the iterator on
+        return False
+    gone = {LINK_TO.sub("[[", x) for x in orem}
+    return not any(LINK_TO.sub("[[", x) in gone for x in extra)
+
+
+def _side_whole(base, head, origin, path, head_first):
+    """The one side's text that already holds the other's whole change, with the later last_touched, or None (the
+    module docstring's step 6.3)."""
+    texts = [x.splitlines(keepends=True) for x in (base, head, origin)]
+    dates = [_front_date(x) if is_thread(path) else None for x in texts]
+    if dates[1] is None or dates[2] is None:
+        dates = [None] * 3   # a date one side lacks is read as any line
+    b, h, o = ([x.rstrip("\r\n") for i, x in enumerate(ls) if i != d and x.strip()] for ls, d in zip(texts, dates))
+    sides = [s for s, mine, other in ((1, h, o), (2, o, h)) if _holds_all(b, mine, other)]
+    if not sides:
+        return None
+    s = sides[0] if len(sides) == 1 or head_first() else 2
+    out = list(texts[s])
+    if dates[s] is not None:
+        out[dates[s]] = max((texts[k][dates[k]] for k in (s, 3 - s)), key=_date)
+    return "".join(out)
+
+
 def _resolve_text(text, path, head_first):
     """The merged file with each hunk resolved (the module docstring's rules), or (None, why)."""
     lines = text.splitlines(keepends=True)
@@ -1854,9 +1964,6 @@ def resolver(ctx, it, pr, e):
             for s in (1, 2, 3):
                 files[s] = d / f"{s}"
                 files[s].write_bytes(cl.git("cat-file", "blob", stages[s][1], raw=True))
-            mrc, merged = cl.git("merge-file", "-p", "--diff3", f"--marker-size={MARK}", "-L", "head", "-L", "base",
-                                 "-L", "origin", str(files[2]), str(files[1]), str(files[3]), raw=True,
-                                 ok=tuple(range(0, 128)))
             cache = {}
 
             def head_first(path=path):
@@ -1866,7 +1973,13 @@ def resolver(ctx, it, pr, e):
                     cache["v"] = ts[0] > ts[1]
                 return cache["v"]
 
-            text, why = _resolve_text(merged.decode("utf-8", "replace"), path, head_first)
+            sides = (files[s].read_bytes().decode("utf-8", "replace") for s in (1, 2, 3))
+            text = _side_whole(*sides, path, head_first)
+            if text is None:
+                mrc, merged = cl.git("merge-file", "-p", "--diff3", f"--marker-size={MARK}", "-L", "head", "-L", "base",
+                                     "-L", "origin", str(files[2]), str(files[1]), str(files[3]), raw=True,
+                                     ok=tuple(range(0, 128)))
+                text, why = _resolve_text(merged.decode("utf-8", "replace"), path, head_first)
             if text is None:
                 return f"not resolved: {why}", "conflict"
             resolved[path] = (stages[2][0], text)
@@ -1877,8 +1990,8 @@ def resolver(ctx, it, pr, e):
             cl.git("update-index", "--cacheinfo", f"{mode},{blob},{path}", env=idx)
         new_tree = cl.git("write-tree", "--missing-ok", env=idx)
         msg = (f"Merge {base_ref} into {head_ref} (landing carrier, ADR 0078 d2)\n\n"
-               + "Both sides only added lines; kept both, the newer side first, or one side alone where it held all"
-               + " the other added:\n"
+               + "Kept both sides' added lines, the newer side first, or one side alone where it held all the other"
+               + " added:\n"
                + "".join(f"- {p}\n" for p in sorted(resolved)))
         commit = cl.git("commit-tree", new_tree, "-p", head, "-p", base, input=msg)
     except CloneError as ex:
@@ -2428,6 +2541,9 @@ def _fix_line(variant, pr):
         return f"fix the failing check on `{hr}` and queue it again (`land.sh --queue`), or fix it on `{br}`"
     if variant == "base":
         return f"make `{br}` green; the carrier brings the PR current once it is"
+    if variant == "conflict":
+        return (f"merge `{br}` into `{hr}` by hand, keeping what each side added, and push it: the carrier then lands "
+                "it; or close the PR when a later close-out already holds its lines")
     return ("finish its landing (/fresh-review, the fixes, then `land.sh --queue`; a draft is marked ready first), "
             "or close the PR")
 
@@ -2661,8 +2777,8 @@ def _new_fix(ctx, it, pr, e, stem, variant, key, reason, checks):
 
 
 def _file_fix(ctx, it, pr, e, variant, key, reason, checks):
-    """The fix task for a red, base or review key (the fix task paragraph's rules): (state, text). state is `filed`,
-    `noted`, `same` (a live task with this key), `dry`, `none` (text says why: nothing written) or `closed` (its
+    """The fix task for a red, base, conflict or review key (the fix task paragraph's rules): (state, text). state is
+    `filed`, `noted`, `same` (a live task with this key), `dry`, `none` (text says why: nothing written) or `closed` (its
     closed task has this key: text is its stem, for (d))."""
     if not ctx.vault_ok():
         return "none", f"no fix task (no vault at {ctx.vault})"
