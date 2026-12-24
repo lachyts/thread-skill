@@ -470,7 +470,8 @@ post-condition for its act holds, and is counted in `due` until S2 closes it.
 <t>,…`; `waits`, `leg.py wait-on --withdraw`; `signed` on the run route, `sign-ruling --unsign`; `parked` and `his`,
 `stops-record --overturn`; `set-aside`, `answered`, `signed` at Integration, `left` and `overturned`, a `none:`
 sentence repair reads him and never runs. Each undo verb takes the repeat path first (a newest `overturned` of that act
-prints `[no-change]`; an open `began` of one whose act is done is closed through `_stops_finish`), then its checks.
+prints `[no-change]`; an open `began` of one whose act is done is closed through `_stops_finish`), then its checks;
+`checked` first reads which pass stands, so an older line never answers for a newer pass (p73-3, ADR 0081 d3).
 `--unsign`'s are, in order: (1) a Stops-pass signature whose `signed` line is its key's newest; (2) not signed at
 Integration; (3) `held_of`'s reading (a chain refuses `Leg open`; a parallel rollout refuses `lead working`, `lead
 unread`, a drain, a catch-up, a hand-over and an unknown `paused_for`, and passes his own stamped `paused:` and a

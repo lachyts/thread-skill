@@ -12,7 +12,8 @@
 #       at Integration, p72-2's Leg and lead lines, which are no signature of his), sign-ruling --precedent and the
 #       read-only --ruling, their refusals and --unsign, whose repeat skips the standing approval's read-key signing.
 #   R3  route felt: an open check on a plain task is the system's, never held; checked and its undo; a carried fix's
-#       is his; a check of feel is marked his on its first pass, no fix filed.
+#       is his; a check of feel is marked his on its first pass, no fix filed; that undo and felt-check --reopen each
+#       refuse the other's pass, whatever older line the ledger holds (p73-3).
 #   R4  an unclosed chain: his, per why (all four); never listed; none while quiet, open, paused or listed.
 #   R5  route felt's second act, tasked (p72-9): a check that needs a browser or a key waits on an agent task, filed or
 #       named, and is the system's while that task is open and his once it has ended; the task's placement, its two
@@ -447,14 +448,55 @@ ok "$rc|$(grep -c '^- 2026-12-15T00:00+00:00 passed: gh pr checks 41: all 12 gre
 needs; ok "$(owner f-open)|$(tail -1 "$THREAD_EVENTS_DIR/cleared.jsonl" | q "$(cat)" 'd["act"], d["saw"], bool(d["undo"]) and not d["undo"].startswith("none:")')" \
   "absent|('checked', 'gh pr checks 41: all 12 green', True)" "R3: the item is gone; the closing line holds what it saw and a real undo"
 UNDO=$(tail -1 "$THREAD_EVENTS_DIR/cleared.jsonl" | q "$(cat)" 'd["undo"]')
+B=$(snap); R felt-check --task f-open --reopen 'it was not checked' --now "$NOW"; ok "$rc|$(snap)" "1|$B" "R3 (p73-3): --reopen refuses the pass's own pass, nothing written"
+has "$err" "stops-record --overturn checked --key $KF --home f-open --why" "R3 (p73-3): … naming its undo"
 eval "${UNDO/<his words>/it was not checked}" >/dev/null 2>"$TMP/err"; ok "$?" 0 "R3: its undo, run as it reads, reopens the check"
 needs; ok "$(owner f-open)|$(grep -c ' open: the PR checks of \[\[f-open\]\] read green$' "$T/f-open.md")|$(ik f-open felt-check)" "('his', \"You overturned the Stops pass's checke\")|2|$KF" \
   "R3: the item is back, his, its open line the same text (the same key)"
+B=$(snap); RN stops-record --overturn checked --key "$KF" --home f-open --why again; ok "$rc|${out##* }|$(snap)" "0|[no-change]|$B" "R3: a second overturn of it writes nothing"
 RN stops-record --act checked --key "$(ik f-carried felt-check)" --home f-carried --saw x --why y 2>/dev/null; ok "$rc" 1 "R3: checked refuses a carried fix"
 RN stops-record --act checked --key "$(k f-fail key)" --home f-fail --saw '' --why y; ok "$rc" 2 "R3: checked refuses an empty --saw (usage)"
 RN stops-record --act his --key "$(k f-fail key)" --home f-fail --why 'how the slider feels is his to judge' \
   --pick 'Leave it open: the Smart Slider walk makes it' --what w --goal g --options o
 needs; ok "$rc|$(owner f-fail)|$(ls "$T" | grep -c '^fix-')" "0|('his', 'Leave it open: the Smart Slider walk m')|0" "R3: a check of feel is marked his on its first pass, no fix filed"
+# p73-3: each undo acts only on the pass that closed the check now, never on the strength of an older line.
+# refused <what> <words its error names>: exit 1, byte-identical to $B
+refused() { ok "$rc|$(snap)" "1|$B" "R3 (p73-3): $1, nothing written"; has "$err" "$2" "R3 (p73-3): … naming $2"; }
+# later <stamp>: a new open line at the end of f-open's Felt check section, in the same words (the same key)
+later() {
+  python3 - "$T/f-open.md" "- $1 open: the PR checks of [[f-open]] read green" <<'PY'
+import sys
+p, line = sys.argv[1:]
+head, sep, rest = open(p).read().partition("\n## Felt check\n")
+body, nxt, tail = rest.partition("\n## ")
+open(p, "w").write(head + sep + body.rstrip("\n") + "\n" + line + "\n" + nxt + tail)
+PY
+}
+LG3="$THREAD_EVENTS_DIR/cleared.jsonl"; D16=2026-12-16T00:00:00Z; D17=2026-12-17T00:00:00Z
+R felt-check --task f-open --passed 'seen' --by agent --now "$NOW"   # in the old checked entry's own minute
+B=$(snap); RN stops-record --overturn checked --key "$KF" --home f-open --why w
+refused "overturned, then passed by felt-check --by agent: the older undo is refused" 'felt-check --task f-open --reopen'
+R felt-check --task f-open --reopen 'it is not green' --now "$NOW"
+needs; ok "$(owner f-open)|$(ik f-open felt-check)" "('his', \"You reopened an agent's Felt check pas\")|$KF" "R3 (p73-3): … and --reopen puts it back his, the same key"
+later 2026-12-16T00:00+00:00; needs "$D16"
+ok "$(q "$N" 'next((x["owner"], x.get("route")) for x in d["items"] if x["task"] == "f-open")')" "('system', 'felt')" "R3 (p73-3): a later open line is a new check, the system's"
+RNOW=$D16 RN stops-record --act checked --key "$KF" --home f-open --saw 'green again' --why y; ok "$rc" 0 "R3 (p73-3): … which the pass checks"
+sed '$d' "$LG3" > "$TMP/lg" && cp "$TMP/lg" "$LG3"   # cut before its closing line
+B=$(snap); R felt-check --task f-open --reopen 'no' --now "$D16"; refused "--reopen on the pass's own cut pass" 'stops-record --overturn checked'
+RNOW=$D16 RN stops-record --overturn checked --key 000000000000 --home f-open --why w; refused "its undo under a wrong key" 'no checked line carries key 000000000000'
+case "$err" in *--finish*) ok named absent "R3 (p73-3): … and never --finish" ;; *) ok y y "R3 (p73-3): … and never --finish" ;; esac
+RNOW=$D16 RN stops-record --overturn checked --key "$KF" --home f-open --why w; refused "its undo before its line is recorded" "stops-record --finish --key $KF --home f-open"
+RNOW=$D16 RN stops-record --finish --key "$KF" --home f-open; ok "$rc|$out" "0|f-open: checked (felt-check $KF) recorded [written]" "R3 (p73-3): … --finish records it"
+RNOW=$D16 RN stops-record --overturn checked --key "$KF" --home f-open --why w; needs "$D16"
+ok "$(owner f-open)" "('his', \"You overturned the Stops pass's checke\")" "R3 (p73-3): … then its undo reopens it, his"
+note f-walk open - 'The walk'; later 2026-12-17T00:00+00:00
+RNOW=$D17 RN stops-record --act tasked --key "$KF" --home f-open --needs browser --what w --why y --waits-on f-walk; ok "$rc" 0 "R3 (p73-3): a check left to an agent's task"
+R felt-check --task f-open --passed 'seen again' --by agent --now "$D17"
+ok "$rc|$(python3 -c 'import json, sys
+print([d["act"] for d in map(json.loads, open(sys.argv[1])) if (d["key"], d["home"]) == (sys.argv[2], "f-open") and d["act"] != "began"][-1])' "$LG3" "$KF")" "0|tasked" \
+  "R3 (p73-3): … which passes it: the ledger's newest closing line is the tasked one, no longer the overturn"
+B=$(snap); RNOW=$D17 RN stops-record --overturn checked --key "$KF" --home f-open --why w
+refused "that pass, a later closing line past the overturn: the older undo is refused" 'felt-check --task f-open --reopen'
 echo "== R4 an unclosed chain (p72-1)"
 use r4
 F4="$TMP/f4"; mkdir -p "$F4"
@@ -628,6 +670,8 @@ cmd "$FW1" passed; ok "$rc|$(grep -c 'passed: it reads right (agent)$' "$T/x-web
 cmd "$FK1" failed; ok "$rc|$(grep -c 'failed: it reads right (agent) -> \[\[x-key-followup-felt-check\]\]$' "$T/x-key.md")|$(ls "$T" | grep -c '^x-key-followup-felt-check')" "0|1|1" \
   "R5 (7): … and its failed command, with the fix it files"
 needs; ok "$(who x-web)|$(who x-key)|$(q "$N" 'd["his"]')" "absent|absent|2" "R5 (7): both items go (the feel check and the carried fix are his)"
+R felt-check --task x-web --reopen 'it does not load for me' --now "$NOW"   # in its tasked entry's own minute
+needs; ok "$(who x-web)" "his|felt|None" "R5 (12) (p73-3): his word reopens the check task's pass: it is his, and waits on that task no more"
 echo "== R18 the rehearsal: the recorded twelve of 18 Dec (p72-1)"
 use r18
 FW="$TMP/fw"; mkdir -p "$FW"

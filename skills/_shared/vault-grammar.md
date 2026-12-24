@@ -369,8 +369,14 @@ decides (`_felt_state`):
   passed: <his words> (Lachy)` under `## Proof log`;
 - `- <stamp> passed: <what it saw> (agent)`: `felt-check --passed --by agent` (p73-2, ADR 0081 d3 as amended
   2026-12-20), a check an agent made, recorded as the agent's and never in his name. It is refused on a carried fix,
-  nothing written: a carried fix's check is his proof. It has no undo: felt-check writes no Stops-ledger `checked`
-  line, so the Stops pass's undo below (`stops-record --overturn checked`) refuses it, as it refuses his own pass;
+  nothing written: a carried fix's check is his proof. His word reopens it with the next line's verb, never with the
+  Stops pass's undo below, which refuses it;
+- `- <stamp> open: <the latest open line's text, verbatim>`: `felt-check --reopen "<his words>"` (p73-3), on a check
+  whose latest line is a pass `--by agent` recorded. The same save writes a `his` entry under `## Stops pass` (§ Stops
+  pass), so the reopened check keeps its key and is his, never the next Stops pass's. It is refused, nothing written,
+  on an open or a failed check, on his own pass, and on the Stops pass's own, whose undo it names. Which of the two
+  recorded a pass is read from the note (`_felt_by_stops_pass`): the Stops pass writes its passed line and its `checked`
+  entry under one stamp;
 - `- <stamp> failed: <his words> (Lachy) -> [[<fix>]]`: `felt-check --failed`, after it files the fix
   (`<project>-followup-felt-check`, then `-2`, `-3`…, priority high, `fixes: ["[[<slug>]]"]`, his words under `## Notes`):
   how an Escape is already counted. The fix is stamped `unreachable: true` at filing: it touches the same surface by
@@ -384,7 +390,9 @@ decides (`_felt_state`):
   --saw '<what it saw>'`, only on an `open` check of a task that is not a carried fix, when a read-only `gh` or `git`
   read settles it. It closes the row as his `passed` line does; it never writes `## Proof log` and files no fix (a
   reading that fails is marked his instead). His undo, `stops-record --overturn checked`, appends
-  `- <stamp> open: <the latest open line's text, verbatim>`, so the reopened check keeps its key and is marked his.
+  `- <stamp> open: <the latest open line's text, verbatim>`, so the reopened check keeps its key and is marked his. It
+  refuses a pass `felt-check --by agent` recorded, whatever older pass of the check the ledger holds, and names
+  `--reopen` (p73-3).
 
 **Due.** A check is due once the work is on his machine: the task is landed (`_landed`), and a carried fix is Live
 (`live:` valued, which prove stamps from the Primary refresh's live file): `_felt_due`. `felt-check` refuses one not due
@@ -415,7 +423,7 @@ entry does not answer.
 
 **The way out** at any time is his word: `felt-check --task <slug> --passed|--failed "<his words>"` (`/thread:repair` 3h).
 A check an agent made on his ruling (Animately's live walk) goes through the same verb with `--by agent`, so its line
-reads `(agent)`.
+reads `(agent)`, and `--reopen "<his words>"` reopens such a pass (p73-3).
 Dropping the carried fix is no route: its code is merged, a dropped note reads unlanded (`_landed`), so `_dep_status`
 holds every task that depends on it, and his check is the only evidence.
 
@@ -681,11 +689,13 @@ entry is never `his`, since no needs-you item carries that source). A `tasked` e
 (unfinished-rollout.py) reads the task it names, from the newest `tasked`, `his` or `overturned` entry for the check's
 key, so a later `left` never hides it. An undo writes an `overturned` entry and then,
 with the same stamp in the same save, a `his` entry for the stop it puts back, its proposal `You overturned the Stops
-pass's <act> of <date>: <his words>`.
+pass's <act> of <date>: <his words>`. `felt-check --reopen` (p73-3) writes a `his` entry alone, source `felt-check`, its
+proposal `You reopened an agent's Felt check pass of <date>: <his words>`: that pass was no act of the Stops pass, so
+there is none to overturn.
 
 The section's one writer is the Stops pass's recording helper (`reconcile-rollout.py`'s `_stops_act`, through
 `stops-record`, `sign-ruling` and `leg.py wait-on`, its `--not-taken` form included, and `_stops_finish`, which writes
-a two-process act's entry); no
+a two-process act's entry), and beside it, for his word alone, `felt-check --reopen`'s `his` entry (p73-3); no
 agent writes it by hand. A task the pass parks reads `status: parked` then `parked-by: stops-pass <YYYY-MM-DD>`: a held
 park (ADR 0071 d2), which the Backlog orient freezes and only an orient with him reopens.
 

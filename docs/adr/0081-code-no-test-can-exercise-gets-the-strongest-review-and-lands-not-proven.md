@@ -38,6 +38,8 @@ included, runs on Opus, so both reviewers run on Opus for the rest of that call.
 *(Amended 2026-12-20 by thread-skill-p73-2: decision 3's check an agent made is recorded as the agent's, `felt-check
 --by agent`.)*
 
+*(Amended 2026-12-25 by thread-skill-p73-3: his word reopens such a pass, `felt-check --reopen`.)*
+
 ## Context
 
 The master review approves a task on reading alone when no check in its rollout's verifier exercises its code:
@@ -91,6 +93,12 @@ should need before it merges, he picked: **a stronger review, then land flagged.
    `felt-check --by agent`, its line marked `(agent)` and a failure's fix worded "An agent tried … What it saw:",
    never in his name or as his words; with no `--by` the verb records his word, as before. A carried fix's pass stays
    his: `--passed --by agent` on one is refused, while an agent's failure on one still files its fix.
+   *Amended 2026-12-25 (p73-3):* when he disagrees with a pass `felt-check --by agent` recorded, his word reopens it:
+   `felt-check --task <t> --reopen "<his words>"` repeats the check's own open line and marks it his (a `his` entry
+   under `## Stops pass`), so it keeps its key and the next Stops pass leaves it to him. Each kind of agent's pass has
+   one undo: the Stops pass's own stays `stops-record --overturn checked`'s, each verb refuses the other's pass and
+   names the right one, and which recorded it is read from the note, never from an older ledger line. So a check the
+   Stops pass passed, he overturned and an agent later passed is `--reopen`'s. His own pass has no undo, as before.
 
 Considered: *hold the pull request for his own check* (offered, not picked: every device task and its dependants
 would wait on him); *no special rule* (offered, not picked: October's pattern continues); *a live smoke before
@@ -120,4 +128,5 @@ would take the Mac's screen while he works).
   the app), a vault write made when the fix goes live; GifLab and Pulse stay unmarked. The Animately area note stays
   unmarked: a task on the bare area is business admin by the vault's 2026-11-04 rule, and marking it would spill onto
   every GifLab and Pulse task that lists the area. The readers (`felt-check --list`, `needs-you`) are left whole: only
-  the writer is gated, so a carried fix's hold under `prove` and his `--overturn checked` reopen stay listed.
+  the writer is gated, so a carried fix's hold under `prove` and his `--overturn checked` or `--reopen` (p73-3) reopen
+  stay listed.

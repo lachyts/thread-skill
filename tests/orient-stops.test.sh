@@ -297,10 +297,11 @@ print("set-aside", [(o["label"], o["land"]) for o in c["options"]][:1], c["skip"
 for src, kind in (("set-aside", "blocked"), ("take-out", "hands-on")):
     c = ur.stop_card(rr, T, walk, [item(src, kind, "Leave it: it clears by itself.")])
     print(src, "Leave it:", c["recommended"], c["options"][0]["land"], c["skip"])
-o = "You overturned the Stops pass's his of 2026-12-10: try it once more"
-c = ur.stop_card(rr, T, walk, [item("set-aside", "blocked", o)])
-print("overturn", c["recommended"], c["options"][0]["label"], c["skip"], [r["text"] for r in c["rows"] if r["label"] == "Proposal"] == [o],
-      c["ask"]["question"].startswith(f"It waits. {o}."))
+for src, kind, o in (("set-aside", "blocked", "You overturned the Stops pass's his of 2026-12-10: try it once more"),
+                     ("felt-check", "hands-on", "You reopened an agent's Felt check pass of 2026-12-10: it stalls")):
+    c = ur.stop_card(rr, T, walk, [item(src, kind, o)])
+    print("overturn", c["recommended"], c["options"][0]["label"], c["skip"], [r["text"] for r in c["rows"] if r["label"] == "Proposal"] == [o],
+          c["ask"]["question"].startswith(f"It waits. {o}."))
 PY
 )" "hold ['Leave it', 'Needs a change'] ['none', 'report'] Leave it
 hand-over ['Leave it', 'Needs a change'] ['none', 'report'] Leave it
@@ -310,8 +311,9 @@ left-out [('Leave it for after you sign in', 'none'), ('Signed in', 'steer'), ('
 set-aside [('As proposed', 'reshuffle')] As proposed
 set-aside Leave it: Leave it set aside none Leave it set aside
 take-out Leave it: Leave it for now none Leave it for now
-overturn None Leave it set aside Leave it set aside True True" \
-  "O8: a hold, a hand-over and a hold cycle ask two options (a repair on no live rollout reports); a merge setting; a sign-in row; As proposed on no live rollout goes to the reshuffle; Leave it: is the card's own leave option; an overturn is a Proposal row, no pick"
+overturn None Leave it set aside Leave it set aside True True
+overturn None Leave it open Leave it open True True" \
+  "O8: a hold, a hand-over and a hold cycle ask two options (a repair on no live rollout reports); a merge setting; a sign-in row; As proposed on no live rollout goes to the reshuffle; Leave it: is the card's own leave option; an overturn, and a reopened Felt check pass (p73-3), is a Proposal row, no pick"
 
 echo "== O9 a set-aside with a question"
 sec d-aside '## Needs you' 'Which copy should ship?'

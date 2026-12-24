@@ -6,7 +6,10 @@
 #   B3  --passed --by agent: the `(agent)` passed line, no Proof log
 #   B4  a carried fix: --passed --by agent refused, nothing written; --failed --by agent files the agent-worded fix
 #   B5  --list --by is a usage error
-#   B6  felt-check --by agent's pass has no overturn: stops-record --overturn checked refuses it, saying so
+#   B6  stops-record --overturn checked refuses felt-check --by agent's pass, naming the verb that reopens it
+#   B7  --reopen (p73-3): his word reopens that pass in the open line's own text, marked his, and nothing else moves
+#   B8  --reopen refuses, nothing written: an open check, a failed one, his own pass, no open line, no Felt check
+#   B9  --reopen with --by, --passed or --list, or with no words, is a usage error
 # Hermetic: HOME, the events dir and the note locks are temp; no network. bash 3.2-compatible (macOS).
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
@@ -98,11 +101,55 @@ felt --list --by agent >/dev/null; rc=$?
 ok "$rc" 2 "B5: --list --by agent exits 2"
 has "$(cat "$TMP/err")" "--by goes with --task" "B5: … saying --by goes with --task"
 
-# B6: B3's (agent) pass came from felt-check, not the Stops pass: no ledger checked line names it, so no overturn.
-before=$(fsha "$FC/proj-p1-4-d.md")
+# B6: B3's (agent) pass came from felt-check, not the Stops pass, whatever --key says: refused, naming --reopen.
+TD="$FC/proj-p1-4-d.md"
+before=$(fsha "$TD")
 python3 "$SCRIPT" stops-record --overturn checked --key k-felt --home proj-p1-4-d --why 'it was not checked' \
   --tasks-dir "$FC" --now "$NOW" >/dev/null 2>"$TMP/err"; rc=$?
-ok "$rc|$(fsha "$FC/proj-p1-4-d.md")|$(grep -c "an agent's pass that felt-check --by agent recorded, not the Stops pass: nothing to overturn" "$TMP/err")" \
-  "1|$before|1" "B6: --overturn checked refuses felt-check --by agent's pass, unchanged, saying felt-check recorded it"
+ok "$rc|$(fsha "$TD")" "1|$before" "B6: --overturn checked refuses felt-check --by agent's pass, unchanged"
+has "$(cat "$TMP/err")" "an agent's pass that felt-check --by agent recorded, not the Stops pass: reopen it with felt-check --task proj-p1-4-d --reopen" \
+  "B6: … saying felt-check recorded it, and naming the verb that reopens it"
+
+# B7 (p73-3): the Done-when case. The `his` proposal's opening is unfinished-rollout.py's FELT_REOPENED_OPEN, which
+# tests/orient-stops.test.sh O8 holds too.
+OPEN="try [[proj-p1-4-d]] by hand once it is live (an Unreachable surface: marked by plan)"
+KEY=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(("felt-check\n" + sys.argv[1]).encode()).hexdigest()[:12])' "$OPEN")
+sect() { awk -v h="$2" '$0 == h {p = 1; next} /^## / {p = 0} p && NF' "$1"; }   # one section's lines
+out=$(felt --task proj-p1-4-d --reopen "it stalls on Safari" --dry-run); rc=$?
+ok "$rc|$out|$(fsha "$TD")" "0|proj-p1-4-d: would write felt check reopened (dry-run)|$before" "B7: --dry-run writes nothing"
+out=$(felt --task proj-p1-4-d --reopen "it stalls on Safari"); rc=$?
+ok "$rc|$out" "0|proj-p1-4-d: felt check reopened [written]" "B7: --reopen exits 0"
+ok "$(sect "$TD" '## Felt check')" "$(printf '%s\n' "- 2026-11-17T10:00+11:00 open: $OPEN" \
+  "- $STAMP passed: the GIF uploads and compresses (agent)" "- $STAMP open: $OPEN")" "B7: the check is open again in its own words"
+ok "$(sect "$TD" '## Stops pass')" "- $STAMP his (felt-check $KEY): You reopened an agent's Felt check pass of 2026-11-17: it stalls on Safari" \
+  "B7: … and marked his, with his words"
+ok "$(grep -c '^status: done$' "$TD")|$(grep -c '^## Proof log' "$TD")|$([ -e "$THREAD_EVENTS_DIR/cleared.jsonl" ] && echo ledger || echo none)" "1|0|none" \
+  "B7: status unchanged, no Proof log, no Cleared for you line"
+has " $(felt --list --json | python3 -c 'import json,sys; print(" ".join(r["slug"] for r in json.load(sys.stdin)["rows"]))') " " proj-p1-4-d " "B7: --list shows the check again"
+
+# B8: what --reopen refuses, each in its own words (the Stops pass's own pass: tests/stops-routes.test.sh R3).
+done_note proj-p1-8-h; felt --task proj-p1-8-h --passed "it works" >/dev/null   # his own pass
+done_note proj-p1-9-i; felt --task proj-p1-9-i --passed "it works" --by agent >/dev/null
+sed -i.bak '/ open: /d' "$FC/proj-p1-9-i.md"; rm "$FC/proj-p1-9-i.md.bak"       # an agent's pass with no open line
+done_note proj-p1-10-j; sed -i.bak '/^## Felt check$/,$d' "$FC/proj-p1-10-j.md"; rm "$FC/proj-p1-10-j.md.bak"
+while IFS='|' read -r slug what why; do
+  before=$(fsha "$FC/$slug.md")
+  felt --task "$slug" --reopen "it stalls on Safari" >/dev/null; rc=$?
+  ok "$rc|$(fsha "$FC/$slug.md")" "1|$before" "B8: $what is refused, nothing written"
+  has "$(cat "$TMP/err")" "$why" "B8: … saying why"
+done <<EOF
+proj-p1-4-d|a check already open|its Felt check is open since $STAMP: nothing to reopen
+proj-p1-1-a|a failed check|its Felt check failed $STAMP: only an agent's pass is reopened
+proj-p1-8-h|his own pass|its Felt check passed $STAMP, and not by an agent: nothing to reopen
+proj-p1-9-i|a pass with no open line|no open Felt check line to repeat
+proj-p1-10-j|a note with no Felt check|no Felt check line
+EOF
+
+# B9: usage. B7's note, open again, would refuse with exit 1.
+usage() { local what=$1; shift; felt "$@" >/dev/null; rc=$?; ok "$rc" 2 "B9: --reopen with $what exits 2"; }
+usage "--by agent" --task proj-p1-4-d --reopen "it stalls" --by agent
+usage "--passed" --task proj-p1-4-d --reopen "it stalls" --passed "it works"
+usage "--list" --list --reopen "it stalls"
+usage "no words" --task proj-p1-4-d --reopen " "
 
 exit $fail

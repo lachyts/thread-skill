@@ -1083,8 +1083,8 @@ Neither card recommends an option, so a skip is `Not yet`. `freed[]` {task, proj
 (state 5 with STEP_DONE_ACT), never a card: orient § 6 takes them. A card (stop_card) holds:
 - `item`: the plain name (its task's heading, else its rollout's name); `rows`: Why (role `why`), Since, then, with a
   his mark's proposal, Proposal, What, Goal and Options (split_proposal, at the last `. What: `, `. Goal: ` and
-  `. Options: `; a reason-only proposal is one Proposal row, and so is an overturn's, OVERTURN_OPEN: his words, never
-  a pick), then `If you skip it` (`<skip>: <what it does>`), and
+  `. Options: `; a reason-only proposal is one Proposal row, and so is an overturn's, OVERTURN_OPEN, or a reopened Felt
+  check pass's, FELT_REOPENED_OPEN: his words, never a pick), then `If you skip it` (`<skip>: <what it does>`), and
   last `Your Note` (NOTE_INVITE). A gate card's `gateText` is its `## Gated inputs (awaiting sign-off)` section
   verbatim, in `more` too; `more` holds its text, detail, rollout and project.
 - `options[]` {label, description, land, asks_words?}: STOP_CARDS by source (a left-out `sign-in` row has its own),
@@ -1099,11 +1099,11 @@ Neither card recommends an option, so a skip is `Not yet`. `freed[]` {task, proj
   set-aside and `Signed in` on a left-out sign-in row carry `claims: "sign-in"` and `probe` [{server, namespace, alias,
   folder}] (sign_in_probe: the reason's server and Launch namespace, and the row's Launch cell, alias and folder null
   on a left-out row); no other option carries them.
-- `recommended`: a gate card has none, its proposal only a row; a card with no proposal, or an overturn's, has none.
-  Otherwise the option whose label the pick opens with (case folded, up to its first `:`; failing that, the one label
-  that head opens, so `Leave it` on a set-aside is `Leave it set aside`) moves first, else a first `As proposed` option
-  (its description the pick, landing `repair`) is added; its description ends ` Recommended: <why>`, the pick's text
-  after its colon, else the proposal's Goal, else REC_FALLBACK. Labels are never suffixed.
+- `recommended`: a gate card has none, its proposal only a row; a card with no proposal, an overturn's or a reopened
+  pass's has none. Otherwise the option whose label the pick opens with (case folded, up to its first `:`; failing
+  that, the one label that head opens, so `Leave it` on a set-aside is `Leave it set aside`) moves first, else a first
+  `As proposed` option (its description the pick, landing `repair`) is added; its description ends ` Recommended:
+  <why>`, the pick's text after its colon, else the proposal's Goal, else REC_FALLBACK. Labels are never suffixed.
 - `skip` and `action` (`<skip>?`): the recommended option when its land is in SKIP_LANDS (none, defer, hand-back,
   steer, reshuffle: each writes nothing or can be undone), else the card's do-nothing option, so a gate card holds.
   A recommended `defer` on a card whose `stop.closure` is true takes the do-nothing option too (p72-12): that land
@@ -1116,11 +1116,11 @@ Neither card recommends an option, so a skip is `Not yet`. `freed[]` {task, proj
   with PARALLEL_DEFER_PROBE, so orient § 3.7 lands its `defer` in that form, else false: the plain `defer`), once (true,
   on a `sign-in-room` hold's card only, p72-6)}.
 - `ask` {question, header (STOP_HEADERS), multiSelect false, options[]}: AskUserQuestion's form. Its question is
-  the `why` (which names the item), then ` Proposed: <pick>.` (an overturn's ` <its words>.`), a gate card's ` Its
-  gated inputs are printed above.`, a sign-in hold's sign_hold_how (p72-6: every Login of its `signed_out` and what to
-  open, since an ask shows no rows), ` Or say: <labels past the fourth>.` and NOTE_INVITE; its options the card's in
-  order, less Needs a change and In my words, at most ASK_MAX, and when fewer than two remain the first words option
-  joins.
+  the `why` (which names the item), then ` Proposed: <pick>.` (an overturn's or a reopened pass's ` <its words>.`), a
+  gate card's ` Its gated inputs are printed above.`, a sign-in hold's sign_hold_how (p72-6: every Login of its
+  `signed_out` and what to open, since an ask shows no rows), ` Or say: <labels past the fourth>.` and NOTE_INVITE; its
+  options the card's in order, less Needs a change and In my words, at most ASK_MAX, and when fewer than two remain the
+  first words option joins.
 --left-to-repair <rollout> (repeatable) leaves out the cards of that rollout whose source is in REPAIR_SOURCES or is
 `merge-setting`, and --left-to-round <task> (repeatable) that task's gate card, one orient-all's round asks this pass
 (estate-dispatch.py's ROUND_LINE names each): each such card is a `leftOut[]` row {rollout, task, source, why}.
@@ -5844,6 +5844,9 @@ WORDS_REPORTED = "Say what should change: its rollout is not live, so your words
 # tests/stops-pass.test.sh T11): `You overturned the Stops pass's <act> of <date>: <his words>`. It is his reason, never
 # a Stops pass pick, so its card shows it as a Proposal row and recommends nothing (ADR 0090 § p71-5 d2).
 OVERTURN_OPEN = "You overturned the Stops pass's "
+# The same for the `his` mark felt-check --reopen writes (p73-3): reconcile-rollout.py's FELT_REOPENED is the writer's
+# copy, its text pinned by skills/execute/tests/reconcile-rollout-felt-by.test.sh B7.
+FELT_REOPENED_OPEN = "You reopened an agent's Felt check pass of "
 WORDS_LABELS = ("Needs a change", "In my words")   # the free-words options an ask leaves off (it has Other)
 ASK_MAX = 4   # AskUserQuestion's options a question
 STOP_CLEARED_ACTS = ("rerouted", "waits", "set-aside", "signed", "answered", "parked", "handed-back", "taken-back",
@@ -5963,7 +5966,8 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
     question = extras["question"] if "question" in extras else (
         rr.needs_human(entry[1]) or None if source == "set-aside" and entry else None)
     proposal = (first["proposal"] or "").strip()
-    overturn = proposal if proposal.startswith(OVERTURN_OPEN) else None   # his words: a Proposal row, never a pick
+    # his words: a Proposal row, never a pick
+    overturn = proposal if proposal.startswith((OVERTURN_OPEN, FELT_REOPENED_OPEN)) else None
     pick, parts = split_proposal(proposal) if proposal and not overturn else (None, {})
     opts = []
     variant = "handed" if source == "set-aside" and first["act"] == HANDED_ACT else step or kind
