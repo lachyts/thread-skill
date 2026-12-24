@@ -18,7 +18,7 @@ nothing until its own Surface re-check passes, so no cycle forms. The marker is 
 stamp*: that stamp was a release written for others to trust; the marker is the parallel lead's own promise to launch
 nothing until a check passes, written and deleted by that check alone, so it never outlives the wait it records. A
 serial chain stamped with an engine snapshot from before P41-3 keeps it until one of its Legs closes `stopped:` (ADR
-0043's move rule), and reads no surface-wait marker meanwhile: every serial resume read of such a chain (begin's
+0043's move rule) or a held move takes it (ADR 0090 § p72-13), and reads no surface-wait marker meanwhile: every serial resume read of such a chain (begin's
 re-check, `check --resume`, the Waiting list) reads each parallel rollout by the old rule, never the marker's release.
 So while such a chain reaches a parallel rollout's Project root, that rollout's Surface re-check halts on a refusal as
 it did before (exit 5, `surface held: …`, § 7) instead of waiting, and the old rule skips a halted, idle rollout: no

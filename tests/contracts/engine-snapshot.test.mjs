@@ -16,6 +16,9 @@
 // heartbeat's clause (2) branch before "under any other pause", § Pausing's abort before his stamp, the Don'ts line,
 // *Lead error*'s four site rules, CONTEXT.md's entry and ADR 0085's Status with its Chorus block;
 // skills/execute/tests/reconcile-rollout-hand-over.test.sh pins the mechanics.
+// The held move (ADR 0090 § p72-13): engine-snapshot.md's section (its one rule, read twice, forward only, the live root),
+// § 1.5's one sentence that names it and gives it to nobody else, and the glossary's and ADR 0043's exception;
+// tests/engine-snapshot.test.sh's M2 pins the mechanics.
 //
 // Same shape as tests/contracts/execute-signed-gate.test.mjs: every rule lives in one function, check(texts), which
 // returns named failures, so the real tree and the controls run through identical logic; each control swaps one
@@ -290,6 +293,25 @@ function check(t) {
     !before(hb, branch, 'under any other pause CronDelete this cron and stop') ||
     !before(pausing, '**His pause over a Lead hand-over.**', '**Soft pause (default).**')) fail('hand-over')
 
+  // held-move (p72-13): the doc's section; its two sites that say what moves a rollout name it; § 1.5 never runs it; the
+  // glossary's entry and ADR 0043's Status and Decision hold the exception.
+  const hm = collapse(section(t.doc, /^## The held move/) ?? '')
+  const HELD_MOVE = [
+    [hm, '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py move-held --rollout <note>`'],
+    [hm, '**The rule** is `held_move` in unfinished-rollout.py, its one copy'],
+    [hm, "`move-held` reads the rule before it fetches or cuts anything, then runs the ordinary `cut`, then the new snapshot's own `adopt --held`, which reads it again under the chain's Leg lock"],
+    [hm, '**Forward only.**'],
+    [hm, '`engine-snapshot.py` is unguarded, so the verb runs from the live root on a chain of any engine.'],
+    [hm, 'execute, a Leg and a repair hand-off never run the verb'],
+    [doc, 'Nothing else moves a rollout but the two moves below: no launch, heartbeat, cold resume, Stage re-send or repair hand-off'],
+    [s15, "The one move outside this section is the Stops pass's held move of a serial chain no Leg can begin by itself, or one all done with its Complete never run (`engine-snapshot.py move-held`"],
+    [s15, "repair's `--stops` runs it, a lead and a Leg never do."],
+    [entry(t.context, 'Engine snapshot'), 'for a serial chain no Leg can begin by itself or one all done with its Complete never run, by a held move the **Stops pass** makes'],
+    [collapse(t.adr.split('\n').find((l) => l.startsWith('Status:')) ?? ''), '*(Amended by ADR 0090 § p72-13, 2026-12-24: a serial chain no Leg can begin by itself'],
+    [collapse(section(t.adr, /^## Decision/) ?? ''), "and a held chain's move, ADR 0090 § p72-13.)*"],
+  ]
+  if (HELD_MOVE.some(([hay, needle]) => !hay.includes(needle))) fail('held-move')
+
   const adr = collapse(t.adr)
   if (!collapse(section(t.adr, /^## Decision/) ?? '').includes('an unstamped note is stamped at its next Reinstate or Leg begin')) fail('adr')
   if (!adr.includes('its Reinstate is the first Leg begun after a Leg closed `stopped`') ||
@@ -299,7 +321,7 @@ function check(t) {
 }
 
 const RULES = ['ident', 'prose-id', 'schedule', 'execute', 'execute-pointers', 'sign-off', 'doc', 'legs', 'close', 'status', 'repair',
-  'plugin-root', 'context', 'adr', 'catch-up', 'compaction', 'hand-over']
+  'plugin-root', 'context', 'adr', 'catch-up', 'compaction', 'hand-over', 'held-move']
 const CONTROLLED = new Set()
 
 // edit(key, from, to): the real texts with one swap in one file; asserts the swap applies.
@@ -484,7 +506,21 @@ test('control: each pinned sentence of the Lead hand-over, removed or moved in t
   only(edit('execute', hbLine, moved), 'hand-over', 'the branch after "under any other pause"')
 })
 
-test('the rules are all named (17) and each has a control', () => {
-  assert.equal(RULES.length, 17)
+test('control: each site that names the held move, dropped or widened in turn, fails held-move', () => {
+  const swaps = [
+    ['doc', "`adopt --held`, which reads it again under the chain's Leg lock", '`adopt`', 'the rule read once'],
+    ['doc', '**Forward only.**', '**Either way.**', 'a move backwards'],
+    ['doc', 'execute, a Leg and a repair hand-off never run the verb', 'a Leg may run the verb', 'whose move it is, in the doc'],
+    ['doc', 'Nothing else moves a rollout but the\ntwo moves below:', 'Nothing else moves a rollout:', 'the doc denies its own section'],
+    ['execute', "repair's `--stops` runs it, a lead and a Leg never do.", 'a lead may run it.', '§ 1.5 gives it to a lead'],
+    ['context', 'by a held move the\n  **Stops pass** makes', 'by hand', "the glossary's exception"],
+    ['adr', '*(Amended by ADR 0090 § p72-13, 2026-12-24:', '*(Amended 2026-12-24:', "ADR 0043's Status"],
+    ['adr', "and a held chain's move, ADR 0090 § p72-13.)*", 'and no other.)*', "ADR 0043's Decision"],
+  ]
+  for (const [key, from, to, why] of swaps) only(edit(key, from, to), 'held-move', why)
+})
+
+test('the rules are all named (18) and each has a control', () => {
+  assert.equal(RULES.length, 18)
   assert.deepEqual(RULES.filter((r) => !CONTROLLED.has(r)), [])
 })

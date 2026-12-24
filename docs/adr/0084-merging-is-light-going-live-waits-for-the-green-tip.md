@@ -262,7 +262,8 @@ defers the task, which leaves the queue and lets the hold go.
 Once a Speed fix that changes engine code (a path under `skills/` or `hooks/`, their tests and fixtures excluded, not
 any change in the engine's repo; p54-14) is live at the Green tip, each running rollout makes an **Engine catch-up**: it
 starts nothing new, lets what is running finish, moves onto a fresh Engine snapshot at the Green tip, and carries on.
-ADR 0043's "nothing moves a rollout's snapshot mid-run" now has this one exception.
+ADR 0043's "nothing moves a rollout's snapshot mid-run" now has this one exception. *Amended 2026-12-24 (p72-13):* it
+has a second, the Stops pass's held move of a serial chain (ADR 0090 § p72-13).
 
 ## Decided for you
 

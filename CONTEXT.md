@@ -887,7 +887,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   serial chains that read the marker: it launches nothing until its own
   Surface re-check passes, so no cycle forms. A serial chain stamped with an
   engine snapshot from before P41-3 keeps it until one of its Legs closes
-  `stopped:` (ADR 0043's move rule), and reads no surface-wait marker
+  `stopped:` (ADR 0043's move rule) or a held move takes it (ADR 0090
+  § p72-13), and reads no surface-wait marker
   meanwhile: every serial resume read of such a chain (begin's re-check,
   `check --resume`, the Waiting list) reads each parallel rollout by the old
   rule, never the marker's release. So while such a chain reaches a parallel
@@ -1517,8 +1518,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   lead's scripts, Workflow engine and skill prose all come from it for the
   whole run, as do status's and repair's for that rollout, whichever session
   runs them, so the Primary checkout can move under a **Running rollout**. A
-  rollout moves to a newer snapshot only at its **Reinstate** or an **Engine
-  catch-up** (ADR 0043, ADR 0084 d5); a
+  rollout moves to a newer snapshot only at its **Reinstate**, at an **Engine
+  catch-up** (ADR 0043, ADR 0084 d5) or, for a serial chain no Leg can begin
+  by itself or one all done with its Complete never run, by a held move the
+  **Stops pass** makes (`engine-snapshot.py move-held`, ADR 0090 § p72-13); a
   note that names none is stamped at its next Reinstate or Leg begin. A
   session's rendered prose is followed only when its git `ident` prose id is
   the snapshot's own; otherwise the snapshot's SKILL.md is read as a file
@@ -1983,8 +1986,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   working), asks nothing and notifies nobody. It hands what it rerouted,
   and each `open` task a wait it named waits on, to schedule's ask-nothing
   mode once, in the pass that wrote them, one run per project and place
-  (p72-4, ADR 0090 § p72-4); those runs are the one write **Cleared for
-  you** does not record. The Stage starts it once a
+  (p72-4, ADR 0090 § p72-4). First of all it moves each held or all-done
+  chain still read by an older engine's rule onto a current **Engine
+  snapshot** (p72-13, ADR 0090 § p72-13). Those runs and those moves are the
+  two writes **Cleared for you** does not record. The Stage starts it once a
   day. _Avoid_: auto-clear, triage pass.
 - **Cleared for you** — the Stops pass's ledger
   (`~/.local/state/thread/events/cleared.jsonl`, run_record.py's `cleared`):

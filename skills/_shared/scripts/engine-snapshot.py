@@ -3,7 +3,10 @@
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py cut [--at SHA] [--verb V] [--prose-id H]
         [--tasks-dir D] [--now T]
-    python3 <snapshot>/skills/_shared/scripts/engine-snapshot.py adopt --rollout <note> [--tasks-dir D] [--now T]
+    python3 <snapshot>/skills/_shared/scripts/engine-snapshot.py adopt --rollout <note> [--held] [--tasks-dir D]
+        [--now T]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py move-held --rollout <note> [--tasks-dir D]
+        [--now T]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <note> [--verb V]
         [--prose-id H] [--tasks-dir D]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py retire [--tasks-dir D] [--now T]
@@ -103,7 +106,20 @@ install: nothing to cut, so it runs from the plugin root; resolve passes `primar
 A launch, a heartbeat, a cold resume, a Stage re-send or a repair hand-off is none of these, so it cuts nothing; a Leg
 that one of them starts resolves at its own § 1 entry. Nothing else cuts but an Engine catch-up's own move (its rows
 above): the lead's self-Reinstate after `next` reports `halt: catch-up`, or a serial chain's Leg begin under an open
-take.
+take; and the held move, below.
+
+The held move (move-held; ADR 0090 § p72-13; the Stops pass's S1a, skills/repair/stops.md). A stamped serial chain that
+no Leg can begin by itself (held behind another chain, stuck or run by hand), or one all done with its Complete never
+run (listed or not), never gets to the Leg begin after a `stopped:` close, so the move rule above would leave it on its
+engine for good. It moves between its Legs, to the snapshot an ordinary cut makes. Whether it may is
+unfinished-rollout.py's held_move, the rule's one copy, read twice: by move-held before anything is fetched or cut, and
+by the new snapshot's own `adopt --held`, under the chain's Leg lock (leg.py's Lock, which `leg.py begin` takes too) and
+before its first read of the note, so a Leg that began meanwhile refuses it. One window is left: leg.py asks guard()
+before `begin` takes that lock and never under it, so a `begin` from the old root that passed the guard and then waited
+on this move writes its `began` line from the old engine; that Leg's next guarded verb refuses and is re-run from the
+new root (engine-snapshot.md § The held move). It moves only forward, no Leg session stands while it does, and a chain's
+note is its whole state between Legs, so it drops no handle. Its line is `- <now> engine snapshot moved while held:
+<old12> → <new12> (ADR 0090 § p72-13)` under `## Notes`, never a Catch-up log line. `move.due` never reads it.
 
 The Engine catch-up's read (lacking(note, root), importable; reconcile-rollout.py `catch-up` maps the units onto it).
 For a stamped note S = its engine_sha; in the git Primary of `root` (the rollout's own snapshot): default-branch.sh,
@@ -173,6 +189,16 @@ Verbs.
           has none to restamp).
           Idempotent. Prints {snapshot, sha, from (the old engine_sha on a move, else null), changed}: changed is
           true on a move and on an unstamped note's first stamp (from null).
+          `--held` (move-held's second half): under the chain's Leg lock, a chain held_move lets move takes the same
+          stamps and MIGRATIONS and the held move's line, in one save, and prints `rollout` and `why` too. At the
+          chain's own sha it writes nothing: from null, changed false, exit 0. Exit 5, nothing written: the rule
+          refuses, or a read it needs fails; the Leg lock is held past its bound; or HEAD is no strict descendant of
+          the chain's engine_sha.
+  move-held The held move (above), from the live plugin root: held_move, then the ordinary cut (cut's prose left out),
+          then `adopt --held` from the snapshot it made, whose JSON line and exit code are its own. Exit 0: moved, or
+          `changed: false` when the chain may still move and is already at that sha. 5: adopt --held's, a repeat on a
+          chain its move freed included (the rule is read first, so nothing is cut). 2, 3 and 4: cut's and adopt's (a
+          snapshot from before p72-13 does not know `--held`: exit 2, nothing written).
   resolve Read-only. Reads only engine_snapshot, engine_sha, shape, status, paused, paused_for, superseded_by, the
           Leg log's `closed:` and `began:` lines and the `## Catch-up log`; never protocol_version. Exit 0 prints
           {rollout, note, snapshot, sha,
@@ -206,6 +232,7 @@ import sys
 import time
 from datetime import datetime
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.dont_write_bytecode = True
 
@@ -215,6 +242,7 @@ SELF_REL = "skills/_shared/scripts/engine-snapshot.py"
 DEFAULT_BRANCH_REL = "skills/execute/scripts/default-branch.sh"
 GREEN_REL = "skills/_shared/scripts/green-tip.py"   # the cut's sha: the Green tip (ADR 0084 d1, p54-6)
 RR_REL = "skills/execute/scripts/reconcile-rollout.py"
+UR_REL = "skills/_shared/scripts/unfinished-rollout.py"   # the held move's rule (held_move, p72-13)
 DEFAULT_TASKS_DIR = "~/repos/obsidian/Work/Tasks"
 LOCK_REASON = "thread Engine snapshot (ADR 0043)"
 GRACE_HOURS = 24.0
@@ -875,7 +903,8 @@ def _now(raw):
     return (dt if dt.tzinfo else dt.astimezone()).timestamp()
 
 
-def cmd_cut(a):
+def _cut(a):
+    """The cut (the header's `cut`): its JSON line as a dict. cmd_cut prints it; move-held adopts from it."""
     primary, why = git_primary(ROOT)
     if primary is None:
         raise Fail(4, "engine-snapshot cut: no git Primary (%s): no snapshot cut; the rollout runs unstamped from the "
@@ -943,9 +972,12 @@ def cmd_cut(a):
         if line.startswith("retired "):
             sys.stderr.write("engine-snapshot cut: swept: %s\n" % line)
     snap = real(snap)
-    print(json.dumps({"snapshot": snap, "sha": sha, "sha12": sha12, "reused": reused, "primary": primary,
-                      "default": default, "prose": prose(a.verb, a.prose_id, snap), "from": frm, "green": green,
-                      "origin": origin, "why": why}))
+    return {"snapshot": snap, "sha": sha, "sha12": sha12, "reused": reused, "primary": primary, "default": default,
+            "prose": prose(a.verb, a.prose_id, snap), "from": frm, "green": green, "origin": origin, "why": why}
+
+
+def cmd_cut(a):
+    print(json.dumps(_cut(a)))
     return 0
 
 
@@ -1118,12 +1150,56 @@ def _load_rr():
     return mod
 
 
-def cmd_adopt(a):
+def _held_mods():
+    """(unfinished-rollout.py, reconcile-rollout.py, leg.py), this root's, for the held move alone: unfinished-rollout.py
+    loads the other two and holds the rule (held_move). A script that will not load is exit 2."""
+    try:
+        spec = importlib.util.spec_from_file_location("thread_unfinished_rollout_es", os.path.join(ROOT, UR_REL))
+        ur = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(ur)
+        rr = ur.load_rr()
+        return ur, rr, ur.load_leg(rr)
+    except SystemExit:   # its die(), which has printed the reason
+        raise Fail(2, "engine-snapshot: the held move's scripts will not load from %s: nothing written" % ROOT)
+    except Exception as e:  # noqa: BLE001
+        raise Fail(2, "engine-snapshot: cannot load %s (%s: %s): nothing written" % (UR_REL, type(e).__name__, e))
+
+
+def _held_why(ur, rr, a, path, verb, tail):
+    """Why the chain at `path` may move while it is held (held_move, read now), else exit 5 with the rule's refusal.
+    Its tasks dir is --tasks-dir, else the one the note sits in."""
+    tasks = Path(os.path.expanduser(a.tasks_dir)) if a.tasks_dir else Path(path).parent
+    now = datetime.fromtimestamp(_now(a.now)).astimezone()
+    movable, why = ur.held_move(rr, tasks, Path(path), now)
+    if not movable:
+        raise Fail(5, "engine-snapshot %s: [[%s]] does not move while held: %s; %s" % (verb, Path(path).stem, why, tail))
+    return why
+
+
+def _live_note(a, verb):
     path = find_note(a.rollout, a.tasks_dir)
     if path is None:
-        raise Fail(2, "engine-snapshot adopt: no rollout note at %s" % a.rollout)
+        raise Fail(2, "engine-snapshot %s: no rollout note at %s" % (verb, a.rollout))
     if is_archived(path):
-        raise Fail(2, "engine-snapshot adopt: %s is archived: a finished rollout never moves" % path)
+        raise Fail(2, "engine-snapshot %s: %s is archived: a finished rollout never moves" % (verb, path))
+    return path
+
+
+def cmd_move_held(a):
+    path = _live_note(a, "move-held")
+    ur, rr, _leg = _held_mods()
+    _held_why(ur, rr, a, path, "move-held", "nothing cut, nothing written")
+    a.at = a.verb = a.prose_id = None   # the ordinary cut, never `--at`, and no text to hand over
+    argv = [sys.executable, os.path.join(_cut(a)["snapshot"], SELF_REL), "adopt", "--held", "--rollout", path]
+    for flag, value in (("--tasks-dir", a.tasks_dir), ("--now", a.now)):
+        if value:
+            argv += [flag, value]
+    rc = subprocess.run(argv, stdin=subprocess.DEVNULL).returncode   # its line and its reason are this verb's
+    return rc if rc >= 0 else 1
+
+
+def cmd_adopt(a):
+    path = _live_note(a, "adopt")
     primary, why = git_primary(ROOT)
     if primary is None:
         raise Fail(2, "engine-snapshot adopt: run it from a snapshot (no git Primary: %s)" % why)
@@ -1131,7 +1207,19 @@ def cmd_adopt(a):
     if problem is not None:
         raise Fail(2, "engine-snapshot adopt: run it from a snapshot: %s" % problem)
     sha = git_out(ROOT, "rev-parse", "HEAD")
-    rr = _load_rr()
+    if not a.held:
+        return _adopt(a, path, sha, _load_rr())
+    ur, rr, leg = _held_mods()
+    try:
+        with leg.Lock(SimpleNamespace(slug=Path(path).stem, dry=False)):
+            # Every read of the chain comes after the lock: one before it could be a Leg's begin old.
+            return _adopt(a, _live_note(a, "adopt"), sha, rr, held=_held_why(ur, rr, a, path, "adopt", "nothing written"))
+    except leg.Refuse as e:
+        raise Fail(e.code, "engine-snapshot adopt: %s" % e.msg)
+
+
+def _adopt(a, path, sha, rr, held=None):
+    """adopt's stamps, line and save. `held`: held_move's why, for a move made while the chain is held."""
     note = rr.Note(Path(path))
     old_stamp, old_sha = scalar(note.get("engine_snapshot")), scalar(note.get("engine_sha"))
     want = tilde(ROOT)
@@ -1143,6 +1231,15 @@ def cmd_adopt(a):
     op = catch_up_open(note.render())
     serial = scalar(note.get("shape")).lower() == "serial"
     catching = op is not None and bool(old_sha) and (serial or scalar(note.get("paused_for")).lower() == CATCH_UP)
+    out = {"snapshot": ROOT, "sha": sha, "from": moved_from, "changed": changed}
+    if held is not None:
+        out.update(rollout=Path(path).stem, why=held)
+        if moved_from is None:   # already at this sha
+            print(json.dumps(dict(out, changed=False)))
+            return 0
+        if git(ROOT, "merge-base", "--is-ancestor", old_sha, sha).returncode != 0:
+            raise Fail(5, "engine-snapshot adopt: this snapshot %s is not past the rollout's %s: a held move goes only "
+                          "forward; nothing written" % (sha[:12], old_sha[:12]))
     if catching and (old_sha == sha or git(ROOT, "merge-base", "--is-ancestor", old_sha, sha).returncode != 0):
         raise Fail(5, "engine-snapshot adopt: this snapshot %s is not past the rollout's %s (the cut landed at or "
                       "behind it): an Engine catch-up moves only forward; nothing written" % (sha[:12], old_sha[:12]))
@@ -1169,8 +1266,9 @@ def cmd_adopt(a):
                 if minutes is not None:
                     event["drainMinutes"] = minutes
             else:
-                note.append_line("## Notes", "- %s engine snapshot moved at reinstate: %s → %s (ADR 0043)"
-                                 % (stamp, moved_from[:12], sha[:12]))
+                note.append_line("## Notes", "- %s engine snapshot moved %s" % (stamp, (
+                    "while held: %s → %s (ADR 0090 § p72-13)" if held is not None else
+                    "at reinstate: %s → %s (ADR 0043)") % (moved_from[:12], sha[:12])))
             warns = rr._restamp_verifier(note, now)
         try:
             note.save()
@@ -1181,7 +1279,7 @@ def cmd_adopt(a):
     if event is not None:
         rr._event(os.path.splitext(os.path.basename(path))[0], "catch-up", None, event, None,
                   ts=now.isoformat() if a.now else None)
-    print(json.dumps({"snapshot": ROOT, "sha": sha, "from": moved_from, "changed": changed}))
+    print(json.dumps(out))
     return 0
 
 
@@ -1281,8 +1379,14 @@ def parser():
     c.add_argument("--now")
     ad = sub.add_parser("adopt", help="stamp a rollout note with the snapshot this runs from")
     ad.add_argument("--rollout", required=True)
+    ad.add_argument("--held", action="store_true",
+                    help="move a held serial chain (move-held's second half): under its Leg lock, by held_move's rule")
     ad.add_argument("--tasks-dir", dest="tasks_dir")
     ad.add_argument("--now")
+    mh = sub.add_parser("move-held", help="cut, then move a serial chain that is held or all done (ADR 0090)")
+    mh.add_argument("--rollout", required=True)
+    mh.add_argument("--tasks-dir", dest="tasks_dir")
+    mh.add_argument("--now")
     r = sub.add_parser("resolve", help="the rollout's engine root, the hand-over and the move rule (read-only)")
     r.add_argument("--rollout", required=True)
     r.add_argument("--verb")
@@ -1300,7 +1404,8 @@ def parser():
     return p
 
 
-VERBS = {"cut": cmd_cut, "adopt": cmd_adopt, "resolve": cmd_resolve, "retire": cmd_retire, "guard-pr": cmd_guard_pr}
+VERBS = {"cut": cmd_cut, "adopt": cmd_adopt, "move-held": cmd_move_held, "resolve": cmd_resolve, "retire": cmd_retire,
+         "guard-pr": cmd_guard_pr}
 
 
 def main(argv=None):

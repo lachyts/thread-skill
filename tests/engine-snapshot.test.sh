@@ -16,6 +16,10 @@
 #          and at a serial chain's first Leg or first after any close, never mid-Leg (a take-over) nor with no git
 #          Primary; an Engine catch-up's open line (paused_for: catch-up, a serial take with no Leg open) moves, its
 #          made or closed one never
+#   M2     the held move (p72-13): move-held on a chain held behind another and on one all done whose Complete never ran
+#          writes both stamps and one ## Notes line; a live Leg, an archived note and a repeat are refused, nothing cut or
+#          written; the rest of the rule is one table over held_move; forward only, read under the Leg lock; `stops`'
+#          engines[]
 #   G1-G3b the guards: every wrong-root CLI refuses with `engine-snapshot:` and writes nothing (a task-keyed
 #          reconcile-rollout verb with --rollout left off, and reconcile's stdin rows, included); the exemptions
 #          (`join` and prove among them, ADR 0078 d6 and d1);
@@ -574,6 +578,206 @@ cmp -s "$TASKS/m1f.md" "$T/m1f.before"; ok "$?" 0 "M1: … the note byte-equal"
 ok "$rc" 0 "M1: … from the snapshot → 0"; hasnt "$(cat "$T/err")" "engine-snapshot:" "M1: … the guard passes there"
 ok "$(grep -c 'Leg 1 began:' "$TASKS/m1f.md")" 1 "M1: … one Leg 1 began: line"
 ok "$(dw m1f)" "0|false|serial: no Leg has closed stopped" "M1: … Leg 1 open on its snapshot → not due"
+
+# ════ M2: the held move (p72-13, ADR 0090 § p72-13) ═════════════════════════════════════════════════════════════
+echo "== M2"
+# Its own vault, so `waiting` and `stops` read only its chains. $OLD is a snapshot whose unfinished-rollout.py carries
+# none of the three readers' probes (an engine from before P41-3); the real file is then put back, so origin's tip $MN
+# is a commit no snapshot holds yet: a refusal that cut anything shows in $H.
+MV="$T/m2/vault/Work/Tasks"; mkdir -p "$MV/Archive/Rollouts"; URF=skills/_shared/scripts/unfinished-rollout.py
+echo '# an engine from before P41-3' > "$W/$URF"; git -C "$W" commit -qam "an old engine"; git -C "$W" push -q origin master; MO=$(tip)
+es "$P" cut --tasks-dir "$MV"; OLD=$(j 'd["snapshot"]')
+cp "$P/$URF" "$W/$URF"; git -C "$W" commit -qam "the current engine"; git -C "$W" push -q origin master; MN=$(tip); NEW="$H/${MN:0:12}"
+OLDST="engine_snapshot: \"$OLD\""$'\n'"engine_sha: $MO"
+# mc <chain> <task>~<status>~<token>[~<frontmatter line>]...: a chain in $MV, `chain_copies: []` (without the key it
+# would read blocked, and move for the wrong reason), `start: unattended` (UN=0 leaves it off), stamped on $OLD (ST:
+# other stamp lines, empty for none); LEGS: its Leg log (never M1's LOG); FM: one more frontmatter line
+mc() {
+  ST="${ST-$OLDST}" UN="${UN:-1}" LEGS="${LEGS:-}" FM="${FM:-}" SHAPE="${SHAPE-shape: serial}" python3 - "$MV" "$T/launch" "$@" <<'PY'
+import os, sys
+T, F, slug, *rows = sys.argv[1:]
+E = os.environ
+toks, lines = [], []
+for i, r in enumerate(rows, 1):
+    t, st, tok, *extra = r.split("~")
+    toks.append(tok)
+    lines.append(f"| {i} | [[{t}\\|{t}]] | `cc-demo` from `{F}` | `{tok}` |")
+    fm = [f"status: {st}", f'rollout: "[[{slug}]]"'] + (["leg: 1"] if st == "done" else []) + extra
+    open(f"{T}/{t}.md", "w").write("---\ntags: [task]\n" + "\n".join(fm) + '\nprojects:\n  - "[[Demo]]"\n---\n\n## Notes\n\nDo it.\n')
+fm = ["status: open", "projects:", '  - "[[Demo]]"', "captured: 2026-10-01", "protocol_version: 5"]
+fm += [x for x in (E["ST"], E["SHAPE"], "chain_copies: []", "" if E["UN"] == "0" else "start: unattended", E["FM"]) if x]
+text = "---\ntags: [task, rollout]\n" + "\n".join(fm) + "\nsurfaces:\n" + "".join(f'  - "{x}"\n' for x in dict.fromkeys(toks))
+text += "---\n\n## Notes\n\nA chain.\n\n## Queue\n\n| # | Task | Launch | Surfaces |\n|---|---|---|---|\n" + "\n".join(lines) + "\n"
+open(f"{T}/{slug}.md", "w").write(text + (f"\n## Leg log\n\n{E['LEGS']}\n" if E["LEGS"] else ""))
+PY
+}
+lb() { echo "- 2026-10-${1}T08:00+00:00 Leg 1 began: leg-1 session s1 in cc-demo from $T/launch"; }   # lb <day>
+lc() { printf '\n- 2026-10-21T09:00+00:00 Leg 1 closed: %s' "$1"; }                                  # lc <outcome>
+HOFF="handoff to Leg 2 in cc-demo from $T/launch"; LOST=$(lc 'lost (its session died)')
+RL=$'\n- 2026-10-21T10:00+00:00 restart: Leg 2'; HOM=$'\n- 2026-10-21T09:05+00:00 Leg 1 hand-over: manual (no thread tool)'
+AS=$'\n- 2026-10-20T08:10+00:00 Leg 1 set aside [['
+# hh holds two cells by the whole-cell reading alone: rows set aside, never begun (p71-2 d1's rule 2 reads them empty)
+ST="" LEGS="$(lb 20)${AS}hh1]] (blocked): preflight${AS}hh2]] (blocked): preflight$(lc 'chain stuck: 2 set aside')" \
+  mc hh "hh1~blocked~ext:m2a" "hh2~blocked~ext:m2b"
+ST="" LEGS="$(lb 20)$LOST" mc hq "hq1~open~ext:m2c"                                       # holds ext:m2c on every engine
+mc hr "hr1~open~ext:m2a"                                                                 # held by hh, never begun
+LEGS="$(lb 21)$(lc "$HOFF")$HOM$RL listed" mc hs "hs1~done~ext:m2s" "hs2~open~ext:m2b"    # held, its restart listed
+LEGS="$(lb 21)$(lc 'chain stuck: 1 set aside')" mc dd "dd1~done~ext:m2d"                  # all done, no Complete
+LEGS="$(lb 21)$(lc 'chain stuck: 1 set aside')$RL listed" mc de "de1~done~ext:m2e"        # … its restart listed
+LEGS="$(lb 21)$(lc "$HOFF")$HOM" mc df "df1~done~ext:m2f"                                 # … awaiting its successor
+LEGS="$(lb 21)$(lc 'chain stuck: 0 set aside')" mc ks "ks1~done~ext:m2g" 'ks2~open~ext:m2g~blocked-by: "[[m2-outside]]"'
+UN=0 mc kn "kn1~open~ext:m2h"                                                            # the two live shapes: ks, kn
+printf -- '---\ntags: [task]\nstatus: open\nprojects:\n  - "[[Demo]]"\n---\n\n## Notes\n\nOutside.\n' > "$MV/m2-outside.md"
+LEGS="$(lb 21)" mc lv "lv1~in_progress~ext:m2i~owner: leg-1"                              # a Leg open
+LEGS="$(lb 21)$LOST$RL pending (session s2)" mc lp "lp1~open~ext:m2j"
+LEGS="$(lb 21)$LOST$RL started s2" mc lt "lt1~open~ext:m2k"
+LEGS="$(lb 21)$(lc "$HOFF")" mc lw "lw1~done~ext:m2l"                                     # all done, its last Leg closing
+FM="paused: 2026-10-26T09:00+00:00" UN=0 mc pa "pa1~open~ext:m2m"
+ST="$STAMP"$'\n'"$SHA" mc bd "bd1~open~ext:m2c"                                          # held, on an engine with every probe
+UN=0 mc lk "lk1~open~ext:m2n"                                                            # movable, for the lock
+mkeep() { cp "$MV/$1.md" "$T/m2.$1"; }
+msame() { cmp -s "$MV/$1.md" "$T/m2.$1" && echo same || echo changed; }
+mv2() { mkeep "$1"; es "$P" move-held --rollout "$MV/$1.md" --tasks-dir "$MV"; }
+adh() { mkeep "$2"; es "$1" adopt --held --rollout "$MV/$2.md" --tasks-dir "$MV"; }   # adh <root> <chain>
+# mdiff <chain>: every line the move changed, a log line's stamp cut
+mdiff() { diff "$T/m2.$1" "$MV/$1.md" | grep '^[<>]' | sed -e 's/^\(> - \)[0-9][0-9T:+-]* /\1/' | tr '\n' '|'; }
+stops() { py "$P" "$URF" stops --tasks-dir "$MV"; }
+DUE='d["due"] - sum(x["held"] is None for x in d["stops"])'   # what the engines add to due (no broken or unrecorded here)
+wheld() { py "$P" "$URF" waiting --tasks-dir "$MV"; j "next((x['held_by'] for x in d['waiting'] if x['slug'] == '$1'), 'off')"; }
+
+ok "$(wheld hr)" hh "M2: before, hr is held by hh: its engine reads the whole cell of a row nobody began"
+stops
+ok "$(j 'sorted(x["rollout"] for x in d["engines"])')" '["dd", "de", "df", "hr", "hs", "kn", "ks", "lk"]' \
+  "M2: stops lists each movable chain an older reader still reads: none with a Leg or a pause, nor one whose engine has every probe"
+ok "$(j '[[x["project"], x["engine"], x["old"], x["why"]] for x in d["engines"] if x["rollout"] == "hr"]')" \
+  "[[\"Demo\", \"${MO:0:12}\", \"its engine snapshot $OLD is from before P41-3\", \"held by [[hh]]\"]]" \
+  "M2: … each with its project, its engine, what that lacks and why it may move"
+ok "$(j "$DUE")" 8 "M2: … and due counts them, so a day with no stop still starts the pass"
+
+# the refusals come first, while origin's tip has no snapshot
+before=$(snaps)
+mrefused() { ok "$rc|$out|$(msame "$1")" "5||same" "M2: $3 → exit 5, the note byte-equal"; has "$err" "$2" "M2: … saying why"; }
+mv2 lv; mrefused lv "a Leg is live (open Leg 1)" "a chain with a live Leg"
+cp "$MV/hr.md" "$MV/Archive/Rollouts/m2ar.md"
+es "$P" move-held --rollout "$MV/Archive/Rollouts/m2ar.md" --tasks-dir "$MV"
+ok "$rc|$out|$(cmp -s "$MV/Archive/Rollouts/m2ar.md" "$MV/hr.md" && echo same)" "2||same" "M2: an archived note → exit 2, nothing written"
+rm -f "$MV/Archive/Rollouts/m2ar.md"
+ok "$(snaps)|$([ -e "$H/.cut/${MN:0:12}" ] && echo cut || echo none)" "$before|none" "M2: … and no refusal cut a snapshot, though origin moved"
+# the rest of the rule, one table through held_move
+SHAPE="" mc xp "xp1~open~ext:x1"
+ST="" mc xu "xu1~open~ext:x2"
+FM='superseded_by: "[[hr]]"' mc xs "xs1~open~ext:x3"
+LEGS="$(lb 21)$LOST"$'\n\n## Catch-up log\n\n- 2026-10-21T10:00+00:00 take at 0123456789ab from 0123456789ab: [[f]]' UN=0 mc xt "xt1~open~ext:x4"
+LEGS="$(lb 21)$(lc 'halted: a red verify')" mc xh "xh1~open~ext:x5"
+FM="paused: 2026-10-26T09:00+00:00" LEGS="$(lb 21)$LOST" mc xd "xd1~done~ext:x6"
+LEGS="$(lb 21)$(lc 'stopped: out of time')" UN=0 mc xo "xo1~open~ext:x7"
+mc xf "xf1~open~ext:x8"
+LEGS="$(lb 21)$LOST$RL listed" mc xr "xr1~open~ext:x9"
+LEGS="$(lb 21)$LOST$RL listed" mc xi "xi1~open~ext:x10~scheduled: 2099-01-01"
+LEGS="$(lb 21)$LOST$RL listed" mc xe "xe1~dropped~ext:x11"
+LEGS="$(lb 21)$LOST$RL manual (no thread tool)" mc xm "xm1~open~ext:x12"
+LEGS="$(lb 21)$LOST" mc xl "xl1~in_progress~ext:x14~owner: leg-1"                         # stalled: a lost Leg's claim
+FM="incomplete: true" mc xn "xn1~open~ext:x15"
+LEGS="$(lb 21)$(lc "$HOFF")"$'\n- 2026-10-21T09:05+00:00 Leg 1 hand-over: started s2' mc xv "xv1~open~ext:x16"
+# stopped, and stalled, each listed again by repair and held by hh: the listed restart supersedes what the chain read
+LEGS="$(lb 21)$(lc 'stopped: out of time')$RL listed" mc xq "xq1~open~ext:m2a"
+LEGS="$(lb 21)$LOST$RL listed" mc xk "xk1~in_progress~ext:m2b~owner: leg-1"
+mc xb "xb1~open~ext:x13"; echo 'no frontmatter' > "$MV/xg.md"   # xb's hold will not read (below), nor xg's note
+python3 - "$P" "$MV" > "$T/m2.table" 2> "$T/err" <<'PY'
+import importlib.util, sys
+from datetime import datetime, timezone
+from pathlib import Path
+spec = importlib.util.spec_from_file_location("ur_m2", sys.argv[1] + "/skills/_shared/scripts/unfinished-rollout.py")
+U = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(U)
+rr, tasks, now = U.load_rr(), Path(sys.argv[2]), datetime.now(timezone.utc)
+leg = U.load_leg(rr)
+hold_of = leg.hold_of
+def planted(chain, read):
+    if chain.ctx.slug == "xb":
+        raise leg.Refuse(1, "planted")
+    return hold_of(chain, read)
+leg.hold_of = planted
+NOLEG = "no Leg of it begins by itself: "
+for slug, want, why in (
+        ("xp", False, "not a serial chain"), ("xu", False, "unstamped"), ("xs", False, "superseded"),
+        ("xt", False, "an Engine catch-up's take is open"), ("xh", False, "its chain reads halted"),
+        ("pa", False, "its chain reads paused"), ("xd", False, "its chain reads paused"),
+        ("xo", False, "its chain reads stopped"), ("xf", False, "free to run"), ("xr", False, "free to run"),
+        ("xi", False, "its chain is idle"), ("xe", False, "every row has left the chain"),
+        ("xm", True, NOLEG + "its chain reads restarting"), ("xb", None, "its hold cannot be read"),
+        ("xg", None, "its note cannot be read"),
+        ("lp", False, "a Leg is live (restart Leg 2 (pending))"), ("lt", False, "a Leg is live (restart Leg 2 (started))"),
+        ("lw", False, "a Leg is live (closing Leg 1 (session s1))"), ("xv", False, "a Leg is live (handover started s2)"),
+        ("xl", False, "its chain reads stalled"), ("xn", False, "its chain reads incomplete"),
+        ("xq", True, "held by [[hh]]"), ("xk", True, "held by [[hh]]"), ("hs", True, "held by [[hh]]"),
+        ("de", True, "every task is done"), ("df", True, "every task is done"),
+        ("ks", True, NOLEG + "its chain reads stuck"), ("kn", True, NOLEG + "no start: unattended"),
+        ("bd", True, "held by [[hq]]")):   # bd: on an engine with every probe, so never listed, yet it may move by name
+    got = U.held_move(rr, tasks, tasks / (slug + ".md"), now)
+    print("ok" if got[0] is want and got[1].startswith(why) else "%s: %r, not %r" % (slug, got, (want, why)))
+warns = []
+rows = [r["rollout"] for r in U.engine_rows(rr, tasks, now, warns) if r["rollout"].startswith("x")]
+print(rows, [w.split(": ")[1] for w in warns])
+PY
+ok "$(sort "$T/m2.table" | uniq -c | tr -s ' ' | tr '\n' '|')" " 1 ['xk', 'xm', 'xq'] ['xb']| 29 ok|" \
+  "M2: held_move: the refusals, a listed restart that is free, idle, empty or held (its last Leg stopped or its chain stalled), all-done chains, the two live shapes and two unreadable ones; engine_rows lists the movable ones and WARNs once of one it cannot read"
+rm -f "$MV"/x*.md
+
+# the moves
+MOVED="< engine_snapshot: \"$OLD\"|< engine_sha: $MO|> engine_snapshot: \"$NEW\"|> engine_sha: $MN|> - engine snapshot moved while held: ${MO:0:12} → ${MN:0:12} (ADR 0090 § p72-13)|"
+moved() {  # moved <chain> <why> <label>
+  mv2 "$1"
+  ok "$rc|$(j '[d["rollout"], d["snapshot"], d["sha"], d["from"], d["changed"], d["why"]]')" \
+    "0|[\"$1\", \"$NEW\", \"$MN\", \"$MO\", true, \"$2\"]" "M2: $3 → moved to origin's tip"
+  ok "$(mdiff "$1")" "$MOVED" "M2: … the two stamps and one line under ## Notes, nothing else"; }
+moved hr "held by [[hh]]" "a chain held behind another"
+ok "$(wheld hr)" null "M2: … it reads by the current rules: free, since hh's row was never begun"
+py "$NEW" "$URF" check --shape serial --resume hr --surface ext:m2a --tasks-dir "$MV"
+ok "$rc|$out" "0|none" "M2: … and its begin's own check, from the new root, agrees"
+moved dd "every task is done and its Complete never ran" "an all-done chain whose Complete never ran"
+stops
+ok "$(j 'sorted(x["rollout"] for x in d["engines"])')|$(j "$DUE")" '["de", "df", "hs", "kn", "ks", "lk"]|6' "M2: a moved chain leaves the list, and due"
+# a repeat: the rule is read before any cut, so a chain its move freed is no longer held
+push notes/m2.txt m2; before=$(snaps)
+mv2 hr; mrefused hr "free to run: its next Leg begins by itself" "a repeat on a chain its move freed"
+ok "$(snaps)" "$before" "M2: … nothing cut"
+adh "$NEW" dd; ok "$rc|$(j '[d["from"], d["changed"]]')|$(msame dd)" "0|[null, false]|same" \
+  "M2: a repeat on an all-done chain at that sha → changed false, still one line"
+adh "$B" dd; mrefused dd "is not past the rollout's ${MN:0:12}" "from a snapshot behind the chain's (forward only)"
+# the Leg lock: held past its bound, and taken before the first read
+mkeep lk
+python3 - "$THREAD_LEG_LOCK_DIR" "$NEW" "$MV" > "$T/out" 2> "$T/err" <<'PY'
+import fcntl, os, subprocess, sys
+d, root, tasks = sys.argv[1:4]
+os.makedirs(d, exist_ok=True)
+with open(d + "/lk.lock", "a") as f:
+    fcntl.flock(f, fcntl.LOCK_EX)
+    sys.exit(subprocess.run([sys.executable, root + "/skills/_shared/scripts/engine-snapshot.py", "adopt", "--held", "--rollout",
+                             tasks + "/lk.md", "--tasks-dir", tasks], env=dict(os.environ, THREAD_LEG_LOCK_TIMEOUT="0.1")).returncode)
+PY
+rc=$?; out=$(cat "$T/out"); err=$(cat "$T/err"); mrefused lk "/lk.lock" "a Leg verb holding the chain's lock"
+python3 - "$NEW" "$MV/lk.md" "$(lb 21)" > "$T/out" 2> "$T/err" <<'PY'
+import importlib.util, sys
+root, note, line = sys.argv[1:4]
+spec = importlib.util.spec_from_file_location("es_m2", root + "/skills/_shared/scripts/engine-snapshot.py")
+m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m)
+load = m._held_mods
+def _held_mods():   # a Leg begins while the move waits on the lock: its line lands before the lock is handed over
+    U, rr, leg = load()
+    enter = leg.Lock.__enter__
+    def __enter__(self):
+        with open(note, "a") as f:
+            f.write("\n## Leg log\n\n" + line + "\n")
+        return enter(self)
+    leg.Lock.__enter__ = __enter__
+    return U, rr, leg
+m._held_mods = _held_mods
+sys.exit(m.main(["adopt", "--held", "--rollout", note]))
+PY
+rc=$?; ok "$rc|$(fmv "$MV/lk.md" engine_sha)" "5|$MO" "M2: a Leg that began while the move waited on the lock → exit 5, no stamp written"
+has "$(cat "$T/err")" "a Leg is live (open Leg 1)" "M2: … the rule is read under the lock"
 
 # ════ G1: every wrong-root CLI refuses ══════════════════════════════════════════════════════════════════════════
 echo "== G1"

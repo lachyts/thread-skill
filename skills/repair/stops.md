@@ -3,9 +3,10 @@
 Repair's mode that clears the stops that are not Lachy's (p71-4, ADR 0090 § p71-4; CONTEXT.md **Stops pass**). The
 owner rule (p71-3) reads every needs-you item `his` or `system`. This pass takes each `system` stop, one at a time,
 clears it through thread-skill's own writers by the first of five rules that fits, and records every act in *Cleared
-for you* (CONTEXT.md **Cleared for you**), the list he reads where he next sits down. S6's schedule runs are the one
-write it does not record there: each note they write is stamped to start, its undo line in the pass's output
-([[thread-skill-followup-cleared-for-you-lists-the-stops-pass-schedule-runs]] tracks recording them). It runs with
+for you* (CONTEXT.md **Cleared for you**), the list he reads where he next sits down. S6's schedule runs and S1a's
+engine moves are the two writes it does not record there: each note a run writes is stamped to start, its undo line in
+the pass's output ([[thread-skill-followup-cleared-for-you-lists-the-stops-pass-schedule-runs]] tracks recording them);
+a move has no undo, and leaves one `## Notes` line on its chain and one line in the pass's output. It runs with
 nobody watching and asks nothing. Chorus's Stage sends `/thread:repair --stops` verbatim once a day while `stops` reads
 `due` above zero; he can run it by hand too. This file holds the mode's only copy of its rules: repair's SKILL.md
 points here.
@@ -13,16 +14,16 @@ points here.
 **Plugin root.** This file is read as a file, never rendered: run its commands by
 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/plugin-root.md`.
 
-**The order.** S0 → S1 → S2 → S3 → S4 → S5 → S6 → S7. Every command below names its own `--now` only where a step says so;
+**The order.** S0 → S1 → S1a → S2 → S3 → S4 → S5 → S6 → S7. Every command below names its own `--now` only where a step says so;
 the rest read the clock.
 
 ## S0. Scope, the never-list and the model
 
 - **Scope.** Every rollout of every project, parallel and serial, read through one list: `unfinished-rollout.py
-  stops`. The pass writes only through the eight commands below, and through S6's schedule runs, whose writes are
+  stops`. The pass writes only through the nine commands below, and through S6's schedule runs, whose writes are
   schedule's own (its **Under the Stops pass.**). Each recording command writes the stop's `## Stops pass` entry on
-  its home note and its pair of Cleared for you lines; nothing else of the pass's reaches a note but S6's runs, the one
-  write Cleared for you does not record.
+  its home note and its pair of Cleared for you lines; nothing else of the pass's reaches a note but S6's runs and
+  S1a's moves, the two writes Cleared for you does not record.
 - **Never.** The pass acts on a Felt check, a sign-in or a credential gate only by its named route (S4 § Routes, the
   stop's `route`, p72-1); it never acts on one that carries no `route`, a merge setting, a spend, an `unclosed` chain,
   a carried fix's Felt check or a check of feel or look (the owner rule's rules 1 and 2: never listed, and refused if
@@ -31,11 +32,11 @@ the rest read the clock.
   reads held; a routed Felt check is never held). It never writes a `## Launch`. It never edits a note by hand, sends a notification, raises a Call, starts a schedule run but S6's (schedule's
   **Under the Stops pass.**), asks a question or runs an undo: an undo is his, run by repair on his word (repair § 3, *Overturning a Cleared-for-you
   line*).
-- **Reads for route `felt`.** Besides the eight commands, the pass may run read-only `gh` and `git` reads (`gh pr
+- **Reads for route `felt`.** Besides the nine commands, the pass may run read-only `gh` and `git` reads (`gh pr
   view`, `gh pr checks`, `gh run view`, `git log`, `git show`) to make a Felt check an agent can make; none of them
   writes. No browser session, no key and no page load: a check that needs one is marked his on its first pass (S4
   § Routes).
-- **The eight commands.** These, and no other:
+- **The nine commands.** These, and no other:
   1. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops` (read-only, S1 and S4);
   2. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <note>` (read-only:
      the `root` an older engine's writer runs from);
@@ -45,10 +46,11 @@ the rest read the clock.
   5. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/leg.py wait-on`;
   6. `python3 <root>/skills/execute/scripts/reconcile-rollout.py defer`;
   7. `python3 <root>/skills/execute/scripts/reconcile-rollout.py record-answer`;
-  8. `python3 <root>/skills/execute/scripts/reconcile-rollout.py hand-back`.
+  8. `python3 <root>/skills/execute/scripts/reconcile-rollout.py hand-back`;
+  9. `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py move-held --rollout <note>` (S1a).
 
-  Commands 1 to 5 run from this plugin root, on every rollout (each is guard-exempt or read-only); 6 to 8 run from
-  the rollout's own `root`, which command 2 prints.
+  Commands 1 to 5 and 9 run from this plugin root, on every rollout (each is guard-exempt, unguarded or read-only); 6
+  to 8 run from the rollout's own `root`, which command 2 prints.
 - **The model.** The pass runs on Fable at `high`; on a Login whose Fable allowance is spent it runs on Opus, logged,
   never a stop. Every recording command passes `--ran <model id>`, so each ledger line says what ran. It is not a
   scheduled scan that stays on Opus: each stop takes a judgement no script makes (which rule fits, whether a written
@@ -76,11 +78,35 @@ Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py 
 and `route`, on a chain's row its `dependants`, `question`, `fingerprint` and `launch`, on a parallel set-aside or
 gate its `dependants` (p72-5), and on a row the pass handed back its `handed`, `unseen`, `behind` and `unlisted`),
 `broken[]`, `unbuilt[]` (a parallel rollout's waits too, p72-5) and `owed[]` (each row with its `project`, p72-4),
-`unrecorded[]`, `freed[]`, `due` and `held`.
+`unrecorded[]`, `freed[]`, `engines[]` (p72-13: each serial chain still read by an older engine's rule that may move
+while it is held, with its `engine`, `old` and `why`), `due` and `held`.
 A `sign-in-room` hold (needs-you source `sign-in-hold`, p72-6) is the system's and is never in `stops[]` or `due`: it
 lifts by itself, so the pass has nothing to clear.
-`due` also counts a handed-back row whose reading is unseen (its `unseen` true), so a pass runs to record it. `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) is read-only and never counted: the
+`due` also counts a handed-back row whose reading is unseen (its `unseen` true), so a pass runs to record it.
+It counts every `engines[]` row too, so a pass runs to move it. `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) is read-only and never counted: the
 pass acts on none of it. `due` 0 ends the pass at S7 with `0 acts`. Any other exit ends it too: print its stderr line, write nothing.
+
+## S1a. Move an old engine
+
+(p72-13, ADR 0090 § p72-13.) An `engines[]` chain is one no Leg can begin by itself, or one all done with its Complete
+never run. Neither gets to the Leg begin after a `stopped:` close that would move it, so every reader keeps reading it by
+its old engine's rule. The Waiting list may list an all-done one, so its Complete Leg can begin at any time: the verb
+reads the rule again under the chain's Leg lock, and a Leg that began first refuses the move. S1a moves each one to the
+current engine before anything else is cleared, so the commands S3 and S4 run from its `root` are the current engine's.
+For each `engines[]` row, one at a time:
+
+`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py move-held --rollout <its rollout note>`, with the
+Bash tool's `timeout: 600000` (it may fetch and cut).
+
+- **It moved** (exit 0, `changed` true): print `engine [[<rollout>]]: moved <from> → <sha>`, each its first twelve hex.
+  The verb has written the chain's `## Notes` line; the pass records nothing more.
+- **It did not** (any other exit, or `changed` false): print `engine [[<rollout>]]: refused: <its stderr line>` (or
+  `already at <sha>`). The verb wrote nothing. The row is left for the next pass: never marked his, never tried twice in
+  one pass, and never recorded as a stop, since it is none.
+- **A call its tool cut off** has no answer: run `stops` again. A chain gone from `engines[]` moved; one still in it is
+  counted refused.
+
+Then run `stops` again: S2 to S5 read that list. With no `engines[]` row S1a runs nothing.
 
 ## S2. Close what a cut left open
 
@@ -321,13 +347,14 @@ pass.** When S2 to S5 wrote, run `stops` again first.
   the pass never makes; the two chains take turns on any shared place (ADR 0067 d9).
 - **What it writes.** Only what the run writes: its note, stamped to start (its undo line), or its tasks joined to
   the project's running rollout (`joined [[<X>]]`, no stamp). The pass never supersedes a note, never makes a clone
-  (the run takes the clone question's No) and never edits what a run wrote. S6's runs are the one write Cleared for
-  you does not record.
+  (the run takes the clone question's No) and never edits what a run wrote. S6's runs and S1a's moves are the two
+  writes Cleared for you does not record.
 - **What it prints.** One line per run, `schedule [[<project>]] '<place or its Local:>': <the note> | joined [[<X>]]
   | <its stop line>`, then its undo line and its WARNs; and one `not scheduled: …` line per item it skipped or a run
   left out, with its why. A run that stops leaves its items listed for their project's next orient.
 
 ## S7. The last line
 
-The pass's last line is the count of its acts and runs: `<n> acts: <k> cleared, <h> his, <l> left; <s> schedule runs:
-<p> placed, <t> stopped; <u> not scheduled`.
+The pass's last line is the count of its acts, moves and runs: `<n> acts: <k> cleared, <h> his, <l> left; <e> engines:
+<m> moved, <r> refused; <s> schedule runs: <p> placed, <t> stopped; <u> not scheduled`. `refused` counts every S1a call
+that did not move its chain, one that printed `changed: false` included, so `<m>` and `<r>` add up to `<e>`.

@@ -78,8 +78,8 @@ undo the close of [[task]]           # § 1's Undo an automatic close, on Lachy'
 **Under `--stops`.** `/thread:repair --stops` names no rollout: it is the Stops pass (p71-4, ADR 0090 § p71-4), and
 `${CLAUDE_PLUGIN_ROOT}/skills/repair/stops.md` holds its only copy of the rules. Read it as a file and follow it from
 S0, instead of § 1 to § 7: it runs with nobody watching and asks nothing, so none of this file's questions, its status
-scan or its hand-off to execute runs under it. Its writes are the eight commands its S0 lists and S6's schedule runs
-(schedule's **Under the Stops pass.**, p72-4), and its undo lines are his, run only by § 3's *Overturning a Cleared-for-you line*.
+scan or its hand-off to execute runs under it. Its writes are the nine commands its S0 lists (S1a's moves of an old
+engine among them, p72-13) and S6's schedule runs (schedule's **Under the Stops pass.**, p72-4), and its undo lines are his, run only by § 3's *Overturning a Cleared-for-you line*.
 
 ### 1. Diagnose
 
@@ -96,7 +96,7 @@ Before any other read, run
 Its `root` is the engine root for every command below, and the hand-over is execute § 1.5's: when `prose.identical`
 is true keep following this text with `<root>` in place of the rendered root, else read
 `<root>/skills/repair/SKILL.md` as a file and follow it from § 1 (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/plugin-root.md`).
-Repair never moves a rollout's snapshot: a hand-off cuts nothing. Exit 3 (the snapshot is gone, moved or edited)
+Repair never moves a rollout's snapshot, but for `--stops`' held move (stops.md S1a): a hand-off cuts nothing. Exit 3 (the snapshot is gone, moved or edited)
 stops the run before anything is written: print its stderr line, which carries the remedy. Exit 2 (a usage error,
 such as a `--prose-id` given no value, or no note at that path), or any other exit but 0 and 3, stops it the same
 way, with its stderr line: it prints no `root`, so nothing runs from the rendered root. A guarded script run
