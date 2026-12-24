@@ -109,14 +109,17 @@ above): the lead's self-Reinstate after `next` reports `halt: catch-up`, or a se
 take; and the held move, below.
 
 The held move (move-held; ADR 0090 § p72-13; the Stops pass's S1a, skills/repair/stops.md). A stamped serial chain that
-no Leg can begin by itself (held behind another chain, stuck, run by hand, or all done with its Complete never run)
-never reaches a `stopped:` close, so the move rule above would leave it on its engine for good. It moves while it is
-held, to the snapshot an ordinary cut makes. Whether it may is unfinished-rollout.py's held_move, the rule's one copy,
-read twice: by move-held before anything is fetched or cut, and by the new snapshot's own `adopt --held`, under the
-chain's Leg lock (leg.py's Lock, which `leg.py begin` takes too) and before its first read of the note, so a Leg that
-began meanwhile refuses it. It moves only forward, no Leg session stands while it does, and a chain's note is its whole
-state between Legs, so it drops no handle. Its line is `- <now> engine snapshot moved while held: <old12> → <new12>
-(ADR 0090 § p72-13)` under `## Notes`, never a Catch-up log line. `move.due` never reads it.
+no Leg can begin by itself (held behind another chain, stuck or run by hand), or one all done with its Complete never
+run (listed or not), never gets to the Leg begin after a `stopped:` close, so the move rule above would leave it on its
+engine for good. It moves between its Legs, to the snapshot an ordinary cut makes. Whether it may is
+unfinished-rollout.py's held_move, the rule's one copy, read twice: by move-held before anything is fetched or cut, and
+by the new snapshot's own `adopt --held`, under the chain's Leg lock (leg.py's Lock, which `leg.py begin` takes too) and
+before its first read of the note, so a Leg that began meanwhile refuses it. One window is left: leg.py asks guard()
+before `begin` takes that lock and never under it, so a `begin` from the old root that passed the guard and then waited
+on this move writes its `began` line from the old engine; that Leg's next guarded verb refuses and is re-run from the
+new root (engine-snapshot.md § The held move). It moves only forward, no Leg session stands while it does, and a chain's
+note is its whole state between Legs, so it drops no handle. Its line is `- <now> engine snapshot moved while held:
+<old12> → <new12> (ADR 0090 § p72-13)` under `## Notes`, never a Catch-up log line. `move.due` never reads it.
 
 The Engine catch-up's read (lacking(note, root), importable; reconcile-rollout.py `catch-up` maps the units onto it).
 For a stamped note S = its engine_sha; in the git Primary of `root` (the rollout's own snapshot): default-branch.sh,
@@ -1380,7 +1383,7 @@ def parser():
                     help="move a held serial chain (move-held's second half): under its Leg lock, by held_move's rule")
     ad.add_argument("--tasks-dir", dest="tasks_dir")
     ad.add_argument("--now")
-    mh = sub.add_parser("move-held", help="cut, then move a serial chain that no Leg can begin by itself (ADR 0090)")
+    mh = sub.add_parser("move-held", help="cut, then move a serial chain that is held or all done (ADR 0090)")
     mh.add_argument("--rollout", required=True)
     mh.add_argument("--tasks-dir", dest="tasks_dir")
     mh.add_argument("--now")

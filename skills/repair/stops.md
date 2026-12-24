@@ -86,10 +86,12 @@ pass acts on none of it. `due` 0 ends the pass at S7 with `0 acts`. Any other ex
 
 ## S1a. Move an old engine
 
-(p72-13, ADR 0090 § p72-13.) An `engines[]` chain is held where no Leg of it can begin by itself, so it never reaches
-the `stopped:` close that would move it, and every reader keeps reading it by its old engine's rule. S1a moves each one
-to the current engine before anything else is cleared, so the commands S3 and S4 run from its `root` are the current
-engine's. For each `engines[]` row, one at a time:
+(p72-13, ADR 0090 § p72-13.) An `engines[]` chain is one no Leg can begin by itself, or one all done with its Complete
+never run. Neither gets to the Leg begin after a `stopped:` close that would move it, so every reader keeps reading it by
+its old engine's rule. The Waiting list may list an all-done one, so its Complete Leg can begin at any time: the verb
+reads the rule again under the chain's Leg lock, and a Leg that began first refuses the move. S1a moves each one to the
+current engine before anything else is cleared, so the commands S3 and S4 run from its `root` are the current engine's.
+For each `engines[]` row, one at a time:
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py move-held --rollout <its rollout note>`, with the
 Bash tool's `timeout: 600000` (it may fetch and cut).

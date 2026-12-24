@@ -304,9 +304,9 @@ function check(t) {
     [hm, '`engine-snapshot.py` is unguarded, so the verb runs from the live root on a chain of any engine.'],
     [hm, 'execute, a Leg and a repair hand-off never run the verb'],
     [doc, 'Nothing else moves a rollout but the two moves below: no launch, heartbeat, cold resume, Stage re-send or repair hand-off'],
-    [s15, "The one move outside this section is the Stops pass's held move of a serial chain no Leg can begin by itself (`engine-snapshot.py move-held`"],
+    [s15, "The one move outside this section is the Stops pass's held move of a serial chain no Leg can begin by itself, or one all done with its Complete never run (`engine-snapshot.py move-held`"],
     [s15, "repair's `--stops` runs it, a lead and a Leg never do."],
-    [entry(t.context, 'Engine snapshot'), 'for a serial chain no Leg can begin by itself, by a held move the **Stops pass** makes'],
+    [entry(t.context, 'Engine snapshot'), 'for a serial chain no Leg can begin by itself or one all done with its Complete never run, by a held move the **Stops pass** makes'],
     [collapse(t.adr.split('\n').find((l) => l.startsWith('Status:')) ?? ''), '*(Amended by ADR 0090 § p72-13, 2026-12-24: a serial chain no Leg can begin by itself'],
     [collapse(section(t.adr, /^## Decision/) ?? ''), "and a held chain's move, ADR 0090 § p72-13.)*"],
   ]
@@ -513,7 +513,7 @@ test('control: each site that names the held move, dropped or widened in turn, f
     ['doc', 'execute, a Leg and a repair hand-off never run the verb', 'a Leg may run the verb', 'whose move it is, in the doc'],
     ['doc', 'Nothing else moves a rollout but the\ntwo moves below:', 'Nothing else moves a rollout:', 'the doc denies its own section'],
     ['execute', "repair's `--stops` runs it, a lead and a Leg never do.", 'a lead may run it.', '§ 1.5 gives it to a lead'],
-    ['context', 'by a held move the **Stops pass** makes', 'by hand', "the glossary's exception"],
+    ['context', 'by a held move the\n  **Stops pass** makes', 'by hand', "the glossary's exception"],
     ['adr', '*(Amended by ADR 0090 § p72-13, 2026-12-24:', '*(Amended 2026-12-24:', "ADR 0043's Status"],
     ['adr', "and a held chain's move, ADR 0090 § p72-13.)*", 'and no other.)*', "ADR 0043's Decision"],
   ]

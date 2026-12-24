@@ -5100,20 +5100,25 @@ def held_move(rr, tasks_dir, path, now):
     """Whether a serial chain may move to the current engine while it is held (p72-13, ADR 0090 § p72-13), the one copy
     of the rule: (movable, why). engine-snapshot.py's `move-held` reads it before any cut and its `adopt --held` again
     under the chain's Leg lock; engine_rows lists the chains by it. "Held" is wide: no Leg of the chain can begin by
-    itself as things stand. The first that holds:
+    itself as things stand, or it is all done and only its Complete is left. The first that holds:
     1. no: not `shape: serial`; done, dropped or superseded; no `engine_snapshot:`, or an `engine_sha:` that is none;
     2. no: a Leg session stands (leg.py's leg_session_of: an open Leg, its lease lapsed or not, since its take-over runs
        on the old root; a `pending` or `started` restart; a closing Leg; a started hand-over);
     3. no: an open Engine catch-up line (its next Leg begin moves it already);
     4. no: the chain reads `paused`, `halted` or `incomplete`, or every row has left it (chain_emptied);
-    5. yes: at least one counted row, and every one done (its Complete never ran);
+    5. yes: at least one counted row, and every one done (its Complete never ran), whether or not the Waiting list lists
+       it: a listed one's Complete Leg may begin at any time, and the lock is what guards its move;
     6. no: its next row waits for its `scheduled:` date (idle), or it reads `stopped` (its next Leg begin moves it, ADR
-       0043) or `stalled` (repair restarts it);
-    7. yes: the Waiting list leaves it off (leg.py's waiting_listed, whose why it carries);
-    8. yes: listed, and another rollout holds what its next Leg writes (listed_memo's holders, by the rule its own
-       engine reads);
+       0043) or `stalled` (repair restarts it), which it does only with no restart standing;
+    7. yes: the Waiting list leaves it off (leg.py's waiting_listed, whose why it carries), one with a manual restart
+       standing included;
+    8. yes: listed, one repair listed again included, and another rollout holds what its next Leg writes (listed_memo's
+       holders, by the rule its own engine reads);
     9. no: listed and free.
-    Rules 2 to 6 read the chain's parts, never its state alone, where `restarting` or `awaiting-successor` can hide one.
+    Rules 2, 3 and 5, rule 4's emptied chain and rule 6's idle read the chain's parts, which `restarting` or
+    `awaiting-successor` can hide; rule 4's three states come before both in chain_state's order. Rule 6's `stopped` and
+    `stalled` are the state on purpose: a standing restart supersedes both (repair has started the chain again), so rules
+    7 to 9 judge it. A stopped chain listed again and held needs the move: its old engine's hold keeps that begin away.
     movable is None when a read fails (the note, the chain, the Waiting list, a listed chain's hold): the verb refuses,
     and `stops` WARNs."""
     es = rr._engine_snapshot_mod()

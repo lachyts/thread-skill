@@ -183,20 +183,28 @@ from the Project root's CLAUDE.md.
 
 ## The held move
 
-The one move no Leg and no lead makes (p72-13, ADR 0090 § p72-13). A serial chain moves at a Leg begin, so one no Leg
-can begin by itself (held behind another chain, stuck, run by hand, or all done with its Complete never run) never
-reaches its move, and every reader keyed by its stamp keeps reading it by its old engine's rule. The Stops pass moves
-such a chain while it is held (`skills/repair/stops.md` S1a), by one command from the live root:
+The one move no Leg and no lead makes (p72-13, ADR 0090 § p72-13). A serial chain moves at the Leg begin after a
+`stopped:` close. One no Leg can begin by itself (held behind another chain, stuck or run by hand) never gets there, nor
+does one all done with its Complete never run, whose next Leg is its last; so every reader keyed by its stamp keeps
+reading it by its old engine's rule. The Stops pass moves such a chain (`skills/repair/stops.md` S1a), by one command
+from the live root:
 
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py move-held --rollout <note>`
 
 - **The rule** is `held_move` in unfinished-rollout.py, its one copy, whose docstring lists it: a stamped serial chain,
-  no Leg session standing, no open Engine catch-up line, not paused, halted, stopped, stalled or idle, that is all done
-  with its Complete never run, or off the Waiting list, or on it and held by another rollout. A chain that is listed
-  and free moves nothing: its next Leg begins by itself.
+  no Leg session standing, no open Engine catch-up line, not paused, halted or idle, nor stopped or stalled with no
+  restart standing, that is all done with its Complete never run (listed or not), or off the Waiting list, or on it and
+  held by another rollout. A chain that is listed and free, with a row left, moves nothing: its next Leg begins by
+  itself.
 - **Read twice.** `move-held` reads the rule before it fetches or cuts anything, then runs the ordinary `cut`, then the
   new snapshot's own `adopt --held`, which reads it again under the chain's Leg lock, the one `leg.py begin` takes: a
-  Leg that began meanwhile refuses the move, and one that begins next resolves the new root at its own § 1.
+  Leg that began meanwhile refuses the move, and one that resolves after it takes the new root at its own § 1.
+- **One window is left.** `leg.py` asks the engine guard before `begin` takes the Leg lock, and nothing under the lock
+  asks it again. So a `begin` from the old root that passed the guard, then waited while `adopt --held` held the lock,
+  writes its `Leg <N> began` line from the old engine onto a note already stamped with the new one. An older snapshot's
+  `begin` cannot be changed, so this stands: that Leg's next guarded verb refuses with the `engine-snapshot:` line,
+  writes nothing and is re-run from the root the line names. It can happen unattended on an all-done chain that the
+  Waiting list lists, whose Complete Leg the Stage can start at any time.
 - **Forward only.** A cut that lands at the chain's own sha prints `changed: false`; one that is not past it is exit 5.
   Each writes nothing. A Green tip from before p72-13 does not know `--held`: exit 2, nothing written.
 - **What it writes.** `adopt`'s two stamps and `MIGRATIONS`, and one `## Notes` line, `engine snapshot moved while held:

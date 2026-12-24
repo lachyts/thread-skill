@@ -1520,8 +1520,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   runs them, so the Primary checkout can move under a **Running rollout**. A
   rollout moves to a newer snapshot only at its **Reinstate**, at an **Engine
   catch-up** (ADR 0043, ADR 0084 d5) or, for a serial chain no Leg can begin
-  by itself, by a held move the **Stops pass** makes (`engine-snapshot.py
-  move-held`, ADR 0090 § p72-13); a
+  by itself or one all done with its Complete never run, by a held move the
+  **Stops pass** makes (`engine-snapshot.py move-held`, ADR 0090 § p72-13); a
   note that names none is stamped at its next Reinstate or Leg begin. A
   session's rendered prose is followed only when its git `ident` prose id is
   the snapshot's own; otherwise the snapshot's SKILL.md is read as a file
@@ -1982,10 +1982,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   working), asks nothing and notifies nobody. It hands what it rerouted,
   and each `open` task a wait it named waits on, to schedule's ask-nothing
   mode once, in the pass that wrote them, one run per project and place
-  (p72-4, ADR 0090 § p72-4). First of all it moves each held chain still
-  read by an older engine's rule onto a current **Engine snapshot** (p72-13,
-  ADR 0090 § p72-13). Those runs and those moves are the two writes
-  **Cleared for you** does not record. The Stage starts it once a
+  (p72-4, ADR 0090 § p72-4). First of all it moves each held or all-done
+  chain still read by an older engine's rule onto a current **Engine
+  snapshot** (p72-13, ADR 0090 § p72-13). Those runs and those moves are the
+  two writes **Cleared for you** does not record. The Stage starts it once a
   day. _Avoid_: auto-clear, triage pass.
 - **Cleared for you** — the Stops pass's ledger
   (`~/.local/state/thread/events/cleared.jsonl`, run_record.py's `cleared`):

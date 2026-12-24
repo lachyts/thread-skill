@@ -1117,11 +1117,12 @@ withholds the stamp.
 Date: 2026-12-24. Task: [[thread-skill-p72-13-a-held-chain-moves-to-the-current-engine]].
 
 A serial chain keeps its engine snapshot until one of its Legs closes `stopped:` (ADR 0043), and three readers read a
-stamped chain by the rule its own engine holds (d3). A chain no Leg can begin by itself never reaches that close, so it
-stayed on its old engine for good and what p71-1 and p71-2 changed never reached it. On 24 Dec there were two:
-`giflab-rollout-2026-11-10`, stuck, and `quote-videos-rollout-2026-12-04`, run by hand.
+stamped chain by the rule its own engine holds (d3). A chain no Leg can begin by itself never reaches that close, nor
+does one all done, whose Complete Leg ends it, so each stayed on its old engine for good and what p71-1 and p71-2
+changed never reached it. On 24 Dec there were two: `giflab-rollout-2026-11-10`, stuck, and
+`quote-videos-rollout-2026-12-04`, run by hand.
 
-**Decision.** The Stops pass moves such a chain to the current engine while it is held: one new verb,
+**Decision.** The Stops pass moves such a chain to the current engine between its Legs: one new verb,
 `engine-snapshot.py move-held --rollout <note>`, run from the live root at stops.md S1a.
 
 **d1. The rule.** `held_move` (unfinished-rollout.py) is its one copy. The first row that fits:
@@ -1132,21 +1133,31 @@ stayed on its old engine for good and what p71-1 and p71-2 changed never reached
 | 2 | a Leg session stands: an open Leg (its lease lapsed or not), a restart, a closing Leg, a started hand-over | no |
 | 3 | an Engine catch-up's line is open: its next Leg begin moves it | no |
 | 4 | reads `paused`, `halted` or `incomplete`, or every row has left it | no |
-| 5 | every counted row is done and its Complete never ran | yes |
-| 6 | idle to a `scheduled:` date, `stopped` (its next begin moves it) or `stalled` (repair restarts it) | no |
-| 7 | the Waiting list leaves it off | yes |
-| 8 | listed, and another rollout holds what its next Leg writes | yes |
+| 5 | every counted row is done and its Complete never ran, whether or not the Waiting list lists it | yes |
+| 6 | idle to a `scheduled:` date; or, with no restart standing, `stopped` (its next begin moves it) or `stalled` (repair restarts it) | no |
+| 7 | the Waiting list leaves it off, one with a manual restart standing included | yes |
+| 8 | listed, one repair listed again included, and another rollout holds what its next Leg writes | yes |
 | 9 | listed and free | no |
 
 A read that fails (the note, the chain, the Waiting list, a hold) is no answer: the verb refuses, and `stops` WARNs.
-Rows 2 to 6 read the chain's parts, never its state alone, since `restarting` or `awaiting-successor` can hide one.
-Row 7 is what makes the move safe as well as needed: a chain off the Waiting list is one nothing starts, so nothing
-races the move, and a Leg begun by hand meets the lock (d2).
+Rows 2, 3 and 5, an emptied chain and row 6's idle are read from the chain's parts, since `restarting` or
+`awaiting-successor` can hide one; row 4's three states come before both in leg.py's order, so nothing hides them. Row
+6's `stopped` and `stalled` are the chain's state on purpose: a standing restart supersedes both, since repair has
+started the chain again, so rows 7 to 9 judge it whatever its last Leg closed. One that repair listed and another
+rollout holds (row 8) needs the move: its next begin would move a `stopped` one (ADR 0043), but its old engine's reading
+of the hold keeps that begin from coming.
+
+Nothing starts a chain off the Waiting list (row 7), so nothing races its move but a Leg begun by hand, which meets the
+lock (d2). That does not cover row 5: an all-done chain stamped `start: unattended` reads `completable`, a state the
+Waiting list lists, so when nothing holds it the Stage can start its Complete Leg at any time. It moves all the same,
+since that Leg is the chain's last and would run on the old engine; the lock and the second read (d2) guard it.
 
 **d2. The move.** `move-held` reads the rule, runs the ordinary `cut` (the Green tip's), and runs the new snapshot's own
 `adopt --held`, which takes the chain's Leg lock, reads the rule again and moves forward only. It writes the two stamps,
 the MIGRATIONS and one `## Notes` line, `engine snapshot moved while held: <old12> → <new12> (ADR 0090 § p72-13)`.
-Between Legs a chain's note is its whole state, so no runId or handle is lost. A refusal writes nothing.
+Between Legs a chain's note is its whole state, so no runId or handle is lost. A refusal writes nothing. One window is
+left, a `begin` that passed its old root's guard just before the stamps changed (engine-snapshot.md § The held move):
+its `began` line comes from the old engine, and that Leg's next guarded verb refuses and is re-run from the new root.
 
 **d3. Which chains.** The ones a legacy reader still reads by its old rule: `ENGINE_READERS` names each probe and its
 task (`--surface-wait` P41-3, `def leads_back(` p71-1, `byCell` p71-2), and `old_engine` asks each in turn. The pass
@@ -1158,8 +1169,8 @@ and reads `stops` again. A refused row stays listed and due for the next pass. T
 
 **Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
 
-1. "Held" is wide: any chain no Leg can begin by itself (rows 5, 7 and 8), one run by hand and one whose Complete never
-   ran included, never only a chain behind another. Each of them waits on its old engine's rule in the same way.
+1. "Held" is wide: rows 5, 7 and 8 all move, never only a chain behind another. So a chain run by hand moves, and an
+   all-done one whose Complete never ran, listed or not. Each is read by its old engine's rule until it moves.
 2. A move is not recorded in Cleared for you: it clears no stop and has no undo. Its `## Notes` line, the pass's printed
    line and S7's count are its record, so stops.md and CONTEXT.md name two writes that ledger does not hold.
 3. A move writes no `catch-up` line in the Run record: the Time-lost ledger counts those as Engine catch-ups.
