@@ -570,7 +570,8 @@ a reading needs it (part 1), with no git and no bytecode.
    unsigned one leaves its row out (part 6) until a bullet signs it. `at` is the first gate line naming that system,
    its outer whitespace stripped. EXT_SYSTEMS is the small map of each system's `ext:` name and the words that name
    it, (`webflow`: animately.co, Webflow) to start: a system that ships everything staged on each publish, so two
-   chains that publish it take turns.
+   chains that publish it take turns. A brief that only stages in one is part 14's reading, kept apart because this one
+   is also a publish fence (unfinished-rollout.py and reconcile-rollout.py read a gate with it).
 
 10. What a rollback cannot undo (p71-3, ADR 0090 § p71-3; his ruling of 9 Dec 2026). unfinished-rollout.py needs-you
    reads a gate as his own only when its act cannot be undone by a rollback (a payment, a sign-in change, stored user
@@ -736,6 +737,52 @@ a reading needs it (part 1), with no git and no bytecode.
      (`under the standing approval: read key `), so unsigned_hold and reflect.py's STANDING_GATE_RE read it as an
      agent's signing, never his; it raises ValueError on a `)` in any part, as annotation() does.
 
+14. The system a brief stages in (p72-14; serial-chains.py's Each member's surfaces). `staging_systems(text)` ->
+   {name: at}, each EXT_SYSTEMS system a sentence of the brief stages work in, in EXT_SYSTEMS order. A publish of such a
+   system ships everything staged there, so a chain that only stages in it takes turns with one that publishes it. It
+   only claims: it signs and refuses nothing. One sentence must hold both a staging act and one of the system's words
+   (part 9's, whole, any case).
+   - An act is `stage`, `stages` or `staging`; `to`, `must`, `should`, `shall` or `will be staged`; `leave` or `keep`
+     (with -s or -ing too), 1 to 6 words, none of them nothing, no, is or are, then `staged` (`leave the copy staged`);
+     `get` or `have`, `it` or `them`, then `staged`; or the `Stage` step straight after `Verify` in a listed loop, the
+     loop's last step included. After an arrow (`→`, `->` or `>`: `Propose → Verify → Stage.`) it is the step whatever
+     follows it. After a comma, `and` or `then` it is the step only before punctuation, the sentence's end, `and`,
+     `then` or `but` (`Propose, Verify, Stage (no publish)`): in `verify, stage the note` it is a bare act.
+   - The near form: the act, 0 to 6 words with no `,` `;` `:` bracket or dash, then `in`, `on`, `into`, `to`, `via`,
+     `through`, `with` or `using`, an optional `the`, up to 2 words more, then the system, in a page's URL too (`Stage
+     meta edits on the live Webflow site`, `… on https://www.animately.co/faq`). Any object counts.
+   - The far form: the system anywhere else in the sentence, before the act or after it. A bare act then needs an
+     object word straight after it (it, the, its, a number, the system's own word, …; _STAGE_OBJECT_RE), and its own
+     clause names no checkout word (git, commit, index, repo, repository, diff, branch, worktree); an act that ends in
+     `staged` needs only the second, the loop's step neither.
+   - Never an act: any other `staged`, a state (`the items staged in Webflow`); a negated act (`never stage`, `without
+     staging`) or one whose object is nothing, no, none or neither; the noun, which is the word after a determiner
+     (`the Stage`; `stages` only after the, next, first or last), `staging` after on, to, from, in, at or via, and a
+     numbered label (`Stage 2:`, `Stage two of`); and an act in inline code. A system in inline code still counts.
+   - Where it reads: a fenced block only under `## Resume prompt`, since that fence holds the brief itself; nothing
+     under `## Approved plan`, `## Plan-blocked feedback` or `## Review-blocked feedback`. A paragraph's lines are
+     joined, and a blank line, list item, heading, table row or fence ends it. A `.`, `!`, `?` or `;` before a space
+     ends a sentence.
+   - `at` is the first such act and its system, with their context, for the WARN.
+   It is a word reading with two limits. It claims a sentence that describes someone else's staging (`whether the other
+   chain stages its change in Webflow`, `Leave the items staged in Webflow alone`), one that names the system and stages
+   something else (`Read the Webflow page, stage the note`), and a label with a verb (`Stage 1 reads the Webflow list`):
+   the WARN shows each, and a declared `surfaces:` replaces it.
+   It misses, with no WARN:
+   - an edit in other words (`Set each destination in Webflow`);
+   - `staged` as a result, past the forms above (`Done when the FAQ item is staged in Webflow`, `Update two CMS items in
+     Webflow (staged only, no publish)`, `Get the copy staged in Webflow`), and `stage-only`;
+   - an act and its system in different sentences or list items;
+   - an act whose object is off the short list, outside the near form: the system first (`In Webflow, stage copy
+     edits`), none of its prepositions (`Stage corrected Webflow copy`, `Stage copy for the Webflow FAQ`), a comma,
+     colon, bracket or dash on the way (`Stage title, meta and FAQ edits in Webflow`), or more words than it allows;
+   - a far form whose own clause names a checkout word;
+   - a loop whose `Stage` does not follow `Verify` (`Propose → Stage → Review`);
+   - an act in bold, or one the negation, noun or place reading takes wrongly (`Do not forget to stage it in Webflow`,
+     `Work on staging it in Webflow`).
+   `--surface <slug>=ext:webflow` or a declaration claims those. The added token replaces the project-place and own-note
+   claim of a member that derived nothing else, so pass that claim's tokens beside it (schedule § S2).
+
 Importable (reconcile-rollout.py loads it with importlib, beside rollout-settings.py): sweep, hits, body_of, SPEND,
 OLD_SPEND, CREDENTIAL, IRREVERSIBLE, OLD_CREDENTIAL, OLD_IRREVERSIBLE, IRREVERSIBLE_WORDS, CREDENTIAL_THINGS,
 IRREVERSIBLE_THINGS, SERVICES, UNIT_NOUNS, PERIOD_ADVERBS, RATE_UNITS, RATE_RE, CAP_ONLY_LEFTOVER_RES,
@@ -745,10 +792,10 @@ credential_annotation, MAX_ENV_BYTES, DENY_NOUNS, has_login_phrase, login_readin
 APPROVED_SUFFIX_RE, declared_logins, HOLD_KINDS, GATE_TOKEN, hold_kind, names_kind, gate_line, gate_remedy,
 read_gate_line, dependant_row, approved_date, unsigned_hold, METERED_DENY_NOUNS, NO_METERED_WHY, metered_reading,
 metered_names, metered_proof, approved_spend_gates, metered_spend, metered_spend_part, metered_annotation,
-MONTH_LINE_YES, spend_ahead, month_line_bullet, month_line_record, EXT_SYSTEMS, live_publish_systems, cannot_undo,
-entry_date, STEP_TOKEN, STEP_FRAME, DONE_SECTION, HANDS_ON, hands_on_hits, step_norm, step_line, step_clause,
-step_remedy, read_step_line, step_dependant_row, done_bullets, step_done, hands_on_hold, publish_hits, publish_verb,
-publish_changes, publish_words, unit_words, publish_sentences, answer_text, approving_units, held_unit,
+MONTH_LINE_YES, spend_ahead, month_line_bullet, month_line_record, EXT_SYSTEMS, live_publish_systems, staging_systems,
+cannot_undo, entry_date, STEP_TOKEN, STEP_FRAME, DONE_SECTION, HANDS_ON, hands_on_hits, step_norm, step_line,
+step_clause, step_remedy, read_step_line, step_dependant_row, done_bullets, step_done, hands_on_hold, publish_hits,
+publish_verb, publish_changes, publish_words, unit_words, publish_sentences, answer_text, approving_units, held_unit,
 APPROVING_OPENERS, BARE_YES, HOLD_WORDS, HOLD_VERBS, QUANTIFIERS, WEBFLOW_ID_RE, TASK_LINK_RE, REF_LABELS,
 PUBLISH_FRAME, PUBLISH_VAGUE, PUBLISH_OPEN_RE, PUBLISH_FACT_RE, ACT_RE, READ_ONLY_DENY, READ_ONLY_VERBS,
 READ_ONLY_DENY_RE, READ_ONLY_RE, READ_ONLY_MAC_RE, READ_ONLY_JOIN_RE, READ_KEY_DENY_RES, NO_READ_KEYS_WHY,
@@ -815,6 +862,8 @@ def _anycase(word, pattern):
 
 
 WE_ = r"(?![A-Za-z0-9_])"           # a word end (the sweep's; the exposure reading's WE is the same pattern)
+_NB = r"(?<![A-Za-z0-9_-])"         # parts 12 and 14's word start: a hyphen joins, so `pre-publish` holds no `publish`
+_NE = r"(?![A-Za-z0-9_-])"          # their word end
 # The outside services a task's run signs in to (p51-3), each a whole, case-sensitive name: the account the credential
 # gate is for. Never a model provider's own Login (Claude, Codex): the agents run on those.
 SERVICES = ("Stripe", "Supabase", "PostHog", "Cartesia", "ElevenLabs", "Eleven Labs", "Replicate", "fal.ai", "Twilio",
@@ -902,8 +951,9 @@ APPROVED_SUFFIX_RE = re.compile(r"\s*\(approved [^)]*\)\s*$", re.I)
 BLOCKQUOTE_RE = re.compile(r"^(?:\s*>)+\s*")
 
 
-# The external systems a live publish can name (part 9): each one's `ext:` name and the words that name it, whole, in
-# any case. Each ships everything staged on a publish, so two chains that publish one take turns on its token.
+# The external systems a live publish (part 9) or a staging sentence (part 14) can name: each one's `ext:` name and the
+# words that name it, whole, in any case. Each ships everything staged on a publish, so two chains that publish or stage
+# in one take turns on its token.
 EXT_SYSTEMS = (("webflow", ("animately.co", "Webflow")),)
 _EXT_SYSTEM_RES = tuple((name, re.compile(WS + "(?:" + "|".join(re.escape(w) for w in words) + ")" + WE_, re.I))
                         for name, words in EXT_SYSTEMS)
@@ -932,6 +982,100 @@ def live_publish_systems(text):
         for name, regex in _EXT_SYSTEM_RES:
             if name not in found and regex.search(line):
                 found[name] = line.strip()
+    return {name: found[name] for name, _words in EXT_SYSTEMS if name in found}
+
+
+# A staging act (part 14): stage, stages or staging; `to|must|should|shall|will be staged`; `leave|keep … staged` and
+# `get|have it|them staged`; or `Stage` straight after `Verify` in a listed loop (`step`): after an arrow whatever
+# follows it, else only with no object after it (`verify, stage the note` holds a bare act). Any other `staged` is a
+# state.
+_STAGE_RE = re.compile(_NB + r"(?:(?P<act>stages?|staging)|(?:to|must|should|shall|will)\s+be\s+staged"
+                       r"|(?:(?:leav(?:e|es|ing)|keep(?:s|ing)?)(?:\s+(?!(?:nothing|no|is|are)\s)[^\s,;:()—–]+){1,6}?"
+                       r"|(?:get|have)\s+(?:it|them))\s+staged"
+                       r"|verify\s*(?P<step>(?:→|-?>)\s*stage|(?:,|,?\s*(?:and|then)\s)\s*stage"
+                       r"(?=\s*(?:[^\w\s]|$|(?:and|then|but)\s))))" + _NE, re.I)
+_COUNT = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
+# The object word straight after an act that the far form asks for
+_STAGE_OBJECT_RE = re.compile(r"\s+(?:it|them|this|these|those|that|the|an?|its|their|his|each|every|all|both|only|new|"
+                              + _COUNT + "|" + "|".join(re.escape(w) for _n, ws in EXT_SYSTEMS for w in ws) + r")"
+                              + _NE, re.I)
+# The near form, from the act's end to the system's start: 0 to 6 words of one clause, a preposition, an optional `the`,
+# up to two words more, and the opening of a page URL
+_STAGE_NEAR_RE = re.compile(r"(?:\s+[^\s,;:()—–]+){0,6}?\s+(?:in|on|into|to|via|through|with|using)\s+(?:the\s+)?"
+                            r"(?:[^\s,;:()—–]+\s+){0,2}[^\w\s]{0,4}(?:https?://)?(?:www\.)?", re.I)
+# After the act: an object that says nothing is staged, or a numbered label's number (`Stage 2:`, `Stage two of`)
+_STAGE_NO_RE = re.compile(r"\s+(?:(?:nothing|no|none|neither)" + _NE + "|" + _COUNT
+                          + r"(?:\s+of" + _NE + r"|\s*(?:[:.,;)—–]|$)))", re.I)
+# Before the act: what makes the word a noun. `stages` takes the short list, since "a task that stages" holds a verb.
+_STAGE_NOUN_RE = re.compile(_NB + r"(?:an?|the|this|that|each|every|next|first|last|chorus)\s+$", re.I)
+_STAGES_NOUN_RE = re.compile(_NB + r"(?:the|next|first|last)\s+$", re.I)
+_STAGING_PLACE_RE = re.compile(_NB + r"(?:on|to|from|in|at|via)\s+$", re.I)   # "push to staging": a place
+# Before the act: a negation, at most three words back, none of them one that turns the sentence (`but`, `only`)
+_STAGE_NOT_RE = re.compile(_NB + r"(?:never|not|cannot|without|no|nothing|neither|nor|instead\s+of|rather\s+than"
+                           r"|[a-z]+n['’]t)(?:\s+(?!(?:but|and|then|only|just)\s)[A-Za-z'’-]+){0,3}\s+$", re.I)
+# A checkout's words in the act's own clause: that work is staged in git, not in the system
+_LOCAL_RE = re.compile(r"[^,;:()—–]*?" + _NB + r"(?:git|commits?|index|repo|repository|diff|branch|worktree)" + _NE,
+                       re.I)
+_PARA_START_RE = re.compile(r"^\s*(?:(?:[-*+]|\d+[.)])\s|#|\|)")   # a list item, a heading or a table row
+_SENTENCE_RE = re.compile(r"[^\s].*?(?:[.!?;](?=\s)|$)")
+_PROMPT_SECTION = "## Resume prompt"
+_PLAN_SECTIONS = ("## Approved plan", "## Plan-blocked feedback", "## Review-blocked feedback")
+
+
+def _brief_paragraphs(text):
+    """The paragraphs of a note's brief (part 14), each one line: a fence is read only under `## Resume prompt`, and a
+    _PLAN_SECTIONS section is not read. A `## ` line inside a fence starts no section."""
+    out, cur, fenced, section = [], [], False, ""
+    for line in text.split("\n"):
+        fence = bool(FENCE_RE.match(line))
+        if fence:
+            fenced = not fenced
+        elif not fenced and line.startswith("## "):
+            section = line.strip()
+        line = BLOCKQUOTE_RE.sub("", line).strip()
+        skip = (fence or not line or section in _PLAN_SECTIONS
+                or (fenced and not section.startswith(_PROMPT_SECTION)))
+        if cur and (skip or _PARA_START_RE.match(line)):
+            out.append(" ".join(cur))
+            cur = []
+        if not skip:
+            cur.append(line)
+    return out + ([" ".join(cur)] if cur else [])
+
+
+def _stage_noun(word, before):
+    """Whether a stage, stages or staging is the noun (part 14), by the words before it."""
+    w = word.lower()
+    return bool((_STAGES_NOUN_RE if w == "stages" else _STAGE_NOUN_RE).search(before)
+                or (w == "staging" and _STAGING_PLACE_RE.search(before)))
+
+
+def staging_systems(text):
+    """{name: at}: each EXT_SYSTEMS system a sentence of the text's brief stages work in, in EXT_SYSTEMS order (part
+    14); `at` is the first such sentence's act and system with their context."""
+    found = {}
+    for para in _brief_paragraphs(text):
+        prose = INLINE_CODE_RE.sub(lambda m: " " * len(m.group(0)), para)   # an act in code is none; a system counts
+        for s in _SENTENCE_RE.finditer(prose):
+            raw, said = para[s.start():s.end()], s.group(0)
+            for m in _STAGE_RE.finditer(said):
+                act, a, b = m.group("act"), m.start(), m.end()
+                before = said[max(0, a - 80):a]
+                if _STAGE_NOT_RE.search(before):
+                    continue
+                if act and (_stage_noun(act, before) or _STAGE_NO_RE.match(said, b)):
+                    continue
+                named = not act or _STAGE_OBJECT_RE.match(said, b)
+                far = m.group("step") or (named and not _LOCAL_RE.match(said, a))
+                for name, regex in _EXT_SYSTEM_RES:
+                    if name in found:
+                        continue
+                    near = (h for h in regex.finditer(raw, b) if _STAGE_NEAR_RE.fullmatch(raw, b, h.start()))
+                    hit = next(near, None)
+                    if hit is None and far:
+                        hit = regex.search(raw, b) or regex.search(raw, 0, a)
+                    if hit is not None:
+                        found[name] = _context(raw, min(a, hit.start()), max(b, hit.end()))
     return {name: found[name] for name, _words in EXT_SYSTEMS if name in found}
 
 
@@ -2873,8 +3017,6 @@ def hands_on_hold(left_out_text, done_text):
 
 # ---- the changes a live publish names (p72-2, ADR 0090 § p72-2) ------------------------------------------------------
 
-_NB = r"(?<![A-Za-z0-9_-])"   # part 12's word start: a hyphen joins a word, so `pre-publish` holds no `publish`
-_NE = r"(?![A-Za-z0-9_-])"    # its word end
 _LIVE_PUBLISH = next(t for t in IRREVERSIBLE_THINGS if t[0] == "live publish")   # the sweep's own entry (part 1)
 # A fact about the site, never a change: `any publish is live`, `every publish goes live` (any case)
 PUBLISH_FACT_RE = re.compile(_NB + r"(?:any|every)\s+publish(?:es)?\s+(?:is|are|goes|go)\s+live" + _NE, re.I)

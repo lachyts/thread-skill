@@ -70,7 +70,10 @@
 #   P13  a live publish gate claims its external system (p60-4): two undeclared members whose signed gates publish
 #        animately.co live claim `ext:webflow` with a WARN, so they share one chain, the second behind the first; a
 #        declared member and a gate that never says live claim nothing new; with no project and no path one claims
-#        `vault` beside `ext:webflow`, its default WARN naming the system
+#        `vault` beside `ext:webflow`, its default WARN naming the system; and a member whose brief only stages there
+#        (p72-14) claims it too, by its fenced Resume prompt, with the same WARN tail: it shares a chain with a
+#        publisher, and as its own chain takes turns with one; one that only reads what is staged claims nothing, a
+#        declaration stands, and a member with both a gate and a staging sentence gets the gate's one WARN
 #   P14  a code task with no ## Launch (p63-5): with no `launch:` of its own and no `surfaces:`, its `touches:` and,
 #        while it would otherwise open in the vault, the paths its body names (a backticked span or a bare ~/ path)
 #        decide its launch: one checkout gives its launcher when that folder holds the files named (else claude from
@@ -1302,6 +1305,35 @@ plan --tasks w5
 ok "$rc|$(mem w5 surfaces)|$(mem w5 source)|$(j 'd["warns"]')" \
    "0|[\"ext:webflow\",\"vault\"]|\"derived\"|[\"WARN: w5: no file surface declared or derived: it claims the whole vault beside ext:webflow; declare \`surfaces:\` for any repo or other external system it writes\",\"WARN: w5: its gate publishes webflow live $WW\"]" \
    "P13: with no project and no path it claims the vault and ext:webflow, its default WARN naming the system"
+# A brief that only stages there (p72-14): the 18 Dec row's shape, no gate, its one staging sentence in the fenced
+# Resume prompt. A publish ships everything staged, so it claims the system too, with p60-4's WARN tail.
+SW="which ships everything staged on each publish (Draft the answer, then stage it in Webflow per the copy loop.): it claims ext:webflow, so it takes turns with every chain that claims it (p60-4); declare \`surfaces:\` if that is not what it writes"
+BODY=$'body\n\n## Resume prompt\n\n```\nDraft the answer,\nthen stage it in Webflow per the copy loop.\n```' mkt s1 'projects: ["[[PW2]]"]'
+plan --tasks s1,w1
+ok "$rc|$(j "$chains")|$(mem s1 surfaces)|$(mem s1 source)|$(j 'd["warns"]')" \
+   "0|[[\"s1\",\"w1\"]]|[\"ext:webflow\",\"vault:Work/Projects/Area/PW2\",\"vault:Work/Projects/Area/PW2.md\",\"vault:Work/Tasks/s1.md\"]|\"derived\"|[\"WARN: s1: its work stages in webflow, $SW\",\"WARN: w1: its gate publishes webflow live $WW\"]" \
+   "P13: a member that only stages in Webflow claims ext:webflow with its own WARN, and shares a chain with one that publishes there (p72-14)"
+BODY='Read the two CMS items staged in Webflow and list them.' mkt s2 'projects: ["[[PW1]]"]'
+BODY='Stage it in Webflow.' mkt s3 'projects: ["[[PW2]]"]' 'surfaces: ["vault:Work/Y"]'
+plan --tasks s2,s3
+ok "$rc|$(mem s2 surfaces)|$(mem s3 surfaces)|$(j 'd["warns"]')" \
+   '0|["vault:Work/Projects/Area/PW1","vault:Work/Projects/Area/PW1.md","vault:Work/Tasks/s2.md"]|["vault:Work/Y"]|[]' \
+   "P13: control: a member that only reads what is staged claims nothing, and a declared stager keeps its declaration"
+BODY='Stage it in Webflow.' mkg s4 '' "$PUB" '' 'projects: ["[[PW1]]"]'
+plan --tasks s4
+ok "$rc|$(j '[t for t in d["chains"][0]["surfaces"] if t.startswith("ext:")]')|$(j 'd["warns"]')" \
+   "0|[\"ext:webflow\"]|[\"WARN: s4: its gate publishes webflow live $WW\"]" \
+   "P13: a member that stages there and holds a gate that publishes there gets one claim and one WARN, the gate's"
+# Two chains: the publisher's is written, and the stager's is scheduled beside it, taking turns on the system.
+plan --tasks w1
+{ printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nshape: serial\nprojects: ["[[PW1]]"]\nsurfaces:\n'
+  printf '%s' "$out" | python3 -c 'import json,sys; [print("  - \"%s\"" % t) for t in json.load(sys.stdin)["chains"][0]["surfaces"]]'
+  printf -- '---\n\n## Notes\n\nThe publisher.\n'; } > "$T/pw1-rollout-2026-12-18.md"
+plan --tasks s1
+chk7 0 --tasks s1
+ok "$cout|$crc" "none|0" "P13: a chain that only stages in Webflow is scheduled beside the chain that publishes it"
+has "$cerr" "WARN: [[pw1-rollout-2026-12-18]] (PW1; never started) also predicts ext:webflow" "P13: … its check naming the system they share"
+has "$cerr" "they take turns on it by rank" "P13: … and saying they take turns on it"
 
 # ── P14: a code task with no ## Launch launches in its repo (p63-5) ──────────────────────────────────────
 # The 3-4 Dec estate pass gave such rows the vault (or their project's) launch, and their Legs set them aside, "work

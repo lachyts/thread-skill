@@ -1497,8 +1497,9 @@ its Chain copies (ADR 0075 d4); a note without them (no `chain_copies:`) is refu
 copies` stamps one no Leg has begun. A
 member predicts each path its `## Launch` names below a checkout's toplevel, each of its `touches:` (a relative one
 in its one checkout), each surface added for it and each external system an `irreversible:` gate of its publishes live
-(`animately.co` or `Webflow` claims `ext:webflow`, with a WARN naming the token, p60-4), or exactly what it declares
-in `surfaces:`. Its reach paths name
+or a sentence of its brief stages work in (`animately.co` or `Webflow` claims `ext:webflow`, with a WARN naming the
+token, p60-4, p72-14: a publish ships everything staged there), or exactly what it declares in `surfaces:`. Its reach
+paths name
 the checkout it works and predict nothing there: its launch folder, its launch commands' `--add-dir` and `cd` paths
 (fenced or not), each `Local:` path of its first project while it names no checkout itself (no `surfaces:`, no
 `launch:` of its own in a checkout outside the vault, no checkout its `## Launch`, `touches:`, an added surface or a
@@ -1568,11 +1569,18 @@ final `preflight`) is dropped, since it would exit 2 (`… is not one of --tasks
 `checkouts` are the checkouts its surfaces and its rows' launch folders name, exactly what its note
 records; S3 and S4 read them. Pass a path the
 agent reads in a member's body (outside `## Launch`) as `--surface <slug>=<path>` only for a member with no
-declared `surfaces:`: a declaration is the member's whole claim. Pass the narrowest file or folder the body names,
-never a checkout's toplevel, which claims the whole checkout. For a vault write read in a member's body, pass
-the narrowest vault path it names, never the vault root, `vault` or a path under `Work/Tasks`: an added vault-root
-path narrows to the member's project place with a WARN, an added `Work/Tasks` path is dropped with a WARN, and only
-the literal token `vault` claims the whole vault. An added path obeys ADR 0074 d3 as a declared or derived one
+declared `surfaces:`: a declaration is the member's whole claim. Pass `--surface <slug>=ext:webflow` for a member with
+no declared `surfaces:` whose body writes Webflow in words the plan did not claim (no WARN names `ext:webflow` for it,
+as with `Set each destination in Webflow` or `Done when the FAQ item is staged in Webflow`), and never for one that
+only reads it. Beside it, pass each token the earlier plan run listed in that member's `surfaces`, as printed, each as
+its own `--surface <slug>=<token>`: an added token replaces the project-place and own-note claim of a member that
+derived nothing else, so `ext:webflow` alone would drop that claim. The literal token `vault:Work/Tasks/<slug>.md` is
+kept. The WARN that came with that claim (`names no file in …`, `no surface declared or derived`) is not printed again,
+so carry the earlier run's. Pass the narrowest file or folder the body names, never a checkout's toplevel, which claims
+the whole checkout. For a vault write read in a member's body, pass the narrowest vault path it names, never the vault
+root, `vault` or a path under `Work/Tasks`: an added vault-root path narrows to the member's project place with a WARN,
+an added `Work/Tasks` path is dropped with a WARN, and only the literal token `vault` claims the whole vault. An added
+path obeys ADR 0074 d3 as a declared or derived one
 does: one in a checkout other than its member's launch folder's refuses that member, or leaves it out when it names
 another checkout too. Exit 3 (an unknown, null or
 missing launch folder, a missing launch-folders file an alias needs, a dependency cycle, a malformed declared token,
