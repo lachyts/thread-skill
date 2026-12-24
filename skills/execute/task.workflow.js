@@ -2590,7 +2590,7 @@ const LADDER_ROLES = ['master-review', 'builder', 'investigator']
 // The engine never draws (reconcile-rollout.py does, at a task's first dispatch, and stamps `arms:`): it validates the
 // share, and reads only share['master-review'], as the operator's files naming Fable for a doubled master review's first
 // reviewer (fableNamedForReview, p52-2).
-const LADDER_SHARE_ROLES = ['master-review', 'builder', 'investigator', 'lead']
+const LADDER_SHARE_ROLES = ['master-review', 'builder', 'investigator']
 // The roles args.task.arms may place in an arm (ADR 0079 decision 3): the drawn roles the engine dispatches. Never the
 // planner or the plan judge (planning is never drawn) and never the lead (no dispatch the engine makes).
 const ARM_ROLES = ['master-review', 'builder', 'investigator']

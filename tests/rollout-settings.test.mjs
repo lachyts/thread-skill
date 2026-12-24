@@ -332,7 +332,7 @@ const REFUSALS = [
     /\[defaults\]: unknown key "paralel_ceiling"/],
   ['an unknown key in a repo table', ['[repo."o/r"]', 'max_rounds = 3'], 2, /\[repo\."o\/r"\]: unknown key "max_rounds"/],
   ['an unknown key names all eight rollout keys', ['[defaults]', 'auto_retry = 1'], 2,
-    /unknown key "auto_retry" \(a rollout table holds parallel_ceiling, max_review_rounds, max_iterations, max_plan_rounds, auto_retries, spend_approval_usd, verify_slots, capacity_max, overtime_runs, inert_paths, test_credentials, weight_mem_gb, weight_cores, unreachable_paths, metered_keys, test_logins, fable_ceiling_master_review, fable_ceiling_builder, fable_ceiling_investigator, fable_ceiling_lead, read_keys\)/],
+    /unknown key "auto_retry" \(a rollout table holds parallel_ceiling, max_review_rounds, max_iterations, max_plan_rounds, auto_retries, spend_approval_usd, verify_slots, capacity_max, overtime_runs, inert_paths, test_credentials, weight_mem_gb, weight_cores, unreachable_paths, metered_keys, test_logins, fable_ceiling_master_review, fable_ceiling_builder, fable_ceiling_investigator, read_keys\)/],
   ['verify_slots = 0', ['[defaults]', 'verify_slots = 0'], 2, /\[defaults\] verify_slots must be an integer >= 1, got 0/],
   ['verify_slots = true', ['[defaults]', 'verify_slots = true'], 2, /verify_slots must be an integer >= 1, got a boolean/],
   ['verify_slots = 1.5', ['[defaults]', 'verify_slots = 1.5'], 2, /verify_slots must be an integer >= 1, got a float/],
@@ -1296,16 +1296,16 @@ print(json.dumps(m.resolve(repo=sys.argv[2])))`, SCRIPT, repo] })
 // resolved as its own top-level `fable_ceiling` (never in `settings`), a role not set reading null from the built-in. A
 // schema-9 file holding one is refused with the raise remedy; an older reader (schema 9, patched) ignores it under a
 // schema-10 file, so a rollout on an older snapshot keeps drawing on ladder.toml's [share] seed.
-const CEILING_ROLES = ['master-review', 'builder', 'investigator', 'lead']
+const CEILING_ROLES = ['master-review', 'builder', 'investigator']
 const NO_CEILING = Object.fromEntries(CEILING_ROLES.map((r) => [r, { value: null, source: 'built-in' }]))
 
 test('K22 fable_ceiling_<role> resolves from [defaults] as file:defaults, outside settings, in role order; unset roles read null', (t) => {
   const home = tmpHome(t)
   assert.deepEqual(resolves(home).fable_ceiling, NO_CEILING, 'no file: every role null')
-  writeSettings(home, ['schema = 10', '', '[defaults]', 'fable_ceiling_lead = 0', 'fable_ceiling_builder = 60', 'parallel_ceiling = 3'])
+  writeSettings(home, ['schema = 10', '', '[defaults]', 'fable_ceiling_investigator = 0', 'fable_ceiling_builder = 60', 'parallel_ceiling = 3'])
   const out = resolves(home)
   assert.deepEqual(Object.keys(out.fable_ceiling), CEILING_ROLES)
-  assert.deepEqual(out.fable_ceiling, { ...NO_CEILING, builder: { value: 60, source: 'file:defaults' }, lead: { value: 0, source: 'file:defaults' } })
+  assert.deepEqual(out.fable_ceiling, { ...NO_CEILING, builder: { value: 60, source: 'file:defaults' }, investigator: { value: 0, source: 'file:defaults' } })
   assert.ok(!Object.keys(out.settings).some((k) => k.startsWith('fable')), 'never in settings')
   assert.deepEqual(out.schema, { file: 10, engine: 11 })
 })
@@ -1326,6 +1326,19 @@ test('K22 refused: a value that is no integer from 0 to 100, a repo table, and a
   refused(home, { line: 3, reason: /rollout\.fable_ceiling_builder is a schema-10 key but the file says schema = 9: raise the file's top-level `schema` line to 10/ })
 })
 
+// p77-1: no rollout lead is drawn, so its key is retired: refused in any table and under any schema, never ignored as a
+// newer file's key and never sent to raise the schema, with the remedy on its own line.
+test('K22 the retired fable_ceiling_lead is refused at its line, with the remedy, whatever its table or the file\'s schema', (t) => {
+  for (const [what, table, schema] of [['[defaults]', '[defaults]', 10], ['a repo table', '[repo."o/r"]', 10],
+    ['an older schema', '[defaults]', 9], ['a newer schema', '[defaults]', 12]]) {
+    const home = tmpHome(t)
+    writeSettings(home, [`schema = ${schema}`, table, 'parallel_ceiling = 3', 'fable_ceiling_lead = 50'])
+    const err = refused(home, { line: 4 })
+    assert.ok(err.endsWith(`: ${table}: fable_ceiling_lead is a retired key, no rollout lead is drawn (ADR 0079): ` +
+      'delete the `fable_ceiling_lead = …` entry on this line\n'), `${what}: ${err}`)
+  }
+})
+
 test('K22 an older reader (schema 9, patched) ignores defaults.fable_ceiling_builder under a schema-10 file and resolves the rest', (t) => {
   const home = tmpHome(t)
   writeSettings(home, ['schema = 10', '', '[defaults]', 'max_iterations = 2', 'fable_ceiling_builder = 60'])
@@ -1343,18 +1356,20 @@ test('K22 fable_ceilings: rollouts.toml wins, the seed fills in as written, a [r
 spec = importlib.util.spec_from_file_location('rs', sys.argv[1]); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
 part = {r: {"value": None, "source": "built-in"} for r in m.CEILING_ROLES.values()}
 part["builder"] = {"value": 60, "source": "file:defaults"}
-part["lead"] = {"value": 0, "source": "file:defaults"}
-seed = {"source": "x", "rungs": [], "share": {"master-review": 0.55, "builder": 0.5}, "roles": {"investigator": "fable"}}
-print(json.dumps([m.fable_ceilings(part, seed), m.fable_ceilings({}, {"source": "x", "rungs": []}),
+part["investigator"] = {"value": 0, "source": "file:defaults"}
+seed = {"source": "x", "rungs": [], "share": {"master-review": 0.55, "builder": 0.5}}
+own = {**seed, "roles": {"investigator": "fable"}}
+print(json.dumps([m.fable_ceilings(part, seed), list(m.fable_ceilings(part, own)), m.fable_ceilings({}, {"source": "x", "rungs": []}),
                   list(m.CEILING_ROLES.values()), list(m._ladder().SHARE_ROLES), list(m.CEILING_KEYS)]))`, SCRIPT] })
   assert.equal(r.status, 0, r.stderr)
-  const [got, none, roles, share, keys] = JSON.parse(r.stdout)
+  const [got, owned, none, roles, share, keys] = JSON.parse(r.stdout)
   assert.deepEqual(got, {
     'master-review': { percent: 55, share: 0.55, source: 'ladder' },
     builder: { percent: 60, share: 0.6, source: 'rollouts' },
-    lead: { percent: 0, share: 0, source: 'rollouts' },
-  }, 'investigator is on its own [role] model: never drawn')
-  assert.deepEqual(Object.keys(got), ['master-review', 'builder', 'lead'])
+    investigator: { percent: 0, share: 0, source: 'rollouts' },
+  })
+  assert.deepEqual(Object.keys(got), CEILING_ROLES)
+  assert.deepEqual(owned, ['master-review', 'builder'], 'investigator is on its own [role] model: never drawn')
   assert.deepEqual(none, {})
   assert.deepEqual(roles, share)
   assert.deepEqual(keys.map((k) => k.replace('fable_ceiling_', '').replace('_', '-')), roles)

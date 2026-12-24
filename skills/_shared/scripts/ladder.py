@@ -60,10 +60,10 @@ Login), and a task falls in the role's Fable arm with that chance:
     builder = 0.5          # the builder of a hard task (work_depth: deep or scope: cross-cutting)
     investigator = 0.5
 
-Its keys are SHARE_ROLES (ROLES and `lead`), never `planner` or `plan-judge`: planning takes the rung's plan model and
-is never drawn. `lead` is a retired key (p134-1, ADR 0079 amended 2026-12-11: every rollout lead is Fable): it is still
-accepted, so an older file and an older Engine snapshot keep reading, and nothing draws on it. A role that names its own
-model in `[role]` runs on that model for every task, so it is never drawn and is refused in `[share]`. The inline form
+Its keys are SHARE_ROLES (ROLES), never `planner` or `plan-judge`: planning takes the rung's plan model and is never
+drawn. `lead` is a retired key: no rollout lead is drawn (p134-1, ADR 0079 amended 2026-12-11), and since p77-1 a file
+that names it is refused at its own line, the reason saying to delete that entry. A role that names its own model in
+`[role]` runs on that model for every task, so it is never drawn and is refused in `[share]`. The inline form
 `share = { ... }` and dotted keys `share.<role> = ...` are accepted, as `[role]`'s are. load() only validates it and
 returns it as written, the seed. engine_view() (below) resolves each role's ceiling over it: reconcile-rollout.py draws
 each task's arms from that, paced, at the task's first dispatch and stamps them on the note (`arms:`), and the engine
@@ -102,9 +102,9 @@ first found in this order, which is not always the earliest line in the file:
    names, the first in the file; then the error on the earliest line among a value that is not a string and an
    unknown model;
 6. the share table: it is a table (`[share]`, never `[[share]]` or a value of another type); then its unknown role
-   names, the first in the file (`planner` and `plan-judge` among them); then the error on the earliest line among
-   a value that is not a number (a boolean included), a number outside [0, 1], and a role the `[role]` table also
-   names.
+   names, the first in the file (`planner`, `plan-judge` and the retired `lead` among them); then the error on the
+   earliest line among a value that is not a number (a boolean included), a number outside [0, 1], and a role the
+   `[role]` table also names.
 The line named is tomllib's for a syntax error, and the bad key's own line otherwise. A rung's own line is
 its `[[rung]]` header, or in the inline form the line its `{` opens on (so there every key of a rung names
 that line). A key the line scan cannot place falls back to its rung's own line, then the `rung =` line,
@@ -139,7 +139,8 @@ rollout-settings.py), BUILT_IN, MODELS, EFFORTS, FIELDS, OPTIONAL_FIELDS, ROLES,
 
 Across versions. Each running rollout runs this file from its own Engine snapshot (engine-snapshot.md), and step 2
 there refuses every top-level key, and step 4 every rung key, its version did not know: a snapshot cut before ADR
-0079 refuses `plan` and `[role]`, and one cut before p46-2 refuses `[share]`. A rollout on such a snapshot halts at
+0079 refuses `plan` and `[role]`, and one cut before p46-2 refuses `[share]`. One cut before p77-1 accepts `[share]`'s
+retired `lead` key and a later one refuses it, so no file names it. A rollout on such a snapshot halts at
 its next call with "ladder refused". So a file that uses a newer key is written only once every live rollout's engine
 root reads it: for each, `HOME=<tmp> python3 <its root>/skills/_shared/scripts/ladder.py` with the candidate file at
 `<tmp>/.config/thread/ladder.toml` exits 0 (task p46-7 writes the operator's file by this rule). An older snapshot's
@@ -164,10 +165,10 @@ EFFORT_FIELDS = ("effort", "judge", "review")
 # engine's LADDER_ROLES; tests/ladder.test.mjs pins it. A rollout's lead is no dispatch the engine makes, so it
 # takes no own model here.
 ROLES = ("master-review", "builder", "investigator")
-# The roles a `[share]` table may give a Fable share (ADR 0079 decision 3): the drawn roles and `lead`, a retired key
-# since p134-1 (accepted so older files and Engine snapshots keep reading; drawn by nothing). Must equal the engine's
-# LADDER_SHARE_ROLES; tests/ladder.test.mjs pins it. Never the planner or the plan judge.
-SHARE_ROLES = ROLES + ("lead",)
+# The roles a `[share]` table may give a Fable share (ADR 0079 decision 3): the drawn roles. Must equal the engine's
+# LADDER_SHARE_ROLES; tests/ladder.test.mjs pins it. Never the planner or the plan judge, and never the lead (a retired
+# key, refused since p77-1 with its remedy: _validate_share).
+SHARE_ROLES = ROLES
 # The optional one-per-file tables beside [[rung]]: each key's line is kept for its errors.
 _SUB_TABLES = ("role", "share")
 
@@ -525,6 +526,10 @@ def _validate_share(share, roles, idx):
         if key in ("planner", "plan-judge"):
             raise LadderError("share %s: planning is never drawn, it takes the rung's plan model (known: %s)"
                               % (json.dumps(key), ", ".join(SHARE_ROLES)), line=line_of(key))
+        if key == "lead":
+            raise LadderError("share %s is a retired key, no rollout lead is drawn (ADR 0079): delete the `lead = …` "
+                              "entry on this line (known: %s)" % (json.dumps(key), ", ".join(SHARE_ROLES)),
+                              line=line_of(key))
         if key not in SHARE_ROLES:
             raise LadderError("unknown share role %s (known: %s)" % (json.dumps(key), ", ".join(SHARE_ROLES)),
                               line=line_of(key))

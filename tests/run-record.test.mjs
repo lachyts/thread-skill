@@ -1074,22 +1074,23 @@ const CEILING_REFUSALS = [
   ['reflection without auto', ceiling({ auto: undefined, applied: [CROLE] }), AUTO_PAIR],
   ['reverts without auto', { id: 't-x', applied: [{ ...CROLE, rule: 'revert:win' }], reverts: 't-c1' }, REVERTS],
   ['reverts with a rule that is no revert', ceiling({ reverts: 't-c1', applied: [CROLE] }), REVERTS],
-  ['reverts with two entries', ceiling({ reverts: 't-c1', applied: [{ ...CROLE, rule: 'revert:win' }, { ...CROLE, role: 'lead', rule: 'revert:win' }] }), REVERTS],
+  ['reverts with two entries', ceiling({ reverts: 't-c1', applied: [{ ...CROLE, rule: 'revert:win' }, { ...CROLE, role: 'investigator', rule: 'revert:win' }] }), REVERTS],
   ['decisionTask on an auto line', ceiling({ decisionTask: 'thread-skill-decisions-2026-11-27' }), 'decisionTask is only on Lachy\'s yes'],
-  ['an auto landing entry missing agreed', ceiling({ applied: [{ ...CROLE, agreed: 3 }, { ...CROLE, role: 'lead' }] }), 'every entry of an auto landing carries agreed'],
+  ['an auto landing entry missing agreed', ceiling({ applied: [{ ...CROLE, agreed: 3 }, { ...CROLE, role: 'investigator' }] }), 'every entry of an auto landing carries agreed'],
   ['agreed on a yes line', { id: 't-x', applied: [{ ...CROLE, agreed: 3 }], decisionTask: 'd' }, AGREED_ONLY],
   ['agreed on a revert', ceiling({ reverts: 't-c1', applied: [{ ...CROLE, rule: 'revert:win', agreed: 3 }] }), AGREED_ONLY],
   ['agreed 2', ceiling({ applied: [{ ...CROLE, agreed: 2 }] }), 'applied must be a list whose agreed is an integer >= 3'],
   ['applied [] with no voids', { id: 't-x', applied: [], decisionTask: 'd' }, 'applied is [] only on a void line'],
   ['a role twice', ceiling({ applied: [{ ...CROLE, agreed: 3 }, { ...CROLE, agreed: 3 }] }), 'applied must be a list naming each role at most once'],
   ['an unknown role', ceiling({ applied: [{ ...CROLE, role: 'planner', agreed: 3 }] }), 'applied must be a list whose role is one of'],
+  ['the retired lead (p77-1)', ceiling({ applied: [{ ...CROLE, role: 'lead', agreed: 3 }] }), 'applied must be a list whose role is one of master-review, builder, investigator'],
   ['a to of 101', ceiling({ applied: [{ ...CROLE, to: 101, agreed: 3 }] }), FROM_TO],
   ['from equal to to', ceiling({ applied: [{ ...CROLE, to: 50, agreed: 3 }] }), FROM_TO],
   ['a rule that is no signal', ceiling({ applied: [{ ...CROLE, rule: 'slot-bound-raise', agreed: 3 }] }), 'applied must be a list whose rule is one of'],
   ['a kid that is no 8 hex', ceiling({ applied: [{ ...CROLE, kid: 'xyz', agreed: 3 }] }), 'applied must be a list whose kid is 8 lowercase hex'],
   ['an unknown entry key', ceiling({ applied: [{ ...CROLE, agreed: 3, key: 'parallel_ceiling' }] }), 'applied must be a list of objects with exactly the keys'],
-  ['five entries', ceiling({ applied: ['master-review', 'builder', 'investigator', 'lead', 'lead'].map((role) => ({ ...CROLE, role, agreed: 3 })) }),
-    'applied must be a list of at most 4 entries'],
+  ['four entries', ceiling({ applied: ['master-review', 'builder', 'investigator', 'investigator'].map((role) => ({ ...CROLE, role, agreed: 3 })) }),
+    'applied must be a list of at most 3 entries'],
   ['an id that is no t- id', ceiling({ id: 'c-1' }), 'id must be a t- id'],
 ]
 
@@ -2334,8 +2335,8 @@ test('role-call refusals: its required fields, its closed enums, an arm off a dr
   assert.equal(listing(ev(home)).length, 0, 'nothing written')
 })
 
-// p46-3 (ADR 0079 decision 6): one fable-share line per arms draw, a task's (its task set); a line with no task is an
-// older snapshot's lead draw (before p134-1), still accepted.
+// p46-3 (ADR 0079 decision 6): one fable-share line per arms draw, a task's (its task set); the task stays optional. A
+// new line naming the lead is refused (p77-1); a stored one is never re-validated.
 const SHARE_LINE = { ceiling: { 'master-review': 1, builder: 0.5 }, share: { 'master-review': 0.5, builder: 0.25 }, pace: 0.5 }
 
 test('fable-share validates with or without a task, with the reading or with a why, and refuses each malformed field', (t) => {
@@ -2344,12 +2345,13 @@ test('fable-share validates with or without a task, with the reading or with a w
   const emit = (o, task) => cli(home, ['emit', '--rollout', 'r', ...(task ? ['--task', task] : []), '--kind', 'fable-share', '--json', JSON.stringify(o)], { env: EV(home) })
   const good = [
     [{ ...SHARE_LINE, login: 'login-a', fable: 40, general: 40.5, fetchedAt: '2026-11-13T09:50:00Z' }, 't'],
-    [{ ceiling: { lead: 1 }, share: { lead: 0 }, pace: 0, why: 'no store' }, null],
+    [{ ceiling: { builder: 1 }, share: { builder: 0 }, pace: 0, why: 'no store' }, null],
   ]
   for (const [o, task] of good) assert.equal(emit(o, task).status, 0, JSON.stringify(o))
   assert.deepEqual(lines(f).map((l) => [l.task, l.pace]), [['t', 0.5], [null, 0]])
   for (const [what, o] of [
     ['a ceiling above 1', { ...SHARE_LINE, ceiling: { builder: 1.5 } }], ['a role not drawn', { ...SHARE_LINE, share: { planner: 0.5 } }],
+    ['the retired lead in ceiling', { ...SHARE_LINE, ceiling: { lead: 1 } }], ['the retired lead in share', { ...SHARE_LINE, share: { lead: 0.5 } }],
     ['a pace above 1', { ...SHARE_LINE, pace: 1.2 }], ['an empty why', { ...SHARE_LINE, why: '' }],
     ['fable a string', { ...SHARE_LINE, fable: '40' }], ['general above 100', { ...SHARE_LINE, general: 101 }],
     ['no pace', omitKey(SHARE_LINE, 'pace')], ['fetchedAt not UTC Z', { ...SHARE_LINE, fetchedAt: '2026-11-13T09:50:00+11:00' }],
@@ -2372,9 +2374,9 @@ function armsLine(home) {
     opus: { ...zero, landed: 3 }, fable: { ...zero, landed: 3 }, excluded: { fellBack: 1, fableRung: 0, none: 2 } }
   const side = { before: { tasks: 2, rejected: 1, leftOut: 0, onFable: 0 }, after: { tasks: 1, rejected: 0, fellBack: 0, onOpus: 0 } }
   return { kid, roles, fields: { reflection: RID, since: '2026-11-02T13:00:00.000Z', until: '2026-11-09T13:00:00.000Z',
-    roles: { 'master-review': role, lead: { verdict: 'thin', from: null, opus: zero, fable: zero, excluded: { fellBack: 0, fableRung: 0, none: 0 } } },
+    roles: { 'master-review': role, builder: { verdict: 'thin', from: null, opus: zero, fable: zero, excluded: { fellBack: 0, fableRung: 0, none: 0 } } },
     plans: { split: '2026-11-04T00:05:00.000Z', week: side, toDate: side },
-    fableCalls: { fableRung: 0, plans: 2, 'master-review': 1, builder: 0, investigator: 0, other: 0, firstReviewer: null, leads: 1 },
+    fableCalls: { fableRung: 0, plans: 2, 'master-review': 1, builder: 0, investigator: 0, other: 0, firstReviewer: null },
     fellBack: { calls: 1, byKind: { 'master-review': 1 } } } }
 }
 
@@ -2418,7 +2420,8 @@ test('arms refusals: an unknown role, a negative count, a bad verdict or signal,
   const withRole = (o) => ({ ...fields, roles: { ...fields.roles, 'master-review': { ...mr, ...o } } })
   const { opus, ...noOpus } = mr
   for (const [what, f] of [
-    ['an unknown role', { ...fields, roles: { planner: mr } }], ['no role', { ...fields, roles: {} }],
+    ['an unknown role', { ...fields, roles: { planner: mr } }], ['the retired lead role (p77-1)', { ...fields, roles: { ...fields.roles, lead: fields.roles.builder } }],
+    ['the retired leads count (p77-1)', { ...fields, fableCalls: { ...fields.fableCalls, leads: 1 } }], ['no role', { ...fields, roles: {} }],
     ['a negative count', withRole({ fable: { ...mr.fable, escapes: -1 } })], ['a bad verdict', withRole({ verdict: 'draw' })],
     ['a bad signal', withRole({ signal: 'trade' })], ['an item other than ceiling', withRole({ item: 'trade' })],
     ['a from of 101', withRole({ from: 101 })], ['a missing opus', { ...fields, roles: { 'master-review': noOpus } }],

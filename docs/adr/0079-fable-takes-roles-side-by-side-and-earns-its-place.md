@@ -133,9 +133,10 @@ line, and `arms.py` reads no lead arm, no lead tokens and no footing log. The ma
 and the investigator stay measured, drawn and read as before. The Session half is Chorus ADR 0052 § Amended 2026-12-10
 (built by chorus-p132-1): the Stage reads a rollout note with no `arms:` stamp as Fable and only `lead=opus` as Opus.
 The ladder's `[share] lead` and the Rollout settings' `fable_ceiling_lead` stay accepted, so an operator file that
-names them still loads, and nothing reads them. The lock's Thread line still lists the lead among the measured arms;
-bringing it into line is chorus-p134-2's. (Amended 2026-12-24 by thread-skill-p77-4: that landed on 11 Dec 2026,
-`~/.agents` commit `e2d2fe7`.))*
+names them still loads, and nothing reads them. (Amended 2026-12-25 by thread-skill-p77-1: both keys are now refused,
+each refusal naming its line and saying to delete the entry.) The lock's Thread line still lists the lead among the
+measured arms; bringing it into line is chorus-p134-2's. (Amended 2026-12-24 by thread-skill-p77-4: that landed on
+11 Dec 2026, `~/.agents` commit `e2d2fe7`.))*
 
 ## Context
 
@@ -356,7 +357,10 @@ The wording this ADR proposed, for the record:
   lead on Opus, and the notes belong to live leads).
 - The `lead` key in `[share]` and `fable_ceiling_lead` → still accepted, read by nothing, until no live rollout runs
   on an Engine snapshot from before chorus-p134-1 (technical: an older snapshot still draws on it, and a parser that
-  refused it would stop an operator file that names it).
+  refused it would stop an operator file that names it). *(Amended 2026-12-25 by thread-skill-p77-1: that wait is over,
+  so both keys are refused, with the line and the remedy. The operator's two files name neither, and the older chains
+  still running each read through their own frozen parsers. A stored Run record line that holds `lead` or `leads` still
+  reads; a new one is refused.)*
 - Hardness → `work_depth: deep` or `scope: cross-cutting`, read once at first dispatch and stamped with the arm
   (technical, review #15: a reached rung picks tasks by their own failure).
 - The draw → fixed by the task's name, one per role, stamped on the note (technical: choosing by feel flatters
@@ -375,3 +379,5 @@ The wording this ADR proposed, for the record:
 ## Amended 2026-12-23: Opus takes every Role while Fable 5.2 is the newest Fable (Chorus ADR 0137)
 
 Lachy's ruling, with Opus 5.6 out. The operator's ladder (`~/.config/thread/ladder.toml`) now has two rungs, Opus at `high` and `xhigh`: no `plan`, no all-Fable top rung, no `[share]`. So decisions 1 to 3 have nothing to act on, and no Role is drawn. No engine code changed. A task stamped `arms: …=fable` before the change keeps its arm, and one whose `rung:` was `fable-high` reads as the top rung, logged as drift. The comparison code stays for a new Fable's trial (Chorus ADR 0137 decision 2). The weekly reading behind it (21 December, against Opus 5.5): hard builds, Opus 11 of 12 hands-off with no escape, Fable 4 of 5 with one; the final review too thin to read.
+
+*(Amended 2026-12-25 by thread-skill-p77-1: when a new Fable's trial brings the kept ladder file back, its `[share]` block comes back without its `lead` line. The kept copy still holds `lead = 0.5`, which `ladder.py` now refuses, and a refused ladder halts every call. The other three Roles come back as they are.)*

@@ -546,13 +546,13 @@ test('span reads the arms end to end: the stamps from the notes, Hands-off from 
   const h = setup(t)
   fs.mkdirSync(path.join(h.home, '.config', 'thread'), { recursive: true })
   fs.writeFileSync(path.join(h.home, '.config', 'thread', 'ladder.toml'),
-    '[[rung]]\nname = "opus-high"\nmodel = "opus"\neffort = "high"\njudge = "high"\nreview = "xhigh"\n\n[share]\nmaster-review = 0.3\nlead = 0.2\n')
+    '[[rung]]\nname = "opus-high"\nmodel = "opus"\neffort = "high"\njudge = "high"\nreview = "xhigh"\n\n[share]\nmaster-review = 0.3\n')
   fs.writeFileSync(path.join(h.home, 'rollouts.toml'), 'schema = 10\n\n[defaults]\nfable_ceiling_master_review = 50\n')
   const { records, stamps } = week()
   // every line through run_record.emit, so each is a line the record would hold; o2's act is a Recorded answer
   const rows = records.rw.map(([_ms, _n, d]) => { const { v, ts, host, rollout, task, kind, ...f } = d; return [ts, kind, task, f, rollout] })
   rows.push([W(4, '02:15'), 'answer-recorded', 'o2', { answerKind: 'decision' }, 'rw'], [W(3, '00:10'), 'lead-entry', null, { by: 'stage', session: 's-rw' }, 'rw'])
-  // the lead's old state, read by nothing since p134-1: a `[share] lead` seed, a `lead=fable` stamp on the rollout note,
+  // the lead's old state, read by nothing since p134-1: a `lead=fable` stamp on the rollout note
   // and its Fable pin in Chorus's footing log, under the scratch HOME's state dir
   const stage = path.join(h.home, '.local', 'state', 'chorus', 'stage')
   fs.mkdirSync(stage, { recursive: true })

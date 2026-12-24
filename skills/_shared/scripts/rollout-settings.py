@@ -211,7 +211,7 @@ reports it as its own top-level `unreachable_paths` (Output). execute's lead pas
 and the engine marks a task whose code-writing agents report a changed path one of these globs matches. A schema-6
 reader ignores it under a schema-7 file (the schema rule below), so that rollout marks only what a task declares.
 
-`fable_ceiling_master_review`, `fable_ceiling_builder`, `fable_ceiling_investigator` and `fable_ceiling_lead` (p46-10,
+`fable_ceiling_master_review`, `fable_ceiling_builder` and `fable_ceiling_investigator` (p46-10,
 ADR 0079 decision 6's p46-3 amendment; schema 10, the first schema-10 keys; CEILING_KEYS, each naming its role in
 CEILING_ROLES, ladder.py's SHARE_ROLES in order) are each drawn role's Fable ceiling: the most of that role's work, in
 percent, its Fable arm may take. Each is an integer from 0 to 100, refused otherwise at its line (`[defaults] <key> must
@@ -229,9 +229,9 @@ move the weekly reading lands at step 14, its declared-risk revert, and Lachy's 
 `declare` writes one too, which tune.py then reads as a hand edit (a stale `from`). They are never stamped on a rollout
 or a task. A schema-9 reader ignores them under a schema-10 file (the schema rule below), so a rollout on an older
 Engine snapshot keeps drawing on the ladder's `[share]` seed; a schema-9 file that holds one is refused with the raise
-remedy. `fable_ceiling_lead` is a retired key since p134-1 (ADR 0079 amended 2026-12-11: every rollout lead is Fable):
-still accepted and resolved, so an older file and Engine snapshot keep reading, and read by no draw, reading or tune.py
-verb of a later snapshot.
+remedy. `fable_ceiling_lead` is a retired key (RETIRED_KEYS): no rollout lead is drawn (p134-1, ADR 0079 amended
+2026-12-11), and since p77-1 a file that names it is refused at its line, in any rollout table and under any `schema`,
+the reason saying to delete that entry. An Engine snapshot from before p77-1 still accepts it.
 
 `[notify]` is retired (ADR 0075 d2: no rollout code notifies Lachy, so nothing reads the ntfy topic it held, ADR 0038
 d3). A top-level `notify`, in any form (a table, a scalar, dotted or inline, valid or not), is skipped whole: never
@@ -320,6 +320,7 @@ schema rule above):
   also in the same table's `metered_keys` or `test_credentials`, or a `[defaults]` name in any repo's (p72-3);
 - a `test_logins` in a repo table, a value that spans lines, or a value logins_problem() refuses (p37-4);
 - a `fable_ceiling_<role>` in a repo table, or one that is not an integer from 0 to 100 (a boolean refused; p46-10);
+- a retired rollout key (RETIRED_KEYS: `fable_ceiling_lead`), whatever the file's `schema` (p77-1);
 - a `weight_mem_gb` or `weight_cores` under `[defaults]`, or one that is not a finite number > 0 (a boolean refused; p53-3);
 - an `unreachable_paths` under `[defaults]`, one `inert_paths` would refuse, or a glob glob_class_problem() refuses (p52-1);
 - a guardrail that is not a non-negative integer or float (a boolean is refused; `quota_stalls` is an
@@ -464,7 +465,7 @@ in SHARE_ROLES order from resolve()'s `fable_ceiling` part and ladder.py's load(
 `rollouts` for a role this file sets, percent its value and share percent / 100; else `ladder` for a role the ladder's
 `[share]` names, share as written and percent round(100 x share); a role neither names, or one `[role]` gives its own
 model, absent), MINIMUM, WEIGHT_KEYS, WEIGHT_BUILT_IN,
-GUARDRAIL_KEYS, RETIRED, ORIGIN_TIMEOUT, SCHEMA, KEY_SCHEMA, MAX_INERT_GLOBS,
+GUARDRAIL_KEYS, RETIRED, RETIRED_KEYS, ORIGIN_TIMEOUT, SCHEMA, KEY_SCHEMA, MAX_INERT_GLOBS,
 MAX_CREDENTIAL_KEYS, MAX_TEST_LOGINS, LOGIN_NAME_RE, RESERVED_LOGIN_NAMES, glob_problem(glob),
 glob_class_problem(glob) (why a glob's `[…]` class will not compile, or None: unreachable_paths' extra check),
 credential_problem(value) (why a test_credentials value is refused, or None), logins_problem(value) (the same for
@@ -519,10 +520,10 @@ WEIGHT_BUILT_IN = {"weight_mem_gb": 3, "weight_cores": 2}
 TUNING_KEYS = KEYS + ("capacity_max",) + WEIGHT_KEYS + ("overtime_runs",)
 # Each drawn role's Fable ceiling in percent (p46-10, ADR 0079 decision 6), one key per role: CEILING_ROLES maps each key
 # to its role, in ladder.py's SHARE_ROLES order (tests/rollout-settings.test.mjs pins the two equal). The lead's key is
-# retired since p134-1: accepted, and read by nothing that draws, reads or moves a ceiling.
-CEILING_KEYS = ("fable_ceiling_master_review", "fable_ceiling_builder", "fable_ceiling_investigator", "fable_ceiling_lead")
+# retired (RETIRED_KEYS).
+CEILING_KEYS = ("fable_ceiling_master_review", "fable_ceiling_builder", "fable_ceiling_investigator")
 CEILING_ROLES = {"fable_ceiling_master_review": "master-review", "fable_ceiling_builder": "builder",
-                 "fable_ceiling_investigator": "investigator", "fable_ceiling_lead": "lead"}
+                 "fable_ceiling_investigator": "investigator"}
 # Machine-wide keys kept out of `settings` (p37-4): valid under [defaults] only, refused in a repo table, and reported
 # by resolve() as their own top-level field. `test_logins` is the operator's declared test Logins, one line; the
 # CEILING_KEYS (p46-10) each drawn role's Fable ceiling, reported as `fable_ceiling`.
@@ -559,6 +560,9 @@ GUARDRAILS_BUILT_IN = {"tokens_per_merge_pct": 25, "set_aside_rate_points": 5, "
                        "quota_stalls": 0, "review_churn_pct": 40, "hours_per_task": 1.5}
 # A retired top-level table (ADR 0075 d2 retires [notify]): skipped whole, in any form, and reported in `retired`.
 RETIRED = ("notify",)
+# A retired rollout key and why (p77-1): refused by name, with the remedy, wherever a rollout table names it. Kept apart
+# from the unknown keys, which a file at a newer `schema` would have ignored and which carry no remedy.
+RETIRED_KEYS = {"fable_ceiling_lead": "no rollout lead is drawn (ADR 0079)"}
 TABLES = ("defaults", "guardrails", "notify", "repo")
 TOP_KEYS = ("schema",) + TABLES
 # The schema (ADR 0043; the header's schema rule and add-a-key recipe). SCHEMA is this reader's version; KEY_SCHEMA
@@ -1055,6 +1059,9 @@ def _validate(text, doc, path):
     def rollout_table(table, label, at):
         kept = {}
         for key, value in table.items():
+            if key in RETIRED_KEYS:
+                refuse("%s: %s is a retired key, %s: delete the `%s = …` entry on this line" % (
+                    label, key, RETIRED_KEYS[key], key), at + (key,))
             if key not in SETTING_KEYS + REPO_ONLY + DEFAULTS_ONLY + ANY_TABLE:
                 unknown("rollout", key, ".".join(json.dumps(a) if "/" in a else a for a in at + (key,)), at + (key,),
                         "%s: unknown key %s (a rollout table holds %s)" % (
@@ -1384,8 +1391,7 @@ def fable_ceilings(part, ladder):
     in SHARE_ROLES order. `part` is resolve()'s `fable_ceiling`; `ladder` is ladder.py's load() (its `share`, the seed,
     and its `roles`). A role this file sets reads source `rollouts`, percent its value and share percent / 100; a role it
     does not set and the ladder's `[share]` names reads source `ladder`, share as written and percent round(100 x
-    share); a role neither names, and one the ladder's `[role]` gives its own model (never drawn), is absent. A `lead`
-    ceiling (a retired key since p134-1) still resolves here; its readers leave it out."""
+    share); a role neither names, and one the ladder's `[role]` gives its own model (never drawn), is absent."""
     part = part if isinstance(part, dict) else {}
     seed = (ladder or {}).get("share") or {}
     own = (ladder or {}).get("roles") or {}
