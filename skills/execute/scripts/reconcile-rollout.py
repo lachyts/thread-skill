@@ -1558,12 +1558,14 @@ Subcommands:
 
   stops-record  The Stops pass's record of one act on one stop (p71-4, ADR 0090 § p71-4; skills/repair/stops.md):
               `stops-record (--act his|parked|left|checked|tasked | --begin --act
-              rerouted|parked|answered|handed-back|scheduled | --finish | --overturn his|parked|checked) --key K --home H [--why W] [--held | --refused LINE] [--saw S]
+              rerouted|parked|answered|handed-back|scheduled | --finish | --overturn his|parked|checked) --key K
+              --home H [--why W] [--held | --refused LINE] [--saw S]
               [--needs browser|key --what X [--waits-on F]] [--pick P --what X --goal G --options O] [--place P]
               [--ruling R --where F] [--ran M] [--tasks-dir D] [--gh-bin gh] [--now T]`. K and H are a stop's
               key and home as unfinished-rollout.py `stops` prints them. One form per call: --begin with --finish
               or --overturn is usage (exit 2), as is --begin --act rerouted with no --place (the ledger's `place` is
-              the only carrier of the place its work needs). Every form but --finish, --overturn and --begin --act scheduled goes
+              the only carrier of the place its work needs). Every form but --finish, --overturn and --begin --act
+              scheduled goes
               through _stops_act, the pass's one helper (stops-record, sign-ruling and leg.py wait-on): it loads
               unfinished-rollout.py in-process (never _share_walks), reads the stops (its `stops` reading, held_of and
               home_of) at --now and --gh-bin, prints `[no-change]` and writes nothing when the newest closing line for
@@ -1614,13 +1616,15 @@ Subcommands:
               millisecond (the Run record's precision, so the writer's line matches it as an instant). --begin --act
               scheduled (p72-10, stops.md S6) opens one schedule run's item, which is no listed stop
               (_stops_begin_scheduled): K and H are an `owed[]` row's or an `unbuilt[]` wait's, its source the rerouted
-              line's own or `task-wait`. It is refused when the item is `tried` (one run per item), when no pass named the
-              wait, when the wait's `why` is not `open` and when the item reads `no project`; its `thenTasks`, printed as
-              `tasks`, are what the run takes. --finish then reads where the run put them (_stops_placed), and the
+              line's own or `task-wait`. It is refused when the item is `tried` (one run per item), when no pass named
+              the wait, when the wait's `why` is not `open` and when the item reads `no project`; its `thenTasks`,
+              printed as `tasks`, are what the run takes, and its `wasIn` any stale `rollout:` link one of them already
+              carries. --finish then reads where the run put them (_stops_placed), and the
               closing line's `placed` names each rollout note; one nothing placed is closed `--act left --refused`.
               --finish runs _stops_finish, the one closer: the newest line for (K, H) a `began` whose
               act is done (_stops_post: rerouted, each task open in no live rollout; parked, the same or parked by the
-              pass, a left-out or taken-out one parked with its entry; scheduled, at least one task in a live rollout;
+              pass, a left-out or taken-out one parked with its entry; scheduled, at least one task placed since the
+              began, in a live rollout or landed in one that has closed since, _stops_placed;
               answered, an `answer-recorded` line for its task
               at its `answerAt` and the task no longer set aside; handed-back, the Run record's `handed-back` via=retry
               line for its task at its `handedAt`, else, with that record unreadable or holding none, the note reads
@@ -22162,25 +22166,44 @@ def _stops_parked(note):
         _scalar(note.get(PARKED_BY_KEY)).startswith(STOPS_PARK)
 
 
-def _stops_placed(d, tasks_dir):
-    """Where a schedule run put the tasks of a `scheduled` act's `began` `d` (p72-10): [{rollout, tasks}], each of its
-    `thenTasks` whose note, a folded one's unit (_fold_unit: schedule may combine it), names a live rollout, grouped by
-    that rollout in first-seen order. [] when nothing of it was placed."""
-    index, out = _note_index(tasks_dir), {}
-    for t in d.get("thenTasks") or ():
-        _unit, entry, _folded = _fold_unit(str(t), index)
-        if entry is not None and _live_rollout(tasks_dir, entry[1].get("rollout")):
-            ro = _wikilink_slug(_scalar(entry[1].get("rollout")))
-            out.setdefault(ro.casefold(), {"rollout": ro, "tasks": []})["tasks"].append(str(t))
+def _stops_links(tasks, index, keep=None):
+    """[{rollout, tasks}] (p72-10): each of `tasks` whose own note, found in `index` (_note_index's), carries a valued
+    `rollout:`, grouped by the rollout it names in first-seen order; with `keep`, only a task keep(task, note, rollout)
+    takes."""
+    out = {}
+    for t in map(str, tasks or ()):
+        entry = index.get(t.lower())
+        ro = _wikilink_slug(_scalar(entry[1].get("rollout"))) if entry is not None else None
+        if ro and (keep is None or keep(t, entry[1], ro)):
+            out.setdefault(ro.casefold(), {"rollout": ro, "tasks": []})["tasks"].append(t)
     return list(out.values())
+
+
+def _stops_placed(d, tasks_dir):
+    """Where a schedule run put the tasks of a `scheduled` act's `began` `d` (p72-10): _stops_links over its
+    `thenTasks`, each one whose note names a live rollout, or has landed (_landed) and names a closed one
+    (_rollout_finished, in the root or Archive/): a run cut after it wrote its note can have that rollout run, close and
+    be filed before the next pass's S2 reads it. --begin takes only tasks open in no live rollout, so a link it found
+    (`wasIn`) is stale and never counts. [] when nothing of it was placed."""
+    index = _note_index(tasks_dir)
+    was = {(str(t).casefold(), p["rollout"].casefold()) for p in d.get("wasIn") or () for t in p["tasks"]}
+
+    def placed(task, note, ro):
+        if (task.casefold(), ro.casefold()) in was:
+            return False
+        entry = index.get(ro.lower())
+        return _live_rollout(tasks_dir, ro) or \
+            (entry is not None and _landed(note) and _rollout_finished(*entry, tasks_dir))
+    return _stops_links(d.get("thenTasks"), index, placed)
 
 
 def _stops_post(d, tasks_dir) -> bool:
     """Whether the act a `began` line `d` opened is done (its --finish post-condition; `stops`' `stands` is its
     negation): rerouted, each of its tasks open in no live rollout; parked, a chain's row the same (its defer ran) or
     already parked by the pass, a left-out or taken-out task parked by the pass; scheduled (p72-10), at least one of its
-    tasks in a live rollout (_stops_placed; its closing line names any other); answered, its rollout's Run record holds
-    an `answer-recorded` line for its task at `answerAt` (parsed instants) and the task no longer reads set aside;
+    tasks placed since it began, in a live rollout or landed in one closed since (_stops_placed; its closing line names
+    any other); answered, its rollout's Run record holds an `answer-recorded` line for its task at `answerAt` (parsed
+    instants) and the task no longer reads set aside;
     overturned, the home note's `overturned` entry stamped at the began's minute, and its `his` entry for `markedKey`,
     and the state `undoes` puts back; a read-key signing (signed on route `read-key`, p72-3: the standing approval's,
     which writes no `## Stops pass` entry), an `## Approved gates` line equal to its text by _norm_gate that carries
@@ -22778,7 +22801,8 @@ def _stops_begin_scheduled(args, tasks_dir, now, gh):
     row or an `unbuilt[]` wait, neither a listed stop, so _stops_refuse never reads it. `[no-change]` when the item is
     gone and its newest closing line is `scheduled`. Refused, nothing written: an item no list holds; one already
     `tried` (one run per item); a wait no pass named (a dependency he or a schedule run declared), or whose `why` is not
-    `open`; an item whose project reads `no project`. Its `thenTasks`, printed as `tasks`, are what the run takes."""
+    `open`; an item whose project reads `no project`. Its `thenTasks`, printed as `tasks`, are what the run takes, and
+    its `wasIn` holds each stale `rollout:` link already on one, which _stops_placed never counts as the run's."""
     key, home = args.key, args.home
     R = _StopsRead(tasks_dir, now, gh, owed=True)
     item = R.unplaced(key, home)
@@ -22802,7 +22826,9 @@ def _stops_begin_scheduled(args, tasks_dir, now, gh):
                             "project")
     stop = {"source": R.U.WAIT_SOURCE if wait else item["source"], "key": key, "home": item["home"], "task": item["home"],
             "rollout": item["rollout"], "project": item["project"]}
-    f = {**_stops_base(stop, "scheduled", args.why), "thenTasks": [item["on"]] if wait else item["tasks"],
+    tasks = [item["on"]] if wait else item["tasks"]
+    was = _stops_links(tasks, R.walk.index)
+    f = {**_stops_base(stop, "scheduled", args.why), "thenTasks": tasks, **({"wasIn": was} if was else {}),
          **({"waitsOn": [item["on"]]} if wait else {}), **({"ran": _stops_fold(args.ran, 80)} if args.ran else {})}
     return _stops_open(f, tasks_dir, now, {})
 

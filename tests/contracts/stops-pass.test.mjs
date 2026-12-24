@@ -296,7 +296,8 @@ function check(F) {
     'for each of its items: `stops-record --finish --key <key> --home <home>`',
     '*An item nothing placed* (the run stopped, or the item left it), its `--finish` refused: `stops-record --act left --key <key> --home <home> --refused'])
   has('s19', stops, [   // S2's sentence
-    "One `of: scheduled` whose `stands` is true (p72-10) is a schedule run cut before it placed anything, and it is never left open: `stops-record --act left"])
+    'Its `stands` is false once a task of it was placed, even when the rollout it went into has since landed it, closed and been filed in Archive, so `--finish` closes it',
+    'One whose `stands` is true placed nothing, and it is never left open: `stops-record --act left'])
   has('s19', paraOf(stops, 'Repair\'s mode that clears the stops'), ["S1a's engine moves are the one write it does not record there"])
   has('s19', span(stops, /^- \*\*Scope\.\*\*/, /^- \*\*/), ["nothing else of the pass's reaches a note but what S6's runs write, each run's items recorded as `scheduled` pairs (p72-10), and S1a's moves, the one write Cleared for you does not record"])
   const r1 = flat.includes('1. **Its work cannot run') ? flat.slice(flat.indexOf('1. **Its work cannot run'), flat.indexOf('2. **It waits on other work.**')) : null
@@ -436,6 +437,7 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s19', 'a run never closed', swapIn('stops', S6, '`stops-record\n    --finish --key', '`stops-record\n    --begin --key')],
     ['s19', 'an item nothing placed left open', swapIn('stops', S6, '`stops-record --act left\n    --key', '`stops-record --act his\n    --key')],
     ['s19', "S2's cut run left open", swapIn('stops', '## S2. Close what a cut left open', 'and it is never left open', 'and it is left open')],
+    ['s19', "S2's cut run that landed read as nothing placed", swapIn('stops', '## S2. Close what a cut left open', 'is false once a task of it was placed', 'is false while its rollout is live')],
     ['s19', 'rule 1 any number of times', swapIn('stops', '1. **Its work cannot run', 'Rule 1 takes a task once', 'Rule 1 takes a task again')],
     ['s19', 'the reading takes it again', swapIn('stops', '1. **Its work cannot run', 'never the reading, take it once more', 'and the reading, take it once more')],
     ['s19', 'every wait', swapIn('stops', S6, 'S6 takes only a wait whose `why` reads `open`', 'S6 takes every wait')],

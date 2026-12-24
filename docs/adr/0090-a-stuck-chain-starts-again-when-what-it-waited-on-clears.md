@@ -1322,10 +1322,13 @@ ts is the wait's `named`. `--begin` refuses an item already tried, a wait no pas
 declared), a wait whose `why` is not `open`, and an item that reads `no project`. The ledger knows no pass by name, so "S6
 takes only what this pass wrote" stays the pass's own rule.
 
-**d5. Done.** The act is done once at least one of its tasks names a live rollout (`_stops_placed`), a folded task read
-through its combined note. Asking for all of them would leave a partly placed closure with no line although a note was
-written. The line's `placed` holds {rollout, tasks} per note, required on a `scheduled` line and refused on any other.
-A task the run did not place is named in `did` and stays in `owed[]`, tried.
+**d5. Done.** The act is done once at least one of its tasks was placed (`_stops_placed`): its own note names a live
+rollout, or it has landed and names a rollout note that is closed, in the root or Archive. The second is a run cut after
+it wrote its note: an unattended one-task rollout can land and be filed before the next pass reads the cut (d8).
+`--begin` takes only tasks open in no live rollout, so a `rollout:` link it finds on one is stale: the pair keeps it as
+`wasIn`, and it never counts as placed. Asking for all of the tasks would leave a partly placed closure with no line
+although a note was written. The line's `placed` holds {rollout, tasks} per note, required on a `scheduled` line and
+refused on any other. A task the run did not place is named in `did` and stays in `owed[]`, tried.
 
 **d6. The words.** `did` names the note first, so a cut never loses it, then the task that waits, then what was not
 placed. `undo` is one `none:` sentence, since no verb takes a start stamp off: take the stamp off before the note starts,
@@ -1335,7 +1338,8 @@ pause it once it runs, or repair the rollout to take only these tasks out or to 
 
 **d8. A cut run.** Its `began` stays open, and `tried` lets no later `--begin` supersede it. An orient that placed the
 task days later would then read as the pass's run at `--finish`. So an open `began` of `scheduled` counts in `due`
-whether or not it stands, and the next pass's S2 closes it: `--finish` when a task was placed, else `left`.
+whether or not it stands, and the next pass's S2 closes it: `--finish` when a task was placed, its rollout live or
+closed since (d5), else `left`.
 
 **d9. The entry.** `--finish` writes `- <stamp> scheduled (<source> <key>): placed in [[R]]: <why>` on the home note, as
 every two-process act does, so S0's "each recording command writes the stop's entry and its pair" has no exception.

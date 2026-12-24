@@ -671,7 +671,8 @@ line, folded (a `his` entry's is its proposal: `<pick>. What: <...>. Goal: <...>
 row set aside again by `leg.py wait-on --not-taken` when no session took it), `checked` (a Felt check passed by the
 agent) and `tasked` (p72-9: a Felt check left to a task an agent makes it in, its reason `[[<that task>]] makes it:
 <why>`), and S6's `scheduled` (p72-10: a schedule run placed an owed row's tasks, or the task a wait names, its entry
-written by `--finish`, its reason `placed in [[<rollout>]]: <why>`; it never marks a stop his). One `handed-back` entry of source `set-aside` spends the task's sign-in route for good, whatever its key; its
+written by `--finish`, its reason `placed in [[<rollout>]]: <why>`; it never marks a stop his). One `handed-back` entry
+of source `set-aside` spends the task's sign-in route for good, whatever its key; its
 undo (`wait-on --not-taken --overturn`) writes the `overturned` and `his` pair below. The latest entry per
 (source, key) decides, and only a `his` entry marks the stop his (`_pass_marks`, its one reader; a `broken-wait`
 entry is never `his`, since no needs-you item carries that source). A `tasked` entry marks nothing: `felt_task`

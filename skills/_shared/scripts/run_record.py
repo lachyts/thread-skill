@@ -522,8 +522,9 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      row).
   cleared            act (began | rerouted | waits | set-aside | signed | answered | parked | handed-back | taken-back |
                      checked | tasked | scheduled | his | left | overturned),
-                     source (the stop's needs-you source, or broken-wait, or task-wait: a wait nothing
-                     built, p72-10), key (12 hex: _pass_mark_key's), home (the slug of the note its `## Stops pass` entry sits on), why (the reason, typed once, or composed for a
+                     source (the stop's needs-you source, or broken-wait, or task-wait: a wait nothing built, p72-10),
+                     key (12 hex: _pass_mark_key's), home (the slug of the note its `## Stops pass` entry sits on), why
+                     (the reason, typed once, or composed for a
                      held or refused `left`); did?, undo? (a closing line's, any act but began, and required there: the
                      act in words, and how to undo it: a command repair runs on his word, or a value that starts
                      `none: `, which it never runs; a began line carries neither), of? (a began line's, and required
@@ -533,14 +534,17 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      file), proposal? (a his mark's), then? (schedule), thenTasks? (what a rule-1 act leaves for
                      schedule: unfinished-rollout.py `stops`' owed; a scheduled line's, the tasks its run was
                      given, p72-10), placed? (a scheduled closing line's, and required there: where its run put them,
-                     at least one object of exactly rollout and tasks, a non-empty list; p72-10), place?, waitsOn? (a
-                     waits line's tasks; a tasked line's one, the task an agent makes the check in, p72-9; a scheduled
-                     wait's one, the task it waits on), filed? (the task the act
+                     at least one object of exactly rollout and tasks, a non-empty list; p72-10), wasIn? (a scheduled
+                     line's or its began's, in placed's shape: each stale rollout its tasks' `rollout:` already named at
+                     --begin, never counted as placed; p72-10), place?, waitsOn? (a waits line's tasks; a tasked line's
+                     one, the task an agent makes the check in, p72-9; a scheduled wait's one, the task it waits on),
+                     filed? (the task the act
                      filed), ran? (the model id that ran the pass), refused? (a writer's line), answerAt? (the
                      instant record-answer --now takes),
                      recordTs? (its answer-recorded line's ts; a handed-back line's, its Run-record handed-back
                      line's, p72-1), undoes? (an overturned line's act: rerouted | waits | set-aside | signed | answered
-                     | parked | handed-back | taken-back | checked | tasked | scheduled | his), markedKey? (12 hex: the key of the
+                     | parked | handed-back | taken-back | checked | tasked | scheduled | his),
+                     markedKey? (12 hex: the key of the
                      stop an overturn marks his), stage? (run | integration | leg: where a signed gate's task went, leg a
                      Leg's own signature of a settled publish, p72-2), handedAt? (the
                      instant a pass hand-back's --begin stamps and hand-back --now takes, p72-1), reading? (a handed-back
@@ -2085,8 +2089,8 @@ def _cleared_settled(v):
 
 
 def _cleared_placed(v):
-    """A `scheduled` line's `placed` (p72-10): at least one object, each exactly rollout (a slug) and tasks (a non-empty
-    list of slugs): the rollout notes the schedule run put its item's tasks in."""
+    """A `scheduled` line's `placed` or `wasIn` (p72-10): at least one object, each exactly rollout (a slug) and tasks
+    (a non-empty list of slugs): the rollout notes the schedule run put its item's tasks in, or found on them."""
     slug = _short(CLEARED_SLUG_MAX)
     ok = isinstance(v, list) and bool(v) and all(
         isinstance(x, dict) and set(x) == {"rollout", "tasks"} and slug(x["rollout"]) is None
@@ -2399,8 +2403,8 @@ KINDS = {
                  "held": _short(CLEARED_SOURCE_MAX), "pausedFor": _short(CLEARED_SOURCE_MAX),
                  "ruling": _short(CLEARED_TEXT_MAX), "where": _short(CLEARED_TEXT_MAX),
                  "proposal": _short(CLEARED_TEXT_MAX), "then": _enum("schedule"), "thenTasks": _strlist,
-                 "placed": _cleared_placed, "place": _short(CLEARED_TEXT_MAX), "waitsOn": _strlist,
-                 "filed": _short(CLEARED_SLUG_MAX),
+                 "placed": _cleared_placed, "wasIn": _cleared_placed, "place": _short(CLEARED_TEXT_MAX),
+                 "waitsOn": _strlist, "filed": _short(CLEARED_SLUG_MAX),
                  "ran": _short(CLEARED_SOURCE_MAX), "refused": _short(CLEARED_TEXT_MAX),
                  "answerAt": _short(CLEARED_SLUG_MAX), "recordTs": _short(CLEARED_SLUG_MAX),
                  "undoes": _enum(*CLEARED_UNDOES), "markedKey": _hex12, "stage": _enum("run", "integration", "leg"),
@@ -2608,7 +2612,8 @@ def _check_cleared(fields):
     `undo`; any other act is a closing line, which carries both and no `of`; `undoes` and `markedKey` sit only on an
     `overturned` line or a `began` of one, and an `overturned` line names `undoes`; `settled`, `oldValue` and `compact`
     sit only on a `signed` line or a `began` of one, and `compact` and stage `leg` only beside `settled` (p72-2);
-    `placed` sits only on a `scheduled` closing line, which carries it (p72-10)."""
+    `placed` sits only on a `scheduled` closing line, which carries it, and `wasIn` only on one or a `began` of one
+    (p72-10)."""
     act, of = fields["act"], fields.get("of")
     opened = of if act == "began" else act
     if act == "began":
@@ -2633,6 +2638,8 @@ def _check_cleared(fields):
     if (act == "scheduled") != ("placed" in fields):
         raise Refused("cleared: a scheduled line names the rollout notes it placed its tasks in (`placed`), and no "
                       "other line does, its began included")
+    if opened != "scheduled" and "wasIn" in fields:
+        raise Refused("cleared: wasIn sits only on a scheduled line or a began of one")
 
 
 def _check_fields(kind, fields):

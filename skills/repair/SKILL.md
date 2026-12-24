@@ -57,7 +57,8 @@ routes (p72-1, `skills/repair/stops.md` § Routes) add `hand-back` of a chain's 
 --precedent`, a `stops-record --act checked` of a Felt check an agent can make, and a `stops-record --act tasked` of one
 an agent can make only in a browser or with a key (p72-9), which files the task it is made in, none of them a new
 writer, and, through stops.md's S6, schedule's **Under the Stops pass.** runs (p72-4), whose writes are schedule's own,
-each item of a run recorded by `stops-record --begin --act scheduled` and its `--finish` (p72-10). On a `chain copy missing` restart blocker, or a never-begun note's missing `chain_copies:`, it also
+each item of a run recorded by `stops-record --begin --act scheduled` and its `--finish` (p72-10). On a `chain copy
+missing` restart blocker, or a never-begun note's missing `chain_copies:`, it also
 runs `leg.py copies`, which remakes the Chain copy (or makes them) and writes at most the note's `chain_copies:` (ADR
 0067 d2, ADR 0075 d4). On the Chorus Stage its restart is
 `leg.py restarted --listed`, which lists the chain on the Waiting list (stamping `start: unattended`) instead of starting it (ADR 0076

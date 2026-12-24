@@ -980,13 +980,13 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   `blocked`, so it leaves broken[] and is a set-aside stop, which takes `his`.
 - `unbuilt[]`: each `kind: task` wait whose `rollout` is null (nothing builds what it waits on), {rollout, row, on,
   why, project, key, home, named, tried}: read only, never counted. `key` (p72-10) is wait_key's,
-  rr._pass_mark_key("task-wait", "<row>\\n<on>"), and `home` the row's note; `named` the ts of the ledger line by which a
-  pass named the wait (wait_named: the newest `waits` or `tasked` closing line of the row whose `waitsOn` names `on`),
+  rr._pass_mark_key("task-wait", "<row>\\n<on>"), and `home` the row's note; `named` the ts of the ledger line by which
+  a pass named the wait (wait_named: the newest `waits` or `tasked` closing line of the row whose `waitsOn` names `on`),
   null for a wait no pass named; `tried` as on `owed[]`. `project` (p72-4) is the `on` note's project_label, else
-  `no project`. A live parallel note's waits are listed too (p72-5, parallel_unbuilt): each queued linked task's unmet dependency
-  (rr._dep_status, resolved through rr._fold_unit) on a note neither landed, merged nor dropped that names no live
-  rollout. So is each Felt check that waits on an agent's open task naming no live rollout (p72-9, check_unbuilt), its
-  `row` the checked task and its `rollout` that task's, or null.
+  `no project`. A live parallel note's waits are listed too (p72-5, parallel_unbuilt): each queued linked task's unmet
+  dependency (rr._dep_status, resolved through rr._fold_unit) on a note neither landed, merged nor dropped that names no
+  live rollout. So is each Felt check that waits on an agent's open task naming no live rollout (p72-9, check_unbuilt),
+  its `row` the checked task and its `rollout` that task's, or null.
 - `freed[]` (p67-2): each freed left-out row (needs-you's state 5 with STEP_DONE_ACT: his Done named every step), {task,
   home, project}: never in `stops[]`, never counted or acted on. It waits for its project's next default or Steer-only
   orient (a child orient orient-all starts included), whose § 6 schedules it and then takes its step entries off.
@@ -1001,7 +1001,8 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   at, stands}. `stands` is one rule for every act: false exactly when stops-record --finish's post-condition for the
   began's act holds (reconcile-rollout.py's _stops_post, its one copy: a cut after the writer), true otherwise (a cut
   before it; a post-condition that will not read stands, failing closed). A `scheduled` one that stands is a run cut
-  before it placed anything (p72-10): the pass's S2 closes it `left`.
+  before it placed anything (p72-10): the pass's S2 closes it `left`. One cut after it does not stand, its rollout live
+  or closed since (_stops_placed): S2 finishes it.
 - `engines[]` (p72-13, ADR 0090 § p72-13): each serial chain an older engine's rule still reads (old_engine: its
   `engine_snapshot:` lacks one of ENGINE_READERS' probes) that may move while it is held (held_move, the rule's one
   copy), {rollout, project, engine (its `engine_sha:`, twelve hex), old (what its engine lacks), why (why it may move)}:
@@ -1011,8 +1012,8 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   whose reading the ledger has not recorded, so a pass runs to record it) and every `engines[]` row, plus the
   `unrecorded[]` rows whose `stands` is false or whose `of` is `scheduled` (p72-10: `tried` keeps any later --begin from
   superseding it, so the next pass closes it before an orient's placement could read as the run's). A stop whose
-  `last` is a `left` counts again once `held` is null, so a refused stop stays due until it is cleared, marked his or held. `held`: the entries whose `held` is set. `warns`:
-  every WARN line, each once (also on stderr).
+  `last` is a `left` counts again once `held` is null, so a refused stop stays due until it is cleared, marked his or
+  held. `held`: the entries whose `held` is set. `warns`: every WARN line, each once (also on stderr).
 The held reading (held_of, its one copy; `stops`, reconcile-rollout.py's helper and sign-ruling --unsign read it), each
 rollout read once per process: {held, pausedFor, pause, reasons}. `pause` is the rollout note's pause kind, first match
 (pause_kind): `catch-up` (rr._catching_up), `hand-over` (rr._handing_over), under a `paused:` stamp `sign-off` (its

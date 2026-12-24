@@ -38,7 +38,9 @@
 #       plain defer on a parallel note, the probe (a snapshot from before p72-5), the journal (a lead's concurrent line
 #       stands), and a second defer of a task that joined again (its own Notes line).
 #   T19 (p72-10) a schedule run's record off the plain path: a run that placed some of its item, one that placed none
-#       (closed `left`, due until then), one table of --begin's refusals, and a wait named again takes one more run.
+#       (closed `left`, due until then), one table of --begin's refusals, a wait named again and an owed line made again
+#       each take one more run (the second with its own entry), and a run cut after it placed its task is done though
+#       its rollout has closed since, never by a stale link.
 # Temp vaults only, each scenario its own vault and events dir; HOME, the lock dirs and the Run record are temp;
 # THREAD_MACHINE_TIMES='{}'; --now pinned on every verb and a stub gh passed as --gh-bin. Fast tier. bash 3.2-compatible.
 set -uo pipefail
@@ -998,7 +1000,7 @@ stops; ok "$(s '[(o["tasks"], bool(o["tried"])) for o in d["owed"]], d["due"]')"
 begin "$KU" t-wait; ok "$rc" 0 "T19: the wait's run begins"
 B=$(snap); RN stops-record --finish --key "$KU" --home t-wait; ok "$rc|$(snap)" "1|$B" "T19: --finish on a run that placed nothing is refused"
 stops; ok "$(s '[(u["home"], u["stands"]) for u in d["unrecorded"]], d["due"]')" "([('t-wait', True)], 1)" "T19: … a cut one is due though it stands"
-RN stops-record --act left --key "$KU" --home t-wait --refused 'its schedule run was cut: no task of it is in a live rollout'
+RN stops-record --act left --key "$KU" --home t-wait --refused 'its schedule run was cut: it placed no task'
 stops; ok "$rc|$(s 'd["unrecorded"], d["due"], bool(d["unbuilt"][0]["tried"])')" "0|([], 0, True)" "T19: … left --refused closes it, the wait still tried"
 # (c) what --begin refuses: an item tried, a wait no pass named, one whose task is not open, a key nothing carries
 note t-own open r19 - 'blocked-by: ["[[f-own]]"]'; note f-own open - 'His own dependency'
@@ -1018,7 +1020,23 @@ fm f-fix status blocked; B=$(snap)
 refused T19 <<EOF19
 1|not open: the wait is only reported|begin $KU t-wait
 EOF19
+par r-old f-fix; fm r-old status done; mv "$T/r-old.md" "$T/Archive/Rollouts/"; fm f-fix rollout '"[[r-old]]"'   # a stale link
 fm f-fix status open; begin "$KU" t-wait; ok "$rc" 0 "T19: … and its run begins once more"
+# … as does an owed line whose first run was recorded, made again a day on: its second run has an entry of its own
+AGAIN=$(grep '"act":"rerouted"' "$THREAD_EVENTS_DIR/cleared.jsonl" | grep "$KE"); printf '%s\n' "$AGAIN" >> "$THREAD_EVENTS_DIR/cleared.jsonl"
+fm t-else rollout; RNOW=2026-12-16T00:00:00Z begin "$KE" t-else; ok "$rc" 0 "T19: an owed line made again takes a second run"
+par r19b t-else t-else-dep; fm t-else rollout '"[[r19b]]"'; fm t-else-dep rollout '"[[r19b]]"'
+RNOW=2026-12-16T00:00:00Z RN stops-record --finish --key "$KE" --home t-else
+ok "$rc|$(entry t-else scheduled set-aside)" "0|2" "T19: … and its --finish writes the note's second scheduled entry"
+# (e) the wait's second run, cut after it placed f-fix: its rollout landed f-fix and was filed before the next pass. A task
+# that landed with only the link --begin found (r-old's) was never the run's
+fm f-fix status done; B=$(snap); RN stops-record --finish --key "$KU" --home t-wait
+ok "$rc|$(snap)" "1|$B" "T19: a task that landed with the closed rollout's link --begin found on it was not placed"
+par r20 f-fix; fm f-fix rollout '"[[r20]]"'; fm r20 status done; mv "$T/r20.md" "$T/Archive/Rollouts/"
+stops; ok "$(s '[(u["home"], u["stands"]) for u in d["unrecorded"]], d["due"]')" "([('t-wait', False)], 1)" \
+  "T19: a cut run whose task has landed in a rollout since closed and archived no longer stands"
+RN stops-record --finish --key "$KU" --home t-wait
+ok "$rc|$out" "0|t-wait: scheduled (task-wait $KU) -> [[r20]] recorded [written]" "T19: … and --finish names that note"
 
 echo "== the undo table over every closing line written"
 cat "$TMP"/*-events/cleared.jsonl > "$TMP/all.jsonl"

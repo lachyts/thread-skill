@@ -89,7 +89,8 @@ lifts by itself, so the pass has nothing to clear. A Felt check that waits on an
 `felt`) is the system's and is never in `stops[]` or `due` either: that task makes it.
 `due` also counts a handed-back row whose reading is unseen (its `unseen` true), so a pass runs to record it.
 It counts every `engines[]` row too, so a pass runs to move it. It counts an `unrecorded[]` row of `of: scheduled` too,
-one whose `stands` is true included (p72-10), so S2 closes a cut schedule run. `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) is read-only and never counted: the
+one whose `stands` is true included (p72-10), so S2 closes a cut schedule run. `freed[]` (p67-2: the left-out rows his
+Done on a hands-on step freed) is read-only and never counted: the
 pass acts on none of it. `due` 0 ends the pass at S7 with `0 acts`. Any other exit ends it too: print its stderr line, write nothing.
 
 ## S1a. Move an old engine
@@ -122,10 +123,12 @@ its note write and its line: `--finish` records it with his words from its `bega
 itself. A refusal (the task moved since) is recorded with `stops-record --act left --key <key> --home <home> --refused
 '<its line>'`. A row whose `stands` is true is left: its writer never ran, and the next `--begin` or a `left`
 supersedes it. One `of: tasked` (p72-9) is still a listed stop: S4 gives it `--act tasked` again, which takes up the task
-the cut act filed, or files it under the name its `began` carries, never a second one. One `of: scheduled` whose `stands`
-is true (p72-10) is a schedule run cut before it placed anything, and it is never left open: `stops-record --act left
---key <key> --home <home> --refused 'its schedule run was cut: no task of it is in a live rollout'`. No `--begin`
-supersedes it, and a later orient's placement would read as the pass's.
+the cut act filed, or files it under the name its `began` carries, never a second one. One `of: scheduled` (p72-10) is a
+schedule run cut before its record was closed. Its `stands` is false once a task of it was placed, even when the rollout
+it went into has since landed it, closed and been filed in Archive, so `--finish` closes it as above. One whose `stands`
+is true placed nothing, and it is never left open: `stops-record --act left --key <key> --home <home> --refused 'its
+schedule run was cut: it placed no task'`. No `--begin` supersedes it, and a later orient's placement would read as the
+pass's.
 
 ## S3. Broken waits
 
@@ -365,7 +368,7 @@ ask-nothing mode, its **Under the Stops pass.** When S2 to S5 wrote, run `stops`
     refused `--begin` drops its item from the run, printed `not scheduled: [[<home>]]: <its line>`; a run with no item
     left is not started.
   - *After the run*, and after a mixed set's serial follow-up line when it has one, for each of its items: `stops-record
-    --finish --key <key> --home <home>`, which reads the live rollout its tasks now name and prints it after `->`. It
+    --finish --key <key> --home <home>`, which reads the rollout the run put its tasks in and prints it after `->`. It
     records a run that placed only some of an item's tasks too, its line naming the rest, which stay in `owed[]` for
     their project's next orient.
   - *An item nothing placed* (the run stopped, or the item left it), its `--finish` refused: `stops-record --act left

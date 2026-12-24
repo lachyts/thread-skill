@@ -2231,12 +2231,14 @@ test('cleared (p72-10): a scheduled line names where its run placed its tasks; p
   const LINE = { act: 'scheduled', source: 'task-wait', key: 'abcdef012345', home: 't-row', why: 'S6', thenTasks: ['f-fix'],
     waitsOn: ['f-fix'], did: 'scheduled it', undo: 'none: take the stamp off', placed: [{ rollout: 'r-other', tasks: ['f-fix'] }] }
   const J = (f) => ['--kind', 'cleared', '--json', JSON.stringify(f)]
-  const BEGAN = { ...LINE, act: 'began', of: 'scheduled', did: undefined, undo: undefined, placed: undefined }
+  const BEGAN = { ...LINE, act: 'began', of: 'scheduled', did: undefined, undo: undefined, placed: undefined,
+    wasIn: [{ rollout: 'r-old', tasks: ['f-fix'] }] }   // the stale link its --begin found
   emitOk(home, J(BEGAN), { env: EV(home) })
   emitOk(home, J(LINE), { env: EV(home) })
   const ONE = LINE.placed[0]
   for (const [name, f] of [['a scheduled line with no placed', { ...LINE, placed: undefined }],
     ['placed on a began', { ...BEGAN, placed: LINE.placed }], ['placed on a signed line', { ...LINE, act: 'signed' }],
+    ['wasIn on a waits line', { ...LINE, act: 'waits', placed: undefined, wasIn: BEGAN.wasIn }],
     ['an empty placed', { ...LINE, placed: [] }], ['a placed entry with an extra key', { ...LINE, placed: [{ ...ONE, at: 'x' }] }],
     ['a placed entry with no tasks', { ...LINE, placed: [{ ...ONE, tasks: [] }] }]]) {
     const r = cli(home, ['emit', ...J(f)], { env: EV(home) })
