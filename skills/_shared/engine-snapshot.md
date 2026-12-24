@@ -320,7 +320,8 @@ note's `public: true` (ADR 0081 d3 as amended). `reconcile` is guarded, so it ru
 rollout pinned to an older one keeps opening internal work's checks until it moves to a newer root, and `felt-check
 --list` and `needs-you`, left whole by p73-1, list them from any root. `felt-check` and
 `unfinished-rollout.py needs-you` read them from any root at p52-2 or later (`felt-check` is guard-exempt: it writes
-only a `## Felt check` line, a Proof log line no older reader parses and a new loose task). `prove` runs from the
+only a `## Felt check` line, a Proof log line no older reader parses, a new loose task and, from p73-3 with `--reopen`,
+a `## Stops pass` `his` entry in the form an overturn writes). `prove` runs from the
 Primary refresh's root, so the hold a Felt check puts on a carried fix needs a root at p52-2 or later there: an older
 root's prove ignores the hold. The Overtime and the take-out (p39-14, ADR 0070) live in the verdict
 (lead-integrate.py `auto_retry_verdict`), which the guard-exempt readers load from their own root: `moving` (the

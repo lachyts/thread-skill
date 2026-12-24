@@ -828,7 +828,10 @@ unattended` stamp off before it starts, or pause it once it runs; to take only t
 never paused, repair that rollout. The
 routes' undos (p72-1): a `handed-back` line's is `leg.py wait-on --not-taken --overturn`, which takes the row back and
 marks it his (`sign-in-overturned`); a `checked` line's is `stops-record --overturn checked`, which reopens the Felt check
-and marks it his; a `signed` line's, a precedent's or a read-only ruling's, is `sign-ruling --unsign` as before. A settled
+and marks it his; a `signed` line's, a precedent's or a read-only ruling's, is `sign-ruling --unsign` as before. An
+agent's Felt check pass with no Cleared for you line (`felt-check --by agent`'s, p73-3) is reopened on his word with
+`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py felt-check --task <t> --reopen '<his words>'`;
+each of the two commands refuses the other's pass and names the one to run, so run that one. A settled
 Webflow publish the pass signed (p72-2) is unsigned the same way, which stops it only before its Leg publishes it; once
 published, its line's `did` names the old value as the way back. A Leg's own signature of one (its line's stage `leg`,
 published at once) has no undo verb: its `undo` reads `none: put back the old value (…) and publish again`, the value

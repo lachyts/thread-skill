@@ -2311,7 +2311,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   his only once that task has ended with the check still open (p72-9, ADR
   0090 § p72-9); any other is marked his. An agent's check made on his
   ruling (Animately's live walk) is recorded through `felt-check --by
-  agent` and marked `(agent)`, never as his words (p73-2).
+  agent` and marked `(agent)`, never as his words (p73-2); his word reopens
+  that pass, and the check is then his (`felt-check --reopen`, p73-3).
   _Avoid_: sign-off (that is a gate), QA.
 
 ## Run record and tuning
