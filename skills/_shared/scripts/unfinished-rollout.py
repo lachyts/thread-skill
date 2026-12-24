@@ -1106,11 +1106,15 @@ Neither card recommends an option, so a skip is `Not yet`. `freed[]` {task, proj
   after its colon, else the proposal's Goal, else REC_FALLBACK. Labels are never suffixed.
 - `skip` and `action` (`<skip>?`): the recommended option when its land is in SKIP_LANDS (none, defer, hand-back,
   steer, reshuffle: each writes nothing or can be undone), else the card's do-nothing option, so a gate card holds.
+  A recommended `defer` on a card whose `stop.closure` is true takes the do-nothing option too (p72-12): that land
+  closes a PR with its branch, which no undo reopens.
 - `stop` {source, kind, rollout, task, live (rr._live_rollout), keys[] (stop_key per item), askKey (p72-7:
   rr._pass_mark_key("asked", its keys and its mark's proposal, newline-joined), so a re-mark with a new proposal
   changes it), question (a serial row's serial_extras, a parallel set-aside's rr.needs_human, else null), dependants (a
-  set-aside's or gate's, serial or parallel: serial_extras, parallel_extras (p72-5)), once (true, on a `sign-in-room`
-  hold's card only, p72-6)}.
+  set-aside's or gate's, serial or parallel: serial_extras, parallel_extras (p72-5)), closure (p72-12, a parallel
+  set-aside's or gate's card only, parallel_entry: true when its rollout's engine takes `defer --closure`, legacy_engine
+  with PARALLEL_DEFER_PROBE, so orient § 3.7 lands its `defer` in that form, else false: the plain `defer`), once (true,
+  on a `sign-in-room` hold's card only, p72-6)}.
 - `ask` {question, header (STOP_HEADERS), multiSelect false, options[]}: AskUserQuestion's form. Its question is
   the `why` (which names the item), then ` Proposed: <pick>.` (an overturn's ` <its words>.`), a gate card's ` Its
   gated inputs are printed above.`, a sign-in hold's sign_hold_how (p72-6: every Login of its `signed_out` and what to
@@ -1321,7 +1325,8 @@ ENGINE_READERS = ((SURFACE_WAIT_PROBE, "P41-3"), (HOLD_CYCLE_PROBE, "p71-1"), (A
 # The text that marks an engine from p72-5 on (ADR 0090 § p72-5): its `stops` reads a parallel set-aside's or gate's
 # dependants (parallel_extras) and its reconcile-rollout.py `defer` takes --closure, and no older copy carries this
 # text. A parallel rollout stamped on a snapshot that lacks it keeps rule 5 for the Stops pass's rules 1 and 4 (its
-# `defer` runs from that root), as reconcile-rollout.py's _stops_refuse reads it.
+# `defer` runs from that root), as reconcile-rollout.py's _stops_refuse reads it, and its stop card's `stop.closure` is
+# false (p72-12, stop_card), so orient § 3.7 lands its plain `defer`.
 PARALLEL_DEFER_PROBE = "def parallel_extras("
 SURFACE_DEADLINE = 240.0   # check --surface-wait's own deadline, seconds ($THREAD_SURFACE_CHECK_DEADLINE)
 
@@ -5360,15 +5365,22 @@ def serial_extras(rr, tasks_dir, now, item):
             "fingerprint": rr._block_fingerprint(row.note), "launch": {"alias": row.alias, "folder": row.folder}}
 
 
+def parallel_entry(rr, item, walk):
+    """The walk index's entry of a parallel set-aside's or gate's rollout (p72-12), or None for any other stop: the one
+    copy of which stops parallel_extras reads and stop_card gives a `closure`."""
+    if item["source"] not in ("set-aside", "gate") or not item["rollout"] or not item["task"]:
+        return None
+    entry = walk.index.get(str(item["rollout"]).lower())
+    return None if entry is None or rr._shape(entry[1]) == "serial" else entry
+
+
 def parallel_extras(rr, tasks_dir, item, walk, warns=None):
     """A parallel set-aside's or gate's `dependants` (p72-5, ADR 0090 § p72-5: rr._parallel_dependants, {slug, state,
     owner}), read from `walk` (its by_rollout and index, so no recording verb walks again per stop); {} for any other
     stop. A read that raises adds one WARN to `warns` and gives {}, so the Stops pass's defer of it is refused (fail
     closed: reconcile-rollout.py's _stops_refuse reads no `dependants`)."""
-    if item["source"] not in ("set-aside", "gate") or not item["rollout"] or not item["task"]:
-        return {}
-    entry = walk.index.get(str(item["rollout"]).lower())
-    if entry is None or rr._shape(entry[1]) == "serial":
+    entry = parallel_entry(rr, item, walk)
+    if entry is None:
         return {}
     try:
         return {"dependants": rr._parallel_dependants(entry[0], item["task"],
@@ -5750,7 +5762,8 @@ def cmd_cleared(args, rr) -> int:
 # The sources a repair beside the session takes (repair § 3's rows): a `repair` land on any other card, or on a card
 # whose rollout is not live, goes to the reshuffle (a take-out, a left-out row) or is only reported.
 REPAIR_SOURCES = ("gate", "set-aside", "hold", "hand-over", "hold-cycle", "unclosed")
-# The lands a skipped card may take: each writes nothing or can be undone (ADR 0090 § p71-5, Decided for you 4).
+# The lands a skipped card may take: each writes nothing or can be undone (ADR 0090 § p71-5, Decided for you 4). A
+# `defer` that lands with its closure is not one of them (stop_card, § p72-12 d3).
 SKIP_LANDS = ("none", "defer", "hand-back", "steer", "reshuffle")
 # AskUserQuestion's header per source, at most 12 characters.
 STOP_HEADERS = {"gate": "Sign-off", "set-aside": "Set aside", "hold": "Hold", "hand-over": "Hand-over",
@@ -5943,6 +5956,10 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
         name = rollout_name(rr, ro, home[1] if home else None) if ro else "A stop"
     live = bool(ro) and rr._live_rollout(tasks_dir, f"[[{ro}]]")
     extras = {**serial_extras(rr, tasks_dir, now, first), **parallel_extras(rr, tasks_dir, first, walk)}
+    # p72-12: whether its defer lands as `defer --closure` (None on every card but a parallel set-aside's or gate's)
+    parallel = parallel_entry(rr, first, walk)
+    closure = None if parallel is None else legacy_engine(
+        rr._scalar(parallel[1].get("engine_snapshot")) or None, PARALLEL_DEFER_PROBE, "p72-5") is None
     question = extras["question"] if "question" in extras else (
         rr.needs_human(entry[1]) or None if source == "set-aside" and entry else None)
     proposal = (first["proposal"] or "").strip()
@@ -5989,7 +6006,8 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
     if rec is not None:
         tail = pick.split(":", 1)[1].strip().rstrip(".").strip() if ":" in pick else ""
         rec["description"] += f" Recommended: {tail or parts.get('Goal') or REC_FALLBACK}"
-    skip = rec if rec is not None and rec["land"] in SKIP_LANDS else next(o for o in opts if o["land"] == "none")
+    skips = rec is not None and rec["land"] in SKIP_LANDS and not (closure and rec["land"] == "defer")
+    skip = rec if skips else next(o for o in opts if o["land"] == "none")
     rows = [{"label": "Why", "text": first["why"], "role": "why"},
             {"label": "Since", "text": first["since"] or "not recorded"}]
     if source == SIGN_HOLD:   # p72-6: where he signs in, and what he opens to do it
@@ -6035,6 +6053,8 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
             "askKey": rr._pass_mark_key("asked", "\n".join(keys) + "\n" + proposal), "question": question}
     if "dependants" in extras:
         stop["dependants"] = extras["dependants"]
+    if closure is not None:
+        stop["closure"] = closure
     if step == "step":   # serial_extras' shape: what his Done frees beside it (orient § 3.7's `step-done` land)
         stop["dependants"] = [{"slug": d, "state": "left out", "owner": "his"}
                               for d in (step_dependants or {}).get(task.lower(), [])]

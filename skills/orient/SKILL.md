@@ -418,6 +418,8 @@ would end the chain's wait sooner.
 
 **Seen before it is signed.** Before the Board or the first call, each gate card's `gateText` is printed verbatim
 under its `item`: no sign-off is ever asked unseen (ADR 0008). A gate card carries no pick, and one he skips holds.
+Before the Board or the first call, name too each card whose `stop.closure` is true, and say that its Defer (a gate's
+Decline) also closes the open PR of each task it takes out, with its branch, and removes its task tree (p72-12).
 
 **The ask** (Owner *yours*: whether a stop of his moves, and how, is his own call,
 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3): the stop cards go as `stop-cards` prints them, each card's rows,
@@ -483,6 +485,18 @@ which no writer here sees. Its `probe` lists what to check, `[{server, namespace
   naming `/thread:repair` sends the card to `repair`; a `Hand it back` that carries `claims` lands only after **A claimed
   act is checked** above). An `engine-snapshot:` refusal is re-run once from the root it
   names; a resolve exit 3 leaves that rollout's cards unlanded, reported with its stderr line.
+  - On a card whose `stop.closure` is true (p72-12, ADR 0090 § p72-12), `defer` is
+    `… defer --closure --tasks <t>[,<each stop.dependants[].slug>] --rollout <rollout note>`, which also drops each
+    one's `## Queue` row and `## File-sets` line, removes its tree and closes its open PR with its branch. A card with
+    `stop.closure` false (an engine from before p72-5) or absent (a chain) takes the plain form above; never add
+    `--closure` by your own judgement.
+  - Its exits: 0 is deferred, or `[no-change]`. 3 is a member running, integrating, awaiting Integration or held by an
+    undecided RACE or UNVERIFIED: nothing is written, the stop stands and the report names the member. 1 writes nothing,
+    and the report gives its `ERROR:` line: a merged PR is landed by the rollout's own `resume`, never by this orient,
+    and a dependant not named is on the card at the next orient. The one exception is a line that says
+    `a re-run finishes`: run the same command once more. On a second failure the report gives its line and says that the
+    PR may already be closed, with its branch, and the tree removed, since both go first. No exit falls back to the
+    plain defer.
 - `felt-passed` and `felt-failed`: from the plugin root,
   `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py felt-check --task <t> --passed|--failed '<his words>'`.
 - `restore` and `dismiss`: the card's Detail names the command; on a live rollout its `merge-settings.py` runs from

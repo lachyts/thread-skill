@@ -35,8 +35,9 @@
 #       (p72-11); --withdraw, refused under a lead's claim made before its save; --title, and
 #       one table of refusals (a PR, review-blocked, Integration, not linked, a chain's forms, a lead working).
 #   T18 (p72-5) one table of defer --closure's refusals (a chain, an unnamed dependant, a running one, a merged PR), a
-#       plain defer on a parallel note, the probe (a snapshot from before p72-5), the journal (a lead's concurrent line
-#       stands), and a second defer of a task that joined again (its own Notes line).
+#       rollout note that will not save after the retire block (p72-12: a re-run finishes it), a plain defer on a
+#       parallel note, the probe (a snapshot from before p72-5), the journal (a lead's concurrent line stands), and a
+#       second defer of a task that joined again (its own Notes line).
 #   T19 (p72-10) a schedule run's record off the plain path: a run that placed some of its item, one that placed none
 #       (closed `left`, due until then), one table of --begin's refusals, a wait named again and an owed line made again
 #       each take one more run (the second with its own entry), and a run cut after it placed its task is done though
@@ -955,6 +956,15 @@ refused T18 <<'ROWS'
 3|[[v-b]] is running|R defer --closure --tasks v-a,v-b --rollout "$T/r18b.md"
 1|merged into main: run `resume`|R defer --closure --tasks w-a --rollout "$T/r18c.md" --gh-bin "$MGH"
 ROWS
+# a rollout note that will not save once the retire block has run (T16's stub: an OPEN PR): never `nothing written`
+XFM='parallel_ceiling: 2' par r18s y-a y-b; note y-a blocked r18s 'A' 'pr: https://github.com/o/r/pull/7'; note y-b open r18s 'B'
+: > "$GHLOG"; chmod 444 "$T/r18s.md"; RGH="$LGH" RN defer --closure --tasks y-a --rollout "$T/r18s.md"; chmod 644 "$T/r18s.md"
+ok "$rc|$(grep -c '^pr close ' "$GHLOG")|$(grep -c 'nothing written' "$TMP/err")" "1|1|0" \
+  "T18: a rollout note that will not save exits 1 with the PR closed already, never saying nothing was written"
+has "$err" 'a re-run finishes' "T18: … in the words orient § 3.7 re-runs it on"
+RGH="$LGH" RN defer --closure --tasks y-a --rollout "$T/r18s.md"
+ok "$rc|$(grep -c '^[0-9]*\. \[\[y-a\]\]' "$T/r18s.md")|$(st y-a '[d.get("status"), d.get("rollout")]')" "0|0|['open', None]" \
+  "T18: … and the same command, once the note saves, finishes the defer"
 R defer --tasks u-a,u-b --rollout "$T/r18.md"
 ok "$rc|$(grep -cE '^([0-9]+\. \[\[u-(a|b)\]\]|- u-(a|b): )' "$T/r18.md")" "0|4" "T18: a plain defer on a parallel note leaves its rows"
 # the probe: a parallel note stamped with a snapshot from before p72-5 takes no rerouted; with the probe text it does

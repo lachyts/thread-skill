@@ -97,6 +97,7 @@ OWN-LISTINGS tests/land.test.sh  # (i) ls-files of temp repos; copies $root/skil
 OWN-LISTINGS tests/contracts/status-repair-queue.test.mjs  # (i) a spawned grep over fixture D
 OWN-LISTINGS tests/unfinished-rollout.test.sh  # (i) an rglob counter on a temp tasks dir (#340); a skills copy with a raising leg.py
 OWN-LISTINGS tests/pushed-base.test.sh  # (i) copies $root/skills as the primary's plugin root (15b)
+OWN-LISTINGS tests/orient-stops.test.sh  # (i) copies $root/skills/_shared and skills/execute/scripts as an engine from before p72-5 (O14)
 OWN-LISTINGS skills/execute/tests/reconcile-rollout-prove.test.sh  # (i) ls-files copy of $root/skills as a seeded Primary checkout; a temp vault
 OWN-LISTINGS tests/engine-catch-up.test.sh  # (i) ls-files copy of $root/skills as a seeded engine origin and Primary; a temp vault
 OWN-LISTINGS tests/self-rollout-check.test.sh  # (i) copies $root/skills into a seed repo

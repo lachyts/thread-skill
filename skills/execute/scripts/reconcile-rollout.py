@@ -751,7 +751,8 @@ Subcommands:
                    closes nothing (a failure line included).
               The Stops pass's parallel defer (p72-5, ADR 0090 § p72-5; _defer_closure): `defer --closure --tasks
               <t>[,<d>…] --rollout <a parallel note> [--repo <root>] [--gh-bin gh] [--now ISO] [--dry-run]`, its
-              rules 1 and 4 (skills/repair/stops.md), run from the rollout's own root after `stops-record --begin`.
+              rules 1 and 4 (skills/repair/stops.md), run from the rollout's own root after `stops-record --begin`;
+              and his own Defer at an orient's stop card (orient § 3.7, p72-12), from the same root, with no record.
               The named tasks leave with their dependent closure (_downstream over each, a Speed fix hold excluded),
               every member named in --tasks; a named task already in no rollout prints `<s>: in no rollout already
               [no-change]`. Exit 0 deferred or [no-change], 1 refused or failed, 2 usage (with --take-out), 3 a
@@ -760,7 +761,7 @@ Subcommands:
               Integration or held by an undecided RACE or UNVERIFIED (exit 3), a member's PR merged into the default
               branch (`resume` lands it). Leaves first (_leaves_first): the take-out's PR reads and retire block
               (_retire_reads, _retire_block: the tree removed, an OPEN PR closed `--delete-branch --comment "deferred
-              out of [[R]] by the Stops pass with its closure: back to the backlog"`, the anchor dropped), then one
+              out of [[R]] with its closure: back to the backlog"`, the anchor dropped), then one
               save of the rollout note (Note.save's lock and journal) holding each root's `- <stamp> defer: [[t]] left
               the queue[ with its closure: [[d]], …]` line (skipped when no row is left to drop and one ends so: a
               re-run's) and every member's `## Queue` row and `## File-sets` line dropped (_drop_rollout_rows), then
@@ -15408,7 +15409,8 @@ def _take_out(args) -> int:
 
 def _defer_closure(args) -> int:
     """`defer --closure` (p72-5, ADR 0090 § p72-5; the module docstring's `defer`): a parallel rollout's tasks leave
-    it with their dependent closure, the Stops pass's parallel defer (skills/repair/stops.md rules 1 and 4). Exit 0
+    it with their dependent closure: the Stops pass's parallel defer (skills/repair/stops.md rules 1 and 4) and his own
+    Defer at an orient's stop card (orient § 3.7, p72-12), so its PR comment names neither. Exit 0
     deferred or [no-change], 1 refused or failed, 2 usage, 3 a member it waits on; nothing written on any refusal."""
     def error(msg, code=1, tail="nothing written"):
         print(f"ERROR: defer --closure: {msg}; {tail}", file=sys.stderr)
@@ -15507,7 +15509,7 @@ def _defer_closure(args) -> int:
         return 0
     # 5. The retire block, leaves first: each step idempotent, so a re-run finishes it.
     rc = _retire_block(args, order, prs, root,
-                       lambda m: f"deferred out of [[{ro}]] by the Stops pass with its closure: back to the backlog",
+                       lambda m: f"deferred out of [[{ro}]] with its closure: back to the backlog",
                        lambda _why, msg: error(msg, tail="a re-run finishes it"))
     if rc is not None:
         return rc
@@ -15523,8 +15525,8 @@ def _defer_closure(args) -> int:
             rollout_note.append_line(NOTES_SECTION, f"- {_stamp(now)} {body}")
     try:
         rollout_note.save()
-    except OSError as e:
-        return error(f"cannot write {rollout_path}: {e}")
+    except OSError as e:   # the retire block has run: a tree may be gone and a PR closed
+        return error(f"cannot write {rollout_path}: {e}", tail="a re-run finishes it")
     # 7. The members, leaves first: defer's own save each (_defer_note, its events and speed-entry drop included).
     for m in order:
         try:
