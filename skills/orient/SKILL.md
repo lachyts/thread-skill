@@ -465,7 +465,7 @@ which no writer here sees. Its `probe` lists what to check, `[{server, namespace
     <folder> (claude.ai's connector settings for a claude_ai server), then pick it again. If you signed in on another
     Login, say 'hand it back anyway': I cannot read the Stage's other Logins from here." His words to hand it back
     anyway run the land as printed, and the report says the sign-in was not seen.
-  - An entry's check cannot run (S3.7's cases: a `cx-*` alias, a server absent from the list, a failed command; also
+  - An entry's check cannot run (S3.7's cases: a `cx-*` alias, the browser extension, a server absent from the list, a failed command; also
     an entry with no `folder`) and none reads signed out: the land runs, and the report says
     `<Server>: sign-in not checked (<why>)`.
 - A miss leaves that card's stop as it stood, so it shows again at the next orient. The other cards land and the seen

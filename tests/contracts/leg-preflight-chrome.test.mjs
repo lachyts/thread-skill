@@ -1,7 +1,7 @@
 // A Leg's Chrome preflight retries once and takes the Stage's reason (thread-skill-p63-2; Chorus p126-14, ADR 0088
 // § Amended 2026-12-06). Chorus tells a hosted Session, after a Claude in Chrome call that did not connect, to retry once
 // or to stop with one reason line naming the Login and the Chrome profile, "in place of any fixed reason your
-// instructions give"; legs.md § Preflight takes that rule as its own. Three rules, one pure function, check(legs):
+// instructions give"; legs.md § Preflight takes that rule as its own. Four rules, one pure function, check(legs):
 //   c1  the retry: a `claude-in-chrome` call whose result carries the Stage's note (`(The Stage: `) is made once more,
 //       after a few seconds, before the namespace counts as not answering, and the retry comes before the set-aside;
 //   c2  the reason: the note's « » line, word for word without its « », is the `--reason` when the note gave one, else
@@ -9,7 +9,9 @@
 //       never the generic "no connected browser";
 //   c3  the declaration: ``- **MCP:** required `mcp__claude-in-chrome__*` `` in the line's first clause is how a task
 //       declares the browser, and `optional`, `none`, a later clause or a bare `claude-in-chrome` word declares nothing
-//       (required_mcp's reading, pinned by tests/serial-chains.test.sh P10).
+//       (required_mcp's reading, pinned by tests/serial-chains.test.sh P10);
+//   c4  the only check (thread-skill-p72-9): schedule's S3.7 never checks the browser extension, so a browser that does
+//       not connect is this preflight's to catch.
 // Each rule has a mutation control that fails with exactly that rule. Phrase checks run on collapsed text. Reads files
 // only.
 import { test } from 'node:test'
@@ -29,6 +31,9 @@ const DECLARE = 'A task declares that it needs the browser with ``- **MCP:** req
 const NOTHING = 'A line that opens `optional` or `none`, the namespace in a later `;` clause, or a bare ' +
   '`claude-in-chrome` word with no `mcp__` token declares nothing, as `required_mcp` reads it'
 
+const UNCHECKED = 'it never checks a `cx-*` launch or the browser extension. So this catches a sign-in that lapsed since, a Leg the ' +
+  "Stage opened on another Login, a Codex Leg's servers, a browser extension that does not connect, and"
+
 function check(legs) {
   const fails = new Set()
   const details = []
@@ -41,6 +46,7 @@ function check(legs) {
   if (/no connected browser/i.test(legs)) { fails.add('c2'); details.push('c2: legs.md names a generic "no connected browser"') }
   need('c3', DECLARE)
   need('c3', NOTHING)
+  need('c4', UNCHECKED)
   return { fails: [...fails].sort(), details }
 }
 
@@ -68,6 +74,7 @@ test('controls: each mutation fails exactly its rule', () => {
     ['c3', 'an optional declaration', swap('with ``- **MCP:** required `mcp__claude-in-chrome__*` ``',
       'with ``- **MCP:** optional `mcp__claude-in-chrome__*` ``')],
     ['c3', 'a bare word that declares', swap(', or a bare `claude-in-chrome` word with no `mcp__` token declares nothing', ' declares nothing')],
+    ['c4', 'the browser extension as checked at schedule', swap('launch or the browser extension. So', 'launch. So')],
   ]
   for (const [rule, why, mutate] of rows) {
     const { fails, details } = check(mutate(LEGS))

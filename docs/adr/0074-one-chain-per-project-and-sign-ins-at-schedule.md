@@ -59,7 +59,9 @@ depends on a row left out, by any dependency the plan reads (its `depends-on:` o
 schedule § 3 passes as `--dep <dependant>=<dependency>`), directly or through another member, is left out with it,
 unstamped, and named the same way: the row it waits on, and what to sign in to. Kept in, it would be held
 `depends on [[<row>]]`, and once nothing else was claimable its chain would close `stuck`: a row launched to wait. The
-Leg's own preflight stays as the backstop.
+Leg's own preflight stays as the backstop. *(Amended 2026-12-24 by p72-9, ADR 0090 § p72-9: the browser extension,
+`claude-in-chrome`, gives no pair, as a Codex launch gives none: `claude mcp list` never names it, so it always read as a
+check that cannot run, and every row that needs a browser was left out. The Leg's preflight is its check.)*
 
 **d3. A row commits only to the checkout it launches from.** `serial-chains.py plan` refuses any member, aliased or
 not, that commits to a checkout other than its launch folder's. The checkouts it commits to are those of its `repo:`
