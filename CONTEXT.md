@@ -1992,8 +1992,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   to schedule's ask-nothing mode once, in the pass that wrote them, one run
   per project and place (p72-4, ADR 0090 § p72-4). First of all it moves each held or all-done
   chain still read by an older engine's rule onto a current **Engine
-  snapshot** (p72-13, ADR 0090 § p72-13). Those runs and those moves are the
-  two writes **Cleared for you** does not record. The Stage starts it once a
+  snapshot** (p72-13, ADR 0090 § p72-13). Those moves are the one write
+  **Cleared for you** does not record. The Stage starts it once a
   day. _Avoid_: auto-clear, triage pass.
 - **Cleared for you** — the Stops pass's ledger
   (`~/.local/state/thread/events/cleared.jsonl`, run_record.py's `cleared`):
@@ -2003,7 +2003,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   word, or a `none:` sentence). The routes' acts (p72-1) are
   `handed-back`, `taken-back`, `checked` and `tasked` (p72-9, whose
   `waitsOn` names the task it left a Felt check to and whose `filed` the one
-  it filed), beside `signed`. The Standing
+  it filed), beside `signed`. A schedule run's is `scheduled` (p72-10, ADR
+  0090 § p72-10), one per item the run took: `placed` names each rollout note
+  the item's tasks went into. The Standing
   approval writes the one other pair: a `signed` line with route
   `read-key` for each **Read key** read it signs (p72-3). A
   **Settled publish**'s `signed` line (p72-2) also names each change it

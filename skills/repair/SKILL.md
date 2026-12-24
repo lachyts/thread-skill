@@ -56,7 +56,9 @@ each stop's `## Stops pass` entry and its Cleared for you lines (`~/.local/state
 routes (p72-1, `skills/repair/stops.md` § Routes) add `hand-back` of a chain's sign-in set-aside, a `sign-ruling
 --precedent`, a `stops-record --act checked` of a Felt check an agent can make, and a `stops-record --act tasked` of one
 an agent can make only in a browser or with a key (p72-9), which files the task it is made in, none of them a new
-writer, and, through stops.md's S6, schedule's **Under the Stops pass.** runs (p72-4), whose writes are schedule's own. On a `chain copy missing` restart blocker, or a never-begun note's missing `chain_copies:`, it also
+writer, and, through stops.md's S6, schedule's **Under the Stops pass.** runs (p72-4), whose writes are schedule's own,
+each item of a run recorded by `stops-record --begin --act scheduled` and its `--finish` (p72-10). On a `chain copy
+missing` restart blocker, or a never-begun note's missing `chain_copies:`, it also
 runs `leg.py copies`, which remakes the Chain copy (or makes them) and writes at most the note's `chain_copies:` (ADR
 0067 d2, ADR 0075 d4). On the Chorus Stage its restart is
 `leg.py restarted --listed`, which lists the chain on the Waiting list (stamping `start: unattended`) instead of starting it (ADR 0076
@@ -81,7 +83,8 @@ undo the close of [[task]]           # § 1's Undo an automatic close, on Lachy'
 `${CLAUDE_PLUGIN_ROOT}/skills/repair/stops.md` holds its only copy of the rules. Read it as a file and follow it from
 S0, instead of § 1 to § 7: it runs with nobody watching and asks nothing, so none of this file's questions, its status
 scan or its hand-off to execute runs under it. Its writes are the nine commands its S0 lists (S1a's moves of an old
-engine among them, p72-13) and S6's schedule runs (schedule's **Under the Stops pass.**, p72-4), and its undo lines are his, run only by § 3's *Overturning a Cleared-for-you line*.
+engine among them, p72-13) and S6's schedule runs (schedule's **Under the Stops pass.**, p72-4), which `stops-record`
+records too (p72-10), and its undo lines are his, run only by § 3's *Overturning a Cleared-for-you line*.
 
 ### 1. Diagnose
 
@@ -819,7 +822,10 @@ and run its `undo` as written, with his words, in single quotes, in place of `"<
 `none:` is never run: read him its sentence instead (an answer handed back, a broken wait's set-aside and a signature
 made at Integration have no undo verb, and so has a take-back of a sign-in hand-back no session took, p72-1). A
 `tasked` line's (p72-9) says his two ways instead: drop the task it names and the Felt check reads his at once, or try it
-himself and record it (§ 3h). The
+himself and record it (§ 3h). A
+`scheduled` line's (p72-10) names the rollout note the pass's schedule run put the tasks in: take its `start:
+unattended` stamp off before it starts, or pause it once it runs; to take only those tasks out, or for a chain, which is
+never paused, repair that rollout. The
 routes' undos (p72-1): a `handed-back` line's is `leg.py wait-on --not-taken --overturn`, which takes the row back and
 marks it his (`sign-in-overturned`); a `checked` line's is `stops-record --overturn checked`, which reopens the Felt check
 and marks it his; a `signed` line's, a precedent's or a read-only ruling's, is `sign-ruling --unsign` as before. A settled

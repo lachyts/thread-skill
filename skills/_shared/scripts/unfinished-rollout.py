@@ -979,22 +979,30 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   while not held, until the pass sets it aside or parks it. A row the pass set aside (leg.py wait-on --broken) reads
   `blocked`, so it leaves broken[] and is a set-aside stop, which takes `his`.
 - `unbuilt[]`: each `kind: task` wait whose `rollout` is null (nothing builds what it waits on), {rollout, row, on,
-  why, project}: read only, never counted. `project` (p72-4) is the `on` note's project_label, else `no project`. A
-  live parallel note's waits are listed too (p72-5, parallel_unbuilt): each queued linked task's unmet dependency
-  (rr._dep_status, resolved through rr._fold_unit) on a note neither landed, merged nor dropped that names no live
-  rollout. So is each Felt check that waits on an agent's open task naming no live rollout (p72-9, check_unbuilt), its
-  `row` the checked task and its `rollout` that task's, or null.
+  why, project, key, home, named, tried}: read only, never counted. `key` (p72-10) is wait_key's,
+  rr._pass_mark_key("task-wait", "<row>\\n<on>"), and `home` the row's note; `named` the ts of the ledger line by which
+  a pass named the wait (wait_named: the newest `waits` or `tasked` closing line of the row whose `waitsOn` names `on`),
+  null for a wait no pass named; `tried` as on `owed[]`. `project` (p72-4) is the `on` note's project_label, else
+  `no project`. A live parallel note's waits are listed too (p72-5, parallel_unbuilt): each queued linked task's unmet
+  dependency (rr._dep_status, resolved through rr._fold_unit) on a note neither landed, merged nor dropped that names no
+  live rollout. So is each Felt check that waits on an agent's open task naming no live rollout (p72-9, check_unbuilt),
+  its `row` the checked task and its `rollout` that task's, or null.
 - `freed[]` (p67-2): each freed left-out row (needs-you's state 5 with STEP_DONE_ACT: his Done named every step), {task,
   home, project}: never in `stops[]`, never counted or acted on. It waits for its project's next default or Steer-only
   orient (a child orient orient-all starts included), whose § 6 schedules it and then takes its step entries off.
 - `owed[]`: each closing line with `then: schedule` whose `thenTasks` still read `status: open` in no live rollout (a
-  rule-1 act leaves its tasks for schedule, which S6 runs once, in the pass that wrote it), {key, home, act, at, tasks
-  (those still owed), place, project}: never counted. `project` (p72-4) is the home note's project_label, else `no
-  project`.
+  rule-1 act leaves its tasks for schedule, which S6 runs once, in the pass that wrote it), {key, home, act, source, at,
+  tasks (those still owed), place, project, rollout (the one the act took them out of), tried}: never counted. `project`
+  (p72-4) is the home note's project_label, else `no project`. `tried` (p72-10, item_tried) is the ts of the newest
+  `scheduled` line, or `began` of one, for the item's (key, home) written after the line that made the item (this
+  closing line; a wait's `named` line), else null: a set one has had its one schedule run, and stops-record --begin
+  --act scheduled refuses another.
 - `unrecorded[]`: each (key, home) whose newest ledger line is a `began`, {key, home, of, undoes (an `overturned`'s),
   at, stands}. `stands` is one rule for every act: false exactly when stops-record --finish's post-condition for the
   began's act holds (reconcile-rollout.py's _stops_post, its one copy: a cut after the writer), true otherwise (a cut
-  before it; a post-condition that will not read stands, failing closed).
+  before it; a post-condition that will not read stands, failing closed). A `scheduled` one that stands is a run cut
+  before it placed anything (p72-10): the pass's S2 closes it `left`. One cut after it does not stand, its rollout live
+  or closed since (_stops_placed): S2 finishes it.
 - `engines[]` (p72-13, ADR 0090 § p72-13): each serial chain an older engine's rule still reads (old_engine: its
   `engine_snapshot:` lacks one of ENGINE_READERS' probes) that may move while it is held (held_move, the rule's one
   copy), {rollout, project, engine (its `engine_sha:`, twelve hex), old (what its engine lacks), why (why it may move)}:
@@ -1002,9 +1010,10 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   with one WARN. A recording verb's own read of this list leaves it empty.
 - `due`: the `stops[]` and `broken[]` entries whose `held` is null, every `unseen` entry (p72-1: a handed-back row
   whose reading the ledger has not recorded, so a pass runs to record it) and every `engines[]` row, plus the
-  `unrecorded[]` rows whose `stands` is false. A stop whose `last` is a `left` counts again once `held` is null, so a
-  refused stop stays due until it is cleared, marked his or held. `held`: the entries whose `held` is set. `warns`:
-  every WARN line, each once (also on stderr).
+  `unrecorded[]` rows whose `stands` is false or whose `of` is `scheduled` (p72-10: `tried` keeps any later --begin from
+  superseding it, so the next pass closes it before an orient's placement could read as the run's). A stop whose
+  `last` is a `left` counts again once `held` is null, so a refused stop stays due until it is cleared, marked his or
+  held. `held`: the entries whose `held` is set. `warns`: every WARN line, each once (also on stderr).
 The held reading (held_of, its one copy; `stops`, reconcile-rollout.py's helper and sign-ruling --unsign read it), each
 rollout read once per process: {held, pausedFor, pause, reasons}. `pause` is the rollout note's pause kind, first match
 (pause_kind): `catch-up` (rr._catching_up), `hand-over` (rr._handing_over), under a `paused:` stamp `sign-off` (its
@@ -1024,7 +1033,8 @@ moving_verdict reads the pass's own Run-record lines (`gate-signed`, `ready`, `a
 signs for 45 minutes, so that rollout's other stops read `held: lead working` for the rest of that pass. Under a stamped
 pause neither part reads. A serial chain is not affected.
 The ledger is read whole, as attributes (CLAUDE.md's review rule): `last`, `owed` and `unrecorded` read every line of
-any age; an unreadable cleared.jsonl reads `last: null` everywhere, with one WARN. `rerouted` reads a set-aside home's
+any age, as do `tried` and `named` (p72-10); an unreadable cleared.jsonl reads `last`, `tried` and `named` null
+everywhere, with one WARN. `rerouted` reads a set-aside home's
 `## Stops pass` entries whole, the same way, and so does `agentTask` a Felt check's home's (p72-9, felt_task: the newest
 `tasked`, `his` or `overturned` entry for its key, unless its check was re-opened since). Exit 0, or 2 (no stdout, one
 `unfinished-rollout:` line): a missing tasks dir, a --now that is no ISO time, or a script unloadable.
@@ -5166,6 +5176,40 @@ def broken_key(rr, row, on):
     return rr._pass_mark_key("broken-wait", f"{row}\n{on}")
 
 
+WAIT_SOURCE = "task-wait"   # p72-10: an `unbuilt[]` wait's source in Cleared for you; no needs-you item carries it
+
+
+def wait_key(rr, row, on):
+    """An `unbuilt[]` wait's key (p72-10): _pass_mark_key("task-wait", "<row>\\n<on>")."""
+    return rr._pass_mark_key(WAIT_SOURCE, f"{row}\n{on}")
+
+
+def wait_named(rr, lines, home, on, index):
+    """(position, ts) of the newest `waits` or `tasked` closing line of `lines` (file order) whose home is `home` and
+    whose `waitsOn` names `on`, both resolved through rr._fold_unit (p72-10); (None, None) when no pass named the wait."""
+    def unit(slug):
+        return rr._fold_unit(str(slug), index)[0].casefold()
+    want, h = unit(on), str(home).casefold()
+    for n in range(len(lines or ()) - 1, -1, -1):
+        d = lines[n]
+        if d.get("act") in ("waits", "tasked") and str(d.get("home") or "").casefold() == h and \
+                any(unit(w) == want for w in d.get("waitsOn") or ()):
+            return n, d.get("ts")
+    return None, None
+
+
+def item_tried(lines, key, home, made):
+    """The ts of the newest line of `lines` past position `made` (the line that made the item; None: any) that is a
+    `scheduled` or a `began` of one for (key, home), else None (p72-10): S6's one schedule run of that item."""
+    h = str(home or "").casefold()
+    for n in range(len(lines or ()) - 1, -1 if made is None else made, -1):
+        d = lines[n]
+        if d.get("key") == key and str(d.get("home") or "").casefold() == h and \
+                "scheduled" in (d.get("act"), d.get("of")):
+            return d.get("ts")
+    return None
+
+
 def broken_rows(rr, tasks_dir, now, warns):
     """(broken, unbuilt) across the unfinished serial notes (serial_notes): each hold.waits entry of `kind: broken` on a
     queued row, as {source: broken-wait, kind, rollout, project, task, row, on, text, why, key, home}, its home the
@@ -5546,6 +5590,11 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
         stops.append(entry)
     broken, unbuilt = broken_rows(rr, tasks_dir, now, warns)
     unbuilt += checks
+    for w in unbuilt:   # p72-10: S6 records its schedule run of each wait by (key, home), once
+        hn = walk.index.get(str(w["row"]).lower())
+        w.update(key=wait_key(rr, w["row"], w["on"]), home=hn[0].stem if hn else w["row"])
+        made, w["named"] = wait_named(rr, lines, w["home"], w["on"], walk.index)
+        w["tried"] = item_tried(lines, w["key"], w["home"], made)
     for b in broken:
         h = held_of(rr, tasks_dir, now, gh_bin, b["rollout"], "broken-wait", warns)
         b.update(held=h["held"], pausedFor=h["pausedFor"], last=newest.get((b["key"], b["home"].casefold()),
@@ -5562,19 +5611,21 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
         unrecorded.append({"key": key, "home": d.get("home"), "of": d.get("of"), "undoes": d.get("undoes"),
                            "at": d.get("ts"), "stands": not post})
     owing = []
-    for d in (lines or ()) if owed else ():
+    for n, d in enumerate((lines or ()) if owed else ()):
         if d.get("act") == "began" or d.get("then") != "schedule":
             continue
         still = [t for t in d.get("thenTasks") or () if owed_task(rr, tasks_dir, walk, t)]
         if still:
             hn = walk.index.get(str(d.get("home") or "").lower())   # p72-4: S6 groups its runs by the home's project
-            owing.append({"key": d.get("key"), "home": d.get("home"), "act": d.get("act"), "at": d.get("ts"),
-                          "tasks": still, "place": d.get("place"),
-                          "project": project_label(rr, hn[1]) if hn else "no project"})
+            owing.append({"key": d.get("key"), "home": d.get("home"), "act": d.get("act"), "source": d.get("source"),
+                          "at": d.get("ts"), "tasks": still, "place": d.get("place"),
+                          "project": project_label(rr, hn[1]) if hn else "no project",
+                          "rollout": d.get("stopRollout"), "tried": item_tried(lines, d.get("key"), d.get("home"), n)})
     engines = engine_rows(rr, tasks_dir, now, warns) if owed else []   # p72-13: a pass moves each (S1a)
     # p72-1: a handed-back row whose reading the ledger has not seen counts too, so a pass records it (S5's left --held)
     due = sum(x["held"] is None for x in stops) + sum(bool(x.get("unseen")) for x in stops) + \
-        sum(x["held"] is None for x in broken) + sum(not x["stands"] for x in unrecorded) + len(engines)
+        sum(x["held"] is None for x in broken) + \
+        sum(not x["stands"] or x["of"] == "scheduled" for x in unrecorded) + len(engines)   # p72-10: a cut run's too
     held = sum(x["held"] is not None for x in stops) + sum(x["held"] is not None for x in broken)
     return ({"stops": stops, "broken": broken, "unbuilt": unbuilt, "owed": owing, "unrecorded": unrecorded,
              "freed": freed, "engines": engines, "due": due, "held": held}, items, walk, lines)
@@ -5742,7 +5793,7 @@ OVERTURN_OPEN = "You overturned the Stops pass's "
 WORDS_LABELS = ("Needs a change", "In my words")   # the free-words options an ask leaves off (it has Other)
 ASK_MAX = 4   # AskUserQuestion's options a question
 STOP_CLEARED_ACTS = ("rerouted", "waits", "set-aside", "signed", "answered", "parked", "handed-back", "taken-back",
-                     "checked", "tasked")   # cleared[]'s acts (p72-1's three and p72-9's tasked included)
+                     "checked", "tasked", "scheduled")   # cleared[]'s acts (p72-1's three, p72-9's and p72-10's included)
 REPAIR_BESIDE_WHY = "left to the repair beside this session"
 ROUND_WHY = "left to orient-all's round"
 # A needs-you board ruling on an orient's prompt (p72-7, ADR 0090 § p72-7), `stop-cards --board-ruling`:

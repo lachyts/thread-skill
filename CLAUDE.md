@@ -95,8 +95,9 @@ check, is another thing).
      arm and exclusion from its stamp and every role-call line of it, a plan task's side and model, the plans'
      `toDate`, and the earlier `review-arms` lines;
    - Cleared for you (unfinished-rollout.py's `cleared`, p71-4) holds only closing lines whose `ts` is in [since, until],
-     never a `began`; `stops` reads the whole ledger as attributes (each stop's `last`, `owed[]`, `unrecorded[]`, and a
-     handed-back row's `seen` and `waitingSince`, p72-1), and also a handed-back row's `## Stops pass` entries and its
+     never a `began`; `stops` reads the whole ledger as attributes (each stop's `last`, `owed[]`, `unrecorded[]`, an
+     `owed[]` or `unbuilt[]` row's `tried` and an `unbuilt[]` row's `named`, p72-10, and a handed-back row's `seen` and
+     `waitingSince`, p72-1), and also a handed-back row's `## Stops pass` entries and its
      chain's Leg log whole, and a set-aside's `## Stops pass` entries whole for its `rerouted` (p72-4: the newest
      `rerouted` entry, of any age or key), and `needs-you`, `stops` and `felt-check --list` a Felt check's whole for its
      `agentTask` (p72-9: the newest `tasked`, `his` or `overturned` entry of its key, unless the check was re-opened

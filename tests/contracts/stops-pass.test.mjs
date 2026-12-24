@@ -31,8 +31,9 @@
 //       the vault grammar's Writers and ADR 0076's dated line name it;
 //   s19 (p72-4) stops.md's S6 sits between S5 and S7 and holds its rules (only what this pass wrote, never retried,
 //       the `open` filter, no `no project` run, one run per project and place, one at a time, the pass's own model,
-//       the serial drop); the opening paragraph, S0 Scope and S6 name S6's runs and S1a's moves (p72-13) as the two
-//       writes Cleared for you does not record; rule 1 takes a task once, past which only his words take it; ADR 0090 holds § p72-4 and a dated
+//       the serial drop); the opening paragraph, S0 Scope and S6 name S1a's moves (p72-13) as the one write Cleared
+//       for you does not record; S6 records each item of a run, --begin before it, --finish or a refused left after it,
+//       and S2 closes a cut run (p72-10); rule 1 takes a task once, past which only his words take it; ADR 0090 holds § p72-4 and a dated
 //       amendment, and CLAUDE.md's window list names `rerouted`.
 //   s20 (p72-5) a parallel cell takes rules 1, 2 and 4: stops.md's rules 1 and 4 name `defer --closure`, rule 2 names
 //       a parallel rollout's set-aside and sends its only-waiting refusal straight to rule 5, the by-source table's
@@ -282,7 +283,7 @@ function check(F) {
     ['`reconcile-rollout.py stamp-start --stops`'])
   has('s18', paraOf(F.adr0076, '*(Amended by ADR 0090, 2026-12-20, p72-4:'), ['`reconcile-rollout.py stamp-start --stops`'])
 
-  // s19 (p72-4): stops.md's S6, its two-writes sentences, rule 1's once, ADR 0090 § p72-4 and CLAUDE.md's window list
+  // s19 (p72-4): stops.md's S6, its one-write sentences and its record (p72-10), rule 1's once, ADR 0090 § p72-4 and CLAUDE.md's window list
   const heads = ['## S5. ', '## S6. Schedule what waits for schedule\n', '## S7. The last line\n'].map((h) => stops.indexOf(`\n${h}`))
   if (heads.some((x) => x < 0) || heads.some((x, k) => k > 0 && x <= heads[k - 1])) out.add('s19')
   has('s19', span(stops, /^## S6\. Schedule what waits for schedule$/, /^## /), ['`owed[]`', '`unbuilt[]`', '`project`',
@@ -290,9 +291,15 @@ function check(F) {
     'one run per project and place', 'one at a time', 'S6 takes only a wait whose `why` reads `open`',
     'An item whose `project` reads `no project` gets no run', "Each fork runs on the pass's own model",
     'S6 takes only what this pass wrote', 'An older item is never retried',
-    'so most rerouted chain members are dropped before S5', "S6's runs and S1a's moves are the two writes Cleared for you does not record."])
-  has('s19', paraOf(stops, 'Repair\'s mode that clears the stops'), ["S6's schedule runs and S1a's engine moves are the two writes it does not record there"])
-  has('s19', span(stops, /^- \*\*Scope\.\*\*/, /^- \*\*/), ["nothing else of the pass's reaches a note but S6's runs and S1a's moves, the two writes Cleared for you does not record"])
+    'so most rerouted chain members are dropped before S5', "S1a's moves are the one write Cleared for you does not record.",
+    '*Before the run*, for each of its items: `stops-record --begin --act scheduled --key <key> --home <home>',
+    'for each of its items: `stops-record --finish --key <key> --home <home>`',
+    '*An item nothing placed* (the run stopped, or the item left it), its `--finish` refused: `stops-record --act left --key <key> --home <home> --refused'])
+  has('s19', stops, [   // S2's sentence
+    'Its `stands` is false once a task of it was placed, even when the rollout it went into has since landed it, closed and been filed in Archive, so `--finish` closes it',
+    'One whose `stands` is true placed nothing, and it is never left open: `stops-record --act left'])
+  has('s19', paraOf(stops, 'Repair\'s mode that clears the stops'), ["S1a's engine moves are the one write it does not record there"])
+  has('s19', span(stops, /^- \*\*Scope\.\*\*/, /^- \*\*/), ["nothing else of the pass's reaches a note but what S6's runs write, each run's items recorded as `scheduled` pairs (p72-10), and S1a's moves, the one write Cleared for you does not record"])
   const r1 = flat.includes('1. **Its work cannot run') ? flat.slice(flat.indexOf('1. **Its work cannot run'), flat.indexOf('2. **It waits on other work.**')) : null
   has('s19', r1, ['Rule 1 takes a task once (p72-4)', 'his words, never the reading, take it once more'])
   if (!(F.adr0090 ?? '').includes('\n## p72-4: schedule runs under the Stops pass\n')) out.add('s19')
@@ -423,9 +430,14 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s18', "S3's live-chain WARN", swapIn('schedule', USP, "S3's `is this project's live chain` WARN: the run goes on", "S3's `is this project's live chain` WARN: the run stops")],
     ['s18', 'the serial drop', swapIn('schedule', USP, 'so most rerouted chain members leave here', 'so each member is placed')],
     ['s19', 'S5 and S6 exchanged', exchange('stops', '## S5. Held, refused, overturned', '## S6. Schedule what waits for schedule')],
-    ['s19', 'the opening two-writes sentence', swap('stops', 'are the two writes it does not record there', 'are two writes it records there')],
-    ['s19', "Scope's one write", swap('stops', "but S6's runs and\n  S1a's moves, the two writes", "but S6's runs, the one write")],
-    ['s19', "S6's one write", swapIn('stops', S6, "S6's runs and S1a's moves are the two\n  writes", "S6's runs are the one write")],
+    ['s19', 'the opening one-write sentence', swap('stops', 'are the one\nwrite it does not record there', 'are one\nwrite it records there')],
+    ['s19', "Scope's one write", swap('stops', "each run's items recorded as `scheduled` pairs (p72-10), and S1a's moves, the one write", "and S1a's moves, the two writes")],
+    ['s19', "S6's one write", swapIn('stops', S6, "S1a's moves are the one write", "S6's runs and S1a's moves are the two writes")],
+    ['s19', 'a run begun with no record', swapIn('stops', S6, '--begin --act scheduled --key', '--act scheduled --key')],
+    ['s19', 'a run never closed', swapIn('stops', S6, '`stops-record\n    --finish --key', '`stops-record\n    --begin --key')],
+    ['s19', 'an item nothing placed left open', swapIn('stops', S6, '`stops-record --act left\n    --key', '`stops-record --act his\n    --key')],
+    ['s19', "S2's cut run left open", swapIn('stops', '## S2. Close what a cut left open', 'and it is never left open', 'and it is left open')],
+    ['s19', "S2's cut run that landed read as nothing placed", swapIn('stops', '## S2. Close what a cut left open', 'is false once a task of it was placed', 'is false while its rollout is live')],
     ['s19', 'rule 1 any number of times', swapIn('stops', '1. **Its work cannot run', 'Rule 1 takes a task once', 'Rule 1 takes a task again')],
     ['s19', 'the reading takes it again', swapIn('stops', '1. **Its work cannot run', 'never the reading, take it once more', 'and the reading, take it once more')],
     ['s19', 'every wait', swapIn('stops', S6, 'S6 takes only a wait whose `why` reads `open`', 'S6 takes every wait')],

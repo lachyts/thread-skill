@@ -2224,6 +2224,30 @@ test('cleared (p72-1, p72-9): handed-back, taken-back, checked and tasked valida
   assert.equal(lines(path.join(ev(home), 'cleared.jsonl')).length, 6, 'nothing refused was written')
 })
 
+// p72-10 (ADR 0090 § p72-10): S6's schedule run of an item: a scheduled closing line names each rollout note it was placed
+// in (`placed`), and no other line carries that field, its own began included.
+test('cleared (p72-10): a scheduled line names where its run placed its tasks; placed anywhere else is refused', (t) => {
+  const home = tmpHome(t)
+  const LINE = { act: 'scheduled', source: 'task-wait', key: 'abcdef012345', home: 't-row', why: 'S6', thenTasks: ['f-fix'],
+    waitsOn: ['f-fix'], did: 'scheduled it', undo: 'none: take the stamp off', placed: [{ rollout: 'r-other', tasks: ['f-fix'] }] }
+  const J = (f) => ['--kind', 'cleared', '--json', JSON.stringify(f)]
+  const BEGAN = { ...LINE, act: 'began', of: 'scheduled', did: undefined, undo: undefined, placed: undefined,
+    wasIn: [{ rollout: 'r-old', tasks: ['f-fix'] }] }   // the stale link its --begin found
+  emitOk(home, J(BEGAN), { env: EV(home) })
+  emitOk(home, J(LINE), { env: EV(home) })
+  const ONE = LINE.placed[0]
+  for (const [name, f] of [['a scheduled line with no placed', { ...LINE, placed: undefined }],
+    ['placed on a began', { ...BEGAN, placed: LINE.placed }], ['placed on a signed line', { ...LINE, act: 'signed' }],
+    ['wasIn on a waits line', { ...LINE, act: 'waits', placed: undefined, wasIn: BEGAN.wasIn }],
+    ['an empty placed', { ...LINE, placed: [] }], ['a placed entry with an extra key', { ...LINE, placed: [{ ...ONE, at: 'x' }] }],
+    ['a placed entry with no tasks', { ...LINE, placed: [{ ...ONE, tasks: [] }] }]]) {
+    const r = cli(home, ['emit', ...J(f)], { env: EV(home) })
+    assert.equal(r.status, 2, `${name}: ${r.stderr}`)
+  }
+  assert.deepEqual(lines(path.join(ev(home), 'cleared.jsonl')).map((l) => [l.act, l.placed ?? null]),
+    [['began', null], ['scheduled', LINE.placed]], 'nothing refused was written')
+})
+
 // p72-2 (ADR 0090 § p72-2): a settled publish's signature: settled (1 to 8 changes of exactly change, task, section and
 // date), oldValue and compact, only on a signed line or a began of one; stage leg and compact only beside settled.
 test('cleared (p72-2): a settled publish signs with settled, oldValue, compact and stage leg; each misuse is refused', (t) => {

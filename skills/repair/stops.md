@@ -3,10 +3,9 @@
 Repair's mode that clears the stops that are not Lachy's (p71-4, ADR 0090 § p71-4; CONTEXT.md **Stops pass**). The
 owner rule (p71-3) reads every needs-you item `his` or `system`. This pass takes each `system` stop, one at a time,
 clears it through thread-skill's own writers by the first of five rules that fits, and records every act in *Cleared
-for you* (CONTEXT.md **Cleared for you**), the list he reads where he next sits down. S6's schedule runs and S1a's
-engine moves are the two writes it does not record there: each note a run writes is stamped to start, its undo line in
-the pass's output ([[thread-skill-followup-cleared-for-you-lists-the-stops-pass-schedule-runs]] tracks recording them);
-a move has no undo, and leaves one `## Notes` line on its chain and one line in the pass's output. It runs with
+for you* (CONTEXT.md **Cleared for you**), the list he reads where he next sits down. S1a's engine moves are the one
+write it does not record there: a move has no undo, and leaves one `## Notes` line on its chain and one line in the
+pass's output. It runs with
 nobody watching and asks nothing. Chorus's Stage sends `/thread:repair --stops` verbatim once a day while `stops` reads
 `due` above zero; he can run it by hand too. This file holds the mode's only copy of its rules: repair's SKILL.md
 points here.
@@ -22,8 +21,9 @@ the rest read the clock.
 - **Scope.** Every rollout of every project, parallel and serial, read through one list: `unfinished-rollout.py
   stops`. The pass writes only through the nine commands below, and through S6's schedule runs, whose writes are
   schedule's own (its **Under the Stops pass.**). Each recording command writes the stop's `## Stops pass` entry on
-  its home note and its pair of Cleared for you lines; nothing else of the pass's reaches a note but S6's runs and
-  S1a's moves, the two writes Cleared for you does not record.
+  its home note and its pair of Cleared for you lines; nothing else of the pass's reaches a note but what S6's runs
+  write, each run's items recorded as `scheduled` pairs (p72-10), and S1a's moves, the one write Cleared for you does
+  not record.
 - **Never.** The pass acts on a Felt check, a sign-in or a credential gate only by its named route (S4 § Routes, the
   stop's `route`, p72-1); it never acts on one that carries no `route`, a merge setting, a spend, an `unclosed` chain,
   a carried fix's Felt check or a check of feel or look (the owner rule's rules 1 and 2: never listed, and refused if
@@ -79,14 +79,18 @@ Run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py 
 and `route`, on a chain's row its `dependants`, `question`, `fingerprint` and `launch`, on a parallel set-aside or
 gate its `dependants` (p72-5), and on a row the pass handed back its `handed`, `unseen`, `behind` and `unlisted`),
 `broken[]`, `unbuilt[]` (a parallel rollout's waits too, p72-5, and each Felt check waiting on an agent's task that
-nothing runs yet, p72-9) and `owed[]` (each row with its `project`, p72-4),
+nothing runs yet, p72-9) and `owed[]` (each row with its `project`, p72-4), each `unbuilt[]` and `owed[]` row with the
+`key` and `home` S6 records its run by and `tried`, when that run was begun, else null, and each `unbuilt[]` row with
+`named`, when a pass named the wait, else null (p72-10),
 `unrecorded[]`, `freed[]`, `engines[]` (p72-13: each serial chain still read by an older engine's rule that may move
 while it is held, with its `engine`, `old` and `why`), `due` and `held`.
 A `sign-in-room` hold (needs-you source `sign-in-hold`, p72-6) is the system's and is never in `stops[]` or `due`: it
 lifts by itself, so the pass has nothing to clear. A Felt check that waits on an agent's open task (p72-9, § Routes
 `felt`) is the system's and is never in `stops[]` or `due` either: that task makes it.
 `due` also counts a handed-back row whose reading is unseen (its `unseen` true), so a pass runs to record it.
-It counts every `engines[]` row too, so a pass runs to move it. `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) is read-only and never counted: the
+It counts every `engines[]` row too, so a pass runs to move it. It counts an `unrecorded[]` row of `of: scheduled` too,
+one whose `stands` is true included (p72-10), so S2 closes a cut schedule run. `freed[]` (p67-2: the left-out rows his
+Done on a hands-on step freed) is read-only and never counted: the
 pass acts on none of it. `due` 0 ends the pass at S7 with `0 acts`. Any other exit ends it too: print its stderr line, write nothing.
 
 ## S1a. Move an old engine
@@ -119,7 +123,12 @@ its note write and its line: `--finish` records it with his words from its `bega
 itself. A refusal (the task moved since) is recorded with `stops-record --act left --key <key> --home <home> --refused
 '<its line>'`. A row whose `stands` is true is left: its writer never ran, and the next `--begin` or a `left`
 supersedes it. One `of: tasked` (p72-9) is still a listed stop: S4 gives it `--act tasked` again, which takes up the task
-the cut act filed, or files it under the name its `began` carries, never a second one.
+the cut act filed, or files it under the name its `began` carries, never a second one. One `of: scheduled` (p72-10) is a
+schedule run cut before its record was closed. Its `stands` is false once a task of it was placed, even when the rollout
+it went into has since landed it, closed and been filed in Archive, so `--finish` closes it as above. One whose `stands`
+is true placed nothing, and it is never left open: `stops-record --act left --key <key> --home <home> --refused 'its
+schedule run was cut: it placed no task'`. No `--begin` supersedes it, and a later orient's placement would read as the
+pass's.
 
 ## S3. Broken waits
 
@@ -332,7 +341,8 @@ ask-nothing mode, its **Under the Stops pass.** When S2 to S5 wrote, run `stops`
   its `--task`, and its `--waits-on` or the `filed` slug it printed; and each `unbuilt[]` wait whose `row` and `on` are a
   `tasked` this pass wrote, or one S2 finished (p72-9): its `--home`, and the task it printed after `->`. An older item
   is never retried: it stays listed for its project's next orient, as before p72-4, so each item costs at most one
-  schedule run. A pass that wrote nothing has nothing here.
+  schedule run. A pass that wrote nothing has nothing here. An item whose `tried` is set is never begun again: `--begin`
+  refuses it (p72-10).
 - **What it skips.** S6 takes only a wait whose `why` reads `open` (repair § 7's own rule for this wait, **A wait**:
   a wait on a parked, running, reviewed or blocked task is only reported), printing each other as `not scheduled:
   wait [[<on>]] for [[<row>]]: <why>`. An item whose `project` reads `no project` gets no run (schedule touches no
@@ -351,6 +361,18 @@ ask-nothing mode, its **Under the Stops pass.** When S2 to S5 wrote, run `stops`
   and a `;` inside the quotes belongs to the place. The runs go one at a time, since a run's step 2.6 baseline runs
   the verifier; with no fork tool the same runs go inline, in the same order. A run that returns its serial members'
   follow-up line (a mixed set) has that line run next, in this S6, its prompt line narrowed to those items.
+- **The record.** (p72-10, ADR 0090 § p72-10.) Each item a run takes is one act in Cleared for you, an item being one
+  `owed[]` row or one `unbuilt[]` wait, by its own `key` and `home`:
+  - *Before the run*, for each of its items: `stops-record --begin --act scheduled --key <key> --home <home> --why
+    '<what this pass did that left it for schedule>'`. The run's `--tasks` are the `tasks` they print, each slug once. A
+    refused `--begin` drops its item from the run, printed `not scheduled: [[<home>]]: <its line>`; a run with no item
+    left is not started.
+  - *After the run*, and after a mixed set's serial follow-up line when it has one, for each of its items: `stops-record
+    --finish --key <key> --home <home>`, which reads the rollout the run put its tasks in and prints it after `->`. It
+    records a run that placed only some of an item's tasks too, its line naming the rest, which stay in `owed[]` for
+    their project's next orient.
+  - *An item nothing placed* (the run stopped, or the item left it), its `--finish` refused: `stops-record --act left
+    --key <key> --home <home> --refused '<the run's stop line, or why the item left the run>'`.
 - **Its model.** Each fork runs on the pass's own model (S0 **The model.**): no fork picks or switches one, since a
   run's grades and gate sweeps are judgements of the kind the pass is on Fable for.
 - **The place.** A parallel run takes the checkout an owed row's place names as its target repo. A serial run keeps
@@ -364,8 +386,8 @@ ask-nothing mode, its **Under the Stops pass.** When S2 to S5 wrote, run `stops`
   the pass never makes; the two chains take turns on any shared place (ADR 0067 d9).
 - **What it writes.** Only what the run writes: its note, stamped to start (its undo line), or its tasks joined to
   the project's running rollout (`joined [[<X>]]`, no stamp). The pass never supersedes a note, never makes a clone
-  (the run takes the clone question's No) and never edits what a run wrote. S6's runs and S1a's moves are the two
-  writes Cleared for you does not record.
+  (the run takes the clone question's No) and never edits what a run wrote. S1a's moves are the one write Cleared for
+  you does not record.
 - **What it prints.** One line per run, `schedule [[<project>]] '<place or its Local:>': <the note> | joined [[<X>]]
   | <its stop line>`, then its undo line and its WARNs; and one `not scheduled: …` line per item it skipped or a run
   left out, with its why. A run that stops leaves its items listed for their project's next orient.
@@ -375,4 +397,6 @@ ask-nothing mode, its **Under the Stops pass.** When S2 to S5 wrote, run `stops`
 The pass's last line is the count of its acts, moves and runs: `<n> acts: <k> cleared, <h> his, <l> left; <e> engines:
 <m> moved, <r> refused; <s> schedule runs: <p> placed, <t> stopped; <u> not scheduled`. `refused` counts every S1a call
 that did not move its chain, one that printed `changed: false` included, so `<m>` and `<r>` add up to `<e>`. `cleared`
-counts a `tasked` check (p72-9): it is not his while its task is open.
+counts a `tasked` check (p72-9): it is not his while its task is open. S6's `scheduled` lines, and the `left` lines S6
+writes, are counted in `<s> schedule runs` and `<u> not scheduled`, never in `<k>` or `<l>`, and `<n> acts` counts none
+of them (p72-10).

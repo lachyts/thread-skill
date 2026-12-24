@@ -21,7 +21,8 @@
 #   T13 the dash-row sources and home: a hold_until hold, a merge hold whose task has no note, a hand-over.
 #   T14 (p72-4) the Verify fixture's owed line and unbuilt wait carry `project` (an `on` note with none reads `no
 #       project`), and a schedule run's writes place both, a join's and a new note's stamp-start --stops: stops then
-#       lists neither.
+#       lists neither. Each item's run is recorded (p72-10): --begin --act scheduled opens it once, --finish names the
+#       note it was placed in, Cleared for you holds one `scheduled` line per item and each project's card list shows it.
 #   T15 (p72-4) rule 1 takes a task once: set aside work-elsewhere again after its reroute, it reads `rerouted` and not
 #       `elsewhere`, --begin --act rerouted is refused, rule 5 marks it his; his overturn of that mark lets it through.
 #   T16 (p72-5) the parallel defer: a parallel work-elsewhere set-aside carries its dependants (stops and its card),
@@ -36,6 +37,10 @@
 #   T18 (p72-5) one table of defer --closure's refusals (a chain, an unnamed dependant, a running one, a merged PR), a
 #       plain defer on a parallel note, the probe (a snapshot from before p72-5), the journal (a lead's concurrent line
 #       stands), and a second defer of a task that joined again (its own Notes line).
+#   T19 (p72-10) a schedule run's record off the plain path: a run that placed some of its item, one that placed none
+#       (closed `left`, due until then), one table of --begin's refusals, a wait named again and an owed line made again
+#       each take one more run (the second with its own entry), and a run cut after it placed its task is done though
+#       its rollout has closed since, never by a stale link.
 # Temp vaults only, each scenario its own vault and events dir; HOME, the lock dirs and the Run record are temp;
 # THREAD_MACHINE_TIMES='{}'; --now pinned on every verb and a stub gh passed as --gh-bin. Fast tier. bash 3.2-compatible.
 set -uo pipefail
@@ -437,7 +442,7 @@ ok "$(s '[(u["row"], u["on"]) for u in d["unbuilt"]]')" "[('t-wait', 'f-fix')]" 
 par r-new t-else t-else-dep; fm t-else rollout '"[[r-new]]"'; fm t-else-dep rollout '"[[r-new]]"'
 stops; ok "$(s 'd["owed"]')|$(s 'd["due"]')" "[]|0" "T8: once stamped into a live rollout, they drop"
 fm t-else rollout; fm t-else-dep rollout; rm "$T/r-new.md"
-for c in v14 v15; do cp -R "$TMP/v1" "$TMP/$c"; cp -R "$TMP/v1-events" "$TMP/$c-events"; done   # T14, T15: T8's state
+for c in v14 v15 v19; do cp -R "$TMP/v1" "$TMP/$c"; cp -R "$TMP/v1-events" "$TMP/$c-events"; done   # T14, T15, T19: T8's state
 
 echo "== T9 parked"
 use v9
@@ -648,9 +653,20 @@ stops; ok "$(s '[(o["home"], o["tasks"]) for o in d["owed"]]')|$(s '[(u["row"], 
 fm f-fix projects
 stops; ok "$(s '[d["unbuilt"][0]["project"], d["unbuilt"][0]["why"]]')" "['no project', 'open']" \
   "T14: a wait whose on note names no project reads no project, its why open"
+KU=$(s 'd["unbuilt"][0]["key"]')   # the wait's key (p72-10): its home is the row, t-wait
+B=$(snap); RN stops-record --begin --act scheduled --key "$KU" --home t-wait --why 'S6: the wait'
+ok "$rc|$(snap)" "1|$B" "T14: … so --begin --act scheduled is refused on it, nothing written"; has "$err" 'reads no project' "T14: … naming why"
 fm f-fix projects '["[[Other]]"]'
 stops; ok "$(s '[d["owed"][0]["project"], d["unbuilt"][0]["project"]]')" "['Demo', 'Other']" \
   "T14: the owed line reads its home's project, the wait its on note's"
+ok "$(s '[d["owed"][0]["tried"], d["unbuilt"][0]["tried"], d["unbuilt"][0]["home"], d["unbuilt"][0]["named"]]')" \
+  "[None, None, 't-wait', '2026-12-15T00:00:00.000Z']" "T14: neither item was tried, and T1's wait-on named the wait"
+RN stops-record --begin --act scheduled --key "$KE" --home t-else --why 'S6: the rerouted export'
+ok "$rc|$(q "$out" 'd["tasks"]')" "0|t-else,t-else-dep" "T14: --begin --act scheduled prints the owed line's tasks"
+RN stops-record --begin --act scheduled --key "$KU" --home t-wait --why 'S6: the wait'
+ok "$rc|$(q "$out" 'd["tasks"]')" "0|f-fix" "T14: … and the task the wait names"
+stops; ok "$(s '[(u["home"], u["of"], u["stands"]) for u in d["unrecorded"]], d["due"], bool(d["owed"][0]["tried"] and d["unbuilt"][0]["tried"])')" \
+  "([('t-else', 'scheduled', True), ('t-wait', 'scheduled', True)], 2, True)" "T14: both runs stand open, due, and both items read tried"
 # answer 4's join: Demo's running rollout takes the owed tasks
 par r-demo d-one; note d-one open r-demo -
 R join --rollout "$T/r-demo.md" --tasks t-else,t-else-dep; ok "$rc" 0 "T14: join puts the owed tasks in Demo's running rollout"
@@ -662,7 +678,24 @@ R stamp-start --stops --rollout "$T/r-other.md"
 ok "$rc|$out" "0|undo: remove start: unattended from [[r-other]] before the Stage starts it, or pause [[r-other]] once it runs; the Stops pass stamped it" \
   "T14: stamp-start --stops stamps the new note, its undo line naming the Stops pass"
 ok "$(grep -c '^start: unattended$' "$T/r-other.md")" 1 "T14: … start: unattended in the note"
+RN stops-record --finish --key "$KE" --home t-else
+ok "$rc|$out" "0|t-else: scheduled (set-aside $KE) -> [[r-demo]] recorded [written]" "T14: --finish names the note the owed tasks joined"
+RN stops-record --finish --key "$KU" --home t-wait
+ok "$rc|$out" "0|t-wait: scheduled (task-wait $KU) -> [[r-other]] recorded [written]" "T14: … and the note written for the wait"
 stops; ok "$(s '[d["owed"], d["unbuilt"], d["due"]]')" "[[], [], 0]" "T14: stops then lists neither, and due is unchanged"
+cleared
+ok "$(q "$C" '[(l["home"], l["placed"], l["did"]) for l in d["lines"] if l["act"] == "scheduled"]')" \
+  "[('t-else', [{'rollout': 'r-demo', 'tasks': ['t-else', 't-else-dep']}], 'scheduled by the Stops pass: in [[r-demo]]: [[t-else]], [[t-else-dep]]'), ('t-wait', [{'rollout': 'r-other', 'tasks': ['f-fix']}], 'scheduled by the Stops pass: in [[r-other]]: [[f-fix]]; [[t-wait]] waits on it')]" \
+  "T14: cleared prints one scheduled line per item, naming the note its run wrote"
+ok "$(q "$C" '[l["undo"].startswith("none: take the start: unattended stamp off [[" + r + "]] before it starts, or pause it") for l, r in zip([l for l in d["lines"] if l["act"] == "scheduled"], ("r-demo", "r-other"))]')" \
+  "[True, True]" "T14: … each undo a sentence naming that note, its stamp and its pause"
+ok "$(entry t-else scheduled set-aside)$(entry t-wait scheduled task-wait)" 11 "T14: each home note holds its one scheduled entry"
+for p in 'Demo t-else' 'Other t-wait'; do
+  U stop-cards --project "${p% *}" --since 2026-12-14T00:00:00Z --now "$NOW" --gh-bin "$GH"
+  ok "$(q "$out" '[l["task"] for l in d["cleared"] if l["act"] == "scheduled"]')" "['${p#* }']" "T14: ${p% *}'s orient lists its own scheduled line"
+done
+B=$(snap); RN stops-record --finish --key "$KE" --home t-else
+ok "$rc|$out|$(snap)" "0|t-else: scheduled (set-aside $KE) [no-change]|$B" "T14: a second --finish is no change"
 
 echo "== T15 rule 1 takes a task once (p72-4)"
 use v15
@@ -951,6 +984,60 @@ fm j-a rollout '"[[r18j]]"'; fm j-a status blocked
 R defer --closure --tasks j-a --rollout "$T/r18j.md" --now 2026-12-16T00:00:00Z
 ok "$rc|$(grep -c 'defer: \[\[j-a\]\] left the queue$' "$T/r18j.md")" "0|2" "T18: a task that joined again and is deferred again gets a second Notes line"
 
+echo "== T19 a schedule run's record off the plain path (p72-10)"
+use v19
+stops; KU=$(s 'd["unbuilt"][0]["key"]')
+begin() { RN stops-record --begin --act scheduled --key "$1" --home "$2" --why "${3:-S6}"; }
+# (a) the run placed one task of two
+begin "$KE" t-else; ok "$rc" 0 "T19: the owed line's run begins"
+par r19 t-else; fm t-else rollout '"[[r19]]"'
+RN stops-record --finish --key "$KE" --home t-else; ok "$rc" 0 "T19: a run that placed one task of two is recorded"
+cleared; ok "$(q "$C" '[l["did"] for l in d["lines"] if l["act"] == "scheduled"]')" \
+  "[\"scheduled by the Stops pass: in [[r19]]: [[t-else]]; not placed: [[t-else-dep]], left for its project's next orient\"]" \
+  "T19: … its did naming the task it did not place"
+stops; ok "$(s '[(o["tasks"], bool(o["tried"])) for o in d["owed"]], d["due"]')" "([(['t-else-dep'], True)], 0)" "T19: … which stays owed, tried, never due"
+# (b) the run placed nothing, or was cut: due until a pass closes it left
+begin "$KU" t-wait; ok "$rc" 0 "T19: the wait's run begins"
+B=$(snap); RN stops-record --finish --key "$KU" --home t-wait; ok "$rc|$(snap)" "1|$B" "T19: --finish on a run that placed nothing is refused"
+stops; ok "$(s '[(u["home"], u["stands"]) for u in d["unrecorded"]], d["due"]')" "([('t-wait', True)], 1)" "T19: … a cut one is due though it stands"
+RN stops-record --act left --key "$KU" --home t-wait --refused 'its schedule run was cut: it placed no task'
+stops; ok "$rc|$(s 'd["unrecorded"], d["due"], bool(d["unbuilt"][0]["tried"])')" "0|([], 0, True)" "T19: … left --refused closes it, the wait still tried"
+# (c) what --begin refuses: an item tried, a wait no pass named, one whose task is not open, a key nothing carries
+note t-own open r19 - 'blocked-by: ["[[f-own]]"]'; note f-own open - 'His own dependency'
+stops; KO=$(s 'next(u["key"] for u in d["unbuilt"] if u["row"] == "t-own")')
+B=$(snap)
+refused T19 <<EOF19
+1|its one schedule run was begun at|begin $KE t-else
+1|its one schedule run was begun at|begin $KU t-wait
+1|no Stops pass named that wait|begin $KO t-own
+1|no owed task or unbuilt wait carries key|begin 000000000000 t-wait
+2|scheduled goes with --begin|RN stops-record --act scheduled --key $KU --home t-wait --why x
+EOF19
+# (d) the wait named again (its line written after the run) takes one more run, but only while its task is open
+AGAIN=$(grep '"act":"waits"' "$THREAD_EVENTS_DIR/cleared.jsonl" | tail -1); printf '%s\n' "$AGAIN" >> "$THREAD_EVENTS_DIR/cleared.jsonl"
+stops; ok "$(s '[u["tried"] for u in d["unbuilt"] if u["row"] == "t-wait"]')" "[None]" "T19: a wait named again reads tried null"
+fm f-fix status blocked; B=$(snap)
+refused T19 <<EOF19
+1|not open: the wait is only reported|begin $KU t-wait
+EOF19
+par r-old f-fix; fm r-old status done; mv "$T/r-old.md" "$T/Archive/Rollouts/"; fm f-fix rollout '"[[r-old]]"'   # a stale link
+fm f-fix status open; begin "$KU" t-wait; ok "$rc" 0 "T19: … and its run begins once more"
+# … as does an owed line whose first run was recorded, made again a day on: its second run has an entry of its own
+AGAIN=$(grep '"act":"rerouted"' "$THREAD_EVENTS_DIR/cleared.jsonl" | grep "$KE"); printf '%s\n' "$AGAIN" >> "$THREAD_EVENTS_DIR/cleared.jsonl"
+fm t-else rollout; RNOW=2026-12-16T00:00:00Z begin "$KE" t-else; ok "$rc" 0 "T19: an owed line made again takes a second run"
+par r19b t-else t-else-dep; fm t-else rollout '"[[r19b]]"'; fm t-else-dep rollout '"[[r19b]]"'
+RNOW=2026-12-16T00:00:00Z RN stops-record --finish --key "$KE" --home t-else
+ok "$rc|$(entry t-else scheduled set-aside)" "0|2" "T19: … and its --finish writes the note's second scheduled entry"
+# (e) the wait's second run, cut after it placed f-fix: its rollout landed f-fix and was filed before the next pass. A task
+# that landed with only the link --begin found (r-old's) was never the run's
+fm f-fix status done; B=$(snap); RN stops-record --finish --key "$KU" --home t-wait
+ok "$rc|$(snap)" "1|$B" "T19: a task that landed with the closed rollout's link --begin found on it was not placed"
+par r20 f-fix; fm f-fix rollout '"[[r20]]"'; fm r20 status done; mv "$T/r20.md" "$T/Archive/Rollouts/"
+stops; ok "$(s '[(u["home"], u["stands"]) for u in d["unrecorded"]], d["due"]')" "([('t-wait', False)], 1)" \
+  "T19: a cut run whose task has landed in a rollout since closed and archived no longer stands"
+RN stops-record --finish --key "$KU" --home t-wait
+ok "$rc|$out" "0|t-wait: scheduled (task-wait $KU) -> [[r20]] recorded [written]" "T19: … and --finish names that note"
+
 echo "== the undo table over every closing line written"
 cat "$TMP"/*-events/cleared.jsonl > "$TMP/all.jsonl"
 ok "$(python3 -c 'import json, sys
@@ -960,8 +1047,8 @@ pre = (f"python3 -B {rr} sign-ruling --task ", f"python3 -B {rr} stops-record --
 closing = [d for d in (json.loads(l) for l in open(p) if l.strip()) if d["act"] != "began"]
 bad = [(d["act"], d["undo"][:40]) for d in closing if sum(d["undo"].startswith(x) for x in pre) != 1]
 print(bad, sorted({d["act"] + ("/" + d["stage"] if d["act"] == "signed" else "") for d in closing}))' "$TMP/all.jsonl" "$RR" "$LEG")" \
-  "[] ['answered', 'his', 'left', 'overturned', 'parked', 'rerouted', 'set-aside', 'signed/integration', 'signed/run', 'waits']" \
-  "every closing line's undo starts with one of the five prefixes, over all ten acts"
+  "[] ['answered', 'his', 'left', 'overturned', 'parked', 'rerouted', 'scheduled', 'set-aside', 'signed/integration', 'signed/run', 'waits']" \
+  "every closing line's undo starts with one of the five prefixes, over all eleven acts"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "stops-pass: ALL PASS"; else echo "stops-pass: FAILED"; fi

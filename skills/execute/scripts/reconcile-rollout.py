@@ -1557,13 +1557,15 @@ Subcommands:
               records what it saw with --by agent.
 
   stops-record  The Stops pass's record of one act on one stop (p71-4, ADR 0090 § p71-4; skills/repair/stops.md):
-              `stops-record (--act his|parked|left|checked|tasked | --begin --act rerouted|parked|answered|handed-back |
-              --finish | --overturn his|parked|checked) --key K --home H [--why W] [--held | --refused LINE] [--saw S]
+              `stops-record (--act his|parked|left|checked|tasked | --begin --act
+              rerouted|parked|answered|handed-back|scheduled | --finish | --overturn his|parked|checked) --key K
+              --home H [--why W] [--held | --refused LINE] [--saw S]
               [--needs browser|key --what X [--waits-on F]] [--pick P --what X --goal G --options O] [--place P]
               [--ruling R --where F] [--ran M] [--tasks-dir D] [--gh-bin gh] [--now T]`. K and H are a stop's
               key and home as unfinished-rollout.py `stops` prints them. One form per call: --begin with --finish
               or --overturn is usage (exit 2), as is --begin --act rerouted with no --place (the ledger's `place` is
-              the only carrier of the place its work needs). Every form but --finish and --overturn goes
+              the only carrier of the place its work needs). Every form but --finish, --overturn and --begin --act
+              scheduled goes
               through _stops_act, the pass's one helper (stops-record, sign-ruling and leg.py wait-on): it loads
               unfinished-rollout.py in-process (never _share_walks), reads the stops (its `stops` reading, held_of and
               home_of) at --now and --gh-bin, prints `[no-change]` and writes nothing when the newest closing line for
@@ -1611,9 +1613,19 @@ Subcommands:
               fence, then `record-answer --now <its now>` and `hand-back --answer`; handed-back, p72-1, a routed
               sign-in row not spent, refused when a manual hand-over stands on its chain, then `hand-back --tasks <t>
               --now <its now>`), and prints {rollout, tasks, fingerprint, question, now}, its now floored to the
-              millisecond (the Run record's precision, so the writer's line matches it as an instant). --finish runs _stops_finish, the one closer: the newest line for (K, H) a `began` whose
+              millisecond (the Run record's precision, so the writer's line matches it as an instant). --begin --act
+              scheduled (p72-10, stops.md S6) opens one schedule run's item, which is no listed stop
+              (_stops_begin_scheduled): K and H are an `owed[]` row's or an `unbuilt[]` wait's, its source the rerouted
+              line's own or `task-wait`. It is refused when the item is `tried` (one run per item), when no pass named
+              the wait, when the wait's `why` is not `open` and when the item reads `no project`; its `thenTasks`,
+              printed as `tasks`, are what the run takes, and its `wasIn` any stale `rollout:` link one of them already
+              carries. --finish then reads where the run put them (_stops_placed), and the
+              closing line's `placed` names each rollout note; one nothing placed is closed `--act left --refused`.
+              --finish runs _stops_finish, the one closer: the newest line for (K, H) a `began` whose
               act is done (_stops_post: rerouted, each task open in no live rollout; parked, the same or parked by the
-              pass, a left-out or taken-out one parked with its entry; answered, an `answer-recorded` line for its task
+              pass, a left-out or taken-out one parked with its entry; scheduled, at least one task placed since the
+              began, in a live rollout or landed in one that has closed since, _stops_placed;
+              answered, an `answer-recorded` line for its task
               at its `answerAt` and the task no longer set aside; handed-back, the Run record's `handed-back` via=retry
               line for its task at its `handedAt`, else, with that record unreadable or holding none, the note reads
               `in_progress`, no valued `owner`, `handed_back:` at that minute; the closing line carries `recordTs` (the
@@ -1623,7 +1635,8 @@ Subcommands:
               one process, its entry stamped at the began's minute) -> the two-process act's note writes (the entry;
               a chain row's park) and its closing line, every field from the `began`; `[no-change]` when the newest
               line is already a closing one; exit 1 with no line, or an act not done. It prints `H: <act> (<source> K)
-              recorded [written]`, a tasked one's with ` -> [[F]]` before `recorded`, as --act tasked prints it. --overturn is his
+              recorded [written]`, a tasked one's with ` -> [[F]]` before `recorded`, as --act tasked prints it, and a
+              scheduled one's with ` -> [[<rollout>]]`, every one it was placed in. --overturn is his
               undo, on his words, never run by the pass: `his` (refused unless the stop stands and is his by a pass's mark) writes
               an `overturned` entry, so the stop reads `system` again with his words in its `last.why`; `parked`
               (refused unless `status: parked` with `parked-by: stops-pass` and its parked line) writes `status: open`,
@@ -21577,7 +21590,8 @@ STOPS_ALLOWED = {
 # carries `dependants`, and its rollout's engine reads PARALLEL_DEFER_PROBE), and a parallel set-aside takes `waits`
 # through leg.py wait-on.
 STOPS_CHAIN_ONLY = ("set-aside", "handed-back", "taken-back")
-STOPS_TWO_PROCESS = ("rerouted", "parked", "answered", "handed-back")  # --begin, an older engine's writer, --finish
+STOPS_TWO_PROCESS = ("rerouted", "parked", "answered", "handed-back",   # --begin, an older engine's writer, --finish
+                     "scheduled")                                       # p72-10: its writer is S6's schedule run
 STOPS_PARK = "stops-pass"                                # `parked-by: stops-pass <date>`: a held park (ADR 0071 d2)
 PARKED_BY_KEY = "parked-by"
 STOPS_ANNOT = "signed by the Stops pass on his ruling"   # a gate's `(approved <date>, …)`, read by GATE_ANNOT_RE
@@ -21626,6 +21640,9 @@ STOPS_UNDO = {
     # p72-9: the check waits on the task, read live, so dropping the task is the way back
     "tasked": "none: drop [[{on}]] and [[{task}]]'s Felt check reads yours at once, or try it yourself and record it with "
               "felt-check",
+    # p72-10: no verb takes a start stamp off; one sentence covers a new note, a join and a serial chain
+    "scheduled": "none: take the start: unattended stamp off {notes} before it starts, or pause it once it runs; to take "
+                 "only these tasks out, or for a chain, which is never paused, /thread:repair {notes}",
     "left": "none: nothing was changed",
     "overturned": "none: his own act",
 }
@@ -21645,6 +21662,7 @@ STOPS_DID = {
     "taken-back": "set [[{task}]] aside again as it was: no session took it after its hand-back",
     "checked": "checked [[{task}]]'s Felt check and recorded it passed (agent): {saw}",
     "tasked": "left [[{task}]]'s Felt check to [[{on}]], where an agent makes it{filed}",
+    "scheduled": "scheduled by the Stops pass: in {placed}{waiting}{unplaced}",   # the note first: a cut keeps it
     "left": "left the stop as it stands: nothing changed",
     "overturned": "undid the Stops pass's {undoes} on his word{marked}",
 }
@@ -21715,10 +21733,11 @@ def _stops_last(lines, key, home):
 
 class _StopsRead:
     """One reading of the stops for a recording verb: unfinished-rollout.py's `stops` reading (held_of and home_of with
-    it), at the verb's --now and --gh-bin, with the needs-you items it read and the ledger. _StopsRefused when the module
-    will not load (a SystemExit included) or the ledger cannot be read."""
+    it), at the verb's --now and --gh-bin, with the needs-you items it read and the ledger. `owed` reads `owed[]` and
+    `engines[]` too (p72-10: --begin --act scheduled finds its item there). _StopsRefused when the module will not load (a
+    SystemExit included) or the ledger cannot be read."""
 
-    def __init__(self, tasks_dir, now, gh_bin):
+    def __init__(self, tasks_dir, now, gh_bin, owed=False):
         try:
             self.U = _stops_module()
         except Exception as e:  # noqa: BLE001 — a module that will not load refuses the act
@@ -21726,7 +21745,7 @@ class _StopsRead:
         self.rr, self.tasks_dir, self.now, self.gh_bin, self.warns = _stops_self(), tasks_dir, now, gh_bin, []
         try:
             self.out, self.items, self.walk, lines = self.U.stops_reading(self.rr, tasks_dir, now, gh_bin, self.warns,
-                                                                          owed=False)
+                                                                          owed=owed)
         except (Exception, SystemExit) as e:  # noqa: BLE001 — the list that will not read refuses the act
             raise _StopsRefused(f"the stops cannot be read ({type(e).__name__}: {e})")
         if lines is None:
@@ -21754,6 +21773,13 @@ class _StopsRead:
     def last(self, key, home):
         return _stops_last(self.lines, key, home)
 
+    def unplaced(self, key, home):
+        """The item S6 may schedule that carries (key, home) (p72-10; read with `owed`): the newest such `owed[]` row,
+        else that `unbuilt[]` wait, or None."""
+        h = str(home).casefold()
+        return next((x for x in self.out["owed"][::-1] + self.out["unbuilt"]
+                     if x["key"] == key and str(x["home"]).casefold() == h), None)
+
 
 def _stops_base(stop, act, why):
     """A stop's closing fields (no did or undo): its needs-you keys, its key and home, its held reading, the reason."""
@@ -21774,6 +21800,10 @@ def _stops_did_undo(f, tasks_dir):
     q = shlex.quote
     act = f["act"]
     task, ro = f.get("stopTask") or f["home"], f.get("stopRollout") or "?"
+    links = lambda xs: ", ".join(f"[[{x}]]" for x in xs)  # noqa: E731
+    placed = f.get("placed") or []   # p72-10: a scheduled line's
+    gone = {t for p in placed for t in p["tasks"]}
+    unplaced = [t for t in f.get("thenTasks") or [] if t not in gone]
     names = dict(task=task, rollout=ro, home=f["home"], key=f["key"], where=f.get("where") or "?",
                  tasks=",".join(f.get("thenTasks") or [task]), on=(f.get("waitsOn") or ["?"])[0],
                  waits=", ".join(f"[[{w}]]" for w in f.get("waitsOn") or []) or "?",
@@ -21787,7 +21817,11 @@ def _stops_did_undo(f, tasks_dir):
                  marked=", and marked the stop it put back his" if f.get("markedKey") else "",
                  route={"integration": "back to the Integration queue, status review",
                         "leg": "for its Leg to publish now"}.get(f.get("stage"), "status in_progress, gates_signed:"),
-                 old=f.get("oldValue") or "none recorded")
+                 old=f.get("oldValue") or "none recorded",
+                 placed="; ".join(f"[[{p['rollout']}]]: {links(p['tasks'])}" for p in placed) or "?",
+                 notes=links(p["rollout"] for p in placed) or "?",
+                 waiting=f"; [[{task}]] waits on it" if f.get("waitsOn") else "",
+                 unplaced=f"; not placed: {links(unplaced)}, left for its project's next orient" if unplaced else "")
     undo = STOPS_UNDO[act]
     read_key = act == "signed" and f.get("route") == READ_KEY_ROUTE   # p72-3: its own leaf, whatever the stage
     if isinstance(undo, dict):
@@ -21797,6 +21831,8 @@ def _stops_did_undo(f, tasks_dir):
         did = STOPS_DID_READ_KEY.format(tail=tail, **names)
     else:
         did = STOPS_DID[act].format(**names)
+    if act == "scheduled":   # p72-10: a long closure is cut, its note's name kept (it comes first)
+        did = _stops_fold(did, _run_record().CLEARED_TEXT_MAX)
     if act == "signed" and f.get("settled"):
         did = _settled_did(did, f)
     return did, undo.format(**names)
@@ -21927,15 +21963,19 @@ def _stops_entry(stamp, word, source, key, reason):
     return f"- {stamp} {word} ({source} {key})" + (f": {tail}" if tail else "")
 
 
-def _stops_has_entry(note, word, source, key, at=None):
-    """Whether the note's `## Stops pass` holds an entry `word` for (source, key), stamped at `at`'s minute when given."""
+def _stops_has_entry(note, word, source, key, at=None, since=None):
+    """Whether the note's `## Stops pass` holds an entry `word` for (source, key), stamped at `at`'s minute when given,
+    and at `since`'s minute or later when that is given (p72-10)."""
     if note is None:
         return False
     for e in _log_entries(note.section_text(STOPS_PASS_SECTION)):
         m = PASS_MARK_RE.match(e)
         if m is None or m.group("word").lower() != word or m.group("source") != source or m.group("key") != key:
             continue
-        if at is None or _parse_ts(m.group("at")) == at.replace(second=0, microsecond=0):
+        got = _parse_ts(m.group("at"))
+        if since is not None and (got is None or got < since.replace(second=0, microsecond=0)):
+            continue
+        if at is None or got == at.replace(second=0, microsecond=0):
             return True
     return False
 
@@ -22126,11 +22166,44 @@ def _stops_parked(note):
         _scalar(note.get(PARKED_BY_KEY)).startswith(STOPS_PARK)
 
 
+def _stops_links(tasks, index, keep=None):
+    """[{rollout, tasks}] (p72-10): each of `tasks` whose own note, found in `index` (_note_index's), carries a valued
+    `rollout:`, grouped by the rollout it names in first-seen order; with `keep`, only a task keep(task, note, rollout)
+    takes."""
+    out = {}
+    for t in map(str, tasks or ()):
+        entry = index.get(t.lower())
+        ro = _wikilink_slug(_scalar(entry[1].get("rollout"))) if entry is not None else None
+        if ro and (keep is None or keep(t, entry[1], ro)):
+            out.setdefault(ro.casefold(), {"rollout": ro, "tasks": []})["tasks"].append(t)
+    return list(out.values())
+
+
+def _stops_placed(d, tasks_dir):
+    """Where a schedule run put the tasks of a `scheduled` act's `began` `d` (p72-10): _stops_links over its
+    `thenTasks`, each one whose note names a live rollout, or has landed (_landed) and names a closed one
+    (_rollout_finished, in the root or Archive/): a run cut after it wrote its note can have that rollout run, close and
+    be filed before the next pass's S2 reads it. --begin takes only tasks open in no live rollout, so a link it found
+    (`wasIn`) is stale and never counts. [] when nothing of it was placed."""
+    index = _note_index(tasks_dir)
+    was = {(str(t).casefold(), p["rollout"].casefold()) for p in d.get("wasIn") or () for t in p["tasks"]}
+
+    def placed(task, note, ro):
+        if (task.casefold(), ro.casefold()) in was:
+            return False
+        entry = index.get(ro.lower())
+        return _live_rollout(tasks_dir, ro) or \
+            (entry is not None and _landed(note) and _rollout_finished(*entry, tasks_dir))
+    return _stops_links(d.get("thenTasks"), index, placed)
+
+
 def _stops_post(d, tasks_dir) -> bool:
     """Whether the act a `began` line `d` opened is done (its --finish post-condition; `stops`' `stands` is its
     negation): rerouted, each of its tasks open in no live rollout; parked, a chain's row the same (its defer ran) or
-    already parked by the pass, a left-out or taken-out task parked by the pass; answered, its rollout's Run record holds
-    an `answer-recorded` line for its task at `answerAt` (parsed instants) and the task no longer reads set aside;
+    already parked by the pass, a left-out or taken-out task parked by the pass; scheduled (p72-10), at least one of its
+    tasks placed since it began, in a live rollout or landed in one closed since (_stops_placed; its closing line names
+    any other); answered, its rollout's Run record holds an `answer-recorded` line for its task at `answerAt` (parsed
+    instants) and the task no longer reads set aside;
     overturned, the home note's `overturned` entry stamped at the began's minute, and its `his` entry for `markedKey`,
     and the state `undoes` puts back; a read-key signing (signed on route `read-key`, p72-3: the standing approval's,
     which writes no `## Stops pass` entry), an `## Approved gates` line equal to its text by _norm_gate that carries
@@ -22147,6 +22220,8 @@ def _stops_post(d, tasks_dir) -> bool:
     if of == "rerouted":
         tasks = d.get("thenTasks") or [d.get("stopTask") or home]
         return all(_stops_open_free(tasks_dir, (index.get(str(t).lower()) or (None, None))[1]) for t in tasks)
+    if of == "scheduled":
+        return bool(_stops_placed(d, tasks_dir))
     if of == "parked":
         if source in ("left-out", "take-out"):
             return _stops_parked(task) and _stops_has_entry(note, "parked", source, key, at)
@@ -22233,8 +22308,11 @@ def _stops_handed_note(d, task):
 def _stops_finish(tasks_dir, now, key, home, quiet=False):
     """The one closer (stops-record --finish, and each undo's repeat path): the newest line for (key, home) is a
     `began` whose act is done (_stops_post) -> its two-process act's note writes (rerouted, answered: the entry; parked
-    on a chain's row: the park and the entry, in one save), then its closing line, every field read from the `began`.
-    Prints the act it recorded, a tasked one's with the task the check waits on (p72-9: what stops.md's S6 schedules),
+    on a chain's row: the park and the entry, in one save; scheduled, p72-10: the entry, its reason opening `placed in
+    [[<rollout>]]: `), then its closing line, every field read from the `began` (a scheduled one's `placed` from the
+    notes, _stops_placed).
+    Prints the act it recorded, a tasked one's with the task the check waits on (p72-9: what stops.md's S6 schedules)
+    and a scheduled one's with each rollout note it was placed in,
     and `[no-change]` when the newest line is already a closing line; _StopsRefused with no line at all, or an act not
     done. Returns 0."""
     lines = _stops_ledger()
@@ -22270,14 +22348,20 @@ def _stops_finish(tasks_dir, now, key, home, quiet=False):
         hit = next(r for r in recs if r.get("kind") == "answer-recorded" and _parse_ts(r.get("ts")) == want and
                    str(r.get("task") or "").casefold() == str(newest.get("stopTask")).casefold())
         f["recordTs"] = str(hit.get("ts"))
+    reason, since = f["why"], None
+    if of == "scheduled":
+        # p72-10: an item made again under the same key (a second reroute, on his word) has its own run and entry, so
+        # only an entry written since this began is this act's
+        f["placed"], since = _stops_placed(newest, tasks_dir), _parse_ts(newest.get("ts"))
+        reason = f"placed in {', '.join('[[%s]]' % p['rollout'] for p in f['placed'])}: {reason}"
     if of in STOPS_TWO_PROCESS and not (of == "parked" and f["source"] in ("left-out", "take-out")):
         def write():
             path, note = _stops_home(tasks_dir, home)
             if of == "parked":
                 note.set("status", "parked")
                 note.set(PARKED_BY_KEY, f"{STOPS_PARK} {now.astimezone().date().isoformat()}", after=("status",))
-            if not _stops_has_entry(note, of, f["source"], key):
-                note.append_line(STOPS_PASS_SECTION, _stops_entry(_stamp(now), of, f["source"], key, f["why"]))
+            if not _stops_has_entry(note, of, f["source"], key, since=since):
+                note.append_line(STOPS_PASS_SECTION, _stops_entry(_stamp(now), of, f["source"], key, reason))
             note.save()
     if of == "handed-back" and write is not None:
         # p72-1: the entry first (state B reads it), then the row's reading as it now stands
@@ -22297,7 +22381,8 @@ def _stops_finish(tasks_dir, now, key, home, quiet=False):
     if not _stops_emit(c, now):
         raise _StopsRefused(f"[[{home}]]: the closing line could not be written: run --finish again")
     if not quiet:
-        on = f" -> [[{f['waitsOn'][0]}]]" if of == "tasked" else ""
+        to = [f["waitsOn"][0]] if of == "tasked" else [p["rollout"] for p in f.get("placed") or ()]
+        on = " -> " + ", ".join(f"[[{x}]]" for x in to) if to else ""
         print(f"{home}: {of} ({f['source']} {key}){on} recorded [written]")
     return 0
 
@@ -22424,8 +22509,8 @@ def cmd_stops_record(args) -> int:
         print(f"ERROR: stops-record: --{form} needs --why", file=sys.stderr)
         return 2
     if form == "act" and args.act not in ("his", "parked", "left", "checked", "tasked"):
-        print("ERROR: stops-record: --act takes his, parked, left, checked or tasked (the other acts have their own "
-              "writers)", file=sys.stderr)
+        print("ERROR: stops-record: --act takes his, parked, left, checked or tasked (scheduled goes with --begin, and "
+              "the other acts have their own writers)", file=sys.stderr)
         return 2
     tasked = form == "act" and args.act == "tasked"
     if tasked and not (args.needs and (args.what or "").strip()):
@@ -22443,7 +22528,8 @@ def cmd_stops_record(args) -> int:
         print("ERROR: stops-record: --saw goes with --act checked", file=sys.stderr)
         return 2
     if form == "begin" and args.act not in STOPS_TWO_PROCESS:
-        print("ERROR: stops-record: --begin --act takes rerouted, parked, answered or handed-back", file=sys.stderr)
+        print("ERROR: stops-record: --begin --act takes rerouted, parked, answered, handed-back or scheduled",
+              file=sys.stderr)
         return 2
     if form == "begin" and args.act == "rerouted" and not (args.place or "").strip():
         print("ERROR: stops-record: --begin --act rerouted needs --place (the place its work needs: the ledger's "
@@ -22617,12 +22703,15 @@ def _overturned_his(last):
 
 
 def _stops_begin(args, tasks_dir, now, gh):
-    """stops-record --begin --act rerouted|parked|answered: the `began` of an act whose writer is an older engine's
-    (defer, record-answer and hand-back), its checks first; prints {rollout, tasks, fingerprint, question, now}.
+    """stops-record --begin --act rerouted|parked|answered|handed-back: the `began` of an act whose writer is an older
+    engine's (defer, record-answer and hand-back), its checks first; prints {rollout, tasks, fingerprint, question, now}.
+    `scheduled` (p72-10) is no act on a listed stop: _stops_begin_scheduled takes it.
     `rerouted` is refused when the stop's `rerouted` is set (its home's `## Stops pass` already holds a `rerouted`
     entry, unfinished-rollout.py's rerouted_at), unless its `last` is his overturn of a `his` mark (_overturned_his):
     p72-4, one reroute per task, more only on his word."""
     act, key, home = args.act, args.key, args.home
+    if act == "scheduled":
+        return _stops_begin_scheduled(args, tasks_dir, now, gh)
     R = _StopsRead(tasks_dir, now, gh)
     stop = R.find(key, home)
     info = {}
@@ -22686,20 +22775,62 @@ def _stops_begin(args, tasks_dir, now, gh):
     _stops_refuse(R, stop, act, "begin", key, home)
     precheck(R, [stop])
     f = {**_stops_base(stop, act, args.why), **extra(R, stop)}
-    did, undo = _stops_did_undo(f, tasks_dir)
-    b = _stops_began({**f, "did": did, "undo": undo})
+    return _stops_open(f, tasks_dir, now, info)
+
+
+def _stops_open(f, tasks_dir, now, info):
+    """Write the `began` of a two-process act's closing fields `f` (checked first) and print what its writer takes:
+    {rollout, tasks, fingerprint, question, now}, one JSON line. Returns 0."""
+    b = _stops_began(f)
     try:
         _run_record().check(None, "cleared", None, b, ts=now.isoformat())
     except Exception as e:  # noqa: BLE001
         raise _StopsRefused(f"Cleared for you refuses the line ({e})")
     if not _stops_emit(b, now):
         raise _StopsRefused("Cleared for you could not be written")
-    ro = stop.get("rollout")
+    ro = f.get("stopRollout")
     print(json.dumps({"rollout": os.path.abspath(str(tasks_dir / f"{ro}.md")) if ro else None,
-                      "tasks": ",".join(f.get("thenTasks") or [stop.get("task") or home]),
+                      "tasks": ",".join(f.get("thenTasks") or [f.get("stopTask") or f["home"]]),
                       "fingerprint": info.get("fingerprint"), "question": info.get("question"),
                       "now": now.isoformat()}, ensure_ascii=False))
     return 0
+
+
+def _stops_begin_scheduled(args, tasks_dir, now, gh):
+    """stops-record --begin --act scheduled (p72-10, stops.md S6): the `began` of one schedule run's item, an `owed[]`
+    row or an `unbuilt[]` wait, neither a listed stop, so _stops_refuse never reads it. `[no-change]` when the item is
+    gone and its newest closing line is `scheduled`. Refused, nothing written: an item no list holds; one already
+    `tried` (one run per item); a wait no pass named (a dependency he or a schedule run declared), or whose `why` is not
+    `open`; an item whose project reads `no project`. Its `thenTasks`, printed as `tasks`, are what the run takes, and
+    its `wasIn` holds each stale `rollout:` link already on one, which _stops_placed never counts as the run's."""
+    key, home = args.key, args.home
+    R = _StopsRead(tasks_dir, now, gh, owed=True)
+    item = R.unplaced(key, home)
+    if item is None:
+        _n, closing = R.last(key, home)
+        if closing is not None and closing.get("act") == "scheduled":
+            print(f"{home}: scheduled ({key}) [no-change]")
+            return 0
+        raise _StopsRefused(f"no owed task or unbuilt wait carries key {key} on [[{home}]]")
+    wait = "on" in item
+    if item["tried"]:
+        raise _StopsRefused(f"[[{home}]]: its one schedule run was begun at {item['tried']}: it waits for its project's "
+                            "next orient")
+    if wait and item["named"] is None:
+        raise _StopsRefused(f"[[{item['row']}]] waits on [[{item['on']}]], but no Stops pass named that wait: it is not "
+                            "the pass's to schedule")
+    if wait and item["why"] != "open":
+        raise _StopsRefused(f"[[{item['on']}]] reads {item['why']}, not open: the wait is only reported")
+    if item["project"] == "no project":
+        raise _StopsRefused(f"[[{home}]]: its item reads no project, and schedule touches no task outside its target "
+                            "project")
+    stop = {"source": R.U.WAIT_SOURCE if wait else item["source"], "key": key, "home": item["home"], "task": item["home"],
+            "rollout": item["rollout"], "project": item["project"]}
+    tasks = [item["on"]] if wait else item["tasks"]
+    was = _stops_links(tasks, R.walk.index)
+    f = {**_stops_base(stop, "scheduled", args.why), "thenTasks": tasks, **({"wasIn": was} if was else {}),
+         **({"waitsOn": [item["on"]]} if wait else {}), **({"ran": _stops_fold(args.ran, 80)} if args.ran else {})}
+    return _stops_open(f, tasks_dir, now, {})
 
 
 def _stops_manual_handover(R, stop):
@@ -30784,18 +30915,19 @@ def _parser():
     fc.set_defaults(func=cmd_felt_check)
 
     sr = sub.add_parser("stops-record", help="p71-4 (ADR 0090 § p71-4): the Stops pass's record of one act on one stop "
-                                             "(--act his|parked|left|checked|tasked, --begin, --finish) or his undo "
+                                             "(--act his|parked|left|checked|tasked, --begin, --finish), or of one S6 "
+                                             "schedule run's item (--begin --act scheduled, p72-10), or his undo "
                                              "(--overturn); guard-exempt")
     sr.add_argument("--act", choices=("rerouted", "waits", "set-aside", "signed", "answered", "parked", "handed-back",
-                                      "checked", "tasked", "his", "left"),
-                    default=None, help="the act: his, parked, left, checked (p72-1) or tasked (p72-9) alone; rerouted, parked, answered "
-                                       "or handed-back (p72-1) with --begin")
+                                      "checked", "tasked", "scheduled", "his", "left"),
+                    default=None, help="the act: his, parked, left, checked (p72-1) or tasked (p72-9) alone; rerouted, parked, answered, "
+                                       "handed-back (p72-1) or scheduled (p72-10) with --begin")
     sr.add_argument("--begin", action="store_true", help="the began line of an act an older engine's writer does")
     sr.add_argument("--finish", action="store_true", help="close (key, home)'s began once its act is done")
     sr.add_argument("--overturn", choices=("his", "parked", "checked"), default=None,
                     help="his undo of a pass's mark, park or Felt check pass (p72-1)")
-    sr.add_argument("--key", required=True, help="the stop's key (unfinished-rollout.py stops)")
-    sr.add_argument("--home", required=True, help="the stop's home note (unfinished-rollout.py stops)")
+    sr.add_argument("--key", required=True, help="the stop's key, or an owed or unbuilt item's (unfinished-rollout.py stops)")
+    sr.add_argument("--home", required=True, help="its home note (unfinished-rollout.py stops)")
     sr.add_argument("--why", default=None, help="the reason, typed once (his words with --overturn)")
     left = sr.add_mutually_exclusive_group()
     left.add_argument("--held", action="store_true", help="--act left: the stop reads held (its reading is the reason)")
