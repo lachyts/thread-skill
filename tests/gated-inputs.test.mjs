@@ -2309,6 +2309,11 @@ test('p72-14 staging_systems: a sentence that stages work in a system names it; 
     ['Do not only stage it in Webflow: publish it.', W, 'not only'],
     ['Stage the item in `Webflow`.', W, 'the system in backticks'],
     ['> - Stage the FAQ in Webflow.', W, 'a quoted list item'],
+    ['Stage copy via Webflow.', W, 'another preposition'],
+    ['Stage meta edits on the live Webflow site.', W, 'a word before the system'],
+    ['Stage corrected copy on https://www.animately.co/faq.', W, "a page's URL"],
+    ['Leave it staged in Webflow', W, 'leave it staged'],
+    ['Get them staged in Webflow.', W, 'get them staged'],
     // the system elsewhere in the sentence
     ['Row 1 stages its Webflow copy change only (no publish).', W, 'its Webflow copy'],
     ['It stages Webflow copy.', W, "the system's own word as the object"],
@@ -2319,6 +2324,10 @@ test('p72-14 staging_systems: a sentence that stages work in a system names it; 
     ['Take the Webflow page through Propose, Verify, Stage, Review.', W, 'the listed loop'],
     [LOOP, W, 'the loop with arrows'],
     ['Take animately.co/api through Propose → Verify → Stage → Review on its own branch.', W, 'the loop, a local word in its clause'],
+    ['Take the page on animately.co through Propose > Verify > Stage.', W, 'a loop that ends at Stage'],
+    ['Take the page on animately.co through Propose, Verify, Stage (no publish).', W, 'a loop that ends at Stage, then a bracket'],
+    ['Take the Webflow page through Propose, Verify, then Stage but never publish.', W, 'a loop that ends at then Stage'],
+    ['Update the FAQ in Webflow, leaving the copy staged.', W, 'the system before leaving … staged'],
     // the known limit: these claim, with a WARN (part 14)
     ['Read whether the other chain stages its change in Webflow', W, "limit: someone else's staging"],
     ['Read the Webflow page, stage the note, then commit it.', W, 'limit: another clause stages something else'],
@@ -2337,6 +2346,8 @@ test('p72-14 staging_systems: a sentence that stages work in a system names it; 
     // a state, and a negated act
     ['Read the two CMS items staged in Webflow and list them.', [], 'items staged'],
     ['Check what Webflow has staged.', [], 'has staged'],
+    ['Get the two CMS items staged in Webflow and list them.', [], 'get, to read'],
+    ['Leave what is staged in Webflow alone.', [], 'leave what is staged'],
     ['Do not stage anything in Webflow.', [], 'do not stage'],
     ['Never stage the change in Webflow: read it.', [], 'never stage'],
     ["Don't stage the item in Webflow.", [], "don't stage"],
@@ -2346,6 +2357,8 @@ test('p72-14 staging_systems: a sentence that stages work in a system names it; 
     ['Read the Webflow page and stage the diff in the repo.', [], 'staged in the repo'],
     ['Stage the diff in the repo, then read the Webflow page.', [], 'staged in the repo first'],
     ['Read the page on animately.co, then stage the note with git add.', [], 'git add'],
+    ['Read the Webflow page, verify, stage the diff in the repo.', [], 'verify, then a verb: no loop step'],
+    ['Leave the diff staged, then read the Webflow page.', [], 'a local word inside leave … staged'],
     // where it reads
     ['- Stage the FAQ copy\n- Read the Webflow page', [], 'two list items'],
     ['Run `stage it in Webflow` from the palette.', [], 'an act in inline code'],

@@ -142,7 +142,8 @@ It never claims its launch profile's other Working roots (a workspace launcher's
 only its prose names, save in a staging sentence part 14 reads, or one off EXT_SYSTEMS's map, included): those are
 outside schedule's sight. So a brief that writes such a system with no staging word (`Set each destination in Webflow`),
 that names its act and the system in different sentences or list items, or in one of the other forms part 14 says it
-misses, claims nothing and gets no WARN: `--surface <slug>=ext:<name>` claims it.
+misses, claims nothing and gets no WARN: `--surface <slug>=ext:<name>` claims it. For a member that derived nothing else
+that added token replaces the project-place and own-note claim of steps 4 and 5, so pass those tokens beside it.
 
 Launch-command paths. In `## Launch`, outside a **Read...** or **MCP** item, each line of a fenced block (a `\\`
 line end continues it) and each backticked span that is not a path span is read as shell: quotes stripped, `#`

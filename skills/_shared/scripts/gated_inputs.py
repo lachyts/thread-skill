@@ -742,29 +742,46 @@ a reading needs it (part 1), with no git and no bytecode.
    system ships everything staged there, so a chain that only stages in it takes turns with one that publishes it. It
    only claims: it signs and refuses nothing. One sentence must hold both a staging act and one of the system's words
    (part 9's, whole, any case).
-   - An act is `stage`, `stages` or `staging`; `to`, `must`, `should`, `shall` or `will be staged`; or the `Stage` step
-     straight after `Verify` in a listed loop (`Propose → Verify → Stage → Review`, commas too).
-   - The near form: the act, 0 to 6 words with no `,` `;` `:` bracket or dash, then `in`, `on`, `into` or `to`, an
-     optional `the`, then the system. Any object counts (`Stage FAQ and meta edits in Webflow`).
+   - An act is `stage`, `stages` or `staging`; `to`, `must`, `should`, `shall` or `will be staged`; `leave` or `keep`
+     (with -s or -ing too), 1 to 6 words, none of them nothing, no, is or are, then `staged` (`leave the copy staged`);
+     `get` or `have`, `it` or `them`, then `staged`; or the `Stage` step straight after `Verify` in a listed loop, the
+     loop's last step included. After an arrow (`→`, `->` or `>`: `Propose → Verify → Stage.`) it is the step whatever
+     follows it. After a comma, `and` or `then` it is the step only before punctuation, the sentence's end, `and`,
+     `then` or `but` (`Propose, Verify, Stage (no publish)`): in `verify, stage the note` it is a bare act.
+   - The near form: the act, 0 to 6 words with no `,` `;` `:` bracket or dash, then `in`, `on`, `into`, `to`, `via`,
+     `through`, `with` or `using`, an optional `the`, up to 2 words more, then the system, in a page's URL too (`Stage
+     meta edits on the live Webflow site`, `… on https://www.animately.co/faq`). Any object counts.
    - The far form: the system anywhere else in the sentence, before the act or after it. A bare act then needs an
      object word straight after it (it, the, its, a number, the system's own word, …; _STAGE_OBJECT_RE), and its own
-     clause names no checkout word (git, commit, index, repo, repository, diff, branch, worktree); `be staged` needs
-     only the second, the loop's step neither.
-   - Never an act: `staged` as a state (`the items staged in Webflow`); a negated act (`never stage`, `without
+     clause names no checkout word (git, commit, index, repo, repository, diff, branch, worktree); an act that ends in
+     `staged` needs only the second, the loop's step neither.
+   - Never an act: any other `staged`, a state (`the items staged in Webflow`); a negated act (`never stage`, `without
      staging`) or one whose object is nothing, no, none or neither; the noun, which is the word after a determiner
      (`the Stage`; `stages` only after the, next, first or last), `staging` after on, to, from, in, at or via, and a
      numbered label (`Stage 2:`, `Stage two of`); and an act in inline code. A system in inline code still counts.
    - Where it reads: a fenced block only under `## Resume prompt`, since that fence holds the brief itself; nothing
      under `## Approved plan`, `## Plan-blocked feedback` or `## Review-blocked feedback`. A paragraph's lines are
-     joined, and a blank line, list item, heading, table row or fence ends it.
+     joined, and a blank line, list item, heading, table row or fence ends it. A `.`, `!`, `?` or `;` before a space
+     ends a sentence.
    - `at` is the first such act and its system, with their context, for the WARN.
    It is a word reading with two limits. It claims a sentence that describes someone else's staging (`whether the other
-   chain stages its change in Webflow`), one that names the system and stages something else in another clause, and a
-   label with a verb (`Stage 1 reads the Webflow list`): the WARN shows each, and a declared `surfaces:` replaces it.
-   It misses, with no WARN, a general edit verb with no staging word (`Set each destination in Webflow`), an act and
-   its system in different sentences or list items, an act whose object is off the short list with a comma, a bracket,
-   a dash or more than 6 words before the system (`Stage title, meta and FAQ edits in Webflow`), and a far form whose
-   own clause names a checkout word: `--surface <slug>=ext:webflow` or a declaration claims those.
+   chain stages its change in Webflow`, `Leave the items staged in Webflow alone`), one that names the system and stages
+   something else (`Read the Webflow page, stage the note`), and a label with a verb (`Stage 1 reads the Webflow list`):
+   the WARN shows each, and a declared `surfaces:` replaces it.
+   It misses, with no WARN:
+   - an edit in other words (`Set each destination in Webflow`);
+   - `staged` as a result, past the forms above (`Done when the FAQ item is staged in Webflow`, `Update two CMS items in
+     Webflow (staged only, no publish)`, `Get the copy staged in Webflow`), and `stage-only`;
+   - an act and its system in different sentences or list items;
+   - an act whose object is off the short list, outside the near form: the system first (`In Webflow, stage copy
+     edits`), none of its prepositions (`Stage corrected Webflow copy`, `Stage copy for the Webflow FAQ`), a comma,
+     colon, bracket or dash on the way (`Stage title, meta and FAQ edits in Webflow`), or more words than it allows;
+   - a far form whose own clause names a checkout word;
+   - a loop whose `Stage` does not follow `Verify` (`Propose → Stage → Review`);
+   - an act in bold, or one the negation, noun or place reading takes wrongly (`Do not forget to stage it in Webflow`,
+     `Work on staging it in Webflow`).
+   `--surface <slug>=ext:webflow` or a declaration claims those. The added token replaces the project-place and own-note
+   claim of a member that derived nothing else, so pass that claim's tokens beside it (schedule § S2).
 
 Importable (reconcile-rollout.py loads it with importlib, beside rollout-settings.py): sweep, hits, body_of, SPEND,
 OLD_SPEND, CREDENTIAL, IRREVERSIBLE, OLD_CREDENTIAL, OLD_IRREVERSIBLE, IRREVERSIBLE_WORDS, CREDENTIAL_THINGS,
@@ -968,17 +985,24 @@ def live_publish_systems(text):
     return {name: found[name] for name, _words in EXT_SYSTEMS if name in found}
 
 
-# A staging act (part 14): stage, stages or staging; `to|must|should|shall|will be staged`; or `Stage` straight after
-# `Verify` in a listed loop (`step`). `staged` alone is a state, never an act.
+# A staging act (part 14): stage, stages or staging; `to|must|should|shall|will be staged`; `leave|keep … staged` and
+# `get|have it|them staged`; or `Stage` straight after `Verify` in a listed loop (`step`): after an arrow whatever
+# follows it, else only with no object after it (`verify, stage the note` holds a bare act). Any other `staged` is a
+# state.
 _STAGE_RE = re.compile(_NB + r"(?:(?P<act>stages?|staging)|(?:to|must|should|shall|will)\s+be\s+staged"
-                       r"|verify\s*(?:,|→|->)\s*(?P<step>stage)(?=\s*(?:,|→|->|\))))" + _NE, re.I)
+                       r"|(?:(?:leav(?:e|es|ing)|keep(?:s|ing)?)(?:\s+(?!(?:nothing|no|is|are)\s)[^\s,;:()—–]+){1,6}?"
+                       r"|(?:get|have)\s+(?:it|them))\s+staged"
+                       r"|verify\s*(?P<step>(?:→|-?>)\s*stage|(?:,|,?\s*(?:and|then)\s)\s*stage"
+                       r"(?=\s*(?:[^\w\s]|$|(?:and|then|but)\s))))" + _NE, re.I)
 _COUNT = r"(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
 # The object word straight after an act that the far form asks for
 _STAGE_OBJECT_RE = re.compile(r"\s+(?:it|them|this|these|those|that|the|an?|its|their|his|each|every|all|both|only|new|"
                               + _COUNT + "|" + "|".join(re.escape(w) for _n, ws in EXT_SYSTEMS for w in ws) + r")"
                               + _NE, re.I)
-# The near form, from the act's end to the system's start: 0 to 6 words of one clause, then in, on, into or to
-_STAGE_NEAR_RE = re.compile(r"(?:\s+[^\s,;:()—–]+){0,6}?\s+(?:in|on|into|to)\s+(?:the\s+)?[^\w\s]{0,4}", re.I)
+# The near form, from the act's end to the system's start: 0 to 6 words of one clause, a preposition, an optional `the`,
+# up to two words more, and the opening of a page URL
+_STAGE_NEAR_RE = re.compile(r"(?:\s+[^\s,;:()—–]+){0,6}?\s+(?:in|on|into|to|via|through|with|using)\s+(?:the\s+)?"
+                            r"(?:[^\s,;:()—–]+\s+){0,2}[^\w\s]{0,4}(?:https?://)?(?:www\.)?", re.I)
 # After the act: an object that says nothing is staged, or a numbered label's number (`Stage 2:`, `Stage two of`)
 _STAGE_NO_RE = re.compile(r"\s+(?:(?:nothing|no|none|neither)" + _NE + "|" + _COUNT
                           + r"(?:\s+of" + _NE + r"|\s*(?:[:.,;)—–]|$)))", re.I)
@@ -1042,7 +1066,7 @@ def staging_systems(text):
                 if act and (_stage_noun(act, before) or _STAGE_NO_RE.match(said, b)):
                     continue
                 named = not act or _STAGE_OBJECT_RE.match(said, b)
-                far = m.group("step") or (named and not _LOCAL_RE.match(said, b))
+                far = m.group("step") or (named and not _LOCAL_RE.match(said, a))
                 for name, regex in _EXT_SYSTEM_RES:
                     if name in found:
                         continue

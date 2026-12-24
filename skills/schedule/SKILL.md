@@ -1571,11 +1571,16 @@ records; S3 and S4 read them. Pass a path the
 agent reads in a member's body (outside `## Launch`) as `--surface <slug>=<path>` only for a member with no
 declared `surfaces:`: a declaration is the member's whole claim. Pass `--surface <slug>=ext:webflow` for a member with
 no declared `surfaces:` whose body writes Webflow in words the plan did not claim (no WARN names `ext:webflow` for it,
-as with `Set each destination in Webflow`), and never for one that only reads it. Pass the narrowest file or folder the
-body names, never a checkout's toplevel, which claims the whole checkout. For a vault write read in a member's body,
-pass the narrowest vault path it names, never the vault root, `vault` or a path under `Work/Tasks`: an added vault-root
-path narrows to the member's project place with a WARN, an added `Work/Tasks` path is dropped with a WARN, and only
-the literal token `vault` claims the whole vault. An added path obeys ADR 0074 d3 as a declared or derived one
+as with `Set each destination in Webflow` or `Done when the FAQ item is staged in Webflow`), and never for one that
+only reads it. Beside it, pass each token the earlier plan run listed in that member's `surfaces`, as printed, each as
+its own `--surface <slug>=<token>`: an added token replaces the project-place and own-note claim of a member that
+derived nothing else, so `ext:webflow` alone would drop that claim. The literal token `vault:Work/Tasks/<slug>.md` is
+kept. The WARN that came with that claim (`names no file in …`, `no surface declared or derived`) is not printed again,
+so carry the earlier run's. Pass the narrowest file or folder the body names, never a checkout's toplevel, which claims
+the whole checkout. For a vault write read in a member's body, pass the narrowest vault path it names, never the vault
+root, `vault` or a path under `Work/Tasks`: an added vault-root path narrows to the member's project place with a WARN,
+an added `Work/Tasks` path is dropped with a WARN, and only the literal token `vault` claims the whole vault. An added
+path obeys ADR 0074 d3 as a declared or derived one
 does: one in a checkout other than its member's launch folder's refuses that member, or leaves it out when it names
 another checkout too. Exit 3 (an unknown, null or
 missing launch folder, a missing launch-folders file an alias needs, a dependency cycle, a malformed declared token,
