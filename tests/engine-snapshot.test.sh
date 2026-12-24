@@ -16,9 +16,10 @@
 #          and at a serial chain's first Leg or first after any close, never mid-Leg (a take-over) nor with no git
 #          Primary; an Engine catch-up's open line (paused_for: catch-up, a serial take with no Leg open) moves, its
 #          made or closed one never
-#   M2     the held move (p72-13): move-held on a chain held behind another, one all done whose Complete never ran, and the
-#          two live shapes writes both stamps and one ## Notes line; a live Leg, a restart a session holds, a pause or a
-#          free chain is refused, nothing cut or written; forward only, read under the Leg lock; `stops`' engines[]
+#   M2     the held move (p72-13): move-held on a chain held behind another and on one all done whose Complete never ran
+#          writes both stamps and one ## Notes line; a live Leg, an archived note and a repeat are refused, nothing cut or
+#          written; the rest of the rule is one table over held_move; forward only, read under the Leg lock; `stops`'
+#          engines[]
 #   G1-G3b the guards: every wrong-root CLI refuses with `engine-snapshot:` and writes nothing (a task-keyed
 #          reconcile-rollout verb with --rollout left off, and reconcile's stdin rows, included); the exemptions
 #          (`join` and prove among them, ADR 0078 d6 and d1);
@@ -657,10 +658,6 @@ ok "$(j "$DUE")" 8 "M2: … and due counts them, so a day with no stop still sta
 before=$(snaps)
 mrefused() { ok "$rc|$out|$(msame "$1")" "5||same" "M2: $3 → exit 5, the note byte-equal"; has "$err" "$2" "M2: … saying why"; }
 mv2 lv; mrefused lv "a Leg is live (open Leg 1)" "a chain with a live Leg"
-mv2 lp; mrefused lp "a Leg is live (restart Leg 2 (pending))" "a pending restart"
-mv2 lt; mrefused lt "a Leg is live (restart Leg 2 (started))" "a started restart"
-mv2 lw; mrefused lw "a Leg is live (closing Leg 1 (session s1))" "an all-done chain whose last Leg is still closing"
-mv2 pa; mrefused pa "its chain reads paused" "a paused chain"
 cp "$MV/hr.md" "$MV/Archive/Rollouts/m2ar.md"
 es "$P" move-held --rollout "$MV/Archive/Rollouts/m2ar.md" --tasks-dir "$MV"
 ok "$rc|$out|$(cmp -s "$MV/Archive/Rollouts/m2ar.md" "$MV/hr.md" && echo same)" "2||same" "M2: an archived note → exit 2, nothing written"
@@ -679,6 +676,12 @@ LEGS="$(lb 21)$LOST$RL listed" mc xr "xr1~open~ext:x9"
 LEGS="$(lb 21)$LOST$RL listed" mc xi "xi1~open~ext:x10~scheduled: 2099-01-01"
 LEGS="$(lb 21)$LOST$RL listed" mc xe "xe1~dropped~ext:x11"
 LEGS="$(lb 21)$LOST$RL manual (no thread tool)" mc xm "xm1~open~ext:x12"
+LEGS="$(lb 21)$LOST" mc xl "xl1~in_progress~ext:x14~owner: leg-1"                         # stalled: a lost Leg's claim
+FM="incomplete: true" mc xn "xn1~open~ext:x15"
+LEGS="$(lb 21)$(lc "$HOFF")"$'\n- 2026-10-21T09:05+00:00 Leg 1 hand-over: started s2' mc xv "xv1~open~ext:x16"
+# stopped, and stalled, each listed again by repair and held by hh: the listed restart supersedes what the chain read
+LEGS="$(lb 21)$(lc 'stopped: out of time')$RL listed" mc xq "xq1~open~ext:m2a"
+LEGS="$(lb 21)$LOST$RL listed" mc xk "xk1~in_progress~ext:m2b~owner: leg-1"
 mc xb "xb1~open~ext:x13"; echo 'no frontmatter' > "$MV/xg.md"   # xb's hold will not read (below), nor xg's note
 python3 - "$P" "$MV" > "$T/m2.table" 2> "$T/err" <<'PY'
 import importlib.util, sys
@@ -704,16 +707,21 @@ for slug, want, why in (
         ("xi", False, "its chain is idle"), ("xe", False, "every row has left the chain"),
         ("xm", True, NOLEG + "its chain reads restarting"), ("xb", None, "its hold cannot be read"),
         ("xg", None, "its note cannot be read"),
+        ("lp", False, "a Leg is live (restart Leg 2 (pending))"), ("lt", False, "a Leg is live (restart Leg 2 (started))"),
+        ("lw", False, "a Leg is live (closing Leg 1 (session s1))"), ("xv", False, "a Leg is live (handover started s2)"),
+        ("xl", False, "its chain reads stalled"), ("xn", False, "its chain reads incomplete"),
+        ("xq", True, "held by [[hh]]"), ("xk", True, "held by [[hh]]"), ("hs", True, "held by [[hh]]"),
+        ("de", True, "every task is done"), ("df", True, "every task is done"),
         ("ks", True, NOLEG + "its chain reads stuck"), ("kn", True, NOLEG + "no start: unattended"),
-        ("bd", True, "held by [[hq]]")):
+        ("bd", True, "held by [[hq]]")):   # bd: on an engine with every probe, so never listed, yet it may move by name
     got = U.held_move(rr, tasks, tasks / (slug + ".md"), now)
     print("ok" if got[0] is want and got[1].startswith(why) else "%s: %r, not %r" % (slug, got, (want, why)))
 warns = []
 rows = [r["rollout"] for r in U.engine_rows(rr, tasks, now, warns) if r["rollout"].startswith("x")]
 print(rows, [w.split(": ")[1] for w in warns])
 PY
-ok "$(sort "$T/m2.table" | uniq -c | tr -s ' ' | tr '\n' '|')" " 1 ['xm'] ['xb']| 18 ok|" \
-  "M2: held_move: the refusals, a listed restart that is free, idle or empty, the two live shapes and two unreadable ones; engine_rows lists the movable one and WARNs once of one it cannot read"
+ok "$(sort "$T/m2.table" | uniq -c | tr -s ' ' | tr '\n' '|')" " 1 ['xk', 'xm', 'xq'] ['xb']| 29 ok|" \
+  "M2: held_move: the refusals, a listed restart that is free, idle, empty or held (its last Leg stopped or its chain stalled), all-done chains, the two live shapes and two unreadable ones; engine_rows lists the movable ones and WARNs once of one it cannot read"
 rm -f "$MV"/x*.md
 
 # the moves
@@ -723,23 +731,17 @@ moved() {  # moved <chain> <why> <label>
   ok "$rc|$(j '[d["rollout"], d["snapshot"], d["sha"], d["from"], d["changed"], d["why"]]')" \
     "0|[\"$1\", \"$NEW\", \"$MN\", \"$MO\", true, \"$2\"]" "M2: $3 → moved to origin's tip"
   ok "$(mdiff "$1")" "$MOVED" "M2: … the two stamps and one line under ## Notes, nothing else"; }
-ALLD="every task is done and its Complete never ran"
 moved hr "held by [[hh]]" "a chain held behind another"
 ok "$(wheld hr)" null "M2: … it reads by the current rules: free, since hh's row was never begun"
 py "$NEW" "$URF" check --shape serial --resume hr --surface ext:m2a --tasks-dir "$MV"
 ok "$rc|$out" "0|none" "M2: … and its begin's own check, from the new root, agrees"
-moved hs "held by [[hh]]" "a held chain whose restart is listed (it reads restarting)"
-moved dd "$ALLD" "an all-done chain whose Complete never ran"
-moved de "$ALLD" "… one whose restart is listed"
-moved df "$ALLD" "… one awaiting its successor by hand"
-moved ks "no Leg of it begins by itself: its chain reads stuck" "a chain stuck on an outside task"
+moved dd "every task is done and its Complete never ran" "an all-done chain whose Complete never ran"
 stops
-ok "$(j 'sorted(x["rollout"] for x in d["engines"])')|$(j "$DUE")" '["kn", "lk"]|2' "M2: a moved chain leaves the list, and due"
+ok "$(j 'sorted(x["rollout"] for x in d["engines"])')|$(j "$DUE")" '["de", "df", "hs", "kn", "ks", "lk"]|6' "M2: a moved chain leaves the list, and due"
 # a repeat: the rule is read before any cut, so a chain its move freed is no longer held
 push notes/m2.txt m2; before=$(snaps)
 mv2 hr; mrefused hr "free to run: its next Leg begins by itself" "a repeat on a chain its move freed"
 ok "$(snaps)" "$before" "M2: … nothing cut"
-adh "$NEW" lv; mrefused lv "a Leg is live (open Leg 1)" "adopt --held run straight from the snapshot, on a live Leg"
 adh "$NEW" dd; ok "$rc|$(j '[d["from"], d["changed"]]')|$(msame dd)" "0|[null, false]|same" \
   "M2: a repeat on an all-done chain at that sha → changed false, still one line"
 adh "$B" dd; mrefused dd "is not past the rollout's ${MN:0:12}" "from a snapshot behind the chain's (forward only)"
@@ -776,9 +778,6 @@ sys.exit(m.main(["adopt", "--held", "--rollout", note]))
 PY
 rc=$?; ok "$rc|$(fmv "$MV/lk.md" engine_sha)" "5|$MO" "M2: a Leg that began while the move waited on the lock → exit 5, no stamp written"
 has "$(cat "$T/err")" "a Leg is live (open Leg 1)" "M2: … the rule is read under the lock"
-# the list's bound: bd's engine has every probe, so only its name moves it
-mv2 bd; ok "$rc|$(j '[d["from"], d["changed"], d["why"]]')" "0|[\"$V5\", true, \"held by [[hq]]\"]" \
-  "M2: a held chain on an older engine with every probe, never listed, still moves by name"
 
 # ════ G1: every wrong-root CLI refuses ══════════════════════════════════════════════════════════════════════════
 echo "== G1"
