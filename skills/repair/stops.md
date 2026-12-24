@@ -30,9 +30,9 @@ the rest read the clock.
   named), a gate a rollback cannot undo (a `cannot_undo` class), a gate that Upkeep's fence or `live_publish_systems`
   refuses, unless every change the publish names is settled on his record (p72-2), or a stop on a paused rollout (it
   reads held; a routed Felt check is never held). It never writes a `## Launch`. (A browser check's task, which route
-  `felt` files, carries its own: p72-9.) It never edits a note by hand, sends a notification, raises a Call, starts a schedule run but S6's (schedule's
-  **Under the Stops pass.**), asks a question or runs an undo: an undo is his, run by repair on his word (repair § 3, *Overturning a Cleared-for-you
-  line*).
+  `felt` files, carries its own: p72-9.) It never edits a note by hand, sends a notification, raises a Call, starts a
+  schedule run but S6's (schedule's **Under the Stops pass.**), asks a question or runs an undo: an undo is his, run by
+  repair on his word (repair § 3, *Overturning a Cleared-for-you line*).
 - **Reads for route `felt`.** Besides the nine commands, the pass may run read-only `gh` and `git` reads (`gh pr
   view`, `gh pr checks`, `gh run view`, `git log`, `git show`) to make a Felt check an agent can make; none of them
   writes. No browser session, no key and no page load: a check that needs a browser session, or a key already on this
@@ -322,17 +322,17 @@ that stop: it was already done.
 
 ## S6. Schedule what waits for schedule
 
-(p72-4, ADR 0090 § p72-4.) Rule 1 leaves its tasks `status: open` in no rollout (`owed[]`), and rule 2, or route `felt`'s
-`tasked` (p72-9), can name a wait whose task nothing builds (`unbuilt[]`): S6 hands them to schedule's ask-nothing mode, its **Under the Stops
-pass.** When S2 to S5 wrote, run `stops` again first.
+(p72-4, ADR 0090 § p72-4.) Rule 1 leaves its tasks `status: open` in no rollout (`owed[]`), and rule 2, or route
+`felt`'s `tasked` (p72-9), can name a wait whose task nothing builds (`unbuilt[]`): S6 hands them to schedule's
+ask-nothing mode, its **Under the Stops pass.** When S2 to S5 wrote, run `stops` again first.
 
 - **What it takes.** S6 takes only what this pass wrote: each `owed[]` row whose `key` and `home` are a `rerouted`
   this pass closed (its `stops-record --finish` printed `[written]`, S2's of a cut `rerouted` included), and each
   `unbuilt[]` wait whose `row` and `on` are a rule-2 `leg.py wait-on` this pass ran that wrote (its `noChange` false):
   its `--task`, and its `--waits-on` or the `filed` slug it printed; and each `unbuilt[]` wait whose `row` and `on` are a
-  `tasked` this pass wrote, or one S2 finished (p72-9): its `--home`, and the task it printed. An older item is never retried: it stays listed
-  for its project's next orient, as before p72-4, so each item costs at most one schedule run. A pass that wrote
-  nothing has nothing here.
+  `tasked` this pass wrote, or one S2 finished (p72-9): its `--home`, and the task it printed after `->`. An older item
+  is never retried: it stays listed for its project's next orient, as before p72-4, so each item costs at most one
+  schedule run. A pass that wrote nothing has nothing here.
 - **What it skips.** S6 takes only a wait whose `why` reads `open` (repair § 7's own rule for this wait, **A wait**:
   a wait on a parked, running, reviewed or blocked task is only reported), printing each other as `not scheduled:
   wait [[<on>]] for [[<row>]]: <why>`. An item whose `project` reads `no project` gets no run (schedule touches no

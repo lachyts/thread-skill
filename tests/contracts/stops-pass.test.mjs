@@ -401,7 +401,7 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s8', 'rules 2 and 3 swapped', exchange('stops', '2. **It waits on other work.**', '3. **A ruling of his already answers it.**')],
     ['s8', "rule 5's felt-check labels", swap('stops', '`Leave it open`, `Passed`, `Failed` (p72-1);', '`Leave it open`, `Passed` (p72-1);')],
     ['s9', 'the model reason', swap('stops', 'scheduled scan that stays on Opus', 'scheduled scan')],
-    ['s9', 'the old never-sentence put back', swap('stops', "starts a schedule run but S6's (schedule's\n  **Under the Stops pass.**), asks", 'starts a schedule run, asks')],
+    ['s9', 'the old never-sentence put back', swap('stops', "starts a\n  schedule run but S6's (schedule's **Under the Stops pass.**), asks", 'starts a\n  schedule run, asks')],
     ['s9', 'a Felt check by any route', swap('stops', 'a credential gate only by its named route', 'a credential gate by any means')],
     ['s10', 'the routing', swap('repair', '**Under `--stops`.**', '**Under stops.**')],
     ['s10', 'the pause sentence', swap('repair', 'under a drain, a catch-up or a hand-over, and refuses them', 'under a drain, and refuses it')],
@@ -446,7 +446,7 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s21', 'a refused move marked his', swap('stops', 'never marked his, never tried twice in', 'marked his, never tried twice in')],
     ['s21', "S7's moves uncounted", swap('stops', '; <e> engines:\n<m> moved, <r> refused', '')],
     ['s22', 'a sitting may be named', swap('stops', ', never a sitting or a\n    conversation-gated task', '')],
-    ['s22', 'S6 leaves the check tasks', swapIn('stops', S6, '; and each `unbuilt[]` wait whose `row` and `on` are a\n  `tasked` this pass wrote, or one S2 finished (p72-9): its `--home`, and the task it printed', '')],
+    ['s22', 'S6 leaves the check tasks', swapIn('stops', S6, '; and each `unbuilt[]` wait whose `row` and `on` are a\n  `tasked` this pass wrote, or one S2 finished (p72-9): its `--home`, and the task it printed after `->`', '')],
     ['s22', 'a browser check his again', swap('stops', '*Anything else is his*, rule 5 on this pass: a reading', '*Anything else is his*, rule 5 on this pass: a check that needs a browser session, a reading')],
   ]
   for (const [rule, why, files] of controls) only(files, [rule], `${rule}: ${why}`)

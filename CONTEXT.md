@@ -1989,8 +1989,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   nor a live publish but a **Settled publish** (p72-2), never acts on a held stop (a paused rollout, an open Leg, a lead
   working), asks nothing and notifies nobody. It hands what it rerouted,
   and each `open` task a wait it named waits on, a Felt check's included,
-  to schedule's ask-nothing mode once, in the pass that wrote them, one run per project and place
-  (p72-4, ADR 0090 § p72-4). First of all it moves each held or all-done
+  to schedule's ask-nothing mode once, in the pass that wrote them, one run
+  per project and place (p72-4, ADR 0090 § p72-4). First of all it moves each held or all-done
   chain still read by an older engine's rule onto a current **Engine
   snapshot** (p72-13, ADR 0090 § p72-13). Those runs and those moves are the
   two writes **Cleared for you** does not record. The Stage starts it once a
@@ -2302,9 +2302,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   it, recorded `checked` with what it saw; one that needs a browser session,
   or a key already on this Mac, waits on a task an agent makes it in, and is
   his only once that task has ended with the check still open (p72-9, ADR
-  0090 § p72-9); any other is marked his. An agent's check made on his ruling (Animately's live walk) is recorded
-  through `felt-check --by agent` and marked `(agent)`, never as his words
-  (p73-2).
+  0090 § p72-9); any other is marked his. An agent's check made on his
+  ruling (Animately's live walk) is recorded through `felt-check --by
+  agent` and marked `(agent)`, never as his words (p73-2).
   _Avoid_: sign-off (that is a gate), QA.
 
 ## Run record and tuning

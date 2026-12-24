@@ -397,16 +397,19 @@ line open and the note due. `again`: a carried fix whose latest line failed, onc
 dropped | is not found (failed <stamp>)`. While F is open, in flight, on a hold status or carried and not Live there is no
 row, on purpose: the fix has not reached his machine, and a retry would test the same code. Nothing is pushed or
 notified, and a Felt check is no act on the Hands-off rate. An `open` row on a task that is not a carried fix reads
-`system` on `needs-you`, route `felt`, until the Stops pass checks it or marks it his (p72-1); a carried fix's row and
-an `again` row are his.
+`system` on `needs-you`, route `felt`, until the Stops pass checks it or marks it his (p72-1), or while an agent's task
+has it (p72-9, below); a carried fix's row and an `again` row are his.
 
 **Waiting on an agent's task** (p72-9, ADR 0090 § p72-9). A check an agent can make only in a browser session, or with a
 key already on this Mac, the pass leaves to one task F, filed or named: a `tasked` entry under the task note's `## Stops
 pass` (§ Stops pass), never a line here. `needs-you` reads F live (`agentTask`; `agent_task` is the one rule): `system`
 while F is `open`, `in_progress`, in review or gate-pending, and his once F has ended with the check still open (not
-found, dropped, landed, blocked, parked, or taken out for a ruling). F records the check itself, `felt-check --by agent`,
-passed or failed; when only Lachy can judge it F records nothing here, and its own `## Notes` gain a line that starts
-`Only Lachy can judge it:`. An `open` line written after the entry is a new check, which the entry does not answer.
+found, dropped, landed, blocked, parked, or taken out for a ruling). `felt-check --list` reads it by the same rule: while
+F is open the row carries `agentTask` and prints `felt check waits on [[F]]`, which is no needs-you item of a rollout's
+lead (execute § 6.5 (j)); once F has ended it prints `felt check open`, as before. F records the check itself,
+`felt-check --by agent`, passed or failed; when only Lachy can judge it F records nothing here, and its own `## Notes`
+gain a line that starts `Only Lachy can judge it:`. An `open` line written after the entry is a new check, which the
+entry does not answer.
 
 **The way out** at any time is his word: `felt-check --task <slug> --passed|--failed "<his words>"` (`/thread:repair` 3h).
 A check an agent made on his ruling (Animately's live walk) goes through the same verb with `--by agent`, so its line

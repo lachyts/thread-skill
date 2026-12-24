@@ -1546,10 +1546,15 @@ Subcommands:
               saw:`, never his words), then appends `- <stamp> failed: <text> M -> [[<fix>]]` (a save that fails
               removes the fix it filed). --list prints _felt_checks' rows (`open`, and `again` for a carried fix whose
               failed check's fix is due, dropped or not found), --rollout keeping the notes whose `rollout:` names it;
-              --by with --list exits 2. Guard-exempt (the Engine snapshot guard, below); it writes no Run-record event:
-              a Felt check is no act. An `open` check on a task that is not a carried fix is first the Stops pass's
-              (p72-1, route `felt`): `stops-record --act checked` appends `- <stamp> passed: <what it saw> (agent)`
-              (FELT_AGENT), which closes it like his pass.
+              --by with --list exits 2. An `open` row whose check waits on an agent's open task F (p72-9,
+              unfinished-rollout.py felt_task, the rule needs-you reads) carries F as `agentTask` and prints
+              `<slug>: felt check waits on [[F]]: <text>`, never `open`, and the last line counts it apart: `felt-check:
+              <n> to try, <m> waiting on an agent's task`. Once F has ended the row is a plain `open` one, his to try.
+              Guard-exempt (the Engine snapshot guard, below); it writes no Run-record event: a Felt check is no act.
+              An `open` check on a task that is not a carried fix is first the Stops pass's (p72-1, route `felt`):
+              `stops-record --act checked` appends `- <stamp> passed: <what it saw> (agent)` (FELT_AGENT), which closes
+              it like his pass; `--act tasked` (p72-9) writes no Felt check line and leaves the check to F, which
+              records what it saw with --by agent.
 
   stops-record  The Stops pass's record of one act on one stop (p71-4, ADR 0090 § p71-4; skills/repair/stops.md):
               `stops-record (--act his|parked|left|checked|tasked | --begin --act rerouted|parked|answered|handed-back |
@@ -1617,8 +1622,9 @@ Subcommands:
               entry for its markedKey stamped at the began's minute, and the state `undoes` puts back; any act done in
               one process, its entry stamped at the began's minute) -> the two-process act's note writes (the entry;
               a chain row's park) and its closing line, every field from the `began`; `[no-change]` when the newest
-              line is already a closing one; exit 1 with no line, or an act not done. --overturn is his undo, on his
-              words, never run by the pass: `his` (refused unless the stop stands and is his by a pass's mark) writes
+              line is already a closing one; exit 1 with no line, or an act not done. It prints `H: <act> (<source> K)
+              recorded [written]`, a tasked one's with ` -> [[F]]` before `recorded`, as --act tasked prints it. --overturn is his
+              undo, on his words, never run by the pass: `his` (refused unless the stop stands and is his by a pass's mark) writes
               an `overturned` entry, so the stop reads `system` again with his words in its `last.why`; `parked`
               (refused unless `status: parked` with `parked-by: stops-pass` and its parked line) writes `status: open`,
               removes `parked-by:`, and in the same save the `overturned` entry and a `his` entry for the stop it puts
@@ -22228,8 +22234,9 @@ def _stops_finish(tasks_dir, now, key, home, quiet=False):
     """The one closer (stops-record --finish, and each undo's repeat path): the newest line for (key, home) is a
     `began` whose act is done (_stops_post) -> its two-process act's note writes (rerouted, answered: the entry; parked
     on a chain's row: the park and the entry, in one save), then its closing line, every field read from the `began`.
-    Prints `[no-change]` when the newest line is already a closing line; _StopsRefused with no line at all, or an act
-    not done. Returns 0."""
+    Prints the act it recorded, a tasked one's with the task the check waits on (p72-9: what stops.md's S6 schedules),
+    and `[no-change]` when the newest line is already a closing line; _StopsRefused with no line at all, or an act not
+    done. Returns 0."""
     lines = _stops_ledger()
     newest, closing = _stops_last(lines, key, home)
     if newest is None:
@@ -22290,7 +22297,8 @@ def _stops_finish(tasks_dir, now, key, home, quiet=False):
     if not _stops_emit(c, now):
         raise _StopsRefused(f"[[{home}]]: the closing line could not be written: run --finish again")
     if not quiet:
-        print(f"{home}: {of} ({f['source']} {key}) recorded [written]")
+        on = f" -> [[{f['waitsOn'][0]}]]" if of == "tasked" else ""
+        print(f"{home}: {of} ({f['source']} {key}){on} recorded [written]")
     return 0
 
 
@@ -27548,7 +27556,8 @@ def _write_felt_fix(path, note, slug, text, now, by=None):
 def cmd_felt_check(args) -> int:
     """`felt-check` (p52-2, ADR 0081 d3; vault-grammar § Felt check): close a task's Felt check on Lachy's word, or
     with `--by agent` (p73-2, ADR 0081 d3 as amended 2026-12-20) on an agent's check, recorded as the agent's
-    (`(agent)`, FELT_AGENT) and never in his name; or list the open ones. A carried fix's pass stays his:
+    (`(agent)`, FELT_AGENT) and never in his name; or list the open ones, each one an
+    agent's open task makes said to wait on it (p72-9). A carried fix's pass stays his:
     `--passed --by agent` on one is refused, nothing written, while `--failed --by agent` files the fix. Guard-exempt
     (GUARD_EXEMPT). Writes no Run-record event: a Felt check is no act. The Stops pass's `stops-record --act checked`
     (p72-1) writes the agent's passed line, which this verb then reads as passed: his way back is
@@ -27572,13 +27581,21 @@ def cmd_felt_check(args) -> int:
             rollout = _wikilink_slug(raw) if raw.startswith("[[") else Path(os.path.expanduser(raw)).stem
         if not tasks_dir.is_dir():
             return usage(f"tasks dir {tasks_dir} not found")
-        rows = _felt_checks(_walk_of(tasks_dir), rollout)
+        walk = _walk_of(tasks_dir)
+        rows, waiting = _felt_checks(walk, rollout), 0
+        for r in rows:   # p72-9: a check an agent's open task makes is not his to try (felt_task, needs-you's own rule)
+            entry = walk.index.get(r["slug"].lower())
+            tasked = _stops_module().felt_task(_stops_self(), entry[1], walk.index) if entry else None
+            if tasked is not None and tasked["reason"] is None:
+                r["agentTask"], waiting = tasked["task"], waiting + 1
         if args.json:
             print(json.dumps({"rows": rows}, ensure_ascii=False))
         else:
             for r in rows:
-                print(f"{r['slug']}: felt check {r['state']}: {r['text']}")
-            print(f"felt-check: {len(rows)} to try")
+                state = f"waits on [[{r['agentTask']}]]" if r.get("agentTask") else r["state"]
+                print(f"{r['slug']}: felt check {state}: {r['text']}")
+            print(f"felt-check: {len(rows) - waiting} to try" +
+                  (f", {waiting} waiting on an agent's task" if waiting else ""))
         return 0
     if args.rollout:
         return usage("--rollout goes with --list")

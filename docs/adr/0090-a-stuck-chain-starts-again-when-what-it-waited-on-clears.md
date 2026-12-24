@@ -1255,7 +1255,9 @@ one copy of the rule). Open is `open`, `in_progress`, in review or gate-pending:
 F as its `agentTask`, and no pass is due for it. Ended is anything else: not found, dropped or a dead tombstone, landed
 while the check is still open, blocked (at its plan, its review or its run), parked, or taken out for a ruling. Then the
 item is his at once, its why saying how F ended, with no second pass. A blocked F that is handed back makes the check the
-system's again. An `open` line written after the entry is a new check, which the pass may route again.
+system's again. An `open` line written after the entry is a new check, which the pass may route again. `felt-check
+--list`, which a live rollout's lead reads every turn (execute § 6.5 (j)), reads F by the same rule: while F is open its
+row says it waits on F and is no needs-you item, so no lead puts it to him to try.
 
 **d3. What F says.** F is a loose task of the checked task's projects. It holds the check, what to look at, and two
 commands, `felt-check --by agent` (ADR 0081 d3) with `--passed` or `--failed`, so F records the result itself. When only

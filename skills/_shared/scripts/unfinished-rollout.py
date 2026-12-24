@@ -4115,17 +4115,24 @@ def agent_task(rr, slug, index):
     return unit, None if st in CHECK_TASK_OPEN else "parked" if st == "parked" else "stopped"
 
 
-def felt_task(rr, note, key, opened, index):
-    """The agent's task an open Felt check waits on (p72-9), or None when the Stops pass left it to none: {task (the
-    slug as its entry names it), reason (agent_task's: None while it is open)}. It is read from the newest of the note's `## Stops pass` entries for (felt-check, `key`) whose word is one of FELT_ACTS, the entries read whole, of
-    any age, as attributes (CLAUDE.md's review rule): a `tasked` one opens `[[<task>]]`, and one that names no task
-    reads ended (`task` None), so it never hides the check. An entry stamped before `opened`, the open line's stamp,
-    stands for an earlier check and is not read (apply_marks' rule: an equal or an unparseable stamp keeps it)."""
+def felt_task(rr, note, index):
+    """The agent's task a note's open Felt check waits on (p72-9), or None when its check is not open, is a carried
+    fix's (his proof), or the Stops pass left it to none: {task (the slug as its entry names it), reason (agent_task's:
+    None while it is open)}. The one copy of the rule: needs-you reads it, and reconcile-rollout.py's `felt-check
+    --list`. It is read from the newest of the note's `## Stops pass` entries for the check's key whose word is one of
+    FELT_ACTS, the entries read whole, of any age, as attributes (CLAUDE.md's review rule): a `tasked` one opens
+    `[[<task>]]`, and one that names no task reads ended (`task` None), so it never hides the check. An entry stamped
+    before the open line stands for an earlier check and is not read (apply_marks' rule: an equal or an unparseable
+    stamp keeps it)."""
+    st = rr._felt_state(note)
+    if st is None or st["state"] != "open" or rr._carried_fix(note):
+        return None
+    key = stop_key(rr, "felt-check", st["text"])
     last = next((e for e in reversed(pass_entries(rr, note, "felt-check")) if e["key"] == key and
                  e["word"] in FELT_ACTS), None)
     if last is None or last["word"] != "tasked":
         return None
-    at, since = rr._parse_ts(last["at"]), rr._parse_ts(opened)
+    at, since = rr._parse_ts(last["at"]), rr._parse_ts(st["stamp"])
     if at is not None and since is not None and at < since:
         return None
     m = CHECK_TASK_RE.match(last["proposal"] or "")
@@ -4778,8 +4785,7 @@ def needs_reading(rr, tasks_dir, now, gh_bin, warns):
         note = walk.index.get(row["slug"].lower())
         st = rr._felt_state(note[1]) if note and row["state"] == "open" else None
         # p72-9: a check the Stops pass left to an agent's task waits on it while it is open, and is his once it ended
-        tasked = felt_task(rr, note[1], stop_key(rr, "felt-check", row["text"]), st["stamp"], walk.index) \
-            if st and not rr._carried_fix(note[1]) else None
+        tasked = felt_task(rr, note[1], walk.index) if note else None
         route = route_of(rr, gi, "felt-check", note[1] if note else None, felt=row["state"], tasked=tasked)
         name, act = plain_name(row["slug"], note[1] if note else None), FELT_ACT
         why = why_of("felt-open" if row["state"] == "open" else "felt-again", task=name)

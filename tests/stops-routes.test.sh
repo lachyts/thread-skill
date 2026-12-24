@@ -507,9 +507,11 @@ printf -- '---\nlaunch: cc-plug\n---\n\n# Demo\n' > "$V/Work/Projects/Demo.md"
 printf '{"by_alias": {}, "plain_aliases": {"cc-plug": "%s"}}\n' "$PLUG" > "$TMP/folders.json"
 # fc <slug> <title> <the open line's text> [rollout]: a landed task with an open Felt check
 fc() { note "$1" done "${4:-r50}" "$2" 'merged: 2026-12-09T00:00+00:00'; sec "$1" '## Felt check' "- 2026-12-09T10:00+00:00 open: $3"; }
-# tk <home> <needs> <what> <why> [flag]...: the pass's tasked act; who <task>: its item's owner|route|agentTask
+# tk <home> <needs> <what> <why> [flag]...: the pass's tasked act; who <task>: its item's owner|route|agentTask; fl: r50's
+# `felt-check --list` lines, which its lead reads every turn (execute § 6.5 (j)), less each check's own text
 tk() { local h=$1 n=$2 w=$3 y=$4; shift 4; RN stops-record --act tasked --key "$(k "$h" key)" --home "$h" --needs "$n" --what "$w" --why "$y" "$@"; }
 who() { q "$N" "next((f\"{x['owner']}|{x.get('route')}|{x.get('agentTask')}\" for x in d['items'] if x['task'] == '$1'), 'absent')"; }
+fl() { R felt-check --list --rollout r50; cut -d: -f1,2 <<< "$out" | LC_ALL=C sort | paste -sd'|' -; }
 WHATK='read PostHog project 79817 analyzer errors with POSTHOG_PERSONAL_API_KEY, read-only'
 XFM='paused: 2026-12-14T00:00+00:00' par r50 x-web x-key x-feel
 fc x-web 'Publish the hero live' 'the hero loads on animately.co in a browser'
@@ -529,7 +531,7 @@ ok "$(q "$N" 'd["his"], d["clearing"]')|$(who x-web)|$(who x-key)|$(who x-feel)"
 ok "$(s 'len(d["stops"]), d["due"], d["held"]')|$(s '[(u["rollout"], u["row"], u["on"], u["why"], u["project"]) for u in d["unbuilt"]]')" \
   "(0, 0, 0)|[('r50', 'x-key', '$FK1', 'open', 'Demo'), ('r50', 'x-web', '$FW1', 'open', 'Demo')]" \
   "R5 (1): neither is listed, due or held; unbuilt[] holds each one's task, its why reading open"
-ok "$(tail -1 "$THREAD_EVENTS_DIR/cleared.jsonl" >/dev/null; python3 -c 'import json, sys
+ok "$(python3 -c 'import json, sys
 print([(d["home"], d["waitsOn"], d.get("filed"), d["route"], d["undo"][:12]) for d in map(json.loads, open(sys.argv[1])) if d["act"] == "tasked"])' "$THREAD_EVENTS_DIR/cleared.jsonl")" \
   "[('x-web', ['$FW1'], '$FW1', 'felt', 'none: drop ['), ('x-key', ['$FK1'], '$FK1', 'felt', 'none: drop [')]" \
   "R5 (1): each closing line names the task it waits on and filed, its undo a none: sentence"
@@ -537,6 +539,8 @@ for x in blocked:his in_progress:system dropped:his; do
   fm "$FW1" status "${x%%:*}"; needs
   ok "$(who x-web)|$(who x-feel | cut -d'|' -f1)|$(q "$N" 'd["his"]')" "$([ "${x#*:}" = his ] && echo "his|None|$FW1|his|2" || echo "system|felt|$FW1|his|1")" \
     "R5 (2): the check task ${x%%:*}: the browser check's owner reads ${x#*:}, the feel check his throughout"
+  ok "$(fl)" "felt-check: $([ "${x#*:}" = his ] && echo '2 to try, 1' || echo '1 to try, 2') waiting on an agent's task|x-feel: felt check open|x-key: felt check waits on [[$FK1]]|x-web: felt check $([ "${x#*:}" = his ] && echo open || echo "waits on [[$FW1]]")" \
+    "R5 (2): … and so does the list its rollout's lead reads: his to try only once that task has ended"
 done
 stops; ok "$(s '[(x["task"]) for x in d["stops"]]')|$(s '[u["row"] for u in d["unbuilt"]]')" "[]|['x-key']" "R5 (2): its task dropped, no pass is listed the check again: it is his at once"
 RN stops-record --act tasked --key "$KW" --home x-web --needs browser --what w --why y; ok "$rc|${out##* }|$(ls "$T" | grep -c '^x-web-followup')" "0|[no-change]|1" "R5 (2): … and a repeat files no second task"
@@ -599,7 +603,8 @@ uncl; cp "$TMP/x-cut.0" "$T/x-cut.md"; B=$(shasum < "$T/$FC.md"); stops; tk x-cu
 ok "$rc|${out##*-> }|$(ls "$T" | grep -c '^x-cut-')|$(shasum < "$T/$FC.md")" "0|[[$FC]] [written]|1|$B" "R5 (5): a cut after its task was filed: the repeat reuses it, as it is"
 uncl; stops; ok "$(s '[(u["home"], u["stands"]) for u in d["unrecorded"]]')|$(s 'd["due"]')" "[('x-cut', False)]|1" "R5 (5): a cut after its entry: stands false, due"
 RN stops-record --finish --key "$KC5" --home x-cut
-ok "$rc|$(tail -1 "$LG5" | q "$(cat)" 'd["act"], d["waitsOn"], d["filed"]')" "0|('tasked', ['$FC'], '$FC')" "R5 (5): … and --finish closes it"
+ok "$rc|$out|$(tail -1 "$LG5" | q "$(cat)" 'd["act"], d["waitsOn"], d["filed"]')" \
+  "0|x-cut: tasked (felt-check $KC5) -> [[$FC]] recorded [written]|('tasked', ['$FC'], '$FC')" "R5 (5): … and --finish closes it, printing the task S6 takes"
 uncl; cp "$TMP/x-cut.0" "$T/x-cut.md"; note "$FC" open - 'Not the one the cut act filed'; stops; tk x-cut browser w y
 ok "$rc|${out##*-> }" "0|[[x-cut-followup-agent-check]] [written]" "R5 (5): a note of that name the act did not file is never taken for it"
 echo "== R5 (7), (9) to (11) the check task runs"

@@ -399,13 +399,18 @@ function checkNeedsYou(skill, context = realContext, legs = realLegs, close = re
   // felt-check (p52-2, ADR 0081 d3): (j) lists, on every turn, every row `felt-check --list --rollout` reads (a read), an
   // open check and a carried fix's try-again, worded alike in every session; it never holds the merge and is never
   // pushed; the lead runs the verb only on his answer, and *Answers.* routes his words there. An open row on a task that
-  // is not a carried fix is first the Stops pass's (p72-1), and the lead still lists it and never records its own reading.
+  // is not a carried fix is first the Stops pass's (p72-1), and the lead still lists it and never records its own reading;
+  // one that pass left to an agent's open task (p72-9) is no item, and is his again once that task has ended.
   const kindJ = kind(items, '- (j) **A Felt check to try**')
   if (!kindJ.includes('every row of `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py felt-check --list --rollout <rollout-note>` (a read)') ||
     !kindJ.includes('`[[<slug>]] felt check open: <text>: try it by hand, then felt-check --task <slug> --passed|--failed "<what you saw>"`') ||
     !kindJ.includes('`[[<slug>]] felt check again: <text>: try it by hand, then felt-check --task <slug> --passed|--failed "<what you saw>"`') ||
     !kindJ.includes('is never pushed (ADR 0075 d2)') || !kindJ.includes('only on his answer, never on its own reading') ||
     !kindJ.includes('is first the Stops pass\'s (p72-1') || !kindJ.includes('still never records its own reading') ||
+    !kindJ.includes('to a task F an agent makes it in (`tasked`, p72-9)') ||
+    !kindJ.includes('(a read) but one that reads `waits on [[F]]`') ||
+    !kindJ.includes('A row that reads `<slug>: felt check waits on [[F]]: <text>` (its `agentTask`: F is still open) is no item') ||
+    !kindJ.includes('Once F has ended with the check still open, the row reads `open` and is his') ||
     !items.includes('the open Felt checks of its task notes (`felt-check --list`, for (j))') ||
     !answers.includes('his Felt check runs `felt-check --task <slug> --passed|--failed "<his words>"` ((j))')) {
     fails.push('felt-check')
@@ -705,8 +710,14 @@ test('control: (j) without its rows read, its again row, its no-push, his answer
     'felt-check', 'no-push dropped')
   only(edit(real, 'only on his answer, never on its own reading', 'once it has looked'), 'felt-check', 'the lead records its own')
   only(edit(real, ' his Felt check runs `felt-check --task <slug> --passed|--failed "<his words>"` ((j));', ''), 'felt-check', 'no Answers route')
-  only(edit(real, " An `open` row on a task that is not a carried fix is first the Stops pass's (p72-1, `skills/repair/stops.md` § Routes): that pass tries a check an agent can make and records what it saw, or marks it his; until then `needs-you` reads it the system's, and the lead lists it here all the same and still never records its own reading.", ''),
+  only(edit(real, " An `open` row on a task that is not a carried fix is first the Stops pass's (p72-1, `skills/repair/stops.md` § Routes): that pass tries a check an agent can make and records what it saw, leaves one an agent can make only in a browser or with a key to a task F an agent makes it in (`tasked`, p72-9), or marks it his; until then `needs-you` reads it the system's, and the lead lists it here all the same and still never records its own reading.", ''),
     'felt-check', 'no Stops pass route')
+  only(edit(real, ' leaves one an agent can make only in a browser or with a key to a task F an agent makes it in (`tasked`, p72-9),', ''),
+    'felt-check', 'no third outcome')
+  only(edit(real, ' A row that reads `<slug>: felt check waits on [[F]]: <text>` (its `agentTask`: F is still open) is no item:', ' A row that waits on an agent is listed like any other:'),
+    'felt-check', "a check an agent's open task makes put to him")
+  only(edit(real, ' Once F has ended with the check still open, the row reads `open` and is his, an item as above.', ''),
+    'felt-check', 'never his again')
 })
 
 test('the rules are all named (20) and each has a control', () => {
