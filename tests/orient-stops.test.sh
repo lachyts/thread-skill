@@ -34,6 +34,10 @@
 #       sign-in, neither in `stops`; another code and a hold on no live chain are no item.
 #   O13 a room hold's card is put once (`stops-seen --put`), with or without a --project; the record outlives a later
 #       stamp and a new since; and the file's edges: none, torn, a wrong shape, CHORUS_STATE_DIR.
+#   O14 p72-12 (ADR 0090 § p72-12): a parallel set-aside's or gate's card carries `stop.closure`, whether its rollout's
+#       engine takes `defer --closure`, and a skip never lands that form. The land, as orient § 3.7 words it from the
+#       card: the closure defer drops the task's and its dependant's rows, tree and PR; exit 3 writes nothing; on an
+#       engine from before p72-5 the plain defer leaves them. A serial card carries no `closure` (O1).
 # One temp vault; HOME, the events dir, the seen file and the lock dirs temp; --now pinned. Fast tier. bash 3.2-compatible.
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
@@ -205,6 +209,7 @@ ok "$(c 'K["d-aside"]["recommended"], K["d-aside"]["options"][0]["description"].
 ok "$(c 'K["d-aside"]["ask"]["question"]')" \
   "Rewrite the copy stopped while being built. Proposed: Hand it back: the copy was rewritten by hand. $INVITE" \
   "O1: the set-aside's ask question, led by its why, which names it"
+ok "$(c '[x["stop"]["task"] for x in d["cards"] if "closure" in x["stop"]]')" "[]" "O1 (p72-12): a chain's cards carry no closure"
 
 echo "== O1b a spend gate"
 cards --project Other --since 2026-12-10T00:00:00Z
@@ -537,6 +542,65 @@ rm -f "$HOLDS"; ny; ok "$(q "$N" "len($H), d['warns']")" "(0, [])" "O13: no file
 mkdir -p "$TMP/chorus/stage"; holds "$TMP/chorus/stage/sign-in-holds.json"
 export CHORUS_STATE_DIR="$TMP/chorus"; ny; unset CHORUS_STATE_DIR
 ok "$(q "$N" "len($H)")" 3 "O13: CHORUS_STATE_DIR moves the file"
+
+echo "== O14 p72-12: a parallel stop's Defer lands with its closure"
+P=Par
+REPO="$TMP/repo14"; git init -q -b main "$REPO"; git -C "$REPO" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+GHLOG="$TMP/gh14.log"; mkdir -p "$TMP/bin14"; : > "$GHLOG"
+printf '#!/bin/sh\necho "$*" >> %s\ncase "$1 $2" in "pr view") echo %s;; esac\nexit 0\n' "$GHLOG" \
+  "'{\"state\":\"OPEN\",\"baseRefName\":\"main\",\"url\":\"https://github.com/o/r/pull/7\"}'" > "$TMP/bin14/gh"; chmod +x "$TMP/bin14/gh"
+# an engine from before p72-5: this tree's scripts without the probe text
+OLD="$TMP/old-engine"; mkdir -p "$OLD/skills/execute"; cp -R "$root/skills/_shared" "$OLD/skills/"; cp -R "$root/skills/execute/scripts" "$OLD/skills/execute/"
+sed 's/parallel_extras(/old_extras(/g' "$UR" > "$OLD/skills/_shared/scripts/unfinished-rollout.py"
+# par <rollout> <task prefix> [frontmatter line]: a parallel rollout: <x>-stuck set aside with a PR and a task tree,
+# <x>-dep on it, <x>-keep, and <x>-gate, a spend gate of his
+par() {
+  local ro=$1 x=$2 t i=0
+  { printf -- '---\ntags: [task, rollout]\nstatus: in_progress\nprotocol_version: 5\nprojects: ["[[%s]]"]\n' "$P"
+    printf 'started: 2026-12-14T00:00+00:00\nparallel_ceiling: 2\n'; [ -n "${3:-}" ] && printf '%s\n' "$3"
+    printf -- '---\n\nProject root: `%s`\n\n## Queue\n\n' "$REPO"
+    for t in stuck dep keep gate; do i=$((i + 1)); printf '%s. [[%s-%s]]\n' "$i" "$x" "$t"; done
+    printf '\n## File-sets\n\n'; for t in stuck dep keep gate; do printf -- '- %s-%s: %s.py\n' "$x" "$t" "$t"; done; } > "$T/$ro.md"
+  note "$x-stuck" blocked "$ro" 'Fix the export' 'pr: https://github.com/o/r/pull/7'
+  diag "$x-stuck" 'the export needs a call' 2026-12-14T01:00+00:00; sec "$x-stuck" '## Needs you' 'Which export stays?'
+  note "$x-dep" open "$ro" 'Use the export' "depends-on: [\"[[$x-stuck]]\"]"; note "$x-keep" open "$ro" 'Keep it'
+  note "$x-gate" gate-pending "$ro" 'Render it'; gates "$x-gate" 'spend: render farm — cap 50 USD'
+  git -C "$REPO" worktree add -q -b "$x-stuck" "$REPO/.claude/worktrees/$x-stuck" 2>/dev/null
+}
+par ro-new n; par ro-old o "engine_snapshot: $OLD"
+N=$(python3 "$UR" needs-you --tasks-dir "$T" --now "$NOW" --gh-bin "$TMP/no-gh" 2>/dev/null)
+for x in n o; do mark $x-stuck 2026-12-14T02:00+00:00 his set-aside "$(text $x-stuck)" 'Defer it: no export is wanted this year. What: w. Goal: g. Options: o.'; done
+cards --project Par
+CLOSE='[(K[t]["stop"].get("closure"), K[t]["recommended"], K[t]["skip"]) for t in'
+ok "$rc|$(c "$CLOSE ('n-stuck', 'n-gate')]")" "0|[(True, 'Defer it', 'Leave it set aside'), (True, None, 'Hold')]" \
+  "O14: a parallel set-aside's and gate's cards read closure, and a skip never lands a defer that closes a PR"
+ok "$(c "$CLOSE ('o-stuck',)]")" "[(False, 'Defer it', 'Defer it')]" "O14: on an engine from before p72-5 closure is False, and a skip lands the plain defer"
+# land <task> <engine root>: the card's defer as § 3.7 words it, from the rollout's own root
+land() {
+  local argv; argv=$(c "('--closure ' if K['$1']['stop'].get('closure') is True else '') + '--tasks ' + ','.join(['$1'] + [x['slug'] for x in K['$1']['stop'].get('dependants', [])]) + ' --rollout $T/' + K['$1']['stop']['rollout'] + '.md'")
+  # shellcheck disable=SC2086
+  PATH="$TMP/bin14:$PATH" python3 "$2/skills/execute/scripts/reconcile-rollout.py" defer $argv --tasks-dir "$T" --now "$NOW" >/dev/null 2>"$TMP/err"; rc=$?
+}
+# left <rollout> <prefix>: how many of the task's and its dependant's rows and File-sets lines stand | the others' |
+# both notes' status and rollout | the task tree | the PRs closed with their branch
+left() {
+  printf '%s|%s|%s|%s|%s' "$(grep -cE "^([0-9]+\. \[\[$2-(stuck|dep)\]\]|- $2-(stuck|dep): )" "$T/$1.md")" \
+    "$(grep -cE "^([0-9]+\. \[\[$2-(keep|gate)\]\]|- $2-(keep|gate): )" "$T/$1.md")" \
+    "$(cat "$T/$2-stuck.md" "$T/$2-dep.md" | grep -cE '^(status: open|rollout: .*)$')" \
+    "$([ -e "$REPO/.claude/worktrees/$2-stuck" ] && echo tree || echo none)" "$(grep -c '^pr close .* --delete-branch' "$GHLOG")"
+}
+notes() { cat "$T"/*.md | shasum; }
+cp "$T/n-dep.md" "$TMP/n-dep.md"; sed -e 's/^status: open$/status: in_progress/' "$TMP/n-dep.md" > "$T/n-dep.md"; B=$(notes)
+land n-stuck "$root"; ok "$rc|$(notes)|$(left ro-new n)" "3|$B|4|4|2|tree|0" "O14: a dependant that runs: exit 3, nothing written"
+has "$(cat "$TMP/err")" '[[n-dep]] is running' "O14: … naming it"
+cp "$TMP/n-dep.md" "$T/n-dep.md"
+land o-stuck "$OLD"; ok "$rc|$(left ro-old o)" "0|4|4|2|tree|0" \
+  "O14: the plain defer on the old engine: both open in no rollout, the rows, the tree and the PR standing"
+land n-stuck "$root"; ok "$rc|$(left ro-new n)" "0|0|4|2|none|1" \
+  "O14: the closure defer: both open in no rollout, their rows and File-sets lines gone, the others' kept, the tree gone, the PR closed with its branch"
+ok "$(grep '^pr close ' "$GHLOG")" \
+  "pr close https://github.com/o/r/pull/7 --delete-branch --comment deferred out of [[ro-new]] with its closure: back to the backlog" \
+  "O14: … its comment never names the Stops pass, which did not run it"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "orient-stops: ALL PASS"; else echo "orient-stops: FAILED"; fi

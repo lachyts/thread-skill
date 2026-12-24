@@ -596,7 +596,8 @@ dry run, an area or scoped target and `--backlog` put no card and write no stamp
 3. orient-all keeps the system's gates in its round: the Stops pass signs what it can, and what it leaves is still
    asked there.
 4. A skip lands only none, defer, hand-back, steer or reshuffle. A repair has no undo, so a card whose pick goes to
-   repair holds on a skip.
+   repair holds on a skip. *Amended 2026-12-24 (p72-12):* so does a parallel card whose pick is a defer that lands with
+   its closure (§ p72-12 d3).
 5. The seen stamp is per Mac, like Cleared for you: one Mac runs the orients.
 6. `As proposed` goes through repair on a live rollout's stop, and through the reshuffle otherwise.
 7. A take-out ruling lands at the reshuffle's gate, so it is shown in R4's table before any write.
@@ -1059,7 +1060,7 @@ waits its own pass wrote (§ p72-4 d6).
 7. `stop_card` fills a parallel card's `dependants`, so orient's Defer takes them along. It is still a plain defer,
    which leaves their rows, File-sets lines, PR and tree;
    [[thread-skill-followup-orient-defers-a-parallel-stop-with-its-closure]] moves orient § 3.7's land to `defer
-   --closure`, behind the probe.
+   --closure`, behind the probe. *Amended 2026-12-24 (p72-12):* it has moved (§ p72-12).
 
 ## p72-7: an orient takes a needs-you ruling from its prompt
 
@@ -1403,3 +1404,36 @@ rollout in his sight until something starts it. Two follow-ups finish the job, i
    before any such row is opened.
 3. A task held on a PR (`hold_until`) or a later date never lists its rollout, although `_parallel_kept` counts such a
    task as able to run: a fresh lead could not start it.
+
+## p72-12: an orient defers a parallel stop with its closure
+
+Date: 2026-12-24. Task: [[thread-skill-p72-12-orient-defers-a-parallel-stop-with-its-closure]].
+
+Orient § 3.7 landed a parallel stop's Defer as the plain `defer`, which left each task's `## Queue` row, `## File-sets`
+line, PR and task tree standing (§ p72-5, Decided for you 7).
+
+**Decision.** It lands as `defer --closure`, the Stops pass's own parallel defer (§ p72-5 d1), on a rollout whose engine
+takes it.
+
+**d1. The card says which form.** `stop-cards` prints `stop.closure` on a parallel set-aside's or gate's card: true when
+the rollout's `engine_snapshot:` carries `PARALLEL_DEFER_PROBE` (`legacy_engine`, the reading `_stops_refuse` takes; an
+unstamped note is current, an unreadable snapshot is not), else false. No other card carries the key. The script reads
+the probe, never the session, since orient lands a card as printed.
+
+**d2. The land and its exits.** True lands `defer --closure --tasks <t>[,<each stop.dependants[].slug>] --rollout
+<note>` from the rollout's own root; false or absent keeps the plain form. Exit 3 (a running member) and exit 1 (a merged
+PR, a dependant not named) write nothing, so the stop stands and the report names why. A line that says `a re-run
+finishes` is run once more. No exit falls back to the plain defer. Before the Board or the first call, orient names each
+such card and says that its Defer closes the PR.
+
+**d3. The skip.** A card whose recommended option is a defer that lands with its closure holds on a skip: closing a PR
+and deleting its branch is not undone by taking the task back (§ p72-5, Decided for you 2). A plain defer still lands on
+a skip.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. The skip holds (d3): a card he never touched closes no PR. The cost is that such a card waits for his pick.
+2. The closed PR's comment no longer names the Stops pass, since his own answer now closes PRs the same way.
+3. Chorus's needs-you board lands the same cards and keeps its plain defer until
+   [[chorus-followup-the-needs-you-board-defers-a-parallel-stop-with-its-closure]] moves it. So the card's option text,
+   which that board shares, does not say the PR closes; orient's own message does.

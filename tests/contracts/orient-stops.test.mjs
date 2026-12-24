@@ -1,5 +1,5 @@
 // An orient puts its project's stops to him (p71-5, ADR 0090 § p71-5). Its script half is tests/orient-stops.test.sh;
-// this file pins the prose to unfinished-rollout.py's stop cards and estate-dispatch.py's orient lines. Eleven rules:
+// this file pins the prose to unfinished-rollout.py's stop cards and estate-dispatch.py's orient lines. Twelve rules:
 //   s1  § 2's **His stops** bullet runs `stop-cards` once, read-only, on a project target only; § 3 opens with
 //       **Cleared for you**, before the Headline, from `cleared[]`, `undo <n>` run by repair § 3's paragraph, a `none:`
 //       undo never run, and Look only and a dry run running nothing.
@@ -38,6 +38,9 @@
 //       lands none on a stopped call, and names Look only, Steer only and a dry run; reshuffle R1 and R4 carry the
 //       `taken` rows; ADR 0090 § p72-7 has d1-d6, its Decided for you and the BOARD_LANDS sentence, and § p71-5's d4
 //       its amendment line.
+//   s12 a parallel stop's Defer (p72-12, ADR 0090 § p72-12): `defer --closure` only on a card whose `stop.closure` is
+//       true, the plain form on false or absent, never by the session's judgement; exits 3 and 1 write nothing, and no
+//       exit falls back to the plain defer; what it closes is said before the Board or the first call.
 // One pure function, check(files, consts), returns the failing rules; every control mutates one place and fails exactly
 // its rule. Reads files only (the python child imports the two scripts, which run nothing at import).
 import { test } from 'node:test'
@@ -276,6 +279,16 @@ function check(files, consts) {
   need('s11', 'ADR 0090 § p72-7', p727, ['**Decided for you**', exact])
   need('s11', 'ADR 0090 § p71-5', p715, ['by p72-7, § p72-7 below.)*'])
 
+  // s12: a parallel stop's Defer lands with its closure (p72-12).
+  need('s12', '§ 3.7 Landing', landing, [
+    '`… defer --tasks <t>[,<each stop.dependants[].slug>] --rollout <rollout note>`',
+    'On a card whose `stop.closure` is true (p72-12, ADR 0090 § p72-12), `defer` is `… defer --closure --tasks <t>[,<each stop.dependants[].slug>] --rollout <rollout note>`',
+    'A card with `stop.closure` false (an engine from before p72-5) or absent (a chain) takes the plain form above; never add `--closure` by your own judgement',
+    '3 is a member running, integrating, awaiting Integration or held by an undecided RACE or UNVERIFIED: nothing is written, the stop stands',
+    "1 writes nothing, and the report gives its `ERROR:` line", 'No exit falls back to the plain defer'])
+  need('s12', '§ 3.7', s37, ['Before the Board or the first call, name too each card whose `stop.closure` is true, and say that its Defer'])
+  if (!sec(adr, /^## p72-12: an orient defers a parallel stop with its closure$/)) flag('s12', 'ADR 0090 § p72-12 is missing')
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -297,7 +310,7 @@ function move(text, startRe, beforeHeading) {
   return text.replace(`${s}\n`, '').replace(`\n${beforeHeading}`, `\n${s}\n${beforeHeading}`)
 }
 
-test('the orient, its stop cards, orient-all\'s lines and the docs agree (s1-s9)', () => {
+test('the orient, its stop cards, orient-all\'s lines and the docs agree (s1-s12)', () => {
   const res = check(FILES, CONSTS)
   assert.deepEqual(res.fails, [], res.details.join('\n'))
 })
@@ -371,6 +384,15 @@ test('each needs-you ruling control (p72-7) fails with exactly its rule', () => 
   only(swap(FILES, ADR90, '## p72-7: an orient takes a needs-you ruling from its prompt', '## p72-7: prompt rulings'), CONSTS, ['s11'],
     'adr section')
   only(swap(FILES, ADR90, 'by p72-7, § p72-7 below.)*', ')*'), CONSTS, ['s11'], 'adr amendment')
+})
+
+test('each closure defer control (p72-12) fails with exactly its rule', () => {
+  const o = (from, to) => swap(FILES, ORIENT, from, to)
+  only(o('defer --closure --tasks', 'defer --tasks'), CONSTS, ['s12'], 'no --closure')
+  only(o('On a card whose `stop.closure` is true (p72-12, ADR 0090 § p72-12), `defer` is', '`defer` is'), CONSTS, ['s12'],
+    'unconditional')
+  only(o('No exit falls back to the plain defer', 'Exit 3 falls back to the plain defer'), CONSTS, ['s12'], 'fallback')
+  only(o('name too each card whose `stop.closure` is true', 'name nothing more'), CONSTS, ['s12'], 'unsaid')
 })
 
 test('each hands-on step control (p67-2) fails with exactly its rule', () => {
