@@ -42,6 +42,9 @@
 //   s21 (p72-13) S1a sits between S1 and S2, in the order line too, and moves each `engines[]` row by `move-held`: one
 //       at a time, a refusal printed and left for the next pass, a call its tool cut off read by `stops`; S1 names
 //       `engines[]` and its share of `due`, S0's command 9 the verb, and S7's last line counts the moves and refusals.
+//   s22 (p72-9) route `felt` leaves a check an agent can make only in a browser session, or with a key already on this
+//       Mac, to a task: stops.md's Routes block names `--act tasked`, what is still his and which open task may be named,
+//       and S6 takes the waits a `tasked` this pass wrote names (tests/stops-routes.test.sh's R5 runs the act itself).
 // No s4 or s6: the fence classes sign-ruling refuses and the Decided-for-you refusals are run, one refusal per class,
 // by tests/stops-pass.test.sh's T2. One pure check(files) returns the sorted failed rules: the real tree gives [], and each control mutates one string in
 // memory and must fail exactly its rule. Reads files only.
@@ -65,7 +68,7 @@ const PATHS = {
   adr0076: 'docs/adr/0076-ready-chains-wait-on-one-waiting-list.md',
   claude: 'CLAUDE.md',
 }
-const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's15', 's16', 's17', 's18', 's19', 's2', 's20', 's21', 's3', 's5',
+const RULES = ['s1', 's10', 's11', 's12', 's13', 's14', 's15', 's16', 's17', 's18', 's19', 's2', 's20', 's21', 's22', 's3', 's5',
   's7', 's8', 's9']
 
 const ALLOWED = new Set(['unfinished-rollout.py stops', 'engine-snapshot.py resolve', 'engine-snapshot.py move-held',
@@ -338,6 +341,14 @@ function check(F) {
   has('s21', span(stops, /^## S7\. The last line$/, /^## /), ['<l> left; <e> engines: <m> moved, <r> refused; <s> schedule runs:',
     'one that printed `changed: false` included'])
 
+  // s22 (p72-9): a check only an agent's browser or key can make waits on its task, and S6 schedules that task
+  has('s22', block, ['*An agent can make it, but only in a browser session or with a key already on this Mac* (p72-9). `stops-record --act tasked',
+    'it is the system\'s while the task is open, and his once the task has ended with the check still open',
+    'Name only an open task an agent can finish unattended that already makes this check, never a sitting or a conversation-gated task; otherwise file its own.',
+    '*Anything else is his*, rule 5 on this pass: a reading that fails it (no fix is filed), a key that is not on this Mac or a read that needs his sign-in, and a check any part of which is how something feels or looks.'])
+  has('s22', span(stops, /^- \*\*What it takes\.\*\*/, /^- \*\*/), [
+    'each `unbuilt[]` wait whose `row` and `on` are a `tasked` this pass wrote, or one S2 finished (p72-9)'])
+
   return [...out].sort()
 }
 
@@ -434,6 +445,9 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s21', "S1's due", swap('stops', 'It counts every `engines[]` row too', 'It counts no `engines[]` row')],
     ['s21', 'a refused move marked his', swap('stops', 'never marked his, never tried twice in', 'marked his, never tried twice in')],
     ['s21', "S7's moves uncounted", swap('stops', '; <e> engines:\n<m> moved, <r> refused', '')],
+    ['s22', 'a sitting may be named', swap('stops', ', never a sitting or a\n    conversation-gated task', '')],
+    ['s22', 'S6 leaves the check tasks', swapIn('stops', S6, '; and each `unbuilt[]` wait whose `row` and `on` are a\n  `tasked` this pass wrote, or one S2 finished (p72-9): its `--home`, and the task it printed', '')],
+    ['s22', 'a browser check his again', swap('stops', '*Anything else is his*, rule 5 on this pass: a reading', '*Anything else is his*, rule 5 on this pass: a check that needs a browser session, a reading')],
   ]
   for (const [rule, why, files] of controls) only(files, [rule], `${rule}: ${why}`)
   assert.deepEqual([...new Set(controls.map(([r]) => r))].sort(), RULES, 'every rule has a control')

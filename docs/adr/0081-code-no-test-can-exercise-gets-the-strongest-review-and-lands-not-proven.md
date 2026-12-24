@@ -68,6 +68,10 @@ should need before it merges, he picked: **a stronger review, then land flagged.
    else, a failing reading or a check that needs a browser session, a key, or how something feels or looks, is
    marked his on that pass and stays on his list. A carried fix's Felt check stays his alone: it is the evidence
    that proves the fix.
+   *Amended 2026-12-24 (p72-9, ADR 0090 § p72-9):* a check that needs a browser session, or a key already on this Mac,
+   is no longer marked his: the pass leaves it to a task an agent makes it in, and it is his only once that task has
+   ended with the check still open. A failing reading, a key that is not on this Mac or needs his sign-in, and how
+   something feels or looks are still marked his on that pass.
    *Amended 2026-12-19 (p73-1):* on the Stops Board of 15 Dec 2026, shown 34 open Felt checks across four projects,
    Lachy said of the Chorus ones: "It's almost like it's this river where I'm dropping in changes and then seeing but
    it's just too much work if I keep on intentionally seeing every single change that happens. I will just let you

@@ -521,37 +521,37 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      question's row) or held-by-design/quiet (a Stage quiet's, a Mac-wide hold by design, flagged, no
                      row).
   cleared            act (began | rerouted | waits | set-aside | signed | answered | parked | handed-back | taken-back |
-                     checked | his | left | overturned),
+                     checked | tasked | his | left | overturned),
                      source (the stop's needs-you source, or broken-wait), key (12 hex: _pass_mark_key's), home (the
                      slug of the note its `## Stops pass` entry sits on), why (the reason, typed once, or composed for a
                      held or refused `left`); did?, undo? (a closing line's, any act but began, and required there: the
-                     act in words, and how to undo it: a command repair runs on his word, or a value that starts
-                     `none: `, which it never runs; a began line carries neither), of? (a began line's, and required
-                     there: the act it opens), stopKind?, text?, stopTask?, stopRollout?, project?, since? (the stop's
-                     needs-you keys: its kind, text, task, rollout, project and since; `kind` is a common key), held?,
-                     pausedFor? (a held reading), ruling?, where? (a signature's or an answer's quoted ruling and its
-                     file), proposal? (a his mark's), then? (schedule), thenTasks? (what a rule-1 act leaves for
-                     schedule: unfinished-rollout.py `stops`' owed), place?, waitsOn?, filed?, ran? (the model id that
-                     ran the pass), refused? (a writer's line), answerAt? (the instant record-answer --now takes),
-                     recordTs? (its answer-recorded line's ts; a handed-back line's, its Run-record handed-back
-                     line's, p72-1), undoes? (an overturned line's act: rerouted | waits | set-aside | signed | answered
-                     | parked | handed-back | taken-back | checked | his), markedKey? (12 hex: the key of the stop an
-                     overturn marks his), stage? (run | integration | leg: where a signed gate's task went, leg a
-                     Leg's own signature of a settled publish, p72-2), handedAt? (the
-                     instant a pass hand-back's --begin stamps and hand-back --now takes, p72-1), reading? (a handed-back
-                     row's reading at --finish), route? (the stop's route: sign-in | precedent | read-only | felt, or
-                     read-key: the standing approval's signing of a declared read key, p72-3), gatesLeft? (an int >= 1:
-                     a read-key signing's, how many of its task's gates it left pending, so its did says the task
-                     stays gate-pending), saw?
-                     (a checked line's reading), precedent? (the task a precedent signature names), settled? (a
-                     settled publish's changes, p72-2: 1 to CLEARED_SETTLED_MAX objects of exactly change, at most
-                     CLEARED_CHANGE_MAX characters, task, section and date), oldValue? (its way back: each change's
-                     old value, at most CLEARED_OLD_MAX characters), compact? (true: its did names the changes by
-                     count, the line being too long in full; both lines of its pair carry it; these three sit only on
+                     act in words, and how to undo it: a command repair runs on his word, or a value that starts `none:
+                     `, which it never runs; a began line carries neither), of? (a began line's, and required there: the
+                     act it opens), stopKind?, text?, stopTask?, stopRollout?, project?, since? (the stop's needs-you
+                     keys: its kind, text, task, rollout, project and since; `kind` is a common key), held?, pausedFor?
+                     (a held reading), ruling?, where? (a signature's or an answer's quoted ruling and its file),
+                     proposal? (a his mark's), then? (schedule), thenTasks? (what a rule-1 act leaves for schedule:
+                     unfinished-rollout.py `stops`' owed), place?, waitsOn? (a waits line's tasks; a tasked line's one,
+                     the task an agent makes the check in, p72-9), filed? (the task the act filed), ran? (the model id
+                     that ran the pass), refused? (a writer's line), answerAt? (the instant record-answer --now takes),
+                     recordTs? (its answer-recorded line's ts; a handed-back line's, its Run-record handed-back line's,
+                     p72-1), undoes? (an overturned line's act: rerouted | waits | set-aside | signed | answered |
+                     parked | handed-back | taken-back | checked | tasked | his), markedKey? (12 hex: the key of the
+                     stop an overturn marks his), stage? (run | integration | leg: where a signed gate's task went, leg
+                     a Leg's own signature of a settled publish, p72-2), handedAt? (the instant a pass hand-back's
+                     --begin stamps and hand-back --now takes, p72-1), reading? (a handed-back row's reading at
+                     --finish), route? (the stop's route: sign-in | precedent | read-only | felt, or read-key: the
+                     standing approval's signing of a declared read key, p72-3), gatesLeft? (an int >= 1: a read-key
+                     signing's, how many of its task's gates it left pending, so its did says the task stays
+                     gate-pending), saw? (a checked line's reading), precedent? (the task a precedent signature names),
+                     settled? (a settled publish's changes, p72-2: 1 to CLEARED_SETTLED_MAX objects of exactly change,
+                     at most CLEARED_CHANGE_MAX characters, task, section and date), oldValue? (its way back: each
+                     change's old value, at most CLEARED_OLD_MAX characters), compact? (true: its did names the changes
+                     by count, the line being too long in full; both lines of its pair carry it; these three sit only on
                      a signed line or a began of one, compact and stage leg only beside settled), retired? (true: a
-                     parallel rerouted's or parked's, p72-5: its defer --closure removed each task's tree and closed
-                     any open PR with its branch deleted, which its did says and its undo does not reopen). Acts:
-                     p71-4's, and p72-1's handed-back, taken-back and checked. No rollout, no task; lands in
+                     parallel rerouted's or parked's, p72-5: its defer --closure removed each task's tree and closed any
+                     open PR with its branch deleted, which its did says and its undo does not reopen). Acts: p71-4's,
+                     p72-1's handed-back, taken-back and checked, and p72-9's tasked. No rollout, no task; lands in
                      cleared.jsonl. p71-4: reconcile-rollout.py _stops_emit, its one writer.
   machine-sleep      at, wake (UTC Z stamps, at no later than wake: one closed sleep of the Mac, its Sleep and its full
                      Wake, as `pmset -g log` shows it). No rollout, no task; lands in machine.jsonl. p57-4: pmset keeps
@@ -2048,9 +2048,9 @@ SUITE_ID_RE = re.compile(r"s-[0-9a-f]{16}\Z")
 HEX12_RE = re.compile(r"[0-9a-f]{12}\Z")
 # p71-4: Cleared for you's acts (the Stops pass, reconcile-rollout.py _stops_act). `began` opens an act (its `of` one of
 # the rest); an `overturned` line names the act it undoes in `undoes`, never `began`, `left` or `overturned`. p72-1's
-# routes add `handed-back`, `taken-back` (route sign-in) and `checked` (route felt).
+# routes add `handed-back`, `taken-back` (route sign-in) and `checked` (route felt), and p72-9 `tasked` (route felt).
 CLEARED_ACTS = ("began", "rerouted", "waits", "set-aside", "signed", "answered", "parked", "handed-back", "taken-back",
-                "checked", "his", "left", "overturned")
+                "checked", "tasked", "his", "left", "overturned")
 CLEARED_OPENS = CLEARED_ACTS[1:]
 CLEARED_UNDOES = tuple(a for a in CLEARED_OPENS if a not in ("left", "overturned"))
 CLEARED_SOURCE_MAX = 80      # a source, a kind, a held reading, a model id

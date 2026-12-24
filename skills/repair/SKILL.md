@@ -53,8 +53,8 @@ under leg.py's lock. Under `--stops` (`stops.md`) it also runs `leg.py wait-on`,
 `set aside` line is that pass's Leg-log write (its `--not-taken` form, p72-1, takes back a sign-in hand-back no session
 took, setting the row aside again), and `reconcile-rollout.py stops-record` and `sign-ruling`, which write
 each stop's `## Stops pass` entry and its Cleared for you lines (`~/.local/state/thread/events/cleared.jsonl`); its
-routes (p72-1, `skills/repair/stops.md` § Routes) add `hand-back` of a chain's sign-in set-aside, a `sign-ruling --precedent` and a
-`stops-record --act checked` of a Felt check an agent can make, none of them a new writer, and, through stops.md's S6, schedule's **Under the Stops pass.** runs (p72-4), whose writes are schedule's own. On a `chain copy missing` restart blocker, or a never-begun note's missing `chain_copies:`, it also
+routes (p72-1, `skills/repair/stops.md` § Routes) add `hand-back` of a chain's sign-in set-aside, a `sign-ruling --precedent`, a
+`stops-record --act checked` of a Felt check an agent can make, and a `stops-record --act tasked` of one an agent can make only in a browser or with a key (p72-9), which files the task it is made in, none of them a new writer, and, through stops.md's S6, schedule's **Under the Stops pass.** runs (p72-4), whose writes are schedule's own. On a `chain copy missing` restart blocker, or a never-begun note's missing `chain_copies:`, it also
 runs `leg.py copies`, which remakes the Chain copy (or makes them) and writes at most the note's `chain_copies:` (ADR
 0067 d2, ADR 0075 d4). On the Chorus Stage its restart is
 `leg.py restarted --listed`, which lists the chain on the Waiting list (stamping `start: unattended`) instead of starting it (ADR 0076
@@ -815,7 +815,9 @@ re-enters a task, so 3i runs for a done or archived rollout's row too.
 the line with `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py cleared --since <its date>`
 and run its `undo` as written, with his words, in single quotes, in place of `"<his words>"`. A value that starts
 `none:` is never run: read him its sentence instead (an answer handed back, a broken wait's set-aside and a signature
-made at Integration have no undo verb, and so has a take-back of a sign-in hand-back no session took, p72-1). The
+made at Integration have no undo verb, and so has a take-back of a sign-in hand-back no session took, p72-1). A
+`tasked` line's (p72-9) says his two ways instead: drop the task it names and the Felt check reads his at once, or try it
+himself and record it (§ 3h). The
 routes' undos (p72-1): a `handed-back` line's is `leg.py wait-on --not-taken --overturn`, which takes the row back and
 marks it his (`sign-in-overturned`); a `checked` line's is `stops-record --overturn checked`, which reopens the Felt check
 and marks it his; a `signed` line's, a precedent's or a read-only ruling's, is `sign-ruling --unsign` as before. A settled

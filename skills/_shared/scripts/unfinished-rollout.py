@@ -824,7 +824,11 @@ failed once the fix it filed is due, was dropped or is gone. Kind `hands-on`, ro
 archived rollout's too, or null), `text` the row's, act `try it by hand, then record it: …` (FELT_ACT), and `detail`
 the exact command, `python3 -B <this tree's reconcile-rollout.py> felt-check --task <task> --tasks-dir <the tasks dir
 read> --passed|--failed "<what you saw>"`, shell-quoted: felt-check is guard-exempt, so this tree's copy (at p52-2 or
-later by construction) records it, never the rollout's snapshot. Nothing is pushed or notified.
+later by construction) records it, never the rollout's snapshot. Nothing is pushed or notified. An open check the Stops
+pass left to a task an agent makes it in (p72-9, felt_task; `stops-record --act tasked`) carries that task's slug as
+`agentTask`, read live: while the task is open (agent_task: found, and `open`, `in_progress`, in review or gate-pending,
+not taken out for a ruling) its act is `wait for [[<task>]]: …` (FELT_TASK_ACT) and its why `felt-tasked`; once it has
+ended with the check still open, the item is his, act FELT_ACT, why `felt-task-ended` saying how (CHECK_TASK_ENDED).
 Then the changed-for-you rows (p47-16, ADR 0080 d5; execute § 6.5 (i)): one item per open or unconfirmed row of a
 `## Merge settings` section (reconcile-rollout.py _settings_open_rows, `merge-settings.py rows`' one reader; never a
 dismissed, restored or void row), read from every note reconcile-rollout.py _settings_notes picks, the tasks dir's root
@@ -870,10 +874,10 @@ Whose each stop is, since when and why (p71-3, ADR 0090 § p71-3; Chorus ADR 013
   the run route (rr._gate_stage: sign-ruling refuses both at Integration) every pending gate of which one route answers
   (gate_route: rr._gate_precedent, rr._read_only_read), none a spend, a cannot_undo class, a live publish or one
   Upkeep's fence refuses; `felt`, an `open` Felt check on a task that is not a carried
-  fix. A spent sign-in route (state C) is his at once, why `sign-in-overturned`, `sign-in-untaken` or `sign-in-tried`;
-  a reason whose server its Launch does not declare is his, why `sign-in-undeclared`, its `detail` opening with the
-  Launch line to add (its `## Needs you` question, when it has one, on the next line). A stop's `why` is the same
-  routed or not.
+  fix, spent once the agent's task the pass left it to has ended with it open (p72-9). A spent sign-in route (state C)
+  is his at once, why `sign-in-overturned`, `sign-in-untaken` or `sign-in-tried`; a reason whose server its Launch does
+  not declare is his, why `sign-in-undeclared`, its `detail` opening with the Launch line to add (its `## Needs you`
+  question, when it has one, on the next line). A stop's `why` is the same routed or not.
 - *Unclosed* (p72-1; unclosed_items): a serial chain whose every row is done, whose Complete never ran and which the
   Waiting list does not list, its latest Leg stamp (`began`, `resumed`, `closed`) at least UNCLOSED_QUIET_HOURS old:
   source `unclosed`, kind `hands-on`, `his`, its why by why the list leaves it off (UNCLOSED_WHY: `unclosed-hand`,
@@ -921,7 +925,8 @@ stdout is one JSON line: {"count": n, "his": n, "clearing": n, "items": [{"kind"
 hand-over | hold-cycle | left-out | take-out | felt-check | merge-setting | unclosed | sign-in-hold,
 "rollout": <slug> | null, "project", "task": <slug> | null, "text", "act", "detail": <str> | null, "owner": his |
 system, "since": <str> | null, "why": <str>, "proposal": <str> | null[, "route": sign-in | precedent | read-only | felt][, a sign-in-hold's "servers",
-"signed_out", "signed_in", "launch"]}], "warns": ["WARN: ...", ...]}, `count` the items, `his` those whose owner is
+"signed_out", "signed_in", "launch"][, a Felt check's "agentTask": <slug> | null (p72-9; null when its entry names
+none)]}], "warns": ["WARN: ...", ...]}, `count` the items, `his` those whose owner is
 `his` and `clearing` the rest (his + clearing == count; a freed row, p67-2, counts here, its act naming what clears it); the
 first eight keys of an item are p48-1's, unchanged, so a reader
 that ignores the rest reads the list as before; `project` the task's `projects:` names comma-joined (the rollout's
@@ -948,8 +953,9 @@ parallel set-aside needs it, lead-integrate.py) unloadable.
 starts the pass only while `due` > 0) is the Stops pass's list: read-only, one process, the `needs-you` reading
 (needs_reading, its one copy) at the same --now, --gh-bin and --tasks-dir, never _share_walks'd by a writer that loads it
 (reconcile-rollout.py's recording verbs read the same reading in-process, stops_reading). stdout is one JSON line:
-- `stops[]`: every `system` item (owner rule 4) but a freed row (`freed[]`, below) and a sign-in hold (p72-6: a
-  `sign-in-room` one lifts by itself, so no pass can clear it, and it is never due) whose home note home_of finds (the
+- `stops[]`: every `system` item (owner rule 4) but a freed row (`freed[]`, below), a sign-in hold (p72-6: a
+  `sign-in-room` one lifts by itself, so no pass can clear it, and it is never due) and a Felt check that waits on an
+  agent's open task (p72-9, `agentTask`: that task makes it, so it is never due or held) whose home note home_of finds (the
   first of its task and its rollout the walk index finds: the note its `## Stops pass` mark sits on, apply_marks' and
   the recording verbs' one copy; an item with none is not listed, with one WARN), each with its needs-you keys plus
   `key` (rr._pass_mark_key(source, text)), `home` (that note's slug), `held` and `pausedFor` (held_of, below),
@@ -976,7 +982,8 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   why, project}: read only, never counted. `project` (p72-4) is the `on` note's project_label, else `no project`. A
   live parallel note's waits are listed too (p72-5, parallel_unbuilt): each queued linked task's unmet dependency
   (rr._dep_status, resolved through rr._fold_unit) on a note neither landed, merged nor dropped that names no live
-  rollout.
+  rollout. So is each Felt check that waits on an agent's open task naming no live rollout (p72-9, check_unbuilt), its
+  `row` the checked task and its `rollout` that task's, or null.
 - `freed[]` (p67-2): each freed left-out row (needs-you's state 5 with STEP_DONE_ACT: his Done named every step), {task,
   home, project}: never in `stops[]`, never counted or acted on. It waits for its project's next default or Steer-only
   orient (a child orient orient-all starts included), whose § 6 schedules it and then takes its step entries off.
@@ -1018,7 +1025,8 @@ signs for 45 minutes, so that rollout's other stops read `held: lead working` fo
 pause neither part reads. A serial chain is not affected.
 The ledger is read whole, as attributes (CLAUDE.md's review rule): `last`, `owed` and `unrecorded` read every line of
 any age; an unreadable cleared.jsonl reads `last: null` everywhere, with one WARN. `rerouted` reads a set-aside home's
-`## Stops pass` entries whole, the same way. Exit 0, or 2 (no stdout, one
+`## Stops pass` entries whole, the same way, and so does `agentTask` a Felt check's home's (p72-9, felt_task: the newest
+`tasked`, `his` or `overturned` entry for its key, unless its check was re-opened since). Exit 0, or 2 (no stdout, one
 `unfinished-rollout:` line): a missing tasks dir, a --now that is no ISO time, or a script unloadable.
 
 `cleared` (p71-4; CONTEXT.md **Cleared for you**) prints Cleared for you's closing lines (run_record.read_cleared, never
@@ -3760,6 +3768,8 @@ STEP_WAITING_MAX = 3   # the plain names a step's why lists of what waits on it,
 # A Felt check's act (p52-2, ADR 0081 d3): the verb is guard-exempt, so any root at p52-2 or later records it.
 FELT_ACT = ("try it by hand, then record it: reconcile-rollout.py felt-check from any thread-skill root at p52-2 or later "
             "(never the rollout's snapshot)")
+# A Felt check's act while a task an agent makes it in is open (p72-9, felt_task).
+FELT_TASK_ACT = "wait for [[{task}]]: an agent makes the check there and records it"
 # A changed-for-you row's act when no live rollout's /thread:repair reaches it (p47-16, ADR 0080 d5): its rollout is
 # done, archived, gone or none, so the detail's own restore and dismiss commands are the way.
 MERGE_SETTING_ACT = ("restore or dismiss with the command in its detail; an engine-snapshot: refusal names the root to "
@@ -3806,6 +3816,10 @@ WHYS = {
     "take-out": "{task} was taken out of its rollout {times} and waits for a ruling.",
     "felt-open": "{task} has landed and waits for you to try it by hand.",
     "felt-again": "{task} waits for you to try it by hand again.",
+    # p72-9 (ADR 0090 § p72-9): a Felt check the Stops pass left to an agent's task, open and once it has ended
+    "felt-tasked": "{task} has landed, and an agent makes its check in a task of its own.",
+    "felt-task-ended": "{task} has landed and waits for you to try it by hand: the agent task that was to check it "
+                       "{how}.",
     "merge-setting": "A merge setting was changed for {task} and waits for you to restore or dismiss it.",
     # p72-1 (ADR 0090 § p72-1): a sign-in stop's route, and what it reads when no route is left
     "sign-in-handed": "{task} was handed back after a sign-in stop and waits for a session signed in to {tool} to "
@@ -3855,6 +3869,16 @@ ASIDE_WHERE = {"plan-blocked": "at its plan", "review-blocked": "at its review",
 # A set-aside's {cause}, the first that matches: its work in a place its chain cannot write to, a question it left, none.
 ASIDE_CAUSE = {"elsewhere": ": its work is in a place its chain cannot write to", "question": ": it left a question",
                None: ""}
+# How an agent's check task ended with the check still open (`felt-task-ended`'s {how}), by agent_task's reason; `unnamed`
+# is a `tasked` entry that names no task (p72-9).
+CHECK_TASK_ENDED = {"missing": "is not found", "dropped": "was dropped", "landed": "finished and left it open",
+                    "taken-out": "was taken out of its rollout and waits for a ruling", "parked": "is parked",
+                    "stopped": "stopped", "unnamed": "is not named"}
+# The statuses in which an agent's check task may still make its check (agent_task), taken out for a ruling aside.
+CHECK_TASK_OPEN = ("open", "in_progress", "review", "gate-pending")
+FELT_ACTS = ("tasked", "his", "overturned")   # the entries felt_task reads: a later `left` never hides a `tasked`
+# A `tasked` entry's opening: the task that makes the check (reconcile-rollout.py _stops_record_act writes it).
+CHECK_TASK_RE = re.compile(r"^\[\[([^\[\]]+)\]\]")
 # A reason that says the work lies where the chain cannot write, after leg.py set-aside's opening.
 ELSEWHERE_RE = re.compile(r"^(?:Set aside by Leg \d+ of \[\[[^\]]*\]\]:\s*)?(?:work\s+elsewhere|wrong\s+launch|"
                           r"wrong\s+checkout|launch\s+mismatch|work\s+lies\s+outside)(?![A-Za-z0-9_])", re.I)
@@ -4054,11 +4078,12 @@ def sign_in_state(rr, note, rollout_note, reason, pre, serial):
 
 
 def route_of(rr, gi, source, note, *, slug=None, gates=(), tasks_dir=None, rollout_note=None, serial=False,
-             felt=None):
+             felt=None, tasked=None):
     """p72-1 (ADR 0090 § p72-1): the route a stop rules 1 and 2 call his may take first, else None. A gate item reads
     its task's (gate_route, over all its pending `gates`); a set-aside reads `sign-in` in state A (sign_in_state: set
     aside on a preflight sign-in, a chain with `start: unattended`, its server declared in `## Launch`, never spent);
-    a Felt check reads `felt` when `open` (felt) on a note that is not a carried fix. ROUTES holds every route."""
+    a Felt check reads `felt` when `open` (felt) on a note that is not a carried fix, unless the agent's task it was left
+    to (`tasked`, felt_task's) has ended with it still open (p72-9: the route is spent). ROUTES holds every route."""
     if source == "gate":
         return gate_route(rr, gi, tasks_dir, slug, note, gates)
     if source == "set-aside":
@@ -4066,8 +4091,48 @@ def route_of(rr, gi, source, note, *, slug=None, gates=(), tasks_dir=None, rollo
         pre = PREFLIGHT_SIGN_IN_RE.match(reason)
         return sign_in_state(rr, note, rollout_note, reason, pre, serial)[0] if pre else None
     if source == "felt-check":
-        return "felt" if felt == "open" and note is not None and not rr._carried_fix(note) else None
+        spent = tasked is not None and tasked["reason"] is not None
+        return "felt" if felt == "open" and note is not None and not rr._carried_fix(note) and not spent else None
     return None
+
+
+def agent_task(rr, slug, index):
+    """The one open or ended rule of a task an agent makes a Felt check in (p72-9, ADR 0090 § p72-9), read live:
+    (unit, reason), `unit` the note it resolves to (rr._fold_unit over the walk `index`) as its note is spelt, `reason`
+    None while it is open (CHECK_TASK_OPEN), else how it ended (CHECK_TASK_ENDED's key): not found, dropped or a dead
+    tombstone, landed, taken out for a ruling (taken_out_next, `rewrite` aside), parked, or any other status (blocked,
+    plan- or review-blocked). felt_task reads it, and reconcile-rollout.py's `stops-record --act tasked --waits-on`."""
+    unit, entry, _folded = rr._fold_unit(slug, index)
+    if entry is None:
+        return unit, "missing"
+    unit, note, st = entry[0].stem, entry[1], rr._status(entry[1])
+    if st in ("dropped", "merged"):
+        return unit, "dropped"
+    if rr._landed(note):
+        return unit, "landed"
+    if taken_out_next(rr, note) not in (None, rr.TAKEN_OUT_REWRITE):
+        return unit, "taken-out"
+    return unit, None if st in CHECK_TASK_OPEN else "parked" if st == "parked" else "stopped"
+
+
+def felt_task(rr, note, key, opened, index):
+    """The agent's task an open Felt check waits on (p72-9), or None when the Stops pass left it to none: {task (the
+    slug as its entry names it), reason (agent_task's: None while it is open)}. It is read from the newest of the note's `## Stops pass` entries for (felt-check, `key`) whose word is one of FELT_ACTS, the entries read whole, of
+    any age, as attributes (CLAUDE.md's review rule): a `tasked` one opens `[[<task>]]`, and one that names no task
+    reads ended (`task` None), so it never hides the check. An entry stamped before `opened`, the open line's stamp,
+    stands for an earlier check and is not read (apply_marks' rule: an equal or an unparseable stamp keeps it)."""
+    last = next((e for e in reversed(pass_entries(rr, note, "felt-check")) if e["key"] == key and
+                 e["word"] in FELT_ACTS), None)
+    if last is None or last["word"] != "tasked":
+        return None
+    at, since = rr._parse_ts(last["at"]), rr._parse_ts(opened)
+    if at is not None and since is not None and at < since:
+        return None
+    m = CHECK_TASK_RE.match(last["proposal"] or "")
+    task = rr._wikilink_slug(m.group(1)) if m else None
+    if not task:
+        return {"task": None, "reason": "unnamed"}
+    return {"task": task, "reason": agent_task(rr, task, index)[1]}
 
 
 def leg_soft(rr, warns):
@@ -4712,15 +4777,25 @@ def needs_reading(rr, tasks_dir, now, gh_bin, warns):
                   f"{q(os.path.abspath(str(tasks_dir)))} --passed|--failed \"<what you saw>\"")
         note = walk.index.get(row["slug"].lower())
         st = rr._felt_state(note[1]) if note and row["state"] == "open" else None
-        route = route_of(rr, gi, "felt-check", note[1] if note else None, felt=row["state"])
+        # p72-9: a check the Stops pass left to an agent's task waits on it while it is open, and is his once it ended
+        tasked = felt_task(rr, note[1], stop_key(rr, "felt-check", row["text"]), st["stamp"], walk.index) \
+            if st and not rr._carried_fix(note[1]) else None
+        route = route_of(rr, gi, "felt-check", note[1] if note else None, felt=row["state"], tasked=tasked)
+        name, act = plain_name(row["slug"], note[1] if note else None), FELT_ACT
+        why = why_of("felt-open" if row["state"] == "open" else "felt-again", task=name)
+        if tasked is not None and tasked["reason"] is None:
+            act = FELT_TASK_ACT.format(task=tasked["task"])
+            why = why_of("felt-tasked", task=name)
+        elif tasked is not None:
+            why = why_of("felt-task-ended", task=name, how=CHECK_TASK_ENDED[tasked["reason"]])
         item = needs_you_item("hands-on", "felt-check", row["rollout"] or None,
-                              project_label(rr, note[1]) if note else "no project", row["slug"], row["text"], FELT_ACT,
+                              project_label(rr, note[1]) if note else "no project", row["slug"], row["text"], act,
                               detail, owner=owner_of(None, "felt-check", "hands-on", route=route)[0],
-                              since=stamp_z(rr, st["stamp"]) if st else None,
-                              why=why_of("felt-open" if row["state"] == "open" else "felt-again",
-                                         task=plain_name(row["slug"], note[1] if note else None)))
+                              since=stamp_z(rr, st["stamp"]) if st else None, why=why)
         if route is not None:
             item["route"] = route
+        if tasked is not None:
+            item["agentTask"] = tasked["task"]
         items.append(item)
     items += merge_setting_items(rr, walk, tasks_dir, {p.stem.casefold() for p, _n in live})
     items += unclosed_items(rr, tasks_dir, walk, live, now, warns)
@@ -5141,6 +5216,18 @@ def parallel_unbuilt(rr, tasks_dir, notes, walk):
     return out
 
 
+def check_unbuilt(rr, tasks_dir, item, walk):
+    """`unbuilt[]`'s row of a Felt check that waits on an agent's task (p72-9; needs_reading's `agentTask`): one, in
+    parallel_unbuilt's shape, while that task names no live rollout, so nothing runs it: {rollout (the checked task's, or
+    null), row (the checked task), on (the agent task's unit), why (rr._dep_status's text: `open` once it is filed),
+    project (the `on` note's project_label)}; else []."""
+    _unit, entry, _folded = rr._fold_unit(item["agentTask"], walk.index)
+    if entry is None or rr._live_rollout(tasks_dir, entry[1].get("rollout")):
+        return []
+    return [{"rollout": item["rollout"], "row": item["task"], "on": entry[0].stem,
+             "why": rr._dep_status(item["agentTask"], walk.index)[1], "project": project_label(rr, entry[1])}]
+
+
 def ledger_lines(warns):
     """Cleared for you's lines, `began` ones included (run_record.read_cleared), or None with one WARN when the file
     cannot be read."""
@@ -5422,11 +5509,14 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
     items, walk = needs_reading(rr, tasks_dir, now, gh_bin, warns)
     lines = ledger_lines(warns)
     newest = ledger_newest(lines)
-    stops, freed = [], []
+    stops, freed, checks = [], [], []
     for item in items:
         if item["owner"] != "system":
             continue
         if item["source"] == SIGN_HOLD:   # p72-6: a room hold lifts by itself, so no pass can clear it or is due for it
+            continue
+        if item.get("agentTask"):   # p72-9: its open check task makes it, so no pass is due for it; S6 schedules the task
+            checks += check_unbuilt(rr, tasks_dir, item, walk)
             continue
         home = home_of(item, walk.index)
         if item["source"] == "left-out" and item["act"] == STEP_DONE_ACT:   # p67-2: its project's orient takes it
@@ -5449,6 +5539,7 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
             entry.update(handed_entry(rr, tasks_dir, now, gh_bin, item, home[0].stem, lines, warns, walk.index))
         stops.append(entry)
     broken, unbuilt = broken_rows(rr, tasks_dir, now, warns)
+    unbuilt += checks
     for b in broken:
         h = held_of(rr, tasks_dir, now, gh_bin, b["rollout"], "broken-wait", warns)
         b.update(held=h["held"], pausedFor=h["pausedFor"], last=newest.get((b["key"], b["home"].casefold()),
@@ -5645,7 +5736,7 @@ OVERTURN_OPEN = "You overturned the Stops pass's "
 WORDS_LABELS = ("Needs a change", "In my words")   # the free-words options an ask leaves off (it has Other)
 ASK_MAX = 4   # AskUserQuestion's options a question
 STOP_CLEARED_ACTS = ("rerouted", "waits", "set-aside", "signed", "answered", "parked", "handed-back", "taken-back",
-                     "checked")   # cleared[]'s acts (p72-1's three included)
+                     "checked", "tasked")   # cleared[]'s acts (p72-1's three and p72-9's tasked included)
 REPAIR_BESIDE_WHY = "left to the repair beside this session"
 ROUND_WHY = "left to orient-all's round"
 # A needs-you board ruling on an orient's prompt (p72-7, ADR 0090 § p72-7), `stop-cards --board-ruling`:

@@ -1552,10 +1552,10 @@ Subcommands:
               (FELT_AGENT), which closes it like his pass.
 
   stops-record  The Stops pass's record of one act on one stop (p71-4, ADR 0090 § p71-4; skills/repair/stops.md):
-              `stops-record (--act his|parked|left|checked | --begin --act rerouted|parked|answered|handed-back |
+              `stops-record (--act his|parked|left|checked|tasked | --begin --act rerouted|parked|answered|handed-back |
               --finish | --overturn his|parked|checked) --key K --home H [--why W] [--held | --refused LINE] [--saw S]
-              [--pick P --what X --goal G --options O] [--place P] [--ruling R --where F] [--ran M] [--tasks-dir D]
-              [--gh-bin gh] [--now T]`. K and H are a stop's
+              [--needs browser|key --what X [--waits-on F]] [--pick P --what X --goal G --options O] [--place P]
+              [--ruling R --where F] [--ran M] [--tasks-dir D] [--gh-bin gh] [--now T]`. K and H are a stop's
               key and home as unfinished-rollout.py `stops` prints them. One form per call: --begin with --finish
               or --overturn is usage (exit 2), as is --begin --act rerouted with no --place (the ledger's `place` is
               the only carrier of the place its work needs). Every form but --finish and --overturn goes
@@ -1584,7 +1584,18 @@ Subcommands:
               gone, which it closes), and no --why (exit 2); on a handed-back row --held records its reading (the
               line's `held`), `[no-change]` when the ledger has seen it. --act checked (route `felt`, p72-1) takes
               --saw, one line of at most SEEN_MAX characters (else exit 2), appends the agent's passed line under `##
-              Felt check` and the entry, and the closing line carries `saw`. --begin writes only the `began` of an act an older
+              Felt check` and the entry, and the closing line carries `saw`. --act tasked (route `felt`, p72-9) leaves
+              the check to a task an agent makes it in: it takes --needs (browser or key), --what and --why (else exit
+              2, as is --needs or --waits-on with any other act). --waits-on F names an open task that already makes it
+              (refused when F is not found, is H itself or is not open, unfinished-rollout.py agent_task's rule);
+              without it one task is filed (_file_check_task: `<slug>-followup-agent-check`, `-2` and on past a taken
+              name, `launch: claude`, H's note as its surface, and for a browser check the browser extension in its own
+              `## Launch`), its two commands felt-check's `--by agent`. It writes the filed task, then the entry, whose
+              reason opens `[[F]] makes it: `; both lines of the pair carry `waitsOn: [F]`, `filed` when it was filed,
+              and `ran`. needs-you then reads F live, so the check is the system's while F is open and his once F has
+              ended with it open. A repeat over an open `began` reuses the task that act filed, or files it under the
+              name the `began` carries (_check_task_of). It prints `H: tasked (felt-check K) -> [[F]] [written]`, and it
+              has no --overturn: its undo is a `none:` sentence. --begin writes only the `began` of an act an older
               engine's writer does (rerouted, with --place, then `defer` of its tasks: the stop and its dependants,
               refused when one has an `owner:`, and refused when the stop's `rerouted` is set, unless its `last` is
               his overturn of a `his` mark (p72-4: one reroute per task, more only on his word); parked on a chain's
@@ -21542,7 +21553,7 @@ STOPS_REFUSED_SOURCES = ("felt-check", "merge-setting", "unclosed")
 STOPS_REFUSED_KINDS = ("sign-in", "credential", "spend")
 # p72-1 (ADR 0090 § p72-1): each route's acts, lockstep with unfinished-rollout.py's ROUTES (its keys, in order)
 STOPS_ROUTE_ACTS = {"sign-in": ("handed-back", "taken-back"), "precedent": ("signed",), "read-only": ("signed",),
-                    "felt": ("checked",)}
+                    "felt": ("checked", "tasked")}
 # The acts each source takes (ADR 0090 § p71-4's table, rules 1 to 5; p72-1's routes); `his` and `left` on any listed
 # stop. A broken[] row takes no `his`: needs-you has no broken-wait item, so a mark there would reach no list he reads.
 # Its rule 5 is wait-on --broken, then `his` on the set-aside it becomes.
@@ -21552,7 +21563,7 @@ STOPS_ALLOWED = {
     "left-out": ("parked", "his", "left"),
     "take-out": ("parked", "his", "left"),
     "broken-wait": ("set-aside", "parked", "left"),
-    "felt-check": ("checked", "his", "left"),
+    "felt-check": ("checked", "tasked", "his", "left"),
     "hold": ("his", "left"), "hand-over": ("his", "left"), "hold-cycle": ("his", "left"),
 }
 # A chain's writers only (a broken wait's set-aside and park, a pass hand-back and its take-back: p72-1). Since p72-5
@@ -21606,6 +21617,9 @@ STOPS_UNDO = {
                   "was; once you have signed in, Hand it back from its card",
     "checked": "python3 -B {rr} stops-record --overturn checked --key {key} --home {home} --why " + HIS_WORDS
                + " --tasks-dir {tasks_dir}",
+    # p72-9: the check waits on the task, read live, so dropping the task is the way back
+    "tasked": "none: drop [[{on}]] and [[{task}]]'s Felt check reads yours at once, or try it yourself and record it with "
+              "felt-check",
     "left": "none: nothing was changed",
     "overturned": "none: his own act",
 }
@@ -21624,6 +21638,7 @@ STOPS_DID = {
                    "take",
     "taken-back": "set [[{task}]] aside again as it was: no session took it after its hand-back",
     "checked": "checked [[{task}]]'s Felt check and recorded it passed (agent): {saw}",
+    "tasked": "left [[{task}]]'s Felt check to [[{on}]], where an agent makes it{filed}",
     "left": "left the stop as it stands: nothing changed",
     "overturned": "undid the Stops pass's {undoes} on his word{marked}",
 }
@@ -21935,6 +21950,9 @@ def _stops_refuse(R, stop, act, form, key, home):
     """The helper's refusals of one stop (ADR 0090 § p71-4), before any write: _StopsRefused, or None."""
     if stop is None:
         item = R.item(key, home)
+        if item is not None and item["owner"] == "system" and item.get("agentTask"):   # p72-9: an open check task has it
+            raise _StopsRefused(f"[[{home}]]: its Felt check already waits on [[{item['agentTask']}]], where an agent "
+                                "makes it")
         if item is not None and (item["source"] in STOPS_REFUSED_SOURCES or item["kind"] in STOPS_REFUSED_KINDS
                                  or item["owner"] == "his"):
             raise _StopsRefused(f"[[{home}]]: the {item['source']} stop ({item['kind']}) is his: no Stops pass acts on it")
@@ -22110,7 +22128,8 @@ def _stops_post(d, tasks_dir) -> bool:
     overturned, the home note's `overturned` entry stamped at the began's minute, and its `his` entry for `markedKey`,
     and the state `undoes` puts back; a read-key signing (signed on route `read-key`, p72-3: the standing approval's,
     which writes no `## Stops pass` entry), an `## Approved gates` line equal to its text by _norm_gate that carries
-    gated_inputs' READ_KEY_MARK; any other act done in one process (signed, waits, set-aside, his, left), its entry on
+    gated_inputs' READ_KEY_MARK; tasked (p72-9), its entry on the home note stamped at the began's minute and naming the
+    task its `waitsOn` names; any other act done in one process (signed, waits, set-aside, his, left), its entry on
     the home note stamped at the began's minute. Reads only; raises when a note will not read."""
     of, home, source, key = d.get("of"), str(d.get("home") or ""), d.get("source"), d.get("key")
     index = _note_index(tasks_dir)
@@ -22170,6 +22189,12 @@ def _stops_post(d, tasks_dir) -> bool:
         want, mark = _norm_gate(d.get("text") or ""), _gated().READ_KEY_MARK
         return any(_norm_gate(l) == want and mark in l
                    for l in note.section_text(APPROVED_GATES_SECTION).split("\n") if l.strip())
+    if of == "tasked":
+        on = (d.get("waitsOn") or [""])[0]
+        return note is not None and at is not None and any(
+            e["word"] == of and e["source"] == source and e["key"] == key
+            and _parse_ts(e["at"]) == at.replace(second=0, microsecond=0)
+            and (e["proposal"] or "").startswith(f"[[{on}]]") for e in _pass_entries(note))
     return _stops_has_entry(note, of, source, key, at)
 
 
@@ -22390,9 +22415,17 @@ def cmd_stops_record(args) -> int:
     elif form in ("act", "begin", "overturn") and not (args.why or "").strip():
         print(f"ERROR: stops-record: --{form} needs --why", file=sys.stderr)
         return 2
-    if form == "act" and args.act not in ("his", "parked", "left", "checked"):
-        print("ERROR: stops-record: --act takes his, parked, left or checked (the other acts have their own writers)",
-              file=sys.stderr)
+    if form == "act" and args.act not in ("his", "parked", "left", "checked", "tasked"):
+        print("ERROR: stops-record: --act takes his, parked, left, checked or tasked (the other acts have their own "
+              "writers)", file=sys.stderr)
+        return 2
+    tasked = form == "act" and args.act == "tasked"
+    if tasked and not (args.needs and (args.what or "").strip()):
+        print("ERROR: stops-record: --act tasked needs --needs browser|key and --what \"<what to open or read, and what "
+              "should be seen>\"", file=sys.stderr)
+        return 2
+    if not tasked and (args.needs or args.waits_on is not None):
+        print("ERROR: stops-record: --needs and --waits-on go with --act tasked", file=sys.stderr)
         return 2
     if form == "act" and args.act == "checked" and _felt_text(args.saw) is None:
         print(f"ERROR: stops-record: --act checked needs --saw \"<what it read>\", one line of at most {SEEN_MAX} "
@@ -22425,9 +22458,78 @@ def cmd_stops_record(args) -> int:
         return 1
 
 
+# What an agent's check task needs (`--needs`), as its note says it (p72-9)
+CHECK_NEEDS = {"browser": "a browser session", "key": "a read with a key already on this Mac"}
+CHECK_TASK_SHORT = "agent-check"                               # its name: _followup_name(<home>, this)
+CHECK_TASK_CMD = "python3 -B ${{CLAUDE_PLUGIN_ROOT}}/skills/execute/scripts/reconcile-rollout.py felt-check --task {task} "
+
+
+def _check_task_of(R, tasks_dir, key, home, waits_on):
+    """The task `stops-record --act tasked` leaves a Felt check to (p72-9), read before any write: (its name, how). `named`,
+    the unit `waits_on` resolves to, or with none the open one an act cut before it was done had named; `reuse`, the note
+    that cut act filed (its text holds this check's own command), taken as it is; `file`, a note to file: under the name
+    the cut act's `began` carries while no note has it, else the first free `_followup_name`, `-2` and on."""
+    if waits_on is not None:
+        return R.U.agent_task(R.rr, _wikilink_slug(waits_on) or waits_on.strip(), R.walk.index)[0], "named"
+    newest, _closing = R.last(key, home)
+    if newest is not None and newest.get("act") == "began" and newest.get("of") == "tasked":
+        name = newest["waitsOn"][0]
+        entry = R.walk.index.get(name.lower())
+        if not newest.get("filed"):
+            if R.U.agent_task(R.rr, name, R.walk.index)[1] is None:
+                return name, "named"
+        elif entry is None:
+            return name, "file"
+        elif CHECK_TASK_CMD.format(task=shlex.quote(home)) in entry[0].read_text(encoding="utf-8"):
+            return name, "reuse"
+    base, k = _followup_name(home, CHECK_TASK_SHORT), 1
+    while True:
+        name = base if k == 1 else f"{base}-{k}"
+        if name.lower() not in R.walk.index and not (tasks_dir / f"{name}.md").exists():
+            return name, "file"
+        k += 1
+
+
+def _file_check_task(tasks_dir, name, path, note, stop, args, now):
+    """File the task an agent makes a Felt check in (p72-9, ADR 0090 § p72-9): _new_task_fm's shape, a Claude launch and
+    the checked note as its one surface (so serial-chains.py reads no surface from its words and never sends it to the
+    session lane), then the check, what to look at, the two commands that record it as the agent's, and how it ends when
+    only Lachy can judge it. The checked task is named by its link, never its title: a title such as `Publish the hero
+    live` would read to gated_inputs.py's sweep as this task's own gate. A browser check declares the browser extension
+    in its own `## Launch`. Exclusive: a note of that name is never overwritten."""
+    slug = path.stem
+    cmd = CHECK_TASK_CMD.format(task=shlex.quote(slug))
+    surface = f"vault:{os.path.relpath(path, tasks_dir.parent.parent)}"
+    lines = [*_new_task_fm(note, now, "normal", ["launch: claude", "surfaces:",
+                                                 f"  - {json.dumps(surface, ensure_ascii=False)}"]), "",
+             f"# Make [[{slug}]]'s Felt check", "", "## Notes", "",
+             f"Filed by the Stops pass on {now.astimezone().date().isoformat()}: [[{slug}]] has landed, and its Felt "
+             f"check needs {CHECK_NEEDS[args.needs]}, so an agent makes it here. {_stops_fold(args.why, 2000)}", "",
+             f"**The check:** {_stops_fold(stop['text'])}", "",
+             f"**What to look at:** {_stops_fold(args.what, 2000)}", "",
+             "Look only and change nothing. There is no code change and no PR, and it needs no input from Lachy.", "",
+             "Then record what you saw, on one line, with one of these two commands. Their root is the thread plugin's "
+             "(its `skills/_shared/plugin-root.md`), and a `'` inside the quotes is written `'\\''`.", "",
+             "When the check holds:", "", "```bash", f"{cmd}--passed '<what you saw>' --by agent", "```", "",
+             "When it does not:", "", "```bash", f"{cmd}--failed '<what you saw>' --by agent", "```", "",
+             f"If only Lachy can judge it, record nothing on [[{slug}]], add a line to these Notes that starts `Only "
+             "Lachy can judge it:` and says why, then finish.", "",
+             f"**Verify:** either [[{slug}]]'s latest `## Felt check` line is `passed` or `failed` (this task's own ends "
+             "`(agent)` or `(agent) -> [[<fix>]]`; one someone else recorded first counts too), or this note's `## "
+             "Notes` holds a line that starts `Only Lachy can judge it:`."]
+    if args.needs == "browser":
+        lines += ["", "## Launch", "", "- **MCP:** required `mcp__claude-in-chrome__*`"]
+    try:
+        with open(tasks_dir / f"{name}.md", "x", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+    except OSError as e:
+        raise _StopsRefused(f"[[{name}]] could not be filed ({e}): run it again")
+
+
 def _stops_record_act(args, tasks_dir, now, gh):
-    """stops-record --act his|parked|left: one act in one process, its entry on the home note."""
+    """stops-record --act his|parked|left|checked|tasked: one act in one process, its entry on the home note."""
     act, key, home = args.act, args.key, args.home
+    on = how = None   # p72-9: the task a tasked check waits on, and whether it is named, filed now or already filed
     form = "held" if args.held else "refused" if args.refused is not None else "act"
     refused = _stops_fold(args.refused, STOPS_REFUSED_MAX) if args.refused is not None else None
 
@@ -22438,6 +22540,9 @@ def _stops_record_act(args, tasks_dir, now, gh):
             return {"refused": refused}
         if act == "checked":
             return {"saw": _stops_fold(args.saw, 2000)}
+        if act == "tasked":
+            return {"waitsOn": [on], **({"filed": on} if how != "named" else {}),
+                    **({"ran": _stops_fold(args.ran, 80)} if args.ran else {})}
         return {}
 
     def why_of(stop):
@@ -22448,13 +22553,20 @@ def _stops_record_act(args, tasks_dir, now, gh):
         return args.why
 
     def precheck(R, stops):
-        if act == "checked":   # p72-1 route felt: an open check, on a task that is not a carried fix
+        if act in ("checked", "tasked"):   # p72-1 route felt: an open check, on a task that is not a carried fix
             _path, note = _stops_home(tasks_dir, home)
             st = _felt_state(note)
             if _carried_fix(note):
                 raise _StopsRefused(f"[[{home}]] is a carried fix: its Felt check is his proof, never the pass's")
             if st is None or st["state"] != "open":
                 raise _StopsRefused(f"[[{home}]]'s Felt check is not open ({st['state'] if st else 'none'})")
+        if how == "named":
+            why = R.U.agent_task(R.rr, on, R.walk.index)[1]
+            if on.casefold() == home.casefold():
+                raise _StopsRefused(f"[[{home}]]: its Felt check cannot wait on the task itself")
+            if why is not None:
+                raise _StopsRefused(f"[[{on}]] {R.U.CHECK_TASK_ENDED[why]}, so no agent makes the check there: name an "
+                                    "open task, or leave --waits-on out and one is filed")
         if act == "parked":
             _path, note = _stops_home(tasks_dir, home)
             if not _stops_open_free(tasks_dir, note):
@@ -22470,19 +22582,23 @@ def _stops_record_act(args, tasks_dir, now, gh):
             note.set(PARKED_BY_KEY, f"{STOPS_PARK} {now.astimezone().date().isoformat()}", after=("status",))
         if act == "checked":   # the agent's pass line, vault-grammar § Felt check: `(agent)`, never `(Lachy)`
             note.append_line(FELT_CHECK_SECTION, f"- {_stamp(now)} passed: {_felt_text(args.saw)} {FELT_AGENT}")
-        reason = a.get("proposal") if act == "his" else a["why"]
+        if how == "file":   # p72-9: the task before the entry that names it
+            _file_check_task(tasks_dir, on, path, note, stops[0], args, now)
+        reason = a.get("proposal") if act == "his" else f"[[{on}]] makes it: {a['why']}" if act == "tasked" else a["why"]
         note.append_line(STOPS_PASS_SECTION, _stops_entry(_stamp(now), act, a["source"], key, reason))
         note.save()
 
     R = _StopsRead(tasks_dir, now, gh)
     stop = R.find(key, home) or (_stops_unrecorded(R, key, home) if form == "refused" else None)
     why = why_of(stop) if stop is not None else (args.why or "-")
+    if act == "tasked" and stop is not None:
+        on, how = _check_task_of(R, tasks_dir, key, stop["home"], args.waits_on)
     out = _stops_act(tasks_dir, now, gh, act, [(key, home)], why, form=form, extra=extra, precheck=precheck,
                      write=write, reading=R)
     if out is None:
         print(f"{home}: {act} ({key}) [no-change]")
         return 0
-    print(f"{home}: {act} ({out[0]['source']} {key}) [written]")
+    print(f"{home}: {act} ({out[0]['source']} {key})" + (f" -> [[{on}]]" if act == "tasked" else "") + " [written]")
     return 0
 
 
@@ -30651,11 +30767,11 @@ def _parser():
     fc.set_defaults(func=cmd_felt_check)
 
     sr = sub.add_parser("stops-record", help="p71-4 (ADR 0090 § p71-4): the Stops pass's record of one act on one stop "
-                                             "(--act his|parked|left|checked, --begin, --finish) or his undo "
+                                             "(--act his|parked|left|checked|tasked, --begin, --finish) or his undo "
                                              "(--overturn); guard-exempt")
     sr.add_argument("--act", choices=("rerouted", "waits", "set-aside", "signed", "answered", "parked", "handed-back",
-                                      "checked", "his", "left"),
-                    default=None, help="the act: his, parked, left or checked (p72-1) alone; rerouted, parked, answered "
+                                      "checked", "tasked", "his", "left"),
+                    default=None, help="the act: his, parked, left, checked (p72-1) or tasked (p72-9) alone; rerouted, parked, answered "
                                        "or handed-back (p72-1) with --begin")
     sr.add_argument("--begin", action="store_true", help="the began line of an act an older engine's writer does")
     sr.add_argument("--finish", action="store_true", help="close (key, home)'s began once its act is done")
@@ -30668,13 +30784,19 @@ def _parser():
     left.add_argument("--held", action="store_true", help="--act left: the stop reads held (its reading is the reason)")
     left.add_argument("--refused", default=None, help="--act left: a writer's refusal line, verbatim")
     sr.add_argument("--pick", default=None, help="--act his: the agent's pick (how-lachy-decides § The Framing)")
-    sr.add_argument("--what", default=None, help="--act his: what it is, in plain words")
+    sr.add_argument("--what", default=None, help="--act his: what it is, in plain words; --act tasked (p72-9): what to "
+                                                 "open or read, and what should be seen (required)")
     sr.add_argument("--goal", default=None, help="--act his: how it ties to the goal")
     sr.add_argument("--options", default=None, help="--act his: what each option costs")
     sr.add_argument("--place", default=None, help="--begin --act rerouted: the place its work needs (required)")
     sr.add_argument("--ruling", default=None, help="--begin --act answered: his ruling, quoted verbatim")
     sr.add_argument("--where", default=None, help="--begin --act answered: the file the ruling is written in")
     sr.add_argument("--saw", default=None, help="--act checked (p72-1): what the agent's read showed, one line")
+    sr.add_argument("--needs", choices=tuple(CHECK_NEEDS), default=None,
+                    help="--act tasked (p72-9): what the check needs, a browser session or a key already on this Mac "
+                         "(required)")
+    sr.add_argument("--waits-on", default=None, help="--act tasked (p72-9): the open task that already makes the check; "
+                                                     "without it one is filed")
     sr.add_argument("--ran", default=None, help="the model id that ran the pass")
     sr.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help=tasks_dir_help)
     sr.add_argument("--gh-bin", default="gh", help="the gh executable the list's hold_until reads use (tests stub it)")
