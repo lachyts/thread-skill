@@ -53,7 +53,7 @@ can() {
   python3 "$CAN" "$verb" --rollout "$RO" --tasks-dir "${TD:-$V}" "$@" > "$S/out" 2> "$S/err"; rc=$?
   out=$(cat "$S/out"); err=$(cat "$S/err")
 }
-arm() { can arm --repo "$R" --default master --slug "$1" --kind "${2:-task}"; }
+arm() { can arm --slug "$1" --kind "${2:-task}"; }   # the canary binds R and B itself (p70-5); it takes neither flag (p77-2)
 recp() { printf '%s/ro/%s.%s.json' "$THREAD_GIT_ENV_DIR" "$1" "${2:-task}"; }
 # recf <slug> <kind> <field> — one record field as JSON ("<none>" when the record is absent)
 recf() { local p; p=$(recp "$1" "$2"); [ -f "$p" ] || { echo "<none>"; return; }; python3 -c 'import json,sys; print(json.dumps(json.load(open(sys.argv[1])).get(sys.argv[2])))' "$p" "$3"; }

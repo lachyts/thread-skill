@@ -21,6 +21,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../scripts/reconcile-rollout.py"
 RR="$HERE/../../_shared/scripts/run_record.py"
 . "$HERE/../../../tests/lib/rollout-fixtures.sh"   # away_file
+. "$HERE/../../../tests/lib/arm-root.sh"   # arm_root: a root mark-started arms against (p77-2)
 TMP="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$TMP"' EXIT
 export THREAD_EVENTS_DIR="$TMP/events"            # the Run record stays in temp; scen points it at the scenario's own dir
@@ -33,7 +34,7 @@ ok() { if [ "$1" = "$2" ]; then echo "ok   - $3"; else echo "FAIL - $3: expected
 has() { case "$1" in *"$2"*) echo "ok   - $3";; *) echo "FAIL - $3: [$2] not in [$1]"; fail=1;; esac; }
 
 D=""
-scen() { D="$TMP/$1"; mkdir -p "$D/home" "$D/Archive/Rollouts"; export THREAD_EVENTS_DIR="$D/events"; echo "== $1"; }
+scen() { D="$TMP/$1"; mkdir -p "$D/home" "$D/Archive/Rollouts"; export THREAD_EVENTS_DIR="$D/events" THREAD_GIT_ENV_DIR="$D/git-env"; echo "== $1"; }
 # mkro <stem> <ceiling> [frontmatter lines...] — a rollout note in $D; its tasks list themselves as they are made (mkt).
 mkro() {
   local s="$1" c="$2"; shift 2
@@ -53,9 +54,14 @@ mkt() {
 restatus() { python3 -c 'import sys; p = sys.argv[1]; t = open(p).read(); open(p, "w").write(t.replace("\nstatus: open\n", "\nstatus: %s\n" % sys.argv[2], 1))' "$D/$1.md" "$2"; }
 # nx <now> [next flags...] — `next` on $D/ro.md at <now>, HOME pinned to $D/home; stderr lands in $D/err.
 nx() { local now="$1"; shift; HOME="$D/home" python3 "$SCRIPT" next --rollout "$D/ro.md" --tasks-dir "$D" --now "$now" "$@" 2>"$D/err"; }
-# started <slug> <now>: the lead's § 4 stamp, then mark-started (its slot-taken lands in the record at <now>).
+# setroot: the rollout's Project root is $D/repo, put in place of the note's `fixture` line.
+setroot() { python3 -c 'import sys; p = sys.argv[1]; t = open(p).read(); open(p, "w").write(t.replace("\nfixture\n", "\nProject root: `%s`\n" % sys.argv[2], 1))' "$D/ro.md" "$D/repo"; }
+# started <slug> <now>: the lead's § 4 stamp, then mark-started (its slot-taken lands in the record at <now>), against a
+# root of the scene's own when the note names none.
 started() {
   restatus "$1" in_progress
+  grep -q '^Project root:' "$D/ro.md" || setroot
+  arm_root ro "$D/repo"
   HOME="$D/home" python3 "$SCRIPT" mark-started --tasks "$1" --rollout "$D/ro.md" --tasks-dir "$D" --now "$2" >/dev/null 2>>"$D/err-ms"
 }
 lines() { if [ -s "$D/err" ]; then wc -l < "$D/err" | tr -d ' '; else echo 0; fi; }
@@ -689,7 +695,7 @@ measured() { peaks "$(pspec old-ro p1 cross-cutting "$(pk 1 1)")" "$(pspec old-r
 # rooted: the rollout's Project root is a git repo whose origin is github.com/o/r; tomlw <lines...>: HOME's rollouts.toml
 rooted() {
   git -c init.defaultBranch=master init -q "$D/repo" && git -C "$D/repo" remote add origin https://github.com/o/r
-  python3 -c 'import sys; p = sys.argv[1]; t = open(p).read(); open(p, "w").write(t.replace("\nfixture\n", "\nProject root: `%s`\n" % sys.argv[2], 1))' "$D/ro.md" "$D/repo"
+  setroot
 }
 tomlw() { mkdir -p "$D/home/.config/thread"; printf '%s\n' "$@" > "$D/home/.config/thread/rollouts.toml"; }
 WT='{t["slug"]: t["weight"] for t in d["tasks"]}'
@@ -777,9 +783,7 @@ ok "$(cat "$D/err-ms")" "" "W6: nothing on stderr"
 scen w6b-slot-taken-setting
 ro; rooted; mkt m1 ro open 'scope: cross-cutting'
 tomlw 'schema = 6' '' '[repo."o/r"]' 'weight_mem_gb = 1' 'weight_cores = 1'
-restatus m1 in_progress
-HOME="$D/home" python3 "$SCRIPT" mark-started --tasks m1 --rollout "$D/ro.md" --tasks-dir "$D" --now "$NOW_W" \
-  --arm-repo "$D/repo" --arm-default master >/dev/null 2>>"$D/err-ms"
+started m1 "$NOW_W"
 ok "$(recq '[r["cap"]["weight"] for r in rows if r["kind"] == "slot-taken"]')" '[{"cores":1.0,"mem_gb":1.0}]' \
   "W6: with no history, the repo's setting is recorded"
 

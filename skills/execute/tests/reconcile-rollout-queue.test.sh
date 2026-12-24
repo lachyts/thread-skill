@@ -11,6 +11,7 @@ export TZ=UTC PYTHONDONTWRITEBYTECODE=1
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../scripts/reconcile-rollout.py"
 . "$HERE/../../../tests/lib/rollout-fixtures.sh"   # away_file
+. "$HERE/../../../tests/lib/arm-root.sh"   # arm_root: a root mark-started arms against (p77-2)
 TMP="$(cd "$(mktemp -d)" && pwd -P)"   # physical: the stub gh logs the cwd gh ran in (macOS /var -> /private/var)
 trap 'rm -rf "$TMP"' EXIT
 export THREAD_EVENTS_DIR="${THREAD_TEST_EVENTS_DIR:-$TMP/events}"  # the Run record (run_record.py, ADR 0032) stays in temp
@@ -211,7 +212,8 @@ mkro "$five"; rs_toml '[defaults]' 'parallel_ceiling = 2' '[repo."o/r"]' 'parall
 git init -q "$D/repo"; git -C "$D/repo" remote add origin https://github.com/o/r
 for s in a b; do mkt $s done 'started: 2026-10-02T10:00+00:00' 'merged: 2026-10-02T11:00+00:00'; done
 mkt c in_progress; mkt d open; mkt e open
-out=$(HOME="$D/home" python3 "$SCRIPT" mark-started --tasks c --tasks-dir "$D" --now "$NOW" --rollout "$D/ro.md" --arm-repo "$D/repo" --arm-default master); rc=$?
+arm_root ro "$D/repo"
+out=$(HOME="$D/home" python3 "$SCRIPT" mark-started --tasks c --tasks-dir "$D" --now "$NOW" --rollout "$D/ro.md"); rc=$?
 ok "$rc" 0 "settings: mark-started --rollout exits 0"
 has "$out" "progress: 2/5 merged, 1 running, 2 queued" "settings: … and prints its progress line"
 has "$out" "~3h remaining (rough)" "settings: mark-started's ~remaining uses the repo table's ceiling 1"
@@ -541,13 +543,13 @@ ok "$(q "$J" '[d["timeline"]["tasks"], d["timeline"]["avgTaskMinutes"], d["timel
 
 # ── stamps ───────────────────────────────────────────────────────────────────────────────────────
 scen stamps
-git -c init.defaultBranch=master init -q "$D/repo"   # the Project root mark-started arms against (p26-3)
+arm_root ro "$D/repo"   # the Project root mark-started arms against (p26-3)
 mkro $'- [[a]]\n- [[b]]\n- [[c]]\n- [[g]]'
 mkt a in_progress 'integrating: 2026-10-01T09:00+00:00'
 mkt b done
 mkt c review 'pr: https://github.com/o/r/pull/3' 'ready: 2026-10-02T12:00+00:00'
 mkt g in_progress
-out=$(HOME="$EH" python3 "$SCRIPT" mark-started --tasks a,b,g --tasks-dir "$D" --now "$NOW" --rollout "$D/ro.md" --arm-repo "$D/repo" --arm-default master 2>"$D/err"); rc=$?
+out=$(HOME="$EH" python3 "$SCRIPT" mark-started --tasks a,b,g --tasks-dir "$D" --now "$NOW" --rollout "$D/ro.md" 2>"$D/err"); rc=$?
 ok "$rc" 1 "mark-started: refusing a done note exits 1"
 has "$(cat "$D/err")" "b:" "mark-started: the refusal names the note"
 ok "$(fm a started)" "started: 2026-10-02T14:05+00:00" "mark-started: exact stamp"
@@ -557,7 +559,7 @@ ok "$(fm g started)" "started: 2026-10-02T14:05+00:00" "mark-started: still proc
 ok "$(fm b started)" "<none>" "mark-started: the done note is untouched"
 ok "$(fm a integrating)" "<none>" "mark-started: removes integrating:"
 has "$out" "progress: 1/4 merged" "mark-started --rollout prints the progress line"
-HOME="$EH" python3 "$SCRIPT" mark-started --tasks a --tasks-dir "$D" --now 2026-10-02T16:00:00Z --arm-repo "$D/repo" --arm-default master >/dev/null; rc=$?
+HOME="$EH" python3 "$SCRIPT" mark-started --tasks a --tasks-dir "$D" --now 2026-10-02T16:00:00Z >/dev/null; rc=$?
 ok "$rc" 0 "mark-started: a restart (arming again) exits 0"
 ok "$(fm a started)" "started: 2026-10-02T14:05+00:00" "mark-started: the first start wins"
 python3 "$SCRIPT" mark-integrating --tasks c --tasks-dir "$D" --now 2026-10-02T15:10:00Z >/dev/null; rc=$?

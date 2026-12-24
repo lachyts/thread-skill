@@ -4,9 +4,9 @@
 The lead session (execute § 4.5 *Git-env canary*) opens a **window** around every launch that can run agents or a
 verifier against the rollout's shared checkout R (its `Project root:`): a task call, a seeded revise, an integrate
 call, a *Lost call* or § 3.7 resume, the lead's own Integration verify, a RACE re-verify and the completion verify. A task call's window (a
-start, a restart, a seeded revise or a room-stopped call's resume) is armed by `reconcile-rollout.py mark-started
---arm-repo <R> --arm-default <B>` itself (p26-3), which runs `arm` before any write and passes its exit code through;
-the lead runs `arm` directly for the rest. `arm` records R's `refs/heads/<B>` and its effective bareness before the
+start, a restart, a seeded revise or a room-stopped call's resume) is armed by `reconcile-rollout.py mark-started`
+itself (p26-3), which runs `arm` before any write and passes its exit code through; the lead runs `arm` directly for
+the rest. `arm` records R's `refs/heads/<B>` and its effective bareness before the
 launch; `check` compares them when the window ends. A change that is not benign appends a trip line to the rollout
 note's GIT_ENV_LOG_SECTION, which holds what it threatens (reconcile-rollout.py's `_git_env_hold`, each entry with its
 `scope`) until a human acks it through /thread:repair (`ack`): a bare checkout (`core.bare` flipped, `core.bare true at
@@ -48,7 +48,7 @@ passing, it writes no second line; failing (a change since a `check-all` logged 
 Verbs (every verb takes --rollout <note>; every verb but `restore` takes --tasks-dir <dir>, default
 reconcile-rollout.py's DEFAULT_TASKS_DIR, which must be an existing directory):
 
-  arm [--repo R] [--default B] --slug S --kind task|integrate|verify|race-verify|completion-verify [--resume]
+  arm --slug S --kind task|integrate|verify|race-verify|completion-verify [--resume]
         Runs the common pass (below), then writes this window's open `armed` record, with the ref of the pass's
         single state read, only when the pass allows it. --resume (a *Lost call* or § 5 resume of the same run)
         keeps the `ackedTrips` of that window's record, open or closed by the check that sent the row to Lost
@@ -60,9 +60,9 @@ reconcile-rollout.py's DEFAULT_TASKS_DIR, which must be an existing directory):
         (the owner rule below), its stderr naming the missing stamp (§ 4's `status: in_progress` for a task
         window, right for mark-started's arm and a direct one alike; `mark-integrating` for the rest), so a
         skipped stamp stops at the arm, never as a later `record not armed` miss (p26-1). A task call's arm is
-        run by `reconcile-rollout.py mark-started --arm-repo/--arm-default` (p26-3), as a subprocess before any
-        write of its own, which passes this exit code through (a non-zero arm writes nothing for that note).
-  check [--repo R] [--default B] --slug S --kind K
+        run by `reconcile-rollout.py mark-started` (p26-3), as a subprocess before any write of its own, which
+        passes this exit code through (a non-zero arm writes nothing for that note).
+  check --slug S --kind K
         Runs the pass, then closes this window's record: `armed` and clean -> a `checked` tombstone; tripped
         (now or by an earlier verb) -> `closed: true`, no second trip line; a closed tripped record -> unchanged.
         A missing record is the Bookkeeping miss `record missing`, a closed `checked` or `acked` tombstone `record
@@ -134,17 +134,18 @@ deletion of a review doc, a file directly under docs/reviews/, which land.sh lan
 is stricter than land.sh S9, which also carries an empty non-merge commit and a merge whose other parents are on
 origin: the canary trips on both, which fails closed.
 
-Target resolution (p70-5), `arm` and `check` only, before the lock and only for a flag not given: --repo is the
+Target resolution (p70-5), `arm` and `check` only, before the lock. They take neither flag (p77-2): --repo is the
 rollout's `Project root:` (realpath; none: exit 2); --default is, in order, the task's prepare record's `default`
 (<R>/.claude/integration/<slug>.prepare.json, kinds integrate, verify and race-verify), the one default the rollout's
 readable records agree on (two: exit 2, naming both), an unacked trip line's `refs/heads/<B>`, else origin's answer
 through default-branch.sh (DEFAULT_BRANCH_TIMEOUT 12 s, the call cut at 20 s, the scrubbed env), no answer being exit 2
-with nothing written. A given flag is never replaced: the validation below refuses a wrong one, as before. A flag a
-verb does not take is exit 2 with nothing written, its `usage: unrecognized arguments:` line naming it and, when the
-call without it parses to the same verb and values, `; run instead: <that command>`.
+with nothing written. A flag a verb does not take (an older snapshot's lead's --repo or --default here included) is
+exit 2 with nothing written, its `usage: unrecognized arguments:` line naming it and, when the call without it parses to
+the same verb and values, `; run instead: <that command>`.
 
-Validation, before any git call or write (after the lock for the locking verbs): --repo must resolve (realpath) to
-the rollout's `Project root:` (none: exit 2), to every record's repo and to every unacked trip line's `repo`;
+Validation of the pair, resolved (`arm`, `check`) or given (`ack`, `restore`), before any git call or write (after the
+lock for the locking verbs): --repo must resolve (realpath) to the rollout's `Project root:` (none: exit 2), to every
+record's repo and to every unacked trip line's `repo`;
 --default must pass `git check-ref-format refs/heads/<B>`, carry no `*`, `?` or `[`, and equal every record's
 default and every unacked `refs/heads/<B>` trip line's branch. `check-all` and `retire` use the records' own values
 (records that disagree: exit 2).
@@ -889,24 +890,19 @@ def _prepared_default(repo, slug):
 
 
 def _resolve_target(ctx, args):
-    """Target resolution for arm and check (p70-5): fill a missing --repo or --default, before the lock. R is the
-    rollout's `Project root:` (realpath); B, in order: the task's prepare record's `default` (kinds integrate, verify and
-    race-verify), the one default the rollout's readable records agree on (two: exit 2), an unacked trip line's
-    `refs/heads/<B>`, else origin's answer through default-branch.sh (DEFAULT_BRANCH_TIMEOUT 12 s, the call cut at 20 s,
-    scrubbed): no answer is exit 2 and nothing written. An explicit flag is never replaced; _validate checks both, as
-    before."""
-    if args.repo is not None and args.default is not None:
-        return
+    """Target resolution for arm and check (p70-5): set args.repo and args.default, before the lock; neither verb takes
+    them as flags (p77-2). R is the rollout's `Project root:` (realpath); B, in order: the task's prepare record's
+    `default` (kinds integrate, verify and race-verify), the one default the rollout's readable records agree on (two:
+    exit 2), an unacked trip line's `refs/heads/<B>`, else origin's answer through default-branch.sh
+    (DEFAULT_BRANCH_TIMEOUT 12 s, the call cut at 20 s, scrubbed): no answer is exit 2 and nothing written. _validate
+    checks both."""
+    args.repo = args.default = None
     if args.verb == "arm" and ctx.retired():
         return   # cmd_arm refuses it before anything else
     root = _project_root(ctx.note())
     if root is None:
         raise CanaryError(f"ERROR: {ctx.stem} has no `Project root:` line: the canary cannot bind --repo")
-    repo = os.path.realpath(str(root))
-    if args.repo is None:
-        args.repo = repo
-    if args.default is not None:
-        return
+    args.repo = repo = os.path.realpath(str(root))
     b = _prepared_default(repo, args.slug) if args.kind in PREPARED_KINDS else None
     if b is None:
         found = sorted({r["default"] for r in ctx.records() if not r.get("unreadable") and r.get("default")})
@@ -1228,11 +1224,7 @@ def main(argv=None):
         p.add_argument("--rollout", required=True)
         if name != "restore":
             p.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR))
-        if name in ("arm", "check"):
-            # Resolved by the canary when absent (p70-5, _resolve_target); an explicit one is validated as before.
-            p.add_argument("--repo", default=None)
-            p.add_argument("--default", default=None)
-        if name in ("ack", "restore"):
+        if name in ("ack", "restore"):   # arm and check take neither: _resolve_target sets both (p70-5, p77-2)
             p.add_argument("--repo", required=True)
             p.add_argument("--default", required=True)
         if name in ("arm", "check"):

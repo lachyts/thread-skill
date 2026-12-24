@@ -23,6 +23,7 @@ export TZ=UTC PYTHONDONTWRITEBYTECODE=1
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../scripts/reconcile-rollout.py"
+. "$HERE/../../../tests/lib/arm-root.sh"   # arm_root: a root mark-started arms against (p77-2)
 TMP="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$TMP"' EXIT
 export THREAD_EVENTS_DIR="${THREAD_TEST_EVENTS_DIR:-$TMP/events}"  # the Run record (run_record.py, ADR 0032) stays in temp
@@ -53,10 +54,11 @@ OWNER_BODY='This task rewrites the resume filter end to end.'
 FEEDBACK='Round 1: the canary pulls in resume, repair and integration machinery, and the resume filter changes belong to p3-6'
 
 D=""
-scen() { D="$TMP/$1"; mkdir -p "$D"; echo "== $1"; }
+scen() { D="$TMP/$1"; mkdir -p "$D"; export THREAD_GIT_ENV_DIR="$TMP/git-env-$1"; echo "== $1"; }   # each scene its own root, so its own canary records
 mkro() {
   { printf -- '---\ntags: [task, rollout]\nstatus: in_progress\nprotocol_version: 5\nprojects:\n  - "[[Proj]]"\n---\n\n'
     printf -- '## Notes\n\nProject root: `%s/repo`\n\n## Queue\n\n- [[%s]]\n- [[%s]]\n- [[%s]]\n' "$D" "$A" "$B" "$C"; } > "$D/$RO.md"
+  arm_root "$RO" "$D/repo"
 }
 # mkt <slug> <status> <brief body> [frontmatter lines...] — a task note linked to the rollout.
 mkt() {

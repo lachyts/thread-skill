@@ -464,7 +464,21 @@ const inputsAt = (d, slug, now = F_NOW) => JSON.parse(fMust(LEAD, ['inputs', '--
 const fAutoRetry = (d, R, slug, now, extra = []) => fRun(RECONCILE, ['auto-retry', '--tasks', slug, '--rollout', fPath(d, R), '--tasks-dir', d, '--now', now, ...extra])
 const fHandBack = (d, slug, now = F_NOW) => fRun(RECONCILE, ['hand-back', '--tasks', slug, '--tasks-dir', d, '--now', now])
 // A restart before a re-block: mark-started, then the call's owner: line.
-const fRestart = (d, slug, now) => { fMust(RECONCILE, ['mark-started', '--tasks', slug, '--tasks-dir', d, '--now', now]); setKey(d, slug, 'owner', F_OWNER) }
+// mark-started refuses a start it cannot arm (p77-2), so F's missing Project root is put in place for that one call: a
+// checkout the canary's records know (tests/lib/arm-root.sh), made once and moved away again after each.
+const F_ROOT = path.join(tmp, 'F-root-gone')
+const F_ROOT_KEPT = path.join(tmp, 'F-root-kept')
+const F_ARM_ENV = { ...STATUS_ENV, THREAD_GIT_ENV_DIR: path.join(tmp, 'F-git-env') }
+const fRestart = (d, slug, now) => {
+  if (fs.existsSync(F_ROOT_KEPT)) fs.renameSync(F_ROOT_KEPT, F_ROOT)
+  else {
+    const r = spawnSync('bash', ['-c', '. "$0"; arm_root "$1" "$2"', path.join(root, 'tests/lib/arm-root.sh'), RF, F_ROOT], { encoding: 'utf8', env: F_ARM_ENV })
+    if (r.status !== 0) throw new Error(`F: arm_root exited ${r.status}: ${r.stderr}`)
+  }
+  must(RECONCILE, ['mark-started', '--tasks', slug, '--tasks-dir', d, '--now', now], undefined, F_ARM_ENV)
+  fs.renameSync(F_ROOT, F_ROOT_KEPT)
+  setKey(d, slug, 'owner', F_OWNER)
+}
 const fStatus = (d, R) => JSON.parse(fMust(RECONCILE, ['status', '--rollout', fPath(d, R), '--tasks-dir', d, '--now', F_NOW]))
 const fNext = (d, R) => JSON.parse(fMust(RECONCILE, ['next', '--rollout', fPath(d, R), '--tasks-dir', d, '--running', '', '--dry-run', '--now', F_NOW]))
 const runCount = (text) => (text.match(/^### Run /gm) ?? []).length
@@ -494,7 +508,7 @@ function underPause(d, fn) {
 function buildF() {
   const d = path.join(tmp, 'F')
   fs.mkdirSync(d)
-  const repo = path.join(tmp, 'F-root-gone')
+  const repo = F_ROOT
   const budget = ['auto_retries: 2', 'max_review_rounds: 4', 'overtime_runs: 3']
   writeRollout(d, RF, Object.values(F), budget, { repo })
   writeRollout(d, RF2, Object.values(F2), budget, { repo })
@@ -1856,7 +1870,7 @@ test('control: a hand-back invoked by status fails read-only', () => {
   only(inject('reconcile-rollout.py hand-back --tasks <slug>'), 'read-only', 'hand-back')
 })
 test('control: a lead-integrate.py prepare invoked by status fails read-only', () => {
-  only(inject('python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/lead-integrate.py prepare --repo <repoPath> --slug <slug> --default main --note <task note>'), 'read-only', 'prepare')
+  only(inject('python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/lead-integrate.py prepare --repo <repoPath> --slug <slug> --note <task note>'), 'read-only', 'prepare')
 })
 test('control: merge-task.sh invoked by status fails read-only', () => {
   only(inject('${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/merge-task.sh <repoPath> <pr> <head> <base>'), 'read-only', 'merge-task')

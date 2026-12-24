@@ -7,7 +7,7 @@
 # A Bookkeeping miss (record missing, unreadable, not armed) runs the state check and trips only when it fails (the
 # bm cases). tests/contracts/git-env-canary.test.mjs pins the prose. The pc
 # cases pin a rollout clone beside its in-place twin (ADR 0042): only the clone is armed, and only its own move trips.
-# arm's and check's own --repo and --default, and a refused flag's `run instead:` (p70-5), are
+# How arm and check bind the repo and the default branch, and a refused flag's `run instead:` (p70-5, p77-2), are
 # tests/git-env-canary-target.test.sh's, on this suite's scene (tests/lib/git-env-canary-fx.sh).
 #
 # Hermetic: every repo lives under mktemp with a local bare repo as its only remote; the vault (rollout note + task
@@ -45,7 +45,7 @@ t = open(p).read()
 open(p, "w").write(re.sub(r"^status: .*$", f"status: {st}", t, count=1, flags=re.M))
 PY
 }
-chk() { can check --repo "$R" --default master --slug "$1" --kind "${2:-task}"; }
+chk() { can check --slug "$1" --kind "${2:-task}"; }
 call() { can check-all; }
 ackc() { can ack --repo "$R" --default master --slugs "$1" --ref "$2"; }
 rst() { python3 "$CAN" restore --rollout "$RO" --repo "$R" --default master "$@" > "$S/out" 2> "$S/err"; rc=$?; out=$(cat "$S/out"); err=$(cat "$S/err"); }
@@ -154,15 +154,17 @@ chk A; ok "$rc|$(trips A)|$(misses A)" "0|0|1" "bm-missing: a check with no reco
 has "$(grep 'git-env miss' "$RO")" "task: record missing;" "bm-missing: … logged as record missing"
 call; ok "$rc" 0 "bm-missing: … check-all → 0"
 # bm-refused: the 2026-11-02 halt (p47-6). A space-named note's restart was refused before mark-started armed it
-# (here: no --arm flags), and the lead's check then met the first window's tombstone: on a clean clone that is a
+# (here: a rollout note with no Project root line), and the lead's check then met the first window's tombstone: on a clean clone that is a
 # miss, never a trip, and nothing holds.
 scen bm-refused
 N="Chorus multi-photo import workflow"
 mkt "$N" in_progress
 arm "$N"; chk "$N"
+mkro -
 HOME="$EH" THREAD_EVENTS_DIR="$S/events" python3 "$RR" mark-started --tasks "$N" --rollout "$RO" --tasks-dir "$V" --start restart > "$S/out" 2> "$S/err"
 ok "$?|$(recf "$N" task state)" '2|"checked"' "bm-refused: a restart's mark-started refused before its arm → 2, the tombstone unchanged"
-has "$(cat "$S/err")" "--arm-repo <repoPath> --arm-default <B>" "bm-refused: … refused for its missing arm flags"
+has "$(cat "$S/err")" "[[ro]] has no \`Project root:\` line" "bm-refused: … refused for the missing root line"
+mkro "$R"
 chk "$N"; ok "$rc|$(trips "$N")|$(misses "$N")" "0|0|1" "bm-refused: … the lead's check of the unarmed window → 0, no trip, one miss line"
 has "$(grep 'git-env miss' "$RO")" "task: record not armed;" "bm-refused: … logged as record not armed"
 call; ok "$rc" 0 "bm-refused: … check-all → 0: nothing holds"
@@ -263,10 +265,10 @@ for b in slow2 cap; do
     has "$(grep 'git-env trip \[\[A\]\]' "$RO")" "ls-remote origin master timed out after 2s" "bm-cap: STATE_TIMEOUT=120 under LOCK_TIMEOUT=5 → its ls-remote timed out after 2 s (0.4 x the lock timeout)"
     ok "$rc|$(( t1 - t0 < 60 ))" "0|1" "bm-cap: … the miss → 0, ended long before its own 120 s budget"
   else
-    THREAD_GIT_ENV_STATE_TIMEOUT=$ST THREAD_GIT_ENV_LOCK_TIMEOUT=$LT python3 "$CAN" check --rollout "$RO" --tasks-dir "$V" --repo "$R" --default master --slug A --kind task > "$S/a.out" 2> "$S/a.err" & pa=$!
+    THREAD_GIT_ENV_STATE_TIMEOUT=$ST THREAD_GIT_ENV_LOCK_TIMEOUT=$LT python3 "$CAN" check --rollout "$RO" --tasks-dir "$V" --slug A --kind task > "$S/a.out" 2> "$S/a.err" & pa=$!
     pb=""
     if [ "$b" = slow2 ]; then
-      THREAD_GIT_ENV_STATE_TIMEOUT=$ST THREAD_GIT_ENV_LOCK_TIMEOUT=$LT python3 "$CAN" check --rollout "$RO" --tasks-dir "$V" --repo "$R" --default master --slug B --kind task > "$S/b.out" 2> "$S/b.err" & pb=$!
+      THREAD_GIT_ENV_STATE_TIMEOUT=$ST THREAD_GIT_ENV_LOCK_TIMEOUT=$LT python3 "$CAN" check --rollout "$RO" --tasks-dir "$V" --slug B --kind task > "$S/b.out" 2> "$S/b.err" & pb=$!
     fi
     await "$pa" test -s "$S/$b.pids"
     THREAD_GIT_ENV_STATE_TIMEOUT=$ST THREAD_GIT_ENV_LOCK_TIMEOUT=$LT arm C
@@ -543,7 +545,7 @@ heads[:] = [f"{A} refs/heads/master"]
 for d in ("ma*", "a..b"):
     calls.clear()
     with contextlib.redirect_stderr(io.StringIO()):
-        rc = m.main(["arm", "--rollout", ro, "--tasks-dir", vault, "--repo", repo, "--default", d, "--slug", "A", "--kind", "task"])
+        rc = m.main(["ack", "--rollout", ro, "--tasks-dir", vault, "--repo", repo, "--default", d, "--slugs", "A", "--ref", A])
     res.append(f"u1-default {d} {rc} {len(calls)}")
 # u2: the comparison's rev-list / merge-base / diff-tree argv carry only shas.
 calls.clear()
@@ -556,8 +558,8 @@ PY
 has "$u" "u1 ok" "u1: _read_state reads bare, then refs/heads/master, then refs/remotes/origin/master, three calls"
 has "$u" "u1-two lines 2" "u1: two lines for the heads read → exit 2"
 has "$u" "u1-a wrong refname 2" "u1: a refname that is not exactly the requested ref → exit 2"
-has "$u" "u1-default ma* 2 0" "u1: --default 'ma*' → 2 with no git call on R"
-has "$u" "u1-default a..b 2 0" "u1: --default 'a..b' → 2 with no git call on R"
+has "$u" "u1-default ma* 2 0" "u1: ack --default 'ma*' → 2 with no git call on R"
+has "$u" "u1-default a..b 2 0" "u1: ack --default 'a..b' → 2 with no git call on R"
 has "$u" "u2 ok" "u2: rev-list, merge-base and diff-tree take only the shas _read_state returned"
 # u3: ack re-baselines to --ref with exactly one _read_state after the pass.
 mkt B in_progress
@@ -671,7 +673,7 @@ ok "$(trips A)|$(recf B task closed)" "1|true" "e5: … A's line re-logged once 
 scen f
 mkt A in_progress
 mkdir -p "$S/plain"; mkro "$S/plain"
-can arm --repo "$S/plain" --default master --slug A --kind task; ok "$rc" 2 "f: R not a git repo → arm 2"
+arm A; ok "$rc" 2 "f: R not a git repo → arm 2"
 mkro "$R"
 mkdir -p "$S/locked"; chmod 555 "$S/locked"
 THREAD_GIT_ENV_DIR="$S/locked/state" arm A; ok "$rc" 2 "f: an unwritable records dir → arm 2"
@@ -689,14 +691,14 @@ chmod 644 "$RO"
 call; ok "$rc" 9 "f: once the note is writable, check-all → 9"
 ok "$(trips A)" 1 "f: … and re-logs the line"
 python3 "$CAN" > /dev/null 2>&1; ok "$?" 2 "f: no verb → 2"
-can arm --repo "$R" --default master --kind task; ok "$rc" 2 "f: arm without --slug → 2"
-can arm --repo "$R" --default master --slug A --kind bogus; ok "$rc" 2 "f: an unknown --kind → 2"
+can arm --kind task; ok "$rc" 2 "f: arm without --slug → 2"
+can arm --slug A --kind bogus; ok "$rc" 2 "f: an unknown --kind → 2"
 
 # ── v: repo and default validation ───────────────────────────────────────────────────────────────────────────
 scen v
 mkt A in_progress
 g init -q "$S/other"; g -C "$S/other" commit -q --allow-empty -m other
-can arm --repo "$S/other" --default master --slug A --kind task; ok "$rc" 2 "v1: arm --repo <another repo> → 2"
+can ack --repo "$S/other" --default master --slugs A --ref "$(cur)"; ok "$rc" 2 "v1: ack --repo <another repo> → 2"
 has "$err" "is not this rollout's repo" "v1: … naming the rollout's repo"
 arm A
 can ack --repo "$R" --default main --slugs A --ref "$(cur)"; ok "$rc" 2 "v2: ack --default main against master records → 2"
@@ -763,8 +765,8 @@ has "$rows" '`failed:git-env:9` | The lane is held' "g2: … and failed:git-env:
 scen h
 mkt A in_progress; mkt B in_progress
 arm A; arm B; code
-python3 "$CAN" check --rollout "$RO" --tasks-dir "$V" --repo "$R" --default master --slug A --kind task > /dev/null 2>&1 & pa=$!
-python3 "$CAN" check --rollout "$RO" --tasks-dir "$V" --repo "$R" --default master --slug B --kind task > /dev/null 2>&1 & pb=$!
+python3 "$CAN" check --rollout "$RO" --tasks-dir "$V" --slug A --kind task > /dev/null 2>&1 & pa=$!
+python3 "$CAN" check --rollout "$RO" --tasks-dir "$V" --slug B --kind task > /dev/null 2>&1 & pb=$!
 wait "$pa"; ra=$?; wait "$pb"; rb=$?
 ok "$ra|$rb" "0|0" "h: two concurrent checks each exit 0 (task windows)"
 ok "$(trips A)|$(trips B)" "1|1" "h: … each line appears once"
@@ -838,9 +840,9 @@ rst --bare-only --drop-local "$b"; ok "$rc" 2 "j6: --bare-only with --drop-local
 scen k
 mkt A in_progress
 g init -q "$S/decoy"; g -C "$S/decoy" commit -q --allow-empty -m decoy; dh=$(git -C "$S/decoy" rev-parse HEAD)
-env GIT_DIR="$S/decoy/.git" GIT_CONFIG_PARAMETERS="'core.bare=true'" python3 "$CAN" arm --rollout "$RO" --tasks-dir "$V" --repo "$R" --default master --slug A --kind task > /dev/null 2>&1; krc=$?
+env GIT_DIR="$S/decoy/.git" GIT_CONFIG_PARAMETERS="'core.bare=true'" python3 "$CAN" arm --rollout "$RO" --tasks-dir "$V" --slug A --kind task > /dev/null 2>&1; krc=$?
 ok "$krc|$(recf A task ref)|$(recf A task bare)" "0|\"$(cur)\"|false" "k: GIT_DIR and GIT_CONFIG_PARAMETERS on the invocation: the canary reads R, not bare"
-env GIT_DIR="$S/decoy/.git" GIT_CONFIG_PARAMETERS="'core.bare=true'" python3 "$CAN" check --rollout "$RO" --tasks-dir "$V" --repo "$R" --default master --slug A --kind task > /dev/null 2>&1
+env GIT_DIR="$S/decoy/.git" GIT_CONFIG_PARAMETERS="'core.bare=true'" python3 "$CAN" check --rollout "$RO" --tasks-dir "$V" --slug A --kind task > /dev/null 2>&1
 ok "$?|$(git -C "$S/decoy" rev-parse HEAD)" "0|$dh" "k: … its check is clean and the decoy is unchanged"
 
 # ── l: retire ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -945,14 +947,14 @@ scen nv-rearm
 # A Lost-call or § 5 resume arms the same window again before its check: the trip memory must survive that arm.
 mkt A review 'pr: https://github.com/o/r/pull/1' 'integrating: 2026-10-14T10:00+00:00'
 arm A integrate; code; call; ackc A "$(cur)"
-can arm --repo "$R" --default master --slug A --kind integrate --resume; ok "$rc" 0 "nv-rearm: a resume's arm (--resume) over the acked, still-open window → 0"
+can arm --slug A --kind integrate --resume; ok "$rc" 0 "nv-rearm: a resume's arm (--resume) over the acked, still-open window → 0"
 chk A integrate; ok "$rc" 4 "nv-rearm: … and its check still → 4 (the acked trip kept across the re-arm)"
 scen nv-rearm-closed
 # A usage-limit row: the integrate check (4) closes the window, then the Lost-call resume arms with --resume. The
 # trips carry from that closed window, so the resumed call's verdict is still void.
 mkt A review 'pr: https://github.com/o/r/pull/1' 'integrating: 2026-10-14T10:00+00:00'
 arm A integrate; code; call; ackc A "$(cur)"; chk A integrate; ok "$rc" 4 "nv-rearm-closed: the check → 4 and closes the window"
-can arm --repo "$R" --default master --slug A --kind integrate --resume; chk A integrate
+can arm --slug A --kind integrate --resume; chk A integrate
 ok "$rc" 4 "nv-rearm-closed: … the Lost-call resume (--resume) over the closed window still checks 4"
 scen nv-rearm-new
 # A new run arming over an earlier window nobody checked (a room stop's stopped verify) starts with no memory.
@@ -973,7 +975,7 @@ scen s
 mkt A in_progress
 for verb in arm check check-all ack retire; do
   case $verb in
-    arm|check) TD="$S/nope" can "$verb" --repo "$R" --default master --slug A --kind task ;;
+    arm|check) TD="$S/nope" can "$verb" --slug A --kind task ;;
     ack) TD="$S/nope" can ack --repo "$R" --default master --slugs A --ref "$(cur)" ;;
     *) TD="$S/nope" can "$verb" ;;
   esac
@@ -1112,36 +1114,45 @@ arm ro completion-verify; ok "$rc|$(recf ro completion-verify state)" "2|<none>"
 # ── m: mark-started arms the task window (p26-3) ─────────────────────────────────────────────────────────────
 # The 2026-10-19 incident: a seeded revise launched with `mark-started --start revise` and no `arm --kind task`, so
 # its return's check met the first window's `checked` tombstone and tripped `record not armed`, a false halt.
-# reconcile-rollout.py mark-started now arms the task window itself (--arm-repo/--arm-default), required while the
-# rollout's Project root names an existing directory, after its own refusals and before any write: a failed arm
-# writes nothing for that note. Each call keeps its own Run record dir ($S/events), as rr does.
-# ms <slugs> [flags...] -> $rc, $out, $err; msa <slugs> [flags...] adds --arm-repo $R --arm-default master.
+# reconcile-rollout.py mark-started now arms the task window itself, after its own refusals and before any write: a
+# failed arm writes nothing for that note, and a window it cannot arm is a refusal, never an unarmed start (p77-2; it
+# takes no arm flag). Each call keeps its own Run record dir ($S/events), as rr does.
+# ms <slugs> [flags...] -> $rc, $out, $err.
 ms() { local t=$1; shift; HOME="$EH" THREAD_EVENTS_DIR="$S/events" python3 "$RR" mark-started --tasks "$t" --rollout "$RO" --tasks-dir "$V" "$@" > "$S/out" 2> "$S/err"; rc=$?; out=$(cat "$S/out"); err=$(cat "$S/err"); }
-msa() { local t=$1; shift; ms "$t" --arm-repo "$R" --arm-default master "$@"; }
 slots() { if [ -f "$S/events/ro.jsonl" ]; then grep -c 'slot-taken' "$S/events/ro.jsonl"; else echo 0; fi; }
 started() { grep -c '^started: ' "$V/$1.md"; }
 scen m1
 mkt A in_progress
 arm A; chk A; ok "$rc|$(recf A task state)" '0|"checked"' "m1: the first task window armed and checked → a checked tombstone"
-msa A --start revise
-ok "$rc" 0 "m1: a seeded revise's mark-started --start revise --arm-repo/--arm-default on the tombstone → 0"
+ms A --start revise
+ok "$rc" 0 "m1: a seeded revise's mark-started --start revise on the tombstone → 0"
 ok "$(recf A task state)|$(recf A task closed)|$(recf A task ref)|$(started A)" "\"armed\"|false|\"$(cur)\"|1" "m1: … the task window armed at refs/heads/master, started: stamped"
 ok "$(printf '%s\n' "$out" | head -n 1 | cut -c1-16)" "armed [[A]] task" "m1: … the canary's armed line passes through, before the started= line"
 chk A; ok "$rc|$(trips A)" "0|0" "m1: the revise returns: check A → 0, no record not armed"
+# m1b: an older snapshot's lead's --arm-repo and --arm-default are flags mark-started does not take (p77-2).
 scen m1b
 mkt A in_progress
 a0=$(cksum < "$V/A.md"); ro0=$(cksum < "$RO")
-ms A
-ok "$rc" 2 "m1b: mark-started with no --arm-repo/--arm-default on a rollout whose Project root exists → 2"
-has "$err" "--arm-repo <repoPath> --arm-default <B>" "m1b: … stderr names both flags"
-has "$err" "Git-env canary" "m1b: … and points at execute § 4.5 *Git-env canary*"
+ms A --arm-repo "$R" --arm-default master
+ok "$rc" 2 "m1b: mark-started --arm-repo --arm-default → 2"
+has "$err" "mark-started: usage: unrecognized arguments: --arm-repo $R --arm-default master; run instead: python3 $RR mark-started --tasks A --rollout $RO --tasks-dir $V" "m1b: … naming both flags and the command without them"
 ok "$(cksum < "$V/A.md")|$(cksum < "$RO")|$(recf A task state)|$(slots)" "$a0|$ro0|<none>|0" "m1b: … A.md and the rollout note byte-identical, no record, no slot-taken"
+HOME="$EH" THREAD_EVENTS_DIR="$S/events" bash -c "$(printf '%s' "$err" | sed -n 's/.*; run instead: //p')" > /dev/null 2>&1
+ok "$?|$(recf A task state)|$(recf A task default)|$(started A)|$(slots)" '0|"armed"|"master"|1|1' "m1b: … the printed command runs → 0: a first window armed at origin's master, started: stamped, one slot-taken"
+# m1c: a first window has no record to read the default branch from, so an origin that does not answer refuses the start.
+scen m1c
+mkt A in_progress
+a0=$(cksum < "$V/A.md")
+g -C "$R" remote set-url origin "$S/nowhere.git"
+ms A
+ok "$rc|$(cksum < "$V/A.md")|$(recf A task state)|$(slots)" "2|$a0|<none>|0" "m1c: a first window with origin unreachable → 2, A.md byte-identical, no record, no slot-taken"
+has "$err" "origin's default branch for $R did not resolve" "m1c: … the canary's refusal passes through"
 # m2: the arm's owner refusal (the § 4 stamp skipped) writes nothing: no started:, the marker kept, no slot-taken.
 scen m2
 mkt A open 'gates_signed: 2026-10-20T09:00+00:00'
 a0=$(cksum < "$V/A.md")
-msa A
-ok "$rc" 2 "m2: mark-started with the flags on a note not stamped in_progress → 2 (the arm refused)"
+ms A
+ok "$rc" 2 "m2: mark-started on a note not stamped in_progress → 2 (the arm refused)"
 has "$err" "[[A]] is not running" "m2: … the canary's refusal passes through"
 has "$err" "stamp status: in_progress (execute § 4) first" "m2: … naming the § 4 stamp"
 ok "$(printf '%s\n' "$err" | grep -c 'run reconcile-rollout.py mark-started')" 0 "m2: … never 'run mark-started first' out of mark-started itself"
@@ -1151,70 +1162,70 @@ ok "$(cksum < "$V/A.md")|$(recf A task state)|$(slots)" "$a0|<none>|0" "m2: … 
 scen m3
 mkt A in_progress; mkt B in_progress
 arm A; code; call; ok "$rc|$(trips A)" "9|1" "m3: A armed, a code commit, check-all → 9 (a lane hold)"
-msa B
-ok "$rc|$(recf B task state)|$(started B)" '0|"armed"|1' "m3: under the lane hold, mark-started B with the flags → 0, B armed and stamped"
+ms B
+ok "$rc|$(recf B task state)|$(started B)" '0|"armed"|1' "m3: under the lane hold, mark-started B → 0, B armed and stamped"
 has "$err" "LANE HOLD: " "m3: … the canary's LANE HOLD line passes through"
 # m3b: under a bare checkout's hold the arm exits 3 and mark-started writes nothing.
 scen m3b
 mkt A in_progress; mkt B in_progress
 arm A; g -C "$R" config --local core.bare true; call; ok "$rc|$(trips A)" "3|1" "m3b: A armed, a bare flip, check-all → 3 (the whole rollout)"
 b0=$(cksum < "$V/B.md")
-msa B
-ok "$rc|$(cksum < "$V/B.md")|$(recf B task state)" "3|$b0|<none>" "m3b: under the bare hold, mark-started B with the flags → 3, B.md unchanged, no B record"
+ms B
+ok "$rc|$(cksum < "$V/B.md")|$(recf B task state)" "3|$b0|<none>" "m3b: under the bare hold, mark-started B → 3, B.md unchanged, no B record"
 has "$err" "ERROR: B: the task window's arm exited 3; nothing written" "m3b: … naming the arm's exit"
 # m4: R bare at the arm is the canary's own trip.
 scen m4
 mkt A in_progress
 g -C "$R" config --local core.bare true
 a0=$(cksum < "$V/A.md")
-msa A
+ms A
 ok "$rc|$(cksum < "$V/A.md")|$(recf A task state)" "3|$a0|<none>" "m4: R bare at mark-started's arm → 3, A.md unchanged, no record"
 has "$(grep 'git-env trip \[\[A\]\]' "$RO")" "task: core.bare true at arm" "m4: … the canary's core.bare true at arm trip line"
 # m5: a resume's own arm after mark-started's compares the window once, then re-baselines it.
 scen m5
 mkt A in_progress
-msa A; r1=$rc; arm A; r2=$rc; chk A
+ms A; r1=$rc; arm A; r2=$rc; chk A
 ok "$r1|$r2|$rc|$(trips A)" "0|0|0|0" "m5: mark-started's arm, a resume's own arm, then check → 0, 0, 0, no trip"
 scen m5b
 mkt A in_progress
-msa A; r1=$rc; code; arm A
+ms A; r1=$rc; code; arm A
 ok "$r1|$rc|$(trips A)" "0|0|1" "m5b: mark-started's arm, a code commit, then the resume's own arm → one trip line (a task arm under a lane hold arms)"
-# m6: --dry-run never runs the canary; the flag requirement still applies.
+# m6: --dry-run never runs the canary (its refusals still apply: m8).
 scen m6
 mkt A in_progress
 a0=$(cksum < "$V/A.md")
-msa A --dry-run
-ok "$rc|$(cksum < "$V/A.md")|$(recf A task state)" "0|$a0|<none>" "m6: --dry-run with the flags → 0, A.md unchanged, no record"
+ms A --dry-run
+ok "$rc|$(cksum < "$V/A.md")|$(recf A task state)" "0|$a0|<none>" "m6: --dry-run → 0, A.md unchanged, no record"
 has "$out" "A: would arm the task window (dry-run)" "m6: … it says it would arm"
-ms A --dry-run; ok "$rc|$(cksum < "$V/A.md")" "2|$a0" "m6: --dry-run with no flags on a Project-root rollout → 2 (it previews the refusal)"
-# m7: the flags go together, and need a rollout note to arm against.
+# m7, m8: a start never launches unarmed (p77-2), so whatever leaves mark-started with nothing to arm against is a
+# refusal naming its cause: exit 2, the note byte-identical, no record, no slot-taken.
+# unarmed <label> <slug> <the cause named> [mark-started flags...]: ms, then the asserts.
+unarmed() {
+  local l=$1 s=$2 want=$3 b0; shift 3; b0=$(cksum < "$V/$s.md")
+  ms "$s" "$@"
+  ok "$rc|$(cksum < "$V/$s.md")|$(recf "$s" task state)|$(slots)" "2|$b0|<none>|0" "$l → 2, $s.md byte-identical, no record, no slot-taken"
+  has "$err" "ERROR: $s: $want" "$l: … naming the cause"
+}
 scen m7
-mkt A in_progress
-a0=$(cksum < "$V/A.md")
-ms A --arm-repo "$R"; ok "$rc|$(cksum < "$V/A.md")|$(recf A task state)" "2|$a0|<none>" "m7: --arm-repo without --arm-default → 2, nothing written"
-has "$err" "--arm-default" "m7: … a usage error naming the pair"
-ms A --arm-default master; ok "$rc|$(cksum < "$V/A.md")|$(recf A task state)" "2|$a0|<none>" "m7: --arm-default without --arm-repo → 2, nothing written"
-printf -- '---\ntags: [task]\nstatus: in_progress\n---\n\nbody\n' > "$V/H.md"; h0=$(cksum < "$V/H.md")
-msa H; ok "$rc|$(cksum < "$V/H.md")|$(recf H task state)" "2|$h0|<none>" "m7: a note with no rollout: and the flags → 2, nothing written"
-has "$err" "no rollout note to arm against" "m7: … naming why"
-# m8: no Project root line, or a root that does not exist: mark-started behaves as it did (no flags, no arm).
+printf -- '---\ntags: [task]\nstatus: in_progress\n---\n\nbody\n' > "$V/H.md"
+unarmed "m7: a note with no rollout: under --rollout" H "--rollout $RO given, but the task note has no rollout:"
 scen m8
-mkro -
 mkt A in_progress
-ms A; ok "$rc|$(started A)|$(recf A task state)" "0|1|<none>" "m8: a rollout with no Project root: line, no flags → 0, started: stamped, no record"
+mkro -
+unarmed "m8: a rollout with no Project root: line" A "[[ro]] has no \`Project root:\` line"
 mkro "$S/gone"
-mkt B in_progress
-ms B; ok "$rc|$(started B)|$(recf B task state)" "0|1|<none>" "m8: a Project root naming a missing directory, no flags → 0, started: stamped, no record"
+unarmed "m8: a Project root naming a missing directory" A "the rollout's Project root $S/gone is not a directory"
+unarmed "m8: … under --dry-run" A "the rollout's Project root $S/gone is not a directory" --dry-run
+printf -- '---\ntags: [task]\nstatus: in_progress\nrollout: "[[nope]]"\n---\n\nbody\n' > "$V/N.md"
+unarmed "m8: a task whose rollout has no note" N "no rollout note at $V/nope.md"
 # m8 fail-closed: a Project root mark-started cannot stat, or a rollout note that exists but cannot be read (the note
-# at mode 000, or the note under a mode-000 parent), may need the arm, so with no flags it refuses: exit 2, A.md
-# byte-identical, no record, no slot-taken. Python 3.14's Path.is_dir()/is_file() return False on EACCES, so these
+# at mode 000, or the note under a mode-000 parent), is refused the same way. Python 3.14's Path.is_dir()/is_file() return False on EACCES, so these
 # legs fail against a check built on them under python3.14. The modes are restored before the asserts. Skipped as
 # root (a mode-000 dir can still be entered).
 mslocked() {  # mslocked <name> <path to chmod 000> <restore mode>: ms A on a fresh in_progress A, then the asserts
   a0=$(cksum < "$V/A.md")
   chmod 000 "$2"; ms A; chmod "$3" "$2"
-  ok "$rc|$(cksum < "$V/A.md")|$(recf A task state)|$(slots)" "2|$a0|<none>|0" "m8 fail-closed ($1), no flags → 2, A.md byte-identical, no record, no slot-taken"
-  has "$err" "--arm-repo <repoPath> --arm-default <B>" "m8 fail-closed ($1): … stderr names both flags"
+  ok "$rc|$(cksum < "$V/A.md")|$(recf A task state)|$(slots)" "2|$a0|<none>|0" "m8 fail-closed ($1) → 2, A.md byte-identical, no record, no slot-taken"
 }
 if (mkdir -p "$TMP/m8-probe/d" && chmod 000 "$TMP/m8-probe" && ! [ -e "$TMP/m8-probe/d" ]); then
   chmod 755 "$TMP/m8-probe"
@@ -1236,24 +1247,17 @@ else
   chmod 755 "$TMP/m8-probe" 2>/dev/null
   echo "SKIP - m8 fail-closed legs (a mode-000 dir can still be entered here)"
 fi
-# m9: the canary binds --repo to the Project root.
-scen m9
-mkt A in_progress
-a0=$(cksum < "$V/A.md")
-ms A --arm-repo "$C2" --arm-default master
-ok "$rc|$(cksum < "$V/A.md")|$(recf A task state)" "2|$a0|<none>" "m9: --arm-repo naming another clone → 2 (the canary's binding), nothing written"
-has "$err" "is not this rollout's repo" "m9: … the canary names the rollout's repo"
 # m10: each slug arms on its own; one refused arm leaves the others armed and stamped.
 scen m10
 mkt A in_progress; mkt B open
 b0=$(cksum < "$V/B.md")
-msa A,B
+ms A,B
 ok "$rc|$(recf A task state)|$(started A)|$(recf B task state)|$(cksum < "$V/B.md")" "2|\"armed\"|1|<none>|$b0" "m10: --tasks A,B, A running and B open → 2; A armed and stamped, B untouched"
 # m11: a finished note is refused before the arm.
 scen m11
 mkt A done
 a0=$(cksum < "$V/A.md")
-msa A; ok "$rc|$(cksum < "$V/A.md")|$(recf A task state)" "1|$a0|<none>" "m11: a done note with the flags → 1 (refused before the arm), no record"
+ms A; ok "$rc|$(cksum < "$V/A.md")|$(recf A task state)" "1|$a0|<none>" "m11: a done note → 1 (refused before the arm), no record"
 
 # ── o: end to end ────────────────────────────────────────────────────────────────────────────────────────────
 for variant in ref bare; do
@@ -1314,9 +1318,8 @@ arm A; code
 chk A; ok "$rc|$(trips A)" "0|1" "pc2: R's own non-benign commit during its window → a trip"
 pcscen pc3
 mkt A in_progress
-can arm --repo "$IP" --default master --slug A --kind task
-ok "$rc" 2 "pc3: arm --repo <the in-place twin> → 2: the twin is never armed"
-has "$err" "is not this rollout's repo" "pc3: … naming the rollout's repo"
+arm A
+ok "$rc|$(recf A task repo)" "0|\"$R\"" "pc3: the armed window is R's: the in-place twin is never armed"
 pcscen pc4
 mkt A in_progress
 arm A; push2; old=$(git -C "$IP" rev-parse HEAD)

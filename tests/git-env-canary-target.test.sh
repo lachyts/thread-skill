@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # p70-5 (ADR 0085's amendment), executed: the git-env canary (skills/execute/scripts/git-env-canary.py) resolves its own
-# target, so the lead types no --repo and no --default, and a flag a verb does not take names the command to run instead.
-#   x1–x6 arm and check given no --repo bind it to the rollout's Project root; given no --default they read the task's
-#   prepare record (integrate, verify, race-verify), the records the rollout already holds, an unacked trip line, else
-#   origin's answer through default-branch.sh; nothing is armed or written when none answers, and an explicit value is
-#   still checked against the records.
+# target, so the lead types no --repo and no --default (p77-2: arm and check take neither), and a flag a verb does not
+# take names the command to run instead.
+#   x1–x6 arm and check bind --repo to the rollout's Project root and read --default from the task's prepare record
+#   (integrate, verify, race-verify), the records the rollout already holds, an unacked trip line, else origin's answer
+#   through default-branch.sh; nothing is armed or written when none answers.
 #   y1–y2 a refused flag's `run instead:` on each verb of the parser, and none for a stray positional.
 # The scene is git-env-canary.test.sh's (tests/lib/git-env-canary-fx.sh); the rest of the canary is that suite's.
 # Hermetic: every repo lives under mktemp with a local bare repo as its only remote; the vault (rollout note + task
@@ -27,24 +27,21 @@ export THREAD_HEAT_LEVEL=0   # the Heat hold's reading, pinned: a hot Mac never 
 . tests/lib/git-env-canary-fx.sh
 
 # ── x: target resolution (p70-5) ─────────────────────────────────────────────────────────────────────────────
-# arm and check given no --repo bind it to the rollout's Project root; given no --default they read it from the task's
-# prepare record (integrate, verify, race-verify), the records the rollout already holds, an unacked trip line, else
-# origin's answer through default-branch.sh. Nothing is armed or written when none answers.
+# arm and check bind --repo to the rollout's Project root and read --default from the task's prepare record (integrate,
+# verify, race-verify), the records the rollout already holds, an unacked trip line, else origin's answer through
+# default-branch.sh. Nothing is armed or written when none answers.
 scen x1
 mkt A in_progress
 can arm --slug A --kind task
-ok "$rc|$(recf A task repo)|$(recf A task default)" "0|\"$R\"|\"master\"" "x1: arm with no --repo and no --default, no record yet → the Project root and origin's master"
+ok "$rc|$(recf A task repo)|$(recf A task default)" "0|\"$R\"|\"master\"" "x1: arm, no record yet → the Project root and origin's master"
 can check --slug A --kind task
-ok "$rc|$(recf A task state)" '0|"checked"' "x1: … and check with no flags → clean"
+ok "$rc|$(recf A task state)" '0|"checked"' "x1: … and check → clean"
 scen x2
 mkt A in_progress; mkt B in_progress
 arm A
 g -C "$R" remote set-url origin "$S/nowhere.git"
 can arm --slug B --kind task
-ok "$rc|$(recf B task default)" '0|"master"' "x2: another arm with no --default, origin unreachable → the records' master, origin never asked"
-can check --default other --slug B --kind task
-ok "$rc" 2 "x2: check --default other against records naming master → 2"
-has "$err" "--default other differs from the rollout's recorded default master" "x2: … named"
+ok "$rc|$(recf B task default)" '0|"master"' "x2: another arm, origin unreachable → the records' master, origin never asked"
 scen x3
 mkt A review 'pr: https://github.com/o/r/pull/1' 'integrating: 2026-10-14T10:00+00:00'; mkt B in_progress
 arm B
@@ -67,7 +64,7 @@ scen x5
 mkt A in_progress
 mkro -
 can arm --slug A --kind task
-ok "$rc|$(recf A task state)|$(grep -c 'git-env' "$RO")" '2|<none>|0' "x5: no Project root and no --repo → 2, nothing armed or logged"
+ok "$rc|$(recf A task state)|$(grep -c 'git-env' "$RO")" '2|<none>|0' "x5: no Project root → 2, nothing armed or logged"
 has "$err" "has no \`Project root:\` line: the canary cannot bind --repo" "x5: … named"
 scen x6
 mkt A in_progress
@@ -77,17 +74,20 @@ ok "$rc|$(recf A task state)|$(grep -c 'git-env' "$RO")" '2|<none>|0' "x6: no re
 has "$err" "origin's default branch for $R did not resolve" "x6: … named"
 
 # ── y: a flag a verb does not take names the command to run instead (p70-5) ─────────────────────────────────
-# One row per verb of the canary's parser: the flags it does not take are refused (2, the note unchanged), and the
-# command printed after `run instead:` runs. retire comes last: its printed command retires the window armed here.
+# One row per verb of the canary's parser: verb | the flags it does not take | its own flags. The first are refused (2, the
+# note and A's record unchanged), and the command printed after `run instead:` runs. arm and check are the lead's own
+# calls, with the two flags an older snapshot's lead typed (p77-2). check comes after the arm that opens its window, and
+# retire last: its printed command retires the window armed here.
 scen y1
 mkt A in_progress
 arm A
-for row in "check-all|--repo $R --default master" "retire|--slug A"; do
-  verb=${row%%|*}; extra=${row#*|}
-  cp "$RO" "$S/ro.before"
-  can "$verb" $extra
-  ok "$rc|$(cmp -s "$RO" "$S/ro.before" && echo same || echo changed)" "2|same" "y1 $verb with flags it does not take → 2, the note unchanged"
-  has "$err" "usage: unrecognized arguments: $extra; run instead: python3 $CAN $verb --rollout $RO --tasks-dir $V" \
+for row in "check-all|--repo $R --default master|" "arm|--repo $R --default master|--slug A --kind task" \
+           "check|--repo $R --default master|--slug A --kind task" "retire|--slug A|"; do
+  verb=${row%%|*}; extra=${row#*|}; extra=${extra%|*}; own=${row##*|}
+  cp "$RO" "$S/ro.before"; cp "$(recp A)" "$S/rec.before"
+  can "$verb" $own $extra
+  ok "$rc|$(cmp -s "$RO" "$S/ro.before" && cmp -s "$(recp A)" "$S/rec.before" && echo same || echo changed)" "2|same" "y1 $verb with flags it does not take → 2, the note and the record unchanged"
+  ok "${err#*usage: }" "unrecognized arguments: $extra; run instead: python3 $CAN $verb --rollout $RO --tasks-dir $V${own:+ $own}" \
     "y1 $verb: … naming the flags, and the command without them"
   bash -c "$(printf '%s' "$err" | sed -n 's/.*; run instead: //p')" >/dev/null 2>&1
   ok "$?" 0 "y1 $verb: the printed command runs → 0"

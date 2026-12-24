@@ -68,7 +68,7 @@ pr() {
   echo "$br" > "$d/headRefName"; echo CLEAN > "$d/mergeStateStatus"; echo "https://github.com/o/r/pull/$1" > "$d/url"
 }
 mkro() {  # mkro <stem> <project> <root>
-  printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nparallel_ceiling: 2\nprojects:\n  - "[[%s]]"\n---\n\n## Notes\n\nProject root: `%s`\n\n## Queue\n\n' "$2" "$3" > "$V/$1.md"
+  printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nparallel_ceiling: 2\nverifier: "make test"\nprojects:\n  - "[[%s]]"\n---\n\n## Notes\n\nProject root: `%s`\n\n## Queue\n\n' "$2" "$3" > "$V/$1.md"
 }
 mkt() {  # mkt <slug> <rollout> <project> <pr n> [status]
   printf -- '---\ntags: [task]\nstatus: %s\nscope: cross-cutting\nprojects:\n  - "[[%s]]"\nrollout: "[[%s]]"\npr: https://github.com/o/r/pull/%s\nready: 2026-10-02T11:00+00:00\n---\n\n## Notes\n\n%s\n' "${5:-review}" "$3" "$2" "$4" "$1" > "$V/$1.md"
@@ -77,8 +77,8 @@ mkt() {  # mkt <slug> <rollout> <project> <pr n> [status]
 lease() { mkdir -p "$HOME/.config/thread/leases"; printf '{"rollout": "%s", "written_at": "%s", "by": "next"}\n' "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$HOME/.config/thread/leases/$1.json"; }
 mi() { out=$(python3 "$RR" mark-integrating --tasks "$1" --tasks-dir "$V" 2>"$tmp/err"); rc=$?; err=$(cat "$tmp/err"); }
 md() { python3 "$RR" mark-done --tasks "$1" --tasks-dir "$V" >/dev/null 2>&1; }
-# --verifier is vfy's: the rollout notes declare no verifier:, which prepare would read itself (p70-5) and refuse.
-prep() { J=$(python3 "$LI" prepare --repo "$1" --slug "$2" --default master --note "$V/$2.md" --verifier 'make test' 2>"$tmp/prep.err"); prc=$?; }
+# prepare reads its verifier from the rollout note (mkro) and its default branch from origin (p70-5).
+prep() { J=$(python3 "$LI" prepare --repo "$1" --slug "$2" --note "$V/$2.md" 2>"$tmp/prep.err"); prc=$?; }
 logi() { python3 "$RR" log-integration --tasks "$1" --tasks-dir "$V" --started "$(python3 "$LI" stamp)" --anchor "$2" --head "$3" --base "$4" >/dev/null; }
 # mt <root> <pr n> <head> <base>: merge-task, GitHub's ref read returning origin's real master tip
 mt() { srvtip > "$MT_STATE/base.seq"; rm -f "$MT_STATE/base.cur"; out=$(bash "$MT" "$1" "$2" "$3" "$4" 2>&1); rc=$?; }

@@ -31,7 +31,7 @@
 #   call's integrated row, re-run with no mark-integrating (p26-1).
 #   C30–C40 the Inert-path skip (ADR 0045, p29-3): C30 a THREAD.md-only move skips (push, log, merge-task, no verifier)
 #   C31 a source file beside it re-runs   C32 a rename into docs/handoffs/ re-runs (case ii)   C33 an empty list, no table,
-#   no file or an empty --verifier re-runs   C34 the task's own diff adds a reader   C35 a step walks the tree   C36 a shared
+#   no file re-runs   C34 the task's own diff adds a reader   C35 a step walks the tree   C36 a shared
 #   THREAD.md   C37 a refused rollouts.toml   C38 chained skips across merge-task's exit 3   C39 a cwd glob in a test
 #   C40 fail closed: a failing cat-file is an inert check error, route verify, exit 0.
 #   The Flake check (ADR 0050, p29-9): C41 an out-of-diff red cleared by its named re-run and a confirming run (a
@@ -81,7 +81,7 @@
 #   reverted   R3 a re-run before the merge reuses the branch and the PR, and after it reads the landed commit   R4 a
 #   peer push: the branch takes origin/master by a fast-forward merge, restores false   R4b a THREAD.md-only peer close-out
 #   restores by ADR 0045's Inert check (one verify-skipped line per check, base M^1), freeing the lane   R4c a source file
-#   beside it   R4d a refused rollouts.toml   R4e an empty --verifier   R5 a conflict   R6 the target guard's refusals (a)–(g)
+#   beside it   R4d a refused rollouts.toml   R4e a note with no verifier:   R5 a conflict   R6 the target guard's refusals (a)–(g)
 #   and a two-parent M   R6h another PR's RACE line under the slug is skipped   R7 origin unreachable (8)   R8 the tail
 #   through reconcile frees the lane   R9 a stale open revert PR, noop   R10 an Engine snapshot mismatch (2)   R11
 #   merge-task's exit 3 on the revert PR   R12 the crash tail   R13 merge-task's exit 5 on the revert PR   R14 the revert's
@@ -111,6 +111,7 @@ tmp=$(cd "$(mktemp -d)" && pwd -P); trap 'chmod -R u+w "$tmp" 2>/dev/null; rm -r
 export THREAD_NOTE_LOCK_DIR="$tmp/note-locks"
 . tests/lib/merge-task-env.sh
 . tests/lib/lead-integrate-fx.sh   # fx, ifx, rvfx and the readers this suite shares with lead-integrate-commands.test.sh
+. tests/lib/arm-root.sh
 export THREAD_VERIFY_SLOT_POLL=0.1
 lacks() { case "$1" in *"$2"*) ok n y "$3";; *) ok y y "$3";; esac; }
 
@@ -127,7 +128,7 @@ elif [ "$(uname)" = Darwin ]; then ok "missing" "present" "zsh is installed (man
 else echo "SKIP - zsh arm: zsh not installed on this $(uname) runner"; fi
 
 # ---- fixtures (fx, main, onbranch, j, loglines, setkey, mkpr: tests/lib/lead-integrate-fx.sh) ---------------
-prep() { J=$(python3 "$LI" prepare --repo "$R" --slug "$SLUG" --default master --note "$V/$SLUG.md" "$@" 2>"$F/prep.err"); prc=$?; }
+prep() { J=$(python3 "$LI" prepare --repo "$R" --slug "$SLUG" --note "$V/$SLUG.md" "$@" 2>"$F/prep.err"); prc=$?; }
 fm() { grep -m1 "^$2:" "$1" || echo "<none>"; }
 addlog() { printf '\n## Integration log\n\n%s\n' "$2" >> "$1"; }
 mt() { : > "$MT_STATE/gh.log"; out=$(PATH="$tmp/bin:$PATH" GIT_SSH_COMMAND=false bash "$MT" "$R" "$@" 2>&1); rc=$?; }
@@ -207,6 +208,9 @@ nfx() {
   echo "== $1"; F="$tmp/$1"; V="$F/vault"; mkdir -p "$V"
   printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nparallel_ceiling: %s\n---\n\nProject root: `/repo`\n\n## Queue\n\n- [[proj-a]]\n- [[proj-b]]\n- [[proj-c]]\n- [[proj-d]]\n- [[proj-x]]\n- [[proj-y]]\n' "$2" > "$V/ro.md"
 }
+# armable: the notes-only rollout's Project root becomes a real, armable checkout, for a mark-started call (p77-2).
+armable() { export THREAD_GIT_ENV_DIR="$F/git-env"; arm_root ro "$F/repo" || exit 1; subro '`/repo`' "\`$F/repo\`"; }
+subro() { python3 -c 'import sys; p, a, b = sys.argv[1:]; t = open(p).read(); open(p, "w").write(t.replace(a, b))' "$V/ro.md" "$1" "$2"; }
 ntask() {  # ntask <slug> <status> [frontmatter lines…]
   local s="$1" st="$2"; shift 2
   { printf -- '---\ntags: [task]\nstatus: %s\nscope: cross-cutting\nrollout: "[[ro]]"\n' "$st"
@@ -801,6 +805,7 @@ ok "$(j "$NX" '[d["integrating"], d["awaitingIntegration"], d["setAside"], d["sl
 I=$(inp proj-a --max-review-rounds 3)
 ok "$(j "$I" 'd["autoRevise"]')" true "C14: inputs → autoRevise true"
 setkey "$V/proj-a.md" status in_progress; setkey "$V/proj-a.md" owner execute-c14
+armable
 python3 "$RR" mark-started --tasks proj-a --tasks-dir "$V" >/dev/null
 # `lead-integrate.py plan` reads the note's "## Approved plan", unquoted (p14-2); the resume carries none (p47-17)
 printf '\n## Approved plan\n\nThe last approved plan, kept as a record for Integration.\n\n> C14 PLAN\n> - step one\n' >> "$V/proj-a.md"
@@ -983,6 +988,7 @@ ok "$(j "$NX" '[d["halt"], d["setAside"], d["slotsInUse"], d["start"], d["restar
   '["stuck",[{"slug":"proj-a","status":"blocked","setAsideAt":"run"}],0,[],[],[],[],[]]' "C20: the first next says stuck — the output step 1.1 must not act on"
 ok "$(j "$(inp proj-a --max-review-rounds 3)" 'd["autoRevise"]')" true "C20: inputs → autoRevise true"
 setkey "$V/proj-a.md" status in_progress; setkey "$V/proj-a.md" owner execute-c20
+armable
 python3 "$RR" mark-started --tasks proj-a --tasks-dir "$V" >/dev/null
 NX=$(nxt proj-a)
 ok "$(j "$NX" '[d["halt"], d["running"], d["slotsInUse"]]')" '[null,["proj-a"],1]' "C20: after the seeded revise launches, next --running A: no halt, A running, 1 slot"
@@ -1429,13 +1435,13 @@ prep
 ok "$prc|$(j "$J" 'd["case"]')|$(j "$J" 'd["route"]')" "0|ii|verify" "C29b: mark-integrating, then prepare → 0, case (ii), route verify"
 
 # ======== C30–C40: the Inert-path skip (ADR 0045, p29-3) ==================================================
-# prepare --verifier: when main moved only in the repo's Inert paths (rollouts.toml, schema 2) and the Inert proof holds
+# prepare on an Inert move: when main moved only in the repo's Inert paths (rollouts.toml, schema 2) and the Inert proof holds
 # on M's tree, route `skip` (push M, log, merge-task; no verifier) and a `verify-skipped` Run-record line; anything else
 # routes `verify` exactly as before, with `inert.why`. Their fixture, ifx (tests/lib/lead-integrate-fx.sh), gives the
 # clone a GitHub ssh origin served by the fake ssh (land.sh --origin-slug reads `remote get-url`), HOME a rollouts.toml
 # of its own, and the Run record its own dir (these cases read it, so THREAD_TEST_EVENTS_DIR does not apply).
 REAL_GIT=$(command -v git)
-iprep() { J=$(HOME="$IH" THREAD_EVENTS_DIR="$IEV" python3 "$LI" prepare --repo "$R" --slug "$SLUG" --default master --note "$V/$SLUG.md" --verifier "${VER:-true}" "$@" 2>"$F/prep.err"); prc=$?; }
+iprep() { J=$(HOME="$IH" THREAD_EVENTS_DIR="$IEV" python3 "$LI" prepare --repo "$R" --slug "$SLUG" --note "$V/$SLUG.md" "$@" 2>"$F/prep.err"); prc=$?; }
 ikinds() { python3 -c 'import json,sys; print(json.dumps([json.loads(l)["kind"] for l in open(sys.argv[1])], separators=(",", ":")))' "$IEV/ro.jsonl" 2>/dev/null || echo '[]'; }
 iline() { python3 -c 'import json,sys; ls=[json.loads(l) for l in open(sys.argv[1])]; print(json.dumps(eval(sys.argv[2]), separators=(",", ":")))' "$IEV/ro.jsonl" "$1"; }
 mtg() { : > "$MT_STATE/gh.log"; out=$(PATH="$tmp/bin:$PATH" bash "$MT" "$R" "$@" 2>&1); rc=$?; }
@@ -1489,7 +1495,7 @@ mainmv s.py docs/handoffs/s.md
 iprep
 ok "$prc|$(j "$J" 'd["case"]')|$(j "$J" 'd["route"]')|$(j "$J" 'd["inert"]["nonInert"]')" '0|ii|verify|["s.py"]' "C32: git mv s.py docs/handoffs/s.md → case (ii), verify, s.py counts at the path it left"
 
-# C33: no inert_paths re-runs: an empty list, no repo table, no file, and an empty --verifier.
+# C33: no inert_paths re-runs: an empty list, no repo table and no file.
 ifx c33 '[]'
 main THREAD.md "close-out"
 iprep
@@ -1502,9 +1508,6 @@ ok "$(j "$J" 'd["route"]')|$(j "$J" 'd["inert"]["why"]')" "verify|no inert_paths
 g -C "$WT" reset -q --hard "$H0"; rm -f "$IH/.config/thread/rollouts.toml"
 iprep
 ok "$(j "$J" 'd["route"]')|$(j "$J" 'd["inert"]["skip"]')" "verify|false" "C33: no rollouts.toml → verify"
-g -C "$WT" reset -q --hard "$H0"
-J=$(python3 "$LI" prepare --repo "$R" --slug "$SLUG" --default master --note "$V/$SLUG.md" --verifier '' 2>"$F/prep.err")
-ok "$(j "$J" 'd["route"]')|$(j "$J" 'd["inert"]')" 'verify|{"skip":false,"why":"no --verifier given: the verifier runs","globs":[],"changed":[],"changedTotal":0,"nonInert":[],"readers":[]}' "C33: an empty --verifier → verify, inert off"
 
 # C34: the task's own diff adds a test reading THREAD.md: the proof on M's tree catches it.
 ifx c34 '["THREAD.md"]'
@@ -1517,7 +1520,8 @@ ok "$(ikinds)|$(iline '[ls[0]["failed"], [r["path"] for r in ls[0]["readers"]], 
 # C35: a verifier step that walks the tree fails the proof.
 ifx c35 '["THREAD.md"]'
 main THREAD.md "close-out"
-VER="find . -name '*.md' | wc -l" iprep
+setkey "$V/ro.md" verifier "\"find . -name '*.md' | wc -l\""
+iprep
 ok "$prc|$(j "$J" 'd["route"]')|$(j "$J" '[d["inert"]["readers"][0][k] for k in ("path", "kind", "origin")]')" '0|verify|["<verifier>","walk","cwd"]' "C35: a step walking the tree → verify, kind walk, origin cwd"
 
 # C36: a shared THREAD.md (the task and main both add it) is no skip: today's shared-file trouble stands.
@@ -2131,8 +2135,7 @@ unset SRV LOG_SSH GIT_SSH_COMMAND GIT_SSH_VARIANT
 # rollout's RACE line and `revert started: M`, and a queued proj-t6. srv refuses a non-fast-forward push, the fake gh's
 # squash takes the PR head's tree (squash.tree head) and a PR it opened follows its branch (headRefOid.live).
 rlog() { printf '%s\n' "$1" >> "$V/ro.md"; }   # one ## Race log line (the note's last section)
-subro() { python3 -c 'import sys; p, a, b = sys.argv[1:]; t = open(p).read(); open(p, "w").write(t.replace(a, b))' "$V/ro.md" "$1" "$2"; }
-rv() { : > "$MT_STATE/gh.log"; J=$(HOME="$RVHOME" THREAD_EVENTS_DIR="$RVEV" python3 "$LI" revert --repo "$R" --slug "$SLUG" --default master --merge "${RM:-$M}" --note "$V/$SLUG.md" --rollout "$V/ro.md" --gh-bin "$tmp/bin/gh" "$@" 2>"$F/rv.err"); rrc=$?; }
+rv() { : > "$MT_STATE/gh.log"; J=$(HOME="$RVHOME" THREAD_EVENTS_DIR="$RVEV" python3 "$LI" revert --repo "$R" --slug "$SLUG" --merge "${RM:-$M}" --note "$V/$SLUG.md" --rollout "$V/ro.md" --gh-bin "$tmp/bin/gh" "$@" 2>"$F/rv.err"); rrc=$?; }
 srvm() { git --git-dir "$MT_SRV" rev-parse refs/heads/master; }
 srvrefs() { git --git-dir "$MT_SRV" for-each-ref --format='%(refname) %(objectname)' | tr '\n' ' '; }
 ngh() { grep -c . "$MT_STATE/gh.log"; }
@@ -2152,7 +2155,7 @@ gone() { [ -e "$R/.claude/worktrees/revert-$SLUG" ] && echo kept || echo removed
 # R1: route pr. R3: a re-run before the merge reuses the branch and the PR. R2: merge-task 0, then reverted. R3: a re-run
 # after landing. R8: the tail through reconcile frees the lane, and next starts the next task.
 rvfx r1
-rv --verifier true
+rv
 ok "$rrc|$(j "$J" 'd["route"]')" "0|pr" "R1: a RACE red after the Flake check → route pr"
 H1=$(j "$J" 'd["head"]'); RPR=$(j "$J" 'd["pr"]')
 ok "$(git --git-dir "$MT_SRV" rev-list --parents -n 1 "$H1")" "$H1 $M" "R1: the revert head's parent is origin/master (M)"
@@ -2164,18 +2167,18 @@ ok "$(j "$J" '[d["raceLog"], d["restores"], d["restoresBy"], d["base"], d["branc
   "[{\"opened\":null,\"reverted\":null},true,\"tree\",\"$M\",\"thread-revert/$SLUG-${M:0:12}\",0,\"$TB\"]" "R1: raceLog null, restores by tree, base M, its branch"
 ok "$(gone)" removed "R1: the revert tree removed"
 rlog "- 2026-10-02T12:11+00:00 [[$SLUG]] revert opened: PR #$RPR $(j "$J" 'd["url"]')"
-rv --verifier true
+rv
 ok "$rrc|$(j "$J" '[d["route"], d["pr"], d["head"], d["raceLog"]["opened"]]')|$(npc)" "0|[\"pr\",$RPR,\"$H1\",\"PR #$RPR https://github.com/o/r/pull/$RPR\"]|0" \
   "R3: a re-run before the merge reuses the branch and the PR (no pr create), raceLog.opened read"
 rmt
 ok "$rc" 0 "R2: merge-task on the revert PR → 0"
 S=$(srvm)
-rv --verifier true
+rv
 ok "$rrc|$(j "$J" '[d["route"], d["revertCommit"], d["restores"], d["restoresBy"], d["landedAfter"], d["tail"]["unverified"]]')" "0|[\"reverted\",\"$S\",true,\"tree\",0,false]" \
   "R2: revert again → reverted, its commit the PR's merge, main back at M^1's tree"
 has "$(j "$J" 'd["tail"]["line"]')" "[[$SLUG]] reverted on main: $S (revert PR #$RPR of PR #5's merge ${M:0:12}; main back at ${TB:0:12}'s tree); set aside for Lachy" "R2: tail.line"
 ok "$(j "$J" 'd["tail"]["reason"]')" "RACE: the re-verify was red after the Flake check; its merge ${M:0:12} is reverted on main by ${S:0:12}" "R2: tail.reason"
-rv --verifier true
+rv
 ok "$(j "$J" '[d["route"], d["revertCommit"]]')|$(npc)" "[\"reverted\",\"$S\"]|0" "R3: a re-run after landing → reverted, revertCommit the PR's mergeCommit"
 tail_apply
 ok "$(fm "$V/$SLUG.md" integrating)|$(grep -c 'reverted on main:' "$V/ro.md")" "<none>|1" "R8: the set-aside row removes integrating:; one reverted on main: line"
@@ -2186,15 +2189,15 @@ ok "$(j "$N" '[d["laneHold"], d["start"], [h["slug"] for h in d["raceHold"]]]')"
 # R4: a peer push of src.py after the PR opened (no rollouts.toml): the branch takes origin/master by a merge, pushed as a
 # fast-forward; restores false.
 rvfx r4
-rv --verifier true; H1=$(j "$J" 'd["head"]'); RPR=$(j "$J" 'd["pr"]')
+rv; H1=$(j "$J" 'd["head"]'); RPR=$(j "$J" 'd["pr"]')
 main src.py "print(1)" "a peer's push"; X=$B
-rv --verifier true; H2=$(j "$J" 'd["head"]')
+rv; H2=$(j "$J" 'd["head"]')
 ok "$rrc|$(j "$J" '[d["route"], d["pr"], d["base"]]')" "0|[\"pr\",$RPR,\"$X\"]" "R4: a peer push after the PR opened: revert again → the same PR on base X"
 ok "$(git --git-dir "$MT_SRV" rev-list --parents -n 1 "$H2")" "$H2 $H1 $X" "R4: … origin/master merged into the branch (H2 = H1 + X), a fast-forward push (no --force)"
 ok "$(j "$J" '[d["restores"], d["restoresBy"], d["landedAfter"]]')" "[false,null,1]" "R4: … restores false, landedAfter 1"
 has "$(j "$J" 'd["inert"]["why"]')" "no inert_paths for this repo" "R4: … inert.why"
 rmt; ok "$rc" 0 "R4: merge-task (H2, X) → 0"
-rv --verifier true
+rv
 ok "$(j "$J" '[d["route"], d["restores"], d["restoresBy"], d["tail"]["unverified"]]')" '["reverted",false,null,true]' "R4: revert → reverted, not restored"
 has "$(j "$J" 'd["tail"]["line"]')" "main not re-verified: 1 commit(s) landed after ${M:0:12}); set aside for Lachy" "R4: … tail.line: main not re-verified"
 has "$(j "$J" 'd["tail"]["reason"]')" "; main not re-verified: 1 commit(s) landed after ${M:0:12}" "R4: … and tail.reason"
@@ -2304,7 +2307,7 @@ echo "$X2" > "$MT_STATE/squash-parent"; printf '%s\n' "$M" > "$MT_STATE/base.seq
 KEEPSEQ=1 rmt "$H1" "$M"
 ok "$rc" 5 "R13: GitHub squashed the revert onto X2 → merge-task exit 5"
 has "$out" "RACE: PR #$RPR merged as" "R13: … merge-task printed its RACE line"
-rv --verifier true
+rv
 ok "$(j "$J" '[d["route"], d["restores"], d["landedAfter"]]')" '["reverted",false,1]' "R13: revert → reverted (it is on main), restores false, landedAfter 1"
 tail_apply
 N=$(nxt "")
@@ -2330,11 +2333,11 @@ ok "$(git --git-dir "$MT_SRV" rev-parse -q --verify "refs/heads/thread-revert/$S
 # R4b–R4e: restores by ADR 0045's Inert check (ifx: the ssh origin o/r, HOME's rollouts.toml, the Run record).
 rvfx r4b '["THREAD.md"]'
 main THREAD.md "a peer's close-out" "docs(thread): close-out"; X=$B
-rv --verifier true; RPR=$(j "$J" 'd["pr"]')
+rv; RPR=$(j "$J" 'd["pr"]')
 ok "$rrc|$(j "$J" '[d["route"], d["restores"], d["restoresBy"]]')" '0|["pr",true,"inert"]' "R4b: a peer close-out in THREAD.md only → restores by inert on the head"
 rmt; ok "$rc" 0 "R4b: merge-task → 0"
 S=$(srvm)
-rv --verifier true
+rv
 ok "$(j "$J" '[d["route"], d["restores"], d["restoresBy"], d["tail"]["unverified"]]')" '["reverted",true,"inert",false]' "R4b: revert → reverted, restored but for Inert paths"
 has "$(j "$J" 'd["tail"]["line"]')" "main back at ${TB:0:12}'s tree but for Inert paths (1 path(s): THREAD.md))" "R4b: tail.line"
 ok "$(iline '[[l["kind"], l["base"], l["head"], l["main"], l["paths"]] for l in ls][-1]')" "[\"verify-skipped\",\"$TB\",\"$S\",\"$S\",[\"THREAD.md\"]]" "R4b: the Run record's verify-skipped line: base M^1, head and main the squash"
@@ -2344,20 +2347,21 @@ N=$(nxt ""); ok "$(j "$N" '[d["laneHold"], d["start"]]')" '[[],["proj-t6"]]' "R4
 rvfx r4c '["THREAD.md"]'
 printf -- '---\ntags: [task]\nstatus: done\nrollout: "[[ro]]"\n---\n\nt6\n' > "$V/proj-t6.md"
 main THREAD.md "close-out"; main src.py "print(1)"
-rv --verifier true; RPR=$(j "$J" 'd["pr"]')
+rv; RPR=$(j "$J" 'd["pr"]')
 ok "$(j "$J" '[d["route"], d["restores"], d["restoresBy"], d["inert"]["nonInert"]]')" '["pr",false,null,["src.py"]]' "R4c: src.py beside THREAD.md → restores false, src.py non-inert"
-rmt; rv --verifier true; tail_apply
+rmt; rv; tail_apply
 N=$(nxt ""); ok "$(j "$N" '[d["laneHold"], d["halt"]]')" "[[{\"slug\":\"$SLUG\",\"hold\":\"race\",\"revert\":false}],\"race\"]" "R4c: … the lane stays held"
 rvfx r4d '["THREAD.md"]'
 printf '[repo."o/r"]\ninert_paths = ["THREAD.md"]\n' > "$IH/.config/thread/rollouts.toml"
 main THREAD.md "close-out"
-rv --verifier true
+rv
 ok "$rrc|$(j "$J" '[d["restores"], d["restoresBy"]]')" "0|[false,null]" "R4d: a refused rollouts.toml → restores false"
 has "$(j "$J" 'd["inert"]["why"]')" "rollout settings refused" "R4d: … inert.why names the refusal"
 rvfx r4e '["THREAD.md"]'
 main THREAD.md "close-out"
-rv --verifier ''
-ok "$(j "$J" '[d["restores"], d["inert"]["why"]]')" '[false,"no --verifier given: the verifier runs"]' "R4e: an empty --verifier → restores false, inert.why says so"
+subro 'verifier: "true"' 'was: "true"'
+rv
+ok "$(j "$J" '[d["restores"], d["inert"]["why"]]')" '[false,"no verifier: in [[ro]]: the verifier runs"]' "R4e: a note with no verifier: → restores false, inert.why says so"
 unset SRV LOG_SSH GIT_SSH_COMMAND GIT_SSH_VARIANT
 
 # ======== C55: prepare's task-scoped failures set the task aside, exit 0 (ADR 0048, p29-7) ===================
@@ -2383,10 +2387,11 @@ g -C "$F/p" push -q -f origin "orphan:$BR"; g -C "$F/p" checkout -q -f master
 prep
 ok "$prc|$(j "$J" 'd["route"]')" "0|set-aside" "C55c: an orphan PR branch → exit 0, set-aside"
 has "$(j "$J" 'd["reason"]')" "no merge-base of the anchor" "C55c: … no merge-base"
-fx c55d
-J=$(python3 "$LI" prepare --repo "$R" --slug "$SLUG" --default nosuch --note "$V/$SLUG.md" 2>"$F/prep.err"); prc=$?
+fx c55d   # a clone that fetches only the task branch: origin names its default, and no origin/<default> is here
+git -C "$R" config remote.origin.fetch "+refs/heads/$BR:refs/remotes/origin/$BR"; git -C "$R" update-ref -d refs/remotes/origin/master
+prep
 ok "$prc" 2 "C55d: a missing origin/<default> is still exit 2 (the environment: a Lane hold)"
-has "$(cat "$F/prep.err")" "origin/nosuch does not exist" "C55d: … named"
+has "$(cat "$F/prep.err")" "origin/master does not exist" "C55d: … named"
 fx c55e
 X=$(git -C "$R" commit-tree "$(git -C "$R" rev-parse "$TB^{tree}")" -m dangling)
 git -C "$R" update-ref "refs/integration-anchor/$BR" "$X"
@@ -2764,7 +2769,7 @@ main m.txt "theirs"
 onbranch merge --no-ff --no-edit -m "agent merged main" origin/master
 H=$(git --git-dir "$MT_SRV" rev-parse "refs/heads/$BR")
 prep
-ok "$prc|$(j "$J" 'd["route"]')|$(j "$J" 'd["trouble"]')|$(j "$J" 'd["default"]')" "0|trouble|[]|master" "C66: the own run merged main → trouble [], the record keeps --default"
+ok "$prc|$(j "$J" 'd["route"]')|$(j "$J" 'd["trouble"]')|$(j "$J" 'd["default"]')" "0|trouble|[]|master" "C66: the own run merged main → trouble [], the record keeps the default branch"
 call
 A=$(j "$CJ" 'd["args"]')
 RECIPE=$(node --input-type=module -e "import { loadEngine } from './tests/lib/engine.mjs'; process.stdout.write(loadEngine(['ANCHOR_RECIPE']).ANCHOR_RECIPE)")

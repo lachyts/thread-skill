@@ -6,11 +6,11 @@
 # `commands`: each next command of its route whole, with absolute paths. revert reads the same values itself.
 #   C68 prepare prints `commands`, each run here exactly as printed: a–b the verify route (each stop its own command with
 #   its cause) and a refused push, c the merge route's cases (i) and (ii), d the skip route, e a shared file, f trouble,
-#   set-aside and wait, g a refused flag's `run instead:`, h mac reads the rc; C68i prepare reads the verify values itself;
-#   C68j its refusals and an explicit --verifier's best-effort read.
-#   C69 an omitted --default reads origin after the fetch: a HEAD that names no branch is exit 8.
-#   R4f–R4h revert's own reads: the Inert check from the note's verifier, a refused verifier: or env_bootstrap: failing
-#   safe with its key named, a HEAD that names no branch exit 8.
+#   set-aside and wait, g a refused flag's `run instead:`, the retired --default, --verifier and --bootstrap included
+#   (p77-2), h mac reads the rc; C68i prepare reads the verify values itself; C68j its refusals.
+#   C69 the default branch is read from origin after the fetch: a HEAD that names no branch is exit 8.
+#   R4f–R4h revert's own reads: the three retired flags refused, the Inert check from the note's verifier, a refused
+#   verifier: or env_bootstrap: failing safe with its key named, a HEAD that names no branch exit 8.
 # The fixture is lead-integrate.test.sh's (tests/lib/lead-integrate-fx.sh): a real bare "GitHub" origin, the fake gh
 # (tests/lib/merge-task-env.sh), the project checkout, the task tree and a temp vault. The rest of prepare, revert and
 # the Mac verdict is tests/lead-integrate.test.sh's.
@@ -41,7 +41,7 @@ SLEEPER='import time; time.sleep(60)'   # a holder's stand-in: a live process ca
 real() { python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$1"; }
 LIR=$(real "$LI"); RRR=$(real "$RR"); MTR=$(real "$MT")
 cfx() { fx "$1"; CH="$F/chome"; mkdir -p "$CH"; }
-nprep() { J=$(HOME="$CH" python3 "$LI" prepare --repo "$R" --slug "$SLUG" --note "$V/$SLUG.md" "$@" 2>"$F/prep.err"); prc=$?; }   # step 3's prepare: no --default, no --verifier
+nprep() { J=$(HOME="$CH" python3 "$LI" prepare --repo "$R" --slug "$SLUG" --note "$V/$SLUG.md" "$@" 2>"$F/prep.err"); prc=$?; }   # step 3's prepare
 cmdof() { j "$J" "d[\"commands\"]$1"; }   # cmdof '["mac"]["pending"]': one command as prepare printed it
 runc() { local c; c=$(cmdof "$1"); HOME="$CH" THREAD_EVENTS_DIR="$F/events" bash -c "$c${2:+ $2}" 2>"$F/runc.err"; }   # runc <key> [appended]: run it as printed
 cset() { j "$J" '[k for k, v in d["commands"].items() if v and not isinstance(v, dict)] + [k + "." + s for k in ("mac", "call") for s, v in d["commands"][k].items() if v]'; }   # the commands printed
@@ -54,7 +54,7 @@ main m.txt "theirs" "theirs: m (#7)"
 nprep; M=$(j "$J" 'd["mergeCommit"]'); S=$(j "$J" 'd["startedAt"]')
 ok "$prc|$(j "$J" '[d["route"], d["default"], d["inert"]["why"]]')" \
   '0|["verify","master","no inert_paths for this repo in rollouts.toml: the verifier runs"]' \
-  "C68a: no --default, no --verifier → route verify, default master read from origin, the note's verifier read (the inert check ran)"
+  "C68a: route verify, default master read from origin, the note's verifier read (the inert check ran)"
 ok "$(j "$J" 'bool(__import__("re").fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d", d["startedAt"]))')" true "C68a: … startedAt stamped in log-integration's --started form"
 ok "$(cset)" '["logIntegration","verify","push","undo","mergeTask","mac.pending","mac.green","mac.red","mac.stoppedPushRefused","mac.stoppedNoslot","mac.stoppedBaseMoved","mac.stoppedCanary","mac.stoppedNoVerdict","mac.stoppedMergeTask","call.red","call.pushRefused"]' \
   "C68a: the verify route with no shared file prints the log line, verify, push, undo, mergeTask, every mac verdict (each stop its own), call.red and call.pushRefused"
@@ -69,7 +69,7 @@ for s in stoppedPushRefused:push-refused stoppedNoslot:noslot stoppedBaseMoved:b
 done
 ok "$(cmdof '["mac"]["pending"]')$got|$(cmdof '["undo"]')" "python3 $LIR mac --repo $R --slug $SLUG --head $M --state pending$want|python3 $LIR undo --repo $R --slug $SLUG --merge $M --to $H0" \
   "C68a: commands.mac names M and its state, each stop its own cause (so merge-task's exit 11 never reads \`no why\`), undo drops M back to H0"
-ok "$(cmdof '["call"]["red"]')|$(cmdof '["verifyWhy"]')" "$VCALL $R --slug $SLUG --note $V/$SLUG.md --after red|" "C68a: call.red; verifyWhy empty"
+ok "$(cmdof '["call"]["red"]')" "$VCALL $R --slug $SLUG --note $V/$SLUG.md --after red" "C68a: call.red"
 runc '["mac"]["pending"]' >/dev/null; mrc=$?
 ok "$mrc|$(macf 'd["state"]')" "0|pending" "C68a: mac.pending as printed → pending"
 runc '["push"]' >/dev/null; prc=$?
@@ -124,7 +124,7 @@ main THREAD.md "a peer's close-out" "docs(thread): close-out"
 J=$(HOME="$IH" THREAD_EVENTS_DIR="$IEV" python3 "$LI" prepare --repo "$R" --slug "$SLUG" --note "$V/$SLUG.md" 2>"$F/prep.err"); prc=$?
 M=$(j "$J" 'd["mergeCommit"]'); S=$(j "$J" 'd["startedAt"]')
 ok "$prc|$(j "$J" '[d["route"], d["default"]]')|$(cset)" '0|["skip","master"]|["logIntegration","push","undo","mergeTask","call.pushRefused"]' \
-  "C68d: a THREAD.md-only move with no --default and no --verifier → skip (the note's verifier proved inert), default master; no verify or mac"
+  "C68d: a THREAD.md-only move → skip (the note's verifier proved inert), default master; no verify or mac"
 ok "$(cmdof '["logIntegration"]')|$(cmdof '["mergeTask"]')" \
   "python3 $RRR log-integration --tasks $SLUG --tasks-dir $V --started $S --anchor $H0 --head $M --base $B|$MTR $R $PR $M $B" "C68d: logIntegration (M, B) and mergeTask (M, B) with no --mac"
 runc '["push"]' >/dev/null; prc=$?; runc '["logIntegration"]' >/dev/null; lrc=$?
@@ -157,14 +157,19 @@ nprep
 ok "$prc|$(j "$J" '[d["route"], d["default"]]')|$(cset)" '0|["set-aside","master"]|[]' "C68f: origin's branch gone → set-aside, default read, nothing to run"
 
 # C68g: a flag prepare does not take is refused (exit 2) before any fetch or merge, naming the one command to run
-# instead, which runs.
+# instead, which runs: a typo, and the three an older snapshot's lead typed (p77-2), a value with spaces and an empty one
+# included.
 cfx c68g
 main m.txt "theirs" "theirs: m (#7)"
-nprep --verbose-typo
-ok "$prc|$J|$(git -C "$WT" rev-parse HEAD)|$(git -C "$R" rev-parse refs/remotes/origin/master)" "2||$H0|$TB" "C68g: prepare --verbose-typo → exit 2, nothing printed, fetched or merged"
-E=$(cat "$F/prep.err")
-has "$E" "lead-integrate prepare: usage: unrecognized arguments: --verbose-typo; run instead: python3 $LIR prepare --repo $R --slug $SLUG --note $V/$SLUG.md" \
-  "C68g: … the flag named, and the command without it"
+RETIRED=(--default master --verifier 'A=1 make test' --bootstrap '')
+for v in typo retired; do
+  if [ "$v" = typo ]; then set -- --verbose-typo; else set -- "${RETIRED[@]}"; fi
+  nprep "$@"
+  ok "$prc|$J|$(git -C "$WT" rev-parse HEAD)|$(git -C "$R" rev-parse refs/remotes/origin/master)" "2||$H0|$TB" "C68g: prepare with a flag it does not take ($v) → exit 2, nothing printed, fetched or merged"
+  E=$(cat "$F/prep.err")
+  ok "$E" "lead-integrate prepare: usage: unrecognized arguments: $*; run instead: python3 $LIR prepare --repo $R --slug $SLUG --note $V/$SLUG.md" \
+    "C68g: … each flag named, and the command without it ($v)"
+done
 INSTEAD=$(printf '%s' "$E" | sed -n 's/.*; run instead: //p')
 J=$(HOME="$CH" bash -c "$INSTEAD" 2>/dev/null); prc=$?
 ok "$prc|$(j "$J" 'd["route"]')" "0|verify" "C68g: the printed command runs → 0, route verify"
@@ -180,8 +185,7 @@ runc '["mac"]["pending"]' >/dev/null; rm -f "$R/.claude/integration/$SLUG.rc"
 runc '["mac"]["red"]' >/dev/null; mrc=$?
 ok "$mrc|$(macf 'd["why"]')" "0|rc absent" "C68h: … with no rc file → rc absent"
 
-# C68i: the rollout note's env_bootstrap:, verify_timeout and named_rerun: reach commands.verify, each shell-quoted; an
-# explicit --bootstrap wins.
+# C68i: the rollout note's env_bootstrap:, verify_timeout and named_rerun: reach commands.verify, each shell-quoted.
 cfx c68i
 main m.txt "theirs" "theirs: m (#7)"
 setkey "$V/ro.md" env_bootstrap '"touch .boot"'; setkey "$V/ro.md" verify_timeout 600; setkey "$V/ro.md" named_rerun '"bash run {tests}"'
@@ -189,13 +193,8 @@ nprep
 ok "$prc|$(cmdof '["verify"]')" \
   "0|python3 $LIR verify --tree $WT --out $R/.claude/integration/$SLUG --timeout 600 --slot-wait 6000 --rollout $V/ro.md --slug $SLUG --bootstrap 'touch .boot' --verifier true --diff-base $B --named-rerun 'bash run {tests}'" \
   "C68i: env_bootstrap, verify_timeout 600 (slot wait 6000) and named_rerun from the note"
-g -C "$WT" reset -q --hard "$H0"
-nprep --bootstrap 'touch .b2'
-has "$(cmdof '["verify"]')" " --bootstrap 'touch .b2' --verifier true " "C68i: an explicit --bootstrap wins"
 
-# C68j: prepare's own reads refuse before any fetch (exit 2, nothing printed, fetched, merged or recorded). An explicit
-# --verifier (an older snapshot's lead) is taken as given, the rest read best-effort: a refused verify_timeout leaves
-# commands.verify null with verifyWhy, the route unchanged.
+# C68j: prepare's own reads refuse before any fetch (exit 2, nothing printed, fetched, merged or recorded).
 cfx c68j
 main m.txt "theirs" "theirs: m (#7)"
 REC="$R/.claude/integration/$SLUG.prepare.json"
@@ -205,11 +204,6 @@ nprep
 ok "$prc|$(nothing)" "2||$H0|$TB|none" "C68j: a verifier: that is not one plainly quoted command → exit 2, nothing done"
 has "$(cat "$F/prep.err")" "[[ro]]: verifier: " "C68j: … naming the rollout and the key"
 has "$(cat "$F/prep.err")" "is not one plainly quoted command; nothing fetched or merged" "C68j: … and why"
-nprep --verifier true
-ok "$prc|$(j "$J" 'd["route"]')|$(cmdof '["verify"]')" \
-  "0|verify|python3 $LIR verify --tree $WT --out $R/.claude/integration/$SLUG --timeout 1800 --slot-wait 4800 --rollout $V/ro.md --slug $SLUG --verifier true --diff-base $B" \
-  "C68j: … an explicit --verifier is taken as given, the note's refused one never read"
-g -C "$WT" reset -q --hard "$H0"; git -C "$R" update-ref refs/remotes/origin/master "$TB"
 sed -i.bak '/^verifier:/d' "$V/ro.md"
 nprep
 ok "$prc|$(nothing)" "2||$H0|$TB|none" "C68j: no verifier: → exit 2, nothing done"
@@ -218,32 +212,30 @@ setkey "$V/ro.md" verifier '"true"'; setkey "$V/ro.md" verify_timeout 0
 nprep
 ok "$prc|$(nothing)" "2||$H0|$TB|none" "C68j: verify_timeout 0 → exit 2, nothing done"
 has "$(cat "$F/prep.err")" "[[ro]]: verify_timeout must be an integer from 1 to" "C68j: … named"
-nprep --verifier true
-ok "$prc|$(j "$J" '[d["route"], d["commands"]["verify"], d["commands"]["mac"]["pending"] is not None]')" '0|["verify",null,true]' \
-  "C68j: … with an explicit --verifier: route verify, commands.verify null, the rest printed"
-has "$(cmdof '["verifyWhy"]')" "[[ro]]: verify_timeout must be an integer from 1 to" "C68j: … verifyWhy names verify_timeout"
 
-# C69: with no --default prepare asks origin once its fetch reached it: an origin whose HEAD names no branch is exit 8 (its
-# Backoff), never a guessed main, and leaves no record; a --default given asks nothing. (An origin the fetch cannot reach
-# is exit 8 before this read: lead-integrate.test.sh's C16.)
+# C69: prepare asks origin for its default branch once its fetch reached it: an origin whose HEAD names no branch is exit 8
+# (its Backoff), never a guessed main, and leaves no record. (An origin the fetch cannot reach is exit 8 before this read:
+# lead-integrate.test.sh's C16.)
 cfx c69
 main m.txt "theirs" "theirs: m (#7)"
 git --git-dir "$MT_SRV" symbolic-ref HEAD refs/heads/nope
 nprep
 ok "$prc|$J|$([ -e "$R/.claude/integration/$SLUG.prepare.json" ] && echo kept || echo none)|$(git -C "$WT" rev-parse HEAD)" "8||none|$H0" \
-  "C69a: origin's HEAD names no branch → exit 8, nothing printed, recorded or merged"
-has "$(cat "$F/prep.err")" "lead-integrate prepare: retryable: origin's default branch for $R did not resolve" "C69a: … named"
-nprep --default master
-ok "$prc|$(j "$J" '[d["route"], d["default"]]')" '0|["verify","master"]' "C69b: --default master → origin's HEAD never asked, route verify"
+  "C69: origin's HEAD names no branch → exit 8, nothing printed, recorded or merged"
+has "$(cat "$F/prep.err")" "lead-integrate prepare: retryable: origin's default branch for $R did not resolve" "C69: … named"
 
 # R4f–R4h (p70-5): revert reads origin's default branch after its fetch, and the rollout note's verifier: and
 # env_bootstrap:, itself. A refused verifier: is no stop (the revert must run): it fails safe, restores false.
 rvn() { : > "$MT_STATE/gh.log"; J=$(HOME="$RVHOME" THREAD_EVENTS_DIR="$RVEV" python3 "$LI" revert --repo "$R" --slug "$SLUG" --merge "${RM:-$M}" --note "$V/$SLUG.md" --rollout "$V/ro.md" --gh-bin "$tmp/bin/gh" "$@" 2>"$F/rv.err"); rrc=$?; }   # revert as step 3 runs it
 rvfx r4f '["THREAD.md"]'
 main THREAD.md "a peer's close-out" "docs(thread): close-out"
-rvn
+rvn "${RETIRED[@]}"
+ok "$rrc|$J|$(cat "$MT_STATE/gh.log")|$(git -C "$R" rev-parse refs/remotes/origin/master)" "2|||$TB" "R4f: revert with the three retired flags → exit 2, nothing printed or fetched, no gh call"
+E=$(cat "$F/rv.err")
+ok "${E%%; run instead: *}" "lead-integrate revert: usage: unrecognized arguments: ${RETIRED[*]}" "R4f: … each flag named"
+J=$(HOME="$RVHOME" THREAD_EVENTS_DIR="$RVEV" bash -c "$(printf '%s' "$E" | sed -n 's/.*; run instead: //p')" 2>/dev/null); rrc=$?
 ok "$rrc|$(j "$J" '[d["route"], d["restores"], d["restoresBy"]]')" '0|["pr",true,"inert"]' \
-  "R4f: no --default, --verifier or --bootstrap → origin's default and the note's verifier read: restores by the Inert check"
+  "R4f: the printed command runs → origin's default and the note's verifier read: restores by the Inert check"
 rvfx r4g '["THREAD.md"]'
 main THREAD.md "a peer's close-out" "docs(thread): close-out"
 for key in verifier env_bootstrap; do
