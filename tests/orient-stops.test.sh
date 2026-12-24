@@ -29,13 +29,18 @@
 #       a parallel rollout's sign-in set-aside, or on a set-aside that is no sign-in; Signed in on a left-out sign-in
 #       card probes each Launch item, alias and folder null; no other option claims; the unclosed card; a handed-back
 #       row marked his.
+#   O12 p72-6 (ADR 0090 § p72-6): needs-you carries the Stage's published sign-in holds (`sign-in-hold`): a `sign-in`
+#       hold his and carded, a `sign-in-room` one the system's and carded (`stop.once`) only when a Login lacks the
+#       sign-in, neither in `stops`; another code and a hold on no live chain are no item.
+#   O13 a room hold's card is put once (`stops-seen --put`), with or without a --project; the record outlives a later
+#       stamp and a new since; and the file's edges: none, torn, a wrong shape, CHORUS_STATE_DIR.
 # One temp vault; HOME, the events dir, the seen file and the lock dirs temp; --now pinned. Fast tier. bash 3.2-compatible.
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
 cd "$(dirname "$0")/.."
 . tests/lib/assert.sh
 unset $(git rev-parse --local-env-vars)
-unset XDG_STATE_HOME
+unset XDG_STATE_HOME CHORUS_STATE_DIR
 root=$(pwd -P)
 UR="$root/skills/_shared/scripts/unfinished-rollout.py"
 RR="$root/skills/execute/scripts/reconcile-rollout.py"
@@ -444,6 +449,91 @@ ok "$(c '[(x["stop"]["source"], x["stop"]["rollout"], [(o["label"], o["land"]) f
   "[('unclosed', 'ro-c', [('Leave it', 'none'), ('Needs a change', 'repair')], 'Unclosed')]" "O10: the unclosed card: Leave it, or Needs a change through repair"
 ok "$(c 'L("v-hb"), L("v-hb", "land")')" "(['As proposed', 'Leave it', 'Needs a change'], ['repair', 'none', 'repair'])" \
   "O10: a handed-back row marked his: As proposed through repair, Leave it, Needs a change, none claiming"
+
+echo "== O12 p72-6: the Stage's sign-in holds"
+P=Held
+for x in s r alone ok; do
+  chain ro-$x "$(L 2026-12-01T00:00+00:00 'began: leg-1 session s0 in cc-demo from /f')" $x-row; note $x-row open ro-$x "Row $x"
+done
+HOLDS="$HOME/.local/state/chorus/stage/sign-in-holds.json"; mkdir -p "$(dirname "$HOLDS")"
+# holds <file> [ro-r's since] [ro-r's signed_out, comma-joined]: the Stage's file, Chorus's shape (its ADR 0116); ro-r's
+# hold is a long one (five Logins, a deep folder), as a Stage Board refuses a row over 300 characters
+FOLDER=/Users/demo/repos/workspaces-rollout/animately-website
+holds() {
+  python3 - "$1" "${2:-2026-12-13T00:00:00Z}" "${3-work,studio,home,animately,personal}" "$FOLDER" <<'PY'
+import json, sys
+def h(slug, code, servers, out, launch, since="2026-12-12T00:00:00Z"):
+    return {"slug": slug, "code": code, "on": "him" if code == "sign-in" else "system", "words": f"{slug} words · as the Stage says",
+            "servers": servers, "signed_out": out, "signed_in": [] if code == "sign-in" else ["dummy"], "launch": launch,
+            "since": since}
+json.dump({"at": "2026-12-14T00:00:00Z", "holds": [
+    h("ro-s", "sign-in", ["webflow", "posthog"], ["work", "home"], "cc-web"),
+    h("RO-R", "sign-in-room", ["webflow", "my_server"], sys.argv[3].split(","), sys.argv[4], sys.argv[2]),
+    h("ro-alone", "sign-in-room", ["webflow", "posthog", "figma", "notion"], [], None),
+    h("ro-ok", "sign-in-trial", ["webflow"], ["work"], "cc-web"), h("ro-ok", "room-unread", [], [], "cc-web"),
+    h("ro-gone", "sign-in", ["webflow"], ["work"], "cc-web"), {"code": "sign-in"}, 7]}, open(sys.argv[1], "w"))
+PY
+}
+# ny: needs-you at NOW into N; H its sign-in-hold items
+ny() { N=$(python3 "$UR" needs-you --tasks-dir "$T" --now "$NOW" --gh-bin "$TMP/no-gh" 2>"$TMP/err"); rc=$?; }
+H="[i for i in d['items'] if i['source'] == 'sign-in-hold']"
+HELD='[(x["stop"]["rollout"], x["stop"]["kind"]) for x in d["cards"] if x["stop"]["source"] == "sign-in-hold"]'
+ny; REST=$(q "$N" "d['count'], d['his'], d['clearing']")
+holds "$HOLDS"; ny
+ok "$rc|$(q "$N" "[(i['rollout'], i['kind'], i['owner'], i['since'], i['project'], i['task']) for i in $H]")" \
+  "0|[('ro-alone', 'sign-in-room', 'system', '2026-12-12T00:00:00Z', 'Held', None), ('ro-r', 'sign-in-room', 'system', '2026-12-13T00:00:00Z', 'Held', None), ('ro-s', 'sign-in', 'his', '2026-12-12T00:00:00Z', 'Held', None)]" \
+  "O12: one item per published hold on a live chain; a trial, an unread room, a hold on no live chain and a torn entry are none"
+ok "$(q "$N" "(d['count'] - 3, d['his'] - 1, d['clearing'] - 2), d['his'] + d['clearing'] == d['count']")" "($REST, True)" \
+  "O12: the sign-in hold joins his, the two room holds clearing"
+ok "$(q "$N" "' | '.join(i['why'] for i in $H)")" \
+  "The Held rollout waits for room: no Login signed in to Figma, Notion, Posthog and 1 more can take a session now, and it starts by itself once one can. | The Held rollout waits for room: no Login signed in to \`my_server\` and Webflow can take a session now, and it starts by itself once one can, or sooner if you sign in on another Login. | The Held rollout waits for you to sign in to Posthog and Webflow." \
+  "O12: each why names its servers, three at most and an odd name as published, and what it waits for"
+ok "$(q "$N" "[(i['text'], i['detail'], bool(i['act']), i['servers'], i['signed_out'], i['signed_in'], i['launch']) for i in $H][2]")" \
+  "('sign-in hold on [[ro-s]]: sign-in, for posthog, webflow', 'ro-s words · as the Stage says', True, ['webflow', 'posthog'], ['work', 'home'], [], 'cc-web')" \
+  "O12: its text names the chain, the code and the servers; its detail is the Stage's words; its own four keys"
+S=$(python3 "$UR" stops --tasks-dir "$T" --now "$NOW" --gh-bin "$TMP/no-gh" 2>"$TMP/err")
+ok "$(q "$S" "[s['rollout'] for s in d['stops'] if s['source'] == 'sign-in-hold'], d['due'] == sum(s['held'] is None or bool(s.get('unseen')) for s in d['stops']), [w for w in d['warns'] if 'sign-in' in w]")" \
+  "([], True, [])" "O12: stops lists none, counts none due and warns of none: no pass can clear one"
+cards --project Held
+ok "$rc|$(c "$HELD")|$(c '[x["stop"].get("once") for x in d["cards"]]')" "0|[('ro-r', 'sign-in-room'), ('ro-s', 'sign-in')]|[True, None]" \
+  "O12: two cards; the room hold nobody lacks has none; only the room hold's is put once"
+ok "$(c '[([(o["label"], o["land"]) for o in x["options"]], x["skip"], x["recommended"], [o["label"] for o in x["ask"]["options"]], x["ask"]["header"]) for x in d["cards"]] == [([("Leave it", "none"), ("I'"'"'ll sign in", "none"), ("In my words", "report")], "Leave it", None, ["Leave it", "I'"'"'ll sign in"], "Sign-in")] * 2')" \
+  "True" "O12: Leave it (the skip), I'll sign in and In my words, on both; the ask offers two"
+ok "$(c '[[(r["label"], r["text"]) for r in x["rows"][2:4]] for x in d["cards"]]')|$(c '[len(r["text"]) for x in d["cards"] for r in x["rows"] if len(r["text"]) > 300]')" \
+  "[[('Sign in on', 'work, studio, home, animately, personal'), ('Open', 'a Session in \`$FOLDER\`')], [('Sign in on', 'work, home'), ('Open', 'a \`cc-web\` Session')]]|[]" \
+  "O12: the card's rows name every Login that lacks it and what to open, and none is over a Stage Board's 300 characters"
+ok "$(c '" | ".join(x["ask"]["question"].split(". ", 1)[1] for x in d["cards"])')" \
+  "Sign in on work, studio, home, animately or personal: open a Session in \`$FOLDER\` and use its card's Sign in. $INVITE | Sign in on work or home: open a \`cc-web\` Session and use its card's Sign in. $INVITE" \
+  "O12: the ask, which shows no rows, names them after the why"
+RK=$(c '[x["stop"]["keys"][0] for x in d["cards"] if x["stop"]["kind"] == "sign-in-room"][0]')
+cards; ok "$(c "$HELD")" "[('ro-r', 'sign-in-room'), ('ro-s', 'sign-in')]" "O12: the same two with no --project (Thursday's sitting)"
+
+echo "== O13 a room hold's card is put once, and the file's edges"
+seen --project Held --at 2026-12-14T00:00:00Z --put "$RK" >/dev/null; ok "$?" 0 "O13: stops-seen --put records the card"
+cards --project Held; ny
+ok "$(c "$HELD")|$(q "$N" "[i['rollout'] for i in $H]")" "[('ro-s', 'sign-in')]|['ro-alone', 'ro-r', 'ro-s']" \
+  "O13: the room hold's card is not put again, and needs-you still lists the hold; his sign-in hold stays carded"
+seen --project Held --at 2026-12-14T12:00:00Z >/dev/null
+holds "$HOLDS" 2026-12-14T10:00:00Z third; cards --project Held
+ok "$(c "$HELD")|$(python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); print(d["v"], d["projects"]["held"], d["put"])' "$THREAD_ORIENT_SEEN_FILE")" \
+  "[('ro-s', 'sign-in')]|1 2026-12-14T12:00:00Z {'$RK': '2026-12-14T00:00:00Z'}" \
+  "O13: a later stamp keeps the record, and a new since and other Logins are the same suggestion"
+rm -f "$THREAD_ORIENT_SEEN_FILE"
+seen --at 2026-12-14T00:00:00Z --put "$RK" >/dev/null; r1=$?
+cards; ok "$r1|$(c "$HELD")" "0|[('ro-s', 'sign-in')]" "O13: --put needs no --project"
+for bad in '' "--put nope"; do
+  # shellcheck disable=SC2086
+  seen --at 2026-12-14T00:00:00Z $bad >/dev/null; ok "$?|$(grep -c '^unfinished-rollout: ' "$TMP/err")" "2|1" "O13: stops-seen ${bad:-with neither flag} exits 2"
+done
+for body in '{"holds": [' '{"holds": "x"}'; do
+  printf '%s' "$body" > "$HOLDS"; ny
+  ok "$rc|$(q "$N" "len($H), (d['count'], d['his'], d['clearing']), len(d['warns'])")|$(grep -c "^WARN: the Stage's sign-in holds" "$TMP/err")" \
+    "0|(0, $REST, 1)|1" "O13: $body: no hold, one WARN, every other item still listed"
+done
+rm -f "$HOLDS"; ny; ok "$(q "$N" "len($H), d['warns']")" "(0, [])" "O13: no file: no hold and no WARN"
+mkdir -p "$TMP/chorus/stage"; holds "$TMP/chorus/stage/sign-in-holds.json"
+export CHORUS_STATE_DIR="$TMP/chorus"; ny; unset CHORUS_STATE_DIR
+ok "$(q "$N" "len($H)")" 3 "O13: CHORUS_STATE_DIR moves the file"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "orient-stops: ALL PASS"; else echo "orient-stops: FAILED"; fi
