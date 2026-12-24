@@ -77,6 +77,9 @@
 //   line (its `>` and list markers stripped) that holds a publish word, `live` and a system's word, a bracketed gate
 //   whose commas would end the sweep's clause included, never prose, another line, a gate in a fenced block, a
 //   lookalike domain, another gate kind or a publish that never says live.
+// - p72-14 (a task that only stages claims its system): staging_systems reads one sentence that holds a staging act and
+//   a system's word, the fenced Resume prompt included, and names nothing for a state, a noun, a place, a negated act,
+//   work staged in a checkout, another fence or a plan; the two sentences it claims wrongly are pinned as its limit.
 // - p67-2 (a hands-on step holds its row, ADR 0034's 2026-12-16 amendment): the recall floor (p16-1's verbatim line
 //   reads its step, the record sections' own words and code read nothing), the step line's build-and-read round trip
 //   (after a gate line, before a sign-in), the dependant's remedy after an ` and ` join, neither form holding a gate
@@ -2282,6 +2285,80 @@ test('p60-4 live_publish_systems: an irreversible gate line that publishes a sys
   const got = py(rows.map(([text]) => mcall('live_publish_systems', text)))
   rows.forEach(([, want, label], i) => assert.deepEqual(Object.keys(got[i]), want, label))
   assert.equal(got[1].webflow, `> 1. ${CO}`, 'at is the gate line, its outer whitespace stripped')
+})
+
+test('p72-14 staging_systems: a sentence that stages work in a system names it; a state, a noun, a negation, local work and code do not', () => {
+  // The 18 Dec row's one staging sentence (Archive/site-pass-compress-256kb-most-gifs-fit-claim-unverified), cut short.
+  const INCIDENT = 'run it through copy/knowledge/voice.md gates, then stage it in Webflow per the copy loop (check FAQPage structured data carries the same text).'
+  const LOOP = 'Build the schematic into animately.co/api via the normal design loop (Propose → Verify → Stage → Review → Publish).'
+  const W = ['webflow']
+  const rows = [
+    // [text, systems, label]: the act joined to the system by in, on, into or to
+    [`## Resume prompt\n\n\`\`\`\nDraft a replacement answer,\n${INCIDENT}\n\`\`\`\n`, W, 'the incident, inside the fenced Resume prompt'],
+    ['Edit the FAQ and stage in Webflow.', W, 'no object'],
+    ['Stage copy changes in Webflow.', W, 'an object off the short list'],
+    ['Stage FAQ and meta edits in Webflow.', W, 'an object joined by and'],
+    ['Stage 2 CMS items in Webflow.', W, 'a count, never a numbered label'],
+    ['Stage any fix in Webflow.', W, 'any fix'],
+    ['Stage corrected copy on animately.co', W, 'the other system word, no full stop'],
+    ['A task that only stages in Webflow', W, "this task's own title"],
+    ['A task that stages copy in Webflow.', W, '`that` before a verb is no determiner'],
+    ['Stage the diff in Webflow.', W, 'a local word before the preposition'],
+    ['The answer must be staged in Webflow.', W, 'must be staged'],
+    ['Do not publish it but stage it in Webflow', W, 'a negation another clause holds'],
+    ['Do not only stage it in Webflow: publish it.', W, 'not only'],
+    ['Stage the item in `Webflow`.', W, 'the system in backticks'],
+    ['> - Stage the FAQ in Webflow.', W, 'a quoted list item'],
+    // the system elsewhere in the sentence
+    ['Row 1 stages its Webflow copy change only (no publish).', W, 'its Webflow copy'],
+    ['It stages Webflow copy.', W, "the system's own word as the object"],
+    ['Stage the FAQ,\nthe meta description, and the card copy, all of them Webflow fields.', W, 'one act wrapped over two lines, with commas'],
+    ['In Webflow, stage the two CMS items.', W, 'the system before the act'],
+    ['Update the item in Webflow and stage it, never publish.', W, 'a negation after the act'],
+    ['Update the item in Webflow and stage it, then log it in the repo.', W, 'a local word outside its clause'],
+    ['Take the Webflow page through Propose, Verify, Stage, Review.', W, 'the listed loop'],
+    [LOOP, W, 'the loop with arrows'],
+    ['Take animately.co/api through Propose → Verify → Stage → Review on its own branch.', W, 'the loop, a local word in its clause'],
+    // the known limit: these claim, with a WARN (part 14)
+    ['Read whether the other chain stages its change in Webflow', W, "limit: someone else's staging"],
+    ['Read the Webflow page, stage the note, then commit it.', W, 'limit: another clause stages something else'],
+    // a place, and other uses of the noun
+    ['Confirm in Webflow where each button points, repoint the two on animately.co, verify on staging and then live.', [], 'verify on staging'],
+    ['The Leg stopped before staging on an unexplained 10:02 Webflow edit.', [], 'staging with no object'],
+    ['The chain that claims ext:webflow was staging for a site publish.', [], 'staging for a publish'],
+    ['Webflow is signed in, and the Stage now opens the Leg on a Login signed in to Webflow.', [], 'the Chorus Stage'],
+    ['Every trailing-slash URL redirects to the Webflow staging host.', [], 'the staging host'],
+    ['Hold the real widget stage inside a mock Webflow page.', [], 'the widget stage'],
+    ['Check the stage in Webflow before the review.', [], 'a determiner before stage'],
+    ['List the stages in Webflow.', [], 'a determiner before stages'],
+    ['Stage two of the Webflow refresh is read only.', [], 'stage two of'],
+    ['Stage 2 of the refresh in Webflow is read only.', [], 'stage 2 of, the near form'],
+    ['Push the copy to staging on animately.co.', [], 'to staging'],
+    // a state, and a negated act
+    ['Read the two CMS items staged in Webflow and list them.', [], 'items staged'],
+    ['Check what Webflow has staged.', [], 'has staged'],
+    ['Do not stage anything in Webflow.', [], 'do not stage'],
+    ['Never stage the change in Webflow: read it.', [], 'never stage'],
+    ["Don't stage the item in Webflow.", [], "don't stage"],
+    ['Read Webflow without staging the item.', [], 'without staging'],
+    ['It stages nothing in Webflow.', [], 'stages nothing'],
+    // work staged locally
+    ['Read the Webflow page and stage the diff in the repo.', [], 'staged in the repo'],
+    ['Stage the diff in the repo, then read the Webflow page.', [], 'staged in the repo first'],
+    ['Read the page on animately.co, then stage the note with git add.', [], 'git add'],
+    // where it reads
+    ['- Stage the FAQ copy\n- Read the Webflow page', [], 'two list items'],
+    ['Run `stage it in Webflow` from the palette.', [], 'an act in inline code'],
+    ['## Notes\n\n```\nstage it in Webflow\n```\n', [], 'a fence outside the Resume prompt'],
+    ['## Approved plan\n\nStage it in Webflow.\n\n## Notes\n\nRead it.', [], 'the Approved plan'],
+    ['## Approved plan\n\n```\n## Notes\n```\n\nStage it in Webflow.\n', [], 'a plan whose fence quotes a heading'],
+    ['## Approved plan\n\n```\n## Notes\n```\n\n## Notes\n\nStage it in Webflow.\n', W, 'the section after that plan'],
+    ['Stage the copy on animately.com.', [], 'a lookalike domain'],
+  ]
+  const got = py(rows.map(([text]) => mcall('staging_systems', text)))
+  rows.forEach(([text, want, label], i) => assert.deepEqual(Object.keys(got[i]), want, `${label}: ${text}`))
+  const row1 = rows.findIndex(([text]) => text.startsWith('Row 1 '))
+  assert.equal(got[row1].webflow, 'Row 1 stages its Webflow copy change only (no publish).', 'at is the act and the system in their sentence')
 })
 
 // ---- p71-3: what a rollback cannot undo (part 10) --------------------------------------------------------------------

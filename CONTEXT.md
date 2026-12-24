@@ -728,19 +728,20 @@ through time, from attention to merged PRs. Terms only — no implementation.
   checkout claims its own task note, with a WARN. A member's predictions are
   its declared `surfaces:` (its whole claim), else the other paths its
   `## Launch` names below a toplevel, its `touches:` and `ext:<name>` for each
-  external system an `irreversible:` gate line of its publishes live
-  (`animately.co` or `Webflow` claims `ext:webflow`, with a WARN naming the
-  token; p60-4); a surface added at schedule unions in. A member whose path is
-  the vault root, or that reaches
+  external system an `irreversible:` gate line of its publishes live or a
+  sentence of its brief stages work in, since a publish there ships
+  everything staged (`animately.co` or `Webflow` claims `ext:webflow`, with a
+  WARN naming the token; p60-4, p72-14); a surface added at schedule unions
+  in. A member whose path is the vault root, or that reaches
   no checkout and has no
   other claim, claims its first project's place (a folder note's folder, else
   the note and the folder it would become) and its own task note, never the
   whole vault. Bookkeeping is never a claim: a path under `Work/Tasks` (ADR
   0059) and the ledgers every run appends to, `_shared/state/thread-events/`
   and `docs/reviews/` (ADR 0067 d5). With no project and no path, `vault`
-  (the default, with a WARN), beside any `ext:` its live publish gate claims,
-  which that WARN then names. The guarantee and its limit: a member
-  claims what it names (reach aside), never
+  (the default, with a WARN), beside any `ext:` its live publish gate or its
+  staging sentence claims, which that WARN then names. The guarantee and its
+  limit: a member claims what it names (reach aside), never
   its launch profile's other Working roots (a workspace launcher's
   `add_dirs`), another project's `Local:` or a project's `repos:`, nor a repo
   or external system it writes but names nowhere: declare `surfaces:` for
