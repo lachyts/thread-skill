@@ -969,11 +969,16 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   at, stands}. `stands` is one rule for every act: false exactly when stops-record --finish's post-condition for the
   began's act holds (reconcile-rollout.py's _stops_post, its one copy: a cut after the writer), true otherwise (a cut
   before it; a post-condition that will not read stands, failing closed).
+- `engines[]` (p72-13, ADR 0090 § p72-13): each serial chain an older engine's rule still reads (old_engine: its
+  `engine_snapshot:` lacks one of ENGINE_READERS' probes) that may move while it is held (held_move, the rule's one
+  copy), {rollout, project, engine (its `engine_sha:`, twelve hex), old (what its engine lacks), why (why it may move)}:
+  the pass moves each by engine-snapshot.py's `move-held` (stops.md S1a). One whose move cannot be read is not listed,
+  with one WARN. A recording verb's own read of this list leaves it empty.
 - `due`: the `stops[]` and `broken[]` entries whose `held` is null, every `unseen` entry (p72-1: a handed-back row
-  whose reading the ledger has not recorded, so a pass runs to record it), plus the `unrecorded[]` rows whose `stands`
-  is false. A stop whose `last` is a `left` counts again once `held` is null, so a refused stop stays due until it is
-  cleared, marked his or held. `held`: the entries whose `held` is set. `warns`: every WARN line, each once (also on
-  stderr).
+  whose reading the ledger has not recorded, so a pass runs to record it) and every `engines[]` row, plus the
+  `unrecorded[]` rows whose `stands` is false. A stop whose `last` is a `left` counts again once `held` is null, so a
+  refused stop stays due until it is cleared, marked his or held. `held`: the entries whose `held` is set. `warns`:
+  every WARN line, each once (also on stderr).
 The held reading (held_of, its one copy; `stops`, reconcile-rollout.py's helper and sign-ruling --unsign read it), each
 rollout read once per process: {held, pausedFor, pause, reasons}. `pause` is the rollout note's pause kind, first match
 (pause_kind): `catch-up` (rr._catching_up), `hand-over` (rr._handing_over), under a `paused:` stamp `sign-off` (its
@@ -1222,7 +1227,8 @@ RUN_RECORD_NAMES = ("record_path", "read_cleared")
 LEG_NAMES = ("Chain", "chain_read", "hold_of", "write_set", "write_rows", "Refuse", "order_key", "first_by", "restart_of",
              "leg_outcome", "leg_session_of", "waiting_listed", "open_leg_lapsed", "leg_weight",
              "parse_log",   # needs-you's since of a serial set-aside (p71-3)
-             "dependants")  # `stops`' serial rows (p71-4)
+             "dependants",  # `stops`' serial rows (p71-4)
+             "Lock", "chain_emptied")   # the held move (p72-13): engine-snapshot.py's lock, held_move's empty chain
 CLOSED = {"done", "dropped"}
 PICKUP_CAP = 5
 UNLANDED = ("queued", "running", "awaiting-integration", "integrating", "set-aside")  # `branches`: not yet merged
@@ -1244,6 +1250,10 @@ HOLD_CYCLE_PROBE = "def leads_back("
 # text. A stamped chain whose snapshot lacks it reads every chain by the old rule (serial_resume_hits), as its own
 # begin still does.
 ASIDE_HOLD_PROBE = "byCell"
+# The readers that read a stamped serial chain by the rule its own engine holds, each keyed by its note's stamp
+# (serial_resume_hits, legacy_engine): the probe, and the task its text came in with. old_engine asks each in turn
+# (p72-13): the chains the Stops pass moves to the current engine while they are held.
+ENGINE_READERS = ((SURFACE_WAIT_PROBE, "P41-3"), (HOLD_CYCLE_PROBE, "p71-1"), (ASIDE_HOLD_PROBE, "p71-2"))
 # The text that marks an engine from p72-5 on (ADR 0090 § p72-5): its `stops` reads a parallel set-aside's or gate's
 # dependants (parallel_extras) and its reconcile-rollout.py `defer` takes --closure, and no older copy carries this
 # text. A parallel rollout stamped on a snapshot that lacks it keeps rule 5 for the Stops pass's rules 1 and 4 (its
@@ -1751,10 +1761,10 @@ def next_works(s, git, vault):
 
 def legacy_engine(stamp, probe=SURFACE_WAIT_PROBE, since="P41-3"):
     """Whether a serial chain stamped `engine_snapshot: <stamp>` runs an engine from before `since`, which lacks the
-    rule `probe` marks (ADR 0043: it keeps its snapshot until one of its Legs closes `stopped:`): None (current), or why
-    not. The default probe is P41-3's surface-wait marker; serial_resume_hits also asks HOLD_CYCLE_PROBE (p71-1, ADR
-    0090 d2: the later-ward yield that counts a dependency). An empty or None stamp reads as current (an unstamped chain
-    runs this tree). Otherwise the snapshot's skills/_shared/scripts/unfinished-rollout.py (the stamp's realpath, as
+    rule `probe` marks (ADR 0043: it keeps its snapshot until one of its Legs closes `stopped:`, or a held move takes it,
+    ADR 0090 § p72-13): None (current), or why not. The default probe is P41-3's surface-wait marker; serial_resume_hits
+    also asks HOLD_CYCLE_PROBE (p71-1, ADR 0090 d2: the later-ward yield that counts a dependency). An empty or None
+    stamp reads as current (an unstamped chain runs this tree). Otherwise the snapshot's skills/_shared/scripts/unfinished-rollout.py (the stamp's realpath, as
     engine-snapshot.py's real(stamp) reads it) is current when the text `probe` appears anywhere in it (SURFACE_WAIT_PROBE
     is `--surface-wait`: argparse names that flag in every copy from P41-3 on, and no older copy carries it); a copy it
     cannot read is `its engine snapshot <stamp> cannot be read (<err>)`, and one without the text `its engine snapshot
@@ -1771,6 +1781,13 @@ def legacy_engine(stamp, probe=SURFACE_WAIT_PROBE, since="P41-3"):
         else:
             ENGINES[key] = None if probe in text else f"its engine snapshot {stamp} is from before {since}"
     return ENGINES[key]
+
+
+def old_engine(stamp):
+    """Why a serial chain stamped `engine_snapshot: <stamp>` is still read by an older engine's rule (p72-13): the first
+    legacy_engine reason of ENGINE_READERS, or None when its engine carries every probe (an unstamped chain runs this
+    tree)."""
+    return next((why for probe, since in ENGINE_READERS for why in [legacy_engine(stamp, probe, since)] if why), None)
 
 
 def legacy_reach(s, git, vault):
@@ -5079,6 +5096,100 @@ def listed_memo(rr, tasks_dir, now):
     return LISTED[k]
 
 
+def held_move(rr, tasks_dir, path, now):
+    """Whether a serial chain may move to the current engine while it is held (p72-13, ADR 0090 § p72-13), the one copy
+    of the rule: (movable, why). engine-snapshot.py's `move-held` reads it before any cut and its `adopt --held` again
+    under the chain's Leg lock; engine_rows lists the chains by it. "Held" is wide: no Leg of the chain can begin by
+    itself as things stand. The first that holds:
+    1. no: not `shape: serial`; done, dropped or superseded; no `engine_snapshot:`, or an `engine_sha:` that is none;
+    2. no: a Leg session stands (leg.py's leg_session_of: an open Leg, its lease lapsed or not, since its take-over runs
+       on the old root; a `pending` or `started` restart; a closing Leg; a started hand-over);
+    3. no: an open Engine catch-up line (its next Leg begin moves it already);
+    4. no: the chain reads `paused`, `halted` or `incomplete`, or every row has left it (chain_emptied);
+    5. yes: at least one counted row, and every one done (its Complete never ran);
+    6. no: its next row waits for its `scheduled:` date (idle), or it reads `stopped` (its next Leg begin moves it, ADR
+       0043) or `stalled` (repair restarts it);
+    7. yes: the Waiting list leaves it off (leg.py's waiting_listed, whose why it carries);
+    8. yes: listed, and another rollout holds what its next Leg writes (listed_memo's holders, by the rule its own
+       engine reads);
+    9. no: listed and free.
+    Rules 2 to 6 read the chain's parts, never its state alone, where `restarting` or `awaiting-successor` can hide one.
+    movable is None when a read fails (the note, the chain, the Waiting list, a listed chain's hold): the verb refuses,
+    and `stops` WARNs."""
+    es = rr._engine_snapshot_mod()
+    if es is None:
+        return None, "engine-snapshot.py will not load"
+    try:
+        note = rr.Note(path)
+    except (OSError, ValueError) as e:
+        return None, f"its note cannot be read ({e})"
+    if rr._shape(note) != "serial":
+        return False, "not a serial chain"
+    if rr._status(note) in CLOSED:
+        return False, f"its status is {rr._status(note)}"
+    if rr._valued(note.get("superseded_by")):
+        return False, "superseded"
+    if not rr._scalar(note.get("engine_snapshot")):
+        return False, "unstamped: its next Leg begin stamps it (ADR 0043)"
+    if not es.SHA_RE.match(rr._scalar(note.get("engine_sha"))):
+        return False, "its engine_sha: names no commit"
+    ctx, chain, read, unread = chain_read_of(rr, path, tasks_dir, now)
+    if read is None:
+        return None, f"its chain cannot be read ({unread})"
+    leg = load_leg(rr)
+    session = leg.leg_session_of(chain, read)
+    if session is not None:
+        return False, f"a Leg is live ({session})"
+    open_line = es.catch_up_open(chain.note.render())
+    if open_line is not None:
+        return False, f"an Engine catch-up's {open_line['verb']} is open: its next Leg begin moves it (ADR 0084 d5)"
+    state = read["state"]
+    if state in ("paused", "halted", "incomplete"):
+        return False, f"its chain reads {state}"
+    if leg.chain_emptied(chain):
+        return False, "every row has left the chain: repair drops it"
+    counted = chain.counted()
+    if counted and all(r.state == "done" for r in counted):
+        return True, "every task is done and its Complete never ran"
+    if read["fresh"]["action"] == "idle":
+        return False, "its chain is idle: its next row waits for its scheduled date"
+    if state in ("stopped", "stalled"):
+        return False, f"its chain reads {state}: " + ("its next Leg begin moves it (ADR 0043)" if state == "stopped"
+                                                       else "/thread:repair restarts it")
+    try:
+        restart, off = leg.waiting_listed(ctx, chain, read, rr._Leases(now))
+        if restart is None:
+            return True, f"no Leg of it begins by itself: {off}"
+        held = listed_memo(rr, tasks_dir, now)[1].get(ctx.slug.casefold())
+    except (Exception, SystemExit) as e:  # noqa: BLE001 — a hold that will not read never moves a chain
+        return None, f"its hold cannot be read ({type(e).__name__}: {e})"
+    if held is None:
+        return None, "its hold cannot be read (the Waiting list leaves it out)"
+    if held:
+        return True, f"held by [[{min(held, key=str.lower)}]]"
+    return False, "free to run: its next Leg begins by itself"
+
+
+def engine_rows(rr, tasks_dir, now, warns):
+    """`stops`' `engines[]` (p72-13; the module docstring's): each live serial chain that an older engine's rule still
+    reads (old_engine) and that held_move lets move, {rollout, project, engine, old, why}, in slug order. One held_move
+    cannot read is WARNed, once, and not listed. With no old stamp in the vault no chain and no hold is read here."""
+    rows = []
+    for path, note, where in rollout_notes(rr, tasks_dir, archive=False):
+        if where != "root" or rr._shape(note) != "serial" or rr._status(note) in CLOSED:
+            continue
+        old = old_engine(rr._scalar(note.get("engine_snapshot")) or None)
+        if old is None:
+            continue
+        movable, why = held_move(rr, tasks_dir, path, now)
+        if movable is None:
+            warns.append(f"WARN: {path.stem}: its engine is old and its held move cannot be read: {why}")
+        elif movable:
+            rows.append({"rollout": path.stem, "project": project_label(rr, note),
+                         "engine": rr._scalar(note.get("engine_sha"))[:12], "old": old, "why": why})
+    return sorted(rows, key=lambda r: r["rollout"].lower())
+
+
 def handed_reading(rr, tasks_dir, now, gh_bin, rollout, task, warns, index=None):
     """A handed-back, unclaimed row's current reading (state B, p72-1; ADR 0090 § p72-1), its one copy: {held, behind,
     unlisted}, or None when the row is not in state B (claimed, done or set aside again: handed_key). `held`, first
@@ -5170,7 +5281,8 @@ def handed_entry(rr, tasks_dir, now, gh_bin, item, home, lines, warns, index):
 
 
 def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
-    """`stops`' one reading (the module docstring's `stops`): ({stops, broken, unbuilt, owed, unrecorded, due, held},
+    """`stops`' one reading (the module docstring's `stops`): ({stops, broken, unbuilt, owed, unrecorded, freed,
+    engines, due, held},
     the needs-you items it read, their walk, the ledger's lines or None). reconcile-rollout.py's recording verbs find a
     stop in it by (key, home). A routed stop keeps its `route`; a handed-back row (p72-1) takes its handed_entry fields,
     and `due` counts it while `unseen` as well as once its `held` is null."""
@@ -5227,12 +5339,13 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
             owing.append({"key": d.get("key"), "home": d.get("home"), "act": d.get("act"), "at": d.get("ts"),
                           "tasks": still, "place": d.get("place"),
                           "project": project_label(rr, hn[1]) if hn else "no project"})
+    engines = engine_rows(rr, tasks_dir, now, warns) if owed else []   # p72-13: a pass moves each (S1a)
     # p72-1: a handed-back row whose reading the ledger has not seen counts too, so a pass records it (S5's left --held)
     due = sum(x["held"] is None for x in stops) + sum(bool(x.get("unseen")) for x in stops) + \
-        sum(x["held"] is None for x in broken) + sum(not x["stands"] for x in unrecorded)
+        sum(x["held"] is None for x in broken) + sum(not x["stands"] for x in unrecorded) + len(engines)
     held = sum(x["held"] is not None for x in stops) + sum(x["held"] is not None for x in broken)
     return ({"stops": stops, "broken": broken, "unbuilt": unbuilt, "owed": owing, "unrecorded": unrecorded,
-             "freed": freed, "due": due, "held": held}, items, walk, lines)
+             "freed": freed, "engines": engines, "due": due, "held": held}, items, walk, lines)
 
 
 def owed_task(rr, tasks_dir, walk, slug):
