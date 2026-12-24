@@ -894,17 +894,19 @@ Whose each stop is, since when and why (p71-3, ADR 0090 § p71-3; Chorus ADR 013
   (plain_name: the note body's first `# ` heading outside fenced blocks, as written, cut to NAME_CAP characters on a
   word, else the slug with each `-` a space), a rollout name (`the <project> rollout of <date>`, the date from the
   slug's `-rollout-<date>[-N]` tail, none without one; `the rollout …` for `no project`), a tool name (a preflight
-  namespace `[mcp__][claude_ai_]<name>[__]`, its first letter upper-cased, else `a tool it needs`), an integer, or a
-  clause from a fixed table: GATE_WAITS (a gate's {waits}, each saying only what its owner rule knows), ASIDE_WHERE
-  (plan-blocked, review-blocked, Integration, else being built), ASIDE_CAUSE (a reason that opens, after leg.py's
+  namespace `[mcp__][claude_ai_]<name>[__]`, its first letter upper-cased, else `a tool it needs`; a sign-in hold's
+  server that is no such name, as the Stage published it, in backticks), an integer, or a clause from a fixed table:
+  GATE_WAITS (a gate's {waits}, each saying only what its owner rule knows), ASIDE_WHERE (plan-blocked, review-blocked,
+  Integration, else being built), ASIDE_CAUSE (a reason that opens, after leg.py's
   `Set aside by Leg <n> of [[…]]: `, with `work elsewhere`, `wrong launch`, `wrong checkout`, `launch mismatch` or
   `work lies outside`; else a `## Needs you` question, serial needs_human or a parallel Human fix `answer the
-  question`; else none) and {times} (`<n> times`, else `more than once`); a sign-in hold's (p72-6: `hold-sign-in`,
-  `hold-sign-in-room`, or `hold-sign-in-room-alone` when no Login lacks it) also names every Login of its `signed_out`
-  and its `launch` (sign_hold_session), since off the Stage an ask shows only the why. No part of a gate text, a reason,
-  a left-out entry, an act or a detail is copied in: those stay in `text` and `detail`. A preflight set-aside reads the
-  `sign-in` sentence, a gate-pending task with no gate `gate-none`, a left-out row by its state `left-out-split`,
-  `left-out-split-row` (its dependant, naming the row to cut), `left-out-gate`, `left-out-row`, `left-out-step` (3a; with
+  question`; else none) and {times} (`<n> times`, else `more than once`). A sign-in hold's (p72-6: `hold-sign-in`,
+  `hold-sign-in-room`, or `hold-sign-in-room-alone` when no Login lacks it) names its rollout, its servers (at most
+  SIGN_HOLD_TOOLS_MAX, then and <n> more) and whether it waits for him or for room, never a Login or the launch: a
+  Stage Board refuses a row over 300 characters, and every card with it, so its card names those in rows of their own
+  and in its ask's question. No part of a gate text, a reason, a left-out entry, an act or a detail is copied in: those
+  stay in `text` and `detail`. A preflight set-aside reads the `sign-in` sentence, a gate-pending task with no gate
+  `gate-none`, a left-out row by its state `left-out-split`, `left-out-split-row` (its dependant, naming the row to cut), `left-out-gate`, `left-out-row`, `left-out-step` (3a; with
   dependants `left-out-step-waiting`, `Also waiting on it: <their plain names, at most STEP_WAITING_MAX, then and <n>
   more>`; no step text), `left-out-step-row` (3b), `left-out-sign-in`, `left-out-steer` or `left-out-step-done` (a freed
   row).
@@ -1034,7 +1036,8 @@ one sign-off signs its whole section; a task with no his gate has none. Every ot
 is carded too (p72-6): a `sign-in-room` hold some Login lacks the sign-in for (`signed_out` not empty), as the sign-in
 that would end its wait sooner, and once: its card carries `stop.once` true, and it is left out once its stop key is
 recorded as put (`stops-seen --put`). That key holds the chain, the code and the servers, never the Logins or the since,
-so a hold that comes back the same is not put again. The cards
+so a hold that comes back the same is not put again. `count` is every card, that one included, so a reader that says how
+many stops are his leaves out each `stop.once` card. The cards
 come in needs-you order, ids `s1`, `s2`, …; stdout is one JSON line {projects, since, sinceFrom, until, cards[],
 leftOut[], ruled[], cleared[], leftCount, count, freed[], warns}. A hands-on step (p67-2) has two cards: a row's own
 (state 3a, STEP_ACT; STOP_CARDS[("left-out", "step")]: `Not yet`, `Done`, landing `step-done`, and `In my words`),
@@ -1077,7 +1080,8 @@ Neither card recommends an option, so a skip is `Not yet`. `freed[]` {task, proj
   hold's card only, p72-6)}.
 - `ask` {question, header (STOP_HEADERS), multiSelect false, options[]}: AskUserQuestion's form. Its question is
   the `why` (which names the item), then ` Proposed: <pick>.` (an overturn's ` <its words>.`), a gate card's ` Its
-  gated inputs are printed above.`, ` Or say: <labels past the fourth>.` and NOTE_INVITE; its options the card's in
+  gated inputs are printed above.`, a sign-in hold's sign_hold_how (p72-6: every Login of its `signed_out` and what to
+  open, since an ask shows no rows), ` Or say: <labels past the fourth>.` and NOTE_INVITE; its options the card's in
   order, less Needs a change and In my words, at most ASK_MAX, and when fewer than two remain the first words option
   joins.
 --left-to-repair <rollout> (repeatable) leaves out the cards of that rollout whose source is in REPAIR_SOURCES or is
@@ -3756,8 +3760,9 @@ TAKE_OUT_ACT = ("rule on it: drop it, park it, rewrite it, or remove taken_out_n
 # ---- whose each stop is, since when, and why (p71-3, ADR 0090 § p71-3; the module docstring's `needs-you`) ------------
 
 # `why`: one fixed sentence per key, filled only from named fields (a plain name, a rollout name, a tool name, an integer
-# or a clause from the tables below), its first letter upper-cased (why_of). No part of a gate text, a reason, a
-# left-out entry, an act or a detail is copied in: those stay in `text` and `detail`.
+# or a clause from the tables below), its first letter upper-cased (why_of). It is a row of a Stage Board, which refuses
+# one over 300 characters, so a list in it is cut to a few names. No part of a gate text, a reason, a left-out entry, an
+# act or a detail is copied in: those stay in `text` and `detail`.
 WHYS = {
     "gate": "{task} waits for {waits}.",
     "gate-none": "{task} is held for a sign-off, but its note lists nothing to sign.",
@@ -3802,11 +3807,10 @@ WHYS = {
                        "runs it.",
     "unclosed-other": "{rollout} has every task done, but its Complete never ran: it is off the Waiting list, so no Leg "
                       "runs it.",
-    # p72-6 (ADR 0090 § p72-6): the Stage holds a chain for a sign-in; {on} names every Login that lacks it
-    "hold-sign-in": "{rollout} waits for you to sign in to {tools}{on}: open {session} and use its card's Sign in.",
+    # p72-6 (ADR 0090 § p72-6): the Stage holds a chain for a sign-in; the Logins and the launch are sign_hold_how's
+    "hold-sign-in": "{rollout} waits for you to sign in to {tools}.",
     "hold-sign-in-room": "{rollout} waits for room: no Login signed in to {tools} can take a session now, and it starts "
-                         "by itself once one can. It starts sooner if you sign in{on}: open {session} and use its card's "
-                         "Sign in.",
+                         "by itself once one can, or sooner if you sign in on another Login.",
     "hold-sign-in-room-alone": "{rollout} waits for room: no Login signed in to {tools} can take a session now, and it "
                                "starts by itself once one can.",
 }
@@ -3838,7 +3842,7 @@ ASIDE_CAUSE = {"elsewhere": ": its work is in a place its chain cannot write to"
 ELSEWHERE_RE = re.compile(r"^(?:Set aside by Leg \d+ of \[\[[^\]]*\]\]:\s*)?(?:work\s+elsewhere|wrong\s+launch|"
                           r"wrong\s+checkout|launch\s+mismatch|work\s+lies\s+outside)(?![A-Za-z0-9_])", re.I)
 # A preflight namespace read as a tool's name (`mcp__claude_ai_Webflow`, `mcp__webflow__`, `webflow`); any other token
-# reads `a tool it needs`.
+# reads `a tool it needs`, or a sign-in hold's server as the Stage published it.
 PREFLIGHT_TOOL_RE = re.compile(r"(?:mcp__)?(?:claude_ai_)?([A-Za-z0-9-]{1,40})(?:__)?")
 ROLLOUT_DATE_RE = re.compile(r"-rollout-(\d{4}-\d{2}-\d{2})(?:-\d+)?$")
 FENCE_LINE_RE = re.compile(r"^\s*(?:```|~~~)")
@@ -3867,6 +3871,7 @@ SIGN_HOLD_ROOM = "sign-in-room"
 SIGN_HOLD_KINDS = ("sign-in", SIGN_HOLD_ROOM)
 SIGN_HOLD_ACTS = {"sign-in": "sign in on a Login that lacks it: the Stage then starts the chain by itself",
                   SIGN_HOLD_ROOM: "wait, or sign in on another Login: the Stage starts the chain by itself either way"}
+SIGN_HOLD_TOOLS_MAX = 3   # the servers a hold's why names, then `and <n> more`: its `text` names every one
 LEG_ASIDE_RE = re.compile(r"^set aside \[\[[^\]]*\]\] \(([^)]*)\)")
 RECORD_SPENDS = ("handed-back", "slot-taken", "lane-taken")   # a Run record line that spends a task's set-aside line
 LEG_SOFT = []   # needs-you's soft load of leg.py: empty until tried, then [the module, or None]: tried once per run
@@ -3902,11 +3907,10 @@ def rollout_name(rr, slug, note):
     return ("the rollout" if label == "no project" else f"the {label} rollout") + (f" of {m.group(1)}" if m else "")
 
 
-def tool_name(ns):
-    """A preflight namespace as a tool's name (PREFLIGHT_TOOL_RE), its first letter upper-cased, else `a tool it
-    needs`."""
+def tool_name(ns, other="a tool it needs"):
+    """A preflight namespace as a tool's name (PREFLIGHT_TOOL_RE), its first letter upper-cased, else `other`."""
     m = PREFLIGHT_TOOL_RE.fullmatch(ns or "")
-    return m.group(1)[:1].upper() + m.group(1)[1:] if m else "a tool it needs"
+    return m.group(1)[:1].upper() + m.group(1)[1:] if m else other
 
 
 def stamp_z(rr, value):
@@ -4897,30 +4901,39 @@ def sign_hold_session(launch):
     return f"a Session in `{launch}`" if launch[0] in "/~" else f"a `{launch}` Session"
 
 
+def listed(words, last):
+    """`a`, `a <last> b`, `a, b <last> c`."""
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} {last} {words[-1]}"
+
+
+def sign_hold_how(signed_out, launch):
+    """How he ends a hold's wait, for a place that shows no rows (a stop card's ask): every Login that lacks the
+    sign-in, and the Session to open."""
+    on = f" on {listed(signed_out, 'or')}" if signed_out else ""
+    return f"Sign in{on}: open {sign_hold_session(launch)} and use its card's Sign in."
+
+
 def sign_hold_items(rr, live, warns):
     """needs-you's `sign-in-hold` items (p72-6, ADR 0090 § p72-6; the module docstring): one per published hold whose
     slug names a note of `live` (case folded), in slug order; a hold on any other slug is skipped (its chain finished,
     or runs in another vault). `servers`, `signed_out`, `signed_in` and `launch` ride as the item's own keys. Its text,
     so its stop key, holds only the chain, the code and the servers: the Logins and the since may change under it."""
-    def listed(words, last):
-        return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} {last} {words[-1]}"
-
     notes, out = {p.stem.casefold(): (p.stem, n) for p, n in live}, []
     for h in sorted(read_sign_holds(warns), key=lambda h: h["slug"].casefold()):
         if h["slug"].casefold() not in notes:
             continue
         slug, note = notes[h["slug"].casefold()]
         code, lacking, servers = h["code"], h["signed_out"], sorted(set(h["servers"]))
-        tools = list(dict.fromkeys(tool_name(s) for s in servers)) or [tool_name(None)]
+        tools = list(dict.fromkeys(tool_name(s, f"`{s}`") for s in servers)) or [tool_name(None)]
+        if len(tools) > SIGN_HOLD_TOOLS_MAX:
+            tools[SIGN_HOLD_TOOLS_MAX:] = [f"{len(tools) - SIGN_HOLD_TOOLS_MAX} more"]
         item = needs_you_item(code, SIGN_HOLD, slug, project_label(rr, note), None,
                               f"sign-in hold on [[{slug}]]: {code}, for {', '.join(servers) or 'no named server'}",
                               SIGN_HOLD_ACTS[code], h["words"], owner=owner_of(None, SIGN_HOLD, code)[0],
                               since=stamp_z(rr, h["since"]),
                               why=why_of("hold-sign-in" if code != SIGN_HOLD_ROOM else "hold-sign-in-room" if lacking
                                          else "hold-sign-in-room-alone",
-                                         rollout=rollout_name(rr, slug, note), tools=listed(tools, "and"),
-                                         on=f" on {listed(lacking, 'or')}" if lacking else "",
-                                         session=sign_hold_session(h["launch"])))
+                                         rollout=rollout_name(rr, slug, note), tools=listed(tools, "and")))
         out.append({**item, **{k: h[k] for k in ("servers", "signed_out", "signed_in", "launch")}})
     return out
 
@@ -5706,7 +5719,8 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
         asked += [o for o in opts if o["words"] and o not in asked][:1]
     said = f" Proposed: {pick}." if pick else f" {overturn.rstrip('.')}." if overturn else ""
     q = f"{first['why'] or name}{said}" + (
-        " Its gated inputs are printed above." if source == "gate" else "") + (
+        " Its gated inputs are printed above." if source == "gate" else
+        f" {sign_hold_how(first['signed_out'], first['launch'])}" if source == SIGN_HOLD else "") + (
         f" Or say: {', '.join(o['label'] for o in cut)}." if cut else "") + f" {NOTE_INVITE}"
     keys = [stop_key(rr, i["source"], i["text"]) for i in items]
     # p72-7: what a board ruling was asked on, its stop keys and its proposal (a re-mark keeps the keys)

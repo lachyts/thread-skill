@@ -283,7 +283,8 @@ A situational report written for Lachy catching up, not a log:
   this session run that line's undo by `${CLAUDE_PLUGIN_ROOT}/skills/repair/SKILL.md` § 3's *Overturning a
   Cleared-for-you line*, his words in single quotes; a `none:` undo is never run. On Look only and a dry run the lines
   are shown and nothing is run, and the next default orient shows them again. Omitted with no lines. On Look only and
-  Steer only it also says how many of his stops (`count`) wait for the next default orient.
+  Steer only it also says how many of his stops (`count` less each card whose `stop.once` is true, the system's: § 3.7)
+  wait for the next default orient.
 - **Headline** (1–2 sentences): the state of the project as a whole.
 - **Balls in the air**: per-sub-project one-liners — the slot first
   (`next: <next_action> ([[<task>]])`, `unparseable: <why> ([[<task>]])`
@@ -411,7 +412,7 @@ On a default run on a project target, a child orient that orient-all starts incl
 project's rollouts are put to him here, after § 3.6 gathers its idea cards and before the reshuffle (p71-5, ADR 0090
 § p71-5): one card for each card § 2's `stop-cards` printed, in its order. Look only, Steer only, a dry run, an area
 or scoped target and `--backlog` put none, so they land nothing and write no stamp; Steer only shows § 3's **Cleared
-for you** and how many wait. An empty card list puts nothing new, and still writes the seen stamp below. A card whose
+for you**, its count of his stops included. An empty card list puts nothing new, and still writes the seen stamp below. A card whose
 `stop.once` is true (a `sign-in-room` hold, p72-6) is the system's stop, not his: it is shown once, as the sign-in that
 would end the chain's wait sooner.
 

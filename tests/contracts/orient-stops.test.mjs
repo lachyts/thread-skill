@@ -125,7 +125,8 @@ function check(files, consts) {
   }
   need('s1', '**Cleared for you**', cleared, ["each `cleared[]` line, numbered as printed", 'His `undo <n>`',
     "`${CLAUDE_PLUGIN_ROOT}/skills/repair/SKILL.md` § 3's *Overturning a Cleared-for-you line*", 'a `none:` undo is never run',
-    'On Look only and a dry run the lines are shown and nothing is run'])
+    'On Look only and a dry run the lines are shown and nothing is run',
+    'how many of his stops (`count` less each card whose `stop.once` is true, the system\'s: § 3.7) wait'])
 
   // s2: where § 3.7 sits, and when it runs.
   const at = (re) => lines.findIndex((l) => re.test(l))
@@ -309,6 +310,7 @@ test('each control fails with exactly its rule', () => {
   only(o(`${cleared}\n${headline}\n`, `${headline}\n${cleared}\n`), CONSTS, ['s1'], 'cleared after the headline')
   only(o('a `none:` undo is never run', 'a `none:` undo is run too'), CONSTS, ['s1'], 'none undo')
   only(o('stop-cards --project "<name>"', 'stop-cards'), CONSTS, ['s1'], 'no project')
+  only(o('(`count` less each card', '(`count`, each card'), CONSTS, ['s1'], "a system's stop counted as his")
   only({ ...FILES, [ORIENT]: move(FILES[ORIENT], /^### 3\.7\. /, '### 3.6. The ideas Board') }, CONSTS, ['s2'], 'order')
   only(o('Look only, Steer only, a dry run, an area', 'Look only, a dry run, an area'), CONSTS, ['s2'], 'steer only')
   only(o("Off the Stage each card's `ask` goes into AskUserQuestion's `questions` verbatim, four a call",

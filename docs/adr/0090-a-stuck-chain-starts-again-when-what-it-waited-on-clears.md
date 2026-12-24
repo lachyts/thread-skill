@@ -1131,8 +1131,12 @@ pass can clear a room hold, and a due one would start a pass every day it stood.
 
 **d4. The card.** A `sign-in` hold is carded like any stop of his until it lifts. A `sign-in-room` hold that some Login
 lacks the sign-in for is carded once, as the sign-in that would end its wait sooner. Both name every Login in
-`signed_out`, the `launch` to open and its card's Sign in, in the `why` as well as the rows, since off the Stage an ask
-shows only the why. The options are Leave it (the skip), I'll sign in and In my words.
+`signed_out`, the `launch` to open and its card's Sign in: on the Stage in rows of their own and the option, off it in
+the ask's question, since an ask shows no rows. The `why` names none of them, only the rollout, the servers (three, then
+how many more) and what it waits for: a Stage Board refuses a row over 300 characters, and every card with it, and four
+or five Logins and a folder pass that. A server whose name reads as no tool's is given as the Stage published it. An
+orient that says how many of his stops wait leaves a room hold's card out of that number (d2). The options are Leave it
+(the skip), I'll sign in and In my words.
 
 **d5. Once.** A room hold's card carries `stop.once: true`. The orient that put it adds `--put <its stop key>` to its
 `stops-seen`, which keeps the key in the seen file's `put`, and `stop-cards` leaves a recorded one out. `stops-seen

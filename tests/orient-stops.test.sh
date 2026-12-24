@@ -456,9 +456,11 @@ for x in s r alone ok; do
   chain ro-$x "$(L 2026-12-01T00:00+00:00 'began: leg-1 session s0 in cc-demo from /f')" $x-row; note $x-row open ro-$x "Row $x"
 done
 HOLDS="$HOME/.local/state/chorus/stage/sign-in-holds.json"; mkdir -p "$(dirname "$HOLDS")"
-# holds <file> [ro-r's since] [ro-r's signed_out, comma-joined]: the Stage's file, Chorus's shape (its ADR 0116)
+# holds <file> [ro-r's since] [ro-r's signed_out, comma-joined]: the Stage's file, Chorus's shape (its ADR 0116); ro-r's
+# hold is a long one (five Logins, a deep folder), as a Stage Board refuses a row over 300 characters
+FOLDER=/Users/demo/repos/workspaces-rollout/animately-website
 holds() {
-  python3 - "$1" "${2:-2026-12-13T00:00:00Z}" "${3-work,studio}" <<'PY'
+  python3 - "$1" "${2:-2026-12-13T00:00:00Z}" "${3-work,studio,home,animately,personal}" "$FOLDER" <<'PY'
 import json, sys
 def h(slug, code, servers, out, launch, since="2026-12-12T00:00:00Z"):
     return {"slug": slug, "code": code, "on": "him" if code == "sign-in" else "system", "words": f"{slug} words · as the Stage says",
@@ -466,8 +468,8 @@ def h(slug, code, servers, out, launch, since="2026-12-12T00:00:00Z"):
             "since": since}
 json.dump({"at": "2026-12-14T00:00:00Z", "holds": [
     h("ro-s", "sign-in", ["webflow", "posthog"], ["work", "home"], "cc-web"),
-    h("RO-R", "sign-in-room", ["webflow"], [x for x in sys.argv[3].split(",") if x], "/f/site", sys.argv[2]),
-    h("ro-alone", "sign-in-room", ["webflow"], [], None),
+    h("RO-R", "sign-in-room", ["webflow", "my_server"], sys.argv[3].split(","), sys.argv[4], sys.argv[2]),
+    h("ro-alone", "sign-in-room", ["webflow", "posthog", "figma", "notion"], [], None),
     h("ro-ok", "sign-in-trial", ["webflow"], ["work"], "cc-web"), h("ro-ok", "room-unread", [], [], "cc-web"),
     h("ro-gone", "sign-in", ["webflow"], ["work"], "cc-web"), {"code": "sign-in"}, 7]}, open(sys.argv[1], "w"))
 PY
@@ -484,8 +486,8 @@ ok "$rc|$(q "$N" "[(i['rollout'], i['kind'], i['owner'], i['since'], i['project'
 ok "$(q "$N" "(d['count'] - 3, d['his'] - 1, d['clearing'] - 2), d['his'] + d['clearing'] == d['count']")" "($REST, True)" \
   "O12: the sign-in hold joins his, the two room holds clearing"
 ok "$(q "$N" "' | '.join(i['why'] for i in $H)")" \
-  "The Held rollout waits for room: no Login signed in to Webflow can take a session now, and it starts by itself once one can. | The Held rollout waits for room: no Login signed in to Webflow can take a session now, and it starts by itself once one can. It starts sooner if you sign in on work or studio: open a Session in \`/f/site\` and use its card's Sign in. | The Held rollout waits for you to sign in to Posthog and Webflow on work or home: open a \`cc-web\` Session and use its card's Sign in." \
-  "O12: each why names every Login that lacks the sign-in, and the launch; a room hold nobody lacks names none"
+  "The Held rollout waits for room: no Login signed in to Figma, Notion, Posthog and 1 more can take a session now, and it starts by itself once one can. | The Held rollout waits for room: no Login signed in to \`my_server\` and Webflow can take a session now, and it starts by itself once one can, or sooner if you sign in on another Login. | The Held rollout waits for you to sign in to Posthog and Webflow." \
+  "O12: each why names its servers, three at most and an odd name as published, and what it waits for"
 ok "$(q "$N" "[(i['text'], i['detail'], bool(i['act']), i['servers'], i['signed_out'], i['signed_in'], i['launch']) for i in $H][2]")" \
   "('sign-in hold on [[ro-s]]: sign-in, for posthog, webflow', 'ro-s words · as the Stage says', True, ['webflow', 'posthog'], ['work', 'home'], [], 'cc-web')" \
   "O12: its text names the chain, the code and the servers; its detail is the Stage's words; its own four keys"
@@ -497,9 +499,12 @@ ok "$rc|$(c "$HELD")|$(c '[x["stop"].get("once") for x in d["cards"]]')" "0|[('r
   "O12: two cards; the room hold nobody lacks has none; only the room hold's is put once"
 ok "$(c '[([(o["label"], o["land"]) for o in x["options"]], x["skip"], x["recommended"], [o["label"] for o in x["ask"]["options"]], x["ask"]["header"]) for x in d["cards"]] == [([("Leave it", "none"), ("I'"'"'ll sign in", "none"), ("In my words", "report")], "Leave it", None, ["Leave it", "I'"'"'ll sign in"], "Sign-in")] * 2')" \
   "True" "O12: Leave it (the skip), I'll sign in and In my words, on both; the ask offers two"
-ok "$(c '[[(r["label"], r["text"]) for r in x["rows"][2:4]] for x in d["cards"]]')" \
-  "[[('Sign in on', 'work, studio'), ('Open', 'a Session in \`/f/site\`')], [('Sign in on', 'work, home'), ('Open', 'a \`cc-web\` Session')]]" \
-  "O12: the card's rows name every Login that lacks it and what to open"
+ok "$(c '[[(r["label"], r["text"]) for r in x["rows"][2:4]] for x in d["cards"]]')|$(c '[len(r["text"]) for x in d["cards"] for r in x["rows"] if len(r["text"]) > 300]')" \
+  "[[('Sign in on', 'work, studio, home, animately, personal'), ('Open', 'a Session in \`$FOLDER\`')], [('Sign in on', 'work, home'), ('Open', 'a \`cc-web\` Session')]]|[]" \
+  "O12: the card's rows name every Login that lacks it and what to open, and none is over a Stage Board's 300 characters"
+ok "$(c '" | ".join(x["ask"]["question"].split(". ", 1)[1] for x in d["cards"])')" \
+  "Sign in on work, studio, home, animately or personal: open a Session in \`$FOLDER\` and use its card's Sign in. $INVITE | Sign in on work or home: open a \`cc-web\` Session and use its card's Sign in. $INVITE" \
+  "O12: the ask, which shows no rows, names them after the why"
 RK=$(c '[x["stop"]["keys"][0] for x in d["cards"] if x["stop"]["kind"] == "sign-in-room"][0]')
 cards; ok "$(c "$HELD")" "[('ro-r', 'sign-in-room'), ('ro-s', 'sign-in')]" "O12: the same two with no --project (Thursday's sitting)"
 
