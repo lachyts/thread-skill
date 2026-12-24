@@ -706,7 +706,8 @@ ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); defau
 stdout is one JSON line, keys in this order: {"room": n, "running": n, "cap": {"n", "by", "why"}, "waiting": [{"slug",
 "rank", "held_by", "held_since" and "held_on" (only when held_by is set), "cwd", "title", "prompt", "harness",
 "cycle" (only on a hold cycle)}], "next": <slug> | null, "leads": [{"slug", "cwd", "title", "prompt", "harness",
-"since", "kind" (only on a halted rollout, `halt`)}]}; `room`, `running`, `waiting` and `next` read no lead row; cwd, title, prompt and harness are
+"since", "kind" (only on a halted rollout, `halt`)}]}; `room`, `running`, `waiting` and `next` read no lead row; cwd,
+title, prompt and harness are
 restart_of's (the Leg's launch folder, inside its Chain copy in a copy chain), but a Complete Leg's harness, which
 restart_of leaves null (anyLaunch: begin takes any), reads `claude`, so every entry names one the Stage can start.
 `next` is the first unheld chain, or null when room is 0 or every chain is held; while the budget admits, the first
@@ -1246,7 +1247,8 @@ SELF_ROLLOUT_SH = Path(__file__).resolve().parent.parent.parent / "execute/scrip
 RR_NAMES = ("Note", "_scan", "_queue_state", "_counts", "_project_root", "_wikilink_slug", "_scalar", "_status",
             "_valued", "never_started", "approved_unrun", "incomplete", "_shape", "SHAPES", "_priority", "lead_holds",
             "PRIORITY_WEIGHTS", "_dep_entries", "_fold_unit", "_dep_status", "_live_rollout", "_start_unattended",
-            "_record_read", "_stop_state", "_truthy_flag", "_scheduled_hold", "_parse_ts", "_share_walks", "_walk_of", "_note_index",
+            "_record_read", "_stop_state", "_truthy_flag", "_scheduled_hold", "_parse_ts", "_share_walks",
+            "_walk_of", "_note_index",
             "_capacity_state", "_cap_in_force", "_away_state", "_running_by_rollout", "_Leases", "_surface_wait_read",
             "_surface_wait_write", "_surface_wait_drop", "_surface_wait_path", "_surface_wait_live",
             "LEG_LEASE_LAPSE",   # leg_session's closing-Leg clock (P44-4), read through LEG.rr

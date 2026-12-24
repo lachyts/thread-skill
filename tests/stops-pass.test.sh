@@ -32,8 +32,8 @@
 #   T17 (p72-5) the parallel wait: refused when it would leave its rollout only waiting (rule 5 then), taken while
 #       another set-aside keeps it on needs-you (r-par's note untouched; next, stops' unbuilt[] and status read it), and
 #       then that set-aside's park refused at --begin; the residual halt, listed in waiting's leads once its wait lands
-#       (p72-11); --withdraw, refused under a lead's claim made before its save; --title, and one table of refusals (a PR, review-blocked, Integration, not linked, a
-#       chain's forms, a lead working).
+#       (p72-11); --withdraw, refused under a lead's claim made before its save; --title, and
+#       one table of refusals (a PR, review-blocked, Integration, not linked, a chain's forms, a lead working).
 #   T18 (p72-5) one table of defer --closure's refusals (a chain, an unnamed dependant, a running one, a merged PR), a
 #       plain defer on a parallel note, the probe (a snapshot from before p72-5), the journal (a lead's concurrent line
 #       stands), and a second defer of a task that joined again (its own Notes line).
