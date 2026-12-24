@@ -50,8 +50,11 @@ note under `Work/Tasks/` (Archive included) and the Project root's git, read-onl
 ever happen through execute's merge step (`merge-task.sh`). On a serial chain (§ 7) it runs `leg.py status`
 (read-only), `leg.py restarted` and, on Lachy's word, `leg.py clear-halt`. These are the only Leg-log writes it makes,
 under leg.py's lock. Under `--stops` (`stops.md`) it also runs `leg.py wait-on`, the Stops pass's no-Leg door, whose
-`set aside` line is that pass's Leg-log write, and `reconcile-rollout.py stops-record` and `sign-ruling`, which write
-each stop's `## Stops pass` entry and its Cleared for you lines (`~/.local/state/thread/events/cleared.jsonl`). On a `chain copy missing` restart blocker, or a never-begun note's missing `chain_copies:`, it also
+`set aside` line is that pass's Leg-log write (its `--not-taken` form, p72-1, takes back a sign-in hand-back no session
+took, setting the row aside again), and `reconcile-rollout.py stops-record` and `sign-ruling`, which write
+each stop's `## Stops pass` entry and its Cleared for you lines (`~/.local/state/thread/events/cleared.jsonl`); its
+routes (p72-1, `skills/repair/stops.md` § Routes) add `hand-back` of a chain's sign-in set-aside, a `sign-ruling --precedent` and a
+`stops-record --act checked` of a Felt check an agent can make, none of them a new writer, and, through stops.md's S6, schedule's **Under the Stops pass.** runs (p72-4), whose writes are schedule's own. On a `chain copy missing` restart blocker, or a never-begun note's missing `chain_copies:`, it also
 runs `leg.py copies`, which remakes the Chain copy (or makes them) and writes at most the note's `chain_copies:` (ADR
 0067 d2, ADR 0075 d4). On the Chorus Stage its restart is
 `leg.py restarted --listed`, which lists the chain on the Waiting list (stamping `start: unattended`) instead of starting it (ADR 0076
@@ -75,8 +78,8 @@ undo the close of [[task]]           # § 1's Undo an automatic close, on Lachy'
 **Under `--stops`.** `/thread:repair --stops` names no rollout: it is the Stops pass (p71-4, ADR 0090 § p71-4), and
 `${CLAUDE_PLUGIN_ROOT}/skills/repair/stops.md` holds its only copy of the rules. Read it as a file and follow it from
 S0, instead of § 1 to § 7: it runs with nobody watching and asks nothing, so none of this file's questions, its status
-scan or its hand-off to execute runs under it. Its writes are the eight commands its S0 lists, and its undo lines are
-his, run only by § 3's *Overturning a Cleared-for-you line*.
+scan or its hand-off to execute runs under it. Its writes are the eight commands its S0 lists and S6's schedule runs
+(schedule's **Under the Stops pass.**, p72-4), and its undo lines are his, run only by § 3's *Overturning a Cleared-for-you line*.
 
 ### 1. Diagnose
 
@@ -812,7 +815,15 @@ re-enters a task, so 3i runs for a done or archived rollout's row too.
 the line with `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py cleared --since <its date>`
 and run its `undo` as written, with his words, in single quotes, in place of `"<his words>"`. A value that starts
 `none:` is never run: read him its sentence instead (an answer handed back, a broken wait's set-aside and a signature
-made at Integration have no undo verb). A repeat of an undo prints `[no-change]` and writes nothing, and an undo cut
+made at Integration have no undo verb, and so has a take-back of a sign-in hand-back no session took, p72-1). The
+routes' undos (p72-1): a `handed-back` line's is `leg.py wait-on --not-taken --overturn`, which takes the row back and
+marks it his (`sign-in-overturned`); a `checked` line's is `stops-record --overturn checked`, which reopens the Felt check
+and marks it his; a `signed` line's, a precedent's or a read-only ruling's, is `sign-ruling --unsign` as before. A settled
+Webflow publish the pass signed (p72-2) is unsigned the same way, which stops it only before its Leg publishes it; once
+published, its line's `did` names the old value as the way back. A Leg's own signature of one (its line's stage `leg`,
+published at once) has no undo verb: its `undo` reads `none: put back the old value (…) and publish again`, the value
+its `oldValue` field holds (each change's `**Old value**` line), read to him and never run. A
+repeat of an undo prints `[no-change]` and writes nothing, and an undo cut
 before its line is finished by its own re-run. `sign-ruling --unsign` runs under his own stamped pause or a sign-off
 pause, which § 1's *Pause, drained or stamped* allows, since it leaves the reinstate less to restart; it never runs
 under a drain, a catch-up or a hand-over, and refuses them with its own line. A Stage quiet's drained pause
@@ -1286,7 +1297,8 @@ instead (the defer prints `it reads empty; drop it`), and § 1's `empty` Stop dr
   `file-fix`, `handed`, `file-followup` or `land`; no Workflow, `next`, `resume` or hand-off loop; no hand edit of the Leg log
   or the frontmatter, and no `## Notes` line; and never take over a session `list_sessions` shows present, without
   his word. Under `--stops` alone the Stops pass also runs `leg.py wait-on` (`stops.md`), its no-Leg door: with no Leg
-  open, under leg.py's lock, and its `--withdraw` form only on his word.
+  open, under leg.py's lock, its `--not-taken` form on a sign-in hand-back no session took (p72-1), and its `--withdraw`
+  and `--not-taken --overturn` forms only on his word.
 - **Don't loop.** One hand-back per task per run (§ 4's Leash); then surface and let the user decide.
 - **Don't run repair under the built-in `/loop` (and never suggest it).** Repair is input-gated by design: it
   asks the user decisions no agent can make, so an unattended loop would either hang on the question or

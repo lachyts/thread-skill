@@ -363,8 +363,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   Lachy is asked only for a decision no agent can make. _Avoid_: shipping
   (a release), publishing, admin.
 - **Landing register** — the one estate-wide list of repos agents must never
-  push to on their own. Any repo Lachy can push to lands unless the register
-  names it. _Avoid_: allow-list (it is a deny-list), push list.
+  push to on their own. Its front matter's `owners:` line names the only GitHub
+  owners whose repos may land, lachyts and Animately (his pick of 2026-12-19,
+  ADR 0028 as amended by p74-3); a repo of one of them lands unless the
+  register names it. _Avoid_: allow-list (repos are deny-listed; only owners
+  are allowed), push list.
 - **Landing carrier** — the background pass that carries every open landing PR
   to its merge with no one touching it (ADR 0078 d2): every `landing` PR, and
   every PR on a land.sh-named `close/` branch. It brings them current, resolves
@@ -674,7 +677,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   it holds any dependency, it is no needs-you item, and the chain is listed
   again by itself once that task lands (ADR 0090 d1); while it waits it
   holds only what of its work stands, as a set-aside row does (ADR 0090
-  § p71-2). _Avoid_: cleared set-aside, parked task.
+  § p71-2). Or a parallel task the Stops pass names (p72-5, `leg.py wait-on`
+  on a parallel note: `status: open`, that task in its `blocked-by:`), which
+  does not come back by itself: a wait that would leave its rollout only
+  waiting is refused (ADR 0090 § p72-5). _Avoid_: cleared set-aside, parked
+  task.
 - **Only waits** — a serial chain whose every row not done is held by a
   dependency on a task that can land (each `hold.waits` entry `kind: task`;
   none set aside, `missing`, claimed by an owner, held by its own fix or by a
@@ -931,9 +938,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   d4). It is narrower than live: a superseded
   note stamped done but not yet moved is live but not unfinished, and so is a rollout whose
   every task merged before its completion ceremony ran. `--regenerate`
-  supersedes this project's unfinished rollout when it is paused or never
-  started, and a schedule run for the project while it runs joins its queue
-  (**Join**). _Avoid_: live (for this meaning), active, open.
+  supersedes this project's unfinished rollout when it is paused, or never
+  started with no lead holding it, and a schedule run for the project while
+  it runs, or once a lead holds it, joins its queue (**Join**). _Avoid_: live (for this meaning), active, open.
 - **Supersede** — a new rollout taking over an unfinished one: every unlanded
   task carries over (a `review` task with an open PR awaits Integration, an
   open one is queued, a running or set-aside one keeps its state), and merged
@@ -945,7 +952,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   (p24-2), and a parallel run never takes a serial note. _Avoid_: migrate
   (alone), replace.
 - **Join** — a schedule run adding its tasks to this project's running
-  parallel rollout in place (`reconcile-rollout.py join`): rows ranked first
+  parallel rollout, or a never-started one a lead holds (p74-4), in place
+  (`reconcile-rollout.py join`): rows ranked first
   in its `## Queue`, Mode `joined <date>`, `rollout:` stamped, no pause, no
   regenerate, no new note (ADR 0078 d6). _Avoid_: append; not a **Pickup
   sweep**'s join of the candidate set.
@@ -1625,7 +1633,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   clears the stamp, so no second lead starts (vault grammar § Rollout start
   stamp). Outside a Chorus Stage nothing acts on it, so it waits like not yet.
   The **Backlog orient** stamps each parallel note it wrote this way itself, as its
-  decided start (`stamp-start --backlog`, ADR 0071), never beside a hold.
+  decided start (`stamp-start --backlog`, ADR 0071), never beside a hold, and so does
+  a **Stops pass** schedule run (`stamp-start --stops`, ADR 0090 § p72-4).
   When he names the PR the start waits on, it is an **Approved queue**
   instead. A serial note takes the same stamp as its place on the **Waiting
   list** (P44-4, ADR 0076 d4), written only on the Chorus Stage and never
@@ -1798,8 +1807,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   in `## Approved gates` with `(approved <date> under the standing approval:
   total exposure …)`, the task's ceiling, never a target; irreversible gates
   never pass under it (ADR 0034), and a credential gate only as a declared
-  Test credential (ADR 0063), Test Login (p37-4) or Metered key (p56-6), nor
-  does any gate on a plan the plan judge bounced (ADR 0038).
+  Test credential (ADR 0063), Test Login (p37-4), Metered key (p56-6) or
+  Read key (p72-3), nor does any gate on a plan the plan judge bounced (ADR 0038).
   _Avoid_: spend envelope, auto-approve limit.
 - **Test credential** — a test-mode, staging or sandbox key a repo declares in
   its test-credential class: the Rollout settings key `test_credentials`, one
@@ -1841,6 +1850,21 @@ through time, from attention to merged PRs. Terms only — no implementation.
   declaration, or his hand edit). Schedule and orient record such a
   credential, never ask it ahead; a Leg never signs one.
   _Avoid_: paid key, spend key.
+- **Read key** — a key a task uses only to read (a PostHog personal API key
+  for aggregate counts), which Lachy declares in the Rollout settings key
+  `read_keys`: one line in `[defaults]` or a `[repo."owner/name"]` table of
+  `~/.config/thread/rollouts.toml` (schema 11), each key with its service, a
+  key in one class only. A credential Gated input that names one act, a
+  read-only read (it opens with `read` and says read-only; no second act,
+  write, spend or other credential), made with one such key and naming its
+  service, the key present in the declared file, signs under the Standing
+  approval with no stop, on his ruling "Yes, never ask for read-only reads"
+  (p72-3, ADR 0063's 2026-12-20 amendment). It reads no limit: with nothing
+  to price, it signs whatever `spend_approval_usd` is, and each signing is a
+  **Cleared for you** line. It is declared on his ruling only (a Ruled
+  declaration, or his hand edit). Schedule and orient record such a
+  credential, never ask it ahead; a Leg signs only a `[defaults]` one.
+  _Avoid_: analytics key, safe key.
 - **Ruled declaration** — a declaration in the Rollout settings file that
   Lachy has ruled on in his own words, written there by an agent ("Agents make
   any ruled edit", ADR 0063's 2026-11-24 amendment). The agent quotes his
@@ -1908,7 +1932,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   credential, a **Changed-for-you row**, a spend, a hands-on step, or a
   gate whose act a rollback cannot undo: a payment, a sign-in, stored user
   data), else `system`, a stop a Stops pass may clear, or a freed row
-  (below); the list counts both (`his`, `clearing`, which add up to
+  (below). A Felt check that is no **Carried fix**'s, a chain's sign-in
+  set-aside its Launch declares, and a gate his signed words or a read-only
+  key read already answer read `system` with a `route` while that route is
+  untried (p72-1, ADR 0090 § p72-1); an all-done chain whose Complete never
+  ran (`unclosed`) is his. The list counts both (`his`, `clearing`, which add up to
   `count`). A freed row is a left-out row whose hands-on step his Done has
   cleared (p67-2, ADR 0034): it is `system` and counted in `clearing`, never
   in the Stops pass's `stops[]`. It waits for its project's next default or
@@ -1928,29 +1956,70 @@ through time, from attention to merged PRs. Terms only — no implementation.
   `unfinished-rollout.py stop-cards`), a gate's card showing its gate text
   verbatim before any sign-off; orient-all's round asks the list's gate
   items, his and the system's, through `estate-dispatch.py --needs-you`.
+  A ruling he gave on Chorus's needs-you board, for a stop only an orient
+  lands (`reshuffle`, `steer`, `step-done`), reaches that orient on its
+  prompt (`--board-ruling`, p72-7, ADR 0090 § p72-7) and lands there without
+  its card being put again, unless the card has changed since.
   _Avoid_: pending question, ask item, open question.
 - **Stops pass** — the unattended run that tries to clear every `system`
   **Needs-you item** before it is his (p71-4, ADR 0090 § p71-4):
   `/thread:repair --stops`, its rules in `skills/repair/stops.md`. For each
   stop, the first of five rules that fits: its work cannot run where it was
-  put (rerouted), it waits on other work (a named wait), a ruling of his
+  put (rerouted, once per task), it waits on other work (a named wait), a ruling of his
   already answers it (a gate signed or a question answered, the ruling
   quoted with where it is written), it is obsolete (parked), else it is
-  marked his with a proposal. It never signs a gate a rollback cannot undo,
-  never acts on a held stop (a paused rollout, an open Leg, a lead
-  working), asks nothing and notifies nobody. The Stage starts it once a
+  marked his with a proposal. A routed stop (p72-1) first takes its route:
+  a sign-in set-aside is handed back once for a session signed in to take,
+  and taken back after 20 hours unclaimed; a gate is signed on his own
+  same-worded signature or a read-only ruling; a Felt check a `gh` or `git`
+  read settles is checked, and any other is his. It never signs a gate a rollback cannot undo,
+  nor a live publish but a **Settled publish** (p72-2), never acts on a held stop (a paused rollout, an open Leg, a lead
+  working), asks nothing and notifies nobody. It hands what it rerouted,
+  and each `open` task a wait it named waits on, to schedule's ask-nothing
+  mode once, in the pass that wrote them, one run per project and place
+  (p72-4, ADR 0090 § p72-4); those runs are the one write **Cleared for
+  you** does not record. The Stage starts it once a
   day. _Avoid_: auto-clear, triage pass.
 - **Cleared for you** — the Stops pass's ledger
   (`~/.local/state/thread/events/cleared.jsonl`, run_record.py's `cleared`):
   one pair of lines per act, a `began` before the act's first note write and
   a closing line after, with what was done, why, the ruling quoted where one
   was applied, and how to undo it (`undo`: a command repair runs on his
-  word, or a `none:` sentence). `unfinished-rollout.py cleared --since`
+  word, or a `none:` sentence). The routes' acts (p72-1) are
+  `handed-back`, `taken-back` and `checked`, beside `signed`. The Standing
+  approval writes the one other pair: a `signed` line with route
+  `read-key` for each **Read key** read it signs (p72-3). A
+  **Settled publish**'s `signed` line (p72-2) also names each change it
+  settled and the record that settled it (`settled`) and the way back
+  (`oldValue`); one too long for a line takes its compact form, each change
+  cut and marked `compact: true` on both lines, and a Leg's own signature
+  of one reads stage `leg`, its undo a `none:` sentence naming the old value.
+  `unfinished-rollout.py cleared --since`
   prints the closing lines in its window, for the orient and the Stage. A
   project's orient opens its report with that project's lines since its
   last default orient (`stops-seen`'s stamp, else seven days), undone ones
   left out (orient § 3, ADR 0090 § p71-5).
   _Avoid_: cleared log, pass log.
+- **Settled publish** — a Webflow publish (one publish verb on its gate)
+  every change of which is settled on **His record** (p72-2, ADR 0090
+  § p72-2): the one live publish the **Stops pass** signs, and the one a
+  chain's Leg signs itself (`sign-ruling --publish`) at its publish step,
+  on his ruling "Publish, and stop asking for these". Since a Webflow
+  publish ships everything staged, its gate names each change, another
+  chain's by its Webflow item id (a task link alone is never enough); an
+  open-ended rider, a second act, a change the live act publishes with no
+  Webflow site named, or a change no record of his traces is unsettled,
+  and its gate is his. Its way back is the old value its task wrote before it
+  staged (`**Old value**`). _Avoid_: approved publish, safe publish.
+- **His record** — what Lachy said himself, read by allowlist: a
+  `## Approved gates` line in one of his three signature forms (never a
+  line an agent signed: the standing approval, Upkeep, the Stops pass, a
+  Leg, the lead), and his answers under a `## Decisions` heading he gave
+  (asked ahead, signed or a grill), never a Decided-for-you call. A
+  **Settled publish** reads it: one of his clauses or sentences that holds
+  the change and holds nothing back (`only`, `once`, `not`, `wait`, …), on
+  this task or on a done task that staged it, his newest word deciding.
+  _Avoid_: his approval, sign-off history.
 - **Agent-fixable block** — a block a re-dispatched agent can resolve alone.
   The live lead re-enters these itself through `reconcile-rollout.py
   auto-retry`, up to `auto_retries` times (default 2; an infra block after a
@@ -2192,20 +2261,32 @@ through time, from attention to merged PRs. Terms only — no implementation.
   it on the note (`unreachable: true`, sticky), so every later call reads it.
   A task on one takes a doubled master review (two independent reviewers,
   both must approve; the first on Fable when the operator's file names it)
-  and lands with a **Felt check** open (ADR 0081, built by p52-2).
+  and, on public work, lands with a **Felt check** open (ADR 0081, built by
+  p52-2).
   _Avoid_: untestable (some of it is testable by hand), risky code.
 - **Felt check** — Lachy's own try of landed work on an **Unreachable
   surface**, at a sitting he chooses: one row on his needs-you list, written
   on the task's note (`## Felt check`), which his check closes through
-  `reconcile-rollout.py felt-check` (p52-2). It never holds a merge, is due
-  once the work is on his machine (landed, and Live for a fix), and is never
-  pushed. A task that fixes nothing is done once live; a fix stays a
+  `reconcile-rollout.py felt-check` (p52-2). It is opened only on public
+  work: a task one of whose projects' notes reads `public: true` (today
+  Animately's, ADR 0081 as amended by p73-1); his own tools and internal
+  projects land with none. It never holds a merge, is due once the work is
+  on his machine (landed, and Live for a fix), and is never pushed. A task
+  that fixes nothing is done once live; a fix of public work stays a
   **Carried fix** until his Felt check, the evidence that proves it, makes it
   **Proven** (ADR 0078, ADR 0081): an open or failed check holds the fix, and
-  only a later passed one moves it. A check that fails files a fix of the
-  landed task (`fixes:`), as an Escape is counted, marked an **Unreachable
-  surface** at filing (the same surface), so it takes a doubled review and a
-  Felt check of its own. _Avoid_: sign-off (that is a gate), QA.
+  only a later passed one moves it. A fix of internal work opens no check and
+  is proven by its `clears:` items, as ADR 0078 proves any fix. A check that
+  fails files a fix of the landed task (`fixes:`), as an Escape is counted,
+  marked an **Unreachable surface** at filing (the same surface), so it
+  takes a doubled review and, on public work, a Felt check of its own. An
+  open check on a task that is no Carried fix is first the **Stops pass**'s
+  (p72-1): an agent checks it when a read-only `gh` or `git` read settles
+  it, recorded `checked` with what it saw, and any other is marked his. An
+  agent's check made on his ruling (Animately's live walk) is recorded
+  through `felt-check --by agent` and marked `(agent)`, never as his words
+  (p73-2).
+  _Avoid_: sign-off (that is a gate), QA.
 
 ## Run record and tuning
 

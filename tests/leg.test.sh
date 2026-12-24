@@ -522,6 +522,12 @@ ok "$(q 'len(d["tops"][0]["commits"])')|$(q 'd["tops"][0]["paths"]')|$(q 'd["cod
    "L5b: change lists the trailered commits and their paths, docs/reviews/ out"
 ok "$(q 'len(d["tops"][0]["warns"])')" 1 "L5b: … one WARN, for the peer's untrailered commit"
 has "$(q 'd["tops"][0]["warns"][0]')" "peer: x" "L5b: … naming it; a docs/reviews-only commit is exempt"
+# p75-3: the review's spec resolves from the toplevel, so a session whose cwd is a launch folder below it still
+# narrows the diff to the task's file (a bare :(literal) resolves from the cwd and finds nothing there)
+spec=$(q 'd["tops"][0]["spec"][0]'); mkdir -p "$C/sub"
+ok "$spec|$(git -C "$C/sub" diff --name-only "$base..HEAD" -- "$spec")|$(git -C "$C/sub" diff --name-only "$base..HEAD" -- ':(literal)a.txt')" \
+   ":(top,literal)a.txt|a.txt|" "L5b: change's spec is :(top,literal), found from a subdirectory cwd where :(literal) is not"
+rmdir "$C/sub"
 snap; leg done --task t1 --verify pass --cwd "$C"; ok "$rc" 1 "L5: done without --review is exit 1"; same "L5: no review"
 good=$(review "$C" HEAD)
 leg done --task t1 --review "$good" --cwd "$C"; ok "$rc" 1 "L5: done without --verify pass is exit 1"

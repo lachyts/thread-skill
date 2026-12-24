@@ -12,6 +12,8 @@
 #   A10 stamp-start --backlog (ADR 0071): a never-started note with no prior, refused beside a hold
 #   A11 stamp-start on a serial note (P44-4, ADR 0076 d4): a never-begun chain is listed, with or without a prior, a
 #       hold_until or started_unattended:; one that has run, or is closed, paused or incomplete, is refused
+#   A12 stamp-start --stops (p72-4, ADR 0090 § p72-4): the Stops pass's start, read as --backlog is, its undo line
+#       naming the Stops pass; usage beside --backlog or --hand-over
 # Usage: bash reconcile-rollout-approved-queue.test.sh   (exit 0 = pass)
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
@@ -612,6 +614,36 @@ mkro ch "" 'shape: serial'; mkt x-p44-1-a ch in_progress "$X" 'owner: leg-1'; sr
 for w in "leg.py handed --listed" "leg.py restarted --listed" "leg.py clear-halt"; do
   has "$(cat "$D/err")" "$w" "A11: … the has-run refusal names $w"
 done
+
+# ── A12 (p72-4, ADR 0090 § p72-4): stamp-start --stops, the Stops pass's schedule run's start ────────────────────────────
+scen a12
+sx() { HOME="$EH" python3 "$SCRIPT" stamp-start --stops --tasks-dir "$D" "$@"; }
+mkro ro "" ; mkt x-p72-4-a ro open "$X"
+out=$(sx --rollout "$D/ro.md" 2>"$D/err"); rc=$?
+ok "$rc|$out|$(cat "$D/err")" "0|undo: remove start: unattended from [[ro]] before the Stage starts it, or pause [[ro]] once it runs; the Stops pass stamped it|" \
+  "A12: --stops stamps a never-started parallel note that supersedes nothing, with its one undo line"
+ok "$(grep -A1 '^status:' "$D/ro.md")" "status: open
+start: unattended" "A12: … start: unattended just below status:"
+cp "$D/ro.md" "$D/ro.once"
+ok "$(sx --rollout "$D/ro.md")" "$out" "A12: a re-run prints the same line"
+cmp -s "$D/ro.md" "$D/ro.once"; ok "$?" 0 "A12: … and writes nothing"
+xref() {  # xref <label> <want rc> [flag]...: stamp-start --stops refuses ro-2, one ERROR line, nothing written
+  local label=$1 want=$2; shift 2
+  cp "$D/ro-2.md" "$D/ro-2.before"
+  sx "$@" --rollout "$D/ro-2.md" >"$D/out" 2>"$D/err"; rc=$?
+  ok "$rc|$(cat "$D/out")|$(grep -c '^ERROR: stamp-start: ' "$D/err")|$(grep -c . "$D/err")" "$want||1|1" "A12: $label"
+  cmp -s "$D/ro-2.md" "$D/ro-2.before"; ok "$?" 0 "A12: … $label writes nothing"
+}
+mkro ro-2 "" "$OM"; xref "--stops refuses a note beside a rollout hold_until" 1
+ok "$(grep -c 'a held queue starts on Lachy' "$D/err")" 1 "A12: … saying a held queue starts on Lachy's word"
+mkro ro-2 ""; mkt x-p72-4-a ro-2 in_progress "$X" 'owner: lead-2'; xref "--stops refuses a note that has run" 1; rm "$D/x-p72-4-a.md"
+mkro ro-2 ""; xref "--stops --backlog is usage (exit 2)" 2 --backlog
+ok "$(grep -c '^ERROR: stamp-start: usage: ' "$D/err")" 1 "A12: … its ERROR line says usage"
+xref "--stops --hand-over is usage (exit 2)" 2 --hand-over
+mkro ch "" 'shape: serial'; mkt x-p72-4-b ch open "$X"
+out=$(sx --rollout "$D/ch.md" 2>"$D/err"); rc=$?
+ok "$rc|$out|$(grep -c '^start: unattended$' "$D/ch.md")" "0|undo: remove start: unattended from [[ch]] before the Stage opens its Leg 1; it waits on the Waiting list (unfinished-rollout.py waiting); the Stops pass listed it|1" \
+  "A12: --stops lists a never-begun serial note, its undo line naming the Stops pass"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "reconcile-rollout-approved-queue: ALL PASS"; else echo "reconcile-rollout-approved-queue: FAILED"; fi

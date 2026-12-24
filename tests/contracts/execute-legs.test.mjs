@@ -1,5 +1,5 @@
 // execute runs a serial rollout's Legs (ADR 0040, p24-3): the prose around skills/execute/legs.md and leg.py (their
-// behaviour is pinned by tests/leg*.test.sh, and land.sh --route by tests/land.test.sh case 74). Ten rules, one pure
+// behaviour is pinned by tests/leg*.test.sh, and land.sh --route by tests/land.test.sh case 74). Eleven rules, one pure
 // function, check(files), over { key: text }:
 //   e1  routing: execute § 2's shape line sends a serial note to legs.md; § 1 and § Pausing say a serial note is never
 //       paused; no product file still says Legs are not built yet;
@@ -51,7 +51,12 @@
 //       land sentence before its `completion_verifier:` sentence (ADR 0067 d3); and the release step (ADR 0089 d6) after the
 //       completion verify and before step 1: the read's four rows (a `run` launches whatever the log's last line is), the
 //       rows for this session's own `--run`'s end (`stopped` in that turn only), step 4's refusal and its live-gap lines,
-//       line 7's `release --run`, the Report row and the template's sentence.
+//       line 7's `release --run`, the Report row and the template's sentence;
+//   e11 a Webflow publish (p72-2, ADR 0090 § p72-2): **Gates, before any write.**'s mid-work sentence excepts it, and
+//       **A Webflow publish (p72-2).** holds the widened gate's `sign-ruling --publish` with his ruling and where it is
+//       written, the staged list just before the publish step, no open-ended rider, no re-claim, and exactly one
+//       backticked `set-aside … --kind gate` span, which holds `--mid-work` and never `--revert` (a staged Webflow
+//       change is no git commit, and the staged change stays staged).
 // Each rule has a mutation control that must fail with exactly that rule. Phrase checks run on collapsed text. Reads
 // files only.
 import { test } from 'node:test'
@@ -121,7 +126,7 @@ const LAND_REVIEW = [
     '<p1> <p2> …; Leg land review (skills/execute/legs.md § The task loop\'s Land): one round, no review-ledger.py, no fix re-dispatch`',
   'before any other commit in the copy', '`b` is the entry\'s `base` and `h` its `head`, never read from HEAD',
   'the engine\'s target takes `$b..$h`, two dots',
-  '`xhigh <base>..<head> -- <each path, a quoted :(literal) pathspec>; do not read anything under docs/reviews/; this diff is ' +
+  '`xhigh <base>..<head> -- <each path, a quoted :(top,literal) pathspec>; do not read anything under docs/reviews/; this diff is ' +
     'the hand resolution of merge <merge> of <p1> and <p2>, its base their automatic merge with conflict markers ' +
     '(git show --remerge-diff <merge>); the base has no parent, so keep the two dots`',
   '`{SCOPE}` is `the diff git diff <base> <head> (two trees: the hand resolution of merge <merge> of <p1> and <p2>; <base> has ' +
@@ -441,6 +446,22 @@ function check(f, product = tree) {
     /`## Completion log`/, /Archive\/Rollouts\/.*commit it/, /`\/thread:close`/]
   if (tp.length !== tw.length || tw.some((re, k) => !re.test(tp[k] ?? ''))) flag('e10', `the template's Post-rollout steps are not in the Complete order: ${tp.length}`)
 
+  // ---- e11: a Webflow publish (p72-2) ----
+  const paraOf = (label) => (legs.split(/\n\s*\n/).find((p) => p.startsWith(label)) ?? '')
+  need('e11', 'legs.md **Gates, before any write.**', paraOf('**Gates, before any write.**'), ['except a Webflow publish'])
+  const pub = paraOf('**A Webflow publish (p72-2).**')
+  need('e11', 'legs.md **A Webflow publish (p72-2).**', pub, ['sign-ruling --task <t> --publish',
+    "--ruling 'Publish, and stop asking for these'", '--where ~/.agents/knowledge/how-lachy-decides.md',
+    'Never write an open-ended rider', 'just before the publish step', 'mid-work at the publish step', 'with no re-claim',
+    'never with `--revert`', 'a staged Webflow change is no git commit', 'the staged change stays staged'])
+  const asides = [...pub.matchAll(/`([^`]*)`/g)].map((m) => m[1]).filter((x) => x.includes('set-aside') && x.includes('--kind gate'))
+  if (asides.length !== 1) flag('e11', `**A Webflow publish (p72-2).** holds ${asides.length} set-aside --kind gate spans, not one`)
+  else {
+    if (!asides[0].includes('set-aside --task <t> --kind gate --gate')) flag('e11', `its set-aside span is not the gate form: ${asides[0]}`)
+    if (!asides[0].includes('--mid-work')) flag('e11', 'its set-aside span has no --mid-work')
+    if (asides[0].includes('--revert')) flag('e11', 'its set-aside span holds --revert')
+  }
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -714,4 +735,10 @@ test('control: line 7 without the completion-verify exception fails e10', () => 
 test('control: "does not run it yet" re-added fails e10', () => {
   const { fails } = check(real, { ...tree, 'skills/orient/SKILL.md': `${tree['skills/orient/SKILL.md']}\nA serial chain's Complete does not run it yet.\n` })
   assert.deepEqual(fails, ['e10'])
+})
+test('control: each rule of a Webflow publish fails e11 alone (p72-2)', () => {
+  only('legs', ", except a Webflow publish, which takes **A Webflow publish (p72-2).**'s path", '', ['e11'], 'the mid-work sentence')
+  only('legs', `--reason "unsettled publish: <sign-ruling's error>"\``, `--reason "unsettled publish: <sign-ruling's error>" --revert\``,
+    ['e11'], 'the span with --revert')
+  only('legs', "--gate '<widened gate>' --mid-work --reason", "--gate '<widened gate>' --reason", ['e11'], 'the span without --mid-work')
 })

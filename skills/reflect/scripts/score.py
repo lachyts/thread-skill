@@ -107,7 +107,9 @@ Headlines (ADR 0037 d1: two, and Lachy settles any trade between them; there is 
   counted inside the same window as an act), a Stops pass's acts (stopsPass, p71-4, ADR 0090 § p71-4: a `gate-signed`
   by=stops-pass, and an `answer-recorded` line Cleared for you names, its rollout, task and recordTs that line's;
   stops_answer reads the ledger whole, once, fail soft, so an unreadable one leaves the answer his act; counted inside
-  the same window as an act), `handed-back` via=descope and `auto-retry`
+  the same window as an act; p72-1: a Stops pass's hand-back of a chain's row, a `handed-back` via=retry line Cleared
+  for you names, is no act either (human_act, stops_hand_back) and is tallied in no notCounted key here, since a chain
+  is scored by serial-score.py), `handed-back` via=descope and `auto-retry`
   (automaticHandBack), a landed task with a race hold and no `race-decided` (raceReverified: the RACE procedure
   opens the hold on every merge-task exit 5, and a green re-verify's mark-done ends it with no decision), and each
   `auto-close` from the run's start to until (automaticClose, p60-1, ADR 0086: the engine closed a task landed work
@@ -550,40 +552,55 @@ HOLD_WHY = {"merge": "a merge hold with no Slot open (a --gated or exit-7 hold: 
             "git-env": "a git-env hold with no Slot open (an unacked canary trip: a wait on Lachy)"}
 
 
-_STOPS_ANSWERS = []   # [the answer-recorded lines a Stops pass made], read once per process (stops_answer)
+_STOPS_ACTS = []   # [{act: the Run-record lines a Stops pass made}], the ledger read once per process (_stops_named)
 
 
-def stops_answer(d):
-    """Whether an `answer-recorded` line is a Stops pass's (p71-4): a Cleared for you `answered` line names its rollout
-    and task, and its recordTs is the line's ts as parsed instants. The ledger (run_record.read_cleared) is read whole,
-    once per process, as attributes (CLAUDE.md's review rule), fail soft: one that cannot be read names none, so every
-    answer stays his act."""
-    if not _STOPS_ANSWERS:
-        found = set()
+def _stops_named(act, d):
+    """Whether a Run-record line is one a Stops pass made by `act` (`answered` or `handed-back`): a Cleared for you
+    closing line of that act names its rollout and task, and its recordTs is the line's ts as parsed instants. The
+    ledger (run_record.read_cleared) is read whole, once per process, held per act, as attributes (CLAUDE.md's review
+    rule), fail soft: one that cannot be read names none, so every such line stays his act."""
+    if not _STOPS_ACTS:
+        found = {"answered": set(), "handed-back": set()}
         try:
             for line in RR.read_cleared():
-                if line.get("act") == "answered" and isinstance(line.get("recordTs"), str):
+                if line.get("act") in found and isinstance(line.get("recordTs"), str):
                     try:
-                        found.add((str(line.get("stopRollout") or "").lower(), str(line.get("stopTask") or "").lower(),
-                                   to_ms(line["recordTs"])))
+                        found[line["act"]].add((str(line.get("stopRollout") or "").lower(),
+                                                str(line.get("stopTask") or "").lower(), to_ms(line["recordTs"])))
                     except Exception:  # noqa: BLE001 — an unreadable stamp names nothing
                         continue
         except Exception:  # noqa: BLE001 — an unreadable ledger names none (fail soft)
-            found = set()
-        _STOPS_ANSWERS.append(found)
+            found = {"answered": set(), "handed-back": set()}
+        _STOPS_ACTS.append(found)
     try:
         at = to_ms(d.get("ts"))
     except Exception:  # noqa: BLE001
         return False
-    return (str(d.get("rollout") or "").lower(), str(d.get("task") or "").lower(), at) in _STOPS_ANSWERS[0]
+    return (str(d.get("rollout") or "").lower(), str(d.get("task") or "").lower(), at) in _STOPS_ACTS[0][act]
+
+
+def stops_answer(d):
+    """Whether an `answer-recorded` line is a Stops pass's (p71-4): a Cleared for you `answered` line names it
+    (_stops_named)."""
+    return _stops_named("answered", d)
+
+
+def stops_hand_back(d):
+    """Whether a `handed-back` line is a Stops pass's (p72-1): a Cleared for you `handed-back` line names it by
+    rollout, task and recordTs (_stops_named), the hand-back of a chain's row after a sign-in stop."""
+    return _stops_named("handed-back", d)
 
 
 def human_act(kind, d):
     """(name, detail) when a record line of an ACT_KINDS kind is a human act (the header's Acts), else None. A merge
     hold is paired from its hold lines, so it is no single line's act. hands_off() reads it for the window's landed
     tasks; reflect.py's span reads it for every task, landed or not. A Stops pass's act (p71-4) is none: a `gate-signed`
-    by=stops-pass, and an `answer-recorded` line Cleared for you names (stops_answer)."""
+    by=stops-pass, an `answer-recorded` line Cleared for you names (stops_answer), and (p72-1) a `handed-back`
+    via=retry line Cleared for you names (stops_hand_back)."""
     if kind == "answer-recorded" and stops_answer(d):
+        return None
+    if kind == "handed-back" and d.get("via") == "retry" and stops_hand_back(d):
         return None
     if kind == "answer-recorded":
         how = [x for x in (d.get("form"), "raise %s" % d["raise"] if d.get("raise") else None,

@@ -18,7 +18,8 @@
 #   M19 a fix that landed before a run that is still red refiles its suite.
 #   M23 a log just over the cap is parsed from its tail, to the same suites.
 #   M25 filed with no green listed: one rule, only the since filter dropped.
-#   M26 the re-run ledger: the grace, its end, a refusal, a re-run with no verdict, the lock's guard.
+#   M26 the re-run ledger: the grace, its end, a refusal, a re-run with no verdict, the lock's guard; an infra re-run's
+#       attempt 2 red: unconfirmed, retest rerun (p74-1).
 #   M27 _master_fit: a line too big fits, its lists cut in sort order with their totals.
 #   Part 2 (CLI):
 #   M1  all green: nothing written; two calls a pass once the branch is cached; C proven from the list.
@@ -348,6 +349,23 @@ check("M26: … a newer run at the head, or one not completed: no re-run; else i
       (rr._master_rerun_guard(ledger(), [run(2), run(3, status="queued")], 1002) is not None,
        rr._master_rerun_guard(ledger(), [run(2, status="in_progress")], 1002) is not None,
        rr._master_rerun_guard(ledger(), [run(1), run(2)], 1002)), (True, True, None))
+# p74-1: the Primary refresh re-runs an attempt 1 with no verdict (its jobs never got a runner); master-runs reads its red
+w = World(); w.runs = [run(1, "success"), run(2)]; V(w.c, w.runs[1], 1, [])
+d = w.decide()
+check("M26 (p74-1): the newest run's attempt 1 with no verdict: no re-run planned here (the Primary refresh's), no gap",
+      (d["rerun"], summary(d), d["gap"]), (None, [], None))
+w.runs[1] = run(2, attempt=2, status="queued")
+check("M26 (p74-1): … its re-run queued: a gap", w.decide()["gap"], "run #2 is queued")
+w.runs[1] = run(2, attempt=2); V(w.c, w.runs[1], 1, []); V(w.c, w.runs[1], 2, ["A"])
+d = w.apply(w.decide())
+check("M26 (p74-1): … that re-run red on A: final on its one read, unconfirmed after the green W, retest rerun, no task",
+      (d["rerun"], summary(d), d["decisions"][0]["fields"]["attempt"]), (None, [("unconfirmed", 2, "rerun", None, None)], 2))
+w.runs.append(run(3)); V(w.c, w.runs[2], 1, ["A"]); w.cmp(1, 3)
+d = w.decide()
+check("M26 (p74-1): … the next run red on A confirms it and files A", (d["rerun"], summary(d)),
+      (None, [("red", 3, "covered", ["A"], stem(3, 1))]))
+w = World(); w.runs = [run(1, "success"), run(2, attempt=2)]; V(w.c, w.runs[1], 1, []); V(w.c, w.runs[1], 2, None)
+check("M26 (p74-1): an infra re-run that passes writes nothing: no rerun-pass, never a Flake", summary(w.decide()), [])
 
 # M27: _master_fit
 RRm = rr._run_record()

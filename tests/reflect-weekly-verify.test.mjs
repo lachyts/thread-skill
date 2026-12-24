@@ -320,6 +320,32 @@ test('a chain set-aside\'s act counts through the minute of the Leg-log pick-up 
   assert.deepEqual(c.friction.filter((x) => x.kind === 'ask' && x.task === 'g4'), [], 'a Stops pass\'s signing is no ask of his')
 })
 
+test('a Stops pass\'s hand-back of a chain set-aside moves it as handed-back (stops-pass), no ask; a bare one reads via retry', (t) => {
+  // p72-1 (ADR 0090 § p72-1): the pass hands a chain's sign-in set-aside back (`handed-back` via=retry, named by a
+  // Cleared for you `handed-back` line by rollout, task and recordTs). It moves the row as `handed-back (stops-pass)`,
+  // and is no ask of his; the same line with no ledger line reads `handed-back (via retry)`, his.
+  const h = setup(t)
+  for (const s of ['h1', 'h2']) chainTask(h, 'chain-h', s)
+  serialNote(h, 'chain-h', ['h1', 'h2'], [
+    `- ${CAT('10:00')} Leg 1 began: leg-1 session s1 in cc-demo from /work`,
+    `- ${CAT('10:01')} Leg 1 set aside [[h1]] (blocked): preflight: webflow did not answer`,
+    `- ${CAT('10:02')} Leg 1 set aside [[h2]] (blocked): preflight: webflow did not answer`,
+    `- ${CAT('10:30')} Leg 1 claimed [[h1]]`, `- ${CAT('10:40')} Leg 1 done [[h1]] (verify pass)`,
+    `- ${CAT('10:41')} Leg 1 claimed [[h2]]`, `- ${CAT('10:50')} Leg 1 done [[h2]] (verify pass)`,
+  ])
+  const at = (hms) => new Date(`2026-10-12T${hms}+11:00`).toISOString()
+  emitAll(h, 'chain-h', [[at('10:20:00'), 'handed-back', 'h1', { via: 'retry', arm: 'run' }],
+    [at('10:21:00'), 'handed-back', 'h2', { via: 'retry', arm: 'run' }]])
+  fs.writeFileSync(path.join(h.ev, 'cleared.jsonl'), JSON.stringify({ v: 1, ts: at('10:20:00'), kind: 'cleared', rollout: null,
+    task: null, act: 'handed-back', source: 'set-aside', key: 'abcdef012345', home: 'h1', why: 'w', stopRollout: 'chain-h',
+    stopTask: 'h1', recordTs: '2026-10-12T10:20:00+11:00', did: 'd', undo: 'u' }) + '\n')
+  const c = entryOf(span(h, [], { since: KSINCE, until: KUNTIL }), 'chain-h')
+  const asides = Object.fromEntries(c.friction.filter((x) => x.kind === 'set-aside').map((x) => [x.task, x]))
+  assert.deepEqual([asides.h1.movedBy, asides.h1.mover], ['handed-back (stops-pass)', null])
+  assert.deepEqual([asides.h2.movedBy, asides.h2.mover], ['handed-back (via retry)', null])
+  assert.deepEqual(c.friction.filter((x) => x.kind === 'ask' && x.task === 'h1'), [], 'the pass\'s hand-back is no ask of his')
+})
+
 test('a chain\'s named wait reads stage wait and moves on as wait-landed, never unrecorded; one set aside before since is absent', (t) => {
   // p71-1 (ADR 0090 d1): leg.py set-aside --waits-on logs `set aside [[t]] (open): <reason>; waits on [[f]]`, and the
   // chain claims t again once f lands, with no act of his: the design, so no cannotShow line. A `(blocked)` set-aside

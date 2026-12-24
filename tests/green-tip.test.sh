@@ -5,9 +5,13 @@
 # GT9 the live-checkout rule; GT10 --no-write; GT11 a corrupt record; GT12 usage, an unreadable origin and an internal
 # failure; GT13 the 15-minute negative answer; GT14 the GitHub URL forms (landing-register.py's); GT15 the inner bounds;
 # GT16 an outer kill reaps every child; GT17 a locked record; GT18 waits; GT19 a failing git call in steps 0 and 1
-# holds. Origins are git@github.com:o/<r>.git, served from $SRV/o/<r>.git by an inline ssh stub on PATH
+# holds. The master run (p74-1): GT20 the incident (two shards never given a runner) re-run once, its exact argv, the
+# grace and its end; GT21 a red never re-run; GT22 the cancels (a time-limit cut, a stop, an annotations read that
+# fails, the publisher, a cancelled run); GT23 no failed job; GT24 the bound; GT25 the POST's answers; GT26 the other
+# states, no GitHub origin, no gh, usage; GT27 the budget; GT28 the record's re-run ledger, a race and its precedence.
+# Origins are git@github.com:o/<r>.git, served from $SRV/o/<r>.git by an inline ssh stub on PATH
 # (GIT_SSH_COMMAND unset, so the resolver's BatchMode rule reaches it); an inline gh stub answers from a file and logs
-# its argv. Hermetic: HOME, XDG_STATE_HOME and the record
+# its argv, or with $GH_DIR set from one file per endpoint. Hermetic: HOME, XDG_STATE_HOME and the record
 # live under mktemp; global/system git config is ignored, and git never guesses an identity (user.useConfigOnly), so a
 # commit made without g fails on every OS, as on a CI runner whose user has no name;
 # never the network, never the real gh. The caller's GIT_TERMINAL_PROMPT and GH_PROMPT_DISABLED are unset (one already
@@ -47,6 +51,14 @@ case ${GH_MODE:-ok} in
   hang) echo $$ > "$HANG_PID"; exec sleep 120 ;;
   fail) echo "gh: HTTP 401: Bad credentials" >&2; exit 1 ;;
 esac
+if [ -n "${GH_DIR:-}" ]; then   # per endpoint: the first repos/ argument, / mapped to _
+  ep=; for a in "$@"; do case $a in repos/*) ep=$a; break ;; esac; done
+  f="$GH_DIR/${ep//\//_}"
+  [ -f "$f.side" ] && cp "$f.side" "$THREAD_GREEN_TIP_FILE"   # a concurrent pass's write, before the answer
+  if [ -f "$f.rc" ]; then [ -f "$f.err" ] && cat "$f.err" >&2; exit "$(cat "$f.rc")"; fi
+  [ -f "$f" ] && { cat "$f"; exit 0; }
+  echo "gh: Not Found (HTTP 404)" >&2; exit 1
+fi
 cat "$GH_ANSWER"
 EOF
 chmod +x "$tmp/bin/ssh" "$tmp/bin/gh"
@@ -100,6 +112,61 @@ print(json.dumps({"total_count": 1, "check_runs": [run]}))
 PY
 }
 norun() { echo '{"total_count": 0, "check_runs": []}' > "$GH_ANSWER"; }
+# mrun <head> <attempt> <status> <conclusion|-> [<job>=<conclusion>[+steps][+cut|+note|+annfail] | <job>=- | none]...:
+# master's run 272 (id $RID, the 17 Dec incident's) as GitHub's REST replies, one file per endpoint in $GH_DIR (emptied
+# first): the list, the attempt's jobs, a started cancel's annotations, an empty reply to the re-run POST. The jobs are
+# the incident's: u1-u4 and m1-m4 the ubuntu and macOS shards (success, with a step), m2 and m3 cancelled with no steps
+# (never given a runner), pub the publisher, skipped. A <job>=… overrides one (+steps gives it a step; +cut, +note its
+# annotation with or without the time-limit mark, +annfail a 502 on that read; in_progress leaves it running), `=-`
+# drops it, `none` lists no job.
+RID=50013076445
+mrun() {
+  rm -rf "$GH_DIR"; mkdir -p "$GH_DIR"
+  python3 - "$GH_DIR" "$RID" "$@" <<'PY'
+import json, os, sys
+d, rid, head, attempt, status, concl = sys.argv[1:7]
+rid, attempt = int(rid), int(attempt)
+step = [{"name": "Run tests", "status": "completed", "conclusion": "success", "number": 1}]
+jobs = {"%s%d" % (o[0], i): ["full suite (%s, shard %d/4)" % (o, i), "success", True, None]
+        for o in ("ubuntu-latest", "macos-latest") for i in range(1, 5)}
+jobs["m2"][1:3] = jobs["m3"][1:3] = ["cancelled", False]
+jobs["pub"] = ["publish the Green tip", "skipped", False, None]
+listed = True
+for spec in sys.argv[7:]:
+    if spec == "none":
+        listed = False
+        continue
+    k, v = spec.split("=", 1)
+    if v == "-":
+        jobs.pop(k)
+        continue
+    parts = v.split("+")
+    jobs[k][1:4] = [parts[0], "steps" in parts, next((p for p in parts if p in ("cut", "note", "annfail")), None)]
+def ep(p):
+    return os.path.join(d, ("repos/o/m/" + p).replace("/", "_"))
+def put(p, obj):
+    with open(ep(p), "w") as f:
+        json.dump(obj, f)
+put("actions/workflows/full-suite.yml/runs", {"total_count": 1, "workflow_runs": [{
+    "id": rid, "run_number": 272, "run_attempt": attempt, "status": status, "conclusion": None if concl == "-" else concl,
+    "head_sha": head, "html_url": "https://github.com/o/m/actions/runs/%d" % rid}]})
+out = []
+for n, (name, c, steps, ann) in enumerate(jobs.values()):
+    jid, done = 6000 + n, c != "in_progress"
+    out.append({"id": jid, "name": name, "status": "completed" if done else "in_progress",
+                "conclusion": c if done else None, "steps": [dict(step[0], conclusion=c)] if steps else []})
+    msg = {"cut": "The job running on runner GitHub Actions 5 has exceeded the maximum execution time of 35 minutes.",
+           "note": "The operation was canceled."}.get(ann)
+    if msg:
+        put("check-runs/%d/annotations" % jid, [{"annotation_level": "failure", "message": msg}])
+    elif ann == "annfail":
+        open(ep("check-runs/%d/annotations" % jid) + ".rc", "w").write("1")
+        open(ep("check-runs/%d/annotations" % jid) + ".err", "w").write("gh: Server Error (HTTP 502)")
+put("actions/runs/%d/attempts/%d/jobs" % (rid, attempt), {"total_count": len(out) if listed else 0,
+                                                          "jobs": out if listed else []})
+open(ep("actions/runs/%d/rerun-failed-jobs" % rid), "w").close()
+PY
+}
 
 # ---- GT1: no publishing job: origin, no ref fetch, no gh ----------------------------------------------------------------
 srv n; push n b.txt two >/dev/null; fetch "$W"; : > "$LOG_SSH"; : > "$LOG_GH"
@@ -362,5 +429,215 @@ ok "$(grep -c . "$LOG_SSH")" 0 "GT19: … every hold before the network"
 ok "$(fails --show-toplevel waits)" \
   "origin cannot tell whether it is a live checkout: git rev-parse --show-toplevel failed (fatal: shim refused --show-toplevel)" \
   "GT19: waits only advises: cannot tell, never a hold"
+
+# ---- GT20-GT28: the master run (p74-1): master's newest full-suite run, re-run when its jobs got no runner -------
+# W is o/m (it publishes); the run's head is W's origin/master; gh answers per endpoint from $GH_DIR (mrun). Each arm
+# pins --now on a Melbourne morning, so a stored `at` reads back in that offset.
+export GH_DIR="$tmp/ghd"
+srv m yml; H=$(git -C "$W" rev-parse origin/master); T=2026-12-20T10:00:00+11:00
+mr() { python3 "$GT" master-run --repo "$W" --branch master "$@"; }
+jv() { printf '%s' "$1" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(eval(sys.argv[1], {"d": d}))' "$2" 2>&1; }
+posts() { grep -c '|POST|' "$LOG_GH"; }
+reruns() { rv o/m '[(x["run"], x["attempt"], x["result"]) for x in e.get("reruns", [])]'; }
+# led <attempt>:<result>:<minutes from T>[:<why>]…: a record whose o/m entry holds these asks of run $RID, nothing else
+led() {
+  python3 - "$THREAD_GREEN_TIP_FILE" "$RID" "$T" "$@" <<'PY'
+import json, sys, datetime as dt
+f, rid, t = sys.argv[1], int(sys.argv[2]), dt.datetime.fromisoformat(sys.argv[3])
+items = []
+for s in sys.argv[4:]:
+    a, res, m, *why = s.split(":", 3)
+    x = {"run": rid, "attempt": int(a), "result": res, "at": (t + dt.timedelta(minutes=int(m))).isoformat()}
+    items.append(dict(x, why=why[0]) if why else x)
+json.dump({"v": 1, "repos": {"o/m": {"verified": [], "unverified": [], "reruns": items}}}, open(f, "w"))
+PY
+}
+POST="$GH_DIR/repos_o_m_actions_runs_${RID}_rerun-failed-jobs"
+post() { echo "$1" > "$POST.rc"; printf '%s' "$2" > "$POST.err"; }   # post <rc> <stderr>: the POST's answer
+INFRA="suite never ran to the end (2 jobs cancelled"
+
+# GT20: the incident: one re-run, its exact argv; within the grace it reads `run again`, past it `asked at`
+rm -f "$THREAD_GREEN_TIP_FILE"; mrun "$H" 1 completed failure; : > "$LOG_GH"
+out=$(mr --now "$(at 0)")
+ok "$(jv "$out" 'd["state"], d["causeKind"], d["cause"]')" "('infra', 'infra', '$INFRA, run again)')" \
+  "GT20: two macOS shards cancelled with no steps, the rest passed: infra, re-run"
+ok "$(jv "$out" 'd["jobs"], d["run"]["number"], d["run"]["attempt"], d["rerun"]["result"]')" \
+  "(['full suite (macos-latest, shard 2/4)', 'full suite (macos-latest, shard 3/4)'], 272, 1, 'made')" "GT20: … naming the two shards"
+ok "$(posts)|$(grep '|POST|' "$LOG_GH")" "1|GH_PROMPT_DISABLED=1 api|-X|POST|repos/o/m/actions/runs/$RID/rerun-failed-jobs" \
+  "GT20: … exactly one POST, its argv"
+ok "$(sed -n 1,2p "$LOG_GH" | tr '\n' '#')" "GH_PROMPT_DISABLED=1 api|-X|GET|repos/o/m/actions/workflows/full-suite.yml/runs|-f|branch=master|-f|event=push|-f|per_page=5#GH_PROMPT_DISABLED=1 api|-X|GET|repos/o/m/actions/runs/$RID/attempts/1/jobs|-f|per_page=100#" \
+  "GT20: … the list and the attempt's jobs, each -f one argument"
+ok "$(grep -c annotations "$LOG_GH")|$(reruns)" "0|[($RID, 1, 'made')]" "GT20: … no annotations read; the ledger holds (run, 1) made"
+out=$(mr --now "$(at 5)")
+ok "$(posts)|$(jv "$out" 'd["cause"], d["rerun"]')" "1|('$INFRA, run again)', None)" "GT20: 5 min on, not listed yet: no second POST, still run again"
+out=$(mr --now "$(at 15)")
+ok "$(posts)|$(jv "$out" 'd["cause"]')" "1|$INFRA; not run again: asked at 10:00, GitHub has not started it)" \
+  "GT20: 15 min on, still attempt 1: past the grace, named, never asked twice"
+
+# GT21: a real failure is red, never re-run, the 19 Dec re-run's red included
+rm -f "$THREAD_GREEN_TIP_FILE"; mrun "$H" 1 completed failure m3=failure+steps; : > "$LOG_GH"
+out=$(mr --now "$(at 0)")
+ok "$(jv "$out" 'd["state"], d["causeKind"], d["cause"]')|$(posts)|$(grep -c annotations "$LOG_GH")" \
+  "('red', 'red', 'suite red (run 272, attempt 1: full suite (macos-latest, shard 3/4))')|0|0" \
+  "GT21: a shard failed beside a cancel: red, no POST, no annotations read"
+led 1:made:-30; mrun "$H" 2 completed failure m2=success m3=failure+steps; : > "$LOG_GH"
+out=$(mr --now "$(at 0)")
+ok "$(jv "$out" 'd["state"], d["cause"]')|$(posts)" "('red', 'suite red (run 272, attempt 2: full suite (macos-latest, shard 3/4))')|0" \
+  "GT21: the re-run's attempt 2 fails: red, never re-run again"
+
+# GT22: the cancels: a started job cut at its limit is red, stopped otherwise; the publisher; a cancelled run
+rm -f "$THREAD_GREEN_TIP_FILE"
+while IFS='|' read -r spec state cause label; do
+  mrun "$H" 1 completed failure $spec; : > "$LOG_GH"; out=$(mr --now "$(at 0)")
+  ok "$(jv "$out" 'd["state"], d["cause"]')|$(posts)" "('$state', $cause)|0" "GT22: $label"
+done <<EOF
+m2=cancelled+steps+cut|red|'suite red (run 272, attempt 1: full suite (macos-latest, shard 2/4) (cut at its time limit))'|(a) a started shard cut at its time limit: red
+m2=cancelled+steps+note|stopped|'suite stopped part way (run 272, attempt 1: full suite (macos-latest, shard 2/4); not run again)'|(b) one cancelled without the mark: stopped
+m2=cancelled+steps+annfail|unread|None|(c) its annotations read fails: unread
+pub=cancelled+steps|stopped|'suite stopped part way (run 272, attempt 1: publish the Green tip; not run again)'|(d) the publisher cancelled with steps: stopped
+m4=in_progress|unread|None|(f) a job not yet completed in a completed run: unread
+EOF
+ok "$(grep -c annotations "$LOG_GH")" 0 "GT22: … (d) and (f) read no annotations"
+mrun "$H" 1 completed cancelled; : > "$LOG_GH"; out=$(mr --now "$(at 0)")
+ok "$(jv "$out" 'd["state"], d["cause"]')|$(posts)" "('stopped', 'suite stopped part way (run 272, attempt 1: the run was cancelled; not run again)')|0" \
+  "GT22: (e) a run that concluded cancelled, its jobs never started: stopped, never re-run"
+
+# GT23: a failure with no failed job reads none, never a re-run of nothing
+for spec in "m2=success m3=success" none; do
+  mrun "$H" 1 completed failure $spec; : > "$LOG_GH"; out=$(mr --now "$(at 0)")
+  ok "$(jv "$out" 'd["state"], d["cause"], d["causeKind"]')|$(posts)" "('none', None, None)|0" "GT23: a failure run whose jobs ($spec) hold no failed one: none"
+done
+
+# GT24: the bound: the Primary refresh's own chain, at most 2 a run
+led 1:made:-30; mrun "$H" 2 completed failure; : > "$LOG_GH"; out=$(mr --now "$(at 0)")
+ok "$(posts)|$(jv "$out" 'd["rerun"]["attempt"], d["cause"]')" "1|(2, '$INFRA, run again)')" "GT24: attempt 2 infra after its own re-run of 1: re-run (2 of 2)"
+led 1:made:-60 2:made:-30; mrun "$H" 3 completed failure; : > "$LOG_GH"; out=$(mr --now "$(at 0)")
+ok "$(posts)|$(jv "$out" 'd["cause"]')" "0|$INFRA; not run again: re-run budget spent (2 of 2))" "GT24: attempt 3: the budget is spent"
+rm -f "$THREAD_GREEN_TIP_FILE"; mrun "$H" 2 completed failure; : > "$LOG_GH"; out=$(mr --now "$(at 0)")
+ok "$(posts)|$(jv "$out" 'd["cause"]')" "0|$INFRA; not run again: attempt 2 was not the Primary refresh's re-run)" \
+  "GT24: attempt 2 whose attempt 1 it never re-ran (master-runs' or a hand's): not re-run"
+
+# GT25: the POST's answers: a refusal is final; a 5xx, a transport failure and a transient 4xx are asked again after 1 h
+rm -f "$THREAD_GREEN_TIP_FILE"; mrun "$H" 1 completed failure; post 1 "gh: Must have admin rights to Repository. (HTTP 403)"; : > "$LOG_GH"
+out=$(mr --now "$(at 0)")
+ok "$(jv "$out" 'd["rerun"]["result"], d["rerun"]["why"]')|$(reruns)" "('refused', 'gh: Must have admin rights to Repository. (HTTP 403)')|[($RID, 1, 'refused')]" \
+  "GT25: a 403: refused, recorded"
+out=$(mr --now "$(at 120)")
+ok "$(posts)|$(jv "$out" 'd["cause"]')" "1|$INFRA; not run again: GitHub refused the re-run (gh: Must have admin rights to Repository. (HTTP 403)))" \
+  "GT25: … 2 h on: never asked again"
+rm -f "$THREAD_GREEN_TIP_FILE"; post 1 "gh: Server Error (HTTP 502)"; : > "$LOG_GH"
+ok "$(jv "$(mr --now "$(at 0)")" 'd["rerun"]["result"]')" failed "GT25: a 502: failed"
+ok "$(posts)|$(jv "$(mr --now "$(at 30)")" 'd["cause"]')" "1|$INFRA; not run again: the re-run failed (gh: Server Error (HTTP 502)), asked again after 11:00)" \
+  "GT25: … 30 min on: not asked, the cause says when"
+mr --now "$(at 61)" >/dev/null; ok "$(posts)" 2 "GT25: … 61 min on: asked again"
+rm -f "$THREAD_GREEN_TIP_FILE"; post 1 "error connecting to api.github.com"; : > "$LOG_GH"
+ok "$(jv "$(mr --now "$(at 0)")" 'd["rerun"]["result"], d["rerun"]["why"]')" "('failed', 'error connecting to api.github.com')" "GT25: a transport failure (no HTTP code): failed"
+while IFS='|' read -r err again; do
+  rm -f "$THREAD_GREEN_TIP_FILE"; post 1 "$err"; : > "$LOG_GH"
+  ok "$(jv "$(mr --now "$(at 0)")" 'd["rerun"]["result"]')|$(mr --now "$(at 30)" >/dev/null; posts)" "failed|1" "GT25: $err: transient, failed; not asked 30 min on"
+  [ "$again" = again ] && { mr --now "$(at 61)" >/dev/null; ok "$(posts)" 2 "GT25: … $err: asked again 61 min on"; }
+done <<'EOF'
+gh: API rate limit exceeded for user ID 1. (HTTP 403)|again
+gh: Too Many Requests (HTTP 429)|
+gh: Bad credentials (HTTP 401)|
+EOF
+rm -f "$POST.rc" "$POST.err"
+
+# GT26: the other states, a repo it cannot ask, usage
+rm -f "$THREAD_GREEN_TIP_FILE"; : > "$LOG_GH"
+while IFS='|' read -r head st concl state cause label; do
+  mrun "${head/H/$H}" 1 "$st" "$concl"; out=$(mr --now "$(at 0)")
+  ok "$(jv "$out" 'd["state"], d["cause"]')" "('$state', $cause)" "GT26: $label"
+done <<'EOF'
+H|in_progress|-|running|'suite still running (run 272, attempt 1)'|a run in progress: running
+0000000000000000000000000000000000000007|completed|failure|none|None|the newest run is not origin's tip's (a newer push not listed yet): none
+H|completed|success|none|None|a green run: none
+H|completed|startup_failure|red|'suite red (run 272, attempt 1: startup failure)'|a startup failure: red, master-runs' alone
+EOF
+ok "$(posts)|$(grep -c '/jobs' "$LOG_GH")" "0|0" "GT26: … no POST, and no jobs read but for a failure (none of these)"
+ok "$([ -e "$THREAD_GREEN_TIP_FILE" ] && echo written || echo none)" none "GT26: … and no record written"
+led; cp "$THREAD_GREEN_TIP_FILE" "$tmp/rec.before"; mrun "$H" 1 completed failure; : > "$LOG_GH"; out=$(mr --now "$(at 0)" --no-act)
+ok "$(jv "$out" 'd["cause"], d["rerun"]["result"]')|$(posts)|$(cmp -s "$tmp/rec.before" "$THREAD_GREEN_TIP_FILE" && echo same)" \
+  "('$INFRA, would run again)', 'would')|0|same" "GT26: --no-act: would run again, no POST, the record byte-identical"
+echo 1 > "$GH_DIR/repos_o_m_actions_workflows_full-suite.yml_runs.rc"
+ok "$(jv "$(mr --now "$(at 0)")" 'd["state"], d["cause"]')" "('unread', None)" "GT26: the list read fails: unread"
+: > "$LOG_GH"; out=$(python3 "$GT" master-run --repo "$tmp/w/local" --branch master)
+ok "$(jv "$out" 'd["state"]')|$(grep -c . "$LOG_GH")" "unread|0" "GT26: GT14's local-path origin: unread, no gh call"
+ok "$(python3 - "$GT" "$W" <<'PY' 2>&1
+import importlib.util, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("gt", sys.argv[1]); gt = importlib.util.module_from_spec(spec); spec.loader.exec_module(gt)
+gt.shutil.which = lambda *a, **k: None
+seen, real = [], gt.make_runner()
+def run(argv, timeout):
+    seen.append(argv)
+    return real(argv, timeout)
+r = gt.master_run(sys.argv[2], "master", run=run)
+print(r["state"], [a for a in seen if "gh" in a])
+PY
+)" "unread []" "GT26: no gh on PATH (in process, whatever the runner holds): unread, no argv names gh"
+mr --now yesterday >/dev/null 2>&1; a=$?; python3 "$GT" master-run --branch master >/dev/null 2>&1; b=$?; mr --budget 0 >/dev/null 2>&1
+ok "$a|$b|$?" "2|2|2" "GT26: a bad --now, no --repo, --budget 0: exit 2"
+
+# GT27: the budget bounds each gh read, and the hung gh is gone
+mrun "$H" 1 completed failure; rm -f "$HANG_PID"
+out=$(GH_MODE=hang wrap 10 python3 "$GT" master-run --repo "$W" --branch master --budget 2); rc=$?
+ok "$rc|$(jv "$out" 'd["state"]')" "0|unread" "GT27: --budget 2, a hanging gh, under a 10 s wrapper: exit 0, unread"
+gone "$(cat "$HANG_PID" 2>/dev/null)" "GT27: … the hung gh is gone"
+
+# GT28: the record keeps its ledger; a malformed item is dropped; a lost race never turns made into refused
+green m "$H"; led 1:made:0
+python3 "$GT" target --repo "$W" --branch master --no-gh >/dev/null
+ok "$(rv o/m 'e.get("seen")')|$(reruns)" "$H|[($RID, 1, 'made')]" "GT28: a target reading that writes seen keeps the re-run ledger"
+python3 - "$THREAD_GREEN_TIP_FILE" "$RID" <<'PY'
+import json, sys
+f, rid = sys.argv[1], int(sys.argv[2])
+d = json.load(open(f))
+d["repos"]["o/m"]["reruns"] += [{"run": rid, "attempt": 2, "at": "2026-12-20T10:00:00+11:00", "result": "bogus"},
+                                {"run": rid, "attempt": 3, "at": "yesterday", "result": "made"}, "x"]
+json.dump(d, open(f, "w"))
+PY
+python3 "$GT" target --repo "$W" --branch master --no-gh >/dev/null
+ok "$(reruns)" "[($RID, 1, 'made')]" "GT28: … a malformed item (a bad result, an at that will not parse) is dropped, the file rewritten valid"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d["repos"]["o/m"].pop("reruns"); json.dump(d, open(sys.argv[1], "w"))' "$THREAD_GREEN_TIP_FILE"
+cp "$THREAD_GREEN_TIP_FILE" "$tmp/rec.before"; python3 "$GT" target --repo "$W" --branch master --no-gh >/dev/null
+ok "$(cmp -s "$tmp/rec.before" "$THREAD_GREEN_TIP_FILE" && echo same)" same "GT28: a record with no ledger is never rewritten for lacking one"
+led; mrun "$H" 1 completed failure; post 1 "gh: Must have admin rights to Repository. (HTTP 403)"
+cp "$THREAD_GREEN_TIP_FILE" "$tmp/rec.keep"; led 1:made:0; mv "$THREAD_GREEN_TIP_FILE" "$POST.side"; mv "$tmp/rec.keep" "$THREAD_GREEN_TIP_FILE"
+out=$(mr --now "$(at 0)")
+ok "$(reruns)|$(jv "$out" 'd["rerun"]["result"], d["cause"]')" "[($RID, 1, 'made')]|('refused', '$INFRA, run again)')" \
+  "GT28: another pass stores made while this POST is refused: the ledger keeps made, the cause reads from it"
+rm -f "$POST.side" "$POST.rc" "$POST.err"; led; : > "$LOG_GH"
+ok "$(python3 - "$GT" "$W" "$RID" "$(at 0)" <<'PY' 2>&1
+import importlib.util, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("gt", sys.argv[1]); gt = importlib.util.module_from_spec(spec); spec.loader.exec_module(gt)
+real, n = gt.read_record, []
+def read(path, warn=True):   # the second read, just before the POST, finds a made by another pass
+    n.append(1)
+    d, dirty = real(path, warn)
+    if len(n) == 2:
+        d["repos"]["o/m"]["reruns"] = [{"run": int(sys.argv[3]), "attempt": 1, "at": sys.argv[4], "result": "made"}]
+    return d, dirty
+gt.read_record = read
+r = gt.master_run(sys.argv[2], "master", now=sys.argv[4])
+print(r["rerun"], r["cause"], len(n))
+PY
+)|$(posts)" "None suite never ran to the end (2 jobs cancelled, run again) 2|0" \
+  "GT28: the ledger read again just before the POST finds another pass's made: no POST, read as found"
+ok "$(python3 - "$GT" <<'PY' 2>&1
+import importlib.util, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("gt", sys.argv[1]); gt = importlib.util.module_from_spec(spec); spec.loader.exec_module(gt)
+def it(res):
+    return {"run": 1, "attempt": 1, "at": "2026-12-20T10:00:00+11:00", "result": res}
+got = []
+for a, b in (("made", "refused"), ("refused", "failed"), ("failed", "made")):
+    e = {}
+    gt._merge_rerun(e, it(a))
+    got.append((gt._merge_rerun(e, it(b))["result"], [x["result"] for x in e["reruns"]]))
+print(got)
+PY
+)" "[('made', ['made']), ('refused', ['refused']), ('made', ['made'])]" "GT28: precedence: made over refused, refused over failed, made over failed"
 
 exit $fail

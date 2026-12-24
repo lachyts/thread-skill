@@ -46,7 +46,7 @@ Stash, defer and close are the **set-downs** (estate ADR 0008, `~/repos/workspac
 
 | Member | Role | What it does |
 |---|---|---|
-| `/thread:schedule` | planner | Orders the backlog into a queue (dependencies recorded in frontmatter, Solo for sweeping changes, affine same-file clusters folded into one unit) and refuses a second unfinished parallel rollout of one project on a repo (this project's running one is joined in place, ADR 0078 d6; `--regenerate` supersedes a paused or unstarted one, carrying its unlanded tasks), while another project's rollout runs beside it from its own rollout clone, the two landing one merge at a time per origin (ADR 0064); writes a thin, always-dated `<slug>-rollout-<YYYY-MM-DD>.md` (data only, `protocol_version: 5`). An all-serial set gets one `shape: serial` note per chain, and each chain works each repo in its own Chain copy; a chain sharing a live chain's surface takes turns with it, and only an unfinished parallel rollout's root refuses one (ADR 0067). No minimum size — shape decides, not count. A standalone `--tasks` run first sweeps the same repo's other open tasks for pickups, and every standalone parallel run that writes a note ends by handing it to a fresh session that runs `execute` (ADR 0057). |
+| `/thread:schedule` | planner | Orders the backlog into a queue (dependencies recorded in frontmatter, Solo for sweeping changes, affine same-file clusters folded into one unit) and refuses a second unfinished parallel rollout of one project on a repo (this project's running one, or one a lead holds before its start, is joined in place, ADR 0078 d6; `--regenerate` supersedes a paused one, or an unstarted one no lead holds, carrying its unlanded tasks), while another project's rollout runs beside it from its own rollout clone, the two landing one merge at a time per origin (ADR 0064); writes a thin, always-dated `<slug>-rollout-<YYYY-MM-DD>.md` (data only, `protocol_version: 5`). An all-serial set gets one `shape: serial` note per chain, and each chain works each repo in its own Chain copy; a chain sharing a live chain's surface takes turns with it, and only an unfinished parallel rollout's root refuses one (ADR 0067). No minimum size — shape decides, not count. A standalone `--tasks` run first sweeps the same repo's other open tasks for pickups, and every standalone parallel run that writes a note ends by handing it to a fresh session that runs `execute` (ADR 0057). |
 | `/thread:execute` | executor | Runs the rollout's queue on a dynamic **Workflow**: per-task plan-gate → Ralph-style verifier retry → master review, one task per Workflow call up to `parallel_ceiling`; the lead integrates each approved task with the latest main and auto-merges it (`--gated` = a merge hold before each merge). A serial rollout runs as Legs: this session works its tasks and hands the rest to a fresh Leg: on the Chorus Stage it opens no successor but lists the chain on the Waiting list (`leg.py handed --listed`), and the Stage opens the next Leg when there is room; in Codex Desktop it starts that Leg as a task, and elsewhere prints a paste-ready manual hand-over (ADR 0076 d4). |
 | `/thread:status` | situational report | Read-only: where the rollout is, what's blocked, what drifted from GitHub reality, one recommended next action. A serial chain reads as its Legs, its chain state and any stall (`leg.py status`). |
 | `/thread:repair` | conductor | Diagnose a stuck rollout, reconcile drift, ask only the decisions no agent can make, resume via execute — the engine keeps sole merge authority. A stalled serial chain gets its set-asides answered or deferred with their dependants; then, on the Chorus Stage, repair lists the chain on the Waiting list (`leg.py restarted --listed`) and the Stage opens its next Leg. Only a take-over, Codex Desktop, a run off the Stage, or an engine snapshot from before `--listed` still starts that Leg as a new Session (a paste-ready manual hand-over where no host tool answers; ADR 0076 d4, d6). `/thread:repair --stops` is the Stops pass: across every rollout it clears the stops that are not his (rerouted, a named wait, a gate signed on a ruling of his it quotes, parked), marks the rest his with a proposal, asks nothing, and records each act with its undo in Cleared for you (`unfinished-rollout.py cleared --since`; ADR 0090 § p71-4). |
@@ -197,6 +197,27 @@ reads no limit of its own: it signs only with a spend gate the standing
 approval signed on this task, earlier or in this pass, so with
 `spend_approval_usd` at 0 it signs only on an earlier signing. Schedule and
 orient write its Planner line ahead, never asking it; a Leg never signs one.
+
+A credential gate that is a read-only read with one declared read key signs
+itself with no stop (p72-3, your ruling "Yes, never ask for read-only
+reads"). It is ONE line, in `[defaults]` for every repo or in a repo's table
+(which then replaces `[defaults]` for that repo), each key with its service,
+with `schema = 11` at the top of the file:
+
+```toml
+[defaults]
+read_keys = { file = "~/.config/thread/read.env", keys = [{ name = "POSTHOG_PERSONAL_API_KEY", service = "PostHog" }] }
+```
+
+It is declared on your ruling only: write it by hand, or rule on it in words
+and an agent writes it with `rollout-settings.py declare --key read_keys
+--value '…'` (no `--repo` for `[defaults]`), quoting your words and their
+date. The gate is signed only when it opens with `read`, says read-only,
+names one act and one key with that key's service (no write, no second act,
+no spend, no other credential) and the key is in the file. It reads no
+limit: with nothing to price, it signs whatever `spend_approval_usd` is, and
+each signing is a Cleared for you line. Schedule and orient write its
+Planner line ahead, never asking it; a Leg signs only a `[defaults]` one.
 
 Needs-you items are listed, never pushed (ADR 0075 d2): each stays in the
 report's `Needs you:` block and in the rollout and task notes, for

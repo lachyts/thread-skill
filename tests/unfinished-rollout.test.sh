@@ -108,6 +108,10 @@
 #           tasks dir once with the CLI's verdict; _scan over the shared walk keeps its read, and off it walks afresh
 #   J1-J10  this project's running rollout is joined (ADR 0078 d6): the check's `join`, the verb's rows, File-sets,
 #           stamps, re-runs, refusals, WARNs, holds and a concurrent replay; J1b an Engine catch-up (p54-14) is joined
+#   J11-J15 a never-started note a lead holds (a Run record lead-entry, a valued started_unattended:) is joined, with or
+#           without --regenerate (p74-4); one nobody holds, `start: unattended` alone, an approved queue, a paused or an
+#           incomplete one keep the refusal or supersede, the second read keeps its own join, and an unreadable record
+#           reads as no hold
 #   N1-N7   check --after-none (p65-3): schedule step 6's second read joins a note of this project written since § 0
 #           read none, never supersedes, files or finishes
 #   D1-D3   a task taken out of a rollout whose step 7 ended (repair's `defer`, a gate dropped late, with or
@@ -3339,6 +3343,67 @@ ok "$(qrows ro)" "| 1 | [[fix-a\|fix-a]] | — | joined 2026-10-01 |
 | 3 | [[r1\|r1]] | single-file | — |
 | 4 | [[r2\|r2]] | single-file | — |" "J10: … each row once, in save order, above the originals, # shifted once"
 ok "$(grep -c '^- fix-a: src/a.py$' "$T/ro.md")|$(grep -c '^- fix-b: src/b.py$' "$T/ro.md")" "1|1" "J10: … one File-sets line each"
+
+# ── J11-J15: a never-started note a lead holds is joined, never superseded or refused (p74-4, ADR 0078 Decided 16)
+# Held: a Run record `lead-entry` line, or a valued `started_unattended:`; never `start: unattended` alone, an approved
+# queue, a paused note or an incomplete one. Each case runs in its own scenario with its own Run record dir, so no
+# lead-entry line outlives its case.
+EV0=$THREAD_EVENTS_DIR
+hscen() { scen "$1"; export THREAD_EVENTS_DIR="$S/events"; mkdir -p "$S/events"; }
+# hlead <rollout> <ts> — a lead-entry line in its Run record (pickups.test.sh's lead() form)
+hlead() { printf '{"v":1,"ts":"%s","host":"h","rollout":"%s","task":null,"kind":"lead-entry","by":"stage"}\n' "$2" "$1" >> "$THREAD_EVENTS_DIR/$1.jsonl"; }
+hscen j11
+mkro ro-h.md "$R" "$DEMO"; mkt t1.md ro-h open
+hlead ro-h 2026-12-15T23:27:00.000Z
+before=$(sums)
+chk --repo "$R" --project Demo
+ok "$out|$rc" "join ro-h|0" "J11: a never-started note whose lead has entered reads join, never refuse"
+has "$err" "WARN: [[ro-h]] (Demo) has not started, but a lead holds it (a lead entered 2026-12-15T23:27:00.000Z): this run joins its queue" "J11: … and says a lead holds it"
+hasnt "$err" "this run would have taken" "J11: … a join: no would-take line"
+chk --repo "$R" --project Demo --regenerate
+ok "$out|$rc|$(sums)" "join ro-h|0|$before" "J11: with --regenerate it still joins, never supersedes, writing nothing"
+has "$err" "WARN: --regenerate not applied: [[ro-h]] has not started, but a lead holds it (a lead entered" "J11: … and says --regenerate was not applied"
+hscen j12
+mkro ro-h.md "$R" "$DEMO" 'started_unattended: 2026-12-15T09:00+10:30'; mkt t1.md ro-h open
+chk --repo "$R" --project Demo
+ok "$out|$rc" "join ro-h|0" "J12: a valued started_unattended: (the Stage started its lead), no record line, reads join"
+has "$err" "a lead holds it (started_unattended: 2026-12-15T09:00+10:30)" "J12: … naming the stamp"
+hscen j13
+for fm in "" 'start: unattended'; do
+  if [ -n "$fm" ]; then mkro ro-h.md "$R" "$DEMO" "$fm"; else mkro ro-h.md "$R" "$DEMO"; fi; mkt t1.md ro-h open
+  chk --repo "$R" --project Demo
+  ok "$out|$rc" "refuse ro-h|3" "J13: a never-started note nobody holds is still refused (${fm:-no stamp})"
+  has "$err" "re-run with --regenerate" "J13: … naming --regenerate (${fm:-no stamp})"
+  chk --repo "$R" --project Demo --regenerate
+  ok "$out|$rc" "supersede ro-h|0" "J13: … and superseded with --regenerate (${fm:-no stamp})"
+done
+hscen j13b
+mkro ro-h.md "$R" "$DEMO" "$AQ_HOLD" "$AQ_ON"; mkt t1.md ro-h open
+hlead ro-h 2026-12-15T23:27:00.000Z
+chk --repo "$R" --project Demo --regenerate
+ok "$out|$rc" "supersede ro-h|0" "J13b: an approved queue is never held: its own lead's regenerate supersedes it"
+hscen j14
+mkro ro-h.md "$R" "$DEMO" "$PAUSED"; mkt t1.md ro-h open
+hlead ro-h 2026-12-15T23:27:00.000Z
+chk --repo "$R" --project Demo --regenerate
+ok "$out|$rc" "supersede ro-h|0" "J14: a paused note whose lead entered is superseded with --regenerate"
+hscen j15
+mkro ro-h.md "$R" "$DEMO" 'incomplete: true'; mkt t1.md ro-h open
+hlead ro-h 2026-12-15T23:27:00.000Z
+chk --repo "$R" --project Demo --regenerate
+ok "$out|$rc" "supersede ro-h|0" "J15: an incomplete note is never read as held: superseded with --regenerate"
+has "$err" "ro-h is incomplete" "J15: … with its incomplete WARN"
+mkro ro-h.md "$R" "$DEMO"   # complete now; the record keeps its lead-entry line
+chk --repo "$R" --project Demo --after-none
+ok "$out|$rc" "join ro-h|0" "J15: the second read joins a held note as before"
+has "$err" "was written since § 0 read none" "J15: … with its own WARN"
+hasnt "$err" "but a lead holds it" "J15: … never the held one"
+hscen j15b
+mkro ro-h.md "$R" "$DEMO"; mkt t1.md ro-h open
+mkdir -p "$S/events/ro-h.jsonl"   # an unreadable record
+chk --repo "$R" --project Demo
+ok "$out|$rc" "refuse ro-h|3" "J15b: an unreadable Run record reads as no hold: refused as before"
+export THREAD_EVENTS_DIR="$EV0"
 
 # ── N1-N7: check --after-none (p65-3): schedule step 6's second read, once § 0 read none ─────────────────────────────
 # § 0's rule holds only at the moment it reads: another run may write a note of this project before step 6 writes this

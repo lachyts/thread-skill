@@ -15,7 +15,7 @@ below) are the only forms that write. No form makes a network call. This header 
 and of the writer's rules:
 
     # ~/.config/thread/rollouts.toml
-    schema = 10                  # optional, top-level, before the first table (ADR 0043): the file's schema version
+    schema = 11                  # optional, top-level, before the first table (ADR 0043): the file's schema version
 
     [defaults]                   # every rollout on this machine
     parallel_ceiling = 4
@@ -38,6 +38,8 @@ and of the writer's rules:
                                  # on his ruling only (Declaring, below)
     fable_ceiling_builder = 60   # machine-wide, schema 10 (p46-10, ADR 0079 d6): a drawn role's Fable ceiling in
                                  # percent, one key per role; [defaults] only; tune.py its one script writer
+    read_keys = { file = "~/.config/posthog/env", keys = [{ name = "POSTHOG_PERSONAL_API_KEY", service = "PostHog" }] }
+                                 # schema 11 (p72-3): the declared read keys, ONE line in [defaults] or a repo table
 
     [guardrails]                 # the Reflection's bounds, machine-wide only
     tokens_per_merge_pct = 25    # tokens per merge may rise at most +25%
@@ -70,11 +72,13 @@ holds every rollout key but `verify_slots` and `capacity_max` (SETTING_KEYS: the
 repo: set it under [repo."owner/name"]`). REPO_ONLY holds `metered_keys` too (p56-6), read only as ONE line inside its
 `[repo."o/r"]` table, as `test_credentials` is (below). `[defaults]` also holds `test_logins` and the four
 `fable_ceiling_<role>` keys (DEFAULTS_ONLY: machine-wide, refused under a `[repo."o/r"]` label as MACHINE_ONLY's keys
-are, and kept out of `settings`). Dotted keys
-(`repo."o/r".parallel_ceiling = 5`) and inline tables are read the same as table form, with two exceptions:
-`test_credentials` is read only as ONE line inside its `[repo."o/r"]` table, and `test_logins` only from a key line
-whose value closes on that line, never from inside an inline table (both below), because inert-paths.py,
-reflect's tune.py and `declare` edit this file line by line and treat any other form as a hand edit they refuse.
+are, and kept out of `settings`). `read_keys` (ANY_TABLE, p72-3) is valid in `[defaults]` and in a `[repo."o/r"]`
+table alike, and kept out of `settings`. Dotted keys
+(`repo."o/r".parallel_ceiling = 5`) and inline tables are read the same as table form, with three exceptions:
+`test_credentials` is read only as ONE line inside its `[repo."o/r"]` table, `read_keys` only as ONE line inside
+`[defaults]` or its `[repo."o/r"]` table, and `test_logins` only from a key line whose value closes on that line, never
+from inside an inline table (all below), because inert-paths.py, reflect's tune.py and `declare` edit this file line by
+line and treat any other form as a hand edit they refuse.
 
 `inert_paths` (p29-3, ADR 0045; schema 2, the first key above schema 1) is the repo's Inert paths: a list of at most 64
 distinct git pathspec globs (matched as `:(glob)<glob>`), empty by default (built-in []), so a repo nobody has checked
@@ -128,6 +132,30 @@ quoting his words (Declaring, below); tune.py refuses an edit that changes any r
 `settings`: resolve() reports it as its own top-level `metered_keys` (Output), null with none. A schema-8 reader ignores
 it under a schema-9 file (the schema rule below), so that rollout asks the metered-key gate, as before; a schema-8 file
 that holds it is refused with the raise remedy.
+
+`read_keys` (p72-3, ADR 0063's 2026-12-20 amendment; schema 11, the first schema-11 key) is the declared read keys: keys
+a credential gate may name for one act, a read-only read, and still be signed by execute's standing approval
+(gated_inputs.py's read-key reading, its part 13: the gate opens with `read`, says read-only, names one env key and its
+declared service and no second act, write, spend or other credential) once the key is present in `file`. His ruling of
+18 Dec 2026, "Yes, never ask for read-only reads". It reads no limit: with nothing to price, it signs whatever
+`spend_approval_usd` is, and each signing is a Cleared for you line. It is one inline table on ONE line, in `[defaults]`
+(machine-wide) or in a `[repo."o/r"]` table: `read_keys = { file = "<path>", keys = [{ name = "<NAME>", service =
+"<Service>" }, …] }`, a trailing comment allowed; every other form is refused at its line with that remedy (`[defaults]
+read_keys must be one line in that table: …`): a sub-table, a dotted form, an inline table holding it and a value that
+spans lines. The value (read_keys_problem(), metered_problem()'s rules through their shared _keyed_problem() less the
+LIVE or PROD name check, since a read of production data is the point; the first failure wins; a refused value is
+described, never echoed) holds exactly `file` and `keys`; `file` is held to `test_credentials`' rules; `keys` is a list
+of 1 to MAX_CREDENTIAL_KEYS (32) tables, each holding exactly `name` and `service`; a `name` is an upper-snake env name
+(CRED_NAME_RE), and no name twice; a `service` is held to METERED_SERVICE_RE: the name a read gate names. A key is in
+one class: a read key also in the same table's `metered_keys` or `test_credentials` is refused (`… read_keys: <NAME> is
+also in metered_keys (a key is in one class)`), and so is a `[defaults]` read key in any repo's `metered_keys` or
+`test_credentials`. A repo's line replaces `[defaults]`' whole: resolve() reports it as its own top-level `read_keys`
+(Output), source `file:repo` from the repo's line, else `file:defaults`, else null `built-in`. A Leg resolves
+`[defaults]` only (a serial note has no Project root), so a repo read key signs only on a parallel note in that repo.
+It is declared on his ruling only: his hand edit, or an agent's `declare --key read_keys` quoting his words (Declaring,
+below), with no `--repo` for `[defaults]`; tune.py refuses an edit that changes `[defaults]`' or any repo's
+`read_keys`. A schema-10 reader ignores it under a schema-11 file (the schema rule below), so that rollout asks the read
+gate, as before; a schema-10 file that holds it is refused with the raise remedy.
 
 `test_logins` (p37-4, ADR 0034's 2026-11-05 amendment; schema 5, the first schema-5 key) is the operator's declared
 test Logins: the Claude Logins (Lachy's dummy Login) a credential gate may name and still be signed by execute's
@@ -288,6 +316,8 @@ schema rule above):
 - a `test_credentials` in any form but one line in its repo table, or a value credential_problem() refuses (ADR 0063);
 - a `metered_keys` under `[defaults]`, in any form but one line in its repo table, a value metered_problem() refuses, or
   a name also in that repo's `test_credentials` (p56-6);
+- a `read_keys` in any form but one line in `[defaults]` or its repo table, a value read_keys_problem() refuses, a name
+  also in the same table's `metered_keys` or `test_credentials`, or a `[defaults]` name in any repo's (p72-3);
 - a `test_logins` in a repo table, a value that spans lines, or a value logins_problem() refuses (p37-4);
 - a `fable_ceiling_<role>` in a repo table, or one that is not an integer from 0 to 100 (a boolean refused; p46-10);
 - a `weight_mem_gb` or `weight_cores` under `[defaults]`, or one that is not a finite number > 0 (a boolean refused; p53-3);
@@ -318,6 +348,8 @@ Output. Exit 0 and one JSON line on stdout:
      "metered_keys": {"value": {"file": "<path>", "keys": [{"name": "<NAME>", "service": "<Service>"}, ...]} | null,
                       "source": "file:repo"|"built-in"},                            # built-in null: none (p56-6)
      "test_logins": {"value": ["<name>", ...], "source": "file:defaults"|"built-in"},  # built-in []: none
+     "read_keys": {"value": {"file": "<path>", "keys": [{"name": "<NAME>", "service": "<Service>"}, ...]} | null,
+                   "source": "file:repo"|"file:defaults"|"built-in"},       # built-in null: none (p72-3)
      "weight": {"mem_gb": {"value": <num>, "source": "file:repo"|"built-in"},       # built-in 3
                 "cores": {"value": <num>, "source": "file:repo"|"built-in"}},       # built-in 2
      "unreachable_paths": {"value": ["<glob>", ...], "source": "file:repo"|"built-in"},  # built-in []
@@ -329,7 +361,8 @@ Output. Exit 0 and one JSON line on stdout:
 
 The CLI prints resolve()'s object whole (the retired `[notify]` is never read, so no topic reaches stdout).
 `test_credentials` is printed whole: key names, prefixes, project refs and a path are no secrets (no value is ever read
-here; the standing approval reads the file itself). So is `metered_keys`: key names, services and a path.
+here; the standing approval reads the file itself). So are `metered_keys` and `read_keys`: key names, services and a
+path.
 
 `repo` is the origin's owner/name as land.sh printed it (case kept), or null when no repo table could apply:
 no `--repo`, no file, no repo table, or no GitHub origin (no repo, no origin, another host: land.sh exit 4).
@@ -426,7 +459,7 @@ stamps, which tune.py and score.py read), TUNING_KEYS (p53-5: KEYS, then `capaci
 `overtime_runs`, every key a Tuning may move; run_record.py's TUNING_KEYS is pinned to it), SETTING_KEYS (KEYS plus
 `auto_retries`, `spend_approval_usd`, `verify_slots`, `capacity_max` and `overtime_runs`: every key a `settings` object
 holds), MACHINE_ONLY, REPO_ONLY,
-DEFAULTS_ONLY, CEILING_KEYS, CEILING_ROLES, fable_ceilings(part, ladder) (p46-10: {role: {percent, share, source}}
+DEFAULTS_ONLY, ANY_TABLE (p72-3: read_keys), CEILING_KEYS, CEILING_ROLES, fable_ceilings(part, ladder) (p46-10: {role: {percent, share, source}}
 in SHARE_ROLES order from resolve()'s `fable_ceiling` part and ladder.py's load(), the seed rule's one copy: source
 `rollouts` for a role this file sets, percent its value and share percent / 100; else `ladder` for a role the ladder's
 `[share]` names, share as written and percent round(100 x share); a role neither names, or one `[role]` gives its own
@@ -435,7 +468,8 @@ GUARDRAIL_KEYS, RETIRED, ORIGIN_TIMEOUT, SCHEMA, KEY_SCHEMA, MAX_INERT_GLOBS,
 MAX_CREDENTIAL_KEYS, MAX_TEST_LOGINS, LOGIN_NAME_RE, RESERVED_LOGIN_NAMES, glob_problem(glob),
 glob_class_problem(glob) (why a glob's `[…]` class will not compile, or None: unreachable_paths' extra check),
 credential_problem(value) (why a test_credentials value is refused, or None), logins_problem(value) (the same for
-test_logins), metered_problem(value) (the same for metered_keys, p56-6), METERED_SERVICE_RE,
+test_logins), metered_problem(value) (the same for metered_keys, p56-6), read_keys_problem(value) (the same for
+read_keys, p72-3), METERED_SERVICE_RE,
 near_miss(key, known), file_schema(doc), load_tables(path) (the validated tables, None for no
 file), raise_schema_lines(lines, need, current) (the top-level `schema` raise the three writers share: `lines` with the
 line raised to `need` when it is above `current`, never lowered; an existing top-level line is rewritten in place,
@@ -493,6 +527,9 @@ CEILING_ROLES = {"fable_ceiling_master_review": "master-review", "fable_ceiling_
 # by resolve() as their own top-level field. `test_logins` is the operator's declared test Logins, one line; the
 # CEILING_KEYS (p46-10) each drawn role's Fable ceiling, reported as `fable_ceiling`.
 DEFAULTS_ONLY = ("test_logins",) + CEILING_KEYS
+# Keys valid in [defaults] and in a [repo."o/r"] table alike, kept out of `settings` (p72-3): `read_keys`, the declared
+# read keys, one line in either table, a repo's line replacing [defaults]' whole (resolve()).
+ANY_TABLE = ("read_keys",)
 MAX_TEST_LOGINS = 16
 LOGIN_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}\Z")
 RESERVED_LOGIN_NAMES = ("claude", "login", "logins")
@@ -526,7 +563,7 @@ TABLES = ("defaults", "guardrails", "notify", "repo")
 TOP_KEYS = ("schema",) + TABLES
 # The schema (ADR 0043; the header's schema rule and add-a-key recipe). SCHEMA is this reader's version; KEY_SCHEMA
 # registers every key it knows, by (scope, key), at the schema that introduced it. K10 freezes the schema-1 set.
-SCHEMA = 10
+SCHEMA = 11
 KEY_SCHEMA = {}
 KEY_SCHEMA.update({("top", k): 1 for k in TOP_KEYS})
 KEY_SCHEMA.update({("rollout", k): 1 for k in SETTING_KEYS if k not in ("capacity_max", "overtime_runs")})
@@ -542,6 +579,7 @@ KEY_SCHEMA[("rollout", "unreachable_paths")] = 7   # p52-1 (ADR 0081 d1): the fi
 KEY_SCHEMA[("rollout", "overtime_runs")] = 8   # p39-14 (ADR 0070 d8): the first schema-8 key
 KEY_SCHEMA[("rollout", "metered_keys")] = 9   # p56-6 (ADR 0063's 2026-11-26 amendment): the first schema-9 key
 KEY_SCHEMA.update({("rollout", k): 10 for k in CEILING_KEYS})   # p46-10 (ADR 0079 d6): the first schema-10 keys
+KEY_SCHEMA[("rollout", "read_keys")] = 11   # p72-3 (ADR 0063's 2026-12-20 amendment): the first schema-11 key
 ORIGIN_TIMEOUT = 20  # seconds for land.sh --origin-slug (one local git call); the whole group dies on expiry
 
 # land.sh's origin_slug rule, so a key can only ever equal a slug land.sh prints.
@@ -612,7 +650,8 @@ class _Lines:
     strings and comments count for nothing and multi-line strings and arrays carry over to the next line.
     `one_line` maps a key path to its line only for a single-segment key under a two-segment table header
     (`[repo."o/r"]`) whose value closes on that same line (no bracket or multi-line string left open after the
-    scan): the one form `test_credentials` is read in (ADR 0063). `closes` maps a key path to its line for any key
+    scan): the one form `test_credentials` is read in (ADR 0063). `own_line` (p72-3) is the same under a one- or
+    two-segment header (`[defaults]` or `[repo."o/r"]`): the one form `read_keys` is read in. `closes` maps a key path to its line for any key
     whose value closes on the line it opens (under any table header, a dotted key's whole path included): the one-line
     rule `test_logins` is held to (p37-4). `lines` and `line_of` are unchanged by either.
 
@@ -627,6 +666,7 @@ class _Lines:
     def __init__(self, text):
         self.lines = {}
         self.one_line = {}
+        self.own_line = {}
         self.closes = {}
         self._table = ()
         self._string = None
@@ -663,6 +703,8 @@ class _Lines:
                     self.closes.setdefault(self._table + segs, n)
                 if len(self._table) == 2 and len(segs) == 1 and self._string is None and not self._brackets:
                     self.one_line[self._table + segs] = n
+                if len(self._table) in (1, 2) and len(segs) == 1 and self._string is None and not self._brackets:
+                    self.own_line[self._table + segs] = n
                 return
         self._scan(s)
 
@@ -868,9 +910,10 @@ def credential_problem(value):
     return None
 
 
-def metered_problem(value):
-    """Why a `metered_keys` value is no valid set of metered keys (the header's rules, the first failure wins), or None.
-    A refused value is described, never echoed."""
+def _keyed_problem(value, live_prod=None):
+    """Why a `{ file, keys = [{ name, service }] }` value is refused (metered_keys' and read_keys' shared rules, the
+    first failure wins), or None. With `live_prod` (the kind a key is never, in words), a name holding a LIVE or PROD
+    segment is refused too. A refused value is described, never echoed."""
     if not isinstance(value, dict):
         return "must be an inline table { file = \"…\", keys = [ … ] }, got %s" % _describe(value)
     for key in value:
@@ -912,8 +955,8 @@ def metered_problem(value):
         if not isinstance(name, str) or not CRED_NAME_RE.match(name):
             return ("%s: name must be an upper-snake env name (A-Z, 0-9 and _, with at least one _), got %s"
                     % (where, _describe(name) if not isinstance(name, str) else "a string of another form"))
-        if LIVE_PROD_SEGMENT_RE.search(name):
-            return "%s: name holds a LIVE or PROD segment (a live or production key is never a metered key)" % where
+        if live_prod and LIVE_PROD_SEGMENT_RE.search(name):
+            return "%s: name holds a LIVE or PROD segment (a live or production key is never %s)" % (where, live_prod)
         if name in names:
             return "%s: its name is listed twice" % where
         names.add(name)
@@ -923,6 +966,18 @@ def metered_problem(value):
                     "ending on a letter or digit, got %s"
                     % (where, _describe(service) if not isinstance(service, str) else "a string of another form"))
     return None
+
+
+def metered_problem(value):
+    """Why a `metered_keys` value is no valid set of metered keys (the header's rules, the first failure wins), or None.
+    A refused value is described, never echoed."""
+    return _keyed_problem(value, live_prod="a metered key")
+
+
+def read_keys_problem(value):
+    """Why a `read_keys` value is no valid set of read keys (the header's rules, p72-3: metered_keys' rules less its
+    LIVE or PROD name check, the first failure wins), or None. A refused value is described, never echoed."""
+    return _keyed_problem(value)
 
 
 def logins_problem(value):
@@ -1000,10 +1055,10 @@ def _validate(text, doc, path):
     def rollout_table(table, label, at):
         kept = {}
         for key, value in table.items():
-            if key not in SETTING_KEYS + REPO_ONLY + DEFAULTS_ONLY:
+            if key not in SETTING_KEYS + REPO_ONLY + DEFAULTS_ONLY + ANY_TABLE:
                 unknown("rollout", key, ".".join(json.dumps(a) if "/" in a else a for a in at + (key,)), at + (key,),
                         "%s: unknown key %s (a rollout table holds %s)" % (
-                            label, json.dumps(key), ", ".join(SETTING_KEYS + REPO_ONLY + DEFAULTS_ONLY)))
+                            label, json.dumps(key), ", ".join(SETTING_KEYS + REPO_ONLY + DEFAULTS_ONLY + ANY_TABLE)))
                 continue
             newer("rollout", key, at + (key,))
             if key in MACHINE_ONLY + DEFAULTS_ONLY and at[0] == "repo":
@@ -1016,6 +1071,18 @@ def _validate(text, doc, path):
                 if why:
                     refuse("%s test_logins %s" % (label, why), at + (key,))
                 kept[key] = list(value)
+                continue
+            if key == "read_keys":
+                # p72-3: one line in [defaults] or its repo table, as metered_keys is, for the same line-by-line writers.
+                if at + (key,) not in idx.own_line:
+                    refuse("%s read_keys must be one line in that table: read_keys = { file = \"…\", "
+                           "keys = [ { name = \"…\", service = \"…\" }, … ] } (inert-paths.py and tune.py edit "
+                           "this file line by line)" % label, at + (key,))
+                why = read_keys_problem(value)
+                if why:
+                    refuse("%s read_keys: %s" % (label, why), at + (key,))
+                kept[key] = {"file": value["file"],
+                             "keys": [{"name": entry["name"], "service": entry["service"]} for entry in value["keys"]]}
                 continue
             if key in CEILING_KEYS:
                 # p46-10: a drawn role's Fable ceiling, an integer percent (MINIMUM never sees it).
@@ -1085,6 +1152,14 @@ def _validate(text, doc, path):
             if both is not None:
                 refuse("%s metered_keys: %s is also in test_credentials (a key is in one class)" % (label, both),
                        at + ("metered_keys",))
+        if "read_keys" in kept:
+            # p72-3: a read key is in no other class of its own table.
+            for other in ("metered_keys", "test_credentials"):
+                taken = {k["name"] for k in (kept.get(other) or {}).get("keys", [])}
+                both = next((k["name"] for k in kept["read_keys"]["keys"] if k["name"] in taken), None)
+                if both is not None:
+                    refuse("%s read_keys: %s is also in %s (a key is in one class)" % (label, both, other),
+                           at + ("read_keys",))
         return kept
 
     out = {"defaults": {}, "guardrails": {}, "repo": {}, "schema": schema, "ignored": ignored,
@@ -1140,6 +1215,16 @@ def _validate(text, doc, path):
             refuse("duplicate repo %s (same as %s%s, ignoring case)" % (json.dumps(slug), json.dumps(first), where), at)
         seen[slug.lower()] = slug
         out["repo"][slug.lower()] = rollout_table(table, label, at)
+    if "read_keys" in out["defaults"]:
+        # p72-3: a [defaults] read key is in no repo's metered_keys or test_credentials either (a key is in one class).
+        mine = {k["name"] for k in out["defaults"]["read_keys"]["keys"]}
+        for slug in seen.values():
+            for other in ("metered_keys", "test_credentials"):
+                both = next((k["name"] for k in (out["repo"][slug.lower()].get(other) or {}).get("keys", [])
+                             if k["name"] in mine), None)
+                if both is not None:
+                    refuse("[defaults] read_keys: %s is also in [repo.%s] %s (a key is in one class)"
+                           % (both, json.dumps(slug), other), ("defaults", "read_keys"))
     return out
 
 
@@ -1270,6 +1355,12 @@ def resolve(repo=None, path=None):
                if metered is not None else {"value": None, "source": "built-in"})
     logins = ({"value": list(tables["defaults"]["test_logins"]), "source": "file:defaults"}
               if "test_logins" in tables["defaults"] else {"value": [], "source": "built-in"})
+    # p72-3: the repo's read_keys line replaces [defaults]' whole
+    read_src = ((overrides["read_keys"], "file:repo") if "read_keys" in overrides
+                else (tables["defaults"]["read_keys"], "file:defaults") if "read_keys" in tables["defaults"]
+                else (None, "built-in"))
+    read_keys = ({"value": {"file": read_src[0]["file"], "keys": [dict(k) for k in read_src[0]["keys"]]},
+                  "source": read_src[1]} if read_src[0] is not None else {"value": None, "source": "built-in"})
     weight = {}
     for key in WEIGHT_KEYS:
         part = key[len("weight_"):]
@@ -1282,7 +1373,7 @@ def resolve(repo=None, path=None):
                for key in CEILING_KEYS}
     return {"path": path, "file": read is not None, "repo": slug, "settings": settings, "guardrails": guardrails,
             "inert_paths": inert, "test_credentials": creds, "metered_keys": metered, "test_logins": logins,
-            "weight": weight,
+            "read_keys": read_keys, "weight": weight,
             "unreachable_paths": unreachable, "fable_ceiling": ceiling,
             "schema": {"file": tables["schema"], "engine": SCHEMA}, "ignored": list(tables["ignored"]),
             "retired": list(tables["retired"])}
@@ -1765,7 +1856,7 @@ def _placement(key, repo):
     named), a --repo that is no directory or has no GitHub origin: all before the file is read."""
     if key in UNDECLARABLE:
         raise _Stop("%s is never declared: %s" % (key, UNDECLARABLE[key]), 2)
-    known = SETTING_KEYS + REPO_ONLY + DEFAULTS_ONLY + GUARDRAIL_KEYS
+    known = SETTING_KEYS + REPO_ONLY + DEFAULTS_ONLY + ANY_TABLE + GUARDRAIL_KEYS
     if key not in known:
         miss = near_miss(key, known + ("schema",))
         raise _Stop("unknown key %s%s: declare writes %s" % (
@@ -1888,7 +1979,7 @@ def cmd_undo(a):
             target = ("repo", slug) if isinstance(slug, str) and SLUG_RE.match(slug) else None
         except ValueError:
             target = None
-    known = SETTING_KEYS + REPO_ONLY + DEFAULTS_ONLY + GUARDRAIL_KEYS
+    known = SETTING_KEYS + REPO_ONLY + DEFAULTS_ONLY + ANY_TABLE + GUARDRAIL_KEYS
     removal = e["verb"] == "remove"
     if (target is None or key not in known or key in UNDECLARABLE
             or not (isinstance(replaced, str) if removal else replaced is None or isinstance(replaced, str))

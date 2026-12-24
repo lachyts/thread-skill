@@ -94,8 +94,9 @@ parallel with no note). For each:
   set-aside a Leg log `set aside` line: leg, status (leg.py's), stage (gate for gate-pending, plan, review, wait for a
             named wait's `open`, else block), reasonClass null, setAsideAt `leg`, taskNote, and movedBy: the first
             record act on the task after it (answer-recorded, gate-signed, `gate-signed (standing)` for a standing one,
-            `gate-signed (upkeep)` for Upkeep's, `gate-signed (stops-pass)` and `answer-recorded (stops-pass)` for a
-            Stops pass's (p71-4), handed-back with its via, or race-decided) before the end of the minute
+            `gate-signed (upkeep)` for Upkeep's, `gate-signed (stops-pass)`, `answer-recorded (stops-pass)` and
+            `handed-back (stops-pass)` for a Stops pass's (p71-4, p72-1), handed-back with its via, or race-decided)
+            before the end of the minute
             of the Leg log's next claimed, took or done of it (a Leg-log stamp floors to its minute, so an act in that
             minute came first: serial-score.py's done + 60 s rule); else `unrecorded`, with mover {kind
             (claimed | took | done), at, leg} of that pick-up; null while nothing picked it up by until. A named wait
@@ -129,8 +130,8 @@ parallel with no note). For each:
   ask       each human act in the window, read straight from the record for every task, landed or not (score.py's
             handsOff lists the landed tasks' acts only, so an act on a task still waiting at until, or on one that
             lands after it, would be lost): answer-recorded (answer), gate-signed standing false, not by Upkeep
-            (signOff), handed-back via retry (retry) and race-decided (raceDecided), each with score.py's human_act()
-            detail; and each merge hold (mergeHold) and git-env hold (gitEnvHold, task null), at the hold-started that
+            (signOff), handed-back via retry (retry; a Stops pass's hand-back is no ask, p72-1: human_act reads it
+            none) and race-decided (raceDecided), each with score.py's human_act() detail; and each merge hold (mergeHold) and git-env hold (gitEnvHold, task null), at the hold-started that
             opens it (holds paired as score.py pairs them). Each carries askedAhead (the task note holds a `## Decisions
             (asked ahead` section or an `asked ahead at schedule` gate), needsYou (its `## Needs you`, at most 600
             characters) and grade: the Grade log's line in force for the task at the act (grades.py's Log.at:
@@ -140,8 +141,8 @@ parallel with no note). For each:
             bare `(approved <date>)` is that date) that gated_inputs.sweep() hits in the note's brief() (its body less
             the sections the run or the schedule wrote: the gate, plan, log, answer and feedback sections, leg.py's
             `## Security check`, `## Decisions` and `## Decided for you`), so a gate the sweep could have seen was asked
-            mid-run; a credential on a note holding a recorded test-credential, test-Login or metered-key Planner line
-            is none (recorded, by design: it reached Lachy only because the standing approval turned it down). [] on every
+            mid-run; a credential on a note holding a recorded test-credential, test-Login, metered-key or read-key
+            (p72-3) Planner line is none (recorded, by design: it reached Lachy only because the standing approval turned it down). [] on every
             other act, with no note (a signOff whose task note is not found or not read also gets a cannotShow line, so
             its [] is never read as a word-list miss), or with no such kind. It reads the note as it stands at span, never as
             it was swept: a note edited since reads its edits. A gate he declined ahead and signed mid-run reads as a
@@ -883,11 +884,12 @@ STANDING_GATE_RE = re.compile(r"\(approved \d{4}-\d\d-\d\d under the standing ap
 SIGNED_GATE_RE = re.compile(r"\(approved \d{4}-\d\d-\d\d\)\s*$")
 SIGNED_ON_RE = re.compile(r"\(approved (\d{4}-\d\d-\d\d)\)\s*$")
 # sweepMiss (p51-3): the gate kinds schedule § 3.6 and orient R3 (c) ask ahead, the recorded Planner lines that record a
-# credential instead (a declared test credential, test Login or metered key, signed or asked at the stop by design), and the
-# sections the run or the schedule wrote, which the brief the sweep reads leaves out (`## Security check` is leg.py's
-# SECURITY_SECTION: its secret-scan rules and findings, `stripe-access-token` or `secret`, hit the credential list)
+# credential instead (a declared test credential, test Login, metered key or read key, signed or asked at the stop by
+# design), and the sections the run or the schedule wrote, which the brief the sweep reads leaves out (`## Security
+# check` is leg.py's SECURITY_SECTION: its secret-scan rules and findings, `stripe-access-token` or `secret`, hit the
+# credential list)
 ASKED_AHEAD_KINDS = ("credential", "irreversible")
-RECORDED_CREDENTIAL_RE = re.compile(r"^- Planner: word each (?:test-(?:credential|Login)|metered-key) gate", re.M)
+RECORDED_CREDENTIAL_RE = re.compile(r"^- Planner: word each (?:test-(?:credential|Login)|metered-key|read-key) gate", re.M)
 BRIEF_DROP = ("## Decisions", "## Decided for you", "## Plan-blocked feedback", "## Review-blocked feedback",
               "## Blocker diagnosis", "## Security check")
 # A held trade (ADR 0037 d1): tune.py auto_check's two Lachy-decides reasons, and the decision task's lines for it
@@ -1077,7 +1079,7 @@ def sweep_miss(note, day):
     """The gate kinds Lachy signed mid-run on `day` that the sweep could have seen (p51-3): the kinds schedule § 3.6 asks
     ahead (credential, irreversible) of the note's `## Approved gates` lines whose bare `(approved <day>)` is
     approve-gates' sign-off that day, each kept when gated_inputs.sweep() hits that kind in the note's brief(). A
-    credential is no miss when the note holds a recorded test-credential, test-Login or metered-key Planner line:
+    credential is no miss when the note holds a recorded test-credential, test-Login, metered-key or read-key Planner line:
     recorded ahead, it is signed or asked at the stop by design. Sorted as ASKED_AHEAD_KINDS; [] when none."""
     kinds = set()
     for line in note.section_text(REC.APPROVED_GATES_SECTION).split("\n"):
@@ -2164,8 +2166,9 @@ class Span:
     def chain_moved_by(lines, moves, task, at, until):
         """(movedBy, mover) of a chain's set-aside at `at` (ms): the first act on the task in the record after it (its
         kind, a hand-back with its via; `gate-signed (standing)` for the standing approval's, `gate-signed (upkeep)`
-        for Chorus's Upkeep's, and `gate-signed (stops-pass)` and `answer-recorded (stops-pass)` for a Stops pass's
-        (p71-4: score.py's stops_answer names its answer), none of them his), when it comes before the end of the
+        for Chorus's Upkeep's, and `gate-signed (stops-pass)`, `answer-recorded (stops-pass)` and `handed-back
+        (stops-pass)` for a Stops pass's (p71-4: score.py's stops_answer names its answer; p72-1: stops_hand_back its
+        hand-back of a sign-in row), none of them his), when it comes before the end of the
         minute of the Leg log's next
         claim, take or done of the task (a Leg-log stamp floors to its minute and a record act is ms, so an act in that
         minute came first: legs.md signs a gate, then claims, serial-score.py's done + 60 s rule); `unrecorded` with
@@ -2187,6 +2190,8 @@ class Span:
                 return "gate-signed (stops-pass)", None
             if d["kind"] == "answer-recorded" and SCORE.stops_answer(d):
                 return "answer-recorded (stops-pass)", None
+            if d["kind"] == "handed-back" and SCORE.stops_hand_back(d):
+                return "handed-back (stops-pass)", None
             if d["kind"] == "handed-back":
                 return "handed-back (via %s)" % d.get("via"), None
             return d["kind"], None

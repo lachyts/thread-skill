@@ -138,7 +138,8 @@ function checkMasterRuns(md) {
   const need = (name, ok) => { if (!ok) bad.push(name) }
   const p = labelled(md, "Master's full suite")
   need('master-paragraph', p.includes(MR) && p.includes('never blocks a merge and is never routed on, whatever its exit') &&
-    p.includes('Merges go on while master is red, with no revert: a red-master fix holds nothing, it only starts first'))
+    p.includes('Merges go on while master is red, with no revert: a red-master fix holds nothing, it only starts first') &&
+    p.includes("the Primary refresh's real pass does, at most twice a run (green-tip.py's master run, p74-1)"))
   need('master-entry', p.includes("- once per loop entry, after the canary's `check-all` and the *Surface re-check*, before step 1.1's first `next`"))
   const race = (section(md, /^### 4\.5\. /) ?? '').split('\n').find((l) => l.includes('**RACE procedure**')) ?? ''
   need('master-merge', p.includes("- once after each `mark-done` that lands a merge: step 4's exit 0, a second exit 6, the RACE procedure's green re-verify, and the merge-result rule's hold route's 0") &&
@@ -153,7 +154,8 @@ function checkMasterRuns(md) {
     collapse(md).includes("**Read master's full suite once more (p54-7).** Run " + MR))
   need('master-timeout', p.includes(`${MR}, ${TO} at every site below`) && hb.includes(`${MR_HB}, ${TO} (`) &&
     collapse(md).includes("**Read master's full suite once more (p54-7).** Run " + MR + ` ${TO} (*Master's full suite*), never routed on.`))
-  need('master-donts', collapse(section(md, /^## Don'ts/) ?? '').includes("Never re-run, revert or file for master's full-suite runs by hand: `master-runs` makes the one re-run of the newest run and files the fix (§4.5 *Master's full suite*). merge-task's own `gh run rerun --failed` on a PR's required checks is unchanged."))
+  need('master-donts', collapse(section(md, /^## Don'ts/) ?? '').includes("Never re-run, revert or file for master's full-suite runs by hand: `master-runs` makes the one re-run of the newest run and files the fix (§4.5 *Master's full suite*). merge-task's own `gh run rerun --failed` on a PR's required checks is unchanged.") &&
+    collapse(section(md, /^## Don'ts/) ?? '').includes("Nor is the Primary refresh's re-run of a newest run whose jobs never got a runner (green-tip.py's master run, p74-1)"))
   return bad
 }
 
@@ -180,6 +182,9 @@ const masterControls = [
   ['master-timeout', (t) => t.replace(`<rollout-note> || true\` ${TO} (*Master's full suite*), never routed on.`, "<rollout-note> || true` (*Master's full suite*), never routed on.")],
   ['master-ceremony', (t) => t.replace("**Read master's full suite once more (p54-7).**", '**Read master once more.**')],
   ['master-donts', (t) => t.replace("- Never re-run, revert or file for master's full-suite runs by hand", '- Never re-run master by hand')],
+  // p74-1: the Primary refresh's infra re-run, named beside master-runs' own
+  ['master-paragraph', (t) => t.replace(/ A newest run whose only non-passing jobs never got a runner [^\n]*?until the next run confirms it\./, '')],
+  ['master-donts', (t) => t.replace(/ Nor is the Primary refresh's re-run of a newest run [^\n]*?`master-runs`' to read\./, '')],
 ]
 for (const [rule, mutate] of masterControls) {
   test(`control (p54-7): ${rule}`, () => {

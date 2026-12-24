@@ -90,6 +90,13 @@ Considered:
   `built-in`) when it launches the call.
 - AGENTS.md § Model tier is locked to Lachy's hand edits. The pointer text to the ladder is proposed
   to him, never written.
+  *(Superseded 2026-12-15 by `_shared` ADR 0034, his ruling of 2026-12-11 at the `/thread:orient Thread Skill`
+  reshuffle: an agent edits the section when the edit passes that record's decision 1 test, and names the change and
+  why where its turn ends (its decision 2). So an agent may now write the pointer text to the ladder when it passes
+  that test (a plain fact about the ladder); a new rule in it is still put to him as a question about the rule, never
+  edited in first. The hand-edit form above gave way in November to an agent editing the section on his word (on
+  2026-11-04 by `_shared` ADR 0013, *Bench writers are foreign authors*, and on 2026-11-12 by `_shared` ADR 0014 d5),
+  and that lock held until 2026-12-11.)*
 - Schedule offers a starting rung for a task it judges hard, in place of `model: fable` and
   `effort:` stamps; regenerating a rollout maps a `model: fable` stamp to the top rung and strips
   `effort:`.

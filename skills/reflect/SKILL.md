@@ -416,7 +416,8 @@ its landing merge, its branch, or a run of rounds in one checkout (rounds, code 
 changed docs alone); `waits`, each rollout's wait to start, from his ask (the earliest `captured:` of its
 queue's tasks, a carried or joined row's aside) and from its scheduling; `circling`, `W1` (a work item three or more Sessions touched with nothing merged
 while no rollout held it, each with its `heldBy`; a `scope: hands-on` sitting of his is left out), `needsYou` (such an item an
-unsigned gate holds, each with its gates: a needs-you row, never circling), `dispatch` (such an item never queued, its
+unsigned gate holds, each with its gates, or a hands-on step holds, its own or the row it waits on, each with its steps:
+a needs-you row, never circling), `dispatch` (such an item never queued, its
 note carrying no `rollout:` or `pr:`: never circling; the `attention` line carries it, and the Backlog orient's sweep
 marks its row for the orient to batch), `W2` (a rollout open 48 hours with nothing merged), `readings` (the
 reading Sessions it left out: a Session that runs the reading's own scripts is never a touch) and `estatePasses` (the
@@ -505,10 +506,10 @@ For each rollout, read its `friction` items, of ten kinds (`ask`, `set-aside`, `
   could have seen and nobody asked ahead: a miss of schedule § 3.6 or `${CLAUDE_PLUGIN_ROOT}/skills/orient/reshuffle.md`
   § R3 (Grill the unclear), item (c), counted in span.json's `gateMisses` and traced there, never to the word lists. A
   signOff on a credential or irreversible gate with `sweepMiss` empty is read in this order. A credential on a note
-  holding a recorded `- Planner: word each test-credential gate`, `- Planner: word each test-Login gate` or
-  `- Planner: word each metered-key gate` line was recorded ahead on purpose and reached Lachy mid-run only because the
+  holding a recorded `- Planner: word each test-credential gate`, `- Planner: word each test-Login gate`,
+  `- Planner: word each metered-key gate` or `- Planner: word each read-key gate` line was recorded ahead on purpose and reached Lachy mid-run only because the
   standing approval turned it down: trace it to that refusal (execute § 3.7, *Test credentials*, *A declared test
-  Login* or *Metered keys*), never to the word lists. A sign-off
+  Login*, *Metered keys* or *Read keys*), never to the word lists. A sign-off
   whose task note span could not read is named in `cannotShow` (its `sweepMiss` cannot be read): report it, never
   trace it. Only otherwise is it a gate its note never named: trace it to the sweep's word lists
   (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/gated_inputs.py`'s header, part 1). span reads each ask from the
@@ -555,7 +556,8 @@ For each rollout, read its `friction` items, of ten kinds (`ask`, `set-aside`, `
   *Gates, before any write*, else *Done or set aside*) or to `skills/execute/legs.md` § Preflight (an MCP namespace
   that did not answer), and by its `movedBy` to what moved it on: a record act (`gate-signed (upkeep)` is Chorus's
   Upkeep signing for him, and `gate-signed (stops-pass)` and `answer-recorded (stops-pass)` a Stops pass acting on a
-  ruling of his, Cleared for you's line, ADR 0090 § p71-4: no act of his), or `unrecorded` when a later Leg
+  ruling of his, Cleared for you's line, ADR 0090 § p71-4, and `handed-back (stops-pass)` its hand-back of a sign-in
+  row, § p72-1: no act of his), or `unrecorded` when a later Leg
   picked it up (`mover`) with none, read as a parallel unrecorded set-aside is (below). A `set-aside` whose `stage` is
   `wait` is a named wait (`leg.py set-aside --waits-on`, ADR 0090 d1): `wait-landed` is the design, what it waited on
   landed and the chain took it again, and no finding; `movedBy` null means it still waits, so trace whether anything
@@ -1280,9 +1282,9 @@ keeps the task open.
 - A work item needs `phase:`, `pr:` or `rollout:`: a task with none (chorus-the-companion-recovers-a-stalled-rollout)
   is never W1's.
 - A `scope: hands-on` item (his own sitting) is never W1's, nor a needs-you or dispatch row.
-- The hands-on, gate (needsYou) and never-queued (dispatch) tests read the note's `scope:`, its gate sections and its
-  `rollout:` and `pr:` as they stand now, never as they stood at until: a replay of an older reading sees gates signed
-  since then, so the 22 November reading's three Webflow items, whose notes now carry `## Approved gates`, read as W1
+- The hands-on, gate and step (needsYou) and never-queued (dispatch) tests read the note's `scope:`, its gate and step
+  sections and its `rollout:` and `pr:` as they stand now, never as they stood at until: a replay of an older reading
+  sees gates signed since then, so the 22 November reading's three Webflow items, whose notes now carry `## Approved gates`, read as W1
   again.
 - A work item a rollout holds at until is never W1's that week; it counts again once set aside, so an item circling
   inside one live run shows only through W2 and the Time-lost ledger.

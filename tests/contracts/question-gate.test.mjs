@@ -3,14 +3,14 @@
 // you), and ADR 0054 § Sites lists every ask unit in skills/ with its Owner and disposition. Seven rules:
 //   q1  asking.md: at most 90 lines, `## 1.` to `## 6.`, the four Owners with their actions, Decided for you, the five
 //       Framing points (a term said in full the first time, p60-6) and the Note's words, the recommendation's "hands
-//       work back" and "spends less for lower quality", the grill rule (first the one that could moot the rest), ADR
+//       work back" and "spends less for lower quality", the grill rule (rounds, ordered first by the one that could moot the rest), ADR
 //       0008, 0077 and 0042 (the rollout clone a *technical* call, never in the *yours* row), the steering exception, a
 //       gated input never a gate, its sources, and no runnable plugin-root command.
 //   q2  the cite: every prose unit of skills/**/*.md naming AskUserQuestion holds `_shared/asking.md`, unless it says
 //       "never call(s) the question tool" (exactly three units); a non-markdown file under skills/ or hooks/ naming
 //       AskUserQuestion names asking.md.
-//   q3  the grills: reshuffle R3 passes the pinned `args`, asks only his questions and collects the Decided for you
-//       list for R4 and R5.2; its two designed-out asks are gone; R4 is his (ADR 0036); orient § 6 says why a
+//   q3  the grills: reshuffle R3 passes the pinned `args`, asks only his questions, in rounds (never one at a time,
+//       p75-1), and collects the Decided for you list for R4 and R5.2; its two designed-out asks are gone; R4 is his (ADR 0036); orient § 6 says why a
 //       Hands-on pick hands work back; grill-fit 2(b) is Owner *yours*.
 //   q4  the record's readers: schedule § 1.5 writes `decided-for-you` after the final call and in the orient-all form,
 //       step 8 shows it, § 3.5 and orient-all § 6 never settle on it, § 4.5 copies it, orient-all's answer 16 and its
@@ -65,9 +65,11 @@ const OWNERS = ['yours', 'priorities', 'technical', 'gate']
 const RUNNABLE = /(?:\b(?:python3|bash|sh|node)\s+"?|=\s*"?)\$\{CLAUDE_PLUGIN_ROOT\}/
 // The grill skills' `args`, word for word (reshuffle R3): the only way the gate reaches a personal grill skill.
 const ARGS = 'Ask Lachy only the questions he owns: intent, how important, how robust, who it is for, how it feels, and ' +
-  'a credential or irreversible sign-off R3 (c) names (Owner yours). Ask each one at a time, in plain words, tied to ' +
-  'the goal, with what each option gains and costs and your pick against his priorities, and end it with: what would ' +
-  'make this wrong for you? Read the `## Priorities` card in <project note> first, when it has one: a call it answers ' +
+  'a credential or irreversible sign-off R3 (c) names (Owner yours). Ask them in rounds: every question that waits on ' +
+  'no answer goes out together, the one that could moot the rest first, and a round larger than one question-tool ask ' +
+  'holds goes whole on one Board on the Chorus Stage, or its asks go back to back off it. Put each in plain words, ' +
+  'tied to the goal, with what each option gains and costs and your pick against his priorities, recommended answer ' +
+  'first, and end it with: what would make this wrong for you? Read the `## Priorities` card in <project note> first, when it has one: a call it answers ' +
   'is priorities, and a detail it says he steers is his. Walk every technical branch yourself from the repo\'s code, ADRs and CONTEXT.md, and never ' +
   'ask it: show it in the grill as `Decided for you: <the fork> → <the call> (technical|priorities: <one reason>)`, ' +
   'which he can overturn there. An ADR you write ends with its Decided for him (overturnable) list. Finish with every ' +
@@ -129,8 +131,10 @@ function q1(F) {
   need('§ 3', C(sec(t, /^## 3\. /)), ['**Plain words**', '**The goal**', '**Gains and costs**', '**The pick**', '**The Note**',
     'What would make this wrong for you?', 'said in full the first time'])
   need('§ 4', C(sec(t, /^## 4\. /)), ['hands work back', 'spends less for lower quality', 'his priority does not apply'])
-  need('§ 5', C(sec(t, /^## 5\. /)), ['Ask only *yours*, one question at a time', 'Decided for you: <fork> → <call> (<owner>: <reason>)',
-    'his overturns applied', 'could moot the rest'])
+  need('§ 5', C(sec(t, /^## 5\. /)), ['Ask only *yours*, in rounds', 'goes out together',
+    'never a wait between questions', 'one Board (`show_board`) on the Chorus Stage', 'back to back off it',
+    'Decided for you: <fork> → <call> (<owner>: <reason>)', 'his overturns applied', 'could moot the rest'])
+  if (/one question at a time/.test(C(sec(t, /^## 5\. /)))) out.push('§ 5 still asks one question at a time')
   need('the sources', all, ['Chorus ADR 0110', 'ADR 0054', 'ADR 0054 § Sites', 'how-lachy-decides.md'])
   const runnable = [...fencedBlocks(t).flat(), ...[...t.matchAll(/`([^`\n]+)`/g)].map((m) => m[1])].filter((s) => RUNNABLE.test(s))
   if (runnable.length) out.push(`${ASKING} holds a runnable plugin-root command: ${runnable[0]}`)
@@ -165,10 +169,11 @@ function q3(F) {
   const r3 = C(sec(F[RESHUFFLE], /^## R3\. /).replace(/^> ?/gm, ''))
   const r4 = C(sec(F[RESHUFFLE], /^## R4\. /))
   const r5 = C(sec(F[RESHUFFLE], /^## R5\. /))
-  for (const p of [ARGS, "Lachy's questions only", "R4's footer", 'R5.2', '**Invoke it with these `args`**', 'asking.md` § 5']) {
+  for (const p of [ARGS, "Lachy's questions only", "R4's footer", 'R5.2', '**Invoke it with these `args`**', 'asking.md` § 5',
+    "`_shared/asking.md` § 5), in rounds"]) {
     if (!r3.includes(p)) out.push(`reshuffle R3 lacks ${p.length > 60 ? 'the pinned args' : p}`)
   }
-  for (const gone of ['start a `CONTEXT.md` for', 'still ambiguous → ask']) if (r3.includes(gone)) out.push(`reshuffle R3 still holds "${gone}"`)
+  for (const gone of ['start a `CONTEXT.md` for', 'still ambiguous → ask', 'one at a time']) if (r3.includes(gone)) out.push(`reshuffle R3 still holds "${gone}"`)
   for (const p of ['**Owner *yours***', 'ADR 0036', 'decided for you: <n>']) if (!r4.includes(p)) out.push(`reshuffle R4 lacks ${p}`)
   for (const p of ['record --task <slug> --owner <technical|priorities>', '--by orient']) if (!r5.includes(p)) out.push(`reshuffle R5.2 lacks ${p}`)
   const steer = C(slice(sec(F[ORIENT], /^### 6\. /), /^- \*\*Serial-shaped and session-lane work → steer\.\*\*/, /^ {2}- \*\*Autonomous\*\*/) ?? '')

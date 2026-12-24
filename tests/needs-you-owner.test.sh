@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # p71-3 (ADR 0090 § p71-3): needs-you says whose each stop is, and since when (skills/_shared/scripts/unfinished-rollout.py
 # `needs-you`: its owner rule, since, why and a Stops pass's mark; a serial stop's since reads leg.py's Leg log lines).
-#   W1  rule 1: an open Felt check, a serial preflight set-aside, a credential gate, an open changed-for-you row: his.
+#   W1  rule 1: an open Felt check on a carried fix, a serial preflight set-aside on a hand-run chain, a credential
+#       gate that is no read-only read, an open changed-for-you row: his.
 #   W2  rule 2: an unsigned spend gate, the Money path gate, a gate whose text says it cannot be undone: his.
 #   W3  rule 3: a standing his mark makes a stop his with its proposal; a mark keyed to another text, or a later entry
 #       with another word, does not; a mark older than the stop's since (serial and parallel) does not; a null since
 #       keeps it.
-#   W4  rule 4: a live-publish gate, a plain serial set-aside, a merge hold, a left-out row that needs a steer and a
-#       task taken out three times: the system's.
+#   W4  rule 4: a plain serial set-aside, a merge hold, a left-out row that needs a steer and a task taken out three
+#       times: the system's. p72-2: a live publish whose change is settled on no record of his is his (rule 2's
+#       refusal), and a left-out row naming the same publish stays the system's.
 #   W5  counts and shape: his + clearing == count == len(items); every owner his or system; the first eight keys of
 #       every item are p48-1's, in order.
 #   W6  since: a standing line while it stands, else the block stamp, else null; a left-out row's earliest date, a merge
@@ -15,6 +17,9 @@
 #   W7  why: each row's sentence exactly, every {waits}, {where} and {cause} clause and both {times} forms.
 #   W8  the bound: a reason holding a path, a flag and a sha reads the same why as a plain one, its text kept; a note
 #       with no heading is named by its slug in words, a long heading cut on a word.
+#   W9  p72-1's routes (ADR 0090 § p72-1): a routed stop is the system's and carries its `route`, an unrouted one his
+#       and carries none, per route (sign-in, read-only, felt); a his mark on a routed stop wins and leaves its why; a
+#       stale one does not; each of the five new sign-in whys reads its sentence once; the undeclared row's detail.
 # One temp vault, every stop on its own note, one needs-you read (and one more for W3's control); HOME, the lock dirs
 # and the Run record temp; --now pinned. Fast tier. bash 3.2-compatible (macOS).
 set -uo pipefail
@@ -150,7 +155,8 @@ note p-gate gate-pending ro-p 'Publish one'; gates p-gate 'irreversible: publish
 note p-gate2 gate-pending ro-p 'Publish two'; gates p-gate2 'irreversible: publish the post'
 note p-gate3 gate-pending ro-p 'Publish three'; gates p-gate3 'irreversible: publish the post'
 note p-m review ro-p 'Ship the page' 'pr: https://github.com/demo/repo/pull/9' 'integrating: 2026-12-08T00:00+00:00'
-note p-felt done ro-p 'Try the panel' 'merged: 2026-12-09T00:00+00:00'
+# a carried fix's Felt check (status review, merged, Live): his proof, never routed (p72-1), so it stays his
+note p-felt review ro-p 'Try the panel' 'merged: 2026-12-09T00:00+00:00' 'live: 2026-12-09T05:00+00:00'
 sec p-felt '## Felt check' '- 2026-12-09T10:00+00:00 open: try [[p-felt]] by hand once it is live'
 J() { printf '{"v": 1, "ts": "%s", "kind": "%s", "rollout": "ro-p", "task": "%s"%s}' "$1" "$2" "$3" "${4:+, $4}"; }
 rec ro-p "$(J 2026-12-02T00:00:00.000Z set-aside p-stale '"stage": "implement", "reasonClass": "needs-human"')" \
@@ -175,6 +181,9 @@ note lo-steer open - 'Publish the page'
 sec lo-steer '## Left out at schedule' "- 2026-11-18 lo-steer: needs mcp__x__*, which did not read signed in: sign in to x, then /thread:orient --steer
 - 2026-11-20 lo-steer: unsigned gate: $NG; /thread:schedule --tasks lo-steer asks you to approve it, and chains it once approved"
 sec lo-steer '## Approved gates' "- $NG (approved 2026-11-21, asked ahead at schedule)"
+# p72-2: a left-out row whose unsigned gate is s-publish's own live publish
+note lo-pub open - 'Publish the post again'
+sec lo-pub '## Left out at schedule' "- 2026-11-20 lo-pub: unsigned gate: irreversible: publish the post live on animately.co; /thread:schedule --tasks lo-pub asks you to approve it, and chains it once approved"
 for r in ro-x1 ro-x2 ro-x3; do
   { printf -- '---\ntags: [task, rollout]\nstatus: done\n---\n\n## Notes\n\n'
     printf -- '- 2026-11-0%sT09:00+00:00 take-out: [[t-out]] after 3 Overtime runs (review; it never cleared; no PR; feedback 0123456789ab)\n' "${r#ro-x}"
@@ -187,11 +196,12 @@ note t-out2 open - - 'taken_out: x' 'taken_out_next: you' "$XO"
 
 needs; ok "$rc" 0 "needs-you reads"
 
-echo "== W1 rule 1: his hands, his sign-in, his account, his pick"
+echo "== W1 rule 1: his hands, his sign-in, his account, his pick (none carries a route)"
 ok "$(own p-felt s-pre s-cred t-ms)" \
   "his|2026-12-09T10:00:00Z|None,his|2026-12-02T01:00:00Z|None,his|2026-12-03T01:00:00Z|None,his|2026-11-10T10:00:00Z|None" \
   "W1: an open Felt check, a preflight set-aside, a credential gate and a changed-for-you row are his, each since its stamp"
 ok "$(it s-pre set-aside kind)|$(it s-cred gate kind)" "sign-in|credential" "W1: … by kind sign-in and credential"
+ok "$(n "[i['task'] for i in d['items'] if 'route' in i]")" "[]" "W1: no stop here is routed, so none carries a route"
 
 echo "== W2 rule 2: a spend, or a gate a rollback cannot undo"
 ok "$(own s-spend s-money s-undo s-signin s-data)" \
@@ -210,9 +220,11 @@ ok "$(own p-stale p-fresh)" "system|2026-12-04T00:00:00Z|None,his|2026-12-04T00:
 ok "$(own s-none)" "his|None|list its gate" "W3: a stop with no since keeps its mark"
 
 echo "== W4 rule 4: the system's"
-ok "$(own s-publish s-plain p-m lo-steer t-out)" \
-  "system|None|None,system|2026-12-04T01:00:00Z|None,system|2026-12-08T00:00:00Z|None,system|2026-11-18|None,system|2026-11-03T09:00:00Z|None" \
-  "W4: a live-publish gate, a plain set-aside, a merge hold, a left-out row to steer and a take-out are the system's"
+ok "$(own s-plain p-m lo-steer t-out)" \
+  "system|2026-12-04T01:00:00Z|None,system|2026-12-08T00:00:00Z|None,system|2026-11-18|None,system|2026-11-03T09:00:00Z|None" \
+  "W4: a plain set-aside, a merge hold, a left-out row to steer and a take-out are the system's"
+ok "$(own s-publish lo-pub)|$(it s-publish gate detail)" "his|None|None,system|2026-11-20|None|unsettled: post live on animately.co (too few words to trace)" \
+  "W4 (p72-2): a live publish whose change is settled on no record of his is his, with the change and why in its detail; a left-out row naming the same publish stays the system's"
 ok "$(it lo-steer left-out act)|$(it t-out take-out source)" "/thread:orient --steer|take-out" "W4: … the left-out row is the steer one"
 
 echo "== W5 counts and shape"
@@ -259,7 +271,7 @@ s-other: Rewrite the copy stopped while being built.
 s-plain: S plain stopped while being built.
 s-plan: Plan the page stopped at its plan.
 s-pre: S pre waits for you to sign in to Webflow.
-s-publish: Publish the post waits for a sign-off its gate does not name as a payment, a sign-in change or stored user data.
+s-publish: Publish the post waits for your yes, since its gate publishes a change you have not settled.
 s-q: Choose a tone stopped while being built: it left a question.
 s-review: Review the page stopped at its review.
 s-signin: Turn on single sign-on waits for your yes, since its gate names sign-in, which a rollback cannot undo.
@@ -268,6 +280,7 @@ s-stale: Rewrite the copy stopped while being built.
 s-undo: Rotate the signing key waits for your yes, since its gate says the act cannot be undone.
 s-was: Was planned stopped while being built.
 s-word: Rewrite the copy stopped while being built.
+lo-pub: Publish the post again was left out of its chain and waits for a sign-off its gate does not name as a payment, a sign-in change or stored user data.
 lo-steer: Publish the page was left out of its chain and waits to be scheduled again.
 t-out: Split the importer was taken out of its rollout 3 times and waits for a ruling.
 t-out2: T out2 was taken out of its rollout more than once and waits for a ruling.
@@ -284,6 +297,61 @@ ok "$(n "[i['why'] for i in d['items'] if '/' in i['why'] or '--' in i['why'] or
 echo "== W3's control: the stale mark rewritten after the second line"
 mark s-stale 2026-12-04T06:00+00:00 his set-aside "$SA the copy needs a rewrite" 'same instant'
 needs; ok "$(own s-stale)" "his|2026-12-04T06:00:00Z|same instant" "W3: a mark stamped at the same instant as the stop's line stands"
+
+echo "== W9 p72-1's routes: a routed stop is the system's"
+# ro-u, a chain started unattended: its preflight sign-in rows in each state of the route, a read-only credential gate
+# and an open Felt check on a plain task
+SAU='Set aside by Leg 1 of [[ro-u]]:'; PRE="$SAU preflight: webflow did not answer"; PRE2="${PRE/Leg 1/Leg 2}: again"
+LOG="$(L 2026-12-10T00:00+00:00 1 'began: leg-1 session s1 in cc-demo from /f'
+for s in u-a u-und u-untaken u-over u-mark u-stale; do L 2026-12-10T01:00+00:00 1 "set aside [[$s]] (blocked): preflight"; done
+L 2026-12-12T00:00+00:00 2 'began: leg-2 session s2 in cc-demo from /f'
+L 2026-12-12T01:00+00:00 2 'set aside [[u-tried]] (blocked): preflight')"
+# shellcheck disable=SC2086
+LOG="$LOG" rollout ro-u serial u-a u-und u-hand u-untaken u-tried u-over u-mark u-stale u-ro u-felt
+sed -i.bak 's/^shape: serial$/shape: serial\nstart: unattended/' "$T/ro-u.md" && rm -f "$T/ro-u.md.bak"
+MCP='- **MCP:** required `mcp__webflow__*`'
+for s in u-a u-und u-untaken u-tried u-over u-mark u-stale; do note $s blocked ro-u -; done
+note u-hand in_progress ro-u - 'handed_back: 2026-12-11T00:00+00:00'
+for s in u-a u-und u-hand u-untaken u-over u-mark u-stale; do diag $s "$PRE" 2026-12-10T01:00+00:00; done
+diag u-tried "$PRE2" 2026-12-12T01:00+00:00
+for s in u-a u-hand u-untaken u-tried u-over u-mark u-stale; do sec $s '## Launch' "$MCP"; done
+sec u-und '## Needs you' 'Which site?'
+mark u-hand 2026-12-11T00:00+00:00 handed-back set-aside "$PRE"
+mark u-untaken 2026-12-11T00:00+00:00 handed-back set-aside "$PRE"
+mark u-untaken 2026-12-12T00:00+00:00 taken-back set-aside "$PRE"
+mark u-tried 2026-12-11T00:00+00:00 handed-back set-aside "$PRE"
+mark u-over 2026-12-11T00:00+00:00 handed-back set-aside "$PRE"; mark u-over 2026-12-12T00:00+00:00 overturned set-aside "$PRE"
+mark u-over 2026-12-12T00:00+00:00 his set-aside "$PRE" "You overturned the Stops pass's handed-back of 2026-12-11: sign in first"
+mark u-mark 2026-12-11T00:00+00:00 his set-aside "$PRE" 'sign in: only you can'
+mark u-stale 2026-12-09T00:00+00:00 his set-aside "$PRE" 'stale'
+note u-ro gate-pending ro-u 'Read the cohort'
+gates u-ro 'credential: read PostHog project 79817 with the key already on this Mac (POSTHOG_PERSONAL_API_KEY), read-only, aggregate counts only, for this task'
+note p-felt2 done - 'Try the money path' 'merged: 2026-12-09T00:00+00:00'
+sec p-felt2 '## Felt check' '- 2026-12-09T11:00+00:00 open: the PR checks of [[p-felt2]] read green'
+needs; ok "$rc" 0 "W9: needs-you reads"
+# rt <task>...: each task's first item as owner|route|proposal
+rt() { local t o=""; for t in "$@"; do o="$o$(n "next((f\"{i['owner']}|{i.get('route')}|{i['proposal']}\" for i in d['items'] if i['task'] == '$t'), 'absent')"),"; done; printf '%s' "${o%,}"; }
+ok "$(rt u-a u-hand u-ro p-felt2 u-stale)" \
+  "system|sign-in|None,system|sign-in|None,system|read-only|None,system|felt|None,system|sign-in|None" \
+  "W9: a state-A sign-in row, a handed-back unclaimed row, a read-only credential gate and an open Felt check on a plain task are the system's, each with its route; a his mark older than the stop's since does not stand"
+ok "$(rt u-und u-untaken u-tried u-over p-felt s-cred)" \
+  "his|None|None,his|None|None,his|None|None,his|None|You overturned the Stops pass's handed-back of 2026-12-11: sign in first,his|None|None,his|None|None" \
+  "W9: an undeclared, a taken-back, a re-tried and an overturned sign-in row, a carried fix's Felt check and a credential gate that is no read-only read are his, with no route"
+ok "$(rt u-mark)|$(it u-mark set-aside why)" "his|sign-in|sign in: only you can|U mark waits for you to sign in to Webflow." \
+  "W9: a his mark on a routed stop wins, with its proposal, and leaves its why as it was"
+ok "$(it u-hand set-aside act)|$(it u-hand set-aside since)|$(it u-hand set-aside kind)" \
+  "wait for a Leg|2026-12-11T00:00:00Z|sign-in" "W9: the handed-back row waits for a Leg, since its handed_back stamp"
+ok "$(n "'\n'.join(i['task'] + ': ' + i['why'] for i in d['items'] if i['task'] in ('u-hand', 'u-und', 'u-untaken', 'u-tried', 'u-over'))")" \
+  "u-hand: U hand was handed back after a sign-in stop and waits for a session signed in to Webflow to take it.
+u-over: U over waits for you to sign in to Webflow: you undid its hand-back.
+u-tried: U tried waits for you to sign in to Webflow: it was handed back and stopped on a sign-in again.
+u-und: U und waits for you to sign in to Webflow: its Launch section does not name Webflow, so no session can be matched to it.
+u-untaken: U untaken waits for you to sign in to Webflow: it was handed back and no session took it." \
+  "W9: each of the five new sign-in whys reads its sentence"
+ok "$(it u-und set-aside detail)" 'Its ## Launch declares no MCP line for webflow: add "- **MCP:** required `mcp__webflow__*`", then hand it back.
+Which site?' "W9: the undeclared row's detail names the Launch line to add, its question on the next line"
+ok "$(n 'd["his"] + d["clearing"] == d["count"] == len(d["items"]), {tuple(i)[8:] for i in d["items"] if "route" in i}')" \
+  "(True, {('owner', 'since', 'why', 'proposal', 'route')})" "W9: counts still add up, and a route is the last key of a routed item"
 
 echo
 if [ "$fail" -eq 0 ]; then echo "needs-you-owner: ALL PASS"; else echo "needs-you-owner: FAILED"; fi

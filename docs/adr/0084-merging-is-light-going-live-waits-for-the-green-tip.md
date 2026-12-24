@@ -149,6 +149,22 @@ The body below was settled against the third review round of PR #413 (15 finding
 names the task that built it.
 Phase 54 builds the rest.
 
+*(Amended 2026-12-21 by thread-skill-p74-1: a master run whose jobs never got a runner is run again. On 17 Dec 2026
+GitHub never gave two macOS shards of master's newest `full suite` run a runner, cancelled them and skipped the
+publisher; nothing ran it again, and the Green tip trailed origin for 36 hours. The Primary refresh's real pass now
+reads master's newest `full suite` run, and only it (Decided for you 4), whenever the primary's own reading is a Green
+tip behind origin's tip, and re-runs its failed jobs when the run's head is origin's tip and the only non-passing jobs
+of its latest attempt never got a runner: cancelled with no steps, in a run that did not conclude `cancelled`
+(`green-tip.py`'s master run; its docstring holds the rules). The bound: at most 2 re-runs a run, on the Primary
+refresh's own chain, so an attempt it did not ask for (master-runs' re-run, a hand's) is never re-run there; one ask per
+run and attempt, its ledger in `green-tip.json`; GitHub's refusal is final, except a rate limit or a lapsed login,
+asked again after an hour. Never re-run there: a failure, a time-out, a cut at the time limit, a startup failure or a
+cancel of a started job is a red or a stop, and the red stays master-runs' (a startup failure too). A red the infra
+re-run meets is final on that one read (`reconcile-rollout.py`'s f1) and `unconfirmed` after a green read, with no task
+until the next run confirms it, so the Green tip trails until the next push and the wait truthfully reads `no fix task
+filed yet`. The wait names its cause: `primary-refresh.py stuck`'s waits rows carry `cause` and `causeKind`, and its
+line appends the cause; the Stage reads them through a Chorus follow-up.)*
+
 ## Context
 
 Lachy ruled the merge wait the next cost to take on after Capacity (ADR 0083). The audit read 150 runs of the PR

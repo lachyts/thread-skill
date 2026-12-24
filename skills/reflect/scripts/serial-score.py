@@ -38,7 +38,8 @@ Merges: the done Queue rows (fix tasks included) whose latest `done` line is at 
 `done` line is flagged and not counted. throughput = round(merges / runningHours, 3), null with no running time.
 
 Hands-off rate (ADR 0037 d1's headline, read for a chain): a landed task has an act from Lachy when
-- a Run-record line that score.py's human_act names (an answer, a sign-off, a retry hand-back, a RACE decision) for
+- a Run-record line that score.py's human_act names (an answer, a sign-off, a retry hand-back, a RACE decision; a Stops
+  pass's hand-back is none, p72-1) for
   that task lies in since <= act < done + 60 s. The ms-against-minute rule is on purpose: `done` is a minute-floor
   stamp, so the whole done minute counts, which errs towards counting: the rate is a floor on hands-off; or
 - a `halt cleared:` line (leg.py status's haltCleared) cleared the halt of the Leg holding that task: a task some Leg

@@ -13,12 +13,17 @@
 #   H6  an unowned row in progress no longer widens a stuck chain to its whole claim; a person's still does.
 #   H7  must not break: an empty cell fails closed, an open Leg's (M) holds, a ready chain never yields for a released
 #       cell, and a hand-back brings the cell back.
-#   H8  the legacy reader: a chain on an engine snapshot from before p71-2 reads every chain by the old rule.
+#   H8  the legacy reader: a chain on an engine snapshot from before p71-2 reads every chain by the old rule; its stop
+#       his while its row's ## Launch does not declare the server, the system's in its routed twin (p72-1).
+#   H9  (p72-1) the Stops pass's hand-back and take-back leave the hold as it was: a never-begun row holds nothing and
+#       a begun row its cell, before the hand-back and after wait-on --not-taken.
 #   P1-P2 (p71-3, ADR 0090 § p71-3) the Waiting list says whose stop holds a passed-over row, and since when: a holder at
 #       work gives none; a serial holder gives the stops of the rows that hold the place its line names (and of the
 #       rows those wait on); with two holders the his stop decides. W2, W9 and H8 read it on their own fixtures.
 #   W1-W10  the writer, through leg.py: what each set-aside stamps, the carry rule, the gate at a first claim,
 #       --nothing-stands, a person's row, and claim's re-entry.
+#   W11 (p72-2) a gate met mid-work: set-aside --mid-work keeps the row's in-place places at its first claim; beside
+#       --nothing-stands, or on a block set-aside, it is usage.
 # Temp vaults (one per scenario), a temp git repo for repo: tokens, HOME, the lock dirs and the Run record temp; --now
 # and --session pinned. Fast tier. bash 3.2-compatible (macOS).
 set -uo pipefail
@@ -29,6 +34,7 @@ unset $(git rev-parse --local-env-vars)
 unset CLAUDE_CODE_SESSION_ID CODEX_THREAD_ID XDG_STATE_HOME THREAD_LEG_LOCK_TIMEOUT
 root=$(pwd -P)
 LEG="$root/skills/execute/scripts/leg.py"
+RR="$root/skills/execute/scripts/reconcile-rollout.py"
 UR="$root/skills/_shared/scripts/unfinished-rollout.py"
 
 TMP=$(mktemp -d) || { echo 'FAIL - mktemp'; exit 1; }
@@ -254,6 +260,38 @@ ok "$(held h8r)" "('h8h', 'him', '2026-12-01T01:00:00Z')" \
 chk h8r --surface "repo:$R//h8/tokens.md"; ok "$out|$rc" "refuse h8h|3" "H8: … and check --resume agrees"
 printf 'byCell\n' >> "$SNAP/skills/_shared/scripts/unfinished-rollout.py"
 waiting; ok "$(row h8r)" "None" "H8: a snapshot that carries the new reading reads it: freed"
+# H8's routed twin (p72-1): the same shape, the row's note declaring the server under ## Launch: the system's
+vscen h8t
+SNAPT="$TMP/snapt"; mkdir -p "$SNAPT/skills/_shared/scripts"
+printf '# an engine from before p71-2\n# --surface-wait\ndef leads_back(\n' > "$SNAPT/skills/_shared/scripts/unfinished-rollout.py"
+LOG="$B1"$'\n'"$(L 'set aside [[t1]] (blocked): preflight')"$'\n'"$STUCK" COPIES="[\"$R -> $TMP/chains/h8th\"]" \
+  mkc h8th "t1~blocked~ext:cms,repo:$R//h8t/tokens.md"
+printf '\n## Blocker diagnosis\n\nSet aside by Leg 1 of [[h8th]]: preflight: mcp__claude_ai_Webflow did not answer\n\n## Launch\n\n- **MCP:** required `mcp__claude_ai_Webflow__*`\n' >> "$T/t1.md"
+XFM="engine_snapshot: \"$SNAPT\"" COPIES="[\"$R -> $TMP/chains/h8tr\"]" LOG="$B2"$'\n'"$STUCK" mkc h8tr "u1~done~repo:$R//h8t/tokens.md"
+waiting; ok "$(held h8tr)" "('h8th', 'system', '2026-12-01T01:00:00Z')" \
+  "H8 (p72-1): its routed twin, the server declared under ## Launch: the system's (the Stops pass hands it back first)"
+
+# ════ H9: the Stops pass's hand-back and take-back leave the hold as it was (p72-1) ═══════════════════════════════════
+vscen h9
+RN() { out=$(python3 "$RR" "$@" --tasks-dir "$T" --now "${RNOW:-$NOW}" --gh-bin "$TMP/bin/gh" 2>"$TMP/err"); rc=$?; }
+key9() { python3 -c 'import hashlib, sys; print(hashlib.sha256(("set-aside\n" + sys.argv[1]).encode()).hexdigest()[:12])' "$1"; }
+PRE9() { printf 'Set aside by Leg 1 of [[%s]]: preflight: webflow did not answer' "$1"; }
+LOG="$B1"$'\n'"$(L 'set aside [[n1]] (blocked): preflight')"$'\n'"$STUCK" mkc h9n "n1~blocked~vault:Work/H9/N"
+LOG="$B1"$'\n'"$(L 'claimed [[g1]]')"$'\n'"$(L 'set aside [[g1]] (blocked): preflight')"$'\n'"$STUCK" mkc h9g "g1~blocked~vault:Work/H9/G"
+for x in "n1 h9n" "g1 h9g"; do set -- $x
+  printf '\n## Blocker diagnosis\n\n### Run 1 (2026-12-01T01:00+00:00)\n\n%s\n\n## Launch\n\n- **MCP:** required `mcp__webflow__*`\n' "$(PRE9 $2)" >> "$T/$1.md"
+done
+hold h9n; N9=$(q 'd["held"]'); hold h9g; G9=$(q 'd["held"]')
+ok "$N9|$G9" "[]|['vault:Work/H9/G']" "H9: before: the never-begun row holds nothing, the begun row its cell"
+T21=2026-12-15T21:00+00:00
+for x in "n1 h9n" "g1 h9g"; do set -- $x; K9=$(key9 "$(PRE9 $2)")
+  RN stops-record --begin --act handed-back --key "$K9" --home $1 --why 'a signed-in session may take it'; a=$rc
+  out=$(python3 "$RR" hand-back --tasks $1 --tasks-dir "$T" --now "$NOW" 2>"$TMP/err"); b=$?
+  RN stops-record --finish --key "$K9" --home $1; ok "$a|$b|$rc" "0|0|0" "H9: the pass hands [[$1]] back"
+  NOW=$T21 leg $2 wait-on --task $1 --not-taken --why 'no signed-in session took it'; ok "$rc|$(fmv $1 status)" "0|blocked" "H9: … and takes it back"
+done
+hold h9n; ok "$(q 'd["held"]')" "$N9" "H9: after: the never-begun row still holds nothing"
+hold h9g; ok "$(q 'd["held"]')" "$G9" "H9: after: the begun row still holds its cell"
 
 # ════ W1-W6: the writer, through leg.py ═══════════════════════════════════════════════════════════════════════════
 vscen w
@@ -328,6 +366,21 @@ mkc we "e1~open~vault:Work/C9b"; mkc wf "f1~open~vault:Work/C8b"
 waiting; ok "$(row wd)" "None" "W7: a never-started chain over the released ext: places is held by nothing"
 ok "$(held we)|$(held wf)" "('wc', 'him', '2026-12-15T00:00:00Z')|('wc', 'system', '2026-12-15T00:00:00Z')" \
   "W9 (p71-3): one holder, two readings: the row on C9b's place is held by its spend gate (his), the one on C8b's by a plain set-aside"
+
+# ════ W11 (p72-2): a gate met mid-work keeps the row's places ═════════════════════════════════════════════════════
+vscen w11
+mkc w11 "m1~open~ext:webflow" "m2~open~ext:webflow" "m3~open~ext:webflow"
+leg w11 begin --cwd "$F"; leg w11 claim --task m1
+leg w11 set-aside --task m1 --kind gate --gate "irreversible: publish animately.co live" --mid-work --reason gate
+ok "$rc|$(fmv m1 leg_standing)" "0|[\"ext:webflow\"]" "W11: a gate met mid-work (--mid-work) at the row's first claim keeps its place"
+leg w11 claim --task m2; B0=$(shasum "$T/m2.md")
+leg w11 set-aside --task m2 --kind gate --gate "irreversible: publish animately.co live" --mid-work --nothing-stands --reason gate
+ok "$rc|$(shasum "$T/m2.md")" "2|$B0" "W11: --mid-work beside --nothing-stands is usage, the note unchanged"
+leg w11 set-aside --task m2 --kind gate --gate "irreversible: publish animately.co live" --reason gate
+leg w11 set-aside --task m3 --reason r --mid-work; ok "$rc" 2 "W11: --mid-work on a block set-aside is usage"
+leg w11 close --outcome stuck --cwd "$F"; ok "$rc" 0 "W11: Leg 1 closes stuck"
+hold w11; ok "$(q '{x["slug"]: x["holds"] for x in d["rows"]}["m1"], {x["slug"]: x["holds"] for x in d["rows"]}["m2"]')" \
+  "(['ext:webflow'], [])" "W11: hold reads m1 holding ext:webflow, and m2, set aside at its first claim with no flag, holding nothing"
 
 # ════ P1-P2 (p71-3): the stop that holds a passed-over row ═════════════════════════════════════════════════════════
 vscen hw

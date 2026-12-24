@@ -60,11 +60,14 @@ no stamp; `started:` and `started_unattended:` are other keys.
   stamp-start`, schedule step 8's under the chain, on the note an approved queue's regenerate wrote. And
   `reconcile-rollout.py stamp-start --backlog`, the Backlog orient's decided start (`skills/orient/backlog.md` § B8),
   on each parallel note its forks wrote, its post-question round's included, never a held one. And
+  `reconcile-rollout.py stamp-start --stops`, schedule's **Under the Stops pass.** (ADR 0090 § p72-4), on the note a
+  Stops pass's schedule run wrote (a held note it never stamps). And
   schedule § 0's **Put back**, which only restores to a prior the exact line its Supersede prep removed,
   when the run stops before step 6 writes its note. On a serial note (P44-4, ADR 0076 d4: the stamp is its chain's
   place on the Waiting list), the writers run only on the Chorus Stage (Chorus's `list_sessions` answers):
   `reconcile-rollout.py stamp-start` on a never-begun chain, from schedule § Serial path S7 (a standalone run),
-  orient § 9, orient-all § 7's Leg item and the Backlog orient B8 (`stamp-start --backlog`); and, on a running chain,
+  orient § 9, orient-all § 7's Leg item and the Backlog orient B8 (`stamp-start --backlog`), or under the Stops pass
+  with `--stops` (its prompt line reading `Stage: on`); and, on a running chain,
   a Leg's `leg.py handed --listed` and repair's `leg.py restarted --listed`.
   Off the Stage nothing stamps a serial note: its Leg 1 is a paste-ready prompt. And, on a parallel note that has run,
   `reconcile-rollout.py stamp-start --hand-over`, a Lead hand-over's finish on the Stage (p55-5, execute § 4.5 step 5's
@@ -262,7 +265,8 @@ its latest line open, the fix waits `felt check open: his Felt check is the evid
 `felt check failed <stamp>: [[<fix>]] filed; a later passed check proves it (felt-check on his word, /thread:repair 3h)`,
 whatever else moved, and a `--seen` line (`--on-his-word` included) does not clear it; passed, every item not yet moved
 is moved, its why `felt check passed <stamp>`. A note with no `clears:` item is proven at Live, as above, whatever its
-Felt check says.
+Felt check says. A fix whose section holds no line (internal work, which opens none since p73-1) is judged by its items
+alone, as above.
 
 **The three landing outcomes**, one verdict for every landing caller (`_land_outcome`: mark-done, resume,
 reconcile's read-only approval (no code, so never watched), `prove --land`, and reconcile-project's apply, whose dry
@@ -326,14 +330,25 @@ reconcile-rollout.py would spend its budget.
 ## Felt check
 
 ADR 0081 d2 and d3 (p52-2): code no check in its rollout's verifier exercises (an **Unreachable surface**) takes a doubled
-master review and lands with a **Felt check** open, Lachy's own try at a sitting he chooses. CONTEXT.md's **Unreachable
-surface** and **Felt check** are the terms.
+master review and, on public work (a task one of whose projects' notes reads `public: true`, p73-1), lands with a **Felt
+check** open, Lachy's own try at a sitting he chooses. CONTEXT.md's **Unreachable surface** and **Felt check** are the
+terms.
 
 **`unreachable: true`** marks the task. `reconcile-rollout.py reconcile` stamps it from a task-mode row whose
 `unreachable` is `{marked: true, …}` (the engine's mark: the plan, its plan judge, the implementer, or the repo's
 `unreachable_paths`), after `arms:` or `rung:`; it is sticky and never removed, so a seeded revise, which never sees the
 plan its first call approved, is still doubled: `mark-started` prints `<slug>: unreachable true` on every fresh call, and
 the lead passes `task.unreachable: true`.
+
+**Public.** (p73-1, ADR 0081 d3 as amended) A Felt check is opened only for work the public meets and he does not use
+daily. `public: true` in the frontmatter of a project note under `Work/Projects/`, one the task's `projects:` names,
+marks that project's work public; a task is public work when any of its projects is so marked. `_project_public` reads
+it through the same project-note index as `Local:` (`_ProjectNotes`: the note's stem case-folded, `Archive/` included, a
+match outside it first). A project note that is unmarked, unreadable or absent, and a task with no `projects:`, read as
+not public: the task is still stamped and its master review still doubled, and it lands with no check. His ruling of 15
+Dec 2026 (ADR 0081 as amended): his own tools and internal projects he tries when he wants to, and files a task when
+something is wrong. The Animately area note is left unmarked: a task on the bare area is business admin, by the vault's
+area-only rule.
 
 **`fell_back: <stamp>`** (p46-3, ADR 0079 d7) records that a call of the task read an allowance refusal and ran Fable's
 dispatches on Opus. `reconcile-rollout.py reconcile` writes it from a task-mode row whose `allowance` is `{refused,
@@ -345,15 +360,29 @@ keeps it. `reconcile-rollout.py status` reads it, as an unlanded task's `fellBac
 decides (`_felt_state`):
 
 - `- <stamp> open: try [[<slug>]] by hand once it is live (an Unreachable surface: <what marked it>)`: written by
-  reconcile when a `review` row lands on a note that reads `unreachable: true`, only while the section holds no line, so
-  an Integration rejection, a revise and a re-approval keep one;
+  reconcile when a `review` row lands on a note that reads `unreachable: true` and one of its projects is marked public
+  (**Public.** above), only while the section holds no line, so an Integration rejection, a revise and a re-approval
+  keep one;
 - `- <stamp> passed: <his words> (Lachy)`: `felt-check --passed`; on a carried fix it also logs `- <stamp> felt check
   passed: <his words> (Lachy)` under `## Proof log`;
+- `- <stamp> passed: <what it saw> (agent)`: `felt-check --passed --by agent` (p73-2, ADR 0081 d3 as amended
+  2026-12-20), a check an agent made, recorded as the agent's and never in his name. It is refused on a carried fix,
+  nothing written: a carried fix's check is his proof. It has no undo: felt-check writes no Stops-ledger `checked`
+  line, so the Stops pass's undo below (`stops-record --overturn checked`) refuses it, as it refuses his own pass;
 - `- <stamp> failed: <his words> (Lachy) -> [[<fix>]]`: `felt-check --failed`, after it files the fix
   (`<project>-followup-felt-check`, then `-2`, `-3`…, priority high, `fixes: ["[[<slug>]]"]`, his words under `## Notes`):
   how an Escape is already counted. The fix is stamped `unreachable: true` at filing: it touches the same surface by
-  definition, so its master review is doubled and its approval writes its own open line, whatever its planner, its
-  implementer or the repo's `unreachable_paths` say. A failed check closed for good is re-checked through its fix.
+  definition, so its master review is doubled and its approval writes its own open line (its projects are copied, so a
+  public task's fix opens one, p73-1), whatever its planner, its implementer or the repo's `unreachable_paths` say. A
+  failed check closed for good is re-checked through its fix.
+- `- <stamp> failed: <what it saw> (agent) -> [[<fix>]]`: `felt-check --failed --by agent` (p73-2), on any due check a
+  `--failed` takes, a carried fix's included. It files the same fix, whose `## Notes` read `An agent tried [[<slug>]] on
+  the live site on <date> … What it saw:` over the quote and say the words are the agent's, never "His words".
+- `- <stamp> passed: <what it saw> (agent)` (p72-1, ADR 0090 § p72-1): the Stops pass's `stops-record --act checked
+  --saw '<what it saw>'`, only on an `open` check of a task that is not a carried fix, when a read-only `gh` or `git`
+  read settles it. It closes the row as his `passed` line does; it never writes `## Proof log` and files no fix (a
+  reading that fails is marked his instead). His undo, `stops-record --overturn checked`, appends
+  `- <stamp> open: <the latest open line's text, verbatim>`, so the reopened check keeps its key and is marked his.
 
 **Due.** A check is due once the work is on his machine: the task is landed (`_landed`), and a carried fix is Live
 (`live:` valued, which prove stamps from the Primary refresh's live file): `_felt_due`. `felt-check` refuses one not due
@@ -367,9 +396,13 @@ line open and the note due. `again`: a carried fix whose latest line failed, onc
 (landed, and Live if carried), was dropped, or is not found; it reads `try [[<slug>]] again: its fix [[F]] landed | was
 dropped | is not found (failed <stamp>)`. While F is open, in flight, on a hold status or carried and not Live there is no
 row, on purpose: the fix has not reached his machine, and a retry would test the same code. Nothing is pushed or
-notified, and a Felt check is no act on the Hands-off rate.
+notified, and a Felt check is no act on the Hands-off rate. An `open` row on a task that is not a carried fix reads
+`system` on `needs-you`, route `felt`, until the Stops pass checks it or marks it his (p72-1); a carried fix's row and
+an `again` row are his.
 
 **The way out** at any time is his word: `felt-check --task <slug> --passed|--failed "<his words>"` (`/thread:repair` 3h).
+A check an agent made on his ruling (Animately's live walk) goes through the same verb with `--by agent`, so its line
+reads `(agent)`.
 Dropping the carried fix is no route: its code is merged, a dropped note reads unlanded (`_landed`), so `_dep_status`
 holds every task that depends on it, and his check is the only evidence.
 
@@ -423,7 +456,10 @@ neither: a hold blocks starts, and an approved queue's verdict has outcomes a tr
   one written since; a done or dropped anchor waits; one neither paused (an Engine catch-up's `paused:` reads running, and
   so does a Lead hand-over's, p55-5)
   nor never started (`approved_unrun`) waits, since schedule regenerates no running rollout: it joins its queue,
-  `--regenerate` not applied (ADR 0078 d6). So a successor
+  `--regenerate` not applied (ADR 0078 d6); and a never-started anchor, not incomplete, that a lead holds (a Run
+  record `lead-entry` or a valued `started_unattended:`, never an approved queue: reconcile-rollout.py's
+  `lead_holds`, p74-4) waits too, since schedule joins it; an incomplete one fires, as schedule supersedes it. So a
+  successor
   is never touched by the prior's merge, whether the entry sits on the prior or on a carried task, and one written on a
   successor's own rollout note fires as any other. A `regenerate` written against a rollout that runs to its end lapses
   at its close, listed under `waiting`. `fire` runs the same reading.
@@ -614,29 +650,69 @@ A task note's (else its rollout note's) `## Stops pass` section holds the Stops 
 `- <stamp> <act> (<source> <key>): <reason>`
 
 `<stamp>` is `_stamp(now)` (local, to the minute); `<source>` the needs-you item's source (`gate`, `set-aside`,
-`left-out`, `take-out`, `hold`, `hand-over`, `hold-cycle`, or `broken-wait` for a queued row whose dependency never
-lands); `<key>` the sha12 of the source and the item's text joined by a newline (`_pass_mark_key`); `<reason>` one
+`left-out`, `take-out`, `hold`, `hand-over`, `hold-cycle`, `felt-check` (p72-1), or `broken-wait` for a queued row
+whose dependency never lands); `<key>` the sha12 of the source and the item's text joined by a newline (`_pass_mark_key`); `<reason>` one
 line, folded (a `his` entry's is its proposal: `<pick>. What: <...>. Goal: <...>. Options: <...>.`). The acts are
-`rerouted`, `waits`, `set-aside`, `signed`, `answered`, `parked`, `his`, `left` and `overturned`. The latest entry per
+`rerouted`, `waits`, `set-aside`, `signed`, `answered`, `parked`, `his`, `left` and `overturned`, and the routes'
+(p72-1): `handed-back` (a chain's sign-in set-aside handed back, its entry written by `--finish`), `taken-back` (that
+row set aside again by `leg.py wait-on --not-taken` when no session took it) and `checked` (a Felt check passed by the
+agent). One `handed-back` entry of source `set-aside` spends the task's sign-in route for good, whatever its key; its
+undo (`wait-on --not-taken --overturn`) writes the `overturned` and `his` pair below. The latest entry per
 (source, key) decides, and only a `his` entry marks the stop his (`_pass_marks`, its one reader; a `broken-wait`
 entry is never `his`, since no needs-you item carries that source): an undo writes an `overturned` entry and then,
 with the same stamp in the same save, a `his` entry for the stop it puts back, its proposal `You overturned the Stops
 pass's <act> of <date>: <his words>`.
 
 The section's one writer is the Stops pass's recording helper (`reconcile-rollout.py`'s `_stops_act`, through
-`stops-record`, `sign-ruling` and `leg.py wait-on`, and `_stops_finish`, which writes a two-process act's entry); no
+`stops-record`, `sign-ruling` and `leg.py wait-on`, its `--not-taken` form included, and `_stops_finish`, which writes
+a two-process act's entry); no
 agent writes it by hand. A task the pass parks reads `status: parked` then `parked-by: stops-pass <YYYY-MM-DD>`: a held
 park (ADR 0071 d2), which the Backlog orient freezes and only an orient with him reopens.
 
+## Settled publish
+
+A Webflow publish ships everything Webflow has staged, so its gate names each change, and the Stops pass or the task's
+own Leg signs it only when every change is settled on his record (p72-2; ADR 0090 § p72-2; `reconcile-rollout.py`'s
+`_settled_publish`, its one reader). The lines it reads and writes:
+
+- **The gate's changes.** The gate names the site in its live act (`irreversible: publish animately.co live with
+  <change>, <change> …`): a change the act itself publishes live (`the iOS app` in `publish animately.co and the iOS
+  app live`) with no animately.co or Webflow in it or after its `live` is never settled. Another chain's change
+  carries its Webflow item id, its task link beside it: `<change> ([[<its task>]], <label> item <id>)`. A link with no
+  id is never settled, since only the id ties the staged item to his record.
+- **His signature.** An `## Approved gates` line is his only in one of three forms, last on the line: `- <gate>
+  (approved <YYYY-MM-DD>)`, `- <gate> (approved <YYYY-MM-DD>, asked ahead at orient)` (or `schedule`), and `- <gate>
+  (approved <YYYY-MM-DD>, Lachy's "<his words>")`, which may carry `, relayed by …` before its `)`
+  (`HIS_SIGNATURE_RE`, read by `_his_signature`, which `_gate_precedent` reads too). Every other suffix is an agent's:
+  the standing approval's, Upkeep's, the Stops pass's `signed by the Stops pass on his ruling`, the lead's `signed by
+  the lead` and a Leg's below.
+- **A Leg's signature.** `- <gate> (approved <YYYY-MM-DD>, settled publish, signed by its Leg on his ruling)`
+  (`LEG_PUBLISH_ANNOT`), written only by `sign-ruling --publish` on the Leg's own `in_progress` row, with one `## Notes`
+  line and one `signed` entry under § Stops pass. `GATE_ANNOT_RE` reads it as an approval; it is never his.
+- **His Decisions.** A bullet under `## Decisions (asked ahead <YYYY-MM-DD>)`, `## Decisions (signed <YYYY-MM-DD>)` or
+  `## Decisions (<YYYY-MM-DD>[, …] grill)`, the heading's date its date; an answered bullet reads `<question> →
+  <answer>`, with one `→`. A bullet under a Decided-for-you heading or sub-heading, one holding "decided for you" or
+  "decided for Lachy", and a `Planner:` or `Month line:` bullet are never his.
+- **The staging line.** A task that stages a Webflow change names it under a `## Result…` heading, on a line that opens
+  with a `**…**` label and names the item's 24-hex id after its label (`<word> item <id>`, backticks allowed).
+- **The old value.** Before it stages, the task writes `**Old value** (<label> item <id>, <field>): <the value as it
+  was>` under `## Result`. The settling note's first `**Old …**` line is the publish's way back: its Cleared for you
+  line's `oldValue`.
+
 ## Readers
+
+- § Settled publish's readers: `skills/execute/scripts/reconcile-rollout.py` (`_settled_publish`, `_his_signature`
+  and `_gate_precedent`, through `sign-ruling` and its `--publish`), and `skills/_shared/scripts/unfinished-rollout.py`
+  (`needs-you`'s owner rule and `stops`, through `_pass_refusal`, loaded).
 
 - § Stops pass's readers: `skills/_shared/scripts/unfinished-rollout.py` (`needs-you`'s `apply_marks` through
   reconcile-rollout.py's `_pass_marks`, loaded; `stops`) and reconcile-rollout.py's recording verbs, which read the
   entries back for their post-conditions (`_stops_has_entry`); `skills/_shared/scripts/backlog-orient.py` reads
   `parked-by: stops-pass` as a held park.
 
-- § Felt check's readers: `skills/execute/scripts/reconcile-rollout.py` (`reconcile`'s stamp and open line,
-  `mark-started`'s line, `felt-check`, `_felt_state`, `_felt_due`, `_felt_checks`, and `prove`'s hold in `_prove_judge`)
+- § Felt check's readers: `skills/execute/scripts/reconcile-rollout.py` (`reconcile`'s stamp and open line, its
+  `public:` read in `_project_public`, `mark-started`'s line, `felt-check`, `_felt_state`, `_felt_due`, `_felt_checks`,
+  and `prove`'s hold in `_prove_judge`)
   and `skills/_shared/scripts/unfinished-rollout.py` `needs-you` (`_felt_checks`, loaded).
 
 - `skills/_shared/scripts/reconcile-project.py`: `PHASE_N`, `LANDED`, `ACTIVE`, `phase_key` and

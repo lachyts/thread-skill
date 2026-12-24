@@ -498,3 +498,30 @@ test('D11 a Fable ceiling\'s declaration: ONE line in [defaults], schema raised 
   assert.match(out, /^declared \[defaults\] fable_ceiling_builder = 60 in /)
   assert.deepEqual(resolves(home).fable_ceiling.builder, { value: 60, source: 'file:defaults' })
 })
+
+// p72-3: the after-landing declaration of the PostHog read key, its exact command shape (`--key read_keys`, no --repo,
+// his words of 18 Dec), against a temp config: ONE line in [defaults], schema raised to 11; --repo lands it in the repo's
+// table; undo takes it back; a value the reader refuses writes nothing.
+test('D12 a read key\'s declaration: ONE line in [defaults] (or the repo table with --repo), schema raised to 11, undone; a bad value refused', (t) => {
+  const home = tmpHome(t)
+  const clone = gitRepo(home, 'clone', 'https://github.com/o/r.git')
+  const was = 'schema = 10\n\n[defaults]\nparallel_ceiling = 4\n'
+  writeSettings(home, was)
+  const VALUE = '{"file": "~/.config/posthog/env", "keys": [{"name": "POSTHOG_PERSONAL_API_KEY", "service": "PostHog"}]}'
+  const HIS = ['--words', 'Yes, never ask for read-only reads', '--said', '2026-12-18', '--source', 'the stops Board']
+  verbRefused(home, ['declare', '--key', 'read_keys', '--value', '{"file": "~/x", "keys": [{"name": "posthog", "service": "PostHog"}]}', ...HIS],
+    /does not validate \(.*\[defaults\] read_keys: keys entry 1: name must be an upper-snake env name/, { was })
+  const out = wrote(home, ['declare', '--key', 'read_keys', '--value', VALUE, ...HIS])
+  const [e] = readLog(home)
+  assert.equal(body(home), `schema = 11\n\n[defaults]\nparallel_ceiling = 4\n${e.line}\n`)
+  assert.ok(e.line.startsWith('read_keys = { file = "~/.config/posthog/env", keys = [{ name = "POSTHOG_PERSONAL_API_KEY", service = "PostHog" }] }  # declared '), e.line)
+  assert.deepEqual([e.table, e.key, e.schema, e.said, e.source], ['defaults', 'read_keys', { from: 10, to: 11 }, '2026-12-18', 'the stops Board'])
+  assert.match(out, /^declared \[defaults\] read_keys = /)
+  assert.deepEqual(resolves(home).read_keys, { value: JSON.parse(VALUE), source: 'file:defaults' })
+  wrote(home, ['undo', '--id', e.id, ...HIS])
+  assert.equal(body(home), 'schema = 11\n\n[defaults]\nparallel_ceiling = 4\n', 'undone: the line goes, the raised schema stays')
+  wrote(home, ['declare', '--repo', clone, '--key', 'read_keys', '--value', VALUE, ...HIS])
+  const repoLine = readLog(home).at(-1)
+  assert.equal(repoLine.table, 'repo."o/r"')
+  assert.deepEqual([resolves(home, ['--repo', clone]).read_keys.source, resolves(home).read_keys.value], ['file:repo', null])
+})

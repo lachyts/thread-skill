@@ -256,13 +256,16 @@ and Drift and the slots for each swept project.
 - **Decisions waiting**: an open task tagged `decisions` (the weekly Reflection's decision task,
   ADR 0037 d5) is Lachy's, decided at Chorus's Thursday Reflection Routine through `/thread:reflect --decide`.
 - **His stops** (p71-5, ADR 0090 § p71-5), for a project target only: run
-  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards --project "<name>" [--project "<swept sub-project>"]… [--left-to-repair <rollout>]… [--left-to-round <task>]…`
+  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards --project "<name>" [--project "<swept sub-project>"]… [--left-to-repair <rollout>]… [--left-to-round <task>]… [--board-ruling '<line>']…`
   once, § 1's name first (its seen stamp opens the window), then one `--project` per swept sub-project. Each line of
   this session's prompt that opens `orient-all is starting /thread:repair [[<rollout>]] beside this session` adds one
   `--left-to-repair <rollout>`, and a line that opens `orient-all's own round asks the sign-offs of` adds one
   `--left-to-round <task>` per `[[<task>]]` it names: those stops are another session's this pass, and a sign-off the
-  round did not ask is still put here. It is read-only, the needs-you list's one reading; keep its JSON for § 3's
-  **Cleared for you** and § 3.7, and its `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) for
+  round did not ask is still put here. On a default run only, never Look only, Steer only or a dry run, each line of
+  this session's prompt that opens `The needs-you board took his ruling on` adds one
+  `--board-ruling '<that line, whole>'` (a `'` in it written `'\''`): his ruling there is his answer, landed at § 3.7
+  (`ruled[]`). It is read-only, the needs-you list's one reading; keep its JSON for § 3's **Cleared for you** and
+  § 3.7, and its `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) for
   § 6's **Freed by his Done**. A non-zero exit is one `stop-cards:` line in § 3, with no cards. An area or scoped
   target runs none, nor does `--backlog`.
 
@@ -422,6 +425,51 @@ Hand it back on a stop that left a question) takes one plain-text follow-up for 
 clearly name an option count as that option. A stopped or unanswered call (a Board he does not send, or *Later*) lands
 nothing and writes no stamp. A card he skips lands its `skip`.
 
+**His rulings from the needs-you board** (p72-7, ADR 0090 § p72-7). Each `ruled[]` row is a ruling he gave on Chorus's
+needs-you board, which § 2 passed from this session's prompt. A ruling is taken only when its option lands
+`reshuffle`, `steer` or `step-done`: a sign-off, a defer, a hand-back, a Felt check, a restore or dismiss and a repair
+are his acts on the card itself (ADR 0008). A `taken` row lands by its `land` in place of putting its card, through
+**Landing his answers** as if he had picked its `option` on its `card`: his `words` are that option's words, a `skip`
+row is his skip, and `step-done` reads the row's `card` Detail and `stop.dependants`. A taken `Signed in` rides § 6's
+steer, whose schedule S3.7 is its check. A `put` row's card is put as any other card, and the report names it: "you
+ruled <option> on the needs-you board; <why>, so it is put to you again". A `gone` or `unread` row lands nothing, and
+the report names it with its why. The `taken` rows land with the other answers, once the Board is sent or the last
+call answered; when no stop card is left to put, they land at once, and the seen stamp follows them. A stopped or
+unanswered call lands none of them and withholds the stamp. On Look only, Steer only and a dry run, § 2 passes no
+`--board-ruling`, so the report names each such prompt line as not landed, and its card is put at the next default
+orient.
+
+**A claimed act is checked** (p72-1, ADR 0090 § p72-1). An option that carries `claims: "sign-in"` says he signed in,
+which no writer here sees. Its `probe` lists what to check, `[{server, namespace, alias, folder}]`, `alias` and
+`folder` the chain row's Launch cell.
+
+- Land `steer` (a left-out row's `Signed in`; its entries' `alias` and `folder` are null): no check at the card. § 6's
+  steer runs schedule, whose S3.7 checks every pair before any note is written and puts its `hands_steps` list and
+  check-again question in this sitting when a server reads signed out. That is the check and the same-sitting miss.
+- Land `hand-back` (`Hand it back` on a sign-in set-aside's card, a serial chain's row): before the land, the session
+  runs schedule § Serial path S3.7's check, as S3.7 words it, for each `probe` entry. The pair is
+  `<namespace>@<alias>`, or `<namespace>@claude:<folder>` when `alias` is `claude` (an alias-less row). The pair and
+  fresh-shell line read the entry's `folder`, the launch folder both of S3.7's branches read: its own check applies
+  only when S3.7's four conditions hold, the second being that this session opened in `folder` (by realpath);
+  otherwise the fresh-shell line
+  `(cd <folder> && env -u CLAUDECODE -u CLAUDE_ACCOUNT_PINNED -u CLAUDE_CONFIG_DIR zsh -c 'claude mcp list')`, once
+  per distinct `folder`. The check reads one account, the one a fresh shell opens. The check never reads the Stage's
+  other Logins, on the Stage or off it.
+  - Every entry reads signed in: the land runs as printed; the report says `<Server>: seen signed in on <account>`.
+  - An entry reads signed out (a miss): a signed-out entry stops the land and nothing is written. He is told in that
+    reply, before the report: "You picked Hand it back for <task>, but <Server> still reads signed out on <account>,
+    the account a new session opens. Nothing was handed back. Sign in at /mcp in a session opened with <alias> from
+    <folder> (claude.ai's connector settings for a claude_ai server), then pick it again. If you signed in on another
+    Login, say 'hand it back anyway': I cannot read the Stage's other Logins from here." His words to hand it back
+    anyway run the land as printed, and the report says the sign-in was not seen.
+  - An entry's check cannot run (S3.7's cases: a `cx-*` alias, a server absent from the list, a failed command; also
+    an entry with no `folder`) and none reads signed out: the land runs, and the report says
+    `<Server>: sign-in not checked (<why>)`.
+- A miss leaves that card's stop as it stood, so it shows again at the next orient. The other cards land and the seen
+  stamp is written as now.
+- A `Hand it back` with no `claims` (a parallel rollout's set-aside, a set-aside that is no sign-in) lands as before,
+  unchecked.
+
 **Landing his answers**, in card order, once the Board is sent or the last call answered, by each picked option's
 `land`:
 
@@ -429,7 +477,8 @@ nothing and writes no stamp. A card he skips lands its `skip`.
   `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/engine-snapshot.py resolve --rollout <rollout note>`, then run
   from `<root>`: `python3 <root>/skills/execute/scripts/reconcile-rollout.py approve-gates --tasks <t> --rollout <rollout note>`,
   `… defer --tasks <t>[,<each stop.dependants[].slug>] --rollout <rollout note>` or `… hand-back --tasks <t>` (its exit 2
-  naming `/thread:repair` sends the card to `repair`). An `engine-snapshot:` refusal is re-run once from the root it
+  naming `/thread:repair` sends the card to `repair`; a `Hand it back` that carries `claims` lands only after **A claimed
+  act is checked** above). An `engine-snapshot:` refusal is re-run once from the root it
   names; a resolve exit 3 leaves that rollout's cards unlanded, reported with its stderr line.
 - `felt-passed` and `felt-failed`: from the plugin root,
   `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py felt-check --task <t> --passed|--failed '<his words>'`.
@@ -450,8 +499,8 @@ none, straight away; with cards, once his answers land. Run
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project "<name>" --at <the read's until>`,
 § 1's name and `stop-cards`' `until`, so the next default orient's **Cleared for you** opens there. Only a stopped or
 unanswered call withholds it (and a failed `stop-cards`, which has no `until`). The report names what landed, what
-held, what went to repair or the reshuffle, and each `leftOut[]` group in one line (left to the repair beside this
-session, or to orient-all's round).
+held, what went to repair or the reshuffle, each `ruled[]` row (landed, put again, gone or unread), and each `leftOut[]`
+group in one line (left to the repair beside this session, or to orient-all's round).
 
 ### 4. Reshuffle by default
 
@@ -604,9 +653,10 @@ and remove nothing.
   scoped target routes only the tasks its own reshuffle wrote. **At most one
   unfinished rollout per repo and project**, each project's in its own rollout clone (ADR 0064), and schedule
   § 0's unfinished-rollout check enforces it.
-  `--regenerate` is orient's supersede policy: the check allows a supersede only for a paused or
-  never-started rollout of this project (its unlanded tasks carry into the new one), and joins this
-  project's running one, and schedule § 0 finishes an interrupted supersede on its own.
+  `--regenerate` is orient's supersede policy: the check allows a supersede only for a paused rollout of
+  this project, or a never-started one no lead holds (its unlanded tasks carry into the new one), and joins
+  this project's running one, or one a lead holds (p74-4), and schedule § 0 finishes an interrupted supersede on
+  its own.
   - **Schedule joined a running rollout** (`join`, ADR 0078 d6) → schedule added the tasks to this project's
     running rollout in place (schedule step 7's **Join**): orient writes no rollout, hands nothing off (§ 9) and
     starts nothing for it; it reports the Joined line and its holds, and the `--regenerate not applied` line its
@@ -852,8 +902,9 @@ given). It resolves, asks, reads and writes nothing.
   the execution-fit test decides the shape, hard, and a bare run sweeps up every shape at once (§ 6).
 - **Never a second unfinished parallel rollout per repo and project, and never another rollout's
   lifecycle**: schedule
-  § 0 supersedes only what its unfinished-rollout check allows (this project's, paused or never
-  started); this project's running one is joined (§ 6); anything else waits (§ 6). Two would share one clone's
+  § 0 supersedes only what its unfinished-rollout check allows (this project's, paused, or never
+  started with no lead holding it); this project's running one, or one a lead holds, is joined (§ 6); anything
+  else waits (§ 6). Two would share one clone's
   worktrees, canary windows and default branch (ADR 0064), and another rollout's lifecycle is its own lead's. § 3.7's
   acts (a sign-off, a defer, a hand-back, a Felt check, a restore or dismiss, a repair on his words) are his answers
   landed through the needs-you writers, no lifecycle move: the rollout's own lead still runs it.

@@ -18,13 +18,14 @@ vault: out-of-vault backlinks are reported, not rewritten (R5.3). Never git/gh. 
 `rollout:` or `scope:`: orient § 6 hands parallel-shaped phases to schedule, and § 7 serial-shaped
 ones under Autonomous or Mixed; schedule owns them. After the gate, a declared check's own
 `--advance` moves its record (§ Declared check): the check writes it and owns how it lands, so
-orient still runs no git. R3 (c) reads the repo's test-credential class and its metered keys through
-`rollout-settings.py --repo`, which writes nothing (its one git call is a read-only `git remote get-url origin` inside the
+orient still runs no git. R3 (c) reads the repo's test-credential class, its metered keys and the read keys
+(p72-3) through `rollout-settings.py --repo`, which writes nothing (its one git call is a read-only `git remote get-url origin` inside the
 script). The sweep R3 (c) runs reads `[defaults] test_logins` from the same file through
 `rollout-settings.py`'s resolve(repo=None), in process, only when a `credential:` gate line naming a
 Login needs it: read-only, with no git. A ruled declaration (R3 (c)) is the one write outside the
 vault that is not the grill's docs: `rollout-settings.py declare` writes one line of
-`~/.config/thread/rollouts.toml` and one line of `rollouts.declarations.jsonl` beside it. Its git
+`~/.config/thread/rollouts.toml` and one line of `rollouts.declarations.jsonl` beside it (a `read_keys`
+line too, p72-3). Its git
 calls are read-only: with `--repo`, `git remote get-url origin`; and on every write its reader check
 (`inert-paths.py`'s `reader_check()`, through `engine-snapshot.py`'s `engine_root()`, `git_primary()`
 and `snapshot_problem()`) runs `git rev-parse` (`--local-env-vars`, `--show-toplevel`,
@@ -106,9 +107,10 @@ Give every item its **reach tier** (CONTEXT.md **Reach tiers**):
   proposes it for a **Drop**, since he picked it to build, and R5.2 writes it unless he drops its row at R4 or R2 finds
   a task already covering it, as a loose task when nothing else places it. It has no note until then. Nothing here
   reads the idea note.
-- **His stop rulings — open.** Each orient § 3.7 card that landed `reshuffle` makes its task an item carrying his
-  ruling (the option he picked, and his words), even a task taken out three times, whose freeze his ruling lifts
-  (p71-5, ADR 0090 § p71-5). R2 proposes nothing against it: his ruling is its disposition.
+- **His stop rulings — open.** Each orient § 3.7 card that landed `reshuffle`, and each `taken` ruling from the
+  needs-you board (§ 3.7's `ruled[]`) that did, makes its task an item carrying his ruling (the option he picked, and
+  his words), even a task taken out three times, whose freeze his ruling lifts (p71-5, ADR 0090 § p71-5). R2 proposes
+  nothing against it: his ruling is its disposition.
   - `Run it again`: R5.2 removes `taken_out_next`, its body unchanged.
   - `Rewrite it`: R2's *A task taken out twice*, rewritten from the take-outs' evidence.
   - `Park it`: R5.4 parks it.
@@ -245,8 +247,10 @@ applies unchanged.
 
 ## R3. Grill the unclear
 
-An interview of Lachy's questions only (Owner *yours*, `_shared/asking.md` § 5), one at a time, each in the Framing,
-recommendation first, inviting a Note. For (b), an item's goal and intent are his; its runnable prompt, verify line and
+An interview of Lachy's questions only (Owner *yours*, `_shared/asking.md` § 5), in rounds: every question that waits
+on no answer goes out together, the one that could moot the rest first, each in the Framing, recommendation first,
+inviting a Note; a round larger than one question-tool ask holds goes whole on one Board on the Chorus Stage, or its
+asks go back to back off it, and each round's answers decide what is askable next. For (b), an item's goal and intent are his; its runnable prompt, verify line and
 mechanics are written by the reshuffle and shown as Decided for you. An open fork stays his whatever its kind.
 Resolving:
 
@@ -289,7 +293,16 @@ Resolving:
   Planner line is dismissed and listed as `swept, dismissed: [[task]] <word> (the recorded
   metered-key Planner line)`. A task that already holds the metered-key Planner line is recorded,
   never asked. A non-zero exit, no metered keys, a hit naming live or production use, or a key or
-  service the metered keys do not declare keeps the ask. Any other credential, or an irreversible gate, still gets § 3.6's ask-ahead
+  service the metered keys do not declare keeps the ask. A credential hit whose context names only a
+  read (read, query, list, count or fetch) made with one key the read keys declare, with its
+  declared service, and no other act, is recorded, never grilled (p72-3, ADR 0063's 2026-12-20
+  amendment), read from the same call's `read_keys`: R5.2 writes the read-key Planner line, and the
+  standing approval signs its gate at the stop when the key is in its declared file, each signing a
+  Cleared for you line. A hit inside the recorded read-key Planner line is dismissed and listed as
+  `swept, dismissed: [[task]] <word> (the recorded read-key Planner line)`. A task that already
+  holds the read-key Planner line is recorded, never asked. A non-zero exit, no read keys, a hit
+  naming a second act, a spend, two keys, or a key or service the read keys do not declare keeps the
+  ask. Any other credential, or an irreversible gate, still gets § 3.6's ask-ahead
   question in the grill: a sign-off now or none. Asked or recorded here, it is not asked again at
   schedule. A ruled declaration is written, never handed back (ADR 0063's 2026-11-24 amendment):
   when his answer in the grill rules on the declaration itself, in words that name it ("the dummy
@@ -331,9 +344,11 @@ Note of his in the grill that corrects the card is written back into it at once,
 the one write the reshuffle makes before R4's gate, and it stands if he stops the grill or declines the gate.
 
 > Ask Lachy only the questions he owns: intent, how important, how robust, who it is for, how it feels, and a
-> credential or irreversible sign-off R3 (c) names (Owner yours). Ask each one at a time, in plain words, tied to the
-> goal, with what each option gains and costs and your pick against his priorities, and end it with: what would make
-> this wrong for you? Read the `## Priorities` card in <project note> first, when it has one: a call it answers is
+> credential or irreversible sign-off R3 (c) names (Owner yours). Ask them in rounds: every question that waits on no
+> answer goes out together, the one that could moot the rest first, and a round larger than one question-tool ask
+> holds goes whole on one Board on the Chorus Stage, or its asks go back to back off it. Put each in plain words, tied
+> to the goal, with what each option gains and costs and your pick against his priorities, recommended answer first,
+> and end it with: what would make this wrong for you? Read the `## Priorities` card in <project note> first, when it has one: a call it answers is
 > priorities, and a detail it says he steers is his. Walk every technical branch yourself from the repo's code, ADRs
 > and CONTEXT.md, and never ask it: show it in the grill as
 > `Decided for you: <the fork> → <the call> (technical|priorities: <one reason>)`, which he can overturn there. An
@@ -376,9 +391,9 @@ Ideas he picked to build (R1) add an **ideas footer**, one entry per `Build it n
 is marked `from idea <idea stem>`. A row he drops here is not written, gets no record and is offered again
 (`not written: offered again`).
 
-His stop rulings (R1) are rows like any other, each marked `ruled at your stop card: <his ruling>`. A gate he
-declines writes none of them, and the report says so: the stop stays his, and the next default orient puts its card
-again.
+His stop rulings (R1) are rows like any other, each marked `ruled at your stop card: <his ruling>`
+(`ruled at the needs-you board: <his ruling>` for a `taken` one). A gate he declines writes none of them, and the report
+says so: the stop stays his, and the next default orient puts its card again.
 
 **Under `--backlog`.** The table is never put to him: it goes into the record's Decided for you section
 (`skills/orient/backlog.md` § B4).
@@ -472,7 +487,9 @@ signal (a repo, named MCP servers, live branch state), `add-task.md` § Launch c
      `## Decisions (recorded <date>)` section; for a credential recorded as a declared test Login, the test-Login
      Planner line (schedule step 7's, p37-4) in the `## Decisions (recorded <date>)` section; for a credential
      recorded as a declared metered key, the metered-key Planner line (schedule step 7's, p56-6), and the spend
-     Planner line when the note holds none, in the `## Decisions (recorded <date>)` section; and a credential or
+     Planner line when the note holds none, in the `## Decisions (recorded <date>)` section; for a credential
+     recorded as a declared read key, the read-key Planner line (schedule step 7's, p72-3) in the
+     `## Decisions (recorded <date>)` section; and a credential or
      irreversible sign-off's `## Approved gates` bullet,
      `- <kind>: <his words> (approved <date>, asked ahead at orient)`.
 3. **Renames rewrite backlinks, in one pass.** First check every target basename is free, in one

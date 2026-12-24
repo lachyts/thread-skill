@@ -14,7 +14,8 @@ import each other in a cycle:
 What it reuses, loaded by path and never copied: run_record.py (RR: SLUG_RE, RESERVED, watch_id, ATTENTION_OWNERS, the
 schema of the `attention` line), score.py (SCORE: read_lines, read_review_rounds, to_ms, fmt), reconcile-project.py
 (RP: Rec, LANDED), escapes.py (ESC: GIT_TIMEOUT, MERGE_PR_RE), reconcile-rollout.py as escapes.py loaded it (RECON:
-Note, _norm_gate, _gated() for gated_inputs.py's unsigned_hold, GATE_PENDING_SECTION, APPROVED_GATES_SECTION) and
+Note, _norm_gate, _log_entries, _gated() for gated_inputs.py's unsigned_hold, hands_on_hold, step_dependant_row and
+DONE_SECTION, GATE_PENDING_SECTION, APPROVED_GATES_SECTION) and
 ledger.py (LEDGER: CLOSED, its closed rollout statuses; never its rows).
 reflect.py passes the rest as callbacks, so each rule stays stated once: the Run record read whole (Span.whole), the vault's
 find and index (Vault: Work/Tasks, then anywhere under it, Archive included), a quiet origin (land.sh --origin-slug,
@@ -164,7 +165,13 @@ text, so a renumbered ADR changes no id):
   2. An unsigned gate holds it (unsigned_gates(): gated_inputs.py's unsigned_hold over its `## Gated inputs (awaiting
      sign-off)`, `## Approved gates` and `## Left out at schedule`, through reconcile-rollout.py's Note and _norm_gate,
      the test needs-you and serial-chains.py plan apply): one needsYou row, kind the first gate's hold kind, gates every
-     gate that holds it, never W1's.
+     gate that holds it, never W1's. Else a hands-on step holds it (hands_on_steps(), p72-8): gated_inputs.py's
+     hands_on_hold over its `## Left out at schedule` and `## Hands-on steps done` non-empty, or its latest left-out
+     entry the step dependant's (`do [[<row>]]'s hands-on step`, step_dependant_row) and that row's hands_on_hold
+     non-empty (a row whose note is gone reads not held): one needsYou row, kind `hands-on`, steps the steps that hold
+     it, row the row it waits on (null for its own step), never W1's. Each hold, gate or step, is read from the notes
+     as they stand now, an attribute, never as they stood at until (needs-you's own states 2, 3a and 3b, so his Done
+     frees a row and its dependants on the next reading).
   3. Never queued: no line of any rollout's record (a record outside RR.RESERVED) names it at or before until, and its
      note carries no `rollout:` and no `pr:` (a `pr:` alone is a hand session's build whose PR is open: started, so
      W1's): a dispatch row, never W1's. The `attention` line carries it as circling.dispatch, and backlog-orient.py's
@@ -178,8 +185,8 @@ text, so a renumbered ADR changes no id):
   began at or before until, is open at until by rollout_end(), has run OPEN_HOURS or more, and has no `merged` line at
   or before until (a serial chain: no Leg-log `done` either).
 - Each item carries slug, note, sessions (its touching Sessions, readings and estate passes left out), sessionIds, questions (asked in
-  those Sessions in [since, until]), on W1 heldBy, on needsYou kind and gates, and on W2 hours and started. needsYou is
-  span's alone, as readings and estatePasses are: the line carries W1, W2 and dispatch, and the Watches W1 and W2 only.
+  those Sessions in [since, until]), on W1 heldBy, on needsYou kind and gates (a hands-on row: steps and row), and on W2
+  hours and started. needsYou is span's alone, as readings and estatePasses are: the line carries W1, W2 and dispatch, and the Watches W1 and W2 only.
 circling_items(block) is the one source of the line's lists and the Watch lines: an item whose slug fails SLUG_RE or is
 RESERVED is dropped there, with its rule, so run_record never refuses the write. fresh_items(lines, rule, items) walks
 the rule's `watch` and `watch-raised` lines by the Watch rule's cycles and returns the items no closed cycle named: a
@@ -1263,6 +1270,34 @@ def unsigned_gates(path):
                                         note.section_text(LEFT_OUT_SECTION), RECON._norm_gate)
 
 
+def _steps_of(path):
+    """(the hands-on steps that still hold a task's row, its latest `## Left out at schedule` entry): gated_inputs.py's
+    hands_on_hold over its own note as it stands, [] and None when the note does not read."""
+    try:
+        note = RECON.Note(path)
+    except (OSError, UnicodeDecodeError, ValueError):
+        return [], None
+    gi = RECON._gated()
+    left = note.section_text(LEFT_OUT_SECTION)
+    entries = RECON._log_entries(left)
+    steps = gi.hands_on_hold(left, note.section_text(gi.DONE_SECTION))
+    return [r["step"] for r in steps], (entries[-1] if entries else None)
+
+
+def hands_on_steps(path, notes):
+    """({steps, row}) when a hands-on step holds a task (the module docstring's Circling rule, state 2, p72-8), else
+    None: its own hands_on_hold, row None; else, when its latest left-out entry is the step dependant's (`do [[<row>]]'s
+    hands-on step`, gated_inputs.py's step_dependant_row), that row's hands_on_hold, row its slug (a row whose note is
+    gone reads not held)."""
+    steps, latest = _steps_of(path)
+    if steps:
+        return {"steps": steps, "row": None}
+    row = RECON._gated().step_dependant_row(latest) if latest else None
+    rp = notes.note(row) if row else None
+    steps = _steps_of(rp)[0] if rp is not None else []
+    return {"steps": steps, "row": row} if steps else None
+
+
 def circling(tx, items, whole, cands, notes, since, until, mdate, close_line, out):
     readings = reading_sessions(tx)
     left_out = readings | tx.estates
@@ -1330,8 +1365,11 @@ def circling(tx, items, whole, cands, notes, since, until, mdate, close_line, ou
         entry = {"slug": slug, "note": notes.rel(p), "sessions": len(ss), "sessionIds": [s[:8] for s in ss][:16],
                  "questions": sum(asked_by.get(s, 0) for s in ss)}
         hold = unsigned_gates(p)
+        step = None if hold else hands_on_steps(p, notes)
         if hold:
             needs.append(dict(entry, kind=hold[0]["kind"], gates=[r["gate"] for r in hold]))
+        elif step:
+            needs.append(dict(entry, kind=HANDS_ON, steps=step["steps"], row=step["row"]))
         elif task not in queued and not rec.scalar("rollout") and not rec.scalar("pr"):
             dispatch.append(entry)
         else:

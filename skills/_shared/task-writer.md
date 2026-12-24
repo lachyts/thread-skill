@@ -14,30 +14,38 @@ harness — must be able to resume the work from the task file alone.
 ## 1. Resolve the project
 
 The task is never orphaned and never lands in `_Inbox/`, since a task with no
-project reaches no project's orient or schedule. Resolve `projects:` in this order:
+project reaches no project's orient or schedule. Resolve `projects:` by
+task-home's rule: the **Linking to a project** bullet of
+`~/.agents/knowledge/task-home.md`, the one ordered rule for where a task
+links. Read it there and follow it; where a line here words it differently,
+task-home's holds. § 1.1–1.5 below name its items (1)–(5), in its order:
 
-1. **CWD inside a code repo** → grep `repos:` frontmatter across
-   `~/repos/obsidian/Work/Projects/**` for an entry matching the current
-   path (expand `~` to `$HOME` before comparing). Exactly one match → use
-   that project note. **More than one match** (a sibling project sharing the
-   repo, or a monorepo with sub-project notes) → fall through to § 1.2–1.4
-   among the matches: the one the active THREAD.md names, else the one the
-   conversation is scoped to, else `AskUserQuestion` offering those matches
-   (Owner *yours*, by `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`: asked only when the matches
-   differ in what he would want, else decided and the pick named). No match → § 1.2.
-2. **Active THREAD.md** names/implies a project → use it.
-3. **Conversation clearly scoped** to a known project → use it.
-4. **Still ambiguous** → ask via `AskUserQuestion` (offer the 2–3 most likely
-   project notes; Owner *yours*, by `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`: asked only
-   when they differ in what he would want, else decided and the pick named).
-5. **Genuinely project-less** → umbrella: `[[Vault]]` for vault/system work,
-   `[[Personal admin]]` for life admin.
+1. **Repo match**: a `repos:` entry that is the current path or a folder
+   above it (`~` expanded to `$HOME`), read from task-home's two globs with
+   `Work/Projects/Archive/` skipped. When several match, the longest entry
+   wins, so a cwd inside an umbrella's experiment folder resolves to the
+   experiment, not the umbrella.
+2. **Active THREAD.md**: on no match, or a tie (two notes naming the same
+   entry), the project the active THREAD.md names.
+3. **Conversation scope**: else the project the conversation is clearly
+   scoped to.
+4. **Two or three likely notes**: else the likeliest, its pick named (its
+   one question below).
+5. **Umbrella, then area**: with no likely note, the umbrella that fits
+   (`[[Obsidian Vault]]` for vault and agent-system work, `[[Personal admin]]`
+   for life admin, the rest as task-home lists them), and only when none
+   fits, the area note.
 
-A follow-up filed under § 4c never stops on item 1's or item 4's question:
-§ 4c decides those cases and names the pick.
+What is task-writer's own:
 
-Set `projects: ["[[<Project>]]", "[[<Area>]]"]` — project first, area for
-roll-up — matching the global task-home convention.
+- **Item 4's question.** Owner *yours*, by
+  `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md`: `AskUserQuestion`
+  offering the likely notes, put only when they differ in what he would
+  want; else decided and the pick named.
+- **A follow-up never asks.** A follow-up filed under § 4c never stops on
+  item 4's question: § 4c decides it and names the pick.
+- **The shape.** `projects: ["[[<Project>]]", "[[<Area>]]"]`, project first,
+  area for roll-up (§ 4), as task-home sets it.
 
 ## 2. Dedup — a re-capture is an update, not a new file
 
@@ -341,9 +349,9 @@ agent finds mid-work.
   means no file: the filer's report names it `already tracked: [[<task>]]`.
   Under a Leg, `leg.py file-followup` is called only for a candidate that
   passed this read.
-- **The project, decided.** Resolve it by § 1. Where § 1 would stop on its
-  question (item 1's several matches with no THREAD.md or conversation scope
-  to pick one, or item 4), decide instead, in this order: the session's own
+- **The project, decided.** Resolve it by § 1. Where § 1 would stop on item
+  4's question (two or three likely notes, such as a `repos:` tie, with no
+  THREAD.md or conversation scope to pick one), decide instead, in this order: the session's own
   project (the worked task's, or the active thread's) when it is a
   candidate; else the candidate closest to the follow-up's subject (its
   title, scope line or `repos:`); else the first candidate by note path. The
@@ -552,8 +560,8 @@ One compact confirmation, always echoing the concrete outcome:
 - defer: `→ [[<slug>]] scheduled **Mon 20 Jul** — on that day page's To do list. <Project>.`
 - stash: `→ [[<slug>]] stashed (no date) — resurfaces in /weekly's Stashed threads. <Project>.`
 - then, for both: `Next action: <the § 4b line> — next task on <Project>, …` naming each
-  project note § 4b's `set-down` wrote, then every `skip` row with its reason, except an
-  `area note` and § 1.5's `[[Vault]]` umbrella (`no note` by design) — or
+  project note § 4b's `set-down` wrote (§ 1.5's umbrellas among them: each is a
+  project note), then every `skip` row with its reason, except an `area note` — or
   `Next action not written: <stderr>` when the script refused.
 - and one `capture left open (unmarked): [[<slug>]]` line for each unmarked
   match § 2 left untouched.

@@ -12,6 +12,9 @@ from then on for a declaration he has not ruled on.)*
 *(Amended 2026-11-26 by p56-6, the second Amendment at the end: a repo's declared metered keys (`metered_keys`, schema
 9), keys whose only risk is metered spend, sign a credential gate with the spend gate the standing approval signed on
 the same task that names each key's service.)*
+*(Amended 2026-12-20 by p72-3, the third Amendment at the end: a read-only read with a declared key is never a gate.
+A declared read key (`read_keys`, schema 11, in `[defaults]` or a repo's table) signs a credential gate that names
+one act, a read-only read made with that key, with no limit, each signing a Cleared for you line.)*
 
 ## Context
 
@@ -279,3 +282,57 @@ i. **No limit of its own.** Turning the standing approval off stops a metered ke
    after the spend was signed.
 j. **The serial path stays off** (residual a), a decision of its own.
 k. **The grade-named credential** (residual b's second shape) is its own task: a grade names a kind, never a key.
+
+## Amendment (2026-12-20, p72-3: a read-only read with a declared key is never a gate)
+
+On the stops Board of 18 Dec 2026 a credential gate stood again: `credential: read PostHog project 79817 with the key
+already on this Mac (POSTHOG_PERSONAL_API_KEY), read-only, aggregate counts only, for this task`, written on 16 Dec. It
+was a read with a key already on the Mac, and none of the three classes could sign it: it is no test-mode key, no
+Login, and no metered key with a spend gate beside it. p72-1 gave the Stops pass a `read-only` route that signs such a
+gate on his ruling, but only after the task had stopped and the pass had met it. His ruling on that Board:
+**"Yes, never ask for read-only reads"**.
+
+**The rule.** A fourth standing approval beside the test credential, the test Login and the metered key: the **read
+key**, a key the operator declares for reading. It is one line, `read_keys = { file = "<path>", keys = [{ name =
+"<NAME>", service = "<Service>" }, …] }`, in `[defaults]` or a `[repo."owner/name"]` table (schema 11), a repo's line
+replacing `[defaults]` whole. `approve-gates --standing` signs a credential gate that p72-1's read-only fence passes
+without its Mac clause (`gated_inputs.read_only_why`, the fence's one copy since this amendment: it opens with
+`read`, says read-only, names one act, no write word, no `new key`, no spend and at most one env name), that holds no
+irreversible word or other kind of credential (part 7's deny list less `live` and `prod`), that names exactly one env
+name, a declared read key, and that key's declared service and no other listed one, the key present in the declared
+file. It reads no limit: with nothing to price, it signs whatever `spend_approval_usd` is, and each signing is a
+Cleared for you line, a `began` before the note's save and a `signed` line with route `read-key` and his ruling after
+it. Its annotation is `(approved <date> under the standing approval: read key <NAME> present in <file>, read-only,
+from <source>)`. Schedule § 3.6 and orient's reshuffle R3 (c) record such a credential ahead with a read-key Planner
+line. "… and write the cohort" names a second act and keeps the ask.
+
+**What stands.** Decisions 1 to 7 hold for the other classes. A key is in one class: a name in `read_keys` and in
+`metered_keys` or `test_credentials` refuses the file. p72-1's `read-only` route stands for a read with an undeclared
+key, on his ruling recorded in `how-lachy-decides.md`.
+
+**Named residuals.**
+
+a. *A words-only reading.* The reading reads the gate's words: a gate that says read-only and then writes is caught by
+   the plan gate and review, never by this reading.
+b. *Key scope unchecked.* A PostHog personal key can write; the declaration is his ruling that the key is used to read,
+   and nothing checks the key's own scope.
+
+### Decided for him (p72-3, overturnable)
+
+a. **Where it is declared.** In `[defaults]` unless his words tie the key to one repo; a repo's line replaces
+   `[defaults]` whole, as every resolved key does.
+b. **What a read is.** p72-1's fence without its Mac clause: one act, opening with `read`, saying read-only, a joined
+   clause only when read, query, list, count or fetch follows it; a declared key is proved present in its file instead
+   of saying it is on the Mac.
+c. **No limit.** Nothing is priced, so it signs whatever `spend_approval_usd` is, the built-in 0 included; turning the
+   standing approval off does not stop it, taking the key out of `read_keys` does.
+d. **One key and its service.** A gate naming two keys, or a service the key is not declared for, asks.
+e. **Every use is a Cleared for you line**, so each signing is visible afterwards and its undo names the declaration.
+f. **No overlap.** A read key is never also a metered key or a test credential.
+g. **A Leg signs only `[defaults]`.** A Leg resolves `[defaults]` only, so a serial note signs a `[defaults]` read key
+   and asks a repo one.
+h. **The ask's why.** A credential gate whose text after the colon opens with `read` asks with the read-key reading's
+   why, but where another reading claims it: a gate naming a declared metered key asks with the metered-key reading's
+   why (or its rider's), one the class reading names keys in keeps the class why, a refused `rollouts.toml` asks a
+   gate the read keys could sign with its refusal, and a signing Cleared for you cannot record asks with that. Any
+   other keeps the class reading's, byte-identical.

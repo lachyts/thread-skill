@@ -70,6 +70,9 @@ found, `dropped` or a dead tombstone, always null), `hold.onlyWaits` (only waits
   needs-you list, and p71-4's rule 2 is what schedules it. A `kind: broken` entry is on no list either, and is theirs
   to place. *Amended 2026-12-16 (p71-4):* the Stops pass schedules nothing in v1; it lists such a wait in `stops`'
   `unbuilt[]`, read-only, until a schedule run builds it, and places a broken one itself (§ p71-4).
+  *Amended 2026-12-20 (p72-4):* a wait the pass's rule 2 wrote, its task open and of a project, is handed to
+  schedule's ask-nothing mode once, by that pass's S6; an older one stays listed for its project's next orient
+  (§ p72-4).
 - p71-4's door for a row already `blocked` is `write_wait`.
 
 **d2. Rule (Y)'s free test counts dependencies.** A later chain H is free for R to yield to only when it waits on no
@@ -136,6 +139,8 @@ and joins neither `WAITING_STATES` nor the terminal states. The defer that empti
 - **A needs-you item for every wait nothing is building.** Left to p71-3 and p71-4 (d1's list): a wait is not his, and
   p71-4's Stops pass is what schedules such a wait. *Amended 2026-12-16 (p71-4):* in v1 it lists it (`unbuilt[]`)
   and schedules nothing; the schedule run is a follow-up (§ p71-4, *What v1 does not do*).
+  *Amended 2026-12-20 (p72-4):* that follow-up is § p72-4: the pass's S6 runs schedule's **Under the Stops pass.**
+  once per item, in the pass that wrote it.
 
 ## Consequences
 
@@ -179,7 +184,8 @@ copy holds only its chain's work, so every dirty path in it reads as the row's. 
 standing kept commit's files, those uncommitted paths, and the row's in-place places (vault, `ext:`, a `repo:` token
 under no Chain copy's primary), or none of the in-place places when the Leg passes `--nothing-stands` (it made no
 vault, `ext:` or in-place edit, or undid each one) or the set-aside is a gate at the row's first claim (gates come
-before any write). A status git cannot read, or uncommitted paths in a top with no pair, is the `cell` sentinel. With no window the carry rule holds: nobody worked the row, so what it held, it holds (a row
+before any write). *Amended 2026-12-19 (p72-2):* unless the Leg passes `--mid-work`: a gate met after a write (a staged
+Webflow change) keeps the row's in-place places, its `ext:webflow` among them (§ p72-2 d6). A status git cannot read, or uncommitted paths in a top with no pair, is the `cell` sentinel. With no window the carry rule holds: nobody worked the row, so what it held, it holds (a row
 never begun is stamped `[]`; an older engine's row is stamped with rule 2, 3 or 4's reading). A fresh claim removes
 `leg_standing` and keeps `leg_kept`; a claim of a row set aside before prints `reentry` and `kept`, and the Leg re-reads
 the files before any write (legs.md § The task loop). `land` drops a kept commit that reached `<d>` from both keys,
@@ -224,9 +230,12 @@ words, so the Stage's line can count his alone (chorus-p137-1).
 1. source `felt-check` or `merge-setting`, kind `sign-in` or `credential`: `his`. Only his hands, his sign-in or his
    account move them (Chorus ADR 0131 d1). The merge setting is not on that decision's list; it is his because only his
    pick restores or dismisses it (ADR 0080 d5). p67-2's hands-on row joins this arm when it lands.
+   *(Amended 2026-12-19 by p72-1, § p72-1 below.)*
 2. kind `spend`, or a gate `gated_inputs.py`'s `cannot_undo` reads a class for (d2): `his`, by his ruling of 9 Dec
    2026 (a gate whose act a rollback cannot undo). The `irreversible` label decides nothing (the task's Decided for
-   you).
+   you). *Amended 2026-12-19 (p72-2):* also any gate the Stops pass's `sign-ruling` refuses, read by the one function
+   both share (`_pass_refusal`): Upkeep's fence, a live publish but a settled Webflow one, a bounce or an open
+   question; and every other gate item of that task with it, its `waits` `sibling` (§ p72-2 D3).
 3. a standing `his` mark of a Stops pass (d5): `his`, with the mark's `proposal`.
 4. anything else: `system`, a stop a pass may clear.
 
@@ -267,6 +276,11 @@ stripped, `sort -u`: 29 lines, each in `tests/gated-inputs.test.mjs` with its re
 | 2 skill-description trim lines | `system` | none |
 
 A miss reads `system`, so a pass may sign the gate; a false hit reads `his`. The replay shows neither.
+*Amended 2026-12-19 (p72-2):* a miss of `cannot_undo` reads `system` only when the pass's own fence passes it too
+(rule 2's amendment). Of the rows above, the 16 Webflow and animately.co publishes read `his` unless the gate has one
+publish verb and every change it names is settled on his record (the 4 that name no system are `his` outright: a
+live publish of no named system is never deferred), the 2 optimizer releases to production read `his`, and so does the scratch GitHub repo: 19 of the 29 lines,
+the 19 p71-4's rule 5 took, are now `his` on the list before any pass.
 
 **d3. Why, bounded.** `why` is one fixed sentence (`WHYS`) filled only from named fields, its first letter upper-cased:
 a plain name (the note body's first `# ` heading outside fenced blocks, cut to 80 characters on a word, else the slug
@@ -377,6 +391,8 @@ broken wait is its to place: it clears it, or sets the row aside with the reason
 here. On the Waiting list a row held by such a chain reads `held_on: system`. *Amended 2026-12-16 (p71-4):* the pass
 reads them through `serial_notes()` and `hold_of` (`stops`' `unbuilt[]` and `broken[]`); a `rollout: null` task wait
 stays listed, never scheduled, in v1, and a broken wait is set aside by `leg.py wait-on --broken` (§ p71-4).
+*Amended 2026-12-20 (p72-4):* a `rollout: null` task wait the pass's rule 2 wrote is scheduled once, by that pass's
+S6, when its `why` reads `open` and its task names a project; any other stays listed, never scheduled (§ p72-4).
 
 **Readers.** chorus-p137-1 is the first reader of `owner`, `his`, `clearing`, `since`, `why` and `proposal`; Chorus's
 `machinery.parse_needs` and the needs-you board keep reading the first eight keys, `count` and `warns`, and
@@ -395,7 +411,7 @@ undone and questions of concept reach him.
 as a file (the Backlog orient's pattern, ADR 0071). Not a skill of its own: every act is a repair verb, his overturn
 already goes to `/thread:repair`, and a skill would cost a listing, a router entry and routing evals for a command
 only the Stage sends verbatim. It runs with nobody watching and asks nothing. The Stage starts it once a day while
-`unfinished-rollout.py stops` reads `due` above zero (chorus-p137-3).
+`unfinished-rollout.py stops` reads `due` above zero (chorus-p137-3). *(Amended 2026-12-19 by p72-1, § p72-1 below.)*
 
 **One list.** `stops` reads needs-you's own items (`needs_reading`, the body `needs-you` prints) and, for each `system`
 item, its `key` (`_pass_mark_key(source, text)`), its `home` (`home_of`: the first of task and rollout the walk index
@@ -413,19 +429,23 @@ with no dependant is deferred and parked (`parked-by: stops-pass`, a held park, 
 taken-out task is parked; (5) none of these: `stops-record --act his`, with a proposal in how-lachy-decides § The
 Framing's parts. A parallel rollout's gate and set-aside take rule 3 only: a parallel defer is a retire block plus a
 hand edit of `## Queue` and `## File-sets`, `dependants` reads a chain only, and `write_wait` is a chain's, so each
-other act would be a hand edit or a write into a queue a lead can take up at any moment. `hold`, `hand-over` and
-`hold-cycle` stops are rule 5. A `broken[]` row takes no `his` of its own: needs-you holds no broken-wait item, so a
+other act would be a hand edit or a write into a queue a lead can take up at any moment. *Amended 2026-12-20 (p72-5):*
+rules 1, 2 and 4 now reach a parallel cell too, through `defer --closure` and `leg.py wait-on`'s parallel form
+(§ p72-5). `hold`, `hand-over` and `hold-cycle` stops are rule 5. A `broken[]` row takes no `his` of its own: needs-you holds no broken-wait item, so a
 mark on one would reach no list he reads, and the helper refuses it. `wait-on --broken` sets the row aside and rule 5
 marks that set-aside; a row whose `--broken` is refused is `left` and stays due.
 
 **Never, and the pause rule.** The pass never acts on a Felt check, a merge setting, a spend, a credential or a
 sign-in (the owner rule's rules 1 and 2; the helper refuses them by name, in lockstep with `OWNER_SOURCES` and
 `OWNER_KINDS`), a gate a rollback cannot undo (`cannot_undo`), or a gate Upkeep's fence (`_upkeep_refusal`, its second
-caller) or `live_publish_systems` refuses. It never edits a note by hand, notifies, raises a Call (ADR 0075), starts
-a schedule run, asks a question or runs an undo. A stop is held, and left with one `left` line per hold reading, when
+caller) or `live_publish_systems` refuses. *Amended 2026-12-19 (p72-2):* unless every change a Webflow publish of one
+publish verb names is settled on his record (§ p72-2). It never edits a note by hand, notifies, raises a Call (ADR
+0075), starts a schedule run, asks a question or runs an undo. *Amended 2026-12-20 (p72-4):* but S6's, through
+schedule's **Under the Stops pass.** (§ p72-4). A stop is held, and left with one `left` line per hold reading, when
 its rollout is paused (`paused:`, a drain, a catch-up or a hand-over; a gate under a sign-off pause is not held, so the
 pass may sign there), its chain has a Leg open, or its parallel rollout's lead is working (`_running_by_rollout` at
 `--now`, else `moving_verdict` reads `moving`; `lead unread` on a `MovingError`). `held_of` is that one reading.
+*(Amended 2026-12-19 by p72-1, § p72-1 below.)*
 
 **The pass's own act holds the rest of a parallel rollout for that pass.** After `sign-ruling`, or the answer path's
 `hand-back`, the task reads `in_progress` on the run route or `review` on the Integration route (`_sign_route` and
@@ -438,7 +458,8 @@ neither part reads.
 **The pair, and idempotency on readings.** Cleared for you is a Run-record kind `cleared` in its own reserved file,
 `cleared.jsonl` (no rollout, no task). Every act is a pair: a `began` line (its `of` the act, every field the closing
 line will carry) before the first note write, then the closing line, with `did` and `undo`. `_stops_emit` is the
-file's one writer; `_stops_finish` is the one closer of a `began` a cut left open. A repeat reads no typed word: the
+file's one writer (its callers the pass's `_stops_pair` and, since p72-3, `_approve_standing`'s read-key signing
+through it); `_stops_finish` is the one closer of a `began` a cut left open. A repeat reads no typed word: the
 same act on a stop no longer listed, the same held reading, or the same refusal whitespace-collapsed prints
 `[no-change]`. `stands` has one rule: an `unrecorded[]` row reads `stands: false` exactly when `--finish`'s
 post-condition for its act holds, and is counted in `due` until S2 closes it.
@@ -478,6 +499,10 @@ stops-pass` and an `answer-recorded` line the ledger's `answered` lines name as 
 the closing line's `place` (`owed[]` keeps it visible), and a task wait in no rollout stays in `unbuilt[]`. It clears
 no parallel cell but rule 3's. Both cuts are [[thread-skill-followup-the-stops-pass-schedules-what-it-hands-back]]: an
 ask-nothing schedule mode, and a parallel defer writer with its closure plus a parallel wait writer.
+*Amended 2026-12-20 (p72-4):* the ask-nothing schedule mode is § p72-4, run once per item by the pass's S6; the
+parallel writers are [[thread-skill-p72-5-the-stops-pass-defers-and-waits-in-a-parallel-rollout]]'s.
+*Amended 2026-12-20 (p72-5):* they are § p72-5's: `defer --closure` for rules 1 and 4, and `leg.py wait-on` on a
+parallel note for rule 2, refused when the wait would leave its rollout only waiting.
 
 **The model.** Fable at `high`, or Opus when the allowance is spent, each ledger line naming what ran (`ran`). Not a
 scheduled scan on Opus: each stop takes a judgement no script makes (which rule fits, whether a written ruling answers
@@ -488,7 +513,9 @@ in his name.
 
 1. The pass signs no gate that Upkeep's fence or `live_publish_systems` refuses, beside `cannot_undo`: of the replay's
    29 gate lines, 8 stay signable, 19 go to rule 5, and 2 are his by p71-3. His pick sends acts that cannot be undone
-   to him, and those word lists are the existing reading of such an act.
+   to him, and those word lists are the existing reading of such an act. *Amended 2026-12-19 (p72-2):* a Webflow
+   publish of one publish verb whose every change is settled on his record is signed; the 19 read `his` on the owner
+   rule before any pass, since the owner and the writer share one reading (§ p72-2 D3).
 2. In a parallel rollout `--unsign` waits until the lead is gone, or runs under his own stamped pause or a sign-off
    pause, over a second held reading: `mark-started` reads no gate status, so a live lead could start a task the undo
    had just put back.
@@ -540,6 +567,7 @@ rollout's engine root (`engine-snapshot.py resolve`, ADR 0043), `felt-check` and
 their items name them, and a `repair` on his words through `/thread:repair`, only on a live rollout's gate, set-aside,
 hold, hand-over or hold cycle, which repair § 3 can take. A take-out or left-out ruling goes to the reshuffle (§ 5,
 reshuffle R1's **His stop rulings**) or the steer (§ 6), never to a repair; any other words are reported.
+*(Amended 2026-12-20 by p72-7, § p72-7 below.)*
 
 **d5. orient-all reads the same list.** § 2 runs `needs-you` once into the pass's directory, and `rounds` and `plan`
 take it as `--needs-you`: a rollout's pending sign-offs are the list's gate items, his and the system's, in place of the
@@ -572,3 +600,509 @@ dry run, an area or scoped target and `--backlog` put no card and write no stamp
 7. A take-out ruling lands at the reshuffle's gate, so it is shown in R4's table before any write.
 8. `undo <n>` runs in the orient session that showed the line.
 9. Steer only shows the stops and how many wait, and puts no card.
+
+## p72-1: the Stops pass tries another route before a stop is his
+
+Date: 2026-12-19. Task: [[thread-skill-p72-1-the-stops-pass-tries-another-route-before-a-stop-is-his]].
+
+On the morning of 18 Dec the needs-you list read twelve stops his, and the owner rule (d1, rules 1 and 2) had sent
+every one to him at once: two sign-in set-asides, three credential gates and Felt checks of several kinds. Some of
+them an agent could have moved: a sign-in the Leg's own session lacked while a fresh session had it, a gate he had
+already signed in the same words, a read-only key read, a Felt check a `gh` read settles. This section gives the pass
+a route to try before such a stop is his.
+
+**d1. Routes.** A stop the owner rule calls his at once (rule 1's Felt check and sign-in, rule 2's credential gate)
+reads `owner: system` with a `route` on its `stops[]` entry while that route is untried; `his` counts what survives.
+The stop's `why` is unchanged by its route (it says what the stop waits for if no route clears it), so a `his` mark
+never leaves a stale sentence. `ROUTES = ("sign-in", "precedent", "read-only", "felt")` (`unfinished-rollout.py`) and
+`STOPS_ROUTE_ACTS` (`reconcile-rollout.py`): `sign-in` takes `handed-back` and `taken-back`, `precedent` and `read-only`
+take `signed`, `felt` takes `checked`. The eight sanctioned commands stay eight: `hand-back` is already one. A task
+with gates of two routes, or one routed gate and one other, is not routed.
+
+**d2. Route `sign-in`, state A.** A row is routed when all five hold: it is set aside on a serial chain; its chain is
+`start: unattended`; its reason matches `PREFLIGHT_SIGN_IN_RE`; the reason's server is in its note's `## Launch` set;
+and it is not spent. *Spent* is any `handed-back` entry of source `set-aside` in the task's `## Stops pass`, whatever
+its key: one pass hand-back per task. The unrouted cases are his at once, the first that fits: spent (state C); a
+parallel rollout's row or a hand-run chain (why `sign-in`); a reason whose server the Launch does not declare (why
+`sign-in-undeclared`, its `detail` opening with the Launch line to add). The pass hands a state-A row back with
+`stops-record --begin --act handed-back`, `engine-snapshot.py resolve`, `hand-back --tasks <t> --now <now>` from that
+`root`, and `stops-record --finish`; `--begin` refuses a chain on which a manual hand-over stands, and the pass marks
+that row his.
+
+**d3. The server comparison** (`_sign_in_server`, `_launch_servers`, one copy, read by the route and by a card's
+`probe`). The Launch side is `{mcp_server(t).casefold()}` over `required_mcp` of the note's `## Launch`, the call
+`leg.py` begin makes. The reason side takes `PREFLIGHT_SIGN_IN_RE`'s token, strips backticks and a trailing `*`, `:`,
+`,` or `.`, takes `mcp_server` of it when that differs, else strips a leading `mcp__` and trailing `_`, and
+case-folds. So `webflow`, `mcp__webflow` and `mcp__webflow__*` all read `webflow`; a `claude_ai_` server matches only a
+Launch that declares that same server.
+
+**d4. State B, its readings and the bound.** A row the pass handed back and no Leg has claimed stays an item:
+`system`, `route: sign-in`, in `clearing`, `act: wait for a Leg`, why `sign-in-handed`. Its reading, first match:
+`held_of`'s own (`paused`, `Leg open`, `lead unread`); `its chain waits behind another` (`behind` names the chain
+ahead); else `handed back: waits for a Leg` (`unlisted` names why the chain is off the Waiting list, else null). The
+ledger's recording lines (the `handed-back` closing line's `reading`, a `left` line's `held`) give `seen`, the newest
+recorded reading, and `waitingSince`, the start of the unbroken run of recording lines that read the waiting one.
+`unseen` is true when the current reading differs from `seen`, and `due` counts every unseen entry, so every change of
+reading brings a pass, which records it (S5's `left --held`). `held` is null, and the row due, once the waiting reading
+has stood seen for `HAND_BACK_HOURS = 20` hours from the later of `waitingSince` and the chain's latest Leg stamp. A
+Leg stamp is a Leg-log `began`, `resumed` or `closed` line, no other kind: a `set aside` line another row's wait
+writes does not restart the clock. A due row is taken back by `leg.py wait-on --not-taken` and set aside again as it
+was, holding what it held in state A. A take-back refused beside an open Leg is recorded `left --refused` (no reading,
+so it stays due); refused again, S5's guard marks it his, its pick naming the open Leg's take-over. A ledger that
+cannot be read leaves the entry held at its current reading, `unseen` false, with a WARN.
+
+**d5. State C.** A row set aside again with a preflight reason after a spent hand-back is his at once, its why the
+first that fits: `sign-in-overturned` (his own undo of the hand-back stands as a `his` mark), `sign-in-untaken` (the
+pass took it back and no Leg ran since), else `sign-in-tried` (a Leg's preflight failed again).
+
+**d6. Routes `precedent` and `read-only`.** `precedent`: every pending gate of the task is equal, under `_norm_gate`,
+to an `## Approved gates` line of another task that carries his approval date and no machine mark (`_gate_precedent`,
+an allowlist), none a spend, a `cannot_undo` class or a live publish (*Amended 2026-12-19 (p72-2):* his approval is one
+of three suffix forms only, `_his_signature`, and the spend, class, live-publish and fence checks are `_pass_refusal`'s
+one reading); `sign-ruling --precedent <that task>`, on the run
+route only. `read-only`: every pending gate is a `credential:` gate the read-only fence passes. Both are read only for
+a task stopped on the run route (`_gate_stage` reads `run`): `sign-ruling` refuses either signature at Integration, so
+a gate stopped there carries no route and the owner rule reads it as before. The fence reads the text after the first
+colon, case-insensitive: it opens with `read`; it holds `read-only` or `read only`; it holds `already on this Mac` or
+`already on the Mac`; it names no second act; it holds no deny word; it hits no `gated_inputs.SPEND` or `MARKER`; and
+it names at most one env token. It fails closed on a second act: `then` or `;` is one, and so is an `and`, `plus`,
+`also` or `&` the next word of which is not a read verb (read, query, list, count, fetch), so an `and` it cannot tell
+from a second act reads as one and the gate stays his. The deny words are whole words in their present-tense forms
+(base, `-s`/`-es`, `-ing`, a doubled final consonant's `-ing`): write, create, delete, update, send, insert, upsert,
+modify, publish, deploy, rotate, grant, post, remove, edit, change, reset, archive, add, set, upload, enable, disable,
+drop, revoke, push, trigger, toggle, patch, save, store, invite, merge, import, migrate, purge, truncate, overwrite,
+replace, rename, move, restore, submit, approve, commit, apply, assign; and the phrase `new key`. They catch a write
+joined by a comma alone. A past participle (`created`, `sent`) describes the data read and is not denied. `sign-ruling --ruling` lifts its credential refusal only when `--where` realpaths to `how-lachy-decides.md` and
+the stage is `run`; the quote fence, `cannot_undo`, live publish, Upkeep's fence, the status check and the pause check
+all stay. *Amended 2026-12-20 (p72-3):* the fence is `gated_inputs.read_only_why`, its one copy, and a declared read
+key signs at step 1.2's standing approval, so the read-only route sees only an undeclared one.
+
+**d7. Route `felt`.** An `open` Felt check on a task that is not a carried fix is the pass's on its first pass and is
+never held. The pass reads what it names with read-only `gh` and `git` reads; when the read settles it,
+`stops-record --act checked --saw '<what it read>'` records it passed by the agent. Anything else is marked his on
+that pass: a reading that fails it (no fix is filed by the pass), and a check that needs a browser session, a key, or
+how something feels or looks, its pick naming the sitting or task that makes it. A carried fix's Felt check stays his
+(ADR 0081 d3).
+
+**d8. An unclosed chain.** A new needs-you source, `unclosed` (kind `hands-on`): a serial chain whose every row is done,
+whose Complete never ran and which is off the Waiting list, its latest Leg stamp at least `UNCLOSED_QUIET_HOURS = 24`
+old. It is his by rule 1 and never routed.
+
+**d9. A pass hand-back is no act of his.** The Run record's `handed-back` line a pass writes names the Stops pass, and
+score.py's `human_act` and reflect.py's `chain_moved_by` read it as the pass's (`handed-back (stops-pass)`), never his
+retry.
+
+**d10. A claimed act is checked** (orient § 3.7). A `Hand it back` on a sign-in set-aside's card carries
+`claims: "sign-in"` and a `probe` of `[{server, namespace, alias, folder}]`. Before it lands, the orient runs schedule
+S3.7's check for each entry, reading one account, the one a fresh shell opens, never the Stage's other Logins. A
+signed-out entry stops the land and nothing is written; his words "hand it back anyway" land it, reported unseen. A
+check that cannot run lands with the report naming why. Only a serial chain's row carries the claim; a `Signed in` on a
+left-out row is checked by schedule's own S3.7 through the steer.
+
+**The new whys** (`WHYS`, each a fixed sentence from `{task}`, `{tool}` or `{rollout}`):
+
+| Key | Sentence |
+|---|---|
+| `sign-in-handed` | `{task} was handed back after a sign-in stop and waits for a session signed in to {tool} to take it.` |
+| `sign-in-undeclared` | `{task} waits for you to sign in to {tool}: its Launch section does not name {tool}, so no session can be matched to it.` |
+| `sign-in-untaken` | `{task} waits for you to sign in to {tool}: it was handed back and no session took it.` |
+| `sign-in-tried` | `{task} waits for you to sign in to {tool}: it was handed back and stopped on a sign-in again.` |
+| `sign-in-overturned` | `{task} waits for you to sign in to {tool}: you undid its hand-back.` |
+| `unclosed-hand` | `{rollout} has every task done, but its Complete never ran: it is run by hand, so its closing Leg is yours to start.` |
+| `unclosed-hand-over` | `{rollout} has every task done, but its Complete never ran: its last Leg handed over by hand and no Leg has begun since.` |
+| `unclosed-silent` | `{rollout} has every task done, but its Complete never ran, and nothing will start the Leg that runs it.` |
+| `unclosed-other` | `{rollout} has every task done, but its Complete never ran: it is off the Waiting list, so no Leg runs it.` |
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. Only a pass is recorded as `checked`: a Felt check the read fails is marked his, and the pass files no fix, since a
+   failed reading by an agent is not his failure.
+2. The pass makes no browser or keyed read. **The departure:** a Felt check an agent can make only in a browser session
+   or with a key reads `his` after the pass, its pick naming the sitting or task that makes it. Of the recorded twelve
+   of 18 Dec it is four (three browser walks of the live site and one PostHog read), so one pass takes `his` from 12 to
+   8, not to 4. The follow-up "a Felt check an agent can make only in a browser or with a key waits on an agent task,
+   never on him" removes it.
+3. No engine move: a legacy-snapshot chain whose sign-in route fails stays held on him. The follow-up "a held chain
+   moves to the current engine" builds the move.
+4. The pass never writes a `## Launch`: a sign-in row whose Launch does not declare its server is his at once, its
+   detail naming the line to add.
+5. The claimed-act check reads one account and rides a serial chain's row only; the Stage's Logins are read only by
+   Chorus (the follow-up for the needs-you board's probe against `logins.mcp_grants`). A hand-back nobody takes has
+   two costs. His sign-in ask arrives about a day later than before (one hand-back and its 20 hours). And a never-begun
+   row handed back holds its cell again until it is taken back, so every other chain on that cell waits those 20 hours
+   too, a current-engine chain included (the rehearsal's `donecur`: free before the pass, held by the 18 Nov chain
+   after it).
+6. A hold that starts and ends between two passes is never seen, so it does not restart the 20 hours.
+
+## p72-2: a publish of settled work is not fenced
+
+Date: 2026-12-19. Task: [[thread-skill-p72-2-a-publish-of-settled-work-is-not-fenced]].
+
+On the morning of 18 Dec a Website chain stopped at a live Webflow publish of two changes he had already settled: the
+brighter-grey text change (his 2 Dec gate's first clause) and the corrected 256KB resize FAQ answer another chain had
+staged (his `Now:` answer in that task's grill). A Webflow publish ships everything staged, so the gate had to name
+both, and the gate he signed on 2 Dec named only the first. The Stops pass's writer refused the widened gate as "a
+live publish" (§ p71-4 Decided for you 1). Put to him, he took "Publish, and stop asking for these"
+(how-lachy-decides.md, 2026-12-18): a Webflow publish of work he has already settled goes live without a card and is
+listed afterwards; a publish of something he has not settled, or one touching payments, sign-in or stored user data,
+still stops.
+
+**Decision.** The Stops pass, and a serial chain's Leg at its publish step, sign a Webflow `irreversible:` publish whose
+gate names one publish verb and every change of which is settled on his record. Any other live publish stays his. The
+needs-you owner and the writer read a gate through one function, so a gate the writer would refuse is never `system`.
+
+**D1. The changes** (`gated_inputs.py` part 12, pure). `publish_changes(gate)` cuts the text after the first `:` into
+pieces on `;`, `,`, a parenthesis, `&`, a sentence end, `: ` and the words and, plus, also and then. It lifts 24-hex
+Webflow ids and `[[links]]` as references (a piece of only references and labels gives them to the change before it),
+and reads each word, lower-cased, split on hyphen and slash, a plural `s` folded, as frame (articles, prepositions, the
+forms of publish, ship, live and go, animately.co, webflow, site, dates), vague (change, staged, edit, update, …) or
+content; a part with no letter or digit (an arrow, a dash) is no word. An all-frame piece is dropped, and so are two
+facts, `no staging` and `any publish is live`. Each change keeps `open` (an open-ended rider: whatever, everything
+else, the rest, any other, …) and `act` (a second act word: publish, deploy, push, release, promote, migrate, launch
+or ship), read with only the gate's one publish verb blanked. `publish_hits` leaves out a hit inside `any|every publish
+is|goes live`, and `publish_verb` is the one act word inside the gate's only hit, else None.
+
+**D2. Settled** (`_settled_publish`, reconcile-rollout.py). Only a Webflow gate with a publish verb is read. A gate of
+more than 8 changes is unsettled, and so is a change that the live act names with no Webflow site (its piece overlaps
+the `live publish` hit, and neither it nor the act's destination after `live` names animately.co or Webflow: `the iOS
+app live` in `publish animately.co and the iOS app live`), is open, names a second act, holds fewer than 3 content words
+and no reference, says "another …" with no reference, or has a link and no Webflow id. His record is an allowlist: an
+`## Approved gates` line in one of his three signature forms (`_his_signature`: `(approved <date>)`, `(approved <date>,
+asked ahead at orient|schedule)`, `(approved <date>, Lachy's "<words>"…)`), never one an agent signed, and a bullet
+under a `## Decisions` heading that is asked ahead, signed or a grill, never a Decided-for-you one. A settling unit is a
+clause of a signed live-publish line for the same system (never a clause its live act names with no Webflow site), a
+sentence of an approving answer (`→ Yes`, `→ Go ahead`, `→ Ship it`, `→ Now: …`), or a bare yes to a one-question
+`Publish …?` or `Ship …?`. A held sentence (a hold word such as only, once, not, until or later, or a hold verb such as
+wait, keep, drop or revert, in parentheses too, or a next sentence that opens with one) never settles, and a record one
+of whose sentences that share the change is held settles nothing.
+- **Rule A**, a change with no reference: at least 3 content words, every one of them in one unit of his on the own
+  note.
+- **Rule B**, a change with a Webflow id, its task link beside it or not (a link alone is unsettled: only an id ties the
+  staged item to his record): the touching notes hold one of its ids or are its linked note; candidates hold every id
+  (or are the link beside them) and carry a staging line (a `**…**`-labelled line under `## Result…` naming `<label>
+  item <id>`) or a record of his that shares it. No candidate is unsettled; a candidate not done makes it his; at least
+  one done candidate must settle it, its unit holding at least 2 and at least half of the change's content words, the
+  rest covered by the id label or the slug's digit words. A record of his on the own note that shares a referenced
+  change makes it his.
+- **The newest rule.** Every record of his at the newest date that shares the change, on the own note, a candidate or a
+  touching note, must settle it; a same-date disagreement is his.
+- **Waiting states.** A candidate's non-empty `## Needs you` or pending gate, and a touching note's question or pending
+  gate that names the change, make it his; so does a newest `his` Stops-pass mark on the own note no later signature of
+  his follows.
+- `old` is the settling note's first `**Old …**` line.
+
+**D3. One reading.** `_gate_refusal` checks, in order: kind-less, spend, a fence word (`_fence_hit`, Upkeep's checks,
+the live publish deferred only for a Webflow gate of one publish verb, so a second hit or a second verb inside the one
+hit keeps it), a `cannot_undo` class, a live publish of another system, and an unsettled Webflow change.
+`_pass_refusal` adds a bounce, a `## Needs you` question and the credential rule, and is read by `sign-ruling`, by
+`gate_route` and by needs-you's owner (`owner_of`'s refusal arm). The refused gate's item waits on `unsettled`,
+`fenced`, `kindless`, `bounce` or `question` (`GATE_WAITS`), and every other gate item of that task is his too,
+waiting on `sibling`. A settled publish's item stays `system`, its `detail` `settled: <change> ([[task]] <section>
+<date>); …`.
+
+**D4. The signature.** `sign-ruling` quotes "Publish, and stop asking for these" from how-lachy-decides.md. Its Cleared
+for you `signed` line names `settled` (1 to 8 objects of change, cut to 80, task, section and date) and `oldValue`
+(one clause per change, at most 1000 characters), and its `did` names each change's record and the old value as the
+way back. A line over the record's cap takes the compact form, each change cut to 24 and `oldValue` to 300, marked
+`compact: true` on both of its lines, so `stops-record --finish` recomposes the same line.
+
+**D5. The Leg widens its gate.** `sign-ruling --task <t> --publish '<widened gate>' --ruling … --where … --why …`, run
+at the claim or mid-work at the publish step, with no re-claim. Before any write it checks the row is `in_progress`,
+owned by a `leg-<n>` and has no pending gate; the rollout is serial and not paused; the gate is one Webflow
+`irreversible:` publish; `_pass_refusal` passes; the newest Stops-pass word on its key is neither `his` nor
+`overturned`; and the ruling is quoted. In one Cleared for you pair (stage `leg`) it writes the `## Approved gates`
+line `(approved <date>, settled publish, signed by its Leg on his ruling)`, a `## Notes` line and a `## Stops pass`
+entry, and no `gate-signed` line. Its undo is `none: put back the old value (…) and publish again`, and `--unsign`
+leaves it alone. legs.md's **A Webflow publish (p72-2).** has the Leg list what Webflow has staged just before the
+publish step and name each change, another chain's with its task and item id, never an open-ended rider, and has a
+task record its `**Old value**` line before it stages.
+
+**D6. A gate met mid-work keeps its places.** `leg.py set-aside --kind gate --mid-work` (usage, exit 2, with any other
+kind or with `--nothing-stands`) keeps the row's in-place places, its `ext:webflow` among them, at its first claim
+too, so no other chain's Leg claims a Webflow row and publishes the staged change while he is asked. `--revert` is
+never used: it reverts only trailered git commits, and a staged Webflow change is none.
+
+**The replay.** Of § p71-3 d2's 29 gate lines, 8 read `system` and stay signable, 2 are his by class (p71-3), and 19 are
+his by the pass's fence, now on the owner rule before any pass (§ p71-3 d2's amendment). The 15 Webflow `irreversible:`
+gate lines in Work/Tasks, root and Archive: none holds a second act inside one hit; 3 hold two hits, 2 of which count 1
+once the `any publish is live` fact is left out and still read his through `to ship`, and the third (`any publish on
+this site is live`) stays fenced.
+
+**The real-vault check** (19 Dec, read on a copy with his 18 Dec signature of the gate taken out, as it stood at the
+stop): the 18 Dec gate settles. The brighter-grey text change settles by Rule A through the 2 Dec line's first clause.
+The corrected 256KB resize FAQ answer settles by Rule B: its staging note,
+[[site-pass-compress-256kb-most-gifs-fit-claim-unverified]], is a done candidate, its unit the grill bullet's `Now:`
+sentence (its `once … is live` clause exempt, since smart-slider p11-1 is done), `answer` from the id label and `256kb`
+from the slug, its old value that note's `**Old answer**` line. The four other id holders only touch it, and none has
+a waiting state: [[seo-256kb-inbound-links-crawl-fix]] (done, the Tools id), [[smart-slider-p4-2-developer-seo-content]]
+(parked, the Tools id), [[website-re-design-followup-publish-the-corrected-256kb-resize-faq]] (open, both ids, no
+staging line and no record of his) and this task's own note, which quotes the gate.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. Word matching is the fence; `--why` carries the judgement.
+2. A rider is unsettled. Only `no staging` and an `any publish is live` fact are dropped.
+3. A missing old value never blocks: it reads "none recorded".
+4. Only Webflow is lifted, and only for a gate of one publish verb: exactly one `live publish` hit (a hit inside `any
+   publish is live` not counted) whose span holds one act word, its own verb. A second hit, or a second act word in the
+   one hit (`publish animately.co copy and push the iOS app live`), keeps the fence word; a change naming a second act
+   outside the hit is unsettled. A change the live act names (its piece overlaps the hit) names animately.co or Webflow,
+   itself or in the act's destination after `live` (`publish the rewrite (/app/speed) live to animately.co via
+   Webflow`), or it is unsettled: `publish animately.co and the new iOS onboarding app live` and `publish the new iOS
+   onboarding app live, with the cobalt footer gradient on animately.co` publish another product live. Such a clause of
+   a signed line settles nothing. Each of the vault's 10 Webflow gate lines of one publish verb on 19 Dec names the site
+   for its act.
+5. Another chain's change needs a reference, and a link needs a Webflow id beside it. An id-less quote, or a link with
+   no ids, reads his.
+6. Signatures, headings and answer forms are allowlists.
+7. A held sentence beats a settling one. The newest record decides, and a same-date disagreement is his.
+8. A not-done note that stages the change or holds his record of it makes the change his. A note that only quotes the
+   ids counts only through an open question or a pending gate that names them.
+9. Left-out rows keep today's rule.
+10. A gate that becomes his at once loses the pass's proposal and rule 4's park.
+11. At least one done candidate must settle the change.
+12. An own-note record of a referenced change makes it his.
+13. Spend and credential lines that share the change count in the newest rule.
+14. When one gate is refused, every gate item of its task is his, and the others say `sibling`.
+15. A change with no reference needs at least 3 content words, all in one clause or sentence of his.
+16. Cleared for you names a change by its first 80 characters. A publish too long for one line takes the compact form,
+    marked `compact: true` on both of its lines.
+17. A Webflow publish found mid-work is checked at the publish step, with no re-claim. On exit 1 it is set aside
+    `--kind gate --mid-work`, never `--revert`: the staged change stays staged, its old value the way back, and the
+    row's in-place places stay held (`ext:webflow` among them), so no other chain's Leg claims a Webflow row and
+    publishes it while he is asked; § p71-2 d2's first-claim release does not apply, since the gate comes after a write.
+    Second line: D2 reads the set-aside row as a not-done candidate, so a new-engine gate naming that change is his. An
+    older engine's Leg never takes this path and does not stage before its gate; a hand session's publish is held by
+    no place, as today.
+18. A change's `text` drops its leading frame words; its words are untouched.
+
+## p72-4: schedule runs under the Stops pass
+
+Date: 2026-12-20. Task: [[thread-skill-p72-4-schedule-runs-under-the-stops-pass]].
+
+In v1 the Stops pass (§ p71-4) started no schedule run: rule 1 left a rerouted task `status: open` in no rollout, its
+place only in the closing line's `place` (`owed[]`), and rule 2 could name a wait whose task nobody builds
+(`unbuilt[]`). Both waited for an orient. His 15 Dec pick (Chorus ADR 0131 d1) lets agents re-plan and reschedule and
+show him afterwards, and schedule's two unattended modes (the chain's answer 9, the Backlog orient's B8) already start
+what they write, each with an undo line.
+
+**Decision.** Schedule gains an ask-nothing mode, **Under the Stops pass.** (skills/schedule/SKILL.md § 0, answers 1 to
+22), and the pass a step, S6 (skills/repair/stops.md), that runs it once for what that pass wrote. The parallel defer
+and wait writers stay [[thread-skill-p72-5-the-stops-pass-defers-and-waits-in-a-parallel-rollout]]'s.
+
+**d1. How the pass runs schedule.** S6 runs after S5, reading `stops` again when S2 to S5 wrote. It takes d6's items,
+less a wait whose `why` is not `open` and an item whose `project` reads `no project`, and groups the rest by the first
+name of the new `project` field and the checkout their place names: an owed row whose place names a checkout other
+than its project's `Local:` gets its own run, that checkout its target; every other owed row, and every wait, joins the
+project's plain run, since a second run of one project would meet the first's unstarted note at § 0 and be refused.
+Each group is one forked `/thread:schedule --tasks <slugs>` (each owed row's `tasks`, each wait's `on`) whose prompt
+carries `Under the Stops pass: owed [[<home>]] <key> place '<place>'; wait [[<on>]] for [[<row>]] of [[<rollout>]];
+…; Stage: on`, ending in exactly one `Stage: on` or `Stage: off` (the pass's own reading, made once, of whether
+Chorus's `list_sessions` answers). Its values are copied verbatim from `stops`' JSON, the place in single quotes, each
+`'` written `'\''`, a `;` inside them the place's. The forks run one at a time, since step 2.6's baseline runs the
+verifier, and inline in the same order when no fork tool is there. S6 prints one line per run and one `not
+scheduled: …` line per item a run left out or it skipped; S7's last line counts the runs.
+
+**d2. How the place is passed.** A parallel run takes the checkout an owed row's place names as § 0's target repo, as
+the Backlog orient takes its `root`, reading `Local:` only when it names that repo. A serial run plans from each
+member's own `## Launch` (S2), which the pass never writes and which usually set the member aside: it keeps an owed
+member only where S2's `works` is the checkout its place names, and any other leaves `--tasks` with its dependants
+before S5, named `not scheduled: [[<task>]]: S2 puts it in <works>, not its place '<place>'`, and stays owed for its
+project's next orient. So most rerouted chain members are not placed by S6: the parallel path and the waits are where
+it places work.
+
+**d3. How the wait is passed.** A `wait` item is only reported (step 8 names `[[<on>]]` as what `[[<row>]]` of
+`[[<rollout>]]` waits on): placing `<on>` in any live rollout empties `unbuilt[]`, since the wait reads the `on` note's
+`rollout:`. S6 takes only a wait whose `why` reads `open`, repair § 7's own rule for this wait; any other is printed
+and stays listed.
+
+**d4. The start stamp.** A parallel note the run writes is stamped by `reconcile-rollout.py stamp-start --stops`
+after step 7: it need supersede nothing, a rollout-scope `hold_until` refuses it as under `--backlog`, and its undo
+line ends `the Stops pass stamped it`. A serial note is stamped by S7 with `stamp-start --stops` only when the prompt
+line reads `Stage: on`, its undo line ending `; the Stops pass listed it`; at `Stage: off` nothing is stamped and Leg
+1's paste line is returned. A `join` stamps nothing. `--stops` with `--backlog` or `--hand-over` is usage.
+
+**d5. Rule 1 takes a task once, in code.** `stops[]` set-asides carry `rerouted`, the stamp of the newest `rerouted`
+entry of any key on the home's `## Stops pass` (unfinished-rollout.py's `rerouted_at`, reading the entries whole, as an
+attribute), and `elsewhere` reads false once it is set. `stops-record --begin --act rerouted` refuses such a stop,
+unless its `last` is an `overturned` with `undoes: his`: his overturn of the pass's `his` mark is the one way past, so
+each further reroute needs his fresh word. A refused reroute goes to rule 5. The unit is the home note: a dependant an
+earlier reroute carried has no entry of its own and gets its own one reroute.
+
+**d6. One run per item.** S6 takes only what this pass wrote: an `owed[]` row whose `key` and `home` are a `rerouted`
+this pass closed (its `stops-record --finish` printed `[written]`, S2's `--finish` of a cut one included), and an
+`unbuilt[]` wait whose `row` and `on` are a rule-2 `leg.py wait-on` this pass ran that wrote (`noChange` false). An
+older item, one written before p72-4 included, is never retried and stays listed for its project's next orient, so
+each item costs at most one schedule run, a run refused every time (§ 0 beside the project's unstarted note, a § 1.5
+or § 3.5 leaver, step 5's cycle or collision, d2's serial drop) included. This departs from the task note's "for each
+`owed[]` line and each `unbuilt[]` wait": it is the bound on a step that cuts an Engine snapshot and runs a baseline
+verify.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. The run writes no note beyond its own: no `--regenerate`, no clone (§ 0's clone question takes the No), and any
+   `refuse` stops it. The pass never supersedes a note.
+2. `stops` adds `project` to each `owed[]` row (the home note's `project_label`) and each `unbuilt[]` row (the `on`
+   note's, else `no project`). The Stage reads only `due`.
+3. S6's runs are not recorded in Cleared for you here: stops.md names them as the one write it does not record, and
+   [[thread-skill-followup-cleared-for-you-lists-the-stops-pass-schedule-runs]] adds the `scheduled` act.
+4. No `--ask-gates`, as under the chain.
+5. `due`, and S1's `due`-0 end of the pass, are unchanged: a pass that wrote nothing has nothing for S6 (d6).
+6. S3's live-chain WARN does not stop the run: it writes the second chain and returns the WARN, since waiting would
+   leave the tasks in no rollout and dropping a chain is a write the pass never makes; the two chains take turns on
+   any shared place (ADR 0067 d9).
+7. The fork runs on the pass's own model (Fable at `high`, or Opus when the Login's allowance is spent, logged):
+   § 1.5's grades and the gate sweeps are the calls the pass is on Fable for. At most one run per item (d6), and none
+   in a pass with no rule-1 or rule-2 write.
+8. An item whose `project` reads `no project` gets no run: schedule touches no task outside its target project.
+9. S0's **Parallel cells**, its link included, is left to p72-5 unchanged.
+
+## p72-5: the Stops pass defers and waits in a parallel rollout
+
+Date: 2026-12-20. Task: [[thread-skill-p72-5-the-stops-pass-defers-and-waits-in-a-parallel-rollout]].
+
+In v1 (§ p71-4) a parallel rollout's gate and set-aside took rule 3 only: a parallel defer was a retire block plus a
+hand edit of `## Queue` and `## File-sets`, `dependants` read a chain only, and `write_wait` was a chain's. Rules 1, 2
+and 4 went to rule 5, so a parallel stop the pass could clear reached him all the same.
+
+**Decision.** Rules 1, 2 and 4 reach a parallel cell, each through a writer that edits no note by hand:
+`reconcile-rollout.py defer --closure` for rules 1 and 4, `leg.py wait-on` on a parallel note for rule 2
+(skills/repair/stops.md S0's **Parallel cells.**).
+
+**d1. The parallel defer.** `defer --closure --tasks <t>[,<d>…] --rollout <note>` (command 6, run from the rollout's
+own `root`) takes a parallel rollout's tasks out with their dependent closure: the union of `_downstream` over each
+named task, a Speed fix hold excluded, each member named in `--tasks`. Leaves first (`_leaves_first`, the take-out's
+order), it runs the take-out's retire block (`_retire_reads`, then `_retire_block`: the task tree removed, an OPEN PR
+closed with `--delete-branch`, the integration anchor dropped), then one save of the rollout note that drops each
+member's `## Queue` row and `## File-sets` line (`_drop_rollout_rows`) and writes `- <stamp> defer: [[t]] left the
+queue with its closure: [[d]], …`, through Note.save's lock and journal so a lead's concurrent line stands, then the
+plain defer of each member. It refuses with nothing written: a serial note (a chain's defer is unchanged), a dependant
+`--tasks` does not name (exit 1), a member running, integrating, awaiting Integration or held by an undecided RACE or
+UNVERIFIED (exit 3), a member's PR merged into the default branch (exit 1: `resume` lands it), a carried fix, and a
+task of another rollout. A task already in no rollout is `[no-change]`, so a re-run finishes a cut one. Rules 1 and 4
+run it after `--begin`, on the `tasks` it prints; its refusal is recorded `left --refused` (S5).
+
+**d2. The dependants.** `stops` and `stop-cards` carry a parallel set-aside's or gate's `dependants` ({slug, state,
+owner}, `_parallel_dependants` over the walk the reading already holds), as a chain's row carries leg.py's. A read that
+fails adds one WARN and carries none, and `_stops_refuse` refuses `rerouted` and `parked` on a parallel stop with no
+`dependants` (fail closed). `--begin`'s refusals of a rerouted closure that takes an owned task and of a park with a
+dependant read them as on a chain.
+
+**d3. The probe.** `defer --closure` runs from the rollout's own root, so `_stops_refuse` also refuses `rerouted` and
+`parked` on a parallel stop whose rollout's `engine_snapshot:` lacks `PARALLEL_DEFER_PROBE` (`def parallel_extras(`,
+read by unfinished-rollout.py's `legacy_engine`): an unstamped note is current, an unreadable snapshot legacy.
+
+**d4. The parallel wait.** `leg.py wait-on` (command 5, guard-exempt, run from the live root) on a parallel note
+dispatches, inside the Leg lock and before any chain read, to `wait_on_parallel`. `--waits-on` and `--title` name what
+a `blocked` task set aside at its run, with no PR, waits on, in the chain's task-note forms (`owner:` removed, `status:
+open`, `blocked-by:`, a `## Blocker diagnosis` run `Named by the Stops pass: …` with its `Waits on [[f]]` line, the `##
+Stops pass` entry), through `_ParallelView`, a shim holding exactly what the reused chain functions read (`check_wait`,
+`write_wait`, `free_name`, `write_followup`, `wait_withdraw`). It writes no Leg-log line and never the rollout note,
+and keeps the task's tree, branch and retry counters; its lead starts it once f lands, as any dependency. `--withdraw`
+stays his undo. `--broken` and `--not-taken` stay a chain's.
+
+**d5. Only waits.** A chain that only waits is listed again by itself (§ Decision d1). A parallel rollout is not: its
+stuck halt ends its heartbeat, Upkeep's one `/thread:repair` per halt finds nothing to start, and orient-all's
+`sessions` gives status action 12 no item. So `wait-on` refuses a parallel wait that would leave its rollout only
+waiting, its precheck run before any write: besides t, no needs-you item on the rollout of source `gate`, `set-aside`,
+`hold` or `hand-over` (`PARALLEL_WAIT_KEEPS`, any owner), and no other unlanded task running, integrating, awaiting
+Integration or queued with every dependency met. That stop goes straight to rule 5, so it stays in his sight. While
+another such item stands the wait is taken: that item keeps the rollout on needs-you, and S6's join of a filed f puts f
+in the same rollout, which its lead then builds. The rule has one copy, `_parallel_kept`, read the other way round too:
+a later parallel defer (rules 1 and 4) that would take out the last such item while a wait the pass named
+(`_parallel_named_waits`: queued, its latest `## Blocker diagnosis` run opening `Named by the Stops pass:`) stands on
+the rollout is refused at `--begin` (`_stops_refuse`, nothing written), and goes to rule 5 too. A wait is checked when
+it is written, so without this a pass that took the wait first, while that item kept the rollout listed, and then parked
+or rerouted the item would leave the rollout only waiting all the same.
+
+**d6. `unbuilt[]`.** `stops`' `unbuilt[]` also reads each live parallel note: each queued task's unmet dependency on a
+task in no live rollout is a row `{rollout, row, on, why, project}`, read-only and never counted. S6 takes only the
+waits its own pass wrote (§ p72-4 d6).
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. The parallel wait is `leg.py wait-on`'s, never a new verb: the `waits` undo (`wait-on --withdraw`), contract s1's
+   eight commands, both GUARD_EXEMPT lists and engine-snapshot.md's three writers stay as they are.
+2. The parallel defer runs the retire block: the pass now closes a parallel task's PR with `--delete-branch` and
+   removes its tree, as the take-out and repair § 5 do. The `rerouted` and `parked` undos do not reopen it; GitHub
+   keeps the refs (ADR 0070). Its Cleared for you line says so: `--begin` stamps a parallel `rerouted` or `parked`
+   `retired: true`, and its did names the tree removed and the PR closed with its branch, which the undo does not
+   reopen.
+3. A parallel wait takes only a `blocked` task set aside at its run with no PR: a PR, Integration, a gate, a plan or
+   review block go to rule 5.
+4. A parallel rollout stamped before p72-5 takes rule 3 only for its defers (rules 1 and 4 go to rule 5) until it is
+   rescheduled; rule 2 runs from the live root and takes it at once.
+5. `unbuilt[]` reads a parallel rollout's waits (d6).
+6. A wait that would leave its rollout only waiting is refused (d5). So is a later parallel defer of the pass that
+   would take out the last thing keeping such a wait listed (d5's `--begin` refusal: the pass waits on f for one task
+   while another set-aside keeps the rollout on needs-you, then parks or reroutes that set-aside). The residual: the
+   rollout's other work finishes, or he clears its last other item himself, before f lands, and the lead halts
+   `nothing can start: 0 set aside` with nothing listing it.
+   [[thread-skill-followup-a-parallel-rollout-that-only-waits-is-listed-again]] closes it through `waiting`'s `leads`,
+   which the Stage already opens (ADR 0085 d11).
+7. `stop_card` fills a parallel card's `dependants`, so orient's Defer takes them along. It is still a plain defer,
+   which leaves their rows, File-sets lines, PR and tree;
+   [[thread-skill-followup-orient-defers-a-parallel-stop-with-its-closure]] moves orient § 3.7's land to `defer
+   --closure`, behind the probe.
+
+## p72-7: an orient takes a needs-you ruling from its prompt
+
+Date: 2026-12-20. Task: [[thread-skill-p72-7-orient-takes-a-needs-you-ruling-from-its-prompt]].
+
+Chorus's needs-you board (Chorus `skills/needs-you-board/SKILL.md` § 3) puts every stop card of his on one Board. A
+card whose answer lands `reshuffle`, `steer` or `step-done` is only an orient's to land, so the board starts
+`/thread:orient [[<project>]]` with one line per such ruling under the orient line, each opening
+`The needs-you board took his ruling on [[<task>]]`. Until now orient § 2 ran `stop-cards` and § 3.7 put the same card
+again: the line was context only, he was asked a second time, and a skip there landed the card's own `skip`, never the
+answer he gave on the board.
+
+**Decision.** An orient reads each such line from its prompt, the way it reads REPAIR_BESIDE's and ROUND_CLAUSE's
+lines (§ p71-5 d6): § 2 passes it to `stop-cards` as `--board-ruling`, which matches it to the card printed for that
+task, and § 3.7 lands the named option in place of putting the card
+(orient § 3.7's **His rulings from the needs-you board**).
+
+**d1. The line and its constant.** The line opens `BOARD_RULING`, named in `estate-dispatch.py` beside ROUND_CLAUSE so
+Chorus's skill quotes one copy, and copied into `unfinished-rollout.py`, which loads no estate script (the NOTE_INVITE
+precedent); tests/contracts/orient-stops.test.mjs s11 pins the two equal. Its form is
+`BOARD_RULING [[<task>]][ in [[<rollout>]]][ (asked <askKey>)]: <option>[; his words: <words>].`, `<option>` the label
+he picked, or a skipped card's `skip` followed by ` (his skip)`. `stop-cards [--board-ruling <line>]…` (repeatable)
+takes one line each, and prints one `ruled[]` row per line, in order, `[]` without the flag. The command is still
+read-only.
+
+**d2. The match and its four statuses.** A line is matched against the cards left after `--left-to-repair` and
+`--left-to-round`, by its task and, when it names one, its rollout (case folded). `unread`: the line does not read
+(one WARN). `gone`: no card is left on it, its why a `leftOut[]` row's, else an earlier line's take, else none of his.
+`put`: no card or two cards offer the option, the line's `(asked …)` is not the card's, a skip names what is no longer
+the card's `skip`, the option lands outside d3's set, or the option asks his words and the line carries none; the card
+stays in `cards[]`, its ids in `cardIds`, and § 3.7 puts it. `taken`: the card leaves `cards[]` (and `count`) and
+rides whole in the row's `card`, which § 3.7 lands by its option's `land`.
+
+**d3. Only BOARD_LANDS are taken.** A ruling is taken only when its option lands `reshuffle`, `steer` or `step-done`,
+the lands Chorus's board leaves to an orient. Any other land is `put`.
+
+**d4. The line's form.** Chorus's tail today, ` Context only: its card is put again at § 3.7.` (BOARD_TAIL), is
+dropped while it still writes it; then one closing `.` is stripped when there is one. His words split off at the first
+`; his words: `, so words holding `.`, `;` or `:` stay whole.
+
+**d5. askKey.** Each card's `stop.askKey` is `_pass_mark_key("asked", …)` of its stop keys and its mark's proposal,
+newline-joined. A line whose `(asked <k>)` differs from the card's is `put`: the stop or its proposal changed since he
+ruled on it.
+
+**d6. A default run only, and when the rulings land.** § 2 passes `--board-ruling` on a default run only; Look only,
+Steer only and a dry run pass none, and the report names each such prompt line as not landed, its card put at the next
+default orient. The `taken` rows land with the other answers, once the Board is sent or the last call answered, and at
+once when no stop card is left to put; the seen stamp follows them. A stopped or unanswered call lands none of them and
+withholds the stamp.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. A line naming a gate, defer, hand-back, Felt check, restore, dismiss or repair land is never taken from a prompt; it
+   is `put`. The board lands those itself, and a sign-off is his act, seen in the session that signs it (ADR 0008).
+2. A `(his skip)` line lands only while it names the card's current skip.
+3. askKey folds the proposal in, because `stop.keys` does not change on a re-mark.
+4. Until Chorus writes `(asked …)`, an `As proposed` line is matched by its label only: the residual risk, should the
+   Stops pass re-mark the stop with another pick between the board and the orient. Reshuffle R1 reads `As proposed` as
+   unclear, so R3 grills it against the proposal the card holds now, and R4 shows the row before any write. A Chorus
+   follow-up writes the askKey into the line and drops its tail.
+5. The lines go as CLI arguments, the felt-check precedent.
+6. A `gone` line is reported and never put, since it has no card.

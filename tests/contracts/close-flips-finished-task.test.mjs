@@ -372,7 +372,8 @@ test('T14: task-writer § 5 makes a capture taken mid-task name the worked task'
 const FILES = () => ({ [CLOSE]: readIf(CLOSE), [WRITER]: readIf(WRITER), [CONTEXT]: readIf(CONTEXT) })
 
 // T15: task-writer § 4c files undated without asking, dedups first and decides the project (never asks it); § 1 points
-// at it, and its two ADR 0054 asks (items 1 and 4) stand for stash and defer.
+// at it, and its one ADR 0054 ask (item 4's question) stands for stash and defer. Item 1's ask is designed out (p75-2):
+// task-home's rule takes the longest `repos:` entry, and a tie falls through to items 2 to 4.
 function check4c(F) {
   const out = []
   const s4c = slice(F[WRITER] ?? '', /^## 4c\./, /^## 5\./)
@@ -386,10 +387,8 @@ function check4c(F) {
   if (flat.includes('AskUserQuestion')) out.push('§ 4c names AskUserQuestion')
   if (PLAIN_ASK.test(flat)) out.push('§ 4c holds a plain ask')
   const s1 = collapse(slice(F[WRITER] ?? '', /^## 1\./, /^## 2\./) ?? '')
-  if (!s1.includes("A follow-up filed under § 4c never stops on item 1's or item 4's question")) out.push('§ 1 lacks its § 4c pointer')
-  for (const a of ['else `AskUserQuestion` offering those matches', '**Still ambiguous** → ask via `AskUserQuestion`']) {
-    if (!s1.includes(a)) out.push(`§ 1 lacks its ADR 0054 anchor ${a}`)
-  }
+  if (!s1.includes("A follow-up filed under § 4c never stops on item 4's question")) out.push('§ 1 lacks its § 4c pointer')
+  if (!s1.includes('`AskUserQuestion` offering the likely notes')) out.push('§ 1 lacks its ADR 0054 anchor')
   return out
 }
 test('T15: task-writer § 4c files undated without asking, dedups first and decides the project', () => {
@@ -400,6 +399,14 @@ test('T15 control: § 4c without its decided project fails', () => {
   const cut = F[WRITER].replace(/- \*\*The project, decided\.\*\*[\s\S]*?(?=- \*\*Shape\.\*\*)/, '- **The project.** Resolve it by § 1.\n')
   assert.notEqual(cut, F[WRITER], 'the decided-project bullet is there to cut')
   assert.ok(check4c({ ...F, [WRITER]: cut }).some((x) => /the session's own project/.test(x)))
+})
+test("T15 control: § 1 without its § 4c pointer or item 4's ask fails", () => {
+  const F = FILES()
+  for (const [from, miss] of [[/never stops on\s+item 4's question/, '§ 4c pointer'], [/`AskUserQuestion`\s+offering the likely notes/, 'ADR 0054 anchor']]) {
+    const cut = F[WRITER].replace(from, 'stops')
+    assert.notEqual(cut, F[WRITER], `${from} is there to cut`)
+    assert.ok(check4c({ ...F, [WRITER]: cut }).some((x) => x.endsWith(miss)), `${from} cut should miss ${miss}`)
+  }
 })
 
 // T16: the Guardrails bullet and the description file follow-ups undated; the old gate's wording is gone.

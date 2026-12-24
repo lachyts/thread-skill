@@ -104,8 +104,13 @@ because the pass reads one list across all of them and each writer must read tha
 section), and a park's `status: parked` with `parked-by:`, forms every engine reads; `sign-ruling` writes
 approve-gates' own signature (an `## Approved gates` line, `_sign_route`'s flip, a `## Notes` line, a `gate-signed` and
 a `ready` line), which every engine reads as approve-gates', and its `--unsign` puts back the `## Gate pending` form
-every engine reads; `leg.py wait-on` writes, under the same Leg lock, a row's `blocked-by:`, `status:` and `## Blocker
-diagnosis` run and one Leg-log line in `set aside`'s grammar, which every live snapshot's `parse_log` reads.
+every engine reads; its `--publish` (p72-2, ADR 0090 § p72-2), run by a Leg on its own `in_progress` row, writes an
+`## Approved gates` line `(approved <date>, settled publish, signed by its Leg on his ruling)`, which `GATE_ANNOT_RE`
+reads as approve-gates' annotation, a `## Notes` line and a `## Stops pass` entry, and no `gate-signed` line; `leg.py wait-on` writes, under the same Leg lock, a row's `blocked-by:`, `status:` and `## Blocker
+diagnosis` run and one Leg-log line in `set aside`'s grammar, which every live snapshot's `parse_log` reads, and on a
+parallel note (p72-5, ADR 0090 § p72-5) a task's `blocked-by:`, `status: open` and `## Blocker diagnosis` run with its
+`owner:` removed, and no Leg-log line and nothing in the rollout note, forms every engine's `next` reads as it reads
+any `blocked-by:` dependency.
 
 An `engine-snapshot:` line, whatever its exit code, means a wrong root, never the script's own failure: re-run the
 same command once from the root it names. An unstamped note, an archived note whose snapshot is gone, and a task
@@ -203,7 +208,7 @@ reads). `rollouts.toml` carries a top-level `schema`: an older reader ignores a 
 refuses a typo, and every writer that adds a newer key raises the line (rollout-settings.py's header). `inert_paths`
 (p29-3, ADR 0045) is the first schema-2 key: an older snapshot ignores it and re-runs its verifier, and inert-paths.py's
 `record` refuses to raise the line while a live rollout's engine root cannot read the new file. `test_credentials` (ADR
-0063) is the first schema-3 key: an older snapshot ignores it, so its rollouts ask every credential gate as before. `test_logins` (p37-4) is the first schema-5 key: an older snapshot ignores it, so its rollouts ask the Login gate as before. `weight_mem_gb` and `weight_cores` (p53-3) are the first schema-6 keys: an older snapshot ignores them, so its slot-taken records the built-in Weight. `unreachable_paths` (p52-1, ADR 0081 d1) is the first schema-7 key: an older snapshot ignores it, and its engine takes no mark. `metered_keys` (p56-6) is the first schema-9 key: an older snapshot ignores it, so its rollouts ask the metered-key gate as before. The four `fable_ceiling_<role>` keys (p46-10) are the first schema-10 keys: an older snapshot ignores them, so its rollouts keep drawing on the ladder's `[share]` seed and its engine's first reviewer reads it: a landed ceiling reaches only p46-10+ snapshots. The plugin's
+0063) is the first schema-3 key: an older snapshot ignores it, so its rollouts ask every credential gate as before. `test_logins` (p37-4) is the first schema-5 key: an older snapshot ignores it, so its rollouts ask the Login gate as before. `weight_mem_gb` and `weight_cores` (p53-3) are the first schema-6 keys: an older snapshot ignores them, so its slot-taken records the built-in Weight. `unreachable_paths` (p52-1, ADR 0081 d1) is the first schema-7 key: an older snapshot ignores it, and its engine takes no mark. `metered_keys` (p56-6) is the first schema-9 key: an older snapshot ignores it, so its rollouts ask the metered-key gate as before. The four `fable_ceiling_<role>` keys (p46-10) are the first schema-10 keys: an older snapshot ignores them, so its rollouts keep drawing on the ladder's `[share]` seed and its engine's first reviewer reads it: a landed ceiling reaches only p46-10+ snapshots. `read_keys` (p72-3) is the first schema-11 key: an older snapshot ignores it, so its rollouts ask the read gate as before. The plugin's
 hooks run from the Primary checkout, not a snapshot, so the Stop-hook driver's `STATUS_RE` and the `ROLLOUT-STATUS`
 line it parses are a cross-version contract (hooks/rollout-stop-driver.py).
 So are the compaction count and its line (ADR 0085 d3 and d4, p55-4; execute § 1.5 *After a compaction*). The count
@@ -273,7 +278,11 @@ stop (p47-12) is engine-side too: only an engine at p47-12 or later writes a row
 only a `reconcile` and an `inputs` at p47-12 or later read it as reasonClass `classifier` and set it aside for him; an
 older one reads it as a plain blocked row, an agent block the automatic retry re-enters, as before. The task note's `unreachable: true` stamp and
 its `## Felt check` lines (p52-2, ADR 0081 d3; vault-grammar § Felt check) are written by a `reconcile` at p52-2 or later
-only; an older engine ignores both, so its tasks take a single master review and no check. `felt-check` and
+only; an older engine ignores both, so its tasks take a single master review and no check. A `reconcile` from p52-2 up
+to p73-1 writes the open line on a stamped task of every project; only a root at p73-1 or later gates it on a project
+note's `public: true` (ADR 0081 d3 as amended). `reconcile` is guarded, so it runs from the rollout's pinned root: a
+rollout pinned to an older one keeps opening internal work's checks until it moves to a newer root, and `felt-check
+--list` and `needs-you`, left whole by p73-1, list them from any root. `felt-check` and
 `unfinished-rollout.py needs-you` read them from any root at p52-2 or later (`felt-check` is guard-exempt: it writes
 only a `## Felt check` line, a Proof log line no older reader parses and a new loose task). `prove` runs from the
 Primary refresh's root, so the hold a Felt check puts on a carried fix needs a root at p52-2 or later there: an older
@@ -383,7 +392,8 @@ approve-gates' annotation, its `gates_signed:`, `status:` and `ready:` as `_sign
 `--unsign`'s `## Gate pending` lines, `status: gate-pending` and `gates_signed:` removed; `gate-signed` with
 `by: stops-pass` (an older `score.py` reads it as his sign-off: an older snapshot's score counts the pass's act as his);
 and `wait-on`'s `blocked-by:` entries, `status:` and `## Blocker diagnosis` runs (`Named by the Stops pass:`, `Set aside
-by the Stops pass:`, `Wait withdrawn on his word:`) and its Leg-log `set aside` line. Cleared for you (`cleared.jsonl`,
+by the Stops pass:`, `Wait withdrawn on his word:`) and its Leg-log `set aside` line, on a parallel task (p72-5) the
+same entries, `status:` and runs with its `owner:` removed and no Leg-log line. Cleared for you (`cleared.jsonl`,
 run_record.py's `cleared`) is a reserved record file no older engine reads: an older record reader would list it as a
 record with no engine line, as it lists `machine.jsonl`, and the weekly reading, which runs from the newest root,
 reserves it.

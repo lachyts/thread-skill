@@ -4,11 +4,12 @@
 // thread-skill-p62-3): the route lands it per research-landing.md, marks a landed THREAD.md section with its
 // `Landed:` line (§ 6's update for stash and defer, close's step 7 before its THREAD.md write), and prints the
 // Save line in its own confirmation (task-writer § 7 for stash and defer, close's "What landed" report for
-// close); no skill still words the retired offer. task-writer § 1.1 and process-scan rung 2
-// both handle a `repos:` lookup that matches more than one project note. A lost clause, a restated
+// close); no skill still words the retired offer. task-writer § 1 resolves the project by task-home's
+// Linking rule (p75-2): its item 1 takes the longest `repos:` entry, so an experiment beats its umbrella, and a tie
+// falls through to item 2; process-scan rung 2 narrows a multi-match silently. A lost clause, a restated
 // ceiling or a dropped Save-line channel fails here. The file also pins the one project-note glob shared by
-// the three `repos:` lookup sites (task-writer § 1.1, process-scan rung 2, orient § 1), so a nested
-// sub-project note is seen by all of them, rejects any shallower `Work/Projects/` glob under skills/, and
+// the two `repos:` lookup sites that grep for themselves (process-scan rung 2, orient § 1), so a nested
+// sub-project note is seen by both, rejects any shallower `Work/Projects/` glob under skills/, and
 // pins orient's sweep of project-tagged notes at any depth and its area source (`area:` frontmatter
 // first, as process-scan rung 3). Reads files only; a missing file or section is a named
 // assertion failure, never a crash at load.
@@ -23,7 +24,8 @@ const CLOSE = 'skills/close/SKILL.md'
 const STASH = 'skills/stash/SKILL.md'
 const DEFER = 'skills/defer/SKILL.md'
 const ORIENT = 'skills/orient/SKILL.md'
-// The project-note set every `repos:` lookup greps: every depth, so nested sub-project notes are seen.
+// The project-note set every `repos:` lookup that greps for itself reads: every depth, so nested sub-project notes are
+// seen.
 const PROJECT_GLOB = '~/repos/obsidian/Work/Projects/**'
 
 // The backticked glob after "`repos:` frontmatter across" in `section`, or null.
@@ -83,15 +85,37 @@ test('the "10 non-empty lines" ceiling has one home under skills/', () => {
   assert.deepEqual(hits, [WRITER], `"10 non-empty lines" should occur only in ${WRITER}, found in: ${JSON.stringify(hits)}`)
 })
 
-test('task-writer § 1 item 1 handles more than one repos: match', () => {
-  const item1 = slice(slice(readIf(WRITER), /^## 1\./, /^## 2\./), /^1\. /, /^2\. /)
-  assertHas(item1, `${WRITER} § 1 item 1`, [
-    /exactly one match/i,
-    /more than one match/i,
-    /§ 1\.2–1\.4/,
-    /among the matches/,
-    /no match → § 1\.2/i,
-  ])
+// task-writer § 1 points at task-home's Linking bullet, the one rule, and words its item 1 as task-home does (p75-2):
+// task-home's two globs (never quoted here, so the rule keeps one copy), Archive skipped, the current path or a folder
+// above it, the longest entry first; a tie falls through to item 2. The misses, read collapsed, so a reflow is no miss.
+function linkingMisses(writer) {
+  const s1 = slice(writer, /^## 1\./, /^## 2\./)
+  if (s1 == null) return ['no § 1']
+  const item = (n) => collapse(slice(s1, new RegExp(`^${n}\\. `), new RegExp(`^${n + 1}\\. `)) ?? '')
+  const want = [
+    ['§ 1', collapse(s1), ['**Linking to a project**', '`~/.agents/knowledge/task-home.md`', "task-home's holds"]],
+    ['§ 1 item 1', item(1), ['the current path or a folder above it', "task-home's two globs", '`Work/Projects/Archive/` skipped',
+      'the longest entry wins', 'resolves to the experiment, not the umbrella']],
+    ['§ 1 item 2', item(2), ['on no match, or a tie']],
+  ]
+  return want.flatMap(([name, text, phrases]) => phrases.filter((p) => !text.includes(p)).map((p) => `${name} lacks ${p}`))
+}
+
+test("task-writer § 1 resolves by task-home's rule, the longest repos: entry first", () => {
+  assert.deepEqual(linkingMisses(readIf(WRITER)), [])
+})
+
+test('control: § 1 with its old exact-match grep, without the longest entry, or without the tie fails', () => {
+  const w = readIf(WRITER) ?? ''
+  for (const [from, to, miss] of [
+    [/task-home's two globs/, '`~/repos/obsidian/Work/Projects/**`', "task-home's two globs"],
+    [/the longest entry\s+wins/, 'the first entry wins', 'the longest entry wins'],
+    [/on no match, or a tie \([^)]*\)/, 'on no match', 'on no match, or a tie'],
+  ]) {
+    const cut = w.replace(from, to)
+    assert.notEqual(cut, w, `${from} is there to cut`)
+    assert.ok(linkingMisses(cut).some((x) => x.endsWith(miss)), `${from} cut should miss ${miss}`)
+  }
 })
 
 test('process-scan rung 2 narrows a multi-match silently', () => {
@@ -182,9 +206,9 @@ test('no skill still offers to land research', () => {
   assert.deepEqual(hits, [], `research saves without asking (estate ADR 0026), yet the retired offer is worded in: ${JSON.stringify(hits)}`)
 })
 
-test('the three repos: lookup sites share one project-note glob', () => {
+// task-writer § 1.1 is no site here: it reads task-home's two globs (linkingMisses above pins the pointer).
+test('the two repos: lookup sites that grep for themselves share one project-note glob', () => {
   const sites = [
-    [`${WRITER} § 1 item 1`, slice(slice(readIf(WRITER), /^## 1\./, /^## 2\./), /^1\. /, /^2\. /)],
     [`${SCAN} § Project directory resolution rung 2`,
       slice(slice(readIf(SCAN), /^## Project directory resolution/, /^## (?!Project directory resolution)/), /^2\. /, /^3\. /)],
     [`${ORIENT} § 1 "Bare invocation" bullet`,
@@ -200,6 +224,8 @@ test('the three repos: lookup sites share one project-note glob', () => {
 // Every `Work/Projects/…` path token in `text` that is a glob (has a `*`) but never descends (no `**`),
 // e.g. `Work/Projects/*.md`, `Work/Projects/<Area>/*.md` or `Work/Projects/*/*.md`. A literal path such
 // as the scoped reshuffle's new-project path (reshuffle.md R5.5) `Work/Projects/<Area>/<Project>.md` has no `*` and is not a hit.
+// task-home's two fixed globs are such globs: task-writer § 1.1 names them only as task-home's (p75-2), so they stay
+// in task-home, outside skills/.
 function shallowGlobs(text) {
   return (text.match(/Work\/Projects\/[^\s`'")\]]*/g) ?? []).filter((t) => t.includes('*') && !t.includes('**'))
 }

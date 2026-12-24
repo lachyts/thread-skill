@@ -232,10 +232,10 @@ handed, clear-halt, restarted, copies, land):
       or the call's own minutes from its start to its return when longer (p41-7: a Capacity wait has no standing line).
   change --task <t> [--top <toplevel>]       (read-only, no lock)
       Per `leg_base` checkout: the commits in `<sha>..HEAD` whose message has a `Task: [[<t>]]` line, their paths
-      minus `docs/reviews/`, the `:(literal)` pathspecs, and a WARN per commit on the range's own line (own_line: first
-      parents, a land merge's second) with no `Task:` line at all, unless it touches only `docs/reviews/` (what a land
-      merge brought in is never this checkout's own), those commits' shas in `bare`. `codeWriting` is any trailered
-      commit. `stray` is one WARN per commit of
+      minus `docs/reviews/`, the `:(top,literal)` pathspecs (top: they resolve from the toplevel whatever the cwd), and
+      a WARN per commit on the range's own line (own_line: first parents, a land merge's second) with no `Task:` line
+      at all, unless it touches only `docs/reviews/` (what a land merge brought in is never this checkout's own), those
+      commits' shas in `bare`. `codeWriting` is any trailered commit. `stray` is one WARN per commit of
       the task's that went into a Chain copy's primary instead (stray_of: per `leg_primary_base` entry, the trailered
       commits in `<primary base>..HEAD --not refs/heads/chain/<rollout>`, so a hand merge of the chain is never stray,
       minus each `🔀 land: merge chain/<X> into <d>` merge's chain side, its `<first parent>..<second parent>`
@@ -294,7 +294,7 @@ handed, clear-halt, restarted, copies, land):
       reviewed, codeWriting, report, fixesCheck, checkFiled, dryRun}: `report` claim's, `fixesCheck` the check's doc
       (null when none was due) and `checkFiled` its filed ids ([] for a task that is no report).
   set-aside --task <t> (--reason <text> | --scan-ask) [--kind block|gate] [--status blocked|review-blocked|plan-blocked]
-            [--revert] [--gate <gate>]... [--waits-on <task>]... [--nothing-stands]
+            [--revert] [--gate <gate>]... [--waits-on <task>]... [--nothing-stands] [--mid-work]
       --reason and --scan-ask are one required, exclusive choice; --scan-ask without --revert, or with --kind gate, is
       usage (exit 2). The Security check gate (security_gate) runs after the owner checks, before any write, and only
       for this Leg's own claim (in progress, owned leg-<n>), never a gate set-aside. There a `security_checks:` neither
@@ -331,7 +331,9 @@ handed, clear-halt, restarted, copies, land):
       tracked and untracked, read after the reverts) stand as they are. Then `leg_standing: [...]` (after leg_base)
       names the kept commits' files that stand and those uncommitted paths (claim_token on the primary, reviews and
       bookkeeping aside), and the row's in-place cell tokens (no `repo:` token under a Chain copy's primary), these
-      last left out with --nothing-stands or for a gate at the row's first claim;
+      last left out with --nothing-stands or for a gate at the row's first claim, unless --mid-work (p72-2: a gate
+      met after a write, such as a staged Webflow change; with --kind block or with --nothing-stands it is usage, exit
+      2);
       `["cell"]` when it cannot say (no or a damaged `leg_base`, a checkout not put back, unlistable paths, a status
       git cannot read, uncommitted paths in a top with no pair); and
       `leg_kept: ["<top>@<sha40>", …]` the kept commits that stand (removed when none). With no window: a row never set
@@ -422,8 +424,8 @@ handed, clear-halt, restarted, copies, land):
       Logs `follow-on [[f]] (close|post-item <k>)` against the latest Leg, closed or not. After Complete (the note
       read from `Archive/Rollouts/`) it files the task alone: no pointer and no log line, since the archived note's
       committed Completion log is the chain's final record (`pointer: false`); --item there is exit 1.
-  wait-on --task <t> --why <w> (--waits-on <f>... | --title <x> [--surface <s>]... | --broken | --withdraw) [--ran <m>]
-        [--gh-bin gh]
+  wait-on --task <t> --why <w> (--waits-on <f>... | --title <x> [--surface <s>]... | --broken | --withdraw |
+        --not-taken [--overturn]) [--ran <m>] [--gh-bin gh]
       The Stops pass's no-Leg door (p71-4, ADR 0090 § p71-4; skills/repair/stops.md), the one write_wait's docstring
       names: under the Lock with no Leg open (an open one is exit 1), guard-exempt beside status (GUARD_EXEMPT), refused
       with validate_note's refusals but `chain_copies:` (so a paused note gets begin's own sentence) and on an archived
@@ -441,7 +443,25 @@ handed, clear-halt, restarted, copies, land):
       _stops_repeat: `[no-change]`), then refused unless the row is queued and its latest `## Blocker diagnosis` run opens
       `Named by the Stops pass:`; it drops the `blocked-by:` entries that run's `Waits on` line names (_drop_blocked_by),
       sets `status: blocked`, appends a run `Wait withdrawn on his word: <w>` and the Leg-log line, and writes the
-      `overturned` and `his` entries, one stamp, one save. A filed follow-up stays in the backlog.
+      `overturned` and `his` entries, one stamp, one save. A filed follow-up stays in the backlog. The `status:
+      blocked` is journaled with its guard (_withdraw_blocked): a task that reads any status but open, as read or as
+      the save reads it again under the note's lock (a lead's claim once the awaited work landed), is exit 1 and its
+      note unwritten.
+      --not-taken (p72-1, ADR 0090 § p72-1; act `taken-back`) is the pass's take-back of a row it handed back after a
+      sign-in stop that no session took: refused unless the row is the stops list's handed-back entry (state B), and
+      while that entry reads held; it sets the row aside again as it was (`status: blocked`, `handed_back:` removed, a
+      `## Blocker diagnosis` run repeating its reason line, so its key is the same), runs the carry stamp (so it holds
+      what it held before the hand-back) and appends the `set aside` line and the `taken-back` entry. With --overturn it is his undo of the hand-back (the undo table's `handed-back`),
+      never the pass's: on an unclaimed row only (a claimed one is exit 1), the same set-aside, then the `overturned`
+      and `his` entries (`sign-in-overturned`).
+      On a parallel note (p72-5, ADR 0090 § p72-5; wait_on_parallel, dispatched under the Lock before any chain
+      read): --waits-on and --title take a `blocked` task set aside at its run with no valued `pr:` or `integrating:`
+      and write the same task-note forms (`owner:` removed, `status: open`, `blocked-by:`, the `Named by the Stops
+      pass:` run with its `Waits on` line, the `## Stops pass` entry), with no Leg-log line and nothing in the
+      rollout note; a wait that would leave the rollout only waiting (no other needs-you item of a
+      PARALLEL_WAIT_KEEPS source on it, no other task of it running, integrating, awaiting Integration or queued with
+      every dependency met) is exit 1, nothing written. --withdraw is his undo as above, with no Leg-log line;
+      --broken and --not-taken are a chain's forms, exit 1.
   close --outcome handoff|complete|stuck|idle|stopped|halt [--reason <r>] [--cwd <dir>] [--disposition <k>=<text>]...
         [--log-line <text>]... [--also <path>]... [--reflection <text>]
       --reflection (close-score.py's one line, legs.md § Complete step 3) is required with --outcome complete and
@@ -723,7 +743,8 @@ by position:
   - <stamp> Leg <N> took [[t]] (inherited from Leg <K>)
   - <stamp> Leg <N> done [[t]] (verify pass|none[; reviewed <doc>[, <doc>]][; fixes check filed #<n>[, #<m>]])
   - <stamp> Leg <N> set aside [[t]] (<status>): <reason>[; waits on [[f]], [[g]]] (the tail only on a named wait's
-    `(open)` line: set-aside --waits-on, ADR 0090 d1; wait-on writes the same line under the highest, closed Leg, p71-4)
+    `(open)` line: set-aside --waits-on, ADR 0090 d1; wait-on writes the same line under the highest, closed Leg, p71-4,
+    and its --not-taken form the take-back's line, p72-1)
   - <stamp> Leg <N> reverted <sha> in <top>
   - <stamp> Leg <N> kept <sha> in <top>: <why> (a commit a set-aside could not or would not revert, p71-2)
   - <stamp> Leg <N> closed: handoff to Leg <N+1> in <alias> from <folder> | chain complete | chain stuck: <k> set
@@ -3015,7 +3036,7 @@ def change_of(note, slug, only_top=None, done=False):
         warns = [f"WARN: {sha[:12]} {subj!r} in {top} carries no Task: line" for sha, subj in bare]
         tops.append({"top": top, "base": base, "head": head,
                      "commits": [{"sha": s, "subject": subj} for s, subj, _ in mine], "paths": paths,
-                     "spec": [f":(literal){p}" for p in paths], "warns": warns, "bare": [sha for sha, _subj in bare]})
+                     "spec": [f":(top,literal){p}" for p in paths], "warns": warns, "bare": [sha for sha, _subj in bare]})
     return tops
 
 
@@ -4507,6 +4528,10 @@ def cmd_set_aside(ctx, a):
             raise Refuse(2, "--kind gate needs one --gate per pending gate (`None` is no gate)")
         if kind == "gate" and a.revert:
             raise Refuse(2, "a gate set-aside reverts nothing: gates come before any write")
+        if a.mid_work and kind != "gate":
+            raise Refuse(2, "--mid-work keeps a gate set-aside's places: a block set-aside keeps them already")
+        if a.mid_work and a.nothing_stands:
+            raise Refuse(2, "--mid-work and --nothing-stands say opposite things")
         waits = check_wait(chain, r, a.waits_on) if a.waits_on else []   # before any write, and before --revert's git
         reason = security_gate(ctx, chain, n, r, a)
         # p71-2 (ADR 0090 § p71-2): what of the row's work stands once it is set aside. Read before any write, from the
@@ -4578,8 +4603,10 @@ def cmd_set_aside(ctx, a):
         # The stamps (p71-2): what the row holds while it is set aside (_aside_rule reads them back).
         carried = not window and lg["prev"]
         if window:
-            # A gate at the row's first claim comes before any write, so nothing of it stands in place.
-            in_place = not (a.nothing_stands or (kind == "gate" and lg["claims"] == 1 and not foreign))
+            # A gate at the row's first claim comes before any write, so nothing of it stands in place; one met mid-work
+            # (p72-2: a staged Webflow change at the publish step) passes --mid-work, and its places stand.
+            in_place = not (a.nothing_stands or
+                            (kind == "gate" and lg["claims"] == 1 and not foreign and not a.mid_work))
             standing = standing_stamp(chain, r, kept, whole, in_place, dirty)
             stand = [f"{k['top']}@{k['sha']}" for k in kept if k["standing"]]
             note.set(STANDING_KEY, _inline(standing), after=("leg_primary_base", "leg_base"))
@@ -4835,15 +4862,26 @@ def cmd_wait_on(ctx, a):
     reconcile-rollout.py's _stops_act and writes its Cleared for you pair in the same process; each appends one line in
     set-aside's grammar under the highest Leg (none on a log with no Leg) and runs the carry stamp. --waits-on names
     the task a blocked row waits on (act `waits`), --title files that task first, --broken sets aside a queued row whose
-    dependency never lands (act `set-aside`), and --withdraw is his undo of a wait the pass named."""
-    forms = [x for x in (bool(a.waits_on), a.title is not None, a.broken, a.withdraw) if x]
+    dependency never lands (act `set-aside`), and --withdraw is his undo of a wait the pass named. --not-taken (p72-1,
+    act `taken-back`) sets aside again a row the pass handed back that no session took (wait_not_taken), and with
+    --overturn is his undo of that hand-back."""
+    forms = [x for x in (bool(a.waits_on), a.title is not None, a.broken, a.withdraw, a.not_taken) if x]
     if len(forms) != 1:
-        raise Usage("wait-on takes one of --waits-on, --title, --broken or --withdraw")
+        raise Usage("wait-on takes one of --waits-on, --title, --broken, --withdraw or --not-taken")
     if not (a.why or "").strip():
         raise Usage("wait-on needs --why")
     if a.surface and a.title is None:
         raise Usage("--surface goes with --title")
+    if a.overturn and not a.not_taken:
+        raise Usage("--overturn goes with --not-taken")
     with Lock(ctx):
+        if ctx.rollout.is_file():   # p72-5: a parallel note's wait (wait_on_parallel); a missing one is Chain's refusal
+            try:
+                parallel = rr._shape(rr.Note(ctx.rollout)) != "serial"
+            except (OSError, ValueError):
+                parallel = False   # a note that will not read: Chain refuses it with its own line
+            if parallel:
+                return wait_on_parallel(ctx, a)
         chain = Chain(ctx)
         validate_note(ctx, chain, copies=False)
         ol = chain.open_leg()
@@ -4853,6 +4891,8 @@ def cmd_wait_on(ctx, a):
         r = task_note(chain, a.task)
         if a.withdraw:
             return wait_withdraw(ctx, chain, r, a)
+        if a.not_taken:
+            return wait_not_taken(ctx, chain, r, a)
         prior = _aside_rule(chain, r)   # before any write
         st = rr._status(r.note)
         filed, title_base, surfaces = None, None, []
@@ -4937,12 +4977,170 @@ def cmd_wait_on(ctx, a):
                 "waitsOn": waits, "filed": filed, "noChange": out is None, "dryRun": False}
 
 
+# ---- wait-on on a parallel rollout (p72-5, ADR 0090 § p72-5) ---------------------------------------------------------
+
+# rr._queue_state's words as a Row's state (leg's words): what wait_withdraw and the shim read
+PARALLEL_ROW_STATES = {"merged": "done", "queued": "queued", "running": "running", "set-aside": "set-aside"}
+
+
+class _ParallelRow:
+    """A parallel rollout's linked task as the reused chain functions read a Row (p72-5): `slug` (the note's stem as
+    spelt), `path`, `note`, `state` in leg's words (PARALLEL_ROW_STATES over rr._queue_state; integrating, awaiting
+    Integration, folded and any other read `other`) and `stage` (a set-aside's setAsideAt: run, gate or integration;
+    else None)."""
+
+    def __init__(self, path, note):
+        self.slug, self.path, self.note = path.stem, path, note
+        state, at = rr._queue_state(note)
+        self.state = PARALLEL_ROW_STATES.get(state, "other")
+        self.stage = at if state == "set-aside" else None
+
+
+class _ParallelView:
+    """The shim a parallel wait passes where the chain functions take a Chain (p72-5), with exactly what they read:
+    `ctx` (free_name reads ctx.tasks), `note` (the rollout's, write_followup's `projects:`), `index` (_scan's:
+    check_wait's rr._dep_status, rr._fold_unit and rr._upstream, and free_name's taken names), `last_n()` 0 (so
+    wait_withdraw writes no Leg-log line and reads no chain note) and `row(slug)` (a _ParallelRow for a note of _scan's
+    `linked`, else None). It has no rows, log, legs, linked, open_leg, counted or contend: a chain read raises
+    AttributeError."""
+
+    def __init__(self, ctx, note, linked, index):
+        self.ctx, self.note, self.index = ctx, note, index
+        self._by = {p.stem.lower(): (p, n) for p, n in linked}
+
+    def last_n(self):
+        return 0
+
+    def row(self, slug):
+        entry = self._by.get(str(slug).lower())
+        return _ParallelRow(*entry) if entry is not None else None
+
+
+def wait_on_parallel(ctx, a):
+    """`wait-on` on a parallel rollout (p72-5, ADR 0090 § p72-5; cmd_wait_on dispatches here under the Lock): the Stops
+    pass's rule 2 for a parallel task. --waits-on and --title name what a `blocked` task set aside at its run, with no
+    valued `pr:` or `integrating:`, waits on, as a chain's row's (write_wait, write_followup, through _ParallelView),
+    and --withdraw is his undo (wait_withdraw). It refuses, nothing written (exit 1): --broken and --not-taken (a
+    chain's forms), a task not linked to the rollout, any other state, check_wait's refusals, through _stops_act a stop
+    not listed or held, and (its precheck) a wait that would leave the rollout only waiting (reconcile-rollout.py's
+    _parallel_kept, with t out of the count): no needs-you item of a PARALLEL_WAIT_KEEPS source on it but t's, of any
+    owner, and no other unlanded linked task that is running, integrating, awaiting Integration, or queued with every
+    dependency met. A parallel lead never comes back by itself when f lands, so that stop stays his (rule 5); a later
+    parallel defer that would leave this wait as all its rollout holds is refused too (_stops_refuse). In one save of
+    the task note (Note.save's lock and journal) it writes the chain's task-note forms (`owner:` removed, `status:
+    open`, `blocked-by:`), a `## Blocker diagnosis` run `Named by the Stops pass: <w>` with its `Waits on [[f]]` line,
+    the `## Stops pass` entry and the Cleared for you pair. It writes no Leg-log line and never the rollout note, and
+    keeps the task's tree, branch and retry counters."""
+    if a.broken or a.not_taken:
+        raise Refuse(1, f"{ctx.slug} is a parallel rollout: --broken and --not-taken are a chain's forms; nothing "
+                        "written")
+    try:
+        note = rr.Note(ctx.rollout)
+        linked, index = rr._scan(ctx.rollout, ctx.tasks)
+    except (OSError, ValueError) as e:
+        raise Refuse(1, f"{ctx.slug} cannot be read ({e}); nothing written")
+    view = _ParallelView(ctx, note, linked, index)
+    r = view.row(a.task)
+    if r is None:
+        raise Refuse(1, f"[[{a.task}]] is not a task linked to [[{ctx.slug}]]; nothing written")
+    if a.withdraw:
+        return wait_withdraw(ctx, view, r, a)
+    st = rr._status(r.note)
+    if st != "blocked" or r.stage != "run" or rr._valued(r.note.get("pr")) or rr._valued(r.note.get("integrating")):
+        why = "its PR stands" if rr._valued(r.note.get("pr")) else \
+            "it is at Integration" if r.stage == "integration" or rr._valued(r.note.get("integrating")) else \
+            f"it is {st or 'open'}"
+        raise Refuse(1, f"[[{r.slug}]]: {why}: a parallel wait takes a `blocked` task set aside at its run, with no "
+                        "PR; nothing written")
+    filed, title_base, surfaces = None, None, []
+    if a.title is not None:
+        title_base = f"{project_of(ctx)}-followup-{kebab(a.title)}"
+        filed = free_name(view, title_base)
+        waits = [filed]
+        for raw in a.surface or ():   # before the `began` line: a bad token writes nothing
+            try:
+                surfaces.append(sc.fmt_token(sc.added_token(raw)))
+            except ValueError as e:
+                raise Refuse(1, f"--surface {raw}: {e}; nothing written")
+    else:
+        waits = check_wait(view, r, a.waits_on)
+    reason = a.why.strip()
+    named = ", ".join(f"[[{f}]]" for f in waits)
+    diag = f"{rr.NAMED_BY_PASS} {reason}\n\n{WAITS_ON_LINE}{named}"
+
+    def keys(R):
+        return [(s["key"], s["home"]) for s in R.out["stops"]
+                if s["source"] == "set-aside" and (s.get("task") or "").lower() == r.slug.lower()]
+
+    def extra(R, stop):
+        f = {"waitsOn": list(waits)}
+        if filed:
+            f["filed"] = filed
+        if a.ran:
+            f["ran"] = rr._stops_fold(a.ran, 80)
+        return f
+
+    def precheck(R, stops):
+        if rr._parallel_kept(R.items, ctx.slug.lower(), linked, index, {r.slug.lower()}):
+            return
+        raise rr._StopsRefused(f"[[{r.slug}]]: a wait would leave [[{ctx.slug}]] only waiting (nothing else of it on "
+                               f"needs-you or able to run), and a parallel lead never comes back by itself when "
+                               f"{named} lands: mark it his")
+
+    def write(R, stops, acts):
+        if filed:
+            body = [f"# {a.title.strip()}", "", reason, "", f"Filed by the Stops pass for [[{r.slug}]] of "
+                                                            f"[[{ctx.slug}]]."]
+            fm = (["surfaces:"] + [f"  - {json.dumps(s, ensure_ascii=False)}" for s in surfaces]) if surfaces else []
+            write_followup(ctx, view, title_base, a.title, body, fm)
+        tnote = rr.Note(r.path)
+        if filed:
+            tnote.remove("owner")
+            tnote.set("status", "open")
+            tnote.apply(_add_blocked_by, waits)
+        else:
+            write_wait(view, r, tnote, waits)
+        tnote.append_run(BLOCKER, diag, ctx.now)
+        for x in acts:
+            tnote.append_line(rr.STOPS_PASS_SECTION,
+                              rr._stops_entry(ctx.stamp, "waits", x["source"], x["key"], x["why"]))
+        save(ctx, tnote)
+
+    if ctx.dry:
+        return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": "waits", "status": "open",
+                "waitsOn": waits, "filed": filed, "dryRun": True}
+    try:
+        out = rr._stops_act(ctx.tasks, ctx.now, a.gh_bin, "waits", keys, reason, extra=extra, precheck=precheck,
+                            write=write)
+    except rr._StopsRefused as e:
+        raise Refuse(1, f"wait-on: {e}; nothing written")
+    return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": "waits", "status": "open",
+            "waitsOn": waits, "filed": filed, "noChange": out is None, "dryRun": False}
+
+
+class _NoteMoved(Exception):
+    """A journaled guard's refusal (_withdraw_blocked): the note moved since it was read, so its save writes nothing."""
+
+
+def _withdraw_blocked(note, slug):
+    """wait_withdraw's `status: blocked`, journaled with its guard (p72-5): _NoteMoved unless the note reads status open
+    (or none), both as it is read and as Note.save reads it again under the note's lock, so a lead that claimed the task
+    in between (the work it waited on landed) keeps its `in_progress`. On a parallel note nothing else stops that claim:
+    no Leg lock is held there, as a chain's open Leg is (cmd_wait_on refuses one)."""
+    st = rr._status(note)
+    if st not in ("", "open"):
+        raise _NoteMoved(f"[[{slug}]] reads status {st} now, no longer the queued wait it was read as (a lead claimed "
+                         "it once what it waited on landed)")
+    note.set("status", "blocked")
+
+
 def wait_withdraw(ctx, chain, r, a):
     """wait-on --withdraw (the undo table's `waits`): his undo of a wait the Stops pass named. The repeat path first,
     then: the row queued, no Leg open (the caller's check) and its latest `## Blocker diagnosis` run opening
-    NAMED_BY_PASS. It removes the `blocked-by:` entries that run's `Waits on` line names, sets `status: blocked`, appends
-    a run `Wait withdrawn on his word: <words>` and the Leg-log line, and writes the `overturned` entry and the `his`
-    entry for the set-aside it puts back, one stamp, in one save. A filed follow-up stays in the backlog."""
+    NAMED_BY_PASS. It removes the `blocked-by:` entries that run's `Waits on` line names, sets `status: blocked`
+    (through _withdraw_blocked, refused when the task moved since it was read), appends a run `Wait withdrawn on his
+    word: <words>` and the Leg-log line, and writes the `overturned` entry and the `his` entry for the set-aside it puts
+    back, one stamp, in one save. A filed follow-up stays in the backlog."""
     words = a.why.strip()
     try:
         lines = rr._stops_ledger()
@@ -4963,8 +5161,11 @@ def wait_withdraw(ctx, chain, r, a):
                         f"`{rr.NAMED_BY_PASS}`): nothing to withdraw; nothing written")
     key, home, source = waits_line["key"], waits_line["home"], waits_line["source"]
     note = rr.Note(r.path)
+    try:
+        note.apply(_withdraw_blocked, r.slug)   # first, so its replay under the save's lock refuses before any other
+    except _NoteMoved as e:
+        raise Refuse(1, f"wait-on --withdraw: {e}; nothing written")
     note.apply(_drop_blocked_by, named)
-    note.set("status", "blocked")
     note.append_run(BLOCKER, f"{rr.WAIT_WITHDRAWN} {words}", ctx.now)
     try:
         marked = rr._stops_marked_key(ctx.tasks, "set-aside", r.path, note)
@@ -4983,8 +5184,110 @@ def wait_withdraw(ctx, chain, r, a):
         rr._stops_pair([f], ctx.now, ctx.tasks, write)
     except rr._StopsRefused as e:
         raise Refuse(1, f"wait-on --withdraw: {e}; nothing written")
+    except _NoteMoved as e:   # its save's replay, after the `began`: left open, as a writer that never ran leaves one
+        raise Refuse(1, f"wait-on --withdraw: {e}; its note is unwritten, and its `began` line is left open, as a "
+                        "writer that never ran leaves one (stops' unrecorded[] reads it standing)")
     return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": "overturned", "status": "blocked",
             "dropped": named, "noChange": False, "dryRun": False}
+
+
+TAKEN_BACK = "Taken back by the Stops pass:"   # a --not-taken run's second line (its first repeats the reason)
+HANDED_UNDONE = "Hand-back undone on his word:"  # a --not-taken --overturn run's second line
+
+
+def wait_not_taken(ctx, chain, r, a):
+    """wait-on --not-taken (p72-1, ADR 0090 § p72-1): a row the Stops pass handed back after a sign-in stop and no Leg
+    claimed (state B: unfinished-rollout.py's handed_key) is set aside again as it stood. The caller holds the Leg lock
+    and has refused an open Leg. It sets `status: blocked`, removes `handed_back:`, appends a `## Blocker diagnosis` run
+    whose first line repeats the reason line verbatim (so its key is the same) and runs the carry stamp (carry_standing,
+    `prior` read before any write: an existing `leg_standing:` kept, an absent one stamped from _aside_rule's reading,
+    `[]` for a never-begun row), then one `set aside` line under the highest Leg. Without --overturn it is the pass's
+    act `taken-back`, recorded through reconcile-rollout.py's _stops_act (refused while the row's entry reads held);
+    with --overturn it is his undo of the hand-back (the undo table's `handed-back`, never the pass's): the repeat path
+    first, then the `overturned` pair through _stops_overturn_entries, `undoes: handed-back` and the key marked his
+    (its proposal OVERTURN_OPEN + `handed-back of <date>: <his words>`), one stamp, one save."""
+    try:
+        U = rr._stops_module()
+        key = U.handed_key(rr._stops_self(), r.note) if r.note is not None else None
+    except Exception as e:  # noqa: BLE001 — a reading that will not load refuses the act
+        raise Refuse(1, f"wait-on --not-taken: the stops reading will not load ({type(e).__name__}: {e}); nothing "
+                        "written")
+    words = a.why.strip()
+    if a.overturn:
+        try:
+            lines = rr._stops_ledger()
+        except rr._StopsRefused as e:
+            raise Refuse(1, f"wait-on --not-taken --overturn: {e}; nothing written")
+        handed = next((d for d in reversed(lines) if d.get("act") == "handed-back"
+                       and str(d.get("home") or "").casefold() == r.slug.casefold()), None)
+        if handed is not None:
+            try:
+                if rr._stops_repeat(ctx.tasks, ctx.now, handed["key"], handed["home"], "handed-back"):
+                    return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": "overturned",
+                            "noChange": True, "dryRun": ctx.dry}
+            except rr._StopsRefused as e:
+                raise Refuse(1, f"wait-on --not-taken --overturn: {e}; nothing written")
+        if handed is None or key is None or key != handed["key"]:
+            raise Refuse(1, f"[[{r.slug}]] holds no hand-back of the Stops pass that no Leg has claimed: nothing to "
+                            "undo; nothing written")
+    elif key is None:
+        raise Refuse(1, f"[[{r.slug}]] is no row the Stops pass handed back and no Leg claimed (status "
+                        f"{rr._status(r.note) if r.note is not None else 'none'}): nothing to take back; nothing written")
+    prior = _aside_rule(chain, r)   # before any write
+    reason = U.set_aside_reason(rr._stops_self(), r.note)
+    tail = f"{HANDED_UNDONE if a.overturn else TAKEN_BACK} {words}"
+
+    def put_back(note):
+        note.set("status", "blocked")
+        note.remove(rr.HANDED_BACK_KEY)
+        carry_standing(note, prior)
+        note.append_run(BLOCKER, f"{reason}\n\n{tail}", ctx.now)
+
+    def log_it():
+        if chain.last_n():
+            log_line(chain.note, leg_line(ctx, chain.last_n(), f"set aside [[{r.slug}]] (blocked): "
+                                                               f"{reason_text(reason, 200)}"))
+            save(ctx, chain.note)
+
+    if ctx.dry:
+        return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug,
+                "act": "overturned" if a.overturn else "taken-back", "dryRun": True}
+    if a.overturn:
+        try:
+            f = rr._stops_overturn_fields(handed["source"], key, r.slug, words, "handed-back", key, handed)
+
+            def write():
+                note = rr.Note(r.path)
+                put_back(note)
+                rr._stops_overturn_entries(note, ctx.stamp, handed["source"], key, words, "handed-back", key, handed)
+                save(ctx, note)
+                log_it()
+
+            rr._stops_pair([f], ctx.now, ctx.tasks, write)
+        except rr._StopsRefused as e:
+            raise Refuse(1, f"wait-on --not-taken --overturn: {e}; nothing written")
+        return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": "overturned", "status": "blocked",
+                "noChange": False, "dryRun": False}
+
+    def extra(R, stop):
+        return {"ran": rr._stops_fold(a.ran, 80)} if a.ran else {}
+
+    def write(R, stops, acts):
+        note = rr.Note(r.path)
+        put_back(note)
+        for x in acts:
+            note.append_line(rr.STOPS_PASS_SECTION, rr._stops_entry(ctx.stamp, "taken-back", x["source"], x["key"],
+                                                                    x["why"]))
+        save(ctx, note)
+        log_it()
+
+    try:
+        out = rr._stops_act(ctx.tasks, ctx.now, a.gh_bin, "taken-back", [(key, r.slug)], words, extra=extra,
+                            write=write)
+    except rr._StopsRefused as e:
+        raise Refuse(1, f"wait-on --not-taken: {e}; nothing written")
+    return {"verb": "wait-on", "rollout": ctx.slug, "task": r.slug, "act": "taken-back", "status": "blocked",
+            "noChange": out is None, "dryRun": False}
 
 
 # ---- land (ADR 0067 d3, d4) -------------------------------------------------------------------------------------------
@@ -8268,6 +8571,7 @@ def parser():
     s.add_argument("--status", choices=("blocked", "review-blocked", "plan-blocked"))
     s.add_argument("--revert", action="store_true")
     s.add_argument("--nothing-stands", action="store_true")   # p71-2: none of the task's in-place edits stand
+    s.add_argument("--mid-work", action="store_true")   # p72-2: a gate met mid-work: the row's in-place places stand
     s.add_argument("--gate", action="append", default=[])
     s.add_argument("--waits-on", action="append", default=[])
     sub.add_parser("post-items", parents=[common])
@@ -8279,6 +8583,8 @@ def parser():
     s.add_argument("--surface", action="append", default=[])
     s.add_argument("--broken", action="store_true")
     s.add_argument("--withdraw", action="store_true")
+    s.add_argument("--not-taken", action="store_true")   # p72-1: a pass hand-back no session took is taken back
+    s.add_argument("--overturn", action="store_true")    # p72-1: with --not-taken, his undo of that hand-back
     s.add_argument("--ran")
     s.add_argument("--gh-bin", default="gh")
     s = sub.add_parser("file-followup", parents=[common])
@@ -8332,9 +8638,10 @@ VERBS = {"begin": cmd_begin, "next": cmd_next, "wait": cmd_wait, "claim": cmd_cl
 ARCHIVE_REFUSED = ("claim", "wait", "smoke", "file-fix", "done", "security", "set-aside", "close", "handed",
                    "clear-halt", "restarted", "copies", "land", "wait-on")
 # The verbs any root runs (the Engine snapshot guard, ADR 0043): status writes nothing; wait-on (p71-4) is the Stops
-# pass's, run from the live root on any chain, and writes only forms every live snapshot reads (a row's `blocked-by:`,
-# `status:` and `## Blocker diagnosis` run, a Leg-log line in set-aside's grammar, a `## Stops pass` entry and a filed
-# follow-up), under the same Leg lock (engine-snapshot.md § Cross-version state).
+# pass's, run from the live root on any chain (and, p72-5, on a parallel note's task), and writes only forms every live
+# snapshot reads (a row's `blocked-by:`, `status:` and `## Blocker diagnosis` run, a Leg-log line in set-aside's
+# grammar, a `## Stops pass` entry and a filed follow-up), under the same Leg lock (engine-snapshot.md § Cross-version
+# state).
 GUARD_EXEMPT = ("status", "wait-on")
 
 

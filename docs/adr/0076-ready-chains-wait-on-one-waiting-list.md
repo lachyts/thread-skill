@@ -66,6 +66,10 @@ is pasted: a chain is listed or has a paste-ready prompt, never both. A Leg's ha
 repair lists it; repair rejoins a fixed or held chain with `leg.py restarted --listed` (d6). A Leg closed with a
 handoff counts as its chain's session (`closing Leg N`) until its hand-over is written.)*
 
+*(Amended by ADR 0090, 2026-12-20, p72-4: under the Stops pass no parent can stamp, so schedule's S7 stamps each chain
+note itself with `reconcile-rollout.py stamp-start --stops` when its prompt line reads `Stage: on` (the pass's own
+reading of the Stage), and at `Stage: off` stamps nothing and returns Leg 1's paste line (ADR 0090 § p72-4).)*
+
 *(Amended by ADR 0085 d5, 2026-11-25, p55-5: "Parallel rollouts keep one lead each, started as today" holds until a
 parallel lead hands over at its second compaction: its own `reconcile-rollout.py stamp-start --hand-over` lists the
 paused note for a fresh lead on the Stage, and off the Stage `hand-over --manual` prints one needs-you start line. Its

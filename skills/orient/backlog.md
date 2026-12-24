@@ -184,7 +184,8 @@ orient.** paragraph cites this list. A `## Decided for you` bullet is an agent's
    Waiting list, at any Leg: the `stamped` line is a parallel note's alone, so a chain never passes here), any
    rollout hold, readable or not, and an `on_merge:`. Its stop line is
    `waits on [[<prior>]]: <the unstarted line | hold_until <pr> | on_merge>; it stands (/thread:status [[<prior>]])`.
-   At `join <X>` (this project's rollout is running, ADR 0078 d6), the fork goes on to schedule step 7's **Join**: it
+   At `join <X>` (this project's rollout is running, or a lead holds it before its start, ADR 0078 d6 and p74-4),
+   the fork goes on to schedule step 7's **Join**: it
    writes no note, and returns `joined [[<X>]]` with its touched (each joined task).
    Any other final line of the check stops the fork with its stderr.
 7. schedule § 1.2's pickup sweep: not run (the call names its members on purpose).
@@ -210,8 +211,9 @@ orient.** paragraph cites this list. A `## Decided for you` bullet is an agent's
     (schedule § 3.6), so it is stamped. A spend or a
     test-credential hit gets its Planner line, or a credential hit § 3.6 records as a declared test Login (p37-4),
     the test-Login Planner line. A credential hit § 3.6 records as a declared metered key (p56-6) gets the
-    metered-key Planner line, and the spend one when its note holds none. A gate sets aside its task, never the
-    rollout (ADR 0008, ADR 0034).
+    metered-key Planner line, and the spend one when its note holds none. A credential hit § 3.6 records as a
+    declared read key (p72-3) gets the read-key Planner line. A gate sets aside its task, never the rollout (ADR
+    0008, ADR 0034).
 17. Step 4.5's merges: none, with the candidates named (the Pulse keys a task by its path).
 18. Step 4.7's rungs: none, with the hard tasks named.
 19. Step 5's order, Solo and Branch check: as written; Solo is listed in step 8's Decided for you.

@@ -311,6 +311,8 @@ Where it differs from what this ADR proposed:
 - (a) One wording serves three ADRs (this one, Chorus ADR 0119 and workspaces ADR 0014), not two.
 - (b) It says "the final review" and "the blocked-task investigator", which this ADR reads as the master review and
   the investigator (decision 3, review #12). The lock is his file and is not edited from here.
+  *(Superseded 2026-12-15 by `_shared` ADR 0034, his ruling of 2026-12-11: an agent edits the section when the edit
+  passes that record's decision 1 test.)*
 - (c) It names Fable's plan and top rung only on its Chorus line (Chorus ADR 0119), which covers a rollout's plan
   and its last rung.
 - (d) "Everything else stays on Opus" is gone: workspaces ADR 0014 names further places.

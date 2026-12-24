@@ -67,6 +67,17 @@
 // (and S7's), § 4.5's hard block and combined note, execute § 3.7's sentence, asking.md's clause, ADR 0034's amendment,
 // and the script's Note, equal to estate-dispatch.py's, a copy no running test compares (month-ahead). Its behaviour
 // is pinned by reconcile-rollout-standing.test.sh S16 and tests/gated-inputs.test.mjs.
+// p72-3 (ADR 0063's 2026-12-20 amendment, "Yes, never ask for read-only reads"): a credential gate that is a read-only
+// read with one declared read key signs at the standing approval with no limit, each signing a Cleared for you line
+// (one sentence, pinned in execute § 3.7's *Read keys* paragraph, § 3's `read_keys` row, schedule § 2.8's bullet and the
+// README), and is recorded, never asked ahead (read-key): schedule § 3.6's paragraph with its sentences (a) and (b), its
+// keeps-the-ask sentence after (b) and its serial sentence, the recall floor, Ask ahead and Signed ahead, § 7's bullet,
+// spend-bullet exclusion, sanctioned exception and Planner line, step 8's Settings clause, Under the chain, S4 and S6,
+// execute's Standing approval, *Test credentials*' first sentence, the Sign-off flow, step 1.2's and § 6.5 (a)'s ASK
+// reasons and the stdout example, reshuffle R3 (c) and R5.2, orient-all and the Backlog orient's twin sentences,
+// asking.md, execution-fit, engine-snapshot.md, CONTEXT.md's entry, ADR 0008's line and ADR 0063's amendment. It moves
+// the test-login, test-login-sweep and metered-key pins that read those sentences. Its behaviour is pinned by
+// reconcile-rollout-standing.test.sh S17 and tests/gated-inputs.test.mjs.
 //
 // Same shape as execute-signed-gate.test.mjs: every rule lives in one function, checkStanding(files), returning named
 // failures, so the real text and the controls run through identical logic; each control mutates the real text in one
@@ -352,7 +363,7 @@ function checkStanding(f) {
   if (collapse(f.execute).split(askReasons).length !== 3 ||
     !tl.includes('nothing joined beside it (an `@` address, or a conjunction that joins a second thing') ||
     !standing.includes('or a declared test Login (*A declared test Login* below)') ||
-    !tc.startsWith('**Test credentials (ADR 0063).** A credential gate passes the standing approval only as a declared test credential or a declared test Login (below), or as a declared metered key (*Metered keys* below). A declared test credential is one of') ||
+    !tc.startsWith('**Test credentials (ADR 0063).** A credential gate passes the standing approval only as a declared test credential or a declared test Login (below), or as a declared metered key (*Metered keys* below)') ||
     !tc.includes('so no class resolves and every class credential there asks') ||
     !tl.includes('one of the machine\'s declared test Logins') || !tl.includes('`(approved <date> under the standing approval: test Login <name>, from <source>)`') ||
     !tl.includes('with no limit, no ledger, no month line and no Needs-you line') ||
@@ -391,7 +402,7 @@ function checkStanding(f) {
     !tls.includes('The test Logins are machine-wide, so on § Serial path a declared test Login is recorded too: a Leg signs one.') ||
     !s36.includes('A credential hit on a `credential:` gate line naming a Login also carries its `login` reading (`{names, why}`)') ||
     !s36.includes('A `gated_inputs: test_logins:` stderr line (exit 1) means they could not be read: those hits carry no `login` and keep the ask, and every note still printed.') ||
-    !s36.includes('(not a test credential, test Login or metered key recorded below)') ||
+    !s36.includes('(not a test credential, test Login, metered key') ||
     !sch7.includes('For each credential hit § 3.6 recorded as a declared test Login, append the recorded section with the test-Login Planner line below') ||
     tlAt < 0 || tlAt < tcAt ||
     !s28.includes('**`test_logins`** resolves here too (p37-4') || !s28.includes("§ 3.6's sweep reads it itself") ||
@@ -474,8 +485,9 @@ function checkStanding(f) {
   if (!mk.includes(MK_S) || !rowM.includes(MK_S) || !s28.includes(MK_S) || !collapse(f.readme).includes(MK_S) ||
     !standing.includes('or as a declared metered key with its spend gate (*Metered keys* below)') ||
     !sch7.includes('and the metered-key Planner line for a declared metered key it recorded, with the spend Planner line when the note holds none') ||
-    !sch7.includes('other than a test-credential, test-Login or metered-key one') ||
-    !s36.includes('A hit inside a recorded test-credential, test-Login or metered-key Planner line is still dismissed by that name, and a declared test credential, test Login or metered key is still recorded.') ||
+    !sch7.includes('other than a test-credential, test-Login, metered-key') ||
+    !s36.includes('A hit inside a recorded test-credential, test-Login, metered-key') ||
+    !s36.includes('and a declared test credential, test Login, metered key') ||
     collapse(f.execute).split(MK_REASONS).length !== 3 ||
     !s36.includes("**A declared metered key is recorded, never asked** (p56-6, ADR 0063's 2026-11-26 amendment).") ||
     !mks.includes(MK_A) || !mks.includes(MK_B) || !before(mks, MK_B, MK_KEEP) || !mks.includes(MK_SERIAL) ||
@@ -492,6 +504,55 @@ function checkStanding(f) {
     !f.adr0063.includes('## Amendment (2026-11-26, p56-6: a metered key signs with its spend)') ||
     !f.adr0063.includes('**"I shouldn\'t be asked about this."**')) {
     fails.push('metered-key')
+  }
+
+  // read-key (p72-3, ADR 0063's 2026-12-20 amendment): a credential gate that is a read-only read with one declared read
+  // key signs at the standing approval with no limit, each signing a Cleared for you line (RK_S, in four places);
+  // schedule and orient record it, never asking it ahead; each keeps-the-ask sentence follows its (b); a Leg signs only a
+  // `[defaults]` one.
+  const RK_S = 'It reads no limit: with nothing to price, it signs whatever `spend_approval_usd` is, and each signing is a Cleared for you line.'
+  const rk = labelled(f.execute, S37, 'Read keys (p72-3).')
+  const rowR = collapse((section(f.execute, /^### 3\. /) ?? '').split('\n').find((l) => l.startsWith('| `read_keys` |')) ?? '')
+  const rks = labelled(f.schedule, S36, 'A declared read key is recorded, never asked')
+  const RK_A = 'A hit inside the recorded read-key Planner line is dismissed and listed as `swept, dismissed: [[task]] <word> (the recorded read-key Planner line)`.'
+  const RK_B = 'A task that already holds the read-key Planner line is recorded, never asked.'
+  const RK_KEEP = 'A hit naming a second act, a spend, two keys, or a key or service the read keys do not declare keeps the ask-ahead above.'
+  const RK_KEEP_R3 = 'A non-zero exit, no read keys, a hit naming a second act, a spend, two keys, or a key or service the read keys do not declare keeps the ask.'
+  const RK_SERIAL = "On § Serial path a read key is recorded only when S4's call read `read_keys` from `file:defaults`: a Leg resolves `[defaults]` only, so a `file:repo` read key keeps the ask-ahead and holds its row (S4)."
+  const RK_REASONS = ", or a read gate that names an undeclared key, a second key or act, or one missing from its file, § 3.7's *Read keys*"
+  const RK_TWIN = 'A credential hit § 3.6 records as a declared read key (p72-3) gets the read-key Planner line.'
+  if (!rk.includes(RK_S) || !rowR.includes(RK_S) || !s28.includes(RK_S) || !collapse(f.readme).includes(RK_S) ||
+    !standing.includes(', or as a declared read key for a read-only read (*Read keys* below)') ||
+    !tc.includes('(*Metered keys* below), or as a declared read key (*Read keys* below). A declared test credential is one of') ||
+    !rk.includes('A Leg resolves `[defaults]` only, so a serial note signs a `[defaults]` read key and asks a repo one') ||
+    !collapse(f.execute).includes('nor a declared read key on a read-only read (p72-3).') ||
+    !collapse(f.execute).includes('"task-s: gate approved under the standing approval: <gate> (read key K present in <file>, read-only, <source>)" for a declared read key;') ||
+    collapse(f.execute).split(RK_REASONS).length !== 3 ||
+    !s36.includes('a declared metered key or a declared read key (below)') ||
+    !s36.includes('metered key or read key recorded below)') ||
+    !s36.includes('or read-key Planner line is still dismissed by that name') || !s36.includes('or read key is still recorded.') ||
+    !sch7.includes('or read-key one under any') ||
+    !sch7.includes(', and the read-key Planner line for a declared read key it recorded') ||
+    !s8.includes('; read keys <NAME> (<service>), … in <file> (<source>), or none (built-in)') ||
+    !s36.includes("**A declared read key is recorded, never asked** (p72-3, ADR 0063's 2026-12-20 amendment).") ||
+    !rks.includes(RK_A) || !rks.includes(RK_B) || !before(rks, RK_B, RK_KEEP) || !rks.includes(RK_SERIAL) ||
+    !sch7.includes('For each credential hit § 3.6 recorded as a declared read key, append the recorded section with the read-key Planner line below') ||
+    !sch7raw.split('\n').some((l) => l.startsWith('- Planner: word each read-key gate')) ||
+    !collapse(f.schedule).includes('or as a declared read key; a carried task that has started gets nothing') ||
+    !collapse(f.schedule).includes("no declared test Login's or `[defaults]` read key's (§ 3.6 records those)") ||
+    !collapse(f.schedule).includes("or a `[defaults]` read key's hit (the read-key Planner line)") ||
+    !r3.includes(RK_A) || !r3.includes(RK_B) || !before(r3, RK_B, RK_KEEP_R3) ||
+    !r5.includes("for a credential recorded as a declared read key, the read-key Planner line (schedule step 7's, p72-3)") ||
+    !collapse(f.orientAll).includes(RK_TWIN) || !collapse(f.backlog).includes(RK_TWIN) ||
+    !collapse(f.asking).includes('A credential gate that reads with one declared read key (`read_keys`) is never asked ahead (p72-3)') ||
+    !collapse(f.execfit).includes("Nor a declared read key (ADR 0063's 2026-12-20 amendment): a publish is no read.") ||
+    !collapse(f.snapshot).includes('`read_keys` (p72-3) is the first schema-11 key: an older snapshot ignores it, so its rollouts ask the read gate as before.') ||
+    !f.context.includes('- **Read key** —') ||
+    !f.adr0008.includes('*(Amended 2026-12-20 by p72-3') ||
+    !f.adr0063.includes('*(Amended 2026-12-20 by p72-3') ||
+    !f.adr0063.includes('## Amendment (2026-12-20, p72-3: a read-only read with a declared key is never a gate)') ||
+    !f.adr0063.includes('**"Yes, never ask for read-only reads"**')) {
+    fails.push('read-key')
   }
 
   // kindless-replan (p59-2, ADR 0013's 2026-12-03 amendment): a top-level bullet that names no gate kind is never a gate
@@ -579,7 +640,7 @@ test('execute, schedule, reshuffle, status, README and CONTEXT.md hold every sta
 
 const RULES = ['step12', 'halt-guard', 'form', 'question-tool', 'standing-37', 's7', 'reinstate', 'exclusion-e',
   'schedule-sweep', 'spend-recorded', 'reshuffle', 'month-line', 'one-unfinished', 'docs', 'test-credential', 'cap-only', 'test-login',
-  'test-login-sweep', 'widest', 'ruled-declaration', 'metered-key', 'kindless-replan', 'month-ahead']
+  'test-login-sweep', 'widest', 'ruled-declaration', 'metered-key', 'kindless-replan', 'month-ahead', 'read-key']
 const CONTROLLED = new Set()
 
 function edit(text, from, to) {
@@ -765,10 +826,11 @@ test('control: each test-login pin, removed in one place, fails test-login alone
   only('readme', span(real.readme, "It is declared on your ruling only: your hand edit, or an agent's once you have ruled on it in words"), 'Any agent may write it', L, 'README: not on his ruling only')
   // review round 1: step 1.2's Exit 3 and § 6.5 (a) name the test-Login asks, and § 3.7 names step 5 (nothing joined)
   const MKR = ", or a metered key no spend gate it signed carries, one beside an undeclared key or another service, or one missing from its file, § 3.7's *Metered keys*"
-  only('execute', `a key missing from it, or a Login gate that names an undeclared Login or anything beside it, § 3.7's *A declared test Login*${MKR}). Exit 1:`,
-    `or a key missing from it${MKR}). Exit 1:`, L, 'step 1.2: no test-Login asks')
-  only('execute', `a key missing from it, or a Login gate that names an undeclared Login or anything beside it, § 3.7's *A declared test Login*${MKR}) carries`,
-    `or a key missing from it${MKR}) carries`, L, '§ 6.5 (a): no test-Login asks')
+  const RKR = ", or a read gate that names an undeclared key, a second key or act, or one missing from its file, § 3.7's *Read keys*"
+  only('execute', `a key missing from it, or a Login gate that names an undeclared Login or anything beside it, § 3.7's *A declared test Login*${MKR}${RKR}). Exit 1:`,
+    `or a key missing from it${MKR}${RKR}). Exit 1:`, L, 'step 1.2: no test-Login asks')
+  only('execute', `a key missing from it, or a Login gate that names an undeclared Login or anything beside it, § 3.7's *A declared test Login*${MKR}${RKR}) carries`,
+    `or a key missing from it${MKR}${RKR}) carries`, L, '§ 6.5 (a): no test-Login asks')
   only('execute', 'nothing joined beside it (an `@` address, or a conjunction that joins a second thing', 'nothing beside it (a second thing', L,
     'the paragraph: no step 5')
 })
@@ -783,7 +845,7 @@ test('control: each test-login-sweep pin, removed in one place, fails test-login
   only('schedule', ' A credential hit on a `credential:` gate line naming a Login also carries its `login` reading (`{names, why}`)', ' It', TLS, '§ 3.6: no login field')
   only('schedule', 'A `gated_inputs: test_logins:` stderr line (exit 1) means they could not be read: those hits carry no `login` and keep the ask, and every note still printed.',
     'A `gated_inputs: test_logins:` stderr line is a broken sweep.', TLS, '§ 3.6: the stderr line a failure')
-  only('schedule', '(not a test credential, test Login or metered key recorded below)', '(not a test credential or metered key recorded below)', TLS, '§ 3.6: Ask ahead holds the Login')
+  only('schedule', '(not a test credential, test Login, metered key', '(not a test credential, metered key', TLS, '§ 3.6: Ask ahead holds the Login')
   only('schedule', '- For each credential hit § 3.6 recorded as a declared test Login, append', '- For each credential hit § 3.6 recorded as a declared test Login, skip', TLS, '§ 7: no bullet')
   const tl = real.schedule.split('\n').find((x) => x.startsWith('- Planner: word each test-Login gate'))
   const tc = real.schedule.split('\n').find((x) => x.startsWith('- Planner: word each test-credential gate'))
@@ -872,22 +934,23 @@ test('control: each ruled-declaration pin, removed in one place, fails ruled-dec
 test('control: each metered-key pin, removed in one place, fails metered-key alone', () => {
   const MK = 'metered-key'
   const MKR = ", or a metered key no spend gate it signed carries, one beside an undeclared key or another service, or one missing from its file, § 3.7's *Metered keys*"
+  const RKR = ", or a read gate that names an undeclared key, a second key or act, or one missing from its file, § 3.7's *Read keys*"
   only('execute', '(`Eleven Labs` names `ElevenLabs`). It reads no limit of its own: it signs only with a spend gate the standing approval signed',
     '(`Eleven Labs` names `ElevenLabs`). It reads the limit, and signs only with a spend gate signed', MK, '§ 3.7 Metered keys: no sentence (S)')
   only('execute', '*Metered keys*. It reads no limit of its own: it signs only with a spend gate the standing approval signed',
     '*Metered keys*. It signs only with a spend gate signed', MK, '§ 3: the metered_keys row without (S)')
   only('execute', ' or as a declared metered key with its spend gate (*Metered keys* below)', '', MK, '§ 3.7: standing names no metered key')
-  only('execute', `${MKR}). Exit 1:`, '). Exit 1:', MK, 'step 1.2: no metered-key asks')
-  only('execute', `${MKR}) carries`, ') carries', MK, '§ 6.5 (a): no metered-key asks')
+  only('execute', `${MKR}${RKR}). Exit 1:`, `${RKR}). Exit 1:`, MK, 'step 1.2: no metered-key asks')
+  only('execute', `${MKR}${RKR}) carries`, `${RKR}) carries`, MK, '§ 6.5 (a): no metered-key asks')
   only('schedule', 'instead of asking it ahead. It reads no limit of its own: it signs only with a spend gate the standing approval signed',
     'instead of asking it ahead. It signs with any spend gate', MK, '§ 2.8: no sentence (S)')
   only('readme', span(real.readme, 'it signs only with a spend gate the standing approval signed on this task, earlier or in this pass'),
     'it signs with any spend gate', MK, 'README: no sentence (S)')
   only('schedule', ', and the metered-key Planner line for a declared metered key it recorded, with the spend Planner line when the note holds none', '',
     MK, '§ 7: no sanctioned exception')
-  only('schedule', 'other than a test-credential, test-Login or metered-key one', 'other than a test-credential or test-Login one', MK, '§ 7: the spend bullet excludes no metered-key line')
-  only('schedule', 'A hit inside a recorded test-credential, test-Login or metered-key Planner line is still dismissed by that name, and a declared test credential, test Login or metered key is still recorded.',
-    'A hit inside a recorded test-credential or test-Login Planner line is still dismissed by that name, and a declared test credential or test Login is still recorded.', MK, '§ 3.6: Signed ahead names no metered key')
+  only('schedule', 'test-Login, metered-key or read-key one', 'test-Login or read-key one', MK, '§ 7: the spend bullet excludes no metered-key line')
+  only('schedule', 'test-Login, metered-key or read-key Planner line is still dismissed by that name, and a declared test credential, test Login, metered key or read key',
+    'test-Login or read-key Planner line is still dismissed by that name, and a declared test credential, test Login or read key', MK, '§ 3.6: Signed ahead names no metered key')
   only('schedule', '**A declared metered key is recorded, never asked** (p56-6', '**A declared metered key is asked ahead** (p56-6', MK, '§ 3.6: asked ahead')
   only('schedule', ' A hit inside the recorded metered-key Planner line is dismissed and listed as `swept, dismissed: [[task]] <word> (the recorded metered-key Planner line)`.', '', MK, '§ 3.6: no sentence (a)')
   only('schedule', ' A task that already holds the metered-key Planner line is recorded, never asked.', '', MK, '§ 3.6: no sentence (b)')
@@ -974,7 +1037,59 @@ test('control: each month-ahead pin, removed or reworded in one place, fails mon
   only('unfinished', 'NOTE_INVITE = "What would make this wrong for you?"', 'NOTE_INVITE = "Any thoughts?"', M, "the script's Note is not estate-dispatch.py's")
 })
 
-test('the rules are all named (23) and each has a control', () => {
-  assert.equal(RULES.length, 23)
+test('control: each read-key pin, removed in one place, fails read-key alone', () => {
+  const RK = 'read-key'
+  const RKR = ", or a read gate that names an undeclared key, a second key or act, or one missing from its file, § 3.7's *Read keys*"
+  only('execute', 'is not set in <file>`). It reads no limit: with nothing to price', 'is not set in <file>`). It reads the limit', RK, '§ 3.7 Read keys: no sentence (S)')
+  only('execute', '*Read keys*. It reads no limit: with nothing to price', '*Read keys*. It reads the limit', RK, '§ 3: the read_keys row without (S)')
+  only('execute', ', or as a declared read key for a read-only read (*Read keys* below)', '', RK, '§ 3.7: standing names no read key')
+  only('execute', '(*Metered keys* below), or as a declared read key (*Read keys* below). A declared test credential', '(*Metered keys* below). A declared test credential', RK, 'Test credentials: no read key')
+  only('execute', 'A Leg resolves `[defaults]` only, so a serial note signs a `[defaults]` read key and asks a repo one', 'A Leg never signs one', RK, 'Read keys: no Leg sentence')
+  only('execute', ', nor a declared read key on a read-only read (p72-3).', '.', RK, 'Sign-off flow: no read key')
+  only('execute', '"task-s: gate approved under the standing approval: <gate> (read key K present in <file>, read-only, <source>)" for a declared read key; ', '', RK, 'stdout: no read-key example')
+  only('execute', `${RKR}). Exit 1:`, '). Exit 1:', RK, 'step 1.2: no read-key asks')
+  only('execute', `${RKR}) carries`, ') carries', RK, '§ 6.5 (a): no read-key asks')
+  only('schedule', 'instead of asking it ahead. It reads no limit: with nothing to price', 'instead of asking it ahead. It reads the limit', RK, '§ 2.8: no sentence (S)')
+  only('readme', span(real.readme, 'It reads no limit: with nothing to price, it signs whatever `spend_approval_usd` is'), 'It reads the limit', RK, 'README: no sentence (S)')
+  only('schedule', ', a declared metered key or a declared read key (below)', ' or a declared metered key (below)', RK, '§ 3.6: the recall floor names no read key')
+  only('schedule', 'metered key or read key recorded below)', 'metered key recorded below)', RK, '§ 3.6: Ask ahead holds no read key')
+  only('schedule', 'or read-key Planner line is still dismissed by that name', 'Planner line is still dismissed by that name', RK, '§ 3.6: Signed ahead dismisses no read-key hit')
+  only('schedule', 'test Login, metered key or read key is still recorded.', 'test Login, metered key is still recorded.', RK, '§ 3.6: Signed ahead records no read key')
+  only('schedule', 'metered-key or read-key one under any', 'metered-key one under any', RK, '§ 7: the spend bullet excludes no read-key line')
+  only('schedule', ', and the read-key Planner line for a declared read key it recorded', '', RK, '§ 7: no sanctioned exception')
+  only('schedule', '; read keys <NAME> (<service>), … in <file> (<source>), or none (built-in)', '', RK, 'step 8: no Settings clause')
+  only('schedule', '**A declared read key is recorded, never asked** (p72-3', '**A declared read key is asked ahead** (p72-3', RK, '§ 3.6: asked ahead')
+  only('schedule', ' A hit inside the recorded read-key Planner line is dismissed and listed as `swept, dismissed: [[task]] <word> (the recorded read-key Planner line)`.', '', RK, '§ 3.6: no sentence (a)')
+  only('schedule', ' A task that already holds the read-key Planner line is recorded, never asked.', '', RK, '§ 3.6: no sentence (b)')
+  only('schedule', " On § Serial path a read key is recorded only when S4's call read `read_keys` from `file:defaults`:", ' On § Serial path a read key is recorded too:', RK, '§ 3.6: no serial sentence')
+  CONTROLLED.add(RK)
+  assert.deepEqual(checkStanding(movedBefore('schedule', ' A hit naming a second act, a spend, two keys, or a key or service the read keys do not declare keeps the ask-ahead above.',
+    'A hit inside the recorded read-key Planner line')), [RK], '§ 3.6: the keeps-the-ask sentence before (b)')
+  only('schedule', '- For each credential hit § 3.6 recorded as a declared read key, append', '- For each credential hit § 3.6 recorded as a declared read key, skip', RK, '§ 7: no bullet')
+  const pl = real.schedule.split('\n').find((x) => x.startsWith('- Planner: word each read-key gate'))
+  only('schedule', pl + '\n', '', RK, '§ 7: no read-key Planner line')
+  only('schedule', ' or as a declared read key; a carried', '; a carried', RK, 'Under the chain 7: no read key')
+  only('schedule', " or\n`[defaults]` read key's (§ 3.6", ' (§ 3.6', RK, 'S4: no read key')
+  only('schedule', " or a `[defaults]`\nread key's hit (the read-key Planner line)", '', RK, 'S6: no read key')
+  only('reshuffle', span(real.reshuffle, 'A hit inside the recorded read-key Planner line is dismissed'), 'A hit inside the recorded read-key Planner line is asked', RK, 'R3: no sentence (a)')
+  only('reshuffle', span(real.reshuffle, 'A task that already holds the read-key Planner line is recorded, never asked.'), 'A task that already holds the read-key Planner line is asked again.', RK, 'R3: no sentence (b)')
+  assert.deepEqual(checkStanding(movedBefore('reshuffle', ' A non-zero exit, no read keys, a hit naming a second act, a spend, two keys, or a key or service the read keys do not declare keeps the ask.',
+    'A hit inside the recorded read-key Planner line')), [RK], 'R3: the keeps-the-ask sentence before (b)')
+  only('reshuffle', span(real.reshuffle, "for a credential recorded as a declared read key, the read-key Planner line (schedule step 7's, p72-3)"), 'for a credential recorded as a declared read key, nothing', RK, 'R5.2: no record')
+  const twin = 'A credential hit § 3.6 records as a declared read key (p72-3) gets the read-key Planner line.'
+  only('orientAll', span(real.orientAll, twin), '', RK, 'orient-all 9: no read key')
+  only('backlog', span(real.backlog, twin), '', RK, 'backlog 16: no read key')
+  only('asking', span(real.asking, 'A credential gate that reads with one declared read key (`read_keys`) is never asked ahead (p72-3)'), 'A credential gate that reads with one declared read key is asked ahead', RK, 'asking.md: no bullet')
+  only('execfit', span(real.execfit, "Nor a declared read key (ADR 0063's 2026-12-20 amendment): a publish is no read."), '', RK, 'execution-fit: no read key')
+  only('snapshot', '`read_keys` (p72-3) is the first schema-11 key', '`read_keys` (p72-3) is a key', RK, 'engine-snapshot.md: no schema-11 sentence')
+  only('context', '- **Read key** —', '- **Analytics key** —', RK, 'CONTEXT.md: no entry')
+  only('adr0008', '*(Amended 2026-12-20 by p72-3', '*(Amended 2026-12-20 by a later task', RK, 'ADR 0008: no p72-3 line')
+  only('adr0063', '*(Amended 2026-12-20 by p72-3', '*(Amended 2026-12-20 by a later task', RK, 'ADR 0063: no p72-3 line')
+  only('adr0063', '## Amendment (2026-12-20, p72-3: a read-only read with a declared key is never a gate)', '## Amendment (2026-12-20)', RK, 'ADR 0063: no heading')
+  only('adr0063', '**"Yes, never ask for read-only reads"**', '**his ruling**', RK, 'ADR 0063: no ruling quote')
+})
+
+test('the rules are all named (24) and each has a control', () => {
+  assert.equal(RULES.length, 24)
   assert.deepEqual(RULES.filter((r) => !CONTROLLED.has(r)), [])
 })
