@@ -11,6 +11,7 @@ unset $(git rev-parse --local-env-vars 2>/dev/null)   # the Project roots are gi
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../scripts/reconcile-rollout.py"
 . "$HERE/../../../tests/lib/rollout-fixtures.sh"   # away_file
+. "$HERE/../../../tests/lib/arm-root.sh"   # arm_root: a root mark-started arms against (p77-2)
 TMP="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$TMP"' EXIT
 export THREAD_EVENTS_DIR="${THREAD_TEST_EVENTS_DIR:-$TMP/events}"  # the Run record (run_record.py, ADR 0032) stays in temp
@@ -28,7 +29,7 @@ hasnt() { case "$1" in *"$2"*) echo "FAIL - $3: unexpected [$2] in [$1]"; fail=1
 D=""
 # scen <name>: the Project root $D/repo is a git checkout, so mark-started's arm (p26-3) has a repo to read; every
 # scenario's rollout is ro, so the canary's records are kept per scenario, in temp.
-scen() { D="$TMP/$1"; mkdir -p "$D/repo"; git -c init.defaultBranch=master init -q "$D/repo"; echo "== $1"; export THREAD_GIT_ENV_DIR="$TMP/git-env/$1"; }
+scen() { D="$TMP/$1"; export THREAD_GIT_ENV_DIR="$TMP/git-env/$1"; arm_root ro "$D/repo"; echo "== $1"; }
 mkro() {
   { printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\n'
     for l in "$@"; do printf '%s\n' "$l"; done
@@ -318,7 +319,7 @@ ok "$(q "$(inp b)" 'd["resumeAt"]')" '"revise"' "approve-gates b: Restart routin
 ok "$(fm a gates_signed)" "<none>" "approve-gates a: no gates_signed: on the Integration route"
 ok "$(fm b gates_signed)|$(fm c gates_signed)" "gates_signed: 2026-10-03T09:00+00:00|gates_signed: 2026-10-03T09:00+00:00" \
   "approve-gates b, c: gates_signed: stamped from --now"
-ms() { out=$(python3 "$SCRIPT" mark-started --tasks "$1" --tasks-dir "$D" --now "$NOW" --arm-repo "$D/repo" --arm-default master 2>&1); rc=$?; }
+ms() { out=$(python3 "$SCRIPT" mark-started --tasks "$1" --tasks-dir "$D" --now "$NOW" 2>&1); rc=$?; }
 ms b
 ok "$rc|$(fm b gates_signed)" "0|<none>" "mark-started b: consumes gates_signed:"
 has "$out" "b: signed-gate restart (gates signed 2026-10-03T09:00+00:00; gates_signed: cleared)" "mark-started b: names the signed-gate restart"

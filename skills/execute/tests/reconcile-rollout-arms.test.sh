@@ -39,6 +39,7 @@ unset $(git rev-parse --local-env-vars 2>/dev/null)
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../scripts/reconcile-rollout.py"
+. "$HERE/../../../tests/lib/arm-root.sh"   # arm_root: a root mark-started arms against (p77-2)
 TMP="$(mktemp -d)"
 TMP="$(cd "$TMP" && pwd -P)"
 trap 'rm -rf "$TMP"' EXIT
@@ -92,9 +93,10 @@ PY
 # ladder <toml after the one rung>: the operator's file, one Opus rung, then the given lines (a [share] table).
 ladder() { printf '[[rung]]\nname = "opus-high"\nmodel = "opus"\neffort = "high"\njudge = "high"\nreview = "xhigh"\n%s\n' "$1" > "$LADDER"; }
 noladder() { rm -f "$LADDER"; }
-mkro() {  # mkro <stem>: a parallel rollout note whose Project root does not exist (no arm needed)
+mkro() {  # mkro <stem>: a parallel rollout note on the one Project root its starts arm against
   printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nparallel_ceiling: 2\n---\n\n## Notes\n\nProject root: `%s`\n\n## Queue\n\n' \
-    "$TMP/no-repo" > "$V/$1.md"
+    "$TMP/root" > "$V/$1.md"
+  arm_root "$1" "$TMP/root"
 }
 mkt() {  # mkt <slug> [frontmatter lines...]: an in_progress task note in rollout ro
   local s=$1; shift

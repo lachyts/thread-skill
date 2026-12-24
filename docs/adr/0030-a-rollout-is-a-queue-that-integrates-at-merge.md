@@ -146,10 +146,10 @@ Considered:
   compares them when the window ends. A window is open only while its vault owner holds (`in_progress`
   for a task call, the Integration lane for the rest: `integrating:` or a current `integrated`
   Integration-log line), and `arm` refuses one whose owner does not hold; an orphan is compared once and closed. A
-  task call's window is armed by `reconcile-rollout.py mark-started` itself (`--arm-repo`/`--arm-default`, required
-  while the Project root exists), after its own refusals and before any write, so a start, restart or seeded revise
-  never launches unarmed (p26-3); a *Lost call* or § 5 resume, which runs no `mark-started`, keeps its own arm. A change that
-  is not benign appends a `git-env trip` line to the rollout note's `## Git-env log`, which halts the
+  task call's window is armed by `reconcile-rollout.py mark-started` itself, after its own refusals and before any
+  write, so a start, restart or seeded revise never launches unarmed (p26-3; since p77-2, 2026-12-25, it takes no arm
+  flag and refuses a note it cannot arm, ADR 0085's p77-2 amendment); a *Lost call* or § 5 resume, which runs no
+  `mark-started`, keeps its own arm. A change that is not benign appends a `git-env trip` line to the rollout note's `## Git-env log`, which halts the
   queue before any merge (`next` reports `halt: "git-env"`, `carry` refuses) and is never retried; only
   `/thread:repair` (its git-env step, 3e) clears it, through an `ack` on Lachy's word that names exactly the tripped set
   shown and the ref shown (`--ref`), so a stale or partial ack writes nothing.

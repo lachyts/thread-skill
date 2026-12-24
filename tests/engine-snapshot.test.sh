@@ -815,7 +815,7 @@ err=$(cat "$T/err"); refused "step-boundary begin" g1
 py "$P" skills/execute/scripts/leg.py next --rollout "$TASKS/sg1.md" --tasks-dir "$TASKS"; refused "leg.py next" sg1
 py "$P" skills/reflect/scripts/close-score.py --rollout "$TASKS/g1.md" --close completion; refused "close-score" g1
 th=$(git -C "$T/target" rev-parse HEAD)
-py "$P" skills/execute/scripts/lead-integrate.py prepare --repo "$T/target" --slug gt1 --default master --note "$TASKS/gt1.md"
+py "$P" skills/execute/scripts/lead-integrate.py prepare --repo "$T/target" --slug gt1 --note "$TASKS/gt1.md"
 refused "lead-integrate prepare" gt1 g1
 ok "$(git -C "$T/target" rev-parse HEAD)|$(git -C "$T/target" rev-list --merges --count HEAD)" "$th|0" "G1: … the task tree's HEAD unchanged, no merge"
 echo "own reason" | python3 "$P/skills/execute/scripts/lead-integrate.py" set-aside --note "$TASKS/gt1.md" --kind own > "$T/out" 2> "$T/err"; rc=$?
@@ -856,7 +856,7 @@ ok "$([ -s "$T/gh.log" ] && echo called || echo none)|$([ -e "$T/target/.claude/
 py "$B" skills/execute/scripts/git-env-canary.py check-all --rollout "$TASKS/g1.md" --tasks-dir "$TASKS"; hasnt "$err" "engine-snapshot:" "G1: from B: the canary passes the guard"
 py "$B" skills/execute/scripts/leg.py next --rollout "$TASKS/sg1.md" --tasks-dir "$TASKS"; hasnt "$err" "engine-snapshot:" "G1: from B: leg.py passes"
 py "$B" skills/reflect/scripts/close-score.py --rollout "$TASKS/g1.md" --close completion; hasnt "$err" "engine-snapshot:" "G1: from B: close-score passes"
-py "$B" skills/execute/scripts/lead-integrate.py prepare --repo "$T/target" --slug gt1 --default master --note "$TASKS/gt1.md"
+py "$B" skills/execute/scripts/lead-integrate.py prepare --repo "$T/target" --slug gt1 --note "$TASKS/gt1.md"
 hasnt "$err" "engine-snapshot:" "G1: from B: lead-integrate prepare passes"
 py "$B" skills/execute/scripts/merge-settings.py free --note "$TASKS/gt1.md" --repo "$T/target" --tasks-dir "$TASKS"
 hasnt "$err" "engine-snapshot:" "G1: from B: merge-settings free passes the guard"; ok "$rc" 5 "G1: … to its own reading (no settings block: 5)"

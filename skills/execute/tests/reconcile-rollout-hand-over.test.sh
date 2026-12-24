@@ -20,6 +20,7 @@ unset $(git rev-parse --local-env-vars 2>/dev/null)
 
 HERE="$(cd "$(dirname "$0")" && pwd -P)"
 SCRIPT="$HERE/../scripts/reconcile-rollout.py"
+. "$HERE/../../../tests/lib/arm-root.sh"   # arm_root: a root mark-started arms against (p77-2)
 TMP="$(mktemp -d)"
 TMP="$(cd "$TMP" && pwd -P)"
 trap 'chmod -R u+w "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT
@@ -30,6 +31,7 @@ unset CLAUDE_CODE_SESSION_ID CLAUDE_CONFIG_DIR
 EV="$TMP/events"
 export THREAD_EVENTS_DIR="$EV"
 export THREAD_NOTE_LOCK_DIR="$TMP/note-locks"
+export THREAD_GIT_ENV_DIR="$TMP/git-env"   # mark-started's canary arm (p26-3) keeps its records in temp
 export THREAD_MACHINE_TIMES='{}'
 export THREAD_HEAT_LEVEL=0
 CD="$HOME/.config/thread/compactions"
@@ -56,6 +58,7 @@ mkro() {  # mkro <case> <task slug>... -- [frontmatter lines...]: a parallel rol
   { printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nparallel_ceiling: 2\nprojects: ["[[X]]"]\n'
     for l in "$@"; do printf '%s\n' "$l"; done
     printf -- '---\n\n## Notes\n\nProject root: `%s`\n\n## Queue\n\n' "$TMP/repo"; printf -- "$tasks"; } > "$V/$s.md"
+  arm_root "$s" "$TMP/repo"
 }
 mkt() {  # mkt <slug> <case> <status> [frontmatter lines...]
   local s=$1 c=$2 st=$3; shift 3

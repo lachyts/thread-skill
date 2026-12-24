@@ -18,10 +18,12 @@ export THREAD_MACHINE_TIMES='{}'   # no boot or wake evidence unless a case give
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../scripts/reconcile-rollout.py"
 . "$HERE/../../../tests/lib/rollout-fixtures.sh"
+. "$HERE/../../../tests/lib/arm-root.sh"   # arm_root: a root mark-started arms against (p77-2)
 TMP="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$TMP"' EXIT
 export THREAD_EVENTS_DIR="${THREAD_TEST_EVENTS_DIR:-$TMP/events}"  # the Run record (run_record.py, ADR 0032) stays in temp
 export THREAD_NOTE_LOCK_DIR="${TMP}/note-locks"   # the note save lock stays in temp too (reconcile-rollout.py _note_lock_path)
+export THREAD_GIT_ENV_DIR="$TMP/git-env"          # mark-started's canary arm (p26-3) keeps its records in temp
 NOW=2026-10-02T14:05:00Z
 HOUR_AGO=2026-10-02T13:05:00Z
 TONIGHT=2026-10-02T22:05:00Z
@@ -682,9 +684,13 @@ J=$(st ro-a)
 ok "$(q "$J" "$eta")" '[1,"trickle","~3h (rough)"]' "E1: not Away, Trickle 2 less ro-b's 1: width 1 by the Trickle, ~3h"
 has "$(q "$J" 'd["progress"]')" "~3h remaining (rough)" "E1: status's progress line reads ~3h"
 has "$(q "$(nx ro-a --dry-run)" 'd["progress"]')" "~3h remaining (rough)" "E1: next --dry-run's progress line reads ~3h too"
+# The lead's § 4 stamp goes first (the arm asks for it), so a4 counts as running in mark-started's own line.
+restatus a4 in_progress
+python3 -c 'import sys; p = sys.argv[1]; t = open(p).read(); open(p, "w").write(t.replace("\nfixture\n", "\nProject root: `%s`\n" % sys.argv[2], 1))' "$D/ro-a.md" "$D/repo"
+arm_root ro-a "$D/repo"
 out=$(HOME="$D/home" python3 "$SCRIPT" mark-started --tasks a4 --tasks-dir "$D" --now "$NOW" --rollout "$D/ro-a.md" 2>"$D/err"); rc=$?
 ok "$rc" 0 "E1: mark-started --rollout exits 0"
-has "$out" "progress: 2/5 merged, 1 running, 2 queued" "E1: mark-started prints its progress line"
+has "$out" "progress: 2/5 merged, 2 running, 1 queued" "E1: mark-started prints its progress line"
 has "$out" "~3h remaining (rough)" "E1: … whose ETA reads the Trickle's width 1 too"
 away_raw "$BASE"
 ok "$(q "$(st ro-a)" "$eta")" '[4,"ceiling","~1h (rough)"]' "E1: control: Away, the Away cap 99 never binds: width 4 by the ceiling, ~1h"

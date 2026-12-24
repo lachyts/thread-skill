@@ -234,24 +234,23 @@ Subcommands:
               `<slug>: descope restart (descoped <stamp>; descope_armed: cleared) ...`, so a block after that
               restart reads as a second block and descope asks. It also removes hand-back's `handed_back:`
               marker (p15-2). `--start start|restart|revise|resume` names the start for the Run record (below).
-              It arms the task window itself (p26-3, execute § 4.5 *Git-env canary*): `--arm-repo <repoPath>
-              --arm-default <B>`, which go together (one without the other is a usage error, exit 2, before any note
-              is read), are required while the task's rollout note (resolved as slot-taken resolves it: a --rollout
-              whose stem is the note's `rollout:`, else <tasks-dir>/<rollout>.md) has a `Project root:` line naming a
-              directory that exists (or that cannot be stat'ed), or exists but cannot be read (both fail-closed);
-              missing there, the note is refused with exit 2 and nothing written, its ERROR line naming both flags.
-              With no `Project root:` line, a root that does not exist or no rollout note, it behaves as before; the
-              flags given with no rollout note to arm against are exit 2, nothing written. Per slug, in order: a note
-              not found or unparseable, a finished status (exit 1, nothing armed), then the arm, then the writes and
-              slot-taken. The arm is a subprocess, `git-env-canary.py arm --rollout <that note> --tasks-dir <dir>
-              --repo <R> --default <B> --slug <slug> --kind task`, its stdout and stderr inherited (its `armed`,
+              It arms the task window itself (p26-3, execute § 4.5 *Git-env canary*), against the task's rollout note
+              (resolved as slot-taken resolves it: a --rollout whose stem is the note's `rollout:`, else
+              <tasks-dir>/<rollout>.md). It takes no arm flag (p77-2): the canary binds the repo and the default branch
+              itself. A start never launches unarmed, so mark-started refuses (exit 2, nothing written for that note,
+              --dry-run included) whenever it cannot arm, its ERROR line naming the cause: no rollout note at the path
+              looked for; a rollout note that cannot be read; no `Project root:` line in it; a Project root that is not
+              a directory; one that cannot be stat'ed; --rollout given while the task note has no `rollout:`. Only a
+              call with neither a `rollout:` on the note nor a --rollout arms nothing and goes on. Per slug, in order: a
+              note not found or unparseable, a finished status (exit 1, nothing armed), then the arm, then the writes
+              and slot-taken. The arm is a subprocess, `git-env-canary.py arm --rollout <that note> --tasks-dir <dir>
+              --slug <slug> --kind task`, its stdout and stderr inherited (its `armed`,
               refusal and HOLD lines pass through); a non-zero arm (an OSError or a signal counts as 2) writes nothing
               for that note: no `started:`, no `integrating:` removal, no marker consumed, no slot-taken, and an
               `ERROR: <slug>: the task window's arm exited <rc>; nothing written` line. A task arm never exits 9: under
               a lane hold (ADR 0046) it arms, printing its `LANE HOLD:` lines. Exit 3 when any arm exited 3
-              (a whole-rollout hold); else 2 (an arm failure or refusal, a missing or unpaired flag, the flags with no
-              rollout note); else 1 (a refused note); else 0. --dry-run never runs the canary: it prints `<slug>:
-              would arm the task window (dry-run)`, and the flag requirement still applies.
+              (a whole-rollout hold); else 2 (an arm failure or refusal, or a refusal above); else 1 (a refused note);
+              else 0. --dry-run never runs the canary: it prints `<slug>: would arm the task window (dry-run)`.
               Arms (p46-2, ADR 0079 decisions 3 and 4; the `arms` section's comment holds the draw): beside the
               `started:` write, per note: `--start resume` draws, stamps and prints nothing (a resume re-passes its
               call's own args). A note with `arms:` keeps it and prints `<slug>: arms <compact JSON>`, roles in order
@@ -9847,12 +9846,13 @@ def _is_kind(path, kind) -> bool:
         return False
 
 
-def _run_canary(verb, rollout_path, tasks_dir, repo, default, slug, kind, stdout=None, own_session=False) -> int:
-    """`git-env-canary.py <verb>` for one window as a subprocess, so the canary keeps its own lock, git-env scrub and
-    exit codes; its stderr passes through, its stdout too unless `stdout` redirects it. own_session keeps a stop
-    sent to the caller's group from killing it mid-pass. An OSError or a signal counts as 2."""
+def _run_canary(verb, rollout_path, tasks_dir, slug, kind, stdout=None, own_session=False) -> int:
+    """`git-env-canary.py <verb>` (arm or check, which bind the repo and the default branch themselves, p77-2) for one
+    window as a subprocess, so the canary keeps its own lock, git-env scrub and exit codes; its stderr passes through,
+    its stdout too unless `stdout` redirects it. own_session keeps a stop sent to the caller's group from killing it
+    mid-pass. An OSError or a signal counts as 2."""
     cmd = [sys.executable, str(GIT_ENV_CANARY_PY), verb, "--rollout", str(rollout_path), "--tasks-dir",
-           str(tasks_dir), "--repo", str(repo), "--default", default, "--slug", slug, "--kind", kind]
+           str(tasks_dir), "--slug", slug, "--kind", kind]
     sys.stdout.flush()
     sys.stderr.flush()
     try:
@@ -9865,52 +9865,45 @@ def _run_canary(verb, rollout_path, tasks_dir, repo, default, slug, kind, stdout
 
 def _arm_task_window(args, slug, rollout_path) -> int:
     """mark-started's arm (p26-3): _run_canary's `arm --kind task`."""
-    return _run_canary("arm", rollout_path, Path(os.path.expanduser(args.tasks_dir)), args.arm_repo,
-                       args.arm_default, slug, "task")
+    return _run_canary("arm", rollout_path, Path(os.path.expanduser(args.tasks_dir)), slug, "task")
 
 
 def _arm_gate(args, slug, rollout, cache):
-    """mark-started's arm decision for one note (p26-3): (rollout note path to arm against, or None to arm nothing;
-    the refusal, or None). The flags are required while the rollout note's Project root names an existing directory,
-    or while the note exists but cannot be read (fail-closed); given, they need a rollout note to arm against."""
-    flags = args.arm_repo is not None
+    """mark-started's arm decision for one note, from the notes alone (p26-3, p77-2): (rollout note path to arm against,
+    or None to arm nothing; the refusal, or None). It fails closed: a task that names a rollout, or a call that passes
+    --rollout, is armed or refused, never started unarmed. Only a call with neither arms nothing."""
+    def refuse(why):
+        return None, (f"{slug}: {why}: the task window cannot be armed, and a start never launches unarmed (execute "
+                      "§ 4.5 *Git-env canary*); nothing written")
+
     if not rollout:
-        return None, (f"{slug}: --arm-repo/--arm-default given, but the note has no rollout: — no rollout note to arm "
-                      "against; nothing written") if flags else None
+        if args.rollout:
+            return refuse(f"--rollout {args.rollout} given, but the task note has no rollout:")
+        return None, None
     path, rollout_note, _why, unreadable = _rollout_note_read(args, rollout, cache)
-    if rollout_note is None and not unreadable:
-        return None, (f"{slug}: --arm-repo/--arm-default given, but there is no rollout note at {path} — no rollout "
-                      "note to arm against; nothing written") if flags else None
-    if flags:
-        return path, None
     if unreadable:
-        return None, (f"{slug}: the rollout note {path} cannot be read, so mark-started cannot tell whether it must "
-                      "arm the task window: pass --arm-repo <repoPath> --arm-default <B> (execute § 4.5 *Git-env "
-                      "canary*, p26-3); nothing written")
+        return refuse(f"the rollout note {path} cannot be read")
+    if rollout_note is None:
+        return refuse(f"no rollout note at {path}")
     root = _project_root(rollout_note)
+    if root is None:
+        return refuse(f"[[{rollout}]] has no `Project root:` line")
     try:
-        required, said = root is not None and _is_kind(root, stat.S_ISDIR), "exists"
-    except OSError as e:  # a root that cannot be stat'ed may exist: fail closed
-        required, said = True, f"cannot be stat'ed ({e.strerror or e}) and may exist"
-    if required:
-        return None, (f"{slug}: the rollout's Project root {root} {said}, so mark-started arms the task window: pass "
-                      "--arm-repo <repoPath> --arm-default <B> (execute § 4.5 *Git-env canary*, p26-3); nothing "
-                      "written")
-    return None, None
+        if not _is_kind(root, stat.S_ISDIR):
+            return refuse(f"the rollout's Project root {root} is not a directory")
+    except OSError as e:
+        return refuse(f"the rollout's Project root {root} cannot be stat'ed ({e.strerror or e})")
+    return path, None
 
 
 def cmd_mark_started(args) -> int:
     """Stamp `started:` as a task starts (first start wins: a restart keeps the first clock) and
     remove `integrating:`. Consumes approve-gates' `gates_signed:` marker (p12-14): the restart that
     directly follows a sign-off says so, once, and no later restart does. Refuses a done, merged or
-    dropped note. Arms the task window first (p26-3, _arm_gate): a failed arm writes nothing for that
-    note. Records slot-taken (p15-2), its start read before the markers are removed, with the Mac-wide cap in force
-    (p29-8). Refuses a task whose rollout has a surface-wait marker, readable or not (P41-3; execute § 4.5 *Surface
-    re-check*: no task starts or restarts until a check passes): nothing written for it, exit 1."""
-    if (args.arm_repo is None) != (args.arm_default is None):
-        print("ERROR: mark-started: --arm-repo <repoPath> and --arm-default <B> go together (p26-3); nothing written",
-              file=sys.stderr)
-        return 2
+    dropped note. Arms the task window first (p26-3, _arm_gate): a failed arm, or a window it cannot arm, writes
+    nothing for that note. Records slot-taken (p15-2), its start read before the markers are removed, with the Mac-wide
+    cap in force (p29-8). Refuses a task whose rollout has a surface-wait marker, readable or not (P41-3; execute
+    § 4.5 *Surface re-check*: no task starts or restarts until a check passes): nothing written for it, exit 1."""
     now = _now(args)
     rollouts = {}
     # slot-taken's Away state and Capacity (_record_slot_taken; p36-7): read once per run, on first use, never on
@@ -9937,7 +9930,7 @@ def cmd_mark_started(args) -> int:
                             _past_peaks(_project(rollout_note), rollout_path, rollout_note, index, now))
         return weights[key]
 
-    worst = 0  # 3 an arm's trip or hold, 2 an arm failure or a flag refusal (D5)
+    worst = 0  # 3 an arm's trip or hold, 2 an arm failure or _arm_gate's refusal (D5)
     # The ladder for the arms (p46-2): read once per run, on first use; a refused one is one WARN and no arms drawn.
     ladder = {}
 
@@ -25391,8 +25384,7 @@ def _completion_run(args, path, ro, root, tasks_dir, serial=False) -> int:
     if st.sig is not None:
         return 128 + st.sig
     # A serial chain arms no window (ADR 0055): its Legs work in the shared checkout, and the guard above is its check.
-    arm = 0 if serial else _run_canary("arm", path, tasks_dir, root, default, ro, COMPLETION_KIND, stdout=sys.stderr,
-                                       own_session=True)
+    arm = 0 if serial else _run_canary("arm", path, tasks_dir, ro, COMPLETION_KIND, stdout=sys.stderr, own_session=True)
     if st.sig is not None:
         return 128 + st.sig   # armed, never launched: the window closes by the owner rule or the next arm
     if arm != 0:
@@ -25435,8 +25427,8 @@ def _completion_run(args, path, ro, root, tasks_dir, serial=False) -> int:
             log_path.write_text(said)
         except OSError:
             pass
-    check = 0 if serial else _run_canary("check", path, tasks_dir, root, default, ro, COMPLETION_KIND,
-                                         stdout=sys.stderr, own_session=True)
+    check = 0 if serial else _run_canary("check", path, tasks_dir, ro, COMPLETION_KIND, stdout=sys.stderr,
+                                         own_session=True)
     note = Note(path)   # fresh: the canary may have written its log
     outcome = _read_outcome(outcome_path)
     if outcome is not None and outcome.get("sha") != sha:
@@ -30497,11 +30489,6 @@ def _parser():
             m.add_argument("--start", choices=START_CHOICES, default=None,
                            help="the start the Run record names (resume: a Lost-call or signed-gate resume; revise: "
                                 "a seeded revise); default derived from the note's markers and started:")
-            m.add_argument("--arm-repo", dest="arm_repo", default=None,
-                           help="p26-3: arm the task window first (git-env-canary.py arm --kind task) against this "
-                                "repoPath; with --arm-default, required while the rollout's Project root exists")
-            m.add_argument("--arm-default", dest="arm_default", default=None,
-                           help="p26-3: the arm's default branch <B> (the call's defaultBranch, else main)")
         m.set_defaults(func=func)
 
     hb = sub.add_parser("hand-back", help="a set-aside task re-enters at its stage: Integration -> review, its run -> in_progress; "

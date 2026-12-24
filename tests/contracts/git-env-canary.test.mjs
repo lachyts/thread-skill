@@ -48,10 +48,10 @@ const C3_ITEM5 = "5. for a RACE only, the lead's re-verify verdict, so Lachy dec
 const HB4 = '(4) If a background Integration command this session launched (the verifier, merge-task.sh, a backoff; never the completion verify\'s `--run` or the release\'s, which write no result file: the stall clause below re-enters them; nor the trickle wait, which holds nothing; nor the origin wait, which holds nothing) has not ' +
   'reported: when its result file exists (`<out>.rc`, or `.claude/merge-task.status`), act on it as §4.5 would; otherwise do nothing more.'
 
-// mark-started's arm (p26-3): the three call sites that open a task window, flags included.
-const MS12 = '`mark-started --tasks <slug> --rollout <rollout-note> --start revise --arm-repo <repoPath> --arm-default <B>`'
-const MS13 = '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py mark-started --tasks <slug> --rollout <rollout-note> --arm-repo <repoPath> --arm-default <B>` with the `--start` that routing chose'
-const MSRS = '`mark-started --tasks <slug> --rollout <rollout-note> --start resume --arm-repo <repoPath> --arm-default <B>`'
+// mark-started's arm (p26-3): the three call sites that open a task window. They pass no arm flag (p77-2).
+const MS12 = '`mark-started --tasks <slug> --rollout <rollout-note> --start revise`'
+const MS13 = '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py mark-started --tasks <slug> --rollout <rollout-note>` with the `--start` that routing chose'
+const MSRS = '`mark-started --tasks <slug> --rollout <rollout-note> --start resume`'
 
 const before = (hay, a, b) => hay.indexOf(a) >= 0 && hay.indexOf(b) >= 0 && hay.indexOf(a) < hay.indexOf(b)
 const S45 = /^### 4\.5\. /
@@ -146,7 +146,7 @@ function check({ execute, status, repair, schedule, context, readme, adr, canary
 
   // arm-sites: an arm beside each launch (next to its shasum), in order where it matters. A fresh task call's arm is
   // its mark-started's (p26-3): step 1.2's seeded revise, step 1.3's start and restart and its room-stop resume each
-  // pass --arm-repo/--arm-default, before the shasum; a resume's own arm still follows it.
+  // run it before the shasum; a resume's own arm still follows it.
   const sub12 = subs.find((x) => x.includes('**Seeded revises')) ?? ''  // sub-step 2 opens with the Standing approval (ADR 0034)
   const sub13 = subs.find((x) => x.includes('`restart`, then each in `start`')) ?? ''
   const resume37 = s37.slice(s37.indexOf('**Signed-gate resume.**'))
@@ -340,15 +340,20 @@ function check({ execute, status, repair, schedule, context, readme, adr, canary
     "`restore`'s drop guard.", '`--drop-local`', 'a forged `refs/remotes/origin/<default>`', 'close-out-path contents are not inspected',
     'the upgrade path', 'Considered:', 'wrapping the verifier', 'prompt-only'].every((k) => adrB.includes(k))) fails.push('adr')
 
-  // mark-started-arm (p26-3): the bullet that says when mark-started arms and what a failed arm leaves, the Window
-  // term, the ADR amendment and the script's own docstring.
+  // mark-started-arm (p26-3, p77-2): the bullet that says mark-started arms every start, what a failed arm leaves and
+  // each case it refuses, the Window term, the ADR amendment and the script's own docstring. Neither text types an arm
+  // flag, which mark-started no longer takes.
   const msArm = bullet(canRaw, "mark-started's arm (p26-3).")
   const rrDoc = reconcile.slice(0, reconcile.indexOf('\nimport argparse'))
-  if (!msArm.includes('requires `--arm-repo <repoPath> --arm-default <B>`') || !msArm.includes('`Project root:` line names a directory that exists') ||
+  if (!msArm.includes('takes no arm flag') || !msArm.includes('never launches unarmed') ||
+    !msArm.includes('When it cannot arm it refuses the note (exit 2, nothing written; its stderr names the cause)') ||
+    !['no rollout note at the path it looks for', 'a rollout note it cannot read', 'no `Project root:` line in it',
+      'a `Project root` that is not a directory or cannot be stat\'ed', '`--rollout` given for a task note with no `rollout:`'].every((k) => msArm.includes(k)) ||
     !msArm.includes('before any write') || !msArm.includes('no `slot-taken`') || !msArm.includes('`--dry-run` arms nothing') ||
     !msArm.includes('re-baselines') || !msArm.includes("*Lost call* and § 5's resume") ||
     !ctxWindow.includes('armed by `mark-started` itself') || !adr.includes('*(Amended 2026-10-20 by thread-skill-p26-3:') ||
-    !rrDoc.includes('--arm-repo') || !rrDoc.includes('--arm-default')) fails.push('mark-started-arm')
+    !collapse(rrDoc).includes('A start never launches unarmed, so mark-started refuses (exit 2') ||
+    [execute, rrDoc].some((t) => /--arm-(?:repo|default)\b/.test(t))) fails.push('mark-started-arm')
 
   // miss (ADR 0046): a Bookkeeping miss never trips by itself; the state check reads the checkout (not bare, no tracked
   // changes, <B> an ancestor of origin's tip by ls-remote and by the tracking ref after a fetch, which equals a reading),
@@ -398,9 +403,12 @@ function check({ execute, status, repair, schedule, context, readme, adr, canary
 
   // canary-flags (p70-5): the canary resolves --repo and --default itself, so no canary call the lead runs types them:
   // the block holds one line per call, the paragraph names none, and a refused flag names the command to run instead.
+  // Nor does a `prepare` or `revert` command (p77-2): read inside each command's own code span only, since `verify` and
+  // the prose around them name flags of their own.
   const canPara = canRaw.split('\n')[0]
   const gcLines = snippet(execute, 'git-env-canary').split('\n').filter((l) => l.includes('"$gc" '))
-  if (execute.includes('<its flags:') || /--repo <repoPath>|--default <B>/.test(canPara) || gcLines.some((l) => /--repo|--default/.test(l)) ||
+  const leadCalls = execute.match(/`(?:[^`\n]*\s)?(?:\S*\/)?lead-integrate\.py (?:prepare|revert)\b[^`\n]*`/g) ?? []
+  if (leadCalls.some((c) => /--(?:default|verifier|bootstrap)\b/.test(c)) || execute.includes('<its flags:') || /--repo <repoPath>|--default <B>/.test(canPara) || gcLines.some((l) => /--repo|--default/.test(l)) ||
     !['check-all --rollout <rollout-note>', 'arm --rollout <rollout-note> --slug <slug> --kind <kind>',
       'check --rollout <rollout-note> --slug <slug> --kind <kind>', 'retire --rollout <rollout-note>'].every((k) => gcLines.some((l) => l.endsWith(`"$gc" ${k}`))) ||
     !canPara.includes('The canary resolves `--repo` and `--default` itself') || !canPara.includes('`run instead:`')) fails.push('canary-flags')
@@ -443,9 +451,9 @@ test('control: status without the log section, or a literal marker in the canary
 })
 
 test('control: each arm site without its arm fails arm-sites', () => {
-  only('execute', '--start revise --arm-repo <repoPath> --arm-default <B>` (*Run record*', '--start revise` (*Run record*', 'arm-sites', 'step 1.2')
-  only('execute', '--rollout <rollout-note> --arm-repo <repoPath> --arm-default <B>` with the `--start` that routing chose', '--rollout <rollout-note>` with the `--start` that routing chose', 'arm-sites', 'step 1.3')
-  only('execute', 'then `mark-started --tasks <slug> --rollout <rollout-note> --start resume --arm-repo <repoPath> --arm-default <B>`, then', 'then `mark-started --tasks <slug> --rollout <rollout-note> --start resume`, then', 'arm-sites', 'room-stop resume')
+  only('execute', `${MS12} (*Run record*`, 'the `started:` stamp (*Run record*', 'arm-sites', 'step 1.2')
+  only('execute', MS13, 'the `started:` stamp with the `--start` that routing chose', 'arm-sites', 'step 1.3')
+  only('execute', `then ${MSRS}, then`, 'then', 'arm-sites', 'room-stop resume')
   only('execute', ', then the canary arm (§ 4.5 *Git-env canary*, `--kind task`; a non-zero exit halts and resumes nothing), then, when', ', then, when', 'arm-sites', '§ 3.7')
   only('execute', ' then the canary arm (§ 4.5 *Git-env canary*: `--kind task`, or `integrate` for an integrate call, with `--resume`; a non-zero exit halts and resumes nothing), then resume once', ' then resume once', 'arm-sites', '§ 5')
   only('execute', 'then the canary arm (*Git-env canary*: `--kind race-verify`;', 'then (', 'arm-sites', 'RACE')
@@ -597,18 +605,22 @@ test('control: an exit-3 row without mark-integrating, no step-3 exit-1 route or
   only('execute', owner, "- **The owner rule.** A window can only be open while its vault owner holds: a task call's note reads `in_progress`; an integrate call's, a verify's or a RACE re-verify's note carries `integrating:`. Once the owner no longer holds, any canary verb compares the window once and closes it, so a hard pause's TaskStop'd calls, a crash between `arm` and launch and a dead call's window all end.", 'owner-refusal', 'owner rule reverted')
 })
 
-test("control: mark-started's arm bullet without 'before any write', or the Window term without mark-started, fails mark-started-arm", () => {
+test("control: mark-started's arm bullet without 'before any write' or its refusals, the Window term without mark-started, or an arm flag put back fails mark-started-arm", () => {
   const b = real.execute.split('\n').find((l) => l.startsWith("- **mark-started's arm (p26-3).**"))
   assert.ok(b && b.includes('before any write'), 'control setup: the bullet')
   only('execute', b, b.replace('before any write', 'after its writes'), 'mark-started-arm', 'bullet')
+  only('execute', 'a `Project root` that is not a directory or cannot be stat\'ed, or', 'or', 'mark-started-arm', 'a missing root not refused')
+  assert.deepEqual(check({ ...real, execute: edit(real.execute, MS13, MS13.replace('<rollout-note>`', '<rollout-note> --arm-repo <repoPath> --arm-default <B>`')) }),
+    ['arm-sites', 'mark-started-arm'], 'step 1.3 with the flags')
   only('context', 'armed by `mark-started` itself', 'armed before its launch', 'mark-started-arm', 'Window term')
 })
 
-test('control: a canary line typing --repo or --default, the old template, or no run-instead fails canary-flags (p70-5)', () => {
+test('control: a canary line typing --repo or --default, the old template, no run-instead, or a prepare typing --default fails canary-flags (p70-5)', () => {
   only('execute', 'python3 "$gc" arm --rollout <rollout-note> --slug <slug> --kind <kind>', 'python3 "$gc" arm --rollout <rollout-note> --repo <repoPath> --default <B> --slug <slug> --kind <kind>', 'canary-flags', 'block line with flags')
   only('execute', '# one line per call\n', 'python3 "$gc" <verb> --rollout <rollout-note> <its flags: --repo <repoPath> --default <B>>\n', 'canary-flags', 'old template')
   only('execute', '`arm` and `check` add `--slug <slug>', '`arm` and `check` add `--repo <repoPath> --default <B> --slug <slug>', 'canary-flags', 'paragraph types them')
   only('execute', ' and, when the call without it means the same, `run instead:` the one command to run.', '.', 'canary-flags', 'no run instead')
+  only('execute', 'lead-integrate.py prepare --repo <repoPath> --slug <slug> --note', 'lead-integrate.py prepare --repo <repoPath> --slug <slug> --default <B> --note', 'canary-flags', 'prepare with --default')
 })
 
 test('control: no README line fails context-readme', () => {

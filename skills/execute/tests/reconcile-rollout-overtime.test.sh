@@ -33,6 +33,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../scripts/reconcile-rollout.py"
+. "$HERE/../../../tests/lib/arm-root.sh"   # arm_root: a root mark-started arms against (p77-2)
 LI="$HERE/../scripts/lead-integrate.py"
 UR="$HERE/../../_shared/scripts/unfinished-rollout.py"
 NEWROOT="$(cd "$HERE/../../.." && pwd -P)"
@@ -85,6 +86,7 @@ scen() {
   D="$TMP/$1"; mkdir -p "$D/root"; git -c init.defaultBranch=master init -q "$D/root"; echo "== $1"
   git -C "$D/root" commit -q --allow-empty -m root
   export THREAD_EVENTS_DIR="$D/events" THREAD_GIT_ENV_DIR="$TMP/git-env/$1" GH_DIR="$D"
+  arm_root "$RO" "$D/root"
   rm -rf "$HOME/.config"
 }
 # mkro [frontmatter lines...] — the rollout note on this tree's engine: Project root $D/root, the queue A, B, C with
@@ -135,7 +137,7 @@ tko() { out=$(python3 "$SCRIPT" defer --take-out --tasks "$1" --rollout "$D/$RO.
 mov() { python3 "$SCRIPT" moving --rollout "$D/$RO.md" --tasks-dir "$D" --now "${MNOW:-$NOW}" --gh-bin "$GH" 2>/dev/null; }
 ms() {
   local o
-  o=$(python3 "$SCRIPT" mark-started --tasks "$1" --tasks-dir "$D" --now "${2:-$NOW}" --arm-repo "$D/root" --arm-default master 2>&1) \
+  o=$(python3 "$SCRIPT" mark-started --tasks "$1" --tasks-dir "$D" --now "${2:-$NOW}" 2>&1) \
     || { echo "FAIL - mark-started $1 exited $?: $o"; fail=1; }
 }
 j() { printf '%s' "$1" | python3 -c 'import json,sys; d=json.load(sys.stdin); v=eval(sys.argv[1]); print(v if isinstance(v, str) else json.dumps(v, separators=(",", ":"), sort_keys=True))' "$2"; }

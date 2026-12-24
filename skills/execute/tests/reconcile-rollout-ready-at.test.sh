@@ -17,6 +17,7 @@ unset $(git rev-parse --local-env-vars 2>/dev/null)
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../scripts/reconcile-rollout.py"
+. "$HERE/../../../tests/lib/arm-root.sh"   # arm_root: a root mark-started arms against (p77-2)
 RR="$HERE/../../_shared/scripts/run_record.py"
 TMP="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$TMP"' EXIT
@@ -39,9 +40,10 @@ D=""; J=""
 # scen <name>: a fresh vault dir, its own events dir and a session whose workflows/ dir holds the journals
 scen() {
   D="$TMP/$1"; J="$D/sess/workflows"; mkdir -p "$D" "$J"
-  export THREAD_EVENTS_DIR="$D/events"
+  export THREAD_EVENTS_DIR="$D/events" THREAD_GIT_ENV_DIR="$D/git-env"
   { printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\nparallel_ceiling: 3\n---\n\n'
-    printf -- '## Notes\n\nProject root: `%s`\n\n## Queue\n\n' "$TMP/no-repo"; } > "$D/ro.md"
+    printf -- '## Notes\n\nProject root: `%s`\n\n## Queue\n\n' "$TMP/root"; } > "$D/ro.md"
+  arm_root ro "$TMP/root"
   echo "== $1"
 }
 # mkt <slug> <status> [frontmatter lines...]: a task note of `ro`, listed in its queue (scope cross-cutting unless a
@@ -368,7 +370,7 @@ ok "$(ev p3 slot-freed stamp peak)" "[[$END,null]]" "P3: a file written over 10 
 slot p4 journal; peaks 2026-10-19T08:35:00Z "$D/tree-other" 3.1 2.4 2026-10-19T08:29:00Z
 rec p4 "$(REVIEWW 44 "$D/tree-p4")" 2026-10-19T08:40:00Z
 ok "$(ev p4 slot-freed stamp peak)" "[[$END,null]]" "P4: a fresh file with no entry for the tree: no peak"
-slot p6 journal; peaks 2026-10-19T08:35:00Z "$TMP/no-repo/.claude/worktrees/p6" 1.5 0.5 2026-10-19T08:29:00Z
+slot p6 journal; peaks 2026-10-19T08:35:00Z "$TMP/root/.claude/worktrees/p6" 1.5 0.5 2026-10-19T08:29:00Z
 rec p6 "$(REVIEW 46)" 2026-10-19T08:40:00Z
 ok "$(ev p6 slot-freed stamp peak)" "[[$END,{\"mem_gb\":1.5,\"cores\":0.5}]]" \
   "P6: no worktreePath: the engine's tree under the rollout's Project root is read"

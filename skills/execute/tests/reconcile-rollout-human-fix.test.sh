@@ -24,7 +24,7 @@
 #      reconcile-rollout-auto-retry.test.sh's A16)
 # The blocks are built through the real `reconcile` (and `lead-integrate.py set-aside` for the lead's own rows).
 # Hermetic: HOME is an empty dir of its own (rollout-settings.py reads ~/.config/thread/rollouts.toml), each scenario's
-# Project root is a plain temp dir that groot makes a git checkout for mark-started (which arms the task window against
+# Project root is a plain temp dir that arm_root makes a git checkout for mark-started (which arms the task window against
 # it, p26-3, with the canary's records in a temp THREAD_GIT_ENV_DIR outside the scenario dir), and the Run record lands
 # in each scenario's own dir. Every other git read of a root is an origin lookup, which on a plain root climbs through
 # $TMP's parents, so the suite is hermetic only while mktemp's dir is outside any git checkout (reconcile-rollout.py
@@ -38,6 +38,7 @@ export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../scripts/reconcile-rollout.py"
+. "$HERE/../../../tests/lib/arm-root.sh"   # arm_root: a root mark-started arms against (p77-2)
 LI="$HERE/../scripts/lead-integrate.py"
 TMP="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'chmod -R u+w "$TMP" 2>/dev/null; rm -rf "$TMP"' EXIT
@@ -64,8 +65,8 @@ FB='Round 1: the plan still misses the rollback path'
 Q='Which migration tool: alembic or yoyo?'
 
 D=""
-# scen <name>: a fresh tasks dir $D and its Project root $D/root, a plain dir. groot makes it a checkout for
-# mark-started's --arm-repo (ms), the canary's arm being the one reader that needs one; every other git read of the
+# scen <name>: a fresh tasks dir $D and its Project root $D/root, a plain dir. ms makes it a checkout
+# (arm_root) for mark-started's arm, the one reader that needs one; every other git read of the
 # root is an origin lookup, which a plain dir answers as an empty repo does (no origin).
 scen() { D="$TMP/$1"; mkdir -p "$D/root"; echo "== $1"; export THREAD_EVENTS_DIR="$D/events" THREAD_GIT_ENV_DIR="$TMP/git-env/$1"; rm -rf "$HOME/.config"; }
 mkro() {
@@ -111,13 +112,11 @@ inp() { python3 "$LI" inputs --note "$D/$1.md" --now "${INOW:-$NOW}" "${@:2}"; }
 ar() { out=$(python3 "$SCRIPT" auto-retry --tasks "$1" --rollout "$D/$RO.md" --tasks-dir "$D" --now "${ANOW:-$NOW}" "${@:2}" 2>&1); rc=$?; }
 ra() { out=$(python3 "$SCRIPT" record-answer --tasks "$1" --rollout "$D/$RO.md" --tasks-dir "$D" --now "${RNOW:-$NOW}" "${@:2}" 2>&1); rc=$?; }
 hb() { out=$(python3 "$SCRIPT" hand-back --tasks "$1" --tasks-dir "$D" --now "${HNOW:-$NOW}" "${@:2}" 2>&1); rc=$?; }
-# groot: make $D/root a git checkout (on master, no commits), once.
-groot() { [ -d "$D/root/.git" ] || git -c init.defaultBranch=master init -q "$D/root"; }
 # ms <slug> [now]: the lead's mark-started, which arms the task window (p26-3) against $D/root; a refusal fails loudly.
 ms() {
   local o
-  groot
-  o=$(python3 "$SCRIPT" mark-started --tasks "$1" --tasks-dir "$D" --now "${2:-$NOW}" --arm-repo "$D/root" --arm-default master 2>&1) \
+  arm_root "$RO" "$D/root"
+  o=$(python3 "$SCRIPT" mark-started --tasks "$1" --tasks-dir "$D" --now "${2:-$NOW}" 2>&1) \
     || { echo "FAIL - mark-started $1 exited $?: $o"; fail=1; }
 }
 j() { printf '%s' "$1" | python3 -c 'import json,sys; d=json.load(sys.stdin); v=eval(sys.argv[1]); print(v if isinstance(v, str) else json.dumps(v, separators=(",", ":"), sort_keys=True))' "$2"; }

@@ -21,6 +21,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT="$HERE/../scripts/reconcile-rollout.py"
 LI="$HERE/../scripts/lead-integrate.py"
 . "$HERE/../../../tests/lib/rollout-fixtures.sh"   # away_file
+. "$HERE/../../../tests/lib/arm-root.sh"   # arm_root: a root mark-started arms against (p77-2)
 TMP="$(mktemp -d)"
 TMP="$(cd "$TMP" && pwd -P)"
 trap 'rm -rf "$TMP"' EXIT
@@ -49,7 +50,8 @@ mkro() {
   local s=$1; shift
   { printf -- '---\ntags: [task, rollout]\nstatus: open\nprotocol_version: 5\n'
     for l in "$@"; do printf '%s\n' "$l"; done
-    printf -- '---\n\n## Notes\n\nProject root: `%s`\n\n## Queue\n\n' "$TMP/no-repo"; } > "$V/$s.md"
+    printf -- '---\n\n## Notes\n\nProject root: `%s`\n\n## Queue\n\n' "$TMP/root"; } > "$V/$s.md"
+  arm_root "$s" "$TMP/root"
 }
 # mkt <slug> <rollout> <status> [frontmatter lines...] — a task note in $V
 mkt() {
@@ -899,11 +901,10 @@ echo "== 25. human acts (p21-2): record-answer, approve-gates and hand-back reco
 # Each verb that carries a decision of Lachy's records it (the Hands-off rate's events); hand-back classifies its own
 # via. ha stamps every cap and auto_retries 0 (no automatic retry: a take-out, or with a fail-closed counter the Human-fix
 # path, ADR 0070), and a standing approval of US$50; its Project root
-# is a real dir, so the verbs that read it (inputs, the resolver) see one; a git checkout, so mark-started arms
-# the task window against it (p26-3).
+# is one of its own, which the verbs that read it (inputs, the resolver) and mark-started's arm (p26-3) see.
 mkro ha "parallel_ceiling: 4" "max_review_rounds: 4" "max_iterations: 3" "max_plan_rounds: 3" "auto_retries: 0" "spend_approval_usd: 50"
-mkdir -p "$TMP/ha-root"; git -c init.defaultBranch=master init -q "$TMP/ha-root"
-python3 - "$V/ha.md" "$TMP/no-repo" "$TMP/ha-root" <<'PY2'
+arm_root ha "$TMP/ha-root"
+python3 - "$V/ha.md" "$TMP/root" "$TMP/ha-root" <<'PY2'
 import sys
 p, a, b = sys.argv[1:]
 t = open(p).read()
@@ -1069,7 +1070,7 @@ noteline ha "- 2026-10-05 repair: [[ar2]] RACE decided: re-run it"
 ok "$(arr "$NOW")" 0 "decided, auto-retry retries it"
 ok "$(since ha "$M")" "race-decided:ar2 auto-retry:ar2" "race-decided, then auto-retry (no handed-back)"
 ok "$(since ha "$M" '[d.get("mark"), d.get("by")]' | cut -d' ' -f1)" '["RACE","auto-retry"]' "mark RACE, by auto-retry"
-ok "$(rrs mark-started --tasks ar2 --tasks-dir "$V" --now 2026-10-05T10:05:00Z --arm-repo "$TMP/ha-root" --arm-default master >/dev/null; echo $?)" 0 \
+ok "$(rrs mark-started --tasks ar2 --tasks-dir "$V" --now 2026-10-05T10:05:00Z >/dev/null; echo $?)" 0 \
   "mark-started ar2 arms its task window against the Project root (p26-3)"
 row "$(trow ar2 '{"status":"plan-blocked","blockerDiagnosis":"Round 1: the plan still names no rollback test"}')" 2026-10-05T10:10:00Z >/dev/null
 M=$(cnt ha)
@@ -1249,6 +1250,7 @@ scenario() {
   rm -rf "$S" && mkdir -p "$S"
   : > "$tr"; : > "$tr.rr"
   local V="$S/v"; mkdir -p "$V"
+  local -x THREAD_GIT_ENV_DIR="$S/git-env"   # its own canary records: the main vault's `ro` windows are not this one's
   run() { local o e rc; o=$(THREAD_EVENTS_DIR="$ev" "$@" 2>"$S/err"); rc=$?
           e=$(grep -v '^run_record: ' "$S/err"); printf '%s\n%s\n%s\n--\n' "$rc" "$o" "$e" >> "$tr"
           grep '^run_record: ' "$S/err" >> "$tr.rr"; }
