@@ -1938,7 +1938,11 @@ through time, from attention to merged PRs. Terms only — no implementation.
   set-aside its Launch declares, and a gate his signed words or a read-only
   key read already answer read `system` with a `route` while that route is
   untried (p72-1, ADR 0090 § p72-1); an all-done chain whose Complete never
-  ran (`unclosed`) is his. The list counts both (`his`, `clearing`, which add up to
+  ran (`unclosed`) is his. A chain the Stage holds for an MCP sign-in is on
+  the list too (`sign-in-hold`, p72-6, ADR 0090 § p72-6): `sign-in`, no Login
+  signed in, is his; `sign-in-room`, a signed-in Login with no room now, is
+  the system's, never the Stops pass's, and is put to him once, as the
+  sign-in that would end its wait sooner. The list counts both (`his`, `clearing`, which add up to
   `count`). A freed row is a left-out row whose hands-on step his Done has
   cleared (p67-2, ADR 0034): it is `system` and counted in `clearing`, never
   in the Stops pass's `stops[]`. It waits for its project's next default or
