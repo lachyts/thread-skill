@@ -346,16 +346,17 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      limit", where a plain connection drop leaves fellBack alone). ADR 0079 decision 8 (p46-2): one line per
                      role per journal segment, written only by reconcile-rollout.py fold-journals (its docstring holds
                      when), after the fact, keyed by (runId, startTime, role).
-  fable-share        ceiling, share (each {role: a number from 0 to 1}, its roles SHARE_ROLES: the drawn roles and the
-                     lead, a retired key since p134-1 that an older snapshot's line may carry); pace (a number from 0 to
-                     1); login? (the caller's Chorus Login, the quota store row's profile); fable?, general? (numbers
-                     from 0 to 100: the Login's Fable and general weekly windows' utilization); fetchedAt? (a UTC Z
-                     stamp: the older window's fetch); why? (a non-empty string: why the reading gave a share of
-                     nothing, then neither fable, general nor fetchedAt). p46-3, ADR 0079 decision 6: one line per arms
-                     draw, by reconcile-rollout.py mark-started (a task's first dispatch, its task set); a line with no
-                     task is the lead's draw from a snapshot before p134-1: the ceiling (the resolved Fable ceiling:
-                     rollouts.toml's fable_ceiling_<role>, else ladder.toml's [share] seed, p46-10; as a fraction)
-                     times fable_pace.py's pace for the Login is the share each role was drawn against.
+  fable-share        ceiling, share (each {role: a number from 0 to 1}, its roles SHARE_ROLES: the drawn roles; a
+                     line from before p134-1 may hold `lead`: emit refuses it since p77-1, and that older line still
+                     reads, since no reader takes a stored line through this check); pace (a number from 0 to 1); login?
+                     (the caller's Chorus Login, the quota store row's profile); fable?, general? (numbers from 0 to
+                     100: the Login's Fable and general weekly windows' utilization); fetchedAt? (a UTC Z stamp: the
+                     older window's fetch); why? (a non-empty string: why the reading gave a share of nothing, then
+                     neither fable, general nor fetchedAt). p46-3, ADR 0079 decision 6: one line per arms draw, by
+                     reconcile-rollout.py mark-started (a task's first dispatch, its task set); a line with no task is
+                     the lead's draw from a snapshot before p134-1: the ceiling (the resolved Fable ceiling:
+                     rollouts.toml's fable_ceiling_<role>, else ladder.toml's [share] seed, p46-10; as a fraction) times
+                     fable_pace.py's pace for the Login is the share each role was drawn against.
   review-round       repo, head, digest; doc?; mode?; effort?; findings?, original?, regression?
                      (ints >= 0); verdict? (legacy, a string and no enum: stop or continue, written only before
                      fresh-review ADR 0001 and ADR 0065 retired the ledger's STOP rule; review-round.py writes none
@@ -430,7 +431,7 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      evidence one of at most 300; agreeing an integer >= 0; agreed (an integer >= 1, on every
                      entry of a non-void auto landing and on no other line); no other key. Never auto and close on one
                      line.
-  ceiling            id, applied (a list of 0 to 4 {role, from, to, rule, evidence, kid?, agreed?}); auto?, reflection?,
+  ceiling            id, applied (a list of 0 to 3 {role, from, to, rule, evidence, kid?, agreed?}); auto?, reflection?,
                      reverts?, voids?, decisionTask? (p46-10, ADR 0079 d6 and d9: one move of drawn roles' Fable
                      ceilings in rollouts.toml, skills/reflect/scripts/tune.py its one writer: `--ceilings` lands an
                      agreed move, `--ceiling-revert` its declared-risk revert, `--ceiling-yes` Lachy's yes to a decision
@@ -657,18 +658,21 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
   arms               reflection, since, until, roles; plans?, fableCalls?, fellBack? (p46-4, ADR 0079 d9: the arms
                      reading's line, at most one per Reflection, reflect.py `close` its one writer;
                      skills/reflect/scripts/arms.py's docstring holds the rules. reflection an r- id; since and until UTC
-                     Z stamps, since <= until; roles a non-empty object keyed by ARMS_ROLES (the drawn roles and the
-                     lead: a line written since p134-1 holds the drawn roles alone, and an earlier line's lead is
-                     left unread), each {verdict (one of ARMS_VERDICTS), from (an integer 0 to 100, or null: the role's
-                     resolved Fable ceiling in percent, rollouts.toml's fable_ceiling_<role>, else ladder.toml's [share]
-                     seed, p46-10), opus, fable (each exactly ARMS_COUNT_KEYS, integers >=
-                     0), excluded (exactly fellBack, fableRung, unreachable and none, integers >= 0; a line written
-                     before p52-2 holds fellBack, fableRung and none, and reads back valid); to? (an integer 0 to 100),
+                     Z stamps, since <= until; roles a non-empty object keyed by ARMS_ROLES (the drawn
+                     roles; a line from before p134-1 may hold a `lead` role: emit refuses it since p77-1, and that
+                     older line still reads, its lead left unread, since its readers take reflections.jsonl's lines as
+                     they stand and never through this check), each {verdict (one of ARMS_VERDICTS), from (an integer 0
+                     to 100, or null: the role's resolved Fable ceiling in percent, rollouts.toml's
+                     fable_ceiling_<role>, else ladder.toml's [share] seed, p46-10), opus, fable (each exactly
+                     ARMS_COUNT_KEYS, integers >= 0), excluded (exactly fellBack, fableRung, unreachable and none,
+                     integers >= 0; a line written before p52-2 holds fellBack, fableRung and none, and reads back
+                     valid); to? (an integer 0 to 100),
                      signal? (one of ARMS_SIGNALS), kid? (arms_key(role, signal), with signal), agreement? (an integer
                      >= 1), held? (at most 300 characters), item? (one of ARMS_ITEMS), ready? (true only)}; plans
                      {split (a UTC Z stamp or null), week and toDate, each {before {tasks, rejected, leftOut, onFable},
                      after {tasks, rejected, fellBack, onOpus}}, integers >= 0}; fableCalls {kind: an integer >= 0, or
-                     null}, its kinds ARMS_FABLE_KINDS, firstReviewer and leads (written before p134-1 only);
+                     null}, its kinds ARMS_FABLE_KINDS and firstReviewer (a line from before p134-1 may
+                     hold `leads`, refused and left unread the same way);
                      fellBack {calls (an integer >= 0), byKind {kind: an integer >= 0}, its kinds ARMS_FABLE_KINDS and
                      firstReviewer}). No rollout, no task; lands in reflections.jsonl.
   review-arms        reflection, since, until, verdict, opus, fable, excluded; signal?, kid?, agreement?, held? (p46-9,
@@ -1830,12 +1834,11 @@ ARM_ROLES = ("master-review", "builder", "investigator")
 ROLE_CALL_MODELS_MAX = 8
 
 # ---- the arms reading's line (skills/reflect/scripts/arms.py, reflect.py `close`; p46-4, ADR 0079 d9) -------------------
-# The roles an `arms` line may hold: the drawn roles and the rollout's lead (ladder.py's SHARE_ROLES; a test pins the
-# two equal). Since p134-1 the reading holds the drawn roles alone (arms.py's ROLES, ARM_ROLES); `lead` stays accepted,
-# so a line written before it reads back valid. A role's verdict, its signal (a Fable ceiling's move: a win, a loss or a
-# trade named by Fable's better headline), the decision-task item every listed ceiling is, and the counts each arm
-# carries on the line.
-ARMS_ROLES = ARM_ROLES + ("lead",)
+# The roles an `arms` line may hold: the drawn roles (ladder.py's SHARE_ROLES; a test pins the two equal). A line from
+# before p134-1 may hold `lead`: emit refuses it since p77-1, and readers take stored lines as they stand. A role's
+# verdict, its signal (a Fable ceiling's move: a win, a loss or a trade named by Fable's better headline), the
+# decision-task item every listed ceiling is, and the counts each arm carries on the line.
+ARMS_ROLES = ARM_ROLES
 ARMS_VERDICTS = ("thin", "win", "loss", "trade", "even")
 ARMS_SIGNALS = ("win", "loss", "trade-handsOff", "trade-quality")
 ARMS_ITEMS = ("ceiling",)
@@ -1861,9 +1864,9 @@ def _exact_counts(v, keys):
 
 
 # ---- the paced share's line (reconcile-rollout.py's draws; p46-3, ADR 0079 decision 6) --------------------------------
-# fable-share's ceiling and share: {role: a number from 0 to 1}, its roles the drawn ones and the lead (ladder.py's
-# SHARE_ROLES, which equal ARMS_ROLES; the lead's is retired since p134-1, accepted on an older snapshot's line); fable
-# and general are a store window's utilization, 0 to 100.
+# fable-share's ceiling and share: {role: a number from 0 to 1}, its roles the drawn ones (ladder.py's SHARE_ROLES,
+# which equal ARMS_ROLES; the lead's is refused since p77-1, and a stored line that holds it still reads); fable and
+# general are a store window's utilization, 0 to 100.
 SHARE_ROLES = ARMS_ROLES
 
 
@@ -1993,7 +1996,7 @@ def _arms_plans(v):
 
 
 def _arms_fable_calls(v):
-    keys = ARMS_FABLE_KINDS + ("firstReviewer", "leads")
+    keys = ARMS_FABLE_KINDS + ("firstReviewer",)
     ok = isinstance(v, dict) and set(v) <= set(keys) and all(n is None or _count0(n) for n in v.values())
     return None if ok else "an object of {kind: an integer >= 0, or null}, each kind among %s" % ", ".join(keys)
 

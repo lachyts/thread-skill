@@ -608,7 +608,7 @@ test('L11 (f) ROLES equals the engine\'s LADDER_ROLES, OPTIONAL_FIELDS is plan, 
 
 // ---- L12: the [share] table, each drawn role's Fable share (ADR 0079 decision 3, task p46-2) ----------------
 
-const SHARE_ROLES = [...ROLES, 'lead']
+const SHARE_ROLES = ROLES
 // TWO, then `[role]` (when given), then a `[share]` table: with no roles, [share] is line 16 and its first key 17.
 function renderShare(share, roles) {
   const lines = render(TWO, undefined, roles).replace(/\n$/, '').split('\n')
@@ -619,39 +619,45 @@ function renderShare(share, roles) {
 
 test('L12 (a) a [share] table loads as share, in SHARE_ROLES order, after roles, each value as written', (t) => {
   const home = tmpHome(t)
-  writeLadder(home, renderShare({ lead: 0.25, investigator: 1, builder: 0, 'master-review': 0.5 }))
+  writeLadder(home, renderShare({ investigator: 1, builder: 0, 'master-review': 0.5 }))
   const ladder = loads(home)
   assert.deepEqual(Object.keys(ladder), ['source', 'rungs', 'share'])
   assert.deepEqual(Object.keys(ladder.share), SHARE_ROLES)
-  assert.deepEqual(ladder.share, { 'master-review': 0.5, builder: 0, investigator: 1, lead: 0.25 })
+  assert.deepEqual(ladder.share, { 'master-review': 0.5, builder: 0, investigator: 1 })
   const both = tmpHome(t)
   writeLadder(both, renderShare({ 'master-review': 0.5 }, { investigator: 'fable' }))
   assert.deepEqual(Object.keys(loads(both)), ['source', 'rungs', 'roles', 'share'], 'share comes after roles')
   const inl = tmpHome(t)
-  writeLadder(inl, render(TWO, ['share = { lead = 1 }']))
-  assert.deepEqual(loads(inl).share, { lead: 1 }, 'the inline form, before the first rung')
+  writeLadder(inl, render(TWO, ['share = { investigator = 1 }']))
+  assert.deepEqual(loads(inl).share, { investigator: 1 }, 'the inline form, before the first rung')
   const dotted = tmpHome(t)
-  writeLadder(dotted, render(TWO, ['share.builder = 0.5', 'share.lead = 0']))
-  assert.deepEqual(loads(dotted).share, { builder: 0.5, lead: 0 }, 'the dotted-key form, before the first rung')
+  writeLadder(dotted, render(TWO, ['share.builder = 0.5', 'share.investigator = 0']))
+  assert.deepEqual(loads(dotted).share, { builder: 0.5, investigator: 0 }, 'the dotted-key form, before the first rung')
   const empty = tmpHome(t)
   writeLadder(empty, renderShare({}))
   assert.deepEqual(Object.keys(loads(empty)), ['source', 'rungs'], 'an empty [share] names no share')
 })
 
+// `lead` is a retired key (p77-1): refused at its own line whatever its value, the reason saying to delete the entry.
+const LEAD_RETIRED = /share "lead" is a retired key, no rollout lead is drawn \(ADR 0079\): delete the `lead = …` entry on this line \(known: master-review, builder, investigator\)$/m
 // [label, file content, line, reason]. With no [role], [share] is line 16 and its first key line 17.
 const SHARE_INVALID = [
-  ['an unknown role', renderShare({ reviewer: 0.5 }), 17, /unknown share role "reviewer" \(known: master-review, builder, investigator, lead\)/],
+  ['an unknown role', renderShare({ reviewer: 0.5 }), 17, /unknown share role "reviewer" \(known: master-review, builder, investigator\)/],
   ['the planner is never drawn', renderShare({ builder: 0.5, planner: 0.5 }), 18, /share "planner": planning is never drawn/],
   ['the plan judge is never drawn', renderShare({ 'plan-judge': 0.5 }), 17, /share "plan-judge": planning is never drawn/],
   ['a boolean', renderShare({ builder: raw('true') }), 17, /share builder must be a number in \[0, 1\], not a boolean/],
-  ['a string', renderShare({ lead: '0.5' }), 17, /share lead must be a number in \[0, 1\], not a string/],
+  ['a string', renderShare({ investigator: '0.5' }), 17, /share investigator must be a number in \[0, 1\], not a string/],
   ['below 0', renderShare({ investigator: raw('-0.1') }), 17, /share investigator: -0\.1 is outside \[0, 1\]/],
   ['above 1', renderShare({ 'master-review': raw('1.5') }), 17, /share master-review: 1\.5 is outside \[0, 1\]/],
-  ['the earliest bad value wins', renderShare({ lead: raw('2'), builder: raw('true') }), 17, /share lead: 2 is outside/],
+  ['the earliest bad value wins', renderShare({ investigator: raw('2'), builder: raw('true') }), 17, /share investigator: 2 is outside/],
   ['[[share]] is not a table', render(TWO) + '\n[[share]]\nbuilder = 0.5\n', 16, /share must be a table: write \[share\], not \[\[share\]\]/],
   ['a number is told its type', render(TWO, ['share = 0.5']), 1, /share must be a table \(\[share\]\), not a float$/m],
-  ['a role in both [role] and [share], at its [share] line', renderShare({ lead: 0.5, builder: 0.5 }, { builder: 'fable' }), 21,
+  ['a role in both [role] and [share], at its [share] line', renderShare({ 'master-review': 0.5, builder: 0.5 }, { builder: 'fable' }), 21,
     /share builder: \[role\] gives it its own model \(fable\), so it is never drawn/],
+  ['the retired lead, in the shape of the ladder file kept for a Fable trial',
+    renderShare({ 'master-review': 0.5, builder: 0.5, investigator: 0.5, lead: 0.5 }), 20, LEAD_RETIRED],
+  ['the retired lead, inline', render(TWO, ['share = { lead = 1 }']), 1, LEAD_RETIRED],
+  ['the retired lead, dotted', render(TWO, ['share.builder = 0.5', 'share.lead = 0']), 2, LEAD_RETIRED],
 ]
 
 for (const [label, content, line, reason] of SHARE_INVALID) {
@@ -669,9 +675,10 @@ test('L12 (c) SHARE_ROLES equals the engine\'s LADDER_SHARE_ROLES, and the engin
   assert.deepEqual(JSON.parse(r.stdout), JSON.parse(JSON.stringify(E.LADDER_SHARE_ROLES)))
   assert.deepEqual(JSON.parse(r.stdout), SHARE_ROLES)
   const home = tmpHome(t)
-  writeLadder(home, renderShare({ 'master-review': 0.5, builder: 1, investigator: 0, lead: 0.25 }))
+  writeLadder(home, renderShare({ 'master-review': 0.5, builder: 1, investigator: 0 }))
   assert.equal(E.ladderArgsError(loads(home)), '', "the engine accepts ladder.py's output for a file using [share]")
-  for (const [bad, why] of [[{ planner: 0.5 }, /share: unknown role "planner"/], [{ builder: 1.5 }, /share: builder: 1\.5 is not a number in \[0, 1\]/],
+  for (const [bad, why] of [[{ planner: 0.5 }, /share: unknown role "planner"/],
+    [{ lead: 0.5 }, /share: unknown role "lead" \(known: master-review, builder, investigator\)/], [{ builder: 1.5 }, /share: builder: 1\.5 is not a number in \[0, 1\]/],
     [{ builder: true }, /share: builder: true is not a number/], [[0.5], /share must be one object/]]) {
     assert.match(E.ladderArgsError({ source: 'x', rungs: TWO, share: bad }), why)
   }

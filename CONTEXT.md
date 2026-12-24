@@ -2492,7 +2492,7 @@ through time, from attention to merged PRs. Terms only — no implementation.
   (`[defaults]` only), never stamped, and read by execute's `verify-timeout`
   at each loop entry, and the three drawn roles' Fable ceilings
   (`fable_ceiling_<role>`), machine-wide too, never stamped, read live at
-  each draw (`fable_ceiling_lead` is still accepted and read by nothing:
+  each draw (`fable_ceiling_lead` is retired and refused, its line named:
   the lead is no longer drawn, ADR 0079 amended 2026-12-11). That read
   validates the whole file, so a refused file halts every rollout on the
   machine at its next entry; the file carries its

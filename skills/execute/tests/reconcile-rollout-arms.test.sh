@@ -10,7 +10,7 @@
 #   M  mark-started: a first dispatch stamps and prints the arms line; a re-dispatch at another share keeps it; a
 #      resume stamps and prints nothing; a task begun before the draw is stamped all none; hardness is read once; no
 #      [share] leaves the note's bytes as before; --dry-run writes nothing; a stamp that does not parse is kept with
-#      one WARN; a refused ladder stamps nothing; a retired `lead` share is left out of the draw and its line (M10).
+#      one WARN; a refused ladder stamps nothing, one naming the retired `lead` share included, its WARN the remedy (M10).
 #   R  (p134-1) record-entry draws no lead arm: the rollout note's bytes are unchanged at any share, a stamp already
 #      there is kept, a refused rollouts.toml or ladder warns nothing, no fable-share line; the lead-entry carries no arm.
 #   S  status: its ladder keeps source, rungs and error, never the share.
@@ -269,29 +269,25 @@ ok "$(fm m9a arms)$(fm m9b arms)" "<none><none>" "M9: nothing stamped"
 ok "$(grep -c ': arms ' <<< "$out")" 0 "M9: no arms line"
 ok "$(grep -c '^WARN: mark-started: the ladder is refused' "$TMP/err")" 1 "M9: one WARN for the run"
 
-echo "== M10. (p134-1) a retired [share] lead is left out of the draw: no lead key on the line; a lead-only share draws nothing"
+echo "== M10. (p77-1) a [share] naming the retired lead is a refused ladder: nothing stamped, no fable-share line, one WARN with the remedy"
 ladder $'[share]\nmaster-review = 1\nlead = 1'
 mkt m10 "scope: single-file"
-out=$(ms m10); rc=$?
-ok "$rc|$(fm m10 arms)" "0|arms: master-review=fable builder=none" "M10: the drawn roles draw as before"
-ok "$(shares ro | tail -1 | python3 -c 'import json,sys; d=json.load(sys.stdin); print(sorted(d["ceiling"]), sorted(d["share"]), d["task"])')" \
-  "['master-review'] ['master-review'] m10" "M10: its fable-share line names no lead in ceiling or share"
-ladder $'[share]\nlead = 1'
-mkt m10b "scope: single-file"
 n=$(shares ro | wc -l | tr -d ' ')
-out=$(ms m10b); rc=$?
-ok "$rc|$(fm m10b arms)|$(armline m10b <<< "$out")|$(shares ro | wc -l | tr -d ' ')" "0|<none>|<none>|$n" \
-  "M10: a [share] naming only lead stamps nothing, prints no arms line and writes no fable-share line"
+out=$(ms m10); rc=$?
+ok "$rc|$(fm m10 arms)|$(armline m10 <<< "$out")|$(shares ro | wc -l | tr -d ' ')" "0|<none>|<none>|$n" \
+  "M10: nothing stamped, no arms line, no fable-share line"
+ok "$(grep -c '^WARN: ' "$TMP/err")|$(grep -cF "$LADDER:9: share \"lead\" is a retired key, no rollout lead is drawn (ADR 0079): delete the \`lead = …\` entry on this line" "$TMP/err")" "1|1" \
+  "M10: the one WARN names the line and the remedy"
 
 echo "== R. (p134-1) record-entry draws no lead arm: the rollout note's bytes as they were, no fable-share line"
 ent() { python3 "$SCRIPT" record-entry --rollout "$V/$1.md" --by stage --session S1 --now "$NOW" "${@:2}" 2>"$TMP/err"; }
 rec() { python3 -c 'import json,sys; L=[json.loads(x) for x in open(sys.argv[1]) if x.strip()]; print(json.dumps([d for d in L if d["kind"]=="lead-entry"]))' "$THREAD_EVENTS_DIR/$1.jsonl"; }
 mkro r1
-ladder $'[share]\nlead = 1'
+ladder $'[share]\nmaster-review = 1'
 before=$(sha "$V/r1.md")
 out=$(ent r1); rc=$?
 ok "$rc" 0 "R1: exit 0"
-ok "$(sha "$V/r1.md")|$(fm r1 arms)" "$before|<none>" "R1: the first entry at [share] lead = 1 leaves the rollout note's bytes as they were, no arms:"
+ok "$(sha "$V/r1.md")|$(fm r1 arms)" "$before|<none>" "R1: the first entry at a valid [share] leaves the rollout note's bytes as they were, no arms:"
 ok "$(grep -c 'arms' <<< "$out")" 0 "R1: no arms line"
 ok "$(grep -c '^r1: lead-entry by=stage$' <<< "$out")" 1 "R1: the entry's own line is unchanged"
 ok "$(shares r1 | wc -l | tr -d ' ')" 0 "R1: no fable-share line"
@@ -315,7 +311,7 @@ ladder $'[share]\nmaster-review = 1'
 ent r3 >/dev/null
 ok "$(sha "$V/r3.md")" "$before" "R3: a share naming no lead stamps no lead=none: the rollout note is unchanged"
 mkro r4
-ladder $'[share]\nlead = 1'
+ladder $'[share]\nmaster-review = 1'
 before=$(sha "$V/r4.md")
 ent r4 --dry-run >/dev/null
 ok "$(sha "$V/r4.md")" "$before" "R4: --dry-run leaves the rollout note unchanged"
@@ -330,10 +326,10 @@ printf '[[rung]]\nname = "x"\n' > "$LADDER"
 out=$(ent r5); rc=$?
 ok "$rc|$(grep -c '^r5: lead-entry by=stage$' <<< "$out")|$(grep -c '^WARN: fable ceiling:' "$TMP/err")|$(sha "$V/r5.md")" "0|1|0|$before" \
   "R5: a refused ladder: the same"
-ladder $'[share]\nlead = 1'
+ladder $'[share]\nmaster-review = 1'
 
 echo "== S. status reads the ladder as before: its share is mark-started's"
-ladder $'[share]\nmaster-review = 1\nlead = 1'
+ladder $'[share]\nmaster-review = 1'
 ok "$(python3 "$SCRIPT" status --rollout "$V/ro.md" --tasks-dir "$V" --now "$NOW" 2>/dev/null \
   | python3 -c 'import json,sys; print(list(json.load(sys.stdin)["ladder"]))')" "['source', 'rungs', 'error']" \
   "S: status's ladder holds source, rungs and error, never the share"
@@ -403,7 +399,7 @@ ok "$(pcase 4 'no Login' 'quota 0 50; unset CLAUDE_CODE_SESSION_ID')" "arms: mas
 ok "$(pcase 5 'x' 'quota 100 40')" "arms: master-review=opus builder=none|None 0.0 {'master-review': 0.0} True True|0|0" "P5: a spent Fable window draws Opus with no why"
 quota 0 50
 mkro p6
-ladder $'[share]\nlead = 1'
+ladder $'[share]\nmaster-review = 1'
 quota 40 40
 n=$(shares p6 | wc -l | tr -d ' ')
 python3 "$SCRIPT" record-entry --rollout "$V/p6.md" --by stage --session S1 --now "$NOW" >/dev/null 2>"$TMP/err"

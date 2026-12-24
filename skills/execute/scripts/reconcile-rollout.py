@@ -5443,7 +5443,7 @@ def _ladder():
     """The operator's ladder, read through ladder.py's engine_view() (the CLI's object): {source, rungs: [names, bottom
     first], share, ceilingError, error}. `share` is each drawn role's resolved Fable ceiling ({role: number in [0, 1]},
     p46-10: rollouts.toml's `fable_ceiling_<role>` / 100, else the ladder's [share] seed, p46-2), {} when no role has
-    one; it may still hold the retired `lead` key (p134-1), which _fable_ceiling leaves out. `ceilingError` is
+    one; never the retired `lead`, which ladder.py refuses (p77-1). `ceilingError` is
     engine_view's why, the reason rollouts.toml gave no ceiling (refused, say), else None: _fable_ceiling WARNs it
     once. `error` is None when the ladder reads. When it cannot be read (a refused file:
     LadderError, exit 2 or 3 from the CLI; or a ladder.py that will not load) `rungs` is [], `share` {}, `ceilingError`
@@ -5491,8 +5491,8 @@ def _ladder_top():
 # share. `none` is a role in no arm: no share, a builder that is not hard, or a task begun before the draw. The engine
 # (task.workflow.js armOf) reads only the stamp, through the lead's args.task.arms. The planner and the plan judge are
 # never drawn: planning takes the rung's plan model. A rollout's lead is never drawn either (p134-1, ADR 0079 amended
-# 2026-12-11): every lead is Fable, Chorus's to open, so nothing here stamps the rollout note, and a `lead` ceiling the
-# ladder or rollouts.toml still names (a retired key, accepted) is left out of every draw.
+# 2026-12-11): every lead is Fable, Chorus's to open, so nothing here stamps the rollout note, and a ladder or
+# rollouts.toml that still names a `lead` ceiling (a retired key) is refused (p77-1).
 ARMS_KEY = "arms"
 ARM_ROLES = ("master-review", "builder", "investigator")   # a task's stamp: task.workflow.js ARM_ROLES
 ARM_VALUES = ("opus", "fable", "none")
@@ -5580,17 +5580,16 @@ FABLE_CEILING_WARN = "WARN: fable ceiling:"
 
 
 def _fable_ceiling(ladder) -> dict:
-    """Each drawn role's Fable ceiling (ADR 0079 decision 6), {role: number in [0, 1]}: the ARM_ROLES entries of
-    _ladder()'s `share`, the resolved ceiling (p46-10: rollouts.toml's fable_ceiling_<role> / 100, else the ladder's
-    [share] seed), {} with none. A `lead` ceiling the files still name (a retired key, p134-1) is left out, so it never
-    reaches a `fable-share` line, and a file whose only share is `lead` has no resolved ceiling. A ladder dict whose
+    """Each drawn role's Fable ceiling (ADR 0079 decision 6), {role: number in [0, 1]}: _ladder()'s `share`,
+    the resolved ceiling (p46-10: rollouts.toml's fable_ceiling_<role> / 100, else the ladder's [share] seed), its roles
+    ladder.py's SHARE_ROLES (the drawn roles alone since p77-1), {} with none. A ladder dict whose
     `ceilingError` is set (rollouts.toml gave no ceiling: its share is {}) prints one `WARN: fable ceiling:
     rollouts.toml <why>: no role is drawn` line the first time it is read, and is marked so, so a run that reads one
     dict (mark-started's ladder_once) WARNs once."""
     if ladder.get("ceilingError") and not ladder.get("ceilingWarned"):
         print(f"{FABLE_CEILING_WARN} rollouts.toml {ladder['ceilingError']}: no role is drawn", file=sys.stderr)
         ladder["ceilingWarned"] = True
-    return {r: v for r, v in (ladder.get("share") or {}).items() if r in ARM_ROLES}
+    return dict(ladder.get("share") or {})
 
 
 def _fable_reading(now) -> dict:

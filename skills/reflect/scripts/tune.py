@@ -91,8 +91,8 @@ capacity_max or Weight landing is found as a round cap's is. A refusal is exit 2
 Void lines (a replace failure, below) in --auto or --revert carry the same `auto` and `reflection`, never `close`.
 
 The Fable ceilings (p46-10, ADR 0079 d6 and d9; ADR 0037 d5's landing). Each drawn role's ceiling is an integer percent
-in rollouts.toml's `[defaults]` (fable_ceiling_master_review, _builder, _investigator; _lead is a retired key since
-p134-1, accepted and moved by nothing), seeded by ladder.toml's `[share]` for a role the file does not set; the
+in rollouts.toml's `[defaults]` (fable_ceiling_master_review, _builder, _investigator; _lead is a retired key,
+refused since p77-1), seeded by ladder.toml's `[share]` for a role the file does not set; the
 ceiling now is ceilings_now(), rollout-settings.py's fable_ceilings() over resolve(repo=None, path=--config)'s
 `fable_ceiling` and ladder.py's load() (a refused ladder or rollouts.toml is exit 2, or 3 with no tomllib). A move is
 one `ceiling` line in tunings.jsonl (run_record.py's catalogue entry), never a `tuning` line, so no knob reader counts
@@ -666,8 +666,7 @@ def ceilings_now(config):
 
 
 def _percent_now(ceilings):
-    """{role: the ceiling now in percent, or None} for every drawn role (ARM_ROLES; a retired `lead` ceiling is left
-    out, p134-1)."""
+    """{role: the ceiling now in percent, or None} for every drawn role (ARM_ROLES)."""
     return {role: (ceilings.get(role) or {}).get("percent") for role in RR.ARM_ROLES}
 
 

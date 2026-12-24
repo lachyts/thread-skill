@@ -1511,7 +1511,7 @@ test('KT8 (e) --ceiling-revert refuses, exit 2 and nothing written: no guard, a 
   const REVERTED = cline('t-rev', { applied: [{ role: 'builder', from: 60, to: 50, rule: 'revert:win', evidence: 'e' }], auto: true, reflection: R2, reverts: 't-land' },
     '2026-10-03T03:00:00.000Z')
   // p134-1: a standing auto landing that moved the lead (none exists; the lead is no drawn role since) is never reverted,
-  // even with [share] lead at its `to` and the span's lead role carrying a widening guard
+  // even with the span's lead role carrying a widening guard (a ladder naming `lead` is refused, p77-1)
   const LEAD_LANDING = cline('t-land', { applied: [{ role: 'lead', from: 50, to: 60, rule: 'win', evidence: 'e', kid: armsKey('lead', 'win'), agreed: 3 }],
     auto: true, reflection: R1 })
   const cases = [
@@ -1520,7 +1520,7 @@ test('KT8 (e) --ceiling-revert refuses, exit 2 and nothing written: no guard, a 
     ['the landing\'s own Reflection', { tunings: [LANDING.replace(R1, RNOW)] }, /landed in this Reflection/],
     ['an unclosed landing Reflection', { reflections: [] }, new RegExp(`t-land's Reflection ${R1} is not closed`)],
     ['already reverted', { tunings: [LANDING, REVERTED] }, /t-land's builder is already reverted/],
-    ['a lead landing (no drawn role since p134-1)', { tunings: [LEAD_LANDING], share: 'builder = 0.5\nlead = 0.6' }, /t-land's lead/],
+    ['a lead landing (no drawn role since p134-1)', { tunings: [LEAD_LANDING], share: 'builder = 0.5' }, /t-land's lead/],
   ]
   for (const [name, opts, re] of cases) {
     const { home, args } = revertHome(t, opts)
