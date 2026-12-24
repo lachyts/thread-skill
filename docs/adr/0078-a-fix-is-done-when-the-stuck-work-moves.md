@@ -150,7 +150,8 @@ a Leg session whose Leg has closed, never opened, or lost its chain copy is arch
 11. The day stop stays for what no fix task covers: a read failing for a day; a roll-up red while the bundle lacks
     lead-integrate.py; an own branch's conflict the resolver leaves (a close-out's gets a fix task: 17); no push
     permission, or a register hold, at any write; a mergeability GitHub never settles on a green head; a draft
-    close-out; no declaring project; a fix task whose frontmatter the carrier cannot read; a held landing, whose one close follow-up task carries it (ADR 0070 d5).
+    close-out; no declaring project; a fix task whose frontmatter the carrier cannot read; a held landing, whose one
+    close follow-up task carries it (ADR 0070 d5).
     (technical; the held landing per ADR 0070's one unsolicited task per landing)
 12. The carrier's fix task carries no `clears:`, so it is done at Live (vault-grammar § Proven) whether or not its
     landing moved. The carrier is the check: once the task closes, it brings the landing current once; a landing that
@@ -199,9 +200,11 @@ a Leg session whose Leg has closed, never opened, or lost its chain copy is arch
     was handed to a fresh lead that had entered and was held by the Trickle before its first start; § 0 printed
     `refuse` with a `--regenerate` remedy, which would have superseded a note a live lead held, and the session ran
     `reconcile-rollout.py join` by hand instead: #598 to #602, and #604)
-17. A close-out conflict is resolved to one side whole when that side already holds everything the other changed, a line
-    whose link was repointed to a task an orient phased counting as held. The rename is told from the two names, never
+17. A close-out conflict is resolved to one side whole when that side already holds everything the other changed, each
+    change at its own place in the base, a line whose link was repointed to a task an orient phased counting as held. A
+    line one side deletes or replaces and the other rewrites is not held. The rename is told from the two names, never
     from the vault, so one that also reworded the name is not recognised. A close-out conflict the resolver still leaves
-    files the landing's fix task (8), once per head and base tip, and covers the landing as a red does (9). The
-    carrier's docstring holds the rules. (technical, 2026-12-24, p74-5: close-out #641 only repointed four links in lines
-    master also held, stood three days in conflict with nothing filed, and kept 18 merged tasks from going live)
+    files the landing's fix task (8), once per head and base tip, and covers the landing (9) until the conflict is gone:
+    green checks do not end it. The carrier's docstring holds the rules. (technical, 2026-12-24, p74-5: close-out #641
+    only repointed four links in lines master also held, stood three days in conflict with nothing filed, and kept 18
+    merged tasks from going live)

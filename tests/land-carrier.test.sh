@@ -378,6 +378,12 @@ a|n,[[x-p1-2-t]],a|[[x-p3-4-t]],a|-
 a|n,[[x-p1-2-u]],a|[[x-followup-t]],a|-
 a,b|n,c,b,a|c,b,a|head
 a,b|n,a,b|b,a|-
+a,l,z|a,m,z|a,z|-
+a,l,z|a,z|a,m,z|-
+a,l,z|a,m,c,z|a,c,z|-
+p,a,q,b|p,c,q,n|p,n,q,b|-
+a|n,[[y#s]],a|[[#s]],a|-
+a|n,[[y#s]] [[#s]],a|[[#s]] [[y#s]],a|-
 d1,a|d2,n,b,a|d3,b,a|head d3
 d1,a|e,n,b,a|d3,b,a|-'
 got=$(python3 -B - "$CARRIER" "$rows" <<'PY'
@@ -1162,6 +1168,9 @@ ok "$(cmp -s "$TK/$S.md" "$tmp/c25.md" && echo same)|$(nfiles landing-fix-)|$out
   "C25: a day on: the note byte-identical, no second task, nothing printed, and covered, so not listed"
 put master a.txt moved; M=$C; carrier GH_CHECKS=pending -- --vault "$V"
 ok "$(nfiles landing-fix-)|$(lines "$S" "(conflict): not resolved: .* at ${M:0:12}")|$(lines "$S" 'what to do now:')" "1|1|0" "C25: the base moves, still conflicting: one new line on the same task"
+put master a.txt again; cp "$TK/$S.md" "$tmp/c25.md"; carrier THREAD_NOTE_LOCK_DIR="$tmp/bin/gh/x" GH_CHECKS=pass -- --vault "$V"
+has "$(ef "o/r25#$N" outcome)" "no fix task (cannot write $S: " "C25: the base moves again, the checks green, the note's write refused"
+ok "$(cmp -s "$TK/$S.md" "$tmp/c25.md" && echo same)|$(fx "o/r25#$N" current)" "same|True" "C25: … no line, and the task still covers the conflict"
 sub master THREAD.md "- base entry (base)" "- base entry"; carrier GH_CHECKS=pending -- --vault "$V"
 ok "$(lines "$S" 'no longer covers')|$(fx "o/r25#$N" current)" "1|False" "C25: the conflict gone: the task no longer covers it, one line"
 setf "$N" 'state="MERGED"'; carrier GH_CHECKS=pending -- --vault "$V"

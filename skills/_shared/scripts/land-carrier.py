@@ -122,8 +122,8 @@ run, one pass:
         `… the merge is clean: left to update-branch` clean; every `not resolved: …` but a clone failure conflict; a
         clone failure unread; `not pushed: no write (<why>)` nowrite when write_block's refusal is definite, else
         unread; `would resolve …` and `resolved … and pushed …` pushed; `… but the push failed` failed. conflict and
-        nowrite are clearing verdicts, and so is every verdict but unread when fix.key is a conflict key. A close-out's
-        conflict files the conflict fix task.
+        nowrite are clearing verdicts. When fix.key is a conflict key, every verdict but unread clears it, save a
+        close-out's conflict, whose stop still stands. A close-out's conflict files the conflict fix task.
      4. red or infra, nothing pending, fewer than 2 reruns for this head: the rerun rule (ADR 0069 and 0073 d4, as
         merge-task.sh applies them). Every non-pass completed check (pass: success, neutral, skipped) must be proven
         re-runnable, or nothing on the head is re-run. Each GitHub Actions run a check run names (app.slug
@@ -257,25 +257,30 @@ add/add, rename, binary) is not. A clean `Auto-merging` of a code path is accept
 makes that very merge, and the required checks run on the pushed merge before anything merges. Each conflicted path's
 stage 1, 2 and 3 blobs are first read whole, base, head and origin: a side that already holds the other's whole change
 from the merge base is taken as it stands (p74-5; the newer one when each holds the other), THREAD.md's front-matter
-`last_touched:` taking the later date. Blank lines aside, it holds that change when, by a line diff from the base, every
-line the other side adds is among the lines it adds itself, in the same order; every line the other side removes it
-removes too; and no line it alone adds is a removed one brought back, compared with every link target left out. An added
-line is held when it is the same, or the same but for its `[[link]]` targets (a link's `|alias` and `#heading` count as
-text) where the taken side's target is the other's note renamed. A rename is told from the two names alone, never from
-the vault: orient's reshuffle phases a task as `<project>-pN-M-<rest>`, so that name is the renamed `<project>-<rest>`,
-`<project>-followup-<rest>` or `<rest>`. Never the other way round, and never between two phased names, which do not
-say which is the newer; a rename that also reworded the rest is not recognised. Such a line is not held, and the
-conflict goes on to the hunk rules. With no side taken, the blobs go through `git merge-file -p --diff3 --marker-size=32
--L head -L base -L origin`, and each hunk: an empty base section (both sides only add) keeps both sides whole, the newer
-side first (`git log -1 --format=%ct <mb>..<side> -- <path>`; a tie puts base first), unless one side's lines, past its
-leading and trailing blank lines, stand unbroken in the other side: that other side alone is written, the newer one when
-each stands in the other (p70-2, a block both sides add once). A side of blank lines alone stands in none, and the two
-sides' lines are never interleaved, so every block stays as one side wrote it; THREAD.md's front matter, each section
-one `last_touched: YYYY-MM-DD` line, takes the later date; anything else is ineligible (`a conflict hunk in <path>
-rewrites lines`). Then `hash-object -w`, `read-tree` and `update-index --cacheinfo` in a scratch index, `write-tree
---missing-ok`, `commit-tree -p <head> -p <base>` (`Merge <base.ref> into <head.ref> (landing carrier, ADR 0078 d2)`, the
-resolved paths in its body; the global git identity), `pushed`/`pushedFrom` written, a register check, and `-c
-core.hooksPath=/dev/null push origin <commit>:refs/heads/<head.ref>`, never forced.
+`last_touched:` taking the later date. Blank lines aside, and by a line diff of each side from the base, it holds that
+change when every edit of the other side sits inside one of its own at the same place in the base (the base lines it
+removes, or the point it inserts at, lie within the base lines that one covers or at their ends), and there: it adds
+every line the other side adds, in the same order, so the same line added elsewhere in the file holds nothing; and where
+the other side removes lines, with or without new ones in their place, it adds no line of its own between the nearest
+lines above and below that both sides hold, so a line one side deletes or replaces and the other rewrites is refused.
+Nor is any line it alone adds, anywhere, a removed one brought back, compared with every link target left out. A line is
+held when it is the same, or the same but for its `[[link]]` targets (a link's `|alias` and `#heading` count as text,
+and a link to a heading of its own file as an empty target) where the taken side's target is the other's note renamed. A
+rename is told from the two names alone, never from the vault: orient's reshuffle phases a task as
+`<project>-pN-M-<rest>`, so that name is the renamed `<project>-<rest>`, `<project>-followup-<rest>` or `<rest>`. Never
+the other way round, and never between two phased names, which do not say which is the newer; a rename that also
+reworded the rest is not recognised. With no side taken, a refused one included, the conflict goes on to the hunk rules:
+the blobs go through `git merge-file -p --diff3 --marker-size=32 -L head -L base -L origin`, and each hunk: an empty
+base section (both sides only add) keeps both sides whole, the newer side first (`git log -1 --format=%ct <mb>..<side>
+-- <path>`; a tie puts base first), unless one side's lines, past its leading and trailing blank lines, stand unbroken
+in the other side: that other side alone is written, the newer one when each stands in the other (p70-2, a block both
+sides add once). A side of blank lines alone stands in none, and the two sides' lines are never interleaved, so every
+block stays as one side wrote it; THREAD.md's front matter, each section one `last_touched: YYYY-MM-DD` line, takes the
+later date; anything else is ineligible (`a conflict hunk in <path> rewrites lines`). Then `hash-object -w`, `read-tree`
+and `update-index --cacheinfo` in a scratch index, `write-tree --missing-ok`, `commit-tree -p <head> -p <base>` (`Merge
+<base.ref> into <head.ref> (landing carrier, ADR 0078 d2)`, the resolved paths in its body; the global git identity),
+`pushed`/`pushedFrom` written, a register check, and `-c core.hooksPath=/dev/null push origin
+<commit>:refs/heads/<head.ref>`, never forced.
 
 Supersession (step 6.1): both P and L close-outs by the grammar (an own branch is session work, never closed). base is
 the base tip. C is P's non-merge commits in base..head, read in the scratch clone. A target has an add side, where
@@ -369,11 +374,12 @@ Backlog orient grades and schedules like any other; every code change stays insi
     resolver's conflict or nowrite; a definite no-write at any other write; a draft close-out; a hold (5c's held
     marker); an author change at 5d (which records the verdict and writes nothing itself); 6.4b's green base read when
     fix.key is a base key (`base:`), the base task's stop being gone (a red key the same pass computes still wins, and
-    a red key is never cleared by it); and, when fix.key is a conflict key (`conflict:`), its stop being gone: a settled
-    PR no longer dirty, or any resolver verdict but unread (the conflict key the same pass computes still wins). Kept:
-    unread results, pending checks, waiting for the base, a re-run or bring-current just asked for, the resolver's
-    pushed, clean, failed, unread and held, a no-write that is a read failure, a held close-out, an unreadable task, a
-    refused vault write.
+    a red key is never cleared by it). Kept: unread results, pending checks, waiting for the base, a re-run or
+    bring-current just asked for, the resolver's pushed, clean, failed, unread and held, a no-write that is a read
+    failure, a held close-out, an unreadable task, a refused vault write. When fix.key is a conflict key (`conflict:`)
+    its stop is the conflict, so these differ: green checks do not clear it, and nor does a close-out's conflict
+    itself, whether or not the pass could write its new key to the task (a refused vault write, a missing vault); a
+    settled PR no longer dirty clears it, and so does every other resolver verdict but unread.
   - The drop rule (_drop): every drop of an entry whose fix task is open (the PR merged, at 5a or 6.6: `the PR merged:
     nothing left for this landing`; closed: `the PR was closed`; out of scope: `the PR is no longer a landing`;
     supersession's close once it succeeds: `closed as superseded: <by>`, the tombstone case then dropping its fix
@@ -497,7 +503,7 @@ TAGGED = re.compile(r"^- \S+ [0-9a-f]{12} \((red|base|review|conflict)\):")
 FM_KEY = re.compile(r"^([A-Za-z0-9_][A-Za-z0-9_.-]*):(?:[ \t]+(.*))?$")
 FM_ITEM = re.compile(r"^[ \t]*-(?:[ \t]+(.*))?$")
 LINK = re.compile(r"\[\[(.*)\]\]", re.S)
-LINK_TO = re.compile(r"\[\[([^\[\]|#\\]+)")   # a wikilink's target, its alias and heading left out
+LINK_TO = re.compile(r"\[\[([^\[\]|#\\]*)")   # a wikilink's target, its alias and heading left out; empty: this file
 PHASED = re.compile(r"(.+?)-p[0-9]+-[0-9]+-(.+)")   # a phased task's name: <project>-pN-M-<rest>
 LOG_TS = re.compile(r"^\ufeff?[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?Z ?")
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
@@ -1390,7 +1396,7 @@ def act(ctx, it, pr, e, kind, checks):
     if pr.get("draft"):
         ctx.fx["clear"] = "a draft close-out"
         return _finish(ctx, it, e, kind, "a draft: left to its session")
-    if green:
+    if green and not _conflicted(e):   # green checks end no conflict
         ctx.fx["clear"] = f"checks {checks['cls']}"
 
     if kind == "close-out":
@@ -1426,9 +1432,14 @@ def act(ctx, it, pr, e, kind, checks):
         if _held(e, head, checks):
             return done(f"dirty: {_hold_text(e, head)}")
         outcome, verdict = resolver(ctx, it, pr, e)
-        if verdict in ("conflict", "nowrite") or (_conflicted(e) and verdict != "unread"):
+        files = verdict == "conflict" and kind == "close-out"
+        if _conflicted(e):
+            clears = verdict != "unread" and not files   # its own stop still stands, whatever becomes of the write
+        else:
+            clears = verdict in ("conflict", "nowrite")
+        if clears:
             ctx.fx["clear"] = outcome
-        if verdict == "conflict" and kind == "close-out":
+        if files:
             outcome = _conflict_fix(ctx, it, pr, e, outcome)
         return done(outcome)
     if settled and _conflicted(e):
@@ -1825,7 +1836,8 @@ def _renamed(old, new):
 
 
 def _holds(mine, theirs):
-    """The taken side's line holds the other side's: the same but for link targets, each the same or renamed."""
+    """The taken side's line holds the other side's: the same but for link targets, each the same or renamed. LINK_TO
+    matches at every link, a `[[#heading]]` too, so two lines the same but for targets list as many, in one order."""
     if mine == theirs:
         return True
     return (LINK_TO.sub("[[", mine) == LINK_TO.sub("[[", theirs)
@@ -1844,30 +1856,44 @@ def _front_date(lines):
 
 
 def _edits(old, new):
-    """(added, removed): the lines new adds to old and the ones it removes, each in order."""
-    added, removed = [], []
-    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
-        if tag != "equal":
-            removed += old[i1:i2]
-            added += new[j1:j2]
-    return added, removed
+    """[(i1, i2, added)]: new's edits of old in order, old[i1:i2] replaced by added, an equal line between any two."""
+    return [(i1, i2, new[j1:j2]) for tag, i1, i2, j1, j2
+            in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes() if tag != "equal"]
 
 
 def _holds_all(base, mine, other):
     """mine already holds other's whole change from base (the module docstring's step 6.3)."""
-    (madd, mrem), (oadd, orem) = _edits(base, mine), _edits(base, other)
-    extra, k = [], 0   # extra: the lines mine alone adds
-    for x in madd:
-        if k < len(oadd) and _holds(x, oadd[k]):
-            k += 1
-        else:
-            extra.append(x)
-    if k < len(oadd):
-        return False
-    own = iter(mrem)
-    if not all(x in own for x in orem):   # in order: `in` moves the iterator on
-        return False
-    gone = {LINK_TO.sub("[[", x) for x in orem}
+    theirs, placed, extra = _edits(base, other), 0, []   # extra: the lines mine alone adds
+    for m1, m2, added in _edits(base, mine):
+        # other's text of base[m1:m2], each line with whether other adds it; cut: the indexes where other removes lines
+        text, cut, i = [], set(), m1
+        for i1, i2, lines in theirs:
+            if m1 <= i1 and i2 <= m2:
+                placed += 1
+                text += [(x, False) for x in base[i:i1]]
+                if i1 < i2:
+                    cut.update(range(len(text), len(text) + len(lines) + 1))
+                text += [(x, True) for x in lines]
+                i = i2
+        text += [(x, False) for x in base[i:m2]]
+        j, removed = 0, False   # added[:j] is read; removed: other removes lines since the last line both hold
+        for k, (x, adds) in enumerate(text):
+            removed = removed or k in cut
+            at = next((n for n in range(j, len(added)) if _holds(added[n], x)), None)
+            if at is None:
+                if adds:
+                    return False
+                continue   # a line mine alone changed
+            if removed and at > j:
+                return False   # a line of mine's own where other removes one
+            extra += added[j:at]
+            j, removed = at + 1, False
+        if (removed or len(text) in cut) and j < len(added):
+            return False
+        extra += added[j:]
+    if placed < len(theirs):
+        return False   # an edit of other's at a place mine left alone, or changed only in part
+    gone = {LINK_TO.sub("[[", x) for i1, i2, _ in theirs for x in base[i1:i2]}
     return not any(LINK_TO.sub("[[", x) in gone for x in extra)
 
 
