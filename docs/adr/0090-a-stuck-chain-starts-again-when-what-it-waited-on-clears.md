@@ -1112,6 +1112,56 @@ withholds the stamp.
 5. The lines go as CLI arguments, the felt-check precedent.
 6. A `gone` line is reported and never put, since it has no card.
 
+## p72-6: needs-you carries the Stage's sign-in holds
+
+Date: 2026-12-24. Task: [[thread-skill-p72-6-needs-you-carries-a-stage-sign-in-hold]].
+
+The Stage holds a serial chain on the Waiting list while no Login signed in to its next rows' MCP servers can take a Leg
+(Chorus ADR 0116 § Amended 2026-12-15), where a Leg used to open and set its row aside at its preflight. A set-aside was
+on needs-you; a hold was not, so nothing put the sign-in to him. The Stage now publishes its holds in
+`~/.local/state/chorus/stage/sign-in-holds.json` (Chorus ADR 0116 § Built (chorus-p147-2)).
+
+**d1. One item per hold.** `needs-you` reads that file (`read_sign_holds`) and lists one item for each hold of code
+`sign-in` or `sign-in-room` on a live rollout note: source `sign-in-hold`, kind the code, rollout the chain, since the
+Stage's, detail its words, and `servers`, `signed_out`, `signed_in` and `launch` as the file has them. It is in
+needs_reading, so `needs-you`, `stops` and `stop-cards` read one copy. `sign-in-trial` and `room-unread` lift by
+themselves within a pass or two and are never items, even if the file held one.
+
+**d2. Whose it is.** A `sign-in` hold is his by owner rule 1 (its kind). A `sign-in-room` hold is the system's, counted
+in `clearing`: a Login is signed in and lacks only room, so it lifts by itself (Chorus ADR 0131 d5: the count is his
+alone).
+
+**d3. The Stops pass never sees one.** `stops` lists no `sign-in-hold` item, in `stops[]` or in `due`: no rule of the
+pass can clear a room hold, and a due one would start a pass every day it stood.
+
+**d4. The card.** A `sign-in` hold is carded like any stop of his until it lifts. A `sign-in-room` hold that some Login
+lacks the sign-in for is carded once, as the sign-in that would end its wait sooner. Both name every Login in
+`signed_out`, the `launch` to open and its card's Sign in: on the Stage in rows of their own and the option, off it in
+the ask's question, since an ask shows no rows. The `why` names none of them, only the rollout, the servers (three, then
+how many more) and what it waits for: a Stage Board refuses a row over 300 characters, and every card with it, and four
+or five Logins and a folder pass that. A server whose name reads as no tool's is given as the Stage published it. An
+orient that says how many of his stops wait leaves a room hold's card out of that number (d2). The options are Leave it
+(the skip), I'll sign in and In my words.
+
+**d5. Once.** A room hold's card carries `stop.once: true`. The orient that put it adds `--put <its stop key>` to its
+`stops-seen`, which keeps the key in the seen file's `put`, and `stop-cards` leaves a recorded one out. `stops-seen
+--put` needs no `--project`, for a sitting over every project.
+
+**Decided for you** (calls made for Lachy, ADR 0054; he can overturn any):
+
+1. "Once" is keyed on the card's stop key: the chain, the code and the sorted servers, never the Logins, the since or
+   the Stage's words. A room hold that lifts and comes back for the same chain and servers is the same suggestion, and
+   is not put again; a Login's room comes and goes with its usage limit, so a key with the since could repeat it at
+   every orient.
+2. The project's seen stamp does not carry it: an orient stamps only § 1's project, so a swept sub-project's hold would
+   come back at every orient, and a stamp cannot tell a card put from a file that could not be read then.
+3. No option says he signed in: the Stage reads the sign-in itself within a pass and starts the chain, so nothing here
+   records it, and every option lands `none` or `report`.
+4. A hold on a slug that is no live rollout note here is skipped with no WARN: its chain has finished, or runs in
+   another vault.
+5. Chorus's needs-you board and Thursday's sitting read `stop-cards` but run no `stops-seen`, so a room hold's card can
+   come back there until its project's next default orient records it. A Chorus follow-up has both record it.
+
 ## p72-13: a held chain moves to the current engine
 
 Date: 2026-12-24. Task: [[thread-skill-p72-13-a-held-chain-moves-to-the-current-engine]].

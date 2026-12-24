@@ -447,7 +447,7 @@ test('execute § Room stop and every site it reaches hold every rule', () => {
 // pin the skill's acceptance, not Chorus's output.
 const DRAIN = " Start no new agent step, task or Integration. TaskStop each running Workflow call the moment its running agent's result line is in that run's journal.jsonl, so no finished step is lost, and end this Turn once no call is mid-step. Do not hand off. This is a drain, not a pause: do not stamp `paused:` and do not delete the heartbeat. "
 const SWITCH = 'Chorus then switches this Session to the next Login by the Login pick (the soonest weekly reset with room) and sends the resume.'
-const RESUME = " Re-enter /thread:execute [[demo-rollout]] §4.5 resume in this Session. Resume every Workflow call you stopped by resumeFromRunId with its same args — every finished agent replays from the run's journal."
+const RESUME = " Re-enter /thread:execute [[demo-rollout]] §4.5 resume in this Session. Resume every Workflow call you stopped by resumeFromRunId with its same args — its agents replay from the run's journal only up to the first dispatch that died, and every later one runs again."
 const WEEK = "Chorus: L is at its week's line (17:20) — about 12 minutes of room left." + DRAIN + SWITCH
 const HELD = "Chorus: L is at its week's line (17:20) — about 12 minutes of room left." + DRAIN +
   'No Login has room: Chorus holds this Session on this Login until a window resets (19:00) or a Login has room, and then sends the resume.'

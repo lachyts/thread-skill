@@ -392,7 +392,10 @@ rule (engine-snapshot.py's header) reads `paused_for: hand-over` as the engine's
 only widen too: they read the `## Merge settings` rows every engine at p47-9 or later writes, from the session's own
 root, and a reader that ignores an unknown source or key reads the list as before. So do `needs-you`'s item keys
 `owner`, `since`, `why` and `proposal`, its counts `his` and `clearing`, and `waiting`'s `held_since` and `held_on` on a
-passed-over row (p71-3): they only widen, and a reader that ignores unknown keys reads both lists as before.
+passed-over row (p71-3): they only widen, and a reader that ignores unknown keys reads both lists as before. So do
+`needs-you`'s `sign-in-hold` source and its items' four keys `servers`, `signed_out`, `signed_in` and `launch`, a stop
+card's `stop.once`, and the seen file's optional `put` (p72-6): a root from before p72-6 lists no hold, and its
+`stops-seen` rewrites the file without `put`, so a room hold's card is put once more, never lost.
 
 The Run record's p57-4 forms. A resumed call's segment (a Workflow resume keeps its runId and rewrites its journal with
 a new startTime) is one more `call-journal` line, keyed by (runId, startTime): an engine from before p57-4 reads one line

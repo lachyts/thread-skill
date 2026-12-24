@@ -80,6 +80,8 @@ gate its `dependants` (p72-5), and on a row the pass handed back its `handed`, `
 `broken[]`, `unbuilt[]` (a parallel rollout's waits too, p72-5) and `owed[]` (each row with its `project`, p72-4),
 `unrecorded[]`, `freed[]`, `engines[]` (p72-13: each serial chain still read by an older engine's rule that may move
 while it is held, with its `engine`, `old` and `why`), `due` and `held`.
+A `sign-in-room` hold (needs-you source `sign-in-hold`, p72-6) is the system's and is never in `stops[]` or `due`: it
+lifts by itself, so the pass has nothing to clear.
 `due` also counts a handed-back row whose reading is unseen (its `unseen` true), so a pass runs to record it.
 It counts every `engines[]` row too, so a pass runs to move it. `freed[]` (p67-2: the left-out rows his Done on a hands-on step freed) is read-only and never counted: the
 pass acts on none of it. `due` 0 ends the pass at S7 with `0 acts`. Any other exit ends it too: print its stderr line, write nothing.

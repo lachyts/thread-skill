@@ -31,7 +31,8 @@ cards and its seen stamp (p71-5); and the month line ahead of a run (p60-3).
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards [--project <name>]...
         [--left-to-repair <rollout>]... [--left-to-round <task>]... [--board-ruling <line>]... [--since <iso>]
         [--now <iso>] [--gh-bin <gh>] [--tasks-dir <dir>]
-    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project <name> --at <iso>
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen [--project <name>] --at <iso>
+        [--put <key>]...
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py spend-ahead --rank <rank.json>
         --tasks <slug,...> [--repo <Project root> | --rollout <slug>] [--now <iso>] [--tasks-dir <dir>]
 
@@ -837,6 +838,16 @@ never read back` (an unconfirmed row only), `→ before: …`, `→ after: …`,
 <this tree's merge-settings.py> restore --note <note> --id <id> --tasks-dir <the tasks dir read>` and `→ dismiss: …`
 the same with `dismiss`, every path absolute and shell-quoted, a value the row does not hold `?`. Restored or
 dismissed, it drops out.
+Last, the Stage's sign-in holds (p72-6, ADR 0090 § p72-6; Chorus ADR 0116 § Built (chorus-p147-2)): one item per hold
+the Stage publishes in ${CHORUS_STATE_DIR:-~/.local/state/chorus}/stage/sign-in-holds.json (read_sign_holds: `{at,
+holds: [{slug, code, on, words, servers, signed_out, signed_in, launch, since}]}`) on one of the live rollout notes read
+above (case folded; any other slug is skipped). It holds a serial chain on the Waiting list there while no Login signed
+in to its next rows' MCP servers can take a Leg. Source `sign-in-hold`, kind its code: `sign-in` (no usable Login is
+signed in) or `sign-in-room` (a signed-in one has no room now); any other code is never an item. Task null, rollout the
+chain, project its note's, `text` `sign-in hold on [[<chain>]]: <code>, for <its servers, sorted>`, act SIGN_HOLD_ACTS,
+`detail` the Stage's own words, since its `since`, and four keys more, as the file has them: `servers`, `signed_out`
+(the usable Logins that lack the sign-in), `signed_in` and `launch` (the alias to open a Session of, else a folder, or
+null). It drops out when the Stage lifts the hold. No file is no hold; one that cannot be read is no hold with one WARN.
 Whose each stop is, since when and why (p71-3, ADR 0090 § p71-3; Chorus ADR 0131 d1, d5):
 - The owner rule, first match (owner_of, then apply_marks): (1) source `felt-check` or `merge-setting`, kind `sign-in`
   or `credential`, or a left-out row a hands-on step holds, its own or its row's (states 3a and 3b, p67-2): `his`,
@@ -849,7 +860,8 @@ Whose each stop is, since when and why (p71-3, ADR 0090 § p71-3; Chorus ADR 013
   mark of a Stops pass for the stop (*The mark*, below): `his`, with the
   mark's `proposal`; (4) anything else: `system`, a stop a pass may clear. A left-out row's held gates read by (2)
   as a gate's do. The kind label decides nothing past (1) and (2): an `irreversible` gate with no class is the
-  system's. Source `unclosed` is (1)'s too (p72-1).
+  system's. Source `unclosed` is (1)'s too (p72-1). A `sign-in-hold` of kind `sign-in` is (1)'s by its kind, and one
+  of kind `sign-in-room` is (4)'s: it lifts by itself, so no pass is ever listed it (`stops`, below; p72-6).
 - *Routes* (p72-1, ADR 0090 § p72-1; route_of, owner_of's `route`): a stop (1) or (2) would make his reads `system`,
   `route` its last key, while a route is untried: `sign-in`, a serial chain's preflight set-aside, its chain `start:
   unattended`, the reason's server in its note's `## Launch` set (rr._sign_in_server, rr._launch_servers) and the task
@@ -876,21 +888,25 @@ Whose each stop is, since when and why (p71-3, ADR 0090 § p71-3; Chorus ADR 013
   bracketed status is the note's (leg_aside, over leg.py's parse_log, loaded fail soft: one WARN, tried once, then the
   block stamp). A merge hold: its open `hold-started` line (merge_hold_since). A hand-over: its `paused:`. A take-out:
   the latest take-out's stamp. A Felt check: an open one's line stamp; one to try again, null. A changed-for-you row:
-  its row stamp. A left-out row: its earliest dated entry (gated_inputs.py's entry_date). A `hold_until` hold and a
-  hold cycle: null.
+  its row stamp. A left-out row: its earliest dated entry (gated_inputs.py's entry_date). A sign-in hold: the Stage's
+  `since`. A `hold_until` hold and a hold cycle: null.
 - *Why*, the bound: one fixed sentence (WHYS) filled only from named fields, its first letter upper-cased: a plain name
   (plain_name: the note body's first `# ` heading outside fenced blocks, as written, cut to NAME_CAP characters on a
   word, else the slug with each `-` a space), a rollout name (`the <project> rollout of <date>`, the date from the
   slug's `-rollout-<date>[-N]` tail, none without one; `the rollout …` for `no project`), a tool name (a preflight
-  namespace `[mcp__][claude_ai_]<name>[__]`, its first letter upper-cased, else `a tool it needs`), an integer, or a
-  clause from a fixed table: GATE_WAITS (a gate's {waits}, each saying only what its owner rule knows), ASIDE_WHERE
-  (plan-blocked, review-blocked, Integration, else being built), ASIDE_CAUSE (a reason that opens, after leg.py's
+  namespace `[mcp__][claude_ai_]<name>[__]`, its first letter upper-cased, else `a tool it needs`; a sign-in hold's
+  server that is no such name, as the Stage published it, in backticks), an integer, or a clause from a fixed table:
+  GATE_WAITS (a gate's {waits}, each saying only what its owner rule knows), ASIDE_WHERE (plan-blocked, review-blocked,
+  Integration, else being built), ASIDE_CAUSE (a reason that opens, after leg.py's
   `Set aside by Leg <n> of [[…]]: `, with `work elsewhere`, `wrong launch`, `wrong checkout`, `launch mismatch` or
   `work lies outside`; else a `## Needs you` question, serial needs_human or a parallel Human fix `answer the
-  question`; else none) and {times} (`<n> times`, else `more than once`). No part of a gate text, a reason, a
-  left-out entry, an act or a detail is copied in: those stay in `text` and `detail`. A preflight set-aside reads the
-  `sign-in` sentence, a gate-pending task with no gate `gate-none`, a left-out row by its state `left-out-split`,
-  `left-out-split-row` (its dependant, naming the row to cut), `left-out-gate`, `left-out-row`, `left-out-step` (3a; with
+  question`; else none) and {times} (`<n> times`, else `more than once`). A sign-in hold's (p72-6: `hold-sign-in`,
+  `hold-sign-in-room`, or `hold-sign-in-room-alone` when no Login lacks it) names its rollout, its servers (at most
+  SIGN_HOLD_TOOLS_MAX, then and <n> more) and whether it waits for him or for room, never a Login or the launch: a
+  Stage Board refuses a row over 300 characters, and every card with it, so its card names those in rows of their own
+  and in its ask's question. No part of a gate text, a reason, a left-out entry, an act or a detail is copied in: those
+  stay in `text` and `detail`. A preflight set-aside reads the `sign-in` sentence, a gate-pending task with no gate
+  `gate-none`, a left-out row by its state `left-out-split`, `left-out-split-row` (its dependant, naming the row to cut), `left-out-gate`, `left-out-row`, `left-out-step` (3a; with
   dependants `left-out-step-waiting`, `Also waiting on it: <their plain names, at most STEP_WAITING_MAX, then and <n>
   more>`; no step text), `left-out-step-row` (3b), `left-out-sign-in`, `left-out-steer` or `left-out-step-done` (a freed
   row).
@@ -902,17 +918,19 @@ Whose each stop is, since when and why (p71-3, ADR 0090 § p71-3; Chorus ADR 013
   earlier than the item's since (both parsed; a bare date is that day's start, local) is not read, and the item
   reads as rules 1, 2 and 4 read it, `proposal` null. An equal stamp, an unparseable one, or a null since keeps it.
 stdout is one JSON line: {"count": n, "his": n, "clearing": n, "items": [{"kind", "source": gate | set-aside | hold |
-hand-over | hold-cycle | left-out | take-out | felt-check | merge-setting | unclosed, "rollout": <slug> | null, "project",
-"task": <slug> | null, "text", "act", "detail": <str> | null, "owner": his | system, "since": <str> | null, "why":
-<str>, "proposal": <str> | null[, "route": sign-in | precedent | read-only | felt]}], "warns": ["WARN: ...", ...]}, `count` the items, `his` those whose owner is `his` and
-`clearing` the rest (his + clearing == count; a freed row, p67-2, counts here, its act naming what clears it); the
+hand-over | hold-cycle | left-out | take-out | felt-check | merge-setting | unclosed | sign-in-hold,
+"rollout": <slug> | null, "project", "task": <slug> | null, "text", "act", "detail": <str> | null, "owner": his |
+system, "since": <str> | null, "why": <str>, "proposal": <str> | null[, "route": sign-in | precedent | read-only | felt][, a sign-in-hold's "servers",
+"signed_out", "signed_in", "launch"]}], "warns": ["WARN: ...", ...]}, `count` the items, `his` those whose owner is
+`his` and `clearing` the rest (his + clearing == count; a freed row, p67-2, counts here, its act naming what clears it); the
 first eight keys of an item are p48-1's, unchanged, so a reader
 that ignores the rest reads the list as before; `project` the task's `projects:` names comma-joined (the rollout's
 when it has none, `no project` with neither). Items
 run in rollout order (case-folded slug); within a rollout, its gates and set-asides by task, then its hold_until holds
 (the rollout's, then its tasks' by task), then its merge holds by task, then its hand-over; the hold cycles come next, in
 cycle_read's order, then the left-out rows, by task, then the
-take-out rows, by task, then the Felt checks, by task, then the changed-for-you rows, by task. `warns`
+take-out rows, by task, then the Felt checks, by task, then the changed-for-you rows, by task, then the unclosed chains,
+then the sign-in holds, by chain. `warns`
 holds every `WARN:` line, each also on stderr, so a list some note kept partial never reads as all clear, even at
 `"count": 0`. A note that cannot be read (an OSError) is one: _scan raises on the first such note anywhere under the
 tasks dir, Archive included, not only on a rollout's own tasks, so one unrelated unreadable note leaves every live
@@ -930,7 +948,8 @@ parallel set-aside needs it, lead-integrate.py) unloadable.
 starts the pass only while `due` > 0) is the Stops pass's list: read-only, one process, the `needs-you` reading
 (needs_reading, its one copy) at the same --now, --gh-bin and --tasks-dir, never _share_walks'd by a writer that loads it
 (reconcile-rollout.py's recording verbs read the same reading in-process, stops_reading). stdout is one JSON line:
-- `stops[]`: every `system` item (owner rule 4) but a freed row (`freed[]`, below) whose home note home_of finds (the
+- `stops[]`: every `system` item (owner rule 4) but a freed row (`freed[]`, below) and a sign-in hold (p72-6: a
+  `sign-in-room` one lifts by itself, so no pass can clear it, and it is never due) whose home note home_of finds (the
   first of its task and its rollout the walk index finds: the note its `## Stops pass` mark sits on, apply_marks' and
   the recording verbs' one copy; an item with none is not listed, with one WARN), each with its needs-you keys plus
   `key` (rr._pass_mark_key(source, text)), `home` (that note's slug), `held` and `pausedFor` (held_of, below),
@@ -1011,13 +1030,19 @@ ISO time, or a ledger that cannot be read.
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stop-cards [--project <name>]...
         [--left-to-repair <rollout>]... [--left-to-round <task>]... [--board-ruling <line>]... [--since <iso>]
         [--now <iso>] [--gh-bin <gh>] [--tasks-dir <dir>]
-    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen --project <name> --at <iso>
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py stops-seen [--project <name>] --at <iso>
+        [--put <key>]...
 
 `stop-cards` (p71-5, ADR 0090 § p71-5; skills/orient/SKILL.md § 3.7, its one caller) puts a project's stops to him as
 cards: read-only, the `needs-you` reading (needs_reading, its one copy) at the same --now, --gh-bin and --tasks-dir.
 It keeps the items whose owner is `his` and whose comma-joined `project` names a --project (norm_project; repeatable;
 none: every project). A `gate` card covers one task and holds all that task's gate items, his and the system's, so
-one sign-off signs its whole section; a task with no his gate has none. Every other item is one card. The cards
+one sign-off signs its whole section; a task with no his gate has none. Every other item is one card. One system item
+is carded too (p72-6): a `sign-in-room` hold some Login lacks the sign-in for (`signed_out` not empty), as the sign-in
+that would end its wait sooner, and once: its card carries `stop.once` true, and it is left out once its stop key is
+recorded as put (`stops-seen --put`). That key holds the chain, the code and the servers, never the Logins or the since,
+so a hold that comes back the same is not put again. `count` is every card, that one included, so a reader that says how
+many stops are his leaves out each `stop.once` card. The cards
 come in needs-you order, ids `s1`, `s2`, …; stdout is one JSON line {projects, since, sinceFrom, until, cards[],
 leftOut[], ruled[], cleared[], leftCount, count, freed[], warns}. A hands-on step (p67-2) has two cards: a row's own
 (state 3a, STEP_ACT; STOP_CARDS[("left-out", "step")]: `Not yet`, `Done`, landing `step-done`, and `In my words`),
@@ -1037,7 +1062,10 @@ Neither card recommends an option, so a skip is `Not yet`. `freed[]` {task, proj
 - `options[]` {label, description, land, asks_words?}: STOP_CARDS by source (a left-out `sign-in` row has its own),
   each land one orient § 3.7 lands. A `repair` land on a card whose source is not in REPAIR_SOURCES, or whose rollout
   is not live, lands `reshuffle` (a take-out, a left-out row, or `As proposed` on a task) or `report`. Hand it back on a
-  set-aside that left a question lands `repair`, which records his answer. An `unclosed` chain's card (p72-1) offers
+  set-aside that left a question lands `repair`, which records his answer. A sign-in hold's card (p72-6) offers `Leave
+  it`, `I'll sign in` (land `none`: the Stage reads the sign-in itself, so nothing records it and it claims nothing) and
+  `In my words`, its rows after Since `Sign in on` (its `signed_out`) and `Open`. An `unclosed` chain's card (p72-1)
+  offers
   `Leave it` and `Needs a change`, and a row the Stops pass handed back, STOP_CARDS[("set-aside", "handed")], the same.
   A claimed act (p72-1, orient § 3.7's **A claimed act is checked**): `Hand it back` on a serial chain's sign-in
   set-aside and `Signed in` on a left-out sign-in row carry `claims: "sign-in"` and `probe` [{server, namespace, alias,
@@ -1053,10 +1081,12 @@ Neither card recommends an option, so a skip is `Not yet`. `freed[]` {task, proj
 - `stop` {source, kind, rollout, task, live (rr._live_rollout), keys[] (stop_key per item), askKey (p72-7:
   rr._pass_mark_key("asked", its keys and its mark's proposal, newline-joined), so a re-mark with a new proposal
   changes it), question (a serial row's serial_extras, a parallel set-aside's rr.needs_human, else null), dependants (a
-  set-aside's or gate's, serial or parallel: serial_extras, parallel_extras (p72-5))}.
+  set-aside's or gate's, serial or parallel: serial_extras, parallel_extras (p72-5)), once (true, on a `sign-in-room`
+  hold's card only, p72-6)}.
 - `ask` {question, header (STOP_HEADERS), multiSelect false, options[]}: AskUserQuestion's form. Its question is
   the `why` (which names the item), then ` Proposed: <pick>.` (an overturn's ` <its words>.`), a gate card's ` Its
-  gated inputs are printed above.`, ` Or say: <labels past the fourth>.` and NOTE_INVITE; its options the card's in
+  gated inputs are printed above.`, a sign-in hold's sign_hold_how (p72-6: every Login of its `signed_out` and what to
+  open, since an ask shows no rows), ` Or say: <labels past the fourth>.` and NOTE_INVITE; its options the card's in
   order, less Needs a change and In my words, at most ASK_MAX, and when fewer than two remain the first words option
   joins.
 --left-to-repair <rollout> (repeatable) leaves out the cards of that rollout whose source is in REPAIR_SOURCES or is
@@ -1085,11 +1115,15 @@ stdout, one `unfinished-rollout:` line): a missing tasks dir, a --now or --since
 unloadable.
 
 `stops-seen` stamps a project's last default orient: ${THREAD_ORIENT_SEEN_FILE:-${XDG_STATE_HOME:-~/.local/state}/
-thread/orient-seen.json}, {"v": 1, "projects": {<normed project>: <UTC stamp>}}, one file per Mac, written under a
-lock beside it through a temp file and a rename, keeping the later of the old and new stamps. Orient § 3.7 runs it with
+thread/orient-seen.json}, {"v": 1, "projects": {<normed project>: <UTC stamp>}[, "put": {<stop key>: <UTC stamp>}]}, one
+file per Mac, written under a lock beside it through a temp file and a rename, keeping the later of the old and new
+stamps. `--put <key>` (repeatable; p72-6) records a card put whose `stop.once` is true by its `stop.keys[0]`, at --at,
+keeping the key's first stamp; every later write keeps `put`. With a --put the --project may be left out (a sitting over
+every project). Orient § 3.7 runs it with
 the stop-cards read's `until` on every default project run once § 3's report is shown, with cards or without (with
-cards, once his answers land); a stopped or unanswered ask writes none. It prints {project, seen}. Exit 0, or 2: an
---at that is no ISO time, a --project that names none, or a file that cannot be written.
+cards, once his answers land); a stopped or unanswered ask writes none. It prints {project, seen[, put]}. Exit 0, or 2:
+an --at that is no ISO time, a --project that names none, neither a --project nor a --put, a --put that is no 12-hex key,
+or a file that cannot be written.
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py spend-ahead --rank <rank.json>
         --tasks <slug,...> [--repo <Project root> | --rollout <slug>] [--now <iso>] [--tasks-dir <dir>]
@@ -3743,8 +3777,9 @@ TAKE_OUT_ACT = ("rule on it: drop it, park it, rewrite it, or remove taken_out_n
 # ---- whose each stop is, since when, and why (p71-3, ADR 0090 § p71-3; the module docstring's `needs-you`) ------------
 
 # `why`: one fixed sentence per key, filled only from named fields (a plain name, a rollout name, a tool name, an integer
-# or a clause from the tables below), its first letter upper-cased (why_of). No part of a gate text, a reason, a
-# left-out entry, an act or a detail is copied in: those stay in `text` and `detail`.
+# or a clause from the tables below), its first letter upper-cased (why_of). It is a row of a Stage Board, which refuses
+# one over 300 characters, so a list in it is cut to a few names. No part of a gate text, a reason, a left-out entry, an
+# act or a detail is copied in: those stay in `text` and `detail`.
 WHYS = {
     "gate": "{task} waits for {waits}.",
     "gate-none": "{task} is held for a sign-off, but its note lists nothing to sign.",
@@ -3789,6 +3824,12 @@ WHYS = {
                        "runs it.",
     "unclosed-other": "{rollout} has every task done, but its Complete never ran: it is off the Waiting list, so no Leg "
                       "runs it.",
+    # p72-6 (ADR 0090 § p72-6): the Stage holds a chain for a sign-in; the Logins and the launch are sign_hold_how's
+    "hold-sign-in": "{rollout} waits for you to sign in to {tools}.",
+    "hold-sign-in-room": "{rollout} waits for room: no Login signed in to {tools} can take a session now, and it starts "
+                         "by itself once one can, or sooner if you sign in on another Login.",
+    "hold-sign-in-room-alone": "{rollout} waits for room: no Login signed in to {tools} can take a session now, and it "
+                               "starts by itself once one can.",
 }
 # A gate's {waits}, by the rule that decides its owner: each says only what that rule knows (a spend or credential kind,
 # gated_inputs.py's cannot_undo class, or no class).
@@ -3818,7 +3859,7 @@ ASIDE_CAUSE = {"elsewhere": ": its work is in a place its chain cannot write to"
 ELSEWHERE_RE = re.compile(r"^(?:Set aside by Leg \d+ of \[\[[^\]]*\]\]:\s*)?(?:work\s+elsewhere|wrong\s+launch|"
                           r"wrong\s+checkout|launch\s+mismatch|work\s+lies\s+outside)(?![A-Za-z0-9_])", re.I)
 # A preflight namespace read as a tool's name (`mcp__claude_ai_Webflow`, `mcp__webflow__`, `webflow`); any other token
-# reads `a tool it needs`.
+# reads `a tool it needs`, or a sign-in hold's server as the Stage published it.
 PREFLIGHT_TOOL_RE = re.compile(r"(?:mcp__)?(?:claude_ai_)?([A-Za-z0-9-]{1,40})(?:__)?")
 ROLLOUT_DATE_RE = re.compile(r"-rollout-(\d{4}-\d{2}-\d{2})(?:-\d+)?$")
 FENCE_LINE_RE = re.compile(r"^\s*(?:```|~~~)")
@@ -3840,6 +3881,14 @@ HANDED_BEHIND = "its chain waits behind another"
 HANDED_WAITING = "handed back: waits for a Leg"
 LEG_STAMPS = ("began", "resumed", "closed")   # the Leg-log kinds a handed-back row's clock reads, never another
 UNCLOSED_OUT = ("paused", "incomplete", "superseded", "live")   # an all-done chain in one of these is no item
+# p72-6 (ADR 0090 § p72-6): the Stage's published sign-in holds (Chorus ADR 0116 § Built (chorus-p147-2)): the item
+# source, the two codes it publishes, and each one's act.
+SIGN_HOLD = "sign-in-hold"
+SIGN_HOLD_ROOM = "sign-in-room"
+SIGN_HOLD_KINDS = ("sign-in", SIGN_HOLD_ROOM)
+SIGN_HOLD_ACTS = {"sign-in": "sign in on a Login that lacks it: the Stage then starts the chain by itself",
+                  SIGN_HOLD_ROOM: "wait, or sign in on another Login: the Stage starts the chain by itself either way"}
+SIGN_HOLD_TOOLS_MAX = 3   # the servers a hold's why names, then `and <n> more`: its `text` names every one
 LEG_ASIDE_RE = re.compile(r"^set aside \[\[[^\]]*\]\] \(([^)]*)\)")
 RECORD_SPENDS = ("handed-back", "slot-taken", "lane-taken")   # a Run record line that spends a task's set-aside line
 LEG_SOFT = []   # needs-you's soft load of leg.py: empty until tried, then [the module, or None]: tried once per run
@@ -3875,11 +3924,10 @@ def rollout_name(rr, slug, note):
     return ("the rollout" if label == "no project" else f"the {label} rollout") + (f" of {m.group(1)}" if m else "")
 
 
-def tool_name(ns):
-    """A preflight namespace as a tool's name (PREFLIGHT_TOOL_RE), its first letter upper-cased, else `a tool it
-    needs`."""
+def tool_name(ns, other="a tool it needs"):
+    """A preflight namespace as a tool's name (PREFLIGHT_TOOL_RE), its first letter upper-cased, else `other`."""
     m = PREFLIGHT_TOOL_RE.fullmatch(ns or "")
-    return m.group(1)[:1].upper() + m.group(1)[1:] if m else "a tool it needs"
+    return m.group(1)[:1].upper() + m.group(1)[1:] if m else other
 
 
 def stamp_z(rr, value):
@@ -4676,6 +4724,7 @@ def needs_reading(rr, tasks_dir, now, gh_bin, warns):
         items.append(item)
     items += merge_setting_items(rr, walk, tasks_dir, {p.stem.casefold() for p, _n in live})
     items += unclosed_items(rr, tasks_dir, walk, live, now, warns)
+    items += sign_hold_items(rr, live, warns)
     apply_marks(rr, items, walk.index)
     return items, walk
 
@@ -4824,6 +4873,85 @@ def hold_cycle_items(rr, tasks_dir, live, now, warns):
                                   "\n".join(words + cycle_defers(rr, tasks_dir, c, stamps, now)),
                                   why=why_of("hold-cycle", task=plain_name(row, rn[1] if rn else None),
                                              n=len(c["chains"]))))
+    return out
+
+
+def sign_holds_path():
+    """The Stage's published sign-in holds: ${CHORUS_STATE_DIR:-~/.local/state/chorus}/stage/sign-in-holds.json
+    (Chorus's summaries.STATE_DIR and Host.sign_holds_path)."""
+    base = os.environ.get("CHORUS_STATE_DIR") or os.path.join("~", ".local", "state", "chorus")
+    return Path(os.path.expanduser(base)) / "stage" / "sign-in-holds.json"
+
+
+def read_sign_holds(warns):
+    """The Stage's published holds a needs-you item carries (p72-6): the file's `holds` entries with a slug and a code in
+    SIGN_HOLD_KINDS, the first per slug (case folded), each list field its strings alone and any other field a string or
+    None. A missing file is none; one that cannot be read, or is not {"holds": [...]}, is none with one WARN."""
+    path = sign_holds_path()
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as e:   # ValueError: no JSON, or no UTF-8
+        d, why = None, str(e)
+    else:
+        why = 'not {"holds": [...]}'
+    if not isinstance(d, dict) or not isinstance(d.get("holds"), list):
+        warns.append(f"WARN: the Stage's sign-in holds ({path}) cannot be read ({why}): a hold is not listed")
+        return []
+    out = {}
+    for h in d["holds"]:
+        if isinstance(h, dict) and isinstance(h.get("slug"), str) and h["slug"] and h.get("code") in SIGN_HOLD_KINDS:
+            out.setdefault(h["slug"].casefold(), {
+                "code": h["code"],
+                **{k: [x for x in h[k] if isinstance(x, str)] if isinstance(h.get(k), list) else []
+                   for k in ("servers", "signed_out", "signed_in")},
+                **{k: h[k] if isinstance(h.get(k), str) and h[k] else None
+                   for k in ("slug", "words", "launch", "since")}})
+    return list(out.values())
+
+
+def sign_hold_session(launch):
+    """The Session he opens to sign in, by a hold's `launch`: an alias, a folder, or none."""
+    if not launch:
+        return "a Session in the chain's folder"
+    return f"a Session in `{launch}`" if launch[0] in "/~" else f"a `{launch}` Session"
+
+
+def listed(words, last):
+    """`a`, `a <last> b`, `a, b <last> c`."""
+    return words[0] if len(words) == 1 else f"{', '.join(words[:-1])} {last} {words[-1]}"
+
+
+def sign_hold_how(signed_out, launch):
+    """How he ends a hold's wait, for a place that shows no rows (a stop card's ask): every Login that lacks the
+    sign-in, and the Session to open."""
+    on = f" on {listed(signed_out, 'or')}" if signed_out else ""
+    return f"Sign in{on}: open {sign_hold_session(launch)} and use its card's Sign in."
+
+
+def sign_hold_items(rr, live, warns):
+    """needs-you's `sign-in-hold` items (p72-6, ADR 0090 § p72-6; the module docstring): one per published hold whose
+    slug names a note of `live` (case folded), in slug order; a hold on any other slug is skipped (its chain finished,
+    or runs in another vault). `servers`, `signed_out`, `signed_in` and `launch` ride as the item's own keys. Its text,
+    so its stop key, holds only the chain, the code and the servers: the Logins and the since may change under it."""
+    notes, out = {p.stem.casefold(): (p.stem, n) for p, n in live}, []
+    for h in sorted(read_sign_holds(warns), key=lambda h: h["slug"].casefold()):
+        if h["slug"].casefold() not in notes:
+            continue
+        slug, note = notes[h["slug"].casefold()]
+        code, lacking, servers = h["code"], h["signed_out"], sorted(set(h["servers"]))
+        tools = list(dict.fromkeys(tool_name(s, f"`{s}`") for s in servers)) or [tool_name(None)]
+        if len(tools) > SIGN_HOLD_TOOLS_MAX:
+            tools[SIGN_HOLD_TOOLS_MAX:] = [f"{len(tools) - SIGN_HOLD_TOOLS_MAX} more"]
+        item = needs_you_item(code, SIGN_HOLD, slug, project_label(rr, note), None,
+                              f"sign-in hold on [[{slug}]]: {code}, for {', '.join(servers) or 'no named server'}",
+                              SIGN_HOLD_ACTS[code], h["words"], owner=owner_of(None, SIGN_HOLD, code)[0],
+                              since=stamp_z(rr, h["since"]),
+                              why=why_of("hold-sign-in" if code != SIGN_HOLD_ROOM else "hold-sign-in-room" if lacking
+                                         else "hold-sign-in-room-alone",
+                                         rollout=rollout_name(rr, slug, note), tools=listed(tools, "and")))
+        out.append({**item, **{k: h[k] for k in ("servers", "signed_out", "signed_in", "launch")}})
     return out
 
 
@@ -5298,6 +5426,8 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
     for item in items:
         if item["owner"] != "system":
             continue
+        if item["source"] == SIGN_HOLD:   # p72-6: a room hold lifts by itself, so no pass can clear it or is due for it
+            continue
         home = home_of(item, walk.index)
         if item["source"] == "left-out" and item["act"] == STEP_DONE_ACT:   # p67-2: its project's orient takes it
             if home is not None:
@@ -5436,7 +5566,7 @@ SKIP_LANDS = ("none", "defer", "hand-back", "steer", "reshuffle")
 # AskUserQuestion's header per source, at most 12 characters.
 STOP_HEADERS = {"gate": "Sign-off", "set-aside": "Set aside", "hold": "Hold", "hand-over": "Hand-over",
                 "hold-cycle": "Hold cycle", "take-out": "Taken out", "left-out": "Left out", "felt-check": "Felt check",
-                "merge-setting": "Setting", "unclosed": "Unclosed"}
+                "merge-setting": "Setting", "unclosed": "Unclosed", SIGN_HOLD: "Sign-in"}
 # Each card's options, kind by kind: (label, description, land, asks his words). Orient § 3.7 lands each: approve-gates,
 # defer, hand-back and felt-check through their writers, restore and dismiss through merge-settings.py, repair through
 # /thread:repair with his words, reshuffle through § 5, steer through § 6; none and report write nothing.
@@ -5444,6 +5574,9 @@ NEEDS_CHANGE = ("Needs a change", "Say what should change: /thread:repair takes 
                 True)
 LEAVE_IT = ("Leave it", "Leaves it as it is. Nothing is written.", "none", False)
 WORDS_RESHUFFLE = ("In my words", "Say what to do with it: the reshuffle carries your words.", "reshuffle", True)
+# p72-6: the Stage reads a sign-in itself, so nothing here records one and the option claims none.
+SIGN_IN_HOW = ("I'll sign in", "Open the Session it names and use its card's Sign in. Nothing is written: the Stage "
+                               "reads the sign-in and starts the chain by itself.", "none", False)
 WORDS_REPORT = ("In my words", "Say anything else: your words are reported, and nothing is written.", "report", True)
 STOP_CARDS = {
     "gate": (("Sign off", "Signs its gated inputs, printed above, so its rollout can build it.", "approve-gates", False),
@@ -5494,6 +5627,11 @@ STOP_CARDS = {
                       ("Restore", "Puts the setting back as it was before the change.", "restore", False),
                       ("Dismiss (keep the change)", "Keeps the change and stops listing it.", "dismiss", False),
                       WORDS_REPORT),
+    (SIGN_HOLD, "sign-in"): (("Leave it", "Leaves the chain waiting for a sign-in. Nothing is written.", "none", False),
+                             SIGN_IN_HOW, WORDS_REPORT),
+    (SIGN_HOLD, SIGN_HOLD_ROOM): (("Leave it", "Leaves the chain to start by itself once a signed-in Login has room. "
+                                               "Nothing is written.", "none", False),
+                                  SIGN_IN_HOW, WORDS_REPORT),
 }
 # Hand it back on a set-aside that left a question: only an answer hands it back, so it goes through the repair.
 HAND_BACK_ANSWER = "Say your answer to its question: /thread:repair records it and hands it back."
@@ -5665,6 +5803,9 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
     skip = rec if rec is not None and rec["land"] in SKIP_LANDS else next(o for o in opts if o["land"] == "none")
     rows = [{"label": "Why", "text": first["why"], "role": "why"},
             {"label": "Since", "text": first["since"] or "not recorded"}]
+    if source == SIGN_HOLD:   # p72-6: where he signs in, and what he opens to do it
+        rows += [{"label": "Sign in on", "text": ", ".join(first["signed_out"])}] if first["signed_out"] else []
+        rows.append({"label": "Open", "text": sign_hold_session(first["launch"])})
     lines = str(first["detail"] or "").split("\n")
     if step == "step":   # the step in his words, and the plain names of what waits on it
         rows += [{"label": "Your step", "text": line[len("step: "):]} for line in lines if line.startswith("step: ")]
@@ -5696,7 +5837,8 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
         asked += [o for o in opts if o["words"] and o not in asked][:1]
     said = f" Proposed: {pick}." if pick else f" {overturn.rstrip('.')}." if overturn else ""
     q = f"{first['why'] or name}{said}" + (
-        " Its gated inputs are printed above." if source == "gate" else "") + (
+        " Its gated inputs are printed above." if source == "gate" else
+        f" {sign_hold_how(first['signed_out'], first['launch'])}" if source == SIGN_HOLD else "") + (
         f" Or say: {', '.join(o['label'] for o in cut)}." if cut else "") + f" {NOTE_INVITE}"
     keys = [stop_key(rr, i["source"], i["text"]) for i in items]
     # p72-7: what a board ruling was asked on, its stop keys and its proposal (a re-mark keeps the keys)
@@ -5707,6 +5849,8 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
     if step == "step":   # serial_extras' shape: what his Done frees beside it (orient § 3.7's `step-done` land)
         stop["dependants"] = [{"slug": d, "state": "left out", "owner": "his"}
                               for d in (step_dependants or {}).get(task.lower(), [])]
+    if source == SIGN_HOLD and kind == SIGN_HOLD_ROOM:   # p72-6: put once, then recorded (`stops-seen --put`)
+        stop["once"] = True
     card = {"id": None, "item": name, "rows": rows}
     if gate_text is not None:
         card["gateText"] = gate_text
@@ -5732,44 +5876,57 @@ def seen_path():
 
 
 def read_seen(path, warns):
-    """The seen stamps {normed project: stamp}: a missing file is {}; one that cannot be read, or is not {"v": 1,
-    "projects": {...}}, is {} with one WARN."""
+    """The seen file's (stamps {normed project: stamp}, put {stop key: stamp}: the `stop.once` cards already put, p72-6,
+    {} when the file holds none): a missing file is ({}, {}); one that cannot be read, or is not {"v": 1, "projects":
+    {...}}, is ({}, {}) with one WARN."""
     try:
         raw = Path(path).read_text(encoding="utf-8")
     except FileNotFoundError:
-        return {}
+        return {}, {}
     except (OSError, UnicodeDecodeError) as e:
         warns.append(f"WARN: the seen stamps {path} cannot be read ({e}): none is read")
-        return {}
+        return {}, {}
     try:
         d = json.loads(raw)
     except ValueError:
         d = None
     if not isinstance(d, dict) or d.get("v") != 1 or not isinstance(d.get("projects"), dict):
         warns.append(f"WARN: the seen stamps {path} are not {{\"v\": 1, \"projects\": {{...}}}}: none is read")
-        return {}
-    return {str(k): v for k, v in d["projects"].items() if isinstance(v, str)}
+        return {}, {}
+    put = d["put"] if isinstance(d.get("put"), dict) else {}
+    return tuple({str(k): v for k, v in m.items() if isinstance(v, str)} for m in (d["projects"], put))
 
 
 def cmd_stops_seen(args, rr) -> int:
-    """`stops-seen` (p71-5): stamp a project's last default orient, keeping the later stamp (the module docstring)."""
+    """`stops-seen` (p71-5): stamp a project's last default orient, keeping the later stamp, and record each `stop.once`
+    card put (p72-6, `--put`), keeping its first stamp (the module docstring)."""
     at = iso_of(args.at, "--at")
-    project = norm_project(rr, args.project)
-    if not project:
+    keys = args.put or []
+    for k in keys:
+        if not re.fullmatch(r"[0-9a-f]{12}", k):
+            die(f"--put {k}: not a stop key (12 hex digits)")
+    if args.project is None and not keys:
+        die("stops-seen needs a --project, a --put or both")
+    project = norm_project(rr, args.project) if args.project is not None else None
+    if args.project is not None and not project:
         die(f"--project {args.project}: names no project")
     path, warns = seen_path(), []
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path.with_name(path.name + ".lock"), "a") as lock:   # racing orients keep each project's stamp
             fcntl.flock(lock, fcntl.LOCK_EX)
-            stamps = read_seen(path, warns)
+            stamps, put = read_seen(path, warns)
             old = rr._parse_ts(stamps.get(project)) if stamps.get(project) else None
-            if old is None or at > old:
+            later, new = project is not None and (old is None or at > old), [k for k in keys if k not in put]
+            if later:
                 stamps[project] = stamp_z(rr, at)
+            put.update(dict.fromkeys(new, stamp_z(rr, at)))
+            if later or new:
                 fd, tmp = tempfile.mkstemp(prefix=f".{path.name}-", dir=str(path.parent))
                 try:
                     with os.fdopen(fd, "w", encoding="utf-8") as f:
-                        f.write(json.dumps({"v": 1, "projects": stamps}, ensure_ascii=False) + "\n")
+                        f.write(json.dumps({"v": 1, "projects": stamps, **({"put": put} if put else {})},
+                                           ensure_ascii=False) + "\n")
                     os.replace(tmp, path)
                 except BaseException:
                     try:
@@ -5781,7 +5938,8 @@ def cmd_stops_seen(args, rr) -> int:
         die(f"the seen stamps {path} cannot be written: {e}")
     for w in warns:
         print(w, file=sys.stderr)
-    print(json.dumps({"project": project, "seen": stamps[project]}, ensure_ascii=False))
+    print(json.dumps({"project": project, "seen": stamps[project] if project is not None else None,
+                      **({"put": keys} if keys else {})}, ensure_ascii=False))
     return 0
 
 
@@ -5845,9 +6003,17 @@ def cmd_stop_cards(args, rr) -> int:
     projects, warns = args.project or [], []
     wants = {norm_project(rr, p) for p in projects}
     items, walk = needs_reading(rr, tasks_dir, now, args.gh_bin, warns)
+    seen_wanted = bool(projects) and since_flag is None   # the file is read only for a stamp or a room hold
+    stamps, put = read_seen(seen_path(), warns) if seen_wanted or any(i["kind"] == SIGN_HOLD_ROOM for i in items) \
+        else ({}, {})
 
     def ours(i):
         return not wants or bool(wants & {norm_project(rr, x) for x in str(i["project"] or "").split(",")})
+
+    def carded(i):
+        """An item of his, or (p72-6) a room hold a sign-in would end sooner whose card was not put before."""
+        return i["owner"] == "his" or (i["source"] == SIGN_HOLD and bool(i["signed_out"])
+                                       and stop_key(rr, SIGN_HOLD, i["text"]) not in put)
 
     # A hands-on step (p67-2): a dependant's item (state 3b) folds into its row's step card when that card is in this
     # call, which carries it in `stop.dependants`; a freed row is listed in freed[], never a card.
@@ -5872,7 +6038,7 @@ def cmd_stop_cards(args, rr) -> int:
     round_gates = {(rr._wikilink_slug(rr._scalar(v)) or "").casefold() for v in args.left_to_round or ()}
     cards, left = [], []
     for g in groups.values():
-        if not any(i["owner"] == "his" and ours(i) for i in g):
+        if not any(carded(i) and ours(i) for i in g):
             continue
         card = stop_card(rr, tasks_dir, walk, g, now, step_dependants)
         s = card["stop"]
@@ -5888,8 +6054,7 @@ def cmd_stop_cards(args, rr) -> int:
         card["id"] = f"s{n}"
     for row, held in zip(ruled, putting):
         row["cardIds"] = [c["id"] for c in held]
-    seen = read_seen(seen_path(), warns).get(norm_project(rr, projects[0])) if projects and since_flag is None \
-        else None
+    seen = stamps.get(norm_project(rr, projects[0])) if seen_wanted else None
     seen_at = rr._parse_ts(seen) if seen else None
     if seen and seen_at is None:
         warns.append(f"WARN: the seen stamp {seen} of {projects[0]} is no time: since reads now less {SEEN_DAYS} days")
@@ -6392,8 +6557,11 @@ def main() -> int:
     sc.add_argument("--now", default=None, help="the clock for the needs-you reading, and cleared[]'s end (ISO)")
     sc.add_argument("--gh-bin", default="gh", help="the gh executable needs-you reads through (tests stub it)")
     sc.add_argument("--tasks-dir", default=str(DEFAULT_TASKS_DIR), help="task-note dir (default: the vault's Work/Tasks)")
-    ss = sub.add_parser("stops-seen", help="stamp a project's last default orient (p71-5), keeping the later stamp")
-    ss.add_argument("--project", required=True, help="the orient's project (a name or [[wikilink]])")
+    ss = sub.add_parser("stops-seen", help="stamp a project's last default orient (p71-5), keeping the later stamp, and "
+                                           "record the once-only cards put (p72-6)")
+    ss.add_argument("--project", default=None, help="the orient's project (a name or [[wikilink]]); optional with a --put")
+    ss.add_argument("--put", action="append", default=None,
+                    help="the stop key (stop.keys[0]) of a card put whose stop.once is true (repeatable): never put again")
     ss.add_argument("--at", required=True, help="the stamp: the stop-cards read's until (an ISO time)")
     sp = sub.add_parser("spend-ahead", help="the month line ahead of a run (p60-3): one JSON line, read-only")
     sp.add_argument("--rank", required=True, help="the Pre-flight's rank.json (each task's grade and its gates)")

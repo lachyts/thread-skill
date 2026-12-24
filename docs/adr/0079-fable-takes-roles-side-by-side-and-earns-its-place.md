@@ -134,7 +134,8 @@ and the investigator stay measured, drawn and read as before. The Session half i
 (built by chorus-p132-1): the Stage reads a rollout note with no `arms:` stamp as Fable and only `lead=opus` as Opus.
 The ladder's `[share] lead` and the Rollout settings' `fable_ceiling_lead` stay accepted, so an operator file that
 names them still loads, and nothing reads them. The lock's Thread line still lists the lead among the measured arms;
-bringing it into line is chorus-p134-2's.)*
+bringing it into line is chorus-p134-2's. (Amended 2026-12-24 by thread-skill-p77-4: that landed on 11 Dec 2026,
+`~/.agents` commit `e2d2fe7`.))*
 
 ## Context
 
@@ -289,7 +290,7 @@ Considered:
   reads Fable's window. Two things are filed there from this ADR: a lead drawn into the Fable arm opens on Fable,
   and Chorus ADR 0119 decision 9 and the lock's wording are brought into line with this one. *(Amended 2026-12-11 by
   chorus-p134-1: every lead now opens on Fable, undrawn, by Chorus ADR 0052 § Amended 2026-12-10; the lock's Thread
-  line is chorus-p134-2's.)*
+  line is chorus-p134-2's.)* *(Amended 2026-12-24 by thread-skill-p77-4: that landed on 11 Dec 2026.)*
 - fresh-review draws its own lead and checker Opus or Fable for hand sessions only (workspaces ADR 0014), and
   rollouts keep this ADR's draw, so no change is drawn twice. That comparison is read in the weekly Reflection too
   (task p46-9).
@@ -305,6 +306,11 @@ commit `6051214`, workspaces ADR 0014 decision 5). Its Thread line, as it stands
 > - **Thread rollouts** (thread-skill ADR 0079): measured arms beside Opus, by Role: the final review, hard builds,
 >   the blocked-task investigator and the lead. A Role keeps or widens its Fable arm on the weekly Reflection's
 >   numbers.
+
+*(Amended 2026-12-24 by thread-skill-p77-4: the quote above is history, and the list below compares that wording.
+The line was reworded on 11 Dec 2026 (`~/.agents` commit `e2d2fe7`), on 19 Dec (`318a7ba`) and again on 23 Dec 2026
+(`7595845`). It now reads: "**Thread rollouts**: every rung is Opus, `high` climbing to `xhigh`
+(`~/.config/thread/ladder.toml`). No role is drawn onto a Fable arm.")*
 
 Where it differs from what this ADR proposed:
 
@@ -365,3 +371,7 @@ The wording this ADR proposed, for the record:
   decisions 1 and 5 already draw that line).
 - The order → the allowance-refusal outcome and the prompt check land before anything is switched on (technical:
   the refusal stalled two rollouts in September).
+
+## Amended 2026-12-23: Opus takes every Role while Fable 5.2 is the newest Fable (Chorus ADR 0137)
+
+Lachy's ruling, with Opus 5.6 out. The operator's ladder (`~/.config/thread/ladder.toml`) now has two rungs, Opus at `high` and `xhigh`: no `plan`, no all-Fable top rung, no `[share]`. So decisions 1 to 3 have nothing to act on, and no Role is drawn. No engine code changed. A task stamped `arms: …=fable` before the change keeps its arm, and one whose `rung:` was `fable-high` reads as the top rung, logged as drift. The comparison code stays for a new Fable's trial (Chorus ADR 0137 decision 2). The weekly reading behind it (21 December, against Opus 5.5): hard builds, Opus 11 of 12 hands-off with no escape, Fable 4 of 5 with one; the final review too thin to read.
