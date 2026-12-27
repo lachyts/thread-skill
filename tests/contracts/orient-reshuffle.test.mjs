@@ -298,3 +298,30 @@ test('control: each dropped piece of the probe-first cut fails its own key', () 
   assert.deepEqual(probeCut(drop('(R2) is not grilled while')), ['grill'])
   assert.deepEqual(probeCut(drop('is removed in the same save that writes the grilled ruling')), ['removal'])
 })
+
+// p79-1 (ADR 0034's 2026-12-27 amendment): a credential the note declares is not asked again at schedule only because
+// R5.2 leaves its line in a form schedule's `preflight` reads: his sign-off restates the gate's words verbatim in the
+// one form execute's claim compares (`credential:`, singular, not bold), and a line a class records is reworded to that
+// class's template. R3 (c) says so, and asks when the note names no one declared key.
+function declaredCredential(reshuffleText) {
+  const sec = (n) => collapse(section(reshuffleText, new RegExp(`^## R${n}\\.`)) ?? '')
+  const [r3, r5] = [sec(3), sec(5)]
+  const out = []
+  if (!r3.includes("Asked or recorded here, it is not asked again at schedule. This holds for a credential the note declares because R5.2 leaves its line in the form schedule's `preflight` reads") ||
+    !r3.includes('a declared line its class reader refuses is asked at schedule § 1.5')) out.push('why')
+  if (!r3.includes("do not say which declared key they mean, ask it here, never record it")) out.push('ask')
+  if (!r5.includes("its bullet is `- credential: <the gate's words>[; <his Note>] (approved <date>, asked ahead at orient)`, one bullet per gate, on one line: " +
+    "the note's own words verbatim, and the kind singular and not bold however the note writes it")) out.push('verbatim')
+  if (!r5.includes("the line is reworded in the same save to its class's template form")) out.push('reword')
+  if (!r5.includes('A line naming two credentials is split, one line each, and the one no class holds keeps its words and its question')) out.push('split')
+  return out
+}
+
+test('a credential the note declares keeps a line schedule reads: signed verbatim, or reworded to its class template (p79-1)', () => {
+  assert.deepEqual(declaredCredential(reshuffle), [])
+  const drop = (from) => { assert.ok(reshuffle.includes(from), `control setup: ${from}`); return reshuffle.replace(from, 'x') }
+  for (const [key, from] of [['why', 'This holds for a credential the note declares'], ['ask', 'which declared key they mean'],
+    ['verbatim', 'the kind singular and not bold'], ['reword', 'the line is reworded in the same save'], ['split', 'two credentials is split']]) {
+    assert.deepEqual(declaredCredential(drop(from)), [key], `control: ${from}`)
+  }
+})

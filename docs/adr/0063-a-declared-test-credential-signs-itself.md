@@ -15,6 +15,9 @@ the same task that names each key's service.)*
 *(Amended 2026-12-20 by p72-3, the third Amendment at the end: a read-only read with a declared key is never a gate.
 A declared read key (`read_keys`, schema 11, in `[defaults]` or a repo's table) signs a credential gate that names
 one act, a read-only read made with that key, with no limit, each signing a Cleared for you line.)*
+*(Amended 2026-12-27 by p79-1, ADR 0034's amendment of that date: decision 6's rule (b), and its twins for the other
+three classes, hold for a credential line a note declares only when the class's own reader passes it. One the reader
+refuses is asked at schedule § 1.5, whatever Planner line the note holds.)*
 
 ## Context
 

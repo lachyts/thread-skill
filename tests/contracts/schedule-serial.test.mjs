@@ -51,7 +51,8 @@
 //       `--tasks`; S2.5 between S2 and S3 (every row of the first S2 JSON's `leftOut` but one already recorded, the
 //       sign-off on a standalone run only with the gate's cite and no recommendation, its bullet written at once and
 //       verbatim, a `pending: true` row's bullet removed by hand, only that one, an emptied section with it, a removal
-//       signing nothing); S4's paragraph worded by act, its sign-offs written at once, spend never held, a test Login
+//       signing nothing); S3.5's `--unsigned` per `declared[]` entry (p79-1), each `'` escaped there and in S4;
+//       S4's paragraph worded by act, its sign-offs written at once, spend never held, a test Login
 //       recorded, no chain when every row leaves, nothing asked under the parents; S3.7, S6, S7 and § Scope naming
 //       S2.5's writes; § 3.6's record sentence worded by act; legs.md's declaration in a bullet's words; the Serial
 //       regression bullet; ADR 0034's dated line; and the callers (Backlog item 23 and § B9, orient-all answer 15,
@@ -328,6 +329,9 @@ function check(files) {
     'before any re-run and whether its row stays or leaves', 'no declared test Login', "`--unsigned '<slug>=<kind>: <the act>'`",
     '`<slug>: unsigned gate: <gate>…`', 'no chain is written', 'Spend is never left out',
     'Where nothing is asked (orient § 7, orient-all § 6, the Backlog orient, the Stops pass), every such hit goes as `--unsigned`'])
+  need('t12', "S4's unsigned-gate paragraph", para(serialPath, '**An unsigned gate holds its row'), ["each `'` inside the act written `'\\''`"])
+  need('t12', 'S3.5', para(serialPath, '**S3.5. Pre-flight.**'), ["stays in S2's `--tasks`",
+    "one `--unsigned '<slug>=<gate>'` per `declared[]` entry", "each `'` inside it is written `'\\''`", 'that line is written at once'])
   need('t12', "S3.7's leave-out paragraph", para(serialPath, 'Two kinds of pair go as'), [
     'a direct row whose every `unsigned` row reads `from: left-out` gets no new line', 'keeps a § 3.6 sign-off, whose bullet S4 wrote at once',
     'and what S2.5 wrote on his answers'])
@@ -674,6 +678,12 @@ test('control: an S4 rule read by kind, not by act, fails t12', () => {
 
 test("control: an S4 whose sign-off waits for S6 fails t12", () => {
   only(cut(SCHEDULE, 'On this path a sign-off never waits for S6', 'whether its row stays or leaves. '), ['t12'], 'at once')
+})
+
+test('control: an S3.5 that drops a declared row unlisted, or an unsigned flag with a bare apostrophe, fails t12', () => {
+  only(swap(SCHEDULE, "it stays in S2's `--tasks`", "it leaves S2's `--tasks`"), ['t12'], 'S3.5 drops the row')
+  only(swap(SCHEDULE, "each `'` inside it is written `'\\''`", 'it is quoted'), ['t12'], 'S3.5 escaping')
+  only(swap(SCHEDULE, "each `'` inside the act written\n`'\\''`", 'quoted'), ['t12'], 'S4 escaping')
 })
 
 test("control: a § Scope without S2.5's and S4's writes fails t12", () => {

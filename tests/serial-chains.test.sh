@@ -65,8 +65,8 @@
 #        needs-you lists that line, and a second run with no flag leaves it out again from the note's own record until
 #        a bullet signs it (an older same-kind bullet does not); a dependant leaves with a line holding no kind word, an
 #        independent row stays chained, a lane row carries the closure; a deferred note's pending bullet holds (spend
-#        never), its `pending` mark surviving its record line until the bullet goes; two gates on a row, and a row both
-#        signed out and unsigned on one line; the exit 2 cases, the carry of a flag whose member left, the lane WARN
+#        never), its `pending` mark surviving its record line until the bullet goes; two gates on a row, one whose words
+#        hold an apostrophe (p79-1), and a row both signed out and unsigned on one line; the exit 2 cases, the carry of a flag whose member left, the lane WARN
 #   P13  a live publish gate claims its external system (p60-4): two undeclared members whose signed gates publish
 #        animately.co live claim `ext:webflow` with a WARN, so they share one chain, the second behind the first; a
 #        declared member and a gate that never says live claim nothing new; with no project and no path one claims
@@ -1247,6 +1247,12 @@ ok "$rc|$(j "$chains")|$(j "$left")" '0|[["ge1"]]|[]' "P12: … the pending bull
 plan --tasks g1 --unsigned "g1=$GT" --unsigned "g1=$KT"
 ok "$(why g1)|$(j '[r["kind"] for r in d["leftOut"][0]["unsigned"]]')" "g1: unsigned gate: $GT | $KT$(FR g1)|[\"irreversible\",\"credential\"]" \
    "P12: (f) two gates on one row are both named on its line"
+mkg gf4 '' '' '' 'surfaces: ["ext:gf4"]'
+QT="credential: the crowd-service account's API keys, in his name"
+plan --tasks gf4 --unsigned 'gf4=credential: the crowd-service account'\''s API keys, in his name'
+ok "$rc|$(j "$left")|$(uns gf4)|$(why gf4)" \
+   "0|[\"gf4\"]|[{\"from\":\"flag\",\"gate\":\"$QT\",\"kind\":\"credential\",\"pending\":false}]|gf4: unsigned gate: $QT$(FR gf4)" \
+   "P12: … a declared gate's apostrophe, written '\\'' as S3.5 writes it, reaches its row and its line whole (p79-1)"
 mkg gf1 "- 2026-11-20 gf1: unsigned gate: $GT | $KT$(FR gf1)" "- $GT (approved 2026-11-21, asked ahead at schedule)" '' 'surfaces: ["ext:gf1"]'
 plan --tasks gf1
 ok "$(j "$left")|$(uns gf1)" "[\"gf1\"]|[{\"from\":\"left-out\",\"gate\":\"$KT\",\"kind\":\"credential\",\"pending\":false}]" \

@@ -26,9 +26,10 @@ itself when a router or `sed` reads it instead of the Skill tool rendering it) r
   task's home project declares (a plain file read), each graded task's note and, for a cut build whose probe has left
   the scan, the probe's note found by name (p68-1), and § 2's read-only `unfinished-rollout.py needs-you`, the one
   needs-you list. The sign-in pass (§ 6 step 2) runs `estate-dispatch.py preflight`
-  and `serial-chains.py plan` (read-only `git rev-parse` and `git remote get-url`), ToolSearch loads and one read-only
-  call per namespace, a `ps` read of this session's command line, the fresh-shell probe and `claude mcp list` once per
-  launch folder (schedule § Serial path S3.7), and writes nothing.
+  (which also reads each member's note for a credential it declares and, when a class could record one,
+  `rollouts.toml`, p79-1) and `serial-chains.py plan` (read-only `git rev-parse` and `git remote get-url`),
+  ToolSearch loads and one read-only call per namespace, a `ps` read of this session's command line, the fresh-shell
+  probe and `claude mcp list` once per launch folder (schedule § Serial path S3.7), and writes nothing.
 - **Writes**, only through scripts:
   - `estate-dispatch.py record`, each answer into its task note;
   - `estate-dispatch.py log`, the grades into the Grade log (never on a dry run);
@@ -406,7 +407,8 @@ of its decisions is answered or recorded moot.
       or as a declared test Login (p37-4), also gets its step 7 `## Decisions (recorded <date>)` Planner line.
       A credential hit § 3.6 records as a declared metered key (p56-6) gets the metered-key Planner line, and the
       spend one when its note holds none. A credential hit § 3.6 records as a declared read key (p72-3) gets the
-      read-key Planner line.
+      read-key Planner line. A credential the note declares was settled at answer 16, one of § 3.6's three ways
+      (p79-1): held, signed, or recorded by its class, which still gets its stamp and its class's Planner line.
    10. Step 4.5's affine merges: none; the candidates are named.
    11. Step 4.7's rung offers: none.
    12. Step 5's Solo: none stamped; the proposals are named.
@@ -425,7 +427,11 @@ of its decisions is answered or recorded moot.
        unstamped, and returned. So is a member named decided whose note holds no record of an answer (`unrecorded`,
        p51-4): a One call or Grill is scheduled only with each decision's `## Decisions` bullet in its note, and a
        fork's `orient ruling:` line in its `## Notes` after the latest `orient end:` line that names the fork
-       (orient § 2 Open forks), so no planner stops on his question mid-run. Its queue's ruled calls are
+       (orient § 2 Open forks), so no planner stops on his question mid-run. So is a member, decided or not, whose
+       note declares a credential nothing signs or records (`unsigned`, p79-1): the fork writes its `line` under the
+       note's `## Left out at schedule` at once (schedule § 1.5's **A credential the note declares**; on the serial
+       path, S3.5's `--unsigned`) and returns it with its why, so it reaches him as a needs-you row, never mid-run. A
+       parallel fork's call passes `--repo`, a serial one's none. Its queue's ruled calls are
        written by its `decided-for-you --write --by orient-all` (schedule § 1.5's orient-all form), and the fork
        returns their block. That write comes before the fork stamps any member's `rollout:` (schedule step 7, or
        S6), and this session never runs `decided-for-you --write` itself once a fork has returned: a stamped member
@@ -601,8 +607,9 @@ One message of statements, no question:
   `dependency` as "depends on [[<via>]], which is left out"; `waits` as "waits on
   [[<via>]] (<project>; <reason>): nobody is building it; schedule or land it, and the next pass takes this one", its
   `<project>` the row's `project`, or `no project` when it has none; `unrecorded` as "answered, but its note records
-  no answer (<reason>): the next round asks it again"; `ungraded` as "could not be graded (<reason>): the next pass
-  grades it again"; `unreadable` as "could not be read (<reason>): fix its
+  no answer (<reason>): the next round asks it again"; `unsigned` (p79-1) as "waiting on your sign-off (<reason>): it
+  is on your needs-you list, and `/thread:schedule --tasks <slug>` asks it"; `ungraded` as "could not be graded
+  (<reason>): the next pass grades it again"; `unreadable` as "could not be read (<reason>): fix its
   frontmatter, and the next pass grades it"; `hands-on` (p67-2) as "waits for a step only your hands can do
   (<reason>): it is on your needs-you list; say Done on its card at the project's orient, and it is scheduled with no
   second ask about the step";

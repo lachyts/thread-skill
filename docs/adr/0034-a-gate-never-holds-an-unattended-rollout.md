@@ -69,6 +69,10 @@ line, its own ruling, is that step's authority, so `gated_inputs.py` and `approv
 (create an account, add his card, wear a headset) before an agent can finish it is held out of the schedule with its
 dependants, wherever in its work the step falls, and the step reaches him that day as a needs-you row, never mid-run.
 A hands-on step is a hold of its own, never a gate kind, and his Done on its card is the step's only ask.)*
+*(Amended 2026-12-27 by p79-1, § Amendment (2026-12-27, p79-1) below: a credential gate a task's own note declares is
+read on every schedule Pre-flight, with `--ask-gates` or without it. One that nothing signs and no declared class
+records leaves its task out: it is asked in the round where he is there, and listed on his needs-you list where he is
+not. The 2026-11-25 p56-2 line still holds for a gate only the grade names.)*
 
 ## Context
 
@@ -846,3 +850,81 @@ Decided for him (overturnable):
   takes his Done.
 - A freed row stays a `system` item until its project's next orient, whose § 6 takes its step entries off once it is
   done with the row.
+
+## Amendment (2026-12-27, p79-1: a credential a note declares is asked before the run)
+
+**The reproduction.** The Stripe checkout leg of `animately-app-rollout-2026-12-16` declared its production test
+account in its note (`- credential: a production test account …`) and was graded with a credential gate. Its schedule
+still queued it unasked, and it stood about 36 hours at its plan gate until he signed it by hand. No rule was skipped:
+two rules left a gap. `preflight --ask-gates` opened a gate only when the grade named a kind and the sweep found no
+word for it (p56-2). The note's line was a sweep hit, so the kind read `swept` and passed to schedule § 3.6, which
+asks only in a standalone run's confirm batch: under the Backlog orient, the chain, the Stops pass and orient-all it
+stamps the task and asks nothing. So the better a note declared its credential, the less likely it was to be asked.
+The serial path already held such a row (p56-3); the parallel path did not.
+
+**The rule.** `estate-dispatch.py preflight` reads the credential gates each candidate's note declares on every call,
+with no flag to forget, whatever the task's grade. Each gate is signed, recorded or open. An open one leaves its task
+out as `unsigned` with its Dependent closure. A run he is at puts one question per gate in § 1.5's round, and each yes
+writes that gate's own bullet, verbatim. A run he is not at writes the task's `## Left out at schedule` line, which
+`unfinished-rollout.py needs-you` already lists. `gated_inputs.py`'s part 15 is the one copy of the reading.
+
+**What counts as declared** is a closed allowlist, so prose about a credential is never read as a gate:
+
+- a top-level list item that opens `credential:` or `credentials:`;
+- a `credential:` part of a line that opens with a bold gate label (`**Gated inputs:** …`,
+  `**Gates to approve** (…): … · …`).
+
+A plain negative (`none`, `not needed`, `n/a`, `no`, a dash alone) declares nothing.
+
+**What signs one** is a ladder that fails closed, each `credential:` line of `## Approved gates` signing at most one
+gate. A line there is read as a declaration is, so an older bold or plural bullet counts; R5.2 and § 1.5 write only
+`- credential: …`, the one form the claim compares:
+
+1. equal text, whoever signed it, which is the claim's own compare, and the only rung for a gate under
+   `## Gated inputs (awaiting sign-off)`;
+2. `<gate>; <his Note>` with his signature;
+3. a paraphrase with his signature, only when one gate and one such bullet are left, they open with the same four
+   words, and their scopes are equal sets: the keys, services, Logins, key prefixes, projects, addresses, mode words
+   and credential nouns each names, and what each does with them, its read and write verbs and its `to …` clauses. One
+   function reads both sides, so a bullet that names more than the gate signs no more than a bullet that names less,
+   and a sign-off to read never signs a delete.
+
+**What records one.** The class's own reader must pass the line, by the route `approve-gates --standing` takes,
+against the live declarations: `[defaults]` on every run, and the repo's table on a parallel one (`preflight --repo`).
+§ 3.6 still stamps such a task and writes its class's Planner line, since nobody signed it. A `- Planner:` line alone
+clears nothing: the standing approval signs from the plan's declaration and the live class, never from that line, so a
+gate its reader refuses would still stop the task mid-run.
+
+**The departure.** ADR 0063 decision 6 (b), and its twins for test Logins, metered keys and read keys, say a task that
+holds its class's Planner line is recorded, never asked. For a line the note declares, that now holds only when the
+class reader passes the line; one it refuses is asked once, at § 1.5. Every declared gate in the vault that stood
+beside a class Planner line on 2026-12-27 passes its reader, and orient's R5.2 now rewords a line it records to its
+class's template form, so new ones pass too.
+
+Accepted residuals:
+
+- (i) A second credential named only inside a parenthesis, in no recognised word, reads as signed by a paraphrase: the
+  incident's own gate describes its one account that way ("an email and password, or a stored session"), so no word
+  rule can tell the two apart. So does another act that neither a listed verb nor a `to …` clause names. A paraphrase
+  that words the same `to …` clause another way is asked once more, the side to fail on.
+- (ii) His yes on a loosely worded test credential is an ordinary sign-off, so the standing approval's check that its
+  keys are in the class's file never runs, which is how p8-1 failed (ADR 0063). No repo declares `test_credentials`
+  today, and a line R5.2 worded is recorded, not asked. Rewording the line and running `preflight` again was not
+  taken: a session that rewords a gate until it clears unasked is the judgement this amendment removes.
+- (iii) Forms not read are still first met mid-run on a run he is not at: prose under a gate label, a bare
+  `credential:` paragraph, and nested, quoted, fenced or backticked lines.
+- (iv) `needs-you` can clear early: `unsigned_hold`'s date rule reads any later credential bullet of his as signing
+  every left-out gate, so after he signs one of two the other may leave the list. `preflight` still holds the row and
+  asks at the next schedule.
+- (v) A `## Left out at schedule` line keeps its serial frame ("and chains it once approved") on a parallel task: its
+  reader parses that frame, and notes already hold it.
+
+Decided for him (overturnable):
+
+- A task with an open declared credential is left out and listed where nobody is there to ask, never queued to stop
+  mid-run.
+- A declared `irreversible:` gate is out of scope: such lines are often conditional (the incident's own reads "only if
+  the leg needs a change"), so a hold on each would raise false asks. The grade's reading (p56-2) still covers the
+  kind.
+- The estate pass's own Decision round (orient-all § 4) does not put the question: the task reaches him through
+  `needs-you` and orient-all § 8. Adding it to that round is a possible follow-up.

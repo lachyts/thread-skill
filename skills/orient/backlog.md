@@ -15,7 +15,8 @@ B8 → B9. `--look` runs B2's steps 1–4 only, then stops at B10. The default o
 
 **Write surface.** Task notes through `backlog-orient.py`'s verbs and orient § 4's `next-action.py mend`, the
 `estate-dispatch.py record` answers, B9's signed-gate bullet under a task's `## Approved gates` (**A gate signed**,
-written by hand as schedule § 1.5 writes it: no script verb writes it), the forks' own schedule writes, the record note
+written by hand as schedule § 1.5 writes it, the pending bullet it signs removed: no script verb writes it), the
+forks' own schedule writes, the record note
 (`Work/Projects/<Folder>/Backlog orients/<D> <Area> Backlog orient.md`), the trigger file through `trigger --write`
 only, and the start stamp through `stamp-start --backlog`. A merge, an unbundle and a phase retire write by reshuffle
 R5.4. Never git or gh of its own.
@@ -143,8 +144,8 @@ R1 and R2 under `--backlog`. The item set is `sweep`'s rows, never a walk of the
   under the same answers.
 - **A fork returns** schedule's summary verbatim and each note's path; its misfits; Pre-flight's `out[]` with each
   why, and its `asks[]` and `index[]` verbatim, with, for each `gate` row of its `index[]`, one line naming the act its
-  grade means, worded from the task note and the grade's `why` (`[[<slug>]] <kind>: <the act>`, schedule § 1.5); its
-  § 3.5 drops, each with
+  grade means, worded from the task note and the grade's `why` (`[[<slug>]] <kind>: <the act>`, schedule § 1.5), but
+  none for a row with an `act`, whose question quotes the gate its note declares (p79-1); its § 3.5 drops, each with
   its matched words; its S3.7 `signIns` and
   S2's `leftOut` rows, each with its line; its Decided for you block; its stop line, or its `joined [[<X>]]` line at a
   join; and **touched**, every task note it wrote.
@@ -195,6 +196,9 @@ orient.** paragraph cites this list. A `## Decided for you` bullet is an agent's
    leaves with its Dependent closure, unstamped, and its `asks[]` and `index[]` are returned for B9. Unlike the chain,
    its `preflight` calls pass `--ask-gates` (p56-2): a member whose grade names a credential or irreversible gate its
    note never words leaves as `unsigned` the same way, its `gate` question returned in `asks[]` and `index[]`.
+   So does a member whose note declares a credential nothing signs or records (p79-1), one question per gate, and the
+   fork writes its `line` under the note's `## Left out at schedule` at once (schedule § 1.5's **A credential the note
+   declares**; on the serial path, S3.5's `--unsigned`), so that note counts as touched.
 9. Step 2.5's verifier and merge gate: stated, never asked. With no verifier, the fork stops before writing.
 10. Step 2.6's baseline: captured as written (it asks nothing, and the fork waits for it inside its turn): its
     `block`, or `none`, and its `line` in the summary; a non-null `stop` stops the fork before writing, and its line
@@ -206,14 +210,15 @@ orient.** paragraph cites this list. A `## Decided for you` bullet is an agent's
 15. schedule § 3.5: a match that a recorded `## Decisions` answer settles is dismissed (B9 records a kept gate in
     exactly that form). Any other match drops its task, named and unstamped, never `ignore_gate`; the fork returns it
     with its matched words, and B9 puts § 3.5's question.
-16. schedule § 3.6: every undismissed hit is stamped `plan_approval: required`, with no ask-ahead. A credential or
-    irreversible hit of a kind its task's `preflight` row lists under `swept` is never dismissed for naming nothing
-    (schedule § 3.6), so it is stamped. A spend or a
-    test-credential hit gets its Planner line, or a credential hit § 3.6 records as a declared test Login (p37-4),
-    the test-Login Planner line. A credential hit § 3.6 records as a declared metered key (p56-6) gets the
-    metered-key Planner line, and the spend one when its note holds none. A credential hit § 3.6 records as a
-    declared read key (p72-3) gets the read-key Planner line. A gate sets aside its task, never the rollout (ADR
-    0008, ADR 0034).
+16. schedule § 3.6: every undismissed hit is stamped `plan_approval: required`, with no ask-ahead. A credential the
+    note declares was settled at answer 8, one of § 3.6's three ways (p79-1): held, signed, or recorded by its class,
+    which still gets its stamp and its class's Planner line. A credential or irreversible hit of a kind its task's
+    `preflight` row lists under `swept` is never dismissed for naming nothing (schedule § 3.6), so it is stamped. A
+    spend or a test-credential hit gets its Planner line, or a credential hit § 3.6 records as a declared test Login
+    (p37-4), the test-Login Planner line. A credential hit § 3.6 records as a declared metered key (p56-6) gets the
+    metered-key Planner line, and the spend one when its note holds none. A credential hit § 3.6 records as a declared
+    read key (p72-3) gets the read-key Planner line. A gate sets aside its task, never the rollout (ADR 0008, ADR
+    0034).
 17. Step 4.5's merges: none, with the candidates named (the Pulse keys a task by its path).
 18. Step 4.7's rungs: none, with the hard tasks named.
 19. Step 5's order, Solo and Branch check: as written; Solo is listed in step 8's Decided for you.
@@ -291,8 +296,9 @@ sign-ins, when any fork's `signIns` holds a pair that reads signed out: schedule
 `hands_steps` list over every server such a pair names, from this session's check, and its check-again question, both
 over those pairs alone (a pair whose check could not run is in neither, as S3.7 keeps one out of its list, and its
 rows stay out with their Left out rows and lines); then each fork's
-`asks[i]`, verbatim (a `gate` question after its fork's line naming the act, B5, and with no recommendation: a
-sign-off is his authorisation, ADR 0008); then one § 3.5 question per task a fork dropped at answer 15, worded
+`asks[i]`, verbatim (a `gate` question after its fork's line naming the act, B5, or, with an `act` in its index row,
+after no line, and with no recommendation: a sign-off is his authorisation, ADR 0008); then one § 3.5 question per task
+a fork dropped at answer 15, worded
 `§ 3.5 gate: does "<the matched words>" hold this task out of a rollout?`, with the options
 `No: keep it, it holds nothing` and `Yes: keep it out, it is a gate` (No recommended when the note only quotes or
 describes the words, schedule § 3.5's no-gate reading, else Yes); then R3's grill, invoked by name with R3's `args`,
@@ -316,15 +322,18 @@ cluster by cluster. Each question holds only its tasks.
   (created at the note's end when absent). `<the act>` is always the act as the fork's line named it, the one he saw,
   with his Note after it when he gives one (`<the act>; <his Note>`): a Note is usually a condition, so it rides with
   the act and never replaces it. Typed words that name the act themselves may stand alone. The bullet signs its own
-  kind alone (its leading `<kind>:`): a hit of another kind among its words signs nothing, and that kind keeps its
-  own question (schedule §§ 1.5 and 3.6). The task is
-  decided once every gate question of its is signed and every other question of its is decided; it then joins the
-  post-question round, whose own `preflight` reads the bullet and whose § 3.6 stamps the task.
+  kind alone (its leading `<kind>:`): a hit of another kind among its words signs nothing, and that kind keeps its own
+  question (schedule §§ 1.5 and 3.6). For an index row with an `act` (a credential the note declares, p79-1) it is
+  schedule § 1.5's bullet, `- <act>[; <his Note>] (approved <D>, asked ahead at schedule)`, the act verbatim, one
+  bullet per signed row, which signs that gate alone; on a row that reads `pending: true` the pending bullet it equals
+  goes with it, by § 1.5's rule. The task is decided once every gate question of its is signed and every other
+  question of its is decided; it then joins the post-question round, whose own `preflight` reads the bullet and whose
+  § 3.6 stamps the task.
 - **A gate left** (`Leave it out`, any other typed answer, or no answer) → nothing is written to the task. Any other
   typed answer, "there is no such act here" included, is a gate left, and the run never writes an `## Approved gates`
   bullet he did not sign. A task with any gate question left or unanswered is
-  never decided, whatever else was recorded for it (a One call's recorded answer stands; of two kinds, a signed
-  bullet stands): it takes no `wait` line and gets no `## Answered, waiting` row, so it never holds back the
+  never decided, whatever else was recorded for it (a One call's recorded answer stands; of two gates, the signed
+  one's bullet stands): it takes no `wait` line and gets no `## Answered, waiting` row, so it never holds back the
   re-stamp, and it joins no post-question round. On `Leave it out` or any other typed answer it is listed under
   `## Held by his answer` with his words. With no answer (his "stop", or no reply) there are no words of his: its
   question goes under Questions waiting, as every open question does, and never under Held by his answer. The next

@@ -1,7 +1,7 @@
 // Schedule runs a Pre-flight (ADR 0047, p29-5): skills/schedule/SKILL.md § 1.5 grades every task still to start and
 // settles the decisions it hides with Lachy in one round, before anything writes a rollout note, and runs no plan gate.
 // Its script half is tests/estate-dispatch.test.mjs (D17-D21), tests/estate-rank.test.mjs (R6),
-// tests/estate-scan.test.mjs (18) and tests/engine-snapshot.test.sh (G4); this file pins the prose. Seventeen rules:
+// tests/estate-scan.test.mjs (18) and tests/engine-snapshot.test.sh (G4); this file pins the prose. Eighteen rules:
 //   p1  § 1.5 sits between steps 1 and 2 and names its commands: estate-scan.py with --deadline 0, `slices --tasks
 //       <graded set>` with `--superseding <prior>`, estate-rank.py rank, readiness-grade.md § The grading agents,
 //       `estate-dispatch.py preflight` and `record ... --by schedule`; step 5 rewords the rank's `terms[]` rows
@@ -69,6 +69,14 @@
 //       Pre-flight after the probe lands with its result; **The final call.**, step 8's two lines and orient-all § 8
 //       (the `probe` leaver, and a probe-bound row never read as waiting on his answer) name it; ADR 0047's amendment
 //       holds his pick and its Decided for him lines.
+//   p18 a credential the note declares is asked before the run (p79-1, ADR 0034's 2026-12-27 amendment): § 1.5's
+//       **A credential the note declares** sits after **A gate the grade names** and before **The final call.**, reads
+//       with or without `--ask-gates`, writes one verbatim bullet per yes, removes the pending bullet it signs, sends a
+//       ruling to § 3.6's **A ruled declaration** and writes each `line` where no round is put; a parallel `preflight`
+//       passes `--repo`; **The final call.** puts a question the round did not; the chain, the Stops pass, the
+//       orient-all form and orient-all § 6 answers 9 and 16 cite it, and orient-all § 8 and step 8 name the leaver;
+//       § 3.6's paragraph of that name, after the four class paragraphs, gives its three outcomes (held, signed,
+//       recorded by its class: still stamped, its Planner line still written); asking.md and ADRs 0034 and 0063 say so.
 // One pure function, check(files), returns the failing rules; every control mutates one place and fails exactly its
 // rule. Reads files only.
 import { test } from 'node:test'
@@ -83,9 +91,12 @@ const GRADE = 'skills/_shared/readiness-grade.md'
 const GRAMMAR = 'skills/_shared/vault-grammar.md'
 const ADR = 'docs/adr/0047-schedule-runs-a-pre-flight.md'
 const ADR34 = 'docs/adr/0034-a-gate-never-holds-an-unattended-rollout.md'
+const ADR63 = 'docs/adr/0063-a-declared-test-credential-signs-itself.md'
+const ASKING = 'skills/_shared/asking.md'
 const ORIENT = 'skills/orient/SKILL.md'
 const ADR77 = 'docs/adr/0077-agents-file-undated-tasks-and-orient-all-drops-stale-ones.md'
-const FILES = Object.fromEntries([SCHEDULE, ORIENT_ALL, CONTEXT, RUN_RECORD, GRADE, GRAMMAR, ADR, ADR34, ORIENT, ADR77].map((f) => [f, readIf(f)]))
+const FILES = Object.fromEntries([SCHEDULE, ORIENT_ALL, CONTEXT, RUN_RECORD, GRADE, GRAMMAR, ADR, ADR34, ADR63, ASKING, ORIENT, ADR77]
+  .map((f) => [f, readIf(f)]))
 
 // The flags each prior-root command has had since the first Engine snapshot (ADR 0047 § Build rulings).
 const PRIOR_VERBS = [
@@ -365,10 +376,60 @@ function check(files) {
     ['## Amendment (2026-12-16, p68-1: a fork that rests on a probe is asked once its probe has run)',
       '"After the probe, at the next schedule"', '**Decided for him (overturnable):**'])
 
+  // p18: a credential the note declares is asked before the run, or its task left out (p79-1).
+  const CITE = "§ 1.5's **A credential the note declares**"
+  const REPO = "[--repo <§ 0's resolved path>]"
+  const [iGate, iDeclared, iFinal] = [/^\*\*A gate the grade names/, /^\*\*A credential the note declares \(p79-1/, /^\*\*The final call\.\*\*/].map(at)
+  if (iGate < 0 || iDeclared < iGate || iFinal < iDeclared) {
+    flag('p18', `**A credential the note declares** is not between **A gate the grade names** and **The final call.** (${iGate}, ${iDeclared}, ${iFinal})`)
+  }
+  need('p18', '§ 1.5 **A credential the note declares**', para('**A credential the note declares (p79-1'), [
+    'On every run, with `--ask-gates` or without it', 'whether or not its grade names one', 'is open, and its task leaves as `unsigned` with its Dependent closure',
+    'A `- Planner:` line alone clears none', 'it carries no recommendation (ADR 0008)', 'He can sign one and leave another',
+    '`- <act>[; <his Note>] (approved <YYYY-MM-DD>, asked ahead at schedule)`', "One bullet per yes, for that row's act alone",
+    'verbatim from the index row', 'On a row that reads `pending: true`, that yes also removes the bullet', 'and that section once this empties it',
+    'Any other pending bullet stays', "never meets the standing approval's check that its keys are in the class's file",
+    "go through § 3.6's **A ruled declaration**, and `preflight` then runs again", '`Leave it out`, or any other typed words, writes nothing',
+    "writes each `out[]` row's `line` at once", 'unless its record already holds those gates'])
+  need('p18', "§ 1.5 step 7's line", pfLines.find((l) => l.includes('preflight --rank "$S/rank.json"')) ?? '', [REPO])
+  need('p18', '§ 1.5 step 7', pf, ['and the same `--hands-on` and `--repo`', "§ Serial path's S3.5 passes none, since a Leg resolves no repo class"])
+  need('p18', '§ 1.5 **The final call.**', final, ['holds a `gate` question the round did not put', 'put it then',
+    'a credential its note declares that nothing signs or records'])
+  need('p18', '§ 1.5 **The orient-all form.**', form, [REPO, 'A credential the note declares is not: its task leaves as `unsigned`, and the fork writes its `line`'])
+  const chain = slice(sec(sch, /^### 0\. /), /^\*\*Under the chain\.\*\*/, /^\*\*Under the Backlog orient\.\*\*/) ?? ''
+  const stops = slice(sec(sch, /^### 0\. /), /^\*\*Under the Stops pass\.\*\*/, null) ?? ''
+  const answer = (text, n) => C(slice(text, new RegExp(`^${n}\\. `), new RegExp(`^${n + 1}\\. `)) ?? '')
+  need('p18', 'Under the chain item 4', answer(chain, 4), [CITE, 'its line written at once'])
+  need('p18', 'Under the chain item 7', answer(chain, 7), ['was settled at § 1.5: held, signed or recorded by its class'])
+  need('p18', 'Under the Stops pass item 7', answer(stops, 7), [CITE, 'its line written'])
+  need('p18', 'Under the Stops pass item 15', answer(stops, 15), ['was held, signed or recorded at § 1.5'])
+  const s36 = sec(sch, /^### 3\.6\. /)
+  const places = ['**A declared test credential is recorded', '**A declared test Login is recorded', '**A declared metered key is recorded',
+    '**A declared read key is recorded', '**A credential the note declares was settled', '**A ruled declaration is written'].map((p) => s36.indexOf(`\n${p}`))
+  if (places.some((i, k) => i < 0 || (k && i < places[k - 1]))) flag('p18', `§ 3.6's paragraphs are out of order: ${JSON.stringify(places)}`)
+  need('p18', "§ 3.6's **A credential the note declares was settled**", C(slice(s36, /^\*\*A credential the note declares was settled/, /^\*\*A ruled declaration/) ?? ''), [
+    'governs, over the four above', '*held*: its task left the candidate set', '*signed*: it is handled as **Signed ahead** says',
+    'lists it under `recorded`', 'Nobody signed it, so this step still stamps `plan_approval: required`', "still writes that class's Planner line",
+    "with the spend Planner line beside a metered key's", 'whether or not the task already holds that class\'s Planner line',
+    'A credential in a form `preflight` does not read is still this step\'s'])
+  need('p18', "step 8's **Pre-flight's left-out tasks.**", left, ['— its note declares a credential sign-off nothing gives: credential: '])
+  const oa6 = slice(sec(oa, /^### 6\. /), /^3\. \*\*Schedule's questions, answered/, /^4\. /) ?? ''
+  const oaAnswer = (n) => C(slice(oa6, new RegExp(`^ {3}${n}\\. `), new RegExp(`^ {3}${n + 1}\\. `)) ?? '')
+  need('p18', 'orient-all § 6 answer 9', oaAnswer(9), ['A credential the note declares was settled at answer 16', 'still gets its stamp'])
+  need('p18', 'orient-all § 6 answer 16', oaAnswer(16), [CITE.replace('§ 1.5', 'schedule § 1.5'), '`unsigned`', 'never mid-run'])
+  need('p18', 'orient-all § 8', C(sec(oa, /^### 8\. /)), ['`unsigned` (p79-1) as "waiting on your sign-off (<reason>)'])
+  need('p18', 'asking.md', C(files[ASKING]), ["Those four hold for a gate line the class's own reader passes", 'quoted verbatim in the question, one question per gate'])
+  need('p18', 'ADR 0034', C(files[ADR34]), ['*(Amended 2026-12-27 by p79-1,',
+    '## Amendment (2026-12-27, p79-1: a credential a note declares is asked before the run)', 'on every call, with no flag to forget',
+    'their scopes are equal sets', 'A `- Planner:` line alone clears nothing', '**The departure.** ADR 0063 decision 6 (b)',
+    'No repo declares `test_credentials` today', 'A declared `irreversible:` gate is out of scope'])
+  need('p18', 'ADR 0063', C(files[ADR63]), ["*(Amended 2026-12-27 by p79-1, ADR 0034's amendment of that date: decision 6's rule (b)"])
+
   return { fails: [...fails].sort(), details }
 }
 
 // Mutate one place: `from` must be present (inside `within`'s section when given), so a control never passes vacuously.
+// The replacement is a function: § 3.6 holds `US$` in backticks, which a replacement string would expand as "$`".
 function swap(files, rel, from, to, within) {
   const text = files[rel] ?? ''
   if (!within) {
@@ -377,7 +438,7 @@ function swap(files, rel, from, to, within) {
   }
   const s = section(text, within)
   assert.ok(s?.includes(from), `${rel} ${within} no longer holds ${JSON.stringify(from)}: update this control`)
-  return { ...files, [rel]: text.replace(s, s.replace(from, to)) }
+  return { ...files, [rel]: text.replace(s, () => s.replace(from, () => to)) }
 }
 const only = (files, rules, what) => {
   const r = check(files)
@@ -386,7 +447,7 @@ const only = (files, rules, what) => {
 const PF = /^### 1\.5\. Pre-flight/
 const S6 = /^### 6\. /
 
-test('schedule runs a Pre-flight, and orient-all, the grammar, the brief and the glossary agree (p1-p17)', () => {
+test('schedule runs a Pre-flight, and orient-all, the grammar, the brief and the glossary agree (p1-p18)', () => {
   const r = check(FILES)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
@@ -554,4 +615,30 @@ test('control p17: a probe paragraph out of place or asking, a probe leaver with
     'orient-all carve-out')
   only(swap(FILES, ADR, '"After the probe, at the next schedule"', '"After the probe"'), ['p17'], 'his pick')
   only(swap(FILES, ADR, '**Decided for him (overturnable):**', '**Decided:**'), ['p17'], 'decided for him')
+})
+
+test('control p18: a declared credential read behind a flag, signed loosely, left unlisted, or recorded with no stamp or Planner line fails p18 alone', () => {
+  const p18 = (rel, from, to, what, within) => only(swap(FILES, rel, from, to, within), ['p18'], what)
+  p18(SCHEDULE, 'On every run, with `--ask-gates` or\nwithout it,', 'With `--ask-gates`,', 'flag', PF)
+  p18(SCHEDULE, "One bullet per yes, for that row's act alone", 'One bullet for the task', 'one bullet', PF)
+  p18(SCHEDULE, 'that yes also removes the bullet', 'that yes leaves the bullet', 'pending kept', PF)
+  p18(SCHEDULE, "go through § 3.6's **A ruled declaration**", 'write nothing', 'ruling', PF)
+  p18(SCHEDULE, "never meets the standing approval's check", "still meets the standing approval's check", 'key check', PF)
+  p18(SCHEDULE, "writes each `out[]` row's `line` at once", 'writes nothing', 'unlisted', PF)
+  p18(SCHEDULE, "... [--repo <§ 0's resolved path>] >", '... >', 'step 7 --repo', PF)
+  p18(SCHEDULE, " [--repo <§ 0's resolved path>] [--hands-on", ' [--hands-on', 'orient-all form --repo', PF)
+  p18(SCHEDULE, 'holds a `gate` question the round did not put', 'holds a `gate` question', 'final call', PF)
+  p18(SCHEDULE, 'was settled at § 1.5: held, signed or recorded by\n   its class', 'is stamped', 'chain item 7')
+  p18(SCHEDULE, 'was held, signed or recorded at § 1.5', 'is stamped', 'Stops pass item 15')
+  p18(SCHEDULE, 'Nobody signed it, so this step still stamps `plan_approval: required`', 'Nothing is stamped', 'no stamp', /^### 3\.6\. /)
+  p18(SCHEDULE, "still writes that class's Planner line", 'writes no Planner line', 'no Planner line', /^### 3\.6\. /)
+  p18(ORIENT_ALL, '`unsigned` (p79-1) as "waiting on your sign-off', '`unsigned` as "waiting', 'orient-all leaver', /^### 8\. /)
+  p18(ASKING, "Those four hold for a gate line the class's own reader passes", 'Those four always hold', 'asking.md')
+  p18(ADR34, '**The departure.** ADR 0063 decision 6 (b)', '**The departure.** A rule', 'ADR 0034 departure')
+  p18(ADR63, '*(Amended 2026-12-27 by p79-1,', '*(Amended by p79-1,', 'ADR 0063 header')
+  // § 3.6's paragraph read before the class paragraphs would govern nothing.
+  const text = FILES[SCHEDULE]
+  const [a, b, c] = ['\n**A declared read key is recorded', '\n**A credential the note declares was settled', '\n**A ruled declaration is written'].map((p) => text.indexOf(p))
+  assert.ok(a > 0 && b > a && c > b, "control setup: § 3.6's paragraphs in order")
+  only({ ...FILES, [SCHEDULE]: text.slice(0, a) + text.slice(b, c) + text.slice(a, b) + text.slice(c) }, ['p18'], 'order')
 })

@@ -167,7 +167,12 @@ hits unread, so they keep the ask (one `gated_inputs: test_logins:` stderr line,
 (orient-all § 2, schedule's Pre-flight § 1.5) reads it too, through gated_inputs.py's declared_logins() (the same
 resolve(repo=None), in process), once per run and only when the note of a graded task gated `credential` alone holds a
 Login reading that reaches step 7, to waive that task's sign-off charge (ADR 0034's 2026-11-20 amendment); a file that
-will not resolve charges it, with one `test_logins:` line in the rank's warnings[]. It is one
+will not resolve charges it, with one `test_logins:` line in the rank's warnings[]. Schedule's Pre-flight
+(estate-dispatch.py's `preflight`) reads it with `test_credentials`, `metered_keys` and `read_keys`, through
+gated_inputs.py's declared_classes(): resolve(repo) in process, `--repo` on a parallel run and none on § Serial path, at
+most once per run and only when a task's note declares a credential one of the four could record, so that gate is
+recorded instead of asked (p79-1, ADR 0034's 2026-12-27 amendment); a file that will not resolve records none, with one
+line in preflight's warnings[]. It is one
 line under `[defaults]` only, `test_logins = ["<name>", …]`, a trailing comment allowed: a value that spans lines is
 refused at its line (`[defaults] test_logins must be one line: …`), and so is the key in a `[repo."o/r"]` table
 (`… test_logins is machine-wide: set it under [defaults]`). The value (logins_problem(), the first failure wins) is a

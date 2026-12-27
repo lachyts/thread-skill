@@ -14,8 +14,8 @@ d4): orient-all § 2 step 8 runs `drop --rank`, and orient-all § 4 and schedule
 Two callers: skills/orient-all/SKILL.md (§ 6's sign-in pass runs
 `preflight`, read-only, per serial entry; § 7 runs `rank-stamp` before its first `sessions`), and
 skills/schedule/SKILL.md § 1.5 (and its serial
-path's S3.5), which runs `slices`, `log`, `preflight --ask-gates`, `record` (`record --by schedule`) and
-`decided-for-you --by schedule --write`, and under orient-all only `preflight` and `decided-for-you --by orient-all
+path's S3.5), which runs `slices`, `log`, `preflight --ask-gates` (with `--repo` on the parallel path), `record`
+(`record --by schedule`) and `decided-for-you --by schedule --write`, and under orient-all only `preflight` and `decided-for-you --by orient-all
 --write`; orient's
 reshuffle R5.2 runs `record --owner --by orient`. This docstring is the only copy of the output schemas. python >= 3.9 with PyYAML (`log` and `preflight`
 need none). Called as:
@@ -38,7 +38,7 @@ need none). Called as:
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py log --rank FILE --scan FILE [--model ID]
         [--effort E] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py preflight --rank FILE --scan FILE
-        --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided SLUG]... [--dep A=B]... [--ask-gates]
+        --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided SLUG]... [--dep A=B]... [--ask-gates] [--repo DIR]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py rank-stamp --rank FILE --plan FILE
         [--wrote NOTE]... [--at ISO] [--vault PATH] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py drop (--rank FILE | --task SLUG|PATH --why W)
@@ -53,7 +53,9 @@ reason (below). Only `slices` (its own
 files under --dir), `record` (one task note), `decided-for-you --write` (the task notes it names), `log` (grades.jsonl,
 through run_record), `rank-stamp` (the rollout notes it stamps; never with --dry-run) and `drop` (the task notes it
 drops; never with --dry-run) write; rounds, plan, sessions, preflight and decided-for-you without --write write nothing and are
-byte-deterministic for the same inputs. No subprocess, no network, no bytecode (sys.dont_write_bytecode is set before
+byte-deterministic for the same inputs (preflight's inputs include `~/.config/thread/rollouts.toml` when a note declares
+a credential one of its classes could record). No subprocess (but `preflight --repo`'s one local `git remote get-url
+origin`, through rollout-settings.py), no network, no bytecode (sys.dont_write_bytecode is set before
 any sibling loads). Exit 0 when done; 1 when `log` cannot write a line (run_record's warning above it; orient-all § 8
 and schedule step 8 report it as a caveat), `rank-stamp` stops at a note it cannot write (orient-all § 7 re-runs it
 once; § 8 reports a second as a caveat), or `drop --rank` refuses a task (orient-all § 8's caveat); 2 on a usage error
@@ -64,8 +66,8 @@ nothing written): an unknown verb or flag, a scan, rank or plan that is not JSON
 refusal, every `drop --task` refusal, an empty decided-for-you --tasks, a grade line whose field
 run_record refuses (a task whose name has no key is skipped, never refused), and preflight's own refusals (an empty
 --tasks; a --kept, --decided or --dep slug outside --tasks; a --dep not given as A=B; a --hands-on with no `=`, an empty
-step, a step holding `|` or `;`, a slug outside --tasks, or a --kept slug); 3 when the vault, PyYAML or a
-sibling script is missing.
+step, a step holding `|` or `;`, a slug outside --tasks, or a --kept slug; a --repo that is no directory); 3 when the
+vault, PyYAML or a sibling script is missing.
 
 Big projects (ADR 0061; CONTEXT.md **Big project**). estate-scan.py's project rows carry ownSession {own, by, repo,
 invalid?}. A project is big when its row's own is true; a task is homed big through own_of (the first scan row of its
@@ -83,8 +85,9 @@ What it reuses. Loaded by path inside main(), so importing this file runs nothin
 constants that way): estate-rank.py (ER: Ranker's index, the gradeable rule; slug_key; DECISION_MINUTES and
 REVIEW_MINUTES), and through ER.load_siblings resolve-target.py's next-action.py (NA: Vault, Note, status_of,
 OPEN_STATUSES, links_in, tags_of) and estate-scan.py (ES: first_link, link_live and in_flight, vault-grammar.md
-§ In flight stated once, and still_to_start, its one exception); `preflight` loads ER alone, for slug_key, and with
-`--ask-gates` gated_inputs.py (GI: sweep, body_of and gate_kind, stdlib only, so `preflight` still needs no PyYAML);
+§ In flight stated once, and still_to_start, its one exception); `preflight` loads ER alone, for slug_key, and
+gated_inputs.py (GI: open_credentials, declared_classes, gate_line and body_of, and with `--ask-gates` sweep and
+gate_kind; stdlib only, so `preflight` still needs no PyYAML);
 reconcile-rollout.py (RR: Note, GATE_PENDING_SECTION, GATE_BOUNCE_SECTION,
 PROJECT_ROOT_RE, _shape and _start_unattended, the start stamp's reader; _dep_status and _fold_unit, the dependency
 rule a rollout row waits on); and, for `sessions` and `rank-stamp` only, leg.py (LEG:
@@ -442,12 +445,13 @@ rank-stamp --rank R --plan P [--wrote NOTE]... [--at ISO] [--vault V] [--dry-run
   line once more; a second exit 1 is § 8's caveat); --dry-run writes nothing.
 
 preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided SLUG]... [--dep A=B]... [--ask-gates]
-          [--hands-on SLUG=STEP]...:
-  schedule § 1.5's split of its candidates (ADR 0047). It reads the two files and, for each One call or Grill named
-  --decided, its task note (the scan's `vault` joined to its row's `note`), and with --ask-gates the note of each
-  candidate a gate is read for (below). Schedule § 1.5 passes --ask-gates; an orient-all fork, its sign-in pass and
-  the chain pass none, and without it the output is today's, byte for byte. Schedule § 1.5 passes --hands-on for
-  each step its **A hands-on step** paragraph holds (p67-2), repeatable and never comma-split, each step joined with
+          [--hands-on SLUG=STEP]... [--repo DIR]:
+  schedule § 1.5's split of its candidates (ADR 0047). It reads the two files and the note (the scan's `vault` joined to
+  its row's `note`) of each One call or Grill named --decided and of each candidate its gates are read for (below).
+  Schedule § 1.5 passes --ask-gates; an orient-all fork, its sign-in pass, the chain and the Stops pass pass none, and
+  without it no gate is read from a grade: the credential gates a note declares are read on every call, flag or not
+  (p79-1). --repo is the parallel path's checkout, whose own classes can record one of them. Schedule § 1.5 passes
+  --hands-on for each step its **A hands-on step** paragraph holds (p67-2), repeatable and never comma-split, each step joined with
   ` | ` into the out row's reason; without --hands-on the output is today's, byte for byte. --tasks is every
   candidate, deduplicated by ER.slug_key in first-seen order (a scan task is shown by its scan slug); --kept,
   --decided and --dep (each repeatable, --kept and --decided also comma-joined) must name candidates. Each candidate,
@@ -512,8 +516,17 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
   is read apart from the rest: a bullet signs its own kind alone, and its free words are swept for no kind, so an
   `irreversible:` bullet that names a service never clears `credential`. One still in with an open kind leaves as
   `unsigned`, its reason UNSIGNED_GATE naming the open kinds, or UNSIGNED_NOTE, every named kind open, when the note
-  cannot be read (fail closed); an `undecided` one keeps its why. Kept, Orient, waiting, probe, unreadable, ungraded
-  and unrecorded candidates, and every one already out as `dependency`, are never read. Then a candidate still in
+  cannot be read (fail closed); an `undecided` one keeps its why.
+  In the same pass, with --ask-gates or without it, the credential gates a note declares are read (p79-1, ADR 0034's
+  2026-12-27 amendment; gates_step), the grade naming a gate or not: for a candidate whose why is one of GATED_WHYS
+  (those three, and an `ungraded` or `queued as it stands` one), GI.open_credentials says which are signed, which a
+  declared class records and which are open (gated_inputs.py's part 15, the one copy of the rule). An open one is no
+  longer swept: `credential` is an open kind, the candidate leaves as `unsigned` when it is in (an `undecided` or
+  `ungraded` one keeps its why), its reason DECLARED_GATE quoting each, after UNSIGNED_GATE's when another kind is open
+  too. The classes are GI.declared_classes(--repo)'s, read at most once and only for a gate one could record; a file
+  that will not resolve records none, and gives one warnings[] line when such a gate stays open. A note that cannot be
+  read declares nothing. Kept, Orient, waiting, probe, unreadable, hands-on, dropped and unrecorded candidates, and
+  every one already out as `dependency`, are never read for either. Then a candidate still in
   leaves, to a fixpoint, when a dependency is out (an `unsigned` one included): `dependency`, via the first such
   dependency.
   The round: one question per AskUserQuestion call, each candidate still out undecided or ungraded after the closure,
@@ -524,26 +537,33 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
   followed by PROBE_FOUND when its decision carries a landed probe's `probe` and `probeResult` (p68-1), its `goal`
   when it has one and NOTE_INVITE (framing(), as rounds), then the ungraded in --tasks order
   (`[[slug]] could not be graded (<reason>): leave it out of this rollout, or queue it as it stands? <NOTE_INVITE>`,
-  UNGRADED_OPTIONS, `Leave it out` recommended, its description and UNGRADED_WHY saying why over his autonomy). With
-  --ask-gates the gate questions come between the Grills and the ungraded: one per open kind of each candidate with
-  one, in rank order and ASK_GATE_KINDS order within a task, none for a note that cannot be read (`[[slug]]
+  UNGRADED_OPTIONS, `Leave it out` recommended, its description and UNGRADED_WHY saying why over his autonomy). The gate
+  questions come between the Grills and the ungraded, in rank order (a task with no rank row last) and ASK_GATE_KINDS
+  order within a task. Each open declared gate is one of its own, so he can sign one and leave another (`[[slug]]
+  <DECLARED_QUESTION> <NOTE_INVITE>`, quoting the gate whole, its `{of}` ` (k of n)` when the task has more than one;
+  GATE_OPTIONS with DECLARED_DESCRIPTIONS). With --ask-gates each other open kind is one, none for a note that cannot be
+  read (`[[slug]]
   <GATE_QUESTION> <NOTE_INVITE>`, its `{says}` GATE_SAYS quoting the rank row's `why` as the grader's reason, empty
-  with none; GATE_OPTIONS with GATE_DESCRIPTIONS, none recommended: the authorisation is his, ADR 0008). Only his
-  decisions and the sign-offs his grades name are asked: the rank's decisions[] hold only his (ADR 0054). Options are
+  with none; GATE_OPTIONS with GATE_DESCRIPTIONS). None is recommended: the authorisation is his, ADR 0008. Only his
+  decisions and the sign-offs his grades name or his notes declare are asked: the rank's decisions[] hold only his
+  (ADR 0054). Options are
   built as rounds builds them (label_for, the recommendation first and marked, framing()'s descriptions); HEADERS
   gives each header. An ungraded answer is never recorded (schedule § 1.5), and a gate answer goes through no
   `record`: schedule § 1.5 writes a signed gate's `## Approved gates` bullet, which the final call then reads as
-  signing its kind.
+  signing its kind, or for a declared gate that gate alone.
   Output: {schema, today, counts {candidates, graded, ready, oneCall, grill, orient, drop, ungraded, kept, decided, in,
   out}
   (graded, the grades and ungraded over the candidates not kept), tasks[] {slug, grade, decided, in, why, via?,
-  reason?, gates?, swept?}, queue[] (the slugs in, in --tasks order), out[] {slug, grade, why, via?, reason?, gates?,
-  home?, project?, note?}, asks[][] (one question each), index[] {question, kind (one-call | grill | gate | ungraded),
-  slug, note, decision {question, options[], recommendation, why?, fork?} (an ungraded one's synthesised from
-  UNGRADED_QUESTION; a `gate` row has none), gate? (a `gate` row's kind), labels[], texts[], recommended (texts[0];
+  reason?, gates?, swept?, recorded?}, queue[] (the slugs in, in --tasks order), out[] {slug, grade, why, via?, reason?,
+  gates?, declared?, line?, home?, project?, note?}, asks[][] (one question each), index[] {question, kind (one-call |
+  grill | gate | ungraded), slug, note, decision {question, options[], recommendation, why?, fork?} (an ungraded one's synthesised from
+  UNGRADED_QUESTION; a `gate` row has none), gate? (a `gate` row's kind), act? and pending? (a declared gate's
+  text, and whether it stands under `## Gated inputs (awaiting sign-off)`), labels[], texts[], recommended (texts[0];
   null for a `gate` row), k?, n?, fork?, drop? (true on a `Drop this task?` question)}, warnings[]}. gates (the kinds still open) is on an `unsigned` row alone, and
   swept (the named kinds not open: hit outside the section, or signed by a bullet of their own) on a tasks[] row whose
-  list is not empty; both only with --ask-gates, which never reads a `drop` or `dropped` row's gates. It still writes
+  list is not empty, only with --ask-gates. declared (each open declared gate's text) and line (GI.gate_line over them,
+  the `## Left out at schedule` line a run that puts no round writes) are on every out[] row that has one, whatever its
+  why; recorded ([{gate, class}], GI.open_credentials') on a tasks[] row a class records a gate of. It still writes
   nothing, and --ask-gates leaves counts' keys unchanged (its `in` and `out` move with the tasks the flag leaves out);
   counts' `drop` counts the candidates graded Drop (a doubted one counts as the One call it is).
 
@@ -659,6 +679,16 @@ GATE_DESCRIPTIONS = ("Signs exactly the act named above: the sign-off is written
                      "the next schedule puts the sign-off again")
 UNSIGNED_GATE = "its grade names {kinds} sign-off its note never words, and none is signed"
 UNSIGNED_NOTE = UNRECORDED_NOTE
+# A credential gate a note declares (p79-1, ADR 0034's 2026-12-27 amendment), read on every `preflight` call: the whys it
+# is read for, its reason, and its question, one a gate, which quotes the gate in the note's own words.
+GATED_WHYS = ("ready", "decided", "undecided", "ungraded", "queued as it stands")
+DECLARED_GATE = "its note declares a credential sign-off nothing gives: {gates}"
+DECLARED_QUESTION = ('its note declares a credential sign-off nothing gives{of}: "{gate}". Sign it off now, or leave this '
+                     'task out of this rollout?')
+DECLARED_DESCRIPTIONS = ("Signs exactly the act quoted above and no other: the sign-off is written into the task note now, "
+                         "with your Note beside it when you give one, and the task queues once none of its sign-offs is "
+                         "left", GATE_DESCRIPTIONS[1])
+CLASSES_UNREAD = "the declared credential classes could not be read (%s), so each gate one could record is asked"
 SIGN_OFF_OPTIONS = ("Sign off", "Not now")
 TOP_DEFAULT = 15
 # Claude Code caps a session's live subagents (AGENT_CAP_ENV, AGENT_CAP_DEFAULT when unset): a launch past it is
@@ -3100,12 +3130,14 @@ def article(kind):
 
 class Preflight:
     """schedule § 1.5's split of its candidates (the module docstring's preflight paragraph). Reads the rank, the scan
-    and the note of each decided One call or Grill still in after the first closure step (unrecorded); ER is loaded
-    for slug_key alone. With GI (gated_inputs.py, loaded for `--ask-gates` alone) it also reads the note of each
-    candidate in or undecided whose grade names a credential or irreversible gate (gates_of)."""
+    and the note of each decided One call or Grill still in after the first closure step (unrecorded), and then of each
+    GATED_WHYS candidate, for the credential gates it declares (gates_step) and, with ask_gates, the kinds its grade
+    names (gates_of); ER is loaded for slug_key alone, GI (gated_inputs.py) for the gates. repo is the checkout whose
+    declared classes can record a gate, None for `[defaults]` alone."""
 
-    def __init__(self, ER, rank, scan, tasks, kept, decided, deps, GI=None, hands=()):
+    def __init__(self, ER, rank, scan, tasks, kept, decided, deps, GI, hands=(), ask_gates=False, repo=None):
         self.ER, self.rank, self.scan, self.GI = ER, rank, scan, GI
+        self.ask_gates, self.repo, self.classes = ask_gates, repo, None
         key = ER.slug_key
         self.rows = {}  # the rank's graded tasks by key, in rank order
         for t in rank["tasks"]:
@@ -3272,36 +3304,71 @@ class Preflight:
                 return UNRECORDED_RULING.format(fork=fork)
         return None
 
-    def gates_of(self, k):
-        """(open, swept, reason) for a candidate under `--ask-gates` (p56-2): named is each ASK_GATE_KINDS kind its rank
-        row's `gates` holds (a `gates` that is not a list names none, and with none the note is never read). The body
-        (GI.body_of) is read in two parts: its `## Approved gates` section (section_span: the first such heading outside
-        a fence, to the next `## `) and the rest. swept is each named kind GI.sweep(<the rest>) hits, the one-argument
-        sweep, which reads no settings file, or a line of the section signs (GI.gate_kind(<line>) is that kind: its
-        leading `<kind>:`); open the named kinds neither holds. A bullet signs its own kind alone: the section's words
-        are swept for no kind, so one kind's signed bullet never clears another's gate. The note is read as
-        unrecorded() reads it; one that cannot be read is open on every named kind, its reason UNSIGNED_NOTE (fail
-        closed), else the reason is UNSIGNED_GATE's."""
-        gates = self.rows[k].get("gates")
-        named = [g for g in ASK_GATE_KINDS if isinstance(gates, list) and g in gates]
-        if not named:
-            return [], [], None
+    def body_of(self, k):
+        """The body (GI.body_of) of a candidate's note, read as unrecorded() reads it; None when it cannot be read."""
         rel, root = self.note_of(k), self.scan.get("vault")
         try:
             with open(os.path.join(os.path.expanduser(root), rel), encoding="utf-8") as f:
-                text = f.read()
+                return self.GI.body_of(f.read())
         except (OSError, TypeError, ValueError):  # TypeError: no vault or no note; ValueError: not UTF-8
-            return named, [], UNSIGNED_NOTE
-        lines = self.GI.body_of(text).split("\n")
+            return None
+
+    def declared_classes(self):
+        """GI.declared_classes(repo)'s pair, read at most once a run."""
+        if self.classes is None:
+            self.classes = self.GI.declared_classes(self.repo)
+        return self.classes
+
+    def gates_of(self, k, body):
+        """(open, swept) for a candidate under `--ask-gates` (p56-2): named is each ASK_GATE_KINDS kind its rank row's
+        `gates` holds (no row, or a `gates` that is not a list, names none). The body is read in two parts: its `##
+        Approved gates` section (section_span: the first such heading outside a fence, to the next `## `) and the rest.
+        swept is each named kind GI.sweep(<the rest>) hits, the one-argument sweep, which reads no settings file, or a
+        line of the section signs (GI.gate_kind(<line>) is that kind: its leading `<kind>:`); open the named kinds
+        neither holds. A bullet signs its own kind alone: the section's words are swept for no kind, so one kind's
+        signed bullet never clears another's gate. A body that could not be read (None) is open on every named kind
+        (fail closed)."""
+        gates = (self.rows.get(k) or {}).get("gates")
+        named = [g for g in ASK_GATE_KINDS if isinstance(gates, list) and g in gates]
+        if not named or body is None:
+            return named, []
+        lines = body.split("\n")
         span, signed = section_span(lines, 0, APPROVED_GATES_SECTION), set()
         if span:
             signed = {self.GI.gate_kind(ln) for ln in lines[span[0] + 1:span[1]]}
             lines = lines[:span[0]] + lines[span[1]:]
         hits = self.GI.sweep("\n".join(lines))
         swept = [g for g in named if hits.get(g) or g in signed]
-        opened = [g for g in named if g not in swept]
-        kinds = " and ".join("%s %s" % (article(g), g) for g in opened)
-        return opened, swept, UNSIGNED_GATE.format(kinds=kinds) if opened else None
+        return [g for g in named if g not in swept], swept
+
+    def gates_step(self, k, e):
+        """Reads one candidate's gates (gates_of with ask_gates, and GI.open_credentials on every call, p79-1) onto its
+        entry `e`: `swept`, `recorded`, and, with a gate open, `declared` and `line` for the declared ones and, when it
+        is in, out as `unsigned` with its `gates` and reason. Returns ([(kind, act or None, " (k of n)" or "")], one per
+        question to put, and GI.open_credentials' why: the settings that could not be read, or None)."""
+        body = self.body_of(k)
+        opened, swept = self.gates_of(k, body) if self.ask_gates else ([], [])
+        creds = self.GI.open_credentials(body or "", self.declared_classes)
+        acts, texts = creds["open"], [a["gate"] for a in creds["open"]]
+        reasons = []
+        if acts:  # the sweep hits a declared line, so it hides nothing: its kind is open, its own reason in the way
+            swept, opened = [g for g in swept if g != "credential"], [g for g in opened if g != "credential"]
+            e.update({"declared": texts, "line": self.GI.gate_line(self.shown[k], texts)})
+        if opened:
+            kinds = " and ".join("%s %s" % (article(g), g) for g in opened)
+            reasons.append(UNSIGNED_NOTE if body is None else UNSIGNED_GATE.format(kinds=kinds))
+        if acts:
+            reasons.append(DECLARED_GATE.format(gates=" | ".join(texts)))
+        if swept:
+            e["swept"] = swept
+        if creds["recorded"]:
+            e["recorded"] = creds["recorded"]
+        if reasons and e["in"]:
+            e.update({"in": False, "why": "unsigned", "reason": "; ".join(reasons),
+                      "gates": ["credential"] * bool(acts) + opened})
+        puts = [("credential", a, " (%d of %d)" % (i, len(acts)) if len(acts) > 1 else "")
+                for i, a in enumerate(acts, 1)]
+        return puts + [(g, None, "") for g in opened if body is not None], creds["why"]
 
     def reason(self, k):
         """Why a candidate could not be graded: the rank's why, else `no grade` or `not in the scan`. A task whose own
@@ -3390,24 +3457,17 @@ class Preflight:
                     elif got != self.ER.DROP_OPTIONS[1]:
                         entry[k].update({"in": False, "why": "unrecorded", "reason": UNRECORDED_NOTE if got is False
                                          else UNRECORDED_ANSWER.format(question=self.ER.DROP_QUESTION)})
-        # With --ask-gates (p56-2): a credential or irreversible kind the grade names that the note never words is
-        # open. Read only for a candidate still in, or undecided, once the steps above have run, so a task that leaves
-        # whatever he answers, or whose answer went unrecorded, is never read or asked. One in leaves as `unsigned`; an
-        # undecided one keeps its why. Each open kind is a question, unless the note could not be read.
-        gate_open = {}
-        for k in self.order if self.GI is not None else ():
-            e = entry[k]
-            if e["why"] not in ("ready", "decided", "undecided"):
-                continue
-            opened, swept, why = self.gates_of(k)
-            if swept:
-                e["swept"] = swept
-            if not opened:
-                continue
-            if e["in"]:
-                e.update({"in": False, "why": "unsigned", "reason": why, "gates": opened})
-            if why != UNSIGNED_NOTE:
-                gate_open[k] = opened
+        # The gates: the credential gates a note declares (p79-1), and with --ask-gates each credential or irreversible
+        # kind the grade names that the note never words (p56-2). Read once the steps above have run, so a task that
+        # leaves whatever he answers, or whose answer went unrecorded, is never read or asked. One in leaves as
+        # `unsigned`; an undecided or ungraded one keeps its why. Each open gate is a question.
+        gate_open, unread = {}, None
+        for k in self.order:
+            if entry[k]["why"] in GATED_WHYS:
+                puts, why = self.gates_step(k, entry[k])
+                unread = unread or why
+                if puts:
+                    gate_open[k] = puts
         # Then the rest: a task that is in leaves when a dependency is out (one undecided or ungraded included).
         out = self.closure(k for k in self.order if not entry[k]["in"])
         for k in self.order:
@@ -3423,6 +3483,8 @@ class Preflight:
                 if k in self.waits:
                     warnings.append("[[%s]] keeps its place (a carried task that has started) but waits on [[%s]] (%s), "
                                     "which nobody is building" % (self.shown[k], self.waits[k][0], self.waits[k][1]))
+        if unread:
+            warnings.append(CLASSES_UNREAD % unread)
         questions, index = [], []
         asked = [k for k in self.order if not entry[k]["in"] and entry[k]["why"] == "undecided"]
         pos = {k: i for i, k in enumerate(self.rows)}
@@ -3436,21 +3498,22 @@ class Preflight:
             self.one_call(k, questions, index, raw, {"drop": True})
         for k in (x for x in ranked if entry[x]["grade"] == "Grill"):
             self.grill(k, questions, index)
-        for k in sorted(gate_open, key=lambda x: pos[x]):
-            for kind in gate_open[k]:
-                self.gate_q(k, kind, questions, index)
+        for k in sorted(gate_open, key=lambda x: pos.get(x, len(pos))):  # an ungraded task has no rank row: last
+            for put in gate_open[k]:
+                self.gate_q(k, *put, questions, index)
         for k in self.order:
             if not entry[k]["in"] and entry[k]["why"] == "ungraded":
                 self.ungraded(k, entry[k]["reason"], questions, index)
         tasks, queue, left = [], [], []
         for k in self.order:
             e = entry[k]
-            tasks.append({x: e[x] for x in ("slug", "grade", "decided", "in", "why", "via", "reason", "gates", "swept")
-                          if x in e})
+            tasks.append({x: e[x] for x in ("slug", "grade", "decided", "in", "why", "via", "reason", "gates", "swept",
+                                          "recorded") if x in e})
             if e["in"]:
                 queue.append(e["slug"])
                 continue
-            o = {x: e[x] for x in ("slug", "grade", "why", "via", "reason", "gates", "home", "project") if x in e}
+            o = {x: e[x] for x in ("slug", "grade", "why", "via", "reason", "gates", "declared", "line", "home",
+                                   "project") if x in e}
             if self.note_of(k):
                 o["note"] = self.note_of(k)
             left.append(o)
@@ -3497,25 +3560,31 @@ class Preflight:
         self.ask(k, "ungraded", "[[%s]] %s %s" % (self.shown[k], q, NOTE_INVITE), UNGRADED_OPTIONS, UNGRADED_DESCRIPTIONS,
                  d, questions, index)
 
-    def gate_q(self, k, kind, questions, index):
-        """One open gate's sign-off question (p56-2), as Rounds.sign_off_q builds one: no pick, the authorisation is his
-        (ADR 0008). Its index row carries the `gate` kind and no `decision`, since nothing goes through `record`: schedule
-        § 1.5 writes a signed gate's `## Approved gates` bullet itself."""
-        why = self.rows[k].get("why")
+    def gate_q(self, k, kind, act, of, questions, index):
+        """One open gate's sign-off question, as Rounds.sign_off_q builds one: no pick, the authorisation is his (ADR
+        0008). A declared gate's (`act`, p79-1) quotes it, `of` its ` (k of n)`; else it asks for the kind the grade names
+        (p56-2). Its index row carries the `gate` kind, a declared one's `act` and `pending`, and no `decision`, since
+        nothing goes through `record`: schedule § 1.5 writes a signed gate's `## Approved gates` bullet itself."""
+        why = (self.rows.get(k) or {}).get("why")
         says = GATE_SAYS.format(why=fold(why)) if isinstance(why, str) and why.strip() else ""
-        text = "[[%s]] %s %s" % (self.shown[k], GATE_QUESTION.format(a=article(kind), kind=kind, says=says), NOTE_INVITE)
-        opts, labels = Rounds.options(GATE_OPTIONS, GATE_DESCRIPTIONS, False)
+        asks = (DECLARED_QUESTION.format(of=of, gate=act["gate"]) if act else
+                GATE_QUESTION.format(a=article(kind), kind=kind, says=says))
+        text = "[[%s]] %s %s" % (self.shown[k], asks, NOTE_INVITE)
+        opts, labels = Rounds.options(GATE_OPTIONS, DECLARED_DESCRIPTIONS if act else GATE_DESCRIPTIONS, False)
         questions.append({"question": text, "header": HEADERS["gate"], "multiSelect": False, "options": opts})
         index.append({"question": text, "kind": "gate", "slug": self.shown[k], "note": self.note_of(k), "gate": kind,
+                      **({"act": act["gate"], "pending": act["pending"]} if act else {}),
                       "labels": labels, "texts": list(GATE_OPTIONS), "recommended": None})
 
 
 def cmd_preflight(args):
+    if args.repo is not None and not os.path.isdir(os.path.expanduser(args.repo)):
+        fail(2, "--repo %s: not a directory" % args.repo)
     rank, scan = read_rank(args.rank), read_scan(args.scan)
     ER = load("thread_estate_rank", ESTATE_RANK_PY)
-    GI = load("thread_gated_inputs", GATED_INPUTS_PY) if args.ask_gates else None
+    GI = load("thread_gated_inputs", GATED_INPUTS_PY)
     emit(Preflight(ER, rank, scan, split_slugs(args.tasks), split_slugs(args.kept), split_slugs(args.decided),
-                   [d for d in args.dep or []], GI, args.hands_on).run())
+                   [d for d in args.dep or []], GI, args.hands_on, args.ask_gates, args.repo).run())
 
 
 # ---- main --------------------------------------------------------------------------------------------------------
@@ -3607,6 +3676,7 @@ def parse(argv):
     pf.add_argument("--dep", action="append", default=[])
     pf.add_argument("--ask-gates", action="store_true")
     pf.add_argument("--hands-on", action="append", default=[], dest="hands_on")
+    pf.add_argument("--repo")
     args = p.parse_args(argv)
     if not args.verb:
         fail(2, "a verb is required: slices | rounds | plan | sessions | record | decided-for-you | log | preflight | "

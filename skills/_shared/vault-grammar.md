@@ -710,12 +710,13 @@ own Leg signs it only when every change is settled on his record (p72-2; ADR 009
   app live`) with no animately.co or Webflow in it or after its `live` is never settled. Another chain's change
   carries its Webflow item id, its task link beside it: `<change> ([[<its task>]], <label> item <id>)`. A link with no
   id is never settled, since only the id ties the staged item to his record.
-- **His signature.** An `## Approved gates` line is his only in one of three forms, last on the line: `- <gate>
-  (approved <YYYY-MM-DD>)`, `- <gate> (approved <YYYY-MM-DD>, asked ahead at orient)` (or `schedule`), and `- <gate>
-  (approved <YYYY-MM-DD>, Lachy's "<his words>")`, which may carry `, relayed by …` before its `)`
-  (`HIS_SIGNATURE_RE`, read by `_his_signature`, which `_gate_precedent` reads too). Every other suffix is an agent's:
-  the standing approval's, Upkeep's, the Stops pass's `signed by the Stops pass on his ruling`, the lead's `signed by
-  the lead` and a Leg's below.
+- **His signature.** An `## Approved gates` line is his only in one of three forms, last on the line:
+  `- <gate> (approved <YYYY-MM-DD>)`, `- <gate> (approved <YYYY-MM-DD>, asked ahead at orient)` (or `schedule`), and
+  `- <gate> (approved <YYYY-MM-DD>, Lachy's "<his words>")`, which may carry `, relayed by …` before its `)`
+  (`HIS_SIGNATURE_RE`, read by `_his_signature`, which `_gate_precedent` reads too, and copied in `gated_inputs.py`,
+  whose `open_credentials` takes a bullet that rewords a declared credential only with it). Every other suffix is an
+  agent's: the standing approval's, Upkeep's, the Stops pass's `signed by the Stops pass on his ruling`, the lead's
+  `signed by the lead` and a Leg's below.
 - **A Leg's signature.** `- <gate> (approved <YYYY-MM-DD>, settled publish, signed by its Leg on his ruling)`
   (`LEG_PUBLISH_ANNOT`), written only by `sign-ruling --publish` on the Leg's own `in_progress` row, with one `## Notes`
   line and one `signed` entry under § Stops pass. `GATE_ANNOT_RE` reads it as an approval; it is never his.
