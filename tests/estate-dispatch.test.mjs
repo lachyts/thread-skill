@@ -17,6 +17,8 @@
 // vault of its own, VH. D32 is the credential a note declares (p79-1): `preflight` reads it on every call through
 // gated_inputs.py's open_credentials, over a vault of its own, VC. D31 is a fork that rests on a probe (p68-1, ADR 0047's 2026-12-16 amendment): preflight, rounds,
 // plan and log over a vault of its own, VQ, and two copies of it.
+// D33 is a pick the brief hands him (p79-2, ADR 0047's 2026-12-28 amendment): preflight and log over a vault of its own,
+// VK. D34 pins the shapes estate-rank.py copies to read his answers.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -3222,5 +3224,71 @@ test('D32. preflight: a credential its note declares is asked, one question a ga
 
   // Read-only.
   assert.deepEqual(snap(VC), BEFORE32)
+  assert.deepEqual(pycache(), PYCACHE_BEFORE, 'no bytecode written beside the scripts')
+})
+
+// ---- D33. a pick the brief hands him leaves with its line (p79-2, ADR 0047's 2026-12-28 amendment) --------------------
+// What hands him a pick and what answers it are the ranker's (tests/estate-rank.test.mjs R13 and R14); here, what the
+// Pre-flight does with its row. Its own vault VK, scanned and ranked for real: open hands him two, open-dep depends on it;
+// answered has his answer; asked and none are settled by their grade, one entry a form; doubt (a doubted Drop, low
+// confidence) and sure (a confident one) each hand him one, sure-dup hands him none.
+test('D33. preflight: a task whose brief hands him an open pick is out `orient` with its line, a Drop he keeps included, never asked, its dependant with it; each pick a grade settled is one warning', () => {
+  const VK = path.join(S, 'vk')
+  write(path.join(VK, 'Work', 'Projects', 'Pk.md'), fm('tags:\n  - project\nstatus: active'))
+  const CARD = 'The wording comes to him on a card.'
+  const said = 'The wording comes to him on a card'
+  const recorded = (q) => `\n\n## Decisions (asked ahead 2026-10-18)\n\n- ${q} → Made smaller`
+  const NOTES = { open: `${CARD}\n\nBring him the options in the widget.`, 'open-dep': '', answered: CARD + recorded('Which wording ships?'),
+    asked: CARD + recorded('What should the strip say?'), none: CARD, doubt: CARD, sure: CARD, 'sure-dup': '' }
+  for (const [slug, body] of Object.entries(NOTES)) {
+    write(path.join(VK, 'Work', 'Tasks', `${slug}.md`),
+      fm(`tags:\n  - task\nstatus: open\nprojects:\n  - "[[Pk]]"${links('depends-on', slug === 'open-dep' ? ['open'] : [])}`, `\n# Task ${slug}\n\n${body}\n`))
+  }
+  const run33 = (script, args) => {
+    const r = spawnSync('python3', [script, ...args], { encoding: 'utf8', cwd: S, env, timeout: 60000 })
+    assert.equal(r.status, 0, r.stderr)
+    return r.stdout
+  }
+  const scanFile = keep('vk-scan.json', run33(SCAN, ['--vault', VK, '--today', TODAY, '--deadline', '0']))
+  const settled = (entry) => ({ picksSettled: [{ line: CARD, ...entry }] })
+  const rankFile = keep('vk-rank.json', run33(RANK, ['rank', '--scan', scanFile, '--today', TODAY, '--grades',
+    keep('vk-grades.json', JSON.stringify({ project: 'Pk', tasks: [R('open', 'serial'), R('open-dep', 'serial'), R('answered', 'serial'),
+      R('asked', 'serial', settled({ answered: 'What should the strip say?' })), R('none', 'serial', settled({ notAPick: 'he saw it at p11-4' })),
+      XD('doubt', { reason: 'stale', confidence: 'low' }), XD('sure', { reason: 'stale' }), XD('sure-dup', { reason: 'stale' })] }))]))
+  const TASKS33 = ['--tasks', 'open,open-dep,answered,asked,none,doubt,sure,sure-dup']
+  const FIRST = `its brief hands you a pick not yet made: ${said}`
+  const LEFT = [['open', 'Orient', 'orient', undefined, `${FIRST} (and 1 more)`, 'Pk'], ['open-dep', 'Ready', 'dependency', 'open', undefined, undefined]]
+  const outs = (j) => j.out.map((o) => [o.slug, o.grade, o.why, o.via, o.reason, o.home])
+  const before = ok(preflight(TASKS33, rankFile, scanFile))
+  assert.deepEqual([before.queue, outs(before).slice(0, 2)], [['answered', 'asked', 'none'], LEFT])
+  assert.deepEqual(before.index.map((x) => [x.slug, x.drop]), [['doubt', true], ['sure', true], ['sure-dup', true]], 'only the Drops are asked')
+  assert.deepEqual(before.warnings, [`[[asked]]: the grade settled a pick its brief hands you: "${said}" (answered: What should the strip say?)`,
+    `[[none]]: the grade settled a pick its brief hands you: "${said}" (not a pick: he saw it at p11-4)`])
+  // He keeps all three Drops: the two that hand him a pick go to orient, the third queues.
+  const kept = recordedIn('d33', VK, scanFile, before.index.map((x) => [x.slug, x.decision.question, 'Keep it']))
+  const after33 = ok(preflight([...TASKS33, '--decided', 'doubt,sure,sure-dup'], rankFile, kept))
+  assert.deepEqual([after33.queue, after33.index, outs(after33)], [['answered', 'asked', 'none', 'sure-dup'], [],
+    [...LEFT, ['doubt', 'One call', 'orient', undefined, FIRST, 'Pk'], ['sure', 'Drop', 'orient', undefined, FIRST, 'Pk']]])
+  const lg = py(['log', '--rank', rankFile, '--scan', scanFile, '--dry-run'], { THREAD_EVENTS_DIR: path.join(S, 'vk-events') })
+  assert.equal(lg.status, 0, lg.stderr)
+  assert.match(lg.stdout, /would log grade open: .*"raised": ?\["pick"\]/)
+})
+
+// ---- D34. the shapes estate-rank.py copies to read his answers (p79-2) -------------------------------------------------
+test("D34. estate-rank.py's copies equal their sources: his Decisions headings and what they leave out (reconcile-rollout.py), and what defers (estate-dispatch.py)", () => {
+  const r = spawnSync('python3', ['-B', '-c', `
+import importlib.util, json, sys
+def load(name, path):
+    s = importlib.util.spec_from_file_location(name, path)
+    m = importlib.util.module_from_spec(s); s.loader.exec_module(m)
+    return m
+er, rr, ed = (load(n, p) for n, p in zip(("er", "rr", "ed"), sys.argv[1:]))
+rx = lambda p: [p.pattern, p.flags]
+print(json.dumps([[rx(er.HIS_HEADING), rx(er.HIS_LEFT_OUT_RE), er.HIS_LEFT_OUT_OPEN, rx(er.DEFER_RE)],
+                  [rx(rr.PUBLISH_HEADING_RE), rx(rr.PUBLISH_LEFT_OUT_RE), rr.PUBLISH_LEFT_OUT_OPEN, rx(ed.DEFER_RE)]]))
+`, RANK, RR, DISPATCH], { encoding: 'utf8', cwd: S, env, timeout: 60000 })
+  assert.equal(r.status, 0, r.stderr)
+  const [copies, sources] = JSON.parse(r.stdout)
+  assert.deepEqual(copies, sources)
   assert.deepEqual(pycache(), PYCACHE_BEFORE, 'no bytecode written beside the scripts')
 })

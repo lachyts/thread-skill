@@ -469,14 +469,16 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
   - graded Drop, or doubted out of Drop (its raised[] holds why `doubt`; ADR 0077): not named --decided, out as
     `drop`, asked in the round (below), never left out unseen, since he named the task; `drop` is not among LEAVES, since
     it rests on his answer. Named --decided, in as `decided` only when its note records the answer, read after the first
-    closure step: a doubt row's rank decision through unrecorded() first, then ER.drop_answer: Keep it stays in;
-    Drop it leaves as `dropped`; none, or any other answer, leaves as `unrecorded`, UNRECORDED_ANSWER naming
+    closure step: a doubt row's rank decision through unrecorded() first, then ER.drop_answer: Keep it stays in, but
+    with `picks` on its rank row leaves as `orient`, with its `home` and PICK_FIRST (p79-2: he kept a task whose brief
+    still hands him a pick, which a Drop is never raised for); Drop it leaves as `dropped`; none, or any other answer, leaves as `unrecorded`, UNRECORDED_ANSWER naming
     `Drop this task?` (UNRECORDED_NOTE when the note cannot be read);
   - Orient: out (`orient`, with its `home`), decided or not; its reason PROBE_LOST when its rank row's `probeLine` state
     is lost (p68-1: its probe was dropped, left no result, or is no task note, its line names the task itself, or the
     probe landed and no grade puts the fork, so orient puts its fork), else
     PROBE_FIRST when the row carries `probeFirst` (an uncut task whose fork rests on a probe: orient's reshuffle cuts
-    it), else none;
+    it), else PICK_FIRST when it carries `picks` (p79-2: its brief hands him a pick nobody has made, so orient draws the
+    choices), else none;
   - waiting (schedule § 3, ADR 0078 d7): a candidate not kept, not Orient and readable, one of whose dependencies (its
     scan `dependsOn`, then its `bodyDependsOn`, the body's *Depends on* lines and `## Depends on` paragraph) is no
     candidate and is nobody's to build: a scan task not in flight (its `rollout:` links no live rollout, its status
@@ -551,6 +553,8 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
   gives each header. An ungraded answer is never recorded (schedule § 1.5), and a gate answer goes through no
   `record`: schedule § 1.5 writes a signed gate's `## Approved gates` bullet, which the final call then reads as
   signing its kind, or for a declared gate that gate alone.
+  warnings[]: the kept tasks' lines and CLASSES_UNREAD (above), then one PICK_SETTLED line for each pick of a candidate
+  not kept that its grade settled (its rank row's `picksSettled`, p79-2), in or out, in --tasks order.
   Output: {schema, today, counts {candidates, graded, ready, oneCall, grill, orient, drop, ungraded, kept, decided, in,
   out}
   (graded, the grades and ungraded over the candidates not kept), tasks[] {slug, grade, decided, in, why, via?,
@@ -651,6 +655,11 @@ PROBE_FIRST = "probe first: its fork is asked after the probe"
 PROBE_WAIT = "probe first: its fork is asked after [[{probe}]] lands"
 PROBE_LOST = "probe first: [[{probe}]] {why}; its fork goes to orient"
 PROBE_FOUND = "The probe ([[{probe}]]) found: {result}."
+# A pick the brief hands him (p79-2, ADR 0047's 2026-12-28 amendment; estate-rank.py's The pick): an Orient reason, and
+# the warning that shows him each one the grade settled by itself. `said`, the brief's clause, is cut to SAID_MAX.
+PICK_FIRST = "its brief hands you a pick not yet made: {said}"
+PICK_SETTLED = "[[{slug}]]: the grade settled a pick its brief hands you: \"{said}\" ({how})"
+SAID_MAX = 160
 # An `unrecorded` leaver's reasons (p51-4, Watch ae344381): a One call or Grill named --decided whose note holds no
 # record of an answer, so its planner would stop on his question mid-run. The first names the decision with no
 # `## Decisions` bullet, the second a fork with no `orient ruling:` line in `## Notes` after the latest `orient end:`
@@ -979,8 +988,14 @@ def status_key(v):
     return str(v or "").strip().lower().replace("-", "_")
 
 
-def titled(title):
-    return title if len(title) <= TITLE_MAX else title[:TITLE_MAX - 1] + ELLIPSIS
+def titled(title, most=TITLE_MAX):
+    return title if len(title) <= most else title[:most - 1] + ELLIPSIS
+
+
+def pick_first(picks):
+    """PICK_FIRST over a rank row's `picks`: the first line's clause, and how many more there are."""
+    more = " (and %d more)" % (len(picks) - 1) if len(picks) > 1 else ""
+    return PICK_FIRST.format(said=titled(picks[0]["said"], SAID_MAX)) + more
 
 
 def is_five(v):
@@ -3132,7 +3147,7 @@ class Preflight:
     """schedule § 1.5's split of its candidates (the module docstring's preflight paragraph). Reads the rank, the scan
     and the note of each decided One call or Grill still in after the first closure step (unrecorded), and then of each
     GATED_WHYS candidate, for the credential gates it declares (gates_step) and, with ask_gates, the kinds its grade
-    names (gates_of); ER is loaded for slug_key alone, GI (gated_inputs.py) for the gates. repo is the checkout whose
+    names (gates_of); ER is loaded for slug_key, a recorded Drop answer and pick_how, GI (gated_inputs.py) for the gates. repo is the checkout whose
     declared classes can record a gate, None for `[defaults]` alone."""
 
     def __init__(self, ER, rank, scan, tasks, kept, decided, deps, GI, hands=(), ask_gates=False, repo=None):
@@ -3415,6 +3430,8 @@ class Preflight:
                     e["reason"] = PROBE_LOST.format(probe=line.get("probe"), why=line.get("why"))
                 elif row.get("probeFirst"):  # p68-1: uncut, orient's reshuffle cuts out its probe
                     e["reason"] = PROBE_FIRST
+                elif row.get("picks"):  # p79-2: orient's reshuffle draws its choices
+                    e["reason"] = pick_first(row["picks"])
             elif k in self.waits:  # schedule § 3: held before the first Slot, decided or not, never asked
                 via, reason, project = self.waits[k]
                 e.update({"in": False, "why": "waits", "via": via, "reason": reason})
@@ -3444,7 +3461,8 @@ class Preflight:
         # would stop on his question mid-run. Read only once the first step has run, so a task that leaves whatever
         # he answers keeps its `dependency` why, and its note is never read.
         # A decided Drop, or a doubt, is then read for its recorded `Drop this task?` answer (ADR 0077): Keep it stays in,
-        # Drop it leaves as `dropped`, and anything else (none, a typed answer) leaves as `unrecorded`.
+        # Drop it leaves as `dropped`, and anything else (none, a typed answer) leaves as `unrecorded`. A kept one whose
+        # brief hands him a pick goes to orient (p79-2), as the ranker would have raised it under any other grade.
         for k in self.order:
             if entry[k]["why"] == "decided":
                 gap = self.unrecorded(k)
@@ -3457,6 +3475,9 @@ class Preflight:
                     elif got != self.ER.DROP_OPTIONS[1]:
                         entry[k].update({"in": False, "why": "unrecorded", "reason": UNRECORDED_NOTE if got is False
                                          else UNRECORDED_ANSWER.format(question=self.ER.DROP_QUESTION)})
+                    elif self.rows[k].get("picks"):
+                        entry[k].update({"in": False, "why": "orient", "home": self.rows[k].get("home"),
+                                         "reason": pick_first(self.rows[k]["picks"])})
         # The gates: the credential gates a note declares (p79-1), and with --ask-gates each credential or irreversible
         # kind the grade names that the note never words (p56-2). Read once the steps above have run, so a task that
         # leaves whatever he answers, or whose answer went unrecorded, is never read or asked. One in leaves as
@@ -3485,6 +3506,10 @@ class Preflight:
                                     "which nobody is building" % (self.shown[k], self.waits[k][0], self.waits[k][1]))
         if unread:
             warnings.append(CLASSES_UNREAD % unread)
+        for k in self.order:
+            for p in (self.rows.get(k) or {}).get("picksSettled") or [] if k not in self.kept else []:
+                warnings.append(PICK_SETTLED.format(slug=self.shown[k], said=titled(p["said"], SAID_MAX),
+                                                    how=self.ER.pick_how(p)))
         questions, index = [], []
         asked = [k for k in self.order if not entry[k]["in"] and entry[k]["why"] == "undecided"]
         pos = {k: i for i, k in enumerate(self.rows)}

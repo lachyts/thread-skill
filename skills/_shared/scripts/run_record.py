@@ -1695,7 +1695,7 @@ GRADE_NAMES = ("Ready", "One call", "Grill", "Orient", "Drop")
 GRADE_SHAPES = ("parallel", "serial", "session")
 GRADE_SIZES = ("S", "M", "L")
 GRADE_GATES = ("spend", "credential", "irreversible")
-RAISE_WHYS = ("rewrite", "decisions", "confidence", "doubt", "probe first")   # estate-rank.py's RAISE_WHYS
+RAISE_WHYS = ("rewrite", "decisions", "confidence", "doubt", "probe first", "pick")   # estate-rank.py's RAISE_WHYS
 GRADE_PASS_RE = re.compile(r"g-[A-Za-z0-9._-]+\Z")
 GRADE_DIGEST_RE = re.compile(r"[0-9a-f]{12}\Z")
 
