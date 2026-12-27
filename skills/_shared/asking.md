@@ -23,12 +23,12 @@ Label each question before it is asked:
 - A credential gate naming only a declared test Login (`[defaults] test_logins`) is never asked ahead (p37-4): the standing approval signs it at the stop, or asks then.
 - A credential gate naming only the repo's declared metered keys (`metered_keys`) is never asked ahead (p56-6): the standing approval signs it at the stop with its spend gate, or asks then.
 - A credential gate that reads with one declared read key (`read_keys`) is never asked ahead (p72-3): the standing approval signs it at the stop, each signing a Cleared for you line, or asks then.
+- Those four hold for a gate line the class's own reader passes: a credential line a task's note declares that its reader refuses is put to him at schedule § 1.5, before the run, whatever Planner line the note holds (p79-1, ADR 0034's 2026-12-27 amendment).
 - A declaration he has ruled on in words is never handed back to him as a hand edit (ADR 0063's 2026-11-24 amendment): the agent writes it with `rollout-settings.py declare`, quoting his words and their date, and reports the line it prints. One he has not ruled on is *yours*.
 - A review STOP or a design gap is never his by default: it goes to the agent that can resolve it, unless he has said he steers it (the steering exception above).
 - A routine step needs no question at all: a read, a read-only command a skill names (`gh pr view`, /thread:status, a scan its own § says writes nothing) and a re-run of a read that died on a network error are taken on your own, since none of them changes anything he would overturn. Orient, orient-all, schedule, repair and reflect each list theirs under § Steps that need no ask.
 - An open `fork for Lachy` stays *yours* until he rules on it.
-- The rollout clone (schedule § 0) is a *technical* call that ADR 0042 keeps a question until p30-10 decides it: until
-  then it is asked, in the Framing, except under the Backlog orient, which creates it (ADR 0071), and under the chain and the Stops pass, which take the No and stop (schedule § 0's **Under the chain.** and **Under the Stops pass.**, answer 1).
+- The rollout clone (schedule § 0) is a *technical* call that ADR 0042 keeps a question until p30-10 decides it: until then it is asked, in the Framing, except under the Backlog orient, which creates it (ADR 0071), and under the chain and the Stops pass, which take the No and stop (schedule § 0's **Under the chain.** and **Under the Stops pass.**, answer 1).
 
 ## 2. Decided for you
 
@@ -82,7 +82,7 @@ autonomy over his time, so a recommendation against either carries its reason in
 | --- | --- | --- | --- | --- | --- |
 | One call / Grill | the decision's `question`, then, once its build's probe has landed (p68-1), `The probe ([[<probe>]]) found: <result>.` | its `goal` | each option's `stakes` line | recommended first, with its `why` | yes |
 | Ungraded | fixed text | none: nobody could read the task | fixed descriptions | `Leave it out`, with its reason | yes |
-| Sign-off | its gates, verbatim (ADR 0008); ahead of a rollout (schedule § 1.5), the act its grade's kind means, in one line shown with the question, or the month line's figures as `unfinished-rollout.py spend-ahead` builds its question (p60-3) | none | what each answer signs | none: the authorisation is his (ADR 0008) | yes |
+| Sign-off | its gates, verbatim (ADR 0008); ahead of a rollout (schedule § 1.5), the act its grade's kind means, in one line shown with the question, or the credential gate its note declares, quoted verbatim in the question, one question per gate (p79-1), or the month line's figures as `unfinished-rollout.py spend-ahead` builds its question (p60-3) | none | what each answer signs | none: the authorisation is his (ADR 0008) | yes |
 | Unpark | the project's why | its why | each answer described | none: parking is his standing call (ADR 0041) | yes |
 | Pick list | each project and what waits on it | none: each project's own session holds its goal | what opening it starts (its orient session, its held rollout items, the repair that asks its sign-offs) | none: where his attention goes is his (ADR 0061) | yes |
 

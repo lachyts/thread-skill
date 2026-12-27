@@ -43,7 +43,9 @@
 //                never dismisses a `swept` hit; B5 returns each `gate` row's act line; B9's **A gate signed** writes
 //                the `## Approved gates` bullet and joins the round, and **A gate left** writes nothing, decides
 //                nothing, takes no wait line, and lists a typed answer under Held by his answer but no answer under
-//                Questions waiting; reshuffle R3 points at it;
+//                Questions waiting; reshuffle R3 points at it. One the note declares (p79-1): answer 8 writes its line,
+//                answer 16 cites § 3.6's three ways, B5 returns no act line for an `act` row, and B9 writes one
+//                verbatim bullet per signed row, the pending bullet it equals removed;
 //   red-main     B6 answer 10 stops the fork on a non-null `stop`, and schedule § 2.6 stops the run on it at step 6's
 //                wait, before the note is written, under § 0's **Put back** (p47-18);
 //   wording      only B9's unit asks; no exemption phrase, no retired word; every outside § B<n> names the file.
@@ -343,11 +345,15 @@ function check(F) {
   need('gate-answer', 'B6 answer 15', C(slice(b6, /^15\. /, /^16\. /) ?? ''), ['a match that a recorded `## Decisions` answer settles is dismissed'])
 
   // signed-gate (p56-2): a gate only the grade names is asked after the start, and the task waits on it.
-  need('signed-gate', 'B6 answer 8', C(slice(b6, /^8\. /, /^9\. /) ?? ''), ['--ask-gates', '`unsigned`', '`gate` question'])
-  need('signed-gate', 'B6 answer 16', C(slice(b6, /^16\. /, /^17\. /) ?? ''), ['lists under `swept` is never dismissed for naming nothing'])
-  need('signed-gate', "B5's **A fork returns**", item(B(F, 5), 'A fork returns'), ['one line naming the act'])
+  need('signed-gate', 'B6 answer 8', C(slice(b6, /^8\. /, /^9\. /) ?? ''), ['--ask-gates', '`unsigned`', '`gate` question',
+    'whose note declares a credential nothing signs or records (p79-1), one question per gate', 'writes its `line`'])
+  need('signed-gate', 'B6 answer 16', C(slice(b6, /^16\. /, /^17\. /) ?? ''), ['lists under `swept` is never dismissed for naming nothing',
+    'A credential the note declares was settled at answer 8', 'still gets its stamp'])
+  need('signed-gate', "B5's **A fork returns**", item(B(F, 5), 'A fork returns'), ['one line naming the act', 'none for a row with an `act`'])
   need('signed-gate', "B9's **A gate signed**", item(b9, 'A gate signed'), ['`## Approved gates`', '(approved <D>, asked ahead at schedule)',
-    'typed words that sign', 'joins the post-question round', '§ 3.6 stamps the task'])
+    'typed words that sign', 'joins the post-question round', '§ 3.6 stamps the task',
+    '`- <act>[; <his Note>] (approved <D>, asked ahead at schedule)`, the act verbatim, one bullet per signed row',
+    'the pending bullet it equals goes with it', 'once every gate question of its is signed'])
   const left = item(b9, 'A gate left')
   need('signed-gate', "B9's **A gate left**", left, ['nothing is written to the task', 'never decided, whatever else was recorded for it',
     '`## Held by his answer`', 'no `wait` line', 'Any other typed answer', 'never writes an `## Approved gates` bullet he did not sign',
@@ -427,6 +433,9 @@ const CONTROLS = [
   ['signed-gate', [RESH, "A gate only the Readiness grade names is not R3's to find", 'A gate the Readiness grade names is R3\'s']],
   ['signed-gate', [BACK, 'and never under Held by his answer', 'and under Held by his answer too']],
   ['signed-gate', [BACK, 'takes no `wait` line and gets no', 'takes a `wait` line and gets an']],
+  ['signed-gate', [BACK, 'the act verbatim, one\n  bullet per signed row', 'in his words, one\n  bullet per task']],
+  ['signed-gate', [BACK, 'the pending bullet it equals\n  goes with it', 'the pending bullet it equals\n  stays']],
+  ['signed-gate', [BACK, '   fork writes its `line` under', '   fork returns its `line`, never writing it under']],
   ['wording', [BACK, '- **Frozen**, listed and never touched:', '- **Frozen**, listed (and ask him first):']],
   ['wording', [BACK, '- **Never rename a task**', '- **Never rename a task or a ' + ['wa', 've'].join('')]],
 ]

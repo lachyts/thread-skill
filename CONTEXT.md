@@ -120,9 +120,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   rollout that nobody is building (ADR 0078 d7) stay out with their Dependent
   closure; a task whose grade names a credential or irreversible sign-off its
   note never words is put that sign-off in the round, and stays out until it
-  is signed (ADR 0034); a month the run looks set to take past the Standing
-  approval's month line is put there last, once (p60-3); it runs no plan gate
-  (ADR 0047). Not schedule step 8's "Checklist —" report blocks (called
+  is signed (ADR 0034), and so is a task whose note declares a credential
+  nothing signs or records (p79-1); a month the run looks set to take past
+  the Standing approval's month line is put there last, once (p60-3); it runs
+  no plan gate (ADR 0047). Not schedule step 8's "Checklist —" report blocks (called
   "Pre-flight —" before ADR 0047), nor a Leg's preflight.
   _Avoid_: preflight check, dry run.
 - **Probe first** — a task whose note runs a measurement or spike before its

@@ -304,7 +304,11 @@ Resolving:
   naming a second act, a spend, two keys, or a key or service the read keys do not declare keeps the
   ask. Any other credential, or an irreversible gate, still gets § 3.6's ask-ahead
   question in the grill: a sign-off now or none. Asked or recorded here, it is not asked again at
-  schedule. A ruled declaration is written, never handed back (ADR 0063's 2026-11-24 amendment):
+  schedule. This holds for a credential the note declares because R5.2 leaves its line in the form
+  schedule's `preflight` reads (p79-1), and a declared line its class reader refuses is asked at
+  schedule § 1.5. When the note's words do not say which declared key they mean, ask it here, never
+  record it.
+  A ruled declaration is written, never handed back (ADR 0063's 2026-11-24 amendment):
   when his answer in the grill rules on the declaration itself, in words that name it ("the dummy
   Login is a test Login"), run `rollout-settings.py declare` with those words quoted exactly and
   today's date, as schedule § 3.6's paragraph of that name says, name the `declared` line it prints
@@ -492,6 +496,13 @@ signal (a repo, named MCP servers, live branch state), `add-task.md` § Launch c
      `## Decisions (recorded <date>)` section; and a credential or
      irreversible sign-off's `## Approved gates` bullet,
      `- <kind>: <his words> (approved <date>, asked ahead at orient)`.
+   - **A credential the note declares** (p79-1: a gate line in a form schedule § 1.5's `preflight` reads) is
+     recorded by that line. Signed, its bullet is that gate verbatim, one bullet per gate,
+     `- <the gate>[; <his Note>] (approved <date>, asked ahead at orient)`, since `preflight` and execute's
+     claim compare the text. Recorded, the line is reworded in the same save to its class's template form, the
+     `credential:` example in schedule step 7's Planner line for that class, keeping its use, so `preflight`
+     reads it as recorded. A line naming two credentials is split, one line each, and the one no class holds
+     keeps its words and its question.
 3. **Renames rewrite backlinks, in one pass.** First check every target basename is free, in one
    listing. Then write all the old slugs to a file and find the files that mention any of them
    with one `/usr/bin/grep -rlF -f <old-slugs-file>` (the Bash tool's `rg`/`grep` are shell
