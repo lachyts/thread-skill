@@ -325,3 +325,27 @@ test('a credential the note declares keeps a line schedule reads: signed verbati
     assert.deepEqual(declaredCredential(drop(from)), [key], `control: ${from}`)
   }
 })
+
+// p79-2 (ADR 0047's 2026-12-28 amendment): schedule's Pre-flight sends a task whose brief hands him a pick here. R2 finds
+// it unclear, R3 draws the choices onto its Board, and R5.2 records his answer where the ranker reads it, in a question
+// that keeps the brief's noun; a cut made for a pick runs the task that draws the choices first.
+function handedPick(reshuffleText) {
+  const sec = (n) => collapse(section(reshuffleText, new RegExp(`^## R${n}\\.`)) ?? '')
+  const [r2, r3, r5] = [sec(2), sec(3), sec(5)]
+  const out = []
+  if (!r2.includes('**A task whose brief hands him a pick nobody has made**') ||
+    !r2.includes('`its brief hands you a pick not yet made: <clause>`')) out.push('unclear')
+  if (!r3.includes('draws the choices first and puts them on its Board') || !r3.includes('with an image')) out.push('board')
+  if (!r5.includes('gets `priority: high`')) out.push('first')
+  if (!r5.includes('`- <question> → <answer>` under `## Decisions (<YYYY-MM-DD> grill)`') || !r5.includes("the brief's own noun")) out.push('answer')
+  return out
+}
+
+test('a pick a brief hands him is drawn, put on the Board and recorded where the ranker reads it (p79-2)', () => {
+  assert.deepEqual(handedPick(reshuffle), [])
+  const drop = (from) => { assert.ok(reshuffle.includes(from), `control setup: ${from}`); return reshuffle.replace(from, 'x') }
+  for (const [key, from] of [['unclear', '**A task whose brief hands him a pick nobody has made**'], ['board', 'puts them on its Board'],
+    ['first', 'gets `priority: high`'], ['answer', '`## Decisions (<YYYY-MM-DD> grill)`, the question naming']]) {
+    assert.deepEqual(handedPick(drop(from)), [key], `control: ${from}`)
+  }
+})

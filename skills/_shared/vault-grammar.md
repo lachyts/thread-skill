@@ -736,6 +736,11 @@ own Leg signs it only when every change is settled on his record (p72-2; ADR 009
   and `_gate_precedent`, through `sign-ruling` and its `--publish`), and `skills/_shared/scripts/unfinished-rollout.py`
   (`needs-you`'s owner rule and `stops`, through `_pass_refusal`, loaded).
 
+- **His Decisions**' other reader: `skills/_shared/scripts/estate-rank.py` (`his_answers`, p79-2), which reads which
+  questions he has answered. Its `HIS_HEADING`, `HIS_LEFT_OUT_RE` and `HIS_LEFT_OUT_OPEN` copy reconcile-rollout.py's
+  `PUBLISH_HEADING_RE`, `PUBLISH_LEFT_OUT_RE` and `PUBLISH_LEFT_OUT_OPEN` (tests/estate-dispatch.test.mjs D34 pins them
+  equal). It splits a bullet at its first ` → ` and leaves out a `Drop this task?` one.
+
 - § Stops pass's readers: `skills/_shared/scripts/unfinished-rollout.py` (`needs-you`'s `apply_marks` through
   reconcile-rollout.py's `_pass_marks`, loaded; `stops`) and reconcile-rollout.py's recording verbs, which read the
   entries back for their post-conditions (`_stops_has_entry`); `skills/_shared/scripts/backlog-orient.py` reads

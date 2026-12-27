@@ -517,6 +517,17 @@ fork, answered ahead, was overturned by its task's probe and came back to him mi
   recorded since the line) send the build to Orient, its reason `probe first: [[<probe>]] <why>; its fork goes to
   orient`: orient's reshuffle reads what the probe left.
 
+**A pick the brief hands him (p79-2, ADR 0047's 2026-12-28 amendment).** A task whose brief hands Lachy a pick nobody
+has made ("the wording comes to him on a card") never reaches it mid-run: one graded Ready over those words waited 35
+hours for him. The grade looks for it (readiness-grade.md § The grade, **A pick the brief hands him.**), the ranker
+holds the grade to the note's own words (estate-rank.py's The pick), and `preflight` routes it:
+- A pick whose choices the grade could draw is a One call or a Grill, asked in **The round.** as any other.
+- Any other is graded Orient: `preflight` puts the task out as `orient`, its reason `its brief hands you a pick not yet
+  made: <clause>`, with its dependants as `dependency`. Orient's reshuffle draws the choices and puts them on its Board,
+  or cuts the task when only the build can draw them (reshuffle R2).
+- A pick the grade settled by itself (a question he answered under another name, or a line it says hands him none) lets
+  the task queue, and is one of `preflight`'s `warnings[]`, so step 8 shows him each one.
+
 **Grade.** Every command here runs from this run's root, never a prior's: these scripts are unguarded and write no
 rollout note (ADR 0047 § Build rulings).
 1. `S=$(mktemp -d -t schedule-preflight)`. It stays in temp, as orient-all's `$S` does.
@@ -548,7 +559,9 @@ rollout note (ADR 0047 § Build rulings).
    Before step 6, read each row's decision as he will, and reword a term he has not met in `$S/grades-<NN>.json` so it
    is said in full the first time, in whichever field holds it (`question`, `goal`, an option, a `stakes` line or the
    `why`); when the reworded option is the recommended one, reword `recommendation` identically, since the ranker holds
-   the recommendation to its options. A word that is plain in its own sentence stays as it is. Copy each grades file
+   the recommendation to its options. A word that is plain in its own sentence stays as it is, and a question that
+   covers a pick the brief hands him keeps the brief's own noun, explained beside it (that section's **The noun of a
+   pick.**): without it the re-run reads the pick as unasked and sends the task to Orient. Copy each grades file
    once, before the first reword in it: `mkdir -p "$S/before-terms"; cp -n "$S/grades-<NN>.json" "$S/before-terms/"`.
    One file holds a whole slice, so two rows often share it, and `-n` never overwrites: the copy keeps the grader's own
    text (its exit 1 on a file already copied is that skip). When anything was reworded, run this step's rank line once
@@ -698,10 +711,12 @@ the gate.
 - A task out as `drop` (a Drop he has not answered: the round stopped first, or it was a pickup extra's) leaves the
   same way, unstamped and not archived: the next schedule asks it again. One out as `dropped` (his Drop it, which
   `drop --task` wrote) leaves the same way, and the nightly sweep archives it.
+- A Drop he kept whose brief hands him a pick not yet made (p79-2: its rank row's `picks`, which no raise acted on) is
+  out as `orient`, its reason that pick, and leaves the same way with its dependants.
 - A carried `queued` task in `out[]` leaves through step 6's `defer`, run from the prior's root before the carry,
   except one out as `dropped`: its `drop` wrote a Landed status, so the carry keeps it with the prior (a `keep` line),
   and a `defer` would set it back to open.
-- Its `warnings[]` (a kept task that depends on a task left out) go to step 8.
+- Its `warnings[]` (a kept task that depends on a task left out, a pick a grade settled by itself) go to step 8.
 
 **The month line (p60-3, ADR 0034).** Once **The final call.** has fixed `queue[]`, and before any note is written,
 read whether this month looks set to take the standing approval's month line past <t>, and put it as the round's last
@@ -763,7 +778,8 @@ once, after **A hands-on step** above, which puts no question and writes its lin
 only, as at step 7. A decided slug step 1 skipped is never passed: `preflight` exits 2 on a `--decided` slug outside
 `--tasks`.
 Its `queue[]` is the candidate set; each `out[]` member is left out with its Dependent closure, unstamped, and
-returned with its why. Then, when its `queue[]` is non-empty, the fork writes its own members' ruled calls:
+returned with its why, its `warnings[]` returned with them. Then, when its `queue[]` is non-empty, the fork writes its
+own members' ruled calls:
 `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py decided-for-you --rank <R> --tasks <its queue[]> --by orient-all --write`,
 whose `refused[]` the fork returns. It runs here, before step 7 (or S6) stamps any member's `rollout:`, and never
 after: `decided-for-you --write` refuses a task whose `rollout:` names a live rollout note as in flight
@@ -1395,12 +1411,13 @@ Pickup sweep (step 1.2):
   warning: [[task-a]] depends on [[task-g]], which the sweep left alone: it stays held until that lands
 ```
 
-**Pre-flight's left-out tasks.** List above the summary every task § 1.5 left out (its final `out[]`, with § 3's re-runs), each with its why, then each answer § 1.5 could not write, each ungraded task queued as it stands (its answer is never recorded, so this line is its only trace) and each of its `warnings[]`. None of the left-out tasks is stamped, and a carried one is no longer linked to the prior:
+**Pre-flight's left-out tasks.** List above the summary every task § 1.5 left out (its final `out[]`, with § 3's re-runs), each with its why, then each answer § 1.5 could not write, each ungraded task queued as it stands (its answer is never recorded, so this line is its only trace) and each of its `warnings[]`. The block prints whenever one of these holds a line, with nothing left out too, so a pick a grade settled by itself is always shown. None of the left-out tasks is stamped, and a carried one is no longer linked to the prior:
 
 ```
 Left out by the Pre-flight (none is stamped; each waits on what its line names):
   - [[task-o]] — graded Orient: /thread:orient [[<home>]]
   - [[task-p]] — graded Orient (probe first: its fork is asked after the probe): /thread:orient [[<home>]] cuts it into the probe and the build
+  - [[task-l]] — graded Orient (its brief hands you a pick not yet made: <clause>): /thread:orient [[<home>]] draws the choices and puts them on its Board
   - [[task-b]] — waits on its probe [[x]] (probe first: its fork is asked after [[x]] lands): the next schedule after it lands puts its fork, with the probe's result
   - [[task-c]] — One call, waiting on your answer: the next schedule asks it again
   - [[task-x]] — graded Drop (it duplicates [[task-y]]: <why>), waiting on your answer: the next schedule asks it again
@@ -1417,6 +1434,7 @@ Left out by the Pre-flight (none is stamped; each waits on what its line names):
 answered, not written: [[task-g]] Cache? → lru (record refused: <its estate-dispatch line>)
 queued as it stands: [[task-v]] (ungraded: status outside Active), at your answer, for this run only
 warning: [[task-s]] keeps its place (a carried task that has started) but depends on [[task-o]], which this rollout leaves out
+warning: [[task-f]]: the grade settled a pick its brief hands you: "<clause>" (answered: <the question you answered>, or not a pick: <why>)
 ```
 
 A `waits` line's `<Project>` is its `out[]` row's `project`, or `no project` when the row has none (a dependency with no project, as waits-on.py writes it), and the text after the `;` is the row's `reason`. An `unsigned` line (p56-2, p79-1) is its row's `reason`, which quotes each credential its note declares, then `: the next schedule puts it again`; when he typed an answer that signed nothing, his words follow the reason as `(you said: "<his words>")`; for a pickup he did not name (step 1.2's extra), whose sign-off was never put, the line ends `: a pickup you did not name, so its sign-off was not put` instead. A `drop` line for such a pickup, whose `Drop this task?` was never put, ends `: a pickup you did not name, so it was not asked` in the same way.
@@ -1910,8 +1928,9 @@ none (the same causes, with no `Release:` line). Then
 the `Waits on:` lines (S6), the Pre-flight line and its left-out tasks, as step 8 lists them (Orient → `/thread:orient [[<project>]]`, undecided
 → waiting on your answer, unsigned → waiting on your sign-off, each declared credential quoted (`its note declares a
 credential sign-off nothing gives: <gate>`), ungraded, `depends on [[x]]`, `waits on [[x]]`, probe
-first → `waits on [[x]]`), its Decided for you block, the session-lane members, the WARNs and the gated checklist (§ 3.5's kept gates, § 3.6's expected-to-gate lines,
-credential or irreversible ask-ahead and dismissals, as step 8 lists them). Then the Sign-ins line (S3.7): each pair
+first → `waits on [[x]]`) and its `warnings[]` (a pick a grade settled by itself among them, with nothing left out
+too), its Decided for you block, the session-lane members, the WARNs and the gated checklist (§ 3.5's kept gates,
+§ 3.6's expected-to-gate lines, credential or irreversible ask-ahead and dismissals, as step 8 lists them). Then the Sign-ins line (S3.7): each pair
 it checked, with its launch, the account (the config dir's basename, or `dummy`), how it was read (this session's
 ToolSearch and call, or `claude mcp list` from the folder) and what it read; each `cx-*` pair as
 `not checked: Codex launch`, and each browser extension namespace as `not checked: browser extension`; under orient-all, the prompt's `signed in` part, and each pair it did not name as "not
