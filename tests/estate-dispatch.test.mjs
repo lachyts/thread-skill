@@ -3110,9 +3110,11 @@ test('D31. probe first: the Pre-flight asks nothing of a fork whose probe has no
 })
 
 // ---- D32. a credential the note declares is asked before the run (p79-1, ADR 0034's 2026-12-27 amendment) ------------
-// Its own vault VC, scanned and ranked for real, and a HOME of its own for each settings file. live holds the 16 Dec
-// Animately live check's `### Gated inputs` lines verbatim, live-dep depends on it; each other task holds the one form
-// its line names. nogate's grade names no gate and noted has no grade; every other row is graded `gates: [credential]`.
+// Only what the CLI shows: what signs a gate and what a class records are open_credentials' tables in
+// tests/gated-inputs.test.mjs. Its own vault VC, scanned and ranked for real, and a HOME of its own for each settings
+// file. live holds the 16 Dec Animately live check's `### Gated inputs` lines verbatim, live-dep depends on it, and
+// answered is live with his bullet; two's second gate is pending. nogate's grade names no gate and noted has no grade;
+// every other row that declares one is graded `gates: [credential]`.
 test('D32. preflight: a credential its note declares is asked, one question a gate, and holds its task until it is signed or its class records it, with or without --ask-gates', () => {
   const VC = path.join(S, 'vc')
   const CT = path.join(VC, 'Work', 'Tasks')
@@ -3121,61 +3123,38 @@ test('D32. preflight: a credential its note declares is asked, one question a ga
     "this purpose and holding no payment method. Where the command reads it from (the caller's environment, never the repo) is part of the plan."
   const INCIDENT = `### Gated inputs\n\n- ${act}\n- irreversible: a Money path change goes live unasked (ADR-0021) only if the leg ` +
     'needs a change under the listed paths; reading them does not.\n'
-  const PARAPHRASE = "- credential: a production test account for the live check's checkout leg. (approved 2026-12-18)\n" +
-    '- Signed on his word, Board of 2026-12-18 ("An agent makes it"). The account: a mailbox of his.'
   const [CROWD, HOOK] = ["credential: the crowd-service account's API keys, in his name", 'credential: the deploy hook of the marketing site']
-  const [LOGIN, ELEVEN] = ['credential: the dummy Claude Login, for the probe', 'credential: the ElevenLabs API key in ~/.config/chorus/env']
+  const LOGIN = 'credential: the dummy Claude Login, for the probe'
   const METER = "credential: CARTESIA_API_KEY and ELEVENLABS_API_KEY, read from ~/.config/chorus/env into the probe's process only"
-  const KEYS = 'credential: Stripe test-mode keys STRIPE_SECRET (sk_test_)'
-  const PLANNER = (kind) => `\n## Decisions (recorded ${TODAY})\n\n- Planner: word each ${kind} gate as one line\n`
-  const approved = (...lines) => `\n## Approved gates\n\n${lines.join('\n')}\n`
-  const his = (text) => `- ${text} (approved ${TODAY}, asked ahead at schedule)`
-  const pending = (text) => `\n## Gated inputs (awaiting sign-off)\n\n- ${text}\n`
-  const lines = (...gates) => gates.map((g) => `- ${g}\n`).join('')
   const NOTES = {
     live: INCIDENT,
-    'live-same': INCIDENT + approved(his(act)),
-    'live-note': INCIDENT + approved(his(`${act}; use the new mailbox`)),
-    'live-para': INCIDENT + approved(PARAPHRASE),
-    two: lines(CROWD, HOOK),
-    'two-half': lines(CROWD, HOOK) + approved(his(HOOK)),
-    'two-both': lines(CROWD, HOOK) + approved(his(HOOK), his(CROWD)),
-    nogate: lines(CROWD),
-    noted: lines(CROWD),
-    call: lines(CROWD),
+    'live-dep': '',
+    answered: `${INCIDENT}\n## Approved gates\n\n- ${act} (approved ${TODAY}, asked ahead at schedule)\n`,
+    two: `- ${CROWD}\n\n## Gated inputs (awaiting sign-off)\n\n- ${HOOK}\n`,
+    nogate: `- ${CROWD}\n`,
+    noted: `- ${CROWD}\n`,
+    call: `- ${CROWD}\n`,
     'call-dep': '',
-    login: lines(LOGIN),
-    'login-plan': lines(LOGIN) + PLANNER('test-Login'),
-    meter: lines(METER),
-    eleven: lines(ELEVEN) + PLANNER('metered-key'),
-    crowd: lines(CROWD, LOGIN) + PLANNER('test-Login'),
-    aws: '**Gates to approve** (add `## Approved gates` with caps before dispatch): credential: AWS deploy credentials for the ' +
-      'imgproxy account · irreversible: ECR repo, CloudFormation stack, IAM role, Lambda function · spend: test invocations + ECR storage, cap ~US$5.\n',
-    pend: lines(CROWD) + pending(CROWD),
-    'pend-para': pending(CROWD) + approved(his("credential: the crowd-service account's API keys")),
-    'pend-note': pending(CROWD) + approved(his(`${CROWD}; go`)),
-    'pend-done': lines(CROWD) + approved(his(CROWD)),
-    stripe: lines(`${KEYS} and STRIPE_PUBLISHABLE_KEY (pk_test_)`) + approved(his(KEYS)),
-    plain: 'Swap the hero copy.\n',
+    login: `- ${LOGIN}\n`,
+    meter: `- ${METER}\n`,
   }
   const DEPS = { 'live-dep': ['live'], 'call-dep': ['call'] }
-  for (const [slug, body] of Object.entries({ ...NOTES, 'live-dep': '' })) {
+  for (const [slug, body] of Object.entries(NOTES)) {
     write(path.join(CT, `${slug}.md`), fm(`tags:\n  - task\nstatus: open\nprojects:\n  - "[[Pc]]"${links('depends-on', DEPS[slug] ?? [])}`, `\n# Task ${slug}\n\n${body}`))
   }
-  const run32 = (script, args, home = HOME) => {
-    const r = spawnSync('python3', [script, ...args], { encoding: 'utf8', cwd: S, env: { ...env, HOME: home }, timeout: 60000 })
+  const run32 = (script, args) => {
+    const r = spawnSync('python3', [script, ...args], { encoding: 'utf8', cwd: S, env, timeout: 60000 })
     assert.equal(r.status, 0, r.stderr)
     return r.stdout
   }
   const scanFile = keep('vc-scan.json', run32(SCAN, ['--vault', VC, '--today', TODAY, '--deadline', '0']))
-  const cred = { gates: ['credential'] }
-  const GATES = { live: { gates: ['credential', 'irreversible'] }, 'live-dep': {}, 'call-dep': {}, nogate: {}, plain: {} }
-  const gradeRows = [...Object.keys(NOTES), 'live-dep'].filter((s) => s !== 'noted').map((s) => (s === 'call'
+  const [cred, both] = [{ gates: ['credential'] }, { gates: ['credential', 'irreversible'] }]
+  const GATES = { live: both, answered: both, 'live-dep': {}, 'call-dep': {}, nogate: {} }
+  const gradeRows = Object.keys(NOTES).filter((s) => s !== 'noted').map((s) => (s === 'call'
     ? G(s, 'One call', 'serial', { decisions: one(), ...cred }) : R(s, 'serial', GATES[s] ?? cred)))
   const rankFile = keep('vc-rank.json', run32(RANK, ['rank', '--scan', scanFile, '--today', TODAY, '--grades',
     keep('vc-grades.json', JSON.stringify({ project: 'Pc', tasks: gradeRows }))]))
   const BEFORE32 = snap(VC)
-  // The settings files, each in a HOME of its own: none, the two classes these gates can meet, and one that is refused.
   const homes = Object.fromEntries(Object.entries({ none: null,
     declared: 'schema = 9\n\n[defaults]\ntest_logins = ["dummy"]\n\n[repo."acme/widget"]\nmetered_keys = { file = "~/.config/chorus/env", ' +
       'keys = [{ name = "CARTESIA_API_KEY", service = "Cartesia" }, { name = "ELEVENLABS_API_KEY", service = "ElevenLabs" }] }\n',
@@ -3191,24 +3170,17 @@ test('D32. preflight: a credential its note declares is asked, one question a ga
   const pf = (slugs, { more = [], home = 'none', scan = scanFile } = {}) =>
     ok(py(['preflight', '--rank', rankFile, '--scan', scan, '--tasks', slugs, ...more], { HOME: homes[home] }))
   const gateAsks = (j) => j.index.filter((x) => x.kind === 'gate').map((x) => [x.slug, x.gate, x.act, x.pending])
-  const outRow = (j, slug) => j.out.find((o) => o.slug === slug)
   const REASON = (...gates) => `its note declares a credential sign-off nothing gives: ${gates.join(' | ')}`
-  const queues = (slugs, opts) => { const j = pf(slugs, opts); assert.deepEqual([j.queue, j.index, j.warnings], [slugs.split(','), [], []]); return j }
-  const holds = (slug, gates, opts, isPending = false) => {
-    const j = pf(slug, opts)
-    assert.deepEqual([j.queue, outRow(j, slug).why, outRow(j, slug).declared], [[], 'unsigned', gates], slug)
-    assert.deepEqual(gateAsks(j), gates.map((g) => [slug, 'credential', g, isPending]), slug)
-    return j
-  }
 
-  // (a), (b) The incident, with the flag and without it (the chain, orient-all and the Stops pass): the same row, its
-  // dependant out with it, one question that quotes the act, and the line needs-you reads back.
+  // The incident, with the flag and without it (the chain, orient-all and the Stops pass): the same row, its dependant
+  // out with it, one question that quotes the act, and the line needs-you reads back. Its answered twin queues.
   const FRAME = '; /thread:schedule --tasks live asks you to approve it, and chains it once approved'
+  const line = `live: unsigned gate: ${act}${FRAME}`
   for (const more of [['--ask-gates'], []]) {
-    const j = pf('live,live-dep', { more })
-    assert.deepEqual([j.queue, j.out], [[], [
+    const j = pf('live,live-dep,answered', { more })
+    assert.deepEqual([j.queue, j.out], [['answered'], [
       { slug: 'live', grade: 'Ready', why: 'unsigned', reason: REASON(act), gates: ['credential'], declared: [act],
-        line: `live: unsigned gate: ${act}${FRAME}`, note: 'Work/Tasks/live.md' },
+        line, note: 'Work/Tasks/live.md' },
       { slug: 'live-dep', grade: 'Ready', why: 'dependency', via: 'live', note: 'Work/Tasks/live-dep.md' }]], more.join(' '))
     assert.deepEqual(j.tasks[0].swept, more.length ? ['irreversible'] : undefined, 'the credential is open, never swept')
     assert.deepEqual(gateAsks(j), [['live', 'credential', act, false]])
@@ -3218,53 +3190,37 @@ test('D32. preflight: a credential its note declares is asked, one question a ga
     assert.deepEqual([q.header, q.options.map((o) => o.label), j.index[0].recommended, 'decision' in j.index[0]],
       ['Gate ahead', ['Sign it off now', 'Leave it out'], null, false])
   }
-  const listed = recordedIn('d32-line', VC, scanFile, [], { live: `\n## Left out at schedule\n\n- ${TODAY} ${pf('live').out[0].line}\n` })
+  const listed = recordedIn('d32-line', VC, scanFile, [], { live: `\n## Left out at schedule\n\n- ${TODAY} ${line}\n` })
   const items = JSON.parse(run32(path.join(root, 'skills', '_shared', 'scripts', 'unfinished-rollout.py'),
     ['needs-you', '--tasks-dir', path.join(JSON.parse(fs.readFileSync(listed, 'utf8')).vault, 'Work', 'Tasks')])).items
   assert.ok(items.some((x) => JSON.stringify(x).includes('/thread:schedule --tasks live asks it')), JSON.stringify(items))
 
-  // (c), (d), (j) Signed: the gate's own words, them with his Note, the incident's real bullet. Two gates are two
-  // questions, and a bullet signs its own alone. A pending gate is signed by its exact words only.
-  for (const more of [['--ask-gates'], []]) queues('live-same,live-note,live-para,two-both,pend-done,plain', { more })
-  const two = holds('two', [CROWD, HOOK])
-  assert.deepEqual(two.index.map((x) => x.question.match(/ \((\d) of (\d)\): "/).slice(1).join('/')), ['1/2', '2/2'])
-  assert.equal(outRow(two, 'two').reason, REASON(CROWD, HOOK))
-  holds('two-half', [CROWD])
-  for (const s of ['pend', 'pend-para', 'pend-note']) holds(s, [CROWD], {}, true)
-
-  // (e) A grade that names no gate, an ungraded task and a One call: held and asked all the same.
-  holds('nogate', [CROWD])
-  const un = pf('noted')
-  assert.deepEqual([un.out[0].why, un.out[0].declared, un.index.map((x) => x.kind)], ['ungraded', [CROWD], ['gate', 'ungraded']])
-  assert.deepEqual(pf('noted', { more: ['--decided', 'noted'] }).out.map((o) => [o.slug, o.why]), [['noted', 'unsigned']])
-  const call = pf('call,call-dep')
-  assert.deepEqual([call.out.map((o) => o.why), call.index.map((x) => x.kind)], [['undecided', 'dependency'], ['one-call', 'gate']])
+  // Every other route in one run: two gates are two questions, one of them pending; a grade that names no gate, an
+  // ungraded task and a One call are read all the same; a started task (live, kept) never is.
+  const all = pf('two,nogate,noted,call,call-dep,live', { more: ['--kept', 'live'] })
+  assert.deepEqual([all.queue, all.out.map((o) => [o.slug, o.why, o.declared])], [['live'], [['two', 'unsigned', [CROWD, HOOK]],
+    ['nogate', 'unsigned', [CROWD]], ['noted', 'ungraded', [CROWD]], ['call', 'undecided', [CROWD]], ['call-dep', 'dependency', undefined]]])
+  assert.equal(all.out[0].reason, REASON(CROWD, HOOK))
+  assert.deepEqual(gateAsks(all).sort(), [['call', 'credential', CROWD, false], ['nogate', 'credential', CROWD, false],
+    ['noted', 'credential', CROWD, false], ['two', 'credential', CROWD, false], ['two', 'credential', HOOK, true]])
+  assert.deepEqual(all.index.filter((x) => x.slug === 'two').map((x) => x.question.match(/ \((\d) of (\d)\): "/).slice(1).join('/')), ['1/2', '2/2'])
+  assert.deepEqual([all.index[0].kind, all.index.at(-1).kind], ['one-call', 'ungraded'], 'the gates stand between the two')
   const answered = recordedIn('d32-call', VC, scanFile, [['call', 'Which way?', 'left']])
-  assert.equal(pf('call', { more: ['--decided', 'call'], scan: answered }).out[0].why, 'unsigned')
+  assert.deepEqual(pf('noted,call', { more: ['--decided', 'noted', '--decided', 'call'], scan: answered }).out.map((o) => [o.slug, o.why]),
+    [['noted', 'unsigned'], ['call', 'unsigned']])
 
-  // (f), (g), (h) A class records a gate only through its own reader and the live settings, never by a Planner line.
-  const rec = (j) => j.tasks.map((t) => t.recorded)
-  assert.deepEqual(rec(queues('login,login-plan', { home: 'declared' })), Array(2).fill([{ gate: LOGIN, class: 'test-login' }]))
-  for (const s of ['login', 'login-plan']) holds(s, [LOGIN])
-  assert.deepEqual(rec(queues('meter', { home: 'declared', more: ['--repo', repo] })), [[{ gate: METER, class: 'metered-key' }]])
-  holds('meter', [METER], { home: 'declared' })
-  holds('eleven', [ELEVEN], { home: 'declared', more: ['--repo', repo] })
-  assert.deepEqual(rec(holds('crowd', [CROWD], { home: 'declared' })), [[{ gate: LOGIN, class: 'test-login' }]])
-
-  // (i), (m) giflab-p15-1b's label line, and a gate that names one key more than his bullet.
-  holds('aws', ['credential: AWS deploy credentials for the imgproxy account'])
-  holds('stripe', [`${KEYS} and STRIPE_PUBLISHABLE_KEY (pk_test_)`])
-
-  // (k) A started task is never read. A refused settings file records nothing and is named once, and only when a gate
-  // it could have recorded stays open.
-  assert.deepEqual([pf('live', { more: ['--kept', 'live'] }).queue, pf('live', { more: ['--kept', 'live'] }).index], [['live'], []])
-  const refused = pf('login,login-plan', { home: 'refused' })
+  // A class records a gate: one of [defaults] on any run, one of the repo's own with --repo. A settings file that is refused records none
+  // and is named once.
+  for (const [slug, gate, cls, more] of [['login', LOGIN, 'test-login', []], ['meter', METER, 'metered-key', ['--repo', repo]]]) {
+    const j = pf(slug, { home: 'declared', more })
+    assert.deepEqual([j.queue, j.index, j.warnings, j.tasks[0].recorded], [[slug], [], [], [{ gate, class: cls }]])
+  }
+  const refused = pf('login,meter', { home: 'refused' })
   assert.deepEqual([refused.queue, refused.warnings.length], [[], 1])
   assert.match(refused.warnings[0], /rollouts\.toml:\d+: .*test_logins is a schema-5 key/)
-  assert.deepEqual([pf('plain,crowd', { home: 'refused' }).warnings.length, pf('plain,two', { home: 'refused' }).warnings], [1, []])
-  refusal(py(['preflight', '--rank', rankFile, '--scan', scanFile, '--tasks', 'plain', '--repo', path.join(S, 'no-such-repo')]), /--repo .*not a directory/)
+  refusal(py(['preflight', '--rank', rankFile, '--scan', scanFile, '--tasks', 'nogate', '--repo', path.join(S, 'no-such-repo')]), /--repo .*not a directory/)
 
-  // (l) Read-only.
+  // Read-only.
   assert.deepEqual(snap(VC), BEFORE32)
   assert.deepEqual(pycache(), PYCACHE_BEFORE, 'no bytecode written beside the scripts')
 })
