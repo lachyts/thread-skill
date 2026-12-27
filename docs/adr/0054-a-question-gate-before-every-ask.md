@@ -262,8 +262,8 @@ given with a signature still goes beside its gate.
 
 - d1's "a Note invited", d8's sentence on `NOTE_INVITE` and its "five Framing points", and the `NOTE_INVITE` line of
   Decided for him above;
-- ADR 0090 § p71-5 d1 and d2, where the Note is last on every stop card and question: `If you skip it` is a card's last
-  row now;
+- ADR 0090's p71-5 section (d1 and d2), where the Note is last on every stop card and question: `If you skip it` is a
+  card's last row now;
 - ADR 0034's 2026-12-03 amendment (p60-3), "then the Note" in the month line's question, and its 2026-12-04 amendment
   (p60-2), where the Note sits in a sign-off option's description.
 

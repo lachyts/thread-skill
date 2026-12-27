@@ -1435,7 +1435,7 @@ ok "$(q "$out" '[[t["slug"], t["usd"], t["how"], t["stamp"], t["covered"]] for t
 ok "$(q "$out" '[len(d["questions"]), d["questions"][0]["header"], d["questions"][0]["multiSelect"], [o["label"] for o in d["questions"][0]["options"]]]')" '[1,"Month line",false,["Go past the line for these tasks","Keep the line"]]' "S16a: one question, its two options, no multi-select"
 Q16=$(q "$out" 'd["questions"][0]["question"]')
 has "$Q16" "December 2026's standing approvals look set to cross the US\$600 month line (file:defaults). Signed so far: US\$520. This run could add US\$150: [[a]] US\$100 (the amounts its note names), [[b]] US\$50 (its spend gate). Together: US\$670." "S16a: the question names the month, the line, the signed, each task and the total"
-ok "${Q16##*). }" "Together: US\$670." "S16a: … and ends on the total, asking for no Note"
+ok "${Q16##*). }" "Together: US\$670.\"" "S16a: … and ends on the total (the JSON string's closing quote), asking for no Note"
 hasnt "$Q16" "(Recommended)" "S16a: no recommendation"
 YES16=$(q "$out" 'd["questions"][0]["options"][0]["description"]')
 for p in 'a spend it can price on its own month line' 'up to US$600 a spend and US$600 a month' 'up to US$1200 this month across them' 'still reaches you mid-run' 'until it lands'; do
