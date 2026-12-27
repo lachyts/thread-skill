@@ -53,12 +53,28 @@ four declared classes the same way (part 15), a `repo` adding resolve()'s one `g
    `!`, `?`, a `.` or `:` before a space, a blank line, or a line that starts a list item (`-`, `*`, `+`, `1.` or
    `1)` then a space), a heading (`#`) or a table row (`|`), while a paragraph's own line breaks run on, so
    `publish animately.co live` and `publish the site live` hit, and `publish to staging`, `save as draft`, `push the
-   branch, then check the live site` and a list item under `push the branch` that names the live site do not) and
+   branch, then check the live site` and a list item under `push the branch` that names the live site do not),
    `delete the` (delete in any form, an optional article, at most two words, then a repo, repository, user, account,
-   bucket or database, plural allowed). The credential, test-Login and metered-key readings' deny lists (parts 4, 5
-   and 7) read IRREVERSIBLE_WORDS alone, unchanged. Accepted residual: a gate whose note names neither (smart-slider
-   p8-2's staging key, reached only through its dependency's hook) is still first seen at the plan gate; the
-   Reflection counts each gate signed mid-run whose note the sweep does hit as a miss (reflect.py's `sweepMiss`).
+   bucket or database, plural allowed) and `contacts write` (p79-3: a write to his real Contacts, which syncs to his
+   accounts: a write verb (write, add, set, update, edit, change, rename, merge, create, import, save, put, correct,
+   modify, replace, overwrite, append, insert, store, fill, copy, sync, push, move, migrate, delete, remove or clear,
+   in any form), then at most twelve words of one clause, `live publish`'s, then a contact card, an address book,
+   `Contacts` with its capital, his, real or Google (iCloud, Apple; `iCloud-only` too) contacts, or a contact's
+   nickname, name, number, phone, email, address, birthday or photo; or a write tool's name, `contacts_update`,
+   `delete_contact` and their like). Reading them is no hit: `from` (but after delete, remove or clear) or a read verb
+   (read, search, query, list, look up, fetch, find, export, show, print, count, use or match, in any form) straight
+   before them, an article between or not (`the names from his contacts`, `a script that lists his contacts`). Two
+   exceptions stay hits: `using Contacts.app`, the app that does the write, and `matching` or a past form with no
+   `the`, `his` or the like after it, which describes the card (`write it to the matching contact card`). Nor is a
+   test copy a hit: a test, fake, mock, mocked, in-memory, stub, dummy, sample, fixture, scratch, throwaway, temp or
+   temporary one, or such a `copy of` them (`a test address book`, `a contact card in a scratch copy of the address
+   book`); nor the vault's Contact notes, a contact sheet or a plain `a contact`. Accepted residuals: a read with
+   words between still hits (`add a check that finds the birthday in Contacts`), for § 3.6 to dismiss, and a write
+   that names the card only as `it` or `its` does not (`a script that finds the contact card and sets its nickname`).
+   The credential, test-Login and metered-key readings' deny lists (parts 4, 5 and 7) read IRREVERSIBLE_WORDS alone,
+   unchanged. Accepted residual: a gate whose note names neither (smart-slider p8-2's staging key, reached only
+   through its dependency's hook) is still first seen at the plan gate; the Reflection counts each gate signed mid-run
+   whose note the sweep does hit as a miss (reflect.py's `sweepMiss`).
 
    The `login` field (p39-3: schedule § 3.6 and orient reshuffle R3 (c) record a declared test Login ahead instead of
    asking it). `sweep(text, logins)`, with `logins` a list (possibly empty) of declared test Logins, gives each
@@ -938,6 +954,55 @@ CREDENTIAL_THINGS = (
 # punctuation, a `.` or `:` inside one (`animately.co`) kept.
 _SEP = r"(?:[ \t]+|[ \t]*\n[ \t]*(?!(?:[-*+]|\d+[.)])[ \t]|[#|]))"
 _CLAUSE_WORD = r"(?:[^\s.,;:!?]|[.:](?=\S))+"
+# The contacts write (p79-3): a write verb, then the object, his real Contacts, in the live publish's clause. A read of
+# the object (`from his contacts`, `reads the address book`) and a test copy of it (`a test address book`) are each one
+# unit of the clause, so neither is ever the object, and the clause runs on past them.
+_CONTACTS_ART = r"a|an|the|this|that|these|those|each|every|any|all|his|her|their|my|its"
+_CONTACTS_DET = r"(?:(?:" + _CONTACTS_ART + r"|real|live|own|Lachy['’]s)" + _SEP + r")*"
+_CONTACTS = (r"[\"'`*(]{0,2}(?:contact(?:['’]s)?\s+cards?" + WE_ + r"|address\s+books?" + WE_
+             + r"|(?-i:Contacts)(?:\.app)?" + WE_ + r"(?!/|\.md|\s+(?:admin|notes?|history|folder|base)" + WE_ + r")"
+             r"|(?:real|live|his|her|their|my|(?:Google|iCloud|Apple)(?:-only)?)\s+contacts?" + WE_
+             + r"(?!/|['’]s?\s+notes?" + WE_ + r"|\s+(?:notes?|sheets?|sync|vault)" + WE_ + r")"
+             r"|contacts?['’]s?\s+(?:nicknames?|names?|numbers?|phones?|emails?|address(?:es)?|birthdays?|photos?)"
+             + WE_ + r")")
+_CONTACTS_TEST = (r"[\"'`*(]{0,2}(?:test|fake|mock(?:ed)?|in-memory|stub|dummy|sample|fixture|scratch|throwaway|temp"
+                  r"|temporary)" + WE_ + _SEP + r"(?:cop(?:y|ies)" + _SEP + r"of" + _SEP + _CONTACTS_DET
+                  + r"|(?!(?:to|on|in|into|onto)" + WE_ + r")" + _CLAUSE_WORD + _SEP + r")?" + _CONTACTS)
+_CONTACTS_COPY = (r"(?!" + _SEP + r"(?:in|inside|of|on|from|within|against)" + _SEP + _CONTACTS_DET + _CONTACTS_TEST
+                  + r")")   # after the object: `a contact card in a test address book`
+
+
+def _contacts_verb(verbs, reads):
+    """One verb group's contacts write: the verb, at most twelve units of the clause, the object. `reads` are the words
+    that make the object after them a read for these verbs."""
+    other = _CONTACTS_TEST + r"|(?:" + reads + r")" + WE_ + _SEP + _CONTACTS_DET + _CONTACTS
+    unit = r"(?:" + other + r"|(?!" + other + r")" + _CLAUSE_WORD + r")" + _SEP
+    return (r"(?:" + verbs + r")" + WE_ + r"(?!\s+of" + WE_ + r")" + _SEP + r"(?:" + unit + r"){0,12}?"
+            + _CONTACTS_DET + r"(?!" + other + r")" + _CONTACTS + _CONTACTS_COPY)
+
+
+_CONTACTS_READS = (
+    r"read(?:s|ing)?|search(?:es|ing)?|quer(?:y|ies|ying)|list(?:s|ing)?|look(?:s|ing)?\s+up|fetch(?:es|ing)?"
+    r"|find(?:s|ing)?|export(?:s|ing)?|show(?:s|ing)?|print(?:s|ing)?|count(?:s|ing)?|match(?:es)?"
+    # `set it using Contacts.app` names the app that does the write, so the app stays the object
+    r"|us(?:e|es|ing)(?!" + _SEP + r"[\"'`*(]{0,2}Contacts\.app)"
+    # bare, these describe the object (`write it to the matching contact card`): a read only before an article
+    r"|(?:matching|matched|searched|queried|listed|looked\s+up|fetched|found|exported|showed|shown|printed|counted|used)"
+    r"(?=" + _SEP + r"(?:" + _CONTACTS_ART + r")" + WE_ + r")")
+_CONTACTS_WRITE = (
+    WS + r"(?:" + _contacts_verb(
+        r"writ(?:e|es|ing|ten)|wrote|add(?:s|ed|ing)?|set(?:s|ting)?|updat(?:e|es|ed|ing)|edit(?:s|ed|ing)?"
+        r"|chang(?:e|es|ed|ing)|renam(?:e|es|ed|ing)|merg(?:e|es|ed|ing)|creat(?:e|es|ed|ing)|import(?:s|ed|ing)?"
+        r"|sav(?:e|es|ed|ing)|put(?:s|ting)?|correct(?:s|ed|ing)?|modif(?:y|ies|ied|ying)|replac(?:e|es|ed|ing)"
+        r"|overwrit(?:e|es|ing|ten)|overwrote|append(?:s|ed|ing)?|insert(?:s|ed|ing)?|stor(?:e|es|ed|ing)"
+        r"|fill(?:s|ed|ing)?|cop(?:y|ies|ied|ying)|sync(?:s|ed|ing)?|push(?:es|ed|ing)?|mov(?:e|es|ed|ing)"
+        r"|migrat(?:e|es|ed|ing)", r"from|" + _CONTACTS_READS)
+    # `delete the number from the contact card` is a write, so `from` reads nothing for the removing verbs
+    + r"|" + _contacts_verb(r"delet(?:e|es|ed|ing)|remov(?:e|es|ed|ing)|clear(?:s|ed|ing)?", _CONTACTS_READS) + r")"
+    # the write tools, by name: the Mac's contacts server and Google's
+    r"|(?:" + WS + r"|__)(?:contacts_(?:create|update|delete)|(?:create|update|delete)_contact(?:_[a-z_]+)?"
+    r"|(?:add|remove)_contacts_[a-z_]+)" + WE_
+    + r"(?!`?(?:" + _SEP + _CLAUSE_WORD + r"){0,3}" + _SEP + _CONTACTS_TEST + r")")
 IRREVERSIBLE_THINGS = (
     _anycase("scratch repo", WS + r"scratch\s+(?:[A-Za-z0-9-]+\s+){0,2}repo(?:s|sitory|sitories)?" + WE_),
     _anycase("gh repo", WS + r"gh\s+repo\s+(?:create|delete)" + WE_),
@@ -949,6 +1014,7 @@ IRREVERSIBLE_THINGS = (
              r"live(?![A-Za-z0-9_-])|live" + _SEP + r"(?:publish|deploy)[a-z]*" + WE_ + r")"),
     _anycase("delete the", WS + r"delet(?:e|es|ed|ing)\s+(?:(?:a|an|the|its|that)\s+)?(?:[A-Za-z0-9-]+\s+){0,2}"
              r"(?:repo|repository|user|account|bucket|database)s?" + WE_),
+    _anycase("contacts write", _CONTACTS_WRITE),
 )
 # Every gate kind is read the same way (p51-3): by what the gate is called and by the thing itself, as spend reads
 # its words and the currency amount marker.

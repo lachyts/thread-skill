@@ -35,6 +35,9 @@ or a draft is no hit.)*
 *(Amended 2026-12-19 by p72-2, ADR 0090 § p72-2: a Webflow publish whose gate names one publish verb and every change
 of which is settled on his record is signed without him, by the Stops pass or by the task's own Leg at its publish
 step, on his ruling "Publish, and stop asking for these"; any other live publish still waits for his yes.)*
+*(Amended 2026-12-28 by p79-3: the sweep's irreversible things read a write to his real Contacts, which syncs to his
+accounts, so it is asked ahead; a read of them, a test address book and the vault's Contact notes are no hit. Upkeep's
+fence reads the same list, so `--upkeep-note` refuses such a gate too.)*
 *(Amended 2026-11-25 by p56-2: a `credential` or `irreversible` gate a task's Readiness grade names and the sweep reads
 no hit for is asked ahead in schedule's Pre-flight round (ADR 0047): signed, it is an `## Approved gates` bullet as a
 swept one is, and its task is stamped; unsigned, its task is left out with its line; where the sweep does hit that
