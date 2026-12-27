@@ -581,6 +581,33 @@ test('p51-3: each credential and irreversible thing flags by its word; near miss
   })
 })
 
+// p79-3 (Watch 29988412): a write to his real Contacts, the nickname task's own wording first. A read, a test address
+// book, the vault's Contact notes and a contact sheet are none.
+test('p79-3: a write to his real Contacts flags as irreversible; a read of them and a test address book do not', () => {
+  const flag = [
+    'extend `contacts_update` to write a nickname, and resolve a Said name to its Person through the contact link Photos stores.',
+    "add 'Cat' as the nickname on her real contact card so the Said name resolves",
+    'irreversible: write the nickname "Cat" (that one field only) on her real contact card',
+    'Writes a nickname to a contact card.', 'then edit his contacts', 'adding a birthday to the person in Contacts',
+    'set the note field in `Contacts.app`', 'delete the old number from the address book', "change a contact's nickname",
+    'merge the two Google contacts', 'call mcp__google-contacts-personal__delete_contact on it',
+    'write the test nickname to his real contact card', 'copies a fake contact card, then adds it to his address book',
+    'save the number\nto the contact card', 'add the email from his contact card to the address book',
+  ]
+  const quiet = [
+    'Read the nickname from each contact card in Contacts and print it.', 'only reads Contacts, never changes a field',
+    'add the names from his contacts to the report', 'write a script that reads the address book',
+    'contacts_verify_sync reads the card back', 'the contact card shows a nickname',
+    'write a nickname to a test address book', 'write a nickname to a contact card in a test address book',
+    'call contacts_update on a throwaway address book', 'update a fake Contacts store',
+    'update the Contacts note', 'edit the live contact vault', 'write `Contacts/Ruth.md`', 'add a row to [[Contacts admin]]', 'write the contact sheet',
+    'update the row\n- a contact card', 'update the report, then open the contact card', 'keep a set of contact cards',
+  ]
+  const got = py([...flag, ...quiet].map((text) => ({ op: 'hits', text, list: 'IRREVERSIBLE_THINGS' })))
+  flag.forEach((text, i) => assert.deepEqual(words(got[i]), ['contacts write'], text))
+  quiet.forEach((text, i) => assert.deepEqual(got[flag.length + i], [], text))
+})
+
 test('p51-3: the credential readings still deny only the old irreversible words, never the things the sweep reads', () => {
   const cls = { file: '~/.env.local', keys: [{ name: 'STRIPE_SECRET', prefix: 'sk_test_' }] }
   const [scratch, wipe] = py([
