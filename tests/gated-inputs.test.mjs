@@ -2602,11 +2602,12 @@ test('p79-1 declared_credentials: each form it reads, in the note\'s own words, 
     ['a label over a list', `**Gated inputs (ADR 0008):**\n- ${CROWD}`, [Q(CROWD)]],
     ['a sign-off outside its section is cut, never read', `- ${CROWD} (approved 2026-12-18)`, [Q(CROWD)]],
     ['pending, and a repeat', `- ${CROWD}\n- ${CROWD.toUpperCase().replace('CREDENTIAL', 'Credential')}\n\n${AWAITING}\n\n- ${CROWD}\n- ${HOOK}\n`, [P(CROWD), P(HOOK)]],
-    ...['none of the live keys, only the A account', 'no-reply mailbox password', 'No. 2 mailbox password', 'not needed until the live run: the A account']
+    ...['none of the live keys, only the A account', 'no-reply mailbox password', 'No. 2 mailbox password', 'not needed until the live run: the A account',
+      'no `live` key, the A account only', 'no (live) key: the A account']
       .map((words) => [`a gate that only starts with a negative: ${words}`, `- credential: ${words}`, [Q(`credential: ${words}`)]]),
     ['no gate', '- credentials: None\n- **credential:** None.\n- credential: none — it reads a file\n- credential: none needed\n- credential:\n' +
       '**Gated inputs: `None`**\n**Gated inputs:** None\n' +
-      ['not needed', 'Not required.', 'not applicable', 'n/a', 'N/A (it reads a file)', 'no', 'No.', 'no - it reads a file', '`None`', '-', '—'].map((no) => `- credential: ${no}\n`).join(''), []],
+      ['not needed', 'Not required.', 'not applicable', 'n/a', 'N/A (it reads a file)', 'no', 'No.', 'no - it reads a file', 'no (it reads a file)', '`None`', '-', '—'].map((no) => `- credential: ${no}\n`).join(''), []],
     ['the record sections', `## Approved gates\n\n- ${CROWD}\n\n## Left out at schedule\n\n- ${HOOK}`, []],
     ['fenced, quoted, backticked, nested', `\`\`\`\n- ${CROWD}\n\`\`\`\n> - ${CROWD}\n- \`${CROWD}\`\n- a step\n  - ${CROWD}`, []],
     ['prose', `**Gates:** it needs his ChatGPT login (a credential, asked ahead)\n\n${CROWD}\n\nA credential: maybe.\n**Gatekeeper:** ${CROWD}`, []],
@@ -2636,7 +2637,8 @@ test('p79-1 open_credentials: a bullet signs the one gate it names, and a paraph
     ['(c) his bullet for another nameless act', [CROWD], [HIS('credential: the registrar account')], [CROWD]],
     ['his paraphrase', [CROWD], [HIS('credential: a crowd service account for his probe')], []],
     ["the incident's", [INCIDENT], ["- credential: a production test account for the live check's checkout leg. (approved 2026-12-18)"], []],
-    ...[', with STRIPE_SECRET', ' on Supabase', ' and the dummy Login', " and the registrar's password", ' and the registrar account', ' and a Login']
+    ...[', with STRIPE_SECRET', ' on Supabase', ' and the dummy Login', " and the registrar's password", ' and the registrar account', ' and a Login',
+      ', deleting them from the table']
       .flatMap((more) => [wider(more), narrower(more)]),
     differ('another key prefix', ' (sk_test_)', ' (sk_live_)'),
     differ('another mode', ', staging', ', production'),
@@ -2646,6 +2648,7 @@ test('p79-1 open_credentials: a bullet signs the one gate it names, and a paraph
     ...acts('credential: the production Supabase service role', 'to delete the stale rows', 'read-only'),
     ...acts('credential: the crowd service account', 'to post the paid job', 'to list the jobs only'),
     ...acts(CROWD, 'deleting the stale rows', 'reading them'),
+    ...acts(CROWD, 'reads the rows, then deletes them from the table', 'read-only'),
     ...acts(CROWD, 'to delete the stale rows', 'to delete the customers table'),
     ...acts(CROWD, 'to charge the card', 'once'),
     ['one act in other words', [`${CROWD}, read-only, to list the jobs`], [HIS('credential: a crowd service account for his probe: reads only, to list jobs')], []],

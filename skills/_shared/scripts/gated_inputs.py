@@ -799,11 +799,11 @@ four declared classes the same way (part 15), a `repo` adding resolve()'s one `g
            inside it.
      `gate` is canonical (_credential_gate): `credential: ` and the note's own words, a closing `(approved …)` cut. No
      words, or a plain negative before punctuation or the end (`none`, `no`, `n/a`, `none` or `not` with `needed` or
-     `required`, `not applicable`, a dash alone), is no gate; `none of the keys` and `no-reply mailbox password` are.
-     Repeats (_norm_gate) are one. `## Approved gates` and `## Left out at schedule` are never read, and a gate with a
-     copy under `## Gated inputs (awaiting sign-off)` is `pending`: the claim met it mid-run. Never read, so still
-     first met mid-run: prose under a gate label, a bare `credential:` paragraph, and nested, quoted, fenced or
-     backticked lines.
+     `required`, `not applicable`, a dash alone), is no gate; `none of the keys`, `no-reply mailbox password` and
+     `no (live) key` are. Repeats (_norm_gate) are one. `## Approved gates` and `## Left out at schedule` are never
+     read, and a gate with a copy under `## Gated inputs (awaiting sign-off)` is `pending`: the claim met it mid-run.
+     Never read, so still first met mid-run: prose under a gate label, a bare `credential:` paragraph, and nested,
+     quoted, fenced or backticked lines.
    - `open_credentials(text, classes)` -> {open: [{gate, pending}], signed: [gate], recorded: [{gate, class}], why},
      each declared gate in exactly one list. The lines of `## Approved gates` (the first outside a fence) that open with
      the kind are the bullets, read through _credential_gate as a declaration is, so a bold or plural one counts, and
@@ -3377,8 +3377,10 @@ HIS_SIGNATURE_RE = re.compile(r"\(approved (\d{4}-\d{2}-\d{2})(?:, asked ahead a
 _BLOCK_ITEM_RE = re.compile(r"\s*(?:[-*+]|\d+[.)])\s+(?P<text>.*)\Z")
 _BLOCK_END_RE = re.compile(r"\s*(?:\Z|[>|]|#{1,6}\s)")
 _CREDENTIAL_ITEM_RE = re.compile(r"(?P<bold>\*\*)?\s*credentials?\s*(?P<closed>\*\*)?\s*:\s*(?P<words>.*)\Z", re.I)
-# A plain negative, up to the end or punctuation; `no-reply mailbox` and `No. 2 mailbox` name a thing.
-_NO_CREDENTIAL_RE = re.compile(r"[\"'`*_(]*(?:none(?:\s+(?:needed|required))?|not\s+(?:needed|required|applicable)|n/a|no)"
+# A plain negative, up to the end or punctuation; `no-reply mailbox` and `No. 2 mailbox` name a thing. After a space, only
+# a dash or a closing parenthesis ends a bare `no`: ``no `live` key`` and `no (live) key` say more.
+_NO_CREDENTIAL_RE = re.compile(r"[\"'`*_(]*(?:none(?:\s+(?:needed|required))?|not\s+(?:needed|required|applicable)|n/a|"
+                               r"no(?=\S|\s*\Z|\s+(?:[-–—]|\([^()]*\)(?!\s*\w))))"
                                r"\s*(?:\Z|(?!-\w|\.\s*\d)[^\sA-Za-z0-9])|[-–—]\Z", re.I)
 _GATE_LABEL_RE = re.compile(r"\*\*Gate(?:s|d\s+inputs?)?\b[^*]*?(?P<within>:)?\s*\*\*\s*(?:\([^()]*\))?\s*(?P<after>:)?"
                             r"(?P<parts>.*)\Z", re.I)
@@ -3388,10 +3390,11 @@ _SCOPE_MODE_RE = re.compile(WS + r"(test|staging|sandbox|live|prod)(?:[- ]?mode|
 _SCOPE_NOUN_RE = re.compile(WS + r"(?:accounts?|passwords?|passphrases?|keys?|tokens?|secrets?|cookies?|credentials?|"
                             r"certificates?|sessions?|PATs?|oauth|ssh|keychain|1password)" + WE, re.I)
 # What a gate does with its credential: each read or write verb (READ_ONLY_VERBS, READ_ONLY_DENY) in a present-tense form,
-# but for `reads it from`, which reads the credential itself; and each `to …` clause whole.
+# but for `reads it from`, which reads the credential itself (the read verb alone: `deletes them from` is an act); and
+# each `to …` clause whole.
 _ACT_FORMS = {form: verb for verb in READ_ONLY_VERBS + READ_ONLY_DENY for form in _deny_forms(verb)}
-_SCOPE_VERB_RE = re.compile(WS + "(?:" + "|".join(sorted(_ACT_FORMS, key=len, reverse=True)) + ")" + WE
-                            + r"(?!\s+(?:it|them)\s+from\b)", re.I)
+_SCOPE_VERB_RE = re.compile(WS + "(?!(?:" + "|".join(sorted(_deny_forms("read"))) + r")\s+(?:it|them)\s+from\b)"
+                            + "(?:" + "|".join(sorted(_ACT_FORMS, key=len, reverse=True)) + ")" + WE, re.I)
 _SCOPE_CLAUSE_RE = re.compile(WS + r"to\s+([^.,;:()—–]+)", re.I)
 _ARTICLES = ("a", "an", "the")
 # The words LOGIN_PHRASE_RE takes for a name in `the Claude Login`, `his Login` and `Claude Login`.
