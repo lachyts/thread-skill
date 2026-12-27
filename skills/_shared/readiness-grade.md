@@ -222,8 +222,8 @@ without them, with a warning.
 
 The ranker checks each one and puts the recommendation first among the options, in the option's own spelling (its
 `stakes` line with it), so the lead always has labels to ask with. orient-all asks the One calls (only his) through
-AskUserQuestion, each in the Framing the grade carries (its `goal`, each option's `stakes`, the recommendation and its
-why, and the Note: `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3 and § 6), and the Grills in conversation, in
+AskUserQuestion, each in the Framing the grade carries (its `goal`, each option's `stakes`, and the recommendation
+and its why: `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3 and § 6), and the Grills in conversation, in
 the same shape, all as one run (on the Chorus Stage, cards on one Board: orient-all § 4), a Grill decision that
 matters only under an earlier answer in a second run (orient-all § 5). orient-all asks a label over 40 characters
 behind a short numbered label, its full text in the option's description: keep labels short.

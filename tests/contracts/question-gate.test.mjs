@@ -1,8 +1,8 @@
 // The question gate (p30-1, ADR 0054; Chorus ADR 0110): skills/_shared/asking.md is the one rule every verb follows
 // before it asks Lachy anything (label the Owner, ask only his questions in the Framing, list the rest as Decided for
-// you), and ADR 0054 § Sites lists every ask unit in skills/ with its Owner and disposition. Seven rules:
-//   q1  asking.md: at most 90 lines, `## 1.` to `## 6.`, the four Owners with their actions, Decided for you, the five
-//       Framing points (a term said in full the first time, p60-6) and the Note's words, the recommendation's "hands
+// you), and ADR 0054 § Sites lists every ask unit in skills/ with its Owner and disposition. Eight rules:
+//   q1  asking.md: at most 90 lines, `## 1.` to `## 6.`, the four Owners with their actions, Decided for you, the four
+//       Framing points (a term said in full the first time, p60-6), his Note welcome and never asked for (p79-4), the recommendation's "hands
 //       work back" and "spends less for lower quality", the grill rule (rounds, ordered first by the one that could moot the rest), ADR
 //       0008, 0077 and 0042 (the rollout clone a *technical* call, never in the *yours* row), the steering exception, a
 //       gated input never a gate, its sources, and no runnable plugin-root command.
@@ -25,10 +25,13 @@
 //       the table's.
 //   q6  one row per ask unit: every unit naming AskUserQuestion or matching PLAIN_ASK holds exactly one anchor of its
 //       own file's rows.
-//   q7  the Framing in script-built rounds: estate-dispatch.py's NOTE_INVITE is asking.md § 3's and orient-all § 5's
-//       Note; asking.md § 6's table rows each kind against the five points (a sign-off's, an Unpark offer's and the pick
-//       list's pick none, by ADR 0008, ADR 0041 and ADR 0061); readiness-grade § Each decision requires `goal` and `stakes` with
-//       `owner: yours`; orient-all § 4 and schedule's **The round.** say the questions carry the grade's Framing.
+//   q7  the Framing in script-built rounds: orient-all § 5 puts each decision in it; asking.md § 6's table rows each kind
+//       against the four points (a sign-off's, an Unpark offer's and the pick list's pick none, by ADR 0008, ADR 0041 and
+//       ADR 0061); readiness-grade § Each decision requires `goal` and `stakes` with `owner: yours`; orient-all § 4 and
+//       schedule's **The round.** say the questions carry the grade's Framing.
+//   q8  no closing line (p79-4, ADR 0054's 2026-12-28 amendment): no file under skills/ or hooks/, nor CONTEXT.md, holds
+//       a question's closing line that asks what would make it wrong, a version of it, an instruction to invite a Note,
+//       or a card's Note row. Wrapped copies count: each file is read with its line marks dropped and its lines joined.
 // One pure function per rule over a files map, so every control mutates one place; a python child loads
 // estate-dispatch.py, gated_inputs.py and reflect.py's ASKED_AHEAD_RE (by its source line). Reads files only.
 import { test } from 'node:test'
@@ -47,6 +50,7 @@ const GRILL_FIT = 'skills/_shared/grill-fit.md'
 const GRADE = 'skills/_shared/readiness-grade.md'
 const SNAPSHOT = 'skills/_shared/engine-snapshot.md'
 const DISPATCH = 'skills/_shared/scripts/estate-dispatch.py'
+const UNFINISHED = 'skills/_shared/scripts/unfinished-rollout.py'
 const RUN_RECORD = 'skills/_shared/scripts/run_record.py'
 const GATED = 'skills/_shared/scripts/gated_inputs.py'
 const REFLECT = 'skills/reflect/scripts/reflect.py'
@@ -69,7 +73,7 @@ const ARGS = 'Ask Lachy only the questions he owns: intent, how important, how r
   'no answer goes out together, the one that could moot the rest first, and a round larger than one question-tool ask ' +
   'holds goes whole on one Board on the Chorus Stage, or its asks go back to back off it. Put each in plain words, ' +
   'tied to the goal, with what each option gains and costs and your pick against his priorities, recommended answer ' +
-  'first, and end it with: what would make this wrong for you? Read the `## Priorities` card in <project note> first, when it has one: a call it answers ' +
+  'first. Read the `## Priorities` card in <project note> first, when it has one: a call it answers ' +
   'is priorities, and a detail it says he steers is his. Walk every technical branch yourself from the repo\'s code, ADRs and CONTEXT.md, and never ' +
   'ask it: show it in the grill as `Decided for you: <the fork> → <the call> (technical|priorities: <one reason>)`, ' +
   'which he can overturn there. An ADR you write ends with its Decided for him (overturnable) list. Finish with every ' +
@@ -128,8 +132,8 @@ function q1(F) {
   // One Owner for the rollout clone in all three places: schedule § 0 and its § Sites row say *technical* (q5 holds those).
   if (/ADR 0042|rollout clone/.test(row('yours'))) out.push("§ 1's *yours* row names ADR 0042's rollout clone, a *technical* call")
   need('§ 2', C(sec(t, /^## 2\. /)), ['Decided for you: <the fork> → <the call> (<owner>: <reason>)', 'the less sure calls first'])
-  need('§ 3', C(sec(t, /^## 3\. /)), ['**Plain words**', '**The goal**', '**Gains and costs**', '**The pick**', '**The Note**',
-    'What would make this wrong for you?', 'said in full the first time'])
+  need('§ 3', C(sec(t, /^## 3\. /)), ['**Plain words**', '**The goal**', '**Gains and costs**', '**The pick**', '**His Note**',
+    'never asked for', 'said in full the first time'])
   need('§ 4', C(sec(t, /^## 4\. /)), ['hands work back', 'spends less for lower quality', 'his priority does not apply'])
   need('§ 5', C(sec(t, /^## 5\. /)), ['Ask only *yours*, in rounds', 'goes out together',
     'never a wait between questions', 'one Board (`show_board`) on the Chorus Stage', 'back to back off it',
@@ -303,24 +307,18 @@ function q6(F) {
   return out
 }
 
-function q7(F, K) {
+function q7(F) {
   const out = []
-  const invite = K.NOTE_INVITE ?? ''
-  if (!/^What would make this wrong for you\?$/.test(invite)) out.push(`NOTE_INVITE is ${JSON.stringify(invite)}`)
-  const low = (s) => C(s).toLowerCase()
-  if (!invite || !low(sec(F[ASKING], /^## 3\. /)).includes(invite.toLowerCase())) out.push('asking.md § 3 lacks NOTE_INVITE')
   const s5 = C(sec(F[ORIENT_ALL], /^### 5\. /))
-  if (!invite || !s5.toLowerCase().includes(invite.toLowerCase())) out.push('orient-all § 5 lacks NOTE_INVITE')
   for (const p of ['`goal`', '`stakes`', 'the recommendation first with its why', '_shared/asking.md` § 3']) if (!s5.includes(p)) out.push(`orient-all § 5 lacks ${p}`)
   const s6 = sec(F[ASKING], /^## 6\. /)
   const row = (kind) => (s6.split('\n').find((l) => l.startsWith(`| ${kind}`)) ?? '').split('|').slice(1, -1).map((c) => c.trim())
-  for (const kind of ['One call', 'Ungraded', 'Sign-off', 'Unpark', 'Pick list']) if (row(kind).length !== 6) out.push(`asking.md § 6's table has no ${kind} row of six cells`)
+  for (const kind of ['One call', 'Ungraded', 'Sign-off', 'Unpark', 'Pick list']) if (row(kind).length !== 5) out.push(`asking.md § 6's table has no ${kind} row of five cells`)
   if (!row('One call')[2]?.includes('`goal`') || !row('One call')[3]?.includes('`stakes`')) out.push("asking.md § 6's One call row does not take `goal` and `stakes`")
   for (const [kind, adr] of [['Sign-off', 'ADR 0008'], ['Unpark', 'ADR 0041'], ['Pick list', 'ADR 0061']]) {
     const pick = row(kind)[4] ?? ''
     if (!pick.startsWith('none') || !pick.includes(adr)) out.push(`asking.md § 6's ${kind} pick is not none by ${adr}: ${pick}`)
   }
-  for (const kind of ['One call', 'Ungraded', 'Sign-off', 'Unpark', 'Pick list']) if (row(kind)[5] !== 'yes') out.push(`asking.md § 6's ${kind} row carries no Note`)
   const each = C(sec(F[GRADE], /^## Each decision$/))
   for (const p of ['`goal`', '`stakes`', 'required with `owner: yours`']) if (!each.includes(p)) out.push(`readiness-grade § Each decision lacks ${p}`)
   if (!C(sec(F[ORIENT_ALL], /^### 4\. /)).includes('carries the Framing from the grade')) out.push('orient-all § 4 does not carry the Framing from the grade')
@@ -328,7 +326,30 @@ function q7(F, K) {
   return out
 }
 
-const RULES = { q1, q2, q3, q4, q5, q6, q7 }
+// The closing line and its versions. ADR 0054 keeps its past wording, so it is not read here.
+const CLOSING = [
+  /\bwhat (?:would|could|might) (?:make|prove) (?:this|that|it|these|any of (?:this|these)|my pick) wrong\b/i,
+  /\bwhere do you want to stay involved\b/i,
+  /\binvit(?:e|es|ing) (?:a|his) Note\b|\ba Note (?:is )?invited\b/i,
+  /"?label"?: "(?:Your )?Note"/,
+]
+function q8(F) {
+  const out = []
+  let read = 0
+  for (const [f, t] of Object.entries(F)) {
+    if (!/^(skills|hooks)\//.test(f) && f !== CONTEXT || t == null) continue
+    read++
+    const joined = C(t.replace(/^[ \t]*(?:>|#+|\/\/)[ \t]?/gm, ''))
+    for (const re of CLOSING) {
+      const m = joined.match(re)
+      if (m) out.push(`${f} asks for his Note: "…${joined.slice(Math.max(0, m.index - 60), m.index + m[0].length)}…"; drop it, nothing replaces it (asking.md § 3)`)
+    }
+  }
+  if (read < 40) out.push(`only ${read} files read: the scan is vacuous`)
+  return out
+}
+
+const RULES = { q1, q2, q3, q4, q5, q6, q7, q8 }
 function check(F, K) {
   const fails = []
   const details = []
@@ -353,7 +374,7 @@ src = open(sys.argv[3], encoding="utf-8").read()
 asked = re.compile(eval(re.search(r'^ASKED_AHEAD_RE = re\\.compile\\((r"[^"]*")', src, re.M).group(1)), re.M)
 heading = ed.DECIDED_HEADING.format(date="2026-10-27")
 bullet = ed.DECIDED_BULLET.format(question="Q?", answer="A", by="schedule", owner="technical", why="a reason")
-print(json.dumps({"NOTE_INVITE": ed.NOTE_INVITE, "DECIDED_PREAMBLE": ed.DECIDED_PREAMBLE, "DECIDED_HEADING": ed.DECIDED_HEADING,
+print(json.dumps({"DECIDED_PREAMBLE": ed.DECIDED_PREAMBLE, "DECIDED_HEADING": ed.DECIDED_HEADING,
                   "DECIDED_BULLET": ed.DECIDED_BULLET, "preambleSweep": gi.sweep(ed.DECIDED_PREAMBLE),
                   "askedAhead": any(asked.search(x) for x in (heading, ed.DECIDED_PREAMBLE, bullet))}))
 `
@@ -397,15 +418,16 @@ function withCitedRow(files, row) {
   return swap(withRow(files, row), ADR, m[0], `The table holds ${+m[1] + 1}${m[2]}rows: ${+m[3] + 1} cited`)
 }
 
-test('the gate, its cites, its readers, ADR 0054 § Sites and the Framing agree (q1-q7)', () => {
+test('the gate, its cites, its readers, ADR 0054 § Sites and the Framing agree, and no question ends by asking for his Note (q1-q8)', () => {
   const r = check(FILES, CONSTS)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
 
-test('control q1: asking.md over 90 lines, without its "spends less for lower quality" reason, or with the rollout clone back in the *yours* row, fails q1 alone', () => {
+test('control q1: asking.md over 90 lines, without its "spends less for lower quality" reason, with the rollout clone back in the *yours* row, or without "never asked for", fails q1 alone', () => {
   only(swap(FILES, ASKING, '## 1. Label the Owner', `${'filler\n'.repeat(40)}\n## 1. Label the Owner`), CONSTS, ['q1'], 'long')
   only(swap(FILES, ASKING, 'spends less for lower quality', 'spends less'), CONSTS, ['q1'], 'reason')
   only(swap(FILES, ASKING, "ADR 0077's dated vault tasks)", "ADR 0077's dated vault tasks, ADR 0042's rollout clone)"), CONSTS, ['q1'], 'clone yours')
+  only(swap(FILES, ASKING, 'but it is never asked for:', 'and it is asked for:'), CONSTS, ['q1'], 'his Note')
 })
 
 test('control q2: an uncited ask fails q2; the exemption is exact and case-blind; a fourth exempt unit fails', () => {
@@ -470,10 +492,24 @@ test('control q6: an uncovered "list them and ask which", a cited unit with no r
   assert.equal(PLAIN_ASK.test('ask Lachy whether one still stands'), true, 'an ask')
 })
 
-test('control q7: asking.md without the Note, orient-all § 5 without `stakes`, the table without its Sign-off or Pick list row, or a pick list that recommends, fails q7 alone', () => {
-  only(swap(FILES, ASKING, 'end with "What would make this wrong for you?"', 'end with a question'), CONSTS, ['q1', 'q7'], 'invite')
+test('control q7: orient-all § 5 without `stakes`, the table without its Sign-off or Pick list row, or a pick list that recommends, fails q7 alone', () => {
   only(swap(FILES, ORIENT_ALL, '`stakes`, the recommendation first', 'the recommendation first'), CONSTS, ['q7'], 'stakes')
   only(swap(FILES, ASKING, '| Sign-off |', '| Signing |'), CONSTS, ['q7'], 'sign-off row')
   only(swap(FILES, ASKING, '| none: where his attention goes is his (ADR 0061) |', '| the top project, recommended |'), CONSTS, ['q7'], 'pick list pick')
   only(swap(FILES, ASKING, '| Pick list |', '| Picks |'), CONSTS, ['q7'], 'pick list row')
+})
+
+test('control q8: the closing line back in any form (plain, wrapped, his own quote, a script constant, a Note row, an invite) fails q8 alone', () => {
+  const LINE = 'What would make this wrong for you?'
+  const add = (file, text) => { assert.ok(FILES[file], file); return { ...FILES, [file]: `${FILES[file]}\n${text}\n` } }
+  for (const [files, what] of [
+    [swap(FILES, ASKING, '**The pick**: your recommendation, measured against his priorities (§ 4).',
+      `**The pick**: your recommendation, measured against his priorities (§ 4). End with "${LINE}"`), 'asking.md § 3'],
+    [swap(FILES, ORIENT_ALL, 'the recommendation first with its why.', 'the recommendation first with its why, and last `What would make this\nwrong for you?`.'), 'wrapped'],
+    [add(CONTEXT, 'What would make that wrong for you?'), 'his own quote'],
+    [add(DISPATCH, `NOTE_INVITE = "${LINE}"`), 'estate-dispatch.py'],
+    [add(UNFINISHED, '# What would make\n# this wrong for you?'), 'unfinished-rollout.py, a wrapped comment'],
+    [add(ORIENT_ALL, '`{label: "Note", text: ""}`'), 'a Note row'],
+    [add(SCHEDULE, 'no recommendation, and a Note invited.'), 'an invite'],
+  ]) only(files, CONSTS, ['q8'], what)
 })

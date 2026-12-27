@@ -304,16 +304,16 @@ project's aside.
 
 Each `rounds.grill[]` task's `decisions[]` join § 4's run after its last `rounds.asks[]` question, in order, less the
 held ones (below), each in the Framing (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3): the question, its
-`goal`, then each option with its `stakes`, the recommendation first with its why, and last `What would make this
-wrong for you?`. They are only his decisions: the grade ruled the rest. A decision that carries `probeResult` (its
-build's probe has landed, p68-1) puts `The probe ([[<decision.probe>]]) found: <decision.probeResult>.` straight after
-its question, as a One call's text carries it: on the card as a row after the Owner row, `{label: "Probe", text: <those
-words>}`, and in conversation after the question.
+`goal`, then each option with its `stakes`, the recommendation first with its why. They are only his decisions: the
+grade ruled the rest. A decision that carries `probeResult` (its build's probe has landed, p68-1) puts `The probe
+([[<decision.probe>]]) found: <decision.probeResult>.` straight after its question, as a One call's text carries it:
+on the card as a row after the Owner row, `{label: "Probe", text: <those words>}`, and in conversation after the
+question.
 
 - **On the Chorus Stage**, each is a card on its run's Board: its `item` `[[<slug>]] <decision.question>`; its `rows`
-  the Owner, `{label: "Owner", role: "kind", text: "Yours: your call, the grade ruled the rest"}`, then
+  the Owner, `{label: "Owner", role: "kind", text: "Yours: your call, the grade ruled the rest"}`, and
   `{label: "Goal", text: <decision.goal>}` when the decision has a goal (one with no `owner` may have none, and then
-  has no Goal row), and `{label: "Note", text: "What would make this wrong for you?"}`; its `options`
+  has no Goal row); its `options`
   `decision.options` in order, the first's label ending ` (Recommended)`, each described as estate-dispatch.py's
   `framing()` describes a One call's: with a valid `decision.stakes` (one non-empty line per option), each by its own
   line, the first's ending ` Recommended: <decision.why>`; without one (missing, or not one line per option), the

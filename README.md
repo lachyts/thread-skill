@@ -701,7 +701,7 @@ it runs:
   fixture vault, with injected rollout summaries — `slices` (one file per home, never overwriting), `rounds` (the
   sign-offs asked only under no pause or the sign-off pause, their gates raw and as `approve-gates` signs them, the
   cut to the budget, held decisions skipped, AskUserQuestion payloads with short labels and unique texts, each
-  question ending with `NOTE_INVITE` and each option of his decisions described by its `stakes`), `plan`
+  option of his decisions described by its `stakes`), `plan`
   (decided, unheld members only, each with every dependency it needs scheduled and every why read against the final
   schedule, blockers, shared roots and parked runs waiting, batches that keep names that may meet apart, each live
   rollout's holds and the signed reinstate), `sessions` (written notes, the status allow-list
@@ -722,7 +722,7 @@ it runs:
   you, the Framing), its cite in every prose unit that names AskUserQuestion, ADR 0054 § Sites holding one row per ask
   unit (each anchor in exactly one unit, every ask that stands citing the gate, each `Owner` label its row's, every
   follow-up row owned by a task in § Follow-ups, the counts), the grill skills' pinned `args`, the readers of
-  `## Decided for you` and the Framing of the script-built rounds.
+  `## Decided for you`, the Framing of the script-built rounds, and no closing line that asks for his Note.
 - **Declared check** — `tests/declared-check.test.mjs`: `declared-check.py` against a fixture vault and repos
   with a fixture check — undeclared, whole untruncated output and its digest, the advance on a matching digest
   and the hold on a changed one or a failed re-run, the group-killing time limit (and on a signal, even one that

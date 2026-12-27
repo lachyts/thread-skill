@@ -327,9 +327,8 @@ project and its note (§ 1's `note`) has no `## Priorities` heading, put the car
 before anything else is asked or written, in one `AskUserQuestion` call of four questions, each in the Framing of
 `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 3 (Owner *yours*: how robust, who it is for and what matters most
 are his intent, and where he steers is his by Chorus ADR 0110 d3). Each question's options come from the audit (the
-project note, its thread, its ADRs and § 3's report), the recommended one first with its why, and each question ends
-with "What would make this wrong for you?". It is no question about the reshuffle, which still follows without one
-(§ 4):
+project note, its thread, its ADRs and § 3's report), the recommended one first with its why. It is no
+question about the reshuffle, which still follows without one (§ 4):
 
 1. **How robust** — production-ready or lightweight: what a failure would cost, and so how much testing, review and
    hardening the work gets.

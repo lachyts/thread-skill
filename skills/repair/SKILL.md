@@ -507,7 +507,7 @@ which Chorus's Upkeep reads at its door (Chorus ADR 0052): header `Sign-off`, no
 `[yours] Sign off [[<task-slug>]]?`, then each pending gate verbatim on its own `- ` line (every non-blank line
 under `## Gated inputs (awaiting sign-off)`, its list marker cut: what `approve-gates` signs), and nothing else;
 its first option `Sign off`, and no other option so labelled, then `Defer it` and `Leave it`, the Framing's gains
-and costs in each option's description and its Note in the last one's, never in the words. An Ask that holds a
+and costs in each option's description, never in the words. An Ask that holds a
 sign-off question holds only sign-off questions, at most four (the tool's own cap): with more gate-pending tasks
 they go across several such Asks, and a § 3 block question, a dependants question or a `## Needs you` question
 (the needs-you flow, asked and recorded first) goes in an Ask of its own, never beside one, since Upkeep's door

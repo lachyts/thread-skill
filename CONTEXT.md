@@ -104,9 +104,10 @@ through time, from attention to merged PRs. Terms only — no implementation.
   _Avoid_: assumption, default.
 - **The Framing** — the shape of every question Lachy owns
   (`skills/_shared/asking.md` § 3): plain words, the goal it ties to, what
-  each option gains and costs, the pick against his priorities, and a Note
-  invited ("What would make this wrong for you?"). Script-built rounds take
-  it from the grade's `goal` and `stakes` (ADR 0054 d8). _Avoid_: template.
+  each option gains and costs, and the pick against his priorities. His Note
+  is welcome and read, never asked for (ADR 0054's 2026-12-28 amendment).
+  Script-built rounds take it from the grade's `goal` and `stakes` (ADR 0054
+  d8). _Avoid_: template.
 - **Priorities card** — a project note's `## Priorities` section: how robust
   the work must be (production-ready or lightweight), who it is for, what
   matters most, and the technical details Lachy steers himself. Orient asks it

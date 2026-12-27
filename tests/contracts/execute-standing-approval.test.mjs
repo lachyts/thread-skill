@@ -64,9 +64,8 @@
 // S3.5's and orient § 6's and § 7's clauses, § Scope's and the git Don't's, § 3.6's rule that a stamp equal to its
 // `- Month line:` bullet is that answer's record and never a limit he named, step 7's and S6's exclusions, step 7's
 // bullet and Join, step 8's `signed ahead at the month line` (never `you named it`) and `not counted at the month line`
-// (and S7's), § 4.5's hard block and combined note, execute § 3.7's sentence, asking.md's clause, ADR 0034's amendment,
-// and the script's Note, equal to estate-dispatch.py's, a copy no running test compares (month-ahead). Its behaviour
-// is pinned by reconcile-rollout-standing.test.sh S16 and tests/gated-inputs.test.mjs.
+// (and S7's), § 4.5's hard block and combined note, execute § 3.7's sentence, asking.md's clause and ADR 0034's
+// amendment (month-ahead). Its behaviour is pinned by reconcile-rollout-standing.test.sh S16 and tests/gated-inputs.test.mjs.
 // p72-3 (ADR 0063's 2026-12-20 amendment, "Yes, never ask for read-only reads"): a credential gate that is a read-only
 // read with one declared read key signs at the standing approval with no limit, each signing a Cleared for you line
 // (one sentence, pinned in execute § 3.7's *Read keys* paragraph, § 3's `read_keys` row, schedule § 2.8's bullet and the
@@ -107,8 +106,6 @@ const real = {
   settings: read('skills/_shared/scripts/rollout-settings.py'),
   orient: read('skills/orient/SKILL.md'),
   adr0034: read('docs/adr/0034-a-gate-never-holds-an-unattended-rollout.md'),
-  unfinished: read('skills/_shared/scripts/unfinished-rollout.py'),
-  dispatch: read('skills/_shared/scripts/estate-dispatch.py'),
 }
 
 const S0 = /^### 0\. /
@@ -595,8 +592,6 @@ function checkStanding(f) {
   const o7 = collapse(section(f.orient, /^### 7\. /) ?? '')
   const ORIENT_MA = 'never a confirm), and last its month-line question when the run looks set to cross the spend line (schedule § 1.5, p60-3)'
   const a34 = collapse(section(f.adr0034, /^## Amendment \(2026-12-03, p60-3/) ?? '')
-  const literal = (text, re) => (text.match(re) ?? [null, null])[1]
-  const invite = (text) => literal(text, /^NOTE_INVITE = "([^"]*)"/m)
   if (!MA.includes('unfinished-rollout.py spend-ahead --rank "$S/rank.json" --tasks <queue[] less the kept> [--repo <§ 0\'s resolved path> | --rollout <rollout>]') ||
     !MA.includes('no recommendation') || !MA.includes('_shared/asking.md') || !MA.includes('Owner *yours*') ||
     !MA.includes('- `Go past the line for these tasks`: keep its `record[]` as built') || !MA.includes('- `Keep the line`: nothing is recorded.') ||
@@ -625,8 +620,7 @@ function checkStanding(f) {
     !collapse(f.asking).includes('a month a run looks set to take past the line is *yours*, put once at schedule § 1.5 (p60-3)') ||
     !a34 || !a34.includes('Chorus ADR 0108 d4') ||
     !a34.includes('What the yes signs: each counted task its own US$600 a gate and its own US$600 month line, for a spend the standing approval can price, so n tasks is up to n × US$600') ||
-    !a34.includes('A spend the grade did not name is not counted and signs on the shared line') || !a34.includes('a follow-up is owed') ||
-    !invite(f.unfinished) || invite(f.unfinished) !== invite(f.dispatch)) {
+    !a34.includes('A spend the grade did not name is not counted and signs on the shared line') || !a34.includes('a follow-up is owed')) {
     fails.push('month-ahead')
   }
   return fails
@@ -1034,7 +1028,6 @@ test('control: each month-ahead pin, removed or reworded in one place, fails mon
   only('adr0034', '- What the yes signs: each counted task its own US$600 a gate', '- What the yes signs: each counted task US$600', M, 'ADR 0034: no Decided for him line')
   only('adr0034', '- (iv) A spend the grade did not name is not counted and signs on the shared line', '- (iv) Every spend is counted', M, 'ADR 0034: no count residual')
   only('adr0034', 'line mid-run: a follow-up is owed, and is not built here.', 'line mid-run.', M, 'ADR 0034: no follow-up')
-  only('unfinished', 'NOTE_INVITE = "What would make this wrong for you?"', 'NOTE_INVITE = "Any thoughts?"', M, "the script's Note is not estate-dispatch.py's")
 })
 
 test('control: each read-key pin, removed in one place, fails read-key alone', () => {
