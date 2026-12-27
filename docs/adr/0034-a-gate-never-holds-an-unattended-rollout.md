@@ -874,16 +874,20 @@ writes that gate's own bullet, verbatim. A run he is not at writes the task's `#
 - a `credential:` part of a line that opens with a bold gate label (`**Gated inputs:** …`,
   `**Gates to approve** (…): … · …`).
 
+A plain negative (`none`, `not needed`, `n/a`, `no`, a dash alone) declares nothing.
+
 **What signs one** is a ladder that fails closed, each `credential:` line of `## Approved gates` signing at most one
-gate:
+gate. A line there is read as a declaration is, so an older bold or plural bullet counts; R5.2 and § 1.5 write only
+`- credential: …`, the one form the claim compares:
 
 1. equal text, whoever signed it, which is the claim's own compare, and the only rung for a gate under
    `## Gated inputs (awaiting sign-off)`;
 2. `<gate>; <his Note>` with his signature;
 3. a paraphrase with his signature, only when one gate and one such bullet are left, they open with the same four
    words, and their scopes are equal sets: the keys, services, Logins, key prefixes, projects, addresses, mode words
-   and credential nouns each names. One function reads both sides, so a bullet that names more than the gate signs no
-   more than a bullet that names less.
+   and credential nouns each names, and what each does with them, its read and write verbs and its `to …` clauses. One
+   function reads both sides, so a bullet that names more than the gate signs no more than a bullet that names less,
+   and a sign-off to read never signs a delete.
 
 **What records one.** The class's own reader must pass the line, by the route `approve-gates --standing` takes,
 against the live declarations: `[defaults]` on every run, and the repo's table on a parallel one (`preflight --repo`).
@@ -901,7 +905,8 @@ Accepted residuals:
 
 - (i) A second credential named only inside a parenthesis, in no recognised word, reads as signed by a paraphrase: the
   incident's own gate describes its one account that way ("an email and password, or a stored session"), so no word
-  rule can tell the two apart.
+  rule can tell the two apart. So does another act that neither a listed verb nor a `to …` clause names. A paraphrase
+  that words the same `to …` clause another way is asked once more, the side to fail on.
 - (ii) His yes on a loosely worded test credential is an ordinary sign-off, so the standing approval's check that its
   keys are in the class's file never runs, which is how p8-1 failed (ADR 0063). No repo declares `test_credentials`
   today, and a line R5.2 worded is recorded, not asked. Rewording the line and running `preflight` again was not

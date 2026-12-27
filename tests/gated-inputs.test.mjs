@@ -91,11 +91,12 @@
 //   approving_units and held_unit, each form once.
 //
 // - p79-1 (a credential a note declares is asked before the run, ADR 0034's 2026-12-27 amendment): declared_credentials'
-//   allowlist, each form read and each never read; open_credentials' ladder, one row per way a bullet could sign a gate
-//   it does not name (a Note, an agent's signature, a paraphrase whose scope is wider or narrower, two gates, two
-//   bullets); a pending gate open exactly when unsigned_hold holds it; the two copies of reconcile-rollout.py's; what a
-//   class records, every class Planner template declared included, and when the settings are read; and declared_classes'
-//   four classes with a repo and without.
+//   allowlist, each form read and each never read, a plain negative among them; open_credentials' ladder, one row per way
+//   a bullet could sign a gate it does not name (a Note, an agent's signature, a paraphrase whose scope is wider or
+//   narrower or whose act is another, two gates, two bullets), and per form a bullet is read in; a pending gate open
+//   exactly when unsigned_hold holds it; the two copies of reconcile-rollout.py's; what a class records, every class
+//   Planner template declared included, and when the settings are read; and declared_classes' four classes with a repo
+//   and without.
 //
 // Hermetic: python3 -I -B (no bytecode next to the module), THREAD_EVENTS_DIR in temp (reconcile-rollout.py is only
 // imported, never run), and every sweep CLI spawn under a temp HOME. It writes only under mktemp dirs; test 7 of p39-3
@@ -1858,6 +1859,8 @@ test('p56-3 the unsigned hold: the gate line round trip, no gate word of its own
   const ap = (gate, date, tail = ', asked ahead at orient') => `- ${gate} (approved ${date}${tail})`
   const row = (from, pending = false, gate = G, kind = 'irreversible') => ({ kind, gate, from, pending })
   const OTHER = 'irreversible: delete the old branch'
+  const PIPED = 'credential: the deploy token, piped by `op read x | gh auth login`, never `a \\| b` |'
+  const [piped] = py([call('gate_line', 'g1', [PIPED, K])])
   const cases = [
     ['a pending gate holds', { pending: `- ${G}` }, [row('set-aside', true)]],
     ['… signed by its exact text', { pending: `- ${G}`, approved: ap(G, '2026-11-01') }, []],
@@ -1882,6 +1885,8 @@ test('p56-3 the unsigned hold: the gate line round trip, no gate word of its own
     ['… two entries of one gate, a bullet between them: the later one holds',
       { left: `${E('2026-11-18')}\n${E('2026-11-20')}`, approved: ap(OTHER, '2026-11-19') }, [row('left-out')]],
     ['a dependant entry holds nothing', { left: `- 2026-11-20 ${DEP}` }, []],
+    ['two gates, one holding the separator: each reads back whole, so its own bullet signs it', { left: `- 2026-11-20 ${piped}`,
+      approved: ap(PIPED, '2026-11-01') }, [row('left-out', false, K, 'credential')]],
     ['two gates, one signed: the other holds', { left: E('2026-11-20', [G, K]), approved: ap(G, '2026-11-21') },
       [row('left-out', false, K, 'credential')]],
     // Round 3 item 1: one row per gate, `pending` marking the bullet still awaiting sign-off.
@@ -2597,9 +2602,11 @@ test('p79-1 declared_credentials: each form it reads, in the note\'s own words, 
     ['a label over a list', `**Gated inputs (ADR 0008):**\n- ${CROWD}`, [Q(CROWD)]],
     ['a sign-off outside its section is cut, never read', `- ${CROWD} (approved 2026-12-18)`, [Q(CROWD)]],
     ['pending, and a repeat', `- ${CROWD}\n- ${CROWD.toUpperCase().replace('CREDENTIAL', 'Credential')}\n\n${AWAITING}\n\n- ${CROWD}\n- ${HOOK}\n`, [P(CROWD), P(HOOK)]],
-    ['a gate that only starts with none', '- credential: none of the live keys, only the A account', [Q('credential: none of the live keys, only the A account')]],
+    ...['none of the live keys, only the A account', 'no-reply mailbox password', 'No. 2 mailbox password', 'not needed until the live run: the A account']
+      .map((words) => [`a gate that only starts with a negative: ${words}`, `- credential: ${words}`, [Q(`credential: ${words}`)]]),
     ['no gate', '- credentials: None\n- **credential:** None.\n- credential: none — it reads a file\n- credential: none needed\n- credential:\n' +
-      '**Gated inputs: `None`**\n**Gated inputs:** None', []],
+      '**Gated inputs: `None`**\n**Gated inputs:** None\n' +
+      ['not needed', 'Not required.', 'not applicable', 'n/a', 'N/A (it reads a file)', 'no', 'No.', 'no - it reads a file', '`None`', '-', '—'].map((no) => `- credential: ${no}\n`).join(''), []],
     ['the record sections', `## Approved gates\n\n- ${CROWD}\n\n## Left out at schedule\n\n- ${HOOK}`, []],
     ['fenced, quoted, backticked, nested', `\`\`\`\n- ${CROWD}\n\`\`\`\n> - ${CROWD}\n- \`${CROWD}\`\n- a step\n  - ${CROWD}`, []],
     ['prose', `**Gates:** it needs his ChatGPT login (a credential, asked ahead)\n\n${CROWD}\n\nA credential: maybe.\n**Gatekeeper:** ${CROWD}`, []],
@@ -2615,6 +2622,8 @@ test('p79-1 open_credentials: a bullet signs the one gate it names, and a paraph
   const wider = (more) => [`the bullet adds${more}`, [CROWD], [HIS(CROWD + more)], [CROWD]]
   const narrower = (more) => [`the gate adds${more}`, [CROWD + more], [HIS(CROWD)], [CROWD + more]]
   const differ = (label, a, b) => [label, [CROWD + a], [HIS(CROWD + b)], [CROWD + a]]
+  // Two acts with one credential, each way round: his sign-off for either never signs the other.
+  const acts = (gate, a, b) => [[a, b], [b, a]].map(([x, y]) => [`declared "${x}", signed "${y}"`, [`${gate}, ${x}`], [HIS(`${gate}, ${y}`)], [`${gate}, ${x}`]])
   const rows = [ // [label, the gates declared, the bullets, the gates left open]
     ['no bullet', [CROWD], [], [CROWD]],
     ['equal words, any signer, case and space aside', [CROWD], [LEAD(CROWD.replace('crowd service', 'Crowd  service'))], []],
@@ -2634,6 +2643,16 @@ test('p79-1 open_credentials: a bullet signs the one gate it names, and a paraph
     differ('another project', ' (project geyyptxqiovujgbiecsp)', ' (project abcdefghijklmnopqrst)'),
     differ('another address', ' as a@x.com', ' as b@x.com'),
     differ('two Logins, not one', ' and the two Logins', ' and the Login'),
+    ...acts('credential: the production Supabase service role', 'to delete the stale rows', 'read-only'),
+    ...acts('credential: the crowd service account', 'to post the paid job', 'to list the jobs only'),
+    ...acts(CROWD, 'deleting the stale rows', 'reading them'),
+    ...acts(CROWD, 'to delete the stale rows', 'to delete the customers table'),
+    ...acts(CROWD, 'to charge the card', 'once'),
+    ['one act in other words', [`${CROWD}, read-only, to list the jobs`], [HIS('credential: a crowd service account for his probe: reads only, to list jobs')], []],
+    ...['- **credential:** x', '- **credential: x**', '- credentials: x', '1. Credential: x'].map((form) =>
+      [`a bullet in the form ${form}`, [CROWD], [HIS(form.replace('x', CROWD.slice(12))).slice(2)], []]),
+    ['a bold bullet with his Note, and one an agent signed', [CROWD, HOOK],
+      [HIS(`**credential:** ${CROWD.slice(12)}; go`), LEAD(`**credential:** ${HOOK.slice(12)}; go`)], [HOOK]],
     ['two gates, one paraphrase', [CROWD, HOOK], [HIS('credential: a crowd service account for his probe')], [CROWD, HOOK]],
     ['one gate, two paraphrases', [CROWD], [HIS(`${CROWD} run`), HIS(`${CROWD} leg`)], [CROWD]],
     ['a paraphrase the lead signed', [CROWD], [LEAD(`${CROWD} run`)], [CROWD]],
@@ -2653,11 +2672,12 @@ test('p79-1 open_credentials: a bullet signs the one gate it names, and a paraph
 
 test('p79-1 a pending gate is open exactly when unsigned_hold holds it, never signed by other words and never recorded', () => {
   const LOGIN = 'credential: the dummy Claude Login, to run the probe'
-  const rows = [[], [HIS(CROWD)], [LEAD(CROWD)], [HIS(`${CROWD}; go`)], [HIS(`${CROWD} run`)], [HIS(HOOK)]].map((b) => [CROWD, b]).concat([[LOGIN, []]])
+  const rows = [[], [HIS(CROWD)], [LEAD(CROWD)], [HIS(`${CROWD}; go`)], [HIS(`${CROWD} run`)], [HIS(HOOK)],
+    [HIS(`**credential:** ${CROWD.slice(12)}`)]].map((b) => [CROWD, b]).concat([[LOGIN, []]])
   const held = py(rows.map(([gate, b]) => ({ op: 'hold', pending: `- ${gate}`, approved: b.join('\n') })))
   const got = opens(rows.map(([gate, b]) => ({ text: `${noteOf([gate], b)}\n${AWAITING}\n\n- ${gate}\n`, classes: { ...NONE, logins: LOGINS } })))
   rows.forEach(([gate, b], i) => assert.deepEqual(got[i].open, held[i].map((r) => ({ gate: r.gate, pending: true })), `${gate} ${b}`))
-  assert.deepEqual(held.map((h) => h.length), [1, 0, 0, 1, 1, 1, 1], 'control: both readings hold and free')
+  assert.deepEqual(held.map((h) => h.length), [1, 0, 0, 1, 1, 1, 1, 1], 'control: both readings hold and free')
 })
 
 test("p79-1 the copies of reconcile-rollout.py's _norm_gate and HIS_SIGNATURE_RE are its own", () => {

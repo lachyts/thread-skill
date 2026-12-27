@@ -497,12 +497,13 @@ signal (a repo, named MCP servers, live branch state), `add-task.md` § Launch c
      irreversible sign-off's `## Approved gates` bullet,
      `- <kind>: <his words> (approved <date>, asked ahead at orient)`.
    - **A credential the note declares** (p79-1: a gate line in a form schedule § 1.5's `preflight` reads) is
-     recorded by that line. Signed, its bullet is that gate verbatim, one bullet per gate,
-     `- <the gate>[; <his Note>] (approved <date>, asked ahead at orient)`, since `preflight` and execute's
-     claim compare the text. Recorded, the line is reworded in the same save to its class's template form, the
-     `credential:` example in schedule step 7's Planner line for that class, keeping its use, so `preflight`
-     reads it as recorded. A line naming two credentials is split, one line each, and the one no class holds
-     keeps its words and its question.
+     recorded by that line. Signed, its bullet is
+     `- credential: <the gate's words>[; <his Note>] (approved <date>, asked ahead at orient)`, one bullet per
+     gate, on one line: the note's own words verbatim, and the kind singular and not bold however the note
+     writes it, since `preflight` and execute's claim compare the text, the claim in that form alone. Recorded,
+     the line is reworded in the same save to its class's template form, the `credential:` example in schedule
+     step 7's Planner line for that class, keeping its use, so `preflight` reads it as recorded. A line naming
+     two credentials is split, one line each, and the one no class holds keeps its words and its question.
 3. **Renames rewrite backlinks, in one pass.** First check every target basename is free, in one
    listing. Then write all the old slugs to a file and find the files that mention any of them
    with one `/usr/bin/grep -rlF -f <old-slugs-file>` (the Bash tool's `rg`/`grep` are shell

@@ -434,7 +434,8 @@ four declared classes the same way (part 15), a `repo` adding resolve()'s one `g
      GATE_KIND, on a pending line with its marker stripped. approve-gates --standing re-plans a gate-pending note whose
      every pending line names none (ADR 0013's 2026-12-03 amendment).
    - The `## Left out at schedule` line forms, built and read here only, `<gate>` the gate as written (`<kind>: <act>`,
-     execute § 3.7's grammar). The direct line (gate_line): `<slug>: unsigned gate: <gate>[ | <gate>]…;
+     execute § 3.7's grammar, but for a pipe standing alone in its words, written with one backslash more, `\\|`, so it
+     is never read as the separator). The direct line (gate_line): `<slug>: unsigned gate: <gate>[ | <gate>]…;
      /thread:schedule --tasks <slug> asks you to approve it, and chains it once approved`, which serial-chains.py may
      follow with a sign-in's `; also needs …` clause. A dependant's remedy (gate_remedy): `approve [[<row>]]'s unsigned
      gate (/thread:schedule --tasks <row> asks)`, which holds no kind word, so it puts no sweep hit into a note that has
@@ -442,9 +443,10 @@ four declared classes the same way (part 15), a `repo` adding resolve()'s one `g
      dependant line give no sweep hit, no schedule § 3.5 phrase and no plain-ask phrase (pinned in
      tests/gated-inputs.test.mjs): a direct line's only hits are its gate's own words.
    - `read_gate_line(entry)` -> {date, gates, clause} for a direct line (a list marker and a leading `YYYY-MM-DD`
-     allowed, date None without one; clause the text after the frame's `; `, or None), else None.
-     `dependant_row(entry)`: the `<row>` a dependant's remedy names, else None. A gate holding ` | ` or the frame's
-     own words reads back cut short: equal-text signing then fails, and the date rule still signs it.
+     allowed, date None without one; clause the text after the frame's `; `, or None), else None. Each gate reads back
+     as gate_line was given it. `dependant_row(entry)`: the `<row>` a dependant's remedy names, else None. A gate holding
+     the frame's own words, or a ` | ` in a line written before p79-1, reads back cut short: equal-text signing then
+     fails, and the date rule still signs it.
    - `approved_date(line)`: the `YYYY-MM-DD` after `(approved ` in the line's closing annotation, else None.
    - `unsigned_hold(pending_text, approved_text, left_out_text, norm)` -> [{kind, gate, from, pending}], `norm` the
      gate normaliser (reconcile-rollout.py's _norm_gate: the claim's compare). The approved lines are every non-empty
@@ -795,28 +797,34 @@ four declared classes the same way (part 15), a `repo` adding resolve()'s one `g
            an optional parenthetical, then a colon, inside the bold or after it: the rest is split at ` · `, and each
            part opening `credential:` is a gate, a part that opens with a code span (`` `credential: x`. More ``) read
            inside it.
-     `gate` is canonical: `credential: ` and the note's own words, a closing `(approved …)` cut. No words, or `None`
-     (`none needed` and `none required` too) before punctuation or the end, is no gate; `none of the keys` is one.
+     `gate` is canonical (_credential_gate): `credential: ` and the note's own words, a closing `(approved …)` cut. No
+     words, or a plain negative before punctuation or the end (`none`, `no`, `n/a`, `none` or `not` with `needed` or
+     `required`, `not applicable`, a dash alone), is no gate; `none of the keys` and `no-reply mailbox password` are.
      Repeats (_norm_gate) are one. `## Approved gates` and `## Left out at schedule` are never read, and a gate with a
      copy under `## Gated inputs (awaiting sign-off)` is `pending`: the claim met it mid-run. Never read, so still
      first met mid-run: prose under a gate label, a bare `credential:` paragraph, and nested, quoted, fenced or
      backticked lines.
    - `open_credentials(text, classes)` -> {open: [{gate, pending}], signed: [gate], recorded: [{gate, class}], why},
-     each declared gate in exactly one list. The `credential:` lines of `## Approved gates` (the first outside a fence)
-     are the bullets, and each signs at most one gate:
-       (1) Equal text under _norm_gate, whoever signed it: the claim's own compare. A pending gate is signed by this
-           alone.
+     each declared gate in exactly one list. The lines of `## Approved gates` (the first outside a fence) that open with
+     the kind are the bullets, read through _credential_gate as a declaration is, so a bold or plural one counts, and
+     each signs at most one gate:
+       (1) Equal text under _norm_gate, whoever signed it. A pending gate is signed by this alone, on the line as it is
+           written: the claim's own compare, so a bold or plural bullet never signs one.
        (2) `<gate>; <Note>`: the bullet opens with the whole gate then `; `, the longest such gate winning, and closes
            with his signature (HIS_SIGNATURE_RE). A bullet that equals or extends a declared gate is spent on it,
            signed already or pending too, and never read as another's paraphrase.
        (3) Paraphrase, once the recorded gates are out: exactly one gate is left and it is not pending; exactly one
            unspent bullet closes with his signature; the two share their first four words, articles dropped (every word
            of the shorter when it has two or three; one word never does); and their scopes are equal sets (_scope).
-     `_scope(gate)` is what its words name, one function for both sides so the check is never one-way: env keys,
-     services, Logins (one with no name counts by its number), key prefixes, Supabase refs, `@` addresses, mode words
-     (test, staging, sandbox, live, prod) and, outside parentheses, credential nouns, each counted. Its accepted
-     residual: a second credential named only inside a parenthesis, in no recognised word, reads as signed (the first
-     incident's gate describes its one account that way).
+     `_scope(gate)` is what its words name and what they do with it, one function for both sides so the check is never
+     one-way. The things: env keys, services, Logins (one with no name counts by its number), key prefixes, Supabase
+     refs, `@` addresses, mode words (test, staging, sandbox, live, prod) and, outside parentheses, credential nouns,
+     each counted. The acts: each verb of READ_ONLY_VERBS and READ_ONLY_DENY in a present-tense form (so `read-only` is
+     a read, and `reads it from <a place>`, the credential itself read, is none), and each `to …` clause whole, to its
+     punctuation, articles dropped. So a sign-off to read never signs a delete, nor one delete another. Its accepted
+     residuals: a second credential named only inside a parenthesis, in no recognised word, reads as signed (the first
+     incident's gate describes its one account that way), and so does another act named by neither a listed verb nor a
+     `to` clause, or another object of the same listed verb outside one (`deleting the rows`, `deleting the table`).
      A gate is recorded when it is not pending and its class reader passes it, by approve-gates --standing's own route
      (a Login phrase takes part 5; else parts 7, 13 and 4, which never pass one gate twice); its class is `test-login`,
      `metered-key`, `read-key` or `test-credential`. A `- Planner:` line records nothing: the standing approval signs
@@ -2346,6 +2354,10 @@ _APPROVED_DATE_RE = re.compile(r"\(approved (\d{4}-\d{2}-\d{2})(?![0-9])[^)]*\)\
 _GATE_LINE_RE = re.compile(r"(?P<slug>[^\s:]+): " + re.escape(GATE_TOKEN) + r": (?P<gates>.*?)"
                            + re.escape(GATE_FRAME).replace(re.escape("{slug}"), r"(?P=slug)") + r"(?:; (?P<clause>.*))?\Z",
                            re.S)
+# A pipe standing alone in a gate's own words is written with one backslash more (`|` as `\|`), so a ` | ` in the line
+# is always the separator.
+_PIPE_RE = re.compile(r"(?<!\S)(\\*\|)(?!\S)")
+_PIPE_WRITTEN_RE = re.compile(r"(?<!\S)\\(\\*\|)(?!\S)")
 _DEPENDANT_RE = re.compile(r"\bleft out: approve \[\[(?P<row>[^\]]+)\]\]'s " + re.escape(GATE_TOKEN) + r" \(")
 
 
@@ -2368,6 +2380,7 @@ def names_kind(gate):
 
 def gate_line(slug, gates):
     """The direct `## Left out at schedule` line of a row its unsigned gates hold (module docstring, 6)."""
+    gates = [_PIPE_RE.sub(r"\\\1", g) for g in gates]
     return f"{slug}: {GATE_TOKEN}: {' | '.join(gates)}" + GATE_FRAME.format(slug=slug)
 
 
@@ -2389,8 +2402,8 @@ def read_gate_line(entry):
     m = _GATE_LINE_RE.match(line)
     if m is None:
         return None
-    return {"date": date, "gates": [g.strip() for g in m.group("gates").split(" | ") if g.strip()],
-            "clause": m.group("clause")}
+    gates = [_PIPE_WRITTEN_RE.sub(r"\1", g.strip()) for g in m.group("gates").split(" | ") if g.strip()]
+    return {"date": date, "gates": gates, "clause": m.group("clause")}
 
 
 def dependant_row(entry):
@@ -3364,7 +3377,9 @@ HIS_SIGNATURE_RE = re.compile(r"\(approved (\d{4}-\d{2}-\d{2})(?:, asked ahead a
 _BLOCK_ITEM_RE = re.compile(r"\s*(?:[-*+]|\d+[.)])\s+(?P<text>.*)\Z")
 _BLOCK_END_RE = re.compile(r"\s*(?:\Z|[>|]|#{1,6}\s)")
 _CREDENTIAL_ITEM_RE = re.compile(r"(?P<bold>\*\*)?\s*credentials?\s*(?P<closed>\*\*)?\s*:\s*(?P<words>.*)\Z", re.I)
-_NO_CREDENTIAL_RE = re.compile(r"none(?:\s+(?:needed|required))?\s*(?:\Z|[^\sA-Za-z0-9])", re.I)
+# A plain negative, up to the end or punctuation; `no-reply mailbox` and `No. 2 mailbox` name a thing.
+_NO_CREDENTIAL_RE = re.compile(r"[\"'`*_(]*(?:none(?:\s+(?:needed|required))?|not\s+(?:needed|required|applicable)|n/a|no)"
+                               r"\s*(?:\Z|(?!-\w|\.\s*\d)[^\sA-Za-z0-9])|[-–—]\Z", re.I)
 _GATE_LABEL_RE = re.compile(r"\*\*Gate(?:s|d\s+inputs?)?\b[^*]*?(?P<within>:)?\s*\*\*\s*(?:\([^()]*\))?\s*(?P<after>:)?"
                             r"(?P<parts>.*)\Z", re.I)
 _CODE_SPAN_RE = re.compile(r"`([^`]+)`")
@@ -3372,6 +3387,13 @@ _SCOPE_PREFIX_RE = re.compile(WS + r"(?:sk|pk|rk)_(?:test|live)_")   # a key's p
 _SCOPE_MODE_RE = re.compile(WS + r"(test|staging|sandbox|live|prod)(?:[- ]?mode|uction)?" + WE, re.I)
 _SCOPE_NOUN_RE = re.compile(WS + r"(?:accounts?|passwords?|passphrases?|keys?|tokens?|secrets?|cookies?|credentials?|"
                             r"certificates?|sessions?|PATs?|oauth|ssh|keychain|1password)" + WE, re.I)
+# What a gate does with its credential: each read or write verb (READ_ONLY_VERBS, READ_ONLY_DENY) in a present-tense form,
+# but for `reads it from`, which reads the credential itself; and each `to …` clause whole.
+_ACT_FORMS = {form: verb for verb in READ_ONLY_VERBS + READ_ONLY_DENY for form in _deny_forms(verb)}
+_SCOPE_VERB_RE = re.compile(WS + "(?:" + "|".join(sorted(_ACT_FORMS, key=len, reverse=True)) + ")" + WE
+                            + r"(?!\s+(?:it|them)\s+from\b)", re.I)
+_SCOPE_CLAUSE_RE = re.compile(WS + r"to\s+([^.,;:()—–]+)", re.I)
+_ARTICLES = ("a", "an", "the")
 # The words LOGIN_PHRASE_RE takes for a name in `the Claude Login`, `his Login` and `Claude Login`.
 _NAMELESS_LOGIN = {"the", "a", "an", "his", "my", "your", "our", "their", "this", "that", "one", "claude"}
 _NO_CLASSES = {"logins": [], "test": None, "metered": None, "read": None}
@@ -3440,14 +3462,17 @@ def declared_credentials(text):
 
 
 def _scope(gate):
-    """The set of things a credential gate's words name (module docstring, 15): a paraphrase signs a gate only when the
-    two sets are equal, so neither side may name one thing more."""
+    """The set of things a credential gate's words name, and of acts (module docstring, 15): a paraphrase signs a gate
+    only when the two sets are equal, so neither side may name one more, or another."""
     text = _after_colon(APPROVED_SUFFIX_RE.sub("", str(gate or "")))
     out = {("service", _service_key(s)) for s, regex in SERVICE_RES if regex.search(text)}
     for kind, regex in (("key", ENV_TOKEN_RE), ("prefix", PREFIX_TOKEN_RE), ("prefix", _SCOPE_PREFIX_RE),
                         ("ref", REF_TOKEN_RE), ("address", ADDRESS_RE)):
         out |= {(kind, m.group(0).rstrip(".")) for m in regex.finditer(text)}
     out |= {("mode", m.group(1).lower()) for m in _SCOPE_MODE_RE.finditer(text)}
+    out |= {("act", _ACT_FORMS[m.group(0).lower()]) for m in _SCOPE_VERB_RE.finditer(text)}
+    out |= {("to", " ".join(w for w in m.group(1).lower().split() if w not in _ARTICLES))
+            for m in _SCOPE_CLAUSE_RE.finditer(text)}
     named = {m.end("login"): m.group("name").lower() for m in LOGIN_PHRASE_RE.finditer(text)}
     counted = [m.group(0).lower() for m in _SCOPE_NOUN_RE.finditer(re.sub(r"\([^()]*\)", " ", text))]
     for m in LOGIN_WORD_RE.finditer(text):
@@ -3461,7 +3486,7 @@ def _scope(gate):
 def _paraphrases(bullet, gate):
     """Whether a bullet of his names a gate in other words (module docstring, 15, rung 3): one opening, one scope."""
     a, b = ([w for w in (raw.strip(".,;:()\"'—–-") for raw in _after_colon(_norm_gate(g)).split())
-             if w and w not in ("a", "an", "the")] for g in (bullet, gate))
+             if w and w not in _ARTICLES] for g in (bullet, gate))
     n = min(4, len(a), len(b))
     return n > 1 and a[:n] == b[:n] and _scope(bullet) == _scope(gate)
 
@@ -3481,13 +3506,19 @@ def open_credentials(text, classes):
     declared = {_norm_gate(d["gate"]): d for d in declared_credentials(text)}
     signed, recorded, unspent, why = set(), {}, [], None
     lines = _section_text("\n".join(_unfenced(str(text or "").split("\n"))), APPROVED_SECTION).split("\n")
-    for bullet in (line for line in lines if gate_kind(line) == "credential"):
-        said, his = _norm_gate(bullet), HIS_SIGNATURE_RE.search(bullet)
+    for line in lines:
+        item = _BLOCK_ITEM_RE.match(line)
+        bullet = _credential_gate((item.group("text") if item else line).strip())
+        if bullet is None:
+            continue
+        said, his = _norm_gate(bullet), HIS_SIGNATURE_RE.search(line)
         key = said if said in declared else max((k for k in declared if said.startswith(k + "; ")), key=len,
                                                 default=None)
         if key is None:
             unspent += [bullet] if his else []
-        elif key == said or (his and not declared[key]["pending"]):
+        elif declared[key]["pending"]:   # the claim's own compare, on the line as it is written
+            signed |= {key} if _norm_gate(line) == key else set()
+        elif key == said or his:
             signed.add(key)
     asks = [k for k, d in declared.items() if k not in signed and not d["pending"]
             and any(r["why"] in _UNDECLARED_WHYS for _c, r in _class_readings(d["gate"], _NO_CLASSES))]
