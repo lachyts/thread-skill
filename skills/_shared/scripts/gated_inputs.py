@@ -11,7 +11,8 @@
 The single home of the readings of free text (and the one env-file read) the gate path needs. Stdlib only; it writes
 nothing and makes no network call; the sweep CLI, and declared_logins() for estate-rank.py rank, also read
 `~/.config/thread/rollouts.toml`'s `[defaults] test_logins` through rollout-settings.py's resolve(repo=None), only when
-a reading needs it (part 1), with no git and no bytecode.
+a reading needs it (part 1), with no git and no bytecode; declared_classes() for estate-dispatch.py preflight reads its
+four declared classes the same way (part 15), a `repo` adding resolve()'s one `git remote get-url origin`.
 
 1. The sweep (schedule § 3.6; orient reshuffle R3 through it). `sweep(text)` finds every hit of the SPEND,
    CREDENTIAL and IRREVERSIBLE lists in a task note's body. A word matches case-insensitively where a word starts
@@ -783,6 +784,50 @@ a reading needs it (part 1), with no git and no bytecode.
    `--surface <slug>=ext:webflow` or a declaration claims those. The added token replaces the project-place and own-note
    claim of a member that derived nothing else, so pass that claim's tokens beside it (schedule § S2).
 
+15. The credential gates a note declares (p79-1, ADR 0034's 2026-12-27 amendment): schedule's Pre-flight
+   (estate-dispatch.py preflight) asks each open one before the run, so none is first met mid-run where nobody is
+   asked. Pure readings of the note's body, but for the settings read below.
+   - `declared_credentials(text)` -> [{gate, pending}], in text order: a closed allowlist, read outside fences and
+     blockquotes, a list item or paragraph with its soft-wrapped lines joined by a space (a blank line, list item,
+     heading, table row, quote, fence or gate label ends it), only when it starts at column 0 or 1:
+       (1) a list item opening `credential:` or `credentials:` in any case, the kind or the whole line bold or not;
+       (2) a list item or paragraph opening with a bold gate label (`**Gate…**`, `**Gates…**`, `**Gated input(s)…**`),
+           an optional parenthetical, then a colon, inside the bold or after it: the rest is split at ` · `, and each
+           part opening `credential:` is a gate, a part that opens with a code span (`` `credential: x`. More ``) read
+           inside it.
+     `gate` is canonical: `credential: ` and the note's own words, a closing `(approved …)` cut. No words, or `None`
+     (`none needed` and `none required` too) before punctuation or the end, is no gate; `none of the keys` is one.
+     Repeats (_norm_gate) are one. `## Approved gates` and `## Left out at schedule` are never read, and a gate with a
+     copy under `## Gated inputs (awaiting sign-off)` is `pending`: the claim met it mid-run. Never read, so still
+     first met mid-run: prose under a gate label, a bare `credential:` paragraph, and nested, quoted, fenced or
+     backticked lines.
+   - `open_credentials(text, classes)` -> {open: [{gate, pending}], signed: [gate], recorded: [{gate, class}], why},
+     each declared gate in exactly one list. The `credential:` lines of `## Approved gates` (the first outside a fence)
+     are the bullets, and each signs at most one gate:
+       (1) Equal text under _norm_gate, whoever signed it: the claim's own compare. A pending gate is signed by this
+           alone.
+       (2) `<gate>; <Note>`: the bullet opens with the whole gate then `; `, the longest such gate winning, and closes
+           with his signature (HIS_SIGNATURE_RE). A bullet that equals or extends a declared gate is spent on it,
+           signed already or pending too, and never read as another's paraphrase.
+       (3) Paraphrase, once the recorded gates are out: exactly one gate is left and it is not pending; exactly one
+           unspent bullet closes with his signature; the two share their first four words, articles dropped (every word
+           of the shorter when it has two or three; one word never does); and their scopes are equal sets (_scope).
+     `_scope(gate)` is what its words name, one function for both sides so the check is never one-way: env keys,
+     services, Logins (one with no name counts by its number), key prefixes, Supabase refs, `@` addresses, mode words
+     (test, staging, sandbox, live, prod) and, outside parentheses, credential nouns, each counted. Its accepted
+     residual: a second credential named only inside a parenthesis, in no recognised word, reads as signed (the first
+     incident's gate describes its one account that way).
+     A gate is recorded when it is not pending and its class reader passes it, by approve-gates --standing's own route
+     (a Login phrase takes part 5; else parts 7, 13 and 4, which never pass one gate twice); its class is `test-login`,
+     `metered-key`, `read-key` or `test-credential`. A `- Planner:` line records nothing: the standing approval signs
+     from the plan's declaration and the live class. `classes` is a callable giving declared_classes()'s pair, called at
+     most once, and only when a gate that is not pending is left after (1) and (2) and its reading stops for want of a
+     declaration alone. When it gives no classes nothing is recorded, and `why` is its why while such a gate stays open,
+     else None.
+   - `declared_classes(repo=None)` -> ({logins, test, metered, read}, None) or (None, why): rollouts.toml's declared
+     classes through rollout-settings.py's resolve(repo), in process, with no bytecode written; with no `repo` it reads
+     `[defaults]` alone and runs no git, as a serial Leg does. `declared_logins()` is its `logins`.
+
 Importable (reconcile-rollout.py loads it with importlib, beside rollout-settings.py): sweep, hits, body_of, SPEND,
 OLD_SPEND, CREDENTIAL, IRREVERSIBLE, OLD_CREDENTIAL, OLD_IRREVERSIBLE, IRREVERSIBLE_WORDS, CREDENTIAL_THINGS,
 IRREVERSIBLE_THINGS, SERVICES, UNIT_NOUNS, PERIOD_ADVERBS, RATE_UNITS, RATE_RE, CAP_ONLY_LEFTOVER_RES,
@@ -799,7 +844,8 @@ publish_verb, publish_changes, publish_words, unit_words, publish_sentences, ans
 APPROVING_OPENERS, BARE_YES, HOLD_WORDS, HOLD_VERBS, QUANTIFIERS, WEBFLOW_ID_RE, TASK_LINK_RE, REF_LABELS,
 PUBLISH_FRAME, PUBLISH_VAGUE, PUBLISH_OPEN_RE, PUBLISH_FACT_RE, ACT_RE, READ_ONLY_DENY, READ_ONLY_VERBS,
 READ_ONLY_DENY_RE, READ_ONLY_RE, READ_ONLY_MAC_RE, READ_ONLY_JOIN_RE, READ_KEY_DENY_RES, NO_READ_KEYS_WHY,
-READ_KEY_MARK, read_only_why, read_key_reading, read_key_names, read_key_proof, read_key_annotation.
+READ_KEY_MARK, read_only_why, read_key_reading, read_key_names, read_key_proof, read_key_annotation, HIS_SIGNATURE_RE,
+declared_credentials, open_credentials, declared_classes.
 """
 import base64
 import binascii
@@ -3307,6 +3353,159 @@ def held_unit(sentence, next_sentence, done):
     return False
 
 
+# ---- the credential gates a note declares (p79-1, ADR 0034's 2026-12-27 amendment) ----------------------------------
+
+APPROVED_SECTION = "## Approved gates"
+AWAITING_SECTION = "## Gated inputs (awaiting sign-off)"
+# His own signature on an `## Approved gates` line: reconcile-rollout.py's HIS_SIGNATURE_RE, copied (that module loads
+# this one; tests/gated-inputs.test.mjs holds the two equal).
+HIS_SIGNATURE_RE = re.compile(r"\(approved (\d{4}-\d{2}-\d{2})(?:, asked ahead at (?:orient|schedule)|"
+                              r", Lachy['’]s \"[^\"]*\"(?:, relayed by [^)]*)?)?\)\s*$")
+_BLOCK_ITEM_RE = re.compile(r"\s*(?:[-*+]|\d+[.)])\s+(?P<text>.*)\Z")
+_BLOCK_END_RE = re.compile(r"\s*(?:\Z|[>|]|#{1,6}\s)")
+_CREDENTIAL_ITEM_RE = re.compile(r"(?P<bold>\*\*)?\s*credentials?\s*(?P<closed>\*\*)?\s*:\s*(?P<words>.*)\Z", re.I)
+_NO_CREDENTIAL_RE = re.compile(r"none(?:\s+(?:needed|required))?\s*(?:\Z|[^\sA-Za-z0-9])", re.I)
+_GATE_LABEL_RE = re.compile(r"\*\*Gate(?:s|d\s+inputs?)?\b[^*]*?(?P<within>:)?\s*\*\*\s*(?:\([^()]*\))?\s*(?P<after>:)?"
+                            r"(?P<parts>.*)\Z", re.I)
+_CODE_SPAN_RE = re.compile(r"`([^`]+)`")
+_SCOPE_PREFIX_RE = re.compile(WS + r"(?:sk|pk|rk)_(?:test|live)_")   # a key's prefix with its value after it
+_SCOPE_MODE_RE = re.compile(WS + r"(test|staging|sandbox|live|prod)(?:[- ]?mode|uction)?" + WE, re.I)
+_SCOPE_NOUN_RE = re.compile(WS + r"(?:accounts?|passwords?|passphrases?|keys?|tokens?|secrets?|cookies?|credentials?|"
+                            r"certificates?|sessions?|PATs?|oauth|ssh|keychain|1password)" + WE, re.I)
+# The words LOGIN_PHRASE_RE takes for a name in `the Claude Login`, `his Login` and `Claude Login`.
+_NAMELESS_LOGIN = {"the", "a", "an", "his", "my", "your", "our", "their", "this", "that", "one", "claude"}
+_NO_CLASSES = {"logins": [], "test": None, "metered": None, "read": None}
+_UNDECLARED_WHYS = (NO_LOGINS_WHY, NO_METERED_WHY, NO_READ_KEYS_WHY, NO_CLASS_WHY)
+
+
+def _norm_gate(line):
+    """reconcile-rollout.py's _norm_gate, copied (that module loads this one; tests/gated-inputs.test.mjs holds the two
+    equal): the claim's compare of a declared gate with an `## Approved gates` line."""
+    s = re.sub(r"^[-*]\s+", "", str(line or "").strip())
+    return re.sub(r"\s+", " ", APPROVED_SUFFIX_RE.sub("", s)).strip().lower()
+
+
+def _top_blocks(body):
+    """[[section, item, text]]: each list item (item true, its marker cut) and paragraph that starts at column 0 or 1,
+    outside fences and blockquotes, its soft-wrapped lines joined by a space (a line opening with a gate label starts
+    its own); section is the `## ` heading it stands under, or None."""
+    out, section, fenced, block = [], None, False, None
+    for line in str(body or "").split("\n"):
+        if FENCE_RE.match(line):
+            fenced, block = not fenced, None
+            continue
+        if fenced:
+            continue
+        if line.startswith("## "):
+            section = line.strip()
+        item = _BLOCK_ITEM_RE.match(line)
+        if item is None and _BLOCK_END_RE.match(line):
+            block = None
+        elif item is None and block is not None and not _GATE_LABEL_RE.match(line.strip()):
+            block[2] += " " + line.strip()
+        else:
+            block = [section, item is not None, (item.group("text") if item else line).strip()]
+            if len(line) - len(line.lstrip()) <= 1:   # a deeper one is commentary: joined up, never listed
+                out.append(block)
+    return out
+
+
+def _credential_gate(text):
+    """`credential: <words>` for a text that opens with the kind, else None (module docstring, 15)."""
+    m = _CREDENTIAL_ITEM_RE.match(text)
+    if m is None:
+        return None
+    words = m.group("words")
+    if m.group("bold") and not m.group("closed"):   # `**credential:** x` or `**credential: x**`: its bold ends here
+        words = words.replace("**", "", 1)
+    words = APPROVED_SUFFIX_RE.sub("", words).strip()
+    return f"credential: {words}" if words and not _NO_CREDENTIAL_RE.match(words) else None
+
+
+def declared_credentials(text):
+    """[{gate, pending}]: the credential gates a note's body declares (module docstring, 15)."""
+    out = {}
+    for section, item, block in _top_blocks(text):
+        if section in (APPROVED_SECTION, LEFT_OUT_SECTION):
+            continue
+        parts, label = [block] if item else [], _GATE_LABEL_RE.match(block)
+        if label and (label.group("within") or label.group("after")):
+            parts = [part.strip() for part in label.group("parts").split(" · ")]
+            spans = [_CODE_SPAN_RE.match(part) for part in parts]
+            parts = [span.group(1).strip() if span else part for span, part in zip(spans, parts)]
+        for gate in filter(None, map(_credential_gate, parts)):
+            row = out.setdefault(_norm_gate(gate), {"gate": gate, "pending": False})
+            row["pending"] = row["pending"] or section == AWAITING_SECTION
+    return list(out.values())
+
+
+def _scope(gate):
+    """The set of things a credential gate's words name (module docstring, 15): a paraphrase signs a gate only when the
+    two sets are equal, so neither side may name one thing more."""
+    text = _after_colon(APPROVED_SUFFIX_RE.sub("", str(gate or "")))
+    out = {("service", _service_key(s)) for s, regex in SERVICE_RES if regex.search(text)}
+    for kind, regex in (("key", ENV_TOKEN_RE), ("prefix", PREFIX_TOKEN_RE), ("prefix", _SCOPE_PREFIX_RE),
+                        ("ref", REF_TOKEN_RE), ("address", ADDRESS_RE)):
+        out |= {(kind, m.group(0).rstrip(".")) for m in regex.finditer(text)}
+    out |= {("mode", m.group(1).lower()) for m in _SCOPE_MODE_RE.finditer(text)}
+    named = {m.end("login"): m.group("name").lower() for m in LOGIN_PHRASE_RE.finditer(text)}
+    counted = [m.group(0).lower() for m in _SCOPE_NOUN_RE.finditer(re.sub(r"\([^()]*\)", " ", text))]
+    for m in LOGIN_WORD_RE.finditer(text):
+        if named.get(m.end(), "claude") in _NAMELESS_LOGIN:
+            counted.append(m.group(0).lower().replace("'s", ""))
+        else:
+            out.add(("login", named[m.end()]))
+    return out | {("noun", w, n) for w in set(counted) for n in range(counted.count(w))}
+
+
+def _paraphrases(bullet, gate):
+    """Whether a bullet of his names a gate in other words (module docstring, 15, rung 3): one opening, one scope."""
+    a, b = ([w for w in (raw.strip(".,;:()\"'—–-") for raw in _after_colon(_norm_gate(g)).split())
+             if w and w not in ("a", "an", "the")] for g in (bullet, gate))
+    n = min(4, len(a), len(b))
+    return n > 1 and a[:n] == b[:n] and _scope(bullet) == _scope(gate)
+
+
+def _class_readings(gate, classes):
+    """[(class, reading)] of one gate, by approve-gates --standing's route (module docstring, 15)."""
+    if has_login_phrase(gate):
+        return [("test-login", login_reading(gate, classes["logins"]))]
+    return [("metered-key", metered_reading(gate, classes["metered"])),
+            ("read-key", read_key_reading(gate, classes["read"])),
+            ("test-credential", credential_reading(gate, classes["test"]))]
+
+
+def open_credentials(text, classes):
+    """{open, signed, recorded, why}: each credential gate a note's body declares, by what gives it (module docstring,
+    15). `classes` is a callable giving declared_classes()'s pair, called only when a gate needs one."""
+    declared = {_norm_gate(d["gate"]): d for d in declared_credentials(text)}
+    signed, recorded, unspent, why = set(), {}, [], None
+    lines = _section_text("\n".join(_unfenced(str(text or "").split("\n"))), APPROVED_SECTION).split("\n")
+    for bullet in (line for line in lines if gate_kind(line) == "credential"):
+        said, his = _norm_gate(bullet), HIS_SIGNATURE_RE.search(bullet)
+        key = said if said in declared else max((k for k in declared if said.startswith(k + "; ")), key=len,
+                                                default=None)
+        if key is None:
+            unspent += [bullet] if his else []
+        elif key == said or (his and not declared[key]["pending"]):
+            signed.add(key)
+    asks = [k for k, d in declared.items() if k not in signed and not d["pending"]
+            and any(r["why"] in _UNDECLARED_WHYS for _c, r in _class_readings(d["gate"], _NO_CLASSES))]
+    if asks:
+        live, why = classes()
+        for k in asks if live else ():
+            name = next((c for c, r in _class_readings(declared[k]["gate"], live) if r["names"] is not None), None)
+            if name:
+                recorded[k] = name
+    left = [k for k in declared if k not in signed and k not in recorded]
+    if len(left) == 1 and len(unspent) == 1 and not declared[left[0]]["pending"] \
+            and _paraphrases(unspent[0], declared[left[0]]["gate"]):
+        signed.add(left.pop())
+    return {"open": [declared[k] for k in left], "signed": [d["gate"] for k, d in declared.items() if k in signed],
+            "recorded": [{"gate": declared[k]["gate"], "class": c} for k, c in recorded.items()],
+            "why": why if any(k in left for k in asks) else None}
+
+
 # ---- CLI --------------------------------------------------------------------------------------------------------
 
 USAGE = ("usage: gated_inputs.py sweep <note>...\n"
@@ -3338,13 +3537,14 @@ def _exposure_cli():
     return 0
 
 
-def declared_logins():
-    """(logins, None) or (None, why): the machine's declared test Logins, rollouts.toml's `[defaults] test_logins`
-    through rollout-settings.py's resolve(repo=None), loaded from beside this file as reconcile-rollout.py's
-    _settings_module loads it, the why in _machine_settings' words. The sweep CLI's (module docstring, 1) and
-    estate-rank.py rank's (its sign-off reading, ADR 0034's 2026-11-20 amendment): it turns bytecode writing off for the
-    process first, so the loads leave no __pycache__ beside the scripts, and with no repo resolve() runs no git and no
-    subprocess."""
+def declared_classes(repo=None):
+    """({logins, test, metered, read}, None) or (None, why): the declared classes a credential gate can read against,
+    rollouts.toml's `test_logins`, `test_credentials`, `metered_keys` and `read_keys` (each class None when undeclared,
+    `logins` []) through rollout-settings.py's resolve(repo), loaded from beside this file as reconcile-rollout.py's
+    _settings_module loads it, the why in _machine_settings' words. It turns bytecode writing off for the process first,
+    so the loads leave no __pycache__ beside the scripts; with no repo resolve() reads `[defaults]` alone and runs no git
+    and no subprocess, and with one it runs one `git remote get-url origin` there, when the file holds a repo table.
+    estate-dispatch.py preflight's (module docstring, 15)."""
     sys.dont_write_bytecode = True
     try:
         spec = importlib.util.spec_from_file_location(
@@ -3354,11 +3554,21 @@ def declared_logins():
     except Exception as e:
         return None, f"rollout-settings.py would not load: {e}"
     try:
-        return list(mod.resolve(repo=None)["test_logins"]["value"]), None
+        got = mod.resolve(repo=repo)
+        return {"logins": list(got["test_logins"]["value"]), "test": got["test_credentials"]["value"],
+                "metered": got["metered_keys"]["value"], "read": got["read_keys"]["value"]}, None
     except mod.SettingsError as e:
         return None, str(e)
     except Exception as e:
         return None, f"rollout-settings.py failed: {e}"
+
+
+def declared_logins():
+    """(logins, None) or (None, why): the machine's declared test Logins, declared_classes()'s `logins` with no repo. The
+    sweep CLI's (module docstring, 1) and estate-rank.py rank's (its sign-off reading, ADR 0034's 2026-11-20
+    amendment)."""
+    classes, why = declared_classes()
+    return (None, why) if classes is None else (classes["logins"], None)
 
 
 def _sweep_cli(paths):

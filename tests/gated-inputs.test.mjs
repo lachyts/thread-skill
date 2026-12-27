@@ -90,6 +90,13 @@
 //   never a hit), the act a change names, the leading frame dropped, the reference and rider forms, REF_LABELS, and
 //   approving_units and held_unit, each form once.
 //
+// - p79-1 (a credential a note declares is asked before the run, ADR 0034's 2026-12-27 amendment): declared_credentials'
+//   allowlist, each form read and each never read; open_credentials' ladder, one row per way a bullet could sign a gate
+//   it does not name (a Note, an agent's signature, a paraphrase whose scope is wider or narrower, two gates, two
+//   bullets); a pending gate open exactly when unsigned_hold holds it; the two copies of reconcile-rollout.py's; what a
+//   class records, every class Planner template declared included, and when the settings are read; and declared_classes'
+//   four classes with a repo and without.
+//
 // Hermetic: python3 -I -B (no bytecode next to the module), THREAD_EVENTS_DIR in temp (reconcile-rollout.py is only
 // imported, never run), and every sweep CLI spawn under a temp HOME. It writes only under mktemp dirs; test 7 of p39-3
 // copies three scripts there and runs them without -B.
@@ -191,6 +198,15 @@ for req in json.loads(sys.argv[3]):
         out.append(gi.held_unit(req["sentence"], req["after"], lambda t: t in req["done"]))
     elif op == "units":
         out.append(gi.approving_units(req["answer"], req.get("question"), lambda t: t in req.get("done", [])))
+    elif op == "open":   # classes: the declared classes, or null for a settings file that will not resolve
+        reads = []
+        def classes():
+            reads.append(1); return (req["classes"], None) if req["classes"] else (None, "refused")
+        out.append({**gi.open_credentials(req["text"], classes), "reads": len(reads)})
+    elif op == "copies":   # this module's copies beside reconcile-rollout.py's own
+        rr = rr or load("rr", sys.argv[2])
+        out.append({"signature": [[m.HIS_SIGNATURE_RE.pattern, m.HIS_SIGNATURE_RE.flags] for m in (gi, rr)],
+                    "norm": [[m._norm_gate(line) for line in req["lines"]] for m in (gi, rr)]})
     elif op == "spend_ahead":
         r = gi.spend_ahead(req["text"]); out.append({**r, "usd": str(r["usd"])})
 print(json.dumps(out))
@@ -2554,4 +2570,145 @@ test('p72-2 approving_units and held_unit: the settling forms and the held ones,
     ...held.map(([sentence, after, done]) => ({ op: 'held', sentence, after, done }))])
   units.forEach(([a, , , want], i) => assert.deepEqual(got[i], want, a))
   held.forEach(([s, n, , want], i) => assert.equal(got[units.length + i], want, `${s} | ${n}`))
+})
+
+// ---- p79-1: a credential a note declares is asked before the run (ADR 0034's 2026-12-27 amendment) -------------------
+const CROWD = 'credential: the crowd service account for the probe'
+const HOOK = 'credential: the deploy hook of the marketing site'
+const HIS = (gate, d = '2026-12-27') => `- ${gate} (approved ${d}, asked ahead at schedule)`
+const LEAD = (gate) => `- ${gate} (approved 2026-12-27, signed by the lead)`
+const AWAITING = '## Gated inputs (awaiting sign-off)'
+const noteOf = (gates, bullets = []) => `# T\n\n${gates.map((g) => `- ${g}\n`).join('')}` +
+  (bullets.length ? `\n## Approved gates\n\n${bullets.join('\n')}\n` : '')
+const NONE = { logins: [], test: null, metered: null, read: null }
+const opens = (rows) => py(rows.map(({ text, classes = NONE }) => ({ op: 'open', text, classes })))
+
+test('p79-1 declared_credentials: each form it reads, in the note\'s own words, and each it never reads', () => {
+  const P = (gate) => ({ gate, pending: true })
+  const Q = (gate) => ({ gate, pending: false })
+  const rows = [
+    ['a list item', `- ${CROWD}\n1. ${HOOK}\n * credentials: the third one`, [Q(CROWD), Q(HOOK), Q('credential: the third one')]],
+    ['a bold kind, a bold line', '- **credential:** the A account\n- **Credential: the B account**\n- **credentials**: the C account',
+      ['A', 'B', 'C'].map((x) => Q(`credential: the ${x} account`))],
+    ['soft-wrapped, ended by a nested item', '- credential: the crowd service\n  account for the probe\n  - created for this\n    alone\n', [Q(CROWD)]],
+    ['a label line, its parts', `**Gates to approve** (with caps): ${CROWD} · irreversible: the site · ${HOOK}.`, [Q(CROWD), Q(`${HOOK}.`)]],
+    ['a label, its colon inside, in a list item, a code span', `- **Gated input:** \`${CROWD}\`. Signed once.`, [Q(CROWD)]],
+    ['a label straight under another line', `**Goal:** probe it\n**Gate:** ${CROWD}`, [Q(CROWD)]],
+    ['a label over a list', `**Gated inputs (ADR 0008):**\n- ${CROWD}`, [Q(CROWD)]],
+    ['a sign-off outside its section is cut, never read', `- ${CROWD} (approved 2026-12-18)`, [Q(CROWD)]],
+    ['pending, and a repeat', `- ${CROWD}\n- ${CROWD.toUpperCase().replace('CREDENTIAL', 'Credential')}\n\n${AWAITING}\n\n- ${CROWD}\n- ${HOOK}\n`, [P(CROWD), P(HOOK)]],
+    ['a gate that only starts with none', '- credential: none of the live keys, only the A account', [Q('credential: none of the live keys, only the A account')]],
+    ['no gate', '- credentials: None\n- **credential:** None.\n- credential: none — it reads a file\n- credential: none needed\n- credential:\n' +
+      '**Gated inputs: `None`**\n**Gated inputs:** None', []],
+    ['the record sections', `## Approved gates\n\n- ${CROWD}\n\n## Left out at schedule\n\n- ${HOOK}`, []],
+    ['fenced, quoted, backticked, nested', `\`\`\`\n- ${CROWD}\n\`\`\`\n> - ${CROWD}\n- \`${CROWD}\`\n- a step\n  - ${CROWD}`, []],
+    ['prose', `**Gates:** it needs his ChatGPT login (a credential, asked ahead)\n\n${CROWD}\n\nA credential: maybe.\n**Gatekeeper:** ${CROWD}`, []],
+  ]
+  const got = py(rows.map(([, text]) => mcall('declared_credentials', text)))
+  rows.forEach(([label, , want], i) => assert.deepEqual(got[i], want, label))
+})
+
+test('p79-1 open_credentials: a bullet signs the one gate it names, and a paraphrase only when nothing else could be meant', () => {
+  const INCIDENT = 'credential: a production test account for the live check (an email and password, or a stored session), created for this ' +
+    "purpose and holding no payment method. Where the command reads it from (the caller's environment, never the repo) is part of the plan."
+  const STAMP = '(approved 2026-12-27 under the standing approval: test Login dummy, from file:defaults)'
+  const wider = (more) => [`the bullet adds${more}`, [CROWD], [HIS(CROWD + more)], [CROWD]]
+  const narrower = (more) => [`the gate adds${more}`, [CROWD + more], [HIS(CROWD)], [CROWD + more]]
+  const differ = (label, a, b) => [label, [CROWD + a], [HIS(CROWD + b)], [CROWD + a]]
+  const rows = [ // [label, the gates declared, the bullets, the gates left open]
+    ['no bullet', [CROWD], [], [CROWD]],
+    ['equal words, any signer, case and space aside', [CROWD], [LEAD(CROWD.replace('crowd service', 'Crowd  service'))], []],
+    ['the gate and his Note', [CROWD], [HIS(`${CROWD}; the new mailbox`)], []],
+    ['a Note an agent signed', [CROWD], [LEAD(`${CROWD}; the new mailbox`)], [CROWD]],
+    ['(a) one of two signed with a Note', [CROWD, HOOK], [HIS(`${HOOK}; go`)], [CROWD]],
+    ['(a) and signed twice', [CROWD, HOOK], [HIS(HOOK), HIS(`${HOOK}; go`)], [CROWD]],
+    ['(b) a standing approval for another thing', [CROWD], [`- credential: the dummy Claude Login ${STAMP}`], [CROWD]],
+    ['(b) even in nearly its words', [CROWD], [`- ${CROWD}, once ${STAMP}`], [CROWD]],
+    ['(c) his bullet for another nameless act', [CROWD], [HIS('credential: the registrar account')], [CROWD]],
+    ['his paraphrase', [CROWD], [HIS('credential: a crowd service account for his probe')], []],
+    ["the incident's", [INCIDENT], ["- credential: a production test account for the live check's checkout leg. (approved 2026-12-18)"], []],
+    ...[', with STRIPE_SECRET', ' on Supabase', ' and the dummy Login', " and the registrar's password", ' and the registrar account', ' and a Login']
+      .flatMap((more) => [wider(more), narrower(more)]),
+    differ('another key prefix', ' (sk_test_)', ' (sk_live_)'),
+    differ('another mode', ', staging', ', production'),
+    differ('another project', ' (project geyyptxqiovujgbiecsp)', ' (project abcdefghijklmnopqrst)'),
+    differ('another address', ' as a@x.com', ' as b@x.com'),
+    differ('two Logins, not one', ' and the two Logins', ' and the Login'),
+    ['two gates, one paraphrase', [CROWD, HOOK], [HIS('credential: a crowd service account for his probe')], [CROWD, HOOK]],
+    ['one gate, two paraphrases', [CROWD], [HIS(`${CROWD} run`), HIS(`${CROWD} leg`)], [CROWD]],
+    ['a paraphrase the lead signed', [CROWD], [LEAD(`${CROWD} run`)], [CROWD]],
+    ['two shared words are enough when it has no more', ['credential: the deploy hook'], [HIS('credential: deploy hook, once')], []],
+    ['one is not', ['credential: the hook'], [HIS('credential: hook, once')], ['credential: the hook']],
+    ["a longer gate's bullet never signs its opening", [CROWD, `${CROWD}; then the registrar`], [HIS(`${CROWD}; then the registrar; go`)], [CROWD]],
+    ['another kind of bullet', [CROWD], [HIS(CROWD.replace('credential', 'irreversible'))], [CROWD]],
+  ]
+  const got = opens(rows.map(([, gates, bullets]) => ({ text: noteOf(gates, bullets) })))
+  rows.forEach(([label, gates, , want], i) => {
+    assert.deepEqual(got[i].open.map((g) => g.gate), want, label)
+    assert.deepEqual([got[i].signed, got[i].recorded], [gates.filter((g) => !want.includes(g)), []], label)
+  })
+  const [fenced] = opens([{ text: `- ${CROWD}\n\n\`\`\`\n## Approved gates\n${HIS(CROWD)}\n\`\`\`\n` }])
+  assert.deepEqual(fenced.open.map((g) => g.gate), [CROWD], 'an example in a fence signs nothing')
+})
+
+test('p79-1 a pending gate is open exactly when unsigned_hold holds it, never signed by other words and never recorded', () => {
+  const LOGIN = 'credential: the dummy Claude Login, to run the probe'
+  const rows = [[], [HIS(CROWD)], [LEAD(CROWD)], [HIS(`${CROWD}; go`)], [HIS(`${CROWD} run`)], [HIS(HOOK)]].map((b) => [CROWD, b]).concat([[LOGIN, []]])
+  const held = py(rows.map(([gate, b]) => ({ op: 'hold', pending: `- ${gate}`, approved: b.join('\n') })))
+  const got = opens(rows.map(([gate, b]) => ({ text: `${noteOf([gate], b)}\n${AWAITING}\n\n- ${gate}\n`, classes: { ...NONE, logins: LOGINS } })))
+  rows.forEach(([gate, b], i) => assert.deepEqual(got[i].open, held[i].map((r) => ({ gate: r.gate, pending: true })), `${gate} ${b}`))
+  assert.deepEqual(held.map((h) => h.length), [1, 0, 0, 1, 1, 1, 1], 'control: both readings hold and free')
+})
+
+test("p79-1 the copies of reconcile-rollout.py's _norm_gate and HIS_SIGNATURE_RE are its own", () => {
+  const [{ signature, norm }] = py([{ op: 'copies', lines: [HIS(CROWD), `* ${CROWD.toUpperCase()}  `, `${CROWD}  (Approved 2026-12-27 by x)`, `1. ${CROWD}`, ''] }])
+  assert.deepEqual(signature[0], signature[1])
+  assert.deepEqual(norm[0], norm[1])
+})
+
+test('p79-1 what a class records: every class Planner template declared, never a looser line; the settings are read once, only for a gate they could record', () => {
+  const s7 = SCHEDULE_MD.slice(SCHEDULE_MD.indexOf('### 7. '), SCHEDULE_MD.indexOf('### 7.5. '))
+  const FILL = [['test-credential', { NAME: 'STRIPE_SECRET', prefix: 'sk_test_' }], ['test-credential', { NAME: 'SUPABASE_SERVICE_ROLE_KEY', ref: REF }],
+    ['test-Login', { name: 'dummy', use: 'to run the probe' }], ['metered-key', { NAME: 'CARTESIA_API_KEY', file: '~/x.env' }],
+    ['read-key', { service: 'PostHog', what: 'event counts', NAME: POSTHOG[0], 'the scope': 'counts only' }]]
+  const nth = {}
+  const templates = FILL.map(([kind, fills]) => {
+    const line = s7.split('\n').find((l) => l.startsWith(`- Planner: word each ${kind} gate`)) ?? ''
+    const example = [...line.matchAll(/`(credential: [^`]*<[^`]*)`/g)][nth[kind] = (nth[kind] ?? -1) + 1]?.[1] ?? ''
+    return [example.replace(/<([^>]+)>/g, (_, k) => fills[k] ?? _), kind.toLowerCase()]
+  })
+  const classes = { logins: LOGINS, test: CLS, metered: MCLS, read: RKCLS }
+  const all = opens([{ text: noteOf(templates.map(([g]) => g)), classes }])[0]
+  assert.deepEqual([all.recorded, all.open, all.reads], [templates.map(([gate, c]) => ({ gate, class: c })), [], 1])
+  const LOOSE = 'credential: the ElevenLabs API key in ~/.config/chorus/env'
+  const WORDED = "credential: ELEVENLABS_API_KEY, read from ~/.config/chorus/env into the probe's process only"
+  const LOGIN = templates[2][0]
+  const text = noteOf([LOOSE, WORDED, LOGIN]) + '\n## Decisions (recorded 2026-12-27)\n\n- Planner: word each metered-key gate as one line\n'
+  const shape = (r) => [r.open.map((g) => g.gate), r.recorded.map((g) => g.class), r.why, r.reads]
+  const got = opens([{ text, classes }, { text, classes: null }, { text }, { text: noteOf([LOOSE, CROWD]), classes: null },
+    { text: noteOf([LOGIN], [HIS(LOGIN)]), classes: null }, { text: '# T\n', classes: null }]).map(shape)
+  assert.deepEqual(got, [
+    [[LOOSE], ['metered-key', 'test-login'], null, 1],
+    [[LOOSE, WORDED, LOGIN], [], 'refused', 1],
+    [[LOOSE, WORDED, LOGIN], [], null, 1],
+    [[LOOSE, CROWD], [], null, 0], // no class could record either, so a refused file is no part of why they are open
+    [[], [], null, 0],
+    [[], [], null, 0],
+  ])
+})
+
+test("p79-1 declared_classes: a repo's four classes, and [defaults] alone with none", (t) => {
+  const keys = (cls, more) => `{ file = "${cls.file}", keys = [${cls.keys.map((k) => `{ name = "${k.name}", ${more(k)} }`).join(', ')}] }`
+  const H = tempHome(t, `schema = 11\n\n[defaults]\ntest_logins = ["dummy"]\nread_keys = ${keys(RKCLS, (k) => `service = "${k.service}"`)}\n\n` +
+    `[repo."acme/widget"]\ntest_credentials = ${keys(CLS, (k) => (k.prefix ? `prefix = "${k.prefix}"` : `supabase_project = "${k.supabase_project}"`))}\n` +
+    `metered_keys = ${keys(MCLS, (k) => `service = "${k.service}"`)}\n`)
+  const repo = path.join(H, 'widget')
+  const gitEnv = { ...process.env }   // git's repo-local names scrubbed, so the remote lands on this repo and no other
+  for (const n of spawnSync('git', ['rev-parse', '--local-env-vars'], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean)) delete gitEnv[n]
+  for (const args of [['init', '-q', repo], ['-C', repo, 'remote', 'add', 'origin', 'https://github.com/acme/widget.git']]) {
+    assert.equal(spawnSync('git', args, { encoding: 'utf8', env: gitEnv }).status, 0, args.join(' '))
+  }
+  const both = { logins: LOGINS, read: RKCLS }
+  assert.deepEqual(py([mcall('declared_classes', repo), mcall('declared_classes')], { HOME: H }),
+    [[{ ...both, test: CLS, metered: MCLS }, null], [{ ...both, test: null, metered: null }, null]])
 })
