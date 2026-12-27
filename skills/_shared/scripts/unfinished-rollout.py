@@ -1084,9 +1084,9 @@ Neither card recommends an option, so a skip is `Not yet`. `freed[]` {task, proj
 - `item`: the plain name (its task's heading, else its rollout's name); `rows`: Why (role `why`), Since, then, with a
   his mark's proposal, Proposal, What, Goal and Options (split_proposal, at the last `. What: `, `. Goal: ` and
   `. Options: `; a reason-only proposal is one Proposal row, and so is an overturn's, OVERTURN_OPEN, or a reopened Felt
-  check pass's, FELT_REOPENED_OPEN: his words, never a pick), then `If you skip it` (`<skip>: <what it does>`), and
-  last `Your Note` (NOTE_INVITE). A gate card's `gateText` is its `## Gated inputs (awaiting sign-off)` section
-  verbatim, in `more` too; `more` holds its text, detail, rollout and project.
+  check pass's, FELT_REOPENED_OPEN: his words, never a pick), and last
+  `If you skip it` (`<skip>: <what it does>`). A gate card's `gateText` is its `## Gated inputs (awaiting sign-off)`
+  section verbatim, in `more` too; `more` holds its text, detail, rollout and project.
 - `options[]` {label, description, land, asks_words?}: STOP_CARDS by source (a left-out `sign-in` row has its own),
   each land one orient § 3.7 lands. A `repair` land on a card whose source is not in REPAIR_SOURCES, or whose rollout
   is not live, lands `reshuffle` (a take-out, a left-out row, or `As proposed` on a task) or `report`. Hand it back on a
@@ -1118,7 +1118,7 @@ Neither card recommends an option, so a skip is `Not yet`. `freed[]` {task, proj
 - `ask` {question, header (STOP_HEADERS), multiSelect false, options[]}: AskUserQuestion's form. Its question is
   the `why` (which names the item), then ` Proposed: <pick>.` (an overturn's or a reopened pass's ` <its words>.`), a
   gate card's ` Its gated inputs are printed above.`, a sign-in hold's sign_hold_how (p72-6: every Login of its
-  `signed_out` and what to open, since an ask shows no rows), ` Or say: <labels past the fourth>.` and NOTE_INVITE; its
+  `signed_out` and what to open, since an ask shows no rows) and ` Or say: <labels past the fourth>.`; its
   options the card's in order, less Needs a change and In my words, at most ASK_MAX, and when fewer than two remain the
   first words option joins.
 --left-to-repair <rollout> (repeatable) leaves out the cards of that rollout whose source is in REPAIR_SOURCES or is
@@ -1202,12 +1202,12 @@ run could add US$<add>: <each task>. Together: US$<total>.`, each task `[[slug]]
 one, its stamp above the limit, adds `; above US$<L> for one task: a yes signs it up to US$<stamp>` inside the brackets,
 one a yes does not cover `; above US$<L> for one task: a yes covers US$<L> of it, so its spend may still reach you
 mid-run`), then, when otherLines.total > 0, `Another US$<Z> is signed this month outside this line: US$<A> on limits
-you named for a task or a rollout, US$<B> on the settings' <tags> line.` (a part at 0 left out), then NOTE_INVITE (the
-Framing's Note, estate-dispatch.py's, copied). Its options are MONTH_OPTIONS, YES_DESCRIPTION (what the yes signs: each
-counted task its own US$<L> a spend it can price and its own US$<L> month line, a raised task its stamp, up to
-US$<grant> this month across them, with what still reaches him) and KEEP_DESCRIPTION, no recommendation. `record`
-holds, per counted task, {slug, spend_approval_usd: its stamp, line: gated_inputs.py's month_line_bullet}, which
-schedule step 7 (or S6, or Join) writes only on his yes. Neither is filled unless `ask`.
+you named for a task or a rollout, US$<B> on the settings' <tags> line.` (a part at 0 left out). Its options are
+MONTH_OPTIONS, YES_DESCRIPTION (what the yes signs: each counted task its own US$<L> a spend it can price and its own
+US$<L> month line, a raised task its stamp, up to US$<grant> this month across them, with what still reaches him) and
+KEEP_DESCRIPTION, no recommendation. `record` holds, per counted task, {slug, spend_approval_usd: its stamp, line:
+gated_inputs.py's month_line_bullet}, which schedule step 7 (or S6, or Join) writes only on his yes. Neither is filled
+unless `ask`.
 `statement` is step 8's `Month line:` opening, printed on every exit 0, with no task counted too: off (`Month line:
 standing approval off (<source> 0): every spend gate reaches you mid-run; nothing asked.`), none counted (`…; this run
 holds no spend its grades name: nothing asked.`), under (`…; this run could add US$<add>: under the line, nothing
@@ -6030,8 +6030,7 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
     if pick or overturn:
         rows.append({"label": "Proposal", "text": pick or overturn})
         rows += [{"label": k, "text": parts[k]} for k in ("What", "Goal", "Options") if parts.get(k)]
-    rows += [{"label": "If you skip it", "text": f"{skip['label']}: {skip['base']}"},
-             {"label": "Your Note", "text": NOTE_INVITE}]
+    rows.append({"label": "If you skip it", "text": f"{skip['label']}: {skip['base']}"})
     gate_text = entry[1].section_text(rr.GATE_PENDING_SECTION) if source == "gate" and entry else None
     more = [{"label": "Text", "text": "\n".join(i["text"] for i in items)}]
     details = [i["detail"] for i in items if i["detail"]]
@@ -6050,7 +6049,7 @@ def stop_card(rr, tasks_dir, walk, items, now=None, step_dependants=None):
     q = f"{first['why'] or name}{said}" + (
         " Its gated inputs are printed above." if source == "gate" else
         f" {sign_hold_how(first['signed_out'], first['launch'])}" if source == SIGN_HOLD else "") + (
-        f" Or say: {', '.join(o['label'] for o in cut)}." if cut else "") + f" {NOTE_INVITE}"
+        f" Or say: {', '.join(o['label'] for o in cut)}." if cut else "")
     keys = [stop_key(rr, i["source"], i["text"]) for i in items]
     # p72-7: what a board ruling was asked on, its stop keys and its proposal (a re-mark keeps the keys)
     stop = {"source": source, "kind": kind, "rollout": ro, "task": task, "live": live, "keys": keys,
@@ -6300,9 +6299,6 @@ def cmd_stop_cards(args, rr) -> int:
 SPEND_AHEAD_SCHEMA = "spend-ahead/1"
 MONTH_HEADER = "Month line"
 MONTH_OPTIONS = ("Go past the line for these tasks", "Keep the line")
-# The Framing's Note (skills/_shared/asking.md § 3): estate-dispatch.py's NOTE_INVITE, copied, so this script loads no
-# estate script (tests/contracts/execute-standing-approval.test.mjs's month-ahead rule pins the two equal).
-NOTE_INVITE = "What would make this wrong for you?"
 MONTH_NAMES = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
                "November", "December")
 YES_DESCRIPTION = ("Signs ahead for the {tasks} named: each then signs a spend it can price on its own month line, off the "
@@ -6482,7 +6478,7 @@ def cmd_spend_ahead(args, rr) -> int:
                 f"far: US${fmt(signed)}. This run could add US${fmt(add)}: {', '.join(phrase(t) for t in tasks)}. "
                 f"Together: US${fmt(total)}.")
         sentence = other_sentence(other, fmt)
-        text += (f" {sentence}" if sentence else "") + f" {NOTE_INVITE}"
+        text += f" {sentence}" if sentence else ""
         raised = [t for t in tasks if t["stamp"] > cap]
         n = len(tasks)
         yes = YES_DESCRIPTION.format(

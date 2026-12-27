@@ -4,6 +4,8 @@ Date: 2026-10-27
 Status: accepted. Written for the vault task `thread-skill-p30-1-a-question-gate-before-every-ask` (Phase 30 · Task 1),
 from the 2026-10-25 loop audit and Chorus ADR 0110; its plan was judged over two runs before the build. Amends ADR
 0041's decision round and ADR 0047's Pre-flight round: both now ask only Lachy's own decisions.
+*(Amended 2026-12-28 by p79-4, § Amendment (2026-12-28, p79-4) below: no question ends by asking what would make it
+wrong. The Framing has four points, and his Note is read but never asked for.)*
 
 ## Context
 
@@ -242,3 +244,34 @@ as Decided for you) and deletes its rows; q5 fails a row whose ask is gone, so a
 - A later task that adds an ask unit, or rewords an anchor, goes red on q2, q5 or q6 until it labels the Owner and
   adds (or deletes) its row.
 - Grade log lines before and after this ADR count decisions differently.
+
+## Amendment (2026-12-28, p79-4: no question ends by asking what would make it wrong)
+
+His words (4 Nov 2026): "Basically every question at the moment in Claude ends with "What would make that wrong for
+you?" Can we drop that? That gets boring and repetitive and is implied, I think, by the question."
+
+**The ruling.** No question this plugin writes, or tells an agent to write, ends with that line or a version of it, and
+no card carries a row for his Note. Nothing replaces it: a question ends on its own words. The Framing is four points:
+plain words, the goal, the gains and costs, and the pick.
+
+**His Note is still read.** It is welcome in a card's *In my words* and the question tool's *Other*. One that corrects
+his priorities still goes into the `## Priorities` card or the estate brief the same day (`asking.md` § 5), and one
+given with a signature still goes beside its gate.
+
+**What it supersedes**, each left as it was written:
+
+- d1's "a Note invited", d8's sentence on `NOTE_INVITE` and its "five Framing points", and the `NOTE_INVITE` line of
+  Decided for him above;
+- ADR 0090's p71-5 section (d1 and d2), where the Note is last on every stop card and question: `If you skip it` is a
+  card's last row now;
+- ADR 0034's 2026-12-03 amendment (p60-3), "then the Note" in the month line's question, and its 2026-12-04 amendment
+  (p60-2), where the Note sits in a sign-off option's description.
+
+`tests/contracts/question-gate.test.mjs` holds it as q8: the line, a version of it, an instruction to invite a Note or
+a Note row anywhere in `skills/`, `hooks/` or CONTEXT.md is a failure, a copy wrapped over two lines included.
+
+**Decided for him (overturnable).**
+
+- A question whose last words are a statement (the month line's total, most stop cards' asks, the pick list) stays so:
+  its options say what is being asked.
+- `asking.md` § 6's table drops its Note column, since every cell would read the same.

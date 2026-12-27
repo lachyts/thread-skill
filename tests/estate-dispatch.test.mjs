@@ -251,8 +251,8 @@ const scanned = () => { assert.equal(scanRun.status, 0, scanRun.stderr); assert.
 // ---- The grades, and the rank, once ----------------------------------------------------------------------------
 const LONG60 = 'Keep the flat-file store and migrate it in a second pass now'
 const REC40 = 'Ship the lab rig on the old firmware now'
-// The Framing's Note (asking.md § 3), the last words of every question rounds and preflight build (ADR 0054 d8).
-const INVITE = 'What would make this wrong for you?'
+// No question a script builds asks for his Note, or trails a space where that line was (ADR 0054's 2026-12-28 amendment).
+const noClosing = (text) => assert.ok(!/what would make/i.test(text) && text === text.trimEnd(), text)
 // The orient prompt's last line for a project ticked on the pick list (ADR 0061): a big project's (PICK_LINE, its
 // counts), and a small project's (PICK_LINE_SMALL), ticked for its Orient tasks alone.
 const PICKED = (counts) => `Ticked on orient-all's pick list on ${TODAY} (${counts}): this project keeps its own session, so its ` +
@@ -567,7 +567,7 @@ test('D5. payloads: at most 4 questions a call, short headers and labels, the re
   assert.deepEqual([...new Set(j.index.map((x) => x.kind))], ['sign-off', 'one-call', 'unpark'], 'sign-offs, One calls, Unpark')
   for (const q of qs) {
     assert.ok(q.question.startsWith('[['), q.question)
-    assert.ok(q.question.endsWith(` ${INVITE}`), `every question ends with the Note, sign-offs and Unpark offers included: ${q.question}`)
+    noClosing(q.question)
     assert.ok(q.header.length <= 12, q.header)
     assert.equal(q.multiSelect, false)
     assert.ok(q.options.length >= 2 && q.options.length <= 4)
@@ -1604,10 +1604,10 @@ test('D18. preflight: Ready and kept tasks queue, One calls and Grills wait on t
   assert.ok(j.asks.every((call) => call.length === 1), 'one question per AskUserQuestion call')
   const qs = j.asks.map((call) => call[0])
   assert.deepEqual(qs.map((q) => [q.question, q.header, q.multiSelect]), [
-    [`[[c]] Which way? ${INVITE}`, 'One call', false],
-    [`[[g]] (1/2) Schema? ${INVITE}`, 'Grill', false],
-    [`[[g]] (2/2) Cache? ${INVITE}`, 'Grill', false],
-    [`[[u]] could not be graded (no grade): leave it out of this rollout, or queue it as it stands? ${INVITE}`, 'Ungraded', false]])
+    [`[[c]] Which way?`, 'One call', false],
+    [`[[g]] (1/2) Schema?`, 'Grill', false],
+    [`[[g]] (2/2) Cache?`, 'Grill', false],
+    [`[[u]] could not be graded (no grade): leave it out of this rollout, or queue it as it stands?`, 'Ungraded', false]])
   assert.deepEqual(qs.map((q) => q.options.map((x) => x.label)), [['left (Recommended)', 'right'], ['flat (Recommended)', 'nested'],
     ['none (Recommended)', 'lru'], ['Leave it out (Recommended)', 'Queue it as it stands']])
   for (const q of qs) assert.ok(q.header.length <= 12 && q.options.every((x) => x.label.length <= 40))
@@ -1643,7 +1643,7 @@ test('D18. preflight: Ready and kept tasks queue, One calls and Grills wait on t
   const empty = ok(preflight(['--tasks', 'r,e']))
   assert.deepEqual(empty.out, [{ slug: 'e', grade: null, why: 'ungraded', reason: 'status outside Active', note: 'Work/Tasks/e.md' }])
   assert.deepEqual(empty.asks.map((call) => call[0].question),
-    [`[[e]] could not be graded (status outside Active): leave it out of this rollout, or queue it as it stands? ${INVITE}`])
+    [`[[e]] could not be graded (status outside Active): leave it out of this rollout, or queue it as it stands?`])
   // The answers in and recorded: c, g and u decided join the queue; o and its closure stay out; nothing is asked.
   const answered = recordedIn('d18', VF, VF_SCAN, [['c', 'Which way?', 'left'], ['g', 'Schema?', 'flat'], ['g', 'Cache?', 'none']])
   const decided = ok(preflight(['--tasks', PF.join(','), '--kept', 's', '--decided', 'c,g', '--decided', 'u'], VF_RANK, answered))
@@ -1822,10 +1822,10 @@ const GATE_RANK = path.join(S, 'pf', 'rank-gate.json')
 const gateRankRun = vfScanRun.status === 0 ? spawnSync('python3', [RANK, 'rank', '--scan', VF_SCAN, '--today', TODAY, '--grades',
   VF_GRADES_GATE, '--superseding', 'prior'], { encoding: 'utf8', cwd: S, env, timeout: 60000 }) : null
 if (gateRankRun?.status === 0) write(GATE_RANK, gateRankRun.stdout)
-// A question in the Framing: the goal in its text, the Note last, and every option described by its stakes line (the
+// A question in the Framing: the goal its last words, and every option described by its stakes line (the
 // recommended one's ending " Recommended: <why>"), never by its bare label.
 function framedRound(q, d) {
-  if (!q.question.endsWith(` ${INVITE}`) || !q.question.includes(d.goal)) return false
+  if (!q.question.endsWith(` ${d.goal}`)) return false
   return q.options.length === d.stakes.length && q.options.every((o, i) => o.description !== o.label.replace(' (Recommended)', '') &&
     o.description.includes(d.stakes[i]) && (i > 0 || o.description.endsWith(` Recommended: ${d.why}`)))
 }
@@ -1842,7 +1842,7 @@ test('D22. the question gate: preflight and rounds ask only his decisions, in th
   // (a) preflight asks c's and g's own decision, never a technical one; g's is in the Framing, c's (pre-ADR 0054) is not.
   const pre = ok(preflight(['--tasks', 'r,c,g,q,d1,s', '--kept', 's'], GATE_RANK))
   const qs = pre.asks.map((call) => call[0])
-  assert.deepEqual(qs.map((q) => q.question), [`[[c]] Which way? ${INVITE}`, `[[g]] (1/1) Who reads it? ${WHO.goal} ${INVITE}`])
+  assert.deepEqual(qs.map((q) => q.question), ['[[c]] Which way?', `[[g]] (1/1) Who reads it? ${WHO.goal}`])
   assert.ok(!qs.some((q) => /Schema\?|Cache\?|Log format\?|Lock file\?|Retry\?/.test(q.question)), 'no ruled decision is asked')
   assert.ok(framedRound(qs[1], WHO), JSON.stringify(qs[1]))
   assert.equal(framedRound(qs[0], { ...one()[0], goal: '', stakes: ['left', 'right'] }), false, 'control: c has no stakes, so a bare label')
@@ -1907,12 +1907,12 @@ test('D22. the question gate: preflight and rounds ask only his decisions, in th
   assert.match(uq.options[0].description, /a decision of yours/)
   assert.match(uq.options[0].description, /costs you more than one schedule's wait/)
   assert.match(un.index[3].decision.why, /decision of yours/)
-  // (h) rounds over the same rank: x's One call is in the Framing, c's ends with the Note, and the Grill holds g's own.
+  // (h) rounds over the same rank: x's One call is in the Framing, c's ends on its own words, and the Grill holds g's own.
   const rd = ok(py(['rounds', '--rank', GATE_RANK, '--scan', VF_SCAN, '--budget', '60']))
   const rq = rd.asks.flat()
   const xq = rq[rd.index.findIndex((e) => e.slug === 'x')]
   assert.ok(xq && framedRound(xq, TONE), JSON.stringify(xq))
-  assert.ok(rq[rd.index.findIndex((e) => e.slug === 'c')].question.endsWith(` ${INVITE}`))
+  assert.equal(rq[rd.index.findIndex((e) => e.slug === 'c')].question, '[[c]] Which way?')
   assert.deepEqual(rd.grill.map((x) => [x.slug, x.decisions.map((d) => [d.question, d.goal, d.stakes])]),
     [['g', [['Who reads it?', WHO.goal, WHO.stakes]]]])
   assert.deepEqual(snap(VF), VF_BEFORE, 'only the copies were written')
@@ -2043,7 +2043,7 @@ test('D23. big projects: nothing of theirs asked, scheduled or started; one pick
   const r = ok(vbRounds(60))
   const qs = r.asks.flat()
   assert.deepEqual(r.index.map((x) => [x.kind, x.slug]), [['one-call', 'small-call']])
-  for (const q of qs) assert.ok(q.question.endsWith(` ${INVITE}`), q.question)
+  for (const q of qs) noClosing(q.question)
   assert.deepEqual(r.signOffs.map((x) => [x.slug, x.ask, x.why]), [['big-gated', false, 'own session'], ['bigso-gate', false, 'own session']])
   assert.deepEqual([r.minutes.signOffs, r.oneCalls.map((x) => x.slug), r.grill, r.unpark], [0, ['small-call'], [], []])
   assert.ok(!qs.some((q) => q.question.includes('[[BigPark]]')), 'no Unpark question for a big project')
@@ -2096,12 +2096,12 @@ test('D23. big projects: nothing of theirs asked, scheduled or started; one pick
   assert.equal(bare.pick.find((e) => e.name === 'Items and Bits'), undefined, 'with no --status, no held item: no candidate')
   assert.deepEqual([bare.pick.find((e) => e.name === 'BigSo')?.heldItems, bare.pick.find((e) => e.name === 'BigSo')?.signOffRepairs], [0, []],
     'with no --status, BigSo is a candidate by its sign-off alone')
-  // pickAsk: one multiSelect question, the top three and `Not now`, its text ending with the Note.
+  // pickAsk: one multiSelect question, the top three and `Not now`, its text ending on PICK_QUESTION's last words.
   assert.equal(pl.pickAsk.length, 1)
   const [pq] = pl.pickAsk
   assert.deepEqual([pq.multiSelect, pq.header], [true, 'Open'])
   assert.ok(pq.header.length <= 12)
-  assert.ok(pq.question.endsWith(` ${INVITE}`), pq.question)
+  assert.ok(pq.question.endsWith('you can type any project on it.'), pq.question)
   assert.deepEqual(pq.options.map((o) => o.label), ['BigDue', 'Big', 'BigSo', 'Not now'])
   for (const o of pq.options) assert.ok(o.label.length <= 40 && o.description.length > 0, JSON.stringify(o))
   for (const [i, name] of ['BigDue', 'Big', 'BigSo'].entries()) assert.ok(pq.options[i].description.startsWith(`[[${name}]]`), pq.options[i].description)
@@ -2638,7 +2638,7 @@ test('D25. preflight --ask-gates: a gate the grade names and the sweep misses is
       ['Sign it off now', 'Leave it out'], null, false, `Work/Tasks/${x.slug}.md`])
     assert.ok(q.options.every((o) => !o.label.includes('(Recommended)') && o.description), JSON.stringify(q.options))
     assert.ok(x.question.startsWith(`[[${x.slug}]] its grade names a${x.gate === 'irreversible' ? 'n' : ''} ${x.gate} sign-off`), x.question)
-    assert.ok(x.question.includes('The act is named above') && x.question.endsWith('What would make this wrong for you?'), x.question)
+    assert.ok(x.question.includes('The act is named above') && x.question.endsWith('leave this task out of this rollout?'), x.question)
   })
   assert.ok(j.index.find((x) => x.slug === 'pub').question.includes(`(the grade says: ${PUB_WHY})`))
 
@@ -2858,7 +2858,7 @@ test('D27. preflight: a Drop or a doubt is out `drop` and asked, never left out 
   assert.equal(a.counts.drop, 1)
   assert.deepEqual(a.index.map((x) => [x.slug, x.kind, x.drop, x.recommended]), [['dp-dup', 'one-call', true, 'Drop it'],
     ['dp-meh', 'one-call', true, 'Drop it'], ['dp-needed', 'one-call', true, 'Keep it']])
-  for (const call of a.asks) assert.ok(call[0].question.endsWith(` ${INVITE}`), call[0].question)
+  for (const call of a.asks) noClosing(call[0].question)
   assert.match(a.asks[0][0].question, /^\[\[dp-dup\]\] Drop this task\? It duplicates \[\[dp-keep\]\]: fixture drop for dp-dup /)
   // Recorded: Keep it queues dp-meh as decided; Drop it leaves dp-dup out, `dropped`, never asked again.
   const qOf = (slug) => a.index.find((x) => x.slug === slug).decision.question
@@ -3102,7 +3102,7 @@ test('D31. probe first: the Pre-flight asks nothing of a fork whose probe has no
   write(path.join(VQL, 'Work', 'Tasks', 'Archive', 'probe.md'), fm('tags:\n  - task\nstatus: done\nprojects:\n  - "[[Pq]]"',
     '\n# Task probe\n\n## Notes\n\n- 2026-10-19T09:00:00Z probe result: a checkpoint costs 40 ms a turn.\n'))
   const ld = ranks(VQL, 'vq-landed')
-  const TEXT = `[[build]] ${Q} The probe ([[probe]]) found: a checkpoint costs 40 ms a turn. ${GOAL} ${INVITE}`
+  const TEXT = `[[build]] ${Q} The probe ([[probe]]) found: a checkpoint costs 40 ms a turn. ${GOAL}`
   const lp = ok(pf(ld, 'build,bdep', ['--ask-gates']))
   assert.deepEqual([lp.index.map((x) => x.kind), lp.index[0].question], [['one-call', 'gate'], TEXT])
   assert.equal(ok(py(['rounds', '--rank', ld.rankFile, '--scan', ld.scanFile, '--budget', '30'])).index
@@ -3188,7 +3188,7 @@ test('D32. preflight: a credential its note declares is asked, one question a ga
     assert.deepEqual(gateAsks(j), [['live', 'credential', act, false]])
     const [q] = j.asks[0]
     assert.equal(q.question, `[[live]] its note declares a credential sign-off nothing gives: "${act}". Sign it off now, or leave this ` +
-      `task out of this rollout? ${INVITE}`)
+      'task out of this rollout?')
     assert.deepEqual([q.header, q.options.map((o) => o.label), j.index[0].recommended, 'decision' in j.index[0]],
       ['Gate ahead', ['Sign it off now', 'Leave it out'], null, false])
   }

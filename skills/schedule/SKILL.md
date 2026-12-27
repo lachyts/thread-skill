@@ -1681,8 +1681,8 @@ every row that `leftOut` names, dependants included, except a direct row whose e
 dependant) is never that exception: it always gets its line, and no question is put for it. With every member left out and nothing to ask, the run stops here with
 the `leftOut` lines. On a standalone run only, it then puts one AskUserQuestion per row and held gate (Owner *yours*: a sign-off is
 his, ADR 0008; in the Sign-off Framing of `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 6), after one printed line
-`[[<slug>]] <gate>`, the gate verbatim from the JSON, with the options `Sign it off now` and `Leave it out`, no
-recommendation, and a Note invited. On `Sign it off now`, or typed words that sign the named act, the session writes
+`[[<slug>]] <gate>`, the gate verbatim from the JSON, with the options `Sign it off now` and `Leave it out`, and no
+recommendation. On `Sign it off now`, or typed words that sign the named act, the session writes
 at once, before the S2 re-run, `- <gate>[; <his Note>] (approved <YYYY-MM-DD>, asked ahead at schedule)` under that
 task's `## Approved gates` (the section made at the note's end when absent), `<gate>` verbatim from the JSON. When
 that row reads `pending: true`, whatever its `from`, it also removes by hand the pending bullet that equals the gate,

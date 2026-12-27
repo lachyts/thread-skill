@@ -58,7 +58,6 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 mkdir -p "$HOME" "$THREAD_EVENTS_DIR"
 T="$TMP/vault/Work/Tasks"; mkdir -p "$T/Archive/Rollouts"
 NOW=2026-12-15T00:00:00Z
-INVITE='What would make this wrong for you?'
 
 # note <slug> <status> <rollout | -> <heading | -> [frontmatter line]...: a task note of project $P
 note() {
@@ -179,10 +178,10 @@ ok "$rc|$(c 'd["count"], [x["id"] for x in d["cards"]], [(x["stop"]["task"], x["
   "0|(2, ['s1', 's2'], [('d-aside', 'set-aside'), ('d-gate', 'gate')])" \
   "O1: two cards, in needs-you order, the system's set-aside absent"
 ok "$(c '[[r["label"] for r in x["rows"]] for x in d["cards"]]')" \
-  "[['Why', 'Since', 'Proposal', 'What', 'Goal', 'Options', 'If you skip it', 'Your Note'], ['Why', 'Since', 'Proposal', 'What', 'Goal', 'Options', 'If you skip it', 'Your Note']]" \
+  "[['Why', 'Since', 'Proposal', 'What', 'Goal', 'Options', 'If you skip it'], ['Why', 'Since', 'Proposal', 'What', 'Goal', 'Options', 'If you skip it']]" \
   "O1: each card's rows, the proposal split into its four parts"
-ok "$(c '[(x["rows"][0].get("role"), x["rows"][-1]["text"], x["ask"]["question"].endswith(" " + x["rows"][-1]["text"]), x["stop"]["live"]) for x in d["cards"]]')" \
-  "[('why', '$INVITE', True, True), ('why', '$INVITE', True, True)]" "O1: Why is the why row; the Note invites; the ask ends with it; both live"
+ok "$(c '[(x["rows"][0].get("role"), x["rows"][-1]["label"], x["ask"]["question"] == x["ask"]["question"].rstrip(), x["stop"]["live"]) for x in d["cards"]]')" \
+  "[('why', 'If you skip it', True, True), ('why', 'If you skip it', True, True)]" "O1: Why is the why row; If you skip it is the last; the ask trails no space; both live"
 ok "$(c 'all(set(o) - {"asks_words"} == {"label", "description", "land"} for x in d["cards"] for o in x["options"])')" "True" \
   "O1: every option is its label, description and land (and asks_words when it asks his words)"
 ok "$(c 'L("d-gate"), L("d-gate", "land"), L("d-gate", "asks_words")')" \
@@ -207,14 +206,14 @@ ok "$(c 'L("d-aside"), L("d-aside", "land"), K["d-aside"]["options"][-1].get("as
 ok "$(c 'K["d-aside"]["recommended"], K["d-aside"]["options"][0]["description"].endswith(" Recommended: the copy was rewritten by hand"), K["d-aside"]["skip"], K["d-aside"]["action"]')" \
   "('Hand it back', True, 'Hand it back', 'Hand it back?')" "O1: … recommended with its reason, and a skip hands it back"
 ok "$(c 'K["d-aside"]["ask"]["question"]')" \
-  "Rewrite the copy stopped while being built. Proposed: Hand it back: the copy was rewritten by hand. $INVITE" \
+  "Rewrite the copy stopped while being built. Proposed: Hand it back: the copy was rewritten by hand." \
   "O1: the set-aside's ask question, led by its why, which names it"
 ok "$(c '[x["stop"]["task"] for x in d["cards"] if "closure" in x["stop"]]')" "[]" "O1 (p72-12): a chain's cards carry no closure"
 
 echo "== O1b a spend gate"
 cards --project Other --since 2026-12-10T00:00:00Z
 ok "$(c '[(x["stop"]["task"], x["recommended"], x["skip"], [r["label"] for r in x["rows"]]) for x in d["cards"]]')" \
-  "[('o-spend', None, 'Hold', ['Why', 'Since', 'If you skip it', 'Your Note'])]" "O1b: no proposal, no Proposal row, no pick, a skip that holds"
+  "[('o-spend', None, 'Hold', ['Why', 'Since', 'If you skip it'])]" "O1b: no proposal, no Proposal row, no pick, a skip that holds"
 
 echo "== O2 cleared[]"
 cards --project Demo --since 2026-12-10T00:00:00Z
@@ -513,7 +512,7 @@ ok "$(c '[[(r["label"], r["text"]) for r in x["rows"][2:4]] for x in d["cards"]]
   "[[('Sign in on', 'work, studio, home, animately, personal'), ('Open', 'a Session in \`$FOLDER\`')], [('Sign in on', 'work, home'), ('Open', 'a \`cc-web\` Session')]]|[]" \
   "O12: the card's rows name every Login that lacks it and what to open, and none is over a Stage Board's 300 characters"
 ok "$(c '" | ".join(x["ask"]["question"].split(". ", 1)[1] for x in d["cards"])')" \
-  "Sign in on work, studio, home, animately or personal: open a Session in \`$FOLDER\` and use its card's Sign in. $INVITE | Sign in on work or home: open a \`cc-web\` Session and use its card's Sign in. $INVITE" \
+  "Sign in on work, studio, home, animately or personal: open a Session in \`$FOLDER\` and use its card's Sign in. | Sign in on work or home: open a \`cc-web\` Session and use its card's Sign in." \
   "O12: the ask, which shows no rows, names them after the why"
 RK=$(c '[x["stop"]["keys"][0] for x in d["cards"] if x["stop"]["kind"] == "sign-in-room"][0]')
 cards; ok "$(c "$HELD")" "[('ro-r', 'sign-in-room'), ('ro-s', 'sign-in')]" "O12: the same two with no --project (Thursday's sitting)"

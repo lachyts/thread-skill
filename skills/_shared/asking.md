@@ -43,14 +43,14 @@ Every call you make for him is written down, never made silently:
 
 ## 3. The Framing
 
-A question of his carries five things, in this order:
+A question of his carries four things, in this order:
 
 1. **Plain words**: what the question is about, with no jargon; a term he has not met is said in full the first time.
 2. **The goal**: how the fork ties to the project's goal.
 3. **Gains and costs**: what each option gains and costs, in quality, robustness, his time and speed.
 4. **The pick**: your recommendation, measured against his priorities (§ 4).
-5. **The Note**: end with "What would make this wrong for you?" (or "where do you want to stay involved?"), so he
-   can correct a priority, not only pick an option.
+
+**His Note** is welcome and always read (§ 5), so he can correct a priority, not only pick an option, but it is never asked for: no question ends with a closing line that asks for one and no card carries a row for one, since a card's *In my words* and the question tool's *Other* already hold his words (ADR 0054's 2026-12-28 amendment).
 
 ## 4. The recommendation
 
@@ -60,7 +60,7 @@ autonomy over his time, so a recommendation against either carries its reason in
 
 ## 5. In a grill
 
-- Ask only *yours*, in rounds: every question that waits on no answer goes out together, each in the Framing with its recommended answer first and a Note invited, in an order that puts first the one that could moot the rest (an order inside the round, never a wait between questions). A round larger than one question-tool ask holds goes whole on one Board (`show_board`) on the Chorus Stage, or its asks go back to back off it; each round's answers decide what is askable in the next.
+- Ask only *yours*, in rounds: every question that waits on no answer goes out together, each in the Framing with its recommended answer first, in an order that puts first the one that could moot the rest (an order inside the round, never a wait between questions). A round larger than one question-tool ask holds goes whole on one Board (`show_board`) on the Chorus Stage, or its asks go back to back off it; each round's answers decide what is askable in the next.
 - Walk every *technical* and *priorities* branch yourself, from the code, the ADRs and CONTEXT.md, and show each in
   the grill as `Decided for you: <fork> → <call> (<owner>: <reason>)`, where he can overturn it.
 - End with the full Decided for you list, his overturns applied; an ADR the grill writes ends with its Decided for
@@ -76,15 +76,15 @@ autonomy over his time, so a recommendation against either carries its reason in
 - **Script-built rounds.** `estate-dispatch.py`'s `rounds` and `preflight` build the questions that orient-all § 4
   and schedule § 1.5 pass on verbatim, so their Framing comes from the grade (readiness-grade § Each decision: a
   decision's `goal` and its `stakes`, one line per option); its `plan` builds orient-all § 7's pick list. Each kind,
-  against the five points:
+  against the four points:
 
-| Kind | Plain words | Goal | Gains and costs | Pick | Note |
-| --- | --- | --- | --- | --- | --- |
-| One call / Grill | the decision's `question`, then, once its build's probe has landed (p68-1), `The probe ([[<probe>]]) found: <result>.` | its `goal` | each option's `stakes` line | recommended first, with its `why` | yes |
-| Ungraded | fixed text | none: nobody could read the task | fixed descriptions | `Leave it out`, with its reason | yes |
-| Sign-off | its gates, verbatim (ADR 0008); ahead of a rollout (schedule § 1.5), the act its grade's kind means, in one line shown with the question, or the credential gate its note declares, quoted verbatim in the question, one question per gate (p79-1), or the month line's figures as `unfinished-rollout.py spend-ahead` builds its question (p60-3) | none | what each answer signs | none: the authorisation is his (ADR 0008) | yes |
-| Unpark | the project's why | its why | each answer described | none: parking is his standing call (ADR 0041) | yes |
-| Pick list | each project and what waits on it | none: each project's own session holds its goal | what opening it starts (its orient session, its held rollout items, the repair that asks its sign-offs) | none: where his attention goes is his (ADR 0061) | yes |
+| Kind | Plain words | Goal | Gains and costs | Pick |
+| --- | --- | --- | --- | --- |
+| One call / Grill | the decision's `question`, then, once its build's probe has landed (p68-1), `The probe ([[<probe>]]) found: <result>.` | its `goal` | each option's `stakes` line | recommended first, with its `why` |
+| Ungraded | fixed text | none: nobody could read the task | fixed descriptions | `Leave it out`, with its reason |
+| Sign-off | its gates, verbatim (ADR 0008); ahead of a rollout (schedule § 1.5), the act its grade's kind means, in one line shown with the question, or the credential gate its note declares, quoted verbatim in the question, one question per gate (p79-1), or the month line's figures as `unfinished-rollout.py spend-ahead` builds its question (p60-3) | none | what each answer signs | none: the authorisation is his (ADR 0008) |
+| Unpark | the project's why | its why | each answer described | none: parking is his standing call (ADR 0041) |
+| Pick list | each project and what waits on it | none: each project's own session holds its goal | what opening it starts (its orient session, its held rollout items, the repair that asks its sign-offs) | none: where his attention goes is his (ADR 0061) |
 
 Sources: Chorus ADR 0110 (ask him only his questions), ADR 0054 (this gate in the plugin) and the estate brief,
 `~/.agents/knowledge/how-lachy-decides.md`.

@@ -165,10 +165,10 @@ rounds --rank R --scan S --budget N [--top K=15] [--needs-you F] [--vault V]: th
   0054 d8), each option's stakes line, the recommended one's ending " Recommended: <why>"; without, the grader's why
   on the recommendation and the bare label on the rest. A One call's text is `[[slug]] <question>`, then PROBE_FOUND
   (`The probe ([[<probe>]]) found: <result>.`) when its decision carries a landed probe's `probe` and `probeResult`
-  (p68-1), then its `goal` when it has one, then NOTE_INVITE; a sign-off's are `Sign off` (its description lists exactly the gates[] it signs)
-  and `Not now`; an Unpark offer's are unpark, snooze and kill (the kill names the project's open tasks). Every
-  question ends with NOTE_INVITE; sign-offs and Unpark offers carry no recommendation (the authorisation is his, ADR
-  0008; parking is his standing call, ADR 0041).
+  (p68-1), then its `goal` when it has one; a sign-off's are `Sign off` (its description lists exactly the gates[] it
+  signs) and `Not now`; an Unpark offer's are unpark, snooze and kill (the kill names the project's open tasks). No
+  question ends by asking for his Note (ADR 0054's 2026-12-28 amendment); sign-offs and Unpark offers carry no
+  recommendation (the authorisation is his, ADR 0008; parking is his standing call, ADR 0041).
   Output: {schema, today, budget, top[] {rank, slug, home, grade, shape, size, leverage, dueSoon, deadline, review,
   blockedBy} (small homes' ranked tasks only), live[] {slug, note, project (its home's name, or null), ownSession (its
   home is big), shape, progress, paused, pausedFor, pauseRequested, awaitingSignOff, live, pendingSignOffs[], error},
@@ -273,7 +273,7 @@ plan --rank R --scan S [--decided SLUG]... [--unparked NOTE]... [--signed SLUG].
   + signOffs + heldItems; an entry with none is left out. Ranked: parked last; dueSoon (any of its counted tasks) first,
   the earliest deadline first; crowned (standing crowned) first; weight, highest first; then the ready count; then the
   oldest `captured` among its counted tasks (none last); then name, then note. pickAsk is AskUserQuestion's `questions`
-  for it: [] with no entry, else one question {question (PICK_QUESTION, then NOTE_INVITE), header HEADERS["pick"],
+  for it: [] with no entry, else one question {question (PICK_QUESTION), header HEADERS["pick"],
   multiSelect true, options[]}: the top PICK_MAX entries, each labelled by label_for, its description opening
   `[[<link>]]: ` with its non-zero counts and what opening it starts (a big project's orient session, its held rollout
   items, and the repair that asks its sign-offs), then PICK_NONE. link is the name, or, for a twin (an entry whose name
@@ -537,16 +537,16 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
   answer: the One calls in rank order (`[[slug]] <question>`), then each `drop` candidate in --tasks order, kind
   one-call with `drop: true` (a doubt row's rank decision, a Drop row's ER.drop_decision(drop, None, "Drop it")), then
   each Grill's decisions in rank order (`[[slug]] (k/n) <question>`), each text
-  followed by PROBE_FOUND when its decision carries a landed probe's `probe` and `probeResult` (p68-1), its `goal`
-  when it has one and NOTE_INVITE (framing(), as rounds), then the ungraded in --tasks order
-  (`[[slug]] could not be graded (<reason>): leave it out of this rollout, or queue it as it stands? <NOTE_INVITE>`,
+  followed by PROBE_FOUND when its decision carries a landed probe's `probe` and `probeResult` (p68-1) and its `goal`
+  when it has one (framing(), as rounds), then the ungraded in --tasks order
+  (`[[slug]] could not be graded (<reason>): leave it out of this rollout, or queue it as it stands?`,
   UNGRADED_OPTIONS, `Leave it out` recommended, its description and UNGRADED_WHY saying why over his autonomy). The gate
   questions come between the Grills and the ungraded, in rank order (a task with no rank row last) and ASK_GATE_KINDS
   order within a task. Each open declared gate is one of its own, so he can sign one and leave another (`[[slug]]
-  <DECLARED_QUESTION> <NOTE_INVITE>`, quoting the gate whole, its `{of}` ` (k of n)` when the task has more than one;
+  <DECLARED_QUESTION>`, quoting the gate whole, its `{of}` ` (k of n)` when the task has more than one;
   GATE_OPTIONS with DECLARED_DESCRIPTIONS). With --ask-gates each other open kind is one, none for a note that cannot be
   read (`[[slug]]
-  <GATE_QUESTION> <NOTE_INVITE>`, its `{says}` GATE_SAYS quoting the rank row's `why` as the grader's reason, empty
+  <GATE_QUESTION>`, its `{says}` GATE_SAYS quoting the rank row's `why` as the grader's reason, empty
   with none; GATE_OPTIONS with GATE_DESCRIPTIONS). None is recommended: the authorisation is his, ADR 0008. Only his
   decisions and the sign-offs his grades name or his notes declare are asked: the rank's decisions[] hold only his
   (ADR 0054). Options are
@@ -629,8 +629,6 @@ RECOMMENDED = " (Recommended)"
 ELLIPSIS = "…"
 HEADERS = {"sign-off": "Sign-off", "one-call": "One call", "unpark": "Unpark", "grill": "Grill", "ungraded": "Ungraded",
            "pick": "Open", "gate": "Gate ahead"}
-# The Framing's Note (asking.md § 3): the last words of every question this script builds (ADR 0054 d8).
-NOTE_INVITE = "What would make this wrong for you?"
 # schedule § 1.5's question for a task the grading could not grade (its options, the recommendation first).
 UNGRADED_OPTIONS = ("Leave it out", "Queue it as it stands")
 UNGRADED_QUESTION = "could not be graded ({why}): leave it out of this rollout, or queue it as it stands?"
@@ -1358,11 +1356,10 @@ def label_for(k, full, recommended, numbered=False):
 def framing(d):
     """(suffix, descriptions): a rank decision's Framing (asking.md § 3, ADR 0054 d8). The suffix follows the question
     text: PROBE_FOUND when the decision carries a string `probe` and `probeResult` (a landed probe's, p68-1; the result's
-    trailing `.` and spaces cut first), then its `goal`, when it has one, then NOTE_INVITE. The descriptions, one per
-    option in the decision's order (the
-    recommendation first): with `stakes` (one non-empty line per option, as estate-rank.py passes it), each option's
-    stakes line, the recommended one's ending " Recommended: <why>"; without, the why on the recommendation and nothing
-    on the rest (Rounds.options shows a bare label then)."""
+    trailing `.` and spaces cut first), then its `goal`, when it has one: "" with neither. The descriptions, one per
+    option in the decision's order (the recommendation first): with `stakes` (one non-empty line per option, as
+    estate-rank.py passes it), each option's stakes line, the recommended one's ending " Recommended: <why>";
+    without, the why on the recommendation and nothing on the rest (Rounds.options shows a bare label then)."""
     fulls = list(d.get("options") or [])
     why = d.get("why") or "the grader's recommendation"
     stakes = d.get("stakes")
@@ -1377,7 +1374,7 @@ def framing(d):
     if isinstance(probe, str) and probe.strip() and found:
         suffix = " " + PROBE_FOUND.format(probe=probe.strip(), result=found)
     goal = d.get("goal")
-    suffix += (" " + goal.strip() if isinstance(goal, str) and goal.strip() else "") + " " + NOTE_INVITE
+    suffix += " " + goal.strip() if isinstance(goal, str) and goal.strip() else ""
     return suffix, descs
 
 
@@ -1655,7 +1652,7 @@ class Rounds:
         if so["bounced"]:
             text += (" The plan judge bounced this plan (ADR 0038): its feedback is under %s."
                      % self.M.RR.GATE_BOUNCE_SECTION)
-        text += " " + NOTE_INVITE  # no pick: the authorisation is his (ADR 0008)
+        # no pick: the authorisation is his (ADR 0008)
         descs = ["Signs exactly: " + " · ".join(so["gates"]), "Leaves it set aside; nothing is written"]
         opts, labels = self.options(SIGN_OFF_OPTIONS, descs, False)
         questions.append({"question": text, "header": HEADERS["sign-off"], "multiSelect": False, "options": opts})
@@ -1686,9 +1683,9 @@ class Rounds:
         names = ", ".join(open_tasks[:KILL_NAMES_MAX]) + (
             " and %d more" % (n - KILL_NAMES_MAX) if n > KILL_NAMES_MAX else "")
         sw = u.get("snoozeWrite") or {}
-        text = "[[%s]]: %s. Unpark, snooze or kill it? %s" % (
-            u["project"], u.get("why") or "parked with %d ready task%s" % (ready, "" if ready == 1 else "s"),
-            NOTE_INVITE)  # no pick: parking is his standing call (ADR 0041)
+        # no pick: parking is his standing call (ADR 0041)
+        text = "[[%s]]: %s. Unpark, snooze or kill it?" % (
+            u["project"], u.get("why") or "parked with %d ready task%s" % (ready, "" if ready == 1 else "s"))
         descs = ["status: queued; its Ready, unheld work starts this pass",
                  "asked again after %s, or sooner if its Ready work grows past %s"
                  % (sw.get("snoozed_until"), sw.get("snoozed_ready")),
@@ -2192,9 +2189,8 @@ class Plan:
             names.append(e["name"])
             notes.append(e["note"])
         opts.append({"label": PICK_NONE, "description": PICK_NONE_DESCRIPTION})
-        text = "%s %s" % (PICK_QUESTION, NOTE_INVITE)
-        return {"pickAsk": [{"question": text, "header": HEADERS["pick"], "multiSelect": True, "options": opts}],
-                "pickIndex": {"question": text, "labels": labels + [PICK_NONE], "names": names + [None],
+        return {"pickAsk": [{"question": PICK_QUESTION, "header": HEADERS["pick"], "multiSelect": True, "options": opts}],
+                "pickIndex": {"question": PICK_QUESTION, "labels": labels + [PICK_NONE], "names": names + [None],
                               "notes": notes + [None]}}
 
     def rollouts(self):
@@ -3583,8 +3579,8 @@ class Preflight:
     def ungraded(self, k, why, questions, index):
         q = UNGRADED_QUESTION.format(why=why)
         d = {"question": q, "options": list(UNGRADED_OPTIONS), "recommendation": UNGRADED_OPTIONS[0], "why": UNGRADED_WHY}
-        self.ask(k, "ungraded", "[[%s]] %s %s" % (self.shown[k], q, NOTE_INVITE), UNGRADED_OPTIONS, UNGRADED_DESCRIPTIONS,
-                 d, questions, index)
+        self.ask(k, "ungraded", "[[%s]] %s" % (self.shown[k], q), UNGRADED_OPTIONS, UNGRADED_DESCRIPTIONS, d,
+                 questions, index)
 
     def gate_q(self, k, kind, act, of, questions, index):
         """One open gate's sign-off question, as Rounds.sign_off_q builds one: no pick, the authorisation is his (ADR
@@ -3595,7 +3591,7 @@ class Preflight:
         says = GATE_SAYS.format(why=fold(why)) if isinstance(why, str) and why.strip() else ""
         asks = (DECLARED_QUESTION.format(of=of, gate=act["gate"]) if act else
                 GATE_QUESTION.format(a=article(kind), kind=kind, says=says))
-        text = "[[%s]] %s %s" % (self.shown[k], asks, NOTE_INVITE)
+        text = "[[%s]] %s" % (self.shown[k], asks)
         opts, labels = Rounds.options(GATE_OPTIONS, DECLARED_DESCRIPTIONS if act else GATE_DESCRIPTIONS, False)
         questions.append({"question": text, "header": HEADERS["gate"], "multiSelect": False, "options": opts})
         index.append({"question": text, "kind": "gate", "slug": self.shown[k], "note": self.note_of(k), "gate": kind,
