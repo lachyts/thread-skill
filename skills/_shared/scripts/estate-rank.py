@@ -157,7 +157,7 @@ this grade, or by its landed probe's fork. The grader settles what that cannot s
 answered}`, a question of his record that names the pick otherwise, or `{line, notAPick}`, why the line hands him none.
 validate() checks its shape and picks() the rest; an entry that names no open line, no recorded question, or a question
 that already settles another noun of the line is warned and ignored, and one it accepts stays on the row and is a
-warning too, so no pick is waved through unseen. A task with a line still open carries `picks` and goes to Orient ({to:
+warning too, so no pick is settled unseen. A task with a line still open carries `picks` and goes to Orient ({to:
 Orient, why: "pick"}) unless it is there already, its terms[] rows dropped; one the grader called Drop, doubted or not,
 carries them and is not raised (estate-dispatch.py's preflight reads them when he keeps it).
 

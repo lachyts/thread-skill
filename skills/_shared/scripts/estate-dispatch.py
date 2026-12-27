@@ -471,7 +471,8 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
     it rests on his answer. Named --decided, in as `decided` only when its note records the answer, read after the first
     closure step: a doubt row's rank decision through unrecorded() first, then ER.drop_answer: Keep it stays in, but
     with `picks` on its rank row leaves as `orient`, with its `home` and PICK_FIRST (p79-2: he kept a task whose brief
-    still hands him a pick, which a Drop is never raised for); Drop it leaves as `dropped`; none, or any other answer, leaves as `unrecorded`, UNRECORDED_ANSWER naming
+    still hands him a pick, which a Drop is never raised for); Drop it leaves as `dropped`; none, or any other answer,
+    leaves as `unrecorded`, UNRECORDED_ANSWER naming
     `Drop this task?` (UNRECORDED_NOTE when the note cannot be read);
   - Orient: out (`orient`, with its `home`), decided or not; its reason PROBE_LOST when its rank row's `probeLine` state
     is lost (p68-1: its probe was dropped, left no result, or is no task note, its line names the task itself, or the
@@ -3147,8 +3148,8 @@ class Preflight:
     """schedule § 1.5's split of its candidates (the module docstring's preflight paragraph). Reads the rank, the scan
     and the note of each decided One call or Grill still in after the first closure step (unrecorded), and then of each
     GATED_WHYS candidate, for the credential gates it declares (gates_step) and, with ask_gates, the kinds its grade
-    names (gates_of); ER is loaded for slug_key, a recorded Drop answer and pick_how, GI (gated_inputs.py) for the gates. repo is the checkout whose
-    declared classes can record a gate, None for `[defaults]` alone."""
+    names (gates_of); ER is loaded for slug_key, a recorded Drop answer and pick_how, GI (gated_inputs.py) for the
+    gates. repo is the checkout whose declared classes can record a gate, None for `[defaults]` alone."""
 
     def __init__(self, ER, rank, scan, tasks, kept, decided, deps, GI, hands=(), ask_gates=False, repo=None):
         self.ER, self.rank, self.scan, self.GI = ER, rank, scan, GI
