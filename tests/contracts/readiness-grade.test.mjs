@@ -1,6 +1,6 @@
 // The Readiness grade's prose contract (p25-2; ADR 0041): skills/_shared/readiness-grade.md is the grading agents'
 // brief and the ranking's prose, skills/_shared/scripts/estate-rank.py does the deterministic half, and CONTEXT.md
-// words the terms. Thirteen rules pin them to each other:
+// words the terms. Fourteen rules pin them to each other:
 //   c1  the doc's twelve `##` headings, in order (orient-all's SKILL.md and this test cite them).
 //   c2  the grade names agree three ways: the doc's § The grade bullets, the script's GRADES and the bold names in
 //       CONTEXT.md **Readiness grade**.
@@ -43,6 +43,10 @@
 //       is never written by the grader; § The raise names `why: "probe first"`; § Dependencies holds on a probe in
 //       flight or unread; § Output carries `probeFirst` and when to leave it off (tests/estate-rank.test.mjs R12 pins
 //       the script side).
+//   c14 a pick the brief hands him (p79-2, ADR 0047's 2026-12-28 amendment): § What the agent reads runs `estate-rank.py
+//       picks`; § The grade's **A pick the brief hands him.** says such a task is not Ready and gives its three routes;
+//       § Each decision keeps the brief's own noun in the question; § The raise names `why: "pick"`; § Output carries
+//       both `picksSettled` forms and when to leave it off (tests/estate-rank.test.mjs R13 and R14 pin the script side).
 // One pure function, check(files, consts), returns the failing rules; the script's constants come from a python child
 // that loads estate-rank.py, gated_inputs.py and run_record.py by path (importing each runs no sibling and writes no
 // bytecode).
@@ -235,6 +239,14 @@ function check(files, consts) {
   need('c13', '§ Dependencies', C(deps), ['in flight or unread included'])
   need('c13', '§ Output', sec(doc, 'Output'), ['"probeFirst":', 'Leave `probeFirst` off'])
 
+  // c14: a pick the brief hands him is made, or its choices shown to him, before the run (p79-2).
+  need('c14', '§ What the agent reads', C(sec(doc, 'What the agent reads')), ['estate-rank.py picks <note>...', 'the recall floor for a pick'])
+  need('c14', '§ The grade', grade, ['**A pick the brief hands him.**', 'is not Ready', '*You can draw the choices now*',
+    '*The choices need the build first*', '*You cannot draw them*', '`picksSettled`'])
+  need('c14', '§ Each decision', C(sec(doc, 'Each decision')), ["keeps the brief's own noun", 'needs both nouns asked'])
+  need('c14', '§ The raise', C(sec(doc, 'The raise')), ['`why: "pick"`', 'A Drop is recorded, never raised'])
+  need('c14', '§ Output', C(sec(doc, 'Output')), ['"answered":', '"notAPick":', 'Leave `picksSettled` off'])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -256,7 +268,7 @@ const only = (files, consts, rules, what) => {
   assert.deepEqual(r.fails, rules, `${what}: ${r.details.join('\n')}`)
 }
 
-test('the doc, the script, CONTEXT.md and ADR 0041 agree (c1-c13)', () => {
+test('the doc, the script, CONTEXT.md and ADR 0041 agree (c1-c14)', () => {
   const r = check(FILES, CONSTS)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
@@ -335,4 +347,10 @@ test('control c13: a probe-first task graded Orient by hand, or a grader told to
   only(swap(FILES, DOC, "keep the fork's own grade", 'grade it Orient yourself'), CONSTS, ['c13'], 'c13 grade')
   only(swap(FILES, DOC, '`probe` and `probeResult`: never written by the grader', '`probe` and `probeResult`: the grader writes them'),
     CONSTS, ['c13'], 'c13 result')
+})
+
+test('control c14: a handed-over pick left Ready, a question free to lose its noun, or a Drop raised for one fails c14 alone', () => {
+  only(swap(FILES, DOC, 'nobody has made is not\nReady', 'nobody has made is\nReady'), CONSTS, ['c14'], 'c14 grade')
+  only(swap(FILES, DOC, "keeps the brief's own noun", 'uses any words'), CONSTS, ['c14'], 'c14 noun')
+  only(swap(FILES, DOC, 'is recorded, never raised', 'is raised too'), CONSTS, ['c14'], 'c14 drop')
 })

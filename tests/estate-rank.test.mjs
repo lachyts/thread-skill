@@ -10,6 +10,8 @@
 // R10 (p50-3, ADR 0077: the Drop grade and its doubt rules) ranks a vault of its own, VD.
 // R11 (p60-6: the term check) ranks V's scan under two temp HOMEs of its own, one holding Act's declared repo's CONTEXT.md.
 // R12 (p68-1, ADR 0047's 2026-12-16 amendment: a fork that rests on a probe) ranks a vault of its own, VR.
+// R13 (p79-2, ADR 0047's 2026-12-28 amendment: a pick the brief hands him) ranks a vault of its own, VW; R14 runs the
+// `picks` verb over one table of phrasings, the closed set of them.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -1421,4 +1423,190 @@ test('R12. probe first: an uncut fork goes to Orient; a cut build waits on its o
     [false, false, []])
   assert.deepEqual([j.invalid, j.ungraded], [[], []])
   assert.equal(j.counts.decisions, j.decisions.length)
+})
+
+// ---- R13. A pick the brief hands him is asked before the run (p79-2, ADR 0047's 2026-12-28 amendment) -------------------
+// Its own vault VW, project Wo, one row per task: its slug, its note's body, its grade and what the ranker makes of it
+// ({grade, from (the grade the pick raised it from), open (each open line's nouns), settled, warn, termed}).
+test('R13. a pick the brief hands him: with no answer on record and no decision asking it the task goes to Orient, whatever its grade; an answer, a question or a settled entry that names it lets it run', () => {
+  const VW = path.join(S, 'vw')
+  write(path.join(VW, 'Work', 'Projects', 'Wo.md'), fm('tags:\n  - project\nstatus: active'))
+  const CARD = 'The wording comes to him on a card.'
+  // smart-slider-p11-5's own two lines, the case this answers (Watch 5d389d35).
+  const P115 = "- **The wording is Lachy's** (he steers widget look and copy). Bring him the candidate lines as a card before this ships, each shown in the widget.\n\n" +
+    '**Verify:** Lachy has picked the wording from a card; the stories show both states.'
+  const BOTH = 'The wording and the icon come to him.'
+  const LINES = 'The wording is his, so bring him the candidate lines.'
+  const ahead = (...rows) => '\n\n## Decisions (asked ahead 2026-10-18)\n\n' +
+    rows.map(([q, a]) => `- ${q} → ${a} (asked at /thread:schedule; recommended: B)`).join('\n')
+  const WHICH = ['Which wording ships on the strip?', 'B']
+  const SIZE = ['After a fit, should the preview show the smaller picture at its real size?', 'Real size']
+  const ask = (question, extra = {}) => ({ ...D(question, 'The short one', ['The short one', 'The long one']), owner: 'yours',
+    goal: 'Keeps the strip plain to a visitor.', stakes: ['gains a; costs b', 'gains c; costs d'], ...extra })
+  const ready = (extra = {}) => ({ grade: 'Ready', shape: 'parallel', ...extra })
+  const call = (question, extra = {}) => ({ grade: 'One call', shape: 'parallel', decisions: [ask(question)], ...extra })
+  const settle = (entry, line = CARD) => ready({ picksSettled: [{ line, ...entry }] })
+  const OPEN = (open = [['wording']], from = 'Ready') => ({ grade: 'Orient', from, open })
+  const RUNS = { grade: 'Ready' }
+  const ROWS = [
+    // Nobody has made the pick.
+    ['bare', CARD, ready(), OPEN()],
+    ['p115-other', P115 + ahead(SIZE), ready(), OPEN([['wording'], ['wording']])],
+    ['icon-left', BOTH + ahead(WHICH), ready(), OPEN([['icon']])],
+    ['line-word', CARD + ahead(['Which line of the strip holds the size?', 'The second']), ready(), OPEN()],
+    ['defers', CARD + ahead([WHICH[0], 'Wait for the build']), ready(), OPEN()],
+    ['later-wait', CARD + ahead(WHICH, [WHICH[0], 'Wait: show me both first']), ready(), OPEN()],
+    ['decided-section', `${CARD}\n\n## Decided for you (2026-10-18)\n\n- Which wording ships? → B`, ready(), OPEN()],
+    ['decided-sub', `${CARD}${ahead(SIZE)}\n\n### Decided for you\n\n#### Technical\n\n- Which wording ships? → B`, ready(), OPEN()],
+    ['kept-drop', CARD + ahead(['Drop this task? It looks stale: the wording shipped', 'Keep it']), ready(), OPEN()],
+    ['other-call', CARD, call('Which page carries the strip?'), OPEN([['wording']], 'One call')],
+    ['noun-lost', CARD, call('Which exact words should a visitor read under a shrunk picture?'), OPEN([['wording']], 'One call')],
+    // He has made it, or this pass asks it.
+    ['answered', CARD + ahead(WHICH), ready(), RUNS],
+    ['p115-answered', P115 + ahead(SIZE, WHICH), ready(), RUNS],
+    ['both-answered', BOTH + ahead(WHICH, ['Which icon leads it?', 'The arrow']), ready(), RUNS],
+    ['generic', 'Bring Lachy the options before it ships.' + ahead(['Which option should the dial open on?', 'The first']), ready(), RUNS],
+    ['grilled', `${CARD}\n\n## Decisions (2026-10-18 grill)\n\n- ${WHICH.join(' → ')}`, ready(), RUNS],
+    ['handed-back', `${CARD}\n\n## Repair input\n\n- 2026-10-18T09:40+11:00 needs you (block 12f55d7def4f; handed back 2026-10-18T09:40+11:00): ` +
+      '"For the strip, which wording should ship: A "Made smaller" or B?" → B: names the size.', ready(), RUNS],
+    ['agent-ruled', `${CARD}\n\n## Repair input\n\n- 2026-10-18T09:40+11:00 decision (block 12f55d7def4f): "Which wording ships?" → B`,
+      ready(), OPEN()],
+    ['left-aside', `${CARD}\n\n## Repair input\n\n- 2026-10-18T09:40+11:00 needs you (block 12f55d7def4f; superseded 2026-10-18T10:02+11:00): ` +
+      '"Which wording ships?" → B\n- 2026-10-18T10:02+11:00 needs you (block 12f55d7def4f; left): "Which wording ships?" → Leave it out of this run', ready(), OPEN()],
+    ['ruling', `${CARD}\n\n## Notes\n\n- 2026-10-18T09:40:00Z orient ruling: which wording ships → B`, ready(), RUNS],
+    ['asks-it', CARD, call('Which of these is the wording?'), { grade: 'One call', termed: true }],
+    ['asks-plainly', CARD, call('Which wording, meaning the exact words a visitor reads under a shrunk picture, should ship?'), { grade: 'One call' }],
+    ['session', CARD, ready({ shape: 'session' }), RUNS],
+    ['said-not-handed', 'The test expects "the wording comes to him" and `bring him the options`.\n\n```\nThe wording comes to him.\n```', ready(), RUNS],
+    // The grader's own word for it: a recorded question that names the pick otherwise, or a line that hands him none.
+    ['settled-asked', LINES + ahead(['What should that line say?', 'Made smaller']), settle({ answered: 'what should  that line say?' }, LINES),
+      { ...RUNS, settled: 'The wording is his, so bring him the candidate lines" (answered: What should that line say?)' }],
+    ['settled-none', CARD, settle({ notAPick: 'the card is the one p11-4 already showed him' }),
+      { ...RUNS, settled: 'The wording comes to him on a card" (not a pick: the card is the one p11-4 already showed him)' }],
+    ['no-such-question', CARD, settle({ answered: 'What should the strip say?' }), { ...OPEN(), warn: 'no question he has answered' }],
+    ['deferred-question', CARD + ahead(['What should the strip say?', 'Not yet']), settle({ answered: 'What should the strip say?' }),
+      { ...OPEN(), warn: 'no question he has answered' }],
+    ['other-noun', BOTH + ahead(WHICH), settle({ answered: WHICH[0] }, BOTH), { ...OPEN([['icon']]), warn: 'settles only wording' }],
+    ['both-keys', CARD + ahead(['What should the strip say?', 'B']), settle({ answered: 'What should the strip say?', notAPick: 'x' }),
+      { ...OPEN(), warn: 'needs its line and one of answered or notAPick' }],
+    ['bare-why', CARD, settle({ why: 'the implementer can choose' }), { ...OPEN(), warn: 'needs its line and one of answered or notAPick' }],
+    ['no-such-line', CARD, settle({ notAPick: 'x' }, 'The colour comes to him.'), { ...OPEN(), warn: 'names no open pick' }],
+    // Beside the probe (R12) and the Drop (R10).
+    ['draws-ahead', CARD, { grade: 'Orient', shape: 'parallel', probeFirst: 'the wording tiles' }, { grade: 'Orient', open: [['wording']] }],
+    ['choice-task', `${CARD}\n\n**Verify:** a \`- <stamp> probe result: …\` line names the three wordings.`, ready(), RUNS],
+    ['waits', `${CARD}\n\n## Notes\n\n- 2026-10-18T08:00:00Z probe first: [[choice-task]]; its fork, after it lands: which wording`, ready(), RUNS],
+    ['landed', `${CARD}\n\n## Notes\n\n- 2026-10-18T08:00:00Z probe first: [[tiles]]; its fork, after it lands: which wording`,
+      call('Which tile ships?'), { grade: 'One call' }],
+    ['drop-sure', CARD, { grade: 'Drop', shape: 'parallel', drop: { reason: 'stale', confidence: 'high', why: 'the wording shipped' } },
+      { grade: 'Drop', open: [['wording']] }],
+    ['drop-doubted', CARD, { grade: 'Drop', shape: 'parallel', drop: { reason: 'stale', confidence: 'low', why: 'the wording shipped' } },
+      { grade: 'One call', open: [['wording']] }],
+  ]
+  const task = (slug, body, dir = path.join(VW, 'Work', 'Tasks'), status = 'open') => write(path.join(dir, `${slug}.md`),
+    fm(`tags:\n  - task\nstatus: ${status}\nprojects:\n  - "[[Wo]]"`, `\n# Task ${slug}\n\n${body}\n`))
+  for (const [slug, body] of ROWS) task(slug, body)
+  task('tiles', '## Notes\n\n- 2026-10-19T09:00:00Z probe result: three tiles, A to C', path.join(VW, 'Work', 'Tasks', 'Archive'), 'done')
+  const sc = spawnSync('python3', [SCAN, '--vault', VW, '--today', TODAY, '--deadline', '0'], { encoding: 'utf8', cwd: S, env, timeout: 60000 })
+  assert.equal(sc.status, 0, sc.stderr)
+  const scanVw = path.join(S, 'scan-vw.json')
+  write(scanVw, sc.stdout)
+  const grades = gradesFile('picks', { project: 'Wo', tasks: ROWS.map(([slug, , { grade, shape, ...extra }]) => G(slug, grade, shape, extra)) })
+  const j = ok(py(['rank', '--scan', scanVw, '--today', TODAY, '--grades', grades]))
+  fieldsHold(j)
+  assert.deepEqual([j.invalid, j.ungraded], [[], []])
+  const oriented = j.orient.flatMap((o) => o.tasks)
+  for (const [slug, , , want] of ROWS) {
+    const r = row(j, slug)
+    const raised = r.raised.filter((x) => x.why === 'pick')
+    assert.deepEqual([r.grade, raised, (r.picks ?? []).map((p) => p.open), oriented.includes(slug), j.terms.some((x) => x.slug === slug)],
+      [want.grade, want.from ? [{ from: want.from, to: 'Orient', why: 'pick' }] : [], want.open ?? [], want.grade === 'Orient', Boolean(want.termed)], slug)
+    const said = j.warnings.filter((w) => w.startsWith(`${slug}: `))
+    if (want.settled) assert.deepEqual(said, [`${slug}: the grade settled a pick its brief hands him: "${want.settled}`], slug)
+    else if (want.warn) assert.ok(said.length === 1 && said[0].includes(want.warn), `${slug}: ${said.join('\n')}`)
+    else assert.deepEqual(said, [], slug)
+    assert.equal('picksSettled' in r, Boolean(want.settled), slug)
+  }
+  assert.deepEqual(row(j, 'bare').picks, [{ line: CARD, said: 'The wording comes to him on a card', nouns: ['wording'], open: ['wording'] }])
+  assert.equal(row(j, 'bare').rank, null)
+  assert.ok(row(j, 'answered').rank > 0)
+  assert.deepEqual(row(j, 'settled-none').picksSettled,
+    [{ line: CARD, notAPick: 'the card is the one p11-4 already showed him', said: 'The wording comes to him on a card' }])
+})
+
+// ---- R14. The `picks` verb: the phrasings that hand him a pick, a closed set (p79-2) ------------------------------------
+// One note per row, one run. Each row is a line and the nouns it hands him ([] for a line that hands him none); a third
+// entry is what the note records, and a fourth what that leaves open.
+test('R14. picks: the closed set of phrasings that hand him a pick, the noun each one names, and what the note leaves open; an unreadable note exits 2', () => {
+  const asked = (q) => `\n\n## Decisions (asked ahead 2026-10-18)\n\n- ${q} → B`
+  const ROWS = [
+    // Real notes: smart-slider-p9-4, smart-slider-p11-5, the elbow landing, quote-videos-p2-4.
+    ["The on-screen note's wording is widget copy, which Lachy steers: bring him the copy before it ships.", ['copy']],
+    ["- **The wording is Lachy's** (he steers widget look and copy). Bring him the candidate lines as a card before this ships.", ['wording', 'line']],
+    ['**Verify:** Lachy has picked the wording from a card; the stories show both states.', ['wording']],
+    ['- What the landing should show there is a look-and-feel call (which saving the dial opens on): bring Lachy the options in the widget before it ships.', ['option']],
+    ['Bring the corpus pipeline choice to Lachy: he steers pipelines (which corpus, which model).', ['choice']],
+    // The five forms.
+    ['The wording comes to him first.', ['wording']],
+    ['The wording does not ship before it comes to him.', ['wording']],
+    ['The two mock-ups go back to Lachy.', ['mockup']],
+    ['Each layout is brought to him at Integration.', ['layout']],
+    ['The palette is put to him as a card.', ['palette']],
+    ['Show Lachy three icons in the strip.', ['icon']],
+    ['Give him a card with three wordings.', ['wording']],
+    ['Put the title to him.', ['title']],
+    ['The colour is his to choose.', ['colour']],
+    ['The final say on the wording and the icon is his.', ['wording', 'icon']],
+    ['The layout stays his — he steers how it looks.', ['layout']],
+    ['The label is his pick.', ['label']],
+    ['- **Verify:** he picked which thumbnail ships.', ['thumbnail']],
+    // Coordinated nouns, and the noun a phrase is about.
+    ['The wording, the icon and its colour come to him.', ['wording', 'icon', 'colour']],
+    ['The wording, which Lachy steers, and the icon are his.', ['wording', 'icon']],
+    ['Show him the wording and update the label.', ['wording']],
+    ['Once the layout is in, the wording comes to him.', ['wording']],
+    ['The label ships before the page goes to him.', []],
+    ['The label wording comes to him.', ['wording']],
+    ['The wording of the label comes to him.', ['wording']],
+    ['Bring him two mock-ups of the layout.', ['layout']],
+    // Not his pick: a no, a pick already made, another subject, somebody else's words.
+    ['The wording never comes to him.', []],
+    ['The wording no longer comes to him.', []],
+    ['The wording does not come to him.', []],
+    ["Do not bring him the options, and don't ever show him the layout.", []],
+    ['If not, bring him the options.', ['option']],
+    ['Do not put the service choice to him again.', []],
+    ['He picked **2** on the card.', []],
+    ['He picks at one sitting [[the-wording-is-his]].', []],
+    ['The strip was shown to him first.', []],
+    ['The palette is his favourite.', []],
+    ['The wording comes to himself, and the label goes to Lachy\'s page.', []],
+    ['Lachy has picked the wording from a card.', []],
+    ['The page says “bring him the options” and `the wording comes to him`.', []],
+    ['## The wording comes to him\n\n## Blocker diagnosis (2026-10-18)\n\nThe wording comes to him.\n\n### Tried\n\nBring him the options.', []],
+    ['### Decided for you\n\nThe wording comes to him.\n\n## Scope\n\nThe icon comes to him.', ['icon']],
+    // One canonical noun, both sides.
+    ['Bring him the copies.' + asked('Which copy ships?'), ['copy'], []],
+    ['Bring him the mock-ups.' + asked('Which mockup ships?'), ['mockup'], []],
+    ['The color comes to him.' + asked('Which colours lead?'), ['colour'], []],
+    ['The label and the title come to him.' + asked('Which **title** ships?'), ['label', 'title'], ['label']],
+    ['Bring him the candidate lines.' + asked('Which option ships?'), ['line'], ['line']],
+  ]
+  const dir = path.join(S, 'picks')
+  const files = ROWS.map(([body], i) => { const p = path.join(dir, `n${String(i).padStart(2, '0')}.md`); write(p, fm('tags:\n  - task', `\n${body}\n`)); return p })
+  const run = py(['picks', ...files])
+  assert.equal(run.status, 0, run.stderr)
+  const out = run.stdout.trim().split('\n').map((l) => JSON.parse(l))
+  assert.deepEqual(out.map((o) => o.note), files)
+  for (const [i, [body, nouns, open]] of ROWS.entries()) {
+    const flat = (key) => [...new Set(out[i].picks.flatMap((p) => p[key]))]
+    assert.deepEqual(flat('nouns'), nouns, body)
+    if (open) assert.deepEqual(flat('open'), open, body)
+  }
+  const [real] = out[1].picks
+  assert.deepEqual([real.said, real.open], ["The wording is Lachy's", ['wording']])
+  const missing = path.join(dir, 'none.md')
+  const bad = py(['picks', files[5], missing])
+  assert.equal(bad.status, 2)
+  assert.deepEqual(JSON.parse(bad.stdout).note, files[5])
+  assert.match(bad.stderr, /^estate-rank: cannot read the note .*none\.md: [^\n]+\n$/)
 })

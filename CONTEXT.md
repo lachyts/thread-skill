@@ -81,7 +81,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   Lachy's own decisions count: a fork the grader settles with evidence, a
   technical or priorities call, is ruled now and written as Decided for you,
   never asked (ADR 0054). A decision of his the agent cannot recommend on with
-  confidence raises the grade one step. Each grade is kept in the Grade log
+  confidence raises the grade one step, and a brief that hands him a pick
+  nobody has made is not Ready: it is asked, or its choices drawn, before the
+  run (ADR 0047's p79-2 amendment). Each grade is kept in the Grade log
   (§ Run record and tuning).
   _Avoid_: tier 1/2/3, traffic lights.
 - **Owner** — who a question belongs to, labelled before anything is asked

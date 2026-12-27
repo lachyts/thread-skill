@@ -78,6 +78,10 @@ writes nothing but those grades files: no vault edit, no repo or git write, no f
   sign-off is the ranker's to waive, never the grade's (§ The ranking, **Leverage**). A
   `gated_inputs: test_logins:` stderr line (exit 1) means only that the declared test Logins could not be read: every
   note still printed, so the hits stand as read (fail closed), never a sweep failure.
+- The pick reading, `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-rank.py picks <note>...`: one JSON
+  line a note, with each line of it that hands Lachy a pick, the nouns that line hands him, and the ones its record
+  leaves `open`. An `open` noun is the recall floor for a pick (§ The grade, **A pick the brief hands him.**): each one
+  is asked, sent to Orient or settled, never passed over.
 
 ## The grade
 
@@ -137,6 +141,25 @@ ignores a mark. Once the probe has landed (its note carries its `- <stamp> probe
 the build's fork as a decision of his unless its note records the answer, and read the result to recommend: the
 ranker puts the result into the question. A ruled fork and a session fork (kinds 2 and 3 above) are never marked: no
 question of his rests on the probe.
+
+**A pick the brief hands him.** A `parallel` or `serial` task whose brief hands Lachy a pick nobody has made is not
+Ready, however sound the rest of it: "the wording comes to him on a card" or "bring him the options" stops the build
+for him mid-run (p79-2, ADR 0047's 2026-12-28 amendment; Watch `5d389d35`: a task graded Ready over those very words
+waited 35 hours for its pick). The pick is made, or its choices are shown to him, before the run, by one of three
+routes:
+- *You can draw the choices now*, from the note, the code and his priorities: write the pick as a decision of his, its
+  options the choices themselves (the candidate words, never "A or B"), so the round asks it.
+- *The choices need the build first* (a look, or a state that does not exist yet): grade Orient with `probeFirst`
+  naming the build that draws them. Orient's reshuffle cuts the task, and the piece that draws the choices runs first.
+- *You cannot draw them*, though no build is needed: grade Orient, and the orient draws them for its Board.
+
+The ranker holds the grade to the note's own words: a line `picks` finds, whose noun no recorded answer and no decision
+of his in the grade names, sends the task to Orient (§ The raise). Where that reading is wrong, say so in
+`picksSettled` (§ Output), one entry a line: `answered`, the recorded question, word for word, that made the pick under
+another name; or `notAPick`, why the line hands him none (another note or an ADR ruled the pick, it belongs to a later
+task, or the words are about something else). It is never for a pick an implementer could make, since the brief gave it
+to him, and he is shown each entry. The script reads a closed set of phrasings: a pick worded outside it is still yours
+to catch.
 
 **Saving research is no fork.** Research is saved without Lachy's yes (estate ADR 0026, which retired research-landing's
 ask-first Step 0): a task that files research in the vault is never raised for the save, and the save is no sign-off
@@ -218,6 +241,12 @@ row in its output's `terms[]` (estate-rank.py's header holds the rule). A row is
 the lead rewords a term Lachy has not met, leaves a plain word as it is, and ranks once more before anything logs or
 drops (schedule § 1.5 step 5; orient-all § 2 step 6).
 
+**The noun of a pick.** A question that covers a pick the brief hands him (§ The grade) keeps the brief's own noun, and
+explains it beside it: "Which wording, meaning the exact words a visitor reads under a shrunk picture, should ship?".
+The ranker matches a pick to its question by that noun, so a question that loses it, at the grade or in a later reword,
+reads as the pick unasked, and the task goes to Orient. A line that hands him two picks ("the wording and the icon")
+needs both nouns asked, in one question or two.
+
 ## The raise
 
 ADR 0041: when the agent cannot recommend with confidence, the task's grade goes up. The ranker applies it in two
@@ -234,10 +263,15 @@ from both take-outs' evidence (orient reshuffle R2's **A task taken out twice**)
 Drop stands outside the raise. Its one step is the doubt (`why: "doubt"`, § The grade's **Drop's evidence.**), which
 makes it a One call, and the rewrite rule still wins: a Drop taken out twice is Orient.
 
-The last step is the probe's (§ The grade, **Probe first.**): a task marked `probeFirst` with no `probe first:` line,
+The next step is the probe's (§ The grade, **Probe first.**): a task marked `probeFirst` with no `probe first:` line,
 and a cut build whose probe was lost (dropped, landed with no `probe result:` line, no task note, the task itself, or
 landed with no decision of his and no answer recorded since the line), is Orient (`why: "probe first"`), unless it is
 Orient already. A Drop is never read for it.
+
+The last step is the pick's (§ The grade, **A pick the brief hands him.**): a `parallel` or `serial` task with a line
+that hands him a pick, one of whose nouns no recorded answer, no decision of his in the grade and no accepted
+`picksSettled` entry covers, is Orient (`why: "pick"`), unless it is Orient already or waits on its open probe. A Drop
+is recorded, never raised: its open pick stays on its row, and the Pre-flight sends the task to orient if he keeps it.
 
 So a Ready task with one `low` decision of his becomes One call, then Grill. A One call or a Grill with no decision of
 his (owner `yours`) is invalid, never lowered: a task whose every decision is ruled is graded Ready. The output keeps the agent's grade (`agentGrade`), the result
@@ -296,6 +330,10 @@ One object per project, holding every gradeable task of the project once:
       "gates": ["spend | credential | irreversible"],
       "eyeCheck": false,
       "probeFirst": "<an uncut task whose fork rests on a probe: the probe, in the note's own words>",
+      "picksSettled": [
+        {"line": "<a line `picks` printed, as printed>", "answered": "<the recorded question that made its pick>"},
+        {"line": "<another>", "notAPick": "<why it hands him none>"}
+      ],
       "why": "<one line: the evidence for the grade and the shape>"
     }
   ]
@@ -305,7 +343,10 @@ One object per project, holding every gradeable task of the project once:
 Leave `repo` off a task that is not parallel, `deadline` off when there is none, `fork` off a decision that
 answers no open fork, and `goal` and `stakes` off a ruled decision (owner `technical` or `priorities`); `decisions` is
 `[]` for a Ready task with nothing to rule. Leave `drop` off every grade but Drop. Leave `probeFirst` off a task with
-no probe-first gate, a cut build (its `probe first:` line names its probe) and a Drop. A Drop carries `decisions: []` and
+no probe-first gate, a cut build (its `probe first:` line names its probe) and a Drop. Leave `picksSettled` off a task
+with no `open` noun in `picks`, and off a pick you ask or send to Orient. The ranker warns on and ignores an entry with
+both keys or neither, a line `picks` did not print, or an `answered` that is no question he has answered or that already
+settles another noun of the line, and the task goes to Orient. A Drop carries `decisions: []` and
 still its `shape` and `size`, since a doubted Drop is ranked as a One call. Grades are read case-insensitively, with `-` and `_` as spaces (`one-call` is One call), and always written
 back in the canonical spelling.
 

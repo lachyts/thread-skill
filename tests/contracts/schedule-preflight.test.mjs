@@ -1,7 +1,7 @@
 // Schedule runs a Pre-flight (ADR 0047, p29-5): skills/schedule/SKILL.md § 1.5 grades every task still to start and
 // settles the decisions it hides with Lachy in one round, before anything writes a rollout note, and runs no plan gate.
 // Its script half is tests/estate-dispatch.test.mjs (D17-D21), tests/estate-rank.test.mjs (R6),
-// tests/estate-scan.test.mjs (18) and tests/engine-snapshot.test.sh (G4); this file pins the prose. Eighteen rules:
+// tests/estate-scan.test.mjs (18) and tests/engine-snapshot.test.sh (G4); this file pins the prose. Nineteen rules:
 //   p1  § 1.5 sits between steps 1 and 2 and names its commands: estate-scan.py with --deadline 0, `slices --tasks
 //       <graded set>` with `--superseding <prior>`, estate-rank.py rank, readiness-grade.md § The grading agents,
 //       `estate-dispatch.py preflight` and `record ... --by schedule`; step 5 rewords the rank's `terms[]` rows
@@ -77,6 +77,11 @@
 //       orient-all form and orient-all § 6 answers 9 and 16 cite it, and orient-all § 8 and step 8 name the leaver;
 //       § 3.6's paragraph of that name, after the four class paragraphs, gives its three outcomes (held, signed,
 //       recorded by its class: still stamped, its Planner line still written); asking.md and ADRs 0034 and 0063 say so.
+//   p19 a pick the brief hands him is asked before the run (p79-2, ADR 0047's 2026-12-28 amendment): § 1.5's **A pick the
+//       brief hands him** sits after **A fork that rests on a probe** and before **Grade.**; step 5's and orient-all
+//       § 2's rewords keep the brief's noun; **The final call.** names a Drop he kept with an open pick and sends the
+//       picks a grade settled to step 8, whose block has a line for each and prints with nothing left out; the
+//       orient-all form returns them, S7 lists them, orient-all § 8 names the leaver, and ADR 0047 holds the rule.
 // One pure function, check(files), returns the failing rules; every control mutates one place and fails exactly its
 // rule. Reads files only.
 import { test } from 'node:test'
@@ -425,6 +430,26 @@ function check(files) {
     'No repo declares `test_credentials` today', 'A declared `irreversible:` gate is out of scope'])
   need('p18', 'ADR 0063', C(files[ADR63]), ["*(Amended 2026-12-27 by p79-1, ADR 0034's amendment of that date: decision 6's rule (b)"])
 
+  // p19: a pick the brief hands him is made, or its choices shown to him, before the run (p79-2).
+  const iPick = at(/^\*\*A pick the brief hands him \(p79-2/)
+  if (iPick < 0 || iPick < iProbe || iPick > iGrade) {
+    flag('p19', `**A pick the brief hands him** is not between **A fork that rests on a probe** and **Grade.** (${iProbe}, ${iPick}, ${iGrade})`)
+  }
+  need('p19', '§ 1.5 **A pick the brief hands him**', para('**A pick the brief hands him (p79-2'), ['asked in **The round.**',
+    '`its brief hands you a pick not yet made: <clause>`', '`warnings[]`'])
+  const NOUN = "a question that covers a pick the brief hands him keeps the brief's own noun"
+  need('p19', '§ 1.5 step 5', pf, [NOUN])
+  need('p19', 'orient-all § 2 step 6', C(sec(oa, /^### 2\. /)), [NOUN])
+  need('p19', '§ 1.5 **The final call.**', final, ['A Drop he kept whose brief hands him a pick not yet made', 'a pick a grade settled by itself'])
+  need('p19', '§ 1.5 **The orient-all form.**', form, ['its `warnings[]` returned with them'])
+  need('p19', "step 8's **Pre-flight's left-out tasks.**", left, ['The block prints whenever one of these holds a line, with nothing left out too',
+    '— graded Orient (its brief hands you a pick not yet made: <clause>): /thread:orient [[<home>]] draws the choices and puts them on its Board',
+    'the grade settled a pick its brief hands you: "<clause>" ('])
+  need('p19', 'S7', s7, ['and its `warnings[]`'])
+  need('p19', 'orient-all § 8', C(sec(oa, /^### 8\. /)), ['a pick its brief hands you, p79-2', 'each `warnings[]` line the fork returned'])
+  need('p19', 'ADR 0047', C(files[ADR]), ['*(Amended 2026-12-28 by p79-2:',
+    '## Amendment (2026-12-28, p79-2: a pick the brief hands him is asked before the run)', '**Decided for him (p79-2, overturnable):**'])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -447,7 +472,7 @@ const only = (files, rules, what) => {
 const PF = /^### 1\.5\. Pre-flight/
 const S6 = /^### 6\. /
 
-test('schedule runs a Pre-flight, and orient-all, the grammar, the brief and the glossary agree (p1-p18)', () => {
+test('schedule runs a Pre-flight, and orient-all, the grammar, the brief and the glossary agree (p1-p19)', () => {
   const r = check(FILES)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
@@ -641,4 +666,15 @@ test('control p18: a declared credential read behind a flag, signed loosely, lef
   const [a, b, c] = ['\n**A declared read key is recorded', '\n**A credential the note declares was settled', '\n**A ruled declaration is written'].map((p) => text.indexOf(p))
   assert.ok(a > 0 && b > a && c > b, "control setup: § 3.6's paragraphs in order")
   only({ ...FILES, [SCHEDULE]: text.slice(0, a) + text.slice(b, c) + text.slice(a, b) + text.slice(c) }, ['p18'], 'order')
+})
+
+test('control p19: a pick asked mid-run, a reword that loses its noun, or a settled pick he is never shown fails p19 alone', () => {
+  const p19 = (rel, from, to, what, within) => only(swap(FILES, rel, from, to, within), ['p19'], what)
+  p19(SCHEDULE, '**A pick the brief hands him (p79-2', '**A pick (p79-2', 'paragraph', PF)
+  p19(SCHEDULE, "hands him keeps the brief's own noun", 'hands him is reworded like any other', 'step 5', PF)
+  p19(ORIENT_ALL, "hands him keeps the brief's own noun", 'hands him is reworded like any other', 'orient-all step 6', /^### 2\. /)
+  p19(SCHEDULE, 'A Drop he kept whose brief hands him a pick not yet made', 'A Drop he kept', 'final call', PF)
+  p19(SCHEDULE, 'with nothing left out too', 'when a task is left out', 'step 8 silent', /^### 8\. /)
+  p19(SCHEDULE, 'draws the choices and puts them on its Board', 'takes it', 'step 8 orient', /^### 8\. /)
+  p19(SCHEDULE, 'the grade settled a pick its brief hands you: "<clause>"', 'settled', 'step 8 settled', /^### 8\. /)
 })

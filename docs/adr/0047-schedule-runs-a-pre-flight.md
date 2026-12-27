@@ -8,6 +8,9 @@ grade ruled for him into the queued tasks' `## Decided for you (<date>)`.)*
 *(Amended 2026-12-16 by p68-1: a fork that rests on a probe is asked once its probe has run. The Pre-flight leaves a
 probe-first task for the reshuffle to cut, holds the build while its probe is open, and puts its fork in the first
 Pre-flight after the probe lands, with the probe's result in the question. See the amendment below.)*
+*(Amended 2026-12-28 by p79-2: a pick the brief hands him is asked before the run. A task whose note says a wording, a
+look or a set of options comes to him is not Ready until he has made the pick, or this pass asks it; else it goes to its
+orient, which draws the choices. See the last amendment below.)*
 
 ## Context
 
@@ -110,3 +113,55 @@ task, the question reaches him once with real facts, and nothing stands still mi
   floor, a recall check, never a verdict.
 - A probe nobody is building leaves the build as `waits`, with its Waits-on line (ADR 0078 d7); one that is a
   candidate or in flight leaves it as `probe`, with no line, for the next schedule (a join, ADR 0078 d6) or pass.
+
+## Amendment (2026-12-28, p79-2: a pick the brief hands him is asked before the run)
+
+**What happened.** `smart-slider-p11-5` was graded Ready while its own brief said "**The wording is Lachy's** … Bring
+him the candidate lines as a card before this ships". Its Pre-flight asked him three other things. The run reached the
+pick, stopped, and waited 35 hours for him in `animately-app-rollout-2026-12-16` (Watch `5d389d35`, closed by Lachy on
+24 Dec with this fix in its place). Nothing was missing from the note: the grader read past its words.
+
+**The rule.** A `parallel` or `serial` task whose brief hands Lachy a pick nobody has made is not Ready.
+
+- **The grade asks it, or says why it cannot yet** (`skills/_shared/readiness-grade.md` § The grade, **A pick the brief
+  hands him.**). Choices the grader can draw from the note are a decision of his, asked at the Pre-flight. Choices only
+  the build can draw make the task Orient with p68-1's `probeFirst`. Any other is Orient, and the orient draws them.
+- **The ranker holds the grade to the note.** `estate-rank.py` (its docstring's The pick is the rule's one copy) finds
+  each line that hands him a pick. Unless a question he has answered on that note, a decision of his in the grade or a
+  landed probe's fork names the pick's noun, the task goes to Orient (`why: "pick"`), whatever the grader said.
+- **The Pre-flight leaves it out** as `orient`, its Dependent closure with it, with the reason `its brief hands you a
+  pick not yet made: <clause>`. A Drop is not raised, since it is asked anyway; one he keeps goes the same way.
+- **The reshuffle draws the choices** (`skills/orient/reshuffle.md` R2, R3 and R5.2) and puts them on its Board. When
+  only the build can draw them it cuts the task as p68-1 does, the piece that draws them at `priority: high` so its
+  queue starts it first, and the build asks the pick with those choices in its question. No second cut or hold is added.
+- **The grader can settle what the script misreads**, in two forms only: `answered`, a question on the note's record
+  that made the pick under another name, checked against that record; or `notAPick`, with why. Each one accepted is a
+  warning he is shown at schedule's step 8 (or S7), and in orient-all's glance.
+
+**The table is closed.** Five phrasings over 22 nouns, pinned row by row in `tests/estate-rank.test.mjs` R14: `<nouns>
+come to him`, `bring him the <nouns>`, `bring the <nouns> to him`, `the <nouns> are his`, and `he has picked the
+<nouns>` on a Verify line, none with a "not" or a "never" beside the verb. A specific noun (wording, layout) must be
+named in the question; a generic one (options, lines) counts only on a line with no specific one. Read over the vault on
+28 Dec, it finds a pick on 13 of 1,174 open task notes. A phrasing outside it is the grading brief's to catch.
+
+**Accepted residuals.**
+
+- Recall is a floor. "You choose which" and a bare "he picks" are left out, since most of their hits in the vault are
+  false.
+- A wrong `notAPick` still lets its task run, but he has been shown it.
+- A question that uses the same specific noun about something else settles the pick, and a generic noun on a line with no
+  specific one is settled by any question that says it.
+- A `session` task is never read: he is in the room.
+- A phrase the reader cannot part is read as one noun too many rather than one too few, which can send a sound task to
+  orient. That way round is the cheap one, and `picksSettled` is the way out.
+
+**Decided for him (p79-2, overturnable):**
+
+- The rule is held by the script as well as the brief. A grade is a model's reading, and this one was in front of the
+  model.
+- An uncovered pick is Orient, never a One call the ranker words itself: the ranker has no choices to offer him.
+- The noun is the match between a brief and its question, so a question keeps the brief's own noun and explains it
+  beside it, and the rewords of schedule § 1.5 step 5 and orient-all § 2 step 6 keep it too.
+- His recorded answers are his own Decisions, a hand-back's answer and an `orient ruling:` line, the latest answer to
+  each question. A deferral, a call decided for him and a `Drop this task?` answer never settle a pick.
+- `probeFirst` is reused with `priority: high`, so the ranking key gains no step.

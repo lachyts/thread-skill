@@ -176,6 +176,11 @@ disposition for each and render the proposal:
   R2 never cuts it again, whatever its body's gate prose says, unless its `probeLine` is `lost`. A build whose
   probe left no result to read (estate-rank's `probeLine` is `lost`) is **unclear**: R3 reads what the probe left,
   then either cuts a fresh probe (its line replacing the old one) or grills the fork with what was found.
+- **A task whose brief hands him a pick nobody has made** (p79-2, ADR 0047's 2026-12-28 amendment: its note says the
+  wording, the layout or the options come to him; schedule's Pre-flight sends it here with the reason `its brief hands
+  you a pick not yet made: <clause>`) is **unclear**, however clear the rest of its body: R3 draws the choices and asks
+  the pick. When only the build can draw them (a look, or a state that does not exist yet), it is cut in two as the item
+  above cuts one, its probe the task that draws the choices and its fork the pick.
 
 ```
 proposed phase | members | rationale (1 line) | proposed order
@@ -262,7 +267,9 @@ Resolving:
   runnable prompt, verify line, the shape `add-task.md` prescribes). An unbundled task quotes its
   slice of the brain dump verbatim as **His words**. A build cut from a probe-first gate (R2) is not grilled while
   its probe is an open task; once the probe has landed its fork is grilled, opening with
-  `The probe ([[<probe>]]) found: <result>.` from the probe's `probe result:` line.
+  `The probe ([[<probe>]]) found: <result>.` from the probe's `probe result:` line. For a pick the brief hands him
+  (R2), the reshuffle draws the choices first and puts them on its Board: two to four real ones, never a description of
+  one, each with an image of it in its place when the pick is a look.
 - **(c) gates ahead** (ADR 0034) — a task the gated-input sweep flags (a hit of schedule § 3.6's
   `gated_inputs.py sweep` that its dismissal rule keeps, every kind read by its name and by the thing itself, p51-3),
   clear item or not:
@@ -439,6 +446,12 @@ signal (a repo, named MCP servers, live branch state), `add-task.md` § Launch c
      `probe first:` line. A re-cut's fresh probe replaces that line in the same save. Once R3 grills the fork, the
      `probe first:` line is removed in the same save that writes the grilled ruling, so the build is graded as any
      other task from then on.
+   - **A pick he made at R3** (p79-2): its answer is written as `- <question> → <answer>` under
+     `## Decisions (<YYYY-MM-DD> grill)`, the question naming the pick by the brief's own noun ("Which wording…"): the
+     ranker reads the pick as open until a question that names it is answered. In a cut made for a pick, the task that
+     draws the choices gets `priority: high`, so its queue starts it first and the pick reaches him early; its
+     `probe result:` line names the choices and where they are shown, and the build's `probe first:` line names the
+     pick's noun in its fork.
    - **What ran** (ADR 0079 decision 5), on each task whose body R5.2 writes (a new, unbundled or decomposed task, or
      one R3 respecced), once its note exists: one `## Notes` line, `- <UTC ISO> orient ran on <model id> at <effort>`,
      this session's own model id as the harness names it and its effort (`$CLAUDE_EFFORT`; ` at <effort>` left off when

@@ -6,8 +6,9 @@ Scripts scan, the model decides: estate-scan.py lists the estate, the per-projec
 task a Readiness grade (skills/_shared/readiness-grade.md is their brief and this script's prose contract), and this
 script does the deterministic rest. It validates and normalises the grades and applies the raise, flags dependency
 holds, ranks, groups candidate runs with their Review load, orders the decision rounds, lists the Orient projects,
-yields the Unpark offers and lists the decisions of his whose words need a reword (The term check, below). It spawns
-nothing and asks nothing. python >= 3.9 with PyYAML. Called as:
+yields the Unpark offers, lists the decisions of his whose words need a reword (The term check, below) and sends a task
+whose brief hands him a pick nobody has made to its orient (The pick, below). It spawns nothing and asks nothing.
+python >= 3.9 with PyYAML. Called as:
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-rank.py rank --scan FILE|- --grades FILE
         [--grades FILE]... [--superseding PRIOR] [--today YYYY-MM-DD] [--vault PATH] [--compact]
@@ -16,22 +17,25 @@ nothing and asks nothing. python >= 3.9 with PyYAML. Called as:
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-rank.py unpark <project> [--vault PATH]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-rank.py kill <project> [--today YYYY-MM-DD]
         [--vault PATH]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-rank.py picks <note>...
 
 Defaults: rank takes today and the vault from the scan JSON's `today` and `vault`; snooze, unpark and kill take the
 local date and ~/repos/obsidian. `rank` writes nothing: it reads the scan, the grades files, for each parked project
 its note's snooze keys, for each graded task gated `credential` alone its note, for each Drop its note (the doubt's rule
-(d), below), for each other graded task its note and, when that note's `probe first:` line names a probe that has left
-the scan, the probe's note found by name, Archive/ included (The probe, below), for each home project with a One call
-or Grill decision of his, the CONTEXT.md at the root of each repo
+(d), below), for each other graded task its note (The probe and The pick, below) and, when that note's `probe first:`
+line names a probe that has left the scan, the probe's note found by name, Archive/ included, for each home project
+with a One call or Grill decision of his, the CONTEXT.md at the root of each repo
 its row declares (expanduser, absolute only; a plain file read, no git: The term check, below), and, once per run and
 only when one such note's Login reading reaches step 7, rollouts.toml's `[defaults] test_logins` (GI.declared_logins:
 resolve(repo=None), in process, no git). `snooze` writes two frontmatter keys on one project note, or with --clear
 removes them; `unpark` and `kill` are the Unpark offer's other two writes (readiness-grade.md § The Unpark offer), each
-one save of one project note. No subprocess, no network, no bytecode (sys.dont_write_bytecode is set before any sibling
+one save of one project note. `picks` writes nothing and needs no scan, vault or date: it reads the notes it is given
+and prints one JSON line each, {note, picks[] {line, said, nouns, open}} (The pick, below; `open` is what the note's own
+record leaves unanswered). No subprocess, no network, no bytecode (sys.dont_write_bytecode is set before any sibling
 loads). Exit 0 when done (every per-task problem is inside the JSON); 2 on a usage error or a refusal (one
 `estate-rank:` stderr line, nothing written): a scan that is not JSON or whose `schema` is not 1, a grades file that
-is not JSON or not an object or array, an unknown verb or flag, and every snooze, unpark and kill refusal; 3 when the
-vault, PyYAML or a sibling script is missing.
+is not JSON or not an object or array, an unknown verb or flag, a note `picks` cannot read (the others still print), and
+every snooze, unpark and kill refusal; 3 when the vault, PyYAML or a sibling script is missing.
 
 What it reuses. Loaded by path inside main(), so importing this file runs nothing (the contract test reads its
 constants that way): resolve-target.py (RT: dead_why), and through it next-action.py (RT.NA: Vault, resolve_project,
@@ -97,8 +101,8 @@ The raise (readiness-grade.md § The raise): a task taken out twice (its `taken_
 Orient whatever its grade (`why: "rewrite"`), so its project's own orient, offered on the pick list, rewrites it; else
 the count of his decisions implies a grade (0 Ready, 1 One call, 2+ Grill) and the task takes the higher of that and the
 agent's grade (`why: "decisions"`); then any `low` decision of his raises it one step (`why: "confidence"`); Orient
-stays Orient. A ruled decision never raises. The probe-first raise (`why: "probe first"`, The probe, below) is the last
-step, after the doubt.
+stays Orient. A ruled decision never raises. Two steps follow the doubt, each to Orient: the probe-first raise (`why:
+"probe first"`, The probe, below), then, last, the pick's (`why: "pick"`, The pick, below).
 
 The doubt (ADR 0077 d4; readiness-grade.md § The grade, **Drop's evidence.**): Drop stands outside the raise, after the
 rewrite rule (a Drop taken out twice is Orient). Once every grade is validated, doubt() turns a Drop into a One call
@@ -130,6 +134,32 @@ task has no decision of his and no `## Decisions (asked ahead <d>)` bullet with 
 decision of his carries `probe` (the note's stem) and `probeResult`; lost, it is raised to Orient as above unless Orient
 already. A held or raised task has no terms[] row. Its row carries `probeLine {probe, fork, state (open | landed |
 lost), result? (landed), why? (lost)}`. A grader's `probe` or `probeResult` on a decision is warned and ignored.
+
+The pick (p79-2, ADR 0047's 2026-12-28 amendment; readiness-grade.md § The grade, **A pick the brief hands him.**; this
+paragraph is the rule's one copy): a brief that hands Lachy a pick nobody has made is not Ready, whatever its grader
+said. picks(), after the probe, reads each graded task's note but a session task's (he is there), one that cannot be
+read, and a build's waiting on its open probe. pick_lines() finds each line that hands him one, in one clause of it (cut
+at `. ; : ( ) [ ] ! ? →`; inline code, double quotes, fences and the PICK_SKIP sections left out), by a closed table of
+five patterns over the PICK_SPECIFIC and PICK_GENERIC nouns, any case: `<nouns> ... come(s) | go(es) | is/are/be brought
+or put (back) to him`; `bring | show | give | offer him <an article or a number> <nouns>`; `bring | put | show <the, its,
+both or a number> <nouns> to him`; `<nouns> is | are | stay(s) his`, where the clause, a comma or a closing `*` follows,
+or `to pick | choose | make | weigh`, `pick`, `call` or `choice`; and, on a `**Verify:**` line alone, `he (has) picked |
+chosen <nouns>`; `him` and `he` are Lachy by name too. A PICK_NOT word or `no longer` beside the verb is no hit. The
+line's nouns are the ones its phrases hand over: one a phrase, coordinated phrases one each, a specific noun before a
+generic one, a generic head giving way to the specific noun it is about ("two mock-ups of the layout"). A phrase it
+cannot part is read as handing one noun too many rather than one too few. A note whose own Verify writes a `probe result:` line hands him
+none: it draws his choices. The table is closed, and tests/estate-rank.test.mjs R14 pins it: a phrasing outside it is
+the grading brief's to catch, not a defect here, and is added as a row of R14 or not at all.
+  A line is open while a noun of it is: every specific one, or on a line with none, any one generic, must be named
+(pick_nouns, the one form for both sides) by a question his record answers (his_answers: his own Decisions, a hand-back's
+answer or an orient ruling, never a deferral, a call decided for him or a `Drop this task?`), by a decision of his in
+this grade, or by its landed probe's fork. The grader settles what that cannot see with `picksSettled`: `{line,
+answered}`, a question of his record that names the pick otherwise, or `{line, notAPick}`, why the line hands him none.
+validate() checks its shape and picks() the rest; an entry that names no open line, no recorded question, or a question
+that already settles another noun of the line is warned and ignored, and one it accepts stays on the row and is a
+warning too, so no pick is settled unseen. A task with a line still open carries `picks` and goes to Orient ({to:
+Orient, why: "pick"}) unless it is there already, its terms[] rows dropped; one the grader called Drop, doubted or not,
+carries them and is not raised (estate-dispatch.py's preflight reads them when he keeps it).
 
 The term check (p60-6; readiness-grade.md § Each decision, **Plain words, whether before how.**, the rule's one copy
 here; its readers are schedule § 1.5 step 5 and orient-all § 2 step 6, which reword before anything logs or drops). At
@@ -187,7 +217,9 @@ Output, one JSON object (schema 1; --compact for one line):
                options[], confidence, why, goal?, stakes[]?, owner (priorities | technical)}, decisionMinutes, review {pr, signOff, eyeCheck, minutes}, attentionMinutes,
                leverage, deadline {date, source: due|grader, why} | null, dueSoon, gates[], eyeCheck, why, dependsOn[],
                blockedBy[] {slug, why}, rank, run, drop? {reason, of, confidence, why} (a Drop's, and a doubted one's),
-               probeFirst? (a kept mark), probeLine? {probe, fork, state, result?, why?} (The probe)}:
+               probeFirst? (a kept mark), probeLine? {probe, fork, state, result?, why?} (The probe),
+               picks[]? {line, said (its first clause that hands him one), nouns[], open[]} (the lines still open),
+               picksSettled[]? {line, said, answered | notAPick} (the accepted entries) (The pick)}:
                ranked in rank order, then Orient, then Drop;
   runs[]      {id (<home>/<shape>/<root or ->), project, note, shape, root, rolloutRoot, why (repo unknown | no repo
                declared | null), parked, ready[], waiting[], blocked[] (slugs in rank order), agentMinutes,
@@ -281,8 +313,8 @@ HOLD_WHYS = ("One call", "Grill", "Orient", "ungraded", "invalid", "hold", "unho
              "parked", "held", "cycle", "probe")
 # Every raised[] why, in the order the steps run (run_record.py keeps a copy; readiness-grade.test.mjs c9 pins the two).
 # Each step writes its why by one of the names below, unpacked from the tuple, so no raise writes a why it lacks.
-RAISE_WHYS = ("rewrite", "decisions", "confidence", "doubt", "probe first")
-RAISE_REWRITE, RAISE_DECISIONS, RAISE_CONFIDENCE, RAISE_DOUBT, PROBE_RAISE = RAISE_WHYS
+RAISE_WHYS = ("rewrite", "decisions", "confidence", "doubt", "probe first", "pick")
+RAISE_REWRITE, RAISE_DECISIONS, RAISE_CONFIDENCE, RAISE_DOUBT, PROBE_RAISE, PICK_RAISE = RAISE_WHYS
 # A fork that rests on a probe (p68-1, ADR 0047's 2026-12-16 amendment; the docstring's The probe): the `## Notes` line
 # orient's reshuffle writes on the build it cuts (its UTC stamp, the probe, the fork), the line the probe's own Verify
 # writes, and why a probe the build still names was lost (the build goes to Orient). Its raise's why is PROBE_RAISE.
@@ -293,6 +325,48 @@ PROBE_NO_RESULT = "left no `probe result:` line"
 PROBE_NO_NOTE = "is no task note"
 PROBE_SELF = "names the task itself"
 PROBE_UNASKED = "has landed, and no grade puts its fork"
+# A pick the brief hands him (p79-2, ADR 0047's 2026-12-28 amendment; the docstring's The pick): a closed table, each
+# phrasing of it a row of tests/estate-rank.test.mjs R14. The nouns: a specific one says what is picked; a generic one
+# counts only on a line with no specific one. PICK_FORMS maps every form to its noun.
+PICK_SPECIFIC = ("wording", "copy", "name", "label", "title", "colour", "layout", "design", "style", "icon", "palette",
+                 "thumbnail")
+PICK_GENERIC = ("option", "candidate", "choice", "pick", "variant", "line", "look", "direction", "sketch", "mockup")
+PICK_FORMS = {**{n + s: n for n in PICK_SPECIFIC + PICK_GENERIC for s in ("", "s")},
+              "copies": "copy", "sketches": "sketch", "color": "colour", "colors": "colour"}
+# The words the phrasings are read by: him; the verbs of the five patterns (pick_hits); what a noun phrase opens with;
+# what parts two of them; what ends one, those in PICK_ABOUT leading to the noun it is about; and what opens a new clause.
+PICK_HIM = ("him", "lachy")
+PICK_COMES = ("come", "comes", "go", "goes")
+PICK_BRINGS_HIM = ("bring", "show", "give", "offer")
+PICK_BRINGS_TO = ("bring", "put", "show")
+PICK_TO_MAKE = ("pick", "choose", "make", "weigh")
+PICK_NUMBERS = frozenset("one two three four five six seven eight nine ten".split())
+PICK_OPENS = frozenset("the a an his its their these those this each every all both some any".split())
+PICK_WHICH = frozenset("which that who whose where what how".split())
+PICK_JOINS = frozenset(", & / and or plus then".split())
+PICK_ABOUT = frozenset("of for about on between in with over".split())
+PICK_PREPS = PICK_ABOUT | frozenset("to from at by under as into onto per against beside".split())
+PICK_CLAUSE = frozenset("so but because since while when once until unless if before after although though whether".split())
+PICK_NOT = ("never", "not", "nor", "cannot")
+PICK_CUT = re.compile(r"[;()\[\]!?→]|[.:](?!\w)")  # `10:30` and `a.md` stay whole
+PICK_QUOTED = re.compile(r'`[^`]*`|"[^"]*"|“[^”]*”')
+PICK_VERIFY = re.compile(r"\s*(?:[-*+]\s+)?\*\*Verify:?\*\*", re.I)
+PICK_HEADING = re.compile(r"(#{1,6})\s+(.*)")
+# Sections that record what was decided or went wrong, never what the brief asks for.
+PICK_SKIP = re.compile(r"(?:Decisions|Decided|Blocker|Repair|Review-blocked|Plan-blocked|Stops|Integration|Approved"
+                       r"|Left out|Hands-on|Waits on|Resume)\b", re.I)
+# What he has answered (his_answers). HIS_HEADING, HIS_LEFT_OUT_RE and HIS_LEFT_OUT_OPEN copy reconcile-rollout.py's
+# PUBLISH_HEADING_RE, PUBLISH_LEFT_OUT_RE and PUBLISH_LEFT_OUT_OPEN, and DEFER_RE estate-dispatch.py's (this script
+# loads neither); tests/estate-dispatch.test.mjs D34 pins the four equal.
+HIS_HEADING = re.compile(r"^## Decisions \((?:(?:asked ahead|signed) (\d{4}-\d{2}-\d{2})|"
+                         r"(\d{4}-\d{2}-\d{2})(?:,[^)]*)? grill)\)\s*$")
+HIS_LEFT_OUT_RE = re.compile(r"decided for (?:you|lachy)", re.I)
+HIS_LEFT_OUT_OPEN = ("planner:", "month line:")
+DEFER_RE = re.compile(r"(?:(?:keep\s+(?:it\s+)?)?(?:wait(?:ing)?|hold(?:ing)?)|not\s+yet|not\s+now|later"
+                      r"|defer(?:red|ring)?|after)(?![A-Za-z0-9_])", re.I)
+HIS_REPAIR = "## Repair input"
+HIS_HANDED_BACK = re.compile(r'(\S+) needs you \([^;)]*(?:; (?!left|superseded)[^)]*)?\): "(.*?)" → (.*)')
+HIS_RULING = re.compile(r"(\S+) orient ruling: (.*?) → (.*)")
 # reconcile-rollout.py's take-out marker (p39-21, ADR 0070 d6), on the scan's task row: `rewrite` is Orient (the raise),
 # any other value `needs you` (skipped).
 TAKEN_OUT_NEXT = "taken_out_next"
@@ -491,6 +565,258 @@ def probe_result(text):
         if m:
             hit = m.group(2)
     return hit
+
+
+# ---- the pick (the docstring's paragraph of that name) --------------------------------------------------------------
+
+def fold(s):
+    """Every whitespace run folded to one space, the ends trimmed."""
+    return " ".join((s or "").split())
+
+
+def _nouns(w):
+    """The pick nouns of one normalised word, by PICK_FORMS: the word with its hyphens cut (`mock-up`), else its parts."""
+    whole = PICK_FORMS.get(w.replace("-", ""))
+    return [whole] if whole else [PICK_FORMS[p] for p in w.split("-") if p in PICK_FORMS]
+
+
+def _specific(nouns):
+    return [n for n in nouns if n in PICK_SPECIFIC]
+
+
+def pick_nouns(text):
+    """Every pick noun a text names: the one canonical form, for a brief and for the question that covers it alike."""
+    return {n for tok in TERM_TOKEN.findall(text or "") for n in _nouns(term_norm(tok))}
+
+
+def _split(words, at):
+    """The runs of words between those in `at`, in order, the empty ones left out."""
+    out = [[]]
+    for w in words:
+        if w in at:
+            out.append([])
+        else:
+            out[-1].append(w)
+    return [run for run in out if run]
+
+
+def _opens(words):
+    """How many words open a noun phrase: articles, numbers and `which`."""
+    return next((i for i, w in enumerate(words) if w not in PICK_OPENS and w not in PICK_WHICH
+                 and w not in PICK_NUMBERS and not w.isdigit()), len(words))
+
+
+def _head_end(words):
+    """Where a noun phrase's head ends: at its first preposition, relative word or second article."""
+    return next((i for i in range(_opens(words), len(words))
+                 if words[i] in PICK_PREPS or words[i] in PICK_WHICH or words[i] in PICK_OPENS), len(words))
+
+
+def _phrase_noun(words):
+    """The one noun a phrase hands over, or None: the last specific noun of its head; else the noun the head is about
+    ("two mock-ups of the layout", "a card with three wordings"), when that is specific or the head names none; else
+    the head's last generic one."""
+    at = _head_end(words)
+    head = [n for w in words[:at] for n in _nouns(w)]
+    if _specific(head):
+        return _specific(head)[-1]
+    rest = words[at:]
+    if rest and rest[0] in PICK_ABOUT:
+        rest = rest[1:]
+    elif not rest or rest[0] not in PICK_OPENS:
+        rest = []
+    about = _phrase_noun(rest) if rest else None
+    return about if about in PICK_SPECIFIC or not head else head[-1]
+
+
+def _noun_phrase(words, subject):
+    """True when a run of words is itself a noun phrase, so it is coordinated with its neighbour: no second article but
+    after a preposition ("update the label" is a verb and its object), and, unless an article opens an object, its noun
+    ends its head or the run ("the label ships" is no subject beside another)."""
+    lead, at = _opens(words), _head_end(words)
+    if any(words[i] in PICK_OPENS and words[i - 1] not in PICK_PREPS | PICK_WHICH | PICK_OPENS
+           for i in range(lead + 1, len(words))):
+        return False
+    if _phrase_noun(words) is None or (lead and not subject):
+        return lead > 0
+    return bool(_nouns(words[-1]) or (at and _nouns(words[at - 1]))) and (lead > 0 or at <= 3)
+
+
+def _objects(words):
+    """(nouns, whole) of what a verb hands him: its first phrase's noun and each coordinated one's, stopping at the
+    first run that is no noun phrase, when `whole` is False."""
+    nouns, whole = [], True
+    for i, run in enumerate(_split(words, PICK_JOINS)):
+        if i and not _noun_phrase(run, False):
+            whole = False
+            break
+        nouns.append(_phrase_noun(run))
+    return [n for n in nouns if n], whole
+
+
+def _subject(words):
+    """The nouns of the subject before a verb: the nearest clause holding one, read back from its last phrase through
+    the ones coordinated with it. A nearer subject that names none ("before the page goes to him") hands him nothing;
+    a pronoun ("before it comes to him") reads on back."""
+    for clause in reversed(_split(words, PICK_CLAUSE)):
+        nouns, begun = [], False
+        for run in reversed(_split(clause, PICK_JOINS)):
+            if begun and not _noun_phrase(run, True):
+                break
+            noun = _phrase_noun(run)
+            begun = begun or noun is not None or (run[0] in PICK_OPENS and len(run) > 1)
+            if noun:
+                nouns.insert(0, noun)
+        if begun:
+            return nouns
+    return []
+
+
+def _negated(words, i):
+    """True when a no stands directly before the word at i, or one word before it."""
+    before = []
+    for w in reversed(words[max(0, i - 3):i]):
+        if not w[0].isalpha():
+            break
+        before.append(w)
+    return any(w in PICK_NOT or w.endswith("n't") or (w == "longer" and before[k + 1:k + 2] == ["no"])
+               for k, w in enumerate(before[:2]))
+
+
+def pick_hits(clause, verify=False):
+    """The nouns one clause hands him, in order, by the docstring's five patterns: each a verb and his name beside the
+    noun phrase it hands over. `verify`: the clause stands on a `**Verify:**` line, the one place a pick he "has picked"
+    is one the run needs."""
+    words, starred = [], set()
+    for m in TERM_TOKEN.finditer(clause.replace("’", "'")):
+        w = m.group().lower()
+        if w == "*" and words:
+            starred.add(len(words) - 1)
+        if w not in ("*", "_"):
+            words.append("," if w in ("—", "–", "-") else w)
+    plain = [term_norm(w) for w in words]  # the nouns' form; `words` keeps a possessive, so `Lachy's` is not him
+
+    def at(i, options):
+        return 0 <= i < len(words) and words[i] in options
+
+    def number(i):
+        return 0 <= i < len(words) and (words[i] in PICK_NUMBERS or words[i].isdigit())
+
+    def to_him(i):
+        i += at(i, ("back",))
+        return at(i, ("to",)) and at(i + 1, PICK_HIM)
+
+    def upto(i, stop=lambda k: False):
+        """The words from i to the clause's next PICK_CLAUSE word, or to `stop`."""
+        return plain[i:next((k for k in range(i + 1, len(words)) if stop(k) or words[k] in PICK_CLAUSE), len(words))]
+
+    hits = []
+    for i in range(len(words)):
+        found = []
+        if (at(i, PICK_COMES) and to_him(i + 1)) \
+                or (at(i, ("is", "are", "be")) and at(i + 1, ("brought", "put")) and to_him(i + 2)):
+            found = _subject(plain[:i])
+        elif at(i, ("is", "are", "stay", "stays")) and at(i + 1, ("lachy's", "his")) \
+                and (i + 2 == len(words) or i + 1 in starred or at(i + 2, (",", "pick", "call", "choice"))
+                     or (at(i + 2, ("to",)) and at(i + 3, PICK_TO_MAKE))):
+            found = _subject(plain[:i])
+        elif at(i, PICK_BRINGS_HIM) and at(i + 1, PICK_HIM) and (at(i + 2, PICK_OPENS) or number(i + 2)):
+            found = _objects(upto(i + 2))[0]
+        elif at(i, PICK_BRINGS_TO) and (at(i + 1, ("the", "its", "both")) or number(i + 1)):
+            handed = upto(i + 1, to_him)
+            nouns, whole = _objects(handed)
+            found = nouns if whole and to_him(i + 1 + len(handed)) else []
+        elif verify and at(i, ("picked", "chosen")) and at(i - 1 - at(i - 1, ("has",)), ("he", "lachy")) \
+                and (at(i + 1, PICK_OPENS) or at(i + 1, ("which",)) or number(i + 1)):
+            found = _objects(upto(i + 1))[0]
+        if not _negated(words, i):
+            hits += found
+    return list(dict.fromkeys(hits))
+
+
+def pick_lines(text):
+    """[{line, said, nouns}] of each line of a note's body that hands him a pick (the docstring's The pick): `line`
+    folded, `said` the first clause that does, `nouns` every noun its clauses hand him. Read outside fences, inline
+    code, double quotes and the PICK_SKIP sections. A note whose own Verify writes a `probe result:` line hands him
+    none: it is the task that draws his choices."""
+    out, skip = [], None
+    lines = list(body_lines(text))
+    if any(PICK_VERIFY.match(ln) and "probe result:" in ln for ln in lines):
+        return out
+    for ln in lines:
+        m = PICK_HEADING.match(ln)
+        if m:
+            level = len(m.group(1))
+            if skip is None or level <= skip:
+                skip = level if PICK_SKIP.match(m.group(2)) else None
+            continue
+        if skip is not None:
+            continue
+        blank = PICK_QUOTED.sub(lambda q: " " * len(q.group()), ln)
+        said, nouns, start = None, [], 0
+        for end in [c.start() for c in PICK_CUT.finditer(blank)] + [len(blank)]:
+            hits = pick_hits(blank[start:end], bool(PICK_VERIFY.match(ln)))
+            if hits and said is None:
+                said = fold(re.sub(r"^\s*[-*+]\s+", "", ln[start:end]).replace("**", ""))
+            nouns += [n for n in hits if n not in nouns]
+            start = end + 1
+        if nouns:
+            out.append({"line": fold(ln), "said": said, "nouns": nouns})
+    return out
+
+
+def his_answers(text):
+    """The questions a note records Lachy's own answer to, each read by its latest answer (by date, then place), one
+    that opens with a DEFER_RE word left out. Three places: a `- <question> → <answer>` bullet under a HIS_HEADING
+    heading (its continuation lines joined, split at the first ` → `), but one under a Decided-for-you sub-heading, one
+    HIS_LEFT_OUT_RE or HIS_LEFT_OUT_OPEN leaves out, or a `Drop this task?` one (it answers whether to keep the task);
+    a `needs you` entry of `## Repair input`, never a `decision` one (an agent's), nor one keyed `left` (he left the
+    task aside) or `superseded` (a later entry replaced it); and an `orient ruling:` line of `## Notes`."""
+    items, kind, date, sub = [], None, None, None
+    for ln in body_lines(text):
+        heading = PICK_HEADING.match(ln)
+        if heading and len(heading.group(1)) < 3:
+            m = HIS_HEADING.match(ln)
+            date, sub = (m.group(1) or m.group(2)) if m else None, None
+            kind = "his" if m else {HIS_REPAIR: HIS_HANDED_BACK, DROP_NOTES: HIS_RULING}.get(ln.rstrip())
+        elif heading:  # `sub`: the level of the Decided-for-you sub-heading the lines below stand under
+            level = len(heading.group(1))
+            if sub is None or level <= sub:
+                sub = level if HIS_LEFT_OUT_RE.search(ln) else None
+        elif re.match(r"[-*+]\s+\S", ln):
+            items.append([kind if sub is None else None, date, ln[1:].strip()])
+        elif ln.strip() and ln[0].isspace() and items:
+            items[-1][2] += " " + ln.strip()
+    found = []
+    for kind, date, item in items:
+        if kind is None or HIS_LEFT_OUT_RE.search(item) or item.lower().startswith(HIS_LEFT_OUT_OPEN):
+            continue
+        if kind == "his":
+            question, _, answer = item.partition(" → ")
+        else:
+            m = kind.match(item)
+            date, question, answer = m.groups() if m else (None, None, "")
+        question = re.sub(r"^\[\[[^\]]*\]\]\s+", "", fold((question or "").replace("**", "")))
+        answer = answer.strip().lstrip('*"“ ')
+        if question and answer and not question.startswith(DROP_QUESTION):
+            found.append((date[:10], question, answer))
+    latest = {q.casefold(): (q, a) for _, q, a in sorted(found, key=lambda f: f[0])}
+    return [q for q, a in latest.values() if not DEFER_RE.match(a)]
+
+
+def open_nouns(nouns, texts):
+    """What a pick line's nouns leave open once `texts` (questions) are read: each specific noun none of them names;
+    on a line with no specific one, all its generic ones, unless a text names one."""
+    named = set().union(*(pick_nouns(t) for t in texts))
+    specific = _specific(nouns)
+    if specific:
+        return [n for n in specific if n not in named]
+    return [] if named.intersection(nouns) else list(nouns)
+
+
+def pick_how(entry):
+    """How a `picksSettled` entry settles its line, as both warnings say it (estate-dispatch.py's PICK_SETTLED too)."""
+    return "answered: %s" % entry["answered"] if "answered" in entry else "not a pick: %s" % entry["notAPick"]
 
 
 def answered_since(text, date):
@@ -1009,6 +1335,20 @@ class Ranker:
                 warns.append("%s: probeFirst on a task with no fork of his; ignored" % slug)
             else:
                 out["probeFirst"] = name
+        # The pick (the docstring's paragraph of that name): the grader's own word on a line of its brief, its shape
+        # checked here; picks() reads the note and holds each entry to it.
+        out["_settled"] = []
+        entries = e.get("picksSettled")
+        if entries is not None and not isinstance(entries, list):
+            warns.append("%s: picksSettled %s is not a list; ignored" % (slug, shown(entries)))
+            entries = None
+        for i, s in enumerate(entries or [], 1):
+            s = s if isinstance(s, dict) else {}
+            given = {k: text(s.get(k)) for k in ("answered", "notAPick") if s.get(k) is not None}
+            if text(s.get("line")) is None or len(given) != 1 or None in given.values():
+                warns.append("%s: picksSettled %d needs its line and one of answered or notAPick; ignored" % (slug, i))
+            else:
+                out["_settled"].append((i, fold(s["line"]), given))
         if final in DECISION_MINUTES:  # the term check: his decisions as asked, after the backstop, on a valid task
             vocab = words_of(self.tasks[slug].get("title")) | self.glossary(self.home[slug])
             for d in his:
@@ -1229,7 +1569,7 @@ class Ranker:
                 del g["probeFirst"]
             if line is None:
                 if "probeFirst" in g and g["grade"] != "Orient":
-                    self.raise_probe(slug, g)
+                    self.to_orient(slug, g, PROBE_RAISE)
                 continue
             stamp, link, fork = line
             base = link.split("|")[0].split("#")[0].strip().replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
@@ -1263,13 +1603,63 @@ class Ranker:
                 self.probe_wait[slug] = probe
                 self.term_rows = [r for r in self.term_rows if r["slug"] != slug]
             elif state == "lost" and g["grade"] != "Orient":
-                self.raise_probe(slug, g)
+                self.to_orient(slug, g, PROBE_RAISE)
             g["probeLine"] = {"probe": probe, "fork": fork, "state": state,
                               **({"result": result} if state == "landed" else {}), **({"why": why} if why else {})}
 
-    def raise_probe(self, slug, g):
-        """The probe-first raise, the last step: the task to Orient (`why: "probe first"`), its terms[] rows dropped."""
-        g["raised"] = g["raised"] + [{"from": g["grade"], "to": "Orient", "why": PROBE_RAISE}]
+    # ---- the pick (p79-2, ADR 0047's 2026-12-28 amendment) -------------------------------------------------------
+
+    def picks(self, graded):
+        """The docstring's The pick, after the probe: each line of a graded task's note that hands him a pick
+        (pick_lines), less the nouns his recorded answers, this grade's decisions of his and a landed probe's fork name
+        (open_nouns), less the lines a `picksSettled` entry settles. What stays open goes on the row as `picks`, and
+        raises the task to Orient (PICK_RAISE) unless it is there already or the grader called it Drop, whose own
+        `Drop this task?` settles nothing. A session task, a note that cannot be read and a build waiting on its open
+        probe are not read."""
+        for slug in sorted(graded):
+            g = graded[slug]
+            note = self.task_note(slug) if g["shape"] != "session" and slug not in self.probe_wait else None
+            rows = pick_lines(note.text) if note is not None else []
+            answers = his_answers(note.text) if rows else []
+            texts = answers + ([d["question"] for d in g["decisions"]] if g["agentGrade"] != "Drop" else [])
+            probe = g.get("probeLine") or {}
+            if probe.get("state") == "landed":
+                texts.append(probe["fork"])
+            for r in rows:
+                r["open"] = open_nouns(r["nouns"], texts)
+            settled = []
+            for i, line, how in g.pop("_settled"):
+                mine = [r for r in rows if r["line"] == line and r["open"]]
+                named = []
+                if "answered" in how:
+                    asked = fold(how["answered"]).casefold()
+                    how = {"answered": next((q for q in answers if q.casefold() == asked), None)}
+                    named = [n for r in mine[:1] for n in _specific(r["nouns"]) if n in pick_nouns(how["answered"])]
+                if not mine:
+                    why = "names no open pick of its brief"
+                elif how.get("answered", "") is None:
+                    why = "names no question he has answered"
+                elif named:
+                    why = "answers a question that settles only %s" % ", ".join(named)
+                else:
+                    settled.append({"line": line, "said": mine[0]["said"], **how})
+                    self.warn('%s: the grade settled a pick its brief hands him: "%s" (%s)'
+                              % (slug, mine[0]["said"], pick_how(how)))
+                    for r in mine:
+                        r["open"] = []
+                    continue
+                self.warn("%s: picksSettled %d %s; ignored" % (slug, i, why))
+            if settled:
+                g["picksSettled"] = settled
+            rows = [r for r in rows if r["open"]]
+            if rows:
+                g["picks"] = rows
+                if g["grade"] != "Orient" and g["agentGrade"] != "Drop":
+                    self.to_orient(slug, g, PICK_RAISE)
+
+    def to_orient(self, slug, g, why):
+        """A last-step raise (`probe first`, then `pick`): the task to Orient, its terms[] rows dropped."""
+        g["raised"] = g["raised"] + [{"from": g["grade"], "to": "Orient", "why": why}]
         g["grade"] = "Orient"
         self.term_rows = [r for r in self.term_rows if r["slug"] != slug]
 
@@ -1312,7 +1702,7 @@ class Ranker:
             "dependsOn": list(t.get("dependsOn") or []), "blockedBy": [], "rank": None, "run": None,
             "_leverage": agent / max(ATTENTION_FLOOR, attention), "_deadline": deadline[0] if deadline else None,
             "_homeNote": home.get("note") or "", **({"drop": g["drop"]} if "drop" in g else {}),
-            **{k: g[k] for k in ("probeFirst", "probeLine") if k in g},
+            **{k: g[k] for k in ("probeFirst", "probeLine", "picks", "picksSettled") if k in g},
         }
 
     # ---- holds ---------------------------------------------------------------------------------------------------
@@ -1516,6 +1906,7 @@ class Ranker:
             graded[slug] = g
         self.doubt(graded)
         self.probes(graded)
+        self.picks(graded)
         # Probe-bound: each build an open probe holds, and to a fixpoint each graded task, neither Orient nor Drop, with a
         # dependency edge into the set (hold_why's `held`).
         bound = set(self.probe_wait)
@@ -1767,6 +2158,28 @@ def kill(RT, ES, args):
     sys.stdout.write("killed %s (done: true, completed %s)\n" % (shown_rel, today))
 
 
+# ---- picks ---------------------------------------------------------------------------------------------------------
+
+def picks(paths):
+    """The `picks` verb: one JSON line per note, its pick lines and what its own record leaves open of each. A note that
+    cannot be read is one stderr line, and the exit 2 once the rest are printed."""
+    code = 0
+    for path in paths:
+        try:
+            with open(os.path.expanduser(path), encoding="utf-8") as fh:
+                body = fh.read()
+        except (OSError, UnicodeDecodeError) as e:
+            sys.stderr.write("estate-rank: cannot read the note %s: %s\n" % (path, getattr(e, "strerror", None) or e))
+            code = 2
+            continue
+        answers = his_answers(body)
+        rows = [{**r, "open": open_nouns(r["nouns"], answers)} for r in pick_lines(body)]
+        sys.stdout.buffer.write((json.dumps({"note": path, "picks": rows}, ensure_ascii=False) + "\n")
+                                .encode("utf-8", "replace"))
+    sys.stdout.flush()
+    return code
+
+
 # ---- main ----------------------------------------------------------------------------------------------------------
 
 def parse(argv):
@@ -1795,9 +2208,12 @@ def parse(argv):
     k.add_argument("project")
     k.add_argument("--today")
     k.add_argument("--vault", default=VAULT_DEFAULT)
+    h = sub.add_parser("picks", allow_abbrev=False)
+    h.add_argument("notes", nargs="+", metavar="note")
+    h.set_defaults(today=None)
     args = p.parse_args(argv)
     if not args.verb:
-        fail(2, "a verb is required: rank | snooze | unpark | kill")
+        fail(2, "a verb is required: rank | snooze | unpark | kill | picks")
     if args.today is not None:
         args.today = parse_date(args.today, "--today")
     if args.verb == "snooze" and args.ready is not None:
@@ -1815,6 +2231,8 @@ def main(argv):
         RT, ES = load_siblings()
         WRITERS[args.verb](RT, ES, args)
         return 0
+    if args.verb == "picks":
+        return picks(args.notes)
     scan = read_scan(args.scan)
     grade_files = [(path, read_grades(path)) for path in args.grades]
     RT, ES = load_siblings()

@@ -23,8 +23,9 @@ itself when a router or `sed` reads it instead of the Skill tool rendering it) r
   Stage's session list and `~/.config/thread/rollouts.toml`'s `[defaults] test_logins` (read-only, no git: the grading
   agents' `gated_inputs.py sweep` and § 2's `estate-rank.py rank` each read it only when a `credential:` gate line
   naming a Login needs it), and, through § 2's `estate-rank.py rank`, the CONTEXT.md at the root of each repo a graded
-  task's home project declares (a plain file read), each graded task's note and, for a cut build whose probe has left
-  the scan, the probe's note found by name (p68-1), and § 2's read-only `unfinished-rollout.py needs-you`, the one
+  task's home project declares (a plain file read), each graded task's note (for its probe line, p68-1, and a pick its
+  brief hands him, p79-2, which the grading agents' `estate-rank.py picks` reads too) and, for a cut build whose probe
+  has left the scan, the probe's note found by name, and § 2's read-only `unfinished-rollout.py needs-you`, the one
   needs-you list. The sign-in pass (§ 6 step 2) runs `estate-dispatch.py preflight`
   (which also reads each member's note for a credential it declares and, when a class could record one,
   `rollouts.toml`, p79-1) and `serial-chains.py plan` (read-only `git rev-parse` and `git remote get-url`),
@@ -140,7 +141,9 @@ asks: its budget is `--budget`, else 30. The budget is his (Owner *yours*: his t
    checks them again. For each row read, reword a term he has not met so it is said in full the first time, in
    whichever field holds it (`question`, `goal`, an option, a `stakes` line or the `why`), and reword `recommendation`
    identically when the reworded option is the recommended one; a word that is plain in its own sentence stays as it
-   is. Copy each grades file once, before the first reword in it:
+   is, and a question that covers a pick the brief hands him keeps the brief's own noun, explained beside it (that
+   section's **The noun of a pick.**), or the re-run reads the pick as unasked and sends the task to Orient. Copy each
+   grades file once, before the first reword in it:
    `mkdir -p "$S/before-terms"; cp -n "$S/grades-<NN>.json" "$S/before-terms/"`. One file holds a whole slice, so two
    rows often share it, and `-n` never overwrites: the copy keeps the grader's own text (its exit 1 on a file already
    copied is that skip). When anything was reworded, run this step's rank line once more, with the same `--grades`
@@ -602,7 +605,8 @@ One message of statements, no question:
 - each fork's Pre-flight leavers, listed by the `why` the fork returns, as schedule step 8's left-out block lists
   them: `undecided` as "waiting on your answer, so it reaches the next round"; `drop` as "graded Drop, waiting on
   your answer: the next pass asks it or drops it"; `dropped` as "dropped at your answer"; `orient` with its pointer,
-  `/thread:orient [[<home>]]`, its `reason` before it when it has one (a probe-first task's, p68-1); `probe` (p68-1)
+  `/thread:orient [[<home>]]`, its `reason` before it when it has one (a probe-first task's, p68-1; a pick its brief
+  hands you, p79-2); `probe` (p68-1)
   as "probe first: its fork waits on [[<via>]]: the first pass after it lands puts it, with its result";
   `dependency` as "depends on [[<via>]], which is left out"; `waits` as "waits on
   [[<via>]] (<project>; <reason>): nobody is building it; schedule or land it, and the next pass takes this one", its
@@ -612,7 +616,8 @@ One message of statements, no question:
   (<reason>): the next pass grades it again"; `unreadable` as "could not be read (<reason>): fix its
   frontmatter, and the next pass grades it"; `hands-on` (p67-2) as "waits for a step only your hands can do
   (<reason>): it is on your needs-you list; say Done on its card at the project's orient, and it is scheduled with no
-  second ask about the step";
+  second ask about the step"; then each `warnings[]` line the fork returned, as it stands (a pick a grade settled by
+  itself among them, p79-2);
 - each task the rank skipped as `unreadable` (its `skipped[]` row in `$S/rank.json`, a task note whose frontmatter the
   scan could not read) as "[[<slug>]] could not be read (<reason>): fix its frontmatter (`next-action.py mend <slug>`
   quotes a plain value), and the next pass grades it". This pass names it and never mends it;
