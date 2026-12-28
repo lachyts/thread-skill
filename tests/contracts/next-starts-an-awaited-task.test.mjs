@@ -18,7 +18,8 @@
 //       launch's (with what his not yet after a start undoes), step 5's paragraph directly after **A launch first.**,
 //       the archive dispatch's opening exception naming it, the close dispatch reading only this session's own waits,
 //       and its § Don't line.
-//   w5  /thread:status renders an unstarted wait on a paused rollout and routes it to no repair.
+//   w5  /thread:status renders an unstarted wait on a paused rollout, and one on a task he filed (p83-1), and routes
+//       neither to a repair.
 //   w6  ADR 0082's sections and d1-d6, d4's not yet carried where the wait lives.
 // One pure function, check(files), returns the failed rule names; every rule has a control that fails it alone, and
 // every control asserts its swap changed the text. Phrase checks run on collapsed text. Reads files only.
@@ -154,7 +155,9 @@ function check(F) {
   // w5: status.
   need('w5', 'status **Waits on a task nobody builds:**', slice(F[STATUS] ?? '', /^- \*\*Waits on a task nobody builds:\*\*/, /^- \*\*/), [
     'only while `paused` is set', '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py awaited --rollout <slug>`',
-    '`WAITS ON [[<task>]]: nothing is building it (<Project>)`', 'it is never drift and status routes it to no repair',
+    '`WAITS ON [[<task>]]: nothing is building it (<Project>)`',
+    `each \`held <task> (${FILED_WHY})\` line (p83-1) as \`WAITS ON [[<task>]]: you filed it, so nothing starts it until you say so (/thread:schedule --tasks <task>)\``,
+    'it is never drift and status routes it to no repair',
     'It reads only the vault, so it holds offline too.'])
 
   // w6: ADR 0082.
@@ -206,6 +209,7 @@ test('controls: each rule fails alone', () => {
   only(swap(NEXT, 'Apart from **A launch first.** and **A start, after the launches.**, which run before it and are no part of this move, write nothing', 'Apart from **A launch first.**, write nothing'), 'w4', 'archive dispatch forgets the start')
   only(swap(NEXT, 'nothing starts it unasked', 'step 5 starts it'), 'w4', 'next starts a task he filed')
   only(swap(STATUS, 'it is never drift and status routes it to no repair', 'it is drift, routed to /thread:repair'), 'w5', 'routed to repair')
+  only(swap(STATUS, 'you filed it, so nothing starts it until you say so', 'held'), 'w5', 'a wait on a task he filed shown with no why')
   only(swap(ADR, '**d5. The wording rule.**', '**d5. Wording.**'), 'w6', 'ADR d5')
   only(swap(ADR, 'It carries where the wait lives.', 'It carries in THREAD.md.'), 'w6', 'ADR d4 not yet only in THREAD.md')
 })

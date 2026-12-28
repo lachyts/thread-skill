@@ -112,4 +112,5 @@ start is next's and close's (d2, d3), or his `/thread:schedule --tasks <task>`.
 ## Amendment, 2026-12-29 (p83-1): a wait never starts a task he filed himself
 
 `awaited` prints `held` for an open task that reads `filed_by: lachy`, so close and `next` report the wait and start
-nothing. His "start it" is his own words, and starts it (ADR 0071's amendment of the same day).
+nothing, and status shows it as his to start. His "start it" is his own words, and starts it (ADR 0071's amendment of
+the same day).
