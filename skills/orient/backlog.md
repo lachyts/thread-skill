@@ -44,8 +44,8 @@ R5.4. Never git or gh of its own.
    area note's `backlog_excludes:` lists (Animately's: `["[[GifLab]]"]`, the Pulse's own exclusion).
 2. Each row carries its kind (open, an **orient park**, `parked-by: backlog-orient`, or a **held park**: any other
    park), whether it is area-only or homed, whether it is in flight (vault-grammar § In flight), its frozen kind
-   (thread, decisions, not a task, `unparseable:<why>`, or `needs you`: a task taken out three times, which his
-   needs-you list holds), whether it is `unclear` (`rewrite`: a task taken out twice, ADR 0070 d6), whether the
+   (thread, decisions, not a task, `unparseable:<why>`, `needs you`: a task taken out three times, which his
+   needs-you list holds, or `filed by you`: one he filed himself, `filed_by: lachy`, p83-1), whether it is `unclear` (`rewrite`: a task taken out twice, ADR 0070 d6), whether the
    trigger's `urgent[]` or `tasks` name it, and `dispatch`: set when the latest weekly reading names it a dispatch
    candidate (ADR 0056 d5: three or more Sessions touched it, nothing merged, and no rollout ever queued it; the
    sweep's top-level `dispatch` names that reading). Each row also carries `facts`, read today for B3's re-derive:
@@ -70,7 +70,14 @@ R5.4. Never git or gh of its own.
 R1 and R2 under `--backlog`. The item set is `sweep`'s rows, never a walk of the folders.
 
 - **Frozen**, listed and never touched: in flight; possibly landed (reshuffle R1); thread; decisions; not a task; an
-  unparseable row the mend could not fix; a `needs you` row (a task taken out three times, on his needs-you list).
+  unparseable row the mend could not fix; a `needs you` row (a task taken out three times, on his needs-you list); a
+  `filed by you` row (below).
+- **A task he filed waits for him** (p83-1; Chorus ADR 0129, rulings 27 to 30). A `filed by you` row is frozen whatever
+  else it is: an urgent one, one the stamp or the trigger's `tasks` name and a dispatch row included. This run never
+  batches, parks, merges, re-homes or obsoletes it, and B9 asks nothing about it; `backlog-orient.py` refuses each write.
+  He agrees to its place at a default orient, which takes the marker off (reshuffle R1, **A task he filed**). A batch
+  member that depends on one is held with it: Pre-flight leaves the member out as `waits`, and its row says it waits on
+  `[[<task>]]`, which he filed.
 - **A held park is frozen context.** Listed under Held parks, and never reopened, scheduled, obsoleted or parked
   again: he parked it, it was parked before ADR 0071, or the Stops pass parked it as obsolete (`parked-by: stops-pass`,
   its reason in the note's `## Stops pass` entry; p71-4), and a strategy deferral is his to lift. Its row may say
@@ -243,7 +250,8 @@ orient.** paragraph cites this list. A `## Decided for you` bullet is an agent's
    prior), and `touched` every task this run and its forks wrote. Its sections: Trigger, Batches, Rollouts started,
    Parks, Reopens, Obsoletes, Re-homes, Merges and unbundles, Held parks, Session lane and misfits, Left out, Drift
    fixes and mends, Decided for you, Questions asked, Held by his answer, Questions waiting, Answered, waiting,
-   Folded, Write-back and Touched.
+   Folded, Write-back and Touched. Each `filed by you` row is a Left out row, `[[<task>]]: filed by you`, and a Trigger
+   row too when the stamp names it.
 2. Then `backlog-orient.py trigger --area <note> --write --reason <B2's reason> --record <path>`. Its guards: the
    stamp has not moved; every Backlog task written after `read_at` is named (linked by the record outside Answered,
    waiting, linked from the body of a rollout note the record's Batches links, or holding its own `rollout:` that
@@ -392,6 +400,8 @@ no `create_thread` and no write-back.
   queue starts on Lachy's word, off the Stage a serial note's one start path is its paste-ready Leg 1 prompt (B8),
   and repair asks decisions only Lachy can make, while this mode needs nobody present (repair § Don'ts; ADR 0071).
 - **Never reopen, schedule or obsolete a held park.** He parked it, and a strategy deferral is his to lift (B3).
+- **Never batch, park, merge, re-home, obsolete or ask about a task he filed** (`filed by you`), urgent or not: he asked
+  for it, so it starts only once he agrees to its place, at a default orient (B3).
 - **Never supersede a prior that answer 6 stops on.** It still holds: he paused, signed off, launched or approved it
   behind a PR, or it carries a `hold_until` or an `on_merge:` (ADR 0071).
 - **Never park for size alone, or close a task for being small**: a task closes only once it stops being true.

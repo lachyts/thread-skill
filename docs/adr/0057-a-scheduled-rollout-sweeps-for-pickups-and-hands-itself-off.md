@@ -137,3 +137,8 @@ later reaches only the task calls that start after it lands; a ladder fix ends "
   under-describe this change. The Makefile requires a scored eval baseline before any description
   changes (`make evals`, `--max-cost-usd 30`, a spend gate this task does not hold), and the trim must stay inside the
   7950 description ratchet. The lead files it at Integration from this section, as ADR 0054 did for p30-10.
+
+## Amendment, 2026-12-29 (p83-1): the sweep leaves a task he filed himself
+
+The Pickup sweep never joins an open task that reads `filed_by: lachy`, even one a named task needs: it names it in
+`left[]` with its why, and it waits until he agrees to its place (ADR 0071's amendment of the same day).

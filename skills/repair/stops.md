@@ -345,7 +345,8 @@ ask-nothing mode, its **Under the Stops pass.** When S2 to S5 wrote, run `stops`
   schedule run. A pass that wrote nothing has nothing here. An item whose `tried` is set is never begun again: `--begin`
   refuses it (p72-10).
 - **What it skips.** S6 takes only a wait whose `why` reads `open` (repair § 7's own rule for this wait, **A wait**:
-  a wait on a parked, running, reviewed or blocked task is only reported), printing each other as `not scheduled:
+  a wait on a parked, running, reviewed or blocked task is only reported, and so is one on a task he filed himself,
+  whose `why` reads `you filed it, so it waits until you pick this project up`, p83-1), printing each other as `not scheduled:
   wait [[<on>]] for [[<row>]]: <why>`. An item whose `project` reads `no project` gets no run (schedule touches no
   task outside its target project), printed `not scheduled: [[<task>]]: no project`. Each stays listed.
 - **The runs.** There is one run per project and place: the rest are grouped by their `project`'s first name and the

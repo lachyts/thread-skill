@@ -4,7 +4,8 @@
 //   w1  close step 2's **Tasks a wait names.**, after **Rollouts this session wrote.** and before **Repo state.**: its
 //       sources (only this session's own waits under next's close for an unwritten process record, and no THREAD.md-
 //       only rollout note either), the one `unfinished-rollout.py awaited` read, `unstarted` → sub-step 7.11 unless
-//       held, its rows (no "start it" for a note schedule never takes) and its holds (his not yet carries as a held
+//       held, its rows (no "start it" for a note schedule never takes; a task he filed held until his own "start it",
+//       p83-1, as 7.11 and next step 4 say too) and its holds (his not yet carries as a held
 //       wait, in THREAD.md and in a paused rollout's Pause log; a live session, save and a Leg read fresh).
 //   w2  close step 4's Waits bullet, directly after its Rollout handovers bullet: the wording rule and the one held
 //       form.
@@ -46,6 +47,8 @@ const nextLine = (lines, i) => { for (let k = i + 1; k < lines.length; k++) if (
 
 const READ = '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py awaited [--rollout <slug>]... [--task <task>]...`'
 
+const FILED_WHY = 'you filed it, so it waits until you pick this project up'
+
 function check(F) {
   const fails = new Map()
   const flag = (rule, why) => { if (!fails.has(rule)) fails.set(rule, []); fails.get(rule).push(why) }
@@ -77,7 +80,8 @@ function check(F) {
     'for `held <task> (archived)`, `(not a task)` or `(a decisions task)` the row ends at `(held: <why>)`',
     'so it holds in every later session on this thread until he says "start it"',
     'for each paused rollout whose own read (`awaited --rollout <r>`, read-only) names the task, sub-step 7.11 appends the held wait to its `## Pause log`',
-    'every later read of that rollout prints `held <task> (not yet)`'])
+    'every later read of that rollout prints `held <task> (not yet)`',
+    `A task he filed himself is a held line too (\`held <task> (${FILED_WHY})\`, p83-1): this close reports it and starts nothing`])
   const rwLead = cll[iRw] ?? ''
   need('w1', "close step 2's **Rollouts this session wrote.**", rwLead, [
     "Under `next`'s close for an unwritten process record (next step 5: another session holds the thread), a note only THREAD.md names is not checked"])
@@ -101,7 +105,8 @@ function check(F) {
     '`waits on [[<task>]]: joined [[<rollout>]] (ranked first)`', '`waits on [[<task>]]: scheduled as [[<rollout>]], handed to a fresh lead`',
     "`waits on [[<task>]]: not started (<schedule's line>)`", 'Skipped under `/thread:open save` and under a Leg',
     "its held wait goes inside that rollout's `## Pause log`", '`- <ISO stamp> waits on [[<task>]] (held: not yet)`',
-    'appends `- <ISO stamp> waits on [[<task>]]` there before its schedule', 'so the plain line lifts the hold'])
+    'appends `- <ISO stamp> waits on [[<task>]]` there before its schedule', 'so the plain line lifts the hold',
+    'task he filed himself comes here only on his "start it"', "so schedule § 1's **A task he filed** places it first"])
   const s8 = cll[at(cll, /^8\. \*\*Print the "What landed" report/)] ?? ''
   need('w3', 'close step 8', s8, ["the wait rows from step 2's **Tasks a wait names.** and sub-step 7.11",
     '`waits on [[<task>]]: joined [[<rollout>]] (ranked first)`', '`waits on [[<task>]]: its rollout [[<rollout>]] is paused`'])
@@ -129,7 +134,8 @@ function check(F) {
     'His "not yet" after the start undoes it the way it went: a new note\'s launch is withdrawn as a launch\'s is, and a join is deferred out of its rollout by `/thread:repair [[<rollout>]]` (its § 5)',
     '`[[<task>]] is filed, not started (<the hold>); say "start it" to schedule it.`',
     'a task is coming ("once [[<task>]] lands") only when step 1\'s read printed `scheduled` (not paused) or `building` for it, or step 5 starts it',
-    'ADR 0082 d5', 'just before the menu'])
+    'ADR 0082 d5', 'just before the menu',
+    `A task he filed himself is held the same way (\`${FILED_WHY}\`, p83-1): nothing starts it unasked`])
   const s5 = linesOf(slice(nx, /^5\. \*\*Dispatch\.\*\*/, /^## /))
   const iLF = at(s5, /^\s*\*\*A launch first\.\*\*/), iSA = at(s5, /^\s*\*\*A start, after the launches\.\*\*/)
   if (iLF < 0 || iSA !== nextLine(s5, iLF)) flag('w4', `next step 5's paragraph is not right after **A launch first.** (${iLF}, ${iSA})`)
@@ -187,6 +193,7 @@ test('controls: each rule fails alone', () => {
   only(swap(CLOSE, 'only a wait this session\'s own work names is read, as next step 1 reads it', 'every wait is read'), 'w1', 'close reads the other session\'s waits')
   only(swap(CLOSE, 'a note only THREAD.md names is not checked, as next step 1 does not check it', 'every note is checked'), 'w1', 'close checks the other session\'s rollout')
   only(swap(CLOSE, 'or `(a decisions task)` the row ends at `(held: <why>)`', 'or `(a decisions task)` the row is the same'), 'w1', 'start it offered for a note schedule never takes')
+  only(swap(CLOSE, 'this close reports it and starts nothing', 'this close starts it'), 'w1', 'close starts a task he filed')
   only(swap(CLOSE, 'or sub-step 7.11 will start it', 'or it is filed'), 'w2', 'once-it-lands wording for a filed task')
   only(swap(CLOSE, 'Decided, never asked (Owner *gate*', 'Ask him first (Owner *yours*'), 'w3', '7.11 asks')
   only(swap(CLOSE, "Sub-step 7.11 is skipped too: a Leg's close starts no awaited task", 'Sub-step 7.11 runs'), 'w3', 'a Leg starts tasks')
@@ -197,6 +204,7 @@ test('controls: each rule fails alone', () => {
   only(swap(NEXT, 'and a join is deferred out of its rollout by `/thread:repair [[<rollout>]]` (its § 5)', 'and a join stays'), 'w4', 'a not yet after a join undoes nothing')
   only(swap(NEXT, '**Tasks a wait names.** reads only a wait this session\'s own work names', '**Tasks a wait names.** reads every wait'), 'w4', 'close dispatch reads the other session\'s waits')
   only(swap(NEXT, 'Apart from **A launch first.** and **A start, after the launches.**, which run before it and are no part of this move, write nothing', 'Apart from **A launch first.**, write nothing'), 'w4', 'archive dispatch forgets the start')
+  only(swap(NEXT, 'nothing starts it unasked', 'step 5 starts it'), 'w4', 'next starts a task he filed')
   only(swap(STATUS, 'it is never drift and status routes it to no repair', 'it is drift, routed to /thread:repair'), 'w5', 'routed to repair')
   only(swap(ADR, '**d5. The wording rule.**', '**d5. Wording.**'), 'w6', 'ADR d5')
   only(swap(ADR, 'It carries where the wait lives.', 'It carries in THREAD.md.'), 'w6', 'ADR d4 not yet only in THREAD.md')

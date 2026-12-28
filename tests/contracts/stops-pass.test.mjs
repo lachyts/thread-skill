@@ -30,7 +30,7 @@
 //       numbers its answers 1 to 22 and pairs `--regenerate` only with never or without; § 1.2, the Don'ts start line,
 //       the vault grammar's Writers and ADR 0076's dated line name it;
 //   s19 (p72-4) stops.md's S6 sits between S5 and S7 and holds its rules (only what this pass wrote, never retried,
-//       the `open` filter, no `no project` run, one run per project and place, one at a time, the pass's own model,
+//       the `open` filter, a task he filed only reported (p83-1), no `no project` run, one run per project and place, one at a time, the pass's own model,
 //       the serial drop); the opening paragraph, S0 Scope and S6 name S1a's moves (p72-13) as the one write Cleared
 //       for you does not record; S6 records each item of a run, --begin before it, --finish or a refused left after it,
 //       and S2 closes a cut run (p72-10); rule 1 takes a task once, past which only his words take it; ADR 0090 holds § p72-4 and a dated
@@ -289,6 +289,7 @@ function check(F) {
   has('s19', span(stops, /^## S6\. Schedule what waits for schedule$/, /^## /), ['`owed[]`', '`unbuilt[]`', '`project`',
     '`place`', "`'\\''`", 'a `;` inside the quotes belongs to the place', '`Under the Stops pass:', '`Stage: on`',
     'one run per project and place', 'one at a time', 'S6 takes only a wait whose `why` reads `open`',
+    'and so is one on a task he filed himself, whose `why` reads `you filed it, so it waits until you pick this project up`',
     'An item whose `project` reads `no project` gets no run', "Each fork runs on the pass's own model",
     'S6 takes only what this pass wrote', 'An older item is never retried',
     'so most rerouted chain members are dropped before S5', "S1a's moves are the one write Cleared for you does not record.",
@@ -441,6 +442,7 @@ test('controls: each mutation fails exactly its rule, and every rule has one', (
     ['s19', 'rule 1 any number of times', swapIn('stops', '1. **Its work cannot run', 'Rule 1 takes a task once', 'Rule 1 takes a task again')],
     ['s19', 'the reading takes it again', swapIn('stops', '1. **Its work cannot run', 'never the reading, take it once more', 'and the reading, take it once more')],
     ['s19', 'every wait', swapIn('stops', S6, 'S6 takes only a wait whose `why` reads `open`', 'S6 takes every wait')],
+    ['s19', 'a wait on a task he filed', swapIn('stops', S6, 'and so is one on a task he filed himself', 'save one on a task he filed himself')],
     ['s19', 'a no-project run', swapIn('stops', S6, 'An item whose `project` reads `no project` gets no run', 'An item whose `project` reads `no project` gets a run')],
     ['s19', 'every item, every pass', swapIn('stops', S6, 'S6 takes only what this pass wrote', 'S6 takes every item')],
     ['s19', 'the serial drop', swapIn('stops', S6, 'so most rerouted chain members are dropped before S5', 'so rerouted chain members are placed')],

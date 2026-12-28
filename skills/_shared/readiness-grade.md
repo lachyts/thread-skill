@@ -268,10 +268,16 @@ and a cut build whose probe was lost (dropped, landed with no `probe result:` li
 landed with no decision of his and no answer recorded since the line), is Orient (`why: "probe first"`), unless it is
 Orient already. A Drop is never read for it.
 
-The last step is the pick's (§ The grade, **A pick the brief hands him.**): a `parallel` or `serial` task with a line
+The next step is the pick's (§ The grade, **A pick the brief hands him.**): a `parallel` or `serial` task with a line
 that hands him a pick, one of whose nouns no recorded answer, no decision of his in the grade and no accepted
 `picksSettled` entry covers, is Orient (`why: "pick"`), unless it is Orient already or waits on its open probe. A Drop
 is recorded, never raised: its open pick stays on its row, and the Pre-flight sends the task to orient if he keeps it.
+
+After those comes the task he filed himself (its scan row's `filed_by` is `lachy`, p83-1; Chorus ADR 0129, rulings 27 to
+30), which nothing starts or drops until he agrees to its place. Ready becomes a One call that asks `Take this task up
+now?` (`why: "filed"`), and a confident Drop becomes the doubt's `Drop this task?` (`why: "doubt"`), so it is asked,
+never dropped unseen. A One call, a Grill and an Orient keep their grade, and each decision of his says he filed the
+task. The agent grades it as any other task.
 
 So a Ready task with one `low` decision of his becomes One call, then Grill. A One call or a Grill with no decision of
 his (owner `yours`) is invalid, never lowered: a task whose every decision is ruled is graded Ready. The output keeps the agent's grade (`agentGrade`), the result

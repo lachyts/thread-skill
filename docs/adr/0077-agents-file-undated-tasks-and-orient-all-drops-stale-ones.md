@@ -70,3 +70,8 @@ Ruled at the build (p50-3, 2026-11-29), on the task note's 2026-11-24 reshuffle 
 7. **Filing.** Before an agent files a follow-up it reads the project's open tasks for the same work (an
    `already tracked:` row, no file), and its project is decided, never asked: the session's own project, else the
    closest, named on close's `tasks filed:` line; with none, the umbrella (task-writer § 4c).
+
+## Amendment, 2026-12-29 (p83-1): no unseen drop of a task he filed himself
+
+A confident Drop of a task that reads `filed_by: lachy` is asked, never written unseen: the ranker makes it the doubt's
+`Drop this task?`, and `drop --rank` refuses it. His recorded Drop it still lands (ADR 0071's amendment of the same day).

@@ -144,7 +144,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   open tasks on the named tasks' projects (`unfinished-rollout.py pickups`)
   and joins those that fit, each one a named task needs (uncapped) and up to
   five others, by priority, then phase. A misfit, a gate hit or a dependency it
-  cannot meet stays out, named; a task on another repo, or with no `## Launch`
+  cannot meet stays out, named, and so does a task Lachy filed himself
+  (`filed_by: lachy`, p83-1); a task on another repo, or with no `## Launch`
   **Repo:** line, is only counted. A whole-project reshuffle stays orient's.
   _Avoid_: backlog scan.
 - **Unpark offer** — the estate pass's question about a parked project with
@@ -273,7 +274,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   Backlog by the Pulse's line rules, decides each task's **Backlog disposition**
   and the rest as a decided record, forks schedule runs per batch and starts their
   rollouts, then puts his questions to him one at a time, each holding back only its
-  own tasks. A gate he holds writes nothing to its task and is put again at the next
+  own tasks. A task he filed himself is frozen and listed, urgent or not, until he
+  agrees to its place at a default orient (p83-1). A gate he holds writes nothing to its task and is put again at the next
   Backlog orient that batches it. It writes `last_orient_at` back into the Pulse's
   trigger file once its forks' writes are done, and re-stamps it once after his
   answers unless that first write was held, each only while its guards pass.

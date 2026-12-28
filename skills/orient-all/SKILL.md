@@ -36,6 +36,8 @@ itself when a router or `sed` reads it instead of the Skill tool rendering it) r
   - `estate-dispatch.py log`, the grades into the Grade log (never on a dry run);
   - `estate-dispatch.py drop`, the Drop grade's reversible archive move: each confident Drop at § 2 step 8, and each
     task he answers Drop it in § 4 (never on a dry run; ADR 0077 d4);
+  - `estate-dispatch.py place`, the marker taken off a task he filed himself, once he agrees to its place in § 4 or § 5
+    (never on a dry run; p83-1);
   - `waits-on.py write`, the `## Waits on` section of every live rollout note, before § 2's scan (never on a dry run;
     ADR 0078 d7);
   - `estate-dispatch.py rank-stamp`, the pass's estate rank on each rollout note it dispatched and on every live one,
@@ -170,7 +172,8 @@ asks: its budget is `--budget`, else 30. The budget is his (Owner *yours*: his t
    each confident Drop (the rank's `drop[]`, ADR 0077 d4: a duplicate of another open task, or confidently stale) moves
    to the archive, reversibly (`status: dropped` and one `## Notes` line saying how to undo it; the nightly sweep
    archives the note), recorded in the Grade log only, by step 7's line. Nothing he reads lists a dropped task. A Drop
-   the ranker doubted is a One call, asked in § 4. A non-zero exit (a task refused, one stderr line each: it went in
+   the ranker doubted is a One call, asked in § 4, and so is every Drop of a task he filed himself (`filed_by: lachy`,
+   p83-1): it is never dropped unseen, and `drop` refuses one an older rank still lists. A non-zero exit (a task refused, one stderr line each: it went in
    flight since the scan, say) is a § 8 caveat naming only a count, and the pass goes on.
 
 ### 3. The Ranked slate
@@ -279,6 +282,12 @@ to its full option text as a call's label does, and its words under `In my words
   That slug is never passed in `--decided`: `plan` reads the recorded answer and leaves the task out
   (`plan.dropped[]`). His `Keep it` decides it like any One call. A `drop` refusal (the task went in flight since the
   scan, say) is reported in § 8 with the answer; the task stays open, and `plan` still leaves it out.
+  **A task he filed** (its `decision` carries `filed`, p83-1; Chorus ADR 0129, rulings 27 to 30): the ranker asks a
+  Ready one `Take this task up now?`, since nothing starts it until he agrees to its place. Once `record` exits 0 on
+  an answer that neither defers nor drops the work, `Keep it` included, he has agreed: run
+  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py place --task <slug> --by orient-all`
+  before § 6 forks anything, or every later pass asks him again. `Not now…` defers it, so nothing is placed. A `place`
+  refusal is reported in § 8 with the answer.
 - **Sign-off**: `Sign off` writes to a rollout this pass does not run, so it runs from that rollout's own engine
   root, never this session's (ADR 0043; `${CLAUDE_PLUGIN_ROOT}/skills/_shared/engine-snapshot.md` § Another rollout's
   commands): first
@@ -309,6 +318,12 @@ grade ruled the rest. A decision that carries `probeResult` (its build's probe h
 ([[<decision.probe>]]) found: <decision.probeResult>.` straight after its question, as a One call's text carries it:
 on the card as a row after the Owner row, `{label: "Probe", text: <those words>}`, and in conversation after the
 question.
+
+A decision that carries `filed` is on a task he filed himself (p83-1), and says so first, so he can tell it from work a
+pass found: `You filed this task yourself on <decision.filed>.` (without ` on <decision.filed>` when that is empty)
+goes straight after its question, before the probe's words, as a One call's text carries it: on the card as a row after
+the Owner row, `{label: "Filed", text: <those words>}`, above any Probe row, and in conversation after the question. A
+second run's cards (below) carry it too.
 
 - **On the Chorus Stage**, each is a card on its run's Board: its `item` `[[<slug>]] <decision.question>`; its `rows`
   the Owner, `{label: "Owner", role: "kind", text: "Yours: your call, the grade ruled the rest"}`, and
@@ -349,7 +364,8 @@ the Grill message, read back to its `rounds.grill[]` slug and decision):
 `--fork` exactly when the decision carries one, so an open fork answered here gets its `orient ruling:` line and is
 not asked again. His words go as he gave them (on the Board, the option he picked, its ` (Recommended)` cut, or his
 words under `In my words`): `record` folds their line breaks into spaces. A Grill task is decided only when every one
-of its decisions is answered or recorded moot.
+of its decisions is answered or recorded moot. Once one he filed himself is decided, with no answer that defers or
+drops it, § 4's `place` runs on it (**A task he filed**), before § 6.
 
 ### 6. Schedule
 
@@ -598,7 +614,8 @@ One message of statements, no question:
   those left for the next pass: each undecided One call and Grill (`later[]`, `skipped[]`, a card he skipped or left
   unanswered, a Grill stopped part-way or held on an unanswered decision, `plan.undecided[]`) as "waiting on your
   answer, so it reaches the next round"; and each `plan.waits[]` task as "held (<why>): the next round asks it
-  again". A `plan.held[]` or rounds `skipped[]` row that carries `probe` (p68-1: a One call or Grill bound to a probe
+  again", but one he filed and answered `Not now…` (p83-1) as "you filed it and said not now: it stays in its
+  project's list, and the next round asks it again". A `plan.held[]` or rounds `skipped[]` row that carries `probe` (p68-1: a One call or Grill bound to a probe
   still open; a Ready row held behind one carries none) reads
   "its question waits on the probe [[<probe>]]: the first pass after it lands asks it, with its result", never
   "waiting on your answer";
@@ -692,7 +709,7 @@ and `left[]`, then the pick list, the next run (`plan.pick[]` and `plan.pickAsk`
 It also prints one count line, `would drop: <N> (see $S/rank.json drop[])`, for the confident Drops § 2 step 8 would
 write.
 
-It asks nothing, the pick list included, and writes only under `$S`. It never runs `record`, `estate-dispatch.py log`, `estate-dispatch.py rank-stamp`, `decided-for-you --write`, `estate-dispatch.py drop`, `waits-on.py write`, `approve-gates`, `stamp-start`,
+It asks nothing, the pick list included, and writes only under `$S`. It never runs `record`, `estate-dispatch.py log`, `estate-dispatch.py rank-stamp`, `decided-for-you --write`, `estate-dispatch.py drop`, `estate-dispatch.py place`, `waits-on.py write`, `approve-gates`, `stamp-start`,
 `estate-rank.py snooze`, `unpark` or `kill`, a schedule fork, the sign-in pass (§ 6 step 2), `show_board`, `list_sessions`, `read_session`, `relay_session` or
 `create_thread`.
 

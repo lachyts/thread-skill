@@ -410,7 +410,10 @@ Walk `~/repos/obsidian/Work/Tasks/*.md`. Filter:
 - `tags:` does **not** contain `decisions` (the weekly Reflection's decision task, ADR 0037 d5: Lachy decides it at the Reflection Routine, never during a run), with or without `--tasks`. Name each skipped decision task in the count report.
 - Skip a task whose `rollout:` links a rollout note directly in `Work/Tasks/` that is neither `done` nor `dropped`: it belongs to that rollout, and only a supersede may take it. Name each skipped task and its rollout in the count report.
 - Skip tasks with `status: merged` — step 4.5 folded these into a combined note; their `merged_into:` target carries the work and gets dispatched in their place
+- A task he filed himself (`filed_by: lachy`) joins the set, but nothing starts it until he agrees to its place: **A task he filed**, below.
 - Skip a task carrying `taken_out_next:` (ADR 0070 d6), with or without `--tasks`: `rewrite` (taken out twice) waits for a Shaping session's rewrite, which removes the marker (orient reshuffle R2), and `you` (taken out three times) waits on Lachy's needs-you row. Name each skipped task and its marker in the count report. § 1.2's Pickup sweep leaves them too.
+
+**A task he filed (p83-1; Chorus ADR 0129, rulings 27 to 30).** A task whose `filed_by` reads `lachy` is one he asked for himself, and it waits until he agrees to its place. When he named that task for this run in his own words (a `--tasks` he typed, "schedule that one", his "start it" to a held wait at close or `next`), those words are his agreement: before § 1.5's Pre-flight, whose scan would otherwise ask him again, run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py place --task <slug> --by schedule`, which takes the marker off. A `--tasks` an agent composed is not his words: a fork's, the Stops pass's, close's or `next`'s own start of a task a wait names, a queue's, or an orient's (its own gate has already placed what he agreed to there). When you are unsure whose words they are, do not place it: § 1.5 then asks him one question, where a wrong `place` starts work he never said to start. A refusal goes in the count report, and the task stays unplaced.
 
 On `supersede <prior>` (§ 0), first run the git-env canary's `check-all` on the prior (execute § 4.5 *Git-env canary*), from the prior's root (§ 0's *The prior's root*), as is the carry preview below: `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/git-env-canary.py check-all --rollout ~/repos/obsidian/Work/Tasks/<prior>.md`. It compares the prior's windows left open (a hard pause's TaskStop'd calls) before its tasks move. A non-zero exit stops the run before this run writes a rollout note or a task stamp: print its stderr verbatim (exit 3, a bare checkout's whole-rollout hold, or 9, a lane hold, ADR 0046: both stop the supersede → `/thread:repair [[<prior>]]`, which shows the evidence and records Lachy's ack). This preview may append a trip line to the prior rollout note's `## Git-env log` before step 1 reports. That write is intended: it records evidence that a window changed. The decision to accept it stays with `/thread:repair`. Then preview the carry: `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py carry --from ~/repos/obsidian/Work/Tasks/<prior>.md --dry-run`. It writes nothing and prints one line per task linked to the prior rollout. Its `carry <slug> <state>` lines join the candidate set (deduplicated, whatever their status: a carried `review`, `in_progress` or set-aside task keeps its place in the queue). Its `keep <slug> <state>` lines (merged, folded, or another status such as `dropped` or `parked`) stay with the prior rollout. After the carry and keep lines it prints `order <slug-a>,<slug-b>[,…]: <clause>` for each clause of the prior note's own prose (its lead's rules, its queue rationale; never fenced code) that names two or more carried tasks, at least one `queued`, beside an ordering word ("after", "needs", "→" and the like). An order kept only in that prose never reached `depends-on:`, so the carry alone drops it: step 3 reads each `order` line's clause. When the prior carries a rollout-scope `hold_until` (vault-grammar § Hold until), the preview prints one `hold_until pr=<pr> merged=<value>` line, or `hold_until unreadable: <why>`, after the carry and keep lines and before the `order` lines: step 6's carry copies that hold into the new note, verbatim. When the prior sets `security_checks:` to anything but false (execute § 3), the preview prints one `security_checks <value>` line, after the `hold_until` line (or after the carry and keep lines when there is none) and before the `order` lines: step 6's carry copies it into the new note, verbatim. When the prior records a Speed fix hold (step 5's **Speed fix hold**), the preview prints one `speed_hold [[<R>]] (p<N>) standing, <K> recorded` (or `released`, or `ended (landed)`) line per hold, after the `security_checks` line. After a `standing` line, take the hold's entries off the prior's tasks before anything else reads them, from the prior's root: `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py speed-hold lift --rollout ~/repos/obsidian/Work/Tasks/<prior>.md`. It prints one `speed-hold lifted [[<R>]] (p<N>): <K> entries` line per standing hold for this report. A non-zero exit stops the run with its stderr, under § 0's **Put back** (which re-applies the hold); step 7's `speed-hold apply` puts the hold back on the new note.
 
@@ -438,7 +441,7 @@ It reads task notes, runs one read-only `git remote get-url origin` per distinct
 and prints one JSON line (the script's header is the one copy of its rules): `order` (the pool, by priority, then
 phase, then slug), `join[]` (each pickup with its `kind`, `needed` or `extra`, and its why), `needed[]` (the pickups a
 named task depends on), `left[]` (each task left alone, with its why: a gate hit, a misfit, a dependency, a cycle, a
-missing repo path), `counted` (how many tasks sit on another repo, and how many carry no `## Launch` **Repo:** line:
+missing repo path, or a task he filed himself, p83-1), `counted` (how many tasks sit on another repo, and how many carry no `## Launch` **Repo:** line:
 two numbers, never read and never named), `beyond[]` (past the cap of 5 extras) and `warnings[]`. Exit 2 is no stop:
 step 8 names its line, and the run goes on with no pickups.
 
@@ -450,6 +453,9 @@ step 8 names its line, and the run goes on with no pickups.
 - **`join[]` joins the candidate set.** Each pickup is a candidate from here on: § 1.5 grades it, and steps 2 to 8
   treat it as any other. A `needed` pickup is one a named task depends on, uncapped; an `extra` is any other, counted
   against the cap with the pool tasks it pulls in.
+- **A task he filed himself** (`filed_by: lachy`, § 1) never joins, `needed` or `extra`: it is in `left[]`, its why `you
+  filed it, so it waits until you pick this project up`, one with no **Repo:** line included. When a named task needs it,
+  `warnings[]` names the pair, and that named task leaves the Pre-flight as `waits`, with the same why.
 - **The report** goes to the confirm batch (step 5) and to step 8's **Pickup sweep.** block: each joined task with its
   why, each task left alone with its why, the `counted` line, `beyond[]` and each warning (a named task whose
   dependency the sweep left alone stays held, as it would have anyway).
@@ -634,6 +640,12 @@ nothing written for it. Lachy's "stop" ends the round, and the rest stay undecid
   `--superseding` as at `slices`, so a carried task still queued is dropped as `record` wrote it. The task is decided
   either way: the final call leaves it `dropped` on Drop it, and queues it on Keep it. A `drop` refusal goes on step
   8's `answered, not written:` line.
+- **A task he filed** (§ 1, p83-1): its questions say `You filed this task yourself on <date>.`, and a Ready one is asked
+  `Take this task up now?`. Once it is decided on answers that neither defer nor drop it (`Keep it`, and `Queue it as it
+  stands` on an ungraded one, included), run `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py place --task <slug> --by schedule`
+  before **The final call.**, so before any `rollout:` stamp. `Not now…` defers it: it stays undecided, is never passed
+  as `--decided`, and keeps its marker. Where nobody is there to ask (the chain, the Stops pass, an extra pickup's
+  round), it leaves as `undecided` with its Dependent closure, unplaced.
 - A One call or Grill whose `record` refuses stays undecided; step 8 names its answer as unrecorded.
 - An ungraded task's answer is never recorded: it governs this run alone. A `## Decisions` bullet would outlive the
   run, since descope reads that section as recorded decisions and every later grader and planner reads the note in
@@ -1221,7 +1233,7 @@ Render each task reference in the queue table as `[[<full-slug>|<short-alias>]]`
 
 For each task in the rollout:
 
-- Add `rollout: "[[<rollout-slug>]]"` backlink (a carried task already has it)
+- Add `rollout: "[[<rollout-slug>]]"` backlink (a carried task already has it), never to a note that still reads `filed_by: lachy` (§ 1's **A task he filed**: he has not agreed to its place, so it leaves the queue with its dependants, named in step 8), save a carried one, which he agreed to before
 - Remove a legacy `wave:`, and a stale `owner:` on an open task (an open task has no live owner)
 - Add `scope:` if not already set (single-file / cross-cutting / read-only — see step 4) — `/thread:execute` uses this to route master-review depth
 - For `scope: read-only` tasks specifically, also add `max_iterations: 1` (nothing to retry)
@@ -1301,7 +1313,8 @@ refuses the whole list (exit 2) on a task another live rollout holds. With no ta
 In order:
 1. Every bullet above except `rollout:` first: scope, read-only's `max_iterations: 1`, the Solo stamp, the body
    dependencies, the rung, the legacy-stamp mapping, the § 3.6 stamps and limits, § 1.5's month-line stamps, the
-   `## Decisions` sections, the `## Approved gates` bullets and the `## Left out at schedule` section's removal. A
+   `## Decisions` sections, the `## Approved gates` bullets and the `## Left out at schedule` section's removal. A task
+   whose note still reads `filed_by: lachy` is never in item 2's `--tasks` (the first bullet's rule, p83-1). A
    joined task is startable the moment its `rollout:`
    lands, so every other stamp comes before it.
 2. Then, from this run's root (never the running rollout's), `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py join --rollout ~/repos/obsidian/Work/Tasks/<rollout>.md --tasks <step 5's order, comma-joined> [--files <slug>=<step 2's files>]...`:
@@ -1429,6 +1442,7 @@ Pickup sweep (step 1.2):
   left alone: [[task-h]] — needs the headset (a misfit)
   left alone: [[task-g]] — gated: spend "credits"
   left alone: [[task-d]] — depends on [[task-x]] (in_progress)
+  left alone: [[task-f]] — you filed it, so it waits until you pick this project up
   left alone: [[task-m]] — ## Launch repo ~/repos/x is missing here: its origin is unread
   counted, not read: <a> on another repo, <b> with no ## Launch repo line
   beyond the cap of 5: [[task-q]], [[task-r]]
@@ -1444,6 +1458,7 @@ Left out by the Pre-flight (none is stamped; each waits on what its line names):
   - [[task-l]] — graded Orient (its brief hands you a pick not yet made: <clause>): /thread:orient [[<home>]] draws the choices and puts them on its Board
   - [[task-b]] — waits on its probe [[x]] (probe first: its fork is asked after [[x]] lands): the next schedule after it lands puts its fork, with the probe's result
   - [[task-c]] — One call, waiting on your answer: the next schedule asks it again
+  - [[task-e]] — you filed it, and it waits until you say to take it up: the next schedule or orient asks you
   - [[task-x]] — graded Drop (it duplicates [[task-y]]: <why>), waiting on your answer: the next schedule asks it again
   - [[task-z]] — dropped at your answer (it looks stale: <why>): the nightly sweep archives it; set its status back to open to undo
   - [[task-k]] — One call, answered but not recorded (no recorded answer to: Which way?): the next schedule asks it again
@@ -1929,7 +1944,8 @@ After the adopt, a note it stamped `completion_verifier:` or `release:` on gets 
 
 Then each note's Chain copies (ADR 0067 d2): `python3 <snapshot>/skills/execute/scripts/leg.py copies --rollout <the note>` (from `${CLAUDE_PLUGIN_ROOT}` after a cut exit 4), after the adopt and any `verify-timeout`. It makes a git worktree of each checkout the chain writes, on `chain/<the note's slug>`, under `~/.local/state/thread/chains/` (cut from the checkout's local default branch), links each gitignored `.mcp.json` and `.claude/settings.local.json` into it, and stamps `chain_copies:` on the note. It runs for every note written, unconditionally (ADR 0075 d4: no serial chain works in place), so a vault-only chain's note gets `chain_copies: []`. Its non-zero exit stops the run with its stderr, and the note keeps `incomplete: true` (a re-run of `copies` on it keeps the copies it made); carry its `warns` to S7.
 
-**S6. Stamp.** Each member of each note written gets `rollout: "[[<its note>]]"`, step 7's clear (its second
+**S6. Stamp.** Each member of each note written gets `rollout: "[[<its note>]]"` (never one whose note still reads
+`filed_by: lachy`, by step 7's first bullet, p83-1), step 7's clear (its second
 bullet), its `depends-on:` entries from S4, on every run step 7's `## Decisions (recorded <date>)` Planner
 section for a member with a spend hit or a declared test Login's hit (the test-Login Planner line) or a `[defaults]`
 read key's hit (the read-key Planner line) and, on a

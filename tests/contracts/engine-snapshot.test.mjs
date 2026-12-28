@@ -148,7 +148,9 @@ function check(t) {
   const another = collapse(section(t.doc, /^## Another rollout's commands/) ?? '')
   if (!refusal.includes('`reconcile-rollout.py`, every verb but `status`, `fold-journals`, `moving`, `join`, `prove` and `felt-check`') ||
     !refusal.includes('a task-keyed verb with `--rollout` left off') || !another.includes("orient-all's Sign-off") ||
-    !another.includes("status's Carried line") || !another.includes("the session's own root")) fail('doc')
+    !another.includes("status's Carried line") || !another.includes("the session's own root") ||
+    // p83-1: schedule's Pre-flight runs `place` from the session's own root, so the unguarded list names it.
+    !/`decided-for-you`, `place` and `log`, `estate-rank\.py rank`\) run from the session's own root: they are unguarded/.test(another)) fail('doc')
   if (!t.doc.includes('`${CLAUDE_PLUGIN_ROOT}/skills/_shared/plugin-root.md`') ||
     !doc.includes('The plugin root counts only when it is the toplevel of its own work tree') ||
     !doc.includes('A sign-off pause never moves') || !doc.includes('its reinstate keeps the signed-gate handles') ||
@@ -393,6 +395,7 @@ test('control: § 1.5 without the sign-off sentence fails sign-off', () => {
 })
 
 test('control: the doc without its sign-off sentence fails doc', () => {
+  only(edit('doc', '`decided-for-you`, `place` and `log`', '`decided-for-you` and `log`'), 'doc', "place dropped from the Pre-flight's unguarded list")
   only(edit('doc', 'A sign-off pause\nnever moves:', 'A sign-off pause\nmoves too:'), 'doc', 'sign-off dropped from the doc')
 })
 

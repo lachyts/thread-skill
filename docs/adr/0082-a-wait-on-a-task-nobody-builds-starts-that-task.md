@@ -108,3 +108,8 @@ start is next's and close's (d2, d3), or his `/thread:schedule --tasks <task>`.
 - `next` may run a start and a move in one turn, as ADR 0072 lets it run a launch and a move.
 - The read never sees a wait that lives only in prose it was not given: an agent that does not pass a wait's task
   leaves it unread. d5's wording rule is the backstop: "once [[x]] lands" needs a read that says something builds x.
+
+## Amendment, 2026-12-29 (p83-1): a wait never starts a task he filed himself
+
+`awaited` prints `held` for an open task that reads `filed_by: lachy`, so close and `next` report the wait and start
+nothing. His "start it" is his own words, and starts it (ADR 0071's amendment of the same day).

@@ -67,3 +67,16 @@ The default orient asks at R4's gate and at § 6's steer, and has no park. Sched
 3. A held gate is put again at the next orient that batches it; an alternative is to freeze a task listed under the last record's Held by his answer while its note is unchanged.
 4. The post-question round re-grades its members, so a kept § 3.5 task can leave again as a One call; it then goes to Questions waiting, never to a second round.
 5. Launch-doc detection reads three handoff homes (the resolved path's, the shared root's and this seat's); a doc in another seat's home is missed, and its card's lead then meets `next`'s superseded backstop.
+
+## Amendment, 2026-12-29 (p83-1): a task he filed himself waits for him, urgent or not
+
+Lachy ruled on 2026-12-27 (Chorus ADR 0129, rulings 27 to 30) that a task he asks for waits until he picks its project up:
+no unattended pass starts it, or changes where it sits, before he agrees to its place. The ruling names no exception, so
+it holds for Animately's unattended run too, an urgent task included. Such a task reads `filed_by: lachy`
+(`skills/_shared/vault-grammar.md` § Filed by him). The Backlog orient freezes it (`filed by you`), its write verbs refuse
+it, and the record lists it under Left out. A batch member that depends on one is held with it.
+
+He agrees to its place at a default orient, which lists it and takes the marker off (`estate-dispatch.py place`). A
+schedule run or orient-all may also ask him, and his own words naming the task are his agreement.
+
+Animately ADR 0016 holds the area's own rules and gets its own amendment, a separate task in that repo.

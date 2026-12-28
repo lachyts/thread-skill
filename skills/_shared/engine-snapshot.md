@@ -60,10 +60,11 @@ schedule's `join` (ADR 0078 d6) runs from this run's own root, since a running r
 guard-exempt and writes only the cross-version forms below (§ Cross-version state).
 
 Schedule's Pre-flight scripts (`estate-scan.py`, `estate-dispatch.py` `slices`, `preflight`, `record`,
-`decided-for-you` and `log`, `estate-rank.py rank`) run from the session's own root: they are unguarded and write no
+`decided-for-you`, `place` and `log`, `estate-rank.py rank`) run from the session's own root: they are unguarded and write no
 rollout note, and `record`'s `## Decisions (asked ahead <date>)` bullet and `decided-for-you`'s `## Decided for you
 (<date>)` bullet into a carried queued task are forms every engine reads as note text (ADR 0047 § Build rulings;
-ADR 0054).
+ADR 0054). `place` (p83-1) is as safe: it removes `filed_by: lachy`, a key no earlier engine reads, and adds one
+`## Notes` line, note text to every engine.
 
 status's Carried line (status § 4), reflect § 17's carried read and close's `prove --tasks` also run
 `reconcile-rollout.py prove` from the session's own root: prove is exempt from the guard and works across versions, so
