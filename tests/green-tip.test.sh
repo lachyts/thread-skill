@@ -7,8 +7,9 @@
 # GT16 an outer kill reaps every child; GT17 a locked record; GT18 waits; GT19 a failing git call in steps 0 and 1
 # holds. The master run (p74-1): GT20 the incident (two shards never given a runner) re-run once, its exact argv, the
 # grace and its end; GT21 a red never re-run; GT22 the cancels (a time-limit cut, a stop, an annotations read that
-# fails, the publisher, a cancelled run); GT23 no failed job; GT24 the bound; GT25 the POST's answers; GT26 the other
-# states, no GitHub origin, no gh, usage; GT27 the budget; GT28 the record's re-run ledger, a race and its precedence.
+# fails, the publisher, a cancelled run); GT23 no failed job; GT24 the bound: two prompt re-runs, then at most one an hour
+# until a day after the run's first attempt (p83-7); GT25 the POST's answers; GT26 the other states, no GitHub origin, no
+# gh, usage; GT27 the budget; GT28 the record's re-run ledger, a race and its precedence.
 # Origins are git@github.com:o/<r>.git, served from $SRV/o/<r>.git by an inline ssh stub on PATH
 # (GIT_SSH_COMMAND unset, so the resolver's BatchMode rule reaches it); an inline gh stub answers from a file and logs
 # its argv, or with $GH_DIR set from one file per endpoint. Hermetic: HOME, XDG_STATE_HOME and the record
@@ -118,11 +119,11 @@ norun() { echo '{"total_count": 0, "check_runs": []}' > "$GH_ANSWER"; }
 # the incident's: u1-u4 and m1-m4 the ubuntu and macOS shards (success, with a step), m2 and m3 cancelled with no steps
 # (never given a runner), pub the publisher, skipped. A <job>=… overrides one (+steps gives it a step; +cut, +note its
 # annotation with or without the time-limit mark, +annfail a 502 on that read; in_progress leaves it running), `=-`
-# drops it, `none` lists no job.
+# drops it, `none` lists no job. The run was created at $CREATED (T, below, in UTC, unless the caller sets it).
 RID=50013076445
 mrun() {
   rm -rf "$GH_DIR"; mkdir -p "$GH_DIR"
-  python3 - "$GH_DIR" "$RID" "$@" <<'PY'
+  CREATED=${CREATED-2026-12-19T23:00:00Z} python3 - "$GH_DIR" "$RID" "$@" <<'PY'
 import json, os, sys
 d, rid, head, attempt, status, concl = sys.argv[1:7]
 rid, attempt = int(rid), int(attempt)
@@ -149,7 +150,8 @@ def put(p, obj):
         json.dump(obj, f)
 put("actions/workflows/full-suite.yml/runs", {"total_count": 1, "workflow_runs": [{
     "id": rid, "run_number": 272, "run_attempt": attempt, "status": status, "conclusion": None if concl == "-" else concl,
-    "head_sha": head, "html_url": "https://github.com/o/m/actions/runs/%d" % rid}]})
+    "head_sha": head, "html_url": "https://github.com/o/m/actions/runs/%d" % rid,
+    "created_at": os.environ["CREATED"] or None}]})
 out = []
 for n, (name, c, steps, ann) in enumerate(jobs.values()):
     jid, done = 6000 + n, c != "in_progress"
@@ -508,11 +510,30 @@ for spec in "m2=success m3=success" none; do
   ok "$(jv "$out" 'd["state"], d["cause"], d["causeKind"]')|$(posts)" "('none', None, None)|0" "GT23: a failure run whose jobs ($spec) hold no failed one: none"
 done
 
-# GT24: the bound: the Primary refresh's own chain, at most 2 a run
+# GT24: the bound: the Primary refresh's own chain, two prompt re-runs, then (p83-7) one an hour for the run's first day
 led 1:made:-30; mrun "$H" 2 completed failure; : > "$LOG_GH"; out=$(mr --now "$(at 0)")
 ok "$(posts)|$(jv "$out" 'd["rerun"]["attempt"], d["cause"]')" "1|(2, '$INFRA, run again)')" "GT24: attempt 2 infra after its own re-run of 1: re-run (2 of 2)"
-led 1:made:-60 2:made:-30; mrun "$H" 3 completed failure; : > "$LOG_GH"; out=$(mr --now "$(at 0)")
-ok "$(posts)|$(jv "$out" 'd["cause"]')" "0|$INFRA; not run again: re-run budget spent (2 of 2))" "GT24: attempt 3: the budget is spent"
+led 1:made:16 2:made:33; mrun "$H" 3 completed failure; : > "$LOG_GH"; out=$(mr --now "$(at 92)")
+ok "$(posts)|$(jv "$out" 'd["state"], d["cause"]')" "0|('infra', '$INFRA; asked again after 11:33)')" \
+  "GT24: attempt 3, both prompt re-runs spent: 59 min after the last ask, no POST, the cause says when it asks next"
+mrun 0000000000000000000000000000000000000007 3 completed failure; out=$(mr --now "$(at 93)")
+ok "$(posts)|$(jv "$out" 'd["state"]')" "0|none" "GT24: … the hour over, but a newer push moved origin's tip: no POST"
+mrun "$H" 3 completed failure m3=failure+steps; out=$(mr --now "$(at 93)")
+ok "$(posts)|$(jv "$out" 'd["state"]')" "0|red" "GT24: … the hour over, but attempt 3 met a real failure: no POST"
+mrun "$H" 3 completed failure; out=$(mr --now "$(at 93)")
+ok "$(posts)|$(jv "$out" 'd["cause"]')|$(reruns)" "1|$INFRA, run again)|[($RID, 3, 'made'), ($RID, 1, 'made'), ($RID, 2, 'made')]" \
+  "GT24: … an hour after the last ask: one POST, recorded"
+# the day's end: the last ask at, the time now (minutes from the run's creation), the POSTs, the cause
+while IFS='|' read -r last now n cause label; do
+  led "20:made:$last"; mrun "$H" 21 completed failure; : > "$LOG_GH"; out=$(mr --now "$(at "$now")")
+  ok "$(posts)|$(jv "$out" 'd["cause"]')" "$n|$INFRA$cause" "GT24: $label"
+done <<'EOF'
+1379|1439|1|, run again)|a minute inside the day, an hour after the last ask: asked
+1400|1430|0|; not run again: no ask is left before 10:00, a day after its first attempt)|the next ask would fall past the day: none is promised
+1300|1440|0|; not run again: re-run budget spent (a day after its first attempt))|the day over: the budget is spent
+EOF
+CREATED='' mrun "$H" 21 completed failure; : > "$LOG_GH"
+ok "$(jv "$(mr --now "$(at 1439)")" 'd["state"]')|$(posts)" "unread|0" "GT24: a run that names no creation time has no day to count: unread, no POST"
 rm -f "$THREAD_GREEN_TIP_FILE"; mrun "$H" 2 completed failure; : > "$LOG_GH"; out=$(mr --now "$(at 0)")
 ok "$(posts)|$(jv "$out" 'd["cause"]')" "0|$INFRA; not run again: attempt 2 was not the Primary refresh's re-run)" \
   "GT24: attempt 2 whose attempt 1 it never re-ran (master-runs' or a hand's): not re-run"

@@ -139,7 +139,7 @@ function checkMasterRuns(md) {
   const p = labelled(md, "Master's full suite")
   need('master-paragraph', p.includes(MR) && p.includes('never blocks a merge and is never routed on, whatever its exit') &&
     p.includes('Merges go on while master is red, with no revert: a red-master fix holds nothing, it only starts first') &&
-    p.includes("the Primary refresh's real pass does, at most twice a run (green-tip.py's master run, p74-1)"))
+    p.includes("the Primary refresh's real pass does, twice promptly and then at most once an hour for the run's first day (green-tip.py's master run, p74-1)"))
   need('master-entry', p.includes("- once per loop entry, after the canary's `check-all` and the *Surface re-check*, before step 1.1's first `next`"))
   const race = (section(md, /^### 4\.5\. /) ?? '').split('\n').find((l) => l.includes('**RACE procedure**')) ?? ''
   need('master-merge', p.includes("- once after each `mark-done` that lands a merge: step 4's exit 0, a second exit 6, the RACE procedure's green re-verify, and the merge-result rule's hold route's 0") &&

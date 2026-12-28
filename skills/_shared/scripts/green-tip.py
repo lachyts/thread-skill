@@ -129,11 +129,20 @@ Green tip behind origin's tip (primary-refresh.py's docstring), and names the ca
      is `infra`. A read that fails, a 4xx included: `unread`.
   4. The bound on infra attempt a of run id, read from the record entry's `reruns`. It is asked only when every check
      passes, in order: a >= 2 needs (id, a-1) `made` (else `attempt <a> was not the Primary refresh's re-run`: one
-     master-runs or a hand made is never followed by another here); a <= RERUN_MAX, 2, the landing carrier's cap on a
-     head (else `re-run budget spent (2 of 2)`); (id, a) not `made` (one ask per run and attempt: within RERUN_GRACE,
-     10 min, of its `at` the cause reads `run again`, past it `asked at HH:MM, GitHub has not started it`); not
-     `refused` (final: `GitHub refused the re-run (<why>)`); and no `failed` younger than RERUN_RETRY, 1 h (`the re-run
-     failed (<why>), asked again after <HH:MM>`).
+     master-runs or a hand made is never followed by another here); (id, a) not `made` (one ask per run and attempt:
+     within RERUN_GRACE, 10 min, of its `at` the cause reads `run again`, past it `asked at HH:MM, GitHub has not
+     started it`); not `refused` (final: `GitHub refused the re-run (<why>)`); no `failed` younger than RERUN_RETRY, 1 h
+     (`the re-run failed (<why>), asked again after <HH:MM>`). The first RERUN_MAX, 2, re-runs of a run, the landing
+     carrier's cap on a head, are prompt: asked as soon as these pass. Past them (p83-7: a > RERUN_MAX) the asks go on,
+     spaced out, while the run is under RERUN_DAY, 24 h, old, counted from its `created_at`, its first attempt's (else
+     `re-run budget spent (a day after its first attempt)`), and at least RERUN_SPACE, 1 h, after the ask of (id, a-1):
+     until then the cause says when, `asked again after <HH:MM>`. When that hour, or a failed ask's, ends at or past the
+     day's end, nothing more is asked and none is promised: `no ask is left before <HH:MM>, a day after its first
+     attempt`. A run past RERUN_MAX with no readable created_at: `unread`. The numbers, from every macOS shard asked for
+     24 to 28 Dec 2026: GitHub gave no runner to about half (90 of 180), at attempts 1, 2 and 3 alike (53, 48 and 41 %)
+     and most often with no other macOS job of this repo running, and its notice names its own capacity (`jobs targeting
+     macOS arm64 runners may experience longer queue times`), so each later ask is a fresh chance for the shards still
+     missing.
   5. The ask, only when act and at least 1 s is left (else `unread`): the ledger is read again just before it, with no
      lock, and an ask another pass stored since is read as if found at step 4; then `gh api -X POST
      repos/<slug>/actions/runs/<id>/rerun-failed-jobs`. Exit 0 is `made`. A POST cut at its bound, a 5xx, a non-zero
@@ -152,15 +161,16 @@ an entry with no `reruns` gains none. It returns {state: infra | running | red |
 number, attempt, url} or null, jobs: [the non-pass jobs' names], rerun: {run, attempt, at, result, why}, present only
 when this call asked or would ask, else null, cause, causeKind (the state, or null with no cause), why}. The cause is
 the wait's, null on none and unread: infra `suite never ran to the end (<k> jobs cancelled, run again)` (asked now or
-within the grace; `1 job cancelled` for one; `…, would run again)` under act=False) or `suite never ran to the end (<k>
-jobs cancelled; not run again: <reason>)`, the reason one of step 4's; running `suite still running (run <n>, attempt
-<a>)`; red `suite red (run <n>, attempt <a>: <up to 3 names>[, +k more])`; stopped `suite stopped part way (run <n>,
-attempt <a>: <names>; not run again)`, `the run was cancelled` for a cancelled run. HH:MM is the stored `at`'s own
-clock time, read in the offset it was written with. A red that its re-run meets is master-runs' to read
-(reconcile-rollout.py's f1): it is never re-run here. Each gh call is bounded at min(30 s, what is left of the budget,
-MASTER_BUDGET 60 s by default); a step with under 1 s left reads `unread`. It is a point-in-time read with no window:
-RERUN_GRACE and RERUN_RETRY pace it. Nothing is written to stderr but write_record's own WARN (a held lock, a failed
-write).
+within the grace; `1 job cancelled` for one; `…, would run again)` under act=False), `suite never ran to the end (<k>
+jobs cancelled; asked again after <HH:MM>)` (between two spaced asks) or `suite never ran to the end (<k> jobs
+cancelled; not run again: <reason>)`, the reason one of step 4's; running `suite still running (run <n>, attempt <a>)`;
+red `suite red (run <n>, attempt <a>: <up to 3 names>[, +k more])`; stopped `suite stopped part way (run <n>, attempt
+<a>: <names>; not run again)`, `the run was cancelled` for a cancelled run. HH:MM is the stored `at`'s own clock time,
+read in the offset it was written with (the day's end reads in now's). A red that its re-run meets is master-runs' to
+read (reconcile-rollout.py's f1): it is never re-run here. Each gh call is bounded at min(30 s, what is left of the
+budget, MASTER_BUDGET 60 s by default); a step with under 1 s left reads `unread`. It is a point-in-time read with no
+window: RERUN_GRACE, RERUN_RETRY, RERUN_SPACE and RERUN_DAY pace it. Nothing is written to stderr but write_record's own
+WARN (a held lock, a failed write).
 
 CLI: `target` prints one line, `<kind> <sha|-> <why>`, or with --json the dict. `waits --repo R --branch D` prints
 `waits` or `origin <why>` (waits()). `master-run` prints master_run's dict as one JSON line. Exit 0 for any reading, 2
@@ -200,7 +210,9 @@ LOCK_SPIN = 0.05
 LOCK_FLOOR = 0.5
 MASTER_BUDGET = 60                       # the master run's budget (the Primary refresh's real pass passes it too)
 MASTER_WORKFLOW = "full-suite.yml"
-RERUN_MAX = 2                            # re-runs of one run, as the landing carrier caps a head's
+RERUN_MAX = 2                            # prompt re-runs of one run, as the landing carrier caps a head's
+RERUN_SPACE = timedelta(hours=1)         # past them, an ask waits this long after the one before it (p83-7)
+RERUN_DAY = timedelta(hours=24)          # and none is made this long after the run's first attempt
 RERUN_RETRY = timedelta(hours=1)         # a failed ask is asked again this long after it
 RERUN_GRACE = timedelta(minutes=10)      # a made ask may go unlisted this long (master-runs' MASTER_RERUN_GRACE)
 RERUN_RESULTS = ("failed", "refused", "made")   # in rank order: a stored item is never replaced by a lower one
@@ -771,16 +783,32 @@ def _ask_of(x, now):
     return "ask", None
 
 
-def _rerun_bound(reruns, rid, a, now):
-    """The bound on an infra attempt a of run rid (the docstring's master run, step 4), from the ledger's items."""
+def _rerun_bound(reruns, rid, a, now, created):
+    """The bound on an infra attempt a of run rid, created at `created` (the docstring's master run, step 4), from the
+    ledger's items: _ask_of's verdicts, or ("wait", when it asks next) between two spaced asks."""
     led = {}
     for x in reruns:
         led.setdefault((x["run"], x["attempt"]), x)
     if a >= 2 and (led.get((rid, a - 1)) or {}).get("result") != "made":
         return "no", f"attempt {a} was not the Primary refresh's re-run"
-    if a > RERUN_MAX:
-        return "no", f"re-run budget spent ({RERUN_MAX} of {RERUN_MAX})"
-    return _ask_of(led.get((rid, a)), now)
+    x = led.get((rid, a))
+    verdict, reason = _ask_of(x, now)
+    if a <= RERUN_MAX or (x and x["result"] != "failed"):
+        return verdict, reason
+    # past the prompt re-runs: one ask an hour (this attempt's failed one counts from itself), for the run's first day
+    end = (created + RERUN_DAY).astimezone(now.tzinfo)
+    if now >= end:
+        return "no", "re-run budget spent (a day after its first attempt)"
+    if not x:
+        last = _iso(led[(rid, a - 1)]["at"])
+        due = last + RERUN_SPACE
+        if timedelta(0) <= now - last < RERUN_SPACE:
+            verdict, reason = "wait", f"asked again after {due.strftime('%H:%M')}"
+    else:
+        due = _iso(x["at"]) + RERUN_RETRY
+    if verdict != "ask" and due >= end:
+        return "no", f"no ask is left before {end.strftime('%H:%M')}, a day after its first attempt"
+    return verdict, reason
 
 
 def _merge_rerun(entry, item):
@@ -896,6 +924,9 @@ def master_run(repo, branch, origin=None, *, act=True, budget=MASTER_BUDGET, now
 
     # infra: every non-passing job cancelled before a runner took it, in a run that concluded failure or timed_out
     what = f"{len(infra)} job{'' if len(infra) == 1 else 's'} cancelled"
+    created = _iso(nr.get("created_at"))
+    if a > RERUN_MAX and created is None:
+        return done("unread", f"run {num} names no creation time")
     path = record_path()
 
     def ledger():
@@ -905,10 +936,13 @@ def master_run(repo, branch, origin=None, *, act=True, budget=MASTER_BUDGET, now
         if verdict == "grace":
             return done("infra", f"{tag}: {what} before a runner took them: {why}",
                         f"suite never ran to the end ({what}, run again)")
+        if verdict == "wait":
+            return done("infra", f"{tag}: {what} before a runner took them: {reason}",
+                        f"suite never ran to the end ({what}; {reason})")
         return done("infra", f"{tag}: {what} before a runner took them: not run again: {reason}",
                     f"suite never ran to the end ({what}; not run again: {reason})")
 
-    verdict, reason = _rerun_bound(ledger(), rid, a, now)
+    verdict, reason = _rerun_bound(ledger(), rid, a, now, created)
     if verdict != "ask":
         return said(verdict, reason, "asked within the grace")
     if not act:
@@ -917,7 +951,7 @@ def master_run(repo, branch, origin=None, *, act=True, budget=MASTER_BUDGET, now
                     f"suite never ran to the end ({what}, would run again)")
     if r.left() < 1:
         return done("unread", f"{tag}: no time left to ask for its re-run")
-    verdict, reason = _rerun_bound(ledger(), rid, a, now)   # another pass may have asked since the first read
+    verdict, reason = _rerun_bound(ledger(), rid, a, now, created)   # another pass may have asked since the first read
     if verdict != "ask":
         return said(verdict, reason, "asked within the grace")
     got = _gh_api(r, slug, f"actions/runs/{rid}/rerun-failed-jobs", method="POST")
@@ -947,7 +981,8 @@ def master_run(repo, branch, origin=None, *, act=True, budget=MASTER_BUDGET, now
     if not write_record(path, key, [store], lambda: wend - time.monotonic()):
         stored["item"] = item
     verdict, reason = _ask_of(stored.get("item", item), now)
-    return said(verdict, reason, f"re-ran it ({a} of {RERUN_MAX})" if result == "made"
+    nth = f"{a} of {RERUN_MAX}" if a <= RERUN_MAX else f"ask {a}, one an hour"
+    return said(verdict, reason, f"re-ran it ({nth})" if result == "made"
                 else f"GitHub answered this ask {result}, and another pass's re-run stands")
 
 

@@ -1511,14 +1511,15 @@ chmod +x "$tmp/ghm/gh"
 # failed alone; the publisher skipped
 ghm() {
   rm -f "${GHM:?}"/*
-  python3 - "$GHM" "$@" <<'PY'
+  CREATED=$(at 0) python3 - "$GHM" "$@" <<'PY'
 import json, os, sys
 d, rid, num, head, attempt, failed = sys.argv[1:7]
 rid, num, attempt = int(rid), int(num), int(attempt)
 def ep(p):
     return os.path.join(d, ("repos/o/origin/" + p).replace("/", "_"))
 json.dump({"total_count": 1, "workflow_runs": [{"id": rid, "run_number": num, "run_attempt": attempt, "status": "completed",
-           "conclusion": "failure", "head_sha": head, "html_url": "https://github.com/o/origin/actions/runs/%d" % rid}]},
+           "conclusion": "failure", "head_sha": head, "html_url": "https://github.com/o/origin/actions/runs/%d" % rid,
+           "created_at": os.environ["CREATED"]}]},
           open(ep("actions/workflows/full-suite.yml/runs"), "w"))
 jobs = []
 for i, (o, k) in enumerate((o, k) for o in ("ubuntu-latest", "macos-latest") for k in (1, 2, 3, 4)):
@@ -1567,8 +1568,11 @@ ok "$(stk --state "$tmp/grm/s.json" --now "$(at 30)" | python3 -c 'import json,s
    "GR-M (c): … with no waits entry (a primary past the Green tip waits on nothing)"
 mrp --now "$(at 35)" >/dev/null
 ok "$(posts)" 1 "GR-M (c): a second past pass asks nothing: the ledger lives in green-tip.json, not the wait"
+ghm 50013076446 273 "$OP" 2 -; mrp --now "$(at 36)" >/dev/null; ghm 50013076446 273 "$OP" 3 -
+has "$(mrp --now "$(at 96)")" "master run: re-ran run 273 (id 50013076446; 2 jobs cancelled; ask 3, one an hour)" \
+   "GR-M (c): … both prompt re-runs spent, an hour on: asked again, its line never says 3 of 2 (p83-7)"
 setgreen "$OP"; grec o/origin "$OP"; : > "$LOG_GHM"
-has "$(mrp --now "$(at 40)")" "primary: current" "GR-M (d): the Green tip catches up"
+has "$(mrp --now "$(at 100)")" "primary: current" "GR-M (d): the Green tip catches up"
 ok "$(grep -c . "$LOG_GHM")" 0 "GR-M (d): … no gh call"
 g -C "$tmp/primary" remote set-url origin "$OK"; green_at "$(tip)"; job >/dev/null
 
