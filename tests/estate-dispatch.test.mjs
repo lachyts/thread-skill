@@ -19,6 +19,8 @@
 // plan and log over a vault of its own, VQ, and two copies of it.
 // D33 is a pick the brief hands him (p79-2, ADR 0047's 2026-12-28 amendment): preflight and log over a vault of its own,
 // VK. D34 pins the shapes estate-rank.py copies to read his answers.
+// D35 and D36 are a task he filed (p83-1, Chorus ADR 0129 rulings 27 to 30), over a vault of their own, VY: what
+// preflight, rounds and plan do with one, then the `place` and `drop` writes, each on its own fresh copy.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -1083,7 +1085,7 @@ test('D13. usage: a bad verb, flag (log\'s included), input, budget, status or w
   const rank2 = keep('rank-2.json', JSON.stringify({ ...ranked(), schema: 2 }))
   const plan2 = keep('plan-2.json', JSON.stringify({ ...ok(PLAN()), schema: 2 }))
   refusal(py(['frob']))
-  refusal(py([]), /a verb is required: slices \| rounds \| plan \| sessions \| record \| decided-for-you \| log \| preflight \| rank-stamp \| drop$/)
+  refusal(py([]), /a verb is required: slices \| rounds \| plan \| sessions \| record \| decided-for-you \| log \| preflight \| rank-stamp \| drop \| place$/)
   refusal(py(['log', '--rank', RANK_FILE]), /--scan/)
   refusal(py(['log', '--rank', RANK_FILE, '--scan', SCAN_FILE, '--budget', '5']), /--budget/)
   refusal(py(['rounds', '--rank', RANK_FILE, '--scan', SCAN_FILE, '--budget', '5', '--bogus']))
@@ -3291,4 +3293,115 @@ print(json.dumps([[rx(er.HIS_HEADING), rx(er.HIS_LEFT_OUT_RE), er.HIS_LEFT_OUT_O
   const [copies, sources] = JSON.parse(r.stdout)
   assert.deepEqual(copies, sources)
   assert.deepEqual(pycache(), PYCACHE_BEFORE, 'no bytecode written beside the scripts')
+})
+
+// ---- D35, D36. a task he filed waits until he agrees to its place (p83-1, Chorus ADR 0129 rulings 27 to 30) -----------
+// How each is graded is the ranker's (tests/estate-rank.test.mjs R15). VY: f-ready, f-undated (no captured date), f-grill
+// and f-gone (a confident Drop) are his; f-probed is his too, its fork landed with its probe's result; plain is not, and
+// f-dep needs f-ready, f-needs a task of his outside the candidates.
+const VY = path.join(S, 'vy')
+const TY = (slug, rest = '', body = '', dir = VY) => write(path.join(dir, 'Work', 'Tasks', `${slug}.md`),
+  fm(`tags:\n  - task\nstatus: open\nprojects:\n  - "[[Py]]"${rest}`, `\n# Task ${slug}\n${body}`))
+const HIS = '\nfiled_by: lachy\ncaptured: 2026-10-15'
+const vyRanks = (dir, name) => {
+  const run = (script, args) => {
+    const r = spawnSync('python3', [script, ...args], { encoding: 'utf8', cwd: S, env, timeout: 60000 })
+    assert.equal(r.status, 0, r.stderr)
+    return r.stdout
+  }
+  const scanFile = keep(`${name}-scan.json`, run(SCAN, ['--vault', dir, '--today', TODAY, '--deadline', '0']))
+  const grades = keep('vy-grades.json', JSON.stringify({ project: 'Py', tasks: [...['f-ready', 'f-undated', 'plain', 'f-dep', 'f-needs', 'f-other', 'f-audit']
+    .map((s) => R(s, 'serial')), G('f-grill', 'Grill', 'serial', { decisions: [...one('Schema?'), ...one('Cache?')] }),
+  G('f-probed', 'One call', 'serial', { decisions: one('Which relays?') }), XD('f-gone', { reason: 'stale' })] }))
+  const rankFile = keep(`${name}-rank.json`, run(RANK, ['rank', '--scan', scanFile, '--today', TODAY, '--grades', grades]))
+  return { scanFile, rankFile, rank: JSON.parse(fs.readFileSync(rankFile, 'utf8')) }
+}
+const vyBase = once(() => {
+  write(path.join(VY, 'Work', 'Projects', 'Py.md'), fm('tags:\n  - project\nstatus: active'))
+  for (const s of ['f-ready', 'f-grill', 'f-gone', 'f-other']) TY(s, HIS)
+  TY('f-undated', '\nfiled_by: "Lachy"')
+  TY('f-audit', '\nfiled_by: seat-audit')
+  TY('plain')
+  TY('f-dep', links('depends-on', ['f-ready']))
+  TY('f-needs', links('depends-on', ['f-other']))
+  TY('f-probed', HIS, '\n## Notes\n\n- 2026-10-18T08:00:00Z probe first: [[relay-probe]]; its fork, after it lands: which relays\n')
+  write(path.join(VY, 'Work', 'Tasks', 'Archive', 'relay-probe.md'), fm('tags:\n  - task\nstatus: done\nprojects:\n  - "[[Py]]"',
+    '\n# Task relay-probe\n\n## Notes\n\n- 2026-10-19T09:00:00Z probe result: 40 ms a turn.\n'))
+  return vyRanks(VY, 'vy')
+})
+const TAKE = 'Take this task up now?'
+const NOT_NOW = "Not now: it stays in its project's list"
+
+test('D35. a task he filed: preflight, rounds and plan never start it unasked, each question says he filed it, and his Not now holds it', () => {
+  const base = vyBase()
+  const pf = (tasks, more = [], scanFile = base.scanFile) => ok(preflight(['--tasks', tasks, ...more], base.rankFile, scanFile))
+  const goal = base.rank.tasks.find((t) => t.slug === 'f-ready').decisions[0].goal
+  const j = pf('f-ready,f-undated,plain,f-dep,f-needs,f-grill,f-probed')
+  assert.deepEqual([j.queue, outOf(j)], [['plain'], [['f-ready', 'undecided', null], ['f-undated', 'undecided', null],
+    ['f-dep', 'dependency', 'f-ready'], ['f-needs', 'waits', 'f-other'], ['f-grill', 'undecided', null], ['f-probed', 'undecided', null]]])
+  assert.equal(j.out.find((o) => o.slug === 'f-needs').reason, 'open, on no live rollout, and you filed it: it waits for you')
+  const SAID = { 'f-ready': `[[f-ready]] ${TAKE} You filed this task yourself on 2026-10-15. ${goal}`,
+    'f-undated': `[[f-undated]] ${TAKE} You filed this task yourself. ${goal}`,
+    'f-probed': '[[f-probed]] Which relays? You filed this task yourself on 2026-10-15. The probe ([[relay-probe]]) found: 40 ms a turn.' }
+  const asked = (x) => Object.fromEntries(x.index.filter((q) => q.slug in SAID).map((q) => [q.slug, q.question]))
+  assert.deepEqual(asked(j), SAID)
+  assert.equal(j.index.find((x) => x.slug === 'f-grill').question, '[[f-grill]] (1/2) Schema? You filed this task yourself on 2026-10-15.')
+  const r = ok(py(['rounds', '--rank', base.rankFile, '--scan', base.scanFile, '--budget', '30']))
+  assert.deepEqual(asked(r), SAID)
+  assert.deepEqual(r.grill.map((g) => [g.slug, g.decisions.map((d) => d.filed)]), [['f-grill', ['2026-10-15', '2026-10-15']]],
+    'a Grill reaches orient-all § 5 with its raw decisions, which write the sentence there')
+
+  // His two answers: Not now holds it in waits[] whatever --decided says; Take it up now queues it with its dependant.
+  const plan35 = (scanFile, more = []) => ok(py(['plan', '--rank', base.rankFile, '--scan', scanFile, ...more]))
+  assert.ok(plan35(base.scanFile).undecided.some((x) => x.slug === 'f-ready'))
+  const no = plan35(recordedIn('d35-no', VY, base.scanFile, [['f-ready', TAKE, NOT_NOW]]), ['--decided', 'f-ready'])
+  assert.deepEqual(no.waits.map((x) => [x.slug, x.why]), [['f-ready', `your answer defers it: ${TAKE} → ${NOT_NOW}`]])
+  const yes = recordedIn('d35-yes', VY, base.scanFile, [['f-ready', TAKE, 'Take it up now']])
+  assert.deepEqual(pf('f-ready,f-dep', ['--decided', 'f-ready'], yes).queue, ['f-ready', 'f-dep'])
+})
+
+test('D36. place takes the marker off once he agrees, with one Notes line, and nothing else does; an unseen drop of his task is refused, his recorded Drop it lands', () => {
+  vyBase()
+  const dir = path.join(S, 'vy-place')
+  fs.cpSync(VY, dir, { recursive: true })
+  const file = (slug) => path.join(dir, 'Work', 'Tasks', `${slug}.md`)
+  const text = (slug) => fs.readFileSync(file(slug), 'utf8')
+  const place = (task, by = 'orient', more = []) => py(['place', '--task', task, '--by', by, '--vault', dir, ...more])
+  const LINE = /^- \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ placed by (orient|orient-all|schedule): he agreed to its place; filed_by removed$/
+  // Each caller, on a note with no `## Notes` section and one that holds a line already: only the marker's line goes.
+  for (const [slug, by] of [['f-ready', 'orient'], ['f-undated', 'schedule'], ['f-probed', 'orient-all']]) {
+    const before = text(slug)
+    const w = place(slug, by)
+    assert.deepEqual([w.status, w.stdout], [0, `placed Work/Tasks/${slug}.md\n`], w.stderr)
+    const kept = before.split('\n').filter((l) => !l.startsWith('filed_by:'))
+    const added = text(slug).split('\n').filter((l) => !kept.includes(l))
+    assert.deepEqual([added.filter((l) => LINE.test(l)).length, added.filter((l) => l && l !== '## Notes' && !LINE.test(l))], [1, []], slug)
+    assert.ok(added.some((l) => l.includes(`placed by ${by}:`)) && text(slug).startsWith(kept.slice(0, kept.indexOf(`# Task ${slug}`) + 1).join('\n')), slug)
+    const once36 = text(slug)
+    const again = place(slug, by)
+    assert.deepEqual([again.status, again.stdout, text(slug)], [0, `Work/Tasks/${slug}.md: no filed_by: lachy to remove [no-change]\n`, once36], again.stderr)
+  }
+  const audit = text('f-audit')
+  assert.match(place('f-audit').stdout, /\[no-change\]/)
+  assert.equal(text('f-audit'), audit, 'another filed_by value is never touched')
+  // Placed, it grades like any other task.
+  const after36 = vyRanks(dir, 'vy-placed').rank
+  assert.deepEqual(['f-ready', 'f-other'].map((s) => after36.tasks.find((t) => t.slug === s)?.grade ?? 'ungraded'), ['Ready', 'One call'])
+
+  TY('f-done', HIS, '', dir)
+  fs.writeFileSync(file('f-done'), text('f-done').replace('status: open', 'status: done'))
+  TY('f-broken', `${HIS}\nsummary: fix: the thing`, '', dir)
+  write(file('f-note'), fm(`tags:\n  - ai\nstatus: open${HIS}`))
+  // drop, over a rank older than the marker: refused unseen, one line, and taken at his answer.
+  const old = keep('vy-old-rank.json', JSON.stringify({ ...vyBase().rank, drop: [{ slug: 'f-gone', note: 'Work/Tasks/f-gone.md', home: 'Py',
+    reason: 'stale', of: null, why: 'old' }] }))
+  const before = snap(dir)
+  for (const [task, re] of [['f-done', /is done/], ['f-broken', /does not parse/], ['f-note', /is not a task note/], ['nope', /no task note/]]) refusal(place(task), re)
+  refusal(place('f-gone', 'close'), /--by/)
+  const unseen = py(['drop', '--rank', old, '--today', TODAY, '--vault', dir])
+  assert.deepEqual([unseen.status, unseen.stdout], [1, ''])
+  assert.match(unseen.stderr, /^estate-dispatch: drop refused f-gone: .*you filed it yourself.*\n$/)
+  assert.deepEqual(snap(dir), before)
+  const said = py(['drop', '--task', 'f-gone', '--why', 'old', '--today', TODAY, '--vault', dir])
+  assert.deepEqual([said.status, said.stdout], [0, 'dropped Work/Tasks/f-gone.md (at your answer)\n'], said.stderr)
 })

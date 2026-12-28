@@ -5,6 +5,8 @@
 //   (a2) sweep's set equals an oracle written here from those rules (fm_lines, fm_list, link_names, the status line);
 //   (a3) a task taken out twice reads `unclear: rewrite`, three times `frozen: needs you` (p39-21);
 //   (a4) a row the latest weekly reading's `attention` line names in circling.dispatch reads `dispatch` (p56-4);
+//   (a5) a task he filed (`filed_by: lachy`) reads `frozen: filed by you`, urgent or not; every write verb refuses it
+//        (SHARED), and any other value changes nothing (p83-1);
 //   (b)  park: only `status:`, the inserted `parked-by:` and one Notes line change; every shared refusal, and B3's
 //        urgent, `priority: high` and `work_depth: deep`, is exit 2, one stderr line and a byte-identical vault; a
 //        BOM+CRLF note keeps both;
@@ -73,6 +75,7 @@ write(path.join(V, 'Work', 'Tasks', 't-bom.md'),
   '\ufeff---\r\ntags:\r\n  - task\r\nstatus: open\r\nprojects: ["[[Anim]]"]\r\n---\r\n\r\n# t-bom\r\n\r\n## Notes\r\n\r\nCRLF.\r\n')
 T('t-orient-park', task('parked', '["[[Website]]"]', '\nparked-by: backlog-orient 2026-11-01'))
 T('t-held-park', task('parked', '["[[Website]]"]'))
+T('t-filed', task('open', '["[[Website]]"]', '\nfiled_by: lachy'))   // p83-1: he filed it, so it waits for him
 T('t-pass-park', task('parked', '["[[Website]]"]', '\nparked-by: stops-pass 2026-12-16'))   // p71-4: the Stops pass's park
 T('t-in-progress', task('in_progress', '["[[Website]]"]'))
 T('t-thread', 'tags:\n  - task\n  - thread\nstatus: open\nprojects: ["[[Website]]"]')
@@ -96,7 +99,7 @@ write(path.join(V, 'Work', 'Tasks', 'Archive', 'Rollouts', 'website-rollout-2026
   fm('tags:\n  - task\n  - rollout\nstatus: done\nprojects: ["[[Website]]"]', '\n## Queue\n\nNothing linked here.\n'))
 
 const MEMBERS = ['gate-one', 'gate-two', 'm-a', 'm-b', 'm-c', 't-area', 't-bare', 't-block', 't-bom', 't-decisions', 't-deep',
-  't-held-park', 't-inline', 't-notask', 't-orient-park', 't-pass-park', 't-record-link', 't-scalar', 't-thread', 't-unparseable']
+  't-filed', 't-held-park', 't-inline', 't-notask', 't-orient-park', 't-pass-park', 't-record-link', 't-scalar', 't-thread', 't-unparseable']
 
 // ---- running it ----------------------------------------------------------------------------------------------------
 let copies = 0
@@ -256,6 +259,24 @@ test('(a3) sweep lists a task taken out twice as unclear (rewrite), and one take
     [['rewrite', null], [null, 'needs you'], [null, null], [null, null]])
 })
 
+// ---- (a5) a task he filed himself (p83-1, Chorus ADR 0129 rulings 27 to 30) -------------------------------------------
+test('(a5) sweep freezes a task he filed, an urgent one included, and reads any other filed_by value as no marker', () => {
+  const urgent = { task: 'Work/Tasks/x-urgent.md', rule: 'severity-1' }
+  const c = copyVault('a5', { stamped_at: STAMP, reason: 'urgent', tasks: [urgent.task], urgent: [urgent] })
+  const F = (slug, more, status = 'open') => write(tf(c, slug), fm(task(status, '["[[Website]]"]', more), `\n# ${slug}\n\n## Notes\n\nBody.\n`))
+  F('x-urgent', '\nfiled_by: "Lachy"')
+  F('x-parked', '\nparked-by: backlog-orient 2026-11-01\nfiled_by: lachy', 'parked')
+  F('x-thrice', '\ntaken_out: 3\ntaken_out_next: you\nfiled_by: lachy')
+  F('x-audit', '\nfiled_by: seat-audit')
+  F('x-dated', '\nfiled_by: lachy, 27 Dec')
+  F('x-empty', '\nfiled_by:')
+  const rows = Object.fromEntries(sweep(c).rows.map((r) => [r.task, r]))
+  assert.deepEqual(['t-filed', 'x-urgent', 'x-parked', 'x-thrice', 'x-audit', 'x-dated', 'x-empty', 't-inline'].map((t) => rows[t].frozen),
+    ['filed by you', 'filed by you', 'filed by you', 'needs you', null, null, null, null])
+  assert.equal(rows['x-urgent'].urgent, true, 'an urgent task he filed is frozen all the same')
+  refused(c, ['reopen', '--task', 'x-parked', '--batch', 'b'], /he filed it himself/)
+})
+
 // ---- (a4) the weekly reading's dispatch candidates (p56-4, ADR 0056 d5) -----------------------------------------------
 test('(a4) sweep marks a row the latest attention line names in circling.dispatch; an earlier line marks nothing', () => {
   const c = copyVault('a4')
@@ -348,7 +369,7 @@ test('(b) a BOM and CRLF note keeps both through a park', () => {
 })
 
 const SHARED = [['m-b', /in flight/], ['t-done', /done/], ['t-thread', /`thread`/], ['t-decisions', /`decisions`/],
-  ['t-notask', /not a task/], ['t-held-park', /held park/], ['t-unparseable', /does not parse.*mend it first/], ['nope', /no task note/]]
+  ['t-notask', /not a task/], ['t-held-park', /held park/], ['t-filed', /he filed it himself/], ['t-unparseable', /does not parse.*mend it first/], ['nope', /no task note/]]
 
 test('(b) park refuses each shared case, an empty reason, an urgent, a high-priority and a deep task, exit 2 with the vault byte-identical', () => {
   const c = copyVault('park-refuse', { stamped_at: STAMP, reason: 'urgent', tasks: ['Work/Tasks/t-area.md'],

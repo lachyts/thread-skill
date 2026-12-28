@@ -82,7 +82,9 @@ obsoleted or parked again); `areaOnly` (every
 member project it names is the area note itself); `inFlight` (estate-scan.py's in_flight over link_live, vault-grammar
 § In flight); `frozen`: `thread`, `decisions`, `not a task`, `unparseable:<why>` (next-action.py's Note.why: mend it,
 then sweep again), `needs you` (a task taken out three or more times, `taken_out_next: you`: his needs-you list holds
-it, p39-21) or null; `unclear`: `rewrite` for a task taken out twice (`taken_out_next: rewrite`, ADR 0070 d6: B9
+it, p39-21), `filed by you` (`filed_by: lachy`, quotes and case dropped: he filed it himself, so it waits until he
+picks its project up, an urgent one included; Chorus ADR 0129 rulings 27 to 30, p83-1; any other value is no marker)
+or null; `unclear`: `rewrite` for a task taken out twice (`taken_out_next: rewrite`, ADR 0070 d6: B9
 rewrites it from both take-outs' evidence, whatever its body says) or null; `urgent` and `stamped` (the trigger's
 `urgent[]` and `tasks` name it); `dispatch`: {sessions, questions} when the latest weekly reading names it a dispatch
 candidate, else null. That reading is the last `attention` line in run_record.py's reflections.jsonl (events_dir(), its
@@ -118,7 +120,8 @@ today so a run never takes them from the last record's prose:
 
 The write verbs (park, reopen, obsolete, rehome, wait) refuse, exit 2 with the vault byte-identical: a missing note
 (none directly in Work/Tasks), an unparseable one (mend it first), one that is not a `task`, one tagged `thread` or
-`decisions`, a landed one (done, dropped or merged), one in flight, a held park, and an empty reason. Byte edits use
+`decisions`, a landed one (done, dropped or merged), one in flight, a held park, one he filed himself (p83-1), and an
+empty reason. Byte edits use
 next-action.py's split_lines, find_span and load_error (loaded by path, never copied), so a CRLF note keeps its line
 endings and a BOM stays; every edit is re-parsed and must change exactly the keys it names before its one in-place
 save (the inode kept).
@@ -159,6 +162,7 @@ PARKED_BY = "parked-by"
 # reconcile-rollout.py's take-out marker (p39-21, ADR 0070 d6): `rewrite` after a second take-out, `you` after a third.
 TAKEN_OUT_NEXT = "taken_out_next"
 TAKEN_OUT_REWRITE = "rewrite"
+FILED_BY_HIM = "lachy"                      # `filed_by:` on a task he filed himself (p83-1, vault-grammar.md)
 ORIENT_MARK = "backlog-orient"
 RECORD_TAG = "backlog-orient"
 RECORD_DIR = "Backlog orients"
@@ -410,6 +414,12 @@ class Area:
 
 # ---- the Backlog -----------------------------------------------------------------------------------------------
 
+def filed_by_him(note):
+    """Whether he filed the task himself (p83-1; unfinished-rollout.py's filed_by_him, the same rule): `filed_by:` reads
+    exactly `lachy`, case dropped. Nothing here batches, parks or drops it until he agrees to its place."""
+    return str(note.get("filed_by") or "").strip().lower() == FILED_BY_HIM
+
+
 class Member:
     def __init__(self, vault, area, rel, text, lines):
         self.rel = rel
@@ -448,6 +458,8 @@ class Member:
             self.frozen = "not a task"
         elif self.taken_out_next not in (None, TAKEN_OUT_REWRITE):
             self.frozen = "needs you"
+        elif filed_by_him(self.note):
+            self.frozen = "filed by you"
         else:
             self.frozen = None
 
@@ -695,6 +707,8 @@ def task_for_write(vault, arg):
     by = str(note.get(PARKED_BY) or "").strip()
     if st == "parked" and not by.startswith(ORIENT_MARK):
         raise Refused("%s is a held park (no `parked-by: backlog-orient`): frozen, never written here" % shown)
+    if filed_by_him(note):
+        raise Refused("%s: he filed it himself (filed_by: %s): frozen until he agrees to its place" % (shown, FILED_BY_HIM))
     return rel, note, Edit(path)
 
 

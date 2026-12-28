@@ -135,7 +135,9 @@ Output, one JSON object (schema 1; --compact for one line):
   tasks[]     {slug, note, title, status, statusClass: active|review|hold, projects[] (live project names),
                deadLinks[] {link, why, raw}, phase, priority, scope, work_depth, launch, due, scheduled, captured,
                taken_out_next (reconcile-rollout.py's take-out marker, ADR 0070 d6: `rewrite` after a second
-               take-out, `you` after a third; as written, null when absent: estate-rank.py reads it), dependsOn[]
+               take-out, `you` after a third; as written, null when absent: estate-rank.py reads it), filed_by (who
+               filed it, as written, null when absent: `lachy` is a task he filed himself, which estate-rank.py asks him
+               before anything starts or drops it, p83-1), dependsOn[]
                (`depends-on:` and `blocked-by:`), bodyDependsOn[] (the links of the body's *Depends on*
                lines and of the first paragraph under a `## Depends on` heading, BODY_DEPENDS and DEPENDS_HEADING:
                schedule § 1.5's Pre-flight reads them, the ranker only for its Drop doubt rule (c), never for a
@@ -808,7 +810,7 @@ class Scan:
                 "projects": [projects[p]["name"] for p in live], "deadLinks": dead,
             }
             for key in ("phase", "priority", "scope", "work_depth", "launch", "due", "scheduled", "captured",
-                        "taken_out_next"):
+                        "taken_out_next", "filed_by"):
                 row[key] = jsonable(note.get(key))
             row.update(dependsOn=self.deps(note), bodyDependsOn=self.body_deps(note), rollout=rollout, rolloutLive=rollout_live,
                        inFlight=in_flight(st, rollout_live))

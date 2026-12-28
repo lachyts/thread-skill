@@ -1552,8 +1552,12 @@ test('grade (p25-4) lands in grades.jsonl only, as v 1 with rollout null and its
     JSON.stringify({ ...bare, grade: 'Drop', agentGrade: 'Drop', gates: [], decisions: 0, low: 0 })], { env: EV(home) })
   emitOk(home, ['--task', 't4', '--kind', 'grade', '--json',
     JSON.stringify({ ...bare, agentGrade: 'Drop', gates: [], low: 0, raised: ['doubt'], rank: 2 })], { env: EV(home) })
+  // p83-1: a Ready task he filed himself is a One call raised `filed`.
+  emitOk(home, ['--task', 't5', '--kind', 'grade', '--json',
+    JSON.stringify({ ...bare, gates: [], low: 0, raised: ['filed'], rank: 1 })], { env: EV(home) })
   assert.deepEqual(listing(ev(home)), ['grades.jsonl'])
-  const [a, b, c, d] = lines(path.join(ev(home), 'grades.jsonl'))
+  const [a, b, c, d, e] = lines(path.join(ev(home), 'grades.jsonl'))
+  assert.deepEqual([e.grade, e.agentGrade, e.raised], ['One call', 'Ready', ['filed']])
   assert.deepEqual([c.grade, 'rank' in c, d.grade, d.agentGrade, d.raised], ['Drop', false, 'One call', 'Drop', ['doubt']])
   assert.deepEqual([a.v, a.rollout, a.task, a.kind, a.pass, a.digest, a.grade, a.agentGrade, a.raised, a.gates, a.rank, a.linked],
     [1, null, 'thread-skill-p25-4', 'grade', GRADE.pass, GRADE.digest, 'One call', 'Ready', ['confidence'], ['spend'], 3, GRADE.linked])

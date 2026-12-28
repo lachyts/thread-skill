@@ -11,13 +11,15 @@ rollout's tasks. `decided-for-you` writes the calls a grade ruled for Lachy, nev
 schedule run queues. `rank-stamp` stamps the pass's estate rank on each rollout note it dispatches and re-stamps the
 live ones (ADR 0067 d9; CONTEXT.md **Estate rank**). `drop` writes the Drop grade's reversible archive move (ADR 0077
 d4): orient-all § 2 step 8 runs `drop --rank`, and orient-all § 4 and schedule § 1.5 run `drop --task` on his Drop it.
+`place` takes `filed_by: lachy` off a task he filed, once he has agreed to its place (p83-1; Chorus ADR 0129, rulings 27
+to 30): orient's reshuffle R5.2, orient-all §§ 4 and 5, and schedule §§ 1 and 1.5 run it, and nothing else removes it.
 Two callers: skills/orient-all/SKILL.md (§ 6's sign-in pass runs
 `preflight`, read-only, per serial entry; § 7 runs `rank-stamp` before its first `sessions`), and
 skills/schedule/SKILL.md § 1.5 (and its serial
 path's S3.5), which runs `slices`, `log`, `preflight --ask-gates` (with `--repo` on the parallel path), `record`
 (`record --by schedule`) and `decided-for-you --by schedule --write`, and under orient-all only `preflight` and `decided-for-you --by orient-all
 --write`; orient's
-reshuffle R5.2 runs `record --owner --by orient`. This docstring is the only copy of the output schemas. python >= 3.9 with PyYAML (`log` and `preflight`
+reshuffle R5.2 runs `record --owner --by orient` and `place --by orient`. This docstring is the only copy of the output schemas. python >= 3.9 with PyYAML (`log` and `preflight`
 need none). Called as:
 
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py slices --scan FILE --dir DIR
@@ -43,16 +45,18 @@ need none). Called as:
         [--wrote NOTE]... [--at ISO] [--vault PATH] [--dry-run]
     python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py drop (--rank FILE | --task SLUG|PATH --why W)
         [--by orient-all|schedule] [--superseding PRIOR] [--today YYYY-MM-DD] [--vault PATH] [--dry-run]
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py place --task SLUG|PATH
+        --by orient|orient-all|schedule [--vault PATH]
 
 Defaults: rounds, plan and sessions take the vault from the scan's (or the plan's) `vault`; record takes
-~/repos/obsidian and the local date, decided-for-you ~/repos/obsidian and the rank's `today`, rank-stamp the plan's
+~/repos/obsidian and the local date, place ~/repos/obsidian, decided-for-you ~/repos/obsidian and the rank's `today`, rank-stamp the plan's
 `vault`, drop --vault, else the rank's `scan.vault`, else ~/repos/obsidian, and the local date. sessions takes
 resolve-target's launch-folders file (RT.LAUNCH_FOLDERS_DEFAULT, ~/repos/workspaces/_shared/state/launch-folders.json)
 unless --launch-folders names one; a missing or unreadable one fails only an orient item's launch rung, with its
 reason (below). Only `slices` (its own
 files under --dir), `record` (one task note), `decided-for-you --write` (the task notes it names), `log` (grades.jsonl,
-through run_record), `rank-stamp` (the rollout notes it stamps; never with --dry-run) and `drop` (the task notes it
-drops; never with --dry-run) write; rounds, plan, sessions, preflight and decided-for-you without --write write nothing and are
+through run_record), `rank-stamp` (the rollout notes it stamps; never with --dry-run), `drop` (the task notes it
+drops; never with --dry-run) and `place` (one task note) write; rounds, plan, sessions, preflight and decided-for-you without --write write nothing and are
 byte-deterministic for the same inputs (preflight's inputs include `~/.config/thread/rollouts.toml` when a note declares
 a credential one of its classes could record). No subprocess (but `preflight --repo`'s one local `git remote get-url
 origin`, through rollout-settings.py), no network, no bytecode (sys.dont_write_bytecode is set before
@@ -63,7 +67,7 @@ or a refusal (one `estate-dispatch:` stderr line,
 nothing written): an unknown verb or flag, a scan, rank or plan that is not JSON or whose `schema` is not 1, a
 --needs-you file that is not unfinished-rollout.py needs-you's JSON (an object with an `items` list), a negative budget, a bad --status or --wrote, an --open naming no pick entry, an existing slice file, rank-stamp's bad
 --at or an --at earlier than a live stamp, every record
-refusal, every `drop --task` refusal, an empty decided-for-you --tasks, a grade line whose field
+refusal, every `drop --task` and `place` refusal, an empty decided-for-you --tasks, a grade line whose field
 run_record refuses (a task whose name has no key is skipped, never refused), and preflight's own refusals (an empty
 --tasks; a --kept, --decided or --dep slug outside --tasks; a --dep not given as A=B; a --hands-on with no `=`, an empty
 step, a step holding `|` or `;`, a slug outside --tasks, or a --kept slug; a --repo that is no directory); 3 when the
@@ -163,7 +167,9 @@ rounds --rank R --scan S --budget N [--top K=15] [--needs-you F] [--vault V]: th
   distinct), its description opening with the full text. A One call's options are the decision's, the recommendation
   first and marked " (Recommended)", described by framing(): with the decision's `stakes` (one line per option, ADR
   0054 d8), each option's stakes line, the recommended one's ending " Recommended: <why>"; without, the grader's why
-  on the recommendation and the bare label on the rest. A One call's text is `[[slug]] <question>`, then PROBE_FOUND
+  on the recommendation and the bare label on the rest. A One call's text is `[[slug]] <question>`, then FILED_SAID
+  (`You filed this task yourself on <date>.`; FILED_SAID_UNDATED with no date) when its decision carries `filed`, a task
+  he filed (p83-1), then PROBE_FOUND
   (`The probe ([[<probe>]]) found: <result>.`) when its decision carries a landed probe's `probe` and `probeResult`
   (p68-1), then its `goal` when it has one; a sign-off's are `Sign off` (its description lists exactly the gates[] it
   signs) and `Not now`; an Unpark offer's are unpark, snooze and kill (the kill names the project's open tasks). No
@@ -484,8 +490,8 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
     scan `dependsOn`, then its `bodyDependsOn`, the body's *Depends on* lines and `## Depends on` paragraph) is no
     candidate and is nobody's to build: a scan task not in flight (its `rollout:` links no live rollout, its status
     neither in_progress nor Review), or an unread note. It is out (`waits`, decided or not, never asked), via that
-    first dependency as the scan shows it, its reason `<status>, on no live rollout` (WAITS_UNREAD for an unread
-    note) and its `project` the dependency's first project when it has one. A dependency the scan lacks (done, merged,
+    first dependency as the scan shows it, its reason `<status>, on no live rollout` (with FILED_WAITS after it for a
+    task he filed, which no pass starts until he agrees, p83-1; WAITS_UNREAD for an unread note) and its `project` the dependency's first project when it has one. A dependency the scan lacks (done, merged,
     dropped, or no task) and one in flight hold nothing: the queue holds the dependant until a rollout lands it. A
     cut build's open probe (its rank row's `probe` hold, p68-1) counts as such a dependency too, even outside its
     `depends-on:`, so `waits` wins whenever the probe is outside the candidates and nobody is building it;
@@ -537,7 +543,7 @@ preflight --rank R --scan S --tasks SLUG[,SLUG]... [--kept SLUG]... [--decided S
   answer: the One calls in rank order (`[[slug]] <question>`), then each `drop` candidate in --tasks order, kind
   one-call with `drop: true` (a doubt row's rank decision, a Drop row's ER.drop_decision(drop, None, "Drop it")), then
   each Grill's decisions in rank order (`[[slug]] (k/n) <question>`), each text
-  followed by PROBE_FOUND when its decision carries a landed probe's `probe` and `probeResult` (p68-1) and its `goal`
+  followed by FILED_SAID when its decision carries `filed` (p83-1), PROBE_FOUND when its decision carries a landed probe's `probe` and `probeResult` (p68-1) and its `goal`
   when it has one (framing(), as rounds), then the ungraded in --tasks order
   (`[[slug]] could not be graded (<reason>): leave it out of this rollout, or queue it as it stands?`,
   UNGRADED_OPTIONS, `Leave it out` recommended, its description and UNGRADED_WHY saying why over his autonomy). The gate
@@ -581,7 +587,8 @@ drop (--rank R | --task SLUG|PATH --why W) [--by B] [--superseding PRIOR] [--tod
   schedule § 1.5's carried task still queued), a task he kept: ER.drop_answer reads a recorded `Drop this task?` answer
   other than Drop it (a note never asked passes), and a task he restored: ER.dropped_on reads an earlier drop's `## Notes`
   line on the Active note, unless his latest recorded answer is a Drop it dated --today (so an undo sticks until he
-  answers Drop it again). The write: `status: <ER.DROPPED>` (refused unless it is one of NA.DEAD_STATUSES, the Landed
+  answers Drop it again); and, with --rank only, a task he filed (ER.filed_mark: only his own answer drops it, p83-1).
+  The write: `status: <ER.DROPPED>` (refused unless it is one of NA.DEAD_STATUSES, the Landed
   set) and `completed: "<today>"` through NA.Note.edited, re-parsed (the frontmatter must be the old one plus those two
   keys), then one `## Notes` line, DROP_LINE (`- <today> dropped by /thread:<B>: <duplicates [[of]] | stale>: <why>
   (reversible: ...)`) or with --task DROP_LINE_ANSWER (`... at your answer: <W> ...`), extending the section in place
@@ -590,6 +597,15 @@ drop (--rank R | --task SLUG|PATH --why W) [--by B] [--superseding PRIOR] [--tod
   already dropped [no-change]`; --dry-run prints `would drop <note> (<what>)` and writes nothing. --rank goes on past a
   refusal, one `estate-dispatch: drop refused <slug>: <why>` stderr line each, and exits 1 when any was refused; --task
   exits 2 on its refusal. --by B is orient-all (the default) or schedule.
+
+place --task SLUG|PATH --by B [--vault V]: a task he filed, placed once he has agreed to its place (p83-1). Until then
+  its `filed_by: lachy` (ER.filed_mark) keeps every unattended pass from starting, batching, parking or dropping it; the
+  caller runs this only on his own answer or words, and says which it is with --by (orient, orient-all or schedule;
+  required). It removes that one key (ER.cleared: re-parsed, every other key as it was) and adds one `## Notes` line,
+  PLACE_LINE, extending the section in place or opening it at the note's end; one in-place write, printing `placed
+  <note>`. A note without the marker, another `filed_by` value included, prints `<note>: no filed_by: lachy to remove
+  [no-change]`, exit 0, and is not written. Refused (exit 2, the file byte-identical): no such task note directly in
+  Work/Tasks, a note that cannot be read or is not a `task`, and a Landed one (NA.DEAD_STATUSES).
 """
 import argparse
 import datetime
@@ -654,6 +670,11 @@ PROBE_FIRST = "probe first: its fork is asked after the probe"
 PROBE_WAIT = "probe first: its fork is asked after [[{probe}]] lands"
 PROBE_LOST = "probe first: [[{probe}]] {why}; its fork goes to orient"
 PROBE_FOUND = "The probe ([[{probe}]]) found: {result}."
+# A task he filed (p83-1; estate-rank.py's The filed task): what a decision's question says first, so he can tell it from
+# work a pass found (orient-all § 5 writes the same words), and what a `waits` reason adds when the dependency is one.
+FILED_SAID = "You filed this task yourself on {date}."
+FILED_SAID_UNDATED = "You filed this task yourself."
+FILED_WAITS = ", and you filed it: it waits for you"
 # A pick the brief hands him (p79-2, ADR 0047's 2026-12-28 amendment; estate-rank.py's The pick): an Orient reason, and
 # the warning that shows him each one the grade settled by itself. `said`, the brief's clause, is cut to SAID_MAX.
 PICK_FIRST = "its brief hands you a pick not yet made: {said}"
@@ -803,6 +824,8 @@ DEP_MISSING = "dependency not found"
 DROP_LINE = "- {today} dropped by /thread:{by}: {what}: {why} (reversible: {undo})"
 DROP_LINE_ANSWER = "- {today} dropped by /thread:{by} at your answer: {why} (reversible: {undo})"
 DROP_UNDO = "set status back to open and move it out of Archive/"
+# The one `## Notes` line `place` adds as it takes `filed_by: lachy` off (p83-1).
+PLACE_LINE = "- {stamp} placed by {by}: he agreed to its place; filed_by removed"
 
 
 def doubted(row):
@@ -1355,8 +1378,9 @@ def label_for(k, full, recommended, numbered=False):
 
 def framing(d):
     """(suffix, descriptions): a rank decision's Framing (asking.md § 3, ADR 0054 d8). The suffix follows the question
-    text: PROBE_FOUND when the decision carries a string `probe` and `probeResult` (a landed probe's, p68-1; the result's
-    trailing `.` and spaces cut first), then its `goal`, when it has one: "" with neither. The descriptions, one per
+    text: FILED_SAID when the decision carries a string `filed` (a task he filed, p83-1; FILED_SAID_UNDATED when it is
+    empty), then PROBE_FOUND when it carries a string `probe` and `probeResult` (a landed probe's, p68-1; the result's
+    trailing `.` and spaces cut first), then its `goal`, when it has one: "" with none. The descriptions, one per
     option in the decision's order (the recommendation first): with `stakes` (one non-empty line per option, as
     estate-rank.py passes it), each option's stakes line, the recommended one's ending " Recommended: <why>";
     without, the why on the recommendation and nothing on the rest (Rounds.options shows a bare label then)."""
@@ -1370,9 +1394,11 @@ def framing(d):
         descs = [why] + ["" for _ in fulls[1:]]
     probe, result = d.get("probe"), d.get("probeResult")
     found = result.strip().rstrip(". ") if isinstance(result, str) else ""
-    suffix = ""
+    filed, suffix = d.get("filed"), ""
+    if isinstance(filed, str):
+        suffix = " " + (FILED_SAID.format(date=filed) if filed else FILED_SAID_UNDATED)
     if isinstance(probe, str) and probe.strip() and found:
-        suffix = " " + PROBE_FOUND.format(probe=probe.strip(), result=found)
+        suffix += " " + PROBE_FOUND.format(probe=probe.strip(), result=found)
     goal = d.get("goal")
     suffix += " " + goal.strip() if isinstance(goal, str) and goal.strip() else ""
     return suffix, descs
@@ -2862,6 +2888,8 @@ def drop_core(M, vault, task, today, by, what=None, why=None, answer=None, dry_r
     got = M.ER.drop_answer(note.text)
     if got is not None and got[0] != M.ER.DROP_OPTIONS[0]:
         raise Refusal(2, "%s: you kept it (%s on %s), so it is not dropped" % (shown, got[0], got[1]))
+    if answer is None and M.ER.filed_mark(note.fm):
+        raise Refusal(2, "%s: you filed it yourself, so only your own answer drops it" % shown)
     gone = M.ER.dropped_on(note.text)
     if gone is not None and got != (M.ER.DROP_OPTIONS[0], today.isoformat()):
         raise Refusal(2, "%s: you restored it after its drop on %s, so it is not dropped again until you answer %s"
@@ -2936,6 +2964,53 @@ def cmd_drop(args):
             continue
         sys.stdout.write(line + "\n")
     return 1 if refused else 0
+
+
+# ---- place (p83-1) -----------------------------------------------------------------------------------------------
+
+def cmd_place(args):
+    M = Mods()
+    NA = M.NA
+    vroot = os.path.expanduser(args.vault)
+    if not os.path.isdir(vroot):
+        fail(3, "no vault at %s" % vroot)
+    vault = NA.Vault(vroot)
+    try:
+        rel = vault.resolve_task(args.task)
+    except NA.Refused as e:
+        fail(2, str(e))
+    shown = rel.replace(os.sep, "/")
+    note = NA.Note.load(os.path.join(vault.root, rel))
+    if note.fm is None:
+        fail(2, "%s: %s" % (shown, note.error))
+    if "task" not in NA.tags_of(note):
+        fail(2, "%s is not a task note" % shown)
+    st = NA.status_of(note)
+    if st in NA.DEAD_STATUSES:
+        fail(2, "%s is %s; only open work has a place to agree to" % (shown, st))
+    if not M.ER.filed_mark(note.fm):
+        sys.stdout.write("%s: no %s: %s to remove [no-change]\n" % (shown, M.ER.FILED_BY, M.ER.FILED_BY_HIM))
+        return
+    try:
+        placed = NA.Note(note.path, M.ER.cleared(NA, note, (M.ER.FILED_BY,), "taking %s off" % M.ER.FILED_BY))
+    except NA.Refused as e:
+        fail(2, str(e))
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    line = PLACE_LINE.format(stamp=stamp, by=args.by)
+    lines = list(placed.lines)
+    span = section_span(lines, placed.span[1] + 1, NOTES_HEADING)
+    if span is not None:
+        text = "".join(insert_last(lines, span, line))
+    else:
+        text = "".join(lines)
+        text += "" if text.endswith("\n") else "\n"
+        text += "" if text.endswith("\n\n") else "\n"
+        text += NOTES_HEADING + "\n\n" + line + "\n"
+    try:
+        note.save(text)
+    except OSError as e:
+        fail(2, "cannot write %s: %s" % (shown, e))
+    sys.stdout.write("placed %s\n" % shown)
 
 
 # ---- decided-for-you ---------------------------------------------------------------------------------------------
@@ -3247,14 +3322,16 @@ class Preflight:
         scan holds every task note not done, merged or dropped, so a key it lacks has landed or is no task: it holds
         nothing. A scan task holds when it is not in flight (its `rollout:` links no live rollout, and its status is
         neither in_progress nor Review), so no rollout lands it first and the dependant would only block mid-run. An
-        unread note holds as the ranker holds it: nobody can tell whether it landed."""
+        unread note holds as the ranker holds it: nobody can tell whether it landed. A task he filed says so in the reason
+        (FILED_WAITS), since scheduling it is his to say (p83-1)."""
         row = self.scanned.get(d)
         if row is not None:
             if row.get("inFlight"):
                 return None
             status = row.get("status") if isinstance(row.get("status"), str) and row.get("status") else "no status"
             projects = [p for p in row.get("projects") or [] if isinstance(p, str)]
-            return row["slug"], "%s, on no live rollout" % status, projects[0] if projects else None
+            reason = "%s, on no live rollout" % status + (FILED_WAITS if self.ER.filed_mark(row) else "")
+            return row["slug"], reason, projects[0] if projects else None
         if d in self.unread:
             return self.unread[d]["slug"], WAITS_UNREAD, None
         return None
@@ -3689,6 +3766,10 @@ def parse(argv):
     dr.add_argument("--today")
     dr.add_argument("--vault")
     dr.add_argument("--dry-run", action="store_true")
+    pc = sub.add_parser("place", allow_abbrev=False)
+    pc.add_argument("--task", required=True)
+    pc.add_argument("--by", choices=DECIDED_BY, required=True)
+    pc.add_argument("--vault", default=VAULT_DEFAULT)
     pf = sub.add_parser("preflight", allow_abbrev=False)
     pf.add_argument("--rank", required=True)
     pf.add_argument("--scan", required=True)
@@ -3702,7 +3783,7 @@ def parse(argv):
     args = p.parse_args(argv)
     if not args.verb:
         fail(2, "a verb is required: slices | rounds | plan | sessions | record | decided-for-you | log | preflight | "
-                "rank-stamp | drop")
+                "rank-stamp | drop | place")
     if args.verb == "rounds":
         for flag in ("budget", "top"):
             v = getattr(args, flag)
@@ -3719,7 +3800,7 @@ def parse(argv):
 
 VERBS = {"slices": cmd_slices, "rounds": cmd_rounds, "plan": cmd_plan, "sessions": cmd_sessions, "record": cmd_record,
          "decided-for-you": cmd_decided, "log": cmd_log, "preflight": cmd_preflight, "rank-stamp": cmd_rank_stamp,
-         "drop": cmd_drop}
+         "drop": cmd_drop, "place": cmd_place}
 
 
 def main(argv):
