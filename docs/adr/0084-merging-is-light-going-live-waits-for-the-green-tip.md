@@ -155,15 +155,19 @@ publisher; nothing ran it again, and the Green tip trailed origin for 36 hours. 
 reads master's newest `full suite` run, and only it (Decided for you 4), whenever the primary's own reading is a Green
 tip behind origin's tip, and re-runs its failed jobs when the run's head is origin's tip and the only non-passing jobs
 of its latest attempt never got a runner: cancelled with no steps, in a run that did not conclude `cancelled`
-(`green-tip.py`'s master run; its docstring holds the rules). The bound: at most 2 re-runs a run, on the Primary
-refresh's own chain, so an attempt it did not ask for (master-runs' re-run, a hand's) is never re-run there; one ask per
-run and attempt, its ledger in `green-tip.json`; GitHub's refusal is final, except a rate limit or a lapsed login,
-asked again after an hour. Never re-run there: a failure, a time-out, a cut at the time limit, a startup failure or a
-cancel of a started job is a red or a stop, and the red stays master-runs' (a startup failure too). A red the infra
-re-run meets is final on that one read (`reconcile-rollout.py`'s f1) and `unconfirmed` after a green read, with no task
-until the next run confirms it, so the Green tip trails until the next push and the wait truthfully reads `no fix task
-filed yet`. The wait names its cause: `primary-refresh.py stuck`'s waits rows carry `cause` and `causeKind`, and its
-line appends the cause; the Stage reads them through a Chorus follow-up.)*
+(`green-tip.py`'s master run; its docstring holds the rules). The bound (widened by p83-7, 2026-12-29): 2 prompt re-runs
+a run, then at most one an hour until a day after the run's first attempt, on the Primary refresh's own chain, so an
+attempt it did not ask for (master-runs' re-run, a hand's) is never re-run there; one ask per run and attempt, its
+ledger in `green-tip.json`; GitHub's refusal is final, except a rate limit or a lapsed login, asked again after an hour.
+Never re-run there: a failure, a time-out, a cut at the time limit, a startup failure or a cancel of a started job is a
+red or a stop, and the red stays master-runs' (a startup failure too). A red the infra re-run meets is final on that one
+read (`reconcile-rollout.py`'s f1) and `unconfirmed` after a green read, with no task until the next run confirms it, so
+the Green tip trails until the next push and the wait truthfully reads `no fix task filed yet`. The wait names its
+cause: `primary-refresh.py stuck`'s waits rows carry `cause` and `causeKind`, and its line appends the cause; the Stage
+reads them through a Chorus follow-up. Why the asks go on (p83-7): from 24 to 28 Dec 2026 GitHub gave no runner to 90 of
+the 180 macOS shards asked for, a first, second or third attempt alike, no test failed in any of those runs, and 7 of
+the 12 runs that spent both prompt re-runs still lacked a runner; its notice names its own macOS arm64 capacity, never
+this account's limit (at most 4 of its macOS jobs ran at once).)*
 
 ## Context
 
