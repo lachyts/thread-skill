@@ -1,7 +1,7 @@
 ---
 slug: thread-skill
 created: 2026-07-14
-last_touched: 2026-12-27
+last_touched: 2026-12-29
 state: active
 scope: Build + maintain the thread:* plugin — continuity verbs + the rollout queue engine (one system, two lanes)
 ---
@@ -9,6 +9,8 @@ scope: Build + maintain the thread:* plugin — continuity verbs + the rollout q
 # thread-skill — THREAD
 
 ## Where we are
+
+**2026-12-29 (rollout 12-27-2's completion): [[thread-skill-rollout-2026-12-27-2]] is complete, 9 of 9 merged (#661 to #669) in 27 h 41 min, and archived; no Thread Skill rollout runs now.** Four leads ran it, by three Lead hand-overs. Phases 79 and 80 are closed. Phase 81 stays open for one task: [[thread-skill-p81-2-a-handoff-can-open-in-a-grill]] (#669, `db96458`) is landed and carried, not yet Live, since the Green tip is at `d0f013b`, one commit behind; the daily sweep closes the phase once it proves. Completion verify (`make test`) green at `db96458`; 13 journals folded; score recorded (`t-20261228T135526Z-c87941`) for the weekly Reflection; vault archive commit `014bccb72`. No RACE, no take-out, no descope; three automatic retries (p80-1 twice at plan, p80-3 once at implement). Live gap at this close: master's full suite still running at `db96458` (run 52306157079). The chain [[thread-skill-rollout-2026-12-27]] is done too (p82-1 to p82-4); Phase 82 stays open for [[thread-skill-p82-5-the-agents-file-records-gaps-line-matches-the-card]], whose Chorus dependency has now landed. The paragraph below is the state before this completion.
 
 **2026-12-27 (the orient of 27 December, closed): phases 79 to 81 run as [[thread-skill-rollout-2026-12-27-2]] under its own lead; the new Phase 82 runs as the unattended chain [[thread-skill-rollout-2026-12-27]].** A bare `/thread:orient` reshuffled the open work into four phases: [[thread-skill-p79-what-is-his-is-asked-before-the-run-and-plainly]], [[thread-skill-p80-a-run-stops-only-on-what-is-really-wrong]], [[thread-skill-p81-a-handoff-opens-the-next-session-right]] and [[thread-skill-p82-the-other-checkouts-third-review-follow-ups]] (eleven tasks renamed into them, p82-4 and p82-5 new, two tasks re-homed to [[Chorus]]). The parallel rollout holds nine tasks (p79-1 to p79-4, p80-1 to p80-3, p81-1, p81-2) on Engine snapshot `411e88330be1`; handed [[thread-skill-rollout-2026-12-27-2]] to a fresh lead (launch doc #659, merged). Its baseline was green at `411e883` in 1,473 s; at this close no task had started, held by the Away cap. The chain holds p82-1 to p82-4: Leg 1 closed p82-1 and Leg 2 is on p82-2. Phase 77 is closed ([[thread-skill-p77-1-retire-the-lead-key-from-the-parsers]] proven), and master's full suite reads green at `411e883` and `d8ab67a`. Two Chorus tasks this project waits on joined [[chorus-rollout-2026-12-24]] today: [[chorus-followup-the-stage-opens-a-halted-rollouts-lead]] and [[chorus-followup-the-weekly-agents-file-card-can-lose-an-edit]].
 
@@ -1378,14 +1380,14 @@ scheduled 2026-07-15.
 
 ## Resume instructions
 
-**From 2026-12-27 (the orient of 27 December's close):** this replaces the 12-25 and 12-21 blocks, and supersedes steps 1, 2, 4 and 6 and the #292 half of step 5 of the 12-19 block below. Every other step below still stands.
-1. handed [[thread-skill-rollout-2026-12-27-2]] to a fresh lead: `/thread:status [[thread-skill-rollout-2026-12-27-2]]` reads it. New work for this project joins it through `/thread:schedule --tasks …` (ADR 0078 d6), never `--regenerate` beside a running lead. The chain [[thread-skill-rollout-2026-12-27]] opens its own Legs.
-2. **Next by hand:** [[thread-skill-suite-audit-2026-12-14]]: audit why the full suite runs past its 1,200 s budget on the Mac (median 1,253 s over three runs; 27 December's baseline capture, a full fast tier, took 1,473 s). It wants its own session and a quiet Mac, so not beside the running rollouts.
-3. Once their Chorus tasks land (both are queued in [[chorus-rollout-2026-12-24]]), schedule what waits on them: [[thread-skill-p82-5-the-agents-file-records-gaps-line-matches-the-card]] once [[chorus-followup-the-weekly-agents-file-card-can-lose-an-edit]] lands, and [[thread-skill-followup-a-parallel-wait-is-taken-once-the-stage-opens-its-rollout]] once [[chorus-followup-the-stage-opens-a-halted-rollouts-lead]] lands. Neither of the two is scheduled yet.
-4. [[thread-skill-prove-phase-45-fixes]] is session-lane work.
-5. The local branch `docs/adr-0079-opus-5-6` (`dc35b4d`, never pushed) can go: its task merged as #647. No session has deleted it.
-6. Filed and unscheduled, for the next orient: [[thread-skill-followup-the-agents-file-record-fourth-review]] (its question to him is answered; the rest is a record edit in `~/repos/workspaces`) and [[thread-skill-a-task-he-asked-for-waits-until-he-picks-the-project-up]].
-7. The consumed launch doc `docs/handoffs/2026-12-27-p79-p81-rollout-launch.md` was marked by the rollout's lead on 27 December: the first close from 18:30 on 28 December deletes it.
+**From 2026-12-29 (rollout 12-27-2's completion):** this replaces the 12-27, 12-25 and 12-21 blocks, and supersedes steps 1, 2, 4 and 6 and the #292 half of step 5 of the 12-19 block below. Every other step below still stands.
+1. No Thread Skill rollout runs now: new work goes through `/thread:schedule` or the next `/thread:orient`.
+2. **Next by hand:** [[thread-skill-suite-audit-2026-12-14]]: audit why the full suite runs past its 1,200 s budget on the Mac (median 1,253 s over three runs; 27 December's baseline capture, a full fast tier, took 1,473 s). It wants its own session and a quiet Mac.
+3. Ready to schedule, since both Chorus tasks they waited on have landed: [[thread-skill-p82-5-the-agents-file-records-gaps-line-matches-the-card]] (the last of Phase 82; it writes `~/repos/workspaces`) and [[thread-skill-followup-a-parallel-wait-is-taken-once-the-stage-opens-its-rollout]].
+4. [[thread-skill-p81-2-a-handoff-can-open-in-a-grill]] proves itself once the Green tip reaches `db96458`. Its other half is Chorus's: [[chorus-a-handoff-that-opens-in-a-grill-lands-on-the-grill-step]] (filed, not started), without which a Session a handoff opens does not land on the Stage's grill step.
+5. [[thread-skill-prove-phase-45-fixes]] is session-lane work.
+6. The local branch `docs/adr-0079-opus-5-6` (`dc35b4d`, never pushed) can go: its task merged as #647. No session has deleted it.
+7. Filed and unscheduled, for the next orient: [[thread-skill-followup-the-agents-file-record-fourth-review]], [[thread-skill-a-task-he-asked-for-waits-until-he-picks-the-project-up]], [[thread-skill-followup-the-chain-copy-sweep-checks-a]], [[thread-skill-followup-the-method-debrief-stops-inviting-his]], [[thread-skill-followup-flake-8a4af27444]], [[thread-skill-size-reread-m-2026-12-28]], and four bugs filed on 28 December: [[thread-skill-bug-bind-run-printed-whole]], [[thread-skill-bug-restart-args-keep-approved-gates]], [[thread-skill-bug-stops-answer-microsecond-match]] and [[thread-skill-bug-weekly-span-past-its-timeout]].
 
 **From 2026-12-19 (the close of the orient of 19 December):** this supersedes steps 1, 2 and 4 of the 12-17 block below. Every other step below still stands.
 1. handed [[thread-skill-rollout-2026-12-19]] to a fresh lead: it runs from `~/repos/tools/thread-skill-rollout` under `lead-e69777f0` (17 tasks of phases 72 to 75, plus the master-red task that joined). `/thread:status [[thread-skill-rollout-2026-12-19]]` reads it; new work for this project joins its queue through `/thread:schedule --tasks …` (ADR 0078 d6), never `--regenerate` beside a running lead.
@@ -1553,6 +1555,7 @@ scheduled 2026-07-15.
 
 ## Session log
 
+- 2026-12-29 (close, rollout 12-27-2's fourth lead): by Lead hand-over, landed the last task, p81-2 (#669), and completed [[thread-skill-rollout-2026-12-27-2]]: 9 of 9 merged, completion verify green at `db96458`, phases 79 and 80 closed, rollout archived (vault `014bccb72`); the consumed launch doc deleted.
 - 2026-12-27 (close, the orient of 27 December): bare `/thread:orient`: the reshuffle into phases 79 to 82 (eleven renames, two new tasks, two re-homed to Chorus); handed [[thread-skill-rollout-2026-12-27-2]] to a fresh lead (#659) and listed the chain [[thread-skill-rollout-2026-12-27]]; started the two Chorus tasks this project waits on by joining them to [[chorus-rollout-2026-12-24]]; his ruling that a skipped agents-file card comes back.
 - 2026-12-25 (close, rollout 12-24's fourth lead): by Lead hand-over, landed the last task, p77-1 (#657), and completed [[thread-skill-rollout-2026-12-24]]: 13 of 13 merged, completion verify green at `1d34e63`, phases 72 to 74 closed, rollout archived (vault `16c6c474d`); the landing-PR quirk updated now p74-5 is live.
 - 2026-12-24 (close, the orient of 24 December): bare `/thread:orient`: the reshuffle (16 renames, phases 77 and 78, four grill answers, two dropped); #641's conflict resolved by hand and merged, #292 closed; [[thread-skill-rollout-2026-12-24]] scheduled (13 tasks) and handed to a fresh lead (#642); the five other-checkout tasks listed as the chain [[thread-skill-rollout-2026-12-24-2]]; the 21 December landing-PR quirk corrected and the renamed links repointed here.
