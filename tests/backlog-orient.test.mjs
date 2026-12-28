@@ -5,7 +5,7 @@
 //   (a2) sweep's set equals an oracle written here from those rules (fm_lines, fm_list, link_names, the status line);
 //   (a3) a task taken out twice reads `unclear: rewrite`, three times `frozen: needs you` (p39-21);
 //   (a4) a row the latest weekly reading's `attention` line names in circling.dispatch reads `dispatch` (p56-4);
-//   (a5) a task he filed (`filed_by: lachy`) reads `frozen: filed by you`, urgent or not; every write verb refuses it
+//   (a6) a task he filed (`filed_by: lachy`) reads `frozen: filed by you`, urgent or not; every write verb refuses it
 //        (SHARED), and any other value changes nothing (p83-1);
 //   (b)  park: only `status:`, the inserted `parked-by:` and one Notes line change; every shared refusal, and B3's
 //        urgent, `priority: high` and `work_depth: deep`, is exit 2, one stderr line and a byte-identical vault; a
@@ -259,8 +259,8 @@ test('(a3) sweep lists a task taken out twice as unclear (rewrite), and one take
     [['rewrite', null], [null, 'needs you'], [null, null], [null, null]])
 })
 
-// ---- (a5) a task he filed himself (p83-1, Chorus ADR 0129 rulings 27 to 30) -------------------------------------------
-test('(a5) sweep freezes a task he filed, an urgent one included, and reads any other filed_by value as no marker', () => {
+// ---- (a6) a task he filed himself (p83-1, Chorus ADR 0129 rulings 27 to 30) -------------------------------------------
+test('(a6) sweep freezes a task he filed, an urgent one included, and reads any other filed_by value as no marker', () => {
   const urgent = { task: 'Work/Tasks/x-urgent.md', rule: 'severity-1' }
   const c = copyVault('a5', { stamped_at: STAMP, reason: 'urgent', tasks: [urgent.task], urgent: [urgent] })
   const F = (slug, more, status = 'open') => write(tf(c, slug), fm(task(status, '["[[Website]]"]', more), `\n# ${slug}\n\n## Notes\n\nBody.\n`))
