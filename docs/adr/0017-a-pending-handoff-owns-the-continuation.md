@@ -45,6 +45,13 @@ remains, a Rollout launch's doc names none (ADR 0079), and a consumer on the oth
 *(Amended 2026-12-28 by thread-skill-p81-1, Chorus ADR 0137 decision 7: handoff asks Chorus's Fable switch for the
 `handoff` place before the first-of-its-kind test, and names `opus` unless it prints `on`; a consumer gives the approach
 to a Fable planner only while it still does. A model Lachy names asks nothing.)*
+*(Amended 2026-12-29 by thread-skill-p81-2: a handoff may open its consumer in a grill, on `--grill` or his words asking
+for both at once. Lachy's pick of 2026-12-27 was "Hand off, then grill there", over grilling here first (it holds this
+session) and over offering both orders. The doc's § What remains then opens with the grill's brief, every fork of his goes
+to the grill with no `Gates:` line, and the prompt runs the grill skill before anything is built. It is a mode of handoff:
+a second skill would copy the doc, its landing and the next Session. The Stage does not yet open such a Session on its
+grill step, so until it does only the prompt's words hold the build back; that half is Chorus's to add,
+[[chorus-a-handoff-that-opens-in-a-grill-lands-on-the-grill-step]].)*
 
 ## Context
 
