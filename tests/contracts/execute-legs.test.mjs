@@ -23,7 +23,8 @@
 //       The task loop's commit in the copy, never in the primary; the land (ADR 0067 d3): § Begin 0's `landFirst` land
 //       before the first claim, § The task loop's **Land** paragraph (never a rebase, --verified, --red, a null line,
 //       `waits: true`) and the slotted Verify rule; Land's `review` bullet alone (p36-19: a hand-resolved merge's one
-//       round): the ask, two dots, what each harness's engine and checker get, one merge at a time, the turn end, the
+//       round): the ask, where it runs (p80-2: a Leg opened in the merge's copy, by `next`'s `review` and `handoff`), two
+//       dots, what each harness's engine and checker get, one merge at a time, the turn end, the
 //       open review and the way out, a null-task `verify` entry, the other sites that name the state; the rank (ADR 0067 d9): § The task loop's `wait` action, its six
 //       steps in order (land, `leg.py wait`, the stalled close, landFirst's remedies and stopped close, cleared, next)
 //       and its two Leg log forms; § Begin runs begin with the Bash tool's `timeout: 600000` (P41-3: its surface
@@ -139,6 +140,10 @@ const LAND_REVIEW = [
   'on the entry\'s own `base` and `head`', '`leg.py land --reviewed <abs doc>`',
   'take the next entry from that answer, never from an earlier one', '`Task: [[<fixTask>]]` (a plain commit when `fixTask` is null)',
   '`leg.py land --review-open <merge>="<why>"`, listed (§ Needs you)', '`leg.py land --accept <merge>="<his words>"`, on his word only',
+  // p80-2: the round runs in a Leg opened in the copy that holds the merge, never in one opened elsewhere.
+  '**Where it runs.**', 'Set (`alias`, `folder`, `cwd`, `launch`) → run no round: never point the engine at that copy, never ' +
+    '`--review-open` the merge, and never halt on it', 'so run `leg.py next` and act on it',
+  '`could not run: fresh-review in <copy>, Leg <N> on <harness>: <what it answered>`',
 ]
 const TABLE = [
   '| Turn end | `state` and `reason` | Chorus Close | Stop hook |',
@@ -287,6 +292,9 @@ function check(f, product = tree) {
   const landReview = ri >= 0 && vi > ri ? ll.slice(ri, vi).join('\n') : ''
   need('e6', 'legs.md **Land**\'s `review`', landReview, LAND_REVIEW)
   if (/`the commits on/.test(landReview)) flag('e6', "**Land**'s `review` hands Codex a commit scope, which lists the whole chain")
+  // p80-2: `next`'s `review` opens "- `review`," so the slice above never starts at it.
+  need('e6', 'legs.md § The task loop\'s `review`', ll.find((l) => l.startsWith('- `review`, ')) ?? '', ['run `leg.py land`, act on its entry'])
+  need('e6', 'legs.md § The task loop\'s `handoff`', ll.find((l) => l.startsWith('- `handoff` ')) ?? '', ['a land review is owed in another copy'])
   need('e6', 'legs.md **Land**\'s `verify`', ll[vi] ?? '', ["An entry whose `task` is null is checked by the review's kept reproductions"])
   need('e6', 'legs.md **Land**\'s `stood`', ll.find((l) => l.startsWith('- `stood` ')) ?? '', ['which answers `review` (above)'])
   need('e6', 'legs.md § Report', sec(legs, 'Report'), ["`[[t]]` is the rollout itself for a hand-resolved land's review with no unlanded task"])
@@ -404,7 +412,8 @@ function check(f, product = tree) {
     '"completion verify: in flight past its deadline"', "the read's exit 1 or 2"])
   // ADR 0067 d3: Land first, before the completion verify, so its --run starts on the landed tip.
   need('e10', 'legs.md § Complete\'s Land first', pre, ['**Land first (ADR 0067 d3).**', '--outcome halt --reason "land stood:',
-    '--outcome stopped --reason "land waits:', 'A `review` or `verify` state is run as **Land** says'])
+    '--outcome stopped --reason "land waits:', 'A `review` or `verify` state is run as **Land** says',
+    'A `review` whose `reviewFrom` is set is no stand and no halt: `next` answers `handoff`'])
   const iLand = pre.indexOf('**Land first (ADR 0067 d3).**')
   const iCv = pre.indexOf('**The completion verify (ADR 0055).**')
   if (iLand < 0 || iCv < 0 || iLand > iCv) flag('e10', `§ Complete's Land first is not before the completion verify: ${iLand}, ${iCv}`)
@@ -544,6 +553,14 @@ for (const [label, key, from, to, rule] of [
   ['a closed Leg that runs the round', 'close', "a closed Leg holds no review, so go on, and the next Leg's `landFirst` land asks for it", 'run its round', 'e9'],
   ['§ Complete passing a review by', 'legs', 'A `review` or `verify` state is run as **Land** says', 'A `verify` state is run as **Land** says', 'e10'],
 ]) test(`control: ${label} fails ${rule} (p36-19)`, () => only(key, from, to, [rule], label))
+// p80-2: one edit per site of a land review owed in another checkout.
+for (const [label, from, to, rule] of [
+  ['a land review pointed at another checkout', 'run no round: never point the engine at that copy', 'point the engine at that copy', 'e6'],
+  ['a review that could not run, with no route named', 'whose `<why>` then names the route it tried: `could not run: fresh-review in <copy>', 'whose `<why>` says so: `could not run', 'e6'],
+  ['a task loop with no `review` act', '- `review`, a land review owed', '- a land review owed', 'e6'],
+  ['a hand-over that leaves an owed land review out', 'or a land review is owed in another copy', 'or nothing is left', 'e6'],
+  ['§ Complete halting on a review another Leg runs', 'is no stand and no halt: `next` answers `handoff`', 'is a stand', 'e10'],
+]) test(`control: ${label} fails ${rule} (p80-2)`, () => only('legs', from, to, [rule], label))
 test('control: a hand-over with a brief fails e6', () => {
   only('legs', 'Pass no `brief`', 'Pass a `brief`', ['e6'], 'brief')
 })

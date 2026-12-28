@@ -126,7 +126,9 @@ handed, clear-halt, restarted, copies, land):
       realpath, case-folded, must be the
       folder of the first row the Leg must work (an inherited claim, else the first fix task, else the first
       claimable row), read from next's contention-aware plan (*The rank*: a `wait` uses its row, so a first row
-      another chain holds, in another launch, is skipped for the row the Leg claims), and a `cx-*` alias needs codex
+      another chain holds, in another launch, is skipped for the row the Leg claims; while a land review is owed and no
+      claim is inherited, the plan is `review` and the folder is review_launch's, in the copy that holds the merge,
+      p80-2), and a `cx-*` alias needs codex
       (any other, claude); a mismatch is exit 4 with the row's launch line and the Leg prompt, nothing written to the
       Leg log. A resume skips the check. After the re-check and before the launch check, begin runs `copies` (below)
       under its lock, so a
@@ -157,7 +159,12 @@ handed, clear-halt, restarted, copies, land):
       in_progress with no owner: a hand-back's or a sign-off's re-entry), else `complete` (every counted row done),
       else `idle` (p60-5: a row only its `scheduled:` date holds is left and no row is set aside; `until` the earliest
       such date, `scheduled` those rows' slugs, date order), else `stuck`. A claimable row in another launch than the
-      Leg's is a Leg boundary: `handoff`. A row whose
+      Leg's is a Leg boundary: `handoff`. While a land review is owed (land's 5b: owed_review reads the first pair
+      whose newest land line but `land verified:` is `land review owed:`, p80-2), any act but `finish` gives way. A Leg
+      that can run it (reviews_here: launched in that copy, or on Codex), and a fresh Leg's view, read `review`
+      {merge, checkout, copy, why}, its launch review_launch's; any other running Leg keeps a `claim`, and reads
+      `handoff`, its reason `land review: merge <sha12> in <C> is read by a Leg opened there`, in place of the rest.
+      `next`'s own `next` {task, alias, folder} then has a null task. A row whose
       dependency (depends-on/blocked-by) is not done is held `depends on [[d]] (<why>)`, and one whose done
       dependency has a not-done fix is held `depends on [[d]] (awaiting fix [[f]])`; one whose `scheduled:` is after
       today in Melbourne (the --now clock) is held `scheduled <YYYY-MM-DD>` after those, as a dependency is: claimable
@@ -476,7 +483,8 @@ handed, clear-halt, restarted, copies, land):
       close line and prints `progress`, `commit_only` (the cwd's toplevel and every chain checkout: each `leg_base`
       top), `needs_you`, `handover` {title, prompt, tldr, cwd, harness} (handoff only) and `status_line` (every
       outcome but handoff). In a chain with `chain_copies:` the handover's `cwd` is the next row's folder inside its
-      copy and its `launch` the copy's launch line, while the close line keeps the Queue folder. complete refuses first
+      copy and its `launch` the copy's launch line, while the close line keeps the Queue folder. A land review owed
+      (next's `review`, p80-2) hands over to its own launch, `task` null and the `tldr` naming the merge. complete refuses first
       an Archive name collision and a Post-rollout item with neither a
       pointer nor a --disposition, then (ADR 0055) a `completion_verifier:`, `env_bootstrap:` or `completion_timeout:`
       the completion verify's reader refuses (`completion verify: <why>: fix the note`) and a declared completion
@@ -605,7 +613,13 @@ handed, clear-halt, restarted, copies, land):
            misfit the entry's `why`. While a review is due, --verified is neither taken nor logged (a WARN). With none
            unreviewed left, a merge whose review is open (--review-open, below) stands the copy, `review of
            hand-resolved merge <sha12> did not converge: <why>`, and asks for no round. A merge git cannot re-run (an
-           octopus) stands it too, `cannot read the resolution of merge <sha12> in <P>: …`;
+           octopus) stands it too, `cannot read the resolution of merge <sha12> in <P>: …`. The round resolves in the
+           session's cwd on Claude, so a `review` entry's `reviewFrom` (p80-2) is null when this Leg can run it, else
+           {alias, folder, cwd, launch} of the Leg that can (review_launch: the first row not done in C, else a done
+           one, else `claude` from P), for a Claude Leg launched outside C and for any closed one. Such a land logs
+           `land review owed: <P> at <merge40>`, once while it stands, and next hands over by it. The next `land:`,
+           `land stood:`, `land reviewed:` or `land review open:` line about P clears it, and a copy that ends
+           `current` under one (its branch merged by hand) logs its `land:` line, `close-outs`, to do so;
         6. the verify list: an unl row needs its Verify line run again unless dm is in its `leg_head`, or a verified
            tip V for P (a logged `land verified: <P> at <V>`, or this call's --verified <V> when V is the tip, then
            logged once) holds its head and dm and the tip holds V; a list stops the copy as `verify` with `head`,
@@ -655,7 +669,8 @@ handed, clear-halt, restarted, copies, land):
       stands it only when its `surfaces:` names P or reads as any, `[[X]] could not be read (<why>) and may work <P> in
       place: fix its note`, else a WARN. No peer check runs for update-ref: no working tree moves. Prints {verb,
       rollout, leg, lands [{checkout, copy, branch, default, state (landed, current, review, verify or stood), head,
-      merged, verify, landed (its tasks landed), why, waits, review, tasks, carried, carryKept}], stamped, warns, dryRun}: `waits` is
+      merged, verify, landed (its tasks landed), why, waits, review, reviewFrom, tasks, carried, carryKept}], stamped,
+      warns, dryRun}: `waits` is
       true on a stand that clears by itself (an earlier chain's claim, another land's lock, an in-place peer, P off d
       mid-land, d kept moving), false on any other stand, null otherwise. --dry-run prints each copy's `plan` {unl,
       claim, bring, review, verify, ff, peer} as state `plan`, takes no lock, and merges, moves and writes nothing (but
@@ -666,7 +681,7 @@ handed, clear-halt, restarted, copies, land):
       --review-open <merge40>="<why>": the one round of that merge's review did not converge (legs.md § The task loop's
       Land). Logs `land review open: <P> at <merge40>: <why>` and the stand of 5b, with no git write; every later land
       stands on it until --accept or a fitting --reviewed. A sha that is no hand resolution waiting to land is exit 1,
-      nothing written.
+      nothing written, and so is a Leg that could not have run the round (reviews_here, p80-2), its error naming the copy.
       --retire, after Complete (the archived note is never written): resolves its paths, primes the git env and moves
       the cwd to the first primary (the copy it removes may be the cwd), then per copy, under its repo lock, lands its
       close-out commits by 4 and 7 (the peer check included; a done row off d, or any stand, keeps the copy and its
@@ -681,7 +696,8 @@ handed, clear-halt, restarted, copies, land):
       keeps the branch).
       Prints `retired` [{checkout, copy, branch, landed, removed, branchDeleted, why, review, carried, carryKept}]; any WARN
       files one loose follow-on, `<project>-followup-retire-chain-<date>` (no pointer), naming each kept copy or branch
-      and the `leg.py land --retire` command that finishes it (once [[X]]'s Leg closes, for a peer's stand), printed as
+      and the `leg.py land --retire` command that finishes it (once [[X]]'s Leg closes, for a peer's stand; from a
+      session opened in the copy, for one that owes a review, p80-2), printed as
       `followup`.
   status                                     (read-only, no lock, no git; an archived note is read too; the restart's
                                              surface re-check is one read-only unfinished-rollout.py subprocess)
@@ -757,6 +773,7 @@ by position:
   - <stamp> Leg <N> land verified: <P> at <sha40>
   - <stamp> Leg <N> land reviewed: <P> at <merge40> head <head40> (<doc>) | … head <tip40> (accepted: <words>)
   - <stamp> Leg <N> land review open: <P> at <merge40>: <why>
+  - <stamp> Leg <N> land review owed: <P> at <merge40> (a Leg opened in that copy runs it, p80-2)
   - <stamp> Leg <N> carried: <rel>, <rel> into <P> | <n> files (<rel>, …, … and <k> more) into <P>
   - <stamp> Leg <N> carry kept: <P>/<rel>: <why> | <k> more files in <P>: <why> (<n>); …
   - <stamp> Leg <N> rank wait: [[t]] on [[X]] (<token>; ranks above it)
@@ -786,7 +803,7 @@ The chain, as status reads it (repair and serial-score.py read these; this is th
 - The restart: what a fresh Leg N (N = the last Leg + 1) would do, from next's plan for it (no cap, no launch
   boundary, an open Leg K read as dead), read with the rank's contention (freshRank, the plan begin's launch check
   reads too, a never-begun chain read as begun now: *The rank*), when that plan is finish, claim, wait (built from its
-  row, as a claim) or complete and the chain state is not terminal (complete, dropped, superseded or incomplete); else
+  row, as a claim), review (p80-2: built from its launch, `task` null, the `tldr` naming the merge) or complete and the chain state is not terminal (complete, dropped, superseded or incomplete); else
   null. The chain state, the stall and the hold read the contention-free plan instead, so a chain whose rows are all
   rank-held reads `ready`, never `stuck`, and its hold stays whole. A paused chain keeps it: what runs once the stamp is
   gone. {leg, title
@@ -1507,7 +1524,7 @@ class Chain:
 
 KINDS = ("began:", "resumed:", "smoke:", "filed ", "claimed ", "took ", "done ", "set aside ", "reverted ", "kept ",
          "closed:", "hand-over:", "follow-on ", "land:", "land stood:", "land verified:", "land reviewed:",
-         "land review open:", "rank wait:", "rank retry:", "carried:", "carry kept:")
+         "land review open:", "land review owed:", "rank wait:", "rank retry:", "carried:", "carry kept:")
 
 
 def parse_log(note):
@@ -1678,9 +1695,82 @@ def chain_now(chain):
     return getattr(getattr(chain, "ctx", None), "now", None) or datetime.now().astimezone()
 
 
+def codex_leg(alias):
+    """Whether a Leg logged as `alias` runs on Codex: a `cx-*` launch, or a row-less Leg's bare harness."""
+    return alias == "codex" or launch_harness(alias) == "codex"
+
+
+def reviews_here(pairs, alias, folder, C):
+    """Whether a Leg launched as `alias` from `folder` can run the review of a merge in the Chain copy C (p80-2). On Codex
+    fresh-review binds its workdir, so any Leg can; on Claude it resolves in the session's cwd, so only one whose folder
+    maps into C can."""
+    if codex_leg(alias):
+        return True
+    where, c = sc.copy_folder(folder, pairs), C.rstrip("/").casefold()
+    return where is not None and (where.casefold() == c or where.casefold().startswith(c + "/"))
+
+
+def review_launch(chain, pairs, P, C):
+    """(alias, folder) of the Leg that reviews a merge in C (p80-2): the first counted row not done whose folder maps into
+    C, else the first done one, else `claude` from P (a copy only the note's `surfaces:` names)."""
+    rows = [r for r in chain.counted() if r.alias and r.folder and reviews_here(pairs, "claude", r.folder, C)]
+    r = next((x for x in rows if x.state != "done"), rows[0] if rows else None)
+    return (r.alias, r.folder) if r is not None else ("claude", P)
+
+
+def owed_merge(chain, P):
+    """The merge whose land review the Leg log leaves owed in P's copy (p80-2), or None: it is owed while the newest
+    `land:`, `land stood:`, `land reviewed:`, `land review open:` or `land review owed:` line about P is the owed one."""
+    forms = {"land reviewed": REVIEWED_RE, "land review open": REVIEW_OPEN_RE, "land review owed": REVIEW_OWED_RE}
+    for e in reversed(chain.log):
+        rest = e["rest"]
+        if e["kind"] in forms:
+            m = forms[e["kind"]].match(rest)
+            if m and _fold(m.group(1)) == _fold(P):
+                return m.group(2) if e["kind"] == "land review owed" else None
+        elif (e["kind"] == "land" and f" in {P} (" in rest) or \
+                (e["kind"] == "land stood" and rest.startswith(f"land stood: {P}: ")):
+            return None
+    return None
+
+
+def owed_review(chain):
+    """The first land review the chain owes (p80-2), in `chain_copies:` order: {checkout, copy, merge, alias, folder} (the
+    last two review_launch's), else None. Pure: the Leg log and the note, no git; a missing or malformed
+    `chain_copies:` reads None."""
+    if not any(e["kind"] == "land review owed" for e in chain.log):
+        return None
+    pairs = copies_read(chain)[0]
+    for P, C in pairs or []:
+        merge = owed_merge(chain, P)
+        if merge:
+            alias, folder = review_launch(chain, pairs, P, C)
+            return {"checkout": P, "copy": C, "merge": merge, "alias": alias, "folder": folder}
+    return None
+
+
 def plan_next(chain, leg_n, alias, folder, cap=True, launch=True, dead=()):
-    """The Leg's next act (the module docstring's `next`). `dead`: Legs to read as closed (a take-over's). Pure: the rank
-    (ADR 0067 d9) is chain.contend, rank_contention's read, which only the ctx-level verbs set ({} reads none)."""
+    """The Leg's next act (the module docstring's `next`): _plan_rows', but while a land review is owed (owed_review,
+    p80-2) and no task is to finish, `review` for a fresh Leg's view and for a Leg that can run it, and for a running Leg
+    that cannot, its `claim` as it is and `handoff` in place of anything else. Pure, as _plan_rows is."""
+    plan = _plan_rows(chain, leg_n, alias, folder, cap, launch, dead)
+    owed = owed_review(chain) if plan["action"] != "finish" else None
+    if owed is None:
+        return plan
+    base = {"row": SimpleNamespace(slug=None, alias=owed["alias"], folder=owed["folder"]),
+            **{k: plan[k] for k in ("held", "setAside", "claims")}}
+    at = f"merge {owed['merge'][:12]} in {owed['copy']}"
+    if launch and alias is not None and not reviews_here(copies_read(chain)[0], alias, folder, owed["copy"]):
+        if plan["action"] == "claim":
+            return plan
+        return {"action": "handoff", "reason": f"land review: {at} is read by a Leg opened there", **base}
+    return {"action": "review", "merge": owed["merge"], "checkout": owed["checkout"], "copy": owed["copy"],
+            "why": f"{at} was resolved by hand and no round has read it", **base}
+
+
+def _plan_rows(chain, leg_n, alias, folder, cap=True, launch=True, dead=()):
+    """plan_next's act from the Queue alone. `dead`: Legs to read as closed (a take-over's). Pure: the rank (ADR 0067 d9)
+    is chain.contend, rank_contention's read, which only the ctx-level verbs set ({} reads none)."""
     contend = getattr(chain, "contend", None) or {}
     rank_held, standing = contend.get("held") or {}, contend.get("standing") or {}
     dies = {"live": None, "dead": None}
@@ -2440,12 +2530,13 @@ def _begin_locked(ctx, a, chain, cwd, raw=None, sec=(None, None)):
     dead = () if took_over is None else (took_over,)
     chain.contend = rank_contention(ctx, chain, n, dead=dead)
     plan = plan_next(chain, n, None, None, cap=False, launch=False, dead=dead)
-    row = plan.get("row") if plan["action"] in ("finish", "claim", "wait") else None
+    row = plan.get("row") if plan["action"] in ("finish", "claim", "wait", "review") else None
     if row is not None:
         need = launch_harness(row.alias)
         where = (sc.copy_folder(row.folder, pairs) if pairs and row.folder else None) or row.folder
         if _fold(where or "") != cwd.casefold() or need != ctx.harness:
-            why = (f"wrong launch: [[{row.slug}]] runs as `{row.alias}` from `{where}` ({need}); this session is "
+            what = f"[[{row.slug}]]" if row.slug else f"the land review of merge {plan['merge'][:12]}"   # p80-2
+            why = (f"wrong launch: {what} runs as `{row.alias}` from `{where}` ({need}); this session is "
                    f"{ctx.harness} in {cwd}; nothing written to the Leg log, so start Leg {n} there with the prompt "
                    "below")
             raise Refuse(4, why, launch=chain_launch(pairs, row.alias, row.folder), prompt=leg_prompt(ctx, n),
@@ -5299,6 +5390,7 @@ ROW_IN_PROGRESS = "a row is in progress: a land never merges mid-task"
 VERIFIED_RE = re.compile(r"^land verified: (.+) at ([0-9a-f]{40})$")
 REVIEWED_RE = re.compile(r"^land reviewed: (.+) at ([0-9a-f]{40}) head [0-9a-f]{40} \(.*\)$")
 REVIEW_OPEN_RE = re.compile(r"^land review open: (.+) at ([0-9a-f]{40}): (.*)$")
+REVIEW_OWED_RE = re.compile(r"^land review owed: (.+) at ([0-9a-f]{40})$")   # p80-2: a Leg opened in that copy runs it
 # review_base's commit: a fixed author and date, so one tip always gives one sha.
 BASE_BY = "leg.py <leg.py@localhost> 0 +0000"
 
@@ -6002,6 +6094,17 @@ def review_ask(chain, top, C, unl, m, tip):
             "fixTask": fix_task(chain, top, C, unl, m["merge"])}
 
 
+def review_from(chain, pairs, leg, P, C):
+    """The `reviewFrom` of a `review` entry (p80-2): None when this Leg runs the round itself, else {alias, folder, cwd,
+    launch} of the Leg that does. A Claude Leg launched outside C cannot, nor can any closed one (it holds no review)."""
+    if reviews_here(pairs, leg["alias"], leg["folder"], C) and \
+            (leg["closed"] is None or codex_leg(leg["alias"])):
+        return None
+    alias, folder = review_launch(chain, pairs, P, C)
+    return {"alias": alias, "folder": folder, "cwd": sc.copy_folder(folder, pairs) or C,
+            "launch": chain_launch(pairs, alias, folder)}
+
+
 def verified_waits(warns, P, tip, due):
     """The WARN of a --verified tip met while a review is due: a Verify counts only on reviewed code, so it is neither
     taken nor logged, and the next land asks for it again."""
@@ -6053,8 +6156,8 @@ def open_why(merge, why):
 
 def land_entry(P, C, br):
     return {"checkout": P, "copy": C, "branch": br, "default": None, "state": None, "head": None, "merged": None,
-            "verify": None, "landed": [], "why": None, "waits": None, "review": None, "tasks": None, "carried": [],
-            "carryKept": []}
+            "verify": None, "landed": [], "why": None, "waits": None, "review": None, "reviewFrom": None, "tasks": None,
+            "carried": [], "carryKept": []}
 
 
 # ---- the carry: a copy's ignored outputs into its primary (p36-13) ----
@@ -6245,7 +6348,7 @@ def carry_lines(chain, P, carried, kept):
     return lines + [x for x in keeps if x not in have]
 
 
-def land_copy(ctx, chain, P, C, pairs, asks, notes, warns):
+def land_copy(ctx, chain, leg, P, C, pairs, asks, notes, warns):
     """Steps 1-8 for one pair P -> C (the module docstring's land). (entry, the Leg log texts of what it accepted: each
     review taken, then the verified tip), logged whatever its state."""
     br = f"chain/{ctx.slug}"
@@ -6314,7 +6417,7 @@ def land_copy(ctx, chain, P, C, pairs, asks, notes, warns):
                 e.update(tasks=[r.slug for r in unl], review=ask)
                 if not gate.ask:
                     return stand(open_why(due["merge"], due["why"]), False)
-                e.update(state="review", why="; ".join(misfits) or None)
+                e.update(state="review", why="; ".join(misfits) or None, reviewFrom=review_from(chain, pairs, leg, P, C))
                 return e, acc
             at, bare = unproven(chain, C, C, gate.merges, dm, tip, tips)
             need = unl if bare else [r for r in unl if needs_verify(P, C, r, dm, tip, tips)]
@@ -6432,11 +6535,14 @@ def refresh_kept(ctx, chain, pairs):
 
 
 def _last_land_line(chain, P):
-    """The chain's last `land:` or `land stood:` line for P (its rest), or None."""
+    """The chain's last `land:`, `land stood:` or `land review owed:` line for P (its rest), or None. The owed line counts
+    so that a stand after it is logged, and clears it (owed_merge)."""
     for e in reversed(chain.log):
         if e["kind"] == "land stood" and e["rest"].startswith(f"land stood: {P}: "):
             return e["rest"]
         if e["kind"] == "land" and f" in {P} (" in e["rest"]:
+            return e["rest"]
+        if e["kind"] == "land review owed" and e["rest"].startswith(f"land review owed: {P} at "):
             return e["rest"]
     return None
 
@@ -6521,10 +6627,15 @@ def land_all(ctx, chain, leg, pairs, asks, out):
             e, accepted = land_entry(P, C, f"chain/{ctx.slug}"), []
             e.update(state="stood", why=ROW_IN_PROGRESS, waits=False)
         else:
-            e, accepted = land_copy(ctx, chain, P, C, pairs, asks, notes, out["warns"])
+            e, accepted = land_copy(ctx, chain, leg, P, C, pairs, asks, notes, out["warns"])
         out["lands"].append(e)
         lines += accepted
-        if e["state"] == "landed":
+        owed = owed_merge(chain, P)   # p80-2: the review a Leg opened in C runs, as the log leaves it before this call
+        if e["reviewFrom"]:
+            # Logged once a merge; a review this call took is a newer line about P, so the owed one is logged after it.
+            if owed != e["review"]["merge"] or any(x.startswith("land reviewed:") for x in accepted):
+                lines.append(f"land review owed: {P} at {e['review']['merge']}")
+        elif e["state"] == "landed" or (e["state"] == "current" and owed):   # current: <br> was merged by hand
             what = ", ".join(f"[[{s}]]" for s in e["landed"]) or "close-outs"
             lines.append(f"land: {what} on {e['default']} in {P} ({(e['head'] or '')[:12]})")
         elif e["state"] == "stood":
@@ -6571,7 +6682,8 @@ def land_review_open(ctx, chain, leg, pairs, merge, why, out):
     """--review-open <merge40>="<why>": the one round of a hand-resolved merge's review did not converge (legs.md § The
     task loop's Land). Two Leg log lines and no git write: `land review open: <P> at <merge40>: <why>`, which every
     later land reads as a stand that asks for no review until --accept or a fitting --reviewed clears it, and that
-    stand itself. Refuse(1) when no copy's unlanded commits hold such a merge."""
+    stand itself. Refuse(1) when no copy's unlanded commits hold such a merge, or when this Leg could not have run its
+    round (reviews_here, p80-2)."""
     br = f"chain/{ctx.slug}"
     why = reason_text(why, 300)
     for P, C in pairs:
@@ -6583,6 +6695,9 @@ def land_review_open(ctx, chain, leg, pairs, merge, why, out):
             found = False
         if not found:
             continue
+        if not reviews_here(pairs, leg["alias"], leg["folder"], C):   # p80-2: no round ran, so none failed to converge
+            raise Refuse(1, f"merge {merge[:12]}: its review runs in a Leg opened in {C}: run leg.py land, then next; "
+                            "nothing written")
         e = land_entry(P, C, br)
         e.update(default=d, state="stood", why=open_why(merge, why), waits=False)
         out["lands"].append(e)
@@ -6728,6 +6843,8 @@ def land_retire(ctx, chain, leg, pairs, asks, out):
                 f"[[{ctx.slug}]] completed, but `leg.py land --retire` kept these (never `-D`, never `--force`):", ""]
         for ent, peer in kept:
             when = f"once [[{peer}]]'s Leg closes" if peer else "once that is fixed"
+            if ent["review"]:   # p80-2: its round resolves in the session's cwd
+                when += f", from a session opened in `{ent['copy']}`"
             body.append(f"- `{ent['copy']}` (`{br}` of `{ent['checkout']}`): {ent['why']}; {when}, run {cmd}")
         name, _path = write_followup(ctx, chain, f"{project_of(ctx)}-followup-retire-chain-{ctx.date}",
                                      "Retire the serial chain's Chain copies", body)
@@ -6927,7 +7044,7 @@ def cmd_close(ctx, a):
             out["handover"] = {
                 "title": leg_title(ctx, n + 1), "prompt": leg_prompt(ctx, n + 1),
                 "tldr": (f"Leg {n + 1} of the {project_of(ctx)} serial chain. {prog['done']} of {prog['total']} tasks "
-                         "are done; it picks up at the next row."),
+                         f"are done; it {first_act(plan)}."),
                 "cwd": os.path.realpath(where), "harness": launch_harness(row.alias),
                 "launch": chain_launch(pairs, row.alias, row.folder), "task": row.slug}
         elif outcome == "complete":
@@ -7480,12 +7597,19 @@ def stall_of(chain, open_leg):
             "why": f"no Leg is open, yet {held} is claimed: the next Leg inherits it, and nothing starts that Leg"}
 
 
+def first_act(plan):
+    """What a fresh Leg does first, in a hand-over's or a restart's `tldr`: the next row, or a land review (p80-2)."""
+    if plan["action"] == "review":
+        return f"runs the land review of merge {plan['merge'][:12]}, resolved by hand in its Chain copy"
+    return "picks up at the next row"
+
+
 def restart_of(ctx, chain, plan, n, open_leg, halt, restarted, lapsed=False):
     """The restart (the module docstring's) from a fresh Leg N's contention-aware plan (status's freshRank), or None. A
-    `wait` (ADR 0067 d9) is built from its row, as a claim is. `lapsed` (P36-15, waiting_listed's alone): the open Leg's
+    `wait` (ADR 0067 d9) is built from its row, as a claim is, and a `review` (p80-2) from its launch, `task` null. `lapsed` (P36-15, waiting_listed's alone): the open Leg's
     Leg lease reads lapsed, so it blocks nothing and the take-over prompt stands; status passes none, so its restart
     still names the open Leg for repair's (d)."""
-    if plan["action"] not in ("finish", "claim", "wait", "complete"):
+    if plan["action"] not in ("finish", "claim", "wait", "review", "complete"):
         return None
     take = open_leg is not None
     first, _, rest = leg_prompt(ctx, n).partition("\n")
@@ -7506,7 +7630,7 @@ def restart_of(ctx, chain, plan, n, open_leg, halt, restarted, lapsed=False):
         lead = "takes over the open Leg and " if take else ""
         mapped = sc.copy_folder(row.folder, pairs) if pairs and row.folder else None
         out.update(tldr=(f"Leg {n} of the {project_of(ctx)} serial chain. {prog['done']} of {prog['total']} tasks are "
-                         f"done; it {lead}picks up at the next row."),
+                         f"done; it {lead}{first_act(plan)}."),
                    cwd=os.path.realpath(mapped or os.path.expanduser(row.folder)), harness=launch_harness(row.alias),
                    launch=chain_launch(pairs, row.alias, row.folder), task=row.slug, anyLaunch=False)
     blocked = None
