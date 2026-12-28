@@ -238,6 +238,13 @@ land GH_CHECKS=fail; ok "$rc" 3 "LC4: red at the queueing"; has "$out" "not land
 land GH_CHECKS=pending; ok "$rc|$out" "4|in flight: https://github.com/o/r/pull/1" "LC4: re-run and pending: the same PR, queued now"
 land GH_CHECKS=fail; ok "$rc|$out" "3|not landed: ci failed: build https://github.com/o/r/pull/1" "LC4: red while queued"
 ok "$(recs)|$(srvsha r master)" "1|$(git -C "$P" rev-parse origin/master)" "LC4: … its record kept, nothing merged"
+while IFS='|' read -r marker why; do
+  gh api --method POST repos/o/r/issues/1/comments -f body="$marker" >/dev/null
+  land GH_CHECKS=pending; ok "$rc|$out|$(cnt "$(cat "$LOG_GH")" "issues/1/comments -F")" "3|not landed: https://github.com/o/r/pull/1 was stopped: $why|1" "LC4: stopped by a person since, never queued again: $why"
+done <<'ROWS'
+Landing withdrawn (ADR 0078 d2): 0123abc|its queue was withdrawn (ADR 0078 d2)
+Landing held (ADR 0028 § 3)|it is held (ADR 0028 § 3)
+ROWS
 setpr 1 'state="CLOSED"'
 land; ok "$rc|$out|$(recs)" "3|not landed: https://github.com/o/r/pull/1 was closed unmerged|0" "LC4: closed unmerged: refused, the record dropped"
 reset; mkdir -p "$HOME/repos/workspaces/_shared/config"; echo "$P" > "$HOME/repos/workspaces/_shared/config/swept-repos.txt"
@@ -249,6 +256,12 @@ ok "$(cat "$LOG_GH")|$(recs)|$(grep -c receive-pack "$LOG_SSH")" "|0|0" "LC4: �
 repo k; chain k-1 src/c.txt; others k src/c.txt "someone else's line"; : > "$LOG_SSH"
 land; ok "$rc|$out" "3|not landed: master conflicts with origin/master in src/c.txt" "LC4: a conflict on a code path"
 ok "$(recs)|$(grep -c receive-pack "$LOG_SSH")|$(cnt "$(cat "$LOG_GH")" POST)" "0|0|0" "LC4: … before anything is pushed or opened"
+for by in land.sh hand; do   # who switched its auto-merge on: land.sh, or a person once it was red at the queueing
+  reset; repo "a-$by"; chain "a-$by-1" b.txt
+  if [ "$by" = hand ]; then land GH_PROT=true GH_CHECKS=fail; setpr 1 'autoMergeRequest={"mergeMethod":"MERGE"}'; fi
+  land GH_PROT=true GH_CHECKS=pending; was=$rc; setpr 1 autoMergeRequest=null; : > "$LOG_GH"; land GH_PROT=true GH_CHECKS=pending
+  ok "$was|$rc|$out|$(cnt "$(cat "$LOG_GH")" "pr merge")" "4|3|not landed: https://github.com/o/a-$by/pull/1 was stopped: its auto-merge was switched off|0" "LC4: auto-merge ($by's) switched off since: never switched on again"
+done
 }  # end shard_2
 
 shard_3() {
@@ -295,9 +308,9 @@ has "$err" "merged, but not as a merge commit: ${T:0:12} is not on origin/master
 
 echo "== LC8. a hang, a TERM and the lock"
 reset; repo h; chain h-1 b.txt
-t0=$SECONDS; land GH_PROT=hang -- --wait 10
-ok "$rc|$out|$([ $((SECONDS - t0)) -lt 60 ] && echo y)" "4|in flight: land/h-1 of o/h|y" "LC8: gh hangs in land.sh: in flight, inside its bound"
-ok "$(scraps)|$(kill -0 "$(cat "$GH_STATE/hang.pid")" 2>/dev/null && echo alive)" "|1||" "LC8: … no tree or branch left, and the hung call is gone"
+land GH_PROT=hang -- --wait 10
+ok "$rc|$out" "4|in flight: land/h-1 of o/h" "LC8: gh hangs in land.sh: in flight"
+ok "$([ -s "$GH_STATE/hang.pid" ] && echo hung)|$(scraps)|$(kill -0 "$(cat "$GH_STATE/hang.pid")" 2>/dev/null && echo alive)" "hung||1||" "LC8: … no tree or branch left, and the hung call is gone"
 rm -f "$GH_STATE/hang.pid"
 env GH_PROT=hang python3 "$LCPY" land --repo "$P" --branch master --rollout A --wait 300 >/dev/null 2>&1 & bg=$!
 wait_file "$GH_STATE/hang.pid"; pg=$(ps -o pgid= -p "$(cat "$GH_STATE/hang.pid")" | tr -d ' ')

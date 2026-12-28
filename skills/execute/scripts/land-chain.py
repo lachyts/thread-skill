@@ -39,10 +39,13 @@ land  Lands P's d by one PR, a merge commit, so every commit keeps its id (land.
   2. `<git common dir>/thread/chain-origin.lock`, waited for until that tenth (exit 4 names it). leg.py's
      chain-land.lock is another lock: a chain may land on d meanwhile.
   3. origin's d is fetched, and this repo's record read: `<state>/thread/chain-lands/<repo>-<hash>.json` ({version: 1,
-     repo, branch, tip, chains, head, pr, url, rollout}; any other version is ignored).
-  4. A record whose tip is on origin/d settles. One whose PR is open, holds the tip and is queued (auto-merge on, or
-     its newest marker `queued`) is only polled: land.sh is never run on it again, since the landing carrier may have
-     pushed a merge there that land.sh's own-branch rules would refuse. Any other starts afresh from d's tip.
+     repo, branch, tip, chains, head, pr, url, auto, rollout}; any other version is ignored). `auto`: its PR has had
+     auto-merge on, by land.sh's `queued <url>` or as a later call read it.
+  4. A record whose tip is on origin/d settles. One whose PR is open with auto-merge off, and stopped by a person, is
+     exit 3 naming it, never queued again: its newest marker is `held` or `withdrawn`, or it has none and `auto` is set.
+     One whose PR is open, holds the tip and is queued (auto-merge on, or its newest marker `queued`) is only polled:
+     land.sh is never run on it again, since the landing carrier may have pushed a merge there that land.sh's own-branch
+     rules would refuse. Any other, never queued (red at the queueing, or cut before it), starts afresh from d's tip.
   5. Afresh: nothing ahead is `landed`; else classify, whose refusal is exit 3.
   6. Before any branch, PR or marker: leg.py's route for P is landable or held, GitHub reads push access and merge
      commits allowed, and the tip conflicts with origin/d on no path but a close-out's. Else exit 3.
@@ -99,6 +102,7 @@ LAND_MAX = 240
 GIT_TIMEOUT = 60
 TREE_TIMEOUT = 180
 SETTLE_BUDGET = 60
+STOPPED = {"held": "it is held (ADR 0028 § 3)", "withdrawn": "its queue was withdrawn (ADR 0078 d2)"}
 
 leg = rr = lc = None
 
@@ -516,7 +520,7 @@ class Landing:
                 return "landed"
         return self.poll()
 
-    # -- step 4: is the record's PR one to only wait on? --
+    # -- step 4: is the record's PR one to only wait on, or one a person stopped? --
 
     def pull(self):
         """The record's PR (GitHub's reading), looked up by its branch when land.sh named none (it was cut, or merged it
@@ -530,11 +534,29 @@ class Landing:
             self.save(pr=rows[0]["number"], url=rows[0]["url"])
         return lc.api_json(f"repos/{self.slug}/pulls/{self.rec['pr']}")
 
+    def queued(self, pr):
+        """Whether the record's open PR is queued; NotLanded when a person has stopped it."""
+        if pr.get("auto_merge"):
+            self.save(auto=True)
+            return True
+        me = lc._flat(lc.gh("api", "user", "--jq", ".login"))
+        m = lc.newest_marker(lc.api_json(f"repos/{self.slug}/issues/{self.rec['pr']}/comments?per_page=100",
+                                         paginate=True), me)
+        if m:
+            why = STOPPED.get(m[2])
+        else:
+            why = "its auto-merge was switched off" if self.rec.get("auto") else None
+        if why:
+            raise NotLanded(f"{self.where()} was stopped: {why}")
+        return bool(m)
+
     def resumes(self):
         """True: go to the poll. False: start afresh. A failed read is no verdict, so it is the poll's."""
         try:
             pr = self.pull()
             if pr is None:
+                return False
+            if pr.get("state") == "open" and not self.queued(pr):   # merged or closed: the poll's first round says
                 return False
             try:
                 cmp = lc.api_json(f"repos/{self.slug}/compare/{self.rec['tip']}...{pr['head']['sha']}")
@@ -542,14 +564,7 @@ class Landing:
                 if "HTTP 404" in str(e):   # the tip never reached GitHub
                     return False
                 raise
-            if cmp.get("status") not in ("ahead", "identical"):
-                return False
-            if pr.get("auto_merge") or pr.get("state") != "open":   # merged or closed: the poll's first round says
-                return True
-            me = lc._flat(lc.gh("api", "user", "--jq", ".login"))
-            m = lc.newest_marker(lc.api_json(f"repos/{self.slug}/issues/{self.rec['pr']}/comments?per_page=100",
-                                             paginate=True), me)
-            return bool(m) and m[2] == "queued"
+            return cmp.get("status") in ("ahead", "identical")
         except (lc.GhError, ValueError, LookupError, AttributeError, TypeError) as e:
             say(f"cannot read {self.where()}: {e}")
             return True
@@ -588,7 +603,7 @@ class Landing:
         if paths:
             raise NotLanded(f"{self.d} conflicts with origin/{self.d} in {', '.join(paths)}")
         self.rec = {"version": VERSION, "repo": self.top, "branch": self.d, "tip": tip, "chains": chains,
-                    "head": f"land/{chains[0]}", "pr": None, "url": None, "rollout": self.rollout}
+                    "head": f"land/{chains[0]}", "pr": None, "url": None, "auto": False, "rollout": self.rollout}
         self.save()
         self.land_sh(tip)
         return True
@@ -607,7 +622,7 @@ class Landing:
         res = out.split("\n")[-1]
         m = re.search(r"https://\S+/pull/([0-9]+)", res)
         if m:
-            self.save(pr=int(m.group(1)), url=m.group(0))
+            self.save(pr=int(m.group(1)), url=m.group(0), auto=res.startswith("queued https://"))
         if res == "landed":   # its line names no PR
             with contextlib.suppress(lc.GhError, ValueError, LookupError, AttributeError, TypeError):
                 self.pull()

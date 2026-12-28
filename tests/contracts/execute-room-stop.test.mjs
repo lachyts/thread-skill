@@ -703,7 +703,7 @@ test('control: a runId alone as a handle, or a lost integrate handle kept, fails
 test('control: clause (2) without stands, before paused:, without its § 2.7 skip, without a re-marking relaunch, or no OWED_MAX_S bound fails bound', () => {
   only(sk('step-boundary.py stands --rollout <the rollout note', 'step-boundary.py check --rollout <the rollout note'), 'bound', 'no stands')
   only(sk(hbLine, hbLine.replace(C2, '').replace('(2) If the rollout note', C2.trim() + ' (2) If the rollout note')), 'bound', 'before paused:')
-  only(sk(' (this re-entry skips § 2.7, as the stall re-entry\'s does)', ''), 'bound', 'no § 2.7 skip')
+  only(sk('this re-entry skips § 2.7, as the stall re-entry\'s does, unless', 'unless'), 'bound', 'no § 2.7 skip')
   only(sk(': first run `step-boundary.py mark` again, on the same state file, over each call this session launched that /workflows still lists in flight and that it has not stopped (with none, relaunch nothing), so the watch never stops an agent that started after the old mark, then the watch in the background', ''),
     'bound', 'no relaunch')
   only(sk('first run `step-boundary.py mark` again, on the same state file, over each call this session launched that /workflows still lists in flight and that it has not stopped (with none, relaunch nothing), so the watch never stops an agent that started after the old mark, then the watch in the background',

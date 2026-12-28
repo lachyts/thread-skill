@@ -858,10 +858,13 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
 
   // owed-landing (p80-1): a landing § 2.7 owes outlives its entry. Every re-entry that skips § 2.7 reads the mark
   // before anything it could start on, and only exit 3 (none owed) skips; `settle --rollout`, which clears the mark, runs
-  // at `pushed` alone, so a halt and a room stop leave it standing.
+  // at `pushed` alone, so a halt and a room stop leave it standing. The heartbeat prompt says so in each clause that
+  // starts or re-enters the loop past § 2.7, (2)'s lapse, (2e), (3) and (7), and § Room stop item 11 of (2)'s.
   const owedP = raw27(skill, '**Owed landing (the one exception).**')
   const coldP = labelled(skill, 'Cold resume.')
   const OWED = 'land-chain.py owed'
+  const HB_OWED = [['(2) ', '(2b) ', 'unless '], ['(2e) ', '(3) ', 'nor § 2.7 unless '], ['(3) ', '(4) ', 'after § 2.7, when '],
+    ['(7) ', undefined, 'unless ']]
   if (!owedP.includes(`${OWED} --rollout <rollout-note>\``) || !owedP.includes('Only its exit 3, none owed, skips § 2.7 as above') ||
     !owedP.includes("runs § 2.7 now, whole, before § 3's `verify_timeout` check, `check-all`, `resume` and the first `next`") ||
     !before(coldP, OWED, "then § 3's `verify_timeout` check") || !before(coldP, OWED, 'reconcile-rollout.py resume --rollout') ||
@@ -869,7 +872,10 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
     !S(skill, /^### 1\.5\. /).includes("The one exception is a chain landing this rollout still owes, which runs § 2.7 here (§ 2.7's **Owed landing**)") ||
     s27c.split('settle --rollout').length !== 2 || !raw27(skill, '- **Exit 0** (`pushed`)').includes('land-chain.py settle --rollout <rollout-note> || true`') ||
     !land.includes('land-chain.py settle || true`, with no `--rollout`, so the owed mark stays') ||
-    !land.includes('**A room stop signal during this wait**') || !land.includes('The owed mark brings the resume back here')) fails.push('owed-landing')
+    !land.includes('**A room stop signal during this wait**') || !land.includes('The owed mark brings the resume back here') ||
+    !skill.includes('On exit 4 the heartbeat re-enters *Cold resume* and skips § 2.7, unless a chain landing is owed') ||
+    HB_OWED.some(([from, to, when]) => !hb.slice(at(from), to && at(to))
+      .includes(`${when}\`${OWED} --rollout <the rollout note's path>\` exits other than 3`))) fails.push('owed-landing')
 
   // s5 (the dead-run resume keeps its shape for its consumers) is part of lost-call's routing: § 5 names *Lost call*.
   if (!s5.includes('(§ 4.5 *Lost call*)') || !before(s5, '(§ 4.5 *Lost call*)', 'resumeFromRunId: <runId>')) fails.push('lost-call')
@@ -1265,6 +1271,14 @@ test('control: a re-entry that starts work over an owed chain landing, or a halt
   only(sk('settle || true`, with no `--rollout`, so the owed mark stays', 'settle --rollout <rollout-note> || true`'), 'owed-landing', 'the halt clears the mark')
   only(sk('land-chain.py settle --rollout <rollout-note> || true`: it closes', 'land-chain.py settle || true`: it closes'), 'owed-landing', 'pushed never clears it')
   only(sk(`\n  - ${ROOM}`, ''), 'owed-landing', 'no room stop')
+  const UNLESS = "unless `land-chain.py owed --rollout <the rollout note's path>` exits other than 3"
+  for (const [from, to, label] of [
+    [`, as the stall re-entry's does, ${UNLESS}: § 2.7's **Owed landing**)`, ", as the stall re-entry's does)", 'clause (2)'],
+    [`§ 2.8 does not run, nor § 2.7 ${UNLESS}, its **Owed landing**)`, '§ 2.7 and § 2.8 do not run)', 'clause (2e)'],
+    [` (after § 2.7, ${UNLESS.replace('unless', 'when')}: its **Owed landing**)`, '', 'clause (3)'],
+    [`pushed-base gate, ${UNLESS}: its **Owed landing**)`, 'pushed-base gate)', 'clause (7)'],
+    ['skips § 2.7, unless a chain landing is owed (its **Owed landing**); that', 'skips § 2.7; that', 'in § Room stop item 11'],
+  ]) only(sk(from, to), 'owed-landing', `heartbeat ${label}`)
 })
 
 test('control: protocol 3 proceeding fails protocol-5', () => {
@@ -1386,12 +1400,12 @@ test('control: the stall clause before the hold clauses fails heartbeat', () => 
 })
 
 test("control: clause (7) without its stall re-entry fails heartbeat, though clause (2) re-enters too", () => {
-  only(sk('re-enter /thread:execute [[<rollout-slug>]] §4.5 *Cold resume* (this re-entry skips § 2.7, execute\'s entry-point-only pushed-base gate); else end the turn silently.',
-    'end the turn silently.'), 'heartbeat', 'no stall re-entry')
+  only(sk('re-enter /thread:execute [[<rollout-slug>]] §4.5 *Cold resume* (this re-entry skips § 2.7, execute\'s entry-point-only pushed-base gate,',
+    'end the turn silently (this re-entry skips § 2.7, execute\'s entry-point-only pushed-base gate,'), 'heartbeat', 'no stall re-entry')
 })
 
 test("control: clause (7) without its § 2.7 skip fails heartbeat, though clause (2) skips it too", () => {
-  only(sk(" (this re-entry skips § 2.7, execute's entry-point-only pushed-base gate)", ''), 'heartbeat', 'no § 2.7 skip')
+  only(sk("this re-entry skips § 2.7, execute's entry-point-only pushed-base gate, unless", 'unless'), 'heartbeat', 'no § 2.7 skip')
 })
 
 test('control: registering the heartbeat at the first task call fails heartbeat-register', () => {
