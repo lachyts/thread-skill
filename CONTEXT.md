@@ -335,7 +335,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   model its consumer starts on (`model:` in its front matter, a `Model:` line in
   its prompt), `fable` or `opus` by the first-of-its-kind test
   (estate ADR 0016), and `opus` while the **Fable switch** is off; a Rollout
-  launch's doc names none. _Avoid_: temp doc, compaction file, handoff note.
+  launch's doc names none. It may open its consumer in a grill (`--grill`), and its
+  § What remains then opens with the grill's brief. _Avoid_: temp doc, compaction
+  file, handoff note.
 - **Continuation** — the part of a thread's follow-up that the next session,
   working from a pending handoff doc, would do. While the doc is pending,
   `close` routes it to the doc (refreshing it in place) and never to a vault

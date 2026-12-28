@@ -214,8 +214,10 @@ test('control: handoff without the Gates: line fails', () => {
 test('control: handoff with the Gates: line after Next move: fails', () => {
   assert.ok(handoff.split('\n').includes(HANDOFF_GATES), 'control precondition: no Gates: line')
   const lines = handoff.split('\n').filter((l) => l !== HANDOFF_GATES)
-  const n = lines.findIndex((l) => /^Next move:/.test(l))
-  assert.ok(n >= 0, 'control precondition: no Next move: line')
+  // § Opens in a grill has a Next move: line of its own above this template's, so look only from § Build on.
+  const build = lines.findIndex((l) => /^## Build the handoff prompt/.test(l))
+  const n = lines.findIndex((l, i) => i > build && /^Next move:/.test(l))
+  assert.ok(build >= 0 && n >= 0, 'control precondition: no Next move: line in § Build the handoff prompt')
   lines.splice(n + 1, 0, HANDOFF_GATES)
   assert.ok(handoffFails(lines.join('\n')).some((f) => f.includes('not between')))
 })

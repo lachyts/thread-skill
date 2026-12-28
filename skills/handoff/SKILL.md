@@ -1,7 +1,7 @@
 ---
 name: handoff
-description: 'Fork the current conversation to a fresh agent NOW. Writes a durable handoff doc in docs/handoffs/ of the session''s repo (never OS temp) and lands it (pushed, or a `landing` PR with auto-merge queued, never waiting; ADR 0028), plus a paste-ready prompt; in Codex Desktop or a Chorus Session it also opens a visible task from it, elsewhere it is a manual handoff. Trigger ONLY on explicit fork intent — "hand this off", "fork this to a fresh agent", "new session and keep going", /thread:handoff — or on router dispatch (thread:next / thread:orient). Never when "handoff" means people or other systems, never proactively because the context feels long — recommend thread:next instead.'
-argument-hint: "What will the next session focus on?"
+description: 'Fork the current conversation to a fresh agent NOW. Writes a durable handoff doc in docs/handoffs/ of the session''s repo (never OS temp) and lands it (pushed, or a `landing` PR with auto-merge queued, never waiting; ADR 0028), plus a paste-ready prompt; in Codex Desktop or a Chorus Session it also opens a visible task from it, elsewhere a manual handoff. Trigger ONLY on explicit fork intent — "hand this off (and grill me on it)", "fork this to a fresh agent", "new session and keep going", /thread:handoff — or on router dispatch (thread:next / thread:orient). Never when "handoff" means people or other systems, never proactively because the context feels long — recommend thread:next instead.'
+argument-hint: "[--grill] What will the next session focus on?"
 author: Matt Pocock
 license: MIT
 source: https://github.com/mattpocock/skills (skills/productivity/handoff) — adapted under MIT
@@ -99,7 +99,7 @@ Its rules — project directory, seat, `_shared`, git toplevel, and `_shared` fo
 Body sections, in this order:
 
 1. **Done and verified** — what landed this session, with evidence (paths, SHAs, test output).
-2. **What remains** — the continuation: what the next session does, in order, naming any fork the grill-fit check returned to Lachy. An open confirm a dispatching `thread:next` carried (its step 3) is one such fork, word for word.
+2. **What remains** — the continuation: what the next session does, in order, naming any fork the grill-fit check returned to Lachy. An open confirm a dispatching `thread:next` carried (its step 3) is one such fork, word for word. A handoff that opens in a grill opens this section with the brief § Opens in a grill names.
 3. **Decisions settled** — rulings already made, so they are not re-litigated.
 4. **Gotchas found the hard way.**
 5. **Suggested skills** — the skills the next agent should invoke to continue.
@@ -149,6 +149,34 @@ What each outcome leaves. A doc queued on its `close/…` branch (`queued <url>`
 
 **Lifecycle.** The doc's states, pickup, close-out and the manual-handoff rule are `${CLAUDE_PLUGIN_ROOT}/skills/_shared/handoff-lifecycle.md`. The one lifecycle procedure that runs here is **withdrawal** (`handoff-lifecycle.md` § Withdrawn): if the handoff is called off in the same session, remove the doc at once — `rm -f <path>`, then run the § Commit it snippet with `doc` set to that path and the message `🔧 chore(handoff): withdraw <slug>`, in its own Bash tool call (land.sh stages the deletion itself and lands the removal like the doc; report its result as § Commit it does), or plain `rm` if it was never committed, with no landing call; a doc on origin that this checkout does not hold yet (the peer guard's `keep landing`, `handoff-lifecycle.md` § Close-out) is neither, since the checkout's next fast-forward would bring it back as a stale pending doc: set `status: consumed` in its front matter, with no landing call, and a later close deletes it — and undo the handoff row: when the thread has a THREAD.md, rewrite real Resume instructions there in place of the `Read <abs doc path> first` pointer, and reopen the captures it superseded: every task note carrying `Superseded by handoff <abs doc path>` (`rg` over `~/repos/obsidian/Work/Tasks/`) returns to `status: open`, loses `completed:` and that line, and a scheduled one gets its day-page line back per `task-writer.md` § 3b. The choice is reopen, not "close only once final": a handoff has no later final moment that the producing session observes. **On the Stage** the card decides first: call `dismiss_task` with the card's `task_id` (search for it by name, as for `create_thread`). `dismissed`, `already_dismissed` or `not_found` (a restarted Session, or a card never queued) → no card holds the doc (an agent's `dismiss_task` runs no git, and his × on an unstarted card already withdrew it): the withdrawal above, as written. `already_started_by_stage` or `already_started` → the next Session is running and reading the doc: leave the doc and the handoff row as they are, and say that it runs as its own Session and that he stops it from its own row (Chorus ADR 0089 § Amended 2026-10-15); once he says it is stopped, or that he wants the doc gone, run the withdrawal above, land it and undo the row. `already_kept` → his Defer made a vault task that points at the doc: leave both, and say so. A **Rollout launch.**'s withdrawal (his "not yet" after it) has no handoff row or captures to undo: it removes the doc and lands the removal, by the same `dismiss_task` rules, and close then reads the note as handed to no one (close step 2). His "start when ready" after it runs the same withdrawal first and stamps only once the doc is gone: `already_started_by_stage` or `already_started` stamps nothing (orient § 9, schedule step 8's **Start when ready.**).
 
+## Opens in a grill
+
+His pick of 2026-12-27: "Hand off, then grill there" (ADR 0017's 2026-12-29 amendment). This session hands off and is free at once, and the next session's first act is to grill him on the forks still open. It is a mode of this skill: what is not named here (**Model.**, landing, `create_thread`, withdrawal, § Next for this session) runs as for any handoff.
+
+**Trigger.** `--grill`, or his words asking for both in one request: "hand this off and grill me on it", "do a handoff and a grill", "hand off, then grill me there". The flag is stripped, and the rest of the arguments stays the focus. A router may pass `--grill` (next step 3). A handoff with no grill asked for is the plain one, and a grill with no handoff asked for is the grill skill's. "Grill me, then hand off" is grilled here first, then handed off plain. Under **Rollout launch.** the flag is dropped, and the output has one row: `grill: skipped — rollout launch`.
+
+**The doc.** The body sections and their order do not change. § What remains opens with the grill's brief, in four labelled parts, since the new session knows only what is written:
+
+- **Goal.** What he wants and why, in his words where he said them.
+- **Forks open.** One item per fork of his: the question, what is known about each option, and your pick if you have one.
+- **Already settled.** What the grill does not reopen, or a pointer to § Decisions settled.
+- **Evidence.** An absolute path or URL per source. Anything only this conversation holds is written out here.
+
+**After the grill.** follows them and names what comes next, once the forks are settled.
+
+**Fit.** Every fork that the grill-fit check's step 2(b) returns goes under **Forks open.** and gets no `Gates:` line, an open confirm a dispatching `thread:next` carried included, word for word. A fork the consumer can settle (step 2(a)) is still "decide X from Y". When the check finds no fork of his, the grill still runs, because he asked for it: **Forks open.** says none is known yet, and the grill starts from the goal. No fork is put to him in this session.
+
+**Which skill.** Decided on the `Run from:` directory `<dir>`, never on this session's own: `grill-with-docs` when it holds a `CONTEXT.md` or a `CONTEXT-MAP.md`, or when `git -C <dir> rev-parse --show-toplevel` succeeds; else `grill-me`. With neither installed (they are personal skills, and this plugin is public), the `Next move:` line says `interview Lachy by ${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md § 5`, its path written out as an absolute one, where it says `run /<grill-with-docs | grill-me>`; `Suggested skills:` names no grill skill; and the output row says `an interview by asking.md § 5` where it says `/<skill>`.
+
+**The prompt.** § Build the handoff prompt's template, with no `Gates:` line, the grill skill first in `Suggested skills:`, and its opening and `Next move:` lines replaced by these two. With no fork known yet, the second says `on the goal in the doc's § What remains` where it says `on the open forks in the doc's § What remains: <fork>; <fork>`:
+
+```
+You're continuing "<task title>" mid-stream — a live handoff that opens in a grill, not a cold pickup.
+Next move: run /<grill-with-docs | grill-me> before anything else, on the open forks in the doc's § What remains: <fork>; <fork>. Nothing is built until Lachy has settled the grill's questions. Then: <what After the grill. names>. If the host refuses the consumed mark while you grill, set it when the grill ends.
+```
+
+**Output row.** `grill: opens with /<skill> on <N> open fork(s)`, or `grill: opens with /<skill> on the goal, no fork known yet`.
+
 ## Build the handoff prompt
 
 Run `${CLAUDE_PLUGIN_ROOT}/skills/_shared/grill-fit.md` over the continuation first, so every fork the consumer could hit is resolvable or gated back to Lachy.
@@ -167,7 +195,7 @@ Gates: <fork> returns to Lachy via grill-me — report the fork and its evidence
 Next move: <the single concrete next step>
 ```
 
-The `Gates:` line comes from the grill-fit check's step 2(b): one line per Lachy-owned fork, omitted when there is none. The consumer stops at the fork and asks. A fork the consumer can settle (step 2(a)) goes into `Context:` or `Next move:` as "decide X from Y".
+The `Gates:` line comes from the grill-fit check's step 2(b): one line per Lachy-owned fork, omitted when there is none. The consumer stops at the fork and asks. A fork the consumer can settle (step 2(a)) goes into `Context:` or `Next move:` as "decide X from Y". A handoff that opens in a grill has no `Gates:` line: its forks are the grill's (§ Opens in a grill).
 
 The `Model:` line carries **Model.**'s word and the reason its output row gives, then the consumer's half of the rule (`${CLAUDE_PLUGIN_ROOT}/skills/_shared/handoff-lifecycle.md` § Pickup), because a prompt-carried pickup reads nothing else first. For a model that is neither word it reads `Model: <his words> — Lachy named it. Not on that model: say so in your first line.` While the Fable switch is off (**Model.**) it reads `Model: opus — the Fable switch is off. Not on Opus: say so in your first line.` It is omitted under **Rollout launch.**
 
