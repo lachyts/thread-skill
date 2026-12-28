@@ -33,6 +33,13 @@
 #     origin/<b> would take live code past the Green tip (ADR 0084 d1), so the remedy says the Primary refresh's
 #     repair drops the local copies, resetting it to the Green tip once the tip holds them. Every other member
 #     keeps `reset --keep origin/<b>` (or `branch -f`, <b> not checked out).
+#     A blocking member whose first-parent line holds a serial chain's land merge is also put to land-chain.py classify,
+#     which names each commit no finished chain put there. When every blocking member's are all a finished chain's and no
+#     member could not be read, stderr ends in one line per member, `pushed-base: chain-only: land-chain.py land --repo
+#     <c> --branch <b> (finished: [[X]], …)`: what a rollout runs to land them (execution-fit.md § Pushed base). The exit
+#     stays 3. With PUSHED_BASE_ROLLOUT set (execute § 2.7 exports its rollout note there), that rollout's owed mark is
+#     written first (land-chain.py owe), the one thing this script writes outside a clone's tracking refs; when it cannot
+#     be, owe's own line says so and no chain-only line is printed.
 #   Clone-rooted (ADR 0042) — when <repoPath>'s toplevel is a rollout clone (`self-rollout-check.sh --in-place`
 #     names its twin: every rollout scheduled after P26, and every self-rollout), the root keeps the rule above and
 #     every other member is a peer: the in-place checkout, the primary checkout of a self-rollout among them. A
@@ -66,6 +73,7 @@ here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 [ "$(type -t lc_loaded 2>/dev/null)" = function ] || { echo "pushed-base: cannot load $here/live-checkout.sh" >&2; exit 2; }
 REPO_STATE="$here/../../close/scripts/repo-state.sh"
 SELF_CHECK="$here/../../execute/scripts/self-rollout-check.sh"
+LAND_CHAIN="$here/../../execute/scripts/land-chain.py"
 
 usage() { echo "pushed-base: usage: pushed-base.sh [--also <dir>]… <repoPath> <defaultBranch> [<cited-path>…]" >&2; exit 2; }
 note() { echo "pushed-base: note: $*" >&2; }
@@ -195,7 +203,8 @@ peer_scoped() {  # peer_scoped <member> [<cited path>…]: 0 when the member's a
 # that origin/<b> has since changed blocks, and so does an ahead set that touches no file (empty commits,
 # net-zero changes): with nothing to compare, the gate stays conservative. The test itself is live-checkout.sh's
 # lc_ahead_content, which the Primary refresh's repair of a diverged primary reads too (ADR 0078 d4).
-blocked=0 broken=0
+blocked=0 broken=0 unchained=0
+chained=() finished=()   # the blocking members whose ahead commits are all a finished serial chain's, and its chains
 up="refs/remotes/origin/$b"
 reset_hint() {  # reset_hint <member>: the command that drops local <b>'s landed commits
   if [ "$(git -C "$1" symbolic-ref -q HEAD 2>/dev/null)" = "refs/heads/$b" ]; then
@@ -282,7 +291,27 @@ for c in "${members[@]}"; do
   else
     echo "pushed-base: remedy: land them on origin/$b by PR first (ADR 0025); if a close/… landing PR already carries them (git branch -r --contains <sha>), wait for it to merge and re-run instead; once their content is on origin/$b (a squash merge included), $(drops)" >&2
   fi
+  # git alone first, so an ordinary block starts no classifier.
+  if [ -n "$(git -C "$c" log -n 1 --first-parent --format=%h -F --grep='🔀 land: merge chain/' "$up..refs/heads/$b" 2>/dev/null)" ]; then
+    said=$(python3 "$LAND_CHAIN" classify --repo "$c" --branch "$b"); crc=$?
+    if [ "$crc" = 0 ] && [ -n "$said" ]; then
+      chained+=("$c"); finished+=("$(printf '%s\n' "$said" | sed 's/.*/[[&]]/' | paste -sd ',' - | sed 's/,/, /g')")
+      continue
+    fi
+    [ -z "$said" ] || printf '%s\n' "$said" >&2
+  fi
+  unchained=1
 done
+if [ ${#chained[@]} -gt 0 ] && [ "$unchained$broken" = 00 ]; then
+  if [ -n "${PUSHED_BASE_ROLLOUT:-}" ]; then
+    for c in "${chained[@]}"; do
+      python3 "$LAND_CHAIN" owe --rollout "$PUSHED_BASE_ROLLOUT" --repo "$c" --branch "$b" || { chained=(); break; }
+    done
+  fi
+  for i in ${chained[@]+"${!chained[@]}"}; do
+    printf 'pushed-base: chain-only: land-chain.py land --repo %q --branch %q (finished: %s)\n' "${chained[$i]}" "$b" "${finished[$i]}" >&2
+  done
+fi
 [ "$blocked" = 0 ] || exit 3
 [ "$broken" = 0 ] || exit 2
 

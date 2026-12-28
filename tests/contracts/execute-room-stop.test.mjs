@@ -257,13 +257,14 @@ function checkRoomStop({ skill, status, handoff, repair, context, legs }) {
     !s6.includes('or a room stop stands (§ Room stop)')) fails.push('status-lines')
 
   // resume-entry: any loop entry ends it, whoever sends it, with or without a `Chorus: ` head; it runs as Cold resume
-  // (the Stage's re-send skips § 2.7); right after `end`, a room stop or not, a call counts as live only while
+  // (the Stage's re-send skips § 2.7, unless a chain landing is owed: p80-1); right after `end`, a room stop or not, a call counts as live only while
   // /workflows lists it, and one gone with no row is room-stopped only when `end` ended a stop, else a Lost call.
   const calls9 = bulletOf(skill, 9, 'Calls it had not stopped.')
   if (!calls9.includes('whether or not a room stop stood') || !calls9.includes('it is a *Lost call* at this entry') ||
     !calls9.includes('each Workflow call this session still believes live counts as live only while /workflows lists it in flight') ||
     calls9.includes('Right after `end` prints `room stop ended`') ||
     !it(9).includes('whoever opens it') || !it(9).includes('with or without a `Chorus: ` head') ||
+    !it(9).includes("The Stage's re-send skips § 2.7 (§ 2.7's list) unless a chain landing is owed (its **Owed landing**)") ||
     !it(9).includes('The entry runs exactly as *Cold resume* does') || it(9).includes('§ 2.5 and § 2.6') ||
     !s27.includes("or on the Chorus Stage's re-send of `/thread:execute [[<slug>]] §4.5 resume` (§ Room stop), with or without a `Chorus: ` head") ||
     !it(9).includes('counts as live only while /workflows lists it in flight') || !it(9).includes('is room-stopped (item 6)') ||
@@ -638,6 +639,7 @@ test('control: a Chorus-only resume, a re-listed entry, no § 2.7 entry, a live-
   const calls = rawItem(9).split('\n').find((x) => x.startsWith('   - **Calls it had not stopped.**'))
   only(sk(calls, '   - **Calls it had not stopped.** A call it had not stopped is live as before.'), 'resume-entry', 'live as before')
   only(sk('; and one that item 9 finds gone at the resume.', '.'), 'resume-entry', 'no gone call')
+  only(sk(' unless a chain landing is owed (its **Owed landing**)', ''), 'resume-entry', 'an owed landing skipped')
   only(sk('Right after `end`, and before anything else, each Workflow call', 'Right after `end` prints `room stop ended`, and before anything else, each Workflow call'),
     'resume-entry', 'item 9 qualifier back')
   only(sk('each Workflow call this session still believes live counts as live', 'each Workflow call this session still counts as live counts as live'),
@@ -701,7 +703,7 @@ test('control: a runId alone as a handle, or a lost integrate handle kept, fails
 test('control: clause (2) without stands, before paused:, without its § 2.7 skip, without a re-marking relaunch, or no OWED_MAX_S bound fails bound', () => {
   only(sk('step-boundary.py stands --rollout <the rollout note', 'step-boundary.py check --rollout <the rollout note'), 'bound', 'no stands')
   only(sk(hbLine, hbLine.replace(C2, '').replace('(2) If the rollout note', C2.trim() + ' (2) If the rollout note')), 'bound', 'before paused:')
-  only(sk(' (this re-entry skips § 2.7, as the stall re-entry\'s does)', ''), 'bound', 'no § 2.7 skip')
+  only(sk('this re-entry skips § 2.7, as the stall re-entry\'s does, unless', 'unless'), 'bound', 'no § 2.7 skip')
   only(sk(': first run `step-boundary.py mark` again, on the same state file, over each call this session launched that /workflows still lists in flight and that it has not stopped (with none, relaunch nothing), so the watch never stops an agent that started after the old mark, then the watch in the background', ''),
     'bound', 'no relaunch')
   only(sk('first run `step-boundary.py mark` again, on the same state file, over each call this session launched that /workflows still lists in flight and that it has not stopped (with none, relaunch nothing), so the watch never stops an agent that started after the old mark, then the watch in the background',

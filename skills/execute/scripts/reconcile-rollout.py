@@ -14314,9 +14314,10 @@ COMPACTION_STOP_WORDS = {
 def _compaction_line(slug, n, stop, root, unsaved=None) -> str:
     """The hook's one line for a rollout (a cross-version contract, engine-snapshot.md § Cross-version state: it names
     only what every engine has). Every form opens with the count and names `<root>`'s skill file, `§ 1` and the
-    `--gated` rule; the no-stop form orders the re-entry before the next launch, and each stop form says to start
-    nothing now and who may open the entry that ends the stop. `n` is the count after this compaction, or None for a
-    count file of another version; `unsaved` is why the count was not saved, else None."""
+    `--gated` rule; the no-stop form orders the re-entry before the next launch and leaves § 2.7's one exception, an
+    owed landing (p80-1), to that file, since an older engine has none; each stop form says to start nothing now and
+    who may open the entry that ends the stop. `n` is the count after this compaction, or None for a count file of
+    another version; `unsaved` is why the count was not saved, else None."""
     skill = f"{root}/skills/execute/SKILL.md"
     line = (f"ROLLOUT-COMPACTION {slug}: compaction {'?' if n is None else n} of this lead session, counted on disk "
             "(ADR 0085). The skill text was cut from context.")
@@ -14324,8 +14325,9 @@ def _compaction_line(slug, n, stop, root, unsaved=None) -> str:
         line += (f" Before the next launch, re-enter /thread:execute [[{slug}]] at § 1 from the engine root: read "
                  f"{skill} as a file and follow it from § 1, with {root} for ${{CLAUDE_PLUGIN_ROOT}} in every command. "
                  "This re-entry continues the run you lead with the flags it was started with (a --gated run stays "
-                 "gated); it is no entry point (its record-entry is --by heartbeat, and § 2.7 and § 2.8 do not run). "
-                 "Build every command from that text, never from the summary.")
+                 "gated); it is no entry point (its record-entry is --by heartbeat; § 2.8 does not run, nor § 2.7 "
+                 "unless that text says a landing is owed). Build every command from that text, never from the "
+                 "summary.")
     else:
         what, openers = COMPACTION_STOP_WORDS[stop]
         line += (f" {what}: start nothing now. Whoever opens the entry that ends this stop "

@@ -127,7 +127,7 @@ ok "$(cf h1 '[d["version"], d["rollout"], d["session"], d["count"], d["corrected
   "[1,\"$R\",\"s-h1\",1,0,1,\"hook\",\"Z\"]" "H1: the count file: version 1, count 1, told 1, by hook"
 ok "$(sig "$out" h1)" "SessionStart|now|1|1111|saved" "H1: only hookSpecificOutput {hookEventName: SessionStart, additionalContext}; the no-stop form with the root, § 1 and the --gated rule"
 ok "$(q "$out" 'd["hookSpecificOutput"]["additionalContext"].count("\n")')" 0 "H1: one line"
-has "$(ctx "$out")" "ROLLOUT-COMPACTION $R: compaction 1 of this lead session, counted on disk (ADR 0085). The skill text was cut from context. Before the next launch, re-enter /thread:execute [[$R]] at § 1 from the engine root: read $PLUGIN/$SKF as a file and follow it from § 1, with $PLUGIN for \${CLAUDE_PLUGIN_ROOT} in every command." "H1: the line's opening, word for word"
+has "$(ctx "$out")" "ROLLOUT-COMPACTION $R: compaction 1 of this lead session, counted on disk (ADR 0085). The skill text was cut from context. Before the next launch, re-enter /thread:execute [[$R]] at § 1 from the engine root: read $PLUGIN/$SKF as a file and follow it from § 1, with $PLUGIN for \${CLAUDE_PLUGIN_ROOT} in every command. This re-entry continues the run you lead with the flags it was started with (a --gated run stays gated); it is no entry point (its record-entry is --by heartbeat; § 2.8 does not run, nor § 2.7 unless that text says a landing is owed). Build every command from that text, never from the summary." "H1: the line, word for word"
 out=$(hook "$(pay s-h1)")
 ok "$(sig "$out" h1)|$(cf h1 '[d["count"], d["told"]]')" "SessionStart|now|2|1111|saved|[2,2]" "H1: a second compaction: count 2, told 2"
 

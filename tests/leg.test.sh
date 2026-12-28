@@ -1430,6 +1430,23 @@ has "$(cat "$A")" "- Chain commits: $C (chain/$RO of $R): all on master, 1 not o
 icomplete l16i4 '' "$TMP/l16i4-origin.git"
 ok "$(test -f "$FU" && echo y || echo n)" n "L16i: a primary with no GitHub origin, all on master: nothing filed"
 has "$(cat "$A")" "- Chain commits: $C (chain/$RO of $R): all on master; not landed: no GitHub origin, nothing filed" "L16i: … and its Chain commits line"
+# p80-1: what Complete really leaves is what land-chain.py lands and closes: its merges read as a finished chain's, and
+# no line of its follow-on, in any act, reads as a person's (a person's own are land-chain.test.sh LC9's). l16i3 below is
+# the stuck act.
+lcpy() { python3 - "$root/skills/execute/scripts" "$@" <<'PY2'
+import importlib.util, sys
+from pathlib import Path
+d, fu = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("lc", d + "/land-chain.py"); m = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(m); m.load()
+print(m.leg.land_followup_rest(Path(fu).read_text()))
+PY2
+}
+for n in l16i l16i2; do
+  RP="$TMP/$n/r"
+  ok "$(python3 "$root/skills/execute/scripts/land-chain.py" classify --repo "$RP" --branch master --vault "$TMP/$n/vault" 2>&1)" "$RO" "L16i ($n): land-chain.py reads the landed copy as this finished chain's"
+  ok "$(lcpy "$TMP/$n/vault/Work/Tasks/demo-followup-land-chain-2026-10-20.md")" "[]" "L16i ($n): … and its follow-on holds nothing but Complete's own lines"
+done
 # origin/master given the landed commits after the land: nothing is left to file, landable or held on w (P36-17)
 for row in "l16i5||all on master and origin/master" "l16i6|w|all on master; not landed: on w, not master, nothing filed"; do
   IFS='|' read -r name br tail <<< "$row"
@@ -1455,6 +1472,7 @@ ok "$(test -f "$FU" && echo y || echo n)" y "L16i: control: the land follow-on i
 has "$(cat "$FU")" "- \`$C\` (\`chain/$RO\` of \`$R\`): \`chain/$RO\` is already on \`master\`: check the landing route (detached HEAD), then open a PR from them, or push them" \
    "L16i: … its act starting from the landing route, the merge already made"
 hasnt "$(cat "$FU")" "worktree remove" "L16i: … with no worktree remove tail"
+ok "$(lcpy "$FU")" "[]" "L16i: … and nothing but Complete's own lines (land-chain.py, p80-1)"
 has "$(cat "$FU")" "\`${t1sha:0:12}\` ✨ feat: t1 c.txt ([[t1]])" "L16i: … listing t1's commit"
 has "$(cat "$A")" "- Chain commits: $C (chain/$RO of $R): all on master; stuck: detached HEAD → [[demo-followup-land-chain-2026-10-20]]" \
    "L16i: … and its Chain commits line, never 'all on master' alone"

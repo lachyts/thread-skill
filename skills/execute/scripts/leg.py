@@ -494,7 +494,8 @@ handed, clear-halt, restarted, copies, land):
       branch d plus, when landable or held (`not landed: on <b>, not <d>`, P36-17), those the local
       `refs/remotes/origin/<d>` lacks (no fetch), and on `stuck: <reason>`, a failure or a timeout every chain commit
       there (a hand merge into d included: that route cannot say what origin has). When any needs action it files
-      `<project>-followup-land-chain-<YYYY-MM-DD>[-<k>]` (ADR 0028 automates only close-out commits): per copy, its act
+      `<project>-followup-land-chain-<YYYY-MM-DD>[-<k>]` (a Leg never pushes a chain's commits, ADR 0028: they wait there
+      for Lachy, or for the next rollout they would stop, which lands them by land-chain.py, p80-1): per copy, its act
       first `merge chain/<rollout> into <d> there` (`chain/<rollout> is already on <d>:` when none is off it: by
       Complete land has put them all there, so a copy files only the origin half; land --retire removes the copy and
       its branch after), then `open a PR from them, or push them` (landable; held adds `(<P> is on <b>, not <d>)`; stuck
@@ -7097,6 +7098,43 @@ def release_of(ctx, chain, error, landing):
             "summary": rr._release_summary(st, command, followup, carried=carried or bool(more))}, commit, more
 
 
+# The land follow-on's own lines (_complete's), and land-chain.py's (`land_done_line`) once a rollout landed them. Whole
+# lines, so anything a person added, a sentence at a row's end included, is no form of theirs. A register-listed repo's
+# row (`listed <slug>: <words>`) is left out on purpose: its reason is free text, which an added sentence reads like.
+LAND_TITLE = "# Land the serial chain's commits"
+LAND_INTRO = ("finished, but some of its tasks' `Task:` commits are not on origin. ADR 0028 lands only close-out commits "
+              "on its own, so these wait for you")
+LAND_WAITS = (", or for the next rollout they would stop, which lands them itself:", ":")   # now, and before p80-1
+LAND_ACT = "open a PR from them, or push them"
+LAND_COPY_ROW = re.compile(
+    r"- `[^`]+` \(`(?P<br>[^`]+)` of `(?P<P>[^`]+)`\): "
+    r"(?:merge `(?P=br)` into (?P<dn>`[^`]+`|its default branch) there \(with (?P=dn) checked out: "
+    r"`git -C (?P=P) merge (?P=br)`\), then|`(?P=br)` is already on (?:`[^`]+`|its default branch):) "
+    rf"(?:{LAND_ACT}(?: \(`(?P=P)` is on `[^`]+`, not `[^`]+`\))?|check the landing route \(.+\), then {LAND_ACT}"
+    r"|it goes no further: not landed: (?:swept by the daily sweep|no GitHub origin))")
+LAND_SHA_ROW = re.compile(r"  - `(?P<sha>[0-9a-f]{12})` .+ \(\[\[[^\[\]]+\]\]\)")
+LAND_DONE = "## Done"
+LAND_DONE_ROW = re.compile(r"- \d{4}-\d{2}-\d{2}: `[^`]+` is on origin/\S+(?: by \S+)?(?:, landed for \[\[[^\[\]]+\]\])?")
+
+
+def land_done_line(day, top, d, url=None, rollout=None):
+    """land-chain.py's `## Done` line on a land follow-on: which checkout's commits landed, by which PR and for which
+    rollout, each when it is known."""
+    return (f"- {day}: `{top}` is on origin/{d}" + (f" by {url}" if url else "")
+            + (f", landed for [[{rollout}]]" if rollout else ""))
+
+
+def land_followup_rest(text):
+    """The body lines of a land follow-on that neither _complete nor land_done_line wrote: what a person added, so
+    land-chain.py leaves such a note open."""
+    link = r"\[\[[^\[\]]+\]\]"
+    own = [re.escape(LAND_TITLE), "## Notes", LAND_DONE, LAND_COPY_ROW, LAND_SHA_ROW, LAND_DONE_ROW,
+           *(rf"{link} {re.escape(LAND_INTRO + w)}" for w in LAND_WAITS),
+           rf"The release of {link} is held until they are\. {re.escape(rr.RELEASE_RULE_HEAD)}.*"]
+    body = re.sub(r"\A---\n.*?\n---\n", "", text, count=1, flags=re.S)
+    return [ln for ln in body.split("\n") if ln.strip() and not any(re.fullmatch(p, ln.rstrip()) for p in own)]
+
+
 def _complete(ctx, a, chain, leg, plans, dispositions, items, out, line):
     n = leg["n"]
     completion, red_path = completion_of(ctx, chain)
@@ -7108,11 +7146,9 @@ def _complete(ctx, a, chain, leg, plans, dispositions, items, out, line):
     release, release_path, held_lines = release_of(ctx, chain, a.release_error, landing=bool(need))
     land_name = None
     if need:
-        body = ["# Land the serial chain's commits", "",
-                f"[[{ctx.slug}]] finished, but some of its tasks' `Task:` commits are not on origin. ADR 0028 lands "
-                "only close-out commits on its own, so these wait for you:", ""]
+        body = [LAND_TITLE, "", f"[[{ctx.slug}]] {LAND_INTRO}{LAND_WAITS[0]}", ""]
         for top, kind, detail, commits, copy in need:
-            act = "open a PR from them, or push them"
+            act = LAND_ACT
             b, od = land_target(kind, detail)
             P, br, d = copy["checkout"], copy["branch"], copy["default"]
             dn = f"`{d}`" if d else "its default branch"
