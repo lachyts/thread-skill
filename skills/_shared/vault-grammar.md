@@ -743,7 +743,8 @@ own Leg signs it only when every change is settled on his record (p72-2; ADR 009
 - § Filed by him's readers: `skills/_shared/scripts/unfinished-rollout.py` (`filed_by_him`: `pickups`, `awaited` and
   `stops`), `skills/_shared/scripts/backlog-orient.py` (its `filed by you` frozen kind),
   `skills/_shared/scripts/estate-scan.py` (the task row's `filed_by`), `skills/_shared/scripts/estate-rank.py`
-  (`filed_mark`) and `skills/_shared/scripts/estate-dispatch.py` (`preflight`, `drop` and `place`, through it); and
+  (`filed_mark`), `skills/_shared/scripts/estate-dispatch.py` (`preflight`, `drop` and `place`, through it) and
+  `skills/execute/scripts/reconcile-rollout.py` (`stops-record`, which refuses the Stops pass's park of one); and
   orient §§ 2, 3 and 6 with the reshuffle's R1.
 
 - § Settled publish's readers: `skills/execute/scripts/reconcile-rollout.py` (`_settled_publish`, `_his_signature`

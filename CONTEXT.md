@@ -1994,8 +1994,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   stop, the first of five rules that fits: its work cannot run where it was
   put (rerouted, once per task), it waits on other work (a named wait), a ruling of his
   already answers it (a gate signed or a question answered, the ruling
-  quoted with where it is written), it is obsolete (parked), else it is
-  marked his with a proposal. A routed stop (p72-1) first takes its route:
+  quoted with where it is written), it is obsolete (parked, but never a
+  task he filed himself, p83-1), else it is marked his with a proposal. A routed stop (p72-1) first takes its route:
   a sign-in set-aside is handed back once for a session signed in to take,
   and taken back after 20 hours unclaimed; a gate is signed on his own
   same-worded signature or a read-only ruling; a Felt check a `gh` or `git`

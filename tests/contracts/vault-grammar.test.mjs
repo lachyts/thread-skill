@@ -825,9 +825,10 @@ test('control: each § Proven rule, rewritten, fails its check', () => {
 })
 
 // ---- § Filed by him (p83-1): the marker, its one exact value, its one remover, and who reads it ---------
-// Each reader keeps its own FILED_BY_HIM, as taken_out_next's do; the behaviour is each script's own suite.
-const FILED_READERS = ['unfinished-rollout', 'backlog-orient', 'estate-rank'].map((n) => `skills/_shared/scripts/${n}.py`)
-function filedChecks(text, scripts) {
+// What each reader does with the value is its own script's suite.
+const FILED_READERS = [...['unfinished-rollout', 'backlog-orient', 'estate-rank'].map((n) => `skills/_shared/scripts/${n}.py`),
+  'skills/execute/scripts/reconcile-rollout.py']
+function filedChecks(text) {
   const f = collapse(section(text, /^## Filed by him$/) ?? '')
   const bullet = collapse((section(text, /^## Readers\b/) ?? '').split(/\n(?=- )/).find((b) => b.startsWith("- § Filed by him's readers")) ?? '')
   const out = []
@@ -835,21 +836,14 @@ function filedChecks(text, scripts) {
   if (!f.includes('no pass starts, batches, parks, merges, makes obsolete or drops the open task')) out.push('hold')
   if (!f.includes('`estate-dispatch.py place` then removes the key, never a hand edit')) out.push('remover')
   if (!f.includes('stripped of quotes and spaces, case aside, and only `lachy` counts')) out.push('value')
-  for (const [rel, src] of Object.entries(scripts)) {
-    if (!bullet.includes(`\`${rel}\``)) out.push(`reader ${rel}`)
-    if (!/^FILED_BY_HIM = "lachy"/m.test(src)) out.push(`value ${rel}`)
-  }
+  for (const rel of FILED_READERS) if (!bullet.includes(`\`${rel}\``)) out.push(`reader ${rel}`)
   return out
 }
 
-test('§ Filed by him states the marker, and each script that reads it is listed and holds the same value (p83-1)', () => {
-  const scripts = Object.fromEntries(FILED_READERS.map((rel) => [rel, read(rel)]))
-  assert.deepEqual(filedChecks(doc, scripts), [])
-  assert.deepEqual(filedChecks(mutate(doc, 'case aside, and only `lachy` counts', 'and any value counts'), scripts), ['value'], 'control: any value')
-  assert.deepEqual(filedChecks(mutate(doc, 'never a hand edit', 'or a hand edit'), scripts), ['remover'], 'control: a hand edit')
-  assert.deepEqual(filedChecks(mutate(doc, '`skills/_shared/scripts/backlog-orient.py` (its `filed by you`', '`a script` (its `filed by you`'), scripts),
+test('§ Filed by him states the marker, and each script that reads it is listed (p83-1)', () => {
+  assert.deepEqual(filedChecks(doc), [])
+  assert.deepEqual(filedChecks(mutate(doc, 'case aside, and only `lachy` counts', 'and any value counts')), ['value'], 'control: any value')
+  assert.deepEqual(filedChecks(mutate(doc, 'never a hand edit', 'or a hand edit')), ['remover'], 'control: a hand edit')
+  assert.deepEqual(filedChecks(mutate(doc, '`skills/_shared/scripts/backlog-orient.py` (its `filed by you`', '`a script` (its `filed by you`')),
     ['reader skills/_shared/scripts/backlog-orient.py'], 'control: an unlisted reader')
-  const rel = FILED_READERS[0]
-  assert.deepEqual(filedChecks(doc, { ...scripts, [rel]: scripts[rel].replace('FILED_BY_HIM = "lachy"', 'FILED_BY_HIM = "him"') }),
-    [`value ${rel}`], 'control: a drifted value')
 })

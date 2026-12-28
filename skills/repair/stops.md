@@ -135,7 +135,8 @@ pass's.
 
 For each `broken[]` row whose `held` is null (a queued chain row whose dependency never lands):
 
-- Rule 4, when the row is obsolete and has no dependant: `stops-record --begin --act parked --key <key> --home <row>
+- Rule 4, when the row is obsolete, has no dependant and is no task he filed (`filed_by: lachy`, p83-1; that one takes
+  the next bullet, and its set-aside rule 5): `stops-record --begin --act parked --key <key> --home <row>
   --why '<why>'`, then `defer --tasks <row> --rollout <its rollout note>` from its `root`, then `stops-record --finish
   --key <key> --home <row>`.
 - Every other row, rule 2: `leg.py wait-on --rollout <its rollout note> --task <row> --broken --why '<why it waits on
@@ -272,7 +273,9 @@ spent or refused.
      route), the pass's own Run-record lines read as the lead's life sign for 45 minutes, and an `in_progress` task also
      counts while the lead's lease lives. Their writers refuse them with a `held:` line (S5), and a later pass reaches
      them. Under a sign-off pause the pass can sign every gate.
-4. **It is obsolete** (its work landed another way, its target is gone, a later task replaced it). A chain's row, or a
+4. **It is obsolete** (its work landed another way, its target is gone, a later task replaced it). A task he filed
+   himself (its note reads `filed_by: lachy`, p83-1) is never parked as obsolete, whatever its source: the helper refuses
+   it, and it goes straight to rule 5, never `left`, its `--why` saying why it looks obsolete. A chain's row, or a
    parallel rollout's set-aside or gate (p72-5), with no `dependants`: `stops-record --begin --act parked --key <key>
    --home <home> --why '<why>'`, then `defer --tasks <t> --rollout <rollout>` from its `root` (in a parallel rollout
    `defer --closure --tasks <t> --rollout <rollout>`, which also drops its rows and retires it; a gate keeps its `##
@@ -305,7 +308,7 @@ spent or refused.
 | a chain's `gate` | — | — | `sign-ruling` (a settled Webflow publish too, p72-2) | as above |
 | a parallel `gate` | — | — | `sign-ruling` | `--begin`, `defer --closure`, `--finish` (parks), no dependants |
 | a parallel `set-aside` | `--begin`, `defer --closure` the closure, `--finish` | `wait-on`, refused when it would leave its rollout only waiting | the answer path | `--begin`, `defer --closure`, `--finish` (parks), no dependants |
-| `left-out`, `take-out` | — | — | — | `stops-record --act parked` |
+| `left-out`, `take-out` | — | — | — | `stops-record --act parked`, never a task he filed (p83-1) |
 | a `broken[]` row | — | `wait-on --broken` | — | `--begin`, `defer`, `--finish`, no dependants |
 | `hold`, `hand-over`, `hold-cycle` | — | — | — | — |
 | a chain's sign-in `set-aside`, route `sign-in` | — | — | § Routes: `--begin`, `hand-back`, `--finish`, then `wait-on --not-taken` | — |

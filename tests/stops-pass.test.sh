@@ -13,7 +13,7 @@
 #   T6  the answer path: --begin prints now, record-answer --now takes it, --finish matches it as an instant.
 #   T7  a broken wait: listed in broken[] alone, never marked his there; set aside by wait-on --broken, then marked his.
 #   T8  owed and unbuilt.
-#   T9  parked: a left-out row parks with status: parked then parked-by: stops-pass.
+#   T9  parked: a left-out row parks with status: parked then parked-by: stops-pass, but never one he filed (p83-1).
 #   T10 the window: cleared holds only closing lines in [since, until]; stops' last reads a line of any age.
 #   T11 the undo table: every undo's prefix; --unsign's four checks in order; --withdraw, --overturn; repeats.
 #   T12 keys and cuts: a wrong key or home is refused; --begin beside another form, or rerouted with no --place, is
@@ -452,7 +452,11 @@ note lo-row open - 'Publish the old page'
 sec lo-row '## Left out at schedule' "- 2026-12-10 lo-row: unsigned gate: $NG; /thread:schedule --tasks lo-row asks you to approve it, and chains it once approved"
 sec lo-row '## Approved gates' "- $NG (approved 2026-12-11, asked ahead at schedule)"
 needs; ok "$(owner lo-row)" "('system', '')" "T9: a left-out row reads the system's"
-stops; KL=$(k lo-row key)
+fm lo-row filed_by lachy; stops; KL=$(k lo-row key); B=$(snap)   # p83-1: no pass parks a task he filed
+RN stops-record --act parked --key "$KL" --home lo-row --why 'its page was retired'
+ok "$rc|$(snap)" "1|$B" "T9: --act parked on a task he filed is refused, nothing written"
+has "$err" 'he filed it himself (filed_by: lachy), so no pass parks it: mark it his' "T9: … naming why, and rule 5"
+fm lo-row filed_by
 RN stops-record --act parked --key "$KL" --home lo-row --why 'its page was retired'; ok "$rc" 0 "T9: --act parked parks it"
 needs; ok "$(owner lo-row)" absent "T9: … it leaves needs-you"
 ok "$(grep -A1 '^status:' "$T/lo-row.md")|$(grep -c '^parked-by:' "$T/lo-row.md")" "status: parked

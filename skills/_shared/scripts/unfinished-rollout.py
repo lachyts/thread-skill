@@ -4705,7 +4705,8 @@ def filed_by_him(rr, note) -> bool:
     """Whether he filed the task himself (p83-1, Chorus ADR 0129 rulings 27 to 30): `filed_by:` reads exactly `lachy`,
     quotes and case dropped. Every reader keeps one rule: no pass starts, batches, parks, merges or drops it until he
     agrees to its place (the Pickup sweep and `awaited` leave it, backlog-orient.py sweep freezes it `filed by you`,
-    estate-rank.py asks him), and estate-dispatch.py place then takes the line off. Any other value is no marker."""
+    estate-rank.py asks him, reconcile-rollout.py's _stops_refuse refuses the Stops pass's park), and estate-dispatch.py
+    place then takes the line off. Any other value is no marker."""
     return rr._scalar(note.get("filed_by")).lower() == FILED_BY_HIM
 
 
