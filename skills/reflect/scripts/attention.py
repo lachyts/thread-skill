@@ -157,7 +157,11 @@ text, so a renumbered ADR changes no id):
   in a Slot, in review or in the Integration lane is the engine's, whose round settings cap its rounds and whose
   Time-lost ledger prices its rework, plan blocks and stalls; the Sessions that schedule and lead a rollout name its
   items, so counting them would measure how long the rollout ran; and once set aside it circles again, so W1 counts it.
-  An item's entry carries heldBy {rollout, reasonClass, stage, at} of that set-aside, else null.
+  An item's entry carries heldBy {rollout, reasonClass, stage, at} of that set-aside, else null. A W1 item with no
+  heldBy that carries `rollout:` says why that link did not hold it: why, in words (link_why(): a serial chain, whose
+  Legs take no Slot, so a row no Leg has claimed and one a Leg works read alike; a rollout that never gave it a Slot; one
+  that has ended; or no note), else null. So giflab-p16-7 counted in the 21 Dec reading: row 3 of an open serial chain
+  no Leg had claimed (p80-3).
   What such an item is, the first that holds, decides its list (p56-4, ADR 0056 d5's 2026-11-29 line), so W1 holds only
   what circles with no reason the note states:
   1. `scope: hands-on` (any case): his own sitting, a visit or a device run no agent merges, so it is left out and named
@@ -172,21 +176,28 @@ text, so a renumbered ADR changes no id):
      it, row the row it waits on (null for its own step), never W1's. Each hold, gate or step, is read from the notes
      as they stand now, an attribute, never as they stood at until (needs-you's own states 2, 3a and 3b, so his Done
      frees a row and its dependants on the next reading).
-  3. Never queued: no line of any rollout's record (a record outside RR.RESERVED) names it at or before until, and its
+  3. A supervised rehearsal's queue names it and no line of any rollout's record does at or before until: it cannot merge
+     there, so it is left out and named in cannotShow (p80-3). A record's line makes it that rollout's item, so it counts.
+     rehearsals(): a W2 candidate (below) that carries no `protocol_version:` and whose `## Notes` section's first line
+     of text holds the words `supervised rehearsal only` (any case), begun by until (its `captured:` day, else unknown and
+     read as begun) and open at until by rollout_end(). Its queue's names are its `## Queue` table's tasks (queue_links())
+     and every link of the section's list rows. The words, the key and the queue are read as they stand now, an attribute.
+  4. Never queued: no line of any rollout's record (a record outside RR.RESERVED) names it at or before until, and its
      note carries no `rollout:` and no `pr:` (a `pr:` alone is a hand session's build whose PR is open: started, so
      W1's): a dispatch row, never W1's. The `attention` line carries it as circling.dispatch, and backlog-orient.py's
      sweep marks the Backlog row the latest line names, for the Backlog orient to batch (skills/orient/backlog.md B3).
-  4. Else W1's.
+  5. Else W1's.
 - W2: every non-reserved record with a line at or before until (its note through find; one with none is skipped and
   named), and each note-only candidate from the index's paths: tagged `rollout` and not `reference`, a status outside
   LEDGER.CLOSED, no record, a stem passing SLUG_RE and not RESERVED, and a `protocol_version:` or a `## Queue` heading;
   it starts at its `captured:` day. A `reference` note (the Rollouts hub) and a note-only one whose status is closed are
   skipped silently; any other is named, `<relative path>: tagged rollout but not a rollout note (<why>)`. Listed when it
   began at or before until, is open at until by rollout_end(), has run OPEN_HOURS or more, and has no `merged` line at
-  or before until (a serial chain: no Leg-log `done` either).
+  or before until (a serial chain: no Leg-log `done` either). A supervised rehearsal (is_rehearsal(), W1's state 3) that
+  would be listed is left out and named in cannotShow: it cannot merge, so it would return every week (p80-3).
 - Each item carries slug, note, sessions (its touching Sessions, readings and estate passes left out), sessionIds, questions (asked in
-  those Sessions in [since, until]), on W1 heldBy, on needsYou kind and gates (a hands-on row: steps and row), and on W2
-  hours and started. needsYou is span's alone, as readings and estatePasses are: the line carries W1, W2 and dispatch, and the Watches W1 and W2 only.
+  those Sessions in [since, until]), on W1 heldBy and why, on needsYou kind and gates (a hands-on row: steps and row), and
+  on W2 hours and started. needsYou is span's alone, as readings and estatePasses are: the line carries W1, W2 and dispatch, and the Watches W1 and W2 only.
 circling_items(block) is the one source of the line's lists and the Watch lines: an item whose slug fails SLUG_RE or is
 RESERVED is dropped there, with its rule, so run_record never refuses the write. fresh_items(lines, rule, items) walks
 the rule's `watch` and `watch-raised` lines by the Watch rule's cycles and returns the items no closed cycle named: a
@@ -296,6 +307,10 @@ RECOMMENDED_RE = re.compile(r"\((?:[^)]*\b)?recommended\b[^)]*\)", re.I)
 DATE_RE = re.compile(r"\d{4}-\d\d-\d\d\Z")
 LEG_DONE_RE = re.compile(r"^- (\S+) Leg \d+ done\b")
 QUEUE_HEAD_RE = re.compile(r"^##\s+Queue\b", re.M)
+NOTES_HEAD_RE = re.compile(r"^##\s+Notes\b")
+LIST_ROW_RE = re.compile(r"\s*(?:\d+[.)]|[-*+])\s")
+LINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
+REHEARSAL_RE = re.compile(r"\bsupervised\s+rehearsal\s+only\b", re.I)  # a rehearsal note's own words (is_rehearsal())
 CELL_SPLIT_RE = re.compile(r"(?<!\\)\|")
 DISMISSED = ("[User dismissed", "The user doesn't want to proceed", "The user did not answer")
 DROPPED = ("the Turn ended", "[Tool call interrupted")
@@ -1251,11 +1266,68 @@ def waits(cands, whole, notes, since, until, close_line, out):
 
 # ---- circling ------------------------------------------------------------------------------------------------------
 
-def _named(out, why, slugs):
+def _named(out, why, slugs, what="touched by %d or more Sessions but" % CIRCLE_SESSIONS):
     if slugs:
-        out.cannot_show("circling: touched by %d or more Sessions but %s: %s" % (
-            CIRCLE_SESSIONS, why, ", ".join("[[%s]]" % s for s in slugs[:16]) +
+        out.cannot_show("circling: %s %s: %s" % (
+            what, why, ", ".join("[[%s]]" % s for s in slugs[:16]) +
             (" and %d more" % (len(slugs) - 16) if len(slugs) > 16 else "")))
+
+
+def _section(body, head_re):
+    """The lines of the first `## ` section whose heading matches head_re, its heading left out; [] when none does."""
+    out, inside = [], False
+    for line in (body or "").split("\n"):
+        if line.startswith("## "):
+            if inside:
+                break
+            inside = bool(head_re.match(line))
+        elif inside:
+            out.append(line)
+    return out
+
+
+def is_rehearsal(rec):
+    """Whether a rollout note is a supervised rehearsal, which merges nothing (the module docstring's Circling rule, W1's
+    state 3, p80-3): no `protocol_version:`, and its `## Notes` section's first line of text says so."""
+    if rec.fm is None or rec.scalar("protocol_version"):
+        return False
+    first = next((x for x in _section(rec.body, NOTES_HEAD_RE) if x.strip()), "")
+    return bool(REHEARSAL_RE.search(first))
+
+
+def rehearsals(cands, notes, until, close_line, out):
+    """The tasks the queue of a supervised rehearsal open at until names (the module docstring's Circling rule, W1's
+    state 3)."""
+    tasks = set()
+    for slug, (p, rec, lines) in sorted(cands.items()):
+        if not is_rehearsal(rec):
+            continue
+        day = captured_day(rec, out, notes.rel(p))
+        end = rollout_end(slug, rec, lines, close_line, notes, out)
+        if (day and day_start(day) > until) or (end is not None and end <= until):
+            continue
+        tasks.update(queue_links(rec.body))
+        for line in _section(rec.body, QUEUE_HEAD_RE):
+            if LIST_ROW_RE.match(line):
+                tasks.update(link_slug(x) for x in LINK_RE.findall(line))
+    return tasks
+
+
+def link_why(rec, whole, notes, until, close_line, out):
+    """Why a W1 item no set-aside explains counted although it carries `rollout:`, in words; None with no such link."""
+    slug = link_slug(rec.scalar("rollout"))
+    if not slug:
+        return None
+    p = notes.note(slug)
+    if p is None:
+        return "linked to [[%s]], which has no note: no rollout holds it" % slug
+    ro = notes.rec(p)
+    end = rollout_end(slug, ro, [x for x in whole.get(slug, []) if x[0] <= until], close_line, notes, out)
+    if (end is not None and end <= until) or (end is None and ro.status in LEDGER.CLOSED):  # closed with no stamp or record
+        return "linked to [[%s]], which has ended: no rollout holds it" % slug
+    if is_serial(ro):
+        return "linked to [[%s]], an open serial chain: its Legs take no Slot, so the record never shows it held" % slug
+    return "linked to [[%s]], open, which never gave it a Slot: no rollout holds it" % slug
 
 
 def unsigned_gates(path):
@@ -1323,7 +1395,8 @@ def circling(tx, items, whole, cands, notes, since, until, mdate, close_line, ou
             elif k == "merged":
                 merged.add(task)
     w1, needs, dispatch = [], [], []
-    fails = {"stem": [], "slug": [], "task": [], "keys": [], "hands": []}
+    rehearsed = rehearsals(cands, notes, until, close_line, out)
+    fails = {"stem": [], "slug": [], "task": [], "keys": [], "hands": [], "rehearsal": []}
     for slug in sorted(sessions):
         ss = sessions[slug]
         if len(ss) < CIRCLE_SESSIONS:
@@ -1370,16 +1443,20 @@ def circling(tx, items, whole, cands, notes, since, until, mdate, close_line, ou
             needs.append(dict(entry, kind=hold[0]["kind"], gates=[r["gate"] for r in hold]))
         elif step:
             needs.append(dict(entry, kind=HANDS_ON, steps=step["steps"], row=step["row"]))
+        elif slug in rehearsed and task not in queued:
+            fails["rehearsal"].append(slug)
         elif task not in queued and not rec.scalar("rollout") and not rec.scalar("pr"):
             dispatch.append(entry)
         else:
-            w1.append(dict(entry, heldBy=held_by))
+            w1.append(dict(entry, heldBy=held_by,
+                           why=None if held_by else link_why(rec, whole, notes, until, close_line, out)))
     _named(out, "its note's name is no slug", fails["slug"])
     _named(out, "no note is named exactly so", fails["stem"])
     _named(out, "its note is no task (a rollout, phase or project note)", fails["task"])
     _named(out, "its note carries no phase:, pr: or rollout: (no work item)", fails["keys"])
     _named(out, "its note is scope: hands-on (his own sitting: no agent merges it)", fails["hands"])
-    w2 = []
+    _named(out, "it is on a supervised rehearsal's queue (it cannot merge there)", fails["rehearsal"])
+    w2, rehearsing = [], []
     for slug, (p, rec, lines) in sorted(cands.items()):
         day = None if lines else captured_day(rec, out, notes.rel(p))
         start = lines[0][0] if lines else (day_start(day) if day else None)
@@ -1395,10 +1472,15 @@ def circling(tx, items, whole, cands, notes, since, until, mdate, close_line, ou
             continue
         if is_serial(rec) and leg_done_by(rec, until):
             continue
+        if is_rehearsal(rec):
+            rehearsing.append(slug)
+            continue
         ss = sessions.get(slug, [])
         w2.append({"slug": slug, "note": notes.rel(p), "sessions": len(ss), "sessionIds": [s[:8] for s in ss][:16],
                    "questions": sum(asked_by.get(s, 0) for s in ss), "hours": hours(until - start),
                    "started": fmt(start)})
+    _named(out, "a supervised rehearsal (it cannot merge)", rehearsing,
+           what="open %d hours or more with nothing merged, but" % OPEN_HOURS)
     for rows in (w1, needs, dispatch):
         rows.sort(key=lambda x: (-x["sessions"], x["slug"]))
     w2.sort(key=lambda x: (-x["hours"], x["slug"]))

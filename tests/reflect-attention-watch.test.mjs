@@ -1,8 +1,8 @@
 // skills/reflect/scripts/attention.py and reflect.py's attention ledger (p30-7, ADR 0056), part 2 of 2 (p49-3): each
 // rollout's Wait to start (L4); the circling detector, W1 a work item three Sessions touch with no rollout holding
-// it (L5) and W2 a rollout open 48 hours with nothing merged (L6); its Watches, which count readings, into decide,
-// close and the cadence (L7); and a reading with no transcripts (L8). tests/lib/reflect-attention-fixtures.mjs holds
-// the fixtures both parts use, and says how each case stays hermetic.
+// it (L5) and W2 a rollout open 48 hours with nothing merged, a supervised rehearsal on neither (L6); its Watches, which
+// count readings, into decide, close and the cadence (L7); and a reading with no transcripts (L8).
+// tests/lib/reflect-attention-fixtures.mjs holds the fixtures both parts use, and says how each case stays hermetic.
 // Reach (tests/fast-tier.map): each part names every script the unsplit file named, so each runs on the changes it
 // did: attention.py contract-text.mjs reflect.py run_record.py score.py.
 import { test } from 'node:test'
@@ -320,6 +320,52 @@ test('L6: W2 lists an open rollout 48 hours in with no merge, a real rollout not
   const r = ok(h, ['attention', '--span', sp.out])
   assert.match(r.stdout, /attention line, watch \S+ \(W2, 5 items\) written/)
   ok(h, ['close', '--span', sp.out])
+})
+
+// ---- L6: a supervised rehearsal is on neither rule, and a linked W1 item says why it counted ---------------------------------
+
+test('L6: a supervised rehearsal is no W2 and its queue no W1; the same note without the mark is both, and a linked W1 item says why it counted', (t) => {
+  // p80-3: the two 6 Dec notes, their Notes' opening words as written, their queues numbered lists, neither with a
+  // protocol_version:, each about 300 hours open
+  const h = setup(t)
+  const words = 'Approved on 6 December. Local supervised rehearsal only. No unattended auto-merge.'
+  const rehearsal = (slug, notes, { tasks = [`${slug}-a`, `${slug}-b`], fm = [], ...opts } = {}) => {
+    rolloutNote(h, slug, { status: 'open', captured: '2026-10-13', fm, ...opts,
+      body: `${notes}\n\n## Queue\n\n1. ${tasks.map((s) => `[[${s}]]`).join(' and ')}, as capacity allows.\n\nNever run beside [[prose-only]].\n` })
+    for (const s of tasks) taskNote(h, s, { fm: [`rollout: "[[${slug}]]"`] })
+    return tasks
+  }
+  const marked = [...rehearsal('m-plain', words), ...rehearsal('m-bold', '**Local, supervised rehearsal only.** Approved on 6 December.')]
+  const counted = [...rehearsal('n-unmarked', 'Approved on 6 December.'),
+    ...rehearsal('n-engine', words, { fm: ['protocol_version: 5'] }), // the engine runs it, whatever it says
+    ...rehearsal('n-quoted', `Approved on 6 December.\n\n${words}`), // the words later in the note are no mark
+    ...rehearsal('n-ended', words, { fm: ['completed: 2026-10-23'] })] // over by until: its open tasks circle again
+  taskNote(h, 'prose-only', { fm: ['rollout: "[[gone-roll]]"'] })
+  taskNote(h, 'm-plain-c', { fm: ['rollout: "[[m-plain]]"'] }) // linked, but on no queue
+  // a rehearsed task a real rollout then set aside circles on that rollout's account
+  rehearsal('m-moved', words, { tasks: ['moved'] })
+  emitAll(h, 'roll-real', [[T(21, '00:00'), 'slot-taken', 'moved', { settings: { parallel_ceiling: 2 }, start: 'start' }],
+    [T(21, '05:00'), 'set-aside', 'moved', { stage: 'implement', reasonClass: 'max-iterations' }]])
+  rolloutNote(h, 'shut', { status: 'done', fm: ['protocol_version: 5'] }) // closed with no stamp and no record
+  taskNote(h, 'shut-row', { fm: ['rollout: "[[shut]]"'] })
+  // giflab-p16-7: a row of an open serial chain no Leg has claimed
+  rolloutNote(h, 'chain', { fm: ['protocol_version: 5', 'shape: serial'], captured: '2026-10-25' })
+  taskNote(h, 'chain-row', { fm: ['rollout: "[[chain]]"'] })
+  for (const n of [1, 2, 3, 4]) touch(h, S(n), [...marked, ...counted, 'prose-only', 'm-plain-c', 'moved', 'chain-row', 'shut-row'])
+  const { circling: c, cannotShow } = block(h).attention
+  assert.deepEqual(c.W2.map((x) => [x.slug, x.hours >= 300]), [['n-engine', true], ['n-quoted', true], ['n-unmarked', true]])
+  assert.deepEqual(c.W1.map((x) => x.slug), [...counted, 'prose-only', 'm-plain-c', 'moved', 'chain-row', 'shut-row'].sort())
+  assert.deepEqual([c.needsYou, c.dispatch], [[], []])
+  const why = Object.fromEntries(c.W1.map((x) => [x.slug, x.why]))
+  assert.equal(why.moved, null, 'its heldBy says it')
+  assert.match(why['chain-row'], /^linked to \[\[chain\]\], an open serial chain: its Legs take no Slot/)
+  assert.match(why['n-unmarked-a'], /^linked to \[\[n-unmarked\]\], open, which never gave it a Slot/)
+  assert.match(why['n-ended-a'], /^linked to \[\[n-ended\]\], which has ended/)
+  assert.match(why['shut-row'], /^linked to \[\[shut\]\], which has ended/)
+  assert.match(why['prose-only'], /^linked to \[\[gone-roll\]\], which has no note/)
+  const cannot = cannotShow.join('\n')
+  assert.ok(cannot.includes(`on a supervised rehearsal's queue (it cannot merge there): ${[...marked].sort().map((s) => `[[${s}]]`).join(', ')}`), cannot)
+  assert.ok(cannot.includes('circling: open 48 hours or more with nothing merged, but a supervised rehearsal (it cannot merge): [[m-bold]], [[m-moved]], [[m-plain]]'), cannot)
 })
 
 // ---- L7: the circling Watches into decide, close and the cadence ---------------------------------------------------------

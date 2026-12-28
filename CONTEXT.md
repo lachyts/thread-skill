@@ -2472,7 +2472,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   `phase:`, `pr:` or `rollout:`) three or more Sessions named while no
   rollout held it, before its dispatch or once set aside (W1), or a rollout
   open 48 hours with nothing merged (W2). Each opens a **Watch** counted in
-  readings; a reading's own Sessions never count as touches (ADR 0056).
+  readings; a reading's own Sessions never count as touches, and a
+  supervised rehearsal, which merges nothing, is on neither rule (ADR 0056).
   _Avoid_: loop; stuck item; stall or **Stalled rollout** (one with nothing
   moving; circling work moves without landing).
 - **Quiet Reflection** — one that finds no new Watch (one first seen in this
