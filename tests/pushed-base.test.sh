@@ -623,6 +623,25 @@ run "$C" "" "docs/my file.md" -dash.md
 has "$err" "WARN: docs/my file.md: untracked" "33. a path with a space → WARN naming it"
 has "$err" "WARN: -dash.md: untracked" "33. a leading - → WARN (passed after --)"
 
+# ======== a finished serial chain's commits (land-chain.py, p80-1): when the halt offers their landing ========
+# The offer itself, and the landing it runs, are tests/land-chain.test.sh's.
+# 39. two clones of o/r: C ahead by a finished chain's land merge alone, P by an ordinary commit
+fresh; P="$tmp/pchain"; mkclone "$O" "$P"; mkdir -p "$home/repos/obsidian/Work/Tasks"
+g -C "$C" checkout -q -b chain/done-1; commit "$C" "chain work" src.md; g -C "$C" checkout -q master
+g -C "$C" merge -q --no-ff -m "🔀 land: merge chain/done-1 into master" chain/done-1
+printf -- '---\nstatus: done\nshape: serial\nchain_copies: ["%s -> /copies/c"]\n---\n\n' "$C" > "$home/repos/obsidian/Work/Tasks/done-1.md"
+XENV="PUSHED_BASE_ROLLOUT=/v/A.md XDG_STATE_HOME=$tmp/state"; mark="$tmp/state/thread/chain-lands/owed/A.json"
+commit "$P" "ordinary" o.md
+run "$C" "$P"
+ok "$rc|$(count "$err" "commit(s) ahead of origin/master")|$(count "$err" "chain-only")|$([ -e "$mark" ] && echo owed)" "3|2|0|" "39. one of two blocking clones is no chain's → 3, no landing offered, no mark"
+run "$C" ""
+ok "$rc|$(count "$err" "pushed-base: chain-only: ")|$([ -e "$mark" ] && echo owed)" "3|1|owed" "39. control: the chain's clone alone → offered, and the mark left"
+rm -f "$mark"; commit "$C" "a hand commit" h.md
+run "$C" ""
+ok "$rc|$(count "$err" "chain-only")|$([ -e "$mark" ] && echo owed)" "3|0|" "39. a hand commit beside the chain's merge → 3, no landing offered, no mark"
+has "$err" "land-chain: not a finished chain's: $(git -C "$C" rev-parse --short=12 HEAD) a hand commit (no chain's land merge)" "39. … naming it"
+XENV=''
+
 # ======== failures and plumbing ==========================================================================
 fresh
 pb "$C" nobranch; ok "$rc|${out:-<empty>}" "2|<empty>" "34. a branch origin lacks → 2"
