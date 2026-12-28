@@ -429,14 +429,16 @@ parallel with no note). For each:
   rollout's score.json handsOff.tasks, keyed by escapes.py's _canon), escapes (every entry's escape friction items, read
   and escapes-only), breaches (the (rollout, Guardrail) pairs close counts), ceiling (each role's resolved Fable
   ceiling, p46-10: rollout-settings.py's fable_ceilings() over one resolve(repo=None, path=--config) and ladder.py's
-  load(), rollouts.toml's fable_ceiling_<role> over the ladder's [share] seed; or None with a refused ladder's or
-  rollouts.toml's reason, its ceiling_error), bounds (score.py's guardrail_bounds of that same resolve, else the
+  load(), rollouts.toml's fable_ceiling_<role> over the ladder's [share] seed, through ladder.py's live_shares(), the
+  roles that takes out being its switched_off, p81-1; or None with a refused ladder's or rollouts.toml's reason, its
+  ceiling_error), bounds (score.py's guardrail_bounds of that same resolve, else the
   built-ins, flagged), earlier (the `arms` lines of closed Reflections, never this one's), canon (escapes.py's _canon)
   and built_in (ladder.py's BUILT_IN names). Its flags and cannotShow join span's only when the block holds a row
   (ARMS.holds_row); a fault is the flag `arms: read failed (...)` and a null block, never a stop.
 - ceilings (p46-10, ADR 0079 d6 and d9): what step 14's tune.py ceiling verbs will do, read through tune.py's own pure
   checks over tune.py's load_ceilings() (tunings.jsonl's `ceiling` lines, read whole, as attributes), the arms block,
-  the closed Reflections' ids and the ceiling now (the arms reading's): now {role: percent or null}, revert[] ({tuning,
+  the closed Reflections' ids and the ceiling now (the arms reading's, so a role the Fable switch reads off has none and
+  neither lands nor reverts, p81-1): now {role: percent or null}, revert[] ({tuning,
   role, from, to, breached}: each role of a standing auto `ceiling` line that ceiling_revert_check passes, from the value
   now back to the landing's from, breached the role's revertGuard lines; a multi-role line once per role), land[]
   ({role, from, to, kid, signal, agreement}: each ready arms role ceiling_auto_check passes) and held[] ({role, reason}:
@@ -802,8 +804,8 @@ Note.append_line into the last section that lists the item with no moot line for
 when every such section has one it prints `exists moot <kid> at <from> in [[<slug>]]`. A moot item is no decision: the
 next reading that holds the trade offers it again.
 
-rung. The ladder (ladder.py's load()): it prints {rung, model "opus", effort, judge, review, top, topModel}, the own
-values of the highest opus rung and the top rung's name and model, as a reference only. The Reflection runs on the
+rung. The ladder (ladder.py's load() through its live_ladder(), what the Fable switch lets run): it prints
+{rung, model "opus", effort, judge, review, top, topModel}, the own values of the highest opus rung and the top rung's name and model, as a reference only. The Reflection runs on the
 model `~/.agents/AGENTS.md` § Model tier gives it (ADR 0037 d4, as ADR 0079 decision 5 amends it), never on a ladder
 rung, so `rung` writes nothing on stderr. No opus rung is exit 2; a refused ladder exits with ladder.py's code and line.
 
@@ -2852,7 +2854,8 @@ class Span:
         task notes' `arms:` stamps (memoised; a stamp that does not parse is flagged and reads as none), the
         read rollouts' score.json Hands-off, the Escape items of every entry, the Guardrail breaches close counts,
         each role's resolved Fable ceiling (rollout-settings.py's fable_ceilings(): rollouts.toml's fable_ceiling_<role>,
-        else ladder.toml's [share] seed, p46-10; kept as self.ceiling_now for `ceilings`), the [guardrails] bounds (one
+        else ladder.toml's [share] seed, p46-10; the roles the Fable switch reads off taken out, p81-1; kept as
+        self.ceiling_now for `ceilings`), the [guardrails] bounds (one
         resolve(repo=None, path=--config) feeds both) and the closed Reflections' earlier `arms` lines. A rollout note's
         `arms: lead=` stamp is read by nothing (p134-1: a rollout's lead is in no arm). Its flags and cannotShow join
         span's only when the block holds a row (ARMS.holds_row); a fault in the reading is a flag and a null block,
@@ -2894,6 +2897,8 @@ class Span:
         else:
             ceiling, ceiling_error = ((RS.fable_ceilings(resolved["fable_ceiling"], ladder), None) if resolved
                                       else (None, "rollouts.toml is refused: %s" % bounds_error))
+        written = ceiling or {}
+        ceiling = None if ceiling is None else LADDER.live_shares(ceiling)
         self.ceiling_now = ceiling
         done_ids = {d.get("id") for d in reflections if d.get("kind") == "reflection"}
         earlier = [d for d in reflections if d.get("kind") == "arms" and d.get("reflection") != rid
@@ -2902,7 +2907,8 @@ class Span:
             block = ARMS.reading(self.whole(ev, records), since, until, read=sorted(read), arm_stamp=arm_stamp,
                                  hands_off=hands_off, escapes=escapes, breaches=breaches, ceiling=ceiling,
                                  ceiling_error=ceiling_error, bounds=bounds, bounds_error=bounds_error, earlier=earlier,
-                                 canon=ESC._canon, built_in=[r["name"] for r in LADDER.BUILT_IN])
+                                 canon=ESC._canon, built_in=[r["name"] for r in LADDER.BUILT_IN],
+                                 switched_off=[role for role in written if role not in ceiling])
         except Stop:
             raise
         except Exception as e:
@@ -4762,7 +4768,7 @@ def cmd_moot(a):
 
 def cmd_rung(_a):
     try:
-        ladder = LADDER.load()
+        ladder = LADDER.live_ladder(LADDER.load())
     except LADDER.LadderError as e:
         path = LADDER.default_path()
         where = path if e.line is None else "%s:%d" % (path, e.line)

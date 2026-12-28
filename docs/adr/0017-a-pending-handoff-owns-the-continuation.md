@@ -42,6 +42,9 @@ menu; the continuation still goes to the pending doc.)*
 `create_thread`'s `model` where that field takes those two words (Chorus ADR 0089 § Amended 2026-11-26 is the Stage's
 half). Unfinished first-of-its-kind work stays `fable`, every `opus` names its recipe, its earlier instance or what
 remains, a Rollout launch's doc names none (ADR 0079), and a consumer on the other model says so in its first line.)*
+*(Amended 2026-12-28 by thread-skill-p81-1, Chorus ADR 0137 decision 7: handoff asks Chorus's Fable switch for the
+`handoff` place before the first-of-its-kind test, and names `opus` unless it prints `on`; a consumer gives the approach
+to a Fable planner only while it still does. A model Lachy names asks nothing.)*
 
 ## Context
 

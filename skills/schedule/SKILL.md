@@ -1108,7 +1108,7 @@ The rollout then references only the combined note, as an ordinary `cross-cuttin
 
 ### 4.7. A starting rung per task
 
-Every task starts on the **bottom rung** of the operator's ladder (ADR 0029), and the engine climbs one rung at a stage's first evidence of hardness (see `${CLAUDE_PLUGIN_ROOT}/skills/execute/SKILL.md` § Climbing the ladder). No task needs a stamp to reach the top rung: a starting rung only saves a task judged hard the cheap first pass below it. Read the rung names, bottom first, from `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/ladder.py` (one JSON line; a local file, no network).
+Every task starts on the **bottom rung** of the operator's ladder (ADR 0029), and the engine climbs one rung at a stage's first evidence of hardness (see `${CLAUDE_PLUGIN_ROOT}/skills/execute/SKILL.md` § Climbing the ladder). No task needs a stamp to reach the top rung: a starting rung only saves a task judged hard the cheap first pass below it. Read the rung names, bottom first, from `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/ladder.py --live` (one JSON line; a local file, no network; `--live` leaves out a rung the Fable switch takes out, so no stamp ever maps to one).
 
 No rung is offered and none is stamped by default. A task in the `queued` state that is hard starts on the bottom rung all the same, and step 8 names it:
 

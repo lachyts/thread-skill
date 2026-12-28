@@ -228,8 +228,9 @@ its one copy): a role this file sets reads its value; a role it does not set rea
 the seed (ladder.py's header), as written; a role neither names, and a role ladder.toml's `[role]` gives its own model
 (never drawn), has no ceiling. So the first landing writes the key, and from then on this file wins: a later `[share]`
 edit for that role is not read. ladder.py's engine_view() (the lead's args.ladder.share, and through it the engine's
-doubled-review check), reconcile-rollout.py's draws and reflect's span read the ceiling through it. Their one script
-writer is skills/reflect/scripts/tune.py (`--ceilings`, `--ceiling-revert` and `--ceiling-yes`, its header: an agreed
+doubled-review check), reconcile-rollout.py's draws and reflect's span read the ceiling through it, each leaving out a role whose place the
+Fable switch reads off (ladder.py's live_shares(), p81-1): this rule says what the files hold, never what may run.
+Their one script writer is skills/reflect/scripts/tune.py (`--ceilings`, `--ceiling-revert` and `--ceiling-yes`, its header: an agreed
 move the weekly reading lands at step 14, its declared-risk revert, and Lachy's yes to a decision-task item); a ruled
 `declare` writes one too, which tune.py then reads as a hand edit (a stale `from`). They are never stamped on a rollout
 or a task. A schema-9 reader ignores them under a schema-10 file (the schema rule below), so a rollout on an older

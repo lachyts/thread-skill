@@ -254,7 +254,7 @@ function checkSchedule({ schedule, template, orient, taskWriter = '', manifests 
   // starting-rung: § 4.7 reads the rung names from ladder.py and offers none (p30-4): a hard task starts on the bottom
   // rung, named; step 7 stamps a `rung:` Lachy named and has no bullet adding a `model: fable` or an `effort:`.
   const s47 = s(schedule, S47)
-  if (!s47.includes('`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/ladder.py`') || !s47.includes('No rung is offered and none is stamped by default') ||
+  if (!s47.includes('`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/ladder.py --live`') || !s47.includes('No rung is offered and none is stamped by default') ||
     !s47.includes('starts on the bottom rung all the same') || !s7.includes('add `rung: <name>`') ||
     /add `model: fable`|add `effort:/.test(s7)) fails.push('starting-rung')
 

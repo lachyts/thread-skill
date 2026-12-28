@@ -29,6 +29,7 @@ LADDER="$(cd "$HERE/../../_shared/scripts" && pwd -P)/ladder.py"
 TMP=$(cd "$(mktemp -d)" && pwd -P); trap 'rm -rf "$TMP"' EXIT
 export THREAD_EVENTS_DIR="${THREAD_TEST_EVENTS_DIR:-$TMP/events}"  # the Run record stays in temp
 export THREAD_NOTE_LOCK_DIR="$TMP/note-locks"                      # and so does the note save lock
+export THREAD_FABLE_SWITCH="$HERE/../../../tests/lib/fable-switch.py" FABLE_STUB=on   # the Fable switch's stub (p81-1)
 # The Security check's preflight asks gitleaks for its version: a stub, so the machine's own is never run or needed.
 GLS="$TMP/gitleaks-stub"; printf '#!/bin/sh\necho 8.30.1\n' > "$GLS"; chmod +x "$GLS"; export THREAD_GITLEAKS="$GLS"
 
@@ -123,13 +124,13 @@ CHOME=$(home budgets rollouts.toml '[defaults]\nmax_review_rounds = 6\nmax_plan_
   "budgets: the task's stamp, then the rollout's, then the resolved rollouts.toml value" "$BUDGETS" '[2,7,9]'
 rk env_bootstrap '"npm ci" # install'; field "envBootstrap: the rollout's env_bootstrap:, through the command reader" 'd["envBootstrap"]' 'npm ci'
 # § 4's pre-check compares args.verifySlot and args.securityCheck with this entry's verify-timeout line as JSON, so
-# `call` must print what verify-timeout prints under the same HOME; args.ladder is ladder.py's own stdout.
+# `call` must print what verify-timeout prints under the same HOME; args.ladder is `ladder.py --live`'s own stdout.
 parity() {  # parity <label> <HOME> <expected [verifySlot.slots, securityCheck]>: on the notes as stamped, then restored
   local vt ld a
-  vt=$(HOME="$2" python3 "$RR" verify-timeout --rollout "$V/ro.md"); ld=$(HOME="$2" python3 "$LADDER")
+  vt=$(HOME="$2" python3 "$RR" verify-timeout --rollout "$V/ro.md"); ld=$(HOME="$2" python3 "$LADDER" --live)
   CHOME="$2" call; a=$(j "$CJ" 'd["args"]')
   ok "$crc|$(j "$a" '[d["verifySlot"], d.get("securityCheck")]')|$(j "$a" 'd["ladder"]')" "0|$(j "$vt" '[d["verifySlot"], d.get("securityCheck")]')|$(j "$ld" 'd')" \
-    "F: $1: verifySlot and securityCheck are verify-timeout's, ladder is ladder.py's"
+    "F: $1: verifySlot and securityCheck are verify-timeout's, ladder is ladder.py --live's"
   ok "$(j "$a" '[d["verifySlot"]["slots"], d.get("securityCheck")]')" "$3" "F: $1: … and read"; reset
 }
 parity "no security_checks, no rollouts.toml" "$F/home" '[2,null]'
@@ -142,6 +143,8 @@ printf 'schema = 10\n\n[defaults]\nfable_ceiling_master_review = 0\n' > "$CH/.co
 parity "a tuned ceiling of 0 over a [share] seed of 0.5 (p46-10)" "$CH" '[2,null]'
 CHOME="$CH" call; ok "$crc|$(j "$(j "$CJ" 'd["args"]')" 'd["ladder"]["share"]')" '0|{"master-review":0.0}' \
   "F: … args.ladder.share is the resolved ceiling, 0 over the seed's 0.5"; reset
+export FABLE_STUB=off; parity "the Fable switch off (p81-1)" "$CH" '[2,null]'
+CHOME="$CH" call; ok "$crc|$(j "$(j "$CJ" 'd["args"]')" '"share" in d["ladder"]')" "0|false" "F: … args.ladder names no share"; export FABLE_STUB=on; reset
 
 # ── B: the rollout's ## Known baseline failures ───────────────────────────────────────────────────
 # Every non-blank line once the template's comment goes; a block reading `none`: no key.

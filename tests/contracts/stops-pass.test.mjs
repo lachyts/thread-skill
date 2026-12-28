@@ -198,7 +198,7 @@ function check(F) {
     'It never writes a `## Launch`.',
     'a gate a rollback cannot undo (a `cannot_undo` class), a gate that Upkeep\'s fence or `live_publish_systems` refuses',
     "It never edits a note by hand, sends a notification, raises a Call, starts a schedule run but S6's (schedule's **Under the Stops pass.**), asks a question or runs an undo",
-    '**The model.** The pass runs on Fable at `high`; on a Login whose Fable allowance is spent it runs on Opus, logged, never a stop.',
+    '**The model.** The pass runs on Fable at `high` while `python3 ~/repos/tools/chorus/scripts/stage/fable-switch` prints `on` (Chorus ADR 0137), else on Opus at `high`, a failed command included; on a Login whose Fable allowance is spent it runs on Opus, logged, never a stop.',
     'It is not a scheduled scan that stays on Opus: each stop takes a judgement no script makes',
   ])
 

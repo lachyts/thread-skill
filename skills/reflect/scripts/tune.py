@@ -41,8 +41,8 @@ agreement): a missing file is no earlier Reflection, a line that does not parse 
 cannot be read prints `tune: reflections.jsonl cannot be read: ...` and exits 1, nothing written (as does an
 unresolvable events directory, `tune: cannot resolve the events directory: ...`). Both modes refuse a --reflection that
 already has its `reflection` (close) line: exit 2, `Reflection <id> is closed`. The ceiling verbs (p46-10) read --span
-(span.json's `reflection` and `arms.roles`), ladder.toml through ladder.py's load() (the seed), tunings.jsonl's `ceiling`
-lines (load_ceilings()), reflections.jsonl as --auto does (--ceilings and --ceiling-revert, the latter its closed ids
+(span.json's `reflection` and `arms.roles`), ladder.toml through ladder.py's load() (the seed), the Fable switch through its live_shares(), tunings.jsonl's
+`ceiling` lines (load_ceilings()), reflections.jsonl as --auto does (--ceilings and --ceiling-revert, the latter its closed ids
 too), and for --ceiling-yes the decision task note; nothing else.
 
 --auto --repo <dir> --reflection <id> (ADR 0037 d5) lands every proposal in scores.proposals whose key is one of
@@ -94,13 +94,16 @@ The Fable ceilings (p46-10, ADR 0079 d6 and d9; ADR 0037 d5's landing). Each dra
 in rollouts.toml's `[defaults]` (fable_ceiling_master_review, _builder, _investigator; _lead is a retired key,
 refused since p77-1), seeded by ladder.toml's `[share]` for a role the file does not set; the
 ceiling now is ceilings_now(), rollout-settings.py's fable_ceilings() over resolve(repo=None, path=--config)'s
-`fable_ceiling` and ladder.py's load() (a refused ladder or rollouts.toml is exit 2, or 3 with no tomllib). A move is
+`fable_ceiling` and ladder.py's load() (a refused ladder or rollouts.toml is exit 2, or 3 with no tomllib), through
+ladder.py's live_shares(): a role whose place the Fable switch reads off (Chorus ADR 0137, p81-1) has no ceiling now, and
+no verb moves it (SWITCH_OFF: --ceilings holds it, --ceiling-revert and --ceiling-yes refuse). A move is
 one `ceiling` line in tunings.jsonl (run_record.py's catalogue entry), never a `tuning` line, so no knob reader counts
 it; load_ceilings() reads them back. Every move is one STEP (run_record.py's CEILING_STEP, 10 points, which arms.py
 reads too) between 0 and 100. The three verbs:
 - --ceilings --span <span.json> --reflection <id> (the weekly reading's step 14) refuses a span whose `reflection` is
   not --reflection's and a closed Reflection (exit 2, as --auto does). For every role of the span's `arms.roles` (in
-  ARM_ROLES order) with `ready: true`, ceiling_auto_check() runs these checks in order, the first that fails the
+  ARM_ROLES order) with `ready: true`, one the switch reads off is held (`the Fable switch is off for <role> (Chorus ADR
+  0137): no ceiling lands`); for the rest ceiling_auto_check() runs these checks in order, the first that fails the
   reason: (1) the role is ready and well formed (from, to, signal, kid, agreement); (2) to is not 0 (a move to 0 is
   Lachy's, a caution) and 0 <= to <= 100; (3) |to - from| is STEP; (4) no non-voided auto `ceiling` line of this
   Reflection has moved the role (`Reflection <id> already moved <role> (<id>)`: so a re-run names its landing); (5) from
@@ -111,8 +114,8 @@ reads too) between 0 and 100. The three verbs:
 - --ceiling-revert <tuning id> --span <span.json> --reflection <id> undoes one role of an auto landing on the declared
   risk this reading measures (arms.py's CEILING_RISKS). ceiling_revert_check() passes only when the id is a non-voided
   auto `ceiling` line that is no revert, whose Reflection is closed and is not this one (a landing is read against a
-  later week), and an entry of it is not reverted yet, rollouts.toml still holds its `to` (else `a hand edit, left
-  alone`), this reading's `from` for the role is that `to`, and the role's revertGuard for the move's direction
+  later week), and an entry of it is not reverted yet, the Fable switch is on for its role, rollouts.toml still holds
+  its `to` (else `a hand edit, left alone`), this reading's `from` for the role is that `to`, and the role's revertGuard for the move's direction
   (widening when to > from, else narrowing) is non-empty. It lands to = the entry's from as one auto line with
   `reverts: <id>`, rule `revert:<signal>`, the guard lines as evidence and no agreed. A revert is never reverted, and a
   multi-role line is reverted one role per call. A refusal is exit 2, nothing written.
@@ -120,7 +123,8 @@ reads too) between 0 and 100. The three verbs:
   § Deciding the decision task). It refuses (exit 2, nothing written) a role that is no drawn role, a move that is no
   STEP or leaves 0..100, a kid that is no arms_key(R, s) for an s in ARMS_SIGNALS (that s is the line's rule), a task
   <tasks-dir>/<S>.md (default ~/repos/obsidian/Work/Tasks) that lists no `- ceiling K at F: Fable ceiling R F% -> T%`
-  line, and a stale from, F not the ceiling now (`stale from: record it with reflect.py moot`). It writes one line that
+  line, a role the Fable switch reads off and a stale from, F not the ceiling now (each to be recorded with `reflect.py
+  moot`: a yes written while the switch is off would do nothing now and land unannounced when it flips). It writes one line that
   is not auto, carrying `decisionTask: S`. A move to 0 (a caution) lands this way only.
 The write is --pick's (below: one write half for every verb): the key set in `[defaults]` (_edit_table, a key in dotted
 or inline form refused), the schema raised to 10 with the reader check, and the temp file validated by
@@ -234,8 +238,8 @@ or yes'd; 1 a write failed (nothing applied, or the line voided; a ceiling's wri
 refuses (or will not load), tunings.jsonl cannot be read for --close, --auto, --revert or a ceiling verb, or
 reflections.jsonl cannot be read; 2 refused (usage, scores, picks, identity, a stale from, a refused or unvalidated
 config, a refused ladder, a closed Reflection, a revert revert_check or ceiling_revert_check refuses, a span.json that is
-not --reflection's, or for --ceiling-yes a stale from, an unlisted item or a kid no signal of the role makes); 3 no
-tomllib for a present config.
+not --reflection's, or for --ceiling-yes a role the Fable switch reads off, a stale from, an unlisted item or a kid no
+signal of the role makes); 3 no tomllib for a present config.
 """
 from __future__ import annotations
 
@@ -649,10 +653,14 @@ def load_ceilings(base):
     return out
 
 
+SWITCH_OFF = "the Fable switch is off for %s (Chorus ADR 0137): no ceiling lands"
+
+
 def ceilings_now(config):
-    """Each drawn role's Fable ceiling now, rollout-settings.py's fable_ceilings() over resolve(repo=None,
-    path=config)'s `fable_ceiling` and ladder.py's load(): {role: {percent, share, source}}. A refused rollouts.toml or
-    ladder is a Stop with its own code (2, or 3 with no tomllib)."""
+    """(now, off). now: each drawn role's Fable ceiling now, rollout-settings.py's fable_ceilings() over
+    resolve(repo=None, path=config)'s `fable_ceiling` and ladder.py's load(), through ladder.py's live_shares(): {role:
+    {percent, share, source}}. off: the roles with a ceiling the Fable switch took out. A refused rollouts.toml or ladder
+    is a Stop with its own code (2, or 3 with no tomllib)."""
     try:
         part = RS.resolve(repo=None, path=config)["fable_ceiling"]
     except RS.SettingsError as e:
@@ -662,7 +670,9 @@ def ceilings_now(config):
         ladder = lad.load()
     except lad.LadderError as e:
         raise Stop("ladder: %s%s: %s" % (lad.default_path(), "" if e.line is None else ":%d" % e.line, e.reason), e.code)
-    return RS.fable_ceilings(part, ladder)
+    written = RS.fable_ceilings(part, ladder)
+    now = lad.live_shares(written)
+    return now, [role for role in written if role not in now]
 
 
 def _percent_now(ceilings):
@@ -714,12 +724,12 @@ def ceiling_auto_check(role, r, now, lines, rid):
     return True, None
 
 
-def ceiling_revert_check(tid, lines, roles, now, rid, closed):
+def ceiling_revert_check(tid, lines, roles, now, rid, closed, off=()):
     """(entry, None) for the first entry of auto `ceiling` line `tid` a revert may undo now, its `guard` the revertGuard
     lines it reverts on, else (None, why). `roles` is span's arms.roles, `now` {role: percent or None} (the ceiling
-    now), `rid` this Reflection, `closed` the closed Reflections' ids. The module docstring's checks: a non-voided auto
+    now), `rid` this Reflection, `closed` the closed Reflections' ids, `off` the roles the Fable switch took out. The module docstring's checks: a non-voided auto
     landing that is no revert, from a closed Reflection other than this one; then per entry, in order: not reverted
-    yet, rollouts.toml still holds its `to`, this reading's `from` is that `to`, and the role's revertGuard for the
+    yet, not in `off`, rollouts.toml still holds its `to`, this reading's `from` is that `to`, and the role's revertGuard for the
     move's direction is non-empty. A multi-role line is reverted one role per call. Pure: reflect.py's span calls it."""
     line = next((d for d in lines if d.get("id") == tid), None)
     if line is None:
@@ -743,6 +753,9 @@ def ceiling_revert_check(tid, lines, roles, now, rid, closed):
         role = e.get("role")
         if (tid, role) in done:
             why = why or "%s's %s is already reverted" % (tid, role)
+            continue
+        if role in off:
+            why = why or SWITCH_OFF % role
             continue
         if now.get(role) != e["to"]:
             why = why or "rollouts.toml no longer holds %s's %s %s (it is %s now): a hand edit, left alone" % (
@@ -1327,8 +1340,8 @@ def _config(config):
 
 
 def ceilings(span_path, reflection, config, dry_run, tasks_dir=None):
-    """--ceilings: land every ready role ceiling_auto_check passes, as ONE auto line; `held ceiling <role>: <reason>` for
-    the rest."""
+    """--ceilings: land every ready role the Fable switch allows and ceiling_auto_check passes, as ONE auto line; `held
+    ceiling <role>: <reason>` for the rest."""
     span = _span(span_path, reflection)
     _reflection_open(reflection)
     lines = _ceiling_lines()
@@ -1337,11 +1350,13 @@ def ceilings(span_path, reflection, config, dry_run, tasks_dir=None):
     if not ready:
         return 0
     config = _config(config)
-    now = _percent_now(ceilings_now(config))
+    live, off = ceilings_now(config)
+    now = _percent_now(live)
     land = []
     for role in ready:
         r = roles[role]
-        ok, reason = ceiling_auto_check(role, r, now[role], lines, reflection)
+        ok, reason = (False, SWITCH_OFF % role) if role in off else \
+            ceiling_auto_check(role, r, now[role], lines, reflection)
         if not ok:
             print("held ceiling %s: %s" % (role, reason))
             continue
@@ -1358,7 +1373,8 @@ def ceiling_revert(tid, span_path, reflection, config, dry_run, tasks_dir=None):
     closed = {d.get("id") for d in _reflection_open(reflection) if d.get("kind") == "reflection"}
     lines = _ceiling_lines()
     config = _config(config)
-    e, why = ceiling_revert_check(tid, lines, _span_roles(span), _percent_now(ceilings_now(config)), reflection, closed)
+    live, off = ceilings_now(config)
+    e, why = ceiling_revert_check(tid, lines, _span_roles(span), _percent_now(live), reflection, closed, off)
     if e is None:
         raise Stop("%s is not reverted: %s: nothing written" % (tid, why), 2)
     entry = {"role": e["role"], "from": e["to"], "to": e["from"], "rule": ("revert:%s" % e.get("rule"))[:64],
@@ -1369,8 +1385,8 @@ def ceiling_revert(tid, span_path, reflection, config, dry_run, tasks_dir=None):
 
 
 def ceiling_yes(role, frm, to, kid, task, config, dry_run, tasks_dir=None):
-    """--ceiling-yes: Lachy's yes to a decision task's `- ceiling` item, checked against the item's line and the ceiling
-    now, written as one line that is not auto, carrying decisionTask."""
+    """--ceiling-yes: Lachy's yes to a decision task's `- ceiling` item, checked against the item's line, the Fable switch
+    and the ceiling now, written as one line that is not auto, carrying decisionTask."""
     if role not in RR.ARM_ROLES:
         raise Stop("--role %s is no drawn role (%s)" % (role, ", ".join(RR.ARM_ROLES)), 2)
     if not (0 <= frm <= 100 and 0 <= to <= 100) or abs(to - frm) != STEP:
@@ -1391,7 +1407,10 @@ def ceiling_yes(role, frm, to, kid, task, config, dry_run, tasks_dir=None):
     if not listed:
         raise Stop("[[%s]] lists no `%s` line: nothing written" % (task, want), 2)
     config = _config(config)
-    now = _percent_now(ceilings_now(config))[role]
+    live, off = ceilings_now(config)
+    if role in off:
+        raise Stop("%s: record it with reflect.py moot" % (SWITCH_OFF % role), 2)
+    now = _percent_now(live)[role]
     if now != frm:
         raise Stop("stale from: the %s ceiling is %s now, not %d: record it with reflect.py moot" % (
             role, "unset" if now is None else now, frm), 2)

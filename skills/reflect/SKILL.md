@@ -30,7 +30,8 @@ passes Lachy's answer on:
   `[share]` for a role `rollouts.toml` does not set. arms.py proposes a move; tune.py `--ceilings` lands an agreed one
   at step 14, `--ceiling-revert` reverts one on its declared risk, and `--ceiling-yes` applies Lachy's yes to a
   decision-task item (§ Deciding the decision task). Every move writes one `ceiling` line in `tunings.jsonl`, its
-  record. Nothing in this skill writes `ladder.toml`.
+  record. While the Fable switch reads off for a role (Chorus ADR 0137, `ladder.py`'s `fable_on()`), its ceiling reads
+  as none and none of the three moves it. Nothing in this skill writes `ladder.toml`.
 - `skills/reflect/scripts/reflect.py` is the **only writer** of `reflections.jsonl` (the weekly reading's Watches,
   proposals, Time-lost ledger lines, attention lines, arms lines and close), and of the bug and decision tasks it files. Its header
   is the one copy of its rules.
@@ -431,14 +432,14 @@ row placed by its own time and every wider read declared there: `roles`, the mas
 investigator's `opus` and `fable` arms with their counts (a rollout's lead is in no arm since p134-1), `excluded` (the
 tasks out of both arms), the `verdict`, and the Fable ceiling it proposes (`from`, `to`, `agreement`, `held`, `item`,
 `ready`) from the resolved ceiling (`rollouts.toml`'s `fable_ceiling_<role>`, else `ladder.toml`'s `[share]` seed), with
-its `revertGuard`;
+its `revertGuard`; a role the Fable switch reads off for has no `from`, and its `held` names the switch;
 `plans`, the rejected plans per 100 tasks before and after planning moved to Fable; `fableCalls` and `fellBack`; and the
 rows the window check reads (`tasks`, `calls`, `reviews`, `escapes`, `planTasks`, `rejections`). Its flags and
 `cannotShow` lines join span's only when it holds a row.
 
 Its `ceilings` block is what step 14's Fable ceiling calls will do (p46-10; `reflect.py`'s header holds the rules):
-`now`, each role's ceiling in percent; `revert`, each landed ceiling a revert undoes on its declared risk (`tuning`,
-`role`, `from`, `to`, `breached`); `land`, each ready role tune.py `--ceilings` lands (`role`, `from`, `to`, `kid`,
+`now`, each role's ceiling in percent, null too while the Fable switch reads off for it; `revert`, each landed ceiling a
+revert undoes on its declared risk (`tuning`, `role`, `from`, `to`, `breached`); `land`, each ready role tune.py `--ceilings` lands (`role`, `from`, `to`, `kid`,
 `signal`, `agreement`); and `held`, each ready role it holds, with its reason.
 
 Its `suite` block is the **Suite budget** and **CI headroom** (ADR 0073 d5; `reflect.py`'s header holds the rules),
@@ -922,7 +923,8 @@ refuses (`run ledger`) for the same reason.
 role per call), and `--ceilings` once when `ceilings.land[]` is non-empty: one call lands every eligible role as one
 `ceiling` line (ADR 0037 d5: three Reflections agreed, no Guardrail breached). Report every exit verbatim: an `applied
 ceiling <role> <from> → <to>: …` line, a `held ceiling <role>: <reason>` line (a `stale from` means a hand edit or a
-declaration moved the ceiling since span, so the next reading's agreement starts again), a refusal (exit 2) or a write
+declaration moved the ceiling since span, so the next reading's agreement starts again; `the Fable switch is off for
+<role>` means it went off since span, and nothing lands until it is on), a refusal (exit 2) or a write
 failure or refused reader check (exit 1, nothing written: a live rollout's engine cannot read the `schema` line the
 landing raises; the next reading retries it at agreement 4). A trade or a caution is never landed here: step 15 lists
 it. Never edit `rollouts.toml` or `ladder.toml` for a ceiling.
@@ -1105,7 +1107,9 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/reflect.py raised --watch <
   included): run tune.py `--ceiling-yes` with the item's role, `from`, `to` and kid, and the task's slug (below). It
   checks the item's line in the task and the ceiling now, writes `rollouts.toml`'s `fable_ceiling_<role>` and one
   `ceiling` line, and prints `applied ceiling …`. A `stale from` refusal (exit 2: the ceiling moved since the reading)
-  means the yes cannot apply: record it with `moot --trade <kid> --from <from>` (below). Report any other refusal or a
+  means the yes cannot apply: record it with `moot --trade <kid> --from <from>` (below). A `the Fable switch is off for
+  <role>` refusal is recorded the same way (Chorus ADR 0137: written now, the yes would do nothing until the switch went
+  on, then land unannounced), and a later reading that holds the ceiling offers it again. Report any other refusal or a
   refused reader check verbatim, and leave the item open. Apply the items on one role in the task's order: a later one
   whose `from` the earlier yes moved is moot.
 - **A no to a Fable ceiling**: nothing to run. Its `- ceiling` line is the record once the task is done, and `decide`

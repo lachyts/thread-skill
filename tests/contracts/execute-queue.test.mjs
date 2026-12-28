@@ -345,7 +345,7 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
     fails.push('integrate-args')
   }
 
-  // ladder (ADR 0029 decision 6, p13-2): § 3 reads ladder.py at each call's start — a start or restart, a seeded
+  // ladder (ADR 0029 decision 6, p13-2; `--live`, what the Fable switch lets run, p81-1): § 3 reads ladder.py at each call's start — a start or restart, a seeded
   // revise and each integrate call — before any stamp, and passes it as args.ladder; prepare and push need none;
   // both resumes re-pass their call's own ladder; a refusal writes nothing and halts `ladder file refused`, which
   // § 7 lists; the skill warns about `max_tier:` exactly once and passes nothing for it; § 4's args carry `ladder`
@@ -355,7 +355,8 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
   const tierLines = skill.split('\n').filter((l) => /max_tier|maxTier/.test(l))
   const s4 = section(skill, S4) ?? ''
   const resume37 = collapse(section(skill, S37) ?? '')
-  if (!ladderP.includes('`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/ladder.py` at the start of each Workflow call that starts agents') ||
+  if (!ladderP.includes('`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/ladder.py --live` at the start of each Workflow call that starts agents') ||
+    !ladderP.includes("never pass the bare command's JSON") ||
     !ladderP.includes("a start or restart (the task's own call), a seeded revise, and each integrate call") ||
     !ladderP.includes('as `args.ladder`') || !ladderP.includes('It runs before any stamp for that call') ||
     !ladderP.includes('(`lead-integrate.py prepare` and `push`) starts no agent and needs none') ||
@@ -1477,6 +1478,7 @@ test('control: a lane order blind to folded members fails lane-order', () => {
 })
 
 test("control: an integrate call without a freshly resolved ladder fails ladder", () => {
+  only(sk('scripts/ladder.py --live` at the start of each', 'scripts/ladder.py` at the start of each'), 'ladder', 'the files as written, the Fable switch unasked')
   only(sk(", a freshly resolved `ladder` (§ 3: read at this call's start), `mode: 'integrate'`", ", `mode: 'integrate'`"), 'ladder', 'no fresh ladder')
 })
 

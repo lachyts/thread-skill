@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """ladder.py — load the operator's ladder file (ADR 0029 decisions 1 and 2, as amended by ADR 0079 decisions 1 to 4).
 
-    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/ladder.py
+    python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/ladder.py [--live]
 
 The ladder is `~/.config/thread/ladder.toml`: named rungs, bottom first. It replaces ADR 0024's top-tier
 file and the rollout ceiling: the top rung is the ceiling, and escalation climbs one rung at a time. Stdlib
-only. No arguments, no network, and it writes nothing.
+only. No network, and it writes nothing. `--live` prints what the Fable switch lets run (The Fable switch, below), which
+is what a rollout runs on; bare prints what the files say.
 
 The file. One `[[rung]]` table per rung, bottom first, each with these five string keys:
 
@@ -112,7 +113,23 @@ then no line. A role's line is its key's line in `[role]` (a `[role.<name>]` hea
 a top-level dotted `role.<name> =` key's own line), else the `role =` or `[role]` line. A share's line is found the
 same way in `[share]`.
 
-Output. The CLI prints engine_view()'s object: exit 0 and one JSON line on stdout:
+The Fable switch (Chorus ADR 0137 decision 7, p81-1). One switch says whether anything may choose Fable, and Thread asks
+it here alone: fable_on(place) runs `~/repos/tools/chorus/scripts/stage/fable-switch [place]` ($THREAD_FABLE_SWITCH in
+its place when set, the suites' stub). Only the word `on` with exit 0 is on: a missing or failing script, any other
+output and a call past SWITCH_TIMEOUT seconds are off, and it never raises. A place can be on while the switch itself is
+off (a Chorus trial there, or a place a trial won), so each choice asks its own word:
+- a rung's `model` and its `plan`: the switch itself, no word;
+- a `[role]` entry, a `[share]` entry and a rollouts.toml `fable_ceiling_<role>`: `<role>`.
+live_ladder() applies the answers to a ladder, and `--live` prints the result. A rung whose model is off is left out. A
+`plan` that is off is left out, so its rung plans on its own model. A `[role]` entry that is off is left out, so the role
+takes the rung's model. A share or ceiling that is off is left out, so its role is never drawn. With no rung left the
+rungs are the built-in ladder's and `source` is `built-in`, so an off switch never halts a rollout. Only a choice that
+names Fable is asked about, once per word in a call: a ladder that names none runs no process. The files are never
+written, so what the switch took out is back once it is on. Bare stays unfiltered because Chorus's trial checks its
+candidate file with it, in every engine root, before its places read on: a filtered answer would refuse every trial.
+
+Output. The CLI prints engine_view()'s object, bare with live=False and `--live` with live=True: exit 0 and one JSON line
+on stdout:
 
     {"source": "<the file's path>" | "built-in", "rungs": [{"name", "model", "effort", "judge", "review"[, "plan"]}, ...]
      [, "roles": {"<role>": "<model>", ...}][, "share": {"<role>": <number>, ...}]}
@@ -124,7 +141,7 @@ has a resolved Fable ceiling: the engine view (p46-10). Its `share` is each role
 rollouts.toml's `fable_ceiling_<role>` / 100, else the file's `[share]` seed as written, a role `[role]` gives its own
 model left out (rollout-settings.py's fable_ceilings(), the seed rule's one copy). So no file, and a file with none of
 them, with no rollouts.toml ceiling, print the same bytes as before ADR 0079, and a file whose `[share]` alone names a
-ceiling prints the same bytes as before p46-10. The lead passes this line verbatim as the engine's args.ladder
+ceiling prints the same bytes as before p46-10. The lead passes `--live`'s line verbatim as the engine's args.ladder
 (execute § 3), so the engine's doubled-review check reads the resolved ceiling too. A rollouts.toml that will not
 resolve (refused, no tomllib, or rollout-settings.py will not load) leaves `share` out and writes one stderr line,
 `WARN: ladder: no Fable ceiling is read: rollouts.toml <why>`, and the CLI still exits 0: the ladder itself read. Exit 2
@@ -132,9 +149,11 @@ when the ladder file is refused (or on a usage error), exit 3 when a present lad
 has none. On failure stdout is empty and stderr carries one line, `ladder: <path>:<line>: <reason>`, or
 `ladder: <path>: <reason>` when no line applies.
 
-Importable: load(path=None) (the file as written, `share` the seed), engine_view(path=None, settings_path=None) ((view,
-why): the CLI's object and the reason rollouts.toml gave no ceiling, else None; a refused ladder raises LadderError as
-load() does; rollout-settings.py is loaded lazily, by path, here and only here), read_toml(path) (shared with
+Importable: load(path=None) (the file as written, `share` the seed), engine_view(path=None, settings_path=None, live=True)
+((view, why): the CLI's object, `--live`'s unless live is False, and the reason rollouts.toml gave no ceiling, else None; a
+refused ladder raises LadderError as load() does; rollout-settings.py is loaded lazily, by path, here and only here),
+fable_on(place=None), live_shares(by_role) (the roles of a `share` or of fable_ceilings()'s result whose place is on),
+live_ladder(ladder) (load()'s result, or a view, with what is off left out, a copy), read_toml(path) (shared with
 rollout-settings.py), BUILT_IN, MODELS, EFFORTS, FIELDS, OPTIONAL_FIELDS, ROLES, SHARE_ROLES, LadderError.
 
 Across versions. Each running rollout runs this file from its own Engine snapshot (engine-snapshot.md), and step 2
@@ -145,14 +164,20 @@ its next call with "ladder refused". So a file that uses a newer key is written 
 root reads it: for each, `HOME=<tmp> python3 <its root>/skills/_shared/scripts/ladder.py` with the candidate file at
 `<tmp>/.config/thread/ladder.toml` exits 0 (task p46-7 writes the operator's file by this rule). An older snapshot's
 ladder.py (before p46-10) prints the file's `[share]` as its `share`: a rollout on it, and its engine's first reviewer,
-keep reading the seed whatever rollouts.toml's ceilings say, until it finishes or moves to a newer snapshot.
+keep reading the seed whatever rollouts.toml's ceilings say, until it finishes or moves to a newer snapshot. One from
+before p81-1 has no `--live` and never asks the Fable switch: a rollout on it runs the files as written until then.
 """
 import argparse
 import json
 import os
 import re
 import stat
+import subprocess
 import sys
+
+# Chorus's one Fable switch, and the seconds one call of it may take (the header's The Fable switch).
+FABLE_SWITCH = "~/repos/tools/chorus/scripts/stage/fable-switch"
+SWITCH_TIMEOUT = 10
 
 # Must equal the engine's model set (task.workflow.js LADDER_MODELS); tests/ladder.test.mjs pins it.
 MODELS = ("opus", "fable")
@@ -568,6 +593,42 @@ def load(path=None):
     return ladder
 
 
+def fable_on(place=None):
+    """Whether the Fable switch reads on, for `place` when given (the header's The Fable switch). Never raises."""
+    try:
+        script = os.environ.get("THREAD_FABLE_SWITCH") or os.path.expanduser(FABLE_SWITCH)
+        r = subprocess.run([sys.executable, script] + ([place] if place else []), stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=SWITCH_TIMEOUT)
+        return r.returncode == 0 and r.stdout.strip() == b"on"
+    except Exception:  # no answer is off
+        return False
+
+
+def live_shares(by_role):
+    """The roles of `by_role` ({role: ...}: a ladder's `share`, or rollout-settings.py's fable_ceilings()) whose place the
+    Fable switch reads on, in order."""
+    return {role: v for role, v in by_role.items() if fable_on(role)}
+
+
+def live_ladder(ladder):
+    """A copy of `ladder` (load()'s result or engine_view()'s view) with every Fable choice the switch reads off left out
+    (the header's The Fable switch)."""
+    out = dict(ladder)
+    rungs = ladder["rungs"]
+    if any("fable" in (r["model"], r.get("plan")) for r in rungs) and not fable_on():
+        rungs = [{k: v for k, v in r.items() if (k, v) != ("plan", "fable")} for r in rungs if r["model"] != "fable"]
+        if not rungs:
+            out["source"], rungs = "built-in", BUILT_IN
+    out["rungs"] = [dict(r) for r in rungs]
+    for key, kept in (("roles", {role: model for role, model in ladder.get("roles", {}).items()
+                                 if model != "fable" or fable_on(role)}),
+                      ("share", live_shares(ladder.get("share", {})))):
+        out.pop(key, None)
+        if kept:
+            out[key] = kept
+    return out
+
+
 def _settings_module():
     """rollout-settings.py beside this file, loaded by path (the reverse of its own _ladder()). No bytecode: a
     __pycache__ beside the scripts would break every suite's no-bytecode check."""
@@ -582,24 +643,26 @@ def _settings_module():
     return mod
 
 
-def engine_view(path=None, settings_path=None):
+def engine_view(path=None, settings_path=None, live=True):
     """(view, why): the ladder the engine reads (the header's Output, p46-10). view is load(path) with its `share`
     replaced by each role's resolved Fable ceiling as a fraction (rollout-settings.py's fable_ceilings() over
     resolve(repo=None, path=settings_path)'s `fable_ceiling` and the file's `[share]` seed), in SHARE_ROLES order and
     left out when no role has one. A refused ladder raises LadderError, as load() does. When rollouts.toml will not
     resolve (refused, no tomllib, or rollout-settings.py will not load) the view has no `share` and why is the reason;
-    else why is None. Writes nothing and prints nothing."""
+    else why is None. Unless live is False the view is live_ladder()'s, what the Fable switch lets run, so an importer
+    never forgets to ask. Writes nothing and prints nothing."""
     ladder = load(path)
     view = {k: v for k, v in ladder.items() if k != "share"}
+    asked = live_ladder if live else dict
     try:
         rs = _settings_module()
         ceilings = rs.fable_ceilings(rs.resolve(repo=None, path=settings_path)["fable_ceiling"], ladder)
     except Exception as e:  # any failure leaves the ceiling unread, with its reason; the ladder still reads
-        return view, str(e) or type(e).__name__
+        return asked(view), str(e) or type(e).__name__
     share = {role: ceilings[role]["share"] for role in SHARE_ROLES if role in ceilings}
     if share:
         view["share"] = share
-    return view, None
+    return asked(view), None
 
 
 def read_toml(path):
@@ -654,10 +717,12 @@ class _Parser(argparse.ArgumentParser):
 
 
 def main(argv):
-    _Parser(prog="ladder", description="Print the operator's ladder (%s) as JSON." % default_path()).parse_args(argv)
+    p = _Parser(prog="ladder", description="Print the operator's ladder (%s) as JSON." % default_path())
+    p.add_argument("--live", action="store_true", help="leave out every Fable choice the Fable switch does not allow")
+    a = p.parse_args(argv)
     path = default_path()
     try:
-        ladder, why = engine_view(path)
+        ladder, why = engine_view(path, live=a.live)
     except LadderError as e:
         where = path if e.line is None else "%s:%d" % (path, e.line)
         sys.stderr.write("ladder: %s: %s\n" % (where, e.reason))
