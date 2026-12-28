@@ -168,7 +168,7 @@ His pick of 2026-12-27: "Hand off, then grill there" (ADR 0017's 2026-12-29 amen
 
 **Which skill.** Decided on the `Run from:` directory `<dir>`, never on this session's own: `grill-with-docs` when it holds a `CONTEXT.md` or a `CONTEXT-MAP.md`, or when `git -C <dir> rev-parse --show-toplevel` succeeds; else `grill-me`. With neither installed (they are personal skills, and this plugin is public), the interview runs by `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 5: that file's absolute path and `§ 5` stand where the skill's name would, in the prompt and in the output row.
 
-**The prompt.** § Build the handoff prompt's template, with no `Gates:` line, the grill skill first in `Suggested skills:`, and its opening and `Next move:` lines replaced by these two. With no fork known yet, `the goal` stands where the list of forks would:
+**The prompt.** § Build the handoff prompt's template, with no `Gates:` line, the grill skill first in `Suggested skills:`, and its opening and `Next move:` lines replaced by these two. With no fork known yet, the second reads `on the goal in the doc's § What remains` where it names the forks:
 
 ```
 You're continuing "<task title>" mid-stream — a live handoff that opens in a grill, not a cold pickup.
