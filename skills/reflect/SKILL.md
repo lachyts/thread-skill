@@ -415,12 +415,13 @@ or note, and the hours it held work; its `counts`, the totals); `trails`, the /f
 its landing merge, its branch, or a run of rounds in one checkout (rounds, code rounds, findings, and whether the PR
 changed docs alone); `waits`, each rollout's wait to start, from his ask (the earliest `captured:` of its
 queue's tasks, a carried or joined row's aside) and from its scheduling; `circling`, `W1` (a work item three or more Sessions touched with nothing merged
-while no rollout held it, each with its `heldBy`; a `scope: hands-on` sitting of his is left out), `needsYou` (such an item an
+while no rollout held it, each with its `heldBy`, or the `why` its `rollout:` link did not hold it; a `scope: hands-on`
+sitting of his and a task on a supervised rehearsal's queue are left out), `needsYou` (such an item an
 unsigned gate holds, each with its gates, or a hands-on step holds, its own or the row it waits on, each with its steps:
 a needs-you row, never circling), `dispatch` (such an item never queued, its
 note carrying no `rollout:` or `pr:`: never circling; the `attention` line carries it, and the Backlog orient's sweep
-marks its row for the orient to batch), `W2` (a rollout open 48 hours with nothing merged), `readings` (the
-reading Sessions it left out: a Session that runs the reading's own scripts is never a touch) and `estatePasses` (the
+marks its row for the orient to batch), `W2` (a rollout open 48 hours with nothing merged, a supervised rehearsal left
+out), `readings` (the reading Sessions it left out: a Session that runs the reading's own scripts is never a touch) and `estatePasses` (the
 estate pass's Sessions it left out: a `/thread:orient-all` Session names every note it grades, so it is never a touch
 either); `watches`, each circling
 rule's Watch as step 13b would write it (`fresh`, and `held`, the items a closed cycle named); and `trend`.
@@ -716,8 +717,8 @@ labels by id; step 13b records the model and effort they ran on. Judge each ques
 never by his answer, and use `unknown` only when its text cannot tell. When labelling cannot finish, step 13b runs with
 `--rest-unknown`, step 17 names how many went unlabelled, and close never waits on labels. Read `trails` and `waits` as
 reported, never traced. Trace each `circling` item to what held it: a set-aside item starts at its `heldBy` (the stage
-and reasonClass that stopped it), the others at the Sessions that touched it. Name the rule the trace reaches: step 15's
-`amends` cites it.
+and reasonClass that stopped it), the others at their `why` when they carry one and at the
+Sessions that touched them. Name the rule the trace reaches: step 15's `amends` cites it.
 
 **The arms** (`span.json`'s `arms`, ADR 0079 d9) are reported, never traced as friction: a script counts them, so no part
 becomes a sighting, a bug or a knob of yours. For the master review, the builder and the investigator, put the two arms
@@ -1282,6 +1283,11 @@ keeps the task open.
 - A work item needs `phase:`, `pr:` or `rollout:`: a task with none (chorus-the-companion-recovers-a-stalled-rollout)
   is never W1's.
 - A `scope: hands-on` item (his own sitting) is never W1's, nor a needs-you or dispatch row.
+- A supervised rehearsal (a rollout note with no `protocol_version:` whose `## Notes` opens with the words `supervised
+  rehearsal only`) is never W2's, nor a task its queue names W1's or a dispatch row until a rollout's record names it: it
+  cannot merge. Both are named in cannotShow. One worded another way still counts.
+- A serial chain's Legs take no Slot, so a row of an open chain reads as W1 whether or not a Leg works it: its `why`
+  says so.
 - The hands-on, gate and step (needsYou) and never-queued (dispatch) tests read the note's `scope:`, its gate and step
   sections and its `rollout:` and `pr:` as they stand now, never as they stood at until: a replay of an older reading
   sees gates signed since then, so the 22 November reading's three Webflow items, whose notes now carry `## Approved gates`, read as W1

@@ -58,6 +58,12 @@ not merged. A script reads every number; the reading's one judgement is each que
   - **W2**: a rollout open 48 hours with nothing merged. Its candidates are every record with a note, and each real
     rollout note with no record (a slug name, `protocol_version:` or a `## Queue`) whose status is outside the Time-lost
     ledger's closed set; the Rollouts hub, tagged `reference`, never is.
+  - *(Amended 2026-12-28 by p80-3: a supervised rehearsal is on neither rule. Two notes he approved on 6 December as a
+    "local supervised rehearsal only" could never merge, so they and a task on one's queue returned every week. The mark
+    is what those notes already carry, no `protocol_version:` and those words opening their `## Notes`, so no note needs
+    a new key; a task its queue names counts again once a rollout's record names it. A W1 item with a `rollout:` link and
+    no set-aside carries `why` that link did not hold it: giflab-p16-7-panel-pipeline counted as a row of an open serial
+    chain, whose Legs take no Slot.)*
   - **A reading's own Sessions never count as touches**, on either rule: a Session whose main chain runs reflect.py's
     span verb, a reflect.py or attention.py verb on a span file, or score.py or serial-score.py (a by-hand Reflection, or
     Chorus's routine reading). The reading's step 11 trace and step 15 `why` name every item it lists, so counting it
