@@ -266,6 +266,10 @@ no stop standing it orders the re-entry at § 1 before the next launch; under hi
 open halt it says to start nothing now and to take the entry that ends that stop from § 1. Every form names only what
 every engine has (the root's `skills/execute/SKILL.md`, § 1, `/thread:execute [[<slug>]]`), so a lead on an older
 snapshot can follow it; that lead's heartbeat has no clause (2e), so the line in its context is its only order.
+So is a finished chain's landing (p80-1; land-chain.py's header), which one rollout may start and another finish: the
+record `~/.local/state/thread/chain-lands/<repo>-<hash>.json` is read only at `version: 1`, and one of any other version
+is left as none; a rollout's owed mark, `chain-lands/owed/<rollout stem>.json`, counts by its presence alone, whatever it
+holds. A snapshot from before p80-1 reads and writes neither, and halts on a finished chain's commits as before.
 The stamps themselves are read only by
 `resolve`, the guards, `unfinished-rollout.py running` (ADR 0031's hold, now only for an unsnapshotted rollout) and
 `retire`. The standing approval's month line (ADR 0034's 2026-10-27 amendment) is cross-rollout state too: its

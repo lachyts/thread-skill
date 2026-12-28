@@ -1316,7 +1316,8 @@ function check({ status, repair, execute, fx }) {
   // outside the Project root would run the loop from the wrong tree), whose exit 3 or any other non-zero exit stops at
   // the diagnosis with no hand-off and sends Lachy to /thread:execute from the Project root; then execute § 2.5, then
   // execute § 3's verify_timeout check (p14-2: the hand-off enters § 4.5 directly, past execute's § 3), then resume,
-  // then the loop with --running ""; no § 2.7. ADR 0046: only a whole-rollout hold stops it (a `scope: rollout`
+  // then the loop with --running ""; no § 2.7, unless land-chain.py owed, read before the timeout check, says a chain
+  // landing is owed (p80-1). ADR 0046: only a whole-rollout hold stops it (a `scope: rollout`
   // gitEnvHold entry, a non-empty mainRed; the undecided UNVERIFIED is first-match's); a lane-only trip or an
   // undecided RACE holds only the lane, so it is reported and handed off, check-all's exit 9 and resume's exit 3
   // going on.
@@ -1340,6 +1341,9 @@ function check({ status, repair, execute, fx }) {
     !before(ho, 'execute § 2.5', '`reconcile-rollout.py resume`') ||
     !before(ho, 'execute § 2.5', "execute § 3's `verify_timeout` check") ||
     !before(ho, "execute § 3's `verify_timeout` check", '`reconcile-rollout.py resume`') ||
+    !before(ho, '(then § 2.6)', 'land-chain.py owed --rollout <rollout-note>') ||
+    !before(ho, 'land-chain.py owed --rollout <rollout-note>', "execute § 3's `verify_timeout` check") ||
+    !ho.includes('any other exit runs § 2.7 first, whole') ||
     !before(ho, '`reconcile-rollout.py resume`', '`--running ""`') || !ho.includes('§4.5 resume') || !ho.includes('§ 2.7') ||
     !ho.includes('does not run')) fails.push('hand-off')
 
@@ -2119,6 +2123,11 @@ test('control: a recut without the ask fails recut', () => {
 })
 test("control: a hand-off without execute § 3's verify_timeout check fails hand-off", () => {
   only(rp("then execute § 3's `verify_timeout` check (a halt there\n  writes nothing), then", 'then'), 'hand-off', 'no verify_timeout check')
+})
+
+test('control: a hand-off that never reads an owed chain landing fails hand-off', () => {
+  only(rp("`python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/land-chain.py owed --rollout <rollout-note>` (execute § 2.7's\n  **Owed landing**: only its exit 3 goes straight on, and any other exit runs § 2.7 first, whole), then execute", 'execute'),
+    'hand-off', 'no owed read')
 })
 
 test('control: a hand-off under a pause fails hand-off', () => {

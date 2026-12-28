@@ -95,7 +95,8 @@ The count of two and the hand-over stay p55-5's: nothing routes on the count yet
 - **The gate rule.** A compaction's re-entry is no entry point: it runs § 1.5's `resolve`, § 2's lines and
   `record-entry --by heartbeat`, § 2.5 and § 2.6, and never § 2.7 or § 2.8, so a local default branch ahead of origin
   never halts an unattended run at a compaction. An entry someone else opens after a compaction under a stop keeps its
-  opener's rules.
+  opener's rules. *(Amended 2026-12-28, p80-1: one exception. A rollout that still owes a finished chain's landing runs
+  § 2.7 at this re-entry too, since its base check has not passed yet; ADR 0067 d3's amendment of that date.)*
 - **`--gated`.** The line, clause (2e) and § 1.5 say the re-entry continues the run with the flags it was started
   with, and that a `--gated` run stays gated. The mode itself is on no disk (no stamp and no Run record line carries
   it), so after a compaction it lives only in the summary: a residual, which a stamp for the mode would close.

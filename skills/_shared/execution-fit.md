@@ -296,6 +296,13 @@ rollout rooted in place before ADR 0042 keeps the strict rule for every member.
   squash or cherry-picked PR (no file they touch, merges included, differs from `origin/<default>`) are a
   note naming that reset. Landed content that `origin/<default>` has since changed, and an ahead set that
   touches no file, still block.
+  **Chain-only.** When every commit that blocks was put there by a finished serial chain (`land-chain.py classify`:
+  leg.py's land merges, each chain `done` with no red completion verify open), stderr ends in one
+  `pushed-base: chain-only: land-chain.py land --repo <c> --branch <b> (finished: [[X]], …)` line per clone. Their work is
+  done and reviewed and only its landing was left, so this one exit 3 is not always a stop (ADR 0028 as amended
+  2026-12-28): execute § 2.7 runs those commands and re-runs the check, and schedule goes on only when it will write a
+  note, whose lead does that, while a schedule that joins a rollout stops. Any other commit among them, and there is no
+  such line: it is named, and the stop stands.
 - **Exit 2**: the check itself failed (a fetch, the default-branch lookup, a missing script with the root
   set). Stop, and print the stderr verbatim. The guard's `pushed-base: /skills/… not found` is not this
   stop: the root was never exported, so export it and re-run by `plugin-root.md` rule 4 first.
@@ -312,10 +319,13 @@ one pair is a WARN for that pair only. THREAD.md is out of scope both ways: a ci
 touch only THREAD.md are a note, not a block, since agents never read it.
 
 The check runs `git fetch --prune` of `origin/<default>` and `origin/close/*` in every known clone, so it
-moves remote-tracking refs only: no working tree, branch or HEAD changes. The prune drops the tracking ref
+moves remote-tracking refs only: no working tree, branch or HEAD changes. The one file it may write is the calling
+rollout's owed mark (`land-chain.py owe`), on a chain-only exit 3 of execute § 2.7's call alone, which names its rollout
+in `PUSHED_BASE_ROLLOUT`. The prune drops the tracking ref
 of a `close/…` branch deleted on origin, so its commits read stranded, never queued for ever. It runs
 from schedule § 0 with no cited paths, again after schedule's step-2 detection with the cited paths, and
-from execute § 2.7 at entry points only, never per merge, with the paths the not-yet-merged tasks cite
+from execute § 2.7 at entry points only and at a re-entry whose chain landing is owed (§ 2.7's **Owed landing**), never
+per merge, with the paths the not-yet-merged tasks cite
 (`reconcile-rollout.py cited`; when that call fails, the entry halts instead of passing none, since with no
 cited paths no peer blocks): `origin/<default>` moves with every merge, and a close-out committed
 mid-rollout must not halt an unattended run. merge-task's local refresh reads only the rollout's repo path,

@@ -106,6 +106,12 @@ const RELEASE_ROWS = [
   '128+n under a hard pause or a room stop → nothing until the resume, which takes step 1',
   'The ceremony never halts on a release.', 'The lead never runs a red again',
 ]
+// § 2.7's paragraph or top-level bullet that starts `head`, sub-bullets included.
+const raw27 = (text, head) => {
+  const t = section(text, /^### 2\.7\. /) ?? ''
+  const at = t.indexOf(head)
+  return at < 0 ? '' : collapse(t.slice(at).split(/\n(?=- |\n)/)[0])
+}
 const before = (hay, a, b) => hay.indexOf(a) >= 0 && hay.indexOf(b) >= 0 && hay.indexOf(a) < hay.indexOf(b)
 
 // The driver's STATUS_RE over candidate lines: [state group or null] per line.
@@ -840,6 +846,31 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
     !s28c.includes("Repair's hand-off (`/thread:repair` § 4) enters the loop past § 2.7, so it runs this snippet itself before it hands off, and on exit 3 stops at its diagnosis with no hand-off") ||
     stampAt < 0 || ripAt < stampAt || logAt < ripAt || !S(skill, /^## Scope/).includes('--refresh-in-place')) fails.push('clone-root')
 
+  // chain-landing (p80-1): § 2.7's `chain-only:` exit 3 lands each line's commits with land-chain.py, in runs one
+  // foreground call holds, keeping the lead's lease between two (record-entry --by heartbeat), at most 12 in a row; then
+  // re-checks, at most two rounds. Whatever it cannot land takes the halt as it was.
+  const land = raw27(skill, '- **Exit 3 whose stderr ends in `pushed-base: chain-only:` lines**')
+  if (!land.includes('land-chain.py land --repo <c> --branch <b> --rollout <rollout-note> --wait 540`') || !land.includes('`timeout: 600000`') ||
+    !land.includes("record-entry --rollout <rollout-note> --by heartbeat || true`, which keeps the lead's lease through the wait") ||
+    !land.includes('at most 12 runs in a row') || !land.includes('run the pushed-base check again with the same arguments, at most two such rounds per entry') ||
+    !land.includes("then take the next bullet's halt with its reason string unchanged") ||
+    !s27c.includes("export PUSHED_BASE_ROLLOUT='<rollout-note>'")) fails.push('chain-landing')
+
+  // owed-landing (p80-1): a landing § 2.7 owes outlives its entry. Every re-entry that skips § 2.7 reads the mark
+  // before anything it could start on, and only exit 3 (none owed) skips; `settle --rollout`, which clears the mark, runs
+  // at `pushed` alone, so a halt and a room stop leave it standing.
+  const owedP = raw27(skill, '**Owed landing (the one exception).**')
+  const coldP = labelled(skill, 'Cold resume.')
+  const OWED = 'land-chain.py owed'
+  if (!owedP.includes(`${OWED} --rollout <rollout-note>\``) || !owedP.includes('Only its exit 3, none owed, skips § 2.7 as above') ||
+    !owedP.includes("runs § 2.7 now, whole, before § 3's `verify_timeout` check, `check-all`, `resume` and the first `next`") ||
+    !before(coldP, OWED, "then § 3's `verify_timeout` check") || !before(coldP, OWED, 'reconcile-rollout.py resume --rollout') ||
+    !labelled(skill, 'Reinstate (resuming a paused rollout).').includes("only when a chain landing is owed: § 2.7's **Owed landing**") ||
+    !S(skill, /^### 1\.5\. /).includes("The one exception is a chain landing this rollout still owes, which runs § 2.7 here (§ 2.7's **Owed landing**)") ||
+    s27c.split('settle --rollout').length !== 2 || !raw27(skill, '- **Exit 0** (`pushed`)').includes('land-chain.py settle --rollout <rollout-note> || true`') ||
+    !land.includes('land-chain.py settle || true`, with no `--rollout`, so the owed mark stays') ||
+    !land.includes('**A room stop signal during this wait**') || !land.includes('The owed mark brings the resume back here')) fails.push('owed-landing')
+
   // s5 (the dead-run resume keeps its shape for its consumers) is part of lost-call's routing: § 5 names *Lost call*.
   if (!s5.includes('(§ 4.5 *Lost call*)') || !before(s5, '(§ 4.5 *Lost call*)', 'resumeFromRunId: <runId>')) fails.push('lost-call')
 
@@ -1188,7 +1219,7 @@ const RULES = ['protocol-5', 'launch', 'slots', 'auto-revise', 'halt-guard', 'lo
   'heartbeat', 'heartbeat-register', 'no-wave-mechanics', 'driver', 'resume-running', 'lineage', 'race-hold', 'budget',
   'ladder', 'verify-timeout', 'approved-plan', 'descope', 'settings', 'lane-order', 'auto-retry', 'recorded-answer',
   'verify-slots', 'clone-root', 'trickle', 'skip-path', 'last-starts', 'hold', 'heat', 'race-revert', 'main-red', 'surface-wait',
-  'settings-repair', 'mac-verdict', 'call-args', 'catch-up-wait', 'close', 'release', 'prepare-commands']
+  'settings-repair', 'mac-verdict', 'call-args', 'catch-up-wait', 'close', 'release', 'prepare-commands', 'chain-landing', 'owed-landing']
 const CONTROLLED = new Set()
 
 function edit(text, from, to) {
@@ -1211,6 +1242,29 @@ test('control: § 2.7 without the cited paths, or step 5 without the twin refres
     '`resumeFromRunId` resume, repair hand-off or Stage re-send.'), 'clone-root', "§ 2.8 exempting repair's hand-off")
   only(sk('A non-zero exit there fails closed: the pushed-base check never runs, and the\nentry takes the write-nothing halt below with `reason="pushed-base check failed"`, its stderr printed verbatim.\nRunning it with no cited paths instead would let no peer block, so a commit a task needs would pass silently.',
     'A non-zero exit there passes none and is a `WARN:` for the report.'), 'clone-root', 'a failed cited call fails open')
+})
+
+test('control: § 2.7 landing no chain, waiting unbounded or with no lease, never re-checking, or halting for a new reason fails chain-landing', () => {
+  for (const [from, to, label] of [
+    ['--branch <b> --rollout <rollout-note> --wait 540`', '--branch <b>`', 'no wait and no owed mark'],
+    ['--rollout <rollout-note> --by heartbeat || true`, which keeps', '--rollout <rollout-note> --by operator || true`, which keeps', 'the wrong entry'],
+    [', at most 12 runs in a row', '', 'unbounded'],
+    ['run the pushed-base check again with the same arguments', 'go on', 'no re-check'],
+    ["then take the next bullet's halt with its reason string\n    unchanged", 'then go on', 'no halt'],
+  ]) only(sk(from, to), 'chain-landing', label)
+})
+
+test('control: a re-entry that starts work over an owed chain landing, or a halt that clears the mark, fails owed-landing', () => {
+  const READ = " an entry that skips it reads `land-chain.py owed` here instead, and runs § 2.7 after all when a chain landing is owed (§ 2.7's **Owed landing**);"
+  const RESUMED = '(a PR that merged is flipped done, so it is never re-sent to `merge-task.sh`).'
+  const ROOM = section(real.skill, /^### 2\.7\. /).split('\n  - ').find((x) => x.startsWith('**A room stop signal')).split('\n- ')[0]
+  only(sk(READ, ''), 'owed-landing', 'no read at Cold resume')
+  only({ skill: edit(edit(real.skill, READ, ''), RESUMED, RESUMED + READ) }, 'owed-landing', 'read after resume')
+  only(sk('Only its exit 3, none owed, skips § 2.7 as above. Exit 0, or any other exit, runs § 2.7 now, whole,', 'Its exit 3 runs § 2.7 now, whole,'),
+    'owed-landing', 'exit 3 runs § 2.7')
+  only(sk('settle || true`, with no `--rollout`, so the owed mark stays', 'settle --rollout <rollout-note> || true`'), 'owed-landing', 'the halt clears the mark')
+  only(sk('land-chain.py settle --rollout <rollout-note> || true`: it closes', 'land-chain.py settle || true`: it closes'), 'owed-landing', 'pushed never clears it')
+  only(sk(`\n  - ${ROOM}`, ''), 'owed-landing', 'no room stop')
 })
 
 test('control: protocol 3 proceeding fails protocol-5', () => {
@@ -2104,8 +2158,8 @@ test('control: each CALL_ARGS sentence restored to its old text, or removed, fai
   C.forEach(([from, to], i) => only(sk(from, to), 'call-args', `CALL_ARGS[${i}]`))
 })
 
-test('the rules are all named (50) and each has a control', () => {
-  assert.equal(RULES.length, 50)
+test('the rules are all named (52) and each has a control', () => {
+  assert.equal(RULES.length, 52)
   assert.deepEqual(RULES.filter((r) => !CONTROLLED.has(r)), [])
 })
 

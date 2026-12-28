@@ -333,7 +333,7 @@ function check(f, product = tree) {
   need('e7', 'legs.md § Don\'ts', sec(legs, "Don'ts"), ['Never call the question tool in a Leg', 'Never make a Workflow call',
     'Never stamp `paused:` or `pause_requested:` on a serial note', "Never push a chain's own commits yourself",
     "Never pass `leg.py land --accept` without Lachy's word on that merge",
-    "a swept repo's daily sweep pushes them", "a pushable repo's wait for Lachy in Complete's land follow-on"])
+    "a swept repo's daily sweep pushes them", "a pushable repo's wait in Complete's land follow-on for Lachy, or for the next rollout they would stop"])
   need('e7', 'legs.md § Concurrency', sec(legs, 'Concurrency'), ['`<git common dir>/thread/chain-land.lock`', 'never nested',
     "never moves a checked-out `<d>` under another chain's live work"])
   need('e7', 'legs.md § Concurrency', sec(legs, 'Concurrency'), ['the machine-wide rank lock, `<leg lock dir>/rank-claim.lock`',

@@ -41,6 +41,7 @@ FOREIGN-ONLY THREAD.md tests/lead-integrate-commands.test.sh  # fixture repos' c
 FOREIGN-ONLY THREAD.md tests/leg-land.test.sh tests/leg-security.test.sh  # fixture repos' close-outs
 FOREIGN-ONLY THREAD.md tests/primary-refresh.test.sh tests/land.test.sh tests/pushed-base.test.sh  # fixture repos' close-outs
 FOREIGN-ONLY THREAD.md tests/land-carrier.test.sh  # fixture repos' landing PRs and their conflicts
+FOREIGN-ONLY THREAD.md tests/land-chain.test.sh  # fixture repos' close-outs
 FOREIGN-ONLY THREAD.md tests/repo-threads.test.sh tests/thread-placement.test.mjs tests/estate-scan.test.mjs  # fixture repos' threads
 FOREIGN-ONLY THREAD.md tests/schedule-queue.test.sh tests/next-action.test.mjs tests/fast-tier-wiring.test.mjs  # fixture notes' strings
 FOREIGN-ONLY THREAD.md tests/run-record.test.mjs tests/reflect-tune.test.mjs tests/rollout-settings.test.mjs  # inert_paths globs as strings
@@ -93,6 +94,7 @@ OWN-LISTINGS tests/resolve-target.test.mjs tests/run-record.test.mjs tests/secur
 OWN-LISTINGS tests/thread-placement.test.mjs  # (i) a temp vault, a temp HOME, a plugin copy of named files, or fixture strings
 OWN-LISTINGS tests/sibling-bytecode.test.mjs  # (i) copies the three scripts dirs' .py files only to run named scripts from the copy
 OWN-LISTINGS tests/contracts/execute-phase-close.test.mjs  # (i) lists its temp vault
+OWN-LISTINGS tests/land-chain.test.sh  # (i) ls-files of temp repos
 OWN-LISTINGS tests/land.test.sh  # (i) ls-files of temp repos; copies $root/skills as a primary checkout's plugin
 OWN-LISTINGS tests/contracts/status-repair-queue.test.mjs  # (i) a spawned grep over fixture D
 OWN-LISTINGS tests/unfinished-rollout.test.sh  # (i) an rglob counter on a temp tasks dir (#340); a skills copy with a raising leg.py
@@ -287,7 +289,7 @@ tests/fixtures/gated-inputs/** tests/gated-inputs.test.mjs
 tests/fixtures/land/** tests/git-env-canary.test.sh tests/land.test.sh tests/lead-integrate.test.sh tests/live-checkout.test.sh
 tests/fixtures/land/** tests/merge-task-base.test.sh tests/parallel-rollouts-one-repo.test.sh tests/primary-refresh.test.sh
 tests/fixtures/land/** tests/pushed-base.test.sh tests/self-rollout-check.test.sh tests/land-carrier.test.sh
-tests/fixtures/land/** tests/lead-integrate-commands.test.sh
+tests/fixtures/land/** tests/lead-integrate-commands.test.sh tests/land-chain.test.sh
 tests/fixtures/landing-register/** tests/execution-fit-remote.test.sh tests/landing-register.test.mjs
 tests/fixtures/merge-gate/** tests/merge-gate.test.mjs
 tests/fixtures/merge-task/** tests/lead-integrate.test.sh tests/merge-task-integrated.test.sh tests/parallel-rollouts-one-repo.test.sh

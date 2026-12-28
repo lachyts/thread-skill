@@ -359,6 +359,28 @@ function checkSchedule({ schedule, template, orient, taskWriter = '', manifests 
     !s29.includes('name the refusing rollout in the confirm batch') ||
     !collapse(schedule).includes('Steps 2, 2.5–2.9, 4, 4.5, 4.7 and Solo are skipped on this path')) fails.push('inert-paths')
 
+  // chain-only (p80-1): a pushed-base exit 3 on only finished chains' commits stops no run that writes a note, whose
+  // lead lands them at execute § 2.7, and only such a run; § 0 step 5 holds the exit until step 6 says which run this
+  // is, step 2 drops no pickup for it, and schedule lands nothing itself.
+  // chain-only-join: a join's lead is past its § 2.7, so there the exit stops the run and step 2's pickup drop stands,
+  // with the command that lands them. chain-only-late-join: a join found at step 6's second read re-runs the check
+  // before the hand-over, and only exit 0 joins.
+  const chainP = collapse((section(schedule, S0) ?? '').split("\n\n**A finished chain's commits.**")[1]?.split('\n\n**The prior')[0] ?? '')
+  const [chainNote, chainJoin = ''] = chainP.split('- **A run that joins**')
+  const s2chain = s(schedule, /^### 2\. /).split('A chain-only exit 3 is neither ')[1] ?? ''
+  if (!chainNote.includes('- **A run that will write a note** (§ 0\'s check printed `none` or `supersede <prior>`): it is no stop, and it drops no pickup') ||
+    !chainNote.includes('its § 2.7 lands those commits before any task starts') || !chainP.includes('Schedule itself lands nothing') ||
+    !s0.includes('is held, not yet a stop: go on to 6., whose final line decides') ||
+    !s2chain.startsWith("when this run will write a note (§ 0's **A finished chain's commits.**): it drops no pickup and stops nothing")) fails.push('chain-only')
+  if (!chainJoin.startsWith(' (`join <rollout>`): no exception.') || !chainJoin.includes("so the exit is a stop, and step 2's pickup drop applies") ||
+    !chainJoin.includes('land-chain.py land --repo <c> --branch <b> (again while it exits 4), then re-run this /thread:schedule`') ||
+    !s0.includes("on `join <rollout>` it stops there, with the join's stop line") || !s2chain.includes('On a join both stand.')) fails.push('chain-only-join')
+  const readAgain = s(schedule, S6).split('- `join <X>` →')[1]?.split('- Any other line')[0] ?? ''
+  const lateAt = readAgain.indexOf("**First, when this run's last pushed-base result was a chain-only exit 3**, run step 2's re-run once more")
+  if (lateAt < 0 || lateAt > readAgain.indexOf("goes to step 7's **Join** onto") ||
+    !readAgain.includes('Only exit 0 goes on to the hand-over') ||
+    !readAgain.includes('Any other exit stops the run there, before any stamp or `join` call')) fails.push('chain-only-late-join')
+
   // Orient leaves the one-per-repo rule to schedule § 0: it reads no rollout state itself.
   const o6 = s(orient, /^### 6\./)
   if (o6.includes('reconcile-rollout.py status') || !o6.includes('unfinished-rollout check')) fails.push('orient-defers')
@@ -678,4 +700,26 @@ test('control: § 2.9 recording with no yes, blocking on record, counting an err
   only({ schedule: edit(real.schedule, S29, ", name the refusing rollout in the confirm batch,", ',') }, ['inert-paths'], 'no refusing rollout named')
   only({ schedule: edit(real.schedule, S29, "; run it, and `record` below, with the Bash tool's `timeout: 600000`: the proof's own deadline (PROOF_BUDGET_S, 180 s) ends it first", '') },
     ['inert-paths'], 'propose and record with the default Bash timeout')
+})
+
+// p80-1: a finished chain's commits ahead of origin.
+test("control: a chain-only exit that stops a run writing a note, or lets any run past, fails chain-only", () => {
+  only({ schedule: edit(real.schedule, S0, 'it is no stop, and it drops no\n  pickup.', 'it is a stop.') }, ['chain-only'], 'no-stop sentence removed')
+  only({ schedule: edit(real.schedule, S0, "- **A run that will write a note** (§ 0's check printed `none` or `supersede <prior>`): it", '- **Any run**: it') },
+    ['chain-only'], 'not limited to a run that writes a note')
+})
+
+test('control: a join past a finished chain\'s commits, one that keeps its pickup, or a stop with no remedy fails chain-only-join', () => {
+  only({ schedule: edit(real.schedule, S0, "so the exit is a stop, and step 2's pickup drop applies", "so step 2's pickup drop applies") }, ['chain-only-join'], 'no stop')
+  only({ schedule: edit(real.schedule, S0, "so the exit is a stop, and step 2's pickup drop applies", 'so the exit is a stop') }, ['chain-only-join'], 'no pickup drop')
+  only({ schedule: edit(real.schedule, S0, ': run python3 <this run\'s root>/skills/execute/scripts/land-chain.py land --repo <c> --branch <b> (again while it exits 4), then re-run', ': re-run') },
+    ['chain-only-join'], 'no remedy')
+})
+
+test('control: a late join that never re-reads the check, reads it after the hand-over, or joins on another exit fails chain-only-late-join', () => {
+  const LATE = section(real.schedule, S6).match(/     \*\*First, when this run's last pushed-base[\s\S]*?the join's stop line\. /)[0]
+  const DONE = "as on § 0's join.\n"
+  only({ schedule: edit(real.schedule, S6, LATE, '') }, ['chain-only-late-join'], 'removed')
+  only({ schedule: edit(edit(real.schedule, S6, LATE, ''), S6, DONE, `${DONE}${LATE}\n`) }, ['chain-only-late-join'], 'after the hand-over')
+  only({ schedule: edit(real.schedule, S6, 'Only exit 0 goes on to the hand-over', 'Exit 0 or 3 goes on to the hand-over') }, ['chain-only-late-join'], 'only exit 0 loosened')
 })

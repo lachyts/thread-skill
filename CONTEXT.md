@@ -364,7 +364,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
 - **Landing** — taking a session's committed work all the way to a merged
   default branch and a clean checkout: push, PR, review, fixes, CI retries,
   merge, cleanup. Agents own it end to end and take as long as it needs;
-  Lachy is asked only for a decision no agent can make. _Avoid_: shipping
+  Lachy is asked only for a decision no agent can make. A finished serial
+  chain's commits are landed by the next rollout they would stop
+  (`land-chain.py`, ADR 0028 as amended by p80-1). _Avoid_: shipping
   (a release), publishing, admin.
 - **Landing register** — the one estate-wide list of repos agents must never
   push to on their own. Its front matter's `owners:` line names the only GitHub

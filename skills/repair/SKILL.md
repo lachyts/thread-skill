@@ -941,7 +941,9 @@ there is nothing to clear. Per stage:
   the Project root and run `/thread:execute [[<rollout>]]` there. Then the Run record's entry, once (execute § 2's
   first write, by pointer): `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py record-entry --rollout <rollout-note> --by repair || true`,
   or `--by watchdog` instead when the Prompt that ran this repair leads with `Chorus: a Watchdog recovery` (execute
-  § 4.5 *Run record*'s table); an open halt's `lead-entry` reads `stop: halt`. Then execute § 2.5 (then § 2.6), then execute
+  § 4.5 *Run record*'s table); an open halt's `lead-entry` reads `stop: halt`. Then execute § 2.5 (then § 2.6), then
+  `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/land-chain.py owed --rollout <rollout-note>` (execute § 2.7's
+  **Owed landing**: only its exit 3 goes straight on, and any other exit runs § 2.7 first, whole), then execute
   § 3's `verify_timeout` check (a halt there
   writes nothing), then the canary's `check-all` (execute § 4.5 *Git-env canary*; a non-zero exit halts, but its
   exit 9, the lane hold, goes on), then
@@ -952,7 +954,7 @@ there is nothing to clear. Per stage:
   hand-off goes on, as at execute's *Cold resume*), then the loop with
   `--running ""` (this session holds no task call, so a room-stopped call's handle is lost: execute § Room stop
   item 10). Execute's § 2.7 pushed-base gate (entry points only)
-  does not run on this hand-off; the next `/thread:execute [[<rollout>]]` runs it. Under a live queue the
+  does not run on this hand-off, unless a chain landing is owed; the next `/thread:execute [[<rollout>]]` runs it. Under a live queue the
   hand-backs are enough: the live lead's next `next` picks them up.
 
 ### 5. Defer a wedged task (dependency-aware)
@@ -991,7 +993,8 @@ by this clean defer, through the verb (§ 2's **take-out**). The ask below is fo
 
 Follow execute's loop from the hand-off (§ 4) until it halts or completes, with the same stop conditions as
 execute. This hand-off enters execute's §4.5 resume directly, so execute's § 2.7 pushed-base gate (entry
-points only) does not run; the next `/thread:execute [[<rollout>]]` runs it. Execute's **completion
+points only) does not run, unless a chain landing is owed (§ 4's read of it); the next `/thread:execute [[<rollout>]]`
+runs it. Execute's **completion
 ceremony** then runs on the (possibly reduced) task set. Ensure the rollout's `## Completion log` records
 every repair action, copied from the dated `## Notes` records this and earlier runs wrote: hand-backs (task +
 stage), decisions injected (task + value), § 3b's answers (task + kind + ask + answer, read from each task's

@@ -242,7 +242,10 @@ it. In order:
    path), and no cited paths: rollout worktrees branch from `origin/<default>`, so a local default branch
    ahead of it hides those commits from the agents. The clone's own ahead commits block; another clone of
    the set (the in-place checkout) blocks only on a path a task cites, which the re-run after step 2
-   passes.
+   passes. An exit 3 whose stderr ends in `pushed-base: chain-only:` lines (only finished serial chains' own commits
+   are ahead) is held, not yet a stop: go on to 6., whose final line decides. On `none` or `supersede <prior>` this run
+   goes on; on `join <rollout>` it stops there, with the join's stop line; any other final line stops it for its own
+   reason (**A finished chain's commits.** below).
 6. Last, run the unfinished-rollout check against the same resolved path, passing `--regenerate` exactly
    when this run has it:
    `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py check --shape parallel --repo <resolved path> (--project <target> | --tasks <this run's --tasks list>) [--regenerate]`.
@@ -289,7 +292,8 @@ this project's rollout carries them forward still gate-pending. The check prints
   folds nothing. Step 2.8 still resolves, since § 3.6 reads its standing approval, test credentials, metered keys and read keys; step 1.2,
   § 1.5, steps 2, 3, 3.5, 3.6, 4, 4.7 and 5 (its Branch check included) run as usual. With `--regenerate` the check
   also prints a `WARN: --regenerate not applied: …` line: the rollout is joined, never superseded (pause it
-  first to supersede it). Its stderr WARNs go to step 8.
+  first to supersede it). Its stderr WARNs go to step 8. A chain-only exit 3 of the pushed-base check stops a join
+  (**A finished chain's commits.** below).
 - `file <slug> <path>` → an earlier supersede stamped `<slug>` but died before its move. Run step
   7.5's score and move for it now: first
   `python3 ${CLAUDE_PLUGIN_ROOT}/skills/reflect/scripts/close-score.py --rollout ~/repos/obsidian/Work/Tasks/<path> --close supersede`
@@ -333,6 +337,19 @@ ahead commits and the land-by-PR or wait-for-the-landing-PR remedy), and for the
 check's refusal or exit 2 it is the whole stderr (each unfinished rollout with its remedy, and its `this run would
 have taken:` line, which a caller reports as left out, never drops). The
 cluster is still parallel-shaped; don't re-route it to the session lane or a serial rollout.
+
+**A finished chain's commits.** A pushed-base exit 3 whose stderr ends in `pushed-base: chain-only:` lines says that
+only finished serial chains' own commits are ahead of `origin/<default>` (execution-fit.md § Pushed base). What it does
+here depends on whether this run writes a note:
+
+- **A run that will write a note** (§ 0's check printed `none` or `supersede <prior>`): it is no stop, and it drops no
+  pickup. The note's lead enters execute at § 1, so its § 2.7 lands those commits before any task starts.
+- **A run that joins** (`join <rollout>`): no exception. That lead is past its own § 2.7 and starts a joined task the
+  moment its `rollout:` lands, so the exit is a stop, and step 2's pickup drop applies. **The join's stop line** is
+  printed under the stderr, with one `land` command per `chain-only:` line, its `<c>` and `<b>` as printed there:
+  `this run would join [[<rollout>]], whose lead is past its own base check, so nothing would land these first: run python3 <this run's root>/skills/execute/scripts/land-chain.py land --repo <c> --branch <b> (again while it exits 4), then re-run this /thread:schedule`.
+
+Schedule itself lands nothing: it never runs that command, sets no `PUSHED_BASE_ROLLOUT` and writes no owed mark.
 
 **The prior's root (ADR 0043).** Every command this run runs on a prior rollout runs from that rollout's own
 engine root, never this run's snapshot: the `root` that
@@ -816,7 +833,9 @@ any other ahead commit there is a note. A pickup (step 1.2) whose cited path mak
 candidate set instead, named in step 8's **Pickup sweep.** block with that line, and the re-run goes again without
 it; an exit 3 on another candidate's path, or an exit 2, stops exactly as in § 0; nothing has been
 written yet, except `resume`'s done flips (§ 0's Supersede prep), a § 0 `file` or `interrupted` finish,
-§ 1.5's `## Decisions` bullets and Grade log lines, and a rollout clone § 0 made.
+§ 1.5's `## Decisions` bullets and Grade log lines, and a rollout clone § 0 made. A chain-only exit 3 is neither
+when this run will write a note (§ 0's **A finished chain's commits.**): it drops no pickup and stops nothing. On a
+join both stand.
 
 ### 2.5. Detect the project's verifier
 
@@ -1139,7 +1158,12 @@ and is retired after its grace (engine-snapshot.md § Retirement).
    § 0's rule holds only at the moment it reads, and the Pre-flight, the confirm batch's questions and the baseline's
    wait can take an hour (the 2026-12-10 Chorus orient). Its one stdout line:
    - `none` → write the note (3.).
-   - `join <X>` → a note of this repo and project was written since § 0 read `none`, running or not yet started: this
+   - `join <X>` → a note of this repo and project was written since § 0 read `none`, running or not yet started.
+     **First, when this run's last pushed-base result was a chain-only exit 3**, run step 2's re-run once more, with the
+     same cited paths, whether `<X>` is running or not yet started: this run is now a join (§ 0's **A finished chain's
+     commits.**), and § 0 let the exit through only for a run that writes a note. Only exit 0 goes on to the hand-over
+     below, its WARN lines going to step 8's checklist in place of the not-read line. Any other exit stops the run
+     there, before any stamp or `join` call, with its stderr and the join's stop line. Then this
      run writes no note (no Write, adopt, stamped-command check, flake log or Repo check) and
      goes to step 7's **Join** onto `<X>`, with the queue step 5 computed. The baseline step 2.6 captured goes unused,
      since `<X>` keeps its own, and the cut snapshot stays unnamed and is retired after its grace, as on § 0's join.
@@ -1503,6 +1527,15 @@ path runs this re-run (step 2 is skipped on the serial one):
 ```
 ⚠️ Checklist — local copies agents won't see (agents read origin/<default>'s copy):
   pushed-base: WARN: docs/adr/0031-x.md: uncommitted change: agents see origin/master's copy, not this one
+```
+
+When this run's last pushed-base result was a chain-only exit 3 (§ 0's **A finished chain's commits.**), the check
+stopped before it read the local copies, so list its `chain-only:` lines verbatim here, then the fixed line under them:
+
+```
+⚠️ Checklist — local copies agents won't see (agents read origin/<default>'s copy):
+  pushed-base: chain-only: land-chain.py land --repo /Users/<you>/repos/<repo>-rollout --branch master (finished: <chain>)
+  not read: a finished chain's commits are ahead. Execute § 2.7 lands them before any task starts, and reads the local copies at its re-check.
 ```
 
 **Checklist — ladder refused.** If `ladder.py` exited non-zero at § 4.7 (so no rung was offered), show its stderr line verbatim above the summary, then one line per task whose top-mapping legacy stamp step 7 left in place, then the remedy:
