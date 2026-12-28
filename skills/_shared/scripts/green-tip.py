@@ -951,7 +951,8 @@ def master_run(repo, branch, origin=None, *, act=True, budget=MASTER_BUDGET, now
                     f"suite never ran to the end ({what}, would run again)")
     if r.left() < 1:
         return done("unread", f"{tag}: no time left to ask for its re-run")
-    verdict, reason = _rerun_bound(ledger(), rid, a, now, created)   # another pass may have asked since the first read
+    led = ledger()
+    verdict, reason = _rerun_bound(led, rid, a, now, created)   # another pass may have asked since the first read
     if verdict != "ask":
         return said(verdict, reason, "asked within the grace")
     got = _gh_api(r, slug, f"actions/runs/{rid}/rerun-failed-jobs", method="POST")
@@ -980,7 +981,7 @@ def master_run(repo, branch, origin=None, *, act=True, budget=MASTER_BUDGET, now
     wend = max(r.end, time.monotonic() + 2 + LOCK_FLOOR)   # a made ask is recorded, whatever is left of the budget
     if not write_record(path, key, [store], lambda: wend - time.monotonic()):
         stored["item"] = item
-    verdict, reason = _ask_of(stored.get("item", item), now)
+    verdict, reason = _rerun_bound([stored.get("item", item)] + led, rid, a, now, created)
     nth = f"{a} of {RERUN_MAX}" if a <= RERUN_MAX else f"ask {a}, one an hour"
     return said(verdict, reason, f"re-ran it ({nth})" if result == "made"
                 else f"GitHub answered this ask {result}, and another pass's re-run stands")

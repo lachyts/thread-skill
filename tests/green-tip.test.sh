@@ -532,6 +532,9 @@ done <<'EOF'
 1400|1430|0|; not run again: no ask is left before 10:00, a day after its first attempt)|the next ask would fall past the day: none is promised
 1300|1440|0|; not run again: re-run budget spent (a day after its first attempt))|the day over: the budget is spent
 EOF
+led 20:made:1300; mrun "$H" 21 completed failure; post 1 "gh: Server Error (HTTP 502)"; : > "$LOG_GH"; out=$(mr --now "$(at 1415)")
+ok "$(posts)|$(jv "$out" 'd["rerun"]["result"], d["cause"]')" "1|('failed', '$INFRA; not run again: no ask is left before 10:00, a day after its first attempt)')" \
+  "GT24: an ask that fails in the day's last hour: its own pass promises no next one"
 CREATED='' mrun "$H" 21 completed failure; : > "$LOG_GH"
 ok "$(jv "$(mr --now "$(at 1439)")" 'd["state"]')|$(posts)" "unread|0" "GT24: a run that names no creation time has no day to count: unread, no POST"
 rm -f "$THREAD_GREEN_TIP_FILE"; mrun "$H" 2 completed failure; : > "$LOG_GH"; out=$(mr --now "$(at 0)")
