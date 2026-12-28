@@ -19,6 +19,7 @@ import { PYC_ENV } from './lib/pyc-env.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TUNE = path.join(root, 'skills', 'reflect', 'scripts', 'tune.py')
+const FABLE_SWITCH = path.join(root, 'tests', 'lib', 'fable-switch.py') // the stub, on unless FABLE_STUB says
 const SCORE = path.join(root, 'skills', 'reflect', 'scripts', 'score.py')
 const SETTINGS = path.join(root, 'skills', '_shared', 'scripts', 'rollout-settings.py')
 const RUN_RECORD = path.join(root, 'skills', '_shared', 'scripts', 'run_record.py')
@@ -34,7 +35,7 @@ function tmpHome(t) {
 }
 
 const evDir = (home) => path.join(home, 'events')
-const env = (home, extra = {}) => ({ PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, THREAD_EVENTS_DIR: evDir(home), ...extra })
+const env = (home, extra = {}) => ({ PATH: process.env.PATH, HOME: home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, THREAD_EVENTS_DIR: evDir(home), THREAD_FABLE_SWITCH: FABLE_SWITCH, ...extra })
 const tomlPath = (home) => path.join(home, '.config', 'thread', 'rollouts.toml')
 const tuningsPath = (home) => path.join(evDir(home), 'tunings.jsonl')
 const lines = (f) => fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l))
@@ -1581,6 +1582,24 @@ test('KT8 (f) --ceiling-yes lands a listed trade and a listed caution to 0, each
     assert.equal(x.status, 2, `${name}: ${x.stderr}`)
     assert.match(x.stderr, re, name)
     assert.equal(ceilingLines(home).length, 1, `${name}: nothing written`)
+  }
+})
+
+test('KT8 (p81-1) the Fable switch off for a role: --ceilings holds it, --ceiling-revert and --ceiling-yes refuse, each naming the switch; nothing written', (t) => {
+  const OFF = 'the Fable switch is off for builder (Chorus ADR 0137): no ceiling lands'
+  const land = ceilingHome(t)
+  const yes = yesHome(t, { item: `- ceiling ${KB} at 50: Fable ceiling builder 50% -> 60% (win); a caution: Lachy decides` })
+  const undo = revertHome(t)
+  for (const [home, args, status, stdout, stderr] of [
+    [land.home, ['--ceilings', '--span', land.span, '--reflection', RNOW, '--tasks-dir', land.td], 0, `held ceiling builder: ${OFF}\n`, ''],
+    [undo.home, undo.args, 2, '', `tune: t-land is not reverted: ${OFF}: nothing written\n`],
+    [yes.home, yesArgs(yes.td, 'builder', 50, 60, KB), 2, '', `tune: ${OFF}: record it with reflect.py moot\n`],
+  ]) {
+    const before = [bytes(tuningsPath(home)), bytes(tomlPath(home))]
+    // the other two roles on: the refusal is this role's own answer
+    const r = tune(home, args, { extra: { FABLE_STUB: 'bare,master-review,investigator' } })
+    assert.deepEqual([r.status, r.stdout, r.stderr], [status, stdout, stderr], args[0])
+    assert.deepEqual([bytes(tuningsPath(home)), bytes(tomlPath(home))], before, `${args[0]}: nothing written`)
   }
 })
 

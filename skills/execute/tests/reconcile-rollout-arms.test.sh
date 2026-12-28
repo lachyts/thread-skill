@@ -30,6 +30,8 @@
 #   N  (p46-10) the resolved ceiling: rollouts.toml's fable_ceiling_<role> over the [share] seed, as a fraction on the
 #      fable-share line; a ceiling with no [share] table draws; a refused rollouts.toml draws nothing, with one WARN per
 #      run. The seed alone keeps today's lines (P1's line, byte for byte).
+#   O  (p81-1) the Fable switch off: a ceiling in both files draws nothing, stamps nothing, writes no fable-share line and
+#      warns nothing. Every other case runs with the switch on (tests/lib/fable-switch.py, the stub).
 # HOME points at a temp dir holding each case's ~/.config/thread/ladder.toml and ~/.claude/state/agent-quotas.json.
 # Temp dirs only.
 # Usage: bash reconcile-rollout-arms.test.sh   (exit 0 = pass)
@@ -44,7 +46,8 @@ TMP="$(mktemp -d)"
 TMP="$(cd "$TMP" && pwd -P)"
 trap 'rm -rf "$TMP"' EXIT
 export HOME="$TMP/home"; mkdir -p "$HOME/.config/thread" "$HOME/.claude/state"
-unset CLAUDE_ACCOUNT_PINNED AGENT_QUOTAS_STORE
+unset CLAUDE_ACCOUNT_PINNED AGENT_QUOTAS_STORE FABLE_STUB FABLE_STUB_LOG
+export THREAD_FABLE_SWITCH="$HERE/../../../tests/lib/fable-switch.py"
 # p46-3: the draws read the caller's Login (a Claude Code session's CLAUDE_CONFIG_DIR basename) in the quota store.
 export CLAUDE_CODE_SESSION_ID=arms-test CLAUDE_CONFIG_DIR="$TMP/login-a"
 STORE="$HOME/.claude/state/agent-quotas.json"
@@ -435,6 +438,16 @@ out=$(ms n3a,n3b); rc=$?
 ok "$rc|$(fm n3a arms)$(fm n3b arms)|$(grep -c ': arms ' <<< "$out")" "0|<none><none>|0" "N3: a refused rollouts.toml stamps nothing, no line"
 ok "$(grep -c "^WARN: fable ceiling: rollouts.toml $SETTINGS:2: \[defaults\] parallel_ceiling must be an integer >= 1, got 0: no role is drawn$" "$TMP/err")" 1 \
   "N3: one WARN for the run, naming why"
+rm -f "$SETTINGS"
+
+echo "== O. (p81-1) the Fable switch off: nothing drawn, whatever the two files say"
+ladder $'[share]\nmaster-review = 1'
+printf 'schema = 10\n\n[defaults]\nfable_ceiling_builder = 100\n' > "$SETTINGS"
+mkt o1 "scope: cross-cutting"
+n=$(shares ro | wc -l | tr -d ' ')
+out=$(FABLE_STUB=off ms o1); rc=$?
+ok "$rc|$(fm o1 arms)|$(armline o1 <<< "$out")|$(shares ro | wc -l | tr -d ' ')|$(grep -c '^WARN: ' "$TMP/err")" "0|<none>|<none>|$n|0" \
+  "O1: a first dispatch stamps no arms:, prints no arms line, writes no fable-share line and warns nothing"
 rm -f "$SETTINGS"
 
 echo "== A. (p46-3) a row's allowance stamps fell_back:; an allowance block is a Blocker diagnosis; status shows it"

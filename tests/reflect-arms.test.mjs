@@ -21,6 +21,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const ARMS_PY = path.join(root, 'skills', 'reflect', 'scripts', 'arms.py')
 const REFLECT = path.join(root, 'skills', 'reflect', 'scripts', 'reflect.py')
 const RUN_RECORD = path.join(root, 'skills', '_shared', 'scripts', 'run_record.py')
+const FABLE_SWITCH = path.join(root, 'tests', 'lib', 'fable-switch.py') // the stub, on unless FABLE_STUB says
 
 // ---- helpers ----------------------------------------------------------------------------------------------
 
@@ -33,7 +34,7 @@ function setup(t) {
   return { home, tasks, ev: path.join(home, 'events'), out: path.join(home, 'out') }
 }
 const env = (h) => ({ PATH: process.env.PATH, HOME: h.home, PYTHONDONTWRITEBYTECODE: '1', ...PYC_ENV, TZ: 'Australia/Melbourne',
-  THREAD_EVENTS_DIR: h.ev, GIT_CONFIG_GLOBAL: path.join(h.home, 'gitconfig') })
+  THREAD_EVENTS_DIR: h.ev, GIT_CONFIG_GLOBAL: path.join(h.home, 'gitconfig'), THREAD_FABLE_SWITCH: FABLE_SWITCH, ...(h.env || {}) })
 function reflect(h, args) {
   const r = spawnSync('python3', ['-B', REFLECT, ...args], { encoding: 'utf8', cwd: h.home, env: env(h) })
   return { status: r.status, stdout: r.stdout, stderr: r.stderr }
@@ -598,6 +599,16 @@ test('span reads the arms end to end: the stamps from the notes, Hands-off from 
   ok(h, ['span', '--tasks-dir', h.tasks, '--config', path.join(h.home, 'rollouts.toml'), '--since', SINCE, '--until', UNTIL, '--out', out2])
   const s2 = JSON.parse(fs.readFileSync(out2, 'utf8'))
   assert.deepEqual([s2.flags.filter((f) => f.includes('does not parse')), s2.arms.roles.lead], [[], undefined])
+  // p81-1: the Fable switch off for the role: the same agreed win and the same ceiling in rollouts.toml move nothing
+  const out3 = path.join(h.out, 'span-3.json')
+  ok({ ...h, env: { FABLE_STUB: 'off' } },
+    ['span', '--tasks-dir', h.tasks, '--config', path.join(h.home, 'rollouts.toml'), '--since', SINCE, '--until', UNTIL, '--out', out3])
+  const s3 = JSON.parse(fs.readFileSync(out3, 'utf8'))
+  const off = s3.arms.roles['master-review']
+  assert.deepEqual(pick(off, ['verdict', 'from', 'to', 'ready', 'item', 'held']), { verdict: 'win', from: null, to: null, ready: false, item: null,
+    held: 'the Fable switch is off for master-review: no ceiling moves' })
+  assert.deepEqual([off.opus, off.fable], [mr.opus, mr.fable], 'the comparison is unchanged')
+  assert.deepEqual(s3.ceilings, { now: { 'master-review': null, builder: null, investigator: null }, land: [], revert: [], held: [] })
 })
 
 // ---- fresh-review's arms (p46-9, workspaces ADR 0014 d3) ----------------------------------------------------------------

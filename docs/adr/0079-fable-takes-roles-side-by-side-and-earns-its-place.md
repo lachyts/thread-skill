@@ -381,3 +381,12 @@ The wording this ADR proposed, for the record:
 Lachy's ruling, with Opus 5.6 out. The operator's ladder (`~/.config/thread/ladder.toml`) now has two rungs, Opus at `high` and `xhigh`: no `plan`, no all-Fable top rung, no `[share]`. So decisions 1 to 3 have nothing to act on, and no Role is drawn. No engine code changed. A task stamped `arms: …=fable` before the change keeps its arm, and one whose `rung:` was `fable-high` reads as the top rung, logged as drift. The comparison code stays for a new Fable's trial (Chorus ADR 0137 decision 2). The weekly reading behind it (21 December, against Opus 5.5): hard builds, Opus 11 of 12 hands-off with no escape, Fable 4 of 5 with one; the final review too thin to read.
 
 *(Amended 2026-12-25 by thread-skill-p77-1: when a new Fable's trial brings the kept ladder file back, its `[share]` block comes back without its `lead` line. The kept copy still holds `lead = 0.5`, which `ladder.py` now refuses, and a refused ladder halts every call. The other three Roles come back as they are.)*
+
+## Amended 2026-12-28: every Fable choice asks Chorus's one switch (thread-skill-p81-1, Chorus ADR 0137 decision 7)
+
+Thread chooses Fable only while Chorus's `fable-switch` prints `on`. `ladder.py` is its one reader. A rung's `model` and `plan` ask the switch itself; a `[role]` entry, a `[share]` entry and a `fable_ceiling_<role>` ask their role's own place, which a trial can turn on alone. What is off reads as absent, and the operator's files are never written, so turning the switch on brings everything back. With no rung left the built-in ladder runs, so an off switch never halts a rollout. The weekly reading keeps comparing the two arms, but it lands, reverts and offers no ceiling for a role that is off, and Lachy's yes to one is refused and recorded as moot: written, it would do nothing now and land unannounced at the next flip.
+
+- What asks → `ladder.py --live`, which the lead passes as `args.ladder`, and `engine_view()`, live by default (technical: an importer cannot forget to ask).
+- The bare command → prints the files as written and never asks (technical: Chorus's trial checks its candidate file with it, in every engine root, while the switch still reads off, and would refuse a filtered answer).
+- A task already stamped `arms: …=fable` → keeps its arm (Chorus ADR 0137: moving it would spoil the comparison).
+- A rollout on an Engine snapshot from before this → reads the files as written until it ends or moves.

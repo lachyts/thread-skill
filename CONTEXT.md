@@ -334,8 +334,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   front matter is **legacy** — listed by `close`, never touched. It names the
   model its consumer starts on (`model:` in its front matter, a `Model:` line in
   its prompt), `fable` or `opus` by the first-of-its-kind test
-  (estate ADR 0016); a Rollout launch's doc names none. _Avoid_: temp doc,
-  compaction file, handoff note.
+  (estate ADR 0016), and `opus` while the **Fable switch** is off; a Rollout
+  launch's doc names none. _Avoid_: temp doc, compaction file, handoff note.
 - **Continuation** — the part of a thread's follow-up that the next session,
   working from a pending handoff doc, would do. While the doc is pending,
   `close` routes it to the doc (refreshing it in place) and never to a vault
@@ -2525,9 +2525,9 @@ through time, from attention to merged PRs. Terms only — no implementation.
   planning, plan judging, building, the master review, investigating (the
   agent of a `scope: read-only` task), leading. Three are drawn into
   **Arms**: the master review (every round), the builder of a hard task and
-  the investigator (ADR 0079). The lead is always Fable and never drawn
-  (ADR 0079 amended 2026-12-11). _Avoid_: stage (a stage is when; a role is
-  who), agent, final review (the engine's name is master review).
+  the investigator (ADR 0079). The lead is never drawn: Chorus chooses its
+  model (ADR 0079 amended 2026-12-11, Chorus ADR 0137). _Avoid_: stage (a
+  stage is when; a role is who), agent, final review (the engine's name is master review).
 - **Arm** — one of the two models a Role runs on while it is being measured.
   A task falls in one arm for a role by a draw fixed by its name, never by
   how hard the work looks, and the arm drawn is stamped on its note. A role
@@ -2545,6 +2545,7 @@ through time, from attention to merged PRs. Terms only — no implementation.
   Rollout settings (`fable_ceiling_<role>`, a percent), seeded by the ladder's
   `[share]` table for a role they do not set, and the only part a Tuning
   changes, its one Tuning writer the tune script (a ruled `declare` aside).
+  A role the **Fable switch** is off for has no ceiling, whatever the files say.
   The pace is read per Login from the
   quota store at each draw: half the ceiling when the two weekly windows are
   even, less when Fable is further used, more when it is behind, nothing
@@ -2553,6 +2554,14 @@ through time, from attention to merged PRs. Terms only — no implementation.
   **Ceiling**. Plans, the Fable rung and an **Unreachable surface**'s first
   reviewer take Fable first; the arms get what is left (ADR 0079). _Avoid_:
   reserve, cap, quota (alone), bare "ceiling".
+- **Fable switch** — Chorus's one answer, `on` or `off`, to whether anything
+  may choose Fable, asked of the whole or of one place (a drawn role, a
+  Handoff), which a trial can turn on alone (Chorus ADR 0137). Thread asks it
+  wherever it would choose Fable: a **Rung**, a **Role**'s own model or
+  share, a **Fable ceiling**'s move, a Handoff's model. Anything but `on` is
+  off, a failed ask included. Off leaves the operator's files as they are and
+  reads their Fable choices as absent. A model Lachy names by hand never asks
+  it. _Avoid_: Fable flag, model lock, kill switch.
 - **Allowance refusal** — a Fable dispatch that dies twice, read as its
   Login's Fable allowance refused: it runs once more on Opus, and every later
   Fable dispatch of the call runs on Opus at once, each marked fell back

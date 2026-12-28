@@ -7,8 +7,10 @@
 //     `opus` names the recipe, the earlier instance or what remains (a bare `opus` is no outcome);
 //   - the word goes in three places: the doc's front matter (`model:`, alone on its line), the prompt's `Model:` line,
 //     and `create_thread`'s `model`, only where the tool's own schema limits that field to the two words;
-//   - another model Lachy names goes in the prompt's line only; a Rollout launch names none (its `arms:` stamp
-//     decides, ADR 0079), in the Model block, its own paragraph and the call;
+//   - (p81-1, Chorus ADR 0137) the Fable switch is asked first: unless `fable-switch handoff` prints `on` the word is `opus`,
+//     with its own row and prompt line, and the consumer gives the approach to a Fable planner only while it does;
+//   - another model Lachy names goes in the prompt's line only; a Rollout launch names none (the Stage
+//     chooses its lead, Chorus ADR 0137), in the Model block, its own paragraph and the call;
 //   - the consumer's half: a session on the other model says so in its first line and never carries on silently
 //     (handoff-lifecycle.md § Pickup, the prompt's line, open's handoff-doc pickup step 2 and its `<slug>` step 2);
 //   - CONTEXT's Handoff doc entry, README's handoff row and Contracts bullet, and ADR 0017's Status say so.
@@ -33,9 +35,10 @@ const RULES = [
   'life-front', 'life-pickup',
   'ho-model', 'ho-unbuilt', 'ho-named', 'ho-row', 'ho-places', 'ho-other',
   'ho-launch-model', 'ho-launch-para', 'ho-shape', 'ho-call', 'ho-call-enum', 'ho-call-launch',
-  'ho-prompt', 'ho-prompt-note', 'open-doc', 'open-slug', 'ctx', 'readme', 'adr17',
+  'ho-prompt', 'ho-prompt-note', 'ho-switch', 'planner-switch', 'open-doc', 'open-slug', 'ctx', 'readme', 'adr17',
 ].sort()
 
+const SWITCH = '`python3 ~/repos/tools/chorus/scripts/stage/fable-switch handoff`'
 const C = (s) => (s == null ? '' : collapse(s))
 // Is each phrase in the collapsed text, in this order (a later phrase found after the earlier one)?
 const inOrder = (text, phrases) => {
@@ -102,8 +105,16 @@ function check(F) {
   if (!(iShape >= 0 && iShape < iBlock && iBlock < iCommit)) out.add('ho-model')
   need('ho-model', P.MODEL, [
     'estate ADR 0016', '`fable` or `opus`', '`METHOD.md`', 'never put to Lachy as a question',
-    'Three outcomes, the first that fits', 'A model Lachy names for the next session wins over the test',
+    'Three outcomes, the first that fits', 'A model Lachy names for the next session wins over the switch and the test',
   ])
+  // ho-switch: the switch comes before the test, and off has its word, its row and its prompt line.
+  if (!inOrder(C(P.MODEL), [`Run ${SWITCH} first`, 'Unless it prints `on`, a failed command included, the word is `opus`',
+    'its row is `model: opus — the Fable switch is off`', 'On `on`, read § What remains', 'Three outcomes'])) out.add('ho-switch')
+  need('ho-switch', P.NOTE, ['`Model: opus — the Fable switch is off. Not on Opus: say so in your first line.`'])
+  // planner-switch: each of the three places that sends the approach to a Fable planner asks the switch again.
+  for (const text of [P.PICKUP, P.ODOC, (P.TPL ?? []).find((l) => l.startsWith('Model: '))]) {
+    if (!inOrder(C(text), ['give', 'the approach to a Fable planner before the first build', `while ${SWITCH} prints \`on\``])) out.add('planner-switch')
+  }
   need('ho-unbuilt', P.MODEL, [
     'Unfinished first-of-its-kind work stays `fable` until the new thing is built and verified',
     'no recipe exists until it works once', 'a plan, spec or design for this same thing is no recipe',
@@ -129,10 +140,10 @@ function check(F) {
   ])
   need('ho-launch-model', P.MODEL, [
     'Under **Rollout launch.** the doc names no model: no `model:` key, no `Model:` line, no `model` argument and no row',
-    "the Stage opens every rollout's lead on Fable (ADR 0079, amended 2026-12-11)",
+    "the Stage chooses every rollout's lead (Chorus ADR 0137)",
   ])
   if (!inOrder(C(P.LAUNCH), ['Its front matter adds `launches: <rollout slug>`', 'It names no model (**Model.**)'])) out.add('ho-launch-para')
-  need('ho-launch-para', P.LAUNCH, ["the Stage opens every rollout's lead on Fable (ADR 0079, amended 2026-12-11)"])
+  need('ho-launch-para', P.LAUNCH, ["the Stage chooses every rollout's lead (Chorus ADR 0137)"])
   need('ho-shape', P.SHAPE, ['and the `model:` that **Model.** decides (none under **Rollout launch.**)'])
 
   need('ho-call', P.CALL, [
@@ -215,6 +226,12 @@ function controls() {
     ['life-front', 'alone', swap('lifecycle', 'alone on its line with no comment', 'on its line')],
     ['life-pickup', 'silently', swap('lifecycle', ', and never carries on silently', '')],
     ['ho-model', 'question', swap('handoff', ' and never put to Lachy as a question', '')],
+    ['ho-switch', 'unasked', swap('handoff', `Run ${SWITCH} first.`, '')],
+    ['ho-switch', 'failed', swap('handoff', ', a failed command included,', '')],
+    ['ho-switch', 'prompt', swap('handoff', 'Model: opus — the Fable switch is off. Not on Opus', 'Model: opus. Not on Opus')],
+    ['planner-switch', 'pickup', swap('lifecycle', `while ${SWITCH} prints`, 'when the doc says')],
+    ['planner-switch', 'open', swap('open', `while ${SWITCH} prints`, 'when the doc says')],
+    ['planner-switch', 'prompt', swap('handoff', `, while ${SWITCH} prints \`on\`.`, '.')],
     ['ho-unbuilt', 'design-done', swap('handoff', 'stays `fable` until the new thing is built and verified', 'is `opus` once its design is done')],
     ['ho-unbuilt', 'plan-recipe', swap('handoff', 'a plan, spec or design for this same thing is no recipe', 'a plan for it is a recipe')],
     ['ho-named', 'bare', swap('handoff', ': a bare `opus` is never an outcome', '')],
@@ -223,7 +240,7 @@ function controls() {
     ['ho-places', 'call', swap('handoff', "`create_thread`'s `model` (§ Success contract)", 'the task')],
     ['ho-other', 'key', swap('handoff', 'with no `model:` key and no `model` argument', 'and in the front matter')],
     ['ho-launch-model', 'opus', swap('handoff', 'Under **Rollout launch.** the doc names no model', 'Under **Rollout launch.** the doc names `opus`')],
-    ['ho-launch-para', 'gone', swap('handoff', " It names no model (**Model.**): the Stage opens every rollout's lead on Fable (ADR 0079, amended 2026-12-11), and a name on the card would open the lead on that model instead.", '')],
+    ['ho-launch-para', 'gone', swap('handoff', " It names no model (**Model.**): the Stage chooses every rollout's lead (Chorus ADR 0137), and a name on the card would open the lead on that model instead.", '')],
     ['ho-shape', 'gone', swap('handoff', ' and the `model:` that **Model.** decides (none under **Rollout launch.**)', '')],
     ['ho-call', 'adr', swap('handoff', 'Chorus ADR 0089 § Amended 2026-11-26', 'Chorus', callLine)],
     // round 1's wording: a `model` argument whenever the field exists, whatever words it takes
@@ -235,7 +252,7 @@ function controls() {
     ['open-doc', 'silently', swap('open', ', and never carry on silently', '')],
     ['open-slug', 'run-from', swap('open', 'apply the `Run from:` and `model:` checks below', 'apply the `Run from:` check below')],
     ['ctx', 'key', swap('context', '`model:`', '`status:`', ctxEntry)],
-    ['readme', 'row', swap('readme', ' The doc and the prompt name the model the next session starts on, `fable` or `opus` (estate ADR 0016), and on the Stage `create_thread` carries it.', '')],
+    ['readme', 'row', swap('readme', ' The doc and the prompt name the model the next session starts on, `fable` or `opus` (estate ADR 0016; `opus` while Chorus\'s Fable switch is off, Chorus ADR 0137), and on the Stage `create_thread` carries it.', '')],
     ['readme', 'contracts', swap('readme', 'handoff-names-its-model.test.mjs', 'handoff-model.test.mjs')],
     ['adr17', 'task', swap('adr', 'thread-skill-p62-1', 'thread-skill-p62-9')],
   ]

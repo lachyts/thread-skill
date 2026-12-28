@@ -291,7 +291,10 @@ snapshot's `ladder.py`, whose validation refuses every key added after its cut (
 written only once every live rollout's engine root reads it: for each, `HOME=<tmp> python3 <its
 root>/skills/_shared/scripts/ladder.py` with the candidate file at `<tmp>/.config/thread/ladder.toml` exits 0; else wait
 for those rollouts to finish or move (ladder.py's docstring, *Across versions*). An older snapshot's `ladder.py`
-(before p46-10) prints the file's `[share]` as its `share`, never the Rollout settings' resolved ceiling. A
+(before p46-10) prints the file's `[share]` as its `share`, never the Rollout settings' resolved ceiling. One from
+before p81-1 has no `--live` and never asks the Fable switch (Chorus ADR 0137), so its rollout reads the two files as
+written until it ends or moves; the candidate check above stays the bare command, which prints the files as written on
+every version. A
 snapshot cut before p77-1 accepts the retired `[share] lead` and `fable_ceiling_lead`; a later one refuses either, so no
 operator file may name them. A task note's `arms:` stamp and a
 rollout note's `arms: lead=…` (p46-2) are note lines an older engine ignores. A snapshot cut before p134-1 still draws

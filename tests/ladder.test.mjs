@@ -718,3 +718,88 @@ test('L13 the CLI prints the engine view: rollouts.toml\'s ceiling over the [sha
   assert.match(r.stderr, /^WARN: ladder: no Fable ceiling is read: rollouts\.toml .*parallel_ceiling must be an integer >= 1, got 0\n$/)
   assert.ok(!('share' in JSON.parse(r.stdout)), 'a refused rollouts.toml: no share')
 })
+
+// ---- L14: the Fable switch (p81-1, Chorus ADR 0137 decision 7) ---------------------------------------------------------
+// `--live` is the ladder with every choice of Fable the one switch does not allow left out: a rung's model and its plan
+// ask the bare word, a [role], a [share] entry and a rollouts.toml ceiling their role. The switch here is the stub
+// tests/lib/fable-switch.py. Bare prints what the files say and asks nothing: Chorus's trial checks a candidate file
+// with it while the switch still reads off.
+const STUB = path.join(root, 'tests', 'lib', 'fable-switch.py')
+const EVERY_FABLE = render([{ ...R('opus-high'), plan: 'fable' }, R('opus-xhigh', 'opus', 'xhigh'), R('fable-high', 'fable')],
+  undefined, { builder: 'fable' }) + '\n[share]\nmaster-review = 0.5\n'
+
+function everyFable(t) {
+  const home = tmpHome(t)
+  writeLadder(home, EVERY_FABLE)
+  settingsFile(home, ['schema = 10', '[defaults]', 'fable_ceiling_investigator = 40'])
+  return home
+}
+
+// The CLI with the switch reading `stub`: its stdout, and the words it asked, sorted.
+function asked(home, stub, args = ['--live']) {
+  const log = path.join(home, 'asked')
+  fs.rmSync(log, { force: true })
+  const r = spawnSync('python3', ['-B', SCRIPT, ...args], {
+    encoding: 'utf8', env: { ...process.env, HOME: home, THREAD_FABLE_SWITCH: STUB, FABLE_STUB: stub, FABLE_STUB_LOG: log },
+  })
+  assert.equal(r.stderr, '')
+  assert.equal(r.status, 0)
+  return { out: r.stdout, words: fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n').sort() : [] }
+}
+
+test('L14 --live leaves out every Fable choice the switch does not allow, asking each word once; bare asks nothing', (t) => {
+  const home = everyFable(t)
+  const bare = asked(home, 'off', [])
+  assert.deepEqual(bare.words, [], 'bare never asks')
+  assert.deepEqual(JSON.parse(bare.out), {
+    source: ladderPath(home), rungs: [{ ...R('opus-high'), plan: 'fable' }, R('opus-xhigh', 'opus', 'xhigh'), R('fable-high', 'fable')],
+    roles: { builder: 'fable' }, share: { 'master-review': 0.5, investigator: 0.4 },
+  }, 'bare with the switch off is the files as written')
+  const words = ['bare', 'builder', 'investigator', 'master-review']
+  const opus = [R('opus-high'), R('opus-xhigh', 'opus', 'xhigh')]
+  const off = asked(home, 'off')
+  assert.deepEqual(JSON.parse(off.out), { source: ladderPath(home), rungs: opus })
+  assert.doesNotMatch(off.out, /fable/)
+  assert.deepEqual(off.words, words)
+  assert.deepEqual(asked(home, 'on'), { out: bare.out, words }, 'all on: the same bytes as bare')
+  assert.deepEqual(JSON.parse(asked(home, 'builder').out), { source: ladderPath(home), rungs: opus, roles: { builder: 'fable' } },
+    'one place on, the switch itself off: that place alone keeps Fable')
+})
+
+test('L14 --live on a ladder with only Fable rungs is the built-in rungs, and one that names no Fable asks nothing', (t) => {
+  const home = tmpHome(t)
+  writeLadder(home, render([R('fable-high', 'fable'), R('fable-xhigh', 'fable', 'xhigh')]))
+  assertBuiltIn(JSON.parse(asked(home, 'off').out))
+  writeLadder(home, render([R('opus-high'), R('opus-xhigh', 'opus', 'xhigh')], undefined, { builder: 'opus' }))
+  assert.deepEqual(asked(home, 'off').words, [])
+})
+
+test('L14 only the word `on` with exit 0 is on: anything else the switch does is off', (t) => {
+  const home = tmpHome(t)
+  const at = (name, body) => {
+    const p = path.join(home, name)
+    fs.writeFileSync(p, body)
+    return p
+  }
+  const rows = [
+    ['on', at('on.py', 'print("on")'), true],
+    ['a missing script', path.join(home, 'none.py'), false],
+    ['exit 1 after on', at('exit.py', 'print("on"); raise SystemExit(1)'), false],
+    ['ON', at('caps.py', 'print("ON")'), false],
+    ['on now', at('more.py', 'print("on now")'), false],
+    ['nothing', at('empty.py', ''), false],
+    ['bytes that are no text', at('bytes.py', 'import sys; sys.stdout.buffer.write(b"on\\xff")'), false],
+    ['a hang', at('hang.py', 'import time; print("on", flush=True); time.sleep(600)'), false, 1],
+  ]
+  const code = `import importlib.util, json, os, sys
+spec = importlib.util.spec_from_file_location("ladder", sys.argv[1])
+lad = importlib.util.module_from_spec(spec); spec.loader.exec_module(lad)
+for _name, script, _want, *timeout in json.loads(sys.argv[2]):
+    os.environ["THREAD_FABLE_SWITCH"] = script
+    lad.SWITCH_TIMEOUT = timeout[0] if timeout else 60
+    print(json.dumps(lad.fable_on()))`
+  const r = run(home, ['-B', '-c', code, SCRIPT, JSON.stringify(rows)])
+  assert.equal(r.status, 0, r.stderr)
+  const got = r.stdout.trim().split('\n').map((x) => JSON.parse(x))
+  assert.deepEqual(rows.map(([name], i) => [name, got[i]]), rows.map(([name, , want]) => [name, want]))
+})

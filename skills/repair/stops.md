@@ -52,8 +52,9 @@ the rest read the clock.
 
   Commands 1 to 5 and 9 run from this plugin root, on every rollout (each is guard-exempt, unguarded or read-only); 6
   to 8 run from the rollout's own `root`, which command 2 prints.
-- **The model.** The pass runs on Fable at `high`; on a Login whose Fable allowance is spent it runs on Opus, logged,
-  never a stop. Every recording command passes `--ran <model id>`, so each ledger line says what ran. It is not a
+- **The model.** The pass runs on Fable at `high` while `python3 ~/repos/tools/chorus/scripts/stage/fable-switch` prints `on`
+  (Chorus ADR 0137), else on Opus at `high`, a failed command included; on a Login whose Fable allowance is spent it
+  runs on Opus, logged, never a stop. Every recording command passes `--ran <model id>`, so each ledger line says what ran. It is not a
   scheduled scan that stays on Opus: each stop takes a judgement no script makes (which rule fits, whether a written
   ruling answers this gate, how to frame a proposal by how-lachy-decides § The Framing), the pass works across every
   project's rollouts, and a wrong call signs or parks in his name.
@@ -374,7 +375,7 @@ ask-nothing mode, its **Under the Stops pass.** When S2 to S5 wrote, run `stops`
   - *An item nothing placed* (the run stopped, or the item left it), its `--finish` refused: `stops-record --act left
     --key <key> --home <home> --refused '<the run's stop line, or why the item left the run>'`.
 - **Its model.** Each fork runs on the pass's own model (S0 **The model.**): no fork picks or switches one, since a
-  run's grades and gate sweeps are judgements of the kind the pass is on Fable for.
+  run's grades and gate sweeps are judgements of the pass's own kind.
 - **The place.** A parallel run takes the checkout an owed row's place names as its target repo. A serial run keeps
   an owed member only where S2 puts it in the checkout its place names; S2 plans from the member's own `## Launch`,
   which the pass never writes, so most rerouted chain members are dropped before S5 and stay owed for their project's

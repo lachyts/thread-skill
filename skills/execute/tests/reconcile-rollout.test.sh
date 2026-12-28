@@ -169,7 +169,7 @@ judge = "xhigh"
 review = "max"
 EOF
 mknote task-legacy-esc in_progress
-HOME="$LH" python3 "$SCRIPT" reconcile --result "$TMP/legacy.json" --tasks-dir "$TMP" >/dev/null 2>&1 || { echo "FAIL - legacy (file): exit"; fail=1; }
+THREAD_FABLE_SWITCH="$HERE/../../../tests/lib/fable-switch.py" FABLE_STUB=on HOME="$LH" python3 "$SCRIPT" reconcile --result "$TMP/legacy.json" --tasks-dir "$TMP" >/dev/null 2>&1 || { echo "FAIL - legacy (file): exit"; fail=1; }
 check "legacy escalated: the ladder file's top rung" "rung: fable-high" "$TMP/task-legacy-esc.md"
 # A refused ladder file: an ERROR naming the slug, exit 1, nothing stamped.
 printf '[[rung]]\nname = "Opus"\n' > "$LH/.config/thread/ladder.toml"

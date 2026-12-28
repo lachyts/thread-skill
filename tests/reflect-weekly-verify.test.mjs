@@ -65,6 +65,7 @@ test('moot: a yes that cannot apply is recorded under its section; the task can 
 
 // ---- rung ------------------------------------------------------------------------------------------------------------------
 
+const switchReads = (stub) => ({ THREAD_FABLE_SWITCH: path.join(root, 'tests', 'lib', 'fable-switch.py'), FABLE_STUB: stub })
 const hasTomllib = spawnSync('python3', ['-c', 'import tomllib']).status === 0
 
 test('rung: the built-in ladder is opus-xhigh with no note; no opus rung is exit 2', (t) => {
@@ -74,17 +75,19 @@ test('rung: the built-in ladder is opus-xhigh with no note; no opus rung is exit
   assert.equal(r.stderr, '')
 })
 
-test('rung: an operator ladder whose top is fable and whose opus rung is high: no note, the rung is a reference only (ADR 0079 d5); no opus rung is exit 2', { skip: !hasTomllib && 'no tomllib' }, (t) => {
+test('rung: an operator ladder whose top is fable and whose opus rung is high: no note, the rung is a reference only (ADR 0079 d5); no opus rung is exit 2; the Fable switch off names no Fable (p81-1)', { skip: !hasTomllib && 'no tomllib' }, (t) => {
   const h = setup(t)
   const p = path.join(h.home, '.config', 'thread', 'ladder.toml')
   fs.mkdirSync(path.dirname(p), { recursive: true })
   const rung = (name, model, effort) => `[[rung]]\nname = "${name}"\nmodel = "${model}"\neffort = "${effort}"\njudge = "high"\nreview = "xhigh"\n`
   fs.writeFileSync(p, rung('opus-high', 'opus', 'high') + rung('fable-xhigh', 'fable', 'xhigh'))
-  const r = ok(h, ['rung'])
-  assert.deepEqual(JSON.parse(r.stdout), { rung: 'opus-high', model: 'opus', effort: 'high', judge: 'high', review: 'xhigh', top: 'fable-xhigh', topModel: 'fable' })
+  const r = ok(h, ['rung'], switchReads('on'))
+  const high = { rung: 'opus-high', model: 'opus', effort: 'high', judge: 'high', review: 'xhigh' }
+  assert.deepEqual(JSON.parse(r.stdout), { ...high, top: 'fable-xhigh', topModel: 'fable' })
+  assert.deepEqual(JSON.parse(ok(h, ['rung'], switchReads('off')).stdout), { ...high, top: 'opus-high', topModel: 'opus' })
   assert.equal(r.stderr, '', 'the Reflection runs on the lock\'s model, so no rung effort is noted')
   fs.writeFileSync(p, rung('fable-xhigh', 'fable', 'xhigh'))
-  const none = reflect(h, ['rung'])
+  const none = reflect(h, ['rung'], switchReads('on'))
   assert.equal(none.status, 2)
   assert.match(none.stderr, /has no opus rung to report/)
   assert.doesNotMatch(none.stderr, /xhigh/, 'no rule the lock retired is cited')

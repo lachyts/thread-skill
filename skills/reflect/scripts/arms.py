@@ -10,7 +10,7 @@ verdict_key, arms_key, ARM_ROLES, ARMS_COUNT_KEYS), as grades.py does. Every vau
 is span's, passed in as a value or a memoised callable:
 
     reading(records, since, until, *, read, arm_stamp, hands_off, escapes, breaches, ceiling, ceiling_error, bounds,
-            bounds_error, earlier, canon, built_in) -> block
+            bounds_error, earlier, canon, built_in, switched_off) -> block
     holds_row(block) -> bool                line(block, rid, since, until) -> the `arms` line's fields
     review_reading(rounds, *, earlier) -> block (fresh-review's arms, below; span.json's freshReviewArms)
     review_holds_row(block) -> bool         review_line(block, rid, since, until) -> the `review-arms` line's fields
@@ -22,14 +22,15 @@ lines included); since and until are ms; read the slugs span read this week (mod
 Escape friction items of every span entry, read and escapes-only; breaches the (rollout, Guardrail) pairs close counts
 (a read rollout whose breachCounts is true); ceiling each role's resolved Fable ceiling ({role: {percent, ...}},
 rollout-settings.py's fable_ceilings(): rollouts.toml's fable_ceiling_<role>, else ladder.toml's [share] seed, p46-10; a
-role with none absent), or None when the ladder or rollouts.toml is refused, whose reason is ceiling_error; bounds the
+role with none absent), or None when the ladder or rollouts.toml is refused, whose reason is ceiling_error; switched_off
+the roles whose ceiling the Fable switch took out (ladder.py's live_shares(), p81-1), each absent from ceiling; bounds the
 [guardrails] bounds (score.py's guardrail_bounds of rollout-settings.py's resolve with no repo; bounds_error names a
 refused settings file, read as the built-ins); earlier the `arms` lines of closed Reflections in file order, never this
 Reflection's own; canon the slug rule every join goes through (escapes.py's _canon); built_in the built-in ladder's rung
 names (ladder.py's BUILT_IN), bottom first.
 
 The roles. ROLES: the drawn roles (master-review, builder, investigator: run_record's ARM_ROLES). A rollout's lead is in
-no arm since p134-1 (ADR 0079 amended 2026-12-11: every lead is Fable): an older rollout note's `arms: lead=` stamp, a
+no arm since p134-1 (ADR 0079 amended 2026-12-11: Chorus chooses every lead's model): an older rollout note's `arms: lead=` stamp, a
 `lead` role on an earlier `arms` line and that line's fableCalls.leads count are left unread. A task has a drawn role
 when its stamp names it or a role-call line of it carries it; a task with neither (begun before the draw, or never
 dispatched) has every drawn role, in no arm. Planning has no arm: it gets a before and after (Plans, below), never a
@@ -102,7 +103,8 @@ signal is the verdict's (win, loss, or the trade's), null when thin or even; dir
 Proposal. from = ceiling[role]'s percent, the role's resolved Fable ceiling. With no ceiling for the role (neither
 rollouts.toml nor the seed names it, or the ladder or rollouts.toml is refused), from is null and held "no Fable ceiling
 for <role> (rollouts.toml fable_ceiling_<key>, else ladder.toml's [share])"; only a refusal adds a flag, `arms: no Fable
-ceiling is read (<why>)`. to = from + STEP x direction; outside [0, 100] there is no proposal (held "at the
+ceiling is read (<why>)`. A role in switched_off reads from null too, held "the Fable switch is off for <role>: no ceiling
+moves", its arms and verdict as measured. to = from + STEP x direction; outside [0, 100] there is no proposal (held "at the
 edge"). kid = RR.arms_key(role, signal). agreement is run_record's arms Agreement rule: 1 for this week, then earlier's
 lines newest first, a line with the role absent or thin skipped, the same signal at the same from adding 1, anything
 else ending the walk.
@@ -389,7 +391,7 @@ def revert_guard(o, f, bound):
     return {name: [x for x in (_tokens_over(d, po, pf, bound),) if x] for name, d in (("widening", 1), ("narrowing", -1))}
 
 
-def propose(role, o, f, frm, earlier, breaches, bound):
+def propose(role, o, f, frm, earlier, breaches, bound, switched_off=()):
     """A role's verdict and proposal through the hold order (the docstring's Proposal and Hold order)."""
     v, signal, direction = verdict(o, f)
     out = {"verdict": v, "signal": signal, "direction": direction, "from": frm, "to": None, "kid": None,
@@ -401,6 +403,9 @@ def propose(role, o, f, frm, earlier, breaches, bound):
         return out
     if v == "even":
         out["held"] = "even: the two arms read the same on both headlines"
+        return out
+    if role in switched_off:
+        out["held"] = "the Fable switch is off for %s: no ceiling moves" % role
         return out
     if frm is None:
         out["held"] = "no Fable ceiling for %s (rollouts.toml fable_ceiling_%s, else ladder.toml's [share])" % (
@@ -437,7 +442,8 @@ def propose(role, o, f, frm, earlier, breaches, bound):
 # ---- the reading ------------------------------------------------------------------------------------------------------
 
 def reading(records, since, until, *, read=(), arm_stamp=None, hands_off=None, escapes=(), breaches=(), ceiling=None,
-            ceiling_error=None, bounds=None, bounds_error=None, earlier=(), canon=None, built_in=()):
+            ceiling_error=None, bounds=None, bounds_error=None, earlier=(), canon=None, built_in=(),
+            switched_off=()):
     """The arms block (the docstring's Output) over span's records and the values span passes in."""
     canon = canon or _lower
     arm_stamp = arm_stamp or (lambda _t: None)
@@ -693,7 +699,7 @@ def reading(records, since, until, *, read=(), arm_stamp=None, hands_off=None, e
             out["escapesPerLanded"] = _rate(s["escapes"], s["landed"], 4)
             out["tokensPerMerge"] = _rate(s["tokens"], s["tokenTasks"], 1)
             arms[a] = out
-        prop = propose(r, stats[r]["opus"], stats[r]["fable"], pct.get(r), earlier, breaches, bound)
+        prop = propose(r, stats[r]["opus"], stats[r]["fable"], pct.get(r), earlier, breaches, bound, switched_off)
         roles_out[r] = dict({"opus": arms["opus"], "fable": arms["fable"],
                              "excluded": {k: len(excluded[r][k]) for k in RR.ARMS_EXCLUDED}},
                             **prop, revertGuard=revert_guard(stats[r]["opus"], stats[r]["fable"], bound),
