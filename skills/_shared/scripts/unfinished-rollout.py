@@ -611,7 +611,7 @@ ctx: a row's `scheduled:` hold, p60-5, and the past peaks a Weight reads); defau
   last Leg closed with a handoff and no hand-over line yet, `closing Leg N`, or a last Leg handed off to a `started`
   session that has not begun, one whose begin waited included, since begin writes nothing on a begin wait: P41-3); it
   has no manual hand-over standing; and leg.py's restart_of, from the contention-free plan for its next Leg, is a
-  finish, claim, wait or complete with no blockedBy (a missing or malformed `chain_copies:`, or a missing Chain copy,
+  finish, claim, wait, review or complete with no blockedBy (a missing or malformed `chain_copies:`, or a missing Chain copy,
   keeps it off).
   An open Leg whose Leg lease reads lapsed at --now (leg.py's open_leg_lapsed, the room's rule below) is no Leg
   session: its `live` chain is listed, its prompt restart_of's `--take-over` form, so the Stage restarts it (P36-15),

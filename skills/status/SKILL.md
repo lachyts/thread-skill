@@ -958,7 +958,8 @@ dependants. Exit 1 means the note is gone or not serial: report its `error`. Ren
   pasted). No block for a terminal chain.
 - **Stall.** When `stall` is set: each claimed task with its owner and its Leg's outcome, then `stall.why`.
 - **Restart.** When `restart` is set: `Leg <restart.leg>` in `restart.launch` (or "any launch, from
-  `restart.cwd`" when `restart.anyLaunch`), its `task`, "take-over" when `restart.takeOver`, and "blocked by
+  `restart.cwd`" when `restart.anyLaunch`), its `task` (null with no `anyLaunch`: its `tldr`, which names the land
+  review that Leg opens for, p80-2), "take-over" when `restart.takeOver`, and "blocked by
   `<restart.blockedBy>`" when set. A `surface held by [[<B>]] (<token>)` blocker (ADR 0060) reads "waits its turn:
   [[<B>]] now holds <token>, which Leg <restart.leg> writes", and `surface re-check failed: <line>` is shown as it is.
   With `restart.cycle` set (ADR 0090 d3; CONTEXT.md **Hold cycle**), that blocker reads "a hold cycle: [[<a>]] and

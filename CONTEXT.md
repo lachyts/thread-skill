@@ -797,7 +797,8 @@ through time, from attention to merged PRs. Terms only — no implementation.
   `chain/<rollout-slug>` after each `done` and at each close (never a
   rebase), then fast-forwards the primary to it, never stashing, under a
   per-repo lock (ADR 0067 d3); a merge a Leg resolved by hand gets one
-  clean-room review of its resolution before that fast-forward (p36-19);
+  clean-room review of its resolution before that fast-forward (p36-19),
+  run by a Leg opened in that copy (p80-2);
   each land carries the copy's ignored outputs under the chain's surfaces
   (media a Leg renders, say) into the primary, never over a newer file;
   after Complete, `leg.py land --retire` carries them once more, then
