@@ -7,10 +7,11 @@
 //   - every fork of his goes on the grill's list, with no `Gates:` line (grill-fit.md step 4);
 //   - the prompt says "grill" in its first sentence and runs the grill skill by its slash name before anything is
 //     built. Chorus's approach reader takes a brief for a build unless the opening says so;
-//   - a plain handoff's prompt is unchanged, and its closing line is still § Build the handoff prompt's second fence.
+//   - a plain handoff's prompt is unchanged.
 //
 // One pure check(files) returns the sorted names of the failed rules: the real tree gives [], and each control swaps
-// one string in memory and must fail exactly its rule. The last test holds every rule to a control. Reads files only.
+// one string in memory and must fail exactly its rule. With no files at all every rule fails, so check({}) names them
+// all, and the last test holds each to a control. Reads files only.
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { collapse, fencedBlocks, lineOf, readIf, section, slice } from '../lib/contract-text.mjs'
@@ -23,20 +24,25 @@ const PATHS = {
   readme: 'README.md',
   adr: 'docs/adr/0017-a-pending-handoff-owns-the-continuation.md',
 }
-const RULES = ['closing', 'doc', 'docs', 'fit', 'launch', 'next', 'plain', 'prompt', 'skill', 'trigger']
 
 const OPENING = `You're continuing "<task title>" mid-stream — a live handoff that opens in a grill, not a cold pickup.`
 const NEXT_MOVE = "Next move: run /<grill-with-docs | grill-me> before anything else, on the open forks in the doc's § What " +
-  'remains: <fork>; <fork>. Nothing is built until Lachy has settled them. Then: <what After the grill. names>. If the ' +
-  'host refuses the consumed mark while you grill, set it when the grill ends.'
-// The plain template, line by line: a line whose wording another contract holds is matched by its prefix, the three
-// this mode replaces or leaves out are matched whole.
+  "remains: <fork>; <fork>. Nothing is built until Lachy has settled the grill's questions. Then: <what After the grill. " +
+  'names>. If the host refuses the consumed mark while you grill, set it when the grill ends.'
+// The plain template, line for line. Its Model: line is held by its label only: handoff-names-its-model.test.mjs holds
+// that line's wording.
 const PLAIN = [
-  /^You're continuing "<task title>" mid-stream — a live handoff, not a cold pickup\.$/,
-  /^Run from: /, /^Model: /, /^Read first: /, /^Context: /, /^Also read: /, /^Suggested skills: /,
-  /^Gates: <fork> returns to Lachy via grill-me — report the fork and its evidence, do not resolve it downstream$/,
-  /^Next move: <the single concrete next step>$/,
-]
+  `You're continuing "<task title>" mid-stream — a live handoff, not a cold pickup.`,
+  'Run from: <abs dir> — launch the session there; a cd from another launch directory is reset.',
+  'Model: ',
+  'Read first: <home>/docs/handoffs/<YYYY-MM-DD>-<slug>.md (absolute path) — then mark it consumed: set ' +
+    '`status: consumed` in its front matter (no commit; your thread:close deletes it).',
+  "Context: <2–5 lines: goal, state of play, what's built/decided, what's blocked.>",
+  'Also read: <key file paths / artefact links>',
+  'Suggested skills: <skills the next agent should invoke>',
+  'Gates: <fork> returns to Lachy via grill-me — report the fork and its evidence, do not resolve it downstream',
+  'Next move: <the single concrete next step>',
+].join('\n')
 
 const C = (s) => (s == null ? '' : collapse(s))
 // Is each phrase in the text, in this order?
@@ -87,7 +93,7 @@ function check(F) {
   need('skill', part('Which skill.'), [
     '`Run from:` directory', '`grill-with-docs` when it holds a `CONTEXT.md` or a `CONTEXT-MAP.md`',
     '`git -C <dir> rev-parse --show-toplevel` succeeds', 'else `grill-me`', 'With neither installed',
-    '/skills/_shared/asking.md` § 5',
+    '`interview Lachy by <abs path>/asking.md § 5`', '`an interview by asking.md § 5`',
   ])
 
   const lines = mode == null ? [] : fencedBlocks(mode)[0] ?? []
@@ -95,9 +101,8 @@ function check(F) {
   need('prompt', part('The prompt.'), ['first in `Suggested skills:`'])
 
   const build = section(F.handoff, /^## Build the handoff prompt/)
-  const [tpl = [], closing = []] = build == null ? [] : fencedBlocks(build)
-  if (tpl.length !== PLAIN.length || PLAIN.some((re, i) => !re.test(tpl[i])) || tpl.some((l) => l.includes('/grill'))) out.add('plain')
-  if (!closing[0]?.startsWith('**Handed off. ')) out.add('closing')
+  const tpl = build == null ? [] : fencedBlocks(build)[0] ?? []
+  if (tpl.map((l) => l.replace(/^Model: .*/, 'Model: ')).join('\n') !== PLAIN) out.add('plain')
 
   need('next', lineOf(F.next, /^\s*- \*\*`handoff`\*\*/), [
     'dispatch it as `--grill`', 'says it opens in a grill', 'stays a `Gates:` line',
@@ -132,10 +137,10 @@ const controls = () => [
   ['fit', 'fragment', swap('fit', 'no gate line; 2(a) is unchanged', 'its gate line; 2(a) is unchanged')],
   ['skill', 'repo', swap('handoff', '`git -C <dir> rev-parse --show-toplevel` succeeds', 'he says so')],
   ['prompt', 'opening', swap('handoff', OPENING, OPENING.replace(' that opens in a grill', ''))],
-  ['prompt', 'built', swap('handoff', ' Nothing is built until Lachy has settled them.', '')],
-  ['prompt', 'slash', swap('handoff', 'run /<grill-with-docs | grill-me>', 'run <grill-with-docs | grill-me>')],
+  ['prompt', 'built', swap('handoff', " Nothing is built until Lachy has settled the grill's questions.", '')],
+  ['prompt', 'slash', swap('handoff', 'Next move: run /<grill-with-docs', 'Next move: run <grill-with-docs')],
   ['plain', 'grilled', swap('handoff', 'Next move: <the single concrete next step>', 'Next move: run /grill-me, then <the single concrete next step>')],
-  ['closing', 'moved', swap('handoff', '```\n**Handed off. ', '```\n```\n\n```\n**Handed off. ')],
+  ['plain', 'skills', swap('handoff', 'Suggested skills: <skills', 'Suggested skills: grill-with-docs first, then <skills')],
   ['next', 'flag', swap('next', 'dispatch it as `--grill`', 'dispatch it')],
   ['next', 'confirm', swap('next', " (a handoff that opens in a grill puts it among the grill's forks instead)", '')],
   ['docs', 'adr', swap('adr', 'by thread-skill-p81-2', 'by thread-skill-p81-9')],
@@ -152,5 +157,5 @@ test('each control fails exactly its rule', () => {
 })
 
 test('every rule has a control', () => {
-  assert.deepEqual([...new Set(controls().map(([rule]) => rule))].sort(), RULES)
+  assert.deepEqual([...new Set(controls().map(([rule]) => rule))].sort(), check({}))
 })

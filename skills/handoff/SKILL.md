@@ -166,13 +166,13 @@ His pick of 2026-12-27: "Hand off, then grill there" (ADR 0017's 2026-12-29 amen
 
 **Fit.** Every fork that the grill-fit check's step 2(b) returns goes under **Forks open.** and gets no `Gates:` line, an open confirm a dispatching `thread:next` carried included, word for word. A fork the consumer can settle (step 2(a)) is still "decide X from Y". When the check finds no fork of his, the grill still runs, because he asked for it: **Forks open.** says none is known yet, and the grill starts from the goal. No fork is put to him in this session.
 
-**Which skill.** Decided on the `Run from:` directory `<dir>`, never on this session's own: `grill-with-docs` when it holds a `CONTEXT.md` or a `CONTEXT-MAP.md`, or when `git -C <dir> rev-parse --show-toplevel` succeeds; else `grill-me`. With neither installed (they are personal skills, and this plugin is public), the interview runs by `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 5: that file's absolute path and `§ 5` stand where the skill's name would, in the prompt and in the output row.
+**Which skill.** Decided on the `Run from:` directory `<dir>`, never on this session's own: `grill-with-docs` when it holds a `CONTEXT.md` or a `CONTEXT-MAP.md`, or when `git -C <dir> rev-parse --show-toplevel` succeeds; else `grill-me`. With neither installed (they are personal skills, and this plugin is public), the interview runs by `${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md` § 5: the `Next move:` line says `interview Lachy by <abs path>/asking.md § 5` where it says `run /<grill-with-docs | grill-me>`, `Suggested skills:` names no grill skill, and the output row says `an interview by asking.md § 5` where it says `/<skill>`.
 
-**The prompt.** § Build the handoff prompt's template, with no `Gates:` line, the grill skill first in `Suggested skills:`, and its opening and `Next move:` lines replaced by these two. With no fork known yet, the second reads `on the goal in the doc's § What remains` where it names the forks:
+**The prompt.** § Build the handoff prompt's template, with no `Gates:` line, the grill skill first in `Suggested skills:`, and its opening and `Next move:` lines replaced by these two. With no fork known yet, the second says `on the goal in the doc's § What remains` where it says `on the open forks in the doc's § What remains: <fork>; <fork>`:
 
 ```
 You're continuing "<task title>" mid-stream — a live handoff that opens in a grill, not a cold pickup.
-Next move: run /<grill-with-docs | grill-me> before anything else, on the open forks in the doc's § What remains: <fork>; <fork>. Nothing is built until Lachy has settled them. Then: <what After the grill. names>. If the host refuses the consumed mark while you grill, set it when the grill ends.
+Next move: run /<grill-with-docs | grill-me> before anything else, on the open forks in the doc's § What remains: <fork>; <fork>. Nothing is built until Lachy has settled the grill's questions. Then: <what After the grill. names>. If the host refuses the consumed mark while you grill, set it when the grill ends.
 ```
 
 **Output row.** `grill: opens with /<skill> on <N> open fork(s)`, or `grill: opens with /<skill> on the goal, no fork known yet`.
