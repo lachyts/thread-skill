@@ -93,7 +93,7 @@ function check(F) {
   need('skill', part('Which skill.'), [
     '`Run from:` directory', '`grill-with-docs` when it holds a `CONTEXT.md` or a `CONTEXT-MAP.md`',
     '`git -C <dir> rev-parse --show-toplevel` succeeds', 'else `grill-me`', 'With neither installed',
-    '`interview Lachy by <abs path>/asking.md § 5`', '`an interview by asking.md § 5`',
+    '`interview Lachy by ${CLAUDE_PLUGIN_ROOT}/skills/_shared/asking.md § 5`', '`an interview by asking.md § 5`',
   ])
 
   const lines = mode == null ? [] : fencedBlocks(mode)[0] ?? []
