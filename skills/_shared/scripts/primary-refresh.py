@@ -207,15 +207,16 @@ never from `stuck`): when the primary's own reading (c2) is a Green tip behind o
 copy, else the primary's; one with no master_run, or none, is skipped with no line) runs master_run(<primary>, <d>,
 <origin's tip as c2 read it>, act=True, budget MASTER_BUDGET (60 s), now=the pass's time) in process through this
 pass's child runner; its docstring holds the rules. It reads master's newest `full suite` run and asks GitHub to re-run
-it when its only non-passing jobs never got a runner (cancelled with no steps), at most twice a run, its ledger in
-green-tip.json, so a runner that never arrives no longer leaves the Green tip trailing until the next push. An --also
-checkout is never asked. A pass that asked prints one line after the checkout lines (so the first line, which the smoke
-and the reset-primary trigger read, is unchanged): `master run: re-ran run <n> (id <id>; <k> jobs cancelled; <a> of
-2)`, `master run: GitHub refused the re-run of run <n> (id <id>): <why>`, or `master run: the re-run of run <n> (id
-<id>) failed (<why>): asked again after 1 h`. The primary's wait, when it has one, takes the reading's cause and
-causeKind (infra, running, red or stopped); `none` drops both; `unread` leaves them as they are. An exception is one
-stderr line, `WARN: primary-refresh: master run: <Type>: <msg>`, and changes no outcome, spell or write; a signal
-stops it as any child. It adds up to about 62 s to a pass, inside launchd's 300 s interval.
+it when its only non-passing jobs never got a runner (cancelled with no steps), twice promptly and then at most once an
+hour until a day after the run's first attempt (p83-7), its ledger in green-tip.json, so a runner that never arrives no
+longer leaves the Green tip trailing until the next push. An --also checkout is never asked. A pass that asked prints
+one line after the checkout lines (so the first line, which the smoke and the reset-primary trigger read, is unchanged):
+`master run: re-ran run <n> (id <id>; <k> jobs cancelled; <a> of 2)` (`ask <a>, one an hour)` past the second), `master
+run: GitHub refused the re-run of run <n> (id <id>): <why>`, or `master run: the re-run of run <n> (id <id>) failed
+(<why>): asked again after 1 h`. The primary's wait, when it has one, takes the reading's cause and causeKind (infra,
+running, red or stopped); `none` drops both; `unread` leaves them as they are. An exception is one stderr line, `WARN:
+primary-refresh: master run: <Type>: <msg>`, and changes no outcome, spell or write; a signal stops it as any child. It
+adds up to about 62 s to a pass, inside launchd's 300 s interval.
 
 stuck, a read that writes nothing (no rotation, no prune, no fetch, no temp file): the spells due now, for
 /thread:status's Primary refresh line. It prints one JSON line, {"state": <path>, "stuck": [{key, name, kind, since,
@@ -1506,9 +1507,9 @@ def _master_step(primary, branch, gp, waits, now):
     rr, run = m.get("rerun") or {}, m.get("run") or {}
     said = f"run {run.get('number')} (id {run.get('id')}"
     if rr.get("result") == "made":
-        n = len(m.get("jobs") or [])
-        _line(primary, f"master run: re-ran {said}; {n} job{'' if n == 1 else 's'} cancelled; {rr.get('attempt')} of "
-                       f"{getattr(gt, 'RERUN_MAX', 2)})")
+        n, a, most = len(m.get("jobs") or []), rr.get("attempt"), getattr(gt, "RERUN_MAX", 2)
+        _line(primary, f"master run: re-ran {said}; {n} job{'' if n == 1 else 's'} cancelled; "
+                       + (f"{a} of {most})" if a <= most else f"ask {a}, one an hour)"))
     elif rr.get("result") == "refused":
         _line(primary, f"master run: GitHub refused the re-run of {said}): {rr.get('why')}")
     elif rr.get("result") == "failed":
