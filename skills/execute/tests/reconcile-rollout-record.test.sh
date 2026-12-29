@@ -280,7 +280,7 @@ ok "$(rrs bind-run --tasks bt --run-id wf_bj9 --call integrate --journal-dir "$J
 ok "$(rrs bind-run --tasks bt --run-id wf_bj1 --call integrate --journal-dir "$TMP/missing" --tasks-dir "$V" 2>/dev/null; echo $?)" 1 \
   "a dir that does not exist is refused"
 ok "$(since bj "$M")" "" "the refusals record nothing"
-ok "$(rrs bind-run --tasks bt --run-id wf_bj1 --call integrate --journal-dir "$J/" --tasks-dir "$V" --now "$NOW")" \
+ok "$(rrs bind-run --tasks bt --run-id wf_bj1 --call integrate --journal-dir "$J/" --tasks-dir "$V" --now "$NOW" | head -n 1)" \
   "bt: run-bound wf_bj1 call=integrate journalDir=$J" "the session's workflows/ dir is accepted while the call is in flight"
 ok "$(since bj "$M" '[d["runId"], d["journalDir"], d["call"]]')" "[\"wf_bj1\",\"$J\",\"integrate\"]" "run-bound records the workflows/ dir"
 mkdir -p "$TMP/landed"
@@ -291,6 +291,38 @@ python3 -c 'import json, sys; json.dump({"runId": "wf_bj1", "status": "completed
 out=$(rrs fold-journals --rollout bj 2>&1)
 has "$out" "folded wf_bj1 [[bt]] integrate status=completed tokens=4321 durationMs=9000 agents=2" "fold-journals folds the call once its journal lands"
 has "$out" "fold-journals: bj: 1 folded, 0 already folded, 0 unchanged, 0 warnings" "no journal warning"
+
+echo "== 9c. each launch's bind-run is printed whole, the runId its only blank, and runs as printed (p83-2, ADR 0085 d7)"
+mkro bl; mkt bl1 bl in_progress; mkt bl2 bl in_progress; mkt bl3 bl review "pr: $PR/91" "ready: 2026-10-05T09:00+00:00"
+mkdir -p "$TMP/cfg2/projects/-proj"; : > "$TMP/cfg2/projects/-proj/sess-2.jsonl"
+# msl <slug> [flags…]: mark-started's printed bind-run command. run_as <command> <runId>: it, run with the blank filled.
+msl() { local t=$1; shift; rrs mark-started --tasks "$t" --rollout "$V/bl.md" --tasks-dir "$V" --now "$NOW" "$@" 2>"$TMP/ms.err" | sed -n "s/^$t: bind-run //p"; }
+run_as() { CLAUDE_CONFIG_DIR="$TMP/cfg2" CLAUDE_CODE_SESSION_ID=sess-2 bash -c "${1/<runId>/$2}"; }
+c=$(msl bl1)
+ok "$c" "python3 $(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$SCRIPT") bind-run --tasks bl1 --tasks-dir $V --call task --run-id '<runId>' || true" \
+  "mark-started prints a start's bind-run whole"
+run_as "$c" wf_l1 >/dev/null
+run_as "$(msl bl1 --start resume)" wf_l2 >/dev/null
+run_as "$(msl bl2 --start revise)" wf_l3 >/dev/null
+rrs mark-integrating --tasks bl3 --tasks-dir "$V" --now "$NOW" >/dev/null
+o4=$(rrs bind-run --tasks bl3 --run-id wf_l4 --call integrate --journal-dir "$J" --tasks-dir "$V" 2>/dev/null)
+ok "$o4" "" "a refused bind prints no resume line"
+mkdir -p "$SESS/subagents/workflows/wf_l4"
+o4=$(rrs bind-run --tasks bl3 --run-id wf_l4 --call integrate --journal-dir "$J" --tasks-dir "$V")
+run_as "$(sed -n 's/^bl3: bind-run on a resume //p' <<< "$o4")" wf_l5 >/dev/null
+ok "$(python3 - "$(recf bl)" <<'PY'
+import json, sys
+for d in map(json.loads, open(sys.argv[1])):
+    if d["kind"] == "run-bound":
+        print(d["task"], d["runId"], d["call"], d.get("resumedFrom", "-"))
+PY
+)" "bl1 wf_l1 task -
+bl1 wf_l2 task wf_l1
+bl2 wf_l3 revise -
+bl3 wf_l4 integrate -
+bl3 wf_l5 integrate wf_l4" "a start, its resume, a seeded revise and an integrate call's resume each bind as printed"
+mkt bl4 bl in_progress
+ok "$(msl bl4 --start resume)|$(grep -c '^WARN: mark-started: bl4: the Run record binds no task call' "$TMP/ms.err")" "|1" "a resume of a call never bound: no line, one WARN"
 
 echo "== 10. a rejected integrate row -> lane-freed(reject) only"
 M=$(cnt ro)
