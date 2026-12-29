@@ -321,6 +321,9 @@ ok "$rc|$(tail -1 "$THREAD_EVENTS_DIR/cleared.jsonl" | q "$(cat)" 'd["act"], "re
 has "$err" 'WARN' "R1 (k): … with one WARN"
 stops; ok "$(k sk act)" "wait for a Leg" "R1 (k): … and the row is handed back all the same"
 RNOW=$NOWUS RN stops-record --begin --act handed-back --key "$KL" --home sl --why w; R hand-back --tasks sl --now "$(q "$out" 'd["now"]')"
+# p83-4: its began's handedAt put back to microseconds, as an unfloored writer leaves it: still its record line's instant
+sed -i.bak '$s/T00:00:00\.123000+/T00:00:00.123456+/' "$THREAD_EVENTS_DIR/cleared.jsonl" && rm "$THREAD_EVENTS_DIR/cleared.jsonl.bak"
+ok "$(tail -1 "$THREAD_EVENTS_DIR/cleared.jsonl" | q "$(cat)" 'd["handedAt"]')" "$NOWUS" "R1 (l): the began's handedAt is in microseconds"
 stops "$NOWUS"; ok "$(s '[(x["home"], x["stands"]) for x in d["unrecorded"]]')|$(s 'd["due"]')|$(s '"sl" in [x["task"] for x in d["stops"]]')" "[('sl', False)]|2|False" \
   "R1 (l): a cut after hand-back: unrecorded, stands false, due, no handed-back item yet" 
 fm sl owner lead-y; fm sl handed_back

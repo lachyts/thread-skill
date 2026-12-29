@@ -3300,6 +3300,13 @@ def _parse_ts(value):
         return None
 
 
+def _parse_ts_ms(value):
+    """_parse_ts floored to the millisecond, the Run record's own precision (run_record._stamp floors a ts the same
+    way), or None: how a stored instant is matched to its record line (p83-4)."""
+    ts = _parse_ts(value)
+    return ts and ts.replace(microsecond=ts.microsecond // 1000 * 1000)
+
+
 def _room_standing(last, now, bound=ROOM_STOP_BOUND, alive=None):
     """The room-stop rule's one copy (p29-7), on a _last_room_stop result: 0 under the bound, 4 at or past it (or an
     unparseable stamp), 5 with no start line last (step-boundary.py stands' exits). The hold (p39-12): with `alive` (a
@@ -22250,7 +22257,7 @@ def _stops_post(d, tasks_dir) -> bool:
     already parked by the pass, a left-out or taken-out task parked by the pass; scheduled (p72-10), at least one of its
     tasks placed since it began, in a live rollout or landed in one closed since (_stops_placed; its closing line names
     any other); answered, its rollout's Run record holds an `answer-recorded` line for its task at `answerAt` (parsed
-    instants) and the task no longer reads set aside;
+    instants, to the millisecond: _parse_ts_ms) and the task no longer reads set aside;
     overturned, the home note's `overturned` entry stamped at the began's minute, and its `his` entry for `markedKey`,
     and the state `undoes` puts back; a read-key signing (signed on route `read-key`, p72-3: the standing approval's,
     which writes no `## Stops pass` entry), an `## Approved gates` line equal to its text by _norm_gate that carries
@@ -22274,7 +22281,7 @@ def _stops_post(d, tasks_dir) -> bool:
             return _stops_parked(task) and _stops_has_entry(note, "parked", source, key, at)
         return _stops_parked(task) or _stops_open_free(tasks_dir, task)
     if of == "answered":
-        want = _parse_ts(d.get("answerAt"))
+        want = _parse_ts_ms(d.get("answerAt"))
         ro = d.get("stopRollout")
         if want is None or not ro or task is None:
             return False
@@ -22283,7 +22290,7 @@ def _stops_post(d, tasks_dir) -> bool:
         except FileNotFoundError:
             return False
         hit = any(r.get("kind") == "answer-recorded" and str(r.get("task") or "").casefold() ==
-                  str(d.get("stopTask")).casefold() and _parse_ts(r.get("ts")) == want for r in recs)
+                  str(d.get("stopTask")).casefold() and _parse_ts_ms(r.get("ts")) == want for r in recs)
         return hit and _queue_state(task)[0] != "set-aside"
     if of == "handed-back":
         return _stops_handed_line(d) is not None or _stops_handed_note(d, task)
@@ -22328,9 +22335,10 @@ def _stops_post(d, tasks_dir) -> bool:
 
 def _stops_handed_line(d):
     """The Run-record line a pass hand-back's `began` (`d`) names (p72-1): its rollout's `handed-back` line for its task
-    (case-folded), via `retry`, its ts equal to the began's `handedAt` as parsed instants; None when the record cannot
-    be read or holds none. The task's present state is not read: a Leg may have claimed it since."""
-    want, ro = _parse_ts(d.get("handedAt")), d.get("stopRollout")
+    (case-folded), via `retry`, its ts equal to the began's `handedAt` as parsed instants, to the millisecond
+    (_parse_ts_ms); None when the record cannot be read or holds none. The task's present state is not read: a Leg may
+    have claimed it since."""
+    want, ro = _parse_ts_ms(d.get("handedAt")), d.get("stopRollout")
     if want is None or not ro:
         return None
     try:
@@ -22339,7 +22347,7 @@ def _stops_handed_line(d):
         return None
     task = str(d.get("stopTask") or d.get("home") or "").casefold()
     return next((r for r in recs if r.get("kind") == "handed-back" and str(r.get("task") or "").casefold() == task
-                 and r.get("via") == "retry" and _parse_ts(r.get("ts")) == want), None)
+                 and r.get("via") == "retry" and _parse_ts_ms(r.get("ts")) == want), None)
 
 
 def _stops_handed_note(d, task):
@@ -22391,8 +22399,8 @@ def _stops_finish(tasks_dir, now, key, home, quiet=False):
                   "carries no recordTs", file=sys.stderr)
     if of == "answered":
         recs, _bad = _record_lines(_run_record().record_path(newest["stopRollout"]))
-        want = _parse_ts(newest.get("answerAt"))
-        hit = next(r for r in recs if r.get("kind") == "answer-recorded" and _parse_ts(r.get("ts")) == want and
+        want = _parse_ts_ms(newest.get("answerAt"))
+        hit = next(r for r in recs if r.get("kind") == "answer-recorded" and _parse_ts_ms(r.get("ts")) == want and
                    str(r.get("task") or "").casefold() == str(newest.get("stopTask")).casefold())
         f["recordTs"] = str(hit.get("ts"))
     reason, since = f["why"], None
@@ -22532,7 +22540,8 @@ def _ruling_quoted(where, ruling, home_note, own_texts):
 def _stops_args(args):
     """(tasks dir, now, gh) for stops-record and sign-ruling. `now` is floored to the millisecond: the Run record
     stores a ts to the millisecond (run_record._stamp), so a `handedAt` or `answerAt` the pass stores and prints, and a
-    writer's --now then records, matches its line as an instant only at that precision (p72-1)."""
+    writer's --now then records, matches its line as an instant only at that precision (p72-1); a line stored
+    before this floor is matched at it too (_parse_ts_ms, p83-4)."""
     now = _now(args)
     return (Path(os.path.expanduser(args.tasks_dir)), now.replace(microsecond=now.microsecond // 1000 * 1000),
             getattr(args, "gh_bin", "gh") or "gh")
