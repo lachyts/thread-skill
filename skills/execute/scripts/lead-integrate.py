@@ -115,8 +115,10 @@ Subcommands:
 
   call --repo R --slug S --note N [--row FILE|-] [--after shared-green|red|push-refused]
   call --revise --repo R --slug S --note N
+  call --own --repo R --slug S --note N
       A Workflow launch's whole args, which the lead passes verbatim and never assembles (ADR 0085 d7, execute § 4.5
-      steps 3 and 1.2): it builds, retypes, trims and adds to none of it. R is read in the one spelling prepare records
+      steps 3, 1.2 and 1.3): it builds, retypes, trims and adds to none of it, but for the three lines `mark-started` prints
+      after an own call's stamps (below). R is read in the one spelling prepare records
       it in (Path(expanduser(R)): a trailing / or a /./ goes), and every path printed is built from that string, so the
       engine's worktreeDir(repoPath, S) is the printed tree.
       The integrate form (p47-11, step 3) prints {args, bindRun, source, rungSource, rowRefused, prUrlError, budgetError}:
@@ -140,9 +142,17 @@ Subcommands:
       (worktree_dir(R, S)), reviewHistory (inputs' history), reviewRoundsUsed (its last round)}; no mode, and no plan
       (p47-17): the seeded reviser reads the note's `## Approved plan` itself, as the integrator does, through the
       args' task.taskPath. The note must read `resumeAt: revise` with a history the engine's historyError takes.
-      The launch args, both forms, are read from disk only (_launch_args): rolloutSlug (the rollout note beside N that its
+      The --own form (p83-3; a task's own call, a start's or a restart's, step 1.3; it reads no prepare record, and --revise,
+      --row or --after with it is usage) prints {args, budgetError}: args is the launch args with touched,
+      unreachablePaths, task.arms and task.unreachable as --revise reads them, and gatePricer (gated_inputs.py's path)
+      when task.planGate is true and the task's standing approval is on, as reconcile's `gate-pricer` reads it; a limit
+      that will not resolve is one stderr WARN and no key, never a refusal. It takes `scope: read-only`, whose
+      maxIterations is 1 when neither note stamps max_iterations. It never checks resumeAt: the caller's routing chose
+      the own call. The lead adds only `mark-started`'s `progress:`, `arms` and `unreachable` lines, printed after this
+      ran: a first start's arms are drawn there. A § 3.7 signed-gate resume copies task.approvedGates from it.
+      The launch args, every form, are read from disk only (_launch_args): rolloutSlug (the rollout note beside N that its
       `rollout:` names), repoPath (R, which must be that note's `Project root:` by realpath), defaultBranch (the prepare
-      record's `default`, else default-branch.sh asked of origin, always so for --revise; omitted when `main`), verifier
+      record's `default`, else default-branch.sh asked of origin, always so for --revise and --own; omitted when `main`), verifier
       (the rollout's `verifier:`, through reconcile's command reader), date (today), knownBaselineFailures (the rollout's
       `## Known baseline failures` with HTML comments removed: every non-blank line, one leading `- ` stripped, a `none`
       line skipped; omitted when none is left), envBootstrap (the rollout's `env_bootstrap:`, the same reader; omitted
@@ -153,7 +163,7 @@ Subcommands:
       maxPlanRounds (each the first level that carries it, task then rollout, else rollout-settings.py's resolved value),
       ignoreGate (true only when stamped), rung when the note's `rung:` is a rung name, else the legacy model (task, then
       rollout) and effort (task) when stamped, and approvedGates (the note's `## Approved gates` bullets, the
-      annotation stripped, when it has the section). Never progress or gatePricer.
+      annotation stripped, when it has the section). Never progress; gatePricer on --own alone.
       args is null beside a non-empty prUrlError (the note's pr: gives no PR URL the engine takes) or budgetError
       (`invalid round budget: <key> on [[S]] must be an integer >= 1, got '<raw>'`: a task-level max_iterations,
       max_review_rounds or max_plan_rounds stamp that is not an integer >= 1, an empty one included, read from N alone
@@ -163,13 +173,13 @@ Subcommands:
       Exit 2 (`lead-integrate call: …`, nothing printed, nothing launched). The integrate form's: no record, an
       unreadable one or another slug's, a route that launches no integrate call (merge, set-aside), an --after the route
       does not take, a record sha that is not 40-hex, a record tree that is another directory. --revise's: a note not at
-      resumeAt revise, a history the engine refuses, a refused unreachable_paths read. Both forms': an R that is not
-      absolute after expanduser, a --note that is not the slug's or is unreadable, `scope: read-only`, no rollout note,
+      resumeAt revise, a history the engine refuses. --revise's and --own's: a refused unreachable_paths read. Every form's: an R that is not
+      absolute after expanduser, a --note that is not the slug's or is unreadable, `scope: read-only` (but --own), no rollout note,
       an R that is not its Project root, no `verifier:` or a `verifier:` or `env_bootstrap:` the command reader refuses,
       a rollout-level round-budget stamp that is not an integer >= 1, refused rollout settings, a refused ladder file,
       no verify-slot.py, a refused `security_checks:`, a default branch origin does not answer. The integrate form runs
       on the task that holds the lane, so execute's *lead-integrate's exit 2* routes its exit 2 to the Lane hold (ADR
-      0048: the lane's own command stops merging, never the whole rollout); --revise's is § 7's halt, but `task note
+      0048: the lane's own command stops merging, never the whole rollout); --revise's and --own's is § 7's halt, but `task note
       unreadable:`, that task's alone.
 
   verify --tree T --out O --timeout S [--bootstrap CMD] --verifier CMD [--repo R --detach-at SHA]
@@ -3274,7 +3284,8 @@ def _budget_error(path, note):
 
 def _budgets(note, rollout_note):
     """{maxIterations, maxReviewRounds, maxPlanRounds}: each key at the first level that carries it, task then rollout,
-    else rollout-settings.py's resolved value for the Project root. A rollout stamp that is not an integer >= 1 is
+    else rollout-settings.py's resolved value for the Project root (a `scope: read-only` task's maxIterations: 1, nothing
+    to retry). A rollout stamp that is not an integer >= 1 is
     EnvError naming [[<rollout>]] (it threatens every task); so is a resolver that will not answer."""
     out, res = {}, None
     for key, name in BUDGET_KEYS:
@@ -3289,6 +3300,9 @@ def _budgets(note, rollout_note):
             out[name] = value
             break
         else:
+            if key == "max_iterations" and rr._scope(note) == "read-only":
+                out[name] = 1
+                continue
             if res is None:
                 res = rr._resolved_settings(rollout_note)
             entry = (res["settings"] or {}).get(key)
@@ -3336,6 +3350,19 @@ def _approved_gates(note):
         if gate:
             out.append(gate)
     return out
+
+
+def _gate_pricer(note, rollout_note):
+    """execute § 4's gatePricer for a plan-gated task's own call, as reconcile's `gate-pricer` reads it: gated_inputs.py's
+    path while the task's standing approval is on, else ''. A limit that will not resolve, or no script, is '' and one
+    stderr WARN: the check is off, and `approve-gates --standing` still prices fail-closed at sign-off."""
+    limit, err = rr._standing_limit(note, rollout_note)
+    if not err and not rr.GATED_INPUTS_PY.is_file():
+        err = f"{rr.GATED_INPUTS_PY} not found"
+    if err:
+        print(f"WARN: call: no gatePricer: {err}", file=sys.stderr)
+        return ""
+    return str(rr.GATED_INPUTS_PY) if limit["value"] > 0 else ""
 
 
 def _ladder_json():
@@ -3403,12 +3430,13 @@ def _origin_default(repo):
     return name
 
 
-def _launch_args(repo, slug, path, note, default, revise=False):
+def _launch_args(repo, slug, path, note, default, form="integrate"):
     """The args every launch `call` builds shares (execute § 4, ADR 0085 d7), read from disk only, so the lead types
     none of them: rolloutSlug, repoPath, defaultBranch (omitted for main), verifier, date, knownBaselineFailures,
-    envBootstrap, ladder, verifySlot, securityCheck and task. With `revise` (a seeded revise) also touched,
-    unreachablePaths, task.arms and task.unreachable, which mode 'integrate' ignores. Never progress or gatePricer. Every
-    failure is EnvError: the rollout's or the machine's, but `scope: read-only`."""
+    envBootstrap, ladder, verifySlot, securityCheck and task. A `form` of "revise" (a seeded revise) or "own" (a task's own
+    call, p83-3) also gives touched, unreachablePaths, task.arms and task.unreachable, which mode 'integrate' ignores, and
+    "own" gatePricer and a `scope: read-only` task. Never progress. Every failure is EnvError: the rollout's or the
+    machine's, but the refused `scope: read-only`."""
     ro = _rollout_note_of(path, note)
     if ro is None:
         raise EnvError(f"no rollout note for [[{slug}]]: its rollout: names none beside {path}; nothing launched")
@@ -3424,7 +3452,7 @@ def _launch_args(repo, slug, path, note, default, revise=False):
     if not verifier:
         raise EnvError(f"[[{name}]] has no verifier: (execute § 3); nothing launched")
     scope = rr._scope(note)
-    if scope == "read-only":
+    if scope == "read-only" and form != "own":
         raise EnvError(f"[[{slug}]] is scope: read-only: it has no PR to integrate or revise; nothing launched")
     budgets = _budgets(note, ro)
     ladder = _ladder_json()
@@ -3445,7 +3473,7 @@ def _launch_args(repo, slug, path, note, default, revise=False):
         out["knownBaselineFailures"] = baseline
     if boot:
         out["envBootstrap"] = boot
-    if revise:
+    if form != "integrate":
         touched = rr._scalar(ro.get("touched"))
         if touched:
             out["touched"] = touched
@@ -3474,19 +3502,25 @@ def _launch_args(repo, slug, path, note, default, revise=False):
     gates = _approved_gates(note)
     if gates is not None:
         task["approvedGates"] = gates
-    if revise:
+    if form != "integrate":
         arms = rr._parse_arms(note.get(rr.ARMS_KEY))
         if arms:
             task["arms"] = arms
         if rr._truthy_flag(note.get(rr.UNREACHABLE_KEY)):
             task["unreachable"] = True
+    if form == "own" and task["planGate"]:
+        pricer = _gate_pricer(note, ro)
+        if pricer:
+            out["gatePricer"] = pricer
     out["task"] = task
     return out
 
 
 def cmd_call(args):
     """A launch's whole args, which the lead passes verbatim and never assembles (ADR 0085 d7): the integrate call's (p47-11)
-    from prepare's record, or with --revise a seeded revise's from the note."""
+    from prepare's record, or from the note a seeded revise's (--revise) or a task's own call's (--own, p83-3)."""
+    if args.own:
+        return _call_own(args)
     if args.revise:
         return _call_revise(args)
     repo = _call_repo(args.repo)
@@ -3542,11 +3576,25 @@ def _call_revise(args):
     out = {"args": None, "prUrlError": inp["prUrlError"], "budgetError": _budget_error(path, note)}
     if out["prUrlError"] or out["budgetError"]:
         return out
-    launch = _launch_args(repo, args.slug, path, note, _default_branch(repo), revise=True)
+    launch = _launch_args(repo, args.slug, path, note, _default_branch(repo), "revise")
     launch["task"]["resume"] = {"stage": "revise", "prUrl": inp["prUrl"], "branch": inp["branch"],
                                 "worktreePath": worktree_dir(repo, args.slug), "reviewHistory": inp["history"],
                                 "reviewRoundsUsed": inp["lastRound"]}
     out["args"] = launch
+    return out
+
+
+def _call_own(args):
+    """`call --own` (p83-3): a task's own call's whole args (execute § 4.5 step 1.3), a start's or a restart's, from the notes
+    alone, so a gate signed ahead under `## Approved gates` reaches every such call. Typed by hand, a restart's args once
+    left task.approvedGates out, and the engine stopped the task on the signed gate again."""
+    repo = _call_repo(args.repo)
+    path, note = _load_note(args.note)
+    if path.stem != args.slug:
+        raise EnvError(f"--note {path} is not {args.slug}'s task note; nothing launched")
+    out = {"args": None, "budgetError": _budget_error(path, note)}
+    if not out["budgetError"]:
+        out["args"] = _launch_args(repo, args.slug, path, note, _default_branch(repo), "own")
     return out
 
 
@@ -4608,12 +4656,14 @@ def main(argv=None):
     ip.add_argument("--now", type=rr._iso_arg, default=None, help="the time a retry cool-down is read against (default: now)")
 
     cl = sub.add_parser("call", help="a launch's whole args: the integrate call's from prepare's record (p47-11), or with "
-                        "--revise a seeded revise's (ADR 0085 d7)")
+                        "--revise a seeded revise's, or with --own a task's own call's (ADR 0085 d7)")
     cl.add_argument("--repo", required=True)
     cl.add_argument("--slug", required=True)
     cl.add_argument("--note", required=True)
     cl.add_argument("--revise", action="store_true", help="a seeded revise's args (execute § 4.5 step 1.2): no prepare "
                     "record, no --row or --after")
+    cl.add_argument("--own", action="store_true", help="a task's own call's args, a start's or a restart's (execute § 4.5 "
+                    "step 1.3): no prepare record, no --revise, --row or --after")
     cl.add_argument("--row", default=None, help="the approving row's result JSON (file, or - for stdin), as inputs --row")
     cl.add_argument("--after", default=None, choices=["shared-green", "red", "push-refused"],
                     help="the verify or skip route's end that launches the call (none on the trouble route)")
@@ -4653,6 +4703,8 @@ def main(argv=None):
         return 2
     if args.cmd == "shards" and (bool(args.jobs) != bool(args.job_id) or (args.whole and not args.jobs)):
         sh.error("--job-id and --whole go with --jobs, and --jobs needs at least one --job-id")
+    if args.cmd == "call" and args.own and (args.revise or args.row is not None or args.after is not None):
+        cl.error("--own takes no --revise, --row or --after: a task's own call has no approving row and no Integration route")
     if args.cmd == "call" and args.revise and (args.row is not None or args.after is not None):
         cl.error("--revise takes no --row or --after: a seeded revise has no approving row and no Integration route")
     if args.cmd == "set-aside" and (args.kind is None) == (args.merge_task is None and args.repo is None):

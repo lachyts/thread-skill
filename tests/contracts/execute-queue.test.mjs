@@ -10,10 +10,12 @@
 // driver's own STATUS_RE (python, via spawnSync). Reads files only.
 //
 // `call-args` (p55-2, ADR 0085 d7) holds CALL_ARGS, a fixed list of { at, must, gone }: every sentence of the skill that
-// once asked the lead to build or pass a value of a seeded revise or an integrate call by hand, now naming
+// once asked the lead to build or pass a value of a fresh call (a seeded revise's, an integrate call's or, p83-3, a
+// task's own) by hand, now naming
 // `lead-integrate.py call` as the one builder (`must`), with the old phrase that may not come back (`gone`). The list is
 // finite: § 3's opening, its `unreachable_paths`, `touched` and `security_checks` rows, its round-budget, verify_timeout
-// (and its mid-entry edit sentence) and ladder paragraphs, § 4's opening and three jsonc comments, § 4.5 steps 1.2, 1.3 and 3, and the Don'ts.
+// (and its mid-entry edit sentence) and ladder paragraphs, § 4's opening and three jsonc comments, § 3.7's approved gates,
+// § 4.5 steps 1.2, 1.3 and 3, and the Don'ts.
 //
 // `release` (ADR 0089, p65-1) holds RELEASE_ROWS, the rows of step 5's two-step release bullet, and where that bullet,
 // `live-gap` and the two waits sit. What the two verbs do is run in skills/execute/tests/reconcile-rollout-release.test.sh.
@@ -141,7 +143,7 @@ const BUDGET = 'Integrations run one at a time: each merges the latest `main` in
   'required checks + squash) per approved task, **sequentially**'
 
 // call-args (p55-2, ADR 0085 d7): the fixed list the file's header names. `at` picks the text: st3, s12 and s13 (§ 4.5
-// steps 3, 1.2 and 1.3), s3 (§ 3), ladder (§ 3's ladder paragraph), s4 (§ 4, collapsed) and s4raw (§ 4 as written, for
+// steps 3, 1.2 and 1.3), s3 (§ 3), s37 (§ 3.7), ladder (§ 3's ladder paragraph), s4 (§ 4, collapsed) and s4raw (§ 4 as written, for
 // the jsonc comments' own lines), donts.
 const CALL_ARGS = [
   { at: 'st3', must: "is § 5's Workflow call whose args are, verbatim and whole, the `args` object of `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/lead-integrate.py call --repo <repoPath> --slug <slug> --note <task note> [--row",
@@ -158,25 +160,30 @@ const CALL_ARGS = [
   { at: 's13', must: "For a task's own call (a start, or a restart's own call) mark-started's `progress:` line becomes the args `progress`",
     gone: ["a restart's seeded revise or own call) mark-started's"] },
   { at: 's13', must: "A restart's seeded revise takes step 1.2's `call --revise` args whole (run once routing has chosen it, before the check) and passes none of the three lines.", gone: [] },
-  { at: 's3', must: 'For a seeded revise and an integrate call `lead-integrate.py call` resolves it by the same order and prints the args whole (§ 4.5 steps 1.2 and 3, ADR 0085 d7)', gone: [] },
-  { at: 's3', must: 'A seeded revise carries it too: `lead-integrate.py call --revise` reads the same resolver itself (§ 4.5 step 1.2).',
-    gone: ['on every task call and seeded revise while it is not empty'] },
-  { at: 's3', must: "a seeded revise's is `lead-integrate.py call --revise`'s own read; integrate calls ignore it.",
-    gone: ['and passes it on every task call and seeded revise'] },
-  { at: 's3', must: "Every task call, seeded revise and integrate call carries it (§ 4): the lead passes it verbatim on a task's own call, and `lead-integrate.py call` reads it itself for the other two (§ 4.5 steps 1.2 and 3).",
+  { at: 's3', must: "For every fresh call `lead-integrate.py call` resolves it by the same order and prints the args whole (§ 4.5 steps 1.2, 1.3 and 3, ADR 0085 d7): `call --own` a task's own call's (p83-3)", gone: ["For a task's own call the lead resolves this section"] },
+  { at: 's3', must: "`lead-integrate.py call --own` and `call --revise` read `rollout-settings.py`'s `unreachable_paths.value` themselves (§ 4.5 steps 1.3 and 1.2).",
+    gone: ['on every task call and seeded revise while it is not empty', "passes it verbatim on a task's own call"] },
+  { at: 's3', must: "On a task's own call and a seeded revise it is `lead-integrate.py call --own`'s and `call --revise`'s own read; integrate calls ignore it.",
+    gone: ['and passes it on every task call and seeded revise', 'from the rollout frontmatter by hand'] },
+  { at: 's3', must: "Every task call, seeded revise and integrate call carries it (§ 4): `lead-integrate.py call` reads it itself for all three (§ 4.5 steps 1.2, 1.3 and 3).",
     gone: ['The lead passes it verbatim on every task call, seeded revise and integrate call'] },
-  { at: 's3', must: "For a seeded revise and an integrate call this validation is `lead-integrate.py call`'s own: a task-level violation is its `budgetError`", gone: [] },
-  { at: 's3', must: "never assembled by hand, on a task's own call; `lead-integrate.py call` reads the same script and slots for a seeded revise and an integrate call", gone: [] },
-  { at: 's3', must: "the lead copies it verbatim onto a task's own call, and `lead-integrate.py call` reads the same key for the other two.",
+  { at: 's3', must: "For every fresh call this validation is `lead-integrate.py call`'s own: a task-level violation is its `budgetError` (the lead's row is `--kind own`,", gone: [] },
+  { at: 's3', must: 'never assembled by hand: `lead-integrate.py call` reads the same script and slots for every fresh call', gone: [] },
+  { at: 's3', must: 'carry it as `args.securityCheck` (§ 4): `lead-integrate.py call` reads the same key for each.',
     gone: ['integrate calls pass it, verbatim, as `args.securityCheck`'] },
-  { at: 's3', must: "A seeded revise and an integrate call do not wait for the next entry: `lead-integrate.py call` reads `verify_slots` and `security_checks` fresh from disk at each launch, so an edit of either inside an entry makes `call`'s `args.verifySlot` or `args.securityCheck` differ from this entry's `verify-timeout` line, and § 4's check halts the rollout at that launch (an integrate call's lane freed first).", gone: [] },
-  { at: 'ladder', must: "a seeded revise's and an integrate call's `args.ladder` is `lead-integrate.py call`'s own read of the same file", gone: ['before its `startedAt` stamp'] },
-  { at: 's4', must: "Build the args object for a task's own call (a start, or a restart's own call). A seeded revise's and an integrate call's args are `lead-integrate.py call`'s, whole",
-    gone: ['Build the args object for each task call:'] },
-  { at: 's4raw', must: "//   (a seeded revise's is `call`'s own read)", gone: ['OMIT when it is []. Every task call and seeded revise'] },
-  { at: 's4raw', must: '//   integrate call (`call` reads the same pair for the last two);', gone: [] },
-  { at: 's4raw', must: '//   On a seeded revise and an integrate call `call` reads it itself (§ 4.5)', gone: [] },
+  { at: 's3', must: "A fresh call does not wait for the next entry: `lead-integrate.py call` reads `verify_slots` and `security_checks` fresh from disk at each launch, so an edit of either inside an entry makes `call`'s `args.verifySlot` or `args.securityCheck` differ from this entry's `verify-timeout` line, and § 4's check halts the rollout at that launch (an integrate call's lane freed first).", gone: [] },
+  { at: 'ladder', must: "its stdout JSON is what each call carries as `args.ladder`, by `lead-integrate.py call`'s own read of the same file", gone: ['before its `startedAt` stamp'] },
+  { at: 's4', must: "Every fresh call's args are `lead-integrate.py call`'s, whole (§ 4.5 steps 1.2, 1.3 and 3, ADR 0085 d7), and the lead builds no part of them. A task's own call's (a start's, or a restart's own call's) are the `args` object of `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/lead-integrate.py call --own --repo <repoPath> --slug <slug> --note <task note>`",
+    gone: ['Build the args object for'] },
+  { at: 's4raw', must: '//   and a seeded revise (`call --own`, `call --revise`)', gone: ['OMIT when it is []. Every task call and seeded revise'] },
+  { at: 's4raw', must: '//   integrate call (`call` reads the same pair for each);', gone: [] },
+  { at: 's4raw', must: '//   `call` reads it itself on each (§ 4.5)', gone: [] },
   { at: 'donts', must: "Never build, retype, trim or add to an integrate call's or a seeded revise's args: `lead-integrate.py call` prints each whole (§ 4.5 steps 1.2 and 3, ADR 0085 d7)", gone: [] },
+  // p83-3: a restart's own call is `call --own`'s, so a gate signed ahead is in its args; the lead adds mark-started's three.
+  { at: 's13', must: "for a task's own call (a start, or the own call that routing chose), `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/lead-integrate.py call --own --repo <repoPath> --slug <slug> --note <task note>`, whose `args` object, whole, is the Workflow call's args", gone: [] },
+  { at: 's13', must: "those three are the only keys the lead adds to `call --own`'s args.", gone: [] },
+  { at: 's37', must: "`lead-integrate.py call` does, for every fresh call, a restart's own call included (`call --own`, p83-3), and the lead never types it", gone: ['Omit the key when the note has no such section'] },
+  { at: 'donts', must: "Nor to a task's own call's, a restart's included: `call --own` prints them whole", gone: [] },
 ]
 
 // Named failures for execute's queue prose, its hook wiring and the driver path; [] means every rule holds.
@@ -1209,7 +1216,7 @@ function checkExecute({ skill, hooksJson, exists, template, driver, away }) {
   // call-args (p55-2, ADR 0085 d7): see CALL_ARGS.
   {
     const s4raw = section(skill, S4) ?? ''
-    const at = { st3, s12: s2sub?.text ?? '', s13: s3?.text ?? '', s3: S(skill, S3), ladder: ladderP, s4: collapse(s4raw), s4raw, donts }
+    const at = { st3, s12: s2sub?.text ?? '', s13: s3?.text ?? '', s3: S(skill, S3), s37: S(skill, S37), ladder: ladderP, s4: collapse(s4raw), s4raw, donts }
     if (CALL_ARGS.some((e) => !at[e.at].includes(e.must) || e.gone.some((g) => at[e.at].includes(g)))) fails.push('call-args')
   }
   return [...new Set(fails)]
@@ -2149,26 +2156,30 @@ test('control: each CALL_ARGS sentence restored to its old text, or removed, fai
     [" A non-empty `budgetError` launches nothing: the lead's own *Set aside* row (`--kind revise-stopped`) with `budgetError` as the reason, and the loop goes on.", ''],
     ["For a task's own call (a start, or a restart's own call) mark-started's", "For a fresh call (a start, or a restart's seeded revise or own call) mark-started's"],
     [" A restart's seeded revise takes step 1.2's `call --revise` args whole (run once routing has chosen it, before the check) and passes none of the three lines.", ''],
-    [" For a seeded revise and an integrate call `lead-integrate.py call` resolves it by the same order and prints the args whole (§ 4.5 steps 1.2 and 3, ADR 0085 d7): for those two the lead resolves only what its own commands take (`inputs --max-review-rounds`); `lead-integrate.py prepare` and `revert` read the default branch, the verifier and `env_bootstrap` themselves (ADR 0085's p70-5 amendment).", ''],
-    ["on a task's own call while it is not empty; omit it when it is `[]` (prompts and opts never read it). A seeded revise carries it too: `lead-integrate.py call --revise` reads the same resolver itself (§ 4.5 step 1.2).",
-      'on every task call and seeded revise while it is not empty; omit it when it is `[]` (prompts and opts never read it).'],
-    ["On a task's own call the lead reads it from the rollout frontmatter by hand, like `env_bootstrap`, and passes it; a seeded revise's is `lead-integrate.py call --revise`'s own read; integrate calls ignore it.",
+    ["For every fresh call `lead-integrate.py call` resolves it by the same order and prints the args whole", "For a task's own call the lead resolves this section and builds § 4's args. For the others `lead-integrate.py call` resolves it by the same order and prints the args whole"],
+    ["A task's own call and a seeded revise carry it, verbatim, while it is not empty (prompts and opts never read it): `lead-integrate.py call --own` and `call --revise` read `rollout-settings.py`'s `unreachable_paths.value` themselves (§ 4.5 steps 1.3 and 1.2).",
+      'The lead passes it on every task call and seeded revise while it is not empty; omit it when it is `[]` (prompts and opts never read it).'],
+    ["On a task's own call and a seeded revise it is `lead-integrate.py call --own`'s and `call --revise`'s own read; integrate calls ignore it.",
       'The lead reads it from the rollout frontmatter by hand, like `env_bootstrap`, and passes it on every task call and seeded revise; integrate calls ignore it.'],
-    ["Every task call, seeded revise and integrate call carries it (§ 4): the lead passes it verbatim on a task's own call, and `lead-integrate.py call` reads it itself for the other two (§ 4.5 steps 1.2 and 3).",
+    ["Every task call, seeded revise and integrate call carries it (§ 4): `lead-integrate.py call` reads it itself for all three (§ 4.5 steps 1.2, 1.3 and 3).",
       'The lead passes it verbatim on every task call, seeded revise and integrate call (§ 4).'],
-    [" For a seeded revise and an integrate call this validation is `lead-integrate.py call`'s own: a task-level violation is its `budgetError` (the lead's row is `--kind revise-stopped` or `--kind integration`, § 4.5 steps 1.2 and 3), and a rollout-level one is its exit 2 (*lead-integrate's exit 2*).", ''],
-    ["never assembled by hand, on a task's own call; `lead-integrate.py call` reads the same script and slots for a seeded revise and an integrate call (§ 4.5 steps 1.2 and 3);", 'never assembled by hand;'],
-    ["carry it as `args.securityCheck` (§ 4): the lead copies it verbatim onto a task's own call, and `lead-integrate.py call` reads the same key for the other two.", 'pass it, verbatim, as `args.securityCheck` (§ 4).'],
-    [" A seeded revise and an integrate call do not wait for the next entry: `lead-integrate.py call` reads `verify_slots` and `security_checks` fresh from disk at each launch, so an edit of either inside an entry makes `call`'s `args.verifySlot` or `args.securityCheck` differ from this entry's `verify-timeout` line, and § 4's check halts the rollout at that launch (an integrate call's lane freed first).", ''],
+    [" For every fresh call this validation is `lead-integrate.py call`'s own: a task-level violation is its `budgetError` (the lead's row is `--kind own`, `--kind revise-stopped` or `--kind integration`, § 4.5 steps 1.3, 1.2 and 3), and a rollout-level one is its exit 2 (*lead-integrate's exit 2*).", ''],
+    ['never assembled by hand: `lead-integrate.py call` reads the same script and slots for every fresh call (§ 4.5 steps 1.2, 1.3 and 3);', 'copied verbatim (§ 4), never assembled by hand;'],
+    ['carry it as `args.securityCheck` (§ 4): `lead-integrate.py call` reads the same key for each.', 'pass it, verbatim, as `args.securityCheck` (§ 4).'],
+    [" A fresh call does not wait for the next entry: `lead-integrate.py call` reads `verify_slots` and `security_checks` fresh from disk at each launch, so an edit of either inside an entry makes `call`'s `args.verifySlot` or `args.securityCheck` differ from this entry's `verify-timeout` line, and § 4's check halts the rollout at that launch (an integrate call's lane freed first).", ''],
     ['for an integrate call before `call` (step 3\'s', 'for an integrate call before its `startedAt` stamp (step 3\'s'],
-    ["Build the args object for a task's own call (a start, or a restart's own call). A seeded revise's and an integrate call's args are `lead-integrate.py call`'s, whole (§ 4.5 steps 1.2 and 3, ADR 0085 d7): the lead builds no part of them, and where a comment below names those two calls it says which calls carry the key, never who types it:",
-      'Build the args object for each task call:'],
-    ["//   verbatim; OMIT when it is []. A task's own call\n                                          //   (a seeded revise's is `call`'s own read)\n",
+    ["Every fresh call's args are `lead-integrate.py call`'s, whole (§ 4.5 steps 1.2, 1.3 and 3, ADR 0085 d7), and the lead builds no part of them.",
+      "Build the args object for a task's own call."],
+    ["//   verbatim; OMIT when it is []. A task's own call\n                                          //   and a seeded revise (`call --own`, `call --revise`)\n",
       '//   verbatim; OMIT when it is []. Every task call and seeded revise\n'],
-    ['//   integrate call (`call` reads the same pair for the last two);\n                                          //   the engine wraps every verifier line it renders\n',
+    ['//   integrate call (`call` reads the same pair for each);\n                                          //   the engine wraps every verifier line it renders\n',
       '//   integrate call; the engine wraps every verifier line it renders\n'],
-    ['                                          //   On a seeded revise and an integrate call `call` reads it itself (§ 4.5)\n', ''],
-    ["- Never build, retype, trim or add to an integrate call's or a seeded revise's args: `lead-integrate.py call` prints each whole (§ 4.5 steps 1.2 and 3, ADR 0085 d7).\n", ''],
+    ['                                          //   `call` reads it itself on each (§ 4.5)\n', ''],
+    ["- Never build, retype, trim or add to an integrate call's or a seeded revise's args: `lead-integrate.py call` prints each whole (§ 4.5 steps 1.2 and 3, ADR 0085 d7). Nor to", '- Never add to'],
+    [", then, for a task's own call (a start, or the own call that routing chose), `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/lead-integrate.py call --own --repo <repoPath> --slug <slug> --note <task note>`, whose `args` object, whole, is the Workflow call's args", ", then, for a task's own call, § 4's args"],
+    [": those three are the only keys the lead adds to `call --own`'s args.", '.'],
+    ["`lead-integrate.py call` does, for every fresh call, a restart's own call included (`call --own`, p83-3), and the lead never types it", "the lead does, for a task's own call"],
+    [" Nor to a task's own call's, a restart's included: `call --own` prints them whole, and", ' For a task call'],
   ]
   assert.equal(C.length, CALL_ARGS.length, 'one control per CALL_ARGS entry')
   C.forEach(([from, to], i) => only(sk(from, to), 'call-args', `CALL_ARGS[${i}]`))

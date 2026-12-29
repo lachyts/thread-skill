@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # p55-2 (ADR 0085 d7): the launch args `lead-integrate.py call` builds, pinned beside the other execute suites on a
-# hand-written prepare record and a temp vault: no git repo, no gh, no engine. Every reader `call` leans on is driven
+# hand-written prepare record and a temp vault: no gh, no engine, and no git repo but O's (it asks origin). Every reader `call` leans on is driven
 # here (reconcile-rollout.py's command reader, _security_check and resolved settings; rollout-settings.py; ladder.py;
 # security-check.py's preflight, under a stub gitleaks), so a change to one of them runs this file in the Fast tier.
 # What needs a real prepare, origin or the engine stays in tests/lead-integrate.test.sh: C66 (the anchor against
@@ -16,6 +16,9 @@
 #   P  prUrlError: exit 0, args null.
 #   V  --revise's own stops: a note not at resumeAt revise, --after, a history the engine refuses, budgetError and its
 #      revise-stopped row.
+#   O  --own, a task's own call (p83-3): the gates signed ahead reach a start's and a restart's args, with the keys only a
+#      task call carries (touched, unreachablePaths, arms, unreachable, gatePricer), a read-only task's one iteration,
+#      budgetError, and the flags it takes none of.
 # Usage: bash lead-integrate-call.test.sh   (exit 0 = pass)
 set -uo pipefail
 export TZ=UTC PYTHONDONTWRITEBYTECODE=1
@@ -218,6 +221,41 @@ BE=$(j "$CJ" 'd["budgetError"]')
 ok "$crc|$(j "$CJ" 'd["args"]')|$BE" "0|null|invalid round budget: max_plan_rounds on [[$SLUG]] must be an integer >= 1, got 'abc'" "V: max_plan_rounds: abc → exit 0, args null, budgetError"
 printf '%s' "$BE" | python3 "$LI" set-aside --note "$V/$SLUG.md" --kind revise-stopped | python3 "$RR" reconcile --result - --tasks-dir "$V" >/dev/null
 ok "$(j "$(inp --repo "$R")" '[d["resumeAt"], d["humanFix"]["act"]]')" '["revise","fix the round budget"]' "V: its revise-stopped row keeps resumeAt revise; humanFix H12"
+
+# ── O: --own, a task's own call (p83-3) ───────────────────────────────────────────────────────────
+# The incident (chorus-p146-1): a restart's args, typed by hand, carried no approvedGates, so a gate signed ahead at
+# schedule stopped the task again. No prepare record is read; origin gives the default branch.
+cfx own
+rm "$REC"
+git init -q -b master "$R" && git -C "$R" -c user.name=t -c user.email=t@t commit -q --allow-empty -m base
+git clone -q --bare "$R" "$F/origin.git" && git -C "$R" remote add origin "$F/origin.git"
+own() { call --own "$@"; A=$(j "${CJ:-null}" 'd and d["args"]'); }
+ownreset() { cp "$F/ro.keep" "$V/ro.md"; cp "$F/t.keep" "$V/$SLUG.md"; }
+tk status in_progress
+printf '\n## Approved gates\n\n- credential: a ChatGPT Login (approved 2026-12-19 by Lachy, ahead at schedule)\n\n## Blocker diagnosis\n\nown run: the first stop\n' >> "$V/$SLUG.md"
+own
+ok "$crc|$(j "$A" 'd["task"]["approvedGates"]')" '0|["credential: a ChatGPT Login"]' "O: a restart's own call carries the gate signed ahead"
+ok "$(j "$A" '[d["defaultBranch"], [k for k in ("mode", "integration", "touched", "unreachablePaths", "gatePricer", "progress") if k in d], [k for k in ("resume", "arms", "unreachable") if k in d["task"]]]')" \
+  '["master",[],[]]' "O: … defaultBranch from origin; no integrate or revise key, and none of the stamps' without them"
+ownreset
+tk arms "master-review=opus builder=none"; tk unreachable true; tk spend_approval_usd 20
+rk touched 'tests/test_{module}.py'
+own
+ok "$crc|$(j "$A" '[d["task"]["arms"], d["task"]["unreachable"], d["touched"], d["gatePricer"].endswith("/skills/_shared/scripts/gated_inputs.py")]')" \
+  '0|[{"master-review":"opus","builder":"none"},true,"tests/test_{module}.py",true]' "O: the note's arms and unreachable, the rollout's touched, and gatePricer while the standing approval is on"
+tk plan_approval off; own; ok "$crc|$(j "$A" '"gatePricer" in d')" "0|false" "O: … no gatePricer with no plan gate"
+tk plan_approval required; tk spend_approval_usd lots; own
+ok "$crc|$(j "$A" '"gatePricer" in d')" "0|false" "O: a refused spend_approval_usd → no gatePricer, and the call goes on"
+has "$(cat "$F/call.err")" "WARN: call: no gatePricer: spend_approval_usd on [[$SLUG]]" "O: … named"
+ownreset; tk scope read-only; own
+ok "$crc|$(j "$A" '[d["task"]["scope"], d["task"]["maxIterations"]]')" '0|["read-only",1]' "O: a read-only task's own call → its scope, one iteration with no stamp"
+rk max_iterations 2; own; ok "$(j "$A" 'd["task"]["maxIterations"]')" 2 "O: … a stamp wins"
+ownreset; tk max_iterations 0; own
+ok "$crc|$A|$(j "$CJ" 'd["budgetError"]')" "0|null|invalid round budget: max_iterations on [[$SLUG]] must be an integer >= 1, got '0'" "O: max_iterations: 0 → exit 0, args null, budgetError"
+ownreset
+for f in "--revise" "--after red" "--row -"; do
+  call --own $f </dev/null; ok "$crc|$CJ" "2|" "O: --own with $f → usage, exit 2"; has "$(cat "$F/call.err")" "--own takes no --revise, --row or --after" "O: … named"
+done
 
 echo
 if [ "$fail" -eq 0 ]; then echo "lead-integrate-call: ALL PASS"; else echo "lead-integrate-call: FAILED"; fi

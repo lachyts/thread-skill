@@ -210,7 +210,8 @@ even when the Stage only waits for room.
 
 Built so far: d7's reach, by p70-5 (`thread-skill-p70-5-one-command-builds-the-leads-calls`): the canary's verbs, the
 lead Integration's commands (`prepare`'s `commands`, `commands.verify` included), `revert`, and the refusal hint
-(§ Amendment (2026-12-17, p70-5) below); and each launch's `bind-run`, by p83-2 (§ Amendment (2026-12-29, p83-2) below).
+(§ Amendment (2026-12-17, p70-5) below); and each launch's `bind-run`, by p83-2 (§ Amendment (2026-12-29, p83-2) below); and a
+task's own call's args, by p83-3 (§ Amendment (2026-12-29, p83-3) below).
 
 ## Context
 
@@ -526,3 +527,19 @@ Decided for him (overturnable):
 2. A resume of a call the Run record never bound gets no line (`mark-started` WARNs), and the lead runs no `bind-run`:
    the record names no call to resume, and a guessed kind would be folded as fact.
 3. `--journal-dir` is the one flag a lead may still add, only when `CLAUDE_CODE_SESSION_ID` is unset.
+
+## Amendment (2026-12-29, p83-3: a task's own call's args are printed whole)
+
+Item 7 and p55-2 left one launch assembled by hand: a task's own call, a start's or a restart's. On 2026-12-19 a restart
+of chorus-p146-1 was typed with no `task.approvedGates`, so a credential gate signed ahead at schedule stopped the task a
+second time and waited three days for a sign-off it already had (the weekly Reflection's finding). `lead-integrate.py call
+--own` prints that call's whole args from the notes, as `call` and `call --revise` print the other two: § 3's values, the
+note's `## Approved gates`, and `gatePricer` when the plan gate and the standing approval are on.
+
+Decided for him (overturnable):
+1. The lead still adds three keys, each from a line `mark-started` prints: `progress`, `task.arms` and
+   `task.unreachable`. `call --own` runs before the stamps, so a refusal writes nothing, and a first start's arms are
+   drawn only by `mark-started`.
+2. `call --own` never checks `resumeAt`: *Restart routing* chose the call, and a start is always the task's own.
+3. A signed-gate resume keeps its handle's args and copies `task.approvedGates` from `call --own`'s output, so the
+   section has one reader.

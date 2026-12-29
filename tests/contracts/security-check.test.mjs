@@ -93,7 +93,7 @@ const ROW = [
   "Opt-in: `security_checks: true` on a rollout note, set by hand. Schedule never stamps it, and a `--regenerate` supersede's `carry` copies it onto the new note.",
   'At each entry `reconcile-rollout.py verify-timeout` reads it, runs `security-check.py preflight` and prints `securityCheck` (exit 5 otherwise, § 3).',
   'Every task call, seeded revise and integrate call carries it (§ 4):',
-  "the lead passes it verbatim on a task's own call",
+  '`lead-integrate.py call` reads it itself for all three',
   "The engine's code-writing agents run `security-check.py scan` after the verifier is green and before they open or update the PR, and the review judge runs it again.",
   "a secret in the task's own commits since their merge base with `origin/<default>`, each merge's resolution included (gitleaks)",
   'a new or changed dependency, outside test fixtures, with a known advisory (OSV)',
