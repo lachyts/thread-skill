@@ -10,7 +10,8 @@
 #   T3  Leg open: a held stop is not due; left --held is idempotent on its reading, never its words.
 #   T4  a writer refuses: left --refused, idempotent once whitespace is collapsed; then his.
 #   T5  lead working and the pauses; the pass's own act holds the rest of its parallel rollout for that pass.
-#   T6  the answer path: --begin prints now, record-answer --now takes it, --finish matches it as an instant.
+#   T6  the answer path: --begin prints now, record-answer --now takes it, --finish matches it as an instant,
+#       to the millisecond (p83-4).
 #   T7  a broken wait: listed in broken[] alone, never marked his there; set aside by wait-on --broken, then marked his.
 #   T8  owed and unbuilt.
 #   T9  parked: a left-out row parks with status: parked then parked-by: stops-pass, but never one he filed (p83-1).
@@ -415,6 +416,20 @@ cleared 2026-12-14T00:00:00Z
 ok "$(q "$C" 'next(__import__("datetime").datetime.fromisoformat(l["recordTs"].replace("Z", "+00:00")) == __import__("datetime").datetime.fromisoformat("'"$AT"'") == __import__("datetime").datetime.fromisoformat("'"$RTS"'".replace("Z", "+00:00")) for l in d["lines"] if l["act"] == "answered")')" \
   True "T6: recordTs and the Run record's ts are the instant --begin printed, in another offset"
 stops; ok "$(s '[d["due"], d["unrecorded"]]')" "[0, []]" "T6: nothing is left due"
+# p83-4: a began written before p72-1's floor holds its answerAt in microseconds, the Run record's line in milliseconds.
+# stuck <fraction>: the ledger cut back to that began alone, its answerAt AT's second and <fraction>
+stuck() { python3 - "$THREAD_EVENTS_DIR/cleared.jsonl" "${AT%+*}.$1+11:00" <<'PY'
+import json, sys
+d = next(x for x in map(json.loads, open(sys.argv[1])) if x["act"] == "began")
+d["answerAt"] = sys.argv[2]
+open(sys.argv[1], "w").write(json.dumps(d) + "\n")
+PY
+}
+stuck 001000; stops; ok "$(s '[(u["home"], u["stands"]) for u in d["unrecorded"]]')" "[('q-row', True)]" "T6: an answerAt a millisecond off its record line stands"
+stuck 000741; stops; ok "$(s '[(u["home"], u["stands"]) for u in d["unrecorded"]], d["due"]')" "([('q-row', False)], 1)" \
+  "T6: an answerAt in microseconds matches its record line: stands false, due"
+RNOW=$AT RN stops-record --finish --key "$KQ" --home q-row; cleared 2026-12-14T00:00:00Z
+ok "$rc|$(q "$C" '[l["recordTs"] for l in d["lines"] if l["act"] == "answered"]')" "0|['$RTS']" "T6: … --finish closes it with the record line's ts, the score's match"
 
 echo "== T7 a broken wait"
 use v7
