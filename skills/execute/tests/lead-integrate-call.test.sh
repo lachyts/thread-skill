@@ -95,6 +95,8 @@ rejected() {
 # ── F: the launch args' fields ────────────────────────────────────────────────────────────────────
 # The engine takes a wrong value for any of these without refusing, so no dispatch check can see one regress.
 cfx fields
+# p83-2: the launch's bind-run is printed whole beside its args, its runId the only blank; null beside a null args (G).
+call; ok "$crc|$(j "$CJ" 'd["bindRun"]')" "0|python3 $RR bind-run --tasks $SLUG --tasks-dir $V --call integrate --run-id '<runId>' || true" "F: bindRun, whole"
 TASK='[d["task"].get(k) for k in ("planGate", "ignoreGate", "rung", "model", "effort", "approvedGates")]'
 field "no stamp: planGate scope-gated on cross-cutting; no ignoreGate, rung, model, effort or approvedGates; no envBootstrap" \
   "$TASK + [\"envBootstrap\" in d]" '[true,null,null,null,null,null,false]'
@@ -159,7 +161,7 @@ cfx budgets
 tk max_iterations 0
 call
 BE=$(j "$CJ" 'd["budgetError"]')
-ok "$crc|$(j "$CJ" 'd["args"]')|$BE" "0|null|invalid round budget: max_iterations on [[$SLUG]] must be an integer >= 1, got '0'" "G: max_iterations: 0 on the task → exit 0, args null, budgetError"
+ok "$crc|$(j "$CJ" 'd["args"] or d["bindRun"]')|$BE" "0|null|invalid round budget: max_iterations on [[$SLUG]] must be an integer >= 1, got '0'" "G: max_iterations: 0 on the task → exit 0, args null, budgetError"
 printf '%s' "$BE" | python3 "$LI" set-aside --note "$V/$SLUG.md" --kind integration | python3 "$RR" reconcile --result - --tasks-dir "$V" >/dev/null
 ok "$(j "$(inp)" 'd["humanFix"]["act"]')" "fix the round budget" "G: its Integration row → humanFix H12"
 tk max_iterations 3
