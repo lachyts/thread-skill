@@ -223,12 +223,14 @@ function check(skill, rr = realRr) {
   // applies is routing's result: a resume is exempt), and the integrate call on `call`'s printed `args`, after
   // `mark-integrating` and before the canary arm.
   const CHECK = "§ 4's *Check verifySlot before the stamps*"
-  const OWN_ARGS = "for a task's own call (a start, or the own call that routing chose), `python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/lead-integrate.py call --own --repo <repoPath> --slug <slug> --note <task note>`, whose `args` object, whole, is the Workflow call's args (ADR 0085 d7, p83-3: the note's `## Approved gates` reach a restart's args as they reach a start's), then "
   const SEEDED = `A launch is: § 2.5, § 3's config, ${CHECK} (a missing or different \`args.verifySlot\` writes nothing: a Lead error, a halt only at its bound), stamp \`status: in_progress\``
-  const ST13 = `§ 2.5, § 3's config, for a restart resolve *Restart routing* (it writes nothing), then, ${OWN_ARGS}${CHECK} for a fresh call (a start, or the own call or seeded revise that routing chose for a restart; a resume is exempt), stamp \`status: in_progress\``
+  // ROUTED, OWN, ST13: step 1.3's order. The own call's command and its args are execute-queue's CALL_ARGS pins.
+  const ROUTED = "§ 2.5, § 3's config, for a restart resolve *Restart routing* (it writes nothing), then, for a task's own call"
+  const OWN = 'call --own --repo <repoPath> --slug <slug> --note <task note>`'
+  const ST13 = `, then ${CHECK} for a fresh call (a start, or the own call or seeded revise that routing chose for a restart; a resume is exempt), stamp \`status: in_progress\``
   const INT = `${CHECK} runs on \`call\`'s printed \`args\`, after step 3's \`mark-integrating\` and before the canary arm: a mismatch is a Lead error (\`call\` again, the lane still held), and only at its bound, or on an operator's edit, does it free the lane and halt.`
   if (!seeded.includes(SEEDED) || !before(seeded, SEEDED, '`mark-started --tasks <slug>') ||
-    !step13.includes(ST13) || !before(step13, ST13, 'mark-started --tasks <slug>') ||
+    !inOrder(step13, [ROUTED, OWN, ST13, 'mark-started --tasks <slug>']) ||
     !integrateCall.includes(INT) || !before(integrateCall, INT, 'The canary arm (*Git-env canary*: `--kind integrate`) runs right before its launch') ||
     !pre.includes("at the point each launch sequence names it: § 4.5 step 1.2's seeded-revise launch right after § 3's config, step 1.3 once a restart's *Restart routing* has chosen its call (a start's, right after § 3's config), and the integrate call (step 3)")) {
     fails.push('launch-sites')

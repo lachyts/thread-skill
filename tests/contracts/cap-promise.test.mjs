@@ -187,7 +187,7 @@ function checkCap(f, E) {
   if (!(section(f.execute, S4) ?? '').includes('  "gatePricer": ') ||
     !has(resolve, "only for a task's own call (a start or restart) whose `task.planGate` is `true`", 'never for a resume',
       'python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py gate-pricer --tasks <slug> --rollout <rollout-note>',
-      '`lead-integrate.py call --own` reads it itself, as this read-only verb prints it', 'prints its `gatePricer` when it is non-empty',
+      'call --own` reads it itself, as this read-only verb prints it', 'prints its `gatePricer` when it is non-empty',
       'it omits the key: the check is off, nothing halts') ||
     !row3.includes('The lead never resolves it: `reconcile-rollout.py gate-pricer` reads it to decide `gatePricer` (§ 4, ADR 0038).')) {
     fails.push('execute-args')
