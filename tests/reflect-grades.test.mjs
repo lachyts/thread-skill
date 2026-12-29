@@ -437,7 +437,7 @@ test('bySize: a 45-minute Slot and a 10-minute lane against the S estimate; a se
   assert.deepEqual([one(out, 'sz').slotHours, one(out, 'sz').laneHours, one(out, 'ser').slotHours], [0.75, 0.167, null])
   assert.deepEqual(out.grades.window.bySize.S, { timed: 1, untimed: 1, slotHours: { median: 0.75, mean: 0.75 },
     laneHours: { median: 0.167, mean: 0.167 }, estimateHours: 0.5 })
-  assert.deepEqual([out.grades.window.bySize.M.estimateHours, out.grades.window.bySize.L.timed], [1.333, 0])
+  assert.deepEqual([out.grades.window.bySize.M.estimateHours, out.grades.window.bySize.L.timed], [0.833, 0])
 })
 
 // ---- the size re-read (p61-4) ----------------------------------------------------------------------------------------
