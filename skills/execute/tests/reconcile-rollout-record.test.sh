@@ -323,6 +323,7 @@ bl3 wf_l4 integrate -
 bl3 wf_l5 integrate wf_l4" "a start, its resume, a seeded revise and an integrate call's resume each bind as printed"
 mkt bl4 bl in_progress
 ok "$(msl bl4 --start resume)|$(grep -c '^WARN: mark-started: bl4: the Run record binds no task call' "$TMP/ms.err")" "|1" "a resume of a call never bound: no line, one WARN"
+for t in bl1 bl2 bl3 bl4; do setfm "$t" status done; done   # the Trickle counts every live task in $V: leave § 21 none
 
 echo "== 10. a rejected integrate row -> lane-freed(reject) only"
 M=$(cnt ro)

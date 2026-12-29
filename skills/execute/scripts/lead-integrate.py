@@ -122,8 +122,9 @@ Subcommands:
       The integrate form (p47-11, step 3) prints {args, bindRun, source, rungSource, rowRefused, prUrlError, budgetError}:
       bindRun (p83-2) is the launch's whole bind-run command, its runId the only blank (reconcile's _bind_command), null
       when args is; args is the launch args (below), mode 'integrate' and integration. integration comes from the
-      prepare record: headSha = its anchor, taskBase, mainSha, landed, branch, worktreePath (worktree_dir(R, S); a record whose tree is another
-      directory by realpath is exit 2, a mere spelling difference is not), and prepared = {anchor, taskBase}, the pair
+      prepare record: headSha = its anchor, taskBase, mainSha, landed, branch, worktreePath (worktree_dir(R, S); a
+      record whose tree is another directory by realpath is exit 2, a mere spelling difference is not), and prepared =
+      {anchor, taskBase}, the pair
       the engine's args check holds headSha and taskBase to (a retyped sha is refused before dispatch). trouble: the
       trouble route's own with no --after; the verify route's `--after shared-green` (["shared-file"] and leadMerge
       {mergeCommit: M, headSha: M, baseSha: mainSha, verified: true}, M its merge commit, a shared file required, and the
