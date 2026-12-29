@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""escapes.py — a rollout's Escapes and Quality, for score.py (p21-4, ADR 0037 d7). Reads only; writes nothing.
+"""escapes.py — a rollout's Escapes and Quality, for score.py (p21-4, ADR 0037 d7). Reads only; writes nothing
+but its blame store (below).
 
 python >= 3.8, stdlib only. Two callers load it and call
 
@@ -16,7 +17,7 @@ _status and _fold_unit, unchanged, so it reads a note, a slug and a folded membe
 
 An Escape (CONTEXT.md, the Escape entry) is landed work that later needs a fix it should not have needed. Three
 sources, each read up to now: the window bounds the landed set, never the evidence (ADR 0037 d4, d7), so a re-score
-counts a late Escape against the earlier rollout and can lower its Quality. Nothing is stored.
+counts a late Escape against the earlier rollout and can lower its Quality. No Escape is stored.
 
 Slugs. Every slug compared is canonical: `_canon(v) = (_wikilink_slug(v) or "").lower()`, for the landed keys (the
 record's `task`, already run_record.normalise_slug output), each `fixes:` entry, each `merged_into:` target and each
@@ -92,14 +93,17 @@ its commits, so one revert counts once for each of them, flagged.
     (PR #107's shape: a later branch's review citing a line the task wrote, about the branch's own change), and is
     skipped: excluded.unlandedDocs [{doc, head}]. A branch that landed only by squash leaves its review heads unreached
     too, so its reviews are skipped the same way, and Quality can read too high there. Blame is bounded: for each
-    landing commit C (a squash, or a PR's merge commit) with first parent P, one `git rev-list --ancestry-path ^C <every
-    reached head>` and one `git diff-tree -r --name-only P C`; only a row whose doc head is C or descends from it,
-    citing a file C changed, is blamed, and only back to the landing (`git blame -L n,n --porcelain P..<head> --
-    <file>`: a line older than P is porcelain's `boundary` and names no commit). A blamed sha among the task's commits
-    is evidence {source: review, doc, head, row, cite, status, disposition, origin}. A failed blame (a GIT_TIMEOUT
-    included) is excluded.unresolvedRows: missed evidence inside the bounds, so it makes the block partial, flagged
-    with their count. A review of the task's own PR before it merged never counts: its head does not descend from the
-    landing. The row's origin, read with its doc before any blame, decides what a row blamed on a task commit is (ADR
+    landing commit C (a squash, or a PR's merge commit) with first parent P, only a row whose doc head is C or descends
+    from it, citing a file C changed, is blamed (`git blame -L n,n --porcelain <head> -- <file>`; the repo's first
+    commit is porcelain's `boundary` and names no commit), and only back to the landing: a sha that is P or older is no
+    commit of this landing. Descent is walked over the full log's parents, and one `git diff-tree --stdin` names the
+    files each such C changed against its P. The blame has no lower bound of its own, so one blame answers a cited line
+    for every landing before its head (p83-5: Chorus's sweep asked 387 lines 29,433 times, over an hour). A blamed sha
+    among the task's commits is evidence {source: review, doc, head, row, cite, status, disposition, origin}. A failed
+    blame (a GIT_TIMEOUT included) is excluded.unresolvedRows: missed evidence inside the bounds, so it makes the block
+    partial, flagged with their count. A review of the task's own PR before it merged never counts: its head does not
+    descend from the landing. The row's origin, read with its doc before any blame, decides what a row blamed on a task
+    commit is (ADR
     0037 d7 as amended 2026-12-16, p69-1). Its origin cell, `*` and backticks removed, trimmed and lowercased, names
     the reviewed change when it starts with one of HEAD_ORIGINS (introduced, worsened) or STALE_RE finds that the
     change left or made the line stale ("pre-existing text left stale by <sha>"): that is the reviewed change's own
@@ -113,6 +117,14 @@ its commits, so one revert counts once for each of them, flagged.
     line it should have changed alongside its own change, such as a stale rule number after its renumbering) in a
     round with no checker origin to read still counts against the task that last wrote that line, so Quality can read
     too low there, and the flag names them.
+
+The blame store (p83-5). A blame of one line at one commit never changes, so each sha a blame names is kept in
+${XDG_STATE_HOME:-~/.local/state}/thread/blames.jsonl (a relative XDG_STATE_HOME is ignored), one JSON line
+[head, file, line, sha] for every repo: a full head sha names one commit in any of them. It is appended as soon as it
+is found, so a run killed at its timeout leaves what it learned and the next one goes on from there. A failed blame
+and a `boundary` (a shallow clone's edge reads as one) are never kept: the next run asks again. A line that does not
+parse is skipped, each append starts with its own newline so a torn line spoils only itself, and a store that cannot
+be read or written costs time, never evidence, so it raises no flag. Deleting the file is safe.
 
 The block: {count, landed, quality, partial, bySource {fixes, reverts, reviews}, reviewDocs, reviewTrees, tasks [{task,
 pr, commits, evidence}], sources {fixes, reverts, reviews: "read" | "unread: <why>"}, ref, excluded {dropped, selfNamed,
@@ -129,6 +141,7 @@ from __future__ import annotations
 import datetime
 import glob
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -169,6 +182,7 @@ NUMBERED_HEAD_RE = re.compile(r"^\s*\|\s*#\s*\|")
 HEAD_ORIGINS = ("introduced", "worsened")
 STALE_RE = re.compile(r"\b(?:left|made|now)\s+stale\b|\bleaves\s+\w+\s+stale\b|\bstale\s+(?:by|when)\b")
 PRE_EXISTING = ("pre-existing", "preexisting", "pre existing")
+SHA_RE = re.compile(r"^(?:[0-9a-f]{40}|[0-9a-f]{64})$")
 CITE_RE = re.compile(r"([\w./+-]+\.\w+):(\d+)")
 
 
@@ -315,6 +329,47 @@ def _shown(row):
     return None
 
 
+class _Blames:
+    """The blame store (the module docstring): {(head, file, line): sha}, read whole, appended line by line."""
+
+    def __init__(self, env):
+        base = env.get("XDG_STATE_HOME") or ""
+        if not os.path.isabs(base):
+            base = os.path.join(env.get("HOME") or os.path.expanduser("~"), ".local", "state")
+        self.path = os.path.join(base, "thread", "blames.jsonl")
+        self.known, self.out, self.closed = {}, None, False
+        try:
+            with open(self.path, encoding="utf-8", errors="replace") as fh:
+                lines = fh.read().split("\n")
+        except OSError:
+            lines = []
+        for line in lines:
+            try:
+                head, path, n, sha = json.loads(line)
+                if SHA_RE.match(head) and SHA_RE.match(sha) and isinstance(path, str) and type(n) is int:
+                    self.known[(head, path, n)] = sha
+            except (ValueError, TypeError):
+                continue
+
+    def add(self, spot, sha):
+        self.known[spot] = sha
+        if self.closed:
+            return
+        try:
+            if self.out is None:
+                os.makedirs(os.path.dirname(self.path), exist_ok=True)
+                self.out = open(self.path, "ab", buffering=0)  # O_APPEND, unbuffered: one write per line
+            self.out.write(("\n" + json.dumps(list(spot) + [sha])).encode("utf-8"))
+        except OSError:
+            self.close()
+
+    def close(self):
+        self.closed = True
+        if self.out is not None:
+            self.out.close()
+            self.out = None
+
+
 class _Escapes:
     def __init__(self, landed, tasks_dir, repo, repo_slug, env):
         self.flags = []
@@ -332,6 +387,7 @@ class _Escapes:
         self.log, self.by_sha = [], {}
         self.review_docs = None
         self.review_trees = None
+        self.blames = None
 
     def flag(self, text):
         if text not in self.flags:
@@ -737,7 +793,11 @@ class _Escapes:
                     self.excluded["unlandedDocs"].append({"doc": p, "head": sha})
                     continue
             self.excluded["unresolvedDocs"].append({"doc": p, "head": h, "why": why})
-        return self._blame_rows(live)
+        self.blames = _Blames(self.env)
+        try:
+            return self._blame_rows(live)
+        finally:
+            self.blames.close()
 
     def _cat(self, specs):
         """{spec: text} for every `<commit>:<path>` spec, read in one `git cat-file --batch`."""
@@ -779,32 +839,22 @@ class _Escapes:
 
     def _blame_rows(self, live):
         found, seen, rejected, failed, blamed, introduced, unchecked = [], set(), set(), set(), {}, set(), {}
-        all_heads = sorted({h for _p, _d, h in live})
+        lands = {land for pairs in self.landings.values() for land in pairs}
+        under = {h: {sha for sha, _p in lands} & self._reached(h) for h in {h for _p, _d, h in live}}
+        changed = self._changed(sorted(x for x in lands if any(x[0] in shas for shas in under.values())))
         for task in sorted(self.landings):
             for sha, parent in self.landings[task]:
-                if not all_heads:
-                    break
-                rc, out, err = self.git("rev-list", "--ancestry-path", "^" + sha, *all_heads, "--")
-                if rc != 0:
-                    raise _Unread("git rev-list --ancestry-path failed: %s" % _first(err))
-                desc = set(out.split()) | {sha}
-                rows = [(p, d, h) for p, d, h in live if h in desc]
-                if not rows:
-                    continue
-                rc, out, err = self.git("-c", "core.quotePath=false", "diff-tree", "-r", "--name-only",
-                                        "--no-commit-id", parent, sha)
-                if rc != 0:
-                    raise _Unread("git diff-tree failed: %s" % _first(err))
-                touched = set(out.splitlines())
-                for p, d, h in rows:
+                for p, d, h in live:
+                    if sha not in under[h]:
+                        continue
                     for row in d["rows"]:
-                        if row["file"] not in touched:
+                        if row["file"] not in changed[sha]:
                             continue
                         key = (p, row["n"])
                         if _rejected(row["verdict"], row["disposition"]):
                             rejected.add(key)
                             continue
-                        spot = (parent, h, row["file"], row["line"])
+                        spot = (h, row["file"], row["line"])
                         if spot not in blamed:
                             blamed[spot] = self._blame(*spot)
                         who, why = blamed[spot]
@@ -815,6 +865,9 @@ class _Escapes:
                                                                         "why": why})
                             continue
                         if who not in self.commits[task]:
+                            continue
+                        # Only a task of several landings can own a commit older than this one's parent.
+                        if len(self.landings[task]) > 1 and who in self._reached(parent):
                             continue
                         whose = _whose(row["origin"])
                         if whose == "head":  # the reviewed change's own finding: it had not landed, so no Escape
@@ -832,19 +885,52 @@ class _Escapes:
         self.unchecked = sorted(k + (why,) for k, why in unchecked.items())
         return found
 
-    def _blame(self, stop, head, path, line):
-        """(sha, None) of the commit `git blame -L line,line --porcelain <stop>..<head> -- <path>` names; (None, None)
-        for a line older than the range (porcelain's `boundary`: no commit of this landing wrote it); (None, why) when
-        blame fails or prints no commit."""
-        rc, out, err = self.git("blame", "-L", "%d,%d" % (line, line), "--porcelain", "%s..%s" % (stop, head), "--",
-                                path)
+    def _reached(self, sha):
+        """The shas `sha` reaches, itself among them, walked over the full log's parents."""
+        seen, todo = {sha}, [sha]
+        while todo:
+            c = self.by_sha.get(todo.pop())
+            for p in c["parents"] if c else ():
+                if p not in seen:
+                    seen.add(p)
+                    todo.append(p)
+        return seen
+
+    def _changed(self, lands):
+        """{landing commit: the files it changed against its first parent}, in one `git diff-tree --stdin`."""
+        res = {sha: set() for sha, _parent in lands}
+        if not lands:
+            return res
+        rc, out, err = self.git("-c", "core.quotePath=false", "diff-tree", "--stdin", "-r", "--name-only",
+                                "--format=@@%H", stdin="".join("%s %s\n" % x for x in lands).encode("utf-8"))
+        if rc != 0:
+            raise _Unread("git diff-tree failed: %s" % _first(err))
+        files = None
+        for line in out.splitlines():
+            if line.startswith("@@") and line[2:] in res:
+                files = res[line[2:]]
+            elif line and files is not None:
+                files.add(line)
+        return res
+
+    def _blame(self, head, path, line):
+        """(sha, None) of the commit `git blame -L line,line --porcelain <head> -- <path>` names, from the blame store
+        when it holds it; (None, None) for porcelain's `boundary` (the repo's first commit); (None, why) when blame
+        fails or prints no commit."""
+        kept = self.blames.known.get((head, path, line))
+        if kept:
+            return kept, None
+        rc, out, err = self.git("blame", "-L", "%d,%d" % (line, line), "--porcelain", head, "--", path)
         if rc != 0:
             return None, "git blame failed: %s" % _first(err)
         lines = out.split("\n")
         m = BLAME_RE.match(lines[0])
         if not m:
             return None, "git blame printed no commit"
-        return (None, None) if "boundary" in lines[1:] else (m.group(1), None)
+        if "boundary" in lines[1:]:
+            return None, None
+        self.blames.add((head, path, line), m.group(1))
+        return m.group(1), None
 
 
 def score(landed, tasks_dir, repo, repo_slug, env):

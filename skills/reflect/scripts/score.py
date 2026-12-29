@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """score.py — score one rollout's Run record for a Reflection (p15-5, ADR 0032; p21-2, ADR 0037 d1). Reads only;
-writes nothing.
+writes nothing but escapes.py's blame store.
 
 python >= 3.8, stdlib only. Called by skills/reflect/SKILL.md (step 4) as:
 
@@ -24,7 +24,8 @@ max_iterations, max_plan_rounds, captured) through reconcile-rollout.py's Note, 
 the Project root: each key's resolved value now (a proposal's `from`), the Guardrail bounds, and `path`, whose
 mtime feeds the cause labels. For the Escapes, escapes.py (beside this script, loaded here) also reads, read-only and
 never fetched: every note under --tasks-dir (Archive included) for `fixes:` and `merged_into:`, and the --repo
-clone's commit messages, `docs/reviews/` and `git blame`, or its in-place checkout's when fresher (ADR 0042). Its docstring is the one copy of those rules.
+clone's commit messages, `docs/reviews/` and `git blame`, or its in-place checkout's when fresher (ADR 0042).
+Its docstring is the one copy of those rules, and of its blame store's, the one file it writes (${XDG_STATE_HOME:-~/.local/state}/thread/blames.jsonl).
 
 Times. --since and --until take Z or an offset (run_record's `_stamp` rule; a naive stamp is refused) and
 everything printed is UTC `Z`. --since defaults to the record's first slot-taken, else its first line;
