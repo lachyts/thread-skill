@@ -308,9 +308,10 @@ writers include the suites' (`verify-slot.py run`, `lead-integrate.py verify`),
 the lead's loop entries (`reconcile-rollout.py record-entry`) and why main moved
 (`lead-integrate.py base-moved`, which `merge-task.sh` calls at each exit 3).
 `skills/reflect/scripts/score.py` reads a record into a Reflection's scores and
-proposals (writing nothing), and `skills/reflect/scripts/escapes.py`, which it loads,
+proposals (writing nothing but the blame store below), and `skills/reflect/scripts/escapes.py`, which it loads,
 reads the landed tasks' Escapes and Quality from the task notes' `fixes:` and the
-Project root's git (reverts, later review findings), writing nothing either.
+Project root's git (reverts, later review findings), writing only the blames it finds,
+kept between runs in `~/.local/state/thread/blames.jsonl` (its header holds the rules).
 `skills/reflect/scripts/tune.py` is the Reflection's only writer of `rollouts.toml` and the only writer of
 `tunings.jsonl` (the settings file has two other writers: `inert-paths.py` writes only `inert_paths`, a repo's Inert
 paths, and `rollout-settings.py declare` writes any other key you have ruled on, a Tuning key included, a value

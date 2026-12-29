@@ -508,8 +508,6 @@ test('E8: the checker\'s origin decides: a finding the reviewed change introduce
   assert.ok(has(a.flags, /^escapes: 2 review Escape\(s\) rest on git blame alone, with no checker origin to read \(no `## Confirm` row: a round before ADR 0065, or an `Unchecked:` round; or an origin cell that names neither the reviewed change nor older work\): docs\/reviews\/2026-10-06-checked\.md #6 \(origin names neither\), docs\/reviews\/2026-10-06-unchecked\.md #1 \(no Confirm row\); a later change's own finding on an older line can be among them, so Quality can read too low$/), a.flags.join('\n'))
 })
 
-// ---- E9: degradation ----------------------------------------------------------------------------------------
-
 test('E8: one blame answers a cited line for every landing, and a killed run\'s blames are kept for the next', (t) => {
   // a git on PATH that logs each blame's line and, told to, kills the python that asked for one
   const home = tmpHome(t)
@@ -554,6 +552,8 @@ exec '${real}' "$@"
   assert.deepEqual(blames(), ['9,9'], 'a failed blame is asked again')
   assert.deepEqual(warm.escapes, cold.escapes)
 })
+
+// ---- E9: degradation ----------------------------------------------------------------------------------------
 
 test('E9: with no --repo, no tasks dir or neither, the unread sources are named and Quality reads partial or null', (t) => {
   const home = tmpHome(t)
