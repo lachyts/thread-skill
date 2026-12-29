@@ -44,8 +44,8 @@ never writes rollouts.toml or tunings.jsonl (tune.py is the Reflection's one wri
 --revert` and `--auto` for the knobs, then `--ceiling-revert` and `--ceilings` for the Fable ceilings, whose home is
 rollouts.toml since p46-10, and § Deciding runs `--ceiling-yes`), nor ladder.toml (no script writes it: its `[share]`
 is the ceilings' seed), never commits, and never touches git. `span --fold` runs reconcile-rollout.py fold-journals, whose call-journal lines
-are span's only write outside --out's directory (the Time-lost ledger's intervals file, <dir of F>/ledger-intervals.json,
-is inside it). Every writer takes --dry-run: it prints the lines and the file text it
+and escapes.py's blame store (its docstring) are span's only writes outside --out's directory (the Time-lost ledger's
+intervals file, <dir of F>/ledger-intervals.json, is inside it). Every writer takes --dry-run: it prints the lines and the file text it
 would write, and writes nothing (Note.save(dry_run=True)).
 
 Vault writes. A new note is created only by open(path, "x"), never over a file. A slug is taken when <slug>.md is

@@ -455,20 +455,22 @@ test('E8: through a merge-commit landing, a later finding counts, the PR\'s own 
 
 test('E8: blame stops at each landing, so a line older than a pr\'s second squash is never blamed on its first', (t) => {
   // pr #5 matches two squashes: blamed back to the second one's parent, the first, a line older than both reads as
-  // the range boundary, never as the first squash
+  // older work, never as the first squash; nor does a line the first wrote in a file only the second renamed
   const home = tmpHome(t)
   const w = new Repo(home)
   w.commit('init', { 'c.txt': 'c1\nc2\nc3\n' })
-  const p1 = w.commit('a1: part one (#5)', { 'c.txt': 'c1\nc2 one\nc3\n' })
+  const p1 = w.commit('a1: part one (#5)', { 'c.txt': 'c1\nc2 one\nc3\n', 'r.txt': 'r1\nr2\n' })
+  w.g(['mv', 'r.txt', 's.txt'])
   const p2 = w.commit('a1: part two (#5)', { 'c.txt': 'c1\nc2 one\nc3 two\n' })
   const later = w.commit('later work', { 'e.txt': 'e\n' })
-  w.commit('review later', { 'docs/reviews/2026-10-06-later.md': reviewDoc(later.slice(0, 7), 'pending', [[1, 'c.txt:1', '—'], [2, 'c.txt:2', '—']]) })
+  w.commit('review later', { 'docs/reviews/2026-10-06-later.md': reviewDoc(later.slice(0, 7), 'pending', [[1, 'c.txt:1', '—'], [2, 'c.txt:2', '—'], [3, 's.txt:1', '—']]) })
   w.publish()
+  assert.equal(w.g(['blame', '-L', '1,1', '--porcelain', later, '--', 's.txt']).split(' ')[0], p1, 'fixture: blame follows the rename')
   note(home, 'a1')
   emitAll(home, 'ra', [merged(D(5, '01:00'), 'a1', { pr: 5 })])
   const a = run(home, 'ra', { repo: w.dir })
   assert.deepEqual(task(a, 'a1').commits, [p2, p1])
-  assert.deepEqual(task(a, 'a1').evidence.map((e) => [e.row, e.cite]), [[2, 'c.txt:2']], 'row 1 is older than both squashes')
+  assert.deepEqual(task(a, 'a1').evidence.map((e) => [e.row, e.cite]), [[2, 'c.txt:2']], 'row 1 is older than both squashes, row 3 than the one that touched its file')
   assert.deepEqual(a.escapes.excluded.unresolvedRows, [])
   assert.equal(a.escapes.partial, false)
   assert.ok(has(a.flags, /^escapes: pr #5 of \[\[a1\]\] matches 2 commits on origin\/main: all of them are its commits$/), a.flags.join('\n'))
@@ -507,6 +509,51 @@ test('E8: the checker\'s origin decides: a finding the reviewed change introduce
 })
 
 // ---- E9: degradation ----------------------------------------------------------------------------------------
+
+test('E8: one blame answers a cited line for every landing, and a killed run\'s blames are kept for the next', (t) => {
+  // a git on PATH that logs each blame's line and, told to, kills the python that asked for one
+  const home = tmpHome(t)
+  const w = new Repo(home)
+  w.commit('init', { 'c.txt': 'c1\nc2\nc3\nc4\n' })
+  w.commit('a1: one (#5)', { 'c.txt': 'c1\nc2 one\nc3\nc4\n' })
+  w.commit('a2: two (#6)', { 'c.txt': 'c1\nc2 one\nc3 two\nc4\n' })
+  w.commit('a3: three (#7)', { 'c.txt': 'c1\nc2 one\nc3 two\nc4 three\n' })
+  const later = w.commit('later work', { 'e.txt': 'e\n' })
+  w.commit('review later', { 'docs/reviews/2026-10-06-later.md': reviewDoc(later.slice(0, 7), 'pending',
+    [[1, 'c.txt:2', '—'], [2, 'c.txt:3', '—'], [3, 'c.txt:4', '—'], [4, 'c.txt:9', '—']]) })
+  w.publish()
+  emitAll(home, 'ra', [['a1', 5], ['a2', 6], ['a3', 7]].map(([a, pr]) => merged(D(5, '01:00'), a, { pr })))
+  const bin = path.join(home, 'bin')
+  const log = path.join(home, 'blames.log')
+  const real = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).stdout.trim()
+  fs.mkdirSync(bin)
+  fs.writeFileSync(path.join(bin, 'git'), `#!/bin/sh
+if [ "$3" = blame ]; then
+  echo "$5" >> '${log}'
+  if [ "$5" = "$KILL_AT" ]; then kill -9 $PPID; exit 1; fi
+fi
+exec '${real}' "$@"
+`, { mode: 0o755 })
+  const env = (state, extra = {}) => ({ PATH: `${bin}:${process.env.PATH}`, XDG_STATE_HOME: path.join(home, state), ...extra })
+  const blames = () => { const x = fs.existsSync(log) ? fs.readFileSync(log, 'utf8').trim().split('\n') : []; fs.rmSync(log, { force: true }); return x }
+
+  const cold = run(home, 'ra', { repo: w.dir, env: env('cold') })
+  assert.deepEqual(blames(), ['2,2', '3,3', '4,4', '9,9'], 'three landings before the head, one blame a line')
+  assert.deepEqual(['a1', 'a2', 'a3'].map((a) => task(cold, a).evidence.map((e) => e.row)), [[1], [2], [3]])
+  assert.deepEqual(cold.escapes.excluded.unresolvedRows.map((r) => r.row), [4])
+
+  const cut = spawnSync('python3', ['-B', SCORE, '--rollout', 'ra', '--repo', w.dir, '--tasks-dir', tasksDir(home), '--repo-slug', 'o/r'],
+    { cwd: home, encoding: 'utf8', env: baseEnv(home, env('warm', { KILL_AT: '3,3' })) })
+  assert.equal(cut.signal, 'SIGKILL', cut.stderr)
+  assert.deepEqual(blames(), ['2,2', '3,3'])
+  fs.appendFileSync(path.join(home, 'warm', 'thread', 'blames.jsonl'), '\n["torn')
+  const resumed = run(home, 'ra', { repo: w.dir, env: env('warm') })
+  assert.deepEqual(blames(), ['3,3', '4,4', '9,9'], 'the killed run kept line 2')
+  assert.deepEqual(resumed.escapes, cold.escapes)
+  const warm = run(home, 'ra', { repo: w.dir, env: env('warm') })
+  assert.deepEqual(blames(), ['9,9'], 'a failed blame is asked again')
+  assert.deepEqual(warm.escapes, cold.escapes)
+})
 
 test('E9: with no --repo, no tasks dir or neither, the unread sources are named and Quality reads partial or null', (t) => {
   const home = tmpHome(t)

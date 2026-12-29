@@ -16,8 +16,8 @@ d5 lets it land unasked (a bug task, a knob three Reflections agree on, the reve
 always waits for Lachy. Every number comes from scripts, and the model only runs them, reads what they print and
 passes Lachy's answer on:
 
-- `skills/reflect/scripts/score.py` computes the scores and the proposals. It reads only; its header is the one
-  copy of every rule (running time, the binding constraint, the baseline, the proposal rules), and
+- `skills/reflect/scripts/score.py` computes the scores and the proposals. It reads only, but for the blame
+  store `escapes.py` keeps; its header is the one copy of every rule (running time, the binding constraint, the baseline, the proposal rules), and
   `skills/reflect/scripts/escapes.py` beside it, which it loads, holds the rules for the Escapes and Quality.
 - `skills/reflect/scripts/tune.py` is the **only writer** of `rollouts.toml` and of `tunings.jsonl` (the
   Reflection's line beside the record) in a Reflection: no other step here writes either. Outside it `rollouts.toml`
@@ -87,7 +87,8 @@ Reads the rollout note (`~/repos/obsidian/Work/Tasks/`, then `Work/Tasks/Archive
 prints it), and `~/.config/thread/rollouts.toml` through `rollout-settings.py`. `land.sh --origin-slug` runs one
 local `git remote get-url origin` in the Project root: no network. For the Escapes the score also reads, read-only:
 every note under `~/repos/obsidian/Work/Tasks/`, Archive included, for `fixes:` and `merged_into:`; and the Project
-root's git (commit messages, `docs/reviews/` and `git blame`), never fetched. By hand it writes `fold-journals`'
+root's git (commit messages, `docs/reviews/` and `git blame`), never fetched; the blames it finds are kept between
+runs in `~/.local/state/thread/blames.jsonl` (`escapes.py`'s header). By hand it writes `fold-journals`'
 `call-journal` lines, and tune.py's one line and its picked keys; scratch files go under
 `/tmp/thread-reflect-<rollout-slug>/`, and it makes no vault write. A serial note's reading (§ 1) runs
 `serial-score.py` alone, which reads the note's Leg log through `leg.py status`, the Run record and the task notes,
@@ -387,7 +388,8 @@ scores it through `serial-score.py`, as § 1 does, never with fold-journals, the
 it a knob candidate (its entry's `shape` is `serial`, with the chain state in `chain`). Add `--since <TS>` and
 `--until <TS>` only on Lachy's word: by default it starts where the last Reflection ended. Read the whole
 `span.json`. Exit 1 or 2 stops the reading: quote its stderr line. Never re-run it after a write (step 12 on): a new
-span is a new Reflection, with a new id.
+span is a new Reflection, with a new id. A run cut off before it wrote `span.json` left no reading: run the same
+command again, once, and it goes on from the blames the first one kept.
 
 Its `ledger` block is the **Time-lost ledger** (ADR 0051; `skills/reflect/scripts/ledger.py`'s header holds the model):
 `row`, the hours each cause class cost this week across every rollout but a serial chain (its Legs record no Slots or

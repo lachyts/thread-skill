@@ -85,8 +85,9 @@ usable snapshot than this plugin root, or a live one whose snapshot is unusable 
 from this tree), prints that `engine-snapshot: ` line on stderr, stdout empty, and runs nothing: re-run the same
 command from the root it names.
 
-Writes, both under the events directory, outside the vault and the repo: fold-journals' `call-journal` lines in the
-rollout's Run record (never on the serial path), and tune.py's one tunings.jsonl line. The serial path reads the
+Writes, all outside the vault and the repo: under the events directory, fold-journals' `call-journal` lines in the
+rollout's Run record (never on the serial path), and tune.py's one tunings.jsonl line; and escapes.py's blame store
+(its docstring; never on the serial path). The serial path reads the
 note's Leg log through serial-score.py's `leg.py status`, the Run record, and every note under its Work/Tasks for
 `fixes:`. Reads: the rollout note; the Run record, reviews.jsonl and
 tunings.jsonl; ~/.config/thread/rollouts.toml through rollout-settings.py; every note under Work/Tasks/ (Archive
