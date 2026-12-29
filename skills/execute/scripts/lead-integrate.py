@@ -119,10 +119,12 @@ Subcommands:
       steps 3 and 1.2): it builds, retypes, trims and adds to none of it. R is read in the one spelling prepare records
       it in (Path(expanduser(R)): a trailing / or a /./ goes), and every path printed is built from that string, so the
       engine's worktreeDir(repoPath, S) is the printed tree.
-      The integrate form (p47-11, step 3) prints {args, source, rungSource, rowRefused, prUrlError, budgetError}: args is
-      the launch args (below), mode 'integrate' and integration. integration comes from the prepare record: headSha =
-      its anchor, taskBase, mainSha, landed, branch, worktreePath (worktree_dir(R, S); a record whose tree is another
-      directory by realpath is exit 2, a mere spelling difference is not), and prepared = {anchor, taskBase}, the pair
+      The integrate form (p47-11, step 3) prints {args, bindRun, source, rungSource, rowRefused, prUrlError, budgetError}:
+      bindRun (p83-2) is the launch's whole bind-run command, its runId the only blank (reconcile's _bind_command), null
+      when args is; args is the launch args (below), mode 'integrate' and integration. integration comes from the
+      prepare record: headSha = its anchor, taskBase, mainSha, landed, branch, worktreePath (worktree_dir(R, S); a
+      record whose tree is another directory by realpath is exit 2, a mere spelling difference is not), and prepared =
+      {anchor, taskBase}, the pair
       the engine's args check holds headSha and taskBase to (a retyped sha is refused before dispatch). trouble: the
       trouble route's own with no --after; the verify route's `--after shared-green` (["shared-file"] and leadMerge
       {mergeCommit: M, headSha: M, baseSha: mainSha, verified: true}, M its merge commit, a shared file required, and the
@@ -3499,8 +3501,8 @@ def cmd_call(args):
                        "nothing launched")
     inp = task_inputs(path, note, None, repo, args.row)
     got = inp["integrate"]
-    out = {"args": None, "source": got["source"], "rungSource": got["rungSource"], "rowRefused": got["rowRefused"],
-           "prUrlError": got["prUrlError"], "budgetError": _budget_error(path, note)}
+    out = {"args": None, "bindRun": None, "source": got["source"], "rungSource": got["rungSource"],
+           "rowRefused": got["rowRefused"], "prUrlError": got["prUrlError"], "budgetError": _budget_error(path, note)}
     if out["prUrlError"] or out["budgetError"]:
         return out
     launch = _launch_args(repo, args.slug, path, note, rec.get("default") or _default_branch(repo))
@@ -3517,6 +3519,7 @@ def cmd_call(args):
         integration["readyAt"] = inp["readyAt"]
     integration["startedAt"] = rr._stamp(datetime.now())
     out["args"] = {**launch, "mode": "integrate", "integration": integration}
+    out["bindRun"] = rr._bind_command(path.parent, args.slug, "integrate")
     return out
 
 

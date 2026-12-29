@@ -275,6 +275,11 @@ Subcommands:
               An Unreachable surface (p52-2, ADR 0081 d2): after the arms line, a note whose `unreachable:` is truthy
               prints `<slug>: unreachable true`, which the lead passes as args.task.unreachable on a fresh call; a
               `--start resume` prints nothing (a resume re-passes its call's own args).
+              The launch's bind-run (p83-2, ADR 0085 d7): last, a note with a `rollout:` prints `<slug>: bind-run
+              <command>`, whole but for its one blank, the runId the launch returns (_bind_command). The call is
+              `revise` for --start revise, else `task`; for --start resume both the call and --resumed-from come from
+              the Run record's latest run-bound of the task, and a resume whose latest one is an integrate call's, or
+              that has none, prints one `WARN:` on stderr and no line.
 
   mark-integrating Stamp `integrating: <time>` on a `review` note with a `pr:` as its Integration begins
               (the first wins): the durable signal /thread:status reads. Under a Lead hand-over of cause lead-error
@@ -584,14 +589,17 @@ Subcommands:
               directory cannot be resolved or the record cannot be read, 2 usage, a bad slug or the reserved
               `reviews`.
 
-  bind-run    The lead's call right after each Workflow launch returns (p15-2): `--tasks <slug> --run-id <wf_…>
-              --call task|revise|integrate [--resumed-from <wf_…>] [--journal-dir <abs>]` records one `run-bound`
+  bind-run    The lead's call right after each Workflow launch returns (p15-2), run as printed (p83-2, ADR 0085 d7:
+              mark-started's line, `lead-integrate.py call`'s bindRun, or the line below): `--tasks <slug> --run-id
+              <wf_…> --call task|revise|integrate [--resumed-from <wf_…>] [--journal-dir <abs>]` records one `run-bound`
               (runId verbatim, journalDir, call, resumedFrom) for fold-journals. A runId (and --resumed-from) must
               match `wf_[A-Za-z0-9][A-Za-z0-9_.-]*` with no `..`: it is the journal's file stem and its `runId`.
               journalDir is --journal-dir (absolute), else `<dir>/<session id>/workflows` for the one match of
               `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects/*/${CLAUDE_CODE_SESSION_ID}.jsonl`. The owner must
               hold: task or revise -> the note reads `in_progress`; integrate -> it holds the lane (_holds_lane).
-              A Lost-call resume binds with the kind it resumes plus --resumed-from. A --journal-dir must hold
+              A Lost-call resume binds with the kind it resumes plus --resumed-from: off --dry-run, a second line
+              `<slug>: bind-run on a resume <command>` is that bind, --resumed-from this call and the runId blank,
+              for a resume no mark-started opens (p83-2). A --journal-dir must hold
               `<runId>.json`, or be a `workflows/` dir whose session holds `subagents/workflows/<runId>/` (the
               run's transcript dir, made at launch; the journal lands beside the dir's other journals when the
               call ends), so the Workflow tool's printed Transcript dir is refused while the note still holds
@@ -9896,6 +9904,29 @@ def _arm_gate(args, slug, rollout, cache):
     return path, None
 
 
+def _bind_command(tasks_dir, slug, call, resumed_from=None) -> str:
+    """The whole bind-run command of one launch (p83-2, ADR 0085 d7), its runId the only blank (`<runId>`, last, which
+    BIND_RUN_ID_RE refuses unfilled). It carries the `|| true` every best-effort Run record call takes (execute § 4.5
+    *Run record*). Printed by mark-started, by bind-run for a later resume, and by lead-integrate.py's `call`."""
+    return shlex.join(["python3", str(Path(__file__).resolve()), "bind-run", "--tasks", slug, "--tasks-dir",
+                       os.path.abspath(os.path.expanduser(str(tasks_dir))), "--call", call,
+                       *(["--resumed-from", resumed_from] if resumed_from else []), "--run-id", "<runId>"]) + " || true"
+
+
+def _print_start_bind(args, slug, rollout) -> None:
+    """mark-started's bind-run line for the launch it opens (the module docstring's mark-started). A resume's call and
+    old runId are the record's: the lead looks up neither."""
+    call, resumed_from = "revise" if args.start == "revise" else "task", None
+    if args.start == "resume":
+        run = _latest_run(rollout, slug)
+        call, resumed_from = run.get("call"), run.get("runId")
+        if call not in ("task", "revise") or not resumed_from:
+            print(f"WARN: mark-started: {slug}: the Run record binds no task call or seeded revise to resume: no "
+                  "bind-run line", file=sys.stderr)
+            return
+    print(f"{slug}: bind-run {_bind_command(args.tasks_dir, slug, call, resumed_from)}")
+
+
 def cmd_mark_started(args) -> int:
     """Stamp `started:` as a task starts (first start wins: a restart keeps the first clock) and
     remove `integrating:`. Consumes approve-gates' `gates_signed:` marker (p12-14): the restart that
@@ -10006,6 +10037,8 @@ def cmd_mark_started(args) -> int:
         if descoped:
             print(f"{slug}: descope restart (descoped {descoped}; {DESCOPE_ARMED_KEY}: cleared) — a block after this "
                   "restart asks Lachy")
+        if rollout:   # bind-run refuses a note with none
+            _print_start_bind(args, slug, rollout)
         sys.stdout.flush()
         _record_slot_taken(args, slug, note, rollout, start, rollouts, away_once, weights_once)
     return max(worst, _finish(args, now))  # 3 > 2 > 1 (a refused note) > 0
@@ -14638,6 +14671,8 @@ def cmd_bind_run(args) -> int:
     print(f"{slug}: run-bound {args.run_id} call={args.call}"
           + (f" resumedFrom={args.resumed_from}" if args.resumed_from else "") + f" journalDir={jdir}"
           + (" (dry-run)" if args.dry_run else ""))
+    if not args.dry_run:
+        print(f"{slug}: bind-run on a resume {_bind_command(args.tasks_dir, slug, args.call, args.run_id)}")
     return 0
 
 

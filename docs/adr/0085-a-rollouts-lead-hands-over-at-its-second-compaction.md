@@ -210,7 +210,7 @@ even when the Stage only waits for room.
 
 Built so far: d7's reach, by p70-5 (`thread-skill-p70-5-one-command-builds-the-leads-calls`): the canary's verbs, the
 lead Integration's commands (`prepare`'s `commands`, `commands.verify` included), `revert`, and the refusal hint
-(§ Amendment (2026-12-17, p70-5) below).
+(§ Amendment (2026-12-17, p70-5) below); and each launch's `bind-run`, by p83-2 (§ Amendment (2026-12-29, p83-2) below).
 
 ## Context
 
@@ -506,3 +506,23 @@ Decided for him (overturnable):
    that launch; until then a local move of `refs/heads/develop` goes unseen, and `completion-verify`'s arm no longer
    refuses the mismatch either. Catching it at the start would need the flag back, or an extra read of origin on every
    arm.
+
+## Amendment (2026-12-29, p83-2: each launch's bind-run is printed whole)
+
+p70-5's sweep missed one call. `bind-run` follows every Workflow launch, and execute § 4.5 *Run record* still gave it as
+a template, so a lead built it by hand beside `mark-started`, which takes `--rollout`. In the week to 2026-12-27 leads
+passed `bind-run` a `--rollout` four times, in two rollouts, and each was refused and redone (the weekly Reflection's
+finding). The template goes. Each launch's command is printed whole, `|| true` included, with the runId the launch
+returns as its one blank:
+
+- **A start, a restart's own call, a seeded revise:** `mark-started`'s `<slug>: bind-run …` line.
+- **An integrate call:** `bindRun`, beside `args` in `lead-integrate.py call`'s JSON.
+- **A resume:** `mark-started --start resume` prints it, the call and `--resumed-from` read from the Run record's latest
+  `run-bound` of the task. A resume no `mark-started` opens (a *Lost call* resumed where it was found, an integrate
+  call's always) takes the `bind-run on a resume` line that the resumed call's own `bind-run` printed.
+
+Decided for him (overturnable):
+1. `bind-run` does not learn `--rollout`: accepting it would stop this one refusal and leave the command typed by hand.
+2. A resume of a call the Run record never bound gets no line (`mark-started` WARNs), and the lead runs no `bind-run`:
+   the record names no call to resume, and a guessed kind would be folded as fact.
+3. `--journal-dir` is the one flag a lead may still add, only when `CLAUDE_CODE_SESSION_ID` is unset.

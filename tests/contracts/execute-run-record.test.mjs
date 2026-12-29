@@ -39,8 +39,12 @@ function checkRunRecord(md) {
   need('names the record', p.includes('run_record.py') && p.includes('ADR 0032'))
   need('verbs record their own', /record their own transitions/.test(p) && /never writes an event by hand/.test(p))
   need('best-effort', p.includes('|| true') && /never route on its exit/.test(p))
-  need('bind-run after every launch', /`bind-run --tasks <slug> --run-id <runId> --call task\|revise\|integrate` right after every Workflow launch/.test(p))
-  need('bind-run integrate resume', p.includes('`--call integrate --resumed-from <old>`'))
+  need('bind-run after every launch', p.includes('`bind-run` right after every Workflow launch returns its runId, as the command printed for that launch'))
+  // p83-2 (ADR 0085 d7): each launch's bind-run is printed whole, by one of three printers; no template stays to type.
+  need('bind-run sources', p.includes("is `mark-started`'s `<slug>: bind-run …` line") &&
+    p.includes('is the `bindRun` that `lead-integrate.py call` prints beside its `args`') &&
+    p.includes("A resume's is `mark-started --start resume`'s line") && p.includes('the `<slug>: bind-run on a resume …` line'))
+  need('no bind-run template', !/bind-run --|--resumed-from/.test(md))
   need('journal dir source', p.includes('CLAUDE_CODE_SESSION_ID') && p.includes('--journal-dir <abs>'))
   need('journal dir is workflows/, never the Transcript dir', p.includes("`--journal-dir <abs>`: the session's `workflows/` dir, "
     + "never the Workflow tool's printed Transcript dir (`<session>/subagents/workflows/<runId>`), which `bind-run` refuses"))
@@ -109,7 +113,8 @@ test("run_record.py's reader rules carry the pairing rules", () => {
 
 const controls = [
   ['best-effort', (t) => t.replace('and never route on its exit', 'and route on its exit')],
-  ['bind-run integrate resume', (t) => t.replace('`--call integrate --resumed-from <old>`', '`--call resume`')],
+  ['bind-run sources', (t) => t.replace('is the `bindRun` that `lead-integrate.py call` prints beside its `args`', 'is built by the lead')],
+  ['no bind-run template', (t) => t.replace('then the `bind-run` line that `mark-started` printed', 'then `bind-run --call task|revise --resumed-from <old runId>`')],
   ['journal dir is workflows/, never the Transcript dir', (t) => t.replace("the session's `workflows/` dir, never the Workflow tool's printed Transcript dir", "the Workflow tool's printed Transcript dir")],
   ['merge hold end before launch and set-aside', (t) => t.replace("before each release's `merge-task.sh` launch and before a decline's set-aside row", "after each release's `merge-task.sh` launch")],
   ['record-pause', (t) => t.replace('`record-pause --rollout <rollout-note>` right after hard-pause step 1', '`record-pause --rollout <rollout-note>` when convenient')],

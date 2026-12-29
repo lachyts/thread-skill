@@ -583,7 +583,7 @@ test('control: the lane freed after the mark, a freed integrate lane, step 1.4 w
   only({ skill: edit(edit(real.skill, four, ''), five, five + four) }, 'lane', 'items 4 and 5 swapped')
   only(sk('A room-stopped integrate call keeps the lane held until step 1.4 resumes it: no `free-lane`, no `prepare` on its task, and no other task takes the lane.',
     'A room-stopped integrate call frees the lane (`free-lane --tasks <slug>`).'), 'lane', 'integrate lane freed')
-  only(sk("is resumed first, `pause_requested` or not, through *Lost call*'s `Otherwise, once:` resume with a fresh once (`--kind integrate`), then `bind-run --call integrate --resumed-from <old runId>`",
+  only(sk("is resumed first, `pause_requested` or not, through *Lost call*'s `Otherwise, once:` resume with a fresh once (`--kind integrate`), then the `bind-run on a resume` line its own `bind-run` printed (*Run record*)",
     'waits for a later entry'), 'lane', 'step 1.4 with no resume')
   const l = rawItem(4).split('\n').find((x) => x.startsWith('   - **It leaves the unreported set at once.**'))
   only(sk(l + '\n', ''), 'lane', 'no clause-(4) sentence')
