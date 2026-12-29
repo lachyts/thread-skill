@@ -349,3 +349,37 @@ test('a pick a brief hands him is drawn, put on the Board and recorded where the
     assert.deepEqual(handedPick(drop(from)), [key], `control: ${from}`)
   }
 })
+
+// p83-1 (Chorus ADR 0129, rulings 27 to 30): a task he filed himself starts only once he agrees to its place, so an
+// attended orient has to list it, make it an item (or a clear, phased one never reaches the gate), show its row, take
+// the marker off by `place` after any rename, and keep an unplaced one out of every `--tasks`.
+function filedByHim(orientText, reshuffleText) {
+  const s = (n) => collapse(section(orientText, new RegExp(`^### ${n}\\.`)) ?? '')
+  const r = (n) => collapse(section(reshuffleText, new RegExp(`^## R${n}\\.`)) ?? '')
+  const [s3, r5] = [s(3), r(5)]
+  const out = []
+  const list = s3.indexOf('- **You filed these** (p83-1')
+  if (list < 0 || list > s3.indexOf('- **Shape**') || !s3.includes('it is printed in every mode, Look only included, whole, never a count')) out.push('list')
+  if (!s3.includes('It names each task he filed that R1 takes as an item')) out.push('shape')
+  if (!s(4).includes('A task he filed (reshuffle R1, **A task he filed**) is an item too, clear and phased or not, so a shape that holds one is never empty')) out.push('empty')
+  if (!r(1).includes('- **A task he filed — open.**') || !r(1).includes('is an item even when it is clear and phased')) out.push('item')
+  if (!r(4).includes('marked `you filed this <captured date>`') || !r(4).includes('a `keeps its place` one included') ||
+    !r(4).includes('keep the marker, so nothing starts that task')) out.push('row')
+  if (!/estate-dispatch\.py place --task <slug> --by orient`, after any rename and with the new slug/.test(r5) ||
+    !r5.includes('A row he left waiting gets none')) out.push('place')
+  if (!s(6).includes('**A task he filed and has not placed** (p83-1) goes into no `--tasks`')) out.push('route')
+  return out
+}
+
+test('a task he filed is listed, made an item, shown at the gate, placed by the script and never routed before (p83-1)', () => {
+  assert.deepEqual(filedByHim(orient, reshuffle), [])
+  const drop = (text, from) => { assert.ok(text.includes(from), `control setup: ${from}`); return text.replace(from, 'x') }
+  for (const [key, from] of [['list', '- **You filed these** (p83-1'], ['shape', 'It names each task he filed that R1'],
+    ['empty', 'is an item too, clear and phased or not'], ['route', '**A task he filed and has not placed**']]) {
+    assert.deepEqual(filedByHim(drop(orient, from), reshuffle), [key], `control: ${from}`)
+  }
+  for (const [key, from] of [['item', 'is an item even when it is clear and phased'], ['row', 'a `keeps its place` one included'],
+    ['place', 'after any rename and with the new slug']]) {
+    assert.deepEqual(filedByHim(orient, drop(reshuffle, from)), [key], `control: ${from}`)
+  }
+})

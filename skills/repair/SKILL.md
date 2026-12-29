@@ -1082,6 +1082,10 @@ the first of (c), (d) and (e) that applies.
     `hold-cycle` needs-you item, whose act is the remedy by hand (ADR 0090 d3).
   - `task` with `rollout` null and `why` `open` → nothing is building it: `/thread:schedule --tasks <on>`, run last,
     as § 1's `incomplete` Stop runs schedule.
+    First read whether it may start, read-only:
+    `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py awaited --task <on>`. Only an
+    `unstarted` line schedules. A `held` line, a task he filed himself included (`you filed it, so it waits until you
+    pick this project up`, p83-1), is reported as printed and nothing is scheduled, and so is any other line.
   - `task` with `rollout` null and any other `why` → report it; nothing is scheduled.
   - `fix` → report it: the chain's own fix row lands it.
   - `broken` (its note not found, `dropped`, or a `merged` tombstone with no way on) → report it under Needs you as a
@@ -1307,7 +1311,8 @@ instead (the defer prints `it reads empty; drop it`), and § 1's `empty` Stop dr
 - **Don't defer a task with dependants alone.** Compute the closure first; defer the chain or fix it, since a
   dependant left in the queue would wait on a task that no longer runs. On a serial
   chain the closure is `leg.py status`'s `dependants` (§ 7 (b)).
-- **Don't run a serial chain's Legs.** § 7 runs only `leg.py status`, `leg.py restarted` (its `--listed` form on the
+- **Don't run a serial chain's Legs.** § 7 runs only `leg.py status`, `unfinished-rollout.py awaited` (read-only, **A
+  wait**), `leg.py restarted` (its `--listed` form on the
   Chorus Stage), `leg.py clear-halt` (his word only), `leg.py copies` (on a `chain copy missing` blocker, or a never-begun note's missing `chain_copies:`), `approve-gates`, `record-answer`, `hand-back` and `defer` (with its dependants), and the Chorus Stage's
   `list_sessions`, `create_thread` and `message_companion` (`want: archive` only, § 7's **A chain repair drops**). Never `leg.py begin`, `claim`, `done`, `close`, `set-aside`, `smoke`,
   `file-fix`, `handed`, `file-followup` or `land`; no Workflow, `next`, `resume` or hand-off loop; no hand edit of the Leg log

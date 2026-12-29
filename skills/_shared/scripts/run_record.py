@@ -476,7 +476,8 @@ Kinds (T: a task is required; `?` marks an optional field; every enum is closed)
                      and those of low confidence, low <= decisions; held a boolean, the task held by a dependency; gates
                      a list of distinct gate kinds, spend | credential | irreversible, possibly empty; raised a
                      non-empty list of distinct raise whys, rewrite (p39-21) | decisions | confidence | doubt (a Drop
-                     the ranker doubted into a One call, p50-3); rank an integer >= 1, absent for Orient and Drop; linked the scan row's rollout slug at grade time, never a reserved name;
+                     the ranker doubted into a One call, p50-3) | probe first (p68-1) | pick (p79-2) | filed (a Ready
+                     task he filed, asked of him, p83-1); rank an integer >= 1, absent for Orient and Drop; linked the scan row's rollout slug at grade time, never a reserved name;
                      model and effort (p46-6, ADR 0079 decision 5) non-empty strings, the model id and effort the
                      pass's graders ran on, as the lead passed them to `log`, each absent when not given). No rollout;
                      lands in grades.jsonl.
@@ -1695,7 +1696,7 @@ GRADE_NAMES = ("Ready", "One call", "Grill", "Orient", "Drop")
 GRADE_SHAPES = ("parallel", "serial", "session")
 GRADE_SIZES = ("S", "M", "L")
 GRADE_GATES = ("spend", "credential", "irreversible")
-RAISE_WHYS = ("rewrite", "decisions", "confidence", "doubt", "probe first", "pick")   # estate-rank.py's RAISE_WHYS
+RAISE_WHYS = ("rewrite", "decisions", "confidence", "doubt", "probe first", "pick", "filed")   # estate-rank.py's RAISE_WHYS
 GRADE_PASS_RE = re.compile(r"g-[A-Za-z0-9._-]+\Z")
 GRADE_DIGEST_RE = re.compile(r"[0-9a-f]{12}\Z")
 

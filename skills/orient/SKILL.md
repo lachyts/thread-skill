@@ -192,7 +192,7 @@ and Drift and the slots for each swept project.
   depth; `Work/Tasks/` frontmatter sweep (`rg` for
   `projects:` matching the area or its projects — collect `status`,
   `priority`, `scheduled`, `due`, `launch`, `phase`,
-  `rollout`, `tags`, `projects`), plus one body read of those task notes for orient end lines
+  `rollout`, `tags`, `projects`, `filed_by`, `captured`), plus one body read of those task notes for orient end lines
   (`rg -n 'orient end: run'`: the end lines § 2 Open forks reads) and a second for Lachy's fork
   rulings (`rg -n 'orient ruling: '`, the lines § 5 writes); phase notes in `Work/Phases/` for the area's projects. The reshuffle
   classifies from this sweep; it does not walk the folders again.
@@ -306,9 +306,15 @@ A situational report written for Lachy catching up, not a log:
   Report-only: a misplaced thread is moved by project-structure-audit or by Lachy, never by this run. A `missing`
   finding is named as the thread this run creates before it routes (§ 6, **The missing thread.**), or, on a Look-only
   run or a dry run, as the thread the next default or Steer-only orient creates.
+- **You filed these** (p83-1; Chorus ADR 0129, rulings 27 to 30): every open task of § 2's sweep whose `filed_by` reads
+  `lachy` and that is not in flight, one line each, `[[<task>]] (filed <captured>)`, the date left off when it has none.
+  He asked for each himself, and no unattended pass starts, batches, parks, merges or drops one until he agrees to its
+  place, so this list is what keeps it in his sight: it is printed in every mode, Look only included, whole, never a
+  count. One in a frozen tier (reshuffle R1) says which. Omitted when there are none.
 - **Shape**: how much a reshuffle has to work with: loose tasks, brain dumps, unstarted phases,
   overlaps found in related projects, and any live rollout; plus the declared check's entries
-  (§ 2), each a loose item until the reshuffle places it, or its one audit line.
+  (§ 2), each a loose item until the reshuffle places it, or its one audit line. It names each task he filed that R1
+  takes as an item, whatever its phase or body (reshuffle R1, **A task he filed**).
 - **Garden** (§ 1.5): the helper's `processed:` line; each `call:` with `/idea-pass <garden>`, settled at a garden
   sitting, since answering it needs the idea notes orient never reads; and how many inbox dumps and live ideas § 3.6
   offers next (on Steer only, that they wait for the next default orient). Otherwise its one `garden:` line. Omitted
@@ -536,7 +542,8 @@ card (§ 3.5), and whose grill he can stop at any question. The opt-outs come wi
   nothing to reshuffle, so go straight to § 6's steering. A `Build it now` pick on the ideas Board (§ 3.6) is a loose
   item (reshuffle R1), so a shape that holds one is never empty and § 5 runs; § 6's garden record runs either way. A
   § 3.7 ruling that lands `reshuffle` is an item too (reshuffle R1, **His stop rulings**), so a shape that holds one is
-  never empty either.
+  never empty either. A task he filed (reshuffle R1, **A task he filed**) is an item too, clear and phased or not, so a
+  shape that holds one is never empty and § 5 runs; one in a frozen tier does not count.
 
 **Drift fixes.** A default run and Steer only authorise them, as choosing Reshuffle did under ADR
 0027; the § 3 Drift line is the notice, and `--look` applies none. Re-run
@@ -589,7 +596,8 @@ nothing (`skills/orient/backlog.md` § B2, § B5).
 Run the reshape step in `${CLAUDE_PLUGIN_ROOT}/skills/orient/reshuffle.md`: the item set by reach
 tier, the clear/unclear sort and proposal, the grill of what is unclear (which Lachy can stop at
 any point), the one gate, the writes. With nothing to reshape (Lachy stops the grill at once and
-the gate is empty), carry straight on to § 6.
+the gate is empty), carry straight on to § 6. A task he filed is a row of R4 however early he stops the grill, so
+with one in the item set the gate is never empty.
 
 A task with an open fork (§ 2 Open forks) counts as **unclear** for R2 whatever its body says, so
 R3's interview (`grill-me` or `grill-with-docs`, as R3 picks) puts each open fork and its evidence
@@ -658,6 +666,11 @@ and remove nothing.
   `--tasks` included; an entry schedule wrote during the call stays. The one exception is a task no schedule read (a
   § 0 stop, the uncommitted grill docs hold, or a run that ended before the call returned): its entries stay, and the
   next orient takes it as freed again. Its `## Hands-on steps done` bullets stay, the record of his Done.
+
+**A task he filed and has not placed** (p83-1) goes into no `--tasks`: not the parallel schedule's below, not § 7's and
+not **Freed by his Done**'s. That is every task whose `filed_by` still reads `lachy` once § 5 is done (he declined the
+gate, or left its row waiting) or was never run: Steer only and Look only place nothing, since a steer says how he
+spends his time, not that he agrees to a task's place. Each is named in the left-out list below.
 
 - **Run the execution-fit test**, three-way, on each phase the reshuffle touched and on each other
   open cluster, and name its outcome: parallel-shaped, serial-shaped or session lane. Mixed sets
@@ -745,6 +758,7 @@ and remove nothing.
   rollout note this orient wrote is printed, none dropped or rolled into a count, under the heading
   `Left out of the rollout:`, one line each, `- [[<task>]]: <reason>`. Its reason is one of: `open fork: <the fork>` (§ 2 Open forks);
   `conversation-gated` (the weekly decision task's `decisions` tag names it; § 7 Exclusions); `in flight` (§ 2);
+  `you filed it: it waits until you agree to its place at a default orient` (`filed_by: lachy` still on it, p83-1);
   `handed to you (Mixed)`; `Not now`; `held at your stop card (§ 3.7)` (a left-out row he left at its card);
   `hands-on step: <the step> (on your needs-you list)` (a row a hands-on step holds, p67-2);
   `Hands-on` (a serial-shaped cluster Hands-on left unstamped); `session lane`;

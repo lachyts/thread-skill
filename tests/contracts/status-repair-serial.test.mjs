@@ -53,7 +53,8 @@
 //                repair before it waits its turn;
 //   r-empty      repair § 1's Stop drops an `empty` chain (S15) through § 7's **A chain repair drops**, which names it;
 //   r-wait       repair § 7 (b)'s **A wait**: a wait on another chain hops to **A hold cycle** on its `restart.cycle`,
-//                only an `open` task nothing builds is scheduled, and a broken one never is;
+//                only an `open` task nothing builds is scheduled, once `unfinished-rollout.py awaited` prints it
+//                `unstarted` (p83-1: a task he filed is `held`, so it is reported), and a broken one never is;
 //   r-cycle      repair § 7 (a) goes to **A hold cycle** on `restart.cycle`, whose remedy defers each row and what it
 //                depends on and schedules them as one chain, so the dependency is a row order.
 import { test } from 'node:test'
@@ -328,7 +329,7 @@ function check(f) {
   if (!allow.includes('`leg.py restarted` (its `--listed` form on the Chorus Stage)')) flag('r-allow', 'the allow-list does not name restarted --listed')
   for (const v of pyVerbs(r7)) {
     const [script, verb] = v.split(' ')
-    const ok = script === 'leg.py' ? allow.includes(`\`${v}\``) : script === 'reconcile-rollout.py' && allow.includes(`\`${verb}\``)
+    const ok = script === 'reconcile-rollout.py' ? allow.includes(`\`${verb}\``) : allow.includes(`\`${v}\``)
     if (!ok) flag('r-allow', `§ 7 runs ${v}, which the allow-list lacks`)
   }
   if (!forbid.includes('`leg.py begin`') || LEG_VERBS.slice(1).some((v) => !forbid.includes(`\`${v}\``))) flag('r-allow', `the forbidden list: ${forbid}`)
@@ -346,6 +347,9 @@ function check(f) {
     "`task` whose `rollout` is another serial chain → read that chain's `leg.py status`",
     'When its `restart.cycle` lists this rollout, go to **A hold cycle** below with that chain as the listed one',
     '`task` with `rollout` null and `why` `open` → nothing is building it: `/thread:schedule --tasks <on>`',
+    'First read whether it may start, read-only: `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/unfinished-rollout.py awaited --task <on>`',
+    'Only an `unstarted` line schedules', 'A `held` line, a task he filed himself included',
+    'is reported as printed and nothing is scheduled, and so is any other line',
     '`task` with `rollout` null and any other `why` → report it; nothing is scheduled', 'broken dependency, which never lands',
     'Never `/thread:schedule` for it']) {
     if (!wait.includes(p)) flag('r-wait', `the A wait bullet lacks ${p}`)
@@ -650,6 +654,8 @@ const P71_CONTROLS = [
   ['S13 waiting its turn on a hold cycle', 'status', 'with `restart.cycle` set, `/thread:repair [[<rollout>]]` instead:', 'with a cycle, wait:', 's-wait'],
   ['repair § 1 without the empty Stop', 'repair', '- `chain` `empty` on a `shape: serial` note', '- `chain` `stuck` on a `shape: serial` note', 'r-empty'],
   ['A wait scheduling a broken dependency', 'repair', 'Never `/thread:schedule` for it.', 'Then `/thread:schedule --tasks <on>`.', 'r-wait'],
+  ['A wait scheduling a task he filed (p83-1)', 'repair', 'Only an\n    `unstarted` line schedules.', 'Any line schedules.', 'r-wait'],
+  ['A wait whose read the allow-list lacks (p83-1)', 'repair', '`leg.py status`, `unfinished-rollout.py awaited` (read-only, **A', '`leg.py status` (read-only, **A', 'r-allow'],
   ['A wait with no hop to the hold cycle', 'repair',
     'When its `restart.cycle` lists this rollout, go to **A hold cycle** below with that chain as the listed one.\n    ', '', 'r-wait'],
   ['(a) without the hold-cycle hop', 'repair',

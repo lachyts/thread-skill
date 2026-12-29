@@ -1,7 +1,7 @@
 // The estate pass's lead (p25-3; ADR 0041): skills/orient-all/SKILL.md runs estate-scan.py, the grading and status
 // agents, estate-rank.py and estate-dispatch.py, asks the decision round, forks the schedules and starts the sessions.
 // Its script half is tests/estate-dispatch.test.mjs; this file pins the prose to the scripts, to the siblings it cites,
-// and to the docs that name it. Twenty rules:
+// and to the docs that name it. Twenty-one rules:
 //   o1  the headings, in order, and none of the retired or forbidden words.
 //   o2  § 2 runs estate-scan.py, `estate-dispatch.py slices` and `estate-rank.py rank`, cites readiness-grade.md
 //       § The grading agents, and briefs the status agents to run /thread:status and return the number of the status
@@ -92,6 +92,10 @@
 //       small project's rollouts, and "has no sign-off step" is gone; the Scope and the Steps name the read; and
 //       SIGN_OFF_LINE and REPAIR_LINE open with REPAIR_BESIDE and ROUND_LINE with ROUND_CLAUSE, naming its gates, the
 //       openings orient § 2 reads (a python child loads them).
+//   o21 a task he filed (p83-1): § 5 puts FILED_SAID's sentence (a python child loads it) on its card as a `Filed` row
+//       and in conversation after the question; §§ 4 and 5 run `estate-dispatch.py place --by orient-all` after
+//       `record` and before § 6, never on a `Not now…`; § 2 step 8 never drops one unseen; and the Scope lists the
+//       write (§ 9's never-run list is o8's).
 // One pure function, check(files, consts), returns the failing rules; every control mutates one place and fails exactly
 // its rule. Reads files only (the python child imports estate-dispatch.py, which runs nothing at import).
 import { test } from 'node:test'
@@ -130,7 +134,7 @@ print(json.dumps({"STATUS_ACTIONS": {str(k): list(v) for k, v in m.STATUS_ACTION
                   "DECISIONS_HEADING": m.DECISIONS_HEADING, "RULING_LINE": m.RULING_LINE, "LABEL_MAX": m.LABEL_MAX,
                   "PICK_MAX": m.PICK_MAX, "PICK_NONE": m.PICK_NONE, "ROUND_CLAUSE": m.ROUND_CLAUSE,
                   "ROUND_LINE": m.ROUND_LINE, "REPAIR_BESIDE": m.REPAIR_BESIDE,
-                  "SIGN_OFF_LINE": m.SIGN_OFF_LINE, "REPAIR_LINE": m.REPAIR_LINE}))
+                  "SIGN_OFF_LINE": m.SIGN_OFF_LINE, "REPAIR_LINE": m.REPAIR_LINE, "FILED_SAID": m.FILED_SAID}))
 `
 function constants() {
   const r = spawnSync('python3', ['-c', PY, path.join(root, SCRIPT)], { encoding: 'utf8', env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' } })
@@ -335,7 +339,7 @@ function check(files, consts) {
   const never = s9.slice(s9.indexOf('It never runs'))
   need('o8', '§ 9 never-runs', never, ['`record`', '`approve-gates`', '`estate-rank.py snooze`', '`unpark`', '`kill`',
     'schedule fork', '`list_sessions`', '`read_session`', '`relay_session`', '`create_thread`', '`decided-for-you --write`',
-    '`stamp-start`'])
+    '`stamp-start`', '`estate-dispatch.py place`'])
   const dryCmds = s9.slice(0, s9.indexOf('It never runs'))
   if (/--wrote </.test(dryCmds)) flag('o8', 'the dry run passes --wrote')
   if (/estate-dispatch\.py log\b/.test(dryCmds)) flag('o8', 'the dry run logs the grades')
@@ -512,6 +516,21 @@ function check(files, consts) {
     flag('o20', 'ROUND_LINE does not open with ROUND_CLAUSE and name its {gates}')
   }
 
+  // o21: a task he filed says so, and is placed once he agrees to it (p83-1).
+  const said = String(consts.FILED_SAID ?? '').replace('{date}', '<decision.filed>')
+  if (!said || !s5.includes(`\`${said}\``)) flag('o21', `§ 5 does not hold FILED_SAID ${said}`)
+  need('o21', '§ 5', s5, ['goes straight after its question', '`{label: "Filed", text: <those words>}`', 'and in conversation after the question'])
+  need('o21', "§ 4's **A task he filed**", s4.slice(Math.max(0, s4.indexOf('**A task he filed**'))), ['`Keep it` included',
+    '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py place --task <slug> --by orient-all` before § 6 forks anything',
+    '`Not now…` defers it, so nothing is placed'])
+  const placed = "with no answer that defers or drops it, § 4's `place` runs on it (**A task he filed**), before § 6"
+  for (const [name, text, place] of [['§ 4', s4, 'estate-dispatch.py place'], ['§ 5', s5, placed]]) {
+    const iRecord = text.indexOf('estate-dispatch.py record')
+    if (iRecord < 0 || text.indexOf(place) < iRecord) flag('o21', `${name} does not place after record`)
+  }
+  need('o21', '§ 2', s2, ['it is never dropped unseen'])
+  need('o21', 'the Scope', S(/^## Scope/), ['`estate-dispatch.py place`, the marker taken off a task he filed himself, once he agrees to its place'])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -528,7 +547,7 @@ const only = (files, consts, rules, what) => {
   assert.deepEqual(r.fails, rules, `${what}: ${r.details.join('\n')}`)
 }
 
-test('the skill, its scripts, schedule, status and the docs agree (o1-o20)', () => {
+test('the skill, its scripts, schedule, status and the docs agree (o1-o21)', () => {
   const r = check(FILES, CONSTS)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
@@ -618,6 +637,7 @@ test('control o8: a dry run that relays, or one that logs the grades, fails o8 a
   only(swap(FILES, SKILL, 'with no `--wrote`. It assumes', 'with no `--wrote`, then `estate-dispatch.py log --rank "$S/rank.json"`. It assumes'),
     CONSTS, ['o8'], 'log')
   only(swap(FILES, SKILL, '`approve-gates`, `stamp-start`,', '`approve-gates`,'), CONSTS, ['o8'], 'stamp-start')
+  only(swap(FILES, SKILL, '`estate-dispatch.py drop`, `estate-dispatch.py place`,', '`estate-dispatch.py drop`,'), CONSTS, ['o8'], 'place')
 })
 
 test('control o9: CONTEXT.md without **Dispatch plan** or **Pick list** fails o9 alone', () => {
@@ -752,4 +772,11 @@ test('control o20: a line without the list, the read gone, the orient back to no
   only(swap(FILES, SKILL, "That repair owns the rollout's stops for this pass", '`/thread:orient` has no sign-off step'), CONSTS, ['o20'], 'owner')
   only(FILES, { ...CONSTS, REPAIR_LINE: 'Leave that rollout to the repair.' }, ['o20'], 'REPAIR_LINE')
   only(FILES, { ...CONSTS, ROUND_LINE: 'Leave its sign-offs to the round.' }, ['o20'], 'ROUND_LINE')
+})
+
+test('control o21: § 5 without the filed sentence or its card row, or an agreed task never placed, fails o21 alone (p83-1)', () => {
+  only(FILES, { ...CONSTS, FILED_SAID: 'Yours, from {date}.' }, ['o21'], 'sentence')
+  only(swap(FILES, SKILL, '`{label: "Filed", text: <those words>}`', 'no row'), CONSTS, ['o21'], 'row')
+  only(swap(FILES, SKILL, 'estate-dispatch.py place --task <slug> --by orient-all', 'estate-dispatch.py log --rank'), CONSTS, ['o21'], '§ 4')
+  only(swap(FILES, SKILL, "§ 4's `place` runs on it", 'nothing runs on it'), CONSTS, ['o21'], '§ 5')
 })

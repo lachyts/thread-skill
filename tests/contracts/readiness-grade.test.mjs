@@ -47,6 +47,8 @@
 //       picks`; § The grade's **A pick the brief hands him.** says such a task is not Ready and gives its three routes;
 //       § Each decision keeps the brief's own noun in the question; § The raise names `why: "pick"`; § Output carries
 //       both `picksSettled` forms and when to leave it off (tests/estate-rank.test.mjs R13 and R14 pin the script side).
+//   c15 a task he filed himself (p83-1): § The raise names `filed`, the script's FILED_QUESTION and the `doubt` of a
+//       Drop of one, which is never dropped unseen (tests/estate-rank.test.mjs R15 pins the script side).
 // One pure function, check(files, consts), returns the failing rules; the script's constants come from a python child
 // that loads estate-rank.py, gated_inputs.py and run_record.py by path (importing each runs no sibling and writes no
 // bytecode).
@@ -83,6 +85,7 @@ er, gi = load("thread_estate_rank", sys.argv[1]), load("thread_gated_inputs", sy
 rr = load("thread_run_record", sys.argv[4])
 out = {n: getattr(er, n) for n in json.loads(sys.argv[3])}
 out["runRecord"] = {n: list(getattr(rr, n)) for n in ("GRADE_NAMES", "GRADE_SHAPES", "GRADE_SIZES", "GRADE_GATES")}
+out["filedQuestion"] = er.FILED_QUESTION
 out["raiseWhys"] = {"er": list(er.RAISE_WHYS), "rr": list(rr.RAISE_WHYS)}
 out["HOLD_WHYS"] = er.HOLD_WHYS
 for n in ("DROP_QUESTION", "DROP_OPTIONS", "DROP_REASONS"):
@@ -247,6 +250,10 @@ function check(files, consts) {
   need('c14', '§ The raise', C(sec(doc, 'The raise')), ['`why: "pick"`', 'A Drop is recorded, never raised'])
   need('c14', '§ Output', C(sec(doc, 'Output')), ['"answered":', '"notAPick":', 'Leave `picksSettled` off'])
 
+  // c15: a task he filed himself is asked, never started or dropped unseen (p83-1).
+  need('c15', '§ The raise', C(sec(doc, 'The raise')), [`asks \`${consts.filedQuestion}\` (\`why: "filed"\`)`,
+    'becomes the doubt\'s `Drop this task?` (`why: "doubt"`), so it is asked, never dropped unseen'])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -353,4 +360,9 @@ test('control c14: a handed-over pick left Ready, a question free to lose its no
   only(swap(FILES, DOC, 'nobody has made is not\nReady', 'nobody has made is\nReady'), CONSTS, ['c14'], 'c14 grade')
   only(swap(FILES, DOC, "keeps the brief's own noun", 'uses any words'), CONSTS, ['c14'], 'c14 noun')
   only(swap(FILES, DOC, 'is recorded, never raised', 'is raised too'), CONSTS, ['c14'], 'c14 drop')
+})
+
+test('control c15: a filed task dropped unseen, or a question the ranker does not ask, fails c15 alone', () => {
+  only(swap(FILES, DOC, 'so it is asked,\nnever dropped unseen', 'so it is dropped'), CONSTS, ['c15'], 'c15 drop')
+  only(FILES, { ...CONSTS, filedQuestion: 'Start it?' }, ['c15'], 'c15 question')
 })

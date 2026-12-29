@@ -12,6 +12,7 @@
 // R12 (p68-1, ADR 0047's 2026-12-16 amendment: a fork that rests on a probe) ranks a vault of its own, VR.
 // R13 (p79-2, ADR 0047's 2026-12-28 amendment: a pick the brief hands him) ranks a vault of its own, VW; R14 runs the
 // `picks` verb over one table of phrasings, the closed set of them.
+// R15 (p83-1, Chorus ADR 0129 rulings 27 to 30: a task he filed) ranks a vault of its own, VF, twice: marked and not.
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
@@ -1609,4 +1610,61 @@ test('R14. picks: the closed set of phrasings that hand him a pick, the noun eac
   assert.equal(bad.status, 2)
   assert.deepEqual(JSON.parse(bad.stdout).note, files[5])
   assert.match(bad.stderr, /^estate-rank: cannot read the note .*none\.md: [^\n]+\n$/)
+})
+
+// ---- R15. A task he filed (p83-1, Chorus ADR 0129 rulings 27 to 30): nothing starts or drops it unasked -----------------
+// Its own vault VF, scanned twice from one table of tasks: `his` with `filed_by: lachy` on each, `audit` with
+// `filed_by: seat-audit`, which reads as no marker. ff-carried links a rollout being superseded; ff-on needs ff-ready.
+test('R15. a task he filed: Ready becomes a One call asking to take it up, a confident Drop is asked, every decision of his carries when he filed it; another filed_by value changes nothing', () => {
+  const scanOf = (name, mark) => {
+    const VF = path.join(S, name)
+    const TF = (slug, rest = '') => write(path.join(VF, 'Work', 'Tasks', `${slug}.md`),
+      fm(`tags:\n  - task\nstatus: open\nprojects:\n  - "[[Ff]]"${rest}`, `\n# Task ${slug}\n`))
+    write(path.join(VF, 'Work', 'Projects', 'Ff.md'), fm('tags:\n  - project\nstatus: active'))
+    write(path.join(VF, 'Work', 'Tasks', 'prior.md'), fm('tags:\n  - rollout\nstatus: open\nprotocol_version: 5\nprojects:\n  - "[[Ff]]"'))
+    for (const s of ['ff-ready', 'ff-drop', 'ff-meh', 'ff-grill', 'ff-orient']) TF(s, `${mark}\ncaptured: 2026-10-15`)
+    TF('ff-undated', mark)
+    TF('ff-carried', `${mark}\nrollout: "[[prior]]"`)
+    TF('ff-on', links('depends-on', ['ff-ready']))
+    const sc = spawnSync('python3', [SCAN, '--vault', VF, '--today', TODAY, '--deadline', '0'], { encoding: 'utf8', cwd: S, env, timeout: 60000 })
+    assert.equal(sc.status, 0, sc.stderr)
+    write(path.join(S, `scan-${name}.json`), sc.stdout.replaceAll(VF, 'VF'))
+    return path.join(S, `scan-${name}.json`)
+  }
+  const stale = (confidence) => ({ drop: { reason: 'stale', confidence, why: 'the page is gone' } })
+  const grades = gradesFile('filed', { project: 'Ff', tasks: [
+    G('ff-ready', 'Ready', 'serial'), G('ff-undated', 'Ready', 'serial'), G('ff-on', 'Ready', 'serial'), G('ff-carried', 'Ready', 'serial'),
+    G('ff-drop', 'Drop', 'serial', stale('high')), G('ff-meh', 'Drop', 'serial', stale('low')), G('ff-orient', 'Orient', 'serial'),
+    G('ff-grill', 'Grill', 'serial', { decisions: [D('Schema?', 'flat', ['flat', 'nested']), D('Cache?', 'none', ['none', 'lru'])] })] })
+  const rank = (name, mark) => ok(py(['rank', '--scan', scanOf(name, mark), '--vault', path.join(S, name), '--today', TODAY,
+    '--superseding', 'prior', '--grades', grades]))
+  const j = rank('vf-his', '\nfiled_by: lachy')
+  fieldsHold(j)
+  const t = (slug) => row(j, slug)
+
+  const ask = t('ff-ready')
+  assert.deepEqual([ask.grade, ask.agentGrade, ask.raised, ask.decisions.length],
+    ['One call', 'Ready', [{ from: 'Ready', to: 'One call', why: 'filed' }], 1])
+  const d = ask.decisions[0]
+  assert.deepEqual([d.question, d.recommendation, d.options, d.confidence, d.filed], ['Take this task up now?', 'Take it up now',
+    ['Take it up now', "Not now: it stays in its project's list"], 'medium', '2026-10-15'])
+  assert.ok(d.why && d.goal && d.stakes.length === 2)
+  assert.ok(j.decisions.some((x) => x.slug === 'ff-ready' && x.round === 'one-call'), 'it is asked in the One-call round')
+  assert.deepEqual(t('ff-on').blockedBy, [{ slug: 'ff-ready', why: 'One call' }], 'a task that needs it waits on his yes')
+  assert.equal(t('ff-undated').decisions[0].filed, '', 'no captured date reads as none')
+
+  assert.deepEqual(j.drop, [], 'a confident Drop of his is never dropped unseen')
+  assert.deepEqual([t('ff-drop').grade, t('ff-drop').raised], ['One call', [{ from: 'Drop', to: 'One call', why: 'doubt' }]])
+  const gone = t('ff-drop').decisions[0]
+  assert.deepEqual([gone.question, gone.recommendation, gone.filed], ['Drop this task? It looks stale: the page is gone', 'Drop it', '2026-10-15'])
+  assert.equal(t('ff-meh').decisions[0].filed, '2026-10-15', 'a Drop already doubted says it too')
+
+  assert.deepEqual([t('ff-grill').grade, t('ff-grill').raised, t('ff-grill').decisions.map((x) => [x.question, x.filed])],
+    ['Grill', [], [['Schema?', '2026-10-15'], ['Cache?', '2026-10-15']]], 'a Grill keeps its grade and its questions')
+  assert.deepEqual([t('ff-orient').grade, t('ff-orient').raised, t('ff-orient').decisions], ['Orient', [], []])
+  assert.deepEqual([t('ff-carried').grade, t('ff-carried').raised, t('ff-carried').decisions], ['Ready', [], []],
+    'a queued task carried on a supersede has his yes already')
+
+  assert.deepEqual(rank('vf-audit', '\nfiled_by: seat-audit'), rank('vf-none', ''), 'another value is no marker')
+  assert.equal(row(rank('vf-caps', '\nfiled_by: "Lachy"'), 'ff-ready').grade, 'One call', 'quotes and case are dropped')
 })

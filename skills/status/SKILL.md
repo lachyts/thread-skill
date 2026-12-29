@@ -434,9 +434,12 @@ takes none of them, nor does a RACE revert in flight.
   (ADR 0082). Render each `unstarted <task> (<Project>)` line as
   `WAITS ON [[<task>]]: nothing is building it (<Project>)`, each `scheduled <task> [[<r>]] (paused)` line as
   `WAITS ON [[<task>]]: its rollout [[<r>]] is paused too`, each `missing <task>` as `WAITS ON [[<task>]]: no note`,
+  each `held <task> (you filed it, so it waits until you pick this project up)` line (p83-1) as
+  `WAITS ON [[<task>]]: you filed it, so nothing starts it until you say so (/thread:schedule --tasks <task>)`,
   and a non-zero exit as `WAITS ON: check failed (<first stderr line>)`; every other line renders nothing. Like a hold
   it is never drift and status routes it to no repair: the start is `next`'s and close's (their **Tasks a wait
-  names.**), or his `/thread:schedule --tasks <task>`. It reads only the vault, so it holds offline too.
+  names.**), or his `/thread:schedule --tasks <task>`, and his alone for a task he filed. It reads only the vault, so it
+  holds offline too.
 - **Approved queue, unstamped:** a non-null `chainStart`: an approved queue's regenerate wrote this note and
   closed `[[<prior>]]` out when `<pr>` merged, and its lead died, or its `stamp-start` stopped, before the start
   stamp, so the Chorus Stage will not start it. Render `APPROVED QUEUE, UNSTAMPED: superseded [[<prior>]] when <pr>

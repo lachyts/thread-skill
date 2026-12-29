@@ -1,7 +1,7 @@
 // Schedule runs a Pre-flight (ADR 0047, p29-5): skills/schedule/SKILL.md § 1.5 grades every task still to start and
 // settles the decisions it hides with Lachy in one round, before anything writes a rollout note, and runs no plan gate.
 // Its script half is tests/estate-dispatch.test.mjs (D17-D21), tests/estate-rank.test.mjs (R6),
-// tests/estate-scan.test.mjs (18) and tests/engine-snapshot.test.sh (G4); this file pins the prose. Nineteen rules:
+// tests/estate-scan.test.mjs (18) and tests/engine-snapshot.test.sh (G4); this file pins the prose. Twenty rules:
 //   p1  § 1.5 sits between steps 1 and 2 and names its commands: estate-scan.py with --deadline 0, `slices --tasks
 //       <graded set>` with `--superseding <prior>`, estate-rank.py rank, readiness-grade.md § The grading agents,
 //       `estate-dispatch.py preflight` and `record ... --by schedule`; step 5 rewords the rank's `terms[]` rows
@@ -82,6 +82,10 @@
 //       § 2's rewords keep the brief's noun; **The final call.** names a Drop he kept with an open pick and sends the
 //       picks a grade settled to step 8, whose block has a line for each and prints with nothing left out; the
 //       orient-all form returns them, S7 lists them, orient-all § 8 names the leaver, and ADR 0047 holds the rule.
+//   p20 a task he filed waits for his word (p83-1): § 1's **A task he filed** runs `estate-dispatch.py place --by
+//       schedule` before the Pre-flight only on words of his own, never on a `--tasks` an agent composed; § 1.5 places
+//       one he agreed to between its `record` and **The final call.**, never on a `Not now…`; step 7, its **Join** and
+//       S6 never stamp a note that still carries the marker; and § 1.2's sweep never joins one.
 // One pure function, check(files), returns the failing rules; every control mutates one place and fails exactly its
 // rule. Reads files only.
 import { test } from 'node:test'
@@ -450,6 +454,19 @@ function check(files) {
   need('p19', 'ADR 0047', C(files[ADR]), ['*(Amended 2026-12-28 by p79-2:',
     '## Amendment (2026-12-28, p79-2: a pick the brief hands him is asked before the run)', '**Decided for him (p79-2, overturnable):**'])
 
+  // p20: a task he filed starts only on his own word (p83-1).
+  const PLACE = '`python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py place --task <slug> --by schedule`'
+  need('p20', '§ 1 **A task he filed**', C(sec(sch, /^### 1\. /).split(/\n\s*\n/).find((p) => p.startsWith('**A task he filed (p83-1')) ?? ''),
+    ["before § 1.5's Pre-flight", PLACE, 'A `--tasks` an agent composed is not his words', 'When you are unsure whose words they are, do not place it'])
+  const [oRec, oFiled, oFinal] = ['**Record each answer at once**', '\n- **A task he filed** (§ 1, p83-1)', '\n**The final call.**'].map((x) => pfRaw.indexOf(x))
+  if (oRec < 0 || oFiled < oRec || oFinal < oFiled) flag('p20', `§ 1.5 does not place between record and the final call (${oRec}, ${oFiled}, ${oFinal})`)
+  need('p20', "§ 1.5's **A task he filed**", C(pfRaw.slice(oFiled, oFinal)), [PLACE, 'so before any `rollout:` stamp', '`Not now…` defers it', 'keeps its marker'])
+  const s7stamp = sec(sch, /^### 7\. /)
+  need('p20', "step 7's `rollout:` bullet", C(slice(s7stamp, /^- Add `rollout: /, /^- /) ?? ''), ['never to a note that still reads `filed_by: lachy`'])
+  need('p20', "step 7's **Join**", C(s7stamp), ["A task whose note still reads `filed_by: lachy` is never in item 2's `--tasks`"])
+  need('p20', 'S6', C(slice(sch, /^\*\*S6\. Stamp\.\*\*/, /^\*\*S7\./) ?? ''), ['never one whose note still reads `filed_by: lachy`'])
+  need('p20', '§ 1.2', C(sec(sch, /^### 1\.2\. /)), ['never joins, `needed` or `extra`'])
+
   return { fails: [...fails].sort(), details }
 }
 
@@ -472,7 +489,7 @@ const only = (files, rules, what) => {
 const PF = /^### 1\.5\. Pre-flight/
 const S6 = /^### 6\. /
 
-test('schedule runs a Pre-flight, and orient-all, the grammar, the brief and the glossary agree (p1-p19)', () => {
+test('schedule runs a Pre-flight, and orient-all, the grammar, the brief and the glossary agree (p1-p20)', () => {
   const r = check(FILES)
   assert.deepEqual(r.fails, [], r.details.join('\n'))
 })
@@ -677,4 +694,16 @@ test('control p19: a pick asked mid-run, a reword that loses its noun, or a sett
   p19(SCHEDULE, 'with nothing left out too', 'when a task is left out', 'step 8 silent', /^### 8\. /)
   p19(SCHEDULE, 'draws the choices and puts them on its Board', 'takes it', 'step 8 orient', /^### 8\. /)
   p19(SCHEDULE, 'the grade settled a pick its brief hands you: "<clause>"', 'settled', 'step 8 settled', /^### 8\. /)
+})
+
+test('control p20: a filed task placed on an agent\'s words, placed late, or stamped with its marker on fails p20 alone', () => {
+  const p20 = (from, to, what, within) => only(swap(FILES, SCHEDULE, from, to, within), ['p20'], what)
+  p20('A `--tasks` an agent composed is not his words', 'A `--tasks` an agent composed is his words too', 'agent words', /^### 1\. /)
+  p20('`Not now…` defers it', '`Not now…` places it', 'not now', PF)
+  p20('never to a note that still reads `filed_by: lachy`', 'to every note', 'stamp', /^### 7\. /)
+  const text = FILES[SCHEDULE]
+  const a = text.indexOf('- **A task he filed** (§ 1, p83-1)')
+  const bullet = text.slice(a, text.indexOf('\n- ', a) + 1)
+  assert.ok(a > 0 && bullet.length > 200, 'control setup: the § 1.5 bullet')
+  only({ ...FILES, [SCHEDULE]: text.replace(bullet, () => '').replace('\n### 2. ', () => `\n${bullet}\n### 2. `) }, ['p20'], 'after the final call')
 })

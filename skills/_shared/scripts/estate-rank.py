@@ -47,7 +47,7 @@ word lists; NO_LOGINS_WHY and declared_logins, for the sign-off reading; load_ga
 
 The inputs:
 - The scan: estate-scan.py's schema 1. Read: tasks {slug, note, title, statusClass, inFlight, projects, due,
-  dependsOn, taken_out_next}; projects {name, note, standing, repos}; repos {path, declared, rolloutRoot, blockers,
+  dependsOn, taken_out_next, filed_by, captured}; projects {name, note, standing, repos}; repos {path, declared, rolloutRoot, blockers,
   unchecked, projects[] {project, rolloutRoot, blockers, unchecked}: a parallel run reads its home project's row there
   (ADR 0064: its own clone), else the repo row's own fields};
   today, vault, deadlineHit, vaultErrors. Standing is only ever the row's `standing` (crowned means `standing ==
@@ -102,7 +102,8 @@ Orient whatever its grade (`why: "rewrite"`), so its project's own orient, offer
 the count of his decisions implies a grade (0 Ready, 1 One call, 2+ Grill) and the task takes the higher of that and the
 agent's grade (`why: "decisions"`); then any `low` decision of his raises it one step (`why: "confidence"`); Orient
 stays Orient. A ruled decision never raises. Two steps follow the doubt, each to Orient: the probe-first raise (`why:
-"probe first"`, The probe, below), then, last, the pick's (`why: "pick"`, The pick, below).
+"probe first"`, The probe, below), then the pick's (`why: "pick"`, The pick, below). Last, a task he filed that still
+reads Ready is asked (`why: "filed"`, The filed task, below).
 
 The doubt (ADR 0077 d4; readiness-grade.md § The grade, **Drop's evidence.**): Drop stands outside the raise, after the
 rewrite rule (a Drop taken out twice is Orient). Once every grade is validated, doubt() turns a Drop into a One call
@@ -161,6 +162,16 @@ warning too, so no pick is settled unseen. A task with a line still open carries
 Orient, why: "pick"}) unless it is there already, its terms[] rows dropped; one the grader called Drop, doubted or not,
 carries them and is not raised (estate-dispatch.py's preflight reads them when he keeps it).
 
+The filed task (p83-1, Chorus ADR 0129 rulings 27 to 30; readiness-grade.md § The raise): a task Lachy filed himself (its
+`filed_by` reads exactly `lachy`, stripped and case-folded, filed_mark; any other value is no marker) waits until he agrees
+to its place, so no pass starts or drops it on a grade alone. filed(), after the pick and before the holds, turns a Ready
+one into a One call asking FILED_QUESTION (FILED_OPTIONS, the first recommended; the second opens with a DEFER_RE word, so
+once recorded it holds the task), raised {from: Ready, to: One call, why: "filed"}, and a confident Drop into the doubt's
+`Drop this task?` with Drop it recommended, raised `doubt`, so it never reaches drop[]. Its other grades stand. Each
+decision of his on it carries `filed`: its `captured` date, or "" when it has none, which estate-dispatch.py's framing()
+and orient-all say to him. A queued task carried on a supersede (ES.still_to_start under --superseding) is left as
+graded: he agreed to its place when it was scheduled. estate-dispatch.py `place` takes the marker off.
+
 The term check (p60-6; readiness-grade.md § Each decision, **Plain words, whether before how.**, the rule's one copy
 here; its readers are schedule § 1.5 step 5 and orient-all § 2 step 6, which reword before anything logs or drops). At
 the end of validate(), on a valid task whose final grade (after the raise) is One call or Grill, each decision of his
@@ -212,7 +223,8 @@ Output, one JSON object (schema 1; --compact for one line):
           unpark, offers, terms, warnings},
   tasks[]     {slug, note, title, home, projects[], standing, grade, agentGrade, raised[] {from, to, why}, shape, repo,
                root, size, agentMinutes, decisions[] {question, recommendation, options[] (the recommendation first),
-               confidence, why, fork?, goal?, stakes[]?, probe?, probeResult? (a landed probe's)} (his only),
+               confidence, why, fork?, goal?, stakes[]?, probe?, probeResult? (a landed probe's), filed? (on a task
+               he filed: its captured date, or "")} (his only),
                decidedForYou[] {question, recommendation,
                options[], confidence, why, goal?, stakes[]?, owner (priorities | technical)}, decisionMinutes, review {pr, signOff, eyeCheck, minutes}, attentionMinutes,
                leverage, deadline {date, source: due|grader, why} | null, dueSoon, gates[], eyeCheck, why, dependsOn[],
@@ -313,8 +325,8 @@ HOLD_WHYS = ("One call", "Grill", "Orient", "ungraded", "invalid", "hold", "unho
              "parked", "held", "cycle", "probe")
 # Every raised[] why, in the order the steps run (run_record.py keeps a copy; readiness-grade.test.mjs c9 pins the two).
 # Each step writes its why by one of the names below, unpacked from the tuple, so no raise writes a why it lacks.
-RAISE_WHYS = ("rewrite", "decisions", "confidence", "doubt", "probe first", "pick")
-RAISE_REWRITE, RAISE_DECISIONS, RAISE_CONFIDENCE, RAISE_DOUBT, PROBE_RAISE, PICK_RAISE = RAISE_WHYS
+RAISE_WHYS = ("rewrite", "decisions", "confidence", "doubt", "probe first", "pick", "filed")
+RAISE_REWRITE, RAISE_DECISIONS, RAISE_CONFIDENCE, RAISE_DOUBT, PROBE_RAISE, PICK_RAISE, FILED_RAISE = RAISE_WHYS
 # A fork that rests on a probe (p68-1, ADR 0047's 2026-12-16 amendment; the docstring's The probe): the `## Notes` line
 # orient's reshuffle writes on the build it cuts (its UTC stamp, the probe, the fork), the line the probe's own Verify
 # writes, and why a probe the build still names was lost (the build goes to Orient). Its raise's why is PROBE_RAISE.
@@ -371,6 +383,16 @@ HIS_RULING = re.compile(r"(\S+) orient ruling: (.*?) → (.*)")
 # any other value `needs you` (skipped).
 TAKEN_OUT_NEXT = "taken_out_next"
 TAKEN_OUT_REWRITE = "rewrite"
+# A task he filed himself (p83-1; the docstring's The filed task), on the scan's task row, and the One call a Ready one
+# asks. The second option opens with a DEFER_RE word, so estate-dispatch.py reads it as a wait.
+FILED_BY = "filed_by"
+FILED_BY_HIM = "lachy"
+FILED_QUESTION = "Take this task up now?"
+FILED_OPTIONS = ("Take it up now", "Not now: it stays in its project's list")
+FILED_STAKES = ("Puts it with the other work ready to run, so it can start in this pass",
+                "Nothing starts it; it waits in its project's list, and the next orient asks you again")
+FILED_GOAL = "Starts work you asked for only when you want it started."
+FILED_WHY = "it is clear and ready to run, and you filed it yourself, so nothing starts it until you say so"
 UNPARK_OPTIONS = ("unpark", "snooze", "kill")
 KILL_KEYS = ("crowned",)  # mark-project-done.js drops a crowned: stamp with the done write
 ROUNDS = (("one-call", "One call"), ("grill", "Grill"))
@@ -506,6 +528,14 @@ def taken_mark(t):
     v = t.get(TAKEN_OUT_NEXT)
     s = str(v).strip().lower() if v is not None else ""
     return s or None
+
+
+def filed_mark(t):
+    """Whether Lachy filed a task himself, from its scan row or its frontmatter (`filed_by`, stripped and case-folded,
+    reads exactly `lachy`).
+    unfinished-rollout.py's filed_by_him() is the same rule; any other value is no marker."""
+    v = t.get(FILED_BY)
+    return isinstance(v, str) and v.strip().lower() == FILED_BY_HIM
 
 
 def drop_answer(text):
@@ -860,6 +890,12 @@ def drop_decision(drop, cause=None, recommend=DROP_OPTIONS[0]):
                                                   ": " + cause if cause else "")
     return {"question": question, "recommendation": recommend, "options": options, "confidence": "medium",
             "why": why, "goal": DROP_GOAL, "stakes": [DROP_STAKES[o] for o in options]}
+
+
+def filed_decision():
+    """The One call a Ready task he filed asks (The filed task), in drop_decision's shape."""
+    return {"question": FILED_QUESTION, "recommendation": FILED_OPTIONS[0], "options": list(FILED_OPTIONS),
+            "confidence": "medium", "why": FILED_WHY, "goal": FILED_GOAL, "stakes": list(FILED_STAKES)}
 
 
 # ---- the term check (the docstring's paragraph of that name) -------------------------------------------------------
@@ -1663,6 +1699,25 @@ class Ranker:
         g["grade"] = "Orient"
         self.term_rows = [r for r in self.term_rows if r["slug"] != slug]
 
+    # ---- the filed task (p83-1, Chorus ADR 0129 rulings 27 to 30) ------------------------------------------------
+
+    def filed(self, graded):
+        """The docstring's The filed task, the last raise: each graded task he filed (filed_mark), but a queued one carried
+        on a supersede, is asked of him: Ready and a confident Drop become a One call, and each decision of his on it
+        carries `filed`, its captured date or ""."""
+        for slug in sorted(graded):
+            g, t = graded[slug], self.tasks[slug]
+            if not filed_mark(t) or self.ES.still_to_start(self.NA.status_of(t), t.get("rollout"), self.superseding):
+                continue
+            ask = {"Ready": (FILED_RAISE, filed_decision), "Drop": (RAISE_DOUBT, lambda: drop_decision(g["drop"]))}
+            if g["grade"] in ask:
+                why, decision = ask[g["grade"]]
+                g["raised"] = g["raised"] + [{"from": g["grade"], "to": "One call", "why": why}]
+                g["grade"], g["decisions"] = "One call", [decision()]
+            day = self.ES.as_date(t.get("captured"))
+            for d in g["decisions"]:
+                d["filed"] = day.isoformat() if day is not None else ""
+
     def task_note(self, slug):
         """A graded task's note, read as kept_cause() reads one, or None when it cannot be read."""
         rel = self.tasks[slug].get("note")
@@ -1907,6 +1962,7 @@ class Ranker:
         self.doubt(graded)
         self.probes(graded)
         self.picks(graded)
+        self.filed(graded)
         # Probe-bound: each build an open probe holds, and to a fixpoint each graded task, neither Orient nor Drop, with a
         # dependency edge into the set (hold_why's `held`).
         bound = set(self.probe_wait)
@@ -1990,9 +2046,9 @@ class Ranker:
 
 # ---- snooze --------------------------------------------------------------------------------------------------------
 
-def cleared(NA, note, keys=SNOOZE_KEYS):
+def cleared(NA, note, keys=SNOOZE_KEYS, what="clearing the snooze"):
     """The note's text with every `keys` entry removed (the snooze keys by default), or None when it carries none.
-    Raises NA.Refused.
+    Raises NA.Refused, its line opening with `what`, the caller's write. estate-dispatch.py's `place` calls it too.
 
     next-action's one-key edit only sets a key, so the removal lives here, located the way it locates one (the key and
     value nodes' marks from yaml.compose) and checked the way it checks one: the re-parsed frontmatter must be the old
@@ -2015,7 +2071,7 @@ def cleared(NA, note, keys=SNOOZE_KEYS):
         del lines[start:end]
     check = NA.Note(note.path, "".join(lines))
     if check.fm != {k: v for k, v in note.fm.items() if k not in keys}:
-        raise NA.Refused("%s: clearing the snooze would change other frontmatter; left alone" % note.path)
+        raise NA.Refused("%s: %s would change other frontmatter; left alone" % (note.path, what))
     return check.text
 
 

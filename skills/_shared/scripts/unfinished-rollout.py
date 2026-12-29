@@ -483,7 +483,13 @@ until no slug joins unjudged. Rules, in order:
   origins read and are equal once normalised (serial-chains.py's norm_origin). Otherwise counted as `another repo`.
   With no origin for --repo, `WARN: --repo <p> is not a git repo with an origin here: only paths are compared`, and
   no task origin is read. `counted` is two integers and names nothing: a counted task appears in no other list, and
-  is outside every rule below (a dependency on one is a dependency outside the pool).
+  is outside every rule below (a dependency on one is a dependency outside the pool). A task he filed with no `**Repo:**`
+  value is not counted but left by the Filed rule, since it may be this repo's; one on another repo is counted like any
+  other.
+- Filed rule (p83-1, Chorus ADR 0129 rulings 27 to 30): a task he filed (filed_by_him(): `filed_by: lachy`, quotes and
+  case dropped; any other value is no marker) is left, never joined, ahead of the Repo rule's missing path and of every
+  rule below, `you filed it, so it waits until you pick this project up` (FILED_WHY). An orient he is present for, or
+  his own words naming it, takes the marker off (estate-dispatch.py place).
 - Take-out rule (p39-21, ADR 0070 d6): a task carrying `taken_out_next:` is left, never joined: `rewrite` (taken out
   twice) `taken out twice: marked for a rewrite (taken_out_next: rewrite), which the next Shaping session writes
   first`, any other value `taken out <n> times: it waits on your ruling (taken_out_next: <v>)`.
@@ -576,6 +582,8 @@ nothing and runs no git and no gh. One line per awaited task, the first that app
                                         step 1 never takes it
   held <slug> (a decisions task)        `open`, but tagged `decisions` (ADR 0037 d5: Lachy decides it at the
                                         Reflection Routine, so schedule step 1 never takes it)
+  held <slug> (you filed it, so it waits until you pick this project up)   one that would read `unstarted`, but he filed
+                                        it (the Filed rule above, p83-1): nobody starts it but at his word
   held <slug> (<why>)                   one that would read `unstarted`, held by a --rollout's held wait: the latest
                                         wait its `## Pause log` states for the unit carries `(held: <why>)` right
                                         after the link (close step 4's held form, `waits on [[<slug>]] (held: not
@@ -996,7 +1004,8 @@ starts the pass only while `due` > 0) is the Stops pass's list: read-only, one p
   `no project`. A live parallel note's waits are listed too (p72-5, parallel_unbuilt): each queued linked task's unmet
   dependency (rr._dep_status, resolved through rr._fold_unit) on a note neither landed, merged nor dropped that names no
   live rollout. So is each Felt check that waits on an agent's open task naming no live rollout (p72-9, check_unbuilt),
-  its `row` the checked task and its `rollout` that task's, or null.
+  its `row` the checked task and its `rollout` that task's, or null. A `why` of `open` is what S6 schedules, so one
+  whose `on` note he filed reads the Filed rule's why instead (p83-1).
 - `freed[]` (p67-2): each freed left-out row (needs-you's state 5 with STEP_DONE_ACT: his Done named every step), {task,
   home, project}: never in `stops[]`, never counted or acted on. It waits for its project's next default or Steer-only
   orient (a child orient orient-all starts included), whose § 6 schedules it and then takes its step entries off.
@@ -3087,7 +3096,8 @@ def cmd_pickups(args, rr) -> int:
         if slug not in pool:
             die(f"--misfit {slug}: no pool task of that name (an open task on these projects, not one of --tasks)")
 
-    # The Repo rule: a task with no Repo line, or on another repo, is counted and never read further.
+    # The Repo rule: a task with no Repo line, or on another repo, is counted and never read further. Within it, the
+    # Filed rule: a task he filed is left, whatever the rules below would say of it.
     env = git_env()
     repo_real = os.path.realpath(repo)
     repo_origin = origin_of(repo, env)
@@ -3098,14 +3108,17 @@ def cmd_pickups(args, rr) -> int:
     left = {}
     readable = {}
     for key, (path, note) in pool.items():
-        value = launch_repo(note)
+        value, his = launch_repo(note), filed_by_him(rr, note)
         if not value:
-            counted["no ## Launch repo"] += 1
+            if his:   # the Filed rule: named, since nothing says it is another repo's
+                readable[key], left[key] = (path, note), FILED_WHY
+            else:
+                counted["no ## Launch repo"] += 1
             continue
         where = Path(os.path.expanduser(value))
         if not where.is_dir():
             readable[key] = (path, note)
-            left[key] = f"## Launch repo {value} is missing here: its origin is unread"
+            left[key] = FILED_WHY if his else f"## Launch repo {value} is missing here: its origin is unread"
             continue
         real = os.path.realpath(where)
         same = real == repo_real
@@ -3117,6 +3130,8 @@ def cmd_pickups(args, rr) -> int:
             counted["another repo"] += 1
             continue
         readable[key] = (path, note)
+        if his:
+            left[key] = FILED_WHY
 
     # The take-out rule (p39-21), the gate rule, then the misfits.
     for key, (path, note) in readable.items():
@@ -3396,6 +3411,8 @@ def awaited_line(rr, tasks_dir: Path, unit: str, entry) -> str:
         return f"held {unit} (not a task)"
     if "decisions" in tags:
         return f"held {unit} (a decisions task)"
+    if filed_by_him(rr, note):
+        return f"held {unit} ({FILED_WHY})"
     return f"unstarted {unit} ({project_label(rr, note)})"
 
 
@@ -4679,6 +4696,20 @@ def taken_out_next(rr, note):
     return rr._scalar(note.get(rr.TAKEN_OUT_NEXT_KEY)).lower() or None
 
 
+FILED_BY_HIM = "lachy"
+# Printed inside `awaited`'s `(…)` and read back by its held form, so it holds no bracket and no `;`.
+FILED_WHY = "you filed it, so it waits until you pick this project up"
+
+
+def filed_by_him(rr, note) -> bool:
+    """Whether he filed the task himself (p83-1, Chorus ADR 0129 rulings 27 to 30): `filed_by:` reads exactly `lachy`,
+    quotes and case dropped. Every reader keeps one rule: no pass starts, batches, parks, merges or drops it until he
+    agrees to its place (the Pickup sweep and `awaited` leave it, backlog-orient.py sweep freezes it `filed by you`,
+    estate-rank.py asks him, reconcile-rollout.py's _stops_refuse refuses the Stops pass's park), and estate-dispatch.py
+    place then takes the line off. Any other value is no marker."""
+    return rr._scalar(note.get("filed_by")).lower() == FILED_BY_HIM
+
+
 def take_out_item(rr, walk, path, note):
     """His row for a task taken out three or more times (p39-21, ADR 0070 d6): every take-out's diagnosis, from the
     rollouts `taken_out_of` names (archived ones too), and a recommendation."""
@@ -5648,6 +5679,9 @@ def stops_reading(rr, tasks_dir, now, gh_bin, warns, owed=True):
         w.update(key=wait_key(rr, w["row"], w["on"]), home=hn[0].stem if hn else w["row"])
         made, w["named"] = wait_named(rr, lines, w["home"], w["on"], walk.index)
         w["tried"] = item_tried(lines, w["key"], w["home"], made)
+        on = walk.index.get(str(w["on"]).lower())
+        if w["why"] == "open" and on and filed_by_him(rr, on[1]):   # p83-1: S6 schedules only a wait whose why is `open`
+            w["why"] = FILED_WHY
     for b in broken:
         h = held_of(rr, tasks_dir, now, gh_bin, b["rollout"], "broken-wait", warns)
         b.update(held=h["held"], pausedFor=h["pausedFor"], last=newest.get((b["key"], b["home"].casefold()),

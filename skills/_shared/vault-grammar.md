@@ -32,6 +32,14 @@ A `status:` is read lower-cased, with `-` read as `_`: TaskNotes' own spelling `
   Review includes a carried fix (a review note with a valued merged stamp, § Proven), which a queue reads as Landed.
 - **Hold**: any other status (`parked`, `blocked`, …): a deliberate hold, not drift.
 
+## Filed by him
+
+`filed_by: lachy` on a task note says Lachy asked for the task himself (p83-1; Chorus ADR 0129, rulings 27 to 30). The
+agent that files it at his ask writes the key. While it stands, no pass starts, batches, parks, merges, makes obsolete
+or drops the open task: it waits until he agrees to its place, and `estate-dispatch.py place` then removes the key,
+never a hand edit. The value is read stripped of quotes and spaces, case aside, and only `lachy` counts: any other
+(`seat-audit`, `method-pass-check`) says who filed the task and changes nothing.
+
 ## In flight
 
 A task stamped `rollout:` whose rollout note is still live (CONTEXT.md **Live rollout**: the link
@@ -731,6 +739,13 @@ own Leg signs it only when every change is settled on his record (p72-2; ADR 009
   line's `oldValue`.
 
 ## Readers
+
+- § Filed by him's readers: `skills/_shared/scripts/unfinished-rollout.py` (`filed_by_him`: `pickups`, `awaited` and
+  `stops`), `skills/_shared/scripts/backlog-orient.py` (its `filed by you` frozen kind),
+  `skills/_shared/scripts/estate-scan.py` (the task row's `filed_by`), `skills/_shared/scripts/estate-rank.py`
+  (`filed_mark`), `skills/_shared/scripts/estate-dispatch.py` (`preflight`, `drop` and `place`, through it) and
+  `skills/execute/scripts/reconcile-rollout.py` (`stops-record`, which refuses the Stops pass's park of one); and
+  orient §§ 2, 3 and 6 with the reshuffle's R1.
 
 - § Settled publish's readers: `skills/execute/scripts/reconcile-rollout.py` (`_settled_publish`, `_his_signature`
   and `_gate_precedent`, through `sign-ruling` and its `--publish`), and `skills/_shared/scripts/unfinished-rollout.py`

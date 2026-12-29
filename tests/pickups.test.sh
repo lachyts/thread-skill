@@ -2,19 +2,19 @@
 # The pickup sweep, the unstarted read and the awaited read (ADR 0057, ADR 0082; schedule § 1.2, close step 2): three
 # read-only verbs of skills/_shared/scripts/unfinished-rollout.py.
 #   P1-P10  `pickups --repo <path> --tasks <slugs> [--misfit <slug>=<why>]...`: the pool, its order, the Repo rule
-#           (counted aggregate only), the gate rule, the take-out rule (P7b), misfits, the needed set and the extras'
-#           dependency closures under the cap of 5, the umbrella project, and its exit 2s, read-only and byte-equal on a
-#           rerun
+#           (counted aggregate only), the gate rule, the take-out rule (P7b), the Filed rule (P7c, P7d: a task he filed
+#           is left, said to whoever needs it), misfits, the needed set and the extras' dependency closures under the cap
+#           of 5, the umbrella project, and its exit 2s, read-only and byte-equal on a rerun
 #   N1-N12  `unstarted --rollout <slug> [--handoffs <dir>]...`: closed, serial, started (approved_unrun, or a Run record
 #           lead-entry), stamped, incomplete, launched (a handoff doc's `launches:`) or unstarted with its Project root
 #           (N12: close step 2's **Stale launch.** read of a launch doc's own `launches:`, with the peer guard)
-#   A1-A8   `awaited [--rollout <slug>]... [--task <slug>]...` (ADR 0082; close step 2's **Tasks a wait names.**): a
+#   A1-A10  `awaited [--rollout <slug>]... [--task <slug>]...` (ADR 0082; close step 2's **Tasks a wait names.**): a
 #           paused rollout's Pause log waits and its unlanded tasks' dependencies, its own queue left out; each
 #           line's kind, a note schedule step 1 never takes held (archived, not a task, a decisions task); a fold
 #           tombstone named once by its unit; its exit 2s; read-only; a task deferred out of the rollout (his decline)
 #           and the engine's own sign-off line never read as a wait (A6); a dependency on the rollout's own folded
-#           unit is its own queue (A7); a Pause log's held wait read back, a later plain wait lifting it (A8); and
-#           record-pause's `awaits` agreeing with it (A9, p57-4: one wait-phrase rule)
+#           unit is its own queue (A7); a Pause log's held wait read back, a later plain wait lifting it (A8);
+#           record-pause's `awaits` agreeing with it (A9, p57-4: one wait-phrase rule); and a task he filed held (A10)
 # Temp vaults, temp git repos with literal origin URLs (only `git remote get-url` reads them), a stub HOME and the Run
 # record in temp. No vault, no network. bash 3.2-compatible (macOS).
 set -uo pipefail
@@ -215,6 +215,46 @@ ok "$(why twice)|$(why thrice)" \
   "P7b: a marked task is left with its why"
 ok "$(joined)" "rewritten" "P7b: a rewritten task (its marker removed) joins, whatever its count"
 
+# ── P7c: the Filed rule (p83-1, Chorus ADR 0129 rulings 27 to 30): a task he filed waits until he picks it up ──────
+FILED="you filed it, so it waits until you pick this project up"
+scen p7c
+mkrepo "$S/other" https://github.com/demo/other.git
+mkt a "$(REPO_LINE "$R")"
+mkt his "$(REPO_LINE "$R")" 'filed_by: lachy' 'priority: urgent'
+mkt open-one "$(REPO_LINE "$R")"
+mkt his-quoted "$(REPO_LINE "$R")" 'filed_by: "Lachy"'
+mkt audit "$(REPO_LINE "$R")" 'filed_by: seat-audit'
+mkt his-no-repo - 'filed_by: lachy'; mkt no-repo -
+mkt his-other "$(REPO_LINE "$S/other")" 'filed_by: lachy'
+mkt his-gone "$(REPO_LINE "$S/missing")" 'filed_by: lachy'
+BODY='Buy more credits for the renders.' mkt his-gated "$(REPO_LINE "$R")" 'filed_by: lachy'
+mkt his-thrice "$(REPO_LINE "$R")" 'taken_out: 3' 'taken_out_next: you' 'filed_by: lachy'
+pk --repo "$R" --tasks a
+ok "$(joined)" "audit,open-one" "P7c: only the tasks he did not file join (another filed_by value is no marker)"
+ok "$(why his)" "$FILED" "P7c: his is left with its why, an urgent one included"
+ok "$(why his-quoted)" "$FILED" "P7c: … quoted and in capitals too"
+ok "$(why his-no-repo)|$(why his-gone)" "$FILED|$FILED" "P7c: … with no Repo line, or its repo missing here, it is still named"
+ok "$(why his-gated)|$(why his-thrice)" "$FILED|$FILED" "P7c: … ahead of the gate and take-out rules"
+nowhere his-other "P7c: … but one on another repo is in no list"
+ok "$(j 'd["counted"]')" "{'another repo': 1, 'no ## Launch repo': 1}" "P7c: … only counted, and a named one is not counted"
+pk --repo "$R" --tasks a --misfit his='needs the headset'
+ok "$rc|$(why his)" "0|$FILED" "P7c: a misfit naming it neither fails nor replaces its why"
+
+# P7d: a task that needs one he filed is told so; nothing joins it quietly
+scen p7d
+mkt a "$(REPO_LINE "$R")" 'depends-on: ["[[his]]"]'
+mkt b "$(REPO_LINE "$R")" 'depends-on: ["[[mid]]"]'
+mkt mid "$(REPO_LINE "$R")" 'depends-on: ["[[his]]"]'
+mkt ext "$(REPO_LINE "$R")" 'depends-on: ["[[his]]"]'
+mkt his "$(REPO_LINE "$R")" 'filed_by: lachy'
+pk --repo "$R" --tasks a,b
+ok "$(joined)|$(j 'd["needed"]')" "|[]" "P7d: neither it nor what needs it joins"
+ok "$(why mid)|$(why ext)" "depends on [[his]] (left alone)|depends on [[his]] (left alone)" \
+  "P7d: a needed task and an extra that depend on it are left"
+ok "$(j 'd["warnings"]')" \
+  "[{'task': 'a', 'dep': 'his', 'why': '$FILED'}, {'task': 'b', 'dep': 'mid', 'why': 'depends on [[his]] (left alone)'}]" \
+  "P7d: the named task that needs it is warned with its why"
+
 # ── P8: misfits ──────────────────────────────────────────────────────────────────────────────────────────────
 scen p8
 mkt a "$(REPO_LINE "$R")" 'depends-on: ["[[n1]]"]'
@@ -403,7 +443,7 @@ before_v=$(snap "$S/vault")
 un --rollout ro-fresh --handoffs "$HD"
 ok "$(snap "$S/vault")" "$before_v" "N: unstarted writes nothing"
 
-# ── A1-A8: awaited ──────────────────────────────────────────────────────────────────────────────────────────
+# ── A1-A10: awaited ──────────────────────────────────────────────────────────────────────────────────────────
 # aw [args...] -> $out, $err, $rc
 aw() { HOME="$H" python3 "$CHECK" awaited --tasks-dir "$T" "$@" > "$S.out" 2> "$S.err"; rc=$?; out=$(cat "$S.out"); err=$(cat "$S.err"); }
 scen a
@@ -507,6 +547,13 @@ recorded=$(python3 -c 'import json, sys; print(",".join(next(d for d in map(json
   "$THREAD_EVENTS_DIR/ro-a9.jsonl")
 ok "$awaited_slugs" "a9-fix" "A9: awaited reads the audit's entry's wait, never the link-only entry's"
 ok "$recorded" "$awaited_slugs" "A9: record-pause records the same slugs as the pause's awaits"
+
+# A10 (p83-1): a task he filed would read unstarted, and is held with its why until he picks its project up
+mkt his - 'filed_by: lachy'; mkt his-sch - 'filed_by: lachy' 'rollout: "[[ro-live]]"'; mkt audit - 'filed_by: seat-audit'
+aw --task his --task his-sch --task audit
+ok "$out" "held his ($FILED)
+scheduled his-sch [[ro-live]]
+unstarted audit (Demo)" "A10: a task he filed is held, one already in a rollout is not, and another filed_by value is no marker"
 
 [ "$fail" = 0 ] && echo "pickups: ALL PASS" || echo "pickups: SOME FAILED"
 exit "$fail"

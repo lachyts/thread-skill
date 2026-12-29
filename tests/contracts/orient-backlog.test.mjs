@@ -48,6 +48,8 @@
 //                verbatim bullet per signed row, the pending bullet it equals removed;
 //   red-main     B6 answer 10 stops the fork on a non-null `stop`, and schedule § 2.6 stops the run on it at step 6's
 //                wait, before the note is written, under § 0's **Put back** (p47-18);
+//   filed        a task he filed himself is frozen (p83-1): the script's `filed by you` kind, B2's list, B3 (urgent or not,
+//                and a member that depends on one held with it), B7's Left out row and the Don't;
 //   wording      only B9's unit asks; no exemption phrase, no retired word; every outside § B<n> names the file.
 // One pure function, check(files), over { relPath: text }. Reads files only.
 import { test } from 'node:test'
@@ -363,6 +365,15 @@ function check(F) {
   if (!constant.includes('"Held by his answer"')) flag('gate-answer', "the script's SECTIONS lack Held by his answer")
   if (!/^WAITING = "Answered, waiting"$/m.test(py) || /rec\.rows\("Held by his answer"\)/.test(py)) flag('gate-answer', 'guard 4 reads another section')
 
+  // filed
+  const KIND = 'filed by you'
+  if (!py.includes(`self.frozen = "${KIND}"`)) flag('filed', `the script freezes no row as ${KIND}`)
+  need('filed', 'B2', B(F, 2), [`or \`${KIND}\`: one he filed himself, \`filed_by: lachy\``])
+  need('filed', 'B3', B(F, 3), [`a \`${KIND}\` row (below)`, '**A task he filed waits for him**', 'an urgent one',
+    'never batches, parks, merges, re-homes or obsoletes it, and B9 asks nothing about it', 'is held with it'])
+  need('filed', 'B7', b7, [`Each \`${KIND}\` row is a Left out row`])
+  need('filed', "B's Don'ts", sec(b, /^## Don'ts/), ['**Never batch, park, merge, re-home, obsolete or ask about a task he filed**'])
+
   // wording
   const askUnits = proseUnits(b).filter(ASKS)
   if (askUnits.length !== 1 || !C(b9).includes(askUnits[0])) flag('wording', `${askUnits.length} units of ${BACK} ask, not B9's one`)
@@ -436,6 +447,8 @@ const CONTROLS = [
   ['signed-gate', [BACK, 'the act verbatim, one\n  bullet per signed row', 'in his words, one\n  bullet per task']],
   ['signed-gate', [BACK, 'the pending bullet it equals\n  goes with it', 'the pending bullet it equals\n  stays']],
   ['signed-gate', [BACK, '   fork writes its `line` under', '   fork returns its `line`, never writing it under']],
+  ['filed', [BACK, 'whatever\n  else it is: an urgent one,', 'unless\n  it is urgent:']],
+  ['filed', [SCRIPT, 'self.frozen = "filed by you"', 'self.frozen = "his"']],
   ['wording', [BACK, '- **Frozen**, listed and never touched:', '- **Frozen**, listed (and ask him first):']],
   ['wording', [BACK, '- **Never rename a task**', '- **Never rename a task or a ' + ['wa', 've'].join('')]],
 ]

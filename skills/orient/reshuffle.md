@@ -102,6 +102,11 @@ Give every item its **reach tier** (CONTEXT.md **Reach tiers**):
   no in-flight member. May be re-phased, merged, unbundled, dropped, or the phase retired.
 - **Loose — open.** `tags:` contains `task` but not `thread` or `decisions`, no `phase:`, not in
   flight. Anything goes, including a re-home to another project.
+- **A task he filed — open.** An open task whose `filed_by` reads `lachy` (p83-1; Chorus ADR 0129, rulings 27 to 30), not
+  in flight and in none of the frozen tiers, is an item even when it is clear and phased, as a stop ruling is: he asked
+  for it himself, so nothing starts it until he agrees to its place at R4. It takes the dispositions of the tier it
+  would otherwise be in, plus `keeps its place` when R2 has nothing else to propose. Under `--backlog` it is frozen
+  (`skills/orient/backlog.md` § B2).
 - **Ideas to build — open, never dropped.** Each `Build it now` pick on orient § 3.6's Board is one item, carrying only
   its `live:` line (path and gist, ADR 0087). It is open like loose work, a re-home included, with two limits: R2 never
   proposes it for a **Drop**, since he picked it to build, and R5.2 writes it unless he drops its row at R4 or R2 finds
@@ -406,6 +411,11 @@ His stop rulings (R1) are rows like any other, each marked `ruled at your stop c
 (`ruled at the needs-you board: <his ruling>` for a `taken` one). A gate he declines writes none of them, and the report
 says so: the stop stays his, and the next default orient puts its card again.
 
+A task he filed (R1) is a row too, whatever its disposition, marked `you filed this <captured date>` (no date when its
+note has none), and every such row is always shown in the table, a `keeps its place` one included, never summarised or
+rolled into a count. He may agree to it, change it, or say it waits. A declined gate, and a row he takes out or leaves
+waiting, keep the marker, so nothing starts that task and the next orient shows it again.
+
 **Under `--backlog`.** The table is never put to him: it goes into the record's Decided for you section
 (`skills/orient/backlog.md` § B4).
 
@@ -468,6 +478,12 @@ signal (a repo, named MCP servers, live branch state), `add-task.md` § Launch c
      cleared, so the task belongs to no rollout until schedule stamps it. A task moving out of a phase leaves its entry in that phase's
      `## Build sequence`, struck through with a pointer (`~~p3-2~~ moved to [[<new-slug>]]`), so
      its ordinal stays used.
+   - **A task he filed and agreed to** (R1, p83-1): for each such row, `keeps its place` rows and those that stay loose
+     included, once its other writes are made, run
+     `python3 ${CLAUDE_PLUGIN_ROOT}/skills/_shared/scripts/estate-dispatch.py place --task <slug> --by orient`,
+     after any rename and with the new slug. It takes `filed_by` off and adds one `## Notes` line, so orient § 6 can
+     route the task and every later pass treats it as any other. Never remove the key by hand. A row he left waiting
+     gets none, and a task the gate drops or merges away needs none. A refusal is reported, and the task stays his.
    - **A task that fixes landed work** (any task R5.2 writes: new, unbundled, decomposed, phased, moved or respecced)
      carries `fixes: ["[[<landed task>]]"]`, naming the task that landed: the note whose PR merged, or a
      member schedule step 4.5 folded, accepted because it resolves through its `merged_into:`. R3 (b)
@@ -551,7 +567,8 @@ signal (a repo, named MCP servers, live branch state), `add-task.md` § Launch c
 6. **Surfacing** — the project note's base blocks, per `add-phase.md` § Step 4: add whichever
    are missing, never a second copy.
 7. **Misfits and unresolved items stay loose**, untouched apart from backlink rewrites. An idea item is the exception:
-   it is written by R5.2, never left untouched, unless R2 found it covered.
+   it is written by R5.2, never left untouched, unless R2 found it covered. So is a task he filed whose loose place he
+   agreed to: R5.2's `place` runs on it.
 8. **The declared check advances, last.** When the footer said advance and every write above
    landed, run orient § 2's `advance` call with the § 2 `digest` and its `timeout: 300000` (it
    runs the check twice), and report its `audit` line. On `advanced`, also report the check's own

@@ -1586,8 +1586,9 @@ Subcommands:
               credential, a spend (STOPS_REFUSED_SOURCES and STOPS_REFUSED_KINDS, lockstep with needs-you's owner rule)
               that carries no `route`, and on a routed stop any act its route does not take (STOPS_ROUTE_ACTS, plus
               `left` and `his`, p72-1: `his` refused on a handed-back row unless its take-back was refused before);
-              and a gate gated_inputs.py's cannot_undo reads a class for. It writes the `## Stops pass` entry `- <stamp>
-              <act> (<source> <key>): <reason>` on the home note between the pair's two Cleared for you lines (both
+              a gate gated_inputs.py's cannot_undo reads a class for; and a park, --act or --begin, of a task he filed
+              (`filed_by: lachy`, unfinished-rollout.py's filed_by_him, p83-1). It writes the `## Stops pass` entry
+              `- <stamp> <act> (<source> <key>): <reason>` on the home note between the pair's two Cleared for you lines (both
               checked by run_record.check first): a `began` (its `of` the act, with every field the closing line carries
               but did and undo) before the save, the closing line after; did and undo are STOPS_DID's and STOPS_UNDO's,
               filled only from named fields. --act his writes the proposal (`<pick>. What: …. Goal: …. Options: ….` from
@@ -22071,6 +22072,10 @@ def _stops_refuse(R, stop, act, form, key, home):
                                 f"leave [[{ro}]] only waiting (nothing else of it on needs-you or able to run), and a "
                                 "parallel lead never comes back by itself when that work lands: mark it his")
     if act == "parked":
+        own = R.walk.index.get(str(home).lower())
+        if own is not None and R.U.filed_by_him(R.rr, own[1]):   # p83-1: no pass parks a task he filed, either form
+            raise _StopsRefused(f"[[{home}]]: he filed it himself (filed_by: lachy), so no pass parks it: mark it his "
+                                "(rule 5; a broken wait is set aside first, leg.py wait-on --broken)")
         if form == "act" and source not in ("left-out", "take-out"):
             raise _StopsRefused(f"[[{home}]]: --act parked parks a left-out or taken-out task; a chain's row is parked "
                                 "with --begin, its defer, then --finish")

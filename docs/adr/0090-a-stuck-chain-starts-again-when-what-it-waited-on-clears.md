@@ -428,8 +428,9 @@ open` in no rollout with the place it needs (`--place`, required: the closing li
 when none is; (3) a ruling of his already answers it: `sign-ruling` for a gate, the answer path (`--begin --act
 answered`, `record-answer`, `hand-back --answer`, `--finish`) for a `## Needs you` question; (4) it is obsolete: a row
 with no dependant is deferred and parked (`parked-by: stops-pass`, a held park, ADR 0071 d2), and a left-out or
-taken-out task is parked; (5) none of these: `stops-record --act his`, with a proposal in how-lachy-decides § The
-Framing's parts. A parallel rollout's gate and set-aside take rule 3 only: a parallel defer is a retire block plus a
+taken-out task is parked (*Amended 2026-12-29 (p83-1):* but never a task he filed himself, `filed_by: lachy`: the helper
+refuses the park and rule 5 takes it, ADR 0071's amendment of the same day); (5) none of these: `stops-record --act
+his`, with a proposal in how-lachy-decides § The Framing's parts. A parallel rollout's gate and set-aside take rule 3 only: a parallel defer is a retire block plus a
 hand edit of `## Queue` and `## File-sets`, `dependants` reads a chain only, and `write_wait` is a chain's, so each
 other act would be a hand edit or a write into a queue a lead can take up at any moment. *Amended 2026-12-20 (p72-5):*
 rules 1, 2 and 4 now reach a parallel cell too, through `defer --closure` and `leg.py wait-on`'s parallel form

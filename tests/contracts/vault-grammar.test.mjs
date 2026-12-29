@@ -823,3 +823,27 @@ test('control: each § Proven rule, rewritten, fails its check', () => {
   swap('it is the only closer of a fix phase', 'prove closes the phase too', 'sweep')
   swap('it must read `review` with a valued `merged:` as `merged`', 'it reads `review` as awaiting Integration', 'chorus')
 })
+
+// ---- § Filed by him (p83-1): the marker, its one exact value, its one remover, and who reads it ---------
+// What each reader does with the value is its own script's suite.
+const FILED_READERS = [...['unfinished-rollout', 'backlog-orient', 'estate-rank'].map((n) => `skills/_shared/scripts/${n}.py`),
+  'skills/execute/scripts/reconcile-rollout.py']
+function filedChecks(text) {
+  const f = collapse(section(text, /^## Filed by him$/) ?? '')
+  const bullet = collapse((section(text, /^## Readers\b/) ?? '').split(/\n(?=- )/).find((b) => b.startsWith("- § Filed by him's readers")) ?? '')
+  const out = []
+  if (!f.startsWith('## Filed by him `filed_by: lachy` on a task note says Lachy asked for the task himself')) out.push('field')
+  if (!f.includes('no pass starts, batches, parks, merges, makes obsolete or drops the open task')) out.push('hold')
+  if (!f.includes('`estate-dispatch.py place` then removes the key, never a hand edit')) out.push('remover')
+  if (!f.includes('stripped of quotes and spaces, case aside, and only `lachy` counts')) out.push('value')
+  for (const rel of FILED_READERS) if (!bullet.includes(`\`${rel}\``)) out.push(`reader ${rel}`)
+  return out
+}
+
+test('§ Filed by him states the marker, and each script that reads it is listed (p83-1)', () => {
+  assert.deepEqual(filedChecks(doc), [])
+  assert.deepEqual(filedChecks(mutate(doc, 'case aside, and only `lachy` counts', 'and any value counts')), ['value'], 'control: any value')
+  assert.deepEqual(filedChecks(mutate(doc, 'never a hand edit', 'or a hand edit')), ['remover'], 'control: a hand edit')
+  assert.deepEqual(filedChecks(mutate(doc, '`skills/_shared/scripts/backlog-orient.py` (its `filed by you`', '`a script` (its `filed by you`')),
+    ['reader skills/_shared/scripts/backlog-orient.py'], 'control: an unlisted reader')
+})

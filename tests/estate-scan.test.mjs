@@ -263,7 +263,7 @@ T('t-open-past.md', task('open', ['Crowned One'], '\ndue: 2026-10-01\nphase: 1\n
   '\n# Past due task\n\nBody.\n'))
 T('t-open-future.md', task('open', ['Crowned One'], '\ndue: 2026-11-01\nphase: 1'))
 T('t-in-progress.md', task('in-progress', ['Active One']))
-T('t-review.md', task('review', ['Queued One']))
+T('t-review.md', task('review', ['Queued One'], '\nfiled_by: lachy'))
 T('t-parked.md', task('parked', ['Parked One']))
 T('t-done.md', task('done', ['Crowned One']))
 T('Archive/t-archived.md', task('open', ['Crowned One']))
@@ -528,6 +528,8 @@ test('2. tasks: status classes, homing under every live project, dead links, unh
   assert.equal(taskRow(j, 't-two-projects').title, 't-two-projects', 'no H1: the slug')
   assert.equal(taskRow(j, 't-open-past').due, '2026-10-01')
   assert.equal(taskRow(j, 't-open-past').priority, 'high')
+  assert.equal(taskRow(j, 't-review').filed_by, 'lachy', 'p83-1: who filed it, as written, for the ranker')
+  assert.equal(taskRow(j, 't-open-past').filed_by, null)
   // in flight: a live rollout link, or in_progress / review
   assert.equal(taskRow(j, 'r1-gate').rollout, R1)
   assert.equal(taskRow(j, 'r1-gate').rolloutLive, true)
