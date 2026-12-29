@@ -83,7 +83,7 @@ const LE_NEVER_VERIFY = " verify` once its `<out>.rc` exists (its exit is the ve
 const LE_FIRST = "**A Lead error is read first**, before any route the skill gives a command's exit (a halt, a *Lane hold*, a *Set aside*, a red, `|| true`)."
 const LE_CMD = "`printf '%s' \"<the refusal's or the stderr's first line>\" | python3 ${CLAUDE_PLUGIN_ROOT}/skills/execute/scripts/reconcile-rollout.py lead-error --rollout <rollout-note> [--tasks <slug>] --site args-refusal|pre-check|command [--call task|revise|integrate]`"
 const LE_REDO = ["(a) back to loop step 1, where *Restart routing*, or step 1.4's `prepare` then `call`, builds the fresh launch",
-  '(b) rebuild the args (§ 4 for a task call, `call` again for a seeded revise or an integrate call) and check again',
+  "(b) rebuild the args (`call` again, in the call's own form) and check again",
   '(c) back to step 1: the note reads `review`, so step 1.4 runs `prepare` then `call`, and the lead types no sha',
   '(d) run the command as the step writes it', 'No set-aside row, no retry counter, no halt, no `## Needs you` item.']
 const LE_INTERIM = "the lead hands over (*Lead hand-over*) while the line's `handOver` is true, that is while the task's `total` (every session's count, this line included) is below `LEAD_ERROR_HANDOVER_TOTAL` (6, twice the bound), so a refusal every fresh lead repeats is handed over once, and the task's sixth Lead error (the fresh lead's third) is not; from it the line reads `handOver: false` and the stop takes the route its site had before, (a) and (b) the § 7 halt with today's reason, (c) the engine's set-aside row (reconcile writes it), (d) the exit's existing route"
@@ -224,10 +224,13 @@ function check(skill, rr = realRr) {
   // `mark-integrating` and before the canary arm.
   const CHECK = "§ 4's *Check verifySlot before the stamps*"
   const SEEDED = `A launch is: § 2.5, § 3's config, ${CHECK} (a missing or different \`args.verifySlot\` writes nothing: a Lead error, a halt only at its bound), stamp \`status: in_progress\``
-  const ST13 = `§ 2.5, § 3's config, for a restart resolve *Restart routing* (it writes nothing), then ${CHECK} for a fresh call (a start, or the own call or seeded revise that routing chose for a restart; a resume is exempt), stamp \`status: in_progress\``
+  // ROUTED, OWN, ST13: step 1.3's order. The own call's command and its args are execute-queue's CALL_ARGS pins.
+  const ROUTED = "§ 2.5, § 3's config, for a restart resolve *Restart routing* (it writes nothing), then, for a task's own call"
+  const OWN = 'call --own --repo <repoPath> --slug <slug> --note <task note>`'
+  const ST13 = `, then ${CHECK} for a fresh call (a start, or the own call or seeded revise that routing chose for a restart; a resume is exempt), stamp \`status: in_progress\``
   const INT = `${CHECK} runs on \`call\`'s printed \`args\`, after step 3's \`mark-integrating\` and before the canary arm: a mismatch is a Lead error (\`call\` again, the lane still held), and only at its bound, or on an operator's edit, does it free the lane and halt.`
   if (!seeded.includes(SEEDED) || !before(seeded, SEEDED, '`mark-started --tasks <slug>') ||
-    !step13.includes(ST13) || !before(step13, ST13, 'mark-started --tasks <slug>') ||
+    !inOrder(step13, [ROUTED, OWN, ST13, 'mark-started --tasks <slug>']) ||
     !integrateCall.includes(INT) || !before(integrateCall, INT, 'The canary arm (*Git-env canary*: `--kind integrate`) runs right before its launch') ||
     !pre.includes("at the point each launch sequence names it: § 4.5 step 1.2's seeded-revise launch right after § 3's config, step 1.3 once a restart's *Restart routing* has chosen its call (a start's, right after § 3's config), and the integrate call (step 3)")) {
     fails.push('launch-sites')
@@ -368,8 +371,8 @@ test('control: a launch sequence that no longer names the verifySlot check fails
 })
 
 test('control: step 1.3 naming the verifySlot check before Restart routing resolves fails launch-sites', () => {
-  only(edit(real, "§ 2.5, § 3's config, for a restart resolve *Restart routing* (it writes nothing), then § 4's *Check verifySlot before the stamps* for a fresh call (a start, or the own call or seeded revise that routing chose for a restart; a resume is exempt), stamp",
-    "§ 2.5, § 3's config, § 4's *Check verifySlot before the stamps* for a fresh call (a start, or the own call or seeded revise that routing chose for a restart; a resume is exempt), for a restart resolve *Restart routing* (it writes nothing), stamp"),
+  only(edit(real, "§ 3's config, for a restart resolve *Restart routing* (it writes nothing), then, for",
+    "§ 3's config, § 4's *Check verifySlot before the stamps*, for a restart resolve *Restart routing* (it writes nothing), then, for"),
   'launch-sites', 'check before routing')
 })
 
