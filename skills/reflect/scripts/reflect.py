@@ -3813,9 +3813,9 @@ def size_why(size, entry, block):
             "number lives in skills/_shared/scripts/estate-rank.py's SIZE_MINUTES and its comment, "
             "skills/_shared/readiness-grade.md § The ranking (the table, and a paragraph for this re-read beside L's "
             "and M's), and the tests that pin it: tests/contracts/readiness-grade.test.mjs's c3 control strings, "
-            "tests/estate-rank.test.mjs's agent minutes, attention minutes and leverage, and "
-            "tests/reflect-grades.test.mjs's estimateHours. § Size, deadlines and review's bands stay: the fix is the "
-            "number, never what is graded %s."
+            "tests/estate-rank.test.mjs's agent minutes, attention minutes and leverage, "
+            "tests/reflect-grades.test.mjs's estimateHours, and tests/reflect-weekly-watch.test.mjs's margin band. "
+            "§ Size, deadlines and review's bands stay: the fix is the number, never what is graded %s."
             % (size, est, size, entry.get("direction"), len(agreeing), GR.SIZE_RULE,
                "; ".join("%s to %s, %s timed, median %s min" % (r.get("since"), r.get("until"), r.get("timed"),
                                                                 _minutes(r.get("medianHours"))) for r in agreeing),

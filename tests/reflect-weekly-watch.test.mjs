@@ -562,7 +562,7 @@ test('size-reread end to end: M over its estimate in three readings files one da
   const text = fs.readFileSync(path.join(h.tasks, `${slug}.md`), 'utf8')
   assert.ok(text.includes(`\nbug_key: ${M.key}\n`), text)
   for (const words of ['10 timed, median 120 min', 'pooled, 30 timed, median 120 min', 'never the number to copy',
-    'only when that median sits outside 60 to 100 minutes',
+    'only when that median sits outside 37.5 to 62.5 minutes',
     `\`python3 skills/reflect/scripts/grades.py --since ${M.pooled.since}\``, '`grades.window.bySize.M.slotHours.median`',
     'skills/_shared/scripts/estate-rank.py', 'skills/_shared/readiness-grade.md'])
     assert.ok(text.includes(words), words)
